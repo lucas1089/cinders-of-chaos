@@ -29341,6 +29341,66 @@ Example: `examples/frostmere_drifts.json` (a snow field for levels 900-1000, ice
 twice and in Lua 5.3, two tones, big blobs, no straight blob edge over 8 tiles, the field off, a lava cave with tones,
 the refusals and the dungeon warning).
 
+## Towns (O1054) (`area_plan_decor.py` `Dresser.town`, plan field `town`)
+
+Lessons of the owner's reference pictures (docs/MAP_GUIDE.md "Towns live", "A village round a square", "Desert town
+of ruined walls"): a town with buildings reads as lived in. Off by default; absent, a plan keeps its bytes.
+
+- `"town": {"zones": [...], "style": "village", "square": true, "landmark": true, "well": true, "gardens": 1,
+  "yards": true, "pond": true, "braziers": false}` (all optional, the defaults shown; zones default to every zone with a
+  building, braziers default to true in the `ruins` style). Only decoration kit groups, no new id.
+- Square: a guardian statue near the middle of each town zone, a cracked diamond round it, four pillars of one look.
+- Trails: the shortest walk (at most 40 tiles, never through a building) from each door's outside row to the square,
+  a path or an earlier trail, marked with loose stones (village) or cracks (ruins); the trail stays a lane.
+- Braziers (ruins): a blocking light beside the tile where each trail meets the square or a path.
+- Landmark: a shrine of four at the town tile farthest from the square. Well: a stone circle with a barrel each side,
+  about six tiles from the square.
+- Gardens: a hedge of bushes 5 x 4 with a gate in the south side, a row of plants and a row of flowers inside.
+- Yards: a crate and a barrel against a wall of each building, three tiles or more from any door.
+- Pond: up to eight flowers (dry grass in ruins) on the walkable shore of deep water in a town zone.
+- Every piece as the set pieces: whole or not at all, off protected tiles, and every tile reached before is reached
+  after. A desert town is the waste biome with the plan's `ruin` share (O740) and `"style": "ruins"`.
+- The manifest's `stats.town`: `style`, `zones`, `placed` (kind, zone or building, at, pieces), `refused` (kind, why)
+  and `gaps`: the pieces no catalogue has yet (carpets, tilled soil, fences, logs and woodpiles, a well and a fountain
+  piece, trail grounds after the border pass) and what stands in for them.
+
+Examples: `examples/emberbrook_hollow.json` (a forest village by a lake) and `examples/duskmarrow_ruins.json` (a
+desert town of ruined walls). Test: `python3 -I server/tools/area_plan_towns_test.py` (QA, reach, every door and room
+reached, border gaps, map tile, house and look audits, the same bytes twice and in Lua 5.3, the shape of every piece,
+the held village plans with and without the field, the refusals and the schema).
+
+## Small set pieces (O1054) (`area_plan_decor.py` `Dresser.set_pieces`, plan field `set_pieces`)
+
+Lessons of the owner's reference pictures (docs/MAP_GUIDE.md "Shrine of four", "Guards at the crossing", "Statue
+gallery", "Plazas with a centre", "Treasure spots"): small built pieces a player reads as made on purpose. Off by
+default; absent, a plan keeps its bytes.
+
+- `"set_pieces": {"shrines": 1, "plazas": 0, "galleries": 0, "guards": true, "treasure": 2}` (all optional, the
+  defaults shown). Only decoration kit groups (`decor_kits.json`), no new id: `statues`, `guardians`, `altars`,
+  `stone_pillars` / `marble_pillar`, `cracks`, `crates`, `barrels` and the biome kit's blocking lights (else
+  `coal_basin`).
+- Shrine of four: a statue on a 3 x 3 patch of cracks, a light at each corner of the 5 x 5 square round it. Plaza: a
+  guardian statue in the middle, a diamond of cracks round it, four pillars of one look on the axes three tiles out.
+  Gallery: two rows of three statues two tiles off the aisle, a crack patch on the aisle in front of each, an altar at
+  the head with a light on each side; west-east or north-south, the aisle open end to end.
+- Where: the open tiles of the zones (no boss room, off the paths), the zone with the fewest pieces first, then the
+  most open, then the nearest the zone's middle; 14 tiles (shrines) or 16 tiles (plazas, galleries) apart.
+- Guards: a pair of statues of one look two tiles past each end of a bridge (three when two is taken), beside its
+  width, and on both sides of the outside row of each walled building's door. They may stand on a path or by a door.
+- Treasure: a crate in a nook (a zone tile walled on five sides or more, off the paths), a barrel beside it when it
+  fits, 8 tiles apart, one a zone first. Nothing a player can pick up.
+- Every piece goes down whole or not at all: free tiles (the generator's loose grass makes way, a piece of another
+  pass does not), not on a protected tile (spawn, door outside, teleport, crossing, NPC, chest), not next to one (but the
+  guards), no blocking piece on a lane, and after the piece every tile the walk reached before is still reached, else it
+  is taken back. One look per group inside a piece.
+- The manifest's `stats.set_pieces`: `placed` (kind, zone, at, pieces; guards with `by` bridge or door) and `refused`
+  (kind, wanted / laid or the pair's tiles, why).
+
+Example: `examples/ashvigil_reliquary.json` (an open waste cut by a river for levels 120-220: three shrines, a plaza,
+a gallery, guards at three bridge ends, four treasure nooks). Test: `python3 -I server/tools/area_plan_setpieces_test.py`
+(QA, reach, border gaps, map tile and look audits, the same bytes twice and in Lua 5.3, the shape of every piece, the
+village with door guards, the refusals and the schema).
+
 ## Island hunts (O1054) (`areagen_core.lua` `def.water.sea` and `water.lava`, plan field `islands`)
 
 A lesson of the owner's reference volcano hunts (docs/MAP_GUIDE.md "Island hunt in a lava sea"): a whole hunt as land

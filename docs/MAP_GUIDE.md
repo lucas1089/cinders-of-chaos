@@ -1032,13 +1032,14 @@ No picture is in git. Each point says what the planner does today.
   spikes at the corners, a central altar, stairs in pairs. Open hunts stay asymmetric (rule above). Today: the
   asymmetry rule applies to everything but the room prefabs; no symmetric arena mode (gap).
 - **Statue gallery.** Statues on pedestals in two rows, each on a patch of a second floor (a grate or a blood net),
-  a lit table at the head. Today: none.
+  a lit table at the head. Today: plan field `set_pieces.galleries` (O1054), two rows of three statues, a lit altar.
 - **Small decor everywhere, big props in clusters.** Hunts carry a small item (dead bush, ember, crystal, pebble)
   every few tiles over the whole floor. Trees, rocks and bone piles stand in groups of 2-4. Today: kits and clusters
   (O743) do this; the reference density of small decor is higher than ours.
 - **Towns live.** Tilled fields fenced off, cut logs, a well, a pond with lily pads, dirt trails between the houses,
   every house furnished with a carpet in the middle of its main room. Desert towns: houses with broken walls, cracked
-  darker trails, a pyramid at the end of the main street. Today: buildings and ruins (O515, O740), no fields or trails.
+  darker trails, a pyramid at the end of the main street. Today: plan field `town` (O1054): trails from every door,
+  hedged gardens, a well, yards, flowers on a lake shore; no carpet, tilled soil, fence or log piece yet (manifest `gaps`).
 - **Shores have two edges.** Grass meets sand softly, sand meets water with a bright foam line, and grass on a cliff
   meets water with a brown earth lip. Rocks in the water carry foam too. Today: sand shores (O739); no foam on rocks.
 - **Dark interiors.** A vampire hall is nearly black, lit only by red candles and lamps, with long tables, coffins and
@@ -1063,7 +1064,7 @@ Second batch (19 pictures and a video, same day):
 - **Floating ruins.** Pieces of a built dungeon float over black void, with big crystal spikes sticking out of the void
   around them. Today: the sky kit has a void with a lip (O906); no spikes in the void.
 - **A village round a square.** A small island village: four houses with different roofs round a cobbled crossroads,
-  a fountain or a compass rose in the middle, gardens and rocks to the shore. Today: buildings stand along the paths.
+  a fountain or a compass rose in the middle, gardens and rocks to the shore. Today: plan field `town` (O1054): a square with a statue and pillars, a well, gardens.
 - **Frozen lakes.** Deep dark water with a ring of lighter ice shelf, snow banks on the shelf. Trees stand in dense
   clumps on snow mounds and the rest stays open. Today: lakes have one shore ring.
 
@@ -1072,9 +1073,9 @@ Third batch (20 pictures, same day):
   altar, tall bone spikes on every outer pillar, black root shadows where the platform meets the sea. The ring is the
   shape players read as "boss here". Today: none (joins "Symmetry for built places only").
 - **Shrine of four.** A statue on a patch of cracked tiles with a brazier at each corner of the patch. Small, easy to
-  drop into any hunt as a landmark or a quest spot. Today: none (gap; a prefab would do).
+  drop into any hunt as a landmark or a quest spot. Today: plan field `set_pieces.shrines` (O1054).
 - **Guards at the crossing.** Every bridge and gate is flanked by a pair of statues or obelisks at its ends. Today:
-  bridges stand bare.
+  `set_pieces.guards` (O1054), guardian pairs at the bridge ends and beside the building doors.
 - **Chasms crossed by wood.** Desert canyons hold black chasm pits between the ridges, crossed by plank bridges,
   boardwalks that turn at right angles, and long logs laid over the gap. Today: plan field `chasms` (O1054), black pits with a rock rim and straight plank
   bridges; no turning boardwalk or log yet.
@@ -1104,8 +1105,10 @@ Fourth and fifth batches (39 pictures, same day):
   props that tell a story, one per area. Today: decoration kits hold small props only.
 - **Plazas with a centre.** A statue on a raised pedestal ringed by four pillars, a grid of tiles round it; a fountain
   between two guard statues at a water gate. Same family as "Shrine of four" and "Guards at the crossing".
+  Today: `set_pieces.plazas` (O1054), a statue ringed by four pillars on a cracked diamond.
 - **Treasure spots.** A pile of gold coins spilling out of a ruined corner, a chest and weapon racks in a side room.
-  Small rewards for looking around. Today: chests exist (O1032), gold piles as decor do not.
+  Small rewards for looking around. Today: chests exist (O1032); `set_pieces.treasure` (O1054) puts crates and a
+  barrel in nooks; gold piles as decor do not (gold on the floor would be loot).
 - **Water ruins.** A broken stone pier into shallow water, lily pads and rocks in the water, a ruined wall half sunk.
   Today: water has no ruin pieces.
 - **Lava falls over a wall.** Lava runs down the outside of a built wall in long streaks. Today: waterfalls only (O943).
@@ -1119,7 +1122,8 @@ Sixth batch (20 pictures, same day):
   bushes on the stream banks. Today: rivers are wide (O739); no one-tile stream.
 - **Desert town of ruined walls.** Sandstone wall stubs, not whole houses, make rooms along a cracked red trail,
   braziers at the crossings, a pyramid at the top of the main street, palms and the sea at the edges. Same as
-  "Towns live" (desert line).
+  "Towns live" (desert line). Today: `town` style `ruins` (O1054) on the waste with a `ruin` share: cracked trails,
+  braziers, a shrine as the landmark.
 - **Tomb in rings.** A square tomb of nested corridors: an outer ring of alcoves with fires, rubble and plants, an
   inner ring, a treasure room in the centre. Lights at every corner. Same as "Alcoves that repeat".
 - **Temple of three crosses.** Three red cross mosaics in a row on a stone floor, guard statues at the gate. A pattern

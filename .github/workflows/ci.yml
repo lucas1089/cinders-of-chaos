@@ -3838,6 +3838,11 @@ jobs:
       - name: Install Lua 5.3 and LuaJIT
         run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
 
+      - name: Area planner set pieces and towns (O1054 steps 7 and 8; beside the checks job to keep it under its time limit)
+        run: |
+          python3 -I server/tools/area_plan_setpieces_test.py   # small set pieces (O1054): shrines, plazas, galleries, guards at bridges and doors, treasure nooks, examples/ashvigil_reliquary.json audits
+          python3 -I server/tools/area_plan_towns_test.py   # towns (O1054): square, trails, braziers, landmark, well, gardens, yards, pond; examples emberbrook_hollow and duskmarrow_ruins
+
       - name: Weapon damage per second across styles (weapon_sim.py; the generated weapon_balance_config.lua) and melee items for every melee class
         run: |
           python3 -I server/tools/weapon_sim_test.py

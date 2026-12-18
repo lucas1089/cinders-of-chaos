@@ -1,0 +1,41 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "ashvigil_reliquary",
+  "name": "Ashvigil Reliquary",
+  "biome": "waste",
+  "size": [140, 104],
+  "floors": 1,
+  "level": [120, 220],
+  "seed": 105407,
+  "repair_reach": true,
+  "decoration": "normal",
+  "light": "normal",
+  "water": {"rivers": [{"course": "north-south", "width": [3, 4], "at": 52}]},
+  "set_pieces": {"shrines": 3, "plazas": 1, "galleries": 1, "guards": true, "treasure": 4},
+  "zones": [
+    {"id": "vigil", "floor": 1, "shape": "room", "size": [18, 14], "place": "west", "role": "camp", "pz": true, "ragged": true},
+    {"id": "ashfield", "floor": 1, "size": [34, 26], "place": "northwest", "ragged": true},
+    {"id": "cinderway", "floor": 1, "size": [30, 24], "place": "southwest", "ragged": true},
+    {"id": "reliquary", "floor": 1, "size": [36, 28], "place": "center", "ragged": true},
+    {"id": "emberwell", "floor": 1, "size": [32, 26], "place": "northeast", "ragged": true},
+    {"id": "saltpan", "floor": 1, "size": [30, 24], "place": "southeast", "ragged": true}
+  ],
+  "paths": [
+    {"from": "vigil", "to": "ashfield", "width": 5, "style": "wild"},
+    {"from": "vigil", "to": "cinderway", "width": 5, "style": "wild"},
+    {"from": "ashfield", "to": "reliquary", "width": 5, "style": "wild"},
+    {"from": "cinderway", "to": "reliquary", "width": 5, "style": "wild"},
+    {"from": "reliquary", "to": "emberwell", "width": 5, "style": "wild"},
+    {"from": "reliquary", "to": "saltpan", "width": 5, "style": "wild"}
+  ],
+  "entry": {"zone": "vigil"},
+  "exit": {"zone": "vigil"},
+  "spawns": [
+    {"zone": "ashfield", "monster": "Juggernaut", "count": 13, "pack": 1, "spread": true},
+    {"zone": "cinderway", "monster": "Doombone", "count": 12, "pack": 1, "spread": true},
+    {"zone": "reliquary", "monster": "Hellfire Fighter", "count": 14, "pack": 1, "spread": true},
+    {"zone": "emberwell", "monster": "Hellfire Fighter", "count": 13, "pack": 1, "spread": true},
+    {"zone": "saltpan", "monster": "Juggernaut", "count": 12, "pack": 1, "spread": true}
+  ],
+  "notes": "Example plan of the small set pieces (O1054): an open waste cut by a river. Three shrines of four, a plaza ringed by pillars and a statue gallery stand in the big open zones, guardian statues flank both ends of every bridge, crates and a barrel sit in the nooks. The manifest's stats.set_pieces lists every piece and every refusal."
+}

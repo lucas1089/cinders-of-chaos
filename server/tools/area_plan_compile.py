@@ -748,7 +748,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                         boss=(boss_out['x'], boss_out['y'], boss_out['z']) if boss_out else None, style=style_prof,
                         tops=pres['top'] if pres else None)     # O745: the plateau tops dress with their zone
     if dress:
-        if plan.get('rhythm') or plan.get('alcoves'):
+        if plan.get('rhythm') or plan.get('alcoves') or plan.get('set_pieces') or plan.get('town'):
             dresser.wall_ids = wall_ids
             dresser.halls()        # the mirrored hall pillars first: rhythm and alcoves fill round them
         if plan.get('rhythm'):     # O1054: paired lights along the paths, before the rest of the dressing takes the edges
@@ -757,6 +757,17 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
             dresser.arena(plan['arena'].get('ring', 8))
         if plan.get('alcoves'):    # O1054: the same set of pieces in every bay along the room walls
             dresser.alcoves(plan['alcoves'].get('step', 5))
+        if plan.get('set_pieces'):     # O1054: shrines, plazas, galleries, guards at bridges and doors, treasure nooks
+            dresser.reach = lambda: set(C.tile_reach(walk, arrival, (), edges))
+            dresser.set_pieces(plan['set_pieces'],
+                               bridges=sorted(k for k in crossing if water_g.get(tiles[k]['ground']) == 'bridge'),
+                               doors=[(r_['door'], r_['outside']) for r_ in (bres['records'] if bres else []) if not r_.get('open')])
+        if plan.get('town'):     # O1054: square, trails, braziers, landmark, well, gardens, yards, pond
+            dresser.reach = lambda: set(C.tile_reach(walk, arrival, (), edges))
+            deep = {k for k, t_ in tiles.items() if water_g.get(t_['ground']) == 'deep'}
+            dresser.town(plan['town'], buildings=bres['records'] if bres else [],
+                         shore=sorted(t for t in walk if any((t[0] + dx, t[1] + dy, t[2]) in deep
+                                                             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))))
         dresser.run(wall_ids)
         if chest_out:   # nothing else next to a quest chest (owner request 2026-10-27; area_plan_decor.Dresser.clear_around)
             dresser.clear_around([c['at'] for c in chest_out], plain | wall_ids | {meta['chest']})
@@ -1054,6 +1065,10 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         stats['waterfalls'] = [WF.manifest_of(r_) for r_ in wres['records']]
     if plan.get('repair_reach'):
         stats['reach'] = reach      # in the manifest only when asked: a held plan keeps its bytes
+    if dresser.setlog is not None:
+        stats['set_pieces'] = dresser.setlog     # O1054: only with `set_pieces`
+    if dresser.townlog is not None:
+        stats['town'] = dresser.townlog     # O1054: only with `town`
     if style_prof:
         import area_plan_style as ST
         stats['style'] = ST.manifest_entry(plan['style'], style_prof, style_job, dresser)    # O743: only with `style`

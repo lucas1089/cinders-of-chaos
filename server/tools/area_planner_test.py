@@ -29,13 +29,13 @@ def ok(cond, what):
 
 EX = os.path.join(HERE, 'areaplan', 'examples')
 examples = {f[:-5]: json.load(open(os.path.join(EX, f))) for f in sorted(os.listdir(EX)) if f.endswith('.json')}
-ok(sorted(examples) == ['cinderwake_canyon', 'crypt_boss', 'ember_crowns', 'frostmere_drifts', 'highland_hunt',
-                         'hollowgate_vault', 'lava_cave', 'pyreholm_isles', 'river_hunt', 'ruined_hamlet', 'swamp_hunt',
-                         'temple_throne', 'village_square', 'waterfall_highland'],
-   'fourteen example plans: %s' % sorted(examples))
+ok(sorted(examples) == ['ashvigil_reliquary', 'cinderwake_canyon', 'crypt_boss', 'duskmarrow_ruins', 'ember_crowns',
+                         'emberbrook_hollow', 'frostmere_drifts', 'highland_hunt', 'hollowgate_vault', 'lava_cave', 'pyreholm_isles', 'river_hunt', 'ruined_hamlet',
+                         'swamp_hunt', 'temple_throne', 'village_square', 'waterfall_highland'],
+   'seventeen example plans: %s' % sorted(examples))
 NUMERIC = {'size', 'floors', 'level', 'seed', 'count', 'respawn', 'pack', 'width', 'at', 'x', 'y', 'z', 'gold',
            'experience', 'chest_action', 'floor', 'dx', 'dy', 'radius', 'fords', 'ruin', 'floors_above',
-           'height', 'ramps'}
+           'height', 'ramps', 'shrines', 'plazas', 'galleries', 'treasure', 'gardens'}
 
 
 def numbers_outside(v, key=None):
