@@ -1081,12 +1081,64 @@
    "action": "keep",
    "reason": "map towns, not game progress"
   },
+  "znote": {
+   "action": "keep",
+   "reason": "ZnoteX version row (ZnoteX 2.0.5 schema), no game progress"
+  },
+  "znote_2fa": {
+   "action": "keep",
+   "reason": "website 2FA of the accounts (ZnoteX 2.0.5 schema); accounts survive the wipe, so does their second factor"
+  },
+  "znote_2fa_email_codes": {
+   "action": "keep",
+   "reason": "website 2FA of the accounts (ZnoteX 2.0.5 schema); accounts survive the wipe, so does their second factor; codes expire by themselves"
+  },
+  "znote_2fa_trusted_devices": {
+   "action": "keep",
+   "reason": "website 2FA of the accounts (ZnoteX 2.0.5 schema); accounts survive the wipe, so does their second factor"
+  },
   "znote_accounts": {
    "action": "partial",
    "reason": "website account rows stay; the base store points go to 0",
    "set": {
     "points": 0
    }
+  },
+  "znote_admin_log": {
+   "action": "keep",
+   "reason": "website staff audit record, like chaos_admin_log"
+  },
+  "znote_auction_player": {
+   "action": "wipe",
+   "reason": "character auctions of beta characters (section 9 step 5)"
+  },
+  "znote_changelog": {
+   "action": "keep",
+   "reason": "website changelog text, site content"
+  },
+  "znote_config": {
+   "action": "keep",
+   "reason": "website settings and installer markers (chaos:stock_menu_hidden)"
+  },
+  "znote_convert_map": {
+   "action": "keep",
+   "reason": "record of a legacy database conversion, no beta progress"
+  },
+  "znote_deleted_characters": {
+   "action": "wipe",
+   "reason": "pending deletions of beta characters; the characters go anyway"
+  },
+  "znote_forum": {
+   "action": "keep",
+   "reason": "forum boards of the site; a guild board (guild_id > 0) of a wiped guild is left without members"
+  },
+  "znote_forum_posts": {
+   "action": "wipe",
+   "reason": "forum posts signed by beta characters (player_id, player_name), which go"
+  },
+  "znote_forum_threads": {
+   "action": "wipe",
+   "reason": "forum threads signed by beta characters (player_id, player_name), which go"
   },
   "znote_global_storage": {
    "action": "keep",
@@ -1096,6 +1148,62 @@
    "action": "wipe",
    "reason": "website guild war rows of the wiped guilds"
   },
+  "znote_images": {
+   "action": "keep",
+   "reason": "gallery images of accounts; accounts stay"
+  },
+  "znote_legacy_rows": {
+   "action": "keep",
+   "reason": "record of a legacy database conversion, no beta progress"
+  },
+  "znote_legacy_tables": {
+   "action": "keep",
+   "reason": "record of a legacy database conversion, no beta progress"
+  },
+  "znote_login_attempts": {
+   "action": "wipe",
+   "reason": "login guard log of the beta; ZnoteX prunes it after a day, a lockout ends by itself"
+  },
+  "znote_menu": {
+   "action": "keep",
+   "reason": "website menu, edited by setup/chaos_setup.php"
+  },
+  "znote_migrations": {
+   "action": "keep",
+   "reason": "ZnoteX migrations already applied, with checksums"
+  },
+  "znote_news": {
+   "action": "keep",
+   "reason": "website news, read by the launcher feed"
+  },
+  "znote_pages": {
+   "action": "keep",
+   "reason": "website pages (Rules), site content"
+  },
+  "znote_pagseguro": {
+   "action": "keep",
+   "reason": "payment ledger of money already paid (ZnoteX provider, off on our site; the Chaos store uses chaos_coin_*)"
+  },
+  "znote_pagseguro_notifications": {
+   "action": "keep",
+   "reason": "payment ledger of money already paid (ZnoteX provider, off on our site; the Chaos store uses chaos_coin_*)"
+  },
+  "znote_paygol": {
+   "action": "keep",
+   "reason": "payment ledger of money already paid (ZnoteX provider, off on our site; the Chaos store uses chaos_coin_*)"
+  },
+  "znote_payment_events": {
+   "action": "keep",
+   "reason": "payment ledger of money already paid (ZnoteX provider, off on our site; the Chaos store uses chaos_coin_*)"
+  },
+  "znote_payment_transactions": {
+   "action": "keep",
+   "reason": "payment ledger of money already paid (ZnoteX provider, off on our site; the Chaos store uses chaos_coin_*)"
+  },
+  "znote_paypal": {
+   "action": "keep",
+   "reason": "payment ledger of money already paid (ZnoteX provider, off on our site; the Chaos store uses chaos_coin_*)"
+  },
   "znote_player_reports": {
    "action": "wipe",
    "reason": "website rows of beta characters and orders (section 9 step 5)"
@@ -1104,9 +1212,41 @@
    "action": "wipe",
    "reason": "website rows of beta characters and orders (section 9 step 5)"
   },
+  "znote_serverdata_overrides": {
+   "action": "keep",
+   "reason": "admin edits of config, items and creatures data, no beta progress"
+  },
+  "znote_shop": {
+   "action": "keep",
+   "reason": "ZnoteX store catalogue, no beta progress"
+  },
+  "znote_shop_logs": {
+   "action": "wipe",
+   "reason": "ZnoteX store deliveries to beta characters, like znote_shop_orders"
+  },
+  "znote_shop_offers": {
+   "action": "keep",
+   "reason": "ZnoteX store catalogue, no beta progress"
+  },
   "znote_shop_orders": {
    "action": "wipe",
    "reason": "website rows of beta characters and orders (section 9 step 5)"
+  },
+  "znote_tickets": {
+   "action": "keep",
+   "reason": "support tickets of accounts; accounts stay"
+  },
+  "znote_tickets_replies": {
+   "action": "keep",
+   "reason": "support tickets of accounts; accounts stay"
+  },
+  "znote_visitors": {
+   "action": "wipe",
+   "reason": "visitor IP log of the beta site"
+  },
+  "znote_visitors_details": {
+   "action": "wipe",
+   "reason": "visitor IP log of the beta site"
   }
  }
 }

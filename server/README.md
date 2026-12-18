@@ -40119,7 +40119,10 @@ the password only in a temporary 0600 option file). Run it with `python3 -I`.
   `chaos_founder_revokes`; `players`: the kept ban and log rows).
 - **Fail closed.** A table in the database that the policy does not name stops every mode with exit code 2 and the list.
   `launch_wipe_test.py` fails when a table that `server/sql/*.sql`, the revscripts or the website installer create is not
-  in the policy, so a new table forces a decision.
+  in the policy, so a new table forces a decision. The 41 `znote*` tables of the pinned ZnoteX 2.0.5 schema are listed
+  in the test (`ZNOTEX_TABLES`), since that checkout is outside the repository: accounts, their 2FA, the site's
+  settings, menu, pages, news, migrations, staff log and the payment ledgers stay; auctions, pending deletions, forum
+  threads and posts of beta characters, the ZnoteX store log, the login guard log and the visitor log are wiped.
 - **Dry run** (default): per table the action, rows now, rows that would go, owner decisions, and whether `--execute`
   would pass (server stopped, `players_online` empty). Nothing is written.
 - **`--execute --confirm "WIPE <database>" --backup DUMP`**: refuses (one line, exit 1, nothing changed) unless the

@@ -72,6 +72,20 @@ BASE_TABLES = ['accounts', 'account_viplist', 'players', 'players_online', 'play
                'houses', 'house_lists', 'tile_store', 'market_offers', 'market_history', 'server_config',
                'account_bans', 'account_ban_history', 'ip_bans']
 
+# the znote* tables of ZnoteX 2.0.5 (website/install_site.sh ZNOTEX_COMMIT 07a815e): SQL/znote_schema.sql,
+# SQL/migrations/*.sql and engine/function/migrations.php. The checkout is outside the repository, so the list is here;
+# a production dry run refused all of them that server/sql does not create (2026-12-18)
+ZNOTEX_TABLES = ['znote', 'znote_2fa', 'znote_2fa_email_codes', 'znote_2fa_trusted_devices', 'znote_accounts',
+                 'znote_admin_log', 'znote_auction_player', 'znote_changelog', 'znote_config', 'znote_convert_map',
+                 'znote_deleted_characters', 'znote_forum', 'znote_forum_posts', 'znote_forum_threads',
+                 'znote_global_storage', 'znote_guild_wars', 'znote_images', 'znote_legacy_rows',
+                 'znote_legacy_tables', 'znote_login_attempts', 'znote_menu', 'znote_migrations', 'znote_news',
+                 'znote_pages', 'znote_pagseguro', 'znote_pagseguro_notifications', 'znote_paygol',
+                 'znote_payment_events', 'znote_payment_transactions', 'znote_paypal', 'znote_player_reports',
+                 'znote_players', 'znote_serverdata_overrides', 'znote_shop', 'znote_shop_logs', 'znote_shop_offers',
+                 'znote_shop_orders', 'znote_tickets', 'znote_tickets_replies', 'znote_visitors',
+                 'znote_visitors_details']
+
 
 class FakeDb:
     """row counts per table; query() answers what the tool asks, script() applies a transaction at COMMIT"""
@@ -220,13 +234,30 @@ class PolicyTests(Base):
         self.assertEqual(missing, [], 'tables created in the repository but not in launch_wipe_tables.json: %s' % missing)
 
     def test_no_stale_chaos_entries(self):
-        src = source_tables()
-        stale = sorted(t for t in self.policy if t.startswith(('chaos_', 'znote_')) and t not in src)
+        src = source_tables() | set(ZNOTEX_TABLES)
+        stale = sorted(t for t in self.policy if t.startswith(('chaos_', 'znote')) and t not in src)
         self.assertEqual(stale, [], 'policy tables no CREATE TABLE makes (typo?): %s' % stale)
 
     def test_base_tables_of_section_9_are_named(self):
         for t in BASE_TABLES:
             self.assertIn(t, self.policy, t)
+
+    def test_znotex_tables_are_named(self):
+        missing = sorted(t for t in ZNOTEX_TABLES if t not in self.policy)
+        self.assertEqual(missing, [], 'ZnoteX tables not in launch_wipe_tables.json: %s' % missing)
+        self.assertEqual(lw.unknown_tables(ZNOTEX_TABLES + BASE_TABLES, self.policy), [])
+
+    def test_znotex_decisions(self):
+        # accounts, their 2FA, the site's settings and content and the payment ledgers stay; what points at beta
+        # characters and the beta's logs go
+        for n in ('znote', 'znote_2fa', 'znote_2fa_email_codes', 'znote_2fa_trusted_devices', 'znote_admin_log',
+                  'znote_config', 'znote_menu', 'znote_migrations', 'znote_news', 'znote_pages', 'znote_forum',
+                  'znote_payment_transactions', 'znote_payment_events', 'znote_paypal', 'znote_pagseguro',
+                  'znote_paygol', 'znote_shop_offers', 'znote_tickets'):
+            self.assertEqual(self.policy[n]['action'], 'keep', n)
+        for n in ('znote_auction_player', 'znote_deleted_characters', 'znote_forum_threads', 'znote_forum_posts',
+                  'znote_shop_logs', 'znote_login_attempts', 'znote_visitors', 'znote_visitors_details'):
+            self.assertEqual(self.policy[n]['action'], 'wipe', n)
 
     def test_entries_are_explicit(self):
         for name, e in self.policy.items():
