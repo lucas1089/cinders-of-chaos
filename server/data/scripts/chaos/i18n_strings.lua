@@ -5891,6 +5891,8 @@ return {
 			"A aposta não pode ser negativa.",
 		["Guild wars are closed."] =
 			"As guerras de guild estão fechadas.",
+		["Guild wars are closed on a non-PvP world."] =
+			"As guerras de guild estão fechadas em um mundo sem PvP.",
 		["Only the guild leader or a vice-leader can declare war."] =
 			"Só o líder ou um vice-líder da guild pode declarar guerra.",
 		["There is no guild of that name."] =
