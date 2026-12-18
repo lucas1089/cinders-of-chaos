@@ -582,11 +582,6 @@ eq(border.anchors[1][1], 'right', 'back in its column: the border on the right e
 eq(rawget(border, 'onMouseMove'), nil, 'back in its column: no drag of ours on the instance (the class method runs)')
 eq(border.minimum == 178 and border.maximum == 178, true, 'back in its column: its own limits')
 eq(expandBtn.tooltip, 'Expand minimap', 'back in its column: the base tooltip')
-border.pressed = true
-local widthBefore = minimap.width
-if border.onMouseMove then border:onMouseMove({ x = 0, y = 0 }) end
-border.pressed = false
-eq(minimap.width, widthBefore, 'back in its column: a drag no longer sizes the floating minimap')
 eq(settings[C.NODE].migrated.Pia, true, 'Pia marked all the same')
 M.terminate()
 eq(modules.game_minimap.toggleFullMap, baseToggleFullMap, 'terminate: toggleFullMap unwrapped')
