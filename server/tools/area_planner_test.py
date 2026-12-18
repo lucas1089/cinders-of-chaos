@@ -795,5 +795,64 @@ ok(any('teleport at (4, 1, 7) has the blocking item 1356' in m for m in rule_msg
 ok(any('teleport at (6, 1, 7) is on a tile nobody can walk on' in m for m in rule_msgs), 'tile rules: a teleport off the walkable set')
 ok(not any('(5, 1, 7)' in m or '(1, 1, 7)' in m or '(7, 1, 7)' in m for m in rule_msgs), 'tile rules: a clean teleport tile and an empty tile are silent')
 
+
+# tile_reach (the faster walk of the campaign audit) against the plain walk it replaced, step for step and in the same
+# order; its seen dict; tile_reach_back against a walk from every tile
+def reach_ref(walk, start, links=(), teleports=(), goal=None):
+    from collections import deque
+    drop, climb, tele = {}, {}, {}
+    for hole, ladder, up in links:
+        drop[hole] = ladder
+        if ladder:
+            climb[ladder] = up
+    for a, b in teleports:
+        tele[a] = b
+    dist = {start: 0} if start in walk else {}
+    q = deque(dist)
+    while q:
+        t = q.popleft()
+        d = dist[t] + 1
+        nxt = [(t[0] + dx, t[1] + dy, t[2]) for dx, dy in C.D8]
+        for special in (drop, climb, tele):
+            if t in special and special[t]:
+                nxt.append(special[t])
+        for n in nxt:
+            if n in walk and n not in dist:
+                dist[n] = d
+                if n == goal:
+                    return dist
+                q.append(n)
+    return dist
+
+
+import random as _rnd  # noqa: E402
+rr = _rnd.Random(1078)
+same = same_back = same_seen = True
+for _case in range(60):
+    walk_r = {(x, y, z) for x in range(14) for y in range(12) for z in (7, 8) if rr.random() < 0.62}
+    pool = sorted(walk_r) + [(20, 20, 7)]
+    tps = [(rr.choice(pool), rr.choice(pool)) for _ in range(rr.randint(0, 6))]
+    tps += [(tps[0][0], rr.choice(pool))] if tps else []      # a tile with two teleports keeps the last
+    lks = [(rr.choice(pool), rr.choice(pool + [None]), rr.choice(pool)) for _ in range(rr.randint(0, 3))]
+    st = rr.choice(pool)
+    goal = rr.choice(pool + [None])
+    a_, b_ = reach_ref(walk_r, st, lks, tps, goal), C.tile_reach(walk_r, st, lks, tps, goal)
+    same = same and list(a_.items()) == list(b_.items())
+    back = C.tile_reach_back(walk_r, st, tps)
+    same_back = same_back and back == {t for t in walk_r if st in reach_ref(walk_r, t, (), tps)}
+    starts = [rr.choice(pool) for _ in range(4)]
+    union = set()
+    for s in starts:
+        if s not in union:
+            union |= set(reach_ref(walk_r, s, (), tps))
+    seen_d = {}
+    for s in starts:
+        if s not in seen_d:
+            C.tile_reach(walk_r, s, (), tps, seen=seen_d)
+    same_seen = same_seen and set(seen_d) == union
+ok(same, 'tile_reach: the same steps in the same order as the plain walk (links, teleports, a goal)')
+ok(same_back, 'tile_reach_back: the tiles whose walk reaches the goal')
+ok(same_seen, 'tile_reach seen: the walks from many starts reach the union of their reaches')
+
 print('area planner: %d checks, %d failed' % (checks, fails))
 sys.exit(1 if fails else 0)

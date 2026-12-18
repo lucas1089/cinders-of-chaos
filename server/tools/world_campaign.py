@@ -1526,7 +1526,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         dist = {}
         for s in starts:
             if s not in dist:
-                dist.update(C.tile_reach(walk, s, (), edges_))
+                C.tile_reach(walk, s, (), edges_, seen=dist)   # a copy's walk stops where an earlier one went
         n = 0
         for k in sorted(among):
             if k in walk and k not in dist and k in owner and areas[owner[k]]['kind'] == 'land':
@@ -1767,9 +1767,21 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     foot = [e for e in edges_all if e[0] not in world_portals]
     # O974: nothing sealed: one reach on foot from the first temple over every continent (the link areas join them)
     dist_all = C.tile_reach(walk, conts[0]['temple'], (), edges_all)
+    # the reach on foot of the zone starts and copy entries: two tiles that reach each other reach the same tiles, so
+    # one walk forward and one backward serve every entry of a part (the copies of one block, the main land)
+    parts = []
+
+    def foot_reach(e):
+        for fwd, bwd in reversed(parts):
+            if e in fwd and e in bwd:
+                return fwd
+        fwd = C.tile_reach(walk, e, (), foot)
+        parts.append((fwd, C.tile_reach_back(walk, e, foot)))
+        return fwd
+    leaks = {}
     for ci, rec in enumerate(conts):
         mine = {k for k in walk if cont_of.get(k) == ci}
-        miss = mine - set(dist_all)
+        miss = {k for k in mine if k not in dist_all}
         rec['reach'] = dict(walkable=len(mine), reached=len(mine) - len(miss), unreached=len(miss), foreign=0)
         if miss:
             E('%s: %d walkable tile(s) not reached on foot from the first temple (first %s)' % (
@@ -1777,28 +1789,28 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         rec['chain'] = []
         for k in range(len(rec['zones']) - 1):
             a, b = rec['zones'][k], rec['zones'][k + 1]
-            fd = C.tile_reach(walk, tuple(a['start']), (), foot, goal=tuple(b['start']))
-            okk = tuple(b['start']) in fd
+            okk = tuple(b['start']) in foot_reach(tuple(a['start']))
             rec['chain'].append(dict(zones=[a['id'], b['id']], on_foot=okk))
             if not okk:
                 E('%s: zone %s is not reached on foot from %s' % (rec['id'], b['id'], a['id']))
         for zr in rec['zones']:
             for cp in zr['copies']:
-                fd = C.tile_reach(walk, tuple(cp['entry']), (), foot)
+                fd = foot_reach(tuple(cp['entry']))
                 aw = by_id[cp['area']]['res']['walk'] & walk
-                lost = aw - set(fd)
+                lost = {t for t in aw if t not in fd}
                 cp['reached'] = not lost
                 if lost:
                     E('copy %s: %d walkable tile(s) not reached on foot from its entry' % (cp['area'], len(lost)))
                 if cp['copy']:
-                    leak = [t for t in fd if not (lambda b_: b_[0] <= t[0] <= b_[2] and b_[1] <= t[1] <= b_[3])(
-                        blocks[(zr['act'], cp['copy'])][2])]
-                    if leak:
-                        E('copy %s: %d tile(s) outside its block reached on foot' % (cp['area'], len(leak)))
+                    b_ = tuple(blocks[(zr['act'], cp['copy'])][2])
+                    if (id(fd), b_) not in leaks:
+                        leaks[(id(fd), b_)] = sum(1 for t in fd if not (b_[0] <= t[0] <= b_[2] and b_[1] <= t[1] <= b_[3]))
+                    if leaks[(id(fd), b_)]:
+                        E('copy %s: %d tile(s) outside its block reached on foot' % (cp['area'], leaks[(id(fd), b_)]))
     # the whole road on foot: the first zone to the last boss
     first_z, last_z = zones_out[0], zones_out[-1]
     end = tuple(last_z['boss']['at']) if last_z.get('boss') and last_z['boss'].get('at') else tuple(last_z['start'])
-    on_foot = end in dist_all or end in C.tile_reach(walk, tuple(first_z['start']), (), foot, goal=end)
+    on_foot = end in dist_all or end in foot_reach(tuple(first_z['start']))
     if not on_foot:
         E('the last boss %s is not reached on foot from %s' % (end, first_z['id']))
     for g in entries:
@@ -2104,8 +2116,11 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
     for k in sorted(redo_round(tiles, sealed | painted)):
         surf.lay(k)
     laid = 0
+    todo = None
     for _round in range(2):
-        f = world_faults(tiles, walk, surf, floors, skip, keep=1 << 30, edges_only=True)
+        # lay changes the items of the tile it lays and nothing else, and a tile's `no_piece` reads its own items only
+        # (the grounds round it): after the first round only the tiles it laid can change
+        f = world_faults(tiles, walk, surf, floors, skip, keep=1 << 30, edges_only=True, only=todo)
         todo = [tuple(p) for p in f['no_piece'][1]]
         if not todo:
             break
@@ -2166,7 +2181,7 @@ def seal_land_black(surf, tiles, owner, conts, grids, deep):
     return new
 
 
-def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_only=False):
+def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_only=False, only=None):
     """O974: the map faults of a campaign world that CI fails on, counted on the given floors: a tile with no ground,
     a walkable floor next to no tile (cut off against the black), two walkable families that meet with no edge either
     way (buildings left out: a house floor meets the street at its door), a contact whose edge pieces the tile does
@@ -2184,6 +2199,7 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
     (coast_faults: `coast_notch`, `coast_run`, `coast_thin`)
     edges_only (O1030, the last pass's rounds that only ask for `no_piece`): the walkable edge checks alone
     (`void_edge`, `unbordered`, `no_piece`); the rest stays at 0, and the pass runs in a fraction of the time
+    only (with edges_only): those tiles alone are looked at (the tiles the round before laid again)
     -> {kind: [count, [up to keep positions]]}"""
     out = {k: [0, []] for k in FAULTS}
     opened = getattr(surf, 'opened', None) or set()   # O988: the ways reopen_blocked cut through the gravel edge
@@ -2211,7 +2227,21 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
         if len(row[1]) < keep:
             row[1].append(list(k))
     grounds = set(surf.fam)
-    for k in sorted(tiles):
+    layered = set(WCN.LAYERED_SWAP)
+    fam_get, stiles_get, walkable_get = surf.fam.get, surf.tiles.get, surf.walkable.get
+    BAD, UNSET = object(), object()
+    # (f, h) -> the piece ids an f tile carries one of next to an h tile (None: no rule; BAD: no edge either way)
+    sea_need, land_need = {}, {}
+
+    def piece_ids(ps):
+        return frozenset(ps.values()) if ps else None
+    # edges_only asks nothing of a tile off the walk that has its ground
+    if edges_only:
+        pool = tiles.items() if only is None else ((k, tiles[k]) for k in set(only) if k in tiles)
+        order = sorted(k for k, t in pool if k[2] in floors and (k in walk or not t.get('ground')))
+    else:
+        order = sorted(tiles)
+    for k in order:
         if k[2] not in floors:
             continue
         t = tiles[k]
@@ -2235,7 +2265,7 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
             if any((k[0] + dx, k[1] + dy, k[2]) not in tiles and not shows_below((k[0] + dx, k[1] + dy, k[2]))
                    for dx, dy in C.D8):
                 add('land_black', k)
-        if not edges_only and ids & set(WCN.LAYERED_SWAP):
+        if not edges_only and ids & layered:
             add('cut_decor', k)
         if not edges_only and g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles \
                 and (k[0] + 1, k[1] + 1, k[2]) not in opened:
@@ -2244,32 +2274,41 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
             add('mountain_gap', k)
         if k not in walk:
             continue
-        if any((k[0] + dx, k[1] + dy, k[2]) not in tiles for dx, dy in C.D8):
-            add('void_edge', k)
-        f = surf.fam.get(g)
-        if f is None or not surf.walkable.get(f, True) or k in skip:
+        x, y, z = k
+        nbs = ((x, y - 1, z), (x + 1, y - 1, z), (x + 1, y, z), (x + 1, y + 1, z), (x, y + 1, z), (x - 1, y + 1, z),
+               (x - 1, y, z), (x - 1, y - 1, z))    # C.D8
+        for q in nbs:
+            if q not in tiles:
+                add('void_edge', k)
+                break
+        f = fam_get(g)
+        if f is None or not walkable_get(f, True) or k in skip:
             continue
         bad = missing = False
-        for dx, dy in C.D8:
-            q = (k[0] + dx, k[1] + dy, k[2])
+        for q in nbs:
             if q in skip:
                 continue
-            h = surf.family(q)
+            tq = stiles_get(q)
+            h = fam_get(tq['ground']) if tq else None     # surf.family(q)
             if q not in walk:
                 # O976: the sea (lava, the void) is not walkable; a floor meeting it carries its edge where one exists
-                if h in sea_fams and h != f and h not in surf.water_fams:
-                    ps = surf.edge(f, h)
-                    if ps and not ids & set(ps.values()):
-                        missing = True
-                continue
-            if h is None or h == f or not surf.walkable.get(h, True):
-                continue
-            if not surf.bordered(f, h):
-                bad = True
-            else:
-                ps = surf.edge(f, h)
-                if ps and not ids & set(ps.values()):
+                ps = sea_need.get((f, h), UNSET)
+                if ps is UNSET:
+                    ps = sea_need[(f, h)] = piece_ids(surf.edge(f, h)) \
+                        if h in sea_fams and h != f and h not in surf.water_fams else None
+                if ps and not ids & ps:
                     missing = True
+                continue
+            if h is None or h == f or not walkable_get(h, True):
+                continue
+            ps = land_need.get((f, h), UNSET)
+            if ps is UNSET:
+                ps = land_need[(f, h)] = piece_ids(surf.edge(f, h)) if surf.bordered(f, h) else BAD
+            if ps is BAD:
+                bad = True      # unbordered, whatever else the tile misses
+                break
+            if ps and not ids & ps:
+                missing = True
         if bad:
             add('unbordered', k)
         elif missing:

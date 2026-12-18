@@ -925,7 +925,9 @@ def map_edges(tiles, walk, ids):
     """the floor changes and portals of the tiles, as (from, to): what a player steps or is moved through"""
     hole, ladder, portal, up_n, up_w, down_g = ids
     edges = []
-    for k in sorted(tiles):
+    moves = {hole, ladder, portal, up_n, up_w}
+    # only the tiles that move a player, in the same order (sorting a whole campaign world took seconds a call)
+    for k in sorted(k for k, t in tiles.items() if t['ground'] == down_g or any(i in moves for i, _a in t['items'])):
         t = tiles[k]
         x, y, z = k
         if t['ground'] == down_g:
