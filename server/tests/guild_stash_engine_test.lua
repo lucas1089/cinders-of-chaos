@@ -80,7 +80,8 @@ Chaos.select = function(q)
 	return {}
 end
 Chaos.totalMoney = function(p) return p.gold or 0 end
-Chaos.saveCharacter = function() return true end
+local saves = 0
+Chaos.saveCharacter = function() saves = saves + 1 return true end
 ItemType = function(id) return {getId = function() return id end, getName = function() return "item" .. id end,
 	getClientId = function() return id + 1000 end, isStackable = function() return true end, isPickupable = function() return true end} end
 dofile("data/scripts/chaos/guild.lua")
@@ -201,6 +202,7 @@ ok(lastSent("stash"), "the stash answers")
 DB.daily = {{rule_key = key, count = 1}}
 writes = {}
 ChaosRateLimit = nil
+saves = 0
 local okT, text = G.depotTake(plain, 1)
 ok(okT, "a take under the limit (" .. tostring(text) .. ")")
 local reserved, deleted
@@ -211,9 +213,11 @@ end
 ok(reserved, "the day's count is reserved under the limit")
 ok(deleted, "the row is removed")
 eq(#plain.added, 1, "the item reaches the character")
+eq(saves, 1, "the character is saved once the row is gone (a crash before the next save would lose the item)")
 execResult = 0
 okT, text = G.depotTake(plain, 1)
 eq(okT, false, "the limit reached between the read and the write")
+eq(saves, 1, "a refused take saves nothing")
 eq(text, "You took 2 items today, the most your stash rule allows.", "the reason")
 execResult = 1
 
