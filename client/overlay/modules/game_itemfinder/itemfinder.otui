@@ -2,7 +2,7 @@
 // (its sources by section, each section with its own pages). Styles from client_chaos_theme. Fits a 1280x720 screen.
 
 ItemFinderText < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   phantom: true
@@ -190,7 +190,7 @@ ChaosKitMainWindow
     anchors.left: searchEdit.left
     margin-left: 7
     text-auto-resize: true
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     phantom: true
     !text: tr('Search an item...')

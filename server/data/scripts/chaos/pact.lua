@@ -453,7 +453,7 @@ local pactService = {
 		if not ends then
 			return "Something went wrong. Your coins were refunded."
 		end
-		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Your Chaos Pact runs until %s. Claim your %d Pact Marks every day in Character > Chaos Pact.",
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Your Chaos Pact runs until %s. Claim your %d Pact Marks every day in Hero > Chaos Pact.",
 			ChaosTimezone.date("%Y-%m-%d %H:%M", ends), cfg.pact.dailyMarks))
 		refreshPlayer(player)
 		return true
@@ -779,7 +779,7 @@ function login.onLogin(player)
 		local left = Core.daysLeft(st.pactEnds, now)
 		local text = Chaos.t(player, left == 1 and "Your Chaos Pact runs for %d more day." or "Your Chaos Pact runs for %d more days.", left)
 		if Core.claim(cfg, st, now, Chaos.dayKey(now)) then
-			text = text .. " " .. Chaos.t(player, "Today's %d Pact Marks wait in Character > Chaos Pact.", cfg.pact.dailyMarks)
+			text = text .. " " .. Chaos.t(player, "Today's %d Pact Marks wait in Hero > Chaos Pact.", cfg.pact.dailyMarks)
 		end
 		player:sendTextMessage(MESSAGE_STATUS_CONSOLE_BLUE, text)
 		Pact.warnExpiry(player, true)

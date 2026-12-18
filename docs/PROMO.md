@@ -18,8 +18,10 @@ Ready-to-paste post texts are in pt-BR and en. Related: docs/BETA.md (the beta i
 | Creator program, creator codes, referral link | site Creators page; game | O320, referral |
 | Trailer 60 s (16:9 and 9:16), class short, world short (pt-BR, en) | built on demand, not committed (too big); see below | `website/tools/gen_promo_video.py` |
 
-Dates on the posters: `website/tools/promo_source.json` `dates`. Empty today, so no date line is drawn. Ask Claude to fill
-them and regenerate once the beta dates are fixed.
+The `dates` field in `website/tools/promo_source.json` supplies the poster dates.
+Its `beta_label` adds "Data prevista" / "Planned date" over the beta date while it is not final.
+Since 2026-12-14, the beta posters have shown the planned start time of 29/01/2027 15:00 (Brasília).
+The launch date line follows `launch_config.lua` and reads "Em breve" while the launch is open.
 
 Not in the repo: gameplay footage and screenshots. They need the real client. Sections 3 to 5 say what to capture.
 

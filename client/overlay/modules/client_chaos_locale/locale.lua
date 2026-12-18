@@ -91,6 +91,27 @@ function M.int(value) return L.formatInteger(value, M.lang) end
 -- a number text written in the English form (what the client's own groupers write) for the language in use
 function M.localize(text) return L.localize(text, M.lang) end
 
+-- ---------------------------------------------------------------- boss names (O1045)
+-- Every boss of ours has a pt-BR name (boss_names_data.lua). ChaosLocale.bossName(name) is the name a window shows
+-- (the bestiary, the monster bar, the Boss Spawns window, the Death Recap): the pt-BR one in pt-BR, else the name.
+-- The name over the head: base patch 0258 (g_client.setCreatureDisplayName) draws a monster of that name with the
+-- text set here; English clears the table. creature:getName() stays the English name every module keys by.
+M.bossNames = M.bossNames or {}
+function M.bossName(name)
+  return L.bossName(M.bossNames, name, M.lang)
+end
+
+local function syncBossNames()
+  if not (g_client and g_client.setCreatureDisplayName) then return false end
+  if g_client.clearCreatureDisplayNames then pcall(g_client.clearCreatureDisplayNames) end
+  if M.lang ~= 'pt-BR' then return true end
+  -- keyed by the lower-case English name; the engine matches the creature's name in any case
+  for low, shown in pairs(M.bossNames) do
+    pcall(g_client.setCreatureDisplayName, low, shown)
+  end
+  return true
+end
+
 -- ---------------------------------------------------------------- the system's language
 local function systemNames()
   local names = {}
@@ -251,6 +272,7 @@ function M.set(lang, quiet)
   M.lang = lang
   M.table = lang ~= 'en' and M.tables[lang] or nil
   pcall(g_settings.set, SETTING, lang)
+  pcall(syncBossNames)
   local baseChanged = syncBase(lang)
   sendHello()
   if changed then
@@ -291,6 +313,7 @@ end
 
 function init()
   M.tables['pt-BR'] = L.prepare(ChaosLocaleStrings and ChaosLocaleStrings['pt-BR'])
+  M.bossNames = L.prepareBossNames(rawget(_G, 'ChaosBossNames'))
   installHook()
   local ok, saved = pcall(g_settings.getString, SETTING)
   local lang = L.choose(ok and saved ~= '' and saved or nil, systemNames())

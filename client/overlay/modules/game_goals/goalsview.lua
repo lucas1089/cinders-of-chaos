@@ -336,6 +336,29 @@ function V.trackerAnchors(hasLeftPanels)
   }
 end
 
+-- UI audit 2026-12-16: the tracker is docked under the minimap, right aligned with it, while the minimap window sits over
+-- the map (the right column of the layout) and nothing else holds that place. map, mini: rects { x, y, width, height } on
+-- the screen; w, h: the tracker's size; gap: the space under the minimap; bottomY: the lowest y it may reach (the hotbar
+-- or the chat). Returns x, y of the tracker's top left, or nil when it does not fit there (it stays at the left edge).
+function V.trackerDock(map, mini, w, h, gap, bottomY)
+  if type(map) ~= 'table' or type(mini) ~= 'table' then return nil end
+  local mx, mw, mh = num(mini.x), num(mini.width), num(mini.height)
+  if mw <= 0 or mh <= 0 then return nil end
+  local right = mx + mw
+  if mx < num(map.x) or right > num(map.x) + num(map.width) + 2 then return nil end
+  w, h = num(w), num(h)
+  local x = math.max(num(map.x), right - w)
+  local y = num(mini.y) + mh + num(gap)
+  if bottomY ~= nil and y + h > num(bottomY) then return nil end
+  return x, y
+end
+
+-- UI audit 2026-12-16: on a phone the tracker steps aside while the chat is open (the chat and the tracker share the
+-- left half of a small screen)
+function V.hideForChat(isPhone, chatOpen)
+  return isPhone == true and chatOpen == true
+end
+
 -- A tall tracker (goals, ascension and spell quest together) centred on the map climbed over the character plate and
 -- the buff bar top left and hid the health and mana bars (seen in a client 2026-11-27, V38, a Templar of level 1483
 -- with the Ascension section open). Screen y of the map top, its height, the tracker's height and the lowest point of
@@ -373,8 +396,8 @@ function V.fewerRows(shown)
   return shown - 1
 end
 
--- Phone tracker: at most `max` rows over the sections in order (welcome path, goals, ascension, spell quest). Returns the rows shown per
--- section and the count left out ("+N" line). max nil or below 1 shows everything (desktop).
+-- Tracker: at most `max` rows over the sections in order (welcome path, goals, ascension, spell quest). Returns the rows shown per
+-- section and the count left out ("+N" line). max nil or below 1 shows everything. Phone and desktop both take 3 (UI audit 2026-12-16).
 function V.budget(counts, max)
   local shown, hidden, left = {}, 0, tonumber(max) and math.floor(max) or nil
   if left and left < 1 then left = nil end

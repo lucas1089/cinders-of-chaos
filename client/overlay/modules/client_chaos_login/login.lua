@@ -388,7 +388,10 @@ local function layoutPanel()
     eg:moveChildToIndex(forge, 1)
   end
 
+  -- a phone: the mobile plate's side blocks are 49 px wide (41 on a desktop), so the fields start 16 px further in and
+  -- are narrower (UI audit 2026-12-16: the Account caption stood on the left block and read as cut)
   local X0, FW, GAP, TW = 28, 196, 10, 72
+  if phone then X0, FW = 44, 180 end
   local top = phone and 42 or 34
   local rowLabel = top + 12
   local rowField = rowLabel + 14
@@ -432,9 +435,10 @@ local function layoutPanel()
     l:setFont('verdana-11px-rounded')
     l:setColor('#b5a68e')
   end
-  place(rem, X0, rowChecks, 150, 16)
-  place(remP, X0 + 160, rowChecks, 150, 16)
-  place(auto, X0 + 330, rowChecks, 150, 16)  -- "Login autom\225tico" is wider than "Auto Login"
+  local cs, cw = phone and 150 or 160, phone and 140 or 150
+  place(rem, X0, rowChecks, cw, 16)
+  place(remP, X0 + cs, rowChecks, cw, 16)
+  place(auto, X0 + 2 * cs + (phone and 0 or 10), rowChecks, cw, 16)  -- "Login autom\225tico" is wider than "Auto Login"
   for _, id in ipairs({ 'buttonInformation', 'passwordInformation' }) do
     local b = eg:getChildById(id)
     if b then b:setOpacity(0) b:setPhantom(true) place(b, 0, 0, 1, 1) end

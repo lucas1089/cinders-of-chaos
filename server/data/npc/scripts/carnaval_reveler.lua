@@ -10,7 +10,7 @@ function onCreatureDisappear(cid)		npcHandler:onCreatureDisappear(cid)			end
 if not ChaosNpcFocus then pcall(dofile, "data/lib/chaos_npc_focus.lua") end
 function onCreatureSay(cid, type, msg)
 	if not ChaosNpcFocus or ChaosNpcFocus.hears(cid, npcHandler, msg) then
-		npcHandler:onCreatureSay(cid, type, msg)
+		npcHandler:onCreatureSay(cid, type, ChaosI18n and ChaosI18n.npcWords and ChaosI18n.npcWords(msg) or msg)
 	end
 end
 function onThink()				npcHandler:onThink()					end

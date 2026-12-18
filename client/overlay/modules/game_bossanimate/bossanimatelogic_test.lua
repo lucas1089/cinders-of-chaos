@@ -37,6 +37,8 @@ for _, id in ipairs(IdleWalkLooks) do
   seen[id] = true
 end
 assert(not seen[1534], 'the boss look keeps its own list')
+-- O1029: our bosses with one idle phase walk in place too (boss files, look_idle.csv)
+for _, id in ipairs({ 1473, 2129, 2213, 2214, 2215, 2216 }) do assert(seen[id], 'boss look ' .. id .. ' walks in place') end
 for _, id in ipairs({ 128, 129, 136, 268 }) do assert(not seen[id], 'player outfit look ' .. id .. ' is not on the list') end
 local always, inplace = {}, {}
 local function walker(id, noPatch)

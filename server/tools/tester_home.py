@@ -80,15 +80,20 @@ F_RENT = 'rent charged twice'
 F_BED = 'a bed logout that does not work'
 F_LEAVE = 'a house that could not be left'
 
+def _gold(text):
+    """a gold amount of a server line: the game groups thousands (1,234 / pt-BR 1.234, O1037)"""
+    return int(re.sub(r'[.,]', '', text))
+
+
 BANK_TEXTS = {
-    'deposit': re.compile(r'You deposited (\d+) gold\. Bank balance: (\d+) gold\.'),
-    'withdraw': re.compile(r'You withdrew (\d+) gold(?:\. Bank balance: (\d+) gold\.|; (\d+) gold did not fit)'),
-    'transfer': re.compile(r'You transferred (\d+) gold to (.+?)\.$'),
+    'deposit': re.compile(r'You deposited ([\d.,]+) gold\. Bank balance: ([\d.,]+) gold\.'),
+    'withdraw': re.compile(r'You withdrew ([\d.,]+) gold(?:\. Bank balance: ([\d.,]+) gold\.|; ([\d.,]+) gold did not fit)'),
+    'transfer': re.compile(r'You transferred ([\d.,]+) gold to (.+?)\.$'),
 }
-INCOMING = re.compile(r'^(.+?) transferred (\d+) gold to your bank account\.')
+INCOMING = re.compile(r'^(.+?) transferred ([\d.,]+) gold to your bank account\.')
 # O821: gold the server put into the bank on its own while the bot stood at the banker (auto loot of a late corpse, a pet's fetch,
 # the auto seller, a reward): "Auto loot: 16 gold to your bank." / "Auto Loot: 16 de ouro no seu banco."
-CREDITS = (re.compile(r'(\d+) gold \(?to your bank\b'), re.compile(r'(\d+) de ouro \(?(?:no|para o) seu banco\b'))
+CREDITS = (re.compile(r'([\d.,]+) gold \(?to your bank\b'), re.compile(r'([\d.,]+) de ouro \(?(?:no|para o) seu banco\b'))
 # refusals a player meets in normal play (counted, never a finding)
 EXPECTED_REFUSALS = ('do not have room or capacity', 'bank is busy', 'need level', 'between realms', 'cannot transfer to yourself',
                      'is not available')
@@ -290,8 +295,8 @@ def bank_action(plan):
 
 def balance_said(text):
     """the gold of the banker's balance line ("Your account holds 12345 gold coins." / the window line), else None"""
-    m = re.search(r'(?:account holds|balance is) (\d+) gold', text or '')
-    return int(m.group(1)) if m else None
+    m = re.search(r'(?:account holds|balance is) ([\d.,]+) gold', text or '')
+    return _gold(m.group(1)) if m else None
 
 
 def incoming(texts, me=None):
@@ -300,7 +305,7 @@ def incoming(texts, me=None):
     for t in texts or []:
         m = INCOMING.match(t)
         if m and m.group(1) != me:
-            n += int(m.group(2))
+            n += _gold(m.group(2))
     return n
 
 
@@ -313,7 +318,7 @@ def credits(texts):
         for rx in CREDITS:
             m = rx.search(t)
             if m:
-                n += int(m.group(1))
+                n += _gold(m.group(1))
                 break
     return n
 
@@ -358,7 +363,7 @@ def bank_verdict(plan, before, after, texts, window=None, peer_got=None):
         for t in texts:
             m = BANK_TEXTS['withdraw'].search(t)
             if m:
-                paid = int(m.group(1))   # what fitted; the rest stays in the bank ("did not fit")
+                paid = _gold(m.group(1))   # what fitted; the rest stays in the bank ("did not fit")
         want_c, want_b = paid, -paid
     elif k == 'transfer':
         want_c, want_b = 0, -n
@@ -825,7 +830,7 @@ async def bank_visit(bot, io, clock, online, busy):
         after = await gold_now(bot)
         peer_got = None
         if plan['kind'] == 'transfer' and peer is not None:
-            peer_got = any(('%s transferred %d gold' % (bot.name, plan['amount'])) in x for x in _new_texts(peer, p0))
+            peer_got = any(('%s transferred %s gold' % (bot.name, '{:,}'.format(plan['amount']))) in x for x in _new_texts(peer, p0))
         window = (msg or {}).get('data') if isinstance(msg, dict) else None
         moved, found = bank_verdict(plan, before, after, texts, window, peer_got)
         refusal = next((x for x in texts if any(r in x for r in EXPECTED_REFUSALS)), None)

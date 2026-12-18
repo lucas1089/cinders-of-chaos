@@ -11,7 +11,7 @@ CraftGuideHead < UILabel
   phantom: true
 
 CraftGuideText < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: topLeft
   text-wrap: true
@@ -52,7 +52,7 @@ CraftGuideLine < UIWidget
     anchors.top: name.bottom
     margin-top: 2
     height: 14
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #5fb35a
     text-align: left
     phantom: true

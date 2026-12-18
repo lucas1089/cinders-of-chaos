@@ -267,7 +267,7 @@ return {
 		marksNoItem = "That cosmetic is not on the Marks shelf.",
 		marksOwned = "Your account owns that cosmetic already.",
 		marksShort = "You need %d Pact Marks for that and have %d.",
-		marksBought = "You bought %s with %d Pact Marks. See Character > Cosmetics.",
+		marksBought = "You bought %s with %d Pact Marks. See Hero > Cosmetics.",
 		noPact = "You have no active Chaos Pact.",
 		buildFull = "All your build slots are used (%d). Delete one, or get another slot.",
 		buildLocked = "That build slot is read-only now (your account has %d build slots). Load or delete it.",

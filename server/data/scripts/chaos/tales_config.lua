@@ -231,16 +231,16 @@ local config = {
 				en = "Every Omen sings of the first Cinder, the one that never cooled. The Veiled Choir says it has a name "
 					.. "now. Before I write it, I want proof that someone can walk where it walks: end a warden of the deep "
 					.. "places, then an Ascended Omen. Then come back, and I will tell you its name.",
-				pt = "Todo Presságio canta sobre a primeira Brasa, a que nunca esfriou. O Coro Velado diz que ela agora "
+				pt = "Todo Omen canta sobre a primeira Brasa, a que nunca esfriou. O Coro Velado diz que ela agora "
 					.. "tem um nome. Antes de escrevê-lo, quero prova de que alguém pode andar onde ela anda: derrube um "
-					.. "guardião dos lugares profundos, depois um Presságio Ascendido. Então volte, e eu direi o nome dela."},
+					.. "guardião dos lugares profundos, depois um Ascended Omen. Então volte, e eu direi o nome dela."},
 			steps = {
 				{kind = "kill", count = 1, monsters = {"The Emberdeep Maw", "The Ossuary Warden", "Cinderwing"},
 					text = {en = "Defeat a warden of the deep: the Emberdeep Maw, the Ossuary Warden or Cinderwing",
 						pt = "Derrote um guardião das profundezas: The Emberdeep Maw, The Ossuary Warden ou Cinderwing"}},
 				{kind = "kill", count = 1, monsters = {"Ascended Sangrith", "Ascended Morvane", "Ascended Thalcyra"},
 					text = {en = "Defeat an Ascended Omen behind the Ember Gate",
-						pt = "Derrote um Presságio Ascendido atrás do Portão de Brasa"}},
+						pt = "Derrote um Ascended Omen atrás do Portão de Brasa"}},
 				{kind = "report", text = {en = "Hear the name from the Archivist", pt = "Ouça o nome da Arquivista"}}
 			},
 			rewards = {xpLevels = 0.3, gold = 2500000, items = {{id = GRAFTING, count = 2, name = "Orb of Grafting"}},
@@ -405,7 +405,7 @@ local config = {
 					text = {en = "Find the grave circle (marked on your map)", pt = "Encontre o círculo das covas (marcado no seu mapa)"}}),
 				{kind = "kill", count = 40, monsters = {"Necromancer", "Bonebeast"},
 					text = {en = "End 40 of the circle's servants (Necromancer, Bonebeast)",
-						pt = "Acabe com 40 servos do círculo (Necromancer, Bonebeast)"}},
+						pt = "Acabe com 40 servos do círculo (Necromante, Bonebeast)"}},
 				{kind = "kill", count = 15, monsters = {"Lich", "Banshee"},
 					text = {en = "End 15 keepers of its books (Lich, Banshee)", pt = "Acabe com 15 guardiões de seus livros (Lich, Banshee)"}},
 				{kind = "report", text = {en = "Bring the circle's pages to the Archivist", pt = "Leve as páginas do círculo à Arquivista"}}

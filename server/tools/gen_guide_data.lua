@@ -77,6 +77,40 @@ function Guide.addedEntry(source, module, categories)
 	return nil
 end
 
+-- the hubs of the top menu (client_chaos_topbar/topbar_tree.lua, O550): card text -> hub name. A path of the old
+-- categories ("Trade > Crafting Bench") is shown as the hub that holds the card now ("Trade > Crafting Bench", O1037).
+function Guide.parseHubs(source)
+	local out, hub = {}, nil
+	for line in (source .. "\n"):gmatch("(.-)\r?\n") do
+		local name = line:match("^%s*{ id = '[%w_]+', name = '([^']+)', glyph")
+		if name then
+			hub = name
+		elseif hub then
+			local cards = line:match("cards = { (.*) } }")
+			if cards then
+				for c in cards:gmatch("'([^']+)'") do
+					out[c] = hub
+				end
+			end
+		end
+	end
+	for c in (source:match("T%.PIN_ONLY = (%b{})") or "{}"):gmatch("%['([^']+)'%]") do
+		out[c] = false   -- a pin on the bar, on no hub: the path is its own name
+	end
+	return out
+end
+
+function Guide.hubPaths(menu, hubs)
+	for _, m in ipairs(menu) do
+		if hubs[m.text] then
+			m.path = hubs[m.text] .. " > " .. m.text
+		elseif hubs[m.text] == false then
+			m.path = m.text
+		end
+	end
+	return menu
+end
+
 -- the menu path of a card: the menu text of one of its unlock entries, else the first entry that opens its window
 function Guide.menuOf(card, unlockByKey, menu)
 	for _, u in ipairs(card.unlocks or {}) do
@@ -351,6 +385,8 @@ function Guide.make()
 			known[w] = true
 		end
 	end
+	local tree = readFile("../client/overlay/modules/client_chaos_topbar/topbar_tree.lua")
+	Guide.hubPaths(menu, tree and Guide.parseHubs(tree) or {})
 	return Guide.build(data.features, C.unlocks.entries, menu, G)
 end
 

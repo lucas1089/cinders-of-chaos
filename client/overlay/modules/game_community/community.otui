@@ -1,7 +1,7 @@
 // Community window (game_community), on the kit (UI revamp batch 9): the community goal's bar with its four stages,
 // your contribution and the top contributors, the week's world modifiers; and the Brazier dialog (give gold to the Great
 // Brazier, brazier.otui). The kit X and Escape are the only close. Every hex is a token of client/tools/gen_ui_kit.py; icons from client/tools/gen_community_icons.py (/images/game/buffs/community_* and wmod_*).
-// Opened from the menu (Adventure > Community) or by using the Great Brazier in the temple.
+// Opened from the menu (Social > Community) or by using the Great Brazier in the temple.
 
 CommunityStageChip < ChaosKitPanel
   size: 166 58
@@ -36,7 +36,7 @@ CommunityStageChip < ChaosKitPanel
     anchors.top: name.bottom
     margin-left: 6
     margin-top: 1
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: left
     phantom: true
@@ -46,7 +46,7 @@ CommunityStageChip < ChaosKitPanel
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: left
     phantom: true
@@ -65,7 +65,7 @@ CommunitySourceRow < UIWidget
     id: name
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #b5a68e
     text-auto-resize: true
     phantom: true
@@ -74,7 +74,7 @@ CommunitySourceRow < UIWidget
     id: value
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-auto-resize: true
     phantom: true
@@ -99,7 +99,7 @@ CommunityTopRow < UIWidget
     anchors.right: value.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 6
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: left
     phantom: true
@@ -147,7 +147,7 @@ CommunityModRow < UIWidget
     anchors.top: name.bottom
     margin-top: 1
     margin-right: 4
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: left
     phantom: true

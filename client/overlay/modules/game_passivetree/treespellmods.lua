@@ -42,6 +42,9 @@ function T.text(id)
   if not r then return nil end
   local k = r.support
   if k == 'fork' then
+    if tonumber(r.a) ~= 1 then
+      return tr('%s forks to %d more enemies within 3 sqm for %d%% of the hit. A reduced Fork rune, free.', r.spell, r.a, r.b)
+    end
     return tr('%s forks to %d more enemy within 3 sqm for %d%% of the hit. A reduced Fork rune, free.', r.spell, r.a, r.b)
   elseif k == 'echo' then
     return tr('%s: %d%% chance that its hits strike again for %d%%. A reduced Echo rune, free.', r.spell, r.a, r.b)

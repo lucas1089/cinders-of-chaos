@@ -734,10 +734,14 @@ def live(dat, spr, table=TABLE, sums=SUMS, pending_ok=None):
         return ['the pair ends at item %d: the item packs (%d..) are not in it' % (last, rows[0]['client_id'])], []
     bad = []
     flags_of = {}
+    import fix_fx_p122                  # O1034: an item in its fixed form of pair 122 is held by fix_fx_p122.py live
+    fixed = fix_fx_p122.fixed_items(dat, spr)
     for r in rows:
         cid = r['client_id']
         if cid > last:
             bad.append('%s: item %d is not in the pair' % (r['key'], cid))
+            continue
+        if cid in fixed:
             continue
         t = d.items[cid - 100]
         n = r['frames']

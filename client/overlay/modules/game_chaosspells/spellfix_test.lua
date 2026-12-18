@@ -483,6 +483,28 @@ do
   eq(F.pruneRetiredSlots(nil, lookup, set), 0, 'no mappings')
 end
 
+-- a slot saved with the stock words of a renamed spell gets its current words, so the bar draws the icon, not the words
+-- (UI audit 2026-12-16: a slot showed "exura" as text)
+do
+  local set = F.retiredWordSet(ChaosRemovedSpells, ChaosCappedSpells, ChaosRetiredSpells, ChaosSpellNames, ChaosSpellData)
+  local function lookup() return { notOnServer = false } end
+  local new = ChaosSpellNames['exura'].words
+  eq(F.renamedSlotText('exura', ChaosSpellNames, {}), new, 'old stock words renamed')
+  eq(F.renamedSlotText('EXURA', ChaosSpellNames, {}), new, 'any case')
+  eq(F.renamedSlotText('hello', ChaosSpellNames, {}), nil, 'plain text stays')
+  eq(F.renamedSlotText(new, ChaosSpellNames, {}), nil, 'current words stay')
+  eq(F.renamedSlotText('exura', ChaosSpellNames, { exura = true }), nil, 'words a Chaos spell says now stay')
+  eq(F.renamedSlotText('exura "x"', { exura = { words = 'saen' } }, {}), 'saen "x"', 'the parameter is kept')
+  local maps = {
+    { actionBar = 1, actionButton = 1, actionsetting = { chatText = 'exura' } },
+    { actionBar = 1, actionButton = 2, actionsetting = { chatText = ChaosSpellData[1].words } },
+  }
+  eq(F.pruneRetiredSlots(maps, lookup, set), 1, 'one mapping renamed')
+  eq(maps[1].actionsetting.chatText, new, 'the slot says the new words')
+  eq(maps[2].actionsetting.chatText, ChaosSpellData[1].words, 'a current slot is untouched')
+  eq(F.pruneRetiredSlots(maps, lookup, set), 0, 'a second pass changes nothing')
+end
+
 -- V14 (2026-11-25, seen in a client): Lantern and Greater Lantern stood in the hotbar's Assign Spell list of every class.
 -- The server retired them, but the client renames stock words before F.apply ("utevo lux" -> "vael lyss"), so the
 -- retired set must hold the renamed words too

@@ -109,7 +109,7 @@ def description(cfg, s, level):
         text += ' Three of them combine into one of the next level: use the stack, then left-click the same stack.'
     if counted < level and cfg.get('ceilingNote'):
         text += ' ' + cfg['ceilingNote']
-    return text + ' Use it to open the spell supports (Character > Spell Supports).'
+    return text + ' Use it to open the spell supports (Hero > Spell Supports).'
 
 
 def runes(cfg):

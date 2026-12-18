@@ -1,8 +1,20 @@
 {
+  "enabledPlugins": {
+    "pixellab-pip@pixellab-pip-plugins": true,
+    "ravenseat@ravenseat": true
+  },
   "extraKnownMarketplaces": {
     "pixellab-pip-plugins": {
-      "source": { "source": "github", "repo": "Shilo/pixellab-pip" }
+      "source": {
+        "source": "github",
+        "repo": "Shilo/pixellab-pip"
+      }
+    },
+    "ravenseat": {
+      "source": {
+        "source": "github",
+        "repo": "vegardjorg/ravenseat"
+      }
     }
-  },
-  "enabledPlugins": { "pixellab-pip@pixellab-pip-plugins": true }
+  }
 }

@@ -2,7 +2,7 @@
 // the id creditsWindow, so the checks that look for it still find it; the kit X and Escape of the Help window close it.
 
 CreditsLabel < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-wrap: true
   text-auto-resize: true

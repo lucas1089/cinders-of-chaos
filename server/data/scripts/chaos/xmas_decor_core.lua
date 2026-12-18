@@ -124,6 +124,17 @@ function D.parseRows(cfg, ids)
 	return rows, problems
 end
 
+-- O1038: the campaign rows: cfg.campaign offsets round each temple {x, y, z} (rows of the same shape as D.parseRows)
+function D.campaignRows(cfg, ids, temples)
+	local out = {}
+	for _, t in ipairs(temples or {}) do
+		for _, o in ipairs(cfg.campaign or {}) do
+			out[#out + 1] = {t.x + o[1], t.y + o[2], t.z, o[3], "campaign"}
+		end
+	end
+	return D.parseRows({rows = out}, ids)
+end
+
 function D.step(placed, want)
 	if want and not placed then
 		return "place"

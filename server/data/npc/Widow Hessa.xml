@@ -4,7 +4,7 @@
      (server/tools/areaplan/events/haunted_harvest.json `npcs`); installed by server/tools/install_harvest_event.py. -->
 <npc name="Widow Hessa" script="widow_hessa.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="54" />
+	<look type="926" head="114" body="129" legs="128" feet="114" addons="0" />
 	<parameters>
 		<parameter key="message_greet" value="Shh, |PLAYERNAME|. The dead are listening. Bring me hollow candy and I will {trade}; ask me about the {harvest} if you dare." />
 		<parameter key="message_farewell" value="Keep a lantern lit, |PLAYERNAME|." />

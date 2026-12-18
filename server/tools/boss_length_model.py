@@ -98,7 +98,7 @@ ARENA_BOSSES = (('malgrath_the_drowned_crown.xml', 'malgrath, the drowned crown'
 # campaign_bosses.lua multiplies it by H at the first think (the pace layer skips bosses). The `ref` of the profile holds the fight's health
 # (file x the level factor), the damage of today's model, the uptime and one player
 CAMPAIGN_FOLDER = 'campaign_bosses'
-CAMPAIGN_BOSSES = (('o_carnical_do_poco.xml', 'o carniçal do poço', 15, 150, 0.85), ('grael.xml', 'grael', 80, 150, 0.85),
+CAMPAIGN_BOSSES = (('the_well_ghoul.xml', 'the well ghoul', 15, 150, 0.85), ('grael.xml', 'grael', 80, 150, 0.85),
                    ('velkara.xml', 'velkara', 180, 150, 0.85), ('ithrael.xml', 'ithrael', 240, 150, 0.85),
                    ('malchior.xml', 'malchior', 300, 150, 0.85), ('thraxas.xml', 'thraxas', 365, 150, 0.85),
                    ('caelith.xml', 'caelith', 400, 150, 0.85))

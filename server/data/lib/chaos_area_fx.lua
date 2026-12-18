@@ -12,9 +12,10 @@
 --    the fire, blood, frost and holy bursts (638, 642, 644, 646), the boss hits and the boss deaths send our art again,
 --    and the four pack bursts left the pair. One pack burst stays, the clock face of runes, for two spells only (the
 --    owner: "the arcane big bursts of Veil of Whispers and Reality Rift"): the arcane nova 648 big_nova_arcane_7 that
---    Veil of Whispers (153) sends at the caster's feet, and each implosion of Tear in the Weave (231, the script
---    reality_rift.lua), which asks for arcane_circle: the large effects map that to 648 and pair 29 to its gravity
---    crush (775 weave_crush, which is what a client drew since pair 29). ChaosSpell.vfx (_common.lua) asks
+--    Veil of Whispers (153) sends at the caster's feet. Each implosion of Tear in the Weave (231, the script
+--    reality_rift.lua) asks for arcane_circle: the large effects map that to 648 and pair 29 to its gravity crush (775
+--    weave_crush); from pair 73 it was the clock too, until O1039 (owner 2026-12-16): the spell is death, so from pair 73
+--    it sends our void nova 647 big_nova_void_7 (a disc of 7 tiles, a death effect). ChaosSpell.vfx (_common.lua) asks
 --    C.spellBurst with the name the script sends, after the cosmetic skin and before every other swap, so a skin of the
 --    spell still wins and no other sender of 648 changes. The clock is a disc of 7 tiles, as our nova is.
 -- B. Beams (C.beams): a line spell of the attack kit draws one pack beam from the caster's tile toward the target in place
@@ -74,7 +75,9 @@ C.ON = (C.recordedPair() or 0) >= C.PAIR
 -- A. [spell id] = {the effect name the spell's script sends (ChaosSpell.vfx) = the pack burst}: only for that spell
 C.spellBursts = {
 	[153] = {big_nova_arcane_7 = "ab_arcane_clock"},   -- Veil of Whispers: the arcane nova at the caster's feet
-	[231] = {arcane_circle = "ab_arcane_clock"},       -- Tear in the Weave (reality_rift.lua): each implosion
+	-- Tear in the Weave (reality_rift.lua), each implosion: a death spell, so our void nova 647 (a disc of 7 tiles, the death
+	-- twin of the arcane nova 648), not the arcane clock (O1039, owner 2026-12-16 "Troque os efeitos das seis magias")
+	[231] = {arcane_circle = "big_nova_void_7"},
 }
 
 -- B. [spell id] = the beam (a name of C.ids.beams); its element is the spell's

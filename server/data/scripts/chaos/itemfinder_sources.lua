@@ -418,12 +418,12 @@ function S.salvage(sv, orbId, emit)
 	if not sv or not sv.shard then
 		return
 	end
-	emit("craft", sv.shard.id, {n = "Salvage", d = "gear with a rarity (Economy > Salvage); more for a higher rarity",
+	emit("craft", sv.shard.id, {n = "Salvage", d = "gear with a rarity (Trade > Salvage); more for a higher rarity",
 		o = 0})
 	for _, r in ipairs(sv.recipes or {}) do
 		local id = orbId and orbId(r.key)
 		if id then
-			emit("craft", id, {n = "Salvage bench", d = "combine rune shards (Economy > Salvage)", m = {{sv.shard.id, r.cost}}, o = 1})
+			emit("craft", id, {n = "Salvage bench", d = "combine rune shards (Trade > Salvage)", m = {{sv.shard.id, r.cost}}, o = 1})
 			emit("usedin", sv.shard.id, {ref = id, d = "Salvage bench", v = "x" .. K.int(r.cost)})
 		end
 	end
@@ -1065,7 +1065,7 @@ S.REWARDS[#S.REWARDS + 1] = {key = "charms", fn = function(D, emit)
 	local text = table.concat(where, ", ")
 	for _, it in ipairs(c.items) do
 		if it.key == "shard" then
-			emit("craft", it.id, {n = "Charm salvage", d = "salvage a charm (Character > Charms)", o = 0})
+			emit("craft", it.id, {n = "Charm salvage", d = "salvage a charm (Hero > Charms)", o = 0})
 		elseif it.unique then
 			reward(emit, it.id, nil, "Charm drop", text .. "; " .. (dr.uniqueChance or 0) .. "% of the charms are a unique", 1)
 		else

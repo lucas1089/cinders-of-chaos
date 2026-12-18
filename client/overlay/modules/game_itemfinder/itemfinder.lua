@@ -6,7 +6,7 @@
 -- (monsters and bosses with the chance, Chaos drops, chests and rewards, recipes, NPC shops with the town, the store,
 -- the Gambler, gathering) and what it is used for (recipes, NPCs that buy it). A linked item (a recipe's product or
 -- material) opens on a click; Back / Backspace goes back. The Codex button opens the item's Codex page when it has one.
--- Opened from the menu (Economy > Item Finder), the right-click menu of an item (inventory, containers, the map:
+-- Opened from the menu (Trade > Item Finder), the right-click menu of an item (inventory, containers, the map:
 -- "Where to find"), a right-click on an item of the market or the loot channel (attach), and the Codex
 -- ("Where to find" on an item's page). Logic without client API: itemfinderlogic.lua (itemfinderlogic_test.lua).
 
@@ -217,6 +217,15 @@ local function drawResults()
     window.listInfo:setText('')
   end
   window.listInfo:setVisible(not r or #rows == 0)
+  -- the kit empty state when a search found nothing (UI audit 22); the typing hint stays the plain line
+  local ES = rawget(_G, 'ChaosEmptyState')
+  if ES and r and #rows == 0 then
+    window.listInfo:setVisible(false)
+    ES.show(window, { over = 'listFrame', width = 240, title = tr('No item with a known source matches "%s".', r.q),
+      hint = tr('Try a shorter part of the name.') })
+  elseif ES then
+    ES.hide(window)
+  end
   local p, pages = r and r.p or 1, r and r.pages or 1
   window.listPager.pageLabel:setText(L.pageText(p, pages))
   window.listPager.prevButton:setEnabled(r ~= nil and p > 1)

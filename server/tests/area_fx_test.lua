@@ -218,7 +218,7 @@ for spellId, t in pairs(C.spellBursts) do
 	for name, alt in pairs(t) do
 		bursts = bursts + 1
 		eq(name, asks[spellId], spellId .. ": the name its script sends")
-		eq(alt, "ab_arcane_clock", spellId .. ": the clock face")
+		eq(alt, spellId == 231 and "big_nova_void_7" or "ab_arcane_clock", spellId .. ": the clock face (231: the void nova, O1039)")
 		eq(C.spellBurst(spellId, name), alt, spellId .. ": swapped")
 	end
 end
@@ -266,7 +266,7 @@ do
 	eq(id, 5300, "Veil of Whispers: the clock")
 	okv, count, id = sendsIn(231, "arcane_circle")
 	ok(okv and count == 1, "Tear in the Weave, an implosion: one effect")
-	eq(id, 5300, "Tear in the Weave: the clock, before the pair 29 swap and the large effect")
+	eq(id, 647, "Tear in the Weave: the void nova (O1039), before the pair 29 swap and the large effect")
 	okv, count, id = sendsIn(231, "void_rift")
 	ok(okv and id ~= 5300, "Tear in the Weave: the rift is not the clock")
 	okv, count, id = sendsIn(160, "big_nova_arcane_7")

@@ -3,7 +3,7 @@
 --   server -> client  state {open, pets, catalog, active, out, rest, zone, cooldowns, maxLevel, secondAt}  (petsview.lua)
 --                     xp {species, level, xp, into, need, pct}                    (a kill while the page is open)
 --   client -> server  open | get | close | summon {species} | dismiss | rename {species, name}
--- The top menu (Character > Pets) calls toggle(). The Wardrobe's look preview (host.wardrobePreview()) shows the pet,
+-- The top menu (Hero > Pets) calls toggle(). The Wardrobe's look preview (host.wardrobePreview()) shows the pet,
 -- touched only while this page is shown.
 
 local OPCODE = 254

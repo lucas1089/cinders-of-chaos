@@ -117,6 +117,9 @@ def pt_value(pt, iid, desc, line_en, line_pt):
     new_key = key(with_passive(desc, line_en))
     passive_fmt = key(line_pt)
     if old:
+        if 'Só para: ' in passive_fmt:
+            # O1037: the passive line names the classes already; the flavor's "Linhas X e Y" would list them twice
+            old = re.sub(r'\. Linhas? [^)]*\)', ')', old)
         i = req_at_pt(old)
         return new_key, (old + ' ' + passive_fmt) if i < 0 else (old[:i] + ' ' + passive_fmt + old[i:])
     # no translation of the flavor yet: the English description with the pt-BR passive line
@@ -138,7 +141,8 @@ def write_server_pt(descs):
         _, value = pt_value(pt, iid, desc, line_en, line_pt)
         if value.count('%s') != len(nums):
             raise SystemExit('pt-BR text of %s has %d numbers, the description %d' % (iid, value.count('%s'), len(nums)))
-        rows[english] = value % tuple(nums)
+        # pt-BR writes a decimal comma (1,4%), O1037
+        rows[english] = value % tuple(n.replace('.', ',') for n in nums)
         if iid in NOT_ASKED:
             # a copy dropped before O510 carries the old text ("(Requires level N.)"): its look text reads the new pt-BR
             # text, without the stale sentence, the same as a new copy

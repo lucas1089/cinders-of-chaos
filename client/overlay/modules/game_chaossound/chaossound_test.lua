@@ -15,6 +15,8 @@ g_clock = { millis = function() return now end }
 g_game = { isOnline = function() return false end }
 modules = {}
 SoundChannels = { Music = 1, Ambient = 2, Effect = 3, Bot = 4 }
+dofile(dir .. 'soundlevels.lua')
+dofile(dir .. 'effectsounds.lua')
 dofile(dir .. 'soundlogic.lua')
 S = ChaosSoundLogic
 
@@ -124,6 +126,37 @@ do
   eq(stopped, 1, 'and only once')
 end
 
+-- 4c. O1036: the pitch spread reaches the source; playOther plays another module's file the same way
+do
+  local src = { setPitch = function(s, p) s.pitch = p end }
+  g_sounds.play = function(file, fade, gain) played[#played + 1] = { file = file, gain = gain }; return src end
+  now = 140000
+  eq(playEvent('hit', 0), true, 'a hit plays')
+  eq(src.pitch ~= nil and math.abs(src.pitch - 1) <= S.PITCH.combat + 1e-9, true, 'at a pitch inside the spread')
+  eq(getLastSound().pitch, src.pitch, 'the last sound keeps its pitch')
+  src.pitch = nil
+  now = 150000
+  playEvent('levelup', 0)
+  eq(src.pitch, nil, 'an event keeps its pitch')
+  g_sounds.play = function(file, fade, gain) played[#played + 1] = { file = file, gain = gain }; return {} end
+  now = 160000
+  eq(playOther('/modules/game_spellranks/sounds/combo_a.ogg', 1.0, { group = 'spells', volume = true }), true, 'a combo chime')
+  eq(math.abs(played[#played].gain - S.VOLUMES.normal) < 1e-9, true, 'at the game volume')
+  chanGain = 0.5
+  playOther('/x/lootfilter.ogg', 0.8, { volume = true })
+  eq(math.abs(played[#played].gain - 0.8 * 0.5 * S.VOLUMES.normal) < 1e-9, true, 'the rule gain x the channel x the volume')
+  chanGain = 1
+  local n4 = #played
+  eq(playOther('/x/y.ogg', 1, { group = 'ui' }), false, 'a group switched off: silent')
+  eq(playOther(nil, 1), false, 'no file')
+  eq(#played, n4, 'nothing played')
+  eq(onJourney('Main quest 3/12: Find the key'), true, 'a quest step')
+  eq(played[#played].file:find('events/quest_step', 1, true) ~= nil, true, 'the quest step sound')
+  now = 170000
+  onJourney('Main quest 12/12: The end')
+  eq(played[#played].file:find('events/quest_done', 1, true) ~= nil, true, 'the last step is the quest done')
+end
+
 -- 5. the hooks other modules call are exported and the unknown event is harmless
 eq(playEvent('no_such_event', 0), false, 'an unknown event')
 eq(type(getLastSound()), 'table', 'the last sound is kept for the in-game check')
@@ -136,6 +169,11 @@ do
   end
   eq(read('../game_lootfilter/lootfilter.lua'):find('cs.onLootKill', 1, true) ~= nil, true, 'game_lootfilter calls onLootKill')
   eq(read('../game_goals/goals.lua'):find('cs.onGoalDone', 1, true) ~= nil, true, 'game_goals calls onGoalDone')
+  eq(read('../game_telegraph/telegraph.lua'):find('snd.onTelegraph', 1, true) ~= nil, true, 'game_telegraph calls onTelegraph')
+  eq(read('../game_chaosnotify/notifications.lua'):find('snd.onJourney', 1, true) ~= nil, true, 'game_chaosnotify calls onJourney')
+  eq(read('../game_spellranks/spellranks.lua'):find('snd.playOther', 1, true) ~= nil, true, 'game_spellranks plays through playOther')
+  eq(read('../game_lootfilter/lootfilter.lua'):find('snd.playOther', 1, true) ~= nil, true, 'game_lootfilter plays through playOther')
+  eq(read('../game_lootfilter/lootfilter.lua'):find('channel.play', 1, true), nil, 'no Effect channel play left in the loot filter')
 end
 
 -- 7. world sounds (O888): init() on a mocked client, the server's list on opcode 124, a door used (the old item leaves the
@@ -255,6 +293,42 @@ do
   local idle = false
   for i = n3 + 1, #played do if played[i].file:find('_idle', 1, true) then idle = true end end
   eq(idle, true, 'a monster in view growled or moaned within 30 s')
+  -- O1036: a telegraph in reach warns, a far one not; a potion drunk; an NPC trade; your death
+  local function last() return played[#played].file end
+  now = now + 5000
+  eq(onTelegraph({ z = 7, tiles = { { x = 103, y = 101 } } }), true, 'a boss telegraph three tiles away warns')
+  eq(last():find('events/warn_', 1, true) ~= nil, true, 'the warning sound')
+  now = now + 5000
+  eq(onTelegraph({ z = 7, tiles = { { x = 140, y = 100 } } }), false, 'a far one is silent')
+  eq(onTelegraph({ z = 6, tiles = { { x = 100, y = 100 } } }), false, 'another floor is silent')
+  now = now + 1000
+  handlers[g_game].onTalk('Hero', 50, 1, 'Aaaah...', 0, { x = 100, y = 100, z = 7 })
+  eq(last():find('events/potion_', 1, true) ~= nil, true, 'the potion words: a gulp')
+  local n5 = #played
+  now = now + 1000
+  handlers[g_game].onTalk('Hero', 50, 1, 'hello', 0, { x = 100, y = 100, z = 7 })
+  eq(#played, n5, 'other words are silent')
+  handlers[g_game].onPlayerGoods(500, {})
+  eq(#played, n5, 'goods with no trade open: silent')
+  handlers[g_game].onOpenNpcTrade({})
+  handlers[g_game].onPlayerGoods(500, {})
+  eq(#played, n5, 'the first goods of a trade are the baseline')
+  handlers[g_game].onPlayerGoods(380, {})
+  eq(last():find('events/npc_buy', 1, true) ~= nil, true, 'less money: a buy')
+  now = now + 1000
+  handlers[g_game].onPlayerGoods(420, {})
+  eq(last():find('events/npc_sell', 1, true) ~= nil, true, 'more money: a sale')
+  handlers[g_game].onCloseNpcTrade()
+  local n6 = #played
+  handlers[g_game].onPlayerGoods(100, {})
+  eq(#played, n6, 'after the trade closed: silent')
+  handlers[LocalPlayer].onHealthChange(nil, 300, 500)
+  handlers[LocalPlayer].onHealthChange(nil, 0, 500)
+  eq(last():find('events/death', 1, true) ~= nil, true, 'your death')
+  local n7 = #played
+  now = now + 1000
+  handlers[LocalPlayer].onHealthChange(nil, 0, 500)
+  eq(#played, n7, 'still dead: no second sound')
   terminate()
 end
 

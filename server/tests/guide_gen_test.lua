@@ -41,6 +41,24 @@ eq(menu[1].path, "Character > Spellbook", "path")
 eq(menu[1].module, "game_spellbook", "module")
 eq(menu[2].path, "Character > More > Inventory", "sub-menu path")
 eq(menu[3].module, nil, "an info() entry has no module")
+-- O1037: the old category of a path becomes the hub that holds the card now; a pin-only entry is its own name
+do
+	local hubs = Guide.parseHubs(table.concat({
+		"T.HUBS = {",
+		"  { id = 'hero', name = 'Hero', glyph = 'helm', tabs = {",
+		"    { id = 'character', name = 'Character', cards = { 'Inventory', 'Spellbook' } },",
+		"  } },",
+		"}",
+		"T.PIN_ONLY = { ['Store'] = true }",
+	}, "\n"))
+	eq(hubs.Spellbook, "Hero", "card -> hub")
+	eq(hubs.Store, false, "pin only")
+	local m = Guide.hubPaths({{text = "Spellbook", path = "Hero > Spellbook"}, {text = "Store", path = "Economy > Store"},
+		{text = "Other", path = "Economy > Other"}}, hubs)
+	eq(m[1].path, "Hero > Spellbook", "hub path")
+	eq(m[2].path, "Store", "pin path")
+	eq(m[3].path, "Economy > Other", "unknown kept")
+end
 eq(menu.categories.adventure, "Adventure", "category ids")
 local added = Guide.addedEntry("pcall(api.addEntry, 'social',\n  { text = 'Mentors', icon = 'vip', modules = { 'game_mentor' }, fns = { 'toggle' } })",
 	"game_mentor", menu.categories)

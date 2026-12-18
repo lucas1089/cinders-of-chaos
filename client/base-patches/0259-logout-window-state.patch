@@ -1,6 +1,6 @@
 # Chaos: a logout saves the side panel layout even when a window's title buttons are not reachable
 # (mods/game_trackers/classes/bestiary_tracker.lua, boss_tracker.lua, mods/game_sidebars/sidebars.lua,
-# modules/game_battle/BattleClass.lua, mods/game_party_list/partyClass.lua; after 0001-0256; client/BASE.md "0257").
+# modules/game_battle/BattleClass.lua, mods/game_party_list/partyClass.lua; after 0001-0258; client/BASE.md "0259").
 # Seen 2026-12-15 in a clean copy of the beta package: the server closed the connection about a second after the login,
 # and the logout stopped at bestiary_tracker.lua:389, "attempt to index field 'minimizeButton' (a nil value)", called
 # from game_sidebars.saveConfigJson. That error ended the save, so sidebars.json was never written for that character.
@@ -99,7 +99,7 @@
  	BestiaryTracker.showTrackerData(true)
  end
  
-+-- Chaos (base patch 0257): the window's own on state, not its minimizeButton shortcut. The shortcut was missing at a
++-- Chaos (base patch 0259): the window's own on state, not its minimizeButton shortcut. The shortcut was missing at a
 +-- logout about a second after the login (2026-12-15, the beta package), and the error ended the save of the whole side
 +-- panel layout. UIMiniWindow:minimize and maximize set both. A missing or destroyed window gives the defaults.
  function BestiaryTracker.onLogout()
@@ -164,7 +164,7 @@
  	sortSecond = sortTypes.ASCENDING
  end
  
-+-- Chaos (base patch 0257): the logout (game_trackers offline) can find the window destroyed, and a destroyed widget has
++-- Chaos (base patch 0259): the logout (game_trackers offline) can find the window destroyed, and a destroyed widget has
 +-- no child shortcuts ("attempt to index field 'contentsPanel' (a nil value)"); the panel is looked up by id instead.
  function BossTracker.resetWindow()
 -	if not bossTrackerWindow then
@@ -236,7 +236,7 @@
  end
  
  
-+-- Chaos (base patch 0257): as BestiaryTracker.onLogout, the window's own on state and the defaults without a window.
++-- Chaos (base patch 0259): as BestiaryTracker.onLogout, the window's own on state and the defaults without a window.
  function BossTracker.onLogout()
 +	local window = bossTrackerWindow
 +	local live = window ~= nil and not window:isDestroyed()
@@ -304,7 +304,7 @@
 -	modules.game_trackers.onPlayerUnload()
 -	modules.game_console.onPlayerUnload()
 -	modules.game_skills.onPlayerUnload()
-+    -- Chaos (base patch 0257): each module's unload runs on its own. An error in one (the bestiary tracker's,
++    -- Chaos (base patch 0259): each module's unload runs on its own. An error in one (the bestiary tracker's,
 +    -- 2026-12-15) ended this function, so the side panel layout of the session was not saved. It is logged now.
 +    for _, name in ipairs({'game_battle', 'game_analyser', 'game_minimap', 'game_trackers', 'game_console', 'game_skills'}) do
 +      local ok, err = pcall(function() modules[name].onPlayerUnload() end)
@@ -367,7 +367,7 @@
  		battleListSortOrder = self.sortType,
 -		contentHeight = (self.window.minimizeButton:isOn() and 140 or self.window:getHeight()),
 -		contentMaximized = not self.window.minimizeButton:isOn(),
-+		-- Chaos (base patch 0257): the window's own on state (UIMiniWindow:minimize sets it with the button's)
++		-- Chaos (base patch 0259): the window's own on state (UIMiniWindow:minimize sets it with the button's)
 +		contentHeight = (self.window:isOn() and 140 or self.window:getHeight()),
 +		contentMaximized = not self.window:isOn(),
  		isPartyView = false,
@@ -425,7 +425,7 @@
      battleListSortOrder = self.sortType,
 -    contentHeight = (self.window.minimizeButton:isOn() and 140 or self.window:getHeight()),
 -    contentMaximized = not self.window.minimizeButton:isOn(),
-+    -- Chaos (base patch 0257): the window's own on state (UIMiniWindow:minimize sets it with the button's)
++    -- Chaos (base patch 0259): the window's own on state (UIMiniWindow:minimize sets it with the button's)
 +    contentHeight = (self.window:isOn() and 140 or self.window:getHeight()),
 +    contentMaximized = not self.window:isOn(),
      isPartyView = true,

@@ -50,6 +50,21 @@ def headline(img, gsa, cx, y, text, size, width):
     gsa.gold_text(img, (cx, y), text, gsa.fit(size, "display", text, width), anchor="mm", glow=0.5, spacing=3)
 
 
+def date_label(img, gsa, cx, y, text, size):
+    """The small label over a planned date: the word in light gold between two gold rules that fade outwards."""
+    fnt = gsa.font(size, "heading")
+    gsa.plain_text(img, (cx, y), text, fnt, fill=(255, 223, 156), anchor="mm")
+    layer = gsa.Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = gsa.ImageDraw.Draw(layer)
+    half = fnt.getlength(text) / 2
+    for side in (-1, 1):
+        x0 = round(cx + side * (half + 24))
+        for j in range(100):
+            d.line([(x0 + side * j, y - 1), (x0 + side * j, y)], fill=tuple(gsa.GOLD_3) + (round(255 * (1 - j / 100)),))
+        d.polygon([(x0 - 5, y), (x0, y - 5), (x0 + 5, y), (x0, y + 5)], fill=tuple(gsa.GOLD_3) + (255,))
+    img.alpha_composite(layer)
+
+
 def launch_date_line(gsk, lang, launch_text=None):
     """The date line of the launch post when promo_source.json leaves it empty: the one launch value (launch_config.lua), or
     "Em breve" / "Coming soon" while the launch is open (O463)."""
@@ -80,7 +95,12 @@ def make_event_post(gsk, gsa, src, lang, kind, W, H, seed):
     headline(img, gsa, cx, y, t[kind], 132 if tall else 108, W - 140)
     y += 110 if tall else 84
     if date:
-        gsa.plain_text(img, (cx, y), date, gsa.fit(52, "heading", date, W - 160), fill=gsa.GOLD_3, anchor="mm")
+        label = src["dates"][lang].get(kind + "_label", "")
+        if label:
+            # the label over a date that is not final; the date moves into the gap below, the rest stays put
+            date_label(img, gsa, cx, y - (36 if tall else 25), label, 46 if tall else 42)
+        dy = (23 if tall else 24) if label else 0
+        gsa.plain_text(img, (cx, y + dy), date, gsa.fit(52, "heading", date, W - 160), fill=gsa.GOLD_3, anchor="mm")
         y += 80 if tall else 70
     gsa.divider(img, cx, y, 300)
     y += 70 if tall else 50

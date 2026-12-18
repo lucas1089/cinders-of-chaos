@@ -230,8 +230,10 @@ end }
 _G.g_map = { addAnimatedText = function(t, pos) mapAdds[#mapAdds + 1] = { t = t, pos = pos } end }
 _G.SoundChannels = { Effect = 1 }
 _G.g_resources = { fileExists = function(f) return not f:find('missing', 1, true) end }
-local channel = { play = function(self, file, loops, gain) plays[#plays + 1] = { file = file, gain = gain } return {} end }
-_G.g_sounds = { getChannel = function() return channel end }
+-- O1036: the chime plays through g_sounds.play (two together; never the Effect channel's play, which cuts the one before)
+local channel = { play = function() error('the channel play cuts the sound before') end, getGain = function() return 0.5 end }
+_G.g_sounds = { getChannel = function() return channel end,
+  play = function(file, fade, gain) plays[#plays + 1] = { file = file, gain = gain } return {} end }
 local savedTr = _G.tr
 _G.tr = function(s, ...) if s == 'Steam Burst' then return 'Explosão de Vapor' end return savedTr(s, ...) end
 nowMs = 20000
@@ -239,6 +241,7 @@ msg('combo', { id = 'steam_burst', n = 'Steam Burst', x = 1000, y = 1001, z = 7 
 eq(#mapAdds, 1, 'a label was added to the map') eq(mapAdds[1].pos.x, 1000, 'over the target tile') eq(mapAdds[1].pos.z, 7, 'on its floor')
 eq(mapAdds[1].t.text, 'Explosão de Vapor', 'the text is the pt-BR name through tr()') eq(mapAdds[1].t.color, 143, 'the colour of the combo')
 eq(#plays, 1, 'a chime played') eq(plays[1].file, '/modules/game_spellranks/sounds/combo_a.ogg', 'the reaction chime')
+eq(plays[1].gain, 0.5, 'at the Effect channel gain')
 nowMs = 20100
 msg('combo', { id = 'meat_grinder', n = 'Meat Grinder', x = 1000, y = 1001, z = 7 })
 eq(#mapAdds, 1, 'a second label within 200 ms is thrown away') eq(#plays, 1, 'and its chime')
@@ -270,6 +273,15 @@ _G.g_map.addAnimatedText = function() error('boom') end
 nowMs = 25000
 msg('combo', { id = 'overload', x = 1, y = 6, z = 7 })
 eq(#plays, 4, 'a failing label does not stop the chime') eq(#warnings, 2, 'and is logged')
+_G.g_map.addAnimatedText = function() end
+-- O1036: with game_chaossound the chime goes through its playOther (the game volume, the spells switch)
+local other = {}
+_G.modules.game_chaossound = { playOther = function(file, gain, opts) other[#other + 1] = { file = file, gain = gain, opts = opts } return true end }
+nowMs = 26000
+msg('combo', { id = 'steam_burst', x = 1, y = 6, z = 7 })
+eq(#other, 1, 'the chime through game_chaossound') eq(#plays, 4, 'not the engine directly')
+eq(other[1].opts.group, 'spells', 'the spells switch') eq(other[1].opts.volume, true, 'at the game volume')
+_G.modules.game_chaossound = nil
 _G.tr = savedTr
 
 -- the timer asks rarely: the server pushes ranks now

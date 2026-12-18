@@ -23,6 +23,28 @@ eq(MapMarkerMath.sanitize({ npcmarks = 'false' }).npcmarks, false, 'the stored s
 eq(M.image('new'), '/images/chaos/mapmarkers/npcmark_new', 'gold !')
 eq(M.image('ready'), '/images/chaos/mapmarkers/npcmark_ready', 'gold ?')
 eq(M.image('locked'), '/images/chaos/mapmarkers/npcmark_locked', 'grey !')
+eq(M.image('progress'), '/images/chaos/mapmarkers/npcmark_progress', 'grey ? (O1031)')
+do
+  local m = M.parse({ set = { { n = 'Archivist Maelis', m = 'progress' } } })
+  eq(#m.set, 1, 'a progress mark is kept'); eq(m.set[1].m, 'progress', 'as progress')
+  -- the bob (O1031): 0 at the start, up a quarter in, back at half, down at three quarters, a whole loop a second
+  eq(M.bob(0, 1, 0), 0, 'bob: still at 0')
+  eq(M.bob(250, 1, 0), -2, 'bob: up 1.5 px (rounded) a quarter in')
+  eq(M.bob(500, 1, 0), 0, 'bob: back at half')
+  eq(M.bob(750, 1, 0), 2, 'bob: down at three quarters')
+  eq(M.bob(1250, 1, 0), M.bob(250, 1, 0), 'bob: a loop of a second')
+  eq(M.bob(250, 2, 0), -3, 'bob: grows with the scale')
+  eq(M.bob(250, 9, 0), -3, 'bob: the scale held at 2')
+  local lo, hi = 0, 0
+  for ms = 0, 999, 10 do
+    local v = M.bob(ms, 1, 0)
+    lo, hi = math.min(lo, v), math.max(hi, v)
+  end
+  eq(lo, -2, 'bob: at most 2 px up'); eq(hi, 2, 'bob: at most 2 px down')
+  eq(M.bob(250, 1, M.phase(7)), M.bob(250, 1, 0), 'phase: id 7 is in step with id 0')
+  ok(M.phase(3) > 0 and M.phase(3) < 1, 'phase: 0..1')
+  eq(M.bob(nil, nil, nil), 0, 'bob: junk is still')
+end
 eq(M.image('sparkly'), nil, 'an unknown mark has no image')
 eq(M.image(nil), nil, 'no mark')
 

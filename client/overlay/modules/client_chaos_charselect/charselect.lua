@@ -120,6 +120,13 @@ end
 
 local TOP_ROOM = 56        -- px kept free at the top of the stage (the top menu's System button)
 local BELOW_TEXT = 100     -- px under the platform for the name, class and info lines and the hint (on its plate)
+-- a phone: the lines use the larger $mobile fonts, so the hint plate covered the info line (UI audit 2026-12-16)
+local BELOW_TEXT_MOBILE = 120
+
+local function belowText()
+  local ok, m = pcall(function() return g_app.isMobile() end)
+  return (ok and m == true) and BELOW_TEXT_MOBILE or BELOW_TEXT
+end
 local heroFigure           -- CharSelectCore.figure of the shown outfit
 
 -- the shown character on the dais: its body's centre on the dais centre, its ground row on the top face (a flying one
@@ -133,7 +140,7 @@ local function relayout()
   local fig = heroFigure or Core.figure(CharSelectAnchors, { type = 128 })
   local plat = Core.platformFor(fig)
   -- the dais is seen from above, so it reaches as far below its centre as above it: room for it at 4x
-  local belowRoom = BELOW_TEXT + Core.platformBelow(128, plat)
+  local belowRoom = belowText() + Core.platformBelow(128, plat)
   local feet = math.floor(math.min(H * 0.64, H - belowRoom))
   local T, _, drop = Core.fitPreview(fig, { above = feet - TOP_ROOM, half = cx - 8,
     below = math.max(0, H - belowRoom - feet) })
@@ -419,6 +426,9 @@ local function onShow()
   end
   ensureScreen()
   setLogoHidden(true)
+  -- the living scene's map name stood over the character column (UI audit 2026-12-16): hidden while the list shows
+  local scene = modules.client_chaos_login and modules.client_chaos_login.LoginScene
+  if scene and scene.setCaptionVisible then pcall(scene.setCaptionVisible, false) end
   win:hide()
   screen:show()
   screen:raise()
@@ -434,6 +444,8 @@ local function onHide(showLogin)
   stopWalk()
   if alive(screen) then screen:hide() end
   setLogoHidden(false)
+  local scene = modules.client_chaos_login and modules.client_chaos_login.LoginScene
+  if scene and scene.setCaptionVisible then pcall(scene.setCaptionVisible, true) end
   if showLogin then Api.reset() end
 end
 

@@ -638,11 +638,11 @@ function K.loginLine(cfg, text, st, lang)
 	end
 	local pt = lang == "pt"
 	if K.allDone(cfg, st) then
-		return string.format(pt and "%s: todos os capítulos estão escritos. Aventura > Crônica mostra quem os carregou." or
-			"%s: every chapter is written. Adventure > Chronicle shows who carried them.", pick(text, tarc.title, lang))
+		return string.format(pt and "%s: todos os capítulos estão escritos. Sistema > Crônica mostra quem os carregou." or
+			"%s: every chapter is written. System > Chronicle shows who carried them.", pick(text, tarc.title, lang))
 	end
 	local ch = tarc.chapters[st.chapter]
-	return string.format(pt and "%s: %s está aberto, %s%% escrito. Aventura > Crônica." or "%s: %s is open, %s%% written. Adventure > Chronicle.",
+	return string.format(pt and "%s: %s está aberto, %s%% escrito. Sistema > Crônica." or "%s: %s is open, %s%% written. System > Chronicle.",
 		pick(text, tarc.title, lang), pick(text, ch and ch.title, lang) or "?", tostring(K.chapterPct(cfg, st, st.chapter)))
 end
 

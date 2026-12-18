@@ -309,6 +309,21 @@ do
 	eq(D.unlocked(g), true, "a skipped quest: open") g.storage[mqState] = MQ.states.quiet eq(D.unlocked(g), true, "a quiet character: open")
 	g.storage[mqState] = MQ.states.done g.storage[mqStep] = 0
 	eq(D.unlocked(g), true, "a finished quest: open")
+	-- O1038: the campaign map (the main quest rests, state -1): the Deck opens once the acts before the step's band are done
+	-- and the level reaches it (data/lib/chaos_mqgate.lua campaignPassed; chaos_carddeck.lua:98 asks D.unlocked)
+	local CC = dofile("data/scripts/chaos/campaign_config.lua").storage
+	local cp = mkPlayer("Camp")
+	cp.level = 160
+	cp.storage[CC.base + CC.step] = 2
+	cp.storage[CC.base + CC.acts] = 1
+	eq(ChaosMQGate.actOf(st.level), 3, "the deck step (level 150) is in act II's band")
+	eq(D.unlocked(cp), false, "act I not done: locked")
+	cp.storage[CC.base + CC.acts] = 3
+	eq(D.unlocked(cp), true, "prologue and act I done at level 160: open")
+	cp.level = 140
+	eq(D.unlocked(cp), false, "below the step's level: locked")
+	cp.storage[CC.base + CC.finished] = 1
+	eq(D.unlocked(cp), true, "a finished campaign: open")
 	local h = mkPlayer("Mark")
 	Deck.unlock(h)
 	eq(D.unlocked(h), true, "the stored mark opens it")

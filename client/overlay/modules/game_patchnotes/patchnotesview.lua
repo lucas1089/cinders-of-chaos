@@ -122,6 +122,13 @@ end
 -- page, or a window the side dock lifted out of the right column into the game screen (Battle List, VIP List, a chest:
 -- UI tour fifth review 2026-12-10, the auto-open showed the Help window over the Battle List the player had just opened).
 -- w: the widget, onRoot: a direct child of the root, mine: the Help window.
+-- the player opened a menu entry at `openedAt` (seconds, ChaosTopBar.lastOpenAt): within V.QUIET of it the login
+-- auto-open counts it as another window on screen (UI audit 15: a Battle List card was followed by the patch notes)
+function V.recentOpen(openedAt, now)
+  if type(openedAt) ~= 'number' or type(now) ~= 'number' then return false end
+  return now >= openedAt and now - openedAt < V.QUIET
+end
+
 function V.blocksAuto(w, onRoot, mine)
   if not w or w == mine or not (w.isVisible and w:isVisible()) then return false end
   if onRoot then return w.getClassName ~= nil and w:getClassName() == 'UIWindow' end

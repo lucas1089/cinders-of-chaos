@@ -43,7 +43,11 @@ rift = open(os.path.join(CHAOS, 'rift_config.lua'), encoding='utf-8').read()
 check(re.search(r'chest\s*=\s*\{[^}]*legacyItemIds\s*=\s*\{\s*%d\s*\}' % sid, rift) is not None, 'rift_config.lua chest.legacyItemIds is the 2 x 2 id')
 check(re.search(r'chest\s*=\s*\{[^}]*fallbackId\s*=\s*%d\b' % C.STOCK_SID, rift) is not None, 'rift_config.lua fallbackId is the stock chest')
 descent = open(os.path.join(CHAOS, 'descent_config.lua'), encoding='utf-8').read()
-check(re.search(r'chest\s*=\s*%d\b' % sid2, descent) is not None, 'descent_config.lua objects.chest is the one-tile id')
+sid4, cid4 = C.LOOK_EVENT
+check(re.search(r'chest\s*=\s*%d\b' % sid4, descent) is not None, 'descent_config.lua objects.chest is the event reward chest (O1032)')
+check(re.search(r'chestOld\s*=\s*%d\b' % sid2, descent) is not None, 'descent_config.lua chestOld is the one-tile reward chest')
+check(re.search(r'eventItemId\s*=\s*%d\b' % sid4, rift) is not None, 'rift_config.lua chest.eventItemId is the event reward chest')
+check((sid4, cid4) == (32313, 38758) and C.RANGE[0] <= sid4 <= C.RANGE[1], 'event reward chest: 32313 / 38758 inside the block')
 check(re.search(r'chestFallback\s*=\s*%d\b' % C.STOCK_SID, descent) is not None, 'descent_config.lua chestFallback is the stock chest')
 things = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'client', 'tools', 'sprites', 'art_import', 'reward_chest.csv')
 rows = list(csv.DictReader(open(things, newline='')))
@@ -83,7 +87,8 @@ try:
     data = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
     kids, _ = scan(data)
     by = {k[2]: k for k in kids}
-    check(len(kids) == 5, 'three nodes added (%d)' % len(kids))
+    check(len(kids) == 6, 'four nodes added (%d)' % len(kids))
+    check(by[sid4][3] == cid4, 'below pair 122 the event reward chest wears the one-tile look')
     k = by[sid]
     check(k[3] == cid and k[4] == 2 and k[5] == 9, 'node %d: client %d, container group, flags of the stock chest' % (sid, cid))
     check(dict(k[6])[0x2A] == b'\x03\x00\x1d\x00', 'the node keeps the stock attributes')
@@ -119,14 +124,14 @@ try:
     open(os.path.join(d, 'items', 'items.otb'), 'wb').write(only_big)
     check(C.main([d]) == 0, 'migration: the small look is added to a server with the big one')
     kk = {x[2]: x for x in scan(open(os.path.join(d, 'items', 'items.otb'), 'rb').read())[0]}
-    check(len(kk) == 5 and kk[sid2][3] == cid2 and kk[sid][3] == cid and kk[sid3][3] == cid3, 'migration: all three looks present')
+    check(len(kk) == 6 and kk[sid2][3] == cid2 and kk[sid][3] == cid and kk[sid3][3] == cid3, 'migration: all three looks present')
     again = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
     check(C.main([d]) == 0 and open(os.path.join(d, 'items', 'items.otb'), 'rb').read() == again, 'migration: second run changes nothing')
     # both stale at once (different lengths are possible): both are rewritten
     open(os.path.join(d, 'items', 'items.otb'), 'wb').write(otb(base + [item_node(sid, cid, flags=1, group=2), item_node(sid2, cid2, flags=1, group=2, extra=((0x30, b'xyz'),))]))
     check(C.main([d]) == 0, 'two stale nodes are rewritten')
     kk = {x[2]: x for x in scan(open(os.path.join(d, 'items', 'items.otb'), 'rb').read())[0]}
-    check(len(kk) == 5 and kk[sid][5] == 9 and kk[sid2][5] == 9, 'two stale nodes: both have the stock flags again')
+    check(len(kk) == 6 and kk[sid][5] == 9 and kk[sid2][5] == 9, 'two stale nodes: both have the stock flags again')
     # a taken id
     open(os.path.join(d, 'items', 'items.otb'), 'wb').write(otb(base + [item_node(sid, 5000)]))
     try:
@@ -158,6 +163,34 @@ try:
         check('21584' in str(e), 'a missing stock node is refused')
 finally:
     shutil.rmtree(d)
+
+# O1032: from client pair 122 the quest chests (32311), the coffer (32312) and the event reward chest (32313) wear the chest looks
+srv = tempfile.mkdtemp()
+try:
+    d = os.path.join(srv, 'data')
+    os.makedirs(os.path.join(d, 'items'))
+    stock = item_node(21584, 19250, flags=9, group=2, extra=((0x2A, b'\x03\x00\x1d\x00'),))
+    base = [stock, item_node(2160, 3031)]
+    open(os.path.join(d, 'items', 'items.otb'), 'wb').write(otb(base))
+    open(os.path.join(d, 'items', 'items.xml'), 'w').write('<items>\n</items>\n')
+    open(os.path.join(srv, 'config.lua'), 'w').write('chaosClientPair = 121\n')
+    check(C.main([d]) == 0, 'pair 121: install')
+    old = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
+    kk = {x[2]: x for x in scan(old)[0]}
+    check((kk[32311][3], kk[32312][3], kk[32313][3]) == (38758, 38657, 38758), 'pair 121: the looks of before')
+    open(os.path.join(srv, 'config.lua'), 'w').write('chaosClientPair = 122\n')
+    check(C.main([d]) == 0, 'pair 122: install')
+    new = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
+    kk = {x[2]: x for x in scan(new)[0]}
+    check((kk[32310][3], kk[32311][3], kk[32312][3], kk[32313][3]) == (38657, 48483, 48484, 48484),
+          'pair 122: the quest chest 48483, the coffer and the event chest 48484, the legacy look unchanged')
+    check(all(kk[s_][4] == 2 and kk[s_][5] == 9 for s_ in (32311, 32312, 32313)), 'pair 122: the stock group and flags kept')
+    check(C.main([d]) == 0 and open(os.path.join(d, 'items', 'items.otb'), 'rb').read() == new, 'pair 122: second run changes nothing')
+    open(os.path.join(srv, 'config.lua'), 'w').write('chaosClientPair = 121\n')
+    check(C.main([d]) == 0 and open(os.path.join(d, 'items', 'items.otb'), 'rb').read() == old, 'back to pair 121: the looks of before')
+    check(C.patch_otb(new, True)[0] == new and C.patch_otb(old, False)[0] == old, 'patch_otb is idempotent both ways')
+finally:
+    shutil.rmtree(srv)
 
 print('install_reward_chest_test: %s' % ('OK' if not failed else 'FAILED %d' % failed))
 sys.exit(1 if failed else 0)

@@ -364,7 +364,7 @@ S.unlocks = {
 	-- (lootPouch, the Bottomless Loot Pouch, is retired: storage 7100100 stays reserved, pouches.lua gives its owners a
 	-- Loot Bag item; the store pouches are the "pouch" service below)
 	autoSeller = {storage = ST.shopAutoSeller, name = "the Auto Seller",
-		done = "Mark the items to sell in Economy > Auto Seller."},
+		done = "Mark the items to sell in Hunt > Auto Seller."},
 	rarityAutoloot = {storage = ST.shopRarityAutoloot, name = "Rarity Autoloot",
 		done = "Set it in the Loot Filter (Hunt > Loot Filter)."}
 }
@@ -482,8 +482,8 @@ S.services = {
 		end
 	},
 
-	nameToken = tokenService(ST.nameChangeTokens, "name change", "Character > Services"), -- `what` is a key too
-	vocationToken = tokenService(ST.vocationChangeTokens, "vocation change", "Character > Services"),
+	nameToken = tokenService(ST.nameChangeTokens, "name change", "System > Services"), -- `what` is a key too
+	vocationToken = tokenService(ST.vocationChangeTokens, "vocation change", "System > Services"),
 
 	blessings = {
 		check = function(player)
@@ -740,11 +740,11 @@ function login.onLogin(player)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "World buff active - %s", line))
 	end
 	if player:getStorageValue(ST.nameChangeTokens) > 0 then
-		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You have an unused name change: Character > Services."))
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You have an unused name change: System > Services."))
 	end
 	if player:getStorageValue(ST.vocationChangeTokens) > 0 then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE,
-			Chaos.t(player, "You have an unused vocation change: Character > Services."))
+			Chaos.t(player, "You have an unused vocation change: System > Services."))
 	end
 	return true
 end
