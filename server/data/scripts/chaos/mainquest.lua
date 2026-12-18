@@ -146,7 +146,7 @@ end
 
 local function vars(lang)
 	return K.vars(C(), playerDefenceCfg(), load("data/scripts/chaos/defence_config.lua"),
-		load("data/scripts/chaos/gentledeath_config.lua"), lang)
+		load("data/scripts/chaos/gentledeath_config.lua"), lang, load("data/scripts/chaos/rift_config.lua"))
 end
 W.vars = vars
 

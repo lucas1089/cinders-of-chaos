@@ -374,7 +374,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 4.2 Conclua uma Rift (nível 100)
 
 - Objetivo: Conclua uma Rift
-- Dica: Rifts (nível 100): abra uma chave de Rift no Rift Atlas e derrote o guardião.
+- Dica: Rifts (nível {rift_min}): vá em grupo de {rift_group} ou mais, ou sozinho a partir do nível {rift_solo}. Abra uma chave de Rift no Rift Atlas e derrote o guardião.
 - Conclusão (Ysolde): Uma ferida do mundo, costurada.
 
 ### 4.3 Ganhe um ponto no Rift Atlas (nível 100)

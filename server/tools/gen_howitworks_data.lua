@@ -92,6 +92,12 @@ function Gen.helpers(C)
 		local pt = en:gsub(",", ".")
 		return {en = en, pt = pt}
 	end
+	-- 2 -> {en = "two", pt = "dois"} (a small count in words; past five a config change must add the word)
+	local COUNTS = {{"one", "um"}, {"two", "dois"}, {"three", "três"}, {"four", "quatro"}, {"five", "cinco"}}
+	function H.count(n)
+		local w = COUNTS[tonumber(n)] or error("no word for the count " .. tostring(n))
+		return {en = w[1], pt = w[2]}
+	end
 	-- 20261120 -> {en = "20 Nov 2026", pt = "20/11/2026"}
 	function H.date(yyyymmdd)
 		local y, m, d = floor(yyyymmdd / 10000), floor(yyyymmdd / 100) % 100, yyyymmdd % 100

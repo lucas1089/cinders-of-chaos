@@ -59,10 +59,11 @@ P.features = {
 			return {min = R.tiers[1].minLevel, minTop = R.tiers[n].minLevel, top = n, a1 = R.tiers[1].pick[1], b1 = R.tiers[1].pick[2],
 				a5 = R.tiers[5].pick[1], b5 = R.tiers[5].pick[2], aTop = R.tiers[n].pick[1], bTop = R.tiers[n].pick[2],
 				lives = R.lives.base, extra = R.lives.perExtraPlayer, t1 = H.round(sz[1][3] / 60), t3 = H.round(sz[#sz][3] / 60),
-				partyPct = R.party.rewardPerExtraPlayer, partyCap = R.party.rewardCap}
+				partyPct = R.party.rewardPerExtraPlayer, partyCap = R.party.rewardCap,
+				group = H.count(R.warn.partySize), solo = R.warn.levels[1]}
 		end,
-		who = {"Level {min}+ for tier 1. Higher tiers need more level: tier {top} needs {minTop}. Alone or in a party: a bigger party faces harder monsters and gets +{partyPct}% reward for each extra player (up to +{partyCap}%).",
-			"Nível {min}+ para o nível 1. Níveis mais altos pedem mais nível: o nível {top} pede {minTop}. Sozinho ou em grupo: um grupo maior enfrenta monstros mais fortes e ganha +{partyPct}% de recompensa por jogador extra (até +{partyCap}%)."},
+		who = {"Level {min}+ for tier 1. Go in a group of {group} or more. Solo, level {solo} is recommended. Higher tiers need more level: tier {top} needs {minTop}. A bigger party faces harder monsters and gets +{partyPct}% reward for each extra player (up to +{partyCap}%).",
+			"Nível {min}+ para o nível 1. Vá em grupo de {group} ou mais. Sozinho, o recomendado é o nível {solo}. Níveis mais altos pedem mais nível: o nível {top} pede {minTop}. Um grupo maior enfrenta monstros mais fortes e ganha +{partyPct}% de recompensa por jogador extra (até +{partyCap}%)."},
 		levels = {"Tier 1: monsters of level {a1}-{b1}. Tier 5: {a5}-{b5}. Tier {top} and above: {aTop}-{bTop}. A key shows a recommended level to go alone. Below it a guardian hits very hard, two hits can kill: bring a party or use a lower tier key.",
 			"Nível 1: monstros de nível {a1}-{b1}. Nível 5: {a5}-{b5}. Nível {top} em diante: {aTop}-{bTop}. A chave mostra um nível recomendado para ir sozinho. Abaixo dele um guardião bate muito forte, dois golpes podem matar: leve um grupo ou use uma chave de tier menor."},
 		drops = {"A chest after the boss: gold, orbs and gear. Harder key modifiers give a bigger prize. Seal a tier to get a key for the next one.",
