@@ -579,6 +579,11 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
   - Request: `generateContent` with the prompt and the sheet as inline data, `responseModalities` IMAGE, aspect 1:1, size 2K.
     The API key is a credential of the environment (request_credential for the Google host), never in a file, a command line or the repo.
   - One tool for every redraw: `client/tools/sprites/gemini_redraw.py` (`ref`, `send`, `cut`, `check`; test `gemini_redraw_test.py`, no service). Never a cut script of its own.
+  - `send` holds the Sources rule by code: REF.json records each frame's repository path, crop and sha256 and the sha256 of the sheet.
+    It refuses a sheet without REF.json or changed after `ref`, and a frame outside `OWN_ART`, not tracked at HEAD or changed since.
+    Give frames as crops of the committed sheet (`SHEET.png@x,y,w,h`), never copies. Each request is a row of art_import/gemini_requests.csv.
+  - Scale: the sheet goes out at the largest whole multiple under 2048 (640 x 3 = 1920 for 160 px cells), and the model answers at 2048.
+    The cut takes the block from the answer's width and searches the phase. A cell of 128, 64 or 32 px gives a whole block (4, 8 or 16 px).
   - Cut by script: the block is fixed, 2048 / (grid x cell) = 3.2 px for 4 x 4 cells of 160 px; only its phase is searched (a free search of the size settled on 3.0 px and slid the frames).
     Magenta key and its pink fringe out, the whole sheet to 40 colours (`pixel_grid.reduce_colours`, highlights kept), 16 frames back on the source canvas and feet point.
   - Art pass by code: alpha 0 / 255, the body darkened to the low-key ramp with the accent kept, specks dropped, pinholes filled, lone pixels merged (craft_check outfit_3 must pass).

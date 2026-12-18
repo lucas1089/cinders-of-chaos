@@ -3,19 +3,26 @@
 model's answer back to our frames and the art pass by code. One tool for every redraw, so a new monster or NPC is not cut by a
 script of its own.
 
-    python3 -I gemini_redraw.py ref OUT.png FRAME... [--grid 4] [--cell 160] [--tight [--margin 2]]
-    python3 -I gemini_redraw.py send REF.png PROMPT.txt OUT.png [--model M]   # the key from GEMINI_API_KEY, never an argument
+    python3 -I gemini_redraw.py ref OUT.png FRAME... [--grid 4] [--cell 160] [--tight [--margin 2]]   # FRAME: PNG or PNG@x,y,w,h
+    python3 -I gemini_redraw.py send REF.png PROMPT.txt OUT.png [--model M] [--log CSV]   # key from GEMINI_API_KEY, never an argument
     python3 -I gemini_redraw.py cut MODEL.png OUT_DIR [--layout REF.json] [--block B] [--colours 40]
     python3 -I gemini_redraw.py check DIR [--kind outfit_3] [--accent LO-HI] [--accent-px 6]
 
 `ref` puts our frames (row-major: a row per direction, north, east, south, west, a column per frame) on a GRID x GRID sheet of
 CELL px cells on flat magenta #FF00FF and writes REF.json beside it (grid, cell, the source canvas, the crop box, the direction and
-the feet point of every frame), then the sheet scaled up by whole pixels to fit MODEL_PX (what goes to the model). With --tight the
+the feet point of every frame, the source of each frame: its path in the repository, its crop and the sha256 of the file, and the
+sha256 of the PNG that goes to the model), then the sheet scaled up by whole pixels to fit MODEL_PX. A frame is a PNG of the
+repository or a crop of one (SHEET.png@x,y,w,h: a cell of a committed sheet, so no copy outside git is needed). With --tight the
 cell is the union box of every frame's figure plus --margin px, the same box for all frames (their placement is kept): a player
 size figure (31 to 39 px in a 64 px canvas, 2 x 2) fills its cell instead of a speck in 160 px of magenta that the model ignores.
 
 `send` posts generateContent (the prompt and the sheet as inline data, responseModalities IMAGE, aspect 1:1, size 2K) and saves
-the first picture of the answer. The key is read from the environment only; nothing here is run in CI.
+the first picture of the answer. The key is read from the environment only; nothing here is run in CI. Only OUR committed art goes
+out (AGENTS.md, CLAUDE.md "Monster art" Sources): `send` refuses a sheet without its REF.json, a sheet whose sha256 is not the
+recorded one, and a source frame that is not under OWN_ART (the folders of art drawn by us or for us from our words), not tracked by
+git, or whose file differs from HEAD or from the recorded sha256. Purchased, donor, library and Drive art lies outside OWN_ART and is
+refused by the positive list. Every request is a row of LOG (date, model, the sheet and prompt sha256, the sources, the prompt) for
+the CREDITS row "Google Gemini image model".
 
 `cut` (MODEL_PX answer -> frames on the source canvas), in order:
   1. grid: the block is fixed, MODEL_PX / (GRID x CELL) (3.2 px for 4 x 4 cells of 160 px in 2048; a free search of the size
@@ -29,7 +36,7 @@ the first picture of the answer. The key is read from the environment only; noth
   5. per frame, the art pass: alpha 0 / 255, loose specks dropped (fix_monster_craft.despeck), enclosed pinholes up to 4 px
      filled and lone colours merged within 20 luma (gen_chest_looks.fill_pinholes, merge_lone), a filled pixel snapped back to
      the palette;
-  6. back on the source canvas at the crop box, and each direction's frames moved by one whole pixel shift so their median feet
+  6. back on the source canvas at the crop box (an answer that is not square is refused), and each direction's frames moved by one whole pixel shift so their median feet
      point is the source's (oblique_lean.feet_point): the redraw stands where our frames stood. Never sheared.
 OUT_DIR gets DIRECTION/frame_NNN.png, sheet.png (the frames on the canvas, rows by direction) and cut.json (block, phase, colours).
 
@@ -41,14 +48,19 @@ a rule fails. Needs numpy and Pillow (the fx venv of CI).
 import argparse
 import base64
 import colorsys
+import csv
+import datetime
+import hashlib
 import json
 import os
+import subprocess
 import sys
 
 import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 sys.path.insert(0, HERE)
 import craft_check as CC  # noqa: E402
 import fix_monster_craft as FM  # noqa: E402
@@ -72,6 +84,12 @@ ACCENT_PX = 6                       # the least accent pixels a frame keeps (a h
 MODEL = 'gemini-3-pro-image-preview'
 API = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent'
 KEY_ENV = 'GEMINI_API_KEY'
+# the folders of our own art (repository paths): PixelLab drawings from our words, our earlier redraws, our code-drawn references
+OWN_ART = tuple('client/tools/sprites/art_import/%s/' % d for d in (
+    'class_redraw', 'oblique_monsters', 'pixellab_monsters', 'apex_monsters', 'campaign_bosses', 'fun_costumes', 'banana_monsters',
+    'chest_looks/ref'))
+LOG = os.path.join(HERE, 'art_import', 'gemini_requests.csv')
+LOG_HEADER = ['date', 'model', 'ref_sha256', 'prompt_sha256', 'sources', 'prompt']
 
 
 def load(path):
@@ -81,6 +99,101 @@ def load(path):
 def save(a, path):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     Image.fromarray(np.asarray(a, np.uint8), 'RGBA').save(path)
+
+
+# ------------------------------------------------------------------------------------------------------------- sources
+def sha256_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def sha256_file(path):
+    with open(path, 'rb') as f:
+        return sha256_bytes(f.read())
+
+
+def parse_frame(spec):
+    """'PATH' or 'PATH@x,y,w,h' -> (path, [x, y, w, h] or None)"""
+    if '@' in spec:
+        path, box = spec.rsplit('@', 1)
+        box = [int(v) for v in box.split(',')]
+        if len(box) != 4 or box[2] <= 0 or box[3] <= 0:
+            raise ValueError('a crop is x,y,w,h: %r' % spec)
+        return path, box
+    return spec, None
+
+
+def load_frame(spec):
+    path, box = parse_frame(spec)
+    a = load(path)
+    if box:
+        x, y, w, h = box
+        if x < 0 or y < 0 or x + w > a.shape[1] or y + h > a.shape[0]:
+            raise ValueError('the crop %s leaves %s (%d x %d)' % (box, path, a.shape[1], a.shape[0]))
+        a = a[y:y + h, x:x + w]
+    return a
+
+
+def repo_path(path, repo=REPO):
+    """the path relative to the repository, '/' separated; None when it lies outside"""
+    r = os.path.relpath(os.path.abspath(path), os.path.abspath(repo))
+    return None if r.startswith('..') or os.path.isabs(r) else r.replace(os.sep, '/')
+
+
+def sources(specs, repo=REPO):
+    """[{path, crop, sha256}] of the frame specs (path relative to the repository, or as given when outside it)"""
+    out = []
+    for spec in specs:
+        path, box = parse_frame(spec)
+        out.append(dict(path=repo_path(path, repo) or os.path.abspath(path), crop=box, sha256=sha256_file(path)))
+    return out
+
+
+def head_bytes(rel, repo=REPO):
+    """the bytes of a file at HEAD, None when git does not track it"""
+    try:
+        return subprocess.run(['git', '-C', repo, 'show', 'HEAD:' + rel], check=True, capture_output=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def provenance_problems(ref_path, repo=REPO, own=OWN_ART):
+    """why the sheet may not go to the model ([] when every frame is our committed art)"""
+    lay_path = os.path.splitext(ref_path)[0] + '.json'
+    if not os.path.exists(lay_path):
+        return ['%s has no %s beside it (make the sheet with `ref`)' % (ref_path, os.path.basename(lay_path))]
+    with open(lay_path) as f:
+        lay = json.load(f)
+    out = []
+    if lay.get('sent_sha256') != sha256_file(ref_path):
+        out.append('%s is not the sheet `ref` wrote (sha256 differs from %s)' % (ref_path, os.path.basename(lay_path)))
+    src = lay.get('sources') or []
+    if not src:
+        out.append('%s names no source frames' % os.path.basename(lay_path))
+    for s in src:
+        rel = s.get('path') or ''
+        if not any(rel.startswith(d) for d in own):
+            out.append('%s: not our own art (only %s go to a generator)' % (rel, ', '.join(d.rstrip('/').split('art_import/', 1)[-1] for d in own)))
+            continue
+        head = head_bytes(rel, repo)
+        if head is None:
+            out.append('%s: not committed (git does not track it at HEAD)' % rel)
+            continue
+        disk = os.path.join(repo, rel)
+        if sha256_bytes(head) != s.get('sha256') or not os.path.exists(disk) or sha256_file(disk) != s.get('sha256'):
+            out.append('%s: differs from HEAD or from the recorded sha256' % rel)
+    return out
+
+
+def log_request(log, model, ref_sha, prompt, srcs, when=None):
+    """a row of the request log (written with its header when new)"""
+    new = not os.path.exists(log)
+    os.makedirs(os.path.dirname(os.path.abspath(log)), exist_ok=True)
+    with open(log, 'a', newline='', encoding='utf-8') as f:
+        w = csv.writer(f, lineterminator='\n')
+        if new:
+            w.writerow(LOG_HEADER)
+        w.writerow([when or datetime.date.today().isoformat(), model, ref_sha, sha256_bytes(prompt.encode('utf-8')),
+                    ' '.join(s['path'] + ('@' + ','.join(map(str, s['crop'])) if s.get('crop') else '') for s in srcs), prompt])
 
 
 # ------------------------------------------------------------------------------------------------------- the reference
@@ -168,20 +281,46 @@ def answer_image(resp):
     return None
 
 
-def send(ref_png, prompt, model=MODEL, timeout=300):
-    """posts the request (the key from the environment) and returns the picture bytes"""
+def send(ref_png, prompt, model=MODEL, timeout=300, opener=None):
+    """posts the request (the key from the environment) and returns the picture bytes; opener stands in for urlopen in tests"""
     import urllib.request
     key = os.environ.get(KEY_ENV)
     if not key:
         raise SystemExit('%s is not set: the key is a credential of the environment' % KEY_ENV)
     req = urllib.request.Request(API % model, data=json.dumps(request_body(prompt, ref_png)).encode('utf-8'),
                                  headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
-    with urllib.request.urlopen(req, timeout=timeout) as f:
+    with (opener or urllib.request.urlopen)(req, timeout=timeout) as f:
         resp = json.load(f)
     png = answer_image(resp)
     if png is None:
         raise SystemExit('the answer holds no picture: %s' % json.dumps(resp)[:600])
     return png
+
+
+def send_ref(ref_path, prompt, model=MODEL, log=LOG, repo=REPO, opener=None):
+    """the guarded request: the provenance of the sheet first (SystemExit with the problems), then the request and its log row"""
+    bad = provenance_problems(ref_path, repo)
+    if bad:
+        raise SystemExit('refused, only our committed art goes to the model:\n  ' + '\n  '.join(bad))
+    with open(ref_path, 'rb') as f:
+        png = f.read()
+    with open(os.path.splitext(ref_path)[0] + '.json') as f:
+        srcs = json.load(f)['sources']
+    out = send(png, prompt, model, opener=opener)
+    log_request(log, model, sha256_bytes(png), prompt, srcs)
+    return out
+
+
+def write_ref(out, specs, grid=GRID, cell=CELL, tight=False, margin=2, repo=REPO):
+    """OUT.png (the sheet as sent) and OUT.json (the layout, the sources, the sent size and sha256); returns the layout"""
+    frames = [load_frame(s) for s in specs]
+    lay = layout(frames, grid, cell, tight, margin)
+    big = upscale(ref_sheet(frames, lay))
+    Image.fromarray(big).save(out)
+    lay.update(sources=sources(specs, repo), sent=int(big.shape[0]), sent_sha256=sha256_file(out))
+    with open(os.path.splitext(out)[0] + '.json', 'w') as f:
+        json.dump(lay, f, indent=1)
+    return lay
 
 
 # ----------------------------------------------------------------------------------------------------------------- cut
@@ -357,6 +496,8 @@ def cut(model_rgb, lay, block=None, colours=COLOURS):
     g, c = lay['grid'], lay['cell']
     n = g * c
     rgb = np.asarray(model_rgb)[..., :3]
+    if rgb.shape[0] != rgb.shape[1]:
+        raise ValueError('the answer is %d x %d, not square: the grid is lost' % (rgb.shape[1], rgb.shape[0]))
     b = block or block_of(rgb.shape[1], g, c)
     ph = find_phase(rgb, b, n)
     raw = sample(rgb, b, ph, n)
@@ -489,6 +630,7 @@ def main(argv=None):
     p.add_argument('prompt')
     p.add_argument('out')
     p.add_argument('--model', default=MODEL)
+    p.add_argument('--log', default=LOG)
     p = sub.add_parser('cut')
     p.add_argument('model')
     p.add_argument('out_dir')
@@ -503,20 +645,17 @@ def main(argv=None):
     p.add_argument('--accent-rows', default='0-1')
     a = ap.parse_args(argv)
     if a.cmd == 'ref':
-        frames = [load(f) for f in a.frames]
-        lay = layout(frames, a.grid, a.cell, a.tight, a.margin)
-        rgb = ref_sheet(frames, lay)
-        Image.fromarray(upscale(rgb)).save(a.out)
-        with open(os.path.splitext(a.out)[0] + '.json', 'w') as f:
-            json.dump(lay, f, indent=1)
-        print('ref %s: %d frames, cell %d px, sheet %d px, sent at %d px' % (a.out, len(frames), lay['cell'], rgb.shape[0],
-                                                                         upscale(rgb).shape[0]))
+        lay = write_ref(a.out, a.frames, a.grid, a.cell, a.tight, a.margin)
+        print('ref %s: %d frames, cell %d px, sheet %d px, sent at %d px' % (a.out, len(a.frames), lay['cell'],
+                                                                         lay['grid'] * lay['cell'], lay['sent']))
+        bad = provenance_problems(a.out)
+        if bad:
+            print('note: `send` will refuse this sheet:\n  ' + '\n  '.join(bad))
         return 0
     if a.cmd == 'send':
         with open(a.prompt, encoding='utf-8') as f:
             prompt = f.read().strip()
-        with open(a.ref, 'rb') as f:
-            png = send(f.read(), prompt, a.model)
+        png = send_ref(a.ref, prompt, a.model, a.log)
         with open(a.out, 'wb') as f:
             f.write(png)
         print('saved %s (%d bytes)' % (a.out, len(png)))

@@ -4,10 +4,19 @@ pictures, no service. The fixed block (3.2 px for 4 x 4 cells of 160 px in 2048)
 16 frames back pixel for pixel (a 3.0 block, what the free search found, slides them off), the key and its pink fringe out, the
 40 colour palette on a noisy answer (a small far accent kept), the art pass (alpha 0 / 255, a speck dropped, a pinhole filled), the
 tight reference of a player size figure and its round trip to the source canvas and feet, the request body and the answer
-parser, the key only from the environment, the accent and lean report. Needs numpy and Pillow (the fx venv)."""
+parser, the key only from the environment, the accent and lean report, the provenance guard of `send` on a scratch git repository
+(our committed art goes, with its log row; a sheet without REF.json, a changed sheet, a file outside git, a changed file and a
+purchased pack are refused before any request), a non-square answer refused. Needs numpy and Pillow (the fx venv)."""
 import base64
+import contextlib
+import csv
+import io
+import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 
 import numpy as np
 
@@ -173,7 +182,121 @@ def test_report():
     ok(any(l.startswith('FAIL  lean') for l in lines), 'an upright figure fails the O728 band')
 
 
+OWN = 'client/tools/sprites/art_import/class_redraw/'
+BOUGHT = 'client/tools/sprites/art_import/pack30_looks/'
+
+
+def git(repo, *args):
+    subprocess.run(['git', '-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', *args], check=True, capture_output=True)
+
+
+class Answer(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def stub(calls):
+    def opener(req, timeout=None):
+        calls.append(req)
+        pic = base64.b64encode(b'model picture').decode()
+        return Answer(json.dumps({'candidates': [{'content': {'parts': [{'inlineData': {'data': pic}}]}}]}).encode())
+    return opener
+
+
+@contextlib.contextmanager
+def scratch():
+    d = tempfile.mkdtemp(prefix='gemini_redraw_test_')
+    old = os.environ.get(G.KEY_ENV)
+    os.environ[G.KEY_ENV] = 'test-key'
+    try:
+        git(d, 'init', '-q')
+        for rel in (OWN, BOUGHT):
+            os.makedirs(os.path.join(d, rel))
+        for k in range(2):
+            G.save(figure(k, canvas=64, x=26, y=22, w=12, h=36), os.path.join(d, OWN, 'npc_%d.png' % k))
+        G.save(figure(3, canvas=64, x=26, y=22, w=12, h=36), os.path.join(d, BOUGHT, 'pack.png'))
+        git(d, 'add', '-A')
+        git(d, 'commit', '-q', '-m', 'art')
+        yield d
+    finally:
+        if old is None:
+            os.environ.pop(G.KEY_ENV, None)
+        else:
+            os.environ[G.KEY_ENV] = old
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def refused(ref, d, calls, why):
+    try:
+        G.send_ref(ref, 'words', log=os.path.join(d, 'log.csv'), repo=d, opener=stub(calls))
+        return False
+    except SystemExit as e:
+        return why in str(e) and not calls
+
+
+def test_provenance():
+    with scratch() as d:
+        own = [os.path.join(d, OWN, 'npc_%d.png' % k) for k in range(2)]
+        ref = os.path.join(d, 'out', 'ref.png')
+        os.makedirs(os.path.dirname(ref))
+        lay = G.write_ref(ref, own + ['%s@0,0,64,64' % own[0]], tight=True, repo=d)
+        src = lay['sources']
+        ok([x['path'] for x in src] == [OWN + 'npc_0.png', OWN + 'npc_1.png', OWN + 'npc_0.png'], 'REF.json names the sources')
+        ok(src[2]['crop'] == [0, 0, 64, 64] and src[0]['sha256'] == G.sha256_file(own[0]), 'their crop and sha256')
+        ok(lay['sent_sha256'] == G.sha256_file(ref) and lay['sent'] == 1920, 'the sheet as sent: its sha256 and size')
+        calls = []
+        got = G.send_ref(ref, 'the words', log=os.path.join(d, 'log.csv'), repo=d, opener=stub(calls))
+        ok(got == b'model picture' and len(calls) == 1, 'our committed art goes, once')
+        ok(calls[0].get_header('X-goog-api-key') == 'test-key' and b'test-key' not in calls[0].data, 'the key in the header only')
+        with open(os.path.join(d, 'log.csv'), newline='', encoding='utf-8') as f:
+            log = list(csv.DictReader(f))
+        ok(len(log) == 1 and log[0]['model'] == G.MODEL and log[0]['prompt'] == 'the words', 'the request is logged')
+        ok(log[0]['ref_sha256'] == lay['sent_sha256'] and OWN + 'npc_0.png@0,0,64,64' in log[0]['sources'], 'with its sheet and sources')
+
+        bare = os.path.join(d, 'out', 'bare.png')
+        shutil.copy(ref, bare)
+        ok(refused(bare, d, [], 'has no bare.json'), 'a sheet without its REF.json is refused')
+
+        with open(ref, 'ab') as f:
+            f.write(b'\0')
+        ok(refused(ref, d, [], 'not the sheet'), 'a sheet changed after `ref` is refused')
+
+        G.write_ref(ref, [os.path.join(d, BOUGHT, 'pack.png')], repo=d)
+        ok(refused(ref, d, [], 'not our own art'), 'a purchased pack is refused by the positive list')
+
+        loose = os.path.join(d, OWN, 'loose.png')
+        G.save(figure(5, canvas=64, x=26, y=22, w=12, h=36), loose)
+        G.write_ref(ref, [loose], repo=d)
+        ok(refused(ref, d, [], 'not committed'), 'a file outside git is refused')
+
+        G.write_ref(ref, own, repo=d)
+        G.save(figure(3, canvas=64, x=26, y=22, w=12, h=36), own[1])
+        ok(refused(ref, d, [], 'differs from HEAD'), 'a committed file changed on disk is refused')
+
+        outside = os.path.join(tempfile.gettempdir(), 'gemini_redraw_outside.png')
+        G.save(figure(7, canvas=64, x=26, y=22, w=12, h=36), outside)
+        try:
+            G.write_ref(ref, [outside], repo=d)
+            ok(refused(ref, d, [], 'not our own art'), 'a picture outside the repository is refused')
+        finally:
+            os.remove(outside)
+    ok(all(d.startswith('client/tools/sprites/art_import/') for d in G.OWN_ART), 'the own art folders are art_import folders')
+    ok(not any(x in d for d in G.OWN_ART for x in ('pack', 'donor', 'drive', 'owner', 'purchased', 'library')),
+       'no purchased, donor, Drive or library folder is in the positive list')
+
+
+def test_square():
+    try:
+        G.cut(np.zeros((2048, 1920, 3), np.uint8), G.default_layout())
+        ok(False, 'a non-square answer is refused')
+    except ValueError as e:
+        ok('not square' in str(e), 'a non-square answer is refused')
+
+
 for f in (test_block, test_cut_round_trip, test_key_and_fringe, test_palette, test_art_pass, test_tight_reference, test_request,
-          test_report):
+          test_report, test_provenance, test_square):
     f()
 print('gemini_redraw_test: OK (%d checks)' % N[0])
