@@ -316,6 +316,15 @@ eq(hits[1].amount, -45, "5% of what landed")
 -- it hits a player: Searing Hex on the fire part
 local hp = WM.playerHit(pl, mon, -1000, COMBAT_FIREDAMAGE, 0, COMBAT_NONE)
 eq(hp, -1100, "Searing +10% elemental")
+-- regression: Mana Shield overflow (onManaChange draining mana to 0 then onHealthChange) must not double-scale
+pl.getMana = function() return 0 end
+local mp = events.ChaosWaystoneModsPlayerMana.onManaChange(pl, mon, -1000, COMBAT_FIREDAMAGE, 0, COMBAT_NONE)
+eq(mp, -1100, "Mana Shield hit scaled once in onManaChange")
+local ov = events.ChaosWaystoneModsPlayerHit.onHealthChange(pl, mon, -500, COMBAT_FIREDAMAGE, 0, COMBAT_NONE)
+eq(ov, -500, "Mana Shield overflow not scaled a second time in onHealthChange")
+local nxt = events.ChaosWaystoneModsPlayerHit.onHealthChange(pl, mon, -1000, COMBAT_FIREDAMAGE, 0, COMBAT_NONE)
+eq(nxt, -1100, "next hit after overflow scales normally")
+eq(hits[1].cid, 0, "Reflection uses cid 0 so monster hit scalers do not amplify reflected damage")
 hp = WM.playerHit(pl, mon, -1000, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE)
 eq(hp, -1000, "physical: no hex")
 local other = monster(1)

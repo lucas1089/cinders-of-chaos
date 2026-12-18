@@ -3,6 +3,8 @@
 -- status_vfx.lua, the hook in data/lib/chaos_pack29_vfx.lua): the opcode (free), the ids file and its pair gate, masks,
 -- condition rows, marks, the brief haste, what a watcher is told, batches, the hello answer, the pack 29 states handed
 -- over only while the layer is live, and the glue on a mocked engine (only a client that said hello is told, only changes).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("status_vfx_test", "ls")
 dofile("data/scripts/chaos/chaos_constants.lua")
 -- no json in the plain interpreter: a stand-in that hands the table itself over
 local boxes = {}
@@ -41,12 +43,14 @@ for _, v in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, 126
 		140, 144, 145, 146, 210, 212, 213, 230, 246}) do
 	ok(ChaosOpcodes.statusVfx ~= v, "not an opcode of the reference server or client: " .. v)
 end
+local scanned = 0
 local ls = io.popen("ls ../client/overlay/modules 2>/dev/null")
 local others = 0
 for dir in ls:lines() do
 	if dir ~= "game_statusfx" then
 		local ph = io.popen("ls ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
 		for file in ph:lines() do
+			scanned = scanned + 1
 			local s = readFile(file)
 			if s and not file:find("_test.lua", 1, true) and (s:find("[Oo]pcode[%w_]*%s*=%s*165%f[%D]") or s:find("xtended[%w]*Opcode%(%s*165%f[%D]")) then
 				others = others + 1
@@ -56,6 +60,7 @@ for dir in ls:lines() do
 		ph:close()
 	end
 end
+POSIX.found(scanned, "the client module scripts")
 ls:close()
 eq(others, 0, "no other client module on 165")
 dofile("../client/overlay/modules/game_statusfx/statusfx_logic.lua")

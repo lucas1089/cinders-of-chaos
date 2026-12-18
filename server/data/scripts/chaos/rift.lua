@@ -3614,10 +3614,17 @@ function playerDeath.onDeath(player, corpse, killer, mostDamageKiller)
 		warnTip(run, player, killer, mostDamageKiller) -- O476
 		-- the dying player leaves first (no teleport inside the death event), then the rift collapses
 		run.state = "failed"
-		run.endMsg = ChaosI18n.msg(run.omen and "%s The arena collapses and the key is lost." or
-			"%s The rift collapses and the key is lost.", ChaosI18n.msg("No lives are left!"))
+		if run.greater and not run.omen then
+			run.endMsg = ChaosI18n.msg("%s The Greater Rift collapses and the key drops a tier.", ChaosI18n.msg("No lives are left!"))
+		else
+			run.endMsg = ChaosI18n.msg(run.omen and "%s The arena collapses and the key is lost." or
+				"%s The rift collapses and the key is lost.", ChaosI18n.msg("No lives are left!"))
+		end
 		run.endText = tostring(run.endMsg)
 		say(run, run.endMsg or run.endText)
+		if run.greater and not run.omen then
+			RF.greaterSettle(run, false)
+		end
 		sendHud(run, "update")
 		removePlayer(run, player:getId(), "dead")
 		if not run.ended then

@@ -710,7 +710,7 @@ function MK.deliver(player, away)
 	for _, r in ipairs(done) do
 		marked[#marked + 1] = r.id
 	end
-	if #applied > 0 then
+	if #applied > 0 or #marked > 0 then
 		if not player:save() then
 			-- nothing is marked: the storage sorts it out at the next delivery (or after a crash, nothing was applied)
 			log("save failed while delivering to " .. player:getName())

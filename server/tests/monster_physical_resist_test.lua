@@ -5,6 +5,8 @@
 -- fixed at install (tools/patch_base_monsters.py, step basemonsters). This test keeps our own monsters to the rule:
 -- every attackable one that is not immune to every damage type but fire can take physical damage. The pets
 -- (monsters/chaos/pets) are allies and never a target, they keep their immunity.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("monster_physical_resist_test", "find", "sort")
 local checks = 0
 local function eq(a, b, m)
 	checks = checks + 1

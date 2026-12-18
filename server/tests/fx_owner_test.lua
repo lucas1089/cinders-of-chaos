@@ -5,6 +5,8 @@
 -- wrappers of Position:sendMagicEffect / sendDistanceEffect pass every call on unchanged, only a player's spell context is noted,
 -- only for a client that wants marks, one message a tick, the wish read once a second, hello on and off, a forced owner, a nest),
 -- and that the client's list of warning ids holds every telegraph / warning / danger effect the server has.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("fx_owner_test", "ls")
 dofile("data/scripts/chaos/chaos_constants.lua")
 
 local fails, checks = 0, 0
@@ -39,12 +41,14 @@ for _, v in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, -- 
 	ok(ChaosOpcodes.fxOwner ~= v, "not an opcode of the reference server or client: " .. v)
 end
 -- no other client module names 164 as an opcode
+local scanned = 0
 local ls = io.popen("ls ../client/overlay/modules 2>/dev/null")
 local others = 0
 for dir in ls:lines() do
 	if dir ~= "game_effectopacity" then
 		local ph = io.popen("ls ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
 		for file in ph:lines() do
+			scanned = scanned + 1
 			local s = readFile(file)
 			if s and not file:find("_test.lua", 1, true) and (s:find("[Oo]pcode[%w_]*%s*=%s*164%f[%D]") or s:find("xtended[%w]*Opcode%(%s*164%f[%D]")) then
 				others = others + 1
@@ -54,20 +58,24 @@ for dir in ls:lines() do
 		ph:close()
 	end
 end
+POSIX.found(scanned, "the client module scripts")
 ls:close()
 eq(others, 0, "no other client module on 164")
 dofile("../client/overlay/modules/game_effectopacity/effectopacitylogic.lua")
 eq(EffectOpacityLogic.OPCODE, 164, "the client module listens on 164")
 -- the other Chaos scripts: no other file sends or reads 164 by number
+local scanned = 0
 local ps = io.popen("ls data/scripts/chaos/*.lua")
 local usedBy = {}
 for file in ps:lines() do
+	scanned = scanned + 1
 	local s = readFile(file)
 	if s and not file:find("chaos_constants.lua", 1, true) and not file:find("fxowner.lua", 1, true)
 		and (s:find("[Oo]pcode[%w_]*%s*=%s*164%f[%D]") or s:find("sendExtendedOpcode%(%s*164%f[%D]")) then
 		usedBy[#usedBy + 1] = file
 	end
 end
+POSIX.found(scanned, "the Chaos scripts")
 ps:close()
 eq(#usedBy, 0, "no other script on 164: " .. table.concat(usedBy, ", "))
 

@@ -263,6 +263,9 @@ ext:register()
 local login = CreatureEvent("ChaosTrophiesLogin")
 function login.onLogin(player)
 	player:registerEvent("ChaosTrophiesExtended")
+	if cfg.enabled and Chaos.send then
+		Chaos.send(player, OPCODE, "hello", {})
+	end
 	return true
 end
 login:type("login")

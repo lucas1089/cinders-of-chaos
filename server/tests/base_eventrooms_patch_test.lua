@@ -7,6 +7,8 @@
 --   tower        the lever starts a session for the players in the arena; the entrance tile sends a newcomer back
 --   defence      while it runs; a second pull of the group's own lever: "still going"; time up: everyone out to the
 --                exit drop, spawning stopped, the summon counters reset, the monsters removed; a win or a loss ends it
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_eventrooms_patch_test", "mkdir", "rm")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z][A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end

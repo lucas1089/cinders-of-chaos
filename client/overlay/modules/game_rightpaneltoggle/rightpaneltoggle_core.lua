@@ -23,19 +23,59 @@ C.HIDE_TEXT = 'Hide panel'
 C.CELL_SHOW = 0             -- chevron_side cell: pointing left (the panel comes in from the right)
 C.CELL_HIDE = 1             -- pointing right (the panel goes out)
 
+C.FLOAT_MIN = { width = 178, height = 160 }
+C.FLOAT_DEFAULT = { width = 264, height = 224 }
+C.FLOAT_MAX_SHARE = { width = 0.45, height = 0.55 }
+C.FLOAT_PRESETS = {
+  { width = 200, height = 176 },
+  { width = 264, height = 224 },
+  { width = 340, height = 280 },
+  { width = 420, height = 340 },
+}
+
+local function cleanSize(s)
+  if type(s) ~= 'table' then return nil end
+  local w, h = tonumber(s.width), tonumber(s.height)
+  if not w or not h or w <= 0 or h <= 0 then return nil end
+  return { width = math.floor(w), height = math.floor(h) }
+end
+
 -- the settings node as the module uses it (anything else in it is dropped)
 function C.normalize(node)
-  local out = { hidden = false, dock = false, migrated = {} }
+  local out = { hidden = false, dock = false, migrated = {}, floatSize = nil }
   if type(node) ~= 'table' then return out end
   out.hidden = node.hidden == true or node.hidden == 'true'
   -- the dock was open when the panel hid: it opens again with the panel
   out.dock = out.hidden and (node.dock == true or node.dock == 'true')
+  out.floatSize = cleanSize(node.floatSize)
   if type(node.migrated) == 'table' then
     for name, v in pairs(node.migrated) do
       if type(name) == 'string' and name ~= '' and (v == true or v == 'true') then out.migrated[name] = true end
     end
   end
   return out
+end
+
+function C.clampFloatSize(size, map)
+  local s = cleanSize(size) or C.FLOAT_DEFAULT
+  local maxW = (map and tonumber(map.width) and map.width > 0) and math.max(C.FLOAT_MIN.width, math.floor(map.width * C.FLOAT_MAX_SHARE.width)) or 520
+  local maxH = (map and tonumber(map.height) and map.height > 0) and math.max(C.FLOAT_MIN.height, math.floor(map.height * C.FLOAT_MAX_SHARE.height)) or 460
+  return {
+    width = math.max(C.FLOAT_MIN.width, math.min(maxW, s.width)),
+    height = math.max(C.FLOAT_MIN.height, math.min(maxH, s.height)),
+  }
+end
+
+-- cycles up through comfortable floating minimap sizes (or wraps to the smallest preset when already at the largest)
+function C.nextFloatSize(size, map)
+  local cur = C.clampFloatSize(size, map)
+  for _, p in ipairs(C.FLOAT_PRESETS) do
+    local c = C.clampFloatSize(p, map)
+    if c.width > cur.width + 8 or c.height > cur.height + 8 then
+      return c
+    end
+  end
+  return C.clampFloatSize(C.FLOAT_PRESETS[1], map)
 end
 
 -- how many right panel columns a character should have: two, one on a phone or when two leave the map under C.MIN_MAP.

@@ -1617,7 +1617,7 @@
     {
      "name": "Google Gemini image model",
      "licence": "the owner's account, under Google's terms for generated content",
-     "use": "redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948), and our two code-drawn chests as the gilded quest chest and the rune-bound event chest of pair 122 (from our pictures and text prompts of our own; cut and cleaned by script, O1032)"
+     "use": "redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948), and our two code-drawn chests as the gilded quest chest and the rune-bound event chest of pair 122 (from our pictures and text prompts of our own; cut and cleaned by script, O1032), and the opening lid of the owner's five elemental chests (three open frames each from the owner's closed pictures and text prompts of our own; cut and aligned by script, art_import/elemental_chests)"
     },
     {
      "name": "Dewral Map Editor",
@@ -1660,6 +1660,34 @@
      "licence": "Apache-2.0",
      "use": "the Cloudflare tunnel of the game (O826): installed on the server from Cloudflare's package repository by chaos-ctl.sh cf-tunnel-setup; not shipped in the game packages and not kept in this repository",
      "source": "https://github.com/cloudflare/cloudflared"
+    },
+    {
+     "name": "Ludo Toolbox",
+     "author": "Ludo AI",
+     "licence": "MIT",
+     "use": "reviewing walk cycles of our sprite sheets offline, telemetry and updates off (client/tools/art_studio/magictools/walk.py, test_kit.py); npm package @ludoai/cli 0.4.5, installed by hand for art review; not distributed with the client and not kept in this repository",
+     "source": "https://github.com/Ludo-AI/ludo-cli"
+    },
+    {
+     "name": "jfxr",
+     "author": "Thomas ten Cate",
+     "licence": "BSD-3-Clause",
+     "use": "sketching interface sound cues (client/tools/art_studio/magictools/cues.cjs); npm package jfxr 0.13.0, installed by hand for review; no rendered sound ships; not distributed with the client and not kept in this repository",
+     "source": "https://github.com/ttencate/jfxr"
+    },
+    {
+     "name": "Pixelorama",
+     "author": "Orama Interactive",
+     "licence": "MIT",
+     "use": "an optional desktop editor for our sprite sheets with our palette cinders.gpl (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository",
+     "source": "https://pixelorama.org/"
+    },
+    {
+     "name": "MagicTools",
+     "author": "Ellison Leão and the MagicTools contributors",
+     "licence": "MIT",
+     "use": "the curated list of game development tools the art review kit was chosen from (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository",
+     "source": "https://github.com/ellisonleao/magictools"
     }
    ]
   }

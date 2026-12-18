@@ -702,6 +702,7 @@ local HOW = { forge = 'crafting', salvage = 'salvage' } -- the "?" card of a pag
 local OWN = { forge = true, salvage = true, guide = true } -- pages this module draws; the cube is game_craftcube's, the rarity page game_rarityforge's (O931)
 local pageHooks = {}
 local pageWidgets, tabWidgets = {}, {}
+local pageVisible = { rarity = false } -- Rarity Forge stays hidden until the server sends hello (beta S2)
 local currentPage = 'forge'
 
 local function validPage(key)
@@ -746,8 +747,9 @@ function getCraftingPage()
   return currentPage
 end
 
--- a page another module fills stays greyed out while that module is missing
+-- a page another module fills stays greyed out while that module is missing, or hidden while the server keeps it off
 local function pageReady(key)
+  if pageVisible[key] == false then return false end
   if OWN[key] then return true end
   local n = pageWidgets[key] and pageWidgets[key]:getChildCount()
   return type(n) == 'number' and n > 0
@@ -760,13 +762,34 @@ local function selectPage(key)
     if pageWidgets[p] then pageWidgets[p]:setVisible(p == key) end
     local tab = tabWidgets[p]
     if tab then
+      local shown = pageVisible[p] ~= false
+      tab:setVisible(shown)
       tab:setChecked(p == key)
-      tab:setEnabled(pageReady(p))
+      tab:setEnabled(shown and pageReady(p))
     end
   end
   local how = modules.game_howitworks
   if how then
     if HOW[key] then pcall(how.attach, window, HOW[key]) else pcall(how.detach, window) end
+  end
+end
+
+function setPageVisible(key, visible)
+  if not validPage(key) then return end
+  local shown = visible ~= false
+  pageVisible[key] = shown
+  local tab = tabWidgets[key]
+  if tab then
+    tab:setVisible(shown)
+    tab:setEnabled(shown and pageReady(key))
+  end
+  if not shown and pageWidgets[key] then pageWidgets[key]:setVisible(false) end
+  if not shown and currentPage == key then
+    if window and window:isVisible() then
+      selectPage('forge')
+    else
+      currentPage = 'forge'
+    end
   end
 end
 
@@ -905,6 +928,7 @@ function init()
   for _, p in ipairs(PAGES) do
     pageWidgets[p] = window:recursiveGetChildById(p .. 'Page')
     tabWidgets[p] = window:recursiveGetChildById(p .. 'Tab')
+    if pageVisible[p] == false and tabWidgets[p] then tabWidgets[p]:setVisible(false) end
   end
   bench = pageWidgets.salvage
   -- the Salvage tab asks for the bench in its Salvage mode; the answer (a state with open) shows the page

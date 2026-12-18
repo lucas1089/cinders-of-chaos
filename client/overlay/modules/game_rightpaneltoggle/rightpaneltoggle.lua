@@ -80,7 +80,16 @@ local function load()
 end
 
 local function save()
-  pcall(g_settings.setNode, C.NODE, { hidden = state.hidden, dock = state.dock, migrated = state.migrated })
+  pcall(g_settings.setNode, C.NODE, { hidden = state.hidden, dock = state.dock, migrated = state.migrated, floatSize = state.floatSize })
+end
+
+-- saves only floatSize (desktop forces state.hidden = true in memory without changing the saved mobile preference)
+local function saveFloatSize()
+  local ok, prev = pcall(g_settings.getNode, C.NODE)
+  local node = type(ok and prev) == 'table' and prev or { hidden = state.hidden, dock = state.dock, migrated = state.migrated }
+  pcall(g_settings.setNode, C.NODE, {
+    hidden = node.hidden, dock = node.dock, migrated = node.migrated or state.migrated, floatSize = state.floatSize,
+  })
 end
 
 -- the ids of the windows open in the right side panels (shown on their own: a window the dock hid is not; the minimap
@@ -166,22 +175,30 @@ local function columnsNow(home)
   return rects, othersEmpty
 end
 
-local function place()
+local function place(forceSize)
   if fullOpen or C.covered(covers) or not floating or not alive(floating.widget) then return end
   local w = floating.widget
   if floating.mode == 'span' then
     local rects = columnsNow(floating.home)
     local top = alive(floating.placeholder) and rectOf(floating.placeholder)
-    local r = C.spanPlace(rects, top and top.y or nil, floating.size.height)
+    local r = C.spanPlace(rects, top and top.y or nil, floating.columnSize.height)
     if r then
       w:setSize({ width = r.width, height = r.height })
       w:setPosition({ x = r.x, y = r.y })
     end
   else
-    w:setSize(floating.size)
     local gi = iface()
     local map = gi and gi.getMapPanel and gi.getMapPanel()
     local mr = alive(map) and rectOf(map)
+    local cur = not forceSize and w.getSize and w:getSize()
+    if cur and floating.lastSize and (cur.width ~= floating.lastSize.width or cur.height ~= floating.lastSize.height) then
+      floating.size = C.clampFloatSize(cur, mr)
+      if state then state.floatSize = floating.size; saveFloatSize() end
+    else
+      floating.size = C.clampFloatSize(floating.size, mr)
+    end
+    floating.lastSize = { width = floating.size.width, height = floating.size.height }
+    w:setSize(floating.size)
     if mr then
       w:setPosition(C.floatPlace(mr, floating.size, alive(button) and button:isVisible() and rectOf(button) or nil))
     end
@@ -196,27 +213,46 @@ local function detach(mode)
   local root = gameRoot()
   if not (w and home and root) then return false end
   local index = home:getChildIndex(w)
-  local size = w:getSize()
+  local colSize = w:getSize()
+  local gi = iface()
+  local map = gi and gi.getMapPanel and gi.getMapPanel()
+  local mr = alive(map) and rectOf(map)
+  local floatSize = mode == 'float' and C.clampFloatSize((state and state.floatSize) or (not isPhone() and C.FLOAT_DEFAULT or colSize), mr) or colSize
   return pcall(function()
     local ph = g_ui.createWidget('UIWidget')
     ph:setId('chaosMinimapStandIn')
-    ph:setHeight(size.height)
+    ph:setHeight(colSize.height)
     ph.getType = function() return 'miniMap' end
     ph.isOpened = function() return true end
     ph.isLocked = function() return w.isLocked and w:isLocked() or false end
     ph.minimized = w.minimized
     ph.save = true
-    floating = { widget = w, home = home, placeholder = ph, size = size, buttons = {}, mode = mode }
+    floating = { widget = w, home = home, placeholder = ph, size = floatSize, columnSize = colSize,
+      lastSize = { width = floatSize.width, height = floatSize.height }, buttons = {}, buttonHooks = {}, mode = mode }
     home:removeChild(w)
     home:insertChild(math.max(1, math.min(index, home:getChildCount() + 1)), ph)
     w:setParent(root)
     w:breakAnchors()
-    w:setSize(size)
+    w:setSize(floatSize)
     for _, id in ipairs(MAP_BUTTONS) do
       local b = w:getChildById(id)
       if b then
         floating.buttons[id] = b:isExplicitlyVisible()
-        b:hide()
+        if mode == 'float' and id == 'expandMap' then
+          floating.buttonHooks[id] = b.onClick
+          b.onClick = function()
+            if not floating or floating.mode ~= 'float' then return end
+            local g = iface()
+            local mp = g and g.getMapPanel and g.getMapPanel()
+            local r = alive(mp) and rectOf(mp)
+            floating.size = C.nextFloatSize(floating.size, r)
+            if state then state.floatSize = floating.size; saveFloatSize() end
+            place(true)
+          end
+          b:show()
+        else
+          b:hide()
+        end
       end
     end
   end)
@@ -237,10 +273,16 @@ local function attach()
       if cur then cur:removeChild(w) end
       home:insertChild(math.max(1, math.min(index or 1, home:getChildCount() + 1)), w)
     end
-    w:setSize(f.size)
+    w:setSize(f.columnSize or f.size)
+    for id, orig in pairs(f.buttonHooks or {}) do
+      local b = w:getChildById(id)
+      if b then b.onClick = orig end
+    end
     for id, shown in pairs(f.buttons) do
       local b = w:getChildById(id)
-      if b and shown then b:show() end
+      if b then
+        if shown then b:show() else b:hide() end
+      end
     end
     if alive(home) and home.fitAll then pcall(home.fitAll, home, w) end
   end)
@@ -510,16 +552,22 @@ function M.refreshWindowCover()
   local d = dock()
   local covered = hasWindow(root) or hasWindow(gameRoot()) or (d and d.isOpen and d.isOpen()) or false
   local minimap = modules.game_minimap
-  if covered and fullMapOn() and minimap.toggleFullMap then
-    restoreFull = true
-    minimap.toggleFullMap()
-  end
   local map = modules.game_mapoverlay
-  if covered and map and map.isShown and map.isShown() then
-    restoreOverlay = true
-    map.setShown(false)
+  if covered then
+    -- Set the window cover before hiding Full Map / Map Overlay so their hide callbacks
+    -- see covers.windows == true and never flash the minimap back on screen.
+    if covered ~= (covers.windows == true) then M.setCover('windows', true) end
+    if fullMapOn() and minimap.toggleFullMap then
+      restoreFull = true
+      minimap.toggleFullMap()
+    end
+    if map and map.isShown and map.isShown() then
+      restoreOverlay = true
+      map.setShown(false)
+    end
+    return
   end
-  if covered ~= (covers.windows == true) then M.setCover('windows', covered) end
+  if covered ~= (covers.windows == true) then M.setCover('windows', false) end
   if M.isCovered() then return end
   if restoreFull then
     restoreFull = false

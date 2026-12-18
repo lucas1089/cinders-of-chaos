@@ -241,6 +241,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   depot        tools/patch_base_depot.py         the retired depot: the old depot boxes pickupable in items.otb and named "depot tab n"
                in items.xml, the locker hook (the depot moves into the stash) and the move hook in Player:onMoveItem
                (README "Depot (retired)")
+  starterbackpack tools/patch_starter_backpack.py  starter backpack (newplayer_config.lua common.backpackId, 1988) gets
+               containerSize = backpackSlots (50) in items.xml
   charms       tools/install_charms.py           the charms and the charm shard in items.otb / items.xml (README "Charms")
   craftlayer   tools/install_craftlayer.py       the essences and socket runes of the Recipe Cube in items.otb / items.xml
                (README "Deterministic crafting (O870)")
@@ -1465,6 +1467,13 @@ def step_storefood(server, data, ctx):
 
 def step_depot(server, data, ctx):
     return tool_result(run_tool([tool('patch_base_depot.py'), data], 'patch_base_depot.py'))
+
+
+def step_starterbackpack(server, data, ctx):
+    return tool_result(run_tool([tool('patch_starter_backpack.py'), data], 'patch_starter_backpack.py'))
+
+
+STEPS.insert(STEPS.index('depot') + 1, 'starterbackpack')
 
 
 def step_charms(server, data, ctx):
@@ -2881,13 +2890,26 @@ def step_sql(server, data, ctx):
         if before is None:
             return False, ['cannot connect to the database `%s` (check host, user, CHAOS_DB_PASS)' % db['database']], []
         lines = []
-        for path in files:
-            with open(path, 'rb') as f:
-                proc = subprocess.run(base, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            out = proc.stdout.decode('utf-8', 'replace').strip()
-            if proc.returncode != 0:
-                return False, lines + ['%s failed: %s' % (os.path.basename(path), out)], []
-            lines.append('%s: ok' % os.path.basename(path))
+        batch_ok = False
+        if len(files) > 1:
+            batch = bytearray()
+            for path in files:
+                with open(path, 'rb') as f:
+                    batch.extend(f.read())
+                if batch and batch[-1:] != b'\n':
+                    batch.extend(b'\n')
+            proc = subprocess.run(base, input=bytes(batch), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if proc.returncode == 0:
+                lines.extend('%s: ok' % os.path.basename(path) for path in files)
+                batch_ok = True
+        if not batch_ok:
+            for path in files:
+                with open(path, 'rb') as f:
+                    proc = subprocess.run(base, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                out = proc.stdout.decode('utf-8', 'replace').strip()
+                if proc.returncode != 0:
+                    return False, lines + ['%s failed: %s' % (os.path.basename(path), out)], []
+                lines.append('%s: ok' % os.path.basename(path))
         after = tables(base) or set()
         new = sorted(after - before)
         lines.append('%d new table(s)%s' % (len(new), (': ' + ', '.join(new)) if new else ''))
@@ -3056,6 +3078,10 @@ def main(argv):
     only = {s.strip() for s in (args.get('--only') or '').split(',') if s.strip()}
 
     tmp = tempfile.mkdtemp(prefix='chaos_install_')
+    otbm_cache = os.path.join(tmp, 'otbm_cache')
+    os.makedirs(otbm_cache, exist_ok=True)
+    prev_otbm_cache = os.environ.get('CHAOS_OTBM_CACHE_DIR')
+    os.environ['CHAOS_OTBM_CACHE_DIR'] = otbm_cache
     try:
         target = make_dry_copy(server, tmp) if dry else server
         data = os.path.join(target, 'data')
@@ -3070,9 +3096,11 @@ def main(argv):
         say('  class hook installers: %s' % (', '.join(os.path.basename(h) for h in hooks) or 'none yet'))
         say()
         total_changed, warnings, failed = 0, [], None
+        quiet = bool(args.get('--quiet'))
+        sql_only = steps == ['sql']
         t_start = time.monotonic()
-        marker = restore_map(data, dry, say)
-        snap = snapshot(target)
+        marker = None if sql_only else restore_map(data, dry, say)
+        snap = None if sql_only else snapshot(target)
         t_snap = time.monotonic() - t_start
         times = []  # (step, seconds of the step, seconds of the change report after it)
         gen_skipped = []
@@ -3088,17 +3116,21 @@ def main(argv):
             else:
                 ok, lines, warn = fn(target, data, ctx)
             t1 = time.monotonic()
-            after = snapshot(target)
-            added, changed, removed = diff(snap, after)
-            snap = after
+            if sql_only or quiet:
+                added, changed, removed = [], [], []
+                n = 0
+            else:
+                after = snapshot(target)
+                added, changed, removed = diff(snap, after)
+                snap = after
+                n = len(added) + len(changed) + len(removed)
+                total_changed += n
             t2 = time.monotonic()
             times.append((name, t1 - t0, t2 - t1))
-            n = len(added) + len(changed) + len(removed)
-            total_changed += n
             say('[%s] %s%s (%s)' % ('ok' if ok else 'FAILED', name,
-                                    '' if name == 'sql' else ' - %d file(s) %s' % (n, 'would change' if dry else 'changed'),
+                                    '' if (name == 'sql' or quiet) else ' - %d file(s) %s' % (n, 'would change' if dry else 'changed'),
                                     fmt_seconds(t1 - t0)))
-            if not args.get('--quiet') or not ok:
+            if not quiet or not ok:
                 limit = len(lines) if args.get('--verbose') or not ok else 15
                 for line in lines[:limit]:
                     say('    ' + line)
@@ -3115,6 +3147,9 @@ def main(argv):
             if not ok:
                 failed = name
                 break
+        if quiet and not sql_only and snap is not None:
+            added, changed, removed = diff(snap, snapshot(target))
+            total_changed = len(added) + len(changed) + len(removed)
         say()
         say(time_report(times, t_snap, time.monotonic() - t_start))
         say('Summary: %d file(s) %s%s; %s.' % (total_changed, 'would change' if dry else 'changed',
@@ -3133,6 +3168,10 @@ def main(argv):
             say('Next: restart the server (or /reload scripts) and read the console for Lua errors. See docs/LAUNCH.md.')
         return 1 if failed else 0
     finally:
+        if prev_otbm_cache is None:
+            os.environ.pop('CHAOS_OTBM_CACHE_DIR', None)
+        else:
+            os.environ['CHAOS_OTBM_CACHE_DIR'] = prev_otbm_cache
         shutil.rmtree(tmp, ignore_errors=True)
 
 

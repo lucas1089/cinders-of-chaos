@@ -35,6 +35,12 @@ L.CHESTS = {
   -- the chest looks of pair 122 (O1032, client/tools/sprites/gen_chest_looks.py): the Cursed Chest's smoke in gold and in cyan
   [48483] = { art = 'quest_smoke', px = 64 },                  -- the gilded quest chest (server 32311 from pair 122)
   [48484] = { art = 'event_smoke', px = 64 },                  -- the rune-bound event chest (server 32312 and 32313 from pair 122)
+  -- the owner's elemental chests of pair 122 (gen_elemental_chests.py, 2026-12-17): 2 x 2 items, the smoke of their kind
+  [48485] = { art = 'event_smoke', px = 64, big = true },     -- void crystal chest (the rift chest, server 32313)
+  [48486] = { art = 'event_smoke', px = 64, big = true },     -- frost chest (the Sealed Coffer, server 32312)
+  [48487] = { art = 'quest_smoke', px = 64, big = true },     -- verdant treasure chest (the quest chests, server 32311)
+  [48488] = { art = 'cursed_smoke', px = 64, big = true },    -- shadow chest (the Cursed Chest, server 32281)
+  [48489] = { art = 'event_smoke', px = 64, big = true },     -- ember chest (the Descent's chest, server 32314)
   [38642] = { art = 'cursed_smoke', px = 64 },                 -- the cursed chest (server 32281)
   [38657] = { art = 'coffer_smoke', px = 128, big = true },    -- the Sealed Coffer on the big gold chest (server 32312, the retired 2 x 2 look of pair 45)
   -- the other two looks of the cursed chest (pair 43, 2 x 2 items, server 32282 B a still and 32283 C an 8 phase loop; pair 53 left them in the

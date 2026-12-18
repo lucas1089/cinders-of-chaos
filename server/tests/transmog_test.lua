@@ -4,6 +4,8 @@
 -- apply / remove refusals, sets from achievements and the season pass, the store unlock names, the SQL and requests,
 -- the opcode and attribute key in chaos_constants.lua, the engine and client patches, and that no set look is dropped,
 -- sold or given anywhere else in the repo.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("transmog_test", "find")
 CONST_ME_FIREWORK_YELLOW = CONST_ME_FIREWORK_YELLOW or 29 -- shop_config.lua reads it
 dofile("data/scripts/chaos/chaos_constants.lua")
 dofile("data/scripts/chaos/transmog_core.lua")

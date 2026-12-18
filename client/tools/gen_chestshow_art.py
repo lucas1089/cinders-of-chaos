@@ -308,7 +308,7 @@ def check():
             if got.shape != arr.shape or np.abs(got.astype(np.int16) - arr.astype(np.int16)).max() > TOL:
                 bad.append(name + ' (differs)')
     for f in sorted(os.listdir(OUT)) if os.path.isdir(OUT) else []:
-        if f.endswith('.png') and f not in names:
+        if f.endswith('.png') and f not in names and not f.startswith('open_'):   # open_KEY.png: gen_elemental_chests.py
             bad.append(f + ' (not drawn by the generator)')
     if bad:
         print('chest presence strips out of date: ' + ', '.join(bad))

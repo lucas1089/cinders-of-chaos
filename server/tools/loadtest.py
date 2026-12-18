@@ -45,8 +45,9 @@ server/data/spells/rotation_model.csv (--rotation-model): each bot casts, by the
 its class and level may use (no learned spells, no hand-cast utilities), the area spells first (most targets of 5),
 each when its own and its group's cooldown are over, plus the class's pet and rage spells (CLASS_SUPPORT). --pull
 STEPS,SECONDS: a lure of STEPS steps mostly one way (one per --walk), then SECONDS standing to fight (attack spells
-only then), then the next lure. The bots need the server-side TEST ONLY hunt script (a target, kept alive, mana kept
-up, faced to the target for the wave spells, a class weapon) as for --hunt; the report counts the casts.
+only then), then the next lure. The bots need the server-side TEST ONLY hunt script server/tools/loadtest_hunt.lua (a target,
+kept alive, mana kept up, faced to the target for the wave spells, the hand weapons of the class's starter kit) as for
+--hunt; the report counts the casts the bots send, the script's minute line the mana they cost (mana_used).
 Storms and spam (the stress test of server/README.md "Stress test"):
   --reconnect MIN,MAX  each bot leaves after MIN..MAX s in game and logs in again (a reconnect loop) until the run ends
   --drop P             a session ends without the logout packet (the socket is closed: a crashed client), chance P

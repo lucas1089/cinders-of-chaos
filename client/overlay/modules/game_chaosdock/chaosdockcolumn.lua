@@ -46,13 +46,32 @@ C.LAYOUTS = {
     -- box of a fixed width since base patch 0244, so it gets that width back and no text-auto-resize
     { id = 'showInTracker', col = { width = 136, wrap = true } },
   } },
+  ['Main Quest'] = { otui = 'game_goals/mainquest.otui', height = 560, rules = {
+    { id = 'chapterFrame', col = { right = 'parent.right', bottom = false, height = 160 },
+      home = { right = false, bottom = 'goButton.top' } },
+    { id = 'stepFrame', col = { top = 'chapterFrame.bottom', left = 'parent.left', marginLeft = 0, marginTop = 6 },
+      home = { top = 'introLabel.bottom', left = 'chapterFrame.right' } },
+    { id = 'skipChapterButton', col = { width = 136 } },
+  } },
+  ['Next Goals'] = { otui = 'game_goals/goals.otui', height = 560, rules = {
+    { id = 'journeyButton', col = { width = 136 } },
+    { id = 'listFrame', col = { right = 'parent.right', bottom = false, marginRight = 0, height = 270 },
+      home = { right = 'side.left', bottom = 'trackerBox.top' } },
+    { id = 'side', col = { top = 'listFrame.bottom', left = 'parent.left', marginTop = 6 },
+      home = { top = 'bandBar.bottom', left = false } },
+    { id = 'trackerBox', col = { width = 144 } },
+    { id = 'tasksButton', col = { width = 144 } },
+    { id = 'taskTrackerButton', col = { width = 144 } },
+    { id = 'questLogButton', col = { width = 144 } },
+    { id = 'questTrackerButton', col = { width = 144 } },
+  } },
   -- the dock shows the Character Info page only: the list of the other Info pages hides, the page takes the width
   ['Character Info'] = { otui = 'game_chaosinfo/chaosinfo.otui', rules = {
     { id = 'pageList', col = { visible = false } },
     { id = 'pageTitle', col = { left = 'parent.left', marginLeft = 0 }, home = { left = 'pageList.right' } },
   } },
   -- the search and the spell list over the details; in the details the numbers over the area of effect
-  ['Spellbook'] = { otui = 'game_spellbook/spellbook.otui', height = 860, rules = {
+  ['Spellbook'] = { otui = 'game_spellbook/spellbook.otui', height = 760, rules = {
     { id = 'searchEdit', col = { right = 'parent.right' }, home = { right = false } },
     -- the area legend (150 wide, centred under the area box) fits the column at 148 (left padding off the gold line)
     { id = 'legend', col = { width = 148 } },
@@ -73,11 +92,11 @@ C.LAYOUTS = {
     { id = 'supportsButton', col = { width = 70 } },
     { id = 'upgradesButton', col = { width = 70 } },
   } },
-  -- the spells over the sockets, the runes and the result
-  ['Spell Supports'] = { otui = 'game_spellsupports/spellsupports.otui', height = 820, rules = {
-    { id = 'listTitle', col = { right = 'parent.right' }, home = { right = false } },
-    { id = 'listFrame', col = { right = 'parent.right', bottom = false, height = 180 },
-      home = { right = false, bottom = 'parent.bottom' } },
+  -- the spells over the sockets, the runes and the result; listTitle hides when docked (game_spellsupports.setDocked)
+  ['Spell Supports'] = { otui = 'game_spellsupports/spellsupports.otui', height = 720, rules = {
+    { id = 'listTitle', col = { visible = false, height = 0 } },
+    { id = 'listFrame', col = { top = 'parent.top', marginTop = 0, right = 'parent.right', bottom = false, height = 180 },
+      home = { top = 'listTitle.bottom', right = false, bottom = 'parent.bottom' } },
     { id = 'details', col = { top = 'listFrame.bottom', left = 'parent.left', marginTop = 6, marginLeft = 0 },
       home = { top = 'parent.top', left = 'listFrame.right' } },
     -- the runes title and the empty-runes line wrap at the column's edge (O760: both were cut there)

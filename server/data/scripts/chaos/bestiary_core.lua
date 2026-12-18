@@ -725,6 +725,7 @@ end
 -- O1044: a renamed monster keeps its kills. For every old -> new key of cfg.renamed (sorted, so the order is fixed): the kills
 -- of the old key added to the new key's row (a character that met both keeps the sum), the old kill rows deleted, the hunt
 -- tasks moved (UPDATE IGNORE: a task row that would clash stays as it is). `escape` quotes a string (db.escapeString).
+-- The caller stops at the first statement that fails, so no old row is deleted before its kills moved (O1049).
 function C.renameStatements(cfg, escape)
 	local out, olds = {}, {}
 	for old, new in pairs(cfg.renamed or {}) do
@@ -738,8 +739,11 @@ function C.renameStatements(cfg, escape)
 	for _, old in ipairs(olds) do
 		local new = cfg.renamed[old]
 		local o, n = escape(old), escape(new.key)
-		out[#out + 1] = string.format("INSERT INTO `%s` (`player_id`, `monster`, `kills`) SELECT `player_id`, %s, `kills` " ..
-			"FROM `%s` WHERE `monster` = %s ON DUPLICATE KEY UPDATE `kills` = `kills` + VALUES(`kills`)", k, n, k, o)
+		-- O1049: the source read under the alias `src` and the target's column named in full. Unqualified, `kills` of the
+		-- UPDATE part is ambiguous and the server refuses the query (live run 49915813254).
+		out[#out + 1] = string.format("INSERT INTO `%s` (`player_id`, `monster`, `kills`) SELECT `src`.`player_id`, %s, " ..
+			"`src`.`kills` FROM `%s` AS `src` WHERE `src`.`monster` = %s ON DUPLICATE KEY UPDATE `%s`.`kills` = `%s`.`kills` + " ..
+			"VALUES(`kills`)", k, n, k, o, k, k)
 		out[#out + 1] = string.format("DELETE FROM `%s` WHERE `monster` = %s", k, o)
 		out[#out + 1] = string.format("UPDATE IGNORE `%s` SET `target` = %s, `task` = %s, `label` = %s WHERE `kind` = 'hunt' " ..
 			"AND `target` = %s", t, n, escape("h:" .. new.key), escape(tostring(new.name or new.key)), o)

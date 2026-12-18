@@ -3,6 +3,8 @@
 -- source (the next unlock, the pinnacle fragments and Uber sigils, the Greater Rift, the waystone tiers, the set pieces, the level),
 -- the order and the 3-5 rows, both languages, the waystone tier reader, then goalboard.lua against a mocked engine (open, the rate
 -- limit, the facts read from guarded systems, a missing system gives no row).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("goalboard_test", "ls")
 local checks = 0
 local function eq(a, b, m)
 	checks = checks + 1
@@ -37,12 +39,14 @@ local function readFile(path)
 	f:close()
 	return s
 end
+local scanned = 0
 local ls = io.popen("ls ../client/overlay/modules 2>/dev/null")
 local others = 0
 for dir in ls:lines() do
 	if dir ~= "game_goalboard" then
 		local ph = io.popen("ls ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
 		for file in ph:lines() do
+			scanned = scanned + 1
 			local s = readFile(file)
 			if s and not file:find("_test.lua", 1, true) and (s:find("[Oo][Pp][Cc][Oo][Dd][Ee][%w_]*%s*=%s*128%f[%D]") or s:find("xtended[%w]*Opcode%(%s*128%f[%D]")) then
 				others = others + 1
@@ -52,6 +56,7 @@ for dir in ls:lines() do
 		ph:close()
 	end
 end
+POSIX.found(scanned, "the client module scripts")
 ls:close()
 eq(others, 0, "no other client module on 128")
 local client = readFile("../client/overlay/modules/game_goalboard/goalboardlogic.lua")

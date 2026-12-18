@@ -49,7 +49,7 @@ eq(T.classLine("warriors", {slot = 1}, "Helmet"), "Warrior, Juggernaut, Berserke
 eq(T.classLine("", {slot = 1}, "Helmet", {lines = {"Ranger", "Thief"}}), "Ranger, Thief", "a unique's own rule wins")
 eq(T.classLine("", {slot = 1}, "Helmet", {level = 50, lines = {}}), "all classes", "own rule without lines")
 eq(T.classLine("", {slot = 4}, "Container"), nil, "a backpack shows none")
-eq(T.classLine("", {slot = 8192}, "Badge"), nil, "a badge shows none")
+eq(T.classLine("", {slot = 8192}, "Badge"), "all classes", "a badge shows all classes")
 eq(T.classLine("", {slot = 0}, nil), nil, "a plain item shows none")
 
 -- the equipment sets

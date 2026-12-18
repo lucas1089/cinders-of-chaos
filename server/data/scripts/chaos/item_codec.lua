@@ -35,8 +35,9 @@ local STD = {"ITEM_ATTRIBUTE_DESCRIPTION", "ITEM_ATTRIBUTE_TEXT", "ITEM_ATTRIBUT
 	"ITEM_ATTRIBUTE_ATTACK", "ITEM_ATTRIBUTE_DEFENSE", "ITEM_ATTRIBUTE_EXTRADEFENSE", "ITEM_ATTRIBUTE_ARMOR",
 	"ITEM_ATTRIBUTE_HITCHANCE", "ITEM_ATTRIBUTE_SHOOTRANGE", "ITEM_ATTRIBUTE_CHARGES", "ITEM_ATTRIBUTE_DURATION",
 	"ITEM_ATTRIBUTE_ATTACK_SPEED"}
-local EXTRA_KEYS = {"rarity", "combatPowerLevel", "chaos_unique", "chaos_sockets", "chaos_uses", "omen_kind", "rift_tier", "rift_greater",
-	"rift_mods", "prefix", "chaos_mods_pending", "chaos_tmog"}
+local EXTRA_KEYS = {"rarity", "combatPowerLevel", "chaos_unique", "chaos_sockets", "chaos_uses", "chaos_realm",
+	"chaos_wgrow", "chaos_set", "chaos_faction", "chaos_raid", "omen_kind", "ascended_kind", "descent_sigil",
+	"rift_tier", "rift_greater", "rift_mods", "ws_mods", "ws_corrupt", "prefix", "chaos_mods_pending", "chaos_tmog"}
 IC.STD = STD
 
 local keyList

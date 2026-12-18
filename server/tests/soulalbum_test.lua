@@ -296,6 +296,15 @@ check(last("msg").ok == false, "an unstudied monster is not sold")
 local before = #sent
 events.ChaosSoulAlbumExtended.onExtendedOpcode(player, 178, {action = "open", data = {}})
 eq(#sent, before, "another opcode is not ours")
+-- login hello: sent only when enabled (the client adds the Album tab only after hello)
+before = #sent
+events.ChaosSoulAlbumLogin.onLogin(player)
+check(#sent == before + 1 and sent[#sent].op == 179 and sent[#sent].action == "hello", "login sends hello while enabled")
+X.config.enabled = false
+before = #sent
+events.ChaosSoulAlbumLogin.onLogin(player)
+eq(#sent, before, "login sends no hello while disabled")
+X.config.enabled = true
 events.ChaosSoulAlbumLogout.onLogout(player)
 check(X.players[42] == nil, "state dropped at logout")
 

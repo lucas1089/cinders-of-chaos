@@ -844,7 +844,7 @@ end
 local function objectItemId(cfg, kind)
 	local id = cfg.objects[kind]
 	if kind == "chest" and cfg.objects.chestFallback then
-		-- the event reward chest (32313, O1032), else the reward chest of before (chestOld, 32311), else the stock one
+		-- the Descent's chest (32314), else the event reward chest of before (chestOld, 32313), else the stock one
 		for _, c in ipairs({id, cfg.objects.chestOld, cfg.objects.chestFallback}) do
 			local ok, tid = pcall(function() return ItemType(c):getId() end)
 			if ok and tid ~= nil and tid ~= 0 then

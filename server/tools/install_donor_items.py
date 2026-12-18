@@ -100,10 +100,11 @@ def patch_xml(text, rows):
         outside = text[:s] + text[e + len(XML_END):]
     else:
         outside = text
+    taken = {int(x) for x in re.findall(r'<item\s+id="(\d+)"', outside)}
     ranges = [(int(a), int(b)) for a, b in re.findall(r'fromid="(\d+)"\s+toid="(\d+)"', outside)]
     for r in rows:
         sid = r['server_id']
-        if re.search(r'<item\s+id="%d"' % sid, outside) or any(a <= sid <= b for a, b in ranges):
+        if sid in taken or any(a <= sid <= b for a, b in ranges):
             raise SystemExit('items.xml: id %d already has an entry outside the donor item block; nothing written' % sid)
     if s >= 0:
         if text[s:e + len(XML_END)] == block:

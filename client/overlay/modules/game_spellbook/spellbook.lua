@@ -64,6 +64,7 @@ local iconCache = {}    -- words -> {folder, clip} / false (no sheet icon)
 local paintedMap        -- words -> painted icon file / false, built once
 local areaCells = {}    -- pooled cells of the area grid
 local tab = 'details'   -- 'details' or 'upgrades' (O686 phase 5, game_spellranks; the tab exists only while the server's switch is on)
+local docked = false
 local applyTab          -- below showDetails' helpers
 
 -- the name of a spell as the Spellbook shows it: the awakened name while the spell is awakened (O686 phase 7, game_spellranks), else its own
@@ -546,6 +547,20 @@ applyTab = function()
   end
   if not can then tab = 'details' end
   local up = can and tab == 'upgrades'
+  local phone = g_app and g_app.isMobile and g_app.isMobile() or false
+  local tabH = phone and 36 or 28
+  if window.bookTabs then
+    local showBar = not docked or can
+    window.bookTabs:setVisible(showBar)
+    window.bookTabs:setHeight(showBar and tabH or 0)
+    if window.bookTabs.spellsTab then window.bookTabs.spellsTab:setVisible(not docked) end
+    if window.bookTabs.supportsButton then window.bookTabs.supportsButton:setVisible(not docked) end
+    if window.searchEdit then
+      window.searchEdit:removeAnchor(AnchorTop)
+      window.searchEdit:addAnchor(AnchorTop, showBar and 'bookTabs' or 'parent', showBar and AnchorBottom or AnchorTop)
+      window.searchEdit:setMarginTop(showBar and (docked and 4 or 8) or 0)
+    end
+  end
   window.bookTabs.upgradesButton:setVisible(can)
   window.bookTabs.upgradesButton:setChecked(up)
   if window.bookTabs and window.bookTabs.spellsTab then window.bookTabs.spellsTab:setChecked(not up) end
@@ -554,6 +569,11 @@ applyTab = function()
     for _, id in ipairs(DETAIL_IDS) do d[id]:setVisible(false) end
     pcall(R.fill, d.upgrades, selected)
   end
+end
+
+function setDocked(on)
+  docked = on == true
+  applyTab()
 end
 
 function toggleUpgrades()
@@ -1018,6 +1038,7 @@ local function onGameEnd()
   end
   -- the list and its rows stay (the next login checks the signature); the character's state goes
   pending, selected, meta, request = nil, nil, {}, nil
+  docked = false
   cooldownEnds = {}
   Core.setLearned(nil)
 end

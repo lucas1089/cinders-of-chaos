@@ -3,6 +3,8 @@
 -- element split, killing blow, time window, last hits, "Others"), PvP and monster mix, the payload bound, the
 -- experience lost, the history of 5, the SQL, the opcode collision check, and deathrecap.lua against a mocked engine
 -- (combat log hook -> death -> row -> login -> recap; a mode's defeat; ghost staff hidden; only own rows).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("deathrecap_test", "grep")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -79,12 +81,15 @@ end
 check(ChaosOpcodes.deathRecap ~= 155 and ChaosOpcodes.deathRecap ~= 156, "not 155 / 156")
 -- no client module registers 154 (the base client's ExtendedIds are listed above)
 do
+	local scanned = 0
 	local p = io.popen("grep -rlE '(OPCODE|Opcode)[^0-9]{0,12}154\\b' ../client/overlay/modules 2>/dev/null")
 	local out = p and p:read("*a") or ""
 	if p then p:close() end
 	for line in out:gmatch("[^\n]+") do
+		scanned = scanned + 1
 		check(line:find("game_deathrecap", 1, true) ~= nil, "154 only in game_deathrecap: " .. line)
 	end
+	POSIX.found(scanned, "the client modules naming 154 (game_deathrecap at least)")
 end
 -- no player storages: nothing in the reserved block 7101830 - 7101839 is taken by this system
 for name, v in pairs(Chaos.storage) do

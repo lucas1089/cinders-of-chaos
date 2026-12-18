@@ -44,8 +44,8 @@ check(re.search(r'chest\s*=\s*\{[^}]*legacyItemIds\s*=\s*\{\s*%d\s*\}' % sid, ri
 check(re.search(r'chest\s*=\s*\{[^}]*fallbackId\s*=\s*%d\b' % C.STOCK_SID, rift) is not None, 'rift_config.lua fallbackId is the stock chest')
 descent = open(os.path.join(CHAOS, 'descent_config.lua'), encoding='utf-8').read()
 sid4, cid4 = C.LOOK_EVENT
-check(re.search(r'chest\s*=\s*%d\b' % sid4, descent) is not None, 'descent_config.lua objects.chest is the event reward chest (O1032)')
-check(re.search(r'chestOld\s*=\s*%d\b' % sid2, descent) is not None, 'descent_config.lua chestOld is the one-tile reward chest')
+check(re.search(r'chest\s*=\s*%d\b' % C.LOOK_DESCENT[0], descent) is not None, 'descent_config.lua objects.chest is the Descent chest 32314')
+check(re.search(r'chestOld\s*=\s*%d\b' % sid4, descent) is not None, 'descent_config.lua chestOld is the event reward chest')
 check(re.search(r'eventItemId\s*=\s*%d\b' % sid4, rift) is not None, 'rift_config.lua chest.eventItemId is the event reward chest')
 check((sid4, cid4) == (32313, 38758) and C.RANGE[0] <= sid4 <= C.RANGE[1], 'event reward chest: 32313 / 38758 inside the block')
 check(re.search(r'chestFallback\s*=\s*%d\b' % C.STOCK_SID, descent) is not None, 'descent_config.lua chestFallback is the stock chest')
@@ -87,7 +87,7 @@ try:
     data = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
     kids, _ = scan(data)
     by = {k[2]: k for k in kids}
-    check(len(kids) == 6, 'four nodes added (%d)' % len(kids))
+    check(len(kids) == 7, 'five nodes added (%d)' % len(kids))
     check(by[sid4][3] == cid4, 'below pair 122 the event reward chest wears the one-tile look')
     k = by[sid]
     check(k[3] == cid and k[4] == 2 and k[5] == 9, 'node %d: client %d, container group, flags of the stock chest' % (sid, cid))
@@ -124,14 +124,14 @@ try:
     open(os.path.join(d, 'items', 'items.otb'), 'wb').write(only_big)
     check(C.main([d]) == 0, 'migration: the small look is added to a server with the big one')
     kk = {x[2]: x for x in scan(open(os.path.join(d, 'items', 'items.otb'), 'rb').read())[0]}
-    check(len(kk) == 6 and kk[sid2][3] == cid2 and kk[sid][3] == cid and kk[sid3][3] == cid3, 'migration: all three looks present')
+    check(len(kk) == 7 and kk[sid2][3] == cid2 and kk[sid][3] == cid and kk[sid3][3] == cid3, 'migration: all three looks present')
     again = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
     check(C.main([d]) == 0 and open(os.path.join(d, 'items', 'items.otb'), 'rb').read() == again, 'migration: second run changes nothing')
     # both stale at once (different lengths are possible): both are rewritten
     open(os.path.join(d, 'items', 'items.otb'), 'wb').write(otb(base + [item_node(sid, cid, flags=1, group=2), item_node(sid2, cid2, flags=1, group=2, extra=((0x30, b'xyz'),))]))
     check(C.main([d]) == 0, 'two stale nodes are rewritten')
     kk = {x[2]: x for x in scan(open(os.path.join(d, 'items', 'items.otb'), 'rb').read())[0]}
-    check(len(kk) == 6 and kk[sid][5] == 9 and kk[sid2][5] == 9, 'two stale nodes: both have the stock flags again')
+    check(len(kk) == 7 and kk[sid][5] == 9 and kk[sid2][5] == 9, 'two stale nodes: both have the stock flags again')
     # a taken id
     open(os.path.join(d, 'items', 'items.otb'), 'wb').write(otb(base + [item_node(sid, 5000)]))
     try:
@@ -182,9 +182,11 @@ try:
     check(C.main([d]) == 0, 'pair 122: install')
     new = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
     kk = {x[2]: x for x in scan(new)[0]}
-    check((kk[32310][3], kk[32311][3], kk[32312][3], kk[32313][3]) == (38657, 48483, 48484, 48484),
-          'pair 122: the quest chest 48483, the coffer and the event chest 48484, the legacy look unchanged')
-    check(all(kk[s_][4] == 2 and kk[s_][5] == 9 for s_ in (32311, 32312, 32313)), 'pair 122: the stock group and flags kept')
+    check((kk[32310][3], kk[32311][3], kk[32312][3], kk[32313][3], kk[32314][3]) == (38657, 48487, 48486, 48485, 48489),
+          'pair 122: the elemental chests (verdant quest, frost coffer, void rift, ember Descent), the legacy look unchanged')
+    check(all(kk[s_][4] == 2 and kk[s_][5] == 9 | C.FLAG_ANIMATION for s_ in (32311, 32312, 32313, 32314)),
+          'pair 122: the stock group and flags kept, with FLAG_ANIMATION for the animated chests')
+    check(kk[32310][5] == 9, 'pair 122: the legacy still look has no FLAG_ANIMATION')
     check(C.main([d]) == 0 and open(os.path.join(d, 'items', 'items.otb'), 'rb').read() == new, 'pair 122: second run changes nothing')
     open(os.path.join(srv, 'config.lua'), 'w').write('chaosClientPair = 121\n')
     check(C.main([d]) == 0 and open(os.path.join(d, 'items', 'items.otb'), 'rb').read() == old, 'back to pair 121: the looks of before')

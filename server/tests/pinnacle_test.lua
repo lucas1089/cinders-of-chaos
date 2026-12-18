@@ -6,6 +6,8 @@
 -- call), the Keeper's window answers (Open spends the set before anyone moves, Focus), a solo fight and a party fight (members pay no
 -- set), the boss's health and its mechanics factor, the damage curve, a lethal hit (caught, the fight is no longer deathless), the kill
 -- (tokens, orbs, the unique, the titles), a logout (no refund), a restart and a crash (the set comes back), the pt-BR texts.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("pinnacle_test", "ls")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -127,8 +129,10 @@ local found = {}
 scan(Chaos.storage, {}, found)
 eq(#found, 0, "no Chaos.storage key inside 7106400-7106459")
 local modalIds = {[cfg.modal.list] = true}
+local scanned = 0
 local f = io.popen("ls data/scripts/chaos/*_config.lua")
 for path in f:lines() do
+	scanned = scanned + 1
 	if not path:find("pinnacle_config", 1, true) then
 		local text = readFile(path)
 		for line in text:gmatch("[^\n]+") do
@@ -141,6 +145,7 @@ for path in f:lines() do
 		ok(not text:find("7106[4-5]%d%d"), path .. " does not use a storage key of the block")
 	end
 end
+POSIX.found(scanned, "the Chaos configs")
 f:close()
 ok(not readFile("data/scripts/chaos/chaos_constants.lua"):find("7106[4-5]%d%d"), "chaos_constants.lua does not use the block")
 

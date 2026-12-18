@@ -4,6 +4,8 @@
 -- item descriptions get the new names, item names and other longer names keep theirs, NPC dialogue, the quest log,
 -- house files, paths, identifiers, comments and the repository's own folders are left alone, a second run changes
 -- nothing. The fixture names are placeholders.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_monster_names_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

@@ -3,6 +3,8 @@
 -- gear_sets.lua): the switch is off; the generated pieces match the manifest; every set dresses and arms every class
 -- inside its level band with levels that only go up along a track; the loot rows (sources, window, chances) and the
 -- monsters they name; the transmog catalogue off and on; the startup script on mocks (nothing while off, the rows on).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("gear_sets_test", "find")
 
 local n = 0
 local function eq(a, b, m)

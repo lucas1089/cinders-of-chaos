@@ -232,5 +232,22 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
+# parallel campaign compilation (when fork is available) gives the exact same world as serial CINDERS_PLAN_JOBS=1
+import multiprocessing as _mp  # noqa: E402
+if 'fork' in _mp.get_all_start_methods():
+    old_jobs = os.environ.get('CINDERS_PLAN_JOBS')
+    os.environ['CINDERS_PLAN_JOBS'] = '2' if WG.compile_jobs() == 1 else '1'
+    try:
+        WG._compile_cache.clear()
+        world2 = WG.build_world(SMALL, log=lambda *_a: None)
+        ok(world2['tiles'] == world['tiles'] and world2['walk'] == world['walk']
+           and world2['qa'] == world['qa'] and world2['campaign'] == world['campaign'],
+           'parallel and serial campaign builds produce identical tiles, walk, qa and campaign data')
+    finally:
+        if old_jobs is None:
+            os.environ.pop('CINDERS_PLAN_JOBS', None)
+        else:
+            os.environ['CINDERS_PLAN_JOBS'] = old_jobs
+
 print('campaign_audit_test: %s' % ('all passed' if not fails else '%d failure(s)' % len(fails)))
 sys.exit(1 if fails else 0)

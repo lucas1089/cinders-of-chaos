@@ -1305,6 +1305,7 @@ end
 --   !tester craft count ID                     how many of server item ID the bot carries (the product of a craft, read back)
 -- The use of the table, the recipe list and the craft are the bot's own packets (extended opcode 91). Nothing is given or moved.
 H.COMMANDS.craft = true
+H.COMMANDS.foes = true -- O1053
 H.CRAFT_REACH = 14
 -- the action ids of the base crafting tables (data/scripts/customs/crafting/1crafting_mod.lua categoryAIDs) and the skill of each category
 H.CRAFT_AIDS = {[38820] = "herbalist", [38821] = "woodcutting", [38822] = "mining", [38823] = "generalcrafting", [38824] = "jewelsmith",
@@ -3928,6 +3929,33 @@ function H.parseOptin(arg)
 		return {what = "probe", name = name}
 	end
 	return nil, H.OPTIN_USAGE
+end
+
+-- O1053: "!tester foes": what a player sees of the fight on his screen and knows of its monsters from the bestiary. Element names
+-- of the engine's combat types (TFS 1.4 bit values) and the conditions a cure spell or potion takes off
+H.ELEMENTS = {[1] = "physical", [2] = "energy", [4] = "earth", [8] = "fire", [32] = "lifedrain", [64] = "manadrain", [256] = "drown",
+	[512] = "ice", [1024] = "holy", [2048] = "death"}
+H.FOE_CONDITIONS = {"poison", "fire", "energy", "bleeding", "paralyze", "drown", "freezing", "dazzled", "cursed"}
+H.FOE_RANGE = 7
+
+-- {element name = percent} of an engine element list ({[combat type] = percent}); unknown types and zeros left out
+function H.foeResists(list)
+	local out = {}
+	for t, v in pairs(type(list) == "table" and list or {}) do
+		local name = H.ELEMENTS[tonumber(t) or -1]
+		local n = tonumber(v)
+		if name and n and n ~= 0 then
+			out[name] = n
+		end
+	end
+	return out
+end
+
+-- one foe row: name, id, health percent, distance, position, resistances, whether it targets the asker
+function H.foeRow(f, here, me)
+	local d = math.max(math.abs(f.x - here.x), math.abs(f.y - here.y))
+	return {name = f.name, id = f.id, hp = f.max > 0 and math.floor(100 * f.hp / f.max + 0.5) or 0, dist = d,
+		x = f.x, y = f.y, z = f.z, res = H.foeResists(f.elements), onMe = f.target == me or nil}
 end
 
 return H

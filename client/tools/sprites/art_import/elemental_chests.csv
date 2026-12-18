@@ -1,0 +1,6 @@
+key,element,client_id,server_ids,name,flags
+void,void,48485,32313,void crystal chest,container notwalkable notmoveable elevation:4 usable
+frost,frost,48486,32312,frost chest,container notwalkable notmoveable elevation:4 usable
+verdant,nature,48487,32311,verdant treasure chest,container notwalkable notmoveable elevation:4 usable
+shadow,shadow,48488,32281,shadow chest,container notwalkable notmoveable elevation:4 usable
+ember,fire,48489,32314,ember chest,container notwalkable notmoveable elevation:4 usable

@@ -205,10 +205,10 @@ state_set() {
 # the GitHub releases: "latest=N" and "asset=NAME SIZE SHA256 ID" (SHA256 "-" when GitHub gives none, ID the asset's
 # number for the download) of release N, in REL (empty on failure). The reason of a refusal (private-repo: no token
 # saved ...) is in RELEASES_WHY. Not run in a subshell: the variables must stay.
-REL="" RELEASES_WHY=""
+REL="" RELEASES_WHY="" FETCH_SIZE="" FETCH_SHA256=""
 releases() {
   local out=$1 code
-  REL="" RELEASES_WHY=""
+  REL="" RELEASES_WHY="" FETCH_SIZE="" FETCH_SHA256=""
   code=$(chaos_gh_api GET "/repos/$GHREPO/releases?per_page=50" "$out")
   if [ "$code" != 200 ]; then
     RELEASES_WHY=$(chaos_gh_explain "$code" "$GHREPO")
@@ -259,6 +259,8 @@ dl_release() {
 # address, which is the one https download), size as GitHub says, sha256 printed and compared when known
 fetch_asset() {
   local name=$1 file=$2 info size sha id got
+  FETCH_SIZE=""
+  FETCH_SHA256=""
   info=$(asset_info "$name")
   [ -n "$info" ] || { log "release winpkg-$LATEST has no $name"; return 1; }
   read -r size sha id <<< "$info"
@@ -267,9 +269,11 @@ fetch_asset() {
   got=$(stat -c %s "$file")
   [ "$got" = "$size" ] || { log "size $got, GitHub says $size: refused"; return 1; }
   [ "$got" -ge 1048576 ] || { log "only $got bytes: refused (an error page?)"; return 1; }
+  FETCH_SIZE=$got
   got=$(sha256sum "$file" | cut -d' ' -f1)
   log "sha256 $got"
   if [ "$sha" != - ] && [ "$sha" != "$got" ]; then log "GitHub's digest is $sha: refused"; return 1; fi
+  FETCH_SHA256=$got
   return 0
 }
 
@@ -624,13 +628,25 @@ stage_prepare() {
   cp -p "$SERVER_REAL/config.lua" "$work/config0.lua" || return 1
   mkdir "$STAGE" || return 1
   # shellcheck disable=SC2086 # LOWPRIO is a command prefix of several words
-  find "$SERVER_REAL" -mindepth 1 -maxdepth 1 ! -name data -print0 \
+  find "$SERVER_REAL" -mindepth 1 -maxdepth 1 ! -name data ! -name 'tfs.antes-*' -print0 \
     | xargs -0 -r $LOWPRIO cp -a --reflink=auto -t "$STAGE" || return 1
   mkdir "$STAGE/data" && chmod --reference="$SERVER_REAL/data" "$STAGE/data" \
     && chown --reference="$SERVER_REAL/data" "$STAGE/data" && touch -r "$SERVER_REAL/data" "$STAGE/data" || return 1
   # shellcheck disable=SC2086
-  find "$SERVER_REAL/data" -mindepth 1 -maxdepth 1 ! -name logs ! -name reports -print0 \
+  find "$SERVER_REAL/data" -mindepth 1 -maxdepth 1 ! -name logs ! -name reports ! -name world -print0 \
     | xargs -0 -r $LOWPRIO cp -a --reflink=auto -t "$STAGE/data" || return 1
+  if [ -d "$SERVER_REAL/data/world" ]; then
+    mkdir "$STAGE/data/world" && chmod --reference="$SERVER_REAL/data/world" "$STAGE/data/world" \
+      && chown --reference="$SERVER_REAL/data/world" "$STAGE/data/world" && touch -r "$SERVER_REAL/data/world" "$STAGE/data/world" || return 1
+    # shellcheck disable=SC2086
+    find "$SERVER_REAL/data/world" -mindepth 1 -maxdepth 1 ! -name '*.otbm.bak' -print0 \
+      | xargs -0 -r $LOWPRIO cp -a --reflink=auto -t "$STAGE/data/world" || return 1
+    find "$SERVER_REAL/data/world" -mindepth 1 -maxdepth 1 -name '*.otbm.bak' -print0 \
+      | xargs -0 -r cp -al -t "$STAGE/data/world" 2>/dev/null \
+      || { # shellcheck disable=SC2086
+           find "$SERVER_REAL/data/world" -mindepth 1 -maxdepth 1 -name '*.otbm.bak' -print0 \
+             | xargs -0 -r $LOWPRIO cp -a --reflink=auto -t "$STAGE/data/world"; } || return 1
+  fi
   log "staging copy: $STAGE ($(du -sh "$STAGE" 2>/dev/null | cut -f1))"
 }
 # install_into DIR: the engine, the map master and install_all.py (every step but sql) into the server folder DIR, then
@@ -836,6 +852,7 @@ cmd_apply() {
   done
   lock
   local work warn="" cur remote installed prev_release engine_new="" map_new="" stamp from dirty rates orig_branch="" ok=1
+  local want_changelog=0 PREFETCHED_WIN_ZIP="" PREFETCHED_WIN_SHA256="" PREFETCHED_WIN_SIZE=""
   stamp=$(date '+%Y%m%d-%H%M%S')
   state_set "status=running" "result=" "time=$(date '+%F %T')"
   say "STEP 1/10 check"
@@ -912,7 +929,7 @@ cmd_apply() {
   fi
   if [ "$CODE_NEW" = no ] && [ -z "$engine_new" ] && [ -z "$map_new" ] && [ "$reinstall" = 0 ]; then
     log "no new code, no new engine and no new map: the server is not restarted"
-    changelog
+    want_changelog=1
     state_set "installed_release=$LATEST"
     [ -n "$DEPLOYED" ] || state_set "deployed_commit=$remote"
     prev_release=$installed
@@ -975,7 +992,7 @@ cmd_apply() {
       [ -n "$MAP_BK" ] && state_set "map_backup=$MAP_BK"
       if [ "$ok" = 1 ]; then
         sync_sidecars
-        changelog
+        want_changelog=1
         own_server
       fi
     fi
@@ -997,24 +1014,37 @@ cmd_apply() {
         [ -n "$ENGINE_BK_REL" ] && state_set "engine_backup=$SERVER/$ENGINE_BK_REL"
         [ -n "$MAP_BK" ] && state_set "map_backup=$MAP_BK"
         sync_sidecars
-        changelog
-        own_server
+        want_changelog=1
+        [ -d "$SERVER/tools" ] && own_server "$SERVER/tools"
       fi
-      systemctl start "$UNIT" || true
-      if wait_db; then
-        log "install_all.py --only sql:"
-        install_all "$SERVER" --only sql 2>&1 | tail -n 30
-        [ "${PIPESTATUS[0]}" = 0 ] || { ok=0; log "FAIL: the sql step failed"; }
+      local need_sql=1
+      if [ "$reinstall" = 0 ] && [ -n "$DEPLOYED" ] && g cat-file -e "$DEPLOYED^{commit}" 2>/dev/null \
+        && g diff --quiet "$DEPLOYED" "$remote" -- server/sql/ 2>/dev/null; then
+        need_sql=0
+      fi
+      if [ "$need_sql" = 1 ]; then
+        systemctl start "$UNIT" || true
+        if wait_db; then
+          log "install_all.py --only sql:"
+          install_all "$SERVER" --only sql 2>&1 | tail -n 30
+          [ "${PIPESTATUS[0]}" = 0 ] || { ok=0; log "FAIL: the sql step failed"; }
+        else
+          ok=0
+        fi
+        if [ "$ok" = 1 ]; then
+          from=$(log_size)
+          log "restart: the engine starts on the new tables"
+          systemctl restart "$UNIT" || true
+          say "STEP 7/10 verify"
+          wait_online "$from" || ok=0
+        fi
       else
-        ok=0
+        log "database: server/sql/ unchanged since $(g rev-parse --short "$DEPLOYED") (skipping --only sql and second restart)"
+        from=$(log_size)
+        systemctl start "$UNIT" || true
+        say "STEP 7/10 verify"
+        wait_online "$from" || ok=0
       fi
-    fi
-    if [ "$ok" = 1 ]; then
-      from=$(log_size)
-      log "restart: the engine starts on the new tables"
-      systemctl restart "$UNIT" || true
-      say "STEP 7/10 verify"
-      wait_online "$from" || ok=0
     fi
     if [ "$ok" = 0 ]; then
       say "STEP 7/10 rollback"
@@ -1040,12 +1070,26 @@ cmd_apply() {
     log "winpkg-$LATEST has no client package"
   else
     log "publish_client_update.sh winpkg-$LATEST (live: $pub)"
-    if "$REPO/server/deploy/publish_client_update.sh" -- "winpkg-$LATEST" 2>&1 | tail -n 25; [ "${PIPESTATUS[0]}" = 0 ]; then
-      log "client update $LATEST published"
-      changelog  # its client entries are no longer "next client update"
+    local win_asset="CindersOfChaos-Client-Windows.zip"
+    if fetch_asset "$win_asset" "$work/win-client.zip"; then
+      PREFETCHED_WIN_ZIP="$work/win-client.zip"
+      PREFETCHED_WIN_SHA256=$FETCH_SHA256
+      PREFETCHED_WIN_SIZE=$FETCH_SIZE
+      if CHAOS_PREFETCHED_WIN_ZIP="$PREFETCHED_WIN_ZIP" CHAOS_PREFETCHED_WIN_SHA256="$PREFETCHED_WIN_SHA256" \
+          "$REPO/server/deploy/publish_client_update.sh" -- "winpkg-$LATEST" 2>&1 | tail -n 25; [ "${PIPESTATUS[0]}" = 0 ]; then
+        log "client update $LATEST published"
+        want_changelog=1  # its client entries are no longer "next client update"
+      else
+        warn="$warn client"; log "WARN: the client update was not published (above)"
+      fi
     else
-      warn="$warn client"; log "WARN: the client update was not published (above)"
+      rm -f "$work/win-client.zip"
+      warn="$warn client"; log "WARN: could not download $win_asset for the client update (above)"
     fi
+  fi
+  if [ "$want_changelog" = 1 ]; then
+    changelog
+    [ -d "$SERVER/data/changelog" ] && own_server "$SERVER/data/changelog"
   fi
 
   say "STEP 9/10 downloads"
@@ -1112,8 +1156,19 @@ update_downloads() {
     [ -n "$(asset_info "$name")" ] || { log "winpkg-$LATEST has no $name: kept the old one"; continue; }
     tmp="$real/.$name.new"
     rm -f "$tmp"
-    if ! fetch_asset "$name" "$tmp"; then rm -f "$tmp"; return 1; fi
-    sha=$(sha256sum "$tmp" | cut -d' ' -f1) size=$(stat -c %s "$tmp")
+    if [ "$name" = "CindersOfChaos-Client-Windows.zip" ] && [ -n "${PREFETCHED_WIN_ZIP:-}" ] \
+      && [ -f "$PREFETCHED_WIN_ZIP" ] && [ -n "${PREFETCHED_WIN_SHA256:-}" ]; then
+      if mv "$PREFETCHED_WIN_ZIP" "$tmp" 2>/dev/null || { cp -p "$PREFETCHED_WIN_ZIP" "$tmp" && rm -f "$PREFETCHED_WIN_ZIP"; }; then
+        sha=$PREFETCHED_WIN_SHA256 size=$PREFETCHED_WIN_SIZE
+        PREFETCHED_WIN_ZIP=""
+        log "reuse $name of winpkg-$LATEST ($size bytes, sha256 $sha)"
+      else
+        rm -f "$tmp"; return 1
+      fi
+    else
+      if ! fetch_asset "$name" "$tmp"; then rm -f "$tmp"; return 1; fi
+      sha=$FETCH_SHA256 size=$FETCH_SIZE
+    fi
     chmod 644 "$tmp"
     # the old file stays reachable all the time: a hard link as NAME.prev, then the rename replaces NAME at once
     if [ -f "$real/$name" ]; then ln -f "$real/$name" "$real/$name.prev" || cp -p "$real/$name" "$real/$name.prev"; fi

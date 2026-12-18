@@ -8,6 +8,8 @@
 --     without text still gets the tier line, the extractor gives the stone back and removes the "Refined by" line,
 --     a worn piece is refused by both and nothing is used up;
 --   * star_inlay_core.lua: worn positions, the text helpers, the pt-BR refusal (i18n_strings.lua).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("star_inlay_test", "mkdir", "rm")
 
 local checks, fails = 0, 0
 local function ok(cond, label)

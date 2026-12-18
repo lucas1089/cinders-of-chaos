@@ -7,6 +7,8 @@
 -- xmas_event.lua on a mocked engine: the tree's window, the daily gift once a character and at most accountPerDay of an
 -- account, testers and a shut event refused, the exchange (tokens taken, an owned cosmetic refused, too few tokens), a
 -- natural respawn replaced in a band and not outside it, the cap, and the monsters gone when the event shuts.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("xmas_event_test", "ls")
 if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
 	dofile("data/scripts/chaos/timezone_core.lua")
 end
@@ -110,13 +112,16 @@ end
 check(prizes >= 1, "a cosmetic prize")
 ChaosWstWearOn = nil
 -- the modal id: no other config names it
+local scanned = 0
 local f = io.popen("ls data/scripts/chaos/*_config.lua")
 for path in f:lines() do
+	scanned = scanned + 1
 	if not path:find("xmas_event_config", 1, true) then
 		local text = readFile(path)
 		check(not text:find("%f[%w]" .. cfg.modalId .. "%f[%W]"), path .. " does not use the number " .. cfg.modalId)
 	end
 end
+POSIX.found(scanned, "the Chaos configs")
 f:close()
 for _, path in ipairs({"data/scripts/chaos/ascension_quest_core.lua", "data/scripts/chaos/spellquest_core.lua",
 	"data/scripts/chaos/tales.lua", "data/scripts/chaos/newplayer.lua"}) do

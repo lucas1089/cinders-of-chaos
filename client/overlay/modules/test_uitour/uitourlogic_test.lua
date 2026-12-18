@@ -35,6 +35,24 @@ local c2 = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_L
   CHAOS_UITOUR_ONLY = 'game_bank, game_market'}))
 check(c2 and #c2.views == 1 and c2.views[1].id == 'mobile', 'one view by name')
 check(c2 and c2.only.game_bank and c2.only.game_market, 'only some windows')
+local cv = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_LIVE_PASSWORD = 'x', CHAOS_UITOUR_VIDEO = '1',
+  CHAOS_UITOUR_STONE = '40150,40560,7', CHAOS_UITOUR_START = ' 40112, 40586 ,7'}))
+check(cv and cv.video and cv.stone.x == 40150 and cv.stone.z == 7 and cv.start.y == 40586, 'the video, the stone and the start')
+check(cfg and not cfg.video and cfg.stone == nil, 'no video by default')
+check(L.parsePos('1,2') == nil and L.parsePos('1,2,16') == nil and L.parsePos('a,b,c') == nil and L.parsePos(nil) == nil, 'bad positions refused')
+check(L.dist({x = 1, y = 1, z = 7}, {x = 4, y = 3, z = 7}) == 3 and L.dist({x = 1, y = 1, z = 7}, {x = 1, y = 1, z = 6}) == math.huge, 'distance')
+do
+  local h = L.hop({x = 100, y = 100, z = 7}, {x = 195, y = 15, z = 7}, 10)
+  check(h.x == 110 and h.y == 90 and h.z == 7, 'a hop goes 10 tiles each way at most')
+  local e = L.hop({x = 100, y = 100, z = 7}, {x = 104, y = 97, z = 7}, 10)
+  check(e.x == 104 and e.y == 97, 'a close target is the hop itself')
+  local v = L.hop({x = 100, y = 100, z = 7}, {x = 195, y = 15, z = 7}, 6, 4)
+  check(v.x == 106 and v.y == 96, 'a hop inside the view: 6 east-west, 4 north-south')
+  check(L.sign(-3) == -1 and L.sign(0) == 0 and L.sign(9) == 1, 'sign')
+  check(L.stepDir({x = 5, y = 5, z = 7}, {x = 4, y = 4, z = 7}) == 7 and L.stepDir({x = 5, y = 5, z = 7}, {x = 5, y = 6, z = 7}) == 2,
+    'step directions')
+  check(L.stepDir({x = 5, y = 5, z = 7}, {x = 7, y = 5, z = 7}) == nil, 'no step two tiles away')
+end
 local c3, why3 = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_LIVE_PASSWORD = 'x', CHAOS_UITOUR_VIEWS = 'tv'}))
 check(c3 == nil and why3:find('view', 1, true), 'an unknown view is refused')
 

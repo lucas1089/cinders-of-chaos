@@ -6,6 +6,8 @@
 -- the Gambler, professions, salvage, gems); search ranking and paging; an item and the pages of one section; the
 -- request dispatch; and the engine part (itemfinder.lua) against a mocked engine: the build from monsters, files and
 -- the bestiary, the answers on the opcode, Chaos.sendChunked for long answers, the rate limit (ratelimit.lua).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("itemfinder_test", "mkdir", "rm")
 
 local count, failures = 0, 0
 local function check(cond, label)

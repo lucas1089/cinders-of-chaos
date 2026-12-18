@@ -210,12 +210,12 @@ def campaign_table(c):
         zones.append(rec)
     cities = []
     for ci in c.get('cities') or []:
-        rec = _pick(ci, ('id', 'name', 'act', 'cont', 'temple', 'serves', 'waypoint'))
+        rec = _pick(ci, ('id', 'name', 'act', 'cont', 'temple', 'town', 'serves', 'waypoint'))
         rec['tp_portals'] = [_pick(t, ('at', 'target', 'kind')) for t in ci.get('tp_portals') or []]
         cities.append(rec)
     return dict(schema=c.get('schema'), world=c.get('id'), name=c.get('name'), seed=c.get('seed'),
                 gate_block=c.get('gate_block') or list(GATE_BLOCK),
-                acts=[_pick(a, ('id', 'name', 'cont', 'city', 'zones')) for a in c['acts']], zones=zones,
+                acts=[_pick(a, ('id', 'name', 'cont', 'city', 'zones', 'post')) for a in c['acts']], zones=zones,
                 gates=[_pick(g, ('id', 'aid', 'kind', 'at', 'to', 'from', 'boss', 'from_act', 'to_act', 'zone', 'next_zone'))
                        for g in c.get('gates') or []], cities=cities,
                 entries=[_pick(e, ('id', 'act', 'from_act', 'at', 'sign', 'sign_id', 'text'))

@@ -33,6 +33,7 @@ local chatListener
 local barIndex            -- where the base bar sat in gameBottomActionPanel (put back there)
 local hiddenKids = {}     -- children of the base bar made invisible (the lock column, tabs, arrows)
 local savedBottom         -- what collapseBottom changed in the classic bottom area (restoreBottom puts it back)
+local savedBarStyle       -- original image/padding of the adopted base bar (cleared so detached pod gaps stay transparent)
 local ensureEvents = {}
 
 local function now() return g_clock.millis() end
@@ -154,8 +155,9 @@ end
 -- the base row restyled for the current metrics: sizes, margins, spacing and the order [potion][1..count][utility][rest]
 local function styleRow()
   local m = metrics
-  local pad = math.floor((m.slot - m.button) / 2)
-  local extra = math.max(0, m.socketGap - m.gap)
+  local slotPadL = math.floor((m.slot - m.button) / 2)
+  local slotPadR = m.slot - m.button - slotPadL
+  local sockPadL = math.floor((m.socket - m.button) / 2)
   plan = L.slotPlan(#buttons, m.count)
   local layout = slotParent.getLayout and slotParent:getLayout()
   if layout and layout.setSpacing then pcall(layout.setSpacing, layout, m.gap) end
@@ -170,15 +172,43 @@ local function styleRow()
   for index, b in ipairs(order) do
     pcall(slotParent.moveChildToIndex, slotParent, b, index)
     b:setSize({ width = m.button, height = m.button })
-    b:setMarginLeft(pad)
-    b:setMarginRight(pad)
+    b:setMarginLeft(slotPadL)
+    b:setMarginRight(slotPadR)
     b:setMarginTop(0)
     b:setMarginBottom(0)
   end
-  if plan.potion then buttons[plan.potion]:setMarginRight(pad + extra) end
-  if plan.utility then buttons[plan.utility]:setMarginLeft(pad + extra) end
+  if plan.potion then
+    local potionRight = math.max(0, (m.slotsX - m.socketLX - sockPadL - m.button) - m.gap)
+    buttons[plan.potion]:setMarginLeft(sockPadL)
+    buttons[plan.potion]:setMarginRight(potionRight)
+  end
+  if plan.utility then
+    local utilityLeft = math.max(0, (m.socketRX + sockPadL) - (m.slotsX + m.cellsW + m.gap))
+    buttons[plan.utility]:setMarginLeft(utilityLeft)
+    buttons[plan.utility]:setMarginRight(0)
+  end
   enforceRow()
   return order
+end
+
+local function clearBarBg()
+  if not bar or savedBarStyle then return end
+  savedBarStyle = {
+    image = bar.getImageSource and bar:getImageSource() or nil,
+    pt = bar.getPaddingTop and bar:getPaddingTop() or nil,
+    pb = bar.getPaddingBottom and bar:getPaddingBottom() or nil,
+  }
+  pcall(bar.setImageSource, bar, '')
+  pcall(bar.setPaddingTop, bar, 0)
+  pcall(bar.setPaddingBottom, bar, 0)
+end
+
+local function restoreBarBg()
+  if not bar or not savedBarStyle then return end
+  if savedBarStyle.image ~= nil then pcall(bar.setImageSource, bar, savedBarStyle.image) end
+  if savedBarStyle.pt ~= nil then pcall(bar.setPaddingTop, bar, savedBarStyle.pt) end
+  if savedBarStyle.pb ~= nil then pcall(bar.setPaddingBottom, bar, savedBarStyle.pb) end
+  savedBarStyle = nil
 end
 
 local function adopt()
@@ -191,6 +221,7 @@ local function adopt()
   end)
   bar, buttons, barIndex = found, list, index
   slotParent = buttons[1]:getParent()
+  clearBarBg()
   return true
 end
 
@@ -201,7 +232,10 @@ local function buildParts()
   -- frames first (under the base row), then the row, then the numbers and key boxes over it
   local frames = {}
   local function cellFrame(kind, x, art)
-    local f = part('ChaosHotbarPart', frame, x, m.slotY, m.slot, m.slot)
+    local isPod = kind ~= 'slot'
+    local y = isPod and m.socketY or m.slotY
+    local size = isPod and m.socket or m.slot
+    local f = part('ChaosHotbarPart', frame, x, y, size, size)
     f:setImageSource(art)
     frames[#frames + 1] = f
     return f
@@ -214,6 +248,7 @@ local function buildParts()
   if plan.utility then layout[#layout + 1] = { kind = 'utility', x = m.socketRX, art = '/modules/game_hotbar/images/hotbar_socket', index = plan.utility } end
   for _, c in ipairs(layout) do c.frame = cellFrame(c.kind, c.x, c.art) end
   -- the base bar over the frames (a rebuild makes new frames after it: raise it again)
+  clearBarBg()
   if bar:getParent() ~= frame then bar:setParent(frame) end
   bar:raise()
   bar:breakAnchors()
@@ -244,14 +279,16 @@ local function buildParts()
   end
   for _, c in ipairs(layout) do
     c.button = buttons[c.index]
+    local cellW = c.kind ~= 'slot' and m.socket or m.slot
+    local cellY = c.kind ~= 'slot' and m.socketY or m.slotY
     if c.kind ~= 'slot' then
       -- the ring over the base button (a square): the circle shows, not the square (O558); phantom, so drops and clicks reach the button
       local r = L.ring(m, c.x)
       c.ring = part('ChaosHotbarPart', frame, r.x, r.y, r.size, r.size)
       c.ring:setImageSource('/modules/game_hotbar/images/hotbar_ring')
     end
-    c.key = part('ChaosHotbarKey', frame, c.x + math.floor((m.slot - m.keyW) / 2), m.keyY, m.keyW, m.keyH)
-    c.cd = part('ChaosHotbarCooldown', frame, c.x, m.slotY, m.slot, m.slot)
+    c.key = part('ChaosHotbarKey', frame, c.x + math.floor((cellW - m.keyW) / 2), m.keyY, m.keyW, m.keyH)
+    c.cd = part('ChaosHotbarCooldown', frame, c.x, cellY, cellW, cellW)
     cells[#cells + 1] = c
   end
   return true
@@ -260,28 +297,23 @@ end
 -- the pieces of the frame that do not depend on the slots
 local function layoutFrame()
   local m = metrics
-  local cap = function(id, closedArt, openArt)
-    local w = frame:getChildById(id)
-    w:setSize({ width = m.capW, height = m.bodyH })
-    w:setImageSource(m.globes and openArt or closedArt)
-    w:setVisible(true)
-  end
-  cap('capL', '/modules/game_hotbar/images/hotbar_cap_closed_l', '/modules/game_hotbar/images/hotbar_cap_open_l')
-  cap('capR', '/modules/game_hotbar/images/hotbar_cap_closed_r', '/modules/game_hotbar/images/hotbar_cap_open_r')
-  -- with globes the cap is as wide as the globe: its open bracket art is the narrow inner side only
-  if m.globes then
-    for _, id in ipairs({ 'capL', 'capR' }) do
-      local w = frame:getChildById(id)
-      w:setWidth(math.floor(L.CAP_OPEN_W * m.scale / 100 + 0.5))
-      w:setMarginLeft(id == 'capL' and (m.capW - w:getWidth()) or 0)
-      w:setMarginRight(id == 'capR' and (m.capW - w:getWidth()) or 0)
-    end
-  else
-    frame:getChildById('capL'):setMarginLeft(0)
-    frame:getChildById('capR'):setMarginRight(0)
-  end
   local body = frame:getChildById('body')
-  body:setHeight(m.bodyH)
+  body:setMarginLeft(m.bodyX)
+  body:setSize({ width = m.bodyW, height = m.bodyH })
+  local capL, capR = frame:getChildById('capL'), frame:getChildById('capR')
+  if m.globes then
+    capL:setVisible(false)
+    capR:setVisible(false)
+  else
+    capL:setImageSource('/modules/game_hotbar/images/hotbar_cap_closed_l')
+    capL:setSize({ width = m.bodyCap, height = m.bodyH })
+    capL:setMarginLeft(m.bodyX)
+    capL:setVisible(true)
+    capR:setImageSource('/modules/game_hotbar/images/hotbar_cap_closed_r')
+    capR:setSize({ width = m.bodyCap, height = m.bodyH })
+    capR:setMarginLeft(m.bodyX + m.bodyW - m.bodyCap)
+    capR:setVisible(true)
+  end
   frame:getChildById('socketL'):setVisible(false) -- the sockets are the slot frames of buildParts
   frame:getChildById('socketR'):setVisible(false)
   local line = frame:getChildById('line')
@@ -329,6 +361,8 @@ local function placeFrame()
   frame:setMarginLeft(placed.left - rect.x)
   frame:setMarginBottom(placed.bottom)
   setStatusMargin(L.statusMargin(placed, metrics.height))
+  local fc = rawget(_G, 'ChaosFloatChat')
+  if fc and fc.reflow then pcall(fc.reflow) end
 end
 
 -- the bottom area of the classic layout makes way: the map takes the height. What it changes is kept (savedBottom) and
@@ -428,7 +462,7 @@ local tryAdopt
 -- frame and adopt again (the tick chain ends here; a successful adopt starts the next one)
 local function lostBar()
   clearParts()
-  bar, slotParent, buttons, plan = nil, nil, nil, nil
+  bar, slotParent, buttons, plan, savedBarStyle = nil, nil, nil, nil, nil
   if alive(frame) then frame:setVisible(false) end
   local fx = modules.game_shaderfx
   if fx and type(fx.setOrbDock) == 'function' then pcall(fx.setOrbDock, nil, false) end
@@ -581,15 +615,46 @@ local function wireFrame()
   end
 end
 
+local function applyDefaultPotions()
+  if not (Options and Options.array and Options.array.hotkeyOptions) then return end
+  local sets = Options.array.hotkeyOptions.hotkeySets
+  if type(sets) ~= 'table' then return end
+  local node = g_settings.getNode(L.POTIONS_NODE)
+  local done = type(node) == 'table' and node.sets or nil
+  local curName = Options.currentHotkeySetName
+  local curSet = type(curName) == 'string' and sets[curName] or nil
+  local curHadMappings = type(curSet) == 'table' and type(curSet.actionBarOptions) == 'table' and type(curSet.actionBarOptions.mappings) == 'table'
+  local currentChanged, anyChanged
+  currentChanged, anyChanged, done = L.applySocketItemsToSets(sets, done, curName, 1)
+  if type(curSet) == 'table' and type(curSet.actionBarOptions) == 'table' and type(curSet.actionBarOptions.mappings) == 'table' then
+    if not curHadMappings or Options.actionBarMappings == nil then
+      Options.actionBarOptions = curSet.actionBarOptions
+      Options.actionBarMappings = curSet.actionBarOptions.mappings
+    elseif Options.actionBarMappings ~= curSet.actionBarOptions.mappings and currentChanged then
+      L.applyDefaultSocketItems(Options.actionBarMappings, 1)
+    end
+  end
+  g_settings.setNode(L.POTIONS_NODE, { sets = done })
+  if not anyChanged then return end
+  if Options.saveData then pcall(Options.saveData) end
+  if not currentChanged then return end
+  local ab = modules.game_actionbar
+  if ab and type(ab.setupActionBar) == 'function' then pcall(ab.setupActionBar, 1) end
+  if ab and type(ab.updateActionBar) == 'function' then pcall(ab.updateActionBar) end
+end
+
 -- ---------------------------------------------------------------- start and stop
 function tryAdopt(tries)
   adoptEvent = nil
   if not active or not alive(frame) then return end
   if adopt() then
+    pcall(applyDefaultPotions)
     collapseBottom()
     M.relayout()
     collapseBottom()
     frame:setVisible(true) -- hidden until the bar is in it: a frame without its bar is an empty box
+    local fc = rawget(_G, 'ChaosFloatChat')
+    if fc and fc.reflow then pcall(fc.reflow) end -- the bar had no rect while it was hidden
     if tickEvent then removeEvent(tickEvent) tickEvent = nil end
     tick()
     return
@@ -643,6 +708,7 @@ local function enable()
   eventLine = {}
   connect(g_game, { onTextMessage = onTextMessage })
   pcall(applyDefaultKeys)
+  pcall(applyDefaultPotions)
   tryAdopt(0)
 end
 
@@ -654,6 +720,7 @@ end
 -- the base bar goes back to its panel, at the place it had, visible as it was, with the pieces of it made invisible shown
 -- again, and the bottom area as the base left it (the next login lays it out again, in either layout)
 local function releaseBar()
+  restoreBarBg()
   restoreBottom()
   local panel = root() and root():getChildById('gameBottomActionPanel') or nil
   if bar and alive(bar) and panel then

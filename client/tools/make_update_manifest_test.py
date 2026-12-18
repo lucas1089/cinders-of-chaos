@@ -2,7 +2,7 @@
 """Tests of make_update_manifest.py, update_crypt.py and ed25519_ref.py:
 python3 -I client/tools/make_update_manifest_test.py
 Publishing encrypts every blob (update_crypt.py), which needs the `cryptography` package (CI has it)."""
-import hashlib, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
+import hashlib, io, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 from contextlib import redirect_stdout, redirect_stderr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -601,6 +601,55 @@ class Build(unittest.TestCase):
         self.assertIn('duplicate', mum.check_payload(m))
         del m['encryption']
         self.assertEqual(mum.check_payload(m), 'manifest is not encrypted')
+
+    def test_verified_blob_reuse_and_rotation_reencrypts(self):
+        pub = self.keygen()
+        uc = mum.crypt()
+        key2 = '22' * 32
+        os.environ[mum.KEY_ENV] = f'{TEST_KEY},{key2}'
+        code, out, err = run(['build', self.client, '--out', self.out, '--key', self.key,
+                              '--min-package', '13', '--key-index', '1'])
+        self.assertEqual(code, 0, err)
+        self.assertIn('6 new blob(s)', out)
+        p1 = self.payload()
+        mtimes = {f['blob']: os.stat(os.path.join(self.out, 'files', f['blob'][:2], f['blob'])).st_mtime_ns
+                  for f in p1['files']}
+        # Change one small file; the other 5 distinct contents are reused without re-encrypting
+        with open(os.path.join(self.client, 'mods/m/m.lua'), 'wb') as f:
+            f.write(b'y')
+        time.sleep(0.02)
+        code, out, err = run(['build', self.client, '--out', self.out, '--key', self.key,
+                              '--min-package', '13', '--key-index', '1'])
+        self.assertEqual(code, 0, err)
+        self.assertIn('1 new blob(s)', out)
+        p2 = self.payload()
+        self.assertEqual(p2['version'], 2)
+        by_path1 = {f['path']: f for f in p1['files']}
+        for f in p2['files']:
+            if f['path'] != 'mods/m/m.lua':
+                self.assertEqual(f['blob'], by_path1[f['path']]['blob'])
+                blob_path = os.path.join(self.out, 'files', f['blob'][:2], f['blob'])
+                self.assertEqual(os.stat(blob_path).st_mtime_ns, mtimes[f['blob']])
+        code, _, err = run(['verify', self.out, '--public', pub, '--key-index', '1'])
+        self.assertEqual(code, 0, err)
+        # Key rotation must NOT reuse blobs encrypted under key 1
+        code, out, err = run(['build', self.client, '--out', self.out, '--key', self.key,
+                              '--min-package', '13', '--key-index', '2'])
+        self.assertEqual(code, 0, err)
+        self.assertIn('6 new blob(s)', out)
+        code, _, err = run(['verify', self.out, '--public', pub, '--key-index', '2'])
+        self.assertEqual(code, 0, err)
+        # Switching from --dev to non-dev with the same raw key bytes must re-encrypt all blobs
+        out_dev = os.path.join(self.tmp, 'site', 'updates', 'devswitch')
+        code, out, err = run(['build', self.client, '--out', out_dev, '--key', self.key, '--dev'])
+        self.assertEqual(code, 0, err)
+        self.assertIn('6 new blob(s)', out)
+        os.environ[mum.KEY_ENV] = uc.DEV_KEY_HEX
+        code, out, err = run(['build', self.client, '--out', out_dev, '--key', self.key, '--min-package', '13'])
+        self.assertEqual(code, 0, err)
+        self.assertIn('6 new blob(s)', out)
+        code, _, err = run(['verify', out_dev, '--public', pub])
+        self.assertEqual(code, 0, err)
 
 
 class Native(unittest.TestCase):

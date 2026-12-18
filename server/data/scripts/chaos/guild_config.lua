@@ -164,7 +164,9 @@ return {
 		-- custom attributes copied with an item (the rarity system's, uniques, keys, scrolls). Standard attributes
 		-- (description, name, text, charges, attack, defense, armor, ...) are always copied.
 		customKeys = {"rarity", "combatPowerLevel", "chaos_unique", "rift_tier", "rift_greater", "rift_mods", "chaos_uses", "chaos_realm",
-			"chaos_sockets", "chaos_tmog"}, -- sockets; the transmog look (transmog.lua)
+			"chaos_sockets", "chaos_tmog", "chaos_wgrow", "chaos_set", "chaos_faction", "chaos_raid", "omen_kind", "ascended_kind",
+			"descent_sigil", "ws_mods", "ws_corrupt", "chaos_gem1", "chaos_gem2", "chaos_gem3", "chaos_gem4", "chaos_gem5",
+			"chaos_gem6", "chaos_gem7", "chaos_gem8"}, -- sockets, gems, weapon growth, sets, endgame keys and transmog look (transmog.lua)
 		customPrefixes = {"rarity_"}, -- every key of ChaosCrafting's modifier lists with these prefixes
 
 		-- the Guild Stash window (O1006, guild_stash_core.lua; server/README.md "Guild Stash window (O1006)"). It opens only

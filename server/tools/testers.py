@@ -172,6 +172,8 @@ import tester_auction as TA  # noqa: E402  (bots use the Character Bazaar and th
 import tester_wager as WG  # noqa: E402  (bots use the roulettes and the Gambler, O816)
 import tester_daily as DLY  # noqa: E402  (bots use the season pass and the daily rewards, O818)
 import tester_timeuse as TU  # noqa: E402  (bots act like players: the time budget, needs put aside, the idle and crowd guards, O819)
+import tester_nav as NV  # noqa: E402  (O1053: the bots know the map: regions, ways between floors, doors, NPC tiles)
+import tester_fight as FT  # noqa: E402  (O1053: the bots fight like good players: heal ladder, spells by resistance, kiting)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -988,6 +990,29 @@ class KeyIO:
 
 
 DAILY_BOOKS = {}   # O818: state folder path -> {bot name: its daily claim day and streak} (tester_daily.BOOK_FILE)
+FIGHT_TALLIES = ('beat:emergency', 'cast:cure', 'target:switch', 'move:kite', 'move:lure_exit')
+
+
+def nav_report_lines(n):
+    """O1053: the report's lines of the bot map and the fight"""
+    f = n.get('fight') or {}
+    return ['Bot map (O1053): %s, %s regions, %s ways between floors' % (n.get('map'), n.get('regions'), n.get('ways')),
+            '  plans %d, replans %d, no plan %d, ways taken %d, ways that did not move a bot %d, doors opened %d, NPC tiles %d' % tuple(
+                int(n.get(k) or 0) for k in ('plans', 'replans', 'no_plan', 'portals', 'portal_fail', 'doors', 'anchors')),
+            '  stuck: waypoint %d, route %d, trip %d' % tuple(int(n.get(k) or 0) for k in ('stuck_waypoint', 'stuck_route', 'stuck_travel')),
+            'Fight (O1053): emergency beats %d, cures %d, target switches %d, kite steps %d, backed out of a pack %d' % tuple(
+                int(f.get(k) or 0) for k in FIGHT_TALLIES)]
+
+
+def NV_goal(args):
+    """O1053: (x, y, z) of a `pos X Y Z` or `toward X Y Z` walk, else None"""
+    m = re.match(r'^(?:pos|toward)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)', str(args or ''))
+    return tuple(int(v) for v in m.groups()) if m else None
+
+
+NAV = NV.NavHub()   # O1053: the run's map (read in a thread at the start; None until ready)
+FIGHT = {'data': {}, 'book': {}, 'on': False}   # O1053: on: the run asks `!tester foes` (run_bots sets it); spell elements and shapes (client spelldata.lua), monster resistances (the monster files)
+FOES_EVERY, FOES_FRESH = 2.0, 4.0   # O1053: seconds between two `!tester foes` in a fight; an answer older than this is not read
 REQUEST_GAP = 0.35   # O660: seconds between two requests of the same opcode (one window): above the 250 and 300 ms rate limits of the windows
 
 
@@ -1773,15 +1798,22 @@ class ExploreIO(JourneyIO):
     """what tester_explore.explore_once needs of a bot in game (O803): steps at a person's pace with a stop now and then, a look round, a
     greeting, the plan for the staff map; the helper, the clock and the single steps are JourneyIO's"""
 
+    def under_attack(self):
+        # The combat state lasts six seconds after a hit. A stale combat
+        # indicator alone should not stop a walker on a clear road.
+        if getattr(self.bot.args, 'only', None) == 'story':
+            return TC.in_fight(self.now(), self.bot.hit_at, self.bot.health_hist, TC.STORY_HIT_WINDOW)
+        return self.bot.in_fight(self.now())
+
     async def finish_skirmish(self):
         """Give the normal rotation time to clear nearby attackers before pulling the next pack."""
-        if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False):
-            return
+        if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False) or getattr(self, 'retreating', False):
+            return   # O1047: a retreat walks on through the fight
         # A sustained attack used to restart a 12 s wait before EVERY step.
         # Keep moving after one pause until the fight signal actually clears.
         if not self.alive():
             return
-        if not self.bot.in_fight(self.now()):
+        if not self.under_attack():
             self.skirmish_waited = False
             return
         if getattr(self, 'skirmish_waited', False):
@@ -1792,32 +1824,147 @@ class ExploreIO(JourneyIO):
             self.skirmish_seconds = getattr(self, 'skirmish_seconds', 0) + 1
             if not self.alive():
                 return
-            if not self.bot.in_fight(self.now()):
+            if not self.under_attack():
                 self.skirmish_waited = False
                 return
+            if await self.retreat_if_due():
+                return
+
+    async def retreat_if_due(self):
+        """O1047: on the campaign walk on foot, a bot whose shield or health is going fast steps back along its own trail (at most
+        TC.FOOT_RETREAT_STEPS), rests until TC.foot_rested or FOOT_RETREAT_REST seconds, then walks the same steps again; the
+        potions and the rotation go on all the while (keep_alive). -> True when it stepped back. No test command"""
+        bot = self.bot
+        if getattr(self, 'retreating', False) or not getattr(bot.args, 'foot_campaign', False) or not self.alive():
+            return False
+        now = self.now()
+        role = bot.mana_role() if hasattr(bot, 'mana_role') else None
+        why = TC.foot_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
+                                  getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now)
+        trail = self.__dict__.setdefault('trail', [])
+        recent = [t for t in self.__dict__.setdefault('retreat_times', []) if now - t < TC.FOOT_RETREAT_SPAN]
+        self.retreat_times = recent
+        if not why or len(trail) < 2 or len(recent) >= TC.FOOT_RETREAT_MAX:
+            return False
+        recent.append(now)
+        back = TC.foot_retreat_steps(trail)
+        here = await TWW.where(self)
+        if here is not None:
+            bot.last_pos = here
+        self.step_note('retreat ' + why, getattr(bot, 'last_pos', None))
+        self.retreating = True
+        gone, again = 0, 0
+        try:
+            gone, _ = await self.walk(back)
+            if gone:
+                started = self.now()
+                while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
+                    if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                      getattr(bot, 'mana_max', None)) and not self.under_attack():
+                        break
+                    await self.sleep(1.0)
+                stats = self.__dict__.setdefault('retreat_stats', {})
+                stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
+                again, _ = await self.walk(TC.foot_retreat_steps(back[:gone], gone)) if self.alive() else (0, None)
+        finally:
+            self.retreating = False
+        if not gone:
+            return False
+        # Back where it stood when the whole way out came back; else only the steps that are still behind it count.
+        del trail[len(trail) - (gone - again):]
+        return True
 
     async def walk(self, steps):
         """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
         bot = self.bot
         rng = bot.rng()
-        refused = bot.walk_refused
+        story = getattr(bot.args, 'only', None) == 'story' and getattr(bot.args, 'foot_campaign', False)
+        origin = getattr(bot, 'last_pos', None) if story else None
+        if origin is not None and origin[2] != getattr(self, 'trail_z', origin[2]):
+            self.__dict__.setdefault('trail', []).clear()   # O1047: the trail of another floor leads nowhere here
+        if origin is not None:
+            self.trail_z = origin[2]
+        previous = None
         done = 0
         for i, (dx, dy) in enumerate(steps):
             await self.finish_skirmish()
             if not self.alive():
                 break
+            if story and await self.retreat_if_due():
+                # O1047: the bot stepped back and walked in again; plan on from the tile it stands on
+                return done, None
+            if origin is not None:
+                # Monsters can move onto a path between the plan and the
+                # step. Give the planner the actual position on the next leg.
+                dest = (origin[0] + dx, origin[1] + dy, origin[2])
+                tile = await self.helper('tile %d %d %d' % dest, 'tile', 1.0)
+                if not self.alive():
+                    break
+                reason = TE.step_obstacle(origin, tile)
+                # A slow step (e.g. diagonal or heavy ground) can still be queued at the next tile read.
+                # Wait up to two short ticks and recheck both the origin and the destination.
+                for _ in range(2):
+                    if not (reason == 'position changed' and done and TE.pos_of(tile.get('pos')) == previous):
+                        break
+                    await asyncio.sleep(0.25)
+                    if not self.alive():
+                        break
+                    tile = await self.helper('tile %d %d %d' % dest, 'tile', 1.0)
+                    if not self.alive():
+                        break
+                    reason = TE.step_obstacle(origin, tile)
+                if not self.alive():
+                    break
+                if reason:
+                    self.step_note(reason, dest)
+                    return done, None
+            refused = bot.walk_refused
+            # The engine can also answer a blocked move with "not enough
+            # room". That line alone can just as easily concern inventory.
+            room = getattr(bot, 'room_fails', 0)
             bot.walk_until = time.monotonic() + 1.5
             bot.conn.send(bytes([STEP_BYTES[(dx, dy)]]))
             bot.moved()
             await bot.conn.w.drain()
             pause, linger = TE.step_pause(rng)
+            if story and linger and bot.in_fight(self.now()):
+                pause, linger = TE.STEP_PAUSE[1], False
             await asyncio.sleep(pause)
-            if bot.walk_refused != refused:
+            if story:
+                bot.walk_until = 0.0
+            room_message = story and getattr(bot, 'room_fails', 0) > room
+            if bot.walk_refused != refused or room_message:
+                if origin is not None:
+                    actual = await TWW.where(self)
+                    if actual == dest:
+                        self.step_note('message after arrival', dest)
+                        done += 1
+                        previous, origin = origin, dest
+                        bot.last_pos = dest
+                        continue
+                    if actual != origin:
+                        if actual is not None:
+                            bot.last_pos = actual
+                        self.step_note('unconfirmed', dest)
+                        return done, None  # a floor change is not a refused step
+                    self.step_note('refused', dest)
                 return done, i
+            if origin is not None:
+                previous, origin = origin, dest
+                bot.last_pos = dest
+            if story and not getattr(self, 'retreating', False):
+                trail = self.__dict__.setdefault('trail', [])
+                trail.append((dx, dy))
+                del trail[:-TC.FOOT_RETREAT_STEPS * 2]
             done += 1
             if linger:
                 await bot.look_around(1)
         return done, None
+
+    def step_note(self, reason, dest):
+        stats = self.__dict__.setdefault('step_events', {})
+        stats[reason] = stats.get(reason, 0) + 1
+        self.bot.results.log(self.bot, 'do', 'campaign step %s at %s' % (reason, dest))
 
     async def turn(self, d):
         if self.alive():
@@ -2539,6 +2686,8 @@ class TesterBot(LT.Bot):
         self.in_raid = False  # inside the testers' raid (O588): the engine catches a lethal hit there, no flight to the temple
         self.held = False  # O992: a check holds the bot (raid_mode): io.go('hunt') keeps stay (TC.check_stay)
         self.drag_quiet = False  # O990: a check drags a piece onto the paper doll: no mana potion or shield cast takes the engine's next action
+        self.fight_tg, self.trail, self.foes_ask, self.foes_at = FT.Targeting(), [], 0.0, 0.0   # O1053: target hold, own trail, the foes answer
+        self.nav_bl, self.nav_stats = NV.Blacklist(), NV.NavStats()   # O1053: ways that did not move this bot; its navigation counters
         self.rotation_paused = False  # O686 phase 8: keep_alive casts no attack spell while a check casts a pair itself (heals and potions go on)
         self.heal_at = TC.HEAL_AT  # O681: health percent under which the bot casts its heal spell / drinks a potion (a boss fight sets it higher; O800: 70 / 50)
         self.health_hist = []  # O800: (monotonic time, health percent) of the last seconds (TC.flee_due measures the fall)
@@ -2702,6 +2851,7 @@ class TesterBot(LT.Bot):
             if getattr(self, 'last_pos', None) != tuple(p):
                 self.moved()   # O803: the bot stands elsewhere: it moved (a step, the engine's chase)
             self.last_pos = tuple(p)
+            FT.push_trail(self.trail, p)   # O1053: the backtrack of a kite
             if self.walking():
                 TE.cover(self.world(), p)   # O803: the cells and regions the bots stood in (the report's "Map coverage")
                 self.style_pos(p)   # O812: the walk time per tile on foot and mounted
@@ -2812,6 +2962,8 @@ class TesterBot(LT.Bot):
             self.settle('potion', 'ok')
         if self.shield_sent is not None and self.shield and TC.own_speech(plain, self.name, self.shield['words'].encode('latin-1')):
             # O983: the engine says a spell's words as the caster's speech only when the cast went through: the shield is up
+            if getattr(self.args, 'only', '') == 'story' and getattr(self.args, 'foot_campaign', False):
+                self.ready['shield'] = self.shield_sent + TC.STORY_SHIELD_REFRESH
             self.shield_sent = None
             self.shield_note('up')
             self.results.log(self, 'do', 'mana shield: up (the server said %s)' % self.shield['words'])
@@ -2975,6 +3127,8 @@ class TesterBot(LT.Bot):
                 self.results.helper_answer('late')
                 return
             self.helper[hk] = data
+            if hk == 'foes':
+                self.foes_at = time.monotonic()   # O1053
             self.live_seen(data)
             if hk in ('hunt', 'town') and not data.get('err'):
                 self.last_move = (hk, time.monotonic())   # O689: for the death line
@@ -3002,7 +3156,10 @@ class TesterBot(LT.Bot):
             if self.shield_sent is not None:
                 self.last_fail = detail   # O983: the refusal that came while a shield cast waits for its words
             if detail == 'not possible' and now < self.walk_until:
-                detail = WALKED_INTO  # a blind step into a wall, a counter or a creature: the engine says so
+                # A generic refusal can belong to another action in the
+                # same beat. The story walker checks where it actually landed.
+                detail = ('not possible (during campaign step)' if getattr(self.args, 'only', None) == 'story'
+                          else WALKED_INTO)
                 self.walk_refused += 1   # O800: a path walk stops and asks again
             elif detail == 'not possible':
                 # O802: 69575 plain "not possible" in the 4 h run of 2026-11-29 with only the first one's action named (opcodes:usekey);
@@ -3404,7 +3561,9 @@ class TesterBot(LT.Bot):
         healed = False   # O663: the heal went this beat
         pot_ready = bool(self.heal_first and self.cid and self.ready.get('potion', 0) <= now
                          and (self.helper.get('info') or {}).get('potions', {}).get('health'))   # O684: a potion could go this beat
-        if self.health < self.heal_at[0] and self.heal and can_heal and self.ready.get('heal', 0) <= now \
+        foes = self.fight_view(now)   # O1053: the monsters in view and the bot's conditions (helper `foes`), None when not fresh
+        mode, heal_at = self.heal_ladder(now, foes)
+        if self.health < heal_at[0] and self.heal and can_heal and self.ready.get('heal', 0) <= now \
                 and self.ready.get(self.heal['group'], 0) <= now:
             healed = True
             self.say(self.heal['words'])
@@ -3414,7 +3573,7 @@ class TesterBot(LT.Bot):
             self.ready[self.heal['group']] = now + self.heal['groupcooldown'] / 1000.0 + 0.1
             self.results.behaviour('heal_spell', 'tried')
             self.pend('heal_spell', now)
-        if self.health < self.heal_at[1] and self.ready.get('potion', 0) <= now and self.cid:
+        if self.health < heal_at[1] and self.ready.get('potion', 0) <= now and self.cid:
             pot = (self.helper.get('info') or {}).get('potions', {}).get('health')
             if pot:
                 self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0)
@@ -3428,15 +3587,19 @@ class TesterBot(LT.Bot):
         role, fight = self.mana_role(), self.in_fight(now)   # O1009: the mana rules of the class role, in a fight or out of one
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
         quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)   # O990: a drag of a check is not cut by a potion or the shield
+        mana_fast = TC.mana_falling_fast(getattr(self, 'mana_hist', None), now)   # O1010: the shield emptied faster than it lasts
+        story = continuous and getattr(self.args, 'only', None) == 'story'
+        attacked = TC.in_fight(now, self.hit_at, self.health_hist, TC.STORY_HIT_WINDOW) if story else fight
+        threshold = (TC.story_potion_at(role, attacked, self.health, mana_fast) if story
+                     else TC.mana_potion_at(role, fight))
         if pot and self.cid and not quiet and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
-                self.health, self.mana, self.mana_max, TC.mana_potion_at(role, fight)):
+                self.health, self.mana, self.mana_max, threshold):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
             self.mark_act('mana potion')
             self.tally_count('potion:mana')
             self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
-        mana_fast = TC.mana_falling_fast(getattr(self, 'mana_hist', None), now)   # O1010: the shield emptied faster than it lasts
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
             # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
             # O1009: on mana only in a fight (the live world walk fled every 30 s from the temple at full health on its mana)
@@ -3501,14 +3664,19 @@ class TesterBot(LT.Bot):
             return
         if TC.rotation_quiet(self.rest_since is not None and now - self.rest_since < TC.BACK_WAIT_MAX, fight):
             return   # O1009: no attack spell in the temple while the bot rests after a flee or a death and nothing hits it
-        if continuous and not fight:
+        if continuous and not attacked:
             return  # keep mana for the hunt instead of casting attacks on empty paths
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
+        if foes is not None and self.fight_moves(now, foes):
+            return   # O1053: a kite step or the way out of a pack this beat, no cast
+        if mode == 'emergency':
+            self.tally_count('beat:emergency')
+            return   # O1053: the potion and the heal this beat, the attack held
         if self.rotation and not TC.hold_attack(self.health, self.heal, healed or (
                 self.heal and can_heal and self.ready.get('heal', 0) <= now and self.ready.get(self.heal['group'], 0) <= now)) \
                 and not TC.heal_first_hold(self.health, self.heal_first, self.heal, healed, pot_ready):   # O663: the heal on cooldown, the attack goes
-            spell = LT.next_spell(self.rotation, self.ready, now, mana=available)
+            spell = LT.next_spell(self.fight_rotation(foes, now), self.ready, now, mana=available)
             if spell:
                 self.say(spell['words'])
                 self.mark_act('spell ' + spell['words'])
@@ -3519,6 +3687,68 @@ class TesterBot(LT.Bot):
                 self.tally_count('beat:no_spell')   # O695: the attack group was ready and no spell of the rotation could be paid (mana) or was ready
         elif self.rotation:
             self.tally_count('beat:held')   # O695: the beat went to a heal, not to an attack
+
+    # ------------------------------------------------------------------ O1053: the fight as a good player plays it
+    def fight_view(self, now):
+        """the last `!tester foes` answer when it is fresh, else None; asks for the next one every FOES_EVERY seconds in a fight"""
+        if FIGHT['on'] and self.in_fight(now) and now - self.foes_ask >= FOES_EVERY and not self.video():
+            self.foes_ask = now
+            self.say('!tester foes')
+        got = self.helper.get('foes')
+        if not isinstance(got, dict) or got.get('err') or now - self.foes_at > FOES_FRESH:
+            return None
+        return got
+
+    def heal_ladder(self, now, view):
+        """(mode, heal marks of this beat): an emergency heals at once with both, a condition is cured by the class's cure spell"""
+        conds = (view or {}).get('conds') or ()
+        cure = FT.cure_spell(self.all_spells, self.level) if conds else None
+        mode = FT.heal_mode(self.health, self.heal_at, conds, cure, TC.health_falling(self.health_hist, now))
+        if mode == 'dispel' and cure and self.ready.get(cure['words'], 0) <= now and self.ready.get(cure.get('group') or 'healing', 0) <= now \
+                and (self.mana is None or self.mana >= int(cure.get('mana') or 0)):
+            self.say(cure['words'])
+            self.mark_act('cure ' + cure['words'])
+            self.tally_count('cast:cure')
+            self.ready[cure['words']] = now + int(cure.get('cooldown') or 2000) / 1000.0 + TC.CAST_SLOP
+            self.ready[cure.get('group') or 'healing'] = now + int(cure.get('groupcooldown') or 1000) / 1000.0 + TC.CAST_SLOP
+            self.results.log(self, 'do', 'cures %s with %s' % ('/'.join(conds), cure.get('name')))
+        return mode, ((101, 101) if mode == 'emergency' else self.heal_at)
+
+    def fight_rotation(self, view, now):
+        """the rotation in the order of what each spell does to the foes in view; the bot's own target held (0xA1 when it changes)"""
+        foes = [f for f in (view or {}).get('foes') or () if isinstance(f, dict) and f.get('id')]
+        if not foes:
+            return self.rotation
+        was = self.fight_tg.cur
+        target = self.fight_tg.pick(foes, now)
+        if target is not None and target.get('id') != was and self.conn and not self.stay:
+            self.conn.send(b'\xA1' + struct.pack('<II', int(target['id']), int(target['id'])))   # a person clicks the monster
+            self.tally_count('target:switch')
+        return FT.order_spells(self.rotation, FIGHT['data'], foes, target, FIGHT['book'])
+
+    def fight_moves(self, now, view):
+        """a ranged class steps off a foe at its side (back along its trail), any class backs out of a pack it does not hold;
+        on the bot map only (free tiles are known). -> True when it stepped"""
+        nav, here = NAV.nav, TE.pos_of(getattr(self, 'last_pos', None))
+        foes = [f for f in view.get('foes') or () if isinstance(f, dict) and f.get('x') is not None]
+        if nav is None or here is None or not foes or self.stay or self.casting(now) or now < self.ready.get('kite', 0):
+            return False
+        why = FT.lure_exit(foes, self.health)
+        if not why and self.cls not in FT.KITE_CLASSES:
+            return False
+        z = here[2]
+        occupied = {(f['x'], f['y']) for f in foes}
+        step = FT.kite_step(here[:2], foes, lambda x, y: nav.walkable((x, y, z)) and not nav.is_door((x, y, z)) and (x, y) not in occupied,
+                            self.trail, keep=3 if why else 2)
+        if step is None or step not in STEP_BYTES:
+            return False
+        self.conn.send(bytes([STEP_BYTES[step]]))
+        self.ready['kite'] = now + 0.6
+        self.tally_count('move:' + ('lure_exit' if why else 'kite'))
+        if why:
+            self.results.log(self, 'do', 'backs out of the pack (%s)' % why)
+        return True
+
 
     async def helper_says(self, command, kind, wait=4.0):
         """say `!tester <command> #N` and wait for the answer of that kind that carries N (the helper echoes it). The helper's own
@@ -3541,7 +3771,8 @@ class TesterBot(LT.Bot):
                 self.helper.pop('error', None)
                 self.results.helper_answer('answered', time.monotonic() - t0)
                 return err
-            await asyncio.sleep(0.2)
+            # Do not spend most of a step waiting to notice a tile reply.
+            await asyncio.sleep(0.03 if kind == 'tile' and getattr(self.args, 'foot_campaign', False) else 0.2)
         if self.alive and not self.died:
             self.results.helper_answer('lost', time.monotonic() - t0)
         return None
@@ -5231,6 +5462,98 @@ class TesterBot(LT.Bot):
     WALK_BUDGET = 150.0  # seconds a walk to a place may take: then the helper's teleport is the fallback
 
     async def walk_to(self, args, clock):
+        """O1053: a goal on another floor or in another region (a wall between, a cellar) goes by the bot map's plan first (the ways between floors in order, a way that did not move
+        the bot left out for 10 minutes); a walk the engine path could not finish gets the door cascade once. Without the map, or
+        when the plan gives up, the helper's own way (walk_to_plain) as before"""
+        goal = NV_goal(args)
+        here = TE.pos_of(getattr(self, 'last_pos', None))
+        if goal and NAV.nav is not None and here and (here[2] != goal[2] or NAV.nav.comp(here) != NAV.nav.comp(goal)):
+            why = await self.walk_planned(goal, clock)
+            if why in ('foot', 'gone'):
+                return why
+        why = await self.walk_to_plain(args, clock)
+        if why == 'blocked' and goal and NAV.nav is not None and await self.open_way(goal, clock):
+            why = await self.walk_to_plain(args, clock)
+        return why
+
+    async def walk_planned(self, goal, clock):
+        """the bot map's trip to goal: 'foot', 'gone' or None (no plan, stuck: the helper's way takes over)"""
+        nav, here = NAV.nav, TE.pos_of(getattr(self, 'last_pos', None))
+        trip = NV.Trip(nav, here, goal, self.nav_bl, self.nav_stats, time.monotonic(), seed=self.index)
+        for _ in range(40):
+            if not self.alive or self.died or clock['stop']:
+                return 'gone'
+            here = TE.pos_of(getattr(self, 'last_pos', None))
+            if here is None:
+                return None
+            leg = trip.next_leg(here, time.monotonic())
+            if leg is None:
+                return 'foot'
+            if leg[0] == 'stuck':
+                self.results.log(self, 'walk', 'bot map: gives the plan to %s up (%s): the helper way' % (goal, leg[1]))
+                return None
+            if leg[0] == 'walk':
+                p = leg[1]
+                why = await self.walk_to_plain('pos %d %d %d' % p, clock)
+                if why == 'blocked' and await self.open_way(p, clock):
+                    why = await self.walk_to_plain('pos %d %d %d' % p, clock)
+                if why == 'gone':
+                    return why
+            else:
+                pt = leg[1]   # next to the way: the helper's floor change pick takes the one beside the bot
+                await self.walk_to_plain('pos %d %d %d' % pt.land, clock)
+            await self.helper_says('path near', 'path', 4.0)   # the answer's `pos` is where the bot stands now
+        return None
+
+    async def run_route(self, rows, clock, loop=False):
+        """O1053: a route of a route CSV (tester_nav.load_routes) walked row by row: walk / hunt to the tile, portal by the way there, door
+        and use through the door cascade, npc by walk_npc, wait SECONDS. A loop starts at the bot's own row (tester_nav.patrol_start).
+        -> (rows done, the first row that failed or None)"""
+        start = NV.patrol_start(len(rows), self.index) if loop else 0
+        done = 0
+        for r in rows[start:] + rows[:start]:
+            if not self.alive or self.died or clock['stop']:
+                return done, r
+            p, kind = r['pos'], r['kind']
+            if kind in ('walk', 'hunt'):
+                ok = await self.walk_to('pos %d %d %d' % p, clock) == 'foot'
+            elif kind == 'portal':
+                land = next((pt.land for pt in (NAV.nav.portals if NAV.nav else ()) if NV.cheb(pt.pos, p) <= 1 and pt.pos[2] == p[2]), None)
+                ok = land is not None and await self.walk_to('pos %d %d %d' % land, clock) == 'foot'
+            elif kind in ('door', 'use'):
+                ok = await self.open_way(p, clock)
+            elif kind == 'npc':
+                ok = await self.walk_npc(clock, r['arg'], p) in ('foot', 'helper')
+            else:
+                await asyncio.sleep(min(60, int(r['arg'] or 0)))
+                ok = True
+            if not ok:
+                self.results.log(self, 'walk', 'route row %d (%s at %d,%d,%d) failed' % ((r['line'], kind) + tuple(p)))
+                return done, r
+            done += 1
+        return done, None
+
+    async def open_way(self, goal, clock):
+        """the door cascade (tester_nav.door_steps): the door or blocker on the next tile, a closed door beside the bot, the nearest closed
+        door on the map path; used through the helper's `tile` answer (the item a person clicks). -> True when something was used"""
+        nav, here = NAV.nav, TE.pos_of(getattr(self, 'last_pos', None))
+        if nav is None or here is None:
+            return False
+        path = NV.astar(nav, here, goal, seed=self.index) if here[2] == goal[2] else None
+        for kind, p in NV.door_steps(nav, here, (path or [])[1:16])[:3]:
+            if kind == 'walk_door':
+                await self.walk_to_plain('pos %d %d %d' % p, clock)
+            t = await self.helper_says('tile %d %d %d' % p, 'tile', 4.0)
+            use = (t or {}).get('use') if isinstance(t, dict) else None
+            if not isinstance(use, dict) or not use.get('cid'):
+                continue
+            await CheckIO(self, clock).use_at(p, use['cid'], use.get('stack') or 0)
+            self.nav_stats.add('doors')
+            self.results.log(self, 'walk', 'opens the way at %d,%d,%d (%s)' % (p + (kind,)))
+            return True
+        return False
+
+    async def walk_to_plain(self, args, clock):
         """walks the engine path of `!tester path <args>`: 'foot' when the bot stands next to it, else the reason it did not
         arrive (the helper's own words: no path, another floor, no such place; or 'no answer', 'far', 'blocked').
         O840 follow-up: a goal on another floor (`path toward`, helper v58): the answer names the floor change on the way (`via` with `how`),
@@ -5299,6 +5622,10 @@ class TesterBot(LT.Bot):
             await CheckIO(self, clock).use_at(act[1], act[2], act[3])
         elif act[0] == 'rope':
             await CheckIO(self, clock).use_item_with(act[1], act[2], act[3], act[4])
+
+    def nav_heartbeat(self):
+        """O1053: the bot's navigation counters for the live map and the report"""
+        return self.nav_stats.heartbeat(time.monotonic())
 
     async def walk_to_place(self, args, clock):
         """a scenario's way to a place or an NPC: on foot; when that fails the helper's `enter` puts the bot there and its answer
@@ -7554,6 +7881,12 @@ class TesterBot(LT.Bot):
             t = {'kind': 'mark', 'k': 'npc', 'n': name, 'x': p[0], 'y': p[1], 'z': p[2]}
             await TE.walk_watch(ExploreIO(self, clock), self.explorer_of(), self.world(), t, 4)
         how = await self.walk_to('npc ' + name, clock)
+        if how not in ('foot', 'gone') and p and NAV.nav is not None:
+            # O1053: the NPC's own tiles taken (a crowd, a counter): a free tile within 3 of it in line of sight, one no other bot holds
+            spot = NAV.res.pick(self.name, NV.anchors(NAV.nav, p, TE.pos_of(self.last_pos)), time.monotonic())
+            if spot and await self.walk_to('pos %d %d %d' % spot, clock) == 'foot':
+                self.nav_stats.add('anchors')
+                return 'foot'
         if how in ('foot', 'gone') or not quest:
             return how
         fb = self.world()['walks']['fallbacks']
@@ -10299,6 +10632,8 @@ def worldwalk_setup(a, bots, results, clock):
     TWW.ROUTES['router'] = None
     if world is not None and regions:   # O988: the way on the map the server runs (tester_worldroute.py); None: the plain legs
         TWW.ROUTES['router'] = TWR.Router.load(a.server_dir, world['id'], log=lambda m: print(m, flush=True))
+        if getattr(a, 'only', '') == 'story' and TWW.ROUTES['router'] is not None:
+            TWW.ROUTES['router'].prefer_quiet_roads(TWW.spawn_monsters(world['spawn']))
         print('world walk (O988): map routes %s' % ('on' if TWW.ROUTES['router'] is not None else 'off (the plain legs)'), flush=True)
     if world is None:
         print('world walk (O985): no generated world installed in %s (data/world/chaos_world.json naming the mapName of config.lua): '
@@ -10446,6 +10781,11 @@ async def run_bots(a, entries):
     model_path = os.path.join(HERE, '..', 'data', 'spells', 'rotation_model.csv')
     model = LT.parse_rotation_model(LT.read_text(model_path)) if os.path.exists(model_path) else {}
     results = Results(len(entries), a.activity)
+    if a.server_dir and not getattr(a, 'no_nav', False):   # O1053: the bot map and the fight book
+        NAV.start(a.server_dir, TWW.map_name(a.server_dir), a.state, log=lambda m: print(m, flush=True))
+        FIGHT['book'] = FT.load_resists([os.path.join(a.server_dir, 'data', 'monster')])
+    FIGHT['on'] = not getattr(a, 'no_nav', False)
+    FIGHT['data'] = FT.load_spell_data(os.path.join(HERE, '..', '..', 'client', 'overlay', 'modules', 'game_chaosspells', 'spelldata.lua'))
     board = open_board(a)
     results.live = board
     clock = {'until': time.monotonic() + a.minutes * 60, 'stop': False}
@@ -10488,6 +10828,14 @@ async def run_bots(a, entries):
     if liver is not None:
         liver.cancel()
         board.close()
+    nav_total, fight_total = NV.NavStats(), {}
+    for bot in bots:   # O1053: the bot map's and the fight's counters of the run
+        nav_total.merge(bot.nav_stats)
+        for k, v in (getattr(bot, 'tally', None) or {}).items():
+            if k in FIGHT_TALLIES:
+                fight_total[k] = fight_total.get(k, 0) + v
+    results.d['nav'] = dict(nav_total.n, map=NAV.why, regions=NAV.nav.comps if NAV.nav else None,
+                            ways=len(NAV.nav.portals) if NAV.nav else None, fight=fight_total)
     results.d['ended'] = time.strftime('%Y-%m-%d %H:%M:%S')
     save_results(a, results)
     results.close()
@@ -10731,6 +11079,8 @@ def report_text(a):
             text += '\n'.join(TJ.report_lines(res['journey'], TJ.curve_for(top))) + '\n'
         except (ValueError, TypeError, OSError, AttributeError) as e:
             text += '(journey section not written: %s)\n' % e
+    if res.get('nav'):   # O1053: the bot map and the fight as a good player plays it
+        text += '\n'.join(nav_report_lines(res['nav'])) + '\n'
     if res.get('shield'):   # O983: the mana shield casts, the casts the server confirmed, the flees on mana
         text += '\n'.join(TC.shield_report_lines(res['shield'])) + '\n'
     if res.get('explore'):   # O803: the walks, the decisions, the map coverage and the exploration findings
@@ -10817,7 +11167,7 @@ def parse(argv):
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False, '--guided': False, '--worldwalk': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -10841,6 +11191,7 @@ def parse(argv):
     a.journey = flags['--journey']
     a.video = flags['--video']
     a.no_live = flags['--no-live']
+    a.no_nav = flags['--no-nav']   # O1053: no bot map (the bots walk on the helper's paths only)
     a.walk = not flags['--teleports']   # O803: the bots walk and decide by their needs; --teleports is the run of before (helper teleports, fixed weights)
     if a.cmd == 'run' and not a.live_dir and a.server_dir:
         a.live_dir = os.path.join(a.server_dir, 'data', 'chaos_botlive')   # O727: where the staff page reads (website botmap_lib.php)
