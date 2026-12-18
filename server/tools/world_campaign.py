@@ -865,6 +865,112 @@ LINK_NAMES = {'up': ('A Grande Escadaria', 'the great stair up'), 'down': ('A De
               'pass': ('O Passo', 'the pass')}
 
 
+def _with_single_job(special_ids, fn):
+    """run one campaign area compile task in a worker (or serially): keep WG.SPECIAL current and avoid nested pools"""
+    WG.SPECIAL.clear()
+    WG.SPECIAL.update(special_ids)
+    old = os.environ.get('CINDERS_PLAN_JOBS')
+    os.environ['CINDERS_PLAN_JOBS'] = '1'
+    try:
+        return fn()
+    finally:
+        if old is None:
+            os.environ.pop('CINDERS_PLAN_JOBS', None)
+        else:
+            os.environ['CINDERS_PLAN_JOBS'] = old
+
+
+def _compile_link_task(plan, client_pair, special_ids):
+    return _with_single_job(special_ids, lambda: WG.compile_or_fail(plan, client_pair, None))
+
+
+def _compile_city_task(plan, z0, box, seed, client_pair, special_ids):
+    def run():
+        cplan, cres = WG.compile_or_fail(plan, client_pair, None)
+        mrelay = clear_market(cres, client_pair)
+        _g, relay = WCN.open_rim(cres, z0, WG.sub_seed(seed, cplan['id']), client_pair)
+        _g, cleared, relay2 = WCN.organic_outline(cres, z0, box, WG.sub_seed(seed, cplan['id']), client_pair)
+        return cplan, cres, relay | relay2 | mrelay, cleared
+    return _with_single_job(special_ids, run)
+
+
+def _compile_district_task(dplan, did, z0, box, seed, client_pair, special_ids):
+    def run():
+        p, dres = WG.compile_or_fail(dplan, client_pair, None)
+        _g, relay = WCN.open_rim(dres, z0, WG.sub_seed(seed, did), client_pair)
+        _g, cleared, relay2 = WCN.organic_outline(dres, z0, box, WG.sub_seed(seed, did), client_pair)
+        return p, dres, relay | relay2, cleared
+    return _with_single_job(special_ids, run)
+
+
+def _compile_zone_task(cz, box, z0, zb, kind, seed, mlist, entry, exit_, landing, theme, cont_theme,
+                       zrng_state, boss_m, target, band, client_pair, special_ids):
+    def run():
+        zrng = random.Random()
+        zrng.setstate(zrng_state)
+        for div in ((4,) if kind == 'dungeon' else (ZONE_DIV, 4)):
+            st_ = zrng.getstate()
+            plan = zone_plan(cz, box, z0, zb, kind, WG.sub_seed(seed, cz['id']), mlist, entry, exit_,
+                             landing, theme, zrng, boss_m, spawn_target=target, band=band, div=div)
+            try:
+                plan, res = WG.compile_or_fail(plan, client_pair, None, zone_tries())
+                break
+            except WG.WorldError:
+                if div == 4:
+                    raise
+                zrng.setstate(st_)
+        warns = []
+        dens = hunt_density(res, boss_m)
+        for _grow in range(DENSITY_PASSES):
+            if not 0 < dens < DENSITY_LOW:
+                break
+            try:
+                p2, r2 = WG.compile_or_fail(denser(plan, DENSITY_GOAL / dens), client_pair, None)
+                d2 = hunt_density(r2, boss_m)
+                if d2 <= dens:
+                    break
+                plan, res, dens = p2, r2, d2
+            except WG.WorldError as e:
+                warns.append('zone %s: the denser packs did not compile (%s)' % (cz['id'], str(e)[:120]))
+                break
+        polish = dict(look=look_polish(plan, res), arena=arena_polish(res, cont_theme) if boss_m else 0,
+                      embers=embers(res, cont_theme, WG.sub_seed(seed, cz['id'] + ':embers')))
+        relay, cleared = set(), set()
+        if kind != 'dungeon':
+            _g, relay = WCN.open_rim(res, z0, WG.sub_seed(seed, cz['id']), client_pair)
+            _g, cleared, relay2 = WCN.organic_outline(res, z0, box, WG.sub_seed(seed, cz['id']), client_pair)
+            relay |= relay2
+        return plan, res, polish, relay, cleared, warns
+    return _with_single_job(special_ids, run)
+
+
+def _run_batch(ex, items, step):
+    """run [(key, weight, step_args, fn, args)] in parallel on ex (largest first) or serially; -> {key: result}"""
+    if not items:
+        return {}
+    if ex is None:
+        out = {}
+        for key, _w, sa, fn, args in items:
+            step(*sa)
+            out[key] = fn(*args)
+        return out
+    import concurrent.futures as CF
+    out = {}
+    futs = {}
+    for key, _w, sa, fn, args in sorted(items, key=lambda x: -x[1]):
+        futs[ex.submit(fn, *args)] = (key, sa)
+    try:
+        for f in CF.as_completed(futs):
+            key, sa = futs[f]
+            out[key] = f.result()
+            step(*sa)
+    except Exception:
+        for g in futs:
+            g.cancel()
+        raise
+    return out
+
+
 def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
     """the campaign world (O962) as one continuous landmass per continent (O972): see world_continent.py"""
     import numpy as np
@@ -923,6 +1029,20 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         occupied.update(a['res']['tiles'])
         return len(areas) - 1
 
+    special_ids = tuple(ids)
+    if WG.compile_jobs() > 1:
+        if not WCN.WALL_IDS:
+            WCN.WALL_IDS.update(WCN._wall_ids(client_pair))
+        import audit_plan_look as _AL  # noqa: F401
+        ex = WG._executor()
+    else:
+        ex = None
+    clevels = city_levels(spec)
+
+    # ---- phase 1: prepare and compile all links and cities across continents (parallel when compile_jobs() > 1)
+    link_specs = {}
+    city_specs = {}
+    batch1 = []
     for ci, cont in enumerate(camp['continents']):
         theme = WG.THEMES[cont['theme']]
         z0 = cont.get('z', 7)
@@ -930,7 +1050,6 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         rec = dict(id=cont['id'], name=cont['name'], theme=cont['theme'], z=z0, layout=dict(rect=lc['rect']),
                    cities=[], zones=[], links=[], gaps=[], joints=[], openings=[], roads=[])
         conts.append(rec)
-        # ---- the link area from the continent before (the great stair, the descent, the pass)
         if ci:
             lk = 'link_%s' % cont['id']
             m = lay['meta'][lk]
@@ -940,13 +1059,12 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             first = cont['acts'][0]['zones'][0]
             plan = link_area_plan(lk, LINK_NAMES[way][0], boxes[lk], m['z_from'], m['z_to'], lb,
                                   WG.sub_seed(spec['_seed'], lk), play_band(*first['level']))
-            step(ci, nconts, 'link', 1, 1, lk)
-            lp, lres = WG.compile_or_fail(plan, client_pair, log)
-            add_area(dict(id=lk, key=lk, kind='link', cont=ci, act=cont['acts'][0]['id'], res=lres, plan=lp))
-            stairs_out.append(dict(id=lk, kind=way, name=LINK_NAMES[way][0], box=list(boxes[lk]), floors=lp['floors'],
-                                   z=[m['z_from'], m['z_to']], from_cont=camp['continents'][ci - 1]['id'], to_cont=cont['id'],
-                                   act=cont['acts'][0]['id']))
-        # ---- the cities (and districts)
+            bx = boxes[lk]
+            w = (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1) * plan['floors']
+            link_specs[ci] = dict(lk=lk, m=m, way=way, act=cont['acts'][0]['id'])
+            batch1.append((('link', ci), w, (ci, nconts, 'link', 1, 1, lk),
+                           _compile_link_task, (plan, client_pair, special_ids)))
+        cspecs = []
         for act in cont['acts']:
             city = act.get('city')
             if not city:
@@ -956,7 +1074,6 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             rec['gaps'] += g
             houses = city.get('houses', 4)
             shops = city.get('shops', 2)
-            step(ci, nconts, 'city', 1, 1, city['id'])
             if houses <= SMALL_CITY_HOUSES:
                 fake = dict(id=city['id'], name=city['name'], city=dict(size=city['size'], name=city['name'],
                                                                         **{k: city[k] for k in ('plaza', 'shops', 'houses') if k in city}))
@@ -967,34 +1084,48 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             else:
                 plan = big_city_plan(city, '%s_city' % city['id'], boxes[city['id']], z0, cb,
                                      WG.sub_seed(spec['_seed'], city['id'] + ':city'), min(houses, CORE_HOUSES), shops)
-            add_market(plan, city_shop_rows(city_levels(spec), town - 1, bool(city.get('wandering_paths'))),
+            add_market(plan, city_shop_rows(clevels, town - 1, bool(city.get('wandering_paths'))),
                        houses > SMALL_CITY_HOUSES)
-            cplan, cres = WG.compile_or_fail(plan, client_pair, log)
-            mrelay = clear_market(cres, client_pair)
-            _g, relay = WCN.open_rim(cres, z0, WG.sub_seed(spec['_seed'], cplan['id']), client_pair)
-            _g, cleared, relay2 = WCN.organic_outline(cres, z0, boxes[city['id']], WG.sub_seed(spec['_seed'], cplan['id']),
-                                                      client_pair)
-            add_area(dict(id=cplan['id'], key=city['id'], kind='city', cont=ci, act=act['id'], res=cres, plan=cplan,
-                          relay=relay | relay2 | mrelay, cleared=cleared))
+            bx = boxes[city['id']]
+            w = (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1)
+            cspecs.append(dict(act=act, city=city, cb=cb, town=town))
+            batch1.append((('city', ci, city['id']), w, (ci, nconts, 'city', 1, 1, city['id']),
+                           _compile_city_task, (plan, z0, bx, spec['_seed'], client_pair, special_ids)))
+        city_specs[ci] = cspecs
+
+    res1 = _run_batch(ex, batch1, step)
+
+    # ---- phase 2: validate city landings, then prepare and compile all districts and zones across continents
+    district_specs = {}
+    zone_specs = {}
+    batch2 = []
+    for ci, cont in enumerate(camp['continents']):
+        theme = WG.THEMES[cont['theme']]
+        z0 = cont.get('z', 7)
+        rec = conts[ci]
+        for cinfo in city_specs[ci]:
+            act, city, cb, ctown = cinfo['act'], cinfo['city'], cinfo['cb'], cinfo['town']
+            cplan, cres, _relay, _cleared = res1[('city', ci, city['id'])]
             tp = cres['zrect']['tproom']
             landing = ((tp[0] + tp[2]) // 2, (tp[1] + tp[3]) // 2, tp[4])
             if landing not in cres['walk']:
                 raise WG.WorldError('%s: the teleport room has no walkable middle' % cplan['id'])
-            crec = dict(id=city['id'], area=cplan['id'], name=city['name'], act=act['id'], cont=ci, town=town,
+            crec = dict(id=city['id'], area=cplan['id'], name=city['name'], act=act['id'], cont=ci, town=ctown,
                         landing=landing, districts=[], serves=[], wandering_paths=bool(city.get('wandering_paths')), npcs=[])
-            for k, n in enumerate(districts_of(city)):
+            rec['cities'].append(crec)
+            cinfo['crec'] = crec
+            dlist = districts_of(city)
+            dspecs = []
+            for k, n in enumerate(dlist):
                 did = '%s_d%d' % (city['id'], k + 1)
-                step(ci, nconts, 'district', k + 1, len(districts_of(city)), did)
                 dplan = big_city_plan(city, did, boxes[did], z0, cb, WG.sub_seed(spec['_seed'], did), n, 0, district=True)
                 dplan['exit'] = dict(zone='plaza', to=dict(x=landing[0], y=landing[1], z=landing[2]))
-                dplan, dres = WG.compile_or_fail(dplan, client_pair, log)
-                _g, relay = WCN.open_rim(dres, z0, WG.sub_seed(spec['_seed'], did), client_pair)
-                _g, cleared, relay2 = WCN.organic_outline(dres, z0, boxes[did], WG.sub_seed(spec['_seed'], did), client_pair)
-                add_area(dict(id=did, key=did, kind='district', cont=ci, act=act['id'], res=dres, plan=dplan,
-                              relay=relay | relay2, cleared=cleared))
-                crec['districts'].append(dict(id=did, arrival=list(dres['arrival'])))
-            rec['cities'].append(crec)
-        # ---- the zones, in order
+                bx = boxes[did]
+                w = (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1)
+                dspecs.append(dict(k=k, did=did))
+                batch2.append((('district', ci, city['id'], k), w, (ci, nconts, 'district', k + 1, len(dlist), did),
+                               _compile_district_task, (dplan, did, z0, bx, spec['_seed'], client_pair, special_ids)))
+            district_specs[(ci, city['id'])] = dspecs
         allz = [(act, z) for act in cont['acts'] for z in act['zones']]
         hub = None
         hub_of = {}
@@ -1005,6 +1136,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             hub['serves'].append(act['id'])
         taken = set()
         prev_med = 0
+        zspecs = []
         for k, (act, cz) in enumerate(allz):
             box = boxes[cz['id']]
             prev_box = boxes[lay['anchor'][cz['id']]] if lay['anchor'].get(cz['id']) else None
@@ -1021,12 +1153,13 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             band = play_band(lo, hi)
             words = cz.get('words') or theme['words']
             ceil_ = int(STEP_CEILING * max(prev_med, 8)) if prev_med else None
+            zerrs = []
             if cz.get('monsters'):
                 # O1052: the monsters of an old hunt by name (spec field monsters), each a monster of the pool
                 mlist = [mons[m.lower()]['name'] for m in cz['monsters'] if m.lower() in mons]
                 for m in cz['monsters']:
                     if m.lower() not in mons:
-                        E('zone %s: no monster file for %s' % (cz['id'], m))
+                        zerrs.append('zone %s: no monster file for %s' % (cz['id'], m))
                 if not mlist:
                     raise WG.WorldError('zone %s: none of its monsters has a monster file' % cz['id'])
             else:
@@ -1039,38 +1172,49 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             boss_m = mons[boss.lower()]['name'] if boss and boss.lower() in mons else None
             hub = hub_of[act['id']]
             players, target = zone_density(spec, act, cz)
-            step(ci, nconts, 'zone', k + 1, len(allz), cz['id'])
-            for div in ((4,) if kind == 'dungeon' else (ZONE_DIV, 4)):
-                st_ = zrng.getstate()
-                plan = zone_plan(cz, box, z0, zb, kind, WG.sub_seed(spec['_seed'], cz['id']), mlist, entry, exit_,
-                                 hub['landing'], theme, zrng, boss_m, spawn_target=target, band=band, div=div)
-                try:
-                    plan, res = WG.compile_or_fail(plan, client_pair, log, zone_tries())
-                    break
-                except WG.WorldError:
-                    if div == 4:
-                        raise
-                    zrng.setstate(st_)
-            dens = hunt_density(res, boss_m)
-            for _grow in range(DENSITY_PASSES):
-                if not 0 < dens < DENSITY_LOW:
-                    break
-                try:
-                    p2, r2 = WG.compile_or_fail(denser(plan, DENSITY_GOAL / dens), client_pair, log)
-                    d2 = hunt_density(r2, boss_m)
-                    if d2 <= dens:
-                        break
-                    plan, res, dens = p2, r2, d2
-                except WG.WorldError as e:
-                    W('zone %s: the denser packs did not compile (%s)' % (cz['id'], str(e)[:120]))
-                    break
-            polish = dict(look=look_polish(plan, res), arena=arena_polish(res, cont['theme']) if boss_m else 0,
-                          embers=embers(res, cont['theme'], WG.sub_seed(spec['_seed'], cz['id'] + ':embers')))
-            relay, cleared = set(), set()
-            if kind != 'dungeon':
-                _g, relay = WCN.open_rim(res, z0, WG.sub_seed(spec['_seed'], cz['id']), client_pair)
-                _g, cleared, relay2 = WCN.organic_outline(res, z0, box, WG.sub_seed(spec['_seed'], cz['id']), client_pair)
-                relay |= relay2
+            w = (box[2] - box[0] + 1) * (box[3] - box[1] + 1) * cz.get('floors', 1)
+            zspecs.append(dict(k=k, act=act, cz=cz, box=box, zb=zb, kind=kind, mlist=mlist, entry=entry, exit_=exit_,
+                               boss=boss, boss_m=boss_m, hub=hub, players=players, target=target, errs=zerrs))
+            batch2.append((('zone', ci, k), w, (ci, nconts, 'zone', k + 1, len(allz), cz['id']),
+                           _compile_zone_task,
+                           (cz, box, z0, zb, kind, spec['_seed'], mlist, entry, exit_, hub['landing'], theme,
+                            cont['theme'], zrng.getstate(), boss_m, target, band, client_pair, special_ids)))
+        zone_specs[ci] = zspecs
+
+    res2 = _run_batch(ex, batch2, step)
+
+    # ---- assemble areas, cities, zones and QA messages in exact continent / act / zone order (deterministic)
+    for ci, cont in enumerate(camp['continents']):
+        rec = conts[ci]
+        if ci:
+            ls = link_specs[ci]
+            lk, m, way = ls['lk'], ls['m'], ls['way']
+            lp, lres = res1[('link', ci)]
+            add_area(dict(id=lk, key=lk, kind='link', cont=ci, act=ls['act'], res=lres, plan=lp))
+            stairs_out.append(dict(id=lk, kind=way, name=LINK_NAMES[way][0], box=list(boxes[lk]), floors=lp['floors'],
+                                   z=[m['z_from'], m['z_to']], from_cont=camp['continents'][ci - 1]['id'], to_cont=cont['id'],
+                                   act=ls['act']))
+        for cinfo in city_specs[ci]:
+            act, city, crec = cinfo['act'], cinfo['city'], cinfo['crec']
+            cplan, cres, crelay, ccleared = res1[('city', ci, city['id'])]
+            add_area(dict(id=cplan['id'], key=city['id'], kind='city', cont=ci, act=act['id'], res=cres, plan=cplan,
+                          relay=crelay, cleared=ccleared))
+            for dinfo in district_specs[(ci, city['id'])]:
+                did = dinfo['did']
+                dplan, dres, drelay, dcleared = res2[('district', ci, city['id'], dinfo['k'])]
+                add_area(dict(id=did, key=did, kind='district', cont=ci, act=act['id'], res=dres, plan=dplan,
+                              relay=drelay, cleared=dcleared))
+                crec['districts'].append(dict(id=did, arrival=list(dres['arrival'])))
+        for zinfo in zone_specs[ci]:
+            act, cz, box = zinfo['act'], zinfo['cz'], zinfo['box']
+            zb, kind, mlist = zinfo['zb'], zinfo['kind'], zinfo['mlist']
+            entry, exit_, boss, boss_m = zinfo['entry'], zinfo['exit_'], zinfo['boss'], zinfo['boss_m']
+            hub, players, target = zinfo['hub'], zinfo['players'], zinfo['target']
+            for em in zinfo['errs']:
+                E(em)
+            plan, res, polish, relay, cleared, warns = res2[('zone', ci, zinfo['k'])]
+            for wm in warns:
+                W(wm)
             add_area(dict(id=plan['id'], key=cz['id'], kind='zone', cont=ci, act=act['id'], res=res, plan=plan,
                           relay=relay, cleared=cleared))
             bossrec = None
