@@ -1027,10 +1027,15 @@ def update_spawns(text, plan_blocks, displays, spawntime, takeover=(), mid=None)
                    % (c[0], c[1], c[2], pid, monster, c[2], times[c], display_facing(c, mid)))
     if add:
         notes.append('%d display spawn(s) added' % len(add))
+    existing_by_tag = {}
+    for b in SPAWN_RE.findall(text):
+        tm = re.search(r'chaoscontent="([^"]+)"', b)
+        if tm:
+            existing_by_tag.setdefault(tm.group(1), []).append(b)
     for pid, xml in plan_blocks:
         tag = 'chaoscontent="%s"' % pid
         wanted = [re.sub(r'^(\t<spawn\b[^>]*?)>', r'\1 %s>' % tag, b, count=1) for b in SPAWN_RE.findall(xml)]
-        have = [b for b in SPAWN_RE.findall(text) if tag in b]
+        have = existing_by_tag.get(pid, [])
         if have:
             if sorted(have) == sorted(wanted):
                 continue
