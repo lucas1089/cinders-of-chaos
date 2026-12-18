@@ -6640,9 +6640,12 @@ straight distance in the 7 x 5 window and kept the lock on it, even behind a wal
   asks (3 per tick, a creature again after 5 s) for a creature nobody named yet. `game_monsterbar` got two small
   functions for it, `tierInfo(cid)` and `requestInfo(cid)`. World, pocket and waystone bosses are bosses of the server
   (`isBoss` flag), waystone elites get a magic or rare tier, so all of them arrive as tiers.
-- **Options** in the helper's Targeting panel, under Always Chase Opponent (base patch 0117; both on by default, kept in
+- **Options** in the helper's Targeting panel, under Always Chase Opponent (base patch 0117; kept in
   `g_settings`): **Priority targets** (`chaosAutoTargetPriority`; pt-BR "Alvos prioritários") and **Only reachable**
   (`chaosAutoTargetReachable`; "Só alcançáveis"). Off restores the old pick for that rule. The panel grew by two 22 px rows.
+  Owner 2026-12-18 ("deixe o auto target pra funcionar com o mais próximo por default"): Priority targets starts off and
+  Only reachable on (`E.DEFAULTS`), so mode F takes the closest monster, the lowest health first. Only the default
+  changed: a value already saved in `g_settings`, on or off, is read back as it is.
 - Tests: `autotarget_core_test.lua` (rules: unreachable skipped even when nearest, goblin / boss / special before a nearer
   normal monster, nearest, equal distance lowest health, the lock kept until a better class shows up),
   `autotarget_engine_test.lua` (a mocked map: paths, sight, floors, budgets, options, tier questions).
