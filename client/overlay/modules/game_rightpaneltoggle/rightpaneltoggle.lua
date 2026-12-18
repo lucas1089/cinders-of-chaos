@@ -216,7 +216,7 @@ local function place(forceSize)
   else
     -- floating.want: the size the player chose (drag, size button, a resize, the saved one); floating.size: what the
     -- screen allows of it now. A smaller screen shrinks the minimap, a larger one gives the chosen size back
-    -- (392 x 330 at 1490 x 714, 356 x 328 at 800 x 600, 392 x 330 again)
+    -- (392 x 333 at 1490 x 714, 356 x 328 at 800 x 600, 392 x 333 again)
     local mr = mapArea()
     local cur = not forceSize and w.getSize and w:getSize()
     if cur and floating.lastSize and (cur.width ~= floating.lastSize.width or cur.height ~= floating.lastSize.height) then

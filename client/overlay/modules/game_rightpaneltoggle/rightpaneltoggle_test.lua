@@ -393,7 +393,7 @@ border:onMouseMove({ x = border.x + 2 - (392 - minimap.width), y = 100 })
 border.pressed = false
 local dragged = { width = minimap.width, height = minimap.height }
 eq(dragged.width, 392, 'dragged to 392 px at 1490 x 714')
-eq(dragged.height > 328, true, 'taller than 800 x 600 allows')
+eq(dragged.height, 333, 'the height in proportion: 392 x 333, taller than 800 x 600 allows')
 mapPanel.width, mapPanel.height = 792, 597 -- the map of the 800 x 600 screen
 runEvents()
 eq(minimap.width, 356, '800 x 600: as wide as the screen allows')
