@@ -772,11 +772,12 @@ def _code_tag(co):
 
 
 def _cache_key(plan, client_pair, tries):
-    """the digest of one compile: the plan, the client pair, the plan changes of tries (their code and the values they
-    hold), the seed tries and the floor change ids (SPECIAL)"""
+    """the digest of one compile: the plan, the client pair, the plan changes of tries (their code, defaults and the
+    values they hold), the seed tries and the floor change ids (SPECIAL). Rule: a plan change takes its values from its
+    closure or its defaults only; a module global it read would not be in the key (world_campaign.py is out of the digest)"""
     import hashlib
-    tag = [(t.__qualname__, _code_tag(t.__code__), repr([c.cell_contents for c in (t.__closure__ or ())]))
-           for t in tries]
+    tag = [(t.__qualname__, _code_tag(t.__code__), repr([c.cell_contents for c in (t.__closure__ or ())]),
+            repr(t.__defaults__), repr(sorted((t.__kwdefaults__ or {}).items()))) for t in tries]
     blob = json.dumps([plan, client_pair, tag, SEED_TRIES, sorted(SPECIAL)], sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()
 

@@ -35,6 +35,9 @@ end
 io.open = function(p, ...) note(p); return rawopen(p, ...) end
 dofile = function(p, ...) note(p); return rawdofile(p, ...) end
 loadfile = function(p, ...) note(p); return rawloadfile(p, ...) end
+local rawlines, rawinput = io.lines, io.input
+io.lines = function(p, ...) if p then note(p) end; return rawlines(p, ...) end
+io.input = function(p, ...) if type(p) == "string" then note(p) end; return rawinput(p, ...) end
 local script, rest = arg[1], {}
 for i = 2, #arg do rest[i - 1] = arg[i] end
 rest[0] = script
@@ -108,6 +111,20 @@ def repo_files(paths):
     return out
 
 
+def outside_reads(paths):
+    """the files among paths that are neither in the repo nor in the runtime (the interpreter, its libraries and
+    sys.path, the temporary folder of the job files): an input the digest cannot see"""
+    allowed = {sys.prefix, sys.base_prefix, sys.exec_prefix, sys.base_exec_prefix, tempfile.gettempdir(), ROOT}
+    allowed |= {p for p in sys.path if p and os.path.isdir(p)}
+    try:
+        import numpy
+        allowed.add(os.path.dirname(os.path.dirname(numpy.__file__)))
+    except ImportError:
+        pass
+    allowed = [os.path.realpath(a).rstrip(os.sep) + os.sep for a in allowed]
+    return sorted(p for p in paths if os.path.isfile(p) and not any(os.path.realpath(p).startswith(a) for a in allowed))
+
+
 def test_reads_in_digest():
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, 'opens.json')
@@ -125,6 +142,8 @@ def test_reads_in_digest():
     for what, got in (('Python', py), ('Lua', lua)):
         missing = sorted(got - files)
         ok(not missing, 'every file the %s side of a compile reads is in the digest, not: %s' % (what, missing[:12]))
+    away = outside_reads(seen['python'] + seen['lua'])
+    ok(not away, 'a compile reads no file out of the repo and the runtime: %s' % away[:12])
     for must in ('data/scripts/chaos/rift_config.lua', 'data/items/art_items.csv', 'data/items/chaos_items.xml',
                  '../client/tools/sprites/art_import/cliff_art.csv', 'data/scripts/chaos/bounty_pool.lua'):
         ok(must in py | lua, 'the trace saw %s' % must)
@@ -176,6 +195,8 @@ def test_key():
         ok(base != WG._cache_key(plan, 116, (drop('plateaus'),)), 'the key follows the values a plan change holds')
         ok(base != WG._cache_key(plan, 116, (drop('water', keep=True),)), 'the key follows the code of a plan change')
         ok(base != WG._cache_key(plan, 121, (drop('water'),)), 'the key follows the client pair')
+        ok(WG._cache_key(plan, 116, (lambda p, n=3: p,)) != WG._cache_key(plan, 116, (lambda p, n=4: p,)),
+           'the key follows the defaults of a plan change')
         WG.SPECIAL.add(3)
         ok(base != WG._cache_key(plan, 116, (drop('water'),)), 'the key follows the floor change ids')
     finally:

@@ -80,6 +80,9 @@ The merge flow counts a check as fine when its conclusion is success or skipped.
 - The world and campaign layers stay out of the digest (`DIGEST_SKIP`, `DIGEST_SKIP_DIRS`). An edit there keeps the compiles.
 - `server/tools/plan_cache_test.py` (in `areaplan`) traces a compile of the examples in Python and in the Lua
   generator. Each file it reads must be in the digest. A new input of the planner fails the test until it joins `DIGEST_DATA`.
+  A read out of the repo and the runtime (a client pair, a base server elsewhere) fails it too.
+- Limit: CI traces 6 examples. The whole campaign (77 compiles) was traced once, by hand, on 2026-12-18: no read out of the digest.
+- A plan change (`tries`) takes its values from its closure or defaults only. A module global it reads is not in the key.
 
 The job steps:
 
