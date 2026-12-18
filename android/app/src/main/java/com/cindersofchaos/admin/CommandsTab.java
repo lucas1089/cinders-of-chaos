@@ -2485,18 +2485,21 @@ final class CommandsTab {
             }
             name.setError(null);
             a.confirm("Instalar o mundo " + Ui.value(name).trim() + "?", "O servidor para (os jogadores caem, tudo é salvo) "
-                    + "e o mapa base sai do config.lua. O servidor FICA DESLIGADO: rode Itens das casas e o wipe de "
+                    + "e o mapa base sai do config.lua. Os eventos do mapa base que usam posições dele são desligados. "
+                    + "O servidor FICA DESLIGADO: rode Itens das casas e o wipe de "
                     + "lançamento antes de ligar. Os arquivos trocados vão para world-backups. Veja antes em Conferir mundo.",
                     "Instalar", true, () -> world("Instalar mundo", cmd, 1200, null));
         });
         MaterialButton revert = ui.secondary("Voltar ao mapa anterior", 0);
         revert.setOnClickListener(v -> a.confirm("Voltar ao mapa anterior?", "O servidor para, o config.lua volta ao mapa de "
-                + "antes do mundo e o servidor liga de novo se estava ligado. Os arquivos do mundo ficam.", "Voltar", true,
+                + "antes do mundo, os eventos do mapa base voltam e o servidor liga de novo se estava ligado. Os arquivos do "
+                + "mundo ficam.", "Voltar", true,
                 () -> world("Voltar ao mapa anterior", WorldInfo.REVERT, 600, null)));
         b.addView(ui.evenRow(install, revert), ui.gap(4));
         b.addView(ui.help("Um mundo de world_gen.py no lugar do mapa base (O963). Baixar mundo traz a pasta do release "
                 + "world-NOME do repositório (precisa do token do GitHub). Conferir mundo só lê: confere o mapa, as "
-                + "casas e as grades das instâncias. Passos que mexem nas posições do mapa base ficam de fora no mundo novo."),
+                + "casas e as grades das instâncias. Passos que mexem nas posições do mapa base ficam de fora no mundo novo. "
+                + "Instalar mundo também desliga os eventos do mapa base, mesmo num mundo já instalado."),
                 ui.gap(8));
         add(c, 0).more((View) install.getParent());
     }

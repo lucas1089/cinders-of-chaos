@@ -5003,6 +5003,20 @@ else:
     print('world w1 installed (map w1, 4 file(s) written); restart the server')
 """
 
+WORLD_SCRIPTS = r"""#!/usr/bin/env python3
+# stub of server/tools/patch_world_base_scripts.py and patch_base_spawns.py: records its arguments (STUB_WS=fail: exit 1)
+import os
+import sys
+stub = os.environ['STUB']
+name = os.path.basename(sys.argv[0])[:-3]
+with open(os.path.join(stub, 'calls'), 'a') as f:
+    f.write(name + ' ' + ' '.join(sys.argv[1:]) + '\n')
+if os.environ.get('STUB_WS') == 'fail' and name == 'patch_world_base_scripts':
+    print('globalevents.xml: not found')
+    sys.exit(1)
+print('%s: %s (%s)' % (name, ' '.join(sys.argv[1:]), 'would change' if '--dry-run' in sys.argv else 'written'))
+"""
+
 
 def test_house_store_check():
     """chaos-ctl.sh house-store-check [--rescue [--write]] (O953): the house item store check with a stub tool and
@@ -5323,17 +5337,26 @@ def test_world():
         os.chmod(p, 0o755)
         with open(os.path.join(tools, 'install_world.py'), 'w') as f:
             f.write(INSTALL_WORLD)
+        for n in ('patch_world_base_scripts.py', 'patch_base_spawns.py'):
+            with open(os.path.join(tools, n), 'w') as f:
+                f.write(WORLD_SCRIPTS)
+        data = os.path.join(server, 'data')
+        gev_off = 'patch_world_base_scripts %s --off' % data
+        reg = 'patch_base_spawns %s --config %s --registry-only' % (data, os.path.join(server, 'config.lua'))
         env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
                    CHAOS_SERVER_DIR=server, CHAOS_REPO=repo, CHAOS_WORLDS_DIR=worlds,
                    CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'), CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'),
                    CHAOS_LOG=os.path.join(tmp, 'no.log'), CHAOS_ENV=os.path.join(tmp, 'chaos.env'))
         for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'STUB_IW', 'STUB_IW_WORLD', 'STUB_NOUNIT',
-                  'STUB_STARTFAIL', 'STUB_STOPPED'):
+                  'STUB_STARTFAIL', 'STUB_STOPPED', 'STUB_WS'):
             env.pop(k, None)
 
         def run(*args, extra=None):
             return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), capture_output=True,
                                   text=True, timeout=60)
+
+        def at(lines, prefix):
+            return next((i for i, x in enumerate(lines) if x.startswith(prefix)), -1)
 
         def calls():
             c = os.path.join(stub, 'calls')
@@ -5365,14 +5388,24 @@ def test_world():
               'world-install: the dry run: ' + r.stdout + r.stderr)
         check('install_world %s --world %s --dry-run\n' % (server, os.path.join(worlds, 'w1')) in c and 'systemctl' not in c,
               'world-install: the tool on the worlds dir folder with --dry-run, the server untouched: ' + c)
+        # O988: the base global events that name base map positions would go off too (dry runs of both tools)
+        check(kv(r).get('world_scripts') == 'dry-run' and gev_off + ' --dry-run\n' in c and reg + ' --dry-run\n' in c,
+              'world-install: the dry run of the worldscripts step: ' + r.stdout + c)
         reset()
         r = run('world-install', os.path.join(worlds, 'w1'))
         check(r.returncode == 0 and kv(r).get('world_install') == 'dry-run', 'world-install: an absolute path: ' + r.stdout)
         r = run('world-install', 'w1', extra={'STUB_IW': 'same'})
-        check(r.returncode == 0 and kv(r).get('world_install') == 'nothing', 'world-install: nothing to do: ' + r.stdout)
+        check(r.returncode == 0 and kv(r).get('world_install') == 'nothing' and kv(r).get('world_scripts') == 'dry-run',
+              'world-install: nothing to do, the events still checked: ' + r.stdout)
+        reset()
         r = run('world-install', 'w1', extra={'STUB_IW': 'refuse'})
-        check(r.returncode == 1 and kv(r).get('world_install') == 'refused' and 'REFUSED' in r.stdout,
-              'world-install: a refusal is exit 1: ' + r.stdout)
+        check(r.returncode == 1 and kv(r).get('world_install') == 'refused' and 'REFUSED' in r.stdout
+              and 'world_scripts' not in kv(r) and 'patch_' not in calls(),
+              'world-install: a refusal is exit 1, the events untouched: ' + r.stdout + calls())
+        reset()
+        r = run('world-install', 'w1', extra={'STUB_WS': 'fail'})
+        check(r.returncode == 1 and kv(r).get('world_scripts') == 'failed' and 'patch_base_spawns' not in calls(),
+              'world-install: a failed dry run of the events is exit 1: ' + r.stdout + calls())
         reset()
 
         # --write: stop, the tool, the server left stopped
@@ -5385,11 +5418,26 @@ def test_world():
               and not any(x.startswith('systemctl start') for x in lines),
               'world-install --write: stopped, installed, left stopped: %r %s' % (lines, r.stdout + r.stderr))
         check(open(os.path.join(server, 'config.lua')).read() == 'mapName = "w1"\n', 'world-install --write: config.lua')
+        # O988: after the map, the base global events go off and monsters.xml loses its dead lines, the server still stopped
+        check(kv(r).get('world_scripts') == 'off' and tool < lines.index(gev_off) < lines.index(reg),
+              'world-install --write: the worldscripts step after the tool: %r %s' % (lines, r.stdout))
+        reset()
+        r = run('world-install', 'w1', '--write', extra={'STUB_IW': 'same'})
+        check(r.returncode == 0 and kv(r).get('world_install') == 'nothing' and kv(r).get('world_scripts') == 'off'
+              and gev_off + '\n' in calls(), 'world-install --write: a world installed already gets its events off: '
+              + r.stdout + calls())
+        reset()
+        r = run('world-install', 'w1', '--write', extra={'STUB_WS': 'fail'})
+        c = calls()
+        check(r.returncode == 1 and kv(r).get('world_install') == 'installed' and kv(r).get('world_scripts') == 'failed'
+              and kv(r).get('server') == 'stopped' and 'patch_base_spawns' not in c and 'systemctl start' not in c,
+              'world-install --write: a failed events step is exit 1, the server left stopped: ' + r.stdout + c)
         reset()
         r = run('world-install', 'w1', '--write', extra={'STUB_IW': 'refuse'})
         c = calls()
         check(r.returncode == 1 and kv(r).get('world_install') == 'refused' and kv(r).get('server') == 'started'
-              and 'systemctl start' in c, 'world-install --write: a refusal starts the server again: ' + r.stdout + c)
+              and 'systemctl start' in c and 'patch_' not in c,
+              'world-install --write: a refusal starts the server again, the events untouched: ' + r.stdout + c)
         reset()
         r = run('world-install', 'w1', '--write', extra={'STUB_STOPPED': '1'})
         c = calls()
@@ -5405,14 +5453,21 @@ def test_world():
         c = calls()
         check(r.returncode == 0 and kv(r).get('world_revert') == 'dry-run' and '--revert --dry-run' in c
               and 'systemctl' not in c, 'world-revert: the dry run: ' + r.stdout + c)
+        check(kv(r).get('world_scripts') == 'dry-run' and 'patch_world_base_scripts %s --on --dry-run\n' % data in c
+              and 'patch_base_spawns' not in c, 'world-revert: the dry run of the events back on: ' + r.stdout + c)
         reset()
         r = run('world-revert', '--write')
         lines = calls().splitlines()
-        stop = next((i for i, x in enumerate(lines) if x.startswith('systemctl stop')), -1)
-        tool = next((i for i, x in enumerate(lines) if x.startswith('install_world')), -1)
-        start = next((i for i, x in enumerate(lines) if x.startswith('systemctl start')), -1)
+        stop = at(lines, 'systemctl stop')
+        tool = at(lines, 'install_world')
+        gev = at(lines, 'patch_world_base_scripts %s --on' % data)
+        start = at(lines, 'systemctl start')
         check(r.returncode == 0 and kv(r).get('world_revert') == 'reverted' and kv(r).get('server') == 'started'
               and 0 <= stop < tool < start, 'world-revert --write: stop, revert, start: %r %s' % (lines, r.stdout))
+        # O988: install_world.py --revert leaves globalevents.xml alone: the base events come back before the start
+        check(kv(r).get('world_scripts') == 'on' and tool < gev < start and '--dry-run' not in lines[gev]
+              and not any(x.startswith('patch_base_spawns') for x in lines),
+              'world-revert --write: the base events back on: %r %s' % (lines, r.stdout))
         reset()
         r = run('world-revert', '--write', extra={'STUB_STARTFAIL': '1'})
         check(r.returncode == 1 and kv(r).get('server') == 'start-failed', 'world-revert: a failed start is exit 1: ' + r.stdout)

@@ -12374,7 +12374,9 @@ after it.
 `globalevents.xml` event whose script names a base-map position (the spy holes, the oak voices, the flower, Yasir, the
 boss system, Rashid and Cillia), marked `chaosworldoff`; on the base map it puts them back. It also runs
 `patch_base_spawns.py --registry-only`, the monsters.xml case fix that the skipped `spawns` step carried (Charger,
-Grimeleech and the eight others "not found"). The town names of the OTBM are plain ASCII now (`world_gen.town_name`): the
+Grimeleech and the eight others "not found"). `chaos-ctl.sh world-install NAME --write` runs the same two tools after
+`install_world.py` (also on a world installed already), and `world-revert --write` runs `--on`: `install_world.py` does not
+touch `globalevents.xml`. The town names of the OTBM are plain ASCII now (`world_gen.town_name`): the
 towns table refused the latin-1 byte of "Bastião dos Irredentos".
 
 Tests: `tester_worldwalk_test.py` (routes, doors, no way, the counter NPC, the boss room, copies, rounds),
@@ -45378,8 +45380,12 @@ launch wipe, then start it. "Voltar ao mapa anterior" (asks first) reverts and s
 running. Desktop app: Ajustes do jogo > Mapa. Shell fallback: `chaos-ctl.sh world-status`,
 `chaos-ctl.sh world-install NAME [--write]` (NAME a folder of the worlds dir or an absolute path), `chaos-ctl.sh
 world-revert [--write]`. Lines `world_install=dry-run|installed|nothing|refused`, `world_revert=dry-run|reverted|refused`,
-`server=stopped|started|start-failed|left-stopped`, then the tool's lines. A refused install starts a stopped server again
-(nothing changed). Files the tool writes as root get the owner of `config.lua`. Tests: `chaos_ctl_test.py` test_world, test_world_fetch,
+`world_scripts=dry-run|off|on|failed`, `server=stopped|started|start-failed|left-stopped`, then the tools' lines. After the
+map, an install (also `nothing`: a world installed already) runs the two tools of the `worldscripts` step of
+`install_all.py` on the server: `patch_world_base_scripts.py --off` and `patch_base_spawns.py --registry-only`; a revert
+runs `patch_world_base_scripts.py --on` (O988, "Server errors (world)"). A failure there is exit 1 with
+`world_scripts=failed`: an install keeps the map and leaves the server stopped, a revert still starts it. A refused install starts a stopped server again
+(nothing changed). Files the tools write as root get the owner of `config.lua`. Tests: `chaos_ctl_test.py` test_world, test_world_fetch,
 android `WorldInfoTest`.
 
 Map write guard (O512): the guard proves that a tool which rewrites some tiles of the live map moved no other tile.

@@ -20,7 +20,8 @@ public final class WorldInfoTest {
     static final String STATUS = "world=\nmap=forgotten\nworlds_dir=/opt/chaos/worlds\navailable=realms\navailable=sky2\n";
     static final String DRY = "world_install=dry-run\nworld=realms\nwould write data/world/realms.otbm\n"
             + "dry run: nothing written\nWARNING: no items.otb in the server\n";
-    static final String INSTALLED = "world_install=installed\nworld=realms\nserver=stopped\nwrite data/world/realms.otbm\n"
+    static final String INSTALLED = "world_install=installed\nworld=realms\nworld_scripts=off\nserver=stopped\n"
+            + "write data/world/realms.otbm\n"
             + "world realms installed (map realms, 4 file(s) written); restart the server\n";
     static final String REFUSED = "world_install=refused\nworld=realms\nserver=started\n"
             + "REFUSED map tile audit: UNKNOWN_ID 1 tile(s)\n";
@@ -37,6 +38,16 @@ public final class WorldInfoTest {
         expect(t.contains("passou em todas") && t.contains("1 aviso"), "dry run: " + t);
         t = WorldInfo.summary(WorldInfo.parse(INSTALLED));
         expect(t.startsWith("Mundo realms instalado") && t.contains("desligado"), "installed: " + t);
+        // O988: the base global events off (also on a world installed already), a failure of that step said plainly
+        expect("off".equals(WorldInfo.parse(INSTALLED).scripts), "world_scripts read");
+        t = WorldInfo.summary(WorldInfo.parse("world_install=nothing\nworld=realms\nworld_scripts=off\nserver=stopped\n"));
+        expect(t.contains("já está instalado") && t.contains("Eventos do mapa base desligados"), "nothing, events off: " + t);
+        t = WorldInfo.summary(WorldInfo.parse("world_install=installed\nworld=realms\nworld_scripts=failed\nserver=stopped\n"));
+        expect(t.contains("NÃO foram desligados") && t.contains("Instalar mundo de novo"), "events step failed: " + t);
+        t = WorldInfo.summary(WorldInfo.parse("world_install=dry-run\nworld=realms\nworld_scripts=failed\n"));
+        expect(t.contains("eventos do mapa base falhou"), "events dry run failed: " + t);
+        t = WorldInfo.summary(WorldInfo.parse("world_revert=reverted\nworld_scripts=failed\nserver=started\n"));
+        expect(t.startsWith("O servidor voltou") && t.contains("NÃO voltaram"), "revert, events not back: " + t);
         WorldInfo.Result r = WorldInfo.parse(REFUSED);
         t = WorldInfo.summary(r);
         expect(r.refusal.startsWith("map tile audit") && t.startsWith("Recusado (map tile audit") && !t.contains("NÃO"),
