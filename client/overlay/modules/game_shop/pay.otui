@@ -214,10 +214,10 @@ StorePayContent < UIWidget
       id: packList
       anchors.top: creatorCode.bottom
       anchors.left: parent.left
-      anchors.right: packListScrollBar.left
+      anchors.right: parent.right
       anchors.bottom: parent.bottom
       margin-top: 12
-      margin-right: 4
+      padding-right: 14
       vertical-scrollbar: packListScrollBar
       layout:
         type: verticalBox
@@ -225,7 +225,7 @@ StorePayContent < UIWidget
     ChaosKitScrollBar
       id: packListScrollBar
       anchors.top: packList.top
-      anchors.right: parent.right
+      anchors.right: packList.right
       anchors.bottom: packList.bottom
       step: 48
       pixels-scroll: true

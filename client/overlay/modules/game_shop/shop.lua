@@ -729,7 +729,7 @@ function renderHome()
     if s.endsIn then
       -- the weekly strip, highlighted with kit border (no legacy 8px border image), with the time left
       section:setBorderWidth(1)
-      section:setBorderColor('#6b5324')
+      section:setBorderColor('#7c3a0f')
       section.rotationEndsAt = g_clock.seconds() + s.endsIn
       section.note:setText(tr('Ends in %s', RotationView.left(s.endsIn)))
     end
