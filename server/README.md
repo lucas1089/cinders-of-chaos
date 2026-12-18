@@ -39732,6 +39732,59 @@ The server only needs the items to exist so the map editor can place them. No sp
 * **Tests.** `tools/install_temple_art_test.py` (39 rows, ids, kinds, flags, names, manifest equal to the generator's, otb and items.xml
   rules on synthetic files, the guard end to end), `tools/client_pair_test.py`, `client/tools/sprites/gen_temple_art_test.py`.
 
+## Monster loot audit (O1046)
+Owner 2026-12-18 (pt-BR): the Gutworms drop Legendary items far more often than other monsters; check the loot of every
+monster. Tool: `python3 -I server/tools/audit_monster_loot.py BASE_DATA [--top N] [--max-ratio R] [--json PATH]` on an installed
+server (`install_all.py`), with `tools/audit_monster_loot_rows.lua` (luajit, from the repository) for the rows the startup scripts
+add with `MonsterType:addLoot` (class loot, jewelry, fist weapons, weapons 800, gear sets, item packs), the hunting level and
+the notable share of every pool monster as the engine computes them (`pace_core.lua` `P.entryLevel`, `P.factors`: max(loot,
+smooth notable)) and the rarity rolls. Legendary per kill = gear chances (table + added rows, x `rateLoot`, at most 100%) x the
+Legendary-or-Divine share (the stock roll 3.21%, plus from hunting level 450 the level roll `gear.levelRarity`: up to 5.5%) x the
+notable share; normal tier, no item find, no pity; per hour x `spawn_tuning.json` `paceKillsPerHour`. An
+outlier is a monster over R x the median of the pool monsters within 15% of its level. It also lists loot table defects of every
+monster file: a chance outside 1..100000, a container with items inside, a bag as loot (by id, or named "bag" / "backpack"),
+an unknown id. Tests:
+`tools/audit_monster_loot_test.py` (synthetic), `tools/monster_loot_bags_test.py` (every monster file of the repository: no bag,
+no container with items, chances in range; CI).
+
+Result of 2026-12-18 (826 pool monsters, 3 without a file skipped; rateLoot 1):
+* **Gutworm is not an outlier.** Level 10, 1,641 spawns (the most spawned hunt of levels 1-15, 7% of them). Gear per kill 0.291:
+  0.075 of its own table (mace 4.5%, sword 3%) and 0.216 of the class loot rows (`chaos_class_loot.lua`: the level 100 anchors hold
+  flat below 100, so a level 10 monster gets the same weapon rows as a level 100 one). Legendary per kill 0.0094, 1.09x the median
+  of its band; about 8.4 Legendary or Divine an hour at the pack model's 900 kills. Nothing in its file or its rows differs from the
+  monsters around it (keep 1 and no level roll at level 10, as in the engine).
+* **What the player sees is the low band as a whole.** Below level 13 the `notable` share is 1 (nothing is thinned) and the class
+  rows are those of level 100, so a level 10 hunt gives a median 18.5 Rare+ gear an hour (7.7 of them Legendary+), level 100
+  gives 10.5 (4.4) and level 300 9.8 (4.1): the progression runs backwards there. The top of levels 1-15: Amazon 36 Legendary+ an hour, Bandit 29.5, Poacher 27, Dwarf 26, Troll 22.
+  A rate is a balance call (owner), not changed here.
+* **Outliers over 4x their band:** Oznik 9.9x, Hodag 9.3x, Infernal Phantom 6.4x, Snallygaster 6.2x, Nightglass Source and Dybuk
+  5.9x, Converter 5.7x, Cleftfiend 5.4x, Courage Leech 5.2x, Spiked Enforcer 4.8x, Amazon and Weeper 4.2x, Burster Spectre and
+  Distorted Phantom 4.1x, Herk the Ironhorn 4.0x (stock tables with 1.3 to 3.4 gear drops a kill).
+* **Defects:** two base Lua monsters with a chance over 100000 (Bone Mage 1000000 on the red crystal fragment, Ink Blob 120000:
+  always dropped, harmless); the base example file `#example.lua` (not loaded) has a bag with items. No monster of the base or of
+  the repository has a bag with items inside or a loot bag as an item.
+* **Pool (fixed):** `bounty_pool.lua` listed `Demon` twice, level 137 (`demon.xml`) and level 8: the base file `demon_(goblin).xml`,
+  registered in monsters.xml as "Demon (Goblin)" but named "Demon" inside. Every consumer looks the pool name up, and the startup rows
+  are built per pool line, so the one Demon type got the class loot and jewelry rows of both levels (221 class rows, 0.45 gear a
+  kill, level 0-20 bases among them). `tools/gen_bounty_pool.py` now leaves out a type whose shown name belongs to another
+  registered type (reason "shows the name of the type ..."; on the installed copy only that Demon line goes, Horse1 / Horse3 and
+  Hollowspire Warden were out already), and the pool line is gone: the Demon has 187 class rows (0.23 gear a kill) and 25 jewelry
+  rows (38); no other monster's rows change. Tests: `tools/gen_bounty_pool_test.py`, `tests/bounty_pool_names_test.lua` (no name
+  twice in the pool).
+  Open (owner): the 34 "Demon (Goblin)" spawns of the map still show the name Demon, and `MonsterType:name()` is "Demon", so every
+  system keyed on the type name (pace, loot by level, bounty, bestiary) takes them for the level 137 Demon, before this fix as
+  after it: 50 health x0.095 = about 5, experience 25 x0.10 = 2.5, loot x0.106, notable x0.24 (at level 8 it would be 50, 19.5, 1,
+  1). A rename of the base file (`base_monster_names.csv`) or its removal from the spawns is the choice.
+
+Loot bags (owner 2026-12-18, pt-BR: "alguns monstros estão dropando bags de loot vazias, e outros com loot. é pra eles não droparem
+bag nenhuma"). No loot table holds a bag: the bag the player sees is the corpse itself. Since O435 every monster corpse is the
+"sack of loot" 6068 (corpse_config.lua, engine src-patch 0089). An engine without 0089 leaves the bag only for the monsters whose
+own corpse is a bag (229 of our files name 6068, 357 base Lua monsters 26691) and bodies for the rest: some monsters with bags,
+some without. An empty bag is a kill the autoloot emptied (it lasts emptySeconds 5, 
+ecroEmptySeconds 20 for the Necromancer
+line); a bag with items is the lean chain's fallback (O869: what the loot filter shows and does not autoloot or explode, the items
+over the explosion caps, kills inside instances). No bag at all reverses O435, O669 and O869 and waits for the owner's choice.
+	ools/monster_loot_bags_test.py (CI) keeps every monster file of the repository free of bags in its loot.
 ## Loot bag instead of corpses
 
 Owner 2026-11-08 (pt-BR): "remover os corpos de criaturas mortos do jogo e deixar so aquela bagzinha, sabe? A que ja tem em alguns dos
