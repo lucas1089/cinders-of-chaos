@@ -45599,7 +45599,10 @@ startup (Bestiary section, "Renamed monsters"). A server that installed the camp
   | 70 Mystic | 75.0 | 79.8 | 189 s | 109 s |
   | 70 Illusionist | 73.7 | 77.9 | 189 s | 109 s |
 
-  The margin is short (10% mana live). Options for the owner: keep Grael (the code), or a small cut for more margin. The other act bosses,
+  The margin is short (10% mana live). The calibration is one run of one class, and the bot rose from level 70 to 85 during the fight,
+  so `killScale` partly measures a stronger character at the end: the level 65 rows are optimistic, and the level 65 Illusionist (3 mana
+  a second to spare) is within the noise of one sample; a live run with an Illusionist entering at 65 confirms it. Options for the owner:
+  keep Grael (the code), or a small cut for more margin, its value from this calibrated model. The other act bosses,
   each at two levels about 36-60% into its zone with the best mana potion of that level, are report rows (`report = true`, never a
   failure, no live run, so not calibrated): uncalibrated they are all over the same budget, which says nothing until a live run gives
   their factors. Tests `tools/campaign_boss_model_test.py` (the calibration reproduces AC7, the committed Grael sustains, a Grael x1.35
