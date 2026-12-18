@@ -43705,11 +43705,18 @@ talath pode ser maior". Options were shown in a video (V5b); the owner's picks:
 | Leaf Golem | 567 | 3472 (purchased, pair 71) | 3746 | our PixelLab bark and leaf golem |
 | White Lion | 1041 | 3414 (donor, pair 70) | 1041 | the stock look |
 | Hellhound | 3183 | 3441 (purchased, pair 71) | 3280 | a stock look |
+| Wyrm | 3332 | 3453 (purchased, pair 71) | 3348 | a stock look: a winged drake (O768b) |
+| Rustheap Golem | 603 | 3460 (purchased, pair 71) | 3119 | a stock look: an armoured golem (O768b) |
+
+O768b, owner 2026-12-18 (pt-BR): "as sprites dos wyrms estão péssimas, mude pra outra", and for the Rustheap Golem "essa
+também". The candidates were free looks of pair 121: worn by no monster file of an installed server, no hunt row and no player.
+They were compared with the look of today and the neighbours of each hunt (Elder Wyrm 3263, Sludgebrass Golem 600). Both stock
+looks have no idle group and walk in place while they stand (`game_bossanimate`, O534).
 
 - **Art.** Outfits 3744-3746 of client pair 86 (`client/tools/sprites/gen_relook_monsters.py`, client/MANIFEST.md
   "Monster looks that match the name (O768)"): PixelLab drawings from our words only, 3x3, idle 4, walk 8.
 - **Map.** `data/monster/monster_relook_looks.csv` (monster, look, new_look; written by `gen_relook_monsters.py looks`): the old
-  look is the committed bounty pool's (all five are base server monsters); White Lion's old and new look are both 1041 (it leaves
+  look is the committed bounty pool's (all seven are base server monsters); White Lion's old and new look are both 1041 (it leaves
   the donor look 3414). Werelioness (3446) and Wilting Leaf Golem (3473) keep theirs.
 - **Step `monsterrelooklooks`** (`tools/install_monster_relook_looks.py`, right after `monsterdrivelooks`: the last look step,
   since a step after it would meet a look it does not know). Guard `client_pair.PAIR_RELOOK_MONSTERS` = 86: below it a

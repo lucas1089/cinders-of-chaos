@@ -112,7 +112,8 @@ PAIR_DISSOLVE_TAIL = 85   # pair 84 with the 3-phase Bayer dissolve tail cut fro
 
 PAIR_RELOOK_MONSTERS = 86   # five hunt monsters that read wrong for their names (O768, owner 2026-11-25): outfits 3744-3746 (Banshee, Werelion,
                     # Leaf Golem; our own PixelLab drawings, client/tools/sprites/gen_relook_monsters.py build on pair 85) and two stock looks
-                    # (White Lion 1041, Hellhound 3280); data/monster/monster_relook_looks.csv, install step `monsterrelooklooks`.
+                    # (White Lion 1041, Hellhound 3280); O768b (owner 2026-12-18) adds two stock looks (Wyrm 3348, Rustheap Golem
+                    # 3119); data/monster/monster_relook_looks.csv, install step `monsterrelooklooks`.
 
 PAIR_STIPPLE = 88   # pair 87 with the stipple inside the pack effects redrawn solid (O769, owner 2026-11-26 "3 redesenha";
                     # client/tools/sprites/fix_stipple.py build): holes on the Bayer or checker grid filled from their sides, the dim

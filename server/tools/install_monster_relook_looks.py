@@ -8,7 +8,8 @@ Owner 2026-11-25: "banshee, white lion, hellhound, werelion, leaf golem ficaram 
 Banshee, Werelion and Leaf Golem wear the outfits 3744-3746 of client pair 86 (our own PixelLab drawings from words,
 client/tools/sprites/gen_relook_monsters.py), White Lion the stock look 1041 and Hellhound the stock look 3280 (looks of every pair).
 server/data/monster/monster_relook_looks.csv names, for each, its old look (the one the committed bounty pool gives a base server monster)
-and its new look; White Lion's old look is 1041 too (the donor look 3414 of pair 70 it wears today goes). The step knows a monster that
+and its new look. O768b (owner 2026-12-18 "as sprites dos wyrms estão péssimas, mude pra outra"): Wyrm on the stock look 3348 and
+Rustheap Golem on 3119, both on purchased looks of pair 71 today (3453, 3460). White Lion's old look is 1041 too (the donor look 3414 of pair 70 it wears today goes). The step knows a monster that
 wears the look an earlier pair's step gave it (a row of monster_recolour_looks.csv, monster_donor_looks.csv, monster_wst_looks.csv,
 monster_creature_looks.csv, monster_o619_looks.csv, monster_pixellab_looks.csv or monster_drive_looks.csv): the new look replaces it.
 Banshee and White Lion wear donor looks today (3408, 3414), Hellhound, Werelion and Leaf Golem purchased ones (3441, 3444, 3472).
