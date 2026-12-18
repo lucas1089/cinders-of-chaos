@@ -22,6 +22,9 @@ function K.validate(cfg)
 			out[#out + 1] = "patterns " .. i .. ": needs a (%d+) capture"
 		end
 	end
+	if cfg.keepPlayingPatterns ~= nil and type(cfg.keepPlayingPatterns) ~= "table" then
+		out[#out + 1] = "keepPlayingPatterns: a list"
+	end
 	if type(cfg.lockSeconds) ~= "number" or cfg.lockSeconds < 0 or cfg.lockSeconds > 60 then
 		out[#out + 1] = "lockSeconds: 0-60"
 	end
@@ -44,6 +47,23 @@ function K.minutesOf(cfg, text)
 		end
 	end
 	return nil
+end
+
+-- true when a save warning keeps the server open (the hourly autosave, or a daily save with `closes` false): such a
+-- save gets no countdown and never holds a character. `closes` nil = unknown, taken as closing (the old behaviour).
+function K.keepsPlaying(cfg, text, closes)
+	if closes == false then
+		return true
+	end
+	if type(text) ~= "string" then
+		return false
+	end
+	for _, p in ipairs(cfg.keepPlayingPatterns or {}) do
+		if text:find(p) then
+			return true
+		end
+	end
+	return false
 end
 
 -- the countdown after a warning of `seconds` at `now`: {saveAt, lockAt, releaseAt, kind}
@@ -72,6 +92,28 @@ function K.phase(cd, now)
 		return "lock"
 	end
 	return "count"
+end
+
+-- true while a character the lock holds takes no damage (owner 2026-12-18: held still in a hunt it was hit for 25 s and
+-- could die): `locked` is its entry in the lock table, `cd` the countdown. Read at every hit from the live state, so it
+-- ends with the release, the logout or the countdown's own end (phase "over" at releaseAt), never later.
+function K.immune(locked, cd, now)
+	return locked ~= nil and K.phase(cd, now) == "lock"
+end
+
+-- a hit's values (onHealthChange / onManaChange): every part but healing is 0 while `immune`, unchanged otherwise.
+-- `immune` is true for a held target and for a hit from a held attacker (or its summon) on a player: nobody deals
+-- free damage to a player while the lock makes them immune
+function K.shield(immune, primary, primaryType, secondary, secondaryType, healingType)
+	if immune then
+		if primaryType ~= healingType then
+			primary = 0
+		end
+		if secondaryType ~= healingType then
+			secondary = 0
+		end
+	end
+	return primary, primaryType, secondary, secondaryType
 end
 
 -- the speed change that holds a character of `speed` still, and the one that gives it back

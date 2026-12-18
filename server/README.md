@@ -47229,12 +47229,31 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
 - **Sources.** `Game.broadcastMessage` is wrapped once: the text goes out as before, then a save warning ("Server is
   saving game in N minute(s)", config `patterns`) starts the countdown. The stop file (`stop_request.lua`) calls
   `ChaosServerSave.announce(grace, "stop")`. That covers the daily save, the daily restart of `serverSaveShutdown`
-  and the automatic update at the save (O767, `chaos_update.sh --at-save`). A stop with `--now`
+  and the automatic update at the save (O767, `chaos_update.sh --at-save`). A save that keeps the server open gets no
+  countdown and holds nobody: the hourly autosave (`save.lua`, "you can continue playing", config`n  `keepPlayingPatterns`) and a daily save while `serverSaveShutdown` and `serverSaveClose` are both false. Before this,
+  a live autosave held every character for 40 s in combat behind the overlay. A stop with `--now`
   (`systemctl stop`) sends no warning and has no countdown.
 - **Opcode 175, pushed to every online player.** `save {in, lock, kind}` at every warning and at a login during a
-  countdown. `locked {s}` when the walk lock starts, `lockSeconds` (10) before the save: every online character gets
-  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (30) after the save time:
+  countdown. `locked {s}` when the walk lock starts, `lockSeconds` (4) before the save: every online character gets
+  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (5) after the save time:
   the same speed is given back. A logout during the lock forgets that character; a login during it is held too.
+  Owner 2026-12-18: the old 10 + 15 s held a character still in a hunt for about 25 s under attack (seen on a
+  disposable server with `serverSaveShutdown = true`, as `prod_config.py` sets), so the hold is now 4 + 5 s.
+- **No damage while held.** Events `ChaosServerSaveShield` (healthchange) and `ChaosServerSaveShieldMana`
+  (manachange), on every player at login and at the lock: every hit but healing is 0 while `ChaosServerSaveCore.immune`
+  holds, read at each hit from the character's lock entry and the countdown phase. It ends with the release, the logout
+  or the release time itself (phase over), so a lost release timer leaves nobody immune.
+- **A held character deals no damage to players either.** A hit whose attacker, or whose summon's master, is held is
+  0 (`ChaosServerSave.attackerImmune`), so PvP is covered both ways. A monster has no shield event: a held character can
+  still hurt monsters for the few seconds of the lock. No pacify condition: the engine only reads `CONDITION_PACIFIED`
+  with sub id 0, and a sub id 0 one would merge with the monk stun and the stairs delay. The lock re-registers both
+  shield events so they run last, after every other healthchange and manachange event.
+- **Audit (2026-12-18), damage added after the shield or past it.** `supports.lua` brands hits on monsters only.
+  `ORIGIN_NONE` hits (berserker, thief, monk, weapon families, pace, guild boss, uber) come from a player's own hit on a
+  monster and land on monsters. `rarity_elements.lua` `dealExtra` can hit a player, so it checks
+  `ChaosServerSave.isImmune` and `attackerImmune` itself. Rift,
+  wandering paths, waystone mods, monster tier reflect and blood oath costs use the default `ORIGIN_SPELL`, so the
+  shield sees them. The descent shrine cost (`addHealth`) is only taken when the player uses the shrine.
 - **Tests:** `tests/server_save_test.lua`, `tests/stop_request_test.lua`; client `game_savewatch/savewatchlogic_test.lua`.
   Not run against a live save.
 
