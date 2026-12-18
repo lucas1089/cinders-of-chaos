@@ -124,11 +124,14 @@ function MS.beforeMove(player, item, toPosition)
 end
 
 -- /reload scripts runs depot.lua again first (data/scripts loads in path order), and it puts its plain hook back: wrap
--- whatever hook is there unless it is already this wrapper (testers.lua, loaded after, wraps this one the same way)
+-- whatever hook is there unless it is already this wrapper (testers.lua, loaded after, wraps this one the same way).
+-- Each wrapper calls the hook it wrapped (a local), never MS.rawDepotMove of a later run: a reload where depot.lua does
+-- not put its hook back then doubles the chain, not loops
 if ChaosDepot and ChaosDepot.onMoveItem and ChaosDepot.onMoveItem ~= MS.depotMove then
-	MS.rawDepotMove = ChaosDepot.onMoveItem
+	local raw = ChaosDepot.onMoveItem
+	MS.rawDepotMove = raw
 	MS.depotMove = function(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
-		local ret = MS.rawDepotMove(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
+		local ret = raw(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
 		if ret == nil or ret == (RETURNVALUE_NOERROR or 0) then
 			local ok, err = pcall(MS.beforeMove, player, item, toPosition)
 			if not ok then
