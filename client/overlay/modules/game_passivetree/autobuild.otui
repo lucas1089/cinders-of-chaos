@@ -13,6 +13,8 @@ UIWidget
     anchors.right: parent.right
     menu-height: 200
     menu-scroll: true
+    menu-scroll-step: 24
+    mouse-scroll: false
 
   ChaosKitSeparator
     id: sep

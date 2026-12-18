@@ -210,16 +210,25 @@ StorePayContent < UIWidget
       max-length: 16
       !tooltip: tr('A creator you support gets a share of the coins of your donations, at no cost to you.')
 
-    UIWidget
+    ScrollablePanel
       id: packList
       anchors.top: creatorCode.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
       margin-top: 12
-      phantom: true
+      padding-right: 14
+      vertical-scrollbar: packListScrollBar
       layout:
         type: verticalBox
+
+    ChaosKitScrollBar
+      id: packListScrollBar
+      anchors.top: packList.top
+      anchors.right: packList.right
+      anchors.bottom: packList.bottom
+      step: 48
+      pixels-scroll: true
 
   // ---------------------------------------------------------------- page 2: the donation (right)
   UIWidget
