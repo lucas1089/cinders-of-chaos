@@ -60,6 +60,7 @@ dofile("data/scripts/chaos/mail_save.lua")
 Chaos.saveCharacter = function(p) saved[#saved + 1] = p:getName() return true end
 local MS = ChaosMailSave
 eq(type(MS.rawDepotMove), "function", "the depot move hook is chained")
+eq(rawget(_G, "EventCallback"), nil, "no onItemMoved callback: the engine skips it for an offline receiver (item removed)")
 
 local sender = player(268435457, 1, "Ash")
 local mailbox, plain, bag = {x = 10, y = 10, z = 7}, {x = 20, y = 20, z = 7}, {x = 0xFFFF, y = 64, z = 0}

@@ -2,7 +2,9 @@
 -- dropped on a mailbox from Mailbox::sendItem, inside the move: to an online receiver it goes into that player's inbox
 -- in memory; to an offline one the engine loads the receiver, moves it into the inbox and saves the receiver at once.
 -- The sender is not saved, so a crash before the sender's next save brought the sender back with the parcel while the
--- offline receiver's row kept it too: the parcel and everything in it twice.
+-- offline receiver's row kept it too: the parcel and everything in it twice. EventCallback onItemMoved cannot catch it:
+-- the engine calls it only when the moved item is not removed (game.cpp internalMoveItem, about line 1268), and the
+-- offline receiver's temporary player takes the item's parent with it, so the move that doubles never reaches it.
 -- Here, BEFORE the move (the depot move hook of Player:onMoveItem, chained as testers.lua does; it never refuses), a mail
 -- item going onto a mailbox schedules a save of the sender and of an online receiver for the next dispatcher tick, after
 -- the move. Nothing reads the item after the move: delivered to an offline receiver, the engine frees it with that
