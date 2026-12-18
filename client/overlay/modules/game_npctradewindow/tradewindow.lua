@@ -419,8 +419,10 @@ local function startSale(rows)
 end
 
 -- ---------------------------------------------------------------- the ignore list
+-- the character's folder of base patch 0260 (name and server), the file game_npctrade reads too
 local function ignoreFile()
   if LoadedPlayer and LoadedPlayer.isLoaded and LoadedPlayer:isLoaded() then
+    if LoadedPlayer.getDataDir then return LoadedPlayer:getDataDir() .. '/sellAllWhitelist.json' end
     return '/characterdata/' .. LoadedPlayer:getId() .. '/sellAllWhitelist.json'
   end
   return nil
