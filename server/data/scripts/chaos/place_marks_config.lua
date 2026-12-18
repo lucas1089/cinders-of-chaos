@@ -24,7 +24,9 @@ return {
 		["Loot Buyer"] = "shop", ["Material Broker"] = "shop", ["Veyra the Apothecary"] = "shop",
 		["Wandering Merchant"] = "shop", ["Osric the Chandler"] = "shop", ["Iselde Varrow"] = "shop",
 		["Widow Hessa"] = "shop", ["Mordecai Ashwager"] = "shop",
-		["Cantor Velith"] = "shop", ["Elder Bramwyn"] = "shop", ["Forgemaster Brannoc"] = "shop", ["Warden Ysolde"] = "shop",
+		["Cantor Velith"] = "shop", ["Elder Bramwyn"] = "shop", ["Forgemaster Brannoc"] = "shop",
+		-- Ysolde is a quartermaster too, but she gives the main quest and the acts' Oath in every campaign city: the scroll
+		["Warden Ysolde"] = "quest",
 		["Archivist Odrenna"] = "quest", ["Ascendant Oracle"] = "quest", ["Keeper of Trials"] = "quest",
 		["Keeper of the Pinnacle"] = "quest", ["Archivist Maelis"] = "quest",
 		["Cassian Auric"] = "bank",

@@ -344,6 +344,42 @@ eq(move(tester, mail(2160, ""), 1, nil, mailbox), RETURNVALUE_NOERROR, "other it
 eq(moved, 3, "the depot check runs after")
 dofile("data/scripts/chaos/testers.lua")
 check(ChaosDepot.onMoveItem == move, "the move wrapper is installed once")
+-- /reload scripts runs depot.lua again, which puts a new plain hook back, then testers.lua: the refusal wraps the new hook,
+-- reload after reload, and the old hook is no longer called
+for round = 1, 2 do
+	local base = 0
+	ChaosDepot.onMoveItem = function() base = base + 1; return RETURNVALUE_NOERROR end
+	dofile("data/scripts/chaos/testers.lua")
+	local reloaded = ChaosDepot.onMoveItem
+	check(reloaded ~= move, "reload " .. round .. ": a new wrapper")
+	eq(reloaded(sender, mail(2595, "Tester Abc"), 1, nil, mailbox), RETURNVALUE_NOTPOSSIBLE,
+		"reload " .. round .. ": a parcel to a tester still stays")
+	eq(reloaded(tester, mail(2597, "Ana"), 1, nil, mailbox), RETURNVALUE_NOTPOSSIBLE,
+		"reload " .. round .. ": a tester still sends no letter")
+	eq(reloaded(sender, mail(2595, "Ana"), 1, nil, mailbox), RETURNVALUE_NOERROR, "reload " .. round .. ": a parcel to a player goes")
+	eq(base, 1, "reload " .. round .. ": the new depot hook runs once")
+	eq(moved, 3, "reload " .. round .. ": the old depot hook never again")
+	dofile("data/scripts/chaos/testers.lua")
+	check(ChaosDepot.onMoveItem == reloaded, "reload " .. round .. ": a second run of testers.lua alone wraps nothing more")
+	move = reloaded
+end
+-- a reload where depot.lua does not put its hook back (it failed to load): mail_save.lua wraps this wrapper, then
+-- testers.lua wraps mail_save's. The chain is longer, never a loop: the old wrapper calls the hook it wrapped
+do
+	local base, outer = 0, 0
+	ChaosDepot.onMoveItem = function() base = base + 1; return RETURNVALUE_NOERROR end
+	dofile("data/scripts/chaos/testers.lua")
+	local first = ChaosDepot.onMoveItem
+	ChaosDepot.onMoveItem = function(...) outer = outer + 1; return first(...) end -- mail_save.lua's wrapper
+	dofile("data/scripts/chaos/testers.lua")
+	local ok, ret = pcall(ChaosDepot.onMoveItem, sender, mail(2595, "Ana"), 1, nil, mailbox)
+	check(ok, "no depot hook from the reload: a move ends (" .. tostring(ret) .. ")")
+	eq(ret, RETURNVALUE_NOERROR, "no depot hook from the reload: the parcel goes")
+	eq(outer, 1, "the wrapper between runs once")
+	eq(base, 1, "the depot hook runs once")
+	eq(ChaosDepot.onMoveItem(sender, mail(2595, "Tester Abc"), 1, nil, mailbox), RETURNVALUE_NOTPOSSIBLE,
+		"no depot hook from the reload: a parcel to a tester still stays")
+end
 
 -- ------------------------------------------------------------------ closed test mode (O582), the rules
 check(K.parseClosed("on") and K.parseClosed(" ON \n") and K.parseClosed("On"), "the word on, any case, trimmed")

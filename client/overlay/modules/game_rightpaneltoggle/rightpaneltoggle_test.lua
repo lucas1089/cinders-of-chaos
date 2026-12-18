@@ -382,6 +382,34 @@ do
   g_ui.getRootWidget = nil
   mapPanel.y, mapPanel.height = 0, 720
 end
+-- the screen shrinks and grows again (the review of #746): dragged to 392 px at 1490 x 714, the minimap fits 800 x 600 at
+-- 356 x 328 and is 392 px again back at 1490 x 714. place() kept only the size the small screen allowed, so the dragged
+-- size was lost until the next drag
+mapPanel.width, mapPanel.height = 1490, 714
+runEvents()
+border.x = minimap.x
+border.pressed = true
+border:onMouseMove({ x = border.x + 2 - (392 - minimap.width), y = 100 })
+border.pressed = false
+local dragged = { width = minimap.width, height = minimap.height }
+eq(dragged.width, 392, 'dragged to 392 px at 1490 x 714')
+eq(dragged.height, 333, 'the height in proportion: 392 x 333, taller than 800 x 600 allows')
+mapPanel.width, mapPanel.height = 792, 597 -- the map of the 800 x 600 screen
+runEvents()
+eq(minimap.width, 356, '800 x 600: as wide as the screen allows')
+eq(minimap.height, 328, '800 x 600: as tall as the screen allows')
+eq(settings[C.NODE].floatSize.width, 392, 'the small screen leaves the saved size alone')
+mapPanel.width, mapPanel.height = 1490, 714
+runEvents()
+eq(minimap.width, dragged.width, 'back at 1490 x 714: the dragged width again')
+eq(minimap.height, dragged.height, 'back at 1490 x 714: the dragged height again')
+eq(minimap.x, 1490 - dragged.width - 6, 'at the map\'s right edge')
+mapPanel.width, mapPanel.height = 792, 597
+runEvents()
+mapPanel.width, mapPanel.height = 1490, 714
+runEvents()
+eq(minimap.width, dragged.width, 'a second round trip keeps it too')
+mapPanel.width, mapPanel.height = 1102, 720
 minimap:setSize({ width = C.FLOAT_DEFAULT.width, height = C.FLOAT_DEFAULT.height })
 runEvents()
 eq(minimap.y, 6, 'back at the top')

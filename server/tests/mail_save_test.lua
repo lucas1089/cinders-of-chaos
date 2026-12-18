@@ -119,4 +119,49 @@ eq(MS.beforeMove(sender, nil, mailbox), false, "no item")
 freed = false
 eq(MS.receiverOf(item(2595, nil, {label("\n")})), nil, "an empty label names nobody")
 
+-- /reload scripts: depot.lua runs again and puts a new plain hook back, then mail_save.lua: the save wraps the new hook,
+-- reload after reload, the old hook is no longer called, and a second run of mail_save.lua alone wraps nothing more
+local hook, calls = ChaosDepot.onMoveItem, {}
+for round = 1, 2 do
+	calls[round] = 0
+	ChaosDepot.onMoveItem = function() calls[round] = calls[round] + 1 return depotRet end
+	dofile("data/scripts/chaos/mail_save.lua")
+	Chaos.saveCharacter = function(p) saved[#saved + 1] = p:getName() return true end
+	local reloaded = ChaosDepot.onMoveItem
+	local before = calls[round - 1]
+	eq(reloaded ~= hook, true, "reload " .. round .. ": a new wrapper")
+	tick(2000)
+	eq(send(parcel("Ember"), mailbox), "Ash,Ember", "reload " .. round .. ": a parcel still saves the sender and the receiver")
+	eq(calls[round], 1, "reload " .. round .. ": the new depot hook runs once")
+	eq(calls[round - 1], before, "reload " .. round .. ": the old depot hook never again")
+	depotRet = RETURNVALUE_NOTPOSSIBLE
+	eq(send(parcel("Ember"), mailbox), "", "reload " .. round .. ": a refusal of the new hook still schedules nothing")
+	depotRet = RETURNVALUE_NOERROR
+	dofile("data/scripts/chaos/mail_save.lua")
+	eq(ChaosDepot.onMoveItem, reloaded, "reload " .. round .. ": a second run of mail_save.lua alone wraps nothing more")
+	hook = reloaded
+end
+-- a reload where depot.lua does not put its hook back (it failed to load): testers.lua's wrapper stands over this one,
+-- then mail_save.lua wraps it. The chain is longer, never a loop: the old wrapper calls the hook it wrapped
+do
+	local base, outer = 0, 0
+	ChaosDepot.onMoveItem = function() base = base + 1 return depotRet end
+	dofile("data/scripts/chaos/mail_save.lua")
+	local first = ChaosDepot.onMoveItem
+	ChaosDepot.onMoveItem = function(...) outer = outer + 1 return first(...) end -- testers.lua's wrapper
+	dofile("data/scripts/chaos/mail_save.lua")
+	Chaos.saveCharacter = function(p) saved[#saved + 1] = p:getName() return true end
+	tick(2000)
+	saved, freed = {}, false
+	local ok, ret = pcall(ChaosDepot.onMoveItem, sender, parcel("Ember"), 1, {x = 0xFFFF, y = 3, z = 0}, mailbox)
+	freed = true
+	eq(ok, true, "no depot hook from the reload: a move ends (" .. tostring(ret) .. ")")
+	eq(ret, RETURNVALUE_NOERROR, "no depot hook from the reload: the depot's answer")
+	eq(outer, 1, "the wrapper between runs once")
+	eq(base, 1, "the depot hook runs once")
+	tick(0)
+	eq(table.concat(saved, ","), "Ash,Ember", "the doubled chain still saves once (the second request joins the first)")
+	eq(#events, 0, "nothing else waits")
+end
+
 print(string.format("mail_save_test: %d checks OK", checks))

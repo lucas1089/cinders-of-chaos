@@ -1315,6 +1315,8 @@ Deploy: script reload is enough (`/reload scripts`), no restart, no SQL, no clie
   save never reads the item, which the engine frees with an offline receiver. At most one save per sender every 2 s, a
   request inside the gap joins the save at its end (test `tests/mail_save_test.lua`). Not `onItemMoved`: the engine skips
   it for a removed item (game.cpp `internalMoveItem`), and mail to an offline receiver leaves the item removed.
+  `/reload scripts` runs `depot.lua` again first, which puts the plain hook back; `mail_save.lua` then wraps the new
+  hook, so the save survives a reload.
 - **Staff talkactions.** `Chaos.staffCommand(player, words, param, economy)`: `/coins`, `/charm give` and `/pact` (all but
   `info`) need group 5 (`Chaos.economyMinGroup`), `/market` and `/orbx` staff access; every staff use goes to `ChaosAdmin.log`.
   Staff never give value (docs/GM_HANDBOOK.md section 2, decided): `/rift key|omen|fragments`, `/ascended sigil|relic|shards`,
@@ -10609,7 +10611,9 @@ Never, on or off:
 - Antibot, bot review and the bot detection events (`botdet.lua`, O722) skip testers: they are bots by design.
 - Players cannot take a name with the word "Tester": game `staffWords`, website `chaos_character_name_tester`.
 - No mail. A tester's parcel or letter is refused at the mailbox. So is one to a "Tester Xxx" name.
-  `testers.lua` wraps `ChaosDepot.onMoveItem`, the move hook of `patch_base_depot.py`.
+  `testers.lua` wraps `ChaosDepot.onMoveItem`, the move hook of `patch_base_depot.py`. `/reload scripts` runs
+  `depot.lua` again first, which puts the plain hook back; `testers.lua` then wraps the new hook, so the refusal
+  survives a reload.
 
 ### The bots (`tools/testers.py`, `tools/tester_core.py`)
 
@@ -47216,6 +47220,8 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
     `ChaosHuntTeleports.placeLabels` (hunt teleports, ways back, hall floor and quest labels; `hunt_teleports_core.lua`
     `H.placeLabels`), `ChaosCityPortals.placeLabels` (pt-BR through `ChaosI18n`) and `ChaosTileLabels.list`.
   - `n`: NPC kinds by name. `w`: words of a name, a whole word (captain, ferryman, banker, merchant, smith ...).
+    Warden Ysolde is `quest` (the scroll): she gives the main quest and the acts' Oath. The other three faction
+    quartermasters stay `shop`.
   - `o`: object kinds by client id (`ItemType(id):getClientId()`). Depot lockers come from `depot_config.lua`
     `lockerIds`, mailboxes from `season_config.lua` `isolation.mailboxIds`, plus the config's own `objects`.
   - `p`: fixed points `[x, y, z, kind]`: the roulettes and the forge found on the map (below), the config `points`
