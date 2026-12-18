@@ -70,6 +70,8 @@ def validate_policy(data):
             raise PolicyError('policy: %s needs a one-line reason' % name)
         if e.get('owner_decision') not in (None, True, False):
             raise PolicyError('policy: %s owner_decision must be true or false' % name)
+        if e.get('refill_bought') and (e['action'] != 'wipe' or name != 'chaos_shop_coins'):
+            raise PolicyError('policy: refill_bought only on the wipe of chaos_shop_coins')
         if e.get('keep_ids') and e['action'] != 'wipe':
             raise PolicyError('policy: %s keep_ids only on a wipe table' % name)
         if e['action'] == 'partial':
@@ -259,6 +261,9 @@ def measure_items(policy, present, columns):
     """[(label, 'FROM ... [WHERE ...]')]: t:T rows, hit:T rows a partial rule still has to change, del:T rows a delete
     rule matches, set:T:K 1 when a set row already has its value"""
     items = [('t:' + n, 'FROM `%s`' % n) for n in sorted(present)]
+    if 'chaos_shop_coins' in present and (policy.get('chaos_shop_coins') or {}).get('refill_bought'):
+        items.append(('coinbad', 'FROM `chaos_shop_coins` WHERE NOT (`coins` = `bought` AND `coins` > 0 AND `bucket_init` = 1 '
+                      'AND `pass` = 0 AND `rolled_season` = 0)'))
     for name in sorted(policy):
         e = policy[name]
         if e['action'] != 'partial' or name not in present:
@@ -275,6 +280,28 @@ def measure_items(policy, present, columns):
     return items
 
 
+def refill_sql(info):
+    """owner 2026-12-17 "As moedas voltam para a conta": after the wipe each account gets back, as bought coins, what it paid
+    in coins net: the credited chaos_coin_orders (coins + bonus + first_bonus), less the reversal_coins of
+    chaos_coin_payments (refunds and chargebacks), plus coins given to it out of a paid order (chaos_coin_gifts with an
+    order_id, less what was clawed back) and less what it gave that way. The same sum as chaos_zz_coin_buckets.sql. Only
+    accounts that still exist and have more than 0. '' when the database has no order table."""
+    t = info['tables']
+    if 'chaos_coin_orders' not in t or 'chaos_shop_coins' not in t:
+        return ''
+    parts = ["SELECT o.`account_id` AS a, (o.`coins` + o.`bonus` + o.`first_bonus`) AS n FROM `chaos_coin_orders` o "
+             "WHERE o.`status` = 'credited'"]
+    if 'chaos_coin_payments' in t:
+        parts.append("SELECT o.`account_id`, -p.`reversal_coins` FROM `chaos_coin_payments` p JOIN `chaos_coin_orders` o "
+                     "ON o.`id` = p.`order_id`")
+    if 'chaos_coin_gifts' in t:
+        parts.append("SELECT g.`to_account`, g.`amount` - g.`clawed` FROM `chaos_coin_gifts` g WHERE g.`order_id` > 0")
+        parts.append("SELECT g.`from_account`, g.`clawed` - g.`amount` FROM `chaos_coin_gifts` g WHERE g.`order_id` > 0")
+    return ("INSERT INTO `chaos_shop_coins` (`account_id`, `coins`, `bought`, `rolled_season`, `bucket_init`, `pass`) "
+            "SELECT x.a, SUM(x.n), SUM(x.n), 0, 1, 0 FROM (%s) x JOIN `accounts` acc ON acc.`id` = x.a "
+            "GROUP BY x.a HAVING SUM(x.n) > 0;" % ' UNION ALL '.join(parts))
+
+
 def measure_sql(items):
     return ' UNION ALL '.join("SELECT '%s', COUNT(*) %s" % (label, frm) for label, frm in items)
 
@@ -289,6 +316,8 @@ def wipe_script(policy, info):
             continue
         if e['action'] == 'wipe':
             lines.append('DELETE FROM `%s`;' % name)
+            if e.get('refill_bought') and refill_sql(info):
+                lines.append(refill_sql(info))
         elif e['action'] == 'partial':
             cols = partial_columns(e, info['columns'].get(name, ()))
             if cols:
@@ -518,11 +547,18 @@ def evaluate(policy, info, baseline):
                 bad.append('%s %s -> %s' % (n, baseline[n], count(info, n)))
         add('every keep and partial table unchanged', not bad, '%d table(s) compared%s' % (
             len(keep), ('; changed: ' + ', '.join(bad)) if bad else ''))
-    wiped = [n for n in sorted(policy) if policy[n]['action'] == 'wipe' and n in info['tables']]
+    refill = (policy.get('chaos_shop_coins') or {}).get('refill_bought')
+    wiped = [n for n in sorted(policy) if policy[n]['action'] == 'wipe' and n in info['tables']
+             and not (refill and n == 'chaos_shop_coins')]
     left = ['%s %d' % (n, count(info, n)) for n in wiped if count(info, n)]
     add('every wipe table is empty', not left, '%d table(s)%s' % (len(wiped), ('; not empty: ' + ', '.join(left)) if left else ''))
     coin = count(info, 'chaos_shop_coins')
-    add('0 coins: chaos_shop_coins empty', coin in (None, 0), '%s row(s)' % coin)
+    if refill:
+        bad = info['measures'].get('coinbad', 0)
+        add('coins back: every chaos_shop_coins row is bought coins only', bad == 0,
+            '%s row(s), %d not a refill row' % (coin, bad))
+    else:
+        add('0 coins: chaos_shop_coins empty', coin in (None, 0), '%s row(s)' % coin)
     for name in sorted(policy):
         e = policy[name]
         if e['action'] != 'partial' or name not in info['tables']:

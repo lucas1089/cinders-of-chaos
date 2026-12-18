@@ -12,6 +12,7 @@ local OPCODE = 131
 
 local window
 local list
+local tab -- O1052: the waypoint tab shown ('journey' or 'reaches')
 local instWindow
 local inst
 local handlers = {}
@@ -46,9 +47,23 @@ local function render()
   if not alive(window) then return end
   local V = CampaignView
   window:setText(text(V.title(list)))
+  -- O1052: the tabs (The Journey, The Reaches); one tab alone shows no bar
+  tab = V.pickTab(list, tab)
+  local bar = window.tabBar
+  bar:destroyChildren()
+  local tabs = V.tabs(list)
+  bar:setVisible(#tabs > 1)
+  for _, t in ipairs(tabs) do
+    local b = g_ui.createWidget('CampaignTab', bar)
+    b:setText(tr(t.text))
+    b:setChecked(t.key == tab)
+    local key = t.key
+    b.onClick = function() tab = key render() end
+  end
+  window.listPanel:setMarginTop(#tabs > 1 and 34 or 0)
   local box = window.zoneList
   box:destroyChildren()
-  for _, r in ipairs(V.rows(list)) do
+  for _, r in ipairs(V.rows(list, tab)) do
     if r.kind == 'act' then
       local row = g_ui.createWidget('CampaignActRow', box)
       row:setText(r.text)
@@ -66,7 +81,7 @@ local function render()
       row.inst.onClick = function() send('inst', { z = zone }) end
     end
   end
-  local empty = V.emptyLine(list)
+  local empty = V.emptyLine(list, tab)
   window.emptyHint:setVisible(empty ~= nil)
   window.emptyHint:setText(empty and text(empty) or '')
   local skip = V.skipLine(list)

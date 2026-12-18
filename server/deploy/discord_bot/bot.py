@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import anthropic  # noqa: E402
 import discord  # noqa: E402
 from discord import app_commands  # noqa: E402
 
@@ -405,9 +406,16 @@ class BugBot(discord.Client):
             images = []
             try:
                 for i in idx:
-                    a = m.attachments[i]
-                    images.append((core.image_media_type(a.filename, a.content_type), await a.read()))
-                cls = await self.claude.classify(text, images, self.store.list('abertos'))
+                    shot = await asyncio.to_thread(core.prepare_screenshot, await m.attachments[i].read())
+                    if shot:
+                        images.append(shot)
+                try:
+                    cls = await self.claude.classify(text, images, self.store.list('abertos'))
+                except anthropic.BadRequestError as e:
+                    log.error('message %s: classify refused (%s): %s', m.id, len(images), getattr(e, 'message', ''))
+                    if not images or len(text.strip()) < 6:
+                        raise
+                    cls = await self.claude.classify(text, [], self.store.list('abertos'))  # the text alone
             except Exception as e:
                 log.error('message %s: classify failed: %s', m.id, type(e).__name__)
                 await self.warn_failure(type(e).__name__)

@@ -329,6 +329,8 @@ local function placeFrame()
   frame:setMarginLeft(placed.left - rect.x)
   frame:setMarginBottom(placed.bottom)
   setStatusMargin(L.statusMargin(placed, metrics.height))
+  local fc = rawget(_G, 'ChaosFloatChat')
+  if fc and fc.reflow then pcall(fc.reflow) end
 end
 
 -- the bottom area of the classic layout makes way: the map takes the height. What it changes is kept (savedBottom) and
@@ -590,6 +592,8 @@ function tryAdopt(tries)
     M.relayout()
     collapseBottom()
     frame:setVisible(true) -- hidden until the bar is in it: a frame without its bar is an empty box
+    local fc = rawget(_G, 'ChaosFloatChat')
+    if fc and fc.reflow then pcall(fc.reflow) end -- the bar had no rect while it was hidden
     if tickEvent then removeEvent(tickEvent) tickEvent = nil end
     tick()
     return

@@ -34,6 +34,10 @@ eq(r.x, 8, 'default x'); eq(r.y, 600 - 150 - 8, 'default y'); eq(r.width, 380, '
 local bar = { x = 100, y = 480, width = 800, height = 110 }
 r = L.defaultRect(area, bar)
 eq(r.y + r.height + L.BAR_GAP, 480, 'default place sits above the bar')
+local nearBar = { x = 344, y = 480, width = 591, height = 110 }
+r = L.defaultRect(area, nearBar)
+eq(r.y, 442, 'a bar with room beside it: the chat stays at the bottom')
+eq(r.x + r.width + L.BAR_GAP, 344, 'narrowed to end beside the bar')
 local farBar = { x = 600, y = 480, width = 300, height = 110 }
 eq(L.defaultRect(area, farBar).y, 442, 'a bar beside it changes nothing')
 -- saved place wins, clamped

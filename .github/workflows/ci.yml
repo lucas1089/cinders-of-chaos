@@ -311,6 +311,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_outfits_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_chest_looks.py check  # the quest and event chest looks of pair 122 (O1032)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_chest_looks_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_elemental_chests.py check  # the owner's five elemental chests of pair 122 and their opening strips
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_elemental_chests_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -2776,6 +2778,12 @@ jobs:
           python3 -I server/tools/area_planner_test.py
           python3 -I server/tools/area_plan_buildings_test.py   # parametric buildings (O515): prefabs, layouts, door sides, the village example, QA
           python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
+          python3 -I server/tools/area_plan_rhythm_test.py   # path rhythm (O1054): paired lights along the paths, one look, edge tiles, held plans untouched
+          python3 -I server/tools/area_plan_arena_test.py   # alcoves and the boss arena (O1054): bays of one set along the walls, a mirrored ring of lights in a cave boss room, hall pillars kept
+          python3 -I server/tools/area_plan_veins_test.py   # veins and ring plateaus (O1054): lava cracks from pool to pool, a lava pool on each plateau top, examples/ember_crowns.json audits
+          python3 -I server/tools/area_plan_ridges_test.py   # ridges and chasms (O1054): winding mountain ridges cut open, black chasm pits with a rock rim and plank bridges, examples/cinderwake_canyon.json audits
+          python3 -I server/tools/area_plan_islands_test.py   # island hunts (O1054): the zones as islands in a water or lava sea, the paths as bridges, examples/pyreholm_isles.json audits
+          python3 -I server/tools/area_plan_tones_test.py   # tone patches (O1054): big blobs of the biome's second grounds, examples/frostmere_drifts.json audits
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
@@ -3208,6 +3216,12 @@ jobs:
       - name: Tester bots act like players (the time budget of field stints and town trips, needs put aside with a growing cool-off, one greeting per pair an hour, the idle and crowd guards, the report; 2 simulated hours of the whole decide loop; O819)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_timeuse_test.py
+      - name: Tester bots know the map (regions, ways between floors, planner, blacklist, door cascade, NPC tiles, lanes, route CSV, valves, offline gate; O1053)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_nav_test.py
+      - name: Tester bots fight like good players (heal ladder, spells by resistance, target hold, lure exits, kiting, refill check, hunt score, the wiring on a fake bot; O1053)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_fight_test.py
       - name: Guided tester run (the checklist of every system, the split of 4 bots by area, pair rows, the row runner, the report; O820)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_guided_test.py
@@ -4493,6 +4507,11 @@ jobs:
       - name: The two chest looks of pair 122 sit at their ids (gen_chest_looks.py live, O1032; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_chest_looks.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The five elemental chests of pair 122 sit at their ids (gen_elemental_chests.py live; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_elemental_chests.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)

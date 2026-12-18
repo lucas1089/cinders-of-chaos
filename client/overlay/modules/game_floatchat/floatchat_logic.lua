@@ -87,7 +87,13 @@ function L.defaultRect(area, avoid, width, height)
                           x = (num(area.x) or 0) + L.MARGIN, y = math.huge }, area)
   r.y = math.max(num(area.y) or 0, (num(area.y) or 0) + (num(area.height) or 0) - r.height - L.MARGIN)
   if avoid and overlaps(r, avoid) then
-    r.y = math.max(num(area.y) or 0, avoid.y - L.BAR_GAP - r.height)
+    -- beside the bar when a narrower chat fits there (owner 2026-12-17: the chat sat under the bar), else above it
+    local room = (num(avoid.x) or 0) - L.BAR_GAP - r.x
+    if room >= L.MIN_W then
+      r.width = math.min(r.width, room)
+    else
+      r.y = math.max(num(area.y) or 0, avoid.y - L.BAR_GAP - r.height)
+    end
   end
   return r
 end

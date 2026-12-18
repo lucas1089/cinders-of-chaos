@@ -229,7 +229,7 @@
    "action": "keep",
    "reason": "coin gift ledger; links gifts to paid orders for a refund clawback",
    "owner_decision": true,
-   "owner_note": "kept as part of the payment record; coins themselves still go to 0"
+   "owner_note": "kept as part of the payment record; a gift out of a paid order moves its coins to the account that got it at the wipe"
   },
   "chaos_coin_orders": {
    "action": "keep",
@@ -825,7 +825,8 @@
   },
   "chaos_shop_coins": {
    "action": "wipe",
-   "reason": "Chaos Coin balances go to 0 (BETA.md section 9); the paid ledger tables stay"
+   "reason": "beta coin balances go; each account gets back, as bought coins, what it paid in coins net (owner 2026-12-17 \"As moedas voltam para a conta\")",
+   "refill_bought": true
   },
   "chaos_shop_gifts": {
    "action": "wipe",

@@ -5105,6 +5105,7 @@ do
 	say3("explore regions #801")
 	check(last(ex):find('"regions":[', 1, true) and last(ex):find('"key":"1:1:7"', 1, true), "explore regions: the map's places by region")
 	say3("tile 105 105 7 #802")
+	check(last(ex):find('"pos":{"x":100,"y":100,"z":7}', 1, true), "tile includes the walker position")
 	check(last(ex):find('"solid":true', 1, true) and last(ex):find('"creature":false', 1, true), "tile: a wall: " .. last(ex))
 	say3("tile 106 105 7 #803")
 	check(last(ex):find('"creature":true', 1, true) and last(ex):find('"solid":false', 1, true), "tile: a creature in the way")
@@ -5917,6 +5918,16 @@ do
 	check(resets[1] == "Tester Opa" and last(oa):find('"on":false', 1, true), "optin reset: through X.reset")
 	ChaosPvpOptIn, ChaosTestersCore, Chaos.pvpOptInConfig, Player, Condition, CONDITION_INFIGHT, CONDITIONID_DEFAULT,
 		SKULL_NONE, SKULL_WHITE, RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, CONDITIONID_COMBAT = (table.unpack or unpack)(saved, 1, 12)
+end
+
+-- O1053: foes
+do
+	local r = H.foeResists({[8] = 20, [4] = -10, [1] = 0, [99] = 5})
+	check(r.fire == 20 and r.earth == -10 and r.physical == nil and next({}) == nil, "foe resists by element name, zeros and unknown types left out")
+	local row = H.foeRow({name = "Ghoul", id = 7, hp = 50, max = 200, x = 13, y = 10, z = 7, elements = {[1024] = -15}, target = 3}, {x = 10, y = 10, z = 7}, 3)
+	check(row.hp == 25 and row.dist == 3 and row.res.holy == -15 and row.onMe == true, "a foe row: health percent, distance, resists, on me")
+	local row2 = H.foeRow({name = "Rat", id = 8, hp = 1, max = 0, x = 10, y = 9, z = 7, elements = nil, target = 9}, {x = 10, y = 10, z = 7}, 3)
+	check(row2.hp == 0 and row2.onMe == nil and next(row2.res) == nil, "a foe of no max health, not on me")
 end
 
 print = origPrint

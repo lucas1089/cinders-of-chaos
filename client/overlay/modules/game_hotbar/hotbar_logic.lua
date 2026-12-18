@@ -36,7 +36,9 @@ L.DEFAULT_COUNT = 8
 L.SCALE_MIN = 75
 L.SCALE_MAX = 125
 L.SCALE_STEP = 5
-L.DEFAULT_SCALE = 100
+L.DEFAULT_SCALE = 80   -- smaller since owner 2026-12-17: at 1280 px the chat fits beside the bar
+L.OLD_DEFAULT_SCALE = 100 -- a bar saved before SIZE_VERSION at this scale was never chosen: it takes the new default
+L.SIZE_VERSION = 2
 L.FIT_MIN_SCALE = 60   -- a window too small for the wanted bar shrinks it to this, then drops slots
 L.FIT_MIN_COUNT = 4
 L.SOCKET_SLOTS = { potion = 13, utility = 14 } -- slots of the first action bar, past the 12 that can be shown
@@ -388,14 +390,16 @@ function L.settingsFor(saved, name)
   if type(e) ~= 'table' then e = {} end
   local globes = e.globes
   if globes == 'false' or globes == 0 then globes = false end
-  return { count = L.clampCount(e.count), scale = L.clampScale(e.scale), globes = globes ~= false,
+  local scale = e.scale
+  if num(e.v) ~= L.SIZE_VERSION and (scale == nil or num(scale) == L.OLD_DEFAULT_SCALE) then scale = L.DEFAULT_SCALE end
+  return { count = L.clampCount(e.count), scale = L.clampScale(scale), globes = globes ~= false,
            x = num(e.x) and math.floor(num(e.x)) or nil, lift = math.max(0, math.floor(num(e.lift) or 0)) }
 end
 
 function L.store(saved, name, s)
   saved = type(saved) == 'table' and saved or {}
   if not name then return saved end
-  saved[name] = { count = L.clampCount(s.count), scale = L.clampScale(s.scale), globes = s.globes ~= false,
+  saved[name] = { v = L.SIZE_VERSION, count = L.clampCount(s.count), scale = L.clampScale(s.scale), globes = s.globes ~= false,
                   x = s.x and math.floor(s.x) or nil, lift = math.max(0, math.floor(num(s.lift) or 0)) }
   return saved
 end

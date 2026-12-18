@@ -53,6 +53,7 @@ DISTRICT_SIZE = 130           # a district plan's box (phase 2: 200 left wide ro
 STREET_WIDTH = 3              # streets of a large city: plaza to quarter and quarter to neighbouring quarter
 TPROOM_SIZE = [19, 11]        # the teleport room of a campaign city: room for a portal per zone copy it serves
 PLAYERS_PER_COPY = 50         # default players one copy of a zone is made for (the server's cap per copy, later)
+POST_COPIES = 3               # O1052: copies of a post-campaign act (150 players a zone at once; instances open by demand)
 COPY_GAP = 24                 # tiles between two stacked copy blocks
 ARENA_MIN = (20, 20)          # an act boss's arena: at least this many tiles each way (phase 2)
 DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under this: the zone's packs grow (phase 2;
@@ -91,6 +92,15 @@ def campaign_errors(spec):
         out.append('world.origin: a campaign world lies at x and y %d or more (instance grids and the live map lie below)'
                    % CAMPAIGN_MIN)
     seen = set()
+    # O1052: the acts of the post-campaign come after every act of the campaign
+    flat = [a for c in camp['continents'] for a in c['acts']]
+    first_post = next((i for i, a in enumerate(flat) if a.get('post')), None)
+    if first_post is not None:
+        if first_post == 0:
+            out.append('campaign: the first act is a post-campaign act')
+        late = [a['id'] for a in flat[first_post:] if not a.get('post')]
+        if late:
+            out.append('campaign: act(s) %s come after a post-campaign act' % ', '.join(late))
     for ci, cont in enumerate(camp['continents']):
         p = 'campaign.continents[%d]' % ci
         for key in [cont['id']]:
@@ -121,6 +131,8 @@ def campaign_errors(spec):
                     out.append('%s.level: the band %d-%d is upside down' % (pz, z['level'][0], z['level'][1]))
                 if z.get('waterfalls') and not z.get('plateaus'):
                     out.append('%s.waterfalls: needs plateaus' % pz)
+                if z.get('monsters') and len(set(m.lower() for m in z['monsters'])) != len(z['monsters']):
+                    out.append('%s.monsters: a monster named twice' % pz)
     return out
 
 
@@ -150,11 +162,17 @@ def act_defaults(spec):
     """{act id: (copies, spawns per player)} by the act's place in the whole campaign (owner 2026-12-11, launch with 400
     players at once on every early spawn): the prologue and act I 8 copies and a spawn block per 2 players, act II 4,
     later acts 2, the last act 1 (the endgame), a spawn block per 4 players after act I"""
-    acts = [a for c in spec['campaign']['continents'] for a in c['acts']]
+    every = [a for c in spec['campaign']['continents'] for a in c['acts']]
+    acts = [a for a in every if not a.get('post')]
     out = {}
     for i, a in enumerate(acts):
         copies = 8 if i <= 1 else 4 if i == 2 else 1 if i == len(acts) - 1 else 2
         out[a['id']] = (copies, 0.5 if i <= 1 else 0.25)
+    # O1052: an act of the post-campaign (The Reaches) is played by every character past level 400 for a long time:
+    # POST_COPIES copies, a spawn block per 4 players
+    for a in every:
+        if a.get('post'):
+            out[a['id']] = (POST_COPIES, 0.25)
     return out
 
 
@@ -1003,8 +1021,17 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             band = play_band(lo, hi)
             words = cz.get('words') or theme['words']
             ceil_ = int(STEP_CEILING * max(prev_med, 8)) if prev_med else None
-            mlist = WG.pick_monsters(band, words, zrng, k=2 if cz['size'][0] < 100 else 3, taken=taken, in_band=True,
-                                     ceiling=ceil_)
+            if cz.get('monsters'):
+                # O1052: the monsters of an old hunt by name (spec field monsters), each a monster of the pool
+                mlist = [mons[m.lower()]['name'] for m in cz['monsters'] if m.lower() in mons]
+                for m in cz['monsters']:
+                    if m.lower() not in mons:
+                        E('zone %s: no monster file for %s' % (cz['id'], m))
+                if not mlist:
+                    raise WG.WorldError('zone %s: none of its monsters has a monster file' % cz['id'])
+            else:
+                mlist = WG.pick_monsters(band, words, zrng, k=2 if cz['size'][0] < 100 else 3, taken=taken, in_band=True,
+                                         ceiling=ceil_)
             taken.update(mlist)
             lv_ = sorted((mons.get(n.lower()) or {}).get('level') or 0 for n in mlist)
             prev_med = lv_[len(lv_) // 2] if lv_ else prev_med
@@ -1061,7 +1088,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                     E('zone %s: the boss room has no walkable tile' % cz['id'])
                 bossrec = dict(name=boss, at=list(at) if at else None, missing=boss_m is None,
                                room=list(r) if r else None, spawn=boss_m is not None)
-            zr = dict(id=cz['id'], name=cz['name'], act=act['id'], act_name=act['name'], cont=cont['id'],
+            zr = dict(id=cz['id'], name=cz['name'], src=cz.get('from'), act=act['id'], act_name=act['name'], cont=cont['id'],
                       level=list(cz['level']), biome=zb, kind=kind, size=list(cz['size']), floors=plan['floors'],
                       minutes=cz.get('minutes'), box=list(box), start=list(res['arrival']), monsters=sorted(set(mlist)),
                       boss=bossrec, hub=hub['id'], entry=entry, exit=exit_,
@@ -1645,7 +1672,9 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                                    temple=list(crec['temple']), landing=list(crec['landing']), area=crec['area'],
                                    districts=crec['districts'], serves=crec['serves'], houses=crec['houses'],
                                    tp_portals=crec['tp_portals'], npcs=crec['npcs'], shops=crec.get('shops', [])))
-    waypoints = [dict(zone=z['id'], name=z['name'], act=z['act'], cont=z['cont'], at=z['start'], hub=z['hub'])
+    post_acts = {a['id'] for c in camp['continents'] for a in c['acts'] if a.get('post')}
+    waypoints = [dict(zone=z['id'], name=z['name'], act=z['act'], cont=z['cont'], at=z['start'], hub=z['hub'],
+                      **({'post': True} if z['act'] in post_acts else {}))
                  for z in zones_out]
     acts = []
     for cont in camp['continents']:
@@ -1653,7 +1682,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             zs = [z for z in zones_out if z['act'] == act['id']]
             acts.append(dict(id=act['id'], name=act['name'], cont=cont['id'], city=(act.get('city') or {}).get('id'),
                              zones=[z['id'] for z in zs], level=[min(z['level'][0] for z in zs), max(z['level'][1] for z in zs)],
-                             minutes=sum(z['minutes'] or 0 for z in zs)))
+                             minutes=sum(z['minutes'] or 0 for z in zs), **({'post': True} if act.get('post') else {})))
     npcs_out = [dict(n, city=c['id'], cont=c['cont']) for c in cities_out for n in c['npcs']]
     shops_out = [dict(sh, city=c['id'], town=c['town']) for c in cities_out for sh in c['shops']]
     walk_land = sum(len(areas[i]['res']['walk']) for i in land_set)

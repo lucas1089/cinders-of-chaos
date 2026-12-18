@@ -112,6 +112,11 @@ function X.active()
 	return cfg.enabled and X.idx ~= nil
 end
 
+-- the town of the first act's city while the campaign world runs, else nil (newplayer.lua NP.settleHome)
+function X.startTown()
+	return X.active() and K.startTown(X.idx) or nil
+end
+
 -- ---------------------------------------------------------------- player state
 local function storage(player, off)
 	return math.max(0, tonumber(player:getStorageValue(ST.base + off)) or 0)
@@ -300,7 +305,7 @@ function X.completeAct(player, act)
 	if not K.hasBit(mask, act.index - 1) then
 		player:setStorageValue(ST.base + ST.acts, K.setBit(mask, act.index - 1))
 		say(player, true, M.actDone, X.idx.actBoss[act.id] or act.name)
-		if X.questsOn() then
+		if X.questsOn() and not act.post then
 			try("reward", X.payAct, player, act)
 		end
 	end
@@ -964,6 +969,16 @@ function X.setup()
 	end
 	print(string.format("[ChaosCampaign] %s: %d acts, %d zones, %d gates, %d room portals, %d waypoint stones", tostring(idx.world),
 		#idx.acts, #idx.zones, n.gates, n.portals, n.stones))
+	-- the places of the stones and of each zone's first start, one line each: the UI tour video walks to them (tools/ci/ui_tour.sh)
+	for _, st in ipairs(X.stones) do
+		print(string.format("[ChaosCampaign] stone %s at %d,%d,%d", tostring(st.city and st.city.id), st.pos.x, st.pos.y, st.pos.z))
+	end
+	for _, zone in ipairs(idx.zones) do
+		local s = zone.copies and zone.copies[1] and zone.copies[1].start
+		if s then
+			print(string.format("[ChaosCampaign] start %s at %d,%d,%d", tostring(zone.id), s.x, s.y, s.z))
+		end
+	end
 	if #(idx.npcs or {}) > 0 or #(idx.shops or {}) > 0 then
 		addEvent(function()
 			try("npcs", X.placeNpcs)
@@ -1127,7 +1142,15 @@ function X.watch()
 	try("instances", X.instancesTick)
 	X.atStart = X.atStart or {}
 	for _, player in ipairs(Game.getPlayers() or {}) do
-		local zone = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
+		-- O1052: a character inside a post-campaign zone it may not enter yet (on foot from the zone before) goes back
+		local sz, sboss, back = K.sealedHere(X.idx, player:getPosition(), function() return actMask(player) end,
+			function() return X.accountDone(player) end)
+		if sz then
+			player:teleportTo(back and P(back) or player:getTown():getTemplePosition(), true)
+			say(player, false, M.sealed, sboss or "?")
+			player:getPosition():sendMagicEffect(cfg.effects.refuse)
+		end
+		local zone = not sz and K.startArea(X.idx, player:getPosition(), cfg.startRadius) or nil
 		if zone then
 			X.unlock(player, zone)
 		end
@@ -1223,7 +1246,11 @@ function X.onBossDeath(creature, killer, mostDamage)
 	end
 	local list = credited(creature, killer, mostDamage, rec)
 	for _, p in ipairs(list) do
-		if X.questsOn() then
+		if rec.act.post then
+			-- O1052: an act of the post-campaign has no quest: its boss opens the next one (and its first-kill point is
+			-- bosspoints.lua's)
+			X.completeAct(p, rec.act)
+		elseif X.questsOn() then
 			-- phase 2: the kill is the act quest's boss step; the act completes when its quest does
 			local bosses = storage(p, ST.bosses)
 			if not K.hasBit(bosses, rec.act.index - 1) then

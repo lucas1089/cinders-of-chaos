@@ -36,6 +36,10 @@ return {
 		{id = 7, name = "Moloveth", label = "Moloveth (invasion, tower)", retro = {bestiary = true}},
 		{id = 8, name = "Apocalypse", label = "Apocalypse", retro = {bestiary = true}},
 		{id = 9, name = "Vhalkareth Mortal Shell", label = "Vhalkareth Mortal Shell", retro = {bestiary = true}},
-		{id = 10, name = "Ul'thazmor", label = "Ul'thazmor", retro = {bestiary = true}}
+		{id = 10, name = "Ul'thazmor", label = "Ul'thazmor", retro = {bestiary = true}},
+		-- O1052 (owner 2026-12-17: "os bosses poderiam dar algum tipo de recompensa, como passiva"): the boss of each
+		-- chapter of the Reaches (the post-campaign, campaign_config.lua acts with post); an older kill of the same boss
+		-- (its lair of the old map) counts. Past the tree's cap the point is a Paragon point (O899)
+		{id = 11, name = "Vharzul the Verdant Eye", label = "Vharzul (The Reaches, chapter I)", retro = {bestiary = true}}
 	}
 }

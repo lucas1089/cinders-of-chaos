@@ -624,6 +624,52 @@ def validate(plan, cat=None, pair24=None):
             E('plan.water.lakes[%d].radius' % i, 'the lowest radius comes first')
     if wtr and biome['kind'] == 'dungeon':
         W('plan.water', 'water in a dungeon biome: the shores meet the walls; an open biome (waste, cave) reads better')
+    chs = plan.get('chasms') or {}     # O1054: the water's rivers and lakes as black pits
+    if chs and wtr:
+        E('plan.chasms', 'chasms and water in one plan: both use the generator\'s water pass', 'keep one of them')
+    for i, q in enumerate(chs.get('rifts', [])):
+        if q.get('floor', 1) > floors:
+            E('plan.chasms.rifts[%d].floor' % i, 'floor %d: the plan has %d' % (q['floor'], floors))
+        if 'width' in q and q['width'][0] > q['width'][1]:
+            E('plan.chasms.rifts[%d].width' % i, 'the lowest width comes first')
+    for i, q in enumerate(chs.get('pits', [])):
+        ref('plan.chasms.pits[%d].zone' % i, q['zone'])
+        if 'radius' in q and q['radius'][0] > q['radius'][1]:
+            E('plan.chasms.pits[%d].radius' % i, 'the lowest radius comes first')
+    if chs and not (chs.get('rifts') or chs.get('pits')):
+        W('plan.chasms', 'no rift and no pit: nothing is laid')
+    isl = plan.get('islands') or {}    # O1054: the zones of a floor as islands in a sea, the paths as bridges
+    if isl and (wtr or chs):
+        E('plan.islands', 'islands and %s in one plan: both use the generator\'s water pass' % ('water' if wtr else 'chasms'),
+          'keep one of them')
+    if isl:
+        sf = isl.get('floor', 1)
+        if sf > floors:
+            E('plan.islands.floor', 'floor %d: the plan has %d' % (sf, floors))
+        if isl.get('sea', 'water') == 'lava' and isl.get('fords'):
+            E('plan.islands.fords', 'a lava sea has no ford', 'leave fords out')
+        if biome['kind'] == 'dungeon':
+            W('plan.islands', 'islands in a dungeon biome: the sea meets the walls; an open biome reads better')
+        if len([z for z in plan.get('zones', []) if z.get('floor', 1) == sf]) < 2:
+            W('plan.islands', 'one zone on the sea floor: a single island and nothing to cross')
+        zf = {z['id']: z.get('floor', 1) for z in plan.get('zones', [])}
+        for i, p_ in enumerate(plan.get('paths', [])):
+            if zf.get(p_['from']) == sf and p_.get('style') in ('tunnel', 'wild'):
+                W('plan.paths[%d].style' % i, 'a %s path over the sea is a winding bridge' % p_['style'],
+                  'leave the style out: the sea floor takes straight bridges')
+    rdg = plan.get('ridges') or {}     # O1054: winding ridges of the mountain
+    if rdg.get('floor', 1) > floors:
+        E('plan.ridges.floor', 'floor %d: the plan has %d' % (rdg['floor'], floors))
+    for key in ('length', 'gap'):
+        if key in rdg and rdg[key][0] > rdg[key][1]:
+            E('plan.ridges.' + key, 'the lowest comes first')
+    if rdg and biome['kind'] == 'dungeon':
+        W('plan.ridges', 'ridges in a dungeon biome: the rock meets the walls; an open biome (waste, cave) reads better')
+    ton = plan.get('tones') or {}      # O1054: big blobs of the biome's second grounds
+    if 'size' in ton and ton['size'][0] > ton['size'][1]:
+        E('plan.tones.size', 'the lowest comes first')
+    if ton and biome['kind'] == 'dungeon':
+        W('plan.tones', 'tones in a dungeon biome: only the corridors take them; rooms keep their own floor')
     issues.extend(validate_plateaus(plan, zid, biome, ref))
     issues.extend(validate_waterfalls(plan))
     rewards = reward_items()
@@ -1002,7 +1048,9 @@ def layout(plan, cat):
         opts = [[ca, (cb[0], ca[1]), cb], [ca, (ca[0], cb[1]), cb]]
         costs = [cost(o) for o in opts]
         k = 0 if costs[0] < costs[1] else 1 if costs[1] < costs[0] else rng.randrange(2)
-        floor_paths[a['floor']].append(dict(points=opts[k], width=wd, style=p.get('style') or default_style(biome),
+        isl = plan.get('islands')     # O1054: on the sea floor the paths are straight bridges
+        style = p.get('style') or ('corridor' if isl and isl.get('floor', 1) == a['floor'] else default_style(biome))
+        floor_paths[a['floor']].append(dict(points=opts[k], width=wd, style=style,
                                             kind='path', index=i, zones=(a['id'], b['id']), crosses_boss=costs[k] >= 1000))
     anchors = {}
     for f in range(1, plan['floors'] + 1):

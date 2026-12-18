@@ -31,6 +31,17 @@ on:
         description: "Only these windows, comma list of NAMEs (empty: every window)"
         required: false
         default: ""
+      video:
+        description: "true: one MP4 of every window opening and closing, then the backpacks and the city waypoint (needs world campaign for the waypoint)"
+        type: boolean
+        default: false
+      world:
+        description: "base: the base map; campaign: the campaign world of this commit (its city waypoint stone; about 10 minutes more)"
+        type: choice
+        options:
+          - base
+          - campaign
+        default: base
       client_build:
         description: "Client build number baked into the client (the server accepts any build here)"
         required: false
@@ -54,6 +65,8 @@ jobs:
       TOUR_REF: ${{ github.ref_name }}
       UT_VIEWS: ${{ inputs.views }}
       UT_ONLY: ${{ inputs.only }}
+      UT_VIDEO_ON: ${{ inputs.video }}
+      UT_WORLD: ${{ inputs.world }}
     steps:
       - name: Check the inputs
         run: |
@@ -69,6 +82,7 @@ jobs:
             echo "::error::views is a comma list of view ids"
             exit 1
           fi
+          case "$UT_WORLD" in base | campaign) ;; *) echo "::error::world must be base or campaign"; exit 1 ;; esac
           if ! [[ "$UT_ONLY" =~ ^[a-z0-9_,]*$ ]]; then
             echo "::error::only is a comma list of window NAMEs"
             exit 1
@@ -187,7 +201,13 @@ jobs:
           UL_LOOT_TESTER: "1"
         run: |
           mkdir -p "$UL_WORK"
-          bash chaos/tools/ci/unity_live_check.sh --serve-only
+          UL_WORLD="$UT_WORLD" bash chaos/tools/ci/unity_live_check.sh --serve-only
+          # the video walks to the first city's waypoint stone and into the first zone's start (the lines campaign.lua prints)
+          stone=$(sed -nE 's/.*\[ChaosCampaign\] stone [^ ]+ at ([0-9]+,[0-9]+,[0-9]+).*/\1/p' "$UL_WORK/tfs.log" | head -n 1)
+          start=$(sed -nE 's/.*\[ChaosCampaign\] start [^ ]+ at ([0-9]+,[0-9]+,[0-9]+).*/\1/p' "$UL_WORK/tfs.log" | head -n 1)
+          echo "UT_STONE=$stone" >> "$GITHUB_ENV"
+          echo "UT_START=$start" >> "$GITHUB_ENV"
+          echo "waypoint stone: ${stone:-none}, first zone start: ${start:-none}"
           test -f "$UL_WORK/client-chaos.env"
           # the account and the password of the run are not shown in any log
           ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
@@ -212,6 +232,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ui-tour"
           printf '%s %s\n' "$TOUR_REF" "$(cat "$RUNNER_TEMP/ref-commit.txt")" > "$RUNNER_TEMP/ui-tour/ref.txt"
           out="$RUNNER_TEMP/ui-tour"
+          if [ "$UT_VIDEO_ON" = true ]; then
+            export UT_VIDEO=1 UT_VIEWS=desktop
+          fi
           if ! bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"; then
             # Retry a single early disconnect in a fresh process. Never retry
             # failed window checks, and preserve the first redacted log.
@@ -240,5 +263,6 @@ jobs:
             ${{ runner.temp }}/ui-tour/ref.txt
             ${{ runner.temp }}/ui-tour/client-log.txt
             ${{ runner.temp }}/ui-tour/entry-failure.txt
+            ${{ runner.temp }}/ui-tour/tour.mp4
           if-no-files-found: warn
           retention-days: 30

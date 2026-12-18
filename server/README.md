@@ -11961,6 +11961,52 @@ real streak across a Brasilia midnight, the pass state of a tester in an active 
 premium refusal, and the bounty board counting a real kill against the loot filter's monster name (a renamed monster or a party kill may
 count differently).
 
+### Bots know the map and fight like good players (O1053)
+
+Owner 2026-12-17 (pt-BR): "Pode fazer todos os itens dos bots" (the six ideas of the bot review), then "Rode o GitHub a procura de
+melhoria prós nossos bots. Eles devem jogar como prós e usar 100% do jogo". Written from scratch; ideas only, no code of other
+projects.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the new `server/tools` and
+helper v77), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. Nothing to switch on. No new button, no new
+`chaos-ctl.sh` command. Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. `--no-nav` on `testers.py run`
+switches both parts off. The report (card Testers > Relatório) has the lines "Bot map (O1053)" and "Fight (O1053)".
+
+**The bot map (tester_nav.py).** At the start of a run a thread reads the installed map (config.lua `mapName`, items.otb, items.xml):
+every tile a creature stands on, cut into regions (8 ways, per floor), and every way between floors by the rules of
+check_dead_holes.py (stairs, ramps, holes, pitfalls, trapdoors stepped on; ladders, grates used; rope spots) plus the teleports with a
+destination. Closed doors are walkable at a cost. The result is cached in the state folder, keyed by the size and time of the map and
+the item files (the first read of a large map takes about a minute; the bots walk as before meanwhile).
+- A walk to a tile on another floor or in another region goes by the plan (Dijkstra over the ways; the legs inside a region are the
+  helper's engine path). A way that did not move the bot is left out for 10 minutes and the plan is made again. Valves: 30 s a waypoint,
+  5 minutes a route, 15 minutes a trip; then the helper's own floor change pick takes over, as before.
+- A refused walk gets the door cascade once: the door or blocker on the next tile, a closed door beside the bot, the nearest closed door
+  on the map path within 15 tiles; the item is used by the bot's own use packet (helper `tile` names its client id and stack).
+- An NPC whose own tiles are taken: a free tile within 3 of it, in line of sight, one no other bot holds (20 s soft holds).
+- Each bot has its own small cost on each tile (its seed): bots of one route walk side by side, not in lockstep; a loop starts at a
+  bot's own row.
+- Route CSV (`route,seq,kind,x,y,z,arg`; kinds walk, hunt, portal, door, npc, use, wait): `TesterBot.run_route`;
+  `tester_nav.py routes ROUTES.csv [MAP --items DIR]` checks the rows and, with the map, every leg.
+- The offline gate: `tester_nav.py gate MAP.otbm --items DIR --cases CASES.csv` (name,start,goal,expect,max_cost) plans every case and
+  walks every leg tile by tile; CI runs it on a synthetic map (tester_nav_test.py).
+
+**The fight (tester_fight.py, helper v77 `!tester foes`).** In a fight the bot asks every 2 s what a player sees: the monsters in view
+(name, health, distance, the resistances of the monster type, who hits whom) and its own conditions.
+- Heal ladder: at 35 % health, or falling fast under 50 %, the potion and the heal spell at once and no attack that beat; a condition
+  the class's cure spell takes off is cured; else the bot's usual marks.
+- Spells: the rotation ordered by what each attack does to the monsters it hits (area spells count the monsters in reach, each hit
+  worth 1 - resistance); a spell the target resists by 50 % or more goes last.
+- Target: the bot clicks its own target (0xA1, the helper aims only a bot with none) and holds it 1-5 s by the crowd size unless one
+  1.5 times better comes (near, low health, on the bot).
+- Ranged classes step off a monster at their side, back along their own trail first, never into a dead end; any class backs out of a
+  pack of more than 6 on it, or 3 or more under 45 % health. Steps on the bot map only.
+- Also in the module, for the next checks: the refill check of a hunt round (potions, capacity, 50 rounds) and a hunt score 0-100.
+Everything is spent for real: potions, mana, the cure's cooldown.
+
+**Left for later (from the GitHub review).** Wave and beam dodge from the facing of a monster, the best tile for an area rune, movement
+intents by priority, learned monster profiles, a party bus (focus target, mana share, follow), friend heal rules for the healer, loot
+gating by danger and capacity, the skull guard of the PvP bots.
+
 ### Bots act like players (O819)
 
 Owner 2026-11-30 (pt-BR, live run with two screenshots): about 20 testers of level 1200+ stood still in one temple for 30 minutes at full
@@ -12133,6 +12179,42 @@ reach the waypoint and approach the boss. Check the server's quest step,
 act bits and final completion flag. The patrol visits nearby spawn positions
 on the entrance floor. No credit after ten minutes of hunting or fighting
 stops the test. A stopped patrol alone cannot diagnose a broken quest.
+
+For long story trips (100 tiles or more), the tester prefers less crowded
+roads. It uses the static spawn file already used to plan hunts. Each
+spawn within five tiles adds one eighth of a step to the route cost,
+capped at half a step per tile. This never closes a route. Short trips
+keep the regular search. This estimate cannot predict actual combat.
+The story walker rechecks the next tile before sending a step. In each
+JSON row, `step_events` separates replans before a packet (occupied, solid,
+changed origin, missing ground or reply) from generic errors during a step.
+A position read distinguishes a refused step, an arrival and an uncertain
+outcome. The text alone cannot prove that a collision occurred.
+`supplies.departure` and `supplies.arrival` hold observed health and mana
+potion counts in that order. Departure is after any town purchases.
+A missing reading, including after death, does not mean zero.
+At planned shop stops the walker aims for 100 health and 300 mana
+potions even when it has one full mana stack left. The Act I trip
+to Grael targets 500 mana potions instead. In run 49606376499 the
+walker reached the fortress with 10 of 300 left. It may buy an extra
+stack for the descent and another for the return, paying the regular
+NPC price and checking each delivery. A partial reserve
+only needs the missing units. Check cash, capacity and space again
+before each reserve order and stop on a partial delivery.
+If the initial order supplied all the health potions but no mana
+potions, count again and make at most one mana-only retry. A delayed
+delivery cancels the retry. The JSON records retry_requested separately.
+When the previous move appears to be pending, the walker reads the
+tile again after 200 ms without replaying the step.
+Both "not possible" and "not enough room" trigger a position check
+during a step. An unexpected landing prompts a new path without
+reporting a blocked tile.
+Only the story test uses a shorter recent-hit window for movement and
+attacks and saves potions during quiet periods. A fast mana drain or
+low health restores the regular combat threshold. A shield user
+keeps a 65% mana buffer on the road and the regular 75% in combat.
+Only a cast confirmed by the character's own spell words extends the
+story refresh interval from 30 to 150 seconds for the 200-second ward.
 
 Regular regional runs report later failures and changed targets separately
 from the first round in the Markdown and JSON reports.
@@ -12451,6 +12533,81 @@ In run 49261205153 the Great Staircase passed and the Descent failed twice at 41
 The server logged zero deaths. The walk counted three when the run stopped during later rounds. The walk now checks
 the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
 targets not reached. An interrupted repeat leaves the previous verdict intact.
+
+### The story bot buys gear at the Gambler (O1050)
+
+Live run 49931214440: a level 43 Mystic still in its level 8 gear lost 35 % of its mana to one charger hit.
+From level 40 the camp stop also walks to the act's Gambler, Mordecai Ashwager (`shop.gambler` of the plan).
+The level gate makes the trip every 5 levels (`GEAR_EVERY`), with the potion restock of O1049.
+`gear_buys` picks Armor, Legs, Helmet, then Boots: the unsold piece of the highest item level the gold pays for.
+It never buys at or under the level it last bought for a slot.
+The Gambler comes before the apothecary. It keeps back the base refill to 100 health and 100 mana potions at Veyra's prices, plus 2,000 (`potion_keep`, `GEAR_KEEP`).
+The larger mana stacks of 200 to 500 are bought only with the gold left after the pieces.
+The gold is the bot's own: bank and bag of `!tester count`, no grant.
+Then `tester_checks.gear_wear` drags the best backpack piece onto the paper doll; the server's class and level rules decide.
+Each trip is in the row: `supplies.gear` (bought, worn, notes), and a line "gambler: bought ...; wore N" in the activity log.
+A trip that buys nothing notes why: the gold, the 10,000 kept and the cheapest upgrade (`gear_none_note`).
+Live run 49966591100: the trip ran at level 45 and bought nothing. The potion restock had left 12,662 gold, and the cheapest piece costs about 10,000.
+So the order was turned: pieces first, potions after.
+The same run drank a mana potion every few seconds at 60 to 74 % mana, about 20,000 gold a trip.
+The story shield bot now drinks under 50 % between packs (`STORY_SHIELD_POTION_AT`).
+In a fight it keeps the full threshold of 75 %. Run 49983809163 tried 50 % in a fight too: a charger took the mana from 42 % to 0 in two seconds, and the bot died at level 34.
+Live run 49992616245: the bot reached level 52 with no death, and at level 49 it bought Armor l20 for 14,800 and Legs l19 for 11,900.
+It wore neither: the drag came from container 0 while the backpack was open under another id, and the server said "Sorry, not possible.".
+`tester_checks.gear_wear` now drags from the container the backpack is open under, the same way `wear_weapon` does for weapons (O983).
+It opens the backpack first when it is open nowhere, and it notes why a piece stays in the bag.
+
+### The level gate restocks on foot (O1049)
+
+Live run 49915813254 went 39 to 50 in the level gate before the Fortaleza (55-80).
+It spent every mana potion and died at 50.
+Every gated story step now carries `restock`: the apothecary of its act (loot buyer too).
+Each gate round reads the bag (`!tester count 7618 7620`).
+Under 20 health or 100 mana potions (`GRIND_RESTOCK`) it walks to the shop and buys with its own gold (`camp_supplies`).
+Then it hunts on from the nearest spot. Each trip is in the row: `supplies.level_gate.restocks`.
+
+The same run showed the O1044 bestiary rename refused by the database.
+`kills` in the `ON DUPLICATE KEY UPDATE` part was ambiguous, since the `INSERT ... SELECT` reads its own table.
+The source is now `src` and the target column is named in full.
+The startup stops at the first failed statement, so the `DELETE` never runs before the kills moved.
+
+### The story bot spends its passive points (O1048)
+
+The Mystic of runs 49618537217, 49879654932 and 49896496256 reached level 36 on foot with every passive point unspent.
+`story_tree` now spends them as a person does in the Auto build window: `autobuildApply`, mode add, no cost, the
+Defense build (`focus_defense`) first and what is left on the damage build (`focus_damage`), through
+`tester_checks.gear_tree` / `gear_tree_rest`. It runs once per level gained: at the start of each story step, in each
+round of a hunt step and in the level wait (O1046). Each row keeps its spends in `tree`. Better gear waits: the Gambler
+opens at level 40 (`gamble_config.lua` minLevel), and the bot spends no test gold. Tests: `tester_worldwalk_test.py`.
+
+### The retreat on foot (O1047)
+
+Run 49879654932 left Campos de Varn at level 35, so the level wait did nothing. The Mystic died 7 tiles on, at
+40354,40913,7. Each hit of a Mechanical Fighter took 25-30 % of the shield's mana. The stock mana potion gives back
+about 10 %. With no retreat on foot the bot stood in the pack and drank until it died.
+
+On the campaign walk on foot the bot now steps back the way it came, as a person does (`ExploreIO.retreat_if_due`).
+The rule is `TC.foot_retreat_due`: a shield bot at 40 % mana or less that lost 25 points in 6 s, a caster at 20 % mana
+with its health falling, or any bot at 50 % health or less with its health falling. It walks back along its own trail
+(at most 12 steps, the trail of the floor it stands on), rests until 70 % mana or 80 % health (60 s at most) and walks
+the same steps in again. The potions and the rotation run all the while. At most 2 retreats in 90 s, then it stands
+and fights as before. It is checked before each step, in the fight wait of a step and in the pack wait. No test
+command. The row's `step_events` counts `retreat mana` and `retreat health`. Tests: `testers_test.py`.
+
+The waits at a spawn ask too (O1047b). Live runs 49981500837 and 50007022507 lost the level 8 Mystic in Brenmoor em chamas.
+It stood 22 s under crocodiles in the plain 6 s waits of the patrol, and nothing asked for the step back.
+The patrol of a kill step and the level gate now wait in `fight_hold`: one second at a time, with `retreat_if_due` after each.
+
+### Campaign zones wait for their level (O1046)
+
+Run 49618537217 confirmed 7 of 35 story steps on foot. The supply stops worked: the Mystic left for Vilas Dizimadas
+with 385 mana potions. It entered that zone (band 35-55) at level 33 and died there at 35. Mechanical Fighters took
+the mana shield from 70 % to 13 % in two seconds. The on-foot run has no test retreat, so the bot could not leave.
+
+`story_plan` now gives each later zone of the story walk its band floor (`level`) and the last hunt cleared before it
+(`grind`). `level_gate` hunts that hunt's spawns until the bot reaches the floor, at most `GRIND_MAX` (30 min). It uses
+no test command and grants nothing. The row's `supplies.level_gate` records the levels and the seconds. A last hunt on
+another floor skips the wait. The limit fails the step as `grind level N of M`. Tests: `tester_worldwalk_test.py`.
 
 ### World walk past distant packs (O1013)
 
@@ -26900,6 +27057,24 @@ Levels 1-700 are the smooth table since 2026-10-23 ("Progression smoothness (O13
 | before (as the engine used it) | unchanged | 15 | 12 | 9 | 6 | **5** | **5** | **5** |
 | after | unchanged | 15 | 15 | 15 | 14 | 14 | 13 | 13 |
 
+**O1052 (owner 2026-12-17: "quero que a progressão seja cada vez mais lenta ... depois da campanha"): slower and
+slower past level 700.** `LATE_STAGES` falls piecewise linear through 700:15, 800:13, 1000:10, 1300:8, 1700:6, 2100:5
+and 2500:4, in 21 rows of at most a 7% step (one decimal: this engine's `loadLuaStages` reads the multiplier with
+`getField<float>`). Levels 1-700 and the campaign (1-400) do not change. `tools/progression_model.lua` (typical character):
+
+| Levels | before | after |
+|---|---|---|
+| minutes a level at 1000 | 12.7 | 16.5 |
+| minutes a level at 2000 | 11.0 | 28.0 |
+| minutes a level at 2500 | 16.1 | 52.2 |
+| hours 8-1000 | 116.4 | 124.9 |
+| hours 8-2500 | 415.4 | 788.3 |
+
+The spell ranks keep their pace a level: `spell_ranks_config.lua` `refXpPerHour` stays on the curve of before
+(`late_game.py` `SP_PACE_LATE`, never installed; `progression_model.lua --sp-pace`, read by `spell_upgrade_model.py`), so
+a kill still gives the Spell Points of the same share of a level, and the health curve H, the typical gain and every
+model built on them are unchanged. Paragon points still come a level (`Chaos.paragon`), so each one takes longer to earn.
+
 The stock last stage `{ minlevel = 851, multiplier = 3 }` has no maxlevel. This engine's `loadLuaStages` reads a missing
 maxlevel as 0, so the stage never matched and levels 851+ fell back to `rateExp` (5). The new table gives its last stage
 `maxlevel = 999999`. Checked on the test server: `Game.getExperienceStage` 700 -> 15, 750 -> 15, 800 -> 15, 801 -> 14,
@@ -28690,6 +28865,14 @@ pair 122 the step moves the three nodes (idempotent both ways, `install_reward_c
 own look 38642. Under the new looks game_chestaura draws the Cursed Chest's smoke in gold (`quest_smoke`) and in cyan
 (`event_smoke`); game_chestshow draws no light column any more (owner "Pode tirar os feixes de luz").
 
+**Elemental chests of pair 122 (owner 2026-12-17 "no lugar dos que a gente já usa").** The owner's five 2 x 2 chests replace
+those looks from `client_pair.PAIR_CHEST_LOOKS = 122` (client/MANIFEST.md "Elemental chests (pair 122)"): 32311 the verdant
+chest (48487), the Sealed Coffer 32312 frost (48486), the rift chest 32313 void (48485), and a new node **32314** "descent
+chest" ember (48489), the Ember Descent's treasure room chest (`descent_config.lua` `objects.chest` 32314, `chestOld` 32313,
+`chestFallback` 21584). `install_cursed_chest.py` gives the Cursed Chest 32281 the shadow chest (48488). Every one of these
+nodes carries FLAG_ANIMATION, so the server sends the phase byte of the 12-phase idle loop. Below pair 122 32314 wears 38758
+and nothing else changes.
+
 **The Sealed Coffer wears the big gold chest (O315, owner request 2026-10-29).** The 2 x 2 art of pair 45 (client 38657) is
 still in the sprite pair after the reward chest moved to the one-tile look, and the owner wants the coffer to wear it. The
 coffer is an item of its own: server **32312** "sealed coffer", a third node made by `install_reward_chest.py` (a copy of the
@@ -29065,6 +29248,152 @@ Measured: no held plan and no example has a pocket at its seed, nor at 14 other 
 net. Tests add a cut-off path piece: Lua 34 of 536 tiles in 1 pocket, joined by 12 carved cells; swamp_hunt 3.8 %
 cut off, joined by 7 cells, then 0 out of reach.
 Tests: `tools/area_plan_rank_test.py`, `tests/areagen_reach_test.lua` (server loop).
+
+## Path rhythm (O1054) (`area_plan_decor.py` Dresser.rhythm, plan field `rhythm`)
+
+The owner's reference maps (docs/MAP_GUIDE.md "Lessons from the owner's reference pictures") read as built on purpose
+where braziers, crystals or pillars stand in pairs along a way, the same distance apart. Plan field
+`"rhythm": {"step": 6}` lays that beat on every path of the plan, outside the zones:
+
+- every `step` tiles (4-12, default 6) along the path's centre line, one piece on each edge, across the path;
+- a pair goes down only when both tiles are free edge tiles (next to a wall), off protected tiles and their ring, and
+  each keeps its neighbours joined, so the way between stays open; the compiler's reach check runs after;
+- one look per area: one blocking group of the biome kit's `light_floor` (lava holes or crystals in lava, coal basins
+  in crypts and vaults, ice lights in ice); a biome kit with none lays no pairs;
+- it runs before the rest of the dressing, so the edges are its own.
+
+Absent, a plan keeps its bytes. Test: `python3 -I server/tools/area_plan_rhythm_test.py` (the lava example with
+`rhythm`). The next steps of the same list: "Alcoves and the boss arena (O1054)".
+
+## Alcoves and the boss arena (O1054) (`area_plan_decor.py` Dresser.alcoves and Dresser.arena, plan fields `alcoves`, `arena`)
+
+Two more lessons of the owner's reference maps (docs/MAP_GUIDE.md): temples and tombs repeat one small set along their
+walls, and a boss stands in a ring of braziers that is a mirror image. Both are off by default; absent, a plan keeps
+its bytes.
+
+- `"alcoves": {"step": 5}` (4-12): one set per area, a wall piece, a light and a wall piece of the biome kit
+  (`wall_side`, `light_floor`); along every straight run of edge tiles of each zone with a wall on one side, a bay every
+  `step` tiles. A bay goes down whole or not at all: free tiles, off protected tiles and their ring, the walk joined.
+- `"arena": {"ring": 8}` (4, 8, 12 or 16 points): blocking lights of the kit's `light_floor` in a ring. The points are
+  orbits of the square's symmetry (the axes, the diagonals, the pairs between), each orbit whole, so the ring stays
+  mirrored across both axes and both diagonals. The centre is the tile of the boss room whose ring goes down most whole,
+  then the most open, then the nearest the room's middle (a throne boss stands by a wall, so not round the boss);
+  radius one tile inside the nearest wall on the four axes from it, 3 to 6. The generator's loose detail on a ring tile
+  is cleared, as for the hall pillars.
+- A dungeon boss room that the hall step dresses (mirrored pillars and statues of the kit's `hall`) keeps that and gets
+  no ring: the arena is for caves and open hunts.
+- With `rhythm` or `alcoves` the hall pillars and statues go down first, as many as without the fields.
+
+Test: `python3 -I server/tools/area_plan_arena_test.py` (the lava example with its crater made the boss room, every ring
+size, mirror checks; the crypt example with all three fields: hall pillars kept, bays of the one set, no ring).
+
+## Veins and ring plateaus (O1054) (`areagen_core.lua` veinPass, `area_plan_plateau.py` pool, plan fields `veins`, `plateaus.pool`)
+
+Two more lessons of the owner's reference volcano hunts (docs/MAP_GUIDE.md): thin lava cracks run from pool to pool,
+and rings of plateau hold a pool inside. Both off by default; absent, a plan keeps its bytes.
+
+- `"veins": {"width": 1, "reach": 40}`: in the area generator, after the ground picks, the pools of each floor are
+  joined along the shortest tree of their centres (pools closer than 6 cells count as one group, a vein at most
+  `reach` cells long, 10-80). Each vein is the cheapest way between the two pools' halos over walkable cells, the cost
+  1 plus a coarse noise per 4 x 4 block, so the line winds; it is painted only on the base floor, off pools and their
+  ring, off patches and reserved cells, so it goes under a patch and comes out again. The family is the theme's crack
+  ground (`cracks`, the walkable "small lava cracks" 5815, or `hell_crack`); the generator lays the floor's own edge
+  over it by its border rule. `width` 1 or 2. A stream of its own: no other tile changes. A biome with no crack family
+  or under two pools on a floor gets none.
+- `"plateaus": {..., "pool": true}`: the top of each plateau holds a pool of the biome's lava (or deep water) 3 tiles
+  inside its lip, with a ragged shore, a walkable ring round it; the top's edge lies over every pool tile by the ground.
+  A ground of the top with no edge over the pool takes, round the pool only, the top's ground that has one. A site
+  where no pool fits (or the ring would be cut) is refused and the plateau placed elsewhere; a biome with no pool ground
+  gets plateaus without a pool and a warning. The record and the manifest name the pool's tiles.
+
+Example: `examples/ember_crowns.json` (a volcano hunt, two ring plateaus, veins). Test:
+`python3 -I server/tools/area_plan_veins_test.py` (QA, reach on every floor, border gaps, map tile and look audits, the
+pools, the veins, the same bytes twice, a forest without either, refusals).
+
+## Tone patches (O1054) (`areagen_core.lua` `tonePass`, plan field `tones`)
+
+A lesson of the owner's reference pictures (docs/MAP_GUIDE.md "Large tone patches"): a biome lays 2-4 tones of its own
+ground in big organic blobs, 6-20 tiles across; the variety comes from the blobs, not from noise per tile. Off by
+default; absent, a plan keeps its bytes.
+
+- `"tones": {"count": 3, "share": 30, "size": [3, 8]}` (all optional): on every floor, before the small patches, the
+  generator lays `count` tones (2-4, at most as many as the biome has) that together cover `share` percent of the
+  walkable floor, with a stream of its own. The tones are the theme's `tones` list, else the families of its `patches`
+  in their order: snow takes ice sheets and grey rock, the lava cave and the waste basalt and lava cracks, the cave mud
+  and cracks, the forest dirt only.
+- A blob is a chain of 3-5 lobes of radius `size` with a rough rim, smoothed twice (a cell stays with 4 of its 8
+  neighbours), laid only on base floor that is walkable and not reserved, never beside another family (the patch
+  rule), so every edge is one the theme already borders. No straight edge: a blob side run of more than 5 cells gets a
+  bump out where the blob may grow, else a bite of two cells in; then the patch chamfer.
+- A dungeon biome warns: only the corridors take tones, rooms keep their floor.
+
+Example: `examples/frostmere_drifts.json` (a snow field for levels 900-1000, ice sheets and grey rock). Test:
+`python3 -I server/tools/area_plan_tones_test.py` (QA, reach, border gaps, map tile and look audits, the same bytes
+twice and in Lua 5.3, two tones, big blobs, no straight blob edge over 8 tiles, the field off, a lava cave with tones,
+the refusals and the dungeon warning).
+
+## Island hunts (O1054) (`areagen_core.lua` `def.water.sea` and `water.lava`, plan field `islands`)
+
+A lesson of the owner's reference volcano hunts (docs/MAP_GUIDE.md "Island hunt in a lava sea"): a whole hunt as land
+masses in a sea, joined by bridges. Off by default; absent, a plan keeps its bytes.
+
+- `"islands": {"sea": "lava", "floor": 1, "fords": 0}` (all optional): on that floor every tile the zones leave closed
+  opens first (buildFloor), so the floor is one open field, and the water pass floods it. The land is each zone's own
+  cells and a round coast of `water.sea.grow` (2) cells past them, kept two cells off the grid's edge. The plan's paths
+  are the bridges: their cells off the land are bridge tiles, in straight runs (a path on the sea floor takes the
+  corridor style unless the plan names one). Each run of bridge between two pieces of land is one crossing: reserved,
+  no spawn, an INFO chokepoint line. An island no path reaches gets a straight crossing like any cut-off pocket of the
+  water pass. The sea keeps dry only the reserved cells and the required points' own discs.
+- **No straight coast.** Before the flood the coast is checked as it will stand: a cell of sea with fewer than two sea
+  sides turns to land (the water pass's sliver rule), then a run of more than `water.sea.straight` (5) coast cells on
+  one side gets a bump of one cell, or at the grid's margin a bite of two cells. A coast side that faces a bridge is no
+  edge, in this pass and in the outline QA (`area_plan_shape.py` `beside`): a bridge is built, the coasts are the
+  outline.
+- `sea` water (default): the pack's deep water, its sand shore and plank bridges; `fords` adds shallow crossings.
+  `sea` lava: `water.lava`, the stock lava as a family of its own (`water_lavasea`, so the lava pools of other areas
+  keep their borders), bridges of the stock cobbled pavement (724), never a ford, no shore. Over the lava a floor lays
+  its own edge over lava (`like`: the cave floor and the rock floor have one), else its `*` edge, else the mountain's
+  gravel rim (`lip`). The map tile audit reads `water.lava` as it reads the chasms.
+- The view frame past the grid is the sea's ground, so the sea runs on to the edge of the view.
+- Not with `water` or `chasms` in the same plan (one water pass). Warnings: a dungeon biome, one zone on the sea
+  floor, a `tunnel` or `wild` path over the sea (a winding bridge).
+- Ridges (above) on the islands refuse a ridge whose rim would leave a straight walkable edge over `ridges.edge` (7)
+  tiles: a zigzag over two columns leaves one side straight.
+
+Example: `examples/pyreholm_isles.json` (six islands of grey rock in a lava sea, levels 300-480, three ridges). Test:
+`python3 -I server/tools/area_plan_islands_test.py` (QA, reach, border gaps, map tile and look audits, the same bytes
+twice, the lava sea, its edges, the frame, the bridges and islands, a water sea on the forest with shores and a ford,
+a held plan unchanged, refusals and warnings).
+
+## Ridges and chasms (O1054) (`areagen_core.lua` ridgePass and `water.chasm`, plan fields `ridges`, `chasms`)
+
+Two more lessons of the owner's reference canyon and ice hunts (docs/MAP_GUIDE.md "Ridges that wind", "Chasms crossed
+by wood"): thin winding ridges split a floor into terraces, and black chasms cut it, crossed by plank bridges. Both
+off by default; absent, a plan keeps its bytes.
+
+- `"ridges": {"count": 4, "length": [14, 30], "gap": [8, 12], "floor": 1}` (all optional; defaults in
+  `areagen_config.lua` `ridges`): in the area generator, after the water and before the paths, each ridge starts on a
+  free cell and runs one tile wide in one of the four directions. It steps aside one tile at `turn` per cent and after
+  at most `straight` tiles, so it winds as a staircase of whole tiles. It stops where the next cell or one of its 8
+  neighbours is no free floor: rock, water, a reserved cell, within `clear` of a required point, a zone centre, the
+  water or another ridge. The rock is the stock mountain (919). Its rim, the mountain's gravel border (blocking), lies
+  on the 8 neighbours, so a ridge stands three tiles wide. The ground under the rim stays the floor's. Every `gap`
+  tiles it is cut open for `cut` (4) tiles, and no piece of rock under 3 tiles is kept. A ridge whose rock and rim
+  would cut a walkable region in two is refused (`refused` in the manifest). The paths are marked after the ridges,
+  so they go through the cuts. A stream of its own. The manifest's `ridges` counts the ridges, rock tiles, cuts and
+  refusals.
+- `"chasms": {"rifts": [{"course": "west-east", "width": [4, 5], "at": 22}], "pits": [{"zone": "hollow"}]}`: the
+  rivers and lakes of `water` (below), with `skin` chasm. The pit is the stock "pitch black gap" (9726, blocking),
+  below every floor. Each walkable floor lays the mountain's gravel rim over it (`water.chasm.lip`, a rule added to
+  `cfg.borders` only for a chasm def). A crossing is plank bridges of the dock floor (405), never a ford, and there
+  are no shore pieces. Every cut-off land piece gets its bridge, as with water. The QA lists each bridge as a
+  chokepoint. Not with `water` in the same plan (one water pass). The map tile audit reads `water.chasm`: a lip piece
+  on a pit ground is owned by any walkable ground on the side it names.
+
+Example: `examples/cinderwake_canyon.json` (a forest canyon, a west-east chasm, a pit in the treasure zone, four
+ridges). Test: `python3 -I server/tools/area_plan_ridges_test.py` (QA, reach, border gaps, map tile and look audits,
+the pits, rims and bridges, the ridges' rock, rim, cuts and windings, the same bytes twice, each field alone, the lava
+cave with ridges, refusals).
 
 ## Rivers, lakes, bridges and fords (O739) (`areagen_core.lua` "water (O739)", plan field `water`)
 
@@ -44789,7 +45118,12 @@ folder of `world_gen.py` (section "World generator (O855)"). The step calls
 - A second run with the same world changes nothing.
 
 **On the VPS.** Admin app: Comandos > Ações rápidas > Mapa e conteúdo > cartão "Mundo gerado" (needs the new APK; Config >
-Atualização do app). Put the world folder under `CHAOS_ROOT/worlds/<name>/` (`CHAOS_WORLDS_DIR`). "Ver estado" shows the
+Atualização do app). Put the world folder under `CHAOS_ROOT/worlds/<name>/` (`CHAOS_WORLDS_DIR`). "Baixar mundo"
+(`chaos-ctl.sh world-fetch NAME`) does that from the private repository: asset `NAME.tar.gz` of release `world-NAME`
+through chaos_github.sh (the GitHub token), plain files only, a `.json` manifest at the top, the folder there replaced
+only once the new one unpacked (lines `world_fetch=fetched|refused`, `files=`, `bytes=`, `why=`). The release is made by the manual workflow
+`world-release.yml` (Actions > World release > Run workflow, spec `campaign_world.json`): it builds the world with
+`world_gen.py` and the items.xml of the newest Linux server package, then uploads `NAME.tar.gz` to `world-NAME`. "Ver estado" shows the
 installed world and the worlds of that folder. "Conferir mundo" runs every check and writes nothing; the server keeps
 running. "Instalar mundo" (asks first) stops the server, installs, and leaves it stopped: run "Itens das casas" and the
 launch wipe, then start it. "Voltar ao mapa anterior" (asks first) reverts and starts the server again when it was
@@ -44797,7 +45131,7 @@ running. Desktop app: Ajustes do jogo > Mapa. Shell fallback: `chaos-ctl.sh worl
 `chaos-ctl.sh world-install NAME [--write]` (NAME a folder of the worlds dir or an absolute path), `chaos-ctl.sh
 world-revert [--write]`. Lines `world_install=dry-run|installed|nothing|refused`, `world_revert=dry-run|reverted|refused`,
 `server=stopped|started|start-failed|left-stopped`, then the tool's lines. A refused install starts a stopped server again
-(nothing changed). Files the tool writes as root get the owner of `config.lua`. Tests: `chaos_ctl_test.py` test_world,
+(nothing changed). Files the tool writes as root get the owner of `config.lua`. Tests: `chaos_ctl_test.py` test_world, test_world_fetch,
 android `WorldInfoTest`.
 
 Map write guard (O512): the guard proves that a tool which rewrites some tiles of the live map moved no other tile.
@@ -45661,6 +45995,30 @@ service_npcs_config.lua), server/tests/campaign_test.lua and campaign_engine_tes
 **On the VPS.** Install the regenerated campaign world. Admin app: Comandos > Ações rápidas > Mapa e conteúdo >
 "Mundo gerado" > Instalar mundo. Fallback: `chaos-ctl.sh world-install NOME --write`. The server finds the stalls in
 the world data at the next start.
+
+## The Reaches: the post-campaign (O1052) (`tools/world_campaign.py`, `tools/world_continent.py`, `campaign_core.lua`, `campaign.lua`, client `game_campaign`)
+
+Owner 2026-12-17: "Pode fazer dessa forma ... divide os waypoints entre campanha e pós-campanha". After the story, the
+hunts go on in a fourth continent, Os Confins (The Reaches), linked on foot like the campaign. No teleport hall.
+
+- **Spec.** An act with `"post": true` is a post-campaign act. Post acts come after every story act; the first act
+  of the spec is never one (`campaign_errors`). A zone may name its monsters (`monsters`, 1-6 names of the pool,
+  none twice) and the old hunt it comes from (`from`, a planner plan id of docs/LEVANTAMENTO_HUNTS_MAPA_ANTIGO.md).
+- **Chapter I: Costa Partida** (`confins1`, levels 400-700). City Marco das Cinzas. Eight zones from old hunts:
+  Costa do Sal, Covas da Engrenagem, Emaranhado de Musgo, Bosque Afundado, Galerias da Serpe, Viuvamar, Ossuário
+  Cinzento and Fenda das Brasas, whose boss Vharzul the Verdant Eye opens the next chapter.
+- **Copies.** A post act gets `POST_COPIES` = 3 copies and a spawn block per 4 players (`act_defaults`). The story
+  acts keep their counts; the last story act stays at 1.
+- **Layout.** A box that fits at no angle moves out by `FAR_STEP` = 8 tiles, up to `FAR_TRIES` = 20 times. A layout
+  that fitted before keeps every box (the first try has no extra).
+- **Gates.** A post act opens when the act before it is cleared on this character. The account skip never opens one.
+  A character in a sealed post zone is walked back to the start of the last zone before it (`K.sealedHere`). The
+  chapter boss sets the act bit but pays no act reward; its first kill gives a boss point (`bosspoints_config.lua`
+  id 11: a passive point, a Paragon point past the cap, O899). The story bot and the main quest ignore post acts.
+- **Waypoints.** Post zones carry `g = 1`. The Waypoints window shows two tabs, The Journey and The Reaches (pt-BR
+  A Jornada and Os Confins), only when the character has a post zone.
+- **Experience.** The stages fall from x15 at 701 to x4 from 2460 (`late_game.py` LATE_STAGES, see "Experience
+  stages"). Paragon starts at 1000, so past it the boss first kills are the steady Paragon source.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
