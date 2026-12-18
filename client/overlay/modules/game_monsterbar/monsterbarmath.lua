@@ -8,6 +8,7 @@ MonsterBarMath = {}
 local M = MonsterBarMath
 
 M.GAP = 6 -- below the top of what is visible (the menu bar or the window edge)
+M.TOP_NOTICES = { 'saveWatchTimer', 'pvpZoneHud' } -- root panel children at the top centre the bar stays under
 
 -- How big a monster is drawn (Creature:setDrawScale, base patch 0020). Owner 2026-10-31 (O351): "monstros como o
 -- inferno juggernaut estao muito grandes, deixe esse tamanho somente pra bosses". Bosses and omens are drawn BOSS_SCALE
@@ -115,5 +116,11 @@ function M.screenLimits(root, rect)
   end
   local bar = rect('chaosMenuBar')
   if bar and bar.y < root.y + 60 then limits.top = math.max(limits.top, bar.y + bar.height) end
+  -- the notices of the top centre (the server save timer, the PvP zone HUD): the bar goes under them, never over them
+  -- (owner 2026-12-18: "Server save in 1:24" sat on the bar's plaque)
+  for _, id in ipairs(M.TOP_NOTICES) do
+    local n = rect(id)
+    if n and n.y < root.y + root.height / 3 then limits.top = math.max(limits.top, n.y + n.height) end
+  end
   return limits
 end

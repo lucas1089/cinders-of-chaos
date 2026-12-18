@@ -219,6 +219,11 @@ local function schedulePlace()
   end, 50)
 end
 
+-- a notice at the top centre came or went (game_savewatch): place the bar again under what is there now
+function relayout()
+  schedulePlace()
+end
+
 local function updateHealth(creature, percent)
   if not window or creature ~= current then
     return

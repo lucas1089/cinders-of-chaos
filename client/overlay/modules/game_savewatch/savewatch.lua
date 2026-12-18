@@ -43,10 +43,33 @@ local function destroy(w)
   return nil
 end
 
+-- the monster bar sits under the timer (MonsterBarMath.TOP_NOTICES): tell it when the timer comes or goes
+local function relayoutBelow()
+  local mb = modules.game_monsterbar
+  if mb and mb.relayout then pcall(mb.relayout) end
+end
+
 local function hideAll()
+  local had = timer ~= nil and not timer:isDestroyed()
   timer = destroy(timer)
   overlay = destroy(overlay)
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
+  if had then relayoutBelow() end
+end
+
+-- under the menu bar and the PvP zone HUD, whatever their height (UI scale, phone)
+local function placeTimer(t, r)
+  if not t.baseTop then t.baseTop = t:getMarginTop() end
+  local rects = {}
+  for _, id in ipairs({ 'chaosMenuBar', 'pvpZoneHud' }) do
+    local w = r:getChildById(id)
+    if w and w:isVisible() then rects[#rects + 1] = w:getRect() end
+  end
+  local top = L.timerTop(r:getRect(), t.baseTop, rects)
+  if t:getMarginTop() ~= top then
+    t:setMarginTop(top)
+    relayoutBelow()
+  end
 end
 
 local function toastText(kind, mark, left)
@@ -60,10 +83,15 @@ local function toastText(kind, mark, left)
 end
 
 local function ensureTimer()
-  if timer and not timer:isDestroyed() then return timer end
   local r = root()
+  if timer and not timer:isDestroyed() then
+    if r then placeTimer(timer, r) end
+    return timer
+  end
   if not r then return nil end
   timer = g_ui.createWidget('SaveWatchTimer', r)
+  placeTimer(timer, r)
+  relayoutBelow()
   return timer
 end
 
