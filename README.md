@@ -38,7 +38,7 @@ O que o repositório não prova (estado do VPS, chaves) fica aberto até você c
 - [ ] Testar "Publicar update" no app admin com um update que troca o `chaos.pack` (timeout de 30 s).
 - [ ] Baixar e testar o app de gestão: GitHub > Releases > a `admin-desktop-v*` mais nova (hoje `admin-desktop-v0.4.1`, de 08/11) > `cinders-admin.exe`.
 - [ ] Advogado: Termos de Doação seção 7 (15% dos criadores na janela de lançamento) e as outras cláusulas de [docs/OWNER_TODO.md](docs/OWNER_TODO.md).
-- [ ] Discord: criar o servidor, ativar Comunidade, colocar o ícone e o banner (`website/art/`), webhooks do jogo, link em `CHAOS_DISCORD_URL`.
+- [ ] Discord: criar o servidor, ativar Comunidade, colocar o ícone e o banner (`website/art/`), webhooks do jogo, link em `CHAOS_DISCORD_URL`. Convite atual: https://discord.gg/xmGEdHxFM (17/12/2026). Ele expira por volta de 16/01/2027, antes do beta: troque por um convite sem validade.
 - [ ] Domínio, hospedagem com proteção DDoS, SMTP, reCAPTCHA, Mercado Pago e PayPal ao vivo, chaves do updater e do client. Lista completa em [docs/OWNER_TODO.md](docs/OWNER_TODO.md).
 - [ ] Lugar no hub para assinantes: precisa de tiles novos no mapa.
 
