@@ -3869,6 +3869,7 @@ jobs:
       - name: Loot by monster level keeps gold and items per hour of every band (loot_model.lua; loot_bands.py)
         run: |
           python3 -I server/tools/loot_bands_test.py
+          python3 -I server/tools/audit_monster_loot_test.py
           python3 -I server/tools/loot_bands.py --late --check
           cd server && luajit tools/loot_model.lua --check && lua5.3 tools/loot_model.lua --check
 
