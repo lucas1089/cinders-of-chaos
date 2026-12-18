@@ -13,7 +13,8 @@ end
 -- bar width from the slot count and the scale
 local m = L.metrics({ count = 8, scale = 100, globes = false })
 eq(m.cellsW, 8 * 44 + 7 * 4, '8 slots, cells width')
-eq(m.width, m.cellsW + 2 * 14 + 2 * 52 + 2 * 26, 'width without globes')
+eq(m.bodyW, m.cellsW + 2 * (L.CAP_CLOSED_W + L.PAD_X), 'body width wraps 1..count without sockets')
+eq(m.width, m.bodyW + 2 * (L.SOCKET + L.SOCKET_GAP), 'width without globes adds detached pods + gaps')
 eq(L.metrics({ count = 6, scale = 100, globes = false }).width < m.width, true, 'fewer slots, narrower')
 eq(L.metrics({ count = 12, scale = 100, globes = false }).width - m.width, 4 * 48, 'four more slots')
 eq(L.metrics({ count = 8, scale = 125, globes = false }).width > m.width, true, 'bigger scale, wider')
@@ -24,10 +25,10 @@ eq(L.metrics({ count = 99 }).count, 12, 'count cap')
 eq(L.clampScale(10), 75, 'scale floor'); eq(L.clampScale(400), 125, 'scale cap'); eq(L.clampScale(103), 105, 'scale step')
 eq(L.clampScale(nil), 80, 'scale default')
 
--- globes on: caps hold the globes; off: the caps close and the bar is narrower
+-- globes on: caps hold the globes; off: closed finials move onto body ends; Q and E always detached from body
 local on = L.metrics({ count = 8, scale = 100, globes = true })
 local off = L.metrics({ count = 8, scale = 100, globes = false })
-eq(on.width - off.width, 2 * (on.capW - off.capW), 'globes widen by the two caps')
+eq(on.width - off.width, 2 * (on.capW - off.bodyCap), 'globes widen by the outer caps minus closed finials')
 eq(on.width > off.width, true, 'globes on: wider')
 eq(on.orb, 110, 'globe diameter at 100%')
 eq(on.capW, 110 + 6, 'cap holds the globe')
@@ -37,9 +38,10 @@ eq(off.height, 14 + 84, 'no globe: line + body')
 eq(on.bodyTop, 110 - 84, 'body sits on the bottom')
 eq(L.metrics({ count = 8, scale = 75, globes = true }).orb, 83, 'globe follows the scale')
 eq(L.orbDiameter(125), 138, 'orbDiameter')
-eq(on.slotsX, on.capW + on.pad + on.socket + on.socketGap, 'slots start after the left socket')
-eq(on.socketRX + on.socket + on.pad + on.capW, on.width, 'right socket ends where the cap starts')
-eq(on.slotsX + on.cellsW + on.socketGap, on.socketRX, 'right socket after the slots')
+eq(on.bodyX, on.socketLX + on.socket + on.socketGap, 'main body detached after left Q pod')
+eq(on.slotsX, on.bodyX + on.bodyCap + on.pad, 'slots start inside main body')
+eq(on.socketRX, on.bodyX + on.bodyW + on.socketGap, 'right E pod detached after main body')
+eq(on.socketRX + on.socket + on.capW, on.width, 'right pod ends where outer cap starts')
 
 -- fit: scale first, then the slot count
 local o, cut, fm = L.fit({ count = 12, scale = 125, globes = true }, 2000)
@@ -301,6 +303,43 @@ do
   eq(find(sets.Knight.chatOff, act(1)).keysequence, 'F1', 'F1 still F1')
 end
 
+-- default Everfull potions on Q (slot 13) and E (slot 14), once per set, never overwriting custom actions
+do
+  local function findMap(list, bar, slot)
+    for _, e in ipairs(list) do
+      if e.actionBar == bar and e.actionButton == slot then return e end
+    end
+  end
+  local mappings = {}
+  eq(L.applyDefaultSocketItems(mappings, 1), true, 'fresh bar seeds Q and E potions')
+  local hp = findMap(mappings, 1, 13)
+  local mp = findMap(mappings, 1, 14)
+  eq(hp and hp.actionsetting.useObject, 38645, 'Q gets Everfull Health Potion (38645)')
+  eq(hp and hp.actionsetting.useType, 'UseOnYourself', 'Q uses on yourself')
+  eq(mp and mp.actionsetting.useObject, 38649, 'E gets Everfull Mana Potion (38649)')
+  eq(mp and mp.actionsetting.useType, 'UseOnYourself', 'E uses on yourself')
+  eq(L.applyDefaultSocketItems(mappings, 1), false, 'second pass leaves populated slots alone')
+
+  local custom = {
+    { actionBar = 1, actionButton = 13, actionsetting = { useObject = 7588, useType = 'UseOnYourself' } },
+  }
+  eq(L.applyDefaultSocketItems(custom, 1), true, 'empty E still gets default while custom Q kept')
+  eq(findMap(custom, 1, 13).actionsetting.useObject, 7588, 'custom item on Q preserved')
+  eq(findMap(custom, 1, 14).actionsetting.useObject, 38649, 'E gets Everfull Mana Potion')
+
+  local sets = { Knight = { actionBarOptions = { mappings = {} } }, Empty = {} }
+  local cur, any, done = L.applySocketItemsToSets(sets, nil, 'Knight', 1)
+  eq(cur and any, true, 'potions applied across hotkey sets')
+  eq(done.Knight and done.Empty, true, 'done flags recorded')
+  eq(findMap(sets.Knight.actionBarOptions.mappings, 1, 13).actionsetting.useObject, 38645, 'Knight Q seeded')
+  eq(findMap(sets.Empty.actionBarOptions.mappings, 1, 14).actionsetting.useObject, 38649, 'missing actionBarOptions initialized')
+  -- simulate player clearing Q later: second login does not re-seed it
+  sets.Knight.actionBarOptions.mappings = {}
+  cur, any = L.applySocketItemsToSets(sets, done, 'Knight', 1)
+  eq(cur or any, false, 'cleared Q stays empty on already-initialized set')
+  eq(#sets.Knight.actionBarOptions.mappings, 0, 'player clear respected')
+end
+
 -- finding the base bar after a death or any relog (Death and re-login, 2026-11-09): the bar's own visible flag counts
 do
   local function c(id, slots, shown) return { id = id, slots = slots, shown = shown } end
@@ -328,7 +367,7 @@ for scale = 75, 125, 5 do
       eq(r.covers, true, 'ring covers the button at ' .. scale .. '% / ' .. count)
       eq(r.size, mm.socket, 'ring is the socket size')
       eq(r.x, x, 'ring on its socket')
-      eq(r.y, mm.slotY, 'ring on the slot row')
+      eq(r.y, mm.socketY, 'ring centred vertically on the socket')
     end
   end
 end

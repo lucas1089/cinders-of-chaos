@@ -113,6 +113,33 @@ height=540 assert(not press('I') and not route('Inventory'))
 height=720 assert(route('Character Info') and route('Inventory'))
 g_game.onGameEnd()
 assert(not scheduled and windows[7].dead and windows[8].dead)
+-- unified desktop dock: I delegates to ChaosDock('equip'), attaches 50-slot cindersInventory, works beside C, Esc closes both
+do
+  function W:setWidth(v) self.width = v end
+  function W:getWidth() return self.width end
+  function W:isVisible() return self.visible ~= false end
+  local dockOpen, dockTab = false, nil
+  local dockScroller = setmetatable({ width = 376, height = 560, visible = true }, { __index = W })
+  modules.game_chaosdock = {
+    ChaosDock = {
+      isEnabled = yes,
+      isOpen = function() return dockOpen end,
+      currentTab = function() return dockTab end,
+      handles = function(t) return t == 'Main Quest' or t == 'Spellbook' end,
+      openTab = function(tab)
+        dockOpen, dockTab = true, tab
+        if tab == 'equip' then attachInventory(dockScroller, inventoryHeight(560)) end
+      end,
+      close = function() dockOpen, dockTab = false, nil detachInventory() end,
+    },
+  }
+  slots = {}
+  assert(press('I') and dockOpen and dockTab == 'equip' and isOpen('I'))
+  assert(#slots == 50 and slots[1] == 0 and slots[50] == 49, '50 starter slots fit on page 1 in unified dock')
+  assert(press('C') and isOpen('C') and isOpen('I'), 'C and unified dock open together')
+  assert(not route('Main Quest') and dockOpen and isOpen('C'), 'dock route keeps dock and C intact')
+  assert(press('Escape') and not dockOpen and not isOpen('I') and not isOpen('C'), 'Esc closes both C and unified dock')
+end
 terminate()
 assert(not rootWidget.onKeyDown)
 print('Cinders desktop panels OK')

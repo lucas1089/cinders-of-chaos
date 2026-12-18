@@ -44,13 +44,12 @@ ChaosHotbar < UIWidget
   focusable: false
   phantom: false
 
-  // the frame under everything
+  // the main bar frame wrapping 1..count (Q and E pods are detached to its left and right)
   ChaosHotbarPart
     id: body
     image-source: /modules/game_hotbar/images/hotbar_body
     image-border: 20
     anchors.left: parent.left
-    anchors.right: parent.right
     anchors.bottom: parent.bottom
 
   ChaosHotbarPart
@@ -60,7 +59,7 @@ ChaosHotbar < UIWidget
 
   ChaosHotbarPart
     id: capR
-    anchors.right: parent.right
+    anchors.left: parent.left
     anchors.bottom: parent.bottom
 
   ChaosHotbarPart
@@ -85,12 +84,12 @@ ChaosHotbar < UIWidget
 
   ChaosHotbarPart
     id: socketL
-    size: 44 44
+    size: 56 56
     image-source: /modules/game_hotbar/images/hotbar_socket
 
   ChaosHotbarPart
     id: socketR
-    size: 44 44
+    size: 56 56
     image-source: /modules/game_hotbar/images/hotbar_socket
 
   // drag handle under the body's middle
