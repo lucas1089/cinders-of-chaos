@@ -39771,10 +39771,26 @@ Result of 2026-12-18 (826 pool monsters, 3 without a file skipped; rateLoot 1):
   Hollowspire Warden were out already), and the pool line is gone: the Demon has 187 class rows (0.23 gear a kill) and 25 jewelry
   rows (38); no other monster's rows change. Tests: `tools/gen_bounty_pool_test.py`, `tests/bounty_pool_names_test.lua` (no name
   twice in the pool).
-  Open (owner): the 34 "Demon (Goblin)" spawns of the map still show the name Demon, and `MonsterType:name()` is "Demon", so every
-  system keyed on the type name (pace, loot by level, bounty, bestiary) takes them for the level 137 Demon, before this fix as
-  after it: 50 health x0.095 = about 5, experience 25 x0.10 = 2.5, loot x0.106, notable x0.24 (at level 8 it would be 50, 19.5, 1,
-  1). A rename of the base file (`base_monster_names.csv`) or its removal from the spawns is the choice.
+  Until O1048 the 34 "Demon (Goblin)" spawns of the map showed the name Demon, and `MonsterType:name()` was "Demon", so every
+  system keyed on the type name (pace, loot by level, bounty, bestiary, achievements) took them for the level 137 Demon: 50 health
+  x0.095 = about 5, experience 25 x0.10 = 2.5, loot x0.106, notable x0.24, and a "Demon" contract, bestiary count or achievement
+  kill completed on that 5-health creature.
+* **Goblin Demon (O1048, owner 2026-12-18: rename it).** Install step `goblindemon`, `tools/patch_base_goblin_demon.py`, right after
+  `monsternames` and before every reader of a monster name: the registration "Demon (Goblin)" of monsters.xml (found by name, its
+  file read from the line) becomes "Goblin Demon"; in that file only the name ("Demon" -> "Goblin Demon") and the description ("a
+  demon" -> "a goblin demon") change, stats, loot and look stay; every `<monster name="Demon (Goblin)">` of the spawn files and
+  raids follows (any case; NPC entries and house files untouched). A Lua file of the base that names "Demon (Goblin)" in a string (a
+  `Game.createMonster` would get nil) is a WARNING, not rewritten; the audited base has none (2026-12-18: monsters.xml, the spawn file
+  and two of our own scripts only). A file named neither Demon nor Goblin Demon, a second
+  registration of either name or a missing file is a WARNING and nothing of it is written; a base without the copy changes nothing.
+  Idempotent, `--dry-run`. The look: `patch_base_looks.py` gives "Goblin Demon" the picks.csv row of "Demon" (`KEEPS_LOOK_OF`), the
+  look 2977 the copy wore before. The committed tables follow, as `gen_bounty_pool.py` and `gen_bestiary_spawns.py` give them on
+  the patched copy: `bounty_pool.lua` lists "Goblin Demon" at level 8 again (25 exp, 50 health, 34 spawns; 829 hunt monsters), the
+  Demon line is the level 137 type alone, and `bestiary_spawns.lua` has the key "goblin demon" instead of "demon (goblin)". Kills of
+  the copy saved before the step stay under "demon" (the bestiary and the achievements cannot tell them apart; the wipe after the
+  beta clears them). Tests: `tools/patch_base_goblin_demon_test.py` (synthetic base: dry run, the rename, CRLF, idempotence, odd
+  bases, the generators after the step, the look, the step order), `tests/bounty_pool_names_test.lua` (one line each, Goblin Demon
+  at level 8, the bestiary key), `tools/patch_base_looks_test.py`.
 
 Loot bags (owner 2026-12-18, pt-BR: "alguns monstros estão dropando bags de loot vazias, e outros com loot. é pra eles não droparem
 bag nenhuma"). No loot table holds a bag: the bag the player sees is the corpse itself. Since O435 every monster corpse is the

@@ -30,6 +30,8 @@ SHEETS = os.path.join(REPO, 'server', 'data', 'items', 'pack30_outfits.csv')
 OWN = (os.path.join('monsters', 'chaos'), os.path.join('lua', 'chaos'))
 COLOURS = ('head', 'body', 'legs', 'feet', 'addons')
 SHEET_COLOURS = ('head', 'body', 'legs', 'feet')
+sys.path.insert(0, HERE)
+from patch_base_goblin_demon import KEEPS_LOOK_OF  # noqa: E402  (O1048: a renamed base type keeps the look of its old name)
 
 
 def wanted(picks_path=PICKS, sheets_path=SHEETS):
@@ -45,6 +47,9 @@ def wanted(picks_path=PICKS, sheets_path=SHEETS):
             s = sheets[look]
             colours = {c: s[c] for c in SHEET_COLOURS}
         out[r['monsters']] = (look, colours)
+    for new, old in KEEPS_LOOK_OF.items():
+        if old in out and new not in out:
+            out[new] = out[old]
     return out
 
 

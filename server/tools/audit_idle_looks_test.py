@@ -267,13 +267,16 @@ def main():
         check(pool[r['monsters']] == int(r['look']), '%s: the pool look of %s is %s' % (r['key'], r['monsters'], r['look']))
         check(idle[int(r['look'])][0], '%s: look %s has no idle animation' % (r['key'], r['look']))
     check(n >= 90, 'the O533 rows of picks.csv (%d)' % n)
-    # a look of a new row is not worn by a second monster of the pool
+    # a look of a new row is not worn by a second monster of the pool, unless shared_looks_allow.csv keeps the pair (O1048)
+    from audit_shared_looks import allowed, load_allow
+    shared = load_allow()
     by = {}
     for name, look in pool.items():
         by.setdefault(look, []).append(name)
     for r in csv.DictReader(open(picks, newline='')):
         if r['key'].startswith('idle_') and r['monsters'] in pool:
-            check(by[int(r['look'])] == [r['monsters']], '%s: look %s is worn by %s' % (r['key'], r['look'], by[int(r['look'])]))
+            worn = by[int(r['look'])]
+            check(worn == [r['monsters']] or allowed(r['look'], worn, shared), '%s: look %s is worn by %s' % (r['key'], r['look'], worn))
     # the generated list (O534): up to date, sorted, no player look, every pool look that stood still either walks or is allowed
     check(not I.check_walk(), I.check_walk())
     walked = I.load_walklist()
