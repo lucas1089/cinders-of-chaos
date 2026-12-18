@@ -1388,6 +1388,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/ambient_light_patch_test.py
 
+      - name: Field timers off by default (base patch 0262)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/field_timers_patch_test.py
+
       - name: Modal dialog choices wider (base patch 0215)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/modal_choices_patch_test.py

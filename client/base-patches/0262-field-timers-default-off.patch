@@ -1,0 +1,48 @@
+# Chaos: field timers off by default (client/BASE.md "0262"; mods/client_settings/classes/dataset.lua, settings.lua; after
+# 0001-0258). Lua only, no engine code. Owner 2026-12-18 ("desligue esses timers por default"): the "1:48" / "1:56" of
+# game_tileoverlays over every tile of a poison or magic field covered the map.
+#  * dataset.lua: `fieldTimers` (0041) default true -> false (a new install).
+#  * settings.lua: migrateFieldTimersDefaultOff, once per install (flag `chaosFieldTimersOffV1`), after 0214's
+#    migrateAmbientLightDefault: the saved value becomes false. setupStart saves every default, so a saved true is the
+#    old default for nearly everyone. Options > Interface "Field timers over magic walls and fields" turns them on again
+#    and that choice stays. Test: client/tools/field_timers_patch_test.py.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2010,7 +2010,7 @@
+ 	-- field timers (overlay module game_tileoverlays): the seconds left over magic walls, wild growth and other timed
+ 	-- fields; the module starts or stops watching the tiles when this changes
+ 	fieldTimers = {
+-		value = true,
++		value = false, -- Chaos: off (owner 2026-12-18; settings.lua migrateFieldTimersDefaultOff turns an old default off)
+ 		apply = function(value)
+ 			local m = modules.game_tileoverlays
+ 			if m and m.onOptionChange then
+--- a/mods/client_settings/settings.lua
++++ b/mods/client_settings/settings.lua
+@@ -253,6 +253,18 @@
+   g_settings.set("chaosAmbientLight60V1", true)
+ end
+ 
++-- Chaos: the field timers over magic walls and fields (0041) are off by default; they were on (owner 2026-12-18:
++-- "desligue esses timers por default", a "1:48" over every tile of a poison field covered the map). setupStart saves
++-- every default, so an old install holds the old true whether the player chose it or not: once per install it becomes
++-- false. Options > Interface "Field timers over magic walls and fields" turns them on again, and that choice stays.
++local function migrateFieldTimersDefaultOff()
++  if g_settings.getBoolean("chaosFieldTimersOffV1") then
++    return
++  end
++  g_settings.set("fieldTimers", false)
++  g_settings.set("chaosFieldTimersOffV1", true)
++end
++
+ local keybindOptions = KeyBind:getKeyBind("Dialogs", "Open Options")
+ local keybindCreatureNameBars = KeyBind:getKeyBind("UI", "Show/hide Creature Names and Bars")
+ local keybindFullScreen = KeyBind:getKeyBind("UI", "Toggle Fullscreen")
+@@ -281,6 +293,7 @@
+   migrateCacheUIDefaultOn()
+   migrateHdSpriteDefaultOff()
+   migrateAmbientLightDefault()
++  migrateFieldTimersDefaultOff()
+ 
+   for i, file in pairs(importFiles) do
+     g_ui.importStyle(file)
