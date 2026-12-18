@@ -38558,6 +38558,17 @@ damage"). Same percentages.
   With a Mythic Emberbrand (20%) socketed and shown in the supports window: ice 1231 + fire 245 (19.9%), health lost 1476.
   The fire is added; the ice hit is not converted. Nothing to fix.
 
+## Dry run of the monster look steps (O1055, `install_all.py` `LOOK_STEPS`)
+
+The look steps rewrite one another's work. `baselooks` puts the committed look back on a base monster, then every later map moves
+it on: `monsterdonorlooks`, `monsterwstlooks` and the rest up to `campaignbossart`. With `--dry-run` on each of them, a later step
+met the look an earlier one had only reported. The dry run of an installed server then stopped at `monsterdonorlooks` (Banshee on
+3744 of pair 86, Infernal Phantom on 3588 of pair 81), although the real run passed. Now these steps write on the throwaway copy
+of a dry run (`look_dry_flag`), as in a real run. The real folder is never their data folder in a dry run, and it is left as it
+was. Their file counts in the report include the files `baselooks` puts back and a later step moves on again, as a real run's
+do. `tools/install_all_lookchain_test.py` holds the chain, the flag and the list. Checked on a copy of an installed pair 121
+server: the whole `install_all.py --dry-run --no-sql` passes, and the copied folder hashes the same before and after.
+
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)
 
 Why: the owner's admin app "Update" runs every `install_all.py` step. Steps that write `items.otb` nodes pointing at client
