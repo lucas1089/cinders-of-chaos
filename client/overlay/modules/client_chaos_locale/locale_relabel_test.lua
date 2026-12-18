@@ -92,6 +92,23 @@ M.set('pt-BR', true)
 eq(card.text, 'Fechar', 'watch: runs before the swap')
 M.watch('trade', nil)
 
+-- 2026-12-15: the hotbar's key labels (Q, F1..F8 or 1..8, E) and a button keep their texts through pt-BR -> en -> pt-BR with
+-- the real pt_br.lua table; "E" became "AND" before
+ChaosLocaleStrings = nil
+dofile(dir .. 'pt_br.lua')
+M.tables['pt-BR'] = L.prepare(ChaosLocaleStrings['pt-BR'])
+local labels = { 'Q', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', '1', '8', 'E' }
+local keys = {}
+for i, t in ipairs(labels) do keys[i] = widget('key' .. i, 'UILabel', { text = t }) end
+local ok = widget('okButton', nil, { text = 'Fechar' })
+root = widget('root', nil, nil, { widget('hotbar', nil, nil, keys), ok })
+M.relabel('pt-BR', 'en')
+for i, t in ipairs(labels) do eq(keys[i].text, t, 'hotbar label ' .. t .. ' in English') end
+eq(ok.text, 'Close', 'a button in English')
+M.relabel('en', 'pt-BR')
+for i, t in ipairs(labels) do eq(keys[i].text, t, 'hotbar label ' .. t .. ' back in pt-BR') end
+eq(ok.text, 'Fechar', 'a button back in pt-BR')
+
 g_ui = nil
 eq(M.relabel('en', 'pt-BR'), 0, 'no root: nothing')
 

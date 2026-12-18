@@ -138,6 +138,30 @@ do
   eq(r.Buscar, nil, 'relabel pt -> en: a text of two keys is left out')
   local c = L.relabelMap({ ['Apply plan'] = 'Aplicar plano', ['Apply Plan'] = 'Aplicar plano' }, 'pt-BR', 'en')
   eq(c['Aplicar plano'], 'Apply Plan', 'relabel pt -> en: two keys that differ only in case give one of them (V39)')
+  -- 2026-12-15: the hotbar key E read "AND" after a switch to English ("E" is "And" in pt-BR); "Timers" is its own key too
+  local short = L.relabelMap({ And = 'E', AND = 'E', hr = 'h', Go = 'Ir', Timers = 'Timers', ['Timer Helper'] = 'Timers' },
+    'pt-BR', 'en')
+  eq(short.E, nil, 'relabel pt -> en: a one-letter text is left out (the hotbar key E)')
+  eq(short.h, nil, 'relabel pt -> en: a one-letter unit is left out')
+  eq(short.Ir, 'Go', 'relabel pt -> en: a two-letter text is still swapped')
+  eq(short.Timers, nil, 'relabel pt -> en: a text that is also its own key is left out')
+  eq(L.relabelMap({ And = 'E' }, 'en', 'pt-BR').And, 'E', 'relabel en -> pt: And still becomes E')
+  -- a one-letter text with an accent is one letter in UTF-8 (two bytes, a raw table) and in cp1252 (a prepared one)
+  eq(L.letters('\195\137'), 1, 'letters: UTF-8 \195\137 is one')
+  eq(L.letters('\201'), 1, 'letters: cp1252 \201 is one')
+  eq(L.letters('N\186'), 2, 'letters: cp1252 N\186 (a lone continuation byte) is two')
+  eq(L.letters('N\195\173vel'), 5, 'letters: UTF-8 N\195\173vel is five')
+  eq(L.letters(''), 0, 'letters: empty')
+  local accent = { Is = '\195\137', ['No.'] = 'N\186' }
+  eq(L.relabelMap(accent, 'pt-BR', 'en')['\195\137'], nil, 'relabel pt -> en: a one-letter UTF-8 text with an accent is left out')
+  local preparedAccent = L.relabelMap(L.prepare(accent), 'pt-BR', 'en')
+  eq(preparedAccent['\201'], nil, 'relabel pt -> en: the same letter prepared (cp1252) is left out')
+  eq(preparedAccent['N\186'], 'No.', 'relabel pt -> en: a two-letter cp1252 text is still swapped')
+  local real = L.relabelMap(L.prepare(pt), 'pt-BR', 'en')
+  for _, key in ipairs({ 'Q', 'E', 'F1', 'F8', '1', '8' }) do
+    eq(real[key], nil, 'relabel pt -> en with pt_br.lua: the hotbar label ' .. key .. ' is kept')
+  end
+  eq(real.Fechar, 'Close', 'relabel pt -> en with pt_br.lua: Fechar')
   eq(next(L.relabelMap(tbl, 'en', 'en')), nil, 'relabel: same language, nothing')
   eq(next(L.relabelMap(nil, 'en', 'pt-BR')), nil, 'relabel: no table, nothing')
 end
