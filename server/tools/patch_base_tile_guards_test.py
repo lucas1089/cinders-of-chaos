@@ -3,7 +3,7 @@
 
 The patched scripts run under LuaJIT and Lua 5.3 (each found on PATH; a missing one is skipped, in CI both are required) against a mocked engine:
 with no tile at the positions (a generated world) the event ends without an error, with the tiles (the base map) it
-transforms and removes the same items as before. The base text with no tile fails, as in the server log.
+transforms and removes the same items as before (Yasir: loads the town part and makes the NPC only on the base map). The base text with no tile fails, as in the server log.
 """
 import io
 import os
@@ -160,10 +160,10 @@ function Tile(p)
 	}
 end
 CONST_ME_MAGIC_RED = 1
-function addEvent() end
+function addEvent(f, d, ...) if select('#', ...) > 0 then f(...) end end -- spawnYasir now; bloom and decay never
 function isInArray(a, v) for i = 1, #a do if a[i] == v then return true end end return false end
 function iterateArea(f, a, b) f(a) end
-Game = {loadMap = function() end, createNpc = function() end}
+Game = {loadMap = function() LOG[#LOG + 1] = "loadMap" end, createNpc = function() LOG[#LOG + 1] = "npc" end}
 function print() end
 '''
 
@@ -172,7 +172,8 @@ CASES = {
     'flower': ('globalevents/scripts/others/griffinclawFlower.lua', 1, '["32024,32830,4"] = {5687}', 'onStartup()',
                'transform 5687>5659,effect'),
     'yasir': ('globalevents/scripts/worldchanges/yasir.lua', 1,
-              '["32393,31814,6"] = {9491}, ["32393,31815,6"] = {1, 9491}', 'onStartup(0)', 'remove 9491,remove 9491'),
+              '["32393,31814,6"] = {9491}, ["32393,31815,6"] = {1, 9491}, ["32400,31815,6"] = {}', 'onStartup(0)',
+              'remove 9491,remove 9491,loadMap,npc'),
     'spyholes': ('globalevents/scripts/wrath of the emperor quest/spyHoles.lua', 60,
                  '["33385,31139,8"] = {100, 12213}, ["33385,31134,8"] = {100, 12214}', 'onThink(5000, 0)',
                  'transform 12213>12214,transform 12214>12213'),

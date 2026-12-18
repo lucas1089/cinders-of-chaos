@@ -12,7 +12,8 @@ that step, a map without the tile). On the base map nothing changes: the tile ex
 Files (each a marker line `-- Chaos: nil tile guard (patch_base_tile_guards.py)` on top; a second run changes nothing;
 a file whose code is not the expected text is refused, exit 1, nothing written; a missing file is skipped):
   globalevents/scripts/others/griffinclawFlower.lua               onStartup -> bloom (line 16) and decayFlower (line 4)
-  globalevents/scripts/worldchanges/yasir.lua                     onStartup, removeItems (line 84)
+  globalevents/scripts/worldchanges/yasir.lua                     onStartup: ends when the town's Yasir tile is missing (no
+                                                                  loadMap, no NPC), and removeItems (line 84)
   globalevents/scripts/wrath of the emperor quest/spyHoles.lua    onThink every 5 s (line 18)
 """
 import os
@@ -29,6 +30,10 @@ FLOWER = [
 ]
 
 YASIR = [
+    # no Yasir town on this map: stop before the base town's map part is loaded and the NPC made there
+    ('\t\t\tlocal randTown = config[math.random(#config)]\n',
+     '\t\t\tlocal randTown = config[math.random(#config)]\n'
+     '\t\t\tif not Tile(randTown.yasirPosition) then return true end' + NOTE + '\n'),
     ('\t\t\t\t\titem = Tile(randTown.removeItems[i].position):getItemById(randTown.removeItems[i].itemId)\n',
      '\t\t\t\t\tlocal tile = Tile(randTown.removeItems[i].position)' + NOTE + '\n'
      '\t\t\t\t\titem = tile and tile:getItemById(randTown.removeItems[i].itemId)\n'),
