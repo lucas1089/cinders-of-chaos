@@ -500,12 +500,12 @@ try:
 
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 19, 'a good installation with a launch date: 19 checks, all OK, exit 0: ' + out)
-    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 19 OK', 'the summary line: ' + out.splitlines()[-1])
+    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 20, 'a good installation with a launch date: 20 checks, all OK, exit 0: ' + out)
+    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 20 OK', 'the summary line: ' + out.splitlines()[-1])
     ok(FAKE_KEY not in out, 'the client key is never printed')
     rc, out = go(['--json'])
     js = json.loads(out)
-    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 19 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
+    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 20 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
        and FAKE_KEY not in out, 'json run')
     rc, out = go(['--launch', '2031-04-04 18:00'])
     st = by_name(out)
@@ -516,9 +516,9 @@ try:
     write(os.path.join(cfg, 'launch_config.lua'), LCFG_OPEN)
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 19 and sorted(set(st.values())) == ['OK', 'WARN']
+    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 20 and sorted(set(st.values())) == ['OK', 'WARN']
        and [n for n, v in st.items() if v == 'WARN'] == ['launch_date'], 'open: only launch_date is WARN, exit 0: ' + out)
-    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 18 OK', 'open: the sentence and the summary: ' + out)
+    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 19 OK', 'open: the sentence and the summary: ' + out)
     ok(all(st[n] == 'OK' for n in ('dates_season', 'dates_pvp', 'dates_founder', 'dates_creator', 'patch_notes')), 'open: the date checks are OK, they wait')
     rc, out = go(['--json'])
     js = json.loads(out)
@@ -606,7 +606,7 @@ try:
                         '--backup-dir', bdir, '--cron-file', cron, '--max-players', '400'],
                        input=FACTS, capture_output=True, text=True, env={'PATH': os.environ.get('PATH', ''), 'TZ': 'UTC'})
     outl = p.stdout.splitlines()
-    ok(p.returncode in (0, 1) and len(outl) == 20 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
+    ok(p.returncode in (0, 1) and len(outl) == 21 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
        and outl[-1].startswith('launch check: '), 'the script runs under -I: ' + p.stdout + p.stderr)
     ok((p.returncode == 1) == any(l.startswith('FAIL') for l in outl), 'the exit code follows the FAIL lines')
     ok(FAKE_KEY not in p.stdout + p.stderr, 'the client key is not in the output of a real run')
