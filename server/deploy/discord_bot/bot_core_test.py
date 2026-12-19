@@ -519,20 +519,36 @@ def test_forum():
     # audit 2026-12-19: a failed classification is not seen; the catch-up reads back to it and only it
     fs = core.Store()
     core.note_seen(fs, floor + 100)
-    core.note_failed(fs, floor + 60)
-    core.note_failed(fs, floor + 80)
-    core.note_failed(fs, floor + 60)
-    check(core.failed_ids(fs) == {floor + 60, floor + 80}, 'failed messages kept once each')
-    check(core.catchup_after(fs.meta_get(core.LAST_SEEN_KEY), now, failed=core.failed_ids(fs)) == floor + 59,
+    core.note_failed(fs, floor + 60, now)
+    core.note_failed(fs, floor + 80, now)
+    core.note_failed(fs, floor + 60, now)
+    check(core.failed_ids(fs, now) == {floor + 60, floor + 80}, 'failed messages kept once each')
+    check(core.catchup_after(fs.meta_get(core.LAST_SEEN_KEY), now, failed=core.failed_ids(fs, now)) == floor + 59,
           'catch-up reads from just before the oldest failure')
     check(core.catchup_after(floor + 100, now, failed={3}) == floor, 'a failure older than 48 h: still floored')
-    check(not core.catchup_skip(fs, floor + 60) and core.catchup_skip(fs, floor + 70) and not core.catchup_skip(fs, floor + 101),
+    check(not core.catchup_skip(fs, floor + 60, now) and core.catchup_skip(fs, floor + 70, now)
+          and not core.catchup_skip(fs, floor + 101, now),
           'catch-up: a failed message again, a handled one not, a new one yes')
     core.note_seen(fs, floor + 60)
-    check(core.failed_ids(fs) == {floor + 80} and int(fs.meta_get(core.LAST_SEEN_KEY)) == floor + 100,
+    check(core.failed_ids(fs, now) == {floor + 80} and int(fs.meta_get(core.LAST_SEEN_KEY)) == floor + 100,
           'handled at last: off the failed list, last seen kept')
     fs.meta_set(core.FAILED_KEY, 'not json')
-    check(core.failed_ids(fs) == set(), 'a broken failed list reads as empty')
+    check(core.failed_ids(fs, now) == set(), 'a broken failed list reads as empty')
+    # audit review 2026-12-19: a message that always fails is given up after FAILED_TRIES attempts, and one older
+    # than the catch-up window drops out, so retry_loop does not run for ever
+    gs = core.Store()
+    core.note_seen(gs, floor + 10)
+    gave = [core.note_failed(gs, floor + 50, now) for _ in range(core.FAILED_TRIES)]
+    check(gave == [False] * (core.FAILED_TRIES - 1) + [True], 'given up at the last attempt: %s' % gave)
+    check(core.failed_ids(gs, now) == set() and int(gs.meta_get(core.LAST_SEEN_KEY)) == floor + 50,
+          'a given-up message counts as seen, nothing left to retry')
+    check(core.catchup_skip(gs, floor + 50, now), 'the catch-up passes it over')
+    core.note_failed(gs, floor + 70, now)
+    check(core.failed_ids(gs, now) == {floor + 70}, 'a new failure waits')
+    later = now + core.CATCHUP_HOURS * 3600 + 3600
+    check(core.failed_ids(gs, later) == set(), 'out of the catch-up window: no retry')
+    gs.meta_set(core.FAILED_KEY, '[%d]' % (floor + 90))
+    check(core.failed_ids(gs, now) == {floor + 90}, 'an older plain list still reads')
     check(core.report_text('teste', 'teste: baú não abre.', True) == 'teste: baú não abre.\nteste', 'forum title in front')
     check(core.report_text('', 'baú não abre', True) == 'baú não abre', 'title alone')
     check(core.report_text('também comigo', 'baú não abre', False) == 'também comigo', 'a reply keeps its own text')

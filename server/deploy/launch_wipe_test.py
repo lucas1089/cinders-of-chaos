@@ -405,6 +405,26 @@ class SqlTests(Base):
                          'chargebacks give nothing back, a refund its unrefunded share')
         self.assertEqual(db.execute('SELECT COUNT(*) FROM chaos_shop_coins WHERE coins <> bought').fetchone()[0], 0)
 
+    def test_refill_gifts_of_a_reversed_order(self):
+        """audit review 2026-12-19: a gift out of a charged-back order the receiver spent before the clawback must not
+        come back to the receiver as bought, nor be taken out of the sender's other, paid orders"""
+        db = self.reversal_db()
+        db.executescript(
+            "INSERT INTO accounts VALUES (7), (8), (9), (10), (11), (12);"
+            # 7: order 9 (1000) charged back after gifting 400 to 8 (8 spent 300 of it: 100 clawed); order 10 (500) paid
+            "INSERT INTO chaos_coin_orders VALUES (9, 7, 'credited', 1000, 0, 0), (10, 7, 'credited', 500, 0, 0),"
+            # 9: order 11 (1000) a quarter refunded, 200 gifted to 10 before; 11: order 12 (600) paid, 100 gifted to 12
+            " (11, 9, 'credited', 1000, 0, 0), (12, 11, 'credited', 600, 0, 0);"
+            "INSERT INTO chaos_coin_payments VALUES (9, 2490, 'charged_back', 0, 100), (11, 1000, 'refunded', 250, 250),"
+            " (12, 990, '', 0, 0);"
+            "INSERT INTO chaos_coin_gifts VALUES (7, 8, 400, 9, 100), (9, 10, 200, 11, 0), (11, 12, 100, 12, 0);")
+        info = {'tables': {n: {} for n in ('chaos_shop_coins', 'chaos_coin_orders', 'chaos_coin_payments',
+                                            'chaos_coin_gifts', 'accounts')}}
+        db.executescript(lw.refill_sql(info))
+        got = dict(db.execute('SELECT account_id, coins FROM chaos_shop_coins WHERE account_id >= 7').fetchall())
+        self.assertEqual(got, {7: 500, 9: 600, 10: 150, 11: 500, 12: 100},
+                         'charged back: the gift counts 0 both sides; refunded a quarter: 3/4 of it; paid: all of it')
+
     def test_paid_net_is_the_same_in_the_installer_and_the_game(self):
         """chaos_zz_coin_buckets.sql (MariaDB only: held to the same text) and coin_buckets_core.lua B.paidNetSql (run here
         on SQLite with the spent balances above)"""

@@ -149,6 +149,15 @@ class OffsiteRetention(unittest.TestCase):
         self.run_offsite(CHAOS_BACKUP_RSYNC=self.target)
         self.assertEqual(sorted(os.listdir(self.target)), ['chaos-db-chaos-20261001-030000.sql.gz', 'other-file'])
 
+    def test_target_folder_with_glob_characters(self):
+        """a [ or * in the target path does not let the newest go (it is compared as a string)"""
+        odd = os.path.join(self.tmp, 'off[site]*')
+        os.rename(self.target, odd)
+        self.target = odd
+        self.fill()
+        self.run_offsite(CHAOS_BACKUP_RSYNC=self.target)
+        self.check_target()
+
     def test_keep_zero_deletes_nothing(self):
         self.fill()
         before = sorted(os.listdir(self.target))

@@ -281,16 +281,31 @@ def catchup_after(last_seen, now_ts, hours=CATCHUP_HOURS, failed=()):
     return max(last, floor)
 
 
-def failed_ids(store):
-    """The ids of the bugs channel messages whose classification failed and that were not handled since."""
+FAILED_TRIES = 6   # classification attempts of one message before the bot gives it up (a permanent error)
+
+
+def _failed_tries(store):
+    """{message id: failed attempts} as stored (an older plain list counts one attempt each)."""
     try:
-        return set(int(i) for i in json.loads(store.meta_get(FAILED_KEY, '[]') or '[]'))
-    except (TypeError, ValueError):
-        return set()
+        raw = json.loads(store.meta_get(FAILED_KEY, '{}') or '{}')
+        if isinstance(raw, list):
+            return {int(i): 1 for i in raw}
+        return {int(k): int(v) for k, v in raw.items()}
+    except (TypeError, ValueError, AttributeError):
+        return {}
 
 
-def _set_failed(store, ids):
-    store.meta_set(FAILED_KEY, json.dumps(sorted(ids)[-FAILED_MAX:]))
+def _set_failed(store, tries):
+    keep = sorted(tries)[-FAILED_MAX:]
+    store.meta_set(FAILED_KEY, json.dumps({str(i): tries[i] for i in keep}))
+
+
+def failed_ids(store, now_ts=None):
+    """The ids of the bugs channel messages whose classification failed, not handled since, still inside the catch-up
+    window (CATCHUP_HOURS) and under FAILED_TRIES attempts. Audit review 2026-12-19: without the window and the cap a
+    message that always fails kept retry_loop reading the channel every 10 minutes for ever."""
+    floor = snowflake_at((time.time() if now_ts is None else now_ts) - CATCHUP_HOURS * 3600)
+    return set(i for i, n in _failed_tries(store).items() if i >= floor and n < FAILED_TRIES)
 
 
 def note_seen(store, message_id):
@@ -303,21 +318,28 @@ def note_seen(store, message_id):
         cur = 0
     if int(message_id) > cur:
         store.meta_set(LAST_SEEN_KEY, int(message_id))
-    failed = failed_ids(store)
-    if int(message_id) in failed:
-        failed.discard(int(message_id))
-        _set_failed(store, failed)
+    tries = _failed_tries(store)
+    if int(message_id) in tries:
+        del tries[int(message_id)]
+        _set_failed(store, tries)
 
 
-def note_failed(store, message_id):
-    """A message whose classification failed: the catch-up (at start and while failures wait) reads it again."""
-    failed = failed_ids(store)
-    if int(message_id) not in failed:
-        failed.add(int(message_id))
-        _set_failed(store, failed)
+def note_failed(store, message_id, now_ts=None):
+    """A message whose classification failed: the catch-up (at start and while failures wait) reads it again. After
+    FAILED_TRIES attempts it is given up and counts as seen (returns True then). Entries out of the window are dropped."""
+    floor = snowflake_at((time.time() if now_ts is None else now_ts) - CATCHUP_HOURS * 3600)
+    tries = {i: n for i, n in _failed_tries(store).items() if i >= floor and n < FAILED_TRIES}
+    mid = int(message_id)
+    tries[mid] = tries.get(mid, 0) + 1
+    if tries[mid] >= FAILED_TRIES:
+        _set_failed(store, tries)
+        note_seen(store, mid)
+        return True
+    _set_failed(store, tries)
+    return False
 
 
-def catchup_skip(store, message_id):
+def catchup_skip(store, message_id, now_ts=None):
     """True for a message the catch-up passes over: its report is stored, or it was handled (seen and not failed)."""
     if already_handled(store, message_id):
         return True
@@ -325,7 +347,7 @@ def catchup_skip(store, message_id):
         last = int(store.meta_get(LAST_SEEN_KEY, 0) or 0)
     except (TypeError, ValueError):
         last = 0
-    return int(message_id) <= last and int(message_id) not in failed_ids(store)
+    return int(message_id) <= last and int(message_id) not in failed_ids(store, now_ts)
 
 
 def already_handled(store, message_id):

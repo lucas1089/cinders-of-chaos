@@ -167,7 +167,10 @@ PRUNE_SH='d=$1 k=$2
 for p in chaos-db- chaos-data-; do
 	last=$(find "$d" -maxdepth 1 -type f -name "$p*" | sort | tail -n 1)
 	[ -n "$last" ] || continue
-	find "$d" -maxdepth 1 -type f -name "$p*" -mtime +"$k" ! -path "$last" -exec rm -f {} + || exit 1
+	# the newest compared as a string, not a find pattern: a [ or * in the folder name cannot let it go
+	find "$d" -maxdepth 1 -type f -name "$p*" -mtime +"$k" | while IFS= read -r f; do
+		[ "$f" = "$last" ] || rm -f "$f" || exit 1
+	done || exit 1
 done'
 if [ "$KEEP" -gt 0 ]; then
 	if [ -n "$REMOTE" ]; then

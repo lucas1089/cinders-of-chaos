@@ -158,6 +158,17 @@ async def scenario():
     await bot.BugBot.catch_up(b)
     check(claude.calls == calls and len(m1.replies) == 1, 'a second catch-up reads nothing again')
 
+    # a message that always fails (a permanent error): tried FAILED_TRIES times in all, then given up
+    claude.down = True
+    m4 = Msg(base + 40, 'o portal do ato dois some depois do chefe')
+    ch.msgs.append(m4)
+    await b.handle_report(m4)
+    for _ in range(core.FAILED_TRIES + 3):          # restarts and retry rounds
+        await bot.BugBot.catch_up(b)
+    check(claude.calls == calls + core.FAILED_TRIES, 'a permanent failure is tried %d times, not for ever (%d)'
+          % (core.FAILED_TRIES, claude.calls - calls))
+    check(core.failed_ids(store) == set(), 'nothing keeps the retry loop going')
+
 
 asyncio.run(scenario())
 print('bot_test: ok' if not fails else 'bot_test: %d failure(s)' % fails)

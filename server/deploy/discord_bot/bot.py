@@ -384,7 +384,7 @@ class BugBot(discord.Client):
         done = 0
         for src in sources:
             async for m in src.history(after=discord.Object(id=after), oldest_first=True, limit=core.CATCHUP_LIMIT):
-                if m.author.bot or core.catchup_skip(self.store, m.id):
+                if m.author.bot or core.catchup_skip(self.store, m.id, time.time()):
                     continue
                 await self.handle_report(m)
                 done += 1
@@ -533,7 +533,8 @@ class BugBot(discord.Client):
                     cls = await self.claude.classify(text, [], self.store.list('abertos'), history, self.tz)  # no images
             except Exception as e:
                 log.error('message %s: classify failed: %s', m.id, type(e).__name__)
-                core.note_failed(self.store, m.id)
+                if core.note_failed(self.store, m.id):
+                    log.error('message %s: given up after %d failed attempts', m.id, core.FAILED_TRIES)
                 await self.warn_failure(type(e).__name__)
                 return
             result = core.handle_classification(self.store, cls, m.id, m.author.id, m.jump_url)
