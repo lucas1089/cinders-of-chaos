@@ -9,7 +9,7 @@ ChaosMega5FxIds = {
 	pair = 122, first = 10438, count = 5,
 	effects = {
 		nsf_necromancer_eternal_winter = {id = 10439, dx = 0, dy = 0, ms = 3100, el = "ice", fx = "m5_surf_frost_spread", once = true},
-		nsf_necromancer_plague_pit = {id = 10438, dx = 0, dy = 0, ms = 5800, el = "earth", fx = "m5_surf_poison", once = true},
+		nsf_necromancer_plague_pit = {id = 10438, dx = 0, dy = 0, ms = 5800, el = "earth", fx = "m5_surf_poison", once = true, centre = true},
 		nsf_thief_caltrops = {id = 10440, dx = 1, dy = 1, ms = 5100, el = "physical", fx = "m5_wpn_caltrops_scatter", once = true, centre = true},
 		nsf_thief_footsteps = {id = 10442, dx = 0, dy = 0, ms = 3200, el = "death", fx = "m5_tf_stealth_crouch"},
 		nsf_thief_serpent = {id = 10441, dx = 1, dy = 1, ms = 2200, el = "earth", fx = "m5_boom_gasbomb"},

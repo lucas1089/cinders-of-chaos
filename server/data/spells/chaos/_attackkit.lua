@@ -521,7 +521,7 @@ function A.shapeStep(playerId, key, step, z, lo, hi, effect)
 		return false
 	end
 	-- O1060: a Vol. 5 effect that lasts the whole spell goes out on its first step only (once), or on the step's middle tile
-	-- only (centre: one 3 x 3 scatter, not one a tile); every other name is sent on every tile of every step as before
+	-- only (centre: one scatter or pool, not one a tile); every other name is sent on every tile of every step as before
 	local door = not step.warn and spec.nsfx and newFx()
 	local plan = door and door.plan and door.plan(spec.nsfx)
 	local tiles = step.tiles
