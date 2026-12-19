@@ -39214,6 +39214,13 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   (`bot_core.auto_patch_plan`). `preview` DMs the owner the preview with persistent buttons (meta `auto_pending`, restored with
   `add_view` at start; a newer preview or any publish with changes retires it). `publish` posts and writes the site files, then DMs a
   short note, the first run too. `player_facing` false: one log line, the changes are marked seen.
+- **Bugs closed by their fix.** A commit that fixes a Discord bug carries the trailer `Fixes-Discord-Bug: 3` (several: `3, 6`;
+  the admin app's number 900000003 is the same bug). `changes_export.py` lists every such commit of the window in `changes.json`
+  (`fixes`, format 2, any path, at most 200; the trailer never reaches the body text). Every 5 min, before the automatic patch, the
+  bot runs `bot_core.apply_fixes`: each (bug, commit) once (meta `fixes_applied`), an open bug becomes Corrigido with the note
+  "Corrigido na atualização de DATE (sha7)", so the patch notes of the same update name it. The bot reacts with a check mark
+  on each report (at most 5, from the stored jump links) and answers its author in the channel, then DMs the owner the list. A bug
+  reopened with `/bugs status` stays open until a newer commit names it. Tests: `test_fixed_by_commit` in `bot_core_test.py`.
 - **Install.** `chaos-ctl.sh discord-bot install` (idempotent): user `chaosbot`, `CHAOS_BOT_DIR/venv` (default `/opt/chaos/discord-bot`)
   from the pinned `requirements.txt`, the code copied to `CHAOS_BOT_DIR/app`, `/etc/chaos/discord-bot.env` (mode 600, from
   `.env.example`), data dir `/var/lib/chaos/discord-bot` (750), `chaos-discordbot.service` (sandboxed like the other services, writes

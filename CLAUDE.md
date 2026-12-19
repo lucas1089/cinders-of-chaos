@@ -540,6 +540,8 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
 - No names of other servers, games or clients in the repo. `check_names.py` enforces it.
   - Art pack names may appear only in `docs/CREDITS.md` and the files generated from it.
 - Every third-party asset, font, library or tool that ships goes into `docs/CREDITS.md`. Then run `gen_credits.py`.
+- A commit that fixes a bug players reported on Discord ends its message with `Fixes-Discord-Bug: N` (the bot's number; several: `3, 6`).
+  After the server update the bot closes the bug and answers the players (server/README.md "Bugs closed by their fix").
 - No real account data or player logs in the repo.
 - A player spell that deals damage or heals reads the character level and the magic level; a spell of a weapon line also reads the weapon skill (a magic level share, `spell_scaling_config.lua`). `server/tests/spell_inputs_test.lua` casts every spell of `spells_chaos.xml` and fails when one ignores an input (O468).
 - When telling the owner to run a VPS step, say first if the admin app (`android/`) can do it, and where (tab > card > button).

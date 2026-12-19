@@ -639,10 +639,36 @@ class BugBot(discord.Client):
         await self.wait_until_ready()
         while not self.is_closed():
             try:
+                await self.close_fixed_tick()  # first, so the patch notes of the same update name the bugs
+            except Exception as e:
+                log.error('fixed bugs: %s', type(e).__name__)
+            try:
                 await self.auto_patch_tick()
             except Exception as e:
                 log.error('auto patch: %s', type(e).__name__)
             await asyncio.sleep(300)
+
+    async def close_fixed_tick(self):
+        """The bugs the commits on the server fix (trailer Fixes-Discord-Bug: N, changes.json `fixes`) become
+        Corrigido; each report gets an answer in the channel and the owner a DM."""
+        export = core.load_changes(self.cfg.changes_path)
+        if not export or not export['fixes']:
+            return
+        closed = core.apply_fixes(self.store, export['fixes'])
+        if not closed:
+            return
+        for b in closed:
+            log.info('bug %d closed by commit (fixed)', b['id'])
+            for channel_id, message_id, author_id in core.report_targets(self.store, b['id']):
+                try:
+                    ch = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
+                    m = await ch.fetch_message(message_id)
+                    await m.add_reaction('\u2705')
+                    await m.reply(core.fixed_reply_text(b, '<@%d>' % author_id), mention_author=False,
+                                  allowed_mentions=discord.AllowedMentions(users=[discord.Object(id=author_id)]))
+                except Exception as e:
+                    log.info('bug %d: report %s not answered: %s', b['id'], message_id, type(e).__name__)
+        await self.dm_owner(core.fixed_owner_text(closed))
 
     async def auto_patch_tick(self):
         export = core.load_changes(self.cfg.changes_path)

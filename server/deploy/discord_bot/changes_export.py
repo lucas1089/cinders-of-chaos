@@ -9,7 +9,8 @@ the bot: the bot's sandbox cannot read the repository checkout. Two jobs, both i
      overlay and patches, website) and whose subject is not internal (gen_changelog.clean_subject: CI, docs, tests,
      tooling, anything that could carry an address, a path, a key or a name check_names.py refuses) are kept. Each one:
      sha, ts, date, subject, the first paragraph of the body (ids like O123 cut, dropped when it looks private), tags.
-     The last DAYS days (120), at most MAX commits (400), newest first, at most 300 KB. Written only when the
+     The last DAYS days (120), at most MAX commits (400), newest first, at most 300 KB. Also `fixes`: the Discord
+     bugs any commit of the window names in a trailer `Fixes-Discord-Bug: N` (bot_core.fix_ids); the bot closes them. Written only when the
      checkout's HEAD moved (or --force); owner and group of the DATA folder (the bot user), mode 0640.
   2. notes: the patch note files the bot wrote (DATA/patchnotes) that the game does not have yet are copied into
      SERVER_DATA/patchnotes (never overwritten), owner of SERVER_DATA (bot_core.sync_new_notes). The game reads the
@@ -34,10 +35,10 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FORMAT = 1
+FORMAT = 2
 MAX_BYTES = 300 * 1024
 MAX_BODY = 500
-TRAILER = re.compile(r'^(Co-Authored-By|Signed-off-by|Claude-Session|Reviewed-by|Change-Id):', re.I)
+TRAILER = re.compile(r'^(Co-Authored-By|Signed-off-by|Claude-Session|Reviewed-by|Change-Id|Fixes-Discord-Bug):', re.I)
 ROADMAP_ID = re.compile(r'\s*\(\s*O\d{1,4}(?:\s*[,/]\s*O?\d{1,4})*\s*\)|\bO\d{2,4}\b')
 ROADMAP_LEAD = re.compile(r'^\s*O\d{1,4}(?:\s*[,/]\s*O?\d{1,4})*\s*:\s*')
 # words for the team, not for players: a path (server/tools/x), a file name (x.lua), an identifier (client_chaos_x)
@@ -101,6 +102,25 @@ def collect(repo, gc, days=120, max_commits=400, now=None):
     return res[:max_commits]
 
 
+def collect_fixes(repo, gc, days=120, now=None, bot_core=None):
+    """The Discord bugs the commits of HEAD fix (trailer Fixes-Discord-Bug: N, bot_core.fix_ids), every commit of the
+    window whatever it touched: [{'bug', 'sha', 'ts', 'date'}], oldest first, at most bot_core.MAX_FIXES (the newest)."""
+    now = int(time.time() if now is None else now)
+    out = gc.git(repo, 'log', '--no-merges', '--since=@%d' % (now - days * 86400), '--format=%x1e%H%x1f%ct%x1f%B',
+                 'HEAD', '--')
+    res = []
+    for block in out.split('\x1e')[1:]:
+        parts = block.split('\x1f', 2)
+        if len(parts) != 3 or not re.fullmatch(r'[0-9a-f]{40,64}', parts[0]):
+            continue
+        sha, ct, msg = parts
+        ts = int(ct)
+        for bug in bot_core.fix_ids(msg):
+            res.append({'bug': bug, 'sha': sha, 'ts': ts, 'date': time.strftime('%Y-%m-%d', time.gmtime(ts))})
+    res.sort(key=lambda x: (x['ts'], x['bug']))
+    return res[-bot_core.MAX_FIXES:]
+
+
 def owner_of(path):
     st = os.stat(path)
     return st.st_uid, st.st_gid
@@ -141,8 +161,11 @@ def export_changes(repo, data, force=False, days=120, max_commits=400, now=None)
         except (OSError, ValueError, AttributeError):
             pass
     commits = collect(repo, gc, days, max_commits, now)
+    sys.path.insert(0, HERE)
+    import bot_core
+    fixes = collect_fixes(repo, gc, days, now, bot_core)
     doc = {'format': FORMAT, 'head': head, 'generated_at': int(time.time() if now is None else now), 'days': days,
-           'commits': commits}
+           'commits': commits, 'fixes': fixes}
     blob = json.dumps(doc, ensure_ascii=False, sort_keys=True).encode('utf-8')
     while commits and len(blob) > MAX_BYTES:
         commits.pop()

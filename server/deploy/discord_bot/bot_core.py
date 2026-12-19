@@ -1780,8 +1780,9 @@ SHA_RE = re.compile(r'^[0-9a-f]{7,64}$')
 
 
 def load_changes(path):
-    """The changes file as {'head', 'generated_at', 'commits': [{'sha', 'ts', 'date', 'subject', 'body', 'tags'}]},
-    commits newest first, or None when it is missing or unreadable."""
+    """The changes file as {'head', 'generated_at', 'commits': [{'sha', 'ts', 'date', 'subject', 'body', 'tags'}],
+    'fixes': [{'bug', 'sha', 'ts', 'date'}]}, commits newest first, fixes oldest first, or None when it is missing or
+    unreadable."""
     try:
         with open(path, encoding='utf-8') as f:
             doc = json.load(f)
@@ -1808,7 +1809,98 @@ def load_changes(path):
         gen = int(doc.get('generated_at') or 0)
     except (TypeError, ValueError):
         gen = 0
-    return {'head': doc['head'], 'generated_at': gen, 'commits': commits}
+    fixes = []
+    for x in (doc.get('fixes') or [])[:MAX_FIXES]:
+        if not isinstance(x, dict) or not SHA_RE.match(str(x.get('sha', ''))):
+            continue
+        try:
+            bug, ts = int(x.get('bug')), int(x.get('ts'))
+        except (TypeError, ValueError):
+            continue
+        if 1 <= bug < FEEDBACK_ID_BASE:
+            fixes.append({'bug': bug, 'sha': x['sha'], 'ts': ts, 'date': clean_line(x.get('date', ''), 10)})
+    fixes.sort(key=lambda x: (x['ts'], x['bug']))
+    return {'head': doc['head'], 'generated_at': gen, 'commits': commits, 'fixes': fixes}
+
+
+# ---------------------------------------------------------------- bugs closed by the commits that fix them
+# A commit that fixes a Discord bug carries the trailer `Fixes-Discord-Bug: 3` (several: `3, 6`; the admin app's
+# number 900000003 is the same bug). changes_export.py lists them in changes.json (`fixes`) from the server's checkout,
+# so a bug closes once the fix is in the server's repository (the update). The bot marks it Corrigido, answers the
+# reports in the channel and tells the owner; the patch notes then name it (fixed_unpatched).
+FIX_TRAILER = re.compile(r'^\s*Fixes-Discord-Bug\s*:\s*(.+)$', re.I | re.M)
+FEEDBACK_ID_BASE = 900000000
+MAX_FIXES = 200
+FIXES_KEEP = 2000
+JUMP_RE = re.compile(r'/channels/\d+/(\d{5,25})/(\d{5,25})$')
+
+
+def fix_ids(message):
+    """The bug ids of the Fixes-Discord-Bug trailers of a commit message (the admin app's 900000000 + id too)."""
+    ids = []
+    for m in FIX_TRAILER.finditer(message or ''):
+        for n in re.findall(r'\d{1,9}', m.group(1)):
+            n = int(n)
+            if n > FEEDBACK_ID_BASE:
+                n -= FEEDBACK_ID_BASE
+            if 1 <= n < FEEDBACK_ID_BASE and n not in ids:
+                ids.append(n)
+    return ids
+
+
+def apply_fixes(store, fixes):
+    """Each (bug, commit) once: an open bug becomes Corrigido. A bug reopened by hand stays open until a newer commit
+    names it. Returns the bugs closed now."""
+    try:
+        done = json.loads(store.meta_get('fixes_applied') or '[]')
+        if not isinstance(done, list):
+            done = []
+    except ValueError:
+        done = []
+    seen = set(done)
+    closed = []
+    for x in fixes or []:
+        key = '%d:%s' % (x['bug'], x['sha'])
+        if key in seen:
+            continue
+        seen.add(key)
+        done.append(key)
+        b = store.get(x['bug'])
+        if not b or b['status'] not in OPEN_STATUSES:
+            continue
+        note = 'Corrigido na atualização de %s (%s)' % (x['date'] or '-', x['sha'][:7])
+        closed.append(store.set_status(b['id'], 'corrigido', note=note))
+    store.meta_set('fixes_applied', json.dumps(done[-FIXES_KEEP:]))
+    return closed
+
+
+def report_targets(store, bug_id, limit=5):
+    """(channel id, message id, author id) of a bug's reports, the oldest first, at most limit."""
+    out = []
+    for r in store.reports_of(bug_id):
+        m = JUMP_RE.search(r['url'] or '')
+        if m:
+            out.append((int(m.group(1)), int(m.group(2)), int(r['author_id'])))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def fixed_reply_text(bug, mention):
+    """The answer under a report when its bug was fixed (pt-BR)."""
+    return mention + ' ' + clean('o **Bug #%d** (%s) foi corrigido e já está no servidor. Obrigado pelo relato! Se ainda '
+                           'acontecer, é só responder aqui.' % (bug['id'], bug['title']), 1800)
+
+
+def fixed_owner_text(bugs):
+    """The owner's DM for the bugs the commits closed."""
+    lines = ['Fechei %d bug%s corrigido%s pela atualização:' % (len(bugs), '' if len(bugs) == 1 else 's',
+                                                                '' if len(bugs) == 1 else 's')]
+    lines += ['- #%d %s' % (b['id'], b['title']) for b in bugs[:20]]
+    if len(bugs) > 20:
+        lines.append('- e mais %d' % (len(bugs) - 20))
+    lines.append('Para reabrir: /bugs status.')
+    return clean('\n'.join(lines), 1900)
 
 
 def select_changes(export, seen, last_at, now, first_days=FIRST_DAYS, first_max=FIRST_MAX):
