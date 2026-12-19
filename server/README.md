@@ -48372,6 +48372,25 @@ for more changes before pair 122.
   `tests/wide_missiles_test.lua` in the server loop; `tools/map_spellcraft4_fx_test.py`;
   `client/tools/sprites/gen_spellcraft4_fx_test.py`.
 
+## Vol. 5 swaps (O1060) (`data/lib/chaos_mega5_fx.lua`, gate `chaosClientPair` 122)
+
+Owner 2026-12-18: "Trocar" for eight slots after the triage of the fifth volume of a purchased effect set. Prepared, not
+built: the owner waits for more changes before pair 122.
+- **Art.** Effects 10438-10442 and the stock missiles 2, 14 and 3 rebuilt in place, cut by
+  `client/tools/sprites/gen_mega5_fx.py` (client/MANIFEST.md "Vol. 5 swaps of pair 122 (O1060)"). Ids, send offsets and send
+  rules: the generated `data/lib/chaos_mega5_fx_ids.lua`; tags `m5_` in `data/spells/spell_fx_elements.csv`.
+- **New spells.** `chaos_new_spell_fx.lua` sends Plague Pit, Eternal Winter, Caltrop Scatter, Smoke Serpent and Silent Step
+  from the Vol. 5 table ahead of the Vol. 4 and O993 layers (`C.M5 = false` is a test switch). `C.plan(name)` gives the
+  attack kit the send rules: `once` (a zone or a phased ultimate sends the art on its first step only, the art lasts the
+  spell) and `centre` (one effect on the middle tile, `ChaosSpellShapes.centre`). Damage, tiles and times do not change.
+- **Bolts and arrow.** `chaos_mega5_fx.register()` names the three missiles in ChaosVfxMissile at (1, 1);
+  `chaos_pack29_vfx.lua` maps CONST_ANI_BOLT, CONST_ANI_POWERBOLT and CONST_ANI_ARROW to them, so the src-patch 0045 override
+  shifts every send once (engine and Lua), as O526 does for 5 and 37. Below pair 122 the names do not exist and nothing is
+  shifted.
+- **Below pair 122 nothing changes.** The door answers nil; every name sends its O993 pick, every bolt flies unshifted.
+- Tests: `tests/mega5_fx_test.lua`, `tests/spell_shapes_test.lua` (once and centre on the fake engine),
+  `tests/pack29_vfx_test.lua` (the overrides of 2, 14, 3 only from pair 122); `client/tools/sprites/gen_mega5_fx_test.py`.
+
 ## NPC looks (O1035) (`tools/install_npc_looks.py` step `npclooks`, `data/npc/npc_looks.csv`, `data/npc/npc_look_facts.csv`, `data/npc/npc_look_same.csv`, `data/npc/npc_look_base.csv`)
 
 Owner 2026-12-16: "Pode trocar os looks dos NPCs." Town NPCs now look alive. They no longer look like monsters.

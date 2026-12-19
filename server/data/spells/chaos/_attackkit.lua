@@ -520,7 +520,17 @@ function A.shapeStep(playerId, key, step, z, lo, hi, effect)
 	if not player or not spec or player:getHealth() <= 0 then
 		return false
 	end
-	for _, t in ipairs(step.tiles) do
+	-- O1060: a Vol. 5 effect that lasts the whole spell goes out on its first step only (once), or on the step's middle tile
+	-- only (centre: one 3 x 3 scatter, not one a tile); every other name is sent on every tile of every step as before
+	local door = not step.warn and spec.nsfx and newFx()
+	local plan = door and door.plan and door.plan(spec.nsfx)
+	local tiles = step.tiles
+	if plan and plan.once and (step.atMs or 0) > 0 then
+		tiles = {}
+	elseif plan and plan.centre and #tiles > 0 then
+		tiles = {S.centre(tiles)}
+	end
+	for _, t in ipairs(tiles) do
 		local p = Position(t[1], t[2], z)
 		if step.warn then
 			local door = spec.nswarn and newFx()

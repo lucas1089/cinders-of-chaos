@@ -287,6 +287,10 @@ PAIR_FX_FIXES = 122   # the effect, missile and item art defects of the three pa
                     # client/tools/sprites/fix_fx_p122.py build, last step of pair 122): stock-id effects of the pack 36 import
                     # (mesh, cut edges, the pink MAGIC_BLUE, ends at full size), vfx soft alpha, frame times, item loops; no new
                     # id. The other tools' `live` take the fixed forms (fix_fx_p122.fixed_ids). Not built yet.
+PAIR_MEGA5 = 122   # five new spell effects 10438-10442 and the stock missiles 2, 14 and 3 rebuilt in place from the fifth volume of a
+                    # purchased 32 px effect set (O1060, owner 2026-12-18 "Trocar"; client/tools/sprites/gen_mega5_fx.py build, last
+                    # step of pair 122, on the output of the elemental chests): sent only from this pair (data/lib/chaos_mega5_fx.lua;
+                    # the bolts and arrow at (1, 1) through the src-patch 0045 override). Not built yet.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 

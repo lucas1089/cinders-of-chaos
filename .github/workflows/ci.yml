@@ -735,6 +735,9 @@ jobs:
           # the spell effects and projectiles of pair 122 (O1002, not built yet): a synthetic Vol. 4 set (32 and 64 px, a cone, a missile, a reject) built into a synthetic pair 121 and read back, the foot shift of the body effects, the refusals, the committed table, sums, ids file, tags, catalog, HD keep rows and wide missile fallbacks (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft4_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft4_fx.py check
+          # the eight Vol. 5 swaps of pair 122 (O1060, not built yet): a synthetic set (a three-sheet sequence, a hold, a loop twice, three missiles) built into a synthetic step 8 output and read back, missiles 2 / 14 / 3 in place, the refusals, the committed table, sums, old sums, ids file, tags and HD rows (no pack picture in git)
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_mega5_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_mega5_fx.py check
           # the art of the new spells of every class (O982, pair 121): drawn by code, the line specs, tables, sums, ids file and tags in their blocks (effects 9309-9756, missiles 364-419); the pair builder on a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
@@ -4268,6 +4271,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_chest_looks.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The five elemental chests of pair 122 sit at their ids (gen_elemental_chests.py live; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_elemental_chests.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The Vol. 5 swaps of pair 122 sit at their ids (gen_mega5_fx.py live, O1060; pending before: missiles 2, 3, 14 in their pair 121 form)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_mega5_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)
           python3 -I chaos/client/tools/sprites/restore_art_items.py check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # Every map editor brush and palette id draws in the pair (check_editor_palette.py --dat, O879; blank ids pending before pair 102)

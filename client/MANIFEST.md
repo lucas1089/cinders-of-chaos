@@ -10201,10 +10201,52 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
      `python3 -I client/tools/sprites/gen_elemental_chests.py build OUT5/Tibia.dat OUT5/Tibia.spr OUT6` (items must end at
      48484) appends client 48485-48489; then `gen_elemental_chests.py live OUT6/Tibia.dat OUT6/Tibia.spr`. A dry build on
      pair 121 with step 7 (2026-12-17): 5 items appended, the append-only guard of check_pair passed.
+  9. Pair 122 also carries the eight Vol. 5 swaps of O1060 ("Vol. 5 swaps of pair 122 (O1060)" below): last, on the output of
+     step 8, `python3 -I client/tools/sprites/gen_mega5_fx.py build OUT6/Tibia.dat OUT6/Tibia.spr OUT7 --src V5_DIR` (the
+     input must hold 10,437 effects and 446 missiles, and its missiles 2, 3 and 14 their pair 121 form) appends effects
+     10438-10442 and rebuilds the missiles 2, 14 and 3 in place; then `gen_mega5_fx.py live OUT7/Tibia.dat OUT7/Tibia.spr`.
+     No earlier step touches 2, 3 or 14 (fix_fx_p122 retimes other missiles only).
 - **Server.** The door `data/lib/chaos_spellcraft4_fx.lua` and the new spell fit of `server/tools/map_spellcraft4_fx.py`
   (server/README.md "Spellcraft Vol. 4 effects (O1002)").
 - **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
   synthetic pair 121 and read back, the refusals; fx venv).
+
+## Vol. 5 swaps of pair 122 (O1060; prepared 2026-12-18, not built: the owner waits for more changes)
+- **What.** Owner 2026-12-18, after a triage of the two new zips (v1.9 oblique and v1.1 top-down of the fifth volume of a
+  purchased effect set; docs/CREDITS.md) and a before / after video: "Trocar" for eight slots, nothing else. Tool
+  `tools/sprites/gen_mega5_fx.py` (`table`, `old`, `build`, `check`, `ids`, `live`), test `gen_mega5_fx_test.py`. The plan
+  is in the tool (`PLAN`); only the v1.9 32 px sheets are read (the top-down edition leans the wrong way for our camera).
+  No pack picture or name in git: `art_import/mega5_fx.csv` (src = 12 hex of each sheet file), `mega5_fx.sums` and
+  `mega5_fx.pair121.sums` (the pair 121 form of the three missiles it replaces).
+
+  | Slot | Today (pair 121) | From pair 122 | Send |
+  |---|---|---|---|
+  | Plague Pit (366) | 8933 (O993) | 10438 poison pool: spread, one idle loop, fade (5.8 s) | first pulse only, every tile |
+  | Eternal Winter (377) | 8949 (O993) | 10439 hoarfrost spread, held to 3.0 s | first phase only, every tile |
+  | Caltrop Scatter (339) | 6693 (O993) | 10440 3 x 3 caltrop scatter, held to 5.0 s | first pulse only, centre tile |
+  | Smoke Serpent (348) | 8781 (O993) | 10441 poison gas bomb (2.2 s) | every tile of the bend |
+  | Silent Step (351) | 7918 (O993; 9516 is the code art, sent only with C.PACK off) | 10442 stealth smoke, loop twice | the caster |
+  | missile 2 CONST_ANI_BOLT | 1 x 1, 1 phase | crossbow bolt, 3 x 3, 8 phases | (1, 1) by src-patch 0045 |
+  | missile 14 CONST_ANI_POWERBOLT | 1 x 1, 1 phase | ballista bolt, 3 x 3, 12 phases | (1, 1) by src-patch 0045 |
+  | missile 3 CONST_ANI_ARROW | 1 x 1, 1 phase | plain arrow, 3 x 3, 8 phases | (1, 1) by src-patch 0045 |
+
+  Kept on purpose: 24 and 50 (the coloured piercing and drill bolts of two ammunition bands of chaos_archery_config.lua; one
+  plain bolt for three bands would erase what the bands draw), 54 (no band's ammunition, it would copy 3), and the
+  "Manter" / "Talvez" rows of the triage (6, 7, 8, 9, 10, 35, 49, Thorned Net, Cloak of the Guild, Blinding Powder, Ravager
+  Leap, the NPC marks).
+- **Cut.** The O896 / O1002 house rules: alpha 0 / 144 / 255, lone pixels, empty and equal frames, loops that close,
+  one-shots end blank, 100 ms a phase for effects and 83 ms for missiles; a sequence of sheets on one canvas by their anchor
+  tiles; `hold` keeps the last art phase to the end of the spell; the stealth smoke (a body effect) moves by (-8, -4) onto our
+  feet. The thin bolt and arrow pass the mesh rule by name (`MESH_ALLOW`: the 1 px shaft of a diagonal heading). Missiles: the
+  8 heading rows into the 3 x 3 patterns of gen_pack27_fx.MISSILE_DIR, as in O1002.
+- **Server.** `data/lib/chaos_mega5_fx.lua` (gate `chaosClientPair` 122) reads the generated
+  `data/lib/chaos_mega5_fx_ids.lua`; `chaos_new_spell_fx.lua` sends the five names ahead of the Vol. 4 / O993 layers and gives
+  the attack kit their send rules (`plan`: once, centre); `chaos_pack29_vfx.lua` maps CONST_ANI_BOLT / POWERBOLT / ARROW to
+  the in-place art, so the engine override sends every bolt and arrow at (1, 1) (as O526 did for 5 and 37). Tags `m5_` in
+  `spell_fx_elements.csv`, HD keep rows (the old rows of 2, 3, 14 replaced). server/README.md "Vol. 5 swaps (O1060)".
+- **Build.** See "Pair 122 (pending)" step 9. A dry build on a stand-in of steps 1-8 (2026-12-18: pair 121 plus 681 blank
+  effects and 27 blank missiles, so the counts match; not a real pair 122): 5 effects appended, 3 missiles replaced in place,
+  649 sprites appended, every other entry byte for byte, `live` OK, the same bytes twice; output deleted.
 
 ## Idle breath of pair 122 (O1028; prepared 2026-12-16, not built: the owner waits for more changes)
 - **Why.** The script idle of 4 phases (`fun_costume_motion.breath_cycle`, stretch 1.4 rows) gave 0, 1, 1, 1 rows: the standing

@@ -5134,3 +5134,8 @@ id,name,element
 10435,sc4_whirlpool_jet_spray_sw,ice
 10436,sc4_whirlpool_jet_spray_w,ice
 10437,sc4_whirlpool_jet_spray_nw,ice
+10438,m5_surf_poison,earth
+10439,m5_surf_frost_spread,ice
+10440,m5_wpn_caltrops_scatter,physical
+10441,m5_boom_gasbomb,earth
+10442,m5_tf_stealth_crouch,death

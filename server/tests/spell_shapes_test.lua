@@ -315,5 +315,40 @@ old = 0
 for _, c in ipairs(calls) do if c.kind == "fx" and c.name == "test_warn" then old = old + 1 end end
 eq(old, 9, "below pair 121 the old warning")
 
+-- O1060: a `once` effect goes out on the first pulse only, a `centre` one on the middle tile only; the hits are unchanged
+local S2 = ChaosSpellShapes
+ok(S2.centre({{4, 4}, {5, 4}, {6, 4}, {4, 5}, {5, 5}, {6, 5}, {4, 6}, {5, 6}, {6, 6}})[1] == 5, "the centre of a 3 x 3 disc")
+ok(S2.centre({{1, 1}, {2, 1}})[1] == 2 and S2.centre({}) == nil, "half rounds up; no tiles, no centre")
+N.spells.t_zone.nsfx = "nsf_test_pool"
+local plans = {nsf_test_pool = {once = true}}
+local doorAt = {}
+ChaosNewSpellFx = {at = function(pos, name) doorAt[#doorAt + 1] = {name = name, x = pos.x, y = pos.y}; return true end,
+	shoot = function() return true end, plan = function(name) return plans[name] end}
+reset()
+p = player()
+t1 = creature(104, 100)
+ok(A.cast("t_zone", p, {target = t1}), "a once zone casts")
+eq(#doorAt, 9, "the pool on the nine tiles of the first pulse")
+run()
+eq(#doorAt, 9, "no pool again on the later pulses")
+eq(#hits(), 3, "every pulse still hits")
+plans.nsf_test_pool = {once = true, centre = true}
+doorAt = {}
+reset()
+p = player()
+t1 = creature(104, 100)
+A.cast("t_zone", p, {target = t1})
+run()
+ok(#doorAt == 1 and doorAt[1].x == 104 and doorAt[1].y == 100, "centre: one effect on the target tile, once")
+plans.nsf_test_pool = nil
+doorAt = {}
+reset()
+p = player()
+t1 = creature(104, 100)
+A.cast("t_zone", p, {target = t1})
+run()
+eq(#doorAt, 27, "a name without a plan: every tile of every pulse, as before")
+N.spells.t_zone.nsfx = nil
+
 dofile = realDofile
 print("spell_shapes_test: " .. checks .. " checks ok")
