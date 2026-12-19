@@ -135,7 +135,9 @@ LONG_TILES = 10              # the largest canvas side of a long beam (the caste
 
 def digest(a):
     import numpy as np
-    return hashlib.sha256(np.ascontiguousarray(a).tobytes() + repr(a.shape).encode()).hexdigest()
+    h = hashlib.sha256(np.ascontiguousarray(a))     # the bytes, then the shape, without joining copies
+    h.update(repr(a.shape).encode())
+    return h.hexdigest()
 
 
 def pieces():
@@ -840,7 +842,7 @@ def live(dat_path, spr_path, only_long=False):
     alone, for a pair whose earlier rows this run did not write)"""
     import numpy as np
     sys.path.insert(0, HERE)
-    from datspr import Dat, Spr
+    from datspr import Dat, Spr, zero_clear
     from import_vfx import render_back
     dat, spr = Dat(dat_path), Spr(spr_path)
     rows = [r for r in read_spec() if r['kind'] == 'long' or not only_long]
@@ -867,7 +869,7 @@ def live(dat_path, spr_path, only_long=False):
             errs.append('%s: durations differ' % r['name'])
         back = render_back(t, spr, 1)
         strip = np.concatenate([back[(f, 0, 0, 0)] for f in range(ph)], axis=1).copy()
-        strip[strip[..., 3] == 0] = 0
+        zero_clear(strip)
         form = strip_form(strip, r, sums, fixes, ph, w, h)
         if form is None:
             errs.append('%s: pixels differ from the sum' % r['name'])

@@ -83,12 +83,10 @@ def south_alpha(t, spr):
 def _erode(m):
     out = m.copy()
     H, W = m.shape
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            sh = np.zeros_like(m)
-            sh[max(0, -dy):H - max(0, dy), max(0, -dx):W - max(0, dx)] = \
-                m[max(0, dy):H - max(0, -dy), max(0, dx):W - max(0, -dx)]
-            out &= sh
+    p = np.pad(m, 1)                     # a pixel outside the mask is off
+    for dy in range(3):
+        for dx in range(3):
+            out &= p[dy:dy + H, dx:dx + W]
     return out
 
 
@@ -125,12 +123,72 @@ def parts(mask):
         yield part
 
 
+def run_parts(mask):
+    """the 8-connected parts of a mask as row runs: (rows, starts, ends, part), run k covering row rows[k], columns
+    starts[k] to ends[k] - 1, of the part numbered part[k] (the index of the part's first run in row-major order, so the
+    order in which parts() yields them). A union-find over the runs: a run touches the runs of the row above that overlap
+    it or meet it corner to corner. The same parts as parts()'s flood fill at a tenth of its time (it was most of the live
+    pair job)."""
+    m = np.asarray(mask) != 0
+    edge = np.diff(np.pad(m, ((0, 0), (1, 1))).view(np.int8), axis=1)
+    rows, starts = np.nonzero(edge == 1)
+    ends = np.nonzero(edge == -1)[1]
+    rows, starts, ends = rows.tolist(), starts.tolist(), ends.tolist()
+    n = len(rows)
+    up = list(range(n))
+
+    def root(k):
+        while up[k] != k:
+            up[k] = up[up[k]]
+            k = up[k]
+        return k
+
+    prev, k = (0, 0), 0                  # the runs of the row above, [first, last)
+    while k < n:
+        y, first = rows[k], k
+        while k < n and rows[k] == y:
+            k += 1
+        p0, p1 = prev if prev[1] > prev[0] and rows[prev[0]] == y - 1 else (0, 0)
+        j = p0
+        for i in range(first, k):
+            s, e = starts[i], ends[i]
+            while j < p1 and ends[j] < s:            # the run above ends left of this one's corner
+                j += 1
+            q = j
+            while q < p1 and starts[q] <= e:         # overlaps or meets corner to corner (column e is right of e - 1)
+                a, b = root(i), root(q)
+                if a != b:
+                    up[max(a, b)] = min(a, b)        # the root stays the part's first run
+                q += 1
+        prev = (first, k)
+    return rows, starts, ends, [root(i) for i in range(n)]
+
+
 def largest_part(mask):
-    """the biggest 8-connected part of a mask (what the body holds, cut off by the opening, falls away)"""
-    best = max(parts(mask), key=len)
+    """the biggest 8-connected part of a mask (what the body holds, cut off by the opening, falls away); of parts of the
+    same size the one parts() yields first"""
+    rows, starts, ends, part = run_parts(mask)
+    if not rows:
+        raise ValueError('largest_part of an empty mask')
+    size = {}
+    for i, r in enumerate(part):
+        size[r] = size.get(r, 0) + ends[i] - starts[i]
+    best = min(size, key=lambda r: (-size[r], r))    # biggest; of equal ones the first part in row-major order
     out = np.zeros_like(mask)
-    ys, xs = zip(*best)
-    out[list(ys), list(xs)] = True
+    for i, r in enumerate(part):
+        if r == best:
+            out[rows[i], starts[i]:ends[i]] = True
+    return out
+
+
+def parts_touching(mask, lo, hi):
+    """the 8-connected parts of a mask that have a pixel in the columns lo to hi, as one mask"""
+    rows, starts, ends, part = run_parts(mask)
+    keep = {r for i, r in enumerate(part) if starts[i] <= hi and ends[i] > lo}
+    out = np.zeros_like(mask)
+    for i, r in enumerate(part):
+        if r in keep:
+            out[rows[i], starts[i]:ends[i]] = True
     return out
 
 
@@ -166,12 +224,7 @@ def measure(alpha, ox=0, oy=0, floating=False, centre=CENTRE):
         # staff's foot standing beside the body touches none and stays out.
         full = solid(mask, 1)
         full[:ground] = False
-        band = np.zeros_like(full)
-        lo_c, hi_c = cxs.min(), cxs.max()
-        for part in parts(full):
-            if any(lo_c <= x <= hi_c for _, x in part):
-                py, px = zip(*part)
-                band[list(py), list(px)] = True
+        band = parts_touching(full, cxs.min(), cxs.max())
         if not band.any():
             band = core.copy()
             band[:ground] = False

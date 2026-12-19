@@ -124,6 +124,53 @@ check(goa.anchor_of(Thing((8, 8)), None, 1) == goa.measure(figure()[:32, 16:48],
       'a positive displacement is unchanged')
 goa.south_alpha = real_south
 
+
+# largest_part joins row runs; it keeps the part the flood fill of parts() keeps, ties to the first in row-major order
+def flood_largest(mask):
+    out = np.zeros_like(mask)
+    ys, xs = zip(*max(goa.parts(mask), key=len))
+    out[list(ys), list(xs)] = True
+    return out
+
+
+def shift_erode(m):
+    """the erosion as nine shifted copies (the padded slices of _erode give the same)"""
+    out = m.copy()
+    H, W = m.shape
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            sh = np.zeros_like(m)
+            sh[max(0, -dy):H - max(0, dy), max(0, -dx):W - max(0, dx)] = \
+                m[max(0, dy):H - max(0, -dy), max(0, dx):W - max(0, -dx)]
+            out &= sh
+    return out
+
+
+rng = np.random.default_rng(576)
+for k in range(400):
+    h, w = int(rng.integers(1, 40)), int(rng.integers(1, 40))
+    m = rng.random((h, w)) < rng.uniform(0.05, 0.7)
+    check(np.array_equal(goa._erode(m), shift_erode(m)), '_erode as the shifted copies: mask %d' % k)
+    if k % 4 == 0:
+        m = goa.solid(m | np.roll(m, 1, axis=1), 1)
+    if not m.any():
+        continue
+    check(np.array_equal(goa.largest_part(m), flood_largest(m)), 'largest_part as the flood fill: mask %d' % k)
+    lo = int(rng.integers(0, w))
+    hi = int(rng.integers(lo, w))
+    want = np.zeros_like(m)
+    for part in goa.parts(m):
+        if any(lo <= x <= hi for _, x in part):
+            py, px = zip(*part)
+            want[list(py), list(px)] = True
+    check(np.array_equal(goa.parts_touching(m, lo, hi), want), 'parts_touching as the flood fill: mask %d' % k)
+diag = np.zeros((6, 6), bool)
+diag[[0, 1, 2], [0, 1, 2]] = True
+diag[[3, 4, 5], [5, 4, 3]] = True
+check(np.array_equal(goa.largest_part(diag), flood_largest(diag)) and goa.largest_part(diag)[0, 0],
+      'corner-to-corner pixels join; of two equal parts the first')
+check(goa.largest_part(figure() >= goa.ALPHA).sum() == 30 * 12 + 2 * 40, 'one part: the whole figure')
+
 if fails:
     sys.exit('gen_outfit_anchors_test: %d failed' % fails)
 print('gen_outfit_anchors_test: OK')

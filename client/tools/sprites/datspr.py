@@ -264,15 +264,20 @@ class Spr:
         sz = struct.unpack_from('<H', m, o + 3)[0]
         p = o + 5; end = p + sz; bpp = 4 if self.alpha else 3
         img = np.zeros((1024, 4), np.uint8)
-        px = 0
-        while p < end:
-            t, cnt = struct.unpack_from('<HH', m, p); p += 4
+        flat = img.reshape(-1)
+        src = np.frombuffer(m, dtype=np.uint8, offset=p)     # one view of the record and what follows, sliced per run
+        q, px = 0, 0
+        while p + q < end:
+            t, cnt = struct.unpack_from('<HH', m, p + q); q += 4
             px += t
             if cnt:
-                raw = np.frombuffer(m, dtype=np.uint8, count=cnt * bpp, offset=p).reshape(cnt, bpp)
-                img[px:px + cnt, :3] = raw[:, :3]
-                img[px:px + cnt, 3] = raw[:, 3] if self.alpha else 255
-                p += cnt * bpp; px += cnt
+                if bpp == 4:
+                    flat[px * 4:(px + cnt) * 4] = src[q:q + cnt * 4]
+                else:
+                    raw = src[q:q + cnt * 3].reshape(cnt, 3)
+                    img[px:px + cnt, :3] = raw
+                    img[px:px + cnt, 3] = 255
+                q += cnt * bpp; px += cnt
         a = img.reshape(32, 32, 4)
         if len(self._cache) < 200000:
             self._cache[sid] = a
@@ -281,6 +286,17 @@ class Spr:
     def raw_record(self, sid):
         """(rgba array or None)"""
         return self.sprite(sid)
+
+
+def zero_clear(rgba):
+    """rgba[rgba[..., 3] == 0] = 0 in place (the colour under alpha 0 zeroed) and the array back: one 32-bit pass over a
+    contiguous RGBA uint8 array, five times the boolean index on the big strips of the live pair checks"""
+    if rgba.dtype == np.uint8 and rgba.shape[-1:] == (4,) and rgba.flags.c_contiguous and rgba.flags.writeable:
+        v = rgba.view('<u4')                     # alpha is the high byte of each little-endian pixel
+        np.putmask(v, v < 0x1000000, 0)
+    else:
+        rgba[rgba[..., 3] == 0] = 0
+    return rgba
 
 
 def sprite_index(t, x=0, y=0, z=0, layer=0, phase=0, ww=0, hh=0):
