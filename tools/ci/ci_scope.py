@@ -6,7 +6,7 @@ the scope job lists the files the pull request changes and this script maps each
 
   - a job token (server-tests, art, native, checks, live-pair): the whole job, every step of it (checks also runs
     models, audits, areaplan, campaign-audit and mapeditor, the balance models, audits, area planner, campaign world
-    audit and map editor C++ tests split out of it);
+    audit and map editor C++ tests split out of it; art also runs art-sprites, the second half of its sprite checks);
   - an area token (website, android, desktop, launcher, news): only the steps of a job whose `if:` names that area
     (`contains(env.CI_AREAS, ' website ')`), plus the quick steps;
   - FULL: everything, as on main;
@@ -25,7 +25,7 @@ the message of its head commit (read at the push that starts the run).
   python3 -I tools/ci/ci_scope.py --explain PATH...    (the rule and the tokens of each path)
 
 The jobs read the outputs as `needs.scope.outputs.<name>`: one 'true' / 'false' per job (server_tests, art, native,
-checks, models, audits, areaplan, campaign_audit, mapeditor, live_pair: the job runs at all), one per job with `_all` (every step of it), `areas` (' website android ', with
+checks, models, audits, areaplan, campaign_audit, mapeditor, live_pair, art_sprites: the job runs at all), one per job with `_all` (every step of it), `areas` (' website android ', with
 spaces round each name for `contains`), `full` and `reason`. ci_scope_test.py holds the table to ci.yml.
 """
 import argparse
@@ -33,7 +33,7 @@ import re
 import sys
 
 FULL = 'FULL'
-JOBS = ('server-tests', 'art', 'native', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair')
+JOBS = ('server-tests', 'art', 'native', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair', 'art-sprites')
 AREAS = ('website', 'android', 'desktop', 'launcher', 'news')
 # the areas whose steps a job holds: a job runs on a pull request when it runs whole or one of these areas is asked
 JOB_AREAS = {
@@ -47,11 +47,13 @@ JOB_AREAS = {
     'campaign-audit': (),
     'mapeditor': (),
     'live-pair': (),
+    'art-sprites': (),
 }
 # the checks job always runs on a pull request: it holds the quick steps
 ALWAYS = ('checks',)
 # models, audits, areaplan, campaign-audit and mapeditor hold steps split out of checks: they run whenever checks runs whole, so the rules name checks only
-FOLLOWS = {'models': 'checks', 'audits': 'checks', 'areaplan': 'checks', 'campaign-audit': 'checks', 'mapeditor': 'checks'}
+FOLLOWS = {'models': 'checks', 'audits': 'checks', 'areaplan': 'checks', 'campaign-audit': 'checks', 'mapeditor': 'checks',
+           'art-sprites': 'art'}   # art-sprites: the second half of the sprite checks of art (4 cores a job), runs when art runs whole
 FORCE_LABEL = 'ci-full'
 FORCE_TOKEN = '[ci full]'
 

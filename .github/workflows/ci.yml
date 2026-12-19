@@ -57,6 +57,8 @@ jobs:
       mapeditor_all: ${{ steps.scope.outputs.mapeditor_all }}
       live_pair: ${{ steps.scope.outputs.live_pair }}
       live_pair_all: ${{ steps.scope.outputs.live_pair_all }}
+      art_sprites: ${{ steps.scope.outputs.art_sprites }}
+      art_sprites_all: ${{ steps.scope.outputs.art_sprites_all }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -174,7 +176,7 @@ jobs:
           bash tools/ci/apt_install.sh --no-install-recommends ffmpeg
           /tmp/fxenv/bin/python -I tools/ci/ui_compare_test.py
 
-      - name: Outfit layer composer, art generators and sprite checks (parallel)
+      - name: Outfit layer composer, art generators and sprite checks, part 1 (parallel; part 2 runs in the art-sprites job)
         if: env.CI_ALL == 'true'
         run: |
           python3 -I tools/ci/run_parallel.py --name art-generators <<'EOF'
@@ -294,6 +296,93 @@ jobs:
           # ten hunt monster outfits 3734-3743 of levels 2100-2500 (O763, joins pair 84): our PixelLab drawings from words (art_import/apex_monsters), table, sums, words and the monster files with their stand-in looks; the test imports a synthetic drop and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_apex_monsters.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_apex_monsters_test.py
+          EOF
+
+      - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' desktop ') || contains(env.CI_AREAS, ' launcher ')
+        run: |
+          /tmp/fxenv/bin/python -I launcher/tools/gen_launcher_art.py --check  # banner and icon of the game launcher window (O339)
+          /tmp/fxenv/bin/python -I desktop/tools/gen_admin_art.py --check  # header strip and icon of the desktop admin window (O344)
+
+      - name: 'Bot live map tiles (O727): gen_bot_map_tiles.py on a synthetic world map, items folder and swatch atlas (the pyramid, the swatch order, big swatches across a tile edge, the zoom levels, the pointer)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/gen_bot_map_tiles_test.py
+
+      - name: Website wiki art is up to date with the wiki data (gen_wiki_art.py)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        # icons, guide heroes and tab banners; the same pinned Pillow and numpy as the art checks above (WebP bytes)
+        run: /tmp/fxenv/bin/python -I website/tools/gen_wiki_art.py --check
+
+      - name: Website streamer kit art is up to date (gen_streamer_kit.py, O320)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        # overlays, Twitch panels, banners and the Discord icon under plugins/chaos/assets/streamer; the same pinned Pillow and numpy
+        run: /tmp/fxenv/bin/python -I website/tools/gen_streamer_kit.py --check
+
+      - name: Website promo kit art is up to date (gen_promo_kit.py)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        # square posts, story, class cards and forum banners under plugins/chaos/assets/promo; the same pinned Pillow and numpy
+        run: /tmp/fxenv/bin/python -I website/tools/gen_promo_kit.py --check
+
+      - name: Dungeon banners match their plan and the dungeon maps (gen_dungeon_banners.py, no pair)
+        if: env.CI_ALL == 'true'
+        # the plan's tiles, boss and monsters against a fresh areagen dump (LuaJIT), the banners' pixels against the plan
+        run: /tmp/fxenv/bin/python -I client/tools/gen_dungeon_banners.py --check
+
+      - name: Class look art (class_art.py sheets read back by the importer, quick renders, import round trip)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/outfit_art/class_art_test.py
+
+      - name: Website sprite images (gen_sprite_images_test.py; outfit colours on hand-made masks, a synthetic pair)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: python3 -I website/tools/gen_sprite_images_test.py
+
+      - name: Promo videos (gen_promo_video_test.py; timeline, captions, pan, tempo, scene choice on synthetic data; no pair, no map)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: python3 -I website/tools/gen_promo_video_test.py
+
+      - name: Promo montages (gen_promo_montage_test.py; plans, captions in pt-BR and en, music, seven classes; no clips)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: python3 -I website/tools/gen_promo_montage_test.py
+
+      - name: Website trailer, shorts and screenshots (gen_site_media.py --check; O425; files, size budgets and sha256 against media/manifest.json, no source videos needed)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: python3 -I website/tools/gen_site_media.py --check
+
+      - name: Live spectator renderer (spectate_render_test.py; a synthetic pair, draw order, outfits, the pair archive)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/spectate_render_test.py
+
+      - name: Live cast relay (cast_relay_test.py; synthetic frames for every opcode, sheets, the loop, a fuzz)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/cast_relay_test.py
+
+  art-sprites:
+    # split out of art: the second half of its art generators and sprite checks, moved verbatim (one runner has 4 cores and
+    # the two halves took 6.7 min there in a row). Runs whenever art runs whole, as the step did
+    name: Sprite and art generators, part 2 (pinned Pillow and numpy)
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.art_sprites == 'true') }}
+    runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.3 and LuaJIT
+        run: bash tools/ci/apt_install.sh lua5.3 luajit
+
+      - name: Install numpy and Pillow, and the pinned Pillow and numpy of the art checks
+        # its own step so the scoped steps below (O799) find them; class effect strips and spec match the generator;
+        # Pillow's polygon fill differs between versions, so the checks run on the versions the strips were made with
+        # (gen_class_fx.py docstring)
+        run: |
+          # system packages: python3 -I does not see pip's user site
+          bash tools/ci/apt_install.sh python3-numpy python3-pil
+          python3 -m venv /tmp/fxenv
+          /tmp/fxenv/bin/pip install --quiet pillow==12.3.0 numpy==2.5.3
+
+      - name: Art generators and sprite checks, part 2 (parallel; part 1 runs in the art job)
+        run: |
+          python3 -I tools/ci/run_parallel.py --name art-generators-2 <<'EOF'
           # three hunt monster outfits 3744-3746 (O768, joins pair 86): Banshee, Werelion, Leaf Golem, our PixelLab drawings from words, sheared to the game's angle at import (art_import/relook_monsters); table, sums, words, the map with the two stock picks; the test imports a synthetic upright drop and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_relook_monsters.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_relook_monsters_test.py
@@ -656,64 +745,6 @@ jobs:
           python3 -I server/tools/map_spellcraft4_fx.py --check
           python3 -I client/tools/sprites/donor_pick_test.py
           EOF
-
-      - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' desktop ') || contains(env.CI_AREAS, ' launcher ')
-        run: |
-          /tmp/fxenv/bin/python -I launcher/tools/gen_launcher_art.py --check  # banner and icon of the game launcher window (O339)
-          /tmp/fxenv/bin/python -I desktop/tools/gen_admin_art.py --check  # header strip and icon of the desktop admin window (O344)
-
-      - name: 'Bot live map tiles (O727): gen_bot_map_tiles.py on a synthetic world map, items folder and swatch atlas (the pyramid, the swatch order, big swatches across a tile edge, the zoom levels, the pointer)'
-        if: env.CI_ALL == 'true'
-        run: python3 -I server/tools/gen_bot_map_tiles_test.py
-
-      - name: Website wiki art is up to date with the wiki data (gen_wiki_art.py)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
-        # icons, guide heroes and tab banners; the same pinned Pillow and numpy as the art checks above (WebP bytes)
-        run: /tmp/fxenv/bin/python -I website/tools/gen_wiki_art.py --check
-
-      - name: Website streamer kit art is up to date (gen_streamer_kit.py, O320)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
-        # overlays, Twitch panels, banners and the Discord icon under plugins/chaos/assets/streamer; the same pinned Pillow and numpy
-        run: /tmp/fxenv/bin/python -I website/tools/gen_streamer_kit.py --check
-
-      - name: Website promo kit art is up to date (gen_promo_kit.py)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
-        # square posts, story, class cards and forum banners under plugins/chaos/assets/promo; the same pinned Pillow and numpy
-        run: /tmp/fxenv/bin/python -I website/tools/gen_promo_kit.py --check
-
-      - name: Dungeon banners match their plan and the dungeon maps (gen_dungeon_banners.py, no pair)
-        if: env.CI_ALL == 'true'
-        # the plan's tiles, boss and monsters against a fresh areagen dump (LuaJIT), the banners' pixels against the plan
-        run: /tmp/fxenv/bin/python -I client/tools/gen_dungeon_banners.py --check
-
-      - name: Class look art (class_art.py sheets read back by the importer, quick renders, import round trip)
-        if: env.CI_ALL == 'true'
-        run: python3 -I client/tools/outfit_art/class_art_test.py
-
-      - name: Website sprite images (gen_sprite_images_test.py; outfit colours on hand-made masks, a synthetic pair)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
-        run: python3 -I website/tools/gen_sprite_images_test.py
-
-      - name: Promo videos (gen_promo_video_test.py; timeline, captions, pan, tempo, scene choice on synthetic data; no pair, no map)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
-        run: python3 -I website/tools/gen_promo_video_test.py
-
-      - name: Promo montages (gen_promo_montage_test.py; plans, captions in pt-BR and en, music, seven classes; no clips)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
-        run: python3 -I website/tools/gen_promo_montage_test.py
-
-      - name: Website trailer, shorts and screenshots (gen_site_media.py --check; O425; files, size budgets and sha256 against media/manifest.json, no source videos needed)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
-        run: python3 -I website/tools/gen_site_media.py --check
-
-      - name: Live spectator renderer (spectate_render_test.py; a synthetic pair, draw order, outfits, the pair archive)
-        if: env.CI_ALL == 'true'
-        run: python3 -I server/tools/spectate_render_test.py
-
-      - name: Live cast relay (cast_relay_test.py; synthetic frames for every opcode, sheets, the loop, a fuzz)
-        if: env.CI_ALL == 'true'
-        run: python3 -I server/tools/cast_relay_test.py
 
   native:
     name: Native checks (C++ vectors, OpenSSL, fuzz harnesses, Rust services)

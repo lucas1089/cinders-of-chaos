@@ -349,9 +349,11 @@ class Strip(Places):
 
     def field(self):
         """per pixel the strip place (s, t) of the nearest point of the spine; t is cut at -1.6 .. 1.6"""
+        # the nearest segment and the place on it per pixel first, the strip numbers once at the end (the same numbers
+        # as working them out for every segment)
         best = np.full((S, S), 1e9)
-        ss = np.zeros((S, S))
-        tt = np.zeros((S, S))
+        jj = np.zeros((S, S), np.int64)
+        uu = np.zeros((S, S))
         for j in range(self.m - 1):
             ax, ay = self.x[j], self.y[j]
             bx, by = self.x[j + 1] - ax, self.y[j + 1] - ay
@@ -360,17 +362,22 @@ class Strip(Places):
             dx, dy = k.PX - (ax + bx * u), k.PY - (ay + by * u)
             d2 = dx * dx + dy * dy
             better = d2 < best
-            if not better.any():
-                continue
-            nx = self.nx[j] + (self.nx[j + 1] - self.nx[j]) * u
-            ny = self.ny[j] + (self.ny[j + 1] - self.ny[j]) * u
-            side = dx * nx + dy * ny
-            up = self.up[j] + (self.up[j + 1] - self.up[j]) * u
-            dn = self.dn[j] + (self.dn[j + 1] - self.dn[j]) * u
-            t = np.where(side < 0, side / np.maximum(up, 0.6), side / np.maximum(dn, 0.6))
-            best = np.where(better, d2, best)
-            ss = np.where(better, (j + u) / float(self.m - 1), ss)
-            tt = np.where(better, t, tt)
+            np.copyto(best, d2, where=better)
+            np.copyto(uu, u, where=better)
+            jj[better] = j
+        near = best < 1e9
+        j, u = jj, uu
+        ax, ay = self.x[j], self.y[j]
+        bx, by = self.x[j + 1] - ax, self.y[j + 1] - ay
+        dx, dy = k.PX - (ax + bx * u), k.PY - (ay + by * u)
+        nx = self.nx[j] + (self.nx[j + 1] - self.nx[j]) * u
+        ny = self.ny[j] + (self.ny[j + 1] - self.ny[j]) * u
+        side = dx * nx + dy * ny
+        up = self.up[j] + (self.up[j + 1] - self.up[j]) * u
+        dn = self.dn[j] + (self.dn[j + 1] - self.dn[j]) * u
+        t = np.where(side < 0, side / np.maximum(up, 0.6), side / np.maximum(dn, 0.6))
+        ss = np.where(near, (j + u) / float(self.m - 1), 0.0)
+        tt = np.where(near, t, 0.0)
         return ss, np.clip(tt, -1.6, 1.6)
 
     def box(self):

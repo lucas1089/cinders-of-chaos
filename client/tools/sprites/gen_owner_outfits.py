@@ -215,6 +215,15 @@ def _label(mask):
             for dx in (-1, 0, 1):
                 n = p[1 + dy:1 + dy + H, 1 + dx:1 + dx + Wd]
                 best = np.where(mask & (n > 0), np.minimum(best, np.where(n > 0, n, best)), best)
+        # a label is the flat index + 1 of a pixel of the same part: take that pixel's label until none changes (the
+        # labels still end at the smallest index of each part, in a few rounds instead of one a pixel of its length)
+        flat = best.ravel()
+        on = flat > 0
+        while True:
+            hop = flat[flat[on] - 1]
+            if (hop == flat[on]).all():
+                break
+            flat[on] = hop
         if (best == lab).all():
             return lab
         lab = best
