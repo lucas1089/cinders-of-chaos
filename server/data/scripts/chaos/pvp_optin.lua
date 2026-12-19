@@ -277,7 +277,9 @@ end
 -- the guard's rule for one attack (the engine callback below; the tester helper's `optin probe` asks it too): RETURNVALUE_NOERROR or
 -- RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, and the refusal key; `quiet` sends no notice
 function X.guard(creature, target, quiet)
-	if not target or not target:isPlayer() then
+	-- A summoned defender shares the switch and PvP exceptions of its owner.
+	target = playerOf(target)
+	if not target then
 		return RETURNVALUE_NOERROR
 	end
 	local attacker = playerOf(creature)

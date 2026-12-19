@@ -36434,6 +36434,66 @@ Since O986 (the beta rule "PvP by choice", next section) the level 50 stays, and
 attacked by a player only when both turned their PvP on.
 
 ## PvP by choice (O986)
+
+**F4 engine check, 2026-12-15.** Use `worldType = "pvp"`, `protectionLevel = 50` and `enabled = true` in
+`pvp_optin_config.lua`. Keep the patched engine and Lua guard together. The fallback is `worldType = "no-pvp"`
+with the switch still enabled and the arena on PvP tiles. The old binary allowed direct scripted damage even in
+that fallback. Disabling the Lua guard opens the ordinary PvP world to everyone above the level threshold.
+
+Engine patch 0102 checks negative `doTargetCombat` hits between players or their summons before damage events,
+including mana drain. Area combat already checks each target. The Lua guard now resolves both owners. A field
+stores its player's runtime id separately for permission, even when a summon casts it. Each damage tick checks
+the current choice through `canDoCombat`. The original five-second owner attribution rule still decides damage
+credit, skull and protection-zone lock. A departed player's field loses permission to hurt players and summons.
+
+`tests/pvp_optin_lab.lua` is a disposable server fixture. Never install it in the game distribution. Run on a
+fresh synthetic database and a loopback-only world, once per world type. Put a flat walkable floor at z=7,
+x and y 990..1020, with the row y=1015 flagged PvP. Load the normal creature combat callbacks, the field step
+handler, the opt-in module, spells helper and keystones. Provide a stationary attackable monster named Wisp
+with 20,000 HP. Load two ungrouped level 150 players Leaf and Pond at (1003,1006,7) and (1003,1007,7), with
+20,000 HP and secure mode off. The local engine entry placed them on startup before the fixture's 800 ms timer.
+The fixture drives the switch storage directly. It checks HP, mana, energy shield and health event count, not
+the client button or network effects. Require `F4_DONE 0` and no script errors. Cases 0..3 are off/off, off/on,
+on/off and on/on. The seven row values are direct, area, summon to player, player to summon, direct Lua,
+fresh field and summon to summon. A wild monster next to the victim also takes the area hit.
+
+The fixture reported 15 failures in PvP and eight in no-pvp on 0001..0101, then zero in each mode on 0001..0102.
+Without mutual consent in ordinary PvP, 5.6-second fire fields went from 20 damage to zero, hits on summons from
+200 to zero and direct Lua from 100 to zero. The shield probe used to consume 200 mana and 100 shield and fire
+one health event. Refused probes preserved HP, all 2,000 mana and 500 shield with zero health events. With both
+on, the seven values were 100, 100, 200, 200, 100, 10, 200. The old field still dealt 20. Thorns returned 15 and
+the condition dealt 40 before switching off, zero after. No-pvp blocked all seven paths and reflection outside
+the arena even with both on. Both modes retained 100 damage by either direct path on PvP tiles with both off,
+200 PvE damage in both directions, 100 healing and 50 life leech. A follow-up on the fixed engine recorded 20
+poison damage before the source logged out, then zero from both poison and an old field. No-pvp gave zero on
+all three measurements. The initial arena check covered static PvP tiles only. Field permission uses a runtime
+id. The check did not cover copies of fields or fields restored from a saved map after restart.
+
+**F4 complete ranked matches, 2026-12-15.** On the first no-pvp 1v1, the queue and countdown worked, but the
+engine blocked the opening hit. The arena generates new floor at runtime. Patch 0102 now marks that fighting
+floor as PvP in no-pvp worlds when `Game.createTile` receives the `arena` argument. It leaves existing tiles,
+walls and spectator galleries alone. Scripted spells also require both players on PvP tiles in that world.
+The final engine check applies the match rules even when the spell runs in a separate Lua state.
+
+Use `tests/pvp_arena_lab.lua` only in a disposable instance. Use the same synthetic map with a protected
+row at y=1006 and ordinary floor at y=1007. Load the arena tables from `sql/chaos.sql` and the normal arena,
+blessings and opt-in callbacks. The local test harness placed six headless level 150 characters with 20,000 HP,
+secure mode off and distinct loopback IPs at x=1003..1008 on the protected row before the startup timer.
+Their names in order were Leaf, Pond, Mist, Sky, Moon and Fern. Start a fresh server with `ARENA_SIZE` set
+to 1, 2 or 3 in each world type. Require `ARENA_DONE` with the expected player count and no script errors.
+
+All six matches passed. The fixture formed the teams, queued both leaders and checked blocked countdown hits,
+friendly fire in team matches, enemy damage from direct hits and scripted spells, defeat without death and
+the winning team. Every participant returned to the original position with full HP, their original opt-in
+choice and no skull, combat condition or protection-zone lock. The match released its slot. Both hits were
+blocked again on ordinary floor with the attacker opted out. This covers regular victories. Disconnects,
+timeouts, battlegrounds and guild sieges were outside this engine run.
+
+A separate automated local client session checked the switch with a synthetic account. Turning it on worked,
+an immediate reversal was refused with 58 seconds left, and both on and off survived a new login. Crossing
+the static PvP row and back preserved each choice. This session used the local 50 packets per second setting
+after disconnects at 25. The ranked matches ran headlessly. No human client session or packaged beta was tested.
+
 Owner 2026-12-11 (pt-BR, translated): "PvP: in the beta, PvP only by the player's choice (turn on/off outside the cities),
 instead of open for everyone from level 50, so new players are not hunted in their first hour." Files: `pvp_optin.lua`
 (engine), `pvp_optin_core.lua` (pure), `pvp_optin_config.lua` (numbers, texts), client `game_pvpswitch`; hooks in
@@ -40297,7 +40357,7 @@ never a guess.
 | `dates_founder` | `founder_config.lua` (follows the launch, or its own window) | its own start that is not the launch, or any own window while open | |
 | `dates_creator` | `creator_codes_config.lua` `launchBonusStart`, `launchBonusDays` | cannot read | the start is not the launch, or its own while open |
 | `client_guard` | `config.lua` `clientGuardMode`, `clientGuardAllowDevKey`; the key: `CHAOS_CLIENT_KEY` of the env file, `clientGuardKey`, `clientGuardKeyFile` | mode off or not set; a dev key allowed; no key | mode `log` |
-| `world_pvp` | `config.lua` `worldType`; with `"pvp"`, `protectionLevel` and `pvp_optin_config.lua` `enabled` (F4 of docs/BETA_READINESS.md: the beta opens with PvP by choice, owner 2026-12-15) | open PvP: `"pvp"` with `enabled = false`, `"pvp-enforced"` or another value; `protectionLevel` below 50 (prod_config.py, O370); any of them unreadable | `"no-pvp"`: the F4 contingency (no PvP, the arena) |
+| `world_pvp` | `config.lua` `worldType`; with `"pvp"`, `protectionLevel` and `pvp_optin_config.lua` `enabled` (F4 of docs/BETA_READINESS.md: the beta opens with PvP by choice, owner 2026-12-15) | open PvP: `"pvp"` with `enabled = false`, `"pvp-enforced"` or another value; `protectionLevel` below 50 (prod_config.py, O370); any of them unreadable | `"no-pvp"`: the F4 contingency (no PvP, the arena). The OK and the WARN name the engine they need, built with `src-patches/0102-pvp-optin.patch`: the binary is not read |
 | `patch_notes` | `data/patchnotes/LAUNCHDATE.md` and `.pt-br.md` | | either missing; skipped (OK, "not checked") while no launch date is set |
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest database dump of the backup folder (`CHAOS_BACKUP_DIR/db/chaos-db-*.sql.gz`, `backup.sh`); a `.partial` of a killed run, the data archive and other files do not count | none | 24 hours old or more |

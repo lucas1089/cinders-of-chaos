@@ -1,0 +1,123 @@
+# Applies after 0001-0101. F4 (O986), server/README.md, PvP by choice.
+--- a/src/combat.h
++++ b/src/combat.h
+@@ -213,8 +213,10 @@
+ 			return 0;
+ 		}
+ 		void onStepInField(Creature* creature);
+-
+-	private:
++		void setPvpSource(uint32_t id) { pvpSource = id; }
++
++	private:
++		uint32_t pvpSource = 0; // permission only, never damage credit
+ 		int64_t createTime;
+ };
+ 
+--- a/src/condition.h
++++ b/src/condition.h
+@@ -272,6 +272,7 @@
+ 		}
+ 		int32_t getTotalDamage() const;
+ 
++		void setPvpSource(uint32_t id) { pvpSource = id; }
+ 		void setInitDamage(int32_t initDamage) {
+ 			this->initDamage = initDamage;
+ 		}
+@@ -293,6 +294,7 @@
+ 		bool delayed = false;
+ 		bool field = false;
+ 		uint32_t owner = 0;
++		uint32_t pvpSource = 0; // separate from attribution when a field ages
+ 
+ 		bool init();
+ 
+--- a/src/combat.cpp
++++ b/src/combat.cpp
+@@ -633,6 +633,11 @@
+ 		Item* item = Item::CreateItem(itemId);
+ 		if (caster) {
+ 			item->setOwner(caster->getID());
++			if (auto* field = item->getMagicField()) {
++				if (isPlayerCombat(caster)) {
++					field->setPvpSource(caster->getPlayer() ? caster->getID() : caster->getMaster()->getID());
++				}
++			}
+ 		}
+ 
+ 		ReturnValue ret = g_game.internalAddItem(tile, item);
+@@ -1527,7 +1532,9 @@
+ 
+ 	const ItemType& it = items[getID()];
+ 	if (it.conditionDamage) {
+-		Condition* conditionCopy = it.conditionDamage->clone();
++		ConditionDamage* conditionCopy = it.conditionDamage->clone();
++		// F4: keep permission on every tick, leaving the five-second credit rule untouched.
++		conditionCopy->setPvpSource(pvpSource);
+ 		uint32_t ownerId = getOwner();
+ 		if (ownerId) {
+ 			bool harmfulField = true;
+--- a/src/condition.cpp
++++ b/src/condition.cpp
+@@ -1480,11 +1480,23 @@
+ 	damage.primary.type = Combat::ConditionToDamageType(conditionType);
+ 
+ 	Creature* attacker = g_game.getCreatureByID(owner);
++	Creature* permission = attacker;
++	if (Combat::isPlayerCombat(creature)) {
++		// Player runtime ids start at 0x10000000, monsters at 0x40000000. A disconnected
++		// player's condition must never become environmental damage against another player.
++		if (pvpSource) {
++			permission = g_game.getPlayerByID(pvpSource);
++		}
++		if ((pvpSource || (owner >= 0x10000000 && owner < 0x40000000)) &&
++		    (!permission || permission->getHealth() <= 0 || permission->isRemoved())) {
++			return false;
++		}
++	}
+ 	if (field && creature->getPlayer() && attacker && attacker->getPlayer()) {
+ 		damage.primary.value = static_cast<int32_t>(std::round(damage.primary.value / 2.));
+ 	}
+ 
+-	if (!creature->isAttackable() || Combat::canDoCombat(attacker, creature) != RETURNVALUE_NOERROR) {
++	if (!creature->isAttackable() || Combat::canDoCombat(permission, creature) != RETURNVALUE_NOERROR) {
+ 		if (!creature->isInGhostMode()) {
+ 			g_game.addMagicEffect(creature->getPosition(), CONST_ME_POFF);
+ 		}
+@@ -1517,6 +1529,7 @@
+ 
+ 	setTicks(condition->getTicks());
+ 	owner = conditionDamage.owner;
++	pvpSource = conditionDamage.pvpSource;
+ 	maxDamage = conditionDamage.maxDamage;
+ 	minDamage = conditionDamage.minDamage;
+ 	startDamage = conditionDamage.startDamage;
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -3723,6 +3723,13 @@
+ 	damage.primary.type = combatType;
+ 	damage.primary.value = normal_random(getNumber<int32_t>(L, 4), getNumber<int32_t>(L, 5));
+ 
++	// F4: this direct Lua entry skips Combat::doCombat. Reuse its target check for harmful
++	// player-vs-player hits (including mana drain, reflected damage and either side's summons).
++	if (damage.primary.value < 0 && creature && creature != target && Combat::isPlayerCombat(creature) &&
++	    Combat::isPlayerCombat(target) && Combat::canDoCombat(creature, target) != RETURNVALUE_NOERROR) {
++		pushBoolean(L, false);
++		return 1;
++	}
+ 	Combat::doTargetCombat(creature, target, damage, params);
+ 	pushBoolean(L, true);
+ 	return 1;
+@@ -5004,6 +5011,12 @@
+ 			tile = new StaticTile(position.x, position.y, position.z);
+ 		}
+ 
++		// F4: only newly allocated dynamic arena floor in the fallback world. Never change
++		// an existing tile or the ordinary two-argument createTile behaviour.
++		if (isDynamic && g_game.getWorldType() == WORLD_TYPE_NO_PVP && isTable(L, 1) &&
++		    lua_gettop(L) == 3 && getString(L, 3) == "arena") {
++			tile->setFlag(TILESTATE_PVPZONE);
++		}
+ 		g_game.map.setTile(position, tile);
+ 	}
+ 

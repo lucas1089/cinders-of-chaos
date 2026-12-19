@@ -148,12 +148,13 @@ try:
     # --------------------------------------------------------------- worldType and PvP by choice (F4, owner 2026-12-15)
     OPTIN_ON, OPTIN_OFF = 'return {\n\tenabled = true,\n\topcode = 105\n}\n', 'return {enabled = false}\n'
     r = L.check_world_pvp(cfg_lua, OPTIN_ON)
-    ok(status(r) == 'OK' and '"pvp"' in r[2] and 'enabled = true' in r[2] and 'pvp_optin.lua (onTargetCombat)' in r[2],
-       'world_pvp: pvp with PvP by choice is OK, and names the live rule: ' + r[2])
+    ok(status(r) == 'OK' and '"pvp"' in r[2] and 'enabled = true' in r[2] and 'pvp_optin.lua (onTargetCombat)' in r[2]
+       and '0102-pvp-optin' in r[2], 'world_pvp: pvp with PvP by choice is OK, and names the rule and the engine patch: ' + r[2])
     r = L.check_world_pvp(cfg_lua, OPTIN_OFF)
     ok(status(r) == 'FAIL' and 'open to everyone' in r[2], 'world_pvp: pvp with the opt-in off is open PvP, FAIL: ' + r[2])
     r = L.check_world_pvp('worldType = "no-pvp"\n', None)
-    ok(status(r) == 'WARN' and 'contingency' in r[2], 'world_pvp: no-pvp is the contingency, WARN, the opt-in is not read: ' + r[2])
+    ok(status(r) == 'WARN' and 'contingency' in r[2] and '0102-pvp-optin' in r[2],
+       'world_pvp: no-pvp is the contingency, WARN, the opt-in is not read, the arena names the engine patch: ' + r[2])
     ok(status(L.check_world_pvp('worldType = "No-PvP"\n', None)) == 'WARN', 'world_pvp: the case of worldType does not matter')
     r = L.check_world_pvp('worldType = "pvp-enforced"\n', OPTIN_ON)
     ok(status(r) == 'FAIL' and 'pvp-enforced' in r[2], 'world_pvp: pvp-enforced is FAIL: ' + r[2])
@@ -637,5 +638,7 @@ for fn, name in ((L.check_dates_season, 'season_config.lua'), (L.check_dates_pvp
 ok(L.CRON_FILE == '/etc/cron.d/chaos-beta-coins', 'the cron file of docs/BETA.md section 4')
 r = L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 50\n', L.read_text(os.path.join(cfgdir, 'pvp_optin_config.lua')))
 ok(r[0] == 'OK', 'the shipped pvp_optin_config.lua has PvP by choice on (F4): ' + r[2])
+ok(os.path.isfile(os.path.join(repo, 'server', 'src-patches', L.ENGINE_PVP_PATCH + '.patch')),
+   'the engine patch world_pvp names is in server/src-patches: ' + L.ENGINE_PVP_PATCH)
 
 print('launch_check: %d checks passed' % checks)

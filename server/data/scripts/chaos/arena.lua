@@ -520,7 +520,14 @@ function S.buildSlot(slot)
 	end
 	for _, t in ipairs(foot) do
 		local pos = P(t)
-		local tile = Game.createTile(pos, true)
+		-- F4: a no-pvp world only permits hits between two PvP tiles. The engine marks new
+		-- fighting floor only. The match guard still checks membership, teams and phase.
+		local tile
+		if not t.wall and not t.gallery then
+			tile = Game.createTile(pos, true, "arena")
+		else
+			tile = Game.createTile(pos, true)
+		end
 		if tile then
 			if (t.wall or t.gallery) and not tile:getGround() then -- the fighting floor gets its ground from the look (below)
 				Game.createItem(t.gallery and cfg.galleryGroundId or cfg.groundId, 1, pos)

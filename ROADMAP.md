@@ -7,6 +7,12 @@ Status: `todo`, `in progress`, `done`.
 
 Art tooling (done). [MagicTools](client/tools/art_studio/magictools/README.md) checks walk cycles offline, exports UI sound sketches and provides the seven reference palettes for Pixelorama. Review the Slagback Hound diagonal loops before any art change.
 
+2026-12-15. Beta F4 passed the disposable engine matrix with opt-in PvP and the no-pvp fallback. The new guard
+covers aging fields, summons and scripted damage. All six ranked matches passed across 1v1, 2v2 and 3v3
+after fixing the fallback arena floor and spell checks. A separate automated local client session confirmed
+the switch, cooldown and persistence across logins. The packaged beta and human play remain untested. See
+[PvP by choice](server/README.md#pvp-by-choice-o986). Engine patch 0102-pvp-optin reached main on 2026-12-19.
+
 | # | Item | Status | Notes |
 |---|---|---|---|
 | S5 | Beta gold transfer alerts | in progress | Bank transfers of 100,000+ gold to levels 1–30 log character IDs, level and amount. Offline credit errors get a separate reconciliation notice. [Disposable server check](https://github.com/lucas1089/cinders-of-chaos/pull/699) passed with online and offline recipients and a forced offline credit error. |
