@@ -35,6 +35,9 @@ Ao iniciar, o bot lê o que foi postado no canal de bugs enquanto ele estava des
 100 mensagens por canal ou post do fórum. O que ele já respondeu fica de fora. Os **Logs** mostram
 `catch-up: N message(s) read`.
 
+Quando o Claude falha ao classificar, a mensagem não conta como lida. O bot tenta de novo a cada 10 minutos
+e ao reiniciar, até classificar. Assim nenhum relato se perde numa queda da API.
+
 Todo dia às 09:00 de São Paulo você recebe um resumo por DM.
 
 O bot também entrega por DM os relatórios do servidor. Hoje: o relatório de equilíbrio da season (Painel > Relatório de

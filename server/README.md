@@ -6141,8 +6141,11 @@ Owner 2026-12-07 (approved): Chaos Coins bought with real money never expire; ea
   failed purchase gives back exactly what it took; a coin gift passes the sender's split (earned first), so a gift never
   turns earned coins into bought ones; an offline gift stores its split in `chaos_shop_gifts.bought` (-1: unknown,
   given back as refund).
-- **Paid net** = coins + bonus + first bonus of the credited `chaos_coin_orders` less the `reversal_coins` of
-  `chaos_coin_payments`.
+- **Paid net** = coins + bonus + first bonus of the credited `chaos_coin_orders` less what refunds and chargebacks of
+  `chaos_coin_payments` took back: the refunded share of the order's credited coins (all of them for a chargeback, a
+  dispute or a full refund), or its `reversal_coins` when more. Coins spent before the reversal could not be taken back,
+  and they no longer count as bought (`B.reversedSql`; the same SQL in `chaos_zz_coin_buckets.sql`, `bazaar_lib.php` and
+  the launch wipe refill, audit 2026-12-19).
 - **Spend order:** earned first (`spendSql`, `spendExactSql` with a retry). **Reversal order:** a refund or chargeback
   take-back takes bought first, then earned, never below 0 (`reversalSql`). The creator share is taken back earned
   first, as it was credited earned.

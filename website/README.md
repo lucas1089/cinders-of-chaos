@@ -1705,7 +1705,9 @@ with Google or Discord (O903)".
 - **Settings.** `/etc/chaos/oauth.env` (`CHAOS_OAUTH_ENV`; mode 640 root:www-data, outside the web root, written by
   chaos-ctl.sh `oauth-set`): `CHAOS_OAUTH_GOOGLE_CLIENT_ID`, `_SECRET`, `CHAOS_OAUTH_DISCORD_CLIENT_ID`, `_SECRET`,
   `CHAOS_OAUTH_SITE_URL` (empty: `CHAOS_SITE_URL`). A provider without both values is off and has no button anywhere.
-  `$config['chaos_oauth']` may change `token_seconds` (30-300), `begin_per_ip`, `poll_per_ip_minute`.
+  `$config['chaos_oauth']` may change `token_seconds` (30-300), `begin_per_ip`, `poll_per_ip_minute`. The polls
+  (`sso_poll` in `chaos_client_api_log`) count only toward `poll_per_ip_minute`, never toward the client API's
+  `per_ip_minute` (30), so a login in the browser does not refuse the client's `state` and `create`.
 - **Machine endpoint.** No clean-address redirect (`.htaccess`, `setup/router.php`, the nginx `map`, `seo_lib.php`,
   `chaos_clean_url`), `Disallow` in robots.txt for the endpoint and the page.
 - **Tests.** `tests/chaos_oauth_test.php` (the flow on SQLite with a fake provider, every point of the security review).

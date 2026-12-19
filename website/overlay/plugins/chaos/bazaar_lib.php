@@ -213,6 +213,19 @@ final class ChaosBazaar {
 		return $this->buckets;
 	}
 
+	/**
+	 * The coins of a credited order a refund or chargeback took off the paid net: the refunded share of the credited coins
+	 * (all of them for a chargeback, a dispute, an unknown or a full amount), or the reversal_coins logged when more. Not
+	 * just reversal_coins: coins spent before the reversal could not be taken back and must not count as bought (audit
+	 * 2026-12-19). The same SQL as the game's coin_buckets_core.lua B.reversedSql and launch_wipe.py reversed_coins_sql.
+	 */
+	public static function reversedSql(): string {
+		$c = '(o.`coins` + o.`bonus` + o.`first_bonus`)';
+		$share = "CASE WHEN p.`reversal` IN ('charged_back', 'disputed') OR p.`reversal_cents` <= 0 OR p.`amount_cents` <= 0 OR p.`reversal_cents` >= p.`amount_cents` THEN $c "
+			. "ELSE CAST(($c * p.`reversal_cents` - ($c * p.`reversal_cents`) % p.`amount_cents`) / p.`amount_cents` AS SIGNED) END";
+		return "CASE WHEN p.`reversal` = '' OR p.`reversal_coins` >= $share THEN p.`reversal_coins` ELSE $share END";
+	}
+
 	/** What an account paid in coins net: credited donation orders less what refunds and chargebacks took back. */
 	private function paidNet(int $accountId): int {
 		if (!$this->has('chaos_coin_orders')) {
@@ -222,7 +235,7 @@ final class ChaosBazaar {
 			$r = $this->one("SELECT COALESCE(SUM(`coins` + `bonus` + `first_bonus`), 0) AS `n` FROM `chaos_coin_orders` WHERE `account_id` = ? AND `status` = 'credited';", [$accountId]);
 			$paid = (int)($r['n'] ?? 0);
 			if ($this->has('chaos_coin_payments')) {
-				$b = $this->one('SELECT COALESCE(SUM(`p`.`reversal_coins`), 0) AS `n` FROM `chaos_coin_payments` `p` JOIN `chaos_coin_orders` `o` ON `o`.`id` = `p`.`order_id` WHERE `o`.`account_id` = ?;', [$accountId]);
+				$b = $this->one('SELECT COALESCE(SUM(' . self::reversedSql() . '), 0) AS `n` FROM `chaos_coin_payments` p JOIN `chaos_coin_orders` o ON o.`id` = p.`order_id` WHERE o.`account_id` = ? AND o.`status` = \'credited\';', [$accountId]);
 				$paid -= (int)($b['n'] ?? 0);
 			}
 			return max(0, $paid);

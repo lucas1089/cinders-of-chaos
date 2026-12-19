@@ -280,23 +280,57 @@ def measure_items(policy, present, columns):
     return items
 
 
+def reversed_coins_sql(p='p', o='o'):
+    """the coins of a credited order a refund or chargeback took back from the paid net, as SQL that runs on MariaDB and
+    SQLite: the refunded share of the credited coins (shop_payments_core.lua P.reversalCoins without the balance cap: a
+    chargeback or dispute, an unknown or a full amount is all of it), or the reversal_coins the game logged when more.
+    Not just reversal_coins: coins spent before the reversal stay unpaid, and must not come back as bought.
+    The same expression as chaos_zz_coin_buckets.sql, coin_buckets_core.lua B.paidNetSql and bazaar_lib.php paidNet."""
+    c = '(%s.`coins` + %s.`bonus` + %s.`first_bonus`)' % (o, o, o)
+    r, a, k, v = ('%s.`%s`' % (p, n) for n in ('reversal_cents', 'amount_cents', 'reversal_coins', 'reversal'))
+    share = ("CASE WHEN {v} IN ('charged_back', 'disputed') OR {r} <= 0 OR {a} <= 0 OR {r} >= {a} THEN {c} "
+             "ELSE CAST(({c} * {r} - ({c} * {r}) % {a}) / {a} AS SIGNED) END").format(v=v, r=r, a=a, c=c)
+    return "CASE WHEN {v} = '' OR {k} >= {s} THEN {k} ELSE {s} END".format(v=v, k=k, s=share)
+
+
+def gift_kept_sql(payments):
+    """(value, FROM ...) of a coin gift out of a paid order in the refill: what the receiver kept (amount - clawed), and of
+    that only the share of the order no refund or chargeback took back (audit review 2026-12-19: a receiver who spent a
+    gift of a charged-back order before the clawback got it back as bought, never paid; a chargeback or dispute now
+    counts 0 on both sides). Without a payments table nothing was reversed."""
+    n = 'g.`amount` - g.`clawed`'
+    frm = 'FROM `chaos_coin_gifts` g'
+    if not payments:
+        return n, frm + ' WHERE g.`order_id` > 0'
+    c = '(o.`coins` + o.`bonus` + o.`first_bonus`)'
+    rev = reversed_coins_sql()
+    kept = 'CASE WHEN {rev} >= {c} THEN 0 ELSE {c} - ({rev}) END'.format(rev=rev, c=c)
+    value = ("CASE WHEN p.`order_id` IS NULL OR o.`id` IS NULL OR p.`reversal` = '' OR {c} <= 0 THEN {n} "
+             "ELSE CAST((({n}) * ({k}) - (({n}) * ({k})) % {c}) / {c} AS SIGNED) END").format(c=c, n=n, k=kept)
+    return value, (frm + ' LEFT JOIN `chaos_coin_payments` p ON p.`order_id` = g.`order_id` '
+                   'LEFT JOIN `chaos_coin_orders` o ON o.`id` = g.`order_id` WHERE g.`order_id` > 0')
+
+
 def refill_sql(info):
     """owner 2026-12-17 "As moedas voltam para a conta": after the wipe each account gets back, as bought coins, what it paid
-    in coins net: the credited chaos_coin_orders (coins + bonus + first_bonus), less the reversal_coins of
-    chaos_coin_payments (refunds and chargebacks), plus coins given to it out of a paid order (chaos_coin_gifts with an
-    order_id, less what was clawed back) and less what it gave that way. The same sum as chaos_zz_coin_buckets.sql. Only
-    accounts that still exist and have more than 0. '' when the database has no order table."""
+    in coins net: the credited chaos_coin_orders (coins + bonus + first_bonus), less what refunds and chargebacks took
+    back (reversed_coins_sql: the refunded share, spent coins included), plus coins given to it out of a paid order
+    (chaos_coin_gifts with an order_id, less what was clawed back, only the unreversed share of a reversed order:
+    gift_kept_sql) and less what it gave that way. The same sum as
+    chaos_zz_coin_buckets.sql. Only accounts that still exist and have more than 0. '' when the database has no order
+    table."""
     t = info['tables']
     if 'chaos_coin_orders' not in t or 'chaos_shop_coins' not in t:
         return ''
     parts = ["SELECT o.`account_id` AS a, (o.`coins` + o.`bonus` + o.`first_bonus`) AS n FROM `chaos_coin_orders` o "
              "WHERE o.`status` = 'credited'"]
     if 'chaos_coin_payments' in t:
-        parts.append("SELECT o.`account_id`, -p.`reversal_coins` FROM `chaos_coin_payments` p JOIN `chaos_coin_orders` o "
-                     "ON o.`id` = p.`order_id`")
+        parts.append("SELECT o.`account_id`, -(%s) FROM `chaos_coin_payments` p JOIN `chaos_coin_orders` o "
+                     "ON o.`id` = p.`order_id` WHERE o.`status` = 'credited'" % reversed_coins_sql())
     if 'chaos_coin_gifts' in t:
-        parts.append("SELECT g.`to_account`, g.`amount` - g.`clawed` FROM `chaos_coin_gifts` g WHERE g.`order_id` > 0")
-        parts.append("SELECT g.`from_account`, g.`clawed` - g.`amount` FROM `chaos_coin_gifts` g WHERE g.`order_id` > 0")
+        n, frm = gift_kept_sql('chaos_coin_payments' in t)
+        parts.append("SELECT g.`to_account`, %s %s" % (n, frm))
+        parts.append("SELECT g.`from_account`, -(%s) %s" % (n, frm))
     return ("INSERT INTO `chaos_shop_coins` (`account_id`, `coins`, `bought`, `rolled_season`, `bucket_init`, `pass`) "
             "SELECT x.a, SUM(x.n), SUM(x.n), 0, 1, 0 FROM (%s) x JOIN `accounts` acc ON acc.`id` = x.a "
             "GROUP BY x.a HAVING SUM(x.n) > 0;" % ' UNION ALL '.join(parts))

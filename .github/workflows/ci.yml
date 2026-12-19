@@ -2200,6 +2200,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: |
           python3 -I server/deploy/discord_bot/bot_core_test.py
+          python3 -I server/deploy/discord_bot/bot_test.py
           python3 -I server/deploy/discord_bot/claude_client_test.py
 
       - name: Host trial (steal, fio and ping parsing, single-core maths, verdicts, load report; bash -n of the scripts)
@@ -2832,6 +2833,8 @@ jobs:
           bash -n server/tools/backup.sh
           bash -n server/tools/backup_offsite.sh
           sh -n server/tools/chaos_crashlog.sh
+          # off-site retention keeps the newest dump and data archive on the target (fake rsync, ssh and rclone)
+          python3 -I server/tools/backup_offsite_test.py
 
       - name: Client update manifest (unsigned dry run over the overlay)
         if: env.CI_ALL == 'true'

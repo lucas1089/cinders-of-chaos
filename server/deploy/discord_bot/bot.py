@@ -240,6 +240,7 @@ class BugBot(discord.Client):
         self.loop.create_task(self.daily_loop())
         self.loop.create_task(self.auto_loop())
         self.loop.create_task(self.outbox_loop())
+        self.loop.create_task(self.retry_loop())
 
     async def on_ready(self):
         log.info('ready as bot id %s', self.user.id if self.user else '?')
@@ -343,15 +344,29 @@ class BugBot(discord.Client):
                 log.error('outbox: %s', type(e).__name__)
             await asyncio.sleep(60)
 
+    async def retry_loop(self):
+        """Messages whose classification failed (the Claude API down) are read again every 10 minutes (audit
+        2026-12-19: they counted as seen and were lost)."""
+        await self.wait_until_ready()
+        while not self.is_closed():
+            await asyncio.sleep(600)
+            if self.channels_checked and core.failed_ids(self.store):
+                try:
+                    await self.catch_up()
+                except Exception as e:
+                    log.error('retry: %s', type(e).__name__)
+
     # ---- the bugs channel
     async def catch_up(self):
         """At start: read what was posted in the bugs channel while the bot was off (at most CATCHUP_HOURS back,
-        CATCHUP_LIMIT messages per channel or forum post). Messages answered before are skipped."""
+        CATCHUP_LIMIT messages per channel or forum post). Messages answered before are skipped; messages whose
+        classification failed are read again (also every 10 minutes while there are any: retry_loop)."""
         cid = self.cfg.bugs_channel_id
         if not cid:
             return
         ch = self.get_channel(cid) or await self.fetch_channel(cid)
-        after = core.catchup_after(self.store.meta_get(core.LAST_SEEN_KEY, 0), time.time())
+        after = core.catchup_after(self.store.meta_get(core.LAST_SEEN_KEY, 0), time.time(),
+                                   failed=core.failed_ids(self.store))
         sources = []
         if isinstance(ch, discord.ForumChannel):
             threads = list(ch.threads)
@@ -369,7 +384,7 @@ class BugBot(discord.Client):
         done = 0
         for src in sources:
             async for m in src.history(after=discord.Object(id=after), oldest_first=True, limit=core.CATCHUP_LIMIT):
-                if m.author.bot or core.already_handled(self.store, m.id):
+                if m.author.bot or core.catchup_skip(self.store, m.id, time.time()):
                     continue
                 await self.handle_report(m)
                 done += 1
@@ -470,7 +485,6 @@ class BugBot(discord.Client):
         """One message of the bugs channel (live or read back at start). A message that tags the bot also sends the
         conversation before it (O1057)."""
         thread = m.channel if isinstance(m.channel, discord.Thread) else None
-        core.note_seen(self.store, m.id)
         # content, attachments and embeds of the message and of any Discord forwarded snapshots
         body, attachments, embeds = core.message_parts(m)
         bot_id = self.user.id if self.user else None
@@ -482,10 +496,13 @@ class BugBot(discord.Client):
         text = core.report_text(body, thread.name if thread else None, bool(thread) and m.id == thread.id)
         idx = core.pick_images([(a.filename, a.content_type, a.size) for a in attachments])
         embed_urls = core.discord_embed_image_urls(embeds, max(0, core.MAX_IMAGES - len(idx)))
+        # seen only once classified or skipped on purpose; a failed classification is read again (note_failed)
         if not tagged and len(text.strip()) < 6 and not idx and not embed_urls:
+            core.note_seen(self.store, m.id)
             return
         if not self.limiter.allow(m.author.id, time.time()):
             log.info('message %s: author over the hourly limit, skipped', m.id)
+            core.note_seen(self.store, m.id)
             return
         async with self.lock:  # one at a time, so two reports of one bug in a row are seen as duplicates
             history = []
@@ -503,6 +520,7 @@ class BugBot(discord.Client):
                         dropped += d
                 if not images and len(text.strip()) < 6 and not history:
                     log.warning('message %s: skipped, %d image(s) dropped and no text', m.id, dropped)
+                    core.note_seen(self.store, m.id)
                     return
                 try:
                     cls = await self.claude.classify(text, images, self.store.list('abertos'), history, self.tz)
@@ -515,9 +533,12 @@ class BugBot(discord.Client):
                     cls = await self.claude.classify(text, [], self.store.list('abertos'), history, self.tz)  # no images
             except Exception as e:
                 log.error('message %s: classify failed: %s', m.id, type(e).__name__)
+                if core.note_failed(self.store, m.id):
+                    log.error('message %s: given up after %d failed attempts', m.id, core.FAILED_TRIES)
                 await self.warn_failure(type(e).__name__)
                 return
             result = core.handle_classification(self.store, cls, m.id, m.author.id, m.jump_url)
+            core.note_seen(self.store, m.id)
         log.info('message %s: kind=%s action=%s bug=%s images=%d dropped=%d history=%s', m.id, cls['kind'],
                  result['action'], result.get('bug_id', '-'), len(images), dropped, len(history) if tagged else '-')
         emoji = {'new': '\U0001F41E', 'duplicate': '\U0001F501'}.get(result['action'])

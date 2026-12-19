@@ -445,10 +445,10 @@ $bp = new PDO('sqlite::memory:');
 $bp->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $bp->exec('CREATE TABLE chaos_shop_coins (account_id INT PRIMARY KEY, coins INT NOT NULL DEFAULT 0, bought INT NOT NULL DEFAULT 0)');
 $bp->exec('CREATE TABLE chaos_coin_orders (id INTEGER PRIMARY KEY, account_id INT, status TEXT, coins INT DEFAULT 0, bonus INT DEFAULT 0, first_bonus INT DEFAULT 0)');
-$bp->exec('CREATE TABLE chaos_coin_payments (order_id INT PRIMARY KEY, reversal_coins INT DEFAULT 0)');
-// account 7 paid 1000 net (1200 credited, 200 taken back by a refund); 600 left of it, 300 earned on top
+$bp->exec("CREATE TABLE chaos_coin_payments (order_id INT PRIMARY KEY, amount_cents INT DEFAULT 0, reversal TEXT DEFAULT '', reversal_cents INT DEFAULT 0, reversal_coins INT DEFAULT 0)");
+// account 7 paid 1000 net (1200 credited, a sixth refunded: 200 taken back); 600 left of it, 300 earned on top
 $bp->exec("INSERT INTO chaos_coin_orders VALUES (1, 7, 'credited', 1000, 100, 100)");
-$bp->exec('INSERT INTO chaos_coin_payments VALUES (1, 200)');
+$bp->exec("INSERT INTO chaos_coin_payments VALUES (1, 6000, 'refunded', 1000, 200)");
 $bp->exec('INSERT INTO chaos_shop_coins VALUES (7, 900, 600), (8, 100, 0)');
 $bb = new ChaosBazaar(new ChaosPayPdo($bp), $cfg, function () { return 1800000000; }, function () { return true; });
 $give = Closure::bind(function (int $a, int $n, string $b) { $this->give($a, $n, $b); }, $bb, ChaosBazaar::class);
@@ -465,6 +465,15 @@ check($row(9) == array('coins' => 70, 'bought' => 0), 'O919: a new row; no donat
 $threw = false;
 try { $give(8, 5, 'free'); } catch (InvalidArgumentException $e) { $threw = true; }
 check($threw, 'O919: a credit without a known bucket is refused');
+// audit P0 2026-12-19: coins spent before a chargeback could not be taken back (reversal_coins 0), yet they are off the
+// paid net; a refund takes its share off even when the balance held less
+$bp->exec("INSERT INTO chaos_coin_orders VALUES (2, 20, 'credited', 1000, 100, 0), (3, 21, 'credited', 1000, 0, 0), (4, 22, 'credited', 500, 0, 0), (5, 22, 'credited', 1000, 0, 0), (6, 23, 'credited', 1000, 100, 0)");
+$bp->exec("INSERT INTO chaos_coin_payments VALUES (2, 2490, 'charged_back', 0, 0), (3, 1000, 'refunded', 250, 0), (5, 4990, 'disputed', 0, 300), (6, 2490, 'refunded', 0, 0)");
+$bp->exec('INSERT INTO chaos_shop_coins VALUES (20, 0, 0), (21, 0, 0), (22, 0, 0), (23, 0, 0)');
+foreach (array(20 => 0, 21 => 750, 22 => 500, 23 => 0) as $acc => $net) {
+	$give($acc, 2000, 'refund');
+	check($row($acc) == array('coins' => 2000, 'bought' => $net), "audit P0: account $acc refund is bought only up to a paid net of $net: " . json_encode($row($acc)));
+}
 
 // the season pass coins back (owner 2026-12-08): column `pass`, its counted part written back before a credit
 $pp = new PDO('sqlite::memory:');

@@ -319,6 +319,22 @@ for ($i = 0; $i < 10; $i++) {
 check($st === 429, 'poll: rate limited per address');
 unset($GLOBALS['config']['chaos_oauth']);
 
+// audit P1 2026-12-19: a minute of social login polls (every 2 s) with the production limits (client API 30 a minute,
+// poll 90) never refuses the client's own state / create calls of the same address
+$GLOBALS['config']['chaos_client_api'] = array('per_ip_minute' => 30);
+for ($i = 0; $i < 30; $i++) {
+	[$st] = chaos_oauth_api(array('action' => 'poll', 'rid' => $b3['rid'], 'poll' => 'x'), '5.5.5.5', $T + 400 + 2 * $i, $S);
+}
+check($st === 404, 'poll: 30 polls in a minute stay under the poll limit');
+[$st] = chaos_client_api_handle(array('action' => 'state', 'token' => 'nope'), '5.5.5.5', $T + 459);
+check($st === 401, 'client API: the polls do not count toward its 30 a minute (no 429)');
+for ($i = 0; $i < 29; $i++) {
+	chaos_client_api_handle(array('action' => 'state', 'token' => 'nope'), '5.5.5.5', $T + 459);
+}
+[$st] = chaos_client_api_handle(array('action' => 'state', 'token' => 'nope'), '5.5.5.5', $T + 459);
+check($st === 429, 'client API: its own 30 a minute still hold');
+$GLOBALS['config']['chaos_client_api'] = $config['chaos_client_api'];
+
 // ---------------------------------------------------------------- link / unlink / password (logged in)
 $sL = array();
 $cL = chaos_oauth_csrf($sL);

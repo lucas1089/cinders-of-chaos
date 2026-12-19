@@ -408,8 +408,9 @@ Read the result in `/var/log/chaos/backup.log`; `systemctl status chaos-backup` 
 
 A backup on the same disk does not survive the disk. `chaos-backup.service` runs `server/tools/backup_offsite.sh`
 right after `backup.sh`. It sends the newest dump and the newest data archive, each file once (`DIR/.offsite_sent`),
-encrypted when a key is set, then deletes `chaos-*` files older than `CHAOS_BACKUP_REMOTE_KEEP` days (30) on the
-target. Success writes `DIR/.offsite_last`; the health check alerts when that is older than 26 h. With no target set
+encrypted when a key is set, then deletes `chaos-db-*` and `chaos-data-*` files older than `CHAOS_BACKUP_REMOTE_KEEP`
+days (30) on the target, always keeping the newest of each kind there (a data archive is only made when the data
+changed). Success writes `DIR/.offsite_last`; the health check alerts when that is older than 26 h. With no target set
 it logs one line ("not configured") and exits 0. Encryption writes a temporary copy in `DIR` first, so `DIR` needs free
 space for one more dump. Settings: `server/deploy/chaos.env.example`.
 

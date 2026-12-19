@@ -19,7 +19,10 @@ import io
 import json
 import os
 import re
+import shutil
+import sqlite3
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -348,7 +351,7 @@ class SqlTests(Base):
         i, j = sql.index('DELETE FROM `chaos_shop_coins`;'), sql.index('INSERT INTO `chaos_shop_coins`')
         self.assertLess(i, j, 'the refill comes after the wipe of the balances')
         ins = sql[j:sql.index('\n', j)]
-        for need in ("o.`status` = 'credited'", '-p.`reversal_coins`', 'g.`order_id` > 0', 'JOIN `accounts` acc',
+        for need in ("o.`status` = 'credited'", "-(CASE WHEN p.`reversal` = ''", 'g.`order_id` > 0', 'JOIN `accounts` acc',
                      'HAVING SUM(x.n) > 0', 'SUM(x.n), SUM(x.n), 0, 1, 0'):
             self.assertIn(need, ins)
         info = self.info()
@@ -364,6 +367,81 @@ class SqlTests(Base):
         with self.assertRaises(lw.PolicyError):
             lw.validate_policy({'tables': bad})
 
+    @staticmethod
+    def reversal_db():
+        """audit P0 2026-12-19: donors who spent their coins before a refund or chargeback (reversal_coins 0 or partial)"""
+        db = sqlite3.connect(':memory:')
+        db.executescript(
+            "CREATE TABLE accounts (id INT PRIMARY KEY);"
+            "CREATE TABLE chaos_shop_coins (account_id INT PRIMARY KEY, coins INT, bought INT, rolled_season INT,"
+            " bucket_init INT, pass INT);"
+            "CREATE TABLE chaos_coin_orders (id INT PRIMARY KEY, account_id INT, status TEXT, coins INT, bonus INT,"
+            " first_bonus INT);"
+            "CREATE TABLE chaos_coin_payments (order_id INT PRIMARY KEY, amount_cents INT, reversal TEXT,"
+            " reversal_cents INT, reversal_coins INT);"
+            "CREATE TABLE chaos_coin_gifts (from_account INT, to_account INT, amount INT, order_id INT, clawed INT);"
+            "INSERT INTO accounts VALUES (1), (2), (3), (4), (5), (6);"
+            # 1: spent all 1100, then a chargeback took 0 back; 2: spent 600 of 1100, then a dispute took the other 500
+            "INSERT INTO chaos_coin_orders VALUES (1, 1, 'credited', 1000, 100, 0), (2, 2, 'credited', 1000, 100, 0),"
+            # 3: a quarter refunded (250 of 1000) after spending all; 4: refunded in full, 1000 taken back;
+            " (3, 3, 'credited', 1000, 0, 0), (4, 4, 'credited', 1000, 0, 0),"
+            # 5: two orders, the second charged back after spending; 6: a paid order with no reversal; 8: never credited
+            " (5, 5, 'credited', 500, 0, 0), (6, 5, 'credited', 1000, 0, 0), (7, 6, 'credited', 300, 0, 0),"
+            " (8, 6, 'refunded', 900, 0, 0);"
+            "INSERT INTO chaos_coin_payments VALUES (1, 2490, 'charged_back', 0, 0), (2, 2490, 'disputed', 0, 500),"
+            " (3, 1000, 'refunded', 250, 0), (4, 1000, 'refunded', 0, 1000), (6, 4990, 'charged_back', 0, 0),"
+            " (7, 990, '', 0, 0), (8, 2490, 'refunded', 2490, 0);")
+        return db
+
+    PAID_NET = {1: 0, 2: 0, 3: 750, 4: 0, 5: 500, 6: 300}
+
+    def test_refill_takes_back_spent_coins_of_a_chargeback(self):
+        db = self.reversal_db()
+        info = {'tables': {n: {} for n in ('chaos_shop_coins', 'chaos_coin_orders', 'chaos_coin_payments',
+                                            'chaos_coin_gifts', 'accounts')}}
+        db.executescript(lw.refill_sql(info))
+        got = dict(db.execute('SELECT account_id, coins FROM chaos_shop_coins').fetchall())
+        self.assertEqual(got, {a: n for a, n in self.PAID_NET.items() if n > 0},
+                         'chargebacks give nothing back, a refund its unrefunded share')
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM chaos_shop_coins WHERE coins <> bought').fetchone()[0], 0)
+
+    def test_refill_gifts_of_a_reversed_order(self):
+        """audit review 2026-12-19: a gift out of a charged-back order the receiver spent before the clawback must not
+        come back to the receiver as bought, nor be taken out of the sender's other, paid orders"""
+        db = self.reversal_db()
+        db.executescript(
+            "INSERT INTO accounts VALUES (7), (8), (9), (10), (11), (12);"
+            # 7: order 9 (1000) charged back after gifting 400 to 8 (8 spent 300 of it: 100 clawed); order 10 (500) paid
+            "INSERT INTO chaos_coin_orders VALUES (9, 7, 'credited', 1000, 0, 0), (10, 7, 'credited', 500, 0, 0),"
+            # 9: order 11 (1000) a quarter refunded, 200 gifted to 10 before; 11: order 12 (600) paid, 100 gifted to 12
+            " (11, 9, 'credited', 1000, 0, 0), (12, 11, 'credited', 600, 0, 0);"
+            "INSERT INTO chaos_coin_payments VALUES (9, 2490, 'charged_back', 0, 100), (11, 1000, 'refunded', 250, 250),"
+            " (12, 990, '', 0, 0);"
+            "INSERT INTO chaos_coin_gifts VALUES (7, 8, 400, 9, 100), (9, 10, 200, 11, 0), (11, 12, 100, 12, 0);")
+        info = {'tables': {n: {} for n in ('chaos_shop_coins', 'chaos_coin_orders', 'chaos_coin_payments',
+                                            'chaos_coin_gifts', 'accounts')}}
+        db.executescript(lw.refill_sql(info))
+        got = dict(db.execute('SELECT account_id, coins FROM chaos_shop_coins WHERE account_id >= 7').fetchall())
+        self.assertEqual(got, {7: 500, 9: 600, 10: 150, 11: 500, 12: 100},
+                         'charged back: the gift counts 0 both sides; refunded a quarter: 3/4 of it; paid: all of it')
+
+    def test_paid_net_is_the_same_in_the_installer_and_the_game(self):
+        """chaos_zz_coin_buckets.sql (MariaDB only: held to the same text) and coin_buckets_core.lua B.paidNetSql (run here
+        on SQLite with the spent balances above)"""
+        with open(os.path.join(REPO, 'server', 'sql', 'chaos_zz_coin_buckets.sql'), encoding='utf-8') as f:
+            self.assertIn('SUM(%s) AS `back`' % lw.reversed_coins_sql().replace("'", "''"), f.read())
+        lua = shutil.which('luajit') or shutil.which('lua5.3')
+        if not lua:
+            self.skipTest('no luajit or lua5.3')
+        code = ('dofile("data/scripts/chaos/coin_buckets_core.lua") local B = ChaosCoinBuckets '
+                'print(B.reversedSql("p", "o")) for a = 1, 6 do '
+                'print(B.paidNetSql("chaos_coin_orders", "chaos_coin_payments", a)) end')
+        out = subprocess.run([lua, '-e', code], cwd=os.path.join(REPO, 'server'), check=True, capture_output=True,
+                             text=True).stdout.splitlines()
+        self.assertEqual(out[0], lw.reversed_coins_sql())
+        db = self.reversal_db()
+        got = {a: max(0, db.execute(q).fetchone()[0]) for a, q in zip(range(1, 7), out[1:])}
+        self.assertEqual(got, self.PAID_NET)
     def test_partial_rules_use_only_existing_columns(self):
         sql = lw.wipe_script(self.policy, self.info())
         self.assertIn('UPDATE `accounts` SET `coins` = 0, `premium_ends_at` = 0;', sql)
