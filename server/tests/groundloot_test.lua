@@ -130,6 +130,9 @@ local coins = G.wireItem({clientId = 3031, count = 100, name = "gold coin", rari
 eq(coins.r, nil, "no rarity key")
 eq(coins.c, 100, "count")
 eq(coins.e, nil, "no decay")
+eq(coins.z, nil, "outside a protection zone: no z")
+eq(G.wireItem(sword, 2, 61, true).z, 1, "on a protection zone tile: z = 1 (the client gives plain gear there no label, Discord bug 5)")
+eq(G.wireItem(sword, 2, 61, false).z, nil, "pz false: no z")
 local infos = {}
 for i = 1, 20 do
 	infos[i] = {clientId = 1, count = 1, name = "item " .. i, rarity = i % 4, category = "equipment"}

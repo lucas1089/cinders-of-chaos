@@ -11,7 +11,7 @@
 --                   burst {on = 1 | 0}                    my client draws the loot burst animation (game_lootburst, O677): sent at login and when
 --                                                         the option changes; 1 = the server sends `explode` and skips the stock effects for me
 -- server -> client  tiles {t = [{p = [x, y, z], i = [item | corpse, ...]}]}   every asked tile is answered (i may be [])
---                       item   {s, id (client id), c, nm, r, u, st (set piece), o, pw, g, t, il, e}
+--                       item   {s, id (client id), c, nm, r, u, st (set piece), o, pw, g, t, il, e, z (protection zone)}
 --                       corpse {s, id, k = 1, n (items in it), i = [{c, nm, r, u, st, o, pw, g, t}, ...], e}
 --                       (e = seconds until it decays, for a corpse until its loot is gone: the decay stages that
 --                       are still containers summed; absent when it does not decay)
@@ -118,6 +118,7 @@ local function describeTile(player, pos)
 	if not tile or not F or not F.itemInfo or not houseAllowed(player, tile) then
 		return out
 	end
+	local pz = TILESTATE_PROTECTIONZONE ~= nil and tile:hasFlag(TILESTATE_PROTECTIONZONE) or false
 	for _, item in ipairs(tile:getItems() or {}) do
 		if #out >= G.config.maxItemsPerTile then
 			break
@@ -138,7 +139,7 @@ local function describeTile(player, pos)
 			-- the loot of another player's kill (O669): no label, as a corpse's contents were not shown either
 			local LE = ChaosLootExplosion
 			if not (LE and LE.visibleTo) or LE.visibleTo(player, item) then
-				out[#out + 1] = G.wireItem(F.itemInfo(item), s, expiryOf(item))
+				out[#out + 1] = G.wireItem(F.itemInfo(item), s, expiryOf(item), pz)
 			end
 		end
 	end

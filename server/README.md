@@ -24364,8 +24364,9 @@ decay, so it asks extended opcode 230 (`ChaosOpcodes.groundLoot`) about the tile
 itself by the loot filter's rules (`game_lootfilter`, the same settings the server keeps for the corpse highlights).
 
 - **Protocol** (JSON `{action, data}`): `look {t = [[x, y, z], ...]}` (at most 30 tiles) -> `tiles {t = [{p, i}]}` where
-  every asked tile is answered (`i` may be empty) with an item row `{s, id, c, nm, r, u, o, pw, g, t, il, e}` (`s` its index
-  on the tile, `id` the client id, the rest as the loot filter's `itemInfo`, `e` the seconds until it decays) or a corpse
+  every asked tile is answered (`i` may be empty) with an item row `{s, id, c, nm, r, u, o, pw, g, t, il, e, z}` (`s` its index
+  on the tile, `id` the client id, the rest as the loot filter's `itemInfo`, `e` the seconds until it decays, `z = 1` on a
+  protection zone tile: the client gives plain gear there no quiet label, Discord bug 5) or a corpse
   row `{s, id, k = 1, n, i = [{c, nm, r, u, o, pw, g, t}], e}`; `tip {p, s, id}` -> `tip {p, s, id, tip | gone}` (the
   rich tooltip `item_tooltip_core.lua` builds); `raise {p, s, id, c, iid}` -> `raised {p, id[, err]}`. Answers are split
   so no message passes 7000 bytes.

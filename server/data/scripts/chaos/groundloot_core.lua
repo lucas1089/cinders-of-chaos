@@ -8,7 +8,7 @@
 --   ChaosGroundLoot.expiry(decayState, ms)      whole seconds until a decaying item is gone, or nil
 --   ChaosGroundLoot.lootExpiry(first, chain)    seconds until a corpse's loot is gone (its decay stages summed)
 --   ChaosGroundLoot.isCorpse(t)                 a container lying as a corpse (t = {container, corpseType, owner})
---   ChaosGroundLoot.wireItem(info, s, e)        one ground item for the client
+--   ChaosGroundLoot.wireItem(info, s, e, pz)    one ground item for the client (pz: it lies in a protection zone)
 --   ChaosGroundLoot.wireCorpse(s, id, infos, e) one lootable corpse for the client (contents in short)
 --   ChaosGroundLoot.clip(text, n)               text safe for the label (no control characters), at most n bytes
 --   ChaosGroundLoot.pack(tiles, encode, max)    the tile answers split into JSON payloads of at most max bytes
@@ -178,9 +178,12 @@ local function flags(info, t)
 	return t
 end
 
--- s = the item's index on its tile (Tile:getThingIndex), e = seconds until it decays (nil = it does not)
-function G.wireItem(info, s, e)
-	return flags(info, {s = s, id = info.clientId, c = info.count, nm = G.clip(info.name), il = (tonumber(info.level) or 0) > 0 and info.level or nil, e = e})
+-- s = the item's index on its tile (Tile:getThingIndex), e = seconds until it decays (nil = it does not), pz = the tile is a
+-- protection zone (z = 1: the client gives plain gear there no quiet label, so the items on show in a temple, the quest
+-- showcases and the statues' halls do not each carry a name; Discord bug 5)
+function G.wireItem(info, s, e, pz)
+	return flags(info, {s = s, id = info.clientId, c = info.count, nm = G.clip(info.name), il = (tonumber(info.level) or 0) > 0 and info.level or nil, e = e,
+		z = pz and 1 or nil})
 end
 
 -- infos = itemInfo of every item in the corpse (only for a corpse the player may loot)
