@@ -131,6 +131,7 @@ for _, size in ipairs({{1024, 768}, {800, 600}}) do
 end
 screen, height = 1280, 720
 assert(press('C') and press('I') and isOpen('C') and isOpen('I'))
+assert(not route('Helper') and isOpen('C') and isOpen('I') and not windows[#windows].dead, 'the Helper keeps both panels')
 screen = 1024 scheduled()
 assert(isOpen('I') and not isOpen('C'), 'shrinking keeps the latest panel')
 assert(press('Escape') and not scheduled)
@@ -160,6 +161,9 @@ do
   assert(#slots == 50 and slots[1] == 0 and slots[50] == 49, '50 starter slots fit on page 1 in unified dock')
   assert(press('C') and isOpen('C') and isOpen('I'), 'C and unified dock open together')
   assert(not route('Main Quest') and dockOpen and isOpen('C'), 'dock route keeps dock and C intact')
+  -- Discord bug 2: a hub entry with no dock tab (the Helper) leaves the inventory, the dock and the sheet open
+  assert(not route('Helper') and dockOpen and dockTab == 'equip' and isOpen('I') and isOpen('C'),
+    'opening the Helper keeps the inventory open')
   assert(press('Escape') and not dockOpen and not isOpen('I') and not isOpen('C'), 'Esc closes both C and unified dock')
   screen = 1024
   assert(press('I') and dockOpen and dockTab == 'equip')
