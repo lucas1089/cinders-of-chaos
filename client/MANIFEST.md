@@ -11196,8 +11196,10 @@ None of them was run in a client: the engine calls follow the base modules they 
   holds the speed and takes away all damage, and `LocalPlayer:lockWalk` keeps the client from predicting steps. A dark
   overlay over the map says "The server is saving" / "is restarting". It goes at `clear`, at the disconnect of the
   restart, or 10 s after the save time (the server releases at 5 s; owner 2026-12-18, was 10 s of lock and 20 s). The
-  hourly autosave keeps the server open and sends no countdown. Test:
-  `savewatchlogic_test.lua`.
+  hourly autosave keeps the server open and sends no countdown. The toast, the timer and the overlay leave the
+  keyboard focus where it was (`SaveWatchLogic.keepFocus`, `ChaosNotifyView.keepFocus`; Discord bug 4: the toast made
+  on the root took the focus from the game panel and the walk keys went dead until a click on the map). Tests:
+  `savewatchlogic_test.lua`, `game_chaosnotify/notifications_test.lua`.
 - **`game_recap`: session recap at login** (opcode 177; server/README.md "Session recap (O889)"). UI revamp batch 5: Welcome back is a kit window (the kit X its only close, no Close button), the session in a card, Show at login and Open Journal (the Journal's Next Goals page).
   After a relog a small window (`recapWindow`, ChaosCloseX, Close, a `$mobile` size) shows the last hunt from the hunt
   tracker: time, experience, loot value, profit (red when a loss), kills, the most killed monster, the best drop. It also

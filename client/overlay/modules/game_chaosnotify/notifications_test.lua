@@ -30,11 +30,23 @@ function W:setMarginRight(x) self.marginRight = x end
 function W:setMarginTop(y) self.top = y end
 function W:setText(text) if self.style == 'ChaosNotifyTitle' then titles[#titles + 1] = text end end
 function W:destroy() if shown == self then shown = nil end end
+function W:isDestroyed() return false end
+-- the engine's focus (Discord bug 4): a new focusable child takes its parent's focus, and setFocusable(false) on the
+-- focused child hands the focus to another child (here the menu bar), not back to the game panel
+function W:getFocusedChild() return self.focused end
+function W:focusChild(c) self.focused = c end
+function W:setFocusable(on)
+  local p = self.parent
+  if not on and p and p.focused == self then p.focused = p.other end
+end
 local root = widget('root')
+local gamePanel, menuBar = widget('gameRootPanel'), widget('chaosMenuBar')
+root.focused, root.other = gamePanel, menuBar
 g_app = {isMobile = function() return false end}
 modules = {game_interface = {getRootPanel = function() return root end}}
-g_ui = {getRootWidget = function() return root end, createWidget = function(style)
+g_ui = {getRootWidget = function() return root end, createWidget = function(style, parent)
   local w = widget(style)
+  if parent then w.parent = parent; parent.focused = w end
   if style == 'ChaosNotifyToast' then
     assert(not shown, 'two visible notifications')
     shown = w
@@ -52,6 +64,7 @@ addNotification('WORLD_EVENT', 'b')
 addNotification('INVASION', 'c')
 assert(shown and shown.right == true and shown.top == 6 and shown.marginRight == 8, 'top right in the toast strip (UI audit 2026-12-16)')
 assert(#titles == 1 and titles[1] == 'INVASION')
+assert(root.focused == gamePanel, 'a toast leaves the keyboard focus on the game panel (Discord bug 4: walk keys)')
 advance(1000)
 closeNotification()
 assert(#titles == 2 and titles[2] == 'WORLD EVENT')
@@ -60,6 +73,7 @@ advance(8100)
 assert(shown == second, 'timer of first message closed the second')
 showDanger('warning')
 assert(titles[3] == 'DANGER')
+assert(root.focused == gamePanel, 'the server save warning leaves the walk keys to the game panel (Discord bug 4)')
 advance(7100)
 assert(titles[4] == 'WORLD EVENT')
 closeNotification()

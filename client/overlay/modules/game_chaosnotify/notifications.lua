@@ -368,7 +368,12 @@ local function createCompactNotification(data, isPinned)
     -- every window, the "New Adventurer" toast half hidden by the Spellbook); client_chaos_screenfit raises the widgets
     -- marked chaosTopLayer again after it raises a window
     local layer = ChaosNotifyView.toastParent(g_ui.getRootWidget(), gameRootPanel)
-    local notification = g_ui.createWidget('ChaosNotifyToast', layer)
+    -- the game panel keeps the keyboard focus (walk keys): ChaosNotifyView.keepFocus, Discord bug 4
+    local notification = ChaosNotifyView.keepFocus(layer, function()
+        local w = g_ui.createWidget('ChaosNotifyToast', layer)
+        if w then pcall(function() w:setFocusable(false) end) end
+        return w
+    end, ActiveFocusReason)
     if not notification then
         return nil
     end

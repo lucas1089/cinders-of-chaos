@@ -89,7 +89,7 @@ local function ensureTimer()
     return timer
   end
   if not r then return nil end
-  timer = g_ui.createWidget('SaveWatchTimer', r)
+  timer = L.keepFocus(r, function() return g_ui.createWidget('SaveWatchTimer', r) end, ActiveFocusReason)
   placeTimer(timer, r)
   relayoutBelow()
   return timer
@@ -99,7 +99,7 @@ local function ensureOverlay()
   if overlay and not overlay:isDestroyed() then return overlay end
   local parent = mapPanel() or root()
   if not parent then return nil end
-  overlay = g_ui.createWidget('SaveWatchOverlay', parent)
+  overlay = L.keepFocus(parent, function() return g_ui.createWidget('SaveWatchOverlay', parent) end, ActiveFocusReason)
   return overlay
 end
 
