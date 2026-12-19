@@ -2839,38 +2839,36 @@ jobs:
           server/deploy/firewall/setup_backend_firewall.sh 203.0.113.10,203.0.113.11 --admin-ips any --dry-run > /dev/null
           server/deploy/firewall/setup_backend_firewall.sh none --admin-ips any --dry-run > /dev/null
 
-      - name: systemd units (hardening lines, no core dumps, guarded root ExecStopPost; systemd-analyze verify)
-        if: env.CI_ALL == 'true'
-        run: python3 -I server/deploy/chaos_units_test.py
-
-      - name: Staging copy sync (chaos_stage_sync.py; conflicts, the game's own status files)
-        if: env.CI_ALL == 'true'
-        run: python3 -I server/deploy/chaos_stage_sync_test.py
-
-      - name: Live server update script (chaos_update.sh on a throwaway repo with stubs; update, refusals, rollback)
+      - name: VPS deploy scripts with stubs (parallel)
         if: env.CI_ALL == 'true'
         run: |
+          python3 -I tools/ci/run_parallel.py --name deploy-scripts <<'EOF'
+          # systemd units (hardening lines, no core dumps, guarded root ExecStopPost; systemd-analyze verify)
+          python3 -I server/deploy/chaos_units_test.py
+          # Staging copy sync (chaos_stage_sync.py; conflicts, the game's own status files)
+          python3 -I server/deploy/chaos_stage_sync_test.py
+          # Live server update script (chaos_update.sh on a throwaway repo with stubs; update, refusals, rollback)
           bash -n server/deploy/chaos_update.sh
           python3 -I server/deploy/chaos_update_test.py
-
-      - name: Launch check (launch_check.py on a temporary server folder with fakes; every check's OK / WARN / FAIL rule, the Lua reader, report, JSON, exit code, no key printed; O440)
-        if: env.CI_ALL == 'true'
-        run: python3 -I server/deploy/launch_check_test.py
-
-      - name: Launch rehearsal (O441; boundary table from the real configs, the decision of each check, report, probe parsing, script rules; no server, no faketime)
-        if: env.CI_ALL == 'true'
-        run: |
+          # Launch check (launch_check.py on a temporary server folder with fakes; every check's OK / WARN / FAIL rule, the Lua reader, report, JSON, exit code, no key printed; O440)
+          python3 -I server/deploy/launch_check_test.py
+          # Launch rehearsal (O441; boundary table from the real configs, the decision of each check, report, probe parsing, script rules; no server, no faketime)
           bash -n tools/ci/launch_rehearsal.sh
           shellcheck tools/ci/launch_rehearsal.sh
           python3 -I tools/ci/launch_rehearsal_test.py
-
-      - name: GitHub door of the VPS scripts (O530, private repository; chaos_github.sh with a fake curl and a recording git; token file order, the credential helper through git credential fill, no token on a command line, the refusal words, the asset download)
-        if: env.CI_ALL == 'true'
-        run: |
-          bash -n server/deploy/chaos_github.sh server/deploy/chaos_update.sh
+          # GitHub door of the VPS scripts (O530, private repository; chaos_github.sh with a fake curl and a recording git; token file order, the credential helper through git credential fill, no token on a command line, the refusal words, the asset download; chaos_update_test.py runs once, above)
+          bash -n server/deploy/chaos_github.sh
           shellcheck server/deploy/chaos_github.sh
           python3 -I server/deploy/chaos_github_test.py
-          python3 -I server/deploy/chaos_update_test.py
+          # Kit server update (chaos_kit_update.sh with a fake repo, releases, systemctl and database; rates, rollback; its test functions in parallel)
+          shellcheck server/deploy/chaos_kit_update.sh
+          python3 -I server/deploy/chaos_kit_update_test.py
+          # Players' changelog generator (gen_changelog.py on a throwaway repo with merges, tags, a shallow clone)
+          python3 -I server/tools/gen_changelog_test.py
+          # Client update publisher (publish_client_update.sh on a synthetic package, throwaway key)
+          shellcheck server/deploy/publish_client_update.sh
+          python3 -I server/deploy/publish_client_update_test.py
+          EOF
 
       - name: Admin app server side (chaos-ctl.sh with stubs; remote.cmd commands)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
@@ -2928,22 +2926,6 @@ jobs:
           java -cp /tmp/appjava com.cindersofchaos.admin.FoldInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/StatusInfo.java android/app/src/test/java/com/cindersofchaos/admin/StatusInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.StatusInfoTest
-
-      - name: Kit server update (chaos_kit_update.sh with a fake repo, releases, systemctl and database; rates, rollback)
-        if: env.CI_ALL == 'true'
-        run: |
-          shellcheck server/deploy/chaos_kit_update.sh
-          python3 -I server/deploy/chaos_kit_update_test.py
-
-      - name: Players' changelog generator (gen_changelog.py on a throwaway repo with merges, tags, a shallow clone)
-        if: env.CI_ALL == 'true'
-        run: python3 -I server/tools/gen_changelog_test.py
-
-      - name: Client update publisher (publish_client_update.sh on a synthetic package, throwaway key)
-        if: env.CI_ALL == 'true'
-        run: |
-          shellcheck server/deploy/publish_client_update.sh
-          python3 -I server/deploy/publish_client_update_test.py
 
       - name: Unique item specs are up to date with chaos_items.xml
         if: env.CI_ALL == 'true'

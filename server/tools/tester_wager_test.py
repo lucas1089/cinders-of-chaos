@@ -252,11 +252,25 @@ class Conn:
         self.out.append(data)
 
 
-async def _no_sleep(*a, **k):
+class _Clock:
+    """testers.py's time module with a monotonic clock a sleep moves on at once: CheckIO.sleep waits on time.monotonic,
+    and with real time a no-op sleep spun ~50 s of waits"""
+    ahead = 0.0
+
+    def __getattr__(self, name):
+        return getattr(_real_time, name)
+
+    def monotonic(self):
+        return _real_time.monotonic() + self.ahead
+
+
+async def _no_sleep(delay=0, *a, **k):
+    _clock.ahead += max(0.0, delay)
     return None
 _real_sleep = asyncio.sleep
 _real_request = T.CheckIO.request
-asyncio.sleep = _no_sleep
+_real_time, _clock = T.time, _Clock()
+asyncio.sleep, T.time = _no_sleep, _clock
 try:
     T.ONLINE.clear()
     T.PARTY_BUSY.clear()
@@ -373,7 +387,7 @@ try:
     ok('scores.update(WG.needs(self.wager_state(now), self.persona))' in src, 'decide() weighs the need')
     ok('bet=bet) if why else' in src, 'live_goal shows the bet')
 finally:
-    asyncio.sleep = _real_sleep
+    asyncio.sleep, T.time = _real_sleep, _real_time
     T.CheckIO.request = _real_request
 
 print('tester_wager_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

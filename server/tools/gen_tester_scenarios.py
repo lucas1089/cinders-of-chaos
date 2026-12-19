@@ -352,14 +352,15 @@ def owners(f, names, text):
     return [n for n in names if n not in LIBRARIES and n + '_core.lua' in text]
 
 
-def engine_files(system, files, texts, names):
-    """the engine files of a system (owners)"""
+def engine_files(system, files, own):
+    """the engine files of a system (own: {file: owners of the file}, worked out once per file: each system asking
+    owners() of every file again took ~40 s of a ~45 s run)"""
     out = []
     for f in files:
         base = f.rsplit('/', 1)[-1]
         if base.endswith('_core.lua') or base.endswith('_config.lua') or base.endswith('_test.lua'):
             continue
-        if system in owners(f, names, texts[f]):
+        if system in own[f]:
             out.append(f)
     return out
 
@@ -420,6 +421,7 @@ def build():
     clients = client_modules(by_number)
     # every opcode a server file answers: its files, actions in the client's order, data keys, client modules
     names = sorted(f.rsplit('/', 1)[-1][:-len('_core.lua')] for f in files if f.endswith('_core.lua'))
+    own_of = {f: owners(f, names, texts[f]) for f in files}
     table, per_file = {}, {}
     for f in files:
         for o in handled_opcodes(clean[f], ops):
@@ -456,7 +458,7 @@ def build():
         if not base.endswith('_core.lua'):
             continue
         name = base[:-len('_core.lua')]
-        eng = engine_files(name, files, texts, names)
+        eng = engine_files(name, files, own_of)
         op_names, talks = [], []
         for e in eng:
             for o in handled_opcodes(clean[e], ops):
@@ -532,7 +534,7 @@ def build():
         # actions only an out-of-scope system's files answer, and money / staff actions: never sent, each with its reason
         allowed, out_why = set(), {}
         for f in t['files']:
-            own = owners(f, names, texts[f])
+            own = own_of[f]
             if not own or any(systems.get(n, {}).get('kind') not in ('out', 'closed') for n in own):
                 allowed |= set(per_file[(o, f)])
             else:

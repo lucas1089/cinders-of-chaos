@@ -1072,18 +1072,57 @@ def test_speed_optimizations():
         shutil.rmtree(w.root, ignore_errors=True)
 
 
-def main():
-    test_rates_tool()
-    test_flow()
-    test_staging()
-    test_deployed()
-    test_at_save()
-    test_map()
-    test_shallow()
-    test_speed_optimizations()
+# the test functions, the slowest first (test_flow ~9 s, test_staging, test_map, test_deployed ~6 s of ~33 s in all,
+# 2026-12-18): each is a process of its own (every World is a temporary folder of its own), the output printed in this order
+TESTS = ('test_flow', 'test_staging', 'test_map', 'test_deployed', 'test_at_save', 'test_speed_optimizations',
+         'test_shallow', 'test_rates_tool')
+TEST_TIMEOUT = 600  # seconds for one test function; a stuck one fails instead of hanging the run
+
+
+def run_one(name, timeout=TEST_TIMEOUT):
+    """`this file --one NAME`: (exit status, output). The output goes to a file, not a pipe: a process a test leaves
+    behind would hold a pipe open. Past the timeout the test process is killed and the run gets a FAIL line"""
+    with tempfile.TemporaryFile('w+') as out:
+        try:
+            code = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), '--one', name],
+                                  stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=timeout).returncode
+        except subprocess.TimeoutExpired:
+            code = None
+        out.seek(0)
+        text = out.read()
+    if code is None:
+        text += '%sFAIL: %s: still running after %d s, killed\n' % ('' if not text or text.endswith('\n') else '\n',
+                                                                    name, timeout)
+        code = 1
+    return code, text
+
+
+def main(argv=()):
+    argv = list(argv)
+    if argv[:1] == ['--one']:
+        if len(argv) != 2 or argv[1] not in TESTS:
+            print('usage: chaos_kit_update_test.py [--one NAME], NAME one of: ' + ' '.join(TESTS))
+            return 2
+        globals()[argv[1]]()
+        return 1 if FAILS else 0
+    if argv:
+        print('usage: chaos_kit_update_test.py [--one NAME]')
+        return 2
+    missing = sorted(n for n in globals() if n.startswith('test_') and n not in TESTS)
+    check(not missing, 'every test function is in TESTS (else it never runs): %s' % ' '.join(missing))
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(4, os.cpu_count() or 1)) as pool:
+        jobs = [(name, pool.submit(run_one, name)) for name in TESTS]
+        for name, job in jobs:
+            code, out = job.result()
+            sys.stdout.write(out)
+            if code != 0:
+                # an exception (its traceback is above) or the FAIL lines of the checks
+                FAILS.extend([name] * max(1, sum(1 for line in out.splitlines() if line.startswith('FAIL: '))))
+                print('%s: exit status %d' % (name, code))
     print('chaos_kit_update_test: %d failures' % len(FAILS))
     return 1 if FAILS else 0
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
