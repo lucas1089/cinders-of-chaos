@@ -12372,7 +12372,10 @@ after it.
 **Server errors (world).** The base server's scripts that run on base-map positions break on a generated world. Install step
 `worldscripts` (after `spawnfields`, `patch_world_base_scripts.py`): on a generated world it comments out every
 `globalevents.xml` event whose script names a base-map position (the spy holes, the oak voices, the flower, Yasir, the
-boss system, Rashid and Cillia), marked `chaosworldoff`; on the base map it puts them back. It also runs
+boss system, Rashid and Cillia), marked `chaosworldoff`, and every `raids.xml` raid whose raid file spawns at a base-map
+position (`x`, `fromx`, `tox` or `centerx` 30000-34999, or a raid script with such a position; O1059, "Raids: Cant place
+monster Mad Mage"), with the same marker; on the base map it puts them back. The Chaos boss timers read `raids.xml`
+without comments, so a marked raid leaves them too. It also runs
 `patch_base_spawns.py --registry-only`, the monsters.xml case fix that the skipped `spawns` step carried (Charger,
 Grimeleech and the eight others "not found"). `chaos-ctl.sh world-install NAME --write` runs the same two tools after
 `install_world.py` (also on a world installed already), and `world-revert --write` runs `--on`: `install_world.py` does not
@@ -12390,7 +12393,8 @@ before. The other base global events index no tile. Test: `patch_base_tile_guard
 LuaJIT and Lua 5.3 with a mocked engine, with and without the tiles; the base text fails without them).
 
 Tests: `tester_worldwalk_test.py` (routes, doors, no way, the counter NPC, the boss room, copies, rounds),
-`tester_worldroute_test.py`, `patch_world_base_scripts_test.py`, `world_gen_test.py` (town names, `reopen_blocked`).
+`tester_worldroute_test.py`, `patch_world_base_scripts_test.py` (events and raids, CRLF, idempotent, `--on`),
+`world_gen_test.py` (town names, `reopen_blocked`).
 
 ### Routes of the world walk (O988)
 

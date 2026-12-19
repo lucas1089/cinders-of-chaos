@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of patch_world_base_scripts.py and patch_base_spawns.py --registry-only (O988) on a synthetic data folder."""
+"""Tests of patch_world_base_scripts.py (O988, raids O1059) and patch_base_spawns.py --registry-only (O988) on a synthetic data folder."""
 import io
 import os
 import sys
@@ -87,6 +87,97 @@ class WorldScripts(unittest.TestCase):
         self.assertEqual(run([self.data])[0], 2)
         self.assertEqual(run([self.data, '--off', '--on'])[0], 2)
         self.assertEqual(run([os.path.join(self.data, 'none'), '--off'])[0], 1)
+
+
+RAIDS = ('<?xml version="1.0" encoding="UTF-8"?>\r\n<raids>\r\n'
+         '\t<raid name="Mad Mage" file="edron/mad_mage.xml" interval2="360" margin="1080" />\r\n'
+         '\t<!-- <raid name="Old" file="edron/mad_mage.xml" interval2="10" /> -->\r\n'
+         '\t<raid name="Orcs" file="thais/orcs.xml" interval2="120" margin="0" enabled="1"/>\r\n'
+         '\t<raid name="Scripted" file="script.xml" interval2="60" />\r\n'
+         '\t<raid name="Ashen" file="chaos/ashen.xml" interval2="60" />\r\n'
+         '\t<raid name="Talk" file="talk.xml" interval2="60" />\r\n'
+         '\t<raid name="Gone" file="none.xml" interval2="60" />\r\n'
+         '</raids>\r\n')
+RAID_FILES = {
+    'edron/mad_mage.xml': '<raid>\n\t<singlespawn delay="0" name="Mad Mage" x="33360" y="31873" z="9" />\n</raid>\n',
+    'thais/orcs.xml': '<raid>\n\t<areaspawn delay="0" fromx="32300" fromy="32200" fromz="7" tox="32310" toy="32210" '
+                      'toz="7">\n\t\t<monster name="Orc" amount="5" />\n\t</areaspawn>\n</raid>\n',
+    'script.xml': '<raid>\n\t<script delay="0" script="spawn.lua" />\n</raid>\n',
+    'scripts/spawn.lua': 'Game.createMonster("Orc", Position(32100, 32200, 7))\n',
+    # a generated world position and a commented base one: stays on
+    'chaos/ashen.xml': '<raid>\n\t<!-- <singlespawn name="X" x="32000" y="1" z="7" /> -->\n'
+                       '\t<areaspawn delay="0" centerx="40100" centery="40100" centerz="7" radius="5" />\n</raid>\n',
+    'talk.xml': '<raid>\n\t<announce delay="0" type="event" message="Beware!" />\n</raid>\n',
+}
+
+
+class WorldRaids(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = self.tmp.name
+        os.makedirs(os.path.join(self.data, 'globalevents'))
+        with open(os.path.join(self.data, 'globalevents', 'globalevents.xml'), 'w') as f:
+            f.write('<globalevents>\n</globalevents>\n')
+        for rel, text in RAID_FILES.items():
+            path = os.path.join(self.data, 'raids', rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w') as f:
+                f.write(text)
+        self.xml = os.path.join(self.data, 'raids', 'raids.xml')
+        with open(self.xml, 'w', newline='') as f:
+            f.write(RAIDS)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def text(self):
+        with open(self.xml, newline='') as f:
+            return f.read()
+
+    def test_off_marks_base_position_raids_keeps_crlf_and_comments(self):
+        code, out = run([self.data, '--off'])
+        self.assertEqual(code, 0)
+        t = self.text()
+        self.assertIn('\t<!-- chaosworldoff: <raid name="Mad Mage" file="edron/mad_mage.xml" interval2="360" '
+                      'margin="1080" /> -->\r\n', t)
+        self.assertIn('<!-- chaosworldoff: <raid name="Orcs"', t)        # areaspawn fromx/tox
+        self.assertIn('<!-- chaosworldoff: <raid name="Scripted"', t)    # raid script with a base Position
+        self.assertIn('\t<raid name="Ashen"', t)                         # generated world position, comment skipped
+        self.assertIn('\t<raid name="Talk"', t)                          # no position
+        self.assertIn('\t<raid name="Gone"', t)                          # missing raid file
+        self.assertIn('\t<!-- <raid name="Old"', t)                      # a stock comment is left alone
+        self.assertNotIn('chaosworldoff: <raid name="Old"', t)
+        self.assertNotIn('\n', t.replace('\r\n', ''))
+        self.assertIn('raids.xml: 3 base map raid(s) off (written)', out)
+        self.assertIn('  off on the generated world: Mad Mage', out)
+
+    def test_idempotent_and_on_restores(self):
+        run([self.data, '--off'])
+        once = self.text()
+        code, out = run([self.data, '--off'])
+        self.assertEqual(self.text(), once)
+        self.assertIn('raids.xml: 3 base map raid(s) off (unchanged)', out)
+        run([self.data, '--on'])
+        self.assertEqual(self.text(), RAIDS)
+        code, out = run([self.data, '--on'])
+        self.assertIn('raids.xml: 0 base map raid(s) off (unchanged)', out)
+
+    def test_dry_run_writes_nothing(self):
+        code, out = run([self.data, '--off', '--dry-run'])
+        self.assertEqual(self.text(), RAIDS)
+        self.assertIn('raids.xml: 3 base map raid(s) off (would change)', out)
+
+    def test_missing_raids_xml_is_skipped(self):
+        os.remove(self.xml)
+        code, out = run([self.data, '--off'])
+        self.assertEqual(code, 0)
+        self.assertIn('raids.xml: not found (skipped)', out)
+
+    def test_chaos_raid_list_reads_no_marked_raid(self):
+        # bossspawns_core.parseRaidList drops XML comments: a marked raid is gone from the boss timers too
+        run([self.data, '--off'])
+        live = P.COMMENT_RE.sub('', self.text())
+        self.assertEqual(sorted(P.attr(m.group(0), 'name') for m in P.RAID_RE.finditer(live)), ['Ashen', 'Gone', 'Talk'])
 
 
 class RegistryOnly(unittest.TestCase):
