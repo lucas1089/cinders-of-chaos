@@ -221,5 +221,17 @@ do
   local short = 28 + 8 + 24 + 4 + 250 + 4 + 24 + 4 + 18 + 4 + 38
   eq(short <= 476 - 48, true, 'the short page fits a 476 high window less its title and frame')
 end
+-- audit regression: lootfilter cancels syncEvent, saveEvent, soundSaveEvent, and peekEvents on onGameEnd/terminate
+do
+  local fh = assert(io.open(dir .. 'lootfilter.lua', 'r'))
+  local src = fh:read('*a'); fh:close()
+  local ge = src:match('local function onGameEnd%(%)(.-)\nend') or ''
+  local tm = src:match('function terminate%(%)(.-)\nend') or ''
+  for _, name in ipairs({ 'syncEvent', 'saveEvent', 'soundSaveEvent', 'peekEvents' }) do
+    eq(ge:find(name, 1, true) ~= nil, true, 'onGameEnd cancels ' .. name)
+    eq(tm:find(name, 1, true) ~= nil, true, 'terminate cancels ' .. name)
+  end
+end
+
 if fails > 0 then os.exit(1) end
 print('lootfilter client tests OK')

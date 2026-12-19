@@ -193,7 +193,7 @@ final class ChaosPayPayPal implements ChaosPayProvider, ChaosPayRefunder {
 				$cs = (string)($capture['status'] ?? '');
 				$raw .= '/' . $cs;
 				$status = array('COMPLETED' => 'approved', 'PENDING' => 'pending', 'DECLINED' => 'failed', 'FAILED' => 'failed',
-					'REFUNDED' => 'refunded', 'PARTIALLY_REFUNDED' => 'refunded')[$cs] ?? 'pending';
+					'REFUNDED' => 'refunded', 'PARTIALLY_REFUNDED' => 'refunded', 'REVERSED' => 'charged_back')[$cs] ?? 'pending';
 				break;
 			default: $status = 'pending';
 		}

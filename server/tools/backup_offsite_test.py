@@ -35,12 +35,14 @@ args = sys.argv[1:]
 root = os.environ['FAKE_RCLONE_ROOT']
 def path(remote):
     return os.path.join(root, remote.split(':', 1)[1])
-rules, min_age, pos = [], 0, []
+rules, min_age, max_depth, pos = [], 0, None, []
 i = 0
 while i < len(args):
     a = args[i]
     if a in ('--config', '--retries'):
         i += 2; continue
+    if a == '--max-depth':
+        max_depth = int(args[i + 1]); i += 2; continue
     if a == '--filter':
         rules.append(args[i + 1]); i += 2; continue
     if a == '--include':
@@ -50,23 +52,36 @@ while i < len(args):
     if a == '--files-only':
         i += 1; continue
     pos.append(a); i += 1
-def wanted(name):
+def wanted(rel):
     for r in rules:
-        if fnmatch.fnmatchcase(name, r[2:]):
-            return r[0] == '+'
+        pat = r[2:]
+        if pat.startswith('/'):
+            if fnmatch.fnmatchcase('/' + rel, pat):
+                return r[0] == '+'
+        else:
+            if fnmatch.fnmatchcase(os.path.basename(rel), pat) or fnmatch.fnmatchcase(rel, pat):
+                return r[0] == '+'
     return True
 cmd = pos[0]
 if cmd == 'copyto':
     shutil.copy2(pos[1], path(pos[2]))
 elif cmd == 'lsf':
-    for n in sorted(os.listdir(path(pos[1]))):
-        if wanted(n):
+    d = path(pos[1])
+    for n in sorted(os.listdir(d)):
+        if os.path.isfile(os.path.join(d, n)) and wanted(n):
             print(n)
 elif cmd == 'delete':
     d = path(pos[1])
-    for n in os.listdir(d):
-        if wanted(n) and time.time() - os.path.getmtime(os.path.join(d, n)) > min_age:
-            os.remove(os.path.join(d, n))
+    for root_dir, dirs, files in os.walk(d):
+        rel_dir = os.path.relpath(root_dir, d)
+        depth = 1 if rel_dir == '.' else rel_dir.count(os.sep) + 2
+        if max_depth is not None and depth >= max_depth:
+            dirs[:] = []
+        for n in files:
+            rel = n if rel_dir == '.' else rel_dir + '/' + n
+            p = os.path.join(root_dir, n)
+            if wanted(rel) and time.time() - os.path.getmtime(p) > min_age:
+                os.remove(p)
 '''
 
 
@@ -163,6 +178,20 @@ class OffsiteRetention(unittest.TestCase):
         before = sorted(os.listdir(self.target))
         self.run_offsite(CHAOS_BACKUP_RSYNC=self.target, CHAOS_BACKUP_REMOTE_KEEP='0')
         self.assertEqual(sorted(os.listdir(self.target)), sorted(before + ['chaos-db-chaos-20261219-030000.sql.gz']))
+
+    def test_rclone_preserves_subdirectory_archives(self):
+        self.fill()
+        sub = os.path.join(self.target, 'archive')
+        os.makedirs(sub)
+        self.file(sub, 'chaos-db-old.sql.gz', 90)
+        self.run_offsite(CHAOS_BACKUP_REMOTE='fake:target')
+        self.assertEqual(sorted(os.listdir(self.target)), [
+            'archive',
+            'chaos-data-20261109-030000.tar.gz',
+            'chaos-db-chaos-20261210-030000.sql.gz',
+            'chaos-db-chaos-20261219-030000.sql.gz'])
+        self.assertTrue(os.path.isfile(os.path.join(sub, 'chaos-db-old.sql.gz')),
+                        'old archive in subdirectory must be preserved')
 
 
 if __name__ == '__main__':

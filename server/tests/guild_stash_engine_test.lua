@@ -410,4 +410,36 @@ do
 	Chaos.saveCharacter = origSave
 end
 
+-- audit regression: G.stashMove enforces withdrawError (newDays, daily limit) and blocks non-officer tab limit escalation
+do
+	local savedRules, savedDaily, savedDepot, savedSettings = DB.rules, DB.daily, DB.depot, DB.settings
+	DB.depot = {{id = 50, item_id = 3160, count = 1, name = "rune", attrs = "", added_by = 10, added_at = 1, tab = 1, pinned = 0}}
+	DB.settings = {{vice_edit = 0, new_days = 0}}
+	-- limited tab 1 -> unlimited tab 2 blocked for plain member
+	DB.rules = {
+		{id = 1, who = "rank", who_id = 1, scope = "all", tab = 1, can_view = 1, can_deposit = 1, can_withdraw = 1, daily_limit = 2},
+		{id = 2, who = "rank", who_id = 1, scope = "all", tab = 2, can_view = 1, can_deposit = 1, can_withdraw = 1, daily_limit = -1},
+	}
+	DB.daily = {}
+	local okM, msgM = G.stashMove(plain, 50, 2)
+	eq(okM, false, "non-officer cannot move from limited tab to unlimited tab")
+	ok(type(msgM) == "string" and msgM:find("limit", 1, true), "mentions limit: " .. tostring(msgM))
+
+	-- daily limit exhausted blocks move even between tabs with the same limit
+	DB.rules[2].daily_limit = 2
+	DB.daily = {{rule_key = "r:1", count = 2}}
+	local okD, msgD = G.stashMove(plain, 50, 2)
+	eq(okD, false, "stashMove blocked when daily limit exhausted")
+	ok(type(msgD) == "string" and msgD ~= "", "daily limit message returned: " .. tostring(msgD))
+
+	-- newDays wait blocks move for plain member
+	DB.daily = {}
+	DB.settings = {{vice_edit = 0, new_days = 36500}}
+	local okN, msgN = G.stashMove(plain, 50, 2)
+	eq(okN, false, "stashMove blocked during newDays wait")
+	ok(type(msgN) == "string" and msgN ~= "", "newDays wait message returned: " .. tostring(msgN))
+
+	DB.rules, DB.daily, DB.depot, DB.settings = savedRules, savedDaily, savedDepot, savedSettings
+end
+
 print(string.format("guild_stash_engine_test: %d checks OK", checks))

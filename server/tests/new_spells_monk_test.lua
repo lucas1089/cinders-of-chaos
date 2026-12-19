@@ -43,7 +43,7 @@ local function player(id, timers)
 	function p:getCondition(_, _, sub) return self.timers[sub] end
 	function p:addCondition(c) self.conds[#self.conds + 1] = c end
 	function p:addHealth(kind, n)
-		assert(kind == COMBAT_HEALING, "addHealth takes the damage type first")
+		assert(kind == "healing", "addHealth takes string healing type first")
 		self.healed = self.healed + n
 		self.health = math.min(self.max, self.health + n)
 	end

@@ -758,6 +758,21 @@ do
 	check(K.skipMask(px, 0, {x = 40410, y = 40010, z = 7}) == nil, "no skip into a post act")
 end
 
+-- audit regression: K.gatePass enforces act.post seal even when idx.open == true
+do
+	local ato5 = {id = "ato5", index = 1, name = "Ato 5"}
+	local epilogue = {id = "epilogue", index = 2, name = "Epilogue", post = true}
+	local postIdx = {
+		open = true,
+		acts = {ato5, epilogue},
+		actById = {ato5 = ato5, epilogue = epilogue},
+		actBoss = {ato5 = "Caelith"},
+	}
+	local gate = {from_act = "ato5", to_act = "epilogue"}
+	eq(K.gatePass(postIdx, gate, 0, false), false, "K.gatePass enforces post-act seal even when idx.open is true")
+	eq(K.gatePass(postIdx, gate, K.setBit(0, 0), false), true, "K.gatePass allows post-act once required act is done")
+end
+
 print(string.format("campaign_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

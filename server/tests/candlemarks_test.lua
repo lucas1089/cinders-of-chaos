@@ -1074,6 +1074,39 @@ logout(mz)
 ChaosCurrencyMerge, ChaosConquest = nil, nil
 check(not M.merged(), "not merged once the merge is gone")
 
+-- audit regression: "call" purchase calls save() AFTER deliverApi mutates state and before setState(id, 1)
+do
+	local order = {}
+	local pl = newPlayer(71, 710, 1001, 200)
+	DB.accounts[710] = {balance = 100, spent = 0, used = 0}
+	login(pl)
+	osricAt(100, 100, 7)
+	local origVial = ChaosRested
+	local origSave = pl.save
+	ChaosRested = {addVials = function(p, n)
+		order[#order + 1] = "deliverApi"
+		return true
+	end}
+	function pl:save()
+		order[#order + 1] = "save"
+		return origSave(self)
+	end
+	local origQuery = db.query
+	db.query = function(q)
+		if q:find("SET `state` = 1", 1, true) then
+			order[#order + 1] = "setState1"
+		end
+		return origQuery(q)
+	end
+	op(pl, "buy", {k = "rested_vial"})
+	db.query = origQuery
+	ChaosRested = origVial
+	pl.save = origSave
+	-- expected: save (mark), deliverApi, save (delivered), setState1
+	eq(table.concat(order, ","), "save,deliverApi,save,setState1", "call purchase saves after deliverApi before setState(1)")
+	logout(pl)
+end
+
 print(string.format("candlemarks_test: %d checks, %d failures", checks, failures))
 if failures > 0 then
 	os.exit(1)

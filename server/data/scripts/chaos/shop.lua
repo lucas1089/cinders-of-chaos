@@ -1120,9 +1120,16 @@ local function delivery()
 	return ChaosStoreDelivery
 end
 
+local function runUndos(undos)
+	for i = #undos, 1, -1 do
+		pcall(undos[i])
+	end
+end
+
 -- gives one offer (not a bundle); returns true or an error text. Items placed are added to `receipt` (a bundle
--- shares one, so a later failing part takes them back and the buyer gets one line)
-local function deliverOne(player, offer, receipt)
+-- shares one, so a later failing part takes them back and the buyer gets one line); `undos` collects rollback hooks
+-- for non-item parts of a bundle.
+local function deliverOne(player, offer, receipt, undos)
 	if offer.kind == "item" then
 		-- the rune packs (overflowInbox) too: stacks of at most 100, each into the purse
 		local got, err = delivery().giveItems(player, offer.id, offer.count or 1, receipt)
@@ -1137,7 +1144,11 @@ local function deliverOne(player, offer, receipt)
 	elseif offer.kind == "shader" then
 		player:addShader(offer.id)
 	elseif offer.kind == "frame" then
+		local prev = player:getStorageValue(S.shopFrameActive)
 		player:setStorageValue(S.shopFrameActive, FRAME_INDEX[offer.frame] or 0)
+		if undos then
+			undos[#undos + 1] = function() player:setStorageValue(S.shopFrameActive, prev) end
+		end
 	elseif offer.kind == "outfit" or offer.kind == "addons" then
 		-- both sexes' looks with both addons: a later sex change keeps them (the engine keeps outfits per look type)
 		for _, look in ipairs(K.outfitLooks(offer)) do
@@ -1155,37 +1166,62 @@ local function deliverOne(player, offer, receipt)
 		end
 	elseif offer.kind == "premium" then
 		player:addPremiumDays(offer.days)
+		if undos and player.removePremiumDays then
+			undos[#undos + 1] = function() player:removePremiumDays(offer.days) end
+		end
 	elseif offer.kind == "pact" then
 		local grant = pactGrant()
 		if grant then
-			grant(player, offer.days, offer.source or "store")
+			if grant(player, offer.days, offer.source or "store") == false then
+				return "The offer could not be delivered."
+			end
+			if undos and ChaosPact and ChaosPact.revokeDays then
+				local accId, days = player:getAccountId(), offer.days
+				local prem = ChaosPactConfig and ChaosPactConfig.pact and ChaosPactConfig.pact.days and
+					math.floor((ChaosPactConfig.pact.premiumDays or 0) * days / ChaosPactConfig.pact.days) or 0
+				undos[#undos + 1] = function()
+					ChaosPact.revokeDays(accId, days, "rollback")
+					if prem > 0 and player.removePremiumDays then
+						player:removePremiumDays(prem)
+					end
+				end
+			end
 		end
 	elseif offer.kind == "service" or offer.kind == "unlock" then
 		if not ChaosShopServices then
 			return "This offer is not available."
 		end
-		return ChaosShopServices.deliver(player, offer)
+		return ChaosShopServices.deliver(player, offer, receipt, undos)
 	elseif offer.kind == "exclusive" then
 		-- Founder Pack: the piece for the whole account, applied to the characters online (exclusives.lua)
 		if not (ChaosExclusives and ChaosExclusives.grant) then
 			return "This offer is not available."
 		end
-		local granted, err = ChaosExclusives.grant(player:getAccountId(), offer.exclusive, "founder", player)
-		if not granted and not ChaosExclusives.owns(player:getAccountId(), offer.exclusive) then
+		local accId = player:getAccountId()
+		local had = ChaosExclusives.owns(accId, offer.exclusive)
+		local granted, err = ChaosExclusives.grant(accId, offer.exclusive, "founder", player)
+		if not granted and not had and not ChaosExclusives.owns(accId, offer.exclusive) then
 			return err or "The offer could not be delivered."
+		end
+		if granted and not had and undos and ChaosExclusives.revoke then
+			undos[#undos + 1] = function() ChaosExclusives.revoke(accId, offer.exclusive) end
 		end
 	else
 		return "This offer cannot be bought."
 	end
 	local key = storageKey(offer)
 	if key then
+		local prev = player:getStorageValue(key)
 		player:setStorageValue(key, 1)
+		if undos then
+			undos[#undos + 1] = function() player:setStorageValue(key, prev) end
+		end
 	end
 	return true
 end
 
--- items first (they can fail: no room), then services and unlocks, then cosmetics; a failing item takes back the
--- items of the bundle given so far
+-- items first (they can fail: no room), then services and unlocks, then cosmetics; a failing part takes back the
+-- items and reversible grants of the bundle given so far
 local ORDER = {item = 1, service = 2, unlock = 2, exclusive = 4}
 function Shop.deliver(player, offer)
 	local receipt = delivery().newReceipt()
@@ -1203,9 +1239,11 @@ function Shop.deliver(player, offer)
 	table.sort(parts, function(a, b)
 		return (ORDER[a.kind] or 3) < (ORDER[b.kind] or 3)
 	end)
+	local undos = {}
 	for _, p in ipairs(parts) do
-		local result = deliverOne(player, p, receipt)
+		local result = deliverOne(player, p, receipt, undos)
 		if result ~= true then
+			runUndos(undos)
 			delivery().takeBack(receipt) -- the items of the bundle given so far, wherever they went
 			return result
 		end
@@ -1258,9 +1296,13 @@ function Shop.deliverGifts(player)
 			Shop.partsProblem(player, offer, true)
 		local result = problem or Shop.deliver(player, offer)
 		if result == true then
-			db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = 1, `done` = " .. now() .. " WHERE `id` = " .. r.id)
-			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s gave you %s from the Chaos store.", r.from_name, r.title))
-			afterDelivery(player)
+			if Chaos.saveCharacter(player) then
+				db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = 1, `done` = " .. now() .. " WHERE `id` = " .. r.id)
+				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s gave you %s from the Chaos store.", r.from_name, r.title))
+				afterDelivery(player)
+			else
+				log(string.format("gift %d for %s: character save failed; leaving gift pending", r.id, player:getName()))
+			end
 		else
 			db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = 2, `done` = " .. now() .. " WHERE `id` = " .. r.id .. " AND `status` = 0")
 			-- back in the buckets the gift took (O919; a gift from before the buckets: "refund")
@@ -1354,14 +1396,18 @@ local function buy(player, data)
 				return message(player, "Error", result)
 			end
 			afterDelivery(targetPlayer)
+			Chaos.saveCharacter(targetPlayer)
 			targetPlayer:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(targetPlayer, "%s gave you %s from the Chaos store.",
 				player:getName(), view.title))
 			targetPlayer:getPosition():sendMagicEffect(cfg.purchaseEffect)
 		else
 			-- `bought`: the bought coins the gift took, so a refused gift gives them back as bought (O919)
-			db.query("INSERT INTO `" .. T_GIFTS .. "` (`target_player`, `offer_key`, `title`, `price`, `from_account`, `from_name`, `created`, `bought`) VALUES (" ..
+			if not db.query("INSERT INTO `" .. T_GIFTS .. "` (`target_player`, `offer_key`, `title`, `price`, `from_account`, `from_name`, `created`, `bought`) VALUES (" ..
 				target.guid .. ", " .. db.escapeString(offer.key) .. ", " .. db.escapeString(view.title) .. ", " .. e.cost .. ", " ..
-				accountId .. ", " .. db.escapeString(player:getName()) .. ", " .. now() .. ", " .. split.bought .. ")")
+				accountId .. ", " .. db.escapeString(player:getName()) .. ", " .. now() .. ", " .. split.bought .. ")") then
+				Shop.addCoins(accountId, e.cost, split)
+				return message(player, "Error", "Could not queue the gift. Your coins were refunded.")
+			end
 		end
 		logPurchase(player, offer, view.title, e.cost, e.oldCost, target.account, target.guid)
 		logHistory(player, view.title .. " (gift to " .. target.name .. ")", e.cost)
@@ -1376,6 +1422,7 @@ local function buy(player, data)
 		return message(player, "Error", result)
 	end
 	afterDelivery(player)
+	Chaos.saveCharacter(player)
 	logPurchase(player, offer, view.title, e.cost, e.oldCost)
 	logHistory(player, view.title, e.cost)
 	player:getPosition():sendMagicEffect(cfg.purchaseEffect)
@@ -1435,14 +1482,22 @@ local function gift(player, data)
 	if problem then
 		return message(player, "Not possible", problem)
 	end
+	if not db.query("START TRANSACTION") then
+		return message(player, "Error", "Could not start the gift transaction. Try again.")
+	end
 	local paid, split = spend(from, amount)
 	if not paid then
+		db.query("ROLLBACK")
 		return message(player, "Not enough coins", ChaosI18n.msg("You do not have %s Chaos Coins.", amount))
 	end
 	-- the receiver gets the coins in the buckets they left the sender (earned first): a gift never turns earned into bought
-	Shop.addCoins(target, amount, split)
-	db.query("INSERT INTO `" .. T_COIN_GIFTS .. "` (`from_account`, `to_account`, `amount`, `order_id`, `created`) VALUES (" ..
-		from .. ", " .. target .. ", " .. amount .. ", " .. (last.id or 0) .. ", " .. t .. ")")
+	if not Shop.addCoins(target, amount, split) or
+		not db.query("INSERT INTO `" .. T_COIN_GIFTS .. "` (`from_account`, `to_account`, `amount`, `order_id`, `created`) VALUES (" ..
+			from .. ", " .. target .. ", " .. amount .. ", " .. (last.id or 0) .. ", " .. t .. ")") or
+		not db.query("COMMIT") then
+		db.query("ROLLBACK")
+		return message(player, "Error", "Could not send the gift. No coins were taken.")
+	end
 	log(string.format("%s (account %d) gifted %d Chaos Coins to %s (account %d)", player:getName(), from, amount, name, target))
 	logHistory(player, "Gift to " .. name, amount)
 	message(player, "Gift sent", ChaosI18n.msg("You gifted %s Chaos Coins to %s.", amount, name))
@@ -1648,29 +1703,40 @@ function Shop.processOrders()
 			if starterUsed then
 				log("coin order " .. r.id .. ": the payer had a Starter pack on another account, base coins only")
 			end
-			db.query("START TRANSACTION")
-			-- the row again, locked: the website may have marked it refunded since the SELECT above
-			local still = Chaos.select("SELECT `status` FROM `" .. T_ORDERS .. "` WHERE `id` = " .. r.id .. " FOR UPDATE", {{"status", "s"}})[1]
-			if still and still.status == "paid" then
-				db.query("UPDATE `" .. T_ORDERS .. "` SET `status` = 'credited', `coins` = " .. credit.coins .. ", `bonus` = " .. credit.bonus ..
-					", `first_bonus` = " .. credit.firstBonus .. ", `credited` = " .. now() .. " WHERE `id` = " .. r.id .. " AND `status` = 'paid'")
-				Shop.addCoins(r.account_id, credit.total, "bought") -- real money: pack, pack bonus and first bonus never expire (O919)
-			end
-			db.query("COMMIT")
-			if still and still.status == "paid" then
-				log(string.format("coin order %d: %d coins to account %d (%s, bonus %d, first purchase %d)", r.id, credit.total,
-					r.account_id, pack.key, credit.bonus, credit.firstBonus))
-				for _, p in ipairs(Game.getPlayers()) do
-					if p:getAccountId() == r.account_id then
-						-- coin packs are donations (shop_payments_core.lua ChaosPayCore.thanks)
-						p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "Thank you for your voluntary donation! You received %d Chaos Coins as a thank-you (%s%s).%s",
-							credit.total, pack.name or pack.key, credit.firstBonus > 0 and Chaos.t(p, ", first donation bonus included") or "",
-							ChaosPayCore and " " .. (select(Chaos.lang(p) == "pt-BR" and 2 or 1, ChaosPayCore.terms("credited"))) or ""))
-						break
+			if not db.query("START TRANSACTION") then
+				log("coin order " .. r.id .. ": could not start transaction; will retry")
+			else
+				-- the row again, locked: the website may have marked it refunded since the SELECT above
+				local still = Chaos.select("SELECT `status` FROM `" .. T_ORDERS .. "` WHERE `id` = " .. r.id .. " FOR UPDATE", {{"status", "s"}})[1]
+				local creditedNow = false
+				if still and still.status == "paid" then
+					local okUpd = db.query("UPDATE `" .. T_ORDERS .. "` SET `status` = 'credited', `coins` = " .. credit.coins .. ", `bonus` = " .. credit.bonus ..
+						", `first_bonus` = " .. credit.firstBonus .. ", `credited` = " .. now() .. " WHERE `id` = " .. r.id .. " AND `status` = 'paid'")
+					local okAdd = okUpd and Shop.addCoins(r.account_id, credit.total, "bought") -- real money: pack, pack bonus and first bonus never expire (O919)
+					if okAdd and db.query("COMMIT") then
+						creditedNow = true
+					else
+						db.query("ROLLBACK")
+						log("coin order " .. r.id .. ": credit transaction failed and was rolled back; will retry")
 					end
+				else
+					db.query("COMMIT")
 				end
-				if ChaosShopPay and ChaosShopPay.onCredited then
-					ChaosShopPay.onCredited(r.id, r.account_id, credit, pack)
+				if creditedNow then
+					log(string.format("coin order %d: %d coins to account %d (%s, bonus %d, first purchase %d)", r.id, credit.total,
+						r.account_id, pack.key, credit.bonus, credit.firstBonus))
+					for _, p in ipairs(Game.getPlayers()) do
+						if p:getAccountId() == r.account_id then
+							-- coin packs are donations (shop_payments_core.lua ChaosPayCore.thanks)
+							p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "Thank you for your voluntary donation! You received %d Chaos Coins as a thank-you (%s%s).%s",
+								credit.total, pack.name or pack.key, credit.firstBonus > 0 and Chaos.t(p, ", first donation bonus included") or "",
+								ChaosPayCore and " " .. (select(Chaos.lang(p) == "pt-BR" and 2 or 1, ChaosPayCore.terms("credited"))) or ""))
+							break
+						end
+					end
+					if ChaosShopPay and ChaosShopPay.onCredited then
+						ChaosShopPay.onCredited(r.id, r.account_id, credit, pack)
+					end
 				end
 			end
 		end
@@ -1708,7 +1774,7 @@ function Shop.syncShaders(player)
 end
 
 -- retired store unlocks (O868, shop_config.lua retiredUnlocks): a character that bought one gets its price back once.
--- The storage is set to -2 before the coins go in, so a second login (or a crash in between) never pays twice.
+-- The storage is set to -2 and saved BEFORE the coins go in, so a crash in between never pays twice.
 function Shop.refundRetired(player)
 	local paid = 0
 	for _, e in ipairs(cfg.retiredUnlocks or {}) do
@@ -1716,14 +1782,19 @@ function Shop.refundRetired(player)
 		local value = key and player:getStorageValue(key)
 		if key and tonumber(value) == 1 then
 			player:setStorageValue(key, -2)
-			local rows = Chaos.select("SELECT `price` FROM `" .. T_PURCHASES .. "` WHERE `player_id` = " .. player:getGuid() ..
-				" AND `offer_key` = " .. db.escapeString(e.offerKey) .. " ORDER BY `created` DESC LIMIT 1", {{"price", "n"}})
-			local amount = K.retiredRefund(e, value, rows[1] and rows[1].price)
-			if amount and amount > 0 then
-				Shop.addCoins(player:getAccountId(), amount, "refund") -- coins it spent long ago: bought up to its paid net (O919)
-				paid = paid + amount
-				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s is no longer sold: %d Chaos Coins were refunded to your account.", Chaos.t(player, e.name), amount))
-				print(string.format("[Chaos store] %s: %s retired, %d coins refunded to account %d", player:getName(), e.name, amount, player:getAccountId()))
+			if not Chaos.saveCharacter(player) then
+				player:setStorageValue(key, 1)
+				log(string.format("retired refund %s for %s: character save failed; will retry on next login", tostring(e.offerKey), player:getName()))
+			else
+				local rows = Chaos.select("SELECT `price` FROM `" .. T_PURCHASES .. "` WHERE `player_id` = " .. player:getGuid() ..
+					" AND `offer_key` = " .. db.escapeString(e.offerKey) .. " ORDER BY `created` DESC LIMIT 1", {{"price", "n"}})
+				local amount = K.retiredRefund(e, value, rows[1] and rows[1].price)
+				if amount and amount > 0 then
+					Shop.addCoins(player:getAccountId(), amount, "refund") -- coins it spent long ago: bought up to its paid net (O919)
+					paid = paid + amount
+					player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s is no longer sold: %d Chaos Coins were refunded to your account.", Chaos.t(player, e.name), amount))
+					print(string.format("[Chaos store] %s: %s retired, %d coins refunded to account %d", player:getName(), e.name, amount, player:getAccountId()))
+				end
 			end
 		end
 	end

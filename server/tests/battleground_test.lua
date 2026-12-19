@@ -734,6 +734,14 @@ do
   eq(#K.findFieldMatches(big, 10, 100), 2, "twenty a side: two matches")
 end
 
+-- audit regression: battleground.lua saves character after vendor purchase
+do
+  local fh = assert(io.open("data/scripts/chaos/battleground.lua", "r"))
+  local src = fh:read("*a"); fh:close()
+  local buyBody = src:match("local function buy%(player, key%)(.-)\nend\n") or ""
+  check(buyBody:find("Chaos.saveCharacter(player)", 1, true) ~= nil, "battleground buy saves character")
+end
+
 print(string.format("battleground_test: %d checks, %d failed", count, fails))
 if fails > 0 then
   os.exit(1)

@@ -179,8 +179,16 @@ local function fade_onVisibilityChange(self, visible)
   end
 end
 
+local function callBase(f, ...)
+  if type(f) == 'function' then return f(...) end
+  if type(f) ~= 'table' then return nil end
+  for _, g in ipairs(f) do
+    if type(g) == 'function' then g(...) end
+  end
+end
+
 local function hook_onVisibilityChange(self, visible)
-  if base.onVisibilityChange then base.onVisibilityChange(self, visible) end
+  if base.onVisibilityChange then callBase(base.onVisibilityChange, self, visible) end
   fade_onVisibilityChange(self, visible)
 end
 
@@ -310,10 +318,22 @@ local function uninstall()
   unadopt()
   unwrapDerived()
   for name, fn in pairs(mine) do
-    if rawget(UIWindow, name) == fn then
+    local cur = rawget(UIWindow, name)
+    if cur == fn then
       local was = nil
       if name == 'onVisibilityChange' then was = base.onVisibilityChange elseif name == 'create' then was = base.create end
       UIWindow[name] = was
+    elseif type(cur) == 'table' then
+      for i = #cur, 1, -1 do
+        if cur[i] == fn then table.remove(cur, i) end
+      end
+      if #cur == 1 then
+        UIWindow[name] = cur[1]
+      elseif #cur == 0 then
+        local was = nil
+        if name == 'onVisibilityChange' then was = base.onVisibilityChange elseif name == 'create' then was = base.create end
+        UIWindow[name] = was
+      end
     end
   end
   mine = {}

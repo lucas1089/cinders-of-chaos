@@ -590,8 +590,8 @@ S.services = {
 			end
 			return ChaosPouches.storeCheck(player, offer.pouch)
 		end,
-		apply = function(player, offer)
-			return ChaosPouches.storeGive(player, offer.pouch)
+		apply = function(player, offer, receipt)
+			return ChaosPouches.storeGive(player, offer.pouch, nil, receipt)
 		end
 	}
 }
@@ -633,7 +633,7 @@ function S.check(player, offer)
 	return service.check and service.check(player, offer) or nil
 end
 
-function S.deliver(player, offer)
+function S.deliver(player, offer, receipt, undos)
 	if offer.kind == "unlock" then
 		local u = unlockEntry(offer.unlock)
 		if not u then
@@ -645,7 +645,13 @@ function S.deliver(player, offer)
 				return err or Chaos.t(player, "Something went wrong. Your coins were refunded.")
 			end
 		else
+			local prev = player:getStorageValue(u.storage)
 			player:setStorageValue(u.storage, 1)
+			if undos then
+				undos[#undos + 1] = function()
+					player:setStorageValue(u.storage, prev)
+				end
+			end
 		end
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You unlocked %s. %s", u.name, Chaos.t(player, u.done)))
 		return true
@@ -654,7 +660,7 @@ function S.deliver(player, offer)
 	if not service then
 		return Chaos.t(player, "This offer cannot be bought.")
 	end
-	local ok, result = pcall(service.apply, player, offer)
+	local ok, result = pcall(service.apply, player, offer, receipt)
 	if not ok then
 		print("[Chaos store] service " .. tostring(offer.service) .. " failed: " .. tostring(result))
 		return Chaos.t(player, "Something went wrong. Your coins were refunded.")

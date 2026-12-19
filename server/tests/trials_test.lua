@@ -624,6 +624,14 @@ do
 	eq(co.switchTokens, 1, "the old state: one token")
 end
 
+-- audit regression: trials.lua saves character after Trial node switch
+do
+	local fh = assert(io.open("data/scripts/chaos/trials.lua", "r"))
+	local src = fh:read("*a"); fh:close()
+	local body = src:match("function T%.choose%(player, pair, side%)(.-)\nend\n") or ""
+	ok(body:find("Chaos.saveCharacter(player)", 1, true) ~= nil, "trials T.choose saves character")
+end
+
 print(string.format("trials_test: %d checks, %d failures", checks, fails))
 if fails > 0 then
 	os.exit(1)

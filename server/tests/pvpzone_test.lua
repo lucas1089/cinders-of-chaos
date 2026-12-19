@@ -1019,7 +1019,11 @@ eq(records[#records] and records[#records][3], before, "board value: banked embe
 eq(achieved["Ana:pvpzone_banked"], before, "banked stat")
 -- the vendor
 Z.rowOf(ana.guid).banked = 600
+local origPvpSave, pvpSaves = Chaos.saveCharacter, 0
+Chaos.saveCharacter = function() pvpSaves = pvpSaves + 1; return true end
 check(Z.buy(ana, "upheaval"), "buys 3 Orbs of Upheaval")
+Chaos.saveCharacter = origPvpSave
+eq(pvpSaves, 1, "pvpzone vendor buy saves character")
 eq(ana.items[29856], 3, "orbs given")
 eq(Z.rowOf(ana.guid).banked, 300, "price paid")
 check(not Z.buy(ana, "fate"), "too poor for an Orb of Fate")

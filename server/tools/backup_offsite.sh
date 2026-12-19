@@ -182,7 +182,7 @@ if [ "$KEEP" -gt 0 ]; then
 			fi
 			last=$(printf '%s\n' "$names" | sed '/^$/d' | sort | tail -n 1)
 			[ -n "$last" ] || continue
-			rclone --config "$RCONF" delete --min-age "${KEEP}d" --filter "- $last" --filter "+ $p*" --filter "- *" "$REMOTE" \
+			rclone --config "$RCONF" delete --max-depth 1 --min-age "${KEEP}d" --filter "- /$last" --filter "+ /$p*" --filter "- *" "$REMOTE" \
 				|| log "warning: pruning $REMOTE failed"
 		done
 	fi

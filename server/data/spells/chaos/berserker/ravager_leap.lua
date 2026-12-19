@@ -9,10 +9,13 @@ function onCastSpell(creature, variant, isHotkey)
 	if not player then
 		return false
 	end
+	if CONDITION_ROOT and player.getCondition and player:getCondition(CONDITION_ROOT) then
+		return ChaosSpell.cancel(player)
+	end
 	local spec = WarriorLine.spec('ravager_leap')
 	local pos = player:getPosition()
 	local target = ChaosSpell.targetOf(variant)
-	if target == player then
+	if target == player or (target and not ChaosSpell.canAttack(player, target)) then
 		target = nil
 	end
 	local land = {pos.x, pos.y}
@@ -26,10 +29,29 @@ function onCastSpell(creature, variant, isHotkey)
 	if length >= 1 then
 		local _, spot = S.dash(pos.x, pos.y, dir, length, true, function(x, y)
 			return not ChaosSpell.isFreeTile(Position(x, y, pos.z))
-		end, 0)
+		end, 0, function(x, y)
+			local p = Position(x, y, pos.z)
+			if pos.isSightClear and not pos:isSightClear(p, true) then
+				return true
+			end
+			if Tile then
+				local tile = Tile(p)
+				if not tile or not tile:getGround() then
+					return true
+				end
+				if (tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:getTopCreature())
+					or (TILESTATE_BLOCKPROJECTILE and tile:hasFlag(TILESTATE_BLOCKPROJECTILE)) then
+					return true
+				end
+			end
+			return false
+		end)
 		if spot then
-			land = spot
-			player:teleportTo(Position(land[1], land[2], pos.z))
+			local dest = Position(spot[1], spot[2], pos.z)
+			if not pos.isSightClear or pos:isSightClear(dest, true) then
+				land = spot
+				player:teleportTo(dest)
+			end
 		end
 	end
 	local lo, hi = AttackKit.values(player, spec)

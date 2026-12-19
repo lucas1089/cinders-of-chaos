@@ -2380,6 +2380,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/field_under_pile_patch_test.py
 
+      - name: Login prefetch bypass inside SQL transactions (src-patch 0104, audit P2)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/login_prefetch_txn_patch_test.py
+
       - name: Freestep rules (C++; header from server src-patch 0101, O1004)
         if: env.CI_ALL == 'true'
         run: |

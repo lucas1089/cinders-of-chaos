@@ -305,6 +305,7 @@ pub fn category_label(c: &str) -> &'static str {
         "typo" => "Texto errado",
         "technical" => "Técnico",
         "suggestion" => "Sugestão",
+        "discord" => "Discord",
         _ => "Outro",
     }
 }
@@ -454,7 +455,12 @@ mod tests {
         assert!(reports_summary(&[]).starts_with("Nenhum"));
         assert_eq!(category_label("technical"), "Técnico");
         assert_eq!(category_label("suggestion"), "Sugestão");
+        assert_eq!(category_label("discord"), "Discord");
         assert_eq!(category_label("whatever"), "Outro");
+        let disc = parse_reports("#900000003 | 2026-12-19 10:00 UTC | discord | open | pos 1,2,3\n  from discord\n");
+        assert_eq!(disc.len(), 1);
+        assert_eq!(disc[0].category, "discord");
+        assert_eq!(category_label(&disc[0].category), "Discord");
         assert_eq!(clean("a\u{202e}b\t\t c\u{7}"), "ab c");
     }
 }

@@ -564,8 +564,11 @@ function A.castShape(key, player, variant, spec, effect)
 			return false
 		end
 	elseif spec.shape == "dash" then
+		if CONDITION_ROOT and player.getCondition and player:getCondition(CONDITION_ROOT) then
+			return ChaosSpell.cancel(player)
+		end
 		target = ChaosSpell.targetOf(variant)
-		if target == player then
+		if target == player or (target and not ChaosSpell.canAttack(player, target)) then
 			target = nil
 		end
 	end
@@ -607,12 +610,33 @@ function A.castShape(key, player, variant, spec, effect)
 		blocked = function(x, y)
 			return not ChaosSpell.isFreeTile(Position(x, y, pos.z))
 		end,
+		stop = spec.shape == "dash" and function(x, y)
+			local p = Position(x, y, pos.z)
+			if pos.isSightClear and not pos:isSightClear(p, true) then
+				return true
+			end
+			if Tile then
+				local tile = Tile(p)
+				if not tile or not tile:getGround() then
+					return true
+				end
+				if (tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:getTopCreature())
+					or (TILESTATE_BLOCKPROJECTILE and tile:hasFlag(TILESTATE_BLOCKPROJECTILE)) then
+					return true
+				end
+			end
+			return false
+		end or nil,
 	})
 	if #steps == 0 then
 		return ChaosSpell.noRoom(player)
 	end
 	if steps[1].land then
-		player:teleportTo(Position(steps[1].land[1], steps[1].land[2], pos.z))
+		local dest = Position(steps[1].land[1], steps[1].land[2], pos.z)
+		if pos.isSightClear and not pos:isSightClear(dest, true) then
+			return ChaosSpell.noRoom(player)
+		end
+		player:teleportTo(dest)
 	end
 	local id = player:getId()
 	for _, step in ipairs(steps) do

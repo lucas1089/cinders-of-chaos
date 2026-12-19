@@ -677,6 +677,7 @@ end
 C.reasons = {
 	notGear = "This item cannot carry modifiers.",
 	unique = "Unique items cannot be changed by orbs.",
+	fixed = "Items with fixed values cannot be changed by orbs.",
 	stack = "Orbs work on a single item.",
 	needNormal = "This orb works only on a normal item (no rarity, no modifiers).",
 	needRarity = "This orb works only on an item with a rarity.",
@@ -769,6 +770,15 @@ function C.check(orbKey, item, opts)
 	end
 	if C.isUnique(item) then
 		return false, "unique"
+	end
+	if C.hasFixedValues(item) then
+		if orb.check then
+			local okOrb, whyOrb = orb.check(item, opts)
+			if not okOrb then
+				return false, whyOrb
+			end
+		end
+		return false, "fixed"
 	end
 	local okCount, count = pcall(function() return item:getCount() end)
 	if okCount and tonumber(count) and count > 1 then
@@ -1810,6 +1820,10 @@ function C.recreate(item, rarity, level)
 	end
 	if ChaosVeiled then
 		ChaosVeiled.copy(item, newItem) -- and the veiled slot (chaos_veiled.lua)
+	end
+	local tmog = item:getCustomAttribute("chaos_tmog")
+	if tmog ~= nil then
+		newItem:setCustomAttribute("chaos_tmog", tmog)
 	end
 	if rarity > 0 then
 		C.forge(newItem, rarity, level, C.random)

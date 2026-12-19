@@ -29,4 +29,12 @@ receive(nil, 252, { action = 'state', data = { open = true, tab = 'hall', hall =
 } } })
 assert(buttons[2].visible and buttons[2].label == 'Buy')
 assert(not buttons[3].visible and not buttons[4].visible, 'maximum tier has no purchase button')
+-- audit regression: switching from 'hall' to 'war' passes fresh == true to war hook
+do
+  local gotKey, gotFresh
+  registerPage('war', { select = function(key, fresh) gotKey, gotFresh = key, fresh end })
+  rail('wars')
+  assert(gotKey == 'wars', 'war hook received key')
+  assert(gotFresh == true, 'switching from hall to war passes fresh == true')
+end
 print('guild_test: ok')

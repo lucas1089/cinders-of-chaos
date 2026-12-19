@@ -535,4 +535,28 @@ do
   modules.game_actionbar = nil
 end
 
+-- audit regression: onMode('action') followed immediately by onMode('classic') or logout before pump(0) does not enable
+do
+  local fh = assert(io.open(dir .. 'hotbar.lua', 'r'))
+  local src = fh:read('*a'); fh:close()
+  check(src:find('cancelEnable()', 1, true) ~= nil, 'hotbar defines/calls cancelEnable()')
+  check(src:find('if terminated or not g_game.isOnline()', 1, true) ~= nil, 'hotbar guards deferred enable callback')
+  check(src:find('terminated = true', 1, true) ~= nil, 'hotbar sets terminated = true in M.terminate()')
+  -- behavioral check: onGameStart -> immediate logout before pump(0) must not activate hotbar
+  online = true
+  fire('onGameStart')
+  online = false
+  fire('onGameEnd')
+  pump(0)
+  check(not (ChaosHotbar.isActive and ChaosHotbar.isActive()), 'start -> logout before pump(0) does not enable hotbar')
+  -- and switching to classic for next login disables hotbar
+  login()
+  ChaosLayoutMode.set('classic')
+  logout()
+  login()
+  check(not (ChaosHotbar.isActive and ChaosHotbar.isActive()), 'classic mode keeps hotbar inactive')
+  ChaosLayoutMode.set('action')
+  logout()
+end
+
 os.exit(fails == 0 and 0 or 1)

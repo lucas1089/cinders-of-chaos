@@ -433,4 +433,27 @@ do
 	Chaos.select, db.query = realSelect, realQuery
 end
 
+-- fault injection: a SQL failure inside Pay.processReversals rolls back and skips notification
+do
+	local realQuery = db.query
+	local sawRollback = false
+	local oid = #DB.orders + 1
+	DB.orders[oid] = {id = oid, account_id = 77, pack_key = "coins250", provider = "paypal", provider_ref = "rb", status = "credited",
+		coins = 500, bonus = 0, first_bonus = 0, created = now}
+	DB.pay[oid] = {order_id = oid, method = "paypal", amount_cents = 998, currency = "USD", reversal = "charged_back", reversal_cents = 0, reversal_done = 0}
+	DB.coins[77] = 1000
+	local msgs = 0
+	player.sendTextMessage = function() msgs = msgs + 1 end
+	db.query = function(q)
+		if q == "ROLLBACK" then sawRollback = true; return true end
+		if q:find("^UPDATE `chaos_coin_payments` SET `reversal_done` = 1") then return false end
+		return realQuery(q)
+	end
+	ChaosShopPay.poll()
+	db.query = realQuery
+	ok(sawRollback, "reversal SQL failure issues ROLLBACK")
+	eq(DB.pay[oid].reversal_done, 0, "reversal stays pending on rollback")
+	eq(msgs, 0, "no player notification sent on rolled back reversal")
+end
+
 print("shop_payments_test: ok")

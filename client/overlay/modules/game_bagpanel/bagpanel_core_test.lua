@@ -652,4 +652,16 @@ do
   eq(C.columns(144, C.cellSize(false), 2), 4, 'desktop: four columns')
 end
 
+-- audit regression: bagpanel cancels startup timers and stops sort/pins on onGameEnd and M.terminate
+do
+  local fh = assert(io.open(dir .. 'bagpanel.lua', 'r'))
+  local src = fh:read('*a'); fh:close()
+  local ge = src:match('local function onGameEnd%(%)(.-)\nend') or ''
+  local tm = src:match('function M%.terminate%(%)(.-)\nend') or ''
+  eq(ge:find('cancelStart()', 1, true) ~= nil, true, 'onGameEnd calls cancelStart()')
+  eq(tm:find('cancelStart()', 1, true) ~= nil, true, 'M.terminate calls cancelStart()')
+  eq(tm:find('sorting = nil', 1, true) ~= nil, true, 'M.terminate clears sorting')
+  eq(tm:find('stopPins()', 1, true) ~= nil, true, 'M.terminate calls stopPins()')
+end
+
 if fails == 0 then print('bagpanel_core_test: ok') else os.exit(1) end

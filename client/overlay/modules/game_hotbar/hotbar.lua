@@ -765,13 +765,25 @@ local function disable()
   frame, bar, slotParent, buttons, plan, drag = nil, nil, nil, nil, nil, nil
 end
 
+local enableEvent
+local terminated = false
+local function cancelEnable()
+  if enableEvent then removeEvent(enableEvent); enableEvent = nil end
+end
+
 local function onMode(mode)
   if mode == 'action' then
-    addEvent(function()
+    cancelEnable()
+    enableEvent = addEvent(function()
+      enableEvent = nil
+      if terminated or not g_game.isOnline() or not (ChaosLayoutMode and ChaosLayoutMode.isAction and ChaosLayoutMode.isAction()) then
+        return
+      end
       -- the floating chat takes the console first; then the bar
       enable()
     end)
   else
+    cancelEnable()
     disable()
   end
 end
@@ -784,6 +796,7 @@ end
 -- end and start in the same second), and a few moments after a start the hotbar is switched on if the layout mode says
 -- action and nothing did (a notice lost to a handler chain that stopped, a start that came before the character was known).
 local function onGameEnd()
+  cancelEnable()
   cancelEnsure()
   disable()
 end
@@ -792,7 +805,7 @@ local function onGameStart()
   cancelEnsure()
   for _, ms in ipairs(ENSURE_MS) do
     ensureEvents[#ensureEvents + 1] = scheduleEvent(function()
-      if not active and g_game.isOnline() and ChaosLayoutMode and ChaosLayoutMode.isAction and ChaosLayoutMode.isAction() then
+      if not terminated and not active and g_game.isOnline() and ChaosLayoutMode and ChaosLayoutMode.isAction and ChaosLayoutMode.isAction() then
         enable()
       end
     end, ms)
@@ -800,6 +813,7 @@ local function onGameStart()
 end
 
 function M.init()
+  terminated = false
   if g_app.isMobile() then return end
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   if ChaosLayoutOptions and ChaosLayoutOptions.init then ChaosLayoutOptions.init() end -- hotbar_options.lua
@@ -812,6 +826,8 @@ function M.init()
 end
 
 function M.terminate()
+  terminated = true
+  cancelEnable()
   pcall(disconnect, g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   cancelEnsure()
   if ChaosLayoutOptions and ChaosLayoutOptions.terminate then ChaosLayoutOptions.terminate() end

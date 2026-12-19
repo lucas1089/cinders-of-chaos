@@ -1022,17 +1022,28 @@ function onCode(data)
   end
 end
 
+local syncEvent
+
 local function onGameStart()
   preloadSounds()
   peekData = {}
   clearRows()
   ensureLootPanel()
   -- ask for the settings (the server also pushes them after login; an older server simply never answers)
-  scheduleEvent(function() if g_game.isOnline() then send('sync') end end, 1000)
+  if syncEvent then removeEvent(syncEvent) end
+  syncEvent = scheduleEvent(function()
+    syncEvent = nil
+    if g_game.isOnline() then send('sync') end
+  end, 1000)
 end
 
 local function onGameEnd()
   hide()
+  if syncEvent then removeEvent(syncEvent) syncEvent = nil end
+  for _, e in pairs(peekEvents) do removeEvent(e) end
+  peekEvents = {}
+  if saveEvent then removeEvent(saveEvent) saveEvent = nil end
+  if soundSaveEvent then removeEvent(soundSaveEvent) soundSaveEvent = nil end
   peekData = {}
   clearRows()
   if flashLabel and not flashLabel:isDestroyed() then flashLabel:hide() end
@@ -1101,6 +1112,7 @@ function terminate()
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   for _, e in pairs(peekEvents) do removeEvent(e) end
   peekEvents = {}
+  if syncEvent then removeEvent(syncEvent) syncEvent = nil end
   if saveEvent then removeEvent(saveEvent) saveEvent = nil end
   if soundSaveEvent then removeEvent(soundSaveEvent) soundSaveEvent = nil end
   ruleRows = {}

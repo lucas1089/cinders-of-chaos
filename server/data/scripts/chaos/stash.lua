@@ -769,7 +769,13 @@ function S.env(player)
 				return false
 			end
 			if given < rec.count then
-				store.shrinkTake(guid, rec, given)
+				if not store.shrinkTake(guid, rec, given) then
+					for _, it in ipairs(rec.made) do
+						call(it, "remove")
+					end
+					rec.made = {}
+					return false
+				end
 				rec.count = given
 			end
 			return true
@@ -1600,7 +1606,13 @@ function S.migrateToDepot(player, slots)
 				return false
 			end
 			if given < rec.count then
-				store.shrinkTake(guid, rec, given)
+				if not store.shrinkTake(guid, rec, given) then
+					for _, it in ipairs(rec.made) do
+						call(it, "remove")
+					end
+					rec.made = {}
+					return false
+				end
 				rec.count = given
 			end
 			return true

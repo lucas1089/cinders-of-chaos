@@ -1729,6 +1729,26 @@ end
 	scfg.toDepot.enabled = false
 	eq(S.migrateToDepot(newPlayer(35), {depotBox(5)}), 0, "disabled: nothing moves")
 	check(S.toDepotDue(newPlayer(35)) == false, "disabled: not due")
+	scfg.toDepot.enabled = true
+	-- audit regression: when store.shrinkTake returns false, partial rec.made items are removed and rec.count stays intact
+	local hk = newPlayer(36)
+	fill(36)
+	local origShrink = store.shrinkTake
+	local origUntake = store.untake
+	local untakenCount
+	store.shrinkTake = function() return false end
+	store.untake = function(g, rec)
+		untakenCount = rec.count
+		return origUntake(g, rec)
+	end
+	local smallBox = depotBox(2)
+	local movedFail = S.migrateToDepot(hk, {smallBox})
+	store.shrinkTake = origShrink
+	store.untake = origUntake
+	eq(countIn(smallBox.box, 2148), 0, "shrinkTake failure removes partial made items")
+	eq(untakenCount, 250, "shrinkTake failure preserves full rec.count for untake")
+	eq(DB.plain[plainKey(36, 2148)] and DB.plain[plainKey(36, 2148)].count, 250, "shrinkTake failure keeps full gold in stash")
+	scfg.toDepot.enabled = false
 end)()
 
 -- ====================================================================== the list: 25 entries, deposits and withdrawals

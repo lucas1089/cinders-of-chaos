@@ -319,6 +319,7 @@ end
 
 -- the card opens a moment after the window, so it lands on top of it
 -- the key is read when the window shows: a window of many pages changes it with the page (target.howKey)
+local watched = {}
 local function watch(target)
   local function check()
     local key = target.howKey
@@ -330,7 +331,9 @@ local function watch(target)
   end
   if not target.howWatched and rawget(_G, 'connect') then
     target.howWatched = true
-    connect(target, { onVisibilityChange = function(_, shown) if shown then check() end end })
+    local cb = { onVisibilityChange = function(_, shown) if shown then check() end end }
+    connect(target, cb)
+    watched[#watched + 1] = { target = target, cb = cb }
   end
   -- the look at attach time waits one event: a window loaded visible and hidden by its module in the same call (the
   -- passive tree builds itself at login and hides at the end) was never opened by the player, so no card then (V34)
@@ -505,9 +508,20 @@ function init()
   else
     g_logger.warning('[howitworks] window not loaded: ' .. tostring(ui))
   end
+  if rawget(_G, 'connect') and rawget(_G, 'g_game') then
+    connect(g_game, { onGameEnd = hide })
+  end
 end
 
 function terminate()
+  if rawget(_G, 'disconnect') and rawget(_G, 'g_game') then
+    pcall(disconnect, g_game, { onGameEnd = hide })
+  end
+  for _, entry in ipairs(watched) do
+    if rawget(_G, 'disconnect') then pcall(disconnect, entry.target, entry.cb) end
+    entry.target.howWatched = nil
+  end
+  watched = {}
   local h = host()
   if h and pageHooks then h.unregisterPage('how', pageHooks) end
   if alive(page) then page:destroy() end

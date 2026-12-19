@@ -172,6 +172,15 @@ do
   assert(press('Escape') and not dockOpen and not isOpen('I'))
   screen = 1280
 end
+-- audit regression: closeAll() detaches inventory; pressing I with modules.game_chaosdock == nil does not error
+do
+  local savedDock = modules.game_chaosdock
+  modules.game_chaosdock = nil
+  local okPress = pcall(press, 'I')
+  assert(okPress, 'pressing I without game_chaosdock does not error')
+  closeAll()
+  modules.game_chaosdock = savedDock
+end
 terminate()
 assert(not rootWidget.onKeyDown)
 print('Cinders desktop panels OK')

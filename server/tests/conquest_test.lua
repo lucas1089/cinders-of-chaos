@@ -676,6 +676,66 @@ for key, text in pairs(K.reasons) do
 	check(pt[text] ~= nil, "reason " .. key .. " without pt-BR")
 end
 
+-- audit regression: uncached spend uses pre-debit balance (no double subtraction) and convert rolls back on failures
+do
+	DB.balance[1] = 100
+	X.bal[1] = nil
+	X.buy(hero, {k = "u:2412"})
+	local offer2412
+	for _, o in ipairs(offers) do if o.key == "u:2412" then offer2412 = o end end
+	if offer2412 and offer2412.price <= 100 then
+		eq(X.bal[1], 100 - offer2412.price, "uncached spend matches DB balance")
+	else
+		-- use a direct shard buy if u:2412 costs more than 100
+		DB.balance[1] = 100
+		X.bal[1] = nil
+		local shardPrice = cfg.cinder.shard
+		if shardPrice <= 100 then
+			X.buy(hero, {k = "shard:bloodmoon"})
+			eq(X.bal[1], 100 - shardPrice, "uncached spend matches DB balance (no double subtract)")
+		end
+	end
+
+	-- convert: partial relic removal restores the taken relic
+	local okRelic = {removed = 0}
+	function okRelic:remove() self.removed = self.removed + 1; return true end
+	local failRelic = {removed = 0}
+	function failRelic:remove() self.removed = self.removed + 1; return false end
+	hero.relics = {{okRelic, "bloodmoon"}, {failRelic, "bloodmoon"}}
+	local rg0 = #relicsGiven
+	X.buy(hero, {k = "conv:relics:bloodmoon:storm"})
+	eq(#relicsGiven, rg0 + 1, "partial relic removal restores taken relic")
+	eq(relicsGiven[#relicsGiven], "bloodmoon", "restored relic keeps original kind")
+
+	-- convert: failed spend restores inputs
+	local fee = cfg.cinder.convertFee or 0
+	if fee > 0 then
+		DB.balance[1] = 0
+		X.bal[1] = nil
+		hero.carried[uber.items.shards.storm.id] = 2
+		local sg0 = #shardsGiven
+		X.buy(hero, {k = "conv:shards:storm:hollow"})
+		eq(#shardsGiven, sg0 + 2, "failed convert fee spend restores both input shards")
+	end
+
+	-- convert: giveShard returning nil restores inputs and refunds fee
+	local realGiveShard = ChaosAscended.giveShard
+	local nilCalls = 0
+	ChaosAscended.giveShard = function(pl, kind, reason)
+		if kind == "hollow" then nilCalls = nilCalls + 1; return nil end
+		return realGiveShard(pl, kind, reason)
+	end
+	DB.balance[1] = 500
+	X.bal[1] = nil
+	hero.carried[uber.items.shards.storm.id] = 2
+	local sgBefore = #shardsGiven
+	X.buy(hero, {k = "conv:shards:storm:hollow"})
+	ChaosAscended.giveShard = realGiveShard
+	eq(nilCalls, 1, "giveShard attempted")
+	eq(DB.balance[1], 500, "convert fee refunded when giveShard returns nil")
+	eq(#shardsGiven, sgBefore + 2, "both input shards restored when giveShard returns nil")
+end
+
 print(string.format("conquest_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

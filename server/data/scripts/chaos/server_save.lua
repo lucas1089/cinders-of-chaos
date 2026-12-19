@@ -106,6 +106,12 @@ function X.announce(seconds, kind)
 	local t = now()
 	X.cd = K.countdown(cfg, t, seconds, kind)
 	cancel()
+	if next(X.locked) ~= nil and K.phase(X.cd, t) ~= "lock" then
+		for _, p in ipairs(players()) do
+			unlockPlayer(p)
+		end
+		X.locked = {}
+	end
 	local msg = K.message(cfg, X.cd, t)
 	for _, p in ipairs(players()) do
 		Chaos.send(p, OPCODE, "save", msg)

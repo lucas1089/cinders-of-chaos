@@ -463,7 +463,12 @@ local function newPlayer(name, opt)
 	nextGuid = nextGuid + 1
 	local p = {name = name, guid = nextGuid, account = opt.account or nextGuid, sex = opt.sex or PLAYERSEX_MALE, level = opt.level or 20,
 		premium = opt.premium ~= false, group = opt.group or 1, realm = opt.realm, storage = {}, outfits = {}, mounts = {}, items = {},
-		services = {}, messages = {}, wings = {}, auras = {}, shaders = {}}
+		services = {}, messages = {}, wings = {}, auras = {}, shaders = {}, saves = 0, saveOk = true}
+	function p:save()
+		if not self.saveOk then return false end
+		self.saves = self.saves + 1
+		return true
+	end
 	function p:getName() return self.name end
 	function p:getGuid() return self.guid end
 	function p:getId() return self.guid end
@@ -1621,6 +1626,150 @@ do
 	eq(title, "Not possible", "offline gift of personalized bundle is refused")
 	eq(DB.coins[S.account], coinsBefore, "no coins charged for refused bundle gift")
 	eq(#DB.gifts, giftsBefore, "no offline gift row inserted")
+end
+
+-- ------------------------------------------------------------------ audit regression tests (save order, rollback, txns)
+do
+	local realQuery = db.query
+
+	-- 1. refundRetired: save failure reverts storage to 1 and pays no coins
+	local RA = Chaos.storage.shopRarityAutoloot
+	local PR = newPlayer("Refund FailSave", {})
+	DB.coins[PR.account] = 25
+	PR.storage[RA] = 1
+	PR.saveOk = false
+	eq(Shop.refundRetired(PR), 0, "refundRetired skips payout when save fails")
+	eq(DB.coins[PR.account], 25, "no coins credited on failed save")
+	eq(PR.storage[RA], 1, "storage reverted to 1 for retry")
+	PR.saveOk = true
+	eq(Shop.refundRetired(PR), 300, "refundRetired pays once save succeeds")
+	eq(DB.coins[PR.account], 325, "coins credited after save")
+	eq(PR.storage[RA], -2, "storage marked refunded")
+
+	-- 2. buy (self & online gift) and deliverGifts save the character; failed offline gift INSERT refunds buyer
+	local B = newPlayer("Saver Buyer", {level = 50})
+	local R = newPlayer("Saver Receiver", {level = 50})
+	DB.coins[B.account] = 5000
+	local mkeys = {}
+	for _, cat in ipairs(Shop.view(B)) do
+		if cat.name == "Mounts" then
+			for _, e in ipairs(cat.offers) do
+				mkeys[#mkeys + 1] = e.offer.key
+				if #mkeys >= 4 then break end
+			end
+		end
+	end
+	ok(#mkeys >= 4, "found 4 mount offers in view")
+	local bSaves0, rSaves0 = B.saves, R.saves
+	eq(buy(B, mkeys[1]), "Purchase complete", "self buy succeeds")
+	ok(B.saves > bSaves0, "self buy saves buyer character")
+	eq(buy(B, mkeys[2], R.name), "Gift sent", "online gift succeeds")
+	ok(R.saves > rSaves0, "online gift saves receiver character")
+
+	local off = {guid = 9910, account = 9910, name = "Offline Save Alt", group = 1}
+	DB.offline = DB.offline or {}
+	DB.offline[off.name] = off
+	local coinsBeforeOff = DB.coins[B.account]
+	db.query = function(q)
+		if q:find("INSERT INTO `chaos_shop_gifts`", 1, true) then return false end
+		return realQuery(q)
+	end
+	local titleOff = buy(B, mkeys[3], off.name)
+	db.query = realQuery
+	eq(titleOff, "Error", "offline gift INSERT failure returns Error")
+	eq(DB.coins[B.account], coinsBeforeOff, "offline gift INSERT failure refunds coins")
+
+	local G = newPlayer("Gift Login", {level = 50})
+	DB.gifts[#DB.gifts + 1] = {id = #DB.gifts + 1, target = G.guid, key = mkeys[4], title = "Gift Mount", price = 150,
+		from = B.account, fromName = B.name, status = 0, bought = clock}
+	local gId = #DB.gifts
+	G.saveOk = false
+	Shop.deliverGifts(G)
+	eq(DB.gifts[gId].status, 0, "deliverGifts keeps gift pending when save fails")
+	G.mounts = {} -- simulate crash/relog before next login (unsaved mount lost)
+	G.saveOk = true
+	local gSaves0 = G.saves
+	Shop.deliverGifts(G)
+	ok(G.saves > gSaves0, "deliverGifts saves character before marking delivered")
+	eq(DB.gifts[gId].status, 1, "deliverGifts marks status=1 after save succeeds")
+
+	-- 3. processOrders: SQL failure inside transaction triggers ROLLBACK
+	local oid = #DB.orders + 1
+	DB.orders[oid] = {account = B.account, pack = "coins250", status = "paid"}
+	local sawRollback = false
+	local bCoinsBefore = DB.coins[B.account]
+	db.query = function(q)
+		if q == "ROLLBACK" then sawRollback = true; return true end
+		if q:find("UPDATE `chaos_coin_orders` SET `status` = 'credited'", 1, true) then return false end
+		return realQuery(q)
+	end
+	Shop.processOrders()
+	db.query = realQuery
+	ok(sawRollback, "processOrders rolls back on UPDATE failure")
+	eq(DB.orders[oid].status, "paid", "failed order stays paid")
+	eq(DB.coins[B.account], bCoinsBefore, "no coins credited on rolled back order")
+
+	-- 4. gift: SQL failure on ledger INSERT triggers ROLLBACK
+	sawRollback = false
+	local prevLog = Shop.giftCoins
+	local giftExt = registry.ChaosShopExtended
+	DB.bought[B.account] = 0
+	DB.coins[B.account] = 1000
+	db.query = function(q)
+		if q == "ROLLBACK" then sawRollback = true; return true end
+		if q:find("INSERT INTO `chaos_coin_gifts`", 1, true) then return false end
+		return realQuery(q)
+	end
+	request(B, "gift_coins", {name = R.name, amount = 100})
+	db.query = realQuery
+	ok(sawRollback, "gift rolls back when ledger INSERT fails")
+
+	-- 5. Shop.deliver: failing later bundle part runs undos (frame, exclusive, unlock, pact) and pact grantDays==false fails
+	local savedPact = ChaosPact
+	local savedEx = ChaosExclusives
+	local savedSvc = ChaosShopServices
+	local revoked = {}
+	ChaosPact = {
+		grantDays = function() return true end,
+		revokeDays = function(_, days) revoked.pact = days end,
+	}
+	ChaosExclusives = {
+		owns = function() return false end,
+		grant = function(_, ex)
+			if ex == "fail_ex" then return false, "Later part failed." end
+			return true
+		end,
+		revoke = function(_, ex) revoked.exclusive = ex end,
+	}
+	ChaosShopServices = {
+		check = function() end,
+		deliver = function(p, offer, receipt, undos)
+			local prev = p:getStorageValue(999123)
+			p:setStorageValue(999123, 1)
+			if undos then undos[#undos + 1] = function() p:setStorageValue(999123, prev) end end
+			return true
+		end,
+	}
+	local D = newPlayer("Bundle Rollback", {level = 50})
+	D.storage[Chaos.storage.shopFrameActive] = 2
+	D.storage[999123] = -1
+	local res = Shop.deliver(D, {kind = "bundle", resolved = {
+		{kind = "unlock", unlock = "u_ok"},
+		{kind = "frame", frame = "ember"},
+		{kind = "pact", days = 7},
+		{kind = "exclusive", exclusive = "test_ex"},
+		{kind = "exclusive", exclusive = "fail_ex"},
+	}})
+	eq(res, "Later part failed.", "bundle returns failing part error")
+	eq(D.storage[999123], -1, "unlock storage undone on bundle failure")
+	eq(D.storage[Chaos.storage.shopFrameActive], 2, "frame storage undone on bundle failure")
+	eq(revoked.pact, 7, "pact days revoked on bundle failure")
+	eq(revoked.exclusive, "test_ex", "exclusive revoked on bundle failure")
+
+	ChaosPact = {grantDays = function() return false end}
+	local resPact = Shop.deliver(D, {kind = "pact", days = 7})
+	ok(resPact ~= true, "pact grantDays returning false fails delivery")
+	ChaosPact, ChaosExclusives, ChaosShopServices = savedPact, savedEx, savedSvc
 end
 
 print("shop_test: ok")

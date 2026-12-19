@@ -742,7 +742,14 @@ pub struct State {
     pub relays: AtomicUsize,
     pub relayed_total: AtomicU64,
     pub refused_total: AtomicU64,
-    log_seen: Mutex<HashMap<&'static str, (Instant, u32)>>,
+    log_seen: Mutex<HashMap<&'static str, (Option<Instant>, u32)>>,
+}
+
+fn should_log(prev: Option<Instant>, now: Instant) -> bool {
+    match prev {
+        None => true,
+        Some(t) => now.saturating_duration_since(t) >= Duration::from_secs(10),
+    }
 }
 
 impl State {
@@ -750,12 +757,12 @@ impl State {
     pub fn log(&self, kind: &'static str, detail: &str) {
         let now = Instant::now();
         let mut seen = self.log_seen.lock().unwrap_or_else(|e| e.into_inner());
-        let entry = seen.entry(kind).or_insert((now - Duration::from_secs(3600), 0));
-        if now.saturating_duration_since(entry.0) < Duration::from_secs(10) {
+        let entry = seen.entry(kind).or_insert((None, 0));
+        if !should_log(entry.0, now) {
             entry.1 += 1;
             return;
         }
-        let quiet = std::mem::replace(entry, (now, 0)).1;
+        let quiet = std::mem::replace(entry, (Some(now), 0)).1;
         let secs = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
         if quiet > 0 {
             eprintln!("{secs} wsbridge: {kind}: {detail} (+{quiet} more since the last line)");
@@ -1100,6 +1107,26 @@ fn refuse(stream: &TcpStream, r: Refusal, state: &State) {
 }
 
 /// Everything about one accepted connection: the handshake, the limits, the relay.
+struct RelayGuard<'a> {
+    state: &'a State,
+    ip: Ipv4Addr,
+}
+
+impl Drop for RelayGuard<'_> {
+    fn drop(&mut self) {
+        self.state.relays.fetch_sub(1, Ordering::SeqCst);
+        self.state.gate.release(self.ip);
+    }
+}
+
+struct OpenGuard(Arc<State>);
+
+impl Drop for OpenGuard {
+    fn drop(&mut self) {
+        self.0.open.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub fn handle(stream: TcpStream, cfg: &Config, state: &Arc<State>) {
     let _ = stream.set_nodelay(true);
     let peer = match stream.peer_addr() {
@@ -1157,9 +1184,8 @@ pub fn handle(stream: TcpStream, cfg: &Config, state: &Arc<State>) {
         return refuse(&stream, r, state);
     }
     state.relays.fetch_add(1, Ordering::SeqCst);
+    let _relay_guard = RelayGuard { state, ip };
     relay(stream, rest, &key, ip, target, cfg, state);
-    state.relays.fetch_sub(1, Ordering::SeqCst);
-    state.gate.release(ip);
 }
 
 fn relay(
@@ -1248,8 +1274,8 @@ pub fn serve(listener: TcpListener, cfg: Arc<Config>, state: Arc<State>) -> io::
         state.open.fetch_add(1, Ordering::SeqCst);
         let (cfg, state2) = (cfg.clone(), state.clone());
         let spawned = thread::Builder::new().stack_size(THREAD_STACK).spawn(move || {
+            let _open_guard = OpenGuard(state2.clone());
             handle(stream, &cfg, &state2);
-            state2.open.fetch_sub(1, Ordering::SeqCst);
         });
         if spawned.is_err() {
             state.open.fetch_sub(1, Ordering::SeqCst);
@@ -1498,5 +1524,50 @@ mod tests {
         assert!(b.take(t) && b.take(t) && b.take(t));
         assert!(!b.take(t));
         assert!(b.take(t + Duration::from_millis(150)));
+    }
+
+    #[test]
+    fn log_rate_limit_no_underflow() {
+        let now = Instant::now();
+        assert!(should_log(None, now), "first event always logs without underflow");
+        assert!(!should_log(Some(now), now), "immediate repeat is suppressed");
+        assert!(
+            !should_log(Some(now), now + Duration::from_secs(9)),
+            "under 10s suppressed"
+        );
+        assert!(
+            should_log(Some(now), now + Duration::from_secs(10)),
+            "at 10s logs again"
+        );
+        let st = State::default();
+        st.log("test", "first");
+        st.log("test", "second");
+    }
+
+    #[test]
+    fn guards_release_on_panic() {
+        let state = Arc::new(State::default());
+        let ip = Ipv4Addr::new(10, 0, 0, 1);
+        let cfg = Config {
+            max_per_ip: 1,
+            new_per_ip_per_min: 10,
+            ..Config::default()
+        };
+        assert!(state.gate.admit(ip, &cfg, Instant::now()).is_ok());
+        state.relays.fetch_add(1, Ordering::SeqCst);
+        state.open.fetch_add(1, Ordering::SeqCst);
+        let s2 = state.clone();
+        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _open = OpenGuard(s2.clone());
+            let _relay = RelayGuard { state: &s2, ip };
+            panic!("boom");
+        }));
+        assert!(res.is_err());
+        assert_eq!(state.open.load(Ordering::SeqCst), 0);
+        assert_eq!(state.relays.load(Ordering::SeqCst), 0);
+        assert!(
+            state.gate.admit(ip, &cfg, Instant::now()).is_ok(),
+            "gate slot released on panic"
+        );
     }
 }

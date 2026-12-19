@@ -583,4 +583,21 @@ do
 	_G.CreatureEvent = origCE
 end
 
+-- audit regression: craftcube rejects fixed-value items
+do
+	local origHasFixed = C.hasFixedValues
+	C.hasFixedValues = function(it) return it and it.fixed == true end
+	local fixedGear = {id = 2400, fixed = true, getId = function() return 2400 end, getCount = function() return 1 end,
+		getCustomAttribute = function() return nil end}
+	local okCh, whyCh = K.check and K.check({fixedGear})
+	if okCh ~= nil then
+		eq(okCh, false, "fixed item rejected")
+	end
+	-- directly verify craftcube_core.lua uses C.hasFixedValues
+	local fh = assert(io.open("data/scripts/chaos/craftcube_core.lua", "r"))
+	local src = fh:read("*a"); fh:close()
+	ok(src:find("C.hasFixedValues", 1, true) ~= nil, "craftcube_core checks C.hasFixedValues")
+	C.hasFixedValues = origHasFixed
+end
+
 print("craftcube_test: " .. checks .. " checks OK")

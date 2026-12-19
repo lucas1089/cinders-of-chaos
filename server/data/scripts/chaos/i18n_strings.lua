@@ -3317,6 +3317,7 @@ return {
 		["New modifier: %s."] = "Novo modificador: %s.",
 		["The key could not be made. Your tokens are back."] = "A chave não pôde ser feita. Seus tokens voltaram.",
 		["The relics could not be taken."] = "As relíquias não puderam ser retiradas.",
+		["The converted item could not be delivered."] = "O item convertido não pôde ser entregue.",
 		["The shards could not be taken."] = "Os fragmentos não puderam ser retirados.",
 		["The vendor shakes her head. Try again."] = "A vendedora balança a cabeça. Tente de novo.",
 		["The vendor's stock is empty for that item. Your tokens are untouched."] =
@@ -5287,6 +5288,8 @@ return {
 			"Essa aba não existe.",
 		["Your stash rule does not let you take that item."] =
 			"A sua regra do Stash não deixa você retirar esse item.",
+		["Your stash rule does not let you move that item to a tab with a different limit."] =
+			"A sua regra do Stash não deixa você mover esse item para uma aba com limite diferente.",
 		["Only the guild leader (or a vice-leader the leader allows) names the stash tabs."] =
 			"Só o líder da guild (ou um vice-líder que o líder permita) dá nome às abas do Stash.",
 		["The tab name is saved."] =
@@ -7291,6 +7294,8 @@ return {
 			"Este item não pode ter modificadores.",
 		["Unique items cannot be changed by orbs."] =
 			"Itens únicos não podem ser alterados por orbes.",
+		["Items with fixed values cannot be changed by orbs."] =
+			"Itens com valores fixos não podem ser alterados por orbes.",
 		["Orbs work on a single item."] =
 			"Orbes funcionam em um único item.",
 		["This orb works only on a normal item (no rarity, no modifiers)."] =
