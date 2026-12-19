@@ -220,6 +220,12 @@ eq(V.welcomeLine(w.welcome[1]), 'Slay 20 monsters  5/20', 'no detail: the plain 
 -- the chapter name rides on the welcome message
 V.onWelcome(w, { step = 3, count = 103, chapterName = 'Cinder-Born', rows = { { key = 'a', title = 'x', progress = 0, target = 1 } } })
 eq(w.welcomeChapter, 'Cinder-Born', 'the chapter name')
+eq(w.welcomeNoSkip, false, 'the main quest keeps its skip line')
+-- the campaign's act quest (server campaign_core.lua K.trackerView, owner 2026-12-15): no skip line, the band as hint
+V.onWelcome(w, { step = 2, count = 27, noSkip = true, rows = { { key = 'campaign_ato1_2', title = 'Slay monsters in Campos de Varn',
+  progress = 3, target = 30, state = 'open', hint = 'Campos de Varn: recommended level 15 to 35' } } })
+eq(w.welcomeNoSkip, true, 'the campaign act quest has no skip line')
+eq(V.welcomeLine(w.welcome[1]), 'Slay monsters in Campos de Varn  3/30', 'the act quest row')
 V.onWelcome(w, { rows = {} })
 eq(#w.welcome, 0, 'no rows hide the section'); eq(w.welcomeStep, 0, 'step reset')
 V.onWelcome(w, nil)
@@ -284,8 +290,16 @@ eq(mqs.mq.steps[1].item.held, 4, 'the item reaches the window data')
 eq(V.mqStepLine(mqs.mq.steps[1]), '[>] Collect 6 Troll Tusks  (4/6 held)  (level 8)', 'the open step shows what is held')
 eq(V.mqStepLine(mqs.mq.steps[2]), '[ ] Show Ysolde the tusks  (level 8)', 'a step to come shows no count')
 eq(V.mqItemText({ state = 'open' }), nil, 'a step with no item has no count')
+eq(mqs.mq.noGo, false, 'the main quest keeps Go and Skip chapter')
+-- the campaign's page (server campaign_core.lua K.questState, owner 2026-12-15): no Go, no Skip; a band line, no level
+V.onMQ(mqs, { state = 0, noGo = true, step = 2, count = 2, chapters = { { n = 1, name = 'Cinder-Born', intro = 'Prologue', done = 1, total = 2 } },
+  steps = { { i = 1, ch = 1, level = 0, title = 'Speak with Warden Ysolde', hint = 'Prologue: recommended level 1 to 15', state = 'done' },
+    { i = 2, ch = 1, level = 0, title = 'Slay monsters in Brenmoor em chamas', hint = 'Brenmoor em chamas: recommended level 1 to 5', state = 'open' } } })
+eq(mqs.mq.noGo, true, 'the campaign page has no Go and no Skip chapter')
+eq(V.mqStepLine(mqs.mq.steps[2]), '[>] Slay monsters in Brenmoor em chamas', 'the band line replaces the level')
 V.onMQ(mqs, nil)
 eq(#mqs.mq.chapters, 0, 'a bad message empties it'); eq(V.mqChapter(nil), 1)
+eq(mqs.mq.noGo, false, 'a bad message: Go and Skip back')
 
 -- the tracker steps aside for the dungeon kill counter and the invasion HUD (V35)
 local rows = { welcome = {}, tracker = { { key = 'a' } }, ascension = {}, spellquest = {} }

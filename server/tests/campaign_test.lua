@@ -532,6 +532,86 @@ do
 	eq(cfg.storage.kills, 7, "+7 quest kills")
 end
 
+-- ---------------------------------------------------------------- level bands and the journal (owner 2026-12-15)
+do
+	local d = deep(DATA)
+	d.npcs = {{kind = "quest", npc = "Warden Ysolde", at = {40060, 40500, 7}, city = "brenmoor"}}
+	local qi = assert(K.index(d, cfg))
+	local varn, chamas, poco = qi.zoneById.varn, qi.zoneById.chamas, qi.zoneById.poco
+	local pro = qi.actById.prologo
+	eq(select(1, K.band(varn)) .. "-" .. select(2, K.band(varn)), "15-35", "the band of a zone")
+	eq(K.band({level = {0, 0}}), nil, "no band")
+	eq(K.band(nil), nil, "no zone, no band")
+	local lo, hi = K.actBand(pro)
+	eq(lo .. "-" .. hi, "1-15", "the band of an act: its zones' lowest lo and highest hi")
+	eq(K.actBand({zones = {}}), nil, "an act with no band")
+	eq(K.zoneAt(qi, {x = 40005, y = 40005, z = 7}), chamas, "the zone of a position")
+	eq(K.zoneAt(qi, {x = 40005, y = 40105, z = 7}), chamas, "the zone of a position in another copy")
+	eq(K.zoneAt(qi, {x = 1, y = 1, z = 7}), nil, "outside every zone")
+	-- the zone of a step: the kill and reach steps' own, the boss's zone, none for the talk
+	local st = K.questSteps(qi, pro, {kills = 5})
+	eq(K.stepZone(pro, st[1]), nil, "the talk step has no zone")
+	eq(K.stepZone(pro, st[2]), chamas, "the kill step's zone")
+	eq(K.stepZone(pro, st[3]), poco, "the reach step's zone")
+	eq(K.stepZone(pro, st[#st]), poco, "the boss step: the zone that holds the boss")
+	eq(K.stepZone(pro, nil), nil, "no step")
+	-- once a zone and a session
+	local memo = K.hintLogin(nil, 1000, 900)
+	lo, hi = K.levelHint(memo, varn, 10)
+	eq(lo and (lo .. "-" .. hi), "15-35", "below the band: told")
+	eq(K.levelHint(memo, varn, 10), nil, "told once a zone")
+	eq(K.levelHint(memo, chamas, 3), nil, "within the band: nothing")
+	eq(K.levelHint(memo, chamas, 9), nil, "above the band: nothing")
+	eq(K.levelHint(memo, poco, 10), nil, "at the band's lo: nothing")
+	eq(K.levelHint(memo, {name = "Nowhere", level = {0, 0}, id = "x"}, 1), nil, "a zone with no band: nothing")
+	K.hintLogout(memo, 2000)
+	memo = K.hintLogin(memo, 2000 + 900, 900)
+	eq(K.levelHint(memo, varn, 10), nil, "a reconnect within the gap: the same session")
+	K.hintLogout(memo, 3000)
+	memo = K.hintLogin(memo, 3000 + 901, 900)
+	check(K.levelHint(memo, varn, 10) ~= nil, "a login after the gap: a new session")
+	eq(K.levelHint(nil, varn, 10), nil, "no memory: nothing")
+	local memos = {a = {seen = {}, leftAt = 100}, b = {seen = {}, leftAt = 1000}, c = {seen = {}}}
+	K.hintSweep(memos, 1100, 900)
+	check(memos.a == nil and memos.b ~= nil and memos.c ~= nil, "sweep: only the memos gone longer than the gap")
+	check(cfg.levelHint.enabled and cfg.levelHint.sessionGapSec >= 60, "the band warning ships on")
+	-- the words (owner 2026-12-18): the act names in English, the boss's article in lower case inside a sentence
+	eq(K.actLabel(pro, true), "Prólogo", "pt-BR: the act's name")
+	eq(K.actLabel(pro, false), "Prologue", "English: Prologue")
+	eq(K.actLabel(qi.actById.ato5, false), "Act V", "English: Act V")
+	eq(K.actLabel({name = "The Forge"}, false), "The Forge", "another name stays")
+	eq(K.midName("The Well Ghoul"), "the Well Ghoul", "English article in lower case")
+	eq(K.midName("O Carniçal do Poço"), "o Carniçal do Poço", "pt-BR article in lower case")
+	eq(K.midName("Grael"), "Grael", "no article: the name stays")
+	eq(K.midName("Ostenvale"), "Ostenvale", "a name that starts like an article stays")
+	eq(cfg.npcNames["Warden Ysolde"].pt, "a Guardiã Ysolde", "the quest giver's pt-BR name")
+	-- the tracker row: the band line as its hint, no skip line
+	local v = K.trackerView(pro, st, 2, 3, "Quest: slay", nil, "Campaign", "Cinder-Born", nil, "Brenmoor em chamas: band")
+	eq(v.rows[1].hint, "Brenmoor em chamas: band", "tracker: the band line")
+	check(v.noSkip == true, "tracker: the act quest has no skip line")
+	eq(K.trackerView(pro, st, 2, 3, "x", nil, "Campaign", nil, nil).rows[1].hint, "Prólogo", "tracker: no band, the act's name")
+	-- the page: the band line replaces "(level N)", the act's label is the intro, no Go and no Skip
+	local stepsOf = function(a) return K.questSteps(qi, a, {kills = 5}) end
+	local lines = function(a, s) return s.kind end
+	local page = K.questState(qi, 0, 2, stepsOf, lines, nil, {
+		hint = function(a, s) local z = K.stepZone(a, s) return z and (z.name .. " band") or nil end,
+		label = function(a) return K.actLabel(a, false) end})
+	check(page.noGo == true, "page: no Go and no Skip")
+	eq(page.chapters[1].intro, "Prologue", "page: the act's label")
+	eq(page.steps[2].hint, "Brenmoor em chamas band", "page: the step's band line")
+	eq(page.steps[2].level, 0, "page: a step with a band line shows no level of its own")
+	eq(page.steps[1].hint, "Prologue", "page: the talk step without a band line: the act's label")
+	local plain = K.questState(qi, 0, 2, stepsOf, lines, nil)
+	eq(plain.steps[2].hint, "Prólogo", "page without opts: the act's name")
+	eq(plain.steps[2].level, st[2].level or 0, "page without opts: the step's level")
+	-- the words of the band, pt-BR and English: "Fortaleza do Dízimo: nível recomendado 55 a 80"
+	local pt = dofile("data/scripts/chaos/i18n_strings.lua")["pt-BR"]
+	eq(string.format(pt[cfg.messages.levelHint], "Fortaleza do Dízimo", 55, 80), "Fortaleza do Dízimo: nível recomendado 55 a 80",
+		"the band in pt-BR")
+	eq(string.format(cfg.messages.levelHint, "Fortaleza do Dízimo", 55, 80), "Fortaleza do Dízimo: recommended level 55 to 80",
+		"the band in English")
+end
+
 -- ---------------------------------------------------------------- instances
 do
 	local icfg = cfg.instances

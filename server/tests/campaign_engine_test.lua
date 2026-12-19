@@ -6,7 +6,8 @@
 -- the gate portal sealed and open; a sealed hole arrival goes back up beside the hole; the waypoint stone opens the
 -- window; "go" refused away from a stone, in a fight, to a closed zone, then done; the watch unlocks a waypoint; a boss
 -- death marks the damage map and the party in the boss room, the last boss the finished flag and the account skip;
--- /campanha for staff only.
+-- /campanha for staff only. Owner 2026-12-15: the level band once a zone and a session below it, the band lines of the
+-- tracker row and the Journal page; owner 2026-12-18: the names inside a step's sentence.
 
 local n = 0
 setmetatable(_G, {__index = function(t, k)
@@ -144,7 +145,8 @@ Game.getSpectators = function(...) return Game_getSpectators(...) end
 local function mkPlayer(name, account, pos, group)
 	nextId = nextId + 1
 	local p = {id = nextId, guid = nextId, name = name, account = account, pos = Position(pos.x, pos.y, pos.z), msgs = {},
-		storage = {}, events = {}, group = group or 1}
+		storage = {}, events = {}, group = group or 1, ext = {}}
+	function p:sendExtendedOpcode(op, msg) self.ext[#self.ext + 1] = {op = op, msg = msg} end
 	function p:getId() return self.id end
 	function p:getGuid() return self.guid end
 	function p:getName() return self.name end
@@ -613,7 +615,7 @@ check(last(Q1):find("Cinder Road", 1, true), "step 3: slay in the next zone")
 eq(bit(Q1, ST.kills), 0, "the count starts again")
 for i = 1, 3 do killAt(Q1, 405 + i, 410) end
 eq(bit(Q1, ST.step), 4, "step 4: the act boss")
-check(last(Q1):find("The Rot King", 1, true), "step 4 names the boss")
+check(last(Q1):find("defeat the Rot King", 1, true), "step 4 names the boss, its article in lower case: " .. last(Q1))
 check(bit(Q1, ST.acts) == 0, "no act bit before the boss")
 -- a boss kill before its step: the boss bit, no act
 local Q2 = mkPlayer("Quinn", 101, {x = 107, y = 106, z = 7})
@@ -701,7 +703,29 @@ do
 	local st = X.questState(L)
 	check(st and #st.chapters == 2 and st.steps[3].state == "open" and st.steps[1].state == "done" and st.steps[5].state == "todo",
 		"the chapter window: two acts, the open step")
-	eq(st.steps[3].level, 12, "a step carries its level")
+	-- owner 2026-12-15: the band line of the step's zone in place of "(level N)", the act's band on the talk step
+	eq(st.steps[3].level, 0, "a step with a band line shows no level of its own")
+	eq(st.steps[3].hint, "Cinder Road: recommended level 12 to 20", "the page: the step's band line")
+	eq(st.steps[1].hint, "Act One: recommended level 8 to 20", "the page: the talk step names the act's band")
+	eq(st.steps[4].hint, "Ash Fields: recommended level 8 to 20", "the page: the boss step names its zone's band")
+	check(st.noGo == true, "the page: no Go and no Skip")
+	eq(row.hint, "Cinder Road: recommended level 12 to 20", "the tracker row: the band line")
+	local wel
+	for i = #sent, 1, -1 do
+		if sent[i].player == L and sent[i].action == "welcome" then wel = sent[i].data break end
+	end
+	check(wel and wel.noSkip == true, "the tracker row has no skip line")
+	-- owner 2026-12-18: the boss's article in lower case inside the sentence, in each language; the giver's pt-BR name
+	check(st.steps[4].title:find("defeat the Rot King", 1, true), "English: the boss in a sentence: " .. st.steps[4].title)
+	ChaosI18n.bossNames["the rot king"] = "O Rei Podre"
+	Chaos.setLang(L, "pt-BR")
+	local stp = X.questState(L)
+	check(stp.steps[4].title:find("derrote o Rei Podre", 1, true), "pt-BR: the boss's pt-BR name in a sentence: " .. stp.steps[4].title)
+	check(stp.steps[1].title:find("fale com a Guardiã Ysolde", 1, true), "pt-BR: the giver's pt-BR name: " .. stp.steps[1].title)
+	eq(stp.steps[3].hint, "Cinder Road: nível recomendado 12 a 20", "pt-BR: the band line")
+	Chaos.setLang(L, "en")
+	ChaosI18n.bossNames["the rot king"] = nil
+	check(X.questState(L).steps[1].title:find("speak with Warden Ysolde", 1, true), "English keeps the giver's name")
 	-- party credit: a member in range that dealt damage counts, one too far or idle does not, each kill once
 	L.level = 20
 	globals.ChaosCampaignWatch.onThink()
@@ -775,6 +799,92 @@ do
 	eq(bit(plainAlt, ST.acts), 0, "no skip for an account that did not finish")
 	ChaosMainQuest.resumeAfterCampaign = oldResume
 	for _, p in ipairs({alt2, plainAlt, R, L, M1, M2, M3}) do p.pos = Position(1, 1, 7) end -- out of the copies
+	-- level bands (owner 2026-12-15): below the band of the zone it stands in, a character is told once a zone and a
+	-- session, in the ordinary queue and in the chat; nothing is refused
+	local function drop(p)
+		for i, q in ipairs(players) do
+			if q == p then table.remove(players, i) return end
+		end
+	end
+	local function hints(p)
+		local out = {}
+		for _, e in ipairs(p.ext) do
+			if e.op == ChaosOpcodes.notifications and e.msg.action == "levelhint" then out[#out + 1] = e.msg end
+		end
+		return out
+	end
+	local function said(p, text)
+		local c = 0
+		for _, m in ipairs(p.msgs) do
+			if m == text then c = c + 1 end
+		end
+		return c
+	end
+	local LINE = "Cinder Road: recommended level 12 to 20"
+	local B = leveled("Lowly", 130, {x = 410, y = 410, z = 7}, 5)
+	registry.ChaosCampaignLogin.onLogin(B)
+	globals.ChaosCampaignWatch.onThink()
+	local h = hints(B)
+	eq(#h, 1, "below the band: told once")
+	eq(h[1] and h[1].message, LINE, "the zone and its band")
+	check(h[1] and h[1].level == 12, "the band's lo rides along")
+	local dangers = 0
+	for _, e in ipairs(B.ext) do
+		if e.msg.action == "danger" then dangers = dangers + 1 end
+	end
+	eq(dangers, 0, "informative: never the urgent danger slot")
+	eq(said(B, LINE), 1, "the chat line goes too, once")
+	check(B.pos.x == 410 and B.pos.y == 410, "nobody is moved: the band never refuses")
+	globals.ChaosCampaignWatch.onThink()
+	eq(#hints(B), 1, "the same zone again: not told twice")
+	B.pos = Position(100, 100, 7)
+	B.level = 8
+	globals.ChaosCampaignWatch.onThink()
+	eq(#hints(B), 1, "at the band's lo (Ash Fields 8-20 at level 8): nothing")
+	B.pos = Position(410, 410, 7)
+	-- a reconnect in the same session: a new player object of the same character
+	drop(B)
+	registry.ChaosCampaignLogout.onLogout(B)
+	local B2 = leveled("Lowly", 130, {x = 410, y = 410, z = 7}, 5)
+	B2.guid = B.guid
+	registry.ChaosCampaignLogin.onLogin(B2)
+	globals.ChaosCampaignWatch.onThink()
+	eq(#hints(B2), 0, "a reconnect in the same session: not told again")
+	-- a login long after the logout is a new session
+	drop(B2)
+	registry.ChaosCampaignLogout.onLogout(B2)
+	X.hint[B.guid].leftAt = os.time() - cfg.levelHint.sessionGapSec - 5
+	local B3 = leveled("Lowly", 130, {x = 410, y = 410, z = 7}, 5)
+	B3.guid = B.guid
+	registry.ChaosCampaignLogin.onLogin(B3)
+	globals.ChaosCampaignWatch.onThink()
+	eq(#hints(B3), 1, "a new session: told again")
+	eq(said(B3, LINE), 1, "and in the chat")
+	drop(B3)
+	registry.ChaosCampaignLogout.onLogout(B3)
+	-- the memo of a character gone longer than the session gap is swept by the watch
+	X.hint[B.guid].leftAt = os.time() - cfg.levelHint.sessionGapSec - 5
+	globals.ChaosCampaignWatch.onThink()
+	eq(X.hint[B.guid], nil, "a memo older than the gap is swept")
+	-- a client without the window: the engine sends the opcode without an error, the chat line is what it shows
+	local Old = leveled("Oldclient", 132, {x = 410, y = 411, z = 7}, 5)
+	function Old:sendExtendedOpcode() error("no such opcode") end
+	registry.ChaosCampaignLogin.onLogin(Old)
+	globals.ChaosCampaignWatch.onThink()
+	eq(said(Old, LINE), 1, "a client without the window: the line in the chat")
+	drop(Old)
+	cfg.levelHint.enabled = false
+	local Off = leveled("Off", 133, {x = 410, y = 412, z = 7}, 5)
+	registry.ChaosCampaignLogin.onLogin(Off)
+	globals.ChaosCampaignWatch.onThink()
+	eq(#hints(Off) + said(Off, LINE), 0, "levelHint off: nothing")
+	cfg.levelHint.enabled = true
+	drop(Off)
+	-- a character of no known level is never told
+	local Nol = mkPlayer("Nolevel", 134, {x = 410, y = 413, z = 7})
+	globals.ChaosCampaignWatch.onThink()
+	eq(#hints(Nol), 0, "no level known: nothing")
+	drop(Nol)
 end
 cfg.quests.enabled = questsOn
 -- O974 (owner 2026-12-11): the open default: a new character goes through the act gates and into act 2's zone

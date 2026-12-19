@@ -135,6 +135,9 @@ function drawMainQuest()
   end
   mqPanel.goButton:setEnabled(data.state == 0)
   mqPanel.skipChapterButton:setEnabled(data.state == 0)
+  -- the campaign's acts have no Go and no Skip (owner 2026-12-19)
+  mqPanel.goButton:setVisible(not data.noGo)
+  mqPanel.skipChapterButton:setVisible(not data.noGo)
   fitLater()
 end
 

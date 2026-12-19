@@ -319,7 +319,7 @@ local function renderTracker()
   shownRows = folded and 0 or (take[1] + take[2] + take[3] + take[4])
   if not hasWelcome then resetSkip() end
   tracker.welcomeRows:setVisible(not folded)
-  tracker.welcomeSkip:setVisible(hasWelcome and not folded)
+  tracker.welcomeSkip:setVisible(hasWelcome and not folded and not st.welcomeNoSkip)
   tracker.mqOpen:setVisible(hasWelcome and not folded)
   tracker.goalsTitle:setVisible(hasWelcome and hasGoals and not folded and take[2] > 0)
   tracker.rows:setVisible(not folded)
