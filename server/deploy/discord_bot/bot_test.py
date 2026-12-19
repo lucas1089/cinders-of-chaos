@@ -44,7 +44,17 @@ class _Base:
 
 
 class Thread:
-    pass
+    """A forum post: edit like discord.py (returns the thread), refused while archived unless archived=False."""
+    def __init__(self, tid=0, name='', parent_id=0, archived=False):
+        self.id, self.name, self.parent_id, self.archived, self.edits = tid, name, parent_id, archived, []
+
+    async def edit(self, **kw):
+        if self.archived and kw.get('archived') is not False:
+            raise HTTPException('archived')
+        self.edits.append(kw)
+        self.name = kw.get('name', self.name)
+        self.archived = kw.get('archived', self.archived)
+        return self
 
 
 class ForumChannel:
@@ -55,10 +65,14 @@ class HTTPException(Exception):
     pass
 
 
+class NotFound(HTTPException):
+    pass
+
+
 ui = _module('discord.ui', View=_Base, Modal=_Base, button=lambda *a, **k: (lambda f: f))
 app_commands = _module('discord.app_commands')
 discord = _module('discord', Client=_Base, ui=ui, app_commands=app_commands, Thread=Thread, ForumChannel=ForumChannel,
-                  HTTPException=HTTPException, Forbidden=HTTPException, Object=lambda id: NS(id=id))
+                  HTTPException=HTTPException, Forbidden=HTTPException, NotFound=NotFound, Object=lambda id: NS(id=id))
 sys.modules.update({'discord': discord, 'discord.ui': ui, 'discord.app_commands': app_commands})
 
 
@@ -170,6 +184,49 @@ async def scenario():
     check(core.failed_ids(store) == set(), 'nothing keeps the retry loop going')
 
 
+async def marks():
+    """Forum posts of a bug: "(em análise)" when read, "(resolvido)" and archived when Corrigido, back when reopened."""
+    store, claude = core.Store(), Claude()
+    claude.down = False
+    post = Thread(700007, 'Baú do templo não abre', parent_id=5)
+    chans = {700007: post, 500005: NS(id=500005)}
+    b = fake_bot(store, claude, None)
+    b.get_channel = lambda cid: chans.get(cid)
+
+    async def fetch_channel(cid):
+        raise NotFound('gone')
+    b.fetch_channel = fetch_channel
+    b.mark_thread = lambda cid, mark, archive: bot.BugBot.mark_thread(b, cid, mark, archive)
+    m = Msg(700007, 'o baú do templo não abre quando clico')
+    m.channel, m.jump_url = post, 'https://discord.com/channels/1/700007/700007'
+    await b.handle_report(m)
+    check(post.name == '(em análise) Baú do templo não abre' and not post.archived, 'read: %r' % post.name)
+    tick = lambda: bot.BugBot.thread_marks_tick(b)
+    await tick()
+    check(len(post.edits) == 1, 'nothing more while open: %r' % post.edits)
+    bug = store.list('todos')[0]
+    store.set_status(bug['id'], 'corrigido')
+    await tick()
+    check(post.name == '(resolvido) Baú do templo não abre' and post.archived, 'fixed: %r %s' % (post.name, post.archived))
+    n = len(post.edits)
+    await tick()
+    check(len(post.edits) == n, 'marked once')
+    store.set_status(bug['id'], 'aberto')
+    await tick()
+    check(post.name == '(em análise) Baú do templo não abre' and not post.archived, 'reopened: %r' % post.name)
+    # a report in a text channel: noted, never edited
+    m2 = Msg(800008, 'a loja trava ao vender poções no templo')
+    m2.jump_url = 'https://discord.com/channels/1/500005/800008'
+    await b.handle_report(m2)
+    await tick()
+    check(core.thread_marks(store).get('500005') == core.NOT_A_POST, 'text channel noted: %r' % core.thread_marks(store))
+    # a post that is gone: noted, never asked again
+    store.add_report(bug['id'], 901109, 9, 'https://discord.com/channels/1/901109/901109')
+    await tick()
+    check(core.thread_marks(store).get('901109') == core.NOT_A_POST, 'gone post noted')
+
+
 asyncio.run(scenario())
+asyncio.run(marks())
 print('bot_test: ok' if not fails else 'bot_test: %d failure(s)' % fails)
 sys.exit(1 if fails else 0)

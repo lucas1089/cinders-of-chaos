@@ -550,6 +550,11 @@ class BugBot(discord.Client):
                           allowed_mentions=discord.AllowedMentions(users=[m.author]))
         except discord.HTTPException as e:
             log.error('message %s: could not react or reply: %s', m.id, type(e).__name__)
+        if thread is not None:  # the post read: "(em análise)" in front of its title, or as its bug's status asks
+            b = self.store.get(result['bug_id']) if result.get('bug_id') else None
+            mark = core.mark_for_status(b['status']) if b else core.MARK_REVIEW
+            if mark:
+                await self.mark_thread(thread.id, mark, mark == core.MARK_DONE)
         if result['notify_owner']:
             await self.dm_owner(core.owner_alert(result['bug'], m.jump_url))
 
@@ -643,6 +648,10 @@ class BugBot(discord.Client):
             except Exception as e:
                 log.error('fixed bugs: %s', type(e).__name__)
             try:
+                await self.thread_marks_tick()  # after the fixed bugs' answers, which would unarchive the post
+            except Exception as e:
+                log.error('thread marks: %s', type(e).__name__)
+            try:
                 await self.auto_patch_tick()
             except Exception as e:
                 log.error('auto patch: %s', type(e).__name__)
@@ -669,6 +678,43 @@ class BugBot(discord.Client):
                 except Exception as e:
                     log.info('bug %d: report %s not answered: %s', b['id'], message_id, type(e).__name__)
         await self.dm_owner(core.fixed_owner_text(closed))
+
+    async def thread_marks_tick(self):
+        """Posts whose title mark is not the one their bugs' status asks for (a fix by commit, /bugs status, the admin
+        app's Fechar): "(resolvido)" and archived, or "(em análise)" and open again."""
+        for channel_id, mark, archive in core.thread_marks_due(self.store):
+            await self.mark_thread(channel_id, mark, archive)
+
+    async def mark_thread(self, channel_id, mark, archive):
+        """Puts mark in front of a bugs forum post's title and archives it or opens it again. A channel that is no
+        post of the bugs forum is noted and left alone; a refusal (Gerenciar threads missing) is tried next time."""
+        try:
+            ch = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
+        except discord.NotFound:
+            core.note_thread_mark(self.store, channel_id, core.NOT_A_POST)
+            return
+        except discord.HTTPException as e:
+            log.info('post ...%s: not read (%s)', str(channel_id)[-4:], type(e).__name__)
+            return
+        if not isinstance(ch, discord.Thread) or ch.parent_id != self.cfg.bugs_channel_id:
+            core.note_thread_mark(self.store, channel_id, core.NOT_A_POST)
+            return
+        name = core.marked_name(ch.name, mark)
+        try:
+            if ch.archived and (name != ch.name or not archive):
+                ch = await ch.edit(archived=False)  # Discord refuses any other change to an archived thread
+            kw = {}
+            if name != ch.name:
+                kw['name'] = name
+            if bool(ch.archived) != archive:
+                kw['archived'] = archive
+            if kw:
+                await ch.edit(**kw)
+        except discord.HTTPException as e:
+            log.info('post ...%s: not marked (%s)', str(channel_id)[-4:], type(e).__name__)
+            return
+        core.note_thread_mark(self.store, channel_id, mark)
+        log.info('post ...%s: %s%s', str(channel_id)[-4:], mark, ', archived' if archive else '')
 
     async def auto_patch_tick(self):
         export = core.load_changes(self.cfg.changes_path)

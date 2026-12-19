@@ -17,6 +17,8 @@ No canal de bugs o bot lê toda mensagem, inclusive prints anexados. O Claude v�
 
 ### Marcar o bot para ele ler a conversa
 
+Num canal de fórum o bot marca o título de cada post. Quando ele lê o relato, o título ganha `(em análise)` na frente. Quando o bug fica Corrigido, o título vira `(resolvido)` e o post é arquivado. Se o bug for reaberto, o post volta a `(em análise)` e sai do arquivo. Não é bug e Duplicado deixam o título como está. A marca segue o status de qualquer caminho: o commit da correção, `/bugs status` ou Fechar no app. Ele confere a cada 5 minutos.
+
 Marque o bot no canal de bugs ou num post do fórum, por exemplo `@Cinders Bugs esse bug aí em cima`. Ele lê a conversa antes da
 marcação e responde como a um relato.
 
@@ -89,10 +91,10 @@ Para ver o post sem o Discord, no repositório: `python3 -I server/deploy/discor
 6. Convide o bot para o seu servidor abrindo este endereço, com o Application ID no lugar de `SEU_APPLICATION_ID`:
 
 ```
-https://discord.com/oauth2/authorize?client_id=SEU_APPLICATION_ID&permissions=274878024768&scope=bot%20applications.commands
+https://discord.com/oauth2/authorize?client_id=SEU_APPLICATION_ID&permissions=292057893952&scope=bot%20applications.commands
 ```
 
-Os escopos são `bot` e `applications.commands`. O número 274878024768 são estas permissões: Ver Canais, Enviar Mensagens, Enviar Mensagens em Threads (respostas nos posts de um canal de fórum), Inserir Links, Anexar Arquivos, Ver Histórico de Mensagens e Adicionar Reações. O canal de bugs pode ser um canal de texto ou de fórum: num fórum o bot lê o título e o texto do post.
+Os escopos são `bot` e `applications.commands`. O número 292057893952 são estas permissões: Ver Canais, Enviar Mensagens, Enviar Mensagens em Threads (respostas nos posts de um canal de fórum), Gerenciar Threads (marcar e arquivar os posts do fórum), Inserir Links, Anexar Arquivos, Ver Histórico de Mensagens e Adicionar Reações. O canal de bugs pode ser um canal de texto ou de fórum: num fórum o bot lê o título e o texto do post.
 
 7. No canal de bugs e no canal de patch notes, confira que o cargo do bot pode ver o canal, enviar mensagens, ver o histórico e adicionar reações. No canal de patch notes ele também precisa de Inserir Links.
 8. Para receber DM do bot, você precisa estar no mesmo servidor e deixar ligada a opção "Permitir mensagens diretas de membros do servidor" nas configurações de privacidade do servidor.
@@ -248,6 +250,7 @@ Mensagens curtas demais e sem print não chamam o Claude. Uma marcação do bot 
 | "Integration requires code grant" ao abrir o link de convite | Na aba **Bot**, desligue **Requires OAuth2 Code Grant**, salve e abra o link de novo |
 | Não chega DM | Você precisa dividir um servidor com o bot e aceitar DM de membros dele |
 | `config-missing` ao iniciar | O app lista os nomes que faltam. Salve esses valores |
+| Os posts do fórum não ganham "(em análise)" nem "(resolvido)" | Falta a permissão Gerenciar Threads no canal de bugs. Dê ao cargo do bot em Editar canal > Permissões, ou convide de novo com o link da seção 1. Os **Logs** dizem `post ...: not marked (Forbidden)` |
 | O bot reage mas não responde | Falta a permissão de enviar mensagens (num fórum: enviar mensagens em threads) ou ver o histórico no canal |
 | Você recebe "Falha ao classificar" | Veja **Logs**. Quase sempre é chave inválida, sem crédito ou limite de uso. O aviso vem no máximo uma vez por hora |
 | O patch automático não chega | **Estado**: `patch_auto` não pode ser `off`, `sync_timer` deve ser `active` e `changes_file` não pode ser `missing`. Sem timer, toque em **Instalar ou atualizar**. Os **Logs** dizem `auto patch: ...` a cada tentativa |
