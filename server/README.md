@@ -39222,6 +39222,14 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   "Corrigido na atualização de DATE (sha7)", so the patch notes of the same update name it. The bot reacts with a check mark
   on each report (at most 5, from the stored jump links) and answers its author in the channel, then DMs the owner the list. A bug
   reopened with `/bugs status` stays open until a newer commit names it. Tests: `test_fixed_by_commit` in `bot_core_test.py`.
+- **Forum post marks (owner 2026-12-19).** In a forum bugs channel the bot puts `(em análise)` in front of a post's title once it
+  stored the report, and `(resolvido)` with the post archived once its bug is Corrigido; a reopened bug unarchives it and goes back
+  to `(em análise)`, Não é bug and Duplicado leave it. A post with reports of several bugs stays `(em análise)` while any is open.
+  `thread_marks_tick` (every 5 min, after the fixed bugs' answers) follows the status from every path: the commit trailer,
+  `/bugs status`, the admin app's Fechar. At most 10 posts a round (Discord allows two renames a thread in ten minutes); the marks
+  done are meta `thread_marks`, a channel that is no post of the bugs forum is noted `none` and left alone. Needs Gerenciar threads
+  (the start check lists it; invite number 292057893952). Rules in `bot_core.py` (`marked_name`, `thread_marks_due`), the edits in
+  `bot.py` `mark_thread`; tests `test_thread_marks` in `bot_core_test.py`, `marks` in `bot_test.py`.
 - **Install.** `chaos-ctl.sh discord-bot install` (idempotent): user `chaosbot`, `CHAOS_BOT_DIR/venv` (default `/opt/chaos/discord-bot`)
   from the pinned `requirements.txt`, the code copied to `CHAOS_BOT_DIR/app`, `/etc/chaos/discord-bot.env` (mode 600, from
   `.env.example`), data dir `/var/lib/chaos/discord-bot` (750), `chaos-discordbot.service` (sandboxed like the other services, writes

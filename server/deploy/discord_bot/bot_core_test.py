@@ -663,6 +663,7 @@ def test_channel_check():
 
     class Perms:  # like discord.Permissions: view_channel answers by name, iteration skips it (an alias)
         view_channel = read_message_history = send_messages = add_reactions = send_messages_in_threads = True
+        manage_threads = True
         embed_links = False
 
         def __iter__(self):
@@ -1029,10 +1030,41 @@ def test_fixed_by_commit():
                 'the trailer is not body text')
 
 
+def test_thread_marks():
+    """titles of the bugs forum posts: the marks, the 100 character limit, which posts are due"""
+    check(core.marked_name('Baú não abre', core.MARK_REVIEW) == '(em análise) Baú não abre', 'review mark')
+    check(core.marked_name('(em análise) Baú não abre', core.MARK_DONE) == '(resolvido) Baú não abre', 'mark swapped')
+    check(core.marked_name('[Resolvido] (em analise) x', core.MARK_REVIEW) == '(em análise) x', 'hand marks out')
+    long = core.marked_name('a' * 200, core.MARK_DONE)
+    check(len(long) == 100 and long.endswith('…'), 'inside 100: %d' % len(long))
+    check(core.marked_name('', core.MARK_REVIEW) == '(em análise) Bug', 'empty title')
+    check(core.mark_for_status('confirmado') == core.MARK_REVIEW and core.mark_for_status('corrigido') == core.MARK_DONE
+          and core.mark_for_status('nao_e_bug') is None, 'marks by status')
+    st = core.Store()
+    cls = {'title': 't', 'summary': 's', 'severity': 'baixo', 'repro_steps': []}
+    a = st.add_bug(cls, 10, 1, 'https://discord.com/channels/1/100001/100010')
+    b = st.add_bug(cls, 20, 1, 'https://discord.com/channels/1/200002/200020')
+    st.add_report(b, 21, 2, 'https://discord.com/channels/1/100001/100021')  # a reply in the post of bug a
+    check(core.thread_marks_due(st) == [(100001, core.MARK_REVIEW, False), (200002, core.MARK_REVIEW, False)], 'both open')
+    st.set_status(b, 'corrigido')
+    check(core.thread_marks_due(st) == [(100001, core.MARK_REVIEW, False), (200002, core.MARK_DONE, True)],
+          'a post with an open bug stays in review')
+    core.note_thread_mark(st, 100001, core.MARK_REVIEW)
+    core.note_thread_mark(st, 200002, core.NOT_A_POST)
+    check(core.thread_marks_due(st) == [], 'noted posts not due')
+    st.set_status(a, 'corrigido')
+    check(core.thread_marks_due(st) == [(100001, core.MARK_DONE, True)], 'both fixed')
+    c = st.add_bug(cls, 30, 1, 'https://discord.com/channels/1/100001/100030')
+    st.set_status(c, 'nao_e_bug')
+    check(core.thread_marks_due(st) == [(100001, core.MARK_DONE, True)], 'Não é bug leaves it to the other bug')
+    check(len(core.thread_marks_due(st, limit=0)) <= 1, 'limit')
+
+
 def main():
     for t in (test_config, test_auth_and_limit, test_clean, test_images, test_prompt_and_parse, test_new_and_duplicate,
               test_status, test_lists_and_views, test_daily, test_patch_notes, test_embeds, test_forum,
-              test_mention_history, test_channel_check, test_changes, test_outbox, test_launcher_image, test_fixed_by_commit):
+              test_mention_history, test_channel_check, test_changes, test_outbox, test_launcher_image, test_fixed_by_commit,
+              test_thread_marks):
         t()
     print('bot_core_test: %s' % ('ok' if not failures else '%d failure(s)' % failures))
     return 1 if failures else 0

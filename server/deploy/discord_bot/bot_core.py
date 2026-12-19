@@ -363,6 +363,7 @@ PERM_LABEL = {
     'send_messages_in_threads': 'Enviar mensagens em threads',
     'add_reactions': 'Adicionar reações',
     'embed_links': 'Inserir links',
+    'manage_threads': 'Gerenciar threads',
 }
 BUGS_PERMS = ('view_channel', 'read_message_history', 'send_messages', 'add_reactions')
 PATCH_PERMS = ('view_channel', 'send_messages', 'embed_links')
@@ -377,10 +378,11 @@ def granted_permissions(perms):
 
 def missing_permissions(granted, role, forum=False):
     """The permission labels the bot lacks in a channel. granted: names the bot has; role: 'bugs' or 'patch'.
-    A forum bugs channel answers inside each post's thread, so it also needs Enviar mensagens em threads."""
+    A forum bugs channel answers inside each post's thread, so it also needs Enviar mensagens em threads, and
+    Gerenciar threads to mark and archive the players' posts (thread_marks_due)."""
     need = list(BUGS_PERMS if role == 'bugs' else PATCH_PERMS)
     if role == 'bugs' and forum:
-        need.append('send_messages_in_threads')
+        need += ['send_messages_in_threads', 'manage_threads']
     return [PERM_LABEL[n] for n in need if n not in granted]
 
 
@@ -1881,6 +1883,83 @@ def report_targets(store, bug_id, limit=5):
         m = JUMP_RE.search(r['url'] or '')
         if m:
             out.append((int(m.group(1)), int(m.group(2)), int(r['author_id'])))
+        if len(out) >= limit:
+            break
+    return out
+
+
+# Forum posts of a bug (owner 2026-12-19): "(em análise)" in front of the title once the bot read the report,
+# "(resolvido)" and archived once the bug is Corrigido. A bug reopened goes back to "(em análise)" and is unarchived.
+MARK_REVIEW = '(em análise)'
+MARK_DONE = '(resolvido)'
+MARKS_KEY = 'thread_marks'
+MARKS_KEEP = 2000
+THREAD_NAME_MAX = 100  # Discord's limit for a thread title
+MARK_RE = re.compile(r'^\s*(?:[\(\[]\s*(?:em an[aá]lise|resolvido)\s*[\)\]]\s*)+', re.I)
+
+
+def strip_marks(name):
+    """The title without the marks the bot or a person put in front of it."""
+    return MARK_RE.sub('', name or '').strip()
+
+
+def marked_name(name, mark):
+    """The thread title with mark in front, inside Discord's 100 characters."""
+    base = strip_marks(name) or 'Bug'
+    out = mark + ' ' + base
+    if len(out) > THREAD_NAME_MAX:
+        out = out[:THREAD_NAME_MAX - 1].rstrip() + '…'
+    return out
+
+
+def mark_for_status(status):
+    """The mark a post of a bug in this status wears: None leaves it as it is (Não é bug, Duplicado)."""
+    if status in OPEN_STATUSES:
+        return MARK_REVIEW
+    if status == 'corrigido':
+        return MARK_DONE
+    return None
+
+
+def thread_marks(store):
+    """{thread id (str): mark} of the posts the bot marked."""
+    try:
+        d = json.loads(store.meta_get(MARKS_KEY) or '{}')
+        return d if isinstance(d, dict) else {}
+    except ValueError:
+        return {}
+
+
+def note_thread_mark(store, thread_id, mark):
+    d = thread_marks(store)
+    d.pop(str(thread_id), None)
+    d[str(thread_id)] = mark  # insertion order: the newest last, the oldest dropped first
+    keep = list(d.items())[-MARKS_KEEP:]
+    store.meta_set(MARKS_KEY, json.dumps(dict(keep)))
+
+
+NOT_A_POST = 'none'  # a report channel that is no post of the bugs forum (a text channel): never tried again
+
+
+def thread_marks_due(store, limit=10):
+    """(thread id, mark, archive) of the posts whose mark is not the one their bugs ask for, at most limit (Discord
+    allows a thread two renames in ten minutes). A post that holds reports of several bugs is "(em análise)" while
+    any of them is open, "(resolvido)" once one is Corrigido and none is open."""
+    done = thread_marks(store)
+    want = {}
+    for b in store.list('todos', limit=100000):
+        mark = mark_for_status(b['status'])
+        if mark is None:
+            continue
+        for channel_id, _message_id, _author in report_targets(store, b['id'], limit=50):
+            if want.get(channel_id) != MARK_REVIEW:
+                want[channel_id] = mark
+    out = []
+    for channel_id in sorted(want):
+        mark, have = want[channel_id], done.get(str(channel_id))
+        if have == NOT_A_POST or have == mark:
+            continue
+        out.append((channel_id, mark, mark == MARK_DONE))
         if len(out) >= limit:
             break
     return out
