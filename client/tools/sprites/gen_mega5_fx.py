@@ -20,7 +20,7 @@ its art leans the wrong way for our camera.
 
   PLAN (the approved swaps; the other picks of the triage stay as they are: "Manter" and "Talvez" are not cut here)
     effects, appended after the last effect of the input (10438..):
-      Plague Pit (366)       the poison pool: spread, one idle loop, fade, sent once on every tile of the zone
+      Plague Pit (366)       the poison pool: spread, one idle loop, fade, sent once at the zone centre
       Eternal Winter (377)   the hoarfrost spread, its last frame held for the whole ultimate, sent once on every tile
       Caltrop Scatter (339)  the 3 x 3 caltrop scatter, its last frame held for the five pulses, sent once at the zone centre
       Smoke Serpent (348)    the poison gas bomb on every tile of the bending beam (one step)
@@ -123,7 +123,7 @@ HD_REASON = 'O1060: a purchased effect or projectile keeps its pixel art'
 # once: the zone or the ultimate sends it on its first step only; centre: on the middle tile of the step only.
 PLAN = [
     ('m5_surf_poison', 'effect', 'nsf_necromancer_plague_pit', 'surface',
-     ('surf_poison_spread', 'surf_poison_idle', 'surf_poison_fade'), 'earth', 0, 1, 0, 1),
+     ('surf_poison_spread', 'surf_poison_idle', 'surf_poison_fade'), 'earth', 0, 1, 1, 1),
     ('m5_surf_frost_spread', 'effect', 'nsf_necromancer_eternal_winter', 'surface', ('surf_frost_spread',), 'ice', 3000, 1, 0, 1),
     ('m5_wpn_caltrops_scatter', 'effect', 'nsf_thief_caltrops', 'area', ('wpn_caltrops_scatter',), 'physical', 5000, 1, 1, 1),
     ('m5_boom_gasbomb', 'effect', 'nsf_thief_serpent', 'burst', ('boom_gasbomb',), 'earth', 0, 0, 0, 1),

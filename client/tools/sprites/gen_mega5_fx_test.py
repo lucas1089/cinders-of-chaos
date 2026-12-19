@@ -85,6 +85,7 @@ def test_server_files():
     ok('pair = 122, first = 10438, count = 5,' in lua, 'pair, first and count in the ids file')
     ok('nsf_thief_caltrops = {id = 10440, dx = 1, dy = 1, ms = 5100, el = "physical", fx = "m5_wpn_caltrops_scatter", once = true, '
        'centre = true},' in lua, 'the caltrops: once, at the centre, held for the five pulses')
+    ok('fx = "m5_surf_poison", once = true, centre = true},' in lua, 'the poison pool: once, one pool at the centre')
     ok('m5_wpn_crossbow_bolt = {id = 2, dx = 1, dy = 1,' in lua and 'stock = "CONST_ANI_POWERBOLT"' in lua, 'the stock missiles')
     hd = G.hd_text(rows).splitlines()
     for m in ('2', '3', '14'):

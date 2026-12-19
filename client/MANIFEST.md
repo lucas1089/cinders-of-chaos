@@ -10221,7 +10221,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 
   | Slot | Today (pair 121) | From pair 122 | Send |
   |---|---|---|---|
-  | Plague Pit (366) | 8933 (O993) | 10438 poison pool: spread, one idle loop, fade (5.8 s) | first pulse only, every tile |
+  | Plague Pit (366) | 8933 (O993) | 10438 poison pool: spread, one idle loop, fade (5.8 s) | first pulse only, centre tile |
   | Eternal Winter (377) | 8949 (O993) | 10439 hoarfrost spread, held to 3.0 s | first phase only, every tile |
   | Caltrop Scatter (339) | 6693 (O993) | 10440 3 x 3 caltrop scatter, held to 5.0 s | first pulse only, centre tile |
   | Smoke Serpent (348) | 8781 (O993) | 10441 poison gas bomb (2.2 s) | every tile of the bend |

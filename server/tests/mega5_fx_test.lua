@@ -56,7 +56,7 @@ for name, e in pairs(I.effects) do
 		ok(e.ms >= life, name .. ": plays " .. e.ms .. " ms, the spell lasts " .. life)
 	end
 	if e.centre then
-		ok(e.once and s.shape == "zone" and e.dx == 1 and e.dy == 1, name .. ": a centred 3 x 3 on a zone")
+		ok(e.once and s.shape == "zone", name .. ": centred once on a zone")
 	end
 end
 eq(n, 5, "five spells")
@@ -111,6 +111,12 @@ ok(D.at({x = 100, y = 100, z = 7}, "nsf_thief_caltrops") and sent[2].id == I.eff
 	"pair 122: the Vol. 5 effect at its offset")
 local plan = D.plan("nsf_thief_caltrops")
 ok(plan and plan.once and plan.centre, "pair 122: once, centre")
+-- O1060 review: Plague Pit sends one 2 x 2 pool on the middle tile, not nine overlapping pools; the damage keeps every tile
+plan = D.plan("nsf_necromancer_plague_pit")
+ok(plan and plan.once and plan.centre, "Plague Pit: once, centre")
+eq(I.effects.nsf_necromancer_plague_pit.dx, 0, "Plague Pit: the 2 x 2 pool sent at (0, 0)")
+ok(D.plan("nsf_necromancer_eternal_winter") and not D.plan("nsf_necromancer_eternal_winter").centre,
+	"Eternal Winter: still on every tile")
 ok(D.plan("nsf_thief_serpent") == nil and D.plan("nsf_thief_drip") == nil, "no rule for a name sent on every tile")
 ok(D.at({x = 100, y = 100, z = 7}, "nsf_thief_footsteps") and sent[3].id == I.effects.nsf_thief_footsteps.id,
 	"Silent Step: the stealth smoke, a new id (not 9516 or 7918)")
