@@ -56,6 +56,13 @@ local animEvent, fadeEvent
 local clock = 0
 local state = { splash = false }
 local origShow
+local hooks = {}                        -- every connect() of this module: { object, handlers }, undone by terminate
+
+-- stock widgets outlive a module reload: each connect is kept so terminate can disconnect it
+local function hook(o, handlers)
+  connect(o, handlers)
+  hooks[#hooks + 1] = { o, handlers }
+end
 
 local function alive(w)
   return w ~= nil and not w:isDestroyed()
@@ -281,7 +288,7 @@ local function skinField(w, rightPad)
   w:setPaddingBottom(2)
   w:setSelectionColor('#1e1006')
   w:setSelectionBackgroundColor('#ec8233')
-  connect(w, { onFocusChange = function(self, focused)
+  hook(w, { onFocusChange = function(self, focused)
     self:setImageClip(focused and '0 96 24 24' or '0 0 24 24')
   end })
   if w:isFocused() then w:setImageClip('0 96 24 24') end
@@ -1124,9 +1131,9 @@ function init()
   updateStatus()
   try(hookSchedule)
 
-  connect(bg, { onGeometryChange = relayout })
-  connect(enterGame, { onVisibilityChange = syncVisibility })
-  connect(bg, { onVisibilityChange = function(_, visible)
+  hook(bg, { onGeometryChange = relayout })
+  hook(enterGame, { onVisibilityChange = syncVisibility })
+  hook(bg, { onVisibilityChange = function(_, visible)
     if visible then
       updateStatus()
       if not animEvent then animEvent = scheduleEvent(tick, 50) end
@@ -1146,7 +1153,7 @@ function init()
     end
     syncVisibility()   -- also puts the medallions back above the window (the stock show raises the window)
   end
-  connect(g_game, { onGameStart = onGameStart })
+  hook(g_game, { onGameStart = onGameStart })
 
   if shouldSplash() then
     startSplash()
@@ -1156,10 +1163,15 @@ function init()
 end
 
 function terminate()
-  disconnect(g_game, { onGameStart = onGameStart })
+  for i = #hooks, 1, -1 do
+    local o, handlers = hooks[i][1], hooks[i][2]
+    if o == g_game or alive(o) then disconnect(o, handlers) end
+  end
+  hooks = {}
   try(unhookSchedule)
   removeEvent(animEvent)
   removeEvent(fadeEvent)
+  animEvent, fadeEvent = nil, nil
   if ChaosLogin and ChaosLogin.statusEvent then removeEvent(ChaosLogin.statusEvent) end
   if EnterGame and origShow then EnterGame.show = origShow end
   if alive(bg) then bg.onMousePress = nil end

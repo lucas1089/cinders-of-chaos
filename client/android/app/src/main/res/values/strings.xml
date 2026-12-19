@@ -6,4 +6,5 @@
     <string name="edit_ok">OK</string>
     <string name="edit_cancel">Cancel</string>
     <string name="splash_loading">Loading...</string>
+    <string name="no_browser">No browser found to open this link.</string>
 </resources>

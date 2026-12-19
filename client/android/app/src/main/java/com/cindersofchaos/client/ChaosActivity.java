@@ -1,5 +1,6 @@
 package com.cindersofchaos.client;
 
+import android.app.ActivityNotFoundException;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
@@ -22,6 +23,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.concurrent.Semaphore;
 
@@ -220,9 +222,10 @@ public class ChaosActivity extends android.app.NativeActivity {
                 View content = LayoutInflater.from(activity).inflate(
                     layout, (ViewGroup) findViewById(android.R.id.content), false);
                 final EditText input = (EditText) content.findViewById(R.id.input);
-                input.setText(text);
-                input.setSelection(text.length());
-                if (!description.isEmpty()) {
+                final String value = text == null ? "" : text;
+                input.setText(value);
+                input.setSelection(value.length());
+                if (description != null && !description.isEmpty()) {
                     builder.setMessage(description);
                 }
                 builder.setView(content);
@@ -294,7 +297,16 @@ public class ChaosActivity extends android.app.NativeActivity {
         if (!url.contains("://")) {
             url = "https://" + url;
         }
-        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException e) {
+            // no browser installed: tell the player instead of crashing the game
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    Toast.makeText(ChaosActivity.this, R.string.no_browser, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
     }
 
     public static native void commitText(String text);
