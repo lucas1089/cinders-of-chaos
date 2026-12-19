@@ -46,7 +46,7 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 		--dir) DIR=${2:?}; shift 2 ;;
 		--dry-run) DRY=1; shift ;;
-		-h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,28p' "$0"; exit 0 ;;
 		*) die "unknown option $1 (see --help)" ;;
 	esac
 done
@@ -159,11 +159,29 @@ done
 # the list only needs the recent names
 tail -n 200 "$SENT" > "$WORK/sent" && cat "$WORK/sent" > "$SENT"
 
-# retention on the target: chaos-* files older than KEEP days (0: keep everything)
+# retention on the target: chaos-db-* and chaos-data-* files older than KEEP days (0: keep everything), never the newest
+# of each kind (the newest name: backup.sh stamps it). A data archive is only written when the data changed, so after
+# KEEP quiet days the only one there was deleted (audit 2026-12-19). Runs with sh on the target too: PATH KEEP.
+# shellcheck disable=SC2016
+PRUNE_SH='d=$1 k=$2
+for p in chaos-db- chaos-data-; do
+	last=$(find "$d" -maxdepth 1 -type f -name "$p*" | sort | tail -n 1)
+	[ -n "$last" ] || continue
+	find "$d" -maxdepth 1 -type f -name "$p*" -mtime +"$k" ! -path "$last" -exec rm -f {} + || exit 1
+done'
 if [ "$KEEP" -gt 0 ]; then
 	if [ -n "$REMOTE" ]; then
-		rclone --config "$RCONF" delete --min-age "${KEEP}d" --include 'chaos-*' "$REMOTE" \
-			|| log "warning: pruning $REMOTE failed"
+		for p in chaos-db- chaos-data-; do
+			# the listing failed: nothing is deleted, so the newest cannot go by mistake
+			if ! names=$(rclone --config "$RCONF" lsf --files-only --include "$p*" "$REMOTE"); then
+				log "warning: listing $REMOTE failed, not pruned"
+				continue
+			fi
+			last=$(printf '%s\n' "$names" | sed '/^$/d' | sort | tail -n 1)
+			[ -n "$last" ] || continue
+			rclone --config "$RCONF" delete --min-age "${KEEP}d" --filter "- $last" --filter "+ $p*" --filter "- *" "$REMOTE" \
+				|| log "warning: pruning $REMOTE failed"
+		done
 	fi
 	if [ -n "$RSYNC_TARGET" ]; then
 		case "$RSYNC_TARGET" in
@@ -171,10 +189,10 @@ if [ "$KEEP" -gt 0 ]; then
 				host=${RSYNC_TARGET%%:*} path=${RSYNC_TARGET#*:}
 				[ -n "$path" ] || path=.
 				# shellcheck disable=SC2029
-				$(ssh_cmd) "$host" "find '$path' -maxdepth 1 -type f -name 'chaos-*' -mtime +$KEEP -delete" \
-					|| log "warning: pruning $RSYNC_TARGET failed (the target needs find; or prune there yourself)" ;;
+				$(ssh_cmd) "$host" sh -s -- "'$path'" "$KEEP" <<<"$PRUNE_SH" \
+					|| log "warning: pruning $RSYNC_TARGET failed (the target needs sh and find; or prune there yourself)" ;;
 			*)
-				find "$RSYNC_TARGET" -maxdepth 1 -type f -name 'chaos-*' -mtime +"$KEEP" -delete ;;
+				sh -c "$PRUNE_SH" sh "$RSYNC_TARGET" "$KEEP" || log "warning: pruning $RSYNC_TARGET failed" ;;
 		esac
 	fi
 fi

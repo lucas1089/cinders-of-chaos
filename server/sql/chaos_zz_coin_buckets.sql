@@ -30,8 +30,9 @@ START TRANSACTION;
 SET @q = IF(@have = 1 AND @orders = 1, CONCAT('UPDATE `chaos_shop_coins` c LEFT JOIN (SELECT o.`account_id`,
     SUM(o.`coins` + o.`bonus` + o.`first_bonus`) AS `paid` FROM `chaos_coin_orders` o WHERE o.`status` = ''credited''
     GROUP BY o.`account_id`) po ON po.`account_id` = c.`account_id`',
-  IF(@pays = 1, ' LEFT JOIN (SELECT o.`account_id`, SUM(p.`reversal_coins`) AS `back` FROM `chaos_coin_payments` p
-    JOIN `chaos_coin_orders` o ON o.`id` = p.`order_id` GROUP BY o.`account_id`) pb ON pb.`account_id` = c.`account_id`', ''),
+  IF(@pays = 1, ' LEFT JOIN (SELECT o.`account_id`, SUM(CASE WHEN p.`reversal` = '''' OR p.`reversal_coins` >= CASE WHEN p.`reversal` IN (''charged_back'', ''disputed'') OR p.`reversal_cents` <= 0 OR p.`amount_cents` <= 0 OR p.`reversal_cents` >= p.`amount_cents` THEN (o.`coins` + o.`bonus` + o.`first_bonus`) ELSE CAST(((o.`coins` + o.`bonus` + o.`first_bonus`) * p.`reversal_cents` - ((o.`coins` + o.`bonus` + o.`first_bonus`) * p.`reversal_cents`) % p.`amount_cents`) / p.`amount_cents` AS SIGNED) END THEN p.`reversal_coins` ELSE CASE WHEN p.`reversal` IN (''charged_back'', ''disputed'') OR p.`reversal_cents` <= 0 OR p.`amount_cents` <= 0 OR p.`reversal_cents` >= p.`amount_cents` THEN (o.`coins` + o.`bonus` + o.`first_bonus`) ELSE CAST(((o.`coins` + o.`bonus` + o.`first_bonus`) * p.`reversal_cents` - ((o.`coins` + o.`bonus` + o.`first_bonus`) * p.`reversal_cents`) % p.`amount_cents`) / p.`amount_cents` AS SIGNED) END END) AS `back`
+    FROM `chaos_coin_payments` p JOIN `chaos_coin_orders` o ON o.`id` = p.`order_id` WHERE o.`status` = ''credited''
+    GROUP BY o.`account_id`) pb ON pb.`account_id` = c.`account_id`', ''),
   ' SET c.`bought` = LEAST(c.`coins`, GREATEST(0, COALESCE(po.`paid`, 0)', IF(@pays = 1, ' - COALESCE(pb.`back`, 0)', ''), ')),
     c.`bucket_init` = 1 WHERE c.`bucket_init` = 0'), 'DO 0');
 PREPARE s FROM @q; EXECUTE s; DEALLOCATE PREPARE s;

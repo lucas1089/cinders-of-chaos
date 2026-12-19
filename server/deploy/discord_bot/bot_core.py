@@ -264,24 +264,68 @@ def snowflake_at(ts):
     return max(0, int(ts * 1000) - DISCORD_EPOCH_MS) << 22
 
 
-def catchup_after(last_seen, now_ts, hours=CATCHUP_HOURS):
-    """The id to read the bugs channel after at start: the last message the bot handled, never older than `hours`."""
+FAILED_KEY = 'bugs_failed'   # messages whose classification failed (Claude down): read again, never lost
+FAILED_MAX = 200
+
+
+def catchup_after(last_seen, now_ts, hours=CATCHUP_HOURS, failed=()):
+    """The id to read the bugs channel after at start: the last message the bot handled, or just before the oldest one
+    that failed, never older than `hours`."""
     floor = snowflake_at(now_ts - hours * 3600)
     try:
         last = int(last_seen or 0)
     except (TypeError, ValueError):
         last = 0
+    if failed:
+        last = min(last, min(failed) - 1)
     return max(last, floor)
 
 
+def failed_ids(store):
+    """The ids of the bugs channel messages whose classification failed and that were not handled since."""
+    try:
+        return set(int(i) for i in json.loads(store.meta_get(FAILED_KEY, '[]') or '[]'))
+    except (TypeError, ValueError):
+        return set()
+
+
+def _set_failed(store, ids):
+    store.meta_set(FAILED_KEY, json.dumps(sorted(ids)[-FAILED_MAX:]))
+
+
 def note_seen(store, message_id):
-    """Remember the newest bugs channel message handled (any outcome), so a restart does not read it again."""
+    """Remember the newest bugs channel message handled: classified, or skipped on purpose (too short, the author over
+    the limit). Not when the classification failed (note_failed): audit 2026-12-19, while the Claude API was down the
+    message counted as seen and a restart never read it again. A restart does not read a seen message again."""
     try:
         cur = int(store.meta_get(LAST_SEEN_KEY, 0) or 0)
     except (TypeError, ValueError):
         cur = 0
     if int(message_id) > cur:
         store.meta_set(LAST_SEEN_KEY, int(message_id))
+    failed = failed_ids(store)
+    if int(message_id) in failed:
+        failed.discard(int(message_id))
+        _set_failed(store, failed)
+
+
+def note_failed(store, message_id):
+    """A message whose classification failed: the catch-up (at start and while failures wait) reads it again."""
+    failed = failed_ids(store)
+    if int(message_id) not in failed:
+        failed.add(int(message_id))
+        _set_failed(store, failed)
+
+
+def catchup_skip(store, message_id):
+    """True for a message the catch-up passes over: its report is stored, or it was handled (seen and not failed)."""
+    if already_handled(store, message_id):
+        return True
+    try:
+        last = int(store.meta_get(LAST_SEEN_KEY, 0) or 0)
+    except (TypeError, ValueError):
+        last = 0
+    return int(message_id) <= last and int(message_id) not in failed_ids(store)
 
 
 def already_handled(store, message_id):
@@ -390,19 +434,22 @@ def prepare_screenshot(data, pil=None):
             return _raw_screenshot_fallback(data)
     import io
     Image, ImageOps = pil.Image, pil.ImageOps
+    # Scaled down before anything else (audit 2026-12-19): a 48 MP phone photo decoded whole (144 MB RGB), then copied by
+    # exif_transpose, convert and resize, ran the bot past its MemoryMax=384M. draft() lets a JPEG decode at 1/2-1/8 size,
+    # thumbnail() shrinks in place, so only the small picture is copied.
     try:
         with Image.open(io.BytesIO(bytes(data))) as img:
             if img.width * img.height > SHOT_MAX_PIXELS:
                 return None
             img.seek(0)
+            img.draft('RGB', (SHOT_EDGE, SHOT_EDGE))
             img.load()
+            if max(img.size) > SHOT_EDGE:
+                img.thumbnail((SHOT_EDGE, SHOT_EDGE), Image.LANCZOS)
             pic = ImageOps.exif_transpose(img)
             pic = pic.convert('RGBA') if pic.mode in ('RGBA', 'LA', 'P', 'PA') else pic.convert('RGB')
     except Exception:
         return _raw_screenshot_fallback(data)
-    if max(pic.size) > SHOT_EDGE:
-        k = SHOT_EDGE / float(max(pic.size))
-        pic = pic.resize((max(1, round(pic.width * k)), max(1, round(pic.height * k))), Image.LANCZOS)
     out = io.BytesIO()
     pic.save(out, 'PNG', optimize=True)
     if out.tell() <= SHOT_MAX_BYTES:

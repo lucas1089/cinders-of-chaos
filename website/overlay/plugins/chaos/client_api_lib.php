@@ -60,9 +60,13 @@ function chaos_client_api_fail(int $status, string $error, string $message, arra
 	return array($status, array('ok' => false, 'error' => $error, 'message' => $message) + $extra);
 }
 
-/** Requests of an address (all actions) in the last minute, then this one logged. */
+/**
+ * Requests of an address in the last minute, then this one logged. The social login's polls (sso_poll, every 2 s while
+ * the browser is open) have their own limit (oauth_lib.php poll_per_ip_minute) and do not count here: they ran the
+ * address into this limit and refused its state and create for a minute (audit 2026-12-19).
+ */
 function chaos_client_api_flooded(string $ipKey, string $action, int $now): bool {
-	$row = db()->fetchOne('SELECT COUNT(*) AS `n` FROM `chaos_client_api_log` WHERE `ip` = ? AND `created` >= ?;', [$ipKey, $now - 60]);
+	$row = db()->fetchOne("SELECT COUNT(*) AS `n` FROM `chaos_client_api_log` WHERE `ip` = ? AND `created` >= ? AND `action` <> 'sso_poll';", [$ipKey, $now - 60]);
 	return is_array($row) && (int)$row['n'] >= chaos_client_api_settings()['per_ip_minute'];
 }
 

@@ -516,6 +516,23 @@ def test_forum():
     check(not core.already_handled(cs, 77), 'unknown message')
     cs.add_bug({'title': 't', 'summary': 's', 'severity': 'baixo', 'repro_steps': []}, 77, 1)
     check(core.already_handled(cs, 77), 'stored report')
+    # audit 2026-12-19: a failed classification is not seen; the catch-up reads back to it and only it
+    fs = core.Store()
+    core.note_seen(fs, floor + 100)
+    core.note_failed(fs, floor + 60)
+    core.note_failed(fs, floor + 80)
+    core.note_failed(fs, floor + 60)
+    check(core.failed_ids(fs) == {floor + 60, floor + 80}, 'failed messages kept once each')
+    check(core.catchup_after(fs.meta_get(core.LAST_SEEN_KEY), now, failed=core.failed_ids(fs)) == floor + 59,
+          'catch-up reads from just before the oldest failure')
+    check(core.catchup_after(floor + 100, now, failed={3}) == floor, 'a failure older than 48 h: still floored')
+    check(not core.catchup_skip(fs, floor + 60) and core.catchup_skip(fs, floor + 70) and not core.catchup_skip(fs, floor + 101),
+          'catch-up: a failed message again, a handled one not, a new one yes')
+    core.note_seen(fs, floor + 60)
+    check(core.failed_ids(fs) == {floor + 80} and int(fs.meta_get(core.LAST_SEEN_KEY)) == floor + 100,
+          'handled at last: off the failed list, last seen kept')
+    fs.meta_set(core.FAILED_KEY, 'not json')
+    check(core.failed_ids(fs) == set(), 'a broken failed list reads as empty')
     check(core.report_text('teste', 'teste: baú não abre.', True) == 'teste: baú não abre.\nteste', 'forum title in front')
     check(core.report_text('', 'baú não abre', True) == 'baú não abre', 'title alone')
     check(core.report_text('também comigo', 'baú não abre', False) == 'também comigo', 'a reply keeps its own text')
@@ -856,6 +873,27 @@ def test_launcher_image():
         check(core.prepare_screenshot(b'not a picture', PIL) is None and core.prepare_screenshot(b'', PIL) is None,
               'shot: no picture -> None')
         check(core.prepare_screenshot(gif.getvalue(), PIL)[0] == 'image/png', 'shot: a gif goes as png')
+        # audit 2026-12-19: a 48 MP phone photo (8000x6000 JPEG, EXIF turned) is scaled down while it decodes. Measured in
+        # a child process (Pillow allocates outside Python): whole, it took about 430 MB (decode, transpose, convert)
+        # over the bot's MemoryMax=384M; now well under 120 MB
+        with tempfile.TemporaryDirectory() as tmp:
+            photo = os.path.join(tmp, 'photo.jpg')
+            exif = PIL.Image.Exif()
+            exif[0x0112] = 6
+            PIL.Image.new('RGB', (8000, 6000), (90, 60, 30)).save(photo, 'JPEG', exif=exif.tobytes())
+            child = ('import io, resource, sys; sys.path.insert(0, sys.argv[1]); import bot_core, PIL, PIL.Image, PIL.ImageOps\n'
+                     'data = open(sys.argv[2], "rb").read()\n'
+                     'before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss\n'
+                     'mt, out = bot_core.prepare_screenshot(data, PIL)\n'
+                     'size = PIL.Image.open(io.BytesIO(out)).size\n'
+                     'print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before, mt, size[0], size[1])\n')
+            r = subprocess.run([sys.executable, '-I', '-c', child, os.path.dirname(os.path.abspath(__file__)), photo],
+                               capture_output=True, text=True)
+            got = r.stdout.split()
+            check(r.returncode == 0 and len(got) == 4 and int(got[0]) < 120 * 1024,
+                  'shot: a 48 MP photo decodes under 120 MB more: %s %s' % (r.stdout.strip(), r.stderr[-300:]))
+            check(got[2:] == [str(core.SHOT_EDGE * 3 // 4), str(core.SHOT_EDGE)],
+                  'shot: the photo scaled to the edge and turned upright by its EXIF: %s' % got[2:])
 
     p = core.parse_patch(json.dumps(NOTES_JSON))
     md = core.render_site_md(p['pt'], '2026-12-10', 'pt', '2026-12-10.jpg')

@@ -244,11 +244,24 @@ function B.rollSql(tbl, account, seasonId, coins, bought, share, cap, pass)
 		{bought = b, pass = p, earned = e, kept = keep, removed = e - keep}
 end
 
+-- the coins of a credited order a refund or chargeback took off the paid net: the refunded share of the credited coins
+-- (shop_payments_core.lua P.reversalCoins without the balance cap: a chargeback, a dispute, an unknown or a full amount is
+-- all of it), or the reversal_coins logged when more. Not just reversal_coins: coins spent before the reversal could not
+-- be taken back and must not count as bought (audit 2026-12-19). The same as launch_wipe.py reversed_coins_sql.
+function B.reversedSql(p, o)
+	local c = string.format("(%s.`coins` + %s.`bonus` + %s.`first_bonus`)", o, o, o)
+	local r, a, k, v = p .. ".`reversal_cents`", p .. ".`amount_cents`", p .. ".`reversal_coins`", p .. ".`reversal`"
+	local share = string.format("CASE WHEN %s IN ('charged_back', 'disputed') OR %s <= 0 OR %s <= 0 OR %s >= %s THEN %s " ..
+		"ELSE CAST((%s * %s - (%s * %s) %% %s) / %s AS SIGNED) END", v, r, a, r, a, c, c, r, c, r, a, a)
+	return string.format("CASE WHEN %s = '' OR %s >= %s THEN %s ELSE %s END", v, k, share, k, share)
+end
+
 -- what an account paid in coins net: the credited donation orders less what refunds and chargebacks took back
 -- (payments nil: no chaos_coin_payments table, so nothing was taken back)
 function B.paidNetSql(orders, payments, account)
-	local back = payments and string.format(" - COALESCE((SELECT SUM(p.`reversal_coins`) FROM `%s` p JOIN `%s` o ON o.`id` = " ..
-		"p.`order_id` WHERE o.`account_id` = %d), 0)", payments, orders, int(account)) or ""
+	local back = payments and string.format(" - COALESCE((SELECT SUM(%s) FROM `%s` p JOIN `%s` o ON o.`id` = " ..
+		"p.`order_id` WHERE o.`account_id` = %d AND o.`status` = 'credited'), 0)", B.reversedSql("p", "o"), payments, orders,
+		int(account)) or ""
 	return string.format("SELECT COALESCE((SELECT SUM(`coins` + `bonus` + `first_bonus`) FROM `%s` WHERE `account_id` = %d AND " ..
 		"`status` = 'credited'), 0)%s AS `n`", orders, int(account), back)
 end

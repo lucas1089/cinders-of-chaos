@@ -226,6 +226,12 @@ eq(select(2, B.split3(DB.coins[32], DB.bought[32], DB.pass[32])), 200, "then the
 local pq = B.paidNetSql("chaos_coin_orders", "chaos_coin_payments", 7)
 ok(pq:find("`status` = 'credited'", 1, true) and pq:find("reversal_coins", 1, true), "paid net: credited orders less reversals")
 ok(not B.paidNetSql("chaos_coin_orders", nil, 7):find("reversal_coins", 1, true), "no payments table: no reversals")
+-- audit P0 2026-12-19: the refunded share of the credited coins, not only what the balance still held (reversal_coins);
+-- launch_wipe_test.py runs this SQL on SQLite with spent balances and holds it equal to the wipe's and the installer's
+for _, need in ipairs({"IN ('charged_back', 'disputed')", "(o.`coins` + o.`bonus` + o.`first_bonus`) * p.`reversal_cents`",
+		"o.`account_id` = 7 AND o.`status` = 'credited'", B.reversedSql("p", "o")}) do
+	ok(pq:find(need, 1, true), "paid net takes the refunded share off: " .. need)
+end
 
 if fails > 0 then
 	print(string.format("coin_buckets_test: %d of %d checks FAILED", fails, checks))
