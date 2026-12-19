@@ -123,6 +123,20 @@ def test_drawing():
         ok(cs[0] > 0 and cs[0] != cs[1], '%s: around is not single (%s)' % (el, cs))
 
 
+def reuse_drawing():
+    """after test_drawing found the same bytes twice: every later build, check and live of this run reads one drawing per row
+    (a copy each time) instead of drawing all 96 rows again, a dozen times over"""
+    draw = G.draw_row
+    memo = {}
+
+    def draw_row(r):
+        key = (r['kind'], r['element'], r['shape'], r['seed'], r['heading'])
+        if key not in memo:
+            memo[key] = draw(r)
+        return [f.copy() for f in memo[key]]
+    G.draw_row = draw_row
+
+
 def centroid(strip, r):
     """the weight of the opaque pixels of every frame relative to the caster's point, in px (x right, y down)"""
     import numpy as np
@@ -393,6 +407,7 @@ if __name__ == '__main__':
     test_table()
     test_ramps()
     test_drawing()
+    reuse_drawing()
     test_headings()
     test_missiles()
     test_missile_strip()

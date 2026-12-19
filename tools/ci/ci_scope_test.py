@@ -64,7 +64,7 @@ class Cases(unittest.TestCase):
         self.assertEqual(whole(run(['docs/SPELL_UPGRADES.md'])), {'server-tests', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor'})
         self.assertEqual(whole(run(['docs/HUNT_AUDIT.md'])), {'server-tests', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor'})
         self.assertEqual(run(['docs/ADMIN_APP.md'])['areas'], ['desktop'])
-        self.assertEqual(whole(run(['docs/SPRITE_STYLE.md'])), {'art'})
+        self.assertEqual(whole(run(['docs/SPRITE_STYLE.md'])), {'art', 'art-sprites'})
         self.assertEqual(run(['ROADMAP.md'])['areas'], ['news'])
         self.assertEqual(ran(run(['ROADMAP.md'])), {'checks'})
         # a docs file that is no markdown (images, vectors, brand art) is read by tools: everything
@@ -74,12 +74,12 @@ class Cases(unittest.TestCase):
     def test_server_lua(self):
         s = run(['server/data/scripts/chaos/arena_core.lua', 'server/tests/arena_test.lua'])
         self.assertFalse(s['full'])
-        self.assertEqual(whole(s), {'server-tests', 'art', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'})
-        self.assertEqual(ran(s), {'server-tests', 'art', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'})
+        self.assertEqual(whole(s), {'server-tests', 'art', 'art-sprites', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'})
+        self.assertEqual(ran(s), {'server-tests', 'art', 'art-sprites', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'})
         self.assertFalse(s['jobs']['native'])
 
     def test_server_tools_and_docs(self):
-        game = {'server-tests', 'art', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'}
+        game = {'server-tests', 'art', 'art-sprites', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'}
         self.assertEqual(whole(run(['server/tools/install_all.py', 'server/README.md', 'client/MANIFEST.md'])), game)
         self.assertEqual(whole(run(['server/deploy/chaos_update.sh'])), game)
         # chaos-ctl.sh is read by the desktop app check of the native job
@@ -102,11 +102,11 @@ class Cases(unittest.TestCase):
     def test_client_module(self):
         s = run(['client/overlay/modules/game_hotbar/hotbar.lua', 'client/overlay/modules/game_hotbar/hotbar.otui'])
         self.assertFalse(s['full'])
-        self.assertEqual(whole(s), {'server-tests', 'art', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'})
+        self.assertEqual(whole(s), {'server-tests', 'art', 'art-sprites', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'})
         self.assertFalse(s['jobs']['native'])
 
     def test_client_tools_and_engine(self):
-        self.assertEqual(whole(run(['client/tools/gen_aura_art.py'])), {'server-tests', 'art', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'})
+        self.assertEqual(whole(run(['client/tools/gen_aura_art.py'])), {'server-tests', 'art', 'art-sprites', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor', 'live-pair'})
         self.assertFull(run(['client/base-patches/0219-head-cape-shift.patch']))
         self.assertFull(run(['client/overlay/src/framework/rml/rmlinputlogic.cpp']))
         self.assertEqual(whole(run(['client/android/app/build.gradle'])), set())
@@ -138,7 +138,7 @@ class Cases(unittest.TestCase):
         w = run(['website/tests/chaos_seo_test.php'])
         self.assertEqual((w['areas'], whole(w), ran(w)), (['website'], set(), {'checks', 'art'}))
         self.assertEqual(whole(run(['website/overlay/plugins/chaos/legal_lib.php'])), {'server-tests'})
-        self.assertEqual(whole(run(['website/tools/gen_sprite_images.py'])), {'art', 'live-pair'})
+        self.assertEqual(whole(run(['website/tools/gen_sprite_images.py'])), {'art', 'art-sprites', 'live-pair'})
         self.assertEqual(whole(run(['unity/Client/Assets/Chaos/Core/Protocol.cs'])), set())
         self.assertEqual(whole(run(['mapeditor/tools/upstream.py'])), {'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor'})
 
