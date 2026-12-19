@@ -316,14 +316,14 @@
 #                               the dry run, every check (manifest, map scan, header names, instance grids, map tile and
 #                               house audits), nothing written, the server keeps running. --write: stops the server when it
 #                               runs, copies the world (backups in SERVER/world-backups/), sets config.lua mapName, turns off
-#                               the base global events that name base map positions (server/tools/patch_world_base_scripts.py
+#                               the base global events and raids that name base map positions (server/tools/patch_world_base_scripts.py
 #                               --off, and patch_base_spawns.py --registry-only, as install_all.py step worldscripts; also
 #                               when the world was installed already) and leaves the server stopped: run house-store-check
 #                               and the launch wipe first, then start. key=value lines first: world_install=dry-run|installed|
 #                               nothing|refused, world=, world_scripts=dry-run|off|failed (not after a refusal), server=
 #                               stopped|left-stopped (--write); then the tools' lines. Exit 1 on a refusal or a failed step
 #   world-revert [--write]      config.lua mapName back to the map before the world (the marker's previous_map); the world's
-#                               files stay; the base global events come back (patch_world_base_scripts.py --on). No flag:
+#                               files stay; the base global events and raids come back (patch_world_base_scripts.py --on). No flag:
 #                               the dry run. --write: stops the server when it runs, reverts, starts it again when it was
 #                               running. key=value lines first: world_revert=dry-run|reverted|refused, world_scripts=dry-run|
 #                               on|failed, server=started|start-failed|left-stopped (--write); then the tools' lines
@@ -4320,7 +4320,8 @@ PY
     wtool="$REPO/server/tools/install_world.py"
     [ -f "$wtool" ] || die "no $wtool (CHAOS_REPO): update the server's repo first (update-apply)"
     # O988: the base global events that name base map positions (yasir.lua, the spy holes, ...) go off on a generated world
-    # and come back on a revert, like install_all.py step worldscripts (install_world.py leaves globalevents.xml alone)
+    # and come back on a revert, like install_all.py step worldscripts (install_world.py leaves globalevents.xml alone); the
+    # base raids that spawn at base map positions too (raids.xml, O1059)
     wgev="$REPO/server/tools/patch_world_base_scripts.py"
     wreg="$REPO/server/tools/patch_base_spawns.py"
     for f in "$wgev" "$wreg"; do
@@ -4421,7 +4422,7 @@ PY
     [ "$wrc" -ne 0 ] || world_scripts
     if [ -n "$wown" ] && [ "$wown" != "0:0" ]; then
       chown "$wown" "$SERVER/config.lua" 2>/dev/null || true
-      find "$SERVER/data/world" "$SERVER/data/npc" "$SERVER/data/scripts/chaos_world" "$SERVER/data/globalevents" \
+      find "$SERVER/data/world" "$SERVER/data/npc" "$SERVER/data/scripts/chaos_world" "$SERVER/data/globalevents" "$SERVER/data/raids" \
         "$SERVER/data/monster" -newer "$wstamp" -user 0 -exec chown "$wown" {} + 2>/dev/null || true
     fi
     [ -z "$wmode" ] || chmod "$wmode" "$SERVER/config.lua" 2>/dev/null || true

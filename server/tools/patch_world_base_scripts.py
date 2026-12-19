@@ -6,26 +6,34 @@ usage: python3 -I patch_world_base_scripts.py DATA_DIR --off | --on [--dry-run]
 The live campaign world walk (O985, run 48904183289) logged base global events that read or change base map positions:
 worldchanges/yasir.lua:84 (a nil tile at a base town, on every start; it also removes the grounds of a base area) and the
 Wrath of the Emperor spy holes (spyHoles.lua:18, a nil tile every 5 s). On a generated world no base position exists.
+The base raids spawn at base map positions too: "[Error] Raids: Cant place monster Mad Mage" (edron/mad_mage.xml, O1059).
 
   --off  every <globalevent> of DATA_DIR/globalevents/globalevents.xml whose script names a base map position (a literal
          Position(3xxxx, ...) or x = 3xxxx, x 30000-34999, the base map's range) is commented out with the marker
-         <!-- chaosworldoff: <globalevent .../> -->; the server save, the raids, the boosted creatures and the other events
-         that name no position stay
+         <!-- chaosworldoff: <globalevent .../> -->; the server save, the boosted creatures and the other events that name
+         no position stay. Every <raid> of DATA_DIR/raids/raids.xml whose raid file names a base map position (x, fromx,
+         tox or centerx="3xxxx", or a raid script of DATA_DIR/raids/scripts/ with a position as above) gets the same
+         marker: <!-- chaosworldoff: <raid .../> -->; a raid that names no base position stays
   --on   every marked line is put back as it was (the base map is installed again)
 
 A second run changes nothing. Base data is never edited by hand: install_all.py step worldscripts runs --off while the map is
-a generated world (install_world.py's marker) and --on otherwise. Prints one line per event it turns off. Exit 0, 1 on a
-missing file, 2 on a usage error. Standard library only.
+a generated world (install_world.py's marker) and --on otherwise. Prints one line per event or raid it turns off. Line
+endings and the file's own comments are kept. Exit 0, 1 on a missing globalevents.xml (a missing raids.xml is skipped), 2
+on a usage error. Standard library only.
 """
 import os
 import re
 import sys
 
-MARK_RE = re.compile(r'<!-- chaosworldoff: (<globalevent\s[^>]*?/?>) -->')
+MARK_RE = re.compile(r'<!-- chaosworldoff: (<(?:globalevent|raid)\s[^>]*?/?>) -->')
 EVENT_RE = re.compile(r'<globalevent\s[^>]*?/?>')
+RAID_RE = re.compile(r'<raid\s[^>]*?/?>')
 COMMENT_RE = re.compile(r'<!--.*?-->', re.S)
 # a base map position in a script: the base map lies at x 30000-34999 (the generated worlds start at 40000)
 BASE_POS_RE = re.compile(r'Position\s*\(\s*3[0-4]\d{3}\b|\bx\s*=\s*3[0-4]\d{3}\b')
+# a base map position in a raid file: <singlespawn x=>, <areaspawn fromx= tox= | centerx=>
+RAID_POS_RE = re.compile(r'\s(?:x|fromx|tox|centerx)\s*=\s*"\s*3[0-4]\d{3}\s*"', re.I)
+RAID_SCRIPT_RE = re.compile(r'<script\s[^>]*?\sscript\s*=\s*"([^"]+)"', re.I)
 
 
 def read(path):
@@ -60,22 +68,53 @@ def names_base_map(script_dir, tag):
     return bool(BASE_POS_RE.search(read(path)))
 
 
-def turn_off(text, script_dir):
+def raid_names_base_map(raid_dir, tag):
+    """True when the raid's file (or a raid script it runs) names a base map position, outside XML comments"""
+    f = attr(tag, 'file')
+    if not f:
+        return False
+    path = os.path.join(raid_dir, f)
+    if not os.path.isfile(path):
+        return False
+    text = COMMENT_RE.sub('', read(path))
+    if RAID_POS_RE.search(text):
+        return True
+    for s in RAID_SCRIPT_RE.findall(text):
+        spath = os.path.join(raid_dir, 'scripts', s)
+        if os.path.isfile(spath) and BASE_POS_RE.search(read(spath)):
+            return True
+    return False
+
+
+def turn_off(text, script_dir, tag_re=EVENT_RE, test=names_base_map):
     """(text, [event names turned off]); comments of the file are left as they are"""
     spans = [m.span() for m in COMMENT_RE.finditer(text)]
     out, names, last = [], [], 0
-    for m in EVENT_RE.finditer(text):
+    for m in tag_re.finditer(text):
         if any(a <= m.start() < b for a, b in spans):
             continue
         tag = m.group(0)
-        if not names_base_map(script_dir, tag):
+        if not test(script_dir, tag):
             continue
         out.append(text[last:m.start()])
         out.append('<!-- chaosworldoff: %s -->' % tag)
         last = m.end()
-        names.append(attr(tag, 'name') or attr(tag, 'script'))
+        names.append(attr(tag, 'name') or attr(tag, 'script') or attr(tag, 'file'))
     out.append(text[last:])
     return ''.join(out), names
+
+
+def patch(path, off, dry, what, label, turn):
+    """one file: restore the marks, turn off again with --off; prints the summary line"""
+    text = read(path)
+    base = restore(text)
+    new, names = turn(base) if off else (base, [])
+    for n in names:
+        print('  off on the generated world: %s' % n)
+    state = 'unchanged' if new == text else ('would change' if dry else 'written')
+    if new != text and not dry:
+        write(path, new)
+    print('%s: %d base map %s(s) off (%s)' % (label, len(names), what, state))
 
 
 def main(argv):
@@ -85,22 +124,19 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     data = args[0]
+    off, dry = '--off' in flags, '--dry-run' in flags
     path = os.path.join(data, 'globalevents', 'globalevents.xml')
     if not os.path.isfile(path):
         print('%s: not found' % path)
         return 1
-    text = read(path)
-    base = restore(text)
-    if '--off' in flags:
-        new, names = turn_off(base, os.path.join(data, 'globalevents', 'scripts'))
+    scripts = os.path.join(data, 'globalevents', 'scripts')
+    patch(path, off, dry, 'event', 'globalevents.xml', lambda t: turn_off(t, scripts))
+    raid_dir = os.path.join(data, 'raids')
+    rpath = os.path.join(raid_dir, 'raids.xml')
+    if os.path.isfile(rpath):
+        patch(rpath, off, dry, 'raid', 'raids.xml', lambda t: turn_off(t, raid_dir, RAID_RE, raid_names_base_map))
     else:
-        new, names = base, []
-    for n in names:
-        print('  off on the generated world: %s' % n)
-    state = 'unchanged' if new == text else ('would change' if '--dry-run' in flags else 'written')
-    if new != text and '--dry-run' not in flags:
-        write(path, new)
-    print('globalevents.xml: %d base map event(s) off (%s)' % (len(names), state))
+        print('raids.xml: not found (skipped)')
     return 0
 
 

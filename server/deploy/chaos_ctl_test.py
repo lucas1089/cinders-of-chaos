@@ -5370,6 +5370,12 @@ def test_world():
         def kv(r):
             return dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line and ' ' not in line)
 
+        # O1059: patch_world_base_scripts.py also writes data/raids/raids.xml: its owner is put back with the other folders
+        with open(SCRIPT) as f:
+            wblock = f.read().split('world-status|world-install|world-revert)', 1)[1].split('\n    ;;\n', 1)[0]
+        check(re.search(r'find "\$SERVER/data/world"[^\n]*"\$SERVER/data/globalevents" "\$SERVER/data/raids"', wblock),
+              'world-install: the chown after the tools covers data/raids')
+
         # status: the tool's world / map and the folders of the worlds dir that hold a manifest
         r = run('world-status', extra={'STUB_IW_WORLD': 'w1'})
         k = kv(r)
