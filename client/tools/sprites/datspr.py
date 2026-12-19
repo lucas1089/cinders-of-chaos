@@ -271,6 +271,8 @@ class Spr:
             t, cnt = struct.unpack_from('<HH', m, p + q); q += 4
             px += t
             if cnt:
+                if px + cnt > 1024 or p + q + cnt * bpp > end:
+                    raise ValueError('sprite %d: a run past the tile or the record' % sid)
                 if bpp == 4:
                     flat[px * 4:(px + cnt) * 4] = src[q:q + cnt * 4]
                 else:
