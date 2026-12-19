@@ -497,14 +497,15 @@ do
 	eq(ChaosSpell.canAttack(a, b), false, "no-pvp: target outside")
 	eq(ChaosSpell.canAttack(b, a), false, "no-pvp: caster outside")
 	tiles[key(b.pos)] = floor
-	b.st[cfg.storage.flag], b.st[cfg.storage.mirror] = 0, 1
+	-- both inside the arena: the mirror needs the two sides in a PvP place (#763)
+	b.st[cfg.storage.flag], a.st[cfg.storage.mirror], b.st[cfg.storage.mirror] = 0, 1, 1
 	eq(ChaosSpell.canAttack(a, b), true, "no-pvp: mirrored arena on two PvP tiles")
 	ChaosArena = {foe = function() return false end}
 	eq(ChaosSpell.canAttack(a, b), false, "no-pvp: arena guard refuses")
 	ChaosArena.foe = function() return true end
 	eq(ChaosSpell.canAttack(a, b), true, "no-pvp: active arena foe")
 	tiles[key(a.pos)], tiles[key(b.pos)] = nil, nil
-	b.st[cfg.storage.mirror] = 0
+	a.st[cfg.storage.mirror], b.st[cfg.storage.mirror] = 0, 0
 	Game.getWorldType, ChaosArena = world, arena
 end
 b.st[cfg.storage.flag] = 0
