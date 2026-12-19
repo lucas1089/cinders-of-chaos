@@ -47711,6 +47711,28 @@ base server source of `windows-assets`; `player.cpp`, `creature.cpp`, `luascript
 rebuild with 0001-0101 (admin app: Painel > Recompilar engine > Recompilar, then Atualizar servidor; shell fallback
 `chaos_update.sh --engine`).
 
+## Fields under the pile (src-patch 0103) (engine `src-patches/0103-fields-under-the-pile.patch`, `tools/field_under_pile_patch_test.py`)
+
+**Discord bug 6 (pt-BR): "Itens no chão sob fields não podem ser clicados nem vistos".**
+
+- **Cause (read from the code).** The base engine's `Tile::addThing` puts every new down item at the top of the pile
+  (`items->insert(items->getBeginDownItem(), item)`), a magic field too. A fire, poison or energy field cast on a tile
+  with loot (a monster's field rune, a field spell) became the top item. The client draws the common items bottom
+  first, so the field was drawn over the loot. The top item is what a look (`STACKPOS_LOOK`), a use (the client's
+  `getTopUseThing`) and a move (`STACKPOS_MOVE`, `getTopDownItem`) take, so every click took the field. The loot could
+  not be opened or picked up until the field was gone. No item flag or overlay of ours did it: our spells create no
+  field, the loot explosion never lands on a field tile, the ground labels and field timers take no input.
+- **Fix.** A magic field that is not `blockSolid` goes to the bottom of the down items (`getEndDownItem`). The pile stays
+  drawn over it and every click finds the items. Magic walls and wild growth (solid) stay on top. An item dropped later
+  still goes on top. The field it replaces, the tile flags, the step-in damage (`getFieldItem` reads every down item) and
+  the stack position the client gets are unchanged. The client puts an item at the stack position the server sends,
+  so no client patch is needed. A field on an empty tile is still the top item: a look still names it.
+- **Install.** Engine rebuild with patches 0001-0103 (admin app: Painel > Recompilar engine > Recompilar, then
+  Atualizar servidor; shell: `chaos_update.sh --engine`). No step, no config. Checked: the patch applies with
+  `patch -p1 --fuzz=0` to the base `src/tile.cpp` with the tile.cpp hunks of 0005 and 0009. Not built or run on a live
+  server. Guard test: `tools/field_under_pile_patch_test.py` (patch text, a model of the pile with the insert rule read
+  from the code before and after, an apply with `--fuzz=0`, `SRC_TREE=DIR` for a real tree).
+
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 
 A hunt event (pt-BR "Rito das Cinzas"; design in pt-BR: `docs/RITO_DAS_CINZAS.md`). **Off**: `ashrite_config.lua`
