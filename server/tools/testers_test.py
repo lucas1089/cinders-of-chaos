@@ -969,18 +969,34 @@ q2.helper_says = _says_q2
 sleeps = []
 
 
+class _Clock:
+    """testers.py's time module with a monotonic clock the naps below move on at once: wait_until waits on
+    time.monotonic, and with real time the no-op naps spun ~9 s of waits"""
+    ahead = 0.0
+
+    def __getattr__(self, name):
+        return getattr(T_time, name)
+
+    def monotonic(self):
+        return T_time.monotonic() + self.ahead
+
+
+T_time, _clock = T.time, _Clock()
+
+
 async def _nap(t):
+    _clock.ahead += t
     sleeps.append(t)
     if len(sleeps) == 2:  # the window arrives after "trade"
         q2.shop = [{'id': 7618, 'sub': 0, 'name': 'health potion', 'buy': 45, 'sell': 0},
                    {'id': 2553, 'sub': 0, 'name': 'pick', 'buy': 0, 'sell': 10}]
-T_sleep, T.asyncio.sleep = T.asyncio.sleep, _nap
+T_sleep, T.asyncio.sleep, T.time = T.asyncio.sleep, _nap, _clock
 try:
     random_state = T.random.getstate()
     T.random.seed(1)
     eq(asyncio.run(q2.do_shop({})), True, 'a shop visit with a trade window')
 finally:
-    T.asyncio.sleep = T_sleep
+    T.asyncio.sleep, T.time = T_sleep, T_time
 sent_ = q2.conn.sent
 eq(sent_[0], b'\x96\x01' + LT.string('hi'), 'hi: a plain say')
 eq(sent_[1], b'\x96\x0c' + LT.string('trade'), 'trade: in the NPC channel (TALKTYPE_PRIVATE_PN)')
@@ -1001,15 +1017,16 @@ naps = []
 
 
 async def _nap3(t):
+    _clock.ahead += t
     naps.append(t)
     if len(naps) == 2:
         q2b.shop = T.parse_shop(b'\x7a' + LT.string('Loot Buyer') + struct.pack('<H', 1) + struct.pack('<HB', 3000, 0)
                                 + LT.string('rope') + struct.pack('<III', 100, 0xFFFFFFFF, 8), 'Loot Buyer')
-T.asyncio.sleep = _nap3
+T.asyncio.sleep, T.time = _nap3, _clock
 try:
     asyncio.run(q2b.do_shop({}))
 finally:
-    T.asyncio.sleep = T_sleep
+    T.asyncio.sleep, T.time = T_sleep, T_time
 eq([m for m in q2b.conn.sent if m[:1] == b'\x7a'], [], 'no purchase of an item with no buy price')
 eq(q2b.results.d['failures'], {T.SHOP_UNSET: 1}, 'the unpatched window is one failure')
 # the Loot Buyer without anything to buy: his answer is the right one
@@ -1024,12 +1041,13 @@ q3.helper_says = _says_q3
 
 
 async def _nap2(t):
+    _clock.ahead += t
     q3.nothing_to_sell = True
-T.asyncio.sleep = _nap2
+T.asyncio.sleep, T.time = _nap2, _clock
 try:
     eq(asyncio.run(q3.do_shop({})), True, 'the Loot Buyer has nothing to buy of a tester: fine')
 finally:
-    T.asyncio.sleep = T_sleep
+    T.asyncio.sleep, T.time = T_sleep, T_time
 eq(q3.results.d['failures'], {T.SHOP_NOTHING: 1}, 'counted under its own (expected) key')
 ok(T.SHOP_NOTHING in TC.EXPECTED, 'and it is expected in play')
 

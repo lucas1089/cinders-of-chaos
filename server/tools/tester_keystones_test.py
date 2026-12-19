@@ -568,9 +568,23 @@ srv.mastery_effects[665] = MEFF
 async def play():
     b = T.TesterBot(1, dict(entry), Args(), 1, res, {'rotation': [], 'heal': None})
     b.conn, b.alive = Conn(), True
-    real_sleep = asyncio.sleep
+    real_sleep, real_time = asyncio.sleep, T.time
+
+    class Clock:
+        """testers.py's time module with a monotonic clock a sleep moves on at once: helper_says waits on
+        time.monotonic for an answer that never comes here, and with real time those waits spun ~60 s"""
+        ahead = 0.0
+
+        def __getattr__(self, name):
+            return getattr(real_time, name)
+
+        def monotonic(self):
+            return real_time.monotonic() + self.ahead
+
+    clock = Clock()
 
     async def fast(sec, *a, **k):
+        clock.ahead += max(0.0, sec)
         await real_sleep(0)
 
     class Io(T.KeyIO):
@@ -585,11 +599,11 @@ async def play():
             return True
 
     orig_io, orig_sleep = T.KeyIO, T.asyncio.sleep
-    T.KeyIO, T.asyncio.sleep = Io, fast
+    T.KeyIO, T.asyncio.sleep, T.time = Io, fast, clock
     try:
         return await b.do_keytest({'stop': False})
     finally:
-        T.KeyIO, T.asyncio.sleep = orig_io, orig_sleep
+        T.KeyIO, T.asyncio.sleep, T.time = orig_io, orig_sleep, real_time
 
 
 eq(asyncio.run(play()), True, 'do_keytest: no node failed')
