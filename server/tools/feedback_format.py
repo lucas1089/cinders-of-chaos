@@ -12,7 +12,9 @@ and prints one block per report, newest first as given:
 
 No account id, IP or e-mail is ever read from the database or printed. Every text is stripped of control and format
 characters (also the bidi controls) and capped. The same format is parsed by the admin app (FeedbackInfo.java).
-usage: feedback_format.py [--names]    (python3 -I)
+With --extra FILE the blocks of FILE (feedback_discord.py list: the Discord bot's bugs) are printed after these and
+counted in the footer.
+usage: feedback_format.py [--names] [--extra FILE]    (python3 -I)
 """
 import re
 import sys
@@ -74,6 +76,26 @@ def block(f, names):
     return out
 
 
+def extra_blocks(path):
+    """the blocks of an extra file: a head line '#N | ...' and its indented lines, the rest dropped"""
+    try:
+        with open(path, 'rb') as f:
+            text = f.read(1 << 20).decode('utf-8', 'replace')
+    except OSError:
+        return []
+    out, cur = [], None
+    for line in text.split('\n'):
+        line = line.rstrip('\r')
+        if re.match(r'#\d{1,9} \| ', line):
+            cur = [clean(line, 200)]
+            out.append(cur)
+        elif cur is not None and line.startswith('  '):
+            cur.append('  ' + clean(line, TEXT_MAX + 20))
+        else:
+            cur = None
+    return out
+
+
 def main(argv):
     names = '--names' in argv
     data = sys.stdin.buffer.read().decode('utf-8', 'replace')
@@ -82,6 +104,8 @@ def main(argv):
         if not line.strip():
             continue
         blocks.append(block(line.split('\t'), names))
+    if '--extra' in argv and argv.index('--extra') + 1 < len(argv):
+        blocks.extend(extra_blocks(argv[argv.index('--extra') + 1]))
     if not blocks:
         print('No bug reports or suggestions.')
         return 0

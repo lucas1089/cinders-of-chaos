@@ -33202,6 +33202,16 @@ sent as the text); client base patch 0040 sends the category, the text and, for 
   format characters and caps the text; `feedback-close` takes a digits-only id and sends the note as a hex literal built
   from sanitised text (no quote or backslash can reach the SQL). Tests: `server/deploy/chaos_ctl_test.py`
   (`test_feedback`), `android/app/src/test/java/com/cindersofchaos/admin/FeedbackInfoTest.java`.
+- **Discord bugs in the same list:** the Discord bot keeps the bugs players report there in its own store
+  (`DATA/bugs.sqlite3`, table `bugs`), not in `chaos_reports`, so the app card showed none of them. `feedback` also runs
+  `server/tools/feedback_discord.py list` on that store (as the bot's user, the script on stdin, read-only, so the WAL
+  files keep their owner) and `feedback_format.py --extra` prints its blocks after the in-game reports, counted in the
+  footer. A Discord bug is `#900000000 + bot id`, category `discord`, `pos 0,0,0`, with `Discord #N <gravidade> <n>
+  relatos` as the last head field. `--days` reads its created or updated time, `--all` adds the fixed, not-a-bug and
+  duplicate ones, a `--category` filter leaves them out. No Discord author id, message id or link is read.
+  `feedback-close ID` above 900000000 marks that bug `corrigido` in the bot's store (note, `fixed_at`, only from an
+  open status) and leaves `chaos_reports` alone. The installed app parses the blocks as they are (label "Outro"); the
+  next APK labels them "Discord". Covered by `test_feedback` and `FeedbackInfoTest`.
 - **Tests:** `tests/bugreport_test.lua` (validation, categories, the cap, positions, limits, staff lines, webhook,
   `RP.onReportBug` with a normal account against a mocked engine, `/reports list bugs`, the patch tool on the stock
   function and the patched function's dispatch); `website/tests/chaos_reports_page_test.php` (the bug filter).

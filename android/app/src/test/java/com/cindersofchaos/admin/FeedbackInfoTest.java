@@ -59,6 +59,12 @@ public final class FeedbackInfoTest {
         String copy = FeedbackInfo.copyAll(l);
         expect(copy.startsWith("Relatos de bugs e sugestões") && copy.contains("#12 | 2026-10-27") && copy.contains("(3,"), "copy text");
         expect(FeedbackInfo.categoryLabel("suggestion").equals("Sugestão") && FeedbackInfo.categoryLabel("zzz").equals("Outro"), "labels");
+        // a Discord bug of the bot's store (server/tools/feedback_discord.py): the same block, id 900000000 + the bot's id
+        List<FeedbackInfo.Item> d = FeedbackInfo.parse("#900000003 | 2026-12-19 14:03 UTC | discord | open | pos 0,0,0"
+                + " | Discord #3 Médio 2 relatos\n  Filtro do autoloot ignora raridade: coleta todos os itens\n-- 1 report\n");
+        expect(d.size() == 1 && d.get(0).id == 900000003 && d.get(0).category.equals("discord")
+                && d.get(0).who.equals("Discord #3 Médio 2 relatos") && FeedbackInfo.categoryLabel("discord").equals("Discord")
+                && FeedbackInfo.closeArgs(d.get(0).id, "").equals("feedback-close 900000003"), "a Discord bug block");
         System.out.println("FeedbackInfoTest: " + count + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }

@@ -2294,7 +2294,8 @@ def test_feedback():
         repo = os.path.join(tmp, 'repo')
         os.makedirs(stub)
         os.makedirs(os.path.join(repo, 'server', 'tools'))
-        shutil.copy(os.path.join(repo_root, 'server', 'tools', 'feedback_format.py'), os.path.join(repo, 'server', 'tools'))
+        for tool in ('feedback_format.py', 'feedback_discord.py'):
+            shutil.copy(os.path.join(repo_root, 'server', 'tools', tool), os.path.join(repo, 'server', 'tools'))
         for name, body in (('systemctl', SYSTEMCTL), ('mysql', FEEDBACK_MYSQL)):
             p = os.path.join(stub, name)
             with open(p, 'w') as f:
@@ -2311,7 +2312,8 @@ def test_feedback():
         env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
                    CHAOS_SERVER_DIR=os.path.join(tmp, 'server'), CHAOS_ENV=env_file, CHAOS_REPO=repo,
                    CHAOS_MYSQL='mysql', CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
-                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'))
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
+                   CHAOS_BOT_DATA=os.path.join(tmp, 'bot'), CHAOS_BOT_USER='chaos-no-such-user')
         for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'CHAOS_DB_SOCKET', 'STUB_FB_FAIL', 'STUB_FB_ROWS'):
             env.pop(k, None)
 
@@ -2390,6 +2392,56 @@ def test_feedback():
             r = run('feedback-close', *bad)
             check(r.returncode != 0, 'feedback-close refuses %r' % (bad,))
         check(calls() == '', 'feedback-close: a refused call never reaches the database')
+
+        # the Discord bot's bugs (its own store, feedback_discord.py) join the list and close in that store
+        import sqlite3
+        sys.path.insert(0, os.path.join(HERE, 'discord_bot'))
+        import bot_core
+        now = int(time.time())
+        store = bot_core.Store(os.path.join(tmp, 'bot', 'bugs.sqlite3'), clock=lambda: now)
+        for title, sev, status, count, age in (('Filtro do autoloot ignora raridade', 'medio', 'aberto', 2, 3600),
+                                               ('Janela do inventario fecha', 'baixo', 'confirmado', 1, 7200),
+                                               ('Ja corrigido', 'alto', 'corrigido', 1, 3600),
+                                               ('Velho demais', 'alto', 'aberto', 1, 40 * 86400)):
+            store.db.execute('INSERT INTO bugs(title, summary, severity, status, report_count, created_at, updated_at) '
+                             'VALUES(?, ?, ?, ?, ?, ?, ?)', (title, 'resumo \x07\u202e dele', sev, status, count,
+                                                             now - age, now - age))
+        store.db.execute("INSERT INTO reports(bug_id, message_id, author_id, url, created_at) "
+                         "VALUES(1, 555, 424242, 'https://discord.example/x', 0)")
+        store.db.commit()
+        store.close()
+        with open(os.path.join(stub, 'feedback.tsv'), 'w') as f:
+            f.write('\t'.join(rows[0]) + '\n')
+        reset()
+        if os.path.exists(os.path.join(stub, 'stdin')):
+            os.unlink(os.path.join(stub, 'stdin'))
+        r = run('feedback')
+        lines = r.stdout.splitlines()
+        check(r.returncode == 0 and lines[0].startswith('#12 | '), 'feedback: in-game reports first: ' + r.stdout + r.stderr)
+        heads = [l for l in lines if l.startswith('#9000')]
+        check(len(heads) == 2 and heads[0].startswith('#900000001 | ') and ' | discord | open | pos 0,0,0 | Discord #1 Médio 2 relatos'
+              in heads[0] and heads[1].startswith('#900000002 | '), 'feedback: the open Discord bugs: ' + r.stdout)
+        check('  Filtro do autoloot ignora raridade: resumo dele' in r.stdout, 'feedback: Discord text cleaned: ' + r.stdout)
+        check('Ja corrigido' not in r.stdout and 'Velho demais' not in r.stdout, 'feedback: closed and old Discord bugs left out')
+        check('424242' not in r.stdout and 'discord.example' not in r.stdout and '555' not in r.stdout,
+              'feedback: no Discord author, message or link')
+        check(r.stdout.rstrip().endswith('-- 3 reports'), 'feedback: the footer counts both: ' + r.stdout)
+        r = run('feedback', '--all')
+        check('#900000003 | ' in r.stdout and 'closed: Corrigido' in r.stdout, 'feedback --all: closed Discord bugs: ' + r.stdout)
+        check('#9000' not in run('feedback', '--category', 'map').stdout, 'feedback --category: no Discord bugs')
+        r = run('feedback-close', '900000001', 'arrumado no patch')
+        check(r.returncode == 0 and r.stdout.strip() == 'closed #900000001 (Discord #1)', 'feedback-close Discord: ' + r.stdout + r.stderr)
+        db = sqlite3.connect(os.path.join(tmp, 'bot', 'bugs.sqlite3'))
+        st, note, fixed = db.execute('SELECT status, note, fixed_at FROM bugs WHERE id = 1').fetchone()
+        db.close()
+        check(st == 'corrigido' and note == 'arrumado no patch' and fixed, 'feedback-close Discord: marked Corrigido: %r' % ((st, note, fixed),))
+        check('UPDATE chaos_reports' not in calls(), 'feedback-close Discord: chaos_reports untouched')
+        r = run('feedback-close', '900000001')
+        check(r.returncode != 0 and 'feedback-not-found' in r.stderr, 'feedback-close Discord: closed twice is an error')
+        r = run('feedback-close', '900000099')
+        check(r.returncode != 0 and 'feedback-not-found' in r.stderr, 'feedback-close Discord: unknown id is an error')
+        check('#900000002 | ' in run('feedback').stdout and '#900000001 | ' not in run('feedback').stdout,
+              'feedback: a closed Discord bug leaves the open list')
 
 
 def test_metrics():
