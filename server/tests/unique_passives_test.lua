@@ -637,7 +637,11 @@ do
 		o.getMagicLevel = function() return 50 end
 		o.getPosition = function() return {x = 1, y = 1, z = 7, sendMagicEffect = function() end} end
 		o.addHealth = function(s, a, b)
-			s.health = math.max(0, s.health - (b or 0))
+			assert(a == "physical" or a == "healing", "addHealth takes a string damage type: " .. tostring(a))
+			if a == "physical" then
+				assert(b < 0, "physical damage must be negative")
+			end
+			s.health = math.max(0, math.min(s.maxHealth or 10000, s.health + (b or 0)))
 		end
 		o.addMana = function(s, n) s.mana = (s.mana or 0) + n end
 		o.getVocation = function() return {getId = function() return 1 end} end

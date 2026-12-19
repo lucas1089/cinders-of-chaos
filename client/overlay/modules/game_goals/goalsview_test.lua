@@ -332,5 +332,15 @@ for _, m in pairs(V.MQ_MARKS) do
   if f then f:close() end
 end
 
+-- audit regression: goals.lua resets skipArmed via resetSkip() in onGameEnd and terminate
+do
+  local fh = assert(io.open(dir .. 'goals.lua', 'r'))
+  local src = fh:read('*a'); fh:close()
+  local ge = src:match('local function onGameEnd%(%)(.-)\nend') or ''
+  local tm = src:match('function terminate%(%)(.-)\nend') or ''
+  eq(ge:find('resetSkip()', 1, true) ~= nil, true, 'onGameEnd calls resetSkip()')
+  eq(tm:find('resetSkip()', 1, true) ~= nil, true, 'terminate calls resetSkip()')
+end
+
 if fails > 0 then print('goalsview_test: ' .. fails .. ' failure(s)'); os.exit(1) end
 print('goalsview_test: ' .. checks .. ' checks OK')

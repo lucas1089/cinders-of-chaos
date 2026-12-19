@@ -305,8 +305,10 @@ def gift_kept_sql(payments):
     c = '(o.`coins` + o.`bonus` + o.`first_bonus`)'
     rev = reversed_coins_sql()
     kept = 'CASE WHEN {rev} >= {c} THEN 0 ELSE {c} - ({rev}) END'.format(rev=rev, c=c)
-    value = ("CASE WHEN p.`order_id` IS NULL OR o.`id` IS NULL OR p.`reversal` = '' OR {c} <= 0 THEN {n} "
-             "ELSE CAST((({n}) * ({k}) - (({n}) * ({k})) % {c}) / {c} AS SIGNED) END").format(c=c, n=n, k=kept)
+    share = "CAST(((g.`amount`) * ({k}) - ((g.`amount`) * ({k})) % {c}) / {c} AS SIGNED)".format(c=c, k=kept)
+    rem = 'CASE WHEN ({n}) < 0 THEN 0 ELSE ({n}) END'.format(n=n)
+    value = ("CASE WHEN p.`order_id` IS NULL OR o.`id` IS NULL OR p.`reversal` = '' OR {c} <= 0 THEN {rem} "
+             "WHEN {rem} < {s} THEN {rem} ELSE {s} END").format(c=c, rem=rem, s=share)
     return value, (frm + ' LEFT JOIN `chaos_coin_payments` p ON p.`order_id` = g.`order_id` '
                    'LEFT JOIN `chaos_coin_orders` o ON o.`id` = g.`order_id` WHERE g.`order_id` > 0')
 

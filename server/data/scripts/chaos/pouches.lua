@@ -977,17 +977,20 @@ end
 
 -- a bought pouch goes into the purse (store_delivery.lua: purse, else depot inbox, else backpack); it collects in the
 -- purse and in the backpack (PO.carried), not in the depot inbox
-function PO.storeGive(player, kind, why)
+function PO.storeGive(player, kind, why, receipt)
 	local k = cfg().kinds[kind]
 	local item = PO.create(player, kind)
 	if not item then
 		return "Something went wrong. Your coins were refunded."
 	end
 	local D = ChaosStoreDelivery or dofile("data/scripts/chaos/store_delivery.lua")
-	local where = D.place(player, item)
+	local where, reason = D.place(player, item)
 	if not where then
 		pcall(function() item:remove() end)
 		return "Something went wrong. Your coins were refunded."
+	end
+	if receipt and D.record then
+		D.record(receipt, item, where, reason)
 	end
 	if where == "inbox" then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player,

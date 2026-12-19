@@ -472,5 +472,34 @@ do
   eq(t:isVisible(), false, 'isVisible is the engine answer')
 end
 
+-- audit regression: UIWindow.onVisibilityChange as a signal table survives terminate() + init() + show()/hide()
+do
+  local seen = 0
+  local listener = function() seen = seen + 1 end
+  UIWindow.onVisibilityChange = { listener }
+  init()
+  local w = newWindow()
+  w:show()
+  w:hide()
+  eq(seen >= 2, true, 'signal table listener called on show/hide through uifade')
+  terminate()
+  eq(type(UIWindow.onVisibilityChange), 'table', 'original signal table restored after terminate')
+  eq(#UIWindow.onVisibilityChange, 1, 'original single listener restored after terminate')
+  eq(UIWindow.onVisibilityChange[1], listener, 'exact listener preserved after terminate')
+  local w2 = newWindow()
+  w2:show()
+  w2:hide()
+  eq(seen >= 4, true, 'listener still runs after terminate')
+  -- now test multi-entry table with init() -> terminate() -> init()
+  UIWindow.onVisibilityChange = { listener, function() end }
+  init()
+  terminate()
+  init()
+  local w3 = newWindow()
+  w3:show()
+  w3:hide()
+  terminate()
+end
+
 if fails > 0 then print(fails .. ' of ' .. checks .. ' checks failed'); os.exit(1) end
 print('uifade_widget_test: ' .. checks .. ' checks passed')

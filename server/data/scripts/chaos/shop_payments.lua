@@ -331,85 +331,102 @@ function Pay.processReversals()
 		{"account_id", "n"}, {"pack_key", "s"}, {"coins", "n"}, {"bonus", "n"}, {"first_bonus", "n"}, {"created", "n"}})
 	for _, r in ipairs(rows) do
 		local credited = r.coins + r.bonus + r.first_bonus
-		db.query("START TRANSACTION")
-		local cur = Pay.lockReversal(r.order_id)
-		if not cur then
-			db.query("COMMIT") -- handled meanwhile
+		if not db.query("START TRANSACTION") then
+			log(string.format("order %d: could not start reversal transaction", r.order_id))
 		else
-			r.reversal_cents = cur.reversal_cents
-			local bal = Chaos.select("SELECT `coins` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. r.account_id .. " FOR UPDATE", {{"coins", "n"}})[1]
-			-- a second, larger refund: only what the earlier round did not take back (reversal_coins)
-			local share = P.reversalRemaining(credited, r.amount_cents, r.reversal_cents, cur.reversal_coins, PC.removeCoinsOnReversal)
-			local take = math.min(share, math.max(0, bal and bal.coins or 0))
-			if take > 0 then
-				db.query(CB.reversalSql(T_COINS, r.account_id, take)) -- bought first, then earned (O919)
-			end
-			-- what the donor's balance could not cover was gifted on: taken back from the receivers (newest gift first)
-			local clawed, unpaid, receivers = 0, 0, {}
-			if share > take then
-				local gifts = Chaos.select("SELECT g.`id`, g.`to_account`, g.`amount`, g.`clawed`, COALESCE(c.`coins`, 0) AS `balance` FROM `" ..
-					T_COIN_GIFTS .. "` g LEFT JOIN `" .. T_COINS .. "` c ON c.`account_id` = g.`to_account` WHERE g.`from_account` = " ..
-					r.account_id .. " AND g.`order_id` >= " .. r.order_id .. " AND g.`clawed` < g.`amount` ORDER BY g.`id` DESC FOR UPDATE",
-					{{"id", "n"}, {"to_account", "n"}, {"amount", "n"}, {"clawed", "n"}, {"balance", "n"}})
-				local plan
-				plan, unpaid = K.clawbackPlan(share - take, gifts)
-				for _, c in ipairs(plan) do
-					db.query(CB.reversalSql(T_COINS, c.account, c.take)) -- the gift carried the sender's buckets: bought first (O919)
-					db.query("UPDATE `" .. T_COIN_GIFTS .. "` SET `clawed` = `clawed` + " .. c.take .. " WHERE `id` = " .. c.id)
-					clawed = clawed + c.take
-					receivers[c.account] = (receivers[c.account] or 0) + c.take
+			local cur = Pay.lockReversal(r.order_id)
+			if not cur then
+				db.query("COMMIT") -- handled meanwhile
+			else
+				r.reversal_cents = cur.reversal_cents
+				local bal = Chaos.select("SELECT `coins` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. r.account_id .. " FOR UPDATE", {{"coins", "n"}})[1]
+				-- a second, larger refund: only what the earlier round did not take back (reversal_coins)
+				local share = P.reversalRemaining(credited, r.amount_cents, r.reversal_cents, cur.reversal_coins, PC.removeCoinsOnReversal)
+				local take = math.min(share, math.max(0, bal and bal.coins or 0))
+				local okTxn = true
+				if take > 0 then
+					okTxn = db.query(CB.reversalSql(T_COINS, r.account_id, take)) == true -- bought first, then earned (O919)
 				end
-			end
-			-- the creator share this donation paid (creator_codes.lua, after its hold): taken back too, once, as far as the
-			-- creator's balance holds it (a chargeback can come months after the hold; the share must not outlive it)
-			local creatorTaken, creatorAcc = 0, nil
-			local use = Chaos.select("SELECT `creator_account_id`, `share` FROM `chaos_creator_uses` WHERE `order_id` = " .. r.order_id ..
-				" AND `state` = 'paid' FOR UPDATE", {{"creator_account_id", "n"}, {"share", "n"}})[1]
-			if use and use.share > 0 then
-				creatorAcc = use.creator_account_id
-				local cb = Chaos.select("SELECT `coins` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. creatorAcc .. " FOR UPDATE", {{"coins", "n"}})[1]
-				creatorTaken = math.min(use.share, math.max(0, cb and cb.coins or 0))
-				if creatorTaken > 0 then
-					-- the share was credited as earned: taken back earned first, like a spend (O919)
-					db.query(CB.spendSql(T_COINS, creatorAcc, creatorTaken))
+				-- what the donor's balance could not cover was gifted on: taken back from the receivers (newest gift first)
+				local clawed, unpaid, receivers = 0, 0, {}
+				if okTxn and share > take then
+					local gifts = Chaos.select("SELECT g.`id`, g.`to_account`, g.`amount`, g.`clawed`, COALESCE(c.`coins`, 0) AS `balance` FROM `" ..
+						T_COIN_GIFTS .. "` g LEFT JOIN `" .. T_COINS .. "` c ON c.`account_id` = g.`to_account` WHERE g.`from_account` = " ..
+						r.account_id .. " AND g.`order_id` >= " .. r.order_id .. " AND g.`clawed` < g.`amount` ORDER BY g.`id` DESC FOR UPDATE",
+						{{"id", "n"}, {"to_account", "n"}, {"amount", "n"}, {"clawed", "n"}, {"balance", "n"}})
+					local plan
+					plan, unpaid = K.clawbackPlan(share - take, gifts)
+					for _, c in ipairs(plan) do
+						if not db.query(CB.reversalSql(T_COINS, c.account, c.take)) or -- the gift carried the sender's buckets: bought first (O919)
+							not db.query("UPDATE `" .. T_COIN_GIFTS .. "` SET `clawed` = `clawed` + " .. c.take .. " WHERE `id` = " .. c.id) then
+							okTxn = false
+							break
+						end
+						clawed = clawed + c.take
+						receivers[c.account] = (receivers[c.account] or 0) + c.take
+					end
 				end
-				db.query("UPDATE `chaos_creator_uses` SET `state` = 'reversed', `reason` = 'reversed', `settled_at` = " .. now() ..
-					" WHERE `order_id` = " .. r.order_id .. " AND `state` = 'paid'")
-			end
-			db.query("UPDATE `" .. T_PAY .. "` SET `reversal_done` = 1, `reversal_coins` = " .. (cur.reversal_coins + take + clawed) .. ", `updated` = " .. now() ..
-				" WHERE `order_id` = " .. r.order_id .. " AND `reversal_done` = 0")
-			db.query("COMMIT")
-			log(string.format("order %d (%s, %s): %s of %s, %d of %d coins taken back (account %d)", r.order_id, r.pack_key, r.method,
-				r.reversal, P.money(r.reversal_cents > 0 and r.reversal_cents or r.amount_cents, r.currency), take, credited, r.account_id))
-			if clawed > 0 or unpaid > 0 then
-				log(string.format("order %d: %d coins taken back from gift receivers, %d gifted coins could not be recovered (staff: see %s)",
-					r.order_id, clawed, unpaid, T_COIN_GIFTS))
-			end
-			-- the Founder Pack bought with coins this donation paid for, when they are spent (founder.lua): taken back too, logged.
-			-- `unpaid` = the coins neither the balance nor the receivers of gifts could give back
-			if unpaid > 0 and ChaosFounder and ChaosFounder.onReversal then
-				local okF, lines = pcall(ChaosFounder.onReversal, r.account_id, {id = r.order_id, created = r.created}, unpaid)
-				for _, line in ipairs(okF and lines or {}) do
-					log(string.format("order %d: %s", r.order_id, line))
+				-- the creator share this donation paid (creator_codes.lua, after its hold): taken back too, once, as far as the
+				-- creator's balance holds it (a chargeback can come months after the hold; the share must not outlive it)
+				local creatorTaken, creatorAcc, creatorShare = 0, nil, 0
+				if okTxn then
+					local use = Chaos.select("SELECT `creator_account_id`, `share` FROM `chaos_creator_uses` WHERE `order_id` = " .. r.order_id ..
+						" AND `state` = 'paid' FOR UPDATE", {{"creator_account_id", "n"}, {"share", "n"}})[1]
+					if use and use.share > 0 then
+						creatorAcc, creatorShare = use.creator_account_id, use.share
+						local cb = Chaos.select("SELECT `coins` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. creatorAcc .. " FOR UPDATE", {{"coins", "n"}})[1]
+						creatorTaken = math.min(creatorShare, math.max(0, cb and cb.coins or 0))
+						if creatorTaken > 0 then
+							-- the share was credited as earned: taken back earned first, like a spend (O919)
+							okTxn = db.query(CB.spendSql(T_COINS, creatorAcc, creatorTaken)) == true
+						end
+						if okTxn then
+							okTxn = db.query("UPDATE `chaos_creator_uses` SET `state` = 'reversed', `reason` = 'reversed', `settled_at` = " .. now() ..
+								" WHERE `order_id` = " .. r.order_id .. " AND `state` = 'paid'") == true
+						end
+					end
 				end
-				if not okF then
-					log(string.format("order %d: the Founder Pack check failed: %s", r.order_id, tostring(lines)))
+				if okTxn then
+					okTxn = db.query("UPDATE `" .. T_PAY .. "` SET `reversal_done` = 1, `reversal_coins` = " .. (cur.reversal_coins + take + clawed) .. ", `updated` = " .. now() ..
+						" WHERE `order_id` = " .. r.order_id .. " AND `reversal_done` = 0") == true
 				end
-			end
-			if creatorAcc then
-				log(string.format("order %d: creator share reversed, %d of %d coins taken back from account %d", r.order_id, creatorTaken,
-					use.share, creatorAcc))
-			end
-			for _, p in ipairs(Game.getPlayers()) do
-				local got = receivers[p:getAccountId()]
-				if got then
-					p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "%d gifted Chaos Coins were taken back: the donation that paid for them was refunded or charged back.", got))
-				end
-			end
-			for _, p in ipairs(Game.getPlayers()) do
-				if p:getAccountId() == r.account_id then
-					send(p, "pay_reversal", {id = r.order_id, coins = take,
-						text = Chaos.t(p, "Donation #%d was refunded or charged back: %d Chaos Coins were taken back.", r.order_id, take)}, true)
+				if not okTxn or not db.query("COMMIT") then
+					db.query("ROLLBACK")
+					log(string.format("order %d: reversal transaction failed and was rolled back; will retry", r.order_id))
+				else
+					log(string.format("order %d (%s, %s): %s of %s, %d of %d coins taken back (account %d)", r.order_id, r.pack_key, r.method,
+						r.reversal, P.money(r.reversal_cents > 0 and r.reversal_cents or r.amount_cents, r.currency), take, credited, r.account_id))
+					if clawed > 0 or unpaid > 0 then
+						log(string.format("order %d: %d coins taken back from gift receivers, %d gifted coins could not be recovered (staff: see %s)",
+							r.order_id, clawed, unpaid, T_COIN_GIFTS))
+					end
+					-- the Founder Pack bought with coins this donation paid for, when they are spent (founder.lua): taken back too, logged.
+					-- `unpaid` = the coins neither the balance nor the receivers of gifts could give back
+					if unpaid > 0 and ChaosFounder and ChaosFounder.onReversal then
+						local okF, lines = pcall(ChaosFounder.onReversal, r.account_id, {id = r.order_id, created = r.created}, unpaid)
+						for _, line in ipairs(okF and lines or {}) do
+							log(string.format("order %d: %s", r.order_id, line))
+						end
+						if not okF then
+							log(string.format("order %d: the Founder Pack check failed: %s", r.order_id, tostring(lines)))
+						end
+					end
+					if creatorAcc then
+						log(string.format("order %d: creator share reversed, %d of %d coins taken back from account %d", r.order_id, creatorTaken,
+							creatorShare, creatorAcc))
+					end
+					for _, p in ipairs(Game.getPlayers()) do
+						local got = receivers[p:getAccountId()]
+						if got then
+							p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "%d gifted Chaos Coins were taken back: the donation that paid for them was refunded or charged back.", got))
+						end
+					end
+					for _, p in ipairs(Game.getPlayers()) do
+						if p:getAccountId() == r.account_id then
+							send(p, "pay_reversal", {id = r.order_id, coins = take,
+								text = Chaos.t(p, "Donation #%d was refunded or charged back: %d Chaos Coins were taken back.", r.order_id, take)}, true)
+						end
+					end
 				end
 			end
 		end

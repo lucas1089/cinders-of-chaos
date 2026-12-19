@@ -369,6 +369,10 @@ end
 
 -- a gate tile of the gate block: open when the act before it is done (or the account finished the campaign)
 function K.gatePass(idx, gate, mask, accountDone)
+	local toAct = gate and gate.to_act and idx.actById and idx.actById[gate.to_act]
+	if toAct and toAct.post then
+		return K.actOpen(idx, gate.to_act, mask, accountDone)
+	end
 	if idx.open or accountDone or K.actDone(idx, mask, gate.from_act) then
 		return true
 	end

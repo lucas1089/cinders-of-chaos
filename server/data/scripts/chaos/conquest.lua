@@ -529,11 +529,12 @@ end
 -- spends `price` tokens; true when they were there (the balance cache follows)
 local function spend(player, price, what)
 	local guid = player:getGuid()
+	local before = X.bal[guid]
 	if not debit(guid, price) then
 		X.bal[guid] = nil
 		return false
 	end
-	X.bal[guid] = math.max(0, X.balance(player) - price)
+	X.bal[guid] = before ~= nil and math.max(0, before - price) or readBalance(guid)
 	logRow(guid, "buy", -price, X.bal[guid], what)
 	return true
 end
@@ -703,16 +704,41 @@ local function convert(player, what, from, to)
 			end
 		end
 		if taken < need then
+			for _ = 1, taken do
+				ChaosAscended.giveRelic(player, from)
+			end
 			return result(player, false, "The relics could not be taken.")
 		end
 	end
-	if fee > 0 then
-		spend(player, fee, "convert:" .. what)
+	local function restoreInputs()
+		if what == "shards" then
+			for _ = 1, need do
+				ChaosAscended.giveShard(player, from, Chaos.t(player, "Converted"))
+			end
+		else
+			for _ = 1, need do
+				ChaosAscended.giveRelic(player, from)
+			end
+		end
 	end
+	if fee > 0 and not spend(player, fee, "convert:" .. what) then
+		restoreInputs()
+		return result(player, false, "Your Conquest Tokens could not be spent.")
+	end
+	local gave
 	if what == "shards" then
-		ChaosAscended.giveShard(player, to, Chaos.t(player, "Converted"))
+		gave = ChaosAscended.giveShard(player, to, Chaos.t(player, "Converted"))
 	else
-		ChaosAscended.giveRelic(player, to)
+		gave = ChaosAscended.giveRelic(player, to)
+	end
+	if gave == nil then
+		if fee > 0 then
+			credit(player:getGuid(), fee)
+			X.bal[player:getGuid()] = nil
+			logRow(player:getGuid(), "refund", fee, X.balance(player), "convert_refund:" .. what)
+		end
+		restoreInputs()
+		return result(player, false, "The converted item could not be delivered.")
 	end
 	Chaos.saveCharacter(player)
 	return result(player, true, Chaos.t(player, "Converted %d %s into one of %s.", need, what, to))

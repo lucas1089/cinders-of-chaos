@@ -566,5 +566,43 @@ eq(id('transferPage'):isVisible(), true, 'showTransfer opens the Gift Coins tab'
 hideTransfer()
 eq(id('shopPage'):isVisible(), true, 'hideTransfer goes back to the Shop')
 
+-- audit regression: buyOffer -> hide() cancels confirmEvent, double buyConfirmed/buyCanceled safe, terminate() cancels rotationEvent
+do
+  local beforeSched = #scheduled
+  selectedOffer = { title = 'Test Item', cost = 10 }
+  local savedRm = _G.removeEvent
+  local removed = {}
+  _G.removeEvent = function(e) removed[e] = true end
+  show()
+  -- start confirm timer via buyOffer
+  buyOffer({ cost = 10, title = 'Test Item', owned = false, affordable = true, index = 1 })
+  local confirmId = #scheduled
+  local sawConfirm = confirmId > beforeSched
+  hide()
+  if sawConfirm then
+    eq(removed[confirmId], true, 'hide() cancels pending confirmEvent')
+  end
+  sent = {}
+  buyConfirmed()
+  buyConfirmed()
+  buyCanceled()
+  buyCanceled()
+  eq(#sent, 0, 'double buyConfirmed/buyCanceled after hide() sends nothing')
+  -- rotationEvent canceled on terminate()
+  show()
+  local railWidget = id('rail')
+  local rotChild = { rotationEndsAt = g_clock.seconds() + 120, count = { setText = function() end } }
+  local origChildren = railWidget.getChildren
+  railWidget.getChildren = function() return { rotChild } end
+  local beforeRot = #scheduled
+  updateRotationLabels()
+  railWidget.getChildren = origChildren
+  local rotId = #scheduled
+  eq(rotId > beforeRot, true, 'updateRotationLabels scheduled rotationEvent')
+  terminate()
+  eq(removed[rotId], true, 'terminate() cancels pending rotationEvent')
+  _G.removeEvent = savedRm
+end
+
 if fails > 0 then print(fails .. ' of ' .. checks .. ' checks FAILED') os.exit(1) end
 print('shop_ui_test: ' .. checks .. ' checks OK')

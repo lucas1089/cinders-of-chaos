@@ -647,18 +647,15 @@ function ChaosSpell.canAttack(caster, target)
 		return false
 	end
 	local targetPlayer = target:getPlayer()
+	local targetTilePos = target:getPosition()
 	if not targetPlayer then
-		-- never the caster's own summons or its party's (summons_core.lua; the comment above always said so)
+		-- never the caster's own summons or its party's; another player's summon follows the owner's PvP rules (F4)
 		local targetMaster = target:getMaster()
 		local masterPlayer = targetMaster and targetMaster:getPlayer()
-		if masterPlayer then
-			local casterMaster = caster:getMaster()
-			local owner = caster:getPlayer() or (casterMaster and casterMaster:getPlayer())
-			if owner and (owner == masterPlayer or (owner:getParty() and owner:getParty() == masterPlayer:getParty())) then
-				return false
-			end
+		if not masterPlayer then
+			return true
 		end
-		return true
+		targetPlayer = masterPlayer
 	end
 	local master = caster:getMaster()
 	local casterPlayer = caster:getPlayer() or (master and master:getPlayer())
@@ -671,7 +668,7 @@ function ChaosSpell.canAttack(caster, target)
 	if Game.getWorldType() == WORLD_TYPE_NO_PVP then
 		-- F4. Require two PvP tiles just as the engine does. The full match guard also runs
 		-- at damage time, including in spell states that do not share the arena roster.
-		local from, to = Tile(casterPlayer:getPosition()), Tile(targetPlayer:getPosition())
+		local from, to = Tile(casterPlayer:getPosition()), Tile(targetTilePos)
 		if not from or not to or not from:hasFlag(TILESTATE_PVPZONE) or not to:hasFlag(TILESTATE_PVPZONE) then
 			return false
 		end
@@ -689,7 +686,7 @@ function ChaosSpell.canAttack(caster, target)
 	if marches ~= nil then
 		return marches
 	end
-	for _, pos in ipairs({targetPlayer:getPosition(), casterPlayer:getPosition()}) do
+	for _, pos in ipairs({targetTilePos, casterPlayer:getPosition()}) do
 		local tile = Tile(pos)
 		if tile and (tile:hasFlag(TILESTATE_PROTECTIONZONE) or tile:hasFlag(TILESTATE_NOPVPZONE)) then
 			return false

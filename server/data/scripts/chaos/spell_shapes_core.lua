@@ -149,12 +149,15 @@ end
 -- protection zone). A dash stops before the first blocked tile; a leap goes over it and lands on the last free tile of its length.
 -- Returns the tiles passed (the landing tile last; with width 1 the tiles beside each also), the landing {x, y} or nil when the
 -- caster cannot move at all.
-function S.dash(cx, cy, dir, length, leap, blocked, width)
+function S.dash(cx, cy, dir, length, leap, blocked, width, stop)
 	local s = S.STEP[dir] or S.STEP[2]
 	local land
 	local steps = {}
 	for i = 1, length do
 		local x, y = cx + s[1] * i, cy + s[2] * i
+		if stop and stop(x, y) then
+			break
+		end
 		if blocked(x, y) then
 			if not leap then
 				break
@@ -259,7 +262,7 @@ function S.timeline(spec, o)
 		end
 	elseif shape == "dash" then
 		local path, land = S.dash(o.origin.x, o.origin.y, o.dir or 2, spec.length, spec.leap, o.blocked or function() return false end,
-			spec.width)
+			spec.width, o.stop)
 		if land then
 			steps[1] = {atMs = 0, tiles = path, mult = 1, land = land}
 		end

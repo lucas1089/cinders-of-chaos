@@ -320,6 +320,7 @@ function T.choose(player, pair, side)
 	local picks = state.picks
 	picks[plan.pair] = plan.side
 	player:setStorageValue(S().picksBase + voc, M.pack(picks))
+	Chaos.saveCharacter(player)
 	T.refresh(player)
 	local count = #M.heldNodes(voc, state.tier, picks)
 	achievement(player, "set", C().achievements.nodes, count)

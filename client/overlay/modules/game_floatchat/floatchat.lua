@@ -535,11 +535,25 @@ local function disable()
   notifyListeners()
 end
 
+local enableEvent
+local terminated = false
+local function cancelEnable()
+  if enableEvent then removeEvent(enableEvent); enableEvent = nil end
+end
+
 local function onMode(mode)
   if mode == 'action' then
+    cancelEnable()
     -- one frame later: the console and the root panel are laid out
-    addEvent(enable)
+    enableEvent = addEvent(function()
+      enableEvent = nil
+      if terminated or not g_game.isOnline() or not (ChaosLayoutMode and ChaosLayoutMode.isAction and ChaosLayoutMode.isAction()) then
+        return
+      end
+      enable()
+    end)
   else
+    cancelEnable()
     disable()
   end
 end
@@ -557,6 +571,7 @@ local function cancelEnsure()
 end
 
 local function onGameEnd()
+  cancelEnable()
   cancelEnsure()
   disable()
 end
@@ -565,7 +580,7 @@ local function onGameStart()
   cancelEnsure()
   for _, ms in ipairs({ 700, 2000, 5000 }) do
     ensureEvents[#ensureEvents + 1] = scheduleEvent(function()
-      if not active and g_game.isOnline() and ChaosLayoutMode and ChaosLayoutMode.isAction and ChaosLayoutMode.isAction() then
+      if not terminated and not active and g_game.isOnline() and ChaosLayoutMode and ChaosLayoutMode.isAction and ChaosLayoutMode.isAction() then
         enable()
       end
     end, ms)
@@ -573,6 +588,7 @@ local function onGameStart()
 end
 
 function M.init()
+  terminated = false
   if g_app.isMobile() then return end
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   if ChaosLayoutMode and ChaosLayoutMode.subscribe then ChaosLayoutMode.subscribe(onMode) end
@@ -581,6 +597,8 @@ function M.init()
 end
 
 function M.terminate()
+  terminated = true
+  cancelEnable()
   pcall(disconnect, g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   cancelEnsure()
   if ChaosLayoutMode and ChaosLayoutMode.unsubscribe then ChaosLayoutMode.unsubscribe(onMode) end

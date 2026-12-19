@@ -145,7 +145,11 @@ function NSM.think()
 			if tick % regenEvery == 0 then
 				local heal = NSM.regenAmount(X.value(player:getId(), "regen", t), player:getMaxHealth())
 				if heal > 0 and player:getHealth() < player:getMaxHealth() then
-					player:addHealth(COMBAT_HEALING, heal)
+					if Chaos and Chaos.heal then
+						Chaos.heal(player, heal)
+					else
+						player:addHealth("healing", heal)
+					end
 				end
 			end
 		end

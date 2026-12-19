@@ -75,7 +75,7 @@ local function hurt(player, n)
 		return
 	end
 	local before = player:getHealth()
-	pcall(player.addHealth, player, "damage", n) -- this engine: (type, amount)
+	pcall(player.addHealth, player, "physical", -n) -- this engine: (type, amount)
 	if player:getHealth() == before then
 		pcall(player.addHealth, player, -n)
 	end

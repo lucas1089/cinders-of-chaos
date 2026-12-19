@@ -35,6 +35,8 @@ local searching = nil -- the search text whose results are shown
 local searchOffers = nil -- the offers of the last results, searchGroup the chip that filters them
 local searchGroup = nil
 local searchEvent = nil
+local confirmEvent = nil
+local rotationEvent = nil
 local HISTORY = {}
 local STATUS = {}
 local AD = {}
@@ -144,6 +146,8 @@ function terminate()
   lookPreview = nil
   if searchEvent then removeEvent(searchEvent) end
   searchEvent = nil
+  if confirmEvent then removeEvent(confirmEvent); confirmEvent = nil end
+  if rotationEvent then removeEvent(rotationEvent); rotationEvent = nil end
   if shop then
     shop:destroy()
     shop = nil
@@ -152,8 +156,10 @@ function terminate()
   transferWindow = nil -- the Gift Coins page went with the window
   storePage = 'shop'
   selectedCard = nil
+  selectedOffer = {}
   if msgWindow then
     msgWindow:destroy()
+    msgWindow = nil
   end
   if giftWindow then
     giftWindow:destroy()
@@ -169,6 +175,17 @@ end
 
 function hide()
   hidePay()
+  if confirmEvent then removeEvent(confirmEvent); confirmEvent = nil end
+  if rotationEvent then removeEvent(rotationEvent); rotationEvent = nil end
+  if msgWindow then
+    msgWindow:destroy()
+    msgWindow = nil
+  end
+  if giftWindow then
+    giftWindow:destroy()
+    giftWindow = nil
+  end
+  selectedOffer = {}
   if not shop then
     return
   end
@@ -186,6 +203,7 @@ function show()
   shop:show()
   shop:raise()
   shop:focus()
+  updateRotationLabels()
 end
 
 -- a screen narrower than the Store (800 x 600: 860 wide it ran past the right edge with its X, owner 2026-12-18): the
@@ -626,9 +644,11 @@ local function addRailEntry(entry)
     applyArt(w, data, 26)
   elseif data["type"] == "outfit" then
     w = g_ui.createWidget('ShopRailCreature', ui.rail)
-    w.creature:setOutfit(data["outfit"])
-    if data["outfit"] and data["outfit"]["rotating"] then
-      w.creature:setAutoRotating(true)
+    if data["outfit"] then
+      w.creature:setOutfit(data["outfit"])
+      if data["outfit"]["rotating"] then
+        w.creature:setAutoRotating(true)
+      end
     end
     applyArt(w, data, 26)
   elseif data["type"] == "image" then
@@ -636,7 +656,8 @@ local function addRailEntry(entry)
     if data["image"] and data["image"]:sub(1, 4):lower() == "http" then
       HTTP.downloadImage(data['image'], function(path, err)
         if err then g_logger.warning("HTTP error: " .. err .. " - " .. data["image"]) return end
-        if w.image then w.image:setImageSource(path) end
+        if not w or (w.isDestroyed and w:isDestroyed()) or not w.image then return end
+        w.image:setImageSource(path)
       end)
     else
       w.image:setImageSource(data["image"])
@@ -1063,6 +1084,8 @@ function processAd(data)
   if data['image'] and data['image']:sub(1, 4):lower() == "http" then
     HTTP.downloadImage(data['image'], function(path, err)
       if err then g_logger.warning("HTTP error: " .. err .. " - " .. data['image']) return end
+      if not shop or (shop.isDestroyed and shop:isDestroyed()) or not ui.adPanel or not ui.ad then return end
+      if (ui.adPanel.isDestroyed and ui.adPanel:isDestroyed()) or (ui.ad.isDestroyed and ui.ad:isDestroyed()) then return end
       ui.adPanel:setHeight(height)
       ui.ad:setText("")
       ui.ad:setImageSource(path)
@@ -1088,7 +1111,6 @@ end
 
 -- the countdowns of the weekly rotation (its rail entry, the home strip, the path), refreshed every 30 s while the
 -- store is open (rotation.lua)
-local rotationEvent
 function updateRotationLabels()
   if rotationEvent then removeEvent(rotationEvent) rotationEvent = nil end
   if not shop or (shop.isDestroyed and shop:isDestroyed()) or not ui.rail then return end
@@ -1204,7 +1226,7 @@ function addOffer(category, data, sel, parent)
     if data["image"] and data["image"]:sub(1, 4):lower() == "http" then
       HTTP.downloadImage(data['image'], function(path, err)
         if err then g_logger.warning("HTTP error: " .. err .. " - " .. data['image']) return end
-        if not card.image then return end
+        if not card or (card.isDestroyed and card:isDestroyed()) or not card.image then return end
         card.image:setImageSource(path)
       end)
     elseif data["image"] and data["image"]:len() > 1 then
@@ -1484,8 +1506,11 @@ function confirmGiftOffer()
   if not sel or name == "" then return end
   sel.gift = name
   selectedOffer = sel
-  scheduleEvent(function()
-    if msgWindow then msgWindow:destroy() end
+  if confirmEvent then removeEvent(confirmEvent); confirmEvent = nil end
+  confirmEvent = scheduleEvent(function()
+    confirmEvent = nil
+    if not shop or not shop:isVisible() then return end
+    if msgWindow then msgWindow:destroy(); msgWindow = nil end
     msgWindow = displayGeneralBox(tr("Gift from the shop"),
       tr('Give %s to %s for %s Chaos Coins?', sel.title, name, sel.cost), {
       { text = tr('Yes'), callback = buyConfirmed },
@@ -1508,8 +1533,11 @@ function buyOffer(widget)
   if st.owned or not st.affordable then return end
   selectedOffer = sel
 
-  scheduleEvent(function()
-    if msgWindow then msgWindow:destroy() end
+  if confirmEvent then removeEvent(confirmEvent); confirmEvent = nil end
+  confirmEvent = scheduleEvent(function()
+    confirmEvent = nil
+    if not shop or not shop:isVisible() then return end
+    if msgWindow then msgWindow:destroy(); msgWindow = nil end
     local title = tr("Buying from shop")
     local msg   = tr('Do you want to buy %s for %s Chaos Coins?', sel.title, sel.cost)
     msgWindow = displayGeneralBox(title, msg, {
@@ -1524,13 +1552,22 @@ function buyOffer(widget)
 end
 
 function buyConfirmed()
-  msgWindow:destroy()
-  msgWindow = nil
-  sendAction("buy", selectedOffer)
+  if msgWindow then
+    msgWindow:destroy()
+    msgWindow = nil
+  end
+  if not selectedOffer or not selectedOffer.title then
+    return
+  end
+  local offer = selectedOffer
+  selectedOffer = {}
+  sendAction("buy", offer)
 end
 
 function buyCanceled()
-  msgWindow:destroy()
-  msgWindow = nil
+  if msgWindow then
+    msgWindow:destroy()
+    msgWindow = nil
+  end
   selectedOffer = {}
 end

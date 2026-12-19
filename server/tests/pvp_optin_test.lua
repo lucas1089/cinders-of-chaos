@@ -521,6 +521,25 @@ eq(lastMsg(b), string.format(cfg.messages.disabled, 50), "switch off: the comman
 eq(lastState(b).e, 0, "switch off: the client hides the button")
 Chaos.pvpOptInConfig.enabled = true
 
+-- audit regression: ChaosSpell.canAttack resolves player-owned summons to master and checks target tile PZ/no-pvp
+do
+	local savedWorld = Game.getWorldType
+	local savedTiles = {}
+	for k, v in pairs(tiles) do savedTiles[k] = v end
+	a.st[cfg.storage.flag], b.st[cfg.storage.flag] = 0, 0
+	local bSummon = {isPlayer = function() return false end, getPlayer = function() return nil end, getMaster = function() return b end, getPosition = function() return b.pos end, getHealth = function() return 100 end}
+	eq(ChaosSpell.canAttack(a, bSummon), false, "canAttack blocks player summon when opt-in is off")
+	a.st[cfg.storage.flag], b.st[cfg.storage.flag] = 1, 1
+	eq(ChaosSpell.canAttack(a, bSummon), true, "canAttack allows player summon when both opt-in on outside PZ")
+	Game.getWorldType = function() return WORLD_TYPE_NO_PVP end
+	tiles[key(a.pos)] = nil
+	tiles[key(b.pos)] = nil
+	eq(ChaosSpell.canAttack(a, bSummon), false, "canAttack blocks player summon in no-pvp outside arena")
+	Game.getWorldType = savedWorld
+	tiles = savedTiles
+	a.st[cfg.storage.flag], b.st[cfg.storage.flag] = 0, 0
+end
+
 print(string.format("pvp_optin_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

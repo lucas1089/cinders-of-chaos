@@ -758,6 +758,49 @@ fi
 
 # the unit's state as systemd knows it: loaded, not-found (no such unit: CHAOS_UNIT names another one), masked, ...
 unit_state() { systemctl show "$UNIT" -p LoadState --value 2>/dev/null || echo unknown; }
+kit_db_started=0
+kit_db_sock=""
+kit_db_user=""
+kit_db_start() {
+  [ -n "$KIT" ] || return 0
+  local mdb="$ROOT/mariadb" data="$ROOT/database" run="$ROOT/run" logs="$ROOT/logs"
+  [ -x "$mdb/bin/mariadbd" ] && [ -x "$mdb/bin/mariadb-admin" ] || return 0
+  local dbuser
+  dbuser=$(stat -c %U "$data" 2>/dev/null || echo "$SUSER")
+  [ -n "$dbuser" ] || dbuser=$(id -un)
+  local sock="$run/mariadb.sock"
+  [ "$(printf %s "$sock" | wc -c)" -le 100 ] || sock="/tmp/chaos-mariadb-$(id -u "$dbuser" 2>/dev/null || id -u)-$(printf '%s' "$ROOT" | cksum | cut -d' ' -f1).sock"
+  if "$mdb/bin/mariadb-admin" --no-defaults --socket="$sock" -u "$dbuser" ping >/dev/null 2>&1; then
+    return 0
+  fi
+  local as_user=()
+  if [ "$(id -u)" -eq 0 ]; then
+    as_user=(--user="$dbuser")
+  fi
+  "$mdb/bin/mariadbd" --no-defaults "${as_user[@]}" --basedir="$mdb" --datadir="$data" \
+    --plugin-dir="$mdb/lib/plugin" --lc-messages-dir="$mdb/share" --socket="$sock" --pid-file="$run/mariadb.pid" \
+    --port=3307 --bind-address=127.0.0.1 --skip-name-resolve --log-error="$logs/mariadb.err" \
+    --innodb-buffer-pool-size=256M --max-allowed-packet=64M &
+  kit_db_started=1
+  kit_db_sock="$sock"
+  kit_db_user="$dbuser"
+  for _ in $(seq 1 60); do
+    "$mdb/bin/mariadb-admin" --no-defaults --socket="$sock" -u "$dbuser" ping >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  return 1
+}
+kit_db_stop() {
+  if [ "${kit_db_started:-0}" -eq 1 ]; then
+    "$ROOT/mariadb/bin/mariadb-admin" --no-defaults --socket="$kit_db_sock" -u "$kit_db_user" shutdown >/dev/null 2>&1 || true
+    for _ in $(seq 1 20); do
+      "$ROOT/mariadb/bin/mariadb-admin" --no-defaults --socket="$kit_db_sock" -u "$kit_db_user" ping >/dev/null 2>&1 || break
+      sleep 1
+    done
+    kit_db_started=0
+  fi
+}
+
 need_unit() {
   local st
   st=$(unit_state)
@@ -4198,7 +4241,10 @@ PY
     [ -f "$lwtool" ] || die "no $lwtool (CHAOS_REPO): update the server's repo first (update-apply)"
     command -v python3 >/dev/null 2>&1 || die "python3-not-found"
     [ -d "$ROOT/mariadb/bin" ] && PATH="$PATH:$ROOT/mariadb/bin"
-    lwdb=$( set -a; . "$ENVFILE"; set +a; echo "${CHAOS_DB_NAME:-chaos}" )
+    # shellcheck disable=SC2031
+    IFS=$'\t' read -r lwdb lwenv_bdir <<EOF
+$( set -a; . "$ENVFILE"; set +a; printf '%s\t%s\n' "${CHAOS_DB_NAME:-chaos}" "${CHAOS_BACKUP_DIR:-/var/backups/chaos}" )
+EOF
     if [ "$lwwrite" -eq 0 ]; then
       echo "launch_wipe=dry-run"
       lwrc=0
@@ -4207,7 +4253,7 @@ PY
       exit 0
     fi
     need_unit
-    lwbdir=${BACKUPDIR:-/var/backups/chaos}
+    lwbdir=${BACKUPDIR:-$lwenv_bdir}
     lwstart=$(date +%s)
     CHAOS_CTL_NO_SUDO=1 "$SELF" backup || die "launch-wipe: the backup failed; nothing changed"
     lwdump=""
@@ -4223,7 +4269,13 @@ PY
       systemctl stop "$UNIT" || die "launch-wipe: the server did not stop; nothing changed"
     fi
     lwrc=0
-    lwout=$(python3 -I "$lwtool" --env-file "$ENVFILE" --execute --confirm "WIPE $lwdb" --backup "$lwdump" 2>&1) || lwrc=$?
+    if kit_db_start; then
+      lwout=$(python3 -I "$lwtool" --env-file "$ENVFILE" --execute --confirm "WIPE $lwdb" --backup "$lwdump" 2>&1) || lwrc=$?
+    else
+      lwrc=1
+      lwout="launch-wipe: kit database did not start; nothing changed"
+    fi
+    kit_db_stop
     if [ "$lwrc" -eq 0 ]; then echo "launch_wipe=done"; else echo "launch_wipe=failed"; fi
     printf '%s\n' "$lwout"
     if [ "$lwwas" = active ] || [ "$lwwas" = activating ]; then
@@ -4252,6 +4304,7 @@ PY
     hstool="$REPO/server/tools/house_store_check.py"
     [ -f "$hstool" ] || die "no $hstool (CHAOS_REPO): update the server's repo first (update-apply)"
     command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    [ -d "$ROOT/mariadb/bin" ] && PATH="$PATH:$ROOT/mariadb/bin"
     hsargs=("$SERVER" --env-file "$ENVFILE")
     [ "$hsrescue" -eq 0 ] || hsargs+=(--rescue)
     hswas=""
@@ -4264,7 +4317,13 @@ PY
       fi
     fi
     hsrc=0
-    hsout=$(python3 -I "$hstool" "${hsargs[@]}" 2>&1) || hsrc=$?
+    if [ "$hswrite" -eq 1 ] && ! kit_db_start; then
+      hsrc=1
+      hsout="house-store-check: kit database did not start; nothing changed"
+    else
+      hsout=$(python3 -I "$hstool" "${hsargs[@]}" 2>&1) || hsrc=$?
+    fi
+    [ "$hswrite" -eq 0 ] || kit_db_stop
     printf '%s\n' "$hsout"
     if [ "$hswrite" -eq 1 ]; then
       if [ "$hswas" = active ] || [ "$hswas" = activating ]; then
@@ -4717,7 +4776,7 @@ PY
     echo "@staff"
     { find "$gdir" -maxdepth 1 -type f -name '* commands.log' -printf '%f\n' 2>/dev/null | sed 's/ commands\.log$//'
       mysql_q "SELECT DISTINCT player_name FROM chaos_admin_log WHERE player_name <> '' ORDER BY player_name" 2>/dev/null
-    } | grep -E "^[A-Za-z][A-Za-z '-]{1,28}$" | sort -u || true
+    } | grep -E "^[A-Za-z][A-Za-z '-]{1,28}$" | LC_ALL=C sort -u || true
     echo "@files"
     find "$gdir" -maxdepth 1 -type f \( -name '*.log' -o -name '*.txt' \) -printf '%TY-%Tm-%Td %TH:%TM\t%s\t%f\n' 2>/dev/null \
       | sort -r | head -n 40 || true

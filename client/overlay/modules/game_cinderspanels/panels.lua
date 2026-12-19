@@ -65,6 +65,7 @@ function closeAll(keepCover)
   dismiss('I', keepCover)
   local dock = dockApi()
   if dock and dock.isOpen and dock.isOpen() then dock.close(keepCover) end
+  detachInventory()
 end
 
 local function launch(entry)
@@ -411,7 +412,7 @@ function toggle(k)
   end
   if active[k] then dismiss(k) return true end
   if occupied(k) then return true end
-  if k == 'I' then modules.game_chaosdock.closeDock() end
+  if k == 'I' and modules.game_chaosdock and modules.game_chaosdock.closeDock then modules.game_chaosdock.closeDock() end
   if not wide() then closeOther(k, true) end
   last = k
   local p = g_ui.createWidget('ChaosKitWindow', rootWidget)

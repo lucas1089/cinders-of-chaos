@@ -227,7 +227,7 @@ end
 local function selfCost(p, n)
 	guard = true
 	local before = p:getHealth()
-	pcall(p.addHealth, p, "damage", n) -- this engine: (type, amount); the stock signature takes a negative amount
+	pcall(p.addHealth, p, "physical", -n) -- this engine: (type, amount); the stock signature takes a negative amount
 	if p:getHealth() == before then
 		pcall(p.addHealth, p, -n)
 	end

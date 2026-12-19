@@ -645,7 +645,9 @@ local function buyNow(player, d)
 			refund(pl, id, o.price, asTokens and 1 or 0, pl.guid)
 			return result(player, false, msg(player, "unavailable") .. (why and (" " .. Chaos.t(player, why)) or ""))
 		end
-		setState(id, 1)
+		if Chaos.saveCharacter(player) then
+			setState(id, 1)
+		end
 	end
 	local name = Chaos.t(player, o.name)
 	name = o.bossName and (name .. ": " .. o.bossName) or name

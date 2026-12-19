@@ -1000,7 +1000,7 @@ local function pageEntries(c)
 end
 
 local function sortStep(cid, session)
-  if sorting ~= session then return end
+  if sorting ~= session or not alive(window) then sorting = nil return end
   local c = g_game.getContainer(cid)
   if not c then sorting = nil return end
   local action, slot = C.sortStep(session, pageEntries(c))
@@ -1116,6 +1116,7 @@ local function place(w, parent, target, x, y)
 end
 
 local function moveControls()
+  if not alive(window) then return end
   local stock, controls, equipPanel = stockWindow(), child('controls'), child('equipPanel')
   if not stock or not controls or not equipPanel then return end
   local phone = isPhone()
@@ -1202,6 +1203,12 @@ local function ensureMain()
   if item and item.isContainer and item:isContainer() then g_game.open(item) end
 end
 
+local startEvents = {}
+local function cancelStart()
+  for _, e in ipairs(startEvents) do removeEvent(e) end
+  startEvents = {}
+end
+
 local function onGameStart()
   bagMemo, hiddenWindows, selected, sorting, purseCid = {}, {}, 'main', nil, nil
   stopPins()
@@ -1212,16 +1219,18 @@ local function onGameStart()
   window:open()
   -- with the side dock on, the panel is the dock's Equip. tab: no window in the right column (O755)
   if dockOwns() then window:hide() end
+
   hideStockInventory()
   watchStock()
   moveControls()
-  scheduleEvent(safe('controls', function() hideStockInventory() moveControls() end), 1500)
-  scheduleEvent(safe('tabs', buildTabs), 1500)
+  cancelStart()
+  startEvents[#startEvents + 1] = scheduleEvent(safe('controls', function() hideStockInventory() moveControls() end), 1500)
+  startEvents[#startEvents + 1] = scheduleEvent(safe('tabs', buildTabs), 1500)
   -- the login restore (game_chaoslayout) opens the containers of the last session first; the main backpack opens here
   -- when it did not
-  scheduleEvent(safe('ensure', function() ensureMain() hideAllInPanel() M.refresh() end), 2500)
+  startEvents[#startEvents + 1] = scheduleEvent(safe('ensure', function() ensureMain() hideAllInPanel() M.refresh() end), 2500)
   loadPins()
-  scheduleEvent(safe('pins', startPins), 3500)
+  startEvents[#startEvents + 1] = scheduleEvent(safe('pins', startPins), 3500)
   if cycle then removeEvent(cycle) end
   ensureTries = 0
   cycle = cycleEvent(safe('money', function()
@@ -1237,6 +1246,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
+  cancelStart()
   sorting = nil
   stopPins()
   if cycle then removeEvent(cycle) cycle = nil end
@@ -1266,6 +1276,9 @@ function M.init()
 end
 
 function M.terminate()
+  cancelStart()
+  sorting = nil
+  stopPins()
   disconnect(Container, handlers.container)
   disconnect(g_game, handlers.game)
   disconnect(LocalPlayer, handlers.player)

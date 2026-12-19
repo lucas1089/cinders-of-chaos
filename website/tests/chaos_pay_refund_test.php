@@ -319,5 +319,23 @@ check($rc === 2, 'CLI: no site, exit 2');
 exec('php ' . escapeshellarg($cli) . ' 2>&1', $out2, $rc2);
 check($rc2 === 2 && strpos(implode("\n", $out2), 'usage') !== false, 'CLI: usage');
 
+// audit regression: capture status REVERSED normalizes to 'charged_back'
+$normRev = ChaosPayPayPal::normalize(array(
+	'id' => 'ORDREV1',
+	'status' => 'COMPLETED',
+	'purchase_units' => array(array(
+		'payments' => array(
+			'captures' => array(array(
+				'id' => 'CAPREV1',
+				'custom_id' => 'coc-rev-1',
+				'status' => 'REVERSED',
+				'amount' => array('value' => '9.98', 'currency_code' => 'USD'),
+			)),
+		),
+	)),
+));
+check($normRev['status'] === 'charged_back', 'PayPal REVERSED capture normalizes to charged_back');
+check($normRev['raw'] === 'COMPLETED/REVERSED', 'PayPal REVERSED raw status recorded');
+
 echo $failed === 0 ? "chaos_pay_refund_test: all checks passed\n" : "chaos_pay_refund_test: $failed failed\n";
 exit($failed === 0 ? 0 : 1);

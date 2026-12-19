@@ -2663,6 +2663,7 @@ function X.buy(player, k)
 			giveStack(player, it.id, it.count)
 		end
 	end
+	Chaos.saveCharacter(player)
 	if useTokens then
 		return true, ChaosI18n.msg("You bought %s for %d Conquest Tokens.", o.name, o.price)
 	end

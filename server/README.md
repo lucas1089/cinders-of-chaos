@@ -47742,6 +47742,10 @@ rebuild with 0001-0101 (admin app: Painel > Recompilar engine > Recompilar, then
   server. Guard test: `tools/field_under_pile_patch_test.py` (patch text, a model of the pile with the insert rule read
   from the code before and after, an apply with `--fuzz=0`, `SRC_TREE=DIR` for a real tree).
 
+## Login prefetch bypass inside SQL transactions (src-patch 0104) (engine `src-patches/0104-login-prefetch-txn-bypass.patch`, `tools/login_prefetch_txn_patch_test.py`)
+
+While `prefetchTxn.active` is true, `ChaosPrefetch::statementDone` (patch 0031) defers advancing `writeClock` until `COMMIT`/`ROLLBACK`. Adding `&& !prefetchTxn.active` to `Database::storeQuery` prevents login scripts inside an open transaction from reading stale pre-transaction cached rows instead of their own uncommitted writes.
+
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 
 A hunt event (pt-BR "Rito das Cinzas"; design in pt-BR: `docs/RITO_DAS_CINZAS.md`). **Off**: `ashrite_config.lua`

@@ -206,5 +206,14 @@ eq(L.refocusAfterClick(true, false, false, true), false, 'release elsewhere: not
 eq(L.refocusAfterClick(false, false, true, true), false, 'no click: nothing')
 eq(L.refocusAfterClick(true, true, true, true), false, 'button still down')
 
+-- audit regression: floatchat cancels pending enableEvent on mode switch, onGameEnd, and terminate
+do
+  local fh = assert(io.open(dir .. 'floatchat.lua', 'r'))
+  local src = fh:read('*a'); fh:close()
+  eq(src:find('cancelEnable()', 1, true) ~= nil, true, 'floatchat defines/calls cancelEnable()')
+  eq(src:find('if terminated or not g_game.isOnline()', 1, true) ~= nil, true, 'floatchat guards deferred enable callback')
+  eq(src:find('terminated = true', 1, true) ~= nil, true, 'floatchat marks terminated in M.terminate()')
+end
+
 if fails == 0 then print('floatchat_test: ok') end
 os.exit(fails == 0 and 0 or 1)

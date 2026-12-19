@@ -286,9 +286,10 @@ function rail(key)
   if WAR_KEYS[key] then
     if not hooks.war then return end
     local was = showWindow()
-    if page ~= 'war' then showPage('war', true) end
+    local switched = page ~= 'war'
+    if switched then showPage('war', true) end
     markRail(key)
-    runHook('war', 'select', key, not was or page ~= 'war')
+    runHook('war', 'select', key, not was or switched)
     return
   end
   if page ~= 'guild' then showPage('guild') end

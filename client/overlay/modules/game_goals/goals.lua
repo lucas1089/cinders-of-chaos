@@ -638,6 +638,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
+  resetSkip()
   hide()
   st = V.new()
   hiddenBy = {}
@@ -877,7 +878,7 @@ end
 function terminate()
   if terminateMainQuest then terminateMainQuest() end
   if anchorEvent then removeEvent(anchorEvent); anchorEvent = nil end
-  if skipEvent then removeEvent(skipEvent); skipEvent = nil end
+  resetSkip()
   pcall(watchGeometry, false)
   if chatSubscribed and ChaosFloatChat and ChaosFloatChat.unsubscribe then ChaosFloatChat.unsubscribe(onChatChanged) end
   chatSubscribed = false

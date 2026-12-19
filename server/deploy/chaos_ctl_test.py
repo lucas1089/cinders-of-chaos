@@ -5274,6 +5274,12 @@ def test_launch_wipe():
         for bad in (('launch-wipe', 'x'), ('launch-wipe', '--yes'), ('launch-wipe', '$(id)')):
             check(run(*bad).returncode != 0, 'launch-wipe refuses %r' % (bad,))
         check(calls() == '', 'launch-wipe: a refused call runs nothing')
+        # audit regression checks: ENVFILE CHAOS_BACKUP_DIR fallback, kit_db_start/stop, mariadb/bin PATH, LC_ALL=C sort
+        ctl_src = open(os.path.join(HERE, 'chaos-ctl.sh'), encoding='utf-8').read()
+        check('kit_db_start()' in ctl_src and 'kit_db_stop()' in ctl_src, 'chaos-ctl defines kit_db_start/kit_db_stop')
+        check('if kit_db_start; then' in ctl_src and 'kit_db_stop' in ctl_src, 'launch-wipe wraps execute in kit_db_start/stop')
+        check('[ -d "$ROOT/mariadb/bin" ] && PATH="$PATH:$ROOT/mariadb/bin"' in ctl_src, 'house-store-check adds mariadb/bin to PATH')
+        check('LC_ALL=C sort -u' in ctl_src, 'gm-logs uses LC_ALL=C sort -u for deterministic locale sorting')
 
 
 WORLD_CURL = r"""#!/usr/bin/env python3

@@ -425,6 +425,32 @@ class SqlTests(Base):
         self.assertEqual(got, {7: 500, 9: 600, 10: 150, 11: 500, 12: 100},
                          'charged back: the gift counts 0 both sides; refunded a quarter: 3/4 of it; paid: all of it')
 
+    def test_refill_gifts_partial_refund_with_clawback(self):
+        """audit regression: partial refund (50%) must cap max(0, amount - clawed) by floor(amount * kept / c)"""
+        db = self.reversal_db()
+        db.executescript(
+            "INSERT INTO accounts VALUES (20), (21), (22), (23), (24), (25);"
+            # order 20: 1000 coins, 50% refunded (kept = 500), gifted 1000 to 21 with clawed=500 -> A=0, B=500
+            "INSERT INTO chaos_coin_orders VALUES (20, 20, 'credited', 1000, 0, 0),"
+            # order 21: 1000 coins, 50% refunded (kept = 500), gifted 1000 to 23 with clawed=200 -> A=0, B=500
+            " (21, 22, 'credited', 1000, 0, 0),"
+            # order 22: 1000 coins, full chargeback (kept = 0), gifted 1000 to 25 with clawed=0 -> A=0, B=0
+            " (22, 24, 'credited', 1000, 0, 0);"
+            "INSERT INTO chaos_coin_payments VALUES (20, 1000, 'refunded', 500, 500),"
+            " (21, 1000, 'refunded', 500, 500), (22, 1000, 'charged_back', 0, 0);"
+            "INSERT INTO chaos_coin_gifts VALUES (20, 21, 1000, 20, 500), (22, 23, 1000, 21, 200),"
+            " (24, 25, 1000, 22, 0);")
+        info = {'tables': {n: {} for n in ('chaos_shop_coins', 'chaos_coin_orders', 'chaos_coin_payments',
+                                            'chaos_coin_gifts', 'accounts')}}
+        db.executescript(lw.refill_sql(info))
+        got = dict(db.execute('SELECT account_id, coins FROM chaos_shop_coins WHERE account_id >= 20').fetchall())
+        self.assertEqual(got.get(20, 0), 0)
+        self.assertEqual(got.get(21, 0), 500)
+        self.assertEqual(got.get(22, 0), 0)
+        self.assertEqual(got.get(23, 0), 500)
+        self.assertEqual(got.get(24, 0), 0)
+        self.assertEqual(got.get(25, 0), 0)
+
     def test_paid_net_is_the_same_in_the_installer_and_the_game(self):
         """chaos_zz_coin_buckets.sql (MariaDB only: held to the same text) and coin_buckets_core.lua B.paidNetSql (run here
         on SQLite with the spent balances above)"""

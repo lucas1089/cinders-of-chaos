@@ -1796,6 +1796,7 @@ local function buy(player, key)
 	end
 	db.query(string.format("INSERT INTO `%s` (`player_id`, `offer`, `cost`, `at`, `currency`) VALUES (%d, %s, %d, %d, %d)",
 		T("purchases"), player:getGuid(), db.escapeString(offer.key), cost, os.time(), tokens and 1 or 0))
+	Chaos.saveCharacter(player)
 	if tokens then
 		send(player, "msg", {text = Chaos.t(player, "Bought: %s for %d Conquest Tokens.", offer.name, cost), ok = true})
 	else

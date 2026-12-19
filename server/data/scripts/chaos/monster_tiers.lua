@@ -666,14 +666,23 @@ local taken = CreatureEvent("ChaosModTaken")
 function taken.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	local s = state[creature:getId()]
 	if s and s.mods and attacker and attacker:isPlayer() then
-		local total = math.abs(primaryDamage) + math.abs(secondaryDamage)
+		local primHeal = primaryType == COMBAT_HEALING
+		local secHeal = secondaryType == COMBAT_HEALING
+		if primHeal and (secondaryDamage == 0 or secHeal) then
+			return primaryDamage, primaryType, secondaryDamage, secondaryType
+		end
+		local total = (primHeal and 0 or math.abs(primaryDamage)) + (secHeal and 0 or math.abs(secondaryDamage))
 		for _, key in ipairs(s.mods) do
 			local mod = ChaosMods[key]
 			if mod.taken then
-				primaryDamage = math.floor(primaryDamage * mod.taken)
-				secondaryDamage = math.floor(secondaryDamage * mod.taken)
+				if not primHeal then
+					primaryDamage = math.floor(primaryDamage * mod.taken)
+				end
+				if not secHeal then
+					secondaryDamage = math.floor(secondaryDamage * mod.taken)
+				end
 			end
-			if mod.onTaken then
+			if mod.onTaken and total > 0 then
 				mod.onTaken(creature, attacker, total)
 			end
 		end

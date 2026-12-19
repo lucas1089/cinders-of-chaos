@@ -23,7 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DIRS = ("server/data", "server/tools")
 FALLBACK_LINES = 4  # a stock fallback sits at most this many lines below its two-argument call
 CALL_RE = re.compile(r"addHealth\b")
-NUMBER_RE = re.compile(r"^-?\s*(?:\d|math\.|#)")
+NUMBER_RE = re.compile(r"^-?\s*(?:\d|math\.|#|COMBAT_)")
+BAD_TYPE_RE = re.compile(r"""addHealth\s*(?:\(\s*["']damage["']\s*,|,\s*[^,)]+,\s*["']damage["']\s*,)""")
 
 
 def strip_comments(text):
@@ -118,11 +119,14 @@ def calls(text):
 def check_text(text, name="<text>"):
     """The problems of one file's text, [(line, message)]."""
     code = strip_comments(text)
+    raw_lines = text.splitlines()
     use = calls(code)
     problems = []
     for idx, (line, kind, amount_args, first) in enumerate(use):
         if amount_args == 2 and NUMBER_RE.match(first):
             problems.append((line, "addHealth(%s, ...): the damage type comes first, then the amount" % first))
+        if amount_args == 2 and 0 < line <= len(raw_lines) and BAD_TYPE_RE.search(raw_lines[line - 1]):
+            problems.append((line, "addHealth(\"damage\", ...): use \"physical\" with a negative amount instead"))
         if amount_args != 1:
             continue
         # one argument: the stock signature, allowed only right after a two-argument call

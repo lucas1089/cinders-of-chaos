@@ -654,4 +654,25 @@ gOk, gNeed = C.levelGate(20)
 eq(gOk, true, "20 passes"); eq(gNeed, 20)
 eq(C.levelGate(1), false); eq(C.levelGate(800), true); eq((C.levelGate(nil)), false, "no level: closed")
 
+-- audit regression: fixed-value items cannot be crafted; C.recreate preserves chaos_tmog
+do
+	local fixedItem = newItem(2400)
+	fixedItem.custom.chaos_set = "demo"
+	local okFixed, whyFixed = C.check("chaos", fixedItem)
+	eq(okFixed, false, "fixed-value item refused by C.check")
+	eq(whyFixed, "fixed", "refusal reason is fixed")
+
+	local origCreate = Game.createItem
+	local made = newItem(2400)
+	Game.createItem = function(id, count)
+		made = newItem(id)
+		return made
+	end
+	local src = newItem(2400)
+	src.custom.chaos_tmog = 9999
+	C.recreate(src, 0, 50)
+	Game.createItem = origCreate
+	eq(made.custom.chaos_tmog, 9999, "C.recreate preserves chaos_tmog")
+end
+
 print("crafting_test: OK")

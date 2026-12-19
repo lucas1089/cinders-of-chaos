@@ -1367,10 +1367,17 @@ function G.stashMove(player, id, tab)
 		return false, "That item is no longer in the Guild Stash."
 	end
 	local cat = G.stashCategory(row.item_id)
-	local from = SC.itemPerm(x.rules, x.member, {tab = (row.tab >= 1 and row.tab <= x.tabs) and row.tab or 1, itemId = row.item_id, category = cat}, cfg)
+	local fromTab = (row.tab >= 1 and row.tab <= x.tabs) and row.tab or 1
+	local from = SC.itemPerm(x.rules, x.member, {tab = fromTab, itemId = row.item_id, category = cat}, cfg)
 	local to = SC.itemPerm(x.rules, x.member, {tab = tab, itemId = row.item_id, category = cat}, cfg)
-	if not from.withdraw then
-		return false, "Your stash rule does not let you take that item."
+	local used = G.stashDaily(x.gid, player:getGuid(), x.day)[from.key] or 0
+	local newLeft = x.member.rank >= 3 and 0 or SC.newLeft(G.stashJoinedAt(x.gid, player:getGuid()), now(), x.settings.newDays)
+	local werr = SC.withdrawError({member = x.inHall, active = x.active, exists = true, perm = from, used = used, newLeft = newLeft}, cfg)
+	if werr then
+		return false, werr
+	end
+	if x.member.rank < 3 and from.limit >= 0 and (to.limit < 0 or to.limit > from.limit or to.key ~= from.key) then
+		return false, "Your stash rule does not let you move that item to a tab with a different limit."
 	end
 	local err = SC.depositError({tabExists = true, perm = to}, cfg)
 	if err then

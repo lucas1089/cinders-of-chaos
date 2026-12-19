@@ -704,6 +704,24 @@ do
 	end
 end
 
+-- audit regression: ChaosModTaken ignores COMBAT_HEALING (does not scale heal or trigger Reflective)
+do
+	local sent = {}
+	local realDo = doTargetCombatHealth
+	doTargetCombatHealth = function(attacker, target, ctype, min, max, effect)
+		sent[#sent + 1] = {attacker = attacker, target = target, min = min, max = max}
+	end
+	local m = Game.createMonster("Dragon", position(150, 100, 7), true, false)
+	state[m:getId()] = {tier = "legendary", depth = 0, mods = {"reflective", "stoneskin"}, step = 0}
+	local hitter = {isPlayer = function() return true end, isMonster = function() return false end, getId = function() return 99 end}
+	local taken = creatureEvents.ChaosModTaken
+	local p1, t1, s1, st1 = taken.onHealthChange(m, hitter, 500, COMBAT_HEALING, 0, COMBAT_NONE, 0)
+	eq(p1, 500, "COMBAT_HEALING amount unchanged")
+	eq(t1, COMBAT_HEALING, "COMBAT_HEALING type unchanged")
+	eq(#sent, 0, "COMBAT_HEALING does not trigger Reflective")
+	doTargetCombatHealth = realDo
+end
+
 print(string.format("monster tiers tests: %d checks, %d failed", count, failures))
 if failures > 0 then
 	os.exit(1)

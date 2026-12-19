@@ -1278,8 +1278,12 @@ eq(K.cfgWeek(cfg, os.time()), 20261012, "the new week")
 -- the vendor: marks for the fate bundle, the weekly limit
 mem.players[lead.guid].marks = 200
 X.prow[lead.guid] = nil
+local origRaidSave, raidSaves = Chaos.saveCharacter, 0
+Chaos.saveCharacter = function() raidSaves = raidSaves + 1; return true end
 local okBuy, text = X.buy(lead, "v_fate")
+Chaos.saveCharacter = origRaidSave
 check(okBuy, "bought: " .. tostring(text))
+eq(raidSaves, 1, "raid vendor buy saves character")
 eq(mem.players[lead.guid].marks, 140, "60 marks spent")
 eq(lead:getItemCount(29857), 3 + cfg.loot.boss.orbs[2].count, "three Orbs of Fate more")
 X.buy(lead, "v_fate")

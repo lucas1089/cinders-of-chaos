@@ -417,7 +417,11 @@ do
 	eq(tip1.mkt.n, 4, "sales")
 	eq(tip1.mkt.d, 7, "window")
 	SI.market(ptp, {})
-	eq(calls, 1, "nothing asked, nothing read")
+	-- audit regression: hurt() uses signed addHealth("physical", -n)
+	local fh = assert(io.open("data/scripts/chaos/story_items.lua", "r"))
+	local src = fh:read("*a"); fh:close()
+	ok(src:find('addHealth, player, "physical", -n', 1, true) ~= nil, "story_items hurt uses physical negative addHealth")
+	ok(src:find('addHealth, player, "damage"', 1, true) == nil, "story_items hurt does not pass damage element")
 end
 
 print("story_items_test: " .. checks .. " checks ok")

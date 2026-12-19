@@ -138,6 +138,9 @@ local function changeable(item)
 	if C.isUnique(item) then
 		return false, "unique"
 	end
+	if C.hasFixedValues and C.hasFixedValues(item) then
+		return false, "fixed"
+	end
 	local okCount, count = pcall(function() return item:getCount() end)
 	if okCount and tonumber(count) and count > 1 then
 		return false, "stack"

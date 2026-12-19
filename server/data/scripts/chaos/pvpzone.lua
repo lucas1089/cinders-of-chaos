@@ -1452,6 +1452,7 @@ function Z.buy(player, key)
 	Z.saveRow(guid)
 	db.query(string.format("INSERT INTO `%s` (`player_id`, `offer`, `week`, `cost`, `at`, `currency`) VALUES (%d, %s, %d, %d, %d, %d)",
 		T("purchases"), guid, db.escapeString(o.key), r.week, cost, now(), tokens and 1 or 0))
+	Chaos.saveCharacter(player)
 	send(player, "msg", {text = Chaos.t(player, tokens and "Bought %s for %d Conquest Tokens.%s" or "Bought %s for %d embers.%s",
 		o.name, cost, inbox and Chaos.t(player, " Part of it went to your inbox.") or ""), ok = true})
 	return true

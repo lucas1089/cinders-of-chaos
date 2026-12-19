@@ -222,6 +222,15 @@ eq(X.isImmune(a), false, "release: no shield left")
 eq((hit(free, a, 300, PHYS, 0, 0, 0)), 300, "release: a hits again")
 eq(a.speed, 220, "and a walks at its own speed")
 
+-- audit regression: X.announce(60, "stop") unlocks players and clears X.locked after X.lock()
+X.announce(4, "save")
+X.lock()
+check(X.locked[a:getId()] ~= nil, "a locked before stop")
+eq(a.speed, 0, "a immobilized while locked")
+X.announce(60, "stop")
+eq(next(X.locked), nil, "X.locked cleared on new non-lock countdown")
+eq(a.speed, 220, "a speed restored on stop countdown")
+
 os.time = realTime
 print(string.format("server_save_test: %d checks, %d failures", checks, failures))
 if failures > 0 then

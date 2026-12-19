@@ -356,5 +356,31 @@ hide()
 handlers[mover].onGeometryChange(mover)
 eq(root.visible, false, 'a hidden card stays hidden')
 
+-- audit regression: onGameEnd connected to hide; terminate disconnects and clears howWatched so re-init re-hooks cleanly
+do
+  local fh = assert(io.open(dir .. 'howitworks.lua', 'r'))
+  local src = fh:read('*a'); fh:close()
+  eq(src:find('connect(g_game, { onGameEnd = hide })', 1, true) ~= nil, true, 'init connects g_game.onGameEnd to hide')
+  eq(src:find('pcall(disconnect, g_game, { onGameEnd = hide })', 1, true) ~= nil, true, 'terminate disconnects g_game.onGameEnd')
+  eq(src:find('entry.target.howWatched = nil', 1, true) ~= nil, true, 'terminate clears howWatched on watched targets')
+  -- behavioral check: watch -> terminate -> init -> watch re-creates target handler
+  local savedDisc = _G.disconnect
+  _G.disconnect = function(w) handlers[w] = nil end
+  g_game.getCharacterName = function() return 'Fy' end
+  init()
+  local target = widget('RewatchWin')
+  target.howKey = 'arena'
+  target.parentWidget, target.x, target.y, target.width, target.height = scr, 240, 57, 500, 540
+  attach(target, 'arena')
+  eq(target.howWatched, true, 'target marked watched')
+  terminate()
+  eq(target.howWatched, nil, 'terminate cleared target.howWatched')
+  init()
+  attach(target, 'arena')
+  eq(target.howWatched, true, 're-init re-hooks target cleanly')
+  hide()
+  _G.disconnect = savedDisc
+end
+
 print(string.format('howitworks: %d checks, %d failed', count, fails))
 if fails > 0 then os.exit(1) end

@@ -66,16 +66,57 @@ impl Shell for Real {
 
     fn delete_self_later(&self, exe: &Path, dir: &Path) {
         use std::os::windows::process::CommandExt;
-        // after this process has exited: delete the program, then the folder if it is empty (`rmdir` never removes files)
-        let script = format!(
-            "ping 127.0.0.1 -n 3 >nul & del /f /q \"{}\" & rmdir \"{}\"",
-            exe.display(),
-            dir.display()
-        );
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", &script])
+        // after this process has exited: delete the program, then the folder if it is empty; paths travel via env vars
+        // so %, &, ^, !, spaces and quotes in the install path are never interpreted by a shell parser
+        let _ = delete_self_command(exe, dir)
             .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
             .spawn();
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn delete_self_command(exe: &Path, dir: &Path) -> std::process::Command {
+    let mut cmd = std::process::Command::new("powershell.exe");
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Start-Sleep -Seconds 2; \
+         Remove-Item -LiteralPath $env:CINDERS_DEL_EXE -Force -ErrorAction SilentlyContinue; \
+         if ((Get-ChildItem -Force -LiteralPath $env:CINDERS_DEL_DIR -ErrorAction SilentlyContinue | Measure-Object).Count -eq 0) { \
+           Remove-Item -LiteralPath $env:CINDERS_DEL_DIR -ErrorAction SilentlyContinue \
+         }",
+    ])
+    .env("CINDERS_DEL_EXE", exe)
+    .env("CINDERS_DEL_DIR", dir);
+    cmd
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delete_self_command_passes_special_paths_via_env() {
+        let exe = Path::new(r"C:\Games\100%Fun & Co\Chaos\launcher.exe");
+        let dir = Path::new(r"C:\Games\100%Fun & Co\Chaos");
+        let cmd = delete_self_command(exe, dir);
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert!(args
+            .iter()
+            .all(|a| !a.contains("100%Fun") && !a.contains("launcher.exe")));
+        let envs: std::collections::HashMap<_, _> = cmd
+            .get_envs()
+            .filter_map(|(k, v)| Some((k.to_string_lossy().into_owned(), v?.to_string_lossy().into_owned())))
+            .collect();
+        assert_eq!(
+            envs.get("CINDERS_DEL_EXE").map(String::as_str),
+            Some(r"C:\Games\100%Fun & Co\Chaos\launcher.exe")
+        );
+        assert_eq!(
+            envs.get("CINDERS_DEL_DIR").map(String::as_str),
+            Some(r"C:\Games\100%Fun & Co\Chaos")
+        );
     }
 }
 

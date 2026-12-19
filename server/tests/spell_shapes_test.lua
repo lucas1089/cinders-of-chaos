@@ -350,5 +350,13 @@ run()
 eq(#doorAt, 27, "a name without a plan: every tile of every pulse, as before")
 N.spells.t_zone.nsfx = nil
 
+-- audit regression: S.dash leap passes over creatures (blocked=true, stop=false) and stops before walls (stop=true)
+do
+	local blockedCreature = function(x, y) return y == 102 or y == 104 end
+	local hardWall = function(x, y) return y == 104 end
+	local _, land = S.dash(100, 100, 2, 5, true, blockedCreature, 0, hardWall)
+	ok(land and land[1] == 100 and land[2] == 103, "leap stops before hard wall at 104 after clearing creature at 102")
+end
+
 dofile = realDofile
 print("spell_shapes_test: " .. checks .. " checks ok")

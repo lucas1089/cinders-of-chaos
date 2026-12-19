@@ -1,0 +1,16 @@
+# Chaos: bypass login prefetch serve() while a SQL transaction is open on the main connection (audit P2, after 0001-0103).
+# ChaosPrefetch::statementDone defers advancing writeClock until COMMIT/ROLLBACK when prefetchTxn.active is true, so a
+# SELECT inside an open transaction during onLogin could otherwise receive stale pre-transaction prefetched rows instead
+# of the connection's own uncommitted writes. Guarding with !prefetchTxn.active ensures transactional reads hit MariaDB.
+# Test: server/tools/login_prefetch_txn_patch_test.py.
+--- a/src/database.cpp
++++ b/src/database.cpp
+@@ -146,7 +146,7 @@
+ {
+ 	// Chaos (patch 0031): a login script's SELECT, answered from the rows the login worker read (same text, no write
+ 	// to its tables since)
+-	if (LoginPrefetch::inLogin() && this == &Database::getInstance()) {
++	if (LoginPrefetch::inLogin() && this == &Database::getInstance() && !prefetchTxn.active) {
+ 		DBResult_ptr prefetched;
+ 		if (LoginPrefetch::serve(query, prefetched)) {
+ 			return prefetched;
