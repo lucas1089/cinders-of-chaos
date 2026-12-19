@@ -38,7 +38,7 @@ import anim_fixes as AF  # noqa: E402
 import clean_pack_dither as cpd  # noqa: E402
 import import_donor_things as idt  # noqa: E402
 import recentre_effects as RC  # noqa: E402
-from datspr import Dat, Spr  # noqa: E402
+from datspr import Dat, Spr, zero_clear  # noqa: E402
 
 PAIR = 82
 FIXES = os.path.join(HERE, 'pair_fixes', 'pack_fx_fixes.csv')
@@ -90,7 +90,7 @@ def digest(store, groups):
         h.update(repr(AF.durations(g)).encode())
         for k in AF.frames_of(g):
             cv = AF.frame(store, g, *k)
-            cv[cv[..., 3] == 0] = 0
+            zero_clear(cv)
             h.update(cv.tobytes())
     return h.hexdigest()[:24]
 

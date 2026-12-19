@@ -494,7 +494,9 @@ def set_strips(path):
 # ----------------------------------------------------------------------------------------------------- table
 def digest(strip):
     import numpy as np
-    return hashlib.sha256(np.ascontiguousarray(strip).tobytes() + repr(strip.shape).encode()).hexdigest()
+    h = hashlib.sha256(np.ascontiguousarray(strip))     # the bytes, then the shape, without joining copies
+    h.update(repr(strip.shape).encode())
+    return h.hexdigest()
 
 
 def spec_text(rows):
@@ -749,7 +751,7 @@ def check():
 def live(dat_path, spr_path):
     """the pair holds each effect at its id: size, phases, durations and the pixels of the sums"""
     import numpy as np
-    from datspr import Dat, Spr
+    from datspr import Dat, Spr, zero_clear
     from import_vfx import render_back
     dat, spr = Dat(dat_path), Spr(spr_path)
     rows = read_spec()
@@ -775,7 +777,7 @@ def live(dat_path, spr_path):
             errs.append('%s: durations differ' % r['name'])
         back = render_back(t, spr, 1)
         strip = np.concatenate([back[(f, 0, 0, 0)] for f in range(ph)], axis=1).copy()
-        strip[strip[..., 3] == 0] = 0
+        zero_clear(strip)
         if digest(strip) != sums.get(r['name']):
             errs.append('%s: pixels differ from the sum' % r['name'])
     for e in errs[:40]:

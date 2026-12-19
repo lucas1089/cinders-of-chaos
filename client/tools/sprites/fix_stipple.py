@@ -95,6 +95,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import numpy as np  # noqa: E402
 import anim_fixes as AF  # noqa: E402
+from datspr import zero_clear  # noqa: E402
 import import_donor_things as idt  # noqa: E402
 
 PAIR = 88
@@ -643,7 +644,7 @@ def pixel_digest(store, g):
     h = hashlib.sha256()
     for k in AF.frames_of(g):
         cv = AF.frame(store, g, *k)
-        cv[cv[..., 3] == 0] = 0
+        zero_clear(cv)
         h.update(repr(cv.shape).encode())
         h.update(cv.tobytes())
     return h.hexdigest()[:24]
