@@ -954,10 +954,85 @@ def test_launcher_image():
               'sync_pictures never overwrites')
 
 
+def test_fixed_by_commit():
+    """bugs closed by the commits that fix them: the trailer, changes.json fixes, once per bug and commit, the texts,
+    and changes_export.collect_fixes on a real git repository"""
+    check(core.fix_ids('Fix the loot filter\n\nFixes-Discord-Bug: 3, #6\nfixes-discord-bug: 900000004\n'
+                       'Co-Authored-By: x') == [3, 6, 4], 'trailer ids, the app number too')
+    check(core.fix_ids('Fixes Discord bug 3 in the subject') == [] and core.fix_ids('') == [], 'only the trailer')
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, 'changes.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'format': 2, 'head': 'f' * 40, 'generated_at': 1, 'commits': [],
+                       'fixes': [{'bug': 2, 'sha': 'b' * 40, 'ts': 20, 'date': '2026-12-19'},
+                                 {'bug': 1, 'sha': 'a' * 40, 'ts': 10, 'date': '2026-12-18'},
+                                 {'bug': 'x', 'sha': 'c' * 40, 'ts': 1}, {'bug': 5, 'sha': 'nope', 'ts': 1}]}, f)
+        ex = core.load_changes(path)
+        check([x['bug'] for x in ex['fixes']] == [1, 2], 'fixes loaded, bad rows out, oldest first')
+        write_changes(path, [])
+        check(core.load_changes(path)['fixes'] == [], 'an old changes file has no fixes')
+    s = core.Store(clock=lambda: 1000)
+    b1 = core.handle_classification(s, {'kind': 'bug', 'title': 'Autoloot', 'summary': 'pega tudo', 'severity': 'medio',
+                                        'repro_steps': [], 'duplicate_of': None}, 11, 77,
+                                    'https://discord.com/channels/1/123456/2233445566')['bug']
+    b2 = core.handle_classification(s, {'kind': 'bug', 'title': 'Inventario', 'summary': 'fecha', 'severity': 'baixo',
+                                        'repro_steps': [], 'duplicate_of': None}, 12, 78, '')['bug']
+    s.set_status(b2['id'], 'nao_e_bug')
+    fixes = [{'bug': b1['id'], 'sha': 'a' * 40, 'ts': 10, 'date': '2026-12-19'},
+             {'bug': b2['id'], 'sha': 'a' * 40, 'ts': 10, 'date': '2026-12-19'},
+             {'bug': 99, 'sha': 'a' * 40, 'ts': 10, 'date': '2026-12-19'}]
+    closed = core.apply_fixes(s, fixes)
+    check([b['id'] for b in closed] == [b1['id']], 'only the open bug closes')
+    b = s.get(b1['id'])
+    check(b['status'] == 'corrigido' and b['fixed_at'] and 'aaaaaaa' in b['note'] and '2026-12-19' in b['note'],
+          'Corrigido with the update date and commit: %r' % b['note'])
+    check(s.get(b2['id'])['status'] == 'nao_e_bug', 'a closed bug is left alone')
+    check(b1['id'] in [x['id'] for x in s.fixed_unpatched()], 'the patch notes name it')
+    check(core.apply_fixes(s, fixes) == [], 'once')
+    s.set_status(b1['id'], 'aberto')
+    check(core.apply_fixes(s, fixes) == [] and s.get(b1['id'])['status'] == 'aberto', 'reopened by hand: the same commit '
+          'does not close it again')
+    closed = core.apply_fixes(s, fixes + [{'bug': b1['id'], 'sha': 'd' * 40, 'ts': 30, 'date': '2026-12-20'}])
+    check([b['id'] for b in closed] == [b1['id']], 'a newer commit closes it again')
+    check(core.report_targets(s, b1['id']) == [(123456, 2233445566, 77)] and core.report_targets(s, b2['id']) == [],
+          'report targets from the jump links')
+    t = core.fixed_reply_text(s.get(b1['id']), '<@77>')
+    check(t.startswith('<@77> o **Bug #%d** (Autoloot) foi corrigido' % b1['id']), 'reply text: ' + t)
+    o = core.fixed_owner_text([s.get(b1['id'])])
+    check(o.startswith('Fechei 1 bug corrigido') and '#%d Autoloot' % b1['id'] in o and '/bugs status' in o, 'owner DM: ' + o)
+    import re
+    import shutil
+    if shutil.which('git'):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import changes_export
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@example.invalid', GIT_COMMITTER_NAME='t',
+                       GIT_COMMITTER_EMAIL='t@example.invalid')
+
+            def git(*a):
+                return subprocess.run(['git', '-C', tmp] + list(a), env=env, capture_output=True, text=True,
+                                      check=True).stdout
+
+            class GC:
+                pass
+            gc = GC()
+            gc.git = lambda repo, *a: git(*a)
+            git('init', '-q')
+            git('commit', '-q', '--allow-empty', '-m', 'Plain change')
+            git('commit', '-q', '--allow-empty', '-m', 'Fix autoloot\n\nBody.\n\nFixes-Discord-Bug: 3\nCo-Authored-By: t')
+            git('commit', '-q', '--allow-empty', '-m', 'Docs only\n\nFixes-Discord-Bug: 900000006, 2')
+            got = changes_export.collect_fixes(tmp, gc, 120, None, core)
+            check(sorted(x['bug'] for x in got) == [2, 3, 6] and all(len(x['sha']) == 40 for x in got),
+                  'collect_fixes reads every commit: %r' % got)
+            check(changes_export.body_text('Fix it.\n\nFixes-Discord-Bug: 3', type('G', (), {
+                'SENSITIVE': re.compile('zzz'), 'NAME_HIT': staticmethod(lambda s: False)})) == 'Fix it.',
+                'the trailer is not body text')
+
+
 def main():
     for t in (test_config, test_auth_and_limit, test_clean, test_images, test_prompt_and_parse, test_new_and_duplicate,
               test_status, test_lists_and_views, test_daily, test_patch_notes, test_embeds, test_forum,
-              test_mention_history, test_channel_check, test_changes, test_outbox, test_launcher_image):
+              test_mention_history, test_channel_check, test_changes, test_outbox, test_launcher_image, test_fixed_by_commit):
         t()
     print('bot_core_test: %s' % ('ok' if not failures else '%d failure(s)' % failures))
     return 1 if failures else 0

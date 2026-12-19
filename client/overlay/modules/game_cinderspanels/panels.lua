@@ -443,7 +443,8 @@ function route(text)
     dismiss('I', true)
     return false
   end
-  closeAll()
+  -- Discord bug 2: any other entry (the Helper, Hunt, Autoloot...) opens its own window centred in the game screen
+  -- (client_chaos_screenfit keeps it off cindersSheet / cindersInventory). The side panels and the dock stay open.
   return false
 end
 

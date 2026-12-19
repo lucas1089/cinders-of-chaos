@@ -112,6 +112,7 @@ final class FeedbackInfo {
             case "typo": return "Texto errado";
             case "technical": return "Técnico";
             case "suggestion": return "Sugestão";
+            case "discord": return "Discord";
             default: return "Outro";
         }
     }

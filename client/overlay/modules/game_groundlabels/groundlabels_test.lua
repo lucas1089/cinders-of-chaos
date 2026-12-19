@@ -70,6 +70,17 @@ eq(decide(unc).highlight or decide(unc).dim, false, 'the quiet label is neither 
 eq(GL.defaults().plainLoot, true, 'quiet labels for plain gear on by default')
 eq(GL.normalize({ plainLoot = 'false' }).plainLoot, false, 'quiet labels: the saved setting is read')
 eq(decide(common, false, plainOff), nil, 'quiet labels off: Common: no label')
+-- Discord bug 5: plain gear on show in a temple (a protection zone tile, z = 1) gets no quiet label; Alt still shows it,
+-- and a Rare+ item there keeps its label
+local shown = { id = 1, nm = 'steel shield', g = 'equipment', c = 1, z = 1 }
+eq(decide(shown), nil, 'plain gear in a protection zone: no label (the temple showcases)')
+local stockFilter = L.normalize(nil) -- the game's default filter: nothing dimmed, so gear without a rarity is plain loot
+eq(GL.decide({ id = 1, nm = 'steel shield', g = 'equipment', c = 1 }, on, stockFilter, false).quiet, true,
+  'default filter: gear without a rarity outside a protection zone gets a quiet label')
+eq(GL.decide(shown, on, stockFilter, false), nil, 'default filter: the same gear on show in a temple gets no label')
+eq(decide({ id = 1, nm = 'sword', r = 2, g = 'equipment', c = 1, z = 1 }), nil, 'Uncommon in a protection zone: no label')
+eq(decide(shown, true) ~= nil, true, 'Alt held still shows plain gear in a protection zone')
+eq(decide({ id = 1, nm = 'fire sword', r = 3, g = 'equipment', c = 1, z = 1 }) ~= nil, true, 'Magic+ in a protection zone keeps its label')
 eq(decide(common), nil, 'Common is dimmed: no label')
 eq(decide(potion), nil, 'supplies switched off: hidden')
 -- plain loot: Common and Uncommon gear only, never what the filter dims, never a unique, orb, set piece or power

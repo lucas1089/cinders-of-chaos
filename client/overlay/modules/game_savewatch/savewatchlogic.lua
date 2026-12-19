@@ -111,6 +111,19 @@ function L.timerTop(root, base, rects)
   return top
 end
 
+-- the timer and the overlay never take the keyboard (Discord bug 4, "Mensagem de server save trava o movimento por
+-- teclado"): the engine focuses a new focusable child of its parent before the style's `focusable: false` applies, and
+-- that setFocusable(false) gave the focus to another child (the chat line ate the walk keys). make() builds the widget;
+-- the parent's focused child of before is focused again when it changed. Same rule as ChaosNotifyView.keepFocus.
+function L.keepFocus(parent, make, reason)
+  local before = parent and parent.getFocusedChild and parent:getFocusedChild() or nil
+  local w = make()
+  if before ~= nil and parent:getFocusedChild() ~= before and not before:isDestroyed() then
+    parent:focusChild(before, reason)
+  end
+  return w
+end
+
 -- the timer's colour: calm, then hot in the last minute
 function L.color(view)
   if view.phase ~= 'count' then return '#ff6b5a' end

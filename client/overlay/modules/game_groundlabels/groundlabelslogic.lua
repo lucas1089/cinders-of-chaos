@@ -3,7 +3,7 @@
 -- and despawn timer, which labels win when there are too many, and where each label goes so that none overlaps.
 -- The filter rules are game_lootfilter's LootFilterLogic, handed in with GL.setFilterLogic.
 -- Server rows (server/data/scripts/chaos/groundloot.lua):
---   item   {s, id, c, nm, r, u, o, pw, g, t, il, e}       corpse {s, id, k = 1, n, i = [{c, nm, r, u, o, pw, g, t}], e}
+--   item   {s, id, c, nm, r, u, o, pw, g, t, il, e, z}     corpse {s, id, k = 1, n, i = [{c, nm, r, u, o, pw, g, t}], e}
 
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
 GroundLabelsLogic = {}
@@ -211,8 +211,10 @@ function GL.decide(row, s, filter, alt)
   -- a set piece always beams (game_lootbeams), so its name always shows with the beam, glowing, whatever the filter says (O715)
   if flag(row.st) or st == 'highlight' then return { kind = 'item', highlight = true, dim = false } end
   if st ~= 'dim' and s.rarePlus and isRarePlus(row) then return { kind = 'item', highlight = false, dim = false } end
-  -- plain gear the filter does not hide: a quiet label (faded, below the rest); Alt still shows it the same way
-  if st ~= 'dim' and s.plainLoot and GL.isPlainLoot(row) then
+  -- plain gear the filter does not hide: a quiet label (faded, below the rest); Alt still shows it the same way.
+  -- Not in a protection zone (row.z, server groundloot.lua): the gear on show in a temple (quest showcases, statues) is
+  -- no loot, and every piece of it had a name over it (Discord bug 5); Alt held still shows them
+  if st ~= 'dim' and s.plainLoot and not flag(row.z) and GL.isPlainLoot(row) then
     return { kind = 'item', highlight = false, dim = false, quiet = true }
   end
   if showAll then return { kind = 'item', highlight = false, dim = st == 'dim' } end

@@ -24364,8 +24364,9 @@ decay, so it asks extended opcode 230 (`ChaosOpcodes.groundLoot`) about the tile
 itself by the loot filter's rules (`game_lootfilter`, the same settings the server keeps for the corpse highlights).
 
 - **Protocol** (JSON `{action, data}`): `look {t = [[x, y, z], ...]}` (at most 30 tiles) -> `tiles {t = [{p, i}]}` where
-  every asked tile is answered (`i` may be empty) with an item row `{s, id, c, nm, r, u, o, pw, g, t, il, e}` (`s` its index
-  on the tile, `id` the client id, the rest as the loot filter's `itemInfo`, `e` the seconds until it decays) or a corpse
+  every asked tile is answered (`i` may be empty) with an item row `{s, id, c, nm, r, u, o, pw, g, t, il, e, z}` (`s` its index
+  on the tile, `id` the client id, the rest as the loot filter's `itemInfo`, `e` the seconds until it decays, `z = 1` on a
+  protection zone tile: the client gives plain gear there no quiet label, Discord bug 5) or a corpse
   row `{s, id, k = 1, n, i = [{c, nm, r, u, o, pw, g, t}], e}`; `tip {p, s, id}` -> `tip {p, s, id, tip | gone}` (the
   rich tooltip `item_tooltip_core.lua` builds); `raise {p, s, id, c, iid}` -> `raised {p, id[, err]}`. Answers are split
   so no message passes 7000 bytes.
@@ -33202,6 +33203,16 @@ sent as the text); client base patch 0040 sends the category, the text and, for 
   format characters and caps the text; `feedback-close` takes a digits-only id and sends the note as a hex literal built
   from sanitised text (no quote or backslash can reach the SQL). Tests: `server/deploy/chaos_ctl_test.py`
   (`test_feedback`), `android/app/src/test/java/com/cindersofchaos/admin/FeedbackInfoTest.java`.
+- **Discord bugs in the same list:** the Discord bot keeps the bugs players report there in its own store
+  (`DATA/bugs.sqlite3`, table `bugs`), not in `chaos_reports`, so the app card showed none of them. `feedback` also runs
+  `server/tools/feedback_discord.py list` on that store (as the bot's user, the script on stdin, read-only, so the WAL
+  files keep their owner) and `feedback_format.py --extra` prints its blocks after the in-game reports, counted in the
+  footer. A Discord bug is `#900000000 + bot id`, category `discord`, `pos 0,0,0`, with `Discord #N <gravidade> <n>
+  relatos` as the last head field. `--days` reads its created or updated time, `--all` adds the fixed, not-a-bug and
+  duplicate ones, a `--category` filter leaves them out. No Discord author id, message id or link is read.
+  `feedback-close ID` above 900000000 marks that bug `corrigido` in the bot's store (note, `fixed_at`, only from an
+  open status) and leaves `chaos_reports` alone. The installed app parses the blocks as they are (label "Outro"); the
+  next APK labels them "Discord". Covered by `test_feedback` and `FeedbackInfoTest`.
 - **Tests:** `tests/bugreport_test.lua` (validation, categories, the cap, positions, limits, staff lines, webhook,
   `RP.onReportBug` with a normal account against a mocked engine, `/reports list bugs`, the patch tool on the stock
   function and the patched function's dispatch); `website/tests/chaos_reports_page_test.php` (the bug filter).
@@ -39204,6 +39215,13 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   (`bot_core.auto_patch_plan`). `preview` DMs the owner the preview with persistent buttons (meta `auto_pending`, restored with
   `add_view` at start; a newer preview or any publish with changes retires it). `publish` posts and writes the site files, then DMs a
   short note, the first run too. `player_facing` false: one log line, the changes are marked seen.
+- **Bugs closed by their fix.** A commit that fixes a Discord bug carries the trailer `Fixes-Discord-Bug: 3` (several: `3, 6`;
+  the admin app's number 900000003 is the same bug). `changes_export.py` lists every such commit of the window in `changes.json`
+  (`fixes`, format 2, any path, at most 200; the trailer never reaches the body text). Every 5 min, before the automatic patch, the
+  bot runs `bot_core.apply_fixes`: each (bug, commit) once (meta `fixes_applied`), an open bug becomes Corrigido with the note
+  "Corrigido na atualização de DATE (sha7)", so the patch notes of the same update name it. The bot reacts with a check mark
+  on each report (at most 5, from the stored jump links) and answers its author in the channel, then DMs the owner the list. A bug
+  reopened with `/bugs status` stays open until a newer commit names it. Tests: `test_fixed_by_commit` in `bot_core_test.py`.
 - **Install.** `chaos-ctl.sh discord-bot install` (idempotent): user `chaosbot`, `CHAOS_BOT_DIR/venv` (default `/opt/chaos/discord-bot`)
   from the pinned `requirements.txt`, the code copied to `CHAOS_BOT_DIR/app`, `/etc/chaos/discord-bot.env` (mode 600, from
   `.env.example`), data dir `/var/lib/chaos/discord-bot` (750), `chaos-discordbot.service` (sandboxed like the other services, writes
@@ -47693,6 +47711,28 @@ base server source of `windows-assets`; `player.cpp`, `creature.cpp`, `luascript
 `game.cpp` pass `g++ -std=c++17 -fsyntax-only`. **Not done:** a full build, a live server, a client. Install: engine
 rebuild with 0001-0101 (admin app: Painel > Recompilar engine > Recompilar, then Atualizar servidor; shell fallback
 `chaos_update.sh --engine`).
+
+## Fields under the pile (src-patch 0103) (engine `src-patches/0103-fields-under-the-pile.patch`, `tools/field_under_pile_patch_test.py`)
+
+**Discord bug 6 (pt-BR): "Itens no chão sob fields não podem ser clicados nem vistos".**
+
+- **Cause (read from the code).** The base engine's `Tile::addThing` puts every new down item at the top of the pile
+  (`items->insert(items->getBeginDownItem(), item)`), a magic field too. A fire, poison or energy field cast on a tile
+  with loot (a monster's field rune, a field spell) became the top item. The client draws the common items bottom
+  first, so the field was drawn over the loot. The top item is what a look (`STACKPOS_LOOK`), a use (the client's
+  `getTopUseThing`) and a move (`STACKPOS_MOVE`, `getTopDownItem`) take, so every click took the field. The loot could
+  not be opened or picked up until the field was gone. No item flag or overlay of ours did it: our spells create no
+  field, the loot explosion never lands on a field tile, the ground labels and field timers take no input.
+- **Fix.** A magic field that is not `blockSolid` goes to the bottom of the down items (`getEndDownItem`). The pile stays
+  drawn over it and every click finds the items. Magic walls and wild growth (solid) stay on top. An item dropped later
+  still goes on top. The field it replaces, the tile flags, the step-in damage (`getFieldItem` reads every down item) and
+  the stack position the client gets are unchanged. The client puts an item at the stack position the server sends,
+  so no client patch is needed. A field on an empty tile is still the top item: a look still names it.
+- **Install.** Engine rebuild with patches 0001-0103 (admin app: Painel > Recompilar engine > Recompilar, then
+  Atualizar servidor; shell: `chaos_update.sh --engine`). No step, no config. Checked: the patch applies with
+  `patch -p1 --fuzz=0` to the base `src/tile.cpp` with the tile.cpp hunks of 0005 and 0009. Not built or run on a live
+  server. Guard test: `tools/field_under_pile_patch_test.py` (patch text, a model of the pile with the insert rule read
+  from the code before and after, an apply with `--fuzz=0`, `SRC_TREE=DIR` for a real tree).
 
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 

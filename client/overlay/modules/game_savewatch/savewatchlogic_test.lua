@@ -85,5 +85,55 @@ eq(L.timerTop(scr, 46, { { x = 346, y = 4, width = 588, height = 52 } }), 60, 'a
 eq(L.timerTop(scr, 46, { { x = 400, y = 44, width = 320, height = 90 } }), 138, 'the PvP zone HUD: under it')
 eq(L.timerTop(scr, 46, { { x = 400, y = 650, width = 320, height = 30 } }), 46, 'a panel low on the screen: ignored')
 
+
+-- a model of the engine's focus (Discord bug 4): addChild focuses a new focusable child, the style's focusable: false
+-- comes after it, and setFocusable(false) on the focused child gives the focus to the child before it that can take it
+local function fakeWidget(id)
+  local w = { id = id, children = {}, focusable = true }
+  function w:getFocusedChild() return self.focused end
+  function w:focusChild(c) self.focused = c end
+  function w:isDestroyed() return false end
+  function w:addChild(c)
+    c.parent = self
+    self.children[#self.children + 1] = c
+    if c.focusable then self.focused = c end
+  end
+  function w:setFocusable(on)
+    self.focusable = on
+    local p = self.parent
+    if not on and p and p.focused == self then
+      p.focused = nil
+      for i = #p.children, 1, -1 do
+        local c = p.children[i]
+        if c ~= self and c.focusable then p.focused = c break end
+      end
+    end
+  end
+  return w
+end
+local function styled(parent, id)      -- g_ui.createWidget of a style with focusable: false
+  local w = fakeWidget(id)
+  parent:addChild(w)
+  w:setFocusable(false)
+  return w
+end
+
+do
+  local gameRoot = fakeWidget('gameRootPanel')
+  local mapPanel = fakeWidget('gameMapPanel'); gameRoot:addChild(mapPanel)
+  local chat = fakeWidget('consolePanel'); gameRoot:addChild(chat)
+  gameRoot:focusChild(mapPanel)
+  styled(gameRoot, 'raw')
+  ok(gameRoot:getFocusedChild() == chat, 'the model: a plain create moves the focus to another child (the bug)')
+  gameRoot:focusChild(mapPanel)
+  local t = L.keepFocus(gameRoot, function() return styled(gameRoot, 'saveWatchTimer') end, 2)
+  eq(t and t.id, 'saveWatchTimer', 'keepFocus returns the widget')
+  ok(gameRoot:getFocusedChild() == mapPanel, 'the timer leaves the focus where it was: walk keys work')
+  local empty = fakeWidget('empty')
+  L.keepFocus(empty, function() return styled(empty, 'o') end, 2)
+  ok(empty:getFocusedChild() == nil, 'no focus before: none after')
+  eq(L.keepFocus(nil, function() return 7 end), 7, 'no parent')
+end
+
 print(string.format('savewatchlogic_test: %d checks, %d failures', checks, fails))
 if fails > 0 then os.exit(1) end

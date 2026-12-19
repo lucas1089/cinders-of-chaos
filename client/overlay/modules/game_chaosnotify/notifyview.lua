@@ -143,6 +143,19 @@ function V.toastParent(root, gamePanel)
   return gamePanel
 end
 
+-- a toast never takes the keyboard (Discord bug 4, "Mensagem de server save trava o movimento por teclado"): the engine
+-- focuses a new focusable child of its parent, so a toast made on the root took the root's focus from the game panel,
+-- and its setFocusable(false) gave it to another root child: the walk keys of the game panel went dead until a click on
+-- the map. make() builds the widget; the parent's focused child of before is focused again when it changed.
+function V.keepFocus(parent, make, reason)
+  local before = parent and parent.getFocusedChild and parent:getFocusedChild() or nil
+  local w = make()
+  if before ~= nil and parent:getFocusedChild() ~= before and not before:isDestroyed() then
+    parent:focusChild(before, reason)
+  end
+  return w
+end
+
 V.ROUTINE_TYPES = { BESTIARY = true, BOUNTY = true, SEASON_PASS = true, TASK_COMPLETE = true, BATTLE_PASS = true,
   NEW_CARD = true, ACHIEVEMENT = true }
 V.MERGE_LINES = 3

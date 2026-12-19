@@ -1,0 +1,30 @@
+# Chaos: a field one can walk through lies under the items of its tile (Discord bug 6, "Itens no chão sob fields não
+# podem ser clicados nem vistos"; server/README.md "Fields under the pile (src-patch 0103)"; src/tile.cpp only; after
+# 0001-0102). Tile::addThing put every new down item on top of the pile, a magic field too: a fire, poison or energy
+# field cast on a tile with loot covered it. The client draws the field over the items (they could not be seen), and
+# the top item that a look (STACKPOS_LOOK, getTopVisibleThing), a use (the client's getTopUseThing) or a move
+# (STACKPOS_MOVE, getTopDownItem) takes was the field: the loot could not be clicked, opened or picked up until the
+# field was gone. Now a magic field that is not solid goes to the bottom of the down items (getEndDownItem), so the
+# pile stays drawn over it and every click finds the items; magic walls and wild growth (blockSolid) stay on top. The
+# old field it replaces, the tile flags (TILESTATE_MAGICFIELD), the step-in damage (Tile::getFieldItem looks at every
+# down item) and the stack position sent to the client (onAddTileItem -> getStackposOfItem) are unchanged; the client
+# puts the item at the stack position the server sends, so it needs no patch. An item dropped later still goes on top.
+# Test: server/tools/field_under_pile_patch_test.py.
+--- a/src/tile.cpp
++++ b/src/tile.cpp
+@@ -953,7 +953,14 @@
+ 			}
+ 
+ 			items = makeItemList();
+-			items->insert(items->getBeginDownItem(), item);
++			if (itemType.isMagicField() && !itemType.blockSolid) {
++				// Chaos (patch 0103, Discord bug 6): a field one can walk through (fire, poison, energy) goes under the
++				// pile, so the items on its tile stay drawn over it and the top item a look, use or move takes is
++				// theirs; magic walls and wild growth (solid) stay on top
++				items->insert(items->getEndDownItem(), item);
++			} else {
++				items->insert(items->getBeginDownItem(), item);
++			}
+ 			items->addDownItemCount(1);
+ 			onAddTileItem(item);
+ 		}

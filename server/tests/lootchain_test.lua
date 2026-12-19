@@ -364,6 +364,35 @@ opcode(q, "import", {code = 12})
 eq(q.msgs[#q.msgs], "That is not a loot filter code.", "not a code")
 Chaos.decode = realDecode
 
+-- 7b. Discord bug #3 ("Filtro do autoloot ignora raridade e coleta todos os itens"): only the rarity rows set to Autoloot are
+-- taken, also when the rarity is still the loot layer's text ("3", ChaosCrafting.shield) and when the hold bag could not be made
+-- (the items stay in the corpse for the pouches 2.7 and the pickup 3.5: both ask the same decision)
+do
+	local r = newPlayer(3)
+	r.st[cfg.routeStorage] = F.packRoutes({supplies = "show", materials = "show", orbs = "show", other = "show",
+		common = "show", uncommon = "hide", magic = "show", rare = "loot"})
+	local contents = {{2400, 1, {rarity = 1}}, {2401, 1, {rarity = 2}}, {2402, 1, {rarity = "3"}}, {2392, 1, {rarity = "4"}},
+		{7618, 2}}
+	for _, noBag in ipairs({false, true}) do
+		local realCreate = Game.createItem
+		if noBag then
+			Game.createItem = function() return nil end
+		end
+		local c, made = kill(r, contents)
+		Game.createItem = realCreate
+		local tag = noBag and " (no hold bag)" or ""
+		eq(where(made[1], c, r), "bag", "bug 3: Common set to Show stays" .. tag)
+		eq(where(made[2], c, r), "bag", "bug 3: Uncommon set to Hide stays" .. tag)
+		eq(where(made[3], c, r), "bag", "bug 3: Magic (rarity as text) set to Show stays" .. tag)
+		eq(where(made[4], c, r), "backpack", "bug 3: Rare (rarity as text) set to Autoloot is taken" .. tag)
+		eq(where(made[5], c, r), "bag", "bug 3: potions set to Show stay" .. tag)
+		for i = 1, 3 do
+			ok(not F.allowsAutoLoot(r, made[i], c), "bug 3: the pouches may not take row " .. i .. tag)
+		end
+		ok(not F.allowsAutoLoot(r, made[5], c), "bug 3: the pouches may not take the potions" .. tag)
+	end
+end
+
 -- 8. a corpse nobody owns: no decision, nothing moves
 local stray = put(tile, newItem(6068, 1, {}, 0))
 local sword = put(stray, newItem(2400, 1, {rarity = 1}))

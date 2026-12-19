@@ -1194,6 +1194,17 @@ bot_has() { grep -q -- "^$1=[^[:space:]]" "$BOTENV" 2>/dev/null; }
 bot_redact() {
   sed -E 's#[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{25,}#***#g; s#sk-ant-[A-Za-z0-9_-]+#sk-ant-***#g'
 }
+# feedback_discord.py on the bot's store (chaos-ctl.sh feedback / feedback-close): the script goes on stdin, so the
+# bot's user needs no read access to the repository; as root it runs as that user, so the WAL files keep their owner
+bot_feedback() {
+  local fd="$REPO/server/tools/feedback_discord.py"
+  [ -r "$fd" ] || { echo "no $fd" >&2; return 2; }
+  if [ "$(id -u)" = 0 ] && id "$BOTUSER" >/dev/null 2>&1; then
+    runuser -u "$BOTUSER" -- python3 -I - "$@" < "$fd"
+  else
+    python3 -I - "$@" < "$fd"
+  fi
+}
 # the value on stdin fits the setting NAME (a pattern per name)
 bot_value_ok() {
   case $1 in
@@ -2044,7 +2055,18 @@ case $cmd in
     [ -z "$fcat" ] || fwhere="$fwhere AND note LIKE '[$fcat] %'"
     frows=$(mysql_q "SELECT id, created_at, note, pos_x, pos_y, pos_z, chat, status, staff_note, $fwho FROM chaos_reports WHERE $fwhere ORDER BY id DESC LIMIT 200") \
       || die "database-down: the reports could not be read (is the database up?)"
-    printf '%s\n' "$frows" | python3 -I "$fpy" ${fnarg[@]+"${fnarg[@]}"}
+    # the bugs players reported on Discord live in the bot's own store; they come after the in-game reports (no
+    # --category: a Discord bug has none). Read as the bot's user, so the store's WAL files keep their owner.
+    fextra=()
+    if [ -z "$fcat" ] && [ -f "$BOTDATA/bugs.sqlite3" ]; then
+      fdtmp=$(mktemp) || die "no temp file"
+      trap 'rm -f "$fdtmp"' EXIT
+      fdargs=(list "$BOTDATA/bugs.sqlite3" --days "$fdays")
+      [ "$fall" = 1 ] && fdargs+=(--all)
+      bot_feedback "${fdargs[@]}" > "$fdtmp" || true
+      fextra=(--extra "$fdtmp")
+    fi
+    printf '%s\n' "$frows" | python3 -I "$fpy" ${fnarg[@]+"${fnarg[@]}"} ${fextra[@]+"${fextra[@]}"}
     ;;
   feedback-close)
     # marks one bug report or suggestion closed with a staff note. The id is a checked number; the note reaches the SQL
@@ -2060,6 +2082,12 @@ s = "".join(c if c not in "\r\n\t" else " " for c in s)
 s = "".join(c for c in s if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn"))
 print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
     [[ $fhex =~ ^[0-9a-f]*$ ]] || die "bad note"
+    if [ "$((10#$fid))" -gt 900000000 ]; then
+      # a Discord bug (feedback_discord.py: 900000000 + the bot's id): marked Corrigido in the bot's store
+      [ -f "$BOTDATA/bugs.sqlite3" ] || die "feedback-not-found: no Discord bug store ($BOTDATA)"
+      bot_feedback close "$BOTDATA/bugs.sqlite3" "$((10#$fid))" ${fhex:+"$fhex"} || exit $?
+      exit 0
+    fi
     fnote="''"
     [ -z "$fhex" ] || fnote="CONVERT(0x$fhex USING utf8mb4)"
     fres=$(mysql_q - <<< "UPDATE chaos_reports SET status = 'closed', closed_at = UNIX_TIMESTAMP(), closed_by = 'chaos-ctl', staff_note = $fnote WHERE id = $((10#$fid)) AND reason = 'bug' AND status = 'open'; SELECT ROW_COUNT();") \
