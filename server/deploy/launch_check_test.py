@@ -135,7 +135,7 @@ try:
        'timezone: UTC is FAIL with the zone, the offset and the fix: ' + r[2])
 
     # --------------------------------------------------------------- maxPlayers
-    cfg_lua = 'worldName = "x"\nmaxPlayers = 400 -- the launch cap\nclientGuardMode = "enforce"\n'
+    cfg_lua = 'worldName = "x"\nworldType = "pvp"\nprotectionLevel = 50\nmaxPlayers = 400 -- the launch cap\nclientGuardMode = "enforce"\n'
     r = L.check_max_players(cfg_lua, None)
     ok(status(r) == 'WARN' and '400' in r[2] and 'owner decision: 300 or 400' in r[2], 'maxPlayers: always WARN without the flag')
     ok(status(L.check_max_players(cfg_lua, 400)) == 'OK', 'maxPlayers equal to the flag is OK')
@@ -144,6 +144,40 @@ try:
     ok(status(L.check_max_players('x = 1', None)) == 'FAIL' and status(L.check_max_players(None, None)) == 'FAIL',
        'maxPlayers unreadable is FAIL')
     ok(status(L.check_max_players('maxPlayers = os.getenv("N")', None)) == 'FAIL', 'maxPlayers as an expression: cannot read')
+
+    # --------------------------------------------------------------- worldType and PvP by choice (F4, owner 2026-12-15)
+    OPTIN_ON, OPTIN_OFF = 'return {\n\tenabled = true,\n\topcode = 105\n}\n', 'return {enabled = false}\n'
+    r = L.check_world_pvp(cfg_lua, OPTIN_ON)
+    ok(status(r) == 'OK' and '"pvp"' in r[2] and 'enabled = true' in r[2] and 'pvp_optin.lua (onTargetCombat)' in r[2],
+       'world_pvp: pvp with PvP by choice is OK, and names the live rule: ' + r[2])
+    r = L.check_world_pvp(cfg_lua, OPTIN_OFF)
+    ok(status(r) == 'FAIL' and 'open to everyone' in r[2], 'world_pvp: pvp with the opt-in off is open PvP, FAIL: ' + r[2])
+    r = L.check_world_pvp('worldType = "no-pvp"\n', None)
+    ok(status(r) == 'WARN' and 'contingency' in r[2], 'world_pvp: no-pvp is the contingency, WARN, the opt-in is not read: ' + r[2])
+    ok(status(L.check_world_pvp('worldType = "No-PvP"\n', None)) == 'WARN', 'world_pvp: the case of worldType does not matter')
+    r = L.check_world_pvp('worldType = "pvp-enforced"\n', OPTIN_ON)
+    ok(status(r) == 'FAIL' and 'pvp-enforced' in r[2], 'world_pvp: pvp-enforced is FAIL: ' + r[2])
+    ok(status(L.check_world_pvp('worldType = "x"\n', OPTIN_ON)) == 'FAIL', 'world_pvp: an unknown value is FAIL')
+    r = L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 1\n', OPTIN_ON)
+    ok(status(r) == 'FAIL' and 'protectionLevel = 1' in r[2] and '50' in r[2], 'world_pvp: the base protectionLevel 1 is FAIL: ' + r[2])
+    ok(status(L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 49\n', OPTIN_ON)) == 'FAIL', 'world_pvp: 49 is FAIL')
+    r = L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 80\n', OPTIN_ON)
+    ok(status(r) == 'OK' and 'protectionLevel = 80' in r[2], 'world_pvp: above 50 is OK: ' + r[2])
+    for bad in ('worldType = "pvp"\n', 'worldType = "pvp"\nprotectionLevel = os.getenv("P")\n', 'worldType = "pvp"\nprotectionLevel = true\n'):
+        r = L.check_world_pvp(bad, OPTIN_ON)
+        ok(status(r) == 'FAIL' and "'protectionLevel'" in r[2], 'world_pvp: protectionLevel unreadable is FAIL: %r %s' % (bad, r[2]))
+    ok(status(L.check_world_pvp('worldType = "no-pvp"\nprotectionLevel = 1\n', None)) == 'WARN', 'world_pvp: no-pvp does not read protectionLevel')
+    r = L.check_world_pvp(cfg_lua, 'return {enabled = os.getenv("PVP") == "1"}\n')
+    ok(status(r) == 'FAIL' and 'cannot read' in r[2], 'world_pvp: the opt-in as an expression cannot be read: ' + r[2])
+    r = L.check_world_pvp('worldType = "no-pvp" -- worldType = "pvp"\nprotectionLevel = 50\n', OPTIN_ON)
+    ok(status(r) == 'WARN', 'world_pvp: a comment after worldType is not read: ' + r[2])
+    for bad in (None, 'maxPlayers = 1\n', 'worldType = os.getenv("W")\n', '-- worldType = "pvp"\n'):
+        r = L.check_world_pvp(bad, OPTIN_ON)
+        ok(status(r) == 'FAIL' and 'cannot read' in r[2], 'world_pvp: worldType unreadable is FAIL: %r %s' % (bad, r[2]))
+    for bad in (None, 'return {}\n', '-- enabled = true\nreturn {opcode = 105}\n'):
+        r = L.check_world_pvp(cfg_lua, bad)
+        ok(status(r) == 'FAIL' and 'cannot read' in r[2] and 'pvp_optin_config.lua' in r[2],
+           'world_pvp: the opt-in unreadable is FAIL: %r %s' % (bad, r[2]))
 
     # --------------------------------------------------------------- the one launch value (launch_config.lua, O463)
     LCFG_OPEN = 'return {\n\tlaunch = "open", -- no date\n\toffsets = {freeze = -5, wipe = -2, rehearsal = -1, founderEnd = 28}\n}\n'
@@ -416,6 +450,7 @@ try:
     write(os.path.join(cfg, 'battleground_config.lua'), F_PVP)
     write(os.path.join(cfg, 'founder_config.lua'), F_FOUNDER)
     write(os.path.join(cfg, 'creator_codes_config.lua'), F_CREATOR)
+    write(os.path.join(cfg, 'pvp_optin_config.lua'), OPTIN_ON)
     for n in ('2031-03-14.md', '2031-03-14.pt-br.md'):
         write(os.path.join(server, 'data', 'patchnotes', n), 'x\n')
     write(os.path.join(server, 'config.lua'), cfg_lua + 'clientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\n')
@@ -465,12 +500,12 @@ try:
 
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 19, 'a good installation with a launch date: 19 checks, all OK, exit 0: ' + out)
-    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 19 OK', 'the summary line: ' + out.splitlines()[-1])
+    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 20, 'a good installation with a launch date: 20 checks, all OK, exit 0: ' + out)
+    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 20 OK', 'the summary line: ' + out.splitlines()[-1])
     ok(FAKE_KEY not in out, 'the client key is never printed')
     rc, out = go(['--json'])
     js = json.loads(out)
-    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 19 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
+    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 20 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
        and FAKE_KEY not in out, 'json run')
     rc, out = go(['--launch', '2031-04-04 18:00'])
     st = by_name(out)
@@ -481,9 +516,9 @@ try:
     write(os.path.join(cfg, 'launch_config.lua'), LCFG_OPEN)
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 19 and sorted(set(st.values())) == ['OK', 'WARN']
+    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 20 and sorted(set(st.values())) == ['OK', 'WARN']
        and [n for n, v in st.items() if v == 'WARN'] == ['launch_date'], 'open: only launch_date is WARN, exit 0: ' + out)
-    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 18 OK', 'open: the sentence and the summary: ' + out)
+    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 19 OK', 'open: the sentence and the summary: ' + out)
     ok(all(st[n] == 'OK' for n in ('dates_season', 'dates_pvp', 'dates_founder', 'dates_creator', 'patch_notes')), 'open: the date checks are OK, they wait')
     rc, out = go(['--json'])
     js = json.loads(out)
@@ -559,7 +594,8 @@ try:
     os.remove(os.path.join(server, 'config.lua'))
     rc, out = go()
     st = by_name(out)
-    ok(rc == 1 and st['max_players'] == 'FAIL' and st['client_guard'] == 'FAIL', 'no config.lua: both FAIL, no crash')
+    ok(rc == 1 and st['max_players'] == 'FAIL' and st['client_guard'] == 'FAIL' and st['world_pvp'] == 'FAIL',
+       'no config.lua: the three FAIL, no crash')
 
     # the command line: a bad --launch is refused, the script runs under python3 -I
     p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'launch_check.py'), '--server', server, '--launch', 'soon'],
@@ -570,7 +606,7 @@ try:
                         '--backup-dir', bdir, '--cron-file', cron, '--max-players', '400'],
                        input=FACTS, capture_output=True, text=True, env={'PATH': os.environ.get('PATH', ''), 'TZ': 'UTC'})
     outl = p.stdout.splitlines()
-    ok(p.returncode in (0, 1) and len(outl) == 20 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
+    ok(p.returncode in (0, 1) and len(outl) == 21 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
        and outl[-1].startswith('launch check: '), 'the script runs under -I: ' + p.stdout + p.stderr)
     ok((p.returncode == 1) == any(l.startswith('FAIL') for l in outl), 'the exit code follows the FAIL lines')
     ok(FAKE_KEY not in p.stdout + p.stderr, 'the client key is not in the output of a real run')
@@ -599,5 +635,7 @@ for fn, name in ((L.check_dates_season, 'season_config.lua'), (L.check_dates_pvp
     r = fn(text, LAUNCH)
     ok('cannot read' not in r[2] and r[0] == 'OK', 'the shipped %s follows an example launch: %s' % (name, r[2]))
 ok(L.CRON_FILE == '/etc/cron.d/chaos-beta-coins', 'the cron file of docs/BETA.md section 4')
+r = L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 50\n', L.read_text(os.path.join(cfgdir, 'pvp_optin_config.lua')))
+ok(r[0] == 'OK', 'the shipped pvp_optin_config.lua has PvP by choice on (F4): ' + r[2])
 
 print('launch_check: %d checks passed' % checks)

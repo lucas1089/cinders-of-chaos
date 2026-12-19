@@ -4577,6 +4577,7 @@ def test_launch_check():
                 f.write(text)
         put(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = false}\n')
         put(os.path.join(cfg, 'beta_mode_config.lua'), 'return {enabled = false}\n')
+        put(os.path.join(cfg, 'pvp_optin_config.lua'), 'return {enabled = true}\n')
         # the configs read the one launch value (O463); an example launch, the owner's date is never pinned here
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "2031-03-14 18:00"\n}\n')
         lc = 'dofile("data/scripts/chaos/launch_core.lua")'
@@ -4587,7 +4588,7 @@ def test_launch_check():
         put(os.path.join(cfg, 'creator_codes_config.lua'),
             'return {launchBonusStart = %s.stamp(0), launchBonusDays = 30}\n' % lc)
         put(os.path.join(server, 'config.lua'),
-            'maxPlayers = 400\nclientGuardMode = "enforce"\nclientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\n'
+            'worldType = "pvp"\nprotectionLevel = 50\nmaxPlayers = 400\nclientGuardMode = "enforce"\nclientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\n'
             'clientGuardAllowDevKey = false\n')
         for n in ('2031-03-14.md', '2031-03-14.pt-br.md'):
             put(os.path.join(server, 'data', 'patchnotes', n), 'x\n')
@@ -4644,9 +4645,9 @@ def test_launch_check():
         before = snapshot()
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 19 and set(s.values()) == {'OK'},
-              'launch-check: a good installation, 19 OK, exit 0: ' + r.stdout + r.stderr)
-        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 19 OK', 'launch-check: the summary line: ' + r.stdout)
+        check(r.returncode == 0 and len(s) == 20 and set(s.values()) == {'OK'},
+              'launch-check: a good installation, 20 OK, exit 0: ' + r.stdout + r.stderr)
+        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 20 OK', 'launch-check: the summary line: ' + r.stdout)
         check(snapshot() == before, 'launch-check changes nothing on disk')
         c = calls()
         check('SELECT COUNT(*) FROM players' in c and 'FROM chaos_shop_coins WHERE coins > 0' in c
@@ -4667,7 +4668,7 @@ def test_launch_check():
         except ValueError:
             d = {}
             check(False, 'launch-check --json: valid JSON: ' + r.stdout)
-        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 19
+        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 20
               and d.get('fail') == 0 and d.get('launch') == '2031-03-14 18:00', 'launch-check --json: one line: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', '--launch', '2031-04-04 18:00')
         s = st(r)
@@ -4678,9 +4679,9 @@ def test_launch_check():
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "open"\n}\n')
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 19 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
+        check(r.returncode == 0 and len(s) == 20 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
               and [k for k, v in s.items() if v == 'WARN'] == ['launch_date']
-              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 18 OK',
+              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 19 OK',
               'launch-check: open, one WARN that says no launch date is set, exit 0: ' + r.stdout)
         r = run('launch-check', '--json', '--max-players', '400')
         try:
@@ -4692,6 +4693,11 @@ def test_launch_check():
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "2031-03-14 18:00"\n}\n')
 
         # one thing wrong at a time
+        put(os.path.join(cfg, 'pvp_optin_config.lua'), 'return {enabled = false}\n')
+        r = run('launch-check', '--max-players', '400')
+        check(r.returncode == 1 and st(r).get('world_pvp') == 'FAIL' and 'open to everyone' in r.stdout,
+              'launch-check: worldType pvp with the PvP opt-in off is open PvP: FAIL, exit 1: ' + r.stdout)
+        put(os.path.join(cfg, 'pvp_optin_config.lua'), 'return {enabled = true}\n')
         put(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = true}\n')
         r = run('launch-check', '--max-players', '400')
         check(r.returncode == 1 and st(r).get('beta_config') == 'FAIL', 'launch-check: beta_config true: FAIL, exit 1')
@@ -4725,7 +4731,7 @@ def test_launch_check():
         check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'beta_testers (no-table)' in r.stdout,
               'launch-check: a missing table fails only that count: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_DB_FAIL': '1'})
-        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 19,
+        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 20,
               'launch-check: the database down: FAIL, no crash, every other check ran: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_GIT_DIRTY': '1'})
         check(r.returncode == 0 and st(r).get('checkout') == 'WARN' and 'dirty' in r.stdout,
