@@ -470,6 +470,7 @@ local function campaignTour(view, done)
     end},
     {'campaign_journal', function()
       topBar().run('Main Quest')
+      return 'the Journal on its Main Quest page'
     end},
     {'campaign_journal_page', function()
       local function step(i, ch, title, hint, state)
@@ -495,6 +496,8 @@ local function campaignTour(view, done)
       return 'campaign page, no Go and no Skip chapter'
     end},
     {'campaign_hint_waits', function()
+      -- the server's own toasts of the login out of the queue, so the one that waits is this hint
+      modules.game_chaosnotify.hideAllNotifications()
       hint('Fortaleza do Dízimo: nível recomendado 55 a 80')
       return 'a level hint under the open Journal: it waits'
     end},

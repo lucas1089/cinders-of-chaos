@@ -997,7 +997,9 @@ function addNotification(notificationType, message, customIcon, monsterLookType,
     local notificationData = {
         notificationType = notificationType,
         icon = customIcon or typeData.icon,
-        title = typeData.title,
+        -- tr() again at the show: the table is built at load, before the language of the session may be set (UI tour of
+        -- 2026-12-19: CAUTION in a pt-BR client); a title already translated has no key and stays
+        title = tr(typeData.title),
         message = message,
         monsterLookType = monsterLookType,
         inviteData = inviteData,

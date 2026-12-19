@@ -101,6 +101,12 @@ assert(shown == hint and shown.visible == false, 'still waiting while the window
 covered = false
 advance(100)
 assert(shown == hint and shown.visible == true, 'shown when the last window closes')
+closeNotification()
+-- the title follows the language at the show, not at the load (pt-BR set after the module loaded)
+tr = function(s) return s == 'CAUTION' and 'CUIDADO' or s end
+addNotification('LEVEL_HINT', 'Campos de Varn: nivel recomendado 15 a 35')
+assert(titles[#titles] == 'CUIDADO', 'the title in the language of the show: ' .. tostring(titles[#titles]))
+tr = nil
 onGameEnd()
 addNotification('GM_BROADCAST', 'e')
 local fresh = shown
