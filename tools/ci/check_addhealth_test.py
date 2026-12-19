@@ -50,7 +50,7 @@ GOOD = {
     "two arguments": "creature:addHealth(\"healing\", n)\ncreature:addHealth(\"physical\", -n)\n",
     "pcall two": "pcall(player.addHealth, player, \"healing\", missing)\n",
     "fallback pair": "creature:addHealth(\"healing\", amount)\nif creature:getHealth() == before then\n\tcreature:addHealth(amount)\nend\n",
-    "fallback pcall": "pcall(p.addHealth, p, \"damage\", n)\nif p:getHealth() == before then\n\tpcall(p.addHealth, p, -n)\nend\n",
+    "fallback pcall": "pcall(p.addHealth, p, \"physical\", -n)\nif p:getHealth() == before then\n\tpcall(p.addHealth, p, -n)\nend\n",
     "comment": "-- creature:addHealth(5) heals nothing\n",
     "block comment": "--[[ x:addHealth(5)\n]]\n",
     "string": "local s = \"x:addHealth(5)\"\n",
@@ -62,10 +62,13 @@ GOOD = {
 for name, src in GOOD.items():
     check(bad(src) == 0, "passes: " + name)
 
-# a fallback too far below its pair, the arguments the wrong way round
+# a fallback too far below its pair, the arguments the wrong way round, or bad element types
 far = "c:addHealth(\"healing\", n)\n" + "\n" * 6 + "c:addHealth(n)\n"
 check(bad(far) == 1, "a one-argument call far from a two-argument call is refused")
 check(bad("c:addHealth(5, \"healing\")\n") == 1, "number first: refused")
+check(bad("c:addHealth(\"damage\", n)\n") == 1, "damage string element: refused")
+check(bad("pcall(p.addHealth, p, \"damage\", n)\n") == 1, "pcall damage string element: refused")
+check(bad("c:addHealth(COMBAT_HEALING, n)\n") == 1, "COMBAT_* constant first: refused")
 check(bad("c:addHealth(\"healing\", 5)\n") == 0, "type first: fine")
 
 # the line number is reported
