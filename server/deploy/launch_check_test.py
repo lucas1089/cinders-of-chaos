@@ -148,8 +148,8 @@ try:
     # --------------------------------------------------------------- worldType and PvP by choice (F4, owner 2026-12-15)
     OPTIN_ON, OPTIN_OFF = 'return {\n\tenabled = true,\n\topcode = 105\n}\n', 'return {enabled = false}\n'
     r = L.check_world_pvp(cfg_lua, OPTIN_ON)
-    ok(status(r) == 'OK' and '"pvp"' in r[2] and 'enabled = true' in r[2] and '0102-pvp-optin' in r[2],
-       'world_pvp: pvp with PvP by choice is OK, and says the live rule is F4: ' + r[2])
+    ok(status(r) == 'OK' and '"pvp"' in r[2] and 'enabled = true' in r[2] and 'pvp_optin.lua (onTargetCombat)' in r[2],
+       'world_pvp: pvp with PvP by choice is OK, and names the live rule: ' + r[2])
     r = L.check_world_pvp(cfg_lua, OPTIN_OFF)
     ok(status(r) == 'FAIL' and 'open to everyone' in r[2], 'world_pvp: pvp with the opt-in off is open PvP, FAIL: ' + r[2])
     r = L.check_world_pvp('worldType = "no-pvp"\n', None)

@@ -590,7 +590,7 @@ def check_world_pvp(config_text, optin_text, path='config.lua', optin_path='pvp_
                     'Use %d (prod_config.py).' % (prot, PROTECTION_LEVEL_MIN, PROTECTION_LEVEL_MIN))
     if v is True:
         return ok(name, 'worldType = "pvp", %s enabled = true, protectionLevel = %d: PvP only between players who turned it on. '
-                  'This is the config only: the live rule is F4, with engine patch 0102-pvp-optin.' % (optin_path, prot))
+                  'This is the config only: the live rule is pvp_optin.lua (onTargetCombat), with the server running.' % (optin_path, prot))
     if v is False:
         return fail(name, 'worldType = "pvp" with %s enabled = false: PvP is open to everyone. Set enabled = true, '
                     'or worldType = "no-pvp".' % optin_path)
