@@ -53,11 +53,16 @@ C.elementHits = {
 }
 
 -- engine missiles: a stock (CONST_ANI_*) or procedural (ChaosFxMissile, gen_effects.py) missile -> the pack's bolt.
--- Weapon arrows, bolts, spears and stones keep theirs. O526 (owner 2026-11-12): the energy shot (5) and the small ice shot (37)
+-- Weapon arrows, bolts, spears and stones keep theirs (but see O1060 below). O526 (owner 2026-11-12): the energy shot (5) and
+-- the small ice shot (37)
 -- are the pair 67 art with a particle trail, the stock ids redrawn in place at send offset (1, 1): the engine override maps 5 to
 -- 5 and 37 to 37 with that offset, so every send (Lua or engine) is shifted once. VfxShoot knows (ChaosVfxEngineShift) and
 -- sends such an id plain, so the offset is never added twice.
+-- O1060 (owner 2026-12-18 "Trocar"): from client pair 122 the stock bolt (2), power bolt (14) and arrow (3) are 3 x 3 art in
+-- place, mapped to themselves the same way; the m5_ names exist only while data/lib/chaos_mega5_fx.lua is on (C.applyEngine
+-- calls its register), so below pair 122 these three rows are skipped and the 1 x 1 art flies unshifted.
 C.missiles = {
+	CONST_ANI_BOLT = "m5_wpn_crossbow_bolt", CONST_ANI_POWERBOLT = "m5_wpn_ballista_bolt", CONST_ANI_ARROW = "m5_wpn_arrow_plain",
 	CONST_ANI_FIRE = "bolt_fire", CONST_ANI_ENERGY = "p67_energy_shot", CONST_ANI_ENERGYBALL = "bolt_plasma",
 	CONST_ANI_DEATH = "bolt_dark", CONST_ANI_SUDDENDEATH = "bolt_soul", CONST_ANI_ICE = "bolt_ice",
 	CONST_ANI_SMALLICE = "p67_ice_shot", CONST_ANI_EARTH = "bolt_thorn", CONST_ANI_SMALLEARTH = "bolt_thorn",
@@ -368,6 +373,12 @@ function C.applyEngine()
 	end
 	if ChaosVfxMissile and not ChaosVfxMissile.p67_energy_shot and dofile then
 		pcall(dofile, "data/lib/chaos_pair67_missile_ids.lua") -- O526: the new art of the stock energy and ice shots
+	end
+	if not ChaosMega5Fx and dofile then
+		pcall(dofile, "data/lib/chaos_mega5_fx.lua") -- O1060: the stock bolts and arrow of pair 122
+	end
+	if ChaosMega5Fx and ChaosMega5Fx.register then
+		ChaosMega5Fx.register()
 	end
 	local hits, shots = C.engineRows(_G, ChaosVfx, ChaosVfxMissile or {}, ChaosFxMissile or {})
 	ChaosVfxEngineShift = {}

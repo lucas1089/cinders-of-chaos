@@ -6754,9 +6754,14 @@ effect,10434,keep,4,1300,0,0,normal,O1002: a purchased spell effect keeps its pi
 effect,10435,keep,3,1300,0,0,normal,O1002: a purchased spell effect keeps its pixel art,ice/cone 96x96px 13f
 effect,10436,keep,4,1300,0,0,normal,O1002: a purchased spell effect keeps its pixel art,ice/cone 128x64px 13f
 effect,10437,keep,3,1300,0,0,normal,O1002: a purchased spell effect keeps its pixel art,ice/cone 96x96px 13f
+effect,10438,keep,2,5800,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,earth/surface 64x64px 54f
+effect,10439,keep,1,3100,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,ice/surface 32x32px 16f
+effect,10440,keep,3,5100,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,physical/area 96x96px 16f
+effect,10441,keep,3,2200,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,earth/burst 96x96px 22f
+effect,10442,keep,2,3200,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,death/aura 64x32px 32f
 missile,1,keep,2,0,0,0,normal,auto,neutral/missile 44x7px 8f
-missile,2,keep,1,0,0,0,normal,auto,physical/missile 20x6px 1f
-missile,3,keep,1.5,0,0,0,normal,auto,physical/missile 25x7px 1f
+missile,2,keep,3,0,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,any/missile 96x96px 8f
+missile,3,keep,3,0,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,any/missile 96x96px 8f
 missile,4,fireball_projectile_loop,1.5,0,0,0,add,auto,fire/missile 36x13px 8f
 missile,5,energy_orb_loop,2,0,0,0,add,auto,energy/missile 39x21px 8f
 missile,6,light_arrow_loop,1.5,0,0,0,add,auto,holy/missile 33x25px 8f
@@ -6767,7 +6772,7 @@ missile,10,keep,1,0,0,0,normal,auto,neutral/missile 11x10px 1f
 missile,11,magic_missile_loop,1.5,0,0,0,add,auto,arcane/missile 32x12px 8f
 missile,12,keep,1.5,0,0,0,normal,auto,physical/missile 31x20px 8f
 missile,13,ice_shard_projectile_loop,1,0,0,0,add,auto,ice/missile 24x16px 8f
-missile,14,keep,1,0,0,0,normal,auto,neutral/missile 20x6px 1f
+missile,14,keep,3,0,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,any/missile 96x96px 12f
 missile,15,acid_glob_loop,1.5,0,0,0,add,auto,earth/missile 32x20px 8f
 missile,16,keep,1,0,0,0,normal,auto,physical/missile 20x6px 1f
 missile,17,keep,2,0,0,0,normal,auto,physical/missile 49x12px 1f

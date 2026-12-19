@@ -100,6 +100,18 @@ function S.tileSet(tiles)
 	return set
 end
 
+-- the middle tile of a list of tiles: the mean, rounded half up (the disc of a zone gives its centre); {} gives nil (O1060)
+function S.centre(tiles)
+	if #tiles == 0 then
+		return nil
+	end
+	local sx, sy = 0, 0
+	for _, t in ipairs(tiles) do
+		sx, sy = sx + t[1], sy + t[2]
+	end
+	return {floor(sx / #tiles + 0.5), floor(sy / #tiles + 0.5)}
+end
+
 -- ------------------------------------------------------------------------------------------------------- shapes
 -- a + (diagonal false) or an X (true) with arms of `arm` tiles round a centre, the centre once
 function S.cross(cx, cy, arm, diagonal)

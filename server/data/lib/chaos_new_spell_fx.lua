@@ -27,7 +27,12 @@
 -- an element other than the spell's own gets no pair 121 art: C.at, C.headed and C.shoot answer false (C.converted), so the
 -- caller draws its fallback (`fx` / `shot` of the attack kit), which the Forms swap to the effects of E as for every older
 -- spell (data/lib/chaos_spell_forms.lua swapFor). The plain cast and a Form that keeps the element are unchanged.
--- Plain Lua, no engine call at load (server/tests/new_spell_fx_test.lua).
+-- O1060 (owner 2026-12-18 "Trocar"): from client pair 122 five names (Plague Pit, Eternal Winter, Caltrop Scatter, Smoke Serpent,
+-- Silent Step) send an effect of the purchased Vol. 5 set (data/lib/chaos_mega5_fx.lua, its own pair gate) ahead of every layer
+-- above. C.M5 = false is a test switch.
+--   C.plan(name)                    {once, centre} of such a name, else nil: the attack kit sends a `once` effect on the first
+--                                   step of a zone or a phased ultimate only, a `centre` one on the middle tile of the step only
+-- Plain Lua, no engine call at load (server/tests/new_spell_fx_test.lua, server/tests/mega5_fx_test.lua).
 
 local C = {}
 
@@ -90,6 +95,20 @@ function C.sc4Art()
 	return ChaosSpellcraft4SpellIds or nil
 end
 
+C.M5 = true
+
+-- the Vol. 5 row of a name (O1060), nil below its pair or with the switch off
+function C.m5Art(name)
+	if not C.M5 then
+		return nil
+	end
+	if ChaosMega5Fx == nil and dofile then
+		ChaosMega5Fx = false
+		pcall(dofile, "data/lib/chaos_mega5_fx.lua")
+	end
+	return ChaosMega5Fx and ChaosMega5Fx.spell(name) or nil
+end
+
 -- the element of the cast running now when a Form converts it away from the spell's own, else nil (O1039)
 function C.converted()
 	local FM = rawget(_G, "ChaosSpellForms")
@@ -131,6 +150,10 @@ function C.effect(name, dir)
 		return nil
 	end
 	local key = dir ~= nil and C.HEADING[tonumber(dir) or -1] or nil
+	local U = C.m5Art(name)
+	if U then
+		return U
+	end
 	local V = C.sc4Art()
 	if V then
 		local set = V.heads and V.heads[name]
@@ -203,6 +226,18 @@ function C.at(pos, name, who, dir)
 		p:sendMagicEffect(e.id)
 	end
 	return true
+end
+
+-- the send rules of a Vol. 5 name: {once = bool, centre = bool}, nil for every other name and whenever C.at would not send it
+function C.plan(name)
+	if not C.ON or type(name) ~= "string" or C.converted() then
+		return nil
+	end
+	local U = C.m5Art(name)
+	if not U or not (U.once or U.centre) then
+		return nil
+	end
+	return {once = U.once == true, centre = U.centre == true}
 end
 
 function C.shoot(from, to, name)

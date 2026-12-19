@@ -60,6 +60,9 @@ end
 for key, name in pairs(V.missiles) do
 	if name:sub(1, 4) == "p67_" then -- O526: the pair 67 art of the stock energy and ice shots (chaos_pair67_missile_ids.lua), not a pack 29 spec name
 		ok(key == "CONST_ANI_ENERGY" or key == "CONST_ANI_SMALLICE", "only the stock energy and ice shots use pair 67 names: " .. key)
+	elseif name:sub(1, 3) == "m5_" then -- O1060: the pair 122 art of the stock bolts and arrow (chaos_mega5_fx_ids.lua)
+		ok(key == "CONST_ANI_BOLT" or key == "CONST_ANI_POWERBOLT" or key == "CONST_ANI_ARROW",
+			"only the stock bolt, power bolt and arrow use m5_ names: " .. key)
 	else
 		uses(name, "missile", "missile " .. key)
 	end
@@ -312,6 +315,22 @@ do
 	-- a pack missile that is not an overridden stock id keeps its own VfxShoot offset
 	sent = {}
 	ok(VfxShoot(Position(10, 10, 7), Position(14, 10, 7), "witchfire_lance") or ChaosVfxMissile.witchfire_lance == nil, "witchfire_lance")
+	-- O1060: below pair 122 the stock bolt, power bolt and arrow fly unshifted; from 122 they are mapped to themselves at (1, 1)
+	ok(overrides[2] == nil and overrides[14] == nil and overrides[3] == nil, "below pair 122: no override for 2, 14, 3")
+	ChaosMega5FxIds = nil
+	dofile("data/lib/chaos_mega5_fx.lua")
+	ChaosMega5Fx.ON = true
+	CONST_ANI_BOLT, CONST_ANI_POWERBOLT, CONST_ANI_ARROW = 2, 14, 3
+	V.applyEngine()
+	for _, id in ipairs({2, 14, 3}) do
+		local o = overrides[id]
+		ok(o ~= nil and o[1] == id and o[2] == 1 and o[3] == 1, "pair 122: override " .. id .. " -> " .. id .. " at (1, 1)")
+	end
+	sent = {}
+	Position(10, 10, 7):sendDistanceEffect(Position(14, 10, 7), 2)
+	eq(sent[1].id .. ":" .. sent[1].fx .. ":" .. sent[1].tx, "2:11:15", "pair 122: a plain bolt send, one shift")
+	ChaosMega5Fx.ON = false
+	ChaosVfxMissile.m5_wpn_crossbow_bolt, ChaosVfxMissile.m5_wpn_ballista_bolt, ChaosVfxMissile.m5_wpn_arrow_plain = nil, nil, nil
 	-- the override off (switch off or the engine without the patch): VfxShoot adds the offset itself
 	Q.PAIR29, V.loaded = false, nil
 	V.applyEngine()
