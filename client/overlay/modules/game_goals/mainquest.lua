@@ -135,9 +135,13 @@ function drawMainQuest()
   end
   mqPanel.goButton:setEnabled(data.state == 0)
   mqPanel.skipChapterButton:setEnabled(data.state == 0)
-  -- the campaign's acts have no Go and no Skip (owner 2026-12-19)
+  -- the campaign's acts have no Go and no Skip (owner 2026-12-19); the lists then take the buttons' row (a hidden widget
+  -- keeps its place, and both frames hang from goButton.top)
   mqPanel.goButton:setVisible(not data.noGo)
   mqPanel.skipChapterButton:setVisible(not data.noGo)
+  local gap = data.noGo and -mqPanel.goButton:getHeight() or 8
+  mqPanel.chapterFrame:setMarginBottom(gap)
+  mqPanel.stepFrame:setMarginBottom(gap)
   fitLater()
 end
 

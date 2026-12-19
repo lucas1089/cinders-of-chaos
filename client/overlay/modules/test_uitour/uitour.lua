@@ -435,6 +435,92 @@ local function npcTour(view, done)
   later(1200, prepare)
 end
 
+-- Test-only campaign texts (owner 2026-12-15 / 2026-12-19, only=campaign_preview): sample messages fed to the client's
+-- own opcode dispatch (ProtocolGame.onExtendedOpcode, the path a server message takes after the read), no request to the
+-- server. The level band toast twice in a row, the toast waiting under an open window, the tracker row of an act quest
+-- (no skip line) and the Journal's campaign page (no Go, no Skip chapter).
+local function campaignTour(view, done)
+  local cp = ChaosLocaleCore and ChaosLocaleCore.toCp1252 or function(s) return s end
+  local proto = g_game.getProtocolGame()
+  local function feed(opcode, msg)
+    ProtocolGame.onExtendedOpcode(proto, opcode, json.encode(msg))
+  end
+  local function hint(text)
+    feed(79, {action = 'levelhint', level = 55, message = cp(text)})
+  end
+  local goals = modules.game_goals
+  local journal = function() return goals.getWindow() end
+  local plan = {
+    {'campaign_hint', function()
+      hint('Fortaleza do Dízimo: nível recomendado 55 a 80')
+      hint('Campos de Varn: nível recomendado 15 a 35')
+      return 'two level hints: the first shows'
+    end},
+    {'campaign_hint_next', function()
+      modules.game_chaosnotify.closeNotification()
+      return 'the first closed: the second shows'
+    end},
+    {'campaign_tracker', function()
+      modules.game_chaosnotify.hideAllNotifications()
+      goals.setTrackerEnabled(true)
+      feed(178, {action = 'welcome', data = {title = 'Campanha', step = 6, count = 27, chapter = 2, chapterName = 'Ato I',
+        noSkip = true, rows = {{key = 'campaign_ato1_2', title = cp('Missão: derrote monstros em Campos de Varn (3 de 30).'),
+          progress = 3, target = 30, state = 'open', hint = cp('Campos de Varn: nível recomendado 15 a 35')}}}})
+      return 'act quest row, no skip line'
+    end},
+    {'campaign_journal', function()
+      topBar().run('Main Quest')
+    end},
+    {'campaign_journal_page', function()
+      local function step(i, ch, title, hint, state)
+        return {i = i, key = 'campaign_' .. i, ch = ch, level = 0, title = cp(title), hint = cp(hint), state = state}
+      end
+      feed(178, {action = 'mq', data = {state = 0, noGo = true, step = 6, count = 9, epilogue = {},
+        chapters = {{n = 1, name = cp('Prólogo'), intro = cp('Prólogo'), from = 1, to = 15, done = 4, total = 4},
+          {n = 2, name = 'Ato I', intro = 'Ato I', from = 15, to = 35, done = 1, total = 5}},
+        steps = {step(1, 1, 'Missão: fale com a Guardiã Ysolde em Acampamento de Brenmoor (diga "quest").',
+            'Prólogo: nível recomendado 1 a 15', 'done'),
+          step(2, 1, 'Missão: derrote monstros em Brenmoor em chamas (30 de 30).', 'Brenmoor em chamas: nível recomendado 1 a 5', 'done'),
+          step(3, 1, 'Missão: chegue a Poço de Brenmoor.', 'Poço de Brenmoor: nível recomendado 10 a 15', 'done'),
+          step(4, 1, 'Missão: derrote o Carniçal do Poço.', 'Poço de Brenmoor: nível recomendado 10 a 15', 'done'),
+          step(5, 2, 'Missão: fale com a Guardiã Ysolde em Ostenvale (diga "quest").', 'Ato I: nível recomendado 15 a 35', 'done'),
+          step(6, 2, 'Missão: derrote monstros em Campos de Varn (3 de 30).', 'Campos de Varn: nível recomendado 15 a 35', 'open'),
+          step(7, 2, 'Missão: derrote monstros em Vau das Cinzas (0 de 30).', 'Vau das Cinzas: nível recomendado 20 a 35', 'todo'),
+          step(8, 2, 'Missão: chegue a Fortaleza do Dízimo.', 'Fortaleza do Dízimo: nível recomendado 25 a 35', 'todo'),
+          step(9, 2, 'Missão: derrote Grael.', 'Fortaleza do Dízimo: nível recomendado 25 a 35', 'todo')}}})
+      local w = journal()
+      assert(w and w:isVisible(), 'the Journal did not open')
+      local go = w:recursiveGetChildById('goButton')
+      assert(go and not go:isVisible(), 'Go still shown')
+      return 'campaign page, no Go and no Skip chapter'
+    end},
+    {'campaign_hint_waits', function()
+      hint('Fortaleza do Dízimo: nível recomendado 55 a 80')
+      return 'a level hint under the open Journal: it waits'
+    end},
+    {'campaign_hint_after_close', function()
+      goals.hide()
+      return 'the Journal closed: the waiting hint shows'
+    end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then
+      modules.game_chaosnotify.hideAllNotifications()
+      return done()
+    end
+    local ok, how = pcall(shot[2])
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(how))) end
+    later(900, function() holdStill(view, shot[1], ok and how or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  later(1200, step)
+end
+
 -- Explicit desktop test only. Dispatch the same panel events as the WASD bindings,
 -- then check server positions after prediction and animation have both stopped.
 local function walkTour(view, done)
@@ -656,6 +742,7 @@ end
 
 local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
+  if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
     return panelTour(view, function() npcTour(view, done) end)
   end

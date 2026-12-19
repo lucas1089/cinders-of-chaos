@@ -11321,6 +11321,8 @@ today's look exactly.
 
 ## UI tour (UI revamp)
 
+Campaign texts check (owner 2026-12-19): `only=campaign_preview` feeds sample messages to the client's own opcode dispatch (no server request): two level band toasts in a row, the act quest tracker row without its skip line, the Journal's campaign page without Go and Skip chapter, and a band toast waiting under the open Journal until it closes (stills `campaign_*`).
+
 Desktop inventory check: use `only=screen_hud,panels_preview,orb_preview,pouches_preview` with `views=desktop`. The tester opens Purse in I, switches among the five store bags and returns to Purse. Each selection checks the container ID and that the original inventory stays visible. The Loot Bag uses the existing twenty-slot pages and collection settings. The separate equipment dock still opens on bag use outside the desktop inventory.
 
 A picture of every window before and after each change of the UI revamp. Three parts:
