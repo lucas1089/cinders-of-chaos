@@ -1,7 +1,7 @@
 -- PvP by choice (O986, owner 2026-12-11, beta rule): a player attacks or is attacked by a player only when BOTH turned
 -- their PvP on (default off). The PvP places keep their own rules and work whatever the switch says: the arena, the
--- battleground, the guild siege, the Scorched Marches and its duels, any PvP-zone tile (ChaosBlessings.pvpPlace), and
--- two guilds at war (ChaosGuildWar.atWar). Party and guild mates, secure mode, protectionLevel (config.lua, 50), skulls
+-- battleground, the guild siege, the Scorched Marches and its duels, any PvP-zone tile (ChaosBlessings.pvpPlace) with
+-- both players inside, and two guilds at war with each other (ChaosGuildWar.atWar). Party and guild mates, secure mode, protectionLevel (config.lua, 50), skulls
 -- and frags stay the engine's and the base server's rules: the switch only takes attacks away.
 -- Settings: pvp_optin_config.lua (enabled = false gives the open world back). Pure logic: pvp_optin_core.lua.
 -- Tests: tests/pvp_optin_test.lua (the core, then this file on a mocked engine). Overview: server/README.md
@@ -18,7 +18,8 @@
 --   guard      EventCallback onTargetCombat (melee, distance, runes, the engine's spells; area spells ask per target),
 --              and ChaosSpell.canAttack (data/spells/chaos/_common.lua: the damage the Chaos spells deal themselves)
 --              asks ChaosPvpOptIn.allows; the spell scripts run in another Lua state, so where that global is missing it
---              reads the flags and the mirror (storage 7103332, refreshed every second: in a PvP place, the guild at war)
+--              reads the flags and the mirror (storage 7103332, refreshed every second: in a PvP place, the guild at war;
+--              7103333 - 7103335 the guilds it is at war with)
 -- Protocol (JSON {action, data} on ChaosOpcodes.pvpOptIn = 105):
 --   client -> server  hello | set {on = true / false}
 --   server -> client  state {e, on, p?, left?, cd?} (e 0 = the switch is off on this server: everyone is open)
@@ -137,7 +138,7 @@ function X.blocks(attacker, target)
 		return nil
 	end
 	return K.blocks(cfg(), {attackerOn = X.isOn(attacker), targetOn = X.isOn(target),
-		place = X.place(attacker) or X.place(target), atWar = X.atWar(attacker, target)})
+		place = X.place(attacker) and X.place(target), atWar = X.atWar(attacker, target)})
 end
 
 -- ChaosSpell.canAttack: false when the switch refuses, true otherwise (the other rules still apply there)
@@ -145,18 +146,29 @@ function X.allows(attacker, target)
 	return X.blocks(attacker, target) == nil
 end
 
--- storage +2 for the spell scripts (another Lua state: they see the flags and this mirror, not the places or the wars)
+-- storage +2 and the rival guilds +3.. for the spell scripts (another Lua state: they see the flags and this mirror, not
+-- the places or the wars)
 function X.mirror(player)
 	local W = rawget(_G, "ChaosGuildWar")
-	local war = false
+	local war, ids = false, {}
 	if W and W.guildAtWar then
 		local ok, v = pcall(W.guildAtWar, player)
 		war = ok and v or false
 	end
+	if W and W.rivalsOf then
+		local ok, v = pcall(W.rivalsOf, player)
+		ids = ok and type(v) == "table" and v or {}
+	end
+	local st = cfg().storage
 	local v = K.mirror(X.place(player) ~= nil, war)
-	local key = cfg().storage.mirror
-	if player:getStorageValue(key) ~= v then
-		player:setStorageValue(key, v)
+	if player:getStorageValue(st.mirror) ~= v then
+		player:setStorageValue(st.mirror, v)
+	end
+	local slots = st.rivals or {}
+	for i, gid in ipairs(K.rivals(ids, #slots)) do
+		if player:getStorageValue(slots[i]) ~= gid then
+			player:setStorageValue(slots[i], gid)
+		end
 	end
 	return v
 end

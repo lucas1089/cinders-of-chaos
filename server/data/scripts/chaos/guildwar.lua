@@ -267,6 +267,23 @@ function W.guildAtWar(player)
 	return false
 end
 
+-- O986: the guilds the player's guild is in an active war of ours with (the ids the spell scripts' mirror carries:
+-- pvp_optin.lua X.mirror, pvp_optin_core.lua K.fromMirror)
+function W.rivalsOf(player)
+	local g = player and player:getGuild()
+	local list = {}
+	if not g then
+		return list
+	end
+	local gid = g:getId()
+	for _, w in pairs(wars()) do
+		if w.status == "active" and (w.guild1 == gid or w.guild2 == gid) then
+			list[#list + 1] = w.guild1 == gid and w.guild2 or w.guild1
+		end
+	end
+	return list
+end
+
 -- a war of the base table between the pair that is not ours (declared on the website) also blocks a new one
 local function basePairBusy(a, b)
 	return Chaos.select(string.format("SELECT `id` FROM `guild_wars` WHERE ((`guild1` = %d AND `guild2` = %d) OR (`guild1` = %d AND " ..

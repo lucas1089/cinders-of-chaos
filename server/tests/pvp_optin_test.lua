@@ -50,6 +50,17 @@ eq(cfg.storage.last - cfg.storage.base, 9, "ten storages")
 for _, k in ipairs({"flag", "changedAt", "mirror"}) do
 	check(cfg.storage[k] >= cfg.storage.base and cfg.storage[k] <= cfg.storage.last, k .. " inside the block")
 end
+-- the rival slots (+3..): inside the block, none shared with another key, one for every war guildwar_config.lua allows
+do
+	local used = {[cfg.storage.flag] = "flag", [cfg.storage.changedAt] = "changedAt", [cfg.storage.mirror] = "mirror"}
+	for i, v in ipairs(cfg.storage.rivals) do
+		check(v >= cfg.storage.base and v <= cfg.storage.last, "rival slot " .. i .. " inside the block")
+		check(used[v] == nil, "rival slot " .. i .. " also used by " .. tostring(used[v]))
+		used[v] = "rival " .. i
+	end
+	local gw = dofile("data/scripts/chaos/guildwar_config.lua")
+	check(#cfg.storage.rivals >= (gw.maxWars or 3), "a rival slot for each of the maxWars wars")
+end
 for name, v in pairs(Chaos.storage) do
 	if name ~= "pvpOptIn" and type(v) == "number" then
 		check(v < 7103330 or v > 7103339, "storage block 7103330-7103339 also used by " .. name)
@@ -176,14 +187,28 @@ eq(K.parseCommand("banana"), "status", "unknown word")
 eq(K.mirror(true, false), 1, "mirror place")
 eq(K.mirror(false, true), 2, "mirror war")
 eq(K.mirror(true, true), 3, "mirror both")
-local place, war = K.fromMirror(1, 0, false)
-check(place == true and war == false, "one side in a place")
-place, war = K.fromMirror(2, 2, false)
-check(place == false and war == true, "two guilds at war")
-place, war = K.fromMirror(2, 2, true)
-check(war == false, "the same guild is no war")
-place, war = K.fromMirror(2, -1, false)
+local r = K.rivals({7, 2, 7, -1, 0, "x"}, 3)
+check(r[1] == 2 and r[2] == 7 and r[3] == 0 and #r == 3, "rivals: ascending, once, 0 in the empty slots")
+eq(#K.rivals(nil, 3), 3, "rivals: none")
+local place, war = K.fromMirror(1, 0, 0, 0, {}, {})
+check(place == false and war == false, "the audit (c): the attacker in a place, the target outside: no place")
+place = K.fromMirror(0, 1, 0, 0, {}, {})
+eq(place, false, "the target in a place, the attacker outside: no place")
+place = K.fromMirror(1, 1, 0, 0, {}, {})
+eq(place, true, "the audit (d): both in a place")
+place, war = K.fromMirror(2, 2, 1, 2, {2, 0, 0}, {1, 0, 0})
+check(place == false and war == true, "the audit (b): G1 and G2 at war with each other")
+place, war = K.fromMirror(2, 2, 1, 3, {2, 0, 0}, {4, 0, 0})
+eq(war, false, "the audit (a): G1 x G2 and G3 x G4 is no war between G1 and G3")
+place, war = K.fromMirror(2, 2, 1, 3, {2, 3, 0}, {4, 0, 0})
+eq(war, false, "a stale list on one side only is no war")
+place, war = K.fromMirror(2, 2, 1, 1, {1}, {1})
+eq(war, false, "the same guild is no war")
+place, war = K.fromMirror(2, -1, 1, 2, {2}, {-1, -1, -1})
 check(not place and not war, "one side without a war")
+place, war = K.fromMirror(2, 2, 0, 2, {2}, {0})
+eq(war, false, "no guild is no war")
+eq(K.blocks(cfg, {attackerOn = false, targetOn = false, place = place, atWar = war}), "self_off", "no war, no place: the switch")
 
 -- ====================================================================== pvp_optin.lua on a mocked engine
 local events, globals, talks, callbacks = {}, {}, {}, {}
@@ -368,27 +393,54 @@ check(X.pending[a:getId()] == nil, "dropped at the logout")
 
 -- the PvP places and the guild wars keep their own rules
 ChaosBlessings = {pvpPlace = function(p) return p.place end}
-b.place = "arena"
+a.place, b.place = "arena", "arena"
 eq(guard(a, b), RETURNVALUE_NOERROR, "an arena match whatever the switch")
 eq(guard(b, a), RETURNVALUE_NOERROR, "and back")
+a.place = nil
+eq(guard(a, b), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "the edge of a place: the attacker outside, refused")
+eq(guard(b, a), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "the edge of a place: the target outside, refused")
 b.place = nil
 ChaosBlessings = nil
+tiles[key(a.pos)] = {hasFlag = function(_, f) return f == TILESTATE_PVPZONE end}
 tiles[key(b.pos)] = {hasFlag = function(_, f) return f == TILESTATE_PVPZONE end}
-eq(guard(a, b), RETURNVALUE_NOERROR, "a PvP-zone tile")
+eq(guard(a, b), RETURNVALUE_NOERROR, "a PvP-zone tile, both on one")
 tiles[key(b.pos)] = nil
+eq(guard(a, b), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "the attacker on a PvP-zone tile, the target off it")
+tiles[key(a.pos)] = nil
 eq(guard(b, a), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "off the tile again")
-local g1, g2 = {getId = function() return 1 end}, {getId = function() return 2 end}
-a.guild, b.guild = g1, g2
-ChaosGuildWar = {atWar = function(p, q) return p.guild ~= q.guild end, guildAtWar = function(p) return p.guild ~= nil end}
+-- two wars: G1 x G2 and G3 x G4 (guildwar.lua W.atWar asks the pair, W.rivalsOf lists it)
+local function guild(n) return {getId = function() return n end} end
+local g1, g2, g3, g4 = guild(1), guild(2), guild(3), guild(4)
+local warsOf = {[1] = {2}, [2] = {1}, [3] = {4}, [4] = {3}}
+local function gid(p) return p.guild and p.guild:getId() end
+ChaosGuildWar = {
+	atWar = function(p, q)
+		for _, r in ipairs(warsOf[gid(p)] or {}) do
+			if r == gid(q) then return true end
+		end
+		return false
+	end,
+	guildAtWar = function(p) return warsOf[gid(p)] ~= nil end,
+	rivalsOf = function(p) return warsOf[gid(p)] or {} end,
+}
+local c3 = newPlayer("Dara", 150)
+a.guild, b.guild, c3.guild = g1, g2, g3
 eq(guard(b, a), RETURNVALUE_NOERROR, "guild war enemies fight")
+eq(guard(a, c3), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "G1 x G3, each at war with another guild: refused")
 -- the mirror for the spell scripts
 X.mirrorAll()
 eq(a.st[cfg.storage.mirror], 2, "a: the guild is at war")
+eq(a.st[cfg.storage.rivals[1]], 2, "a: the rival G2 in slot 1")
+eq(a.st[cfg.storage.rivals[2]], 0, "a: slot 2 empty")
+eq(c3.st[cfg.storage.rivals[1]], 4, "c3: the rival G4")
 eq(low.st[cfg.storage.mirror], 0, "low: nothing")
+eq(low.st[cfg.storage.rivals[1]], 0, "low: no rival")
+local warMock = ChaosGuildWar
 ChaosGuildWar = nil
-a.guild, b.guild = nil, nil
+a.guild, b.guild, c3.guild = nil, nil, nil
 X.mirrorAll()
 eq(a.st[cfg.storage.mirror], 0, "the war is over")
+eq(a.st[cfg.storage.rivals[1]], 0, "the rival slot cleared")
 
 -- the name plate's mark
 eq(X.shows(a), true, "a shows the mark")
@@ -405,16 +457,27 @@ b.st[cfg.storage.flag] = 0
 local saved = ChaosPvpOptIn
 ChaosPvpOptIn = nil -- the spell scripts' own Lua state: the flags and the mirror
 eq(ChaosSpell.canAttack(a, b), false, "mirror: b off")
-b.st[cfg.storage.mirror] = 1
-eq(ChaosSpell.canAttack(a, b), true, "mirror: b in a PvP place")
 b.st[cfg.storage.mirror] = 2
 eq(ChaosSpell.canAttack(a, b), false, "mirror: one side at war is no war")
-a.st[cfg.storage.mirror] = 2
-a.guild, b.guild = g1, g2
-eq(ChaosSpell.canAttack(a, b), true, "mirror: two guilds at war")
+b.st[cfg.storage.mirror] = 1
+eq(ChaosSpell.canAttack(a, b), false, "mirror: the audit (c), the target in a place, the attacker outside")
+a.st[cfg.storage.mirror] = 1
+eq(ChaosSpell.canAttack(a, b), true, "mirror: the audit (d), both in a PvP place")
+b.st[cfg.storage.mirror] = 0
+eq(ChaosSpell.canAttack(a, b), false, "mirror: the attacker in a place, the target outside")
+ChaosGuildWar, a.guild, b.guild, c3.guild = warMock, g1, g2, g3
+X.mirrorAll() -- the think's mirror of the wars G1 x G2 and G3 x G4
+eq(ChaosSpell.canAttack(a, b), true, "mirror: the audit (b), G1 and G2 at war with each other")
+eq(ChaosSpell.canAttack(b, a), true, "mirror: and back")
+eq(ChaosSpell.canAttack(a, c3), false, "mirror: the audit (a), G1 x G2 and G3 x G4, G1 cannot hit G3")
+eq(ChaosSpell.canAttack(c3, a), false, "mirror: nor G3 G1")
 a.guild, b.guild = g1, g1
 eq(ChaosSpell.canAttack(a, b), false, "mirror: one guild")
-a.guild, b.guild = nil, nil
+a.guild, b.guild = g3, g2
+eq(ChaosSpell.canAttack(a, b), false, "mirror: a guild changed since the last mirror: no war")
+a.guild, b.guild, c3.guild = nil, nil, nil
+ChaosGuildWar = nil
+X.mirrorAll()
 a.st[cfg.storage.mirror], b.st[cfg.storage.mirror] = 0, 0
 b.st[cfg.storage.flag] = 1
 eq(ChaosSpell.canAttack(a, b), true, "mirror: both on")

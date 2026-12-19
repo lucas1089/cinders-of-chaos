@@ -602,7 +602,7 @@ function ChaosSpell.spectators(pos, radius, onlyPlayers)
 end
 
 -- PvP by choice (O986, data/scripts/chaos/pvp_optin.lua): both players must have turned their PvP on, outside the PvP
--- places and the guild wars. ChaosPvpOptIn when this state has it; else (the spell scripts run in another Lua state) the
+-- places (both inside) and the guild wars (the two guilds at war with each other). ChaosPvpOptIn when this state has it; else (the spell scripts run in another Lua state) the
 -- stored flags and the mirror pvp_optin.lua keeps (pvp_optin_core.lua K.fromMirror), with the config read once.
 function ChaosSpell.pvpOptInAllows(casterPlayer, targetPlayer)
 	local X = rawget(_G, "ChaosPvpOptIn")
@@ -621,9 +621,19 @@ function ChaosSpell.pvpOptInAllows(casterPlayer, targetPlayer)
 		return true
 	end
 	local st = c.storage
-	local ga, gb = casterPlayer:getGuild(), targetPlayer:getGuild()
+	local function guildId(p)
+		local g = p:getGuild()
+		return g and g:getId() or 0
+	end
+	local function rivals(p)
+		local list = {}
+		for i, key in ipairs(st.rivals or {}) do
+			list[i] = p:getStorageValue(key)
+		end
+		return list
+	end
 	local place, war = K.fromMirror(casterPlayer:getStorageValue(st.mirror), targetPlayer:getStorageValue(st.mirror),
-		ga ~= nil and gb ~= nil and ga:getId() == gb:getId())
+		guildId(casterPlayer), guildId(targetPlayer), rivals(casterPlayer), rivals(targetPlayer))
 	return K.blocks(c, {attackerOn = K.isOn(casterPlayer:getStorageValue(st.flag)),
 		targetOn = K.isOn(targetPlayer:getStorageValue(st.flag)), place = place or nil, atWar = war}) == nil
 end
