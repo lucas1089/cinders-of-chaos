@@ -279,13 +279,14 @@ local function dockOpen()
   return dock and dock.isOpen and dock.isOpen() and dock or nil
 end
 
-local function closeOther(k)
+-- keepCover: the caller opens the replacement next, so the minimap stays hidden.
+local function closeOther(k, keepCover)
   if k == 'C' then
-    dismiss('I')
+    dismiss('I', keepCover)
     local dock = dockOpen()
-    if dock then dock.close() end
+    if dock then dock.close(keepCover) end
   else
-    dismiss('C')
+    dismiss('C', keepCover)
   end
 end
 
@@ -401,7 +402,7 @@ function toggle(k)
       if dock.isOpen() and dock.currentTab and dock.currentTab() == 'equip' then
         dock.close()
       else
-        if not wide() then closeOther('I') end
+        if not wide() then closeOther('I', true) end
         last = 'I'
         dock.openTab('equip')
       end
@@ -411,7 +412,7 @@ function toggle(k)
   if active[k] then dismiss(k) return true end
   if occupied(k) then return true end
   if k == 'I' then modules.game_chaosdock.closeDock() end
-  if not wide() then closeOther(k) end
+  if not wide() then closeOther(k, true) end
   last = k
   local p = g_ui.createWidget('ChaosKitWindow', rootWidget)
   local height = panelHeight()

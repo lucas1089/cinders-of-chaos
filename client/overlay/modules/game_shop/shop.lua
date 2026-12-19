@@ -1191,9 +1191,12 @@ function addOffer(category, data, sel, parent)
     applyArt(card, data, 40)
   elseif data["type"] == "outfit" then
     card = g_ui.createWidget('ShopCardCreature', parent)
-    card.creature:setOutfit(data["outfit"])
-    if data["outfit"] and data["outfit"]["rotating"] then
-      card.creature:setAutoRotating(true)
+    -- an offer without an outfit keeps the empty creature slot and its art
+    if data["outfit"] then
+      card.creature:setOutfit(data["outfit"])
+      if data["outfit"]["rotating"] then
+        card.creature:setAutoRotating(true)
+      end
     end
     applyArt(card, data, 40)
   elseif data["type"] == "image" then
