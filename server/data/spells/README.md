@@ -2409,8 +2409,9 @@ ailment chances, Maximum Life and the regeneration ladder. Nothing was held back
   Hail of Dawn ~1830, Final Verdict ~1080, Frozen Crypt ~990, Doomtide ~1000, Colossus Fall ~620, Dawnpiercer ~260.
 - Spells that deal damage from the script (Final Verdict, Hail of Dawn, Umbral Stride, Forked Storm, Vaulting Cleave) check the same rules as the
   engine before hitting a player (`ChaosSpell.canAttack`): no damage in or out of protection zones / no-PvP zones, below the protection level,
-  inside the party, on no-PvP worlds, or against a player in secure mode (this server's `Creature:onTargetCombat` rule). Verified: with the
-  target in secure mode or in a protection zone they are cancelled with no damage; without, they hit.
+  inside the party or against a player in secure mode. On no-PvP worlds the caster and target must both stand on PvP tiles.
+  The engine checks the arena teams and phase at hit time. The F4 lab verified scripted damage against an active enemy
+  and zero damage during the countdown or after leaving the arena with the caster opted out.
 - Iron Will reduces any damage the knight takes (players included) by 25%, after the engine's PvP halving.
 - Loops that only pick monsters (Forked Storm jumps, Iron Bellow taunt/slow, Tear in the Weave pull, slows from area ticks) never touch players.
 

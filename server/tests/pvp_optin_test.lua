@@ -298,10 +298,13 @@ local a, b = newPlayer("Alda", 120), newPlayer("Brom", 140)
 eq(guard(a, b), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "both off: refused")
 eq(lastMsg(a), cfg.messages.self_off, "the attacker hears why")
 local summon = {isPlayer = function() return false end, getMaster = function() return a end}
+local defender = {isPlayer = function() return false end, getMaster = function() return b end}
+eq(guard(a, defender), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "off against a summon")
+eq(guard(summon, defender), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "off against another summon")
 eq(guard(summon, b), RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "a summon of a player with PvP off: refused")
 local monster = {isPlayer = function() return false end, getMaster = function() return nil end}
 eq(guard(monster, b), RETURNVALUE_NOERROR, "a monster hits a player")
-eq(guard(a, {isPlayer = function() return false end}), RETURNVALUE_NOERROR, "a player hits a monster")
+eq(guard(a, monster), RETURNVALUE_NOERROR, "a player hits a monster")
 eq(guard(a, a), RETURNVALUE_NOERROR, "the player itself")
 eq(guard(nil, b), RETURNVALUE_NOERROR, "no attacker")
 
@@ -344,6 +347,8 @@ clock = clock + 10
 globals.ChaosPvpOptInThink.onThink(1000)
 eq(X.isOn(b), true, "b on")
 eq(guard(a, b), RETURNVALUE_NOERROR, "both on: allowed")
+eq(guard(a, defender), RETURNVALUE_NOERROR, "both on against a summon")
+eq(guard(summon, defender), RETURNVALUE_NOERROR, "both summons on")
 eq(guard(b, a), RETURNVALUE_NOERROR, "both ways")
 pvpCmd.onSay(nil, b, nil, "")
 eq(lastMsg(b), cfg.messages.status_on, "status")
@@ -481,6 +486,27 @@ X.mirrorAll()
 a.st[cfg.storage.mirror], b.st[cfg.storage.mirror] = 0, 0
 b.st[cfg.storage.flag] = 1
 eq(ChaosSpell.canAttack(a, b), true, "mirror: both on")
+do
+	local world, arena = Game.getWorldType, ChaosArena
+	Game.getWorldType = function() return WORLD_TYPE_NO_PVP end
+	local floor = {hasFlag = function(_, f) return f == TILESTATE_PVPZONE end}
+	local ordinary = {hasFlag = function() return false end}
+	tiles[key(a.pos)], tiles[key(b.pos)] = ordinary, ordinary
+	eq(ChaosSpell.canAttack(a, b), false, "no-pvp: both on outside the arena")
+	tiles[key(a.pos)] = floor
+	eq(ChaosSpell.canAttack(a, b), false, "no-pvp: target outside")
+	eq(ChaosSpell.canAttack(b, a), false, "no-pvp: caster outside")
+	tiles[key(b.pos)] = floor
+	b.st[cfg.storage.flag], b.st[cfg.storage.mirror] = 0, 1
+	eq(ChaosSpell.canAttack(a, b), true, "no-pvp: mirrored arena on two PvP tiles")
+	ChaosArena = {foe = function() return false end}
+	eq(ChaosSpell.canAttack(a, b), false, "no-pvp: arena guard refuses")
+	ChaosArena.foe = function() return true end
+	eq(ChaosSpell.canAttack(a, b), true, "no-pvp: active arena foe")
+	tiles[key(a.pos)], tiles[key(b.pos)] = nil, nil
+	b.st[cfg.storage.mirror] = 0
+	Game.getWorldType, ChaosArena = world, arena
+end
 b.st[cfg.storage.flag] = 0
 ChaosPvpOptIn = saved
 

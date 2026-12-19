@@ -29,7 +29,8 @@ Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
   world_pvp       config.lua worldType and protectionLevel, pvp_optin_config.lua enabled (F4 of docs/BETA_READINESS.md,
                   owner 2026-12-15): OK for "pvp" with PvP by choice on and protectionLevel 50 or more (prod_config.py,
                   O370); WARN for "no-pvp" (the contingency); FAIL for open PvP ("pvp" with enabled = false, or
-                  "pvp-enforced"), another value, protectionLevel below 50, or unreadable
+                  "pvp-enforced"), another value, protectionLevel below 50, or unreadable. Config only: the OK and the WARN
+                  name the engine they need, built with server/src-patches/0102-pvp-optin.patch (the binary is not read)
   patch_notes     data/patchnotes/LAUNCHDATE.md and .pt-br.md: WARN when missing; OK "not checked" while no launch date is set
   database        counts only: players, accounts, accounts with coins, players_online, chaos_beta_testers: WARN when
                   there are players or coins (expected before the wipe, not after it)
@@ -73,6 +74,7 @@ BACKUP_MAX_HOURS = 24
 LIST_MAX = 5
 MC_SALT_MIN = 32   # multiclient.lua SALT_MIN: a shorter CHAOS_MC_SALT is ignored by the server
 PROTECTION_LEVEL_MIN = 50   # prod_config.py protectionLevel (O370): the Arena's entry level, no PvP below it
+ENGINE_PVP_PATCH = '0102-pvp-optin'   # server/src-patches/: F4 needs it in the engine as well as pvp_optin.lua
 CRON_FILE = '/etc/cron.d/chaos-beta-coins'
 DB_COUNTS = ('players', 'accounts', 'accounts_with_coins', 'players_online', 'beta_testers')
 
@@ -567,7 +569,10 @@ def check_client_guard(config_text, env_text, key_file_ok, path='config.lua'):
 def check_world_pvp(config_text, optin_text, path='config.lua', optin_path='pvp_optin_config.lua'):
     """F4 (docs/BETA_READINESS.md, owner 2026-12-15): the beta opens with worldType "pvp" and PvP by choice
     (pvp_optin_config.lua enabled = true: a player fights a player only when both turned their PvP on). "no-pvp" is the
-    contingency. Open PvP never. The engine reads worldType in any case."""
+    contingency. Open PvP never. The engine reads worldType in any case. Both modes need the engine built with
+    ENGINE_PVP_PATCH: pvp_optin.lua (onTargetCombat) alone leaves fields, damage conditions and doTargetCombat from Lua
+    open, and without it the no-pvp arena floor is not a PvP tile. The binary has no mark of its patches, so the line
+    names the requirement instead of checking it."""
     name = 'world_pvp'
     if config_text is None:
         return unreadable(name, path)
@@ -576,7 +581,8 @@ def check_world_pvp(config_text, optin_text, path='config.lua', optin_path='pvp_
         return unreadable(name, "'worldType' in %s" % path)
     wt = wt.lower()
     if wt == 'no-pvp':
-        return warn(name, 'worldType = "no-pvp": the contingency of F4, no PvP but the arena. The plan is "pvp" with PvP by choice.')
+        return warn(name, 'worldType = "no-pvp": the contingency of F4, no PvP but the arena. The plan is "pvp" with PvP by choice. '
+                    'The arena needs the engine built with %s.' % ENGINE_PVP_PATCH)
     if wt != 'pvp':
         return fail(name, 'worldType = "%s": PvP would be open to everyone. Use "pvp" with PvP by choice, or "no-pvp".' % wt)
     prot = lua_value(strip_comments(config_text), 'protectionLevel')
@@ -590,7 +596,8 @@ def check_world_pvp(config_text, optin_text, path='config.lua', optin_path='pvp_
                     'Use %d (prod_config.py).' % (prot, PROTECTION_LEVEL_MIN, PROTECTION_LEVEL_MIN))
     if v is True:
         return ok(name, 'worldType = "pvp", %s enabled = true, protectionLevel = %d: PvP only between players who turned it on. '
-                  'This is the config only: the live rule is pvp_optin.lua (onTargetCombat), with the server running.' % (optin_path, prot))
+                  'Config only: the rule is pvp_optin.lua (onTargetCombat) with the engine built with %s (fields, conditions, '
+                  'doTargetCombat from Lua).' % (optin_path, prot, ENGINE_PVP_PATCH))
     if v is False:
         return fail(name, 'worldType = "pvp" with %s enabled = false: PvP is open to everyone. Set enabled = true, '
                     'or worldType = "no-pvp".' % optin_path)

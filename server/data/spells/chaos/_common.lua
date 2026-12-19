@@ -639,7 +639,7 @@ function ChaosSpell.pvpOptInAllows(casterPlayer, targetPlayer)
 end
 
 -- A monster the caster may hit with manually looped spells (never the caster's own summons).
--- PvP rules for damage the scripts deal themselves (doTargetCombat skips the engine's checks): the same rules as
+-- PvP rules for damage the scripts deal themselves (0102 also checks the final hit): the same rules as
 -- Combat::canDoCombat plus this server's Creature:onTargetCombat (a player in secure mode cannot be attacked,
 -- party members cannot hit each other). Monsters and their summons are always fair game here.
 function ChaosSpell.canAttack(caster, target)
@@ -665,8 +665,19 @@ function ChaosSpell.canAttack(caster, target)
 	if not casterPlayer then
 		return true
 	end
-	if casterPlayer == targetPlayer or Game.getWorldType() == WORLD_TYPE_NO_PVP then
+	if casterPlayer == targetPlayer then
 		return false
+	end
+	if Game.getWorldType() == WORLD_TYPE_NO_PVP then
+		-- F4. Require two PvP tiles just as the engine does. The full match guard also runs
+		-- at damage time, including in spell states that do not share the arena roster.
+		local from, to = Tile(casterPlayer:getPosition()), Tile(targetPlayer:getPosition())
+		if not from or not to or not from:hasFlag(TILESTATE_PVPZONE) or not to:hasFlag(TILESTATE_PVPZONE) then
+			return false
+		end
+		if ChaosArena and ChaosArena.foe and not ChaosArena.foe(casterPlayer, targetPlayer) then
+			return false
+		end
 	end
 	-- guild siege arena: its own rules (data/scripts/chaos/siege.lua; nil = not the siege's business)
 	local siege = ChaosSiege and ChaosSiege.canAttack and ChaosSiege.canAttack(casterPlayer, targetPlayer)
