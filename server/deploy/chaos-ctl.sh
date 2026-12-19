@@ -4241,7 +4241,10 @@ PY
     [ -f "$lwtool" ] || die "no $lwtool (CHAOS_REPO): update the server's repo first (update-apply)"
     command -v python3 >/dev/null 2>&1 || die "python3-not-found"
     [ -d "$ROOT/mariadb/bin" ] && PATH="$PATH:$ROOT/mariadb/bin"
-    lwdb=$( set -a; . "$ENVFILE"; set +a; echo "${CHAOS_DB_NAME:-chaos}" )
+    # shellcheck disable=SC2031
+    IFS=$'\t' read -r lwdb lwenv_bdir <<EOF
+$( set -a; . "$ENVFILE"; set +a; printf '%s\t%s\n' "${CHAOS_DB_NAME:-chaos}" "${CHAOS_BACKUP_DIR:-/var/backups/chaos}" )
+EOF
     if [ "$lwwrite" -eq 0 ]; then
       echo "launch_wipe=dry-run"
       lwrc=0
@@ -4250,7 +4253,7 @@ PY
       exit 0
     fi
     need_unit
-    lwbdir=${BACKUPDIR:-$( . "$ENVFILE" 2>/dev/null; echo "${CHAOS_BACKUP_DIR:-/var/backups/chaos}" )}
+    lwbdir=${BACKUPDIR:-$lwenv_bdir}
     lwstart=$(date +%s)
     CHAOS_CTL_NO_SUDO=1 "$SELF" backup || die "launch-wipe: the backup failed; nothing changed"
     lwdump=""
