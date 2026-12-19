@@ -872,7 +872,7 @@ end
 -- a step whose flags the client's Go button marks (windows to see, info to read): server side the step must be the current one
 function W.go(player, stepKey)
 	local c = C()
-	if get(player, "state") ~= c.states.active then
+	if W.replaced(player) or get(player, "state") ~= c.states.active then
 		return false
 	end
 	local step = c.steps[get(player, "step")]
@@ -905,7 +905,7 @@ end
 
 function W.skip(player, scope)
 	local c = C()
-	if get(player, "state") ~= c.states.active then
+	if W.replaced(player) or get(player, "state") ~= c.states.active then
 		return false
 	end
 	if scope == "chapter" then

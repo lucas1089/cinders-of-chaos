@@ -118,6 +118,16 @@ return {
 	-- start of that instance), never in a fight
 	instances = {enabled = true, openShare = 0.8, closeAfterSec = 600, lowShare = 0.34, highShare = 0.75},
 
+	-- level bands (owner 2026-12-15, beta): a character below the band of the zone it stands in (campaign_world.json
+	-- `level`) is told once a zone and a session: a toast of the ordinary queue (game_chaosnotify "levelhint", it waits
+	-- under an open window) and a status line in the chat; a login more than sessionGapSec after the logout starts a new
+	-- session, a reconnect within it does not. Nothing is refused
+	levelHint = {enabled = true, sessionGapSec = 900},
+
+	-- the quest giver by its pt-BR name inside a pt-BR step sentence (owner 2026-12-18: "Fale com a Guardiã Ysolde", the
+	-- name of the Oath's texts); English keeps the NPC's name
+	npcNames = {["Warden Ysolde"] = {pt = "a Guardiã Ysolde"}},
+
 	-- messages (English; pt-BR in i18n_strings.lua)
 	messages = {
 		sealed = "The way is sealed: defeat %s to open it.",
@@ -141,6 +151,7 @@ return {
 		reward = "Act reward: %s gold to your bank.",
 		rewardItem = "Act reward: %d x %s.",
 		trackerTitle = "Campaign",
+		levelHint = "%s: recommended level %d to %d",
 		qBossDown = "%s is defeated. Finish the act's quest to open the way.",
 		instGo = "You move to instance %d of %s.",
 		instSame = "You are already in that instance.",

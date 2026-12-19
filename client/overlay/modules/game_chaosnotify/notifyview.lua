@@ -18,6 +18,7 @@ V.MESSAGE_TYPES = {
   seasonpass = 'SEASON_PASS',
   pact = 'PACT', -- the Chaos Pact (or the Pacto Completo) ends soon (pact.lua, O317)
   journey = 'JOURNEY',
+  levelhint = 'LEVEL_HINT', -- the level band of a campaign zone (server campaign.lua): an ordinary toast, not "danger"
   invasion = 'INVASION',
   -- the world events (server worldevents.lua: the Wandering Merchant's shop, Chaos Storm, Golden Hour); they came as
   -- 'invasion' and showed INVASION with crossed axes (V35, seen in a client 2026-11-27)

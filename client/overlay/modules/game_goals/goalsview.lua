@@ -84,6 +84,8 @@ function V.onWelcome(st, data)
   st.welcome = list(data.rows)
   st.welcomeStep, st.welcomeCount = num(data.step), num(data.count)
   st.welcomeChapter = type(data.chapterName) == 'string' and data.chapterName or ''
+  -- the campaign's act quest (server campaign_core.lua K.trackerView) has no skip line
+  st.welcomeNoSkip = data.noSkip == true
   return st
 end
 
@@ -110,7 +112,9 @@ function V.onMQ(st, data)
   data = type(data) == 'table' and data or {}
   st.mq = {
     state = num(data.state, -1), step = num(data.step, 1), count = num(data.count),
-    chapters = list(data.chapters), steps = list(data.steps), epilogue = list(data.epilogue)
+    chapters = list(data.chapters), steps = list(data.steps), epilogue = list(data.epilogue),
+    -- the campaign's page (server campaign_core.lua K.questState) has no Go and no Skip button
+    noGo = data.noGo == true
   }
   return st
 end

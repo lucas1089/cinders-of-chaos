@@ -952,8 +952,9 @@ end
 -- ---------------------------------------------------------------- the quest log and tracker (O1038)
 -- the row the goals tracker shows (game_goals "welcome", the main quest's own row) for the open step: line = the text of
 -- the step (K.questLine said in the character's language), target = K.questTarget. -> {title, step, count, chapter,
--- chapterName, rows = {{key, title, progress, target, state, hint, where}}}
-function K.trackerView(act, steps, i, kills, line, target, title, chapterName, hold)
+-- chapterName, noSkip, rows = {{key, title, progress, target, state, hint, where}}}. hint: the row's second line (the band
+-- of the step's zone, owner 2026-12-15), the act's name without one. noSkip: the act quest has no skip line
+function K.trackerView(act, steps, i, kills, line, target, title, chapterName, hold, hint)
 	local s = steps[i]
 	if not s then
 		return {rows = {}}
@@ -966,16 +967,22 @@ function K.trackerView(act, steps, i, kills, line, target, title, chapterName, h
 	if target and target.pos then
 		where = {k = "pos", pos = {x = target.pos.x, y = target.pos.y, z = target.pos.z}, label = target.n}
 	end
-	return {title = title, step = i, count = #steps, chapter = act.index, chapterName = chapterName or act.name,
+	return {title = title, step = i, count = #steps, chapter = act.index, chapterName = chapterName or act.name, noSkip = true,
 		rows = {{key = "campaign_" .. act.id .. "_" .. i, title = line, progress = progress, target = goal,
-			state = (not hold and progress >= goal and s.kind == "kill") and "done" or "open", hint = act.name, where = where}}}
+			state = (not hold and progress >= goal and s.kind == "kill") and "done" or "open", hint = hint or act.name, where = where}}}
 end
 
 -- the whole campaign for the chapter window (game_goals "mq"): every act a chapter, the steps of the open act. lines(act,
--- step, i) -> the text of a step. -> the shape of mainquest.lua W.state
-function K.questState(idx, mask, stepIndex, stepsOf, lines, chapterNames)
+-- step, i) -> the text of a step. opts (owner 2026-12-15): hint(act, step) -> the step's band line (nil: the act's label),
+-- label(act) -> the act's name in the character's language. A step with a band line shows no "(level N)" of its own (the
+-- band says it). noGo: the page has no Go and no Skip button (the campaign has neither). -> the shape of mainquest.lua W.state
+function K.questState(idx, mask, stepIndex, stepsOf, lines, chapterNames, opts)
+	opts = opts or {}
+	local function label(act)
+		return opts.label and opts.label(act) or act.name
+	end
 	local cur = K.currentAct(idx, mask)
-	local out = {state = cur and 0 or 1, step = 1, count = 0, chapters = {}, steps = {}, epilogue = {}}
+	local out = {state = cur and 0 or 1, noGo = true, step = 1, count = 0, chapters = {}, steps = {}, epilogue = {}}
 	local n = 0
 	for _, act in ipairs(idx.acts) do
 		if act.post then
@@ -989,15 +996,16 @@ function K.questState(idx, mask, stepIndex, stepsOf, lines, chapterNames)
 		end
 		local doneSteps = done and #steps or (act == cur and math.max(0, (stepIndex or 1) - 1) or 0)
 		out.chapters[#out.chapters + 1] = {n = act.index, name = chapterNames and chapterNames[act.index] or act.name,
-			intro = act.name, from = lo == math.huge and 0 or lo, to = hi, done = doneSteps, total = #steps}
+			intro = label(act), from = lo == math.huge and 0 or lo, to = hi, done = doneSteps, total = #steps}
 		for i, s in ipairs(steps) do
 			n = n + 1
 			local st = (done or (act == cur and i < (stepIndex or 1))) and "done" or ((act == cur and i == (stepIndex or 1)) and "open" or "todo")
 			if st == "open" then
 				out.step = n
 			end
-			out.steps[#out.steps + 1] = {i = n, key = "campaign_" .. act.id .. "_" .. i, ch = act.index, level = s.level or 0,
-				title = lines(act, s, i), hint = act.name, state = st}
+			local band = opts.hint and opts.hint(act, s) or nil
+			out.steps[#out.steps + 1] = {i = n, key = "campaign_" .. act.id .. "_" .. i, ch = act.index,
+				level = band and 0 or (s.level or 0), title = lines(act, s, i), hint = band or label(act), state = st}
 		end
 	end
 	out.count = n
@@ -1272,6 +1280,127 @@ function K.startTown(idx)
 		end
 	end
 	return nil
+end
+
+-- ---------------------------------------------------------------- level bands (owner 2026-12-15, beta)
+-- The band of a zone is the `level` {lo, hi} of campaign_world.json. It informs and never refuses: every zone stays open
+-- on foot. A character below a zone's lo is told once a zone and a session (campaign.lua, the top centre window), and
+-- the act quest's journal rows name the band of the step's zone.
+
+-- the band of a zone -> lo, hi; nil when the data has none
+function K.band(zone)
+	local l = type(zone) == "table" and zone.level
+	local lo = type(l) == "table" and tonumber(l[1]) or 0
+	if lo <= 0 then
+		return nil
+	end
+	return lo, math.max(lo, tonumber(l[2]) or lo)
+end
+
+-- the band of an act: the lowest lo and the highest hi of its zones; nil when none has a band
+function K.actBand(act)
+	local lo, hi
+	for _, zone in ipairs(act and act.zones or {}) do
+		local a, b = K.band(zone)
+		if a then
+			lo, hi = math.min(lo or a, a), math.max(hi or b, b)
+		end
+	end
+	return lo, hi
+end
+
+-- the zone of a quest step: the kill and reach steps' own, the zone that holds the boss of a boss step; nil for a talk step
+function K.stepZone(act, step)
+	if type(step) ~= "table" then
+		return nil
+	end
+	if step.zone then
+		return step.zone
+	end
+	if step.kind == "boss" then
+		for i = #(act and act.zones or {}), 1, -1 do
+			local zone = act.zones[i]
+			if zone.boss and zone.boss.name == step.name then
+				return zone
+			end
+		end
+	end
+	return nil
+end
+
+-- the zone a position lies in (any copy), or nil
+function K.zoneAt(idx, p)
+	local cp = K.copyAt(idx, p)
+	return cp and cp.zone or nil
+end
+
+-- what one session of a character was told: memo = {seen = {[zone id] = true}, leftAt}. A login more than gapSec after
+-- the logout starts a new session (nothing seen); a reconnect within gapSec keeps it
+function K.hintLogin(memo, now, gapSec)
+	memo = memo or {seen = {}}
+	if memo.leftAt and now - memo.leftAt > (tonumber(gapSec) or 0) then
+		memo.seen = {}
+	end
+	memo.leftAt = nil
+	return memo
+end
+
+function K.hintLogout(memo, now)
+	if memo then
+		memo.leftAt = now
+	end
+	return memo
+end
+
+-- the memos of characters gone longer than gapSec are dropped (a new login starts a new session anyway)
+function K.hintSweep(memos, now, gapSec)
+	for guid, memo in pairs(memos or {}) do
+		if memo.leftAt and now - memo.leftAt > (tonumber(gapSec) or 0) then
+			memos[guid] = nil
+		end
+	end
+	return memos
+end
+
+-- is a character of `level` in `zone` told the band now? -> lo, hi (the zone is marked as told) or nil: no band, at or
+-- above its lo, or told already this session
+function K.levelHint(memo, zone, level)
+	local lo, hi = K.band(zone)
+	if not (memo and lo and zone.id) or (tonumber(level) or 0) >= lo or memo.seen[zone.id] then
+		return nil
+	end
+	memo.seen[zone.id] = true
+	return lo, hi
+end
+
+-- ---------------------------------------------------------------- names in a sentence (owner 2026-12-18)
+-- the act's name in the character's language: the campaign data names the acts in pt-BR ("Prólogo", "Ato I"); English
+-- reads "Prologue", "Act I". Another name stays as it is
+function K.actLabel(act, pt)
+	local name = tostring(act and act.name or "")
+	if pt then
+		return name
+	end
+	if name == "Prólogo" then
+		return "Prologue"
+	end
+	local roman = name:match("^Ato (%u+)$")
+	return roman and ("Act " .. roman) or name
+end
+
+-- a name inside a sentence: its leading article in lower case ("The Well Ghoul" -> "the Well Ghoul", "O Carniçal do Poço"
+-- -> "o Carniçal do Poço"); a name without one stays
+local ARTICLES = {"The", "O", "A", "Os", "As"}
+function K.midName(name)
+	if type(name) ~= "string" then
+		return name
+	end
+	for _, a in ipairs(ARTICLES) do
+		if name:sub(1, #a + 1) == a .. " " then
+			return a:lower() .. name:sub(#a + 1)
+		end
+	end
+	return name
 end
 
 return K

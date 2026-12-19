@@ -87,6 +87,26 @@ assert(shown.visible == false)
 closeNotification()
 addNotification('INVASION', 'd')
 assert(shown.visible ~= false)
+closeNotification()
+-- the level band of a campaign zone (server campaign.lua "levelhint"): informative, it waits under an open window and
+-- shows when the last one closes; a danger warning in the same state would show at once
+covered = true
+json = json or {decode = function() return {action = 'levelhint', message = 'Fortaleza do Dizimo: recommended level 55 to 80'} end}
+onExtendedOpcode(nil, 79, '{"action":"levelhint","message":"Fortaleza do Dizimo: recommended level 55 to 80"}')
+assert(shown and shown.visible == false, 'the level hint waits under an open window')
+assert(titles[#titles] == 'CAUTION', 'the level hint title')
+local hint = shown
+advance(5000)
+assert(shown == hint and shown.visible == false, 'still waiting while the window is open')
+covered = false
+advance(100)
+assert(shown == hint and shown.visible == true, 'shown when the last window closes')
+closeNotification()
+-- the title follows the language at the show, not at the load (pt-BR set after the module loaded)
+tr = function(s) return s == 'CAUTION' and 'CUIDADO' or s end
+addNotification('LEVEL_HINT', 'Campos de Varn: nivel recomendado 15 a 35')
+assert(titles[#titles] == 'CUIDADO', 'the title in the language of the show: ' .. tostring(titles[#titles]))
+tr = nil
 onGameEnd()
 addNotification('GM_BROADCAST', 'e')
 local fresh = shown

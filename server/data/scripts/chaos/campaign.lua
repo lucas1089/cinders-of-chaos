@@ -219,14 +219,57 @@ local function holdOf(player, step)
 	return K.levelHold(X.idx, step, lv)
 end
 
+local function isPt(player)
+	return Chaos.lang and Chaos.lang(player) == "pt-BR" or false
+end
+
+-- owner 2026-12-18: names inside a step's sentence. The boss of a boss step in the character's language with its article in
+-- lower case ("Missão: derrote o Carniçal do Poço."; English "Quest: defeat the Well Ghoul."), the quest giver by its pt-BR
+-- name in pt-BR (campaign_config.lua npcNames: "Warden Ysolde" -> "a Guardiã Ysolde")
+local function shownArgs(player, step, args)
+	local pt = isPt(player)
+	local out = {}
+	for i, a in ipairs(args) do
+		if type(a) == "string" and step.kind == "boss" and a == step.name then
+			local nm = ChaosI18n and ChaosI18n.bossName and ChaosI18n.bossName(pt and "pt-BR" or "en", a) or a
+			a = K.midName(nm)
+		elseif type(a) == "string" and step.kind == "talk" and a == step.npc and pt then
+			local row = cfg.npcNames and cfg.npcNames[a]
+			a = row and row.pt or a
+		end
+		out[i] = a
+	end
+	return out
+end
+
 local function stepText(player, step, kills, hold)
 	local key, args = K.questLine(step, kills, hold)
-	return Chaos.t(player, M[key], (table.unpack or unpack)(args))
+	return Chaos.t(player, M[key], (table.unpack or unpack)(shownArgs(player, step, args)))
 end
 
 local function sayStep(player, step, kills)
 	local key, args = K.questLine(step, kills, holdOf(player, step))
-	return say(player, true, M[key], (table.unpack or unpack)(args))
+	return say(player, true, M[key], (table.unpack or unpack)(shownArgs(player, step, args)))
+end
+
+local function actLabel(player, act)
+	return K.actLabel(act, isPt(player))
+end
+
+-- the band line of a step (owner 2026-12-15): "Campos de Varn: nível recomendado 15 a 35"; the talk step names the act's
+-- band. nil with no band
+local function bandHint(player, act, step)
+	local zone = K.stepZone(act, step)
+	local lo, hi
+	if zone then
+		lo, hi = K.band(zone)
+	else
+		lo, hi = K.actBand(act)
+	end
+	if not lo then
+		return nil
+	end
+	return Chaos.t(player, M.levelHint, zone and zone.name or actLabel(player, act), lo, hi)
 end
 
 local function sayChapter(player, act)
@@ -427,7 +470,7 @@ function X.view(player)
 	local hold = holdOf(player, step)
 	local target = K.questTarget(X.idx, act, step, player:getPosition(), hold)
 	return K.trackerView(act, steps, i, kills, stepText(player, step, kills, hold), target, Chaos.t(player, M.trackerTitle),
-		chapterNames(player)[act.index], hold)
+		chapterNames(player)[act.index], hold, bandHint(player, act, step) or actLabel(player, act))
 end
 
 X.sent = X.sent or {}
@@ -437,8 +480,8 @@ function X.refresh(player, force)
 		return false
 	end
 	local r = v.rows[1]
-	local sig = r and string.format("%s|%d|%s|%d/%d|%s", tostring(r.key), v.step or 0, r.title, r.progress, r.target,
-		r.where and r.where.pos and K.key(r.where.pos) or "") or "hidden"
+	local sig = r and string.format("%s|%d|%s|%d/%d|%s|%s", tostring(r.key), v.step or 0, r.title, r.progress, r.target,
+		r.where and r.where.pos and K.key(r.where.pos) or "", tostring(r.hint)) or "hidden"
 	local pid = player:getId()
 	if not force and X.sent[pid] == sig then
 		return false
@@ -458,7 +501,34 @@ function X.questState(player)
 	local function line(act, s, i)
 		return stepText(player, s, 0, nil)
 	end
-	return K.questState(X.idx, actMask(player), math.max(1, storage(player, ST.step)), stepsOf, line, chapterNames(player))
+	return K.questState(X.idx, actMask(player), math.max(1, storage(player, ST.step)), stepsOf, line, chapterNames(player),
+		{hint = function(act, s) return bandHint(player, act, s) end, label = function(act) return actLabel(player, act) end})
+end
+
+-- ---------------------------------------------------------------- the zone band warning (owner 2026-12-15, beta)
+local LH = cfg.levelHint or {}
+X.hint = X.hint or {} -- guid -> what this session was told (K.hintLogin)
+
+-- the band of the zone the player stands in, once a zone and a session, when below it: a toast of the ordinary queue
+-- (notifications opcode "levelhint", game_chaosnotify LEVEL_HINT: it waits under an open window) and a status line in the
+-- chat (the engine sends an extended opcode to a client that does not know it without an error, so the line always goes)
+function X.levelHint(player, zone)
+	local lv = levelOf(player)
+	if LH.enabled == false or not zone or not lv then
+		return nil
+	end
+	local guid = player:getGuid()
+	X.hint[guid] = X.hint[guid] or {seen = {}}
+	local lo, hi = K.levelHint(X.hint[guid], zone, lv)
+	if not lo then
+		return nil
+	end
+	local text = Chaos.t(player, M.levelHint, zone.name, lo, hi)
+	pcall(function()
+		player:sendExtendedOpcode(ChaosOpcodes.notifications, json.encode({action = "levelhint", level = lo, message = text}))
+	end)
+	player:sendTextMessage(MESSAGE_STATUS_DEFAULT or MESSAGE_INFO_DESCR, text)
+	return text
 end
 
 -- the quest guide target of the character's open act quest step (questguide.lua source "campaign"); nil off a
@@ -1142,6 +1212,7 @@ function X.watch()
 		return
 	end
 	try("instances", X.instancesTick)
+	K.hintSweep(X.hint, os.time(), LH.sessionGapSec)
 	X.atStart = X.atStart or {}
 	for _, player in ipairs(Game.getPlayers() or {}) do
 		-- O1052: a character inside a post-campaign zone it may not enter yet (on foot from the zone before) goes back
@@ -1169,6 +1240,9 @@ function X.watch()
 			if open > 1 then
 				try("offer", X.sendInstances, player)
 			end
+		end
+		if not sz then
+			try("level hint", X.levelHint, player, K.zoneAt(X.idx, player:getPosition()))
 		end
 		if X.questsOn() then
 			try("quest", X.questTick, player)
@@ -1352,6 +1426,7 @@ function login.onLogin(player)
 	if X.active() then
 		player:registerEvent("ChaosCampaignExtended")
 		player:registerEvent("ChaosCampaignLogout")
+		X.hint[player:getGuid()] = K.hintLogin(X.hint[player:getGuid()], os.time(), LH.sessionGapSec)
 		if X.questsOn() then
 			player:registerEvent("ChaosCampaignKill")
 			try("quest", X.questTick, player, true)
@@ -1376,6 +1451,7 @@ local logout = CreatureEvent("ChaosCampaignLogout")
 function logout.onLogout(player)
 	X.busy[player:getGuid()] = nil
 	X.sent[player:getId()], X.counted[player:getId()] = nil, nil
+	K.hintLogout(X.hint[player:getGuid()], os.time())
 	if X.holds then
 		X.holds[player:getId()] = nil
 	end

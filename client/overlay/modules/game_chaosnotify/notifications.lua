@@ -99,6 +99,13 @@ local NOTIFICATION_TYPES = {
         title = tr("REALM WAR"),
         duration = 9000,
     },
+    -- the level band of a campaign zone the character is below (server campaign.lua, owner 2026-12-15): informative,
+    -- so it waits its turn and under an open window like any ordinary toast (never the urgent danger slot)
+    LEVEL_HINT = {
+        icon = "images/toast/announce.png",
+        title = tr("CAUTION"),
+        duration = 8000,
+    },
     -- Cursed Chest (server data/scripts/chaos/cursedchest.lua, O244): the chest rises, the hordes, the loot
     CURSED_CHEST = {
         icon = "images/toast/invasion.png",
@@ -990,7 +997,9 @@ function addNotification(notificationType, message, customIcon, monsterLookType,
     local notificationData = {
         notificationType = notificationType,
         icon = customIcon or typeData.icon,
-        title = typeData.title,
+        -- tr() again at the show: the table is built at load, before the language of the session may be set (UI tour of
+        -- 2026-12-19: CAUTION in a pt-BR client); a title already translated has no key and stays
+        title = tr(typeData.title),
         message = message,
         monsterLookType = monsterLookType,
         inviteData = inviteData,
@@ -1134,6 +1143,13 @@ function onExtendedOpcode(protocol, opcode, buffer)
         pact = function(data)
             if data.message then
                 addNotification("PACT", data.message)
+            end
+        end,
+
+        -- the level band of a campaign zone (server campaign.lua): the ordinary queue
+        levelhint = function(data)
+            if data.message then
+                addNotification("LEVEL_HINT", data.message)
             end
         end,
 

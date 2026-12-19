@@ -24,6 +24,8 @@ eq(V.typeOfAction('newcard'), 'NEW_CARD', 'newcard kind (the Deck of Cards toast
 eq(V.typeOfAction('timeleft'), 'TIME_LEFT', 'timeleft kind (instance time warnings, not ACHIEVEMENT)')
 eq(V.typeOfAction('yourturn'), 'YOUR_TURN', 'yourturn kind (the waiting line)')
 eq(V.typeOfAction('spellquest'), 'SPELL_QUEST', 'spellquest kind (spell unlock quest toasts)')
+eq(V.typeOfAction('levelhint'), 'LEVEL_HINT', 'levelhint kind (the band of a campaign zone, an ordinary toast)')
+eq(V.isRoutine('LEVEL_HINT'), false, 'the level hint is not merged as a routine update')
 eq(V.typeOfAction('partyInvite'), nil, 'not a message kind')
 -- every kind the server's ChaosNotify.send accepts has a toast type here
 local src = io.open(here .. '/../../../../server/data/scripts/chaos/notifications.lua')

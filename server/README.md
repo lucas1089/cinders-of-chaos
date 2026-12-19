@@ -46086,6 +46086,33 @@ Tests: `tests/campaign_test.lua`, `campaign_engine_test.lua`, `campaign_npc_test
 `badges_test.lua`, `cards_test.lua`, `spellquest_test.lua`, `xmas_decor_test.lua`, `i18n_test.lua`,
 `tools/patch_base_chest_storage_test.py`.
 
+**Level bands and the Journal (owner 2026-12-15, beta; texts owner 2026-12-18).** The band of a zone is its `level`
+{lo, hi} of `campaign_world.json` (`K.band`; an act's band: its zones' lowest lo and highest hi, `K.actBand`). It informs.
+Nothing is refused, every zone stays open on foot, XP and the bands are unchanged.
+- **The warning.** A character below the lo of the zone it stands in (`K.zoneAt`, `K.levelHint`) is told once a zone and
+  a session in the top centre window: the notifications opcode, action `levelhint`, a toast of the ordinary queue
+  (`game_chaosnotify` `LEVEL_HINT`, title CUIDADO / CAUTION) that waits under an open window, never the urgent `danger`
+  slot. "Fortaleza do Dízimo: nível recomendado 55 a 80" (English "Fortaleza do Dízimo: recommended level 55 to 80"; zone
+  names stay pt-BR). The same line always goes to the chat as a status line: the engine sends an extended opcode to a
+  client that does not know it without an error. At or above the lo, or with no known level: nothing.
+- **A session** (`K.hintLogin` / `K.hintLogout`, in memory by character): a login within `campaign_config.lua`
+  `levelHint.sessionGapSec` (900) of the logout is a reconnect and is not told again; a later login starts a new session.
+  The watch sweeps the memos of characters gone longer than that (`K.hintSweep`). `levelHint.enabled = false` turns it off.
+- **Tracker row.** Its hint is the band line of the step's zone (`K.stepZone`: the kill and reach steps' own, the boss's
+  zone for the boss step); the talk step names the act's band ("Prólogo: nível recomendado 1 a 15"). `noSkip`: the
+  tracker has no "Skip" line for the act quest. The row goes again when the band line changes (language).
+- **Journal page** (`K.questState` opts): a step with a band line shows no "(level N)" of its own; the intro of a chapter
+  is the act's name in the character's language (`K.actLabel`: "Prologue", "Act I" … "Act VI" in English). `noGo`: no
+  Go and no Skip chapter button; `mainquest.lua` `W.go` and `W.skip` do nothing on a campaign map.
+- **Names in a sentence** (`campaign.lua` `shownArgs`): the boss of a boss step in the character's language with its
+  article in lower case (`K.midName`: "Quest: derrote o Carniçal do Poço.", English "Quest: defeat the Well Ghoul."); the
+  quest giver by its pt-BR name in pt-BR (`npcNames`: "Quest: fale com a Guardiã Ysolde em …"; English keeps "Warden
+  Ysolde"). Zone names keep no article.
+- Tests: `tests/campaign_test.lua` (bands, step zones, session, sweep, labels, names, rows, page),
+  `tests/campaign_engine_test.lua` (told once below the band, nothing at the lo, a reconnect not told again, a new session
+  told, the sweep, a client without the window, off, the row and page lines, pt-BR names),
+  `game_chaosnotify/notifications_test.lua`, `notifyview_test.lua`, `game_goals/goalsview_test.lua`.
+
 ## Campaign as one continuous world (O972) (`tools/world_continent.py`, `tools/world_campaign.py`, `campaign.lua`)
 
 Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or stairs. Open and irregular, where a player can take the wrong path. Approved: act gates are passages on foot that open when the act is done; Earth, Sky and Hell meet on foot.
