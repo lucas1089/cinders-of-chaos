@@ -1039,7 +1039,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
 | 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
 | 7103320 - 7103329 | fight board (`Chaos.storage.fightBoard`, O928): +0 is 1 while the player turned the board off (no board is sent); +1..9 free |
-| 7103330 - 7103339 | PvP by choice (`Chaos.storage.pvpOptIn`, `pvp_optin_config.lua` `storage`, O986; 7103400 - 7103409 went to the new spells of O982): +0 the flag (1 on; anything else off, the default), +1 the time of the last change, +2 the mirror the spell scripts read (bit 1 in a PvP place, bit 2 the guild at war), +3..+9 free |
+| 7103330 - 7103339 | PvP by choice (`Chaos.storage.pvpOptIn`, `pvp_optin_config.lua` `storage`, O986; 7103400 - 7103409 went to the new spells of O982): +0 the flag (1 on; anything else off, the default), +1 the time of the last change, +2 the mirror the spell scripts read (bit 1 in a PvP place, bit 2 the guild at war), +3..+5 the guilds it is at war with (one id a slot, 0 empty, as many as `guildwar_config.lua` `maxWars`), +6..+9 free |
 | 7103110 | the damage over time tick flag (`dot_config.lua storage`, O474): the id of the creature a scripted tick hits, -1 outside a tick; written by the spells (`ChaosDot.run`), read by the damage events |
 | 7103120 - 7103129 | effect owner marks (`Chaos.storage.fxOwner`, `data/lib/chaos_fx_owner.lua`, O567): +0 is 1 while the player's client wants the marks of its own effects (set at the client's `hello`, -1 at login and logout); +1..+9 free |
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
@@ -36437,7 +36437,7 @@ attacked by a player only when both turned their PvP on.
 Owner 2026-12-11 (pt-BR, translated): "PvP: in the beta, PvP only by the player's choice (turn on/off outside the cities),
 instead of open for everyone from level 50, so new players are not hunted in their first hour." Files: `pvp_optin.lua`
 (engine), `pvp_optin_core.lua` (pure), `pvp_optin_config.lua` (numbers, texts), client `game_pvpswitch`; hooks in
-`nameplate.lua` / `nameplate_core.lua` (the mark), `guildwar.lua` (`W.atWar`, `W.guildAtWar`), `data/spells/chaos/_common.lua`
+`nameplate.lua` / `nameplate_core.lua` (the mark), `guildwar.lua` (`W.atWar`, `W.guildAtWar`, `W.rivalsOf`), `data/spells/chaos/_common.lua`
 (`ChaosSpell.pvpOptInAllows` in `ChaosSpell.canAttack`).
 
 - **The rule.** `worldType` stays `"pvp"` and `protectionLevel` 50 (`prod_config.py`). With `pvp_optin_config.lua`
@@ -36446,7 +36446,8 @@ instead of open for everyone from level 50, so new players are not hunted in the
   back with no other change (no guard, no mark, the button hidden, the Services row says PvP is open from level 50).
 - **What keeps its own rules** (the switch has no say, `pvp_optin_core.lua` `K.blocks`): every PvP place
   `ChaosBlessings.pvpPlace` names (the arena, the battleground and its Frontier Field, the guild siege, the Scorched Marches
-  with its duels, a PvP-zone tile), either side standing in one; and two players whose guilds are in an active war of ours
+  with its duels, a PvP-zone tile), with BOTH sides standing in one (a hit across the edge of a place is the open world's);
+  and two players whose guilds are in an active war of ours with each other
   (`ChaosGuildWar.atWar`; a war declared only in the base `guild_wars` table is not seen). The scheduled mini-event
   free-for-all happens in those places too. Party members, guild mates, secure mode, skulls, frags and the protection level
   stay the engine's and the base server's: the switch only takes attacks away, it never allows one.
@@ -36466,9 +36467,11 @@ instead of open for everyone from level 50, so new players are not hunted in the
   Turn it on with the PvP button to attack players." / "That player has PvP off."); melee, distance, runes, the engine's spells and
   area spells (asked per target) go through it. The Chaos spells that deal damage from their script ask
   `ChaosSpell.canAttack`, which asks `ChaosPvpOptIn.allows`; the spell scripts run in another Lua state, so where that
-  global is missing they read the two flags and the mirror storage 7103332 that the think refreshes every second for every
-  online player (bit 1 in a PvP place, bit 2 the guild in an active war; two guilds at war pass there even when not at war
-  with each other, the one approximation).
+  global is missing they read the two flags, the mirror storage 7103332 and the rival guilds 7103333 - 7103335 that the
+  think refreshes every second for every online player (bit 1 in a PvP place, bit 2 the guild in an active war; the ids of
+  the guilds it is at war with, `W.rivalsOf`). `K.fromMirror` wants bit 1 on both players and each guild on the other's
+  rival list: a G1 x G2 war and a G3 x G4 war give G1 no hit on G3 (audit 2026-12-19), and a list one second stale after a
+  guild change gives no war.
 - **Protocol.** Opcode 105 (`ChaosOpcodes.pvpOptIn`): client -> server `hello` | `set {on}`; server -> client
   `state {e, on, p?, left?, cd?}` (e 0: the rule is off, the button hides).
 - **Tester bots.** The PvP checks and the O811 / O808 fights hit testers only inside the PvP places (`tester_pvp.py`

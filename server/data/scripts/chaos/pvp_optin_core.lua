@@ -4,7 +4,7 @@
 --   K.isOn(value)                       the stored flag (storage +0) -> boolean; only 1 is on (the default is off)
 --   K.blocks(cfg, ctx)                  nil when the opt-in has no objection to a player hitting a player, else the
 --                                       refusal key ("self_off" / "target_off"). ctx {attackerOn, targetOn, place, atWar}:
---                                       place = the PvP place either side stands in (arena, battleground, siege, pvp zone,
+--                                       place = both sides stand in a PvP place (arena, battleground, siege, pvp zone,
 --                                       ChaosBlessings.pvpPlace) and atWar = the two guilds are at war: those keep their
 --                                       own rules, the opt-in has no say. enabled = false: never an objection.
 --   K.request(cfg, st, want, now, ctx)  the player asks for on (true) or off (false). st {on, changedAt, pending}
@@ -19,8 +19,12 @@
 --   K.mirror(place, war)                the value of storage +2 the spell scripts read (they run in another Lua state
 --                                       and see neither the PvP places nor the wars): bit 1 in a PvP place, bit 2 the
 --                                       player's guild is in a war of ours
---   K.fromMirror(a, b, sameGuild)       two such values -> place, atWar for K.blocks (a war needs two guilds that are
---                                       not the same; the pair itself is not known there, so any two warring guilds pass)
+--   K.rivals(ids, slots)                the guilds the player's guild is at war with, for storages +3.. (`slots` of
+--                                       them): the positive ids once each, ascending, 0 in the empty slots
+--   K.fromMirror(a, b, ga, gb, ra, rb)  the two mirror values, the two guild ids (0 without one) and the two rival lists
+--                                       (K.rivals) -> place, atWar for K.blocks: place only when BOTH stand in a PvP
+--                                       place (a hit across the edge of one is the open world's), atWar only when each
+--                                       guild is on the other's rival list (two wars of other guilds are no war)
 -- Lua 5.1 / LuaJIT and Lua 5.3.
 
 ChaosPvpOptInCore = ChaosPvpOptInCore or {}
@@ -134,12 +138,48 @@ function K.mirror(place, war)
 	return (place and 1 or 0) + (war and 2 or 0)
 end
 
-function K.fromMirror(a, b, sameGuild)
+local function id(v)
+	v = tonumber(v)
+	if not v or v ~= v or v < 1 then
+		return 0
+	end
+	return math.floor(v)
+end
+
+function K.rivals(ids, slots)
+	local seen, list = {}, {}
+	for _, v in ipairs(type(ids) == "table" and ids or {}) do
+		v = id(v)
+		if v > 0 and not seen[v] then
+			seen[v] = true
+			list[#list + 1] = v
+		end
+	end
+	table.sort(list)
+	local out = {}
+	for i = 1, slots or 0 do
+		out[i] = list[i] or 0
+	end
+	return out
+end
+
+local function listed(list, v)
+	for _, x in ipairs(type(list) == "table" and list or {}) do
+		if id(x) == v then
+			return true
+		end
+	end
+	return false
+end
+
+function K.fromMirror(a, b, ga, gb, ra, rb)
 	a, b = math.floor(tonumber(a) or 0), math.floor(tonumber(b) or 0)
 	local function bit(v, n)
 		return v > 0 and math.floor(v / n) % 2 == 1
 	end
-	return bit(a, 1) or bit(b, 1), bit(a, 2) and bit(b, 2) and not sameGuild
+	ga, gb = id(ga), id(gb)
+	local war = ga > 0 and gb > 0 and ga ~= gb and listed(ra, gb) and listed(rb, ga)
+	return bit(a, 1) and bit(b, 1), war
 end
 
 return K
