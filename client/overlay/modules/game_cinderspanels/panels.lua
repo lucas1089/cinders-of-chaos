@@ -262,8 +262,31 @@ local function inventory(p, h)
   return refresh
 end
 
+-- Shortcuts work at every supported desktop resolution. Only the side-by-side
+-- layout needs room; below it one panel replaces the other.
 local function desktop()
-  return g_game.isOnline() and not g_app.isMobile() and rootWidget:getWidth() >= 1080 and rootWidget:getHeight() >= 600
+  return g_game.isOnline() and not g_app.isMobile()
+end
+
+local function wide()
+  return rootWidget:getWidth() >= 1080 and rootWidget:getHeight() >= 600
+end
+
+local last
+
+local function dockOpen()
+  local dock = dockApi()
+  return dock and dock.isOpen and dock.isOpen() and dock or nil
+end
+
+local function closeOther(k)
+  if k == 'C' then
+    dismiss('I')
+    local dock = dockOpen()
+    if dock then dock.close() end
+  else
+    dismiss('C')
+  end
 end
 
 -- Never consume a movement, action-bar or classic hotkey. Some profiles bind M to the map.
@@ -285,6 +308,7 @@ end
 
 local function tick()
   if not desktop() then return closeAll() end
+  if not wide() and active.C and (active.I or dockOpen()) then closeOther(last or 'C') end
   local rebuild = {}
   for k, a in pairs(active) do
     if a.window:getHeight() ~= panelHeight() then
@@ -311,7 +335,8 @@ local function tick()
   end
 end
 
-function isDesktop() return desktop() end
+-- The dock hosts the 50-slot inventory only beside the character sheet.
+function isDesktop() return desktop() and wide() end
 
 function inventoryHeight(availH)
   availH = tonumber(availH) or 560
@@ -376,6 +401,8 @@ function toggle(k)
       if dock.isOpen() and dock.currentTab and dock.currentTab() == 'equip' then
         dock.close()
       else
+        if not wide() then closeOther('I') end
+        last = 'I'
         dock.openTab('equip')
       end
       return true
@@ -384,6 +411,8 @@ function toggle(k)
   if active[k] then dismiss(k) return true end
   if occupied(k) then return true end
   if k == 'I' then modules.game_chaosdock.closeDock() end
+  if not wide() then closeOther(k) end
+  last = k
   local p = g_ui.createWidget('ChaosKitWindow', rootWidget)
   local height = panelHeight()
   p:setId(k == 'C' and 'cindersSheet' or 'cindersInventory')

@@ -3,7 +3,7 @@ local dir = arg[0]:match('^(.*/)') or ''
 local function noop() end
 local function yes() return true end
 local function no() return false end
-local height, chat, focused, edit, mobile = 720, false, true, false, false
+local screen, height, chat, focused, edit, mobile = 1280, 720, false, true, false, false
 local scheduled, launched, used = nil, nil, { C = true, M = true }
 local windows, slots, inventory = {}, {}, {}
 KeyboardNoModifier, KeyboardShiftModifier = 0, 4
@@ -19,7 +19,7 @@ g_game = { isOnline = yes, getLocalPlayer = function() return player end }
 g_app = { isMobile = function() return mobile end }
 local editor = {getClassName=function() return 'UITextEdit' end, isEnabled=yes}
 local game = {getClassName=function() return 'UIWidget' end, getFocusedChild=function() if edit then return editor end end}
-rootWidget = {getWidth=function() return 1280 end, getHeight=function() return height end,
+rootWidget = {getWidth=function() return screen end, getHeight=function() return height end,
   getFocusedChild=function() if focused then return game end end}
 local widgets = {}
 local W = {}
@@ -109,10 +109,32 @@ assert(press('C') and press('I'))
 height=620 scheduled()
 assert(windows[3].dead and windows[4].dead and windows[5].height==540 and windows[6].height==540)
 assert(press('P') and launched=='Passive Tree' and not scheduled)
-height=540 assert(not press('I') and not route('Inventory'))
+height=540 assert(press('I') and isOpen('I') and route('Inventory') and not isOpen('I'))
 height=720 assert(route('Character Info') and route('Inventory'))
 g_game.onGameEnd()
-assert(not scheduled and windows[7].dead and windows[8].dead)
+assert(not scheduled and windows[8].dead and windows[9].dead)
+-- Below 1080 px the shortcuts keep working and one panel replaces the other.
+for _, size in ipairs({{1024, 768}, {800, 600}}) do
+  screen, height = size[1], size[2]
+  local n = #windows
+  assert(not isDesktop())
+  assert(press('C') and isOpen('C') and scheduled, 'C opens at ' .. screen)
+  scheduled()
+  assert(isOpen('C') and not windows[n+1].dead, 'tick keeps C at ' .. screen)
+  assert(press('I') and isOpen('I') and not isOpen('C') and windows[n+1].dead, 'I replaces C at ' .. screen)
+  scheduled()
+  assert(isOpen('I') and not windows[n+2].dead, 'tick keeps I at ' .. screen)
+  assert(press('C') and isOpen('C') and not isOpen('I'), 'C replaces I at ' .. screen)
+  assert(press('Escape') and not isOpen('C') and not scheduled, 'Esc closes at ' .. screen)
+  launched = nil
+  assert(press('P') and launched == 'Passive Tree', 'P launches at ' .. screen)
+end
+screen, height = 1280, 720
+assert(press('C') and press('I') and isOpen('C') and isOpen('I'))
+screen = 1024 scheduled()
+assert(isOpen('I') and not isOpen('C'), 'shrinking keeps the latest panel')
+assert(press('Escape') and not scheduled)
+screen = 1280
 -- unified desktop dock: I delegates to ChaosDock('equip'), attaches 50-slot cindersInventory, works beside C, Esc closes both
 do
   function W:setWidth(v) self.width = v end
@@ -139,6 +161,12 @@ do
   assert(press('C') and isOpen('C') and isOpen('I'), 'C and unified dock open together')
   assert(not route('Main Quest') and dockOpen and isOpen('C'), 'dock route keeps dock and C intact')
   assert(press('Escape') and not dockOpen and not isOpen('I') and not isOpen('C'), 'Esc closes both C and unified dock')
+  screen = 1024
+  assert(press('I') and dockOpen and dockTab == 'equip')
+  assert(press('C') and isOpen('C') and not dockOpen, 'C replaces the dock below 1080 px')
+  assert(press('I') and dockOpen and not isOpen('C'), 'dock replaces C below 1080 px')
+  assert(press('Escape') and not dockOpen and not isOpen('I'))
+  screen = 1280
 end
 terminate()
 assert(not rootWidget.onKeyDown)

@@ -1192,7 +1192,7 @@ function addOffer(category, data, sel, parent)
   elseif data["type"] == "outfit" then
     card = g_ui.createWidget('ShopCardCreature', parent)
     card.creature:setOutfit(data["outfit"])
-    if data["outfit"]["rotating"] then
+    if data["outfit"] and data["outfit"]["rotating"] then
       card.creature:setAutoRotating(true)
     end
     applyArt(card, data, 40)
