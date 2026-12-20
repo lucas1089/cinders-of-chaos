@@ -6,8 +6,11 @@ criação".
 
 Status: **só plano.** Nada foi construído ainda. As escolhas do dono (2026-12-20): app web local, e primeiro monstros e loot.
 
-A referência foi um kit de outro servidor, visto em capturas de tela. Dele vêm só as ideias, escritas aqui com as nossas
-palavras. Nenhum código, arte ou nome dele entra no repo (`check_names.py`).
+O plano reúne ideias de duas referências visuais enviadas em capturas de tela em 2026-12-20:
+- Um kit completo de criação e edição de servidor e conteúdo em 19 abas: magias, monstros, magias de monstro, NPCs, missões e storages, ações de item, editor de itens, scripts, looks, vocações, raids e tiles, gerador de mapa, gerador de gráficos, site, módulos do cliente, config, calculadora, sprites (dat/spr), ajustes, créditos e ajuda.
+- Um estúdio visual de revisão, exportação e refinamento iterativo de sprites e outfits: catálogo com aprovação e amostras de paleta, palco animado em quatro direções, exportadores em um clique, atalhos de melhoria, anotação em caneta vermelha sobre a imagem e fila de execução por agente/script.
+
+Delas vêm só as ideias, escritas aqui com as nossas palavras. Nenhum código, arte, marca ou nome externo entra no repo (`check_names.py`).
 
 ## 1. O que é
 
@@ -60,16 +63,17 @@ Legenda: **Temos** são os scripts e checagens que já existem. **Falta** é o q
 ### 3.1 Monstros e loot (fase 1)
 
 - **Temos:**
-  - os 153 monstros nossos em XML (`server/data/monster/monsters/chaos/`);
+  - os **318 monstros XML** nossos em `server/data/monster/monsters/chaos/` (18 pastas) e **5 monstros Lua** em `server/data/monster/lua/chaos/`;
   - `tune_monsters.py` (ajustes por tabela) e `fix_monster_xml.py` (a lista de magias, efeitos e flags que existem);
   - `check_content.py`, `audit_monster_loot.py` (Legendary por kill e por hora, defeitos de loot) e `onehit_model.py` (um golpe contra a vida mais fraca);
   - `gen_bounty_pool.py`, as looks (`monster_*_looks.csv`, `audit_idle_looks.py`, `audit_shared_looks.py`);
   - os nomes de item (`base_item_names.csv`, `chaos_items.xml`) e os nomes pt-BR dos bosses (`boss_names_pt.csv`).
 - **Falta:**
   - **Lista** com busca, filtro por faixa de level, boss / hunt, raça e elemento.
-  - **Formulário:** nome, descrição, raça, experiência, velocidade, vida, level, look e cores, cadáver, flags, elementos, imunidades, troca de alvo, vozes, summons, script.
+  - **Formulário:** nome, descrição, raça, experiência, velocidade, vida atual/máxima, level, armor, defense, **`Look`** (`outfit`, `item`, `corpse`, `mount`), **`Colours`** (`head`, `body`, `legs`, `feet`, `addons`), **`Target change`** (`every ms`, `chance %`, `script`), `target distance`, `static attack %`, `run on health`, elementos, imunidades, vozes, summons e script.
+  - **Flags clicáveis em pílulas:** `summonable`, `attackable`, `hostile`, `illusionable`, `convinceable`, `pushable`, `canpushitems`, `hidden health`, `challengeable`, `ignores spawn block`, `walks on energy/fire/poison` e demais flags de `fix_monster_xml.py`.
   - **Ataques e defesas:** tabela clicável. Nome, intervalo, chance, mínimo e máximo, alcance, raio, comprimento e spread, efeitos, duração e speedchange. Listas fechadas tiradas de `fix_monster_xml.py`.
-  - **Loot:** busca de item por nome ou id com o ícone, chance em % (1 a 100000), contagem, e o valor esperado por kill.
+  - **Loot:** contexto de `rateLoot` do servidor no cabeçalho, busca de item por nome ou id com ícone, `+ Adicionar`, chance em `%` (`100 000 = 100%`), contagem mínima e máxima, valor esperado por kill e botão `×` por linha.
   - **"Como aparece no jogo":** o texto do look ("You see a ..."), e o nome pt-BR quando é boss.
   - **Prévia da look:** as 4 direções, parado e andando, no chão do par (a renderização de `datspr.py`).
   - **Comparação com os vizinhos:** vida, golpe, experiência e ouro por kill contra os monstros de level parecido, em percentil.
@@ -78,7 +82,7 @@ Legenda: **Temos** são os scripts e checagens que já existem. **Falta** é o q
   - **Novo monstro "copiar de":** um nome novo e a linha de registro nos arquivos que o registram.
 
 Cuidado: gravar o XML sem reformatar o arquivo inteiro. Só os blocos alterados são reescritos, no formato da casa. O resto do
-texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta faz isso em todos os 153 arquivos.
+texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta faz isso em todos os **318 arquivos XML**.
 
 ### 3.2 Itens (fase 2)
 
@@ -86,14 +90,15 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
   - `chaos_items.xml` (273 itens), `items_xml.py` (o leitor único);
   - os `install_*.py` que gravam `items.otb` e `items.xml`;
   - as regras de equipar (`chaos_equip_rules.lua`, `audit_equip_tooltips.py`) e os tipos de arma (`audit_weapon_types.py`);
-  - as cobertura por classe (`weapon_coverage.lua`, `gear_coverage.lua`) e os preços (`check_npc_prices.py`, `store_model.lua`).
+  - as coberturas por classe (`weapon_coverage.lua`, `gear_coverage.lua`) e os preços (`check_npc_prices.py`, `store_model.lua`).
 - **Falta:**
-  - Uma grade de sprites e uma lista, com filtros: armas, armaduras, containers, sem entrada no items.xml, sprite nova sem otb.
-  - Formulário de atributos com as listas fechadas do motor, e "copiar atributos de".
-  - O texto da tooltip como o jogo mostra, os bônus nossos e as regras de equipar.
-  - "Usado em": loot de quem, loja de qual NPC, quest, receita.
-  - O próximo id livre no otb.
-  - Gravação no arquivo nosso certo, ou uma linha de `install_*`.
+  - Alternador **Lista vs Grade de sprites** com paginação e contadores nos chips de filtro: `Todos`, `No items.xml`, `Faltando no items.xml`, `Armas`, `Armaduras`, `Containers`, `Usados pela Forge` e `Sprites novas fora do otb`.
+  - Formulário de atributos com `Copiar atributos de`, remoção individual (`×`), botão `+ Adicionar` com listas fechadas do motor e bloco próprio de **bônus do Cinders** (dano, penetração, velocidade de ataque, crítico) com conversão efetiva ao lado de cada campo.
+  - Prévia ao vivo do texto de tooltip exatamente como o jogo mostra (incluindo requisitos de nível e vocação).
+  - Painel **Regras de equipar** (`chaos_equip_rules.lua` / `movements.xml`): chips de vocações alternáveis, `slot`, `level`, `magic level`, `premium` e botão `remover`.
+  - Prévia de **XML isolado**: só a entrada editada muda, linhas vizinhas ficam intactas e gera cópia `.bak`, com botão `Editar XML à mão`.
+  - **"Usado em":** loot de quem, loja de qual NPC, quest e receita.
+  - Botão **`Próximo id livre no otb`** e gravação no arquivo nosso certo ou em linha de `install_*`.
 
 ### 3.3 Magias de jogador e de monstro (fase 3)
 
@@ -115,14 +120,14 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
   - `add_vocations.py`, `docs/CLASSES.md`;
   - `progression_model.lua` (minutos por level), `skill_model.lua` e os modelos de chefe, torre e fenda.
 - **Falta:**
-  - Tela de vocação: vida, mana e capacidade por level, regeneração, fórmulas.
-  - Gráficos de vida, mana e dano por level das 21 classes, com a mediana.
+  - **Cartões lado a lado por vocação:** `HP/level`, `Mana/level`, `Cap/level`, regeneração, fórmulas e `Base DMG %`.
+  - **Comparador de níveis configurável:** chips editáveis (`50`, `100`, `200`, `500`, `1000`, `2000`, `3000`, `5000`, `+ adicionar nível`), matriz comparativa de HP/Mana por nível e gráficos de linha comparando todas as 21 classes com a mediana.
   - A calculadora geral: o golpe de um monstro contra uma classe, o tempo para matar, e a experiência e o ouro por hora de uma hunt.
 
 ### 3.5 NPCs, missões e storages (fase 4)
 
 - **Temos:**
-  - 37 NPCs em `server/data/npc/`;
+  - **30 NPCs XML e 32 scripts Lua** em `server/data/npc/`;
   - as quests (`tales_config.lua`, `mainquest_config.lua`, `campaign_config.lua`) e `check_quest_npcs.py` (as marcas de quest);
   - a tabela de storages no `server/README.md` "Storage keys" (blocos de 7100000 a 7127999), e as lojas com `check_npc_prices.py`.
 - **Falta:**
@@ -144,32 +149,53 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
 - **Temos:** muito, mas em linha de comando e dentro do editor de mapa.
   - **Planejador de área:** `area_plan_*.py`, `areagen_core.lua` e os campos do O1054: ritmo, nichos e arena, veios, cristas e abismos, ilhas, manchas de tom, set pieces e cidades.
   - **Mundo:** `world_gen.py`, `world_campaign.py`, `campaign_audit.py`.
-  - **Aprender estilo:** `area_style_learn.py` e `world_learn.py`, a partir de um .otbm, só estatísticas.
+  - **Aprender estilo:** `area_style_learn.py` e `world_learn.py`, a partir de um `.otbm`, só estatísticas.
   - **Checagens:** `audit_map_tiles.py`, `audit_houses.py`, `audit_hunts.py`, `audit_plan_look.py` e o `map_write_guard.py`.
   - **Editor de mapa:** File > New world, Generate here, Link hunts, Teleport room e Fill all hunts.
 - **Falta:**
-  - Uma tela com abas: Biblioteca de estilos, Mundo, Terra e água, Natureza, Subterrâneo, Cidades e estradas, Hunts, Spawns, Biomas, Monstros, Paleta, Regras.
-  - Os campos de cada aba ligados aos campos do plano.
-  - **Biblioteca de estilos:** uma pasta de .otbm e capturas por tipo (hunt, cidade, casa, caverna). "Aprender" roda os learners e mostra, por arquivo, o que foi aprendido. As capturas entram com peso menor.
+  - Tela com 12 sub-abas: `Biblioteca de estilos`, `Mundo`, `Terra e água`, `Natureza`, `Subterrâneo`, `Cidades e estradas`, `Hunts`, `Spawns`, `Biomas`, `Monstros`, `Paleta` e `Regras`.
+  - Os campos de cada aba ligados diretamente aos campos de `areaplan/schema.json`.
+  - **Biblioteca de estilos mista (`.otbm` + `.png`):** pasta de referências por tipo (`hunts`, `cidades`, `casas`, `quests`, `cavernas`, `navios`), botões **`+ Adicionar pasta`**, **`Reescanear`**, checkbox **`usar mapa principal também`**, campo **`.png sqm [32] px`** e botão **`Aprender`**.
+  - **Prioridade e limpeza no aprendizado:** cortes de `.otbm` entram como fonte principal (exibindo `tiles`, `recortes` e **`itens pegáveis ignorados`**, para nunca aprender loot solto no chão); capturas `.png` de mapas entram como apoio de menor prioridade (`lower priority`), cada arquivo com selo `aprendido`. **Hoje não temos leitor/aprendiz de `.png` de mapa nem relatório de itens pegáveis filtrados.**
   - **Prévia:** o mapa gerado com as sprites do par, o zoom de minimapa, as camadas e o andar de cima transparente.
   - **Checar e salvar:** tamanho, terra e água, cidades, casas, hunts, entradas de caverna e spawns, e as regras (nada pegável no chão, ids sem sprite, todo buraco com escada embaixo, casas fechadas, hunts alcançáveis, nenhum pedaço copiado da referência). Grava `.otbm`, `-spawn.xml` e `-house.xml`.
 
-### 3.8 Gráficos e sprites (fase 6)
+### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**
-  - **Leitura e checagem do par:** `datspr.py`, `check_pair.py`, `craft_check.py` e `sprite_quality.py`.
-  - **Geração:** `gemini_redraw.py`, `nb3_craft.py`, as ferramentas de PixelLab, `pixel_grid.py`, `idle_loop.py`, `oblique_lean.py` e os construtores de par por versão.
-- **Falta:**
+  - **Leitura e checagem do par:** `datspr.py`, `check_pair.py`, `craft_check.py`, `sprite_quality.py`, `style_check.py` e a regra oficial **`sprite_gate.py`** + `sprite_gate_test.py` (referências: `class_redraw`, `plaguemedic` e `crimsonlich`; `ghoulshaman` descartado).
+  - **Geração e manequins:** `gemini_redraw.py`, `nb3_craft.py` (`docs/SPRITE_NB3.md`), o pacote `client/tools/sprites/nb3/` (`build_cinders_oblique_mannequins.py`, `extract_nb3_strip.py`, `assemble_sheet.py`, `stabilize_strip.py`, `build_quad_mannequins.py`), as ferramentas de PixelLab, `pixel_grid.py`, `idle_loop.py`, `fix_idle_breath.py`, `oblique_lean.py` e os construtores de par por versão.
+- **Falta — Navegador e montador do par:**
   - **Navegador do par:** itens, roupas, efeitos e mísseis, com animação e flags.
   - **Montador de objeto:** uma sprite nova vira um item ou uma roupa por um construtor de par (nunca um par editado à mão).
-  - **Gerar e comparar:** palavras, manequim ou referência nossa, a resposta, o corte, a checagem e a comparação com as nossas sprites no chão. A regra Sources continua no código: só arte nossa sai.
+- **Falta — Estúdio visual de revisão, exportação e refinamento iterativo:**
+  1. **Catálogo visual com fluxo de aprovação:** campo de busca por nome, slug, tag ou categoria; chips com contadores (`Todos`, `✓ Aprovados`, `✗ Desaprovados`, `Pendentes`); filtro de categoria, botão `Agrupar` e `+ Categoria`. Cada cartão mostra miniatura, nome, `slug`, tag de categoria, **4 amostras de cor da paleta dominante**, rodapé técnico (`Base: <ref>` · `✓ 0 rosa` zero vazamento `#FF00FF` · dimensões da célula · selo **`sprite_gate.py` PASS/FAIL** e `lean`) e 4 ações rápidas (`✓ Aprovar`, `✗ Desaprovar`, `✎ Renomear/Categoria`, `🗑 Excluir`).
+  2. **Palco de inspeção interativa:** alternância entre `Stand (Respirando)`, `Walk`, `Sheet completa` e `Etapas (Escadinha)`; modo `4 Direções` simultâneas (`N Costas`, `L Direita`, `S Frente`, `O Esquerda`) ou direção isolada (`N/E/S/W`); zoom inteiro exato (`1×`, `2×`, `3×`); fundos alternáveis (`Grade` xadrez, `Piso/Grama` real 32×32 do par, `Escuro`).
+  3. **Exportadores em um clique:**
+     - **`.obd`** (exportação de objeto compatível com inspetores externos — exige novo serializador Python sobre `datspr.py`);
+     - linha pronta de `art_import/*.csv` para `import_art_things.py`;
+     - `Sheet completa` (layout do motor ou `256×320`) e `Sheet reduzida` (`256×192`);
+     - `Preview GIF` e `Preview MP4` (1× e 3× no piso real);
+     - `Escadinha PNG` (quadro a quadro / etapas de transformação);
+     - `Preset JSON`, `Metadata` (incluindo relatório JSON de `sprite_gate.py` e histórico de revisões) e **`Apresentação HTML`** autônoma para revisão de lotes.
+  4. **Painel de refinamento iterativo e variações:**
+     - alternância **`Melhorar / Refazer este item`** (mantém o mesmo ID/slug com histórico de revisões e antes/depois) vs **`Criar Variação / Novo`**;
+     - **atalhos de melhoria clicáveis** (gerais: cabelo/silhueta, rosto/olhos/acessório, sombreamento/dobras, braços/postura, roupa/cores/costuras, animação Stand/Walk, remover pixels soltos; e específicos do Cinders: corrigir inclinação oblíqua 14–22 px, corrigir recorte na borda, travar arma nos 8 quadros, escurecer contorno + luz topo-esquerda, limpar costas do Norte sem olhos);
+     - **anotação em caneta vermelha no preview** para marcar a região exata que precisa de correção antes de reenviar ao gerador;
+     - **seletor de executor local na fila de jobs:** `NB3 Oblíquo cinders_oblique_64`, `Gemini Redraw`, pós-processamento por código (`craft_fix.py`, `pixel_grid.py`, `fix_idle_breath.py`) ou revalidação em lote com `sprite_gate.py`.
+  - A regra de fontes continua travada no código: só arte nossa (`OWN_ART`), texto em nossas palavras ou manequins CC0 saem da máquina.
 
-### 3.9 Site, módulos do cliente, config e servidor (fase 7)
+### 3.9 Looks, site, módulos do cliente, créditos, config, ajustes e ajuda (fase 7)
 
 - **Temos:**
   - o site (`website/overlay`, testes PHP) e os módulos do cliente (`client/overlay/modules`, `check_modules.py`, `check_locales.py`);
+  - `docs/CREDITS.md`, `gen_credits.py`, `check_credits.py`;
   - o `chaos-ctl.sh` com o app de admin Android e o desktop.
 - **Falta:**
+  - **Aba `Looks`:** navegador de outfits, mounts e addons com prévia ao vivo da máscara de 4 cores (`#ffff00`, `#ff0000`, `#00ff00`, `#0000ff`) e busca reversa ("usado por quais monstros, NPCs e scripts").
+  - **Aba `Créditos`:** leitura e validação de `docs/CREDITS.md` com botão para rodar `gen_credits.py` e `check_credits.py`.
+  - **Aba `Ajustes`:** edição guiada de `tools/forge/forge.json` (caminhos da base, do par e idioma pt-BR/en) sem expor segredos.
+  - **Aba `Ajuda / ?`:** atalhos de teclado, guia rápido e links diretos para os READMEs de cada sistema.
   - Leitura dos módulos e das janelas do cliente com os textos pt-BR faltando.
   - Os configs `*_config.lua` em formulário, com o modelo de equilíbrio de cada um.
   - Um atalho para os comandos do Cinders Admin. A Forge não fala com o VPS: isso continua no app de admin.
@@ -192,9 +218,9 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
 | 2 | Itens | grande | fase 1 (busca de item, ícones) |
 | 3 | Magias, vocações e calculadora | grande | os modelos de equilíbrio |
 | 4 | NPCs, missões, storages, scripts e raids | médio | fase 2 (lojas) |
-| 5 | Gerador de mapa | grande | o planejador de área e os learners |
-| 6 | Gráficos e sprites | médio | o par |
-| 7 | Site, cliente, config | pequeno | nenhuma |
+| 5 | Gerador de mapa e biblioteca de estilos (`.otbm` + `.png`) | grande | o planejador de área e os learners |
+| 6 | Gráficos, sprites e Estúdio de Revisão e Refinamento | grande | o par, `sprite_gate.py`, `nb3/` e fila de jobs |
+| 7 | Looks, site, cliente, créditos, config, ajustes e ajuda | médio | fase 6 (navegador de looks) |
 
 Cada fase é um PR. Uma fase só começa com o ok do dono depois de ver a anterior funcionando.
 
@@ -279,11 +305,11 @@ Contagem feita no repo, sem servidor instalado. Serve de base para cada tela.
 
 ### 7.6 Sprites
 
-- 343 scripts em `client/tools/sprites/`, 128 geradores e 8 `build_pair*`.
+- **369 scripts** em `client/tools/sprites/` (incluindo `client/tools/sprites/nb3/`), 128 geradores e 8 `build_pair*`.
 - Leitor: `datspr.py`. Conferência: `check_pair.py`.
-- Barras de qualidade: `craft_check.py`, `sprite_quality.py`, `style_check.py`.
-- Redesenho por IA: `gemini_redraw.py`, `nb3_craft.py`, os geradores PixelLab.
-- `import_art_things.py` é o mais perto de um "adicionar coisa". Não há editor de flags nem de grupos de quadros.
+- Barras e regra oficial: `craft_check.py`, `sprite_quality.py`, `style_check.py` e **`sprite_gate.py`** (6 regras; referências oficiais: `class_redraw`, `plaguemedic` e `crimsonlich`; `ghoulshaman` descartado).
+- Redesenho por IA e manequins: `gemini_redraw.py`, `nb3_craft.py` (`docs/SPRITE_NB3.md`), `client/tools/sprites/nb3/` (`build_cinders_oblique_mannequins.py`, `extract_nb3_strip.py`, `assemble_sheet.py`, `stabilize_strip.py`, `build_quad_mannequins.py`) e os geradores PixelLab.
+- `import_art_things.py` é o mais perto de um "adicionar coisa". Não há editor de flags, editor de grupos de quadros, catálogo de aprovação nem exportador `.obd`.
 - 71 portões `PAIR_*` em `client_pair.py`. O par tem 1,7 GB e fica fora do git.
 
 ### 7.7 Site, cliente e admin
@@ -293,7 +319,25 @@ Contagem feita no repo, sem servidor instalado. Serve de base para cada tela.
 - Admin: `chaos-ctl.sh` com uns 205 comandos, o app desktop e o app Android. O painel de jogo tem 198 ações.
 - A Forge fica só no trabalho offline. O VPS continua no app de admin.
 
-## 8. O que precisa ser feito antes das telas
+## 8. O que NÃO temos hoje e o que precisamos construir
+
+### 8.1 Matriz de lacunas (levantamento das 8 capturas vs repositório)
+
+| Área | Função que não temos | O que precisamos construir | Base já existente no repo | Fase |
+|---|---|---|---|---|
+| **Shell / UI** | App web unificado em 19 abas com barra de status, desfazer, diff e `Ctrl+K` | Servidor `tools/forge/forge.py` (stdlib), módulos `core/` e SPA HTML/CSS/JS offline | Tokens em `docs/UI_DESIGN_SYSTEM.md` | 1 |
+| **Monstros** | Formulário visual (Look, Colours, Flags em pílulas, Target change, ataques e loot com `rateLoot` e ícones) | Leitor/escritor XML ISO-8859-1 byte-exato, bloqueio de campos `TUNING` e prévia 4 direções | 318 XMLs, `tune_monsters.py`, `fix_monster_xml.py`, `datspr.py` | 1 |
+| **Itens** | Grade de sprites com filtros/contagens, cópia de atributos, bônus efetivos, tooltip ao vivo, `Regras de equipar` e XML isolado com `.bak` | Interface unificada sobre CSVs/`chaos_items.xml` + índice reverso "Usado em" + próximo id livre no `.otb` | `items_xml.py`, `chaos_items.xml`, `equip_rules.py`, `install_*.py` | 2 |
+| **Vocações** | Cartões lado a lado (`HP/Mana/Cap/Base DMG`), chips de níveis comparáveis (`50..5000+`) e gráficos multi-classe | Saída `--json` nos modelos de equilíbrio e componente de gráfico SVG local sem libs externas | `add_vocations.py`, `docs/CLASSES.md`, `progression_model.lua` | 3 |
+| **NPCs / Missões / Ids** | Editores de falas/lojas/passos, navegador de storages/opcodes/action ids e alerta de colisão | Parser único do README, `chaos_constants.lua` e configs + botão "próximo livre" + modelo de revscript | `tales_config.lua`, `mainquest_config.lua`, `check_quest_npcs.py` | 4 |
+| **Mapa — Estilo** | Aprendiz de capturas `.png` (32 px/sqm, baixa prioridade) e filtro/contagem de itens pegáveis ignorados em cortes `.otbm` | Módulo `map_png_learn.py` (amostragem 32×32 com peso menor) + relatório de `pickupable` nos learners `.otbm` | `area_style_learn.py`, `world_learn.py`, `areaplan/schema.json` | 5 |
+| **Sprites — Catálogo** | Catálogo visual de revisão (`Todos / Aprovados / Desaprovados / Pendentes`), categorias, `Agrupar`, 4 swatches de paleta, selo `0 rosa` e ações rápidas por cartão | Store JSON local (`tools/forge/data/catalog.json` ou pasta de trabalho fora do git), extrator de 4 cores dominantes e contador `#FF00FF` | `sprite_gate.py`, `pixel_grid.py`, `nb3/extract_nb3_strip.py` | 6 |
+| **Sprites — Palco** | Inspeção interativa (`Stand`, `Walk`, `Sheet`, `Etapas`), 4 direções juntas ou isoladas, zoom `1×/2×/3×`, fundos `Grade / Piso real / Escuro` | Canvas pixel-exact (`image-rendering: pixelated`) usando pisos 32×32 do par via `datspr.py` | `datspr.py`, `nb3/assemble_sheet.py` | 6 |
+| **Sprites — Export** | Exportação em 1 clique: **`.obd`**, `Sheet completa/reduzida`, `GIF`, `MP4`, `Escadinha PNG`, `Preset JSON`, `Metadata` e `Apresentação HTML` | Serializador `.obd` em Python (sobre `datspr.py`), empacotador GIF/MP4 (`Pillow`/`ffmpeg`), gerador de escadinha e template HTML estático | `datspr.py`, `import_art_things.py`, `sprite_gate.py --json` | 6 |
+| **Sprites — Refino** | Fluxo `Melhorar / Refazer` vs `Criar Variação`, histórico de revisões, **atalhos de melhoria clicáveis** e **anotação em caneta vermelha no preview** | Camada canvas de desenho livre (máscara PNG enviada ao prompt), catálogo de atalhos Cinders e fila de jobs (`NB3 Oblíquo`, `Gemini`, `craft_fix`) | `build_cinders_oblique_mannequins.py`, `nb3_craft.py`, `gemini_redraw.py`, `craft_fix.py` | 6 |
+| **Looks / Apoio** | Aba `Looks` com prévia ao vivo da máscara de 4 cores, abas `Créditos`, `Ajustes` e `Ajuda / ?` | Compositor de máscara `#ffff00/#ff0000/#00ff00/#0000ff` + busca reversa + wrapper de `gen_credits.py` / `forge.json` | `compose_outfit.py`, `docs/CREDITS.md`, `gen_credits.py` | 7 |
+
+### 8.2 Fundação obrigatória antes das telas
 
 Isto é a fundação. Sem ela, cada tela vira um remendo.
 
@@ -303,10 +347,10 @@ Isto é a fundação. Sem ela, cada tela vira um remendo.
 4. **Registro de ids.** Storages, opcodes, action ids e unique ids lidos do README, do `chaos_constants.lua` e dos configs. Um botão "próximo livre" e uma checagem de colisão, que também entra no CI.
 5. **Loot efetivo.** Junta o bloco do XML e as linhas `addLoot`, para a tela mostrar o que o monstro solta de fato.
 6. **Caminho de criação.** Um monstro novo cria de uma vez: arquivo, registro, família, nome pt-BR se for boss, look com idle e linha do bestiário.
-7. **Checagens como funções.** `check_content`, `gen_item_prices --check`, os geradores e os modelos chamados por subprocesso, com a saída guardada e mostrada.
+7. **Checagens como funções.** `check_content`, `sprite_gate.py`, `gen_item_prices --check`, os geradores e os modelos chamados por subprocesso, com a saída guardada e mostrada.
 8. **Modelos com saída JSON.** Um `--json` em cada modelo que a calculadora usa: `class_dps_model`, `survival_model`, `pack_model`, `boss_model`, `pvp_model`.
 9. **Prévias.** Look e item pelo `datspr.py` quando o par está no PC. Sem o par, uma silhueta e o id. Mapa pelas cores do minimapa.
-10. **Fila de jobs.** Compile de mapa, campanha, PixelLab e Gemini rodam em segundo plano, com barra de progresso e cancelar.
+10. **Fila de jobs.** Compile de mapa, campanha, aprendiz de estilo, `NB3 Oblíquo`, PixelLab, Gemini e validação em lote com `sprite_gate.py` rodam em segundo plano, com barra de progresso e cancelar.
 11. **Textos.** Uma tela para os pares en / pt-BR, com as regras do `check_pt_terms.py` e do `check_locales.py`.
 
 ## 9. UX/UI
@@ -322,7 +366,7 @@ Simples, moderna e rápida. Uma janela, poucas cores, nada escondido. Quem sabe 
 | ◆ Cinders Forge   ~/cinders-of-chaos          [Abrir projeto] [Gravar ✓] |
 +--------------------------------------------------------------------------+
 | (Monstros) (Itens) (Magias) (Vocações) (NPCs) (Missões) (Mapa) (Sprites) |
-|  (Calculadora) (Textos) (Ids) (Ajustes)                         [Ctrl+K] |
+| (Looks) (Calculadora) (Textos) (Ids) (Créditos) (Ajustes) (?)   [Ctrl+K] |
 +----------------------+----------------------------+----------------------+
 | 🔎 buscar...         | Frost Maiden          [⋯]  | Como aparece no jogo |
 | [boss] [hunt] [500+] |                            |                      |
@@ -381,16 +425,18 @@ Simples, moderna e rápida. Uma janela, poucas cores, nada escondido. Quem sabe 
 
 ### 9.6 Telas em uma linha
 
-- **Monstros:** abas Geral, Ataques, Defesa, Loot, Looks, Script. Prévia do look em 4 direções e o tempo para matar.
-- **Itens:** abas Geral, Combate, Únicos, Sets, Preço. Prévia do ícone e da dica do jogo.
+- **Monstros:** abas Geral, Ataques, Defesa, Loot, Looks, Script. Flags em pílulas, `Target change`, `rateLoot`, prévia do look em 4 direções e tempo para matar.
+- **Itens:** alternador Lista/Sprites com filtros, `Copiar atributos de`, bônus Cinders, `Regras de equipar`, XML isolado com `.bak` e tooltip do jogo.
 - **Magias:** abas XML, Forms, Despertar, Efeitos. Prévia da animação e o dano por nível.
-- **Vocações:** tabela por nível e a árvore passiva só de leitura no começo.
+- **Vocações:** cartões lado a lado (`HP/Mana/Cap/Base DMG`), chips de níveis (`50..5000+`), matriz e gráficos multi-classe.
 - **Calculadora:** escolher classe e nível, ver dano, vida, tempo para matar e xp por hora em gráficos.
 - **NPCs e missões:** lista de NPCs com loja e falas. Missões como uma lista de passos que só cresce no fim.
-- **Mapa:** sub-abas como nas fotos: Estilo, Mundo, Terra e água, Natureza, Subsolo, Cidades, Hunts, Spawns, Biomas, Monstros, Paleta, Regras. Formulário do plano à esquerda, prévia do minimapa à direita, compile como job.
-- **Sprites:** navegador do par, ficha da coisa, barras de qualidade e as filas de redesenho.
+- **Mapa:** 12 sub-abas (`Biblioteca de estilos`, `Mundo`, `Terra e água`, `Natureza`, `Subterrâneo`, `Cidades e estradas`, `Hunts`, `Spawns`, `Biomas`, `Monstros`, `Paleta`, `Regras`). Biblioteca mista `.otbm` + `.png` (`lower priority`, contagem de itens pegáveis ignorados), prévia e compile como job.
+- **Sprites:** sub-abas `Catálogo / Revisão` (aprovação, 4 swatches, selo `0 rosa` e `sprite_gate.py`, palco `Stand/Walk/Sheet/Etapas`, export `.obd`/GIF/MP4/HTML, refino com atalhos e caneta vermelha), `Par` (navegador e montador), e `Aprender`.
+- **Looks:** navegador de outfits, mounts e addons com prévia da máscara de 4 cores e busca reversa.
 - **Textos:** pares en / pt-BR lado a lado, com as faltas em destaque.
 - **Ids:** blocos de storage, opcodes e action ids, com "próximo livre".
+- **Créditos, Ajustes e Ajuda (`?`):** `docs/CREDITS.md` + `gen_credits.py`, `forge.json` offline, atalhos e links para READMEs.
 
 ## 10. Aprender com os nossos sprites (pedido do dono, 2026-12-20)
 
@@ -402,15 +448,17 @@ A Forge mede toda a arte que já temos e aprende o estilo da casa. Com isso, ela
 - `craft_measure.py` já faz isso na biblioteca do dono e grava `craft_bar.json`, com as faixas p10..p90 de cada tipo.
 - `craft_check.pair_thing` lê uma coisa do par: sul, camada 0, até 16 fases.
 - `style_check.py` tem as paletas por tema. `sprite_quality.py` tem a barra do sprite de referência.
+- **`sprite_gate.py`** (`sprite_gate_test.py` no CI) aplica a regra oficial de 6 critérios (paleta `<= 48` cores e alfa duro, zero recorte nas bordas, `lean` oblíquo `>= 9 px` nas 4 direções com S ou E em `9–26 px`, eixo `105°–155°` sem espelho em `W`, luz topo-esquerda `lit_x <= -10` / `luma_p95 >= 140` / `rim_dark >= 0,75` / `craft_check PASS`, caminhada 8q + `idle` 4q com respiração visível).
+- **Referências oficiais:** `class_redraw`, `plaguemedic` e `crimsonlich`. **O `ghoulshaman` fica descartado como referência de qualidade** (4115 cores na caminhada S, `rim_dark 0,34`, eixo fora e `craft_check FAIL 4/16`).
 - Velocidade medida no par de hoje: uns 185 itens e 44 outfits por segundo num núcleo. O par inteiro, com 48 mil itens, 3,7 mil outfits, 9,7 mil efeitos e 419 mísseis, leva uns 5 minutos em 4 núcleos.
 
 ### 10.2 O que a Forge faz
 
-1. **Medir.** Passa por cada item, outfit, efeito e míssil do par. Mede com o mesmo `craft_check.measure`. Uma figura igual é medida só uma vez. O resultado tem ids do par e fica fora do git.
+1. **Medir.** Passa por cada item, outfit, efeito e míssil do par. Mede com o mesmo `craft_check.measure` e, para criaturas e outfits, com `sprite_gate.py`. Uma figura igual é medida só uma vez. O resultado tem ids do par e fica fora do git.
 2. **Aprender.** Junta tudo por tipo e grava o perfil da casa: p10, p50 e p90 de cada número, as faixas que contam, os tamanhos, as fases e os tempos mais comuns. O perfil tem só números, sem id e sem figura, e vai para o git em `tools/forge/data/sprite_profile.json`.
 3. **Comparar com a biblioteca.** Para cada tipo, mostra onde a nossa mediana sai da faixa da biblioteca. Isso é um hábito da casa. Pode ser estilo nosso, ou pode ser um vício a corrigir. O dono decide qual.
-4. **Achar o que destoa.** Ordena as coisas de cada tipo pela distância do perfil: quantos números saem da faixa e quanto saem. Mostra as piores de cada tipo, com figura, o motivo e a dica de conserto do `craft_check`.
-5. **Julgar a arte nova.** Uma figura nova passa pelo perfil da casa antes de entrar no par, ao lado da barra da biblioteca. As duas notas aparecem juntas.
+4. **Achar o que destoa.** Ordena as coisas de cada tipo pela distância do perfil: quantos números saem da faixa e quanto saem. Mostra as piores de cada tipo, com figura, o motivo e a dica de conserto do `craft_check` e do `sprite_gate.py`.
+5. **Julgar a arte nova.** Uma figura nova passa por `sprite_gate.py` e pelo perfil da casa antes de entrar no par, ao lado da barra da biblioteca. As três notas aparecem juntas.
 6. **Separar por origem.** Arte de base, de pacote comprado, da biblioteca do dono e nossa, feita por código ou por IA. Cada origem tem seu perfil, para ver qual puxa a média para baixo. A origem sai das tabelas de `art_import` e dos portões `PAIR_*`.
 
 ### 10.3 Tela
@@ -419,7 +467,7 @@ A Forge mede toda a arte que já temos e aprende o estilo da casa. Com isso, ela
 - Botão "Medir o par" roda como job, com barra de progresso e cancelar.
 - À esquerda, a lista de tipos com contagem e a nota média.
 - No meio, os números do tipo como faixas: a da casa em dourado, a da biblioteca em cinza, a mediana como um ponto.
-- À direita, a grade das que mais destoam. Um clique abre a ficha da coisa e a fila de redesenho.
+- À direita, a grade das que mais destoam. Um clique abre a ficha da coisa e a envia direto ao painel de refinamento do Estúdio de Sprites.
 - Botão "Gravar perfil" mostra o diff do JSON antes de gravar.
 
 ### 10.4 Regras
@@ -431,4 +479,4 @@ A Forge mede toda a arte que já temos e aprende o estilo da casa. Com isso, ela
 
 ### 10.5 Tamanho
 
-Pequeno. Quase tudo é reuso de `craft_check` e `craft_measure`. Entra na fase 6, ou antes se o dono quiser.
+Pequeno. Quase tudo é reuso de `craft_check`, `craft_measure` e `sprite_gate.py`. Entra na fase 6, ou antes se o dono quiser.
