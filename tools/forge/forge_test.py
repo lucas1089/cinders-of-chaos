@@ -23,13 +23,18 @@ from core import closed_lists as cl  # noqa: E402
 from core import items_extra as ie  # noqa: E402
 from core import items_xml as ix  # noqa: E402
 from core import monster_xml as mx  # noqa: E402
+from core import npc_xml as nx  # noqa: E402
 from core import spells_xml as sx  # noqa: E402
 from core.config import ForgeConfig, ensure_under, load_config, save_config, validate_config_update  # noqa: E402
+from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.items_store import ItemStore, format_bonus_conversion  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
+from core.npcs_store import NpcStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore, _eval_min_avg_max, _safe_eval_expr  # noqa: E402
+from core.texts_store import TextsStore, check_placeholders  # noqa: E402
 from core.vocations_store import VocationsStore  # noqa: E402
 import forge as forge_srv  # noqa: E402
 
@@ -340,6 +345,50 @@ class HttpApiTests(unittest.TestCase):
         self.assertGreater(sim["player"]["hp"], 0)
         self.assertGreaterEqual(len(sim["curves"]), 5)
 
+        for js_name, marker in (
+            ("npcs.js", b"ForgeNpcs"),
+            ("quests.js", b"ForgeQuests"),
+            ("texts.js", b"ForgeTexts"),
+            ("ids.js", b"ForgeIds"),
+        ):
+            code, body = self._get(f"/static/{js_name}")
+            self.assertEqual(code, 200)
+            self.assertIn(marker, body)
+
+        code, body = self._get("/api/npcs/list")
+        self.assertEqual(code, 200)
+        nl = json.loads(body.decode("utf-8"))
+        self.assertEqual(nl["counts"]["all"], 30)
+
+        code, body = self._get("/api/npcs/detail?id=Loot%20Buyer.xml")
+        self.assertEqual(code, 200)
+        ndet = json.loads(body.decode("utf-8"))
+        self.assertEqual(ndet["entry"]["name"], "Loot Buyer")
+
+        code, body = self._get("/api/quests/list")
+        self.assertEqual(code, 200)
+        ql = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(ql["counts"]["tales"], 30)
+
+        code, body = self._get("/api/texts/list?source=server&page=1&page_size=20")
+        self.assertEqual(code, 200)
+        tl = json.loads(body.decode("utf-8"))
+        self.assertGreater(tl["counts"]["all"], 5000)
+
+        code, body = self._get("/api/ids/overview")
+        self.assertEqual(code, 200)
+        iov = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(len(iov["storages"]), 50)
+        self.assertGreaterEqual(len(iov["opcodes"]), 30)
+
+        code, body = self._get("/api/ids/calendar")
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body.decode("utf-8"))["timezone"], "UTC-3")
+
+        code, scf = self._post("/api/ids/scaffold", {"slug": "demo_check", "storage_size": 10, "need_opcode": True, "dry_run": True})
+        self.assertEqual(code, 200)
+        self.assertEqual(len(scf["files"]), 4)
+
 
 class Phase2ItemsTests(unittest.TestCase):
     def test_extra_round_trip(self) -> None:
@@ -530,6 +579,107 @@ class Phase3VocationsCalcTests(unittest.TestCase):
         self.assertGreater(sim["player"]["dps_1t"], 0)
         self.assertGreater(sim["combat"]["xp_per_hour"], 0)
         self.assertEqual(len(sim["curves"]), 9)
+
+
+class Phase4NpcsTests(unittest.TestCase):
+    def test_all_30_npc_xmls_round_trip_byte_exact(self) -> None:
+        files = sorted((REPO_DIR / "server/data/npc").glob("*.xml"))
+        self.assertEqual(len(files), 30)
+        for p in files:
+            raw = p.read_text(encoding="utf-8")
+            parsed = nx.parse_npc_xml(raw)
+            self.assertEqual(nx.apply_npc_edit(raw, parsed), raw, p.name)
+
+    def test_npc_gold_loop_validation_and_temp_save_undo(self) -> None:
+        cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+        store = NpcStore(cfg)
+        bad = store.validate_entry({
+            "name": "Test Merchant",
+            "script": "",
+            "look": {"type": "128"},
+            "parameters": [
+                {"key": "shop_buyable", "value": "rope,2120,10"},
+                {"key": "shop_sellable", "value": "rope,2120,15"},
+            ],
+        })
+        self.assertFalse(bad["ok"])
+
+        with tempfile.TemporaryDirectory(prefix="forge_npc_test_") as td:
+            trepo = Path(td) / "repo"
+            ndir = trepo / "server/data/npc"
+            ndir.mkdir(parents=True)
+            src = REPO_DIR / "server/data/npc/Loot Buyer.xml"
+            dst = ndir / "Loot Buyer.xml"
+            orig_bytes = src.read_bytes()
+            dst.write_bytes(orig_bytes)
+            (ndir / "scripts").symlink_to(REPO_DIR / "server/data/npc/scripts")
+            tstore = NpcStore(ForgeConfig(repo_dir=str(trepo)))
+            det = tstore.detail("Loot Buyer.xml")
+            mod = json.loads(json.dumps(det["entry"]))
+            mod["walkinterval"] = "1500"
+            saved = tstore.save_npc("Loot Buyer.xml", entry=mod)
+            self.assertTrue(saved["ok"] and saved["changed"] and Path(saved["backup"]).is_file())
+            self.assertIn(b'walkinterval="1500"', dst.read_bytes())
+            tstore.restore_undo_entry(saved["undo_entry"])
+            self.assertEqual(dst.read_bytes(), orig_bytes)
+
+
+class Phase4QuestsTextsIdsTests(unittest.TestCase):
+    def test_quests_texts_and_ids_core(self) -> None:
+        cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+        qstore = QuestsStore(cfg)
+        counts = qstore.overview()["counts"]
+        self.assertEqual(counts["mainquest"], 1)
+        self.assertEqual(counts["tales"], 37)
+        self.assertEqual(counts["campaign"], 1)
+        self.assertEqual(counts["spellquest"], 3)
+        self.assertEqual(counts["ascension"], 1)
+
+        self.assertIsNotNone(check_placeholders("You gain %d gold.", "Você ganhou %s de ouro."))
+        self.assertIsNone(check_placeholders("Bring me {trade}.", "Traga {troco}."))
+
+        istore = IdsStore(cfg)
+        ov = istore.overview()
+        self.assertEqual(len(ov["storage_collisions"]), 0)
+        self.assertEqual(len(ov["opcode_collisions"]), 0)
+        cal = istore.calendar_overview()
+        self.assertEqual(cal["timezone"], "UTC-3")
+        self.assertEqual(len(cal["minievents_slots"]), 9)
+
+        with tempfile.TemporaryDirectory(prefix="forge_p4_test_") as td:
+            trepo = Path(td) / "repo"
+            (trepo / "server/data/scripts/chaos").mkdir(parents=True)
+            (trepo / "server/tests").mkdir(parents=True)
+            (trepo / "server/README.md").write_text(
+                (REPO_DIR / "server/README.md").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (trepo / "server/data/scripts/chaos/chaos_constants.lua").write_text(
+                (REPO_DIR / "server/data/scripts/chaos/chaos_constants.lua").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            ti = IdsStore(ForgeConfig(repo_dir=str(trepo)))
+            dry = ti.scaffold_revscript("ember_demo", storage_size=10, need_opcode=True, dry_run=True)
+            self.assertTrue(dry["ok"])
+            self.assertFalse((trepo / "server/data/scripts/chaos/ember_demo_core.lua").exists())
+            cr = ti.scaffold_revscript("ember_demo", storage_size=10, need_opcode=True, dry_run=False)
+            self.assertTrue(cr["ok"])
+            self.assertTrue((trepo / "server/data/scripts/chaos/ember_demo_core.lua").is_file())
+            ti.restore_undo_entry(cr["undo_entry"])
+            self.assertFalse((trepo / "server/data/scripts/chaos/ember_demo_core.lua").exists())
+
+            # Text save + undo in temp copy
+            i18n_dst = trepo / "server/data/scripts/chaos/i18n_strings.lua"
+            orig_i18n = (REPO_DIR / "server/data/scripts/chaos/i18n_strings.lua").read_bytes()
+            i18n_dst.write_bytes(orig_i18n)
+            tt = TextsStore(ForgeConfig(repo_dir=str(trepo)))
+            bad_t = tt.save_text("server", "Your spouse is %s.", "Cônjuge %d.")
+            self.assertFalse(bad_t["ok"])
+            ok_t = tt.save_text("server", "Your spouse is %s.", "Seu parceiro é %s.")
+            self.assertTrue(ok_t["ok"] and ok_t["changed"])
+            self.assertIn("Seu parceiro é %s.".encode("utf-8"), i18n_dst.read_bytes())
+            tt.restore_undo_entry(ok_t["undo_entry"])
+            self.assertEqual(i18n_dst.read_bytes(), orig_i18n)
 
 
 if __name__ == "__main__":
