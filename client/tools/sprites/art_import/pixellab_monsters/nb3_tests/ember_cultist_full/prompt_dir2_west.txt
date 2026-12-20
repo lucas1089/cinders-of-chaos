@@ -1,0 +1,7 @@
+The reference sheet is a 4 x 4 grid of pixel-art frames of one hooded ember cultist on flat #FF00FF magenta, all facing west, seen in a high top-down oblique view: every figure lies on a diagonal, the hood at the upper left of its cell and the feet at the lower right. Row 1 is walk frames 1-4, row 2 walk frames 5-8, row 3 four idle frames, row 4 the style guide.
+
+Polish rows 1, 2 and 3 so all 16 frames look drawn by one artist in one sitting, in exactly the look of row 4: the same small round hood (about one fifth of the figure height, never a long egg), the same palette of dark charcoal and deep plum with ember-orange edges, the same light from the upper left, the same dark selective outline. Merge stray pixels into the shapes around them. Copy row 4 unchanged.
+
+Keep every frame's pose, size, place in its cell, lean and pixel grid. Never upright, never front-on, never mirrored, never moved. The black face and two small ember eyes.
+
+No anti-aliasing, no blur, no noise, no cell lines. The background must be one single flat pure #FF00FF magenta. Output the whole 4 x 4 sheet: the 16 figures only, no text, no ground, no shadow, no frame numbers.
