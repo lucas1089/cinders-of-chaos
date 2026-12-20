@@ -88,7 +88,7 @@ class ForgeApp:
         self.texts = TextsStore(self.cfg)
         self.ids = IdsStore(self.cfg)
         self.maps = MapStore(self.cfg)
-        self.sprites = SpriteProvider(repo, pair)
+        self.sprites = SpriteProvider(repo, pair, base)
         self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
         self.study = StudyStore(
             self.cfg,
@@ -512,6 +512,24 @@ def _make_handler(app: ForgeApp):
                 if path == "/api/sprite/item":
                     iid = int(q("id", "0") or "0")
                     png = app.sprites.render_item_png(iid)
+                    if png is None:
+                        self._send_empty(HTTPStatus.NO_CONTENT)
+                        return
+                    self._send_bytes(png, "image/png", 200)
+                    return
+                if path == "/api/sprite/effect":
+                    eid = int(q("id", "0") or "0")
+                    phase = int(q("phase", "0") or "0")
+                    png = app.sprites.render_effect_png(eid, phase=phase)
+                    if png is None:
+                        self._send_empty(HTTPStatus.NO_CONTENT)
+                        return
+                    self._send_bytes(png, "image/png", 200)
+                    return
+                if path == "/api/sprite/missile":
+                    mid = int(q("id", "0") or "0")
+                    direction = q("dir", "s")
+                    png = app.sprites.render_missile_png(mid, direction=direction)
                     if png is None:
                         self._send_empty(HTTPStatus.NO_CONTENT)
                         return

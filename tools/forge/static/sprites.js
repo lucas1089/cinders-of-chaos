@@ -547,8 +547,11 @@
     const pst = st.overview.pair_status || {};
     const statusEl = $('spr-pair-status');
     if (statusEl) {
+      const extra = [];
+      if (pst.otb_found) extra.push('OTB ok');
+      if (pst.counts) extra.push(`${pst.counts.outfits} outfits · ${pst.counts.items} itens`);
       statusEl.innerHTML = pst.available
-        ? `<span class="badge badge-ok">Par carregado</span> <span class="mono muted">${B().esc(pst.pair_dir || '')}</span>`
+        ? `<span class="badge badge-ok">Par carregado</span>${extra.length ? ` <span class="badge">${B().esc(extra.join(' · '))}</span>` : ''} <span class="mono muted">${B().esc(pst.pair_dir || '')}</span>`
         : `<span class="badge">Somente leitura · sem par local</span> <span class="muted">${B().esc(pst.reason || '')}</span>`;
     }
     const scEl = $('spr-build-scripts');
@@ -575,14 +578,26 @@
     if (grid) {
       const avail = !!(data.pair_status && data.pair_status.available);
       grid.innerHTML = (data.items || []).map((it) => {
-        const imgUrl = avail && it.kind === 'outfit'
-          ? `/api/sprite/outfit?look=${it.id}&dir=s&phase=0`
-          : (avail && it.kind === 'item' ? `/api/sprite/item?id=${it.id}` : '');
+        let imgUrl = '';
+        if (avail) {
+          if (it.kind === 'outfit') imgUrl = `/api/sprite/outfit?look=${it.id}&dir=s&phase=0`;
+          else if (it.kind === 'item') imgUrl = `/api/sprite/item?id=${it.id}`;
+          else if (it.kind === 'effect') imgUrl = `/api/sprite/effect?id=${it.id}&phase=0`;
+          else if (it.kind === 'missile') imgUrl = `/api/sprite/missile?id=${it.id}&dir=s`;
+        }
         return `<div class="pair-cell">
-          ${imgUrl ? `<img src="${imgUrl}" alt="${B().esc(it.name)}" loading="lazy">` : `<div class="pair-ph mono">#${it.id}</div>`}
-          <div class="mr-name" style="font-size:11px">${B().esc(it.name)}</div>
+          ${imgUrl ? `<img src="${imgUrl}" data-pid="${B().esc(String(it.id))}" alt="${B().esc(it.name)}" loading="lazy">` : `<div class="pair-ph mono">#${it.id}</div>`}
+          <div class="mr-name" style="font-size:11px" title="${B().esc(it.name)}">${B().esc(it.name)}</div>
         </div>`;
       }).join('') || '<div class="muted">Nenhum item encontrado.</div>';
+      grid.querySelectorAll('img[data-pid]').forEach((img) => {
+        img.addEventListener('error', () => {
+          const ph = document.createElement('div');
+          ph.className = 'pair-ph mono';
+          ph.textContent = `#${img.dataset.pid || '?'}`;
+          img.replaceWith(ph);
+        }, { once: true });
+      });
     }
     const pgEl = $('spr-pair-pg');
     if (pgEl) pgEl.textContent = `${data.page}/${data.total_pages} (${data.total})`;

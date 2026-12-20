@@ -5,7 +5,10 @@ are not installed.
 """
 from __future__ import annotations
 
+import csv
 import io
+import re
+import struct
 import sys
 import threading
 from pathlib import Path
@@ -23,11 +26,60 @@ DIR_MAP = {
     "west": "west",
 }
 
+_OTB_TOK_RE = re.compile(rb"\xfd.|\xfe|\xff", re.S)
+_OTB_UNESC_RE = re.compile(rb"\xfd(.)", re.S)
+
+
+def _iter_otb_nodes(data: bytes, start: int = 4):
+    pending = None
+    for m in _OTB_TOK_RE.finditer(data, start):
+        tok = m.group()
+        if len(tok) == 2:
+            continue
+        pos = m.start()
+        if pending is not None:
+            yield pending[0], pending[1], pos
+            pending = None
+        if tok == b"\xfe" and pos + 1 < len(data):
+            pending = (data[pos + 1], pos + 2)
+
+
+def _parse_otb_server_to_client(otb_path: Path) -> Dict[int, int]:
+    """Parse server_id (attr 0x10) -> client_id (attr 0x11) from an items.otb file."""
+    raw = otb_path.read_bytes()
+    mapping: Dict[int, int] = {}
+    first = True
+    for _ntype, a, b in _iter_otb_nodes(raw, 4):
+        chunk = raw[a:b]
+        pl = _OTB_UNESC_RE.sub(rb"\1", chunk) if b"\xfd" in chunk else chunk
+        if first:
+            first = False
+            continue
+        if len(pl) < 4:
+            continue
+        k = 4
+        sid = 0
+        cid = 0
+        while k + 3 <= len(pl):
+            at = pl[k]
+            ln = struct.unpack_from("<H", pl, k + 1)[0]
+            k += 3
+            val = pl[k : k + ln]
+            k += ln
+            if at == 0x10 and len(val) >= 2:
+                sid = struct.unpack_from("<H", val, 0)[0]
+            elif at == 0x11 and len(val) >= 2:
+                cid = struct.unpack_from("<H", val, 0)[0]
+        if sid > 0 and cid > 0:
+            mapping[sid] = cid
+    return mapping
+
 
 class SpriteProvider:
-    def __init__(self, repo_dir: Path, pair_dir: Optional[Path]) -> None:
+    def __init__(self, repo_dir: Path, pair_dir: Optional[Path], base_dir: Optional[Path] = None) -> None:
         self.repo_dir = repo_dir
         self.pair_dir = pair_dir
+        self.base_dir = base_dir
         self._lock = threading.Lock()
         self._loaded = False
         self._available = False
@@ -35,22 +87,84 @@ class SpriteProvider:
         self._dat = None
         self._spr = None
         self._datspr = None
+        self._otb_path: Optional[Path] = None
+        self._server_to_client: Dict[int, int] = {}
         self._cache: Dict[Tuple[str, int, str, int], bytes] = {}
         self._max_cache = 256
 
+    def _find_otb_path(self) -> Optional[Path]:
+        candidates = []
+        if self.base_dir:
+            candidates.append(self.base_dir / "items" / "items.otb")
+        if self.pair_dir:
+            candidates.append(self.pair_dir / "items.otb")
+        for p in candidates:
+            if p.is_file():
+                return p
+        return None
+
+    def _load_server_to_client(self) -> Dict[int, int]:
+        mapping: Dict[int, int] = {}
+        otb = self._find_otb_path()
+        self._otb_path = otb
+        if otb is not None:
+            try:
+                mapping.update(_parse_otb_server_to_client(otb))
+            except Exception:
+                pass
+        items_dir = self.repo_dir / "server" / "data" / "items"
+        if items_dir.is_dir():
+            for csv_path in sorted(items_dir.glob("*.csv")):
+                if csv_path.name in ("base_item_names.csv", "base_item_values.csv"):
+                    continue
+                try:
+                    with csv_path.open(encoding="utf-8", errors="ignore", newline="") as fh:
+                        reader = csv.DictReader(fh)
+                        fields = set(reader.fieldnames or [])
+                        if csv_path.name.startswith("item_wire") and {"server", "client"} <= fields:
+                            skey, ckey = "server", "client"
+                        elif {"server_id", "client_id"} <= fields:
+                            skey, ckey = "server_id", "client_id"
+                        else:
+                            continue
+                        for row in reader:
+                            sr = (row.get(skey) or "").strip()
+                            cr = (row.get(ckey) or "").strip()
+                            if sr.isdigit() and cr.isdigit():
+                                sid, cid = int(sr), int(cr)
+                                if sid > 0 and cid > 0:
+                                    mapping[sid] = cid
+                except OSError:
+                    continue
+        return mapping
+
     def status(self) -> Dict[str, object]:
         if not self.pair_dir:
-            return {"available": False, "reason": "pair_dir not configured"}
+            return {"available": False, "reason": "pair_dir not configured", "otb_found": self._find_otb_path() is not None}
         dat_path = self.pair_dir / "Tibia.dat"
         spr_path = self.pair_dir / "Tibia.spr"
         if not (dat_path.is_file() and spr_path.is_file()):
-            return {"available": False, "reason": "Tibia.dat/Tibia.spr not found in pair_dir"}
+            return {"available": False, "reason": "Tibia.dat/Tibia.spr not found in pair_dir", "otb_found": self._find_otb_path() is not None}
         try:
             import numpy  # noqa: F401
             import PIL.Image  # noqa: F401
         except ImportError:
-            return {"available": False, "reason": "Pillow/numpy not installed (optional fx venv)"}
-        return {"available": True, "reason": "ready", "pair_dir": str(self.pair_dir)}
+            return {"available": False, "reason": "Pillow/numpy not installed (optional fx venv)", "otb_found": self._find_otb_path() is not None}
+        out: Dict[str, object] = {
+            "available": True,
+            "reason": "ready",
+            "pair_dir": str(self.pair_dir),
+            "otb_found": self._otb_path is not None if self._loaded else (self._find_otb_path() is not None),
+        }
+        if self._loaded and self._dat is not None:
+            out["item_map_size"] = len(self._server_to_client)
+            out["counts"] = {
+                "items": len(self._dat.items),
+                "outfits": len(self._dat.outfits),
+                "effects": len(self._dat.effects),
+                "missiles": len(self._dat.missiles),
+            }
+        return out
 
     def _ensure_loaded(self) -> bool:
         with self._lock:
@@ -75,12 +189,28 @@ class SpriteProvider:
                 self._dat = datspr.Dat(str(dat_path))
                 self._spr = datspr.Spr(str(spr_path))
                 self._datspr = datspr
+                self._server_to_client = self._load_server_to_client()
                 self._available = True
                 self._reason = "ready"
             except Exception as exc:  # pragma: no cover - requires real pair
                 self._available = False
                 self._reason = str(exc)
             return self._available
+
+    def _cache_put(self, key: Tuple[str, int, str, int], data: bytes) -> bytes:
+        if len(self._cache) >= self._max_cache:
+            self._cache.pop(next(iter(self._cache)))
+        self._cache[key] = data
+        return data
+
+    def _encode_thing_png(self, thing: object, direction: str = "south", phase: int = 0) -> Optional[bytes]:
+        ph = int(phase) % max(1, thing.phases)  # type: ignore[attr-defined]
+        img = self._datspr.render_thing(thing, self._spr, direction=direction, layers="base", phase=ph)
+        if img is None or img.getbbox() is None:
+            return None
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue()
 
     def render_outfit_png(self, look_type: int, direction: str = "s", phase: int = 0) -> Optional[bytes]:
         if look_type <= 0 or not self._ensure_loaded():
@@ -95,39 +225,67 @@ class SpriteProvider:
                 thing = self._dat.outfit(int(look_type))
                 if thing is None:
                     return None
-                ph = int(phase) % max(1, thing.phases)
-                img = self._datspr.render_thing(thing, self._spr, direction=dname, layers="all", phase=ph)
-                buf = io.BytesIO()
-                img.save(buf, format="PNG")
-                data = buf.getvalue()
-                if len(self._cache) >= self._max_cache:
-                    self._cache.pop(next(iter(self._cache)))
-                self._cache[key] = data
-                return data
+                data = self._encode_thing_png(thing, direction=dname, phase=phase)
+                return self._cache_put(key, data) if data is not None else None
             except Exception:
                 return None
 
     def render_item_png(self, item_id: int) -> Optional[bytes]:
         if item_id <= 0 or not self._ensure_loaded():
             return None
-        key = ("item", int(item_id), "s", 0)
+        sid = int(item_id)
+        key = ("item", sid, "south", 0)
         with self._lock:
             hit = self._cache.get(key)
             if hit is not None:
                 return hit
             try:
-                thing = self._dat.items.get(int(item_id)) if hasattr(self._dat, "items") else None
-                if thing is None and hasattr(self._dat, "item"):
-                    thing = self._dat.item(int(item_id))
-                if thing is None:
+                cid = self._server_to_client.get(sid, sid)
+                idx = cid - 100
+                if not (0 <= idx < len(self._dat.items)):
                     return None
-                img = self._datspr.render_thing(thing, self._spr, direction="south", layers="all", phase=0)
-                buf = io.BytesIO()
-                img.save(buf, format="PNG")
-                data = buf.getvalue()
-                if len(self._cache) >= self._max_cache:
-                    self._cache.pop(next(iter(self._cache)))
-                self._cache[key] = data
-                return data
+                thing = self._dat.items[idx]
+                data = self._encode_thing_png(thing, direction="south", phase=0)
+                return self._cache_put(key, data) if data is not None else None
+            except Exception:
+                return None
+
+    def render_effect_png(self, effect_id: int, phase: int = 0) -> Optional[bytes]:
+        if effect_id <= 0 or not self._ensure_loaded():
+            return None
+        eid = int(effect_id)
+        ph = max(0, int(phase))
+        key = ("effect", eid, "south", ph)
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit is not None:
+                return hit
+            try:
+                idx = eid - 1
+                if not (0 <= idx < len(self._dat.effects)):
+                    return None
+                thing = self._dat.effects[idx]
+                data = self._encode_thing_png(thing, direction="south", phase=ph)
+                return self._cache_put(key, data) if data is not None else None
+            except Exception:
+                return None
+
+    def render_missile_png(self, missile_id: int, direction: str = "s") -> Optional[bytes]:
+        if missile_id <= 0 or not self._ensure_loaded():
+            return None
+        mid = int(missile_id)
+        dname = DIR_MAP.get(direction.lower(), "south")
+        key = ("missile", mid, dname, 0)
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit is not None:
+                return hit
+            try:
+                idx = mid - 1
+                if not (0 <= idx < len(self._dat.missiles)):
+                    return None
+                thing = self._dat.missiles[idx]
+                data = self._encode_thing_png(thing, direction=dname, phase=0)
+                return self._cache_put(key, data) if data is not None else None
             except Exception:
                 return None

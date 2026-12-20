@@ -41,6 +41,7 @@ from core.ownership import OwnershipMap  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore, _eval_min_avg_max, _safe_eval_expr  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
+from core.sprites import SpriteProvider, _parse_otb_server_to_client  # noqa: E402
 from core.study_store import DOMAIN_ORDER, StudyStore  # noqa: E402
 from core.texts_store import TextsStore, check_placeholders  # noqa: E402
 from core.vocations_store import VocationsStore  # noqa: E402
@@ -259,6 +260,12 @@ class HttpApiTests(unittest.TestCase):
         self.assertTrue(json.loads(body.decode("utf-8"))["items"])
 
         code, body = self._get("/api/sprite/outfit?look=129&dir=s")
+        self.assertEqual(code, 204)
+
+        code, body = self._get("/api/sprite/effect?id=1&phase=0")
+        self.assertEqual(code, 204)
+
+        code, body = self._get("/api/sprite/missile?id=1&dir=s")
         self.assertEqual(code, 204)
 
         code, body = self._get("/api/monsters/detail?id=xml:ormathulak.xml")
@@ -971,6 +978,51 @@ class Phase6SpriteStudioTests(unittest.TestCase):
             durl = "data:image/png;base64," + base64.b64encode(tiny).decode("ascii")
             ann = ss.save_annotation("necromancer_m", durl)
             self.assertTrue(ann["ok"] and (tp / "out/sprites/necromancer_m/annotation.png").is_file())
+
+
+class SpriteProviderOtbTests(unittest.TestCase):
+    def test_parse_otb_with_escape_and_csv_overlay(self) -> None:
+        def _esc(raw: bytes) -> bytes:
+            out = bytearray()
+            for b in raw:
+                if b in (0xFD, 0xFE, 0xFF):
+                    out.append(0xFD)
+                out.append(b)
+            return bytes(out)
+
+        def _node(ntype: int, payload: bytes) -> bytes:
+            return b"\xfe" + bytes([ntype]) + _esc(payload)
+
+        # Item 1: server_id 2148 (0x0864) -> client_id 3031 (0x0BD7)
+        p1 = struct.pack("<I", 0) + b"\x10" + struct.pack("<HH", 2, 2148) + b"\x11" + struct.pack("<HH", 2, 3031)
+        # Item 2: server_id 255 (0x00FF, includes 0xFF byte requiring escape!) -> client_id 254 (0x00FE, escape!)
+        p2 = struct.pack("<I", 0) + b"\x10" + struct.pack("<HH", 2, 255) + b"\x11" + struct.pack("<HH", 2, 254)
+        otb_bytes = b"\x00\x00\x00\x00" + _node(0, b"\x00" * 4) + _node(1, p1) + b"\xff" + _node(1, p2) + b"\xff\xff"
+
+        with tempfile.TemporaryDirectory(prefix="forge_otb_test_") as td:
+            tp = Path(td)
+            base_items = tp / "base" / "items"
+            base_items.mkdir(parents=True)
+            otb_file = base_items / "items.otb"
+            otb_file.write_bytes(otb_bytes)
+
+            parsed = _parse_otb_server_to_client(otb_file)
+            self.assertEqual(parsed[2148], 3031)
+            self.assertEqual(parsed[255], 254)
+
+            repo_items = tp / "repo" / "server" / "data" / "items"
+            repo_items.mkdir(parents=True)
+            (repo_items / "item_wire_test.csv").write_text("server,client,animation,group\n50490,46490,1,\n2148,9999,0,\n", encoding="utf-8")
+            (repo_items / "custom_test.csv").write_text("server_id,client_id,name\n51000,47000,Test Item\n", encoding="utf-8")
+
+            sp = SpriteProvider(tp / "repo", None, tp / "base")
+            merged = sp._load_server_to_client()
+            self.assertEqual(merged[255], 254)
+            self.assertEqual(merged[50490], 46490)
+            self.assertEqual(merged[51000], 47000)
+            # CSV overlay takes precedence over OTB for custom overrides
+            self.assertEqual(merged[2148], 9999)
+            self.assertTrue(sp.status()["otb_found"])
 
 
 if __name__ == "__main__":

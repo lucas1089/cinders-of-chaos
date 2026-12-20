@@ -1088,12 +1088,19 @@
     };
     const pairReady = state.status && state.status.sprites && state.status.sprites.available;
     const dirs = [['n', 'N'], ['e', 'L'], ['s', 'S'], ['w', 'O']];
-    $('look-stage').innerHTML = dirs.map(([d, label]) => {
+    const lookStage = $('look-stage');
+    lookStage.innerHTML = dirs.map(([d, label]) => {
       const inner = pairReady && look > 0
-        ? `<img src="/api/sprite/outfit?look=${look}&dir=${d}&phase=${state.previewPhase}" width="${32 * state.previewZoom}" height="${32 * state.previewZoom}" alt="${label}">`
+        ? `<img src="/api/sprite/outfit?look=${look}&dir=${d}&phase=${state.previewPhase}" data-look-dir="${d}" width="${32 * state.previewZoom}" height="${32 * state.previewZoom}" style="object-fit:contain" alt="${label}">`
         : silhouetteSvg(look, colors, d);
       return `<div class="look-cell"><span class="look-dir">${label}</span>${inner}</div>`;
     }).join('');
+    lookStage.querySelectorAll('img[data-look-dir]').forEach((img) => {
+      img.addEventListener('error', () => {
+        const d = img.dataset.lookDir || 's';
+        img.outerHTML = silhouetteSvg(look, colors, d);
+      }, { once: true });
+    });
     const idle = state.detail.look_idle || {};
     $('look-meta').textContent = `lookType ${look || '-'} · idle: ${idle.idle ? 'sim' : 'não'} · walk: ${idle.walk_frames || 1}q${pairReady ? '' : ' · silhueta'}`;
 

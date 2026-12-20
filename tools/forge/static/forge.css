@@ -1006,7 +1006,7 @@ kbd { background: var(--inset); border: 1px solid var(--border-hi); border-radiu
   overflow: hidden;
 }
 .pair-cell .mr-name { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pair-cell img { width: 48px; height: 48px; image-rendering: pixelated; }
+.pair-cell img { width: 48px; height: 48px; image-rendering: pixelated; object-fit: contain; }
 .pair-ph { width: 48px; height: 48px; border: 1px dashed var(--border-hi); border-radius: 4px; display: grid; place-items: center; font-size: 10px; color: var(--muted); }
 
 /* Responsive narrow layout */
