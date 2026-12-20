@@ -628,8 +628,11 @@ local function centreNow(w)
 end
 
 -- windows that never hide another one and are never hidden: the card that explains a window (game_howitworks) stands
--- beside or over it on purpose; the perf HUD
-local NO_COVER = { howWindow = true, chaosPerfWindow = true, cindersSheet = true, cindersInventory = true }
+-- beside or over it on purpose; the perf HUD; the sign-in panel and the update panel of the login screen (the update
+-- panel opens over the sign-in panel at every start: with a remembered login the sign-in panel showed first, on a small
+-- first frame the update panel covered it and closed it, and the login screen stayed empty: owner log 2026-12-20)
+local NO_COVER = { howWindow = true, chaosPerfWindow = true, cindersSheet = true, cindersInventory = true,
+                   enterGame = true, chaosUpdatePanel = true }
 
 local function overlapArea(a, b)
   local ox = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)

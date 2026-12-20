@@ -25,7 +25,7 @@ local blocker, panel
 local httpOps, timers = {}, {}
 local phase = 'idle'
 local job, hashEvent
-local origDoLogin
+local origDoLogin, loginGate
 local manifest, manifestState
 local result = {}
 
@@ -157,6 +157,10 @@ function U.dismiss()
   if phase == 'blocked' then return end
   phase = 'done'
   hidePanel()
+  -- the login refused while the updater worked (the remembered login of the start) runs now
+  if loginGate and origDoLogin then
+    loginGate.release(origDoLogin, not (g_game.isOnline() or g_game.isLogging()))
+  end
 end
 
 -- the update is in place and loads at the next start: the player closes the client and starts it again
@@ -244,7 +248,7 @@ local function compareFiles(m, onDone)
   setText('status', tr('Checking files'))
   local cache, used = loadCache(), {}
   local mounted = boot.mounted
-  local plan = { download = {}, drop = {}, stale = {}, treeUsed = false }
+  local plan = { download = {}, drop = {}, stale = {}, treeUsed = false, treeFiles = false }
   local i, n = 1, #m.files
   local function slice()
     hashEvent = nil
@@ -253,6 +257,7 @@ local function compareFiles(m, onDone)
       local e = m.files[i]
       local treePath = '/' .. core.TREE .. '/' .. e.path
       local treeHash = g_resources.fileExists(treePath) and hashOf(cache, used, treePath) or nil
+      if treeHash then plan.treeFiles = true end
       local visible
       if not (mounted and treeHash) then visible = hashOf(cache, used, '/' .. e.path) end
       local what = core.decide(e, treeHash, visible, mounted)
@@ -448,6 +453,8 @@ local function onManifest(r)
     if #plan.download == 0 and #plan.drop == 0 and #plan.stale == 0 then
       local newSt = newState(m)
       newSt.status = 'ok'
+      -- the package's own files are the update and the folder holds none: nothing to mount at the next start
+      if not plan.treeFiles then newSt.tree = 'none' end
       saveState(newSt)
       if plan.treeUsed then
         result.applied = 0
@@ -542,9 +549,9 @@ function U.init()
   end
   if EnterGame and EnterGame.doLogin then
     origDoLogin = EnterGame.doLogin
+    loginGate = core.newLoginGate()
     EnterGame.doLogin = function(...)
-      if U.blocking() then return end
-      return origDoLogin(...)
+      return loginGate.call(U.blocking(), origDoLogin, ...)
     end
   end
   phase = 'idle'
@@ -562,5 +569,6 @@ function U.terminate()
   disconnect(g_http, { onGet = onGet, onGetProgress = onGetProgress })
   if origDoLogin and EnterGame then EnterGame.doLogin = origDoLogin end
   origDoLogin = nil
+  loginGate = nil
   hidePanel()
 end

@@ -128,6 +128,10 @@ st.enc = nil; eq(C.shouldMount(st, 'p1'), false, 'a plain tree (before build 13)
 eq(C.plainTreeLeft(st, true), true, 'plain tree thrown away'); eq(C.plainTreeLeft(st, false), false, 'no tree, nothing to do')
 eq(C.plainTreeLeft({}, true), true, 'tree without state thrown away'); eq(C.plainTreeLeft(nil, true), true, 'no state')
 st.enc = C.ENCRYPTION; eq(C.plainTreeLeft(st, true), false, 'encrypted tree kept')
+st.tree = 'none'; eq(C.shouldMount(st, 'p1'), false, 'up to date with no tree: nothing to mount')
+st = C.parseState(C.formatState(st)); eq(st.tree, 'none', 'tree=none kept in the state file')
+eq(C.shouldMount(st, 'p1'), false, 'and still not mounted after a read')
+st.tree = nil; eq(C.shouldMount(st, 'p1'), true, 'a state of before tree=none mounts as before')
 st.status = 'applying'; eq(C.shouldMount(st, 'p1'), false, 'half applied not mounted')
 
 -- hash cache: trusted only for the same package and update
@@ -526,6 +530,33 @@ do
 end
 
 eq(C.formatBytes(1536), '2 KB', 'KB'); eq(C.formatBytes(3 * 1024 * 1024), '3.0 MB', 'MB')
+
+-- ---------------------------------------------------------------- a login held while the updater works
+-- the remembered login (autologin) fires 100 ms after the start, while the check runs: it is held, then run once when
+-- the updater lets the player in, never dropped (owner log 2026-12-20: no login and no sign-in panel at a start)
+local runs = {}
+local function run(...) runs[#runs + 1] = { n = select('#', ...), ... } return 'ran' end
+local gate = C.newLoginGate()
+eq(gate.call(true, run, 'acc', nil, 'tok'), nil, 'held while blocking')
+eq(#runs, 0, 'nothing runs while blocking')
+eq(gate.pending(), true, 'a login waits')
+eq(gate.release(run, true), true, 'released when the updater lets the player in')
+eq(#runs, 1, 'the held login runs once')
+eq(runs[1].n, 3, 'with every argument, nil included')
+eq(runs[1][1], 'acc', 'first argument'); eq(runs[1][2], nil, 'nil kept'); eq(runs[1][3], 'tok', 'third argument')
+eq(gate.release(run, true), false, 'a second release runs nothing')
+eq(#runs, 1, 'still once')
+gate.call(true, run)
+eq(gate.release(run, false), false, 'not run while a login is under way or the game is on')
+eq(gate.pending(), false, 'and dropped')
+eq(gate.call(false, run, 'x'), 'ran', 'not blocking: runs at once')
+eq(#runs, 2, 'ran at once')
+gate.call(true, run, 'old'); gate.call(true, run, 'new')
+gate.release(run, true)
+eq(runs[3][1], 'new', 'the last login asked runs')
+gate.call(true, run, 'late'); gate.call(false, run, 'now')
+eq(gate.pending(), false, 'a login run at once drops the held one')
+eq(gate.release(run, true), false, 'nothing left to release')
 
 print(('updater_core_test: %d checks, %s'):format(checks, fails == 0 and 'OK' or (fails .. ' FAILED')))
 if fails > 0 then os.exit(1) end

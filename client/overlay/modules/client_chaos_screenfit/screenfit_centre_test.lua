@@ -1407,6 +1407,23 @@ do
   hide(cyc)
 end
 
+-- the sign-in panel is never closed by a window over it: the update panel opens over it at every start, and a
+-- remembered login (autologin) showed the sign-in panel first; on a small first frame (600 x 480 before the window
+-- grew) the update panel covered it and the login screen stayed empty (owner log 2026-12-20)
+setup(600, 480, true)
+local signIn = newWindow({ id = 'enterGame', width = 540, height = 224, anchors = { centerIn = true } })
+show(signIn)
+local upd = newWindow({ id = 'chaosUpdatePanel', width = 460, height = 226, anchors = { centerIn = true } })
+show(upd)
+eq(signIn.visible, true, 'the update panel never closes the sign-in panel')
+local other = newWindow({ id = 'otherOverLogin', width = 560, height = 300, anchors = { centerIn = true } })
+show(other)
+eq(signIn.visible, true, 'no window closes the sign-in panel')
+eq(upd.visible, true, 'no window closes the update panel')
+hide(other)
+hide(upd)
+hide(signIn)
+
 -- a phone: no centring (the $mobile rules lay windows out), but the window keeps between the menu bar and the hotbar
 -- with its globes (UI audit 2026-12-16: the Spellbook, Character Info, the Pact and the Wardrobe covered them)
 g_app = { isMobile = function() return true end }

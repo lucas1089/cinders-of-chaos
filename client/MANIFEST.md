@@ -5384,6 +5384,24 @@ Before login the client fetches a signed manifest from the website, compares SHA
 in parallel, checks every file and applies the whole update at once. Operator side: docs/LAUNCH.md "Client updates";
 website side: website/README.md "Client updates".
 
+**Login screen empty at a start (owner log 2026-12-20).** With a remembered login (Auto login) the client showed only
+the background: no sign-in panel, no "press any key", no login. Seen again in the Linux client of winpkg-167 under
+Xvfb with an Auto login config, and the log matched the owner's. Three faults met:
+1. The update panel opens over the sign-in panel at every start. On the first frame the window is still 600 x 480, and
+   `client_chaos_screenfit` took the update panel as a window that "mostly covers" the sign-in panel and closed it
+   (`hideCovered`). Now `enterGame` and `chaosUpdatePanel` are in `NO_COVER`: they never close a window and are never
+   closed (`screenfit_centre_test.lua`).
+2. The panel guard of `client_chaos_login` never brought it back. The hub menu button `chaosMenuBar` stands on the root
+   and counted as "another window on screen". It is in `GUARD_KEEP` now (`ChaosLogin.holdsGuard`, `login_test.lua`).
+3. The updater refuses `EnterGame.doLogin` while it checks files, and the remembered login fires about 100 ms after the
+   start, so it was lost. `ChaosUpdateCore.newLoginGate` holds the last login asked and runs it when the updater lets
+   the player in (`U.dismiss`); it is dropped when a login is under way or the game is on (`updater_core_test.lua`).
+   Checked in the real client with the same gate put in by a mod: the held login ran as the check ended.
+
+A start without a tree saved `status=ok`, so the next start mounted a folder that was not there, warned "could not
+be mounted" and removed it again, every time. When the check finds the package's files up to date and the folder holds
+none, the state says `tree=none` and the bootstrap does not mount (`ChaosUpdateCore.shouldMount`).
+
 **Trust.** `manifest.json` is an envelope `{format, key, signature, payload}`; `payload` is the manifest's JSON text and
 the Ed25519 signature covers its exact bytes. The public key is in `init.lua` (`Services.update.publicKey`, not
 updatable by an update); the private key stays with the operator (`tools/make_update_manifest.py keygen`, refused

@@ -896,11 +896,18 @@ end
 -- 2026-12-17); any other visible widget on the root holds it off, so a connecting or error box keeps the screen
 local PANEL_GUARD_S = 3
 local panelGone = 0
-local GUARD_KEEP = { enterGame = true, topMenu = true }
+-- the hub menu button (chaosMenuBar, client_chaos_topbar) stands on the root at every start: it held the guard off for
+-- good, and a panel closed by another window never came back (owner log 2026-12-20)
+local GUARD_KEEP = { enterGame = true, topMenu = true, chaosMenuBar = true }
+
+-- a visible root child that holds the guard off: a box or window of its own, not the scene, the panel or the menu button
+function ChaosLogin.holdsGuard(c, background)
+  return c ~= background and c:isVisible() and not c:isPhantom() and not GUARD_KEEP[c:getId()]
+end
 
 local function otherWindowShown()
   for _, c in ipairs(root:getChildren()) do
-    if c ~= bg and c:isVisible() and not c:isPhantom() and not GUARD_KEEP[c:getId()] then return true end
+    if ChaosLogin.holdsGuard(c, bg) then return true end
   end
   return false
 end
