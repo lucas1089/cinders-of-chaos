@@ -192,6 +192,31 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
      - **seletor de responsável / executor (`quem executa`) com histórico** por refinamento (pessoa ou fila local: `NB3 Oblíquo cinders_oblique_64`, `Gemini Redraw`, pós-processamento por código `craft_fix.py` / `pixel_grid.py` / `fix_idle_breath.py`, ou revalidação em lote com `sprite_gate.py`).
   - A regra de fontes continua travada no código: só arte nossa (`OWN_ART`), texto em nossas palavras ou manequins CC0 saem da máquina.
 
+#### 3.8.1 Método aprovado: base oblíqua do PixelLab e duas passadas do Nano Banana 3 (dono, 2026-12-20)
+
+Teste aprovado: o cultista de brasa em `client/tools/sprites/art_import/nb3_tests/ember_cultist_full/final`.
+É o método padrão do botão `Gerar` da tela de sprites para figuras com forma de gente.
+
+1. **Base no ângulo do jogo.** PixelLab `create_character`, modo `standard`, vista `oblique`, 4 direções, tela de 128 px.
+   Depois `walking-8-frames` e `breathing-idle`. Nunca gerar de frente e inclinar depois: perde qualidade.
+   A base vira uma folha nossa no git (linhas N, L, S, O; colunas 0-7 andar, 8-11 idle).
+2. **Uma folha por direção.** `gemini_redraw.py ref --tight --dir D`: os 12 quadros da direção e uma fileira de 4 âncoras de estilo, já no visual final.
+   Folhas separadas por andar e idle saíram com estilos diferentes, e o idle ficou em pé.
+3. **Duas passadas.** O Nano Banana 3 (`gemini-nano-banana-3`) redesenha a folha com as nossas palavras.
+   A segunda passada manda o corte da primeira de volta, com as mesmas âncoras. A segunda limpou rosto no norte e detalhes soltos.
+4. **Fundo.** A resposta às vezes vem em branco, cinza ou tingida. O fundo sai pela cor da borda, por preenchimento, antes do `cut`.
+5. **Paleta única.** As quatro direções vão para uma paleta só (`reduce_sheet` em todos os quadros, depois `art_pass`).
+   Um conserto de uma direção usa a paleta das outras três, e elas ficam com os mesmos bytes.
+6. **Direção do rosto antes do commit.** `gemini_redraw.py check DIR --eyes LO-HI` com a cor só dos olhos.
+   A câmera fica a sudeste: só leste e sul mostram o rosto. Norte é a nuca. Oeste é a nuca vista de lado, com no máximo um fio do capuz ou um olho na borda esquerda.
+   Oeste nunca é o leste espelhado. Cada redesenho ganha uma linha em `art_import/facing.csv`, que o CI confere.
+7. **Conserto de uma direção.** Só os 12 quadros dela vão numa folha (`ref --dir D`), com o pedido de uma mudança só ("o resto igual").
+   O oeste do cultista precisou de duas: a primeira virou o rosto para a esquerda, e o dono reprovou; a segunda mostrou a nuca.
+
+Na tela de Refino, o atalho `Corrigir direção do rosto` roda o passo 7 e depois o passo 6.
+O atalho `Limpar costas do Norte sem olhos` usa a mesma regra para o norte.
+Fica aberto: a inclinação do teste deu 27-37 px, acima da faixa de 9 a 26, como na base do PixelLab. A tela mostra isso como aviso até a faixa ser revista com o dono.
+
 ### 3.9 Looks, áudio, QA, empacotamento, site, cliente, créditos, config, ajustes e ajuda (fase 7)
 
 - **Temos:**
