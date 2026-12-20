@@ -143,6 +143,356 @@
         </aside>
       </section>
 
+      <!-- Items 3-Column Workspace (Phase 2) -->
+      <section id="view-items" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="item-search" class="input" type="search" placeholder="🔎 buscar item, id, set..." autocomplete="off">
+            <div class="item-toolbar">
+              <div class="mini-controls">
+                <button id="btn-item-view-list" class="btn-chip active" type="button">Lista</button>
+                <button id="btn-item-view-grid" class="btn-chip" type="button">Grade</button>
+              </div>
+              <select id="item-sort" class="select" style="width:auto;padding:3px 6px;font-size:11.5px" aria-label="Ordenar itens">
+                <option value="id">ID</option>
+                <option value="name">Nome</option>
+                <option value="price-desc">Preço ↓</option>
+                <option value="level-desc">Nível ↓</option>
+              </select>
+            </div>
+            <div id="item-filter-chips" class="chip-row"></div>
+            <div class="list-meta">
+              <span id="item-list-count" class="muted mono">0</span>
+              <span id="item-page-label" class="muted mono">1/1</span>
+            </div>
+          </div>
+          <div id="item-list" class="monster-list" role="listbox" aria-label="Lista de itens"></div>
+          <div class="list-footer item-footer">
+            <button id="btn-item-prev" class="btn btn-ghost btn-xs" type="button">◀</button>
+            <button id="btn-item-new" class="btn btn-secondary btn-xs" type="button">+ Novo único</button>
+            <button id="btn-item-next-id" class="btn btn-secondary btn-xs" type="button">Próx. ID</button>
+            <button id="btn-item-next" class="btn btn-ghost btn-xs" type="button">▶</button>
+          </div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div id="item-editor-empty" class="empty-state">
+            <p>Selecione um item na lista à esquerda.</p>
+          </div>
+          <div id="item-editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="it-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="it-source-badge" class="badge"></span>
+                  <span id="it-id-badge" class="badge mono"></span>
+                  <span id="it-file" class="muted mono file-chip"></span>
+                  <button id="btn-it-copy-id" class="btn btn-ghost btn-xs" type="button">Copiar ID</button>
+                </div>
+              </div>
+              <div class="editor-head-actions">
+                <button id="btn-it-copy-attrs" class="btn btn-secondary btn-xs hidden" type="button">Copiar atributos de</button>
+                <span id="it-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-it-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
+              </div>
+            </div>
+            <div id="it-readonly-banner" class="banner banner-info hidden">
+              Somente leitura nesta aba. Itens de CSV são gravados por <code>install_*.py</code> e itens da base não são editados à mão.
+            </div>
+            <div id="item-subtabs" class="subtabs" role="tablist"></div>
+            <div id="item-editor-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <h2 class="card-title">Prévia da sprite</h2>
+            <div id="item-sprite-stage" class="item-sprite-stage"></div>
+            <div id="item-sprite-meta" class="muted mono look-meta"></div>
+          </div>
+          <div class="preview-card">
+            <h2 class="card-title">Tooltip ao vivo</h2>
+            <div id="item-tooltip-box" class="tooltip-box"></div>
+          </div>
+          <div class="preview-card checks-card">
+            <div class="card-head">
+              <h2 class="card-title">Checar e gravar</h2>
+              <button id="btn-run-item-ci" class="btn btn-ghost btn-xs" type="button">Rodar checks</button>
+            </div>
+            <div id="item-validation-list" class="validation-list"></div>
+            <div id="item-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Spells 3-Column Workspace (Phase 3) -->
+      <section id="view-spells" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="spell-search" class="input" type="search" placeholder="🔎 buscar magia, palavras, script..." autocomplete="off">
+            <div id="spell-filter-chips" class="chip-row"></div>
+            <div class="filter-row spell-filter-row">
+              <select id="spell-voc-filter" class="select" aria-label="Vocação"></select>
+              <select id="spell-sort" class="select" aria-label="Ordenar">
+                <option value="id">ID ↑</option>
+                <option value="name">Nome</option>
+                <option value="level-desc">Nível ↓</option>
+                <option value="cooldown-desc">Cooldown ↓</option>
+                <option value="mana-desc">Mana ↓</option>
+              </select>
+            </div>
+            <div class="list-meta">
+              <span id="spell-list-count" class="muted mono">0</span>
+              <span id="spell-page-info" class="muted mono"></span>
+            </div>
+          </div>
+          <div id="spell-list" class="monster-list" role="listbox" aria-label="Lista de magias"></div>
+          <div class="list-footer item-footer">
+            <button id="btn-spell-prev" class="btn btn-secondary btn-sm" type="button">‹</button>
+            <button id="btn-spell-next" class="btn btn-secondary btn-sm" type="button">›</button>
+            <button id="btn-spell-new" class="btn btn-secondary btn-sm" type="button">+ Nova magia</button>
+          </div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div id="spell-editor-empty" class="empty-state">
+            <p>Selecione uma magia na lista à esquerda.</p>
+          </div>
+          <div id="spell-editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="sp-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="sp-source-badge" class="badge"></span>
+                  <span id="sp-group-badge" class="badge"></span>
+                  <span id="sp-file" class="muted mono file-chip"></span>
+                </div>
+              </div>
+              <div class="editor-head-actions">
+                <span id="sp-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-sp-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
+              </div>
+            </div>
+            <div id="sp-readonly-banner" class="banner banner-info hidden">
+              Magia interna de monstro (<code>XML_BUILTIN</code>). Somente leitura.
+            </div>
+            <div id="spell-subtabs" class="subtabs" role="tablist"></div>
+            <div id="spell-editor-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title">Palco Spellbook</h2>
+              <div class="mini-controls">
+                <button id="btn-sp-play" class="btn-chip active" type="button">Play</button>
+                <span id="sp-stage-info" class="muted mono" style="font-size:11px"></span>
+              </div>
+            </div>
+            <div class="spell-stage-wrap">
+              <canvas id="spell-stage-canvas" width="288" height="160"></canvas>
+            </div>
+            <div id="sp-stage-legend" class="muted" style="font-size:11.5px;margin-top:6px"></div>
+          </div>
+
+          <div class="preview-card">
+            <h2 class="card-title">Calculadora de dano</h2>
+            <div class="field-row-3" style="margin-bottom:8px">
+              <label class="field"><span>Nível</span><input id="sp-calc-lvl" class="input mono" type="number" min="1" max="10000" value="500"></label>
+              <label class="field"><span>ML</span><input id="sp-calc-ml" class="input mono" type="number" min="0" max="1000" value="80"></label>
+              <label class="field"><span>Classe</span><select id="sp-calc-voc" class="select"></select></label>
+            </div>
+            <div id="sp-dmg-box" class="dmg-box"></div>
+          </div>
+
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title">Checar e gravar</h2>
+              <button id="btn-sp-run-ci" class="btn btn-secondary btn-xs" type="button">Rodar CI de magias</button>
+            </div>
+            <div id="sp-validation-list" class="val-list"></div>
+            <div id="spell-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Vocations & Cinders Systems Workspace (Phase 3) -->
+      <section id="view-vocations" class="view-single view-wide hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1>Vocações e Sistemas do Cinders</h1>
+              <p class="muted">21 classes em 7 linhas, matriz comparável por nível e 10 sistemas próprios.</p>
+            </div>
+            <div class="wide-head-actions">
+              <button id="btn-voc-run-ci" class="btn btn-secondary btn-sm" type="button">Rodar modelos</button>
+            </div>
+          </div>
+          <div id="voc-subtabs" class="subtabs" role="tablist"></div>
+          <div id="voc-body" class="wide-body"></div>
+          <div id="voc-ci-results" class="ci-results" style="margin-top:10px"></div>
+        </div>
+      </section>
+
+      <!-- Combat & Hunt Calculator Workspace (Phase 3) -->
+      <section id="view-calc" class="view-single view-wide hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1>Calculadora de Combate e Hunt</h1>
+              <p class="muted">Simulação local: golpe de monstro, tempo para matar, DPS vs mediana (±25%) e XP/ouro por hora.</p>
+            </div>
+          </div>
+          <div id="calc-controls" class="calc-controls panel"></div>
+          <div id="calc-kpis" class="kpi-grid"></div>
+          <div id="calc-charts" class="chart-grid-2"></div>
+          <div id="calc-details" class="calc-details-grid"></div>
+        </div>
+      </section>
+
+      <!-- NPCs 3-Column Workspace (Phase 4) -->
+      <section id="view-npcs" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="npc-search" class="input" type="search" placeholder="🔎 buscar NPC ou script..." autocomplete="off">
+            <div id="npc-filter-chips" class="chip-row"></div>
+            <div class="list-meta">
+              <span id="npc-list-count" class="muted mono">0</span>
+            </div>
+          </div>
+          <div id="npc-list" class="monster-list" role="listbox" aria-label="Lista de NPCs"></div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div id="npc-editor-empty" class="empty-state"><p>Selecione um NPC à esquerda.</p></div>
+          <div id="npc-editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="npc-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="npc-file" class="muted mono file-chip"></span>
+                  <span id="npc-loop-badge" class="badge hidden"></span>
+                </div>
+              </div>
+              <div class="editor-head-actions">
+                <span id="npc-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-npc-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
+              </div>
+            </div>
+            <div id="npc-subtabs" class="subtabs" role="tablist"></div>
+            <div id="npc-editor-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <h2 class="card-title">Saudação no jogo</h2>
+            <div id="npc-greet-preview" class="ingame-box"></div>
+          </div>
+          <div class="preview-card">
+            <h2 class="card-title">Look e Spawns</h2>
+            <div id="npc-look-summary" class="muted mono" style="font-size:12px"></div>
+            <div id="npc-spawn-list" class="used-list" style="margin-top:6px"></div>
+          </div>
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title">Checar e gravar</h2>
+              <button id="btn-npc-run-ci" class="btn btn-secondary btn-xs" type="button">Rodar CI de NPCs</button>
+            </div>
+            <div id="npc-validation-list" class="val-list"></div>
+            <div id="npc-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Quests 3-Column Workspace (Phase 4) -->
+      <section id="view-quests" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="quest-search" class="input" type="search" placeholder="🔎 buscar missão, facção, storage..." autocomplete="off">
+            <div id="quest-filter-chips" class="chip-row"></div>
+            <div class="list-meta">
+              <span id="quest-list-count" class="muted mono">0</span>
+            </div>
+          </div>
+          <div id="quest-list" class="monster-list" role="listbox" aria-label="Lista de missões"></div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div id="quest-editor-empty" class="empty-state"><p>Selecione uma missão à esquerda.</p></div>
+          <div id="quest-editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="qst-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="qst-group-badge" class="badge"></span>
+                  <span id="qst-storage" class="muted mono file-chip"></span>
+                </div>
+              </div>
+            </div>
+            <div id="qst-warning" class="banner banner-info hidden"></div>
+            <div id="qst-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <h2 class="card-title">Arquivo fonte</h2>
+            <div id="qst-file" class="muted mono" style="font-size:12px"></div>
+          </div>
+          <div class="preview-card">
+            <h2 class="card-title">Recompensas / metadados</h2>
+            <pre id="qst-rewards" class="lua-excerpt" style="max-height:220px;overflow:auto"></pre>
+          </div>
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title">Checagens</h2>
+              <button id="btn-qst-run-ci" class="btn btn-secondary btn-xs" type="button">check_quest_npcs</button>
+            </div>
+            <div id="qst-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Texts EN/PT-BR Workspace (Phase 4) -->
+      <section id="view-texts" class="view-single view-wide hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1>Textos EN / PT-BR</h1>
+              <p class="muted">Pares do servidor (<code>i18n_strings.lua</code>) e cliente (<code>pt_br.lua</code>) com checagem de placeholders <code>%</code>.</p>
+            </div>
+            <div class="wide-head-actions" style="display:flex;gap:8px">
+              <button id="btn-txt-new" class="btn btn-secondary btn-sm" type="button">+ Novo texto</button>
+              <button id="btn-txt-run-ci" class="btn btn-secondary btn-sm" type="button">Rodar check_pt_terms + locales</button>
+            </div>
+          </div>
+          <div id="txt-toolbar" class="panel" style="padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"></div>
+          <div id="txt-table-wrap" class="matrix-wrap"></div>
+          <div id="txt-pager" style="display:flex;justify-content:space-between;align-items:center"></div>
+          <div id="txt-ci-results" class="ci-results"></div>
+        </div>
+      </section>
+
+      <!-- IDs, Revscript Scaffold & Calendar Workspace (Phase 4) -->
+      <section id="view-ids" class="view-single view-wide hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1>Storages, Opcodes, Action IDs e Eventos</h1>
+              <p class="muted">Blocos reservados (7100000–7127999), colisões, próximo livre, gerador de revscript e agenda em Horário de Brasília.</p>
+            </div>
+            <div class="wide-head-actions">
+              <button id="btn-ids-run-ci" class="btn btn-secondary btn-sm" type="button">Rodar check calendário</button>
+            </div>
+          </div>
+          <div id="ids-subtabs" class="subtabs" role="tablist"></div>
+          <div id="ids-body" class="wide-body"></div>
+          <div id="ids-ci-results" class="ci-results"></div>
+        </div>
+      </section>
+
       <!-- Settings View -->
       <section id="view-settings" class="view-single hidden">
         <div class="single-card">
@@ -380,8 +730,110 @@
         <button id="btn-guide-ok" class="btn btn-primary" type="button">Começar</button>
       </div>
     </div>
+
+    <!-- New Unique Item Modal -->
+    <div id="modal-item-create" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="icr-title">
+      <div class="modal-head">
+        <h2 id="icr-title">Novo item único (chaos_items.xml)</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field-row-3">
+            <label class="field"><span>Server ID</span><input id="icr-id" class="input mono" type="number" min="1"></label>
+            <label class="field"><span>Artigo</span><input id="icr-article" class="input" type="text" placeholder="a / an"></label>
+            <label class="field"><span>Nome</span><input id="icr-name" class="input" type="text" placeholder="Emberbrand Blade"></label>
+          </div>
+          <label class="field"><span>Comentário XML (opcional)</span><input id="icr-comment" class="input" type="text" placeholder="criado no Cinders Forge"></label>
+          <div id="icr-error" class="field-error hidden"></div>
+          <pre id="icr-diff" class="diff-view mono hidden"></pre>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-icr-preview" class="btn btn-secondary" type="button">Ver diff</button>
+        <button id="btn-icr-confirm" class="btn btn-primary" type="button">Criar único</button>
+      </div>
+    </div>
+
+    <!-- Copy Attributes From Modal -->
+    <div id="modal-item-copy" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="icp-title">
+      <div class="modal-head">
+        <h2 id="icp-title">Copiar atributos de outro único</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <input id="icp-search" class="input" type="search" placeholder="Buscar item único por nome ou id...">
+        <div id="icp-results" class="cmdk-results"></div>
+      </div>
+    </div>
+    <!-- New Spell Modal (Phase 3) -->
+    <div id="modal-spell-create" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="scr-title">
+      <div class="modal-head">
+        <h2 id="scr-title">Nova magia (spells_chaos.xml)</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field-row-3">
+            <label class="field"><span>spellid</span><input id="scr-id" class="input mono" type="number" min="1"></label>
+            <label class="field"><span>Grupo</span><select id="scr-group" class="select"><option value="attack">attack</option><option value="healing">healing</option><option value="support">support</option></select></label>
+            <label class="field"><span>Nível</span><input id="scr-level" class="input mono" type="number" min="1" value="100"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>Nome</span><input id="scr-name" class="input" type="text" placeholder="Ember Lance"></label>
+            <label class="field"><span>Palavras</span><input id="scr-words" class="input mono" type="text" placeholder="kah pyr lances"></label>
+          </div>
+          <div class="field-row-3">
+            <label class="field"><span>Mana</span><input id="scr-mana" class="input mono" type="number" min="0" value="120"></label>
+            <label class="field"><span>Cooldown (ms)</span><input id="scr-cd" class="input mono" type="number" min="0" value="6000"></label>
+            <label class="field"><span>Script Lua</span><input id="scr-script" class="input mono" type="text" placeholder="chaos/sorcerer/ember_lance.lua"></label>
+          </div>
+          <label class="field"><span>Comentário XML (opcional)</span><input id="scr-comment" class="input" type="text" placeholder="criada no Cinders Forge"></label>
+          <div id="scr-error" class="field-error hidden"></div>
+          <pre id="scr-diff" class="diff-view mono hidden"></pre>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-scr-preview" class="btn btn-secondary" type="button">Ver diff</button>
+        <button id="btn-scr-confirm" class="btn btn-primary" type="button">Criar magia</button>
+      </div>
+    </div>
+    <!-- New Translation Entry Modal (Phase 4) -->
+    <div id="modal-text-new" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tcr-title">
+      <div class="modal-head">
+        <h2 id="tcr-title">Novo texto EN / PT-BR</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <label class="field"><span>Arquivo alvo</span>
+            <select id="tcr-src" class="select">
+              <option value="server">Servidor (i18n_strings.lua)</option>
+              <option value="client">Cliente (pt_br.lua)</option>
+            </select>
+          </label>
+          <label class="field"><span>Chave em Inglês (EN)</span><input id="tcr-en" class="input mono" type="text" placeholder="Example text %d"></label>
+          <label class="field"><span>Tradução (PT-BR)</span><input id="tcr-pt" class="input" type="text" placeholder="Texto de exemplo %d"></label>
+          <div id="tcr-error" class="field-error hidden"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-tcr-preview" class="btn btn-primary" type="button">Ver diff e gravar</button>
+      </div>
+    </div>
   </div>
 
   <script src="/static/forge.js"></script>
+  <script src="/static/items.js"></script>
+  <script src="/static/spells.js"></script>
+  <script src="/static/vocations.js"></script>
+  <script src="/static/calc.js"></script>
+  <script src="/static/npcs.js"></script>
+  <script src="/static/quests.js"></script>
+  <script src="/static/texts.js"></script>
+  <script src="/static/ids.js"></script>
 </body>
 </html>

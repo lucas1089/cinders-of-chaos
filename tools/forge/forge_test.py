@@ -20,11 +20,22 @@ if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
 
 from core import closed_lists as cl  # noqa: E402
+from core import items_extra as ie  # noqa: E402
+from core import items_xml as ix  # noqa: E402
 from core import monster_xml as mx  # noqa: E402
+from core import npc_xml as nx  # noqa: E402
+from core import spells_xml as sx  # noqa: E402
 from core.config import ForgeConfig, ensure_under, load_config, save_config, validate_config_update  # noqa: E402
+from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
+from core.items_store import ItemStore, format_bonus_conversion  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
+from core.npcs_store import NpcStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.quests_store import QuestsStore  # noqa: E402
+from core.spells_store import SpellStore, _eval_min_avg_max, _safe_eval_expr  # noqa: E402
+from core.texts_store import TextsStore, check_placeholders  # noqa: E402
+from core.vocations_store import VocationsStore  # noqa: E402
 import forge as forge_srv  # noqa: E402
 
 
@@ -254,6 +265,421 @@ class HttpApiTests(unittest.TestCase):
         code, res = self._post("/api/config", {"lang": "en", "port": 8765})
         self.assertEqual(code, 200)
         self.assertEqual(res["config"]["lang"], "en")
+
+        code, body = self._get("/static/items.js")
+        self.assertEqual(code, 200)
+        self.assertIn(b"ForgeItems", body)
+
+        code, body = self._get("/api/items/meta")
+        self.assertEqual(code, 200)
+        meta = json.loads(body.decode("utf-8"))
+        self.assertIn("Warrior", meta["class_lines"])
+
+        code, body = self._get("/api/items/list?filter=unique&page=1&page_size=20")
+        self.assertEqual(code, 200)
+        il = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(il["counts"]["unique"], 250)
+        self.assertTrue(il["items"])
+
+        first_id = il["items"][0]["id"]
+        code, body = self._get(f"/api/items/detail?id={first_id}&source=unique")
+        self.assertEqual(code, 200)
+        idet = json.loads(body.decode("utf-8"))
+        self.assertTrue(idet["editable"])
+        self.assertIn("title", idet["tooltip"])
+
+        code, idiff = self._post("/api/items/diff", {"id": first_id, "entry": idet["entry"]})
+        self.assertEqual(code, 200)
+        self.assertFalse(idiff["changed"])
+
+        code, body = self._get("/api/items/next-id")
+        self.assertEqual(code, 200)
+        self.assertGreater(json.loads(body.decode("utf-8"))["next_server_id"], 30000)
+
+        for js_name, marker in (
+            ("spells.js", b"ForgeSpells"),
+            ("vocations.js", b"ForgeVocations"),
+            ("calc.js", b"ForgeCalc"),
+        ):
+            code, body = self._get(f"/static/{js_name}")
+            self.assertEqual(code, 200)
+            self.assertIn(marker, body)
+
+        code, body = self._get("/api/spells/meta")
+        self.assertEqual(code, 200)
+        smeta = json.loads(body.decode("utf-8"))
+        self.assertEqual(len(smeta["vocations"]), 21)
+
+        code, body = self._get("/api/spells/list?filter=attack&page=1&page_size=20")
+        self.assertEqual(code, 200)
+        sl = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(sl["counts"]["attack"], 200)
+        self.assertTrue(sl["items"])
+
+        code, body = self._get("/api/spells/detail?id=200&source=player")
+        self.assertEqual(code, 200)
+        sdet = json.loads(body.decode("utf-8"))
+        self.assertTrue(sdet["editable"])
+        self.assertEqual(sdet["entry"]["attrs"]["name"], "Rime Bloom")
+
+        code, sdiff = self._post("/api/spells/diff", {"id": 200, "entry": sdet["entry"]})
+        self.assertEqual(code, 200)
+        self.assertFalse(sdiff["changed"])
+
+        code, dmg = self._post("/api/spells/damage", {"id": 200, "level": 500, "magic_level": 80, "vocation": "Mystic"})
+        self.assertEqual(code, 200)
+        self.assertGreater(dmg["hit_max"], dmg["hit_min"])
+
+        code, body = self._get("/api/vocations/overview?levels=100,500,1000")
+        self.assertEqual(code, 200)
+        vov = json.loads(body.decode("utf-8"))
+        self.assertEqual(len(vov["vocations"]), 21)
+        self.assertIn("500", vov["medians"])
+
+        code, body = self._get("/api/vocations/systems")
+        self.assertEqual(code, 200)
+        self.assertEqual(len(json.loads(body.decode("utf-8"))["systems"]), 10)
+
+        code, sim = self._post("/api/calc/simulate", {"class_name": "Juggernaut", "level": 500, "pack_size": 5})
+        self.assertEqual(code, 200)
+        self.assertGreater(sim["player"]["hp"], 0)
+        self.assertGreaterEqual(len(sim["curves"]), 5)
+
+        for js_name, marker in (
+            ("npcs.js", b"ForgeNpcs"),
+            ("quests.js", b"ForgeQuests"),
+            ("texts.js", b"ForgeTexts"),
+            ("ids.js", b"ForgeIds"),
+        ):
+            code, body = self._get(f"/static/{js_name}")
+            self.assertEqual(code, 200)
+            self.assertIn(marker, body)
+
+        code, body = self._get("/api/npcs/list")
+        self.assertEqual(code, 200)
+        nl = json.loads(body.decode("utf-8"))
+        self.assertEqual(nl["counts"]["all"], 30)
+
+        code, body = self._get("/api/npcs/detail?id=Loot%20Buyer.xml")
+        self.assertEqual(code, 200)
+        ndet = json.loads(body.decode("utf-8"))
+        self.assertEqual(ndet["entry"]["name"], "Loot Buyer")
+
+        code, body = self._get("/api/quests/list")
+        self.assertEqual(code, 200)
+        ql = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(ql["counts"]["tales"], 30)
+
+        code, body = self._get("/api/texts/list?source=server&page=1&page_size=20")
+        self.assertEqual(code, 200)
+        tl = json.loads(body.decode("utf-8"))
+        self.assertGreater(tl["counts"]["all"], 5000)
+
+        code, body = self._get("/api/ids/overview")
+        self.assertEqual(code, 200)
+        iov = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(len(iov["storages"]), 50)
+        self.assertGreaterEqual(len(iov["opcodes"]), 30)
+
+        code, body = self._get("/api/ids/calendar")
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body.decode("utf-8"))["timezone"], "UTC-3")
+
+        code, scf = self._post("/api/ids/scaffold", {"slug": "demo_check", "storage_size": 10, "need_opcode": True, "dry_run": True})
+        self.assertEqual(code, 200)
+        self.assertEqual(len(scf["files"]), 4)
+
+
+class Phase2ItemsTests(unittest.TestCase):
+    def test_extra_round_trip(self) -> None:
+        raw = "article=a|weight=600|attack=42|loot=Monk:900;Dark Monk:700|description=Black linen."
+        pairs = ie.parse_extra(raw)
+        self.assertEqual(ie.format_extra(pairs), raw)
+        self.assertEqual(ie.parse_extra_dict(raw)["attack"], "42")
+
+    def test_all_273_chaos_items_round_trip_byte_exact(self) -> None:
+        p = REPO_DIR / "server" / "data" / "items" / "chaos_items.xml"
+        info = ix.read_chaos_items_file(p)
+        entries = ix.parse_chaos_items_xml(info["raw_text"])
+        self.assertGreaterEqual(len(entries), 250)
+        for e in entries:
+            self.assertEqual(ix.apply_item_edit(info["raw_text"], e["id"], e), info["raw_text"], f"item {e['id']}")
+
+    def test_surgical_edit_and_raw_xml_keep_neighbors(self) -> None:
+        p = REPO_DIR / "server" / "data" / "items" / "chaos_items.xml"
+        info = ix.read_chaos_items_file(p)
+        e8209 = ix.find_item_entry(info["raw_text"], 8209)
+        e11395 = ix.find_item_entry(info["raw_text"], 11395)
+        self.assertIsNotNone(e8209)
+        self.assertIsNotNone(e11395)
+        mod = json.loads(json.dumps(e8209))
+        mod["name"] = "Soulreaper Test"
+        out = ix.apply_item_edit(info["raw_text"], 8209, mod)
+        self.assertIn('name="Soulreaper Test"', out)
+        self.assertEqual(ix.find_item_entry(out, 11395)["raw_block"], e11395["raw_block"])
+        # Raw XML edit keeps same validation
+        raw_mod = e8209["raw_block"].replace('value="54"', 'value="55"', 1)
+        out2 = ix.apply_item_raw_xml(info["raw_text"], 8209, raw_mod)
+        self.assertIn('value="55"', out2)
+        with self.assertRaises(ValueError):
+            ix.apply_item_raw_xml(info["raw_text"], 8209, '<item id="9999" name="Wrong"></item>')
+
+    def test_store_validation_tooltip_save_create_undo(self) -> None:
+        items_idx = ItemsIndex(REPO_DIR)
+        store = ItemStore(ForgeConfig(repo_dir=str(REPO_DIR)), items_idx)
+        self.assertGreaterEqual(len(store.uniques), 250)
+        self.assertIn("chance de crítico", format_bonus_conversion("criticalHitChance", "10"))
+        self.assertIn("atk/s", format_bonus_conversion("attackSpeed", "500"))
+        # Validation catches bad mod format and unique_level_not_asked conflict
+        bad_entry = {"id": 2123, "name": "Cinderheart Signet", "attributes": [{"key": "equipLevel", "value": "500"}, {"key": "mods", "value": "badmod"}]}
+        v = store.validate_entry(bad_entry)
+        codes = {e["code"] for e in v["errors"]}
+        self.assertIn("equip.not_asked", codes)
+        self.assertIn("mods.format", codes)
+
+        # Save + create + undo in temp copy
+        with tempfile.TemporaryDirectory() as tmp:
+            trepo = Path(tmp) / "repo"
+            idir = trepo / "server" / "data" / "items"
+            idir.mkdir(parents=True)
+            for fn in ("chaos_items.xml", "base_item_names.csv", "base_item_values.csv", "unique_flavor_pt.tsv", "unique_level_not_asked.csv", "item_price_rules.csv"):
+                src = REPO_DIR / "server" / "data" / "items" / fn
+                if src.is_file():
+                    shutil.copy2(src, idir / fn)
+            tcfg = ForgeConfig(repo_dir=str(trepo))
+            tcfg.backups_dir = lambda: Path(tmp) / "backups"  # type: ignore[method-assign]
+            tstore = ItemStore(tcfg, ItemsIndex(trepo))
+            cxml = idir / "chaos_items.xml"
+            orig_bytes = cxml.read_bytes()
+
+            det = tstore.detail(8209, "unique")
+            mod = json.loads(json.dumps(det["entry"]))
+            mod["name"] = "Soulreaper Temp"
+            saved = tstore.save_item(8209, entry=mod)
+            self.assertTrue(saved["ok"] and saved["changed"] and Path(saved["backup"]).is_file())
+            self.assertIn(b"Soulreaper Temp", cxml.read_bytes())
+            tstore.restore_undo_entry(saved["undo_entry"])
+            self.assertEqual(cxml.read_bytes(), orig_bytes)
+
+            nxt = tstore.next_free_ids()["next_server_id"]
+            dry = tstore.create_item({"id": nxt, "article": "a", "name": "Forge Test Blade", "attributes": [{"key": "weight", "value": "500"}]}, dry_run=True)
+            self.assertTrue(dry["ok"])
+            self.assertEqual(cxml.read_bytes(), orig_bytes)
+            cr = tstore.create_item({"id": nxt, "article": "a", "name": "Forge Test Blade", "attributes": [{"key": "weight", "value": "500"}]}, dry_run=False)
+            self.assertTrue(cr["ok"])
+            self.assertIn(b"Forge Test Blade", cxml.read_bytes())
+            tstore.restore_undo_entry(cr["undo_entry"])
+            self.assertEqual(cxml.read_bytes(), orig_bytes)
+
+
+class Phase3SpellsTests(unittest.TestCase):
+    def test_all_361_spells_round_trip_byte_exact(self) -> None:
+        raw = (REPO_DIR / "server/data/spells/chaos/spells_chaos.xml").read_text(encoding="utf-8")
+        entries = sx.parse_spells_xml(raw)
+        self.assertEqual(len(entries), 361)
+        for e in entries:
+            self.assertEqual(sx.apply_spell_edit(raw, e["spellid"], e), raw)
+
+    def test_surgical_and_raw_spell_edit_preserve_neighbors(self) -> None:
+        raw = (REPO_DIR / "server/data/spells/chaos/spells_chaos.xml").read_text(encoding="utf-8")
+        e200 = sx.find_spell_entry(raw, 200)
+        e201 = sx.find_spell_entry(raw, 201)
+        self.assertIsNotNone(e200)
+        self.assertIsNotNone(e201)
+        mod = {"spellid": 200, "attrs": dict(e200["attrs"], mana="77"), "vocations": list(e200["vocations"])}
+        out = sx.apply_spell_edit(raw, 200, mod)
+        self.assertIn('mana="77"', out)
+        self.assertIn(e201["raw_block"], out)
+        with self.assertRaises(ValueError):
+            sx.validate_raw_spell_xml('<instant spellid="999" name="Wrong" />', 200)
+
+    def test_safe_ast_evaluator(self) -> None:
+        self.assertIsNone(_safe_eval_expr("__import__('os').system('id')", 100, 10))
+        lo, avg, hi = _eval_min_avg_max("avg(l+ML*2.5+23,l+ML*4.15+40)*1.2", 500, 80)
+        self.assertIsNotNone(avg)
+        self.assertLess(lo, avg)
+        self.assertGreater(hi, avg)
+
+    def test_spell_store_save_create_and_undo_in_temp(self) -> None:
+        cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+        store = SpellStore(cfg)
+        self.assertEqual(len(store.player_spells), 361)
+        self.assertGreaterEqual(len(store.monster_builtins), 30)
+        self.assertGreaterEqual(len(store.previews_by_id), 300)
+        det = store.detail(200, "player")
+        self.assertTrue(det["script_meta"]["exists"])
+        self.assertTrue(det["preview"])
+        bad = store.validate_entry({"spellid": 200, "attrs": {"name": "X", "words": "a", "group": "attack", "level": "10", "mana": "10", "cooldown": "1000", "params": "1", "selftarget": "1"}, "vocations": ["Mystic"]})
+        self.assertFalse(bad["ok"])
+
+        with tempfile.TemporaryDirectory(prefix="forge_spell_test_") as td:
+            trepo = Path(td) / "repo"
+            sdir = trepo / "server/data/spells/chaos"
+            sdir.mkdir(parents=True)
+            orig_bytes = (REPO_DIR / "server/data/spells/chaos/spells_chaos.xml").read_bytes()
+            sxml = sdir / "spells_chaos.xml"
+            sxml.write_bytes(orig_bytes)
+            for rel in ("server/tools", "client/overlay"):
+                dst = trepo / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.symlink_to(REPO_DIR / rel)
+            for item in (REPO_DIR / "server/data/spells").iterdir():
+                if item.name != "chaos":
+                    (trepo / "server/data/spells" / item.name).symlink_to(item)
+            tcfg = ForgeConfig(repo_dir=str(trepo))
+            tstore = SpellStore(tcfg)
+
+            tdet = tstore.detail(200, "player")
+            mod = json.loads(json.dumps(tdet["entry"]))
+            mod["attrs"]["mana"] = "88"
+            saved = tstore.save_spell(200, entry=mod)
+            self.assertTrue(saved["ok"] and saved["changed"] and Path(saved["backup"]).is_file())
+            self.assertIn(b'mana="88"', sxml.read_bytes())
+            tstore.restore_undo_entry(saved["undo_entry"])
+            self.assertEqual(sxml.read_bytes(), orig_bytes)
+
+            nxt = tstore.next_free_id()["next_spell_id"]
+            new_sp = {
+                "spellid": nxt,
+                "attrs": {
+                    "group": "attack", "name": "Forge Spark", "words": "kah forge spark",
+                    "level": "120", "mana": "90", "premium": "0", "cooldown": "5000",
+                    "groupcooldown": "2000", "needlearn": "0", "script": "chaos/sorcerer/frost_nova.lua",
+                },
+                "vocations": ["Mystic"],
+            }
+            dry = tstore.create_spell(new_sp, dry_run=True)
+            self.assertTrue(dry["ok"])
+            self.assertEqual(sxml.read_bytes(), orig_bytes)
+            cr = tstore.create_spell(new_sp, dry_run=False)
+            self.assertTrue(cr["ok"])
+            self.assertIn(b"Forge Spark", sxml.read_bytes())
+            tstore.restore_undo_entry(cr["undo_entry"])
+            self.assertEqual(sxml.read_bytes(), orig_bytes)
+
+
+class Phase3VocationsCalcTests(unittest.TestCase):
+    def test_vocations_overview_systems_and_combat_calc(self) -> None:
+        cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+        vstore = VocationsStore(cfg)
+        ov = vstore.overview(levels="50,200,500,1500")
+        self.assertEqual(len(ov["vocations"]), 21)
+        self.assertEqual(len(ov["lines"]), 7)
+        self.assertEqual(ov["levels"], [50, 200, 500, 1500])
+        self.assertIn("1500", ov["medians"])
+
+        syss = vstore.systems_overview()["systems"]
+        self.assertEqual(len(syss), 10)
+        for s in syss:
+            self.assertTrue(s["config_exists"], s["key"])
+            self.assertTrue(s["model_exists"], s["key"])
+
+        sim = vstore.calculate_combat("Juggernaut", 500, 70, "", 5)
+        self.assertGreater(sim["player"]["hp"], 5000)
+        self.assertGreater(sim["player"]["dps_1t"], 0)
+        self.assertGreater(sim["combat"]["xp_per_hour"], 0)
+        self.assertEqual(len(sim["curves"]), 9)
+
+
+class Phase4NpcsTests(unittest.TestCase):
+    def test_all_30_npc_xmls_round_trip_byte_exact(self) -> None:
+        files = sorted((REPO_DIR / "server/data/npc").glob("*.xml"))
+        self.assertEqual(len(files), 30)
+        for p in files:
+            raw = p.read_text(encoding="utf-8")
+            parsed = nx.parse_npc_xml(raw)
+            self.assertEqual(nx.apply_npc_edit(raw, parsed), raw, p.name)
+
+    def test_npc_gold_loop_validation_and_temp_save_undo(self) -> None:
+        cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+        store = NpcStore(cfg)
+        bad = store.validate_entry({
+            "name": "Test Merchant",
+            "script": "",
+            "look": {"type": "128"},
+            "parameters": [
+                {"key": "shop_buyable", "value": "rope,2120,10"},
+                {"key": "shop_sellable", "value": "rope,2120,15"},
+            ],
+        })
+        self.assertFalse(bad["ok"])
+
+        with tempfile.TemporaryDirectory(prefix="forge_npc_test_") as td:
+            trepo = Path(td) / "repo"
+            ndir = trepo / "server/data/npc"
+            ndir.mkdir(parents=True)
+            src = REPO_DIR / "server/data/npc/Loot Buyer.xml"
+            dst = ndir / "Loot Buyer.xml"
+            orig_bytes = src.read_bytes()
+            dst.write_bytes(orig_bytes)
+            (ndir / "scripts").symlink_to(REPO_DIR / "server/data/npc/scripts")
+            tstore = NpcStore(ForgeConfig(repo_dir=str(trepo)))
+            det = tstore.detail("Loot Buyer.xml")
+            mod = json.loads(json.dumps(det["entry"]))
+            mod["walkinterval"] = "1500"
+            saved = tstore.save_npc("Loot Buyer.xml", entry=mod)
+            self.assertTrue(saved["ok"] and saved["changed"] and Path(saved["backup"]).is_file())
+            self.assertIn(b'walkinterval="1500"', dst.read_bytes())
+            tstore.restore_undo_entry(saved["undo_entry"])
+            self.assertEqual(dst.read_bytes(), orig_bytes)
+
+
+class Phase4QuestsTextsIdsTests(unittest.TestCase):
+    def test_quests_texts_and_ids_core(self) -> None:
+        cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+        qstore = QuestsStore(cfg)
+        counts = qstore.overview()["counts"]
+        self.assertEqual(counts["mainquest"], 1)
+        self.assertEqual(counts["tales"], 37)
+        self.assertEqual(counts["campaign"], 1)
+        self.assertEqual(counts["spellquest"], 3)
+        self.assertEqual(counts["ascension"], 1)
+
+        self.assertIsNotNone(check_placeholders("You gain %d gold.", "Você ganhou %s de ouro."))
+        self.assertIsNone(check_placeholders("Bring me {trade}.", "Traga {troco}."))
+
+        istore = IdsStore(cfg)
+        ov = istore.overview()
+        self.assertEqual(len(ov["storage_collisions"]), 0)
+        self.assertEqual(len(ov["opcode_collisions"]), 0)
+        cal = istore.calendar_overview()
+        self.assertEqual(cal["timezone"], "UTC-3")
+        self.assertEqual(len(cal["minievents_slots"]), 9)
+
+        with tempfile.TemporaryDirectory(prefix="forge_p4_test_") as td:
+            trepo = Path(td) / "repo"
+            (trepo / "server/data/scripts/chaos").mkdir(parents=True)
+            (trepo / "server/tests").mkdir(parents=True)
+            (trepo / "server/README.md").write_text(
+                (REPO_DIR / "server/README.md").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (trepo / "server/data/scripts/chaos/chaos_constants.lua").write_text(
+                (REPO_DIR / "server/data/scripts/chaos/chaos_constants.lua").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            ti = IdsStore(ForgeConfig(repo_dir=str(trepo)))
+            dry = ti.scaffold_revscript("ember_demo", storage_size=10, need_opcode=True, dry_run=True)
+            self.assertTrue(dry["ok"])
+            self.assertFalse((trepo / "server/data/scripts/chaos/ember_demo_core.lua").exists())
+            cr = ti.scaffold_revscript("ember_demo", storage_size=10, need_opcode=True, dry_run=False)
+            self.assertTrue(cr["ok"])
+            self.assertTrue((trepo / "server/data/scripts/chaos/ember_demo_core.lua").is_file())
+            ti.restore_undo_entry(cr["undo_entry"])
+            self.assertFalse((trepo / "server/data/scripts/chaos/ember_demo_core.lua").exists())
+
+            # Text save + undo in temp copy
+            i18n_dst = trepo / "server/data/scripts/chaos/i18n_strings.lua"
+            orig_i18n = (REPO_DIR / "server/data/scripts/chaos/i18n_strings.lua").read_bytes()
+            i18n_dst.write_bytes(orig_i18n)
+            tt = TextsStore(ForgeConfig(repo_dir=str(trepo)))
+            bad_t = tt.save_text("server", "Your spouse is %s.", "Cônjuge %d.")
+            self.assertFalse(bad_t["ok"])
+            ok_t = tt.save_text("server", "Your spouse is %s.", "Seu parceiro é %s.")
+            self.assertTrue(ok_t["ok"] and ok_t["changed"])
+            self.assertIn("Seu parceiro é %s.".encode("utf-8"), i18n_dst.read_bytes())
+            tt.restore_undo_entry(ok_t["undo_entry"])
+            self.assertEqual(i18n_dst.read_bytes(), orig_i18n)
 
 
 if __name__ == "__main__":
