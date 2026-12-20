@@ -391,3 +391,44 @@ Simples, moderna e rápida. Uma janela, poucas cores, nada escondido. Quem sabe 
 - **Sprites:** navegador do par, ficha da coisa, barras de qualidade e as filas de redesenho.
 - **Textos:** pares en / pt-BR lado a lado, com as faltas em destaque.
 - **Ids:** blocos de storage, opcodes e action ids, com "próximo livre".
+
+## 10. Aprender com os nossos sprites (pedido do dono, 2026-12-20)
+
+A Forge mede toda a arte que já temos e aprende o estilo da casa. Com isso, ela julga a arte nova e aponta a velha que destoa.
+
+### 10.1 O que já existe para isso
+
+- `craft_check.py` mede uma figura: densidade de cor, rampas, contorno, ruído, dither, pixels soltos, inclinação, margens, fases, tempo por quadro. Também classifica a coisa em 19 tipos: chão, borda, parede, decoração, item, roupa, outfit de 1 a 4 tiles, efeito, míssil e outros.
+- `craft_measure.py` já faz isso na biblioteca do dono e grava `craft_bar.json`, com as faixas p10..p90 de cada tipo.
+- `craft_check.pair_thing` lê uma coisa do par: sul, camada 0, até 16 fases.
+- `style_check.py` tem as paletas por tema. `sprite_quality.py` tem a barra do sprite de referência.
+- Velocidade medida no par de hoje: uns 185 itens e 44 outfits por segundo num núcleo. O par inteiro, com 48 mil itens, 3,7 mil outfits, 9,7 mil efeitos e 419 mísseis, leva uns 5 minutos em 4 núcleos.
+
+### 10.2 O que a Forge faz
+
+1. **Medir.** Passa por cada item, outfit, efeito e míssil do par. Mede com o mesmo `craft_check.measure`. Uma figura igual é medida só uma vez. O resultado tem ids do par e fica fora do git.
+2. **Aprender.** Junta tudo por tipo e grava o perfil da casa: p10, p50 e p90 de cada número, as faixas que contam, os tamanhos, as fases e os tempos mais comuns. O perfil tem só números, sem id e sem figura, e vai para o git em `tools/forge/data/sprite_profile.json`.
+3. **Comparar com a biblioteca.** Para cada tipo, mostra onde a nossa mediana sai da faixa da biblioteca. Isso é um hábito da casa. Pode ser estilo nosso, ou pode ser um vício a corrigir. O dono decide qual.
+4. **Achar o que destoa.** Ordena as coisas de cada tipo pela distância do perfil: quantos números saem da faixa e quanto saem. Mostra as piores de cada tipo, com figura, o motivo e a dica de conserto do `craft_check`.
+5. **Julgar a arte nova.** Uma figura nova passa pelo perfil da casa antes de entrar no par, ao lado da barra da biblioteca. As duas notas aparecem juntas.
+6. **Separar por origem.** Arte de base, de pacote comprado, da biblioteca do dono e nossa, feita por código ou por IA. Cada origem tem seu perfil, para ver qual puxa a média para baixo. A origem sai das tabelas de `art_import` e dos portões `PAIR_*`.
+
+### 10.3 Tela
+
+- Uma sub-aba **Aprender** dentro de Sprites.
+- Botão "Medir o par" roda como job, com barra de progresso e cancelar.
+- À esquerda, a lista de tipos com contagem e a nota média.
+- No meio, os números do tipo como faixas: a da casa em dourado, a da biblioteca em cinza, a mediana como um ponto.
+- À direita, a grade das que mais destoam. Um clique abre a ficha da coisa e a fila de redesenho.
+- Botão "Gravar perfil" mostra o diff do JSON antes de gravar.
+
+### 10.4 Regras
+
+- Só leitura do par. Nada é escrito no par por esta tela.
+- As figuras não saem do PC e não vão para nenhum serviço.
+- Medidas e relatórios com ids ficam na pasta de trabalho, nunca no git.
+- O perfil é refeito a cada par novo. A Forge avisa quando o par mudou e o perfil ficou velho.
+
+### 10.5 Tamanho
+
+Pequeno. Quase tudo é reuso de `craft_check` e `craft_measure`. Entra na fase 6, ou antes se o dono quiser.
