@@ -225,6 +225,132 @@
         </aside>
       </section>
 
+      <!-- Spells 3-Column Workspace (Phase 3) -->
+      <section id="view-spells" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="spell-search" class="input" type="search" placeholder="🔎 buscar magia, palavras, script..." autocomplete="off">
+            <div id="spell-filter-chips" class="chip-row"></div>
+            <div class="filter-row spell-filter-row">
+              <select id="spell-voc-filter" class="select" aria-label="Vocação"></select>
+              <select id="spell-sort" class="select" aria-label="Ordenar">
+                <option value="id">ID ↑</option>
+                <option value="name">Nome</option>
+                <option value="level-desc">Nível ↓</option>
+                <option value="cooldown-desc">Cooldown ↓</option>
+                <option value="mana-desc">Mana ↓</option>
+              </select>
+            </div>
+            <div class="list-meta">
+              <span id="spell-list-count" class="muted mono">0</span>
+              <span id="spell-page-info" class="muted mono"></span>
+            </div>
+          </div>
+          <div id="spell-list" class="monster-list" role="listbox" aria-label="Lista de magias"></div>
+          <div class="list-footer item-footer">
+            <button id="btn-spell-prev" class="btn btn-secondary btn-sm" type="button">‹</button>
+            <button id="btn-spell-next" class="btn btn-secondary btn-sm" type="button">›</button>
+            <button id="btn-spell-new" class="btn btn-secondary btn-sm" type="button">+ Nova magia</button>
+          </div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div id="spell-editor-empty" class="empty-state">
+            <p>Selecione uma magia na lista à esquerda.</p>
+          </div>
+          <div id="spell-editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="sp-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="sp-source-badge" class="badge"></span>
+                  <span id="sp-group-badge" class="badge"></span>
+                  <span id="sp-file" class="muted mono file-chip"></span>
+                </div>
+              </div>
+              <div class="editor-head-actions">
+                <span id="sp-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-sp-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
+              </div>
+            </div>
+            <div id="sp-readonly-banner" class="banner banner-info hidden">
+              Magia interna de monstro (<code>XML_BUILTIN</code>). Somente leitura.
+            </div>
+            <div id="spell-subtabs" class="subtabs" role="tablist"></div>
+            <div id="spell-editor-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title">Palco Spellbook</h2>
+              <div class="mini-controls">
+                <button id="btn-sp-play" class="btn-chip active" type="button">Play</button>
+                <span id="sp-stage-info" class="muted mono" style="font-size:11px"></span>
+              </div>
+            </div>
+            <div class="spell-stage-wrap">
+              <canvas id="spell-stage-canvas" width="288" height="160"></canvas>
+            </div>
+            <div id="sp-stage-legend" class="muted" style="font-size:11.5px;margin-top:6px"></div>
+          </div>
+
+          <div class="preview-card">
+            <h2 class="card-title">Calculadora de dano</h2>
+            <div class="field-row-3" style="margin-bottom:8px">
+              <label class="field"><span>Nível</span><input id="sp-calc-lvl" class="input mono" type="number" min="1" max="10000" value="500"></label>
+              <label class="field"><span>ML</span><input id="sp-calc-ml" class="input mono" type="number" min="0" max="1000" value="80"></label>
+              <label class="field"><span>Classe</span><select id="sp-calc-voc" class="select"></select></label>
+            </div>
+            <div id="sp-dmg-box" class="dmg-box"></div>
+          </div>
+
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title">Checar e gravar</h2>
+              <button id="btn-sp-run-ci" class="btn btn-secondary btn-xs" type="button">Rodar CI de magias</button>
+            </div>
+            <div id="sp-validation-list" class="val-list"></div>
+            <div id="spell-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Vocations & Cinders Systems Workspace (Phase 3) -->
+      <section id="view-vocations" class="view-single view-wide hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1>Vocações e Sistemas do Cinders</h1>
+              <p class="muted">21 classes em 7 linhas, matriz comparável por nível e 10 sistemas próprios.</p>
+            </div>
+            <div class="wide-head-actions">
+              <button id="btn-voc-run-ci" class="btn btn-secondary btn-sm" type="button">Rodar modelos</button>
+            </div>
+          </div>
+          <div id="voc-subtabs" class="subtabs" role="tablist"></div>
+          <div id="voc-body" class="wide-body"></div>
+          <div id="voc-ci-results" class="ci-results" style="margin-top:10px"></div>
+        </div>
+      </section>
+
+      <!-- Combat & Hunt Calculator Workspace (Phase 3) -->
+      <section id="view-calc" class="view-single view-wide hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1>Calculadora de Combate e Hunt</h1>
+              <p class="muted">Simulação local: golpe de monstro, tempo para matar, DPS vs mediana (±25%) e XP/ouro por hora.</p>
+            </div>
+          </div>
+          <div id="calc-controls" class="calc-controls panel"></div>
+          <div id="calc-kpis" class="kpi-grid"></div>
+          <div id="calc-charts" class="chart-grid-2"></div>
+          <div id="calc-details" class="calc-details-grid"></div>
+        </div>
+      </section>
+
       <!-- Settings View -->
       <section id="view-settings" class="view-single hidden">
         <div class="single-card">
@@ -499,9 +625,45 @@
         <div id="icp-results" class="cmdk-results"></div>
       </div>
     </div>
+    <!-- New Spell Modal (Phase 3) -->
+    <div id="modal-spell-create" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="scr-title">
+      <div class="modal-head">
+        <h2 id="scr-title">Nova magia (spells_chaos.xml)</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field-row-3">
+            <label class="field"><span>spellid</span><input id="scr-id" class="input mono" type="number" min="1"></label>
+            <label class="field"><span>Grupo</span><select id="scr-group" class="select"><option value="attack">attack</option><option value="healing">healing</option><option value="support">support</option></select></label>
+            <label class="field"><span>Nível</span><input id="scr-level" class="input mono" type="number" min="1" value="100"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>Nome</span><input id="scr-name" class="input" type="text" placeholder="Ember Lance"></label>
+            <label class="field"><span>Palavras</span><input id="scr-words" class="input mono" type="text" placeholder="kah pyr lances"></label>
+          </div>
+          <div class="field-row-3">
+            <label class="field"><span>Mana</span><input id="scr-mana" class="input mono" type="number" min="0" value="120"></label>
+            <label class="field"><span>Cooldown (ms)</span><input id="scr-cd" class="input mono" type="number" min="0" value="6000"></label>
+            <label class="field"><span>Script Lua</span><input id="scr-script" class="input mono" type="text" placeholder="chaos/sorcerer/ember_lance.lua"></label>
+          </div>
+          <label class="field"><span>Comentário XML (opcional)</span><input id="scr-comment" class="input" type="text" placeholder="criada no Cinders Forge"></label>
+          <div id="scr-error" class="field-error hidden"></div>
+          <pre id="scr-diff" class="diff-view mono hidden"></pre>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-scr-preview" class="btn btn-secondary" type="button">Ver diff</button>
+        <button id="btn-scr-confirm" class="btn btn-primary" type="button">Criar magia</button>
+      </div>
+    </div>
   </div>
 
   <script src="/static/forge.js"></script>
   <script src="/static/items.js"></script>
+  <script src="/static/spells.js"></script>
+  <script src="/static/vocations.js"></script>
+  <script src="/static/calc.js"></script>
 </body>
 </html>

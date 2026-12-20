@@ -1,6 +1,7 @@
 """Subprocess wrappers for repository CI checks and safe git commit."""
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ from .jobs import JobManager, JobRecord
 def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, Any]]:
     repo = cfg.resolved_repo_dir()
     base = cfg.resolved_base_dir()
+    luajit = shutil.which("luajit")
     specs: List[Dict[str, Any]] = [
         {
             "key": "tune_monsters",
@@ -70,9 +72,149 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
             "cwd": str(repo),
             "group": "items",
         },
+        # Phase 3: Spells checks
+        {
+            "key": "check_attack_counts",
+            "label": "check_attack_counts.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_attack_counts.py")],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        {
+            "key": "check_class_access",
+            "label": "check_class_access.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_class_access.py")],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        {
+            "key": "check_rotation_kit",
+            "label": "check_rotation_kit.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_rotation_kit.py")],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        {
+            "key": "check_spell_fx",
+            "label": "check_spell_fx.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_spell_fx.py")],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        {
+            "key": "check_spell_icons",
+            "label": "check_spell_icons.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_spell_icons.py")],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        {
+            "key": "gen_spell_data",
+            "label": "gen_spell_data.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "client" / "tools" / "gen_spell_data.py"), "--check"],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        {
+            "key": "spell_inputs_test",
+            "label": "spell_inputs_test.lua (luajit)",
+            "cmd": [luajit, "tests/spell_inputs_test.lua"] if luajit else None,
+            "skip_reason": "luajit não encontrado no ambiente",
+            "cwd": str(repo / "server"),
+            "group": "spells",
+        },
+        {
+            "key": "class_dps_model",
+            "label": "class_dps_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "class_dps_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        {
+            "key": "survival_model",
+            "label": "survival_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "survival_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        {
+            "key": "pvp_model",
+            "label": "pvp_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "pvp_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "spells",
+        },
+        # Phase 3: Cinders systems models (allowlisted single checks)
+        {
+            "key": "greater_rift_model",
+            "label": "greater_rift_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "greater_rift_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
+        {
+            "key": "descent_model",
+            "label": "descent_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "descent_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
+        {
+            "key": "tower_model",
+            "label": "tower_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "tower_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
+        {
+            "key": "pinnacle_model",
+            "label": "pinnacle_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "pinnacle_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
+        {
+            "key": "realm_war_model",
+            "label": "realm_war_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "realm_war_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
+        {
+            "key": "rarityforge_model",
+            "label": "rarityforge_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "rarityforge_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
+        {
+            "key": "soulalbum_model",
+            "label": "soulalbum_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "soulalbum_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
+        {
+            "key": "trophies_model",
+            "label": "trophies_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "trophies_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
+        {
+            "key": "tree_jewels_model",
+            "label": "tree_jewels_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "tree_jewels_model.py"), "--check"],
+            "cwd": str(repo),
+            "group": "systems",
+        },
     ]
     if target == "items":
         specs = [s for s in specs if s.get("group") == "items" or s["key"] in ("check_content", "check_names")]
+    elif target == "spells":
+        specs = [s for s in specs if s.get("group") == "spells"]
+    elif target == "vocations":
+        specs = [s for s in specs if s["key"] in ("class_dps_model", "survival_model", "pvp_model") or s.get("group") == "systems"]
     elif target and target != "all":
         specs = [s for s in specs if s["key"] == target]
     return specs
@@ -84,6 +226,10 @@ def start_checks_job(jobs: JobManager, cfg: ForgeConfig, target: str = "all") ->
         raise ValueError(f"Unknown check target: {target!r}")
     if target == "items":
         label = "Checagens de itens e preços"
+    elif target == "spells":
+        label = "Checagens de magias e equilíbrio"
+    elif target == "vocations":
+        label = "Modelos de vocações e sistemas"
     elif target != "all":
         label = f"Checagens ({target})"
     else:

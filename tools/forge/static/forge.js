@@ -4,15 +4,15 @@
   const TABS = [
     { id: 'monsters', pt: 'Monstros', en: 'Monsters', phase: 1, ready: true },
     { id: 'items', pt: 'Itens', en: 'Items', phase: 2, ready: true, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
-    { id: 'spells', pt: 'Magias', en: 'Spells', phase: 3, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
-    { id: 'vocations', pt: 'Vocações', en: 'Vocations', phase: 3, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
+    { id: 'spells', pt: 'Magias', en: 'Spells', phase: 3, ready: true, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
+    { id: 'vocations', pt: 'Vocações', en: 'Vocations', phase: 3, ready: true, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
     { id: 'npcs', pt: 'NPCs', en: 'NPCs', phase: 4, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
     { id: 'quests', pt: 'Missões', en: 'Quests', phase: 4, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
     { id: 'map', pt: 'Mapa', en: 'Map', phase: 5, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
     { id: 'sprites', pt: 'Sprites', en: 'Sprites', phase: 6, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
     { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
     { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
-    { id: 'calc', pt: 'Calculadora', en: 'Calculator', phase: 3, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
+    { id: 'calc', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
     { id: 'texts', pt: 'Textos', en: 'Texts', phase: 4, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
     { id: 'ids', pt: 'Ids', en: 'IDs', phase: 4, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
     { id: 'credits', pt: 'Créditos', en: 'Credits', phase: 7, descPt: 'Leitura e validação de docs/CREDITS.md com gen_credits.py.' },
@@ -140,17 +140,27 @@
   function switchTab(id) {
     state.tab = id;
     renderTabs();
+    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'settings', 'help'].includes(id);
     $('view-monsters').classList.toggle('hidden', id !== 'monsters');
     $('view-items').classList.toggle('hidden', id !== 'items');
+    $('view-spells').classList.toggle('hidden', id !== 'spells');
+    $('view-vocations').classList.toggle('hidden', id !== 'vocations');
+    $('view-calc').classList.toggle('hidden', id !== 'calc');
     $('view-settings').classList.toggle('hidden', id !== 'settings');
     $('view-help').classList.toggle('hidden', id !== 'help');
-    $('view-roadmap').classList.toggle('hidden', id === 'monsters' || id === 'items' || id === 'settings' || id === 'help');
+    $('view-roadmap').classList.toggle('hidden', isKnown);
 
     if (id === 'items') {
       if (window.ForgeItems) window.ForgeItems.activate();
+    } else if (id === 'spells') {
+      if (window.ForgeSpells) window.ForgeSpells.activate();
+    } else if (id === 'vocations') {
+      if (window.ForgeVocations) window.ForgeVocations.activate();
+    } else if (id === 'calc') {
+      if (window.ForgeCalc) window.ForgeCalc.activate();
     } else if (id === 'settings') {
       loadSettingsForm();
-    } else if (id !== 'monsters' && id !== 'help') {
+    } else if (!isKnown) {
       const info = TABS.find((x) => x.id === id);
       $('rm-phase').textContent = `Fase ${info.phase} no plano`;
       $('rm-title').textContent = state.lang === 'en' ? info.en : info.pt;
@@ -160,6 +170,8 @@
       $('btn-save').disabled = !isEditable() || !state.dirty || !state.validation.ok;
     } else if (id === 'items' && window.ForgeItems) {
       window.ForgeItems.syncSaveButton();
+    } else if (id === 'spells' && window.ForgeSpells) {
+      window.ForgeSpells.syncSaveButton();
     } else {
       $('btn-save').disabled = true;
     }
@@ -1115,7 +1127,7 @@
   function openModal(id) {
     $('modal-backdrop').classList.remove('hidden');
     $('modal-backdrop').setAttribute('aria-hidden', 'false');
-    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-commit', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy'].forEach((mid) => {
+    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-commit', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create'].forEach((mid) => {
       $(mid).classList.toggle('hidden', mid !== id);
     });
   }
@@ -1152,6 +1164,10 @@
   async function openDiffAndSave() {
     if (state.tab === 'items' && window.ForgeItems) {
       await window.ForgeItems.openDiffAndSave();
+      return;
+    }
+    if (state.tab === 'spells' && window.ForgeSpells) {
+      await window.ForgeSpells.openDiffAndSave();
       return;
     }
     if (!state.selectedId || !isEditable() || !state.dirty) return;
@@ -1201,6 +1217,9 @@
     }
     if (window.ForgeItems) {
       await window.ForgeItems.reload();
+    }
+    if (window.ForgeSpells) {
+      await window.ForgeSpells.reload();
     }
   }
 
@@ -1265,6 +1284,10 @@
         $('ci-results').innerHTML = html;
         const icr = $('item-ci-results');
         if (icr) icr.innerHTML = html;
+        const scr = $('spell-ci-results');
+        if (scr) scr.innerHTML = html;
+        const vcr = $('voc-ci-results');
+        if (vcr) vcr.innerHTML = html;
       }
       if (state.jobs.some((j) => j.status === 'running' || j.status === 'pending')) {
         state.jobPoll = setTimeout(pollJobs, 900);
