@@ -8,3 +8,4 @@ Each row of a sheet is one direction (north, east, south, west).
 `dir2/<dir>`: the same sheet made of `dir1` and the anchors, redrawn once more by Gemini.
 `final/{walk,idle}/<dir>`: the `dir2` answers cut, the anchors left out, all 48 frames on one palette of 48 colours (`gemini_redraw.reduce_sheet` over every frame, then `art_pass`).
 West head fix (2026-12-20, Nano Banana 3): the `final` west walk and idle looked at the viewer. The 12 west frames went out on one sheet with `prompt_west_head.txt`, cut, and mapped onto the palette of the other three directions (they keep their bytes). `gemini_redraw.py check --eyes 10-45` passes: west looks left.
+Second west fix (2026-12-20, owner: the head still faced the wrong way): in the game's angle west shows the back of the hood, as our approved looks do. Redrawn with `prompt_west_back.txt`; the facing rule now asks for the back in west.

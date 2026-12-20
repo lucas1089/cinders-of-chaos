@@ -317,29 +317,30 @@ def test_square():
 
 
 def faced(eye_dx, eyes=True):
-    """a dark figure (40 px wide head) with two orange eye pixels eye_dx px from the head's middle"""
+    """a dark figure (40 px wide head) with two orange eye pixels eye_dx px from the head's middle (eyes='one': one)"""
     a = np.zeros((96, 96, 4), np.uint8)
     a[20:84, 28:68] = (40, 34, 48, 255)
     if eyes:
-        for x in (47 + eye_dx, 49 + eye_dx):
+        for x in (47 + eye_dx, 49 + eye_dx)[:1 if eyes == 'one' else 2]:
             a[28:30, x] = (255, 140, 20, 255)
     return a
 
 
 def test_facing():
-    good = {'north': [faced(0, eyes=False)] * 4, 'east': [faced(10)] * 4, 'south': [faced(0)] * 4, 'west': [faced(-10)] * 4}
+    good = {'north': [faced(0, eyes=False)] * 4, 'east': [faced(10)] * 4, 'south': [faced(0)] * 4, 'west': [faced(-17, eyes='one')] * 4}
     lines, passed = G.facing(good, (10, 45))
     ok(passed and all(x.startswith('PASS') for x in lines), 'a figure that looks its own way in every direction passes (%s)' % ' | '.join(lines))
-    wrong_west = dict(good, west=[faced(0)] * 4)
-    lines, bad = G.facing(wrong_west, (10, 45))
-    ok(not bad and any(x.startswith('FAIL  west looks left') for x in lines), 'a west that looks at the viewer fails')
-    mirrored = dict(good, west=[faced(10)] * 4)
-    ok(not G.facing(mirrored, (10, 45))[1], 'a west that looks the way east does fails')
+    ok(G.facing(dict(good, west=[faced(0, eyes=False)] * 4), (10, 45))[1], 'a west that shows only the back passes')
+    face_west = dict(good, west=[faced(-10)] * 4)
+    lines, bad = G.facing(face_west, (10, 45))
+    ok(not bad and any(x.startswith('FAIL  west is the back') for x in lines), 'a west that shows its face, even to the left, fails')
+    ok(not G.facing(dict(good, west=[faced(0)] * 4), (10, 45))[1], 'a west that looks at the viewer fails')
+    ok(not G.facing(dict(good, west=[faced(10, eyes='one')] * 4), (10, 45))[1], 'a west whose one eye sits where east looks fails')
     faced_north = dict(good, north=[faced(0)] * 4)
     lines, bad = G.facing(faced_north, (10, 45))
     ok(not bad and any(x.startswith('FAIL  north is the back') for x in lines), 'a north with a face fails')
-    blind = dict(good, south=[faced(0, eyes=False)] * 4)
-    ok(not G.facing(blind, (10, 45))[1], 'a south with no eyes fails')
+    blind = dict(good, south=[faced(0, eyes=False)] * 4, east=[faced(0, eyes=False)] * 4)
+    ok(not G.facing(blind, (10, 45))[1], 'a figure with no face side fails')
     n, off = G.eyes(faced(-10), (10, 45))
     ok(n == 4 and off < -0.15, 'the eyes and their offset in head widths (%d, %.2f)' % (n, off))
     ok(G.eyes(faced(0), (200, 240)) == (0, None), 'no eye of another hue')
@@ -349,10 +350,10 @@ def test_facing_table():
     tmp = tempfile.mkdtemp()
     try:
         def folder(name, west_dx):
-            for d, frames in (('north', faced(0, eyes=False)), ('east', faced(10)), ('south', faced(0)), ('west', faced(west_dx))):
+            for d, frames in (('north', faced(0, eyes=False)), ('east', faced(10)), ('south', faced(0)), ('west', faced(west_dx, eyes='one' if west_dx < -12 else True))):
                 os.makedirs(os.path.join(tmp, name, d))
                 G.save(frames, os.path.join(tmp, name, d, 'frame_000.png'))
-        folder('good', -10)
+        folder('good', -17)
         folder('bad', 0)
         table = os.path.join(tmp, 'facing.csv')
 

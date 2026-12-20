@@ -46,8 +46,8 @@ OUT_DIR gets DIRECTION/frame_NNN.png, sheet.png (the frames on the canvas, rows 
 `check` reads OUT_DIR: the craft bar of the kind for each direction's strip (craft_check), the lean of each direction's first frame
 (oblique_lean.lean; the O728 band 9 to 26 px in south or east), the colour count, and with --accent the pixels of that hue
 (saturation over ACCENT_SAT) in every frame, so a held lantern, staff or weapon that drops out of one frame is found. Exit 1 when
-a rule fails. With --eyes (the hue of the eyes only) the facing rule: west's eyes sit left of east's, north (the back) shows at
-most half of south's eye pixels, east, south and west show their eyes; run it on every redraw before it is committed. Needs numpy and Pillow (the fx venv of CI).
+a rule fails. With --eyes (the hue of the eyes only) the facing rule: east and south show the face, north (the back) and west
+(the back from its side) at most half of its eye pixels, west's at the left edge; run it on every redraw before it is committed. Needs numpy and Pillow (the fx venv of CI).
 """
 import argparse
 import base64
@@ -667,8 +667,9 @@ EYE_SAT, EYE_V = 0.5, 0.5           # an eye pixel is a saturated, bright pixel 
 EYE_TOP = 60                        # of those, the brightest (from this percentile up): the eyes, not the hood's rim line
 FACE_SIDE = 0.15                    # west's eyes at least this share of the head's width left of east's
 WEST_LEFT = -0.10                   # and left of the head's middle (a west that looks at the viewer has them in the middle)
-NORTH_SHARE = 0.5                   # north (the back) shows at most this share of south's eye pixels
-EYES_LEAST = 2.0                    # east, south and west show at least this many eye pixels a frame (mean)
+NORTH_SHARE = 0.5                   # north (the back) shows at most this share of the face side's eye pixels
+WEST_SHARE = 0.5                    # west (the back from its side) as well; what it shows sits at the left edge
+EYES_LEAST = 2.0                    # east and south show at least this many eye pixels a frame (mean)
 
 
 def eyes(a, hue):
@@ -701,29 +702,34 @@ def eyes(a, hue):
 
 
 def facing(by_dir, hue):
-    """(lines, ok): every direction looks its own way, by the eyes (hue: the eye colour only). In the game's angle every
-    direction leans up and to the left, so west is never east mirrored: the rule compares the two. West's eyes sit left of
-    east's by FACE_SIDE of the head's width (a west that looks at the viewer or to the right has them where east has them),
-    north is the back (at most NORTH_SHARE of south's eye pixels), and east, south and west show their eyes."""
+    """(lines, ok): every direction looks its own way, by the eyes (hue: the eye colour only). The game's camera sits to the
+    south-east and every direction leans up and to the left, so the face shows in east and south only: north is the back
+    and west is the back seen from its side, as on our approved looks (drive_redraw, banana_monsters, class_redraw; owner
+    2026-12-20). North and west show at most NORTH_SHARE / WEST_SHARE of the eye pixels of the face side (the larger of east
+    and south); an eye west still shows sits at the left edge of the head (WEST_LEFT), never where east has its eyes."""
     got = {}
     for dd in DIRS:
         r = [eyes(a, hue) for a in by_dir.get(dd, [])]
         offs = [o for _, o in r if o is not None]
         got[dd] = (float(np.mean([n for n, _ in r])) if r else 0.0, float(np.median(offs)) if offs else None)
     lines, ok = [], True
-    show = all(got[dd][0] >= EYES_LEAST for dd in ('east', 'south', 'west'))
+    show = all(got[dd][0] >= EYES_LEAST for dd in ('east', 'south'))
     ok &= show
-    lines.append('%s  eyes %g-%g seen in east, south and west (at least %g px a frame): %s' % (
+    lines.append('%s  eyes %g-%g seen in east and south (at least %g px a frame): %s' % (
         'PASS' if show else 'FAIL', hue[0], hue[1], EYES_LEAST, ' '.join('%s %.1f' % (dd, got[dd][0]) for dd in DIRS)))
-    back = got['south'][0] > 0 and got['north'][0] <= NORTH_SHARE * got['south'][0]
+    face = max(got['east'][0], got['south'][0])
+    back = face > 0 and got['north'][0] <= NORTH_SHARE * face
     ok &= back
-    lines.append('%s  north is the back: %.1f eye px against south %.1f (at most %g of it)' % (
-        'PASS' if back else 'FAIL', got['north'][0], got['south'][0], NORTH_SHARE))
-    e, w = got['east'][1], got['west'][1]
-    side = e is not None and w is not None and w - e <= -FACE_SIDE and w <= WEST_LEFT
+    lines.append('%s  north is the back: %.1f eye px against the face side %.1f (at most %g of it)' % (
+        'PASS' if back else 'FAIL', got['north'][0], face, NORTH_SHARE))
+    w_n, w, e = got['west'][0], got['west'][1], got['east'][1]
+    side = face > 0 and w_n <= WEST_SHARE * face and (w_n < EYES_LEAST or (
+        w is not None and w <= WEST_LEFT and (e is None or w - e <= -FACE_SIDE)))
     ok &= side
-    lines.append('%s  west looks left: eyes at %s head widths, east at %s (west at most %+g and %g left of east)' % (
-        'PASS' if side else 'FAIL', '-' if w is None else '%+.2f' % w, '-' if e is None else '%+.2f' % e, WEST_LEFT, FACE_SIDE))
+    lines.append('%s  west is the back from its side: %.1f eye px against %.1f (at most %g of it), eyes at %s head widths '
+                 '(at most %+g, east at %s)' % (
+                     'PASS' if side else 'FAIL', w_n, face, WEST_SHARE, '-' if w is None else '%+.2f' % w, WEST_LEFT,
+                     '-' if e is None else '%+.2f' % e))
     return lines, ok
 
 

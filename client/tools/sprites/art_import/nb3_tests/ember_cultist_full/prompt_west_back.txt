@@ -1,0 +1,7 @@
+The reference sheet is a 3 x 4 grid (rows 1-3 of a 4 x 4 grid; row 4 empty) of pixel-art frames of one hooded ember cultist on flat #FF00FF magenta, in a high top-down oblique view: the camera looks down from the south-east, every figure lies on a diagonal, the hood at the upper left of its cell and the feet at the lower right. Rows 1 and 2 are the walk, row 3 the idle.
+
+The cultist walks WEST, to the left and away from the camera. One fix only: the head shows its face; it must show the BACK of the hood. Seen from the south-east while it walks west, we see the round, closed back of the hood and its right side, the same dark purple as the robe, with soft light on its top. The hood opening and the black face are turned away, to the far left: at most a thin dark sliver of the opening on the very left edge of the hood, and no eye at all, or one single small ember pixel at that left edge. No eyes in the middle of the hood. The face never looks toward the viewer.
+
+Change nothing else: the same body, robe, arms, pose, size, place in each cell, lean, colours, palette, light, outline and pixel grid in every frame. Keep row 4 empty.
+
+No anti-aliasing, no blur, no noise. The background must be one single flat pure #FF00FF magenta. Output the whole sheet: the 12 figures only, no text, no ground, no shadow, no frame numbers.
