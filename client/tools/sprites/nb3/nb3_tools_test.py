@@ -96,6 +96,84 @@ def main():
         assert os.path.isdir(os.path.join(rig_dir, 'cards')), 'custom rig cards folder missing'
         assert len(os.listdir(os.path.join(rig_dir, 'cards'))) > 0, 'no rig cards generated'
 
+        # 4. Verify Cinders oblique 64x64 mannequin generation, extraction, and non-mirrored assembly
+        obl_dir = os.path.join(tmp, 'oblique')
+        res = subprocess.run(
+            [PYTHON, '-I', os.path.join(HERE, 'build_cinders_oblique_mannequins.py'),
+             '--out-dir', obl_dir],
+            capture_output=True, text=True, check=False,
+        )
+        assert res.returncode == 0, f'build_cinders_oblique_mannequins failed: {res.stdout}\n{res.stderr}'
+        obl_metrics = json.load(open(os.path.join(obl_dir, 'mannequin_metrics.json'), encoding='utf-8'))
+        for d in ('S', 'E', 'N', 'W'):
+            wm = obl_metrics['walk'][d]
+            assert 14.0 <= wm['lean'] <= 25.0, f'walk {d} lean out of range: {wm}'
+            assert 122.0 <= wm['axis_deg'] <= 146.0, f'walk {d} axis out of range: {wm}'
+            assert wm['clip_frames'] == 0, f'walk {d} clipped: {wm}'
+            im_m = obl_metrics['idle'][d]
+            assert 14.0 <= im_m['lean'] <= 25.0, f'idle {d} lean out of range: {im_m}'
+            assert im_m['clip_frames'] == 0, f'idle {d} clipped: {im_m}'
+
+        obl_strips = os.path.join(tmp, 'obl_strips')
+        obl_idle_strips = os.path.join(tmp, 'obl_idle_strips')
+        os.makedirs(obl_strips)
+        os.makedirs(obl_idle_strips)
+        for d in ('S', 'E', 'N', 'W'):
+            card_w = os.path.join(obl_dir, 'cards', f'ref2_walk_{d}_2x4.png')
+            dst_w = os.path.join(obl_strips, f'cult_{d}_2x4.png')
+            res = subprocess.run(
+                [PYTHON, '-I', os.path.join(HERE, 'extract_nb3_strip.py'),
+                 '--input', card_w, '--archetype', 'cinders_oblique_64', '--output', dst_w],
+                capture_output=True, text=True, check=False,
+            )
+            assert res.returncode == 0, f'extract oblique walk {d} failed: {res.stdout}\n{res.stderr}'
+            card_i = os.path.join(obl_dir, 'cards', f'ref2_idle_{d}_1x4.png')
+            dst_i = os.path.join(obl_idle_strips, f'cult_{d}.png')
+            res = subprocess.run(
+                [PYTHON, '-I', os.path.join(HERE, 'extract_nb3_strip.py'),
+                 '--input', card_i, '--archetype', 'cinders_oblique_64', '--layout', '1x4', '--output', dst_i],
+                capture_output=True, text=True, check=False,
+            )
+            assert res.returncode == 0, f'extract oblique idle {d} failed: {res.stdout}\n{res.stderr}'
+
+        obl_sheet = os.path.join(out, 'cult_oblique_walk.png')
+        obl_meta_path = os.path.join(out, 'cult_oblique_walk.meta.json')
+        res = subprocess.run(
+            [PYTHON, '-I', os.path.join(HERE, 'assemble_sheet.py'),
+             '--perspective', 'oblique4', '--archetype', 'cinders_oblique_64',
+             '--input-dir', obl_strips, '--prefix', 'cult',
+             '--output', obl_sheet, '--emit-meta'],
+            capture_output=True, text=True, check=False,
+        )
+        assert res.returncode == 0, f'assemble oblique4 failed: {res.stdout}\n{res.stderr}'
+        obl_meta = json.load(open(obl_meta_path, encoding='utf-8'))
+        assert obl_meta.get('rows') == ['S', 'E', 'N', 'W'], f'bad oblique rows: {obl_meta}'
+        assert obl_meta.get('qc', {}).get('pass') is True, f'oblique qc failed: {obl_meta.get("qc")}'
+
+        # Check oblique lean survived extraction & assembly on all 4 rows
+        arr = np.array(Image.open(obl_sheet).convert('RGBA'))
+        for r_idx, d in enumerate(('S', 'E', 'N', 'W')):
+            f0 = arr[r_idx * 64:(r_idx + 1) * 64, 0:64]
+            m = f0[..., 3] > 0
+            ys, xs = np.where(m)
+            cm = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+            k = max(1, cm.shape[0] // 4)
+            cxs = np.arange(cm.shape[1])
+            ln = float((cm[-k:].sum(0) * cxs).sum() / cm[-k:].sum() - (cm[:k].sum(0) * cxs).sum() / cm[:k].sum())
+            assert 14.0 <= ln <= 25.0, f'assembled oblique row {d} lost lean: {ln}'
+
+        obl_idle_sheet = os.path.join(out, 'cult_oblique_idle.png')
+        res = subprocess.run(
+            [PYTHON, '-I', os.path.join(HERE, 'assemble_sheet.py'),
+             '--perspective', 'oblique4_idle', '--archetype', 'cinders_oblique_64',
+             '--input-dir', obl_idle_strips, '--prefix', 'cult',
+             '--output', obl_idle_sheet, '--emit-meta'],
+            capture_output=True, text=True, check=False,
+        )
+        assert res.returncode == 0, f'assemble oblique4_idle failed: {res.stdout}\n{res.stderr}'
+        with Image.open(obl_idle_sheet) as im:
+            assert im.size == (64 * 4, 64 * 4), f'unexpected oblique idle size {im.size}'
+
     print('nb3_tools_test: ok')
 
 
