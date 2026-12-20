@@ -1,0 +1,13 @@
+The reference sheet is a 4 x 4 grid of pixel-art frames of one hooded ember cultist on flat #FF00FF magenta. Row 1 faces north (away from the viewer), row 2 east, row 3 south (toward the viewer), row 4 west; each row is four frames of a walk.
+
+Polish this exact sheet. Redraw the same figure, same pose, frames, size, place in each cell, camera angle and pixel grid: each figure on the same diagonal from the hood at the upper left to the feet at the lower right, every frame leaning as far as the walk sheets of this cultist do (the hood about half the figure height left of the feet), never upright, never mirrored, never moved in its cell.
+
+Fixes:
+- Head fix: the hood is too big. Make the head and hood smaller and rounder, about one fifth of the figure height, never an egg or a long pointed sack; the hood sits close on the head and opens onto the shoulders, which are a little wider than the hood. Keep the hood top where the reference puts the top of the head, and let the body below fill the room the smaller hood gives.
+- Row 1 is a back view: the back of the hood only, ZERO eyes, ZERO face, no ember eyes. The rune line on the hood rim shows only as a thin edge at the sides.
+- Rows 2, 3 and 4 keep the black face and the two small ember-orange eyes.
+- Stronger light from the upper left: a clear light edge on the hood top and the left shoulder, the right side in cool violet shadow.
+- Cleaner clusters: merge stray single pixels into the shapes around them, a crisp dark selective outline, a short palette of charcoal, deep plum and ember orange, rope belt in dull bronze.
+- Keep the ember accent only on the edges: hood rim, the front seam, knuckle cracks, a few embers on the hem.
+
+No anti-aliasing, no blur, no noise. The background must be one single flat pure #FF00FF magenta, no white, no gradient. Output the whole 4 x 4 sheet on 100% flat solid #FF00FF magenta: the 16 figures only, no text, no ground, no shadow, no frame numbers.

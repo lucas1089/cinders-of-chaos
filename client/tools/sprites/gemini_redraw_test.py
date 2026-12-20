@@ -316,7 +316,86 @@ def test_square():
         ok('not square' in str(e), 'a non-square answer is refused')
 
 
-for f in (test_block, test_cut_round_trip, test_key_and_fringe, test_palette, test_art_pass, test_tight_reference, test_request,
+def faced(eye_dx, eyes=True):
+    """a dark figure (40 px wide head) with two orange eye pixels eye_dx px from the head's middle"""
+    a = np.zeros((96, 96, 4), np.uint8)
+    a[20:84, 28:68] = (40, 34, 48, 255)
+    if eyes:
+        for x in (47 + eye_dx, 49 + eye_dx):
+            a[28:30, x] = (255, 140, 20, 255)
+    return a
+
+
+def test_facing():
+    good = {'north': [faced(0, eyes=False)] * 4, 'east': [faced(10)] * 4, 'south': [faced(0)] * 4, 'west': [faced(-10)] * 4}
+    lines, passed = G.facing(good, (10, 45))
+    ok(passed and all(x.startswith('PASS') for x in lines), 'a figure that looks its own way in every direction passes (%s)' % ' | '.join(lines))
+    wrong_west = dict(good, west=[faced(0)] * 4)
+    lines, bad = G.facing(wrong_west, (10, 45))
+    ok(not bad and any(x.startswith('FAIL  west looks left') for x in lines), 'a west that looks at the viewer fails')
+    mirrored = dict(good, west=[faced(10)] * 4)
+    ok(not G.facing(mirrored, (10, 45))[1], 'a west that looks the way east does fails')
+    faced_north = dict(good, north=[faced(0)] * 4)
+    lines, bad = G.facing(faced_north, (10, 45))
+    ok(not bad and any(x.startswith('FAIL  north is the back') for x in lines), 'a north with a face fails')
+    blind = dict(good, south=[faced(0, eyes=False)] * 4)
+    ok(not G.facing(blind, (10, 45))[1], 'a south with no eyes fails')
+    n, off = G.eyes(faced(-10), (10, 45))
+    ok(n == 4 and off < -0.15, 'the eyes and their offset in head widths (%d, %.2f)' % (n, off))
+    ok(G.eyes(faced(0), (200, 240)) == (0, None), 'no eye of another hue')
+
+
+def test_facing_table():
+    tmp = tempfile.mkdtemp()
+    try:
+        def folder(name, west_dx):
+            for d, frames in (('north', faced(0, eyes=False)), ('east', faced(10)), ('south', faced(0)), ('west', faced(west_dx))):
+                os.makedirs(os.path.join(tmp, name, d))
+                G.save(frames, os.path.join(tmp, name, d, 'frame_000.png'))
+        folder('good', -10)
+        folder('bad', 0)
+        table = os.path.join(tmp, 'facing.csv')
+
+        def run(rows):
+            with open(table, 'w', newline='') as f:
+                w = csv.writer(f)
+                w.writerow(G.FACING_HEADER)
+                w.writerows(rows)
+            return G.facing_table(table, repo=tmp)
+        ok(run([['good', '10-45', '']])[1], 'a row that looks its own way passes')
+        ok(not run([['bad', '10-45', '']])[1], 'a row with a wrong west fails')
+        ok(run([['bad', '10-45', 'redo pending']])[1], 'an open row may fail for now')
+        lines, good = run([['good', '10-45', 'redo pending']])
+        ok(not good and 'passes now' in lines[0], 'an open row that passes is stale')
+        ok(not run([['gone', '10-45', '']])[1], 'a missing folder fails')
+    finally:
+        shutil.rmtree(tmp)
+    lines, good = G.facing_table()
+    ok(good, 'the committed facing table holds (%s)' % ' | '.join(x for x in lines if x.startswith('FAIL')))
+
+
+def test_directions():
+    tmp = tempfile.mkdtemp()
+    try:
+        specs = []
+        for i in range(12):
+            path = os.path.join(tmp, 'f%02d.png' % i)
+            G.save(figure(i, canvas=64, x=26, y=22, w=12, h=36), path)
+            specs.append(path)
+        lay = G.write_ref(os.path.join(tmp, 'r.png'), specs, tight=True, per_dir=3, repo=tmp)
+        ok(lay['dirs'] == [d for d in G.DIRS for _ in range(3)], 'per_dir: runs of 3 a direction, not a row each')
+        lay = G.write_ref(os.path.join(tmp, 'r.png'), specs, tight=True, one_dir='east', repo=tmp)
+        ok(lay['dirs'] == ['east'] * 12, 'one_dir: a sheet of one direction')
+        try:
+            G.write_ref(os.path.join(tmp, 'r.png'), specs, one_dir='up', repo=tmp)
+            ok(False, 'an unknown direction is refused')
+        except ValueError:
+            ok(True, 'an unknown direction is refused')
+    finally:
+        shutil.rmtree(tmp)
+
+
+for f in (test_block, test_directions, test_facing, test_facing_table, test_cut_round_trip, test_key_and_fringe, test_palette, test_art_pass, test_tight_reference, test_request,
           test_report, test_provenance, test_square):
     f()
 print('gemini_redraw_test: OK (%d checks)' % N[0])

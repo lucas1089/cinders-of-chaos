@@ -589,6 +589,7 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
   - The prompt is our words, kept in a words csv beside the art (key, monster, source, the prompt as sent).
     Ask for "the same figure, same pose, frames, size and pixel grid as the reference sheet", then the new colours: dark low-key body, one accent hue on the edges, what the hands hold.
   - Request: `generateContent` with the prompt and the sheet as inline data, `responseModalities` IMAGE, aspect 1:1, size 2K.
+    Model `gemini-nano-banana-3` (the tool's default since 2026-12-20; the earlier rows of the log are `gemini-3-pro-image-preview`, Nano Banana Pro).
     The API key is a credential of the environment (request_credential for the Google host), never in a file, a command line or the repo.
   - One tool for every redraw: `client/tools/sprites/gemini_redraw.py` (`ref`, `send`, `cut`, `check`; test `gemini_redraw_test.py`, no service). Never a cut script of its own.
   - `send` holds the Sources rule by code: REF.json records each frame's repository path, crop and sha256 and the sha256 of the sheet.
@@ -605,6 +606,11 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
   - A player size figure (2 x 2, 31-39 px) goes on a tight sheet: `ref --tight`, the cell the frames' union box plus 2 px (46 px for the Mystic).
     In a 160 px cell the model ignores it and draws one big front-on figure. Name the diagonal (head upper left, feet lower right) and each row's facing in the prompt.
   - `check DIR --kind outfit_3 --accent LO-HI --accent-rows 0.45-1 --accent-px 15`: craft bar per direction, the O728 lean, the held thing in every frame.
+  - **Facing before commit (owner 2026-12-20).** A figure with eyes runs `check DIR --eyes LO-HI` (the eye hue only, a colour nowhere else in the head):
+    west's eyes left of the head's middle and of east's, north the back (at most half of south's eye pixels), east, south and west show their eyes.
+    In the game's angle every direction leans up and to the left, so west is never east mirrored. Every redraw gets a row of `art_import/facing.csv`
+    (`gemini_redraw.py facing-table`, held by gemini_redraw_test.py in CI); a known wrong row names why in `open` until it is redrawn.
+    For a single redraw, split the frames one sheet a direction (`ref --dir D`): the direction's walk and idle and a row of anchors already in the final look.
   - The angle is the source's: never shear a redraw; check the O728 band and that the hand holds the weapon in every frame of every direction.
   - Commit the pictures, table, sums and words; CREDITS row "Google Gemini image model" names each use.
 - **Character and creature generation with `nb3-pixel-character-craft` (owner 2026-12-20).** Installed in `client/tools/sprites/nb3/`, `.agents/skills/nb3-pixel-character-craft/SKILL.md`, and globally at `~/.gemini/config/skills/nb3-pixel-character-craft` (docs/CREDITS.md, dual licence CC0-1.0 / MIT). Full guide: docs/SPRITE_STYLE.md "NB3 character generation (nb3-pixel-character-craft)".

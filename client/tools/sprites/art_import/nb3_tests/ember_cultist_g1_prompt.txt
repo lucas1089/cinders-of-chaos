@@ -1,0 +1,7 @@
+The reference sheet is a 4 x 4 grid of pixel-art frames of one hooded cultist on flat #FF00FF magenta. Row 1 faces north, row 2 east, row 3 south, row 4 west; each row is four frames of a walk.
+
+Redraw the same figure, same pose, frames, size, place in each cell and pixel grid as the reference sheet. Each figure fills its cell exactly as in the reference, on the same diagonal from the hood at the upper left to the feet at the lower right. Keep the camera angle of every frame exactly: the figure leans up and to the left as drawn, the head and hood up and left of the feet, the shoulders and hood top seen from above. Never stand it upright, never mirror a row, never move it in its cell.
+
+New look, richer pixel art: a long tattered robe of charcoal and deep plum with hue-shifted shading (cool violet shadows, warm grey lights), lit from the upper left so the hood top and left shoulder catch a clear light edge and the right side falls into shadow. A deep hood with a black face and two bright ember-orange eyes that read at 1x. One saturated accent hue, ember orange, only on the edges: thin glowing rune lines along the hood rim and the front seam of the robe, small cracks on the knuckles, a few embers on the ragged hem. Rope belt in dull bronze. Empty hands. Dark selective outline, a little lighter where the light falls. Crisp clusters of flat colour, a short palette, no anti-aliasing, no blur, no noise.
+
+Output the whole 4 x 4 sheet on 100% flat solid #FF00FF magenta: the 16 figures only, no text, no ground, no shadow, no frame numbers.
