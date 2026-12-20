@@ -172,7 +172,17 @@ Registre o andamento das tarefas nos PRs e em [ROADMAP.md](ROADMAP.md).
   o espelho inverte a inclinação de 9 a 26 px. Extraia com
   `extract_nb3_strip.py`, audite com `assemble_sheet.py --emit-meta` e
   valide com `oblique_lean.py`, `walk_sheet.py`, `craft_check.py`,
-  `style_check.py` e `sprite_quality.py`.
+  `style_check.py`, `sprite_quality.py` e `sprite_gate.py`.
+- Regra oficial de qualidade (`client/tools/sprites/sprite_gate.py`,
+  testada por `sprite_gate_test.py`): paleta `<= 48` cores na caminhada S,
+  alfa duro `0/255`, zero `#FF00FF`, zero recorte nas bordas, `lean` positivo
+  `>= 9 px` nas 4 direções com S ou E em `9–26 px` (alvo `14–22 px`),
+  eixo `105°–155°`, `W` sem espelho (`flip_h IoU <= 0,85`), luz `lit_x <= -10`,
+  `luma_p95 >= 140`, `rim_dark >= 0,75`, `craft_check PASS`, caminhada 8q
+  com `feet_span <= 4` e `idle` 4q com respiração visível (`top_bob >= 1` ou
+  `h_span >= 1`, `distinct >= 3`, sem repetidos consecutivos).
+- Referências oficiais: `class_redraw`, `plaguemedic` e `crimsonlich`.
+  O `ghoulshaman` fica descartado como referência de qualidade.
 - O par compilado de sprites fica fora da branch de código. Use os
   importadores de `client/tools/sprites/` e registre os hashes no manifesto.
   O pacote Windows é manual e usa a branch privada `windows-assets`.
