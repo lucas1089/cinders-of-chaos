@@ -34,14 +34,17 @@ from core.config import ForgeConfig, ensure_under, load_config, save_config, val
 from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.items_store import ItemStore, format_bonus_conversion  # noqa: E402
+from core.jobs import JobManager  # noqa: E402
+from core.looks_store import LooksStore  # noqa: E402
 from core.map_store import MapStore  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
+from core.ops_store import OpsStore, parse_credits_md  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore, _eval_min_avg_max, _safe_eval_expr  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
-from core.sprites import SpriteProvider, _parse_otb_server_to_client  # noqa: E402
+from core.sprites import SpriteProvider, _parse_otb_server_to_client, apply_outfit_mask_rgba  # noqa: E402
 from core.study_store import DOMAIN_ORDER, StudyStore  # noqa: E402
 from core.texts_store import TextsStore, check_placeholders  # noqa: E402
 from core.vocations_store import VocationsStore  # noqa: E402
@@ -267,6 +270,34 @@ class HttpApiTests(unittest.TestCase):
 
         code, body = self._get("/api/sprite/missile?id=1&dir=s")
         self.assertEqual(code, 204)
+
+        code, body = self._get("/static/looks.js")
+        self.assertEqual(code, 200)
+        self.assertIn(b"ForgeLooks", body)
+
+        code, body = self._get("/static/ops.js")
+        self.assertEqual(code, 200)
+        self.assertIn(b"ForgeOps", body)
+
+        code, body = self._get("/api/looks/overview")
+        self.assertEqual(code, 200)
+        lo = json.loads(body.decode("utf-8"))
+        self.assertGreater(lo["counts"]["all"], 50)
+        self.assertEqual(len(lo["outfit_palette"]), 133)
+
+        code, body = self._get("/api/credits/overview")
+        self.assertEqual(code, 200)
+        co = json.loads(body.decode("utf-8"))
+        self.assertGreater(co["entries_count"], 20)
+
+        code, body = self._get("/api/ops/overview")
+        self.assertEqual(code, 200)
+        oo = json.loads(body.decode("utf-8"))
+        self.assertGreater(oo["configs_total"], 50)
+        self.assertGreater(oo["client_summary"]["modules"], 100)
+
+        code, _err = self._post("/api/ops/run", {"job_key": "rm_rf_evil"})
+        self.assertEqual(code, 400)
 
         code, body = self._get("/api/monsters/detail?id=xml:ormathulak.xml")
         self.assertEqual(code, 200)
@@ -1023,6 +1054,53 @@ class SpriteProviderOtbTests(unittest.TestCase):
             # CSV overlay takes precedence over OTB for custom overrides
             self.assertEqual(merged[2148], 9999)
             self.assertTrue(sp.status()["otb_found"])
+
+
+class Phase7LooksAndOpsTests(unittest.TestCase):
+    def test_apply_outfit_mask_rgba(self) -> None:
+        # 4 pixels: white base tinted by Yellow(head), Red(body), Green(legs), Blue(feet)
+        base = bytes((255, 255, 255, 255)) * 4
+        mask = bytes([
+            255, 255, 0, 255,   # head (yellow)
+            255, 0, 0, 255,     # body (red)
+            0, 255, 0, 255,     # legs (green)
+            0, 0, 255, 255,     # feet (blue)
+        ])
+        out = apply_outfit_mask_rgba(4, 1, base, mask, (10, 20, 30), (40, 50, 60), (70, 80, 90), (100, 110, 120))
+        self.assertEqual(tuple(out[0:4]), (10, 20, 30, 255))
+        self.assertEqual(tuple(out[4:8]), (40, 50, 60, 255))
+        self.assertEqual(tuple(out[8:12]), (70, 80, 90, 255))
+        self.assertEqual(tuple(out[12:16]), (100, 110, 120, 255))
+
+    def test_looks_store_and_ops_store(self) -> None:
+        cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+        lists = cl.load_closed_lists(REPO_DIR)
+        items = ItemsIndex(REPO_DIR)
+        own = OwnershipMap(REPO_DIR)
+        monsters = MonsterStore(cfg, items, own, lists)
+        npcs = NpcStore(cfg, items)
+        ls = LooksStore(cfg, monsters, npcs, None, lists)
+        ov = ls.overview()
+        self.assertGreater(ov["counts"]["outfit"], 50)
+        self.assertGreaterEqual(ov["counts"]["mount"], 5)
+        self.assertGreaterEqual(ov["counts"]["shader"], 6)
+        det = ls.detail(1091, "outfit")
+        self.assertTrue(any(m["name"].lower() == "ormathulak" for m in det["used_by"]["monsters"]))
+        self.assertGreater(len(ls.used_npcs), 0)
+
+        ops = OpsStore(cfg)
+        self.assertGreater(ops.credits_overview()["entries_count"], 20)
+        self.assertGreater(len(ops.client_modules), 100)
+        self.assertGreater(len(ops.website_plugins), 20)
+        self.assertGreater(len(ops.known_configs), 50)
+        sample_cfg = next(iter(ops.known_configs))
+        cd = ops.config_detail(sample_cfg)
+        self.assertEqual(cd["name"], sample_cfg)
+        with self.assertRaises(KeyError):
+            ops.config_detail("../../etc/passwd")
+        with self.assertRaises(ValueError):
+            ops.start_job(JobManager(), "not_allowlisted_cmd")
+        self.assertTrue(parse_credits_md("<!-- credits:begin -->\n## T {pt-BR: P}\n- **X**\n  - Author: A\n<!-- credits:end -->"))
 
 
 if __name__ == "__main__":

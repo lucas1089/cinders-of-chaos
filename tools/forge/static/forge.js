@@ -10,12 +10,12 @@
     { id: 'quests', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
     { id: 'map', pt: 'Mapa', en: 'Map', phase: 5, ready: true, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
     { id: 'sprites', pt: 'Sprites', en: 'Sprites', phase: 6, ready: true, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
-    { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
+    { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, ready: true, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
     { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
     { id: 'texts', pt: 'Textos', en: 'Texts', phase: 4, ready: true, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
     { id: 'ids', pt: 'Ids', en: 'IDs', phase: 4, ready: true, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
-    { id: 'credits', pt: 'Créditos', en: 'Credits', phase: 7, descPt: 'Leitura e validação de docs/CREDITS.md com gen_credits.py.' },
+    { id: 'credits', pt: 'Créditos', en: 'Credits', phase: 7, ready: true, descPt: 'Leitura e validação de docs/CREDITS.md com gen_credits.py, áudio, QA, pacotes e configs.' },
     { id: 'settings', pt: 'Ajustes', en: 'Settings', phase: 1, ready: true },
     { id: 'help', pt: '?', en: '?', phase: 1, ready: true },
   ];
@@ -140,7 +140,7 @@
   function switchTab(id) {
     state.tab = id;
     renderTabs();
-    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'sprites', 'study', 'settings', 'help'].includes(id);
+    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'sprites', 'looks', 'study', 'credits', 'settings', 'help'].includes(id);
     $('view-monsters').classList.toggle('hidden', id !== 'monsters');
     $('view-items').classList.toggle('hidden', id !== 'items');
     $('view-spells').classList.toggle('hidden', id !== 'spells');
@@ -152,10 +152,13 @@
     $('view-ids').classList.toggle('hidden', id !== 'ids');
     $('view-map').classList.toggle('hidden', id !== 'map');
     $('view-sprites').classList.toggle('hidden', id !== 'sprites');
+    $('view-looks').classList.toggle('hidden', id !== 'looks');
     $('view-study').classList.toggle('hidden', id !== 'study');
+    $('view-credits').classList.toggle('hidden', id !== 'credits');
     $('view-settings').classList.toggle('hidden', id !== 'settings');
     $('view-help').classList.toggle('hidden', id !== 'help');
     $('view-roadmap').classList.toggle('hidden', isKnown);
+    if (id !== 'looks' && window.ForgeLooks && window.ForgeLooks.stopTimer) window.ForgeLooks.stopTimer();
 
     if (id === 'items') {
       if (window.ForgeItems) window.ForgeItems.activate();
@@ -177,8 +180,12 @@
       if (window.ForgeMap) window.ForgeMap.activate();
     } else if (id === 'sprites') {
       if (window.ForgeSprites) window.ForgeSprites.activate();
+    } else if (id === 'looks') {
+      if (window.ForgeLooks) window.ForgeLooks.activate();
     } else if (id === 'study') {
       if (window.ForgeStudy) window.ForgeStudy.activate();
+    } else if (id === 'credits') {
+      if (window.ForgeOps) window.ForgeOps.activate();
     } else if (id === 'settings') {
       loadSettingsForm();
     } else if (!isKnown) {
@@ -1437,6 +1444,19 @@
     $('cfg-pair-dir').value = c.pair_dir || '';
     $('cfg-lang').value = c.lang || 'pt-BR';
     $('cfg-port').value = c.port || 8765;
+    const extra = $('cfg-extra-info');
+    if (extra) {
+      const sp = state.status.sprites || {};
+      const lines = [
+        `base_dir: ${c.base_dir_exists ? 'ok' : 'não configurado'}`,
+        `pair_dir: ${sp.available ? 'carregado' : (sp.reason || 'não configurado')}`,
+        `items.otb: ${sp.otb_found ? 'encontrado' : 'ausente'}${sp.item_map_size ? ` (${sp.item_map_size} IDs mapeados)` : ''}`,
+        `map_style_dirs: ${c.map_style_dirs_count || 0} pasta(s)${(c.map_style_dirs || []).length ? ' — ' + c.map_style_dirs.map((d) => `${d.label} (${d.category})`).join(', ') : ''}`,
+        `study_dirs: ${c.study_dirs_count || 0} pasta(s)${(c.study_dirs || []).length ? ' — ' + c.study_dirs.map((d) => `${d.label} (${d.category})`).join(', ') : ''}`,
+        `counts: ${(state.status.counts && state.status.counts.looks) || 0} looks · ${(state.status.counts && state.status.counts.credits) || 0} créditos · ${(state.status.counts && state.status.counts.client_modules) || 0} módulos cliente · ${(state.status.counts && state.status.counts.configs) || 0} configs Lua`,
+      ];
+      extra.innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join('');
+    }
   }
 
   async function saveSettings(e) {
@@ -1602,7 +1622,9 @@
       $('view-texts').classList.add('hidden');
       $('view-ids').classList.add('hidden');
       $('view-sprites').classList.add('hidden');
+      $('view-looks').classList.add('hidden');
       $('view-study').classList.add('hidden');
+      $('view-credits').classList.add('hidden');
       $('view-settings').classList.add('hidden');
       $('view-help').classList.add('hidden');
       $('view-roadmap').classList.add('hidden');
@@ -1613,6 +1635,17 @@
     if (tab === 'sprites' && id && window.ForgeSprites && window.ForgeSprites.activate) {
       switchTab('sprites');
       await window.ForgeSprites.activate(id);
+      return;
+    }
+    if (tab === 'looks' && id && window.ForgeLooks && window.ForgeLooks.selectLook) {
+      switchTab('looks');
+      await window.ForgeLooks.activate();
+      await window.ForgeLooks.selectLook(Number(id), 'outfit');
+      return;
+    }
+    if (tab === 'credits' && window.ForgeOps && window.ForgeOps.activate) {
+      switchTab('credits');
+      await window.ForgeOps.activate(id || 'credits');
       return;
     }
     switchTab(tab);

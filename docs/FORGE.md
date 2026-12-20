@@ -4,7 +4,7 @@ Dono, 2026-12-20: "Veja se podemos fazer um editor completo assim. Coloque todas
 uma ferramenta só." Depois: "Escreva um .MD com tudo o que seria necessário e ponha no repo primeiro" e "Ainda não comece a
 criação".
 
-Status: **Fases 1 a 6 implementadas** em `tools/forge/` (fundação, shell offline em 3 colunas, Monstros e Loot, Itens, Magias, Vocações e Sistemas, Calculadora, NPCs, Missões, Textos, Ids, Mapa, Estudar, Sprites, `Ajustes` e `?`). **Fase 7 segue só como plano.** As escolhas do dono (2026-12-20): app web local, e primeiro monstros e loot.
+Status: **Fases 1 a 7 implementadas** em `tools/forge/` (**todas as 16 abas ativas**: Monstros e Loot, Itens, Magias, Vocações e Sistemas, NPCs, Missões, Mapa, Sprites, Looks, Estudar, Calculadora, Textos, Ids, Créditos e Operações Locais, Ajustes e `?`). As escolhas do dono (2026-12-20): app web local, e primeiro monstros e loot.
 
 O plano reúne ideias de duas referências visuais enviadas em capturas de tela em 2026-12-20:
 - Um kit completo de criação e edição de servidor e conteúdo em 19 abas: magias, monstros, magias de monstro, NPCs, missões e storages, ações de item, editor de itens, scripts, looks, vocações, raids e tiles, gerador de mapa, gerador de gráficos, site, módulos do cliente, config, calculadora, sprites (dat/spr), ajustes, créditos e ajuda.

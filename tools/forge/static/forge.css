@@ -1009,13 +1009,45 @@ kbd { background: var(--inset); border: 1px solid var(--border-hi); border-radiu
 .pair-cell img { width: 48px; height: 48px; image-rendering: pixelated; object-fit: contain; }
 .pair-ph { width: 48px; height: 48px; border: 1px dashed var(--border-hi); border-radius: 4px; display: grid; place-items: center; font-size: 10px; color: var(--muted); }
 
+/* Phase 7: Looks & Credits/Ops */
+.look-row-wrap { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.look-row-txt { flex: 1; min-width: 0; }
+.look-mini { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; flex-shrink: 0; background: var(--inset); border-radius: 4px; border: 1px solid var(--border); }
+.look-mini-ph { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; font-size: 9px; color: var(--muted); background: var(--inset); border-radius: 4px; border: 1px dashed var(--border-hi); }
+.looks-stage { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.look-stage-cell { position: relative; background: var(--inset); border: 1px solid var(--border); border-radius: 6px; padding: 20px 8px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.looks-pal-grid { display: grid; grid-template-columns: repeat(19, minmax(0, 1fr)); gap: 2px; }
+.pal-cell { width: 100%; aspect-ratio: 1; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 2px; cursor: pointer; padding: 0; }
+.pal-cell.active { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 2; }
+.swatch-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, 0.25); vertical-align: middle; margin-right: 4px; }
+.ops-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-bottom: 24px; }
+.ops-body > * { flex-shrink: 0; }
+.ops-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ops-toolbar .input { flex: 1; min-width: 220px; }
+.ops-btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ops-gen-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ops-stack { display: flex; flex-direction: column; gap: 10px; }
+.ops-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.ops-cfg-split { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 10px; align-items: start; }
+.ops-cfg-list { max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.ops-log { flex-shrink: 0; min-height: 46px; background: var(--inset); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 11.5px; white-space: pre-wrap; max-height: 180px; overflow: auto; margin: 0; color: var(--text); }
+.credit-row { border-top: 1px solid var(--border); padding: 7px 0; display: flex; flex-direction: column; gap: 3px; }
+.credit-row:first-of-type { border-top: 0; padding-top: 2px; }
+.credit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.btn-xs { font-size: 10.5px; padding: 2px 6px; }
+.cfg-extra-box { margin-top: 10px; background: var(--inset); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+.wide-shell { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 1380px; margin: 0 auto; height: 100%; min-height: 0; }
+.wide-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wide-body { flex: 1; min-height: 0; overflow-y: auto; }
+
 /* Responsive narrow layout */
 @media (max-width: 1100px) {
   .view-monsters, .study-cols, .spr-cols { grid-template-columns: 240px minmax(0, 1fr); overflow-y: auto; }
   .col-preview { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .voc-cards-row, .kpi-grid, .chart-grid-2, .calc-details-grid, .systems-grid { grid-template-columns: 1fr; }
+  .voc-cards-row, .kpi-grid, .chart-grid-2, .calc-details-grid, .systems-grid, .ops-grid-2, .ops-cfg-split { grid-template-columns: 1fr; }
   .calc-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .spr-export-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .looks-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .view-monsters, .study-cols, .spr-cols { grid-template-columns: 1fr; }
