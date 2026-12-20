@@ -143,6 +143,88 @@
         </aside>
       </section>
 
+      <!-- Items 3-Column Workspace (Phase 2) -->
+      <section id="view-items" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="item-search" class="input" type="search" placeholder="🔎 buscar item, id, set..." autocomplete="off">
+            <div class="item-toolbar">
+              <div class="mini-controls">
+                <button id="btn-item-view-list" class="btn-chip active" type="button">Lista</button>
+                <button id="btn-item-view-grid" class="btn-chip" type="button">Grade</button>
+              </div>
+              <select id="item-sort" class="select" style="width:auto;padding:3px 6px;font-size:11.5px" aria-label="Ordenar itens">
+                <option value="id">ID</option>
+                <option value="name">Nome</option>
+                <option value="price-desc">Preço ↓</option>
+                <option value="level-desc">Nível ↓</option>
+              </select>
+            </div>
+            <div id="item-filter-chips" class="chip-row"></div>
+            <div class="list-meta">
+              <span id="item-list-count" class="muted mono">0</span>
+              <span id="item-page-label" class="muted mono">1/1</span>
+            </div>
+          </div>
+          <div id="item-list" class="monster-list" role="listbox" aria-label="Lista de itens"></div>
+          <div class="list-footer item-footer">
+            <button id="btn-item-prev" class="btn btn-ghost btn-xs" type="button">◀</button>
+            <button id="btn-item-new" class="btn btn-secondary btn-xs" type="button">+ Novo único</button>
+            <button id="btn-item-next-id" class="btn btn-secondary btn-xs" type="button">Próx. ID</button>
+            <button id="btn-item-next" class="btn btn-ghost btn-xs" type="button">▶</button>
+          </div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div id="item-editor-empty" class="empty-state">
+            <p>Selecione um item na lista à esquerda.</p>
+          </div>
+          <div id="item-editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="it-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="it-source-badge" class="badge"></span>
+                  <span id="it-id-badge" class="badge mono"></span>
+                  <span id="it-file" class="muted mono file-chip"></span>
+                  <button id="btn-it-copy-id" class="btn btn-ghost btn-xs" type="button">Copiar ID</button>
+                </div>
+              </div>
+              <div class="editor-head-actions">
+                <button id="btn-it-copy-attrs" class="btn btn-secondary btn-xs hidden" type="button">Copiar atributos de</button>
+                <span id="it-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-it-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
+              </div>
+            </div>
+            <div id="it-readonly-banner" class="banner banner-info hidden">
+              Somente leitura nesta aba. Itens de CSV são gravados por <code>install_*.py</code> e itens da base não são editados à mão.
+            </div>
+            <div id="item-subtabs" class="subtabs" role="tablist"></div>
+            <div id="item-editor-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <h2 class="card-title">Prévia da sprite</h2>
+            <div id="item-sprite-stage" class="item-sprite-stage"></div>
+            <div id="item-sprite-meta" class="muted mono look-meta"></div>
+          </div>
+          <div class="preview-card">
+            <h2 class="card-title">Tooltip ao vivo</h2>
+            <div id="item-tooltip-box" class="tooltip-box"></div>
+          </div>
+          <div class="preview-card checks-card">
+            <div class="card-head">
+              <h2 class="card-title">Checar e gravar</h2>
+              <button id="btn-run-item-ci" class="btn btn-ghost btn-xs" type="button">Rodar checks</button>
+            </div>
+            <div id="item-validation-list" class="validation-list"></div>
+            <div id="item-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
       <!-- Settings View -->
       <section id="view-settings" class="view-single hidden">
         <div class="single-card">
@@ -380,8 +462,46 @@
         <button id="btn-guide-ok" class="btn btn-primary" type="button">Começar</button>
       </div>
     </div>
+
+    <!-- New Unique Item Modal -->
+    <div id="modal-item-create" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="icr-title">
+      <div class="modal-head">
+        <h2 id="icr-title">Novo item único (chaos_items.xml)</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field-row-3">
+            <label class="field"><span>Server ID</span><input id="icr-id" class="input mono" type="number" min="1"></label>
+            <label class="field"><span>Artigo</span><input id="icr-article" class="input" type="text" placeholder="a / an"></label>
+            <label class="field"><span>Nome</span><input id="icr-name" class="input" type="text" placeholder="Emberbrand Blade"></label>
+          </div>
+          <label class="field"><span>Comentário XML (opcional)</span><input id="icr-comment" class="input" type="text" placeholder="criado no Cinders Forge"></label>
+          <div id="icr-error" class="field-error hidden"></div>
+          <pre id="icr-diff" class="diff-view mono hidden"></pre>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-icr-preview" class="btn btn-secondary" type="button">Ver diff</button>
+        <button id="btn-icr-confirm" class="btn btn-primary" type="button">Criar único</button>
+      </div>
+    </div>
+
+    <!-- Copy Attributes From Modal -->
+    <div id="modal-item-copy" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="icp-title">
+      <div class="modal-head">
+        <h2 id="icp-title">Copiar atributos de outro único</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <input id="icp-search" class="input" type="search" placeholder="Buscar item único por nome ou id...">
+        <div id="icp-results" class="cmdk-results"></div>
+      </div>
+    </div>
   </div>
 
   <script src="/static/forge.js"></script>
+  <script src="/static/items.js"></script>
 </body>
 </html>
