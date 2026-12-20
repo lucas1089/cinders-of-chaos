@@ -198,12 +198,12 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
 
 Cada fase é um PR. Uma fase só começa com o ok do dono depois de ver a anterior funcionando.
 
-## 6. Perguntas em aberto
+## 6. Decisões do dono (2026-12-20: "Sim para todos")
 
-- Os monstros da base também entram na lista? Se sim, só leitura, e uma mudança vira uma linha de `tune_monsters.py` ou de um `patch_*.py`.
-- A Forge pode fazer commit sozinha, ou só gravar os arquivos e deixar o commit com o dono ou com o Claude?
-- O PC do dono tem Python 3.10 ou mais novo, com o checkout do repo? Se não, um `.exe` empacotado entra na fase 1.
-- O nome "Cinders Forge" está bom?
+- Os monstros da base entram na lista, só para leitura. Uma mudança vira uma linha de `tune_monsters.py` ou de um `patch_*.py`.
+- A Forge pode fazer commit sozinha. Cada commit leva a mensagem com o que mudou e passa pelas checagens antes.
+- O PC do dono tem Python 3.10 ou mais novo, com o checkout do repo. A fase 1 não precisa de `.exe`.
+- O nome fica "Cinders Forge".
 
 ## 7. Inventário detalhado (levantamento de 2026-12-20)
 
