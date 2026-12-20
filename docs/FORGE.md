@@ -204,3 +204,190 @@ Cada fase é um PR. Uma fase só começa com o ok do dono depois de ver a anteri
 - A Forge pode fazer commit sozinha, ou só gravar os arquivos e deixar o commit com o dono ou com o Claude?
 - O PC do dono tem Python 3.10 ou mais novo, com o checkout do repo? Se não, um `.exe` empacotado entra na fase 1.
 - O nome "Cinders Forge" está bom?
+
+## 7. Inventário detalhado (levantamento de 2026-12-20)
+
+Contagem feita no repo, sem servidor instalado. Serve de base para cada tela.
+
+### 7.1 Monstros e loot
+
+- 318 monstros XML nossos em `server/data/monster/monsters/chaos/`, em 18 pastas.
+- 5 monstros Lua em `server/data/monster/lua/chaos/`. Os da base não estão no repo: só hashes e `base_monster_names.csv`.
+- Registro: `register_monsters.py`, passo `monsters` do `install_all.py`. Spawns vêm do mapa e de `patch_base_spawns.py`.
+- Quem escreve os arquivos:
+  - `fix_monster_xml.py` arruma o XML. O `check_content.py` recusa o que ele mudaria.
+  - `tune_monsters.py` tem 32 linhas TUNING por arquivo: vida, xp, velocidade, ataques, defesas, loot, look.
+  - Passos de instalação reescrevem resistências, defesa fixa e loot lixo.
+- Tabelas ao lado: 18 `monster_*_looks.csv`, `monster_families.csv` com 1042 linhas, `boss_names_pt.csv` com 118, as listas de idle e de looks repetidos.
+- Gerados, nunca à mão: `bounty_pool.lua`, `bestiary_spawns.lua`, `chaos_boss_names.lua`.
+- Loot:
+  - O bloco `<loot>` de cada XML, chance por 100000.
+  - Linhas somadas no boot por `addLoot`: `class_loot.lua`, `jewelry.lua`, `weapons800.lua`, `gear_sets.lua`, `item_packs.lua`.
+  - Regras em `loot_config.lua` e `corpse_config.lua`.
+  - Auditoria completa só num servidor instalado: `audit_monster_loot.py`.
+- Listas fechadas espalhadas: flags, elementos, efeitos e magias em `fix_monster_xml.py`; raças, caveiras e limites em `check_content.py`.
+- Os XML são ISO-8859-1.
+
+### 7.2 Itens
+
+- `items.xml` e `items.otb` da base não estão no repo. Uns 30 passos `install_*` os escrevem a partir de 55 CSVs em `server/data/items/`.
+- A coluna `extra` desses CSVs é `chave=valor` separada por `|`: set, tipo, nível, elemento, loot, descrição.
+- Únicos: 273 em `chaos_items.xml`. `gen_unique_specs.py` gera a tabela e os textos pt-BR.
+- Regras de equipar: `equip_rules.py` e o gerado `chaos_equip_rules.lua`, conferido por `audit_equip_tooltips.py`.
+- Preços: `gen_item_prices.py --check` gera `chaos_item_prices_data.lua` e `sell_prices.lua`. `check_npc_prices.py` barra laço de ouro.
+- Leitor único de `items.xml`: `items_xml.py`.
+
+### 7.3 Magias, vocações e equilíbrio
+
+- 361 magias em `spells_chaos.xml`. O comportamento está em scripts Lua por classe, em 26 pastas e 16 bibliotecas.
+- CSVs: `forms.csv` com 1338 Forms, `awakened.csv` com 275 despertares, `rotation_named.csv`, `spell_viability.csv`, `spell_fx_elements.csv` com 5140 efeitos.
+- Configs: escala, fatores, ranks, combos, despertar e 8 `new_spells_*_config.lua`.
+- Cliente: `gen_spell_data.py` gera `spelldata.lua`. Ícones e prévias têm seus geradores.
+- Magias de monstro: 30 nomes de ataque nos XML. A lista fechada é `XML_BUILTIN` em `monster_spells.py`.
+- 21 classes em 7 linhas. As vocações ficam em 4 arquivos XML: `chaos_vocations.xml` e os de monge, necro e templário.
+- Árvore passiva: `passivetree_data.lua`, gerada do `nodes.lua` do cliente.
+- 44 modelos de equilíbrio, Python e Lua. Todos imprimem tabelas. Só `progression_model.lua --curve-json` fala JSON.
+- Ordem de recálculo: `rotation_sim --write` duas vezes, depois `class_dps_model`, depois os modelos que dependem dele.
+
+### 7.4 NPCs, missões, storages e scripts
+
+- 30 NPCs XML e 32 scripts Lua em `server/data/npc/`. 6 CSVs de nomes e looks.
+- Lojas de três jeitos: XML, Lua com `ShopModule` e tabelas de ouro nos configs.
+- Muitos NPCs nascem por script no boot, não no mapa: 8 scripts chamam `createNpc`.
+- Textos pt-BR: `i18n_strings.lua` com 10448 linhas, mais pares `{en, pt}` dentro dos configs.
+- Missões:
+  - `tales_config.lua`: passos kill, report e deliver.
+  - `mainquest_config.lua`: o passo salvo é um índice, então nunca se reordena.
+  - `campaign_config.lua`, `spellquest_config.lua`, `ascension_quest_config.lua`.
+- Storages: tabela à mão no `server/README.md`, uns 100 blocos. Não há checagem automática de colisão.
+- Opcodes: tabela à mão e um teste por sistema.
+- Action ids: sem registro central. Ficam soltos nos configs e no README.
+- Scripts: 996 arquivos em `server/data/scripts/chaos/`, 321 cores, 288 configs. 621 testes Lua.
+- Eventos: invasões, mini-eventos, temporadas, raid semanal e os eventos de data. O calendário do site sai de `gen_calendar_data.py`.
+
+### 7.5 Mapa
+
+- Planejador de área: `area_planner.py` com validate, compile, render, stats, approve, suggest, place e install.
+- O plano tem 40 campos em `areaplan/schema.json`. Um plano nunca guarda id de item.
+- 17 exemplos, 90 planos, 1 estilo, 11 prefabs e 3 salas em `server/tools/areaplan/`.
+- `compile` grava `.otbm`, spawn, casas e um JSON com zonas, baús, portais e QA. `render` grava PNG por andar.
+- QA: `audit_map_tiles.py`, `audit_houses.py`, `audit_hunts.py`, `audit_plan_look.py`, `map_write_guard.py`.
+- Mundo: `world_gen.py`, `world_campaign.py`, `world_continent.py`, `campaign_audit.py`. Uma campanha leva uns 4 min.
+- Learners: `world_learn.py` e `area_style_learn.py`.
+- Prévia rápida sem par: as cores do minimapa HD, como faz `gen_bot_map_tiles.py`.
+- O editor de mapa já roda o mesmo Python em New world e Generate here.
+
+### 7.6 Sprites
+
+- 343 scripts em `client/tools/sprites/`, 128 geradores e 8 `build_pair*`.
+- Leitor: `datspr.py`. Conferência: `check_pair.py`.
+- Barras de qualidade: `craft_check.py`, `sprite_quality.py`, `style_check.py`.
+- Redesenho por IA: `gemini_redraw.py`, `nb3_craft.py`, os geradores PixelLab.
+- `import_art_things.py` é o mais perto de um "adicionar coisa". Não há editor de flags nem de grupos de quadros.
+- 71 portões `PAIR_*` em `client_pair.py`. O par tem 1,7 GB e fica fora do git.
+
+### 7.7 Site, cliente e admin
+
+- Site: 58 entradas em `website/overlay/plugins/chaos/`, 62 testes.
+- Cliente: 224 módulos. `check_modules.py` e `check_locales.py` conferem.
+- Admin: `chaos-ctl.sh` com uns 205 comandos, o app desktop e o app Android. O painel de jogo tem 198 ações.
+- A Forge fica só no trabalho offline. O VPS continua no app de admin.
+
+## 8. O que precisa ser feito antes das telas
+
+Isto é a fundação. Sem ela, cada tela vira um remendo.
+
+1. **Leitores e escritores únicos.** Um para o XML de monstro, que guarda ISO-8859-1, a ordem dos atributos e os comentários. Um para `chaos_items.xml`. Um para a coluna `extra` dos CSVs de item. Um para os configs Lua só de leitura, pelo `luajit`.
+2. **Mapa de dono por campo.** Cada campo diz quem manda nele: o arquivo, uma linha TUNING, um CSV de looks ou um passo de instalação. A tela mostra um cadeado e leva até o dono certo. Sem isso, uma edição volta na instalação ou quebra o CI.
+3. **Listas fechadas exportadas.** Flags, elementos, raças, caveiras, efeitos, mísseis, magias, tipos de slot e de arma, linhas de classe, chaves de `over` dos Forms. Um só módulo junta as listas que hoje estão em cinco scripts.
+4. **Registro de ids.** Storages, opcodes, action ids e unique ids lidos do README, do `chaos_constants.lua` e dos configs. Um botão "próximo livre" e uma checagem de colisão, que também entra no CI.
+5. **Loot efetivo.** Junta o bloco do XML e as linhas `addLoot`, para a tela mostrar o que o monstro solta de fato.
+6. **Caminho de criação.** Um monstro novo cria de uma vez: arquivo, registro, família, nome pt-BR se for boss, look com idle e linha do bestiário.
+7. **Checagens como funções.** `check_content`, `gen_item_prices --check`, os geradores e os modelos chamados por subprocesso, com a saída guardada e mostrada.
+8. **Modelos com saída JSON.** Um `--json` em cada modelo que a calculadora usa: `class_dps_model`, `survival_model`, `pack_model`, `boss_model`, `pvp_model`.
+9. **Prévias.** Look e item pelo `datspr.py` quando o par está no PC. Sem o par, uma silhueta e o id. Mapa pelas cores do minimapa.
+10. **Fila de jobs.** Compile de mapa, campanha, PixelLab e Gemini rodam em segundo plano, com barra de progresso e cancelar.
+11. **Textos.** Uma tela para os pares en / pt-BR, com as regras do `check_pt_terms.py` e do `check_locales.py`.
+
+## 9. UX/UI
+
+### 9.1 Ideia
+
+Simples, moderna e rápida. Uma janela, poucas cores, nada escondido. Quem sabe o jogo deve achar tudo sem ler manual.
+
+### 9.2 Moldura
+
+```
++--------------------------------------------------------------------------+
+| ◆ Cinders Forge   ~/cinders-of-chaos          [Abrir projeto] [Gravar ✓] |
++--------------------------------------------------------------------------+
+| (Monstros) (Itens) (Magias) (Vocações) (NPCs) (Missões) (Mapa) (Sprites) |
+|  (Calculadora) (Textos) (Ids) (Ajustes)                         [Ctrl+K] |
++----------------------+----------------------------+----------------------+
+| 🔎 buscar...         | Frost Maiden          [⋯]  | Como aparece no jogo |
+| [boss] [hunt] [500+] |                            |                      |
+|                      | Geral  Ataques  Defesa     |    [ sprite 4 dir ]  |
+| ▸ Ashen Wyrm    820  | Loot   Looks    Script     |                      |
+| ▸ Frost Maiden  640  |                            |  HP 18.400 · XP 9.100|
+| ▸ Grave Hound   310  | Nome      [Frost Maiden ]  |  nível 640 · gelo    |
+| ▸ ...                | Vida      [18400] 🔒tune   |                      |
+|                      | XP        [9100 ]          | Checar e gravar      |
+|                      | Velocidade[220  ]          |  ✓ XML válido        |
+|                      |                            |  ✓ loot 1..100000    |
+| [+ Novo] [Duplicar]  |                            |  ⚠ look sem idle     |
++----------------------+----------------------------+----------------------+
+| par 122 carregado · 318 monstros · 361 magias · ● 2 alterações não gravadas |
++--------------------------------------------------------------------------+
+```
+
+- **Barra de cima:** nome, pasta do projeto, abrir projeto e o botão principal de gravar.
+- **Abas em pílula:** uma linha só. A aba ativa fica cheia na cor de destaque.
+- **Três colunas:** lista à esquerda, formulário no meio, prévia e checagens à direita.
+- **Sub-abas:** dentro de uma tela grande, como Mapa ou Monstros, em chips menores.
+- **Barra de baixo:** o par carregado, as contagens e o estado de gravação.
+
+### 9.3 Cores e tipo
+
+- Tema escuro. Fundo `#14110f`, painéis `#1d1916`, bordas `#2e2823`.
+- Um destaque dourado `#d6a24a` para a aba ativa, o botão principal e o foco.
+- Verde `#5fbf77` para ok, âmbar `#e0a43a` para aviso, vermelho `#e0574f` para erro.
+- Texto `#ece4d8`, texto fraco `#9a8f82`. Contraste AA em tudo.
+- Fonte do sistema, 14 px. Números em fonte mono. Cantos de 6 px. Sem sombras pesadas.
+- Os tokens são os do kit do cliente (`docs/UI_DESIGN_SYSTEM.md`), para a Forge parecer o jogo.
+
+### 9.4 Componentes
+
+- **Lista:** busca que filtra enquanto digita, chips de filtro, contagem, ordem por coluna, seleção múltipla.
+- **Campo:** rótulo, valor, unidade e uma dica curta. Erro em vermelho embaixo do campo, nunca num pop-up.
+- **Cadeado:** campo que outro arquivo controla. Um clique leva ao dono certo.
+- **Escolha fechada:** lista com busca para flags, elementos, efeitos, magias e itens. Nunca um número solto.
+- **Item:** o ícone, o nome e o id juntos. Busca por nome ou id.
+- **Tabela editável:** loot e ataques em linhas, com arrastar, duplicar e apagar.
+- **Painel de checagens:** cada regra com ✓, ⚠ ou ✗, o comando e a saída ao abrir.
+- **Diff:** só as linhas que mudam, antes de gravar.
+- **Job:** barra de progresso, tempo e cancelar, num canto da barra de baixo.
+- **Paleta de comandos:** Ctrl+K acha qualquer monstro, item, magia, tela ou ação.
+
+### 9.5 Regras de uso
+
+- Toda tela segue o mesmo fluxo: escolher na lista, mexer no formulário, ver a prévia, checar, gravar.
+- Nada grava sem o diff. Cada gravação guarda a versão anterior.
+- O botão "Gravar" fica cinza enquanto houver erro. Aviso não trava.
+- Atalhos: Ctrl+S grava, Ctrl+Z desfaz, Ctrl+K busca, Ctrl+D duplica, Esc fecha.
+- Dados em português, nomes do jogo como estão no jogo.
+- Tela larga mostra as três colunas. Tela estreita junta lista e formulário, e a prévia vira uma aba.
+- Sem par no PC, a tela funciona igual. Só a prévia mostra a silhueta.
+- Primeiro uso: um guia curto de três passos, que some depois.
+
+### 9.6 Telas em uma linha
+
+- **Monstros:** abas Geral, Ataques, Defesa, Loot, Looks, Script. Prévia do look em 4 direções e o tempo para matar.
+- **Itens:** abas Geral, Combate, Únicos, Sets, Preço. Prévia do ícone e da dica do jogo.
+- **Magias:** abas XML, Forms, Despertar, Efeitos. Prévia da animação e o dano por nível.
+- **Vocações:** tabela por nível e a árvore passiva só de leitura no começo.
+- **Calculadora:** escolher classe e nível, ver dano, vida, tempo para matar e xp por hora em gráficos.
+- **NPCs e missões:** lista de NPCs com loja e falas. Missões como uma lista de passos que só cresce no fim.
+- **Mapa:** sub-abas como nas fotos: Estilo, Mundo, Terra e água, Natureza, Subsolo, Cidades, Hunts, Spawns, Biomas, Monstros, Paleta, Regras. Formulário do plano à esquerda, prévia do minimapa à direita, compile como job.
+- **Sprites:** navegador do par, ficha da coisa, barras de qualidade e as filas de redesenho.
+- **Textos:** pares en / pt-BR lado a lado, com as faltas em destaque.
+- **Ids:** blocos de storage, opcodes e action ids, com "próximo livre".
