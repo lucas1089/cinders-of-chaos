@@ -9,7 +9,7 @@
     { id: 'npcs', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
     { id: 'quests', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
     { id: 'map', pt: 'Mapa', en: 'Map', phase: 5, ready: true, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
-    { id: 'sprites', pt: 'Sprites', en: 'Sprites', phase: 6, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
+    { id: 'sprites', pt: 'Sprites', en: 'Sprites', phase: 6, ready: true, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
     { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
     { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
@@ -140,7 +140,7 @@
   function switchTab(id) {
     state.tab = id;
     renderTabs();
-    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'study', 'settings', 'help'].includes(id);
+    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'sprites', 'study', 'settings', 'help'].includes(id);
     $('view-monsters').classList.toggle('hidden', id !== 'monsters');
     $('view-items').classList.toggle('hidden', id !== 'items');
     $('view-spells').classList.toggle('hidden', id !== 'spells');
@@ -151,6 +151,7 @@
     $('view-texts').classList.toggle('hidden', id !== 'texts');
     $('view-ids').classList.toggle('hidden', id !== 'ids');
     $('view-map').classList.toggle('hidden', id !== 'map');
+    $('view-sprites').classList.toggle('hidden', id !== 'sprites');
     $('view-study').classList.toggle('hidden', id !== 'study');
     $('view-settings').classList.toggle('hidden', id !== 'settings');
     $('view-help').classList.toggle('hidden', id !== 'help');
@@ -174,6 +175,8 @@
       if (window.ForgeIds) window.ForgeIds.activate();
     } else if (id === 'map') {
       if (window.ForgeMap) window.ForgeMap.activate();
+    } else if (id === 'sprites') {
+      if (window.ForgeSprites) window.ForgeSprites.activate();
     } else if (id === 'study') {
       if (window.ForgeStudy) window.ForgeStudy.activate();
     } else if (id === 'settings') {
@@ -1251,6 +1254,7 @@
     if (window.ForgeTexts) await window.ForgeTexts.reload();
     if (window.ForgeMap) await window.ForgeMap.reload();
     if (window.ForgeStudy) await window.ForgeStudy.reload();
+    if (window.ForgeSprites) await window.ForgeSprites.reload();
   }
 
   function openCreateModal(copyFrom = '') {
@@ -1318,7 +1322,7 @@
         if (scr) scr.innerHTML = html;
         const vcr = $('voc-ci-results');
         if (vcr) vcr.innerHTML = html;
-        ['npc-ci-results', 'qst-ci-results', 'txt-ci-results', 'ids-ci-results', 'map-ci-results', 'study-ci-results'].forEach((cid) => {
+        ['npc-ci-results', 'qst-ci-results', 'txt-ci-results', 'ids-ci-results', 'map-ci-results', 'study-ci-results', 'sprites-ci-results'].forEach((cid) => {
           const el = $(cid);
           if (el) el.innerHTML = html;
         });
@@ -1590,12 +1594,18 @@
       $('view-quests').classList.add('hidden');
       $('view-texts').classList.add('hidden');
       $('view-ids').classList.add('hidden');
+      $('view-sprites').classList.add('hidden');
       $('view-study').classList.add('hidden');
       $('view-settings').classList.add('hidden');
       $('view-help').classList.add('hidden');
       $('view-roadmap').classList.add('hidden');
       $('view-map').classList.remove('hidden');
       await window.ForgeMap.activate(id);
+      return;
+    }
+    if (tab === 'sprites' && id && window.ForgeSprites && window.ForgeSprites.activate) {
+      switchTab('sprites');
+      await window.ForgeSprites.activate(id);
       return;
     }
     switchTab(tab);

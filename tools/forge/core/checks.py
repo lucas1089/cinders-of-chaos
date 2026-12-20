@@ -259,6 +259,28 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
             "cwd": str(repo),
             "group": "map",
         },
+        # Phase 6: Sprite Studio & quality gate
+        {
+            "key": "sprite_gate_test",
+            "label": "sprite_gate_test.py",
+            "cmd": [sys.executable, "-I", str(repo / "client" / "tools" / "sprites" / "sprite_gate_test.py")],
+            "cwd": str(repo),
+            "group": "sprites",
+        },
+        {
+            "key": "craft_check_test",
+            "label": "craft_check_test.py",
+            "cmd": [sys.executable, "-I", str(repo / "client" / "tools" / "sprites" / "craft_check_test.py")],
+            "cwd": str(repo),
+            "group": "sprites",
+        },
+        {
+            "key": "gemini_redraw_test",
+            "label": "gemini_redraw_test.py",
+            "cmd": [sys.executable, "-I", str(repo / "client" / "tools" / "sprites" / "gemini_redraw_test.py")],
+            "cwd": str(repo),
+            "group": "sprites",
+        },
     ]
     if target == "items":
         specs = [s for s in specs if s.get("group") == "items" or s["key"] in ("check_content", "check_names")]
@@ -274,6 +296,8 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
         specs = [s for s in specs if s["key"] in ("gen_calendar_data", "check_names")]
     elif target == "map":
         specs = [s for s in specs if s.get("group") == "map"]
+    elif target == "sprites":
+        specs = [s for s in specs if s.get("group") == "sprites" or s["key"] == "check_names"]
     elif target == "study":
         specs = [s for s in specs if s["key"] in ("check_names", "check_pt_terms", "area_style_learn_test")]
     elif target and target != "all":
@@ -299,6 +323,8 @@ def start_checks_job(jobs: JobManager, cfg: ForgeConfig, target: str = "all") ->
         label = "Checagens de calendário e nomes"
     elif target == "map":
         label = "Checagens de planos e visual de mapa"
+    elif target == "sprites":
+        label = "Checagens de sprites e gate oficial"
     elif target == "study":
         label = "Checagens da Central de Estudo"
     elif target != "all":

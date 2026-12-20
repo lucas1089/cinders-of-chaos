@@ -33,6 +33,7 @@ STATIC_FILES = {
     "ids.js": ("ids.js", "application/javascript; charset=utf-8"),
     "map.js": ("map.js", "application/javascript; charset=utf-8"),
     "study.js": ("study.js", "application/javascript; charset=utf-8"),
+    "sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
@@ -56,6 +57,7 @@ from core.npcs_store import NpcStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
+from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
 from core.study_store import StudyStore  # noqa: E402
 from core.texts_store import TextsStore  # noqa: E402
@@ -86,6 +88,8 @@ class ForgeApp:
         self.texts = TextsStore(self.cfg)
         self.ids = IdsStore(self.cfg)
         self.maps = MapStore(self.cfg)
+        self.sprites = SpriteProvider(repo, pair)
+        self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
         self.study = StudyStore(
             self.cfg,
             maps=self.maps,
@@ -95,7 +99,6 @@ class ForgeApp:
             npcs=self.npcs,
             texts=self.texts,
         )
-        self.sprites = SpriteProvider(repo, pair)
 
     def undo_count(self) -> int:
         return len(self.undo_history)
@@ -149,6 +152,10 @@ class ForgeApp:
                 res = self.study.restore_undo_entry(payload)
                 res["undo_count"] = self.undo_count()
                 return res
+            if kind == "sprite_catalog":
+                res = self.sprite_studio.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
         if self.monsters.undo_stack:
             res = self.monsters.undo_last()
             res["undo_count"] = self.undo_count()
@@ -181,7 +188,7 @@ class ForgeApp:
         gst = forge_checks.git_status(repo)
         return {
             "app": "Cinders Forge",
-            "phase": 5,
+            "phase": 6,
             "config": self.cfg.to_public_dict(),
             "sprites": self.sprites.status(),
             "pair_name": self.lists["pair_name"],
@@ -200,6 +207,7 @@ class ForgeApp:
                 "map_plans": len(self.maps.plan_meta),
                 "map_styles": len(self.maps.known_styles),
                 "study_domains": 7,
+                "sprite_catalog": len(self.sprite_studio.known_sprites),
                 "effects": len(self.lists["magic_effects"]),
                 "shoot_effects": len(self.lists["shoot_effects"]),
             },
@@ -442,6 +450,54 @@ def _make_handler(app: ForgeApp):
                     dom = q("domain", "maps")
                     use_cache = q("fresh", "0") != "1"
                     self._send_json(app.study.analyze_domain(dom, use_cache=use_cache))
+                    return
+                if path == "/api/sprites/overview":
+                    self._send_json(app.sprite_studio.overview())
+                    return
+                if path == "/api/sprites/list":
+                    self._send_json(app.sprite_studio.list_sprites(
+                        status=q("status", "all"),
+                        category=q("category", "all"),
+                        query=q("q", ""),
+                        archived=(q("archived", "0") == "1"),
+                    ))
+                    return
+                if path == "/api/sprites/detail":
+                    slug = q("slug", "")
+                    if not slug:
+                        self._send_json({"error": "Missing slug"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    self._send_json(app.sprite_studio.detail(slug))
+                    return
+                if path == "/api/sprites/frame":
+                    slug = q("slug", "")
+                    mode = q("mode", "stand")
+                    direction = q("dir", "S")
+                    frame = int(q("frame", "0") or "0")
+                    png = app.sprite_studio.render_frame_png(slug, mode=mode, direction=direction, frame=frame)
+                    self._send_bytes(png, "image/png", 200)
+                    return
+                if path == "/api/sprites/export-file":
+                    slug = q("slug", "")
+                    kind = q("kind", "")
+                    data, mime, fname = app.sprite_studio.read_export_file(slug, kind)
+                    safe_name = fname.replace('"', "").replace("\r", "").replace("\n", "")
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                if path == "/api/sprites/pair":
+                    self._send_json(app.sprite_studio.pair_browse(
+                        kind=q("kind", "outfits"),
+                        query=q("q", ""),
+                        page=int(q("page", "1") or "1"),
+                        page_size=int(q("page_size", "40") or "40"),
+                    ))
                     return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")
@@ -796,6 +852,57 @@ def _make_handler(app: ForgeApp):
                     res = app.study.save_profile(dom)
                     if res.get("ok") and res.get("undo_entry"):
                         app.record_undo("study_profile", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/sprites/catalog/update":
+                    slug = str(body.get("slug") or "")
+                    res = app.sprite_studio.update_item(slug, body)
+                    if res.get("ok") and res.get("undo_entry"):
+                        app.record_undo("sprite_catalog", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/sprites/category/add":
+                    res = app.sprite_studio.add_category(str(body.get("name") or ""))
+                    if res.get("ok") and res.get("undo_entry"):
+                        app.record_undo("sprite_catalog", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/sprites/annotate":
+                    slug = str(body.get("slug") or "")
+                    res = app.sprite_studio.save_annotation(slug, str(body.get("data_url") or ""))
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/sprites/export":
+                    slug = str(body.get("slug") or "")
+                    kind = str(body.get("kind") or "")
+                    res = app.sprite_studio.export_sprite(slug, kind)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/sprites/gate":
+                    slug = str(body.get("slug") or "")
+                    if slug not in app.sprite_studio.known_sprites:
+                        self._send_json({"error": f"Unknown sprite slug: {slug}"}, HTTPStatus.NOT_FOUND)
+                        return
+
+                    def _run_gate(rec: JobRecord) -> None:
+                        def _cb(pct: int, msg: str) -> None:
+                            rec.progress = pct
+                            rec.output = msg
+                        gate_res = app.sprite_studio.run_sprite_gate(slug, progress_cb=_cb)
+                        rec.result = {"slug": slug, "gate": gate_res}
+                        rec.output = f"sprite_gate {slug}: {'PASS' if gate_res.get('pass') else 'FAIL'}"
+
+                    job = app.jobs.start(kind="sprite_gate", label=f"sprite_gate: {slug}", runner=_run_gate, assignee="sprite-gate")
+                    self._send_json(job, HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/sprites/refine":
+                    slug = str(body.get("slug") or "")
+                    res = app.sprite_studio.queue_refinement(slug, body)
+                    if res.get("ok") and res.get("undo_entry"):
+                        app.record_undo("sprite_catalog", res.pop("undo_entry"))
                         res["undo_count"] = app.undo_count()
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
                     return

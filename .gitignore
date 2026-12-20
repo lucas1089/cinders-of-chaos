@@ -20,3 +20,4 @@ tools/forge/forge.json
 tools/forge/backups/
 tools/forge/data/*.cache.json
 tools/forge/out/
+tools/forge/data/catalog.json
