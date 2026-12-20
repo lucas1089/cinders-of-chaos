@@ -529,6 +529,7 @@
               <span id="settings-msg" class="muted"></span>
             </div>
           </form>
+          <div id="cfg-extra-info" class="cfg-extra-box mono muted"></div>
         </div>
       </section>
 
@@ -540,7 +541,7 @@
             <div>
               <h2 class="card-title">Atalhos de teclado</h2>
               <ul class="help-list mono">
-                <li><kbd>Ctrl+S</kbd> — Checar diff e gravar monstro</li>
+                <li><kbd>Ctrl+S</kbd> — Checar diff e gravar alterações</li>
                 <li><kbd>Ctrl+Z</kbd> — Desfazer última gravação</li>
                 <li><kbd>Ctrl+K</kbd> — Paleta de comandos e busca rápida</li>
                 <li><kbd>Ctrl+D</kbd> — Duplicar monstro selecionado</li>
@@ -548,11 +549,12 @@
               </ul>
             </div>
             <div>
-              <h2 class="card-title">Regras da Fase 1</h2>
+              <h2 class="card-title">Regras da Forge (Fases 1–7)</h2>
               <ul class="help-list">
-                <li>Só arquivos nossos em <code>server/data/monster/</code> são editados.</li>
-                <li>Seções intactas no XML não mudam byte a byte.</li>
-                <li>Campos com cadeado 🔒 pertencem a <code>tune_monsters.py</code> ou CSVs de look.</li>
+                <li>Todas as 16 abas funcionam offline em <code>127.0.0.1</code>.</li>
+                <li>A base (<code>items.otb</code>, <code>Tibia.dat/.spr</code>, mapas) é somente leitura.</li>
+                <li>Campos com cadeado 🔒 pertencem a <code>tune_monsters.py</code> ou CSVs.</li>
+                <li>Jobs executados em Créditos / Áudio &amp; QA / Pacotes usam allowlist fechada.</li>
                 <li>Cada gravação gera backup local em <code>tools/forge/backups/</code>.</li>
               </ul>
             </div>
@@ -561,9 +563,10 @@
               <ul class="help-list mono">
                 <li>docs/FORGE.md</li>
                 <li>server/README.md</li>
-                <li>server/tools/tune_monsters.py</li>
-                <li>server/tools/fix_monster_xml.py</li>
-                <li>tools/ci/check_content.py</li>
+                <li>client/MANIFEST.md</li>
+                <li>docs/SPRITE_STYLE.md</li>
+                <li>docs/CREDITS.md</li>
+                <li>docs/ADMIN_APP.md</li>
                 <li>docs/UI_DESIGN_SYSTEM.md</li>
               </ul>
             </div>
@@ -844,13 +847,99 @@
         </div>
       </section>
 
-      <!-- Roadmap Placeholder View for Phase 7 -->
+      <!-- Looks Browser View (Phase 7) -->
+      <section id="view-looks" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="looks-search" class="input" type="search" placeholder="🔎 buscar outfit, mount, asa, shader ou id..." autocomplete="off">
+            <div id="looks-kind-chips" class="chip-row"></div>
+            <div class="chip-row">
+              <button id="btn-looks-used" class="btn-chip" type="button">Só usados</button>
+              <button id="btn-looks-idle" class="btn-chip" type="button">Com idle</button>
+            </div>
+            <div class="list-meta">
+              <span id="looks-count" class="muted mono">0</span>
+              <div class="form-actions" style="gap:4px">
+                <button id="btn-looks-prev" class="btn-chip" type="button">←</button>
+                <button id="btn-looks-next" class="btn-chip" type="button">→</button>
+              </div>
+            </div>
+          </div>
+          <div id="looks-list" class="monster-list" role="listbox" aria-label="Lista de looks"></div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div class="editor-head">
+            <div class="editor-title-wrap">
+              <h1 id="looks-title" class="editor-title">Looks</h1>
+              <div id="looks-meta-badges" class="chip-row"></div>
+            </div>
+          </div>
+          <div class="editor-body" style="display:flex;flex-direction:column;gap:12px;padding:12px">
+            <div class="card-block">
+              <div class="card-title-row" style="flex-wrap:wrap;gap:6px">
+                <div class="chip-row">
+                  <button class="btn-chip active" data-lkmode="stand" type="button">Stand</button>
+                  <button class="btn-chip" data-lkmode="walk" type="button">Walk</button>
+                  <button id="btn-looks-zoom" class="btn-chip mono" type="button">2×</button>
+                  <span id="looks-phase-lbl" class="mono muted" style="font-size:11px">q1</span>
+                </div>
+                <div class="chip-row">
+                  <button class="btn-chip active" data-lkaddon="0" type="button">Sem addon</button>
+                  <button class="btn-chip" data-lkaddon="1" type="button">Addon 1</button>
+                  <button class="btn-chip" data-lkaddon="2" type="button">Addon 2</button>
+                  <button class="btn-chip" data-lkaddon="3" type="button">Ambos</button>
+                  <button id="btn-looks-mask" class="btn-chip" type="button">Máscara RGBY</button>
+                </div>
+              </div>
+              <div id="looks-stage" class="looks-stage"></div>
+            </div>
+
+            <div class="card-block">
+              <div class="card-title">Máscara de 4 cores (133 cores · cabeça Y / corpo R / pernas G / pés B)</div>
+              <div id="looks-pal-targets" class="chip-row" style="margin-bottom:8px"></div>
+              <div id="looks-pal-grid" class="looks-pal-grid"></div>
+            </div>
+
+            <div class="card-block">
+              <div class="card-title">Tag &lt;look&gt; pronta</div>
+              <div class="form-actions" style="gap:8px">
+                <input id="looks-xml-snippet" class="input mono" type="text" readonly style="flex:1">
+                <button id="btn-looks-copy-xml" class="btn btn-secondary btn-sm" type="button">Copiar</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div style="display:flex;flex-direction:column;gap:10px;padding:12px">
+            <div class="card-title">Usado por (busca reversa)</div>
+            <div id="looks-used-by" class="ops-stack"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Credits, Audio/QA, Packaging, Client/Site, Configs & Admin Ref (Phase 7) -->
+      <section id="view-credits" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1 style="margin:0;font-size:18px">Créditos e Operações Locais</h1>
+              <div id="ops-summary" class="muted mono" style="font-size:11.5px"></div>
+            </div>
+          </div>
+          <div id="ops-subtabs" class="subtabs" role="tablist"></div>
+          <div id="ops-body" class="wide-body ops-body"></div>
+        </div>
+      </section>
+
+      <!-- Roadmap Placeholder View (all 16 tabs active in Phase 7) -->
       <section id="view-roadmap" class="view-single hidden">
         <div class="single-card roadmap-card">
           <span id="rm-phase" class="badge badge-gold"></span>
           <h1 id="rm-title"></h1>
           <p id="rm-desc" class="muted"></p>
-          <p class="roadmap-note">O plano completo desta aba está documentado em <code>docs/FORGE.md</code>. Nesta etapa entregamos a Fase 1 (fundação, shell offline, Monstros e Loot).</p>
+          <p class="roadmap-note">Todas as 16 abas das Fases 1 a 7 estão ativas em <code>docs/FORGE.md</code>.</p>
           <button id="btn-rm-back" class="btn btn-primary" type="button">Voltar para Monstros</button>
         </div>
       </section>
@@ -1158,5 +1247,7 @@
   <script src="/static/map.js"></script>
   <script src="/static/study.js"></script>
   <script src="/static/sprites.js"></script>
+  <script src="/static/looks.js"></script>
+  <script src="/static/ops.js"></script>
 </body>
 </html>

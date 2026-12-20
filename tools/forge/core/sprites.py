@@ -75,6 +75,41 @@ def _parse_otb_server_to_client(otb_path: Path) -> Dict[int, int]:
     return mapping
 
 
+def apply_outfit_mask_rgba(
+    w: int,
+    h: int,
+    base_rgba: bytes,
+    mask_rgba: bytes,
+    head_rgb: Tuple[int, int, int],
+    body_rgb: Tuple[int, int, int],
+    legs_rgb: Tuple[int, int, int],
+    feet_rgb: Tuple[int, int, int],
+) -> bytes:
+    """Apply standard 10.98 4-channel RGBY outfit mask tinting to RGBA bytes (pure stdlib)."""
+    total = w * h * 4
+    out = bytearray(base_rgba[:total])
+    n = min(total, len(mask_rgba))
+    for i in range(0, n, 4):
+        ma = mask_rgba[i + 3]
+        if ma == 0:
+            continue
+        mr, mg, mb = mask_rgba[i], mask_rgba[i + 1], mask_rgba[i + 2]
+        if mr > 0 and mg > 0 and mb == 0:
+            tint = head_rgb
+        elif mr > 0 and mg == 0 and mb == 0:
+            tint = body_rgb
+        elif mr == 0 and mg > 0 and mb == 0:
+            tint = legs_rgb
+        elif mr == 0 and mg == 0 and mb > 0:
+            tint = feet_rgb
+        else:
+            continue
+        out[i] = (out[i] * tint[0]) // 255
+        out[i + 1] = (out[i + 1] * tint[1]) // 255
+        out[i + 2] = (out[i + 2] * tint[2]) // 255
+    return bytes(out)
+
+
 class SpriteProvider:
     def __init__(self, repo_dir: Path, pair_dir: Optional[Path], base_dir: Optional[Path] = None) -> None:
         self.repo_dir = repo_dir
@@ -89,8 +124,8 @@ class SpriteProvider:
         self._datspr = None
         self._otb_path: Optional[Path] = None
         self._server_to_client: Dict[int, int] = {}
-        self._cache: Dict[Tuple[str, int, str, int], bytes] = {}
-        self._max_cache = 256
+        self._cache: Dict[Tuple[object, ...], bytes] = {}
+        self._max_cache = 384
 
     def _find_otb_path(self) -> Optional[Path]:
         candidates = []
@@ -197,7 +232,7 @@ class SpriteProvider:
                 self._reason = str(exc)
             return self._available
 
-    def _cache_put(self, key: Tuple[str, int, str, int], data: bytes) -> bytes:
+    def _cache_put(self, key: Tuple[object, ...], data: bytes) -> bytes:
         if len(self._cache) >= self._max_cache:
             self._cache.pop(next(iter(self._cache)))
         self._cache[key] = data
@@ -212,11 +247,64 @@ class SpriteProvider:
         img.save(buf, format="PNG")
         return buf.getvalue()
 
-    def render_outfit_png(self, look_type: int, direction: str = "s", phase: int = 0) -> Optional[bytes]:
+    def _render_layer(self, thing: object, direction: str, phase: int, y: int, layer: int):
+        from PIL import Image  # type: ignore
+
+        x = {"north": 0, "east": 1, "south": 2, "west": 3}[direction] if thing.px >= 4 else 0  # type: ignore[attr-defined]
+        w, h = int(thing.w), int(thing.h)  # type: ignore[attr-defined]
+        canvas = Image.new("RGBA", (w * 32, h * 32), (0, 0, 0, 0))
+        for hh in range(h):
+            for ww in range(w):
+                sid = thing.sprites[self._datspr.sprite_index(thing, x, y, 0, layer, phase, ww, hh)]  # type: ignore[attr-defined]
+                arr = self._spr.sprite(sid)
+                if arr is None:
+                    continue
+                canvas.alpha_composite(Image.fromarray(arr, "RGBA"), ((w - 1 - ww) * 32, (h - 1 - hh) * 32))
+        return canvas
+
+    def outfit_meta(self, look_type: int) -> Optional[Dict[str, object]]:
+        if look_type <= 0 or not self._ensure_loaded():
+            return None
+        with self._lock:
+            thing = self._dat.outfit(int(look_type))
+            if thing is None:
+                return None
+            return {
+                "look_type": int(look_type),
+                "w": int(thing.w),
+                "h": int(thing.h),
+                "layers": int(thing.layers),
+                "px": int(thing.px),
+                "py": int(thing.py),
+                "pz": int(thing.pz),
+                "phases": int(thing.phases),
+                "groups": len(thing.groups) if getattr(thing, "groups", None) else 1,
+                "has_mask": int(thing.layers) >= 2,
+                "has_addons": int(thing.py) >= 2,
+            }
+
+    def render_outfit_png(
+        self,
+        look_type: int,
+        direction: str = "s",
+        phase: int = 0,
+        head: int = -1,
+        body: int = -1,
+        legs: int = -1,
+        feet: int = -1,
+        addons: int = 0,
+        show_mask: bool = False,
+    ) -> Optional[bytes]:
         if look_type <= 0 or not self._ensure_loaded():
             return None
         dname = DIR_MAP.get(direction.lower(), "south")
-        key = ("outfit", int(look_type), dname, max(0, int(phase)))
+        h_idx = max(-1, min(132, int(head)))
+        b_idx = max(-1, min(132, int(body)))
+        l_idx = max(-1, min(132, int(legs)))
+        f_idx = max(-1, min(132, int(feet)))
+        ad = max(0, min(3, int(addons)))
+        mk = bool(show_mask)
+        key: Tuple[object, ...] = ("outfit", int(look_type), dname, max(0, int(phase)), h_idx, b_idx, l_idx, f_idx, ad, mk)
         with self._lock:
             hit = self._cache.get(key)
             if hit is not None:
@@ -225,8 +313,48 @@ class SpriteProvider:
                 thing = self._dat.outfit(int(look_type))
                 if thing is None:
                     return None
-                data = self._encode_thing_png(thing, direction=dname, phase=phase)
-                return self._cache_put(key, data) if data is not None else None
+                use_tint = any(c >= 0 for c in (h_idx, b_idx, l_idx, f_idx))
+                if not use_tint and ad == 0 and not mk:
+                    data = self._encode_thing_png(thing, direction=dname, phase=phase)
+                    return self._cache_put(key, data) if data is not None else None
+
+                from PIL import Image  # type: ignore
+                from .closed_lists import outfit_color_rgb
+
+                ph = int(phase) % max(1, thing.phases)
+                w_px, h_px = int(thing.w) * 32, int(thing.h) * 32
+                ys = [0]
+                if (ad & 1) and int(thing.py) >= 2:
+                    ys.append(1)
+                if (ad & 2) and int(thing.py) >= 3:
+                    ys.append(2)
+
+                if mk:
+                    layer_idx = 1 if int(thing.layers) >= 2 else 0
+                    canvas = Image.new("RGBA", (w_px, h_px), (0, 0, 0, 0))
+                    for y in ys:
+                        canvas.alpha_composite(self._render_layer(thing, dname, ph, y, layer_idx))
+                else:
+                    h_rgb = outfit_color_rgb(h_idx if h_idx >= 0 else 0)
+                    b_rgb = outfit_color_rgb(b_idx if b_idx >= 0 else 0)
+                    l_rgb = outfit_color_rgb(l_idx if l_idx >= 0 else 0)
+                    f_rgb = outfit_color_rgb(f_idx if f_idx >= 0 else 0)
+                    canvas = Image.new("RGBA", (w_px, h_px), (0, 0, 0, 0))
+                    for y in ys:
+                        base_img = self._render_layer(thing, dname, ph, y, 0)
+                        if use_tint and int(thing.layers) >= 2:
+                            mask_img = self._render_layer(thing, dname, ph, y, 1)
+                            tinted = apply_outfit_mask_rgba(
+                                w_px, h_px, base_img.tobytes(), mask_img.tobytes(), h_rgb, b_rgb, l_rgb, f_rgb
+                            )
+                            base_img = Image.frombytes("RGBA", (w_px, h_px), tinted)
+                        canvas.alpha_composite(base_img)
+
+                if canvas.getbbox() is None:
+                    return None
+                buf = io.BytesIO()
+                canvas.save(buf, format="PNG")
+                return self._cache_put(key, buf.getvalue())
             except Exception:
                 return None
 

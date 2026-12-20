@@ -34,6 +34,8 @@ STATIC_FILES = {
     "map.js": ("map.js", "application/javascript; charset=utf-8"),
     "study.js": ("study.js", "application/javascript; charset=utf-8"),
     "sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
+    "looks.js": ("looks.js", "application/javascript; charset=utf-8"),
+    "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
@@ -51,9 +53,11 @@ from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.items_store import ItemStore  # noqa: E402
 from core.jobs import JobManager, JobRecord  # noqa: E402
+from core.looks_store import LooksStore  # noqa: E402
 from core.map_store import MapStore  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
+from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
@@ -90,6 +94,8 @@ class ForgeApp:
         self.maps = MapStore(self.cfg)
         self.sprites = SpriteProvider(repo, pair, base)
         self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
+        self.looks = LooksStore(self.cfg, self.monsters, self.npcs, self.sprites, self.lists)
+        self.ops = OpsStore(self.cfg)
         self.study = StudyStore(
             self.cfg,
             maps=self.maps,
@@ -188,7 +194,7 @@ class ForgeApp:
         gst = forge_checks.git_status(repo)
         return {
             "app": "Cinders Forge",
-            "phase": 6,
+            "phase": 7,
             "config": self.cfg.to_public_dict(),
             "sprites": self.sprites.status(),
             "pair_name": self.lists["pair_name"],
@@ -208,6 +214,10 @@ class ForgeApp:
                 "map_styles": len(self.maps.known_styles),
                 "study_domains": 7,
                 "sprite_catalog": len(self.sprite_studio.known_sprites),
+                "looks": len(self.looks.entries),
+                "credits": sum(len(s["entries"]) for s in self.ops.credits_sections),
+                "client_modules": len(self.ops.client_modules),
+                "configs": len(self.ops.known_configs),
                 "effects": len(self.lists["magic_effects"]),
                 "shoot_effects": len(self.lists["shoot_effects"]),
             },
@@ -503,11 +513,53 @@ def _make_handler(app: ForgeApp):
                     look = int(q("look", "0") or "0")
                     direction = q("dir", "s")
                     phase = int(q("phase", "0") or "0")
-                    png = app.sprites.render_outfit_png(look, direction=direction, phase=phase)
+                    head = int(q("head", "-1") or "-1")
+                    body = int(q("body", "-1") or "-1")
+                    legs = int(q("legs", "-1") or "-1")
+                    feet = int(q("feet", "-1") or "-1")
+                    addons = int(q("addons", "0") or "0")
+                    show_mask = q("mask", "0") in ("1", "true", "yes")
+                    png = app.sprites.render_outfit_png(
+                        look,
+                        direction=direction,
+                        phase=phase,
+                        head=head,
+                        body=body,
+                        legs=legs,
+                        feet=feet,
+                        addons=addons,
+                        show_mask=show_mask,
+                    )
                     if png is None:
                         self._send_empty(HTTPStatus.NO_CONTENT)
                         return
                     self._send_bytes(png, "image/png", 200)
+                    return
+                if path == "/api/looks/overview":
+                    self._send_json(app.looks.overview())
+                    return
+                if path == "/api/looks/list":
+                    self._send_json(app.looks.list_looks(
+                        kind=q("kind", "all"),
+                        query=q("q", ""),
+                        only_used=q("only_used", "0") in ("1", "true"),
+                        only_idle=q("only_idle", "0") in ("1", "true"),
+                        page=int(q("page", "1") or "1"),
+                        page_size=int(q("page_size", "48") or "48"),
+                    ))
+                    return
+                if path == "/api/looks/detail":
+                    lid = int(q("id", "0") or "0")
+                    self._send_json(app.looks.detail(lid, kind=q("kind", "outfit")))
+                    return
+                if path == "/api/credits/overview":
+                    self._send_json(app.ops.credits_overview())
+                    return
+                if path == "/api/ops/overview":
+                    self._send_json(app.ops.overview(config_query=q("config_q", "")))
+                    return
+                if path == "/api/ops/config-detail":
+                    self._send_json(app.ops.config_detail(q("name", "")))
                     return
                 if path == "/api/sprite/item":
                     iid = int(q("id", "0") or "0")
@@ -923,6 +975,19 @@ def _make_handler(app: ForgeApp):
                         app.record_undo("sprite_catalog", res.pop("undo_entry"))
                         res["undo_count"] = app.undo_count()
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/credits/run":
+                    job_key = str(body.get("job_key") or "credits_check")
+                    if job_key not in ("credits_check", "gen_credits_check", "gen_credits_run"):
+                        self._send_json({"error": f"Job inválido para créditos: {job_key!r}"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    job = app.ops.start_job(app.jobs, job_key)
+                    self._send_json(job, HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/ops/run":
+                    job_key = str(body.get("job_key") or "")
+                    job = app.ops.start_job(app.jobs, job_key)
+                    self._send_json(job, HTTPStatus.ACCEPTED)
                     return
                 if path == "/api/undo":
                     res = app.undo_last()

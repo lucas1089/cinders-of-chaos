@@ -281,6 +281,42 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
             "cwd": str(repo),
             "group": "sprites",
         },
+        # Phase 7: Credits & client/site checks
+        {
+            "key": "check_credits",
+            "label": "check_credits.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_credits.py")],
+            "cwd": str(repo),
+            "group": "credits",
+        },
+        {
+            "key": "gen_credits_check",
+            "label": "gen_credits.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "client" / "tools" / "gen_credits.py"), "--check"],
+            "cwd": str(repo),
+            "group": "credits",
+        },
+        {
+            "key": "check_modules",
+            "label": "check_modules.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_modules.py")],
+            "cwd": str(repo),
+            "group": "client_site",
+        },
+        {
+            "key": "check_topbar_widgets",
+            "label": "check_topbar_widgets.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_topbar_widgets.py")],
+            "cwd": str(repo),
+            "group": "client_site",
+        },
+        {
+            "key": "check_window_close",
+            "label": "check_window_close.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_window_close.py")],
+            "cwd": str(repo),
+            "group": "client_site",
+        },
     ]
     if target == "items":
         specs = [s for s in specs if s.get("group") == "items" or s["key"] in ("check_content", "check_names")]
@@ -300,6 +336,10 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
         specs = [s for s in specs if s.get("group") == "sprites" or s["key"] == "check_names"]
     elif target == "study":
         specs = [s for s in specs if s["key"] in ("check_names", "check_pt_terms", "area_style_learn_test")]
+    elif target == "credits":
+        specs = [s for s in specs if s.get("group") == "credits" or s["key"] == "check_names"]
+    elif target == "client_site":
+        specs = [s for s in specs if s.get("group") == "client_site" or s["key"] == "check_locales"]
     elif target and target != "all":
         specs = [s for s in specs if s["key"] == target]
     return specs
@@ -327,6 +367,10 @@ def start_checks_job(jobs: JobManager, cfg: ForgeConfig, target: str = "all") ->
         label = "Checagens de sprites e gate oficial"
     elif target == "study":
         label = "Checagens da Central de Estudo"
+    elif target == "credits":
+        label = "Checagens de créditos e fontes"
+    elif target == "client_site":
+        label = "Checagens de módulos e interface do cliente"
     elif target != "all":
         label = f"Checagens ({target})"
     else:
