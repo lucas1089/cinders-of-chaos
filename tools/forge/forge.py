@@ -27,6 +27,10 @@ STATIC_FILES = {
     "spells.js": ("spells.js", "application/javascript; charset=utf-8"),
     "vocations.js": ("vocations.js", "application/javascript; charset=utf-8"),
     "calc.js": ("calc.js", "application/javascript; charset=utf-8"),
+    "npcs.js": ("npcs.js", "application/javascript; charset=utf-8"),
+    "quests.js": ("quests.js", "application/javascript; charset=utf-8"),
+    "texts.js": ("texts.js", "application/javascript; charset=utf-8"),
+    "ids.js": ("ids.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
@@ -40,13 +44,17 @@ from core.config import (  # noqa: E402
     save_config,
     validate_config_update,
 )
+from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.items_store import ItemStore  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
+from core.npcs_store import NpcStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
+from core.texts_store import TextsStore  # noqa: E402
 from core.vocations_store import VocationsStore  # noqa: E402
 
 
@@ -69,6 +77,10 @@ class ForgeApp:
         self.item_store = ItemStore(self.cfg, self.items, self.monsters)
         self.spell_store = SpellStore(self.cfg, self.monsters)
         self.vocations = VocationsStore(self.cfg, self.monsters)
+        self.npcs = NpcStore(self.cfg, self.items)
+        self.quests = QuestsStore(self.cfg)
+        self.texts = TextsStore(self.cfg)
+        self.ids = IdsStore(self.cfg)
         self.sprites = SpriteProvider(repo, pair)
 
     def undo_count(self) -> int:
@@ -99,6 +111,22 @@ class ForgeApp:
                 res = self.spell_store.restore_undo_entry(payload)
                 res["undo_count"] = self.undo_count()
                 return res
+            if kind == "npc":
+                if self.npcs.undo_stack:
+                    self.npcs.undo_stack.pop()
+                res = self.npcs.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "text":
+                if self.texts.undo_stack:
+                    self.texts.undo_stack.pop()
+                res = self.texts.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "scaffold":
+                res = self.ids.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
         if self.monsters.undo_stack:
             res = self.monsters.undo_last()
             res["undo_count"] = self.undo_count()
@@ -113,6 +141,16 @@ class ForgeApp:
             res = self.spell_store.restore_undo_entry(entry)
             res["undo_count"] = self.undo_count()
             return res
+        if self.npcs.undo_stack:
+            entry = self.npcs.undo_stack.pop()
+            res = self.npcs.restore_undo_entry(entry)
+            res["undo_count"] = self.undo_count()
+            return res
+        if self.texts.undo_stack:
+            entry = self.texts.undo_stack.pop()
+            res = self.texts.restore_undo_entry(entry)
+            res["undo_count"] = self.undo_count()
+            return res
         return {"ok": False, "error": "Nada para desfazer."}
 
     def status_dict(self) -> Dict[str, Any]:
@@ -121,7 +159,7 @@ class ForgeApp:
         gst = forge_checks.git_status(repo)
         return {
             "app": "Cinders Forge",
-            "phase": 3,
+            "phase": 4,
             "config": self.cfg.to_public_dict(),
             "sprites": self.sprites.status(),
             "pair_name": self.lists["pair_name"],
@@ -134,6 +172,9 @@ class ForgeApp:
                 "spells": len(self.lists["spells"]),
                 "spells_xml": len(self.spell_store.player_spells),
                 "vocations": len(self.vocations.vocations),
+                "npcs": len(self.npcs.npcs),
+                "quests": len(self.quests.items),
+                "storages": len(self.ids.storages),
                 "effects": len(self.lists["magic_effects"]),
                 "shoot_effects": len(self.lists["shoot_effects"]),
             },
@@ -303,6 +344,52 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/vocations/systems":
                     self._send_json(app.vocations.systems_overview())
+                    return
+                if path == "/api/npcs/list":
+                    self._send_json(app.npcs.list_npcs(
+                        query=q("q", ""),
+                        filter_key=q("filter", "all"),
+                        sort_key=q("sort", "name"),
+                    ))
+                    return
+                if path == "/api/npcs/detail":
+                    nid = q("id", "")
+                    if not nid:
+                        self._send_json({"error": "Missing npc id"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    self._send_json(app.npcs.detail(nid))
+                    return
+                if path == "/api/quests/overview":
+                    self._send_json(app.quests.overview())
+                    return
+                if path == "/api/quests/list":
+                    self._send_json(app.quests.list_quests(group=q("group", "all"), query=q("q", "")))
+                    return
+                if path == "/api/quests/detail":
+                    grp = q("group", "")
+                    key = q("key", "")
+                    if not grp or not key:
+                        self._send_json({"error": "Missing group or key"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    self._send_json(app.quests.detail(grp, key))
+                    return
+                if path == "/api/texts/list":
+                    src = q("source", "server")
+                    if src not in ("server", "client"):
+                        src = "server"
+                    self._send_json(app.texts.list_texts(
+                        source=src,
+                        query=q("q", ""),
+                        filter_key=q("filter", "all"),
+                        page=int(q("page", "1") or "1"),
+                        page_size=int(q("page_size", "50") or "50"),
+                    ))
+                    return
+                if path == "/api/ids/overview":
+                    self._send_json(app.ids.overview())
+                    return
+                if path == "/api/ids/calendar":
+                    self._send_json(app.ids.calendar_overview())
                     return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")
@@ -480,6 +567,69 @@ def _make_handler(app: ForgeApp):
                         pack_size=int(body.get("pack_size") or 5),
                     )
                     self._send_json(res)
+                    return
+                if path == "/api/npcs/validate":
+                    self._send_json(app.npcs.validate_entry(body.get("entry") or {}))
+                    return
+                if path == "/api/npcs/diff":
+                    nid = str(body.get("id") or "")
+                    raw_xml = body.get("raw_xml")
+                    entry = body.get("entry")
+                    self._send_json(app.npcs.preview_diff(nid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None))
+                    return
+                if path == "/api/npcs/save":
+                    nid = str(body.get("id") or "")
+                    raw_xml = body.get("raw_xml")
+                    entry = body.get("entry")
+                    res = app.npcs.save_npc(nid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None)
+                    if res.get("ok") and res.get("changed") and res.get("undo_entry"):
+                        app.record_undo("npc", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    else:
+                        res.pop("undo_entry", None)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/texts/diff":
+                    src = str(body.get("source") or "server")
+                    if src not in ("server", "client"):
+                        src = "server"
+                    self._send_json(app.texts.preview_diff(
+                        source=src,
+                        key=str(body.get("key") or ""),
+                        pt_value=str(body.get("pt") if body.get("pt") is not None else ""),
+                        is_new=bool(body.get("is_new", False)),
+                    ))
+                    return
+                if path == "/api/texts/save":
+                    src = str(body.get("source") or "server")
+                    if src not in ("server", "client"):
+                        src = "server"
+                    res = app.texts.save_text(
+                        source=src,
+                        key=str(body.get("key") or ""),
+                        pt_value=str(body.get("pt") if body.get("pt") is not None else ""),
+                        is_new=bool(body.get("is_new", False)),
+                    )
+                    if res.get("ok") and res.get("changed") and res.get("undo_entry"):
+                        app.record_undo("text", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    else:
+                        res.pop("undo_entry", None)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/ids/scaffold":
+                    res = app.ids.scaffold_revscript(
+                        slug=str(body.get("slug") or ""),
+                        storage_size=int(body.get("storage_size") or 10),
+                        need_opcode=bool(body.get("need_opcode", False)),
+                        dry_run=bool(body.get("dry_run", True)),
+                    )
+                    if res.get("ok") and not res.get("dry_run") and res.get("undo_entry"):
+                        app.record_undo("scaffold", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    else:
+                        res.pop("undo_entry", None)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
                     return
                 if path == "/api/undo":
                     res = app.undo_last()

@@ -351,6 +351,148 @@
         </div>
       </section>
 
+      <!-- NPCs 3-Column Workspace (Phase 4) -->
+      <section id="view-npcs" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="npc-search" class="input" type="search" placeholder="🔎 buscar NPC ou script..." autocomplete="off">
+            <div id="npc-filter-chips" class="chip-row"></div>
+            <div class="list-meta">
+              <span id="npc-list-count" class="muted mono">0</span>
+            </div>
+          </div>
+          <div id="npc-list" class="monster-list" role="listbox" aria-label="Lista de NPCs"></div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div id="npc-editor-empty" class="empty-state"><p>Selecione um NPC à esquerda.</p></div>
+          <div id="npc-editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="npc-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="npc-file" class="muted mono file-chip"></span>
+                  <span id="npc-loop-badge" class="badge hidden"></span>
+                </div>
+              </div>
+              <div class="editor-head-actions">
+                <span id="npc-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-npc-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
+              </div>
+            </div>
+            <div id="npc-subtabs" class="subtabs" role="tablist"></div>
+            <div id="npc-editor-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <h2 class="card-title">Saudação no jogo</h2>
+            <div id="npc-greet-preview" class="ingame-box"></div>
+          </div>
+          <div class="preview-card">
+            <h2 class="card-title">Look e Spawns</h2>
+            <div id="npc-look-summary" class="muted mono" style="font-size:12px"></div>
+            <div id="npc-spawn-list" class="used-list" style="margin-top:6px"></div>
+          </div>
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title">Checar e gravar</h2>
+              <button id="btn-npc-run-ci" class="btn btn-secondary btn-xs" type="button">Rodar CI de NPCs</button>
+            </div>
+            <div id="npc-validation-list" class="val-list"></div>
+            <div id="npc-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Quests 3-Column Workspace (Phase 4) -->
+      <section id="view-quests" class="view-monsters hidden">
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="quest-search" class="input" type="search" placeholder="🔎 buscar missão, facção, storage..." autocomplete="off">
+            <div id="quest-filter-chips" class="chip-row"></div>
+            <div class="list-meta">
+              <span id="quest-list-count" class="muted mono">0</span>
+            </div>
+          </div>
+          <div id="quest-list" class="monster-list" role="listbox" aria-label="Lista de missões"></div>
+        </aside>
+
+        <section class="panel col-editor">
+          <div id="quest-editor-empty" class="empty-state"><p>Selecione uma missão à esquerda.</p></div>
+          <div id="quest-editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="qst-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="qst-group-badge" class="badge"></span>
+                  <span id="qst-storage" class="muted mono file-chip"></span>
+                </div>
+              </div>
+            </div>
+            <div id="qst-warning" class="banner banner-info hidden"></div>
+            <div id="qst-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <h2 class="card-title">Arquivo fonte</h2>
+            <div id="qst-file" class="muted mono" style="font-size:12px"></div>
+          </div>
+          <div class="preview-card">
+            <h2 class="card-title">Recompensas / metadados</h2>
+            <pre id="qst-rewards" class="lua-excerpt" style="max-height:220px;overflow:auto"></pre>
+          </div>
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title">Checagens</h2>
+              <button id="btn-qst-run-ci" class="btn btn-secondary btn-xs" type="button">check_quest_npcs</button>
+            </div>
+            <div id="qst-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Texts EN/PT-BR Workspace (Phase 4) -->
+      <section id="view-texts" class="view-single view-wide hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1>Textos EN / PT-BR</h1>
+              <p class="muted">Pares do servidor (<code>i18n_strings.lua</code>) e cliente (<code>pt_br.lua</code>) com checagem de placeholders <code>%</code>.</p>
+            </div>
+            <div class="wide-head-actions" style="display:flex;gap:8px">
+              <button id="btn-txt-new" class="btn btn-secondary btn-sm" type="button">+ Novo texto</button>
+              <button id="btn-txt-run-ci" class="btn btn-secondary btn-sm" type="button">Rodar check_pt_terms + locales</button>
+            </div>
+          </div>
+          <div id="txt-toolbar" class="panel" style="padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"></div>
+          <div id="txt-table-wrap" class="matrix-wrap"></div>
+          <div id="txt-pager" style="display:flex;justify-content:space-between;align-items:center"></div>
+          <div id="txt-ci-results" class="ci-results"></div>
+        </div>
+      </section>
+
+      <!-- IDs, Revscript Scaffold & Calendar Workspace (Phase 4) -->
+      <section id="view-ids" class="view-single view-wide hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <div>
+              <h1>Storages, Opcodes, Action IDs e Eventos</h1>
+              <p class="muted">Blocos reservados (7100000–7127999), colisões, próximo livre, gerador de revscript e agenda em Horário de Brasília.</p>
+            </div>
+            <div class="wide-head-actions">
+              <button id="btn-ids-run-ci" class="btn btn-secondary btn-sm" type="button">Rodar check calendário</button>
+            </div>
+          </div>
+          <div id="ids-subtabs" class="subtabs" role="tablist"></div>
+          <div id="ids-body" class="wide-body"></div>
+          <div id="ids-ci-results" class="ci-results"></div>
+        </div>
+      </section>
+
       <!-- Settings View -->
       <section id="view-settings" class="view-single hidden">
         <div class="single-card">
@@ -658,6 +800,30 @@
         <button id="btn-scr-confirm" class="btn btn-primary" type="button">Criar magia</button>
       </div>
     </div>
+    <!-- New Translation Entry Modal (Phase 4) -->
+    <div id="modal-text-new" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tcr-title">
+      <div class="modal-head">
+        <h2 id="tcr-title">Novo texto EN / PT-BR</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <label class="field"><span>Arquivo alvo</span>
+            <select id="tcr-src" class="select">
+              <option value="server">Servidor (i18n_strings.lua)</option>
+              <option value="client">Cliente (pt_br.lua)</option>
+            </select>
+          </label>
+          <label class="field"><span>Chave em Inglês (EN)</span><input id="tcr-en" class="input mono" type="text" placeholder="Example text %d"></label>
+          <label class="field"><span>Tradução (PT-BR)</span><input id="tcr-pt" class="input" type="text" placeholder="Texto de exemplo %d"></label>
+          <div id="tcr-error" class="field-error hidden"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-tcr-preview" class="btn btn-primary" type="button">Ver diff e gravar</button>
+      </div>
+    </div>
   </div>
 
   <script src="/static/forge.js"></script>
@@ -665,5 +831,9 @@
   <script src="/static/spells.js"></script>
   <script src="/static/vocations.js"></script>
   <script src="/static/calc.js"></script>
+  <script src="/static/npcs.js"></script>
+  <script src="/static/quests.js"></script>
+  <script src="/static/texts.js"></script>
+  <script src="/static/ids.js"></script>
 </body>
 </html>

@@ -571,6 +571,10 @@ kbd { background: var(--inset); border: 1px solid var(--border-hi); border-radiu
 /* Phase 3: Spells, Vocations & Calculator */
 .spell-filter-row { grid-template-columns: minmax(0, 1fr) 82px; }
 #cc-lvl-range { accent-color: var(--accent); }
+.mr-main { min-width: 0; flex: 1; overflow: hidden; }
+.mr-name, .mr-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-right { flex-shrink: 0; margin-left: 8px; }
+#qst-file { word-break: break-all; }
 .spell-stage-wrap {
   background: #100d0b;
   border: 1px solid var(--border-hi);

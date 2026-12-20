@@ -208,6 +208,35 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
             "cwd": str(repo),
             "group": "systems",
         },
+        # Phase 4: NPCs, quests, texts, IDs & calendar
+        {
+            "key": "check_quest_npcs",
+            "label": "check_quest_npcs.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_quest_npcs.py")],
+            "cwd": str(repo),
+            "group": "npcs",
+        },
+        {
+            "key": "check_pt_terms",
+            "label": "check_pt_terms.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_pt_terms.py")],
+            "cwd": str(repo),
+            "group": "texts",
+        },
+        {
+            "key": "check_locales",
+            "label": "check_locales.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_locales.py")],
+            "cwd": str(repo),
+            "group": "texts",
+        },
+        {
+            "key": "gen_calendar_data",
+            "label": "gen_calendar_data.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "website" / "tools" / "gen_calendar_data.py"), "--check"],
+            "cwd": str(repo),
+            "group": "ids",
+        },
     ]
     if target == "items":
         specs = [s for s in specs if s.get("group") == "items" or s["key"] in ("check_content", "check_names")]
@@ -215,6 +244,12 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
         specs = [s for s in specs if s.get("group") == "spells"]
     elif target == "vocations":
         specs = [s for s in specs if s["key"] in ("class_dps_model", "survival_model", "pvp_model") or s.get("group") == "systems"]
+    elif target == "npcs":
+        specs = [s for s in specs if s["key"] in ("check_quest_npcs", "check_npc_prices", "check_content")]
+    elif target == "texts":
+        specs = [s for s in specs if s.get("group") == "texts"]
+    elif target == "ids":
+        specs = [s for s in specs if s["key"] in ("gen_calendar_data", "check_names")]
     elif target and target != "all":
         specs = [s for s in specs if s["key"] == target]
     return specs
@@ -230,6 +265,12 @@ def start_checks_job(jobs: JobManager, cfg: ForgeConfig, target: str = "all") ->
         label = "Checagens de magias e equilíbrio"
     elif target == "vocations":
         label = "Modelos de vocações e sistemas"
+    elif target == "npcs":
+        label = "Checagens de NPCs e missões"
+    elif target == "texts":
+        label = "Checagens de textos e traduções"
+    elif target == "ids":
+        label = "Checagens de calendário e nomes"
     elif target != "all":
         label = f"Checagens ({target})"
     else:
