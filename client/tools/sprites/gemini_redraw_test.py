@@ -316,7 +316,28 @@ def test_square():
         ok('not square' in str(e), 'a non-square answer is refused')
 
 
-for f in (test_block, test_cut_round_trip, test_key_and_fringe, test_palette, test_art_pass, test_tight_reference, test_request,
+def test_directions():
+    tmp = tempfile.mkdtemp()
+    try:
+        specs = []
+        for i in range(12):
+            path = os.path.join(tmp, 'f%02d.png' % i)
+            G.save(figure(i, canvas=64, x=26, y=22, w=12, h=36), path)
+            specs.append(path)
+        lay = G.write_ref(os.path.join(tmp, 'r.png'), specs, tight=True, per_dir=3, repo=tmp)
+        ok(lay['dirs'] == [d for d in G.DIRS for _ in range(3)], 'per_dir: runs of 3 a direction, not a row each')
+        lay = G.write_ref(os.path.join(tmp, 'r.png'), specs, tight=True, one_dir='east', repo=tmp)
+        ok(lay['dirs'] == ['east'] * 12, 'one_dir: a sheet of one direction')
+        try:
+            G.write_ref(os.path.join(tmp, 'r.png'), specs, one_dir='up', repo=tmp)
+            ok(False, 'an unknown direction is refused')
+        except ValueError:
+            ok(True, 'an unknown direction is refused')
+    finally:
+        shutil.rmtree(tmp)
+
+
+for f in (test_block, test_directions, test_cut_round_trip, test_key_and_fringe, test_palette, test_art_pass, test_tight_reference, test_request,
           test_report, test_provenance, test_square):
     f()
 print('gemini_redraw_test: OK (%d checks)' % N[0])

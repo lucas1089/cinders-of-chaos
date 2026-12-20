@@ -3,7 +3,7 @@
 model's answer back to our frames and the art pass by code. One tool for every redraw, so a new monster or NPC is not cut by a
 script of its own.
 
-    python3 -I gemini_redraw.py ref OUT.png FRAME... [--grid 4] [--cell 160] [--tight [--margin 2]]   # FRAME: PNG or PNG@x,y,w,h
+    python3 -I gemini_redraw.py ref OUT.png FRAME... [--grid 4] [--cell 160] [--tight [--margin 2]] [--per-dir N | --dir D]   # FRAME: PNG or PNG@x,y,w,h
     python3 -I gemini_redraw.py send REF.png PROMPT.txt OUT.png [--model M] [--log CSV]   # key from GEMINI_API_KEY, never an argument
     python3 -I gemini_redraw.py cut MODEL.png OUT_DIR [--layout REF.json] [--block B] [--colours 40]
     python3 -I gemini_redraw.py check DIR [--kind outfit_3] [--accent LO-HI] [--accent-px 6]
@@ -355,10 +355,17 @@ def send_ref(ref_path, prompt, model=MODEL, log=LOG, repo=REPO, opener=None):
     return out
 
 
-def write_ref(out, specs, grid=GRID, cell=CELL, tight=False, margin=2, repo=REPO):
-    """OUT.png (the sheet as sent) and OUT.json (the layout, the sources, the sent size and sha256); returns the layout"""
+def write_ref(out, specs, grid=GRID, cell=CELL, tight=False, margin=2, repo=REPO, per_dir=None, one_dir=None):
+    """OUT.png (the sheet as sent) and OUT.json (the layout, the sources, the sent size and sha256); returns the layout.
+    per_dir N: the frames come in runs of N a direction (north, east, south, west), not a grid row each; one_dir D: every
+    frame faces D (a sheet of one direction: its frames and a row of style anchors)"""
     frames = [load_frame(s) for s in specs]
-    lay = layout(frames, grid, cell, tight, margin)
+    dirs = [DIRS[i // per_dir % 4] for i in range(len(frames))] if per_dir else None
+    if one_dir:
+        if one_dir not in DIRS:
+            raise ValueError('--dir is one of %s' % ', '.join(DIRS))
+        dirs = [one_dir] * len(frames)
+    lay = layout(frames, grid, cell, tight, margin, dirs)
     big = upscale(ref_sheet(frames, lay))
     Image.fromarray(big).save(out)
     lay.update(sources=sources(specs, repo), sent=int(big.shape[0]), sent_sha256=sha256_file(out))
@@ -669,6 +676,8 @@ def main(argv=None):
     p.add_argument('--cell', type=int, default=CELL)
     p.add_argument('--tight', action='store_true')
     p.add_argument('--margin', type=int, default=2)
+    p.add_argument('--per-dir', type=int, default=None, help='frames a direction, in runs (default: a grid row each)')
+    p.add_argument('--dir', default=None, help='every frame faces this direction')
     p = sub.add_parser('send')
     p.add_argument('ref')
     p.add_argument('prompt')
@@ -689,7 +698,7 @@ def main(argv=None):
     p.add_argument('--accent-rows', default='0-1')
     a = ap.parse_args(argv)
     if a.cmd == 'ref':
-        lay = write_ref(a.out, a.frames, a.grid, a.cell, a.tight, a.margin)
+        lay = write_ref(a.out, a.frames, a.grid, a.cell, a.tight, a.margin, per_dir=a.per_dir, one_dir=a.dir)
         print('ref %s: %d frames, cell %d px, sheet %d px, sent at %d px' % (a.out, len(a.frames), lay['cell'],
                                                                          lay['grid'] * lay['cell'], lay['sent']))
         bad = provenance_problems(a.out)
