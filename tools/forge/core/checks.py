@@ -1,0 +1,223 @@
+"""Subprocess wrappers for repository CI checks and safe git commit."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .config import ForgeConfig
+from .jobs import JobManager, JobRecord
+
+
+def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, Any]]:
+    repo = cfg.resolved_repo_dir()
+    base = cfg.resolved_base_dir()
+    specs: List[Dict[str, Any]] = [
+        {
+            "key": "tune_monsters",
+            "label": "tune_monsters.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "tune_monsters.py"), "--check"],
+            "cwd": str(repo),
+        },
+        {
+            "key": "check_content",
+            "label": "check_content.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_content.py")]
+            + (["--base", str(base)] if base is not None else []),
+            "cwd": str(repo),
+        },
+        {
+            "key": "onehit_model",
+            "label": "onehit_model.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "onehit_model.py"), "--check"],
+            "cwd": str(repo),
+        },
+        {
+            "key": "audit_monster_loot",
+            "label": "audit_monster_loot.py",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "audit_monster_loot.py"), str(base)]
+            if base is not None
+            else None,
+            "skip_reason": "base_dir not configured in forge.json",
+            "cwd": str(repo),
+        },
+        {
+            "key": "check_names",
+            "label": "check_names.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_names.py")],
+            "cwd": str(repo),
+        },
+    ]
+    if target and target != "all":
+        specs = [s for s in specs if s["key"] == target]
+    return specs
+
+
+def start_checks_job(jobs: JobManager, cfg: ForgeConfig, target: str = "all") -> Dict[str, Any]:
+    specs = build_check_specs(cfg, target=target)
+    if not specs:
+        raise ValueError(f"Unknown check target: {target!r}")
+    label = f"Checagens ({target})" if target != "all" else "Checagens de monstros e conteúdo"
+
+    def _run(rec: JobRecord) -> None:
+        total = len(specs)
+        any_fail = False
+        lines: List[str] = []
+        for idx, spec in enumerate(specs, 1):
+            if rec.cancel_requested:
+                rec.status = "canceled"
+                return
+            cmd = spec["cmd"]
+            if cmd is None:
+                step = {
+                    "key": spec["key"],
+                    "label": spec["label"],
+                    "command": "",
+                    "status": "skipped",
+                    "exit_code": None,
+                    "output": spec.get("skip_reason", "skipped"),
+                }
+            else:
+                rc, out = jobs.run_command(rec, cmd, cwd=spec["cwd"])
+                status = "canceled" if rec.cancel_requested else ("passed" if rc == 0 else "failed")
+                if status == "failed":
+                    any_fail = True
+                step = {
+                    "key": spec["key"],
+                    "label": spec["label"],
+                    "command": " ".join(cmd),
+                    "status": status,
+                    "exit_code": rc,
+                    "output": out[-8000:] if len(out) > 8000 else out,
+                }
+            rec.steps.append(step)
+            rec.progress = int(idx * 100 / total)
+            lines.append(f"[{step['status'].upper()}] {step['label']}")
+            if step["output"]:
+                lines.append(step["output"][:1200])
+            rec.output = "\n".join(lines)
+        if rec.cancel_requested:
+            rec.status = "canceled"
+        elif any_fail:
+            rec.status = "failed"
+        else:
+            rec.status = "passed"
+
+    return jobs.start(kind="checks", label=label, runner=_run, assignee="forge-ci")
+
+
+def git_status(repo_dir: Path) -> Dict[str, Any]:
+    res = subprocess.run(
+        ["git", "status", "--porcelain=v1"],
+        cwd=str(repo_dir),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if res.returncode != 0:
+        return {"ok": False, "dirty": False, "files": [], "error": res.stderr.strip() or res.stdout.strip()}
+    files: List[Dict[str, str]] = []
+    for line in res.stdout.splitlines():
+        if len(line) < 4:
+            continue
+        code = line[:2].strip()
+        path = line[3:].strip()
+        files.append({"status": code, "path": path})
+    br = subprocess.run(
+        ["git", "branch", "--show-current"],
+        cwd=str(repo_dir),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return {
+        "ok": True,
+        "branch": br.stdout.strip(),
+        "dirty": bool(files),
+        "files": files,
+    }
+
+
+def git_commit_with_checks(
+    cfg: ForgeConfig,
+    message: str,
+    files: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    msg = (message or "").strip()
+    if not msg:
+        return {"ok": False, "error": "Commit message is required.", "checks": []}
+    repo = cfg.resolved_repo_dir()
+    st = git_status(repo)
+    if not st.get("ok"):
+        return {"ok": False, "error": st.get("error", "git status failed"), "checks": []}
+    available = {f["path"] for f in st["files"]}
+    target_files = list(files) if files else sorted(available)
+    target_files = [f for f in target_files if f in available]
+    if not target_files:
+        return {"ok": False, "error": "No modified files selected to commit.", "checks": []}
+
+    checks_out: List[Dict[str, Any]] = []
+    for spec in build_check_specs(cfg, target="all"):
+        if spec["key"] not in ("tune_monsters", "check_content"):
+            continue
+        res = subprocess.run(
+            spec["cmd"],
+            cwd=spec["cwd"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=240,
+        )
+        checks_out.append({
+            "key": spec["key"],
+            "label": spec["label"],
+            "status": "passed" if res.returncode == 0 else "failed",
+            "exit_code": res.returncode,
+            "output": ((res.stdout or "") + (res.stderr or "")).strip()[-6000:],
+        })
+        if res.returncode != 0:
+            return {
+                "ok": False,
+                "error": f"Check failed: {spec['label']}",
+                "checks": checks_out,
+            }
+
+    add = subprocess.run(
+        ["git", "add", "--"] + target_files,
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if add.returncode != 0:
+        return {"ok": False, "error": add.stderr.strip() or add.stdout.strip(), "checks": checks_out}
+    commit = subprocess.run(
+        ["git", "commit", "-m", msg],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if commit.returncode != 0:
+        return {"ok": False, "error": commit.stderr.strip() or commit.stdout.strip(), "checks": checks_out}
+    rev = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return {
+        "ok": True,
+        "commit": rev.stdout.strip(),
+        "files": target_files,
+        "output": commit.stdout.strip(),
+        "checks": checks_out,
+    }

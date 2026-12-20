@@ -1,0 +1,1494 @@
+(() => {
+  'use strict';
+
+  const TABS = [
+    { id: 'monsters', pt: 'Monstros', en: 'Monsters', phase: 1, ready: true },
+    { id: 'items', pt: 'Itens', en: 'Items', phase: 2, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
+    { id: 'spells', pt: 'Magias', en: 'Spells', phase: 3, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
+    { id: 'vocations', pt: 'Vocações', en: 'Vocations', phase: 3, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
+    { id: 'npcs', pt: 'NPCs', en: 'NPCs', phase: 4, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
+    { id: 'quests', pt: 'Missões', en: 'Quests', phase: 4, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
+    { id: 'map', pt: 'Mapa', en: 'Map', phase: 5, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
+    { id: 'sprites', pt: 'Sprites', en: 'Sprites', phase: 6, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
+    { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
+    { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
+    { id: 'calc', pt: 'Calculadora', en: 'Calculator', phase: 3, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
+    { id: 'texts', pt: 'Textos', en: 'Texts', phase: 4, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
+    { id: 'ids', pt: 'Ids', en: 'IDs', phase: 4, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
+    { id: 'credits', pt: 'Créditos', en: 'Credits', phase: 7, descPt: 'Leitura e validação de docs/CREDITS.md com gen_credits.py.' },
+    { id: 'settings', pt: 'Ajustes', en: 'Settings', phase: 1, ready: true },
+    { id: 'help', pt: '?', en: '?', phase: 1, ready: true },
+  ];
+
+  const I18N = {
+    'pt-BR': {
+      search_cmd: 'Buscar', undo: 'Desfazer', check: 'Checar', commit: 'Commit', save: 'Gravar ✓',
+      new_monster: '+ Novo', duplicate: 'Duplicar', select_monster: 'Selecione um monstro na lista à esquerda.',
+      copy: 'Copiar', unsaved: 'alterado', revert: 'Reverter',
+      readonly_notice: 'Somente leitura. Mudanças em monstros da base ou Lua passam por script de patch ou tune_monsters.py.',
+      in_game: 'Como aparece no jogo', look_preview: 'Prévia da look', neighbors: 'Comparação com vizinhos',
+      check_and_save: 'Checar e gravar', run_ci: 'Rodar CI',
+      settings_title: 'Ajustes locais (forge.json)',
+      settings_desc: 'Caminhos locais e idioma. Nenhum segredo ou chave é salvo neste arquivo.',
+      repo_dir: 'Pasta do repositório', base_dir: 'Pasta data/ da base (opcional, somente leitura)',
+      pair_dir: 'Pasta do par Tibia.dat / Tibia.spr (opcional, somente leitura)',
+      language: 'Idioma', port: 'Porta local', save_settings: 'Salvar ajustes', help_title: 'Ajuda e atalhos',
+      sub_general: 'Geral', sub_attacks: 'Ataques', sub_defense: 'Defesa', sub_loot: 'Loot', sub_looks: 'Looks', sub_script: 'Script',
+      all: 'Todos', boss: 'Boss', hunt: 'Hunt', base: 'Base', lua: 'Lua',
+      saved_all: '● tudo salvo', dirty_one: '● alterações não gravadas',
+      no_pair: 'sem par (silhueta)', pair_ok: 'par carregado',
+      no_errors: 'Nenhum erro nas regras locais.',
+    },
+    en: {
+      search_cmd: 'Search', undo: 'Undo', check: 'Check', commit: 'Commit', save: 'Save ✓',
+      new_monster: '+ New', duplicate: 'Duplicate', select_monster: 'Select a monster from the list on the left.',
+      copy: 'Copy', unsaved: 'modified', revert: 'Revert',
+      readonly_notice: 'Read-only. Changes to base or Lua monsters go through a patch script or tune_monsters.py.',
+      in_game: 'In-game preview', look_preview: 'Look preview', neighbors: 'Neighbor comparison',
+      check_and_save: 'Check & save', run_ci: 'Run CI',
+      settings_title: 'Local settings (forge.json)',
+      settings_desc: 'Local paths and language. No secrets or keys are saved in this file.',
+      repo_dir: 'Repository path', base_dir: 'Base server data/ path (optional, read-only)',
+      pair_dir: 'Tibia.dat / Tibia.spr folder (optional, read-only)',
+      language: 'Language', port: 'Local port', save_settings: 'Save settings', help_title: 'Help & shortcuts',
+      sub_general: 'General', sub_attacks: 'Attacks', sub_defense: 'Defense', sub_loot: 'Loot', sub_looks: 'Looks', sub_script: 'Script',
+      all: 'All', boss: 'Boss', hunt: 'Hunt', base: 'Base', lua: 'Lua',
+      saved_all: '● all saved', dirty_one: '● unsaved changes',
+      no_pair: 'no pair (silhouette)', pair_ok: 'pair loaded',
+      no_errors: 'No local rule errors.',
+    },
+  };
+
+  const state = {
+    lang: 'pt-BR',
+    tab: 'monsters',
+    subtab: 'general',
+    status: null,
+    lists: null,
+    monsters: [],
+    filter: { q: '', source: 'all', level: 'all', race: 'all', sort: 'name' },
+    selectedId: null,
+    detail: null,
+    origModel: null,
+    model: null,
+    dirty: false,
+    validation: { ok: true, errors: [], warnings: [] },
+    previewMode: 'stand',
+    previewZoom: 2,
+    previewPhase: 0,
+    previewTimer: null,
+    paletteTarget: 'head',
+    jobs: [],
+    jobPoll: null,
+    lastDiff: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const t = (k) => (I18N[state.lang] && I18N[state.lang][k]) || I18N['pt-BR'][k] || k;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const fmtNum = (n) => Number(n || 0).toLocaleString(state.lang === 'en' ? 'en-US' : 'pt-BR');
+
+  async function api(url, opts = {}) {
+    const res = await fetch(url, {
+      headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
+      ...opts,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : {};
+    if (!res.ok && !opts.allowError) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  let toastTimer = null;
+  function toast(msg, isErr = false) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.style.borderColor = isErr ? 'var(--err)' : 'var(--accent)';
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = state.lang;
+    $('btn-lang').textContent = state.lang === 'en' ? 'EN' : 'PT-BR';
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    renderTabs();
+    renderSourceChips();
+    renderSubtabs();
+    renderStatusbar();
+  }
+
+  function renderTabs() {
+    const nav = $('primary-tabs');
+    nav.innerHTML = TABS.map((tb) => {
+      const label = state.lang === 'en' ? tb.en : tb.pt;
+      const cls = ['pill-tab', state.tab === tb.id ? 'active' : '', !tb.ready ? 'planned' : ''].filter(Boolean).join(' ');
+      return `<button class="${cls}" type="button" data-tab="${tb.id}">${esc(label)}</button>`;
+    }).join('');
+    nav.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+  }
+
+  function switchTab(id) {
+    state.tab = id;
+    renderTabs();
+    $('view-monsters').classList.toggle('hidden', id !== 'monsters');
+    $('view-settings').classList.toggle('hidden', id !== 'settings');
+    $('view-help').classList.toggle('hidden', id !== 'help');
+    $('view-roadmap').classList.toggle('hidden', id === 'monsters' || id === 'settings' || id === 'help');
+
+    if (id === 'settings') {
+      loadSettingsForm();
+    } else if (id !== 'monsters' && id !== 'help') {
+      const info = TABS.find((x) => x.id === id);
+      $('rm-phase').textContent = `Fase ${info.phase} no plano`;
+      $('rm-title').textContent = state.lang === 'en' ? info.en : info.pt;
+      $('rm-desc').textContent = info.descPt || '';
+    }
+  }
+
+  function renderSourceChips() {
+    const row = $('source-chips');
+    const items = [
+      ['all', t('all')],
+      ['boss', t('boss')],
+      ['hunt', t('hunt')],
+      ['base', t('base')],
+      ['lua', t('lua')],
+    ];
+    row.innerHTML = items.map(([val, label]) =>
+      `<button type="button" class="btn-chip ${state.filter.source === val ? 'active' : ''}" data-src="${val}">${esc(label)}</button>`
+    ).join('');
+    row.querySelectorAll('[data-src]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.filter.source = b.dataset.src;
+        renderSourceChips();
+        renderMonsterList();
+      });
+    });
+  }
+
+  function populateRaceFilter() {
+    const sel = $('filter-race');
+    const races = (state.lists && state.lists.races) || [];
+    sel.innerHTML = `<option value="all">${state.lang === 'en' ? 'Race' : 'Raça'}</option>` +
+      races.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+  }
+
+  function filteredMonsters() {
+    const q = state.filter.q.trim().toLowerCase();
+    const src = state.filter.source;
+    const lv = state.filter.level;
+    const race = state.filter.race;
+    const list = state.monsters.filter((m) => {
+      if (src === 'boss' && !m.is_boss) return false;
+      if (src === 'hunt' && m.category !== 'hunt') return false;
+      if (src === 'base' && m.source !== 'base') return false;
+      if (src === 'lua' && m.source !== 'lua') return false;
+      if (race !== 'all' && m.race.toLowerCase() !== race.toLowerCase()) return false;
+      if (lv !== 'all') {
+        const ml = m.level || 0;
+        if (lv === '1-100' && !(ml >= 1 && ml <= 100)) return false;
+        if (lv === '101-400' && !(ml >= 101 && ml <= 400)) return false;
+        if (lv === '401-800' && !(ml >= 401 && ml <= 800)) return false;
+        if (lv === '801-1500' && !(ml >= 801 && ml <= 1500)) return false;
+        if (lv === '1501+' && !(ml >= 1501)) return false;
+      }
+      if (q) {
+        const hay = `${m.name} ${m.pt_name} ${m.family} ${m.rel_path} ${m.look_type} ${m.element}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const sort = state.filter.sort;
+    list.sort((a, b) => {
+      if (sort === 'level-desc') return (b.level || 0) - (a.level || 0) || a.name.localeCompare(b.name);
+      if (sort === 'level-asc') return (a.level || 0) - (b.level || 0) || a.name.localeCompare(b.name);
+      if (sort === 'hp-desc') return (b.health || 0) - (a.health || 0) || a.name.localeCompare(b.name);
+      if (sort === 'xp-desc') return (b.experience || 0) - (a.experience || 0) || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
+    return list;
+  }
+
+  function renderMonsterList() {
+    const list = filteredMonsters();
+    $('list-count').textContent = `${list.length} / ${state.monsters.length}`;
+    const el = $('monster-list');
+    el.innerHTML = list.slice(0, 600).map((m) => {
+      const tags = [];
+      if (m.is_boss) tags.push('<span class="mr-tag boss">boss</span>');
+      else if (m.source === 'base') tags.push('<span class="mr-tag">base</span>');
+      else if (m.source === 'lua') tags.push('<span class="mr-tag">lua</span>');
+      if (m.locked_count > 0) tags.push(`<span class="mr-tag lock" title="Campos travados">🔒${m.locked_count}</span>`);
+      const active = m.id === state.selectedId ? 'active' : '';
+      return `<button type="button" class="monster-row ${active}" data-mid="${esc(m.id)}" role="option" aria-selected="${active ? 'true' : 'false'}">
+        <div style="min-width:0">
+          <div class="mr-name">${esc(m.name)}${tags.join('')}</div>
+          <div class="mr-sub">${esc(m.family || m.race || m.source)} · ${esc(m.element || '-')}</div>
+        </div>
+        <div class="mr-lv">${m.level ? m.level : '-'}</div>
+      </button>`;
+    }).join('');
+    if (list.length > 600) {
+      el.innerHTML += `<div class="muted" style="padding:8px;font-size:11.5px;text-align:center;">+${list.length - 600} (refine a busca)</div>`;
+    }
+    el.querySelectorAll('[data-mid]').forEach((btn) => {
+      btn.addEventListener('click', () => selectMonster(btn.dataset.mid));
+    });
+  }
+
+  async function selectMonster(id) {
+    if (state.dirty && id !== state.selectedId) {
+      if (!confirm('Existem alterações não gravadas. Descartar e abrir outro monstro?')) return;
+    }
+    const { data } = await api(`/api/monsters/detail?id=${encodeURIComponent(id)}`);
+    state.selectedId = id;
+    state.detail = data;
+    state.origModel = clone(data.model);
+    state.model = clone(data.model);
+    state.validation = data.validation || { ok: true, errors: [], warnings: [] };
+    state.dirty = false;
+    $('editor-empty').classList.add('hidden');
+    $('editor-content').classList.remove('hidden');
+    renderMonsterList();
+    renderEditor();
+    renderPreview();
+    renderValidation();
+    renderStatusbar();
+  }
+
+  function findLock(field) {
+    const locks = (state.detail && state.detail.locked_fields) || [];
+    return locks.find((l) => l.field === field) || locks.find((l) => l.field === field.split('.')[0]);
+  }
+
+  function lockBadge(field) {
+    const lk = findLock(field);
+    if (!lk) return '';
+    return `<button type="button" class="lock-btn" data-lock-field="${esc(field)}" title="${esc(lk.owner_file)}">🔒 tune</button>`;
+  }
+
+  function fieldErrors(field) {
+    return (state.validation.errors || []).filter((e) => e.field === field);
+  }
+
+  function errorHtml(field) {
+    const errs = fieldErrors(field);
+    if (!errs.length) return '';
+    return errs.map((e) => `<div class="field-error">${esc(e.message)}</div>`).join('');
+  }
+
+  function isEditable() {
+    return Boolean(state.detail && state.detail.editable);
+  }
+
+  function renderSubtabs() {
+    const tabs = [
+      ['general', t('sub_general')],
+      ['attacks', t('sub_attacks')],
+      ['defense', t('sub_defense')],
+      ['loot', t('sub_loot')],
+      ['looks', t('sub_looks')],
+      ['script', t('sub_script')],
+    ];
+    const el = $('editor-subtabs');
+    el.innerHTML = tabs.map(([id, label]) =>
+      `<button type="button" class="subtab ${state.subtab === id ? 'active' : ''}" data-sub="${id}" role="tab">${esc(label)}</button>`
+    ).join('');
+    el.querySelectorAll('[data-sub]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.subtab = b.dataset.sub;
+        renderSubtabs();
+        renderEditorBody();
+      });
+    });
+  }
+
+  function renderEditor() {
+    if (!state.detail) return;
+    const m = state.detail.meta;
+    $('ed-title').textContent = state.model.root.name || m.name;
+    $('ed-source-badge').textContent = m.source.toUpperCase();
+    $('ed-source-badge').className = 'badge ' + (m.editable ? 'badge-gold' : '');
+    $('ed-category-badge').textContent = m.category;
+    $('ed-file').textContent = m.repo_rel;
+    $('readonly-banner').classList.toggle('hidden', m.editable);
+    $('ed-dirty-badge').classList.toggle('hidden', !state.dirty);
+    $('btn-revert').classList.toggle('hidden', !state.dirty);
+    $('btn-save').disabled = !m.editable || !state.dirty || !state.validation.ok;
+    $('btn-dup-monster').disabled = m.source !== 'xml';
+    renderSubtabs();
+    renderEditorBody();
+  }
+
+  function markDirty() {
+    state.dirty = JSON.stringify(state.model) !== JSON.stringify(state.origModel);
+    $('ed-dirty-badge').classList.toggle('hidden', !state.dirty);
+    $('btn-revert').classList.toggle('hidden', !state.dirty);
+    $('btn-save').disabled = !isEditable() || !state.dirty || !state.validation.ok;
+    renderPreview();
+    renderStatusbar();
+    scheduleValidate();
+  }
+
+  let valTimer = null;
+  function scheduleValidate() {
+    clearTimeout(valTimer);
+    valTimer = setTimeout(async () => {
+      if (!state.selectedId || !isEditable()) return;
+      try {
+        const { data } = await api('/api/monsters/validate', {
+          method: 'POST',
+          body: { id: state.selectedId, model: state.model, orig_model: state.origModel },
+        });
+        state.validation = data;
+        $('btn-save').disabled = !state.dirty || !state.validation.ok;
+        renderValidation();
+        // Refresh inline errors without destroying focus when possible
+        $('ed-title').textContent = state.model.root.name || '';
+      } catch (e) {
+        console.error(e);
+      }
+    }, 180);
+  }
+
+  function getFlag(key) {
+    const fl = (state.model.flags || []).find((f) => f.key.toLowerCase() === key.toLowerCase());
+    return fl ? String(fl.value) : '';
+  }
+
+  function setFlag(key, value) {
+    state.model.flags = state.model.flags || [];
+    const idx = state.model.flags.findIndex((f) => f.key.toLowerCase() === key.toLowerCase());
+    if (value === '' || value == null) {
+      if (idx >= 0) state.model.flags.splice(idx, 1);
+    } else if (idx >= 0) {
+      state.model.flags[idx].value = String(value);
+    } else {
+      state.model.flags.push({ key, value: String(value) });
+    }
+    markDirty();
+  }
+
+  function renderEditorBody() {
+    const body = $('editor-body');
+    if (!state.model) { body.innerHTML = ''; return; }
+    const ro = !isEditable() ? 'disabled' : '';
+    const sub = state.subtab;
+
+    if (sub === 'general') {
+      const r = state.model.root;
+      const h = state.model.health;
+      const lv = state.model.level || { min: '', max: '' };
+      const tc = state.model.targetchange || { attr_name: 'interval', interval: '', chance: '' };
+      const boolFlags = (state.lists.bool_flags || []);
+      body.innerHTML = `
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Identidade e base</h3></div>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">Nome ${lockBadge('root.name')}</span>
+              <input class="input" data-bind="root.name" value="${esc(r.name)}" ${ro}>
+              ${errorHtml('root.name')}
+            </label>
+            <label class="field">
+              <span class="field-label">nameDescription ${lockBadge('root.nameDescription')}</span>
+              <input class="input" data-bind="root.nameDescription" value="${esc(r.nameDescription)}" ${ro}>
+              ${errorHtml('root.nameDescription')}
+            </label>
+          </div>
+          <div class="field-row-4">
+            <label class="field">
+              <span class="field-label">Raça</span>
+              <select class="select" data-bind="root.race" ${ro}>
+                <option value=""></option>
+                ${state.lists.races.map((x) => `<option value="${esc(x)}" ${r.race === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">Experiência ${lockBadge('root.experience')}</span>
+              <input class="input mono" type="number" data-bind="root.experience" value="${esc(r.experience)}" ${ro}>
+            </label>
+            <label class="field">
+              <span class="field-label">Velocidade ${lockBadge('root.speed')}</span>
+              <input class="input mono" type="number" data-bind="root.speed" value="${esc(r.speed)}" ${ro}>
+              ${errorHtml('root.speed')}
+            </label>
+            <label class="field">
+              <span class="field-label">Skull</span>
+              <select class="select" data-bind="root.skull" ${ro}>
+                <option value=""></option>
+                ${state.lists.skulls.map((x) => `<option value="${esc(x)}" ${r.skull === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          <div class="field-row-4">
+            <label class="field">
+              <span class="field-label">Vida atual ${lockBadge('health.now')}</span>
+              <input class="input mono" type="number" data-bind="health.now" value="${esc(h.now)}" ${ro}>
+            </label>
+            <label class="field">
+              <span class="field-label">Vida máx. ${lockBadge('health.max')}</span>
+              <input class="input mono" type="number" data-bind="health.max" value="${esc(h.max)}" ${ro}>
+              ${errorHtml('health.max')}
+            </label>
+            <label class="field">
+              <span class="field-label">Level mín. ${lockBadge('level.min')}</span>
+              <input class="input mono" type="number" data-bind="level.min" value="${esc(lv.min)}" ${ro}>
+            </label>
+            <label class="field">
+              <span class="field-label">Level máx. ${lockBadge('level.max')}</span>
+              <input class="input mono" type="number" data-bind="level.max" value="${esc(lv.max)}" ${ro}>
+            </label>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Target change e postura</h3></div>
+          <div class="field-row-4">
+            <label class="field">
+              <span>Intervalo (ms)</span>
+              <input class="input mono" type="number" data-tc="interval" value="${esc(tc.interval)}" ${ro}>
+            </label>
+            <label class="field">
+              <span>Chance (%)</span>
+              <input class="input mono" type="number" data-tc="chance" value="${esc(tc.chance)}" ${ro}>
+            </label>
+            <label class="field">
+              <span>targetDistance</span>
+              <input class="input mono" type="number" data-num-flag="targetdistance" value="${esc(getFlag('targetdistance'))}" ${ro}>
+            </label>
+            <label class="field">
+              <span>staticAttack (%)</span>
+              <input class="input mono" type="number" data-num-flag="staticattack" value="${esc(getFlag('staticattack'))}" ${ro}>
+            </label>
+          </div>
+          <div class="field-row-3">
+            <label class="field">
+              <span>runOnHealth</span>
+              <input class="input mono" type="number" data-num-flag="runonhealth" value="${esc(getFlag('runonhealth'))}" ${ro}>
+            </label>
+            <label class="field">
+              <span>lightLevel</span>
+              <input class="input mono" type="number" data-num-flag="lightlevel" value="${esc(getFlag('lightlevel'))}" ${ro}>
+            </label>
+            <label class="field">
+              <span>lightColor</span>
+              <input class="input mono" type="number" data-num-flag="lightcolor" value="${esc(getFlag('lightcolor'))}" ${ro}>
+            </label>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Flags (pílulas)</h3></div>
+          <div class="flag-pills">
+            ${boolFlags.map((fk) => {
+              const on = getFlag(fk) === '1';
+              return `<button type="button" class="flag-pill ${on ? 'on' : ''}" data-flag-pill="${esc(fk)}" ${ro}>${esc(fk)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    } else if (sub === 'attacks') {
+      body.innerHTML = renderSpellsSection('attacks', state.model.attacks || [], ro);
+    } else if (sub === 'defense') {
+      const df = state.model.defenses || { armor: '', defense: '', spells: [] };
+      const caps = (state.detail && state.detail.resist_caps) || { normal: 40, boss: 75, fire_resist_percent: 90 };
+      const isBoss = getFlag('isboss') === '1';
+      body.innerHTML = `
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Armadura e defesa ${lockBadge('defenses.armor')}</h3></div>
+          <div class="field-row">
+            <label class="field"><span>Armor</span><input class="input mono" type="number" data-bind="defenses.armor" value="${esc(df.armor)}" ${ro}></label>
+            <label class="field"><span>Defense</span><input class="input mono" type="number" data-bind="defenses.defense" value="${esc(df.defense)}" ${ro}></label>
+          </div>
+        </div>
+        ${renderSpellsSection('defenses', df.spells || [], ro)}
+        <div class="section-box">
+          <div class="section-head">
+            <h3 class="section-title">Elementos (teto ${isBoss ? caps.boss : caps.normal}%) ${lockBadge('elements')}</h3>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-add-elem" ${ro}>+ Elemento</button>
+          </div>
+          <div id="elements-list" class="form-grid">
+            ${(state.model.elements || []).map((el, i) => `
+              <div class="field-row-3" style="align-items:center">
+                <select class="select" data-el-idx="${i}" data-el-k="key" ${ro}>
+                  ${state.lists.elements.map((k) => `<option value="${esc(k)}" ${el.key === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}
+                </select>
+                <input class="input mono" type="number" data-el-idx="${i}" data-el-k="value" value="${esc(el.value)}" ${ro}>
+                <button type="button" class="btn btn-danger btn-xs" data-del-elem="${i}" ${ro}>×</button>
+              </div>
+            `).join('') || '<span class="muted">Sem elementos definidos.</span>'}
+          </div>
+        </div>
+        <div class="section-box">
+          <div class="section-head">
+            <h3 class="section-title">Imunidades (sem fogo)</h3>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-add-imm" ${ro}>+ Imunidade</button>
+          </div>
+          <div class="flag-pills">
+            ${state.lists.immunities.map((ik) => {
+              const on = (state.model.immunities || []).some((x) => x.key.toLowerCase() === ik && (x.value === '1' || x.style === 'name'));
+              return `<button type="button" class="flag-pill ${on ? 'on' : ''}" data-imm-pill="${esc(ik)}" ${ro}>${esc(ik)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    } else if (sub === 'loot') {
+      const rate = (state.detail && state.detail.rate_loot) || 1;
+      const loot = state.model.loot || [];
+      const added = (state.detail && state.detail.added_loot) || [];
+      body.innerHTML = `
+        <div class="section-box">
+          <div class="loot-summary">
+            <div>
+              <strong>rateLoot:</strong> <span class="mono badge badge-gold">${rate}×</span>
+              <span class="muted" style="margin-left:8px;">chance 100000 = 100%</span>
+              ${lockBadge('loot')}
+            </div>
+            <div>
+              <span class="muted">Ouro esperado/kill:</span>
+              <strong id="loot-gold-est" class="mono"></strong>
+            </div>
+          </div>
+          <div class="loot-search-wrap">
+            <input id="loot-item-search" class="input" type="search" placeholder="+ Buscar item por nome ou id para adicionar..." autocomplete="off" ${ro}>
+            <div id="loot-item-results" class="item-results hidden"></div>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Item / comentário</th>
+                <th>Chance</th>
+                <th>%</th>
+                <th>Qtd máx.</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${loot.map((it, i) => {
+                const pct = Math.min(100, (Number(it.chance || 0) * rate) / 1000).toFixed(2);
+                return `<tr>
+                  <td><input class="input mono" style="width:74px" data-loot-i="${i}" data-loot-k="id" value="${esc(it.id)}" ${ro}></td>
+                  <td><input class="input" data-loot-i="${i}" data-loot-k="comment" value="${esc(it.comment)}" placeholder="comentário" ${ro}></td>
+                  <td><input class="input mono" style="width:82px" type="number" min="1" max="100000" data-loot-i="${i}" data-loot-k="chance" value="${esc(it.chance)}" ${ro}></td>
+                  <td class="mono muted">${pct}%</td>
+                  <td><input class="input mono" style="width:62px" type="number" min="1" data-loot-i="${i}" data-loot-k="countmax" value="${esc(it.countmax)}" ${ro}></td>
+                  <td><button type="button" class="btn btn-danger btn-xs" data-del-loot="${i}" ${ro}>×</button></td>
+                </tr>`;
+              }).join('') || '<tr><td colspan="6" class="muted">Sem itens no XML.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Loot efetivo adicionado no boot (addLoot)</h3><span class="badge">${added.length}</span></div>
+          ${added.length ? `<table class="data-table mono"><thead><tr><th>Origem</th><th>ID</th><th>Item</th><th>Chance</th><th>Preço</th></tr></thead><tbody>
+            ${added.map((r) => `<tr><td>${esc(r.source)}</td><td>${r.id}</td><td>${esc(r.name)}</td><td>${r.chance} (${(r.chance / 1000).toFixed(2)}%)</td><td>${fmtNum(r.price)} gp</td></tr>`).join('')}
+          </tbody></table>` : '<span class="muted">Nenhuma linha addLoot encontrada para este monstro (ou luajit indisponível).</span>'}
+        </div>
+      `;
+      updateGoldEstimate();
+    } else if (sub === 'looks') {
+      const lk = state.model.look || {};
+      const pal = state.lists.outfit_palette || [];
+      const curTarget = state.paletteTarget || 'head';
+      const curIdx = Number(lk[curTarget] || 0);
+      body.innerHTML = `
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Aparência e corpo ${lockBadge('look.type')}</h3></div>
+          <div class="field-row-3">
+            <label class="field"><span>lookType</span><input class="input mono" type="number" data-bind="look.type" value="${esc(lk.type)}" ${ro}>${errorHtml('look.type')}</label>
+            <label class="field"><span>corpse (id)</span><input class="input mono" type="number" data-bind="look.corpse" value="${esc(lk.corpse)}" ${ro}>${errorHtml('look.corpse')}</label>
+            <label class="field"><span>mount</span><input class="input mono" type="number" data-bind="look.mount" value="${esc(lk.mount)}" ${ro}></label>
+          </div>
+          <div class="field-row-4">
+            <label class="field"><span>typeex</span><input class="input mono" type="number" data-bind="look.typeex" value="${esc(lk.typeex)}" ${ro}></label>
+            <label class="field"><span>addons</span><input class="input mono" type="number" min="0" max="3" data-bind="look.addons" value="${esc(lk.addons)}" ${ro}></label>
+            <label class="field"><span>Cor ativa</span><span class="mono">${esc(curTarget)}: ${curIdx}</span></label>
+          </div>
+        </div>
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Cores (133 cores do cliente) ${lockBadge('look.head')}</h3></div>
+          <div class="palette-wrap">
+            <div class="palette-tabs">
+              ${['head', 'body', 'legs', 'feet'].map((part) => {
+                const idx = Number(lk[part] || 0);
+                const hex = pal[idx] || '#444';
+                return `<button type="button" class="btn-chip ${curTarget === part ? 'active' : ''}" data-pal-part="${part}">
+                  <span class="palette-swatch-bar" style="background:${hex}"></span> ${part}: ${idx}
+                </button>`;
+              }).join('')}
+            </div>
+            <div class="palette-grid">
+              ${pal.map((hex, idx) => `<button type="button" class="pal-cell ${idx === curIdx ? 'active' : ''}" style="background:${hex}" data-pal-idx="${idx}" title="#${idx} ${hex}" ${ro}></button>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (sub === 'script') {
+      const evs = state.model.events || [];
+      const vo = state.model.voices || { attr_name: 'interval', interval: '5000', chance: '10', entries: [] };
+      const su = state.model.summons || { maxSummons: '1', entries: [] };
+      body.innerHTML = `
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Script raiz e eventos</h3></div>
+          <label class="field">
+            <span>script (server/data/monster/scripts/)</span>
+            <select class="select mono" data-bind="root.script" ${ro}>
+              <option value="">(nenhum)</option>
+              ${(state.lists.monster_scripts || []).map((s) => `<option value="${esc(s)}" ${state.model.root.script === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+            </select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Adicionar CreatureEvent</span>
+              <select class="select mono" id="ev-add-select" ${ro}>
+                <option value="">(escolha)</option>
+                ${(state.lists.events || []).map((ev) => `<option value="${esc(ev)}">${esc(ev)}</option>`).join('')}
+              </select>
+            </label>
+            <div style="display:flex;align-items:flex-end;"><button type="button" class="btn btn-secondary btn-sm" id="btn-add-ev" ${ro}>+ Evento</button></div>
+          </div>
+          <div class="flag-pills">
+            ${evs.map((ev, i) => `<button type="button" class="flag-pill on" data-del-ev="${i}" title="Remover" ${ro}>${esc(ev)} ×</button>`).join('') || '<span class="muted">Sem eventos.</span>'}
+          </div>
+        </div>
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Summons ${lockBadge('summons')}</h3><button type="button" class="btn btn-secondary btn-xs" id="btn-add-summon" ${ro}>+ Summon</button></div>
+          <label class="field" style="max-width:140px"><span>maxSummons</span><input class="input mono" type="number" id="su-max" value="${esc(su.maxSummons)}" ${ro}></label>
+          ${(su.entries || []).map((s, i) => `
+            <div class="field-row-4" style="align-items:center">
+              <input class="input" placeholder="nome" data-su-i="${i}" data-su-k="name" value="${esc(s.name)}" ${ro}>
+              <input class="input mono" placeholder="interval" type="number" data-su-i="${i}" data-su-k="interval" value="${esc(s.interval)}" ${ro}>
+              <input class="input mono" placeholder="chance" type="number" data-su-i="${i}" data-su-k="chance" value="${esc(s.chance)}" ${ro}>
+              <button type="button" class="btn btn-danger btn-xs" data-del-su="${i}" ${ro}>×</button>
+            </div>
+          `).join('') || '<span class="muted">Sem summons.</span>'}
+        </div>
+        <div class="section-box">
+          <div class="section-head"><h3 class="section-title">Falas (voices)</h3><button type="button" class="btn btn-secondary btn-xs" id="btn-add-voice" ${ro}>+ Fala</button></div>
+          <div class="field-row">
+            <label class="field"><span>interval (ms)</span><input class="input mono" type="number" id="vo-iv" value="${esc(vo.interval)}" ${ro}></label>
+            <label class="field"><span>chance (%)</span><input class="input mono" type="number" id="vo-ch" value="${esc(vo.chance)}" ${ro}></label>
+          </div>
+          ${(vo.entries || []).map((v, i) => `
+            <div class="field-row" style="grid-template-columns:1fr auto;align-items:center">
+              <input class="input" data-vo-i="${i}" value="${esc(v.sentence)}" ${ro}>
+              <button type="button" class="btn btn-danger btn-xs" data-del-vo="${i}" ${ro}>×</button>
+            </div>
+          `).join('') || '<span class="muted">Sem falas.</span>'}
+        </div>
+      `;
+    }
+
+    wireEditorEvents(body);
+  }
+
+  function renderSpellsSection(block, list, ro) {
+    const title = block === 'attacks' ? 'Ataques' : 'Magias de defesa';
+    const lockTag = block === 'attacks' ? lockBadge('attacks') : lockBadge('defenses.spells');
+    return `
+      <div class="section-box">
+        <div class="section-head">
+          <h3 class="section-title">${title} ${lockTag}</h3>
+          <button type="button" class="btn btn-secondary btn-xs" data-add-spell="${block}" ${ro}>+ Adicionar</button>
+        </div>
+        <div class="form-grid">
+          ${list.map((sp, i) => `
+            <div class="section-box" style="background:var(--inset);padding:8px">
+              <div class="field-row-4">
+                <label class="field"><span>Magia</span>
+                  <select class="select mono" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="name" ${ro}>
+                    <option value="">(script)</option>
+                    ${state.lists.spells.map((sn) => `<option value="${esc(sn)}" ${(sp.name || '').toLowerCase() === sn ? 'selected' : ''}>${esc(sn)}</option>`).join('')}
+                  </select>
+                </label>
+                <label class="field"><span>interval</span><input class="input mono" type="number" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="interval" value="${esc(sp.interval)}" ${ro}></label>
+                <label class="field"><span>chance %</span><input class="input mono" type="number" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="chance" value="${esc(sp.chance)}" ${ro}></label>
+                <div style="display:flex;align-items:flex-end;justify-content:flex-end;"><button type="button" class="btn btn-danger btn-xs" data-del-sp-b="${block}" data-del-sp-i="${i}" ${ro}>Remover</button></div>
+              </div>
+              <div class="field-row-4">
+                <label class="field"><span>min</span><input class="input mono" type="number" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="min" value="${esc(sp.min)}" ${ro}></label>
+                <label class="field"><span>max</span><input class="input mono" type="number" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="max" value="${esc(sp.max)}" ${ro}></label>
+                <label class="field"><span>range</span><input class="input mono" type="number" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="range" value="${esc(sp.range)}" ${ro}></label>
+                <label class="field"><span>radius</span><input class="input mono" type="number" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="radius" value="${esc(sp.radius)}" ${ro}></label>
+              </div>
+              <div class="field-row-4">
+                <label class="field"><span>areaEffect</span>
+                  <select class="select mono" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="areaEffect" ${ro}>
+                    <option value=""></option>
+                    ${state.lists.magic_effects.map((fx) => `<option value="${esc(fx)}" ${sp.areaEffect === fx ? 'selected' : ''}>${esc(fx)}</option>`).join('')}
+                  </select>
+                </label>
+                <label class="field"><span>shootEffect</span>
+                  <select class="select mono" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="shootEffect" ${ro}>
+                    <option value=""></option>
+                    ${state.lists.shoot_effects.map((fx) => `<option value="${esc(fx)}" ${sp.shootEffect === fx ? 'selected' : ''}>${esc(fx)}</option>`).join('')}
+                  </select>
+                </label>
+                <label class="field"><span>length</span><input class="input mono" type="number" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="length" value="${esc(sp.length)}" ${ro}></label>
+                <label class="field"><span>speedchange</span><input class="input mono" type="number" data-sp-b="${block}" data-sp-i="${i}" data-sp-k="speedchange" value="${esc(sp.speedchange)}" ${ro}></label>
+              </div>
+            </div>
+          `).join('') || '<span class="muted">Nenhuma entrada.</span>'}
+        </div>
+      </div>
+    `;
+  }
+
+  function wireEditorEvents(body) {
+    body.querySelectorAll('[data-lock-field]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        openOwnerModal(btn.dataset.lockField);
+      });
+    });
+
+    body.querySelectorAll('[data-bind]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const [sec, key] = el.dataset.bind.split('.');
+        if (sec === 'level') {
+          state.model.level = state.model.level || { min: '', max: '' };
+          state.model.level[key] = el.value;
+        } else {
+          state.model[sec] = state.model[sec] || {};
+          state.model[sec][key] = el.value;
+        }
+        markDirty();
+      });
+    });
+
+    body.querySelectorAll('[data-tc]').forEach((el) => {
+      el.addEventListener('input', () => {
+        state.model.targetchange = state.model.targetchange || { attr_name: 'interval', interval: '', chance: '' };
+        state.model.targetchange[el.dataset.tc] = el.value;
+        markDirty();
+      });
+    });
+
+    body.querySelectorAll('[data-num-flag]').forEach((el) => {
+      el.addEventListener('input', () => setFlag(el.dataset.numFlag, el.value));
+    });
+
+    body.querySelectorAll('[data-flag-pill]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fk = btn.dataset.flagPill;
+        const next = getFlag(fk) === '1' ? '0' : '1';
+        setFlag(fk, next);
+        btn.classList.toggle('on', next === '1');
+      });
+    });
+
+    // Spells add/edit/del
+    body.querySelectorAll('[data-add-spell]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const b = btn.dataset.addSpell;
+        const arr = b === 'attacks' ? (state.model.attacks = state.model.attacks || []) : (state.model.defenses.spells = state.model.defenses.spells || []);
+        arr.push({ name: b === 'attacks' ? 'physical' : 'healing', interval: '2000', chance: '20', min: b === 'attacks' ? '-100' : '50', max: b === 'attacks' ? '-200' : '120', areaEffect: '', shootEffect: '' });
+        markDirty();
+        renderEditorBody();
+      });
+    });
+    body.querySelectorAll('[data-del-sp-b]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const b = btn.dataset.delSpB;
+        const i = Number(btn.dataset.delSpI);
+        const arr = b === 'attacks' ? state.model.attacks : state.model.defenses.spells;
+        arr.splice(i, 1);
+        markDirty();
+        renderEditorBody();
+      });
+    });
+    body.querySelectorAll('[data-sp-b]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const b = el.dataset.spB;
+        const i = Number(el.dataset.spI);
+        const arr = b === 'attacks' ? state.model.attacks : state.model.defenses.spells;
+        arr[i][el.dataset.spK] = el.value;
+        markDirty();
+      });
+    });
+
+    // Elements / Immunities
+    const addElem = $('btn-add-elem');
+    if (addElem) addElem.addEventListener('click', () => {
+      state.model.elements = state.model.elements || [];
+      state.model.elements.push({ key: 'firePercent', value: '10' });
+      markDirty();
+      renderEditorBody();
+    });
+    body.querySelectorAll('[data-el-idx]').forEach((el) => {
+      el.addEventListener('input', () => {
+        state.model.elements[Number(el.dataset.elIdx)][el.dataset.elK] = el.value;
+        markDirty();
+      });
+    });
+    body.querySelectorAll('[data-del-elem]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.model.elements.splice(Number(btn.dataset.delElem), 1);
+        markDirty();
+        renderEditorBody();
+      });
+    });
+    body.querySelectorAll('[data-imm-pill]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ik = btn.dataset.immPill;
+        state.model.immunities = state.model.immunities || [];
+        const idx = state.model.immunities.findIndex((x) => x.key.toLowerCase() === ik);
+        if (idx >= 0) state.model.immunities.splice(idx, 1);
+        else state.model.immunities.push({ key: ik, value: '1', style: 'attr' });
+        markDirty();
+        btn.classList.toggle('on', idx < 0);
+      });
+    });
+
+    // Loot editing & search
+    body.querySelectorAll('[data-loot-i]').forEach((el) => {
+      el.addEventListener('input', () => {
+        state.model.loot[Number(el.dataset.lootI)][el.dataset.lootK] = el.value;
+        markDirty();
+        updateGoldEstimate();
+      });
+    });
+    body.querySelectorAll('[data-del-loot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.model.loot.splice(Number(btn.dataset.delLoot), 1);
+        markDirty();
+        renderEditorBody();
+      });
+    });
+    const ls = $('loot-item-search');
+    const lr = $('loot-item-results');
+    if (ls && lr) {
+      let ltimer = null;
+      ls.addEventListener('input', () => {
+        clearTimeout(ltimer);
+        const q = ls.value.trim();
+        if (!q) { lr.classList.add('hidden'); return; }
+        ltimer = setTimeout(async () => {
+          const { data } = await api(`/api/items?q=${encodeURIComponent(q)}&limit=18`);
+          lr.innerHTML = (data.items || []).map((it) =>
+            `<button type="button" class="item-result-row" data-pick-id="${it.id}" data-pick-name="${esc(it.name)}">
+              <span><strong class="mono">${it.id}</strong> ${esc(it.name || '(sem nome)')}</span>
+              <span class="muted mono">${it.price ? fmtNum(it.price) + ' gp' : ''}</span>
+            </button>`
+          ).join('') || '<div class="muted" style="padding:8px">Nenhum item.</div>';
+          lr.classList.remove('hidden');
+          lr.querySelectorAll('[data-pick-id]').forEach((row) => {
+            row.addEventListener('click', () => {
+              state.model.loot = state.model.loot || [];
+              state.model.loot.push({ id: row.dataset.pickId, chance: '5000', countmax: '1', comment: row.dataset.pickName });
+              ls.value = '';
+              lr.classList.add('hidden');
+              markDirty();
+              renderEditorBody();
+            });
+          });
+        }, 140);
+      });
+    }
+
+    // Palette
+    body.querySelectorAll('[data-pal-part]').forEach((btn) => {
+      btn.addEventListener('click', () => { state.paletteTarget = btn.dataset.palPart; renderEditorBody(); });
+    });
+    body.querySelectorAll('[data-pal-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.model.look = state.model.look || {};
+        state.model.look[state.paletteTarget || 'head'] = btn.dataset.palIdx;
+        markDirty();
+        renderEditorBody();
+      });
+    });
+
+    // Script / Summons / Voices
+    const addEv = $('btn-add-ev');
+    if (addEv) addEv.addEventListener('click', () => {
+      const val = $('ev-add-select').value;
+      if (!val) return;
+      state.model.events = state.model.events || [];
+      if (!state.model.events.includes(val)) state.model.events.push(val);
+      markDirty();
+      renderEditorBody();
+    });
+    body.querySelectorAll('[data-del-ev]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.model.events.splice(Number(btn.dataset.delEv), 1);
+        markDirty();
+        renderEditorBody();
+      });
+    });
+    const suMax = $('su-max');
+    if (suMax) suMax.addEventListener('input', () => {
+      state.model.summons = state.model.summons || { maxSummons: '1', entries: [] };
+      state.model.summons.maxSummons = suMax.value;
+      markDirty();
+    });
+    const addSu = $('btn-add-summon');
+    if (addSu) addSu.addEventListener('click', () => {
+      state.model.summons = state.model.summons || { maxSummons: '1', entries: [] };
+      state.model.summons.entries.push({ name: 'Skeleton', interval: '2000', chance: '15' });
+      markDirty();
+      renderEditorBody();
+    });
+    body.querySelectorAll('[data-su-i]').forEach((el) => {
+      el.addEventListener('input', () => {
+        state.model.summons.entries[Number(el.dataset.suI)][el.dataset.suK] = el.value;
+        markDirty();
+      });
+    });
+    body.querySelectorAll('[data-del-su]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.model.summons.entries.splice(Number(btn.dataset.delSu), 1);
+        markDirty();
+        renderEditorBody();
+      });
+    });
+    const voIv = $('vo-iv');
+    if (voIv) voIv.addEventListener('input', () => {
+      state.model.voices = state.model.voices || { attr_name: 'interval', interval: '5000', chance: '10', entries: [] };
+      state.model.voices.interval = voIv.value;
+      markDirty();
+    });
+    const voCh = $('vo-ch');
+    if (voCh) voCh.addEventListener('input', () => {
+      state.model.voices = state.model.voices || { attr_name: 'interval', interval: '5000', chance: '10', entries: [] };
+      state.model.voices.chance = voCh.value;
+      markDirty();
+    });
+    const addVo = $('btn-add-voice');
+    if (addVo) addVo.addEventListener('click', () => {
+      state.model.voices = state.model.voices || { attr_name: 'interval', interval: '5000', chance: '10', entries: [] };
+      state.model.voices.entries.push({ sentence: '...' });
+      markDirty();
+      renderEditorBody();
+    });
+    body.querySelectorAll('[data-vo-i]').forEach((el) => {
+      el.addEventListener('input', () => {
+        state.model.voices.entries[Number(el.dataset.voI)].sentence = el.value;
+        markDirty();
+      });
+    });
+    body.querySelectorAll('[data-del-vo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.model.voices.entries.splice(Number(btn.dataset.delVo), 1);
+        markDirty();
+        renderEditorBody();
+      });
+    });
+  }
+
+  function updateGoldEstimate() {
+    const el = $('loot-gold-est');
+    if (!el || !state.detail) return;
+    const rate = state.detail.rate_loot || 1;
+    const loot = state.model.loot || [];
+    let coins = 0;
+    for (const it of loot) {
+      const id = Number(it.id);
+      const ch = Number(it.chance || 0);
+      const mx = Math.max(1, Number(it.countmax || 1));
+      const p = Math.min(1, (ch * rate) / 100000);
+      const u = id === 2148 ? 1 : (id === 2152 ? 100 : (id === 2160 ? 10000 : 0));
+      coins += p * ((1 + mx) / 2) * u;
+    }
+    el.textContent = `${fmtNum(coins.toFixed(1))} gp (moedas)`;
+  }
+
+  function silhouetteSvg(look, colors, dir) {
+    const head = colors.head || '#d6a24a';
+    const body = colors.body || '#3a4a5e';
+    const legs = colors.legs || '#2c2926';
+    const feet = colors.feet || '#1d1916';
+    const size = 28 * state.previewZoom;
+    const dx = dir === 'e' ? 2 : (dir === 'w' ? -2 : 0);
+    return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-label="look ${look}">
+      <ellipse cx="16" cy="27" rx="8" ry="3" fill="rgba(0,0,0,0.45)"/>
+      <rect x="${12 + dx}" y="22" width="3" height="5" rx="1" fill="${feet}"/>
+      <rect x="${17 + dx}" y="22" width="3" height="5" rx="1" fill="${feet}"/>
+      <rect x="${11 + dx}" y="17" width="10" height="6" rx="1" fill="${legs}"/>
+      <rect x="${10 + dx}" y="11" width="12" height="7" rx="2" fill="${body}"/>
+      <circle cx="${16 + dx}" cy="8" r="4" fill="${head}"/>
+    </svg>`;
+  }
+
+  function renderPreview() {
+    if (!state.detail || !state.model) return;
+    const ig = state.detail.in_game_text || {};
+    const name = state.model.root.name || state.detail.meta.name;
+    const desc = state.model.root.nameDescription || `a ${name.toLowerCase()}`;
+    $('ingame-line-en').textContent = `You see ${desc}.`;
+    $('ingame-line-pt').textContent = ig.pt_name ? `Você vê ${ig.pt_name}.` : `Você vê ${desc}.`;
+    $('ingame-stats').textContent = `HP ${fmtNum(state.model.health.max)} · XP ${fmtNum(state.model.root.experience)} · SPD ${state.model.root.speed || 0}`;
+
+    const look = Number((state.model.look && state.model.look.type) || 0);
+    const pal = (state.lists && state.lists.outfit_palette) || [];
+    const colors = {
+      head: pal[Number((state.model.look && state.model.look.head) || 0)] || '#d6a24a',
+      body: pal[Number((state.model.look && state.model.look.body) || 0)] || '#44505e',
+      legs: pal[Number((state.model.look && state.model.look.legs) || 0)] || '#2c2824',
+      feet: pal[Number((state.model.look && state.model.look.feet) || 0)] || '#1c1816',
+    };
+    const pairReady = state.status && state.status.sprites && state.status.sprites.available;
+    const dirs = [['n', 'N'], ['e', 'L'], ['s', 'S'], ['w', 'O']];
+    $('look-stage').innerHTML = dirs.map(([d, label]) => {
+      const inner = pairReady && look > 0
+        ? `<img src="/api/sprite/outfit?look=${look}&dir=${d}&phase=${state.previewPhase}" width="${32 * state.previewZoom}" height="${32 * state.previewZoom}" alt="${label}">`
+        : silhouetteSvg(look, colors, d);
+      return `<div class="look-cell"><span class="look-dir">${label}</span>${inner}</div>`;
+    }).join('');
+    const idle = state.detail.look_idle || {};
+    $('look-meta').textContent = `lookType ${look || '-'} · idle: ${idle.idle ? 'sim' : 'não'} · walk: ${idle.walk_frames || 1}q${pairReady ? '' : ' · silhueta'}`;
+
+    const nb = state.detail.neighbors;
+    if (nb) {
+      $('neighbors-band').textContent = nb.mode === 'hp' ? `n=${nb.count} (por HP)` : `n=${nb.count} (lv ${nb.level_min}–${nb.level_max})`;
+      const rows = [['health', 'Vida'], ['max_hit', 'Golpe'], ['experience', 'XP'], ['expected_gold', 'Ouro']];
+      $('neighbors-bars').innerHTML = rows.map(([k, lbl]) => {
+        const m = nb.metrics[k] || { value: 0, median: 0, percentile: 50 };
+        return `<div class="nb-row">
+          <div class="nb-head"><span>${lbl}: <strong class="mono">${fmtNum(m.value)}</strong></span><span class="muted mono">med ${fmtNum(m.median)} · p${m.percentile}</span></div>
+          <div class="nb-track"><div class="nb-fill" style="width:${m.percentile}%"></div></div>
+        </div>`;
+      }).join('');
+    } else {
+      $('neighbors-band').textContent = '-';
+      $('neighbors-bars').innerHTML = '<span class="muted">Sem vizinhos para monstros somente leitura.</span>';
+    }
+  }
+
+  function renderValidation() {
+    const v = state.validation || { ok: true, errors: [], warnings: [] };
+    const rows = [];
+    if (v.ok && !v.warnings.length) {
+      rows.push(`<div class="val-row ok">✓ ${esc(t('no_errors'))}</div>`);
+    }
+    for (const e of v.errors || []) {
+      rows.push(`<div class="val-row err">✗ <span>[${esc(e.code)}] ${esc(e.message)}</span></div>`);
+    }
+    for (const w of v.warnings || []) {
+      rows.push(`<div class="val-row warn">⚠ <span>[${esc(w.code)}] ${esc(w.message)}</span></div>`);
+    }
+    $('validation-list').innerHTML = rows.join('');
+  }
+
+  function renderStatusbar() {
+    if (!state.status) return;
+    const c = state.status.counts;
+    const pairTxt = state.status.sprites && state.status.sprites.available ? t('pair_ok') : t('no_pair');
+    $('status-left').textContent = `${state.status.pair_name} (${pairTxt}) · ${c.xml_monsters} xml · ${c.spells} magias · ${c.effects} efeitos`;
+    $('status-right').textContent = state.dirty ? t('dirty_one') : t('saved_all');
+    $('status-right').className = 'status-right mono ' + (state.dirty ? 'status-dirty' : 'status-saved');
+    $('btn-undo').disabled = !(state.status.undo_count > 0);
+  }
+
+  function renderDiffHtml(diffText) {
+    if (!diffText) return '<span class="muted">(sem alterações)</span>';
+    return diffText.split('\n').map((line) => {
+      if (line.startsWith('+++') || line.startsWith('---') || line.startsWith('@@')) return `<span class="diff-hdr">${esc(line)}</span>`;
+      if (line.startsWith('+')) return `<span class="diff-add">${esc(line)}</span>`;
+      if (line.startsWith('-')) return `<span class="diff-del">${esc(line)}</span>`;
+      return esc(line);
+    }).join('\n');
+  }
+
+  function openModal(id) {
+    $('modal-backdrop').classList.remove('hidden');
+    $('modal-backdrop').setAttribute('aria-hidden', 'false');
+    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-commit', 'modal-owner', 'modal-guide'].forEach((mid) => {
+      $(mid).classList.toggle('hidden', mid !== id);
+    });
+  }
+
+  function closeModals() {
+    $('modal-backdrop').classList.add('hidden');
+    $('modal-backdrop').setAttribute('aria-hidden', 'true');
+  }
+
+  function openOwnerModal(field) {
+    const lk = findLock(field);
+    if (!lk) return;
+    $('owner-text').textContent = 'Este campo é reaplicado automaticamente por um script do repositório.';
+    $('owner-field').textContent = lk.field;
+    $('owner-file').textContent = lk.owner_file;
+    $('owner-key').textContent = lk.key;
+    $('owner-summary').textContent = lk.summary;
+    $('btn-copy-owner').onclick = () => copyText(lk.owner_file);
+    openModal('modal-owner');
+  }
+
+  async function openDiffAndSave() {
+    if (!state.selectedId || !isEditable() || !state.dirty) return;
+    try {
+      const { data } = await api('/api/monsters/diff', {
+        method: 'POST',
+        body: { id: state.selectedId, model: state.model },
+      });
+      state.validation = data.validation;
+      renderValidation();
+      $('diff-pre').innerHTML = renderDiffHtml(data.diff);
+      $('diff-validation').innerHTML = data.validation.ok
+        ? '<div class="val-row ok">✓ Pronto para gravar com backup automático.</div>'
+        : data.validation.errors.map((e) => `<div class="val-row err">✗ ${esc(e.message)}</div>`).join('');
+      $('btn-confirm-save').disabled = !data.validation.ok || !data.changed;
+      openModal('modal-diff');
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function confirmSave() {
+    const { ok, data } = await api('/api/monsters/save', {
+      method: 'POST',
+      body: { id: state.selectedId, model: state.model },
+      allowError: true,
+    });
+    if (!ok || !data.ok) {
+      toast(data.error || 'Falha ao gravar', true);
+      return;
+    }
+    closeModals();
+    toast('Monstro gravado com backup.');
+    await refreshAll();
+    await selectMonster(state.selectedId);
+  }
+
+  async function undoLast() {
+    const { ok, data } = await api('/api/undo', { method: 'POST', allowError: true });
+    if (!ok || !data.ok) { toast(data.error || 'Nada para desfazer', true); return; }
+    state.dirty = false;
+    toast(`Desfeito: ${data.name}`);
+    await refreshAll();
+    if (state.monsters.some((m) => m.id === state.selectedId)) {
+      await selectMonster(state.selectedId);
+    }
+  }
+
+  function openCreateModal(copyFrom = '') {
+    $('cr-name').value = '';
+    $('cr-desc').value = '';
+    $('cr-pt').value = '';
+    $('cr-error').classList.add('hidden');
+    $('cr-diff').classList.add('hidden');
+    $('cr-folder').innerHTML = (state.lists.folders || ['']).map((f) => `<option value="${esc(f)}">${esc(f || '(raiz)')}</option>`).join('');
+    $('cr-family').innerHTML = '<option value="">(nenhuma)</option>' + (state.lists.families || []).map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+    const xmls = state.monsters.filter((m) => m.source === 'xml');
+    $('cr-copy-from').innerHTML = '<option value="">(template padrão)</option>' + xmls.map((m) => `<option value="${esc(m.id)}" ${m.id === copyFrom ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+    openModal('modal-create');
+    setTimeout(() => $('cr-name').focus(), 20);
+  }
+
+  async function submitCreate(dryRun) {
+    $('cr-error').classList.add('hidden');
+    const body = {
+      name: $('cr-name').value.trim(),
+      name_description: $('cr-desc').value.trim(),
+      folder: $('cr-folder').value,
+      copy_from: $('cr-copy-from').value,
+      family: $('cr-family').value,
+      pt_name: $('cr-pt').value.trim(),
+      dry_run: dryRun,
+    };
+    const { ok, data } = await api('/api/monsters/create', { method: 'POST', body, allowError: true });
+    if (!ok || !data.ok) {
+      $('cr-error').textContent = data.error || (data.validation && data.validation.errors.map((e) => e.message).join(' · ')) || 'Erro ao criar.';
+      $('cr-error').classList.remove('hidden');
+      return;
+    }
+    if (dryRun) {
+      $('cr-diff').innerHTML = renderDiffHtml(data.diff);
+      $('cr-diff').classList.remove('hidden');
+      return;
+    }
+    closeModals();
+    toast(`Criado: ${data.rel_path}`);
+    await refreshAll();
+    await selectMonster(data.monster_id);
+  }
+
+  async function runCiChecks() {
+    const { data } = await api('/api/checks/run', { method: 'POST', body: { target: 'all' } });
+    toast(`Checagens iniciadas (${data.id})`);
+    pollJobs();
+  }
+
+  function pollJobs() {
+    clearTimeout(state.jobPoll);
+    api('/api/jobs').then(({ data }) => {
+      state.jobs = data.jobs || [];
+      renderJobsBar();
+      const latestCheck = state.jobs.find((j) => j.kind === 'checks');
+      if (latestCheck && latestCheck.steps) {
+        $('ci-results').innerHTML = latestCheck.steps.map((s) =>
+          `<details class="ci-step ${s.status}"><summary>[${s.status.toUpperCase()}] ${esc(s.label)}</summary><pre>${esc(s.output || '(sem saída)')}</pre></details>`
+        ).join('');
+      }
+      if (state.jobs.some((j) => j.status === 'running' || j.status === 'pending')) {
+        state.jobPoll = setTimeout(pollJobs, 900);
+      }
+    }).catch(() => {});
+  }
+
+  function renderJobsBar() {
+    const active = state.jobs.find((j) => j.status === 'running' || j.status === 'pending');
+    const el = $('status-jobs');
+    if (!active) { el.innerHTML = ''; return; }
+    el.innerHTML = `<span class="job-pill">
+      <span>${esc(active.label)}</span>
+      <span class="job-bar"><span class="job-bar-fill" style="width:${active.progress}%"></span></span>
+      <span class="mono">${active.progress}%</span>
+      <button type="button" class="btn-close" id="btn-cancel-job" style="font-size:13px;padding:0 2px" title="Cancelar">×</button>
+    </span>`;
+    $('btn-cancel-job').onclick = async () => {
+      await api(`/api/jobs/${active.id}/cancel`, { method: 'POST' });
+      pollJobs();
+    };
+  }
+
+  async function openCommitModal() {
+    const { data } = await api('/api/git/status');
+    $('commit-out').innerHTML = '';
+    $('commit-msg').value = '';
+    if (!data.files || !data.files.length) {
+      $('commit-files').textContent = '(nenhum arquivo modificado no git)';
+      $('btn-confirm-commit').disabled = true;
+    } else {
+      $('commit-files').innerHTML = data.files.map((f) => `<div><label><input type="checkbox" checked data-cfile="${esc(f.path)}"> ${esc(f.status)} ${esc(f.path)}</label></div>`).join('');
+      $('btn-confirm-commit').disabled = false;
+    }
+    openModal('modal-commit');
+  }
+
+  async function confirmCommit() {
+    const files = Array.from(document.querySelectorAll('[data-cfile]:checked')).map((el) => el.dataset.cfile);
+    const msg = $('commit-msg').value.trim();
+    if (!msg) { toast('Informe a mensagem de commit.', true); return; }
+    $('btn-confirm-commit').disabled = true;
+    const { ok, data } = await api('/api/git/commit', { method: 'POST', body: { message: msg, files }, allowError: true });
+    $('commit-out').innerHTML = (data.checks || []).map((s) =>
+      `<details class="ci-step ${s.status}" open><summary>[${s.status.toUpperCase()}] ${esc(s.label)}</summary><pre>${esc(s.output || 'OK')}</pre></details>`
+    ).join('');
+    if (!ok || !data.ok) {
+      toast(data.error || 'Commit bloqueado.', true);
+      $('btn-confirm-commit').disabled = false;
+      return;
+    }
+    toast(`Commit ${data.commit} criado.`);
+    await refreshAll();
+    closeModals();
+  }
+
+  function openCmdK() {
+    $('cmdk-input').value = '';
+    renderCmdK('');
+    openModal('modal-cmdk');
+    setTimeout(() => $('cmdk-input').focus(), 20);
+  }
+
+  function renderCmdK(query) {
+    const q = query.trim().toLowerCase();
+    const out = [];
+    TABS.forEach((tb) => {
+      const label = state.lang === 'en' ? tb.en : tb.pt;
+      if (!q || label.toLowerCase().includes(q)) {
+        out.push({ kind: 'Aba', label, action: () => switchTab(tb.id) });
+      }
+    });
+    const actions = [
+      ['Novo monstro', () => openCreateModal('')],
+      ['Rodar checagens CI', runCiChecks],
+      ['Desfazer última gravação', undoLast],
+      ['Abrir commit com checagens', openCommitModal],
+    ];
+    actions.forEach(([label, fn]) => {
+      if (!q || label.toLowerCase().includes(q)) out.push({ kind: 'Ação', label, action: fn });
+    });
+    state.monsters.forEach((m) => {
+      if (out.length >= 36) return;
+      if (!q || m.name.toLowerCase().includes(q) || (m.pt_name && m.pt_name.toLowerCase().includes(q))) {
+        out.push({ kind: m.source, label: m.name, action: () => { switchTab('monsters'); selectMonster(m.id); } });
+      }
+    });
+    const el = $('cmdk-results');
+    el.innerHTML = out.slice(0, 36).map((item, i) =>
+      `<button type="button" class="cmdk-row" data-ck="${i}"><span>${esc(item.label)}</span><span class="muted mono">${esc(item.kind)}</span></button>`
+    ).join('') || '<div class="muted" style="padding:10px">Nada encontrado.</div>';
+    el.querySelectorAll('[data-ck]').forEach((btn) => {
+      btn.addEventListener('click', () => { closeModals(); out[Number(btn.dataset.ck)].action(); });
+    });
+  }
+
+  function loadSettingsForm() {
+    if (!state.status) return;
+    const c = state.status.config;
+    $('cfg-repo-dir').value = c.repo_dir_raw || c.repo_dir || '';
+    $('cfg-base-dir').value = c.base_dir || '';
+    $('cfg-pair-dir').value = c.pair_dir || '';
+    $('cfg-lang').value = c.lang || 'pt-BR';
+    $('cfg-port').value = c.port || 8765;
+  }
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    const { ok, data } = await api('/api/config', {
+      method: 'POST',
+      body: {
+        repo_dir: $('cfg-repo-dir').value.trim(),
+        base_dir: $('cfg-base-dir').value.trim(),
+        pair_dir: $('cfg-pair-dir').value.trim(),
+        lang: $('cfg-lang').value,
+        port: Number($('cfg-port').value || 8765),
+      },
+      allowError: true,
+    });
+    if (!ok || !data.ok) {
+      $('settings-msg').textContent = data.error || 'Erro';
+      toast(data.error || 'Erro ao salvar ajustes', true);
+      return;
+    }
+    state.lang = data.config.lang;
+    $('settings-msg').textContent = 'Ajustes salvos.';
+    toast('Ajustes salvos.');
+    await refreshAll();
+    applyI18n();
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast('Copiado.'), () => toast(text));
+    } else {
+      toast(text);
+    }
+  }
+
+  async function refreshAll() {
+    const [st, cl, ms] = await Promise.all([
+      api('/api/status'),
+      api('/api/closed-lists'),
+      api('/api/monsters'),
+    ]);
+    state.status = st.data;
+    state.lists = cl.data;
+    state.monsters = ms.data.items || [];
+    state.lang = st.data.lang || 'pt-BR';
+    $('repo-path').textContent = st.data.config.repo_dir;
+    populateRaceFilter();
+    renderMonsterList();
+    renderStatusbar();
+  }
+
+  function setupWalkTimer() {
+    clearInterval(state.previewTimer);
+    if (state.previewMode === 'walk') {
+      state.previewTimer = setInterval(() => {
+        state.previewPhase = (state.previewPhase + 1) % 8;
+        renderPreview();
+      }, 150);
+    } else {
+      state.previewPhase = 0;
+      renderPreview();
+    }
+  }
+
+  async function boot() {
+    try {
+      await refreshAll();
+      applyI18n();
+      renderTabs();
+      renderSubtabs();
+      renderSourceChips();
+      const first = state.monsters.find((m) => m.id === 'xml:ormathulak.xml') || state.monsters.find((m) => m.source === 'xml');
+      if (first) await selectMonster(first.id);
+      if (!localStorage.getItem('forge_guide_seen')) {
+        localStorage.setItem('forge_guide_seen', '1');
+      }
+    } catch (e) {
+      toast(`Falha ao iniciar: ${e.message}`, true);
+      console.error(e);
+    }
+
+    $('monster-search').addEventListener('input', (e) => { state.filter.q = e.target.value; renderMonsterList(); });
+    $('filter-level').addEventListener('change', (e) => { state.filter.level = e.target.value; renderMonsterList(); });
+    $('filter-race').addEventListener('change', (e) => { state.filter.race = e.target.value; renderMonsterList(); });
+    $('filter-sort').addEventListener('change', (e) => { state.filter.sort = e.target.value; renderMonsterList(); });
+
+    $('btn-lang').addEventListener('click', () => {
+      state.lang = state.lang === 'pt-BR' ? 'en' : 'pt-BR';
+      applyI18n();
+      renderMonsterList();
+      renderPreview();
+    });
+    $('btn-cmdk').addEventListener('click', openCmdK);
+    $('cmdk-input').addEventListener('input', (e) => renderCmdK(e.target.value));
+    $('btn-undo').addEventListener('click', undoLast);
+    $('btn-check').addEventListener('click', runCiChecks);
+    $('btn-run-ci').addEventListener('click', runCiChecks);
+    $('btn-commit').addEventListener('click', openCommitModal);
+    $('btn-confirm-commit').addEventListener('click', confirmCommit);
+    $('btn-save').addEventListener('click', openDiffAndSave);
+    $('btn-confirm-save').addEventListener('click', confirmSave);
+    $('btn-revert').addEventListener('click', () => {
+      state.model = clone(state.origModel);
+      state.dirty = false;
+      state.validation = state.detail.validation || { ok: true, errors: [], warnings: [] };
+      renderEditor();
+      renderPreview();
+      renderValidation();
+      renderStatusbar();
+    });
+    $('btn-copy-path').addEventListener('click', () => state.detail && copyText(state.detail.meta.repo_rel));
+    $('btn-new-monster').addEventListener('click', () => openCreateModal(''));
+    $('btn-dup-monster').addEventListener('click', () => openCreateModal(state.selectedId || ''));
+    $('btn-cr-preview').addEventListener('click', () => submitCreate(true));
+    $('btn-cr-confirm').addEventListener('click', () => submitCreate(false));
+    $('settings-form').addEventListener('submit', saveSettings);
+    $('btn-rm-back').addEventListener('click', () => switchTab('monsters'));
+    $('btn-show-guide').addEventListener('click', () => openModal('modal-guide'));
+    $('btn-guide-ok').addEventListener('click', closeModals);
+
+    $('btn-prev-stand').addEventListener('click', () => {
+      state.previewMode = 'stand';
+      $('btn-prev-stand').classList.add('active');
+      $('btn-prev-walk').classList.remove('active');
+      setupWalkTimer();
+    });
+    $('btn-prev-walk').addEventListener('click', () => {
+      state.previewMode = 'walk';
+      $('btn-prev-walk').classList.add('active');
+      $('btn-prev-stand').classList.remove('active');
+      setupWalkTimer();
+    });
+    $('btn-prev-zoom').addEventListener('click', () => {
+      state.previewZoom = state.previewZoom === 1 ? 2 : (state.previewZoom === 2 ? 3 : 1);
+      $('btn-prev-zoom').textContent = `${state.previewZoom}×`;
+      renderPreview();
+    });
+
+    document.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', closeModals));
+    $('modal-backdrop').addEventListener('click', (e) => { if (e.target === $('modal-backdrop')) closeModals(); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeModals(); return; }
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'k') { e.preventDefault(); openCmdK(); }
+      else if (k === 's') { e.preventDefault(); if (!$('btn-save').disabled) openDiffAndSave(); }
+      else if (k === 'z' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        e.preventDefault(); if (!$('btn-undo').disabled) undoLast();
+      }
+      else if (k === 'd') { e.preventDefault(); if (state.selectedId) openCreateModal(state.selectedId); }
+    });
+  }
+
+  boot();
+})();

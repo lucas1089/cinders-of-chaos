@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Cinders Forge local web server (127.0.0.1 only, stdlib only).
+
+Usage:
+    python3 -I tools/forge/forge.py [--port 8765] [--no-open] [--config PATH]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import os
+import sys
+import urllib.parse
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
+
+FORGE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = FORGE_DIR / "static"
+if str(FORGE_DIR) not in sys.path:
+    sys.path.insert(0, str(FORGE_DIR))
+
+from core import checks as forge_checks  # noqa: E402
+from core import closed_lists as forge_lists  # noqa: E402
+from core.config import (  # noqa: E402
+    DEFAULT_CONFIG_PATH,
+    ForgeConfig,
+    ensure_under,
+    load_config,
+    save_config,
+    validate_config_update,
+)
+from core.items_index import ItemsIndex  # noqa: E402
+from core.jobs import JobManager  # noqa: E402
+from core.monsters import MonsterStore  # noqa: E402
+from core.ownership import OwnershipMap  # noqa: E402
+from core.sprites import SpriteProvider  # noqa: E402
+
+
+class ForgeApp:
+    def __init__(self, cfg: Optional[ForgeConfig] = None, config_path: Optional[Path] = None) -> None:
+        self.config_path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
+        self.cfg = cfg if cfg is not None else load_config(self.config_path)
+        self.jobs = JobManager()
+        self.rebuild_state()
+
+    def rebuild_state(self) -> None:
+        repo = self.cfg.resolved_repo_dir()
+        base = self.cfg.resolved_base_dir()
+        pair = self.cfg.resolved_pair_dir()
+        self.lists = forge_lists.load_closed_lists(repo)
+        self.ownership = OwnershipMap(repo)
+        self.items = ItemsIndex(repo, base)
+        self.monsters = MonsterStore(self.cfg, self.items, self.ownership, self.lists)
+        self.sprites = SpriteProvider(repo, pair)
+
+    def status_dict(self) -> Dict[str, Any]:
+        repo = self.cfg.resolved_repo_dir()
+        mc = self.monsters.counts()
+        gst = forge_checks.git_status(repo)
+        return {
+            "app": "Cinders Forge",
+            "phase": 1,
+            "config": self.cfg.to_public_dict(),
+            "sprites": self.sprites.status(),
+            "pair_name": self.lists["pair_name"],
+            "pair_outfits": self.lists["pair_outfits"],
+            "counts": {
+                **mc,
+                "items": len(self.items.items),
+                "spells": len(self.lists["spells"]),
+                "effects": len(self.lists["magic_effects"]),
+                "shoot_effects": len(self.lists["shoot_effects"]),
+            },
+            "rate_loot": self.monsters.rate_loot,
+            "undo_count": len(self.monsters.undo_stack),
+            "lang": self.cfg.lang,
+            "git": gst,
+        }
+
+
+def _make_handler(app: ForgeApp):
+    class ForgeHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            if os.environ.get("FORGE_VERBOSE"):
+                super().log_message(format, *args)
+
+        def _send_bytes(self, body: bytes, content_type: str, status: int = 200) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _send_json(self, data: Any, status: int = 200) -> None:
+            raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+            self._send_bytes(raw, "application/json; charset=utf-8", status)
+
+        def _send_empty(self, status: int = 204) -> None:
+            self.send_response(status)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+
+        def _read_json(self) -> Dict[str, Any]:
+            length = int(self.headers.get("Content-Length") or "0")
+            if length > 10 * 1024 * 1024:
+                raise ValueError("Payload too large.")
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            data = json.loads(raw.decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("JSON object expected.")
+            return data
+
+        def _serve_static(self, rel_path: str) -> None:
+            try:
+                target = ensure_under(STATIC_DIR / rel_path, STATIC_DIR)
+            except ValueError:
+                self._send_json({"error": "Forbidden"}, HTTPStatus.FORBIDDEN)
+                return
+            if not target.is_file():
+                self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+                return
+            ctype, _ = mimetypes.guess_type(str(target))
+            if target.suffix == ".js":
+                ctype = "application/javascript; charset=utf-8"
+            elif target.suffix == ".css":
+                ctype = "text/css; charset=utf-8"
+            elif target.suffix == ".html":
+                ctype = "text/html; charset=utf-8"
+            self._send_bytes(target.read_bytes(), ctype or "application/octet-stream", 200)
+
+        def do_GET(self) -> None:  # noqa: N802
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
+            qs = urllib.parse.parse_qs(parsed.query)
+
+            def q(key: str, default: str = "") -> str:
+                vals = qs.get(key)
+                return vals[0] if vals else default
+
+            try:
+                if path == "/" or path == "/index.html":
+                    self._serve_static("index.html")
+                    return
+                if path == "/favicon.ico":
+                    self._send_empty(HTTPStatus.NO_CONTENT)
+                    return
+                if path.startswith("/static/"):
+                    self._serve_static(path[len("/static/"):])
+                    return
+                if path == "/api/status":
+                    self._send_json(app.status_dict())
+                    return
+                if path == "/api/closed-lists":
+                    self._send_json(forge_lists.public_closed_lists(app.lists))
+                    return
+                if path == "/api/monsters":
+                    self._send_json({
+                        "items": app.monsters.list_summary(),
+                        "counts": app.monsters.counts(),
+                        "rate_loot": app.monsters.rate_loot,
+                    })
+                    return
+                if path == "/api/monsters/detail":
+                    mid = q("id")
+                    if not mid:
+                        self._send_json({"error": "Missing id"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    self._send_json(app.monsters.detail(mid))
+                    return
+                if path == "/api/items":
+                    query = q("q", "")
+                    limit = int(q("limit", "40") or "40")
+                    self._send_json({"items": app.items.search(query, limit=limit)})
+                    return
+                if path == "/api/sprite/outfit":
+                    look = int(q("look", "0") or "0")
+                    direction = q("dir", "s")
+                    phase = int(q("phase", "0") or "0")
+                    png = app.sprites.render_outfit_png(look, direction=direction, phase=phase)
+                    if png is None:
+                        self._send_empty(HTTPStatus.NO_CONTENT)
+                        return
+                    self._send_bytes(png, "image/png", 200)
+                    return
+                if path == "/api/sprite/item":
+                    iid = int(q("id", "0") or "0")
+                    png = app.sprites.render_item_png(iid)
+                    if png is None:
+                        self._send_empty(HTTPStatus.NO_CONTENT)
+                        return
+                    self._send_bytes(png, "image/png", 200)
+                    return
+                if path == "/api/jobs":
+                    self._send_json({"jobs": app.jobs.list()})
+                    return
+                if path.startswith("/api/jobs/"):
+                    jid = path[len("/api/jobs/"):].strip("/")
+                    job = app.jobs.get(jid)
+                    if not job:
+                        self._send_json({"error": "Job not found"}, HTTPStatus.NOT_FOUND)
+                        return
+                    self._send_json(job)
+                    return
+                if path == "/api/git/status":
+                    self._send_json(forge_checks.git_status(app.cfg.resolved_repo_dir()))
+                    return
+                if path == "/api/config":
+                    self._send_json(app.cfg.to_public_dict())
+                    return
+                self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
+            except KeyError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:  # pragma: no cover - defensive
+                self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+        def do_POST(self) -> None:  # noqa: N802
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
+            try:
+                body = self._read_json()
+                if path == "/api/monsters/validate":
+                    mid = str(body.get("id") or "")
+                    model = body.get("model") or {}
+                    orig = body.get("orig_model")
+                    res = app.monsters.validate_monster(mid, model, orig_model=orig)
+                    self._send_json(res)
+                    return
+                if path == "/api/monsters/diff":
+                    mid = str(body.get("id") or "")
+                    model = body.get("model") or {}
+                    self._send_json(app.monsters.preview_diff(mid, model))
+                    return
+                if path == "/api/monsters/save":
+                    mid = str(body.get("id") or "")
+                    model = body.get("model") or {}
+                    res = app.monsters.save_monster(mid, model)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/monsters/create":
+                    res = app.monsters.create_monster(
+                        name=str(body.get("name") or ""),
+                        name_description=str(body.get("name_description") or ""),
+                        folder=str(body.get("folder") or ""),
+                        copy_from=str(body.get("copy_from") or ""),
+                        family=str(body.get("family") or ""),
+                        pt_name=str(body.get("pt_name") or ""),
+                        dry_run=bool(body.get("dry_run", False)),
+                    )
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/undo":
+                    res = app.monsters.undo_last()
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/checks/run":
+                    target = str(body.get("target") or "all")
+                    job = forge_checks.start_checks_job(app.jobs, app.cfg, target=target)
+                    self._send_json(job, HTTPStatus.ACCEPTED)
+                    return
+                if path.startswith("/api/jobs/") and path.endswith("/cancel"):
+                    jid = path[len("/api/jobs/") : -len("/cancel")].strip("/")
+                    job = app.jobs.cancel(jid)
+                    if not job:
+                        self._send_json({"error": "Job not found"}, HTTPStatus.NOT_FOUND)
+                        return
+                    self._send_json(job)
+                    return
+                if path == "/api/git/commit":
+                    msg = str(body.get("message") or "")
+                    files = body.get("files")
+                    res = forge_checks.git_commit_with_checks(
+                        app.cfg,
+                        msg,
+                        files=[str(f) for f in files] if isinstance(files, list) else None,
+                    )
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/config":
+                    new_cfg = validate_config_update(body, app.cfg)
+                    save_config(new_cfg, app.config_path)
+                    app.cfg = new_cfg
+                    app.rebuild_state()
+                    self._send_json({"ok": True, "config": app.cfg.to_public_dict(), "status": app.status_dict()})
+                    return
+                self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
+            except KeyError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:  # pragma: no cover - defensive
+                self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    return ForgeHandler
+
+
+def create_server(port: int = 8765, config_path: Optional[Path] = None, cfg: Optional[ForgeConfig] = None) -> Tuple[ThreadingHTTPServer, ForgeApp]:
+    app = ForgeApp(cfg=cfg, config_path=config_path)
+    server = ThreadingHTTPServer(("127.0.0.1", int(port)), _make_handler(app))
+    server.daemon_threads = True
+    return server, app
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="Cinders Forge local web app")
+    ap.add_argument("--port", type=int, default=0, help="Port on 127.0.0.1 (default: config or 8765)")
+    ap.add_argument("--no-open", action="store_true", help="Do not open a browser tab automatically")
+    ap.add_argument("--config", default="", help="Path to forge.json")
+    args = ap.parse_args(argv)
+
+    cfg_path = Path(args.config) if args.config else DEFAULT_CONFIG_PATH
+    cfg = load_config(cfg_path)
+    port = args.port if args.port else cfg.port
+    server, _app = create_server(port=port, config_path=cfg_path, cfg=cfg)
+    actual_port = server.server_address[1]
+    url = f"http://127.0.0.1:{actual_port}"
+    print(f"Cinders Forge listening on {url} (Ctrl+C to stop)", flush=True)
+    if not args.no_open and os.environ.get("DISPLAY"):
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.", flush=True)
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

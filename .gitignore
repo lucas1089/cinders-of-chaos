@@ -15,3 +15,7 @@ client/tools/sprites/art_import/reward_chest_front.png
 .claude/worktrees/
 unity/Client/Assets/Chaos/Unity/Resources/FrontArt/pk_*
 unity/Client/Assets/Chaos/Unity/Resources/FrontArt/fx_*
+# Cinders Forge local runtime config, backups, and caches
+tools/forge/forge.json
+tools/forge/backups/
+tools/forge/data/*.cache.json
