@@ -1,0 +1,81 @@
+# Cinders Forge
+
+Ferramenta web local e offline de edição, validação e estudo do Cinders of Chaos.
+Roda exclusivamente em `127.0.0.1` usando apenas Python stdlib no servidor e HTML/CSS/JS puro no cliente, sem dependências externas ou CDN.
+
+Consulte a especificação completa em [docs/FORGE.md](../../docs/FORGE.md).
+
+## Como iniciar
+
+```bash
+python3 -I tools/forge/forge.py
+```
+
+Opções de linha de comando:
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--port` | `forge.json` ou `8765` | Porta local em `127.0.0.1`. |
+| `--config` | `tools/forge/forge.json` | Caminho alternativo do arquivo de configuração local. |
+| `--no-open` | falso | Não abre o navegador automaticamente. |
+
+## Configuração local (`tools/forge/forge.json`)
+
+O arquivo `tools/forge/forge.json` fica fora do git e não guarda segredos, tokens ou senhas.
+Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
+
+```json
+{
+  "repo_dir": "",
+  "base_dir": "/caminho/para/server/data",
+  "pair_dir": "/caminho/para/par",
+  "lang": "pt-BR",
+  "port": 8765,
+  "map_style_dirs": [
+    {"path": "/caminho/para/mapas", "category": "hunts"}
+  ],
+  "study_dirs": [
+    {"path": "/caminho/para/referencias", "category": "geral"}
+  ]
+}
+```
+
+- `base_dir`: pasta `data/` da base externa com `items/items.otb` e `items/items.xml`. Usada para resolver `server_id -> client_id` e filtrar itens pegáveis (`FLAG_PICKUPABLE`) ao estudar mapas `.otbm`.
+- `pair_dir`: pasta com o par `.dat` e `.spr` compilado para miniaturas de itens, outfits (com máscara RGBY de 4 cores e addons), efeitos e mísseis.
+- `map_style_dirs`: pastas extras com `.otbm` ou `.png`/`.webp` para a biblioteca de estilos da aba **Mapa**.
+- `study_dirs`: pastas locais lidas em modo somente leitura pela aba **Estudar** (`.otbm`, `.png`, `.webp`, `.obd`, `.dat`, `.spr`, `.otb`, `.otui`, `.ogg`, `.wav`, `.mp3`).
+
+## Abas disponíveis (fases 1 a 7)
+
+| Fase | Abas | Principais funções |
+|---|---|---|
+| 1 | `Monstros e Loot`, `Ajustes`, `?` | Edição cirúrgica de XML de monstros, loot, diff, backup `.bak`, undo e configuração local. |
+| 2 | `Itens` | Consulta dos itens da base e únicos, bônus, uso reverso e criação guiada. |
+| 3 | `Magias`, `Vocações`, `Calculadora` | Magias XML/Lua, 21 vocações em 7 linhas, sistemas próprios e simulação de combate/hunt. |
+| 4 | `NPCs`, `Missões`, `Textos`, `Ids` | NPCs e lojas (com alerta de loop de ouro), missões, strings i18n/pt-BR, mapa de storages e calendário. |
+| 5 | `Mapa`, `Estudar` | Planos `areaplan` em 12 sub-abas, prévia em memória, ranking de 8 seeds, compilação `.otbm` e Central de Estudo em 7 domínios. |
+| 6 | `Sprites` | Catálogo `OWN_ART`, palco 4 direções, caneta vermelha, 10 exportadores (incl. `.obd` v2 LZMA), `sprite_gate.py`, suporte a §3.8.1 e §3.8.2 (`struct_refs`) e navegador do par. |
+| 7 | `Looks`, `Créditos`, `Áudio & QA`, `Empacotamento`, `Cliente & Site`, `Configs Lua`, `Admin Ref` | Prévia de máscara de 4 cores e busca reversa de outfits/mounts, `CREDITS.md`, jobs locais permitidos, dry-run de empacotamento, leitura de configs Lua e atalho para `ADMIN_APP.md`. |
+
+## Atalhos de teclado
+
+- `Ctrl+K`: paleta rápida de comandos e navegação.
+- `Ctrl+S`: salvar alterações na aba ativa (mostra diff antes de gravar quando aplicável).
+- `Ctrl+Z`: desfazer a última gravação com restauração do backup `.bak`.
+
+## Segurança e privacidade
+
+- Escuta apenas em `127.0.0.1` e valida caminhos via `ensure_under`.
+- Arquivos estáticos, configs Lua, sprites `OWN_ART` e jobs usam listas fechadas (`STATIC_FILES`, `WHITELISTED_OPS_JOBS`, `known_sprites`).
+- Nenhum arquivo comprado, doado ou de `study_dirs` sai da máquina; perfis salvos em `tools/forge/data/*_profile.json` guardam apenas estatísticas agregadas (sem caminhos ou nomes externos).
+- A Forge não fala com o VPS nem faz deploy automático; operações de produção continuam no app de admin.
+
+## Testes
+
+```bash
+python3 -I -m py_compile tools/forge/forge.py tools/forge/forge_test.py tools/forge/core/*.py
+for f in tools/forge/static/*.js; do node --check "$f"; done
+python3 -I tools/forge/forge_test.py
+```
+
+Os arquivos gerados em tempo de execução (`tools/forge/forge.json`, `tools/forge/data/`, `tools/forge/out/`, `tools/forge/backups/`) são ignorados pelo git.

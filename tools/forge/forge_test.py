@@ -44,7 +44,13 @@ from core.ownership import OwnershipMap  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore, _eval_min_avg_max, _safe_eval_expr  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
-from core.sprites import SpriteProvider, _parse_otb_server_to_client, apply_outfit_mask_rgba  # noqa: E402
+from core.sprites import (  # noqa: E402
+    FLAG_PICKUPABLE,
+    SpriteProvider,
+    _parse_otb_server_to_client,
+    apply_outfit_mask_rgba,
+    parse_otb_pickupable_ids,
+)
 from core.study_store import DOMAIN_ORDER, StudyStore  # noqa: E402
 from core.texts_store import TextsStore, check_placeholders  # noqa: E402
 from core.vocations_store import VocationsStore  # noqa: E402
@@ -1101,6 +1107,108 @@ class Phase7LooksAndOpsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ops.start_job(JobManager(), "not_allowlisted_cmd")
         self.assertTrue(parse_credits_md("<!-- credits:begin -->\n## T {pt-BR: P}\n- **X**\n  - Author: A\n<!-- credits:end -->"))
+
+
+class ForgePolishTests(unittest.TestCase):
+    def test_struct_refs_and_gemini_struct(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="forge_sr_test_") as td:
+            tp = Path(td)
+            cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+            cfg.data_dir = lambda: tp / "data"  # type: ignore[method-assign]
+            cfg.backups_dir = lambda: tp / "bak"  # type: ignore[method-assign]
+            cfg.out_dir = lambda: tp / "out"  # type: ignore[method-assign]
+            ss = SpriteStudioStore(cfg)
+            self.assertIn("struct_human_base", ss.known_sprites)
+            self.assertIn("ember_cultist_struct", ss.known_sprites)
+            self.assertIn("struct_refs", ss.overview()["categories"])
+            self.assertTrue(any(e["id"] == "gemini_struct" for e in ss.overview()["executors"]))
+
+            for slug in ("struct_human_base", "ember_cultist_struct"):
+                det = ss.detail(slug)
+                self.assertEqual(det["cell"], 64)
+                self.assertEqual(det["walk_frames"], 7)
+                self.assertEqual(det["idle_frames"], 2)
+                for mode in ("stand", "walk", "idle", "sheet"):
+                    png = ss.render_frame_png(slug, mode=mode, direction="S", frame=0)
+                    w, h, _rgba = oe.decode_png_rgba(png)
+                    if mode == "sheet":
+                        self.assertEqual((w, h), (256, 576))
+                    else:
+                        self.assertEqual((w, h), (64, 64))
+
+            rev = ss.queue_refinement("ember_cultist_struct", {
+                "mode": "improve",
+                "executor": "gemini_struct",
+                "direction": "south",
+                "note": "keep base pose",
+            })
+            self.assertTrue(rev["ok"])
+            self.assertEqual(rev["revision"]["source_lock"], "OWN_ART")
+            self.assertIn("human_base.png@64,0,32,64", rev["revision"]["command"])
+            self.assertIn("--dir south", rev["revision"]["command"])
+
+    def test_otb_pickupable_parser(self) -> None:
+        def _esc(raw: bytes) -> bytes:
+            out = bytearray()
+            for b in raw:
+                if b in (0xFD, 0xFE, 0xFF):
+                    out.append(0xFD)
+                out.append(b)
+            return bytes(out)
+
+        def _node(ntype: int, payload: bytes) -> bytes:
+            return b"\xfe" + bytes([ntype]) + _esc(payload)
+
+        # Item 1: server_id 255 (requires 0xFF escape), FLAG_PICKUPABLE set
+        p1 = struct.pack("<I", FLAG_PICKUPABLE) + b"\x10" + struct.pack("<HH", 2, 255) + b"\x11" + struct.pack("<HH", 2, 300)
+        # Item 2: server_id 256, FLAG_PICKUPABLE not set
+        p2 = struct.pack("<I", 0) + b"\x10" + struct.pack("<HH", 2, 256) + b"\x11" + struct.pack("<HH", 2, 301)
+        otb_bytes = b"\x00\x00\x00\x00" + _node(0, b"\x00" * 4) + _node(1, p1) + b"\xff" + _node(1, p2) + b"\xff\xff"
+
+        with tempfile.TemporaryDirectory(prefix="forge_otb_pick_") as td:
+            otb_file = Path(td) / "base" / "items" / "items.otb"
+            otb_file.parent.mkdir(parents=True)
+            otb_file.write_bytes(otb_bytes)
+            picked = parse_otb_pickupable_ids(otb_file)
+            self.assertEqual(picked, {255})
+
+            cfg = ForgeConfig(repo_dir=str(REPO_DIR), base_dir=str(Path(td) / "base"))
+            ms = MapStore(cfg)
+            self.assertIn(255, ms._pickupable_ids())
+
+    def test_study_dirs_scan_and_privacy(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="forge_study_dirs_secret_") as td:
+            tp = Path(td)
+            sdir = tp / "private_ref_lib"
+            sdir.mkdir()
+            (sdir / "secret_map_alpha.otbm").write_bytes(b"\x00\x00\x00\x00")
+            (sdir / "secret_sprite_beta.png").write_bytes(oe.encode_png_rgba(2, 2, bytes((10, 20, 30, 255)) * 4))
+            (sdir / "secret_audio_gamma.ogg").write_bytes(b"OggS")
+
+            cfg = ForgeConfig(
+                repo_dir=str(REPO_DIR),
+                study_dirs=[{"path": str(sdir), "category": "geral"}],
+            )
+            cfg.data_dir = lambda: tp / "data"  # type: ignore[method-assign]
+            cfg.backups_dir = lambda: tp / "bak"  # type: ignore[method-assign]
+            ss = StudyStore(cfg, maps=MapStore(cfg), npcs=NpcStore(cfg), texts=TextsStore(cfg))
+
+            expected = {
+                "maps": "secret_map_alpha.otbm",
+                "sprites": "secret_sprite_beta.png",
+                "art_ui": "secret_sprite_beta.png",
+                "audio": "secret_audio_gamma.ogg",
+            }
+            for domain, fname in expected.items():
+                res = ss.analyze_domain(domain, use_cache=False)
+                names = {s["name"] for s in res["sources"]}
+                self.assertIn(fname, names, f"{domain} missing {fname}")
+                sv = ss.save_profile(domain)
+                self.assertTrue(sv["ok"])
+                raw_prof = (tp / "data" / Path(sv["profile_file"]).name).read_text(encoding="utf-8")
+                self.assertNotIn(str(sdir), raw_prof)
+                self.assertNotIn("private_ref_lib", raw_prof)
+                self.assertNotIn(fname, raw_prof)
 
 
 if __name__ == "__main__":

@@ -75,6 +75,41 @@ def _parse_otb_server_to_client(otb_path: Path) -> Dict[int, int]:
     return mapping
 
 
+FLAG_PICKUPABLE = 1 << 5
+
+
+def parse_otb_pickupable_ids(otb_path: Path) -> set[int]:
+    """Return server_id set for items with FLAG_PICKUPABLE (1 << 5) in items.otb."""
+    raw = otb_path.read_bytes()
+    out: set[int] = set()
+    first = True
+    for _ntype, a, b in _iter_otb_nodes(raw, 4):
+        chunk = raw[a:b]
+        pl = _OTB_UNESC_RE.sub(rb"\1", chunk) if b"\xfd" in chunk else chunk
+        if first:
+            first = False
+            continue
+        if len(pl) < 4:
+            continue
+        flags = struct.unpack_from("<I", pl, 0)[0]
+        if not (flags & FLAG_PICKUPABLE):
+            continue
+        k = 4
+        sid = 0
+        while k + 3 <= len(pl):
+            at = pl[k]
+            ln = struct.unpack_from("<H", pl, k + 1)[0]
+            k += 3
+            val = pl[k : k + ln]
+            k += ln
+            if at == 0x10 and len(val) >= 2:
+                sid = struct.unpack_from("<H", val, 0)[0]
+                break
+        if sid > 0:
+            out.add(sid)
+    return out
+
+
 def apply_outfit_mask_rgba(
     w: int,
     h: int,
