@@ -1675,6 +1675,13 @@
      "source": "https://github.com/Ludo-AI/ludo-cli"
     },
     {
+     "name": "nb3-pixel-character-craft",
+     "author": "nb3-pixel-character-craft contributors (cayden970207)",
+     "licence": "Dual License: CC0-1.0 (mannequins and pose cards); MIT (Python tools and documentation); the licence notice is kept in client/tools/sprites/nb3/LICENSE",
+     "use": "CC0 2-bone IK pose cards, virtual-pixel grid extraction, gait physics QC and sheet assembly tools (client/tools/sprites/nb3/) for generating character and creature sprites with Nano Banana 3; no bundled sample art ships in the game",
+     "source": "https://github.com/cayden970207/nb3-pixel-character-craft"
+    },
+    {
      "name": "jfxr",
      "author": "Thomas ten Cate",
      "licence": "BSD-3-Clause",

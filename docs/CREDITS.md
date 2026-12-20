@@ -1268,6 +1268,11 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Licence: MIT
   - Used for: reviewing walk cycles of our sprite sheets offline, telemetry and updates off (client/tools/art_studio/magictools/walk.py, test_kit.py); npm package @ludoai/cli 0.4.5, installed by hand for art review; not distributed with the client and not kept in this repository
   - Source: https://github.com/Ludo-AI/ludo-cli
+- **nb3-pixel-character-craft**
+  - Author: nb3-pixel-character-craft contributors (cayden970207)
+  - Licence: Dual License: CC0-1.0 (mannequins and pose cards); MIT (Python tools and documentation); the licence notice is kept in client/tools/sprites/nb3/LICENSE
+  - Used for: CC0 2-bone IK pose cards, virtual-pixel grid extraction, gait physics QC and sheet assembly tools (client/tools/sprites/nb3/) for generating character and creature sprites with Nano Banana 3; no bundled sample art ships in the game
+  - Source: https://github.com/cayden970207/nb3-pixel-character-craft
 - **jfxr**
   - Author: Thomas ten Cate
   - Licence: BSD-3-Clause
