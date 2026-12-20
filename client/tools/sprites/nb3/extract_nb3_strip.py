@@ -34,6 +34,7 @@ ARCH_GRID = {
     "heroic_128":    {"cell": 128, "foot_y": 110, "grid": (256, 144), "centers": [33, 96, 160, 223],  "base_y": 127},
     "side_chibi_64": {"cell": 64,  "foot_y": 59,  "grid": (192, 108), "centers": [24, 72, 120, 168],  "base_y": 92},
     "quad_pet_64":   {"cell": 64,  "foot_y": 51,  "grid": (200, 150), "centers": [25, 75, 125, 175],  "base_y": 62},
+    "cinders_oblique_64": {"cell": 64, "foot_x": 50, "foot_y": 52, "grid": (208, 117), "centers": [40, 92, 144, 196], "base_y": 88, "x_bounds": [0, 52, 104, 156, 208]},
 }
 
 # V5 Single-Shot 4:3 2x4 Grids (All 8 frames in ONE NB3 call — 50% cheaper & zero h0/h1 seam!)
@@ -42,6 +43,7 @@ ARCH_GRID_2X4 = {
     "cozy_48":     {"cell": 48, "foot_y": 40, "grid": (140, 105), "centers": [18, 53, 88, 123],  "row_base_y": [48, 100], "x_bounds": [0, 35, 70, 105, 140], "y_bounds": [0, 52, 105]},
     "studio_64":   {"cell": 64, "foot_y": 58, "grid": (180, 135), "centers": [23, 68, 113, 158], "row_base_y": [60, 127], "x_bounds": [0, 45, 90, 135, 180], "y_bounds": [0, 67, 135]},
     "quad_pet_64": {"cell": 64, "foot_y": 51, "grid": (200, 150), "centers": [25, 75, 125, 175], "row_base_y": [62, 137], "x_bounds": [0, 50, 100, 150, 200], "y_bounds": [0, 75, 150]},
+    "cinders_oblique_64": {"cell": 64, "foot_x": 50, "foot_y": 52, "grid": (208, 156), "centers": [40, 92, 144, 196], "row_base_y": [62, 140], "x_bounds": [0, 52, 104, 156, 208], "y_bounds": [0, 78, 156]},
 }
 
 
@@ -198,10 +200,11 @@ def extract_4_frames(img_path, archetype, ref2_path=None, out_strip_path=None):
             else:
                 ref_boxes.append(None)
 
-    # Split into 4 horizontal slots using midpoints between centers
-    bounds = [0] + [(centers[i] + centers[i + 1]) // 2 for i in range(3)] + [gw]
+    # Split into 4 horizontal slots using explicit x_bounds (when provided) or midpoints between centers
+    bounds = cfg.get("x_bounds") or ([0] + [(centers[i] + centers[i + 1]) // 2 for i in range(3)] + [gw])
     strip = Image.new("RGBA", (cell * 4, cell), (0, 0, 0, 0))
     frame_stats = []
+    anchor_x = cfg.get("foot_x")
 
     for i in range(4):
         x0, x1 = bounds[i], bounds[i + 1]
@@ -252,32 +255,28 @@ def extract_4_frames(img_path, archetype, ref2_path=None, out_strip_path=None):
 
         # Head-core + symmetric bob alignment (ELIMINATES 4px F7 jump-limp and cape/arm sideways wobble!)
         # 1) Vertical Y: align directly to the ref2 mannequin's exact vertical grid offset (dy_shift = foot_y - base_y)
-        #    so the character's head bob & ground plane follow the symmetric mannequin pixel-for-pixel instead of
-        #    jumping upward when a near-side foot lifts on F7!
         dy_shift = foot_y - base_y
         ty = y_min + dy_shift
         if ref_boxes and ref_boxes[i] is not None:
             ry0, ry1, rx0, rx1 = ref_boxes[i]
-            # Lock head-top relative to ref2's head-top (preserves symmetric Contact/Down/Passing/Up bob 100%!)
-            # Compute character's extra hair/hat height above mannequin head from median across all 4 frames later,
-            # or use direct grid offset `y_min + dy_shift` (exact since NB3 painted right onto ref2's grid!).
             pass
 
-        # 2) Horizontal X: compute center of mass of the CORE FACE + UPPER-TORSO BAND (38%..70% from top)
-        #    rather than top 30% — avoids being hijacked by asymmetric oversized hats (e.g. witch hats),
-        #    tall hairpins, swinging capes, or striding feet!
-        core_y0 = max(0, int(round(fh * 0.38)))
-        core_y1 = min(fh, max(core_y0 + 4, int(round(fh * 0.70))))
-        _, core_xs = np.where(crop[core_y0:core_y1, :, 3] > 0)
-        if len(core_xs):
-            head_cx_local = float(np.median(core_xs))
+        # 2) Horizontal X: preserve bottom-right oblique anchor when foot_x is configured; else center torso band
+        if anchor_x is not None:
+            tx = (x0 + x_min) - centers[i] + anchor_x
+            ty = max(0, min(cell - fh, ty))
+            tx = max(0, min(cell - fw, tx))
         else:
-            head_cx_local = fw / 2.0
-        tx = int(round(cell / 2.0 - head_cx_local))
-
-        # Clamp safely inside cell so nothing ever clips!
-        ty = max(1, min(cell - 1 - fh, ty))
-        tx = max(1, min(cell - 1 - fw, tx))
+            core_y0 = max(0, int(round(fh * 0.38)))
+            core_y1 = min(fh, max(core_y0 + 4, int(round(fh * 0.70))))
+            _, core_xs = np.where(crop[core_y0:core_y1, :, 3] > 0)
+            if len(core_xs):
+                head_cx_local = float(np.median(core_xs))
+            else:
+                head_cx_local = fw / 2.0
+            tx = int(round(cell / 2.0 - head_cx_local))
+            ty = max(1, min(cell - 1 - fh, ty))
+            tx = max(1, min(cell - 1 - fw, tx))
         strip.paste(Image.fromarray(crop, "RGBA"), (i * cell + tx, ty))
         frame_stats.append({"frame": i + 1, "h": fh, "w": fw, "tx": tx, "ty": ty})
 
@@ -421,7 +420,8 @@ def extract_8_frames_2x4(img_path, archetype, ref2_path=None, out_strip_path=Non
         fh, fw = crop.shape[:2]
 
         # Direct exact grid mapping: preserves NB3's native cohesive head+spine motion & foot grounding with ZERO shear!
-        tx = (vx0 + x_min) - centers[c] + (cell // 2)
+        anchor_x = cfg.get("foot_x", cell // 2)
+        tx = (vx0 + x_min) - centers[c] + anchor_x
         ty = (vy0 + y_min) - row_base_y[r] + foot_y
         tx = max(0, min(cell - fw, tx))
         ty = max(0, min(cell - fh, ty))

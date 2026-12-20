@@ -317,7 +317,8 @@ Standard method (owner 2026-12-20) for generating new character, NPC, creature, 
 |---|---|---|---|---|
 | `chibi_32` | 32 x 32 | 22-26 px | `4:3 2x4` (104 x 78) | Small icons, tiny critters |
 | `cozy_48` | 48 x 48 | 33-39 px | `4:3 2x4` (140 x 105) | Compact NPCs, low summons |
-| `studio_64` | 64 x 64 | 54-59 px | `4:3 2x4` (180 x 135) | 2 x 2 outfits, NPCs, medium creatures |
+| `studio_64` | 64 x 64 | 54-59 px | `4:3 2x4` (180 x 135) | Upright previews only (top-down camera) |
+| `cinders_oblique_64` | 64 x 64 | 33-38 px | `4:3 2x4` (208 x 156) / `16:9 1x4` (208 x 117) | Cinders 2 x 2 outfits and NPCs (canonical oblique lean 18-23 px, `S/E/N/W` zero mirroring) |
 | `heroic_128` | 128 x 128 | 85-91 px | `16:9 1x4` `h0+h1` (256 x 144) | 4 x 4 bosses and large hunts |
 | `quad_pet_64` | 64 x 64 | 31-44 px | `4:3 2x4` (200 x 150) | Quadruped beasts and mounts |
 
@@ -332,29 +333,44 @@ Standard method (owner 2026-12-20) for generating new character, NPC, creature, 
 ### Mandatory Cinders overrides
 
 - **Sources:** CC0 mannequins, text prompts in our own words, or tracked `OWN_ART` (`gemini_redraw.py`) only. Purchased, donor, library, Drive, and third-party art never go to any generator.
-- **Oblique lean and mirroring:** our engine renders creatures leaning up-left (south/east standing lean 9-26 px, `oblique_lean.py`). Horizontal mirroring (`W <- flip(E)`) flips the lean and breaks oblique continuity (`walk_sheet.py` mirror match 0.20-0.41 vs transpose 0.82-0.93). Generate **all 4 directions (`N, E, S, W`)** explicitly for final Cinders sheets (or test `walk_sheet.py` transpose as a draft verified by eye and lean). Use `assemble_sheet.py` auto-mirroring only for upright previews/drafts or symmetric lean-free objects.
+- **Oblique lean and mirroring:** our engine renders creatures leaning up-left (south/east standing lean 9-26 px, `oblique_lean.py`). Horizontal mirroring (`W <- flip(E)`) flips the lean and breaks oblique continuity (`walk_sheet.py` mirror match 0.20-0.41 vs transpose 0.82-0.93). Use `cinders_oblique_64` (`build_cinders_oblique_mannequins.py`) and generate **all 4 directions (`S, E, N, W`)** explicitly with `--perspective oblique4` / `oblique4_idle` (zero mirroring). Use `assemble_sheet.py` auto-mirroring only for upright previews/drafts or symmetric lean-free objects.
 - **Post-extraction gates:** after extraction, run `oblique_lean.py`, `walk_sheet.py`, `craft_check.py`, `style_check.py`, and `sprite_quality.py` before importing into a pair.
 
 ### Commands
 
 ```bash
-# 1. Regenerate CC0 mannequins (when global clone is not present)
+# 1. Build Cinders oblique 64x64 mannequins (walk 2x4 + idle 1x4, S/E/N/W, zero mirroring)
+python3 -I client/tools/sprites/nb3/build_cinders_oblique_mannequins.py --out-dir /tmp/nb3_oblique
+
+# Optional: standard upright/quadruped CC0 mannequins
 python3 -I client/tools/sprites/nb3/build_mannequin_library.py --out-dir /tmp/nb3_mannequins
 python3 -I client/tools/sprites/nb3/build_quad_mannequins.py --preset dog_shiba --name custom_hound --out-dir /tmp/nb3_quad
 
-# 2. Extract a raw 4:3 2x4 generation (8 frames in one call)
+# 2. Extract raw oblique generations (8-frame walk 2x4 and 4-frame idle 1x4)
 python3 -I client/tools/sprites/nb3/extract_nb3_strip.py \
   --input raw/char_S_2x4.jpg \
-  --archetype studio_64 \
+  --archetype cinders_oblique_64 \
   --output strips/char_S_2x4.png
+python3 -I client/tools/sprites/nb3/extract_nb3_strip.py \
+  --input raw/char_idle_S_1x4.jpg \
+  --archetype cinders_oblique_64 \
+  --layout 1x4 \
+  --output idle_strips/char_S.png
 
-# 3. Assemble preview sheet + gait QC JSON
+# 3. Assemble non-mirrored 4-direction sheets + gait QC JSON
 python3 -I client/tools/sprites/nb3/assemble_sheet.py \
-  --perspective topdown4 \
-  --archetype studio_64 \
+  --perspective oblique4 \
+  --archetype cinders_oblique_64 \
   --input-dir strips \
   --prefix char \
   --output out/char_walk_4dir.png \
+  --emit-meta
+python3 -I client/tools/sprites/nb3/assemble_sheet.py \
+  --perspective oblique4_idle \
+  --archetype cinders_oblique_64 \
+  --input-dir idle_strips \
+  --prefix char \
+  --output out/char_idle_4dir.png \
   --emit-meta
 ```
 

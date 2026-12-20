@@ -62,6 +62,7 @@ ARCH_CELL = {
     "heroic_128": 128,
     "side_chibi_64": 64,
     "quad_pet_64": 64,
+    "cinders_oblique_64": 64,
 }
 
 PERSPECTIVE_SPECS = {
@@ -103,6 +104,28 @@ PERSPECTIVE_SPECS = {
             ("E", "E", False),
             ("N", "N", False),
             ("W", "E", True),
+        ],
+    },
+    "oblique4": {
+        "frames": 8,
+        "halves": ("h0", "h1"),
+        "rows": [
+            ("S", "S", False),
+            ("E", "E", False),
+            ("N", "N", False),
+            ("W", "W", False),
+        ],
+    },
+    "oblique4_idle": {
+        "frames": 4,
+        "halves": (None,),
+        "recommendedFps": 4.0,
+        "frameDurationMs": 250,
+        "rows": [
+            ("S", "S", False),
+            ("E", "E", False),
+            ("N", "N", False),
+            ("W", "W", False),
         ],
     },
     "side2": {
@@ -186,7 +209,7 @@ def resolve_strip_path(input_dir, prefix, dir_code, half, pattern=None):
 def stabilize_row_image(row_im, cell, lock_head=False, head_ratio=None, neck_y_override=None):
     """Runs ground-safe whole-body alignment and optional rigid head+hat lock on a single direction row."""
     if head_ratio is None:
-        head_ratio = 0.50 if archetype == "side_chibi_64" else ARCH_HEAD_RATIO.get(cell, 0.40)
+        head_ratio = ARCH_HEAD_RATIO.get(cell, 0.40)
     arr = np.array(row_im.convert("RGBA"))
     n = arr.shape[1] // cell
     if n < 2:
@@ -335,6 +358,9 @@ def assemble_sheet(perspective, archetype, input_dir, prefix, output_path, patte
         # Quadrupeds use 4-beat alternating paws & horizontal silhouettes — do not flag bipedal heel-strike heuristics
         floating_rows = []
         passed = (total_clips == 0 and total_empty == 0)
+    elif archetype == "cinders_oblique_64":
+        # Oblique 136-deg figures shift horizontal torso-band centroid diagonally during stride even when head/feet are locked
+        passed = (total_clips == 0 and total_empty == 0 and max_wobble <= 4.5 and len(floating_rows) == 0)
     else:
         passed = (total_clips == 0 and total_empty == 0 and max_wobble <= 2.0 and len(floating_rows) == 0)
     hints = []
