@@ -6,7 +6,8 @@ script of its own.
     python3 -I gemini_redraw.py ref OUT.png FRAME... [--grid 4] [--cell 160] [--tight [--margin 2]] [--per-dir N | --dir D]   # FRAME: PNG or PNG@x,y,w,h
     python3 -I gemini_redraw.py send REF.png PROMPT.txt OUT.png [--model M] [--log CSV]   # key from GEMINI_API_KEY, never an argument
     python3 -I gemini_redraw.py cut MODEL.png OUT_DIR [--layout REF.json] [--block B] [--colours 40]
-    python3 -I gemini_redraw.py check DIR [--kind outfit_3] [--accent LO-HI] [--accent-px 6]
+    python3 -I gemini_redraw.py check DIR [--kind outfit_3] [--accent LO-HI] [--accent-px 6] [--eyes LO-HI]
+    python3 -I gemini_redraw.py facing-table   # the facing rule on every redraw of art_import/facing.csv (CI)
 
 `ref` puts our frames (row-major: a row per direction, north, east, south, west, a column per frame) on a GRID x GRID sheet of
 CELL px cells on flat magenta #FF00FF and writes REF.json beside it (grid, cell, the source canvas, the crop box, the direction and
@@ -45,7 +46,8 @@ OUT_DIR gets DIRECTION/frame_NNN.png, sheet.png (the frames on the canvas, rows 
 `check` reads OUT_DIR: the craft bar of the kind for each direction's strip (craft_check), the lean of each direction's first frame
 (oblique_lean.lean; the O728 band 9 to 26 px in south or east), the colour count, and with --accent the pixels of that hue
 (saturation over ACCENT_SAT) in every frame, so a held lantern, staff or weapon that drops out of one frame is found. Exit 1 when
-a rule fails. Needs numpy and Pillow (the fx venv of CI).
+a rule fails. With --eyes (the hue of the eyes only) the facing rule: west's eyes sit left of east's, north (the back) shows at
+most half of south's eye pixels, east, south and west show their eyes; run it on every redraw before it is committed. Needs numpy and Pillow (the fx venv of CI).
 """
 import argparse
 import base64
@@ -85,7 +87,7 @@ PHASE_STEP = 0.1
 CORE = 0.25                         # a block's sample: the pixels whose centres lie past this share of the block from each side
 ACCENT_SAT = 0.35
 ACCENT_PX = 6                       # the least accent pixels a frame keeps (a held thing that vanishes leaves none)
-MODEL = 'gemini-3-pro-image-preview'
+MODEL = 'gemini-nano-banana-3'       # Nano Banana 3 (owner 2026-12-20); the earlier requests used gemini-3-pro-image-preview (Nano Banana Pro)
 API = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent'
 KEY_ENV = 'GEMINI_API_KEY'
 # the folders of our own art (repository paths): PixelLab drawings from our words, our earlier redraws, our code-drawn references.
@@ -659,6 +661,101 @@ def report(by_dir, kind='outfit_3', hue=None, least=ACCENT_PX, allow=3, band=OL.
     return lines, ok
 
 
+EYE_ROWS = 0.35                     # the head: the top share of the figure's height
+EYE_SAT, EYE_V = 0.5, 0.5           # an eye pixel is a saturated, bright pixel of the eye hue in the head
+EYE_TOP = 60                        # of those, the brightest (from this percentile up): the eyes, not the hood's rim line
+FACE_SIDE = 0.15                    # west's eyes at least this share of the head's width left of east's
+WEST_LEFT = -0.10                   # and left of the head's middle (a west that looks at the viewer has them in the middle)
+NORTH_SHARE = 0.5                   # north (the back) shows at most this share of south's eye pixels
+EYES_LEAST = 2.0                    # east, south and west show at least this many eye pixels a frame (mean)
+
+
+def eyes(a, hue):
+    """(eye pixels, their x offset from the middle of the head on their rows, in head widths: < 0 left, > 0 right) of one
+    frame; (0, None) when the head holds none"""
+    on = a[..., 3] > 0
+    ys = np.nonzero(on.any(1))[0]
+    if not len(ys):
+        return 0, None
+    top, h = int(ys.min()), int(ys.max() - ys.min() + 1)
+    head = np.zeros_like(on)
+    head[top:top + max(2, int(h * EYE_ROWS))] = True
+    head &= on
+    rgb = a[..., :3].astype(float) / 255
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    d = mx - mn + 1e-9
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    deg = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    lo, hi = hue
+    inside = (deg >= lo) & (deg <= hi) if lo <= hi else (deg >= lo) | (deg <= hi)
+    acc = head & inside & (d / np.maximum(mx, 1e-6) > EYE_SAT) & (mx > EYE_V)
+    if not acc.any():
+        return 0, None
+    e = acc & (mx >= np.percentile(mx[acc], EYE_TOP))
+    ey, ex = np.nonzero(e)
+    rows = range(int(ey.min()), int(ey.max()) + 1)
+    left = min(int(np.nonzero(on[y])[0].min()) for y in rows if on[y].any())
+    right = max(int(np.nonzero(on[y])[0].max()) for y in rows if on[y].any())
+    return int(e.sum()), float((ex.mean() - (left + right) / 2.0) / max(1, right - left))
+
+
+def facing(by_dir, hue):
+    """(lines, ok): every direction looks its own way, by the eyes (hue: the eye colour only). In the game's angle every
+    direction leans up and to the left, so west is never east mirrored: the rule compares the two. West's eyes sit left of
+    east's by FACE_SIDE of the head's width (a west that looks at the viewer or to the right has them where east has them),
+    north is the back (at most NORTH_SHARE of south's eye pixels), and east, south and west show their eyes."""
+    got = {}
+    for dd in DIRS:
+        r = [eyes(a, hue) for a in by_dir.get(dd, [])]
+        offs = [o for _, o in r if o is not None]
+        got[dd] = (float(np.mean([n for n, _ in r])) if r else 0.0, float(np.median(offs)) if offs else None)
+    lines, ok = [], True
+    show = all(got[dd][0] >= EYES_LEAST for dd in ('east', 'south', 'west'))
+    ok &= show
+    lines.append('%s  eyes %g-%g seen in east, south and west (at least %g px a frame): %s' % (
+        'PASS' if show else 'FAIL', hue[0], hue[1], EYES_LEAST, ' '.join('%s %.1f' % (dd, got[dd][0]) for dd in DIRS)))
+    back = got['south'][0] > 0 and got['north'][0] <= NORTH_SHARE * got['south'][0]
+    ok &= back
+    lines.append('%s  north is the back: %.1f eye px against south %.1f (at most %g of it)' % (
+        'PASS' if back else 'FAIL', got['north'][0], got['south'][0], NORTH_SHARE))
+    e, w = got['east'][1], got['west'][1]
+    side = e is not None and w is not None and w - e <= -FACE_SIDE and w <= WEST_LEFT
+    ok &= side
+    lines.append('%s  west looks left: eyes at %s head widths, east at %s (west at most %+g and %g left of east)' % (
+        'PASS' if side else 'FAIL', '-' if w is None else '%+.2f' % w, '-' if e is None else '%+.2f' % e, WEST_LEFT, FACE_SIDE))
+    return lines, ok
+
+
+FACING = os.path.join(HERE, 'art_import', 'facing.csv')
+FACING_HEADER = ['dir', 'eyes', 'open']
+
+
+def facing_table(path=FACING, repo=REPO):
+    """(lines, ok): the facing rule on every row of art_import/facing.csv (dir: a folder of DIRECTION/frame_NNN.png in the
+    repository; eyes: LO-HI; open: empty, or why the row may fail for now). A row without `open` must pass; an open row that
+    passes is stale and fails too, so the list only shrinks."""
+    lines, ok = [], True
+    with open(path, newline='') as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
+        where = os.path.join(repo, r['dir'])
+        if not os.path.isdir(where):
+            lines.append('FAIL  %s: no such folder' % r['dir'])
+            ok = False
+            continue
+        more, good = facing(read_frames(where), parse_range(r['eyes']))
+        opened = bool((r.get('open') or '').strip())
+        if opened and good:
+            lines.append('FAIL  %s passes now: clear its `open` (%s)' % (r['dir'], r['open']))
+            ok = False
+        elif not opened and not good:
+            lines.append('FAIL  %s: %s' % (r['dir'], ' | '.join(x for x in more if x.startswith('FAIL'))))
+            ok = False
+        else:
+            lines.append('%s  %s%s' % ('OPEN' if opened else 'PASS', r['dir'], ' (%s)' % r['open'] if opened else ''))
+    return lines, ok
+
+
 def height(a):
     ys = np.nonzero(a[..., 3].any(1))[0]
     return int(ys.max() - ys.min() + 1) if len(ys) else 0
@@ -696,6 +793,9 @@ def main(argv=None):
     p.add_argument('--accent')
     p.add_argument('--accent-px', type=int, default=ACCENT_PX)
     p.add_argument('--accent-rows', default='0-1')
+    p.add_argument('--eyes', help='LO-HI: the hue of the eyes only; checks that each direction looks its own way')
+    p = sub.add_parser('facing-table')
+    p.add_argument('--table', default=FACING)
     a = ap.parse_args(argv)
     if a.cmd == 'ref':
         lay = write_ref(a.out, a.frames, a.grid, a.cell, a.tight, a.margin, per_dir=a.per_dir, one_dir=a.dir)
@@ -724,8 +824,17 @@ def main(argv=None):
             json.dump(facts, f, indent=1)
         print('cut %s: %s' % (a.out_dir, json.dumps(facts)))
         return 0
-    lines, ok = report(read_frames(a.dir), a.kind, parse_range(a.accent) if a.accent else None, a.accent_px,
+    if a.cmd == 'facing-table':
+        lines, ok = facing_table(a.table)
+        print('\n'.join(lines))
+        return 0 if ok else 1
+    by_dir = read_frames(a.dir)
+    lines, ok = report(by_dir, a.kind, parse_range(a.accent) if a.accent else None, a.accent_px,
                        span=parse_range(a.accent_rows))
+    if a.eyes:
+        more, good = facing(by_dir, parse_range(a.eyes))
+        lines += more
+        ok &= good
     print('\n'.join(lines))
     return 0 if ok else 1
 
