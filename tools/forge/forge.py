@@ -24,6 +24,9 @@ STATIC_FILES = {
     "forge.css": ("forge.css", "text/css; charset=utf-8"),
     "forge.js": ("forge.js", "application/javascript; charset=utf-8"),
     "items.js": ("items.js", "application/javascript; charset=utf-8"),
+    "spells.js": ("spells.js", "application/javascript; charset=utf-8"),
+    "vocations.js": ("vocations.js", "application/javascript; charset=utf-8"),
+    "calc.js": ("calc.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
@@ -42,7 +45,9 @@ from core.items_store import ItemStore  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.spells_store import SpellStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
+from core.vocations_store import VocationsStore  # noqa: E402
 
 
 class ForgeApp:
@@ -62,6 +67,8 @@ class ForgeApp:
         self.items = ItemsIndex(repo, base)
         self.monsters = MonsterStore(self.cfg, self.items, self.ownership, self.lists)
         self.item_store = ItemStore(self.cfg, self.items, self.monsters)
+        self.spell_store = SpellStore(self.cfg, self.monsters)
+        self.vocations = VocationsStore(self.cfg, self.monsters)
         self.sprites = SpriteProvider(repo, pair)
 
     def undo_count(self) -> int:
@@ -76,6 +83,7 @@ class ForgeApp:
             if kind == "monster":
                 res = self.monsters.undo_last()
                 self.item_store.reload()
+                self.spell_store.reload()
                 res["undo_count"] = self.undo_count()
                 return res
             if kind == "item":
@@ -83,6 +91,12 @@ class ForgeApp:
                     self.item_store.undo_stack.pop()
                 res = self.item_store.restore_undo_entry(payload)
                 self.monsters.reload()
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "spell":
+                if self.spell_store.undo_stack:
+                    self.spell_store.undo_stack.pop()
+                res = self.spell_store.restore_undo_entry(payload)
                 res["undo_count"] = self.undo_count()
                 return res
         if self.monsters.undo_stack:
@@ -94,6 +108,11 @@ class ForgeApp:
             res = self.item_store.restore_undo_entry(entry)
             res["undo_count"] = self.undo_count()
             return res
+        if self.spell_store.undo_stack:
+            entry = self.spell_store.undo_stack.pop()
+            res = self.spell_store.restore_undo_entry(entry)
+            res["undo_count"] = self.undo_count()
+            return res
         return {"ok": False, "error": "Nada para desfazer."}
 
     def status_dict(self) -> Dict[str, Any]:
@@ -102,7 +121,7 @@ class ForgeApp:
         gst = forge_checks.git_status(repo)
         return {
             "app": "Cinders Forge",
-            "phase": 2,
+            "phase": 3,
             "config": self.cfg.to_public_dict(),
             "sprites": self.sprites.status(),
             "pair_name": self.lists["pair_name"],
@@ -113,6 +132,8 @@ class ForgeApp:
                 "unique_items": len(self.item_store.uniques),
                 "csv_items": len(self.item_store.csv_items),
                 "spells": len(self.lists["spells"]),
+                "spells_xml": len(self.spell_store.player_spells),
+                "vocations": len(self.vocations.vocations),
                 "effects": len(self.lists["magic_effects"]),
                 "shoot_effects": len(self.lists["shoot_effects"]),
             },
@@ -245,6 +266,44 @@ def _make_handler(app: ForgeApp):
                         src = "unique"
                     self._send_json(app.item_store.detail(int(raw_id), source=src))
                     return
+                if path == "/api/spells/meta":
+                    self._send_json(app.spell_store.meta())
+                    return
+                if path == "/api/spells/next-id":
+                    self._send_json(app.spell_store.next_free_id())
+                    return
+                if path == "/api/spells/list":
+                    self._send_json(app.spell_store.list_spells(
+                        query=q("q", ""),
+                        filter_key=q("filter", "all"),
+                        vocation=q("vocation", "all"),
+                        sort_key=q("sort", "id"),
+                        page=int(q("page", "1") or "1"),
+                        page_size=int(q("page_size", "80") or "80"),
+                    ))
+                    return
+                if path == "/api/spells/detail":
+                    src = q("source", "player")
+                    if src not in ("player", "monster"):
+                        src = "player"
+                    raw_id = q("id", "")
+                    if src == "player":
+                        if not raw_id.isdigit():
+                            self._send_json({"error": "Invalid numeric spell id"}, HTTPStatus.BAD_REQUEST)
+                            return
+                        self._send_json(app.spell_store.detail(int(raw_id), source="player"))
+                    else:
+                        if not raw_id:
+                            self._send_json({"error": "Missing monster spell name"}, HTTPStatus.BAD_REQUEST)
+                            return
+                        self._send_json(app.spell_store.detail(raw_id, source="monster"))
+                    return
+                if path == "/api/vocations/overview":
+                    self._send_json(app.vocations.overview(levels=q("levels", "")))
+                    return
+                if path == "/api/vocations/systems":
+                    self._send_json(app.vocations.systems_overview())
+                    return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")
                     direction = q("dir", "s")
@@ -367,6 +426,60 @@ def _make_handler(app: ForgeApp):
                     else:
                         res.pop("undo_entry", None)
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/spells/validate":
+                    entry = body.get("entry") or {}
+                    is_new = bool(body.get("is_new", False))
+                    self._send_json(app.spell_store.validate_entry(entry, is_new=is_new))
+                    return
+                if path == "/api/spells/diff":
+                    sid = int(body.get("id") or 0)
+                    raw_xml = body.get("raw_xml")
+                    entry = body.get("entry")
+                    res = app.spell_store.preview_diff(sid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None)
+                    self._send_json(res)
+                    return
+                if path == "/api/spells/save":
+                    sid = int(body.get("id") or 0)
+                    raw_xml = body.get("raw_xml")
+                    entry = body.get("entry")
+                    res = app.spell_store.save_spell(sid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None)
+                    if res.get("ok") and res.get("changed") and res.get("undo_entry"):
+                        app.record_undo("spell", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    else:
+                        res.pop("undo_entry", None)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/spells/create":
+                    res = app.spell_store.create_spell(
+                        entry=body.get("entry") or {},
+                        comment=str(body.get("comment") or ""),
+                        dry_run=bool(body.get("dry_run", False)),
+                    )
+                    if res.get("ok") and not res.get("dry_run") and res.get("undo_entry"):
+                        app.record_undo("spell", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    else:
+                        res.pop("undo_entry", None)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/spells/damage":
+                    sid = int(body.get("id") or 0)
+                    lv = int(body.get("level") or 500)
+                    ml = int(body.get("magic_level") or 80)
+                    voc = str(body.get("vocation") or "Warrior")
+                    self._send_json(app.spell_store.eval_damage(sid, level=lv, magic_level=ml, vocation=voc))
+                    return
+                if path == "/api/calc/simulate":
+                    res = app.vocations.calculate_combat(
+                        class_name=str(body.get("class_name") or "Juggernaut"),
+                        level=int(body.get("level") or 500),
+                        magic_level=int(body["magic_level"]) if body.get("magic_level") not in (None, "") else None,
+                        monster_id=str(body.get("monster_id") or ""),
+                        pack_size=int(body.get("pack_size") or 5),
+                    )
+                    self._send_json(res)
                     return
                 if path == "/api/undo":
                     res = app.undo_last()
