@@ -574,7 +574,113 @@
         </div>
       </section>
 
-      <!-- Roadmap Placeholder View for Phases 2-7 -->
+      <!-- Map Generator View (Phase 5) -->
+      <section id="view-map" class="view-monsters hidden">
+        <aside class="col-list">
+          <div class="list-head">
+            <input id="map-search" class="input" type="search" placeholder="Buscar plano, bioma ou estilo...">
+            <div id="map-source-chips" class="chip-row"></div>
+            <div class="filter-row">
+              <select id="map-biome-filter" class="select"></select>
+            </div>
+            <div id="map-list-count" class="list-count mono"></div>
+          </div>
+          <div id="map-list" class="monster-list"></div>
+          <div class="list-foot">
+            <button id="btn-map-new" class="btn btn-secondary" type="button">+ Novo</button>
+            <button id="btn-map-dup" class="btn btn-secondary" type="button">Duplicar</button>
+          </div>
+        </aside>
+
+        <section class="col-editor">
+          <div class="editor-head">
+            <div class="editor-title-wrap">
+              <h1 id="map-title">Mapa</h1>
+              <span id="map-ro-badge" class="badge hidden">somente leitura</span>
+              <span id="map-dirty-badge" class="badge badge-warn hidden">alterado</span>
+            </div>
+            <div class="editor-path mono muted" id="map-path"></div>
+          </div>
+          <div id="map-subtabs" class="map-subtabs-bar"></div>
+          <div id="map-editor-body" class="editor-body"></div>
+        </section>
+
+        <aside class="col-preview">
+          <div class="preview-card">
+            <div class="card-title-row">
+              <span class="card-title">Prévia do mapa</span>
+              <button id="btn-map-zoom" class="btn-chip" type="button">2×</button>
+            </div>
+            <div id="map-floor-tabs" class="chip-row"></div>
+            <div class="map-preview-wrap">
+              <canvas id="map-canvas" class="hidden"></canvas>
+              <div id="map-canvas-empty" class="muted" style="font-size:12px">Clique em <strong>Renderizar prévia</strong> para compilar.</div>
+            </div>
+            <div id="map-preview-meta" class="muted mono" style="font-size:11px"></div>
+            <label class="field-inline" style="font-size:11.5px">
+              <input id="map-upper-ghost" type="checkbox">
+              <span>Andar de cima transparente</span>
+            </label>
+            <div class="form-actions" style="flex-wrap:wrap;gap:6px">
+              <button id="btn-map-preview" class="btn btn-primary" type="button">Renderizar prévia</button>
+              <button id="btn-map-seeds" class="btn btn-secondary" type="button">8 seeds</button>
+              <button id="btn-map-compile" class="btn btn-secondary" type="button">Compilar .otbm</button>
+            </div>
+          </div>
+
+          <div class="preview-card">
+            <div class="card-title">Seeds clicáveis (top 8)</div>
+            <div id="map-seeds-grid" class="map-seeds-grid"></div>
+          </div>
+
+          <div class="preview-card">
+            <div class="card-title-row">
+              <span class="card-title">QA e checagens</span>
+              <button id="btn-map-run-ci" class="btn-chip" type="button">Rodar CI</button>
+            </div>
+            <div id="map-validation" class="validation-list"></div>
+            <div id="map-ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Study Hub View (Phase 5) -->
+      <section id="view-study" class="hidden" style="height:100%">
+        <div class="study-shell">
+          <div class="study-domain-bar">
+            <div id="study-domain-tabs" class="chip-row"></div>
+            <div class="form-actions" style="gap:6px">
+              <button id="btn-study-rescan" class="btn btn-secondary" type="button">Reescanear</button>
+              <button id="btn-study-run" class="btn btn-primary" type="button">Estudar</button>
+              <button id="btn-study-save-profile" class="btn btn-secondary" type="button">Gravar perfil</button>
+            </div>
+          </div>
+          <div class="study-cols">
+            <aside class="col-list" style="padding:12px;gap:8px;overflow-y:auto">
+              <div class="card-title">Fontes analisadas</div>
+              <div id="study-profile-path" class="mono muted" style="font-size:10.5px;word-break:break-all"></div>
+              <div id="study-sources" style="display:flex;flex-direction:column;gap:6px"></div>
+            </aside>
+            <section class="col-editor" style="padding:14px;gap:12px;overflow-y:auto">
+              <div id="study-kpis" class="kpi-grid"></div>
+              <div class="card-title">Faixas: Cinders (dourado) vs referência (cinza)</div>
+              <div id="study-bands" class="study-bands-wrap"></div>
+            </section>
+            <aside class="col-preview" style="padding:12px;gap:10px;overflow-y:auto">
+              <div class="preview-card">
+                <div class="card-title-row">
+                  <span class="card-title">Fila de anomalias</span>
+                  <button id="btn-study-run-ci" class="btn-chip" type="button">Rodar CI</button>
+                </div>
+                <div id="study-anomalies" style="display:flex;flex-direction:column;gap:7px"></div>
+                <div id="study-ci-results" class="ci-results"></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- Roadmap Placeholder View for Phases 6-7 -->
       <section id="view-roadmap" class="view-single hidden">
         <div class="single-card roadmap-card">
           <span id="rm-phase" class="badge badge-gold"></span>
@@ -824,6 +930,24 @@
         <button id="btn-tcr-preview" class="btn btn-primary" type="button">Ver diff e gravar</button>
       </div>
     </div>
+    <!-- New / Duplicate Map Plan Modal (Phase 5) -->
+    <div id="modal-map-new" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mcr-title">
+      <div class="modal-head">
+        <h2 id="mcr-title">Novo plano de área</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <label class="field"><span>ID do plano (slug)</span><input id="mcr-id" class="input mono" type="text" placeholder="ashen_hollow"></label>
+          <label class="field"><span>Copiar de</span><select id="mcr-source" class="select"></select></label>
+          <div id="mcr-error" class="field-error hidden"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-mcr-confirm" class="btn btn-primary" type="button">Criar plano</button>
+      </div>
+    </div>
   </div>
 
   <script src="/static/forge.js"></script>
@@ -835,5 +959,7 @@
   <script src="/static/quests.js"></script>
   <script src="/static/texts.js"></script>
   <script src="/static/ids.js"></script>
+  <script src="/static/map.js"></script>
+  <script src="/static/study.js"></script>
 </body>
 </html>

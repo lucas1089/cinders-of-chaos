@@ -6,12 +6,14 @@ import glob
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
 
 FORGE_DIR = Path(__file__).resolve().parent
@@ -22,6 +24,7 @@ if str(FORGE_DIR) not in sys.path:
 from core import closed_lists as cl  # noqa: E402
 from core import items_extra as ie  # noqa: E402
 from core import items_xml as ix  # noqa: E402
+from core import map_png_learn as mpl  # noqa: E402
 from core import monster_xml as mx  # noqa: E402
 from core import npc_xml as nx  # noqa: E402
 from core import spells_xml as sx  # noqa: E402
@@ -29,11 +32,13 @@ from core.config import ForgeConfig, ensure_under, load_config, save_config, val
 from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.items_store import ItemStore, format_bonus_conversion  # noqa: E402
+from core.map_store import MapStore  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore, _eval_min_avg_max, _safe_eval_expr  # noqa: E402
+from core.study_store import DOMAIN_ORDER, StudyStore  # noqa: E402
 from core.texts_store import TextsStore, check_placeholders  # noqa: E402
 from core.vocations_store import VocationsStore  # noqa: E402
 import forge as forge_srv  # noqa: E402
@@ -389,6 +394,43 @@ class HttpApiTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(len(scf["files"]), 4)
 
+        code, body = self._get("/static/map.js")
+        self.assertEqual(code, 200)
+        self.assertIn(b"ForgeMap", body)
+        code, body = self._get("/static/study.js")
+        self.assertEqual(code, 200)
+        self.assertIn(b"ForgeStudy", body)
+
+        code, body = self._get("/api/map/overview")
+        self.assertEqual(code, 200)
+        mov = json.loads(body.decode("utf-8"))
+        self.assertEqual(len(mov["subtabs"]), 12)
+        self.assertGreaterEqual(mov["counts"]["schema_fields"], 35)
+
+        code, body = self._get("/api/map/plans")
+        self.assertEqual(code, 200)
+        mpls = json.loads(body.decode("utf-8"))["items"]
+        self.assertGreaterEqual(len(mpls), 90)
+
+        code, body = self._get("/api/map/plan?id=crypt_boss")
+        self.assertEqual(code, 200)
+        mpd = json.loads(body.decode("utf-8"))
+        self.assertEqual(mpd["model"]["biome"], "crypt")
+
+        code, mprev = self._post("/api/map/preview", {"id": "crypt_boss"})
+        self.assertEqual(code, 200)
+        self.assertGreaterEqual(len(mprev["floors"]), 1)
+
+        code, body = self._get("/api/study/overview")
+        self.assertEqual(code, 200)
+        sov = json.loads(body.decode("utf-8"))
+        self.assertEqual(len(sov["domains"]), 7)
+
+        code, body = self._get("/api/study/domain?domain=sprites")
+        self.assertEqual(code, 200)
+        sdom = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(len(sdom["bands"]), 2)
+
 
 class Phase2ItemsTests(unittest.TestCase):
     def test_extra_round_trip(self) -> None:
@@ -680,6 +722,150 @@ class Phase4QuestsTextsIdsTests(unittest.TestCase):
             self.assertIn("Seu parceiro é %s.".encode("utf-8"), i18n_dst.read_bytes())
             tt.restore_undo_entry(ok_t["undo_entry"])
             self.assertEqual(i18n_dst.read_bytes(), orig_i18n)
+
+
+def _make_tiny_png(path: Path, width: int = 64, height: int = 64) -> None:
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            if 4 <= x < 10 and 4 <= y < 10:
+                rows.extend((250, 235, 190))  # bright hotspot
+            elif y < 32:
+                rows.extend((92, 82, 68))  # open floor
+            else:
+                rows.extend((32, 28, 24))  # dark wall
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    raw = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(bytes(rows))) + _chunk(b"IEND", b"")
+    path.write_bytes(raw)
+
+
+def _make_tiny_otbm(path: Path, pickup_id: int = 8209, decor_id: int = 1285) -> None:
+    def _esc(buf: bytes) -> bytes:
+        out = bytearray()
+        for b in buf:
+            if b in (0xFD, 0xFE, 0xFF):
+                out.append(0xFD)
+            out.append(b)
+        return bytes(out)
+
+    def _node(ntype: int, payload: bytes, children: list[bytes] | None = None) -> bytes:
+        body = bytes([ntype]) + _esc(payload)
+        for ch in (children or []):
+            body += ch
+        return b"\xFE" + body + b"\xFF"
+
+    tile_payload = bytes([1, 2]) + bytes([9]) + struct.pack("<H", 103) + bytes([9]) + struct.pack("<H", pickup_id) + bytes([9]) + struct.pack("<H", decor_id)
+    area = _node(4, struct.pack("<HHB", 100, 100, 7), [_node(5, tile_payload)])
+    root = _node(0, struct.pack("<IHHII", 2, 1024, 1024, 3, 57), [_node(2, b"", [area])])
+    path.write_bytes(b"\x00\x00\x00\x00" + root)
+
+
+class Phase5MapPngLearnTests(unittest.TestCase):
+    def test_pure_stdlib_png_and_otbm_pickupable(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="forge_png_test_") as td:
+            p_png = Path(td) / "sample_map.png"
+            _make_tiny_png(p_png, 64, 64)
+            prof = mpl.learn_image(p_png, sqm_px=32)
+            self.assertEqual(prof["priority"], "lower")
+            self.assertEqual(prof["badge"], "aprendido")
+            self.assertGreater(prof["floor_wall_contrast"], 40)
+            self.assertGreater(len(prof["palette_top"]), 1)
+            self.assertGreater(prof["light_points_per100"], 0)
+
+            agg = mpl.aggregate_png_profiles([prof])
+            self.assertEqual(agg["count"], 1)
+            self.assertIn("floor_wall_contrast", agg["metrics"])
+
+            p_otbm = Path(td) / "sample.otbm"
+            _make_tiny_otbm(p_otbm, pickup_id=8209, decor_id=1285)
+            rep = mpl.inspect_otbm_pickupable(p_otbm, pickupable_ids={8209})
+            self.assertEqual(rep["priority"], "primary")
+            self.assertEqual(rep["tiles"], 1)
+            self.assertEqual(rep["pickupable_ignored"], 1)
+            self.assertEqual(rep["crops_est"], 1)
+
+
+class Phase5MapStoreTests(unittest.TestCase):
+    def test_overview_preview_and_2seed_rank(self) -> None:
+        ms = MapStore(ForgeConfig(repo_dir=str(REPO_DIR)))
+        ov = ms.overview()
+        self.assertEqual(len(ov["subtabs"]), 12)
+        self.assertGreaterEqual(ov["counts"]["schema_fields"], 35)
+        self.assertGreaterEqual(ov["counts"]["total"], 90)
+        det = ms.get_plan("crypt_boss")
+        self.assertTrue(det["validation"]["ok"])
+        prev = ms.preview_plan("crypt_boss")
+        self.assertGreaterEqual(len(prev["floors"]), 1)
+        self.assertGreater(prev["stats"]["walkable"], 100)
+        rk = ms.rank_seeds("crypt_boss", n=2)
+        self.assertEqual(rk["count"], 2)
+        self.assertGreater(rk["cards"][0]["thumb_w"], 0)
+
+    def test_create_save_and_undo_in_temp_repo(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="forge_map_test_") as td:
+            trepo = Path(td) / "repo"
+            ap = trepo / "server/tools/areaplan"
+            for sub in ("plans", "examples", "styles", "world_profiles", "prefabs", "rooms", "world/examples"):
+                (ap / sub).mkdir(parents=True)
+            (ap / "schema.json").write_bytes((REPO_DIR / "server/tools/areaplan/schema.json").read_bytes())
+            src = REPO_DIR / "server/tools/areaplan/examples/crypt_boss.json"
+            (ap / "examples/crypt_boss.json").write_bytes(src.read_bytes())
+            cfg = ForgeConfig(repo_dir=str(trepo))
+            bak_dir = Path(td) / "backups"
+            cfg.backups_dir = lambda: bak_dir  # type: ignore[method-assign]
+            ms = MapStore(cfg)
+            cr = ms.create_plan("ember_test_area", source_id="crypt_boss")
+            self.assertTrue(cr["ok"])
+            dst = ap / "plans/ember_test_area.json"
+            self.assertTrue(dst.is_file())
+            mod = json.loads(dst.read_text(encoding="utf-8"))
+            mod["notes"] = "phase5 unit test"
+            sv = ms.save_plan("ember_test_area", mod)
+            self.assertTrue(sv["ok"] and (bak_dir / sv["backup"]).is_file())
+            ms.restore_undo_entry(sv["undo_entry"])
+            self.assertNotIn("phase5 unit test", dst.read_text(encoding="utf-8"))
+            ms.restore_undo_entry(cr["undo_entry"])
+            self.assertFalse(dst.exists())
+
+
+class Phase5StudyStoreTests(unittest.TestCase):
+    def test_all_7_domains_and_profile_save_undo(self) -> None:
+        cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+        ms = MapStore(cfg)
+        ns = NpcStore(cfg)
+        ts = TextsStore(cfg)
+        ss = StudyStore(cfg, maps=ms, npcs=ns, texts=ts)
+        ov = ss.overview()
+        self.assertEqual(len(ov["domains"]), 7)
+        for d in DOMAIN_ORDER:
+            res = ss.analyze_domain(d, use_cache=True)
+            self.assertIn("summary", res)
+            self.assertIn("bands", res)
+            self.assertIn("sources", res)
+            self.assertIn("anomalies", res)
+
+        # Save/undo profile in isolated data dir via monkeypatch.
+        with tempfile.TemporaryDirectory(prefix="forge_study_test_") as td:
+            orig_data = cfg.data_dir
+            orig_bak = cfg.backups_dir
+            cfg.data_dir = lambda: Path(td) / "data"  # type: ignore[method-assign]
+            cfg.backups_dir = lambda: Path(td) / "bak"  # type: ignore[method-assign]
+            try:
+                diff = ss.diff_profile("sprites")
+                self.assertTrue(diff["changed"])
+                sv = ss.save_profile("sprites")
+                self.assertTrue(sv["ok"])
+                pf = Path(td) / "data/sprite_profile.json"
+                self.assertTrue(pf.is_file())
+                ss.restore_undo_entry(sv["undo_entry"])
+                self.assertFalse(pf.exists())
+            finally:
+                cfg.data_dir = orig_data  # type: ignore[method-assign]
+                cfg.backups_dir = orig_bak  # type: ignore[method-assign]
 
 
 if __name__ == "__main__":

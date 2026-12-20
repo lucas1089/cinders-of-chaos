@@ -23,6 +23,7 @@ class JobRecord:
     output: str = ""
     current_proc: Optional[subprocess.Popen[str]] = None
     cancel_requested: bool = False
+    result: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         now = self.ended_at or time.time()
@@ -38,6 +39,7 @@ class JobRecord:
             "steps": list(self.steps),
             "output": self.output,
             "cancel_requested": self.cancel_requested,
+            "result": self.result,
         }
 
 

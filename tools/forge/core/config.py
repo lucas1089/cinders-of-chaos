@@ -7,17 +7,39 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 FORGE_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_PATH = FORGE_DIR / "forge.json"
 VALID_LANGS = ("pt-BR", "en")
+VALID_MAP_STYLE_CATEGORIES = ("hunts", "cidades", "casas", "quests", "cavernas", "navios")
 
 
 def default_repo_dir() -> Path:
     return FORGE_DIR.parent.parent
+
+
+def _clean_dir_entries(raw: Any, allowed_cats: Optional[tuple[str, ...]] = None) -> List[Dict[str, str]]:
+    if not isinstance(raw, list):
+        return []
+    out: List[Dict[str, str]] = []
+    for entry in raw:
+        if isinstance(entry, str):
+            p = entry.strip()
+            cat = allowed_cats[0] if allowed_cats else "geral"
+        elif isinstance(entry, dict):
+            p = str(entry.get("path") or "").strip()
+            cat = str(entry.get("category") or (allowed_cats[0] if allowed_cats else "geral")).strip().lower()
+        else:
+            continue
+        if not p:
+            continue
+        if allowed_cats and cat not in allowed_cats:
+            cat = allowed_cats[0]
+        out.append({"path": p, "category": cat})
+    return out
 
 
 @dataclass
@@ -27,6 +49,8 @@ class ForgeConfig:
     pair_dir: str = ""
     lang: str = "pt-BR"
     port: int = 8765
+    map_style_dirs: List[Dict[str, str]] = field(default_factory=list)
+    study_dirs: List[Dict[str, str]] = field(default_factory=list)
 
     def resolved_repo_dir(self) -> Path:
         raw = (self.repo_dir or "").strip()
@@ -54,12 +78,26 @@ class ForgeConfig:
     def backups_dir(self) -> Path:
         return (FORGE_DIR / "backups").resolve()
 
+    def out_dir(self) -> Path:
+        return (FORGE_DIR / "out").resolve()
+
+    def data_dir(self) -> Path:
+        return (FORGE_DIR / "data").resolve()
+
     def to_public_dict(self) -> Dict[str, Any]:
         base = self.resolved_base_dir()
         pair = self.resolved_pair_dir()
         dat_ok = False
         if pair is not None:
             dat_ok = (pair / "Tibia.dat").is_file() and (pair / "Tibia.spr").is_file()
+        style_dirs = [
+            {"label": Path(e["path"]).name or e["path"], "category": e.get("category", "hunts")}
+            for e in (self.map_style_dirs or [])
+        ]
+        study_dirs = [
+            {"label": Path(e["path"]).name or e["path"], "category": e.get("category", "geral")}
+            for e in (self.study_dirs or [])
+        ]
         return {
             "repo_dir": str(self.resolved_repo_dir()),
             "repo_dir_raw": self.repo_dir,
@@ -70,6 +108,10 @@ class ForgeConfig:
             "pair_ready": dat_ok,
             "lang": self.lang if self.lang in VALID_LANGS else "pt-BR",
             "port": int(self.port) if self.port else 8765,
+            "map_style_dirs_count": len(style_dirs),
+            "map_style_dirs": style_dirs,
+            "study_dirs_count": len(study_dirs),
+            "study_dirs": study_dirs,
         }
 
 
@@ -94,15 +136,17 @@ def load_config(path: Optional[Path] = None) -> ForgeConfig:
         pair_dir=str(data.get("pair_dir") or ""),
         lang=lang,
         port=port,
+        map_style_dirs=_clean_dir_entries(data.get("map_style_dirs"), VALID_MAP_STYLE_CATEGORIES),
+        study_dirs=_clean_dir_entries(data.get("study_dirs")),
     )
 
 
 def validate_config_update(payload: Dict[str, Any], current: ForgeConfig) -> ForgeConfig:
     """Only allow safe UI preferences (lang, port) to be changed via HTTP.
 
-    Directory roots (repo_dir, base_dir, pair_dir) stay controlled by the local
-    tools/forge/forge.json file on disk to avoid exposing arbitrary filesystem
-    probing through the HTTP endpoint.
+    Directory roots (repo_dir, base_dir, pair_dir, map_style_dirs, study_dirs)
+    stay controlled by the local tools/forge/forge.json file on disk to avoid
+    exposing arbitrary filesystem probing through the HTTP endpoint.
     """
     lang = str(payload.get("lang", current.lang) or "pt-BR")
     if lang not in VALID_LANGS:
@@ -119,6 +163,8 @@ def validate_config_update(payload: Dict[str, Any], current: ForgeConfig) -> For
         pair_dir=current.pair_dir,
         lang=lang,
         port=port,
+        map_style_dirs=list(current.map_style_dirs or []),
+        study_dirs=list(current.study_dirs or []),
     )
 
 

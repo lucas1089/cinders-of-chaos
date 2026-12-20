@@ -237,6 +237,28 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
             "cwd": str(repo),
             "group": "ids",
         },
+        # Phase 5: Map generator & style library
+        {
+            "key": "area_style_learn_test",
+            "label": "area_style_learn_test.py",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "area_style_learn_test.py")],
+            "cwd": str(repo),
+            "group": "map",
+        },
+        {
+            "key": "audit_plan_look",
+            "label": "audit_plan_look.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "audit_plan_look.py"), "--check"],
+            "cwd": str(repo),
+            "group": "map",
+        },
+        {
+            "key": "audit_map_plans",
+            "label": "audit_map_plans.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "audit_map_plans.py"), "--check"],
+            "cwd": str(repo),
+            "group": "map",
+        },
     ]
     if target == "items":
         specs = [s for s in specs if s.get("group") == "items" or s["key"] in ("check_content", "check_names")]
@@ -250,6 +272,10 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
         specs = [s for s in specs if s.get("group") == "texts"]
     elif target == "ids":
         specs = [s for s in specs if s["key"] in ("gen_calendar_data", "check_names")]
+    elif target == "map":
+        specs = [s for s in specs if s.get("group") == "map"]
+    elif target == "study":
+        specs = [s for s in specs if s["key"] in ("check_names", "check_pt_terms", "area_style_learn_test")]
     elif target and target != "all":
         specs = [s for s in specs if s["key"] == target]
     return specs
@@ -271,6 +297,10 @@ def start_checks_job(jobs: JobManager, cfg: ForgeConfig, target: str = "all") ->
         label = "Checagens de textos e traduções"
     elif target == "ids":
         label = "Checagens de calendário e nomes"
+    elif target == "map":
+        label = "Checagens de planos e visual de mapa"
+    elif target == "study":
+        label = "Checagens da Central de Estudo"
     elif target != "all":
         label = f"Checagens ({target})"
     else:

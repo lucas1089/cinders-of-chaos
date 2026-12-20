@@ -3,5 +3,7 @@
   "base_dir": "",
   "pair_dir": "",
   "lang": "pt-BR",
-  "port": 8765
+  "port": 8765,
+  "map_style_dirs": [],
+  "study_dirs": []
 }
