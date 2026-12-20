@@ -29,7 +29,7 @@
       in_game: 'Como aparece no jogo', look_preview: 'Prévia da look', neighbors: 'Comparação com vizinhos',
       check_and_save: 'Checar e gravar', run_ci: 'Rodar CI',
       settings_title: 'Ajustes locais (forge.json)',
-      settings_desc: 'Caminhos locais e idioma. Nenhum segredo ou chave é salvo neste arquivo.',
+      settings_desc: 'Caminhos locais são editados direto em tools/forge/forge.json por segurança. Aqui você altera idioma e porta.',
       repo_dir: 'Pasta do repositório', base_dir: 'Pasta data/ da base (opcional, somente leitura)',
       pair_dir: 'Pasta do par Tibia.dat / Tibia.spr (opcional, somente leitura)',
       language: 'Idioma', port: 'Porta local', save_settings: 'Salvar ajustes', help_title: 'Ajuda e atalhos',
@@ -47,7 +47,7 @@
       in_game: 'In-game preview', look_preview: 'Look preview', neighbors: 'Neighbor comparison',
       check_and_save: 'Check & save', run_ci: 'Run CI',
       settings_title: 'Local settings (forge.json)',
-      settings_desc: 'Local paths and language. No secrets or keys are saved in this file.',
+      settings_desc: 'Local paths are edited directly in tools/forge/forge.json for safety. Change language and port here.',
       repo_dir: 'Repository path', base_dir: 'Base server data/ path (optional, read-only)',
       pair_dir: 'Tibia.dat / Tibia.spr folder (optional, read-only)',
       language: 'Language', port: 'Local port', save_settings: 'Save settings', help_title: 'Help & shortcuts',
@@ -1343,9 +1343,6 @@
     const { ok, data } = await api('/api/config', {
       method: 'POST',
       body: {
-        repo_dir: $('cfg-repo-dir').value.trim(),
-        base_dir: $('cfg-base-dir').value.trim(),
-        pair_dir: $('cfg-pair-dir').value.trim(),
         lang: $('cfg-lang').value,
         port: Number($('cfg-port').value || 8765),
       },

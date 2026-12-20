@@ -850,7 +850,7 @@ class MonsterStore:
             raise ValueError("Nome do novo monstro é obrigatório.")
         slug = _slugify(clean_name)
         rel_folder = (folder or "").strip().strip("/").replace("\\", "/")
-        if ".." in rel_folder.split("/"):
+        if rel_folder and not re.fullmatch(r"[a-z0-9_]+(?:/[a-z0-9_]+)*", rel_folder):
             raise ValueError("Pasta inválida.")
         rel_path = f"{rel_folder}/{slug}.xml" if rel_folder else f"{slug}.xml"
         chaos_root = self.cfg.monster_root() / "monsters" / "chaos"

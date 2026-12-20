@@ -98,21 +98,12 @@ def load_config(path: Optional[Path] = None) -> ForgeConfig:
 
 
 def validate_config_update(payload: Dict[str, Any], current: ForgeConfig) -> ForgeConfig:
-    repo_dir = str(payload.get("repo_dir", current.repo_dir) or "").strip()
-    if repo_dir:
-        rp = Path(repo_dir).expanduser().resolve()
-        if not (rp / "server" / "data" / "monster").is_dir():
-            raise ValueError(f"repo_dir does not contain server/data/monster: {rp}")
-    base_dir = str(payload.get("base_dir", current.base_dir) or "").strip()
-    if base_dir:
-        bp = Path(base_dir).expanduser().resolve()
-        if not bp.is_dir():
-            raise ValueError(f"base_dir is not a directory: {bp}")
-    pair_dir = str(payload.get("pair_dir", current.pair_dir) or "").strip()
-    if pair_dir:
-        pp = Path(pair_dir).expanduser().resolve()
-        if not pp.is_dir():
-            raise ValueError(f"pair_dir is not a directory: {pp}")
+    """Only allow safe UI preferences (lang, port) to be changed via HTTP.
+
+    Directory roots (repo_dir, base_dir, pair_dir) stay controlled by the local
+    tools/forge/forge.json file on disk to avoid exposing arbitrary filesystem
+    probing through the HTTP endpoint.
+    """
     lang = str(payload.get("lang", current.lang) or "pt-BR")
     if lang not in VALID_LANGS:
         raise ValueError(f"Invalid lang: {lang!r} (expected pt-BR or en)")
@@ -123,9 +114,9 @@ def validate_config_update(payload: Dict[str, Any], current: ForgeConfig) -> For
     if not (1 <= port <= 65535):
         raise ValueError("port must be between 1 and 65535")
     return ForgeConfig(
-        repo_dir=repo_dir,
-        base_dir=base_dir,
-        pair_dir=pair_dir,
+        repo_dir=current.repo_dir,
+        base_dir=current.base_dir,
+        pair_dir=current.pair_dir,
         lang=lang,
         port=port,
     )
@@ -142,10 +133,11 @@ def save_config(cfg: ForgeConfig, path: Optional[Path] = None) -> Path:
 
 def ensure_under(path: Path, root: Path) -> Path:
     """Resolve both paths and raise ValueError if path escapes root."""
-    resolved_root = root.resolve()
-    resolved_path = path.resolve()
-    try:
-        resolved_path.relative_to(resolved_root)
-    except ValueError as exc:
-        raise ValueError(f"Path {resolved_path} escapes allowed root {resolved_root}") from exc
-    return resolved_path
+    root_real = os.path.realpath(str(root))
+    full_norm = os.path.normpath(os.path.abspath(str(path)))
+    if not (full_norm == root_real or full_norm.startswith(root_real + os.sep)):
+        raise ValueError(f"Path {full_norm} escapes allowed root {root_real}")
+    resolved_path = os.path.realpath(full_norm)
+    if not (resolved_path == root_real or resolved_path.startswith(root_real + os.sep)):
+        raise ValueError(f"Path {resolved_path} escapes allowed root {root_real}")
+    return Path(resolved_path)

@@ -147,19 +147,19 @@
       <section id="view-settings" class="view-single hidden">
         <div class="single-card">
           <h1 data-i18n="settings_title">Ajustes locais (forge.json)</h1>
-          <p class="muted" data-i18n="settings_desc">Caminhos locais e idioma. Nenhum segredo ou chave é salvo neste arquivo.</p>
+          <p class="muted" data-i18n="settings_desc">Caminhos locais são editados direto em tools/forge/forge.json por segurança. Aqui você altera idioma e porta.</p>
           <form id="settings-form" class="form-grid">
             <label class="field">
               <span data-i18n="repo_dir">Pasta do repositório</span>
-              <input id="cfg-repo-dir" class="input mono" type="text" placeholder="/caminho/cinders-of-chaos">
+              <input id="cfg-repo-dir" class="input mono" type="text" readonly placeholder="/caminho/cinders-of-chaos">
             </label>
             <label class="field">
               <span data-i18n="base_dir">Pasta data/ da base (opcional, somente leitura)</span>
-              <input id="cfg-base-dir" class="input mono" type="text" placeholder="/caminho/servidor/data">
+              <input id="cfg-base-dir" class="input mono" type="text" readonly placeholder="/caminho/servidor/data">
             </label>
             <label class="field">
               <span data-i18n="pair_dir">Pasta do par Tibia.dat / Tibia.spr (opcional, somente leitura)</span>
-              <input id="cfg-pair-dir" class="input mono" type="text" placeholder="/caminho/cliente/things">
+              <input id="cfg-pair-dir" class="input mono" type="text" readonly placeholder="/caminho/cliente/things">
             </label>
             <div class="field-row">
               <label class="field">

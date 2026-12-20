@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import mimetypes
 import os
 import sys
 import urllib.parse
@@ -20,6 +19,11 @@ from typing import Any, Dict, Optional, Tuple
 
 FORGE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = FORGE_DIR / "static"
+STATIC_FILES = {
+    "index.html": ("index.html", "text/html; charset=utf-8"),
+    "forge.css": ("forge.css", "text/css; charset=utf-8"),
+    "forge.js": ("forge.js", "application/javascript; charset=utf-8"),
+}
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
 
@@ -28,7 +32,6 @@ from core import closed_lists as forge_lists  # noqa: E402
 from core.config import (  # noqa: E402
     DEFAULT_CONFIG_PATH,
     ForgeConfig,
-    ensure_under,
     load_config,
     save_config,
     validate_config_update,
@@ -91,6 +94,8 @@ def _make_handler(app: ForgeApp):
                 super().log_message(format, *args)
 
         def _send_bytes(self, body: bytes, content_type: str, status: int = 200) -> None:
+            if "\r" in content_type or "\n" in content_type:
+                raise ValueError("Invalid Content-Type header")
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
@@ -119,22 +124,19 @@ def _make_handler(app: ForgeApp):
             return data
 
         def _serve_static(self, rel_path: str) -> None:
-            try:
-                target = ensure_under(STATIC_DIR / rel_path, STATIC_DIR)
-            except ValueError:
-                self._send_json({"error": "Forbidden"}, HTTPStatus.FORBIDDEN)
+            entry = STATIC_FILES.get(rel_path)
+            if entry is None:
+                if ".." in rel_path or "/" in rel_path or "\\" in rel_path:
+                    self._send_json({"error": "Forbidden"}, HTTPStatus.FORBIDDEN)
+                else:
+                    self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 return
+            filename, ctype = entry
+            target = STATIC_DIR / filename
             if not target.is_file():
                 self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                 return
-            ctype, _ = mimetypes.guess_type(str(target))
-            if target.suffix == ".js":
-                ctype = "application/javascript; charset=utf-8"
-            elif target.suffix == ".css":
-                ctype = "text/css; charset=utf-8"
-            elif target.suffix == ".html":
-                ctype = "text/html; charset=utf-8"
-            self._send_bytes(target.read_bytes(), ctype or "application/octet-stream", 200)
+            self._send_bytes(target.read_bytes(), ctype, 200)
 
         def do_GET(self) -> None:  # noqa: N802
             parsed = urllib.parse.urlparse(self.path)
