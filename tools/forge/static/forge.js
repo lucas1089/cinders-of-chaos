@@ -3,7 +3,7 @@
 
   const TABS = [
     { id: 'monsters', pt: 'Monstros', en: 'Monsters', phase: 1, ready: true },
-    { id: 'items', pt: 'Itens', en: 'Items', phase: 2, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
+    { id: 'items', pt: 'Itens', en: 'Items', phase: 2, ready: true, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
     { id: 'spells', pt: 'Magias', en: 'Spells', phase: 3, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
     { id: 'vocations', pt: 'Vocações', en: 'Vocations', phase: 3, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
     { id: 'npcs', pt: 'NPCs', en: 'NPCs', phase: 4, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
@@ -141,17 +141,27 @@
     state.tab = id;
     renderTabs();
     $('view-monsters').classList.toggle('hidden', id !== 'monsters');
+    $('view-items').classList.toggle('hidden', id !== 'items');
     $('view-settings').classList.toggle('hidden', id !== 'settings');
     $('view-help').classList.toggle('hidden', id !== 'help');
-    $('view-roadmap').classList.toggle('hidden', id === 'monsters' || id === 'settings' || id === 'help');
+    $('view-roadmap').classList.toggle('hidden', id === 'monsters' || id === 'items' || id === 'settings' || id === 'help');
 
-    if (id === 'settings') {
+    if (id === 'items') {
+      if (window.ForgeItems) window.ForgeItems.activate();
+    } else if (id === 'settings') {
       loadSettingsForm();
     } else if (id !== 'monsters' && id !== 'help') {
       const info = TABS.find((x) => x.id === id);
       $('rm-phase').textContent = `Fase ${info.phase} no plano`;
       $('rm-title').textContent = state.lang === 'en' ? info.en : info.pt;
       $('rm-desc').textContent = info.descPt || '';
+    }
+    if (id === 'monsters') {
+      $('btn-save').disabled = !isEditable() || !state.dirty || !state.validation.ok;
+    } else if (id === 'items' && window.ForgeItems) {
+      window.ForgeItems.syncSaveButton();
+    } else {
+      $('btn-save').disabled = true;
     }
   }
 
@@ -1105,7 +1115,7 @@
   function openModal(id) {
     $('modal-backdrop').classList.remove('hidden');
     $('modal-backdrop').setAttribute('aria-hidden', 'false');
-    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-commit', 'modal-owner', 'modal-guide'].forEach((mid) => {
+    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-commit', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy'].forEach((mid) => {
       $(mid).classList.toggle('hidden', mid !== id);
     });
   }
@@ -1127,7 +1137,23 @@
     openModal('modal-owner');
   }
 
+  let pendingSaveFn = null;
+
+  function openDiffModal(data, onConfirm) {
+    $('diff-pre').innerHTML = renderDiffHtml(data.diff);
+    $('diff-validation').innerHTML = data.validation.ok
+      ? '<div class="val-row ok">✓ Pronto para gravar com backup automático.</div>'
+      : data.validation.errors.map((e) => `<div class="val-row err">✗ ${esc(e.message)}</div>`).join('');
+    $('btn-confirm-save').disabled = !data.validation.ok || !data.changed;
+    pendingSaveFn = onConfirm;
+    openModal('modal-diff');
+  }
+
   async function openDiffAndSave() {
+    if (state.tab === 'items' && window.ForgeItems) {
+      await window.ForgeItems.openDiffAndSave();
+      return;
+    }
     if (!state.selectedId || !isEditable() || !state.dirty) return;
     try {
       const { data } = await api('/api/monsters/diff', {
@@ -1136,31 +1162,32 @@
       });
       state.validation = data.validation;
       renderValidation();
-      $('diff-pre').innerHTML = renderDiffHtml(data.diff);
-      $('diff-validation').innerHTML = data.validation.ok
-        ? '<div class="val-row ok">✓ Pronto para gravar com backup automático.</div>'
-        : data.validation.errors.map((e) => `<div class="val-row err">✗ ${esc(e.message)}</div>`).join('');
-      $('btn-confirm-save').disabled = !data.validation.ok || !data.changed;
-      openModal('modal-diff');
+      openDiffModal(data, async () => {
+        const { ok, data: sdata } = await api('/api/monsters/save', {
+          method: 'POST',
+          body: { id: state.selectedId, model: state.model },
+          allowError: true,
+        });
+        if (!ok || !sdata.ok) {
+          toast(sdata.error || 'Falha ao gravar', true);
+          return;
+        }
+        closeModals();
+        toast('Monstro gravado com backup.');
+        await refreshAll();
+        await selectMonster(state.selectedId);
+      });
     } catch (e) {
       toast(e.message, true);
     }
   }
 
   async function confirmSave() {
-    const { ok, data } = await api('/api/monsters/save', {
-      method: 'POST',
-      body: { id: state.selectedId, model: state.model },
-      allowError: true,
-    });
-    if (!ok || !data.ok) {
-      toast(data.error || 'Falha ao gravar', true);
-      return;
+    if (pendingSaveFn) {
+      const fn = pendingSaveFn;
+      pendingSaveFn = null;
+      await fn();
     }
-    closeModals();
-    toast('Monstro gravado com backup.');
-    await refreshAll();
-    await selectMonster(state.selectedId);
   }
 
   async function undoLast() {
@@ -1171,6 +1198,9 @@
     await refreshAll();
     if (state.monsters.some((m) => m.id === state.selectedId)) {
       await selectMonster(state.selectedId);
+    }
+    if (window.ForgeItems) {
+      await window.ForgeItems.reload();
     }
   }
 
@@ -1229,9 +1259,12 @@
       renderJobsBar();
       const latestCheck = state.jobs.find((j) => j.kind === 'checks');
       if (latestCheck && latestCheck.steps) {
-        $('ci-results').innerHTML = latestCheck.steps.map((s) =>
+        const html = latestCheck.steps.map((s) =>
           `<details class="ci-step ${s.status}"><summary>[${s.status.toUpperCase()}] ${esc(s.label)}</summary><pre>${esc(s.output || '(sem saída)')}</pre></details>`
         ).join('');
+        $('ci-results').innerHTML = html;
+        const icr = $('item-ci-results');
+        if (icr) icr.innerHTML = html;
       }
       if (state.jobs.some((j) => j.status === 'running' || j.status === 'pending')) {
         state.jobPoll = setTimeout(pollJobs, 900);
@@ -1486,6 +1519,23 @@
       else if (k === 'd') { e.preventDefault(); if (state.selectedId) openCreateModal(state.selectedId); }
     });
   }
+
+  window.ForgeBridge = {
+    state,
+    api,
+    esc,
+    fmtNum,
+    toast,
+    copyText,
+    openModal,
+    closeModals,
+    openDiffModal,
+    renderDiffHtml,
+    switchTab,
+    selectMonster,
+    refreshAll,
+    pollJobs,
+  };
 
   boot();
 })();

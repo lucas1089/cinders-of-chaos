@@ -23,6 +23,7 @@ STATIC_FILES = {
     "index.html": ("index.html", "text/html; charset=utf-8"),
     "forge.css": ("forge.css", "text/css; charset=utf-8"),
     "forge.js": ("forge.js", "application/javascript; charset=utf-8"),
+    "items.js": ("items.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
@@ -37,6 +38,7 @@ from core.config import (  # noqa: E402
     validate_config_update,
 )
 from core.items_index import ItemsIndex  # noqa: E402
+from core.items_store import ItemStore  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
@@ -48,6 +50,7 @@ class ForgeApp:
         self.config_path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
         self.cfg = cfg if cfg is not None else load_config(self.config_path)
         self.jobs = JobManager()
+        self.undo_history: list[tuple[str, Dict[str, Any]]] = []
         self.rebuild_state()
 
     def rebuild_state(self) -> None:
@@ -58,7 +61,40 @@ class ForgeApp:
         self.ownership = OwnershipMap(repo)
         self.items = ItemsIndex(repo, base)
         self.monsters = MonsterStore(self.cfg, self.items, self.ownership, self.lists)
+        self.item_store = ItemStore(self.cfg, self.items, self.monsters)
         self.sprites = SpriteProvider(repo, pair)
+
+    def undo_count(self) -> int:
+        return len(self.undo_history)
+
+    def record_undo(self, kind: str, payload: Dict[str, Any]) -> None:
+        self.undo_history.append((kind, payload))
+
+    def undo_last(self) -> Dict[str, Any]:
+        if self.undo_history:
+            kind, payload = self.undo_history.pop()
+            if kind == "monster":
+                res = self.monsters.undo_last()
+                self.item_store.reload()
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "item":
+                if self.item_store.undo_stack:
+                    self.item_store.undo_stack.pop()
+                res = self.item_store.restore_undo_entry(payload)
+                self.monsters.reload()
+                res["undo_count"] = self.undo_count()
+                return res
+        if self.monsters.undo_stack:
+            res = self.monsters.undo_last()
+            res["undo_count"] = self.undo_count()
+            return res
+        if self.item_store.undo_stack:
+            entry = self.item_store.undo_stack.pop()
+            res = self.item_store.restore_undo_entry(entry)
+            res["undo_count"] = self.undo_count()
+            return res
+        return {"ok": False, "error": "Nada para desfazer."}
 
     def status_dict(self) -> Dict[str, Any]:
         repo = self.cfg.resolved_repo_dir()
@@ -66,7 +102,7 @@ class ForgeApp:
         gst = forge_checks.git_status(repo)
         return {
             "app": "Cinders Forge",
-            "phase": 1,
+            "phase": 2,
             "config": self.cfg.to_public_dict(),
             "sprites": self.sprites.status(),
             "pair_name": self.lists["pair_name"],
@@ -74,12 +110,14 @@ class ForgeApp:
             "counts": {
                 **mc,
                 "items": len(self.items.items),
+                "unique_items": len(self.item_store.uniques),
+                "csv_items": len(self.item_store.csv_items),
                 "spells": len(self.lists["spells"]),
                 "effects": len(self.lists["magic_effects"]),
                 "shoot_effects": len(self.lists["shoot_effects"]),
             },
             "rate_loot": self.monsters.rate_loot,
-            "undo_count": len(self.monsters.undo_stack),
+            "undo_count": self.undo_count(),
             "lang": self.cfg.lang,
             "git": gst,
         }
@@ -182,6 +220,31 @@ def _make_handler(app: ForgeApp):
                     limit = int(q("limit", "40") or "40")
                     self._send_json({"items": app.items.search(query, limit=limit)})
                     return
+                if path == "/api/items/meta":
+                    self._send_json(app.item_store.meta())
+                    return
+                if path == "/api/items/next-id":
+                    self._send_json(app.item_store.next_free_ids())
+                    return
+                if path == "/api/items/list":
+                    self._send_json(app.item_store.list_items(
+                        query=q("q", ""),
+                        filter_key=q("filter", "all"),
+                        sort_key=q("sort", "id"),
+                        page=int(q("page", "1") or "1"),
+                        page_size=int(q("page_size", "60") or "60"),
+                    ))
+                    return
+                if path == "/api/items/detail":
+                    raw_id = q("id", "")
+                    if not raw_id.isdigit():
+                        self._send_json({"error": "Invalid numeric id"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    src = q("source", "unique")
+                    if src not in ("unique", "csv", "base"):
+                        src = "unique"
+                    self._send_json(app.item_store.detail(int(raw_id), source=src))
+                    return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")
                     direction = q("dir", "s")
@@ -246,6 +309,10 @@ def _make_handler(app: ForgeApp):
                     mid = str(body.get("id") or "")
                     model = body.get("model") or {}
                     res = app.monsters.save_monster(mid, model)
+                    if res.get("ok") and res.get("changed"):
+                        app.record_undo("monster", {"id": mid})
+                        app.item_store.reload()
+                        res["undo_count"] = app.undo_count()
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
                     return
                 if path == "/api/monsters/create":
@@ -258,10 +325,51 @@ def _make_handler(app: ForgeApp):
                         pt_name=str(body.get("pt_name") or ""),
                         dry_run=bool(body.get("dry_run", False)),
                     )
+                    if res.get("ok") and not res.get("dry_run"):
+                        app.record_undo("monster", {"id": res.get("monster_id", "")})
+                        app.item_store.reload()
+                        res["undo_count"] = app.undo_count()
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/items/validate":
+                    entry = body.get("entry") or {}
+                    is_new = bool(body.get("is_new", False))
+                    self._send_json(app.item_store.validate_entry(entry, is_new=is_new))
+                    return
+                if path == "/api/items/diff":
+                    iid = int(body.get("id") or 0)
+                    raw_xml = body.get("raw_xml")
+                    entry = body.get("entry")
+                    res = app.item_store.preview_diff(iid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None)
+                    self._send_json(res)
+                    return
+                if path == "/api/items/save":
+                    iid = int(body.get("id") or 0)
+                    raw_xml = body.get("raw_xml")
+                    entry = body.get("entry")
+                    res = app.item_store.save_item(iid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None)
+                    if res.get("ok") and res.get("changed") and res.get("undo_entry"):
+                        app.record_undo("item", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    else:
+                        res.pop("undo_entry", None)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/items/create":
+                    res = app.item_store.create_item(
+                        entry=body.get("entry") or {},
+                        comment=str(body.get("comment") or ""),
+                        dry_run=bool(body.get("dry_run", False)),
+                    )
+                    if res.get("ok") and not res.get("dry_run") and res.get("undo_entry"):
+                        app.record_undo("item", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    else:
+                        res.pop("undo_entry", None)
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
                     return
                 if path == "/api/undo":
-                    res = app.monsters.undo_last()
+                    res = app.undo_last()
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
                     return
                 if path == "/api/checks/run":

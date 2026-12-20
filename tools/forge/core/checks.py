@@ -47,9 +47,33 @@ def build_check_specs(cfg: ForgeConfig, target: str = "all") -> List[Dict[str, A
             "label": "check_names.py",
             "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_names.py")],
             "cwd": str(repo),
+            "group": "common",
+        },
+        {
+            "key": "gen_item_prices",
+            "label": "gen_item_prices.py --check",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "gen_item_prices.py"), "--check"],
+            "cwd": str(repo),
+            "group": "items",
+        },
+        {
+            "key": "check_npc_prices",
+            "label": "check_npc_prices.py",
+            "cmd": [sys.executable, "-I", str(repo / "tools" / "ci" / "check_npc_prices.py")],
+            "cwd": str(repo),
+            "group": "items",
+        },
+        {
+            "key": "audit_weapon_types",
+            "label": "audit_weapon_types.py",
+            "cmd": [sys.executable, "-I", str(repo / "server" / "tools" / "audit_weapon_types.py")],
+            "cwd": str(repo),
+            "group": "items",
         },
     ]
-    if target and target != "all":
+    if target == "items":
+        specs = [s for s in specs if s.get("group") == "items" or s["key"] in ("check_content", "check_names")]
+    elif target and target != "all":
         specs = [s for s in specs if s["key"] == target]
     return specs
 
@@ -58,7 +82,12 @@ def start_checks_job(jobs: JobManager, cfg: ForgeConfig, target: str = "all") ->
     specs = build_check_specs(cfg, target=target)
     if not specs:
         raise ValueError(f"Unknown check target: {target!r}")
-    label = f"Checagens ({target})" if target != "all" else "Checagens de monstros e conteúdo"
+    if target == "items":
+        label = "Checagens de itens e preços"
+    elif target != "all":
+        label = f"Checagens ({target})"
+    else:
+        label = "Checagens de monstros, itens e conteúdo"
 
     def _run(rec: JobRecord) -> None:
         total = len(specs)

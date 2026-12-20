@@ -20,9 +20,12 @@ if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
 
 from core import closed_lists as cl  # noqa: E402
+from core import items_extra as ie  # noqa: E402
+from core import items_xml as ix  # noqa: E402
 from core import monster_xml as mx  # noqa: E402
 from core.config import ForgeConfig, ensure_under, load_config, save_config, validate_config_update  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
+from core.items_store import ItemStore, format_bonus_conversion  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 import forge as forge_srv  # noqa: E402
@@ -254,6 +257,118 @@ class HttpApiTests(unittest.TestCase):
         code, res = self._post("/api/config", {"lang": "en", "port": 8765})
         self.assertEqual(code, 200)
         self.assertEqual(res["config"]["lang"], "en")
+
+        code, body = self._get("/static/items.js")
+        self.assertEqual(code, 200)
+        self.assertIn(b"ForgeItems", body)
+
+        code, body = self._get("/api/items/meta")
+        self.assertEqual(code, 200)
+        meta = json.loads(body.decode("utf-8"))
+        self.assertIn("Warrior", meta["class_lines"])
+
+        code, body = self._get("/api/items/list?filter=unique&page=1&page_size=20")
+        self.assertEqual(code, 200)
+        il = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(il["counts"]["unique"], 250)
+        self.assertTrue(il["items"])
+
+        first_id = il["items"][0]["id"]
+        code, body = self._get(f"/api/items/detail?id={first_id}&source=unique")
+        self.assertEqual(code, 200)
+        idet = json.loads(body.decode("utf-8"))
+        self.assertTrue(idet["editable"])
+        self.assertIn("title", idet["tooltip"])
+
+        code, idiff = self._post("/api/items/diff", {"id": first_id, "entry": idet["entry"]})
+        self.assertEqual(code, 200)
+        self.assertFalse(idiff["changed"])
+
+        code, body = self._get("/api/items/next-id")
+        self.assertEqual(code, 200)
+        self.assertGreater(json.loads(body.decode("utf-8"))["next_server_id"], 30000)
+
+
+class Phase2ItemsTests(unittest.TestCase):
+    def test_extra_round_trip(self) -> None:
+        raw = "article=a|weight=600|attack=42|loot=Monk:900;Dark Monk:700|description=Black linen."
+        pairs = ie.parse_extra(raw)
+        self.assertEqual(ie.format_extra(pairs), raw)
+        self.assertEqual(ie.parse_extra_dict(raw)["attack"], "42")
+
+    def test_all_273_chaos_items_round_trip_byte_exact(self) -> None:
+        p = REPO_DIR / "server" / "data" / "items" / "chaos_items.xml"
+        info = ix.read_chaos_items_file(p)
+        entries = ix.parse_chaos_items_xml(info["raw_text"])
+        self.assertGreaterEqual(len(entries), 250)
+        for e in entries:
+            self.assertEqual(ix.apply_item_edit(info["raw_text"], e["id"], e), info["raw_text"], f"item {e['id']}")
+
+    def test_surgical_edit_and_raw_xml_keep_neighbors(self) -> None:
+        p = REPO_DIR / "server" / "data" / "items" / "chaos_items.xml"
+        info = ix.read_chaos_items_file(p)
+        e8209 = ix.find_item_entry(info["raw_text"], 8209)
+        e11395 = ix.find_item_entry(info["raw_text"], 11395)
+        self.assertIsNotNone(e8209)
+        self.assertIsNotNone(e11395)
+        mod = json.loads(json.dumps(e8209))
+        mod["name"] = "Soulreaper Test"
+        out = ix.apply_item_edit(info["raw_text"], 8209, mod)
+        self.assertIn('name="Soulreaper Test"', out)
+        self.assertEqual(ix.find_item_entry(out, 11395)["raw_block"], e11395["raw_block"])
+        # Raw XML edit keeps same validation
+        raw_mod = e8209["raw_block"].replace('value="54"', 'value="55"', 1)
+        out2 = ix.apply_item_raw_xml(info["raw_text"], 8209, raw_mod)
+        self.assertIn('value="55"', out2)
+        with self.assertRaises(ValueError):
+            ix.apply_item_raw_xml(info["raw_text"], 8209, '<item id="9999" name="Wrong"></item>')
+
+    def test_store_validation_tooltip_save_create_undo(self) -> None:
+        items_idx = ItemsIndex(REPO_DIR)
+        store = ItemStore(ForgeConfig(repo_dir=str(REPO_DIR)), items_idx)
+        self.assertGreaterEqual(len(store.uniques), 250)
+        self.assertIn("chance de crítico", format_bonus_conversion("criticalHitChance", "10"))
+        self.assertIn("atk/s", format_bonus_conversion("attackSpeed", "500"))
+        # Validation catches bad mod format and unique_level_not_asked conflict
+        bad_entry = {"id": 2123, "name": "Cinderheart Signet", "attributes": [{"key": "equipLevel", "value": "500"}, {"key": "mods", "value": "badmod"}]}
+        v = store.validate_entry(bad_entry)
+        codes = {e["code"] for e in v["errors"]}
+        self.assertIn("equip.not_asked", codes)
+        self.assertIn("mods.format", codes)
+
+        # Save + create + undo in temp copy
+        with tempfile.TemporaryDirectory() as tmp:
+            trepo = Path(tmp) / "repo"
+            idir = trepo / "server" / "data" / "items"
+            idir.mkdir(parents=True)
+            for fn in ("chaos_items.xml", "base_item_names.csv", "base_item_values.csv", "unique_flavor_pt.tsv", "unique_level_not_asked.csv", "item_price_rules.csv"):
+                src = REPO_DIR / "server" / "data" / "items" / fn
+                if src.is_file():
+                    shutil.copy2(src, idir / fn)
+            tcfg = ForgeConfig(repo_dir=str(trepo))
+            tcfg.backups_dir = lambda: Path(tmp) / "backups"  # type: ignore[method-assign]
+            tstore = ItemStore(tcfg, ItemsIndex(trepo))
+            cxml = idir / "chaos_items.xml"
+            orig_bytes = cxml.read_bytes()
+
+            det = tstore.detail(8209, "unique")
+            mod = json.loads(json.dumps(det["entry"]))
+            mod["name"] = "Soulreaper Temp"
+            saved = tstore.save_item(8209, entry=mod)
+            self.assertTrue(saved["ok"] and saved["changed"] and Path(saved["backup"]).is_file())
+            self.assertIn(b"Soulreaper Temp", cxml.read_bytes())
+            tstore.restore_undo_entry(saved["undo_entry"])
+            self.assertEqual(cxml.read_bytes(), orig_bytes)
+
+            nxt = tstore.next_free_ids()["next_server_id"]
+            dry = tstore.create_item({"id": nxt, "article": "a", "name": "Forge Test Blade", "attributes": [{"key": "weight", "value": "500"}]}, dry_run=True)
+            self.assertTrue(dry["ok"])
+            self.assertEqual(cxml.read_bytes(), orig_bytes)
+            cr = tstore.create_item({"id": nxt, "article": "a", "name": "Forge Test Blade", "attributes": [{"key": "weight", "value": "500"}]}, dry_run=False)
+            self.assertTrue(cr["ok"])
+            self.assertIn(b"Forge Test Blade", cxml.read_bytes())
+            tstore.restore_undo_entry(cr["undo_entry"])
+            self.assertEqual(cxml.read_bytes(), orig_bytes)
 
 
 if __name__ == "__main__":
