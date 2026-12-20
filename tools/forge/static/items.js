@@ -532,9 +532,14 @@
     const pairOk = B().state.status && B().state.status.sprites && B().state.status.sprites.available;
     const amap = attrsMap();
     const cat = amap.weaponType ? 'weapons' : (amap.containerSize ? 'containers' : ((amap.armor || ['head', 'body', 'legs', 'feet', 'ring', 'necklace'].includes(amap.slotType)) ? 'armor' : 'other'));
-    $('item-sprite-stage').innerHTML = pairOk
-      ? `<img src="/api/sprite/item?id=${d.id}" width="64" height="64" style="image-rendering:pixelated" alt="#${d.id}">`
+    const stage = $('item-sprite-stage');
+    stage.innerHTML = pairOk
+      ? `<img src="/api/sprite/item?id=${d.id}" width="64" height="64" style="image-rendering:pixelated;object-fit:contain" alt="#${d.id}">`
       : itemIconSvg(cat, 64);
+    const img = stage.querySelector('img');
+    if (img) {
+      img.addEventListener('error', () => { stage.innerHTML = itemIconSvg(cat, 64); }, { once: true });
+    }
     $('item-sprite-meta').textContent = `serverId ${d.id}${d.client_id ? ' · clientId ' + d.client_id : ''}${pairOk ? '' : ' · sem par (ícone)'}`;
   }
 

@@ -2,6 +2,7 @@
 """Tests for Cinders Forge Phase 1 (core modules, 318 XML round-trip, local API)."""
 from __future__ import annotations
 
+import base64
 import glob
 import json
 import os
@@ -27,6 +28,7 @@ from core import items_xml as ix  # noqa: E402
 from core import map_png_learn as mpl  # noqa: E402
 from core import monster_xml as mx  # noqa: E402
 from core import npc_xml as nx  # noqa: E402
+from core import obd_export as oe  # noqa: E402
 from core import spells_xml as sx  # noqa: E402
 from core.config import ForgeConfig, ensure_under, load_config, save_config, validate_config_update  # noqa: E402
 from core.ids_store import IdsStore  # noqa: E402
@@ -38,6 +40,8 @@ from core.npcs_store import NpcStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore, _eval_min_avg_max, _safe_eval_expr  # noqa: E402
+from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
+from core.sprites import SpriteProvider, _parse_otb_server_to_client  # noqa: E402
 from core.study_store import DOMAIN_ORDER, StudyStore  # noqa: E402
 from core.texts_store import TextsStore, check_placeholders  # noqa: E402
 from core.vocations_store import VocationsStore  # noqa: E402
@@ -258,6 +262,12 @@ class HttpApiTests(unittest.TestCase):
         code, body = self._get("/api/sprite/outfit?look=129&dir=s")
         self.assertEqual(code, 204)
 
+        code, body = self._get("/api/sprite/effect?id=1&phase=0")
+        self.assertEqual(code, 204)
+
+        code, body = self._get("/api/sprite/missile?id=1&dir=s")
+        self.assertEqual(code, 204)
+
         code, body = self._get("/api/monsters/detail?id=xml:ormathulak.xml")
         self.assertEqual(code, 200)
         det = json.loads(body.decode("utf-8"))
@@ -430,6 +440,36 @@ class HttpApiTests(unittest.TestCase):
         self.assertEqual(code, 200)
         sdom = json.loads(body.decode("utf-8"))
         self.assertGreaterEqual(len(sdom["bands"]), 2)
+
+        code, body = self._get("/static/sprites.js")
+        self.assertEqual(code, 200)
+        self.assertIn(b"ForgeSprites", body)
+
+        code, body = self._get("/api/sprites/overview")
+        self.assertEqual(code, 200)
+        spov = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(spov["counts"]["all"], 40)
+        self.assertIn("ghoulshaman", spov["excluded_refs"])
+
+        code, body = self._get("/api/sprites/list?status=all")
+        self.assertEqual(code, 200)
+        spl = json.loads(body.decode("utf-8"))
+        self.assertGreaterEqual(spl["total"], 40)
+
+        code, body = self._get("/api/sprites/detail?slug=necromancer_m")
+        self.assertEqual(code, 200)
+        spdet = json.loads(body.decode("utf-8"))
+        self.assertEqual(spdet["magenta_px"], 0)
+        self.assertEqual(len(spdet["swatches"]), 4)
+
+        code, body = self._get("/api/sprites/frame?slug=necromancer_m&mode=walk&dir=S&frame=0")
+        self.assertEqual(code, 200)
+        self.assertTrue(body.startswith(b"\x89PNG\r\n\x1a\n"))
+
+        code, body = self._get("/api/sprites/pair?kind=outfits&page=1")
+        self.assertEqual(code, 200)
+        spair = json.loads(body.decode("utf-8"))
+        self.assertGreater(spair["total"], 100)
 
 
 class Phase2ItemsTests(unittest.TestCase):
@@ -866,6 +906,123 @@ class Phase5StudyStoreTests(unittest.TestCase):
             finally:
                 cfg.data_dir = orig_data  # type: ignore[method-assign]
                 cfg.backups_dir = orig_bak  # type: ignore[method-assign]
+
+
+class Phase6ObdAndPngTests(unittest.TestCase):
+    def test_png_and_obd_v2_round_trip(self) -> None:
+        w, h = 64, 64
+        rgba = bytearray(w * h * 4)
+        for y in range(h):
+            for x in range(w):
+                if 16 <= x < 48 and 12 <= y < 56:
+                    i = (y * w + x) * 4
+                    rgba[i : i + 4] = bytes((214, 162, 74, 255))
+        png = oe.encode_png_rgba(w, h, bytes(rgba))
+        dw, dh, drgba = oe.decode_png_rgba(png)
+        self.assertEqual((dw, dh), (w, h))
+        self.assertEqual(drgba, bytes(rgba))
+
+        frames = [(w, h, bytes(rgba)) for _ in range(4)]
+        blob = oe.build_obd_v2(2, 2, 1, 4, 1, 1, frames, category="outfit", client_version=1098)
+        meta = oe.verify_obd_v2(blob)
+        self.assertEqual(meta["obd_version"], 200)
+        self.assertEqual(meta["client_version"], 1098)
+        self.assertEqual(meta["category"], "outfit")
+        self.assertEqual(meta["sprite_count"], 16)
+
+
+class Phase6SpriteStudioTests(unittest.TestCase):
+    def test_catalog_exporters_annotation_and_undo(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="forge_spr_test_") as td:
+            tp = Path(td)
+            cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+            cfg.data_dir = lambda: tp / "data"  # type: ignore[method-assign]
+            cfg.backups_dir = lambda: tp / "bak"  # type: ignore[method-assign]
+            cfg.out_dir = lambda: tp / "out"  # type: ignore[method-assign]
+            lists = cl.load_closed_lists(REPO_DIR)
+            ss = SpriteStudioStore(cfg, items_index=ItemsIndex(REPO_DIR), closed_lists=lists)
+            for slug in ("necromancer_m", "crimsonlich", "plaguemedic", "ember_cultist_full"):
+                self.assertIn(slug, ss.known_sprites, slug)
+            self.assertNotIn("ghoulshaman", ss.overview()["golden_refs"])
+
+            det = ss.detail("necromancer_m")
+            self.assertEqual(det["magenta_px"], 0)
+            self.assertEqual(len(det["swatches"]), 4)
+            self.assertEqual(len(det["anchor"]), 2)
+
+            # Update status, category, refine & undo
+            u1 = ss.update_item("necromancer_m", {"status": "approved", "display_name": "Necro Test"})
+            self.assertTrue(u1["ok"] and u1["item"]["status"] == "approved")
+            c1 = ss.add_category("montarias")
+            self.assertIn("montarias", c1["categories"])
+            r1 = ss.queue_refinement("ember_cultist_full", {
+                "mode": "improve",
+                "executor": "gemini_redraw",
+                "shortcuts": ["cinders_facing_fix", "cinders_north_back"],
+                "note": "keep west as back",
+            })
+            self.assertTrue(r1["ok"] and "gemini_redraw.py" in r1["revision"]["command"])
+            ss.restore_undo_entry(r1["undo_entry"])
+            self.assertEqual(ss.detail("ember_cultist_full")["revisions"], [])
+            ss.restore_undo_entry(u1["undo_entry"])
+
+            # One-click exporters (pure stdlib set)
+            for kind in ("obd", "csv_row", "sheet_full", "sheet_small", "staircase", "preset", "metadata", "html"):
+                ex = ss.export_sprite("necromancer_m", kind)
+                self.assertTrue(ex["ok"], f"{kind}: {ex}")
+                raw, _mime, fname = ss.read_export_file("necromancer_m", kind)
+                self.assertGreater(len(raw), 10, fname)
+
+            # Red-pen annotation save
+            tiny = oe.encode_png_rgba(4, 4, bytes((255, 0, 0, 255)) * 16)
+            durl = "data:image/png;base64," + base64.b64encode(tiny).decode("ascii")
+            ann = ss.save_annotation("necromancer_m", durl)
+            self.assertTrue(ann["ok"] and (tp / "out/sprites/necromancer_m/annotation.png").is_file())
+
+
+class SpriteProviderOtbTests(unittest.TestCase):
+    def test_parse_otb_with_escape_and_csv_overlay(self) -> None:
+        def _esc(raw: bytes) -> bytes:
+            out = bytearray()
+            for b in raw:
+                if b in (0xFD, 0xFE, 0xFF):
+                    out.append(0xFD)
+                out.append(b)
+            return bytes(out)
+
+        def _node(ntype: int, payload: bytes) -> bytes:
+            return b"\xfe" + bytes([ntype]) + _esc(payload)
+
+        # Item 1: server_id 2148 (0x0864) -> client_id 3031 (0x0BD7)
+        p1 = struct.pack("<I", 0) + b"\x10" + struct.pack("<HH", 2, 2148) + b"\x11" + struct.pack("<HH", 2, 3031)
+        # Item 2: server_id 255 (0x00FF, includes 0xFF byte requiring escape!) -> client_id 254 (0x00FE, escape!)
+        p2 = struct.pack("<I", 0) + b"\x10" + struct.pack("<HH", 2, 255) + b"\x11" + struct.pack("<HH", 2, 254)
+        otb_bytes = b"\x00\x00\x00\x00" + _node(0, b"\x00" * 4) + _node(1, p1) + b"\xff" + _node(1, p2) + b"\xff\xff"
+
+        with tempfile.TemporaryDirectory(prefix="forge_otb_test_") as td:
+            tp = Path(td)
+            base_items = tp / "base" / "items"
+            base_items.mkdir(parents=True)
+            otb_file = base_items / "items.otb"
+            otb_file.write_bytes(otb_bytes)
+
+            parsed = _parse_otb_server_to_client(otb_file)
+            self.assertEqual(parsed[2148], 3031)
+            self.assertEqual(parsed[255], 254)
+
+            repo_items = tp / "repo" / "server" / "data" / "items"
+            repo_items.mkdir(parents=True)
+            (repo_items / "item_wire_test.csv").write_text("server,client,animation,group\n50490,46490,1,\n2148,9999,0,\n", encoding="utf-8")
+            (repo_items / "custom_test.csv").write_text("server_id,client_id,name\n51000,47000,Test Item\n", encoding="utf-8")
+
+            sp = SpriteProvider(tp / "repo", None, tp / "base")
+            merged = sp._load_server_to_client()
+            self.assertEqual(merged[255], 254)
+            self.assertEqual(merged[50490], 46490)
+            self.assertEqual(merged[51000], 47000)
+            # CSV overlay takes precedence over OTB for custom overrides
+            self.assertEqual(merged[2148], 9999)
+            self.assertTrue(sp.status()["otb_found"])
 
 
 if __name__ == "__main__":
