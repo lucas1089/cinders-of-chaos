@@ -607,8 +607,9 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
     In a 160 px cell the model ignores it and draws one big front-on figure. Name the diagonal (head upper left, feet lower right) and each row's facing in the prompt.
   - `check DIR --kind outfit_3 --accent LO-HI --accent-rows 0.45-1 --accent-px 15`: craft bar per direction, the O728 lean, the held thing in every frame.
   - **Facing before commit (owner 2026-12-20).** A figure with eyes runs `check DIR --eyes LO-HI` (the eye hue only, a colour nowhere else in the head):
-    west's eyes left of the head's middle and of east's, north the back (at most half of south's eye pixels), east, south and west show their eyes.
-    In the game's angle every direction leans up and to the left, so west is never east mirrored. Every redraw gets a row of `art_import/facing.csv`
+    the camera sits south-east, so only east and south show the face. North is the back, and west is the back seen from its side (each at most half
+    the eye pixels of east or south); an eye west still shows sits at the left edge of the head, as on drive_redraw, banana_monsters and class_redraw.
+    Every direction leans up and to the left, so west is never east mirrored. Every redraw gets a row of `art_import/facing.csv`
     (`gemini_redraw.py facing-table`, held by gemini_redraw_test.py in CI); a known wrong row names why in `open` until it is redrawn.
     For a single redraw, split the frames one sheet a direction (`ref --dir D`): the direction's walk and idle and a row of anchors already in the final look.
   - The angle is the source's: never shear a redraw; check the O728 band and that the hand holds the weapon in every frame of every direction.
