@@ -231,6 +231,10 @@ def input_problems(paths, log=LOG, root=None, rebuild=None):
             continue
         meta_p = os.path.join(os.path.dirname(os.path.abspath(p)), 'cards.json')
         name = os.path.basename(p)
+        if os.path.exists(os.path.splitext(p)[0] + '.json'):
+            # an angle reference: a sheet `gemini_redraw.py ref` made of our committed art (OWN_ART), held by its provenance check
+            out += GR.provenance_problems(p)
+            continue
         if not os.path.exists(meta_p):
             out.append('%s: neither a card of a cards.json nor an answer in %s' % (p, os.path.basename(log)))
             continue
@@ -277,7 +281,7 @@ def post(body, model=GR.MODEL, timeout=360, opener=None):
 def send(prompt, images, out, aspect='4:3', res='2K', model=GR.MODEL, log=LOG, root=None, opener=None, rebuild=None):
     bad = input_problems(images, log, root, rebuild)
     if bad:
-        raise SystemExit('refused, only our cards and our answers go to the model:\n  ' + '\n  '.join(bad))
+        raise SystemExit('refused, only our cards, our answers and references of our committed art go to the model:\n  ' + '\n  '.join(bad))
     pngs = []
     for p in images:
         with open(p, 'rb') as f:
