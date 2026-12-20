@@ -1623,7 +1623,14 @@
     {
      "name": "Google Gemini image model",
      "licence": "the owner's account, under Google's terms for generated content",
-     "use": "redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948), and our two code-drawn chests as the gilded quest chest and the rune-bound event chest of pair 122 (from our pictures and text prompts of our own; cut and cleaned by script, O1032), and the opening lid of the owner's five elemental chests (three open frames each from the owner's closed pictures and text prompts of our own; cut and aligned by script, art_import/elemental_chests)"
+     "use": "redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948), and our two code-drawn chests as the gilded quest chest and the rune-bound event chest of pair 122 (from our pictures and text prompts of our own; cut and cleaned by script, O1032), and the opening lid of the owner's five elemental chests (three open frames each from the owner's closed pictures and text prompts of our own; cut and aligned by script, art_import/elemental_chests), and dressing the mannequin pose cards our code draws (docs/SPRITE_NB3.md; requests in art_import/nb3_requests.csv)"
+    },
+    {
+     "name": "nb3-pixel-character-craft",
+     "author": "the nb3-pixel-character-craft contributors",
+     "licence": "MIT (the code), CC0 1.0 (the mannequins)",
+     "use": "the mannequin method of docs/SPRITE_NB3.md: its rig code draws our pose cards and its extractor cuts the image model's answer (client/tools/sprites/nb3_craft.py, commit 519beae); run from a copy outside the repository, no file of it ships in the game or is kept here",
+     "source": "https://github.com/cayden970207/nb3-pixel-character-craft"
     },
     {
      "name": "Dewral Map Editor",
