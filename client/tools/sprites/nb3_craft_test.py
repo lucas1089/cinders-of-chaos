@@ -80,6 +80,12 @@ def test_guard():
         with open(other, 'wb') as f:
             f.write(png(np.zeros((8, 8, 3), np.uint8)))
         check(N.input_problems([other], log, rebuild=rebuild), 'a picture of no card and no answer is refused')
+        fake_ref = os.path.join(tmp, 'angle.png')
+        with open(fake_ref, 'wb') as f:
+            f.write(png(np.zeros((8, 8, 3), np.uint8)))
+        with open(os.path.join(tmp, 'angle.json'), 'w') as f:
+            json.dump({'sources': [{'path': '/abs/pack.png', 'sha256': '0' * 64}], 'sent_sha256': N.sha256_file(fake_ref)}, f)
+        check(N.input_problems([fake_ref], log, rebuild=rebuild), 'a reference whose sources are not our committed art is refused')
         changed = dict(cards)
         changed['ref2_walk_S_2x4.png'] = card.copy()
         changed['ref2_walk_S_2x4.png'][0, 0] = 1
