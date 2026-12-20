@@ -155,6 +155,24 @@ Registre o andamento das tarefas nos PRs e em [ROADMAP.md](ROADMAP.md).
   de referência 4×4, recorte, limpeza, validação e créditos de `CLAUDE.md`.
   Em redesenhos, preserve a inclinação da fonte e valide `craft_check outfit_3`.
   Registre imagens, tabela, somas e texto usado. Preserve a linha dos pés.
+- Para gerar sprites de personagens e criaturas com Nano Banana 3 (modelo
+  de imagem Gemini), use o método `nb3-pixel-character-craft` instalado em
+  `client/tools/sprites/nb3/` e `.agents/skills/nb3-pixel-character-craft/SKILL.md`
+  (guia completo em [SPRITE_STYLE.md](docs/SPRITE_STYLE.md)).
+- Carimbe as poses nos manequins CC0 `ref2` em fundo `#FF00FF` plano, com
+  blocos virtuais `>= 10x` em 2K: cartas `4:3 2×4` para 8 quadros por chamada
+  (`studio_64` para 2×2 e `quad_pet_64` para quadrúpedes) ou `16:9 1×4`
+  `h0+h1` para chefes 4×4 (`heroic_128`).
+- Aprove `ref1` e uma direção piloto antes do lote. Nomeie a mão que segura
+  arma, cajado ou asa em todos os 8 quadros. Mantenha costas sem olhos na
+  vista norte, coluna viva sem `--lock-head` em 64/128 px e pés firmes
+  (`floatingFootAlert == false`).
+- Adaptação obrigatória do Cinders: mantenha paleta sombria própria, sem
+  starters anime. Em figuras oblíquas, nunca espelhe `W` a partir de `E`, pois
+  o espelho inverte a inclinação de 9 a 26 px. Extraia com
+  `extract_nb3_strip.py`, audite com `assemble_sheet.py --emit-meta` e
+  valide com `oblique_lean.py`, `walk_sheet.py`, `craft_check.py`,
+  `style_check.py` e `sprite_quality.py`.
 - O par compilado de sprites fica fora da branch de código. Use os
   importadores de `client/tools/sprites/` e registre os hashes no manifesto.
   O pacote Windows é manual e usa a branch privada `windows-assets`.
