@@ -222,6 +222,8 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
 | 6 | Gráficos, sprites e Estúdio de Revisão e Refinamento | grande | o par, `sprite_gate.py`, `nb3/` e fila de jobs |
 | 7 | Looks, site, cliente, créditos, config, ajustes e ajuda | médio | fase 6 (navegador de looks) |
 
+A **Central de Estudo (`Estudar`)** começa nas fases 5–6 (sprites e mapas `.otbm`/`.png`/`.webp`) e cresce de forma modular com módulos CLI offline independentes para artes/UI, FX, áudio, balanceamento e textos, todos plugados na fila de jobs da Forge.
+
 Cada fase é um PR. Uma fase só começa com o ok do dono depois de ver a anterior funcionando.
 
 ## 6. Decisões do dono (2026-12-20: "Sim para todos")
@@ -336,6 +338,7 @@ Contagem feita no repo, sem servidor instalado. Serve de base para cada tela.
 | **Sprites — Export** | Exportação em 1 clique: **`.obd`**, `Sheet completa/reduzida`, `GIF`, `MP4`, `Escadinha PNG`, `Preset JSON`, `Metadata` e `Apresentação HTML` | Serializador `.obd` em Python (sobre `datspr.py`), empacotador GIF/MP4 (`Pillow`/`ffmpeg`), gerador de escadinha e template HTML estático | `datspr.py`, `import_art_things.py`, `sprite_gate.py --json` | 6 |
 | **Sprites — Refino** | Fluxo `Melhorar / Refazer` vs `Criar Variação`, histórico de revisões, **atalhos de melhoria clicáveis** e **anotação em caneta vermelha no preview** | Camada canvas de desenho livre (máscara PNG enviada ao prompt), catálogo de atalhos Cinders e fila de jobs (`NB3 Oblíquo`, `Gemini`, `craft_fix`) | `build_cinders_oblique_mannequins.py`, `nb3_craft.py`, `gemini_redraw.py`, `craft_fix.py` | 6 |
 | **Looks / Apoio** | Aba `Looks` com prévia ao vivo da máscara de 4 cores, abas `Créditos`, `Ajustes` e `Ajuda / ?` | Compositor de máscara `#ffff00/#ff0000/#00ff00/#0000ff` + busca reversa + wrapper de `gen_credits.py` / `forge.json` | `compose_outfit.py`, `docs/CREDITS.md`, `gen_credits.py` | 7 |
+| **Estudar (Central)** | Central unificada para estudar bibliotecas de sprites (pares/pastas), mapas (`.otbm` + fotos `.png`/`.webp`), artes/UI, efeitos, áudio, balanceamento e textos, gerando perfis numéricos e filas de correção | Módulos locais offline (`map_png_learn.py`, `art_study.py`, `fx_study.py`, `audio_study.py`, `balance_study.py`, `text_study.py`), cache por hash, agregador `*_profile.json` e aba `Estudar` | `craft_measure.py`, `craft_check.py`, `sprite_gate.py`, `area_style_learn.py`, `world_learn.py`, `gen_sound_levels.py`, 44 modelos de equilíbrio, `check_pt_terms.py`, `check_text_fit.py` | 5–6 (modular) |
 
 ### 8.2 Fundação obrigatória antes das telas
 
@@ -366,7 +369,7 @@ Simples, moderna e rápida. Uma janela, poucas cores, nada escondido. Quem sabe 
 | ◆ Cinders Forge   ~/cinders-of-chaos          [Abrir projeto] [Gravar ✓] |
 +--------------------------------------------------------------------------+
 | (Monstros) (Itens) (Magias) (Vocações) (NPCs) (Missões) (Mapa) (Sprites) |
-| (Looks) (Calculadora) (Textos) (Ids) (Créditos) (Ajustes) (?)   [Ctrl+K] |
+| (Looks) (Estudar) (Calculadora) (Textos) (Ids) (Créditos) (Ajustes) (?)  |
 +----------------------+----------------------------+----------------------+
 | 🔎 buscar...         | Frost Maiden          [⋯]  | Como aparece no jogo |
 | [boss] [hunt] [500+] |                            |                      |
@@ -432,51 +435,76 @@ Simples, moderna e rápida. Uma janela, poucas cores, nada escondido. Quem sabe 
 - **Calculadora:** escolher classe e nível, ver dano, vida, tempo para matar e xp por hora em gráficos.
 - **NPCs e missões:** lista de NPCs com loja e falas. Missões como uma lista de passos que só cresce no fim.
 - **Mapa:** 12 sub-abas (`Biblioteca de estilos`, `Mundo`, `Terra e água`, `Natureza`, `Subterrâneo`, `Cidades e estradas`, `Hunts`, `Spawns`, `Biomas`, `Monstros`, `Paleta`, `Regras`). Biblioteca mista `.otbm` + `.png` (`lower priority`, contagem de itens pegáveis ignorados), prévia e compile como job.
-- **Sprites:** sub-abas `Catálogo / Revisão` (aprovação, 4 swatches, selo `0 rosa` e `sprite_gate.py`, palco `Stand/Walk/Sheet/Etapas`, export `.obd`/GIF/MP4/HTML, refino com atalhos e caneta vermelha), `Par` (navegador e montador), e `Aprender`.
+- **Sprites:** sub-abas `Catálogo / Revisão` (aprovação, 4 swatches, selo `0 rosa` e `sprite_gate.py`, palco `Stand/Walk/Sheet/Etapas`, export `.obd`/GIF/MP4/HTML, refino com atalhos e caneta vermelha), `Par` (navegador e montador) e atalho para `Estudar > Sprites`.
 - **Looks:** navegador de outfits, mounts e addons com prévia da máscara de 4 cores e busca reversa.
+- **Estudar:** central de estudo com 7 módulos (`Sprites`, `Mapas`, `Artes/UI`, `FX`, `Áudio`, `Balanceamento`, `Textos`), gráficos casa vs referência e clique direto das anomalias para a aba de correção.
 - **Textos:** pares en / pt-BR lado a lado, com as faltas em destaque.
 - **Ids:** blocos de storage, opcodes e action ids, com "próximo livre".
 - **Créditos, Ajustes e Ajuda (`?`):** `docs/CREDITS.md` + `gen_credits.py`, `forge.json` offline, atalhos e links para READMEs.
 
-## 10. Aprender com os nossos sprites (pedido do dono, 2026-12-20)
+## 10. Central de Estudo: bibliotecas de sprites, mapas, artes e dados do jogo (pedido do dono, 2026-12-20)
 
-A Forge mede toda a arte que já temos e aprende o estilo da casa. Com isso, ela julga a arte nova e aponta a velha que destoa.
+### 10.1 Objetivo
 
-### 10.1 O que já existe para isso
+Medir bibliotecas externas (somente leitura local) e o próprio jogo para aprender perfis estatísticos de qualidade, comparar a casa contra referências, achar o que destoa e alimentar os geradores e validadores da Forge. Nenhuma imagem, recorte de mapa ou nome de terceiro entra no git nem sai da máquina.
 
-- `craft_check.py` mede uma figura: densidade de cor, rampas, contorno, ruído, dither, pixels soltos, inclinação, margens, fases, tempo por quadro. Também classifica a coisa em 19 tipos: chão, borda, parede, decoração, item, roupa, outfit de 1 a 4 tiles, efeito, míssil e outros.
-- `craft_measure.py` já faz isso na biblioteca do dono e grava `craft_bar.json`, com as faixas p10..p90 de cada tipo.
-- `craft_check.pair_thing` lê uma coisa do par: sul, camada 0, até 16 fases.
-- `style_check.py` tem as paletas por tema. `sprite_quality.py` tem a barra do sprite de referência.
-- **`sprite_gate.py`** (`sprite_gate_test.py` no CI) aplica a regra oficial de 6 critérios (paleta `<= 48` cores e alfa duro, zero recorte nas bordas, `lean` oblíquo `>= 9 px` nas 4 direções com S ou E em `9–26 px`, eixo `105°–155°` sem espelho em `W`, luz topo-esquerda `lit_x <= -10` / `luma_p95 >= 140` / `rim_dark >= 0,75` / `craft_check PASS`, caminhada 8q + `idle` 4q com respiração visível).
-- **Referências oficiais:** `class_redraw`, `plaguemedic` e `crimsonlich`. **O `ghoulshaman` fica descartado como referência de qualidade** (4115 cores na caminhada S, `rim_dark 0,34`, eixo fora e `craft_check FAIL 4/16`).
-- Velocidade medida no par de hoje: uns 185 itens e 44 outfits por segundo num núcleo. O par inteiro, com 48 mil itens, 3,7 mil outfits, 9,7 mil efeitos e 419 mísseis, leva uns 5 minutos em 4 núcleos.
+### 10.2 Os 7 módulos de estudo (o que já temos vs o que precisamos criar)
 
-### 10.2 O que a Forge faz
+1. **Biblioteca de sprites (pares `.dat/.spr`, folhas PNG e pastas)**
+   - **Já existe:** `craft_check.py` (mede densidade de cor, rampas, contorno, ruído, dither, pixels soltos, inclinação, margens, fases, tempo por quadro e classifica em 19 tipos), `craft_measure.py` (grava `craft_bar.json` com p10..p90 por tipo), `craft_check.pair_thing` (lê sul, camada 0, até 16 fases), `style_check.py`, `sprite_quality.py` e **`sprite_gate.py`** (`sprite_gate_test.py` no CI, 6 regras: paleta `<= 48` cores e alfa duro, zero recorte nas bordas, `lean` oblíquo `>= 9 px` nas 4 direções com S ou E em `9–26 px`, eixo `105°–155°` sem espelho em `W`, luz topo-esquerda `lit_x <= -10` / `luma_p95 >= 140` / `rim_dark >= 0,75` / `craft_check PASS`, caminhada 8q + `idle` 4q com respiração visível).
+   - **Referências oficiais:** `class_redraw`, `plaguemedic` e `crimsonlich`. **O `ghoulshaman` fica descartado como referência de qualidade** (4115 cores na caminhada S, `rim_dark 0,34`, eixo fora e `craft_check FAIL 4/16`).
+   - **Velocidade medida no par de hoje:** cerca de 185 itens e 44 outfits por segundo em um núcleo. O par inteiro (48 mil itens, 3,7 mil outfits, 9,7 mil efeitos e 419 mísseis) leva cerca de 5 minutos em 4 núcleos.
+   - **O que a Forge faz:** mede cada item, outfit, efeito e míssil (uma figura igual é medida só uma vez); gera `tools/forge/data/sprite_profile.json` com p10, p50 e p90; separa por origem (`base`, `pacote`, `biblioteca`, `código`, `IA`, lidas de `art_import` e dos portões `PAIR_*`); compara casa vs biblioteca; julga arte nova com três notas juntas (`sprite_gate.py`, perfil da casa e barra da biblioteca); e ordena os piores direto para o Estúdio de Refinamento.
 
-1. **Medir.** Passa por cada item, outfit, efeito e míssil do par. Mede com o mesmo `craft_check.measure` e, para criaturas e outfits, com `sprite_gate.py`. Uma figura igual é medida só uma vez. O resultado tem ids do par e fica fora do git.
-2. **Aprender.** Junta tudo por tipo e grava o perfil da casa: p10, p50 e p90 de cada número, as faixas que contam, os tamanhos, as fases e os tempos mais comuns. O perfil tem só números, sem id e sem figura, e vai para o git em `tools/forge/data/sprite_profile.json`.
-3. **Comparar com a biblioteca.** Para cada tipo, mostra onde a nossa mediana sai da faixa da biblioteca. Isso é um hábito da casa. Pode ser estilo nosso, ou pode ser um vício a corrigir. O dono decide qual.
-4. **Achar o que destoa.** Ordena as coisas de cada tipo pela distância do perfil: quantos números saem da faixa e quanto saem. Mostra as piores de cada tipo, com figura, o motivo e a dica de conserto do `craft_check` e do `sprite_gate.py`.
-5. **Julgar a arte nova.** Uma figura nova passa por `sprite_gate.py` e pelo perfil da casa antes de entrar no par, ao lado da barra da biblioteca. As três notas aparecem juntas.
-6. **Separar por origem.** Arte de base, de pacote comprado, da biblioteca do dono e nossa, feita por código ou por IA. Cada origem tem seu perfil, para ver qual puxa a média para baixo. A origem sai das tabelas de `art_import` e dos portões `PAIR_*`.
+2. **Mapas (`.otbm` e capturas/fotos `.png` / `.webp`)**
+   - **Já existe:** `area_style_learn.py` e `world_learn.py` para `.otbm` (fonte principal: largura de corredores e salas, nichos, arenas, proporção terra/água/abismo, bordas, luzes, densidade de spawns, filtro e contagem de itens pegáveis ignorados).
+   - **Precisamos criar (`map_png_learn.py`):** leitor/aprendiz offline de capturas e fotos de mapas (`.png`/`.webp`) como apoio de menor prioridade (`lower priority`), com grade configurável (padrão `32 px/sqm`): paleta por bioma, contraste piso/parede, razão espaço aberto vs obstáculo e pontos de luz.
+   - **Saída:** `tools/forge/data/map_style_profile.json`, alimentando o gerador de mapa e `audit_plan_look.py`. **Nunca copia recortes literais de tiles.**
 
-### 10.3 Tela
+3. **Artes, referências visuais e UI (ilustrações, banners, telas de HUD, ícones)**
+   - **Precisamos criar (`art_study.py`):** script offline (Pillow + numpy) para extrair paletas em CIE Lab (cores base, destaque saturado, proporção 60/30/10, giro de matiz sombra → luz), histogramas de luminância, contraste WCAG AA de textos e botões, separação figura/fundo em `1×`/`2×` e margens.
+   - **Saída:** `tools/forge/data/art_profile.json` e sugestões de paleta/tokens para `style_check.py` e `docs/UI_DESIGN_SYSTEM.md`, além de comparação com telas do cliente.
 
-- Uma sub-aba **Aprender** dentro de Sprites.
-- Botão "Medir o par" roda como job, com barra de progresso e cancelar.
-- À esquerda, a lista de tipos com contagem e a nota média.
-- No meio, os números do tipo como faixas: a da casa em dourado, a da biblioteca em cinza, a mediana como um ponto.
-- À direita, a grade das que mais destoam. Um clique abre a ficha da coisa e a envia direto ao painel de refinamento do Estúdio de Sprites.
-- Botão "Gravar perfil" mostra o diff do JSON antes de gravar.
+4. **Efeitos visuais e projéteis (FX, partículas, auras)**
+   - **Já existe:** `craft_check.py --kind effect|missile`, `effects_catalog.csv` e `spell_fx_elements.csv`.
+   - **Precisamos criar (`fx_study.py`):** audita quantidade de quadros, `ms`/quadro, `peak_at`, `fade_last`, aderência ao alfa da casa (`0/144/255`), área ocupada no tile e legibilidade elemental sobre piso escuro.
+   - **Saída:** `tools/forge/data/fx_profile.json` e lista de efeitos fora da curva ou com cauda poluída.
 
-### 10.4 Regras
+5. **Áudio (SFX, passos, vozes, ambiente e música)**
+   - **Já existe:** `gen_sound_levels.py`, `ffmpeg` e `ffprobe`.
+   - **Precisamos criar (`audio_study.py`):** audita `LUFS`, pico nos 50 ms mais altos, duração, silêncio morto nas pontas, clipping e fechamento de loop por categoria.
+   - **Saída:** `tools/forge/data/audio_profile.json` e fila de relevel/corte para `gen_sfx.py` e geradores irmãos.
 
-- Só leitura do par. Nada é escrito no par por esta tela.
-- As figuras não saem do PC e não vão para nenhum serviço.
-- Medidas e relatórios com ids ficam na pasta de trabalho, nunca no git.
-- O perfil é refeito a cada par novo. A Forge avisa quando o par mudou e o perfil ficou velho.
+6. **Balanceamento, combate e economia**
+   - **Já existe:** 44 modelos Python/Lua (`class_dps_model`, `rotation_sim`, `survival_model`, `onehit_model`, `audit_monster_loot`, `progression_model`, `check_npc_prices`).
+   - **Precisamos criar (`balance_study.py`):** consome a saída `--json` dos modelos e gera um mapa de anomalias por nível, ato e classe (risco de one-hit, hunts fora da curva, dispersão além de `±25%` da mediana e laços de ouro).
+   - **Saída:** `tools/forge/data/balance_profile.json` e atalhos diretos para o monstro, item ou magia responsável.
 
-### 10.5 Tamanho
+7. **Textos, diálogos e localização (`pt-BR` / `en`)**
+   - **Já existe:** `check_pt_terms.py`, `check_locales.py` e `check_text_fit.py`.
+   - **Precisamos criar (`text_study.py`):** consolida consistência de glossário, estouro de largura em botões/janelas/tooltips e traduções ausentes.
+   - **Saída:** `tools/forge/data/text_profile.json` e fila direta para a aba `Textos`.
 
-Pequeno. Quase tudo é reuso de `craft_check`, `craft_measure` e `sprite_gate.py`. Entra na fase 6, ou antes se o dono quiser.
+### 10.3 Tela (`Estudar`)
+
+- Sub-abas por domínio: **`Sprites`**, **`Mapas`**, **`Artes/UI`**, **`FX`**, **`Áudio`**, **`Balanceamento`** e **`Textos`**.
+- Seletor de fontes: `+ Adicionar pasta`, `.otbm`, `.dat/.spr`, `.png`/`.webp`, `Reescanear`, **cache por hash** (para não re-medir o que não mudou) e botão **`Estudar`**, rodando como job com barra de progresso e cancelar.
+- **Três colunas:**
+  - esquerda: categorias e fontes analisadas (com selo `aprendido`, prioridade e contagem de itens ignorados, como pegáveis em `.otbm`);
+  - meio: gráficos de faixas (a da casa em dourado, a da biblioteca/referência em cinza, a mediana como um ponto);
+  - direita: fila de anomalias/piores com miniatura ou resumo, motivo, dica de conserto e clique direto para abrir no editor correspondente ou no Estúdio de Refinamento de Sprites.
+- Botão **`Gravar perfil`** mostra o diff do JSON `tools/forge/data/*_profile.json` antes de gravar.
+
+### 10.4 Regras de privacidade, direitos autorais e fontes (`Sources`)
+
+- Somente leitura nas pastas de biblioteca e no par; nada é escrito nem alterado na fonte.
+- **Zero envio externo:** nenhuma arte comprada, doada, de biblioteca, do Drive ou de terceiros sai do PC nem vai para serviço de IA ou rede.
+- **Apenas estatísticas no git:** `tools/forge/data/*_profile.json` guarda somente números agregados (p10/p50/p90, histogramas e proporções), nunca imagens, recortes de tiles, IDs privados nem nomes de pacotes/jogos externos (`check_names.py`).
+- **Zero cópia literal:** os learners aprendem proporções, paletas, ritmos e métricas; nunca recortam nem colam arte ou mapa de terceiros.
+- Cache por hash e relatórios com IDs ficam fora do git, na pasta de trabalho local.
+- Cada perfil é refeito quando sua fonte muda; a Forge avisa quando um perfil ficou velho.
+
+### 10.5 Tamanho e entrega incremental
+
+- **Sprites** (`craft_check`, `craft_measure`, `sprite_gate.py`) e **Mapas `.otbm`** (`area_style_learn`, `world_learn`) são quase todo reuso (pequeno, fases 5–6).
+- **`map_png_learn.py`, `art_study.py`, `fx_study.py`, `audio_study.py`, `balance_study.py` e `text_study.py`** entram como módulos independentes e testáveis sem servidor, cada um acoplado à fase correspondente.
