@@ -37,7 +37,7 @@ Use this workflow when generating new character, NPC, monster, or quadruped spri
 ## Mandatory Cinders Overrides
 - **Sources:** Never feed purchased, donor, library, Drive, or third-party art to any generator. Inputs are strictly CC0 mannequin cards, text-only prompts in our own words, or our own tracked `OWN_ART` (`gemini_redraw.py`).
 - **Oblique Lean & No Horizontal Mirroring:** The client renders creatures leaning up-left (south/east standing lean **9–26 px**, `oblique_lean.py`). Horizontal mirroring (`W <- flip(E)`) flips the lean direction and fails Cinders' oblique view (`walk_sheet.py` measured mirror match 0.20–0.41 vs transpose 0.82–0.93). For final Cinders sheets, use `cinders_oblique_64` and generate **all 4 directions (`S, E, N, W`)** explicitly with `--perspective oblique4` / `oblique4_idle`. Use `assemble_sheet.py` mirroring only for upright previews/drafts or symmetrical flat objects with zero lean.
-- **Validation Gates:** After extraction, run `oblique_lean.py`, `walk_sheet.py`, `craft_check.py`, `style_check.py`, and `sprite_quality.py` before importing into a pair.
+- **Validation Gates:** After extraction and palette reduction, run `oblique_lean.py`, `walk_sheet.py`, `craft_check.py`, `style_check.py`, `sprite_quality.py`, and the official gate `python3 -I client/tools/sprites/sprite_gate.py --input SHEET` before importing into a pair. Golden references are `class_redraw`, `plaguemedic`, and `crimsonlich`; `ghoulshaman` is discarded as a quality reference.
 
 ## Commands
 ```bash
