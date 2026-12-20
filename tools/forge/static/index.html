@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cinders Forge</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314110f'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23d6a24a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/forge.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand"><span class="brand-gem">◆</span> Cinders Forge</span>
+        <span id="repo-path" class="repo-path mono" title="Repositório"></span>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-cmdk" class="btn btn-ghost" type="button" title="Paleta de comandos (Ctrl+K)">
+          <span data-i18n="search_cmd">Buscar</span> <kbd>Ctrl+K</kbd>
+        </button>
+        <button id="btn-lang" class="btn btn-ghost mono" type="button" title="Alternar idioma">PT-BR</button>
+        <button id="btn-undo" class="btn btn-secondary" type="button" disabled data-i18n="undo">Desfazer</button>
+        <button id="btn-check" class="btn btn-secondary" type="button" data-i18n="check">Checar</button>
+        <button id="btn-commit" class="btn btn-secondary" type="button" data-i18n="commit">Commit</button>
+        <button id="btn-save" class="btn btn-primary" type="button" disabled data-i18n="save">Gravar ✓</button>
+      </div>
+    </header>
+
+    <!-- Primary Pill Tabs -->
+    <nav id="primary-tabs" class="pill-tabs" aria-label="Abas principais"></nav>
+
+    <!-- Main View Area -->
+    <main id="main-area" class="main-area">
+      <!-- Monsters 3-Column Workspace -->
+      <section id="view-monsters" class="view-monsters">
+        <!-- Left Column: Monster List -->
+        <aside class="panel col-list">
+          <div class="list-controls">
+            <input id="monster-search" class="input" type="search" placeholder="🔎 buscar monstro, família, look..." autocomplete="off">
+            <div id="source-chips" class="chip-row"></div>
+            <div class="filter-row">
+              <select id="filter-level" class="select" aria-label="Faixa de nível">
+                <option value="all">Nível</option>
+                <option value="1-100">1 – 100</option>
+                <option value="101-400">101 – 400</option>
+                <option value="401-800">401 – 800</option>
+                <option value="801-1500">801 – 1500</option>
+                <option value="1501+">1501+</option>
+              </select>
+              <select id="filter-race" class="select" aria-label="Raça"></select>
+              <select id="filter-sort" class="select" aria-label="Ordenar">
+                <option value="name">Nome</option>
+                <option value="level-desc">Nível ↓</option>
+                <option value="level-asc">Nível ↑</option>
+                <option value="hp-desc">Vida ↓</option>
+                <option value="xp-desc">XP ↓</option>
+              </select>
+            </div>
+            <div class="list-meta">
+              <span id="list-count" class="muted mono">0</span>
+              <span id="list-filter-hint" class="muted"></span>
+            </div>
+          </div>
+          <div id="monster-list" class="monster-list" role="listbox" aria-label="Lista de monstros"></div>
+          <div class="list-footer">
+            <button id="btn-new-monster" class="btn btn-secondary btn-sm" type="button" data-i18n="new_monster">+ Novo</button>
+            <button id="btn-dup-monster" class="btn btn-secondary btn-sm" type="button" data-i18n="duplicate">Duplicar</button>
+          </div>
+        </aside>
+
+        <!-- Middle Column: Monster Editor -->
+        <section class="panel col-editor">
+          <div id="editor-empty" class="empty-state">
+            <p data-i18n="select_monster">Selecione um monstro na lista à esquerda.</p>
+          </div>
+          <div id="editor-content" class="editor-content hidden">
+            <div class="editor-head">
+              <div class="editor-title-wrap">
+                <h1 id="ed-title" class="editor-title"></h1>
+                <div class="editor-badges">
+                  <span id="ed-source-badge" class="badge"></span>
+                  <span id="ed-category-badge" class="badge"></span>
+                  <span id="ed-file" class="muted mono file-chip"></span>
+                  <button id="btn-copy-path" class="btn btn-ghost btn-xs" type="button" data-i18n="copy">Copiar</button>
+                </div>
+              </div>
+              <div class="editor-head-actions">
+                <span id="ed-dirty-badge" class="badge badge-warn hidden" data-i18n="unsaved">alterado</span>
+                <button id="btn-revert" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="revert">Reverter</button>
+              </div>
+            </div>
+
+            <div id="readonly-banner" class="banner banner-info hidden" data-i18n="readonly_notice">
+              Somente leitura. Mudanças em monstros da base ou Lua passam por script de patch ou tune_monsters.py.
+            </div>
+
+            <div id="editor-subtabs" class="subtabs" role="tablist"></div>
+            <div id="editor-body" class="editor-body"></div>
+          </div>
+        </section>
+
+        <!-- Right Column: Preview, Neighbors & Checks -->
+        <aside class="panel col-preview">
+          <div class="preview-card">
+            <h2 class="card-title" data-i18n="in_game">Como aparece no jogo</h2>
+            <div id="ingame-text" class="ingame-box">
+              <div id="ingame-line-en" class="ingame-line"></div>
+              <div id="ingame-line-pt" class="ingame-line-pt muted"></div>
+            </div>
+            <div id="ingame-stats" class="stat-strip mono"></div>
+          </div>
+
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title" data-i18n="look_preview">Prévia da look</h2>
+              <div class="mini-controls">
+                <button id="btn-prev-stand" class="btn-chip active" type="button">Stand</button>
+                <button id="btn-prev-walk" class="btn-chip" type="button">Walk</button>
+                <button id="btn-prev-zoom" class="btn-chip mono" type="button">2×</button>
+              </div>
+            </div>
+            <div id="look-stage" class="look-stage"></div>
+            <div id="look-meta" class="muted mono look-meta"></div>
+          </div>
+
+          <div class="preview-card">
+            <div class="card-head">
+              <h2 class="card-title" data-i18n="neighbors">Comparação com vizinhos</h2>
+              <span id="neighbors-band" class="muted mono"></span>
+            </div>
+            <div id="neighbors-bars" class="neighbors-bars"></div>
+          </div>
+
+          <div class="preview-card checks-card">
+            <div class="card-head">
+              <h2 class="card-title" data-i18n="check_and_save">Checar e gravar</h2>
+              <button id="btn-run-ci" class="btn btn-ghost btn-xs" type="button" data-i18n="run_ci">Rodar CI</button>
+            </div>
+            <div id="validation-list" class="validation-list"></div>
+            <div id="ci-results" class="ci-results"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Settings View -->
+      <section id="view-settings" class="view-single hidden">
+        <div class="single-card">
+          <h1 data-i18n="settings_title">Ajustes locais (forge.json)</h1>
+          <p class="muted" data-i18n="settings_desc">Caminhos locais são editados direto em tools/forge/forge.json por segurança. Aqui você altera idioma e porta.</p>
+          <form id="settings-form" class="form-grid">
+            <label class="field">
+              <span data-i18n="repo_dir">Pasta do repositório</span>
+              <input id="cfg-repo-dir" class="input mono" type="text" readonly placeholder="/caminho/cinders-of-chaos">
+            </label>
+            <label class="field">
+              <span data-i18n="base_dir">Pasta data/ da base (opcional, somente leitura)</span>
+              <input id="cfg-base-dir" class="input mono" type="text" readonly placeholder="/caminho/servidor/data">
+            </label>
+            <label class="field">
+              <span data-i18n="pair_dir">Pasta do par Tibia.dat / Tibia.spr (opcional, somente leitura)</span>
+              <input id="cfg-pair-dir" class="input mono" type="text" readonly placeholder="/caminho/cliente/things">
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span data-i18n="language">Idioma</span>
+                <select id="cfg-lang" class="select">
+                  <option value="pt-BR">Português (Brasil)</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <label class="field">
+                <span data-i18n="port">Porta local</span>
+                <input id="cfg-port" class="input mono" type="number" min="1" max="65535">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit" data-i18n="save_settings">Salvar ajustes</button>
+              <span id="settings-msg" class="muted"></span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Help View -->
+      <section id="view-help" class="view-single hidden">
+        <div class="single-card">
+          <h1 data-i18n="help_title">Ajuda e atalhos</h1>
+          <div class="help-grid">
+            <div>
+              <h2 class="card-title">Atalhos de teclado</h2>
+              <ul class="help-list mono">
+                <li><kbd>Ctrl+S</kbd> — Checar diff e gravar monstro</li>
+                <li><kbd>Ctrl+Z</kbd> — Desfazer última gravação</li>
+                <li><kbd>Ctrl+K</kbd> — Paleta de comandos e busca rápida</li>
+                <li><kbd>Ctrl+D</kbd> — Duplicar monstro selecionado</li>
+                <li><kbd>Esc</kbd> — Fechar janela/modal aberta</li>
+              </ul>
+            </div>
+            <div>
+              <h2 class="card-title">Regras da Fase 1</h2>
+              <ul class="help-list">
+                <li>Só arquivos nossos em <code>server/data/monster/</code> são editados.</li>
+                <li>Seções intactas no XML não mudam byte a byte.</li>
+                <li>Campos com cadeado 🔒 pertencem a <code>tune_monsters.py</code> ou CSVs de look.</li>
+                <li>Cada gravação gera backup local em <code>tools/forge/backups/</code>.</li>
+              </ul>
+            </div>
+            <div>
+              <h2 class="card-title">Documentação do repo</h2>
+              <ul class="help-list mono">
+                <li>docs/FORGE.md</li>
+                <li>server/README.md</li>
+                <li>server/tools/tune_monsters.py</li>
+                <li>server/tools/fix_monster_xml.py</li>
+                <li>tools/ci/check_content.py</li>
+                <li>docs/UI_DESIGN_SYSTEM.md</li>
+              </ul>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button id="btn-show-guide" class="btn btn-secondary" type="button">Rever guia rápido</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Roadmap Placeholder View for Phases 2-7 -->
+      <section id="view-roadmap" class="view-single hidden">
+        <div class="single-card roadmap-card">
+          <span id="rm-phase" class="badge badge-gold"></span>
+          <h1 id="rm-title"></h1>
+          <p id="rm-desc" class="muted"></p>
+          <p class="roadmap-note">O plano completo desta aba está documentado em <code>docs/FORGE.md</code>. Nesta etapa entregamos a Fase 1 (fundação, shell offline, Monstros e Loot).</p>
+          <button id="btn-rm-back" class="btn btn-primary" type="button">Voltar para Monstros</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Status Bar -->
+    <footer class="statusbar">
+      <div id="status-left" class="status-left mono"></div>
+      <div id="status-jobs" class="status-jobs"></div>
+      <div id="status-right" class="status-right mono"></div>
+    </footer>
+  </div>
+
+  <!-- Toast Notice -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Modal Backdrop -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <!-- Diff & Save Modal -->
+    <div id="modal-diff" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="diff-title">
+      <div class="modal-head">
+        <h2 id="diff-title">Confirmar gravação (Diff)</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="diff-validation"></div>
+        <pre id="diff-pre" class="diff-view mono"></pre>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-confirm-save" class="btn btn-primary" type="button">Confirmar e gravar</button>
+      </div>
+    </div>
+
+    <!-- New / Duplicate Monster Modal -->
+    <div id="modal-create" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="create-title">
+      <div class="modal-head">
+        <h2 id="create-title">Novo monstro</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <label class="field">
+            <span>Nome</span>
+            <input id="cr-name" class="input" type="text" placeholder="Ashbound Sentinel">
+          </label>
+          <label class="field">
+            <span>nameDescription</span>
+            <input id="cr-desc" class="input" type="text" placeholder="an ashbound sentinel">
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Pasta em chaos/</span>
+              <select id="cr-folder" class="select mono"></select>
+            </label>
+            <label class="field">
+              <span>Copiar de</span>
+              <select id="cr-copy-from" class="select"></select>
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Família (opcional)</span>
+              <select id="cr-family" class="select"></select>
+            </label>
+            <label class="field">
+              <span>Nome pt-BR se boss (opcional)</span>
+              <input id="cr-pt" class="input" type="text" placeholder="Sentinela das Cinzas">
+            </label>
+          </div>
+          <div id="cr-error" class="field-error hidden"></div>
+          <pre id="cr-diff" class="diff-view mono hidden"></pre>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-cr-preview" class="btn btn-secondary" type="button">Ver diff</button>
+        <button id="btn-cr-confirm" class="btn btn-primary" type="button">Criar monstro</button>
+      </div>
+    </div>
+
+    <!-- Command Palette (Ctrl+K) -->
+    <div id="modal-cmdk" class="modal hidden" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
+      <div class="modal-head">
+        <input id="cmdk-input" class="input cmdk-input" type="search" placeholder="Digite um monstro, aba ou ação..." autocomplete="off">
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div id="cmdk-results" class="cmdk-results"></div>
+    </div>
+
+    <!-- Commit Modal -->
+    <div id="modal-commit" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="commit-title">
+      <div class="modal-head">
+        <h2 id="commit-title">Commit local com checagens</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">Roda <code>tune_monsters.py --check</code> e <code>check_content.py</code> antes de commitar.</p>
+        <div id="commit-files" class="commit-files mono"></div>
+        <label class="field">
+          <span>Mensagem do commit</span>
+          <input id="commit-msg" class="input" type="text" placeholder="balance(monsters): tune ...">
+        </label>
+        <div id="commit-out" class="ci-results"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
+        <button id="btn-confirm-commit" class="btn btn-primary" type="button">Checar e commitar</button>
+      </div>
+    </div>
+
+    <!-- Owner / Lock Detail Modal -->
+    <div id="modal-owner" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="owner-title">
+      <div class="modal-head">
+        <h2 id="owner-title">Campo controlado por script</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <p id="owner-text"></p>
+        <div class="owner-kv mono">
+          <div><span class="muted">Campo:</span> <span id="owner-field"></span></div>
+          <div><span class="muted">Dono:</span> <span id="owner-file"></span></div>
+          <div><span class="muted">Chave:</span> <span id="owner-key"></span></div>
+          <div><span class="muted">Valor:</span> <span id="owner-summary"></span></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-copy-owner" class="btn btn-secondary" type="button">Copiar caminho</button>
+        <button class="btn btn-primary" data-close-modal type="button">Fechar</button>
+      </div>
+    </div>
+
+    <!-- 3-Step First-Use Guide -->
+    <div id="modal-guide" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+      <div class="modal-head">
+        <h2 id="guide-title">Bem-vindo ao Cinders Forge</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <ol class="guide-steps">
+          <li><strong>Escolha à esquerda:</strong> filtre por Boss, Hunt, Base, Lua ou faixa de nível.</li>
+          <li><strong>Edite no meio:</strong> pílulas para flags, busca de item no Loot e cadeados 🔒 para campos de script.</li>
+          <li><strong>Confira à direita e grave:</strong> veja percentil dos vizinhos, rode as checagens e revise o diff antes de salvar.</li>
+        </ol>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-guide-ok" class="btn btn-primary" type="button">Começar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/forge.js"></script>
+</body>
+</html>
