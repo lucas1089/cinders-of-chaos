@@ -615,6 +615,7 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
     For a single redraw, split the frames one sheet a direction (`ref --dir D`): the direction's walk and idle and a row of anchors already in the final look.
   - The angle is the source's: never shear a redraw; check the O728 band and that the hand holds the weapon in every frame of every direction.
   - Commit the pictures, table, sums and words; CREDITS row "Google Gemini image model" names each use.
+  - **Structural reference (owner 2026-12-20).** A sheet of ours in `art_import/struct_refs/` gives the pose, size, frames and angle; the model only dresses it ("keep the structure exactly", then our words). One sheet a direction of crops of it (`ref --tight --dir D`), south first as the pilot. docs/FORGE.md 3.8.2.
 - **Character and creature generation with `nb3-pixel-character-craft` (owner 2026-12-20).** Installed in `client/tools/sprites/nb3/`, `.agents/skills/nb3-pixel-character-craft/SKILL.md`, and globally at `~/.gemini/config/skills/nb3-pixel-character-craft` (docs/CREDITS.md, dual licence CC0-1.0 / MIT). Full guide: docs/SPRITE_STYLE.md "NB3 character generation (nb3-pixel-character-craft)".
   - **Archetypes:** `studio_64` (2x2 outfits, NPCs, medium creatures, 4:3 `2x4` card 180x135 -> 64x64 cells), `heroic_128` (4x4 bosses, 16:9 `1x4` `h0+h1` card 256x144 -> 128x128 cells), `quad_pet_64` (quadruped beasts/mounts; compile custom anatomy via `build_quad_mannequins.py`).
   - **5 Iron Laws adapted to Cinders dark fantasy:**
