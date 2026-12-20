@@ -110,6 +110,21 @@ init()
 a, b, c, d = hooks()
 assert(a == 1 and b == 1 and c == 1 and d == 1, 'reload keeps one handler each')
 for i, f in ipairs(fields) do assert(count(f, 'onFocusChange') == focus[i], 'reload keeps one focus handler') end
+
+-- the panel guard: the hub menu button on the root never holds it off (owner log 2026-12-20: it stood there at every
+-- start and a closed sign-in panel never came back); a box of its own does
+local function rootChild(id, visible, phantom)
+  return { getId = function() return id end, isVisible = function() return visible end,
+    isPhantom = function() return phantom or false end }
+end
+assert(not ChaosLogin.holdsGuard(rootChild('chaosMenuBar', true), bg), 'the menu button never holds the guard')
+assert(not ChaosLogin.holdsGuard(rootChild('enterGame', true), bg), 'the panel itself never holds the guard')
+assert(not ChaosLogin.holdsGuard(rootChild('topMenu', true), bg), 'the top menu never holds the guard')
+assert(not ChaosLogin.holdsGuard(bg, bg), 'the scene never holds the guard')
+assert(not ChaosLogin.holdsGuard(rootChild('fx', true, true), bg), 'a phantom layer never holds the guard')
+assert(not ChaosLogin.holdsGuard(rootChild('errorBox', false), bg), 'a hidden box never holds the guard')
+assert(ChaosLogin.holdsGuard(rootChild('errorBox', true), bg), 'a shown box holds the guard')
+assert(ChaosLogin.holdsGuard(rootChild('chaosUpdatePanel', true), bg), 'the update panel holds it while it shows')
 terminate()
 assert(pending() == 0)
 print('Chaos login reload OK')

@@ -311,9 +311,11 @@ function M.formatState(st)
   return table.concat(out, '\n') .. '\n'
 end
 
--- the bootstrap mounts the tree only when the last apply finished, for this client package, with encrypted files
+-- the bootstrap mounts the tree only when the last apply finished, for this client package, with encrypted files, and
+-- not when the check found the package's own files up to date with no tree (tree=none): the mount of a folder that is
+-- not there failed at every start and the updater threw the folder away again (owner log 2026-12-20)
 function M.shouldMount(st, packageId)
-  return st.status == 'ok' and st.package == packageId and st.enc == M.ENCRYPTION
+  return st.status == 'ok' and st.package == packageId and st.enc == M.ENCRYPTION and st.tree ~= 'none'
 end
 
 -- a tree written before the update files were encrypted (plain files) is thrown away, never mounted or compared
@@ -777,6 +779,34 @@ function M.formatBytes(n)
   if n >= 1024 * 1024 then return ('%.1f MB'):format(n / 1024 ^ 2) end
   if n >= 1024 then return ('%.0f KB'):format(n / 1024) end
   return ('%d B'):format(n)
+end
+
+-- ---------------------------------------------------------------- a login held while the updater works
+-- EnterGame.doLogin is refused while the updater checks or applies files. The remembered login (autologin) fires 100 ms
+-- after the start, before the check ends, so a refused login was lost: no login and, with the panel closed, nothing to
+-- click (owner log 2026-12-20). The gate holds the last login asked and runs it once the updater lets the player in.
+local unpackArgs = table.unpack or unpack
+function M.newLoginGate()
+  local held
+  local g = {}
+  function g.call(blocking, run, ...)
+    if blocking then
+      held = { n = select('#', ...), ... }
+      return nil
+    end
+    held = nil
+    return run(...)
+  end
+  -- canLogin false (a login under way, the game on): the held login is dropped, never run late
+  function g.release(run, canLogin)
+    local h = held
+    held = nil
+    if not h or not canLogin then return false end
+    run(unpackArgs(h, 1, h.n))
+    return true
+  end
+  function g.pending() return held ~= nil end
+  return g
 end
 
 return M

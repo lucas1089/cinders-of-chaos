@@ -52,5 +52,6 @@ elseif core.shouldMount(st, id) and not core.olderThanPackage({ version = st.ver
   end
 elseif st.status and st.status ~= '' then
   g_logger.info(('updater: update folder not used (%s)'):format(st.package ~= id and 'other client package'
-    or (st.enc ~= core.ENCRYPTION and 'unencrypted files of an older client') or st.status))
+    or (st.enc ~= core.ENCRYPTION and 'unencrypted files of an older client')
+    or (st.tree == 'none' and 'the client package is up to date') or st.status))
 end
