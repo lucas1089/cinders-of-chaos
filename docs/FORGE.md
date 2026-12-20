@@ -217,6 +217,26 @@ Na tela de Refino, o atalho `Corrigir direção do rosto` roda o passo 7 e depoi
 O atalho `Limpar costas do Norte sem olhos` usa a mesma regra para o norte.
 Fica aberto: a inclinação do teste deu 27-37 px, acima da faixa de 9 a 26, como na base do PixelLab. A tela mostra isso como aviso até a faixa ser revista com o dono.
 
+#### 3.8.2 Referência estrutural nossa e o Nano Banana 3 desenhando por cima (dono, 2026-12-20)
+
+Teste: o cultista de brasa em `client/tools/sprites/art_import/nb3_tests/ember_cultist_struct`, sobre `art_import/struct_refs/human_base.png`.
+A referência estrutural é uma folha nossa que já tem a pose, o tamanho, os quadros e o ângulo. O modelo só veste a figura.
+É a outra opção de base do botão `Gerar`, no lugar do passo 1 do 3.8.1, quando já existe uma folha estrutural.
+
+1. **A folha estrutural.** Só arte nossa, confirmada pelo dono, entra em `art_import/struct_refs/` (pasta de `OWN_ART`).
+   `human_base.png`: 4 colunas (norte, leste, sul, oeste) por 7 linhas (quadros), células de 32 x 64. Os quadros 1 e 5 ficam em pé, os outros andam.
+   O README da pasta diz de quem é cada folha e quando o dono confirmou.
+2. **Uma folha por direção.** `gemini_redraw.py ref OUT.png FOLHA.png@x,y,32,64 ... --tight --dir D`: os 7 quadros da coluna, recortados da folha commitada.
+3. **O pedido.** "Mantenha a estrutura exatamente" (corpo, pose, pernas, braços, tamanho, lugar na célula, linha dos pés, luz e grade de pixels) e, em seguida, o que vestir, em palavras nossas.
+   Cada direção diz para onde o rosto olha: norte sem olho nenhum; leste e sul com os olhos; oeste a nuca, com no máximo um pixel na borda esquerda.
+   Primeiro o sul como piloto. Se seguir a base quadro a quadro, as outras três vão juntas.
+4. **Corte.** `cut --layout REF.json` pega o bloco da largura da resposta. As quatro direções vão para uma paleta só de 40 cores.
+5. **Conferência.** `check DIR --kind outfit_2 --eyes LO-HI` e uma linha em `art_import/facing.csv`.
+
+Resultado do teste: uma passada só bastou, sem âncoras. O cultista seguiu a pose e os pés da base nos 28 quadros, e a direção do rosto passou nas quatro direções.
+Fica aberto: a base é reta (inclinação 0), e a figura também. A faixa de 9 a 26 px vale para monstros (O728). Para roupas de jogador do tamanho 2 x 2, a inclinação vem da folha estrutural.
+O artesanato (`craft_check`) reprova 4 a 6 linhas no leste e no oeste. São detalhes de ruído e de poucas faixas de luz, corrigíveis pelo passo de arte.
+
 ### 3.9 Looks, áudio, QA, empacotamento, site, cliente, créditos, config, ajustes e ajuda (fase 7)
 
 - **Temos:**

@@ -1,0 +1,5 @@
+The reference sheet is a 4 x 4 grid of pixel-art frames on flat #FF00FF magenta: 7 frames (row 1, row 2, and the first three cells of row 3; the rest empty) of one small bald man in a plain grey shirt, seen from a high top-down view, facing SOUTH toward the viewer. Frames 1 and 5 stand, the others walk.
+
+Keep the structure exactly: the same body, pose, legs, arms, size, place in each cell, feet line, light and pixel grid in every frame. Draw over the man, frame by frame, a dark fantasy ember cultist: a deep hood over the head with the face in black shadow and two small glowing ember-orange eyes, a long dark charcoal and plum robe to the shins with a frayed hem, a rope belt, dark wrapped boots, dark gloved hands. Dark low-key body; one saturated accent hue only, ember orange, on the edges: the eyes, a thin glowing rune line down the front of the robe and the hem. Hue-shifted shading, a selective dark outline, a short palette.
+
+No anti-aliasing, no blur, no noise. The background must be one single flat pure #FF00FF magenta. Output the whole sheet: the 7 figures only in their cells, no text, no ground, no shadow, no frame numbers.
