@@ -8,10 +8,10 @@
     { id: 'vocations', pt: 'Vocações', en: 'Vocations', phase: 3, ready: true, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
     { id: 'npcs', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
     { id: 'quests', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
-    { id: 'map', pt: 'Mapa', en: 'Map', phase: 5, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
+    { id: 'map', pt: 'Mapa', en: 'Map', phase: 5, ready: true, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
     { id: 'sprites', pt: 'Sprites', en: 'Sprites', phase: 6, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
     { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
-    { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
+    { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
     { id: 'texts', pt: 'Textos', en: 'Texts', phase: 4, ready: true, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
     { id: 'ids', pt: 'Ids', en: 'IDs', phase: 4, ready: true, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
@@ -140,7 +140,7 @@
   function switchTab(id) {
     state.tab = id;
     renderTabs();
-    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'settings', 'help'].includes(id);
+    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'study', 'settings', 'help'].includes(id);
     $('view-monsters').classList.toggle('hidden', id !== 'monsters');
     $('view-items').classList.toggle('hidden', id !== 'items');
     $('view-spells').classList.toggle('hidden', id !== 'spells');
@@ -150,6 +150,8 @@
     $('view-quests').classList.toggle('hidden', id !== 'quests');
     $('view-texts').classList.toggle('hidden', id !== 'texts');
     $('view-ids').classList.toggle('hidden', id !== 'ids');
+    $('view-map').classList.toggle('hidden', id !== 'map');
+    $('view-study').classList.toggle('hidden', id !== 'study');
     $('view-settings').classList.toggle('hidden', id !== 'settings');
     $('view-help').classList.toggle('hidden', id !== 'help');
     $('view-roadmap').classList.toggle('hidden', isKnown);
@@ -170,6 +172,10 @@
       if (window.ForgeTexts) window.ForgeTexts.activate();
     } else if (id === 'ids') {
       if (window.ForgeIds) window.ForgeIds.activate();
+    } else if (id === 'map') {
+      if (window.ForgeMap) window.ForgeMap.activate();
+    } else if (id === 'study') {
+      if (window.ForgeStudy) window.ForgeStudy.activate();
     } else if (id === 'settings') {
       loadSettingsForm();
     } else if (!isKnown) {
@@ -186,6 +192,8 @@
       window.ForgeSpells.syncSaveButton();
     } else if (id === 'npcs' && window.ForgeNpcs) {
       window.ForgeNpcs.syncSaveButton();
+    } else if (id === 'map' && window.ForgeMap) {
+      window.ForgeMap.syncSaveButton();
     } else {
       $('btn-save').disabled = true;
     }
@@ -1188,6 +1196,10 @@
       await window.ForgeNpcs.openDiffAndSave();
       return;
     }
+    if (state.tab === 'map' && window.ForgeMap) {
+      await window.ForgeMap.openDiffAndSave();
+      return;
+    }
     if (!state.selectedId || !isEditable() || !state.dirty) return;
     try {
       const { data } = await api('/api/monsters/diff', {
@@ -1228,7 +1240,7 @@
     const { ok, data } = await api('/api/undo', { method: 'POST', allowError: true });
     if (!ok || !data.ok) { toast(data.error || 'Nada para desfazer', true); return; }
     state.dirty = false;
-    toast(`Desfeito: ${data.name}`);
+    toast(`Desfeito: ${data.name || data.id || data.domain || data.kind || 'última ação'}`);
     await refreshAll();
     if (state.monsters.some((m) => m.id === state.selectedId)) {
       await selectMonster(state.selectedId);
@@ -1237,6 +1249,8 @@
     if (window.ForgeSpells) await window.ForgeSpells.reload();
     if (window.ForgeNpcs) await window.ForgeNpcs.reload();
     if (window.ForgeTexts) await window.ForgeTexts.reload();
+    if (window.ForgeMap) await window.ForgeMap.reload();
+    if (window.ForgeStudy) await window.ForgeStudy.reload();
   }
 
   function openCreateModal(copyFrom = '') {
@@ -1304,7 +1318,7 @@
         if (scr) scr.innerHTML = html;
         const vcr = $('voc-ci-results');
         if (vcr) vcr.innerHTML = html;
-        ['npc-ci-results', 'qst-ci-results', 'txt-ci-results', 'ids-ci-results'].forEach((cid) => {
+        ['npc-ci-results', 'qst-ci-results', 'txt-ci-results', 'ids-ci-results', 'map-ci-results', 'study-ci-results'].forEach((cid) => {
           const el = $(cid);
           if (el) el.innerHTML = html;
         });
@@ -1563,6 +1577,46 @@
     });
   }
 
+  async function jumpTo(tab, id) {
+    if (tab === 'map' && id && window.ForgeMap && window.ForgeMap.activate) {
+      state.tab = 'map';
+      renderTabs();
+      $('view-monsters').classList.add('hidden');
+      $('view-items').classList.add('hidden');
+      $('view-spells').classList.add('hidden');
+      $('view-vocations').classList.add('hidden');
+      $('view-calc').classList.add('hidden');
+      $('view-npcs').classList.add('hidden');
+      $('view-quests').classList.add('hidden');
+      $('view-texts').classList.add('hidden');
+      $('view-ids').classList.add('hidden');
+      $('view-study').classList.add('hidden');
+      $('view-settings').classList.add('hidden');
+      $('view-help').classList.add('hidden');
+      $('view-roadmap').classList.add('hidden');
+      $('view-map').classList.remove('hidden');
+      await window.ForgeMap.activate(id);
+      return;
+    }
+    switchTab(tab);
+    if (!id) return;
+    if (tab === 'monsters') {
+      await selectMonster(id);
+    } else if (tab === 'texts') {
+      const s = $('txt-search');
+      if (s) {
+        s.value = id;
+        s.dispatchEvent(new Event('input'));
+      }
+    } else if (tab === 'npcs') {
+      const ns = $('npc-search');
+      if (ns) {
+        ns.value = id.replace(/\.xml$/i, '');
+        ns.dispatchEvent(new Event('input'));
+      }
+    }
+  }
+
   window.ForgeBridge = {
     state,
     api,
@@ -1575,6 +1629,7 @@
     openDiffModal,
     renderDiffHtml,
     switchTab,
+    jumpTo,
     selectMonster,
     refreshAll,
     pollJobs,

@@ -31,6 +31,8 @@ STATIC_FILES = {
     "quests.js": ("quests.js", "application/javascript; charset=utf-8"),
     "texts.js": ("texts.js", "application/javascript; charset=utf-8"),
     "ids.js": ("ids.js", "application/javascript; charset=utf-8"),
+    "map.js": ("map.js", "application/javascript; charset=utf-8"),
+    "study.js": ("study.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
@@ -47,13 +49,15 @@ from core.config import (  # noqa: E402
 from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.items_store import ItemStore  # noqa: E402
-from core.jobs import JobManager  # noqa: E402
+from core.jobs import JobManager, JobRecord  # noqa: E402
+from core.map_store import MapStore  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
+from core.study_store import StudyStore  # noqa: E402
 from core.texts_store import TextsStore  # noqa: E402
 from core.vocations_store import VocationsStore  # noqa: E402
 
@@ -81,6 +85,16 @@ class ForgeApp:
         self.quests = QuestsStore(self.cfg)
         self.texts = TextsStore(self.cfg)
         self.ids = IdsStore(self.cfg)
+        self.maps = MapStore(self.cfg)
+        self.study = StudyStore(
+            self.cfg,
+            maps=self.maps,
+            monsters=self.monsters,
+            spells=self.spell_store,
+            vocations=self.vocations,
+            npcs=self.npcs,
+            texts=self.texts,
+        )
         self.sprites = SpriteProvider(repo, pair)
 
     def undo_count(self) -> int:
@@ -127,6 +141,14 @@ class ForgeApp:
                 res = self.ids.restore_undo_entry(payload)
                 res["undo_count"] = self.undo_count()
                 return res
+            if kind == "map_plan":
+                res = self.maps.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "study_profile":
+                res = self.study.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
         if self.monsters.undo_stack:
             res = self.monsters.undo_last()
             res["undo_count"] = self.undo_count()
@@ -159,7 +181,7 @@ class ForgeApp:
         gst = forge_checks.git_status(repo)
         return {
             "app": "Cinders Forge",
-            "phase": 4,
+            "phase": 5,
             "config": self.cfg.to_public_dict(),
             "sprites": self.sprites.status(),
             "pair_name": self.lists["pair_name"],
@@ -175,6 +197,9 @@ class ForgeApp:
                 "npcs": len(self.npcs.npcs),
                 "quests": len(self.quests.items),
                 "storages": len(self.ids.storages),
+                "map_plans": len(self.maps.plan_meta),
+                "map_styles": len(self.maps.known_styles),
+                "study_domains": 7,
                 "effects": len(self.lists["magic_effects"]),
                 "shoot_effects": len(self.lists["shoot_effects"]),
             },
@@ -390,6 +415,33 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/ids/calendar":
                     self._send_json(app.ids.calendar_overview())
+                    return
+                if path == "/api/map/overview":
+                    self._send_json(app.maps.overview())
+                    return
+                if path == "/api/map/plans":
+                    self._send_json({
+                        "items": app.maps.list_plans(
+                            source=q("source", "all"),
+                            biome=q("biome", "all"),
+                            q=q("q", ""),
+                        )
+                    })
+                    return
+                if path == "/api/map/plan":
+                    pid = q("id", "")
+                    if not pid:
+                        self._send_json({"error": "Missing plan id"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    self._send_json(app.maps.get_plan(pid))
+                    return
+                if path == "/api/study/overview":
+                    self._send_json(app.study.overview())
+                    return
+                if path == "/api/study/domain":
+                    dom = q("domain", "maps")
+                    use_cache = q("fresh", "0") != "1"
+                    self._send_json(app.study.analyze_domain(dom, use_cache=use_cache))
                     return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")
@@ -629,6 +681,122 @@ def _make_handler(app: ForgeApp):
                         res["undo_count"] = app.undo_count()
                     else:
                         res.pop("undo_entry", None)
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/map/validate":
+                    self._send_json(app.maps.validate_plan(
+                        body.get("model") or {},
+                        source=str(body.get("source") or "plan"),
+                    ))
+                    return
+                if path == "/api/map/diff":
+                    pid = str(body.get("id") or "")
+                    self._send_json(app.maps.diff_plan(pid, body.get("model") or {}))
+                    return
+                if path == "/api/map/save":
+                    pid = str(body.get("id") or "")
+                    res = app.maps.save_plan(pid, body.get("model") or {})
+                    if res.get("ok") and res.get("undo_entry"):
+                        app.record_undo("map_plan", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/map/create":
+                    res = app.maps.create_plan(
+                        new_id=str(body.get("id") or ""),
+                        source_id=str(body.get("source_id") or ""),
+                    )
+                    if res.get("ok") and res.get("undo_entry"):
+                        app.record_undo("map_plan", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/map/preview":
+                    pid = str(body.get("id") or "")
+                    seed_val = body.get("seed")
+                    seed_opt = int(seed_val) if seed_val not in (None, "") else None
+                    override = body.get("model") if isinstance(body.get("model"), dict) else None
+                    self._send_json(app.maps.preview_plan(pid, seed_override=seed_opt, plan_override=override))
+                    return
+                if path == "/api/map/seeds":
+                    pid = str(body.get("id") or "")
+                    count = max(1, min(8, int(body.get("count") or 8)))
+                    if pid not in app.maps.known_plans:
+                        self._send_json({"error": f"Unknown plan id: {pid}"}, HTTPStatus.NOT_FOUND)
+                        return
+
+                    def _run_seeds(rec: JobRecord) -> None:
+                        def _cb(pct: int, msg: str) -> None:
+                            rec.progress = pct
+                            rec.output = msg
+                        res_s = app.maps.rank_seeds(pid, n=count, progress_cb=_cb)
+                        rec.result = res_s
+                        rec.output = f"{res_s['count']} seeds avaliadas para {pid}."
+
+                    job = app.jobs.start(kind="map_seeds", label=f"8 seeds: {pid}", runner=_run_seeds, assignee="area-planner")
+                    self._send_json(job, HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/map/compile":
+                    pid = str(body.get("id") or "")
+                    seed_val = body.get("seed")
+                    seed_opt = int(seed_val) if seed_val not in (None, "") else None
+                    if pid not in app.maps.known_plans:
+                        self._send_json({"error": f"Unknown plan id: {pid}"}, HTTPStatus.NOT_FOUND)
+                        return
+
+                    def _run_compile(rec: JobRecord) -> None:
+                        def _cb(pct: int, msg: str) -> None:
+                            rec.progress = pct
+                            rec.output = msg
+                        res_c = app.maps.compile_to_out(pid, seed_override=seed_opt, progress_cb=_cb)
+                        rec.result = res_c
+                        rec.output = f"Gerado em {res_c['out_dir']}: {', '.join(res_c['files'])}"
+
+                    job = app.jobs.start(kind="map_compile", label=f"Compilar mapa: {pid}", runner=_run_compile, assignee="area-planner")
+                    self._send_json(job, HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/map/learn":
+                    sqm = int(body.get("sqm_px") or 32)
+                    inc_main = bool(body.get("include_main_map", False))
+
+                    def _run_learn(rec: JobRecord) -> None:
+                        def _cb(pct: int, msg: str) -> None:
+                            rec.progress = pct
+                            rec.output = msg
+                        res_l = app.maps.learn_style_library(sqm_px=sqm, include_main_map=inc_main, progress_cb=_cb)
+                        rec.result = res_l
+                        rec.output = f"Aprendido: {res_l['learned']} novo(s), {res_l['reused']} em cache."
+
+                    job = app.jobs.start(kind="map_learn", label="Aprender biblioteca de estilos", runner=_run_learn, assignee="map-learner")
+                    self._send_json(job, HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/study/run":
+                    dom = str(body.get("domain") or "maps")
+                    if dom not in ("sprites", "maps", "art_ui", "fx", "audio", "balance", "texts"):
+                        self._send_json({"error": f"Unknown study domain: {dom}"}, HTTPStatus.BAD_REQUEST)
+                        return
+
+                    def _run_study(rec: JobRecord) -> None:
+                        def _cb(pct: int, msg: str) -> None:
+                            rec.progress = pct
+                            rec.output = msg
+                        res_st = app.study.analyze_domain(dom, use_cache=False, progress_cb=_cb)
+                        rec.result = res_st
+                        rec.output = f"Domínio {res_st['pt']}: {len(res_st['sources'])} fontes, {len(res_st['anomalies'])} anomalias."
+
+                    job = app.jobs.start(kind="study", label=f"Estudar: {dom}", runner=_run_study, assignee="study-hub")
+                    self._send_json(job, HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/study/profile/diff":
+                    dom = str(body.get("domain") or "maps")
+                    self._send_json(app.study.diff_profile(dom))
+                    return
+                if path == "/api/study/profile/save":
+                    dom = str(body.get("domain") or "maps")
+                    res = app.study.save_profile(dom)
+                    if res.get("ok") and res.get("undo_entry"):
+                        app.record_undo("study_profile", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
                     return
                 if path == "/api/undo":
