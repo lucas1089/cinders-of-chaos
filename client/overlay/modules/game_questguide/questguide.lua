@@ -5,7 +5,8 @@
 -- edge of the game view points at a target out of view or on another floor, with its name, the distance and the floors.
 --   * the server's target: extended opcode 123, `target {x, y, z, n, s}` (the open main quest step's place, else the first
 --     quest goal of the map markers), asked for with `hello {on}` at the game start and `set {on}` when the option or the level
---     rule turns it on or off (nothing is sent to a client that does not show the guide);
+--     rule turns it on or off, or game_mapmarkers' "Quest objective on the minimap" (on by default) wants it at any level
+--     (nothing is sent to a client that shows neither);
 --   * a picked marker: game_mapmarkers calls pick(pos, name) on a Ctrl+click on the minimap (a marker, or any tile); it wins
 --     until the character reaches it or the player Ctrl+clicks again on the same place (clear()).
 -- The way: g_map.findPath on the map the client knows, on every step and at most every QuestGuideCore.PATH_MS; no path ->
@@ -218,16 +219,36 @@ local function restart()
   end
 end
 
+-- the minimap shows the objective (game_mapmarkers' check box "Quest objective on the minimap", on by default): the
+-- target is asked for at every level while it is on, the wisp keeps its own option and level rule
+local function minimapWants()
+  local mm = modules.game_mapmarkers
+  return mm ~= nil and mm.questMarkEnabled ~= nil and mm.questMarkEnabled() == true
+end
+
+local function tellMinimap()
+  local mm = modules.game_mapmarkers
+  if mm and mm.onQuestTarget then mm.onQuestTarget() end
+end
+
 -- the option and the level rule; the server is told when it changes
 local function refresh()
-  local now = g_game.isOnline() and C.active(opts.guide, opts.always, level()) or false
-  if g_game.isOnline() and told ~= now then
-    send(told == nil and 'hello' or 'set', { on = now })
-    told = now
+  local online = g_game.isOnline()
+  local now = online and C.active(opts.guide, opts.always, level()) or false
+  local want = online and (now or minimapWants()) or false
+  if online and told ~= want then
+    send(told == nil and 'hello' or 'set', { on = want })
+    told = want
   end
-  if not now then serverTarget = nil end
+  if not want then serverTarget = nil end
   active = now
   restart()
+  tellMinimap()
+end
+
+-- game_mapmarkers: its check box changed
+function refreshTarget()
+  refresh()
 end
 
 -- ---------------------------------------------------------------- events
@@ -237,6 +258,7 @@ local function onMessage(protocol, opcode, msg)
   serverTarget = t or nil
   path.at = 0
   restart()
+  tellMinimap()
 end
 
 local function onGameStart()
@@ -278,6 +300,7 @@ function pick(p, name)
     active = g_game.isOnline()
   end
   restart()
+  tellMinimap()
   return picked ~= nil
 end
 
