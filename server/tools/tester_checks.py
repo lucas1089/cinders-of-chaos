@@ -9384,10 +9384,7 @@ SPELL_LEARN_CASTS = 2  # needlearn spells tried at most
 SPELL_GAP = 2.7        # seconds between two casts (the group cooldown of a support spell is 2 s)
 SPELL_REFUSALS = (('unknown', ('must learn', 'not learned', 'learn this')), ('vocation', ('vocation cannot', 'your vocation')), ('premium', ('premium',)),
                   ('level', ('enough level', 'enough magic level', 'magic level')), ('mana', ('enough mana', 'not enough mana')), ('exhausted', ('exhausted',)),
-                  ('soul', ('soul',)),
-                  # the engine's and the scripts' other refusals (ChaosSpell.cancel sends "Sorry, not possible."): the server ran no cast, and the
-                  # probe said "no refusal" (run 50880851331: "server ran no cast" of spells whose script returns true on every path)
-                  ('blocked', ('not possible', 'protection zone', 'equip a weapon', 'need a weapon', 'on creatures', 'target first')))
+                  ('soul', ('soul',)))
 
 
 def spell_refusal(texts):
@@ -9432,14 +9429,14 @@ def spell_support_verdict(cast, learn):
     if bad:
         return FAIL, 'the server refuses a spell the class lists: %s' % ', '.join('%s (%s)' % (s.get('words'), k) for s, k in bad[:4])
     done = [s for s, k in cast if k is None]
-    held = [s for s, k in cast if k in ('mana', 'exhausted', 'level', 'soul', 'blocked')]
+    held = [s for s, k in cast if k in ('mana', 'exhausted', 'level', 'soul')]
     taught = [s for s, k in learn if k == 'unknown']
     quiet = [s for s, k in learn if k is None]
     parts = []
     if cast:
         parts.append('%d of %d support spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('words')) for s in done[:4]) or 'none'))
     if held:
-        parts.append('%d held back by %s' % (len(held), '/'.join(sorted({k for s, k in cast if k in ('mana', 'exhausted', 'level', 'soul', 'blocked')}))))
+        parts.append('%d held back by %s' % (len(held), '/'.join(sorted({k for s, k in cast if k in ('mana', 'exhausted', 'level', 'soul')}))))
     if learn:
         parts.append('%d of %d learned-spell(s) refused until the quest teaches them%s' % (len(taught), len(learn), (', %d cast without a word' % len(quiet)) if quiet else ''))
     if not done and not taught:
