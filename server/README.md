@@ -45826,6 +45826,13 @@ startup (Bestiary section, "Renamed monsters"). A server that installed the camp
 | V | Thraxas | Fundo das Fornalhas | 365 | 1536 | 43,770 | 161,993 | Forge Breath (cone), Slag Rain, Hellforge channel from 70%, Molten Brand stacks |
 | VI | Caelith | Trono sem Rosto | 400 | 2126 | 45,868 | 181,636 | three phases (below) |
 
+- **Respawn and crowds (beta with many players).** The act boss respawns in 300 s (`world_campaign.py` BOSS_RESPAWN; 3600 before:
+  27 min even at the dynamic floor of `respawn_config.lua` minPercent 45, while every player of a copy needs the kill). Each file has
+  `<flag ignorespawnblock="1"/>`: the spawn block of src-patch 0041 (a player within `spawnMinPlayerDistance` of the spot) started its
+  timer again on every check, so a player standing in the boss room kept it away for good. The totems of Ithrael, Thraxas and Caelith
+  count at most 5 players (`totemMaxPlayers`, `G.totemHealth`): 1.0 a player made a 325k totem for 50 players. The soft enrage clock
+  (Malchior) starts at the first player in the arena and again after `resetMs` (15 s) with nobody in it (`G.presence`), so a new
+  try, a wipe or a respawn never starts enraged. The world must be installed again for the respawn (`tools/install_world.py`).
 - **Level.** One level, the top of the zone's band: `<level min = max>`. The engine (src-patch 0082) gives health x (1 + 0.0074 L),
   speed x (1 + 0.0085 L) and damage x (1 + 0.0015 L). The file numbers are before that factor.
 - **Kill time.** 150 s for the median class alone at the level, 85% of the time on the boss, no heal: fight health = 150 x

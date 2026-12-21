@@ -494,6 +494,36 @@ end
 check(se, "the soft enrage starts")
 check(math.abs(G.damageDealtMult(st, 120000, 0) - 1.5) < 1e-9, "+50% after a minute")
 eq(G.damageDealtMult(st, 600000, 0), 2, "at most maxMult")
+-- the fight clock follows the players (G.presence): no enrage carried into the next try or from the spawn
+local se2 = {softEnrage = {at = 60, perMin = 0.5, maxMult = 2}}
+local f2 = G.newFight(se2, {now = 0})
+G.presence(f2, 0, 0, 15000)
+G.update(f2, 100000, 1, 0)
+check(not f2.enraged, "no soft enrage while nobody fights the boss")
+G.presence(f2, 300000, 0, 15000)
+eq(G.presence(f2, 300000, 0, 15000), false, "an idle boss resets once")
+G.presence(f2, 400000, 3, 15000)
+eq(f2.t0, 400000, "the clock starts with the first player")
+G.presence(f2, 470000, 2, 15000)
+G.update(f2, 470000, 1, 0)
+check(f2.enraged and G.damageDealtMult(f2, 520000, 0) > 1, "enraged 60 s into the fight")
+G.presence(f2, 471000, 0, 15000)
+check(f2.enraged, "a short gap keeps the fight")
+eq(G.presence(f2, 486000, 0, 15000), true, "nobody for resetMs: the fight resets")
+check(not f2.enraged and G.damageDealtMult(f2, 600000, 0) == 1, "a wipe drops the soft enrage")
+G.presence(f2, 700000, 1, 15000)
+eq(G.damageDealtMult(f2, 730000, 0), 1, "the next try starts at 1")
+-- a totem's players counted at most totemMaxPlayers (campaign bosses: a crowd of 50 made a 325k totem)
+local mc = cfg.profiles["caelith"].timed[1]
+eq(G.totemHealth(mc, 50), G.totemHealth(mc, 5), "Caelith's totem stops growing at five players")
+eq(G.totemHealth(mc, 5), 6500 * 5, "and grows by a player up to five")
+for _, nm in ipairs({"ithrael", "thraxas", "caelith"}) do
+	for _, m in ipairs(cfg.profiles[nm].timed or {}) do
+		if m.totemHealth then
+			check(G.totemHealth(m, 100) <= 5 * m.totemHealth, nm .. ": totem capped for a crowd")
+		end
+	end
+end
 -- empower, heal, shield
 local st2 = G.newFight({adds = {{at = 0.9, mode = "empower", perAdd = 0.2}, {at = 0.5, mode = "heal", perAdd = 0.01},
 	{at = 0.2, mode = "shield", reduce = 0.75}}}, {now = 0})

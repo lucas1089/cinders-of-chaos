@@ -816,9 +816,9 @@ function G.update(st, now, hp, liveAdds)
 		end
 		st.addsPhase = nil
 	end
-	-- soft enrage
+	-- soft enrage (not while nobody fights it: G.presence)
 	local elapsed = (now - st.t0) / 1000
-	if p.softEnrage and not st.enraged and elapsed >= p.softEnrage.at then
+	if p.softEnrage and not st.enraged and st.engaged ~= false and elapsed >= p.softEnrage.at then
 		st.enraged = true
 		out[#out + 1] = {kind = "softEnrage"}
 		if p.softEnrage.text then
@@ -956,9 +956,26 @@ function G.damageTakenMult(st, liveAdds)
 	return 1
 end
 
+-- the fight clock follows the players: it starts at the first player in the arena (not at the spawn) and starts again
+-- once nobody has been in it for graceMs (a wipe, everyone left), so the soft enrage never carries into the next try.
+-- players = how many fight now. Returns true when a running fight reset. A fight never told runs from newFight's now.
+function G.presence(st, now, players, graceMs)
+	if (players or 0) > 0 then
+		if st.engaged ~= true then
+			st.engaged, st.t0, st.enraged = true, now, false
+		end
+		st.seenAt = now
+	elseif st.engaged == nil or (st.engaged and now - st.seenAt >= (graceMs or 0)) then
+		local was = st.engaged
+		st.engaged, st.t0, st.enraged = false, now, false
+		return was == true
+	end
+	return false
+end
+
 -- the boss's damage x this: the soft enrage x the empower of living adds
 function G.damageDealtMult(st, now, liveAdds)
-	local m = G.softEnrage(st.p.softEnrage, (now - st.t0) / 1000)
+	local m = st.engaged == false and 1 or G.softEnrage(st.p.softEnrage, (now - st.t0) / 1000)
 	local ph = st.addsPhase and st.p.adds[st.addsPhase]
 	if ph and ph.mode == "empower" and (liveAdds or 0) > 0 then
 		m = m * (1 + (ph.perAdd or 0.1) * liveAdds)
@@ -985,9 +1002,11 @@ function G.addsHealth(spec, players)
 	return floor((spec.health or 10000) * (1 + (spec.healthPerExtra or 0) * math.max(0, (players or 1) - 1)))
 end
 
--- a totem's health for a channel: spec.totemHealth x (1 + perExtra x (players - 1))
+-- a totem's health for a channel: spec.totemHealth x (1 + perExtra x (players - 1)); spec.totemMaxPlayers caps the players
+-- counted (a world boss open to a crowd: 50 players made a 325k totem whose miss hits everyone)
 function G.totemHealth(spec, players)
-	return floor((spec.totemHealth or 20000) * (1 + (spec.totemPerExtra or 0.5) * math.max(0, (players or 1) - 1)))
+	local n = math.min(players or 1, spec.totemMaxPlayers or math.huge)
+	return floor((spec.totemHealth or 20000) * (1 + (spec.totemPerExtra or 0.5) * math.max(0, n - 1)))
 end
 
 -- the warning line of a mechanic for a boss name: spec.text with %s = the boss name

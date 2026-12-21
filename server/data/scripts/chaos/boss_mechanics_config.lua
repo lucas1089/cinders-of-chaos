@@ -17,6 +17,7 @@
 --   timed       channel (a cast of channelMs; a totem appears; kill it to stop the hit), soak (a circle: stand in it to
 --               split total share; nobody in it: everyone takes missShare), los (a room-wide blast after hideMs; hide
 --               behind a pillar); every = ms between two, below = from this health fraction on
+--               a channel's totem: totemHealth x (1 + totemPerExtra x (players - 1)), players counted at most totemMaxPlayers
 --   softEnrage  from `at` seconds on the boss hits +perMin per minute harder, at most maxMult
 --   phases      (O966) fight phases at health fractions: {{at, element, text, hit, fallback}, ...}; phase i + 1 from phases[i].at
 --               on, its element for the share hits; a telegraph or timed mechanic with phases = {n, ...} runs only in those
@@ -35,6 +36,7 @@ local WARD = "Hex Effigy" -- the immobile totem of the raid, reused (its own scr
 local CFG = {
 	enabled = true,
 	tickMs = 250,
+	resetMs = 15000, -- nobody in the arena this long: the fight clock (soft enrage) starts again (G.presence)
 	opcodeAction = "mech", -- on ChaosOpcodes.monsterbar (125): the cast bar of game_monsterbar
 	warnEffect = "warning_zone", -- the danger pulse
 	fillEffect = "warning_fill", -- the last pulse before the hit
@@ -498,7 +500,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "seraph_pyre", label = "Seraph's Pyre", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
-					totemType = WARD, totemName = "Pyre Censer", totemHealth = 3500, totemPerExtra = 1.0, share = 0.5,
+					totemType = WARD, totemName = "Pyre Censer", totemHealth = 3500, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
 					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
 					text = "%s lights the Seraph's Pyre! Destroy the Pyre Censer!",
 					tip = "A Pyre Censer rises while he burns: kill it (about 5 s alone) before the cast ends."}
@@ -533,7 +535,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "hellforge", label = "Hellforge", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
-					totemType = WARD, totemName = "Hellforge Anvil", totemHealth = 5500, totemPerExtra = 1.0, share = 0.5,
+					totemType = WARD, totemName = "Hellforge Anvil", totemHealth = 5500, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
 					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
 					text = "%s fires the Hellforge! Destroy the Hellforge Anvil!",
 					tip = "A Hellforge Anvil rises while he forges: kill it (about 4 s alone) before the cast ends."}
@@ -571,7 +573,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "faceless_rite", label = "Faceless Rite", kind = "channel", channelMs = 9000, every = 45000, phases = {3},
-					totemType = WARD, totemName = "Faceless Idol", totemHealth = 6500, totemPerExtra = 1.0, share = 0.55,
+					totemType = WARD, totemName = "Faceless Idol", totemHealth = 6500, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.55,
 					hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
 					text = "%s begins the Faceless Rite! Destroy the Faceless Idol!",
 					tip = "Phase 3: a Faceless Idol rises while it chants: kill it (about 5 s alone) before the cast ends."}

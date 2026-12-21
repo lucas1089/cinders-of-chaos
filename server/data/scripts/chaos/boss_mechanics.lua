@@ -906,7 +906,9 @@ local function tick(id, token)
 	local now = mnow()
 	local live = liveAdds(f)
 	local hp = boss:getHealth() / math.max(1, boss:getMaxHealth())
-	f.st.players = math.max(1, #fightPlayers(f))
+	local present = #fightPlayers(f)
+	f.st.players = math.max(1, present)
+	G.presence(f.st, now, present, C().resetMs or 15000) -- the soft enrage clock starts with the players, again after a wipe
 	for _, a in ipairs(G.update(f.st, now, hp, live)) do
 		if a.kind == "telegraph" then
 			telegraph(f, a.spec, a.warnMs)
