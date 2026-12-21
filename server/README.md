@@ -46284,7 +46284,8 @@ run cannot take this world: `live-testers.yml` runs on the base map of `windows-
 **Tests.** `world_gen_test.py`: walls east and south of a mountain with no gravel (`mountain_gap` until `cover_mountain`), a straight rock coast with a spike and a thin band (`coast_run`, `coast_notch`, `coast_thin`) mended by `coast_mend` with the rock shore on the water, a square island made organic by `coast_outline`, the coast kinds by biome and their art, and the small campaign with every fault at 0.
 
 **Not done.** Never walked in game. The rock band's flagstone reads as paving. Its inner edge against the land keeps
-square steps of the stock border rule. The sea still ends in the black outside the continent's box, as before.
+square steps of the stock border rule. The sea still ends in the black outside the continent's box, as before (filled
+since O1063).
 
 ## City objects of the campaign world (O987) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `data/lib/chaos_place.lua`, `tools/patch_roulette.py`)
 
@@ -46450,6 +46451,57 @@ hunts go on in a fourth continent, Os Confins (The Reaches), linked on foot like
   A Jornada and Os Confins), only when the character has a post zone.
 - **Experience.** The stages fall from x15 at 701 to x4 from 2460 (`late_game.py` LATE_STAGES, see "Experience
   stages"). Paragon starts at 1000, so past it the boss first kills are the steady Paragon source.
+
+## No black in view of the campaign (O1063) (`tools/world_campaign.py`)
+
+The owner's crop of Campos de Varn (2026-12-21): from the coast the player saw a big black area past the sea, in
+steps where the region box cut it. The sea of a continent is 4-9 tiles wide (`world_continent.SEA`), and the client
+draws 8 tiles each side across and 6 up and down round the player. So the end of the sea was in view. The same held
+for every region: the sea of the Earth, the lava of Hell, the void of the Sky and the rock that closes a copy's box.
+
+**Fault.** `view_black` counts every position of a continent floor with no tile and no floor below showing through
+(the `shows_below` rule of `world_faults`) within `VIEW_X` (8) across and `VIEW_Y` (6) up and down of a walkable tile.
+`world_faults(..., view=True)` adds the kind `view_black`. The campaign build counts it, so it is a QA error in CI
+(`campaign_audit.py --check`).
+
+**Fill.** `fill_view_black` in `mend_world` gives each such position the ground of the nearest tile, by a walk out
+from the tiles round it, the sea first at a tie:
+
+- water goes on as deep water, with its `sea` mark;
+- lava and the void go on as themselves;
+- anything else (the land, a ridge, a frame) takes the rock of the floor (`seal_world`'s rule).
+
+Then the line where the two walks met is smoothed: a new tile with 3 or 4 sides, or 5 of its 8 neighbours, of the
+other kind (water or not) takes that kind, so no thin line of rock stands in the sea and no notch is left. The rock
+is the ridge of the nearest continent of the floor: a copy's block lies off its continent, and two continents may
+share a floor. It runs before `coast_mend`, so the new coast is mended with the rest, and again after it, up to four
+rounds: a beach tile the mend makes sees a little further. The last round after `seal_land_black` finds nothing on
+the example.
+
+| region (copies) | black in view before | after |
+|---|---|---|
+| Confins I (3) | 37,882 | 0 |
+| Ato I, Campos de Varn and the rest (8) | 37,165 | 0 |
+| Prólogo (8) | 34,441 | 0 |
+| Ato II (4) | 32,675 | 0 |
+| Ato III, the Sky (2) | 14,828 | 0 |
+| Ato V, Hell (2) | 12,886 | 0 |
+| Ato IV, the Sky (2) | 7,493 | 0 |
+| Ato VI, Hell (1) | 3,880 | 0 |
+
+The example now builds 184,574 more tiles (deep water 130,905, mountain 15,029, void 21,946, lava 16,694) with every
+fault at 0. The build takes one to two minutes longer.
+
+**Live map.** The world reaches the VPS as a release asset (`world-release.yml`), then admin app Comandos > Ações
+rápidas > Mapa e conteúdo > Mundo gerado > Baixar mundo and Instalar mundo (`chaos-ctl.sh world-fetch NAME`,
+`world-install NAME --write`).
+
+**Tests.** `world_gen_test.py`: a small island in a sea 2 tiles wide, open to the east, with a floor below showing
+through at one spot: `view_black` counts the rest of the view, `fill_view_black` lays the sea past the sea and the
+rock past the land, and nothing is left; the small campaign with every fault at 0, `view_black` included.
+
+**Not done.** Never walked in game. The line where the new sea meets the new rock is the walk's tie line, mended by
+`coast_mend`; it can read as a diagonal step.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
