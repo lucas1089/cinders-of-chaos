@@ -576,6 +576,18 @@ function K.overflowCopy(zone, counts, current, prefer, open)
 	return K.chooseCopy(zone, counts, prefer, open)
 end
 
+-- the copy a player stands in now (cp or nil) against the one seen last (prev: nil never seen, false outside every copy,
+-- else the copy's area id) -> "first" (just seen: a login is no entry), "entry" (stepped into another copy), or nil
+function K.copyEntry(prev, cp)
+	if prev == nil then
+		return "first"
+	end
+	if cp and prev ~= cp.area then
+		return "entry"
+	end
+	return nil
+end
+
 -- ---------------------------------------------------------------- waypoints
 -- the storage offset (from storage.waypoints) and the bit of a zone
 function K.waypointSlot(cfg, zone)

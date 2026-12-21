@@ -480,21 +480,62 @@ check(last(V):find("Varn", 1, true) ~= nil, "the unlock line names the zone")
 local before = #V.msgs
 globals.ChaosCampaignWatch.onThink()
 eq(#V.msgs, before, "a second watch says nothing")
--- on foot into a full copy 0 (no portal chose it): the walker moves to the same place of the copy with room
+-- walking into a copy (no portal chose it): copy 0 holds B1, B2, G and V (over its cap 2), copy 1 B3 and B4
 do
-	local b4 = B4.pos
-	B4.pos = Position(1, 1, 7) -- copy 1 now holds one of two
-	local walker = mkPlayer("Walker", 51, {x = 212, y = 209, z = 7})
-	globals.ChaosCampaignWatch.onThink()
-	check(walker.pos.x == 312 and walker.pos.y == 209, "on foot into a full copy 0: moved to copy 1 at the same place")
-	eq(V.pos.x, 211, "the walker already counted in copy 0 stays")
-	walker.pos = Position(1, 2, 7)
-	local stays = mkPlayer("Stays", 52, {x = 213, y = 209, z = 7})
-	B4.pos = Position(310, 210, 7)
-	globals.ChaosCampaignWatch.onThink()
-	eq(stays.pos.x, 213, "every copy full: the walker stays")
-	stays.pos, B4.pos = Position(1, 3, 7), b4
-	globals.ChaosCampaignWatch.onThink()
+	local think = globals.ChaosCampaignWatch.onThink
+	local saved = {}
+	for _, p in ipairs(players) do saved[p] = p.pos end
+	B4.pos = Position(1, 1, 7)
+	X.inst.a2.open[1] = nil -- closed: the walk in must open it
+	local walker = mkPlayer("Walker", 51, {x = 1, y = 2, z = 7})
+	think()
+	walker.pos = Position(218, 217, 7) -- by an opening of the box, 8 tiles off the start area (radius 5)
+	think()
+	check(walker.pos.x == 318 and walker.pos.y == 217, "on foot into a full copy 0: copy 1 at the same place")
+	check(X.inst.a2.open[1], "the walk in opened the closed instance")
+	think()
+	eq(walker.pos.x, 318, "a second watch in copy 1: no move again")
+	V.pos = Position(215, 215, 7)
+	think()
+	eq(V.pos.x, 215, "a resident walking inside its own full copy stays")
+	walker.pos = Position(1, 3, 7) -- copy 1 has room again
+	local fighter = mkPlayer("Fighter", 53, {x = 1, y = 4, z = 7})
+	think()
+	fighting[fighter] = true
+	fighter.pos = Position(213, 209, 7)
+	think()
+	eq(fighter.pos.x, 213, "in a fight: never moved")
+	fighting[fighter] = nil
+	think()
+	eq(fighter.pos.x, 313, "out of the fight: moved on the next watch")
+	fighter.pos = Position(1, 7, 7)
+	-- a portal's copy is the player's own: a walker arriving after it is the one moved
+	B2.pos, V.pos, G.pos = Position(1, 5, 7), Position(1, 6, 7), Position(1, 8, 7) -- copy 0: B1 alone
+	local q = mkPlayer("Quill", 54, {x = 53, y = 53, z = 7})
+	q.storage[actBit] = 1
+	think()
+	stepOn(q, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
+	eq(q.pos.x, 210, "the portal: copy 0 (one there)")
+	B2.pos = Position(211, 211, 7)
+	think()
+	eq(q.pos.x, 210, "the portal's arrival is not moved by the watch")
+	eq(B2.pos.x, 311, "the walker who came after it is")
+	-- a teleport the engine refuses: nothing said, the player stays
+	B2.pos = Position(1, 5, 7)
+	walker.pos = Position(1, 3, 7)
+	think()
+	local refuse = walker.teleportTo
+	walker.teleportTo = function() return false end
+	walker.pos = Position(218, 218, 7) -- off the start area; copy 0 holds B1 and Quill (its cap), copy 1 B3
+	local said = #walker.msgs
+	think()
+	check(walker.pos.x == 218 and #walker.msgs == said, "a refused teleport: no move, no travel line")
+	walker.teleportTo = refuse
+	for _, p in ipairs(players) do
+		p.pos = saved[p] or Position(1, 9, 7)
+		X.inCopy[p:getGuid()] = nil
+	end
+	think()
 end
 
 -- ---------------------------------------------------------------- instances (phase 2)

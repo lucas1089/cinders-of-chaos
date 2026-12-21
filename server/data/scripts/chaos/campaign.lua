@@ -655,6 +655,13 @@ local function partyOf(player)
 	return nil, members
 end
 
+-- the copy each character was seen in last (K.copyEntry); a portal or the picker records the copy it chose, so the
+-- watch never takes that arrival for a walk in
+X.inCopy = X.inCopy or {}
+function X.placed(player, cp)
+	X.inCopy[player:getGuid()] = cp and cp.area or false
+end
+
 -- the act gate, then the copy (party first, else least full with room); -> true, or false and the text shown
 function X.enter(player, zone, back)
 	local idx = X.idx
@@ -682,6 +689,7 @@ function X.enter(player, zone, back)
 	end
 	player:getPosition():sendMagicEffect(cfg.effects.go)
 	player:teleportTo(P(cp.start))
+	X.placed(player, cp)
 	P(cp.start):sendMagicEffect(cfg.effects.go)
 	local line = say(player, true, M.travel, zone.name, cp.copy + 1, #zone.copies)
 	X.unlock(player, zone)
@@ -805,29 +813,10 @@ function X.pickInstance(player, d)
 	local dest = cp and K.shift(zone, player:getPosition(), cp.copy, to) or zone.byCopy[to].start
 	player:getPosition():sendMagicEffect(cfg.effects.go)
 	player:teleportTo(P(dest))
+	X.placed(player, zone.byCopy[to])
 	P(dest):sendMagicEffect(cfg.effects.go)
 	X.unlock(player, zone)
 	send(player, "msg", {ok = true, text = say(player, true, M.instGo, to + 1, zone.name)})
-end
-
--- a player who walked into the entrance of a full copy (on foot from the act before lands in copy 0, no portal chose
--- it) moves to the same place of the copy X.enter would choose: party first, else least full with room
-function X.overflow(player, zone, cp)
-	local leader, members = partyOf(player)
-	local counts, prefer = K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members)
-	local st = X.instState(zone.act)
-	local to = K.overflowCopy(zone, counts, cp.copy, prefer, st and st.open)
-	if not to and (counts[cp.copy] or 0) >= cp.cap and st and K.openNext(X.layers[zone.act], st, os.time()) then
-		to = K.overflowCopy(zone, counts, cp.copy, prefer, st.open)
-	end
-	if not to then
-		return
-	end
-	local dest = K.shift(zone, player:getPosition(), cp.copy, to.copy) or to.start
-	player:getPosition():sendMagicEffect(cfg.effects.go)
-	player:teleportTo(P(dest))
-	P(dest):sendMagicEffect(cfg.effects.go)
-	say(player, true, M.travel, zone.name, to.copy + 1, #zone.copies)
 end
 
 -- ---------------------------------------------------------------- the waypoint window
@@ -915,6 +904,40 @@ function X.onGate(player, gate, position, fromPosition)
 		P(dest):sendMagicEffect(cfg.effects.refuse)
 	end
 	say(player, false, M.sealed, boss)
+end
+
+-- ---------------------------------------------------------------- walking into a copy
+-- a character who walked into a copy (no portal chose it: on foot from the act before every walker lands in copy 0) at
+-- its cap moves to the same place of the copy X.enter would choose: party first, else least full with room. Never in a
+-- fight (tried again next watch); a copy already its own (seen there last) never moves it
+function X.overflow(player, cp)
+	if Chaos.inCombat and Chaos.inCombat(player) then
+		return
+	end
+	X.placed(player, cp)
+	local zone = cp.zone
+	local leader, members = partyOf(player)
+	local counts, prefer = K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members)
+	local st = X.instState(zone.act)
+	local to = K.overflowCopy(zone, counts, cp.copy, prefer, st and st.open)
+	if not to and (counts[cp.copy] or 0) >= cp.cap and st and K.openNext(X.layers[zone.act], st, os.time()) then
+		to = K.overflowCopy(zone, counts, cp.copy, prefer, st.open)
+	end
+	if not to then
+		return
+	end
+	local from = player:getPosition()
+	local dest = K.shift(zone, from, cp.copy, to.copy)
+	if not (dest and standable(dest)) then
+		dest = to.start -- the copy closed that tile (a grove, the ridge): its start
+	end
+	if player:teleportTo(P(dest)) == false and (dest == to.start or player:teleportTo(P(to.start)) == false) then
+		return
+	end
+	X.placed(player, to)
+	from:sendMagicEffect(cfg.effects.go)
+	player:getPosition():sendMagicEffect(cfg.effects.go)
+	say(player, true, M.travel, zone.name, to.copy + 1, #zone.copies)
 end
 
 -- ---------------------------------------------------------------- startup: the map's items
@@ -1246,21 +1269,25 @@ function X.watch()
 			say(player, false, M.sealed, sboss or "?")
 			player:getPosition():sendMagicEffect(cfg.effects.refuse)
 		end
-		local zone, zcp = nil, nil
+		local guid = player:getGuid()
 		if not sz then
-			zone, zcp = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
+			-- the copy box, not the start area: a walker comes in by any opening and crosses the start between two watches
+			local cp = K.copyAt(X.idx, player:getPosition())
+			local seen = K.copyEntry(X.inCopy[guid], cp)
+			if seen == "entry" then
+				try("overflow", X.overflow, player, cp)
+			elseif seen == "first" or not cp then
+				X.placed(player, cp)
+			end
 		end
+		local zone = not sz and K.startArea(X.idx, player:getPosition(), cfg.startRadius) or nil
 		if zone then
 			X.unlock(player, zone)
 		end
 		-- the first step into a zone's entrance with more than one open instance offers the picker
-		local guid = player:getGuid()
 		local here = zone and zone.id or nil
 		if here ~= X.atStart[guid] then
 			X.atStart[guid] = here
-			if zone then
-				try("overflow", X.overflow, player, zone, zcp)
-			end
 			local st = zone and X.instState(zone.act)
 			local open = 0
 			for _ in pairs(st and st.open or {}) do
@@ -1487,6 +1514,7 @@ function logout.onLogout(player)
 	if X.atStart then
 		X.atStart[player:getGuid()] = nil
 	end
+	X.inCopy[player:getGuid()] = nil
 	return true
 end
 logout:type("logout")

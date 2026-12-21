@@ -281,6 +281,12 @@ eq(K.overflowCopy(poco, {[0] = 2, [1] = 1, [2] = 0}, 0, {}).copy, 2, "on foot in
 eq(K.overflowCopy(poco, {[0] = 2, [1] = 1, [2] = 0}, 0, {1}).copy, 1, "on foot into a full copy 0: the party's copy")
 eq(K.overflowCopy(poco, {[0] = 2, [1] = 2, [2] = 2}, 0, {}), nil, "on foot, every copy full: stays")
 eq(K.overflowCopy(poco, {[0] = 2}, 7, {}), nil, "an unknown copy: stays")
+eq(K.copyEntry(nil, poco.byCopy[0]), "first", "first sight (a login): no entry")
+eq(K.copyEntry(nil, nil), "first", "first sight outside: no entry")
+eq(K.copyEntry(false, poco.byCopy[0]), "entry", "from outside every copy: an entry")
+eq(K.copyEntry(poco.byCopy[1].area, poco.byCopy[0]), "entry", "from another copy: an entry")
+eq(K.copyEntry(poco.byCopy[0].area, poco.byCopy[0]), nil, "inside its own copy: no entry")
+eq(K.copyEntry(poco.byCopy[0].area, nil), nil, "leaving a copy: no entry")
 
 local pref = K.partyPrefer(poco, {x = 40110, y = 40210, z = 7},
 	{{x = 40101, y = 40001, z = 7}, {x = 40111, y = 40111, z = 7}, {x = 40112, y = 40112, z = 7}, {x = 1, y = 1, z = 7}})
