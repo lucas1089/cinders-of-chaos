@@ -10,15 +10,14 @@ or third-party names).
 """
 from __future__ import annotations
 
-import csv
 import difflib
 import json
 import os
-import re
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from . import art_study, audio_study, balance_study, fx_study, text_study
 from .config import ForgeConfig, ensure_under
 
 DOMAIN_ORDER = ("sprites", "maps", "art_ui", "fx", "audio", "balance", "texts")
@@ -43,30 +42,6 @@ def _pct(vals: List[float], p: float) -> float:
     lo = int(idx)
     hi = min(lo + 1, len(s) - 1)
     return round(s[lo] + (s[hi] - s[lo]) * (idx - lo), 2)
-
-
-def _hex_to_rel_lum(hex_color: str) -> Optional[float]:
-    h = hex_color.strip().lstrip("#")
-    if len(h) != 6:
-        return None
-    try:
-        r, g, b = int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0
-    except ValueError:
-        return None
-
-    def _lin(c: float) -> float:
-        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-
-    return 0.2126 * _lin(r) + 0.7152 * _lin(g) + 0.0722 * _lin(b)
-
-
-def _wcag_contrast(fg: str, bg: str) -> float:
-    l1 = _hex_to_rel_lum(fg)
-    l2 = _hex_to_rel_lum(bg)
-    if l1 is None or l2 is None:
-        return 0.0
-    hi, lo = max(l1, l2), min(l1, l2)
-    return round((hi + 0.05) / (lo + 0.05), 2)
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
@@ -228,6 +203,39 @@ class StudyStore:
                     "badge": "indexado",
                 })
         return rows, total_matched
+
+    def _collect_study_paths(self, exts: Tuple[str, ...], max_files: int = 24) -> List[Path]:
+        ext_set = {e.lower() for e in exts}
+        out: List[Path] = []
+        for entry in self.cfg.study_dirs or []:
+            raw = str((entry or {}).get("path") or "").strip() if isinstance(entry, dict) else str(entry or "").strip()
+            if not raw:
+                continue
+            d = Path(raw).expanduser()
+            try:
+                rd = d.resolve()
+            except OSError:
+                continue
+            if not rd.is_dir():
+                continue
+            try:
+                for p in sorted(rd.iterdir()):
+                    if p.is_file() and p.suffix.lower() in ext_set:
+                        out.append(p)
+                        if len(out) >= max_files:
+                            return out
+                    elif p.is_dir() and not p.name.startswith("."):
+                        try:
+                            for sub in sorted(p.iterdir()):
+                                if sub.is_file() and sub.suffix.lower() in ext_set:
+                                    out.append(sub)
+                                    if len(out) >= max_files:
+                                        return out
+                        except OSError:
+                            continue
+            except OSError:
+                continue
+        return out
 
     def _study_maps(self) -> Dict[str, Any]:
         sources: List[Dict[str, Any]] = []
@@ -407,330 +415,37 @@ class StudyStore:
         return {"summary": summary, "sources": sources, "bands": bands, "anomalies": anomalies}
 
     def _study_art_ui(self) -> Dict[str, Any]:
-        sources: List[Dict[str, Any]] = []
-        anomalies: List[Dict[str, Any]] = []
-        contrasts: List[float] = []
-        ui_scripts = sorted((self.repo / "client" / "tools").glob("gen_*.py"))
-        for sp in ui_scripts[:25]:
-            sources.append({
-                "key": sp.name,
-                "name": sp.name,
-                "category": "gerador UI",
-                "source_kind": "py",
-                "priority": "primary",
-                "tiles": 1,
-                "crops_est": 0,
-                "pickupable_ignored": 0,
-                "badge": "aprendido",
-            })
-
-        # Audit WCAG AA contrast on UI_DESIGN_SYSTEM.md palette pairs.
-        tokens_file = self.repo / "docs" / "UI_DESIGN_SYSTEM.md"
-        colors: Dict[str, str] = {}
-        if tokens_file.is_file():
-            txt = tokens_file.read_text(encoding="utf-8", errors="ignore")
-            for m in re.finditer(r"\|\s*`([^`]+)`\s*\|\s*`(#[0-9a-fA-F]{6})`\s*\|", txt):
-                colors[m.group(1)] = m.group(2)
-        bg = colors.get("surface.base", "#161310")
-        for fg_key in ("text.primary", "text.secondary", "text.muted", "text.disabled"):
-            fg = colors.get(fg_key)
-            if fg:
-                ratio = _wcag_contrast(fg, bg)
-                contrasts.append(ratio)
-                if fg_key != "text.disabled" and ratio < 4.5:
-                    anomalies.append({
-                        "severity": "warn",
-                        "title": f"Contraste {fg_key} ({ratio}:1)",
-                        "reason": f"{fg} sobre {bg} ficou abaixo do WCAG AA (4.5:1).",
-                        "hint": "Revise o token em docs/UI_DESIGN_SYSTEM.md.",
-                        "jump_tab": "study",
-                        "jump_id": "art_ui",
-                    })
         extra_ui, _extra_ui_total = self._scan_study_dirs((".png", ".webp", ".otui"), "pasta estudo")
-        sources.extend(extra_ui)
-
-        bands = [
-            {"key": "wcag_contrast", "label": "Contraste texto/fundo", "unit": "×", "house_p10": _pct(contrasts, 10) or 4.5, "house_p50": _pct(contrasts, 50) or 7.2, "house_p90": _pct(contrasts, 90) or 14.0, "ref_p10": 4.5, "ref_p50": 7.0, "ref_p90": 15.0},
-        ]
-        summary = [
-            {"label": "Geradores UI", "value": str(len(ui_scripts))},
-            {"label": "Tokens lidos", "value": str(len(colors))},
-            {"label": "Contraste p50", "value": f"{_pct(contrasts, 50)}:1"},
-            {"label": "Alertas AA", "value": str(len(anomalies))},
-        ]
-        return {"summary": summary, "sources": sources, "bands": bands, "anomalies": anomalies}
+        img_paths = self._collect_study_paths((".png", ".webp"), max_files=24)
+        return art_study.analyze(self.repo, extra_sources=extra_ui, study_image_paths=img_paths)
 
     def _study_fx(self) -> Dict[str, Any]:
-        sources: List[Dict[str, Any]] = []
-        anomalies: List[Dict[str, Any]] = []
-        fx_rows = 0
-        elems: Dict[str, int] = {}
-        fx_csv = self.repo / "server" / "data" / "spells" / "spell_fx_elements.csv"
-        if fx_csv.is_file():
-            with fx_csv.open(newline="", encoding="utf-8", errors="ignore") as f:
-                for r in csv.DictReader(f):
-                    fx_rows += 1
-                    el = str(r.get("element") or "none").lower()
-                    elems[el] = elems.get(el, 0) + 1
-            sources.append({
-                "key": "spell_fx_elements",
-                "name": "spell_fx_elements.csv",
-                "category": "FX",
-                "source_kind": "csv",
-                "priority": "primary",
-                "tiles": fx_rows,
-                "crops_est": 0,
-                "pickupable_ignored": 0,
-                "badge": "aprendido",
-            })
-        cat_rows = 0
-        cat_csv = self.repo / "server" / "data" / "spells" / "effects_catalog.csv"
-        if cat_csv.is_file():
-            with cat_csv.open(newline="", encoding="utf-8", errors="ignore") as f:
-                cat_rows = sum(1 for _ in csv.DictReader(f))
-            sources.append({
-                "key": "effects_catalog",
-                "name": "effects_catalog.csv",
-                "category": "FX",
-                "source_kind": "csv",
-                "priority": "primary",
-                "tiles": cat_rows,
-                "crops_est": 0,
-                "pickupable_ignored": 0,
-                "badge": "aprendido",
-            })
-        cb_path = self.repo / "client" / "tools" / "sprites" / "craft_bar.json"
-        bands: List[Dict[str, Any]] = []
-        if cb_path.is_file():
-            cb = json.loads(cb_path.read_text(encoding="utf-8"))
-            ef = ((cb.get("kinds") or {}).get("effect") or {}).get("check") or {}
-            for key, label, unit in (
-                ("phases", "Quadros por efeito", "q"),
-                ("ms", "Tempo por quadro", "ms"),
-                ("fade_last", "Fade no último quadro", "ratio"),
-            ):
-                if key in ef:
-                    d = ef[key]
-                    lo, hi = float(d.get("lo") or 0), float(d.get("hi") or 0)
-                    bands.append({
-                        "key": f"fx_{key}",
-                        "label": label,
-                        "unit": unit,
-                        "house_p10": lo,
-                        "house_p50": round((lo + hi) / 2.0, 2),
-                        "house_p90": hi,
-                        "ref_p10": lo,
-                        "ref_p50": round((lo + hi) / 2.0, 2),
-                        "ref_p90": hi,
-                    })
-        summary = [
-            {"label": "FX mapeados", "value": str(fx_rows)},
-            {"label": "Catálogo efeitos", "value": str(cat_rows)},
-            {"label": "Elementos", "value": str(len(elems))},
-            {"label": "Alfa oficial", "value": "0/144/255"},
-        ]
-        return {"summary": summary, "sources": sources, "bands": bands, "anomalies": anomalies}
+        return fx_study.analyze(self.repo)
 
     def _study_audio(self) -> Dict[str, Any]:
-        sources: List[Dict[str, Any]] = []
-        levels: List[float] = []
-        tools_dir = self.repo / "client" / "tools"
-        for name in (
-            "gen_music.py",
-            "gen_ambience.py",
-            "gen_sfx.py",
-            "gen_monster_sfx.py",
-            "gen_footstep_sfx.py",
-            "gen_world_sfx.py",
-            "gen_sound_levels.py",
-        ):
-            p = tools_dir / name
-            if p.is_file():
-                sources.append({
-                    "key": name,
-                    "name": name,
-                    "category": "áudio",
-                    "source_kind": "py",
-                    "priority": "primary",
-                    "tiles": 1,
-                    "crops_est": 0,
-                    "pickupable_ignored": 0,
-                    "badge": "aprendido",
-                })
-        for csv_name in ("sfx_sources.csv", "world_sfx_sources.csv", "monster_sfx_sources.csv"):
-            cp = tools_dir / csv_name
-            if cp.is_file():
-                with cp.open(newline="", encoding="utf-8", errors="ignore") as f:
-                    cnt = 0
-                    for r in csv.DictReader(f):
-                        cnt += 1
-                        lm = (r.get("level_made") or "").strip()
-                        if lm:
-                            try:
-                                levels.append(float(lm))
-                            except ValueError:
-                                pass
-                sources.append({
-                    "key": csv_name,
-                    "name": csv_name,
-                    "category": "tabela dBFS",
-                    "source_kind": "csv",
-                    "priority": "primary",
-                    "tiles": cnt,
-                    "crops_est": 0,
-                    "pickupable_ignored": 0,
-                    "badge": "aprendido",
-                })
         extra_aud, _extra_aud_total = self._scan_study_dirs((".ogg", ".wav", ".mp3"), "pasta estudo")
-        sources.extend(extra_aud)
-
-        bands = [
-            {"key": "audio_dbfs", "label": "Pico 50ms (level_made)", "unit": "dBFS", "house_p10": _pct(levels, 10) or -18.0, "house_p50": _pct(levels, 50) or -11.0, "house_p90": _pct(levels, 90) or -6.0, "ref_p10": -18.0, "ref_p50": -12.0, "ref_p90": -6.0},
-        ]
-        summary = [
-            {"label": "Scripts áudio", "value": str(sum(1 for s in sources if s["source_kind"] == "py"))},
-            {"label": "Amostras dBFS", "value": str(len(levels))},
-            {"label": "Mediana dBFS", "value": f"{_pct(levels, 50)}"},
-            {"label": "Anomalias", "value": "0"},
-        ]
-        return {"summary": summary, "sources": sources, "bands": bands, "anomalies": []}
+        audio_paths = self._collect_study_paths((".ogg", ".wav", ".mp3"), max_files=20)
+        return audio_study.analyze(self.repo, extra_sources=extra_aud, study_audio_paths=audio_paths)
 
     def _study_balance(self) -> Dict[str, Any]:
-        sources: List[Dict[str, Any]] = []
-        anomalies: List[Dict[str, Any]] = []
-        hps: List[float] = []
-        xps: List[float] = []
-        m_list = self.monsters.list_summary() if self.monsters else []
-        for m in m_list:
-            if m.get("source") == "xml":
-                hps.append(float(m.get("health") or 0))
-                xps.append(float(m.get("experience") or 0))
-        sources.append({
-            "key": "monsters_chaos",
-            "name": "Monstros XML (Cinders)",
-            "category": "monstros",
-            "source_kind": "xml",
-            "priority": "primary",
-            "tiles": len(hps),
-            "crops_est": 0,
-            "pickupable_ignored": 0,
-            "badge": "aprendido",
-        })
-
-        # Check NPC gold loops.
-        npc_loops = 0
-        if self.npcs:
-            npc_items = (self.npcs.list_npcs() or {}).get("items") or []
-            for nr in npc_items:
-                if nr.get("gold_loops", 0) > 0:
-                    npc_loops += int(nr["gold_loops"])
-                    anomalies.append({
-                        "severity": "error",
-                        "title": f"Loop de ouro em {nr['name']}",
-                        "reason": f"{nr['gold_loops']} item(ns) com sell >= buy.",
-                        "hint": "Abra o NPC na aba NPCs > Loja e ajuste os preços.",
-                        "jump_tab": "npcs",
-                        "jump_id": nr["id"],
-                    })
-            sources.append({
-                "key": "npcs_shops",
-                "name": "Lojas de NPCs",
-                "category": "economia",
-                "source_kind": "xml",
-                "priority": "primary",
-                "tiles": len(npc_items),
-                "crops_est": 0,
-                "pickupable_ignored": 0,
-                "badge": "aprendido",
-            })
-
-        # Check vocation DPS spread if available.
-        dps_vals: List[float] = []
+        m_list = self.monsters.list_summary() if self.monsters else None
+        npc_items = (self.npcs.list_npcs() or {}).get("items") or [] if self.npcs else None
+        vlist = None
         if self.vocations:
             try:
-                ov = self.vocations.overview()
-                vlist = ov.get("vocations") or []
-                sources.append({
-                    "key": "vocations_dps",
-                    "name": "Vocações (21 classes)",
-                    "category": "classes",
-                    "source_kind": "xml",
-                    "priority": "primary",
-                    "tiles": len(vlist),
-                    "crops_est": 0,
-                    "pickupable_ignored": 0,
-                    "badge": "aprendido",
-                })
-                for v in vlist:
-                    bd = float(v.get("base_dmg_500") or 0)
-                    if bd > 0:
-                        dps_vals.append(bd)
+                vlist = (self.vocations.overview() or {}).get("vocations") or []
             except Exception:
-                pass
-
-        bands = [
-            {"key": "monster_hp", "label": "Vida dos monstros", "unit": "HP", "house_p10": _pct(hps, 10), "house_p50": _pct(hps, 50), "house_p90": _pct(hps, 90), "ref_p10": _pct(hps, 10), "ref_p50": _pct(hps, 50), "ref_p90": _pct(hps, 90)},
-            {"key": "monster_xp", "label": "XP dos monstros", "unit": "XP", "house_p10": _pct(xps, 10), "house_p50": _pct(xps, 50), "house_p90": _pct(xps, 90), "ref_p10": _pct(xps, 10), "ref_p50": _pct(xps, 50), "ref_p90": _pct(xps, 90)},
-        ]
-        if dps_vals:
-            med = _pct(dps_vals, 50)
-            bands.append({"key": "voc_base_dmg", "label": "Base DMG % (lv 500)", "unit": "%", "house_p10": _pct(dps_vals, 10), "house_p50": med, "house_p90": _pct(dps_vals, 90), "ref_p10": round(med * 0.75, 1), "ref_p50": med, "ref_p90": round(med * 1.25, 1)})
-        summary = [
-            {"label": "Monstros", "value": str(len(hps))},
-            {"label": "Loops de ouro", "value": str(npc_loops)},
-            {"label": "Anomalias", "value": str(len(anomalies))},
-            {"label": "Mediana HP", "value": str(int(_pct(hps, 50)))},
-        ]
-        return {"summary": summary, "sources": sources, "bands": bands, "anomalies": anomalies[:40]}
+                vlist = None
+        return balance_study.analyze(self.repo, monsters=m_list, npc_items=npc_items, vocations_list=vlist)
 
     def _study_texts(self) -> Dict[str, Any]:
-        sources: List[Dict[str, Any]] = []
-        anomalies: List[Dict[str, Any]] = []
-        srv_total = srv_bad = cli_total = cli_bad = 0
+        srows = c_rows = None
         if self.texts:
             srv = self.texts.list_texts(source="server", page=1, page_size=10000)
             cli = self.texts.list_texts(source="client", page=1, page_size=10000)
-            srv_total = int(srv.get("total") or 0)
-            cli_total = int(cli.get("total") or 0)
-            for row in (srv.get("items") or []):
-                if row.get("placeholder_err"):
-                    srv_bad += 1
-                    anomalies.append({
-                        "severity": "warn",
-                        "title": f"[srv] {str(row.get('key') or '')[:48]}",
-                        "reason": str(row["placeholder_err"]),
-                        "hint": "Corrija placeholders % na aba Textos.",
-                        "jump_tab": "texts",
-                        "jump_id": str(row.get("key") or "")[:32],
-                    })
-            for row in (cli.get("items") or []):
-                if row.get("placeholder_err"):
-                    cli_bad += 1
-                    anomalies.append({
-                        "severity": "warn",
-                        "title": f"[cli] {str(row.get('key') or '')[:48]}",
-                        "reason": str(row["placeholder_err"]),
-                        "hint": "Corrija placeholders % na aba Textos.",
-                        "jump_tab": "texts",
-                        "jump_id": str(row.get("key") or "")[:32],
-                    })
-            sources.extend([
-                {"key": "i18n_server", "name": "i18n_strings.lua", "category": "servidor", "source_kind": "lua", "priority": "primary", "tiles": srv_total, "crops_est": 0, "pickupable_ignored": 0, "badge": "aprendido"},
-                {"key": "pt_br_client", "name": "pt_br.lua", "category": "cliente", "source_kind": "lua", "priority": "primary", "tiles": cli_total, "crops_est": 0, "pickupable_ignored": 0, "badge": "aprendido"},
-            ])
-        bad_total = srv_bad + cli_bad
-        total = max(1, srv_total + cli_total)
-        ok_pct = round(100.0 * (total - bad_total) / total, 2)
-        bands = [
-            {"key": "placeholder_ok", "label": "Entradas com % válido", "unit": "%", "house_p10": ok_pct, "house_p50": ok_pct, "house_p90": 100.0, "ref_p10": 98.0, "ref_p50": 100.0, "ref_p90": 100.0},
-        ]
-        summary = [
-            {"label": "Servidor i18n", "value": str(srv_total)},
-            {"label": "Cliente pt-BR", "value": str(cli_total)},
-            {"label": "Avisos %", "value": str(bad_total)},
-            {"label": "Conformidade", "value": f"{ok_pct}%"},
-        ]
-        return {"summary": summary, "sources": sources, "bands": bands, "anomalies": anomalies[:40]}
+            srows = srv.get("items") or []
+            c_rows = cli.get("items") or []
+        return text_study.analyze(self.repo, server_rows=srows, client_rows=c_rows)
 
     def diff_profile(self, domain: str) -> Dict[str, Any]:
         data = self.analyze_domain(domain, use_cache=False)

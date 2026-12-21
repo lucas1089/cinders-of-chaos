@@ -574,4 +574,4 @@ Medir bibliotecas externas (somente leitura local) e o próprio jogo para aprend
 ### 10.5 Tamanho e entrega incremental
 
 - **Sprites** (`craft_check`, `craft_measure`, `sprite_gate.py`) e **Mapas `.otbm`** (`area_style_learn`, `world_learn`) são quase todo reuso (pequeno, fases 5–6).
-- **`map_png_learn.py`, `art_study.py`, `fx_study.py`, `audio_study.py`, `balance_study.py` e `text_study.py`** entram como módulos independentes e testáveis sem servidor, cada um acoplado à fase correspondente.
+- **Implementados em `tools/forge/core/`:** `map_png_learn.py`, `art_study.py`, `fx_study.py`, `audio_study.py`, `balance_study.py` e `text_study.py` (cada um com CLI `--repo . --json`, somente leitura e sem dados externos nos perfis).
