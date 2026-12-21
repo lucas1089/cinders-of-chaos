@@ -145,6 +145,8 @@
 --     the item a person clicks there (`use`: client id, stack: a door, a crate). Nothing moves
 --   * v78: `info` names the strongest stock potion the tester carries and its level drinks (H.STOCK_POTIONS: strong, great, ultimate,
 --     supreme), not only the plain health and mana potion: the story walk buys Veyra's tier of its level (tester_worldwalk.py POTION_TIERS)
+--   * v79: `!tester campaign act N` (N = 0..6, Prologue..Act VI, TEST ONLY, closed test mode): marks every campaign act before N done
+--     (acts and bosses bitmasks, prior act waypoints, finished/step/kills cleared) so a story bot starts at act N
 --   * v75 (O992): "!tester boss back": a tester that fled its copy's fight to the temple goes back to a free tile by its own copy, the arena
 --     made quiet first (ChaosTestersBoss.testerBack, TEST ONLY, logged; live run 48955050691: the walk from the temple never reached the copy)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
@@ -184,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 78
+HELPER_VERSION = 79
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7653,11 +7655,12 @@ for _, p in ipairs(Game.getPlayers and Game.getPlayers() or {}) do
 	end
 end
 
--- O985 (v68): `!tester campaign [state | seal | open | go X Y Z]`, the campaign world of the whole-world walk (tester_worldwalk.py). state: the
--- map, whether the campaign data runs (ChaosCampaign.active), the bot's act bits and its "finished" mark; seal / open: that mark off / on
+-- O985 (v68, v79): `!tester campaign [state | seal | open | go X Y Z | act N]`, the campaign world of the whole-world walk (tester_worldwalk.py).
+-- state: the map, whether the campaign data runs (ChaosCampaign.active), the bot's act bits and its "finished" mark; seal / open: that mark off / on
 -- (campaign_config.lua storage +4, the account cache of campaign.lua dropped), so the walk sees an act gate refuse and then let through;
--- go: the TEST ONLY step to a free tile within 3 of a place (the start of a bot's region), counted by the bot as a fallback. seal, open
--- and go only in the closed test mode; nothing is answered as live content while the map has no campaign
+-- go: the TEST ONLY step to a free tile within 3 of a place (the start of a bot's region), counted by the bot as a fallback; act N (N = 0..6:
+-- Prologue..Act VI): marks every campaign act before N done (acts/bosses bits, prior act waypoints, finished/step/kills cleared) so a story bot
+-- starts at act N. seal, open, go and act only in the closed test mode; nothing is answered as live content while the map has no campaign
 function commands.campaign(player, arg)
 	local want, usage = H.parseCampaign(arg)
 	if not want then
@@ -7674,6 +7677,9 @@ function commands.campaign(player, arg)
 		if st then
 			d.acts = math.max(0, tonumber(player:getStorageValue(st.base + st.acts)) or 0)
 			d.finished = math.max(0, tonumber(player:getStorageValue(st.base + st.finished)) or 0)
+			if st.bosses then
+				d.bosses = math.max(0, tonumber(player:getStorageValue(st.base + st.bosses)) or 0)
+			end
 			if X.questsOn and X.questsOn() then
 				d.quests = true
 				d.step = math.max(0, tonumber(player:getStorageValue(st.base + st.step)) or 0)
@@ -7701,6 +7707,42 @@ function commands.campaign(player, arg)
 		end
 		print(string.format("[tester-helper] campaign %s for %s (TEST ONLY)", want.what, player:getName()))
 		tell(player, "campaign", state({did = want.what}))
+		return
+	end
+	if want.what == "act" then
+		local plan, why = H.campaignActPlan(want.act, X.idx, cfg)
+		if not plan then
+			tell(player, "campaign", state({err = why, act = want.act}))
+			return
+		end
+		player:setStorageValue(st.base + st.acts, plan.acts)
+		for off, val in pairs(plan.waypoints) do
+			player:setStorageValue(st.base + off, val)
+		end
+		player:setStorageValue(st.base + st.finished, plan.finished)
+		if st.bosses then
+			player:setStorageValue(st.base + st.bosses, plan.bosses)
+		end
+		player:setStorageValue(st.base + st.step, plan.step)
+		player:setStorageValue(st.base + st.kills, plan.kills)
+		-- drop the account skip cache so X.questSkip never jumps past act N on the next watch tick
+		if X.accounts then
+			X.accounts[player:getAccountId()] = {done = false, at = os.time()}
+		end
+		if X.sent then
+			X.sent[player:getId()] = nil
+		end
+		if X.holds then
+			X.holds[player:getId()] = nil
+		end
+		if X.refresh then
+			pcall(X.refresh, player, true)
+		end
+		if ChaosPoi and ChaosPoi.sendMarks then
+			pcall(ChaosPoi.sendMarks, player)
+		end
+		print(string.format("[tester-helper] campaign act %d (acts=%d) for %s (TEST ONLY)", plan.act, plan.acts, player:getName()))
+		tell(player, "campaign", state({did = "act", act = plan.act}))
 		return
 	end
 	if want.what == "go" then

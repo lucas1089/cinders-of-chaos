@@ -3668,14 +3668,16 @@ function H.pathsTestOnly(what)
 	return what == "expire" or what == "hold" or what == "release" or what == "camp"
 end
 
--- O985 (helper v68): `!tester campaign [state | seal | open | go X Y Z]`, the campaign world for the whole-world walk (tester_worldwalk.py):
+-- O985 (helper v68): `!tester campaign [state | seal | open | go X Y Z | act N]`, the campaign world for the whole-world walk (tester_worldwalk.py):
 -- state = the running map, whether the campaign data is live, the bot's act bits and its "finished" mark; seal / open = the bot's "finished"
 -- mark off / on (campaign_config.lua storage +4: an open mark passes every act gate, as an account that finished the campaign does), so the
 -- walk sees a gate refuse and then let through; go = the TEST ONLY step to a free tile beside a place of the world (the start of a bot's
--- region). seal, open and go only in the closed test mode
+-- region); act N (v79, N = 0..6: Prologue..Act VI) = marks every act before N done (acts/bosses bits, prior waypoints unlocked, finished/step/kills
+-- cleared) so a story bot starts at act N. seal, open, go and act only in the closed test mode
 H.COMMANDS.campaign = true
-H.CAMPAIGN_USAGE = "usage: campaign [state | seal | open | go X Y Z]"
+H.CAMPAIGN_USAGE = "usage: campaign [state | seal | open | go X Y Z | act N]"
 H.CAMPAIGN_OFF = "no campaign on this map"
+H.CAMPAIGN_ACT_MAX = 6
 
 function H.parseCampaign(arg)
 	local words = {}
@@ -3693,11 +3695,72 @@ function H.parseCampaign(arg)
 			return {what = "go", x = x, y = y, z = z}
 		end
 	end
+	if a == "act" and #words == 2 and words[2]:match("^%d+$") then
+		local n = tonumber(words[2])
+		if n and n == math.floor(n) and n >= 0 and n <= H.CAMPAIGN_ACT_MAX then
+			return {what = "act", act = math.floor(n)}
+		end
+	end
 	return nil, H.CAMPAIGN_USAGE
 end
 
 function H.campaignTestOnly(what)
 	return what ~= "state"
+end
+
+-- bitmask of every story act before N (0 = Prologue .. 6 = Act VI): bits 0 .. N-1 -> 2^N - 1 (plain arithmetic: Lua 5.1/LuaJIT and 5.3)
+function H.campaignActMask(n)
+	if type(n) ~= "number" or n ~= math.floor(n) or n < 0 or n > H.CAMPAIGN_ACT_MAX then
+		return nil
+	end
+	return math.floor(2 ^ n) - 1
+end
+
+-- storages written by `!tester campaign act N` (TEST ONLY, closed test mode):
+--   acts (+0), bosses (+5) = bits of every story act before N (0 .. N-1); finished (+4), step (+6), kills (+7) = 0;
+--   waypoints (+1..+3) = zones of every story act before N unlocked when idx is present, every zone from act N onward cleared
+function H.campaignActPlan(n, idx, cfg)
+	local mask = H.campaignActMask(n)
+	local st = type(cfg) == "table" and cfg.storage or nil
+	if not (mask and st) then
+		return nil, H.CAMPAIGN_USAGE
+	end
+	local wpKeys = tonumber(st.waypointKeys) or 3
+	local per = tonumber(st.bitsPerKey) or 30
+	local wp = {}
+	for i = 0, wpKeys - 1 do
+		wp[st.waypoints + i] = 0
+	end
+	if type(idx) == "table" and type(idx.acts) == "table" then
+		local storyActs = {}
+		for _, act in ipairs(idx.acts) do
+			if not act.post then
+				storyActs[#storyActs + 1] = act
+			end
+		end
+		if #storyActs > 0 then
+			if n >= #storyActs then
+				return nil, "no such act"
+			end
+			mask = 0
+			for i = 1, n do
+				local act = storyActs[i]
+				local bit = (tonumber(act.index) or i) - 1
+				mask = math.floor(mask + 2 ^ bit)
+				for _, zone in ipairs(act.zones or {}) do
+					local zi = (tonumber(zone.index) or 0) - 1
+					if zi >= 0 then
+						local off = st.waypoints + math.floor(zi / per)
+						local zbit = zi % per
+						if wp[off] ~= nil and math.floor(wp[off] / (2 ^ zbit)) % 2 == 0 then
+							wp[off] = math.floor(wp[off] + 2 ^ zbit)
+						end
+					end
+				end
+			end
+		end
+	end
+	return {act = n, acts = mask, bosses = mask, finished = 0, step = 0, kills = 0, waypoints = wp}
 end
 
 -- O971 (helper v63): the monster of the path a person goes to. here = the bot's tile; list = {{pos}} the monsters (no summons) in the path's
