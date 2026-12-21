@@ -8363,10 +8363,11 @@ ChaosLocaleStrings['pt-BR'] = {
   ["The server is full."] = "O servidor está cheio.",
   ["You are at place %d of %d in the queue."] = "Você está na posição %d de %d na fila.",
   ["You are at place %d in the queue."] = "Você está na posição %d na fila.",
-  ["You moved up %d place(s)."] = "Você subiu %d posição(ões).",
+  ["You moved up 1 place."] = "Você subiu 1 posição.",
+  ["You moved up %d places."] = "Você subiu %d posições.",
   ["Please Wait"] = "Aguarde",
   ["Abort"] = "Cancelar",
-  ["Trying to reconnect in %s seconds."] = "Tentando reconectar em %s segundos.",
+  ["Trying to reconnect in %s seconds."] = "Tentando reconectar em %s s.",
   -- client_chaos_sociallogin (O903); the error texts are run-time keys of sociallogin_core.lua errorText
   ["Login with Google or Discord"] = "Entrar com Google ou Discord",
   ["Sign in with %s"] = "Entrar com %s",

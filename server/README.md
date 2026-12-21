@@ -295,6 +295,9 @@ server/
                                       count the tester bots like players; never the record or the waiting list (see "Tester
                                       bots", Testers count as players; header src/chaostesterscounted.h,
                                       tools/chaostesterscounted_test.cpp, tools/testers_counted_patch_test.py)
+  src-patches/0105-login-queue-place-of-total.patch   engine: the login waiting list counts a place from the front of
+                                      the list (it counted from the end, so the first in line got in last) and sends
+                                      "place N of M" (see "Login waiting list (src-patch 0105, S4)"; tools/login_queue_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
