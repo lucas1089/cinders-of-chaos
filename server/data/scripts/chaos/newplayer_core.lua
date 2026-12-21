@@ -279,8 +279,20 @@ function NP.repairInflated(player)
 	end
 	if fix.maxMana ~= oldM then
 		player:setMaxMana(fix.maxMana)
-		if player:getMana() > player:getMaxMana() then
-			player:addMana(player:getMaxMana() - player:getMana())
+		local target = player:getMaxMana()
+		for _ = 1, 8 do
+			local cur = player:getMana()
+			if cur <= target then
+				break
+			end
+			local step = target - cur
+			if step < -2000000000 then
+				step = -2000000000
+			end
+			player:addMana(step)
+			if player:getMana() >= cur then
+				break
+			end
 		end
 	end
 	print(string.format("[newplayer] %s: level %d inflated maximums reset, health %d -> %d, mana %d -> %d",

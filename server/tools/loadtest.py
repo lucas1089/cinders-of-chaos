@@ -785,12 +785,17 @@ def class_stats(vocation, level, gains, power=1.0):
     """health, mana, magic level and weapon skill of a bot: a hunter of that level, roughly (hp / mana per level of
     vocations.xml; magic level and skills grow slower than level, as in play); power multiplies the magic level and
     the skill (what gear, gems and the passive tree add to a real character's damage)"""
-    hp = 185 + (level - 8) * gains.get('hp', 5)
-    mana = 90 + (level - 8) * gains.get('mana', 5)
-    skill = int(min(130, 40 + 22 * math.log(max(1, level) / 20.0 + 1, 2)) * power)
+    if level >= 8:
+        hp = 185 + (level - 8) * gains.get('hp', 5)
+        mana = 90 + (level - 8) * gains.get('mana', 5)
+    else:
+        hp = 150 + max(0, level - 1) * 5
+        mana = max(0, (level - 1) * 5)
+    lv = max(1, level)
+    skill = int(min(130, 40 + 22 * math.log(lv / 20.0 + 1, 2)) * power)
     if vocation in MAGES:
-        return hp, mana, int(min(140, 30 + 20 * math.log(level / 20.0 + 1, 2)) * power), 20
-    return hp, mana, int(min(60, 5 + level / 25.0) * power), skill
+        return hp, mana, int(min(140, 30 + 20 * math.log(lv / 20.0 + 1, 2)) * power), 20
+    return hp, mana, int(min(60, 5 + lv / 25.0) * power), skill
 
 
 def hunt_marks(text):
