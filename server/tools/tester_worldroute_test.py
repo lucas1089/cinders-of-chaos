@@ -175,6 +175,26 @@ r.prefer_quiet_roads(spawns)
 eq(r.route((240, 0, 7), (270, 0, 7)), R.Router.from_grid(roads).route((240, 0, 7), (270, 0, 7)), 'patrol stays direct')
 
 
+# floor_change_kind: real TFS floor changes only, never ItemDB name guesses (e.g. decorative lava hole 389/8575/22571)
+for lid in (389, 8575, 22571):
+    eq(R.floor_change_kind(lid, 16785409, False, set()), None, 'decorative lava hole %d is no floor change' % lid)
+eq(R.floor_change_kind(3687, 0, True, set()), 'up', 'stone stairs with xml floorchange -> up')
+eq(R.floor_change_kind(8972, 0, True, {8972}), 'down', 'large hole with xml floorchange down -> down')
+eq(R.floor_change_kind(1386, 67117056, False, set()), 'up', 'action ladder -> up')
+eq(R.floor_change_kind(430, 0, False, set()), 'down', 'action sewer grate -> down')
+
+# Diagonal squeeze penalty: prefer a slightly longer open corridor over a 1-sqm diagonal wall crack
+sq_walk = {(x, y, 8) for x in range(10) for y in range(6) if x != 4}
+sq_walk -= {(3, 2, 8), (5, 2, 8)}                    # block cardinal neighbors so (4, 2) is diagonal-only
+sq_walk.update({(3, 1, 8), (4, 2, 8), (5, 3, 8)})   # diagonal crack across x=4 around y=2
+sq_walk.add((4, 5, 8))                              # open corridor at y=5
+r_sq = R.Router.from_grid(sq_walk)
+p_sq = r_sq.route((2, 2, 8), (6, 2, 8))
+ok(p_sq is not None and (4, 5, 8) in p_sq and (4, 2, 8) not in p_sq, 'prefer open corridor over diagonal wall crack')
+sq_only = sq_walk - {(4, 5, 8)}
+p_only = R.Router.from_grid(sq_only).route((2, 2, 8), (6, 2, 8))
+ok(p_only is not None and (4, 2, 8) in p_only, 'still cross diagonal crack when it is the only way')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldroute_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

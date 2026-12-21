@@ -1489,7 +1489,7 @@ async def hi_named(io, state, name):
     return spoke
 
 
-async def judge(io, ex, state, t):
+async def judge(io, ex, state, t, t0=None):
     """what the bot does at a reached target and the verdict there: -> (result, reason)"""
     k = t['kind']
     if k == 'npc':
@@ -1498,7 +1498,7 @@ async def judge(io, ex, state, t):
             return 'ok', ''
         if await hi_named(io, state, t['n']):
             return 'ok', ''
-        if not t.get('optional'):   # O995: a system that ships off is no finding (its NPC is a named skip)
+        if not t.get('optional') and not (t0 is not None and fled_since(io, t0)):   # O995: a system that ships off is no finding (its NPC is a named skip)
             TE.add_finding(state['explore'], 'an NPC did not answer hi', (t['x'], t['y'], t['z']), t['n'], ex.name)
         nearer = nearer_npcs(t, here) if here is not None else []
         return 'fail', 'stood at %s and it did not answer hi twice (the bot at %s, %s tiles from it%s)' % (
@@ -1510,7 +1510,8 @@ async def judge(io, ex, state, t):
             return 'fail', 'no step onto the hole from where the walk ended'
         after = await where(io)
         if after is None or after[2] != t['below']:
-            TE.add_finding(state['explore'], 'a hole did not take the bot down', (t['x'], t['y'], t['z']), t['n'], ex.name)
+            if not (t0 is not None and fled_since(io, t0)):
+                TE.add_finding(state['explore'], 'a hole did not take the bot down', (t['x'], t['y'], t['z']), t['n'], ex.name)
             return 'fail', 'the hole left the bot on floor %s%s' % (after[2] if after else '?', said(io, n0))
         return 'ok', ''
     if k == 'portal':
@@ -1522,7 +1523,7 @@ async def judge(io, ex, state, t):
         lands = [tuple(q) for q in t.get('lands') or [t['to']]]
         ok = after is not None and any(after[2] == q[2] and cheb(after, q) <= LAND for q in lands)
         why = '' if ok else said(io, n0)
-        if not ok:
+        if not ok and not (t0 is not None and fled_since(io, t0)):
             TE.add_finding(state['explore'], 'a portal did not lead to its destination', (t['x'], t['y'], t['z']),
                            '%s: landed %s' % (t['n'], after), ex.name)
         await go(io, state, t['back'], 'world walk: back to the portal room after a portal')
@@ -1780,7 +1781,7 @@ async def run_target_walk(io, ex, state, t, again=0):
         tj, before = await here_at(io)
         if before is not None:
             state.setdefault('reached', {})[ex.name] = (tj, before)
-        result, reason = await judge(io, ex, state, t)
+        result, reason = await judge(io, ex, state, t, tj)
         stopped = interrupted()
         if stopped:
             return stopped
