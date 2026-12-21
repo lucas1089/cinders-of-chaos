@@ -1601,7 +1601,7 @@ finally:
     W.spawn_monsters = W_spawns
 eq([(t['kind'], t.get('level')) for t in gated],
    [('npc', None), ('zone', None), ('zone', 12), ('zone', 20), ('boss', None)],
-   'each later zone waits for its band floor')
+   'each later zone waits for its band floor; no boss gate when every spawn of its zone is within BOSS_CLEAR')
 ok(gated[2]['grind'] == gated[1]['patrol'] and gated[3]['grind'] == gated[2]['patrol'],
    'the wait hunts in the hunt cleared before')
 eq(W.zone_floor({'level': [35, 55]}), 35, 'band floor')
@@ -1671,7 +1671,9 @@ eq((asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), r
 
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'apothecary', 'at': [1006, 1000, 7], 'npc': 'Veyra'})
 stops = W.story_plan(sample)[0]['targets']
-eq([t['step'] for t in stops if 'shop' in t], [3], 'stop by camp only between the first two hunts')
+eq([t['step'] for t in stops if 'shop' in t and 'enough' not in t['shop']], [3], 'stop by camp only between the first two hunts')
+eq([(t['kind'], t['shop']['enough'], 'gambler' in t['shop']) for t in stops if 'enough' in t.get('shop', {})], [('boss', W.BOSS_SUPPLIES, False)],
+   'a top-up before the boss, without the Gambler')
 
 
 class Shopper(Bot):
@@ -1682,7 +1684,7 @@ class Shopper(Bot):
             return dict(getattr(self, 'bag', {}), n=[{'id': 7620, 'n': mp}, {'id': 7618, 'n': hp}])
         return await super().helper(command, kind, wait)
 
-    async def shop_here(self, name, order):
+    async def shop_here(self, name, order, names=None):
         self.order = name, order
         return {'window': True, 'bought': sum(order)}
 
@@ -1809,7 +1811,7 @@ eq((ig.cmds.count('info') >= 1, ig.bot.helper['info']['potions']['mana'], rec.ge
 
 class DryGrind(DrinkGrind):
     """the apothecary sells nothing (no gold): the bag stays at 38 mana potions"""
-    async def shop_here(self, name, order):
+    async def shop_here(self, name, order, names=None):
         self.trips = getattr(self, 'trips', 0) + 1
         return {'window': True, 'bought': 0}
 
@@ -1854,7 +1856,7 @@ eq(W.supplies_low(hw), True, 'the engine found no health potion: the leg breaks 
 
 class DryHealthGrind(GrindShop):
     """the apothecary sells nothing: the bag stays at 10 health potions"""
-    async def shop_here(self, name, order):
+    async def shop_here(self, name, order, names=None):
         self.trips = getattr(self, 'trips', 0) + 1
         return {'window': True, 'bought': 0}
 
@@ -1869,7 +1871,7 @@ dh.inventory = [(10, 500)]
 rec = {}
 eq((asyncio.run(W.level_gate(dh, dh, W.new_state([], {}), dict(gated2[2]), rec)), dh.trips), ('grind health potions out', 1),
    'no health potions to buy: the gate ends, not in the pack')
-pr = SimpleNamespace(tally={'potion:health': 7}, helper={'info': {'potions': {'health': 266}}})
+pr = SimpleNamespace(tally={'potion:health': 7}, helper={'info': {'potions': {'health': 266}}}, level=60)   # 60: the strong tier counts too
 eq(W.health_potions_left(pr), None, 'no bag read: unknown')
 pr.helper_answers = [{'n': [{'id': 7618, 'n': 30}, {'id': 7620, 'n': 0}]}]
 
@@ -2066,7 +2068,8 @@ next_act = _copy.deepcopy(sample)
 next_act['campaign']['acts'].append({'id': 'b', 'zones': ['one', 'two', 'three']})
 next_act['campaign']['cities'][0]['serves'].append('b')
 planned = W.story_plan(next_act)[0]['targets']
-eq([(t['act_index'], t['step']) for t in planned if 'shop' in t], [(0, 3), (1, 2)], 'return to town before next hunt')
+eq([(t['act_index'], t['step']) for t in planned if 'shop' in t and 'enough' not in t['shop']], [(0, 3), (1, 2)], 'return to town before next hunt')
+eq([(t['act_index'], t['step']) for t in planned if 'enough' in t.get('shop', {})], [(0, 5), (1, 5)], 'and a top-up before each boss')
 eq(len(planned), 10, 'the supply stop is not another quest objective')
 eq(planned[6]['shop']['buyer']['n'], 'Loot Buyer', 'local buyer on the way back')
 next_act['campaign']['cities'][0]['serves'].remove('b')
@@ -2079,7 +2082,7 @@ eq((local_shop['n'], 'buyer' in local_shop), ('Local', False), 'only use vendors
 
 
 class Seller(Shopper):
-    async def shop_here(self, name, order):
+    async def shop_here(self, name, order, names=None):
         self.visits.append((name, order))
         if name == 'Loot Buyer':
             self.bag['slots'] = self.released
@@ -2087,7 +2090,7 @@ class Seller(Shopper):
             self.bag['slots'] -= 1
             self.bag['free'] -= 270 * order[1]
             self.bag['bank'] -= 50 * order[1]
-        return await super().shop_here(name, order)
+        return await super().shop_here(name, order, names)
 
 
 for start_slots, released in [(0, 1), (0, 0), (1, 0)]:
@@ -2143,7 +2146,7 @@ for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (
 shopper = Shopper(Map(), 'Buyer')
 shopper.inventory = [(100, 300)]
 asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))
-eq(shopper.cmds, ['count 7618 7588 7591 8473 26031 7620'], 'no shopping trip when fully stocked')
+eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
 
 
 # Observed mixed purchase in 49588847965. Never repeat health,
@@ -2178,7 +2181,7 @@ for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
     eq(report['after'], (100, arrivals[-1] if arrivals else left), 'keep actual count on partial delivery')
 
 
-eq([t['shop']['mana_target'] for t in planned if 'shop' in t], [300, 500], 'extra stock only on the Act I trip')
+eq([t['shop']['mana_target'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [300, 500], 'extra stock only on the Act I trip')
 for slots, bank, delivered in [(3, 14750, [300, 400, 500]), (3, 14749, [300, 400]),
                                 (1, 29593, [300]), (3, 29593, [300, 355])]:
     shopper = Seller(Map(), 'Fortress')
@@ -2574,6 +2577,180 @@ try:
     eq((_said.count('!tester town'), _kb.last_resort), (2, None), 'an Everfull flask (client id 38645): no potions flee')
 finally:
     _T.TE.step_pause = _saved_pause
+
+
+# ---- Mystic Acts II-VI: the gates, the potion tiers, the boss stops
+# 1. the gate's budget grows with the levels to gain (41 -> 55 before the Fortaleza)
+eq(W.grind_budget(9, 12), W.GRIND_MAX, 'a short gate keeps GRIND_MAX')
+eq(W.grind_budget(41, 55), 14 * W.GRIND_PER_LEVEL, '41 -> 55: GRIND_PER_LEVEL a level')
+eq(W.grind_budget(100, 300), W.GRIND_CAP, 'never above GRIND_CAP')
+slow = Grinder(Map(), 'Slow', at=(1004, 1004, 7))
+slow.level, slow.every = 41, 150.0
+rec = {}
+eq(asyncio.run(W.level_gate(slow, slow, W.new_state([], {}), dict(gated[2], level=55), rec)), 'foot', '41 -> 55 at 150 s a level: no timeout')
+ok(slow.clock > W.GRIND_MAX and rec['budget'] == round(W.grind_budget(41, 55)), 'it hunted past the old 1800 s')
+
+# 1 + 4. acts: the next act's first gate hunts the boss zone before it; an act on another floor hunts its own first zone
+acts = {'spawn': '/no-such-spawns', 'campaign': {
+    'cities': [{'temple': [1000, 1000, 7], 'serves': ['p', 'a1', 'a2'], 'npcs': [
+        {'kind': 'quest', 'at': [1003, 1000, 7], 'npc': 'Guide'}, {'kind': 'apothecary', 'at': [1006, 1000, 7], 'npc': 'Veyra'},
+        {'kind': 'gambler', 'at': [1009, 1000, 7], 'npc': 'Mordecai Ashwager'}]},
+        {'temple': [3000, 3000, 5], 'serves': ['a3'], 'npcs': [
+            {'kind': 'quest', 'at': [3003, 3000, 5], 'npc': 'Seer'}, {'kind': 'apothecary', 'at': [3006, 3000, 5], 'npc': 'Veyra'}]}],
+    'acts': [{'id': 'p', 'zones': ['p1', 'p2']}, {'id': 'a1', 'zones': ['v', 'f']}, {'id': 'a2', 'zones': ['s', 'c']},
+             {'id': 'a3', 'zones': ['e', 'j']}],
+    'zones': [dict(id='p1', name='P1', level=[1, 5], start=[1100, 1000, 7], box=[1100, 1000, 1120, 1020]),
+              dict(id='p2', name='P2', level=[10, 15], start=[1200, 1000, 7], box=[1200, 1000, 1220, 1020],
+                   boss={'name': 'Ghoul', 'at': [1219, 1019, 7]}),
+              dict(id='v', name='Vilas', level=[35, 55], start=[1300, 1000, 7], box=[1300, 1000, 1320, 1020]),
+              dict(id='f', name='Fortaleza', level=[55, 80], start=[1400, 1000, 7], box=[1400, 1000, 1440, 1020],
+                   boss={'name': 'Grael', 'at': {'x': 1439, 'y': 1019, 'z': 7}}),
+              dict(id='s', name='Suburbios', level=[80, 110], start=[1500, 1000, 7], box=[1500, 1000, 1520, 1020]),
+              dict(id='c', name='Catedral', level=[140, 180], start=[1600, 1000, 7], box=[1600, 1000, 1620, 1020],
+                   boss={'name': 'Velkara', 'at': [1619, 1019, 7]}),
+              dict(id='e', name='Escadaria', level=[180, 195], start=[3100, 3000, 5], box=[3100, 3000, 3120, 3020]),
+              dict(id='j', name='Jardins', level=[195, 220], start=[3200, 3000, 5], box=[3200, 3000, 3220, 3020],
+                   boss={'name': 'Ithrael', 'at': [3219, 3019, 5]})]}}
+W.spawn_monsters = lambda path: {(x, 1005, 7) for x in (1105, 1205, 1305, 1405, 1505, 1605)} | {(1426, 1018, 7), (3105, 3005, 5), (3205, 3005, 5)}
+try:
+    marks = {t['key']: t for t in W.story_plan(acts)[0]['targets']}
+finally:
+    W.spawn_monsters = W_spawns
+eq(marks['act:a1:boss']['level'], 67, 'Grael is fought from 67 (the middle of 55-80)')
+eq(marks['act:a1:boss']['grind'], [(1405, 1005, 7)], "the boss gate hunts the Fortaleza's spawns, none beside Grael")
+eq((marks['act:a2:kill:s']['level'], marks['act:a2:kill:s']['grind']), (80, [(1405, 1005, 7)]),
+   "Act II's first gate hunts the Fortaleza (55-80), not the Vilas (35-55)")
+eq((marks['act:a3:kill:e']['level'], marks['act:a3:kill:e']['grind']), (180, [(3105, 3005, 5)]),
+   'an act begun on another floor hunts its own first zone: the gate is not skipped')
+g3 = Grinder(Map(), 'Sky', at=(3003, 3000, 5))
+g3.level, g3.every = 170, 10.0
+rec = {}
+eq((asyncio.run(W.level_gate(g3, g3, W.new_state([], {}), dict(marks['act:a3:kill:e'], restock=None), rec)), rec.get('skipped'), g3.level),
+   ('foot', None, 180), 'the sky gate hunts on to 180 (no "another floor" skip)')
+eq([W.mana_target(i) for i in range(7)], [300, 500, 600, 700, 800, 800, 800], 'mana potions bought: more an act from Act II on')
+eq([marks[k]['shop']['mana_target'] for k in ('act:a1:kill:v', 'act:a2:kill:s', 'act:a3:kill:e')], [500, 600, 700],
+   'each act departure buys its act mana_target')
+
+# 3. the boss stop: tops up under BOSS_SUPPLIES, never the Gambler
+boss_shop = marks['act:a1:boss']['shop']
+eq((boss_shop['enough'], 'gambler' in boss_shop, boss_shop['mana_target']), (W.BOSS_SUPPLIES, False, 500), 'the boss stop of Act I')
+full = Shopper(Map(), 'Full')
+full.inventory = [(60, 200)]
+eq((asyncio.run(W.camp_supplies(full, full, W.new_state([], {}), boss_shop, {})), getattr(full, 'order', None)), ('foot', None),
+   'a bag over BOSS_SUPPLIES: no walk to the apothecary before the boss')
+low = Shopper(Map(), 'Low')
+low.inventory = [(60, 90), (60, 90), (100, 190)] + [(100, 190 + 100 * k) for k in range(1, 5)]
+rec = {}
+eq(asyncio.run(W.camp_supplies(low, low, W.new_state([], {}), boss_shop, rec)), 'foot', 'under BOSS_SUPPLIES: the stop')
+eq(low.order[0], 'Veyra', 'bought at the act apothecary before the boss')
+
+# 2. the potion tiers: Veyra's rows, the strongest the level drinks
+here = os.path.dirname(os.path.abspath(__file__))
+cfg = open(os.path.join(here, '..', 'data', 'scripts', 'chaos', 'apothecary_config.lua'), encoding='utf-8').read()
+xml = open(os.path.join(here, '..', 'data', 'npc', 'Veyra the Apothecary.xml'), encoding='utf-8').read()
+import re as _re
+lua_rows = {int(i): (n, int(p), int(lv)) for i, n, p, lv in
+            _re.findall(r'\{id = (\d+), name = "([^"]+)", price = (\d+), level = (\d+)\}', cfg)}
+for line, rows in W.POTION_TIERS.items():
+    for lv, pid, name, price, _w in rows:
+        eq(lua_rows.get(pid), (name, price, lv), '%s tier %d is apothecary_config.lua' % (line, pid))
+        ok('%s,%d,%d;' % (name, pid, price) in xml, '%s is in her XML shop at %d' % (name, price))
+eq([W.potion_tier('mana', lv)[1] for lv in (None, 49, 50, 80, 130, 400)], [7620, 7620, 7589, 7590, 26029, 26029], 'mana tier by level')
+eq([W.potion_tier('health', lv)[1] for lv in (10, 55, 90, 150, 200)], [7618, 7588, 7591, 8473, 26031], 'health tier by level')
+eq(W.potion_ids(9), {'health': [7618], 'mana': [7620]}, 'a low bot counts the plain potions only')
+ids = W.potion_ids(250)
+ok(len(ids['health']) + len(ids['mana']) <= 8 and ids['health'][-1] == 26031 and ids['mana'][-1] == 26029,
+   "a high bot counts its strongest tiers within the helper's COUNT_MAX")
+shop_rows = [{'name': 'Mana Potion', 'buy': 50}, {'name': 'Strong Mana Potion', 'buy': 80}, {'name': 'strong health potion', 'buy': 100}]
+eq(W.potion_rows_named(shop_rows, ('strong health potion', 'strong mana potion')), (shop_rows[2], shop_rows[1]), 'rows by name')
+
+
+class TierShopper(Shopper):
+    level = 60
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            self.cmds.append(command)
+            hp, mp = self.inventory.pop(0)
+            return dict(getattr(self, 'bag', {}), n=[{'id': 7620, 'n': 5}, {'id': 7589, 'n': mp - 5}, {'id': 7618, 'n': 0},
+                                                    {'id': 7588, 'n': hp}])
+        return await Shopper.helper(self, command, kind, wait)
+
+    async def shop_here(self, name, order, names=None):
+        self.names = names
+        return await Shopper.shop_here(self, name, order, names)
+
+
+ts = TierShopper(Map(), 'Tier')
+ts.inventory = [(92, 105), (90, 100), (100, 200)]
+ts.bag = {'slots': 0, 'free': 0, 'money': 0, 'bank': 0}
+rec = {}
+eq(asyncio.run(W.camp_potions(ts, ts, W.new_state([], {}), dict(boss_shop, enough=None, mana_target=300), rec)), 'foot', 'level 60 shops')
+eq((ts.names, rec['potions']), (('strong health potion', 'strong mana potion'), ['strong health potion', 'strong mana potion']),
+   'a level 60 bot buys the strong potions')
+eq(ts.cmds[0], 'count 7618 7588 7620 7589', 'its count reads both tiers')
+eq((rec['before'], ts.order[1]), ((92, 105), (10, 0)), 'the plain potions left count with the strong ones')
+
+# 6. a dry gate (the trip bought nothing) arms no potion watch: there is no second trip to break a leg off for
+class DryWatch(DryGrind):
+    seen = False
+
+    async def sleep(self, s):
+        self.seen = self.seen or getattr(self, 'grind_watch', None) is not None
+        await super().sleep(s)
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and not self.inventory:
+            self.inventory = [(100, 60)]
+        return await Shopper.helper(self, command, kind, wait)
+
+
+dw = DryWatch(Map(), 'DryWatch', at=(1004, 1004, 7))
+dw.inventory = [(100, 60)]
+rec = {}
+eq(asyncio.run(W.level_gate(dw, dw, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'a dry gate hunts on')
+eq((len(rec['restocks']), dw.seen, rec.get('supply_breaks')), (1, False, None), 'with 60 potions after a dry trip: no watch, no break')
+
+
+# PR 815 review: a health line that stays under GRIND_RESTOCK after a trip that bought nothing is dry too: one trip, no loop
+class DryHealth(DryGrind):
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and not self.inventory:
+            self.inventory = [(10, 150)]
+        return await Shopper.helper(self, command, kind, wait)
+
+
+dh = DryHealth(Map(), 'DryHealth', at=(1004, 1004, 7))
+dh.inventory = [(10, 150)]
+rec = {}
+eq(asyncio.run(W.level_gate(dh, dh, W.new_state([], {}), dict(gated2[2]), rec)), 'grind health potions out',
+   'no health potions to buy, under GRIND_HEALTH_FLOOR: the gate ends (PR #816), not in the pack')
+eq((len(rec['restocks']), dh.trips), (1, 1), 'one trip for the health line, not one each round until the budget ends')
+
+
+# PR 815 review: a kind set to 0 (a stronger tier ran out) while the bag still holds that line: `info` again, dry gate or not, health too
+class TierLeft(DryHealth):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.helper_d = {'info': {'potions': {'health': 0, 'mana': 7620}}}
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'info':
+            self.cmds.append(command)
+            self.helper_d['info']['potions'].update(health=7618, mana=7620)
+            return {}
+        if kind == 'count' and not self.inventory:
+            self.inventory = [(60, 150)]
+        return await Shopper.helper(self, command, kind, wait)
+
+
+tl = TierLeft(Map(), 'TierLeft', at=(1004, 1004, 7))
+tl.inventory = [(60, 150)]
+tl.bot = SimpleNamespace(helper=tl.helper_d, level=tl.level, tally={})
+rec = {}
+asyncio.run(W.level_gate(tl, tl, W.new_state([], {}), dict(gated2[2]), rec))
+eq((tl.cmds.count('info') >= 1, tl.helper_d['info']['potions']), (True, {'health': 7618, 'mana': 7620}),
+   'the weaker health tier left in the bag is named again (the mana one was never zero)')
 
 if FAILS:
     print('\n'.join(FAILS))

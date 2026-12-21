@@ -12052,6 +12052,13 @@ every tile a creature stands on, cut into regions (8 ways, per floor), and every
 check_dead_holes.py (stairs, ramps, holes, pitfalls, trapdoors stepped on; ladders, grates used; rope spots) plus the teleports with a
 destination. Closed doors are walkable at a cost. The result is cached in the state folder, keyed by the size and time of the map and
 the item files (the first read of a large map takes about a minute; the bots walk as before meanwhile).
+- A floor is a list of blocks, cut wherever more than 16 tiles of nothing lie between its tiles (`split_blocks`). One dense box per
+  floor over the base world (the content areas at x 14340-18972, the world at 31500-33800) took 9.3 GB: beside tfs on a 16 GB CI
+  runner the kernel killed the whole run (live run 50864702823, `new_spells` on `world=base`). Cache version 2.
+- The read runs in a child process capped at half the free memory (`tester_nav.py build --mem-mb`, RLIMIT_DATA, never above a hard limit
+  already set; on Linux the child ends with its parent). A current cache is read first, with no child. Past the cap the
+  child stops with a MemoryError, the log says "bot map (O1053): off (the map build stopped under its N MB cap ...)" and the bots
+  walk as before.
 - A walk to a tile on another floor or in another region goes by the plan (Dijkstra over the ways; the legs inside a region are the
   helper's engine path). A way that did not move the bot is left out for 10 minutes and the plan is made again. Valves: 30 s a waypoint,
   5 minutes a route, 15 minutes a trip; then the helper's own floor change pick takes over, as before.
@@ -12625,6 +12632,28 @@ The server logged zero deaths. The walk counted three when the run stopped durin
 the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
 targets not reached. An interrupted repeat leaves the previous verdict intact.
 
+### The story bot in Acts II to VI
+
+The story walk is a tester. Nothing here moves a campaign floor: each zone still opens at its band floor.
+- The level gate may hunt longer: `GRIND_PER_LEVEL` (240 s) a level to gain, at least `GRIND_MAX`, at most `GRIND_CAP` (2 h).
+  Before, 41 to 55 before the Fortaleza did not fit in 30 min.
+- A boss zone's own spawns count as a cleared hunt. Spawns within `BOSS_CLEAR` (16) tiles of the boss are left out.
+  The first gate of Acts II, IV and VI now hunts the boss zone before it (Fortaleza 55-80 for 80), not a zone 25-45 levels lower.
+- An act begun on another floor (Escadaria Partida in the sky, A Ferida in hell) has no cleared hunt on its floor.
+  Its first gate hunts that zone's own spawns. Before, the gate was skipped as "another floor".
+- A boss waits for the middle of its zone's band (`BOSS_SHARE`: Grael 67, Velkara 160, Caelith 397).
+  The gate hunts the boss zone's spawns, and the act's apothecary refills the bag first when it holds under `BOSS_SUPPLIES`
+  (50 health, 150 mana potions). This stop never visits the Gambler.
+- The bot buys the strongest stock potion its level drinks (`POTION_TIERS`): strong from 50, great from 80, ultimate from 130,
+  supreme health from 200. The ids and prices are Veyra's (`apothecary_config.lua`, her XML); the test holds them equal.
+  `count` reads every tier the level drinks. Helper v78 `info` names the strongest stock potion carried (`H.STOCK_POTIONS`).
+- The departure of each act buys mana potions up to `mana_target`: 500 in Act I, 600 in Act II, 700 in Act III, then 800.
+  The bag's free capacity and the gold stop it first.
+- In a boss fight a held bot targets the boss's adds and totems first (`tester_fight.BOSS_ADDS`, read from
+  `boss_mechanics_config.lua`): Tithe Coffer, Pyre Censer, War Banner, Hellforge Anvil, Faceless Idol.
+- A gate whose restock bought nothing (`dry`) arms no potion watch: there is no second trip to break a leg off for.
+Tests: `tester_worldwalk_test.py`, `tester_fight_test.py`, `tests/tester_helper_test.lua`.
+
 ### The story bot buys gear at the Gambler (O1050)
 
 Live run 49931214440: a level 43 Mystic still in its level 8 gear lost 35 % of its mana to one charger hit.
@@ -12694,7 +12723,7 @@ Its mana potions ran out, it drank 104 health potions in 4 minutes and died 2 s 
 For the last 2.5 minutes every tile beside it was taken: 17 failed retreats at 40214,41631, none counted stuck.
 The report also said "0 walking retreat(s)" against 22 retreats in the activity log.
 - The level gate leg watches the health potions too (`grind_health_watch`, floor `GRIND_HEALTH_FLOOR` = 25). Under it the leg breaks off for the apothecary. The bag read under 35 (`GRIND_RESTOCK`) walks there. A trip that leaves the bag under the floor ends the gate (`grind health potions out`).
-- A bag read sums every health potion tier (`HEALTH_POTIONS`). A 0 potion id (O823, one stack ran out) is no 0 left, and an Everfull flask leaves the count unknown. `info` gives client ids (the stock health potion is 266), so the flask is known by its client id from `potions_config.lua` (`EVERFULL_CLIENT_IDS`), never by the server ids of the count.
+- A bag read sums every health potion tier the level drinks (`POTION_TIERS`, #815). A 0 potion id (O823, one stack ran out) is no 0 left, and an Everfull flask leaves the count unknown. `info` gives client ids (the stock health potion is 266), so the flask is known by its client id from `potions_config.lua` (`EVERFULL_CLIENT_IDS`), never by the server ids of the count.
 - Three failed retreats in a row within a tile, each within 30 s, are a stuck spot (`TC.foot_boxed`): step event `stuck boxed in`, the state's `boxed`, a blocked spot of the movement line.
 - The foot campaign keeps its rule of no test flee, with two counted exceptions (`TC.foot_last_flee`, flee log): boxed in, or 10 health potions or fewer left in a fight. The count is the last bag read (`potion_stock`) less the potions drunk since (`health_potions_left`). The flee sets `last_resort` once a target: every walk, wait and gate loop ends at once (`fled_since`, `walk_halt`), the row reads `last-resort flee (boxed)` or `(potions)`, and no second flee follows from the temple.
 - Every walking retreat goes into the state's `retreats` (`fold_walk` after each story target). The movement line counts them and the boxed-in spots.

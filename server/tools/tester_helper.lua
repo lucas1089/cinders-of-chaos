@@ -143,6 +143,8 @@
 --   * v77 (O1053): "!tester foes": the monsters in view (name, id, health percent, distance, resistances of the monster type, whether it
 --     targets the tester) and the tester's own conditions (poison, fire, ...): what a player sees and knows from the bestiary; `tile` names
 --     the item a person clicks there (`use`: client id, stack: a door, a crate). Nothing moves
+--   * v78: `info` names the strongest stock potion the tester carries and its level drinks (H.STOCK_POTIONS: strong, great, ultimate,
+--     supreme), not only the plain health and mana potion: the story walk buys Veyra's tier of its level (tester_worldwalk.py POTION_TIERS)
 --   * v75 (O992): "!tester boss back": a tester that fled its copy's fight to the temple goes back to a free tile by its own copy, the arena
 --     made quiet first (ChaosTestersBoss.testerBack, TEST ONLY, logged; live run 48955050691: the walk from the temple never reached the copy)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
@@ -182,7 +184,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 77
+HELPER_VERSION = 78
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -246,7 +248,7 @@ local function info(player)
 		return ok and tonumber(n) or 0
 	end
 	local ever = ChaosPotionsConfig and ChaosPotionsConfig.everfull or {}
-	for line, stock in pairs({health = 7618, mana = 7620}) do
+	for line, stock in pairs(H.STOCK_POTIONS) do
 		local id = H.pickPotion(line, ever, count, player:getLevel(), stock)
 		local it = id and ItemType(id)
 		data.potions[line] = it and it:getClientId() or 0

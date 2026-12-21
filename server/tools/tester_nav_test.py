@@ -171,6 +171,67 @@ def main():
     check(n2 and N.plan(n2, W, E) is not None and n2.is_door((15, 5, 7)), 'the cached map plans and knows doors')
     check(N.NavMap.load(cpath, [['m', 1, 3]]) is None, 'a cache of another map time is not used')
 
+    # blocks, not one dense box (live run 50864702823: one box over the base world's floors took 9.3 GB)
+    far = {(x, y, 7): [GRASS] for x in range(0, 5) for y in range(0, 5)}
+    far.update({(x, y, 7): [GRASS] for x in range(20000, 20005) for y in range(30000, 30005)})
+    far[(20005, 30005, 7)] = [GRASS, WALL]
+    far[(4, 4, 7)] = [GRASS, TP]
+    fnav = N.NavMap.build(KINDS, CD.World(far), list(far), teleports=[((4, 4, 7), TP, (20001, 30001, 7))])
+    cells = sum(f.w * f.h for fs in fnav.floors.values() for f in fs)
+    check(len(fnav.floors[7]) == 2 and cells <= 50, 'two far rooms are two small blocks: %d cells' % cells)
+    check(fnav.walkable((2, 2, 7)) and fnav.walkable((20004, 30004, 7)) and not fnav.walkable((10000, 15000, 7)), 'both rooms walkable, the void not')
+    check(fnav.comp((2, 2, 7)) != fnav.comp((20002, 30002, 7)) and fnav.comps == 2, 'each block its own region')
+    fpath = os.path.join(d, 'far.gz')
+    fnav.save(fpath, [['far']])
+    f2 = N.NavMap.load(fpath, [['far']])
+    check(f2 is not None and f2.comp((20002, 30002, 7)) == fnav.comp((20002, 30002, 7)) and len(f2.floors[7]) == 2, 'blocks survive the cache')
+    flegs = N.plan(fnav, (1, 1, 7), (20003, 30003, 7))
+    check(flegs is not None and [x.kind for k, x in flegs if k == 'portal'] == ['teleport'], 'a plan between far blocks: %s' % flegs)
+    check(N.split_blocks([]) == [], 'no points, no block')
+    import gzip, json
+    v1 = os.path.join(d, 'v1.gz')
+    with gzip.open(v1, 'wb') as out:
+        head = json.dumps({'v': 1, 'key': [['far']], 'comps': 2, 'portals': [], 'floors': {'7': [0, 0, 5, 5, []]}}).encode()
+        out.write(b'%d\n' % len(head) + head + bytes(100))
+    check(N.NavMap.load(v1, [['far']]) is None, 'a cache of version 1 is not used')
+    check(N.split_blocks([(0, 0, 7), (16, 0, 7), (40, 0, 7), (40, 20, 7)]) and
+          sorted(len(g) for g in N.split_blocks([(0, 0, 7), (16, 0, 7), (40, 0, 7), (40, 20, 7)])) == [1, 1, 2], 'a band over 16 empty tiles cuts a block')
+
+    # the capped build (live run 50864702823: the base world's build OOM-killed the run on a 16 GB runner)
+    mi = os.path.join(d, 'meminfo')
+    with open(mi, 'w') as f:
+        f.write('MemTotal:       16384000 kB\nMemAvailable:    8192000 kB\n')
+    check(N.mem_available_mb(mi) == 8000 and N.mem_available_mb(os.path.join(d, 'none')) is None, 'MemAvailable read in MB')
+    check(N.nav_cap_mb(8000) == 4000 and N.nav_cap_mb(100) == N.NAV_MEM_MIN_MB and N.nav_cap_mb(None) is None, 'the cap: half the free memory')
+    keep = N.mem_available_mb
+    N.mem_available_mb = lambda path='': 2048
+    hit_map, hit_cache = os.path.join(d, 'hit.otbm'), os.path.join(d, 'hit.nav.gz')
+    fnav.save(hit_cache, N.map_key(hit_map, os.path.join(d, 'items.otb'), os.path.join(d, 'items.xml')))
+    try:
+        hit = N.build_capped(hit_map, d, hit_cache)   # no map file: a child would fail, the current cache is read first
+        check(hit is not None and hit.comps == fnav.comps, 'a current cache is read with no child')
+    except RuntimeError as e:
+        check(False, 'build_capped spawned a child for a current cache: %s' % e)
+    try:
+        N.build_capped(os.path.join(d, 'no.otbm'), d, os.path.join(d, 'no.nav.gz'))
+        check(False, 'a child that built no map raises')
+    except RuntimeError as e:
+        check('MB cap' in str(e), 'the capped build names its cap: %s' % e)
+    finally:
+        N.mem_available_mb = keep
+    try:
+        import resource  # noqa: F401
+        import subprocess
+        p = subprocess.run([sys.executable, '-I', '-c', 'import sys; sys.path.insert(0, %r); import tester_nav as N; N.set_mem_cap(512); '
+                            'bytearray(1 << 31)' % HERE], capture_output=True, text=True)
+        check(p.returncode != 0 and 'MemoryError' in p.stderr, 'past the cap an allocation is a MemoryError: %s' % p.stderr[-200:])
+        p = subprocess.run([sys.executable, '-I', '-c', 'import sys, resource; sys.path.insert(0, %r); import tester_nav as N; '
+                            'resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, 1 << 30)); N.set_mem_cap(4096); '
+                            'print(resource.getrlimit(resource.RLIMIT_DATA))' % HERE], capture_output=True, text=True)
+        check(p.returncode == 0 and str(1 << 30) in p.stdout, 'the cap never goes above a hard limit already set: %s %s' % (p.stdout, p.stderr[-200:]))
+    except ImportError:
+        pass   # no resource module here (Windows): build_capped reads the map in the process
+
     # the gate
     cases = [('west_east', W, E, 'reach', 60.0), ('pocket_back', pk, W, 'reach', None),
              ('wall', W, (10, 4, 7), 'none', None)]
