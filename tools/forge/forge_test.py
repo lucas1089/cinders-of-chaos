@@ -1211,5 +1211,54 @@ class ForgePolishTests(unittest.TestCase):
                 self.assertNotIn(fname, raw_prof)
 
 
+class StudyCliModulesTests(unittest.TestCase):
+    def test_five_cli_study_modules_and_privacy(self) -> None:
+        import subprocess
+        from core import art_study, audio_study, balance_study, fx_study, text_study
+
+        self.assertGreater(art_study.wcag_contrast("#ece4d8", "#161310"), 10.0)
+        self.assertGreater(len(fx_study.analyze(REPO_DIR)["sources"]), 0)
+        self.assertGreater(len(audio_study.analyze(REPO_DIR)["sources"]), 0)
+        bal = balance_study.analyze(
+            REPO_DIR,
+            monsters=[{"id": "xml:a.xml", "name": "A", "source": "xml", "health": 100, "experience": 50}],
+            npc_items=[{"id": "n1", "name": "Merchant", "gold_loops": 2}],
+            vocations_list=[
+                {"name": "V1", "base_dmg_500": 100.0},
+                {"name": "V2", "base_dmg_500": 200.0},
+                {"name": "V3", "base_dmg_500": 100.0},
+            ],
+        )
+        self.assertTrue(any("Loop de ouro" in a["title"] for a in bal["anomalies"]))
+        self.assertTrue(any("Dispersão DPS" in a["title"] for a in bal["anomalies"]))
+        tx = text_study.analyze(REPO_DIR)
+        self.assertEqual(len(tx["sources"]), 2)
+
+        with tempfile.TemporaryDirectory(prefix="forge_cli_study_") as td:
+            sdir = Path(td) / "private_study_assets"
+            sdir.mkdir()
+            (sdir / "private_sample.png").write_bytes(oe.encode_png_rgba(4, 4, bytes((200, 150, 80, 255)) * 16))
+            for mod_name, expected_domain in (
+                ("art_study.py", "art_ui"),
+                ("fx_study.py", "fx"),
+                ("audio_study.py", "audio"),
+                ("balance_study.py", "balance"),
+                ("text_study.py", "texts"),
+            ):
+                script = FORGE_DIR / "core" / mod_name
+                proc = subprocess.run(
+                    [sys.executable, "-I", str(script), "--repo", str(REPO_DIR), "--study-dir", str(sdir), "--json"],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=True,
+                )
+                data = json.loads(proc.stdout)
+                self.assertEqual(data["domain"], expected_domain)
+                self.assertEqual(data["privacy"], "aggregated-stats-only-no-external-names")
+                self.assertNotIn("private_study_assets", proc.stdout)
+                self.assertNotIn("private_sample.png", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

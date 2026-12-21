@@ -70,6 +70,20 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
 - Nenhum arquivo comprado, doado ou de `study_dirs` sai da máquina; perfis salvos em `tools/forge/data/*_profile.json` guardam apenas estatísticas agregadas (sem caminhos ou nomes externos).
 - A Forge não fala com o VPS nem faz deploy automático; operações de produção continuam no app de admin.
 
+## Módulos CLI da Central de Estudo (§10.2)
+
+Cada módulo roda sozinho em modo somente leitura e imprime estatísticas agregadas (sem nomes ou caminhos externos):
+
+```bash
+python3 -I tools/forge/core/art_study.py --repo . --json
+python3 -I tools/forge/core/fx_study.py --repo . --json
+python3 -I tools/forge/core/audio_study.py --repo . --json
+python3 -I tools/forge/core/balance_study.py --repo . --json
+python3 -I tools/forge/core/text_study.py --repo . --json
+```
+
+`art_study.py` e `audio_study.py` aceitam `--study-dir PASTA` (opcional, somente leitura; usa Pillow e `ffprobe` se instalados). `balance_study.py` aceita `--model-json ARQUIVO`.
+
 ## Testes
 
 ```bash
