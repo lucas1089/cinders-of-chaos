@@ -541,6 +541,7 @@ async def level_gate(io, ex, state, t, record):
     started = io.now()
     record.update({'from': level, 'need': need})
     todo = []
+    dry = False   # a trip that left the mana potions under GRIND_RESTOCK (no gold, no room): no second trip in this gate
     while io.alive() and io.now() - started < GRIND_MAX:
         if getattr(bot, 'level', 0) >= need:
             break
@@ -551,13 +552,15 @@ async def level_gate(io, ex, state, t, record):
         held = None
         if t.get('restock'):
             held = await potion_stock(io, {}, 'grind')
-            if held and (held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1] or gear_due(t['restock'], state, bot)):
+            if held and not dry and (held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1] or gear_due(t['restock'], state, bot)):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.setdefault('restocks', []).append(trip)
                 how = await camp_supplies(io, ex, state, t['restock'], trip)
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how
+                after = trip.get('after') or trip.get('before')
+                dry = not after or after[1] < GRIND_RESTOCK[1]
                 todo = []
                 continue
         todo = todo or [p for p in spots if p[2] == here[2]]

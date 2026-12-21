@@ -1827,8 +1827,8 @@ class ExploreIO(JourneyIO):
             if not self.under_attack():
                 self.skirmish_waited = False
                 return
-            if await self.retreat_if_due():
-                return
+            if await self.retreat_if_due() or self.walk_halt():
+                return   # supplies low: the walk stops at its next step (walk_halt), no wait in the pack
 
     def _sync_trail_z(self, pos):
         if pos is None:
@@ -1930,8 +1930,14 @@ class ExploreIO(JourneyIO):
         if not sidestepped:
             del trail[len(trail) - (gone - again):]
         elif again < gone:
-            trail.clear()
+            # out on a sidestep and not back: the next retreat goes on the same way (the pack behind it), not disarmed
+            trail[:] = [(-dx, -dy) for dx, dy in reversed(taken[:gone - again])]
         return True
+
+    def walk_halt(self):
+        """True when a walk on foot stops before its next step: a level gate leg whose mana potions ran low (TWW.supplies_low); the
+        retreat's own steps go on. tester_explore.walk_watch asks it before each leg"""
+        return not getattr(self, 'retreating', False) and TWW.supplies_low(self)
 
     async def walk(self, steps, allow_jump=False):
         """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
@@ -1949,6 +1955,8 @@ class ExploreIO(JourneyIO):
                 break
             if story and await self.retreat_if_due():
                 # O1047: the bot stepped back and walked in again; plan on from the tile it stands on
+                return done, None
+            if story and self.walk_halt():
                 return done, None
             if origin is not None:
                 # Monsters can move onto a path between the plan and the

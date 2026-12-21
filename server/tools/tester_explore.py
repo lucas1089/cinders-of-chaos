@@ -535,9 +535,12 @@ async def walk_watch(io, ex, world, t, near=1):
     last, stalled = None, 0
     visited = set()
     legs, floors, misses, taken = 0, 0, 0, None
+    halt = getattr(io, 'walk_halt', None)
     while legs < LEG_ROUNDS:
         if not io.alive():
             return 'gone'
+        if callable(halt) and halt():
+            return 'fled'   # testers.py walk_halt: a level gate leg out of potions; the caller's flee rule takes it
         r = await io.helper(command, 'path', ANSWER)
         if not isinstance(r, dict):
             return 'no answer'
