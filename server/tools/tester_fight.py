@@ -39,6 +39,23 @@ ROUND_MAX = 50
 CURE_NAME = re.compile(r'purif|cleans|divine ward', re.I)
 CURABLE = {'poison', 'fire', 'energy', 'bleeding', 'freezing', 'dazzled', 'cursed', 'drown'}
 ELEMENT_KEY = re.compile(r'(\w+)Percent="(-?\d+)"')
+BOSS_MECHANICS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'boss_mechanics_config.lua')
+
+
+def boss_adds(path=BOSS_MECHANICS):
+    """the shown names of the adds and totems of every boss profile (boss_mechanics_config.lua: an add's `name`, a channel's
+    `totemName`): they shield, empower, heal or channel, so a person kills them before the boss"""
+    try:
+        text = open(path, encoding='utf-8').read()
+    except OSError:
+        return frozenset()
+    names = set(re.findall(r'totemName\s*=\s*"([^"]+)"', text))
+    names.update(re.findall(r'\btype\s*=\s*WARD,\s*name\s*=\s*"([^"]+)"', text))
+    return frozenset(names)
+
+
+BOSS_ADDS = boss_adds()
+ADD_FAR = 5              # tiles: a boss add held farther than this gives way to a nearer one
 
 NEIGH8 = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
 
@@ -168,11 +185,20 @@ class Targeting:
     def __init__(self):
         self.cur, self.since = None, None
 
-    def pick(self, foes, now):
+    def pick(self, foes, now, first=()):
+        """`first`: names that come before every other foe (a boss's adds and totems), the nearest of them, held while it lives"""
         if not foes:
             self.cur = None
             return None
         cur = next((f for f in foes if f.get('id') == self.cur), None)
+        prio = [f for f in foes if f.get('name') in first]
+        if prio:
+            best = min(prio, key=lambda f: (f.get('dist', 8), f.get('id', 0)))
+            # held while it lives, unless it is far (ADD_FAR) and another add is nearer: a person breaks the one beside him
+            if cur in prio and (cur.get('dist', 8) <= ADD_FAR or best.get('dist', 8) >= cur.get('dist', 8)):
+                return cur
+            self.cur, self.since = best.get('id'), now
+            return best
         best = max(foes, key=lambda f: (foe_score(f), -f.get('id', 0)))
         if cur is None:
             self.cur, self.since = best.get('id'), now

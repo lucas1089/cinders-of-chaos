@@ -1731,9 +1731,10 @@ class JourneyIO(CheckIO):
         bot.results.keep('journey_depot')
         return True
 
-    async def shop_here(self, name, order=None):
+    async def shop_here(self, name, order=None, names=None):
         """the trade window of the NPC the bot stands at: hi, trade, sell what the window lists as bought (the Loot Buyer), buy potions
-        (the Apothecary), bye. -> {'sold': kinds sold, 'bought': potions requested, 'window': the window opened}"""
+        (the Apothecary; `names`: the health and mana potion rows by name, else the stock ones), bye.
+        -> {'sold': kinds sold, 'bought': potions requested, 'window': the window opened}"""
         bot = self.bot
         if not self.alive():
             return None
@@ -1755,7 +1756,7 @@ class JourneyIO(CheckIO):
                 await self.sleep(0.7)
             # The two cheapest potions are both health potions. Use the regular
             # health and mana rows, whose client ids may differ from server ids.
-            hp, mp = TX.potion_rows(bot.shop)
+            hp, mp = TX.potion_rows(bot.shop) if names is None else TWW.potion_rows_named(bot.shop, names)
             amounts = order if order is not None else (TJ.POTION_BUY, TJ.POTION_BUY)
             for item, amount in zip((hp, mp), amounts):
                 if not item or not amount:
@@ -3239,8 +3240,11 @@ class TesterBot(LT.Bot):
                         # O823: the engine found no such potion in the bags: drink none of that kind until the next `info` names
                         # one the bot carries (the helper answers the potions it holds since v54)
                         pots = (self.helper.get('info') or {}).get('potions')
-                        if isinstance(pots, dict):
-                            pots[act[0].split()[0]] = 0
+                        line = act[0].split()[0]
+                        if isinstance(pots, dict) and pots.get(line):
+                            pots[line] = 0
+                            # helper v78 names the next stock tier the bag still holds (a stronger stack ran out), else 0 again
+                            self.say('!tester info')
             elif detail == 'not enough room':
                 self.room_fails += 1
                 if now - self.bag_at < 30:
@@ -3786,10 +3790,12 @@ class TesterBot(LT.Bot):
         """the rotation in the order of what each spell does to the foes in view; the bot's own target held (0xA1 when it changes)"""
         foes = [f for f in (view or {}).get('foes') or () if isinstance(f, dict) and f.get('id')]
         if not foes:
+            self.fight_tg.pick([], now)   # an add seen again after a step back is targeted again (0xA1)
             return self.rotation
         was = self.fight_tg.cur
-        target = self.fight_tg.pick(foes, now)
-        if target is not None and target.get('id') != was and self.conn and not self.stay:
+        target = self.fight_tg.pick(foes, now, FT.BOSS_ADDS)
+        # a held bot (the world walk, a check) keeps the helper's aim, except on a boss's add or totem: a person breaks those first
+        if target is not None and target.get('id') != was and self.conn and (not self.stay or target.get('name') in FT.BOSS_ADDS):
             self.conn.send(b'\xA1' + struct.pack('<II', int(target['id']), int(target['id'])))   # a person clicks the monster
             self.tally_count('target:switch')
         return FT.order_spells(self.rotation, FIGHT['data'], foes, target, FIGHT['book'])

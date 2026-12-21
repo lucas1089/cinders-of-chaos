@@ -835,6 +835,16 @@ pb.mark_act('mana potion')
 pb.on_text('Sorry, not possible.')
 eq(rp.d['failures'].get('not possible (after mana potion)'), 1, 'O823: named after the mana potion')
 eq(pb.helper['info']['potions'], {'health': 266, 'mana': 0}, 'O823: no mana potion until the next info names one it carries')
+# PR 815: a stronger tier ran out while a weaker one is in the bag: the bot asks `info` once (helper v78 names the next tier)
+_said, _say = [], pb.say
+pb.say = lambda text, *a, **k: _said.append(text)
+pb.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+pb.mark_act('mana potion')
+pb.on_text('Sorry, not possible.')
+pb.mark_act('mana potion')
+pb.on_text('Sorry, not possible.')
+pb.say = _say
+eq((_said.count('!tester info'), pb.helper['info']['potions']['mana']), (1, 0), 'one info asked when a potion kind runs out, not one a refusal')
 b_ = rp.d['behaviours']['potion']
 eq(b_['tried'], b_['ok'] + b_['failed'] + b_['expected'], 'every try is judged once')
 
