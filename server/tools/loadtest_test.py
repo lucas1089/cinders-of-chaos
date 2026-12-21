@@ -266,6 +266,10 @@ eq(ml <= 60 and 100 <= skill <= 130, True, 'a fighter: weapon skill')
 eq(lt.class_stats('Elementalist', 1000, {})[2] > lt.class_stats('Elementalist', 100, {})[2], True, 'magic level grows')
 eq(lt.class_stats('Elementalist', 300, {}, 2.0)[2], 2 * lt.class_stats('Elementalist', 300, {})[2], '--power: magic level')
 eq(lt.class_stats('Berserker', 300, {}, 1.5)[3], int(lt.class_stats('Berserker', 300, {})[3] * 1.5), '--power: skill')
+hp1, mana1, _, _ = lt.class_stats('Mystic', 1, {'hp': 5, 'mana': 30})
+eq((hp1, mana1), (150, 0), 'level 1 Mystic: non-negative base health and mana')
+hp8, mana8, _, _ = lt.class_stats('Mystic', 8, {'hp': 5, 'mana': 30})
+eq((hp8, mana8), (185, 90), 'level 8 Mystic: starting health and mana')
 eq(lt.parse(['setup', '--power', '1.6']).power, 1.6, '--power')
 
 POI2 = POI.replace('(level 20-30)', '(level 500-900)').replace('Hunting: Rat (level 1-10)', 'Hunting: Rat (level 60-100)') \
