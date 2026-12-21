@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """pt-BR text guard (O1037).
 
-1. Every pt-BR value of the two locale files (client pt_br.lua, server i18n_strings.lua) is free of the English or
-   old words the owner replaced (glossary of 2026-12-16): "level", "gold coins", "Seus magias", "fenda",
-   "Presságio", "missão", "masmorra", "calabouço", "passe de temporada", and the old English menu paths
+1. Every pt-BR value of the two locale files (client pt_br.lua, server i18n_strings.lua) and every post-glossary
+   pt-BR patch note (server/data/patchnotes/*.pt-br.md, excluding historical notes published before 2026-12-16) is
+   free of the English or old words the owner replaced (glossary of 2026-12-16): "level", "gold coins", "Seus magias",
+   "fenda", "Presságio", "missão", "masmorra", "calabouço", "passe de temporada", and the old English menu paths
    ("Economy >", "Adventure >", "Character >", "Hunt >", "Trade >", "System >", "Hero >", "Options >").
 2. Every live key the server scripts send (Chaos.t, ChaosI18n.npcText and the NPC scripts' t(cid, ...) with a
    literal text) has a pt-BR entry ["key"] = somewhere under server/data.
@@ -16,6 +17,24 @@ import re
 import sys
 
 LOCALE_FILES = ('client/overlay/modules/client_chaos_locale/pt_br.lua', 'server/data/scripts/chaos/i18n_strings.lua')
+PATCHNOTE_GLOB = os.path.join('server', 'data', 'patchnotes', '*.pt-br.md')
+# Historical patch notes published before the 2026-12-16 pt-BR glossary (O1037): they keep the pre-glossary
+# terms ("level", "passe de temporada") and English menu paths ("System > Report a Bug", etc.) that were live then.
+LEGACY_PATCHNOTES = frozenset((
+    '2026-10-08.pt-br.md',
+    '2026-10-09.pt-br.md',
+    '2026-10-20.pt-br.md',
+    '2026-10-21.pt-br.md',
+    '2026-10-22.pt-br.md',
+    '2026-10-31.pt-br.md',
+    '2026-11-07.pt-br.md',
+    '2026-11-11.pt-br.md',
+    '2026-11-13.pt-br.md',
+    '2026-11-21.pt-br.md',
+    '2026-11-22.pt-br.md',
+    '2026-11-29.pt-br.md',
+    '2026-12-09.pt-br.md',
+))
 BANNED = (
     (re.compile(r'\blevels?\b'), 'English "level" (nível)'),
     (re.compile(r'\bgold coins?\b'), 'English "gold coins" (moedas de ouro)'),
@@ -30,6 +49,7 @@ BANNED = (
 LIT = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 PAIR = re.compile(r'^\s*\["((?:[^"\\]|\\.)*)"\]\s*=\s*(.*)$')
 KEY = re.compile(r'\["((?:[^"\\\n]|\\.)*)"\]\s*=')
+HTML_COMMENT = re.compile(r'<!--.*?-->', re.S)
 SEND = re.compile(r'(?:Chaos\.t|ChaosI18n\.npcText|(?<![\w.:])t)\(\s*(?:cid|player|p|owner|target|online|self|pl|creature)\s*,'
                   r'\s*"((?:[^"\\\n]|\\.)*)"\s*[,)]')
 
@@ -58,14 +78,23 @@ def pt_values(text):
     return out
 
 
-def term_problems(path, text):
+def _banned_problems(path, pairs):
     probs = []
-    for line, value in pt_values(text):
+    for line, value in pairs:
         for rx, why in BANNED:
             m = rx.search(value)
             if m:
                 probs.append('%s:%d: %s: ...%s...' % (path, line, why, value[max(0, m.start() - 30):m.end() + 30]))
     return probs
+
+
+def term_problems(path, text):
+    return _banned_problems(path, pt_values(text))
+
+
+def patchnote_problems(path, text):
+    cleaned = HTML_COMMENT.sub(lambda m: '\n' * m.group(0).count('\n'), text)
+    return _banned_problems(path, enumerate(cleaned.split('\n'), 1))
 
 
 def known_keys(texts):
@@ -92,6 +121,11 @@ def main(root='.'):
     probs = []
     for f in LOCALE_FILES:
         probs += term_problems(f, open(os.path.join(root, f), encoding='utf-8').read())
+    for f in sorted(glob.glob(os.path.join(root, PATCHNOTE_GLOB))):
+        if os.path.basename(f) in LEGACY_PATCHNOTES:
+            continue
+        rel = os.path.relpath(f, root).replace(os.sep, '/')
+        probs += patchnote_problems(rel, open(f, encoding='utf-8').read())
     data = [(f, open(f, encoding='utf-8', errors='replace').read())
             for f in sorted(glob.glob(os.path.join(root, 'server/data/**/*.lua'), recursive=True))]
     keys = known_keys(t for _, t in data)
