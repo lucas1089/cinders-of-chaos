@@ -23,7 +23,7 @@ map. This module gives the bot that knowledge, from the same files the server re
   gate()      the offline regression gate: a list of (start, goal, expect) cases planned on the map; tester_nav_test.py runs it on
               a synthetic map in CI, `gate MAP --items DIR --cases CSV` on the installed map.
 
-usage: python3 -I server/tools/tester_nav.py build MAP.otbm --items DIR [--cache FILE]
+usage: python3 -I server/tools/tester_nav.py build MAP.otbm --items DIR [--cache FILE] [--mem-mb N]
        python3 -I server/tools/tester_nav.py plan MAP.otbm --items DIR X,Y,Z X,Y,Z
        python3 -I server/tools/tester_nav.py gate MAP.otbm --items DIR --cases CASES.csv
        python3 -I server/tools/tester_nav.py routes ROUTES.csv [MAP.otbm --items DIR]
@@ -328,6 +328,54 @@ def from_otbm(map_path, items_dir, cache=None):
         nav.save(cache, key)
     except OSError:
         pass
+    return nav
+
+
+# The base world (18.2 M tiles) needs about 8 GB of Python objects to build. On a 16 GB CI runner beside tfs that was the kernel's
+# OOM kill of the whole run (live run 50864702823: testers.py and tfs killed after 3 min, the job's report lost). So the run builds the map
+# in a child process held under a share of the free memory: past it the child ends in a MemoryError and the bots walk as before.
+NAV_MEM_SHARE = 0.5     # share of MemAvailable the child build may take
+NAV_MEM_MIN_MB = 512
+
+
+def mem_available_mb(path='/proc/meminfo'):
+    """MemAvailable in MB, None when the system has no /proc/meminfo"""
+    try:
+        with open(path) as f:
+            for line in f:
+                if line.startswith('MemAvailable:'):
+                    return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def nav_cap_mb(avail_mb):
+    """the address space cap of the child build, None when the free memory is not known"""
+    return max(NAV_MEM_MIN_MB, int(avail_mb * NAV_MEM_SHARE)) if avail_mb else None
+
+
+def set_mem_cap(mb):
+    """the process's address space capped at mb MB (RLIMIT_AS): an allocation past it is a MemoryError, not the kernel's OOM kill"""
+    import resource
+    b = int(mb) << 20
+    resource.setrlimit(resource.RLIMIT_AS, (b, b))
+
+
+def build_capped(map_path, items_dir, cache):
+    """from_otbm in a child process capped at nav_cap_mb (tester_nav.py build --mem-mb), the result read from the cache it writes;
+    in this process when the free memory is not known (no /proc/meminfo). RuntimeError when the child built no map"""
+    import subprocess
+    cap = nav_cap_mb(mem_available_mb())
+    if cap is None:
+        return from_otbm(map_path, items_dir, cache)
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')   # no thread buffers inside the cap
+    p = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), 'build', map_path, '--items', items_dir, '--cache', cache,
+                        '--mem-mb', str(cap)], env=env, capture_output=True, text=True)
+    nav = NavMap.load(cache, map_key(map_path, os.path.join(items_dir, 'items.otb'), os.path.join(items_dir, 'items.xml')))
+    if nav is None:
+        lines = (p.stdout + p.stderr).strip().splitlines()
+        raise RuntimeError('the map build stopped under its %d MB cap (exit %d: %s)' % (cap, p.returncode, lines[-1][:80] if lines else ''))
     return nav
 
 
@@ -714,7 +762,7 @@ class NavHub:
             t0 = time.time()
             self.why = 'reading the map'
             try:
-                self.nav = from_otbm(path, items, cache)
+                self.nav = build_capped(path, items, cache)
                 self.why = 'ready'
                 log('bot map (O1053): %d regions, %d ways between floors (%.0f s)' % (self.nav.comps, len(self.nav.portals),
                                                                                  time.time() - t0))
@@ -777,6 +825,9 @@ def main(argv):
             return v
         return None
     items, cache, cases = opt('--items'), opt('--cache'), opt('--cases')
+    mem = opt('--mem-mb')
+    if mem:
+        set_mem_cap(mem)
     if cmd == 'routes':
         routes = load_routes(rest[0])
         nav = from_otbm(rest[1], items) if len(rest) > 1 and items else None

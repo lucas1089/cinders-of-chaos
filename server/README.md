@@ -12052,6 +12052,10 @@ every tile a creature stands on, cut into regions (8 ways, per floor), and every
 check_dead_holes.py (stairs, ramps, holes, pitfalls, trapdoors stepped on; ladders, grates used; rope spots) plus the teleports with a
 destination. Closed doors are walkable at a cost. The result is cached in the state folder, keyed by the size and time of the map and
 the item files (the first read of a large map takes about a minute; the bots walk as before meanwhile).
+- The read runs in a child process capped at half the free memory (`tester_nav.py build --mem-mb`, RLIMIT_AS). The base world
+  (18.2 M tiles) needs about 8 GB of Python objects: on a 16 GB CI runner beside tfs the kernel killed the whole run (live run
+  50864702823, `new_spells` on `world=base`). Past the cap the child stops with a MemoryError, the log says "bot map (O1053): off
+  (the map build stopped under its N MB cap ...)" and the bots walk as before.
 - A walk to a tile on another floor or in another region goes by the plan (Dijkstra over the ways; the legs inside a region are the
   helper's engine path). A way that did not move the bot is left out for 10 minutes and the plan is made again. Valves: 30 s a waypoint,
   5 minutes a route, 15 minutes a trip; then the helper's own floor change pick takes over, as before.

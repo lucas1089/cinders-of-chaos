@@ -171,6 +171,30 @@ def main():
     check(n2 and N.plan(n2, W, E) is not None and n2.is_door((15, 5, 7)), 'the cached map plans and knows doors')
     check(N.NavMap.load(cpath, [['m', 1, 3]]) is None, 'a cache of another map time is not used')
 
+    # the capped build (live run 50864702823: the base world's build OOM-killed the run on a 16 GB runner)
+    mi = os.path.join(d, 'meminfo')
+    with open(mi, 'w') as f:
+        f.write('MemTotal:       16384000 kB\nMemAvailable:    8192000 kB\n')
+    check(N.mem_available_mb(mi) == 8000 and N.mem_available_mb(os.path.join(d, 'none')) is None, 'MemAvailable read in MB')
+    check(N.nav_cap_mb(8000) == 4000 and N.nav_cap_mb(100) == N.NAV_MEM_MIN_MB and N.nav_cap_mb(None) is None, 'the cap: half the free memory')
+    keep = N.mem_available_mb
+    N.mem_available_mb = lambda path='': 2048
+    try:
+        N.build_capped(os.path.join(d, 'no.otbm'), d, os.path.join(d, 'no.nav.gz'))
+        check(False, 'a child that built no map raises')
+    except RuntimeError as e:
+        check('MB cap' in str(e), 'the capped build names its cap: %s' % e)
+    finally:
+        N.mem_available_mb = keep
+    try:
+        import resource  # noqa: F401
+        import subprocess
+        p = subprocess.run([sys.executable, '-I', '-c', 'import sys; sys.path.insert(0, %r); import tester_nav as N; N.set_mem_cap(512); '
+                            'bytearray(1 << 31)' % HERE], capture_output=True, text=True)
+        check(p.returncode != 0 and 'MemoryError' in p.stderr, 'past the cap an allocation is a MemoryError: %s' % p.stderr[-200:])
+    except ImportError:
+        pass   # no RLIMIT_AS here (Windows): build_capped reads the map in the process
+
     # the gate
     cases = [('west_east', W, E, 'reach', 60.0), ('pocket_back', pk, W, 'reach', None),
              ('wall', W, (10, 4, 7), 'none', None)]
