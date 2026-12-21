@@ -316,8 +316,10 @@ function K.hello(cfg, on)
 	return {on = 1, k = kinds}
 end
 
--- the condition rows of the new spells' debuffs: {{sub id, kind}, ...} from their specs (cfg.newSpellAxes, a spec's `icon` first,
--- `taunt` adds the taunt kind); a spec of no known kind adds nothing
+-- the condition rows of the new spells' debuffs: {{sub id, {kind, ...}, spell id, duration ms}, ...}, one a spell (one condition
+-- lookup each). The timer shows what it does: the kind of its `axis` (cfg.newSpellAxes); the spec's `icon` only when the axis has
+-- none (a line's own extra, such as Mind Fog's 2 s confusion, is its own mark: _mysticline.lua); `taunt` adds the taunt kind. A spec
+-- of no known kind adds nothing.
 function K.newSpellRows(cfg, specs, subOf)
 	local out = {}
 	local idx = {}
@@ -325,15 +327,28 @@ function K.newSpellRows(cfg, specs, subOf)
 		idx[k] = i
 	end
 	for _, spec in ipairs(specs or {}) do
-		local kind = (spec.icon and idx[spec.icon] and spec.icon) or (cfg.newSpellAxes or {})[spec.axis]
+		local kinds = {}
+		local kind = (cfg.newSpellAxes or {})[spec.axis]
+		if not (kind and idx[kind]) then
+			kind = spec.icon
+		end
 		if kind and idx[kind] then
-			out[#out + 1] = {subOf(spec.id), kind}
+			kinds[#kinds + 1] = kind
 		end
 		if spec.taunt and idx.taunt then
-			out[#out + 1] = {subOf(spec.id), "taunt"}
+			kinds[#kinds + 1] = "taunt"
+		end
+		if #kinds > 0 then
+			out[#out + 1] = {subOf(spec.id), kinds, spec.id, spec.durationMs or 0}
 		end
 	end
 	return out
+end
+
+-- a fresh timer of a cast: its time left is within `slackMs` of the spec's duration (an older timer of another caster is left alone)
+function K.freshTimer(ticks, durationMs, slackMs)
+	ticks = tonumber(ticks) or 0
+	return durationMs > 0 and ticks > 0 and ticks >= durationMs - (slackMs or 1500)
 end
 
 -- the kind of a damage tick of combat type `ctype` (resolved through the globals G once)

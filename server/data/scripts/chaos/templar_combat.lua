@@ -275,20 +275,14 @@ local function oathStrike(playerId, attackerId, amount)
 	end
 end
 
--- the holy bonuses of the new spells on what a player deals: Righteous Fury (buff 433) on its own holy spell hits, Aura of Kindled
--- Faith (aura 423, kind elemental) on the holy damage of the players it covers. The kind's rule: the strongest elemental aura a
--- player stands in counts (ChaosClassAuras.state), so the bonus holds only while that one is Kindled Faith.
+-- the holy bonus of a new spell on what a player deals: Righteous Fury (buff 433) on its own holy spell hits. Aura of Kindled Faith
+-- (aura 423, state key "elemental:holy") is applied by new_spells_effects.lua (X.value of "elemental:<element>"), not here: a second
+-- read would count it twice.
 local function newSpellOffence(creature, player, p, pType, s, sType, origin)
 	local f = 1
 	local fury = newSpec("righteousfury")
 	if fury and origin == ORIGIN_SPELL and hasTimer(player, NS.subOf(fury.id)) then
 		f = f * (1 + fury.value)
-	end
-	local faith = newSpec("kindledfaith")
-	local row = faith and CA.state[player:getId()]
-	local el = row and row.elemental
-	if el and el.spellId == faith.id and T.now() < el.untilMs then
-		f = f * (1 + CA.pvp(el.value, creature:isPlayer()))
 	end
 	if f == 1 then
 		return p, s
@@ -309,8 +303,9 @@ local function faithManaTick()
 		return
 	end
 	local now = T.now()
+	local key = CA.auraKey(faith) -- "elemental:holy", the key the aura think writes
 	for id, row in pairs(CA.state) do
-		local el = row.elemental
+		local el = row[key]
 		if el and el.spellId == faith.id and now < el.untilMs then
 			local pl = Player(id)
 			local v = pl and math.floor(pl:getMaxMana() * faith.manaShare)

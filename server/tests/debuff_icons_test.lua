@@ -195,10 +195,14 @@ dofile("data/scripts/chaos/new_spells_config.lua")
 ChaosNewSpells.load()
 local NS = ChaosNewSpells
 local nsRows = K.newSpellRows(cfg, NS.ofKind("debuff"), NS.subOf)
-local nsKinds = {}
+local nsKinds, subs = {}, {}
 for _, r in ipairs(nsRows) do
-	ok(st.idx[r[2]] ~= nil, "new spell row kind " .. tostring(r[2]))
-	nsKinds[r[1]] = (nsKinds[r[1]] or "") .. r[2] .. ","
+	ok(not subs[r[1]], "one row (one condition lookup) a sub id " .. r[1])
+	subs[r[1]] = true
+	for _, kind in ipairs(r[2]) do
+		ok(st.idx[kind] ~= nil, "new spell row kind " .. tostring(kind))
+		nsKinds[r[1]] = (nsKinds[r[1]] or "") .. kind .. ","
+	end
 end
 eq(nsKinds[NS.subOf(263)], "sunder,", "Sunder Cry: armour")
 eq(nsKinds[NS.subOf(272)], "weaken,taunt,", "Challenging Roar: damage dealt and taunt")
@@ -206,7 +210,11 @@ eq(nsKinds[NS.subOf(281)], "weaken,", "Terrifying Howl")
 eq(nsKinds[NS.subOf(344)], "weaken,", "Blinding Powder")
 eq(nsKinds[NS.subOf(416)], "weaken,", "Sealing Palm")
 eq(nsKinds[NS.subOf(299)], "expose,", "Expose Weakness: resistance")
-eq(nsKinds[NS.subOf(335)], "confuse,", "Mind Fog keeps its own icon")
+eq(nsKinds[NS.subOf(335)], "weaken,", "Mind Fog's timer is its damage dealt; its 2 s confusion is the line's own mark")
+eq(nsKinds[NS.subOf(326)], "slow,", "Brittle Frost slows")
+ok(K.freshTimer(7900, 8000), "a fresh timer")
+ok(not K.freshTimer(4000, 8000), "an older timer is not the caster's")
+ok(not K.freshTimer(0, 8000), "no time left")
 for _, spec in ipairs(NS.ofKind("debuff")) do
 	ok(nsKinds[NS.subOf(spec.id)] ~= nil, "debuff " .. spec.id .. " has an icon")
 end
@@ -333,6 +341,36 @@ for j = 1, #wl, 4 do
 	end
 end
 ok(sawSunder, "sunder with its time left")
+
+-- the owner of a new spell's debuff: the cast event marks the monsters with a fresh timer of that spell as the caster's, so the
+-- icon is its own on a monster nobody hit (no damage map: the fallback would say nobody's)
+local bat = mkCreature(502, false, {})
+bat.conds[CONDITION_ATTRIBUTES .. ":" .. NS.subOf(263)] = NS.spells.sunder_cry.durationMs - 100
+local stale = mkCreature(503, false, {})
+stale.conds[CONDITION_ATTRIBUTES .. ":" .. NS.subOf(263)] = 2000 -- another caster's older timer
+inView = {me, other, rat, wolf, bat, stale}
+ok(ChaosSpellEvents and ChaosSpellEvents.handlers.cast, "the spell events are loaded")
+ChaosSpellEvents.onSpellCast(me, "Sunder Cry", 263, 0, true, 0, 0)
+eq(G.state.marks[502] and G.state.marks[502].sunder and G.state.marks[502].sunder.src, 1, "the bat's sunder is the caster's")
+eq(G.state.marks[503], nil, "an older timer is not re-owned")
+eq(G.noteNewSpellCast(me, 290), 0, "another spell's cast marks nothing here")
+sent = {}
+globals.ChaosDebuffIconsScan.onThink(500)
+local batOwn
+for _, m in ipairs(sent) do
+	local l = m.msg.data.l
+	for i = 1, #l, 2 do
+		if l[i] == 502 then
+			for j = 1, #l[i + 1], 4 do
+				if l[i + 1][j] == G.state.idx.sunder then
+					batOwn = l[i + 1][j + 3]
+				end
+			end
+		end
+	end
+end
+eq(batOwn, 1, "the caster sees its own sunder bright")
+inView = {me, other, rat, wolf}
 
 -- the rat leaves the view
 inView = {me, wolf}

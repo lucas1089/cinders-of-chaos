@@ -43113,9 +43113,12 @@ index it does not know).
   can be), the status layer's marks (`chaos_status_vfx.lua` `S.marks`: stuns, chills, slows of the Chaos spells,
   `statusMarks`) and marks of this system (`ChaosDebuffIcons.markCreature(id, kind, ms, owner, stacks)`): today the gear
   ailment stacks of `item_mods.lua` (owner and stack count). The new spells' debuffs (O982) are read from the monster's
-  `CONDITION_ATTRIBUTES` of sub id `ChaosNewSpells.subOf(spell id)`, the timer every line already sets: the kind is the
-  spec's `icon`, else its `axis` through `newSpellAxes` (`K.newSpellRows`), and a spec with `taunt` adds the taunt kind.
-  Merged by kind, the later end wins.
+  `CONDITION_ATTRIBUTES` of sub id `ChaosNewSpells.subOf(spell id)`, the timer every line already sets (one lookup a spell):
+  the kind is its `axis` through `newSpellAxes` (`K.newSpellRows`), the spec's `icon` only when the axis has none (a line's
+  extra, such as Mind Fog's 2 s confusion, is its own mark), and a spec with `taunt` adds the taunt kind. The condition names
+  no caster, so the cast event (`ChaosSpellEvents` "cast", engine patch 0008) marks the monsters round the caster that hold a
+  fresh timer of that spell as the caster's (`K.noteNewSpellCast`, only while a client watches). Merged by kind, the later
+  end wins.
 - **Own or another's.** The owner of a kind is the player of the mark, else the player whose damage over time tick of that
   kind last hit the monster (`ChaosDebuffIcons.noteTick`, one call at the top of the healthchange event of
   `monster_defence.lua`: an engine condition tick or a scripted tick of `ChaosDot`, a summon's ticks count for its master,
@@ -43126,7 +43129,8 @@ index it does not know).
   ...}}`; an empty list clears a monster. Only a client that said hello is told; an older client and the Unity client never
   send it.
 - **Cost.** One global scan every `scanMs` 500 ms, only while a watcher exists: the monsters within 9 x 7 tiles of each
-  watcher (players are skipped), each monster read once per scan for all watchers (9 condition lookups, the marks). Each
+  watcher (players are skipped), each monster read once per scan for all watchers (9 condition lookups, one more a new
+  spell debuff: 21 today, each a walk of the monster's few conditions; the marks). Each
   watcher gets only what changed: a new set of kinds, stacks or owners, or an end that moved more than `endSlackMs` 1.5 s
   (a refresh); the time left is counted down by the client. At most `perCreature` 8 debuffs a monster and `perMessage` 40
   monsters a message; `Chaos.send` cuts anything over 8192 bytes. The book of marks and owners is pruned every 20 scans

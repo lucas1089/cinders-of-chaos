@@ -146,12 +146,14 @@ function S.rain(cx, cy, radius, drops, rng)
 end
 
 -- The path of a dash from the caster toward `dir`: blocked(x, y) is true where the caster may not stand (a wall, a creature, a
--- protection zone). A dash stops before the first blocked tile; a leap goes over it and lands on the last free tile of its length.
--- Returns the tiles passed (the landing tile last; with width 1 the tiles beside each also), the landing {x, y} or nil when the
--- caster cannot move at all.
+-- protection zone). A dash stops before the first blocked tile and that tile is hit too (the charge ends against the monster in its
+-- way; `stop` already ended it before a wall); a leap goes over it and lands on the last free tile of its length.
+-- Returns the tiles passed (the landing tile last, then the tile a dash ran into; with width 1 the tiles beside each also), the
+-- landing {x, y} or nil when the caster does not move (a dash into a blocked first tile still hits that tile), and {} when nothing
+-- is passed or hit.
 function S.dash(cx, cy, dir, length, leap, blocked, width, stop)
 	local s = S.STEP[dir] or S.STEP[2]
-	local land
+	local land, bump
 	local steps = {}
 	for i = 1, length do
 		local x, y = cx + s[1] * i, cy + s[2] * i
@@ -160,6 +162,7 @@ function S.dash(cx, cy, dir, length, leap, blocked, width, stop)
 		end
 		if blocked(x, y) then
 			if not leap then
+				bump = {x, y}
 				break
 			end
 		else
@@ -167,15 +170,18 @@ function S.dash(cx, cy, dir, length, leap, blocked, width, stop)
 		end
 		steps[#steps + 1] = {x, y}
 	end
-	if not land then
+	if not land and not bump then
 		return {}, nil
 	end
 	local path = {}
 	for _, t in ipairs(steps) do
 		path[#path + 1] = t
-		if t[1] == land[1] and t[2] == land[2] then
+		if land and t[1] == land[1] and t[2] == land[2] then
 			break
 		end
+	end
+	if bump then
+		path[#path + 1] = bump
 	end
 	if (width or 0) >= 1 and (dir or 2) <= 3 then
 		-- the tiles beside a straight path (a diagonal dash keeps its one tile width)
@@ -263,7 +269,7 @@ function S.timeline(spec, o)
 	elseif shape == "dash" then
 		local path, land = S.dash(o.origin.x, o.origin.y, o.dir or 2, spec.length, spec.leap, o.blocked or function() return false end,
 			spec.width, o.stop)
-		if land then
+		if #path > 0 then
 			steps[1] = {atMs = 0, tiles = path, mult = 1, land = land}
 		end
 	elseif shape == "bend" then
