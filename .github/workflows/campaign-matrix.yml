@@ -5,7 +5,8 @@
 # --story-end ACT), each with its own rows, deaths, retries and stuck watch; the job ends when every bot is through or the minutes are over.
 # The job `report` merges the act artifacts (tools/ci/live_testers_report.py merge): the server errors once across the jobs, deaths, stuck spots and the
 # completion by act and by bot (campaign-matrix-report.md / .json, server-errors.txt, the job summary).
-# A job fails only when its set-up fails; FAIL rows and stuck bots are the findings, read in the report.
+# An act job fails only when its set-up fails; FAIL rows and stuck bots are the findings, read in the report. The job `report` fails when no bot
+# is through its act or a bot's walk had an "unexpected start" (merge --gate); the reports are uploaded either way.
 # MANUAL ONLY (workflow_dispatch). About 25 minutes of set-up a job, then the minutes given. No secret is used: each job makes its guard key (openssl rand).
 name: Campaign matrix
 
@@ -89,6 +90,7 @@ jobs:
       LT_ONLY: story
       LT_STORY_ACT: ${{ matrix.act }}
       LT_STORY_END: ${{ matrix.act }}
+      LT_RAMP: "6"   # 15 bots on one temple tile queued at one NPC (run 50917783128): a login every 6 s spreads them
       LT_BOTS: ${{ inputs.bots }}
       LT_MINUTES: ${{ inputs.minutes }}
       LT_SWITCH: ${{ inputs.switch_on }}
@@ -202,8 +204,13 @@ jobs:
             mkdir -p "acts/act-$a"
             dirs+=("acts/act-$a")
           done
-          python3 -I chaos/tools/ci/live_testers_report.py merge --out out "${dirs[@]}"
-          cat out/campaign-matrix-report.md >> "$GITHUB_STEP_SUMMARY"
+          # --gate: exit 3 when no bot is through its act or a bot had "unexpected start" (run 50917783128 closed green with 0 of 105)
+          rc=0
+          python3 -I chaos/tools/ci/live_testers_report.py merge --out out --gate "${dirs[@]}" || rc=$?
+          if [ -f out/campaign-matrix-report.md ]; then
+            cat out/campaign-matrix-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$rc"
 
       - name: Upload the matrix report
         if: always()

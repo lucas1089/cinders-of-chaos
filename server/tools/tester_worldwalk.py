@@ -411,8 +411,14 @@ def story_start(world, index):
     zones = {z['id']: z for z in ((world or {}).get('campaign') or {}).get('zones', [])}
     first = zones.get((acts[index].get('zones') or [None])[0]) or {}
     level = max(STORY_LEVEL_MIN, zone_floor(first) or STORY_LEVEL_MIN)
+    # the engine town id of the quest town (manifest towns by temple, else by name): the character's home, not town 1 (run 50917783128)
+    towns = ((world or {}).get('manifest') or {}).get('towns') or []
+    tid = next((t.get('id') for t in towns if pos(t.get('temple')) == pos(town['temple'])), None)
+    if tid is None:
+        tid = next((t.get('id') for t in towns if t.get('name') and t.get('name') == town.get('name')), None)
     return {'act': index, 'id': acts[index]['id'], 'temple': list(pos(town['temple'])), 'level': level,
-            'town': town.get('name') or town.get('id'), 'gold': story_gold(index, level)}
+            'town': town.get('name') or town.get('id'), 'town_id': tid if isinstance(tid, int) else None,
+            'gold': story_gold(index, level)}
 
 
 def story_plan(world, start_act=0, end_act=None):
@@ -627,9 +633,14 @@ def potion_tier(line, level):
 
 def potion_ids(level, most=4):
     """the potion ids `count` reads for a bot of `level`: each line's tiers it may drink, the strongest `most` (the helper's
-    COUNT_MAX is 8). A potion of a lower tier left in the bag is drunk too, so it counts"""
+    COUNT_MAX is 8). A potion of a lower tier left in the bag is drunk too, so it counts. The plain tier always counts: it is the helper's
+    supply (SUPPLIES 7618 / 7620), and run 50917783128 read 0 health potions at level 200 when the fifth health tier pushed 7618 out"""
     lv = level if isinstance(level, int) else 0
-    return {line: [r[1] for r in rows if r[0] <= lv][-most:] for line, rows in POTION_TIERS.items()}
+    out = {}
+    for line, rows in POTION_TIERS.items():
+        ids = [r[1] for r in rows if r[0] <= lv]
+        out[line] = ids if len(ids) <= most else ids[:1] + ids[-(most - 1):]
+    return out
 
 
 def potion_rows_named(shop, names):
@@ -1008,7 +1019,7 @@ async def walk_foot(io, ex, state, region):
             how = 'last-resort flee (%s)' % last_resort(io)
         elif not io.alive() or fled_since(io, began) or state['teleports']:
             how = 'interrupted'
-        elif how == 'foot' and (not end or ('patrol' not in t and (end[2] != goal[2] or cheb(end, goal) > max(1, near)))):
+        elif how == 'foot' and not arrived(t, end, goal, near):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         row(state, t, 'ok' if ok else 'fail', '' if ok else (how if end is None else '%s at %s' % (how, end)), ex.name, io.now() - began,
@@ -1941,6 +1952,17 @@ async def judge_gate(io, ex, state, t):
         return 'ok', ''
     return 'fail', '; '.join(x for x in ('sealed it let the bot through (at %s)' % (sealed_at,) if not sealed_ok else '',
                                           'open it left the bot at %s' % (after,) if not open_ok else '') if x)
+
+
+def arrived(t, end, goal, near):
+    """the walk's end counts as there: a patrol anywhere, an NPC within TALK_NPC (the helper's H.NPC_TALK; its sight is the hi of judge:
+    run 50917783128 queued 15 bots at Warden Ysolde, the ones 2-3 tiles off failed), else within `near` on the goal's floor"""
+    if not end:
+        return False
+    if 'patrol' in t:
+        return True
+    reach = TALK_NPC if t.get('kind') == 'npc' else max(1, near)
+    return end[2] == goal[2] and cheb(end, goal) <= reach
 
 
 def near_of(t):

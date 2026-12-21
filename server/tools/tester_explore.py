@@ -489,7 +489,8 @@ def step_obstacle(origin, tile, allow_jump=False):
         return 'position changed'
     if tile.get('solid'):
         return 'solid'
-    if tile.get('creature'):
+    # a player on a protection zone tile is walked through (the engine's canWalkthrough): 15 bots at one NPC, run 50917783128
+    if tile.get('creature') and not (tile.get('who') == 'player' and tile.get('pz')):
         return 'occupied'
     if not allow_jump:
         if tile.get('change'):

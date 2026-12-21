@@ -258,6 +258,8 @@ for key, value in (('clientGuardMode', '"enforce"'), ('clientGuardKey', '""'), (
     text, n = re.subn(r'^(%s\s*=\s*)[^\r\n]*' % key, lambda m: m.group(1) + value, text, count=1, flags=re.M)
     if n == 0:
         text = text.rstrip('\n') + '\n%s = %s\n' % (key, value)
+    if key == 'rateSpawn':
+        print('config.lua: rateSpawn = %s' % value, file=sys.stderr)   # the respawn pace of the run in its log
 open(path, 'w', encoding='latin-1', newline='').write(text)
 PY
 }
@@ -728,9 +730,12 @@ setup_tester_run() {
   # the story by act (campaign-matrix.yml): each bot at act N's town, its band floor and the gold of the acts before
   if [ -n "${LT_STORY_ACT:-}" ]; then
     [[ "$LT_STORY_ACT" =~ ^[0-6]$ ]] || die "LT_STORY_ACT: an act from 0 (the prologue) to 6"
+    # the act's quest town is the bots' home (tester_worldwalk.story_start town_id): no --town 1 (run 50917783128, acts 2-6)
     placement+=(--story-act "$LT_STORY_ACT")
+  else
+    placement+=(--town 1)
   fi
-  python3 -I "$REPO/server/tools/testers.py" setup "${placement[@]}" --count "$n" --levels "$levels" --classes "$classes" --server-dir "$SERVER" --state "$state" --town 1 | sed 's/^/   /'
+  python3 -I "$REPO/server/tools/testers.py" setup "${placement[@]}" --count "$n" --levels "$levels" --classes "$classes" --server-dir "$SERVER" --state "$state" | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || die "testers.py setup failed"
   python3 -I - "$state/state.json" <<'PY' | dbq chaos
 import json, sys

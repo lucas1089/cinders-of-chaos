@@ -429,6 +429,21 @@ def setup_statements(bots, pw_hash_of):
     return st
 
 
+def start_stats(text):
+    """{vocation id: (health, mana, gainhp, gainmana)} of a start_stats.lua (one row per line, as the file asks of its readers)"""
+    out = {}
+    for m in re.finditer(r'^\s*\[(\d+)\]\s*=\s*\{health = (\d+), mana = (\d+),[^}]*gainhp = (\d+), gainmana = (\d+)', text or '', re.M):
+        out[int(m.group(1))] = tuple(int(g) for g in m.groups()[1:])
+    return out
+
+
+def start_hp_mana(row, level):
+    """health and mana of a character of `level` by its start_stats row (NP.statsFor: the level 1 row plus (level - 1) gains). Run
+    50917783128: loadtest.class_stats gave every class 185 / 90 at level 8, a Mystic has 185 / 300 there"""
+    up = max(0, level - 1)
+    return row[0] + up * row[2], row[1] + up * row[3]
+
+
 SNAP_REACH = 30  # sqm round a hunt mark in which a spawn centre safe for the level is looked for
 SNAP_CLEAR = 14  # sqm round the chosen centre in which every other spawn centre must be safe too (their monsters aggro)
 
@@ -502,15 +517,21 @@ def setup(a):
     # names: the first free "Tester Xxx" (a name a player already has is skipped, never touched)
     taken = {r[0] for r in rows(sql(["SELECT `name` FROM `players` WHERE `name` LIKE 'Tester %';"]))}
     bots, i = [], 0
+    path = os.path.join(data, 'scripts', 'chaos', 'start_stats.lua')
+    if not os.path.isfile(path):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'start_stats.lua')
+    starts = start_stats(LT.read_text(path)) if os.path.isfile(path) else {}
     for k, (cls, level) in enumerate(plan):
         while tester_name(i) in taken:
             i += 1
         name = tester_name(i)
         i += 1
         hp, mana, ml, skill = LT.class_stats(cls, level, vocs[cls])
+        if vocs[cls]['id'] in starts:   # the class's own health and mana at its level, as the server makes them (start_stats.lua)
+            hp, mana = start_hp_mana(starts[vocs[cls]['id']], level)
         bots.append({'account': new_account_name(), 'password': secrets.token_urlsafe(18), 'name': name,
                      'class': cls, 'vocation': vocs[cls]['id'], 'level': level, 'hp': hp, 'mana': mana, 'ml': ml,
-                     'skill': skill, 'town': a.town, 'pos': list(positions[k]),
+                     'skill': skill, 'town': (story or {}).get('town_id') or a.town, 'pos': list(positions[k]),
                      # O656: the capacity of a real character of that level (17970 at level 8, the class's gaincap a level); 3000 for every level
                      # ran out (0) after enough deaths, each one takes a level and its gaincap, and a bot could carry nothing: "You do not have enough capacity"
                      'cap': 17970 + max(0, level - 8) * int(vocs[cls].get('cap', 20))})
@@ -3276,6 +3297,8 @@ class TesterBot(LT.Bot):
                             pots[line] = 0
                             # helper v78 names the next stock tier the bag still holds (a stronger stack ran out), else 0 again
                             self.say('!tester info')
+            elif detail == 'not enough room' and now < self.walk_until:
+                pass   # a step (a stroll, a path) into an occupied tile, not a full bag: no bag check for it (run 50917783128)
             elif detail == 'not enough room':
                 self.room_fails += 1
                 if now - self.bag_at < 30:
@@ -5864,7 +5887,7 @@ class TesterBot(LT.Bot):
         person does between errands, instead of standing at its hunt spot until a monster pack kills a bot that has no gear"""
         a = self.args
         return bool((getattr(a, 'checks', False) or getattr(a, 'closed', False)) and not getattr(a, 'journey', False)
-                    and not getattr(a, 'guided', False) and not self.checks_done and not (getattr(a, 'keystones', False) and not self.keytest_done))
+                    and not getattr(a, 'guided', False) and not getattr(a, 'worldwalk', False) and not self.checks_done and not (getattr(a, 'keystones', False) and not self.keytest_done))
 
     def flush_checks(self):
         run = self.checks
@@ -10849,14 +10872,16 @@ async def worldwalk_do(self, clock):
         if mine is not None and 'deaths' not in mine:
             mine['deaths'], mine['level'] = getattr(self, 'deaths_total', len(self.deaths_at)), getattr(self, 'level', None)
         WORLDWALK['done'].add(self.name)
+        # every bot's own story verdict, not only the last one's (run 50917783128 counted "14 ok / 1 failed" with 15 of 15 failed)
+        outcome = TWW.foot_outcome(mine['state']) if mine else True
         if story_all_through():
             clock['stop'] = True   # every bot is through its story: the run ends
-            return TWW.foot_outcome(mine['state']) if mine else True
+            return outcome
         if mine is not None and not mine.get('home'):
             # a bot through its story waits in the temple (a protection zone), not in the boss room or at the spot it was stuck on
             mine['home'] = await self.go_town(clock, 'its story is through: waits in the temple')
         await self.stroll(clock, WORLDWALK_REST, 'its story is through: waits for the other bots')
-        return True
+        return outcome
     if not getattr(self, 'worldwalk_opened', False):
         r = await io.helper('campaign open', 'campaign', TWW.ANSWER)
         if not isinstance(r, dict) or r.get('err'):

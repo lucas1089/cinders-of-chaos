@@ -958,6 +958,17 @@ eq(q.room_fails, 1, 'a missing room is counted for the clean-up')
 q.bag_at = __import__('time').monotonic()
 q.on_text('There is not enough room.')
 eq(r5.d['failures'].get(T.ROOM_AFTER_BAG), 1, 'right after the clean-up it is a finding')
+_rf = q.room_fails
+q.walk(1)
+q.on_text('There is not enough room.')
+eq(q.room_fails, _rf, 'run 50917783128: a step into an occupied tile is no missing bag room')
+q.walk_until = 0.0
+eq(T.start_stats('\t\t[1] = {health = 150, mana = 90, cap = 400, soul = 100, gainhp = 5, gainmana = 30, gaincap = 10}, -- Mystic\n'),
+   {1: (150, 90, 5, 30)}, 'start_stats.lua rows by vocation id')
+eq(T.start_hp_mana((150, 90, 5, 30), 8), (185, 300), 'a Mystic of level 8: 185 health, 300 mana (start_stats.lua, not 185 / 90)')
+_ss = T.start_stats(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'start_stats.lua'),
+                         encoding='utf-8').read())
+eq((len(_ss), _ss.get(1)), (22, (150, 90, 5, 30)), 'every class row of the real start_stats.lua is read')
 
 # the bag clean-up asks the helper and resets the count; a dead bot's missing answer is not a failure
 q.alive, q.died = True, False
@@ -2108,6 +2119,9 @@ A660.journey, A660.keystones = False, True
 ok(not _b660.checks_stay(), 'the keystone round keeps its own place first')
 _b660.keytest_done = True
 ok(_b660.checks_stay(), 'after the keystone round the checks hold the bot in town')
+A660.worldwalk = True
+ok(not _b660.checks_stay(), 'run 50917783128: a --closed world walk is no checks run (no `!tester town` at the login)')
+A660.worldwalk = False
 A660.closed, A660.checks, A660.keystones = False, True, False
 
 _real_sleep660 = asyncio.sleep
@@ -2946,7 +2960,8 @@ try:
             return first, again, second, clock['stop']
         _first, _again, _second, _last = asyncio.run(_many())
         eq(_first, (False, True, 'walking'), 'CRITICAL of the re-review: bot 1 through, 14 walking ("walking", not "interrupted"): the run goes on')
-        eq((_again, _second), (True, False), '... and still on when bot 1 looks again')
+        eq((_again, _second), (T.TWW.foot_outcome(_ff[_fifteen[0].name]['state']), False), '... and still on when bot 1 looks again')
+        ok(_again is not True, 'run 50917783128: a bot whose story targets did not all pass is no "ok" (14 ok / 1 failed with 15 failed)')
         eq(_last, True, 'the last of the 15 through ends the run')
         _go.clear()
         async def _cut():
@@ -2971,6 +2986,7 @@ try:
     ok("mine['home'] = await self.go_town(" in _src820 and 'self.deaths_total = getattr(self' in _src820,
        'review of #820: a bot through its story waits in the temple; every death counted')
     ok("TWW.story_refused(sub, region, self.name)" in _src820, 'a refused `campaign act N` writes its fail row')
+    ok("'town': (story or {}).get('town_id') or a.town" in _src820, 'run 50917783128: a story bot is at home in its act\'s quest town')
     ok("TWW.report_lines(res['worldwalk'])" in _src803, 'the report has the O985 section')
     ok(hasattr(T.TesterBot, 'do_worldwalk'), 'the behaviour worldwalk runs')
 finally:

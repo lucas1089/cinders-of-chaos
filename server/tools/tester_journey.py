@@ -389,7 +389,8 @@ class Journey:
         return True
 
     async def helper_teleport(self, io, command, kind, why):
-        a = await io.helper(command, 'journey', HELPER_WAIT)
+        # the helper answers under the command's own word: `town` -> "town" (run 50917783128: "stuck town: no answer" waiting for "journey")
+        a = await io.helper(command, command.split()[0], HELPER_WAIT)
         if isinstance(a, dict) and not a.get('err'):
             self.fall(kind, why)
             await io.sleep(SETTLE)
