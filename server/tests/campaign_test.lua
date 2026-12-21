@@ -275,6 +275,18 @@ eq(K.chooseCopy(poco, counts, {1}).copy, 1, "the party's copy with room first")
 eq(K.chooseCopy(poco, counts, {7}).copy, 2, "an unknown copy number in the party list is passed over")
 eq(K.chooseCopy(poco, {[0] = 2, [1] = 2, [2] = 2}, {1}), nil, "every copy full: none")
 eq(K.chooseCopy(poco, {[0] = 2, [1] = 2, [2] = 1}, {0, 1}).copy, 2, "full party copies: the one with room")
+-- on foot into copy 0 (no portal chose it): stay while it has room, else the least full copy with room
+eq(K.overflowCopy(poco, {[0] = 1, [1] = 0, [2] = 0}, 0, {}), nil, "on foot: copy 0 with room keeps the walker")
+eq(K.overflowCopy(poco, {[0] = 2, [1] = 1, [2] = 0}, 0, {}).copy, 2, "on foot into a full copy 0: the least full")
+eq(K.overflowCopy(poco, {[0] = 2, [1] = 1, [2] = 0}, 0, {1}).copy, 1, "on foot into a full copy 0: the party's copy")
+eq(K.overflowCopy(poco, {[0] = 2, [1] = 2, [2] = 2}, 0, {}), nil, "on foot, every copy full: stays")
+eq(K.overflowCopy(poco, {[0] = 2}, 7, {}), nil, "an unknown copy: stays")
+eq(K.copyEntry(nil, poco.byCopy[0]), "first", "first sight (a login): no entry")
+eq(K.copyEntry(nil, nil), "first", "first sight outside: no entry")
+eq(K.copyEntry(false, poco.byCopy[0]), "entry", "from outside every copy: an entry")
+eq(K.copyEntry(poco.byCopy[1].area, poco.byCopy[0]), "entry", "from another copy: an entry")
+eq(K.copyEntry(poco.byCopy[0].area, poco.byCopy[0]), nil, "inside its own copy: no entry")
+eq(K.copyEntry(poco.byCopy[0].area, nil), nil, "leaving a copy: no entry")
 
 local pref = K.partyPrefer(poco, {x = 40110, y = 40210, z = 7},
 	{{x = 40101, y = 40001, z = 7}, {x = 40111, y = 40111, z = 7}, {x = 40112, y = 40112, z = 7}, {x = 1, y = 1, z = 7}})

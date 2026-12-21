@@ -235,9 +235,11 @@ load_base_schema() {
 # ---------------------------------------------------------------------------------------------------- 3. config, install
 write_config() {
   log "config.lua (ports $LOGIN_PORT/$GAME_PORT, database, client guard in enforce mode, no shutdown at the daily save)"
-  python3 -I - "$SERVER/config.lua" "$LOGIN_PORT" "$GAME_PORT" "$DB_PORT" "$DBPASS" <<'PY'
+  python3 -I - "$SERVER/config.lua" "$LOGIN_PORT" "$GAME_PORT" "$DB_PORT" "$DBPASS" "$REPO/server/tools" <<'PY'
 import re, sys
-path, login, game, dbport, dbpass = sys.argv[1:6]
+path, login, game, dbport, dbpass, tools = sys.argv[1:7]
+sys.path.insert(0, tools)
+import prod_config
 text = open(path, encoding='latin-1').read()
 want = {'ip': '"127.0.0.1"', 'loginProtocolPort': login, 'gameProtocolPort': game, 'statusProtocolPort': login,
         'mysqlHost': '"127.0.0.1"', 'mysqlUser': '"chaos"', 'mysqlPass': '"%s"' % dbpass, 'mysqlDatabase': '"chaos"',
@@ -250,7 +252,9 @@ for key, value in want.items():
 # the daily server save (globalevents "Server Save", 08:00 server time) shuts the server down by default: a run that crosses it lost
 # the server mid-scenario (PR 325, 2026-11-09: every run after 08:05 UTC could not log in). Save, but stay up and open.
 for key, value in (('clientGuardMode', '"enforce"'), ('clientGuardKey', '""'), ('clientGuardAllowDevKey', 'false'),
-                   ('serverSaveShutdown', 'false'), ('serverSaveClose', 'false')):
+                   ('serverSaveShutdown', 'false'), ('serverSaveClose', 'false'),
+                   # the production respawn pace (prod_config.py): the base 1 a check left a hunt with many bots short of monsters
+                   ('rateSpawn', dict(prod_config.settings({'--public-host': 'x'}))['rateSpawn'])):
     text, n = re.subn(r'^(%s\s*=\s*)[^\r\n]*' % key, lambda m: m.group(1) + value, text, count=1, flags=re.M)
     if n == 0:
         text = text.rstrip('\n') + '\n%s = %s\n' % (key, value)

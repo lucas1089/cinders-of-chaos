@@ -55,6 +55,7 @@ import world_gen as WG  # noqa: E402
 import world_campaign as WC  # noqa: E402
 
 LAUNCH_PLAYERS = 400            # owner 2026-12-11: 400 players at once on every early spawn
+ZONE_PLAYERS = 100              # every zone, the last act too (one copy of 50 refused the 51st of a 100 bot test)
 LAUNCH_ACTS = 2                 # the prologue and act I (act_defaults: 8 copies)
 LOOK_CODES = ('HANGING_CUT', 'LONE_PROP')
 HUNT_FAIL = ('packed', 'stacked', 'sparse', 'small', 'band')
@@ -313,6 +314,8 @@ def audit(world, log=print, summons=None):
         ai = acts.index(z['act'])
         if ai < LAUNCH_ACTS and z['capacity'] < LAUNCH_PLAYERS:
             fz.append('capacity: %d players at once, the launch needs %d' % (z['capacity'], LAUNCH_PLAYERS))
+        elif z['capacity'] < ZONE_PLAYERS:
+            fz.append('capacity: %d players at once, every zone needs %d' % (z['capacity'], ZONE_PLAYERS))
         if z['spawns_per_copy'] < z['spawn_target']:
             fz.append('capacity: %d spawn blocks a copy, target %d' % (z['spawns_per_copy'], z['spawn_target']))
         if last_of_act[z['act']] == z['id']:

@@ -53,6 +53,7 @@ DISTRICT_SIZE = 130           # a district plan's box (phase 2: 200 left wide ro
 STREET_WIDTH = 3              # streets of a large city: plaza to quarter and quarter to neighbouring quarter
 TPROOM_SIZE = [19, 11]        # the teleport room of a campaign city: room for a portal per zone copy it serves
 PLAYERS_PER_COPY = 50         # default players one copy of a zone is made for (the server's cap per copy, later)
+LAST_COPIES = 3               # the last story act (the endgame): 150 players a zone at once, 1 copy of 50 refused the 51st
 POST_COPIES = 3               # O1052: copies of a post-campaign act (150 players a zone at once; instances open by demand)
 COPY_GAP = 24                 # tiles between two stacked copy blocks
 ARENA_MIN = (20, 20)          # an act boss's arena: at least this many tiles each way (phase 2)
@@ -161,12 +162,12 @@ def missing_bosses(spec):
 def act_defaults(spec):
     """{act id: (copies, spawns per player)} by the act's place in the whole campaign (owner 2026-12-11, launch with 400
     players at once on every early spawn): the prologue and act I 8 copies and a spawn block per 2 players, act II 4,
-    later acts 2, the last act 1 (the endgame), a spawn block per 4 players after act I"""
+    later acts 2, the last act LAST_COPIES (the endgame), a spawn block per 4 players after act I"""
     every = [a for c in spec['campaign']['continents'] for a in c['acts']]
     acts = [a for a in every if not a.get('post')]
     out = {}
     for i, a in enumerate(acts):
-        copies = 8 if i <= 1 else 4 if i == 2 else 1 if i == len(acts) - 1 else 2
+        copies = 8 if i <= 1 else 4 if i == 2 else LAST_COPIES if i == len(acts) - 1 else 2
         out[a['id']] = (copies, 0.5 if i <= 1 else 0.25)
     # O1052: an act of the post-campaign (The Reaches) is played by every character past level 400 for a long time:
     # POST_COPIES copies, a spawn block per 4 players
