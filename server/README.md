@@ -46798,7 +46798,7 @@ Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an ea
 
 - **Map.** `data/monster/monster_donor2_looks.csv` (monster, old look of the committed pool, new look), written by
   `gen_donor2_monsters.py looks` and held by `tools/ci/check_content.py`: no player look, no look another monster wears, an idle row
-  in `look_idle.csv` (4 phases, the Lancer Beetle 8), the ids in map order.
+  in `look_idle.csv` (4 phases), the ids in map order.
 - **Step.** `tools/install_monster_donor2_looks.py` (install_all step `monsterdonor2looks`, right after `campaignbossart`, a look step
   of LOOK_STEPS): only at config.lua `chaosClientPair >= 122` (`client_pair.PAIR_DONOR2`); the monster files under data/monster
   and their rows of the installed bounty pool move from the old look to the new one, colours stay; below the pair a WARNING line and

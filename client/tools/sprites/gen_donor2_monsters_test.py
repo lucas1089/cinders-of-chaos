@@ -129,6 +129,27 @@ def main():
     check(set(np.unique(al)) <= {0, 255}, 'measure: hard alpha')
     check(A.frame_problems(r, pl) == [], 'measure: the frame rules pass: %s' % A.frame_problems(r, pl)[:3])
 
+    # ---- the Gemini redraw on the placed canvas (gemini_redraw cut output)
+    import gemini_redraw as GR
+    by = {name: [pl[('walk', d)][2 * i].copy() for i in range(A.REDRAW_WALK)] for d, name in enumerate(GR.DIRS)}
+    r2, pl2 = A.redrawn(r, pl, by)
+    check(len(r2['redraw']) == 12 and r2['idle'] == str(A.IDLE) and r2['craft'] in A.FORMS, 'redrawn: the row %s' % r2.get('redraw'))
+    check(all(len(pl2[('walk', d)]) == A.WALK and A._distinct(pl2[('walk', d)]) >= A.MIN_WALK_PICTURES for d in range(4)),
+          'redrawn: four walk pictures held for two phases each')
+    check(all(A._distinct(pl2[('idle', d)]) >= 3 for d in range(4)), 'redrawn: the idle breathes')
+    al2 = np.concatenate([a[..., 3].ravel() for lst in pl2.values() for a in lst])
+    check(set(np.unique(al2)) <= {0, 255}, 'redrawn: hard alpha')
+    check(A.frame_problems(r2, pl2) == [], 'redrawn: the frame rules pass: %s' % A.frame_problems(r2, pl2)[:3])
+    check(A.redrawn(r, pl, by)[0]['redraw'] == r2['redraw'], 'redrawn: the same digest twice')
+    try:
+        A.redrawn(r, pl, dict(by, north=[np.zeros((64, 64, 4), np.uint8)] * 4))
+    except ValueError as e:
+        check('canvas' in str(e), 'redrawn: frames off the canvas refused')
+    else:
+        check(False, 'redrawn: frames off the canvas passed')
+    check(A.words_problems() == [], 'the prompts: %s' % A.words_problems())
+    check(any('redraw' in x for x in A.problems([dict(t[0], redraw='xyz')] + t[1:])), 'a bad redraw digest')
+
     # ---- the pair
     tmp = tempfile.mkdtemp(prefix='o1062test')
     try:

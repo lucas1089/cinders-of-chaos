@@ -10227,7 +10227,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
      No earlier step touches 2, 3 or 14 (fix_fx_p122 retimes other missiles only).
   10. Pair 122 also carries the seventeen recoloured donor monsters of O1062 ("Donor monsters of pair 122 (O1062)" below): on the
      output of step 9, `python3 -I client/tools/sprites/gen_donor2_monsters.py build OUT7/Tibia.dat OUT7/Tibia.spr OUT8 --dat D
-     --spr S` (the input must hold 3,778 outfits; D and S the donor files) appends outfits 3779-3795; then
+     --spr S --redraw RD` (the input must hold 3,778 outfits; D and S the donor files, RD the cut Gemini redraws) appends outfits 3779-3795; then
      `gen_donor2_monsters.py live OUT8/Tibia.dat OUT8/Tibia.spr`.
 - **Server.** The door `data/lib/chaos_spellcraft4_fx.lua` and the new spell fit of `server/tools/map_spellcraft4_fx.py`
   (server/README.md "Spellcraft Vol. 4 effects (O1002)").
@@ -10249,6 +10249,13 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   the donor art is never in git and never sent to a web or AI service. Server: `server/data/monster/monster_donor2_looks.csv`,
   install step `monsterdonor2looks` behind `client_pair.PAIR_DONOR2 = 122`, look_idle.csv rows 3779-3795 (server/README.md "Donor
   monsters of pair 122 (O1062)").
+- **Gemini redraw (owner 2026-12-21 "Pode enviar", "Pode fazer").** Each recoloured outfit went to the Gemini image model
+  (`gemini_redraw.py ref-donor2` / `send --donor-dat --donor-spr`, walk phases 0, 2, 4, 6 a direction, prompts in
+  `art_import/donor2_redraw_words.csv`, 19 requests in `gemini_requests.csv`, the trolls twice for their lean) and was cut back
+  onto the canvas. `--redraw RD` takes RD/KEY: each walk frame held for two phases, the idle the first frame breathing (the
+  most leaning one in south or east when the first is under the O728 band), the craft forms, then one whole pixel shift onto
+  the O585 point. Column `redraw` of the table is the digest of the cut frames. The answers stay out of git, beside the donor
+  files.
 - **Build.** See "Pair 122 (pending)" step 10. `live DAT SPR` is pending while PAIR_ASSETS < 122.
 - **Tests**: `gen_donor2_monsters_test.py` (synthetic donor pictures through recolour, motion and placement, refusals; fx venv),
   `server/tools/install_monster_donor2_looks_test.py`.

@@ -12,11 +12,17 @@ cores deles", after the review of that client's sprites ("Temos permissão").
     python3 -I gen_donor2_monsters.py live DAT SPR                  # the pair holds every outfit at its id, as the sums say (pending below 122)
     python3 -I gen_donor2_monsters.py preview OUT_DIR --dat D --spr S [--pair DAT SPR]   # before / after sheets and an MP4 (never committed)
 
-Source. The owner holds permission for the client's art (owner 2026-12-21). It never enters the repository and is never sent to a web
-or AI service: committed are this tool, the table art_import/donor2_monsters.csv and art_import/donor2_monsters.sums. `--dat` / `--spr`
-name the donor files; `src` of a row is the first 12 hex digits of the sha256 of the donor outfit's pictures (every group, direction and
-phase, in order), so the
-table names no file and no client.
+Source. The owner holds permission for the client's art (owner 2026-12-21). It never enters the repository: committed are this tool,
+the table art_import/donor2_monsters.csv, art_import/donor2_monsters.sums and the prompts art_import/donor2_redraw_words.csv.
+`--dat` / `--spr` name the donor files; `src` of a row is the first 12 hex digits of the sha256 of the donor outfit's pictures (every
+group, direction and phase, in order), so the table names no file and no client.
+
+Redraw (owner 2026-12-21 "Pode enviar", "Pode fazer"). The recoloured outfit is the only donor art that may go to the Gemini image
+model, through gemini_redraw.py ref-donor2 / send --donor-dat --donor-spr (the walk phases 0, 2, 4, 6 a direction, the prompt of
+donor2_redraw_words.csv), cut back onto this tool's canvas by gemini_redraw.py cut into REDRAW/KEY. `--redraw REDRAW` (table, sums,
+build, preview) then takes the answer: each of the four walk frames held for two phases, the idle the first of them breathing (in south or east the one that leans most when the first is under the O728 band), the craft
+forms again; the row's `redraw` is the first 12 hex of the sha256 of the cut frames ('-' without). The answers stay out of git like
+the donor art (kept beside the donor files).
 
 What is done to each donor outfit, all by code:
   * recolour (RECIPES, one per key) to our look (CLAUDE.md "Monster art"): a dark low-key body of one hue, its lightness ranked over
@@ -111,7 +117,9 @@ RECIPES = {
     'irongolem': dict(bh=220, bs=0.14, ah=28, acc=('top', 0.025)),
 }
 KEYS = tuple(k for k, _d, _m in MONSTERS)
-HEADER = D.HEADER + ['donor', 'craft', 'rows_off', 'recolour']
+HEADER = D.HEADER + ['donor', 'craft', 'rows_off', 'recolour', 'redraw']
+WORDS = os.path.join(ART, 'donor2_redraw_words.csv')
+REDRAW_WALK = 4                     # the walk phases 0, 2, 4, 6 a direction go to the model (gemini_redraw.donor2_picks)
 
 
 def rows(path=TABLE):
@@ -152,11 +160,32 @@ def problems(table=None, sums=None, first=FIRST_NEW):
             out.append('%s: recolour %s, RECIPES says %s (run table --write)' % (k, r.get('recolour'), recipe_text(RECIPES[k])))
         if r.get('craft') not in FORMS or not (r.get('rows_off') or '').isdigit():
             out.append('%s: craft %s / rows_off %s, a form of FORMS and a count' % (k, r.get('craft'), r.get('rows_off')))
+    for r, k in zip(t, KEYS):
+        rd = r.get('redraw') or ''
+        if rd != '-' and not (len(rd) == 12 and all(c in '0123456789abcdef' for c in rd)):
+            out.append('%s: redraw %r, 12 hex digits or -' % (k, rd))
+    out += words_problems()
     for k in KEYS:
         if k not in RECIPES:
             out.append('%s: no recipe in RECIPES' % k)
     if len(set(d for _k, d, _m in MONSTERS)) != len(MONSTERS) or len(set(m for _k, _d, m in MONSTERS)) != len(MONSTERS):
         out.append('MONSTERS: a donor outfit or a monster twice')
+    return out
+
+
+def words_problems(path=WORDS):
+    """the prompts: a row per key of MONSTERS in its order, the monster's name, a prompt that keeps the reference's frames"""
+    import csv
+    if not os.path.exists(path):
+        return ['%s is missing' % os.path.basename(path)]
+    with open(path, encoding='utf-8', newline='') as f:
+        rs = list(csv.DictReader(f))
+    out = []
+    if [(r['key'], r['monster']) for r in rs] != [(k, m) for k, _d, m in MONSTERS]:
+        out.append('%s: the rows are not MONSTERS, in its order' % os.path.basename(path))
+    for r in rs:
+        if 'magenta' not in r['prompt'] or 'same pose, frames, size and pixel grid' not in r['prompt']:
+            out.append('%s: the prompt must keep the reference (magenta cells, same pose, frames, size and pixel grid)' % r['key'])
     return out
 
 
@@ -341,8 +370,91 @@ class _ours(object):
         D.lean_problems, D.FLOAT = self.old
 
 
-def measure(dat, spr, key, did, new):
-    """(table row, placed frames) of one donor outfit"""
+def redraw_frames(redraw, key):
+    """{direction: [4 frames]} of the cut Gemini answer of a key (gemini_redraw.py cut into REDRAW/KEY: DIRECTION/frame_NNN.png),
+    None when the folder has none"""
+    import gemini_redraw as GR
+    d = os.path.join(redraw, key)
+    if not os.path.isdir(d):
+        return None
+    by = GR.read_frames(d)
+    if sorted(by) != sorted(GR.DIRS) or any(len(v) != REDRAW_WALK for v in by.values()):
+        raise ValueError('%s: the redraw needs %d frames in each of %s' % (d, REDRAW_WALK, ', '.join(GR.DIRS)))
+    return by
+
+
+def _sha12_redraw(by):
+    import hashlib
+    h = hashlib.sha256()
+    for name in sorted(by):
+        for a in by[name]:
+            h.update(name.encode())
+            h.update(a.tobytes())
+    return h.hexdigest()[:12]
+
+
+def redrawn(r, placed, by):
+    """the row and placed frames with the Gemini redraw in place of the recoloured pictures: the four walk frames (phases 0, 2, 4, 6)
+    each held for two phases, the idle the first walk frame breathing (BREATH_ROWS; south or east: the one that leans most when the first is under the O728 band), the O887 forms on the result; the placement,
+    lean and canvas are those of the recoloured build (the redraw was cut back onto that canvas, never sheared)"""
+    import numpy as np
+    import fun_costume_motion as F
+    import gemini_redraw as GR
+    import oblique_lean as L
+    canvas = placed[('walk', 0)][0].shape
+    base = {}
+    for d, name in enumerate(GR.DIRS):
+        fr = [np.ascontiguousarray(a, np.uint8) for a in by[name]]
+        if any(a.shape != canvas for a in fr):
+            raise ValueError('%s: the redraw frames are not on the %s canvas' % (r['key'], canvas))
+        for a in fr:
+            a[..., 3] = np.where(a[..., 3] >= 128, 255, 0)
+            a[a[..., 3] == 0] = 0
+        base[('walk', d)] = [fr[i // 2] for i in range(WALK)]
+        stand = 0   # the first walk frame; in south or east, when it stands under the O728 band, the one that leans most
+        if d in (1, 2) and L.lean(fr[0]) < L.LEAN[0]:
+            stand = max(range(len(fr)), key=lambda i: (round(L.lean(fr[i]), 1), -i))
+        base[('idle', d)] = F.breath_cycle(fr[stand], IDLE, F.BREATH_ROWS)
+    best = None
+    for f in FORMS:
+        cand = {kk: [K.form(a, f) for a in lst] for kk, lst in base.items()}
+        off = K.rows_off(cand)
+        if best is None or off < best[0]:
+            best = (off, f, cand)
+        if off <= ALLOW:
+            break
+    off, f, out = best
+    out = _stand_on_rule(r, out)
+    r = dict(r, idle=str(IDLE), idle_ms=str(D.idle_ms_for(IDLE)), craft=f, rows_off=str(off), colours=str(D.colours(out)),
+             pixels=str(sum(P.opaque(a) for lst in out.values() for a in lst)), redraw=_sha12_redraw(by))
+    return r, out
+
+
+def _shift(a, dx, dy):
+    import numpy as np
+    out = np.zeros_like(a)
+    h, w = a.shape[:2]
+    ys, xs = np.nonzero(a[..., 3] > 0)
+    if len(xs) and (xs.min() + dx < 0 or ys.min() + dy < 0 or xs.max() + dx >= w or ys.max() + dy >= h):
+        raise ValueError('the redraw would leave its canvas when moved onto the standing point')
+    out[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)] = a[max(0, -dy):h - max(0, dy), max(0, -dx):w - max(0, dx)]
+    return out
+
+
+def _stand_on_rule(r, placed):
+    """every frame moved by one whole pixel shift so the outfit stands on the O585 point (gen_pixellab_monsters.measure_cells), as
+    the recoloured build does: the cut aligns the redraw's feet to the reference frames, the standing measure is the outfit's own"""
+    for _ in range(3):
+        m = P.measure_cells(r, placed)
+        dx, dy = int(round(P.TX - m['stand'][0])), int(round(m['want_y'] - m['stand'][1]))
+        if not dx and not dy:
+            break
+        placed = {kk: [_shift(a, dx, dy) for a in lst] for kk, lst in placed.items()}
+    return placed
+
+
+def measure(dat, spr, key, did, new, redraw=None):
+    """(table row, placed frames) of one donor outfit; with redraw (a folder of cut Gemini answers, REDRAW/KEY) its redraw"""
     raw = donor_frames(dat, spr, did)
     src = _sha12_frames(raw)
     full = motion(recolour_all(raw, RECIPES[key]))
@@ -366,7 +478,10 @@ def measure(dat, spr, key, did, new):
          'idle_frames': '/'.join(str(len(raw[('idle', d)])) for d in range(4)),
          'walk_frames': '/'.join(str(len(raw[('walk', d)])) for d in range(4)),
          'colours': str(D.colours(placed)), 'pixels': str(sum(P.opaque(a) for lst in placed.values() for a in lst)),
-         'donor': str(did), 'craft': f, 'rows_off': str(off), 'recolour': recipe_text(RECIPES[key])}
+         'donor': str(did), 'craft': f, 'rows_off': str(off), 'recolour': recipe_text(RECIPES[key]), 'redraw': '-'}
+    by = redraw_frames(redraw, key) if redraw else None
+    if by is not None:
+        r, placed = redrawn(r, placed, by)
     return r, placed
 
 
@@ -385,7 +500,7 @@ def frame_problems(r, placed):
         return [_here(x) for x in D.frame_problems(r, placed)]
 
 
-def measured(dat_path, spr_path, first=FIRST_NEW, keys=None, check_frames=True):
+def measured(dat_path, spr_path, first=FIRST_NEW, keys=None, check_frames=True, redraw=None):
     """[(row, placed)] of the rows of MONSTERS (or the keys named) from the donor files"""
     from datspr import Dat, Spr
     dat, spr = Dat(dat_path), Spr(spr_path)
@@ -394,7 +509,7 @@ def measured(dat_path, spr_path, first=FIRST_NEW, keys=None, check_frames=True):
         if keys and key not in keys:
             continue
         try:
-            r, placed = measure(dat, spr, key, did, first + i)
+            r, placed = measure(dat, spr, key, did, first + i, redraw)
         except ValueError as e:
             raise SystemExit('donor outfit %d (%s): %s' % (did, key, e))
         bad = frame_problems(r, placed) if check_frames else []
@@ -417,10 +532,10 @@ def sums_text(sums):
             + ''.join('%s %s\n' % (k, sums[k]) for k in sorted(sums, key=int)))
 
 
-def sums_problems(dat, spr, table=None, sums=None):
+def sums_problems(dat, spr, table=None, sums=None, redraw=None):
     t = rows() if table is None else table
     s = read_sums() if sums is None else sums
-    ms = measured(dat, spr, int(t[0]['new']))
+    ms = measured(dat, spr, int(t[0]['new']), redraw=redraw)
     out = []
     for (r, _p), old in zip(ms, t):
         diff = [k for k in HEADER if r[k] != old.get(k)]
@@ -476,7 +591,7 @@ def write_map(check=False, path=MAP):
 
 # ---------------------------------------------------------------- the pair
 
-def build(dat, spr, out_dir, donor_dat, donor_spr, first=FIRST_NEW, log=print):
+def build(dat, spr, out_dir, donor_dat, donor_spr, first=FIRST_NEW, log=print, redraw=None):
     """a pair of first - 1 outfits in -> one outfit per row in OUT_DIR; the donor files must give the committed table and sums"""
     from datspr import Dat
     if os.path.exists(out_dir):
@@ -484,7 +599,7 @@ def build(dat, spr, out_dir, donor_dat, donor_spr, first=FIRST_NEW, log=print):
     n = len(Dat(dat).outfits)
     if n != first - 1:
         raise SystemExit('refused: the input pair has %d outfits, this step needs %d (pair 122 after step 4)' % (n, first - 1))
-    ms = measured(donor_dat, donor_spr, first)
+    ms = measured(donor_dat, donor_spr, first, redraw=redraw)
     t = rows()
     for (r, _p), old in zip(ms, t):
         if any(r[k] != old.get(k) for k in HEADER):
@@ -527,14 +642,14 @@ def live(dat, spr, table=None, sums=None, first=FIRST_NEW, log=print, assets=Non
 
 # ---------------------------------------------------------------- the preview (never committed)
 
-def preview(out_dir, donor_dat, donor_spr, pair=None, log=print):
+def preview(out_dir, donor_dat, donor_spr, pair=None, log=print, redraw=None):
     """before / after sheets of the four standing pictures (2x), and an MP4 of the idle and walk of every monster on a pair floor"""
     import numpy as np
     from PIL import Image, ImageDraw, ImageFont
     from datspr import Dat, Spr
     os.makedirs(out_dir, exist_ok=True)
     dd, ds = Dat(donor_dat), Spr(donor_spr)
-    ms = measured(donor_dat, donor_spr, check_frames=False)
+    ms = measured(donor_dat, donor_spr, check_frames=False, redraw=redraw)
     try:
         font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 13)
     except OSError:
@@ -611,9 +726,9 @@ def main(argv):
             print('PROBLEM', line)
         print('monster_donor2_looks: %d rows, %d problems' % (len(MONSTERS), len(p)))
         return 1 if p else 0
-    ddat, dspr = W.opt(a, '--dat'), W.opt(a, '--spr')
+    ddat, dspr, rd = W.opt(a, '--dat'), W.opt(a, '--spr'), W.opt(a, '--redraw')
     if cmd == 'table' and ddat and dspr:
-        ms = measured(ddat, dspr)
+        ms = measured(ddat, dspr, redraw=rd)
         rs = [r for r, _p in ms]
         print(table_text(rs), end='')
         if '--write' in a:
@@ -622,7 +737,7 @@ def main(argv):
             print('wrote %s and %s' % (TABLE, SUMS))
         return 0
     if cmd == 'sums' and ddat and dspr:
-        p = problems() + sums_problems(ddat, dspr)
+        p = problems() + sums_problems(ddat, dspr, redraw=rd)
         for line in p:
             print('PROBLEM', line)
         print('donor2_monsters sums: %d problems' % len(p))
@@ -632,7 +747,7 @@ def main(argv):
         if p:
             print('\n'.join(p))
             return 1
-        ids = build(a[0], a[1], a[2], ddat, dspr)
+        ids = build(a[0], a[1], a[2], ddat, dspr, redraw=rd)
         p = live(os.path.join(a[2], 'Tibia.dat'), os.path.join(a[2], 'Tibia.spr'))
         for line in p:
             print('PROBLEM', line)
@@ -649,7 +764,7 @@ def main(argv):
             i = a.index('--pair')
             pair = (a[i + 1], a[i + 2])
             del a[i:i + 3]
-        preview(a[0], ddat, dspr, pair)
+        preview(a[0], ddat, dspr, pair, redraw=rd)
         return 0
     print(__doc__)
     return 2

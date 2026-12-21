@@ -1121,7 +1121,7 @@ for msg in campaignmon.problems() + campaignmon.words_problems() + campaignmon.m
     fail(f'server/data/monster/monster_campaign_looks.csv: {msg}')
 # the O1062 map (server/data/monster/monster_donor2_looks.csv, client pair 122): seventeen hunt monsters of the pool on the recoloured
 # outfits 3779-3795 of a second donated client (client/tools/sprites/gen_donor2_monsters.py, owner 2026-12-21). No player look, no look
-# another monster wears, an idle row (the build writes 4 phases, the Lancer Beetle 8), the ids in a row in map order
+# another monster wears, an idle row (the build writes 4 phases), the ids in a row in map order
 import gen_donor2_monsters as donor2mon
 _d2map = donor2mon.map_rows()
 for _n, _o, _nl in _d2map:
