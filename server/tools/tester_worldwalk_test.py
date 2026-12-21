@@ -1844,7 +1844,7 @@ rec = {}
 eq(asyncio.run(W.level_gate(hd, hd, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'health potions low: the leg breaks off, restocks')
 eq((rec.get('supply_breaks'), rec['restocks'][0]['held'], getattr(hd, 'grind_health_watch', None)), (1, [10, 500], None),
    'under the health floor mid-leg: a trip to the apothecary, the watch ends with the leg')
-hw = SimpleNamespace(grind_health_watch=(100, 0), tally={'potion:health': 85}, helper={'info': {'potions': {'health': 7618}}})
+hw = SimpleNamespace(grind_health_watch=(100, 0), tally={'potion:health': 85}, helper={'info': {'potions': {'health': 266}}})
 eq(W.supplies_low(hw), True, '100 at the read less 85 drunk is under the health floor')
 hw.tally['potion:health'] = 50
 eq(W.supplies_low(hw), False, '50 left: the leg goes on')
@@ -1869,7 +1869,7 @@ dh.inventory = [(10, 500)]
 rec = {}
 eq((asyncio.run(W.level_gate(dh, dh, W.new_state([], {}), dict(gated2[2]), rec)), dh.trips), ('grind health potions out', 1),
    'no health potions to buy: the gate ends, not in the pack')
-pr = SimpleNamespace(tally={'potion:health': 7}, helper={'info': {'potions': {'health': 7618}}})
+pr = SimpleNamespace(tally={'potion:health': 7}, helper={'info': {'potions': {'health': 266}}})
 eq(W.health_potions_left(pr), None, 'no bag read: unknown')
 pr.helper_answers = [{'n': [{'id': 7618, 'n': 30}, {'id': 7620, 'n': 0}]}]
 
@@ -1883,9 +1883,9 @@ pr.tally['potion:health'] = 27
 eq(W.health_potions_left(pio), 10, '30 at the read less 20 drunk since')
 pr.helper['info']['potions']['health'] = 0
 eq(W.health_potions_left(pio), 10, 'a 0 potion id (O823: one stack ran out, `info` asked again) is no false 0 left')
-pr.helper['info']['potions']['health'] = 9999
-eq(W.health_potions_left(pio), None, 'an Everfull flask: the bag count says nothing')
-pr.helper['info']['potions']['health'] = 7618
+pr.helper['info']['potions']['health'] = 38645
+eq(W.health_potions_left(pio), None, 'an Everfull flask (client id 38645): the bag count says nothing')
+pr.helper['info']['potions']['health'] = 266
 pr.helper_answers = [{'n': [{'id': 7618, 'n': 30}, {'id': 7588, 'n': 50}, {'id': 7620, 'n': 9}]}]
 eq(asyncio.run(W.potion_stock(pio, {}, 'x')), (80, 9), 'PR #816 review: the bag read sums every health potion tier')
 eq(W.health_potions_left(pio), 80, 'a stronger stack in the bag counts: no flee at the tier switch')
@@ -1920,7 +1920,7 @@ class InfoHealthGrind(InfoGrind):
     async def helper(self, command, kind, wait=4.0):
         if kind == 'info':
             self.cmds.append('info')
-            self.bot.helper['info']['potions']['health'] = 7618
+            self.bot.helper['info']['potions']['health'] = 266
             return {}
         return await GrindShop.helper(self, command, kind, wait)
 
@@ -1929,7 +1929,7 @@ ih = InfoHealthGrind(Map(), 'InfoHealthGrind', at=(1004, 1004, 7))
 ih.inventory = [(100, 500)]
 rec = {}
 eq(asyncio.run(W.level_gate(ih, ih, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'health potion id back: hunts on')
-eq((ih.cmds.count('info') >= 1, ih.bot.helper['info']['potions']['health'], rec.get('supply_breaks')), (True, 7618, None),
+eq((ih.cmds.count('info') >= 1, ih.bot.helper['info']['potions']['health'], rec.get('supply_breaks')), (True, 266, None),
    'the gate asks `info` for the health potion too: no tight loop of broken legs')
 
 
@@ -2559,6 +2559,19 @@ try:
     _kb.retreat_boxed = {'at': (1, 1, 7), 'n': _TC.FOOT_BOXED, 'since': 240.0, 'last': 241.0}
     _kb.keep_alive(241.0)
     eq(_said.count('!tester town'), 1, 'no second flee from the temple while the flag holds')
+    # PR #816 re-review: `info` gives the client id of the health potion (266 for the stock one), never a server id
+    _kb.last_resort, _kb.retreat_boxed, _kb.health, _kb.back_at = None, None, 60, None   # the temple rest of the boxed flee is over
+    _kb.helper['info'] = {'potions': {'health': 266}}
+    _kb.potion_read = (10, (getattr(_kb, 'tally', None) or {}).get('potion:health', 0))
+    _kb.hit_at = 299.5
+    _kb.keep_alive(300.0)
+    eq((_said.count('!tester town'), _kb.last_resort, len(_kb.flee_log)), (2, (300.0, 'potions'), 2),
+       '10 health potions left in a fight (client id 266): the counted last-resort flee')
+    _kb.last_resort = None
+    _kb.helper['info'] = {'potions': {'health': 38645}}
+    _kb.hit_at, _kb.back_at = 349.5, None
+    _kb.keep_alive(350.0)
+    eq((_said.count('!tester town'), _kb.last_resort), (2, None), 'an Everfull flask (client id 38645): no potions flee')
 finally:
     _T.TE.step_pause = _saved_pause
 

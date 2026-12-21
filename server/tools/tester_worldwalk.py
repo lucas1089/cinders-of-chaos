@@ -108,7 +108,21 @@ GRIND_POTION_FLOOR = 40
 # leg watched the mana potions only. Under GRIND_HEALTH_FLOOR health potions it breaks off as well; the read under GRIND_RESTOCK[0] sends it to town.
 GRIND_HEALTH_FLOOR = 25
 # the health potion tiers the bot may carry (install_potions.py): a bag read sums them, so a stronger stack that ran out is no false 0
-HEALTH_POTIONS = (7618, 7588, 7591, 8473, 26031)
+HEALTH_POTIONS = (7618, 7588, 7591, 8473, 26031)   # server ids: `!tester count` asks player:getItemCount
+
+
+def everfull_client_ids(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos',
+                                            'potions_config.lua')):
+    """the client ids of the Everfull flasks (potions_config.lua clientId): `!tester info` names the potion a bot drinks by its
+    client id (tester_helper.lua getClientId), a stock health potion is 266, never one of the server ids above"""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return frozenset(int(n) for n in re.findall(r'clientId\s*=\s*(\d+)', f.read()))
+    except OSError:
+        return frozenset(range(38645, 38657))
+
+
+EVERFULL_CLIENT_IDS = everfull_client_ids()
 # O1050: the Gambler of the act's town, with the story bot's own gold (no grant).
 # Live run 49931214440: a level 43 Mystic in its level 8 gear lost 35 % mana to
 # one charger hit. The slots that give the most armour go first.
@@ -496,12 +510,12 @@ def supplies_low(io):
 
 def health_potions_left(io):
     """the health potions (every tier of HEALTH_POTIONS) of the bot's last bag read (potion_stock) less those drunk since; None unknown,
-    or while the bot drinks another kind (an Everfull flask). A 0 potion id is no 0 left: O823 sets it when one stack ran out and asks
+    or while the bot drinks an Everfull flask (its client id, EVERFULL_CLIENT_IDS: `info` gives client ids). A 0 potion id is no 0 left: O823 sets it when one stack ran out and asks
     `info` again (a weaker tier may be in the bag). testers.py keep_alive flees on it in a fight (tester_core.foot_last_flee)"""
     bot = bot_of(io)
     helper = getattr(bot, 'helper', None)
     pots = ((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}
-    if pots.get('health') and pots['health'] not in HEALTH_POTIONS:
+    if pots.get('health') in EVERFULL_CLIENT_IDS:
         return None
     read = getattr(bot, 'potion_read', None)
     if not read:
