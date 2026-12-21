@@ -595,6 +595,30 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     o2 = WC_.world_faults(ot, ow, osurf, {7}, keep=1 << 30, edges_only=True, only=o_todo)
     ok(o_todo and o1['no_piece'] == o2['no_piece'] and o1['no_piece'][0] < len(o_todo),
        'world_faults over the laid tiles only: the same no_piece as a whole pass: %s %s' % (o1['no_piece'], o2['no_piece']))
+    # O1063 (owner's crop of Campos de Varn, 2026-12-21): the sea a few tiles wide round the land and the black past it
+    # in the player's view; view_black counts it (a floor below showing through is no black), fill_view_black lays the
+    # deep sea past the sea and the rock past the land
+    vt = {}
+    for x in range(-2, 8):
+        for y in range(-2, 8):
+            if 0 <= x < 6 and 0 <= y < 6:
+                vt[(x, y, 7)] = dict(ground=3152, items=[], flags=0)
+            elif x < 6:
+                vt[(x, y, 7)] = dict(ground=deep, items=[], flags=0, sea=1)
+    vt[(14, 12, 8)] = dict(ground=3152, items=[], flags=0)      # shows through at 13, 11 of floor 7
+    vw = {k for k, t in vt.items() if t['ground'] == 3152 and k[2] == 7}
+    vsurf = WG.Surface(vt, vw, [], 116, stock=True)
+    vb = WC_.world_faults(vt, vw, vsurf, {7}, view=True)
+    seen_ = (6 + 2 * WC_.VIEW_X) * (6 + 2 * WC_.VIEW_Y)
+    ok(vb['view_black'][0] == seen_ - 8 * 10 - 1 and WC_.world_faults(vt, vw, vsurf, {7})['view_black'][0] == 0,
+       'view_black: the black in view of the land, past the sea and its open east side: %s' % vb['view_black'][0])
+    vnew = WC_.fill_view_black(vsurf, vt, vw, {}, [dict(z=7, layout=dict(rect=(0, 0, 5, 5)), theme='earth')],
+                               [types.SimpleNamespace(ridge_ground=WCN.MOUNTAIN)], {7}, deep)
+    sea_ = {k for k in vnew if vt[k]['ground'] == deep and vt[k].get('sea')}
+    rock_ = {k for k in vnew if vt[k]['ground'] == WCN.MOUNTAIN}
+    ok(len(vnew) == vb['view_black'][0] and sea_ | rock_ == vnew and (-5, 3, 7) in sea_ and (6, 3, 7) in rock_
+       and (7, 3, 7) in rock_ and not WC_.view_black(vt, vw, {7}),
+       'filled: the sea goes on past the sea, the rock past the land, no black left: %d sea %d rock' % (len(sea_), len(rock_)))
     order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
     ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
     ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')

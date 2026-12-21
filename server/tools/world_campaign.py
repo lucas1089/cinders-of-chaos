@@ -1756,7 +1756,8 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     if dropped or cleared:   # O988: a blocking piece on a walkable tile: not walkable, or its piece off where it cut a way
         W('blocking pieces: %d tile(s) no longer counted walkable, %d cleared of their piece to keep a way open (first %s)' % (
             len(dropped), len(cleared), ', '.join('%d,%d,%d' % k for k in sorted(cleared)[:3]) or '-'))
-    faults = world_faults(tiles, walk, surf, floors, bfoot, rects=[(rec['layout']['rect'], rec['z']) for rec in conts])
+    faults = world_faults(tiles, walk, surf, floors, bfoot, rects=[(rec['layout']['rect'], rec['z']) for rec in conts],
+                          view=True)
     for kind in FAULTS:
         n, at = faults[kind]
         if n:
@@ -2132,10 +2133,21 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
     # O980: the coast mended (no square notch, no long straight run, no band against the black) and laid again
     cfg = WG.audit_cfg(surf.client_pair)
     deep = ((cfg.get('water') or {}).get('families', {}).get('water_deep', {}).get('grounds') or [[None]])[0][0]
-    surf.coast_mended = WCN.coast_mend(tiles, walk, floors, deep) if deep else set()
-    for k in sorted(redo_round(tiles, surf.coast_mended)):
-        surf.lay(k)
-    patched = seal_land_black(surf, tiles, owner, conts, grids, deep)
+    # O1063: the sea ends 4-9 tiles off the coast, inside the client's view: the black beyond it is filled before the
+    # mend (the coast where the new sea meets the rock is mended with the rest), and again after it (a new beach tile
+    # of the mend sees a little further)
+    viewed, surf.coast_mended = set(), set()
+    for _round in range(4):
+        more = fill_view_black(surf, tiles, walk, owner, conts, grids, floors, deep, prior=viewed)
+        if _round and not more:
+            break
+        viewed |= more
+        mended = WCN.coast_mend(tiles, walk, floors, deep) if deep else set()
+        surf.coast_mended |= mended
+        for k in sorted(redo_round(tiles, mended | more)):
+            surf.lay(k)
+    patched = seal_land_black(surf, tiles, owner, conts, grids, deep) | viewed
+    patched |= fill_view_black(surf, tiles, walk, owner, conts, grids, floors, deep, prior=viewed)
     for k in sorted(redo_round(tiles, patched)):
         surf.lay(k)
     surf.shored = WCN.lay_shores(tiles, floors, cfg)
@@ -2181,7 +2193,169 @@ def seal_land_black(surf, tiles, owner, conts, grids, deep):
     return new
 
 
-def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_only=False, only=None):
+VIEW_X, VIEW_Y = 8, 6    # O1063: the client draws 8 tiles each side across and 6 up and down round the player
+
+
+def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
+    """O1063: the black a player sees: every position of the given floors with no tile and no floor below showing
+    through (a tile n floors down draws n tiles up and left, the shows_below rule of world_faults), within `view`
+    (across, up and down) of a walkable tile of its floor -> sorted [(x, y, z)]"""
+    import numpy as np
+    vx, vy = view
+    by_z = {}
+    for k in tiles:
+        by_z.setdefault(k[2], []).append(k)
+    walk_z = {}
+    for k in walk:
+        if k[2] in floors and k in tiles:
+            walk_z.setdefault(k[2], []).append(k)
+    out = []
+    for z in sorted(walk_z):
+        w = np.array(walk_z[z], dtype=np.int64)
+        x0, y0 = int(w[:, 0].min()) - vx, int(w[:, 1].min()) - vy
+        x1, y1 = int(w[:, 0].max()) + vx, int(w[:, 1].max()) + vy
+        H, W = y1 - y0 + 1, x1 - x0 + 1
+        occ = np.zeros((H, W), dtype=bool)
+        for z2 in range(z, 16):
+            if z2 not in by_z:
+                continue
+            a = np.array(by_z[z2], dtype=np.int64)
+            for e in sorted({0, z2 - z}):
+                xs, ys = a[:, 0] - e, a[:, 1] - e
+                m = (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
+                occ[ys[m] - y0, xs[m] - x0] = True
+        # the view of every walkable tile: a box sum of the walkable cells (an integral image)
+        wm = np.zeros((H + 1, W + 1), dtype=np.int32)
+        np.add.at(wm, (w[:, 1] - y0 + 1, w[:, 0] - x0 + 1), 1)
+        ii = wm.cumsum(0).cumsum(1)
+        r = np.arange(H)
+        c = np.arange(W)
+        ra, rb = np.clip(r - vy, 0, H), np.clip(r + vy + 1, 0, H)
+        ca, cb = np.clip(c - vx, 0, W), np.clip(c + vx + 1, 0, W)
+        seen = (ii[rb][:, cb] - ii[ra][:, cb] - ii[rb][:, ca] + ii[ra][:, ca]) > 0
+        for rr, cc in zip(*np.nonzero(seen & ~occ)):
+            out.append((int(cc) + x0, int(rr) + y0, z))
+    return sorted(out)
+
+
+def fill_view_black(surf, tiles, walk, owner, conts, grids, floors, deep, prior=()):
+    """O1063: the owner's crop of Campos de Varn (2026-12-21): the sea of a continent is 4-9 tiles wide (world_continent
+    SEA), so from the coast the player saw the black past it, in steps where the region box cut it. Every position of
+    view_black takes the ground of the nearest tile, by a walk out from the tiles round it (the sea first at a tie):
+    the sea goes on as deep water (its `sea` mark too), lava and the void as themselves, anything else (the land, a
+    ridge, a frame) as the rock of that floor (seal_world's rule: the continent's ridge, the planner's rock off it).
+    Then the line where the two walks met is smoothed over the new tiles and `prior` (the tiles an earlier round
+    filled) -> the tiles laid"""
+    black = view_black(tiles, walk, floors)
+    if not black:
+        return set()
+    cfg = WG.audit_cfg(surf.client_pair)
+    _shore, _take, water = WCN.shore_sets(cfg)
+    flat = {'lava'} | {f for f in surf.families if 'void' in f}
+    rects = [(rec['layout']['rect'], rec['z'], grids[ci].ridge_ground) for ci, rec in enumerate(conts)]
+
+    def rock_at(k):
+        # the ridge of the nearest continent of the floor (a copy's block lies off its continent's rectangle; two
+        # continents may share a floor: the hell's lava is no rock of the earth)
+        best = None
+        for (x1, y1, x2, y2), z, g in rects:
+            if z != k[2] or not g:
+                continue
+            d = max(x1 - k[0], k[0] - x2, 0) + max(y1 - k[1], k[1] - y2, 0)
+            if best is None or d < best[0]:
+                best = (d, g)
+        return best[1] if best else ROCK_FILL
+
+    def fill_of(s):
+        t = tiles[s]
+        g = t.get('ground')
+        if g in water:
+            return 0, (deep or g), bool(t.get('sea'))
+        if surf.fam.get(g) in flat:
+            return 0, g, False
+        return 1, None, False
+    todo = set(black)
+    got = {}
+    was = {}
+    for k in prior:
+        if k in tiles and tiles[k].get('ground') and k not in walk:
+            rank, _g, _sea = fill_of(k)
+            got[k] = (tiles[k]['ground'], bool(tiles[k].get('sea')), None, rank)
+            was[k] = got[k][:3] + (0 if got[k][0] in water else 1,)
+    front = []
+    for k in black:
+        best = None
+        for dx, dy in C.D8:
+            s = (k[0] + dx, k[1] + dy, k[2])
+            if s in tiles and tiles[s].get('ground'):
+                rank, g, sea = fill_of(s)
+                cand = (rank, s, g if g else rock_at(k), sea)
+                if best is None or cand[:2] < best[:2]:
+                    best = cand
+        if best:
+            front.append((best[0], k, best[2], best[3], best[1]))
+    while front:
+        front.sort()
+        nxt = {}
+        for rank, k, g, sea, src in front:
+            if k in got:
+                continue
+            got[k] = (g, sea, src, rank)
+            for dx, dy in C.D8:
+                q = (k[0] + dx, k[1] + dy, k[2])
+                if q in todo and q not in got:
+                    cand = (rank, q, g if rank == 0 else rock_at(q), sea, src)
+                    if q not in nxt or cand[0] < nxt[q][0]:
+                        nxt[q] = cand
+        front = list(nxt.values())
+    # the line where the sea's walk met the rock's: a new tile with 3 or 4 sides (or 5 of its 8 round it) of the other
+    # kind (water or not, as world_faults `coast_notch` reads it) takes it, until none is left: no thin line of rock in
+    # the sea, no notch
+    D4_ = ((0, -1), (1, 0), (0, 1), (-1, 0))
+    for k, (g, sea, src, _rank) in list(got.items()):
+        got[k] = (g, sea, src, 0 if g in water else 1)
+
+    def kind(q):
+        if q in got:
+            return got[q][3]
+        t = tiles.get(q)
+        return None if t is None or not t.get('ground') else (0 if t['ground'] in water else 1)
+
+    def ground_of(q):
+        return got[q][:2] if q in got else (tiles[q]['ground'], bool(tiles[q].get('sea')))
+    for _round in range(12):
+        flip = []
+        for k in sorted(got):
+            mine = got[k][3]
+            n4 = sum(1 for dx, dy in D4_ if kind((k[0] + dx, k[1] + dy, k[2])) == 1 - mine)
+            n8 = sum(1 for dx, dy in C.D8 if kind((k[0] + dx, k[1] + dy, k[2])) == 1 - mine)
+            if n4 >= 3 or n8 >= 5:
+                flip.append(k)
+        if not flip:
+            break
+        for k in flip:
+            src, want = got[k][2], 1 - got[k][3]
+            q = next(q for q in ((k[0] + dx, k[1] + dy, k[2]) for dx, dy in D4_ + C.D8) if kind(q) == want)
+            gq, seaq = ground_of(q)
+            if want == 0:
+                got[k] = (gq, seaq, src, 0)
+            else:
+                got[k] = (gq if surf.fam.get(gq) in flat else rock_at(k), False, src, 1)
+    new = set()
+    for k in sorted(got):
+        if was.get(k) == got[k]:
+            continue
+        g, sea, src, _rank = got[k]
+        tiles[k] = dict(ground=g, items=[], flags=0)
+        if sea:
+            tiles[k]['sea'] = 1
+        if src in owner:
+            owner[k] = owner[src]
+        new.add(k)
+    return new
+
+
+def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_only=False, only=None, view=False):
     """O974: the map faults of a campaign world that CI fails on, counted on the given floors: a tile with no ground,
     a walkable floor next to no tile (cut off against the black), two walkable families that meet with no edge either
     way (buildings left out: a house floor meets the street at its door), a contact whose edge pieces the tile does
@@ -2197,6 +2371,8 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
     O980: a tile east, south or south-east of the mountain without the edge pieces the border rule gives it
     (`mountain_gap`: the small black triangles where a dungeon wall's corner met the gravel); the coast of the sea
     (coast_faults: `coast_notch`, `coast_run`, `coast_thin`)
+    O1063: with `view`, a position with no tile and no floor below showing in a player's view of a walkable tile
+    (`view_black`, view_black: the black past the sea the owner's crop of Campos de Varn showed)
     edges_only (O1030, the last pass's rounds that only ask for `no_piece`): the walkable edge checks alone
     (`void_edge`, `unbordered`, `no_piece`); the rest stays at 0, and the pass runs in a fraction of the time
     only (with edges_only): those tiles alone are looked at (the tiles the round before laid again)
@@ -2315,6 +2491,9 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
             add('no_piece', k)
     if not edges_only:
         coast_faults(tiles, floors, every, coast_grounds | road_grounds, surf, add)
+    if not edges_only and view:
+        for k in view_black(tiles, walk, floors):
+            add('view_black', k)
     return out
 
 
@@ -2369,7 +2548,7 @@ def coast_faults(tiles, floors, water, fine, surf, add):
 
 
 FAULTS = ('no_ground', 'void_edge', 'unbordered', 'no_piece', 'stair_like', 'ground_item', 'no_shore', 'land_black',
-          'cut_decor', 'mountain_cut', 'mountain_gap', 'coast_notch', 'coast_run', 'coast_thin')
+          'cut_decor', 'mountain_cut', 'mountain_gap', 'coast_notch', 'coast_run', 'coast_thin', 'view_black')
 
 
 def tale_levels():
