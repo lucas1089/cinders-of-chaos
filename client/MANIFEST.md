@@ -11261,9 +11261,9 @@ None of them was run in a client: the engine calls follow the base modules they 
   tiles along the path. No path: it floats 2 tiles in a line toward the target.
 - **Arrow.** Target out of view on this floor: an arrow on the game view edge, the name and the distance in tiles beside it.
   Another floor: the arrow on the target tile when in view, else on the edge, with the up / down mark and +1 / -2.
-- **Options** (base patch 0232, Options > Interface): "Quest guide" (`questGuide`, on) shows it below level 50;
-  "Quest guide after level 50" (`questGuideAlways`, off) keeps it later. The client tells the server `hello {on}` /
-  `set {on}`; the server sends targets only while on.
+- **Option** (base patches 0232, 0265, Options > Interface): "Quest guide" (`questGuide`) is off by default; when on it
+  shows at every level (owner 2026-12-21, no level rule). The client tells the server `hello {on}` / `set {on}`; the
+  server sends targets only while the wisp or the minimap objective wants them.
 - **Art** (`client/tools/gen_questguide_art.py`, `--check` in CI, own work): `wisp.png` 8 phases of 24 x 24 at 100 ms, an
   ember core with a 144 glow and a flicker tail, light from the top left; `arrow_<dir>.png` 16 x 16 in 8 directions;
   `floor_up.png` / `floor_down.png` 9 x 9. Alpha 0, 144 or 255 only (docs/SPRITE_STYLE.md).

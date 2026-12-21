@@ -8,14 +8,12 @@
 --   * the way: the client's own path search on the map it knows (g_map.findPath); the wisp sits LEAD tiles along it;
 --   * no path (the target is off the known map or on another floor): the wisp floats STRAIGHT tiles toward the target and an
 --     arrow on the edge of the game view points at it with the distance, plus an up / down mark for another floor.
--- Option (base patch 0232): `questGuide` (default on) shows it below level LEVEL_MAX; `questGuideAlways` (default off)
--- keeps it after that level too.
+-- Option (base patches 0232, 0265): `questGuide`, off by default; when on, at every level (owner 2026-12-21).
 
 QuestGuideCore = QuestGuideCore or {}
 local C = QuestGuideCore
 
 C.OPCODE = 123
-C.LEVEL_MAX = 50        -- on by default below this level
 C.LEAD = 3              -- tiles ahead along the path
 C.STRAIGHT = 2          -- tiles toward the target when there is no path
 C.FRAMES = 8            -- phases of the wisp strip
@@ -41,12 +39,9 @@ local function num(v, d)
   return v
 end
 
--- is the guide shown: the option (nil counts as on, the default without base patch 0232), the "after level 50" option,
--- the character's level
-function C.active(option, always, level)
-  if option == false then return false end
-  if always == true then return true end
-  return num(level, 0) < C.LEVEL_MAX
+-- is the guide shown: only when the option is on (nil, the state without base patch 0232, counts as off); no level rule
+function C.active(option)
+  return option == true
 end
 
 -- a clean target {x, y, z, n, s} or nil (the server's `target` data, or a picked marker)
@@ -212,8 +207,8 @@ function C.glide(cur, goal, dt, snap)
 end
 
 -- the option values as the engine hands them over (true / false / nil) -> what the server is told ({on})
-function C.hello(option, always, level)
-  return { on = C.active(option, always, level) }
+function C.hello(option)
+  return { on = C.active(option) }
 end
 
 return C

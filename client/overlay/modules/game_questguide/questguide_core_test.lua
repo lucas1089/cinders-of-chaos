@@ -1,5 +1,5 @@
 -- luajit questguide_core_test.lua && lua5.3 questguide_core_test.lua (CI runs it from the repo root)
--- The quest guide wisp's rules (O890): the option and the level rule, targets, the server message, the picked marker,
+-- The quest guide wisp's rules (O890): the option, targets, the server message, the picked marker,
 -- reached, the path tiles and the tile ahead, the compass, the screen point, the edge arrow and the floor mark, the label,
 -- the frame and the bob, the glide.
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
@@ -14,15 +14,14 @@ local function ok(c, what) eq(not not c, true, what) end
 
 eq(C.OPCODE, 123, 'opcode 123 (server ChaosOpcodes.questGuide)')
 
--- the option: on by default below level 50, off above unless "after level 50" is on
-eq(C.active(nil, nil, 1), true, 'default on at level 1')
-eq(C.active(true, false, 49), true, 'on at 49')
-eq(C.active(true, false, 50), false, 'off at 50 by default')
-eq(C.active(true, true, 300), true, 'after level 50 keeps it')
-eq(C.active(false, true, 10), false, 'the option off wins')
-eq(C.active(nil, nil, nil), true, 'no level yet: on')
-eq(C.hello(true, false, 60).on, false, 'hello tells the server off at 60')
-eq(C.hello(true, false, 8).on, true, 'hello on at 8')
+-- the option: off unless it is on, at every level (owner 2026-12-21)
+eq(C.active(nil), false, 'no option (no base patch): off')
+eq(C.active(false), false, 'off')
+eq(C.active(true), true, 'on')
+eq(C.active(true, false, 300), true, 'on at level 300: no level rule')
+eq(C.active(true, nil, 1), true, 'on at level 1')
+eq(C.hello(true).on, true, 'hello tells the server on')
+eq(C.hello(nil).on, false, 'hello off without the option')
 
 -- targets
 local t = C.target({ x = 100.6, y = 200, z = 7, n = 'Troll', s = 'mainquest' })

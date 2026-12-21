@@ -4,21 +4,21 @@
 -- A small ember wisp floats a few tiles ahead of the character on the way to the current quest target and an arrow on the
 -- edge of the game view points at a target out of view or on another floor, with its name, the distance and the floors.
 --   * the server's target: extended opcode 123, `target {x, y, z, n, s}` (the open main quest step's place, else the first
---     quest goal of the map markers), asked for with `hello {on}` at the game start and `set {on}` when the option or the level
---     rule turns it on or off, or game_mapmarkers' "Quest objective on the minimap" (on by default) wants it at any level
+--     quest goal of the map markers), asked for with `hello {on}` at the game start and `set {on}` when the option turns it
+--     on or off, or game_mapmarkers' "Quest objective on the minimap" (on by default) wants it at any level
 --     (nothing is sent to a client that shows neither);
 --   * a picked marker: game_mapmarkers calls pick(pos, name) on a Ctrl+click on the minimap (a marker, or any tile); it wins
 --     until the character reaches it or the player Ctrl+clicks again on the same place (clear()).
 -- The way: g_map.findPath on the map the client knows, on every step and at most every QuestGuideCore.PATH_MS; no path ->
--- a straight line toward the target. Options (base patch 0232): Options > Interface "Quest guide" (`questGuide`, on) below
--- level 50, "Quest guide after level 50" (`questGuideAlways`, off). Without the patch: on below level 50.
+-- a straight line toward the target. Option (base patches 0232, 0265): Options > Interface "Quest guide" (`questGuide`, off by
+-- default; when on, at every level, owner 2026-12-21). Without the patch: off.
 -- The widgets sit in one phantom layer over the game map panel (they never take the mouse). Not run in a client.
 
 local C = QuestGuideCore
 local IMG = '/images/chaos/questguide/'
 local TICK_MS = 33
 
-local opts = { guide = nil, always = nil }
+local opts = { guide = nil }
 local serverTarget, picked
 local active = false
 local told -- what the server was told last in this game (true / false / nil)
@@ -54,11 +54,6 @@ local function option(name)
   local ok, v = pcall(cs.getOption, name)
   if ok then return v end
   return nil
-end
-
-local function level()
-  local p = g_game.getLocalPlayer()
-  return p and p:getLevel() or 0
 end
 
 local function send(action, data)
@@ -231,10 +226,10 @@ local function tellMinimap()
   if mm and mm.onQuestTarget then mm.onQuestTarget() end
 end
 
--- the option and the level rule; the server is told when it changes
+-- the option; the server is told when it changes
 local function refresh()
   local online = g_game.isOnline()
-  local now = online and C.active(opts.guide, opts.always, level()) or false
+  local now = online and C.active(opts.guide) or false
   local want = online and (now or minimapWants()) or false
   if online and told ~= want then
     send(told == nil and 'hello' or 'set', { on = want })
@@ -263,7 +258,7 @@ end
 
 local function onGameStart()
   told = nil
-  opts.guide, opts.always = option('questGuide'), option('questGuideAlways')
+  opts.guide = option('questGuide')
   refresh()
 end
 
@@ -274,14 +269,9 @@ local function onGameEnd()
   detach()
 end
 
-local function onLevel()
-  refresh()
-end
-
 -- the settings module calls this when a value is applied (dataset.lua, base patch 0232)
 function onOption(name, value)
   if name == 'questGuide' then opts.guide = value end
-  if name == 'questGuideAlways' then opts.always = value end
   refresh()
 end
 
@@ -318,16 +308,13 @@ function init()
   handlers.tick = safe('tick', tick)
   handlers.opcode = safe('opcode', onMessage)
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
-  handlers.player = { onLevelChange = safe('level', onLevel) }
   ProtocolGame.registerExtendedJSONOpcode(C.OPCODE, handlers.opcode)
   connect(g_game, handlers.game)
-  connect(LocalPlayer, handlers.player)
   if g_game.isOnline() then onGameStart() end
 end
 
 function terminate()
   disconnect(g_game, handlers.game or {})
-  disconnect(LocalPlayer, handlers.player or {})
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, C.OPCODE)
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   detach()
