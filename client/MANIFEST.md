@@ -11867,3 +11867,16 @@ UI audit of 2026-12-16 (tour stills, items 13-25). Client overlay only, no base 
 - **Data.** Services: the class list starts with "Pick a class". Infinity Tower: Leave Tower only inside a run. Season
   Pass and Journey: reward glyphs from the hub menu's bar atlas (`PassView.glyphImage`), not letters. PvP: "Not rated"
   during placement. How it works: the title keeps "How it works" when the card is narrow.
+
+## Cutscenes (O1061, `game_cutscenes`)
+
+The server (`data/scripts/chaos/cutscene.lua`, extended opcode 133; server/README.md "Cutscenes (O1061)") sends a
+scene; the module plays it over the game screen. Black bars top and bottom, a black fade, a caption at the bottom, the
+camera gliding tile by tile to a spot near the player and back (`setCameraPosition`, then `followCreature`), figures
+made in the client only (`Creature.create`, no bars, no target, passable) that walk a tile at a time facing the way
+they go, turn and speak (a speech text, else the caption), magic effects on tiles and a shake of the map panel that dies
+down. Esc or "Skip (Esc)" ends a scene that allows it. At the end the camera follows the player again, the figures go,
+the map panel's margins come back and the client tells the server `done`. Rules in `cutscenelogic.lua`: the server's
+message read safely, the due steps, the glide on whole tiles, the fade, the shake, the facing
+(`cutscenelogic_test.lua` in the client loop, which also reads every scene of the server config).
+

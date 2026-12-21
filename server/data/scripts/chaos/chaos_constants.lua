@@ -2813,6 +2813,13 @@ ChaosOpcodes.containerTidy = 162
 ChaosOpcodes.serverSave = 175
 ChaosOpcodes.sessionRecap = 177
 Chaos.tables.sessionRecap = "chaos_session_recap"
+-- Cutscenes (cutscene.lua, cutscene_core.lua, cutscene_config.lua; server/README.md "Cutscenes (O1061)"; client game_cutscenes).
+-- 133 is free in the reference server, the base client's ExtendedIds, every Chaos script and every client module (README
+-- "Opcode collision check"; tests/cutscene_test.lua). Server -> client `play {id, len, skip, steps}` / `stop {id}`, client
+-- -> server `skip {}` / `done {}`. Storage block 7103410 - 7103419: +0 the scenes seen (a bit per scene index), +1 os.time
+-- of the last scene.
+ChaosOpcodes.cutscene = 133
+Chaos.storage.cutscene = 7103410
 -- Line spell quests (spellquest.lua, spellquest_core.lua, spellquest_config.lua; server/README.md "Line spell quests"): three
 -- quests per class line, 10 storages each from 7101040 (7101040 - 7101069). Quest n (1..3) base = spellQuest + 10 x (n - 1):
 -- +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 counted kills, +2 fragments, +3 pity counter, +4 trial attempts,
