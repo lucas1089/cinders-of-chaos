@@ -147,7 +147,7 @@ eq(NP.inflatedFix(1, 300, {maxHealth = want.health, maxMana = inf.maxMana}, gain
 
 -- the login repair on a mocked player: maximums reset, current health and mana come down, a second login does nothing
 do
-  local st = {mh = want.health, mm = 536000000, h = want.health, mn = 500000000}
+  local st = {mh = want.health, mm = 536000000, h = want.health, mn = 500000000, addManaCalls = 0}
   local pl = {}
   function pl:getVocation() return {getId = function() return 1 end, getHealthGain = function() return gains[1].hp end,
     getManaGain = function() return gains[1].mana end, getCapacityGain = function() return gains[1].cap end} end
@@ -156,12 +156,13 @@ do
   function pl:getMaxHealth() return st.mh end
   function pl:getMaxMana() return st.mm end
   function pl:setMaxHealth(v) st.mh = v; if st.h > v then st.h = v end end
-  function pl:setMaxMana(v) st.mm = v; if st.mn > v then st.mn = v end end
+  function pl:setMaxMana(v) st.mm = v end
   function pl:getHealth() return st.h end
   function pl:getMana() return st.mn end
   function pl:setHealth(v) st.h = math.min(v, st.mh) end
-  function pl:setMana(v) st.mn = math.min(v, st.mm) end
+  function pl:addMana(d) st.addManaCalls = st.addManaCalls + 1; st.mn = math.max(0, math.min(st.mm, st.mn + d)) end
   ok(NP.repairInflated(pl), "login repair acts on 536M mana")
+  eq(st.addManaCalls, 1, "addMana called to lower current mana")
   eq(st.mm, want.mana, "max mana reset") eq(st.mn, want.mana, "current mana comes down") eq(st.mh, want.health, "health untouched")
   ok(not NP.repairInflated(pl), "second login: nothing to do")
 end
