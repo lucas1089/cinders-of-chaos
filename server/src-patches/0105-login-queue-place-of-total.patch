@@ -1,0 +1,36 @@
+# Chaos: the login waiting list shows the true place and the length of the list (S4 of docs/BETA_READINESS.md, after 0001-0104).
+# findClient counted a waiting player's place from the end of its list, so the first in line read the last place and
+# was let in last (the capacity check uses the same place). The place now counts from the front. The 0x16 message
+# also names the length of both lists, "You are at place N of M on the waiting list."; the client module
+# client_chaos_loginqueue reads it and shows it in the player's language. The entry still expires on its own
+# 15 seconds after the retry time, so a player who leaves the queue or loses the connection drops out of it.
+# Test: server/tools/login_queue_patch_test.py.
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -46,12 +46,13 @@ std::tuple<WaitList&, WaitList::iterator, WaitList::size_type> findClient(const
+ 
+ 	auto it = std::find_if(priorityWaitList.begin(), priorityWaitList.end(), fn);
+ 	if (it != priorityWaitList.end()) {
+-		return std::make_tuple(std::ref(priorityWaitList), it, std::distance(it, priorityWaitList.end()) + 1);
++		// Chaos (patch 0105): the place counts from the front of the list (the base counted from its end)
++		return std::make_tuple(std::ref(priorityWaitList), it, std::distance(priorityWaitList.begin(), it) + 1);
+ 	}
+ 
+ 	it = std::find_if(waitList.begin(), waitList.end(), fn);
+ 	if (it != waitList.end()) {
+-		return std::make_tuple(std::ref(waitList), it, priorityWaitList.size() + std::distance(it, waitList.end()) + 1);
++		return std::make_tuple(std::ref(waitList), it, priorityWaitList.size() + std::distance(waitList.begin(), it) + 1);
+ 	}
+ 
+ 	return std::make_tuple(std::ref(waitList), waitList.end(), priorityWaitList.size() + waitList.size());
+@@ -377,7 +378,9 @@ void ProtocolGame::login(const std::string& name, uint32_t accountId, OperatingS
+ 			uint8_t retryTime = getWaitTime(currentSlot);
+ 			auto output = OutputMessagePool::getOutputMessage();
+ 			output->addByte(0x16);
+-			output->addString(fmt::format("Too many players online.\nYou are at place {:d} on the waiting list.", currentSlot));
++			// Chaos (patch 0105): the length of the list too; the client reads "place N of M" (client_chaos_loginqueue)
++			output->addString(fmt::format("Too many players online.\nYou are at place {:d} of {:d} on the waiting list.",
++				currentSlot, std::max<std::size_t>(currentSlot, priorityWaitList.size() + waitList.size())));
+ 			output->addByte(retryTime);
+ 			send(output);
+ 			disconnect();

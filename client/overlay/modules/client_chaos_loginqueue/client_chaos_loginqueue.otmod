@@ -1,0 +1,13 @@
+Module
+  name: client_chaos_loginqueue
+  description: Cinders of Chaos login waiting list (S4): the place and the length of the queue in the stock waiting window, in the player's language
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ loginqueue_core, loginqueue ]
+  dependencies:
+    - client_chaos_locale
+    - client_entergame
+  autoload: true
+  autoload-priority: 1130
+  @onLoad: init()
+  @onUnload: terminate()

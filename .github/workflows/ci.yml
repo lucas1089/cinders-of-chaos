@@ -2400,6 +2400,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/login_prefetch_txn_patch_test.py
 
+      - name: Login waiting list place and length (src-patch 0105, S4)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/login_queue_patch_test.py
+
       - name: Freestep rules (C++; header from server src-patch 0101, O1004)
         if: env.CI_ALL == 'true'
         run: |

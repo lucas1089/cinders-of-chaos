@@ -122,7 +122,7 @@ Esses valores servem para comparação. O relatório não define um limite de ap
 | S1 | **Roteiro da primeira hora** (O379) com 3 a 5 pessoas de fora, sem ajuda. | Dono, dev | O funil medido. | Medir no beta. |
 | S2 | **Esconder menus fora do beta.** Todo sistema desligado não mostra cartão. | Dev | `check_topbar_tree.py` e uma volta pelo menu com um personagem novo. | Lista de "ainda não" na nota de patch. |
 | S3 | **Discord e convite.** | Dono | O link da barra do cliente abre o convite. | Link só no site. |
-| S4 | **Fila de espera visível.** | Dev | Com o servidor cheio, o cliente mostra a posição. | Aviso no site. |
+| S4 | **Fila de espera visível.** | Dev | Com o servidor cheio, o cliente mostra a posição. Em código: src-patch 0105 (posição contada da frente da fila e o total na mensagem) e o módulo `client_chaos_loginqueue` ("Você está na posição N de M na fila."). Falta conferir num servidor cheio com a engine nova. | Aviso no site. |
 | S5 | **Alerta de fluxo de ouro** para personagem novo. | Dev | [Servidor descartável](https://github.com/lucas1089/cinders-of-chaos/pull/699) validou `gold_alert` a partir de 100 mil de ouro até o nível 30, com destinatário conectado e desconectado. A falha de crédito offline gerou `credit_unconfirmed`. | Revisar os registros do servidor. A tabela `chaos_bank` guarda estrelas, não ouro. |
 | S6 | **Nota de patch do beta e lista de problemas conhecidos.** | Dev | A nota abre na primeira entrada. | |
 | S7 | **Atualizador assinado.** | Dono | `make_update_manifest.py verify` passa. | Baixar o cliente inteiro. |
