@@ -158,6 +158,44 @@ local function placeParty(cam, rect, scale)
   end
 end
 
+-- the quest objective on the minimap: its flag on its tile, or a gold arrow on the edge toward it (M.questMark)
+local questWidget
+local function placeQuest(cam, rect)
+  local guide = modules.game_questguide
+  local target = settings.questmark and guide and guide.getTarget and guide.getTarget() or nil
+  local pt = target and minimap:getTilePoint({ x = target.x, y = target.y, z = cam.z }) or nil
+  local q = M.questMark(target, pt, myPosition(), M.clampRect(rect, controlRects()), cam.z)
+  if not q then
+    if alive(questWidget) then questWidget:hide() end
+    return
+  end
+  if not alive(questWidget) then
+    questWidget = g_ui.createWidget('MapMarkerParty', layer)
+    questWidget.floorIcon = questWidget:getChildById('floor')
+  end
+  local w = questWidget
+  if w.image ~= q.image then
+    w:setImageSource(ICONS .. q.image)
+    w:setImageColor(q.inside and '#ffffff' or M.QUEST_TINT)
+    w.image = q.image
+  end
+  local half = math.floor(PIN_SIZE / 2)
+  w:setPosition({ x = math.floor(q.x - half + 0.5), y = math.floor(q.y - half + 0.5) })
+  if w.floor ~= q.floor then
+    w.floor = q.floor
+    if q.floor then
+      w.floorIcon:setImageSource(ICONS .. 'floor_' .. q.floor)
+      w.floorIcon:show()
+    else
+      w.floorIcon:hide()
+    end
+  end
+  w:show()
+  w:raise()
+  local r = w:getRect()
+  hitList[#hitList + 1] = { rect = { x = r.x - 1, y = r.y - 1, width = r.width + 2, height = r.height + 2 }, text = q.text }
+end
+
 local function place()
   hitList = {}
   if not alive(minimap) or not alive(layer) then return end
@@ -190,6 +228,8 @@ local function place()
   end
   -- O568: the hunt teleports, over the points of interest, under the party members
   HuntPorts.draw({ minimap = minimap, layer = layer, cam = cam, rect = rect, scale = scale, hits = hitList })
+  -- the quest objective (game_questguide's target): over the points of interest, under the party
+  placeQuest(cam, rect)
   -- party members last: drawn over the points of interest and first in the hover test
   placeParty(cam, rect, scale)
 end
@@ -617,6 +657,28 @@ function setHuntPorts(on)
   end
   place()
   updateSettingsWindow()
+end
+
+-- the quest objective on the minimap; game_questguide asks the server for the target while this is on
+function setQuestMark(on)
+  on = on == true
+  if settings.questmark == on then return end
+  settings.questmark = on
+  saveSettings()
+  local guide = modules.game_questguide
+  if guide and guide.refreshTarget then guide.refreshTarget() end
+  place()
+  local mo = modules.game_mapoverlay
+  if mo and mo.updateSettings then mo.updateSettings() end
+end
+
+function questMarkEnabled()
+  return settings ~= nil and settings.questmark == true
+end
+
+-- game_questguide: the target changed
+function onQuestTarget()
+  if handlers.place then handlers.place() end
 end
 
 function setCategory(cat, on)

@@ -392,9 +392,30 @@ MapOverlaySettings < ChaosKitMainWindow
       text-align: left
       !text: tr('A dot for every monster near you.')
 
+    ChaosKitCheckBox
+      id: questMarkBox
+      anchors.top: radarNote.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      !text: tr('Quest objective on the minimap')
+      @onCheckChange: modules.game_mapmarkers.setQuestMark(self:isChecked())
+
+    ChaosKitCaption
+      id: questMarkNote
+      anchors.top: questMarkBox.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 2
+      margin-left: 24
+      text-wrap: true
+      text-auto-resize: true
+      text-align: left
+      !text: tr('The flag of your next quest goal, or a gold arrow on the edge pointing the way, with the distance.')
+
     ChaosKitSeparator
       id: sep3
-      anchors.top: radarNote.bottom
+      anchors.top: questMarkNote.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 12
