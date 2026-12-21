@@ -396,7 +396,45 @@ def test_directions():
         shutil.rmtree(tmp)
 
 
-for f in (test_block, test_directions, test_facing, test_facing_table, test_cut_round_trip, test_key_and_fringe, test_palette, test_art_pass, test_tight_reference, test_request,
+def test_donor2():
+    """the O1062 donor frames (owner 2026-12-21 "Pode enviar"): built again from the donor files, held to their sha256; no donor files,
+    a changed frame or another key are refused (gen_donor2_monsters.measure stood in by a fake)"""
+    tmp = tempfile.mkdtemp()
+    real = G.donor2_placed
+    fake = {(g, d): [figure(i + 10 * d, canvas=96, x=36, y=20, w=20, h=60) for i in range(8)] for g in ('walk', 'idle') for d in range(4)}
+
+    def placed(key, dat, spr):
+        if key != 'reaperbull':
+            raise ValueError('%s is not a key of gen_donor2_monsters.MONSTERS' % key)
+        if dat != 'D':
+            raise ValueError('reaperbull: the donor files give src x, the committed table says y')
+        return fake
+    G.donor2_placed = placed
+    try:
+        ref = os.path.join(tmp, 'r.png')
+        lay = G.write_ref_donor2(ref, 'reaperbull', ('D', 'S'))
+        ok(len(lay['sources']) == 16 and all(x[G.DONOR2] == 'reaperbull' for x in lay['sources']), 'donor2: 16 walk frames recorded')
+        ok(G.provenance_problems(ref, donor=('D', 'S')) == [], 'donor2: the sheet passes with the donor files')
+        ok(any('give the donor files' in x for x in G.provenance_problems(ref)), 'donor2: refused without the donor files')
+        ok(any('src' in x for x in G.provenance_problems(ref, donor=('X', 'S'))), 'donor2: refused on other donor files')
+        lay2 = json.load(open(os.path.splitext(ref)[0] + '.json'))
+        lay2['sources'][3]['sha256'] = '0' * 64
+        json.dump(lay2, open(os.path.splitext(ref)[0] + '.json', 'w'))
+        ok(any('not the frame' in x for x in G.provenance_problems(ref, donor=('D', 'S'))), 'donor2: a changed frame refused')
+        lay2['sources'][3][G.DONOR2] = 'other'
+        json.dump(lay2, open(os.path.splitext(ref)[0] + '.json', 'w'))
+        ok(any('not a key' in x for x in G.provenance_problems(ref, donor=('D', 'S'))), 'donor2: another key refused')
+        G.write_ref_donor2(ref, 'reaperbull', ('D', 'S'))
+        fake[('walk', 0)][0] = figure(99, canvas=96, x=30, y=20, w=20, h=60)
+        ok(G.provenance_problems(ref, donor=('D', 'S')) != [], 'donor2: a frame the build now draws differently is refused')
+        import gen_donor2_monsters as D2
+        ok(real is not None and 'reaperbull' in D2.KEYS, 'donor2: the keys are those of gen_donor2_monsters')
+    finally:
+        G.donor2_placed = real
+        shutil.rmtree(tmp)
+
+
+for f in (test_donor2, test_block, test_directions, test_facing, test_facing_table, test_cut_round_trip, test_key_and_fringe, test_palette, test_art_pass, test_tight_reference, test_request,
           test_report, test_provenance, test_square):
     f()
 print('gemini_redraw_test: OK (%d checks)' % N[0])
