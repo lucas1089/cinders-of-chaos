@@ -40,6 +40,7 @@ stage goes to stderr, also with --quiet (O1030).
 """
 import json
 import os
+import re
 import statistics
 import sys
 import time
@@ -59,6 +60,98 @@ LOOK_CODES = ('HANGING_CUT', 'LONE_PROP')
 HUNT_FAIL = ('packed', 'stacked', 'sparse', 'small', 'band')
 STEP_FAIL = ('danger', 'extreme')
 ARENA_PIECES = 8                # an act boss's arena: at least this many pillars and fires (world_campaign.arena_polish)
+# Base server monster XMLs live outside git; record known stock summoners whose summons appear in campaign zones.
+STOCK_SUMMONS = {
+    'furious troll': ('Mechanical Fighter',),
+}
+_XML_NAME_RE = re.compile(r'<monster\b[^>]*\bname\s*=\s*"([^"]+)"', re.I)
+_XML_SUMMON_RE = re.compile(r'<summon\b[^>]*\bname\s*=\s*"([^"]+)"', re.I)
+_LUA_NAME_RE = re.compile(r'createMonsterType\(\s*"([^"]+)"')
+_LUA_SUMMON_HDR_RE = re.compile(r'monster\.summons?\s*=\s*\{')
+_LUA_SUMMON_NAME_RE = re.compile(r'\bname\s*=\s*"([^"]+)"')
+_summons_cache = None
+
+
+def _lua_summons(text):
+    out = []
+    for m in _LUA_SUMMON_HDR_RE.finditer(text):
+        depth, i, n = 1, m.end(), len(text)
+        while i < n and depth > 0:
+            ch = text[i]
+            if ch == '{':
+                depth += 1
+            elif ch == '}':
+                depth -= 1
+            i += 1
+        out.extend(_LUA_SUMMON_NAME_RE.findall(text[m.end():i]))
+    return out
+
+
+def monster_summons(monster_dirs=None):
+    """{lower monster name: tuple of summoned monster names} from known stock summoners plus XML/Lua monster files."""
+    global _summons_cache
+    if monster_dirs is None and _summons_cache is not None:
+        return _summons_cache
+    out = {k.lower(): list(v) for k, v in STOCK_SUMMONS.items()}
+    if monster_dirs is None:
+        server_dir = os.path.dirname(HERE)
+        dirs = [
+            os.path.join(server_dir, 'data', 'monster', 'monsters', 'chaos'),
+            os.path.join(server_dir, 'data', 'monster', 'lua', 'chaos'),
+        ]
+    else:
+        dirs = list(monster_dirs)
+    for root in dirs:
+        if not root or not os.path.isdir(root):
+            continue
+        for dirpath, _dn, files in os.walk(root):
+            for fname in sorted(files):
+                if not fname.endswith(('.xml', '.lua')):
+                    continue
+                path = os.path.join(dirpath, fname)
+                try:
+                    text = open(path, encoding='utf-8', errors='replace').read()
+                except OSError:
+                    continue
+                if fname.endswith('.xml'):
+                    m = _XML_NAME_RE.search(text)
+                    found = _XML_SUMMON_RE.findall(text) if m else []
+                else:
+                    m = _LUA_NAME_RE.search(text)
+                    found = _lua_summons(text) if m else []
+                if not m or not found:
+                    continue
+                key = m.group(1).lower()
+                cur = out.setdefault(key, [])
+                seen = {x.lower() for x in cur}
+                for child in found:
+                    if child.lower() not in seen:
+                        cur.append(child)
+                        seen.add(child.lower())
+    frozen = {k: tuple(v) for k, v in out.items()}
+    if monster_dirs is None:
+        _summons_cache = frozen
+    return frozen
+
+
+def expand_summons(monsters, summons):
+    """Zone monsters plus any creatures they transitively summon, preserving order and deduplicating case-insensitively."""
+    out = []
+    seen = set()
+    queue = list(monsters or ())
+    i = 0
+    while i < len(queue):
+        name = queue[i]
+        i += 1
+        key = name.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(name)
+        for child in summons.get(key) or ():
+            if child.lower() not in seen:
+                queue.append(child)
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ pieces
@@ -154,7 +247,7 @@ class OneHit(object):
 
 
 # ------------------------------------------------------------------------------------------------ the audit
-def audit(world, log=print):
+def audit(world, log=print, summons=None):
     """-> (rows, failures): one row per zone in play order"""
     cam = world['campaign']
     by_id = {a['id']: a for a in world['areas']}
@@ -167,8 +260,10 @@ def audit(world, log=print):
     except Exception as e:      # the balance tables are part of the repo; a missing one is a failure, not a skip
         oh = None
         log('onehit: %s' % e)
+    smap = monster_summons() if summons is None else {k.lower(): tuple(v) for k, v in summons.items()}
     zr_all = cam['zones']
-    pairs = [(m, WC.play_band(*z['level'])[0]) for z in zr_all for m in z['monsters']]
+    zone_mons = {z['id']: expand_summons(z['monsters'], smap) for z in zr_all}
+    pairs = [(m, WC.play_band(*z['level'])[0]) for z in zr_all for m in zone_mons[z['id']]]
     hits = oh.rows(pairs) if oh else {}
     reach = {rec['id']: rec.get('reach') or {} for rec in world['conts']}
     chain = {}
@@ -206,9 +301,10 @@ def audit(world, log=print):
         step = step_verdict(prev if prev_cont == z['cont'] else None, hn)
         if step in STEP_FAIL:
             fz.append('step: %s from the zone before (median %d -> %d)' % (step, prev['median'], hn['median']))
-        oh_rows = [hits.get((m, band[0])) for m in z['monsters']]
+        z_mons = zone_mons[z['id']]
+        oh_rows = [hits.get((m, band[0])) for m in z_mons]
         worst = max((x for x in oh_rows if x), key=lambda x: x['share'], default=None)
-        unmeasured = [m for m, x in zip(z['monsters'], oh_rows) if x is None]
+        unmeasured = [m for m, x in zip(z_mons, oh_rows) if x is None]
         if oh is None:
             fz.append('onehit: the model did not load')
         elif worst and worst['share'] > worst['limit'] + 1e-9:

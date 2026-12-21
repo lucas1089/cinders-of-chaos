@@ -147,6 +147,11 @@ eq(TE.refused_finding({'ground': True, 'solid': True})[0], 'the engine path led 
 eq(TE.refused_finding({'ground': True, 'house': True})[0], 'the engine path led onto a house tile', 'a house tile')
 eq(TE.refused_finding({'ground': True})[0], 'a step refused on a free tile', 'a free tile')
 eq(TE.refused_finding({'err': 'too far'}), None, 'an unknown tile is no finding')
+_orig = (10, 10, 7)
+eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True}), None, 'step_obstacle accepts free tile')
+eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'change': 'down'}), 'floor change', 'step_obstacle refuses floor change')
+eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'dest': {'x': 50, 'y': 50, 'z': 7}}), 'teleport', 'step_obstacle refuses teleport')
+eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'change': 'down'}, allow_jump=True), None, 'step_obstacle allow_jump permits floor change')
 gate = {'x': 10, 'y': 10, 'z': 7, 'dest': {'x': 500, 'y': 500, 'z': 7}}
 eq(TE.gate_finding(gate, (9, 10, 7), (500, 501, 7)), None, 'the teleport led where it says')
 eq(TE.gate_finding(gate, (9, 10, 7), (10, 10, 7))[0], 'a teleport did not move the bot', 'a teleport that keeps the bot')

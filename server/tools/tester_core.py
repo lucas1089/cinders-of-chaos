@@ -609,22 +609,25 @@ def mana_falling_fast(history, now, window=MANA_FAST_WINDOW):
 # Mechanical Fighter and a Furious Troll. Each hit took 25-30 % of the shield's mana, the stock mana potion gave back about 10 %,
 # and the walk on foot has no test retreat: the bot stood in the pack drinking until it died (69 % to 39 % in 1 s, then 0 % in
 # 20 s). A person steps back the way they came and comes again with the mana up. FLEE_MANA (15 %) is too late for that.
-FOOT_RETREAT_MANA = 40     # percent mana at or under which a shield bot whose mana fell fast steps back
-FOOT_RETREAT_DROP = 25     # percent points of mana lost within FIGHT_WINDOW that count as a fast fall
-FOOT_RETREAT_HEALTH = 50   # percent health at or under which a bot whose health falls steps back
-FOOT_RETREAT_STEPS = 12    # steps of the bot's own trail it walks back at most
-FOOT_RETREAT_REST = 60.0   # seconds it rests at most before it walks the steps again
-FOOT_RETREAT_MAX = 2       # retreats within FOOT_RETREAT_SPAN seconds; more: it stands and fights as before
+FOOT_RETREAT_MANA = 40          # percent mana at or under which a shield bot whose mana fell fast steps back
+FOOT_RETREAT_MANA_LOW = 20      # percent mana at or under which a shield bot steps back even without a fast drop
+FOOT_RETREAT_DROP = 25          # percent points of mana lost within FIGHT_WINDOW that count as a fast fall
+FOOT_RETREAT_HEALTH = 50        # percent health at or under which a bot whose health falls steps back
+FOOT_RETREAT_STEPS = 12         # steps of the bot's own trail it walks back at most
+FOOT_RETREAT_REST = 60.0        # seconds it rests at most before it walks the steps again
+FOOT_RETREAT_MAX = 2            # retreats within FOOT_RETREAT_SPAN seconds; more: it stands and fights (unless emergency)
 FOOT_RETREAT_SPAN = 90.0
-FOOT_BACK_HEALTH = 80      # percent health a bot that stepped back on its health waits for
+FOOT_RETREAT_FAIL_COOLDOWN = 8.0  # seconds before retrying after a blocked retreat (0 steps moved)
+FOOT_BACK_HEALTH = 80           # percent health a bot that stepped back on its health waits for
 
 
-def foot_retreat_due(role, health, mana, mana_max, mana_hist, health_hist, now, window=FIGHT_WINDOW):
-    """O1047: 'health' when the health is at or under FOOT_RETREAT_HEALTH and falling; 'mana' when a shield bot's mana is at or
-    under FOOT_RETREAT_MANA and fell FOOT_RETREAT_DROP points or more within `window`, or a caster's mana is at or under 20 % with
-    the health falling; else None"""
+def foot_retreat_due(role, health, mana, mana_max, mana_hist, health_hist, now, window=FIGHT_WINDOW, fight=None):
+    """O1047: 'health' when the health is at or under FOOT_RETREAT_HEALTH and falling (or at or under FLEE_AT in a fight);
+    'mana' when a shield bot's mana is at or under FOOT_RETREAT_MANA and fell FOOT_RETREAT_DROP points or more within `window`,
+    or at or under FOOT_RETREAT_MANA_LOW (unless known to be out of combat with steady mana), or a caster's mana is at or under
+    20 % with the health falling; else None"""
     falling = health_falling(health_hist, now, window)
-    if health is not None and health <= FOOT_RETREAT_HEALTH and falling:
+    if health is not None and ((health <= FOOT_RETREAT_HEALTH and falling) or (health <= FLEE_AT and fight is not False)):
         return 'health'
     if mana is None or not mana_max:
         return None
@@ -633,9 +636,27 @@ def foot_retreat_due(role, health, mana, mana_max, mana_hist, health_hist, now, 
         recent = [p for t, p in (mana_hist or []) if now - t <= window]
         if pct <= FOOT_RETREAT_MANA and recent and max(recent) - pct >= FOOT_RETREAT_DROP:
             return 'mana'
+        mana_drop = bool(recent) and max(recent) > pct
+        if pct <= FOOT_RETREAT_MANA_LOW and (fight is not False or mana_drop):
+            return 'mana'
     elif role == 'caster' and pct <= 20 and falling:
         return 'mana'
     return None
+
+
+def foot_retreat_emergency(role, health, mana, mana_max):
+    """Emergency escape when FOOT_RETREAT_MAX is exhausted on a foot_campaign (where `!tester town` is disabled): critical
+    health (<= FLEE_AT) or critical shield mana (<= FLEE_MANA, or caster <= 10 % with health <= 60)."""
+    if health is not None and health <= FLEE_AT:
+        return True
+    if mana is None or not mana_max:
+        return False
+    pct = 100.0 * mana / mana_max
+    if role == 'shield':
+        return pct <= FLEE_MANA
+    if role == 'caster':
+        return pct <= 10 and health is not None and health <= 60
+    return False
 
 
 def foot_rested(why, health, mana, mana_max):

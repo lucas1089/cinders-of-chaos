@@ -60,6 +60,24 @@ cap = WG.pick_monsters([35, 55], [], random.Random(1), k=2, ceiling=40)
 ok(all(mons[n.lower()]['level'] <= 40 for n in cap), 'ceiling: no monster above it while k remain (%s)' % cap)
 ok(WC.zone_decoration('lava_field') == 'dense' and WC.zone_decoration('forest') == 'normal', 'dense biomes')
 
+# monster summons discovery & expansion for onehit audit
+smap_default = CA.monster_summons()
+ok('Mechanical Fighter' in (smap_default.get('furious troll') or ()), 'stock summon: Furious Troll -> Mechanical Fighter')
+ok('Pirate Skeleton' in (smap_default.get('captain bloodbeard') or ()), 'chaos XML summon: Captain Bloodbeard -> Pirate Skeleton')
+ok(CA.expand_summons(['A', 'B'], {'a': ('B', 'C'), 'c': ('A', 'D')}) == ['A', 'B', 'C', 'D'],
+   'expand_summons: transitive expansion with cycle guard and deduplication')
+tmp_mon = tempfile.mkdtemp(prefix='campaign_summons_')
+try:
+    open(os.path.join(tmp_mon, 'xml_caller.xml'), 'w', encoding='utf-8').write(
+        '<monster name="Test Caller"><summons maxSummons="2"><summon interval="2000" name="Summon One"/></summons></monster>')
+    open(os.path.join(tmp_mon, 'lua_caller.lua'), 'w', encoding='utf-8').write(
+        'local m = Game.createMonsterType("Lua Caller")\nmonster.summons = {{name = "Summon Two", chance = 10}}\n')
+    smap_tmp = CA.monster_summons([tmp_mon])
+    ok(smap_tmp.get('test caller') == ('Summon One',) and smap_tmp.get('lua caller') == ('Summon Two',),
+       'monster_summons parses XML and Lua summon definitions')
+finally:
+    shutil.rmtree(tmp_mon, ignore_errors=True)
+
 # ---------------------------------------------------------------------------------------- the small world
 world = WG.build_world(SMALL, log=lambda *_a: None)
 ok(not [m for lv, m in world['qa'] if lv == 'ERROR'], 'the small world builds without a QA error')
@@ -79,6 +97,30 @@ _rows, bad2 = CA.audit(world, log=lambda *_a: None)
 ok([f for f in bad2 if f.startswith('objects: ') and mb['city'] in f and 'mailbox' in f],
    'a city without its mailbox fails on objects: %s' % [f for f in bad2 if f.startswith('objects')][:2])
 world['tiles'][tuple(mb['at'])]['items'] = kept
+# onehit audit includes summons of zone monsters (e.g. Furious Troll -> Mechanical Fighter)
+z_varn = zr['campos_de_varn']
+orig_oh = CA.OneHit
+
+
+class _SummonOneHit(orig_oh):
+    def rows(self, pairs):
+        res = super().rows(pairs)
+        for nm, lv in pairs:
+            if nm == 'Lethal Summon':
+                res[(nm, lv)] = dict(name=nm, level=lv, share=0.95, frail='mystic', limit=0.70)
+        return res
+
+
+CA.OneHit = _SummonOneHit
+try:
+    host = z_varn['monsters'][0]
+    _rows_s, bad_s = CA.audit(world, log=lambda *_a: None, summons={host: ('Lethal Summon',)})
+    ok([f for f in bad_s if f.startswith('campos_de_varn: onehit: Lethal Summon ')],
+       'zone monster summon exceeding onehit limit fails audit: %s' % [f for f in bad_s if 'onehit' in f])
+    row_s = next(r for r in _rows_s if r['zone'] == 'campos_de_varn')
+    ok(row_s['onehit'] == 0.95, 'zone row records worst onehit including summons: %s' % row_s['onehit'])
+finally:
+    CA.OneHit = orig_oh
 ok(zr['trono_sem_rosto']['polish']['arena'] >= CA.ARENA_PIECES, 'the act boss arena holds its pillars and fires')
 ok(zr['poco_de_brenmoor']['polish']['arena'] >= CA.ARENA_PIECES, 'a deep boss arena too')
 b = zr['poco_de_brenmoor']['boss']['room']

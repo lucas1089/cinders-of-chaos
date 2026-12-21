@@ -1830,26 +1830,51 @@ class ExploreIO(JourneyIO):
             if await self.retreat_if_due():
                 return
 
+    def _sync_trail_z(self, pos):
+        if pos is None:
+            return False
+        z = pos[2]
+        prev = getattr(self, 'trail_z', None)
+        self.trail_z = z
+        if prev is not None and z != prev:
+            self.__dict__.setdefault('trail', []).clear()   # O1047: the trail of another floor leads nowhere here
+            return True
+        return False
+
+    async def walk_floor(self, steps):
+        return await self.walk(steps, allow_jump=True)
+
     async def retreat_if_due(self):
         """O1047: on the campaign walk on foot, a bot whose shield or health is going fast steps back along its own trail (at most
-        TC.FOOT_RETREAT_STEPS), rests until TC.foot_rested or FOOT_RETREAT_REST seconds, then walks the same steps again; the
-        potions and the rotation go on all the while (keep_alive). -> True when it stepped back. No test command"""
+        TC.FOOT_RETREAT_STEPS), rests until TC.foot_rested or FOOT_RETREAT_REST seconds, then walks the same steps again when
+        recovered; the potions and the rotation go on all the while (keep_alive). -> True when it stepped back. No test command"""
         bot = self.bot
         if getattr(self, 'retreating', False) or not getattr(bot.args, 'foot_campaign', False) or not self.alive():
             return False
         now = self.now()
+        if now < getattr(self, 'retreat_fail_until', 0.0):
+            return False
+        self._sync_trail_z(getattr(bot, 'last_pos', None))
         role = bot.mana_role() if hasattr(bot, 'mana_role') else None
+        fight = TC.in_fight(now, getattr(bot, 'hit_at', None), getattr(bot, 'health_hist', None), TC.FIGHT_WINDOW)
         why = TC.foot_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
-                                  getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now)
+                                  getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now, fight=fight)
         trail = self.__dict__.setdefault('trail', [])
         recent = [t for t in self.__dict__.setdefault('retreat_times', []) if now - t < TC.FOOT_RETREAT_SPAN]
         self.retreat_times = recent
-        if not why or len(trail) < 2 or len(recent) >= TC.FOOT_RETREAT_MAX:
+        emergency = bool(why) and TC.foot_retreat_emergency(
+            role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None))
+        min_trail = 1 if emergency else 2
+        if not why or len(trail) < min_trail or (len(recent) >= TC.FOOT_RETREAT_MAX and not emergency):
             return False
-        back = TC.foot_retreat_steps(trail)
         here = await TWW.where(self)
         if here is not None:
             bot.last_pos = here
+            if self._sync_trail_z(here):
+                return False
+        if len(trail) < min_trail:
+            return False
+        back = TC.foot_retreat_steps(trail)
         self.step_note('retreat ' + why, getattr(bot, 'last_pos', None))
         self.retreating = True
         gone, again = 0, 0
@@ -1873,6 +1898,7 @@ class ExploreIO(JourneyIO):
                         gone = len(taken)
                         break
             if gone:
+                self.retreat_fail_until = 0.0
                 recent.append(now)
                 started = self.now()
                 while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
@@ -1882,10 +1908,19 @@ class ExploreIO(JourneyIO):
                     await self.sleep(1.0)
                 stats = self.__dict__.setdefault('retreat_stats', {})
                 stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
-                again, _ = await self.walk(TC.foot_retreat_steps(taken, len(taken))) if self.alive() else (0, None)
+                rested = (TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                         getattr(bot, 'mana_max', None))
+                          and not self.under_attack())
+                if rested and role == 'shield' and getattr(bot, 'mana', None) is not None and getattr(bot, 'mana_max', None):
+                    rested = bot.mana * 100 > TC.FOOT_RETREAT_MANA_LOW * bot.mana_max
+                if self.alive() and rested:
+                    again, _ = await self.walk(TC.foot_retreat_steps(taken, len(taken)))
+                elif self.alive():
+                    self.step_note('retreat hold ' + why, getattr(bot, 'last_pos', None))
         finally:
             self.retreating = False
         if not gone:
+            self.retreat_fail_until = self.now() + TC.FOOT_RETREAT_FAIL_COOLDOWN
             return False
         # Back where it stood when the whole way out came back; else only the steps that are still behind it count.
         if not sidestepped:
@@ -1894,16 +1929,14 @@ class ExploreIO(JourneyIO):
             trail.clear()
         return True
 
-    async def walk(self, steps):
+    async def walk(self, steps, allow_jump=False):
         """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
         bot = self.bot
         rng = bot.rng()
         story = getattr(bot.args, 'only', None) == 'story' and getattr(bot.args, 'foot_campaign', False)
+        jump = allow_jump and not getattr(self, 'retreating', False)
         origin = getattr(bot, 'last_pos', None) if story else None
-        if origin is not None and origin[2] != getattr(self, 'trail_z', origin[2]):
-            self.__dict__.setdefault('trail', []).clear()   # O1047: the trail of another floor leads nowhere here
-        if origin is not None:
-            self.trail_z = origin[2]
+        self._sync_trail_z(origin)
         previous = None
         done = 0
         for i, (dx, dy) in enumerate(steps):
@@ -1920,7 +1953,7 @@ class ExploreIO(JourneyIO):
                 tile = await self.helper('tile %d %d %d' % dest, 'tile', 1.0)
                 if not self.alive():
                     break
-                reason = TE.step_obstacle(origin, tile)
+                reason = TE.step_obstacle(origin, tile, allow_jump=jump)
                 # A slow step (e.g. diagonal or heavy ground) can still be queued at the next tile read.
                 # Wait up to two short ticks and recheck both the origin and the destination.
                 for _ in range(2):
@@ -1932,10 +1965,12 @@ class ExploreIO(JourneyIO):
                     tile = await self.helper('tile %d %d %d' % dest, 'tile', 1.0)
                     if not self.alive():
                         break
-                    reason = TE.step_obstacle(origin, tile)
+                    reason = TE.step_obstacle(origin, tile, allow_jump=jump)
                 if not self.alive():
                     break
                 if reason:
+                    if reason == 'position changed' and isinstance(tile, dict):
+                        self._sync_trail_z(TE.pos_of(tile.get('pos')))
                     self.step_note(reason, dest)
                     return done, None
             refused = bot.walk_refused
@@ -1965,6 +2000,7 @@ class ExploreIO(JourneyIO):
                     if actual != origin:
                         if actual is not None:
                             bot.last_pos = actual
+                            self._sync_trail_z(actual)
                         self.step_note('unconfirmed', dest)
                         return done, None  # a floor change is not a refused step
                     self.step_note('refused', dest)
@@ -1972,7 +2008,7 @@ class ExploreIO(JourneyIO):
             if origin is not None:
                 previous, origin = origin, dest
                 bot.last_pos = dest
-            if story and not getattr(self, 'retreating', False):
+            if story and not getattr(self, 'retreating', False) and not jump:
                 trail = self.__dict__.setdefault('trail', [])
                 trail.append((dx, dy))
                 del trail[:-TC.FOOT_RETREAT_STEPS * 2]

@@ -2050,6 +2050,186 @@ eq(_frow['result'], 'ok', 'portal retried after flee during judge: ok (%s)' % _f
 ok('a portal did not lead to its destination' not in _fs['explore']['findings'],
    'flee during portal judge leaves no stale portal finding (%s)' % _fs['explore']['findings'])
 
+# ---------------------------------------------------------------- Regression tests: Mystic worldwalk retreat & obstacles
+import random as _rand  # noqa: E402
+import tester_core as _TC  # noqa: E402
+import tester_explore as _TE  # noqa: E402
+import testers as _T  # noqa: E402
+
+
+class _MiniConn:
+    def __init__(self):
+        self.out = []
+        self.w = self
+
+    def send(self, b):
+        self.out.append(b)
+
+    async def drain(self):
+        pass
+
+
+class _WorldwalkRetreatProbe(_T.ExploreIO):
+    _BYTES = {v: k for k, v in _T.STEP_BYTES.items()}
+    health = property(lambda self: self._health, lambda self, v: setattr(self, '_health', v))
+
+    def __init__(self, tile_fn=None, regen=10):
+        self.bot = self.args = self
+        self.only, self.foot_campaign = 'story', True
+        self.conn, self.walk_refused, self.results = _MiniConn(), 0, self
+        self.server_pos = self.last_pos = (103, 100, 7)
+        self.clock, self.health, self.mana, self.mana_max = 100.0, 100, 90, 100
+        self.mana_hist, self.health_hist, self.hit_at = [], [], None
+        self.tile_fn, self.regen = tile_fn, regen
+        self.sent, self.where_calls = [], 0
+
+    def alive(self):
+        return True
+
+    def now(self):
+        return self.clock
+
+    def rng(self):
+        return _rand.Random(1)
+
+    def mana_role(self):
+        return 'shield'
+
+    def log(self, *args):
+        pass
+
+    async def sleep(self, seconds):
+        self.clock += seconds
+        if self.regen:
+            self.mana = min(self.mana_max, self.mana + self.regen)
+
+    def moved(self):
+        dx, dy = self._BYTES[self.conn.out[-1][0]]
+        x, y, z = self.server_pos
+        self.server_pos = (x + dx, y + dy, z)
+        self.sent.append((dx, dy))
+        self.clock += 0.5
+
+    async def helper(self, command, kind, wait):
+        if kind == 'campaign':
+            self.where_calls += 1
+            return {'pos': list(self.server_pos)}
+        parts = command.split()
+        dest = (int(parts[1]), int(parts[2]), int(parts[3]))
+        base = {'pos': list(self.server_pos), 'ground': True}
+        if self.tile_fn:
+            base.update(self.tile_fn(dest, self))
+        return base
+
+
+_saved_pause = _T.TE.step_pause
+_T.TE.step_pause = lambda rng: (0, False)
+try:
+    # 1a. Absolute mana threshold (tester_core.foot_retreat_due): shield bot retreats at <= FOOT_RETREAT_MANA_LOW without 25 pp burst
+    eq(_TC.foot_retreat_due('shield', 100, 18, 100, [(99.0, 22.0)], [], 100.0, fight=True), 'mana',
+       'shield under FOOT_RETREAT_MANA_LOW in fight retreats without a 25 pp burst')
+    eq(_TC.foot_retreat_due('shield', 100, 18, 100, [], [], 100.0, fight=True), 'mana',
+       'shield under FOOT_RETREAT_MANA_LOW in fight retreats even with empty mana history')
+    eq(_TC.foot_retreat_due('shield', 100, 18, 100, [(99.0, 22.0)], [], 100.0, fight=False), 'mana',
+       'shield under FOOT_RETREAT_MANA_LOW still losing mana retreats')
+    eq(_TC.foot_retreat_due('shield', 100, 18, 100, [], [], 100.0, fight=False), None,
+       'shield under FOOT_RETREAT_MANA_LOW out of combat with steady mana does not retreat on a quiet road')
+    eq(_TC.foot_retreat_due('shield', 100, 30, 100, [(90.0, 90.0)], [], 100.0, fight=True), None,
+       'shield above FOOT_RETREAT_MANA_LOW without a recent burst stays')
+
+    # 1b. Do not walk back into the pack with low mana when the 60 s rest expires
+    _hold = _WorldwalkRetreatProbe(regen=0)
+    _hold.trail = [(1, 0), (1, 0), (1, 0)]
+    _hold.mana, _hold.hit_at = 15, _hold.clock - 1.0
+    eq(asyncio.run(_hold.retreat_if_due()), True, 'low-mana shield bot steps back')
+    eq(_hold.sent, [(-1, 0), (-1, 0), (-1, 0)], '60 s rest expired with low mana: stays back instead of returning to pack')
+    eq(_hold.server_pos, (100, 100, 7), 'remains at safe retreated position when still low on mana')
+    eq(_hold.trail, [], 'trail trimmed to match held position')
+    eq(_hold.step_events.get('retreat hold mana'), 1, 'logs retreat hold when rest expires unrecovered')
+
+    # 1c. Emergency escape stays available when 2 retreats / 90 s quota is exhausted on foot_campaign
+    _em = _WorldwalkRetreatProbe(regen=10)
+    _em.trail = [(1, 0), (1, 0), (1, 0)]
+    _em.retreat_times = [_em.clock - 5.0] * _TC.FOOT_RETREAT_MAX
+    _em.mana, _em.mana_hist, _em.hit_at = 35, [(_em.clock - 1.0, 69.0)], _em.clock - 1.0
+    eq(asyncio.run(_em.retreat_if_due()), False, 'non-emergency retreat still respects FOOT_RETREAT_MAX')
+    _em.mana = _TC.FLEE_MANA
+    eq(asyncio.run(_em.retreat_if_due()), True, 'critical shield mana bypasses exhausted FOOT_RETREAT_MAX on foot_campaign')
+    ok(_em.sent[:3] == [(-1, 0), (-1, 0), (-1, 0)], 'emergency escape stepped back along trail')
+
+    # 2. step_obstacle refuses holes/stairs (change) and teleports (dest); sidestep avoids them; intentional walk_floor allows stairs
+    _orig = (103, 100, 7)
+    eq(_TE.step_obstacle(_orig, {'pos': list(_orig), 'ground': True, 'change': 'down'}), 'floor change',
+       'step_obstacle refuses hole/stairs down')
+    eq(_TE.step_obstacle(_orig, {'pos': list(_orig), 'ground': True, 'change': 'up'}), 'floor change',
+       'step_obstacle refuses stairs up')
+    eq(_TE.step_obstacle(_orig, {'pos': list(_orig), 'ground': True, 'dest': {'x': 500, 'y': 500, 'z': 7}}), 'teleport',
+       'step_obstacle refuses teleport')
+    eq(_TE.step_obstacle(_orig, {'pos': list(_orig), 'ground': True, 'change': 'down'}, allow_jump=True), None,
+       'step_obstacle allows intentional floor change when allow_jump=True')
+
+    _alts = _TC.foot_retreat_escape((-1, 0))
+    _hole_tile = (103 + _alts[0][0], 100 + _alts[0][1], 7)
+    _tp_tile = (103 + _alts[1][0], 100 + _alts[1][1], 7)
+
+    def _hazard_tile(dest, probe):
+        if probe.retreating and dest == (102, 100, 7):
+            return {'creature': True}
+        if dest == _hole_tile:
+            return {'change': 'down'}
+        if dest == _tp_tile:
+            return {'dest': {'x': 900, 'y': 900, 'z': 7}}
+        return {}
+
+    _haz = _WorldwalkRetreatProbe(tile_fn=_hazard_tile, regen=15)
+    _haz.trail = [(1, 0), (1, 0), (1, 0)]
+    _haz.mana, _haz.mana_hist = 35, [(_haz.clock - 1.0, 69.0)]
+    eq(asyncio.run(_haz.retreat_if_due()), True, 'sidestep retreat skips hole and teleport tiles')
+    ok(_haz.sent and _haz.sent[0] == _alts[2], 'sidestep picked first safe escape tile after skipping hole and teleport (%s)' % (_haz.sent[:1],))
+    eq(_haz.step_events.get('floor change'), 2, 'hole refused both as sidestep candidate and on follow-up step')
+    eq(_haz.step_events.get('teleport'), 1, 'teleport candidate refused as teleport')
+    eq(_haz.server_pos, (103, 100, 7), 'returned safely without stepping onto hole or teleport')
+
+    _stairs = _WorldwalkRetreatProbe(tile_fn=lambda dest, p: {'change': 'up'} if dest == (103, 99, 7) else {})
+    asyncio.run(_TE.floor_change(_stairs, ('step', [(0, -1)])))
+    eq(_stairs.sent, [(0, -1)], 'intentional floor_change still steps onto stairs via walk_floor')
+
+    # 3. Floor change with stale trail resets trail when z changes (both via where() and via last_pos)
+    _fl = _WorldwalkRetreatProbe()
+    _fl.trail = [(1, 0), (1, 0), (1, 0)]
+    _fl.trail_z = 7
+    _fl.last_pos = (103, 100, 7)
+    _fl.server_pos = (103, 100, 8)  # floor changed on server before where()
+    _fl.mana, _fl.mana_hist = 35, [(_fl.clock - 1.0, 69.0)]
+    eq(asyncio.run(_fl.retreat_if_due()), False, 'retreat aborts when where() reveals a floor change')
+    eq((_fl.trail, _fl.trail_z, _fl.sent), ([], 8, []), 'stale trail cleared on z change with no steps sent')
+
+    _fl2 = _WorldwalkRetreatProbe()
+    _fl2.trail = [(1, 0), (1, 0), (1, 0)]
+    _fl2.trail_z = 7
+    _fl2.server_pos = _fl2.last_pos = (103, 100, 8)
+    _fl2.mana, _fl2.mana_hist = 35, [(_fl2.clock - 1.0, 69.0)]
+    eq(asyncio.run(_fl2.retreat_if_due()), False, 'retreat aborts when last_pos already moved to another floor')
+    eq((_fl2.trail, _fl2.trail_z, _fl2.where_calls), ([], 8, 0), 'stale trail cleared immediately without querying where()')
+
+    # 4. Failed retreat looping applies a cooldown instead of spinning every tick
+    _loop = _WorldwalkRetreatProbe(tile_fn=lambda dest, p: {'creature': p.retreating})
+    _loop.trail = [(1, 0), (1, 0), (1, 0)]
+    _loop.mana, _loop.mana_hist = 35, [(_loop.clock - 1.0, 69.0)]
+    eq(asyncio.run(_loop.retreat_if_due()), False, 'boxed-in retreat returns False')
+    eq((_loop.retreat_times, _loop.where_calls, _loop.step_events.get('retreat mana')), ([], 1, 1),
+       'failed retreat does not spend quota and records one attempt')
+    _loop.clock += 1.0
+    _loop.mana_hist = [(_loop.clock - 1.0, 69.0)]
+    eq(asyncio.run(_loop.retreat_if_due()), False, 'failed retreat suppressed during cooldown')
+    eq((_loop.where_calls, _loop.step_events.get('retreat mana')), (1, 1), 'cooldown prevents repeated where()/tile spam')
+    _loop.clock += _TC.FOOT_RETREAT_FAIL_COOLDOWN
+    _loop.mana_hist = [(_loop.clock - 1.0, 69.0)]
+    eq(asyncio.run(_loop.retreat_if_due()), False, 'retries once cooldown expires')
+    eq((_loop.where_calls, _loop.step_events.get('retreat mana')), (2, 2), 'second attempt ran only after cooldown')
+finally:
+    _T.TE.step_pause = _saved_pause
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
