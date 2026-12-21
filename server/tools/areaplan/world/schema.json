@@ -743,7 +743,7 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 16,
-                            "description": "copies (layers) of the zone, the same in every zone of an act (default: prologue and act I 8, act II 4, later acts 2, the last act 1)"
+                            "description": "copies (layers) of the zone, the same in every zone of an act (default: prologue and act I 8, act II 4, later acts 2, the last act 3)"
                           },
                           "players": {
                             "type": "integer",

@@ -453,5 +453,26 @@ class Workflow(unittest.TestCase):
         self.assertIn('tools/ci/live_world.py" facts', text)
 
 
+    def test_config_respawn_is_production(self):
+        # the live check left the base rateSpawn = 1 while production writes 3 (prod_config.py): a hunt with many bots ran short
+        sys.path.insert(0, os.path.join(REPO, 'server', 'tools'))
+        import prod_config as PC
+        want = dict(PC.settings({'--public-host': 'x'}))['rateSpawn']
+        text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
+        code = text.split('write_config() {', 1)[1].split("<<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
+        keys = ('ip', 'loginProtocolPort', 'gameProtocolPort', 'statusProtocolPort', 'mysqlHost', 'mysqlUser', 'mysqlPass',
+                'mysqlDatabase', 'mysqlPort', 'mysqlSock')
+        with tempfile.TemporaryDirectory() as folder:
+            cfg = os.path.join(folder, 'config.lua')
+            with open(cfg, 'w', encoding='latin-1', newline='') as f:
+                f.write(''.join('%s = ""\n' % k for k in keys) + 'rateSpawn = 1\n')
+            subprocess.run([sys.executable, '-I', '-', cfg, '7171', '7172', '3306', DBPASS, os.path.join(REPO, 'server', 'tools')],
+                           input=code.encode(), check=True)
+            body = read(cfg)
+        self.assertEqual(want, '3')
+        self.assertIn('\nrateSpawn = %s\n' % want, body)
+        self.assertEqual(body.count('rateSpawn'), 1)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -784,8 +784,8 @@ ok([c['theme'] for c in fc] == ['earth', 'sky', 'hell', 'earth'] and
 # O1052: the post-campaign act (The Reaches): last, three copies, a spawn block per 4 players, old hunts' monsters
 dfl = WC.act_defaults(full)
 ok(dfl['confins1'] == (WC.POST_COPIES, 0.25) and dfl['prologo'][0] == 8 and
-   dfl[full['campaign']['continents'][2]['acts'][-1]['id']][0] == 1,
-   'post act: 3 copies; the last story act keeps 1 copy: %s' % dfl)
+   dfl[full['campaign']['continents'][2]['acts'][-1]['id']][0] == WC.LAST_COPIES == 3,
+   'post act: 3 copies; the last story act 3 copies (150 players, 1 copy refused the 51st): %s' % dfl)
 ok(all(z.get('monsters') and z.get('from') for z in full['campaign']['continents'][3]['acts'][0]['zones']),
    'every zone of the Reaches names its old hunt and its monsters')
 bad = copy.deepcopy(full)
@@ -805,8 +805,10 @@ ost = next(c for _c, _a, c in WC.city_specs(full) if c['id'] == 'ostenvale')
 ok(ost['houses'] >= 100 and len(WC.districts_of(ost)) >= 2 and ost.get('wandering_paths'),
    'Ostenvale: %d houses in a core and %d districts, the Guia das Sendas' % (ost['houses'], len(WC.districts_of(ost))))
 ad = WC.act_defaults(full)
-ok([ad[a]['copies'] if isinstance(ad[a], dict) else ad[a][0] for a in ('prologo', 'ato1', 'ato2', 'ato3', 'ato6')] == [8, 8, 4, 2, 1],
-   'copies: prologue and act I 8, act II 4, later 2, the endgame 1')
+ok([ad[a]['copies'] if isinstance(ad[a], dict) else ad[a][0] for a in ('prologo', 'ato1', 'ato2', 'ato3', 'ato6')] == [8, 8, 4, 2, 3],
+   'copies: prologue and act I 8, act II 4, later 2, the endgame 3')
+ok(all(WC.zone_copies(full, a, z) * WC.PLAYERS_PER_COPY >= 100 for c in fc for a in c['acts'] for z in a['zones']),
+   'the example: every zone holds 100 players at once')
 ok(all(WC.zone_copies(full, a, z) * WC.PLAYERS_PER_COPY >= 400 for c in fc for a in c['acts'][:2] if c['id'] == 'terra'
        for z in a['zones']), 'the example: every prologue and act I zone holds 400 players')
 ok(WC.missing_bosses(full) == [], 'the example\'s seven act bosses all have a monster file (O966): %s' % WC.missing_bosses(full))

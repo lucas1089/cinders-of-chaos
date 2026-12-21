@@ -45744,7 +45744,10 @@ What is laid:
 
 Launch crowd (owner 2026-12-11): every early spawn must hold 400 players at once.
 
-- Zone copies: `copies` per zone, same in one act. Defaults: prologue and act I 8, act II 4, later acts 2, the last act 1.
+- Zone copies: `copies` per zone, same in one act. Defaults: prologue and act I 8, act II 4, later acts 2, the last act `LAST_COPIES` = 3.
+  One copy of the last act held 50 and refused the 51st player (owner 100 bot test, 2026-12-21): three hold 150.
+- On foot from the act before a player lands in copy 0. At a zone's start area a walker into a full copy moves to the
+  same place of the copy a portal would choose (party first, else least full with room; `K.overflowCopy`, the watch).
 - A copy is the act's zones and inner links moved by one offset, same layout and seed. Copies lie under the continent, never on each other.
 - Each zone record lists its copies: copy number, area id, offset, origin, box, entry, start, cap, spawns, boss spot.
 - Cap per copy: `players` (default 50). Capacity of a zone = cap x copies: 400 for the prologue and act I.
@@ -46443,7 +46446,7 @@ hunts go on in a fourth continent, Os Confins (The Reaches), linked on foot like
   Costa do Sal, Covas da Engrenagem, Emaranhado de Musgo, Bosque Afundado, Galerias da Serpe, Viuvamar, Ossuário
   Cinzento and Fenda das Brasas, whose boss Vharzul the Verdant Eye opens the next chapter.
 - **Copies.** A post act gets `POST_COPIES` = 3 copies and a spawn block per 4 players (`act_defaults`). The story
-  acts keep their counts; the last story act stays at 1.
+  acts keep their counts; the last story act has `LAST_COPIES` = 3.
 - **Layout.** A box that fits at no angle moves out by `FAR_STEP` = 8 tiles, up to `FAR_TRIES` = 20 times. A layout
   that fitted before keeps every box (the first try has no extra).
 - **Gates.** A post act opens when the act before it is cleared on this character. The account skip never opens one.

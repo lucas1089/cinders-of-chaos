@@ -810,6 +810,26 @@ function X.pickInstance(player, d)
 	send(player, "msg", {ok = true, text = say(player, true, M.instGo, to + 1, zone.name)})
 end
 
+-- a player who walked into the entrance of a full copy (on foot from the act before lands in copy 0, no portal chose
+-- it) moves to the same place of the copy X.enter would choose: party first, else least full with room
+function X.overflow(player, zone, cp)
+	local leader, members = partyOf(player)
+	local counts, prefer = K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members)
+	local st = X.instState(zone.act)
+	local to = K.overflowCopy(zone, counts, cp.copy, prefer, st and st.open)
+	if not to and (counts[cp.copy] or 0) >= cp.cap and st and K.openNext(X.layers[zone.act], st, os.time()) then
+		to = K.overflowCopy(zone, counts, cp.copy, prefer, st.open)
+	end
+	if not to then
+		return
+	end
+	local dest = K.shift(zone, player:getPosition(), cp.copy, to.copy) or to.start
+	player:getPosition():sendMagicEffect(cfg.effects.go)
+	player:teleportTo(P(dest))
+	P(dest):sendMagicEffect(cfg.effects.go)
+	say(player, true, M.travel, zone.name, to.copy + 1, #zone.copies)
+end
+
 -- ---------------------------------------------------------------- the waypoint window
 function X.sendList(player, city)
 	local done = X.accountDone(player)
@@ -1226,7 +1246,10 @@ function X.watch()
 			say(player, false, M.sealed, sboss or "?")
 			player:getPosition():sendMagicEffect(cfg.effects.refuse)
 		end
-		local zone = not sz and K.startArea(X.idx, player:getPosition(), cfg.startRadius) or nil
+		local zone, zcp = nil, nil
+		if not sz then
+			zone, zcp = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
+		end
 		if zone then
 			X.unlock(player, zone)
 		end
@@ -1235,6 +1258,9 @@ function X.watch()
 		local here = zone and zone.id or nil
 		if here ~= X.atStart[guid] then
 			X.atStart[guid] = here
+			if zone then
+				try("overflow", X.overflow, player, zone, zcp)
+			end
 			local st = zone and X.instState(zone.act)
 			local open = 0
 			for _ in pairs(st and st.open or {}) do

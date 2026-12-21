@@ -480,6 +480,22 @@ check(last(V):find("Varn", 1, true) ~= nil, "the unlock line names the zone")
 local before = #V.msgs
 globals.ChaosCampaignWatch.onThink()
 eq(#V.msgs, before, "a second watch says nothing")
+-- on foot into a full copy 0 (no portal chose it): the walker moves to the same place of the copy with room
+do
+	local b4 = B4.pos
+	B4.pos = Position(1, 1, 7) -- copy 1 now holds one of two
+	local walker = mkPlayer("Walker", 51, {x = 212, y = 209, z = 7})
+	globals.ChaosCampaignWatch.onThink()
+	check(walker.pos.x == 312 and walker.pos.y == 209, "on foot into a full copy 0: moved to copy 1 at the same place")
+	eq(V.pos.x, 211, "the walker already counted in copy 0 stays")
+	walker.pos = Position(1, 2, 7)
+	local stays = mkPlayer("Stays", 52, {x = 213, y = 209, z = 7})
+	B4.pos = Position(310, 210, 7)
+	globals.ChaosCampaignWatch.onThink()
+	eq(stays.pos.x, 213, "every copy full: the walker stays")
+	stays.pos, B4.pos = Position(1, 3, 7), b4
+	globals.ChaosCampaignWatch.onThink()
+end
 
 -- ---------------------------------------------------------------- instances (phase 2)
 do

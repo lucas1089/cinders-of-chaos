@@ -566,6 +566,16 @@ function K.chooseCopy(zone, counts, prefer, open)
 	return best
 end
 
+-- a player who walked into copy `current` of a zone (on foot, no portal chose the copy): the copy to move them to when
+-- `current` is at its cap (party first, else least full with room, chooseCopy), nil to stay. counts leave the mover out
+function K.overflowCopy(zone, counts, current, prefer, open)
+	local cp = zone.byCopy[current]
+	if not cp or (counts[current] or 0) < cp.cap then
+		return nil
+	end
+	return K.chooseCopy(zone, counts, prefer, open)
+end
+
 -- ---------------------------------------------------------------- waypoints
 -- the storage offset (from storage.waypoints) and the bit of a zone
 function K.waypointSlot(cfg, zone)
