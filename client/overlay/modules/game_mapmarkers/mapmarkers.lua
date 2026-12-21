@@ -591,7 +591,6 @@ local function updateSettingsWindow()
   settingsWindow.gameBox:setEnabled(settings.party)
   settingsWindow.npcMarksBox:setChecked(settings.npcmarks, true)
   settingsWindow.huntPortsBox:setChecked(settings.huntports, true)
-  settingsWindow.questMarkBox:setChecked(settings.questmark, true)
   for _, c in ipairs(M.CATEGORIES) do
     local box = settingsWindow.categories:getChildById(c)
     if box then
@@ -669,7 +668,8 @@ function setQuestMark(on)
   local guide = modules.game_questguide
   if guide and guide.refreshTarget then guide.refreshTarget() end
   place()
-  updateSettingsWindow()
+  local mo = modules.game_mapoverlay
+  if mo and mo.updateSettings then mo.updateSettings() end
 end
 
 function questMarkEnabled()

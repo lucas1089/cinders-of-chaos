@@ -132,7 +132,8 @@ end
 -- edge toward it; floor 'up' / 'down' when it is on another floor; the text names it with the distance in tiles.
 M.QUEST_TINT = '#ffd84a'
 function M.questMark(target, pt, me, edgeRect, camZ)
-  if type(target) ~= 'table' or not target.x or not pt or (pt.x == -1 and pt.y == -1) then return nil end
+  if type(target) ~= 'table' or type(target.x) ~= 'number' or type(target.y) ~= 'number' then return nil end
+  if type(pt) ~= 'table' or type(pt.x) ~= 'number' or type(pt.y) ~= 'number' or (pt.x == -1 and pt.y == -1) then return nil end
   local inside, ex, ey, dir = M.edge(pt.x, pt.y, edgeRect, M.EDGE_MARGIN)
   local image = inside and 'poi_questgoal' or ('party_arrow_' .. (dir or 'n'))
   local dist
