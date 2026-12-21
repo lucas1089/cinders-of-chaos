@@ -22,6 +22,8 @@ DATA_DIR is the base server's data folder. Every monster file under DATA_DIR/mon
     that are not attackable or immune to every damage type keep it (tools/monster_physical_resist.py)
   * a race the engine does not know (Lua monster.race = "magical", "dragon"; XML race="...") gets a known one:
     RACE_MAP, else blood ("Unknown race type")
+  * known overtuned base melee values (MELEE_CAP: Mechanical Fighter -500 -> -130, matching level 26 peers; summoned
+    by Act 1's Furious Troll) are lowered to the cap
 Only those attributes change. A second run changes nothing. Prints one line per changed file and a summary.
 """
 import os
@@ -49,6 +51,9 @@ LUA_RUN_RE = re.compile(r'(\brunHealth\s*=\s*)(\d+)')
 XML_RACE_RE = re.compile(r'(<monster\b[^>]*?\srace=")([^"]*)(")')
 LUA_RACE_RE = re.compile(r'(\.race\s*=\s*)(["\'])([^"\']*)\2')
 ITEM_RE = re.compile(r'<item\b([^>]*)>')
+MELEE_CAP = {'mechanical fighter': 130}
+XML_NAME_RE = re.compile(r'<monster\b[^>]*?\sname\s*=\s*"([^"]*)"', re.I)
+XML_MELEE_MAX_RE = re.compile(r'(<attack\b[^>]*?\bname\s*=\s*"melee"[^>]*?\bmax\s*=\s*"-)(\d+)(")', re.I)
 
 
 def read(path):
@@ -146,6 +151,16 @@ def patch_xml(text, names):
     text, immune = phys.xml(text)
     if immune:
         changes.append('physical immunity -> %d%% resistance' % phys.PHYSICAL_RESIST_PERCENT)
+    nm = XML_NAME_RE.search(text)
+    cap = MELEE_CAP.get(nm.group(1).lower()) if nm else None
+    if cap is not None:
+        def melee(m):
+            v = int(m.group(2))
+            if v <= cap:
+                return m.group(0)
+            changes.append('melee max -%d -> -%d' % (v, cap))
+            return m.group(1) + str(cap) + m.group(3)
+        text = XML_MELEE_MAX_RE.sub(melee, text)
     return text, changes
 
 

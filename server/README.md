@@ -16291,7 +16291,9 @@ The first start of the Windows package (release winpkg-35, 2026-10-16) printed t
   clamped it anyway, with a warning each), a loot name written with its article becomes the item id of that name (the
   jester doll parts of one undead monster: "Unknown loot item", "Cant load loot"), an unknown race gets a known one
   (two Lua bosses: `magical` -> energy, `dragon` -> blood), fire immunity (C7) and physical immunity become a
-  resistance (see the two sections below). `tools/patch_base_monsters_test.py`.
+  resistance (see the two sections below), and known overtuned base melee values (`MELEE_CAP`: Mechanical Fighter
+  `-500` -> `-130`, summoned by Act 1's Furious Troll) are capped to match their level peers.
+  `tools/patch_base_monsters_test.py`.
 - **Empty spawns**: ours, `patch_base_spawns.py` (see "What the spawns step changes").
 - **CreatureEvents in the spells' interface**: see "Extended opcode dispatch".
 - **Loot Buyer at Nightwrack**: see "Item prices".
