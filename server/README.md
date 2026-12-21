@@ -12258,7 +12258,7 @@ outcome, level, last target). The rows of all bots make the verdict.
 bot in the temple of act N's quest town at the band floor of the act's first zone (never under level 8, a new character's level: below it a Mystic has no
 mana and no spell), with the bank gold of `story_gold` (the departure's
 potion refill at its tier and `STORY_GEAR_GOLD` an act before for the Gambler). At its first login a bot of act N > 0 sends
-`!tester campaign act N` (TEST ONLY helper, its own PR: the acts before marked done); a refusal is a failure in the report.
+`!tester campaign act N` (TEST ONLY helper v79, #818: the acts before marked done); a refusal is a failure in the report.
 `run --story-end N` ends the story after act N.
 
 **Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only a portal of the city
