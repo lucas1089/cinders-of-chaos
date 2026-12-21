@@ -10,6 +10,11 @@
 #  - MAP_MASTER_DIR (windows-assets' world/: the owner's edited map, server/README.md "Map master"), when given and
 #    it holds MAP_MASTER.json: the map master replaces the base map (server/tools/map_master.py install; the base map
 #    is not kept in the folder), so the install steps below run on top of it and find their own work in place
+#  - CHAOS_WORLD_DIR or CHAOS_WORLD_SPEC (when no MAP_MASTER.json is present): installs that generated world
+#    (e.g. server/tools/areaplan/world/examples/campaign_world.json built by world_gen.py) via install_all.py step
+#    world, then tools/windows/world_package.py finalize updates the packaged test_accounts.sql spawn temple and
+#    removes the unused base .otbm and world-backups/ so data/world/ keeps exactly one .otbm.
+#  - WORLD_KIND_OUT (optional file path): receives world_kind=map_master | <world_id> | base.
 #  - config.lua chaosClientPair = the pair on windows-assets (server/tools/client_pair.py PAIR_ASSETS): the package's
 #    client ships that pair, so the guarded steps (relic sets, temple tileset, ...) install their items
 #  - every Chaos install step (server/tools/install_all.py); the SQL it would run is captured, not run
@@ -21,6 +26,11 @@ set -euo pipefail
 SERVER=$(cd "$1" && pwd)
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 WIN="$REPO/tools/windows"
+WORLD_TMP=""
+cleanup() {
+  [ -z "$WORLD_TMP" ] || rm -rf "$WORLD_TMP"
+}
+trap cleanup EXIT
 
 [ -f "$SERVER/config.lua" ] && [ -d "$SERVER/src" ] || { echo "not a base server folder: $SERVER" >&2; exit 1; }
 
@@ -46,6 +56,9 @@ echo "== client pair (the package's client ships the windows-assets pair)"
 python3 -I "$REPO/server/tools/client_pair.py" set "$SERVER" "$(python3 -I "$REPO/server/tools/client_pair.py" assets)" --force | sed 's/^/  /'
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "client pair not recorded" >&2; exit 1; }
 
+WORLD_KIND="base"
+WORLD_DIR=""
+
 echo "== map master"
 MASTER=${2:-}
 if [ -n "$MASTER" ] && [ -f "$MASTER/MAP_MASTER.json" ]; then
@@ -53,13 +66,30 @@ if [ -n "$MASTER" ] && [ -f "$MASTER/MAP_MASTER.json" ]; then
   python3 -I "$REPO/server/tools/map_master.py" install "$MASTER" "$SERVER" --backup-dir "$MAPBAK" | sed 's/^/  /'
   [ "${PIPESTATUS[0]}" = 0 ] || { echo "the map master did not install" >&2; rm -rf "$MAPBAK"; exit 1; }
   rm -rf "$MAPBAK"
+  WORLD_KIND="map_master"
+  if [ -n "${CHAOS_WORLD_SPEC:-}${CHAOS_WORLD_DIR:-}" ]; then
+    echo "  note: MAP_MASTER.json takes precedence; skipping generated world"
+  fi
 else
-  echo "  none (${MASTER:-no folder given}): the base map"
+  echo "  none (${MASTER:-no folder given}): checking generated world"
+  if [ -n "${CHAOS_WORLD_DIR:-}" ]; then
+    [ -d "$CHAOS_WORLD_DIR" ] || { echo "CHAOS_WORLD_DIR is not a directory: $CHAOS_WORLD_DIR" >&2; exit 1; }
+    WORLD_DIR="$CHAOS_WORLD_DIR"
+    echo "== generated world (existing dir): $WORLD_DIR"
+  elif [ -n "${CHAOS_WORLD_SPEC:-}" ]; then
+    [ -f "$CHAOS_WORLD_SPEC" ] || { echo "CHAOS_WORLD_SPEC not found: $CHAOS_WORLD_SPEC" >&2; exit 1; }
+    echo "== generated world: world_gen.py $(basename "$CHAOS_WORLD_SPEC")"
+    WORLD_TMP=$(mktemp -d)
+    python3 -I "$REPO/server/tools/world_gen.py" "$CHAOS_WORLD_SPEC" --out "$WORLD_TMP" --items-xml "$SERVER/data/items/items.xml"
+    WORLD_DIR="$WORLD_TMP"
+  else
+    echo "  none: keeping the base map"
+  fi
 fi
 
 echo "== Chaos content (install_all.py)"
 CAPTURE=$(mktemp -d)
-CAPTURE_DIR="$CAPTURE" python3 -I "$REPO/server/tools/install_all.py" "$SERVER" --mysql "$WIN/capture_sql.sh" --quiet
+CHAOS_WORLD_DIR="$WORLD_DIR" CAPTURE_DIR="$CAPTURE" python3 -I "$REPO/server/tools/install_all.py" "$SERVER" --mysql "$WIN/capture_sql.sh" --quiet
 
 echo "== sql-setup"
 rm -rf "$SERVER/sql-setup"
@@ -81,7 +111,21 @@ done
 add "$WIN/test_accounts.sql" test_accounts.sql
 rm -rf "$CAPTURE"
 
+if [ -n "$WORLD_DIR" ]; then
+  echo "== finalize generated world"
+  python3 -I "$REPO/tools/ci/live_world.py" facts "$SERVER" | sed 's/^/  /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "generated world was not activated in $SERVER" >&2; exit 1; }
+  fin=$(python3 -I "$WIN/world_package.py" finalize "$SERVER")
+  echo "  $fin"
+  WORLD_KIND=$(printf '%s\n' "$fin" | sed -n 's/^world=\([^ ]*\).*/\1/p')
+  [ -n "$WORLD_KIND" ] || { echo "world_package.py finalize returned no world id" >&2; exit 1; }
+fi
+
+if [ -n "${WORLD_KIND_OUT:-}" ]; then
+  echo "world_kind=$WORLD_KIND" > "$WORLD_KIND_OUT"
+fi
+
 echo "== old Windows binary"
 rm -fv "$SERVER"/*.exe "$SERVER"/*.dll | sed 's/^/  /'
 rm -rf "$SERVER/build" "$SERVER/vc17"
-echo "done: $SERVER"
+echo "done: $SERVER (world=$WORLD_KIND)"
