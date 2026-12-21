@@ -134,7 +134,7 @@ class Router:
         if MAP_TOOLS not in sys.path:
             sys.path.insert(0, MAP_TOOLS)
         import otbm
-        from itemdb import ItemDB
+        from itemdb import C, ItemDB
         data = os.path.join(server_dir, 'data')
         otb = os.path.join(data, 'items', 'items.otb')
         xml = os.path.join(data, 'items', 'items.xml')
