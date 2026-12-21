@@ -12326,8 +12326,10 @@ world back (`data/world/chaos_world.json` naming config.lua's mapName) and gives
   to the first zone after.
 Every walk is on foot by `tester_explore.walk_watch` (refused steps, stuck spots, a floor change that does not move the bot are its
 findings), the last tiles by `path pos`. The only teleports are `!tester campaign go` to a region's start and past a target the walk
-did not reach (counted in the report). Helper v68: `!tester campaign [state | seal | open | go X Y Z]`; seal, open and go are TEST ONLY
-and need closed test mode; seal and open also set the account cache of the campaign gates for 300 s.
+did not reach (counted in the report). Helper v68 (v79: `act N`): `!tester campaign [state | seal | open | go X Y Z | act N]`;
+seal, open, go and act are TEST ONLY and need closed test mode; seal and open also set the account cache of the campaign gates for 300 s;
+`act N` (0 = Prologue .. 6 = Act VI) marks every story act before N done (`acts`/`bosses` bitmasks, prior act waypoints, `finished`/`step`/`kills` cleared)
+so a story bot starts at act N.
 
 **Pass or fail.** A target is ok, fail (not reached after 2 walks, a hole or ladder that left the bot on its floor, a portal to the wrong
 place, a silent NPC, a gate that let a sealed bot through or sent an open one back, no ground) or skip (the bot died or left the game twice

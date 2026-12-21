@@ -5771,8 +5771,22 @@ do
 	check(g and g.what == "go" and g.x == 40100 and g.y == 40200 and g.z == 7, "campaign go X Y Z")
 	check(H.parseCampaign("go 1 2") == nil and H.parseCampaign("go 1 2 16") == nil and H.parseCampaign("go a b c") == nil
 		and H.parseCampaign("go 1.5 2 7") == nil and select(2, H.parseCampaign("open 5")) == H.CAMPAIGN_USAGE, "campaign: anything else is the usage")
-	check(H.campaignTestOnly("seal") and H.campaignTestOnly("open") and H.campaignTestOnly("go") and not H.campaignTestOnly("state"),
-		"campaign: the TEST ONLY words")
+	check(H.campaignTestOnly("seal") and H.campaignTestOnly("open") and H.campaignTestOnly("go") and H.campaignTestOnly("act")
+		and not H.campaignTestOnly("state"), "campaign: the TEST ONLY words")
+	-- v79: `!tester campaign act N` (N = 0..6: Prologue..Act VI)
+	check(HELPER_VERSION >= 79, "the helper is version 79 or later (campaign act N)")
+	for n = 0, 6 do
+		local pa = H.parseCampaign("act " .. n)
+		check(pa and pa.what == "act" and pa.act == n, "campaign act " .. n)
+		eq(H.campaignActMask(n), math.floor(2 ^ n) - 1, "campaignActMask(" .. n .. ")")
+	end
+	eq(H.parseCampaign(" ACT  3 ").act, 3, "campaign act: case and spaces")
+	check(H.parseCampaign("act") == nil and H.parseCampaign("act -1") == nil and H.parseCampaign("act 7") == nil
+		and H.parseCampaign("act 1.5") == nil and H.parseCampaign("act 2 extra") == nil and H.parseCampaign("act +1") == nil
+		and H.parseCampaign("act two") == nil and select(2, H.parseCampaign("act 9")) == H.CAMPAIGN_USAGE,
+		"campaign act: rejects out-of-range or malformed arguments")
+	check(H.campaignActMask(-1) == nil and H.campaignActMask(7) == nil and H.campaignActMask(1.5) == nil,
+		"campaignActMask: rejects invalid act numbers")
 
 	local saved = {ChaosCampaign, ChaosTestersCore, configManager, configKeys, Tile}
 	local tp = creature(268435497, "Tester Cmp", {store = {[ST] = 1}})
@@ -5780,15 +5794,16 @@ do
 	talks["!tester"].onSay(tp, "!tester", "campaign #90")
 	check(last(tp):find('"err":"' .. H.CAMPAIGN_OFF .. '"', 1, true), "campaign: no campaign on the map: " .. last(tp))
 	local ccfg = dofile("data/scripts/chaos/campaign_config.lua")
-	local fin = ccfg.storage.base + ccfg.storage.finished
+	local st = ccfg.storage
+	local fin = st.base + st.finished
 	local active = true
 	ChaosCampaign = {config = ccfg, accounts = {[7] = {done = false, at = os.time()}}, active = function() return active end}
 	configKeys = {MAP_NAME = 1}
 	configManager = {getString = function() return "campaign_world" end, getNumber = function() return 0 end}
 	function tp:getAccountId() return 7 end
 	ChaosCampaign.questsOn = function() return true end
-	tp:setStorageValue(ccfg.storage.base + ccfg.storage.step, 2)
-	tp:setStorageValue(ccfg.storage.base + ccfg.storage.kills, 13)
+	tp:setStorageValue(st.base + st.step, 2)
+	tp:setStorageValue(st.base + st.kills, 13)
 	talks["!tester"].onSay(tp, "!tester", "campaign state #91")
 	check(last(tp):find('"step":2', 1, true) and last(tp):find('"kills":13', 1, true) and last(tp):find('"quests":true', 1, true),
 		"campaign state reads real quest credit")
@@ -5799,6 +5814,9 @@ do
 	ChaosTestersCore = {closedOn = function() return closed end}
 	talks["!tester"].onSay(tp, "!tester", "campaign open #92")
 	check(last(tp):find('"err":"closed test mode is off"', 1, true) and (tp.store[fin] or 0) < 1, "campaign open: refused while closed mode is off")
+	talks["!tester"].onSay(tp, "!tester", "campaign act 2 #921")
+	check(last(tp):find('"err":"closed test mode is off"', 1, true) and (tp.store[st.base + st.acts] or 0) == 0,
+		"campaign act: refused while closed mode is off")
 	closed = true
 	talks["!tester"].onSay(tp, "!tester", "campaign open #93")
 	check(tp.store[fin] == 1 and last(tp):find('"did":"open"', 1, true) and last(tp):find('"finished":1', 1, true)
@@ -5806,6 +5824,85 @@ do
 	talks["!tester"].onSay(tp, "!tester", "campaign seal #94")
 	check(tp.store[fin] == 0 and last(tp):find('"did":"seal"', 1, true) and ChaosCampaign.accounts[7].done == false,
 		"campaign seal: the mark off, the account cache sealed")
+	-- v79: `!tester campaign act N` with real 7-act + 1 post-act idx (matches campaign_world.json layout)
+	local CK = dofile("data/scripts/chaos/campaign_core.lua")
+	local fakeActs, fakeZones = {}, {}
+	local zidx = 0
+	for a = 1, 7 do
+		local act = {id = a == 1 and "prologo" or ("ato" .. (a - 1)), name = "Act " .. (a - 1), index = a, post = false, zones = {}}
+		for j = 1, 3 do
+			zidx = zidx + 1
+			local z = {id = act.id .. "_z" .. j, act = act.id, index = zidx}
+			act.zones[j] = z
+			fakeZones[zidx] = z
+		end
+		fakeActs[a] = act
+	end
+	zidx = zidx + 1
+	local postZ = {id = "confins_z1", act = "confins1", index = zidx}
+	fakeZones[zidx] = postZ
+	fakeActs[8] = {id = "confins1", name = "Post", index = 8, post = true, zones = {postZ}}
+	local refreshed = 0
+	ChaosCampaign.idx = {acts = fakeActs, zones = fakeZones}
+	ChaosCampaign.sent = {[tp:getId()] = "stale"}
+	ChaosCampaign.holds = {[tp:getId()] = 50}
+	ChaosCampaign.refresh = function() refreshed = refreshed + 1; return true end
+	-- dirty prior state (finished campaign, high step/kills, unlocked future waypoint) must be overwritten cleanly
+	tp:setStorageValue(fin, 1)
+	tp:setStorageValue(st.base + st.acts, 127)
+	tp:setStorageValue(st.base + st.bosses, 127)
+	tp:setStorageValue(st.base + st.step, 5)
+	tp:setStorageValue(st.base + st.kills, 29)
+	tp:setStorageValue(st.base + st.waypoints, 2097151)
+	tp:setStorageValue(st.base + st.waypoints + 1, 7)
+	ChaosCampaign.accounts[7] = {done = true, at = os.time()}
+	for n = 0, 6 do
+		local expectedMask = math.floor(2 ^ n) - 1
+		local expectedWp0 = math.floor(2 ^ (n * 3)) - 1
+		talks["!tester"].onSay(tp, "!tester", "campaign act " .. n .. " #" .. (940 + n))
+		m = last(tp)
+		eq(tp.store[st.base + st.acts], expectedMask, "campaign act " .. n .. ": acts mask")
+		eq(tp.store[st.base + st.bosses], expectedMask, "campaign act " .. n .. ": bosses mask")
+		eq(tp.store[fin], 0, "campaign act " .. n .. ": finished cleared")
+		eq(tp.store[st.base + st.step], 0, "campaign act " .. n .. ": step cleared")
+		eq(tp.store[st.base + st.kills], 0, "campaign act " .. n .. ": kills cleared")
+		eq(tp.store[st.base + st.waypoints], expectedWp0, "campaign act " .. n .. ": prior act waypoints unlocked, act " .. n .. "+ cleared")
+		eq(tp.store[st.base + st.waypoints + 1], 0, "campaign act " .. n .. ": second waypoint key cleared")
+		eq(tp.store[st.base + st.waypoints + 2], 0, "campaign act " .. n .. ": third waypoint key cleared")
+		check(ChaosCampaign.accounts[7] and ChaosCampaign.accounts[7].done == false, "campaign act " .. n .. ": account skip cache cleared")
+		check(ChaosCampaign.sent[tp:getId()] == nil and ChaosCampaign.holds[tp:getId()] == nil, "campaign act " .. n .. ": tracker caches reset")
+		local cur = CK.currentAct(ChaosCampaign.idx, tp.store[st.base + st.acts])
+		eq(cur and cur.index, n + 1, "campaign act " .. n .. ": ChaosCampaignCore.currentAct lands on act " .. n)
+		check(m:find('"did":"act"', 1, true) and m:find('"act":' .. n, 1, true) and m:find('"acts":' .. expectedMask, 1, true)
+			and m:find('"bosses":' .. expectedMask, 1, true) and m:find('"finished":0', 1, true)
+			and m:find('"step":0', 1, true) and m:find('"kills":0', 1, true),
+			"campaign act " .. n .. ": response payload: " .. m)
+	end
+	eq(refreshed, 7, "campaign act: refreshed tracker for each call")
+	-- smaller campaign (only 2 story acts): asking for act 2 is refused without touching storage
+	local prevActs = tp.store[st.base + st.acts]
+	ChaosCampaign.idx = {acts = {fakeActs[1], fakeActs[2], fakeActs[8]}, zones = fakeZones}
+	talks["!tester"].onSay(tp, "!tester", "campaign act 2 #948")
+	check(last(tp):find('"err":"no such act"', 1, true) and tp.store[st.base + st.acts] == prevActs,
+		"campaign act: refuses act past the world's story acts without touching storage")
+	-- without idx (minimal stub): still computes mask and clears waypoints
+	ChaosCampaign.idx = nil
+	talks["!tester"].onSay(tp, "!tester", "campaign act 4 #949")
+	eq(tp.store[st.base + st.acts], 15, "campaign act 4 without idx: acts = 15")
+	eq(tp.store[st.base + st.bosses], 15, "campaign act 4 without idx: bosses = 15")
+	eq(tp.store[st.base + st.waypoints], 0, "campaign act 4 without idx: waypoints cleared")
+	-- multi-key waypoints: a zone with index > bitsPerKey lands in the second waypoint storage key
+	local multiPlan = H.campaignActPlan(1, {acts = {
+		{id = "prologo", index = 1, post = false, zones = {{id = "z1", index = 1}, {id = "z31", index = 31}}},
+		{id = "ato1", index = 2, post = false, zones = {{id = "z32", index = 32}}}
+	}}, ccfg)
+	check(multiPlan and multiPlan.acts == 1 and multiPlan.waypoints[st.waypoints] == 1
+		and multiPlan.waypoints[st.waypoints + 1] == 1 and multiPlan.waypoints[st.waypoints + 2] == 0,
+		"campaignActPlan: unlocks waypoints across waypoint keys and leaves act N zones locked")
+	-- non-tester is ignored by the !tester gate
+	local outsider = creature(268435498, "Regular Player", {store = {}})
+	local outsiderRet = talks["!tester"].onSay(outsider, "!tester", "campaign act 3")
+	check(outsiderRet == true and outsider.store[st.base + st.acts] == nil, "campaign act: non-tester is ignored")
 	Tile = function(p)
 		if p.x == 40100 and p.y == 40200 then
 			return nil -- the asked tile itself is no tile: a free one beside it is taken
@@ -5823,6 +5920,8 @@ do
 	active = false
 	talks["!tester"].onSay(tp, "!tester", "campaign open #97")
 	check(last(tp):find('"err":"' .. H.CAMPAIGN_OFF .. '"', 1, true), "campaign: inert while the campaign does not run on the map")
+	talks["!tester"].onSay(tp, "!tester", "campaign act 1 #98")
+	check(last(tp):find('"err":"' .. H.CAMPAIGN_OFF .. '"', 1, true), "campaign act: inert while the campaign does not run on the map")
 	ChaosCampaign, ChaosTestersCore, configManager, configKeys, Tile = saved[1], saved[2], saved[3], saved[4], saved[5]
 end
 
