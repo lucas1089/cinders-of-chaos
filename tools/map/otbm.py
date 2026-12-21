@@ -72,20 +72,23 @@ def _scan(d):
     escaped[esc + 1] = True
     mk = np.flatnonzero(((a == 0xFE) | (a == 0xFF)) & ~escaped)
     mk = mk[mk >= 4]
-    del escaped
+    del escaped, fd
+    pos = np.int32 if len(a) < 2 ** 31 else np.int64   # positions in 4 bytes: the base world's 90 M markers held 0.7 GB a copy in 8
+    mk = mk.astype(pos)
     is_start = a[mk] == 0xFE
     # position in the unescaped stream
-    newpos = mk - np.searchsorted(esc, mk)
+    newpos = (mk - np.searchsorted(esc, mk)).astype(pos)
+    del mk
     keep = np.ones(len(a), bool)
     keep[esc] = False
     du = a[keep]
     del keep
-    depth = np.cumsum(np.where(is_start, 1, -1))
+    depth = np.cumsum(np.where(is_start, np.int8(1), np.int8(-1)), dtype=np.int32)
     starts = np.flatnonzero(is_start)
     s_new = newpos[starts]
     ntype = du[s_new + 1]
     # payload runs from s_new+2 to the next marker
-    nxt = newpos[np.minimum(starts + 1, len(mk) - 1)]
+    nxt = newpos[np.minimum(starts + 1, len(newpos) - 1)]
     return du, s_new + 2, ntype, depth[starts], nxt
 
 
@@ -171,6 +174,7 @@ def load_otbm(path):
         import gzip
         d = gzip.decompress(d)
     du, pay, ntype, depth, pend = _scan(d)
+    del d
     n = len(du)
     # header (root node payload)
     p = int(pay[0])
@@ -246,6 +250,11 @@ def load_otbm(path):
     if cache_file:
         _save_raw_cache(m, cache_file)
     return m
+
+
+def drop_raw(m):
+    """frees the raw node stream load_otbm keeps for teleports() and action_items() (both need it: call them first)"""
+    m._raw = None
 
 
 def teleports(m, tele_ids):

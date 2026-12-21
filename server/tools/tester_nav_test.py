@@ -232,6 +232,40 @@ def main():
     except ImportError:
         pass   # no resource module here (Windows): build_capped reads the map in the process
 
+    # NavMap.from_map (the base world, live run 50880851331): the same blocks, regions and ways as build() from the arrays of a map
+    import numpy as np
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools', 'map'))
+    import otbm
+    mt = dict(tiles)
+    mt[(3, 3, 9)] = []                   # a tile with no item
+    mt[(4, 3, 9)] = [WALL, GRASS]        # no ground first
+    mt[(5, 3, 9)] = [GRASS, HOLE]        # a way
+    for x in range(40, 44):              # a block past the gap on the same floor
+        mt[(x, 5, 9)] = [GRASS]
+    mt[(41, 5, 9)] = [GRASS, DOOR, TP]   # a door before the way
+    mt[(42, 5, 9)] = [GRASS, LADDER]
+    keys = sorted(mt)
+    cnt = np.array([len(mt[k]) for k in keys], np.uint16)
+    arr = dict(x=np.array([k[0] for k in keys], np.uint16), y=np.array([k[1] for k in keys], np.uint16),
+               z=np.array([k[2] for k in keys], np.uint8), flags=np.zeros(len(keys), np.uint32), house=np.zeros(len(keys), np.uint32),
+               off=(np.cumsum(cnt.astype(np.int64)) - cnt).astype(np.uint32), cnt=cnt)
+    m = otbm.Map(arr, np.array([i for k in keys for i in mt[k]], np.uint16), [], {})
+    tps = [((6, 9, 8), TP, (1, 1, 7)), ((41, 5, 9), TP, (1, 1, 7))]
+
+    def shape(nv):
+        fl = [(z, f.x0, f.y0, f.w, f.h, sorted(f.door), list(f.lab)) for z in sorted(nv.floors) for f in nv.floors[z]]
+        return fl, nv.comps, sorted(p.row() for p in nv.portals)
+    want = shape(N.NavMap.build(KINDS, CD.World(mt), list(mt), tps))
+    got = shape(N.NavMap.from_map(KINDS, m, tps))
+    check(got == want, 'from_map builds what build() builds: %s / %s' % (got[1:], want[1:]))
+    check(len(want[0]) >= 4 and want[2], 'the parity map has blocks past the gap and ways: %d blocks' % len(want[0]))
+    check(sorted(map(sorted, ([(int(v),) for v in g] for g in N.split_blocks_idx(np.array([0, 1, 30]), np.array([0, 0, 0]))))) ==
+          [[(0,), (1,)], [(2,)]], 'split_blocks_idx cuts at the gap')
+    om = otbm.Map(arr, m.items, [], {})
+    om._raw = ('raw',)
+    otbm.drop_raw(om)
+    check(om._raw is None, 'drop_raw frees the raw stream')
+
     # the gate
     cases = [('west_east', W, E, 'reach', 60.0), ('pocket_back', pk, W, 'reach', None),
              ('wall', W, (10, 4, 7), 'none', None)]

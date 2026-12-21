@@ -118,7 +118,7 @@ class Floor:
 
     def __init__(self, x0, y0, w, h):
         self.x0, self.y0, self.w, self.h = x0, y0, w, h
-        self.lab = array.array('i', bytes(4 * w * h))
+        self.lab = array.array('i', [0]) * (w * h)   # no transient bytes of the same size beside it
         self.door = set()
 
     def idx(self, x, y):
@@ -152,6 +152,29 @@ def split_blocks(ps, gap=BLOCK_GAP):
         parts = _cuts(g, 0, gap)
         if len(parts) == 1:
             parts = _cuts(g, 1, gap)
+        if len(parts) == 1:
+            out.append(g)
+        else:
+            todo.extend(parts)
+    return out
+
+
+def _cuts_idx(sel, coord, gap):
+    """_cuts over index arrays: sel sorted by coord (stable, as sorted()), cut where it jumps by more than gap"""
+    import numpy as np
+    o = sel[np.argsort(coord[sel], kind='stable')]
+    return np.split(o, np.flatnonzero(np.diff(coord[o]) > gap) + 1)
+
+
+def split_blocks_idx(xs, ys, gap=BLOCK_GAP):
+    """split_blocks over the coordinate arrays of one floor: [index arrays], the same groups in the same order"""
+    import numpy as np
+    todo, out = ([np.arange(len(xs))] if len(xs) else []), []
+    while todo:
+        g = todo.pop()
+        parts = _cuts_idx(g, xs, gap)
+        if len(parts) == 1:
+            parts = _cuts_idx(g, ys, gap)
         if len(parts) == 1:
             out.append(g)
         else:
@@ -216,6 +239,66 @@ class NavMap:
         nav._index()
         nav._label()
         nav._portals(kinds, world, fc_tiles, teleports)
+        return nav
+
+    @classmethod
+    def from_map(cls, kinds, m, teleports=()):
+        """build() over the arrays of an otbm.Map (tiles, items): the same blocks, regions and ways, with no Python object per tile. The
+        base world (18.2 M tiles) through build() held a tuple, an id list and set entries per tile and ended in a MemoryError under its
+        4860 MB cap (live run 50880851331)"""
+        import numpy as np
+        nav = cls()
+        items, t = m.items, m.tiles
+        cnt = t['cnt']
+        nt = len(cnt)
+        present = np.flatnonzero(np.bincount(items, minlength=1)) if len(items) else np.zeros(0, np.int64)
+        size = int(present[-1]) + 1 if len(present) else 1
+        owner = np.repeat(np.arange(nt, dtype=np.int32), cnt.astype(np.int64))   # the items array is in tile order
+
+        def any_of(ids):
+            lut = np.zeros(size, bool)
+            ids = [i for i in ids if 0 <= i < size]
+            lut[ids] = True
+            out = np.zeros(nt, bool)
+            out[owner[lut[items]]] = True
+            return out
+        has = cnt > 0
+        ground = np.zeros(nt, bool)
+        gl = np.zeros(size, bool)
+        gl[[i for i in kinds.ground if 0 <= i < size]] = True
+        ground[has] = gl[items[t['off'][has].astype(np.int64)]]
+        del gl, has
+        pids = [int(i) for i in present]
+        vals = any_of([i for i in pids if kinds.fc.get(i)])
+        act = any_of([i for i in pids if kinds.action(i)])
+        tp = any_of(kinds.teleports)
+        door = ground & any_of(kinds.doors & kinds.block)
+        fc = ground & (vals | act | tp)
+        stand = ground & ~door & ~any_of(kinds.block) & ~((vals & ~act) | tp)   # build(): a door first, then a blocker, then a way
+        del owner, vals, act, tp, ground
+        fc_tiles = {}
+        for i in np.flatnonzero(fc).tolist():
+            fc_tiles[(int(t['x'][i]), int(t['y'][i]), int(t['z'][i]))] = [int(s) for s in m.stack(i)]
+        del fc
+        keep = stand | door
+        del stand
+        for z in np.unique(t['z'][keep]).tolist():
+            sel = np.flatnonzero(keep & (t['z'] == z))
+            xs, ys, dz = t['x'][sel].astype(np.int32), t['y'][sel].astype(np.int32), door[sel]
+            del sel
+            nav.floors[z] = []
+            for g in split_blocks_idx(xs, ys):
+                gx, gy = xs[g], ys[g]
+                x0, y0 = int(gx.min()), int(gy.min())
+                f = Floor(x0, y0, int(gx.max()) - x0 + 1, int(gy.max()) - y0 + 1)
+                gd = dz[g]
+                f.door = set(zip(gx[gd].tolist(), gy[gd].tolist()))
+                np.frombuffer(f.lab, np.int32)[(gy - y0) * f.w + (gx - x0)] = -1
+                nav.floors[z].append(f)
+        del keep, door
+        nav._index()
+        nav._label()
+        nav._portals(kinds, CD.MapWorld(m), fc_tiles, teleports)
         return nav
 
     def _label(self):
@@ -372,12 +455,12 @@ def from_otbm(map_path, items_dir, cache=None):
     import otbm
     m = otbm.load_otbm(map_path)
     kinds = NavKinds.from_files(otb, xml)
-    world = CD.MapWorld(m)
-    positions = list(zip(m.tiles['x'].tolist(), m.tiles['y'].tolist(), m.tiles['z'].tolist()))
     tps = []
     for ti, iid, dest in otbm.teleports(m, kinds.teleports):
         tps.append(((int(m.tiles['x'][ti]), int(m.tiles['y'][ti]), int(m.tiles['z'][ti])), iid, tuple(int(v) for v in dest)))
-    nav = NavMap.build(kinds, world, positions, tps)
+    otbm.drop_raw(m)   # the raw node stream (about 2 GB on the base world) is no longer read
+    nav = NavMap.from_map(kinds, m, tps)
+    del m
     try:
         nav.save(cache, key)
     except OSError:
