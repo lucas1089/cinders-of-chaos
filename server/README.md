@@ -756,6 +756,7 @@ collision check") and be added here.
 | 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
 | 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
+| 133 | `cutscene` | `cutscene.lua`, `cutscene_core.lua`, `cutscene_config.lua` | `game_cutscenes` | server -> client `play {id, len, skip, steps}` / `stop {id}`; client -> server `skip` / `done` (O1061, see "Cutscenes (O1061)") |
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
@@ -940,6 +941,7 @@ No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it). The Ember Atlas (O871 phase 3) took **184**, free in the same lists (`ChaosOpcodes.emberAtlas`; `tests/emberatlas_test.lua` checks it, client `game_emberatlas/emberatlasview_test.lua` checks that the module names it).
 
+No other Chaos opcode collides. The cutscenes (O1061) took **133**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/cutscene_test.lua` checks the number, that no two `ChaosOpcodes` share one, that the constants file names it once and that no other script or module uses it).
 No other Chaos opcode collides. The tree jewels (O949) took **187**, the other free number between 184 and 188: free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.treeJewels`; `tests/tree_jewels_test.lua` checks the number against the reference lists, that no two `ChaosOpcodes` share one and that only `game_passivetree` names it).
 No other Chaos opcode collides. The debuff icons (O944) took **185**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.debuffIcons`; `tests/debuff_icons_test.lua` checks the number against the reference lists, that no two `ChaosOpcodes` share one and that only `game_debufficons` names it); 185 and 187 were the free numbers between 184 and 188.
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
@@ -1035,6 +1037,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103070 - 7103079 | Wandering Merchant (`invasion_config.lua` `worldEvents.merchant.storageBase`, O399): +0..+9 the stop + 1 in which the character bought the item at that place of `items` (one of each per stop) |
 | 7103080 - 7103089 | player defence (`player_defence_config.lua` `storage`, O464): +0 the last level the character was told about the resistance penalty (once per level); +1..9 free |
 | 7103090 - 7103099 | the first unique line (`unique_intro_config.lua` `storage`, O467): +0 is 1 once the character read what a unique is; +1..9 free |
+| 7103410 - 7103419 | cutscenes (`Chaos.storage.cutscene`, `cutscene_config.lua` `storage`, O1061): +0 the scenes seen (a bit per scene index 0-29), +1 os.time of the last scene; +2..9 free |
 | 7103400 - 7103409 | the new spells of every class (`new_spells_config.lua` `STORAGE`, O982): +0 the aura spell id a character holds, +1 the time its aura ends, +2 stacks of a spell that counts them; +3..9 free for the lots |
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
 | 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
@@ -48595,3 +48598,33 @@ No two NPCs alike (owner 2026-12-16 "Alguns estão repetidos. Se assegure de nã
   - A new NPC takes the first look and set no NPC of the world wears. The test places 60 NPCs per theme with no pair alike.
 
 VPS step: admin app Painel > Atualizar servidor runs `install_all.py`, which runs this step. Shell fallback: `chaos-ctl.sh update`. The engine reads NPC files at start, so the new looks show after the restart of that update.
+
+## Cutscenes (O1061) (`data/scripts/chaos/cutscene.lua`, `cutscene_core.lua`, `cutscene_config.lua`; client `game_cutscenes`)
+
+Owner 2026-12-21: "Pode fazer as cutscenes". A cutscene is a timeline of steps the client plays round the tile the
+player stands on. The server sends it on extended opcode 133 and holds the player while it plays.
+
+**Steps.** `bars` (the black bars), `fade` (to black or back), `text` (a caption, English and pt-BR), `camera` (the
+camera glides to a tile), `follow` (the camera back on the player), `actor` (a figure appears: an outfit, a tile, a
+facing), `move` (it walks there), `face`, `say` (it speaks), `effect` (a client effect on a tile), `clear` (one figure
+or all), `shake` (the screen). Every step has `t`, the ms from the start; `ms` is how long it lasts. Tiles are offsets
+`dx`, `dy` of at most 7 and 5 from the player: the client holds only that part of the map. The figures exist only in
+the player's client; nobody else sees them.
+
+**Rules.** One scene at a time. Not in a fight (`Chaos.inCombat`), unless staff forces it. A scene with `once` plays
+once a character (storage +0, a bit per scene index). While it plays the player's speed is taken down to 0 and
+`onHealthChange` / `onManaChange` cancel damage and healing from others. The scene ends on the first of: the client's
+`done` (not before the scene's length minus 500 ms), a `skip` (only a scene with `skip`, after `skipAfterMs` 1500), the
+logout, or the server's clock (length + `graceMs` 3000). Then the speed comes back and the scene is marked seen. An
+old clock never ends a newer scene. `cutscene_core.lua` checks every scene at load (kinds, time order, tiles in reach,
+both languages, actors on the scene before they move or speak, length at most 60 s) and prints each problem.
+
+**Use.** `ChaosCutscene.play(player, id, {onEnd = function(player, why) end})` from a quest or event script returns
+`true` or `false, reason` (`off`, `unknown`, `busy`, `fight`, `seen`). Staff: `/cutscene list`, `/cutscene ID [player]`
+(staff access, logged, forced). Two scenes ship: `ember_omen` (11 s: a seer appears, speaks twice, walks and vanishes) and
+`rift_tremor` (5 s: a shake, a demon rises, one word). They use stock looks and effects. No quest calls them yet: the
+owner picks where each plays.
+
+`tests/cutscene_test.lua` (the config, the checks, the wire in both languages, the seen bits, the timing, the engine
+file on a mock: speed, damage, skip, done, clock, logout, the staff command, the opcode); client
+`game_cutscenes/cutscenelogic_test.lua`.

@@ -7109,6 +7109,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["How fun is it? (1 = not fun, 5 = great)"] = "Quão divertido está? (1 = nada, 5 = muito)",
   ["Sending..."] = "Enviando...",
   ["Skip"] = "Pular",
+  ["Skip (Esc)"] = "Pular (Esc)",
   ["Thank you! Your answer helps us make the game better."] = "Obrigado! Sua resposta nos ajuda a melhorar o jogo.",
   ["Three short questions about your first steps. Answer what you like, or skip. We will not ask again."] = "Três perguntas curtas sobre seus primeiros passos. Responda o que quiser, ou pule. Não vamos perguntar de novo.",
   ["What confused you so far?"] = "O que te confundiu até agora?",
