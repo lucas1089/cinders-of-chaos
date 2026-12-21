@@ -1667,6 +1667,157 @@
     }
   }
 
+  const BUCKET_LABELS = {
+    maps: 'Mapas',
+    sprites: 'Sprites',
+    art_ui: 'Artes / UI',
+    audio: 'Áudio',
+  };
+
+  function renderSmartImportReport(results) {
+    const card = $('smart-import-report');
+    const title = $('smart-import-title');
+    const list = $('smart-import-list');
+    if (!card || !title || !list) return;
+    const okCount = results.filter((r) => r.ok).length;
+    const errCount = results.length - okCount;
+    title.textContent = errCount
+      ? `Importação: ${okCount} ok, ${errCount} erro(s)`
+      : `${okCount} arquivo(s) importado(s) e classificado(s)`;
+    list.innerHTML = results.map((r, idx) => {
+      if (!r.ok) {
+        return `<div class="smart-import-row err">
+          <div class="mr-main">
+            <span class="mr-name mono">${esc(r.name)}</span>
+            <span class="mr-meta" style="color:var(--err,#e28d7f)">${esc(r.error || 'falha')}</span>
+          </div>
+        </div>`;
+      }
+      const bLabel = BUCKET_LABELS[r.bucket] || r.bucket;
+      return `<div class="smart-import-row">
+        <div class="mr-main">
+          <span class="mr-name mono">${esc(r.name)}</span>
+          <span class="mr-meta">${esc(bLabel)} · ${esc(r.category)} · ${esc(r.reason || r.confidence)}</span>
+        </div>
+        <button type="button" class="btn-chip" data-si-open="${idx}">Abrir</button>
+      </div>`;
+    }).join('');
+    list.querySelectorAll('[data-si-open]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const r = results[Number(btn.dataset.siOpen)];
+        if (!r || !r.ok) return;
+        if (r.bucket === 'maps') {
+          switchTab('map');
+          if (window.ForgeMap && window.ForgeMap.activate) await window.ForgeMap.activate();
+        } else {
+          switchTab('study');
+          if (window.ForgeStudy && window.ForgeStudy.activate) await window.ForgeStudy.activate(r.bucket);
+        }
+      });
+    });
+    card.classList.remove('hidden');
+  }
+
+  async function smartImportFiles(fileList, opts = {}) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return [];
+    const hint = opts.hint || (state.tab === 'map' ? 'maps' : (state.tab === 'sprites' ? 'sprites' : ''));
+    const bucket = opts.bucket || 'auto';
+    const category = opts.category || 'auto';
+    const results = [];
+    const touchedBuckets = new Set();
+
+    for (const file of files) {
+      try {
+        const url = `/api/study/import?bucket=${encodeURIComponent(bucket)}&category=${encodeURIComponent(category)}&hint=${encodeURIComponent(hint)}&filename=${encodeURIComponent(file.name)}`;
+        const resp = await fetch(url, { method: 'POST', body: file });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+          results.push({ ok: false, name: file.name, error: data.error || resp.statusText });
+        } else {
+          results.push(data);
+          touchedBuckets.add(data.bucket);
+        }
+      } catch (e) {
+        results.push({ ok: false, name: file.name, error: e.message });
+      }
+    }
+
+    renderSmartImportReport(results);
+    const okCount = results.filter((r) => r.ok).length;
+    if (okCount) {
+      toast(`${okCount} arquivo(s) classificado(s) e importado(s). Aprendendo...`);
+    } else if (results.length) {
+      toast(results[0].error || 'Falha ao importar arquivo.', true);
+    }
+
+    // Trigger background learning jobs automatically for every touched bucket.
+    if (touchedBuckets.has('maps')) {
+      try {
+        await api('/api/map/learn', { method: 'POST', body: { sqm_px: 32, include_main_map: false }, allowError: true });
+      } catch (_e) {}
+    }
+    for (const dom of touchedBuckets) {
+      try {
+        await api('/api/study/run', { method: 'POST', body: { domain: dom }, allowError: true });
+      } catch (_e) {}
+    }
+    pollJobs();
+    if (touchedBuckets.has('maps') && state.tab === 'map' && window.ForgeMap && window.ForgeMap.reload) {
+      window.ForgeMap.reload();
+    }
+    if (state.tab === 'study' && window.ForgeStudy && window.ForgeStudy.reload) {
+      window.ForgeStudy.reload();
+    }
+    return results;
+  }
+
+  function bindGlobalDrop() {
+    const overlay = $('global-drop-overlay');
+    const closeBtn = $('smart-import-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        const card = $('smart-import-report');
+        if (card) card.classList.add('hidden');
+      });
+    }
+    if (!overlay) return;
+    let dragDepth = 0;
+    const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+
+    window.addEventListener('dragenter', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth += 1;
+      overlay.classList.remove('hidden');
+    });
+    window.addEventListener('dragover', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (!hasFiles(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) overlay.classList.add('hidden');
+    });
+    window.addEventListener('drop', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth = 0;
+      overlay.classList.add('hidden');
+      const target = e.target;
+      let hint = '';
+      if (target && target.closest && target.closest('#map-import-drop')) hint = 'maps';
+      else if (target && target.closest && target.closest('#view-sprites')) hint = 'sprites';
+      else if (target && target.closest && target.closest('#study-sources-pane')) {
+        const activeChip = document.querySelector('#study-domain-tabs .btn-chip.active');
+        if (activeChip && activeChip.dataset && activeChip.dataset.sdom) hint = activeChip.dataset.sdom;
+      }
+      smartImportFiles(e.dataTransfer.files, { bucket: 'auto', category: 'auto', hint });
+    });
+  }
+
   window.ForgeBridge = {
     state,
     api,
@@ -1683,7 +1834,9 @@
     selectMonster,
     refreshAll,
     pollJobs,
+    smartImportFiles,
   };
 
+  bindGlobalDrop();
   boot();
 })();

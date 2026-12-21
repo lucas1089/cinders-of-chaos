@@ -1240,6 +1240,23 @@
     </div>
   </div>
 
+  <!-- Global Auto-Import Drag-and-Drop Overlay -->
+  <div id="global-drop-overlay" class="global-drop-overlay hidden" aria-hidden="true">
+    <div class="global-drop-box">
+      <div class="global-drop-title">Solte para importar automaticamente</div>
+      <div class="global-drop-sub">O Forge reconhece mapas (<code>.otbm</code>, capturas), sprites (<code>.png</code>, <code>.webp</code>, <code>.obd</code>, <code>.dat/.spr/.otb</code>), artes/UI (<code>.otui</code>, imagens) e áudio (<code>.ogg/.wav/.mp3</code>) e guarda na categoria certa, fora do git.</div>
+    </div>
+  </div>
+
+  <!-- Floating Smart Import Result Card -->
+  <div id="smart-import-report" class="smart-import-report hidden" role="status" aria-live="polite">
+    <div class="card-title-row">
+      <strong id="smart-import-title" style="font-size:12px">Arquivos importados</strong>
+      <button id="smart-import-close" class="btn-chip" type="button" aria-label="Fechar">×</button>
+    </div>
+    <div id="smart-import-list" class="smart-import-list"></div>
+  </div>
+
   <script src="/static/forge.js"></script>
   <script src="/static/items.js"></script>
   <script src="/static/spells.js"></script>

@@ -53,7 +53,7 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
 | 2 | `Itens` | Consulta dos itens da base e únicos, bônus, uso reverso e criação guiada. |
 | 3 | `Magias`, `Vocações`, `Calculadora` | Magias XML/Lua, 21 vocações em 7 linhas, sistemas próprios e simulação de combate/hunt. |
 | 4 | `NPCs`, `Missões`, `Textos`, `Ids` | NPCs e lojas (com alerta de loop de ouro), missões, strings i18n/pt-BR, mapa de storages e calendário. |
-| 5 | `Mapa`, `Estudar` | Planos `areaplan` em 12 sub-abas, prévia em memória, ranking de 8 seeds, compilação `.otbm`, botão **Importar mapa/imagem** (com drag-and-drop) e Central de Estudo em 7 domínios com **Importar arquivos**. |
+| 5 | `Mapa`, `Estudar` | Planos `areaplan` em 12 sub-abas, prévia em memória, ranking de 8 seeds, compilação `.otbm`, botão **Importar mapa/imagem** (`auto`) e Central de Estudo em 7 domínios com **Importar arquivos** e arrastar e soltar global com classificação automática. |
 | 6 | `Sprites` | Catálogo `OWN_ART`, palco 4 direções, caneta vermelha, 10 exportadores (incl. `.obd` v2 LZMA), `sprite_gate.py`, suporte a §3.8.1 e §3.8.2 (`struct_refs`), navegador do par e botão **Importar p/ aprender**. |
 | 7 | `Looks`, `Créditos`, `Áudio & QA`, `Empacotamento`, `Cliente & Site`, `Configs Lua`, `Admin Ref` | Prévia de máscara de 4 cores e busca reversa de outfits/mounts, `CREDITS.md`, jobs locais permitidos, dry-run de empacotamento, leitura de configs Lua e atalho para `ADMIN_APP.md`. |
 

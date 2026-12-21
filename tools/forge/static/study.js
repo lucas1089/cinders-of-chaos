@@ -52,6 +52,7 @@
     });
   }
 
+  const ALL_ACCEPT = '.otbm,.png,.webp,.obd,.dat,.spr,.otb,.otui,.ogg,.wav,.mp3';
   const DOMAIN_ACCEPT = {
     maps: '.otbm,.png,.webp',
     sprites: '.png,.webp,.obd,.dat,.spr,.otb',
@@ -63,16 +64,16 @@
     const btn = $('btn-study-import');
     const inp = $('study-import-input');
     const hint = $('study-drop-hint');
-    const accept = DOMAIN_ACCEPT[st.activeDomain] || '';
+    const accept = DOMAIN_ACCEPT[st.activeDomain] || ALL_ACCEPT;
     if (btn) {
-      btn.disabled = !accept;
-      btn.title = accept ? `Aceitos: ${accept}` : 'Este domínio lê apenas os arquivos do repositório.';
+      btn.disabled = false;
+      btn.title = `Aceitos (auto-detecta): ${accept}`;
     }
-    if (inp && accept) inp.setAttribute('accept', accept);
+    if (inp) inp.setAttribute('accept', ALL_ACCEPT);
     if (hint) {
-      hint.innerHTML = accept
-        ? `Arraste <code>${B().esc(accept.split(',').join(', '))}</code> aqui ou clique em <strong>Importar arquivos</strong> (fica local, fora do git).`
-        : 'Este domínio analisa apenas os dados internos do repositório.';
+      hint.innerHTML = DOMAIN_ACCEPT[st.activeDomain]
+        ? `Arraste qualquer arquivo na janela. O Forge detecta e separa automaticamente (nesta aba: <code>${B().esc(accept.split(',').join(', '))}</code>).`
+        : 'Arraste qualquer arquivo na janela. O Forge reconhece mapas, sprites, artes/UI e áudio automaticamente.';
     }
   }
 
@@ -119,32 +120,12 @@
   }
 
   async function uploadFiles(fileList, bucketOpt) {
-    const bucket = bucketOpt || st.activeDomain;
-    if (!DOMAIN_ACCEPT[bucket]) {
-      B().toast('Use Mapas, Sprites, Artes/UI ou Áudio para importar arquivos.', true);
-      return;
-    }
-    const files = Array.from(fileList || []);
-    if (!files.length) return;
-    let okCount = 0;
-    const errs = [];
-    for (const file of files) {
-      try {
-        const url = `/api/study/import?bucket=${encodeURIComponent(bucket)}&filename=${encodeURIComponent(file.name)}`;
-        const resp = await fetch(url, { method: 'POST', body: file });
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || !data.ok) errs.push(`${file.name}: ${data.error || resp.statusText}`);
-        else okCount += 1;
-      } catch (e) {
-        errs.push(`${file.name}: ${e.message}`);
-      }
-    }
-    if (okCount) B().toast(`${okCount} arquivo(s) importado(s) em ${bucket}. Analisando...`);
-    if (errs.length) B().toast(errs[0], true);
-    if (okCount) {
-      st.activeDomain = bucket;
-      updateImportControl();
-      await runStudyJob();
+    const hint = bucketOpt || (DOMAIN_ACCEPT[st.activeDomain] ? st.activeDomain : '');
+    const results = await B().smartImportFiles(fileList, { bucket: 'auto', category: 'auto', hint });
+    const firstOk = (results || []).find((r) => r.ok);
+    if (firstOk) {
+      await loadOverview();
+      await loadDomain(firstOk.bucket, true);
     }
   }
 
@@ -302,26 +283,10 @@
     if (btnImp && inpImp) {
       btnImp.addEventListener('click', () => {
         updateImportControl();
-        if (!btnImp.disabled) {
-          inpImp.value = '';
-          inpImp.click();
-        }
+        inpImp.value = '';
+        inpImp.click();
       });
       inpImp.addEventListener('change', () => uploadFiles(inpImp.files));
-    }
-    const pane = $('study-sources-pane');
-    if (pane) {
-      pane.addEventListener('dragover', (e) => {
-        if (!DOMAIN_ACCEPT[st.activeDomain]) return;
-        e.preventDefault();
-        pane.classList.add('drop-active');
-      });
-      pane.addEventListener('dragleave', () => pane.classList.remove('drop-active'));
-      pane.addEventListener('drop', (e) => {
-        e.preventDefault();
-        pane.classList.remove('drop-active');
-        if (e.dataTransfer && e.dataTransfer.files) uploadFiles(e.dataTransfer.files);
-      });
     }
     $('btn-study-run').addEventListener('click', runStudyJob);
     $('btn-study-rescan').addEventListener('click', () => loadDomain(st.activeDomain, true));

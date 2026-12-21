@@ -904,6 +904,73 @@ kbd { background: var(--inset); border: 1px solid var(--border-hi); border-radiu
   min-width: auto;
   color: #e28d7f;
 }
+.global-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(14, 11, 9, 0.78);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.global-drop-box {
+  max-width: 520px;
+  padding: 28px 32px;
+  border: 2px dashed var(--accent, #d6a24a);
+  border-radius: 12px;
+  background: rgba(24, 20, 17, 0.96);
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+.global-drop-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent, #d6a24a);
+  margin-bottom: 8px;
+}
+.global-drop-sub {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text, #ece4d8);
+}
+.smart-import-report {
+  position: fixed;
+  right: 16px;
+  bottom: 40px;
+  z-index: 1500;
+  width: 390px;
+  max-width: calc(100vw - 32px);
+  max-height: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--accent, #d6a24a);
+  border-radius: 8px;
+  background: var(--panel, #1b1714);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+}
+.smart-import-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+.smart-import-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 240, 210, 0.03);
+  border: 1px solid var(--border, #2f2822);
+}
+.smart-import-row.err {
+  border-color: var(--err, #c85a4d);
+}
 
 /* Phase 6: Sprite Studio & Pair Browser */
 .spr-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
