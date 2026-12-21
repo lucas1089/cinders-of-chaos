@@ -401,7 +401,18 @@ $payOff = $pay;
 $payOff['methods']['pix']['enabled'] = false;
 check(chaos_pay_methods_on($on, $payOff) === array(), 'B9: a method off in the config stays off');
 $setup = (string)file_get_contents(__DIR__ . '/../setup/chaos_setup.php');
-check(strpos($setup, 'chaos_pay_methods_on(chaos_pay_settings(), chaos_pay_config())') !== false, 'B9: setup hides Donate by the methods on');
+check(strpos($setup, 'chaos_pay_sync_donate_menu(') !== false, 'B9: setup hides Donate through the shared helper');
+// the helper of setup and of menu_sync_cli.php (chaos-ctl.sh pay-set): one parameterized UPDATE of the Donate entry
+$sql = array();
+$exec = static function (string $q, array $p) use (&$sql) { $sql[] = array($q, $p); };
+check(chaos_pay_sync_donate_menu($exec, $off, $pay) === array(), 'B9 sync: no method on');
+check(count($sql) === 1 && strpos($sql[0][0], 'UPDATE `znote_menu` SET `active` = ? WHERE') === 0 && strpos($sql[0][0], 'Donate') === false
+	&& $sql[0][1] === array(0, 'main', 'Donate', 'page?plugin=chaos&p=coins'), 'B9 sync: Donate hidden, values as parameters');
+check(chaos_pay_sync_donate_menu($exec, $on, $pay) === array('pix') && $sql[1][1][0] === 1, 'B9 sync: Donate shown with Pix on');
+$cliOut = array();
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../overlay/plugins/chaos/pay/menu_sync_cli.php') . ' --site '
+	. escapeshellarg(sys_get_temp_dir() . '/chaos-no-site') . ' 2>&1', $cliOut, $cliRc);
+check($cliRc === 2 && strpos(implode("\n", $cliOut), 'No config.local.php') !== false, 'menu_sync_cli.php: no site, usage exit 2');
 @unlink($f);
 $example = (string)file_get_contents(__DIR__ . '/../payments.env.example');
 foreach (CHAOS_PAY_KEYS as $k) {

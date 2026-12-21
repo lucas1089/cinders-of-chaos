@@ -181,6 +181,7 @@ O último devolve R$ 9,90 (990 centavos) do pedido 123.
 ## 6. Desligar
 
 - Um método: Desligar Pix ou Desligar PayPal. O site esconde o método e recusa pedidos novos dele.
+  O item Doar do menu do site some quando nenhum método fica ligado e volta com o primeiro (o `pay-set` do provedor).
 - Tudo: Desativar (worker). Doações novas esperam a cobrança até Ativar de novo.
 - Nunca use o provedor `mock` num servidor no ar. Ele aprova doação sem dinheiro. O app não oferece `mock`.
   Se o Estado disser "ATENÇÃO: provedor mock", salve Desligado ou o provedor real.

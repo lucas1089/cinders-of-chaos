@@ -2929,6 +2929,29 @@ exit 0
             r = run('pay-set', name, stdin='  ' + val + '  \n')
             check(r.returncode == 0 and name + ' saved' in r.stdout and name + '=' + val + '\n' in text(), 'pay-set %s: %s' % (name, r.stdout + r.stderr))
             check(val not in r.stdout + r.stderr, 'pay-set %s: the value is never echoed' % name)
+            if name.endswith('_PROVIDER'):
+                check('warning: site not installed' in r.stderr, 'pay-set %s: no menu_sync_cli.php, only a warning' % name)
+        # B9 / L8: a provider switch runs the site's menu_sync_cli.php with the settings file; other keys do not
+        mcli = os.path.join(site, 'plugins', 'chaos', 'pay', 'menu_sync_cli.php')
+        open(mcli, 'w').close()
+        php = os.path.join(stub, 'php')
+        with open(php, 'w') as f:
+            f.write('#!/usr/bin/env bash\n{ printf php; printf " [%s]" "$@"; printf " env=%s\\n" "$CHAOS_PAY_ENV"; } >> "$STUB/calls"\n'
+                    '[ -z "$STUB_PHP_FAIL" ] || { echo "db down" >&2; exit 1; }\necho "donate_menu=hidden methods="\n')
+        os.chmod(php, 0o755)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('pay-set', 'CHAOS_PAY_PIX_PROVIDER', stdin='off\n')
+        c = calls()
+        check(r.returncode == 0 and 'pay-set: donate_menu=hidden' in r.stdout
+              and 'php [%s] [--site] [%s] env=%s' % (mcli, site, penv) in c, 'pay-set syncs the Donate menu: ' + r.stdout + r.stderr + c)
+        r = run('pay-set', 'CHAOS_PAY_PIX_PROVIDER', stdin='mercadopago\n', extra={'STUB_PHP_FAIL': '1'})
+        check(r.returncode == 0 and 'CHAOS_PAY_PIX_PROVIDER=mercadopago\n' in text()
+              and 'Donate menu could not be updated: db down' in r.stderr, 'pay-set: a failed menu sync only warns: ' + r.stderr)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        run('pay-set', 'CHAOS_PAYPAL_ENV', stdin='live\n')
+        check('php' not in calls(), 'pay-set: a key other than a provider leaves the menu alone')
+        os.remove(mcli)
+        os.remove(php)
         check(text().count('CHAOS_PAYPAL_ENV=') == 1 and 'CHAOS_PAYPAL_ENV=sandbox' not in text(), 'pay-set: PAYPAL_ENV replaced')
         check(not [n for n in os.listdir(os.path.dirname(penv)) if n != 'payments.env'], 'pay-set: no temp file left')
         check(stat.S_IMODE(os.stat(penv).st_mode) == 0o640, 'payments.env still mode 640 after rewrites')
