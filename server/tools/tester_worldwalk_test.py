@@ -1577,9 +1577,8 @@ try:
 finally:
     W.spawn_monsters = W_spawns
 eq([(t['kind'], t.get('level')) for t in gated],
-   [('npc', None), ('zone', None), ('zone', 12), ('zone', 20), ('boss', 25)],
-   'each later zone waits for its band floor, the boss for the middle of its band')
-eq(gated[4]['grind'], [(1004, 1004, 7)], 'the boss gate hunts its own zone, away from the boss (BOSS_CLEAR)')
+   [('npc', None), ('zone', None), ('zone', 12), ('zone', 20), ('boss', None)],
+   'each later zone waits for its band floor; no boss gate when every spawn of its zone is within BOSS_CLEAR')
 ok(gated[2]['grind'] == gated[1]['patrol'] and gated[3]['grind'] == gated[2]['patrol'],
    'the wait hunts in the hunt cleared before')
 eq(W.zone_floor({'level': [35, 55]}), 35, 'band floor')
@@ -1686,7 +1685,7 @@ try:
     gated2 = W.story_plan(banded2)[0]['targets']
 finally:
     W.spawn_monsters = W_spawns
-eq([t.get('restock', {}).get('n') for t in gated2], [None, None, 'Veyra', 'Veyra', 'Veyra'], 'every gated zone and the boss know the apothecary')
+eq([t.get('restock', {}).get('n') for t in gated2], [None, None, 'Veyra', 'Veyra', None], 'every gated zone knows the apothecary')
 
 
 class GrindShop(Grinder, Shopper):
@@ -2394,15 +2393,15 @@ acts = {'spawn': '/no-such-spawns', 'campaign': {
               dict(id='p2', name='P2', level=[10, 15], start=[1200, 1000, 7], box=[1200, 1000, 1220, 1020],
                    boss={'name': 'Ghoul', 'at': [1219, 1019, 7]}),
               dict(id='v', name='Vilas', level=[35, 55], start=[1300, 1000, 7], box=[1300, 1000, 1320, 1020]),
-              dict(id='f', name='Fortaleza', level=[55, 80], start=[1400, 1000, 7], box=[1400, 1000, 1420, 1020],
-                   boss={'name': 'Grael', 'at': [1419, 1019, 7]}),
+              dict(id='f', name='Fortaleza', level=[55, 80], start=[1400, 1000, 7], box=[1400, 1000, 1440, 1020],
+                   boss={'name': 'Grael', 'at': {'x': 1439, 'y': 1019, 'z': 7}}),
               dict(id='s', name='Suburbios', level=[80, 110], start=[1500, 1000, 7], box=[1500, 1000, 1520, 1020]),
               dict(id='c', name='Catedral', level=[140, 180], start=[1600, 1000, 7], box=[1600, 1000, 1620, 1020],
                    boss={'name': 'Velkara', 'at': [1619, 1019, 7]}),
               dict(id='e', name='Escadaria', level=[180, 195], start=[3100, 3000, 5], box=[3100, 3000, 3120, 3020]),
               dict(id='j', name='Jardins', level=[195, 220], start=[3200, 3000, 5], box=[3200, 3000, 3220, 3020],
                    boss={'name': 'Ithrael', 'at': [3219, 3019, 5]})]}}
-W.spawn_monsters = lambda path: {(x, 1005, 7) for x in (1105, 1205, 1305, 1405, 1505, 1605)} | {(1418, 1018, 7), (3105, 3005, 5), (3205, 3005, 5)}
+W.spawn_monsters = lambda path: {(x, 1005, 7) for x in (1105, 1205, 1305, 1405, 1505, 1605)} | {(1426, 1018, 7), (3105, 3005, 5), (3205, 3005, 5)}
 try:
     marks = {t['key']: t for t in W.story_plan(acts)[0]['targets']}
 finally:
@@ -2501,6 +2500,46 @@ dw.inventory = [(100, 60)]
 rec = {}
 eq(asyncio.run(W.level_gate(dw, dw, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'a dry gate hunts on')
 eq((len(rec['restocks']), dw.seen, rec.get('supply_breaks')), (1, False, None), 'with 60 potions after a dry trip: no watch, no break')
+
+
+# PR 815 review: a health line that stays under GRIND_RESTOCK after a trip that bought nothing is dry too: one trip, no loop
+class DryHealth(DryGrind):
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and not self.inventory:
+            self.inventory = [(10, 150)]
+        return await Shopper.helper(self, command, kind, wait)
+
+
+dh = DryHealth(Map(), 'DryHealth', at=(1004, 1004, 7))
+dh.inventory = [(10, 150)]
+rec = {}
+eq(asyncio.run(W.level_gate(dh, dh, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'no health potions to buy: hunts on')
+eq((len(rec['restocks']), dh.trips), (1, 1), 'one trip for the health line, not one each round until the budget ends')
+
+
+# PR 815 review: a kind set to 0 (a stronger tier ran out) while the bag still holds that line: `info` again, dry gate or not, health too
+class TierLeft(DryHealth):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.helper_d = {'info': {'potions': {'health': 0, 'mana': 7620}}}
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'info':
+            self.cmds.append(command)
+            self.helper_d['info']['potions'].update(health=7618, mana=7620)
+            return {}
+        if kind == 'count' and not self.inventory:
+            self.inventory = [(60, 150)]
+        return await Shopper.helper(self, command, kind, wait)
+
+
+tl = TierLeft(Map(), 'TierLeft', at=(1004, 1004, 7))
+tl.inventory = [(60, 150)]
+tl.bot = SimpleNamespace(helper=tl.helper_d, level=tl.level, tally={})
+rec = {}
+asyncio.run(W.level_gate(tl, tl, W.new_state([], {}), dict(gated2[2]), rec))
+eq((tl.cmds.count('info') >= 1, tl.helper_d['info']['potions']), (True, {'health': 7618, 'mana': 7620}),
+   'the weaker health tier left in the bag is named again (the mana one was never zero)')
 
 if FAILS:
     print('\n'.join(FAILS))

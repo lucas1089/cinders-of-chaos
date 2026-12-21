@@ -3240,8 +3240,11 @@ class TesterBot(LT.Bot):
                         # O823: the engine found no such potion in the bags: drink none of that kind until the next `info` names
                         # one the bot carries (the helper answers the potions it holds since v54)
                         pots = (self.helper.get('info') or {}).get('potions')
-                        if isinstance(pots, dict):
-                            pots[act[0].split()[0]] = 0
+                        line = act[0].split()[0]
+                        if isinstance(pots, dict) and pots.get(line):
+                            pots[line] = 0
+                            # helper v78 names the next stock tier the bag still holds (a stronger stack ran out), else 0 again
+                            self.say('!tester info')
             elif detail == 'not enough room':
                 self.room_fails += 1
                 if now - self.bag_at < 30:
@@ -3787,6 +3790,7 @@ class TesterBot(LT.Bot):
         """the rotation in the order of what each spell does to the foes in view; the bot's own target held (0xA1 when it changes)"""
         foes = [f for f in (view or {}).get('foes') or () if isinstance(f, dict) and f.get('id')]
         if not foes:
+            self.fight_tg.pick([], now)   # an add seen again after a step back is targeted again (0xA1)
             return self.rotation
         was = self.fight_tg.cur
         target = self.fight_tg.pick(foes, now, FT.BOSS_ADDS)

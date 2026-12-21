@@ -55,6 +55,7 @@ def boss_adds(path=BOSS_MECHANICS):
 
 
 BOSS_ADDS = boss_adds()
+ADD_FAR = 5              # tiles: a boss add held farther than this gives way to a nearer one
 
 NEIGH8 = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
 
@@ -192,9 +193,10 @@ class Targeting:
         cur = next((f for f in foes if f.get('id') == self.cur), None)
         prio = [f for f in foes if f.get('name') in first]
         if prio:
-            if cur in prio:
-                return cur
             best = min(prio, key=lambda f: (f.get('dist', 8), f.get('id', 0)))
+            # held while it lives, unless it is far (ADD_FAR) and another add is nearer: a person breaks the one beside him
+            if cur in prio and (cur.get('dist', 8) <= ADD_FAR or best.get('dist', 8) >= cur.get('dist', 8)):
+                return cur
             self.cur, self.since = best.get('id'), now
             return best
         best = max(foes, key=lambda f: (foe_score(f), -f.get('id', 0)))

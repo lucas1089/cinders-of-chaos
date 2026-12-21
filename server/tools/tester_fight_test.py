@@ -70,7 +70,9 @@ def main():
     tb = F.Targeting()
     check(tb.pick([boss], 0.0, F.BOSS_ADDS)['id'] == 5, 'the boss alone')
     check(tb.pick([boss, c1, c2], 0.2, F.BOSS_ADDS)['id'] == 7, 'a coffer comes: the nearest coffer at once, no hold')
-    check(tb.pick([boss, c1, dict(c2, dist=6)], 0.4, F.BOSS_ADDS)['id'] == 7, 'held while it lives')
+    check(tb.pick([boss, dict(c1, dist=1), dict(c2, dist=2)], 0.4, F.BOSS_ADDS)['id'] == 7, 'held while it lives (within ADD_FAR)')
+    check(tb.pick([boss, dict(c1, dist=2), dict(c2, dist=6)], 0.5, F.BOSS_ADDS)['id'] == 6, 'a far add gives way to a nearer one')
+    tb.cur = 7
     check(tb.pick([boss, c1], 0.6, F.BOSS_ADDS)['id'] == 6, 'then the next coffer')
     check(tb.pick([boss], 0.8, F.BOSS_ADDS)['id'] == 5, 'then the boss again')
 
@@ -187,6 +189,10 @@ def wiring():
     check(len(b.conn.out) == sent, 'held: no own target on the boss (the helper aims)')
     b.fight_rotation({'foes': [dict(view['foes'][0], id=10, name='Grael'), dict(view['foes'][0], id=11, name='Tithe Coffer', dist=3)]}, now + 5)
     check(len(b.conn.out) == sent + 1 and b.conn.out[-1][0] == 0xA1 and b.fight_tg.cur == 11, 'held: the coffer is targeted all the same')
+    b.fight_rotation({'foes': []}, now + 6)
+    check(b.fight_tg.cur is None, 'no foes in view (a step back): the target choice is cleared')
+    b.fight_rotation({'foes': [dict(view['foes'][0], id=10, name='Grael'), dict(view['foes'][0], id=11, name='Tithe Coffer', dist=3)]}, now + 7)
+    check(len(b.conn.out) == sent + 2 and b.conn.out[-1][0] == 0xA1, 'the coffer seen again is targeted again (0xA1 sent once more)')
     b.stay = False
     # kite on a bot map: a ranged class steps off the ghoul at its side
     tiles = {(x, y, 7): [NT.GRASS] for x in range(0, 20) for y in range(0, 20)}

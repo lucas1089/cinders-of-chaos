@@ -12630,7 +12630,7 @@ targets not reached. An interrupted repeat leaves the previous verdict intact.
 The story walk is a tester. Nothing here moves a campaign floor: each zone still opens at its band floor.
 - The level gate may hunt longer: `GRIND_PER_LEVEL` (240 s) a level to gain, at least `GRIND_MAX`, at most `GRIND_CAP` (2 h).
   Before, 41 to 55 before the Fortaleza did not fit in 30 min.
-- A boss zone's own spawns count as a cleared hunt. Spawns within `BOSS_CLEAR` (10) tiles of the boss are left out.
+- A boss zone's own spawns count as a cleared hunt. Spawns within `BOSS_CLEAR` (16) tiles of the boss are left out.
   The first gate of Acts II, IV and VI now hunts the boss zone before it (Fortaleza 55-80 for 80), not a zone 25-45 levels lower.
 - An act begun on another floor (Escadaria Partida in the sky, A Ferida in hell) has no cleared hunt on its floor.
   Its first gate hunts that zone's own spawns. Before, the gate was skipped as "another floor".

@@ -100,7 +100,7 @@ GRIND_CAP = 7200.0
 # A boss is fought from the middle of its zone's band on (Grael 67 of 55-80, Caelith 397 of 395-400). Tester only: the campaign
 # floors are the zones' bands. The gate hunts the boss zone's own spawns, BOSS_CLEAR tiles and more from the boss.
 BOSS_SHARE = 0.5
-BOSS_CLEAR = 10
+BOSS_CLEAR = 16            # the boss arena of a one-floor boss zone is up to 30 x 30 with guards inside
 BOSS_SUPPLIES = (50, 150)   # health and mana potions under which the bot walks to the act's apothecary before a boss
 GRIND_BLOCKS = 6       # O1046: blocked patrol legs of one level wait before it gives up
 # O1049: health and mana potions under which the level gate walks back to
@@ -381,9 +381,10 @@ def story_plan(world):
                 return []
             at = pos(z['start'])
             boss = z.get('boss') if zid == act['zones'][-1] else None
+            bat = pos(boss.get('at')) if boss else None
             x1, y1, x2, y2 = z.get('box') or (0, 0, -1, -1)
             patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2
-                            and not (boss and pos(boss.get('at')) and p[2] == boss['at'][2] and cheb(p, pos(boss['at'])) <= BOSS_CLEAR))
+                            and not (bat and p[2] == bat[2] and cheb(p, bat) <= BOSS_CLEAR))
             # O1046: a zone is entered at its band floor. Below it the bot hunts on in the last hunt it cleared, as a player would.
             # An act begun on another floor (the sky, hell) has no cleared hunt there: the gate hunts the zone's own spawns (tester only).
             grind = last_patrol if not last_patrol or last_patrol[0][2] == at[2] else (patrol or last_patrol)
@@ -547,7 +548,7 @@ def potion_ids(level, most=4):
 def potion_rows_named(shop, names):
     """the rows of an NPC's trade window that are the potions `names` (health name, mana name): (health row, mana row)"""
     rows = {str(i.get('name') or '').lower(): i for i in shop or [] if int(i.get('buy') or 0) > 0}
-    return tuple(rows.get(n) for n in names)
+    return tuple(rows.get(str(n).lower()) for n in names)
 
 
 async def potion_stock(io, record, stage):
@@ -621,7 +622,7 @@ async def level_gate(io, ex, state, t, record):
                 if how != 'foot':
                     return 'grind restock ' + how
                 after = trip.get('after') or trip.get('before')
-                dry = not after or after[1] < GRIND_RESTOCK[1]
+                dry = not after or after[0] < GRIND_RESTOCK[0] or after[1] < GRIND_RESTOCK[1]   # either line: one trip, not a loop
                 todo = []
                 continue
         todo = todo or [p for p in spots if p[2] == here[2]]
@@ -632,11 +633,11 @@ async def level_gate(io, ex, state, t, record):
             return 'foot'
         p = min(todo, key=lambda q: (cheb(here, q), q))
         todo.remove(p)
+        bot_info = getattr(bot, 'helper', None)
+        pots = ((bot_info.get('info') or {}).get('potions') if isinstance(bot_info, dict) else None) or {}
+        if held and ((held[0] > 0 and pots.get('health') == 0) or (held[1] > 0 and pots.get('mana') == 0)):
+            await io.helper('info', 'info', ANSWER)   # the bag holds them (a restock, a weaker tier left): the potion id back (O823 set it to 0)
         if held and not dry and held[1] >= GRIND_POTION_FLOOR:   # under it, or dry (no trip to break off for), the leg goes on as before
-            bot_info = getattr(bot, 'helper', None)
-            pots = ((bot_info.get('info') or {}).get('potions') if isinstance(bot_info, dict) else None) or {}
-            if pots.get('mana') == 0:
-                await io.helper('info', 'info', ANSWER)   # the bag holds them again: the potion id back (O823 set it to 0)
             io.grind_watch = (held[1], (getattr(bot, 'tally', None) or {}).get('potion:mana', 0))
         try:
             how = await continuous_leg(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
