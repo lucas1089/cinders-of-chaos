@@ -767,7 +767,7 @@ import audit_shared_looks
 import client_pair
 for _pair in (client_pair.PAIR_RECOLOUR - 1, client_pair.PAIR_RECOLOUR, client_pair.PAIR_DONOR, client_pair.PAIR_PURCHASED, client_pair.PAIR_CREATURE,
               client_pair.PAIR_PIXELLAB, client_pair.PAIR_DRIVE_MONSTERS, client_pair.PAIR_RELOOK_MONSTERS,
-              client_pair.PAIR_OBLIQUE_MONSTERS - 1, client_pair.PAIR_OBLIQUE_MONSTERS):
+              client_pair.PAIR_OBLIQUE_MONSTERS - 1, client_pair.PAIR_OBLIQUE_MONSTERS, client_pair.PAIR_DONOR2):
     for msg in audit_shared_looks.check_pool(pair=_pair):
         fail(f'server/data/monster/shared_looks_allow.csv: [look.shared] at client pair {_pair}: {msg}')
 # the recolour map: one row per monster, the copies are consecutive outfits right after pair 68's 3370 and inside the pair, never blank,
@@ -1119,6 +1119,23 @@ if [_nl for _n, _o, _nl in _cmap] != list(range(campaignmon.FIRST_NEW, campaignm
          % (campaignmon.FIRST_NEW, campaignmon.FIRST_NEW + len(campaignmon.MONSTERS) - 1))
 for msg in campaignmon.problems() + campaignmon.words_problems() + campaignmon.monster_problems() + campaignmon.write_map(check=True):
     fail(f'server/data/monster/monster_campaign_looks.csv: {msg}')
+# the O1062 map (server/data/monster/monster_donor2_looks.csv, client pair 122): seventeen hunt monsters of the pool on the recoloured
+# outfits 3779-3795 of a second donated client (client/tools/sprites/gen_donor2_monsters.py, owner 2026-12-21). No player look, no look
+# another monster wears, an idle row (the build writes 4 phases, the Lancer Beetle 8), the ids in a row in map order
+import gen_donor2_monsters as donor2mon
+_d2map = donor2mon.map_rows()
+for _n, _o, _nl in _d2map:
+    if _nl in _splayer:
+        fail(f'server/data/monster/monster_donor2_looks.csv: {_n}: look {_nl} is a look a player can wear (player_looks.csv)')
+    if _sworn.get(_nl, set()) - {_n}:
+        fail(f'server/data/monster/monster_donor2_looks.csv: {_n}: look {_nl} is worn by {sorted(_sworn[_nl] - {_n})} already')
+    if _widle.get(_nl) != 'yes':
+        fail(f'server/data/monster/monster_donor2_looks.csv: {_n}: look {_nl} has no idle row in look_idle.csv (audit_idle_looks.py --write-idle on pair 122)')
+if [_nl for _n, _o, _nl in _d2map] != list(range(donor2mon.FIRST_NEW, donor2mon.FIRST_NEW + len(donor2mon.MONSTERS))):
+    fail('server/data/monster/monster_donor2_looks.csv: the new outfits must be %d..%d in map order, every one worn'
+         % (donor2mon.FIRST_NEW, donor2mon.FIRST_NEW + len(donor2mon.MONSTERS) - 1))
+for msg in donor2mon.problems() + donor2mon.map_problems() + donor2mon.write_map(check=True):
+    fail(f'server/data/monster/monster_donor2_looks.csv: {msg}')
 # a hunt monster moves while it stands (O533): the bounty pool hunt list, each look read in server/data/monster/look_idle.csv (written
 # from the live dat by tools/audit_idle_looks.py --write-idle): an idle frame group with 2 or more phases, or animateAlways. A look
 # without one needs a row of server/data/monster/no_idle_allow.csv with its reason; the list may only shrink.
@@ -1127,7 +1144,8 @@ for msg in (audit_idle_looks.check_pool() + audit_idle_looks.check_pool(pair=cli
             + audit_idle_looks.check_pool(pair=client_pair.PAIR_PURCHASED) + audit_idle_looks.check_pool(pair=client_pair.PAIR_CREATURE)
             + audit_idle_looks.check_pool(pair=client_pair.PAIR_PIXELLAB) + audit_idle_looks.check_pool(pair=client_pair.PAIR_DRIVE_MONSTERS)
             + audit_idle_looks.check_pool(pair=client_pair.PAIR_RELOOK_MONSTERS)
-            + audit_idle_looks.check_pool(pair=client_pair.PAIR_OBLIQUE_MONSTERS)):
+            + audit_idle_looks.check_pool(pair=client_pair.PAIR_OBLIQUE_MONSTERS)
+            + audit_idle_looks.check_pool(pair=client_pair.PAIR_DONOR2)):
     fail(f'server/data/scripts/chaos/bounty_pool.lua: [look.idle] {msg}')
 # the walk in place list of game_bossanimate (O534): generated from look_idle.csv and player_looks.csv, up to date, and no look a
 # player can wear (a mount or an outfit must not walk in place)
@@ -1139,7 +1157,7 @@ if not _player:
 for _l in sorted(audit_idle_looks.load_walklist() & set(_player)):
     fail(f'client/overlay/modules/game_bossanimate/idle_walk_looks.lua: [look.walk] look {_l} is a player look ({_player[_l]})')
 for _p in (None, client_pair.PAIR_DONOR, client_pair.PAIR_PURCHASED, client_pair.PAIR_CREATURE, client_pair.PAIR_PIXELLAB,
-           client_pair.PAIR_DRIVE_MONSTERS, client_pair.PAIR_RELOOK_MONSTERS, client_pair.PAIR_OBLIQUE_MONSTERS):   # at most 2 hunt monsters on one look (owner 2026-11-12), as drawn below and at pairs 70, 71, 73, 74, 81, 86 and 96
+           client_pair.PAIR_DRIVE_MONSTERS, client_pair.PAIR_RELOOK_MONSTERS, client_pair.PAIR_OBLIQUE_MONSTERS, client_pair.PAIR_DONOR2):   # at most 2 hunt monsters on one look (owner 2026-11-12), as drawn below and at pairs 70, 71, 73, 74, 81, 86, 96 and 122
     for msg in audit_idle_looks.check_crowded(pair=_p):
         fail(f'server/data/scripts/chaos/bounty_pool.lua: [look.crowded] {msg}')
 for key in sorted(set(ALLOW) - allow_used):

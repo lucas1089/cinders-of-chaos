@@ -46788,6 +46788,25 @@ Owner 2026-12-09: "Coloca o Crimson Lich e o Stormguard no jogo". Two hunt monst
   run, idempotence, the rerun, another step's block left alone, refusals, the step order);
   `client/tools/sprites/gen_banana_monsters_test.py`.
 
+## Donor monsters of pair 122 (O1062) (`data/monster/monster_donor2_looks.csv`, install step `monsterdonor2looks`, client pair 122)
+
+Owner 2026-12-21: "Pode colocar os melhores monstros no jogo, substituindo alguns e mudando as cores deles". Seventeen hunt monsters of
+the pool change their look to the recoloured outfits 3779-3795 that `client/tools/sprites/gen_donor2_monsters.py` makes from a second
+donated client (client/MANIFEST.md "Donor monsters of pair 122 (O1062)"): Metal Gargoyle, Demon Outcast, Grim Reaper, Bone Knight,
+Minotaur Hunter, Behemoth, Thornback Tortoise, Rage Squid, Blood Crab, Giant Spider, Venom Spider, Troll Legionnaire, Swamp Troll,
+Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an earlier look map. Stats, spawns and loot stay.
+
+- **Map.** `data/monster/monster_donor2_looks.csv` (monster, old look of the committed pool, new look), written by
+  `gen_donor2_monsters.py looks` and held by `tools/ci/check_content.py`: no player look, no look another monster wears, an idle row
+  in `look_idle.csv` (4 phases, the Lancer Beetle 8), the ids in map order.
+- **Step.** `tools/install_monster_donor2_looks.py` (install_all step `monsterdonor2looks`, right after `campaignbossart`, a look step
+  of LOOK_STEPS): only at config.lua `chaosClientPair >= 122` (`client_pair.PAIR_DONOR2`); the monster files under data/monster
+  and their rows of the installed bounty pool move from the old look to the new one, colours stay; below the pair a WARNING line and
+  nothing written; a look none of the known ones stops the step.
+- **Audits.** `audit_shared_looks.py`, `audit_idle_looks.py` and `gen_bounty_pool.py` read the map at pair 122 (no shared look, every
+  look moves while it stands, none crowded; the pool generator turns a new look back).
+- **Tests**: `tools/install_monster_donor2_looks_test.py`, `client/tools/sprites/gen_donor2_monsters_test.py`.
+
 ## Magic and smoke effects on the feet (O917) (`data/lib/chaos_magic_fx.lua`, `data/lib/chaos_smoke_fx.lua`, client pair 115)
 
 Owner 2026-12-07: the O908 and O911 effects must stand at the player's feet; the art stays as it is. Pair 115 moves the art of

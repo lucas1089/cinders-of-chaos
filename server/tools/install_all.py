@@ -560,6 +560,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (client pair 120, data/monster/monster_campaign_looks.csv) over their stand-in boss looks; only the files of the act
                bosses' names move; waits for config.lua chaosClientPair >= 120, README "Client pair guard" and "Act bosses of the
                campaign (O966)"; right after bananamonsters
+  monsterdonor2looks tools/install_monster_donor2_looks.py  seventeen hunt monsters (O1062) wear the recoloured outfits 3779-3795
+               of a second donated client (data/monster/monster_donor2_looks.csv) over their old looks; waits for config.lua
+               chaosClientPair >= 122, README "Client pair guard" and "Donor monsters of pair 122 (O1062)"; right after campaignbossart
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -1694,7 +1697,7 @@ def look_links_out(data):
 
 LOOK_STEPS = ('monsterrecolour', 'baselooks', 'monsterdonorlooks', 'monsterwstlooks', 'funlooks', 'monstercreaturelooks',
               'monsterswaplooks', 'monstermalgrathlook', 'monsterpixellablooks', 'monsterdrivelooks', 'monsterrelooklooks',
-              'obliquemonsters', 'realmwarbosses', 'campaignbossart')
+              'obliquemonsters', 'realmwarbosses', 'campaignbossart', 'monsterdonor2looks')
 
 
 def step_monsterrecolour(server, data, ctx):
@@ -2406,6 +2409,15 @@ def step_campaignbossart(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('bananamonsters') + 1, 'campaignbossart')  # O966 (pair 120), the act bosses' own art, after the last look step
+
+
+def step_monsterdonor2looks(server, data, ctx):
+    # seventeen hunt monsters of a second donated client, recoloured (O1062): the client pair guard (chaosClientPair >= 122) is in the tool
+    args = [tool('install_monster_donor2_looks.py'), data] + look_dry_flag(data, ctx)
+    return tool_result_warn(run_tool(args, 'install_monster_donor2_looks.py'))
+
+
+STEPS.insert(STEPS.index('campaignbossart') + 1, 'monsterdonor2looks')  # O1062 (pair 122), after the last look step
 
 
 def step_questshowcase(server, data, ctx):

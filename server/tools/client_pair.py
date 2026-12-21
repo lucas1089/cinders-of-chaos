@@ -291,6 +291,10 @@ PAIR_MEGA5 = 122   # five new spell effects 10438-10442 and the stock missiles 2
                     # purchased 32 px effect set (O1060, owner 2026-12-18 "Trocar"; client/tools/sprites/gen_mega5_fx.py build, last
                     # step of pair 122, on the output of the elemental chests): sent only from this pair (data/lib/chaos_mega5_fx.lua;
                     # the bolts and arrow at (1, 1) through the src-patch 0045 override). Not built yet.
+PAIR_DONOR2 = 122   # pair 122's step 4 plus seventeen hunt monster outfits 3779-3795 of a second donated client, recoloured to our look
+                    # (O1062, owner 2026-12-21 "Pode colocar os melhores monstros no jogo, substituindo alguns e mudando as cores deles";
+                    # client/tools/sprites/gen_donor2_monsters.py, step 10 of client/MANIFEST.md "Pair 122 (pending)"); install step
+                    # `monsterdonor2looks` moves the seventeen monsters of server/data/monster/monster_donor2_looks.csv. Not built yet.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 

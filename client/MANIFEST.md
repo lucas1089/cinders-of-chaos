@@ -10225,10 +10225,33 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
      input must hold 10,437 effects and 446 missiles, and its missiles 2, 3 and 14 their pair 121 form) appends effects
      10438-10442 and rebuilds the missiles 2, 14 and 3 in place; then `gen_mega5_fx.py live OUT7/Tibia.dat OUT7/Tibia.spr`.
      No earlier step touches 2, 3 or 14 (fix_fx_p122 retimes other missiles only).
+  10. Pair 122 also carries the seventeen recoloured donor monsters of O1062 ("Donor monsters of pair 122 (O1062)" below): on the
+     output of step 9, `python3 -I client/tools/sprites/gen_donor2_monsters.py build OUT7/Tibia.dat OUT7/Tibia.spr OUT8 --dat D
+     --spr S` (the input must hold 3,778 outfits; D and S the donor files) appends outfits 3779-3795; then
+     `gen_donor2_monsters.py live OUT8/Tibia.dat OUT8/Tibia.spr`.
 - **Server.** The door `data/lib/chaos_spellcraft4_fx.lua` and the new spell fit of `server/tools/map_spellcraft4_fx.py`
   (server/README.md "Spellcraft Vol. 4 effects (O1002)").
 - **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
   synthetic pair 121 and read back, the refusals; fx venv).
+
+## Donor monsters of pair 122 (O1062; prepared 2026-12-21, not built: the owner waits for more changes)
+
+- **What.** Owner 2026-12-21: "Pode colocar os melhores monstros no jogo, substituindo alguns e mudando as cores deles". Seventeen
+  2x2 monster outfits of a second donated client, chosen from the review sheets, become outfits 3779-3795 (3x3, scale 1.00) for
+  seventeen hunt monsters of the pool: Metal Gargoyle, Demon Outcast, Grim Reaper, Bone Knight, Minotaur Hunter, Behemoth,
+  Thornback Tortoise, Rage Squid, Blood Crab, Giant Spider, Venom Spider, Troll Legionnaire, Swamp Troll, Bonebeast, Lancer
+  Beetle, Stone Golem and Worker Golem.
+- **By code.** `client/tools/sprites/gen_donor2_monsters.py`: a recolour per monster (RECIPES: a dark low-key body of one hue, one
+  saturated accent on the parts the recipe names), an idle that moves (the donor's, else a breath of 4), a walk of 8 at 100 ms
+  (a walk of 2 pictures gets a sunk twin of each), the O887 craft forms, the O585 standing point, sheared by oblique_lean to the
+  O728 band where the art stood upright (eight of them, k 0.25).
+- **Files.** Only `art_import/donor2_monsters.csv` (src = 12 hex of the donor pictures, no client name) and `donor2_monsters.sums`;
+  the donor art is never in git and never sent to a web or AI service. Server: `server/data/monster/monster_donor2_looks.csv`,
+  install step `monsterdonor2looks` behind `client_pair.PAIR_DONOR2 = 122`, look_idle.csv rows 3779-3795 (server/README.md "Donor
+  monsters of pair 122 (O1062)").
+- **Build.** See "Pair 122 (pending)" step 10. `live DAT SPR` is pending while PAIR_ASSETS < 122.
+- **Tests**: `gen_donor2_monsters_test.py` (synthetic donor pictures through recolour, motion and placement, refusals; fx venv),
+  `server/tools/install_monster_donor2_looks_test.py`.
 
 ## Vol. 5 swaps of pair 122 (O1060; prepared 2026-12-18, not built: the owner waits for more changes)
 - **What.** Owner 2026-12-18, after a triage of the two new zips (v1.9 oblique and v1.1 top-down of the fifth volume of a
