@@ -384,6 +384,36 @@ eq(any(_tc.NAME_RE.match(lt.bot_name(i)) for i in range(2000)), False, 'no load 
 eq(any(_tc.ACCOUNT_RE.match('%s%04d' % (lt.PREFIX, i)) for i in range(2000)), False, 'no load bot account is a tester one')
 eq(len(lt.GUARD_DEV_KEY), 32, 'the dev key testers.py refuses is 32 bytes')
 
+# ---------------------------------------------------------------- F2: capability bit 6 (src-patch 0079) and packet compression (0069)
+import zlib  # noqa: E402
+eq(lt.wide_spell_ids_on('chaosWideSpellIds = true -- note\n'), True, 'the switch on')
+eq((lt.wide_spell_ids_on('chaosWideSpellIds = false\n'), lt.wide_spell_ids_on('-- chaosWideSpellIds = true\n'), lt.wide_spell_ids_on('')),
+   (False, False, False), 'off, commented out, missing')
+eq(lt.game_markers(False, 40), b'\x00\x00', 'no markers without the switch')
+m = lt.game_markers(True, 40)
+eq(m[:7], b'\x05\x00OTCv8', 'the OTCv8 string first, as the server reads it (u16 5, then 5 bytes)')
+eq(b'\x0d\x00OTCv8TierByte\x01\x00A' in m and m.endswith(b'\x01\x00C' + bytes([lt.CAP_WIDE_SPELL_IDS])), True, 'tier, A, u32, C, then the byte')
+eq(lt.CAP_WIDE_SPELL_IDS, 0x40, 'bit 6 only: no typed impact numbers (bit 7)')
+eq(lt.game_markers(True, 128 - len(m) + 1), b'\x00\x00', 'a block too short keeps the plain wire')
+c = lt.Conn(None, None)
+c.key = (1, 2, 3, 4)
+z = zlib.compressobj(3, zlib.DEFLATED, -15)
+
+
+def deflated(payload):
+    raw = z.compress(payload) + z.flush(zlib.Z_SYNC_FLUSH)
+    raw = raw[:-4]   # the server cuts the 00 00 FF FF tail
+    inner = struct.pack('<H', len(raw)) + raw
+    inner += b'\x00' * ((8 - len(inner) % 8) % 8)
+    return b'\x00\x00\x00\x00' + lt.xtea_encrypt(inner, c.key)
+
+
+c.inflate = zlib.decompressobj(-15)
+eq((c.decrypt(deflated(b'\xa4\x05\x01' * 30)), c.decrypt(deflated(b'\x17hello' * 30))), (b'\xa4\x05\x01' * 30, b'\x17hello' * 30),
+   'a stream of deflated bodies inflates in order')
+plain = struct.pack('<H', 3) + b'abc' + b'\x00' * 3
+eq(c.decrypt(struct.pack('<I', 77) + lt.xtea_encrypt(plain, c.key)), b'abc', 'a plain body beside them')
+
 for f in FAILS:
     print('FAIL ' + f)
 print('loadtest_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

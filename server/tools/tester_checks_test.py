@@ -8336,6 +8336,19 @@ class SpellSupport(unittest.TestCase):
         self.assertIsNone(TX.spell_refusal(['You see a rat.']))
         self.assertIsNone(TX.spell_refusal([]))
 
+    def test_f2_refusals_follow_the_engine_lines(self):
+        # live run 50880851331: a bare "soul" read the bot's own Soul Harvest words (379) as a refusal; the lines of tester_core.FAILURES count
+        import tester_core as TCO
+        for text, kind in (('Sorry, not possible.', 'not possible'), ('You can only use it on creatures.', 'no target'),
+                           ('A target is required.', 'no target'), ('Too far away.', 'too far'), ('You need to equip a weapon.', 'weapon'),
+                           ('You do not have enough soul.', 'soul'), ('You do not have enough magic level.', 'level')):
+            self.assertEqual(TX.spell_refusal([text]), kind, text)
+            self.assertTrue(any(rx.search(text) for _, rx in TCO.FAILURES) or kind == 'level', text)
+        self.assertIsNone(TX.spell_refusal(['Tester Aaa says: "exori mort soul"', 'Soul Harvest hits the rat.']), 'a spell name is no refusal')
+        held = TX.spell_support_verdict([(spell('a'), 'no target'), (spell('b'), None)], [])
+        self.assertEqual(held[0], TX.PASS)
+        self.assertIn('1 held back by no target', held[1])
+
     def test_the_support_spells_are_cast_and_the_learned_one_is_refused(self):
         io = SpellIO(self.LIST, {'vok aeg': ['You must learn this spell first.']})
         r = self.go(io)
@@ -8723,6 +8736,37 @@ class NewSpellProofs(unittest.TestCase):
         tap = TCO.WorldTap(TX.NEW_SPELL_NO_BOX)
         tap.feed(2.0, b'\x83' + struct.pack('<HHBH', 1, 1, 7, 3) + pkt)
         self.assertEqual(tap.events, [(2.0, 'cooldown', 261, 60000)], 'the empty box keeps only the cooldowns')
+
+    def test_f2_asked_wide_ids_fail_a_cast_without_its_0xa4(self):
+        # the login asked 16-bit spell ids (capability bit 6): no cooldown packet at all is a bug, not the note of a plain login
+        io = ProofIO(WARRIOR_NEW, wide=False)
+        io.wide_spell_ids = lambda: True
+        r = self.go(io)
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        for sid in (256, 261, 262, 263, 264):
+            self.assertIn('%d: no 16-bit 0xA4 cooldown packet' % sid, r.detail, 'every failure named, none cut')
+        io = ProofIO(WARRIOR_NEW)
+        io.wide_spell_ids = lambda: True
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('capability bit 6): 5 of 5 cast(s) brought a 0xA4 above id 255', r.detail)
+
+    def test_f2_the_probe_tops_the_health_and_holds_the_heals(self):
+        class Bot:
+            rotation_paused = probing_spells = drag_quiet = False
+        seen = []
+
+        class Watch(ProofIO):
+            async def said_and_heard(self, text, wait=1.5, kind=1):
+                seen.append((self.bot.rotation_paused, self.bot.probing_spells, self.bot.drag_quiet))
+                return await super().said_and_heard(text, wait, kind)
+        io = Watch(WARRIOR_NEW)
+        io.bot = Bot()
+        self.assertEqual(self.go(io).status, TX.PASS)
+        self.assertTrue(seen and all(seen) and all(all(x) for x in seen), 'rotation, heals, potions and shield held while casting')
+        self.assertEqual((io.bot.rotation_paused, io.bot.probing_spells, io.bot.drag_quiet), (False, False, False), 'restored')
+        self.assertEqual(io.helped.count('spellup health'), 4, 'health to the top before every cast but the heal')
+        self.assertIn('new_spells', TX.FIGHT_KEYS, 'geared up first')
 
     def test_debuff_own(self):
         self.assertTrue(TX.debuff_own({'l': [1, ['slow', 0, 1, 0], 2, ['curse', 5, 1, 1]]}))

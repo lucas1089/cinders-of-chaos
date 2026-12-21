@@ -1141,6 +1141,10 @@ class CheckIO(KeyIO):
         """the spells of this bot's class as parsed from the spell file (words, name, group, level, needlearn, params, needtarget): what the class lists"""
         return list(getattr(self.bot, 'all_spells', None) or [])
 
+    def wide_spell_ids(self):
+        """F2: True when this bot's login asked 16-bit spell ids (capability bit 6, server chaosWideSpellIds on): every new spell cast brings a 0xA4"""
+        return bool(getattr(getattr(self.bot, 'args', None), 'wide_spell_ids', False))
+
     def held_new_spells(self):
         """O998: the new spell ids (O982) the install kept out of spells.xml while chaosWideSpellIds was false (TX.held_new_spells)"""
         return list(getattr(getattr(self.bot, 'args', None), 'held_new_spells', None) or [])
@@ -3646,6 +3650,8 @@ class TesterBot(LT.Bot):
                          and (self.helper.get('info') or {}).get('potions', {}).get('health'))   # O684: a potion could go this beat
         foes = self.fight_view(now)   # O1053: the monsters in view and the bot's conditions (helper `foes`), None when not fresh
         mode, heal_at = self.heal_ladder(now, foes)
+        if mode != 'emergency' and TC.drag_hold(getattr(self, 'probing_spells', False), self.health):
+            heal_at = (0, 0)   # F2: the new spells probe holds the heal spell and the health potion above DRAG_HOLD_HEALTH (they share its group / action)
         if self.health < heal_at[0] and self.heal and can_heal and self.ready.get('heal', 0) <= now \
                 and self.ready.get(self.heal['group'], 0) <= now:
             healed = True
@@ -10867,6 +10873,9 @@ async def run_bots(a, entries):
     spells_text = LT.read_text(os.path.join(data, 'spells', 'spells.xml'))
     spells = LT.parse_spells(spells_text)
     a.held_new_spells = TX.held_new_spells(spells_text)   # O998: the new spells waiting for chaosWideSpellIds
+    # F2: with chaosWideSpellIds on the bots send the markers and capability bit 6 at login, so the server sends 16-bit 0xA4 (src-patch 0079)
+    cfg = os.path.join(a.server_dir, 'config.lua')
+    a.wide_spell_ids = os.path.isfile(cfg) and LT.wide_spell_ids_on(LT.read_text(cfg))
     if a.held_new_spells:
         print('new spells: %d (ids %d-%d) wait for chaosWideSpellIds in spells.xml (config.lua false)' % (
             len(a.held_new_spells), a.held_new_spells[0], a.held_new_spells[-1]))

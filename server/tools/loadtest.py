@@ -213,6 +213,28 @@ def string(s):
     return struct.pack('<H', len(b)) + b
 
 
+CAP_WIDE_SPELL_IDS = 1 << 6   # src-patch 0079: the bit of the capability byte that asks for 16-bit spell ids (0xA4)
+WIDE_SPELL_KEY = re.compile(r'^[ \t]*chaosWideSpellIds[ \t]*=[ \t]*true\b', re.M)
+
+
+def wide_spell_ids_on(config_text):
+    """True when config.lua sets chaosWideSpellIds = true (patch_wide_spell_ids.py writes the key)"""
+    return bool(WIDE_SPELL_KEY.search(config_text or ''))
+
+
+def game_markers(wide, used):
+    """the bytes after the random byte of the game login, inside the RSA block (`used` bytes of it taken): u16 0, the plain 10.98 wire, or with
+    `wide` the markers of our client ("OTCv8", version, "OTCv8TierByte", "A", u32, "C") and the capability byte with bit 6 only (src-patch 0079
+    reads it only after them; bit 7, typed impact numbers, stays off). The markers also turn on what unity Identity.cs lists (feature list
+    0x43, item attributes, outfit extras, packet compression when packetCompression is on): the bots read the wire by byte scans and
+    Conn.decrypt inflates. A block too short for them keeps u16 0"""
+    plain = struct.pack('<H', 0)
+    if not wide:
+        return plain
+    m = string('OTCv8') + struct.pack('<H', 261) + string('OTCv8TierByte') + string('A') + struct.pack('<I', 0) + string('C') + bytes([CAP_WIDE_SPELL_IDS])
+    return m if used + len(m) <= 128 else plain
+
+
 def guard_mac(key, nonce, account, character, build):
     """HMAC-SHA256(key, nonce || u16le #account || account || u16le #character || character || u16le build)"""
     a, c = account.encode('latin-1'), character.encode('latin-1')
@@ -236,6 +258,7 @@ class Conn:
         self.r, self.w = reader, writer
         self.key = None
         self.received = 0
+        self.inflate = None   # F2: a zlib raw inflater once the login sent the markers (src-patch 0069 compresses only for them)
 
     def send_raw(self, body):
         packet = struct.pack('<I', adler32(body)) + body
@@ -257,7 +280,10 @@ class Conn:
         """checksum stripped, decrypted, inner length applied"""
         plain = xtea_decrypt(body[4:], self.key)
         inner = struct.unpack_from('<H', plain)[0]
-        return plain[2:2 + inner]
+        data = plain[2:2 + inner]
+        if self.inflate is not None and body[:4] == b'\x00\x00\x00\x00':   # src-patch 0069: a zero checksum marks a deflated body
+            data = self.inflate.decompress(data + b'\x00\x00\xff\xff')
+        return data
 
 
 def read_string(buf, i):
@@ -349,8 +375,11 @@ class Bot:
             raise RuntimeError('no challenge from the game server')
         ts, rnd = struct.unpack_from('<IB', msg, 7)
         c.key = self.key()
-        rsa = (b'\x00' + struct.pack('<4I', *c.key) + b'\x00' + string(session) + string(self.name)
-               + struct.pack('<IB', ts, rnd) + struct.pack('<H', 0))
+        rsa = b'\x00' + struct.pack('<4I', *c.key) + b'\x00' + string(session) + string(self.name) + struct.pack('<IB', ts, rnd)
+        marks = game_markers(getattr(self.args, 'wide_spell_ids', False), len(rsa))
+        rsa += marks
+        if len(marks) > 2:
+            c.inflate = zlib.decompressobj(-15)
         body = (b'\x0A' + struct.pack('<HHI', OS_OTCLIENT_LINUX, VERSION, self.args.client_id) + b'\x00'
                 + struct.pack('<H', 0) + rsa_block(rsa, self.n))
         c.send_raw(body)
@@ -365,6 +394,8 @@ class Bot:
             raise RuntimeError('game refused: ' + text.replace('\n', ' '))
         if first and first[0] == 0x16:
             raise RuntimeError('waiting list (server full)')
+        if len(first) >= 3 and first[0] == 0x43:   # F2: the feature list the markers bring comes first (u16 count, u8 feature + u8 on each)
+            first = first[3 + 2 * struct.unpack_from('<H', first, 1)[0]:]
         if len(first) >= 5 and first[0] == 0x17:
             self.cid = struct.unpack_from('<I', first, 1)[0]
         if self.abort_at == 'answer':
