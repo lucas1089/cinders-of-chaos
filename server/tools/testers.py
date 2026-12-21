@@ -1885,16 +1885,19 @@ class ExploreIO(JourneyIO):
             if gone:
                 taken = list(back[:gone])
             elif self.alive() and back:
-                for alt in TC.foot_retreat_escape(back[0]):
+                for alt in TC.foot_retreat_escape(back[0]) + TC.foot_retreat_away(back[0]):
                     if not self.alive():
                         break
                     moved, _ = await self.walk([alt])
                     if moved:
                         sidestepped = True
                         taken = [alt]
-                        if len(back) > 1 and self.alive():
-                            more, _ = await self.walk(back[1:])
-                            taken.extend(back[1:1 + more])
+                        # away from a pack that stands on the trail: on in the same direction, not back towards it
+                        away = alt[0] * back[0][0] + alt[1] * back[0][1] < 0
+                        follow = [alt] * (TC.FOOT_ESCAPE_AWAY - 1) if away else back[1:]
+                        if follow and self.alive():
+                            more, _ = await self.walk(follow)
+                            taken.extend(follow[:more])
                         gone = len(taken)
                         break
             if gone:
@@ -1913,6 +1916,7 @@ class ExploreIO(JourneyIO):
                           and not self.under_attack())
                 if rested and role == 'shield' and getattr(bot, 'mana', None) is not None and getattr(bot, 'mana_max', None):
                     rested = bot.mana * 100 > TC.FOOT_RETREAT_MANA_LOW * bot.mana_max
+                rested = rested and not TWW.supplies_low(self)   # the level gate goes to its apothecary, not into the pack
                 if self.alive() and rested:
                     again, _ = await self.walk(TC.foot_retreat_steps(taken, len(taken)))
                 elif self.alive():

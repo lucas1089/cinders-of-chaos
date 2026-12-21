@@ -1701,6 +1701,33 @@ eq(asyncio.run(W.level_gate(gs, gs, W.new_state([], {}), dict(gated2[2]), rec)),
 eq((len(rec.get('restocks', [])), rec['restocks'][0]['held'], gs.order[0]), (1, [80, 40], 'Veyra'), 'one trip to the apothecary')
 ok(gs.level >= 12 and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in gs.cmds), 'a normal purchase, no test grant')
 
+class DrinkGrind(GrindShop):
+    """run 50828157533: the bot drinks 20 mana potions a second in the fight of one leg, 80 in all"""
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.tally = {}
+
+    async def sleep(self, s):
+        self.tally['potion:mana'] = min(80, self.tally.get('potion:mana', 0) + int(20 * s))
+        await super().sleep(s)
+
+
+dg = DrinkGrind(Map(), 'DrinkGrind', at=(1004, 1004, 7))
+dg.inventory = [(100, 118), (100, 38)]
+rec = {}
+eq(asyncio.run(W.level_gate(dg, dg, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'the leg breaks off, restocks, hunts on')
+eq((rec.get('supply_breaks'), rec['restocks'][0]['held']), (1, [100, 38]), 'potions under the floor mid-leg: a trip to the apothecary')
+eq(getattr(dg, 'grind_watch', None), None, 'the watch ends with the leg')
+sw = SimpleNamespace(grind_watch=(118, 5), tally={'potion:mana': 85}, helper={'info': {'potions': {'mana': 7620}}})
+eq(W.supplies_low(sw), True, '118 at the read less 80 drunk is under the floor')
+sw.tally['potion:mana'] = 70
+eq((W.supplies_low(sw), W.fled_since(sw, 0.0)), (False, False), '53 left: the leg goes on')
+sw.helper['info']['potions']['mana'] = 0
+eq((W.supplies_low(sw), W.fled_since(sw, 0.0)), (True, True), 'the engine found none: the walk loops break off as on a flee')
+sw.grind_watch = None
+eq(W.supplies_low(sw), False, 'no watch outside a level gate leg')
+
+
 # O1050: the Gambler's pieces with the bot's own gold
 rows = [{'i': 1, 'sn': 'Armor', 'l': 18, 'p': 12000}, {'i': 2, 'sn': 'Armor', 'l': 20, 'p': 15000},
         {'i': 3, 'sn': 'Legs', 'l': 19, 'p': 11000}, {'i': 4, 'sn': 'Helmet', 'l': 19, 'p': 9000, 'sold': True},
@@ -2211,6 +2238,16 @@ try:
     _fl2.mana, _fl2.mana_hist = 35, [(_fl2.clock - 1.0, 69.0)]
     eq(asyncio.run(_fl2.retreat_if_due()), False, 'retreat aborts when last_pos already moved to another floor')
     eq((_fl2.trail, _fl2.trail_z, _fl2.where_calls), ([], 8, 0), 'stale trail cleared immediately without querying where()')
+
+    # 3b. Run 50828157533: the trail's whole hemisphere is taken by the pack; the bot steps away from it instead
+    eq(_TC.foot_retreat_away((1, 0)), [(-1, 0), (-1, -1), (-1, 1)], 'away from an east trail: west first')
+    eq(_TC.foot_retreat_away((1, 1)), [(-1, 0), (0, -1), (-1, -1)], 'away from a diagonal trail: least opposite first')
+    _box = _WorldwalkRetreatProbe(tile_fn=lambda dest, p: {'creature': p.retreating and dest[0] <= 103}, regen=15)
+    _box.trail = [(1, 0), (1, 0), (1, 0)]
+    _box.mana, _box.mana_hist = 35, [(_box.clock - 1.0, 69.0)]
+    eq(asyncio.run(_box.retreat_if_due()), True, 'pack on the trail side: the retreat still gets out')
+    eq(_box.sent[:_TC.FOOT_ESCAPE_AWAY], [(1, 0)] * _TC.FOOT_ESCAPE_AWAY, 'steps away from the pack, on in the same direction')
+    eq(_box.step_events.get('occupied'), 6, 'the trail tile and its four escape tiles first, then the pack on the way back in')
 
     # 4. Failed retreat looping applies a cooldown instead of spinning every tick
     _loop = _WorldwalkRetreatProbe(tile_fn=lambda dest, p: {'creature': p.retreating})
