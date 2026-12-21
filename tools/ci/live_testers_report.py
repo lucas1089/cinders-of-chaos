@@ -173,8 +173,9 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
                         cell(w['world']), t.get('planned', 0), t.get('ok', 0), t.get('fail', 0), t.get('skip', 0), t.get('not reached', 0),
                         w['teleports'], w['deaths']), '']
             out += ['Coverage: %d/%d targets confirmed. **%d deaths** across all sessions. '
-                    'Movement: %d step refused signals, %d observed blockage locations, %d walking retreats.' %
-                    (t['ok'], t['planned'], w['deaths'], w['step_refused'], len(w['blocked_spots']), len(w['retreats'])), '']
+                    'Movement: %d step refused signals, %d observed blockage locations, %d walking retreats, %d boxed in (stuck).' %
+                    (t['ok'], t['planned'], w['deaths'], w['step_refused'], len(w['blocked_spots']), len(w['retreats']),
+                     len(w.get('boxed') or ())), '']
             if w['blocked_spots']:
                 out += ['Observed positions: ' + ', '.join(w['blocked_spots'][:20]), '']
             if w.get('again_counts'):

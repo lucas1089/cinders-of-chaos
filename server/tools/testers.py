@@ -1876,7 +1876,8 @@ class ExploreIO(JourneyIO):
         if len(trail) < min_trail:
             return False
         back = TC.foot_retreat_steps(trail)
-        self.step_note('retreat ' + why, getattr(bot, 'last_pos', None))
+        start = getattr(bot, 'last_pos', None)
+        self.step_note('retreat ' + why, start)
         self.retreating = True
         gone, again = 0, 0
         taken = []
@@ -1925,8 +1926,18 @@ class ExploreIO(JourneyIO):
         finally:
             self.retreating = False
         if not gone:
-            self.retreat_fail_until = self.now() + TC.FOOT_RETREAT_FAIL_COOLDOWN
+            if not self.alive():
+                return False   # a death or a lost link in the walk is no boxed-in spot
+            failed = self.now()   # after the walks: `now` is older by every tile check of them
+            self.retreat_fail_until = failed + TC.FOOT_RETREAT_FAIL_COOLDOWN
+            box = bot.retreat_boxed = TC.foot_boxed(getattr(bot, 'retreat_boxed', None), start, failed)
+            if box['n'] == TC.FOOT_BOXED:   # stuck: keep_alive takes the counted last-resort flee (TC.foot_last_flee)
+                self.step_note('stuck boxed in ' + why, box['at'])
+                self.__dict__.setdefault('walk_stuck', []).append({'at': list(box['at'] or ()), 'why': why})
             return False
+        bot.retreat_boxed = None
+        # the world walk's movement line (tester_worldwalk.fold_walk): live run 50846565845 counted 0 of its 22 retreats
+        self.__dict__.setdefault('walk_retreats', []).append({'at': list(start or ()), 'why': why, 'steps': gone, 'back': again})
         # Back where it stood when the whole way out came back; else only the steps that are still behind it count.
         if not sidestepped:
             del trail[len(trail) - (gone - again):]
@@ -1936,9 +1947,9 @@ class ExploreIO(JourneyIO):
         return True
 
     def walk_halt(self):
-        """True when a walk on foot stops before its next step: a level gate leg whose mana potions ran low (TWW.supplies_low); the
-        retreat's own steps go on. tester_explore.walk_watch asks it before each leg"""
-        return not getattr(self, 'retreating', False) and TWW.supplies_low(self)
+        """True when a walk on foot stops before its next step: a level gate leg whose potions ran low (TWW.supplies_low; the retreat's
+        own steps go on), or the last-resort flee of the target (TWW.last_resort). tester_explore.walk_watch asks it before each leg"""
+        return bool(TWW.last_resort(self)) or (not getattr(self, 'retreating', False) and TWW.supplies_low(self))
 
     async def walk(self, steps, allow_jump=False):
         """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
@@ -3681,8 +3692,14 @@ class TesterBot(LT.Bot):
         else:
             why = TC.flee_due(self.health, self.health_hist, now) or TC.mana_flee_due(
                 role, self.health, self.mana, self.mana_max, fight, TC.health_falling(self.health_hist, now), mana_fast)
-        # The continuous campaign test must never retreat via a test command.
-        if why and not getattr(self.args, 'foot_campaign', False) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
+        # The continuous campaign test never retreats via a test command, but as its counted last resort (live run 50846565845: boxed
+        # in, then out of health potions, dead): TC.foot_last_flee
+        # once a target (tester_worldwalk.walk_foot clears it): the walk ends after it, no second flee from the temple 30 s on
+        last = TC.foot_last_flee(TC.foot_boxed_in(getattr(self, 'retreat_boxed', None), now), TWW.health_potions_left(self),
+                                 fight) if continuous and not getattr(self, 'last_resort', None) else None
+        if last:
+            why = last
+        if why and (last or not continuous) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
             # O983: a check holds the bot, so its back_at of an earlier flee is never cleared (the check walks it back): it no longer
             # blocks the next flee; ready['flee'] still spaces them 30 s apart
             # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
@@ -3693,6 +3710,9 @@ class TesterBot(LT.Bot):
             self.flee_log.append((now, self.health, cmd))
             del self.flee_log[:-20]
             self.ready['flee'] = now + 30
+            self.retreat_boxed = None
+            if last:
+                self.last_resort = (now, last)   # tester_worldwalk.last_resort: every walk and wait of the target ends
             if not self.flee_cmd:   # the camp retreat keeps the check's loop going: no rest in the temple, a second retreat 30 s on
                 self.back_at = now + FLEE_REST
             self.rest_since = now

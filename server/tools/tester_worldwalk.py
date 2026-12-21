@@ -106,12 +106,29 @@ GRIND_BLOCKS = 6       # O1046: blocked patrol legs of one level wait before it 
 # O1049: health and mana potions under which the level gate walks back to
 # the act's apothecary. Live run 49915813254: the gate took the Mystic from
 # 39 to 50 before the Fortaleza, spent every mana potion and died at 50.
-GRIND_RESTOCK = (20, 100)
+GRIND_RESTOCK = (35, 100)   # health over GRIND_HEALTH_FLOOR: room for the walk back to town
 # Live run 50828157533: the bag read sits between the gate's legs, and one leg among a pack (the waits of PACK_WAIT, the retries)
 # ran for minutes. The level 43 Mystic held 118 mana potions at the read, drank one every 1-2 s in the fight, ran out in the leg at
 # 16:05:49, let its shield lapse, walked back into the pack and died 84 s later. A leg of the gate now breaks off when the potions
 # the bot holds (the read less the potions drunk since) fall under GRIND_POTION_FLOOR: enough for the walk to the apothecary.
 GRIND_POTION_FLOOR = 40
+# Live run 50846565845: the level 42 Mystic ran out of mana potions, drank 104 health potions in 4 min and died 2 s after the last; the
+# leg watched the mana potions only. Under GRIND_HEALTH_FLOOR health potions it breaks off as well; the read under GRIND_RESTOCK[0] sends it to town.
+GRIND_HEALTH_FLOOR = 25
+
+
+def everfull_client_ids(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos',
+                                            'potions_config.lua')):
+    """the client ids of the Everfull flasks (potions_config.lua clientId): `!tester info` names the potion a bot drinks by its
+    client id (tester_helper.lua getClientId), a stock health potion is 266, never one of the server ids of POTION_TIERS"""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return frozenset(int(n) for n in re.findall(r'clientId\s*=\s*(\d+)', f.read()))
+    except OSError:
+        return frozenset(range(38645, 38657))
+
+
+EVERFULL_CLIENT_IDS = everfull_client_ids()
 # O1050: the Gambler of the act's town, with the story bot's own gold (no grant).
 # Live run 49931214440: a level 43 Mystic in its level 8 gear lost 35 % mana to
 # one charger hit. The slots that give the most armour go first.
@@ -453,6 +470,8 @@ async def story_credit(io, ex, state, t):
     blocked = None
     consecutive_blocks = 0
     while io.alive() and (blocked or io.now() < until):
+        if fled_since(io, started):
+            return 'fled'   # a flee to the temple: no wait there for the credit, no walk back to the spawn
         await story_tree(io, state)   # O1048: the points of the levels this hunt gave
         info = await io.helper('campaign state', 'campaign', ANSWER)
         if not isinstance(info, dict) or not info.get('active') or not info.get('quests') or info.get('err'):
@@ -505,17 +524,35 @@ async def story_credit(io, ex, state, t):
 
 def supplies_low(io):
     """True while a level gate leg watches the mana potions (io.grind_watch = (held at the read, potion:mana tally then)) and the
-    bot holds under GRIND_POTION_FLOOR of them, or the engine found none (testers.py O823 set the kind to 0)"""
-    watch = getattr(io, 'grind_watch', None)
-    if not watch:
+    bot holds under GRIND_POTION_FLOOR of them, or the health potions (io.grind_health_watch, the same form) under GRIND_HEALTH_FLOOR,
+    or the engine found none of a watched kind (testers.py O823 set the kind to 0)"""
+    watches = (('mana', getattr(io, 'grind_watch', None), GRIND_POTION_FLOOR),
+               ('health', getattr(io, 'grind_health_watch', None), GRIND_HEALTH_FLOOR))
+    if not any(w for _, w, _ in watches):
         return False
     bot = bot_of(io)
     helper = getattr(bot, 'helper', None)
     pots = ((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}
-    if pots.get('mana') == 0:
-        return True
-    drunk = (getattr(bot, 'tally', None) or {}).get('potion:mana', 0) - watch[1]
-    return watch[0] - drunk < GRIND_POTION_FLOOR
+    tally = getattr(bot, 'tally', None) or {}
+    for kind, watch, floor in watches:
+        if watch and (pots.get(kind) == 0 or watch[0] - (tally.get('potion:' + kind, 0) - watch[1]) < floor):
+            return True
+    return False
+
+
+def health_potions_left(io):
+    """the health potions (every tier of POTION_TIERS the level drinks) of the bot's last bag read (potion_stock) less those drunk since; None unknown,
+    or while the bot drinks an Everfull flask (its client id, EVERFULL_CLIENT_IDS: `info` gives client ids). A 0 potion id is no 0 left: O823 sets it when one stack ran out and asks
+    `info` again (a weaker tier may be in the bag). testers.py keep_alive flees on it in a fight (tester_core.foot_last_flee)"""
+    bot = bot_of(io)
+    helper = getattr(bot, 'helper', None)
+    pots = ((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}
+    if pots.get('health') in EVERFULL_CLIENT_IDS:
+        return None
+    read = getattr(bot, 'potion_read', None)
+    if not read:
+        return None
+    return max(0, read[0] - ((getattr(bot, 'tally', None) or {}).get('potion:health', 0) - read[1]))
 
 
 async def fight_hold(io, secs):
@@ -523,7 +560,7 @@ async def fight_hold(io, secs):
     50007022507: a level 8 Mystic stood 22 s under crocodiles in Brenmoor in the plain 6 s waits of the patrol, never stepped back
     and died; the same choke in runs where it stepped back on its health was passed. -> True when it stepped back"""
     for _ in range(max(1, int(secs))):
-        if not io.alive() or supplies_low(io):
+        if not io.alive() or supplies_low(io) or last_resort(io):
             break
         await io.sleep(1.0)
         if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
@@ -561,7 +598,10 @@ async def potion_stock(io, record, stage):
     counts = {item['id']: item['n'] for item in answer['n'] if isinstance(item, dict)}
     if not any(i in counts for i in ids['health']) or not any(i in counts for i in ids['mana']):
         return None
-    return sum(counts.get(i, 0) for i in ids['health']), sum(counts.get(i, 0) for i in ids['mana'])
+    health = sum(counts.get(i, 0) for i in ids['health'])
+    bot = bot_of(io)
+    bot.potion_read = (health, (getattr(bot, 'tally', None) or {}).get('potion:health', 0))   # health_potions_left
+    return health, sum(counts.get(i, 0) for i in ids['mana'])
 
 
 async def story_tree(io, state):
@@ -605,6 +645,8 @@ async def level_gate(io, ex, state, t, record):
     todo = []
     dry = False   # a trip that left the mana potions under GRIND_RESTOCK (no gold, no room): no second trip in this gate
     while io.alive() and io.now() - started < budget:
+        if last_resort(io):
+            return 'grind fled'   # the last-resort flee took the bot to the temple: no free trip to the apothecary, the step ends
         if getattr(bot, 'level', 0) >= need:
             break
         await story_tree(io, state)
@@ -633,10 +675,14 @@ async def level_gate(io, ex, state, t, record):
             return 'foot'
         p = min(todo, key=lambda q: (cheb(here, q), q))
         todo.remove(p)
+        if held and dry and held[0] < GRIND_HEALTH_FLOOR:
+            return 'grind health potions out'   # no trip buys them: the gate ends here, not in the pack
         bot_info = getattr(bot, 'helper', None)
         pots = ((bot_info.get('info') or {}).get('potions') if isinstance(bot_info, dict) else None) or {}
         if held and ((held[0] > 0 and pots.get('health') == 0) or (held[1] > 0 and pots.get('mana') == 0)):
             await io.helper('info', 'info', ANSWER)   # the bag holds them (a restock, a weaker tier left): the potion id back (O823 set it to 0)
+        if held and held[0] >= GRIND_HEALTH_FLOOR:   # dry too: a leg under the floor ends the gate above, not in the pack
+            io.grind_health_watch = (held[0], (getattr(bot, 'tally', None) or {}).get('potion:health', 0))
         if held and not dry and held[1] >= GRIND_POTION_FLOOR:   # under it, or dry (no trip to break off for), the leg goes on as before
             io.grind_watch = (held[1], (getattr(bot, 'tally', None) or {}).get('potion:mana', 0))
         try:
@@ -646,7 +692,9 @@ async def level_gate(io, ex, state, t, record):
                 await fight_hold(io, 6)
                 low = supplies_low(io)
         finally:
-            io.grind_watch = None
+            io.grind_watch = io.grind_health_watch = None
+        if last_resort(io):
+            return 'grind fled'
         if low and io.alive():
             record['supply_breaks'] = record.get('supply_breaks', 0) + 1   # the read at the loop's top sends it to the apothecary
             continue
@@ -876,6 +924,7 @@ async def walk_foot(io, ex, state, region):
         supplies = {}
         if region['id'] == 'story':
             io.step_events = {}
+        bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         trees = len(state.get('tree', []))
@@ -900,9 +949,12 @@ async def walk_foot(io, ex, state, region):
             supplies['arrival'] = await potion_stock(io, supplies, 'arrival')
         end = await where(io) if io.alive() else None
         if run_ended(io):
+            fold_walk(state, io, t)   # the retreats of a target the run's end cut off still count
             return  # the remaining targets are incomplete, not a path failure
         if getattr(bot_of(io), 'died', False):
             how = 'died in combat'
+        elif last_resort(io):
+            how = 'last-resort flee (%s)' % last_resort(io)
         elif not io.alive() or fled_since(io, began) or state['teleports']:
             how = 'interrupted'
         elif how == 'foot' and (not end or ('patrol' not in t and (end[2] != goal[2] or cheb(end, goal) > max(1, near)))):
@@ -915,9 +967,20 @@ async def walk_foot(io, ex, state, region):
                           'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key']),
                           'tree': state.get('tree', [])[trees:]})
+        fold_walk(state, io, t)
         if not ok:
             break
         expected = end
+
+
+def fold_walk(state, io, t):
+    """the walking retreats and the boxed-in spots of the io (testers.py retreat_if_due) since the last target, into the state's
+    movement (movement_summary). Live run 50846565845: 22 retreats in the activity log, "0 walking retreat(s)" in the report"""
+    for key, attr in (('retreats', 'walk_retreats'), ('boxed', 'walk_stuck')):
+        got = getattr(io, attr, None)
+        if got:
+            state.setdefault(key, []).extend(dict(r, key=t['key']) for r in got)
+            setattr(io, attr, [])
 
 
 def weight(region):
@@ -1458,7 +1521,14 @@ def last_flee(io):
 def fled_since(io, t0):
     """a flee since t0; also True when a level gate leg's mana potions ran low (supplies_low): every walk loop breaks off as on a flee"""
     t = last_flee(io)
-    return (t is not None and t >= t0) or supplies_low(io)
+    return (t is not None and t >= t0) or supplies_low(io) or bool(last_resort(io))
+
+
+def last_resort(io):
+    """the reason of the foot campaign's last-resort flee (testers.py keep_alive, tester_core.foot_last_flee) taken in this target,
+    else None: every walk, wait and gate loop ends at once (fled_since, walk_halt), the target ends; walk_foot clears it"""
+    got = getattr(bot_of(io), 'last_resort', None)
+    return got[1] if got else None
 
 
 async def restock(io, state=None):
@@ -2003,7 +2073,8 @@ def verdict(state, server_errors=0):
 
 
 def movement_summary(state):
-    """blocked spots (refused steps, blocked spawns, stuck findings), step refusals and walking retreats; missing keys count 0 / []"""
+    """blocked spots (refused steps, blocked spawns, stuck findings, boxed-in retreats), step refusals, walking retreats and boxed-in
+    spots; missing keys count 0 / []"""
     explore = state.get('explore') or {}
     spots = set(explore.get('refused') or {})
     for attempts in (state.get('blocked_spawns') or {}).values():
@@ -2013,8 +2084,10 @@ def movement_summary(state):
             for sample in [details.get('first')] + (details.get('examples') or []):
                 if sample and sample.get('pos'):
                     spots.add('%d:%d:%d' % tuple(sample['pos']))
+    boxed = state.get('boxed') or []
+    spots.update('%d:%d:%d' % tuple(b['at']) for b in boxed if len(b.get('at') or ()) == 3)
     return dict(blocked_spots=sorted(spots), step_refused=int(state.get('step_refused') or 0),
-                retreats=state.get('retreats') or [], death_targets=state.get('death_targets') or [])
+                retreats=state.get('retreats') or [], death_targets=state.get('death_targets') or [], boxed=boxed)
 
 
 def report_lines(state, server_errors=0):
@@ -2026,8 +2099,8 @@ def report_lines(state, server_errors=0):
            'targets: %d planned, %d ok, %d fail, %d skip (%d of them not reached); %d TEST ONLY teleports, %d deaths' % (
                t['planned'], t['ok'], t['fail'], t['skip'], t['not reached'], int(state.get('teleports') or 0), int(state.get('deaths') or 0))]
     movement = movement_summary(state)
-    out.append('movement: %d step refused signal(s), %d observed blockage location(s), %d walking retreat(s)' %
-               (movement['step_refused'], len(movement['blocked_spots']), len(movement['retreats'])))
+    out.append('movement: %d step refused signal(s), %d observed blockage location(s), %d walking retreat(s), %d boxed in (stuck)' %
+               (movement['step_refused'], len(movement['blocked_spots']), len(movement['retreats']), len(movement['boxed'])))
     by = {}
     for r in state.get('rows') or []:
         b = by.setdefault(r['kind'], {'ok': 0, 'fail': 0, 'skip': 0})
