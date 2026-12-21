@@ -296,8 +296,15 @@ $menu('Creator Program', 'page?plugin=chaos&p=creators', 'fa-video-camera', 12, 
 $menu('Fair Play', 'page?plugin=chaos&p=fairplay', 'fa-balance-scale', 13, $world);
 $out .= "menu: The World > Calendar, Creator Program, Fair Play\n";
 // the donation page (plugins/chaos/pages/coins.php): Chaos Coins are a thank-you for a voluntary donation
-$menu('Donate', 'page?plugin=chaos&p=coins', 'fa-heart', 16);
-$out .= "menu: Donate\n";
+// B9: shown only while a method has a provider in /etc/chaos/payments.env (docs/BETA.md section 4: none in the beta);
+// each run puts it back in step, so after pay-set the next site-install shows or hides it
+require_once $Z . '/plugins/chaos/pay/bootstrap.php';
+$donateId = $menu('Donate', 'page?plugin=chaos&p=coins', 'fa-heart', 16);
+$payOn = chaos_pay_methods_on(chaos_pay_settings(), chaos_pay_config());
+if ($donateId > 0) {
+	db()->execute('UPDATE `znote_menu` SET `active` = ? WHERE `id` = ?;', [$payOn ? 1 : 0, $donateId]);
+}
+$out .= 'menu: Donate (' . ($payOn ? 'on: ' . implode(', ', $payOn) : 'hidden: no payment method on') . ")\n";
 // the staff's player reports and anti-bot log (plugins/chaos/pages/reports.php): admin accounts only, under ZnoteX's
 // "Admin Panel" entry when it is there
 $adminEntry = db()->fetchOne('SELECT `id` FROM `znote_menu` WHERE `location` = ? AND `url` = ? AND `parent_id` = 0 LIMIT 1;', ['main', 'admin/index.php']);

@@ -124,4 +124,9 @@ function V.toast(data)
   return en, pt
 end
 
+-- B9: the Donate tab shows unless the server's pay_packs answer has no method (the beta); nil = not asked yet
+function V.donateOpen(data)
+  return type(data) ~= 'table' or #(data.methods or {}) > 0
+end
+
 return V

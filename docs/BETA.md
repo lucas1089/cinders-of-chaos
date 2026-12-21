@@ -162,7 +162,8 @@ Se o O986 não passar no seu teste até 08/01, o beta abre com `worldType "no-pv
 ## 4. Loja no beta
 
 - Pagamentos desligados. Pix e PayPal em `off` no `/etc/chaos/payments.env`, nunca `mock`.
-  No `shop_coins_config.lua` do beta, os dois métodos com `enabled = false`.
+  No jogo, `beta_config.lua` `payments = false` desliga Pix e PayPal enquanto o beta está ligado. A aba Doar some do cliente.
+  No site, o item Doar do menu some quando nenhum método tem provedor. Rode o site-install depois de mudar o `payments.env`.
 - Moedas de teste: `beta_config.lua` dá 5.000 Chaos Coins uma vez por conta, na primeira entrada do primeiro personagem novo.
 - O cron `/etc/cron.d/chaos-beta-coins` pode manter todo saldo em 100.000.000. **O dono decide** se usa.
   Antes do wipe e do lançamento: apagar o cron e pôr `beta_config.lua` `enabled = false` (docs/LAUNCH.md seção 11).

@@ -30,6 +30,16 @@ local methods = P.methods(cfg)
 eq(#methods, 2, "two methods"); eq(methods[1].key, "pix", "Pix first"); eq(methods[2].key, "paypal", "PayPal second")
 eq(methods[1].label, "Pix (BRL)", "Pix label"); eq(methods[2].label, "PayPal (USD)", "PayPal label")
 eq(methods[2].currency, "USD", "PayPal currency")
+-- B9: the beta gate takes Pix and PayPal off without touching the shared config
+local beta = dofile("data/scripts/chaos/beta_config.lua")
+ok(beta.payments == false, "B9: payments off in the shipped beta config")
+local gated = P.betaGate(cfg, beta)
+eq(#P.methods(gated), beta.enabled and 0 or 2, "B9: no method while the beta is on")
+eq(P.priceCents(packs.coins250, "pix", P.betaGate(cfg, {enabled = true, payments = false})), nil, "B9: no Pix price in the beta")
+eq(#P.methods(cfg), 2, "B9: the shared config keeps its methods")
+ok(P.betaGate(cfg, {enabled = false, payments = false}) == cfg, "B9: after the beta the config is the same table")
+ok(P.betaGate(cfg, {enabled = true}) == cfg, "B9: a beta with payments not false keeps them")
+ok(P.betaGate(cfg, nil) == cfg, "B9: no beta config, no gate")
 
 eq(P.money(2495, "BRL"), "R$ 24,95", "BRL text"); eq(P.money(499, "USD"), "US$ 4.99", "USD text")
 eq(P.money(123456789, "BRL"), "R$ 1.234.567,89", "BRL thousands"); eq(P.money(100000, "USD"), "US$ 1,000.00", "USD thousands")
@@ -242,6 +252,7 @@ function player:sendExtendedOpcode(op, buf) end
 Game = {getPlayers = function() return {player} end}
 os.time = (function(real) return function(tt) if tt then return real(tt) end return now end end)(os.time)
 
+Chaos.beta = {enabled = false} -- the launch state: donations on
 dofile("data/scripts/chaos/shop_payments.lua")
 local ext = registry.ChaosShopPayExtended
 local function ask(action, data)
@@ -454,6 +465,17 @@ do
 	ok(sawRollback, "reversal SQL failure issues ROLLBACK")
 	eq(DB.pay[oid].reversal_done, 0, "reversal stays pending on rollback")
 	eq(msgs, 0, "no player notification sent on rolled back reversal")
+end
+
+-- B9: the beta server sends no method and no price, so the client hides its Donate tab
+do
+	Chaos.beta = {enabled = true, payments = false}
+	dofile("data/scripts/chaos/shop_payments.lua")
+	ext = registry.ChaosShopPayExtended
+	local b = ask("pay_packs")
+	eq(#b.data.methods, 0, "B9: no donation method in the beta")
+	ok(b.data.packs[1] and next(b.data.packs[1].prices or {}) == nil, "B9: no pack price in the beta")
+	Chaos.beta = nil
 end
 
 print("shop_payments_test: ok")

@@ -389,6 +389,19 @@ $tol->setAccessible(true);
 check($tol->getValue(chaos_pay_providers($smp)['pix']) === 600, 'Mercado Pago signature tolerance 600 s by default');
 $smp['CHAOS_MP_SIGNATURE_TOLERANCE'] = '0';
 check($tol->getValue(chaos_pay_providers($smp)['pix']) === 0, 'tolerance 0 = off when set');
+// B9: the site's Donate entry shows only with a method that has a provider and is on in the pay config
+$off = $s + array();
+$off['CHAOS_PAY_PIX_PROVIDER'] = 'off';
+$off['CHAOS_PAY_PAYPAL_PROVIDER'] = 'off';
+check(chaos_pay_methods_on($off, $pay) === array(), 'B9: no method on with both providers off (the beta)');
+$on = $off;
+$on['CHAOS_PAY_PIX_PROVIDER'] = 'mercadopago';
+check(chaos_pay_methods_on($on, $pay) === array('pix'), 'B9: Pix on with its provider');
+$payOff = $pay;
+$payOff['methods']['pix']['enabled'] = false;
+check(chaos_pay_methods_on($on, $payOff) === array(), 'B9: a method off in the config stays off');
+$setup = (string)file_get_contents(__DIR__ . '/../setup/chaos_setup.php');
+check(strpos($setup, 'chaos_pay_methods_on(chaos_pay_settings(), chaos_pay_config())') !== false, 'B9: setup hides Donate by the methods on');
 @unlink($f);
 $example = (string)file_get_contents(__DIR__ . '/../payments.env.example');
 foreach (CHAOS_PAY_KEYS as $k) {

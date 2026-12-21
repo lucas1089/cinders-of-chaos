@@ -285,12 +285,27 @@ function showPayToast(data)
   end
 end
 
+-- B9: no Donate tab while the server offers no method (beta_config.lua payments = false); leaves the tab if it is open
+function updatePayTab()
+  local tab = shop and shop:recursiveGetChildById('payTab')
+  if not tab then return end
+  local open = PayView.donateOpen(payData)
+  tab:setVisible(open)
+  if not open and getStorePage and getStorePage() == 'pay' then selectStorePage('shop') end
+end
+
+-- the Store opens: ask once which methods the server offers, so the Donate tab hides before it is clicked
+function refreshPayTab()
+  if payData then updatePayTab() else sendPay('pay_packs') end
+end
+
 -- ------------------------------------------------------------------ opcode answers (called by shop.lua)
 function onPayAction(action, data)
   createPay()
   if not payWindow then return end
   if action == 'pay_packs' then
     payData = data
+    updatePayTab()
     if data.open and payShown() and not (payOrder and payOrder.id == data.open.id) then
       showPayOrder(data.open)
     elseif payWindow.packsPage:isVisible() then

@@ -78,8 +78,8 @@ end
 -- ---------------------------------------------------------------- the index
 -- -> idx or nil, error text. idx: acts (list, each with .index), actById, zones (list, .index, .copies with .box and
 -- .start as positions), zoneById, areaToCopy[area] = {zone, copy}, gates, gateByAid, cities, cityById, actBoss[act id]
--- = boss name, bossNames[lower name] = true, lastAct, firstZoneOfAct[act id] = zone
-function K.index(data, cfg)
+-- = boss name, bossNames[lower name] = true, lastAct, firstZoneOfAct[act id] = zone. skip: shopPlan's (NPCs left out)
+function K.index(data, cfg, skip)
 	if type(data) ~= "table" then
 		return nil, "no campaign data"
 	end
@@ -226,7 +226,7 @@ function K.index(data, cfg)
 		end
 	end
 	idx.npcs = K.npcPlan(data, cfg)
-	idx.shops = K.shopPlan(data, idx)
+	idx.shops = K.shopPlan(data, idx, skip)
 	return idx
 end
 
@@ -252,13 +252,15 @@ function K.npcPlan(data, cfg)
 end
 
 -- O1030: the stalls of the data -> {{name, city, town, trade, stall, pos, talk = {pos}, sign, signId, text, temple}} in
--- data order: an NPC name of letters, spaces and apostrophes, one entry a spot. temple: the city's temple (idx.cityById)
-function K.shopPlan(data, idx)
+-- data order: an NPC name of letters, spaces and apostrophes, one entry a spot. temple: the city's temple (idx.cityById).
+-- skip: {[NPC name] = true} left out with their sign (F6: the Pathwarden while the Wandering Paths are off)
+function K.shopPlan(data, idx, skip)
 	local out, seen = {}, {}
 	for _, s in ipairs(type(data) == "table" and type(data.shops) == "table" and data.shops or {}) do
 		local pos = type(s) == "table" and K.pos(s.at) or nil
 		local name = type(s) == "table" and s.npc or nil
-		if pos and type(name) == "string" and name:match("^[%a][%a '%-]*$") and not seen[K.key(pos)] then
+		if pos and type(name) == "string" and name:match("^[%a][%a '%-]*$") and not seen[K.key(pos)]
+				and not (skip and skip[name]) then
 			seen[K.key(pos)] = true
 			local talk = {}
 			for _, t in ipairs(type(s.talk) == "table" and s.talk or {}) do

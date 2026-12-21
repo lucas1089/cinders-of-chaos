@@ -93,5 +93,9 @@ eq(V.firstBonusText(100, 1000), 'Your first donation brings double Chaos Coins (
 eq(V.firstBonusText(100, 0), 'Your first donation brings double Chaos Coins (+100%) as an extra thank-you.', 'first bonus: double')
 eq(V.firstBonusText(20, 500), 'Your first donation brings +20% Chaos Coins (up to 500 extra) as an extra thank-you.', 'first bonus: percent capped')
 eq(V.firstBonusText(20, 0), 'Your first donation brings +20% Chaos Coins as an extra thank-you.', 'first bonus: percent')
+ok(V.donateOpen(nil), 'B9: the Donate tab shows before the server answers')
+ok(V.donateOpen({ methods = { { key = 'pix' } } }), 'B9: the Donate tab shows with a method')
+ok(not V.donateOpen({ methods = {} }), 'B9: no Donate tab without a method (the beta)')
+ok(not V.donateOpen({}), 'B9: no Donate tab when the answer names no method')
 if fails > 0 then print(fails .. ' failure(s)'); os.exit(1) end
 print('payview_test: ok')

@@ -29,8 +29,14 @@ dofile("data/scripts/chaos/shop_core.lua")
 dofile("data/scripts/chaos/shop_payments_core.lua")
 dofile("data/scripts/chaos/coin_buckets_core.lua")
 
-local coinsCfg = ChaosShopCoinsConfig or dofile("data/scripts/chaos/shop_coins_config.lua")
 local P, K, CB = ChaosPayCore, ChaosShopCore, ChaosCoinBuckets
+-- B9: beta_config.lua payments = false keeps Pix and PayPal off (and the client's Donate tab hidden) while the beta is on
+local betaCfg = Chaos.beta
+if not betaCfg then
+	local okBeta, b = pcall(dofile, "data/scripts/chaos/beta_config.lua")
+	betaCfg = okBeta and b or nil
+end
+local coinsCfg = P.betaGate(ChaosShopCoinsConfig or dofile("data/scripts/chaos/shop_coins_config.lua"), betaCfg)
 local OPCODE = ChaosOpcodes.shop
 local T_ORDERS, T_PAY, T_COINS = Chaos.tables.coinOrders, Chaos.tables.coinPayments, Chaos.tables.shopCoins
 local T_COIN_GIFTS = Chaos.tables.coinGifts or "chaos_coin_gifts"

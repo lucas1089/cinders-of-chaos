@@ -4,6 +4,7 @@
 --   P.NOTICE_EN / P.NOTICE_PT                the voluntary donation notice shown before a pack is picked
 --   P.terms(status)                          the refund sentence (before / after payment) and where the Donation Terms are
 --   P.methods(coinsCfg)                      enabled methods {key, label, currency} in display order
+--   P.betaGate(coinsCfg, betaCfg)            coinsCfg with Pix and PayPal off while the beta is on with payments = false (B9)
 --   P.priceCents(pack, method, coinsCfg)     integer cents in the method's currency (usdCents, x brlPerUsd for Pix)
 --   P.money(cents, currency)                 "R$ 24,95" / "US$ 4.99"
 --   P.isOpen(order, now, coinsCfg)           an order still waiting for the donation
@@ -55,6 +56,24 @@ P.FINAL_TEXT = {
 
 local function payCfg(coinsCfg)
 	return (coinsCfg and coinsCfg.payments) or {}
+end
+
+-- B9 (docs/BETA.md section 4): no donation in the beta. A copy; the shared config table is never changed
+function P.betaGate(coinsCfg, betaCfg)
+	if not (type(betaCfg) == "table" and betaCfg.enabled and betaCfg.payments == false) then
+		return coinsCfg
+	end
+	local out, pay, methods = {}, {}, {}
+	for k, v in pairs(coinsCfg or {}) do out[k] = v end
+	for k, v in pairs(payCfg(coinsCfg)) do pay[k] = v end
+	for key, m in pairs(pay.methods or {}) do
+		local c = {}
+		for k, v in pairs(m) do c[k] = v end
+		c.enabled = false
+		methods[key] = c
+	end
+	pay.methods, out.payments = methods, pay
+	return out
 end
 
 function P.methods(coinsCfg)

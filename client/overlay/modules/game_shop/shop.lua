@@ -199,6 +199,7 @@ function show()
   end
   if lookPreview then lookPreview:refresh() end -- the character may have changed its outfit
   if shop:recursiveGetChildById('shopTab') and not shop:isVisible() then selectStorePage(storePage) end
+  if refreshPayTab then refreshPayTab() end
   fitScreenWidth()
   shop:show()
   shop:raise()
