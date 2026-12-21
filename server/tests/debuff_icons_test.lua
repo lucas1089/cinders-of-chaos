@@ -92,7 +92,8 @@ local K = ChaosDebuffIcons
 local st = K.new(cfg)
 local I = st.idx
 eq(I.burn, 1, "burn first")
-eq(I.confuse, #cfg.kinds, "confuse last")
+eq(I.confuse, 11, "confuse keeps its index")
+eq(I.taunt, #cfg.kinds, "taunt last")
 
 ok(K.mark(st, 10, "bleed", 5000, 7, 3, 1000), "mark kept")
 ok(not K.mark(st, 10, "nope", 5000, 7, 3, 1000), "unknown kind refused")
@@ -189,6 +190,28 @@ local small = K.new({kinds = cfg.kinds, maxBook = 1})
 ok(K.mark(small, 1, "burn", 100, 0, 0, 0), "first in a full book")
 ok(not K.mark(small, 2, "burn", 100, 0, 0, 0), "book cap")
 
+-- the new spells' debuffs: a row per spec of a known kind (run 50880851331: these showed nothing on opcode 185)
+dofile("data/scripts/chaos/new_spells_config.lua")
+ChaosNewSpells.load()
+local NS = ChaosNewSpells
+local nsRows = K.newSpellRows(cfg, NS.ofKind("debuff"), NS.subOf)
+local nsKinds = {}
+for _, r in ipairs(nsRows) do
+	ok(st.idx[r[2]] ~= nil, "new spell row kind " .. tostring(r[2]))
+	nsKinds[r[1]] = (nsKinds[r[1]] or "") .. r[2] .. ","
+end
+eq(nsKinds[NS.subOf(263)], "sunder,", "Sunder Cry: armour")
+eq(nsKinds[NS.subOf(272)], "weaken,taunt,", "Challenging Roar: damage dealt and taunt")
+eq(nsKinds[NS.subOf(281)], "weaken,", "Terrifying Howl")
+eq(nsKinds[NS.subOf(344)], "weaken,", "Blinding Powder")
+eq(nsKinds[NS.subOf(416)], "weaken,", "Sealing Palm")
+eq(nsKinds[NS.subOf(299)], "expose,", "Expose Weakness: resistance")
+eq(nsKinds[NS.subOf(335)], "confuse,", "Mind Fog keeps its own icon")
+for _, spec in ipairs(NS.ofKind("debuff")) do
+	ok(nsKinds[NS.subOf(spec.id)] ~= nil, "debuff " .. spec.id .. " has an icon")
+end
+eq(#K.newSpellRows(cfg, {{id = 1, axis = "nope"}}, NS.subOf), 0, "unknown axis: no row")
+
 -- ------------------------------------------------------------------ the glue on a mocked engine
 ChaosDebuffIcons = nil
 local now = 100000
@@ -198,6 +221,7 @@ CONDITION_FIRE, CONDITION_POISON, CONDITION_PARALYZE = 0x10, 0x20, 0x40
 CONDITION_FREEZING, CONDITION_ENERGY, CONDITION_BLEEDING, CONDITION_CURSED, CONDITION_DROWN, CONDITION_DAZZLED =
 	0x80, 0x100, 0x200, 0x400, 0x800, 0x1000
 COMBAT_FIREDAMAGE, COMBAT_EARTHDAMAGE = 8, 16
+CONDITION_ATTRIBUTES, CONDITIONID_COMBAT = 0x2000, 1
 
 local sent = {}
 local events, globals = {}, {}
@@ -209,8 +233,8 @@ local function mkCreature(id, isPlayer, conds)
 	function c:isMonster() return not isPlayer end
 	function c:getMaster() return nil end
 	function c:getPosition() return self.pos end
-	function c:getCondition(t)
-		local ticks = self.conds[t]
+	function c:getCondition(t, cid, sub)
+		local ticks = self.conds[sub and (t .. ":" .. sub) or t]
 		if ticks == nil then return nil end
 		return {getTicks = function() return ticks end}
 	end
@@ -295,6 +319,20 @@ globals.ChaosDebuffIconsScan.onThink(500)
 eq(#sent, 1, "wolf bleeds")
 eq(sent[1].msg.data.l[1], 501, "the wolf")
 eq(sent[1].msg.data.l[2][3], 3, "three stacks")
+
+-- a new spell's debuff: Sunder Cry's attribute condition on the wolf shows as sunder
+wolf.conds[CONDITION_ATTRIBUTES .. ":" .. NS.subOf(263)] = 7000
+sent = {}
+globals.ChaosDebuffIconsScan.onThink(500)
+eq(#sent, 1, "wolf sundered")
+local wl = sent[1].msg.data.l[2]
+local sawSunder = false
+for j = 1, #wl, 4 do
+	if wl[j] == G.state.idx.sunder then
+		sawSunder = wl[j + 1] == 7000
+	end
+end
+ok(sawSunder, "sunder with its time left")
 
 -- the rat leaves the view
 inView = {me, wolf}

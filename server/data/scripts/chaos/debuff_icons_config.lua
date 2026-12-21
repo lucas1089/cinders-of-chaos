@@ -13,7 +13,8 @@ return {
 	sourceMs = 12000,     -- the owner of a damage tick names the debuff of its kind for this long after the tick
 	maxBook = 4000,       -- monsters with a mark or a tick owner kept at once (the oldest scan drops ended ones)
 	-- the kinds, in the order the client knows them (game_debufficons debufficons_logic.lua L.KINDS: the same list)
-	kinds = {"burn", "freeze", "shock", "poison", "bleed", "curse", "slow", "soak", "daze", "stun", "confuse"},
+	kinds = {"burn", "freeze", "shock", "poison", "bleed", "curse", "slow", "soak", "daze", "stun", "confuse",
+		"weaken", "sunder", "expose", "taunt"},
 	-- engine conditions on a monster -> kind (type name, kind); read with getCondition so the time left is known
 	conditions = {
 		{"CONDITION_FIRE", "burn"},
@@ -43,4 +44,9 @@ return {
 		burn = "burn", freeze = "freeze", shock = "shock", poison = "poison", curse = "curse", root = "slow", soak = "soak",
 		stun = "stun", confuse = "confuse",
 	},
+	-- the debuffs of the new spells (O982, new_spells_config.lua ofKind("debuff")): the monster holds CONDITION_ATTRIBUTES with sub
+	-- id ChaosNewSpells.subOf(spell id); its kind is the spec's own `icon` when it names one, else the kind of its `axis` here, and a
+	-- spec with `taunt` also shows the taunt kind (run 50880851331: Sunder Cry, Challenging Roar, Terrifying Howl, Blinding
+	-- Powder, Sealing Palm showed nothing)
+	newSpellAxes = {damageDealt = "weaken", armour = "sunder", resistance = "expose", slow = "slow"},
 }

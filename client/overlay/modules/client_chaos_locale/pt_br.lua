@@ -8767,6 +8767,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Shocked"] = "Eletrocutado",
   ["Poisoned"] = "Envenenado",
   ["Soaked"] = "Encharcado",
+  ["Weakened"] = "Enfraquecido",
+  ["Sundered"] = "Armadura rachada",
+  ["Exposed"] = "Exposto",
+  ["Taunted"] = "Provocado",
   ["Debuff icons under monster bars"] = "Ícones de debuffs sob as barras dos monstros",
   ["Small icons under the health bar of a monster show the burns, poisons, bleeds, slows,\nstuns and other debuffs on it, with a thin line for the time left. Yours are bright,\nthose of other players are dim. Up to six a monster."] = "Ícones pequenos sob a barra de vida de um monstro mostram as queimaduras, venenos, sangramentos,\nlentidões, atordoamentos e outros debuffs nele, com uma linha fina para o tempo restante. Os seus são\nclaros, os de outros jogadores são apagados. Até seis por monstro.",
   -- base patch 0250 (O1003): Options > Controls "Continuous walking" (freestep: no stop between steps)

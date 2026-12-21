@@ -43103,14 +43103,19 @@ status holds, an end once. Players and monsters alike.
 ## Debuff icons (O944; `scripts/chaos/debuff_icons.lua`, `debuff_icons_core.lua`, `debuff_icons_config.lua`, opcode 185, client `game_debufficons`)
 
 Owner 2026-12-09 (pt-BR): "adicione também ícones de debuffs embaixo das barras dos monstros". Small icons under a monster's
-health bar show its debuffs: burn, freeze, shock, poison, bleed, curse, slow, soak, daze, stun, confusion (11 kinds,
-`debuff_icons_config.lua` `kinds`, the same list as the client's `L.KINDS`; the test holds both).
+health bar show its debuffs: burn, freeze, shock, poison, bleed, curse, slow, soak, daze, stun, confusion, and for the new
+spells (O982) weaken (damage dealt), sunder (armour), expose (resistance) and taunt (15 kinds, `debuff_icons_config.lua`
+`kinds`, the same list as the client's `L.KINDS`; the test holds both; a new kind goes at the end, an older client skips an
+index it does not know).
 
 - **Where a debuff comes from.** The engine conditions of the monster (`conditions`: fire, freezing, energy, poison,
   bleeding, cursed, paralyse, drown, dazzled; `getCondition` gives the time left, 0 = no known end, as a damage condition
   can be), the status layer's marks (`chaos_status_vfx.lua` `S.marks`: stuns, chills, slows of the Chaos spells,
   `statusMarks`) and marks of this system (`ChaosDebuffIcons.markCreature(id, kind, ms, owner, stacks)`): today the gear
-  ailment stacks of `item_mods.lua` (owner and stack count). Merged by kind, the later end wins.
+  ailment stacks of `item_mods.lua` (owner and stack count). The new spells' debuffs (O982) are read from the monster's
+  `CONDITION_ATTRIBUTES` of sub id `ChaosNewSpells.subOf(spell id)`, the timer every line already sets: the kind is the
+  spec's `icon`, else its `axis` through `newSpellAxes` (`K.newSpellRows`), and a spec with `taunt` adds the taunt kind.
+  Merged by kind, the later end wins.
 - **Own or another's.** The owner of a kind is the player of the mark, else the player whose damage over time tick of that
   kind last hit the monster (`ChaosDebuffIcons.noteTick`, one call at the top of the healthchange event of
   `monster_defence.lua`: an engine condition tick or a scripted tick of `ChaosDot`, a summon's ticks count for its master,

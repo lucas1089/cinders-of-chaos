@@ -24,6 +24,7 @@ K.state = st
 local watchers = {}   -- player id -> known {monster id -> {sig, ends}}
 local watching = 0
 local condRows        -- {{type, kind}} resolved once
+local newRows         -- {{sub id, kind}} of the new spells' debuffs, resolved once at the first scan (every config loaded)
 local scans = 0
 
 local function nowMs()
@@ -86,8 +87,23 @@ function K.noteTick(creature, attacker, primaryType, origin)
 	end
 end
 
+local function newSpellRows()
+	if not newRows then
+		local N = rawget(_G, "ChaosNewSpells")
+		newRows = (N and N.ofKind and N.subOf and rawget(_G, "CONDITION_ATTRIBUTES"))
+			and K.newSpellRows(cfg, N.ofKind("debuff"), N.subOf) or {}
+	end
+	return newRows
+end
+
 local function conditionsOf(creature)
 	local out = {}
+	for _, r in ipairs(newSpellRows()) do
+		local c = creature:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, r[1])
+		if c then
+			out[#out + 1] = {r[2], c:getTicks() or 0}
+		end
+	end
 	for _, r in ipairs(rows()) do
 		local c = creature:getCondition(r[1])
 		if not c and creature:hasCondition(r[1]) then

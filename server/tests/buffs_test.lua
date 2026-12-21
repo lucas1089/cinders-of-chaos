@@ -523,6 +523,31 @@ local brief = B.brief({{kind = "buff", icon = "a", leftMs = 5000}, {kind = "debu
 eq(B.brief({{kind = "buff", icon = "buff:templar_aura", name = "Brann's Aura"}})[1].n, "Brann's Aura", "brief carries the name")
 eq(#brief, 3, "brief is capped"); eq(brief[1].i, "b", "debuffs first in the brief"); eq(brief[1].t, 1, "brief kind"); eq(brief[2].l, 5000, "brief time")
 
+-- ------------------------------------------------------------------ the new spell auras by their narrowed state key
+-- the aura think writes ChaosClassAuras.state under X.auraKey(spec) ("elemental:death", "damageDealt:dot" ...): the bar row must
+-- read that key, not the plain kind (run 50880851331: Graveyard Chill, Necrotic Presence, Marrow Ward, Kindled Faith never showed)
+dofile("data/scripts/chaos/class_auras_core.lua")
+do
+	local X = ChaosClassAuras
+	local p = mockPlayer(77)
+	local seen = {}
+	for _, spec in ipairs(ChaosNewSpells.ofKind("aura")) do
+		local def = B.byKey["ns_" .. spec.key]
+		ok(def ~= nil, "aura " .. spec.id .. " has a bar row")
+		if def then
+			local key = X.auraKey(spec)
+			X.state[77] = {[key] = {spellId = spec.id, untilMs = now + 5000, value = 0.1}}
+			local got = B.sources.newAura(p, now, def)
+			ok(got and got[1] and got[1].key == def.key, "aura " .. spec.id .. " shows under its state key " .. key)
+			seen[spec.id] = got and got[1] and true or nil
+		end
+	end
+	for _, id in ipairs({369, 378, 387, 423}) do
+		ok(seen[id], "narrowed aura " .. id .. " on the bar")
+	end
+	X.state[77] = nil
+end
+
 if fails > 0 then
 	print(fails .. " of " .. checks .. " checks FAILED")
 	os.exit(1)

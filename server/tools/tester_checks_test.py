@@ -8331,7 +8331,9 @@ class SpellSupport(unittest.TestCase):
 
     def test_the_refusal_kinds(self):
         for text, kind in (('You must learn this spell first.', 'unknown'), ('Your vocation cannot use this spell.', 'vocation'), ('You need a premium account.', 'premium'),
-                           ('You do not have enough level.', 'level'), ('You do not have enough mana.', 'mana'), ('You are exhausted.', 'exhausted')):
+                           ('You do not have enough level.', 'level'), ('You do not have enough mana.', 'mana'), ('You are exhausted.', 'exhausted'),
+                           ('Sorry, not possible.', 'blocked'), ('This action is not permitted in a protection zone.', 'blocked'),
+                           ('You need to equip a weapon to use this spell.', 'blocked')):
             self.assertEqual(TX.spell_refusal([text]), kind)
         self.assertIsNone(TX.spell_refusal(['You see a rat.']))
         self.assertIsNone(TX.spell_refusal([]))

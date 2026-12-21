@@ -790,7 +790,9 @@ end
 function S.newAura(player, now, def)
 	local X = ChaosClassAuras
 	local row = X and X.state and X.state[player:getId()]
-	local s = row and def.auraKind and row[def.auraKind]
+	-- the state key the aura think writes (X.auraKey: "elemental:death", "damageDealt:dot" ...), not the plain kind
+	local kind = def.auraSpec and X and X.auraKey and X.auraKey(def.auraSpec) or def.auraKind
+	local s = row and kind and row[kind]
 	if not s or s.spellId ~= def.spellId or now >= s.untilMs then
 		return nil
 	end
@@ -810,7 +812,7 @@ function B.addNewSpells(N)
 				if slot == "buff" then
 					cond(key, "CONDITION_ATTRIBUTES", N.subOf(spec.id), "buff", name, "buff:" .. key, desc, 30, {spellId = spec.id})
 				else
-					source(key, "newAura", "buff", name, "buff:" .. key, desc, 24, {spellId = spec.id, auraKind = spec.kind})
+					source(key, "newAura", "buff", name, "buff:" .. key, desc, 24, {spellId = spec.id, auraKind = spec.kind, auraSpec = spec})
 				end
 				n = n + 1
 			end

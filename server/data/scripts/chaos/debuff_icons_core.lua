@@ -316,6 +316,26 @@ function K.hello(cfg, on)
 	return {on = 1, k = kinds}
 end
 
+-- the condition rows of the new spells' debuffs: {{sub id, kind}, ...} from their specs (cfg.newSpellAxes, a spec's `icon` first,
+-- `taunt` adds the taunt kind); a spec of no known kind adds nothing
+function K.newSpellRows(cfg, specs, subOf)
+	local out = {}
+	local idx = {}
+	for i, k in ipairs(cfg.kinds or {}) do
+		idx[k] = i
+	end
+	for _, spec in ipairs(specs or {}) do
+		local kind = (spec.icon and idx[spec.icon] and spec.icon) or (cfg.newSpellAxes or {})[spec.axis]
+		if kind and idx[kind] then
+			out[#out + 1] = {subOf(spec.id), kind}
+		end
+		if spec.taunt and idx.taunt then
+			out[#out + 1] = {subOf(spec.id), "taunt"}
+		end
+	end
+	return out
+end
+
 -- the kind of a damage tick of combat type `ctype` (resolved through the globals G once)
 function K.kindOfCombat(cfg, G, ctype)
 	for name, kind in pairs(cfg.combat or {}) do
