@@ -421,6 +421,8 @@ def setup_statements(bots, pw_hash_of):
                   % (b['name'], b['vocation'], b['level'], b['hp'], b['hp'], LT.exp_for_level(b['level']), b['mana'],
                      b['mana'], b['ml'], b['skill'], b['skill'], b['skill'], b['skill'], b['skill'], b['skill'],
                      b.get('cap', 3000), b['town'], b['pos'][0], b['pos'][1], b['pos'][2], b['account']))
+        if b.get('balance'):   # setup --story-act: the bank gold of the acts before (tester_worldwalk.story_gold)
+            st.append("UPDATE `players` SET `balance` = %d WHERE `name` = '%s';" % (int(b['balance']), b['name']))
         for off, val in ((0, 1), (2, b['pos'][0]), (3, b['pos'][1]), (4, b['pos'][2])):
             st.append("INSERT INTO `player_storage` (`player_id`, `key`, `value`) SELECT `id`, %d, %d FROM `players` "
                       "WHERE `name` = '%s';" % (TC.TESTER_STORAGE + off, val, b['name']))
@@ -488,6 +490,15 @@ def setup(a):
         positions = [TJ.start_position(temples) for _ in plan]
     if getattr(a, 'worldwalk', False):   # O985: the world walk begins in the first temple of the world (each bot then goes to its region)
         positions = [tuple(temples[0]) for _ in plan]
+    story = None
+    if getattr(a, 'story_act', -1) >= 0:   # the story walk from act N: its town's temple, its band floor, the gold of the acts before
+        story = TWW.story_start(world, a.story_act) if world is not None else None
+        if story is None:
+            sys.exit('--story-act %d: no such story act with a quest town in the installed campaign world' % a.story_act)
+        plan = [(cls, story['level']) for cls, _ in plan]
+        positions = [tuple(story['temple']) for _ in plan]
+        print('story act %d (%s): level %d, the temple of %s, %d bank gold' % (
+            story['act'], story['id'], story['level'], story['town'], story['gold']))
     # names: the first free "Tester Xxx" (a name a player already has is skipped, never touched)
     taken = {r[0] for r in rows(sql(["SELECT `name` FROM `players` WHERE `name` LIKE 'Tester %';"]))}
     bots, i = [], 0
@@ -503,6 +514,8 @@ def setup(a):
                      # O656: the capacity of a real character of that level (17970 at level 8, the class's gaincap a level); 3000 for every level
                      # ran out (0) after enough deaths, each one takes a level and its gaincap, and a bot could carry nothing: "You do not have enough capacity"
                      'cap': 17970 + max(0, level - 8) * int(vocs[cls].get('cap', 20))})
+        if story is not None:
+            bots[-1].update(story_act=story['act'], balance=story['gold'])
     exist = rows(sql(["SELECT `name` FROM `accounts` WHERE `name` IN (%s);"
                       % ','.join("'%s'" % b['account'] for b in bots)]))
     if exist:
@@ -2703,6 +2716,7 @@ class TesterBot(LT.Bot):
         self.index = index
         self.account, self.password, self.name = entry['account'], entry['password'], entry['name']
         self.level = entry.get('level', 1)
+        self.story_act = int(entry.get('story_act') or 0)   # setup --story-act N: the story walk begins at act N
         self.cls = entry.get('class', '?')
         self.args, self.n, self.results = args, n_rsa, results
         self.stats = {'no_challenge': 0}
@@ -2727,6 +2741,7 @@ class TesterBot(LT.Bot):
         self.mana, self.mana_max = None, None   # O663: from the player stats packet (0xA0), None until one is seen
         self.health_at = None  # monotonic time of the last health update of its own creature (None: none seen yet)
         self.deaths_at = []  # monotonic times of its deaths (TC.death_rest)
+        self.deaths_total = 0   # every death of the run: deaths_at keeps the last 20 only
         self.helper = {}
         self.helper_seq = 0   # the number of the newest numbered helper command: "!tester <cmd> #N" (O579)
         self.shop = None
@@ -3158,6 +3173,7 @@ class TesterBot(LT.Bot):
             self.settle(kind, 'expected')
         self.deaths_at.append(time.monotonic())
         del self.deaths_at[:-20]
+        self.deaths_total = getattr(self, 'deaths_total', 0) + 1
         self.codex_event('death')   # O813: its own count of deaths (the achievement counter `deaths`)
         if getattr(self, 'idle_watch', None) is not None:
             self.idle_watch.reset(time.monotonic())   # O803: a dead bot does not stand
@@ -10714,23 +10730,36 @@ def worldwalk_setup(a, bots, results, clock):
     world = TWW.load_world(a.server_dir)
     regions = TWW.plan(world) if world is not None else []
     a.foot_campaign = getattr(a, 'only', '') in ('foot', 'story')
+    WORLDWALK['foot'] = {}
     if a.foot_campaign:
-        if len(bots) != 1:
-            sys.exit('continuous campaign runs require one walker')
-        regions = TWW.story_plan(world) if a.only == 'story' else TWW.foot_plan(regions)
+        # every bot walks the whole itinerary itself (its own state: rows, deaths, retries, the stuck watch); the run ends when all are through
+        end = getattr(a, 'story_end', -1)
+        for b in bots:
+            mine = (TWW.story_plan(world, getattr(b, 'story_act', 0), None if end < 0 else end) if a.only == 'story'
+                    else TWW.foot_plan(regions))
+            if mine:
+                WORLDWALK['foot'][b.name] = {'region': mine[0], 'state': TWW.new_state(mine, {b.name: [mine[0]['id']]}),
+                                             'started': False, 'outcome': 'not started'}
+        regions = []
     elif getattr(a, 'only', ''):   # --only REGION,KIND: those regions (city:ID, act:ID, stairs:ID) or kinds (city, act, stairs)
         want = {w.strip() for w in a.only.split(',') if w.strip()}
         regions = [r for r in regions if r['id'] in want or r['kind'] in want]
     split = TWW.assign(regions, [b.name for b in bots])
     st = results.d['worldwalk'] = TWW.new_state(regions, split)
+    for b, mine in WORLDWALK['foot'].items():
+        mine['state']['explore'] = st['explore']   # the findings on the way are the world's, one book for every bot
+        st.setdefault('story_progress', {})[b] = mine['state'].setdefault('progress', {})   # live in run.json (story_walk)
+        st['split'][b] = [mine['region']['id']]
+        st['planned'] += mine['state']['planned']
     st['world'] = world['id'] if world is not None else None
     WORLDWALK['regions'] = {r['id']: r for r in regions}
     WORLDWALK['bots'] = {b.name for b in bots}
     WORLDWALK['done'] = set()
+    WORLDWALK['ramped'] = None   # run_bots: when the last bot of the ramp started (story_all_through's login grace)
     WORLDWALK['clock'] = clock
     WORLDWALK['order'] = [r['id'] for r in regions]
     TWW.ROUTES['router'] = None
-    if world is not None and regions:   # O988: the way on the map the server runs (tester_worldroute.py); None: the plain legs
+    if world is not None and (regions or WORLDWALK['foot']):   # O988: the way on the map the server runs (tester_worldroute.py); None: the plain legs
         TWW.ROUTES['router'] = TWR.Router.load(a.server_dir, world['id'], log=lambda m: print(m, flush=True))
         if getattr(a, 'only', '') == 'story' and TWW.ROUTES['router'] is not None:
             TWW.ROUTES['router'].prefer_quiet_roads(TWW.spawn_monsters(world['spawn']))
@@ -10739,7 +10768,8 @@ def worldwalk_setup(a, bots, results, clock):
         print('world walk (O985): no generated world installed in %s (data/world/chaos_world.json naming the mapName of config.lua): '
               'nothing to walk' % a.server_dir, flush=True)
     print('world walk (O985): world %s, %d regions, %d targets, %d bots (%s)' % (
-        st['world'], len(regions), st['planned'], len(bots), ', '.join('%s %d' % (n, len(r)) for n, r in split.items())), flush=True)
+        st['world'], len(regions) or len(WORLDWALK['foot']), st['planned'], len(bots),
+        ', '.join('%s %d' % (n, len(r)) for n, r in st['split'].items())), flush=True)
 
 
 def worldwalk_end(bots, results):
@@ -10747,13 +10777,40 @@ def worldwalk_end(bots, results):
     st = results.d.get('worldwalk')
     if st is None:
         return
-    if st.get('started_foot'):
-        # Only one walker. A death can close the connection before a leg returns.
-        st['deaths'] = results.d.get('deaths', 0)
+    foot = WORLDWALK.get('foot') or {}
+    by_name = {b.name: b for b in bots}
+    for name, mine in sorted(foot.items()):
+        bot = by_name.get(name)
+        if mine.get('outcome') == 'interrupted':   # cut and never back before the end: its target failed, not "not reached"
+            TWW.story_cut(mine['state'], mine['region'], name)
+            mine['outcome'] = 'cut'
+        # the numbers at the story's end (worldwalk_do), else the bot's now: a wait after the story is not the story's
+        deaths = mine.get('deaths', getattr(bot, 'deaths_total', len(getattr(bot, 'deaths_at', None) or [])))
+        TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)))
+    WORLDWALK['foot'] = {}
     TWW.not_reached(st, list(WORLDWALK['regions'].values()))
     v, why = TWW.verdict(st)
     st['verdict'], st['why'] = v, why
     WORLDWALK['regions'] = {}
+
+
+STORY_LOGIN_GRACE = 180.0   # seconds after the last bot of the ramp started: a story bot not logged in by then holds no one
+
+
+def story_all_through(now=None):
+    """every planned story bot is through: in WORLDWALK['done'], or its walk was cut (outcome 'interrupted': a death or a disconnect
+    during the walk; its next login only marks it cut, worldwalk_end does it for one that never came back). A bot that never logged
+    in holds the others only until STORY_LOGIN_GRACE after the ramp (WORLDWALK['ramped'], run_bots): the first bot through ends
+    nothing while the others are still walking or logging in"""
+    foot = WORLDWALK.get('foot') or {}
+    if not foot:
+        return WORLDWALK['done'] >= WORLDWALK['bots']
+    now = time.monotonic() if now is None else now
+    ramped = WORLDWALK.get('ramped')
+    logins_open = ramped is None or now - ramped < STORY_LOGIN_GRACE
+    left = [n for n, m in foot.items() if n not in WORLDWALK['done'] and m.get('outcome') != 'interrupted'
+            and (m.get('started') or logins_open)]
+    return not left and any(m.get('started') for m in foot.values())
 
 
 async def worldwalk_do(self, clock):
@@ -10768,12 +10825,38 @@ async def worldwalk_do(self, clock):
     io = ExploreIO(self, clock)
     ex = self.explorer_of()
     if getattr(self.args, 'foot_campaign', False):
-        region = WORLDWALK['regions'].get(self.args.only)
-        if region and not st.get('started_foot'):
-            st['started_foot'] = True
-            await TWW.walk_foot(io, ex, st, region)
-        clock['stop'] = True
-        return TWW.foot_outcome(st)
+        mine = WORLDWALK['foot'].get(self.name)
+        if mine is not None and not mine['started']:
+            mine['started'] = True
+            region, sub = mine['region'], mine['state']
+            self.live_set(goal='Story walk', why='%s on foot, acts %s' % (region['name'], '-'.join(map(str, region.get('acts') or []))),
+                          plan=['Every quest step on foot', 'A target with no progress in %d min is stuck' % (TWW.STORY_STUCK // 60)])
+            if region['id'] == 'story' and not await TWW.story_open(io, sub, (region.get('acts') or [0])[0]):
+                mine['outcome'] = 'refused'
+                TWW.story_refused(sub, region, self.name)   # a fail row: FAIL in the verdict, the reason in the report
+                self.results.count('failures', 'story walk: `!tester campaign act %d` refused (%s)' % (
+                    region['acts'][0], (sub.get('errors') or ['?'])[-1]), self)
+            else:
+                mine['outcome'] = 'walking'
+                try:
+                    mine['outcome'] = await TWW.story_walk(io, ex, sub, region)   # the end it saw
+                except BaseException:
+                    mine['outcome'] = 'interrupted'   # a death or a disconnect cut the walk (the task cancelled or the link lost)
+                    raise
+        elif mine is not None and mine['outcome'] == 'interrupted':
+            TWW.story_cut(mine['state'], mine['region'], self.name, io)   # the target the cut walk was on: failed, not "not reached"
+            mine['outcome'] = 'cut'
+        if mine is not None and 'deaths' not in mine:
+            mine['deaths'], mine['level'] = getattr(self, 'deaths_total', len(self.deaths_at)), getattr(self, 'level', None)
+        WORLDWALK['done'].add(self.name)
+        if story_all_through():
+            clock['stop'] = True   # every bot is through its story: the run ends
+            return TWW.foot_outcome(mine['state']) if mine else True
+        if mine is not None and not mine.get('home'):
+            # a bot through its story waits in the temple (a protection zone), not in the boss room or at the spot it was stuck on
+            mine['home'] = await self.go_town(clock, 'its story is through: waits in the temple')
+        await self.stroll(clock, WORLDWALK_REST, 'its story is through: waits for the other bots')
+        return True
     if not getattr(self, 'worldwalk_opened', False):
         r = await io.helper('campaign open', 'campaign', TWW.ANSWER)
         if not isinstance(r, dict) or r.get('err'):
@@ -10923,6 +11006,7 @@ async def run_bots(a, entries):
             break
         tasks.append(asyncio.ensure_future(bot.run(clock)))
         await asyncio.sleep(a.ramp)
+    WORLDWALK['ramped'] = time.monotonic()
     await asyncio.gather(*tasks)
     guided_end(bots, results)   # O820: the rows no bot reached are SKIP "not reached"
     worldwalk_end(bots, results)   # O985: the targets no bot reached, and the verdict
@@ -11270,9 +11354,10 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
-                '--boss': '',
+                '--boss': '', '--story-act': -1, '--story-end': -1,
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
-    types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
+    types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
+             '--story-act': int, '--story-end': int}
     vals = dict(defaults)
     flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False}
     i = 1
@@ -11328,6 +11413,10 @@ def parse(argv):
         sys.exit('--worldwalk needs --closed (its gate test and its steps to a region are TEST ONLY)')
     if a.worldwalk and a.cmd == 'run' and a.count is None:
         a.count = TWW.BOTS
+    if a.story_act >= 0 and not (a.cmd == 'setup' and a.worldwalk):
+        sys.exit('--story-act N is a setup option of a world walk: setup --worldwalk --story-act N (0 the prologue .. 6 Act VI)')
+    if a.story_end >= 0 and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
+        sys.exit('--story-end N is a run option of the story walk: run --worldwalk --only story --story-end N')
     a.no_gear = flags['--no-gear']   # O658: no gear-up before the hard checks (the old gearless run, for a comparison)
     if a.journey and (a.keystones or a.checks or a.closed):
         sys.exit('--journey is a run of its own: not with --keystones, --checks or --closed (server/README.md "The levelling journey on foot (O654)")')

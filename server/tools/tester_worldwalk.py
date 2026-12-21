@@ -145,6 +145,8 @@ POTION_TIERS = {
     'mana': ((0, 7620, 'mana potion', 50, 270), (50, 7589, 'strong mana potion', 80, 290),
              (80, 7590, 'great mana potion', 120, 310), (130, 26029, 'ultimate mana potion', 350, 310)),
 }
+STORY_GEAR_GOLD = 30000   # gold an act a bot set at a later act holds for the Gambler's pieces (story_gold)
+STORY_STUCK = 900.0    # seconds a story bot may go without progress (a target done, a level, 8 tiles walked) before it is stuck
 GEAR_EVERY = 5         # levels between two visits to the Gambler while the level gate hunts
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
@@ -373,8 +375,50 @@ def mana_target(index):
     return 300 if index == 0 else min(800, 400 + 100 * index)
 
 
-def story_plan(world):
-    """Mirror the campaign's talk, hunting, waypoint and boss objectives in data order."""
+def story_acts(world):
+    """the campaign's story acts in order (index 0 the prologue); O1052: the post-campaign acts carry no quest"""
+    return [a for a in ((world or {}).get('campaign') or {}).get('acts', []) if not a.get('post')]
+
+
+def story_town(world, index):
+    """the city whose quest giver serves story act `index`, or None"""
+    acts = story_acts(world)
+    if not 0 <= index < len(acts):
+        return None
+    cities = ((world or {}).get('campaign') or {}).get('cities') or []
+    return next((c for c in cities if acts[index]['id'] in c.get('serves', [])
+                 and any(n.get('kind') == 'quest' for n in c.get('npcs', []))), None)
+
+
+def story_gold(index, level):
+    """bank gold of a bot set at story act `index` (testers.py setup --story-act): the departure's potion refill at its level's tier and the
+    Gambler's slots, as a player who hunted the acts before would hold. shortcut: STORY_GEAR_GOLD is a guess, read the Gambler's prices if
+    story_gear reports no piece bought"""
+    return (mana_target(index) * potion_tier('mana', level)[3] + GRIND_RESTOCK[0] * 3 * potion_tier('health', level)[3]
+            + GEAR_KEEP + STORY_GEAR_GOLD * index)
+
+
+STORY_LEVEL_MIN = 8   # a new character's level: under it a Mystic has no mana and no attack or heal spell (loadtest.py stats)
+
+
+def story_start(world, index):
+    """{'act', 'temple', 'level', 'town', 'gold'} of a bot that begins the story at act `index` (0 the prologue .. 6 Act VI): the temple of
+    the act's quest town, the band floor of the act's first zone, never under STORY_LEVEL_MIN. None: no such act or town"""
+    acts = story_acts(world)
+    town = story_town(world, index)
+    if town is None or not pos(town.get('temple')):
+        return None
+    zones = {z['id']: z for z in ((world or {}).get('campaign') or {}).get('zones', [])}
+    first = zones.get((acts[index].get('zones') or [None])[0]) or {}
+    level = max(STORY_LEVEL_MIN, zone_floor(first) or STORY_LEVEL_MIN)
+    return {'act': index, 'id': acts[index]['id'], 'temple': list(pos(town['temple'])), 'level': level,
+            'town': town.get('name') or town.get('id'), 'gold': story_gold(index, level)}
+
+
+def story_plan(world, start_act=0, end_act=None):
+    """Mirror the campaign's talk, hunting, waypoint and boss objectives in data order. `start_act` .. `end_act` (story act indexes,
+    end None: the last): only those acts, the walk beginning in the temple of the first one's quest town (a bot set there by
+    testers.py setup --story-act and `!tester campaign act N`)"""
     camp = (world or {}).get('campaign') or {}
     cities = camp.get('cities') or []
     if not cities or not pos(cities[0].get('temple')):
@@ -384,8 +428,8 @@ def story_plan(world):
     marks = []
     last_patrol = None
     # O1052: the acts of the post-campaign carry no quest: the story ends at the campaign's last act
-    story_acts = [a for a in camp.get('acts', []) if not a.get('post')]
-    for index, act in enumerate(story_acts):
+    chain = story_acts(world)
+    for index, act in enumerate(chain):
         rid = 'act:' + act['id']
         town, giver = next(((c, n) for c in cities if act['id'] in c.get('serves', [])
                             for n in c.get('npcs', []) if n.get('kind') == 'quest'), (None, None))
@@ -444,9 +488,15 @@ def story_plan(world):
                         s['shop'] = dict(departure['shop'], enough=BOSS_SUPPLIES)
                         s['shop'].pop('gambler', None)
         for step, mark in enumerate(steps, 1):
-            mark.update(act_index=index, step=step, final=index == len(story_acts) - 1)
+            mark.update(act_index=index, step=step, final=index == len(chain) - 1)
             marks.append(mark)
-    return [dict(id='story', kind='story', name='Campaign quests', start=pos(cities[0]['temple']), targets=marks)] if marks else []
+    end = len(chain) - 1 if end_act is None else min(end_act, len(chain) - 1)
+    marks = [m for m in marks if start_act <= m['act_index'] <= end]
+    town = story_town(world, start_act) if start_act else cities[0]
+    if not marks or town is None or not pos(town.get('temple')):
+        return []
+    return [dict(id='story', kind='story', name='Campaign quests', start=pos(town['temple']), targets=marks,
+                 acts=[start_act, end])]
 
 
 async def continuous_leg(io, ex, state, t, near):
@@ -916,6 +966,7 @@ async def walk_foot(io, ex, state, region):
         await io.chase(False)
     expected = tuple(region['start'])
     for t in region['targets']:
+        state['current'] = t['key']   # the stuck watch's target (story_walk)
         began = io.now()
         retries = state.get('foot_retries', 0)
         start = await where(io)
@@ -981,6 +1032,144 @@ def fold_walk(state, io, t):
         if got:
             state.setdefault(key, []).extend(dict(r, key=t['key']) for r in got)
             setattr(io, attr, [])
+
+
+STUCK_TILES = 8        # tiles walked since the last mark that count as progress for the stuck watch
+
+
+def story_marks(state, io):
+    """(targets done, the bot's level, its tile) of a story bot: the stuck watch's progress"""
+    bot = bot_of(io)
+    at = getattr(bot, 'last_pos', None) or getattr(bot, 'pos', None)
+    return len(state['rows']), getattr(bot, 'level', None), tuple(at) if at else None
+
+
+def stuck_due(watch, marks, now, stuck=STORY_STUCK):
+    """True when `marks` (story_marks) show no progress for `stuck` seconds: no new target done, no level, under STUCK_TILES walked
+    (or another floor) since watch['marks']. A progress moves watch['marks'] and watch['at'] to now"""
+    old = watch.get('marks')
+    if old is None or (old[2] is None) != (marks[2] is None):
+        moved = True   # the first look, or a tile seen for the first time (or lost)
+    elif marks[2] is None:
+        moved = False   # never a tile: a bot that hangs before its first position is stuck too
+    else:
+        moved = marks[2][2] != old[2][2] or cheb(marks[2], old[2]) >= STUCK_TILES
+    if old is None or marks[0] != old[0] or marks[1] != old[1] or moved:
+        watch['marks'], watch['at'] = marks, now
+        return False
+    return now - watch['at'] >= stuck
+
+
+async def story_open(io, state, act):
+    """a bot set at story act `act` > 0: `!tester campaign act N` (TEST ONLY) marks the acts before as done, so their gates let it
+    through; True when the helper did it (act 0: nothing to mark)"""
+    if not act:
+        return True
+    r = await io.helper('campaign act %d' % act, 'campaign', ANSWER)
+    if isinstance(r, dict) and not r.get('err'):
+        return True
+    state.setdefault('errors', []).append('campaign act %d: %s' % (act, r.get('err') if isinstance(r, dict) else 'no answer'))
+    return False
+
+
+async def story_walk(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
+    """walk_foot of one bot with a stuck watch: no target done, no level and under STUCK_TILES walked in `stuck` seconds ends the
+    walk; the target it was on gets a 'fail' row "stuck" and state['stuck'] the spot. Returns 'stuck' or 'done'"""
+    task = asyncio.ensure_future(walk_foot(io, ex, state, region))
+    try:
+        return await _story_watch(io, ex, state, region, task, stuck, poll)
+    finally:
+        if not task.done():
+            task.cancel()   # the bot's own task was cancelled (a death, the run's end): the walk goes with it
+        t = next((t for t in region['targets'] if t['key'] == state.get('current')), None)
+        if t is not None:
+            fold_walk(state, io, t)   # a cut walk's retreats live on this io only: the next login has a new one
+
+
+async def _story_watch(io, ex, state, region, task, stuck, poll):
+    watch = {}
+    while not task.done():
+        marks = story_marks(state, io)
+        # run.json's live view (testers.py worldwalk_setup links it as run['story_progress'][bot]): small, saved every few seconds
+        state.setdefault('progress', {}).update(rows=marks[0], ok=sum(1 for r in state['rows'] if r['result'] == 'ok'),
+                                                planned=state.get('planned'), current=state.get('current'), level=marks[1],
+                                                at=list(marks[2]) if marks[2] else None, since=round(io.now() - watch.get('at', io.now())))
+        if stuck_due(watch, marks, io.now(), stuck):
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+            at = story_marks(state, io)[2]
+            t = next((t for t in region['targets'] if t['key'] == state.get('current')), None)
+            if t is not None:
+                fold_walk(state, io, t)   # the cancelled walk_foot never folded the retreats of the target it stuck on
+            if t is not None and t['key'] not in state['done']:
+                row(state, t, 'fail', 'stuck: no progress in %d min at %s' % (stuck // 60, ','.join(map(str, at)) if at else '?'),
+                    getattr(ex, 'name', ''), io.now() - watch['at'])
+            state.setdefault('stuck', []).append({'key': state.get('current'), 'at': list(at) if at else None})
+            return 'stuck'
+        t0 = io.now()
+        await io.sleep(poll)
+        # io.sleep ends at once while the bot is dead or logging in; a fake clock's sleep does not yield: the walk runs between looks
+        await asyncio.sleep(0 if io.now() - t0 >= poll else 1.0)
+    task.result()
+    return story_outcome(state, region)
+
+
+def story_outcome(state, region):
+    """how a walk_foot that ended by itself ended: 'done' (every target ok), 'failed' (a target failed: a death, a flee, no arrival)
+    or 'ended' (the run's clock stopped it before the last target)"""
+    keys = [t['key'] for t in region['targets']]
+    if keys and all(state['done'].get(k) == 'ok' for k in keys):
+        return 'done'
+    if any(r['result'] == 'fail' for r in state['rows']):
+        return 'failed'
+    return 'ended'
+
+
+def story_refused(state, region, bot=''):
+    """`!tester campaign act N` refused: the walk's first target fails with the helper's answer (FAIL in the verdict, the reason
+    in the report's last target), the others are not reached"""
+    if region['targets'] and not state['rows']:
+        row(state, region['targets'][0], 'fail', 'story open refused: %s' % ((state.get('errors') or ['?'])[-1]), bot)
+
+
+def story_cut(state, region, bot='', io=None):
+    """a story walk cut by a death or a disconnect before its target's row: that target fails (the run did not end, the bot did)"""
+    t = next((t for t in region['targets'] if t['key'] == state.get('current')), None)
+    if t is not None and io is not None:
+        fold_walk(state, io, t)   # its retreats until the cut
+    if t is not None and t['key'] not in state['done']:
+        row(state, t, 'fail', 'the walk was cut: death or disconnect', bot)
+
+
+def story_fold(run, mine, name, deaths=0, level=None):
+    """one bot's story state (mine: testers.py WORLDWALK['foot'][name]) into the run's worldwalk state: its rows (the not reached ones
+    skips), its numbers in run['story'][name] (acts, targets, deaths, retries, stuck, outcome, the last target and its reason, level)
+    and its retreats, boxed spots, blocked spawns, stuck spots and errors with the run's"""
+    sub, region = mine['state'], mine['region']
+    not_reached(sub, [region])
+    run['rows'].extend(sub['rows'])
+    run['done'].update({'%s|%s' % (name, k): v for k, v in sub['done'].items()})
+    run['teleports'] = run.get('teleports', 0) + sub.get('teleports', 0)
+    run['deaths'] = run.get('deaths', 0) + deaths
+    run['not_reached'] = run.get('not_reached', 0) + sub.get('not_reached', 0)
+    run['step_refused'] = int(run.get('step_refused') or 0) + int(sub.get('step_refused') or 0)
+    for k in ('retreats', 'boxed', 'stuck', 'errors', 'death_targets'):
+        if sub.get(k):
+            run.setdefault(k, []).extend(dict(v, bot=name) if isinstance(v, dict) else '%s: %s' % (name, v) for v in sub[k])
+    for k, v in (sub.get('blocked_spawns') or {}).items():
+        run.setdefault('blocked_spawns', {}).setdefault(k, []).extend(v)
+    t = totals(sub)
+    last = next((r for r in reversed(sub['rows']) if r['result'] != 'skip'), None)
+    run.setdefault('story', {})[name] = {
+        'acts': region.get('acts'), 'planned': t['planned'], 'ok': t['ok'], 'fail': t['fail'], 'not_reached': t['not reached'],
+        'deaths': deaths, 'retries': sub.get('foot_retries', 0), 'stuck': len(sub.get('stuck') or []), 'outcome': mine.get('outcome'),
+        'level': level, 'secs': sum(r.get('secs', 0) for r in sub['rows']),
+        'last': {'key': last['key'], 'result': last['result'], 'reason': last['reason']} if last else None,
+        'done': bool(t['planned']) and t['ok'] == t['planned']}
+    return run['story'][name]
 
 
 def weight(region):
@@ -2033,7 +2222,7 @@ def not_reached(state, regions):
                 row(state, t, 'skip', 'not reached: the run ended first', '', 0, 0)
                 state['done'][t['key']] = 'not reached'
                 left += 1
-    state['not_reached'] = left
+    state['not_reached'] = state.get('not_reached', 0) + left   # a story run folds each bot's own first (story_fold)
     return left
 
 

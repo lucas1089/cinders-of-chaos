@@ -308,6 +308,16 @@ ok(', 3000, 1, 100, 200, 7' in st[1], 'O656: a bot with no cap keeps the old 300
 ok("`looktype`, `sex`)" in st[1] and "86400, 128, 1 FROM" in st[1], 'O822: a male tester in the male look 128')
 st2 = T.setup_statements([dict(bot, cap=17970 + 92 * 25)], lambda b: 'HASH')
 ok(', 20270, 1, 100, 200, 7' in st2[1], 'O656: the capacity of the bot is the real one of its level (17970 + gaincap a level)')
+st3 = T.setup_statements([dict(bot, balance=52000)], lambda b: 'HASH')
+eq((len(st3), st3[2]), (7, "UPDATE `players` SET `balance` = 52000 WHERE `name` = 'Tester Aaa';"), 'setup --story-act: the bank gold of the acts before')
+for _bad in (['setup', '--server-dir', '/s', '--story-act', '2'], ['run', '--server-dir', '/s', '--key-file', '/k', '--closed', '--worldwalk',
+                                                                     '--story-end', '2']):
+    try:
+        T.parse(_bad)
+        ok(False, 'refused: %s' % _bad)
+    except SystemExit:
+        ok(True, 'refused: %s' % _bad)
+eq(T.parse(['setup', '--server-dir', '/s', '--worldwalk', '--story-act', '3']).story_act, 3, '--story-act with --worldwalk')
 try:
     T.setup_statements([dict(bot, name="Tester A'a")], lambda b: 'HASH')
     eq(True, False, 'a bad name never reaches SQL')
@@ -2835,6 +2845,132 @@ try:
     eq(sorted(r for v in _st['split'].values() for r in v), ['city:c'], 'every region to one bot')
     T.worldwalk_end([], _res)
     eq(_st['verdict'], 'INCOMPLETE', 'a run that walked nothing: INCOMPLETE, every target not reached')
+    # Item 16: the story walk on many bots: each bot its own plan and state, no one-walker refusal, deaths per bot at the end
+    with open(os.path.join(_wt, 'data', 'world', 'w1-campaign.json'), 'w') as _f:
+        json.dump({'cities': [{'id': 'c', 'name': 'C', 'temple': [500, 600, 7], 'serves': ['p'],
+                               'npcs': [{'kind': 'quest', 'npc': 'Guide', 'at': [503, 600, 7]}]}],
+                   'acts': [{'id': 'p', 'zones': ['z1']}],
+                   'zones': [{'id': 'z1', 'name': 'Z1', 'start': [520, 600, 7], 'box': [510, 590, 530, 610],
+                              'boss': {'name': 'Boss', 'at': [525, 600, 7]}}]}, _f)
+    _sa = T.parse(['run', '--server-dir', _wt, '--key-file', '/k', '--closed', '--worldwalk', '--only', 'story', '--story-end', '0'])
+    _sres = T.Results(3, None)
+    _sbots = [_WB('Tester Aaa'), _WB('Tester Aab'), _WB('Tester Aac')]
+    with contextlib.redirect_stdout(io.StringIO()):
+        T.worldwalk_setup(_sa, _sbots, _sres, {'stop': False})
+    _sst = _sres.d['worldwalk']
+    eq((sorted(T.WORLDWALK['foot']), _sst['planned']), (['Tester Aaa', 'Tester Aab', 'Tester Aac'], 9), 'three story walkers, 3 targets each')
+    eq(len({id(m['state']) for m in T.WORLDWALK['foot'].values()}), 3, 'each walker its own state')
+    _foot = T.WORLDWALK['foot']
+    T.WORLDWALK['done'] = set()
+    eq(T.story_all_through(), False, 'no bot started: not through (the run waits for the logins)')
+    _foot['Tester Aaa']['started'] = True
+    T.WORLDWALK['done'].add('Tester Aaa')
+    T.WORLDWALK['ramped'] = -1e9   # the ramp and its login grace long over
+    eq(T.story_all_through(), True, 'review of #820: bots that never logged in do not hold the others till the clock')
+    _foot['Tester Aab'].update(started=True, outcome='walking')
+    eq(T.story_all_through(), False, 'a started walker that is not through holds the end')
+    _foot['Tester Aab']['outcome'] = 'interrupted'
+    eq(T.story_all_through(), True, 'a walk cut by a death or a disconnect does not hold it')
+    _foot['Tester Aab']['state']['current'] = _foot['Tester Aab']['region']['targets'][0]['key']
+    _foot['Tester Aac'].update(outcome='stuck', deaths=2, level=30)   # the numbers taken when its story ended
+    _sbots[0].deaths_at, _sbots[0].deaths_total = [1.0] * 20, 25   # deaths_at keeps 20: the count does not
+    _sbots[2].deaths_at, _sbots[2].level = [1.0] * 9, 31   # deaths and a level after its story: not the story's
+    T.worldwalk_end(_sbots, _sres)
+    eq((_sst['deaths'], _sst['not_reached'], sorted(_sst['story']), _sst['story']['Tester Aac']['outcome']),
+       (27, 8, ['Tester Aaa', 'Tester Aab', 'Tester Aac'], 'stuck'), 'the end folds every walker: deaths, not reached, outcome')
+    eq((_sst['story']['Tester Aaa']['deaths'], _sst['story']['Tester Aac']['deaths'], _sst['story']['Tester Aac']['level']), (25, 2, 30),
+       'review of #820: deaths uncapped, and the snapshot at the story\'s end over the wait after it')
+    eq((_sst['story']['Tester Aab']['outcome'], _sst['story']['Tester Aab']['fail']), ('cut', 1),
+       'a walk cut and never back: its target fails at the end (story_cut), not "not reached"')
+    eq(_sst['verdict'], 'FAIL', 'a cut walk fails the run')
+    # re-review of #820: 15 story bots; the first through (or failing fast) ends nothing while the others walk or still log in
+    _fifteen = [_WB('Tester A%02d' % i) for i in range(15)]
+    _fres = T.Results(15, None)
+    with contextlib.redirect_stdout(io.StringIO()):
+        T.worldwalk_setup(_sa, _fifteen, _fres, {'stop': False})
+    _ff = T.WORLDWALK['foot']
+    eq(T.story_all_through(), False, 'nobody logged in yet: not through')
+    _ff['Tester A00'].update(started=True, outcome='refused')
+    T.WORLDWALK['done'].add('Tester A00')
+    eq(T.story_all_through(), False, 'bot 1 failed fast during the ramp: the 14 still to log in hold the end')
+    T.WORLDWALK['ramped'] = 1000.0
+    eq(T.story_all_through(1000.0 + T.STORY_LOGIN_GRACE - 1), False, '... and within the login grace after the ramp')
+    eq(T.story_all_through(1000.0 + T.STORY_LOGIN_GRACE), True, 'after the grace a bot that never logged in holds no one')
+
+    class _Walker:
+        # what worldwalk_do needs of a bot; the walk itself is a stub that waits on `go` (bot 1 runs through at once)
+        def __init__(self, name, results):
+            self.name, self.results, self.args = name, results, A()
+            self.args.foot_campaign, self.args.only = True, 'story'
+            self.deaths_at, self.deaths_total, self.level, self.explorer = [], 0, 20, None
+            self.alive, self.died, self.strolls = True, False, 0
+        def explorer_of(self):
+            return None
+        def live_set(self, **kw):
+            pass
+        async def go_town(self, clock, why):
+            return True
+        async def stroll(self, clock, seconds, why):
+            self.strolls += 1
+            await asyncio.sleep(0)
+            return True
+    _go = {}
+    async def _walk(io_, ex_, sub_, region_, *a_, **k_):
+        ev = _go.get(io_.bot.name)
+        if ev is not None:
+            await ev.wait()
+        return 'done'
+    async def _open(io_, sub_, act_):
+        return True
+    _real = (T.TWW.story_walk, T.TWW.story_open)
+    T.TWW.story_walk, T.TWW.story_open = _walk, _open
+    try:
+        async def _many():
+            T.WORLDWALK['done'], T.WORLDWALK['ramped'] = set(), -1e9   # the ramp and its grace over: only the walk holds the end
+            for m in _ff.values():
+                m.update(started=False, outcome='not started')
+            clock = {'stop': False, 'until': _time.monotonic() + 60}
+            walkers = [_Walker(b.name, _fres) for b in _fifteen]
+            for w in walkers[1:]:
+                _go[w.name] = asyncio.Event()
+            tasks = [asyncio.ensure_future(T.worldwalk_do(w, clock)) for w in walkers[1:]]
+            await asyncio.sleep(0.01)   # the 14 are walking
+            tasks.append(asyncio.ensure_future(T.worldwalk_do(walkers[0], clock)))
+            await asyncio.sleep(0.05)
+            first = (clock['stop'], walkers[0].name in T.WORLDWALK['done'], _ff[walkers[1].name]['outcome'])
+            again = await T.worldwalk_do(walkers[0], clock)   # bot 1 looks again after its stroll
+            second = clock['stop']
+            for w in walkers[1:]:
+                _go[w.name].set()
+            await asyncio.gather(*tasks)
+            return first, again, second, clock['stop']
+        _first, _again, _second, _last = asyncio.run(_many())
+        eq(_first, (False, True, 'walking'), 'CRITICAL of the re-review: bot 1 through, 14 walking ("walking", not "interrupted"): the run goes on')
+        eq((_again, _second), (True, False), '... and still on when bot 1 looks again')
+        eq(_last, True, 'the last of the 15 through ends the run')
+        _go.clear()
+        async def _cut():
+            T.WORLDWALK['done'], T.WORLDWALK['ramped'] = set(), -1e9
+            for m in _ff.values():
+                m.update(started=False, outcome='not started')
+            w = _Walker('Tester A01', _fres)
+            _go[w.name] = asyncio.Event()
+            t = asyncio.ensure_future(T.worldwalk_do(w, {'stop': False, 'until': _time.monotonic() + 60}))
+            await asyncio.sleep(0.01)
+            t.cancel()   # a death or a disconnect
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
+            return _ff[w.name]['outcome']
+        eq(asyncio.run(_cut()), 'interrupted', 'a walk cancelled mid way is "interrupted" (the next login marks it cut)')
+    finally:
+        T.TWW.story_walk, T.TWW.story_open = _real
+        _go.clear()
+    _src820 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
+    ok("mine['home'] = await self.go_town(" in _src820 and 'self.deaths_total = getattr(self' in _src820,
+       'review of #820: a bot through its story waits in the temple; every death counted')
+    ok("TWW.story_refused(sub, region, self.name)" in _src820, 'a refused `campaign act N` writes its fail row')
     ok("TWW.report_lines(res['worldwalk'])" in _src803, 'the report has the O985 section')
     ok(hasattr(T.TesterBot, 'do_worldwalk'), 'the behaviour worldwalk runs')
 finally:
@@ -3187,10 +3323,7 @@ combat.seconds = 300
 combat.alive = lambda: combat.elapsed < 16
 T.asyncio.run(combat.finish_skirmish())
 eq(combat.skirmish_seconds, 16, 'stop the new wait immediately on death')
-_res.d['worldwalk'].update(started_foot=True)
-_res.d['deaths'] = 1
-T.worldwalk_end([], _res)
-eq(_res.d['worldwalk']['deaths'], 1, 'a continuous walk reports the session death even without a return packet')
+
 
 for f in FAILS:
     print('FAIL ' + f)

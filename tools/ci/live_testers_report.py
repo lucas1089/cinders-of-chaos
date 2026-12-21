@@ -3,6 +3,8 @@
 
   python3 -I tools/ci/live_testers_report.py build --state DIR --mode guided|checks|worldwalk --secrets-file FILE --out DIR
       [--tfs-log FILE] [--live-snapshot DIR] [--switches FILE] [--minutes N]
+  python3 -I tools/ci/live_testers_report.py merge --out DIR JOB_DIR...   (campaign-matrix.yml: the act jobs in one report)
+  python3 -I tools/ci/live_testers_report.py progress --state DIR       (tools/ci/story_e2e.sh: the story walkers of a running run)
 
 Reads what server/tools/testers.py left in its state folder (run.json: the guided rows or the check results; runs/run-*.log: the activity log;
 runs/run-*-report.txt: the run's report) and the server console, and writes into --out:
@@ -123,7 +125,8 @@ def worldwalk_facts(d, errors=0):
     return {**TWW.movement_summary(d), 'verdict': verdict, 'why': why, 'world': d.get('world'), 'totals': TWW.totals(d), 'rows': TWW.report_rows(d),
             'split': d.get('split') or {}, 'teleports': int(d.get('teleports') or 0), 'deaths': int(d.get('deaths') or 0),
             'again_counts': d.get('again_counts') or {}, 'changed': d.get('changed') or {},
-            'finding_spots': {k: ps for k, ps in spots.items() if ps}, 'findings': {k: v.get('n', 0) for k, v in findings.items()}}
+            'finding_spots': {k: ps for k, ps in spots.items() if ps}, 'findings': {k: v.get('n', 0) for k, v in findings.items()},
+            'story': d.get('story') or {}, 'stuck': d.get('stuck') or []}
 
 
 def cell(text, width=300):
@@ -191,6 +194,18 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
             for kind, spots in sorted(w.get('finding_spots', {}).items()):
                 out += ['- %s at %s' % (cell(kind), cell(' / '.join(','.join(map(str, p)) for p in spots)))]
             if w.get('finding_spots'):
+                out.append('')
+            if w.get('story'):
+                done = sum(1 for v in w['story'].values() if v.get('done'))
+                out += ['Story walkers: %d of %d through every target.' % (done, len(w['story'])), '',
+                        '| bot | acts | ok | fail | not reached | deaths | retries | stuck | outcome | level | last |',
+                        '|---|---|---|---|---|---|---|---|---|---|---|']
+                for b, v in sorted(w['story'].items()):
+                    last = v.get('last') or {}
+                    out.append('| %s | %s | %d/%d | %d | %d | %d | %d | %d | %s | %s | %s |' % (
+                        cell(b), cell('-'.join(str(a) for a in v.get('acts') or [])), v.get('ok', 0), v.get('planned', 0), v.get('fail', 0),
+                        v.get('not_reached', 0), v.get('deaths', 0), v.get('retries', 0), v.get('stuck', 0), cell(v.get('outcome')),
+                        cell(v.get('level')), cell('%s %s' % (last.get('key', ''), last.get('reason', '')))))
                 out.append('')
             out += ['| result | region | kind | target | at | bot | secs | reason |', '|---|---|---|---|---|---|---|---|']
             for r in w['rows']:
@@ -269,7 +284,7 @@ def build(state, mode, secrets_file, out, tfs_log='', live_snapshot='', switches
     md = markdown(mode, facts, errors, switches, minutes, summary)
     write(os.path.join(out, 'live-testers-report.md'), md, secrets)
     data = {'infrastructure': infrastructure, 'mode': mode, 'minutes': minutes, 'run': summary, 'switched_on': switches, 'guided': facts.get('guided'), 'checks': facts.get('checks'), 'worldwalk': facts.get('worldwalk'),
-            'server_errors': [{'count': e['count'], 'lines': e['lines']} for e in errors]}
+            'server_errors': [{'count': e['count'], 'key': e['key'], 'lines': e['lines']} for e in errors]}
     write(os.path.join(out, 'live-testers-report.json'), json.dumps(data, indent=1, sort_keys=True) + '\n', secrets)
     write(os.path.join(out, 'server-errors.txt'), errors_text(errors), secrets)
     if console:
@@ -293,6 +308,111 @@ def build(state, mode, secrets_file, out, tfs_log='', live_snapshot='', switches
     return 0
 
 
+ACT_NAMES = ('Prologue', 'Act I', 'Act II', 'Act III', 'Act IV', 'Act V', 'Act VI')
+
+
+def act_name(i):
+    return ACT_NAMES[i] if isinstance(i, int) and 0 <= i < len(ACT_NAMES) else 'act %s' % i
+
+
+def merge_facts(reports):
+    """[(label, live-testers-report.json data)] of the campaign matrix jobs -> one view: the server errors deduplicated (the same group
+    once, its counts summed, the jobs that saw it), deaths, stuck spots and the completion by act and by bot"""
+    errors, order, acts, bots = {}, [], {}, []
+    for label, d in reports:
+        for e in (d or {}).get('server_errors') or []:
+            key = e.get('key') or re.sub(r'\d+', 'N', ' | '.join(l.strip() for l in (e.get('lines') or [])[:6]))[:400]
+            g = errors.get(key)
+            if g is None:
+                g = errors[key] = {'key': key, 'count': 0, 'jobs': [], 'lines': e.get('lines') or []}
+                order.append(key)
+            g['count'] += int(e.get('count') or 0)
+            if label not in g['jobs']:
+                g['jobs'].append(label)
+        w = (d or {}).get('worldwalk') or {}
+        for name, v in sorted((w.get('story') or {}).items()):
+            first = (v.get('acts') or [None])[0]
+            a = acts.setdefault(first, {'act': first, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'stuck': 0, 'jobs': []})
+            a['bots'] += 1
+            a['done'] += 1 if v.get('done') else 0
+            for k in ('ok', 'planned', 'deaths', 'stuck'):
+                a[k] += int(v.get(k) or 0)
+            if label not in a['jobs']:
+                a['jobs'].append(label)
+            last = v.get('last') or {}
+            bots.append(dict(v, bot=name, job=label, last_key=last.get('key'), last_reason=last.get('reason')))
+        if not w.get('story'):
+            acts.setdefault(label, {'act': label, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'stuck': 0,
+                                    'jobs': [label], 'missing': (d or {}).get('infrastructure') or 'no report'})
+    for a in acts.values():
+        a['rate'] = round(a['done'] / a['bots'], 3) if a['bots'] else 0.0
+    rows = sorted(acts.values(), key=lambda a: (not isinstance(a['act'], int), str(a['act']) if not isinstance(a['act'], int) else '%02d' % a['act']))
+    return {'acts': rows, 'bots': bots, 'errors': [errors[k] for k in order],
+            'totals': {'bots': len(bots), 'done': sum(1 for b in bots if b.get('done')), 'deaths': sum(int(b.get('deaths') or 0) for b in bots),
+                       'stuck': sum(int(b.get('stuck') or 0) for b in bots), 'jobs': len(reports)}}
+
+
+def merge_markdown(m):
+    t = m['totals']
+    out = ['## Campaign matrix (Mystic story by act)', '',
+           '%d jobs, %d bots: **%d through their act** (%.0f %%), %d deaths, %d stuck.' % (
+               t['jobs'], t['bots'], t['done'], 100.0 * t['done'] / t['bots'] if t['bots'] else 0.0, t['deaths'], t['stuck']), '',
+           '| act | bots | through | rate | targets ok | deaths | stuck | note |', '|---|---|---|---|---|---|---|---|']
+    for a in m['acts']:
+        out.append('| %s | %d | %d | %.0f %% | %d/%d | %d | %d | %s |' % (
+            cell(act_name(a['act']) if isinstance(a['act'], int) else a['act']), a['bots'], a['done'], 100.0 * a['rate'], a['ok'], a['planned'],
+            a['deaths'], a['stuck'], cell(a.get('missing', ''))))
+    out += ['', '### Bots', '', '| job | bot | acts | ok | deaths | retries | stuck | outcome | level | last target |',
+            '|---|---|---|---|---|---|---|---|---|---|']
+    for b in sorted(m['bots'], key=lambda b: (b.get('done', False), str(b['job']), str(b['bot']))):
+        out.append('| %s | %s | %s | %d/%d | %d | %d | %d | %s | %s | %s |' % (
+            cell(b['job']), cell(b['bot']), cell('-'.join(str(x) for x in b.get('acts') or [])), int(b.get('ok') or 0), int(b.get('planned') or 0),
+            int(b.get('deaths') or 0), int(b.get('retries') or 0), int(b.get('stuck') or 0), cell(b.get('outcome')), cell(b.get('level')),
+            cell('%s %s' % (b.get('last_key') or '', b.get('last_reason') or ''), 160)))
+    out += ['', '### Server errors (deduplicated across the jobs)', '']
+    if m['errors']:
+        out += ['| count | jobs | first line |', '|---|---|---|']
+        out += ['| %d | %s | `%s` |' % (e['count'], cell(', '.join(e['jobs'])), cell((e['lines'] or [''])[0], 240).replace('`', "'"))
+                for e in m['errors'][:60]]
+    else:
+        out.append('No Lua error or traceback in any job.')
+    return '\n'.join(out) + '\n'
+
+
+def merge(dirs, out):
+    """campaign-matrix.yml's aggregate job: every DIR (a downloaded live-testers artifact, its name the job's label) -> OUT/campaign-matrix-report.md,
+    .json and server-errors.txt. Exit 0 when written (a job that left no report is a row that says so)"""
+    reports = []
+    for d in dirs:
+        path = os.path.join(d, 'live-testers-report.json')
+        try:
+            data = json.loads(_read(path)) if os.path.isfile(path) else None
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            data = None   # valid JSON that is not a report ([], a string): no report
+        reports.append((os.path.basename(os.path.normpath(d)), data))
+    m = merge_facts(reports)
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, 'campaign-matrix-report.md'), 'w', encoding='utf-8') as f:
+        f.write(merge_markdown(m))
+    with open(os.path.join(out, 'campaign-matrix-report.json'), 'w', encoding='utf-8') as f:
+        f.write(json.dumps(m, indent=1, sort_keys=True) + '\n')
+    with open(os.path.join(out, 'server-errors.txt'), 'w', encoding='utf-8') as f:
+        f.write(errors_text(m['errors']).replace('time(s)', 'time(s) in all jobs'))
+    return 0
+
+
+def progress_lines(run):
+    """one line a story walker of a running run.json (worldwalk.story_progress, saved by testers.py as the walk goes)"""
+    prog = ((run or {}).get('worldwalk') or {}).get('story_progress') or {}
+    if not prog:
+        return ['no story walker has started yet']
+    return ['%s: %s/%s targets ok, on %s, level %s at %s, %s s since progress' % (
+        b, p.get('ok', 0), p.get('planned', '?'), p.get('current') or '-', p.get('level', '?'),
+        ','.join(str(c) for c in p.get('at') or []) or '?', p.get('since', 0)) for b, p in sorted(prog.items())]
+
+
 def _arg(argv, name, default=''):
     if name in argv:
         i = argv.index(name)
@@ -302,6 +422,23 @@ def _arg(argv, name, default=''):
 
 
 def main(argv):
+    if argv and argv[0] == 'progress':   # progress --state DIR: the story walkers of a running run (tools/ci/story_e2e.sh)
+        path = os.path.join(_arg(argv, '--state'), 'run.json')
+        try:
+            run = json.loads(_read(path)) if os.path.isfile(path) else {}
+        except ValueError:
+            run = {}   # saved half way
+        if not isinstance(run, dict):
+            run = {}
+        print('\n'.join(progress_lines(run)))
+        return 0
+    if argv and argv[0] == 'merge':   # merge --out DIR JOB_DIR...
+        out = _arg(argv, '--out')
+        dirs = [a for i, a in enumerate(argv[1:], 1) if a != '--out' and argv[i - 1] != '--out']
+        if not out or not dirs:
+            print('merge --out DIR JOB_DIR...', file=sys.stderr)
+            return 2
+        return merge(dirs, out)
     if not argv or argv[0] != 'build':
         print(__doc__)
         return 2

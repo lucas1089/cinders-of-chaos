@@ -12239,6 +12239,47 @@ key, the database password and the bots' accounts and passwords cut (`boss_video
 the findings: read them in the report and fix them in the code. Tests: `tools/ci/live_testers_test.py` (the switches, the report from a
 fake state, the script with a fake `testers.py`, the workflow rules) and `tools/ci/live_switches.py check` in `ci.yml`.
 
+### Campaign matrix by act
+
+Item 16 (owner, 2026-12-21): many Mystic bots walk the campaign story at once, one CI job per story act, and one long local walk from the
+prologue to Act VI.
+
+**Per-bot story.** `testers.py run --worldwalk --only story` gives every bot its own plan and state (`tester_worldwalk.story_plan(world,
+start, end)`): its rows, deaths, retries and a stuck watch (`story_walk`: no target done, no level and under 8 tiles walked in
+`STORY_STUCK` = 15 minutes ends the walk, the target fails "stuck: no progress in 15 min at X,Y,Z"). The one-walker refusal is gone. A
+bot through its story (or stuck) goes to the temple by `go_town` and strolls there; its deaths (a count with no cap) and its level are
+taken when its story ends, so the wait is not counted. The run ends when every planned bot is through (a bot whose walk a death or a
+disconnect cut is through too: its target fails "the walk was cut"; a bot that never logged in counts only 180 s after the ramp,
+`STORY_LOGIN_GRACE`) or the minutes are over; the first bot through ends nothing while the others walk. A walk's outcome is `done` (every
+target ok), `failed`, `ended` (the clock), `stuck`, `cut` or `refused` (a fail row on its first target). `run.json` keeps
+`worldwalk.story_progress` (live, one small entry a bot) and, at the end, `worldwalk.story` (acts, ok / planned, deaths, retries, stuck,
+outcome, level, last target). The rows of all bots make the verdict.
+
+**Start at an act.** `testers.py setup --worldwalk --story-act N` (0 the prologue .. 6 Act VI, `tester_worldwalk.story_start`) puts each
+bot in the temple of act N's quest town at the band floor of the act's first zone (never under level 8, a new character's level: below it a Mystic has no
+mana and no spell), with the bank gold of `story_gold` (the departure's
+potion refill at its tier and `STORY_GEAR_GOLD` an act before for the Gambler). At its first login a bot of act N > 0 sends
+`!tester campaign act N` (TEST ONLY helper v79, #818: the acts before marked done); a refusal is a failure in the report.
+`run --story-end N` ends the story after act N.
+
+**Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only a portal of the city
+portal room or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
+
+**CI.** Actions > Campaign matrix > Run workflow (manual only): `gh workflow run campaign-matrix.yml --ref BRANCH -f acts=0,1,2,3,4,5,6
+-f bots=15 -f minutes=240` (at most 270: the 360 minute job limit keeps about 90 minutes for the set-up, the report and the
+upload; an act listed twice is refused). One job per act (`LT_STORY_ACT` = `LT_STORY_END` = the act, 15 Mystic bots, campaign world, 360 minutes a
+job); the job `report` merges the act artifacts with `tools/ci/live_testers_report.py merge`: `campaign-matrix-report.md` / `.json`
+(every planned act a row, a job that left no artifact "no report"; completion by act and by bot, deaths, stuck) and `server-errors.txt` (each error group once, its count over all jobs, the jobs that saw
+it). The artifact `campaign-matrix`, one `act-N` a job.
+
+**Long local walk.** On WSL, a Linux box or a self-hosted runner with what `tools/ci/unity_live_check.sh` needs (MariaDB, luajit, lua5.3,
+python3-numpy, `gh` or `UL_ENGINE_TAR`) and a checkout of the branch `windows-assets`:
+`E2E_BOTS=1 E2E_START=0 E2E_END=6 E2E_MINUTES=1440 bash tools/ci/story_e2e.sh ASSETS_DIR WORK_DIR OUT_DIR` (`E2E_MINUTES` at most 1440, the limit of
+`testers.py --minutes`). A progress line a bot
+every `PROGRESS_EVERY` seconds (default 300) goes to `OUT_DIR/progress.log` (`live_testers_report.py progress --state DIR`); the report
+of the live tester run (rows, deaths, stuck, `server-errors.txt`) lands in `OUT_DIR` at the end. Tests: `tester_worldwalk_test.py`,
+`testers_test.py`, `tools/ci/live_testers_test.py`.
+
 ### Whole-world walk of the campaign map (O985)
 
 For a continuous navigation check, select campaign, worldwalk, one bot and

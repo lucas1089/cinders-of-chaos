@@ -725,6 +725,11 @@ setup_tester_run() {
   # A world walk must start at the first temple, never at a level-selected hunt.
   local -a placement=()
   if [ "${LT_MODE:-}" = worldwalk ]; then placement+=(--worldwalk); fi
+  # the story by act (campaign-matrix.yml): each bot at act N's town, its band floor and the gold of the acts before
+  if [ -n "${LT_STORY_ACT:-}" ]; then
+    [[ "$LT_STORY_ACT" =~ ^[0-6]$ ]] || die "LT_STORY_ACT: an act from 0 (the prologue) to 6"
+    placement+=(--story-act "$LT_STORY_ACT")
+  fi
   python3 -I "$REPO/server/tools/testers.py" setup "${placement[@]}" --count "$n" --levels "$levels" --classes "$classes" --server-dir "$SERVER" --state "$state" --town 1 | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || die "testers.py setup failed"
   python3 -I - "$state/state.json" <<'PY' | dbq chaos
