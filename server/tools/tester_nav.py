@@ -23,7 +23,7 @@ map. This module gives the bot that knowledge, from the same files the server re
   gate()      the offline regression gate: a list of (start, goal, expect) cases planned on the map; tester_nav_test.py runs it on
               a synthetic map in CI, `gate MAP --items DIR --cases CSV` on the installed map.
 
-usage: python3 -I server/tools/tester_nav.py build MAP.otbm --items DIR [--cache FILE]
+usage: python3 -I server/tools/tester_nav.py build MAP.otbm --items DIR [--cache FILE] [--mem-mb N]
        python3 -I server/tools/tester_nav.py plan MAP.otbm --items DIR X,Y,Z X,Y,Z
        python3 -I server/tools/tester_nav.py gate MAP.otbm --items DIR --cases CASES.csv
        python3 -I server/tools/tester_nav.py routes ROUTES.csv [MAP.otbm --items DIR]
@@ -49,7 +49,7 @@ DOOR_RADIUS = 15
 VALVES = {'waypoint': 30.0, 'route': 300.0, 'travel': 900.0}
 ROUTE_KINDS = ('walk', 'hunt', 'portal', 'door', 'npc', 'use', 'wait')
 OTB_USEABLE, OTB_MOVEABLE = 1 << 4, 1 << 6
-CACHE_VERSION = 1
+CACHE_VERSION = 2       # 2: a floor is a list of blocks (split_blocks)
 
 
 def octile(a, b):
@@ -126,9 +126,58 @@ class Floor:
         return y * self.w + x if 0 <= x < self.w and 0 <= y < self.h else -1
 
 
+BLOCK_GAP = 16          # tiles of nothing that cut a floor in two blocks (2 or more: 8-way neighbours never reach across)
+GRID = 64               # the cell of the block index
+
+
+def _cuts(ps, axis, gap):
+    """ps cut where the sorted coordinate `axis` jumps by more than gap"""
+    ps = sorted(ps, key=lambda p: p[axis])
+    out, cur = [], [ps[0]]
+    for a, b in zip(ps, ps[1:]):
+        if b[axis] - a[axis] > gap:
+            out.append(cur)
+            cur = []
+        cur.append(b)
+    out.append(cur)
+    return out
+
+
+def split_blocks(ps, gap=BLOCK_GAP):
+    """the points of one floor in groups whose boxes hold no empty band wider than gap, cut along x and y until none is left. One dense
+    box over the base world's floors (the content areas at x 14340-18972, the world at 31500-33800) took 9.3 GB (live run 50864702823)"""
+    todo, out = ([list(ps)] if ps else []), []
+    while todo:
+        g = todo.pop()
+        parts = _cuts(g, 0, gap)
+        if len(parts) == 1:
+            parts = _cuts(g, 1, gap)
+        if len(parts) == 1:
+            out.append(g)
+        else:
+            todo.extend(parts)
+    return out
+
+
 class NavMap:
     def __init__(self):
-        self.floors, self.portals, self.by_comp, self.comps = {}, [], {}, 0
+        self.floors, self.portals, self.by_comp, self.comps, self.grid = {}, [], {}, 0, {}
+
+    def _index(self):
+        """(z, x // GRID, y // GRID) -> the blocks over that cell"""
+        self.grid = {}
+        for z, fs in self.floors.items():
+            for f in fs:
+                for gx in range(f.x0 // GRID, (f.x0 + f.w - 1) // GRID + 1):
+                    for gy in range(f.y0 // GRID, (f.y0 + f.h - 1) // GRID + 1):
+                        self.grid.setdefault((z, gx, gy), []).append(f)
+
+    def block(self, p):
+        """the block of floor p[2] whose box holds p, else None"""
+        for f in self.grid.get((p[2], p[0] // GRID, p[1] // GRID), ()):
+            if f.idx(p[0], p[1]) >= 0:
+                return f
+        return None
 
     # -------------------------------------------------- build
     @classmethod
@@ -155,21 +204,23 @@ class NavMap:
         by_z = {}
         for p in stand | doors:
             by_z.setdefault(p[2], []).append(p)
-        for z, ps in by_z.items():
-            xs, ys = [p[0] for p in ps], [p[1] for p in ps]
-            f = Floor(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
-            f.door = {(p[0], p[1]) for p in ps if p in doors}
-            for p in ps:
-                f.lab[f.idx(p[0], p[1])] = -1
-            nav.floors[z] = f
+        for z, zps in by_z.items():
+            nav.floors[z] = []
+            for ps in split_blocks(zps):
+                xs, ys = [p[0] for p in ps], [p[1] for p in ps]
+                f = Floor(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
+                f.door = {(p[0], p[1]) for p in ps if p in doors}
+                for p in ps:
+                    f.lab[f.idx(p[0], p[1])] = -1
+                nav.floors[z].append(f)
+        nav._index()
         nav._label()
         nav._portals(kinds, world, fc_tiles, teleports)
         return nav
 
     def _label(self):
         n = 0
-        for z in sorted(self.floors):
-            f = self.floors[z]
+        for f in (f for z in sorted(self.floors) for f in self.floors[z]):
             lab, w, h = f.lab, f.w, f.h
             for start in range(len(lab)):
                 if lab[start] != -1:
@@ -223,7 +274,7 @@ class NavMap:
 
     # -------------------------------------------------- read
     def comp(self, p):
-        f = self.floors.get(p[2])
+        f = self.block(p)
         if f is None:
             return 0
         i = f.idx(p[0], p[1])
@@ -233,7 +284,7 @@ class NavMap:
         return self.comp(p) > 0
 
     def is_door(self, p):
-        f = self.floors.get(p[2])
+        f = self.block(p)
         return bool(f) and (p[0], p[1]) in f.door
 
     def step_cost(self, a, b, seed=None):
@@ -259,13 +310,14 @@ class NavMap:
     # -------------------------------------------------- cache
     def save(self, path, key):
         meta = {'v': CACHE_VERSION, 'key': key, 'comps': self.comps, 'portals': [p.row() for p in self.portals],
-                'floors': {str(z): [f.x0, f.y0, f.w, f.h, sorted(f.door)] for z, f in self.floors.items()}}
-        tmp = path + '.tmp'
+                'floors': {str(z): [[f.x0, f.y0, f.w, f.h, sorted(f.door)] for f in fs] for z, fs in self.floors.items()}}
+        tmp = '%s.%d.tmp' % (path, os.getpid())   # a child build and a run never share the half-written file
         with gzip.open(tmp, 'wb') as out:
             head = json.dumps(meta).encode()
             out.write(b'%d\n' % len(head) + head)
             for z in sorted(self.floors):
-                out.write(self.floors[z].lab.tobytes())
+                for fl in self.floors[z]:
+                    out.write(fl.lab.tobytes())
         os.replace(tmp, path)
 
     @classmethod
@@ -279,14 +331,16 @@ class NavMap:
                     return None
                 nav = cls()
                 for z in sorted(meta['floors'], key=int):
-                    x0, y0, w, h, door = meta['floors'][z]
-                    fl = Floor(x0, y0, w, h)
-                    fl.lab = array.array('i')
-                    fl.lab.frombytes(f.read(4 * w * h))
-                    fl.door = {tuple(d) for d in door}
-                    nav.floors[int(z)] = fl
+                    nav.floors[int(z)] = []
+                    for x0, y0, w, h, door in meta['floors'][z]:
+                        fl = Floor(x0, y0, w, h)
+                        fl.lab = array.array('i')
+                        fl.lab.frombytes(f.read(4 * w * h))
+                        fl.door = {tuple(d) for d in door}
+                        nav.floors[int(z)].append(fl)
         except (OSError, ValueError, KeyError, EOFError):
             return None
+        nav._index()
         nav.comps = meta['comps']
         nav.portals = [Portal(*r) for r in meta['portals']]
         for pt in nav.portals:
@@ -328,6 +382,70 @@ def from_otbm(map_path, items_dir, cache=None):
         nav.save(cache, key)
     except OSError:
         pass
+    return nav
+
+
+# The base world (18.2 M tiles) needs about 8 GB of Python objects to build. On a 16 GB CI runner beside tfs that was the kernel's
+# OOM kill of the whole run (live run 50864702823: testers.py and tfs killed after 3 min, the job's report lost). So the run builds the map
+# in a child process whose data is held under a share of the free memory: past it the child ends in a MemoryError and the bots walk as before.
+NAV_MEM_SHARE = 0.5     # share of MemAvailable the child build may take
+NAV_MEM_MIN_MB = 512
+
+
+def mem_available_mb(path='/proc/meminfo'):
+    """MemAvailable in MB, None when the system has no /proc/meminfo"""
+    try:
+        with open(path) as f:
+            for line in f:
+                if line.startswith('MemAvailable:'):
+                    return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def nav_cap_mb(avail_mb):
+    """the address space cap of the child build, None when the free memory is not known"""
+    return max(NAV_MEM_MIN_MB, int(avail_mb * NAV_MEM_SHARE)) if avail_mb else None
+
+
+def set_mem_cap(mb):
+    """the process's data (heap and private maps, RLIMIT_DATA: not the address space numpy and the libraries reserve) capped at mb MB, never
+    above a hard limit already set: an allocation past it is a MemoryError, not the kernel's OOM kill. On Linux the process also gets a
+    SIGTERM when its parent ends, so an early end of testers.py leaves no child building on"""
+    import resource
+    b = int(mb) << 20
+    hard = resource.getrlimit(resource.RLIMIT_DATA)[1]
+    if hard != resource.RLIM_INFINITY:
+        b = min(b, hard)
+    resource.setrlimit(resource.RLIMIT_DATA, (b, hard))
+    try:
+        import ctypes, signal
+        ctypes.CDLL(None, use_errno=True).prctl(1, int(signal.SIGTERM))   # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+
+
+def build_capped(map_path, items_dir, cache):
+    """from_otbm in a child process capped at nav_cap_mb (tester_nav.py build --mem-mb), the result read from the cache it writes;
+    in this process when the free memory is not known (no /proc/meminfo). RuntimeError when the child built no map"""
+    import subprocess
+    key = map_key(map_path, os.path.join(items_dir, 'items.otb'), os.path.join(items_dir, 'items.xml'))
+    nav = NavMap.load(cache, key)
+    if nav is not None:
+        return nav
+    cap = nav_cap_mb(mem_available_mb())
+    if cap is None:
+        return from_otbm(map_path, items_dir, cache)
+    env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')   # no thread buffers inside the cap
+    p = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), 'build', map_path, '--items', items_dir, '--cache', cache,
+                        '--mem-mb', str(cap)], env=env, capture_output=True, text=True)
+    nav = NavMap.load(cache, key)
+    if nav is None:
+        lines = (p.stdout + p.stderr).strip().splitlines()
+        if p.returncode == 0:
+            raise RuntimeError('the map was built but its cache %s could not be written' % cache)
+        raise RuntimeError('the map build stopped under its %d MB cap (exit %d: %s)' % (cap, p.returncode, lines[-1][:80] if lines else ''))
     return nav
 
 
@@ -714,7 +832,7 @@ class NavHub:
             t0 = time.time()
             self.why = 'reading the map'
             try:
-                self.nav = from_otbm(path, items, cache)
+                self.nav = build_capped(path, items, cache)
                 self.why = 'ready'
                 log('bot map (O1053): %d regions, %d ways between floors (%.0f s)' % (self.nav.comps, len(self.nav.portals),
                                                                                  time.time() - t0))
@@ -777,6 +895,9 @@ def main(argv):
             return v
         return None
     items, cache, cases = opt('--items'), opt('--cache'), opt('--cases')
+    mem = opt('--mem-mb')
+    if mem:
+        set_mem_cap(mem)
     if cmd == 'routes':
         routes = load_routes(rest[0])
         nav = from_otbm(rest[1], items) if len(rest) > 1 and items else None
