@@ -1,0 +1,155 @@
+{
+ "grid": 3,
+ "cell": 128,
+ "canvas": [
+  32,
+  32
+ ],
+ "box": [
+  -48,
+  -96
+ ],
+ "dirs": [
+  "north",
+  "north",
+  "north",
+  "east",
+  "east",
+  "east",
+  "south",
+  "south",
+  "south"
+ ],
+ "feet": [
+  [
+   16.0,
+   29.0
+  ],
+  [
+   16.0,
+   29.0
+  ],
+  [
+   16.0,
+   29.0
+  ],
+  [
+   20.0,
+   28.0
+  ],
+  [
+   16.0,
+   27.0
+  ],
+  [
+   16.0,
+   29.0
+  ],
+  [
+   8.0,
+   26.0
+  ],
+  [
+   14.0,
+   27.0
+  ],
+  [
+   16.0,
+   28.0
+  ]
+ ],
+ "sources": [
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    0,
+    0,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  },
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    0,
+    32,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  },
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    0,
+    64,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  },
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    64,
+    64,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  },
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    0,
+    96,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  },
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    128,
+    96,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  },
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    0,
+    128,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  },
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    96,
+    192,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  },
+  {
+   "path": "client/tools/sprites/art_import/gear_sets/cinderwrought.png",
+   "crop": [
+    0,
+    192,
+    32,
+    32
+   ],
+   "sha256": "29a9bd3570695f6f6c34e6557c41901bfb68d5095233cef08def868c31c1f5e8"
+  }
+ ],
+ "sent": 1920,
+ "sent_sha256": "9f7d5306b222c830fdcfc532c2301672987cbf02c5747de2ac96188d2230bbda"
+}

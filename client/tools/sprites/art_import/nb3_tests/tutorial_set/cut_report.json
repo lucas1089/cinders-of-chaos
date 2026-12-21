@@ -1,0 +1,92 @@
+{
+ "amuleto": {
+  "art": [
+   23,
+   25
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 10,
+  "fringe": 0
+ },
+ "anel": {
+  "art": [
+   20,
+   22
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 13,
+  "fringe": 3
+ },
+ "armadura": {
+  "art": [
+   28,
+   27
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 12,
+  "fringe": 0
+ },
+ "botas": {
+  "art": [
+   25,
+   25
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 10,
+  "fringe": 0
+ },
+ "calca": {
+  "art": [
+   21,
+   25
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 9,
+  "fringe": 0
+ },
+ "elmo": {
+  "art": [
+   21,
+   26
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 9,
+  "fringe": 0
+ },
+ "escudo": {
+  "art": [
+   26,
+   26
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 11,
+  "fringe": 0
+ },
+ "espada": {
+  "art": [
+   25,
+   25
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 12,
+  "fringe": 0
+ },
+ "livro": {
+  "art": [
+   22,
+   26
+  ],
+  "block": 16.0,
+  "canvas": 32,
+  "colours": 15,
+  "fringe": 0
+ }
+}

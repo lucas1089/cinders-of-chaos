@@ -1,0 +1,40 @@
+{
+ "grid": 3,
+ "cell": 128,
+ "canvas": [
+  32,
+  32
+ ],
+ "box": [
+  -48,
+  -96
+ ],
+ "dirs": [
+  "north",
+  "north"
+ ],
+ "feet": [
+  [
+   17.0,
+   30.0
+  ],
+  [
+   17.0,
+   30.0
+  ]
+ ],
+ "sources": [
+  {
+   "path": "client/tools/sprites/art_import/chest_looks/ref/chest_quest_gilded.png",
+   "crop": null,
+   "sha256": "ce65d2685d629e5fe20a8551b09a730242668a0b390e47691c0cd72fe6260f30"
+  },
+  {
+   "path": "client/tools/sprites/art_import/chest_looks/ref/chest_event_runes.png",
+   "crop": null,
+   "sha256": "7f6dd96cce960c6cd687cc840198cfb7b7f2e23463eec6c766f16155defaed27"
+  }
+ ],
+ "sent": 1920,
+ "sent_sha256": "c1b763a6b091eebda317cdc95fefbf7ad6134cd5b5f2bb70a325b464a45b910b"
+}

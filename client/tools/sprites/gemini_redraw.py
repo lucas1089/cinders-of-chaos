@@ -94,10 +94,12 @@ KEY_ENV = 'GEMINI_API_KEY'
 # The list is the whole guard of `send`: a folder joins it only after a review of where every file in it came from, and a folder of
 # the list never takes an import of a pack, a donor client, the Drive or a library (those keep folders of their own). nb3_tests
 # (2026-12-20): test redraws, PixelLab characters from our words and Gemini answers over them, nothing else; struct_refs
-# (owner 2026-12-20 "É nossa"): our structural reference sheets, the pose, size and frames a redraw dresses
+# (owner 2026-12-20 "É nossa"): our structural reference sheets, the pose, size and frames a redraw dresses; gear_sets (owner
+# 2026-12-21 "Pegue um dos nossos sets básicos"): the seven equipment set atlases of pair 28, the owner's own art made for us
+# (gen_gear_sets_art.py, docs/CREDITS.md "Owner art"), the same pixels as the owner's sheets
 OWN_ART = tuple('client/tools/sprites/art_import/%s/' % d for d in (
     'class_redraw', 'oblique_monsters', 'pixellab_monsters', 'apex_monsters', 'campaign_bosses', 'fun_costumes', 'banana_monsters',
-    'chest_looks/ref', 'nb3_tests', 'struct_refs'))
+    'chest_looks/ref', 'nb3_tests', 'struct_refs', 'gear_sets'))
 LOG = os.path.join(HERE, 'art_import', 'gemini_requests.csv')
 LOG_HEADER = ['date', 'model', 'ref_sha256', 'prompt_sha256', 'sources', 'prompt']
 

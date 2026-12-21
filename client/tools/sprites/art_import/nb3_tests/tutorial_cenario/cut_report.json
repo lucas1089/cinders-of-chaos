@@ -1,0 +1,92 @@
+{
+ "altar": {
+  "art": [
+   34,
+   39
+  ],
+  "block": 6.85,
+  "canvas": 64,
+  "colours": 21,
+  "fringe": 28
+ },
+ "arvore": {
+  "art": [
+   42,
+   48
+  ],
+  "block": 6.85,
+  "canvas": 64,
+  "colours": 16,
+  "fringe": 79
+ },
+ "bau": {
+  "art": [
+   30,
+   28
+  ],
+  "block": 5.35,
+  "canvas": 32,
+  "colours": 15,
+  "fringe": 242
+ },
+ "braseiro": {
+  "art": [
+   28,
+   29
+  ],
+  "block": 6.85,
+  "canvas": 32,
+  "colours": 24,
+  "fringe": 0
+ },
+ "caixote": {
+  "art": [
+   32,
+   34
+  ],
+  "block": 6.8,
+  "canvas": 64,
+  "colours": 21,
+  "fringe": 92
+ },
+ "cristais": {
+  "art": [
+   31,
+   36
+  ],
+  "block": 6.8,
+  "canvas": 64,
+  "colours": 22,
+  "fringe": 43
+ },
+ "estatua": {
+  "art": [
+   26,
+   46
+  ],
+  "block": 6.95,
+  "canvas": 64,
+  "colours": 16,
+  "fringe": 2
+ },
+ "obelisco": {
+  "art": [
+   27,
+   42
+  ],
+  "block": 6.85,
+  "canvas": 64,
+  "colours": 23,
+  "fringe": 16
+ },
+ "portal": {
+  "art": [
+   44,
+   44
+  ],
+  "block": 6.8,
+  "canvas": 64,
+  "colours": 23,
+  "fringe": 11
+ }
+}
