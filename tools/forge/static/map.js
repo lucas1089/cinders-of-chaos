@@ -275,6 +275,27 @@
     const ov = st.overview || {};
     const srcs = ov.style_sources || [];
     const cats = ov.categories || ['hunts', 'cidades', 'casas', 'quests', 'cavernas', 'navios'];
+    const agg = ov.png_aggregate || {};
+    const metrics = agg.metrics || {};
+    const palTop = ov.palette_top || [];
+    const catOpts = cats.map((c) => `<option value="${B().esc(c)}">${B().esc(c)}</option>`).join('');
+
+    const palHtml = palTop.length
+      ? `<div class="chip-row" style="margin-top:4px">${palTop.map((p) => `<span class="badge mono" style="gap:5px"><span class="swatch-dot" style="background:${B().esc(p.hex)};width:10px;height:10px"></span>${B().esc(p.hex)} ${Math.round((p.share || 0) * 100)}%</span>`).join('')}</div>`
+      : '';
+    const aggHtml = (metrics.mean_luma || palTop.length)
+      ? `<div class="card-block" style="gap:6px">
+          <div class="card-title">Perfil aprendido (imagens e mapas importados)</div>
+          <div class="chip-row mono">
+            ${metrics.mean_luma ? `<span class="badge">Luma p50: ${metrics.mean_luma.p50}</span>` : ''}
+            ${metrics.floor_wall_contrast ? `<span class="badge">Contraste: ${metrics.floor_wall_contrast.p50}</span>` : ''}
+            ${metrics.open_share_est ? `<span class="badge">Área aberta: ${Math.round(metrics.open_share_est.p50 * 100)}%</span>` : ''}
+            ${metrics.light_points_per100 ? `<span class="badge">Luzes/100: ${metrics.light_points_per100.p50}</span>` : ''}
+          </div>
+          ${palHtml}
+        </div>`
+      : '';
+
     const rowsHtml = srcs.map((s) => `
       <tr>
         <td class="mono">${B().esc(s.name)}</td>
@@ -283,28 +304,36 @@
         <td class="mono num">${B().fmtNum(s.tiles)}</td>
         <td class="mono num">${B().fmtNum(s.crops_est)}</td>
         <td class="mono num">${B().fmtNum(s.pickupable_ignored)}</td>
-        <td><span class="badge ${s.badge === 'aprendido' ? 'badge-ok' : ''}">${B().esc(s.badge)}</span></td>
+        <td style="white-space:nowrap">
+          <span class="badge ${s.badge === 'aprendido' ? 'badge-ok' : ''}">${B().esc(s.badge)}</span>
+          ${s.deletable ? `<button type="button" class="btn-chip imp-del-btn" title="Remover importado" data-mdel-name="${B().esc(s.name)}">×</button>` : ''}
+        </td>
       </tr>
     `).join('');
 
     return `
-      <div class="card-block">
+      <div id="map-import-drop" class="card-block">
         <div class="card-title-row">
           <span class="card-title">Biblioteca mista de estilos (.otbm + .png/.webp)</span>
-          <span class="muted mono">${ov.configured_dirs || 0} pasta(s) em forge.json</span>
+          <span class="muted mono" style="white-space:nowrap">${ov.imported_count || 0} importado(s) · ${ov.configured_dirs || 0} pasta(s)</span>
         </div>
         <p class="muted" style="font-size:12px;margin:0">
-          Pastas externas ficam em <code>tools/forge/forge.json</code> (<code>map_style_dirs</code>) por segurança, sempre somente leitura.
-          Cortes <code>.otbm</code> são fonte principal e filtram itens pegáveis; capturas <code>.png/.webp</code> entram com menor prioridade.
+          Importe arquivos <code>.otbm</code>, <code>.png</code> ou <code>.webp</code> direto aqui (salvos localmente em <code>tools/forge/data/imports/maps</code>, fora do git), ou adicione pastas somente leitura em <code>map_style_dirs</code>.
+          Cortes <code>.otbm</code> filtram itens pegáveis; imagens entram com menor prioridade.
         </p>
         <div class="map-learn-bar">
+          <input id="map-import-input" type="file" multiple class="hidden" accept=".otbm,.png,.webp">
+          <select id="map-import-cat" class="select" style="width:auto">${catOpts}</select>
+          <button id="btn-map-import" class="btn btn-primary" type="button">Importar mapa/imagem</button>
           <label class="field-inline"><span>.png sqm</span><input id="map-learn-sqm" class="input mono" type="number" min="8" max="128" value="32" style="width:68px"><span>px</span></label>
-          <label class="field-inline"><input id="map-learn-main" type="checkbox"><span>usar mapa principal também</span></label>
+          <label class="field-inline"><input id="map-learn-main" type="checkbox"><span>usar mapa principal</span></label>
           <button id="btn-map-rescan" class="btn btn-secondary" type="button">Reescanear</button>
-          <button id="btn-map-learn" class="btn btn-primary" type="button">Aprender</button>
+          <button id="btn-map-learn" class="btn btn-secondary" type="button">Aprender</button>
         </div>
+        <div class="import-dropzone">Arraste <code>.otbm</code>, <code>.png</code> ou <code>.webp</code> para este cartão para importar e aprender automaticamente.</div>
         <div class="chip-row">${cats.map((c) => `<span class="badge">${B().esc(c)}</span>`).join('')}</div>
       </div>
+      ${aggHtml}
       <div class="card-block">
         ${renderFieldEditor('style')}
       </div>
@@ -401,8 +430,27 @@
       bindFieldEditors(body);
       const btnRescan = $('btn-map-rescan');
       const btnLearn = $('btn-map-learn');
+      const btnImp = $('btn-map-import');
+      const inpImp = $('map-import-input');
+      const dropCard = $('map-import-drop');
       if (btnRescan) btnRescan.addEventListener('click', () => runLearnJob());
       if (btnLearn) btnLearn.addEventListener('click', () => runLearnJob());
+      if (btnImp && inpImp) {
+        btnImp.addEventListener('click', () => { inpImp.value = ''; inpImp.click(); });
+        inpImp.addEventListener('change', () => uploadMapFiles(inpImp.files));
+      }
+      if (dropCard) {
+        dropCard.addEventListener('dragover', (e) => { e.preventDefault(); dropCard.classList.add('drop-active'); });
+        dropCard.addEventListener('dragleave', () => dropCard.classList.remove('drop-active'));
+        dropCard.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropCard.classList.remove('drop-active');
+          if (e.dataTransfer && e.dataTransfer.files) uploadMapFiles(e.dataTransfer.files);
+        });
+      }
+      body.querySelectorAll('[data-mdel-name]').forEach((b) => {
+        b.addEventListener('click', () => deleteImportedMap(b.dataset.mdelName));
+      });
       return;
     }
     if (st.subtab === 'biomes') {
@@ -679,6 +727,41 @@
     if (!ok) { B().toast(data.error || 'Erro ao aprender estilos.', true); return; }
     B().toast('Escaneando biblioteca de estilos...');
     pollJob(data.id, 'learn');
+  }
+
+  async function uploadMapFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const cat = ($('map-import-cat') && $('map-import-cat').value) || 'hunts';
+    let okCount = 0;
+    const errs = [];
+    for (const file of files) {
+      try {
+        const url = `/api/study/import?bucket=maps&category=${encodeURIComponent(cat)}&filename=${encodeURIComponent(file.name)}`;
+        const resp = await fetch(url, { method: 'POST', body: file });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) errs.push(`${file.name}: ${data.error || resp.statusText}`);
+        else okCount += 1;
+      } catch (e) {
+        errs.push(`${file.name}: ${e.message}`);
+      }
+    }
+    if (okCount) {
+      B().toast(`${okCount} mapa/imagem importado(s). Aprendendo...`);
+      await runLearnJob();
+    }
+    if (errs.length) B().toast(errs[0], true);
+  }
+
+  async function deleteImportedMap(name) {
+    const { ok, data } = await B().api('/api/study/import/delete', {
+      method: 'POST',
+      body: { bucket: 'maps', name },
+      allowError: true,
+    });
+    if (!ok || !data.ok) { B().toast(data.error || 'Erro ao remover mapa.', true); return; }
+    B().toast(`Removido: ${name}`);
+    await loadAll(st.selectedId);
   }
 
   async function openDiffAndSave() {

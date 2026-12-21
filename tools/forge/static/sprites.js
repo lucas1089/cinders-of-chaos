@@ -616,6 +616,38 @@
   function bind() {
     $('btn-spr-sv-studio').addEventListener('click', () => switchSubview('studio'));
     $('btn-spr-sv-pair').addEventListener('click', () => switchSubview('pair'));
+    const btnSprImp = $('btn-spr-import');
+    const inpSprImp = $('spr-import-input');
+    if (btnSprImp && inpSprImp) {
+      btnSprImp.addEventListener('click', () => { inpSprImp.value = ''; inpSprImp.click(); });
+      inpSprImp.addEventListener('change', async () => {
+        const files = Array.from(inpSprImp.files || []);
+        if (!files.length) return;
+        let okCount = 0;
+        const errs = [];
+        for (const file of files) {
+          try {
+            const url = `/api/study/import?bucket=sprites&filename=${encodeURIComponent(file.name)}`;
+            const resp = await fetch(url, { method: 'POST', body: file });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) errs.push(`${file.name}: ${data.error || resp.statusText}`);
+            else okCount += 1;
+          } catch (e) {
+            errs.push(`${file.name}: ${e.message}`);
+          }
+        }
+        if (errs.length) B().toast(errs[0], true);
+        if (okCount) {
+          B().toast(`${okCount} referência(s) importada(s). Abrindo Estudar > Sprites...`);
+          B().switchTab('study');
+          if (window.ForgeStudy && window.ForgeStudy.activate) {
+            await window.ForgeStudy.activate('sprites');
+            const runBtn = $('btn-study-run');
+            if (runBtn) runBtn.click();
+          }
+        }
+      });
+    }
     $('btn-spr-jump-study').addEventListener('click', () => {
       B().switchTab('study');
       if (window.ForgeStudy && window.ForgeStudy.loadDomain) window.ForgeStudy.loadDomain('sprites', false);

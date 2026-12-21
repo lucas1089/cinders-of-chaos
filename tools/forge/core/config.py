@@ -15,6 +15,26 @@ FORGE_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_PATH = FORGE_DIR / "forge.json"
 VALID_LANGS = ("pt-BR", "en")
 VALID_MAP_STYLE_CATEGORIES = ("hunts", "cidades", "casas", "quests", "cavernas", "navios")
+VALID_IMPORT_BUCKETS = ("maps", "sprites", "art_ui", "audio")
+IMPORT_ALLOWED_EXTS: Dict[str, tuple[str, ...]] = {
+    "maps": (".otbm", ".png", ".webp"),
+    "sprites": (".png", ".webp", ".obd", ".dat", ".spr", ".otb"),
+    "art_ui": (".png", ".webp", ".otui"),
+    "audio": (".ogg", ".wav", ".mp3"),
+}
+IMPORT_MAX_BYTES: Dict[str, int] = {
+    ".otbm": 64 * 1024 * 1024,
+    ".dat": 64 * 1024 * 1024,
+    ".spr": 64 * 1024 * 1024,
+    ".otb": 32 * 1024 * 1024,
+    ".obd": 16 * 1024 * 1024,
+    ".png": 16 * 1024 * 1024,
+    ".webp": 16 * 1024 * 1024,
+    ".otui": 4 * 1024 * 1024,
+    ".ogg": 24 * 1024 * 1024,
+    ".wav": 32 * 1024 * 1024,
+    ".mp3": 24 * 1024 * 1024,
+}
 
 
 def default_repo_dir() -> Path:
@@ -83,6 +103,9 @@ class ForgeConfig:
 
     def data_dir(self) -> Path:
         return (FORGE_DIR / "data").resolve()
+
+    def imports_dir(self) -> Path:
+        return (FORGE_DIR / "data" / "imports").resolve()
 
     def to_public_dict(self) -> Dict[str, Any]:
         base = self.resolved_base_dir()

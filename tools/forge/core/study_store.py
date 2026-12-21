@@ -13,13 +13,22 @@ from __future__ import annotations
 import difflib
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from . import art_study, audio_study, balance_study, fx_study, text_study
-from .config import ForgeConfig, ensure_under
+from . import art_study, audio_study, balance_study, fx_study, map_png_learn, text_study
+from .config import (
+    ForgeConfig,
+    IMPORT_ALLOWED_EXTS,
+    IMPORT_MAX_BYTES,
+    VALID_IMPORT_BUCKETS,
+    VALID_MAP_STYLE_CATEGORIES,
+    ensure_under,
+)
 
+SAFE_NAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
 DOMAIN_ORDER = ("sprites", "maps", "art_ui", "fx", "audio", "balance", "texts")
 DOMAIN_META: Dict[str, Dict[str, str]] = {
     "sprites": {"pt": "Sprites", "en": "Sprites", "file": "sprite_profile.json"},
@@ -237,6 +246,256 @@ class StudyStore:
                 continue
         return out
 
+    def _imports_manifest_path(self) -> Path:
+        return ensure_under(self.cfg.imports_dir() / "manifest.json", self.cfg.imports_dir())
+
+    def _read_imports_manifest(self) -> Dict[str, Any]:
+        mp = self._imports_manifest_path()
+        if not mp.is_file():
+            return {}
+        try:
+            data = json.loads(mp.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def _write_imports_manifest(self, data: Dict[str, Any]) -> None:
+        _atomic_write_text(self._imports_manifest_path(), json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+    @staticmethod
+    def _sanitize_import_filename(filename: str, bucket: str) -> Tuple[str, str]:
+        if bucket not in VALID_IMPORT_BUCKETS:
+            raise ValueError(f"Bucket de importação inválido: {bucket!r}")
+        base = os.path.basename(str(filename or "").replace("\\", "/")).strip()
+        if not base or base in (".", ".."):
+            raise ValueError("Nome de arquivo inválido.")
+        stem, ext = os.path.splitext(base)
+        ext_l = ext.lower()
+        allowed = IMPORT_ALLOWED_EXTS[bucket]
+        if ext_l not in allowed:
+            raise ValueError(f"Extensão {ext_l or '(sem ext.)'} não permitida em '{bucket}'. Aceitos: {', '.join(allowed)}")
+        clean_stem = SAFE_NAME_RE.sub("_", stem).strip("._-")[:80] or "ref"
+        return f"{clean_stem}{ext_l}", ext_l
+
+    @staticmethod
+    def _validate_import_bytes(ext_l: str, raw: bytes) -> None:
+        if not raw:
+            raise ValueError("Arquivo vazio.")
+        cap = IMPORT_MAX_BYTES.get(ext_l, 16 * 1024 * 1024)
+        if len(raw) > cap:
+            raise ValueError(f"Arquivo excede o limite de {cap // (1024 * 1024)} MB.")
+        if ext_l == ".png" and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Arquivo .png inválido (assinatura incorreta).")
+        if ext_l == ".webp" and not (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
+            raise ValueError("Arquivo .webp inválido (assinatura incorreta).")
+        if ext_l == ".ogg" and not raw.startswith(b"OggS"):
+            raise ValueError("Arquivo .ogg inválido (assinatura incorreta).")
+        if ext_l == ".wav" and not (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WAVE"):
+            raise ValueError("Arquivo .wav inválido (assinatura incorreta).")
+        if ext_l == ".mp3" and not (raw.startswith(b"ID3") or (len(raw) >= 2 and raw[0] == 0xFF and (raw[1] & 0xE0) == 0xE0)):
+            raise ValueError("Arquivo .mp3 inválido (assinatura incorreta).")
+        if ext_l in (".otbm", ".otb", ".dat", ".spr", ".obd") and len(raw) < 4:
+            raise ValueError(f"Arquivo {ext_l} truncado.")
+        if ext_l == ".otui":
+            try:
+                raw.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ValueError("Arquivo .otui deve ser texto UTF-8.") from exc
+
+    def _bucket_dir(self, bucket: str) -> Path:
+        if bucket not in VALID_IMPORT_BUCKETS:
+            raise ValueError(f"Bucket de importação inválido: {bucket!r}")
+        return ensure_under(self.cfg.imports_dir() / bucket, self.cfg.imports_dir())
+
+    def import_file(self, bucket: str, filename: str, raw: bytes, category: str = "") -> Dict[str, Any]:
+        safe_name, ext_l = self._sanitize_import_filename(filename, bucket)
+        self._validate_import_bytes(ext_l, raw)
+        bdir = self._bucket_dir(bucket)
+        bdir.mkdir(parents=True, exist_ok=True)
+        dest = ensure_under(bdir / safe_name, bdir)
+        tmp = dest.with_suffix(dest.suffix + ".forge_tmp")
+        tmp.write_bytes(raw)
+        os.replace(tmp, dest)
+
+        cat = str(category or "").strip().lower()
+        if bucket == "maps":
+            if cat not in VALID_MAP_STYLE_CATEGORIES:
+                cat = "hunts"
+        else:
+            cat = cat or "importado"
+
+        manifest = self._read_imports_manifest()
+        manifest[f"{bucket}/{safe_name}"] = {
+            "bucket": bucket,
+            "name": safe_name,
+            "category": cat,
+            "size": len(raw),
+            "source_kind": ext_l.lstrip("."),
+            "added_at": int(time.time()),
+        }
+        self._write_imports_manifest(manifest)
+        self._cache.pop(bucket, None)
+        if bucket == "maps" and self.maps is not None:
+            self.maps._refresh_style_sources(self.maps._load_cache())
+        return {
+            "ok": True,
+            "bucket": bucket,
+            "name": safe_name,
+            "category": cat,
+            "size": len(raw),
+            "source_kind": ext_l.lstrip("."),
+        }
+
+    def list_imports(self, bucket: Optional[str] = None) -> List[Dict[str, Any]]:
+        buckets = (bucket,) if bucket else VALID_IMPORT_BUCKETS
+        manifest = self._read_imports_manifest()
+        rows: List[Dict[str, Any]] = []
+        for b in buckets:
+            bdir = self._bucket_dir(b)
+            if not bdir.is_dir():
+                continue
+            allowed = set(IMPORT_ALLOWED_EXTS[b])
+            for fp in sorted(bdir.iterdir()):
+                if not fp.is_file() or fp.suffix.lower() not in allowed:
+                    continue
+                meta = manifest.get(f"{b}/{fp.name}")
+                cat = str((meta or {}).get("category") or ("hunts" if b == "maps" else "importado")) if isinstance(meta, dict) else ("hunts" if b == "maps" else "importado")
+                rows.append({
+                    "bucket": b,
+                    "name": fp.name,
+                    "category": cat,
+                    "size": fp.stat().st_size,
+                    "source_kind": fp.suffix.lower().lstrip("."),
+                    "deletable": True,
+                })
+        return rows
+
+    def delete_import(self, bucket: str, name: str) -> Dict[str, Any]:
+        safe_name, _ext = self._sanitize_import_filename(name, bucket)
+        bdir = self._bucket_dir(bucket)
+        target = ensure_under(bdir / safe_name, bdir)
+        if not target.is_file():
+            raise ValueError(f"Arquivo importado não encontrado: {safe_name}")
+        target.unlink()
+        manifest = self._read_imports_manifest()
+        manifest.pop(f"{bucket}/{safe_name}", None)
+        self._write_imports_manifest(manifest)
+        self._cache.pop(bucket, None)
+        if bucket == "maps" and self.maps is not None:
+            cache = self.maps._load_cache()
+            files_cache = cache.get("files")
+            if isinstance(files_cache, dict):
+                files_cache.pop(str(target), None)
+                self.maps._save_cache(cache)
+            self.maps._refresh_style_sources(cache)
+        return {"ok": True, "bucket": bucket, "name": safe_name}
+
+    def _scan_import_bucket(self, bucket: str) -> Tuple[List[Dict[str, Any]], List[Path]]:
+        rows: List[Dict[str, Any]] = []
+        paths: List[Path] = []
+        bdir = self._bucket_dir(bucket)
+        if not bdir.is_dir():
+            return rows, paths
+        manifest = self._read_imports_manifest()
+        allowed = set(IMPORT_ALLOWED_EXTS[bucket])
+        for fp in sorted(bdir.iterdir()):
+            if not fp.is_file() or fp.suffix.lower() not in allowed:
+                continue
+            meta = manifest.get(f"{bucket}/{fp.name}")
+            cat = str((meta or {}).get("category") or "importado") if isinstance(meta, dict) else "importado"
+            paths.append(fp.resolve())
+            rows.append({
+                "key": f"imp:{bucket}:{fp.name}",
+                "name": fp.name,
+                "category": cat,
+                "source_kind": fp.suffix.lower().lstrip("."),
+                "priority": "lower",
+                "tiles": 0,
+                "crops_est": 0,
+                "pickupable_ignored": 0,
+                "badge": "importado",
+                "deletable": True,
+                "bucket": bucket,
+            })
+        return rows, paths
+
+    @staticmethod
+    def _measure_sprite_image(fp: Path) -> Optional[Dict[str, Any]]:
+        """Measure palette size, luminance p95, rim darkness, hard alpha and #FF00FF leakage on a sprite reference."""
+        rgba_rows: List[Tuple[int, int, int, int]] = []
+        w = h = 0
+        try:
+            from PIL import Image  # type: ignore
+            with Image.open(fp) as im:
+                rgba = im.convert("RGBA")
+                w, h = rgba.size
+                if max(w, h) > 512:
+                    ratio = 512.0 / float(max(w, h))
+                    rgba = rgba.resize((max(1, int(w * ratio)), max(1, int(h * ratio))), Image.NEAREST)
+                    w, h = rgba.size
+                raw = rgba.tobytes()
+                rgba_rows = [(raw[i], raw[i + 1], raw[i + 2], raw[i + 3]) for i in range(0, len(raw), 4)]
+        except Exception:
+            if fp.suffix.lower() != ".png":
+                return None
+            try:
+                w, h, px = map_png_learn._decode_png_stdlib(fp.read_bytes())
+                rgba_rows = [(r, g, b, 255) for r, g, b in px]
+            except Exception:
+                return None
+        if w <= 0 or h <= 0 or not rgba_rows:
+            return None
+        opaque_colors: Set[Tuple[int, int, int]] = set()
+        opaque_lumas: List[float] = []
+        hard_alpha = 0
+        magenta_px = 0
+        for r, g, b, a in rgba_rows:
+            if a == 0 or a == 255:
+                hard_alpha += 1
+            if a < 128:
+                continue
+            if r >= 248 and g <= 12 and b >= 248:
+                magenta_px += 1
+            opaque_colors.add((r, g, b))
+            opaque_lumas.append(0.2126 * r + 0.7152 * g + 0.0722 * b)
+        if not opaque_lumas:
+            return {
+                "width": w, "height": h, "palette_colors": 0, "luma_p95": 0.0,
+                "rim_dark": 0.0, "hard_alpha_pct": round(100.0 * hard_alpha / len(rgba_rows), 1),
+                "magenta_px": magenta_px,
+            }
+        opaque_lumas.sort()
+        luma_p95 = map_png_learn._percentile(opaque_lumas, 95)
+        # Rim darkness: opaque pixels bordering a transparent pixel or image edge with low luminance.
+        rim_total = 0
+        rim_dark = 0
+        for y in range(h):
+            row_off = y * w
+            for x in range(w):
+                r, g, b, a = rgba_rows[row_off + x]
+                if a < 128:
+                    continue
+                is_edge = (
+                    x == 0 or y == 0 or x == w - 1 or y == h - 1
+                    or rgba_rows[row_off + x - 1][3] < 128
+                    or rgba_rows[row_off + x + 1][3] < 128
+                    or rgba_rows[row_off - w + x][3] < 128
+                    or rgba_rows[row_off + w + x][3] < 128
+                )
+                if is_edge:
+                    rim_total += 1
+                    if (0.2126 * r + 0.7152 * g + 0.0722 * b) < 95.0:
+                        rim_dark += 1
+        return {
+            "width": w,
+            "height": h,
+            "palette_colors": len(opaque_colors),
+            "luma_p95": luma_p95,
+            "rim_dark": round(rim_dark / max(1, rim_total), 2),
+            "hard_alpha_pct": round(100.0 * hard_alpha / len(rgba_rows), 1),
+            "magenta_px": magenta_px,
+        }
+
     def _study_maps(self) -> Dict[str, Any]:
         sources: List[Dict[str, Any]] = []
         anomalies: List[Dict[str, Any]] = []
@@ -395,8 +654,60 @@ class StudyStore:
                     "badge": "aprendido",
                 })
 
+        imp_spr_rows, imp_spr_paths = self._scan_import_bucket("sprites")
         extra_spr, _extra_spr_total = self._scan_study_dirs((".png", ".webp", ".obd", ".dat", ".spr", ".otb"), "pasta estudo")
+        study_spr_paths = self._collect_study_paths((".png", ".webp"), max_files=24)
+
+        pal_vals: List[float] = []
+        luma_p95_vals: List[float] = []
+        rim_vals: List[float] = []
+        measured_count = 0
+        metrics_by_name: Dict[str, Dict[str, Any]] = {}
+        for fp in (imp_spr_paths + study_spr_paths):
+            if fp.suffix.lower() not in (".png", ".webp"):
+                continue
+            m = self._measure_sprite_image(fp)
+            if not m:
+                continue
+            measured_count += 1
+            metrics_by_name[fp.name] = m
+            if m["palette_colors"] > 0:
+                pal_vals.append(float(m["palette_colors"]))
+                luma_p95_vals.append(float(m["luma_p95"]))
+                rim_vals.append(float(m["rim_dark"]))
+            issues: List[str] = []
+            if m["palette_colors"] > 48:
+                issues.append(f"{m['palette_colors']} cores (>48)")
+            if m["hard_alpha_pct"] < 99.5:
+                issues.append(f"alfa duro {m['hard_alpha_pct']}% (<99.5%)")
+            if m["magenta_px"] > 0:
+                issues.append(f"{m['magenta_px']} px #FF00FF")
+            if m["palette_colors"] > 0 and m["luma_p95"] < 140.0:
+                issues.append(f"luma p95 {m['luma_p95']} (<140)")
+            if m["palette_colors"] > 0 and m["rim_dark"] < 0.75:
+                issues.append(f"rim escuro {m['rim_dark']} (<0.75)")
+            if issues:
+                anomalies.append({
+                    "severity": "warn",
+                    "title": f"Sprite {fp.name} ({m['width']}×{m['height']})",
+                    "reason": "Fora da regra de qualidade: " + ", ".join(issues) + ".",
+                    "hint": "Ajuste paleta (<=48), contorno escuro (>=0.75) e remova #FF00FF/alfa suave.",
+                    "jump_tab": "study",
+                    "jump_id": "sprites",
+                })
+
+        for row in imp_spr_rows + extra_spr:
+            mm = metrics_by_name.get(row["name"])
+            if mm:
+                row["badge"] = "aprendido"
+                row["category"] = f"{row['category']} · {mm['palette_colors']}c · p95 {int(mm['luma_p95'])}"
+        sources.extend(imp_spr_rows)
         sources.extend(extra_spr)
+
+        if pal_vals:
+            bands.append({"key": "imp_palette", "label": "Paleta medida (importadas)", "unit": "cores", "house_p10": _pct(pal_vals, 10), "house_p50": _pct(pal_vals, 50), "house_p90": _pct(pal_vals, 90), "ref_p10": 16, "ref_p50": 28, "ref_p90": 48})
+            bands.append({"key": "imp_luma_p95", "label": "Brilho p95 (importadas)", "unit": "luma", "house_p10": _pct(luma_p95_vals, 10), "house_p50": _pct(luma_p95_vals, 50), "house_p90": _pct(luma_p95_vals, 90), "ref_p10": 140, "ref_p50": 175, "ref_p90": 230})
+            bands.append({"key": "imp_rim_dark", "label": "Contorno escuro (importadas)", "unit": "ratio", "house_p10": _pct(rim_vals, 10), "house_p50": _pct(rim_vals, 50), "house_p90": _pct(rim_vals, 90), "ref_p10": 0.75, "ref_p50": 0.88, "ref_p90": 1.0})
 
         anomalies.append({
             "severity": "info",
@@ -408,24 +719,29 @@ class StudyStore:
         })
         summary = [
             {"label": "Tipos craft_bar", "value": str(kinds_count)},
-            {"label": "Paleta máx", "value": "48 cores"},
+            {"label": "Sprites medidas", "value": str(measured_count)},
             {"label": "Inclinação", "value": "9–26 px"},
             {"label": "Eixo PCA", "value": "105–155°"},
         ]
         return {"summary": summary, "sources": sources, "bands": bands, "anomalies": anomalies}
 
     def _study_art_ui(self) -> Dict[str, Any]:
+        imp_ui_rows, imp_ui_paths = self._scan_import_bucket("art_ui")
         extra_ui, _extra_ui_total = self._scan_study_dirs((".png", ".webp", ".otui"), "pasta estudo")
-        img_paths = self._collect_study_paths((".png", ".webp"), max_files=24)
-        return art_study.analyze(self.repo, extra_sources=extra_ui, study_image_paths=img_paths)
+        img_paths = [p for p in imp_ui_paths if p.suffix.lower() in (".png", ".webp")] + self._collect_study_paths((".png", ".webp"), max_files=24)
+        for row in imp_ui_rows:
+            if row["source_kind"] in ("png", "webp"):
+                row["badge"] = "aprendido"
+        return art_study.analyze(self.repo, extra_sources=imp_ui_rows + extra_ui, study_image_paths=img_paths)
 
     def _study_fx(self) -> Dict[str, Any]:
         return fx_study.analyze(self.repo)
 
     def _study_audio(self) -> Dict[str, Any]:
+        imp_aud_rows, imp_aud_paths = self._scan_import_bucket("audio")
         extra_aud, _extra_aud_total = self._scan_study_dirs((".ogg", ".wav", ".mp3"), "pasta estudo")
-        audio_paths = self._collect_study_paths((".ogg", ".wav", ".mp3"), max_files=20)
-        return audio_study.analyze(self.repo, extra_sources=extra_aud, study_audio_paths=audio_paths)
+        audio_paths = imp_aud_paths + self._collect_study_paths((".ogg", ".wav", ".mp3"), max_files=20)
+        return audio_study.analyze(self.repo, extra_sources=imp_aud_rows + extra_aud, study_audio_paths=audio_paths)
 
     def _study_balance(self) -> Dict[str, Any]:
         m_list = self.monsters.list_summary() if self.monsters else None

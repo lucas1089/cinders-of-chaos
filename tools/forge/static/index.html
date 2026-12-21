@@ -653,14 +653,17 @@
           <div class="study-domain-bar">
             <div id="study-domain-tabs" class="chip-row"></div>
             <div class="form-actions" style="gap:6px">
+              <input id="study-import-input" type="file" multiple class="hidden" accept=".otbm,.png,.webp">
+              <button id="btn-study-import" class="btn btn-primary" type="button">Importar arquivos</button>
               <button id="btn-study-rescan" class="btn btn-secondary" type="button">Reescanear</button>
-              <button id="btn-study-run" class="btn btn-primary" type="button">Estudar</button>
+              <button id="btn-study-run" class="btn btn-secondary" type="button">Estudar</button>
               <button id="btn-study-save-profile" class="btn btn-secondary" type="button">Gravar perfil</button>
             </div>
           </div>
           <div class="study-cols">
-            <aside class="col-list" style="padding:12px;gap:8px;overflow-y:auto">
+            <aside id="study-sources-pane" class="col-list" style="padding:12px;gap:8px;overflow-y:auto">
               <div class="card-title">Fontes analisadas</div>
+              <div id="study-drop-hint" class="import-dropzone">Arraste arquivos aqui ou clique em <strong>Importar arquivos</strong> (fica local e fora do git).</div>
               <div id="study-profile-path" class="mono muted" style="font-size:10.5px;word-break:break-all"></div>
               <div id="study-sources" style="display:flex;flex-direction:column;gap:6px"></div>
             </aside>
@@ -693,6 +696,8 @@
             </div>
             <div class="chip-row">
               <span class="badge mono">OWN_ART travado</span>
+              <input id="spr-import-input" type="file" multiple class="hidden" accept=".png,.webp,.obd,.dat,.spr,.otb">
+              <button id="btn-spr-import" class="btn btn-primary" type="button">Importar p/ aprender</button>
               <button id="btn-spr-jump-study" class="btn btn-secondary" type="button">Estudar &gt; Sprites</button>
             </div>
           </div>

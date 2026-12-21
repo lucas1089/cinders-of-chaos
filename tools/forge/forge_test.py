@@ -1259,6 +1259,103 @@ class StudyCliModulesTests(unittest.TestCase):
                 self.assertNotIn("private_study_assets", proc.stdout)
                 self.assertNotIn("private_sample.png", proc.stdout)
 
+    def test_study_import_upload_learn_and_delete(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="forge_import_test_") as td:
+            tp = Path(td)
+            cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+            cfg.data_dir = lambda: tp / "data"  # type: ignore[method-assign]
+            cfg.imports_dir = lambda: tp / "data" / "imports"  # type: ignore[method-assign]
+            cfg.backups_dir = lambda: tp / "bak"  # type: ignore[method-assign]
+
+            server, _app = forge_srv.create_server(port=0, config_path=tp / "forge.json", cfg=cfg)
+            port = server.server_address[1]
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                png_map = oe.encode_png_rgba(16, 16, bytes((80, 70, 55, 255)) * 256)
+                png_spr = oe.encode_png_rgba(4, 4, (bytes((255, 0, 255, 255)) + bytes((40, 45, 55, 255)) * 15))
+
+                # Reject invalid extension and invalid PNG magic bytes.
+                req_bad_ext = urllib.request.Request(
+                    f"{base}/api/study/import?bucket=maps&filename=evil.exe",
+                    data=b"MZ\x90\x00",
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx_ext:
+                    urllib.request.urlopen(req_bad_ext)
+                self.assertEqual(ctx_ext.exception.code, 400)
+
+                req_bad_png = urllib.request.Request(
+                    f"{base}/api/study/import?bucket=sprites&filename=fake.png",
+                    data=b"<html>not a png</html>",
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx_png:
+                    urllib.request.urlopen(req_bad_png)
+                self.assertEqual(ctx_png.exception.code, 400)
+
+                # Import a map screenshot via HTTP (path traversal name gets basename-sanitized).
+                req_map = urllib.request.Request(
+                    f"{base}/api/study/import?bucket=maps&category=cavernas&filename=..%2F..%2Fmy_cave_ref.png",
+                    data=png_map,
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_map) as resp:
+                    r_map = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(r_map["ok"])
+                self.assertEqual(r_map["name"], "my_cave_ref.png")
+                self.assertEqual(r_map["category"], "cavernas")
+
+                # Confirm it appears in /api/map/overview and gets learned by learn_style_library.
+                learned = _app.maps.learn_style_library(sqm_px=16)
+                self.assertEqual(learned["learned"], 1)
+                self.assertTrue(learned["palette_top"])
+                with urllib.request.urlopen(f"{base}/api/map/overview") as resp:
+                    ov = json.loads(resp.read().decode("utf-8"))
+                imp_rows = [s for s in ov["style_sources"] if s.get("name") == "my_cave_ref.png"]
+                self.assertEqual(len(imp_rows), 1)
+                self.assertTrue(imp_rows[0]["deletable"])
+                self.assertEqual(imp_rows[0]["badge"], "aprendido")
+                self.assertEqual(ov["imported_count"], 1)
+
+                # Import a sprite PNG containing #FF00FF and dim pixels; verify Study measures & flags it.
+                req_spr = urllib.request.Request(
+                    f"{base}/api/study/import?bucket=sprites&filename=ref_knight.png",
+                    data=png_spr,
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_spr) as resp:
+                    r_spr = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(r_spr["ok"])
+                with urllib.request.urlopen(f"{base}/api/study/domain?domain=sprites&fresh=1") as resp:
+                    spr_study = json.loads(resp.read().decode("utf-8"))
+                spr_row = [s for s in spr_study["sources"] if s.get("name") == "ref_knight.png"]
+                self.assertEqual(len(spr_row), 1)
+                self.assertEqual(spr_row[0]["badge"], "aprendido")
+                self.assertTrue(spr_row[0]["deletable"])
+                self.assertTrue(any("#FF00FF" in a["reason"] for a in spr_study["anomalies"]))
+                self.assertNotIn("ref_knight.png", json.dumps(spr_study["profile"]))
+
+                # List imports & delete both cleanly.
+                with urllib.request.urlopen(f"{base}/api/study/imports") as resp:
+                    listed = json.loads(resp.read().decode("utf-8"))["items"]
+                self.assertEqual(len(listed), 2)
+                for bucket, name in (("maps", "my_cave_ref.png"), ("sprites", "ref_knight.png")):
+                    req_del = urllib.request.Request(
+                        f"{base}/api/study/import/delete",
+                        data=json.dumps({"bucket": bucket, "name": name}).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req_del) as resp:
+                        self.assertTrue(json.loads(resp.read().decode("utf-8"))["ok"])
+                with urllib.request.urlopen(f"{base}/api/study/imports") as resp:
+                    self.assertEqual(json.loads(resp.read().decode("utf-8"))["items"], [])
+            finally:
+                server.shutdown()
+                server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

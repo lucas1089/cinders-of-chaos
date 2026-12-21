@@ -283,6 +283,45 @@ class MapStore:
 
         self._refresh_style_sources(self._load_cache())
 
+    def _read_imports_manifest(self) -> Dict[str, Any]:
+        mp = self.cfg.imports_dir() / "manifest.json"
+        if not mp.is_file():
+            return {}
+        try:
+            data = json.loads(mp.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def _iter_external_style_files(self) -> List[Tuple[Path, str, str, str, str]]:
+        """Yield (path, category, ext_kind, origin, rel_label) for map_style_dirs and local imported maps."""
+        out: List[Tuple[Path, str, str, str, str]] = []
+        manifest = self._read_imports_manifest()
+        imp_maps = self.cfg.imports_dir() / "maps"
+        if imp_maps.is_dir():
+            for ext in ("*.otbm", "*.png", "*.webp"):
+                for fp in sorted(imp_maps.glob(ext)):
+                    if not fp.is_file():
+                        continue
+                    meta = manifest.get(f"maps/{fp.name}")
+                    cat = str((meta or {}).get("category") or "hunts") if isinstance(meta, dict) else "hunts"
+                    if cat not in VALID_MAP_STYLE_CATEGORIES:
+                        cat = "hunts"
+                    out.append((fp.resolve(), cat, ext.lstrip("*."), "import", f"importado/{fp.name}"))
+        for entry in (self.cfg.map_style_dirs or []):
+            raw_dir = Path(entry.get("path") or "").expanduser()
+            cat = str(entry.get("category") or "hunts")
+            if cat not in VALID_MAP_STYLE_CATEGORIES:
+                cat = "hunts"
+            if not raw_dir.is_dir():
+                continue
+            resolved_dir = raw_dir.resolve()
+            for ext in ("*.otbm", "*.png", "*.webp"):
+                for fp in sorted(resolved_dir.glob(ext)):
+                    if fp.is_file():
+                        out.append((fp, cat, ext.lstrip("*."), "ext", f"{resolved_dir.name}/{fp.name}"))
+        return out
+
     def _refresh_style_sources(self, cache: Dict[str, Any]) -> None:
         sources: List[Dict[str, Any]] = []
         cached_files = cache.get("files") if isinstance(cache.get("files"), dict) else {}
@@ -305,47 +344,43 @@ class MapStore:
                 "pickupable_ignored": 0,
                 "badge": "aprendido",
                 "rel_path": str(fp.relative_to(self.repo)),
+                "deletable": False,
             })
 
-        # External read-only configured folders (from local forge.json only).
-        for entry in (self.cfg.map_style_dirs or []):
-            raw_dir = Path(entry.get("path") or "").expanduser()
-            cat = str(entry.get("category") or "hunts")
-            if cat not in VALID_MAP_STYLE_CATEGORIES:
-                cat = "hunts"
-            if not raw_dir.is_dir():
-                continue
-            resolved_dir = raw_dir.resolve()
-            for ext in ("*.otbm", "*.png", "*.webp"):
-                for fp in sorted(resolved_dir.glob(ext)):
-                    ckey = f"ext:{cat}:{fp.name}"
-                    cached = cached_files.get(str(fp))
-                    if isinstance(cached, dict):
-                        sources.append({
-                            "key": ckey,
-                            "name": fp.name,
-                            "category": cat,
-                            "source_kind": cached.get("source_kind") or ext.lstrip("*."),
-                            "priority": "primary" if ext == "*.otbm" else "lower",
-                            "tiles": int(cached.get("tiles") or cached.get("tiles_estimated") or 0),
-                            "crops_est": int(cached.get("crops_est") or 0),
-                            "pickupable_ignored": int(cached.get("pickupable_ignored") or 0),
-                            "badge": "aprendido",
-                            "rel_path": f"{resolved_dir.name}/{fp.name}",
-                        })
-                    else:
-                        sources.append({
-                            "key": ckey,
-                            "name": fp.name,
-                            "category": cat,
-                            "source_kind": ext.lstrip("*."),
-                            "priority": "primary" if ext == "*.otbm" else "lower",
-                            "tiles": 0,
-                            "crops_est": 0,
-                            "pickupable_ignored": 0,
-                            "badge": "pendente",
-                            "rel_path": f"{resolved_dir.name}/{fp.name}",
-                        })
+        # External read-only configured folders and locally imported files.
+        for fp, cat, kind, origin, rel_label in self._iter_external_style_files():
+            ckey = f"{origin}:{cat}:{fp.name}"
+            cached = cached_files.get(str(fp))
+            if isinstance(cached, dict):
+                sources.append({
+                    "key": ckey,
+                    "name": fp.name,
+                    "category": cat,
+                    "source_kind": cached.get("source_kind") or kind,
+                    "priority": "primary" if kind == "otbm" else "lower",
+                    "tiles": int(cached.get("tiles") or cached.get("tiles_estimated") or 0),
+                    "crops_est": int(cached.get("crops_est") or 0),
+                    "pickupable_ignored": int(cached.get("pickupable_ignored") or 0),
+                    "badge": "aprendido",
+                    "rel_path": rel_label,
+                    "deletable": origin == "import",
+                    "bucket": "maps" if origin == "import" else "",
+                })
+            else:
+                sources.append({
+                    "key": ckey,
+                    "name": fp.name,
+                    "category": cat,
+                    "source_kind": kind,
+                    "priority": "primary" if kind == "otbm" else "lower",
+                    "tiles": 0,
+                    "crops_est": 0,
+                    "pickupable_ignored": 0,
+                    "badge": "pendente",
+                    "rel_path": rel_label,
+                    "deletable": origin == "import",
+                    "bucket": "maps" if origin == "import" else "",
+                })
         self.style_sources = sources
 
     def _pickupable_ids(self) -> Set[int]:
@@ -445,6 +480,8 @@ class MapStore:
             "schema_fields": len(self.schema_props),
         }
 
+        cache = self._load_cache()
+        imp_count = sum(1 for s in self.style_sources if s.get("deletable"))
         return {
             "counts": counts,
             "subtabs": subtabs_out,
@@ -456,6 +493,9 @@ class MapStore:
             "prefabs": prefabs_out,
             "rules": self.rules_info,
             "configured_dirs": len(self.cfg.map_style_dirs or []),
+            "imported_count": imp_count,
+            "png_aggregate": cache.get("png_aggregate") if isinstance(cache.get("png_aggregate"), dict) else {"count": 0, "metrics": {}},
+            "palette_top": cache.get("palette_top") if isinstance(cache.get("palette_top"), list) else [],
         }
 
     def list_plans(self, source: str = "all", biome: str = "all", q: str = "") -> List[Dict[str, Any]]:
@@ -858,16 +898,11 @@ class MapStore:
         cache = self._load_cache()
         files_cache: Dict[str, Any] = cache.get("files") if isinstance(cache.get("files"), dict) else {}
         pickup_ids = self._pickupable_ids()
-        candidates: List[Tuple[Path, str, str]] = []
-        for entry in (self.cfg.map_style_dirs or []):
-            raw_dir = Path(entry.get("path") or "").expanduser()
-            cat = str(entry.get("category") or "hunts")
-            if not raw_dir.is_dir():
-                continue
-            rdir = raw_dir.resolve()
-            for ext in ("*.otbm", "*.png", "*.webp"):
-                for fp in sorted(rdir.glob(ext)):
-                    candidates.append((fp, cat, ext.lstrip("*.")))
+        candidates: List[Tuple[Path, str, str]] = [
+            (fp, cat, kind) for fp, cat, kind, _origin, _rel in self._iter_external_style_files()
+        ]
+        live_keys = {str(fp) for fp, _cat, _kind in candidates}
+        files_cache = {k: v for k, v in files_cache.items() if k in live_keys}
 
         learned = 0
         reused = 0
@@ -882,6 +917,7 @@ class MapStore:
                 sha = map_png_learn._sha256_file(fp)
                 prev = files_cache.get(key)
                 if isinstance(prev, dict) and prev.get("sha256") == sha and (kind == "otbm" or prev.get("sqm_px") == int(sqm_px)):
+                    prev["category"] = cat
                     results.append(prev)
                     reused += 1
                     continue
@@ -896,14 +932,28 @@ class MapStore:
             except Exception as exc:
                 errors.append(f"{fp.name}: {exc}")
 
+        png_agg = map_png_learn.aggregate_png_profiles(results)
+        pal_totals: Dict[str, float] = {}
+        for r in results:
+            for sw in (r.get("palette_top") or []):
+                hx = str(sw.get("hex") or "")
+                if hx:
+                    pal_totals[hx] = pal_totals.get(hx, 0.0) + float(sw.get("share") or 0.0)
+        pal_sum = sum(pal_totals.values()) or 1.0
+        palette_top = [
+            {"hex": hx, "share": round(val / pal_sum, 4)}
+            for hx, val in sorted(pal_totals.items(), key=lambda kv: -kv[1])[:8]
+        ]
+
         cache["files"] = files_cache
         cache["updated_at"] = int(time.time())
         cache["include_main_map"] = bool(include_main_map)
         cache["sqm_px"] = int(sqm_px)
+        cache["png_aggregate"] = png_agg
+        cache["palette_top"] = palette_top
         self._save_cache(cache)
         self._refresh_style_sources(cache)
 
-        png_agg = map_png_learn.aggregate_png_profiles(results)
         if progress_cb:
             progress_cb(100, f"Biblioteca concluída: {learned} novos, {reused} em cache.")
         return {
@@ -912,5 +962,6 @@ class MapStore:
             "errors": errors,
             "total_sources": len(self.style_sources),
             "png_aggregate": png_agg,
+            "palette_top": palette_top,
             "style_sources": self.style_sources,
         }
