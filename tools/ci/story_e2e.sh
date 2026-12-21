@@ -11,7 +11,7 @@
 #   OUT_DIR         the report folder
 #   E2E_BOTS        Mystic bots (default 1, at most 20)
 #   E2E_START       first story act (default 0, the prologue); E2E_END last story act (default 6, Act VI)
-#   E2E_MINUTES     wall minutes of the bots (default 1440, at most 1440: testers.py --minutes); the run ends sooner when every bot is through
+#   E2E_MINUTES     wall minutes of the bots (default 1440, at most 4320); the run ends sooner when every bot is through
 #   PROGRESS_EVERY  seconds between two progress looks (default 300)
 set -euo pipefail
 
@@ -27,9 +27,18 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 [[ "$START" =~ ^[0-6]$ && "$END" =~ ^[0-6]$ ]] || { echo "E2E_START and E2E_END: acts from 0 to 6" >&2; exit 2; }
 [ "$START" -le "$END" ] || { echo "E2E_START is after E2E_END" >&2; exit 2; }
-[[ "$BOTS" =~ ^[0-9]+$ ]] && [ "$BOTS" -ge 1 ] && [ "$BOTS" -le 20 ] || { echo "E2E_BOTS: 1 to 20" >&2; exit 2; }
-[[ "$MINUTES" =~ ^[0-9]+$ ]] && [ "$MINUTES" -ge 5 ] && [ "$MINUTES" -le 1440 ] || { echo "E2E_MINUTES: 5 to 1440" >&2; exit 2; }
-[[ "$EVERY" =~ ^[0-9]+$ ]] && [ "$EVERY" -ge 10 ] || { echo "PROGRESS_EVERY: at least 10" >&2; exit 2; }
+if ! [[ "$BOTS" =~ ^[0-9]+$ ]] || [ "$BOTS" -lt 1 ] || [ "$BOTS" -gt 20 ]; then
+  echo "E2E_BOTS: 1 to 20" >&2
+  exit 2
+fi
+if ! [[ "$MINUTES" =~ ^[0-9]+$ ]] || [ "$MINUTES" -lt 5 ] || [ "$MINUTES" -gt 1440 ]; then
+  echo "E2E_MINUTES: 5 to 1440" >&2
+  exit 2
+fi
+if ! [[ "$EVERY" =~ ^[0-9]+$ ]] || [ "$EVERY" -lt 10 ]; then
+  echo "PROGRESS_EVERY: at least 10" >&2
+  exit 2
+fi
 mkdir -p "$WORK" "$OUT"
 WORK=$(cd "$WORK" && pwd)
 OUT=$(cd "$OUT" && pwd)
@@ -67,4 +76,4 @@ STATE=$( . "$UL_WORK/testers.env" && printf '%s' "$TESTERS_STATE" )
 PROGPID=$!
 
 echo "== story walk: $BOTS Mystic bot(s), acts $START-$END, $MINUTES min; progress: $OUT/progress.log"
-LT_ONLY=story LT_STORY_END="$END" LT_MINUTES="$MINUTES" LT_MAX_MINUTES=1440 bash "$REPO/tools/ci/live_testers.sh" "$UL_WORK/testers.env" "$OUT"
+LT_ONLY=story LT_STORY_END="$END" LT_MINUTES="$MINUTES" LT_MAX_MINUTES=4320 bash "$REPO/tools/ci/live_testers.sh" "$UL_WORK/testers.env" "$OUT"
