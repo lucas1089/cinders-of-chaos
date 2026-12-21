@@ -1546,6 +1546,17 @@ asyncio.run(W.walk_foot(walker, walker, st, short))
 eq(W.foot_outcome(st), None, 'timer cannot produce a successful action log')
 W.not_reached(st, [short])
 eq(W.verdict(st)[0], 'INCOMPLETE', 'an expired timer is not a movement failure')
+# PR #816 review: the retreats of a target the run's end cut off are still in the report
+walker.walk_retreats = [{'at': [1, 2, 7], 'why': 'mana', 'steps': 2, 'back': 2}]
+st = W.new_state([short], {})
+asyncio.run(W.walk_foot(walker, walker, st, short))
+eq((len(st.get('retreats', [])), walker.walk_retreats), (1, []), 'fold_walk before the run_ended return')
+walker.run_ended = lambda: False
+walker2 = Bot(Map(), 'Walker2')
+walker2.last_resort = (0.0, 'boxed')   # an earlier target's flee: cleared at the next target
+st = W.new_state([short], {})
+asyncio.run(W.walk_foot(walker2, walker2, st, short))
+eq([r['result'] for r in st['rows']], ['ok'] * 3, 'walk_foot clears the last-resort flag of an earlier target')
 
 class OneBlock(Bot):
     blocked = True
@@ -1871,7 +1882,55 @@ eq(asyncio.run(W.potion_stock(pio, {}, 'x')), (30, 0), 'the bag read')
 pr.tally['potion:health'] = 27
 eq(W.health_potions_left(pio), 10, '30 at the read less 20 drunk since')
 pr.helper['info']['potions']['health'] = 0
-eq(W.health_potions_left(pio), 0, 'the engine found none')
+eq(W.health_potions_left(pio), 10, 'a 0 potion id (O823: one stack ran out, `info` asked again) is no false 0 left')
+pr.helper['info']['potions']['health'] = 9999
+eq(W.health_potions_left(pio), None, 'an Everfull flask: the bag count says nothing')
+pr.helper['info']['potions']['health'] = 7618
+pr.helper_answers = [{'n': [{'id': 7618, 'n': 30}, {'id': 7588, 'n': 50}, {'id': 7620, 'n': 9}]}]
+eq(asyncio.run(W.potion_stock(pio, {}, 'x')), (80, 9), 'PR #816 review: the bag read sums every health potion tier')
+eq(W.health_potions_left(pio), 80, 'a stronger stack in the bag counts: no flee at the tier switch')
+
+
+class FleeGrind(HealthDrinkGrind):
+    """PR #816 review: keep_alive takes the last-resort flee in the leg, while the health potions are also under the floor"""
+    async def sleep(self, s):
+        await super().sleep(s)
+        if self.tally.get('potion:health', 0) >= 80:
+            self.last_resort = (self.clock, 'potions')
+
+
+fg = FleeGrind(Map(), 'FleeGrind', at=(1004, 1004, 7))
+fg.inventory = [(100, 500), (100, 500)]
+rec = {}
+eq((asyncio.run(W.level_gate(fg, fg, W.new_state([], {}), dict(gated2[2]), rec)), rec.get('restocks'), rec.get('supply_breaks')),
+   ('grind fled', None, None), 'the flee ends the gate: no free trip to the apothecary from the temple, no hunt on')
+fg2 = FleeGrind(Map(), 'FleeGrind2', at=(1004, 1004, 7))
+fg2.last_resort, fg2.inventory = (0.0, 'boxed'), [(100, 500)]
+t0 = fg2.clock
+eq((asyncio.run(W.fight_hold(fg2, 6)), fg2.clock - t0), (False, 0.0), 'fight_hold ends at once after the flee')
+eq((W.fled_since(fg2, 1e9), W.last_resort(fg2)), (True, 'boxed'), 'fled_since sees the flee')
+
+
+class InfoHealthGrind(InfoGrind):
+    """PR #816 review: O823 set the health potion to 0, the bag holds 100: the gate asks `info`, the leg is not broken off"""
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.bot.helper['info']['potions'] = {'health': 0, 'mana': 7620}
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'info':
+            self.cmds.append('info')
+            self.bot.helper['info']['potions']['health'] = 7618
+            return {}
+        return await GrindShop.helper(self, command, kind, wait)
+
+
+ih = InfoHealthGrind(Map(), 'InfoHealthGrind', at=(1004, 1004, 7))
+ih.inventory = [(100, 500)]
+rec = {}
+eq(asyncio.run(W.level_gate(ih, ih, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'health potion id back: hunts on')
+eq((ih.cmds.count('info') >= 1, ih.bot.helper['info']['potions']['health'], rec.get('supply_breaks')), (True, 7618, None),
+   'the gate asks `info` for the health potion too: no tight loop of broken legs')
 
 
 # O1050: the Gambler's pieces with the bot's own gold
@@ -2084,7 +2143,7 @@ for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (
 shopper = Shopper(Map(), 'Buyer')
 shopper.inventory = [(100, 300)]
 asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))
-eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
+eq(shopper.cmds, ['count 7618 7588 7591 8473 26031 7620'], 'no shopping trip when fully stocked')
 
 
 # Observed mixed purchase in 49588847965. Never repeat health,
@@ -2147,6 +2206,12 @@ objective = dict(short['targets'][0], act_index=0, step=1, kind='npc')
 eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'foot', 'server confirms the introduction')
 objective.update(step=2, kind='zone', patrol=[(1004, 1000, 7)])
 eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'quest credit not observed', 'patrolling is not a completed hunt')
+# PR #816 review: a flee in the wait for the credit ends it (a boss fight waited 10 min in the temple)
+quest.flee_log = [(quest.clock + 5.0, 30, 'town')]
+t0 = quest.clock
+eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), dict(objective, patrol=[]))), 'fled', 'a flee ends the credit wait')
+ok(quest.clock - t0 < 30, 'at once, not after the 10 min of a boss wait')
+quest.flee_log = []
 # A kill can complete a hunt while the bot is still trying to reach a spawn.
 original_leg = W.continuous_leg
 
@@ -2419,6 +2484,9 @@ try:
     eq(_halt.walk_halt(), False, 'the retreat walks on')
     _halt.retreating, _halt.grind_watch = False, None
     eq(_halt.walk_halt(), False, 'no watch: no halt')
+    _halt.last_resort, _halt.retreating = (_halt.clock, 'boxed'), True
+    eq(_halt.walk_halt(), True, 'PR #816 review: after the last-resort flee every walk halts, a retreat too')
+    _halt.last_resort, _halt.retreating = None, False
 
     # 4. Failed retreat looping applies a cooldown instead of spinning every tick
     _loop = _WorldwalkRetreatProbe(tile_fn=lambda dest, p: {'creature': p.retreating})
@@ -2435,6 +2503,26 @@ try:
     _loop.mana_hist = [(_loop.clock - 1.0, 69.0)]
     eq(asyncio.run(_loop.retreat_if_due()), False, 'retries once cooldown expires')
     eq((_loop.where_calls, _loop.step_events.get('retreat mana')), (2, 2), 'second attempt ran only after cooldown')
+    _dead = _WorldwalkRetreatProbe(tile_fn=lambda dest, p: {'creature': p.retreating})
+    _dead.trail, _dead.retreat_boxed = [(1, 0), (1, 0), (1, 0)], {'at': (103, 100, 7), 'n': 2, 'since': 99.0, 'last': 99.0}
+    _dead.mana, _dead.mana_hist = 35, [(_dead.clock - 1.0, 69.0)]
+    _dead_walk = _dead.walk
+
+    async def _die_walk(steps, allow_jump=False):
+        _dead.alive = lambda: False
+        return 0, 0
+    _dead.walk = _die_walk
+    eq((asyncio.run(_dead.retreat_if_due()), _dead.retreat_boxed['n'], getattr(_dead, 'walk_stuck', [])), (False, 2, []),
+       'PR #816 review: a death in the retreat walk is no boxed-in fail')
+    def _slow_tile(dest, p):
+        p.clock += 1.0   # a tile check under lag
+        return {'creature': p.retreating}
+    _lag = _WorldwalkRetreatProbe(tile_fn=_slow_tile)
+    _lag.trail = [(1, 0), (1, 0), (1, 0)]
+    _lag.mana, _lag.mana_hist = 35, [(_lag.clock - 1.0, 69.0)]
+    t_lag = _lag.clock
+    asyncio.run(_lag.retreat_if_due())
+    ok(_lag.retreat_boxed['last'] > t_lag, 'the boxed-in time is read after the walks, not before them')
     # Live run 50846565845: 17 failed retreats boxed in at 40214,41631, stuck 0, dead. The third in a row is a stuck spot, and
     # keep_alive takes the counted last-resort flee (tester_core.foot_last_flee)
     eq(getattr(_loop, 'walk_stuck', []), [], 'two failed retreats: not stuck yet')
@@ -2449,6 +2537,28 @@ try:
     eq((_TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST, True), _TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST, False),
         _TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST + 1, True), _TC.foot_last_flee(False, None, True)),
        ('potions', None, None, None), 'out of health potions in a fight: the last-resort flee; out of a fight or unknown: none')
+
+    # PR #816 review: keep_alive on the foot campaign end to end
+    class _KA:
+        host, ops, after_login, on_answer = '10.0.0.1', {}, '', None
+        only, foot_campaign = 'story', True
+
+    _kb = _T.TesterBot(3, {'account': 'tstbotka00000000', 'password': 'x', 'name': 'Tester Kab', 'vocation': 4, 'level': 42,
+                            'hp': 900, 'mana': 400, 'ml': 9, 'skill': 70, 'town': 1, 'pos': [100, 200, 7]},
+                       _KA(), 1, _T.Results(1), {'rotation': [], 'heal': None})
+    _kb.conn, _kb.cid = _MiniConn(), 0x10000003
+    _said = []
+    _kb.say = lambda text, kind=1: _said.append(text)
+    _kb.health = 15
+    _kb.keep_alive(200.0)
+    ok('!tester town' not in _said, 'the foot campaign: no plain flee at 15 % health')
+    _kb.retreat_boxed = {'at': (1, 1, 7), 'n': _TC.FOOT_BOXED, 'since': 199.0, 'last': 200.0}
+    _kb.keep_alive(200.5)
+    eq((_said.count('!tester town'), _kb.last_resort, _kb.retreat_boxed, len(_kb.flee_log)), (1, (200.5, 'boxed'), None, 1),
+       'boxed in: the counted last-resort flee, the box cleared, the flag set')
+    _kb.retreat_boxed = {'at': (1, 1, 7), 'n': _TC.FOOT_BOXED, 'since': 240.0, 'last': 241.0}
+    _kb.keep_alive(241.0)
+    eq(_said.count('!tester town'), 1, 'no second flee from the temple while the flag holds')
 finally:
     _T.TE.step_pause = _saved_pause
 
