@@ -9529,37 +9529,209 @@ async def check_new_spells(io, name, cls, level):
         bot.rotation_paused, bot.probing_spells = previous
 
 
+NEW_SPELL_HURT = 50        # percent of health the TEST ONLY `spellup hurt` leaves before a new heal is cast (the heal needs room to heal)
+NEW_SPELL_NO_BOX = (0, 0, -1, -1, 255)   # a tap box with no tile: the tap keeps only the 0xA4 cooldown packets (tester_core.WorldTap)
+NEW_SPELL_ATTACKS = ('A1', 'A2', 'A3', 'A4', 'A5')
+NEW_SPELL_SLOTS = None     # {id: (slot, key)} of the line configs, read once (new_spells_slots)
+
+
+def new_spells_slots():
+    """{spell id: (slot, spell key)} of the new spells from the line configs (server/tools/new_spells.py); {} when they cannot be read"""
+    global NEW_SPELL_SLOTS
+    if NEW_SPELL_SLOTS is None:
+        try:
+            import new_spells as NS
+            NEW_SPELL_SLOTS = {i: (NS.class_of(i)[1], k) for k, i in NS.specs().items()}
+        except (ImportError, OSError, ValueError):
+            NEW_SPELL_SLOTS = {}
+    return NEW_SPELL_SLOTS
+
+
+def buff_bar_keys(data):
+    """the keys of the rows of a buff bar `full` answer ({list = [{k, ...}]}, buffbar.lua), None when no list came"""
+    if not isinstance(data, dict) or not isinstance(data.get('list'), list):
+        return None
+    return {str(e.get('k')) for e in data['list'] if isinstance(e, dict)}
+
+
+def debuff_own(data):
+    """True when a debuff icon message `d` (opcode 185, debuff_icons_core.lua: l = {monster id, {kind, ms, stacks, own, ...}, ...}) names a
+    debuff of the watcher itself (own = 1) on some monster"""
+    rows = data.get('l') if isinstance(data, dict) else None
+    for p in (rows or [])[1::2]:
+        if isinstance(p, list) and any(p[i] == 1 for i in range(3, len(p), 4)):
+            return True
+    return False
+
+
+def new_spells_proofs(rows, casts, hits, cooldowns):
+    """(bad, notes, done) of the lot 9 proofs. rows: [{s, slot, refusal, heal (before %, after %), bar, icon, ally}] (a key missing: not asked,
+    None: asked and not read); casts / hits: {spell id: n} of `spellup log` (the cast event of engine patch 0008 and the hits ChaosCombatLog
+    credits to the id); cooldowns: the ids of the 16-bit 0xA4 packets the bot read. A spell said with no refusal the server did not run, an
+    attack with no hit of its id, a heal that healed nothing, a buff or aura with no bar row, a debuff with no own icon, an aura the party member
+    does not hold is a bug; a 0xA4 is a bug only when the connection read 16-bit ones for other ids (else the login asked no wide ids)"""
+    bad, notes, done = [], [], {'cast': 0, 'hit': 0, 'heal': 0, 'bar': 0, 'icon': 0, 'ally': 0, 'cooldown': 0}
+    wide = bool(cooldowns)
+    for r in rows:
+        if r.get('refusal') is not None:
+            continue
+        sid, slot = r['s'].get('id'), r.get('slot')
+        if not casts.get(sid):
+            bad.append('%s said with no refusal and the server ran no cast of the id' % sid)
+            continue
+        done['cast'] += 1
+        if slot in NEW_SPELL_ATTACKS:
+            if hits.get(sid):
+                done['hit'] += 1
+            else:
+                bad.append('%s (%s) hit nothing with its id' % (sid, slot))
+        if 'heal' in r:
+            h0, h1 = r['heal']
+            if h0 is None or h1 is None:
+                notes.append('%s: health not read' % sid)
+            elif h1 > h0 or h0 >= 100:
+                done['heal'] += 1
+            else:
+                bad.append('%s healed nothing (%d%% -> %d%%)' % (sid, h0, h1))
+        for k, what in (('bar', 'no buff bar row'), ('icon', 'no debuff icon of its own on opcode 185'), ('ally', 'the party member holds no aura row')):
+            if k not in r:
+                continue
+            if r[k] is True:
+                done[k] += 1
+            elif r[k] is False:
+                bad.append('%s: %s' % (sid, what))
+            else:
+                notes.append('%s: %s' % (sid, r[k] or (k + ' not read')))
+        if sid in cooldowns:
+            done['cooldown'] += 1
+        elif wide:
+            bad.append('%s: no 16-bit 0xA4 cooldown packet' % sid)
+    if not wide and done['cast']:
+        notes.append('no 16-bit 0xA4 cooldown read: the bot login asks no wide spell ids (src-patch 0079 sends none above 255 to it)')
+    return bad, notes, done
+
+
+async def new_spell_ally(io, name):
+    """a party member beside the bot for the aura: (its name or None, why). The bot joins it with the helper's `spellup ally` (TEST ONLY)"""
+    other = await io.partner() if hasattr(io, 'partner') else None
+    if not other:
+        return None, 'no partner in game for the aura'
+    if not (hasattr(io, 'party_group') and await io.party_group([other])):
+        if hasattr(io, 'release_partner'):
+            io.release_partner(name, other)
+        return None, 'the party could not be formed'
+    await io.helper('spellup ally %s' % other, 'spellup', ANSWER)
+    await io.sleep(SETTLE)
+    return other, ''
+
+
 async def probe_new_spells(io, name, cls, level):
-    """casts every new spell of the class (O982) by its words, as a person on the hotbar; lot 9 adds the packet, hit, buff bar, debuff icon and aura
-    proofs"""
+    """casts every new spell of the class (O982) by its words, as a person on the hotbar, and proves (lot 9, docs/NOVAS_MAGIAS.md 11) what the
+    server did with it: the cast it ran and the hit credited to the id (`spellup log`), the heal, the buff bar row, the own debuff icon of opcode
+    185, the aura row of a party member, the 16-bit 0xA4 cooldown packet. Without the `spellup` probe a cast with no refusal is a SKIP"""
     key = 'new_spells'
     spells = io.class_spells()
     if not spells:
         return Result(key, name, cls, SKIP, 'no spell list for the class')
-    cast = []
+    picks = new_spells_pick(spells, level)
+    above = sorted({s['id'] for s in spells if isinstance(s.get('id'), int) and NEW_SPELL_FIRST <= s['id'] <= NEW_SPELL_LAST
+                    and int(s.get('level') or 0) > int(level or 0)})
+    slots = new_spells_slots()
+    proofs, why, fb = False, 'no new spell at the level', []
+    if picks:
+        a = await io.helper('spellup state', 'spellup', ANSWER)
+        proofs, why = spellup_on(a)
+    if proofs:
+        # the aura last: its party member stands elsewhere, the attacks need the Rats beside the bot
+        picks.sort(key=lambda s: slots.get(s['id'], ('',))[0] == 'aura')
+        await io.helper('spellup log clear', 'spellup', ANSWER)
+        await io.helper('spellup mob clear', 'spellup', ANSWER)
+        await io.helper('spellup mob', 'spellup', ANSWER)
+        await io.request('debuffIcons', 'hello', {'on': 1}, ('cfg',), ANSWER)
+        if hasattr(io, 'tap_of'):
+            io.tap_of(name, NEW_SPELL_NO_BOX)
+        fb = ['spellup mob (TEST ONLY: three sturdy Rats beside the bot, the first its target)',
+              'spellup mana / hurt (TEST ONLY: mana to the top before each cast, health to %d%% before a heal)' % NEW_SPELL_HURT]
+    cast, rows, ally = [], [], None
+
     def interrupted(detail):
         status, text = new_spells_verdict(cast)
         if status == FAIL:
-            return Result(key, name, cls, FAIL, text)
-        return Result(key, name, cls, SKIP, detail)
+            return Result(key, name, cls, FAIL, text, fb)
+        return Result(key, name, cls, SKIP, detail, fb)
 
-    for s in new_spells_pick(spells, level):
-        # CheckIO returns an empty reply when disconnected. Silence in that
-        # case says nothing about acceptance, even after earlier good casts.
-        if not io.alive():
-            return interrupted('tester offline before spell %s' % s['id'])
-        words = s['words'] + (' "%s"' % name if s.get('params') else '')
-        for _ in range(2):
-            heard = await io.said_and_heard(words, SPELL_GAP)
+    casts, hits, cds = {}, {}, set()
+    try:
+        for s in picks:
+            # CheckIO returns an empty reply when disconnected. Silence in that
+            # case says nothing about acceptance, even after earlier good casts.
             if not io.alive():
-                return interrupted('tester disconnected during spell %s' % s['id'])
-            refusal = spell_refusal(heard)
-            if refusal != 'exhausted':
-                break
-        cast.append((s, refusal))
+                return interrupted('tester offline before spell %s' % s['id'])
+            slot, skey = slots.get(s['id'], (None, None))
+            row = {'s': s, 'slot': slot}
+            h0, before = None, None
+            if proofs:
+                await io.helper('spellup mana', 'spellup', ANSWER)
+                if slot == 'heal':
+                    h = await io.helper('spellup hurt %d' % NEW_SPELL_HURT, 'spellup', ANSWER) or {}
+                    if h.get('hurt') is not None and h.get('max'):
+                        h0 = int(h['hurt']) * 100 // int(h['max'])
+                if slot == 'aura':
+                    ally, row['ally'] = await new_spell_ally(io, name)
+                before = io.last_message('debuffIcons', 'd') if hasattr(io, 'last_message') else None
+            words = s['words'] + (' "%s"' % name if s.get('params') else '')
+            for _ in range(2):
+                heard = await io.said_and_heard(words, SPELL_GAP)
+                if not io.alive():
+                    return interrupted('tester disconnected during spell %s' % s['id'])
+                refusal = spell_refusal(heard)
+                if refusal != 'exhausted':
+                    break
+            cast.append((s, refusal))
+            row['refusal'] = refusal
+            if proofs and refusal is None:
+                if slot == 'heal':
+                    row['heal'] = (h0, io.health() if hasattr(io, 'health') else None)
+                if slot in ('buff', 'aura'):
+                    keys = buff_bar_keys(await io.request('buffs', 'sync', {}, ('full',), ANSWER))
+                    row['bar'] = None if keys is None else ('ns_%s' % skey) in keys
+                if slot == 'debuff':
+                    d = io.last_message('debuffIcons', 'd') if hasattr(io, 'last_message') else None
+                    row['icon'] = d is not before and debuff_own(d)
+                if slot == 'aura' and ally:
+                    other = io.io_of(ally) if hasattr(io, 'io_of') else None
+                    keys = buff_bar_keys(await other.request('buffs', 'sync', {}, ('full',), ANSWER)) if other else None
+                    row['ally'] = None if keys is None else ('ns_%s' % skey) in keys
+            rows.append(row)
+        if proofs:
+            lg = await io.helper('spellup log', 'spellup', ANSWER) or {}
+            casts = {int(r[0]): int(r[1]) for r in lg.get('casts') or [] if isinstance(r, (list, tuple)) and len(r) >= 2}
+            hits = {int(r[0]): int(r[8]) for r in lg.get('log') or [] if isinstance(r, (list, tuple)) and len(r) >= 9}
+    finally:
+        if proofs:
+            if hasattr(io, 'tap_of'):
+                cds = {e[2] for e in io.tap_of(name) or [] if len(e) >= 3 and e[1] == 'cooldown'}
+            if ally and hasattr(io, 'party_group_leave'):
+                await io.party_group_leave([ally])
+            if io.alive():
+                await io.helper('spellup mob clear', 'spellup', ANSWER)
+                await io.request('buffs', 'off', {}, (), ANSWER)   # the bars a person never opened: no traffic left behind
+                await io.request('debuffIcons', 'hello', {'on': 0}, (), ANSWER)
     held = io.held_new_spells() if hasattr(io, 'held_new_spells') else ()
     status, text = new_spells_verdict(cast, held)
-    return Result(key, name, cls, status, text)
+    if above:
+        text += '; above level %s: %s' % (level, ', '.join(map(str, above)))
+    if status == FAIL or not cast:
+        return Result(key, name, cls, status, text, fb)
+    if not proofs:
+        return Result(key, name, cls, SKIP, '%s; lot 9 proofs not run: %s' % (text, why), fb)
+    bad, notes, done = new_spells_proofs(rows, casts, hits, cds)
+    text += '; proofs: server ran %(cast)d, hits %(hit)d, heals %(heal)d, bar rows %(bar)d, debuff icons %(icon)d, party auras %(ally)d, 0xA4 %(cooldown)d' % done
+    if notes:
+        text += '; ' + '; '.join(notes[:4])
+    if bad:
+        return Result(key, name, cls, FAIL, text + '; ' + '; '.join(bad[:5]), fb)
+    return Result(key, name, cls, status, text, fb)
 
 
 # Archivist Maelis's tales: the list window (7170), one tale (7171), by the buttons a person presses

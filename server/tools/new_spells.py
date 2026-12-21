@@ -80,7 +80,9 @@ def specs(cfg=None):
     for line in cfg['line_order']:
         path = line_config(line, cfg)
         if os.path.isfile(path):
-            for k, i in _SPEC.findall(open(path, encoding='utf-8').read()):
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+            for k, i in _SPEC.findall(text):
                 out[k] = int(i)
     return out
 

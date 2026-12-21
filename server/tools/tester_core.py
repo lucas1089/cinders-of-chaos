@@ -1290,8 +1290,23 @@ def scan_world(plain, box):
     return out
 
 
+COOLDOWN_RE = re.compile(rb'\xa4([\x00-\xff]{2})([\x00-\xff]{4})', re.S)
+
+
+def scan_cooldowns(plain, first=256, last=444):
+    """[(spell id, ms)] of the 0xA4 spell cooldown packets with a 16-bit id (src-patch 0079, feature 152) in a decrypted message: only ids of
+    first..last and a time of 1 ms to 10 min, so a 0xA4 byte inside another packet is rarely read as one (O982 lot 9 reads the new spell ids)"""
+    out = []
+    for m in COOLDOWN_RE.finditer(plain):
+        sid, ms = struct.unpack('<H', m.group(1))[0], struct.unpack('<I', m.group(2))[0]
+        if first <= sid <= last and 0 < ms <= 600000:
+            out.append((sid, ms))
+    return out
+
+
 class WorldTap:
-    """the packets of the map a bot read since the tap began: events [(seconds, kind, a, b)] from scan_world in the arrival order of the messages"""
+    """the packets of the map a bot read since the tap began: events [(seconds, kind, a, b)] from scan_world in the arrival order of the messages,
+    and ('cooldown', spell id, ms) of the 16-bit 0xA4 packets (scan_cooldowns, O982 lot 9; the box does not limit them)"""
 
     def __init__(self, box):
         self.box = tuple(box)
@@ -1300,6 +1315,9 @@ class WorldTap:
     def feed(self, at, plain):
         for kind, a, b in scan_world(plain, self.box):
             self.events.append((at, kind, a, b))
+        if b'\xa4' in plain:
+            for sid, ms in scan_cooldowns(plain):
+                self.events.append((at, 'cooldown', sid, ms))
 
 
 def campaign_mana(mana, heal, healed):
