@@ -711,6 +711,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/pixel_grid_test.py
           # the Gemini redraw pipeline (CLAUDE.md "Redraws with Gemini"): fixed block, 40 colours, art pass, tight sheet, no service
           /tmp/fxenv/bin/python -I client/tools/sprites/gemini_redraw_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/ai_sheet_cells_test.py
           # the mannequin method (docs/SPRITE_NB3.md): the guard of send, the card read back, one shift per strip, the sheet (no upstream, no service)
           /tmp/fxenv/bin/python -I client/tools/sprites/nb3_craft_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/idle_loop_test.py
