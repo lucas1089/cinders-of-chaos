@@ -2752,6 +2752,84 @@ asyncio.run(W.level_gate(tl, tl, W.new_state([], {}), dict(gated2[2]), rec))
 eq((tl.cmds.count('info') >= 1, tl.helper_d['info']['potions']), (True, {'health': 7618, 'mana': 7620}),
    'the weaker health tier left in the bag is named again (the mana one was never zero)')
 
+# Item 16: the story by act (story_plan start / end, story_start), the stuck watch, `campaign act N`, the fold of many bots
+two = _copy.deepcopy(sample)
+two['campaign']['acts'].append({'id': 'b', 'zones': ['one', 'two', 'three']})
+two['campaign']['cities'].append({'id': 'south', 'name': 'South', 'temple': [2000, 2000, 7], 'serves': ['b'], 'npcs': [
+    {'kind': 'quest', 'at': [2003, 2000, 7], 'npc': 'Second guide'}]})
+for z, band in zip(two['campaign']['zones'], ([5, 12], [12, 20], [20, 30])):
+    z['level'] = band
+whole = W.story_plan(two)[0]
+eq((whole['acts'], len(whole['targets']), whole['start']), ([0, 1], 10, (1000, 1000, 7)), 'the whole story: both acts from the first temple')
+act1 = W.story_plan(two, 1)[0]
+eq((act1['acts'], {t['act_index'] for t in act1['targets']}, act1['start'], act1['targets'][0]['n']),
+   ([1, 1], {1}, (2000, 2000, 7), 'Second guide'), 'from act 1: its targets only, from the temple of its quest town')
+eq([t['step'] for t in act1['targets']], [1, 2, 3, 4, 5], 'the act keeps its own steps')
+eq({t['act_index'] for t in W.story_plan(two, 0, 0)[0]['targets']}, {0}, 'the prologue alone')
+eq(W.story_plan(two, 5), [], 'no act 5: nothing planned')
+eq(W.story_plan(two, 0, 9)[0]['acts'], [0, 1], 'an end past the last act is the last act')
+st1 = W.story_start(two, 1)
+eq((st1['temple'], st1['level'], st1['town'], st1['id']), ([2000, 2000, 7], 5, 'South', 'b'), 'act 1 starts in its town at its first floor')
+eq(st1['gold'] > W.story_gold(0, 5) and W.story_gold(0, 5) > W.GEAR_KEEP, True, 'a later act holds more gold, the prologue its refill')
+eq(W.story_start(two, 7), None, 'no such act')
+
+watch = {}
+eq(W.stuck_due(watch, (0, 10, (100, 100, 7)), 0.0, 600), False, 'the first look marks')
+eq(W.stuck_due(watch, (0, 10, (103, 100, 7)), 599.0, 600), False, 'a few tiles are no progress, not yet stuck')
+eq(W.stuck_due(watch, (0, 10, (104, 101, 7)), 600.0, 600), True, 'no target, no level, under 8 tiles in 600 s: stuck')
+eq(W.stuck_due(watch, (0, 11, (104, 101, 7)), 700.0, 600), False, 'a level is progress')
+eq(W.stuck_due(watch, (0, 11, (104, 101, 7)), 1250.0, 600), False, '... the clock starts again from it')
+eq(W.stuck_due(watch, (0, 11, (113, 101, 7)), 1400.0, 600), False, '8 tiles walked is progress')
+eq(W.stuck_due(watch, (1, 11, (113, 101, 7)), 2000.0, 600), False, 'a target done is progress')
+eq(W.stuck_due(watch, (1, 11, (113, 101, 6)), 2700.0, 600), False, 'another floor is progress')
+
+
+class Hangs(Bot):
+    """walks the first target, then stands: the helper's path never answers"""
+    async def helper(self, command, kind, wait=4.0):
+        if command.startswith('path ') and self.cmds.count('hung') == 0 and any(c.startswith('path ') for c in self.cmds):
+            self.cmds.append('hung')
+            await asyncio.Event().wait()
+        return await super().helper(command, kind, wait)
+
+
+hang = Hangs(Map(), 'Hang')
+hst = W.new_state([short], {})
+eq(asyncio.run(W.story_walk(hang, hang, hst, short, stuck=600, poll=30)), 'stuck', 'a walk that stands still is cut as stuck')
+eq([r['result'] for r in hst['rows']][-1], 'fail', 'the target it stood on fails')
+eq(hst['rows'][-1]['reason'].startswith('stuck: no progress in 10 min at '), True, 'with the reason and the tile')
+eq((len(hst['stuck']), hst['stuck'][0]['key']), (1, hst['rows'][-1]['key']), 'the stuck spot is kept')
+fine = Bot(Map(), 'Fine')
+fst = W.new_state([short], {})
+eq((asyncio.run(W.story_walk(fine, fine, fst, short)), [r['result'] for r in fst['rows']]), ('done', ['ok'] * 3), 'a walk with progress runs to its end')
+
+opener = Bot(Map(), 'Opener')
+eq((asyncio.run(W.story_open(opener, {}, 0)), opener.cmds), (True, []), 'the prologue marks nothing')
+eq((asyncio.run(W.story_open(opener, {}, 3)), opener.cmds[-1]), (True, 'campaign act 3'), '`!tester campaign act N` for a later act')
+
+
+class Refuses(Bot):
+    async def helper(self, command, kind, wait=4.0):
+        return {'err': 'closed test mode is off'}
+
+
+est = {}
+eq((asyncio.run(W.story_open(Refuses(Map(), 'R'), est, 2)), est['errors']), (False, ['campaign act 2: closed test mode is off']),
+   'a refusal is kept')
+
+run = W.new_state([], {})
+for name, sub, outcome in (('A', fst, 'done'), ('B', hst, 'stuck')):
+    W.story_fold(run, {'state': sub, 'region': dict(short, acts=[0, 0]), 'outcome': outcome}, name, deaths=1 if name == 'B' else 0,
+                 level=9)
+eq((len(run['rows']), run['deaths'], len(run['stuck'])), (len(fst['rows']) + len(hst['rows']), 1, 1), 'both bots\' rows, deaths and stuck')
+eq((run['story']['A']['done'], run['story']['B']['done'], run['story']['B']['outcome'], run['story']['B']['stuck']),
+   (True, False, 'stuck', 1), 'each bot its own numbers')
+eq(run['story']['B']['not_reached'] + run['story']['B']['ok'] + run['story']['B']['fail'], 3, 'every target of B is counted')
+run['planned'] = 6
+eq(W.verdict(run)[0], 'FAIL', 'a stuck bot fails the run')
+W.not_reached(run, [])
+eq(run['not_reached'], run['story']['B']['not_reached'], 'the run end keeps the bots\' not reached')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

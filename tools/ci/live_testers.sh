@@ -13,6 +13,8 @@
 #   LT_ONLY      optional comma list: guided rows or areas (tester_guided.select_rows), or check names (tester_checks.py)
 #   LT_BOSS      optional boss name for the check boss_copy_walk (testers.py --boss, O981 b: an act boss such as caelith too)
 #   LT_MINUTES   wall minutes of the bots (default 60, 5 to 300); a guided run ends sooner when every row has its verdict
+#   LT_MAX_MINUTES the most LT_MINUTES may be (default 300; tools/ci/story_e2e.sh: a long local run)
+#   LT_STORY_END optional last story act of a worldwalk with LT_ONLY=story (0 the prologue .. 6 Act VI; campaign-matrix.yml: the job's act)
 #   LT_TESTERS   the testers.py to run (tools/ci/live_testers_test.py runs this script with a fake one)
 #
 # FAIL rows are the findings, not an error: the exit code is 1 only when the bots could not run (testers.py refused or stopped with an error, no run.json).
@@ -37,12 +39,18 @@ case "$MODE" in
     exit 2
     ;;
 esac
-if ! [[ "$MINUTES" =~ ^[0-9]+$ ]] || [ "$MINUTES" -lt 5 ] || [ "$MINUTES" -gt 300 ]; then
-  echo "LT_MINUTES must be a number from 5 to 300" >&2
+MAX_MINUTES=${LT_MAX_MINUTES:-300}   # tools/ci/story_e2e.sh raises it for a local run; a CI job has 360 minutes
+if ! [[ "$MAX_MINUTES" =~ ^[0-9]+$ ]] || ! [[ "$MINUTES" =~ ^[0-9]+$ ]] || [ "$MINUTES" -lt 5 ] || [ "$MINUTES" -gt "$MAX_MINUTES" ]; then
+  echo "LT_MINUTES must be a number from 5 to $MAX_MINUTES" >&2
   exit 2
 fi
 if [ -n "$ONLY" ] && ! [[ "$ONLY" =~ ^[A-Za-z0-9_:\ ,-]+$ ]]; then
   echo "LT_ONLY: names of rows, areas, checks or world regions separated by commas" >&2
+  exit 2
+fi
+STORY_END=${LT_STORY_END:-}
+if [ -n "$STORY_END" ] && ! [[ "$STORY_END" =~ ^[0-6]$ ]]; then
+  echo "LT_STORY_END: an act from 0 (the prologue) to 6" >&2
   exit 2
 fi
 if [ -n "$BOSS" ] && ! [[ "$BOSS" =~ ^[A-Za-z0-9\ \',-]{1,40}$ ]]; then
@@ -121,6 +129,7 @@ if [ -n "$HOST" ]; then args+=(--host "$HOST"); fi
 if [ -n "$PORT" ]; then args+=(--port "$PORT"); fi
 if [ -n "$ONLY" ]; then args+=(--only "${ONLY// /}"); fi
 if [ -n "$BOSS" ]; then args+=(--boss "$BOSS"); fi
+if [ -n "$STORY_END" ]; then args+=(--story-end "$STORY_END"); fi
 
 echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}${BOSS:+, boss $BOSS}"
 rc=0

@@ -308,6 +308,16 @@ ok(', 3000, 1, 100, 200, 7' in st[1], 'O656: a bot with no cap keeps the old 300
 ok("`looktype`, `sex`)" in st[1] and "86400, 128, 1 FROM" in st[1], 'O822: a male tester in the male look 128')
 st2 = T.setup_statements([dict(bot, cap=17970 + 92 * 25)], lambda b: 'HASH')
 ok(', 20270, 1, 100, 200, 7' in st2[1], 'O656: the capacity of the bot is the real one of its level (17970 + gaincap a level)')
+st3 = T.setup_statements([dict(bot, balance=52000)], lambda b: 'HASH')
+eq((len(st3), st3[2]), (7, "UPDATE `players` SET `balance` = 52000 WHERE `name` = 'Tester Aaa';"), 'setup --story-act: the bank gold of the acts before')
+for _bad in (['setup', '--server-dir', '/s', '--story-act', '2'], ['run', '--server-dir', '/s', '--key-file', '/k', '--closed', '--worldwalk',
+                                                                     '--story-end', '2']):
+    try:
+        T.parse(_bad)
+        ok(False, 'refused: %s' % _bad)
+    except SystemExit:
+        ok(True, 'refused: %s' % _bad)
+eq(T.parse(['setup', '--server-dir', '/s', '--worldwalk', '--story-act', '3']).story_act, 3, '--story-act with --worldwalk')
 try:
     T.setup_statements([dict(bot, name="Tester A'a")], lambda b: 'HASH')
     eq(True, False, 'a bad name never reaches SQL')
@@ -2832,6 +2842,27 @@ try:
     eq(sorted(r for v in _st['split'].values() for r in v), ['city:c'], 'every region to one bot')
     T.worldwalk_end([], _res)
     eq(_st['verdict'], 'INCOMPLETE', 'a run that walked nothing: INCOMPLETE, every target not reached')
+    # Item 16: the story walk on many bots: each bot its own plan and state, no one-walker refusal, deaths per bot at the end
+    with open(os.path.join(_wt, 'data', 'world', 'w1-campaign.json'), 'w') as _f:
+        json.dump({'cities': [{'id': 'c', 'name': 'C', 'temple': [500, 600, 7], 'serves': ['p'],
+                               'npcs': [{'kind': 'quest', 'npc': 'Guide', 'at': [503, 600, 7]}]}],
+                   'acts': [{'id': 'p', 'zones': ['z1']}],
+                   'zones': [{'id': 'z1', 'name': 'Z1', 'start': [520, 600, 7], 'box': [510, 590, 530, 610],
+                              'boss': {'name': 'Boss', 'at': [525, 600, 7]}}]}, _f)
+    _sa = T.parse(['run', '--server-dir', _wt, '--key-file', '/k', '--closed', '--worldwalk', '--only', 'story', '--story-end', '0'])
+    _sres = T.Results(3, None)
+    _sbots = [_WB('Tester Aaa'), _WB('Tester Aab'), _WB('Tester Aac')]
+    with contextlib.redirect_stdout(io.StringIO()):
+        T.worldwalk_setup(_sa, _sbots, _sres, {'stop': False})
+    _sst = _sres.d['worldwalk']
+    eq((sorted(T.WORLDWALK['foot']), _sst['planned']), (['Tester Aaa', 'Tester Aab', 'Tester Aac'], 9), 'three story walkers, 3 targets each')
+    eq(len({id(m['state']) for m in T.WORLDWALK['foot'].values()}), 3, 'each walker its own state')
+    T.WORLDWALK['foot']['Tester Aab']['outcome'] = 'stuck'
+    _sbots[0].deaths_at = [1.0]
+    T.worldwalk_end(_sbots, _sres)
+    eq((_sst['deaths'], _sst['not_reached'], sorted(_sst['story']), _sst['story']['Tester Aab']['outcome']),
+       (1, 9, ['Tester Aaa', 'Tester Aab', 'Tester Aac'], 'stuck'), 'the end folds every walker: deaths, not reached, outcome')
+    eq(_sst['verdict'], 'INCOMPLETE', 'nothing walked: INCOMPLETE')
     ok("TWW.report_lines(res['worldwalk'])" in _src803, 'the report has the O985 section')
     ok(hasattr(T.TesterBot, 'do_worldwalk'), 'the behaviour worldwalk runs')
 finally:
@@ -3184,10 +3215,7 @@ combat.seconds = 300
 combat.alive = lambda: combat.elapsed < 16
 T.asyncio.run(combat.finish_skirmish())
 eq(combat.skirmish_seconds, 16, 'stop the new wait immediately on death')
-_res.d['worldwalk'].update(started_foot=True)
-_res.d['deaths'] = 1
-T.worldwalk_end([], _res)
-eq(_res.d['worldwalk']['deaths'], 1, 'a continuous walk reports the session death even without a return packet')
+
 
 for f in FAILS:
     print('FAIL ' + f)

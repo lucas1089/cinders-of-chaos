@@ -1,0 +1,215 @@
+# Campaign matrix (Item 16, server/README.md "Campaign matrix by act"): the Mystic story walk of testers.py, one job per story act (0 the prologue .. 6
+# Act VI), each on its own live server with the campaign world of this commit (tools/ci/unity_live_check.sh --serve-only, world campaign, as live-testers.yml).
+# Every job: N Mystic bots made by testers.py setup --worldwalk --story-act ACT (the act's town temple, its band floor, the bank gold of the acts before),
+# each sends `!tester campaign act ACT` (TEST ONLY: the acts before marked done) and walks the act's quest steps on foot (run --worldwalk --only story
+# --story-end ACT), each with its own rows, deaths, retries and stuck watch; the job ends when every bot is through or the minutes are over.
+# The job `report` merges the act artifacts (tools/ci/live_testers_report.py merge): the server errors once across the jobs, deaths, stuck spots and the
+# completion by act and by bot (campaign-matrix-report.md / .json, server-errors.txt, the job summary).
+# A job fails only when its set-up fails; FAIL rows and stuck bots are the findings, read in the report.
+# MANUAL ONLY (workflow_dispatch). About 25 minutes of set-up a job, then the minutes given. No secret is used: each job makes its guard key (openssl rand).
+name: Campaign matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      acts:
+        description: "Story acts, one job each, separated by commas (0 the prologue .. 6 Act VI)"
+        required: false
+        default: "0,1,2,3,4,5,6"
+      bots:
+        description: "Mystic bots a job (1 to 20)"
+        required: false
+        default: "15"
+      minutes:
+        description: "Wall minutes the bots of a job play (5 to 270: the 360 min job limit keeps set-up, report and upload); a job ends sooner when every bot is through its act"
+        required: false
+        default: "240"
+      switch_on:
+        description: "Switch ON in the run copy only the systems that ship OFF (tools/ci/live_switches.py)"
+        required: false
+        type: boolean
+        default: true
+      wide_spell_ids:
+        description: "config.lua chaosWideSpellIds = true in the run copy before the install (O998)"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campaign-matrix-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Check the inputs
+    runs-on: ubuntu-24.04
+    outputs:
+      acts: ${{ steps.acts.outputs.acts }}
+    steps:
+      - name: Check the inputs
+        id: acts
+        env:
+          CM_ACTS: ${{ inputs.acts }}
+          CM_BOTS: ${{ inputs.bots }}
+          CM_MINUTES: ${{ inputs.minutes }}
+        run: |
+          if ! [[ "$CM_ACTS" =~ ^[0-6](,[0-6])*$ ]]; then
+            echo "::error::acts must be numbers from 0 to 6 separated by commas"
+            exit 1
+          fi
+          if [ -n "$(tr , '\n' <<< "$CM_ACTS" | sort | uniq -d)" ]; then
+            echo "::error::acts must not repeat an act (one job and one artifact an act)"
+            exit 1
+          fi
+          if ! [[ "$CM_BOTS" =~ ^[0-9]+$ ]] || [ "$CM_BOTS" -lt 1 ] || [ "$CM_BOTS" -gt 20 ]; then
+            echo "::error::bots must be a number from 1 to 20"
+            exit 1
+          fi
+          if ! [[ "$CM_MINUTES" =~ ^[0-9]+$ ]] || [ "$CM_MINUTES" -lt 5 ] || [ "$CM_MINUTES" -gt 270 ]; then
+            echo "::error::minutes must be a number from 5 to 270"
+            exit 1
+          fi
+          echo "acts=[$CM_ACTS]" >> "$GITHUB_OUTPUT"
+
+  act:
+    name: Mystic story, act ${{ matrix.act }}
+    needs: plan
+    runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image (MariaDB 11.8)
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        act: ${{ fromJSON(needs.plan.outputs.acts) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LT_MODE: worldwalk
+      LT_ONLY: story
+      LT_STORY_ACT: ${{ matrix.act }}
+      LT_STORY_END: ${{ matrix.act }}
+      LT_BOTS: ${{ inputs.bots }}
+      LT_MINUTES: ${{ inputs.minutes }}
+      LT_SWITCH: ${{ inputs.switch_on }}
+      LT_WIDE: ${{ inputs.wide_spell_ids }}
+      UL_TESTER_CLASSES: Mystic
+    steps:
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          # All dependencies come from Ubuntu. An unrelated runner feed can return 403 and stop apt before setup.
+          sources=$(mktemp -d)
+          cp /etc/apt/sources.list.d/ubuntu.sources "$sources/"
+          sudo apt-get -o Dir::Etc::sourceparts="$sources" update -qq
+          sudo apt-get -o Dir::Etc::sourceparts="$sources" install -y -qq mariadb-server mariadb-client python3-numpy luajit lua5.3
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+
+      - name: Make the guard key of the run
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Start the server with the Mystic bots of the act
+        env:
+          UL_ASSETS: ${{ github.workspace }}/assets
+          UL_WORK: ${{ runner.temp }}/ul
+          UL_IDENTITIES: chaos
+          UL_CLIENT_PAIR: assets
+          UL_WORLD: campaign
+        run: |
+          mkdir -p "$UL_WORK"
+          if [ "$LT_SWITCH" = true ]; then
+            export UL_SWITCH_ON=all
+          fi
+          if [ "$LT_WIDE" = true ]; then
+            export UL_WIDE_SPELL_IDS=1
+          fi
+          UL_TESTER_RUN="$LT_BOTS" bash chaos/tools/ci/unity_live_check.sh --serve-only
+          test -f "$UL_WORK/testers.env"
+          ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
+
+      - name: Run the story walk of the act
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          mkdir -p "$RUNNER_TEMP/act-${{ matrix.act }}"
+          bash chaos/tools/ci/live_testers.sh "$UL_WORK/testers.env" "$RUNNER_TEMP/act-${{ matrix.act }}"
+
+      - name: Stop the server
+        if: always()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: bash chaos/tools/ci/unity_live_check.sh --stop
+
+      - name: Upload the report of the act
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: act-${{ matrix.act }}
+          # the report (Markdown and JSON), the server errors and console tail, the bots' report, activity log and live files: secrets cut
+          path: |
+            ${{ runner.temp }}/act-${{ matrix.act }}/*.md
+            ${{ runner.temp }}/act-${{ matrix.act }}/*.json
+            ${{ runner.temp }}/act-${{ matrix.act }}/*.txt
+            ${{ runner.temp }}/act-${{ matrix.act }}/botlive/*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  report:
+    name: Campaign matrix report
+    needs: [plan, act]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Download the act reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: act-*
+          path: acts
+
+      - name: Merge the act reports
+        env:
+          CM_ACTS: ${{ needs.plan.outputs.acts }}
+        run: |
+          mkdir -p acts out
+          # every planned act is a folder: an act whose job left no artifact is a "no report" row, not a missing one
+          dirs=()
+          for a in $(tr -d '[]' <<< "$CM_ACTS" | tr , ' '); do
+            mkdir -p "acts/act-$a"
+            dirs+=("acts/act-$a")
+          done
+          python3 -I chaos/tools/ci/live_testers_report.py merge --out out "${dirs[@]}"
+          cat out/campaign-matrix-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the matrix report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: campaign-matrix
+          path: out/*
+          if-no-files-found: warn
+          retention-days: 14

@@ -272,6 +272,52 @@ class Report(unittest.TestCase):
         LR.build(state, 'worldwalk', self.secrets, out, log)
         self.assertIn('Lua error group(s) in the server console', read(os.path.join(out, 'live-testers-report.md')))
 
+    def test_story_matrix_merge(self):
+        # Item 16: per-bot story numbers in the job report, then the matrix's aggregate: errors once across jobs, completion by act and bot
+        def job(name, act, story, log=None):
+            state = os.path.join(self.tmp, 's-' + name)
+            os.makedirs(state)
+            ww = {'world': 'w', 'planned': 4, 'not_reached': 0, 'teleports': 0, 'deaths': 1, 'split': {}, 'rows': [], 'story': story}
+            with open(os.path.join(state, 'run.json'), 'w') as f:
+                json.dump({'logins': 2, 'worldwalk': ww}, f)
+            out = os.path.join(self.tmp, name)
+            self.assertEqual(LR.build(state, 'worldwalk', self.secrets, out, log), 0)
+            return out
+        log = os.path.join(self.tmp, 'tfs3.log')
+        with open(log, 'w') as f:
+            f.write(CONSOLE)
+        done = {'acts': [2, 2], 'planned': 2, 'ok': 2, 'fail': 0, 'deaths': 0, 'retries': 1, 'stuck': 0, 'outcome': 'done', 'level': 90,
+                'done': True, 'last': {'key': 'act:b:boss', 'result': 'ok', 'reason': ''}}
+        stuck = dict(done, ok=1, fail=1, stuck=1, deaths=1, outcome='stuck', done=False,
+                     last={'key': 'act:b:kill:z', 'result': 'fail', 'reason': 'stuck: no progress in 15 min at 1,2,7'})
+        a2 = job('act-2', 2, {'Tester Aka': done, 'Tester Bel': stuck}, log)
+        a3 = job('act-3', 3, {'Tester Cor': dict(done, acts=[3, 3])}, log)
+        md = read(os.path.join(a2, 'live-testers-report.md'))
+        self.assertIn('Story walkers: 1 of 2 through every target.', md)
+        self.assertIn('| Tester Bel | 2-2 | 1/2 | 1 |', md)
+        out = os.path.join(self.tmp, 'matrix')
+        missing = os.path.join(self.tmp, 'act-4')
+        os.makedirs(missing)
+        self.assertEqual(LR.main(['merge', '--out', out, a2, a3, missing]), 0)
+        m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
+        self.assertEqual(m['totals'], {'bots': 3, 'done': 2, 'deaths': 1, 'stuck': 1, 'jobs': 3})
+        by = {a['act']: a for a in m['acts']}
+        self.assertEqual((by[2]['bots'], by[2]['done'], by[2]['rate'], by[3]['rate']), (2, 1, 0.5, 1.0))
+        self.assertEqual(by['act-4']['missing'], 'no report')
+        single = json.loads(read(os.path.join(a2, 'live-testers-report.json')))['server_errors']
+        self.assertEqual(len(m['errors']), len(single))
+        self.assertEqual([e['count'] for e in m['errors']], [2 * e['count'] for e in single])
+        self.assertEqual(m['errors'][0]['jobs'], ['act-2', 'act-3'])
+        text = read(os.path.join(out, 'campaign-matrix-report.md'))
+        self.assertIn('| Act II | 2 | 1 | 50 % |', text)
+        self.assertIn('stuck: no progress in 15 min', text)
+        self.assertIn('in all jobs', read(os.path.join(out, 'server-errors.txt')))
+        self.assertEqual(LR.main(['merge', '--out', out]), 2)
+        self.assertEqual(LR.progress_lines({}), ['no story walker has started yet'])
+        self.assertEqual(LR.progress_lines({'worldwalk': {'story_progress': {'Tester Aka': {
+            'ok': 3, 'planned': 40, 'current': 'act:p:kill:z2', 'level': 14, 'at': [1, 2, 7], 'since': 61}}}}),
+            ['Tester Aka: 3/40 targets ok, on act:p:kill:z2, level 14 at 1,2,7, 61 s since progress'])
+
     def test_no_run(self):
         state = os.path.join(self.tmp, 'empty')
         os.makedirs(state)
@@ -423,6 +469,16 @@ class Workflow(unittest.TestCase):
         self.assertIn('export UL_WIDE_SPELL_IDS=1', wf)
         self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 10, 'a workflow_dispatch has at most 10 inputs')
 
+    def test_campaign_matrix(self):
+        # Item 16: one job per story act, 15 Mystic bots each, the report job merges the acts
+        wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
+        for line in ('act: ${{ fromJSON(needs.plan.outputs.acts) }}', 'LT_STORY_ACT: ${{ matrix.act }}', 'LT_STORY_END: ${{ matrix.act }}',
+                     'UL_TESTER_CLASSES: Mystic', 'LT_ONLY: story', 'UL_WORLD: campaign', 'default: "0,1,2,3,4,5,6"', 'default: "15"',
+                     'timeout-minutes: 360', 'live_testers_report.py merge --out out', 'pattern: act-*', 'fail-fast: false'):
+            self.assertIn(line, wf)
+        self.assertIn('--story-act "$LT_STORY_ACT"', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
+        self.assertIn('args+=(--story-end "$STORY_END")', read(os.path.join(REPO, 'tools', 'ci', 'live_testers.sh')))
+
     def test_world_wiring(self):
         # O985: world=campaign builds the campaign world and installs it; mode worldwalk runs the whole-world walk
         wf = read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml'))
@@ -442,8 +498,9 @@ class Workflow(unittest.TestCase):
                 env.update(LT_ONLY='act:a,city', GITHUB_ENV=os.path.join(folder, 'plain'))
                 subprocess.run(['bash', '-c', script], env=env, check=True)
                 self.assertEqual(read(env['GITHUB_ENV']).splitlines(), ['LT_ONLY=act:a,city'])
-                env.update(LT_ONLY='story:Ranger', LT_BOTS='2', GITHUB_ENV=os.path.join(folder, 'env2'))
-                self.assertNotEqual(subprocess.run(['bash', '-c', script], env=env, capture_output=True).returncode, 0)
+                env.update(LT_ONLY='story:Mystic', LT_BOTS='15', GITHUB_ENV=os.path.join(folder, 'env2'))
+                subprocess.run(['bash', '-c', script], env=env, check=True)   # Item 16: many story walkers, each its own state
+                self.assertEqual(read(env['GITHUB_ENV']).splitlines(), ['LT_ONLY=story', 'UL_TESTER_CLASSES=Mystic'])
         else:
             print('SKIP story:Ranger inputs check: needs bash')
         self.assertIn('UL_WORLD: ${{ inputs.world }}', wf)
