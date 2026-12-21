@@ -195,6 +195,97 @@ sq_only = sq_walk - {(4, 5, 8)}
 p_only = R.Router.from_grid(sq_only).route((2, 2, 8), (6, 2, 8))
 ok(p_only is not None and (4, 2, 8) in p_only, 'still cross diagonal crack when it is the only way')
 
+# Regression: Router._load() runs cleanly (no NameError on C) and ignores decorative lava holes while keeping stairs/grates/doors
+try:
+    import numpy as _np
+except ImportError:
+    _np = None
+
+if _np is not None:
+    import types as _types
+    _tmp_srv = tempfile.mkdtemp()
+    os.makedirs(os.path.join(_tmp_srv, 'data', 'items'))
+    os.makedirs(os.path.join(_tmp_srv, 'data', 'world'))
+    open(os.path.join(_tmp_srv, 'data', 'items', 'items.otb'), 'wb').close()
+    open(os.path.join(_tmp_srv, 'data', 'world', 'testmap.otbm'), 'wb').close()
+    with open(os.path.join(_tmp_srv, 'data', 'items', 'items.xml'), 'w', encoding='latin-1') as _f:
+        _f.write('<items>\n<item id="8972" name="large hole"><attribute key="floorchange" value="down"/></item>\n</items>\n')
+
+    _C = {'ground': 1, 'floorchg': 6, 'door': 7, 'other': 11}
+    _GROUND, _LAVA_HOLE, _STAIRS, _GRATE, _DOOR = 100, 8575, 3687, 430, 1213
+
+    class _FakeDB:
+        def __init__(self, otb, xml=None):
+            N = 65536
+            self.flags = _np.zeros(N, _np.uint32)
+            self.group = _np.zeros(N, _np.uint8)
+            self.cls = _np.full(N, _C['other'], _np.uint8)
+            self.floorchange = _np.zeros(N, bool)
+            self.name = [''] * N
+            self.order = _np.zeros(N, _np.uint8)
+            self.cid = _np.zeros(N, _np.uint16)
+            self.group[_GROUND] = 1
+            self.cls[_GROUND] = _C['ground']
+            self.flags[_LAVA_HOLE] = 16785409
+            self.cls[_LAVA_HOLE] = _C['floorchg']
+            self.name[_LAVA_HOLE] = 'lava hole'
+            self.floorchange[_STAIRS] = True
+            self.cls[_STAIRS] = _C['floorchg']
+            self.name[_STAIRS] = 'stone stairs'
+            self.cls[_GRATE] = _C['floorchg']
+            self.name[_GRATE] = 'sewer grate'
+            self.flags[_DOOR] = 1
+            self.cls[_DOOR] = _C['door']
+            self.name[_DOOR] = 'wooden door'
+            self.cid[_DOOR] = 555
+
+    _stacks = [
+        # z=7: 3x3 walkable around (10,10) + grate at (14,10) + door at (12,10)
+        (9, 10, 7, [_GROUND]), (10, 10, 7, [_GROUND]), (11, 10, 7, [_GROUND]),
+        (12, 10, 7, [_GROUND, _DOOR]), (13, 10, 7, [_GROUND]), (14, 10, 7, [_GROUND, _GRATE]),
+        (20, 10, 7, [_GROUND]),
+        # z=8: decorative lava hole at (10,10) beside (9,10); real stairs at (20,10) beside (19,10); walkable below grate (14,10)
+        (9, 10, 8, [_GROUND]), (10, 10, 8, [_GROUND, _LAVA_HOLE]),
+        (14, 10, 8, [_GROUND]),
+        (19, 10, 8, [_GROUND]), (20, 10, 8, [_GROUND, _STAIRS]),
+    ]
+    _xs, _ys, _zs, _offs, _cnts, _flat = [], [], [], [], [], []
+    for _x, _y, _z, _st in _stacks:
+        _xs.append(_x); _ys.append(_y); _zs.append(_z)
+        _offs.append(len(_flat)); _cnts.append(len(_st)); _flat.extend(_st)
+
+    class _FakeMap:
+        tiles = {'x': _np.array(_xs), 'y': _np.array(_ys), 'z': _np.array(_zs),
+                 'off': _np.array(_offs), 'cnt': _np.array(_cnts), 'house': _np.zeros(len(_stacks), _np.uint32)}
+        items = _np.array(_flat, _np.uint16)
+
+        def stack(self, i):
+            o, c = _offs[i], _cnts[i]
+            return self.items[o:o + c]
+
+    _otbm_mod = _types.ModuleType('otbm')
+    _otbm_mod.load_otbm = lambda _p: _FakeMap()
+    _itemdb_mod = _types.ModuleType('itemdb')
+    _itemdb_mod.C = _C
+    _itemdb_mod.ItemDB = _FakeDB
+    _saved = {k: sys.modules.get(k) for k in ('otbm', 'itemdb')}
+    try:
+        sys.modules['otbm'] = _otbm_mod
+        sys.modules['itemdb'] = _itemdb_mod
+        _lr = R.Router._load(_tmp_srv, 'testmap')
+    finally:
+        for _k, _v in _saved.items():
+            if _v is None:
+                sys.modules.pop(_k, None)
+            else:
+                sys.modules[_k] = _v
+
+    ok(_lr is not None, 'Router._load succeeds without NameError')
+    ok((10, 10, 7) not in _lr.jumps.get((9, 10, 8), ()), 'decorative lava hole 8575 creates no jump to z=7')
+    ok((20, 10, 7) in _lr.jumps.get((19, 10, 8), ()), 'real stone stairs 3687 creates jump up to z=7')
+    ok((14, 10, 8) in _lr.jumps.get((13, 10, 7), ()), 'real sewer grate 430 creates jump down to z=8')
+    eq(_lr.door((12, 10, 7)), (555, 1), 'closed door is registered in router.doors')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldroute_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
