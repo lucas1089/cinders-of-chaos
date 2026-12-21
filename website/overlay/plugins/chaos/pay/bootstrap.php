@@ -127,6 +127,21 @@ function chaos_pay_methods_on(array $s, array $payCfg, ?string $siteUrl = null):
 	return $out;
 }
 
+/** The site's Donate menu entry (setup/chaos_setup.php makes it): location, label, url. */
+const CHAOS_PAY_DONATE_MENU = array('main', 'Donate', 'page?plugin=chaos&p=coins');
+
+/**
+ * B9: puts the Donate menu entry in step with the methods on (chaos_pay_methods_on): shown with one, hidden with none.
+ * $exec runs one parameterized statement (ZnoteX's db()->execute, or ChaosPayDb::exec). Run by setup/chaos_setup.php
+ * and by pay/menu_sync_cli.php (chaos-ctl.sh pay-set of a provider). Returns the methods on.
+ */
+function chaos_pay_sync_donate_menu(callable $exec, ?array $settings = null, ?array $payCfg = null): array {
+	$on = chaos_pay_methods_on($settings ?? chaos_pay_settings(), $payCfg ?? chaos_pay_config());
+	$exec('UPDATE `znote_menu` SET `active` = ? WHERE `location` = ? AND `label` = ? AND `url` = ?;',
+		array_merge(array($on ? 1 : 0), CHAOS_PAY_DONATE_MENU));
+	return $on;
+}
+
 /** Packs keyed by key, from the game server's shop_coins_config.lua (lib.php). */
 function chaos_pay_packs(): array {
 	$out = array();

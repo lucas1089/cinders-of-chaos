@@ -297,13 +297,12 @@ $menu('Fair Play', 'page?plugin=chaos&p=fairplay', 'fa-balance-scale', 13, $worl
 $out .= "menu: The World > Calendar, Creator Program, Fair Play\n";
 // the donation page (plugins/chaos/pages/coins.php): Chaos Coins are a thank-you for a voluntary donation
 // B9: shown only while a method has a provider in /etc/chaos/payments.env (docs/BETA.md section 4: none in the beta);
-// each run puts it back in step, so after pay-set the next site-install shows or hides it
+// each run puts it back in step, and chaos-ctl.sh pay-set of a provider does the same (pay/menu_sync_cli.php)
 require_once $Z . '/plugins/chaos/pay/bootstrap.php';
-$donateId = $menu('Donate', 'page?plugin=chaos&p=coins', 'fa-heart', 16);
-$payOn = chaos_pay_methods_on(chaos_pay_settings(), chaos_pay_config());
-if ($donateId > 0) {
-	db()->execute('UPDATE `znote_menu` SET `active` = ? WHERE `id` = ?;', [$payOn ? 1 : 0, $donateId]);
-}
+$menu('Donate', 'page?plugin=chaos&p=coins', 'fa-heart', 16);
+$payOn = chaos_pay_sync_donate_menu(static function (string $sql, array $params) {
+	db()->execute($sql, $params);
+});
 $out .= 'menu: Donate (' . ($payOn ? 'on: ' . implode(', ', $payOn) : 'hidden: no payment method on') . ")\n";
 // the staff's player reports and anti-bot log (plugins/chaos/pages/reports.php): admin accounts only, under ZnoteX's
 // "Admin Panel" entry when it is there

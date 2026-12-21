@@ -497,7 +497,8 @@
 #                               CHAOS_PAYPAL_CLIENT_SECRET CHAOS_PAYPAL_WEBHOOK_ID CHAOS_PAYPAL_ENV (sandbox|live)
 #                               CHAOS_PAYPAL_CATEGORY (DONATION|DIGITAL_GOODS). Empty input empties the value. The payer
 #                               salt (CHAOS_PAY_PAYER_SALT) is made once, at random, when it is empty. A running
-#                               chaos-payworker restarts
+#                               chaos-payworker restarts. A provider (PIX / PAYPAL) also shows or hides the site's Donate
+#                               menu entry (the site's plugins/chaos/pay/menu_sync_cli.php; a warning when no site yet)
 #   pay-test                    read-only checks with the saved credentials: Mercado Pago GET /users/me (pix=CODE ok|fail,
 #                               site, token kind), PayPal OAuth token of CHAOS_PAYPAL_ENV's host (paypal=CODE ok|fail,
 #                               env), and for each method that is on an unsigned POST to its webhook URL (401 = ok: the
@@ -5098,6 +5099,22 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         pay_write "$pname" "$pval" || { unset pval; die "cannot write $PENV"; }
         if [ -n "$pval" ]; then echo "pay-set: $pname saved (${#pval} characters)"; else echo "pay-set: $pname emptied"; fi
         unset pval
+        # B9 / L8: a provider switch shows or hides the site's Donate menu entry now, not at the next site-install
+        case $pname in
+          CHAOS_PAY_PIX_PROVIDER|CHAOS_PAY_PAYPAL_PROVIDER)
+            psd=$(setting CHAOS_SITE_DIR /var/www/chaos)
+            pcli="$psd/plugins/chaos/pay/menu_sync_cli.php"
+            if [ ! -f "$pcli" ]; then
+              echo "warning: site not installed ($pcli missing): the Donate menu follows at the next site-install" >&2
+            elif ! command -v php >/dev/null 2>&1; then
+              echo "warning: php-not-found: the Donate menu follows at the next site-install" >&2
+            elif pout=$(CHAOS_PAY_ENV="$PENV" php "$pcli" --site "$psd" 2>&1); then
+              printf 'pay-set: %s\n' "$pout" | pay_redact
+            else
+              printf 'warning: the Donate menu could not be updated: %s\n' "$pout" | pay_redact >&2
+            fi
+            ;;
+        esac
         # the worker reads the file only at start; the webhook reads it on each call
         if [ "$(systemctl is-active "$PUNIT" 2>/dev/null | head -n 1)" = active ]; then
           if systemctl restart "$PUNIT"; then echo "$PUNIT was running: restarted with the new setting"
