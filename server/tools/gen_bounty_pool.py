@@ -105,6 +105,7 @@ OWNER = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_owner_
 OBLIQUE = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_oblique_looks.csv'))   # O847, client pair 96: the same shape
 PACK = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_pack_looks.csv'))   # O909, client pair 109: the same shape
 BANANA = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_banana_looks.csv'))   # O948, client pair 118: the same shape
+DONOR2 = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_donor2_looks.csv'))   # O1062, client pair 122: the same shape
 
 
 def committed_look(name, look):
@@ -145,7 +146,10 @@ def committed_look(name, look):
     if k2 and look == k2[1]:
         return k2[0]
     b2 = BANANA.get(name)       # O948: from client pair 118 the step `bananamonsters` writes the Crimson Lich and the Stormguard the same way
-    return b2[0] if b2 and look == b2[1] else look
+    if b2 and look == b2[1]:
+        return b2[0]
+    d2 = DONOR2.get(name)       # O1062: from client pair 122 the step `monsterdonor2looks` writes the recoloured donor looks the same way
+    return d2[0] if d2 and look == d2[1] else look
 
 
 def attr(tag, name):
