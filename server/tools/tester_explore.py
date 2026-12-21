@@ -479,7 +479,7 @@ class Explorer:
 
 
 # ------------------------------------------------------------------------------------------------ the exploration walk
-def step_obstacle(origin, tile):
+def step_obstacle(origin, tile, allow_jump=False):
     '''Reject a stale leg or an obstructed next tile without sending a walk packet.'''
     if not isinstance(tile, dict) or tile.get('err'):
         return 'no tile reply'
@@ -491,6 +491,11 @@ def step_obstacle(origin, tile):
         return 'solid'
     if tile.get('creature'):
         return 'occupied'
+    if not allow_jump:
+        if tile.get('change'):
+            return 'floor change'
+        if tile.get('dest'):
+            return 'teleport'
     return None
 
 
@@ -506,7 +511,10 @@ async def floor_change(io, act):
     """O840 follow-up: one floor change of a walk (TX.floor_action): the step onto a stair or a hole, a ladder or a grate used, the rope
     used on a rope spot"""
     if act[0] == 'step':
-        await io.walk(act[1])
+        if hasattr(io, 'walk_floor'):
+            await io.walk_floor(act[1])
+        else:
+            await io.walk(act[1])
     elif act[0] == 'use':
         await io.use_at(act[1], act[2], act[3])
     elif act[0] == 'rope':
