@@ -2,7 +2,8 @@
 """Debuff icons of game_debufficons (O944; client/MANIFEST.md "Debuff icons (O944)").
 
 One strip client/overlay/data/images/chaos/debuffs/debuff_icons.png: a 12 x 12 cell per kind, in the order of
-debufficons_logic.lua L.KINDS (burn freeze shock poison bleed curse slow soak daze stun confuse). Each glyph is drawn
+debufficons_logic.lua L.KINDS (burn freeze shock poison bleed curse slow soak daze stun confuse weaken
+sunder expose taunt). Each glyph is drawn
 here from a 10 x 10 mask ('#' white at alpha 255, '+' white at alpha 144) with a 1 px black ring at alpha 144 round it, so
 the module tints the white with the kind's colour (setImageColor) and the ring keeps it readable on any ground. Alpha is
 0, 144 or 255 only. No art file is read.
@@ -152,6 +153,55 @@ GLYPHS = [
         '..........',
         '....##....',
         '....##....',
+    ]),
+    # the new spells' debuffs (O982): damage dealt down, armour broken, resistance down, taunted
+    ('weaken', [
+        '....##....',
+        '....##....',
+        '....##....',
+        '....##....',
+        '.#..##..#.',
+        '.##.##.##.',
+        '..######..',
+        '...####...',
+        '....##....',
+        '##########',
+    ]),
+    ('sunder', [
+        '.###..###.',
+        '.###.####.',
+        '.##..####.',
+        '.###..###.',
+        '.####.###.',
+        '..###..#..',
+        '..####.#..',
+        '...##.#...',
+        '....#.#...',
+        '..........',
+    ]),
+    ('expose', [
+        '...####...',
+        '..#....#..',
+        '.#..##..#.',
+        '#..####..#',
+        '#.##++##.#',
+        '#.##++##.#',
+        '#..####..#',
+        '.#..##..#.',
+        '..#....#..',
+        '...#..#...',
+    ]),
+    ('taunt', [
+        '...####...',
+        '...####...',
+        '...####...',
+        '...####...',
+        '....##....',
+        '....##....',
+        '..........',
+        '...####...',
+        '...####...',
+        '..........',
     ]),
 ]
 KINDS = [k for k, _ in GLYPHS]

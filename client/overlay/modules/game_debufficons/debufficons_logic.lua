@@ -8,9 +8,11 @@ local L = DebuffIconsLogic
 L.OPCODE = 185                 -- server ChaosOpcodes.debuffIcons
 L.OPTION = 'debuffIcons'       -- Options > Graphics "Debuff icons under monster bars" (base patch 0246), default on
 -- the kinds in index order (server debuff_icons_config.lua `kinds`: the same list) = the cells of debuff_icons.png
-L.KINDS = { 'burn', 'freeze', 'shock', 'poison', 'bleed', 'curse', 'slow', 'soak', 'daze', 'stun', 'confuse' }
+L.KINDS = { 'burn', 'freeze', 'shock', 'poison', 'bleed', 'curse', 'slow', 'soak', 'daze', 'stun', 'confuse',
+  'weaken', 'sunder', 'expose', 'taunt' }
 -- what shows first when a monster has more than MAX: what holds it, then what hurts it
-L.PRIORITY = { 'stun', 'freeze', 'slow', 'confuse', 'burn', 'bleed', 'poison', 'shock', 'curse', 'soak', 'daze' }
+L.PRIORITY = { 'stun', 'freeze', 'slow', 'confuse', 'burn', 'bleed', 'poison', 'shock', 'curse', 'soak', 'daze',
+  'taunt', 'sunder', 'expose', 'weaken' }
 -- the tint of each kind's white glyph: ChaosKit token values (client/tools/gen_ui_kit.py TOKENS)
 L.TINTS = {
   burn = '#ec6232',     -- element.fire
@@ -24,6 +26,10 @@ L.TINTS = {
   daze = '#f6e27a',     -- element.holy
   stun = '#ffd040',     -- rarity.legendary
   confuse = '#e080d0',  -- tint.chaos
+  weaken = '#b0a090',   -- element.physical (the new spells' damage dealt debuff, O982)
+  sunder = '#d9743a',   -- class.warrior (armour)
+  expose = '#a35cf0',   -- rarity.rare (resistance)
+  taunt = '#f07a66',    -- danger.text
 }
 L.IMAGE = '/images/chaos/debuffs/debuff_icons'
 L.CELL = 12                    -- px of a cell of the strip
@@ -176,6 +182,7 @@ end
 L.NAMES = {
   burn = 'Burning', freeze = 'Frozen', shock = 'Shocked', poison = 'Poisoned', bleed = 'Bleeding', curse = 'Cursed',
   slow = 'Slowed', soak = 'Soaked', daze = 'Dazed', stun = 'Stunned', confuse = 'Confused',
+  weaken = 'Weakened', sunder = 'Sundered', expose = 'Exposed', taunt = 'Taunted',
 }
 
 function L.seconds(row, now)

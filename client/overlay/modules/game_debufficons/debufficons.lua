@@ -1,5 +1,5 @@
 -- game_debufficons (client/MANIFEST.md "Debuff icons (O944)"): small icons of the debuffs a monster carries (burn, freeze,
--- shock, poison, bleed, curse, slow, soak, daze, stun, confusion) in a row under its health bar on the map, and under the
+-- shock, poison, bleed, curse, slow, soak, daze, stun, confusion, and the new spells' weaken, sunder, expose, taunt) in a row under its health bar on the map, and under the
 -- bar of the monster you attack (game_monsterbar, its `debuffs` row). Your own debuffs are bright, another player's dim;
 -- a 1 px line under an icon shrinks with the time left (none when the server knows no end), a number of stacks shows in
 -- the tooltip of the monster bar row. At most 6 a monster (DebuffIconsLogic.MAX).

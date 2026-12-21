@@ -276,4 +276,27 @@ p = onHealth(pen, brute, -1000, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE, ORIGIN_ME
 eq(p, -880); scheduled[1].fn((unpack or table.unpack)(scheduled[1].args))
 eq(strikes[1].min, -(352 + 100), "40% of 880 + 100")
 
+-- Aura of Kindled Faith (423): the mana tick reads the aura's narrowed state key "elemental:holy" (ChaosClassAuras.auraKey), the
+-- key new_spells_effects.lua writes; it read row.elemental and never gave mana (review of PR #823)
+do
+	local faith = ChaosNewSpells and ChaosNewSpells.spells and ChaosNewSpells.spells.kindledfaith
+	if faith then
+		local CA = ChaosClassAuras
+		local fp = creature({id = 16, voc = TEMPLAR, player = true})
+		local gained = 0
+		function fp:getMaxMana() return 10000 end
+		function fp:addMana(v) gained = gained + v end
+		CA.state[16] = {[CA.auraKey(faith)] = {spellId = faith.id, untilMs = T.now() + 1000, value = faith.value}}
+		events.ChaosTemplarFaithMana.onThink(2000)
+		eq(gained, math.floor(10000 * faith.manaShare), "Kindled Faith gives mana under its state key")
+		CA.state[16] = {elemental = {spellId = faith.id, untilMs = T.now() + 1000, value = faith.value}}
+		gained = 0
+		events.ChaosTemplarFaithMana.onThink(2000)
+		eq(gained, 0, "the plain kind is not its key")
+		CA.state[16] = nil
+	else
+		error("the Templar line config is not loaded")
+	end
+end
+
 print("templar_test: OK")

@@ -24,6 +24,8 @@ K.state = st
 local watchers = {}   -- player id -> known {monster id -> {sig, ends}}
 local watching = 0
 local condRows        -- {{type, kind}} resolved once
+local newRows         -- K.newSpellRows of the new spells' debuffs, kept once a line config is loaded (an empty list is asked again)
+local newBySpell      -- spell id -> its row
 local scans = 0
 
 local function nowMs()
@@ -86,8 +88,33 @@ function K.noteTick(creature, attacker, primaryType, origin)
 	end
 end
 
+local function newSpellRows()
+	if not newRows then
+		local N = rawget(_G, "ChaosNewSpells")
+		local list = (N and N.ofKind and N.subOf and rawget(_G, "CONDITION_ATTRIBUTES"))
+			and K.newSpellRows(cfg, N.ofKind("debuff"), N.subOf) or {}
+		if #list == 0 then
+			return list -- no line loaded yet: asked again next scan, never kept empty
+		end
+		newRows, newBySpell = list, {}
+		for _, r in ipairs(list) do
+			newBySpell[r[3]] = r
+		end
+	end
+	return newRows
+end
+
 local function conditionsOf(creature)
 	local out = {}
+	for _, r in ipairs(newSpellRows()) do
+		local c = creature:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, r[1])
+		if c then
+			local ticks = c:getTicks() or 0
+			for _, kind in ipairs(r[2]) do
+				out[#out + 1] = {kind, ticks}
+			end
+		end
+	end
 	for _, r in ipairs(rows()) do
 		local c = creature:getCondition(r[1])
 		if not c and creature:hasCondition(r[1]) then
@@ -97,6 +124,44 @@ local function conditionsOf(creature)
 		end
 	end
 	return out
+end
+
+-- the owner of a new spell's debuff: after the cast (the cast event of engine patch 0008, ChaosSpellEvents, one Lua state for
+-- every interface) the monsters round the caster that now hold a fresh timer of that spell are marked as the caster's, so its
+-- icon is bright for it even on a monster nobody hit yet (the condition itself names no caster)
+function K.noteNewSpellCast(player, spellId)
+	if watching == 0 or not player or not spellId then
+		return 0
+	end
+	newSpellRows()
+	local r = newBySpell and newBySpell[spellId]
+	if not r then
+		return 0
+	end
+	local now, n = nowMs(), 0
+	local list = Game.getSpectators(player:getPosition(), false, false, cfg.viewX, cfg.viewX, cfg.viewY, cfg.viewY)
+	for _, c in ipairs(list) do
+		if c:isMonster() then
+			local cond = c:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, r[1])
+			local ticks = cond and cond:getTicks() or 0
+			if K.freshTimer(ticks, r[4]) then
+				for _, kind in ipairs(r[2]) do
+					K.mark(st, c:getId(), kind, ticks, player:getId(), 0, now)
+				end
+				n = n + 1
+			end
+		end
+	end
+	return n
+end
+if not (rawget(_G, "ChaosSpellEvents") and ChaosSpellEvents.set) then
+	pcall(dofile, "data/lib/chaos_spell_events.lua")
+end
+local SE = rawget(_G, "ChaosSpellEvents")
+if SE and SE.set then
+	SE.set("cast", "debuff_icons_owner", function(player, _, id)
+		K.noteNewSpellCast(player, id)
+	end)
 end
 
 local function statusMarksOf(id)
