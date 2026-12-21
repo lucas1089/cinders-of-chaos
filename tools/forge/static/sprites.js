@@ -182,7 +182,8 @@
     const gateBadge = it.gate
       ? `<span class="badge ${it.gate.pass ? 'badge-ok' : 'badge-err'}">${it.gate.pass ? 'PASS' : 'FAIL'}</span>`
       : '';
-    const refBadge = it.golden_ref ? '<span class="badge badge-gold">ref</span>' : (it.approved_method_ref ? '<span class="badge badge-gold">§3.8.1</span>' : '');
+    const refLabel = it.format === 'struct_ref' ? '§3.8.2' : '§3.8.1';
+    const refBadge = it.golden_ref ? '<span class="badge badge-gold">ref</span>' : (it.approved_method_ref ? `<span class="badge badge-gold">${refLabel}</span>` : '');
     const statusCls = it.status === 'approved' ? 'spr-approved' : (it.status === 'rejected' ? 'spr-rejected' : '');
     const sw = (it.swatches || []).map((c) => `<span class="spr-sw" style="background:${B().esc(c)}" title="${B().esc(c)}"></span>`).join('');
     const thumbUrl = `/api/sprites/frame?slug=${encodeURIComponent(it.slug)}&mode=stand&dir=S&frame=0`;

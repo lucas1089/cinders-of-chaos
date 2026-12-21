@@ -17,7 +17,7 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from .config import ForgeConfig, ensure_under
 
@@ -165,6 +165,70 @@ class StudyStore:
             progress_cb(100, f"Estudo de {DOMAIN_META[domain]['pt']} concluído.")
         return res
 
+    def _scan_study_dirs(
+        self,
+        exts: Tuple[str, ...],
+        category: str,
+        skip_paths: Optional[Set[str]] = None,
+        max_per_dir: int = 120,
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """Read-only depth-2 scan of configured cfg.study_dirs using generic labels."""
+        rows: List[Dict[str, Any]] = []
+        total_matched = 0
+        ext_set = {e.lower() for e in exts}
+        skipped = skip_paths or set()
+        for idx, entry in enumerate(self.cfg.study_dirs or [], 1):
+            raw = str((entry or {}).get("path") or "").strip() if isinstance(entry, dict) else str(entry or "").strip()
+            if not raw:
+                continue
+            base = Path(raw).expanduser()
+            try:
+                resolved_base = base.resolve()
+            except OSError:
+                continue
+            if not resolved_base.is_dir():
+                continue
+            found_in_dir = 0
+            candidates: List[Path] = []
+            try:
+                for p in sorted(resolved_base.iterdir()):
+                    if p.is_file():
+                        candidates.append(p)
+                    elif p.is_dir() and not p.name.startswith("."):
+                        try:
+                            for sub in sorted(p.iterdir()):
+                                if sub.is_file():
+                                    candidates.append(sub)
+                        except OSError:
+                            continue
+            except OSError:
+                continue
+            for fp in candidates:
+                if fp.suffix.lower() not in ext_set:
+                    continue
+                try:
+                    rp = str(fp.resolve())
+                except OSError:
+                    continue
+                if rp in skipped:
+                    continue
+                total_matched += 1
+                if found_in_dir >= max_per_dir:
+                    continue
+                found_in_dir += 1
+                rows.append({
+                    "key": f"study_{idx}:{fp.name}",
+                    "name": fp.name,
+                    "category": category,
+                    "source_kind": fp.suffix.lower().lstrip("."),
+                    "priority": "lower",
+                    "tiles": 0,
+                    "crops_est": 0,
+                    "pickupable_ignored": 0,
+                    "badge": "indexado",
+                })
+        return rows, total_matched
+
     def _study_maps(self) -> Dict[str, Any]:
         sources: List[Dict[str, Any]] = []
         anomalies: List[Dict[str, Any]] = []
@@ -201,9 +265,13 @@ class StudyStore:
                     "jump_id": row["id"],
                 })
 
+        seen_map_paths: Set[str] = set()
         if self.maps:
             for src in self.maps.style_sources:
                 sources.append(src)
+                rp = str(src.get("rel_path") or "")
+                if rp:
+                    seen_map_paths.add(rp)
                 if src.get("source_kind") == "style_json":
                     p = self.maps.known_styles.get(src["key"])
                     if p and p.is_file():
@@ -217,6 +285,24 @@ class StudyStore:
                         except (OSError, json.JSONDecodeError):
                             pass
 
+        skip_abs: Set[str] = set()
+        for entry in (self.cfg.map_style_dirs or []):
+            raw_d = str((entry or {}).get("path") or "").strip() if isinstance(entry, dict) else str(entry or "").strip()
+            if not raw_d:
+                continue
+            dpath = Path(raw_d).expanduser()
+            try:
+                rd = dpath.resolve()
+            except OSError:
+                continue
+            if rd.is_dir():
+                for fp in rd.iterdir():
+                    if fp.is_file() and f"{rd.name}/{fp.name}" in seen_map_paths:
+                        skip_abs.add(str(fp.resolve()))
+
+        extra_maps, extra_maps_total = self._scan_study_dirs((".otbm", ".png", ".webp"), "pasta estudo", skip_paths=skip_abs)
+        sources.extend(extra_maps)
+
         bands = [
             {"key": "area_tiles", "label": "Tamanho do plano", "unit": "tiles", "house_p10": _pct(areas_w, 10), "house_p50": _pct(areas_w, 50), "house_p90": _pct(areas_w, 90), "ref_p10": 6000, "ref_p50": 14000, "ref_p90": 26000},
             {"key": "zones", "label": "Zonas por plano", "unit": "zonas", "house_p10": _pct(zones_n, 10), "house_p50": _pct(zones_n, 50), "house_p90": _pct(zones_n, 90), "ref_p10": 3, "ref_p50": 6, "ref_p90": 12},
@@ -228,7 +314,7 @@ class StudyStore:
             {"label": "Planos", "value": str(len(plans))},
             {"label": "Fontes estilo", "value": str(len(sources))},
             {"label": "Anomalias", "value": str(len(anomalies))},
-            {"label": "Mediana tiles", "value": str(int(_pct(areas_w, 50)))},
+            {"label": "Pastas estudo", "value": str(extra_maps_total)},
         ]
         return {"summary": summary, "sources": sources, "bands": bands, "anomalies": anomalies[:40]}
 
@@ -301,6 +387,9 @@ class StudyStore:
                     "badge": "aprendido",
                 })
 
+        extra_spr, _extra_spr_total = self._scan_study_dirs((".png", ".webp", ".obd", ".dat", ".spr", ".otb"), "pasta estudo")
+        sources.extend(extra_spr)
+
         anomalies.append({
             "severity": "info",
             "title": "Referências oficiais ativas",
@@ -357,6 +446,9 @@ class StudyStore:
                         "jump_tab": "study",
                         "jump_id": "art_ui",
                     })
+        extra_ui, _extra_ui_total = self._scan_study_dirs((".png", ".webp", ".otui"), "pasta estudo")
+        sources.extend(extra_ui)
+
         bands = [
             {"key": "wcag_contrast", "label": "Contraste texto/fundo", "unit": "×", "house_p10": _pct(contrasts, 10) or 4.5, "house_p50": _pct(contrasts, 50) or 7.2, "house_p90": _pct(contrasts, 90) or 14.0, "ref_p10": 4.5, "ref_p50": 7.0, "ref_p90": 15.0},
         ]
@@ -489,6 +581,9 @@ class StudyStore:
                     "pickupable_ignored": 0,
                     "badge": "aprendido",
                 })
+        extra_aud, _extra_aud_total = self._scan_study_dirs((".ogg", ".wav", ".mp3"), "pasta estudo")
+        sources.extend(extra_aud)
+
         bands = [
             {"key": "audio_dbfs", "label": "Pico 50ms (level_made)", "unit": "dBFS", "house_p10": _pct(levels, 10) or -18.0, "house_p50": _pct(levels, 50) or -11.0, "house_p90": _pct(levels, 90) or -6.0, "ref_p10": -18.0, "ref_p50": -12.0, "ref_p90": -6.0},
         ]

@@ -44,7 +44,7 @@ DIRS = ("N", "E", "S", "W")
 DIR_NAMES = {"N": "north", "E": "east", "S": "south", "W": "west"}
 COL_MAP_CLASS_REDRAW = {"N": 0, "E": 1, "S": 2, "W": 3}
 
-DEFAULT_CATEGORIES = ["classes", "monstros", "chefes", "nb3"]
+DEFAULT_CATEGORIES = ["classes", "monstros", "chefes", "nb3", "struct_refs"]
 GOLDEN_REFS = {"crimsonlich", "plaguemedic"}
 EXCLUDED_REFS = {"ghoulshaman"}
 
@@ -64,6 +64,7 @@ EXPORT_KINDS: Dict[str, Tuple[str, str]] = {
 EXECUTORS: List[Dict[str, str]] = [
     {"id": "nb3_oblique", "label": "NB3 Oblíquo (cinders_oblique_64)"},
     {"id": "gemini_redraw", "label": "Gemini Redraw (2 passadas §3.8.1)"},
+    {"id": "gemini_struct", "label": "Ref. estrutural (§3.8.2 — struct_refs)"},
     {"id": "code_fix", "label": "Pós-processamento (craft_fix / pixel_grid / idle)"},
     {"id": "sprite_gate", "label": "Revalidação sprite_gate.py"},
     {"id": "human", "label": "Artista / revisão manual"},
@@ -131,6 +132,15 @@ def _analyze_rgba(w: int, h: int, rgba: bytes) -> Tuple[List[str], int, List[int
         swatches.append("#1d1916")
     anchor = [max(0, max_x), max(0, max_y)] if max_x >= 0 else [w - 1, h - 1]
     return swatches, magenta, anchor
+
+
+def _pad_to_square_rgba(w: int, h: int, rgba: bytes, cell: int) -> bytes:
+    """Center horizontally and bottom-align a rectangular RGBA frame inside a square cell."""
+    buf = bytearray(cell * cell * 4)
+    dx = max(0, (cell - w) // 2)
+    dy = max(0, cell - h)
+    obd_export.blit_rgba(cell, cell, buf, w, h, rgba, dx, dy)
+    return bytes(buf)
 
 
 class SpriteStudioStore:
@@ -357,6 +367,28 @@ class SpriteStudioStore:
                 "Ember Cultist (§3.8.1)", approved_method=True,
             )
 
+        # 8. §3.8.2 structural reference sheets (art_import/struct_refs/*.png)
+        sr_dir = self.art_root / "struct_refs"
+        if sr_dir.is_dir():
+            for fp in sorted(sr_dir.glob("*.png")):
+                k = fp.stem
+                slug = f"struct_{k}"
+                label = "Human Base (§3.8.2)" if k == "human_base" else f"{k.replace('_', ' ').title()} (§3.8.2)"
+                _register(
+                    slug, fp, "struct_ref", "struct_refs", "struct_refs",
+                    label, approved_method=True,
+                    csv_row={"tiles": "2x2"},
+                )
+
+        # 9. §3.8.2 structural-ref NB3 1-pass result (ember_cultist_struct)
+        ecs_sheet = self.art_root / "nb3_tests" / "ember_cultist_struct" / "sheet.png"
+        if ecs_sheet.is_file():
+            _register(
+                "ember_cultist_struct", ecs_sheet, "struct_ref", "nb3", "struct_ref_nb3_1pass",
+                "Ember Cultist Struct (§3.8.2)", approved_method=True,
+                csv_row={"tiles": "2x2"},
+            )
+
         # Facing CSV & build_pair scripts
         self._facing_rows = []
         fcsv = self.art_root / "facing.csv"
@@ -395,6 +427,20 @@ class SpriteStudioStore:
                     for r in range(1, min(rows, 9))
                 ]
                 idle[d] = [stand[d]]
+        elif fmt == "struct_ref":
+            w, h, rgba = obd_export.decode_png_rgba(path.read_bytes())
+            # 128x448 layout: 4 cols (N,E,S,W) x 7 rows (32x64 frames; rows 0 and 4 standing).
+            cw = max(1, w // 4)
+            ch = max(1, h // 7)
+            cell = max(cw, ch)
+            for d, col in COL_MAP_CLASS_REDRAW.items():
+                frames: List[bytes] = []
+                for r in range(7):
+                    crop = obd_export.crop_rgba(w, h, rgba, col * cw, r * ch, cw, ch)
+                    frames.append(_pad_to_square_rgba(cw, ch, crop, cell))
+                stand[d] = frames[0]
+                idle[d] = [frames[0], frames[4]] if len(frames) >= 5 else [frames[0]]
+                walk[d] = frames
         else:
             for d in DIRS:
                 dn = DIR_NAMES[d]
@@ -846,18 +892,48 @@ class SpriteStudioStore:
         info = self.known_sprites[slug]
         if progress_cb:
             progress_cb(20, f"Executando sprite_gate.py em {slug}...")
-        cmd = [
-            sys.executable, "-I",
-            str(self.sprites_tools / "sprite_gate.py"),
-            "--input", info["path"],
-            "--json",
-        ]
-        proc = subprocess.run(cmd, cwd=str(self.repo), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+        tmp_dir_obj: Optional[tempfile.TemporaryDirectory[str]] = None
+        gate_input = info["path"]
+        extra_args: List[str] = []
+        try:
+            if info["format"] == "struct_ref":
+                bundle = self._decode_sprite(slug)
+                cell = int(bundle["cell"])
+                tmp_dir_obj = tempfile.TemporaryDirectory(prefix="forge_gate_sr_")
+                troot = Path(tmp_dir_obj.name)
+                for d in DIRS:
+                    dn = DIR_NAMES[d]
+                    wdir = troot / "walk" / dn
+                    wdir.mkdir(parents=True, exist_ok=True)
+                    for idx, fr in enumerate(bundle["walk"][d]):
+                        (wdir / f"frame_{idx:03d}.png").write_bytes(obd_export.encode_png_rgba(cell, cell, fr))
+                    idir = troot / "idle" / dn
+                    idir.mkdir(parents=True, exist_ok=True)
+                    for idx, fr in enumerate(bundle["idle"][d]):
+                        (idir / f"frame_{idx:03d}.png").write_bytes(obd_export.encode_png_rgba(cell, cell, fr))
+                    (troot / f"{dn}.png").write_bytes(obd_export.encode_png_rgba(cell, cell, bundle["stand"][d]))
+                gate_input = str(troot)
+                extra_args = ["--kind", "outfit_2"]
+            cmd = [
+                sys.executable, "-I",
+                str(self.sprites_tools / "sprite_gate.py"),
+                "--input", gate_input,
+                *extra_args,
+                "--json",
+            ]
+            proc = subprocess.run(cmd, cwd=str(self.repo), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+        finally:
+            if tmp_dir_obj is not None:
+                tmp_dir_obj.cleanup()
         raw_out = (proc.stdout or "").strip()
         try:
             gate = json.loads(raw_out)
         except json.JSONDecodeError:
             gate = {"pass": False, "fails": [proc.stderr.strip() or raw_out or f"exit {proc.returncode}"], "warns": [], "metrics": {}}
+        if info["format"] == "struct_ref":
+            gate.setdefault("warns", []).append(
+                "Referência estrutural §3.8.2: base reta (inclinação 0); a faixa 9–26 px vale para monstros (O728)."
+            )
         cat = self._load_catalog()
         cur = dict((cat.get("items") or {}).get(slug) or {})
         cur["gate"] = gate
@@ -891,6 +967,13 @@ class SpriteStudioStore:
                 cmd_preview = f"python3 -I client/tools/sprites/gemini_redraw.py ref --tight --dir north {info['rel_path']}"
             else:
                 cmd_preview = f"python3 -I client/tools/sprites/gemini_redraw.py ref --tight --dir {direction} {info['rel_path']} && check {direction}"
+        elif executor == "gemini_struct":
+            col_x = {"north": 0, "east": 32, "south": 64, "west": 96}[direction]
+            cmd_preview = (
+                f"python3 -I client/tools/sprites/gemini_redraw.py ref out_{direction}.png "
+                f"client/tools/sprites/art_import/struct_refs/human_base.png@{col_x},0,32,64 "
+                f"--tight --dir {direction} && check {direction} --kind outfit_2"
+            )
         elif executor == "nb3_oblique":
             cmd_preview = f"python3 -I client/tools/sprites/nb3_craft.py --preset cinders_oblique_64 --ref {info['rel_path']}"
         elif executor == "code_fix":

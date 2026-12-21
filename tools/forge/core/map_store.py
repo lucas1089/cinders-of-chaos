@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from . import map_png_learn
 from .config import ForgeConfig, VALID_MAP_STYLE_CATEGORIES, ensure_under
+from .sprites import parse_otb_pickupable_ids
 
 COMPILE_LOCK = threading.Lock()
 SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
@@ -172,6 +173,7 @@ class MapStore:
         self.rules_info: List[Dict[str, str]] = []
         self.style_sources: List[Dict[str, Any]] = []
         self.last_seeds: Dict[str, Dict[str, Any]] = {}
+        self._otb_pickup_cache: Tuple[str, int, Set[int]] = ("", 0, set())
         self.reload()
 
     def _cache_path(self) -> Path:
@@ -347,13 +349,36 @@ class MapStore:
         self.style_sources = sources
 
     def _pickupable_ids(self) -> Set[int]:
-        """Collect known pickupable item ids from repo tables for OTBM filtering."""
+        """Collect pickupable item ids from chaos_items.xml and items.otb (FLAG_PICKUPABLE)."""
         ids: Set[int] = set()
         items_xml = self.repo / "server" / "data" / "items" / "chaos_items.xml"
         if items_xml.is_file():
             txt = items_xml.read_text(encoding="utf-8", errors="ignore")
             for m in re.finditer(r'<item\s+id="(\d+)"[^>]*>', txt):
                 ids.add(int(m.group(1)))
+
+        otb_path: Optional[Path] = None
+        base = self.cfg.resolved_base_dir()
+        pair = self.cfg.resolved_pair_dir()
+        for cand in (
+            (base / "items" / "items.otb") if base else None,
+            (pair / "items.otb") if pair else None,
+        ):
+            if cand is not None and cand.is_file():
+                otb_path = cand
+                break
+        if otb_path is not None:
+            try:
+                mtime = int(otb_path.stat().st_mtime)
+                ck_path, ck_mtime, ck_ids = self._otb_pickup_cache
+                if ck_path == str(otb_path) and ck_mtime == mtime:
+                    ids.update(ck_ids)
+                else:
+                    parsed = parse_otb_pickupable_ids(otb_path)
+                    self._otb_pickup_cache = (str(otb_path), mtime, parsed)
+                    ids.update(parsed)
+            except OSError:
+                pass
         return ids
 
     def overview(self) -> Dict[str, Any]:

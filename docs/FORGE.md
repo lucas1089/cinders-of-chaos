@@ -236,6 +236,7 @@ A referência estrutural é uma folha nossa que já tem a pose, o tamanho, os qu
 Resultado do teste: uma passada só bastou, sem âncoras. O cultista seguiu a pose e os pés da base nos 28 quadros, e a direção do rosto passou nas quatro direções.
 Fica aberto: a base é reta (inclinação 0), e a figura também. A faixa de 9 a 26 px vale para monstros (O728). Para roupas de jogador do tamanho 2 x 2, a inclinação vem da folha estrutural.
 O artesanato (`craft_check`) reprova 4 a 6 linhas no leste e no oeste. São detalhes de ruído e de poucas faixas de luz, corrigíveis pelo passo de arte.
+Implementado na Forge: `struct_refs/human_base.png` e `ember_cultist_struct/sheet.png` indexados no catálogo com executor `Ref. estrutural (§3.8.2 — struct_refs)`. Guia de uso local em [tools/forge/README.md](../tools/forge/README.md).
 
 ### 3.9 Looks, áudio, QA, empacotamento, site, cliente, créditos, config, ajustes e ajuda (fase 7)
 
