@@ -171,6 +171,22 @@ def main():
     check(n2 and N.plan(n2, W, E) is not None and n2.is_door((15, 5, 7)), 'the cached map plans and knows doors')
     check(N.NavMap.load(cpath, [['m', 1, 3]]) is None, 'a cache of another map time is not used')
 
+    # blocks, not one dense box (live run 50864702823: one box over the base world's floors took 9.3 GB)
+    far = {(x, y, 7): [GRASS] for x in range(0, 5) for y in range(0, 5)}
+    far.update({(x, y, 7): [GRASS] for x in range(20000, 20005) for y in range(30000, 30005)})
+    far[(20005, 30005, 7)] = [GRASS, WALL]
+    fnav = N.NavMap.build(KINDS, CD.World(far), list(far))
+    cells = sum(f.w * f.h for fs in fnav.floors.values() for f in fs)
+    check(len(fnav.floors[7]) == 2 and cells == 50, 'two far rooms are two small blocks: %d cells' % cells)
+    check(fnav.walkable((2, 2, 7)) and fnav.walkable((20004, 30004, 7)) and not fnav.walkable((10000, 15000, 7)), 'both rooms walkable, the void not')
+    check(fnav.comp((2, 2, 7)) != fnav.comp((20002, 30002, 7)) and fnav.comps == 2, 'each block its own region')
+    fpath = os.path.join(d, 'far.gz')
+    fnav.save(fpath, [['far']])
+    f2 = N.NavMap.load(fpath, [['far']])
+    check(f2 is not None and f2.comp((20002, 30002, 7)) == fnav.comp((20002, 30002, 7)) and len(f2.floors[7]) == 2, 'blocks survive the cache')
+    check(N.split_blocks([(0, 0, 7), (16, 0, 7), (40, 0, 7), (40, 20, 7)]) and
+          sorted(len(g) for g in N.split_blocks([(0, 0, 7), (16, 0, 7), (40, 0, 7), (40, 20, 7)])) == [1, 1, 2], 'a band over 16 empty tiles cuts a block')
+
     # the capped build (live run 50864702823: the base world's build OOM-killed the run on a 16 GB runner)
     mi = os.path.join(d, 'meminfo')
     with open(mi, 'w') as f:

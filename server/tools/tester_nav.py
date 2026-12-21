@@ -49,7 +49,7 @@ DOOR_RADIUS = 15
 VALVES = {'waypoint': 30.0, 'route': 300.0, 'travel': 900.0}
 ROUTE_KINDS = ('walk', 'hunt', 'portal', 'door', 'npc', 'use', 'wait')
 OTB_USEABLE, OTB_MOVEABLE = 1 << 4, 1 << 6
-CACHE_VERSION = 1
+CACHE_VERSION = 2       # 2: a floor is a list of blocks (split_blocks)
 
 
 def octile(a, b):
@@ -126,9 +126,58 @@ class Floor:
         return y * self.w + x if 0 <= x < self.w and 0 <= y < self.h else -1
 
 
+BLOCK_GAP = 16          # tiles of nothing that cut a floor in two blocks (2 or more: 8-way neighbours never reach across)
+GRID = 64               # the cell of the block index
+
+
+def _cuts(ps, axis, gap):
+    """ps cut where the sorted coordinate `axis` jumps by more than gap"""
+    ps = sorted(ps, key=lambda p: p[axis])
+    out, cur = [], [ps[0]]
+    for a, b in zip(ps, ps[1:]):
+        if b[axis] - a[axis] > gap:
+            out.append(cur)
+            cur = []
+        cur.append(b)
+    out.append(cur)
+    return out
+
+
+def split_blocks(ps, gap=BLOCK_GAP):
+    """the points of one floor in groups whose boxes hold no empty band wider than gap, cut along x and y until none is left. One dense
+    box over the base world's floors (the content areas at x 14340-18972, the world at 31500-33800) took 9.3 GB (live run 50864702823)"""
+    todo, out = [list(ps)], []
+    while todo:
+        g = todo.pop()
+        parts = _cuts(g, 0, gap)
+        if len(parts) == 1:
+            parts = _cuts(g, 1, gap)
+        if len(parts) == 1:
+            out.append(g)
+        else:
+            todo.extend(parts)
+    return out
+
+
 class NavMap:
     def __init__(self):
-        self.floors, self.portals, self.by_comp, self.comps = {}, [], {}, 0
+        self.floors, self.portals, self.by_comp, self.comps, self.grid = {}, [], {}, 0, {}
+
+    def _index(self):
+        """(z, x // GRID, y // GRID) -> the blocks over that cell"""
+        self.grid = {}
+        for z, fs in self.floors.items():
+            for f in fs:
+                for gx in range(f.x0 // GRID, (f.x0 + f.w - 1) // GRID + 1):
+                    for gy in range(f.y0 // GRID, (f.y0 + f.h - 1) // GRID + 1):
+                        self.grid.setdefault((z, gx, gy), []).append(f)
+
+    def block(self, p):
+        """the block of floor p[2] whose box holds p, else None"""
+        for f in self.grid.get((p[2], p[0] // GRID, p[1] // GRID), ()):
+            if f.idx(p[0], p[1]) >= 0:
+                return f
+        return None
 
     # -------------------------------------------------- build
     @classmethod
@@ -155,21 +204,23 @@ class NavMap:
         by_z = {}
         for p in stand | doors:
             by_z.setdefault(p[2], []).append(p)
-        for z, ps in by_z.items():
-            xs, ys = [p[0] for p in ps], [p[1] for p in ps]
-            f = Floor(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
-            f.door = {(p[0], p[1]) for p in ps if p in doors}
-            for p in ps:
-                f.lab[f.idx(p[0], p[1])] = -1
-            nav.floors[z] = f
+        for z, zps in by_z.items():
+            nav.floors[z] = []
+            for ps in split_blocks(zps):
+                xs, ys = [p[0] for p in ps], [p[1] for p in ps]
+                f = Floor(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
+                f.door = {(p[0], p[1]) for p in ps if p in doors}
+                for p in ps:
+                    f.lab[f.idx(p[0], p[1])] = -1
+                nav.floors[z].append(f)
+        nav._index()
         nav._label()
         nav._portals(kinds, world, fc_tiles, teleports)
         return nav
 
     def _label(self):
         n = 0
-        for z in sorted(self.floors):
-            f = self.floors[z]
+        for f in (f for z in sorted(self.floors) for f in self.floors[z]):
             lab, w, h = f.lab, f.w, f.h
             for start in range(len(lab)):
                 if lab[start] != -1:
@@ -223,7 +274,7 @@ class NavMap:
 
     # -------------------------------------------------- read
     def comp(self, p):
-        f = self.floors.get(p[2])
+        f = self.block(p)
         if f is None:
             return 0
         i = f.idx(p[0], p[1])
@@ -233,7 +284,7 @@ class NavMap:
         return self.comp(p) > 0
 
     def is_door(self, p):
-        f = self.floors.get(p[2])
+        f = self.block(p)
         return bool(f) and (p[0], p[1]) in f.door
 
     def step_cost(self, a, b, seed=None):
@@ -259,13 +310,14 @@ class NavMap:
     # -------------------------------------------------- cache
     def save(self, path, key):
         meta = {'v': CACHE_VERSION, 'key': key, 'comps': self.comps, 'portals': [p.row() for p in self.portals],
-                'floors': {str(z): [f.x0, f.y0, f.w, f.h, sorted(f.door)] for z, f in self.floors.items()}}
+                'floors': {str(z): [[f.x0, f.y0, f.w, f.h, sorted(f.door)] for f in fs] for z, fs in self.floors.items()}}
         tmp = path + '.tmp'
         with gzip.open(tmp, 'wb') as out:
             head = json.dumps(meta).encode()
             out.write(b'%d\n' % len(head) + head)
             for z in sorted(self.floors):
-                out.write(self.floors[z].lab.tobytes())
+                for fl in self.floors[z]:
+                    out.write(fl.lab.tobytes())
         os.replace(tmp, path)
 
     @classmethod
@@ -279,14 +331,16 @@ class NavMap:
                     return None
                 nav = cls()
                 for z in sorted(meta['floors'], key=int):
-                    x0, y0, w, h, door = meta['floors'][z]
-                    fl = Floor(x0, y0, w, h)
-                    fl.lab = array.array('i')
-                    fl.lab.frombytes(f.read(4 * w * h))
-                    fl.door = {tuple(d) for d in door}
-                    nav.floors[int(z)] = fl
+                    nav.floors[int(z)] = []
+                    for x0, y0, w, h, door in meta['floors'][z]:
+                        fl = Floor(x0, y0, w, h)
+                        fl.lab = array.array('i')
+                        fl.lab.frombytes(f.read(4 * w * h))
+                        fl.door = {tuple(d) for d in door}
+                        nav.floors[int(z)].append(fl)
         except (OSError, ValueError, KeyError, EOFError):
             return None
+        nav._index()
         nav.comps = meta['comps']
         nav.portals = [Portal(*r) for r in meta['portals']]
         for pt in nav.portals:
