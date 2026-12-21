@@ -8359,6 +8359,15 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_spellbook spell preview (O890)
   ["Grid"] = "Grade",
   ["Switch between the spell playing on a small stage and its plain area grid."] = "Alterna entre a magia tocando num pequeno palco e a grade simples da área.",
+  -- client_chaos_loginqueue (S4) and the stock waiting window of client_entergame (waitinglist.otui, characterlist.lua)
+  ["The server is full."] = "O servidor está cheio.",
+  ["You are at place %d of %d in the queue."] = "Você está na posição %d de %d na fila.",
+  ["You are at place %d in the queue."] = "Você está na posição %d na fila.",
+  ["You moved up 1 place."] = "Você subiu 1 posição.",
+  ["You moved up %d places."] = "Você subiu %d posições.",
+  ["Please Wait"] = "Aguarde",
+  ["Abort"] = "Cancelar",
+  ["Trying to reconnect in %s seconds."] = "Tentando reconectar em %s s.",
   -- client_chaos_sociallogin (O903); the error texts are run-time keys of sociallogin_core.lua errorText
   ["Login with Google or Discord"] = "Entrar com Google ou Discord",
   ["Sign in with %s"] = "Entrar com %s",

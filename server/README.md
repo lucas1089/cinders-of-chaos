@@ -295,6 +295,9 @@ server/
                                       count the tester bots like players; never the record or the waiting list (see "Tester
                                       bots", Testers count as players; header src/chaostesterscounted.h,
                                       tools/chaostesterscounted_test.cpp, tools/testers_counted_patch_test.py)
+  src-patches/0105-login-queue-place-of-total.patch   engine: the login waiting list counts a place from the front of
+                                      the list (it counted from the end, so the first in line got in last) and sends
+                                      "place N of M" (see "Login waiting list (src-patch 0105, S4)"; tools/login_queue_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -47821,6 +47824,20 @@ rebuild with 0001-0101 (admin app: Painel > Recompilar engine > Recompilar, then
 ## Login prefetch bypass inside SQL transactions (src-patch 0104) (engine `src-patches/0104-login-prefetch-txn-bypass.patch`, `tools/login_prefetch_txn_patch_test.py`)
 
 While `prefetchTxn.active` is true, `ChaosPrefetch::statementDone` (patch 0031) defers advancing `writeClock` until `COMMIT`/`ROLLBACK`. Adding `&& !prefetchTxn.active` to `Database::storeQuery` prevents login scripts inside an open transaction from reading stale pre-transaction cached rows instead of their own uncommitted writes.
+
+## Login waiting list (src-patch 0105, S4) (engine `src-patches/0105-login-queue-place-of-total.patch`, `tools/login_queue_patch_test.py`, client `client_chaos_loginqueue`)
+
+With `maxPlayers` reached, the engine's waiting list answers a login with the 0x16 message and a retry time; the client
+waits, then logs in again. Two fixes in `protocolgame.cpp`:
+- **Place from the front.** `findClient` counted a waiting player's place from the end of its list, so the first in line
+  read the last place and, since the capacity check `online + place <= maxPlayers` uses the same number, was let in last.
+  The place now counts from the front (premium list first, as before).
+- **Length of the list.** The text is "Too many players online.\nYou are at place N of M on the waiting list.", M the two
+  lists together (never under N). Load tests fold the numbers (`loadtest.py`), so equal causes still group.
+
+Leaving the queue (Abort) or losing the connection needs no message: the entry expires 15 s after its retry time
+(`getTimeout`), as in the base. Testers and staff never wait (0059 and the base). The client module puts the place
+and the length into the stock waiting window in the player's language (client/MANIFEST.md).
 
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 

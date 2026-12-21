@@ -36,7 +36,7 @@ Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md
 - `altar_config.lua`: `enabled = false` (F3 pendente sessão humana da equipe).
 - `wandering_paths_config.lua`: `enabled = false` (F6 desligado).
 - **F2 (`new_spells`)**: `PAIR_ASSETS = 121`, `PAIR_MEGA5 = 122`, `PAIR_DONOR2 = 122` (aguardando build do par 122 e checagem `new_spells` ao vivo).
-- **S4 (fila de espera visível)**: sem janela no overlay do cliente ainda.
+- **S4 (fila de espera visível)**: em código (src-patch 0105, módulo `client_chaos_loginqueue`); falta build da engine e teste num servidor cheio.
 - **S6 (nota de patch do beta)**: última nota em `server/data/patchnotes/` é `2026-12-09.pt-br.md`.
 - **Bloqueios humanos/VPS**: `B1–B3, B5, B7–B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
