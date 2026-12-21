@@ -12625,6 +12625,28 @@ The server logged zero deaths. The walk counted three when the run stopped durin
 the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
 targets not reached. An interrupted repeat leaves the previous verdict intact.
 
+### The story bot in Acts II to VI
+
+The story walk is a tester. Nothing here moves a campaign floor: each zone still opens at its band floor.
+- The level gate may hunt longer: `GRIND_PER_LEVEL` (240 s) a level to gain, at least `GRIND_MAX`, at most `GRIND_CAP` (2 h).
+  Before, 41 to 55 before the Fortaleza did not fit in 30 min.
+- A boss zone's own spawns count as a cleared hunt. Spawns within `BOSS_CLEAR` (10) tiles of the boss are left out.
+  The first gate of Acts II, IV and VI now hunts the boss zone before it (Fortaleza 55-80 for 80), not a zone 25-45 levels lower.
+- An act begun on another floor (Escadaria Partida in the sky, A Ferida in hell) has no cleared hunt on its floor.
+  Its first gate hunts that zone's own spawns. Before, the gate was skipped as "another floor".
+- A boss waits for the middle of its zone's band (`BOSS_SHARE`: Grael 67, Velkara 160, Caelith 397).
+  The gate hunts the boss zone's spawns, and the act's apothecary refills the bag first when it holds under `BOSS_SUPPLIES`
+  (50 health, 150 mana potions). This stop never visits the Gambler.
+- The bot buys the strongest stock potion its level drinks (`POTION_TIERS`): strong from 50, great from 80, ultimate from 130,
+  supreme health from 200. The ids and prices are Veyra's (`apothecary_config.lua`, her XML); the test holds them equal.
+  `count` reads every tier the level drinks. Helper v78 `info` names the strongest stock potion carried (`H.STOCK_POTIONS`).
+- The departure of each act buys mana potions up to `mana_target`: 500 in Act I, 600 in Act II, 700 in Act III, then 800.
+  The bag's free capacity and the gold stop it first.
+- In a boss fight a held bot targets the boss's adds and totems first (`tester_fight.BOSS_ADDS`, read from
+  `boss_mechanics_config.lua`): Tithe Coffer, Pyre Censer, War Banner, Hellforge Anvil, Faceless Idol.
+- A gate whose restock bought nothing (`dry`) arms no potion watch: there is no second trip to break a leg off for.
+Tests: `tester_worldwalk_test.py`, `tester_fight_test.py`, `tests/tester_helper_test.lua`.
+
 ### The story bot buys gear at the Gambler (O1050)
 
 Live run 49931214440: a level 43 Mystic still in its level 8 gear lost 35 % of its mana to one charger hit.

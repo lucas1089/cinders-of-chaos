@@ -1914,6 +1914,17 @@ do
 	eq(H.pickPotion("mana", ever, cnt, 300, 7620), 32265, "O823: pickPotion: the highest tier carried")
 	eq(H.pickPotion("mana", ever, cnt, 100, 7620), 32086, "O823: pickPotion: not a tier above its level")
 	eq(H.pickPotion("health", ever, cnt, 300, 7618), nil, "O823: pickPotion: the mana flasks are no health potion")
+	-- v78: the stock tiers, strongest first, within the level
+	local tiers = {}
+	local function tc(id) return tiers[id] or 0 end
+	tiers[7620], tiers[7589] = 30, 40
+	eq(H.pickPotion("mana", {}, tc, 55, H.STOCK_POTIONS.mana), 7589, "v78: pickPotion: the strong mana potion before the plain one")
+	eq(H.pickPotion("mana", {}, tc, 40, H.STOCK_POTIONS.mana), 7620, "v78: pickPotion: not a stock tier above its level")
+	tiers[7589] = 0
+	eq(H.pickPotion("mana", {}, tc, 55, H.STOCK_POTIONS.mana), 7620, "v78: pickPotion: the plain potion once the strong ones are gone")
+	tiers[8473] = 3
+	eq(H.pickPotion("health", {}, tc, 150, H.STOCK_POTIONS.health), 8473, "v78: pickPotion: the ultimate health potion at 150")
+	check(HELPER_VERSION >= 78, "the helper is version 78 or later (stock potion tiers)")
 	local savedIT = ItemType
 	ItemType = function(id) return {getClientId = function() return id + 100000 end} end
 	t5.getItemCount = function(_, id) return id == 32086 and 1 or 0 end

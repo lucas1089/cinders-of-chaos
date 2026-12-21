@@ -183,11 +183,22 @@ function H.pickPotion(line, everfull, count, level, stockId)
 	if best then
 		return best.id
 	end
-	if stockId and (tonumber(count(stockId)) or 0) > 0 then
-		return stockId
+	-- stockId: one stock potion id, or a list of {id, level} strongest first (H.STOCK_POTIONS): the first the level drinks and the bag holds
+	local stock = type(stockId) == "table" and stockId or {{stockId, 0}}
+	for _, s in ipairs(stock) do
+		if type(s) == "table" and tonumber(s[1]) and (tonumber(s[2]) or 0) <= (tonumber(level) or 0) and (tonumber(count(s[1])) or 0) > 0 then
+			return s[1]
+		end
 	end
 	return nil
 end
+
+-- Veyra's stock potions by line, strongest first, with the stock drink level (apothecary_config.lua C.potions): a story bot buys
+-- the strongest its level drinks (tester_worldwalk.py POTION_TIERS) and drinks it before a weaker one it still carries
+H.STOCK_POTIONS = {
+	health = {{26031, 200}, {8473, 130}, {7591, 80}, {7588, 50}, {7618, 0}},
+	mana = {{26029, 130}, {7590, 80}, {7589, 50}, {7620, 0}}
+}
 
 H.NPC_TALK = 3 -- tiles within which the NPC library hears a greeting (NpcHandler.talkRadius): `path npc` across a counter (O823)
 function H.pathDirections(path)

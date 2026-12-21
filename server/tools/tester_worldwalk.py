@@ -94,6 +94,14 @@ PACK_WAITS = 3         # ... waits in one walk that end with monsters still besi
 PACK_MAX = 30          # is not counted in REPLANS, at most PACK_MAX of them (a long route crosses hunt after hunt)
 PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
 GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
+# The gate's budget grows with the levels it must gain (41 -> 55 before the Fortaleza did not fit in 1800 s), at most GRIND_CAP.
+GRIND_PER_LEVEL = 240.0
+GRIND_CAP = 7200.0
+# A boss is fought from the middle of its zone's band on (Grael 67 of 55-80, Caelith 397 of 395-400). Tester only: the campaign
+# floors are the zones' bands. The gate hunts the boss zone's own spawns, BOSS_CLEAR tiles and more from the boss.
+BOSS_SHARE = 0.5
+BOSS_CLEAR = 10
+BOSS_SUPPLIES = (50, 150)   # health and mana potions under which the bot walks to the act's apothecary before a boss
 GRIND_BLOCKS = 6       # O1046: blocked patrol legs of one level wait before it gives up
 # O1049: health and mana potions under which the level gate walks back to
 # the act's apothecary. Live run 49915813254: the gate took the Mystic from
@@ -110,6 +118,16 @@ GRIND_POTION_FLOOR = 40
 GEAR_SLOT_ORDER = ('Armor', 'Legs', 'Helmet', 'Boots')
 GEAR_KEEP = 2000       # gold left in bank and bag after the pieces and the base potion refill
 POTION_GOLD = (45, 50)  # Veyra's health and mana potion prices: the base refill to 100 / 100 is kept back from the Gambler
+# Veyra's stock potions (apothecary_config.lua C.potions and her XML shop_buyable: level, id, name, price) and the weight of one
+# (cap units; shortcut: the stock items.xml weights as remembered, the base tree is not in git: read them if a buy is refused for cap).
+# The bot buys the strongest its level may drink, so the shield holds from Grael on. Every class drinks any potion (O175).
+POTION_TIERS = {
+    'health': ((0, 7618, 'health potion', 45, 270), (50, 7588, 'strong health potion', 100, 290),
+               (80, 7591, 'great health potion', 190, 310), (130, 8473, 'ultimate health potion', 310, 310),
+               (200, 26031, 'supreme health potion', 500, 350)),
+    'mana': ((0, 7620, 'mana potion', 50, 270), (50, 7589, 'strong mana potion', 80, 290),
+             (80, 7590, 'great mana potion', 120, 310), (130, 26029, 'ultimate mana potion', 350, 310)),
+}
 GEAR_EVERY = 5         # levels between two visits to the Gambler while the level gate hunts
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
@@ -333,6 +351,11 @@ def zone_floor(z):
     return None
 
 
+def mana_target(index):
+    """the mana potions the act's departure buys up to: 300 in the prologue, 500 in Act I (the descent to Grael), +100 an act to 800"""
+    return 300 if index == 0 else min(800, 400 + 100 * index)
+
+
 def story_plan(world):
     """Mirror the campaign's talk, hunting, waypoint and boss objectives in data order."""
     camp = (world or {}).get('campaign') or {}
@@ -357,22 +380,28 @@ def story_plan(world):
             if not z or not pos(z.get('start')):
                 return []
             at = pos(z['start'])
-            # O1046: a zone is entered at its band floor. Below it the bot
-            # hunts on in the last hunt it cleared, as a player would.
+            boss = z.get('boss') if zid == act['zones'][-1] else None
+            x1, y1, x2, y2 = z.get('box') or (0, 0, -1, -1)
+            patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2
+                            and not (boss and pos(boss.get('at')) and p[2] == boss['at'][2] and cheb(p, pos(boss['at'])) <= BOSS_CLEAR))
+            # O1046: a zone is entered at its band floor. Below it the bot hunts on in the last hunt it cleared, as a player would.
+            # An act begun on another floor (the sky, hell) has no cleared hunt there: the gate hunts the zone's own spawns (tester only).
+            grind = last_patrol if not last_patrol or last_patrol[0][2] == at[2] else (patrol or last_patrol)
             floor = zone_floor(z)
-            gate = dict(level=floor, grind=last_patrol) if floor and last_patrol else {}
+            gate = dict(level=floor, grind=grind) if floor and grind else {}
             if zid == act['zones'][-1]:
-                boss = z.get('boss')
                 if not boss or not pos(boss.get('at')):
                     return []
                 steps.append(target(rid + ':reach', 'zone', rid, at, z['name'], **gate))
-                steps.append(target(rid + ':boss', 'boss', rid, pos(boss['at']), boss['name']))
+                fight = {}
+                band = z.get('level')
+                if floor and patrol and isinstance(band, (list, tuple)) and len(band) > 1 and isinstance(band[1], int) and band[1] > floor:
+                    fight = dict(level=floor + int((band[1] - floor) * BOSS_SHARE), grind=patrol)
+                steps.append(target(rid + ':boss', 'boss', rid, pos(boss['at']), boss['name'], **fight))
             else:
-                x1, y1, x2, y2 = z['box']
-                patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2)
                 steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol, **gate))
-                if patrol:
-                    last_patrol = patrol
+            if patrol:
+                last_patrol = patrol   # the boss zone's spawns too: the next act's first gate hunts there, not two zones back
         # Walk through camp between the prologue hunts. Later acts start at
         # the quest giver, so visit that town's vendors before heading out.
         departure = steps[2 if index == 0 else 1]
@@ -384,7 +413,8 @@ def story_plan(world):
             if 'apothecary' in vendors:
                 # 49606376499 spent 290 of 300 on the way to Fortaleza.
                 # Act I still has the descent to Grael and the return trip.
-                departure['shop'] = dict(vendors['apothecary'], mana_target=500 if index == 1 else 300)
+                # Acts II-VI hunt and fight above level 80 with more mana a minute: 600, 700, then 800 (the bag's cap stops it first).
+                departure['shop'] = dict(vendors['apothecary'], mana_target=mana_target(index))
                 if 'loot_buyer' in vendors:
                     departure['shop']['buyer'] = vendors['loot_buyer']
                 if 'gambler' in vendors:   # O1050
@@ -392,6 +422,9 @@ def story_plan(world):
                 for s in steps:   # O1049: the gate buys where the act starts
                     if s.get('grind'):
                         s['restock'] = dict(departure['shop'])
+                    if s['kind'] == 'boss':   # the bag topped up before the boss, when it holds under BOSS_SUPPLIES (no Gambler trip)
+                        s['shop'] = dict(departure['shop'], enough=BOSS_SUPPLIES)
+                        s['shop'].pop('gambler', None)
         for step, mark in enumerate(steps, 1):
             mark.update(act_index=index, step=step, final=index == len(story_acts) - 1)
             marks.append(mark)
@@ -497,15 +530,37 @@ async def fight_hold(io, secs):
     return False
 
 
+def potion_tier(line, level):
+    """the row of POTION_TIERS[line] a bot of `level` buys: the strongest it may drink"""
+    rows = POTION_TIERS[line]
+    lv = level if isinstance(level, int) else 0
+    return [r for r in rows if r[0] <= lv][-1]
+
+
+def potion_ids(level, most=4):
+    """the potion ids `count` reads for a bot of `level`: each line's tiers it may drink, the strongest `most` (the helper's
+    COUNT_MAX is 8). A potion of a lower tier left in the bag is drunk too, so it counts"""
+    lv = level if isinstance(level, int) else 0
+    return {line: [r[1] for r in rows if r[0] <= lv][-most:] for line, rows in POTION_TIERS.items()}
+
+
+def potion_rows_named(shop, names):
+    """the rows of an NPC's trade window that are the potions `names` (health name, mana name): (health row, mana row)"""
+    rows = {str(i.get('name') or '').lower(): i for i in shop or [] if int(i.get('buy') or 0) > 0}
+    return tuple(rows.get(n) for n in names)
+
+
 async def potion_stock(io, record, stage):
-    """Read the actual bag, not the number of use packets sent."""
-    answer = await io.helper('count 7618 7620', 'count', ANSWER)
-    if not isinstance(answer, dict) or answer.get('err'):
+    """Read the actual bag, not the number of use packets sent: (health potions, mana potions) of every tier the level drinks"""
+    ids = potion_ids(getattr(bot_of(io), 'level', None))
+    answer = await io.helper('count ' + ' '.join(str(i) for i in ids['health'] + ids['mana']), 'count', ANSWER)
+    if not isinstance(answer, dict) or answer.get('err') or not isinstance(answer.get('n'), list):
         return None
     record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
-    counts = {item['id']: item['n'] for item in answer.get('n', [])}
-    if 7618 in counts and 7620 in counts:
-        return counts[7618], counts[7620]
+    counts = {item['id']: item['n'] for item in answer['n'] if isinstance(item, dict)}
+    if not any(i in counts for i in ids['health']) or not any(i in counts for i in ids['mana']):
+        return None
+    return sum(counts.get(i, 0) for i in ids['health']), sum(counts.get(i, 0) for i in ids['mana'])
 
 
 async def story_tree(io, state):
@@ -529,6 +584,11 @@ async def story_tree(io, state):
     return entry
 
 
+def grind_budget(level, need):
+    """seconds the level gate may hunt: GRIND_PER_LEVEL a level to gain, at least GRIND_MAX, at most GRIND_CAP"""
+    return min(GRIND_CAP, max(GRIND_MAX, (need - level) * GRIND_PER_LEVEL))
+
+
 async def level_gate(io, ex, state, t, record):
     """O1046: before a zone above the bot's level, hunt on in the last cleared hunt (t['grind']) until the bot reaches the
     zone's band floor (t['level']), at most GRIND_MAX seconds. Live run 49618537217: the Mystic walked into Vilas Dizimadas
@@ -539,10 +599,11 @@ async def level_gate(io, ex, state, t, record):
     if not need or not spots or not isinstance(level, int) or level >= need:
         return 'foot'
     started = io.now()
-    record.update({'from': level, 'need': need})
+    budget = grind_budget(level, need)
+    record.update({'from': level, 'need': need, 'budget': round(budget)})
     todo = []
     dry = False   # a trip that left the mana potions under GRIND_RESTOCK (no gold, no room): no second trip in this gate
-    while io.alive() and io.now() - started < GRIND_MAX:
+    while io.alive() and io.now() - started < budget:
         if getattr(bot, 'level', 0) >= need:
             break
         await story_tree(io, state)
@@ -571,7 +632,7 @@ async def level_gate(io, ex, state, t, record):
             return 'foot'
         p = min(todo, key=lambda q: (cheb(here, q), q))
         todo.remove(p)
-        if held and held[1] >= GRIND_POTION_FLOOR:   # under it (a restock that bought none) the leg goes on as before
+        if held and not dry and held[1] >= GRIND_POTION_FLOOR:   # under it, or dry (no trip to break off for), the leg goes on as before
             bot_info = getattr(bot, 'helper', None)
             pots = ((bot_info.get('info') or {}).get('potions') if isinstance(bot_info, dict) else None) or {}
             if pots.get('mana') == 0:
@@ -612,7 +673,7 @@ async def camp_supplies(io, ex, state, shop, record):
 
 
 def potion_keep(held, floor=GEAR_KEEP, prices=POTION_GOLD):
-    """O1050: the gold the Gambler leaves: the base refill to 100 health and 100 mana potions at Veyra's prices, and the floor"""
+    """O1050: the gold the Gambler leaves: the base refill to 100 health and 100 mana potions at Veyra's prices (of the bot's tier), and the floor"""
     h, m = held if held else (0, 0)
     return floor + max(0, 100 - h) * prices[0] + max(0, 100 - m) * prices[1]
 
@@ -622,16 +683,22 @@ async def camp_potions(io, ex, state, shop, record):
     async def stock(stage):
         return await potion_stock(io, record, stage)
 
+    level = getattr(bot_of(io), 'level', None)
+    tier = potion_tier('health', level), potion_tier('mana', level)
+    names = tier[0][2], tier[1][2]
+
     def can_buy_mana(stage, amount):
         bag = record.get(stage + '_bag', {})
-        return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * 270
-                and bag.get('bank', 0) + bag.get('money', 0) >= amount * 50)
+        return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * tier[1][4]
+                and bag.get('bank', 0) + bag.get('money', 0) >= amount * tier[1][3])
 
     before = await stock('before')
     record['before'] = before
     mana_target = shop.get('mana_target', 300)
     record['mana_target'] = mana_target
-    if not before or (before[0] >= 100 and before[1] >= mana_target):
+    record['potions'] = list(names)
+    enough = shop.get('enough') or (100, mana_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
+    if not before or (before[0] >= enough[0] and before[1] >= enough[1]):
         return 'foot'
     # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
     buyer = shop.get('buyer')
@@ -656,7 +723,7 @@ async def camp_potions(io, ex, state, shop, record):
         previous = 'shop'
         record['after'] = held
         if hp or mp:
-            result = await io.shop_here(shop['n'], order=(hp, mp))
+            result = await io.shop_here(shop['n'], order=(hp, mp), names=names)
             record['window'] = bool(result and result.get('window'))
             record['refill'] = record['after'] = await stock('refill')
             previous = 'refill'
@@ -669,7 +736,7 @@ async def camp_potions(io, ex, state, shop, record):
                 record['after'] = await stock(previous)
                 if record['after'] == record['refill'] and can_buy_mana(previous, mp) and io.alive():
                     record['retry_requested'] = (0, mp)
-                    retry = await io.shop_here(shop['n'], order=(0, mp))
+                    retry = await io.shop_here(shop['n'], order=(0, mp), names=names)
                     record['retry_window'] = bool(retry and retry.get('window'))
                     previous = 'retry'
                     record['retry'] = record['after'] = await stock(previous)
@@ -678,7 +745,9 @@ async def camp_potions(io, ex, state, shop, record):
                 previous = None  # never build a reserve on a partial delivery
         # A quieter walk may bring a partial reserve back to town. Finish
         # each stack before starting the next one, checking the actual cost.
-        for target_mp, stage in ((200, 'reserve'), (300, 'return'), (400, 'boss'), (500, 'home')):
+        stages = {200: 'reserve', 300: 'return', 400: 'boss', 500: 'home'}
+        for target_mp in range(200, mana_target + 1, 100):
+            stage = stages.get(target_mp, 'stock%d' % target_mp)
             if target_mp > mana_target or previous is None or not io.alive():
                 break
             held = record['after']
@@ -689,7 +758,7 @@ async def camp_potions(io, ex, state, shop, record):
                 break
             mp += amount
             record['requested'] = hp, mp
-            order = await io.shop_here(shop['n'], order=(0, amount))
+            order = await io.shop_here(shop['n'], order=(0, amount), names=names)
             record[stage + '_window'] = bool(order and order.get('window'))
             record[stage] = record['after'] = await stock(stage)
             record['after_bag'] = record.get(stage + '_bag', {})
@@ -749,7 +818,7 @@ async def story_gear(io, ex, state, gambler, record):
         return how
     bag = await potion_stock(io, trip, 'gold')
     gold = sum(trip.get('gold_bag', {}).get(k, 0) for k in ('bank', 'money')) if bag is not None else 0
-    keep = trip['keep'] = potion_keep(bag)
+    keep = trip['keep'] = potion_keep(bag, prices=(potion_tier('health', level)[3], potion_tier('mana', level)[3]))
     trip.pop('gold_bag', None)
     last = state.setdefault('gear_l', {})
     try:

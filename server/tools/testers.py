@@ -1731,9 +1731,10 @@ class JourneyIO(CheckIO):
         bot.results.keep('journey_depot')
         return True
 
-    async def shop_here(self, name, order=None):
+    async def shop_here(self, name, order=None, names=None):
         """the trade window of the NPC the bot stands at: hi, trade, sell what the window lists as bought (the Loot Buyer), buy potions
-        (the Apothecary), bye. -> {'sold': kinds sold, 'bought': potions requested, 'window': the window opened}"""
+        (the Apothecary; `names`: the health and mana potion rows by name, else the stock ones), bye.
+        -> {'sold': kinds sold, 'bought': potions requested, 'window': the window opened}"""
         bot = self.bot
         if not self.alive():
             return None
@@ -1755,7 +1756,7 @@ class JourneyIO(CheckIO):
                 await self.sleep(0.7)
             # The two cheapest potions are both health potions. Use the regular
             # health and mana rows, whose client ids may differ from server ids.
-            hp, mp = TX.potion_rows(bot.shop)
+            hp, mp = TX.potion_rows(bot.shop) if names is None else TWW.potion_rows_named(bot.shop, names)
             amounts = order if order is not None else (TJ.POTION_BUY, TJ.POTION_BUY)
             for item, amount in zip((hp, mp), amounts):
                 if not item or not amount:
@@ -3788,8 +3789,9 @@ class TesterBot(LT.Bot):
         if not foes:
             return self.rotation
         was = self.fight_tg.cur
-        target = self.fight_tg.pick(foes, now)
-        if target is not None and target.get('id') != was and self.conn and not self.stay:
+        target = self.fight_tg.pick(foes, now, FT.BOSS_ADDS)
+        # a held bot (the world walk, a check) keeps the helper's aim, except on a boss's add or totem: a person breaks those first
+        if target is not None and target.get('id') != was and self.conn and (not self.stay or target.get('name') in FT.BOSS_ADDS):
             self.conn.send(b'\xA1' + struct.pack('<II', int(target['id']), int(target['id'])))   # a person clicks the monster
             self.tally_count('target:switch')
         return FT.order_spells(self.rotation, FIGHT['data'], foes, target, FIGHT['book'])
