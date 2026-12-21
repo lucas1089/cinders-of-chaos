@@ -464,7 +464,7 @@ function ML.buff(key, creature)
 end
 
 -- a debuff on the monsters within `radius` of the caster's target (within 7 sqm), else of the caster: the timer lot 0 reads on the
--- hits, its icon; Brittle Frost also slows, Mind Fog also makes a common monster let go of its target for confuseMs
+-- hits (its icon: debuff_icons.lua); Brittle Frost also slows, Mind Fog also makes a common monster let go of its target for confuseMs
 function ML.debuff(key, creature)
 	local player = creature:getPlayer()
 	local spec = N.spells[key]
@@ -488,9 +488,7 @@ function ML.debuff(key, creature)
 			if X.addDebuff then
 				X.addDebuff(c:getId(), spec.id, spec.axis, spec.value, now() + spec.durationMs, player:getId())
 			end
-			if ChaosDebuffIcons and ChaosDebuffIcons.markCreature then
-				pcall(ChaosDebuffIcons.markCreature, c:getId(), spec.icon, spec.durationMs, player:getId())
-			end
+			-- the debuff's own icon comes from its timer (debuff_icons.lua K.newSpellRows: the axis kind); only the extra below marks here
 			if spec.axis == "slow" then
 				ML.slow(c, spec.value, spec.durationMs, player)
 			end

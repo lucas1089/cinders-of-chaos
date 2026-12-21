@@ -45,7 +45,7 @@ return {
 		stun = "stun", confuse = "confuse",
 	},
 	-- the debuffs of the new spells (O982, new_spells_config.lua ofKind("debuff")): the monster holds CONDITION_ATTRIBUTES with sub
-	-- id ChaosNewSpells.subOf(spell id); its kind is the spec's own `icon` when it names one, else the kind of its `axis` here, and a
+	-- id ChaosNewSpells.subOf(spell id); its kind is the kind of its `axis` here, else the spec's own `icon`, and a
 	-- spec with `taunt` also shows the taunt kind (run 50880851331: Sunder Cry, Challenging Roar, Terrifying Howl, Blinding
 	-- Powder, Sealing Palm showed nothing)
 	newSpellAxes = {damageDealt = "weaken", armour = "sunder", resistance = "expose", slow = "slow"},
