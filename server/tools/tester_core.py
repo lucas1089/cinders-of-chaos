@@ -93,9 +93,10 @@ FAILURES = [
     ('wrong vocation', re.compile(r'Your vocation cannot use this spell\.')),
     ('not enough money', re.compile(r'You do not have enough money|not enough gold', re.I)),
     ('cannot use object', re.compile(r'You cannot use this object\.')),
+    ('no chi', re.compile(r'You have no chi\.')),   # F2: a Monk finisher (Kindled Breath) at 0 chi (monk_chi_core.lua)
 ]
 # expected in normal play: counted, not reported as bugs
-EXPECTED = {'exhausted', 'no mana', 'no soul', 'no target', 'too far', 'first go downstairs', 'level too low',
+EXPECTED = {'exhausted', 'no mana', 'no soul', 'no chi', 'no target', 'too far', 'first go downstairs', 'level too low',
             'not enough money', 'shop: Loot Buyer buys nothing the tester carries',
             'not possible (a blind step into an obstacle)', 'not enough room'}
 LUA_ERROR = re.compile(r'Lua Script Error|stack traceback|attempt to (index|call|compare|perform|concatenate)'

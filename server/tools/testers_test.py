@@ -1081,6 +1081,9 @@ spells = [{'words': 'heal a', 'group': 'healing', 'level': 10, 'needlearn': Fals
           {'words': 'heal c', 'group': 'healing', 'level': 80, 'needlearn': False, 'params': False, 'vocations': set()}]
 eq(T.class_spells(spells, {}, 'Knight', 60)['heal']['words'], 'heal b', 'the best healing spell of the level')
 eq(T.class_spells(spells, {}, 'Mystic', 60)['heal']['words'], 'heal a', 'of the class')
+eq(T.class_spells([dict(spells[0], name='Breath of the Mountain'), dict(spells[2], words='saen qhal', name='Kindled Breath', level=40)], {}, 'Monk', 60)
+   ['heal']['name'], 'Breath of the Mountain', 'F2: a chi finisher heals only when no other heal is there')
+eq(TC.classify('You have no chi. Build it with your strikes first.'), ('failure', 'no chi'), 'F2: a Monk finisher at 0 chi is a known refusal')
 
 # ---------------------------------------------------------------- level bands
 eq(T.LEVELS, (30, 100, 250, 500, 750, 1000, 1250, 1500, 1750, 2000), 'the level bands up to 2000')

@@ -3264,7 +3264,7 @@ class TesterBot(LT.Bot):
                 self.room_fails += 1
                 if now - self.bag_at < 30:
                     detail = ROOM_AFTER_BAG  # not expected: the bot kept its bag a moment ago (O800: bag_at is the end of do_keep)
-            elif detail in ('no mana', 'no soul', 'exhausted') and self.pending:
+            elif detail in ('no mana', 'no soul', 'no chi', 'exhausted') and self.pending:
                 # the heal spell (no mana / exhausted) or the potion (exhausted) was not cast: expected, not a heal
                 # that did not heal. Exhausted: the newest of the two
                 kind_ = 'heal_spell' if detail != 'exhausted' and 'heal_spell' in self.pending else \
@@ -10836,6 +10836,9 @@ TesterBot.worldwalk_round_t0 = 0.0
 
 
 # ------------------------------------------------------------------------------------------------ run
+CHI_HEALS = {'Kindled Breath'}   # monk_chi_core.lua finishers among the heals: refused with "You have no chi." at 0 chi
+
+
 def class_spells(spells, model, vocation, level, auto=None):
     """{'rotation': attack and support spells (loadtest.rotation_for), 'heal': the best healing spell (or None)}. `auto` (O663): (the Auto setup table of
     autorotation_data.lua, {spell id: name}): the attack spells are then the preset of the class and level, as a player with Auto setup casts them"""
@@ -10847,7 +10850,8 @@ def class_spells(spells, model, vocation, level, auto=None):
             rot = TC.preset_rotation(auto[0].get(vocation), level, auto[1], {s['name']: s for s in spells}, rot)
     heals = [s for s in spells if s['group'] == 'healing' and s['level'] <= level and not s['needlearn']
              and not s['params'] and (not s['vocations'] or vocation in s['vocations'])]
-    heals.sort(key=lambda s: (-s['level'], s['words']))
+    # F2: a chi finisher heals nothing at 0 chi (run 50880851331: 33 Monk heal_spell failed): any other heal of the class first
+    heals.sort(key=lambda s: (s.get('name') in CHI_HEALS, -s['level'], s['words']))
     return {'rotation': rot, 'heal': heals[0] if heals else None,
             'all': [s for s in spells if s['level'] <= level and (not s['vocations'] or vocation in s['vocations'])]}
 

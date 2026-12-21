@@ -207,6 +207,8 @@ ok('house' not in TH.needs({'candidate': False, 'house_ok': (True, 'ok')}, P), '
 name = b'Locker'
 pkt = b'\x00\x6e\x02' + struct.pack('<H', 3497) + b'\xff' + struct.pack('<H', len(name)) + name + b'\x1e\x00'
 eq(TH.sniff(pkt)['containers'], [(2, 3497, 'Locker')], 'the container a locker opens')
+pkt = b'\x00\x6e\x02' + struct.pack('<H', 3497) + b'\xff' + struct.pack('<H', 2) + b'\x00' * 20 + struct.pack('<H', len(name)) + name + b'\x1e\x00'
+eq(TH.sniff(pkt)['containers'], [(2, 3497, 'Locker')], 'F2: the item attributes of a login with the markers come before the name')
 text = 'Tester Ccc\nTester Ddd'
 hw = b'\x97\x00' + struct.pack('<I', 0x10203) + struct.pack('<H', len(text)) + text.encode()
 eq(TH.sniff(b'\x11' + hw)['house_window'], (0x10203, text), 'the guest list window and its text')

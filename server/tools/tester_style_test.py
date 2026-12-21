@@ -202,6 +202,11 @@ eq(_w['current'], {'type': 128, 'head': 10, 'body': 20, 'legs': 30, 'feet': 40, 
 eq((_w['outfits'], _w['mounts']), ([(128, 'Citizen', 3), (129, 'Hunter', 1)], [(368, 'Widow Queen')]), 'the window: outfits and mounts')
 eq(STY.parse_outfit_window(b'\xc8\x00\x00'), None, 'a stray 0xC8 byte is no window')
 eq(STY.parse_outfit_window(WIN[:-4]), None, 'a cut window is none')
+_wx = (b'\x00\x01\xc8' + outfit_bytes(128, 10, 20, 30, 40, 3, 368) + struct.pack('<HH', 5, 0) + s16('glow') + b'\x01' + struct.pack('<H', 128)
+       + s16('Citizen') + b'\x03' + b'\x00' + b'\x00\x00\x00')
+_wx = STY.parse_outfit_window(_wx)
+eq((_wx['current']['mount'], _wx['current']['wings'], _wx['outfits'], _wx['mounts']), (368, 5, [(128, 'Citizen', 3)], []),
+   'F2: the window of a login with the markers (wings, aura, shader after the current look)')
 _ch = b'\x8e' + struct.pack('<I', 77) + outfit_bytes(129, 1, 2, 3, 4, 1, 0) + b'\x8e' + struct.pack('<I', 77) + outfit_bytes(129, 1, 2, 3, 4, 1, 368)
 eq(STY.parse_outfit_change(_ch, 77)['mount'], 368, '0x8E: the newest outfit of its own creature')
 eq(STY.parse_outfit_change(_ch, 78), None, 'another creature: none')

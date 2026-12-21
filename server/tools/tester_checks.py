@@ -9391,7 +9391,9 @@ SPELL_REFUSALS = (('unknown', ('you need to learn this spell first', 'you must l
                   ('soul', ('you do not have enough soul',)), ('not possible', ('sorry, not possible',)),
                   ('no target', ('you can only use it on creatures', 'you can only use this rune on creatures', 'a target is required')),
                   ('too far', ('too far away', 'destination is out of range')),
-                  ('weapon', ('you need to equip a weapon', 'you need a weapon')))
+                  ('weapon', ('you need to equip a weapon', 'you need a weapon', 'you need a shield for')),
+                  ('chi', ('you have no chi',)), ('pz', ('not permitted in a protection zone',)),
+                  ('party', ('heals only you or a member of your party',)))
 SPELL_BAD = ('unknown', 'vocation', 'premium')   # a refusal of a spell the class lists: a bug; every other kind only holds the cast back
 
 
@@ -9532,11 +9534,16 @@ async def check_new_spells(io, name, cls, level):
     # healing group or the next action with a probed cast; drag_quiet holds the mana potion and the shield the same way
     previous = getattr(bot, 'rotation_paused', False), getattr(bot, 'probing_spells', False), getattr(bot, 'drag_quiet', False)
     bot.rotation_paused, bot.probing_spells, bot.drag_quiet = True, True, True
+    held = hasattr(io, 'raid_mode')
+    if held:   # F2: held at the hunt (no walk away, flee only as the last resort), as the other checks that stand and cast
+        io.raid_mode([name], True, keep_flee=True)
     try:
         await io.sleep(SPELL_GAP)
         return await probe_new_spells(io, name, cls, level)
     finally:
         bot.rotation_paused, bot.probing_spells, bot.drag_quiet = previous
+        if held:
+            io.raid_mode([name], False)
 
 
 NEW_SPELL_HURT = 75        # percent of health the TEST ONLY `spellup hurt` leaves before a new heal: above TC.HEAL_AT 70, so the bot's own heal stays off
@@ -9641,9 +9648,13 @@ def cooldown_matches(rows, cooldowns):
     return out
 
 
-async def new_spell_ally(io, name):
+NEW_SPELL_ALLY_BAND = (0.75, 1.34)   # F2: the partner's level as a share of the bot's: `spellup ally` takes the bot to the partner's hunt
+
+
+async def new_spell_ally(io, name, level=0):
     """a party member beside the bot for the aura: (its name or None, why). The bot joins it with the helper's `spellup ally` (TEST ONLY)"""
-    other = await io.partner() if hasattr(io, 'partner') else None
+    lo, hi = NEW_SPELL_ALLY_BAND
+    other = await io.partner(int(level * lo), int(level * hi) if level else None) if hasattr(io, 'partner') else None
     if not other:
         return None, 'no partner in game for the aura'
     if not (hasattr(io, 'party_group') and await io.party_group([other])):
@@ -9714,7 +9725,7 @@ async def probe_new_spells(io, name, cls, level):
                         h0 = int(h['hurt']) * 100 // int(h['max'])
                 if slot == 'aura':
                     if ally is None and ally_why is None:   # one party member for every aura (an advanced class holds two)
-                        ally, ally_why = await new_spell_ally(io, name)
+                        ally, ally_why = await new_spell_ally(io, name, int(level or 0))
                     if not ally:
                         row['ally'] = ally_why
                 before = io.last_message('debuffIcons', 'd') if hasattr(io, 'last_message') else None

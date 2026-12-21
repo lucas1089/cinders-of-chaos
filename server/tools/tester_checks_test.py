@@ -8768,6 +8768,30 @@ class NewSpellProofs(unittest.TestCase):
         self.assertEqual(io.helped.count('spellup health'), 4, 'health to the top before every cast but the heal')
         self.assertIn('new_spells', TX.FIGHT_KEYS, 'geared up first')
 
+    def test_f2_held_at_the_hunt_and_a_partner_of_its_band(self):
+        holds, asks = [], []
+
+        class Bot:
+            rotation_paused = probing_spells = drag_quiet = False
+
+        class Held(ProofIO):
+            def raid_mode(self, names, on, keep_flee=False):
+                holds.append((tuple(names), on, keep_flee))
+
+            async def partner(self, min_level=0, max_level=None):
+                asks.append((min_level, max_level))
+                return await super().partner(min_level, max_level)
+        io = Held(WARRIOR_NEW)
+        io.bot = Bot()
+        self.assertEqual(self.go(io, 100).status, TX.PASS)
+        self.assertEqual(holds, [(('Tester New',), True, True), (('Tester New',), False, False)])
+        self.assertEqual(asks, [(75, 134)], '`spellup ally` takes the bot to the partner: no hunt far above its level')
+        for text, kind in (('You have no chi. Build it with your strikes first.', 'chi'), ('You need a shield for Aegis of Faith.', 'weapon'),
+                           ('This action is not permitted in a protection zone.', 'pz'),
+                           ("Guardian's Embrace heals only you or a member of your party.", 'party')):
+            self.assertEqual(TX.spell_refusal([text]), kind, text)
+        self.assertIsNone(TX.spell_refusal(['You advanced to magic level 40.', 'Buy premium time in the store.']), 'no bare words')
+
     def test_debuff_own(self):
         self.assertTrue(TX.debuff_own({'l': [1, ['slow', 0, 1, 0], 2, ['curse', 5, 1, 1]]}))
         self.assertFalse(TX.debuff_own({'l': [1, ['slow', 0, 1, 0], 2, []]}))

@@ -543,12 +543,21 @@ def sniff(plain):
         i = m.end()
         if plain[i:i + 1] == b'\xfe':
             i += 1
-        if i + 2 > len(plain):
-            continue
-        size = plain[i] | plain[i + 1] << 8
-        name = plain[i + 2:i + 2 + size]
-        if 2 <= size <= 40 and len(name) == size and all(32 <= c < 127 for c in name):
-            out['containers'].append((m.group(1)[0], struct.unpack('<H', m.group(2))[0], name.decode('latin-1')))
+        # F2: a login with our client's markers (loadtest.game_markers) gets the item attributes of src-patch 0003 after the item:
+        # u16 count, then u16 key + u64 value each; the plain wire has none
+        for skip in (0, None):
+            if skip is None:
+                if i + 2 > len(plain):
+                    break
+                skip = 2 + 10 * (plain[i] | plain[i + 1] << 8)
+            j = i + skip
+            if j + 2 > len(plain):
+                continue
+            size = plain[j] | plain[j + 1] << 8
+            name = plain[j + 2:j + 2 + size]
+            if 2 <= size <= 40 and len(name) == size and all(32 <= c < 127 for c in name):
+                out['containers'].append((m.group(1)[0], struct.unpack('<H', m.group(2))[0], name.decode('latin-1')))
+                break
     k = (plain or b'').find(b'\x97\x00')
     while k >= 0:
         if k + 8 <= len(plain):
