@@ -124,7 +124,7 @@ Esses valores servem para comparação. O relatório não define um limite de ap
 | S3 | **Discord e convite.** | Dono | O link da barra do cliente abre o convite. | Link só no site. |
 | S4 | **Fila de espera visível.** | Dev | Com o servidor cheio, o cliente mostra a posição. | Aviso no site. |
 | S5 | **Alerta de fluxo de ouro** para personagem novo. | Dev | [Servidor descartável](https://github.com/lucas1089/cinders-of-chaos/pull/699) validou `gold_alert` a partir de 100 mil de ouro até o nível 30, com destinatário conectado e desconectado. A falha de crédito offline gerou `credit_unconfirmed`. | Revisar os registros do servidor. A tabela `chaos_bank` guarda estrelas, não ouro. |
-| S6 | **Nota de patch do beta e lista de problemas conhecidos.** | Dev | A nota abre na primeira entrada. | |
+| S6 | **Nota de patch do beta e lista de problemas conhecidos.** | Dev | Rascunho bilíngue pronto em `server/data/patchnotes/_2027-01-29.md` e `_2027-01-29.pt-br.md` (oculto por `_` até o commit do beta em 22/01; validado em `patchnotes_test.lua`). Falta revisar após o congelamento de 08/01, renomear sem `_` e confirmar a abertura na primeira entrada. | |
 | S7 | **Atualizador assinado.** | Dono | `make_update_manifest.py verify` passa. | Baixar o cliente inteiro. |
 
 ## Antes do lançamento (L)
