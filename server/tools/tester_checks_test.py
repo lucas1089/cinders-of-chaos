@@ -8386,7 +8386,7 @@ class NewSpells(unittest.TestCase):
         io = Probe(self.LIST)
         io.bot = type('Caster', (), {'rotation_paused': False})()
         io.broken = False
-        self.assertEqual(self.go(io).status, TX.PASS)
+        self.assertEqual(self.go(io).status, TX.SKIP, 'lot 9: words with no refusal and no proof are no PASS')
         self.assertEqual(io.paused, (True, True))
         self.assertEqual((io.bot.rotation_paused, io.bot.probing_spells), (False, False))
         io.bot.rotation_paused = io.broken = True
@@ -8402,13 +8402,14 @@ class NewSpells(unittest.TestCase):
         io = Once([spell('saen gal sol ghar', 'healing', 150, id=444, params=True)])
         r = self.go(io, 150)
         self.assertEqual(io.cast, ['saen gal sol ghar "Tester New"'] * 2)
-        self.assertEqual(r.status, TX.PASS)
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('lot 9 proofs not run', r.detail)
         self.assertIn('1 of 1', r.detail)
 
     def test_advanced_class_lists_inherited_and_own_ids(self):
         spells = [spell('cast%d' % i, 'attack', 1, id=i) for i in range(310, 328)]
         r = self.go(SpellIO(spells))
-        self.assertEqual(r.status, TX.PASS)
+        self.assertEqual(r.status, TX.SKIP)
         self.assertIn(', '.join(map(str, range(310, 328))), r.detail)
 
     def test_disconnect_is_not_a_successful_cast(self):
@@ -8452,7 +8453,7 @@ class NewSpells(unittest.TestCase):
         self.assertIn('UL_WIDE_SPELL_IDS=1', r.detail)
         self.assertNotIn('lots add them', r.detail)
         io = HeldIO(self.LIST)
-        self.assertEqual(self.go(io).status, TX.PASS, 'the class lists its new spells: they are cast, the held list does not matter')
+        self.assertIn('3 of 3 new spell(s) cast', self.go(io).detail, 'the class lists its new spells: they are cast, the held list does not matter')
 
     def test_bot_io_reads_the_run_list(self):
         class Args:
@@ -8480,6 +8481,255 @@ class NewSpells(unittest.TestCase):
     def test_listed(self):
         self.assertIn('new_spells', TX.KEYS)
         self.assertLess(TX.KEYS.index('new_spells'), TX.KEYS.index('ascension_walk'), 'before the class changes')
+
+
+class ProofIO(SpellIO):
+    """O982 lot 9: a fake server behind the new spells check: the cast event and the hits of `spellup log`, the heal, the buff bar, the debuff
+    icon messages, a party member's bar and the 16-bit 0xA4 packets of the tap. `broken`: the proofs a bug takes away"""
+    WORDS = {}
+
+    def __init__(self, spells, broken=(), wide=True, partner='Tester Bbb', **kw):
+        super().__init__(spells, partner=partner, **kw)
+        self.broken, self.wide = set(broken), wide
+        self.ran, self.bar, self.ally_bar, self.d, self.hp = [], set(), set(), None, 100
+        self.tapping, self.helped = False, []
+        self.parties = []
+        self.answers = {'spellup state': {'on': True}, 'spellup log': lambda io: io.log(), 'spellup hurt 75': lambda io: io.hurt()}
+
+    async def helper(self, command, kind, wait=4.0):
+        self.helped.append(command)
+        return await super().helper(command, kind, wait)
+
+    def hurt(self):
+        self.hp = 75
+        return {'hurt': 750, 'max': 1000}
+
+    def log(self):
+        rows = [[sid, 0, 0, 0, 0, 0, 0, 0, 0 if 'hit' in self.broken else 3] for sid in self.ran]
+        return {'casts': [[sid, 1] for sid in self.ran if 'cast' not in self.broken], 'log': rows}
+
+    async def said_and_heard(self, text, wait=1.5, kind=1):
+        self.cast.append(text)
+        sid = next(s['id'] for s in self.list if text.split(' "')[0] == s['words'])
+        self.ran.append(sid)
+        slot, key = TX.new_spells_slots()[sid]
+        if slot == 'heal' and 'heal' not in self.broken:
+            self.hp = 80
+        if slot in ('buff', 'aura') and 'bar' not in self.broken:
+            self.bar.add('ns_' + key)
+        if slot == 'aura' and 'ally' not in self.broken and self.parties:
+            self.ally_bar.add('ns_' + key)
+        if slot == 'debuff' and 'icon' not in self.broken:
+            self.d = {'l': [9001, ['bleed', 3000, 1, 0, 'curse', 8000, 1, 1]]}
+        return self.by_words.get(text, [])
+
+    @property
+    def health(self):   # CheckIO.health is a property, not a method
+        return self.hp
+
+    async def request(self, opname, action, data, expect, timeout):
+        # KeyIO.request returns the whole message {action, data}
+        self.asked.append((opname, action, data))
+        if (opname, action) == ('buffs', 'sync'):
+            return {'action': 'full', 'data': {'list': [{'k': k} for k in sorted(self.bar)]}}
+        return None
+
+    def last_message(self, opname, action):
+        return self.d if (opname, action) == ('debuffIcons', 'd') else None
+
+    def tap_of(self, name, box=None):
+        if box is not None:
+            self.tapping = True
+            return []
+        cd = {s['id']: s.get('cooldown', 4000) for s in self.list}
+        ev = [(1.0, 'cooldown', sid, cd[sid]) for sid in self.ran if self.wide and not (sid == 256 and '0xA4' in self.broken)]
+        return ev + [(1.0, 'magic', (1, 1, 7), 3)] + list(getattr(self, 'stray', []))
+
+    async def partner(self, min_level=0, max_level=None):
+        # testers.py PARTY_BUSY: a bot that took a partner gets none again until it is released
+        self.partner_asks = getattr(self, 'partner_asks', 0) + 1
+        return self.partner_name if self.partner_asks == 1 else None
+
+    async def party_group(self, others):
+        self.parties.append(tuple(others))
+        return True
+
+    async def party_group_leave(self, others):
+        self.parties.append(('leave',) + tuple(others))
+
+    def io_of(self, name):
+        me = self
+
+        class Ally:
+            async def request(self, opname, action, data, expect, timeout):
+                me.asked.append(('ally', opname, action))
+                return {'action': 'full', 'data': {'list': [{'k': k} for k in sorted(me.ally_bar)]}} if action == 'sync' else None
+        return Ally()
+
+
+WARRIOR_NEW = [spell('kah thral brak', 'attack', 12, id=256, needtarget=True, cooldown=4000), spell('vyr kin vant brak', 'support', 90, id=261, cooldown=60000),
+               spell('vyr brak ira', 'support', 45, id=262, cooldown=45000), spell('vok frak rhov', 'support', 60, id=263, cooldown=20000),
+               spell('saen brak ael', 'healing', 20, id=264, cooldown=12000), spell('drai zar tyr krak', 'attack', 450, id=260, cooldown=45000)]
+
+
+class NewSpellProofs(unittest.TestCase):
+    # O982 lot 9 (docs/NOVAS_MAGIAS.md 11, docs/BETA.md 3.2): what the server did with each new spell, not only its words
+
+    def go(self, io, level=100, cls='Warrior'):
+        return run(TX.check_new_spells(io, 'Tester New', cls, level))
+
+    def test_the_slots_come_from_the_line_configs(self):
+        slots = TX.new_spells_slots()
+        self.assertEqual(len(slots), 189, 'every new spell of the 21 classes')
+        self.assertEqual(sorted(slots), list(range(256, 445)))
+        self.assertEqual(slots[256], ('A1', 'chain_haul'))
+        self.assertEqual([slots[i][0] for i in range(256, 265)], ['A1', 'A2', 'A3', 'A4', 'A5', 'aura', 'buff', 'debuff', 'heal'])
+
+    def test_every_proof_passes(self):
+        io = ProofIO(WARRIOR_NEW)
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('5 of 5 new spell(s)', r.detail)
+        self.assertIn('server ran 5, hits 1, heals 1, bar rows 2, debuff icons 1, party auras 1, 0xA4 5', r.detail)
+        self.assertIn('above level 100: 260', r.detail, 'the A5 of level 450 is named, not cast')
+        self.assertEqual(io.cast[-1], 'vyr kin vant brak', 'the aura last: its party member stands away from the Rats')
+        self.assertEqual(io.cast[0], 'vok frak rhov', 'the debuff first, on fresh Rats')
+        self.assertEqual(io.moves, ['hunt'], 'out of the protection zone first')
+        self.assertIn('spellup hurt 75', io.helped, 'above the bot\'s own heal at 70')
+        self.assertIn(('ally', 'buffs', 'off'), io.asked, 'the party member\'s bar is switched off too')
+        self.assertIn('spellup mob', io.helped)
+        self.assertIn('spellup ally Tester Bbb', io.helped)
+        self.assertEqual(io.helped[-1], 'spellup mob clear', 'the Rats go at the end')
+        self.assertEqual(io.parties, [('Tester Bbb',), ('leave', 'Tester Bbb')], 'the party is left')
+        self.assertIn(('debuffIcons', 'hello', {'on': 1}), io.asked)
+        self.assertIn(('buffs', 'off', {}), io.asked)
+        self.assertTrue(any('TEST ONLY' in f for f in r.fallbacks))
+
+    def test_a5_at_a_high_level(self):
+        r = self.go(ProofIO(WARRIOR_NEW), 750)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('6 of 6', r.detail)
+        self.assertIn('hits 2', r.detail)
+        self.assertNotIn('above level', r.detail)
+
+    def test_each_missing_proof_is_a_fail(self):
+        for broken, words in (('cast', 'the server ran no cast of the id'), ('hit', '256 (A1) hit nothing with its id'),
+                              ('heal', '264 healed nothing (75% -> 75%)'), ('bar', '262: no buff bar row'),
+                              ('icon', '263: no debuff icon of its own'), ('ally', '261: the party member holds no aura row'),
+                              ('0xA4', '256: no 16-bit 0xA4 cooldown packet')):
+            r = self.go(ProofIO(WARRIOR_NEW, broken=(broken,)))
+            self.assertEqual(r.status, TX.FAIL, broken)
+            self.assertIn(words, r.detail, broken)
+
+    def test_an_icon_of_another_player_is_no_proof(self):
+        class Other(ProofIO):
+            async def said_and_heard(self, text, wait=1.5, kind=1):
+                out = await super().said_and_heard(text, wait, kind)
+                if self.d:
+                    self.d = {'l': [9001, ['bleed', 3000, 1, 0]]}
+                return out
+        r = self.go(Other(WARRIOR_NEW))
+        self.assertEqual(r.status, TX.FAIL)
+        self.assertIn('263: no debuff icon of its own', r.detail)
+
+    def test_no_wide_ids_on_the_login_is_named_not_failed(self):
+        r = self.go(ProofIO(WARRIOR_NEW, wide=False))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('0xA4 0', r.detail)
+        self.assertIn('the bot login asks no wide spell ids', r.detail)
+
+    def test_no_partner_for_the_aura_is_a_skip(self):
+        class Alone(ProofIO):
+            async def partner(self, min_level=0, max_level=None):
+                return None
+        r = self.go(Alone(WARRIOR_NEW))
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('not proven: 261: no partner in game for the aura', r.detail)
+        self.assertIn('party auras 0', r.detail)
+
+    def test_an_unread_bar_is_no_pass(self):
+        class Lost(ProofIO):
+            async def request(self, opname, action, data, expect, timeout):
+                return None if (opname, action) == ('buffs', 'sync') else await super().request(opname, action, data, expect, timeout)
+        r = self.go(Lost(WARRIOR_NEW))
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('262: bar not read', r.detail)
+
+    def test_two_auras_share_one_party_member(self):
+        # an advanced class holds its line's aura and its own (Juggernaut 261 and 270): one partner, one party, left once
+        io = ProofIO(WARRIOR_NEW + [spell('aura two', 'support', 130, id=270, cooldown=60000)])
+        r = self.go(io, 200, 'Juggernaut')
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.partner_asks, 1)
+        self.assertEqual(io.parties, [('Tester Bbb',), ('leave', 'Tester Bbb')])
+        self.assertIn('party auras 2', r.detail)
+        self.assertEqual(io.cast[-2:], ['vyr kin vant brak', 'aura two'])
+
+    def test_not_at_the_hunt_runs_no_proof(self):
+        class Town(ProofIO):
+            async def go(self, place):
+                self.moves.append(place)
+                return False
+        io = Town(WARRIOR_NEW)
+        r = self.go(io)
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('lot 9 proofs not run: the helper did not bring the bot to its hunt spot', r.detail)
+        self.assertNotIn('spellup mob', io.helped)
+
+    def test_stray_a4_bytes_never_turn_wide_on(self):
+        io = ProofIO(WARRIOR_NEW, wide=False)
+        io.stray = [(1.0, 'cooldown', 300, 1234), (1.0, 'cooldown', 256, 999999 // 2)]   # an id never cast, a cast id with a time far off
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('the bot login asks no wide spell ids', r.detail)
+        rows = [{'s': WARRIOR_NEW[0], 'refusal': None}]
+        self.assertEqual(TX.cooldown_matches(rows, {256: 4100}), {256})
+        self.assertEqual(TX.cooldown_matches(rows, {256: 9000}), set())
+
+    def test_the_parameter_spell_heals_its_caster(self):
+        io = ProofIO([spell('saen gal sol ghar', 'healing', 150, id=444, params=True)])
+        r = self.go(io, 150, 'Sentinel')
+        self.assertEqual(io.cast, ['saen gal sol ghar "Tester New"'])
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('heals 1', r.detail)
+
+    def test_a_refusal_keeps_its_verdict_and_cleans_up(self):
+        io = ProofIO(WARRIOR_NEW, replies_by_words={'vyr brak ira': ['You must learn this spell first.']})
+        r = self.go(io)
+        self.assertEqual(r.status, TX.FAIL)
+        self.assertIn('262 vyr brak ira (unknown)', r.detail)
+        self.assertEqual(io.helped[-1], 'spellup mob clear')
+        io = ProofIO(WARRIOR_NEW)
+        states = iter([True, True])
+        io.alive = lambda: next(states, False)
+        r = self.go(io)
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertNotIn('spellup log', io.helped, 'no log read after a drop')
+
+    def test_spellup_off_is_a_skip(self):
+        io = ProofIO(WARRIOR_NEW)
+        io.answers['spellup state'] = {'on': False}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('lot 9 proofs not run: the spell ranks switch is off', r.detail)
+        self.assertNotIn('spellup mob', io.helped)
+
+    def test_the_tap_reads_16_bit_cooldowns(self):
+        sys.path.insert(0, HERE)
+        import struct
+        import tester_core as TCO
+        pkt = b'\xa4' + struct.pack('<HI', 261, 60000) + b'\xa4' + struct.pack('<HI', 40, 2000) + b'\xa4' + struct.pack('<HI', 300, 0)
+        self.assertEqual(TCO.scan_cooldowns(pkt), [(261, 60000)], 'only a new id with a time')
+        tap = TCO.WorldTap(TX.NEW_SPELL_NO_BOX)
+        tap.feed(2.0, b'\x83' + struct.pack('<HHBH', 1, 1, 7, 3) + pkt)
+        self.assertEqual(tap.events, [(2.0, 'cooldown', 261, 60000)], 'the empty box keeps only the cooldowns')
+
+    def test_debuff_own(self):
+        self.assertTrue(TX.debuff_own({'l': [1, ['slow', 0, 1, 0], 2, ['curse', 5, 1, 1]]}))
+        self.assertFalse(TX.debuff_own({'l': [1, ['slow', 0, 1, 0], 2, []]}))
+        self.assertFalse(TX.debuff_own(None))
+        self.assertIsNone(TX.buff_bar_keys(None))
+        self.assertEqual(TX.buff_bar_keys({'list': [{'k': 'ns_a'}, 'x']}), {'ns_a'})
 
 
 class TalesIO(FakeIO):
