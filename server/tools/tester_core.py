@@ -688,6 +688,22 @@ def foot_retreat_escape(step):
     return out
 
 
+# Live run 50828157533: the level 43 Mystic of the level gate stepped back east along its trail, and the three tiles east of it
+# and the trail tile were all taken by the pack ("campaign step occupied" 4x at 40305,41690-41692); the tiles west were free and it
+# died 4 s later where it stood. When the whole hemisphere of the trail is taken, the pack stands on the trail: the bot steps away
+# from it, FOOT_ESCAPE_AWAY tiles on in the same direction.
+FOOT_ESCAPE_AWAY = 3
+
+
+def foot_retreat_away(step):
+    """the adjacent steps against the trail's way back (dot product < 0), least opposite first, cardinal before diagonal on ties:
+    tried after foot_retreat_escape when every tile towards the trail is taken"""
+    dx, dy = step
+    out = [(ax, ay) for ax in (-1, 0, 1) for ay in (-1, 0, 1) if ax * dx + ay * dy < 0]
+    out.sort(key=lambda a: (-(a[0] * dx + a[1] * dy), abs(a[0]) + abs(a[1]), a[0], a[1]))
+    return out
+
+
 def shield_keep(mana, mana_max, has_potion):
     """O1010: True when a shield bot casts its shield again: it holds a mana potion, or its mana is over SHIELD_DROP percent (unknown:
     as before). False: the shield lapses, the mana regenerates for the heals and the health takes the hits"""

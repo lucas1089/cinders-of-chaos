@@ -99,6 +99,11 @@ GRIND_BLOCKS = 6       # O1046: blocked patrol legs of one level wait before it 
 # the act's apothecary. Live run 49915813254: the gate took the Mystic from
 # 39 to 50 before the Fortaleza, spent every mana potion and died at 50.
 GRIND_RESTOCK = (20, 100)
+# Live run 50828157533: the bag read sits between the gate's legs, and one leg among a pack (the waits of PACK_WAIT, the retries)
+# ran for minutes. The level 43 Mystic held 118 mana potions at the read, drank one every 1-2 s in the fight, ran out in the leg at
+# 16:05:49, let its shield lapse, walked back into the pack and died 84 s later. A leg of the gate now breaks off when the potions
+# the bot holds (the read less the potions drunk since) fall under GRIND_POTION_FLOOR: enough for the walk to the apothecary.
+GRIND_POTION_FLOOR = 40
 # O1050: the Gambler of the act's town, with the story bot's own gold (no grant).
 # Live run 49931214440: a level 43 Mystic in its level 8 gear lost 35 % mana to
 # one charger hit. The slots that give the most armour go first.
@@ -464,12 +469,27 @@ async def story_credit(io, ex, state, t):
     return 'quest credit not observed'
 
 
+def supplies_low(io):
+    """True while a level gate leg watches the mana potions (io.grind_watch = (held at the read, potion:mana tally then)) and the
+    bot holds under GRIND_POTION_FLOOR of them, or the engine found none (testers.py O823 set the kind to 0)"""
+    watch = getattr(io, 'grind_watch', None)
+    if not watch:
+        return False
+    bot = bot_of(io)
+    helper = getattr(bot, 'helper', None)
+    pots = ((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}
+    if pots.get('mana') == 0:
+        return True
+    drunk = (getattr(bot, 'tally', None) or {}).get('potion:mana', 0) - watch[1]
+    return watch[0] - drunk < GRIND_POTION_FLOOR
+
+
 async def fight_hold(io, secs):
     """the bot stands at a spawn while the rotation fights, checking the step back (O1047) every second. Live runs 49981500837 and
     50007022507: a level 8 Mystic stood 22 s under crocodiles in Brenmoor in the plain 6 s waits of the patrol, never stepped back
     and died; the same choke in runs where it stepped back on its health was passed. -> True when it stepped back"""
     for _ in range(max(1, int(secs))):
-        if not io.alive():
+        if not io.alive() or supplies_low(io):
             break
         await io.sleep(1.0)
         if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
@@ -521,6 +541,7 @@ async def level_gate(io, ex, state, t, record):
     started = io.now()
     record.update({'from': level, 'need': need})
     todo = []
+    dry = False   # a trip that left the mana potions under GRIND_RESTOCK (no gold, no room): no second trip in this gate
     while io.alive() and io.now() - started < GRIND_MAX:
         if getattr(bot, 'level', 0) >= need:
             break
@@ -528,15 +549,18 @@ async def level_gate(io, ex, state, t, record):
         here = await where(io)
         if not here:
             return 'grind position unavailable'
+        held = None
         if t.get('restock'):
             held = await potion_stock(io, {}, 'grind')
-            if held and (held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1] or gear_due(t['restock'], state, bot)):
+            if held and not dry and (held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1] or gear_due(t['restock'], state, bot)):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.setdefault('restocks', []).append(trip)
                 how = await camp_supplies(io, ex, state, t['restock'], trip)
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how
+                after = trip.get('after') or trip.get('before')
+                dry = not after or after[1] < GRIND_RESTOCK[1]
                 todo = []
                 continue
         todo = todo or [p for p in spots if p[2] == here[2]]
@@ -547,7 +571,23 @@ async def level_gate(io, ex, state, t, record):
             return 'foot'
         p = min(todo, key=lambda q: (cheb(here, q), q))
         todo.remove(p)
-        how = await continuous_leg(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
+        if held and held[1] >= GRIND_POTION_FLOOR:   # under it (a restock that bought none) the leg goes on as before
+            bot_info = getattr(bot, 'helper', None)
+            pots = ((bot_info.get('info') or {}).get('potions') if isinstance(bot_info, dict) else None) or {}
+            if pots.get('mana') == 0:
+                await io.helper('info', 'info', ANSWER)   # the bag holds them again: the potion id back (O823 set it to 0)
+            io.grind_watch = (held[1], (getattr(bot, 'tally', None) or {}).get('potion:mana', 0))
+        try:
+            how = await continuous_leg(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
+            low = supplies_low(io)
+            if not low and how == 'foot':
+                await fight_hold(io, 6)
+                low = supplies_low(io)
+        finally:
+            io.grind_watch = None
+        if low and io.alive():
+            record['supply_breaks'] = record.get('supply_breaks', 0) + 1   # the read at the loop's top sends it to the apothecary
+            continue
         if how in PACK_HOW and not state['teleports']:
             record['blocked'] = record.get('blocked', 0) + 1
             if record['blocked'] > GRIND_BLOCKS:
@@ -555,7 +595,6 @@ async def level_gate(io, ex, state, t, record):
             continue
         if how != 'foot':
             return 'grind ' + how
-        await fight_hold(io, 6)
     record.update({'to': getattr(bot, 'level', level), 'secs': round(io.now() - started)})
     if getattr(bot, 'level', 0) >= need:
         return 'foot'
@@ -1347,8 +1386,9 @@ def last_flee(io):
 
 
 def fled_since(io, t0):
+    """a flee since t0; also True when a level gate leg's mana potions ran low (supplies_low): every walk loop breaks off as on a flee"""
     t = last_flee(io)
-    return t is not None and t >= t0
+    return (t is not None and t >= t0) or supplies_low(io)
 
 
 async def restock(io, state=None):
