@@ -248,6 +248,11 @@ def load_otbm(path):
     return m
 
 
+def drop_raw(m):
+    """frees the raw node stream load_otbm keeps for teleports() and action_items() (both need it: call them first)"""
+    m._raw = None
+
+
 def teleports(m, tele_ids):
     """[(tile_index, item_id, (dx, dy, dz))] for items in tele_ids that carry a destination attribute"""
     du, pay, ntype, pend, ii, tile_of = m._raw
