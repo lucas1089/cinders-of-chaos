@@ -4935,6 +4935,12 @@ do
 	check(sup.health == 200 and last(sup):find('"hurt":200', 1, true), "spellup hurt: the health goes down to 40% of 500: " .. last(sup))
 	say2("spellup hurt 90 #985")
 	check(sup.health == 200 and last(sup):find('"hurt":200', 1, true), "spellup hurt: a bot already below the percent is left as it is")
+	check(H.parseSpellup("health").what == "health" and H.parseSpellup("health 5") == nil, "spellup: health (F2)")
+	local healBefore = Chaos.heal
+	Chaos.heal = function(c, n) c.health = c.health + n return n end
+	say2("spellup health #9851")
+	check(sup.health == 500 and last(sup):find('"gave":300', 1, true), "spellup health: the health back to the top (F2): " .. last(sup))
+	Chaos.heal = healBefore
 	local ally = creature(268436400, "Tester Aab1", {store = {[ST] = 1}, pos = {x = 120, y = 130, z = 7}})
 	local playerBefore = Player
 	Player = function(id) if id == "Tester Aab1" then return ally end return playerBefore(id) end

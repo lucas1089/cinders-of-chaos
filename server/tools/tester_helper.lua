@@ -6630,7 +6630,7 @@ function commands.spellup(player, arg)
 			end
 			return math.max(a[9], a[2]) > math.max(b[9], b[2])
 		end)
-		while #rows > 14 do
+		while #rows > 60 do -- F2: 14 rows cut the hits of a class's later new spells (an advanced class casts up to 18)
 			rows[#rows] = nil
 		end
 		local fires = {}
@@ -6644,10 +6644,7 @@ function commands.spellup(player, arg)
 		for sid, n in pairs(SU.casts[pid] or {}) do
 			casts[#casts + 1] = {sid, n}
 		end
-		table.sort(casts, function(a, b) return a[1] < b[1] end)
-		while #casts > 20 do
-			casts[#casts] = nil
-		end
+		table.sort(casts, function(a, b) return a[1] < b[1] end) -- F2: no cut (one row a spell id): 20 rows hid the new spells 256+ behind the old ids
 		if w.clear then
 			SU.log[pid], SU.fires[pid], SU.casts[pid] = {}, {}, {}
 		end
@@ -6737,6 +6734,10 @@ function commands.spellup(player, arg)
 			player:addMana(gave)
 		end
 		tell(player, "spellup", {mana = player:getMana(), max = player:getMaxMana(), gave = math.max(0, gave)})
+	elseif w.what == "health" then
+		-- F2, TEST ONLY: health to the top before a probed cast (the new spells check stands at the hunt with its heals held; live run 50880851331: L737 / L741 died)
+		local gave = Chaos.heal(player, player:getMaxHealth() - player:getHealth())
+		tell(player, "spellup", {health = player:getHealth(), max = player:getMaxHealth(), gave = gave or 0})
 	elseif w.what == "mob" then
 		-- three Rats beside the bot (a monster of the hunt would kill a bot of its own gear), for the casts of a combo that need a target: the helper's
 		-- own loop aims the bot at them. Made with Game.createMonster and left as they are

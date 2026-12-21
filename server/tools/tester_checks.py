@@ -9382,13 +9382,23 @@ def asc_play_config(trace):
 SPELL_CASTS = 6        # support / healing spells cast at most
 SPELL_LEARN_CASTS = 2  # needlearn spells tried at most
 SPELL_GAP = 2.7        # seconds between two casts (the group cooldown of a support spell is 2 s)
-SPELL_REFUSALS = (('unknown', ('must learn', 'not learned', 'learn this')), ('vocation', ('vocation cannot', 'your vocation')), ('premium', ('premium',)),
-                  ('level', ('enough level', 'enough magic level', 'magic level')), ('mana', ('enough mana', 'not enough mana')), ('exhausted', ('exhausted',)),
-                  ('soul', ('soul',)))
+# the exact refusal lines of the engine (tester_core.FAILURES holds the same texts): a bare word such as "soul" also matched the bot's own
+# speech and the server's other lines (Soul Harvest, id 379, read as refused in live run 50880851331)
+SPELL_REFUSALS = (('unknown', ('you need to learn this spell first', 'you must learn this spell', 'not learned')),
+                  ('vocation', ('your vocation cannot use this spell',)), ('premium', ('you need a premium account',)),
+                  ('level', ('you do not have enough level', 'you do not have enough magic level')),
+                  ('mana', ('you do not have enough mana',)), ('exhausted', ('you are exhausted',)),
+                  ('soul', ('you do not have enough soul',)), ('not possible', ('sorry, not possible',)),
+                  ('no target', ('you can only use it on creatures', 'you can only use this rune on creatures', 'a target is required')),
+                  ('too far', ('too far away', 'destination is out of range')),
+                  ('weapon', ('you need to equip a weapon', 'you need a weapon', 'you need a shield for')),
+                  ('chi', ('you have no chi',)), ('pz', ('not permitted in a protection zone',)),
+                  ('party', ('heals only you or a member of your party',)))
+SPELL_BAD = ('unknown', 'vocation', 'premium')   # a refusal of a spell the class lists: a bug; every other kind only holds the cast back
 
 
 def spell_refusal(texts):
-    """the kind of refusal the server's text lines of a cast hold (unknown, vocation, premium, level, mana, exhausted, soul) or None: the cast passed"""
+    """the kind of refusal (SPELL_REFUSALS) the server's text lines of a cast hold, or None: the cast passed"""
     for t in texts or []:
         low = str(t).lower()
         for kind, words in SPELL_REFUSALS:
@@ -9425,18 +9435,18 @@ def spell_support_verdict(cast, learn):
     server calls unknown, of another vocation or premium is a bug; a needlearn spell that is not refused as unlearned is a note (silence is not proof)"""
     if not cast and not learn:
         return SKIP, 'the class lists no support spell and no learned spell at its level'
-    bad = [(s, k) for s, k in cast if k in ('unknown', 'vocation', 'premium')]
+    bad = [(s, k) for s, k in cast if k in SPELL_BAD]
     if bad:
-        return FAIL, 'the server refuses a spell the class lists: %s' % ', '.join('%s (%s)' % (s.get('words'), k) for s, k in bad[:4])
+        return FAIL, 'the server refuses a spell the class lists: %s' % ', '.join('%s (%s)' % (s.get('words'), k) for s, k in bad)
     done = [s for s, k in cast if k is None]
-    held = [s for s, k in cast if k in ('mana', 'exhausted', 'level', 'soul')]
+    held = [s for s, k in cast if k is not None]
     taught = [s for s, k in learn if k == 'unknown']
     quiet = [s for s, k in learn if k is None]
     parts = []
     if cast:
         parts.append('%d of %d support spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('words')) for s in done[:4]) or 'none'))
     if held:
-        parts.append('%d held back by %s' % (len(held), '/'.join(sorted({k for s, k in cast if k in ('mana', 'exhausted', 'level', 'soul')}))))
+        parts.append('%d held back by %s' % (len(held), '/'.join(sorted({k for s, k in cast if k is not None}))))
     if learn:
         parts.append('%d of %d learned-spell(s) refused until the quest teaches them%s' % (len(taught), len(learn), (', %d cast without a word' % len(quiet)) if quiet else ''))
     if not done and not taught:
@@ -9503,10 +9513,10 @@ def new_spells_verdict(cast, held=()):
                       'install step spells)' % (len(held), min(held), max(held)))
     if not cast:
         return SKIP, 'no new spell (ids %d-%d, O982) of the class at its level in spells.xml' % (NEW_SPELL_FIRST, NEW_SPELL_LAST)
-    bad = [(s, k) for s, k in cast if k in ('unknown', 'vocation', 'premium')]
+    bad = [(s, k) for s, k in cast if k in SPELL_BAD]
     if bad:
         return FAIL, 'the server refuses a new spell the class lists (is chaosWideSpellIds on?): %s' % ', '.join(
-            '%s %s (%s)' % (s.get('id'), s.get('words'), k) for s, k in bad[:4])
+            '%s %s (%s)' % (s.get('id'), s.get('words'), k) for s, k in bad)
     done = [s for s, k in cast if k is None]
     held = sorted({k for s, k in cast if k is not None})
     text = '%d of %d new spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('id')) for s in done) or 'none')
@@ -9520,13 +9530,20 @@ async def check_new_spells(io, name, cls, level):
     bot = getattr(io, 'bot', None)
     if bot is None:
         return await probe_new_spells(io, name, cls, level)
-    previous = getattr(bot, 'rotation_paused', False), getattr(bot, 'probing_spells', False)
-    bot.rotation_paused, bot.probing_spells = True, True
+    # probing_spells also holds the bot's own heal spell and health potion above TC.DRAG_HOLD_HEALTH (testers.py keep_alive): each shares the
+    # healing group or the next action with a probed cast; drag_quiet holds the mana potion and the shield the same way
+    previous = getattr(bot, 'rotation_paused', False), getattr(bot, 'probing_spells', False), getattr(bot, 'drag_quiet', False)
+    bot.rotation_paused, bot.probing_spells, bot.drag_quiet = True, True, True
+    held = hasattr(io, 'raid_mode')
+    if held:   # F2: held at the hunt (no walk away, flee only as the last resort), as the other checks that stand and cast
+        io.raid_mode([name], True, keep_flee=True)
     try:
         await io.sleep(SPELL_GAP)
         return await probe_new_spells(io, name, cls, level)
     finally:
-        bot.rotation_paused, bot.probing_spells = previous
+        bot.rotation_paused, bot.probing_spells, bot.drag_quiet = previous
+        if held:
+            io.raid_mode([name], False)
 
 
 NEW_SPELL_HURT = 75        # percent of health the TEST ONLY `spellup hurt` leaves before a new heal: above TC.HEAL_AT 70, so the bot's own heal stays off
@@ -9565,7 +9582,7 @@ def debuff_own(data):
     return False
 
 
-def new_spells_proofs(rows, casts, hits, cooldowns):
+def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
     # cooldowns: {spell id: ms}; only the ids this check cast whose time is near their cooldown count (cooldown_matches), so stray bytes of
     # another packet never turn `wide` on
     """(bad, notes, unread, done) of the lot 9 proofs (unread: a proof asked and not read, a SKIP). rows: [{s, slot, refusal, heal (before %, after %), bar, icon, ally}] (a key missing: not asked,
@@ -9576,7 +9593,9 @@ def new_spells_proofs(rows, casts, hits, cooldowns):
     bad, notes, done = [], [], {'cast': 0, 'hit': 0, 'heal': 0, 'bar': 0, 'icon': 0, 'ally': 0, 'cooldown': 0}
     unread = []
     seen = cooldown_matches(rows, cooldowns)
-    wide = len(seen) >= 2   # two cast ids with their own time: the login read 16-bit packets
+    # asked: the bot's login set capability bit 6 on a server with chaosWideSpellIds on, so every cast must bring its 16-bit 0xA4 (an id above
+    # 255); else two cast ids with their own time show the login read 16-bit packets
+    wide = asked or len(seen) >= 2
     for r in rows:
         if r.get('refusal') is not None:
             continue
@@ -9613,6 +9632,8 @@ def new_spells_proofs(rows, casts, hits, cooldowns):
             bad.append('%s: no 16-bit 0xA4 cooldown packet' % sid)
     if not wide and done['cast']:
         notes.append('no 16-bit 0xA4 cooldown read: the bot login asks no wide spell ids (src-patch 0079 sends none above 255 to it)')
+    elif asked and done['cast']:
+        notes.append('the login asked 16-bit spell ids (capability bit 6): %d of %d cast(s) brought a 0xA4 above id 255' % (done['cooldown'], done['cast']))
     return bad, notes, unread, done
 
 
@@ -9627,9 +9648,13 @@ def cooldown_matches(rows, cooldowns):
     return out
 
 
-async def new_spell_ally(io, name):
+NEW_SPELL_ALLY_BAND = (0.75, 1.34)   # F2: the partner's level as a share of the bot's: `spellup ally` takes the bot to the partner's hunt
+
+
+async def new_spell_ally(io, name, level=0):
     """a party member beside the bot for the aura: (its name or None, why). The bot joins it with the helper's `spellup ally` (TEST ONLY)"""
-    other = await io.partner() if hasattr(io, 'partner') else None
+    lo, hi = NEW_SPELL_ALLY_BAND
+    other = await io.partner(int(level * lo), int(level * hi) if level else None) if hasattr(io, 'partner') else None
     if not other:
         return None, 'no partner in game for the aura'
     if not (hasattr(io, 'party_group') and await io.party_group([other])):
@@ -9671,7 +9696,7 @@ async def probe_new_spells(io, name, cls, level):
         if hasattr(io, 'tap_of'):
             io.tap_of(name, NEW_SPELL_NO_BOX)
         fb = ['spellup mob (TEST ONLY: three sturdy Rats beside the bot, the first its target)',
-              'spellup mana / hurt (TEST ONLY: mana to the top before each cast, health to %d%% before a heal)' % NEW_SPELL_HURT]
+              'spellup mana / health / hurt (TEST ONLY: mana to the top before each cast, health to the top before the others and to %d%% before a heal)' % NEW_SPELL_HURT]
     cast, rows, ally, ally_why = [], [], None, None
 
     def interrupted(detail):
@@ -9692,13 +9717,15 @@ async def probe_new_spells(io, name, cls, level):
             h0, before = None, None
             if proofs:
                 await io.helper('spellup mana', 'spellup', ANSWER)
+                if slot != 'heal':   # the bot stands still at its hunt with its heals held: health to the top (live run 50880851331: L737 / L741 died here)
+                    await io.helper('spellup health', 'spellup', ANSWER)
                 if slot == 'heal':
                     h = await io.helper('spellup hurt %d' % NEW_SPELL_HURT, 'spellup', ANSWER) or {}
                     if h.get('hurt') is not None and h.get('max'):
                         h0 = int(h['hurt']) * 100 // int(h['max'])
                 if slot == 'aura':
                     if ally is None and ally_why is None:   # one party member for every aura (an advanced class holds two)
-                        ally, ally_why = await new_spell_ally(io, name)
+                        ally, ally_why = await new_spell_ally(io, name, int(level or 0))
                     if not ally:
                         row['ally'] = ally_why
                 before = io.last_message('debuffIcons', 'd') if hasattr(io, 'last_message') else None
@@ -9753,14 +9780,14 @@ async def probe_new_spells(io, name, cls, level):
         return Result(key, name, cls, status, text, fb)
     if not proofs:
         return Result(key, name, cls, SKIP, '%s; lot 9 proofs not run: %s' % (text, why), fb)
-    bad, notes, unread, done = new_spells_proofs(rows, casts, hits, cds)
+    bad, notes, unread, done = new_spells_proofs(rows, casts, hits, cds, io.wide_spell_ids() if hasattr(io, 'wide_spell_ids') else False)
     text += '; proofs: server ran %(cast)d, hits %(hit)d, heals %(heal)d, bar rows %(bar)d, debuff icons %(icon)d, party auras %(ally)d, 0xA4 %(cooldown)d' % done
     if notes:
-        text += '; ' + '; '.join(notes[:4])
-    if bad:
-        return Result(key, name, cls, FAIL, text + '; ' + '; '.join(bad[:5]), fb)
+        text += '; ' + '; '.join(notes)
+    if bad:   # every failure named: a cut list hid the later spells of a class
+        return Result(key, name, cls, FAIL, text + '; ' + '; '.join(bad), fb)
     if unread:   # a proof asked and not read is no PASS
-        return Result(key, name, cls, SKIP, text + '; not proven: ' + '; '.join(unread[:4]), fb)
+        return Result(key, name, cls, SKIP, text + '; not proven: ' + '; '.join(unread), fb)
     return Result(key, name, cls, status, text, fb)
 
 
@@ -13482,7 +13509,7 @@ FIGHT_KEYS = frozenset([
     'closed_arena_fight', 'closed_pvp_fight', 'closed_battleground_match',
     'closed_altar', 'closed_rift_atlas', 'rift_walk', 'tower_walk', 'descent_walk', 'trial_walk', 'ascended_walk', 'omen_walk', 'pinnacle_walk', 'bounty_walk', 'bounty_elite_walk',
     'bounty_boss_walk', 'mainquest_walk', 'nemesis_walk', 'pocket_walk', 'wsmap_walk', 'goblin_walk', 'vael_walk', 'boss_copy_walk',
-    'kill_task_kills', 'ascension_walk', 'closed_spell_ranks', 'closed_spell_forms', 'closed_spell_combos', 'closed_spell_awaken', 'closed_spell_pvp',
+    'kill_task_kills', 'ascension_walk', 'new_spells', 'closed_spell_ranks', 'closed_spell_forms', 'closed_spell_combos', 'closed_spell_awaken', 'closed_spell_pvp',
     'closed_spell_dormant', 'closed_spell_signature', 'closed_spell_seals', 'closed_spell_seal_pinnacle', 'closed_spell_formgain', 'closed_spell_wire',
     'closed_spell_leech', 'closed_spell_reflect', 'closed_spell_use', 'wandering_paths',
 ])

@@ -3120,7 +3120,7 @@ end
 -- grant of a rank (0-20) or of Seals (0-999 each), the monster health factor H on two fresh copies of a monster nearby (switch off, then on),
 -- and the log of the factors the hooks of ChaosPassiveDealt applied to the bot's hits. Only a tester character gets it (the guard of every command).
 H.COMMANDS.spellup = true
-H.SPELLUP_USAGE = "usage: spellup [state | log [clear] | h | forms | combos | mob [clear] | mana | hurt [PERCENT] | ally NAME | pack [N] | clear | rank SPELL RANK [PERCENT] | near SPELL | seals [N] | sig [clear] | fstat [clear] | pick SPELL F1 F2 | awk [SPELL] | class VOCATION | source waystone TIER [first] | source rift G [fail] | source pinnacle]"
+H.SPELLUP_USAGE = "usage: spellup [state | log [clear] | h | forms | combos | mob [clear] | mana | health | hurt [PERCENT] | ally NAME | pack [N] | clear | rank SPELL RANK [PERCENT] | near SPELL | seals [N] | sig [clear] | fstat [clear] | pick SPELL F1 F2 | awk [SPELL] | class VOCATION | source waystone TIER [first] | source rift G [fail] | source pinnacle]"
 
 function H.parseSpellup(arg)
 	local s = tostring(arg or "")
@@ -3149,7 +3149,7 @@ function H.parseSpellup(arg)
 			return nil, H.SPELLUP_USAGE
 		end
 		return {what = "ally", name = nm}
-	elseif word == "state" or word == "h" or word == "clear" or word == "forms" or word == "combos" or word == "mob" or word == "mana" then
+	elseif word == "state" or word == "h" or word == "clear" or word == "forms" or word == "combos" or word == "mob" or word == "mana" or word == "health" then
 		if rest ~= "" then
 			return nil, H.SPELLUP_USAGE
 		end

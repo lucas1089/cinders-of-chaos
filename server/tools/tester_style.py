@@ -417,7 +417,7 @@ def _str(buf, i):
     return s, i + 2 + n
 
 
-def _outfit(buf, i):
+def _outfit(buf, i, extras=False):
     look = struct.unpack_from('<H', buf, i)[0]
     i += 2
     if look:
@@ -428,7 +428,14 @@ def _outfit(buf, i):
         o = {'type': 0, 'item': struct.unpack_from('<H', buf, i)[0]}
         i += 2
     o['mount'] = struct.unpack_from('<H', buf, i)[0]
-    return o, i + 2
+    i += 2
+    if extras:   # F2: a login with our client's markers (loadtest.game_markers): u16 wings, u16 aura, string shader follow
+        o['wings'], o['aura'] = struct.unpack_from('<HH', buf, i)
+        size = struct.unpack_from('<H', buf, i + 4)[0]
+        if i + 6 + size > len(buf):
+            raise ValueError('shader')
+        i += 6 + size
+    return o, i
 
 
 def parse_outfit_window(plain):
@@ -440,33 +447,42 @@ def parse_outfit_window(plain):
         if i < 0:
             return None
         at = i + 1
-        try:
-            cur, j = _outfit(plain, i + 1)
-            if cur['type'] and max(cur['head'], cur['body'], cur['legs'], cur['feet']) >= COLOURS or cur['type'] and cur['addons'] > 3:
-                continue
-            n = plain[j]
+        for extras in (False, True):
+            got = _outfit_window(plain, i, extras)
+            if got:
+                return got
+
+
+def _outfit_window(plain, i, extras):
+    """the outfit window at the 0xC8 byte `i`, or None when it does not read sensibly (`extras`: the current look carries wings, aura and
+    shader, the lists of wings, auras and shaders after the mounts are not read)"""
+    try:
+        cur, j = _outfit(plain, i + 1, extras)
+        if cur['type'] and max(cur['head'], cur['body'], cur['legs'], cur['feet']) >= COLOURS or cur['type'] and cur['addons'] > 3:
+            return None
+        n = plain[j]
+        j += 1
+        if not 1 <= n <= 200:
+            return None
+        outfits = []
+        for _ in range(n):
+            look = struct.unpack_from('<H', plain, j)[0]
+            name, j = _str(plain, j + 2)
+            addons = plain[j]
             j += 1
-            if not 1 <= n <= 200:
-                continue
-            outfits = []
-            for _ in range(n):
-                look = struct.unpack_from('<H', plain, j)[0]
-                name, j = _str(plain, j + 2)
-                addons = plain[j]
-                j += 1
-                if not look or addons > 3:
-                    raise ValueError('outfit')
-                outfits.append((look, name, addons))
-            m = plain[j]
-            j += 1
-            mounts = []
-            for _ in range(m):
-                look = struct.unpack_from('<H', plain, j)[0]
-                name, j = _str(plain, j + 2)
-                mounts.append((look, name))
-            return {'current': cur, 'outfits': outfits, 'mounts': mounts}
-        except (ValueError, IndexError, struct.error):
-            continue
+            if not look or addons > 3:
+                raise ValueError('outfit')
+            outfits.append((look, name, addons))
+        m = plain[j]
+        j += 1
+        mounts = []
+        for _ in range(m):
+            look = struct.unpack_from('<H', plain, j)[0]
+            name, j = _str(plain, j + 2)
+            mounts.append((look, name))
+        return {'current': cur, 'outfits': outfits, 'mounts': mounts}
+    except (ValueError, IndexError, struct.error):
+        return None
 
 
 def parse_outfit_change(plain, cid):
