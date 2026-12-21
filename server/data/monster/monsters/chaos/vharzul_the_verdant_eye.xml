@@ -12,6 +12,7 @@
 	<targetchange interval="4000" chance="12"/>
 	<flags>
 		<flag isboss="1"/>
+		<flag ignorespawnblock="1"/>
 		<flag summonable="0"/>
 		<flag attackable="1"/>
 		<flag hostile="1"/>

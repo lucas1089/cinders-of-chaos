@@ -1224,8 +1224,9 @@ local function spawnBoss(token)
 		end
 		-- one player alone at the start fights without the group-only mechanics (Event Horizon, the Chorus), like the
 		-- pocket boss copy (owner 2026-10-24: every piece of content can be done solo)
+		-- resetMs = false: the event's clock (soft enrage from 30 min, the 45 min limit) runs from the start, empty arena or not
 		pcall(ChaosBossMech.attach, boss, nil, {level = C().minLevel, tiles = floor, players = playersInside, pillars = L.pillars,
-			solo = #playersInside() <= 1})
+			solo = #playersInside() <= 1, resetMs = false})
 	end
 	-- O686 phase 3: x H of the spell ranks at the entry level (1 while off), after the mechanics' factor so it multiplies it
 	-- O925: a special start's stronger boss (opts.healthMult of W.start, the Cinders Anniversary boss) in the same step

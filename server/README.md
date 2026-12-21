@@ -45832,7 +45832,11 @@ startup (Bestiary section, "Renamed monsters"). A server that installed the camp
   timer again on every check, so a player standing in the boss room kept it away for good. The totems of Ithrael, Thraxas and Caelith
   count at most 5 players (`totemMaxPlayers`, `G.totemHealth`): 1.0 a player made a 325k totem for 50 players. The soft enrage clock
   (Malchior) starts at the first player in the arena and again after `resetMs` (15 s) with nobody in it (`G.presence`), so a new
-  try, a wipe or a respawn never starts enraged. The world must be installed again for the respawn (`tools/install_world.py`).
+  try, a wipe or a respawn never starts enraged. The boss's own target counts as in the fight wherever it stands (a player kiting
+  it outside the grid keeps the clock), staff never counts, and the campaign profiles take `radius = 15` (their rooms are up to
+  30 x 30; the default auto-attach box is 8). The world boss opts out (`resetMs = false`: its 30 min enrage runs from the start).
+  Vharzul the Verdant Eye (the post-campaign boss of confins1) has the flag too. The world must be installed again for the respawn
+  (`tools/install_world.py`).
 - **Level.** One level, the top of the zone's band: `<level min = max>`. The engine (src-patch 0082) gives health x (1 + 0.0074 L),
   speed x (1 + 0.0085 L) and damage x (1 + 0.0015 L). The file numbers are before that factor.
 - **Kill time.** 150 s for the median class alone at the level, 85% of the time on the boss, no heal: fight health = 150 x
