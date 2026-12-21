@@ -49,6 +49,18 @@ MAX_NODES = 600000     # A* nodes before a route gives up (a whole continent is 
 D8 = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
 FLAG_BLOCK_SOLID, FLAG_BLOCK_PATH, FLAG_FLOOR_DOWN = 1, 4, 1 << 8
 GROUP_GROUND, GROUP_TELEPORT = 1, 7
+LADDER_IDS = (1386, 3678, 5543, 8599, 10035, 13010, 22845, 22846)   # H.FLOOR.ladder (use -> up)
+GRATE_IDS = (430, 8580)                                             # H.FLOOR.grate (use -> down)
+SQUEEZE_PENALTY = 40   # extra A* cost for a diagonal squeeze between two blocked cardinal tiles
+
+
+def floor_change_kind(sid, flags, xml_floorchange, xml_down):
+    """'down', 'up', or None for item id `sid` matching TFS floor changes (never ItemDB name guesses like lava hole 389/8575)."""
+    if (flags & FLAG_FLOOR_DOWN) or sid in xml_down or sid in GRATE_IDS:
+        return 'down'
+    if xml_floorchange or sid in LADDER_IDS:
+        return 'up'
+    return None
 
 
 def xml_floor_down(path):
@@ -143,13 +155,18 @@ class Router:
         fl = db.flags[items]
         block_item = ((fl & (FLAG_BLOCK_SOLID | FLAG_BLOCK_PATH)) > 0).astype(np.int64)
         tele_item = ((db.group[items] == GROUP_TELEPORT) | np.isin(items, np.fromiter(tele_ids or {0}, np.int64))).astype(np.int64)
-        from itemdb import C
         down_ids = np.zeros(65536, bool)
         if xml_down:
             down_ids[np.fromiter(xml_down, np.int64)] = True
-        # down: the otb flag, or items.xml floorchange "down" (the campaign caves' large hole 8972 has only the latter)
+        for sid in GRATE_IDS:
+            down_ids[sid] = True
+        up_ids = np.zeros(65536, bool)
+        for sid in LADDER_IDS:
+            up_ids[sid] = True
+        # down: otb FLAG_FLOOR_DOWN, items.xml floorchange "down" (e.g. hole 8972), or sewer grates
         down_item = (((fl & FLAG_FLOOR_DOWN) > 0) | down_ids[items]).astype(np.int64)
-        change_item = ((down_item > 0) | db.floorchange[items] | (db.cls[items] == C['floorchg'])).astype(np.int64)
+        # up: items.xml floorchange (non-down) or action ladders; never ItemDB name regex (e.g. solid lava hole 389/8575)
+        change_item = ((down_item > 0) | db.floorchange[items] | up_ids[items]).astype(np.int64)
         cnt = t['cnt'].astype(np.int64)
         off = t['off'].astype(np.int64)
         has = cnt > 0
@@ -256,6 +273,10 @@ class Router:
             nxt += self.jumps.get(p, ())
             for q in nxt:
                 nd = d + 1
+                if q[2] == z and q[0] != x and q[1] != y:
+                    c1, c2 = (q[0], y, z), (x, q[1], z)
+                    if not (self.walkable(c1) or c1 in self.doors) and not (self.walkable(c2) or c2 in self.doors):
+                        nd += SQUEEZE_PENALTY
                 if density:
                     row = density.get((q[0] // 256, q[1], q[2]))
                     if row:

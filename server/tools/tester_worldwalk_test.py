@@ -2021,6 +2021,35 @@ quest.finished = 1
 eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'foot', 'server confirms the final act and finish')
 ok(all(c == 'campaign state' or not c.startswith('campaign ') for c in quest.cmds), 'read-only quest probe')
 
+# Regression: a flee during portal judge() triggers a retry; when retry succeeds, no stale portal finding stays recorded
+class FleePortalBot(Bot):
+    def __init__(self, m, name='Tester Flee', at=(1000, 1000, 7)):
+        Bot.__init__(self, m, name, at)
+        self.fled_once = False
+        self.flee_log = []
+
+    async def step(self, dx, dy):
+        nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
+        if nxt in self.m.portals and not self.fled_once:
+            self.fled_once = True
+            self.clock += 0.35
+            self.flee_log.append((self.clock, 100, 'town'))
+            self.pos = (1000, 1000, 7)  # temple after flee, not the portal destination
+            return True
+        return await Bot.step(self, dx, dy)
+
+
+_fm = Map(())
+_fio = FleePortalBot(_fm)
+_fex = Ex('Tester Flee')
+_fs = W.new_state([], {})
+_fportal = next(t for r in W.plan(world) for t in r['targets'] if t['kind'] == 'portal')
+_fio.pos = (_fportal['x'] - 1, _fportal['y'], _fportal['z'])
+_frow = asyncio.run(W.run_target(_fio, _fex, _fs, _fportal))
+eq(_frow['result'], 'ok', 'portal retried after flee during judge: ok (%s)' % _frow)
+ok('a portal did not lead to its destination' not in _fs['explore']['findings'],
+   'flee during portal judge leaves no stale portal finding (%s)' % _fs['explore']['findings'])
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
