@@ -6,6 +6,9 @@
 -- made with them are wiped with the beta (docs/BETA.md section 9 truncates chaos_shop_coins and chaos_beta_grants).
 return {
 	enabled = true, -- the open beta is on; false at launch
+	-- B9 (docs/BETA.md section 4): false keeps Pix and PayPal off in the game (no Donate tab) while the beta is on;
+	-- the website hides Donate when no method has a provider in /etc/chaos/payments.env. Comes back with enabled = false
+	payments = false,
 	-- Chaos Coins given once per ACCOUNT, at the first login of a new character of that account (not per character,
 	-- so alts cannot farm them). The grant is recorded in chaos_beta_grants, so a restart never gives them again.
 	starterCoins = 5000,

@@ -293,6 +293,8 @@ return {
 			"As sendas esperam. Não por muito tempo.",
 		["Come back at level %d. The paths would eat you alive."] =
 			"Volte no nível %d. As sendas te devorariam vivo.",
+		["The paths are closed for now. Come back another day."] =
+			"As sendas estão fechadas por enquanto. Volte outro dia.",
 		["Here is where the hunts lead today. Pay, and I make the road harder and richer."] =
 			"É para cá que as caçadas levam hoje. Pague, e eu deixo a estrada mais dura e mais rica.",
 		-- Altar of Embers (O874: altar.lua, altar_config.lua messages)

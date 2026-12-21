@@ -98,7 +98,10 @@ function X.load()
 	if not K.forMap(data, mapName()) then
 		return nil
 	end
-	local idx, err = K.index(data, cfg)
+	-- F6: no Pathwarden stall, sign or NPC while the Wandering Paths are off (wandering_paths_config.lua enabled)
+	local okw, wp = pcall(dofile, "data/scripts/chaos/wandering_paths_config.lua")
+	local skip = (okw and type(wp) == "table" and wp.enabled == false) and {Pathwarden = true} or nil
+	local idx, err = K.index(data, cfg, skip)
 	if not idx then
 		print("[ChaosCampaign] " .. cfg.dataFile .. ": " .. tostring(err))
 		return nil

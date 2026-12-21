@@ -408,6 +408,21 @@ do
 	check(type(cfg.npcs.shopRadius) == "number" and cfg.npcs.shopRadius >= cfg.npcs.radius, "the stall search radius")
 end
 
+-- F6: the Pathwarden's stall, sign and NPC stay out while the Wandering Paths are off
+do
+	local d = deep(DATA)
+	d.shops = {
+		{npc = "Pathwarden", city = d.cities[1].id, town = 2, trade = "lore", stall = "stall_pathwarden",
+			at = {40030, 40002, 7}, sign = {40029, 40005, 7}, sign_id = 5334, text = "Guia das Sendas Errantes"},
+		{npc = "Iselde Varrow", city = d.cities[1].id, town = 2, at = {40040, 40002, 7}}}
+	eq(#assert(K.index(deep(d), cfg)).shops, 2, "F6: the Pathwarden's stall with the paths on")
+	local ix = assert(K.index(d, cfg, {Pathwarden = true}))
+	check(#ix.shops == 1 and ix.shops[1].name == "Iselde Varrow", "F6: no Pathwarden stall or sign with the paths off")
+	check(K.shopFor(ix, "Pathwarden", nil, 2) == nil, "F6: no stall spot for the Pathwarden with the paths off")
+	local wp = dofile("data/scripts/chaos/wandering_paths_config.lua")
+	check(wp.enabled == false, "F6: the Wandering Paths ship off")
+end
+
 -- ---------------------------------------------------------------- act quests (phase 2)
 do
 	local d = deep(DATA)

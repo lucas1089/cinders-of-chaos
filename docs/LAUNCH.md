@@ -670,6 +670,9 @@ Check the server folder before the first start (`ls data/scripts data/scripts/ta
   purchases made with them and the grant rows (`chaos_shop_coins`, `chaos_shop_purchases`, `chaos_shop_history`,
   `chaos_beta_grants`) are wiped with the beta by `server/deploy/launch_wipe.py` (docs/BETA.md section 9; only the beta
   coins: the snippet in docs/BETA.md section 4).
+  While `enabled = true`, its `payments = false` also keeps Pix and PayPal off in the game (no Donate tab, B9); they come
+  back with `enabled = false`. The website's Donate menu entry follows `/etc/chaos/payments.env`: run site-install after
+  pay-set so the entry shows.
 
 **Two beta switches, not one.** `beta_config.lua` `enabled` is the beta starter coins (5,000 free coins per account) and the
 Beta Tester record: no admin app button, `true` today, must be `false` at launch. `beta_mode_config.lua` `enabled` is beta

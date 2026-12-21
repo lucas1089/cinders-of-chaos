@@ -113,6 +113,20 @@ function chaos_pay_providers(array $s, ?callable $http = null, ?callable $now = 
 	return $out;
 }
 
+/**
+ * B9: the methods a donor can use, as ChaosPayService::methods() names them: a provider in the settings and switched on
+ * in the pay config (chaos_pay_config()). An empty list hides the site's Donate menu entry (setup/chaos_setup.php).
+ */
+function chaos_pay_methods_on(array $s, array $payCfg, ?string $siteUrl = null): array {
+	$out = array();
+	foreach (array_keys(chaos_pay_providers($s, null, null, $siteUrl)) as $m) {
+		if (!empty($payCfg['methods'][$m]['enabled'])) {
+			$out[] = $m;
+		}
+	}
+	return $out;
+}
+
 /** Packs keyed by key, from the game server's shop_coins_config.lua (lib.php). */
 function chaos_pay_packs(): array {
 	$out = array();
