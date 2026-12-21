@@ -144,4 +144,17 @@ check('runHealth = 0' in t, 'Lua runHealth becomes 0')
 t2, ch2 = P.patch_lua(t)
 check(t2 == t and not ch2, 'Lua runHealth: second run changes nothing')
 
+# overtuned base melee cap (Mechanical Fighter summoned by Act 1 Furious Troll)
+mf = '<monster name="Mechanical Fighter" race="undead"><attacks><attack name="melee" interval="2000" min="0" max="-500" /></attacks></monster>'
+t, ch = P.patch_xml(mf, {})
+check('max="-130"' in t and any('melee max -500 -> -130' in c for c in ch), 'Mechanical Fighter melee capped to -130')
+t2, ch2 = P.patch_xml(t, {})
+check(t2 == t and not ch2, 'Mechanical Fighter melee cap: second run changes nothing')
+other = '<monster name="Deathslicer" race="undead"><attacks><attack name="melee" interval="2000" min="0" max="-500" /></attacks></monster>'
+t3, ch3 = P.patch_xml(other, {})
+check(t3 == other and not ch3, 'other monsters keep their melee value')
+
+if fails:
+    print('patch_base_monsters_test: %d check(s) failed' % len(fails))
+    sys.exit(1)
 print('patch_base_monsters_test: all checks passed')
