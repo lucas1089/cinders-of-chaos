@@ -12248,8 +12248,9 @@ prologue to Act VI.
 start, end)`): its rows, deaths, retries and a stuck watch (`story_walk`: no target done, no level and under 8 tiles walked in
 `STORY_STUCK` = 15 minutes ends the walk, the target fails "stuck: no progress in 15 min at X,Y,Z"). The one-walker refusal is gone. A
 bot through its story (or stuck) goes to the temple by `go_town` and strolls there; its deaths (a count with no cap) and its level are
-taken when its story ends, so the wait is not counted. The run ends when every bot that logged in is through (a bot whose walk a death
-or a disconnect cut is through too: its target fails "the walk was cut") or the minutes are over. A walk's outcome is `done` (every
+taken when its story ends, so the wait is not counted. The run ends when every planned bot is through (a bot whose walk a death or a
+disconnect cut is through too: its target fails "the walk was cut"; a bot that never logged in counts only 180 s after the ramp,
+`STORY_LOGIN_GRACE`) or the minutes are over; the first bot through ends nothing while the others walk. A walk's outcome is `done` (every
 target ok), `failed`, `ended` (the clock), `stuck`, `cut` or `refused` (a fail row on its first target). `run.json` keeps
 `worldwalk.story_progress` (live, one small entry a bot) and, at the end, `worldwalk.story` (acts, ok / planned, deaths, retries, stuck,
 outcome, level, last target). The rows of all bots make the verdict.

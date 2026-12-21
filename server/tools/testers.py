@@ -10749,6 +10749,7 @@ def worldwalk_setup(a, bots, results, clock):
     WORLDWALK['regions'] = {r['id']: r for r in regions}
     WORLDWALK['bots'] = {b.name for b in bots}
     WORLDWALK['done'] = set()
+    WORLDWALK['ramped'] = None   # run_bots: when the last bot of the ramp started (story_all_through's login grace)
     WORLDWALK['clock'] = clock
     WORLDWALK['order'] = [r['id'] for r in regions]
     TWW.ROUTES['router'] = None
@@ -10787,15 +10788,23 @@ def worldwalk_end(bots, results):
     WORLDWALK['regions'] = {}
 
 
-def story_all_through():
-    """every story bot that started is through. A bot that never logged in does not hold the others till the clock, nor one whose
-    walk was cut (a death or a disconnect: its next login only marks it cut, worldwalk_end does it for one that never came back)"""
+STORY_LOGIN_GRACE = 180.0   # seconds after the last bot of the ramp started: a story bot not logged in by then holds no one
+
+
+def story_all_through(now=None):
+    """every planned story bot is through: in WORLDWALK['done'], or its walk was cut (outcome 'interrupted': a death or a disconnect
+    during the walk; its next login only marks it cut, worldwalk_end does it for one that never came back). A bot that never logged
+    in holds the others only until STORY_LOGIN_GRACE after the ramp (WORLDWALK['ramped'], run_bots): the first bot through ends
+    nothing while the others are still walking or logging in"""
     foot = WORLDWALK.get('foot') or {}
     if not foot:
         return WORLDWALK['done'] >= WORLDWALK['bots']
-    started = {n for n, m in foot.items() if m.get('started')}
-    cut = {n for n, m in foot.items() if m.get('outcome') == 'interrupted'}
-    return bool(started) and WORLDWALK['done'] >= started - cut
+    now = time.monotonic() if now is None else now
+    ramped = WORLDWALK.get('ramped')
+    logins_open = ramped is None or now - ramped < STORY_LOGIN_GRACE
+    left = [n for n, m in foot.items() if n not in WORLDWALK['done'] and m.get('outcome') != 'interrupted'
+            and (m.get('started') or logins_open)]
+    return not left and any(m.get('started') for m in foot.values())
 
 
 async def worldwalk_do(self, clock):
@@ -10822,8 +10831,12 @@ async def worldwalk_do(self, clock):
                 self.results.count('failures', 'story walk: `!tester campaign act %d` refused (%s)' % (
                     region['acts'][0], (sub.get('errors') or ['?'])[-1]), self)
             else:
-                mine['outcome'] = 'interrupted'   # a death or a disconnect cut the walk; story_walk sets the end it saw
-                mine['outcome'] = await TWW.story_walk(io, ex, sub, region)
+                mine['outcome'] = 'walking'
+                try:
+                    mine['outcome'] = await TWW.story_walk(io, ex, sub, region)   # the end it saw
+                except BaseException:
+                    mine['outcome'] = 'interrupted'   # a death or a disconnect cut the walk (the task cancelled or the link lost)
+                    raise
         elif mine is not None and mine['outcome'] == 'interrupted':
             TWW.story_cut(mine['state'], mine['region'], self.name, io)   # the target the cut walk was on: failed, not "not reached"
             mine['outcome'] = 'cut'
@@ -10980,6 +10993,7 @@ async def run_bots(a, entries):
             break
         tasks.append(asyncio.ensure_future(bot.run(clock)))
         await asyncio.sleep(a.ramp)
+    WORLDWALK['ramped'] = time.monotonic()
     await asyncio.gather(*tasks)
     guided_end(bots, results)   # O820: the rows no bot reached are SKIP "not reached"
     worldwalk_end(bots, results)   # O985: the targets no bot reached, and the verdict

@@ -1081,6 +1081,9 @@ async def story_walk(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
     finally:
         if not task.done():
             task.cancel()   # the bot's own task was cancelled (a death, the run's end): the walk goes with it
+        t = next((t for t in region['targets'] if t['key'] == state.get('current')), None)
+        if t is not None:
+            fold_walk(state, io, t)   # a cut walk's retreats live on this io only: the next login has a new one
 
 
 async def _story_watch(io, ex, state, region, task, stuck, poll):

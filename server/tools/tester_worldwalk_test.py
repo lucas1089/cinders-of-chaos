@@ -2811,6 +2811,24 @@ eq(hst['rows'][-1]['reason'].startswith('stuck: no progress in 10 min at '), Tru
 eq((len(hst['stuck']), hst['stuck'][0]['key']), (1, hst['rows'][-1]['key']), 'the stuck spot is kept')
 eq(([r['key'] for r in hst.get('retreats', [])], hang.walk_retreats), ([hst['rows'][-1]['key']], []),
    'the cancelled walk\'s retreats are folded under the stuck target (fold_walk of #816)')
+cutter = Hangs(Map(), 'Cut2')
+cst2 = W.new_state([short], {})
+
+
+async def _cut_walk():
+    t = asyncio.ensure_future(W.story_walk(cutter, cutter, cst2, short, stuck=10 ** 6, poll=30))
+    while 'hung' not in cutter.cmds:
+        await asyncio.sleep(0)
+    t.cancel()   # the bot's task cancelled: a death or a disconnect
+    try:
+        await t
+    except asyncio.CancelledError:
+        pass
+
+
+asyncio.run(_cut_walk())
+eq(([r['key'] for r in cst2.get('retreats', [])], cutter.walk_retreats), ([cst2['current']], []),
+   're-review of #820: a cut walk folds its retreats on its own io (the next login\'s io is a new one)')
 fine = Bot(Map(), 'Fine')
 fst = W.new_state([short], {})
 eq((asyncio.run(W.story_walk(fine, fine, fst, short)), [r['result'] for r in fst['rows']]), ('done', ['ok'] * 3), 'a walk with progress runs to its end')

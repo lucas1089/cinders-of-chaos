@@ -2862,6 +2862,7 @@ try:
     eq(T.story_all_through(), False, 'no bot started: not through (the run waits for the logins)')
     _foot['Tester Aaa']['started'] = True
     T.WORLDWALK['done'].add('Tester Aaa')
+    T.WORLDWALK['ramped'] = -1e9   # the ramp and its login grace long over
     eq(T.story_all_through(), True, 'review of #820: bots that never logged in do not hold the others till the clock')
     _foot['Tester Aab'].update(started=True, outcome='walking')
     eq(T.story_all_through(), False, 'a started walker that is not through holds the end')
@@ -2879,6 +2880,88 @@ try:
     eq((_sst['story']['Tester Aab']['outcome'], _sst['story']['Tester Aab']['fail']), ('cut', 1),
        'a walk cut and never back: its target fails at the end (story_cut), not "not reached"')
     eq(_sst['verdict'], 'FAIL', 'a cut walk fails the run')
+    # re-review of #820: 15 story bots; the first through (or failing fast) ends nothing while the others walk or still log in
+    _fifteen = [_WB('Tester A%02d' % i) for i in range(15)]
+    _fres = T.Results(15, None)
+    with contextlib.redirect_stdout(io.StringIO()):
+        T.worldwalk_setup(_sa, _fifteen, _fres, {'stop': False})
+    _ff = T.WORLDWALK['foot']
+    eq(T.story_all_through(), False, 'nobody logged in yet: not through')
+    _ff['Tester A00'].update(started=True, outcome='refused')
+    T.WORLDWALK['done'].add('Tester A00')
+    eq(T.story_all_through(), False, 'bot 1 failed fast during the ramp: the 14 still to log in hold the end')
+    T.WORLDWALK['ramped'] = 1000.0
+    eq(T.story_all_through(1000.0 + T.STORY_LOGIN_GRACE - 1), False, '... and within the login grace after the ramp')
+    eq(T.story_all_through(1000.0 + T.STORY_LOGIN_GRACE), True, 'after the grace a bot that never logged in holds no one')
+
+    class _Walker:
+        # what worldwalk_do needs of a bot; the walk itself is a stub that waits on `go` (bot 1 runs through at once)
+        def __init__(self, name, results):
+            self.name, self.results, self.args = name, results, A()
+            self.args.foot_campaign, self.args.only = True, 'story'
+            self.deaths_at, self.deaths_total, self.level, self.explorer = [], 0, 20, None
+            self.alive, self.died, self.strolls = True, False, 0
+        def explorer_of(self):
+            return None
+        def live_set(self, **kw):
+            pass
+        async def go_town(self, clock, why):
+            return True
+        async def stroll(self, clock, seconds, why):
+            self.strolls += 1
+            await asyncio.sleep(0)
+            return True
+    _go = {}
+    async def _walk(io_, ex_, sub_, region_, *a_, **k_):
+        ev = _go.get(io_.bot.name)
+        if ev is not None:
+            await ev.wait()
+        return 'done'
+    async def _open(io_, sub_, act_):
+        return True
+    _real = (T.TWW.story_walk, T.TWW.story_open)
+    T.TWW.story_walk, T.TWW.story_open = _walk, _open
+    try:
+        async def _many():
+            T.WORLDWALK['done'], T.WORLDWALK['ramped'] = set(), 0.0
+            for m in _ff.values():
+                m.update(started=False, outcome='not started')
+            clock = {'stop': False, 'until': _time.monotonic() + 60}
+            walkers = [_Walker(b.name, _fres) for b in _fifteen]
+            for w in walkers[1:]:
+                _go[w.name] = asyncio.Event()
+            tasks = [asyncio.ensure_future(T.worldwalk_do(w, clock)) for w in walkers]
+            await asyncio.sleep(0.05)
+            first = (clock['stop'], walkers[0].name in T.WORLDWALK['done'], _ff[walkers[1].name]['outcome'])
+            again = await T.worldwalk_do(walkers[0], clock)   # bot 1 looks again after its stroll
+            second = clock['stop']
+            for w in walkers[1:]:
+                _go[w.name].set()
+            await asyncio.gather(*tasks)
+            return first, again, second, clock['stop']
+        _first, _again, _second, _last = asyncio.run(_many())
+        eq(_first, (False, True, 'walking'), 'CRITICAL of the re-review: bot 1 through, 14 walking ("walking", not "interrupted"): the run goes on')
+        eq((_again, _second), (True, False), '... and still on when bot 1 looks again')
+        eq(_last, True, 'the last of the 15 through ends the run')
+        _go.clear()
+        async def _cut():
+            T.WORLDWALK['done'], T.WORLDWALK['ramped'] = set(), 0.0
+            for m in _ff.values():
+                m.update(started=False, outcome='not started')
+            w = _Walker('Tester A01', _fres)
+            _go[w.name] = asyncio.Event()
+            t = asyncio.ensure_future(T.worldwalk_do(w, {'stop': False, 'until': _time.monotonic() + 60}))
+            await asyncio.sleep(0.01)
+            t.cancel()   # a death or a disconnect
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
+            return _ff[w.name]['outcome']
+        eq(asyncio.run(_cut()), 'interrupted', 'a walk cancelled mid way is "interrupted" (the next login marks it cut)')
+    finally:
+        T.TWW.story_walk, T.TWW.story_open = _real
+        _go.clear()
     _src820 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
     ok("mine['home'] = await self.go_town(" in _src820 and 'self.deaths_total = getattr(self' in _src820,
        'review of #820: a bot through its story waits in the temple; every death counted')
