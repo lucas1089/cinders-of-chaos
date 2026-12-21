@@ -34,8 +34,8 @@
 # file limit. Both clients get the spr as sprite shards (client/tools/sprites/spr_shards.py, client/MANIFEST.md
 # "Sharded sprites"): since pair 37 the single Tibia.spr is over 1 GiB, which the updater refuses; only the map editor's client folder
 # keeps the single file.
-#   server        Linux job: tools/windows/prepare_server.sh (engine patches, config.lua, the map master over the base
-#                 map, install_all.py, sql-setup/)
+#   server        Linux job: tools/windows/prepare_server.sh (engine patches, config.lua, the map master or generated
+#                 campaign world campaign_world.json over the base map, install_all.py, sql-setup/)
 #   engine        Windows job: the patched engine built with MSVC + vcpkg (x64-windows, the libraries the Linux build was
 #                 checked with: Boost 1.83, fmt 9.1) -> ChaosServer.exe + DLLs; it makes the patched source itself
 #                 (base src/ + tools/windows/apply_engine_patches.sh), so it runs beside the server job
@@ -140,6 +140,11 @@ on:
         type: choice
         options: [ours, upstream]
         default: ours
+      world:
+        description: "Map packed into the release downloads: campaign (builds server/tools/areaplan/world/examples/campaign_world.json) or base (the base map). A map master in windows-assets world/ always takes precedence."
+        type: choice
+        options: [campaign, base]
+        default: campaign
 
 # contents: write: the jobs hand their parts over through a prerelease of this run (tag winpkg-<run number>) instead of
 # workflow artifacts, which count against the account's artifact storage quota; release assets do not. The publish
@@ -179,13 +184,16 @@ env:
   # upstream = the upstream GitHub release (its repository: docs/CREDITS.md, tools/windows/editor_release.py repo), one
   # rolling release whose files are replaced on every upstream push. The release notes name which build shipped.
   MAP_EDITOR: ${{ inputs.map_editor || 'ours' }}
+  WORLD: ${{ inputs.world || 'campaign' }}
   EDITOR_TAG: "1.0"
 
 jobs:
   server:
     name: Server folder (patches, Chaos content, SQL)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+    outputs:
+      world_kind: ${{ steps.prep.outputs.world_kind }}
     steps:
       - name: Check out Cinders of Chaos
         uses: actions/checkout@v4
@@ -203,19 +211,47 @@ jobs:
             SHA256SUMS.parts
           sparse-checkout-cone-mode: true
 
-      - name: Prepare the server folder
+      - name: Install numpy and luajit
         run: |
-          # install step contentareas: numpy (area_plan_place.py reads the map; python3 -I does not see pip's user
-          # site) and luajit (hunt_teleports_dump.lua reads the teleport room config)
+          # install step contentareas and world_gen.py: numpy (python3 -I does not see pip's user site) and luajit
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-numpy luajit
+
+      - name: Planner digest for compiled plan cache
+        id: plans
+        if: ${{ env.WORLD == 'campaign' }}
+        run: |
+          digest=$(python3 -I -c 'import sys; sys.path.insert(0, "chaos/server/tools"); import world_gen; print(world_gen.source_digest())')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "planner digest $digest"
+
+      - name: Restore the compiled plans
+        if: ${{ env.WORLD == 'campaign' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/plan-cache
+          key: campaign-plans-v1-${{ steps.plans.outputs.digest }}-
+          restore-keys: campaign-plans-v1-${{ steps.plans.outputs.digest }}-
+
+      - name: Prepare the server folder
+        id: prep
+        env:
+          CINDERS_PLAN_CACHE: ${{ env.WORLD == 'campaign' && format('{0}/plan-cache', runner.temp) || '' }}
+        run: |
+          set -euo pipefail
           (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
           mkdir -p base work
           tar -xJf assets/server/base-server.tar.xz -C base
           mv base/*/ work/server  # the archive holds one folder: the base server
+          if [ "$WORLD" = campaign ]; then
+            export CHAOS_WORLD_SPEC="$PWD/chaos/server/tools/areaplan/world/examples/campaign_world.json"
+            mkdir -p "$CINDERS_PLAN_CACHE"
+          fi
+          export WORLD_KIND_OUT="$RUNNER_TEMP/world_kind.env"
           # the map master (assets world/, the owner's edited map; server/README.md "Map master") replaces the base map
-          # when the branch has one; prepare_server.sh checks its parts and runs the install steps on top of it
+          # when the branch has one; otherwise CHAOS_WORLD_SPEC builds and installs the campaign world on top of it
           bash chaos/tools/windows/prepare_server.sh work/server assets/world
+          cat "$WORLD_KIND_OUT" >> "$GITHUB_OUTPUT"
           tar -cf server.tar -C work server
 
       - name: Release of this run (created by whichever job gets here first)
@@ -1486,7 +1522,7 @@ jobs:
 
   publish:
     name: Publish (release notes, links, cleanup)
-    needs: [package, editor, engine-linux, client-linux]
+    needs: [server, package, editor, engine-linux, client-linux]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1500,6 +1536,7 @@ jobs:
       EDITOR_VERSION: ${{ needs.package.outputs.editor_version || needs.editor.outputs.editor_version }}
       EDITOR_KIND: ${{ needs.package.outputs.editor_kind || needs.editor.outputs.editor_kind }}
       EDITOR_REL: ${{ needs.package.outputs.editor_tag || needs.editor.outputs.editor_tag }}
+      WORLD_KIND: ${{ needs.server.outputs.world_kind }}
     steps:
       - name: Release notes and download links
         run: |
@@ -1537,6 +1574,13 @@ jobs:
               editor_line
               echo
               echo "Client build $CLIENT_BUILD, built with $KEY_STATE. Server host of the separate downloads: $SERVER_HOST."
+            fi
+            if [ "$WORLD_KIND" = map_master ]; then
+              echo "Map of this run: map master ($ASSETS_REF/world/)."
+            elif [ -n "$WORLD_KIND" ] && [ "$WORLD_KIND" != base ]; then
+              echo "Map of this run: generated world \`$WORLD_KIND\` (campaign_world.json)."
+            else
+              echo "Map of this run: base map."
             fi
             if [ "$EDITOR_KIND" = ours ]; then
               echo "Map editor of this run: $EDITOR_VERSION, release [$EDITOR_REL](https://github.com/$GITHUB_REPOSITORY/releases/tag/$EDITOR_REL) (licence AGPL-3.0, patched source zip in mapeditor\\source, mapeditor\\CHANGES.txt)."
