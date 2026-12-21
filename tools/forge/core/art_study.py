@@ -73,20 +73,33 @@ def _sample_image_lumas(paths: Sequence[Path], max_files: int = 24) -> Tuple[Lis
     try:
         from PIL import Image  # type: ignore
     except ImportError:
-        return [], []
+        Image = None  # type: ignore
     medians: List[float] = []
     seps: List[float] = []
     for fp in paths[:max_files]:
-        try:
-            with Image.open(fp) as im:
-                rgb = im.convert("RGB").resize((32, 32))
-                raw = rgb.tobytes()
-        except Exception:
-            continue
         vals: List[float] = []
-        for i in range(0, len(raw), 3):
-            r, g, b = raw[i], raw[i + 1], raw[i + 2]
-            vals.append((0.2126 * r + 0.7152 * g + 0.0722 * b) * (100.0 / 255.0))
+        if Image is not None:
+            try:
+                with Image.open(fp) as im:
+                    rgb = im.convert("RGB").resize((32, 32))
+                    raw = rgb.tobytes()
+                for i in range(0, len(raw), 3):
+                    r, g, b = raw[i], raw[i + 1], raw[i + 2]
+                    vals.append((0.2126 * r + 0.7152 * g + 0.0722 * b) * (100.0 / 255.0))
+            except Exception:
+                vals = []
+        elif fp.suffix.lower() == ".png":
+            try:
+                from . import map_png_learn
+                w, h, px = map_png_learn._decode_png_stdlib(fp.read_bytes())
+                step = max(1, (max(w, h) + 31) // 32)
+                for y in range(0, h, step):
+                    base = y * w
+                    for x in range(0, w, step):
+                        r, g, b = px[base + x]
+                        vals.append((0.2126 * r + 0.7152 * g + 0.0722 * b) * (100.0 / 255.0))
+            except Exception:
+                vals = []
         if vals:
             medians.append(_pct(vals, 50))
             seps.append(round(_pct(vals, 90) - _pct(vals, 10), 2))

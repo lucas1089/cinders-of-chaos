@@ -461,6 +461,10 @@ def _make_handler(app: ForgeApp):
                     use_cache = q("fresh", "0") != "1"
                     self._send_json(app.study.analyze_domain(dom, use_cache=use_cache))
                     return
+                if path == "/api/study/imports":
+                    bucket = q("bucket", "") or None
+                    self._send_json({"items": app.study.list_imports(bucket=bucket)})
+                    return
                 if path == "/api/sprites/overview":
                     self._send_json(app.sprite_studio.overview())
                     return
@@ -615,7 +619,29 @@ def _make_handler(app: ForgeApp):
         def do_POST(self) -> None:  # noqa: N802
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
+            qs = urllib.parse.parse_qs(parsed.query)
+
+            def q(key: str, default: str = "") -> str:
+                vals = qs.get(key)
+                return vals[0] if vals else default
+
             try:
+                if path == "/api/study/import":
+                    bucket = q("bucket", "")
+                    filename = q("filename", "") or self.headers.get("X-Filename", "")
+                    category = q("category", "")
+                    try:
+                        length = int(self.headers.get("Content-Length") or "0")
+                    except ValueError as exc:
+                        raise ValueError("Content-Length inválido.") from exc
+                    if length <= 0:
+                        raise ValueError("Arquivo vazio.")
+                    if length > 64 * 1024 * 1024:
+                        raise ValueError("Arquivo excede o limite de 64 MB.")
+                    raw = self.rfile.read(length)
+                    res = app.study.import_file(bucket=bucket, filename=filename, raw=raw, category=category)
+                    self._send_json(res, 200)
+                    return
                 body = self._read_json()
                 if path == "/api/monsters/validate":
                     mid = str(body.get("id") or "")
@@ -924,6 +950,12 @@ def _make_handler(app: ForgeApp):
                         app.record_undo("study_profile", res.pop("undo_entry"))
                         res["undo_count"] = app.undo_count()
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/study/import/delete":
+                    bucket = str(body.get("bucket") or "")
+                    name = str(body.get("name") or "")
+                    res = app.study.delete_import(bucket=bucket, name=name)
+                    self._send_json(res, 200)
                     return
                 if path == "/api/sprites/catalog/update":
                     slug = str(body.get("slug") or "")

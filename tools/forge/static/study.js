@@ -52,9 +52,34 @@
     });
   }
 
+  const DOMAIN_ACCEPT = {
+    maps: '.otbm,.png,.webp',
+    sprites: '.png,.webp,.obd,.dat,.spr,.otb',
+    art_ui: '.png,.webp,.otui',
+    audio: '.ogg,.wav,.mp3',
+  };
+
+  function updateImportControl() {
+    const btn = $('btn-study-import');
+    const inp = $('study-import-input');
+    const hint = $('study-drop-hint');
+    const accept = DOMAIN_ACCEPT[st.activeDomain] || '';
+    if (btn) {
+      btn.disabled = !accept;
+      btn.title = accept ? `Aceitos: ${accept}` : 'Este domínio lê apenas os arquivos do repositório.';
+    }
+    if (inp && accept) inp.setAttribute('accept', accept);
+    if (hint) {
+      hint.innerHTML = accept
+        ? `Arraste <code>${B().esc(accept.split(',').join(', '))}</code> aqui ou clique em <strong>Importar arquivos</strong> (fica local, fora do git).`
+        : 'Este domínio analisa apenas os dados internos do repositório.';
+    }
+  }
+
   async function loadDomain(domain, fresh = false) {
     st.activeDomain = domain;
     renderDomainTabs();
+    updateImportControl();
     try {
       const { data } = await B().api(`/api/study/domain?domain=${encodeURIComponent(domain)}&fresh=${fresh ? '1' : '0'}`);
       st.data = data;
@@ -82,9 +107,57 @@
           <span class="mr-name mono">${B().esc(s.name)}</span>
           <span class="mr-meta">${B().esc(s.category || '')} · ${s.priority === 'lower' ? 'menor prioridade' : 'principal'}${s.pickupable_ignored ? ` · ${s.pickupable_ignored} pegáveis ign.` : ''}</span>
         </div>
-        <span class="badge ${s.badge === 'aprendido' ? 'badge-ok' : ''}">${B().esc(s.badge || 'aprendido')}</span>
+        <div style="display:flex;align-items:center;gap:4px">
+          <span class="badge ${s.badge === 'aprendido' ? 'badge-ok' : ''}">${B().esc(s.badge || 'aprendido')}</span>
+          ${s.deletable ? `<button type="button" class="btn-chip imp-del-btn" title="Remover arquivo importado" data-sdel-bucket="${B().esc(s.bucket || st.activeDomain)}" data-sdel-name="${B().esc(s.name)}">×</button>` : ''}
+        </div>
       </div>
     `).join('') || '<div class="muted" style="padding:8px">Nenhuma fonte analisada.</div>';
+    el.querySelectorAll('[data-sdel-name]').forEach((b) => {
+      b.addEventListener('click', () => deleteImported(b.dataset.sdelBucket, b.dataset.sdelName));
+    });
+  }
+
+  async function uploadFiles(fileList, bucketOpt) {
+    const bucket = bucketOpt || st.activeDomain;
+    if (!DOMAIN_ACCEPT[bucket]) {
+      B().toast('Use Mapas, Sprites, Artes/UI ou Áudio para importar arquivos.', true);
+      return;
+    }
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    let okCount = 0;
+    const errs = [];
+    for (const file of files) {
+      try {
+        const url = `/api/study/import?bucket=${encodeURIComponent(bucket)}&filename=${encodeURIComponent(file.name)}`;
+        const resp = await fetch(url, { method: 'POST', body: file });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) errs.push(`${file.name}: ${data.error || resp.statusText}`);
+        else okCount += 1;
+      } catch (e) {
+        errs.push(`${file.name}: ${e.message}`);
+      }
+    }
+    if (okCount) B().toast(`${okCount} arquivo(s) importado(s) em ${bucket}. Analisando...`);
+    if (errs.length) B().toast(errs[0], true);
+    if (okCount) {
+      st.activeDomain = bucket;
+      updateImportControl();
+      await runStudyJob();
+    }
+  }
+
+  async function deleteImported(bucket, name) {
+    const { ok, data } = await B().api('/api/study/import/delete', {
+      method: 'POST',
+      body: { bucket, name },
+      allowError: true,
+    });
+    if (!ok || !data.ok) { B().toast(data.error || 'Erro ao remover arquivo.', true); return; }
+    B().toast(`Removido: ${name}`);
+    await loadOverview();
+    await loadDomain(st.activeDomain, true);
   }
 
   function renderBandSvg(b) {
@@ -224,6 +297,32 @@
   }
 
   function bind() {
+    const btnImp = $('btn-study-import');
+    const inpImp = $('study-import-input');
+    if (btnImp && inpImp) {
+      btnImp.addEventListener('click', () => {
+        updateImportControl();
+        if (!btnImp.disabled) {
+          inpImp.value = '';
+          inpImp.click();
+        }
+      });
+      inpImp.addEventListener('change', () => uploadFiles(inpImp.files));
+    }
+    const pane = $('study-sources-pane');
+    if (pane) {
+      pane.addEventListener('dragover', (e) => {
+        if (!DOMAIN_ACCEPT[st.activeDomain]) return;
+        e.preventDefault();
+        pane.classList.add('drop-active');
+      });
+      pane.addEventListener('dragleave', () => pane.classList.remove('drop-active'));
+      pane.addEventListener('drop', (e) => {
+        e.preventDefault();
+        pane.classList.remove('drop-active');
+        if (e.dataTransfer && e.dataTransfer.files) uploadFiles(e.dataTransfer.files);
+      });
+    }
     $('btn-study-run').addEventListener('click', runStudyJob);
     $('btn-study-rescan').addEventListener('click', () => loadDomain(st.activeDomain, true));
     $('btn-study-save-profile').addEventListener('click', saveProfileWithDiff);
@@ -234,5 +333,5 @@
     });
   }
 
-  window.ForgeStudy = { activate, reload, loadDomain };
+  window.ForgeStudy = { activate, reload, loadDomain, uploadFiles };
 })();
