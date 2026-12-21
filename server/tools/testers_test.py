@@ -2923,14 +2923,16 @@ try:
     T.TWW.story_walk, T.TWW.story_open = _walk, _open
     try:
         async def _many():
-            T.WORLDWALK['done'], T.WORLDWALK['ramped'] = set(), 0.0
+            T.WORLDWALK['done'], T.WORLDWALK['ramped'] = set(), -1e9   # the ramp and its grace over: only the walk holds the end
             for m in _ff.values():
                 m.update(started=False, outcome='not started')
             clock = {'stop': False, 'until': _time.monotonic() + 60}
             walkers = [_Walker(b.name, _fres) for b in _fifteen]
             for w in walkers[1:]:
                 _go[w.name] = asyncio.Event()
-            tasks = [asyncio.ensure_future(T.worldwalk_do(w, clock)) for w in walkers]
+            tasks = [asyncio.ensure_future(T.worldwalk_do(w, clock)) for w in walkers[1:]]
+            await asyncio.sleep(0.01)   # the 14 are walking
+            tasks.append(asyncio.ensure_future(T.worldwalk_do(walkers[0], clock)))
             await asyncio.sleep(0.05)
             first = (clock['stop'], walkers[0].name in T.WORLDWALK['done'], _ff[walkers[1].name]['outcome'])
             again = await T.worldwalk_do(walkers[0], clock)   # bot 1 looks again after its stroll
@@ -2945,7 +2947,7 @@ try:
         eq(_last, True, 'the last of the 15 through ends the run')
         _go.clear()
         async def _cut():
-            T.WORLDWALK['done'], T.WORLDWALK['ramped'] = set(), 0.0
+            T.WORLDWALK['done'], T.WORLDWALK['ramped'] = set(), -1e9
             for m in _ff.values():
                 m.update(started=False, outcome='not started')
             w = _Walker('Tester A01', _fres)
