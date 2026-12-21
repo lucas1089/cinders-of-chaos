@@ -68,7 +68,11 @@ local function protectionLevel()
 	return ok and tonumber(v) or 0
 end
 
+-- a no-pvp world (the F4 contingency) has no PvP by choice: no toggle, no mark, the engine's rule and the arena alone
 function X.enabled()
+	if WORLD_TYPE_NO_PVP and Game and Game.getWorldType and Game.getWorldType() == WORLD_TYPE_NO_PVP then
+		return false
+	end
 	return cfg().enabled ~= false
 end
 

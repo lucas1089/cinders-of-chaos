@@ -122,6 +122,13 @@ local function findPath(me, t, now)
   return path.dirs
 end
 
+-- the wisp shows by its option, or while a picked tile lasts (a pick shows it even above the level rule)
+local function wanted()
+  return g_game.isOnline() and (C.active(opts.guide) or picked ~= nil) or false
+end
+
+local tellMinimap
+
 local function tick()
   tickEvent = nil
   if not active or not g_game.isOnline() then hideAll() return end
@@ -135,6 +142,9 @@ local function tick()
   if picked and me and C.reached(me, picked) then
     picked = nil
     t = serverTarget
+    active = wanted()
+    tellMinimap()
+    if not active then hideAll() return end
   end
   if not me or not t then
     hideAll()
@@ -221,7 +231,7 @@ local function minimapWants()
   return mm ~= nil and mm.questMarkEnabled ~= nil and mm.questMarkEnabled() == true
 end
 
-local function tellMinimap()
+function tellMinimap()
   local mm = modules.game_mapmarkers
   if mm and mm.onQuestTarget then mm.onQuestTarget() end
 end
@@ -236,7 +246,7 @@ local function refresh()
     told = want
   end
   if not want then serverTarget = nil end
-  active = now
+  active = wanted()
   restart()
   tellMinimap()
 end
@@ -285,10 +295,7 @@ function pick(p, name)
     picked = t
   end
   path.at = 0
-  if not active then
-    -- a pick shows the guide even above the level rule while it lasts
-    active = g_game.isOnline()
-  end
+  active = wanted()
   restart()
   tellMinimap()
   return picked ~= nil

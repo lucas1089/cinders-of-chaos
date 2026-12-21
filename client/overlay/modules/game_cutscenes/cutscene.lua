@@ -134,6 +134,7 @@ RUN['clear'] = function(st)
 end
 RUN['shake'] = function(st)
   state.shake = { t0 = st.t, ms = st.ms, px = st.px }
+  state.shook = true
 end
 
 -- ---------------------------------------------------------------- the clock
@@ -143,8 +144,10 @@ local function stop(tellServer)
     for _, a in pairs(state.actors) do removeActor(a) end
     local panel, player = mapPanel(), g_game.getLocalPlayer()
     if panel then
-      pcall(panel.setMarginLeft, panel, state.marginLeft or 0)
-      pcall(panel.setMarginTop, panel, state.marginTop or 0)
+      if state.shook then
+        pcall(panel.setMarginLeft, panel, state.marginLeft or 0)
+        pcall(panel.setMarginTop, panel, state.marginTop or 0)
+      end
       if player then pcall(panel.followCreature, panel, player) end
     end
     if tellServer and g_game.isOnline() then send(L.doneMsg()) end
@@ -190,10 +193,11 @@ local function tick()
     end
   end
   ui.fade:setOpacity(L.fadeAt(state.fade, t))
-  if panel then
+  if panel and state.shake then
     local sx, sy = L.shakeAt(state.shake, t)
     pcall(panel.setMarginLeft, panel, (state.marginLeft or 0) + sx)
     pcall(panel.setMarginTop, panel, (state.marginTop or 0) + sy)
+    if sx == 0 and sy == 0 and t >= state.shake.t0 + state.shake.ms then state.shake = nil end
   end
   if state.captionEnds and t >= state.captionEnds then
     ui.caption:setVisible(false)
@@ -206,10 +210,12 @@ local function tick()
   tickEvent = scheduleEvent(safe('tick', tick), L.TICK_MS)
 end
 
+-- the server ignores a skip before its skipAfterMs and keeps the player held: the scene closes only on its `stop`
+-- (offline nothing holds the player, so it closes at once)
 function skip()
   if not scene or not scene.skip then return false end
-  if g_game.isOnline() then send(L.skipMsg()) end
-  stop(false)
+  if not g_game.isOnline() then stop(false) return true end
+  send(L.skipMsg())
   return true
 end
 
