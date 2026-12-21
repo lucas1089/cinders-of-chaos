@@ -146,7 +146,7 @@ def _cuts(ps, axis, gap):
 def split_blocks(ps, gap=BLOCK_GAP):
     """the points of one floor in groups whose boxes hold no empty band wider than gap, cut along x and y until none is left. One dense
     box over the base world's floors (the content areas at x 14340-18972, the world at 31500-33800) took 9.3 GB (live run 50864702823)"""
-    todo, out = [list(ps)], []
+    todo, out = ([list(ps)] if ps else []), []
     while todo:
         g = todo.pop()
         parts = _cuts(g, 0, gap)
@@ -311,7 +311,7 @@ class NavMap:
     def save(self, path, key):
         meta = {'v': CACHE_VERSION, 'key': key, 'comps': self.comps, 'portals': [p.row() for p in self.portals],
                 'floors': {str(z): [[f.x0, f.y0, f.w, f.h, sorted(f.door)] for f in fs] for z, fs in self.floors.items()}}
-        tmp = path + '.tmp'
+        tmp = '%s.%d.tmp' % (path, os.getpid())   # a child build and a run never share the half-written file
         with gzip.open(tmp, 'wb') as out:
             head = json.dumps(meta).encode()
             out.write(b'%d\n' % len(head) + head)
@@ -387,7 +387,7 @@ def from_otbm(map_path, items_dir, cache=None):
 
 # The base world (18.2 M tiles) needs about 8 GB of Python objects to build. On a 16 GB CI runner beside tfs that was the kernel's
 # OOM kill of the whole run (live run 50864702823: testers.py and tfs killed after 3 min, the job's report lost). So the run builds the map
-# in a child process held under a share of the free memory: past it the child ends in a MemoryError and the bots walk as before.
+# in a child process whose data is held under a share of the free memory: past it the child ends in a MemoryError and the bots walk as before.
 NAV_MEM_SHARE = 0.5     # share of MemAvailable the child build may take
 NAV_MEM_MIN_MB = 512
 
@@ -410,25 +410,41 @@ def nav_cap_mb(avail_mb):
 
 
 def set_mem_cap(mb):
-    """the process's address space capped at mb MB (RLIMIT_AS): an allocation past it is a MemoryError, not the kernel's OOM kill"""
+    """the process's data (heap and private maps, RLIMIT_DATA: not the address space numpy and the libraries reserve) capped at mb MB, never
+    above a hard limit already set: an allocation past it is a MemoryError, not the kernel's OOM kill. On Linux the process also gets a
+    SIGTERM when its parent ends, so an early end of testers.py leaves no child building on"""
     import resource
     b = int(mb) << 20
-    resource.setrlimit(resource.RLIMIT_AS, (b, b))
+    hard = resource.getrlimit(resource.RLIMIT_DATA)[1]
+    if hard != resource.RLIM_INFINITY:
+        b = min(b, hard)
+    resource.setrlimit(resource.RLIMIT_DATA, (b, hard))
+    try:
+        import ctypes, signal
+        ctypes.CDLL(None, use_errno=True).prctl(1, int(signal.SIGTERM))   # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
 
 
 def build_capped(map_path, items_dir, cache):
     """from_otbm in a child process capped at nav_cap_mb (tester_nav.py build --mem-mb), the result read from the cache it writes;
     in this process when the free memory is not known (no /proc/meminfo). RuntimeError when the child built no map"""
     import subprocess
+    key = map_key(map_path, os.path.join(items_dir, 'items.otb'), os.path.join(items_dir, 'items.xml'))
+    nav = NavMap.load(cache, key)
+    if nav is not None:
+        return nav
     cap = nav_cap_mb(mem_available_mb())
     if cap is None:
         return from_otbm(map_path, items_dir, cache)
     env = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')   # no thread buffers inside the cap
     p = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), 'build', map_path, '--items', items_dir, '--cache', cache,
                         '--mem-mb', str(cap)], env=env, capture_output=True, text=True)
-    nav = NavMap.load(cache, map_key(map_path, os.path.join(items_dir, 'items.otb'), os.path.join(items_dir, 'items.xml')))
+    nav = NavMap.load(cache, key)
     if nav is None:
         lines = (p.stdout + p.stderr).strip().splitlines()
+        if p.returncode == 0:
+            raise RuntimeError('the map was built but its cache %s could not be written' % cache)
         raise RuntimeError('the map build stopped under its %d MB cap (exit %d: %s)' % (cap, p.returncode, lines[-1][:80] if lines else ''))
     return nav
 

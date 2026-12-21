@@ -12055,7 +12055,8 @@ the item files (the first read of a large map takes about a minute; the bots wal
 - A floor is a list of blocks, cut wherever more than 16 tiles of nothing lie between its tiles (`split_blocks`). One dense box per
   floor over the base world (the content areas at x 14340-18972, the world at 31500-33800) took 9.3 GB: beside tfs on a 16 GB CI
   runner the kernel killed the whole run (live run 50864702823, `new_spells` on `world=base`). Cache version 2.
-- The read runs in a child process capped at half the free memory (`tester_nav.py build --mem-mb`, RLIMIT_AS). Past the cap the
+- The read runs in a child process capped at half the free memory (`tester_nav.py build --mem-mb`, RLIMIT_DATA, never above a hard limit
+  already set; on Linux the child ends with its parent). A current cache is read first, with no child. Past the cap the
   child stops with a MemoryError, the log says "bot map (O1053): off (the map build stopped under its N MB cap ...)" and the bots
   walk as before.
 - A walk to a tile on another floor or in another region goes by the plan (Dijkstra over the ways; the legs inside a region are the
