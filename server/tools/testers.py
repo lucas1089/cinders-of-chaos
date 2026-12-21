@@ -1846,7 +1846,6 @@ class ExploreIO(JourneyIO):
         self.retreat_times = recent
         if not why or len(trail) < 2 or len(recent) >= TC.FOOT_RETREAT_MAX:
             return False
-        recent.append(now)
         back = TC.foot_retreat_steps(trail)
         here = await TWW.where(self)
         if here is not None:
@@ -1854,9 +1853,27 @@ class ExploreIO(JourneyIO):
         self.step_note('retreat ' + why, getattr(bot, 'last_pos', None))
         self.retreating = True
         gone, again = 0, 0
+        taken = []
+        sidestepped = False
         try:
             gone, _ = await self.walk(back)
             if gone:
+                taken = list(back[:gone])
+            elif self.alive() and back:
+                for alt in TC.foot_retreat_escape(back[0]):
+                    if not self.alive():
+                        break
+                    moved, _ = await self.walk([alt])
+                    if moved:
+                        sidestepped = True
+                        taken = [alt]
+                        if len(back) > 1 and self.alive():
+                            more, _ = await self.walk(back[1:])
+                            taken.extend(back[1:1 + more])
+                        gone = len(taken)
+                        break
+            if gone:
+                recent.append(now)
                 started = self.now()
                 while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
                     if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
@@ -1865,13 +1882,16 @@ class ExploreIO(JourneyIO):
                     await self.sleep(1.0)
                 stats = self.__dict__.setdefault('retreat_stats', {})
                 stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
-                again, _ = await self.walk(TC.foot_retreat_steps(back[:gone], gone)) if self.alive() else (0, None)
+                again, _ = await self.walk(TC.foot_retreat_steps(taken, len(taken))) if self.alive() else (0, None)
         finally:
             self.retreating = False
         if not gone:
             return False
         # Back where it stood when the whole way out came back; else only the steps that are still behind it count.
-        del trail[len(trail) - (gone - again):]
+        if not sidestepped:
+            del trail[len(trail) - (gone - again):]
+        elif again < gone:
+            trail.clear()
         return True
 
     async def walk(self, steps):

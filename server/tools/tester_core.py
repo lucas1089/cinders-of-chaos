@@ -651,6 +651,22 @@ def foot_retreat_steps(trail, n=FOOT_RETREAT_STEPS):
     return [(-dx, -dy) for dx, dy in reversed((trail or [])[-n:])]
 
 
+def foot_retreat_escape(step):
+    """Alternate adjacent steps when the first step back along the trail is blocked: keeps the retreat hemisphere
+    (dot product >= 0), best alignment first, then cardinal before diagonal on ties, deterministic order"""
+    dx, dy = step
+    out = []
+    for ax in (-1, 0, 1):
+        for ay in (-1, 0, 1):
+            if (ax, ay) == (0, 0) or (ax, ay) == (dx, dy):
+                continue
+            dot = ax * dx + ay * dy
+            if dot >= 0:
+                out.append((ax, ay))
+    out.sort(key=lambda a: (-(a[0] * dx + a[1] * dy), abs(a[0]) + abs(a[1]), a[0], a[1]))
+    return out
+
+
 def shield_keep(mana, mana_max, has_potion):
     """O1010: True when a shield bot casts its shield again: it holds a mana potion, or its mana is over SHIELD_DROP percent (unknown:
     as before). False: the shield lapses, the mana regenerates for the heals and the health takes the hits"""

@@ -1438,6 +1438,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/field_timers_patch_test.py
 
+      - name: Quest guide off by default, every level (base patch 0265)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/quest_guide_off_patch_test.py
+
       - name: Campaign quest lines in the Quest Log (base patch 0263)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/questlog_patch_test.py

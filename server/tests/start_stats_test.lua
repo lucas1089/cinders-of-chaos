@@ -166,6 +166,30 @@ do
   eq(st.mm, want.mana, "max mana reset") eq(st.mn, want.mana, "current mana comes down") eq(st.mh, want.health, "health untouched")
   ok(not NP.repairInflated(pl), "second login: nothing to do")
 end
+-- uint32-wrapped mana (4294967176 from -120): addMana stays inside signed int32 range and lowers in chunks
+do
+  local st = {mh = want.health, mm = 2147483647, h = want.health, mn = 4294967176, addManaCalls = 0}
+  local pl = {}
+  function pl:getVocation() return {getId = function() return 1 end, getHealthGain = function() return gains[1].hp end,
+    getManaGain = function() return gains[1].mana end, getCapacityGain = function() return gains[1].cap end} end
+  function pl:getLevel() return 300 end
+  function pl:getName() return "WrapTest" end
+  function pl:getMaxHealth() return st.mh end
+  function pl:getMaxMana() return st.mm end
+  function pl:setMaxHealth(v) st.mh = v; if st.h > v then st.h = v end end
+  function pl:setMaxMana(v) st.mm = v end
+  function pl:getHealth() return st.h end
+  function pl:getMana() return st.mn end
+  function pl:setHealth(v) st.h = math.min(v, st.mh) end
+  function pl:addMana(d)
+    ok(d >= -2147483648 and d <= 2147483647, "addMana delta fits signed int32")
+    st.addManaCalls = st.addManaCalls + 1
+    st.mn = math.max(0, st.mn + d)
+  end
+  ok(NP.repairInflated(pl), "login repair acts on uint32-wrapped mana")
+  eq(st.addManaCalls, 3, "addMana lowers 4.29B mana in 3 int32-safe chunks")
+  eq(st.mm, want.mana, "wrapped max mana reset") eq(st.mn, want.mana, "wrapped current mana lowered to max")
+end
 -- the owner's island Mystic raised to level 8 by the engine (gains from 150 / 0 / 400): mana below the class's
 fix = NP.statsFix(1, 8, {maxHealth = 185, maxMana = 210, cap = 47000}, gains[1])
 eq(fix.maxMana, 300, "level 8 Mystic mana raised to the class's") eq(fix.maxHealth, 185, "its health was right")

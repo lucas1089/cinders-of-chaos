@@ -557,6 +557,10 @@ local function updateSettingsWindow()
   mini.hdBox:setEnabled(hd ~= nil)
   mini.radarBox:setChecked(radar ~= false, true)
   mini.radarBox:setEnabled(radar ~= nil)
+  local mm = modules.game_mapmarkers
+  local qm = mm and mm.questMarkEnabled
+  mini.questMarkBox:setChecked(qm == nil or qm() == true, true)
+  mini.questMarkBox:setEnabled(qm ~= nil)
   settingsWindow.overlayPage:setVisible(settingsPage == 'overlay')
   settingsWindow.minimapPage:setVisible(settingsPage == 'minimap')
   settingsWindow.tabs.overlayTab:setChecked(settingsPage == 'overlay')
@@ -875,4 +879,9 @@ function terminate()
   if overlay then overlay:destroy() overlay = nil end
   markWidgets, selfMark, mapWidget, marksLayer, youLabel, stripTexts = {}, nil, nil, nil, nil, {}
   geoCache, overlayBox, shownMarks, lastPos = nil, nil, {}, nil
+end
+
+-- game_mapmarkers: its quest objective switch changed
+function updateSettings()
+  if settingsWindow then updateSettingsWindow() end
 end

@@ -16291,7 +16291,9 @@ The first start of the Windows package (release winpkg-35, 2026-10-16) printed t
   clamped it anyway, with a warning each), a loot name written with its article becomes the item id of that name (the
   jester doll parts of one undead monster: "Unknown loot item", "Cant load loot"), an unknown race gets a known one
   (two Lua bosses: `magical` -> energy, `dragon` -> blood), fire immunity (C7) and physical immunity become a
-  resistance (see the two sections below). `tools/patch_base_monsters_test.py`.
+  resistance (see the two sections below), and known overtuned base melee values (`MELEE_CAP`: Mechanical Fighter
+  `-500` -> `-130`, summoned by Act 1's Furious Troll) are capped to match their level peers.
+  `tools/patch_base_monsters_test.py`.
 - **Empty spawns**: ours, `patch_base_spawns.py` (see "What the spawns step changes").
 - **CreatureEvents in the spells' interface**: see "Extended opcode dispatch".
 - **Loot Buyer at Nightwrack**: see "Item prices".
@@ -46850,7 +46852,7 @@ Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an ea
 
 - **Map.** `data/monster/monster_donor2_looks.csv` (monster, old look of the committed pool, new look), written by
   `gen_donor2_monsters.py looks` and held by `tools/ci/check_content.py`: no player look, no look another monster wears, an idle row
-  in `look_idle.csv` (4 phases, the Lancer Beetle 8), the ids in map order.
+  in `look_idle.csv` (4 phases), the ids in map order.
 - **Step.** `tools/install_monster_donor2_looks.py` (install_all step `monsterdonor2looks`, right after `campaignbossart`, a look step
   of LOOK_STEPS): only at config.lua `chaosClientPair >= 122` (`client_pair.PAIR_DONOR2`); the monster files under data/monster
   and their rows of the installed bounty pool move from the old look to the new one, colours stay; below the pair a WARNING line and

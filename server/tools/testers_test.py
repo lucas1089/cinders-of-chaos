@@ -3086,6 +3086,33 @@ try:
     t0 = _blocked_retreat.clock
     eq(T.asyncio.run(_blocked_retreat.retreat_if_due()), False, 'blocked retreat at step 0 returns False')
     eq(_blocked_retreat.clock, t0, 'blocked retreat never freezes motionless in the 60 s rest loop')
+    eq(_blocked_retreat.retreat_times, [], 'blocked retreat with 0 steps does not spend retreat quota')
+
+    eq(TC.foot_retreat_escape((0, -1)), [(-1, -1), (1, -1), (-1, 0), (1, 0)], 'escape cardinal North keeps hemisphere')
+    eq(TC.foot_retreat_escape((-1, -1)), [(-1, 0), (0, -1), (-1, 1), (1, -1)], 'escape diagonal NW keeps hemisphere')
+
+    class SideStepRetreatProbe(StalePosRetreatProbe):
+        def __init__(self, blocked_tiles):
+            StalePosRetreatProbe.__init__(self, block_retreat=False)
+            self.blocked_tiles = set(blocked_tiles)
+
+        async def helper(self, command, kind, wait):
+            if kind == 'campaign':
+                return {'pos': list(self.server_pos)}
+            parts = command.split()
+            dest = (int(parts[1]), int(parts[2]), int(parts[3]))
+            return {'pos': list(self.server_pos), 'ground': True, 'creature': self.retreating and dest in self.blocked_tiles}
+
+    _side = SideStepRetreatProbe({(102, 100, 7)})
+    _side.server_pos = _side.last_pos = (103, 100, 7)
+    _side.trail = [(1, 0), (1, 0), (1, 0)]
+    _side.mana, _side.mana_hist = 35, [(_side.clock - 1, 69.0)]
+    eq(T.asyncio.run(_side.retreat_if_due()), True, 'blocked direct retreat sidesteps around pursuer')
+    ok(_side.sent and _side.sent[0] != (-1, 0) and _side.sent[0] in TC.foot_retreat_escape((-1, 0)), 'first step used retreat escape')
+    eq(_side.server_pos, (103, 100, 7), 'sidestep retreat walks back to starting tile after resting')
+    ok(_side.mana >= TC.BACK_MANA and not _side.retreating, 'sidestep retreat rested until mana recovered')
+    eq(len(_side.retreat_times), 1, 'successful sidestep retreat spends one quota slot')
+    eq(_side.step_events.get('retreat mana'), 1, 'sidestep retreat records retreat mana')
 finally:
     T.TE.step_pause = _pace
 

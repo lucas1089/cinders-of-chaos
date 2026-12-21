@@ -1,0 +1,91 @@
+# Chaos: the quest guide wisp off by default, and at every level when on (client/BASE.md "0265";
+# mods/client_settings/classes/dataset.lua, options/interface.otui, settings.lua; after 0001-0264). Lua and OTUI only.
+# Owner 2026-12-21 ("Pode deixar o espirito guia desligado, com a opção de ligar. Ele funciona em todos os lvls.").
+#  * dataset.lua: `questGuide` (0232) default true -> false (a new install).
+#  * options/interface.otui: the "Quest guide after level 50" box goes (game_questguide has no level rule now), the panel
+#    of 0232 shrinks to one row, the tooltip says off by default and every level.
+#  * settings.lua: migrateQuestGuideDefaultOff, once per install (flag `chaosQuestGuideOffV1`), after 0262's
+#    migrateFieldTimersDefaultOff: the saved value becomes false (setupStart saves every default, so a saved true is the
+#    old default). Options > Interface "Quest guide" turns it on and that choice stays.
+# The objective on the minimap (game_mapmarkers) does not depend on it. Test: client/tools/quest_guide_off_patch_test.py.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2353,7 +2353,7 @@
+ 
+   -- Chaos (base patch 0232, O890): the quest guide wisp (game_questguide): on below level 50, and after it with the second
+   questGuide = {
+-    value = true,
++    value = false, -- Chaos 0265: off, at every level when on (owner 2026-12-21)
+     apply = function(value)
+       local m = modules.game_questguide
+       if m and m.onOption then m.onOption('questGuide', value) end
+--- a/mods/client_settings/options/interface.otui
++++ b/mods/client_settings/options/interface.otui
+@@ -923,7 +923,7 @@
+ 
+     FlatPanel
+       // Chaos (base patch 0232, overlay module game_questguide, O890): the quest guide wisp
+-      size: 505 41
++      size: 505 24
+       anchors.top: prev.bottom
+       anchors.right: parent.right
+       anchors.left: parent.left
+@@ -945,28 +945,9 @@
+         margin-left: 4
+         image-source: /images/ui/checkbox
+         image-clip: 0 0 12 12
+-        !tooltip: tr('A small ember wisp floats ahead of you on the way to your quest target: the main quest step, else a quest of the map.\nCtrl+click a marker or a place on the minimap to follow it instead. Shown below level 50.')
++        !tooltip: tr('A small ember wisp floats ahead of you on the way to your quest target: the main quest step, else a quest of the map.\nCtrl+click a marker or a place on the minimap to follow it instead. Off by default; when on, at every level.')
+         @onSetup: |
+           local value = modules.client_settings.getOption('questGuide')
+-          self:setChecked(value ~= false)
+-
+-      SettingsCheckBox
+-        id: questGuideAlways
+-        size: 12 12
+-        !text: tr('Quest guide after level 50')
+-        font: $var-cip-font
+-        text-auto-resize: true
+-        color: $var-text-cip-color
+-        text-offset: 14 -2
+-        anchors.left: parent.left
+-        anchors.top: questGuide.bottom
+-        margin-top: 7
+-        margin-left: 4
+-        image-source: /images/ui/checkbox
+-        image-clip: 0 0 12 12
+-        !tooltip: tr('Keeps the quest guide after level 50.')
+-        @onSetup: |
+-          local value = modules.client_settings.getOption('questGuideAlways')
+           self:setChecked(value == true)
+ 
+     FlatPanel
+--- a/mods/client_settings/settings.lua
++++ b/mods/client_settings/settings.lua
+@@ -263,6 +263,18 @@
+   g_settings.set("chaosFieldTimersOffV1", true)
+ end
+ 
++-- Chaos 0265: the quest guide wisp (0232, game_questguide) is off by default and works at every level when on (owner
++-- 2026-12-21: "Pode deixar o espirito guia desligado, com a opção de ligar"). setupStart saves every default, so an old
++-- install holds the old true: once per install it becomes false. Options > Interface "Quest guide" turns it on again,
++-- and that choice stays.
++local function migrateQuestGuideDefaultOff()
++  if g_settings.getBoolean("chaosQuestGuideOffV1") then
++    return
++  end
++  g_settings.set("questGuide", false)
++  g_settings.set("chaosQuestGuideOffV1", true)
++end
++
+ local keybindOptions = KeyBind:getKeyBind("Dialogs", "Open Options")
+ local keybindCreatureNameBars = KeyBind:getKeyBind("UI", "Show/hide Creature Names and Bars")
+ local keybindFullScreen = KeyBind:getKeyBind("UI", "Toggle Fullscreen")
+@@ -270,6 +282,7 @@
+   migrateHdSpriteDefaultOff()
+   migrateAmbientLightDefault()
+   migrateFieldTimersDefaultOff()
++  migrateQuestGuideDefaultOff()
+ 
+   for i, file in pairs(importFiles) do
+     g_ui.importStyle(file)

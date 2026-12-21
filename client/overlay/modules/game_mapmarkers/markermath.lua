@@ -35,7 +35,7 @@ M.COLORS = { '#ff9d2e', '#5fd0ff', '#8ee05a', '#e070ff', '#ffd84a', '#ff6464', '
 
 -- npcmarks (O415): the gold ! and ? over the heads of NPCs with a quest for you (npcmarks.lua)
 -- huntports (O568): the hunt teleports on the map (huntports.lua)
-M.DEFAULTS = { party = true, poi = true, game = true, npcmarks = true, huntports = true }
+M.DEFAULTS = { party = true, poi = true, game = true, npcmarks = true, huntports = true, questmark = true }
 
 local function clamp(v, lo, hi)
   if v < lo then return lo end
@@ -52,7 +52,8 @@ end
 function M.sanitize(t)
   t = type(t) == 'table' and t or {}
   local s = { party = flag(t.party, M.DEFAULTS.party), poi = flag(t.poi, M.DEFAULTS.poi), game = flag(t.game, M.DEFAULTS.game),
-    npcmarks = flag(t.npcmarks, M.DEFAULTS.npcmarks), huntports = flag(t.huntports, M.DEFAULTS.huntports), cats = {} }
+    npcmarks = flag(t.npcmarks, M.DEFAULTS.npcmarks), huntports = flag(t.huntports, M.DEFAULTS.huntports),
+    questmark = flag(t.questmark, M.DEFAULTS.questmark), cats = {} }
   local cats = type(t.cats) == 'table' and t.cats or {}
   for _, c in ipairs(M.CATEGORIES) do
     s.cats[c] = flag(cats[c], true)
@@ -122,6 +123,26 @@ function M.edge(px, py, rect, margin)
   if dy ~= 0 then t = math.min(t, hh / math.abs(dy)) end
   local x, y = cx + dx * t, cy + dy * t
   return false, math.floor(clamp(x, x1, x2) + 0.5), math.floor(clamp(y, y1, y2) + 0.5), M.dir8(dx, dy)
+end
+
+-- the quest objective on the minimap (Discord suggestion "Direção do objetivo", 2026-12-20): the target of game_questguide
+-- (the server's main quest step or first quest goal, or a tile the player picked). target {x, y, z, n}; pt = the minimap point
+-- of its tile on the camera's floor (nil: none); me = the player's position; edgeRect = the part of the minimap an arrow may use.
+-- Returns nil (no target) or {image, x, y, floor, text}: the goal flag on its tile when it is inside, else a gold arrow on the
+-- edge toward it; floor 'up' / 'down' when it is on another floor; the text names it with the distance in tiles.
+M.QUEST_TINT = '#ffd84a'
+function M.questMark(target, pt, me, edgeRect, camZ)
+  if type(target) ~= 'table' or type(target.x) ~= 'number' or type(target.y) ~= 'number' then return nil end
+  if type(pt) ~= 'table' or type(pt.x) ~= 'number' or type(pt.y) ~= 'number' or (pt.x == -1 and pt.y == -1) then return nil end
+  local inside, ex, ey, dir = M.edge(pt.x, pt.y, edgeRect, M.EDGE_MARGIN)
+  local image = inside and 'poi_questgoal' or ('party_arrow_' .. (dir or 'n'))
+  local dist
+  if type(me) == 'table' and me.x then
+    dist = math.max(math.abs(target.x - me.x), math.abs(target.y - me.y))
+  end
+  local name = (target.n and target.n ~= '') and target.n or tr('Quest objective')
+  local text = dist and tr('%s (%d sqm)', name, dist) or name
+  return { image = image, x = ex, y = ey, inside = inside, floor = M.floorArrow(target.z, camZ), text = text }
 end
 
 -- the part of the minimap an edge arrow may use: the map's own controls (zoom, floor, compass: narrow widgets over its

@@ -182,5 +182,18 @@ eq(g.cols * g.cellW + 12 + 24 <= g.width, true, 'two columns fit the wider windo
 g = M.settingsGrid(476, true)
 eq(g.cellH, 32, 'a phone: 32 px boxes'); eq(g.height, 160, 'a phone: five rows of 32')
 
+-- the quest objective on the minimap (Discord "Direção do objetivo")
+local er = { x = 100, y = 100, width = 100, height = 100 }
+eq(M.questMark(nil, { x = 150, y = 150 }, nil, er, 7), nil, 'no target: no mark')
+eq(M.questMark({ x = 1, y = 1, z = 7 }, nil, nil, er, 7), nil, 'no point: no mark')
+local q = M.questMark({ x = 110, y = 100, z = 7, n = 'Campos de Varn' }, { x = 150, y = 150 }, { x = 100, y = 100, z = 7 }, er, 7)
+ok(q and q.inside and q.image == 'poi_questgoal' and q.x == 150 and q.floor == nil, 'a target on the minimap: its flag on its tile')
+ok(q and q.text:find('Campos de Varn', 1, true) and q.text:find('10', 1, true), 'the text names it with the distance')
+q = M.questMark({ x = 300, y = 100, z = 7 }, { x = 400, y = 150 }, { x = 100, y = 100, z = 7 }, er, 7)
+ok(q and not q.inside and q.image == 'party_arrow_e' and q.x <= 200 - M.EDGE_MARGIN, 'off the minimap to the east: an arrow on the east edge')
+q = M.questMark({ x = 100, y = 0, z = 6 }, { x = 150, y = -200 }, { x = 100, y = 100, z = 7 }, er, 7)
+ok(q and q.image == 'party_arrow_n' and q.floor == 'up', 'north and a floor up: the north arrow with the up mark')
+ok(M.sanitize({}).questmark == true and M.sanitize({ questmark = false }).questmark == false, 'questmark: on by default, kept off')
+
 print(string.format('markermath_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end
