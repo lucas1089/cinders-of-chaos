@@ -2769,8 +2769,13 @@ eq({t['act_index'] for t in W.story_plan(two, 0, 0)[0]['targets']}, {0}, 'the pr
 eq(W.story_plan(two, 5), [], 'no act 5: nothing planned')
 eq(W.story_plan(two, 0, 9)[0]['acts'], [0, 1], 'an end past the last act is the last act')
 st1 = W.story_start(two, 1)
-eq((st1['temple'], st1['level'], st1['town'], st1['id']), ([2000, 2000, 7], 5, 'South', 'b'), 'act 1 starts in its town at its first floor')
-eq(st1['gold'] > W.story_gold(0, 5) and W.story_gold(0, 5) > W.GEAR_KEEP, True, 'a later act holds more gold, the prologue its refill')
+eq((st1['temple'], st1['level'], st1['town'], st1['id']), ([2000, 2000, 7], 8, 'South', 'b'),
+   'act 1 starts in its town at its first floor, never under level 8 (review of #820: a level 1 Mystic has no mana, no spell)')
+eq(W.story_start(two, 0)['level'], W.STORY_LEVEL_MIN, 'the prologue (band 5-12) starts at level 8, not 1')
+high = _copy.deepcopy(two)
+high['campaign']['zones'][0]['level'] = [12, 20]
+eq(W.story_start(high, 1)['level'], 12, 'a band floor above 8 is the start')
+eq(st1['gold'] > W.story_gold(0, 8) and W.story_gold(0, 8) > W.GEAR_KEEP, True, 'a later act holds more gold, the prologue its refill')
 eq(W.story_start(two, 7), None, 'no such act')
 
 watch = {}
@@ -2782,6 +2787,10 @@ eq(W.stuck_due(watch, (0, 11, (104, 101, 7)), 1250.0, 600), False, '... the cloc
 eq(W.stuck_due(watch, (0, 11, (113, 101, 7)), 1400.0, 600), False, '8 tiles walked is progress')
 eq(W.stuck_due(watch, (1, 11, (113, 101, 7)), 2000.0, 600), False, 'a target done is progress')
 eq(W.stuck_due(watch, (1, 11, (113, 101, 6)), 2700.0, 600), False, 'another floor is progress')
+nowhere = {}
+eq(W.stuck_due(nowhere, (0, None, None), 0.0, 600), False, 'no tile yet: the first look marks')
+eq(W.stuck_due(nowhere, (0, None, None), 600.0, 600), True, 'never a tile in 600 s: stuck (review of #820, it never fired)')
+eq(W.stuck_due(nowhere, (0, None, (5, 5, 7)), 601.0, 600), False, 'the first tile is progress')
 
 
 class Hangs(Bot):
@@ -2789,6 +2798,7 @@ class Hangs(Bot):
     async def helper(self, command, kind, wait=4.0):
         if command.startswith('path ') and self.cmds.count('hung') == 0 and any(c.startswith('path ') for c in self.cmds):
             self.cmds.append('hung')
+            self.walk_retreats = [{'at': [7, 7, 7]}]   # a walking retreat on the target it then stands on
             await asyncio.Event().wait()
         return await super().helper(command, kind, wait)
 
@@ -2799,9 +2809,34 @@ eq(asyncio.run(W.story_walk(hang, hang, hst, short, stuck=600, poll=30)), 'stuck
 eq([r['result'] for r in hst['rows']][-1], 'fail', 'the target it stood on fails')
 eq(hst['rows'][-1]['reason'].startswith('stuck: no progress in 10 min at '), True, 'with the reason and the tile')
 eq((len(hst['stuck']), hst['stuck'][0]['key']), (1, hst['rows'][-1]['key']), 'the stuck spot is kept')
+eq(([r['key'] for r in hst.get('retreats', [])], hang.walk_retreats), ([hst['rows'][-1]['key']], []),
+   'the cancelled walk\'s retreats are folded under the stuck target (fold_walk of #816)')
 fine = Bot(Map(), 'Fine')
 fst = W.new_state([short], {})
 eq((asyncio.run(W.story_walk(fine, fine, fst, short)), [r['result'] for r in fst['rows']]), ('done', ['ok'] * 3), 'a walk with progress runs to its end')
+
+eq(W.story_outcome({'rows': [{'result': 'ok'}], 'done': {'a': 'ok'}}, {'targets': [{'key': 'a'}]}), 'done', 'every target ok: done')
+eq(W.story_outcome({'rows': [{'result': 'ok'}, {'result': 'fail'}], 'done': {'a': 'ok', 'b': 'fail'}},
+                   {'targets': [{'key': 'a'}, {'key': 'b'}, {'key': 'c'}]}), 'failed', 'a death or a failed target: failed, not done')
+eq(W.story_outcome({'rows': [{'result': 'ok'}], 'done': {'a': 'ok'}}, {'targets': [{'key': 'a'}, {'key': 'b'}]}), 'ended',
+   'the clock stopped it: ended')
+rst = W.new_state([short], {})
+rst['errors'] = ['campaign act 2: closed test mode is off']
+W.story_refused(rst, short, 'R')
+eq(([r['result'] for r in rst['rows']], rst['rows'][0]['reason']), (['fail'], 'story open refused: campaign act 2: closed test mode is off'),
+   'a refused `campaign act N` is a fail row on the first target')
+rrun = W.new_state([], {})
+W.story_fold(rrun, {'state': rst, 'region': dict(short, acts=[2, 2]), 'outcome': 'refused'}, 'R')
+rrun['planned'] = rst['planned']
+eq((W.verdict(rrun)[0], rrun['story']['R']['last']['reason'][:19]), ('FAIL', 'story open refused:'),
+   'FAIL, not INCOMPLETE, and the reason is the last target\'s')
+cst = W.new_state([short], {})
+cst['current'] = short['targets'][1]['key']
+cio = Bot(Map(), 'Cut')
+cio.walk_retreats = [{'at': [1, 1, 7]}]
+W.story_cut(cst, short, 'Cut', cio)
+eq(([r['result'] for r in cst['rows']], [r['key'] for r in cst['retreats']]), (['fail'], [cst['current']]),
+   'a cut walk fails its target and keeps its retreats')
 
 opener = Bot(Map(), 'Opener')
 eq((asyncio.run(W.story_open(opener, {}, 0)), opener.cmds), (True, []), 'the prologue marks nothing')

@@ -2857,12 +2857,32 @@ try:
     _sst = _sres.d['worldwalk']
     eq((sorted(T.WORLDWALK['foot']), _sst['planned']), (['Tester Aaa', 'Tester Aab', 'Tester Aac'], 9), 'three story walkers, 3 targets each')
     eq(len({id(m['state']) for m in T.WORLDWALK['foot'].values()}), 3, 'each walker its own state')
-    T.WORLDWALK['foot']['Tester Aab']['outcome'] = 'stuck'
-    _sbots[0].deaths_at = [1.0]
+    _foot = T.WORLDWALK['foot']
+    T.WORLDWALK['done'] = set()
+    eq(T.story_all_through(), False, 'no bot started: not through (the run waits for the logins)')
+    _foot['Tester Aaa']['started'] = True
+    T.WORLDWALK['done'].add('Tester Aaa')
+    eq(T.story_all_through(), True, 'review of #820: bots that never logged in do not hold the others till the clock')
+    _foot['Tester Aab'].update(started=True, outcome='walking')
+    eq(T.story_all_through(), False, 'a started walker that is not through holds the end')
+    _foot['Tester Aab']['outcome'] = 'interrupted'
+    eq(T.story_all_through(), True, 'a walk cut by a death or a disconnect does not hold it')
+    _foot['Tester Aab']['state']['current'] = _foot['Tester Aab']['region']['targets'][0]['key']
+    _foot['Tester Aac'].update(outcome='stuck', deaths=2, level=30)   # the numbers taken when its story ended
+    _sbots[0].deaths_at, _sbots[0].deaths_total = [1.0] * 20, 25   # deaths_at keeps 20: the count does not
+    _sbots[2].deaths_at, _sbots[2].level = [1.0] * 9, 31   # deaths and a level after its story: not the story's
     T.worldwalk_end(_sbots, _sres)
-    eq((_sst['deaths'], _sst['not_reached'], sorted(_sst['story']), _sst['story']['Tester Aab']['outcome']),
-       (1, 9, ['Tester Aaa', 'Tester Aab', 'Tester Aac'], 'stuck'), 'the end folds every walker: deaths, not reached, outcome')
-    eq(_sst['verdict'], 'INCOMPLETE', 'nothing walked: INCOMPLETE')
+    eq((_sst['deaths'], _sst['not_reached'], sorted(_sst['story']), _sst['story']['Tester Aac']['outcome']),
+       (27, 8, ['Tester Aaa', 'Tester Aab', 'Tester Aac'], 'stuck'), 'the end folds every walker: deaths, not reached, outcome')
+    eq((_sst['story']['Tester Aaa']['deaths'], _sst['story']['Tester Aac']['deaths'], _sst['story']['Tester Aac']['level']), (25, 2, 30),
+       'review of #820: deaths uncapped, and the snapshot at the story\'s end over the wait after it')
+    eq((_sst['story']['Tester Aab']['outcome'], _sst['story']['Tester Aab']['fail']), ('cut', 1),
+       'a walk cut and never back: its target fails at the end (story_cut), not "not reached"')
+    eq(_sst['verdict'], 'FAIL', 'a cut walk fails the run')
+    _src820 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
+    ok("mine['home'] = await self.go_town(" in _src820 and 'self.deaths_total = getattr(self' in _src820,
+       'review of #820: a bot through its story waits in the temple; every death counted')
+    ok("TWW.story_refused(sub, region, self.name)" in _src820, 'a refused `campaign act N` writes its fail row')
     ok("TWW.report_lines(res['worldwalk'])" in _src803, 'the report has the O985 section')
     ok(hasattr(T.TesterBot, 'do_worldwalk'), 'the behaviour worldwalk runs')
 finally:

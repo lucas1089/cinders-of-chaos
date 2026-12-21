@@ -5,6 +5,8 @@ tools/ci/live_testers.sh run with a fake testers.py, and the rules of .github/wo
 
   python3 -I tools/ci/live_testers_test.py
 """
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -313,6 +315,20 @@ class Report(unittest.TestCase):
         self.assertIn('stuck: no progress in 15 min', text)
         self.assertIn('in all jobs', read(os.path.join(out, 'server-errors.txt')))
         self.assertEqual(LR.main(['merge', '--out', out]), 2)
+        # review of #820: valid JSON that is not a report object is "no report", not a crash
+        odd = os.path.join(self.tmp, 'act-5')
+        os.makedirs(odd)
+        with open(os.path.join(odd, 'live-testers-report.json'), 'w') as f:
+            f.write('[]')
+        self.assertEqual(LR.main(['merge', '--out', out, a2, odd]), 0)
+        m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
+        self.assertEqual({a['act']: a for a in m['acts']}['act-5']['missing'], 'no report')
+        with open(os.path.join(odd, 'run.json'), 'w') as f:
+            f.write('"half"')
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(LR.main(['progress', '--state', odd]), 0)
+        self.assertIn('no story walker has started yet', buf.getvalue())
         self.assertEqual(LR.progress_lines({}), ['no story walker has started yet'])
         self.assertEqual(LR.progress_lines({'worldwalk': {'story_progress': {'Tester Aka': {
             'ok': 3, 'planned': 40, 'current': 'act:p:kill:z2', 'level': 14, 'at': [1, 2, 7], 'since': 61}}}}),
@@ -477,6 +493,27 @@ class Workflow(unittest.TestCase):
                      'timeout-minutes: 360', 'live_testers_report.py merge --out out', 'pattern: act-*', 'fail-fast: false'):
             self.assertIn(line, wf)
         self.assertIn('--story-act "$LT_STORY_ACT"', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
+        # review of #820: the report waits for a good plan and gives every planned act a folder (a job with no artifact: "no report")
+        for line in ('needs: [plan, act]', "if: always() && needs.plan.result == 'success'", 'CM_ACTS: ${{ needs.plan.outputs.acts }}',
+                     'mkdir -p "acts/act-$a"', 'default: "240"'):
+            self.assertIn(line, wf)
+        # minutes leave the 360 minute job room for set-up (about 45), the timeout's +10, the report and the upload
+        self.assertIn('-gt 270 ]', wf)
+        if shutil.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0:
+            plan = wf.split('Check the inputs\n        id: acts', 1)[1].split('run: |', 1)[1].split('\n  act:', 1)[0]
+            with tempfile.TemporaryDirectory() as folder:
+                def check(acts, minutes='240'):
+                    env = dict(os.environ, CM_ACTS=acts, CM_BOTS='15', CM_MINUTES=minutes, GITHUB_OUTPUT=os.path.join(folder, 'o'))
+                    return subprocess.run(['bash', '-c', plan], env=env, capture_output=True, text=True).returncode
+                self.assertEqual(check('0,1,2,3,4,5,6'), 0)
+                self.assertEqual(check('2,2'), 1, 'an act twice: two artifacts of one name')
+                self.assertEqual(check('0,1', '270'), 0)
+                self.assertEqual(check('0,1', '271'), 1)
+                self.assertIn('acts=[0,1]', read(os.path.join(folder, 'o')))
+        e2e = read(os.path.join(REPO, 'tools', 'ci', 'story_e2e.sh'))
+        self.assertIn('-gt 1440 ]', e2e)   # testers.py --minutes stops at 1440
+        self.assertIn("sys.exit('--minutes 1..1440')", read(os.path.join(REPO, 'server', 'tools', 'testers.py')))
+        self.assertNotIn('4320', e2e)
         self.assertIn('args+=(--story-end "$STORY_END")', read(os.path.join(REPO, 'tools', 'ci', 'live_testers.sh')))
 
     def test_world_wiring(self):

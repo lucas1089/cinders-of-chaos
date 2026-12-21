@@ -11,7 +11,7 @@
 #   OUT_DIR         the report folder
 #   E2E_BOTS        Mystic bots (default 1, at most 20)
 #   E2E_START       first story act (default 0, the prologue); E2E_END last story act (default 6, Act VI)
-#   E2E_MINUTES     wall minutes of the bots (default 1440, at most 4320); the run ends sooner when every bot is through
+#   E2E_MINUTES     wall minutes of the bots (default 1440, at most 1440: testers.py --minutes); the run ends sooner when every bot is through
 #   PROGRESS_EVERY  seconds between two progress looks (default 300)
 set -euo pipefail
 
@@ -76,4 +76,4 @@ STATE=$( . "$UL_WORK/testers.env" && printf '%s' "$TESTERS_STATE" )
 PROGPID=$!
 
 echo "== story walk: $BOTS Mystic bot(s), acts $START-$END, $MINUTES min; progress: $OUT/progress.log"
-LT_ONLY=story LT_STORY_END="$END" LT_MINUTES="$MINUTES" LT_MAX_MINUTES=4320 bash "$REPO/tools/ci/live_testers.sh" "$UL_WORK/testers.env" "$OUT"
+LT_ONLY=story LT_STORY_END="$END" LT_MINUTES="$MINUTES" LT_MAX_MINUTES=1440 bash "$REPO/tools/ci/live_testers.sh" "$UL_WORK/testers.env" "$OUT"
