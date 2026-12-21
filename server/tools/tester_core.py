@@ -704,6 +704,38 @@ def foot_retreat_away(step):
     return out
 
 
+# Live run 50846565845: the level 42 Mystic, on the level gate's walk to the Gambler, stood boxed in at 40214,41631 for 2.5 min:
+# every tile beside it taken, a failed retreat every 10 s (17 in all, "stuck" 0), 104 health potions drunk, dead 2 s after the
+# last. FOOT_BOXED failed retreats within a tile of each other, each at most FOOT_BOXED_GAP s after the one before, are a stuck spot.
+FOOT_BOXED = 3
+FOOT_BOXED_GAP = 30.0
+FOOT_POTIONS_LAST = 10   # health potions left (the last bag read less those drunk since) at which a bot in a fight leaves
+
+
+def foot_boxed(box, pos, now):
+    """the boxed-in record {'at', 'n', 'since', 'last'} after one more failed retreat at `pos`: counted on beside the last one, else anew"""
+    at = tuple(pos) if pos else None
+    if (box and at and box.get('at') and box['at'][2] == at[2] and max(abs(box['at'][0] - at[0]), abs(box['at'][1] - at[1])) <= 1
+            and now - box['last'] <= FOOT_BOXED_GAP):
+        return dict(box, n=box['n'] + 1, last=now)
+    return {'at': at, 'n': 1, 'since': now, 'last': now}
+
+
+def foot_boxed_in(box, now):
+    """True while the bot is boxed in: FOOT_BOXED failed retreats in a row, the last within FOOT_BOXED_GAP s"""
+    return bool(box) and box.get('n', 0) >= FOOT_BOXED and now - box.get('last', now) <= FOOT_BOXED_GAP
+
+
+def foot_last_flee(boxed, health_left, fight):
+    """the foot campaign's last resort (it never flees by `!tester town` otherwise): 'boxed' when no step gets the bot out, 'potions'
+    when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer; None. The flee is counted (flee_log) and the target ends"""
+    if boxed:
+        return 'boxed'
+    if fight and health_left is not None and health_left <= FOOT_POTIONS_LAST:
+        return 'potions'
+    return None
+
+
 def shield_keep(mana, mana_max, has_potion):
     """O1010: True when a shield bot casts its shield again: it holds a mana potion, or its mana is over SHIELD_DROP percent (unknown:
     as before). False: the shield lapses, the mana regenerates for the heals and the health takes the hits"""

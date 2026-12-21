@@ -333,13 +333,25 @@ ok(any(c == 'campaign seal' for b in bots_run for c in b.cmds) and any(c == 'cam
 eq(W.verdict(state, server_errors=2)[0], 'FAIL', 'Lua errors in the console: FAIL even when every target is ok')
 lines = W.report_lines(state)
 ok(any('verdict: PASS' in x for x in lines) and any(x.strip().startswith('portal') for x in lines), 'the report: verdict and a line a kind')
-eq(W.movement_summary({}), {'blocked_spots': [], 'step_refused': 0, 'retreats': [], 'death_targets': []}, 'movement: missing keys are 0 / []')
+eq(W.movement_summary({}), {'blocked_spots': [], 'step_refused': 0, 'retreats': [], 'death_targets': [], 'boxed': []},
+   'movement: missing keys are 0 / []')
 mv = W.movement_summary({'explore': {'refused': {'1:2:7': 3}, 'findings': {
     'the bot is stuck': {'first': {'pos': [2, 4, 7]}, 'examples': [{'pos': [1, 2, 7]}]}, 'an NPC did not answer hi': {'first': {'pos': [9, 9, 7]}}}},
     'blocked_spawns': {'k': [{'at': (5, 6, 7), 'reason': 'stuck'}]}, 'step_refused': 4, 'retreats': [{'result': 'foot'}]})
 eq(mv['blocked_spots'], ['1:2:7', '2:4:7', '5:6:7'], 'movement: refused, stuck and blocked spawn spots, once each')
 eq((mv['step_refused'], len(mv['retreats'])), (4, 1), 'movement: refusals and retreats')
 ok(any(x.startswith('movement: 0 step refused signal(s)') for x in lines), 'the report has the movement line')
+# Live run 50846565845: 22 retreats in the activity log, "0 walking retreat(s)" in the report; the boxed-in spot was no stuck spot
+fio = SimpleNamespace(walk_retreats=[{'at': [1, 2, 7], 'why': 'mana', 'steps': 3, 'back': 3}],
+                      walk_stuck=[{'at': [40214, 41631, 7], 'why': 'mana'}])
+fst = {}
+W.fold_walk(fst, fio, {'key': 'act:ato1:reach'})
+W.fold_walk(fst, fio, {'key': 'next'})
+eq((fst['retreats'][0]['key'], len(fst['retreats']), fio.walk_retreats, fio.walk_stuck), ('act:ato1:reach', 1, [], []),
+   'fold_walk: the retreats of the io go to the state once, under the target they happened in')
+mv = W.movement_summary(fst)
+eq((len(mv['retreats']), len(mv['boxed']), mv['blocked_spots']), (1, 1, ['40214:41631:7']), 'movement: the retreat and the boxed-in spot')
+ok(any('1 walking retreat(s), 1 boxed in (stuck)' in x for x in W.report_lines(dict(state, **fst))), 'the report counts them')
 
 for broken, kind, word in (('npc', 'npc', 'did not answer'), ('portal', 'portal', 'landed at'), ('ladder', 'ladder', 'not reached'),
                            ('gate', 'gate', 'sealed it let the bot through'), ('reach', 'boss', 'not reached on foot'),
@@ -1803,6 +1815,65 @@ eq(asyncio.run(W.level_gate(dry, dry, W.new_state([], {}), dict(gated2[2]), rec)
 eq((len(rec['restocks']), dry.trips), (1, 1), 'one trip to the apothecary that bought nothing, not one a leg')
 
 
+# Live run 50846565845: the leg watched the mana potions only; 104 health potions went in 4 min and the bot died 2 s after the last
+class HealthDrinkGrind(GrindShop):
+    """the bot drinks 20 health potions a second in a leg, 90 in all, the mana potions untouched"""
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.tally = {}
+
+    async def sleep(self, s):
+        self.tally['potion:health'] = min(90, self.tally.get('potion:health', 0) + int(20 * s))
+        await super().sleep(s)
+
+
+hd = HealthDrinkGrind(Map(), 'HealthDrinkGrind', at=(1004, 1004, 7))
+hd.inventory = [(100, 500), (10, 500)]
+rec = {}
+eq(asyncio.run(W.level_gate(hd, hd, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'health potions low: the leg breaks off, restocks')
+eq((rec.get('supply_breaks'), rec['restocks'][0]['held'], getattr(hd, 'grind_health_watch', None)), (1, [10, 500], None),
+   'under the health floor mid-leg: a trip to the apothecary, the watch ends with the leg')
+hw = SimpleNamespace(grind_health_watch=(100, 0), tally={'potion:health': 85}, helper={'info': {'potions': {'health': 7618}}})
+eq(W.supplies_low(hw), True, '100 at the read less 85 drunk is under the health floor')
+hw.tally['potion:health'] = 50
+eq(W.supplies_low(hw), False, '50 left: the leg goes on')
+hw.helper['info']['potions']['health'] = 0
+eq(W.supplies_low(hw), True, 'the engine found no health potion: the leg breaks off')
+
+
+class DryHealthGrind(GrindShop):
+    """the apothecary sells nothing: the bag stays at 10 health potions"""
+    async def shop_here(self, name, order):
+        self.trips = getattr(self, 'trips', 0) + 1
+        return {'window': True, 'bought': 0}
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and not self.inventory:
+            self.inventory = [(10, 500)]
+        return await Shopper.helper(self, command, kind, wait)
+
+
+dh = DryHealthGrind(Map(), 'DryHealthGrind', at=(1004, 1004, 7))
+dh.inventory = [(10, 500)]
+rec = {}
+eq((asyncio.run(W.level_gate(dh, dh, W.new_state([], {}), dict(gated2[2]), rec)), dh.trips), ('grind health potions out', 1),
+   'no health potions to buy: the gate ends, not in the pack')
+pr = SimpleNamespace(tally={'potion:health': 7}, helper={'info': {'potions': {'health': 7618}}})
+eq(W.health_potions_left(pr), None, 'no bag read: unknown')
+pr.helper_answers = [{'n': [{'id': 7618, 'n': 30}, {'id': 7620, 'n': 0}]}]
+
+
+async def _pr_helper(command, kind, wait):
+    return pr.helper_answers.pop(0)
+pr.helper = dict(pr.helper)
+pio = SimpleNamespace(bot=pr, helper=_pr_helper)
+eq(asyncio.run(W.potion_stock(pio, {}, 'x')), (30, 0), 'the bag read')
+pr.tally['potion:health'] = 27
+eq(W.health_potions_left(pio), 10, '30 at the read less 20 drunk since')
+pr.helper['info']['potions']['health'] = 0
+eq(W.health_potions_left(pio), 0, 'the engine found none')
+
+
 # O1050: the Gambler's pieces with the bot's own gold
 rows = [{'i': 1, 'sn': 'Armor', 'l': 18, 'p': 12000}, {'i': 2, 'sn': 'Armor', 'l': 20, 'p': 15000},
         {'i': 3, 'sn': 'Legs', 'l': 19, 'p': 11000}, {'i': 4, 'sn': 'Helmet', 'l': 19, 'p': 9000, 'sold': True},
@@ -2248,6 +2319,8 @@ try:
     eq(_hold.server_pos, (100, 100, 7), 'remains at safe retreated position when still low on mana')
     eq(_hold.trail, [], 'trail trimmed to match held position')
     eq(_hold.step_events.get('retreat hold mana'), 1, 'logs retreat hold when rest expires unrecovered')
+    eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0}],
+       'the walking retreat is recorded for the report (tester_worldwalk.fold_walk)')
 
     # 1c. Emergency escape stays available when 2 retreats / 90 s quota is exhausted on foot_campaign
     _em = _WorldwalkRetreatProbe(regen=10)
@@ -2362,6 +2435,20 @@ try:
     _loop.mana_hist = [(_loop.clock - 1.0, 69.0)]
     eq(asyncio.run(_loop.retreat_if_due()), False, 'retries once cooldown expires')
     eq((_loop.where_calls, _loop.step_events.get('retreat mana')), (2, 2), 'second attempt ran only after cooldown')
+    # Live run 50846565845: 17 failed retreats boxed in at 40214,41631, stuck 0, dead. The third in a row is a stuck spot, and
+    # keep_alive takes the counted last-resort flee (tester_core.foot_last_flee)
+    eq(getattr(_loop, 'walk_stuck', []), [], 'two failed retreats: not stuck yet')
+    _loop.clock += _TC.FOOT_RETREAT_FAIL_COOLDOWN
+    _loop.mana_hist = [(_loop.clock - 1.0, 69.0)]
+    eq(asyncio.run(_loop.retreat_if_due()), False, 'a third boxed-in retreat')
+    eq((_loop.step_events.get('stuck boxed in mana'), _loop.walk_stuck, _TC.foot_boxed_in(_loop.retreat_boxed, _loop.clock)),
+       (1, [{'at': [103, 100, 7], 'why': 'mana'}], True), 'boxed in: counted stuck once, at its tile')
+    eq(_TC.foot_last_flee(True, None, False), 'boxed', 'boxed in: the last-resort flee')
+    eq(_TC.foot_boxed_in(_loop.retreat_boxed, _loop.clock + _TC.FOOT_BOXED_GAP + 1), False, 'boxed in only while the fails go on')
+    eq(_TC.foot_boxed({'at': (1, 1, 7), 'n': 2, 'since': 0.0, 'last': 0.0}, (5, 1, 7), 1.0)['n'], 1, 'a fail elsewhere starts anew')
+    eq((_TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST, True), _TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST, False),
+        _TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST + 1, True), _TC.foot_last_flee(False, None, True)),
+       ('potions', None, None, None), 'out of health potions in a fight: the last-resort flee; out of a fight or unknown: none')
 finally:
     _T.TE.step_pause = _saved_pause
 

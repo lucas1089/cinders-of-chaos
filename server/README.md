@@ -12689,6 +12689,15 @@ The waits at a spawn ask too (O1047b). Live runs 49981500837 and 50007022507 los
 It stood 22 s under crocodiles in the plain 6 s waits of the patrol, and nothing asked for the step back.
 The patrol of a kill step and the level gate now wait in `fight_hold`: one second at a time, with `retreat_if_due` after each.
 
+Live run 50846565845 lost the level 42 Mystic on the level gate's walk to the Gambler.
+Its mana potions ran out, it drank 104 health potions in 4 minutes and died 2 s after the last.
+For the last 2.5 minutes every tile beside it was taken: 17 failed retreats at 40214,41631, none counted stuck.
+The report also said "0 walking retreat(s)" against 22 retreats in the activity log.
+- The level gate leg watches the health potions too (`grind_health_watch`, floor `GRIND_HEALTH_FLOOR` = 20). Under it the leg breaks off for the apothecary. A trip that leaves the bag under it ends the gate (`grind health potions out`).
+- Three failed retreats in a row within a tile, each within 30 s, are a stuck spot (`TC.foot_boxed`): step event `stuck boxed in`, the state's `boxed`, a blocked spot of the movement line.
+- The foot campaign keeps its rule of no test flee, with two counted exceptions (`TC.foot_last_flee`, flee log): boxed in, or 10 health potions or fewer left in a fight. The count is the last bag read (`potion_stock`) less the potions drunk since (`health_potions_left`). The flee ends the target as `interrupted`, not as a death.
+- Every walking retreat goes into the state's `retreats` (`fold_walk` after each story target). The movement line counts them and the boxed-in spots.
+
 ### Campaign zones wait for their level (O1046)
 
 Run 49618537217 confirmed 7 of 35 story steps on foot. The supply stops worked: the Mystic left for Vilas Dizimadas

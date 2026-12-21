@@ -104,6 +104,9 @@ GRIND_RESTOCK = (20, 100)
 # 16:05:49, let its shield lapse, walked back into the pack and died 84 s later. A leg of the gate now breaks off when the potions
 # the bot holds (the read less the potions drunk since) fall under GRIND_POTION_FLOOR: enough for the walk to the apothecary.
 GRIND_POTION_FLOOR = 40
+# Live run 50846565845: the level 42 Mystic ran out of mana potions, drank 104 health potions in 4 min and died 2 s after the last; the
+# leg watched the mana potions only. Under GRIND_HEALTH_FLOOR health potions it breaks off as well (GRIND_RESTOCK[0] at the read).
+GRIND_HEALTH_FLOOR = GRIND_RESTOCK[0]
 # O1050: the Gambler of the act's town, with the story bot's own gold (no grant).
 # Live run 49931214440: a level 43 Mystic in its level 8 gear lost 35 % mana to
 # one charger hit. The slots that give the most armour go first.
@@ -471,17 +474,34 @@ async def story_credit(io, ex, state, t):
 
 def supplies_low(io):
     """True while a level gate leg watches the mana potions (io.grind_watch = (held at the read, potion:mana tally then)) and the
-    bot holds under GRIND_POTION_FLOOR of them, or the engine found none (testers.py O823 set the kind to 0)"""
-    watch = getattr(io, 'grind_watch', None)
-    if not watch:
+    bot holds under GRIND_POTION_FLOOR of them, or the health potions (io.grind_health_watch, the same form) under GRIND_HEALTH_FLOOR,
+    or the engine found none of a watched kind (testers.py O823 set the kind to 0)"""
+    watches = (('mana', getattr(io, 'grind_watch', None), GRIND_POTION_FLOOR),
+               ('health', getattr(io, 'grind_health_watch', None), GRIND_HEALTH_FLOOR))
+    if not any(w for _, w, _ in watches):
         return False
     bot = bot_of(io)
     helper = getattr(bot, 'helper', None)
     pots = ((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}
-    if pots.get('mana') == 0:
-        return True
-    drunk = (getattr(bot, 'tally', None) or {}).get('potion:mana', 0) - watch[1]
-    return watch[0] - drunk < GRIND_POTION_FLOOR
+    tally = getattr(bot, 'tally', None) or {}
+    for kind, watch, floor in watches:
+        if watch and (pots.get(kind) == 0 or watch[0] - (tally.get('potion:' + kind, 0) - watch[1]) < floor):
+            return True
+    return False
+
+
+def health_potions_left(io):
+    """the health potions of the bot's last bag read (potion_stock) less those drunk since; 0 when the engine found none (O823); None
+    unknown. testers.py keep_alive flees on it in a fight (tester_core.foot_last_flee)"""
+    bot = bot_of(io)
+    helper = getattr(bot, 'helper', None)
+    pots = ((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}
+    if pots.get('health') == 0:
+        return 0
+    read = getattr(bot, 'potion_read', None)
+    if not read:
+        return None
+    return max(0, read[0] - ((getattr(bot, 'tally', None) or {}).get('potion:health', 0) - read[1]))
 
 
 async def fight_hold(io, secs):
@@ -505,6 +525,8 @@ async def potion_stock(io, record, stage):
     record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
     counts = {item['id']: item['n'] for item in answer.get('n', [])}
     if 7618 in counts and 7620 in counts:
+        bot = bot_of(io)
+        bot.potion_read = (counts[7618], (getattr(bot, 'tally', None) or {}).get('potion:health', 0))   # health_potions_left
         return counts[7618], counts[7620]
 
 
@@ -560,7 +582,7 @@ async def level_gate(io, ex, state, t, record):
                 if how != 'foot':
                     return 'grind restock ' + how
                 after = trip.get('after') or trip.get('before')
-                dry = not after or after[1] < GRIND_RESTOCK[1]
+                dry = not after or after[0] < GRIND_RESTOCK[0] or after[1] < GRIND_RESTOCK[1]   # either line: one trip, not a loop
                 todo = []
                 continue
         todo = todo or [p for p in spots if p[2] == here[2]]
@@ -571,6 +593,10 @@ async def level_gate(io, ex, state, t, record):
             return 'foot'
         p = min(todo, key=lambda q: (cheb(here, q), q))
         todo.remove(p)
+        if held and dry and held[0] < GRIND_HEALTH_FLOOR:
+            return 'grind health potions out'   # no trip buys them: the gate ends here, not in the pack
+        if held and held[0] >= GRIND_HEALTH_FLOOR:
+            io.grind_health_watch = (held[0], (getattr(bot, 'tally', None) or {}).get('potion:health', 0))
         if held and held[1] >= GRIND_POTION_FLOOR:   # under it (a restock that bought none) the leg goes on as before
             bot_info = getattr(bot, 'helper', None)
             pots = ((bot_info.get('info') or {}).get('potions') if isinstance(bot_info, dict) else None) or {}
@@ -584,7 +610,7 @@ async def level_gate(io, ex, state, t, record):
                 await fight_hold(io, 6)
                 low = supplies_low(io)
         finally:
-            io.grind_watch = None
+            io.grind_watch = io.grind_health_watch = None
         if low and io.alive():
             record['supply_breaks'] = record.get('supply_breaks', 0) + 1   # the read at the loop's top sends it to the apothecary
             continue
@@ -845,9 +871,20 @@ async def walk_foot(io, ex, state, region):
                           'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key']),
                           'tree': state.get('tree', [])[trees:]})
+        fold_walk(state, io, t)
         if not ok:
             break
         expected = end
+
+
+def fold_walk(state, io, t):
+    """the walking retreats and the boxed-in spots of the io (testers.py retreat_if_due) since the last target, into the state's
+    movement (movement_summary). Live run 50846565845: 22 retreats in the activity log, "0 walking retreat(s)" in the report"""
+    for key, attr in (('retreats', 'walk_retreats'), ('boxed', 'walk_stuck')):
+        got = getattr(io, attr, None)
+        if got:
+            state.setdefault(key, []).extend(dict(r, key=t['key']) for r in got)
+            setattr(io, attr, [])
 
 
 def weight(region):
@@ -1933,7 +1970,8 @@ def verdict(state, server_errors=0):
 
 
 def movement_summary(state):
-    """blocked spots (refused steps, blocked spawns, stuck findings), step refusals and walking retreats; missing keys count 0 / []"""
+    """blocked spots (refused steps, blocked spawns, stuck findings, boxed-in retreats), step refusals, walking retreats and boxed-in
+    spots; missing keys count 0 / []"""
     explore = state.get('explore') or {}
     spots = set(explore.get('refused') or {})
     for attempts in (state.get('blocked_spawns') or {}).values():
@@ -1943,8 +1981,10 @@ def movement_summary(state):
             for sample in [details.get('first')] + (details.get('examples') or []):
                 if sample and sample.get('pos'):
                     spots.add('%d:%d:%d' % tuple(sample['pos']))
+    boxed = state.get('boxed') or []
+    spots.update('%d:%d:%d' % tuple(b['at']) for b in boxed if len(b.get('at') or ()) == 3)
     return dict(blocked_spots=sorted(spots), step_refused=int(state.get('step_refused') or 0),
-                retreats=state.get('retreats') or [], death_targets=state.get('death_targets') or [])
+                retreats=state.get('retreats') or [], death_targets=state.get('death_targets') or [], boxed=boxed)
 
 
 def report_lines(state, server_errors=0):
@@ -1956,8 +1996,8 @@ def report_lines(state, server_errors=0):
            'targets: %d planned, %d ok, %d fail, %d skip (%d of them not reached); %d TEST ONLY teleports, %d deaths' % (
                t['planned'], t['ok'], t['fail'], t['skip'], t['not reached'], int(state.get('teleports') or 0), int(state.get('deaths') or 0))]
     movement = movement_summary(state)
-    out.append('movement: %d step refused signal(s), %d observed blockage location(s), %d walking retreat(s)' %
-               (movement['step_refused'], len(movement['blocked_spots']), len(movement['retreats'])))
+    out.append('movement: %d step refused signal(s), %d observed blockage location(s), %d walking retreat(s), %d boxed in (stuck)' %
+               (movement['step_refused'], len(movement['blocked_spots']), len(movement['retreats']), len(movement['boxed'])))
     by = {}
     for r in state.get('rows') or []:
         b = by.setdefault(r['kind'], {'ok': 0, 'fail': 0, 'skip': 0})
