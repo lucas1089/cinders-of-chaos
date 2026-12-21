@@ -404,4 +404,54 @@ for id in pairs(twins) do
 	error("pt-BR twin without an English note: " .. id)
 end
 
+-- validate staged beta draft (_2027-01-29*.md): stays hidden until renamed, and parses cleanly with its pt-BR twin
+local draftId = "2027-01-29"
+local draftEnFile = "data/patchnotes/_" .. draftId .. ".md"
+local draftPtFile = "data/patchnotes/_" .. draftId .. ".pt-br.md"
+local df = io.open(draftEnFile, "rb")
+if df then
+	local dbody = df:read("*a")
+	df:close()
+	for _, name in ipairs(PN.fileNames(listing)) do
+		assert(name ~= "_" .. draftId .. ".md", "draft must be excluded by fileNames")
+	end
+	assert(not PN.twinNames(listing)["_" .. draftId], "draft twin must be excluded by twinNames")
+	local dnote = PN.parse(dbody, draftId)
+	assert(dnote.date == draftId, draftEnFile .. ": date mismatch")
+	assert(#dnote.sections > 0, draftEnFile .. ": no sections")
+	for _, sec in ipairs(dnote.sections) do
+		assert(sec.kind ~= "other", draftEnFile .. ": unknown section " .. sec.name)
+		for _, it in ipairs(sec.items) do
+			assert(#it.text < PN.limits.text, draftEnFile .. ": a bullet was cut")
+		end
+	end
+	local dtf = assert(io.open(draftPtFile, "rb"), "missing draft pt-BR twin: " .. draftPtFile)
+	local dtbody = dtf:read("*a")
+	dtf:close()
+	local dtnote = PN.parse(dtbody, draftId)
+	assert(dtnote.date == dnote.date, draftPtFile .. ": date differs")
+	assert(dtnote.title ~= dnote.title, draftPtFile .. ": title not translated")
+	local dwhy = PN.compare(dnote, dtnote)
+	assert(not dwhy, draftPtFile .. " does not match " .. draftEnFile .. ": " .. tostring(dwhy))
+	assert(not dtbody:find("\226\128\148", 1, true), draftPtFile .. ": em dash")
+	for _, p in ipairs(PN.parts(dnote)) do
+		local size = 0
+		for _, sec in ipairs(p.sections) do
+			for _, it in ipairs(sec.items) do
+				size = size + #it.text + #(it.lead or "") + 40
+			end
+		end
+		assert(size <= PN.partBudget, draftEnFile .. ": a part is too big")
+	end
+	for _, p in ipairs(PN.parts(dtnote)) do
+		local size = 0
+		for _, sec in ipairs(p.sections) do
+			for _, it in ipairs(sec.items) do
+				size = size + #it.text + #(it.lead or "") + 40
+			end
+		end
+		assert(size <= PN.partBudget, draftPtFile .. ": a part is too big")
+	end
+end
+
 print("patchnotes_test: OK (" .. real .. " notes file(s))")
