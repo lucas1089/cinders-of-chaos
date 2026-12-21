@@ -10,7 +10,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 100,
+  "opcode": 101,
   "out": 27,
   "passive": 140,
   "place": 15,
@@ -13963,6 +13963,26 @@
     "stash"
    ]
   },
+  "cutscene": {
+   "actions": [
+    "skip",
+    "done"
+   ],
+   "client": [
+    "game_cutscenes"
+   ],
+   "dataKeys": [],
+   "files": [
+    "cutscene.lua"
+   ],
+   "opcode": 133,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "cutscene"
+   ]
+  },
   "daily": {
    "actions": [
     "calim",
@@ -17306,6 +17326,19 @@
     "/cursedchest"
    ],
    "why": "staff command only (/cursedchest); testers are never staff"
+  },
+  "cutscene": {
+   "files": [
+    "chaos_constants.lua",
+    "cutscene.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "cutscene"
+   ],
+   "talkactions": [
+    "/cutscene"
+   ]
   },
   "daily": {
    "files": [
