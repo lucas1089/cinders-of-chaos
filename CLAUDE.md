@@ -580,12 +580,13 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
     Check every frame of every direction for it before showing, and that the hand touches the weapon (seen from behind it often floats beside the body: name the gripping hand in that direction's action).
 - **Sources.** Our words only. Ideas from other studios are written in words, never their pictures.
   Purchased or third-party art never goes to PixelLab or any other generator or web service. Check `get_balance` before spending.
+  One exception (owner 2026-12-21 "Pode enviar"): the seventeen recoloured donor outfits of `gen_donor2_monsters.py` (O1062) may go to the Gemini image model, only through `gemini_redraw.py ref-donor2` / `send --donor-dat --donor-spr` (the outfit built again and held to the committed src digest). Their answers stay out of git, like the donor art.
 - **Viewing (owner 2026-12-04).** Claude may look at every picture of the game: our art, purchased packs, donor clients, the owner's sprite library, menus, screenshots.
   The owner holds permission for all of it, or it was donated. Viewing is for judging and choosing; the rules on git and credits still hold.
 - **Previews** are MP4: before / after, four directions, and one scene on a pair floor.
 - **Mannequin redraws (owner 2026-12-20): docs/SPRITE_NB3.md.** A new figure with a real walk: our code draws a greyscale mannequin walking (`nb3_craft.py cards`, leaned to the game's angle on the card), the Gemini image model dresses it from our words. Only our cards and our earlier answers go out (`send` checks it). Ask for every direction (a mirrored east leans the wrong way), give the model a sheet of the right size as Image 3 (it draws south and east about 20% taller), and check the lean: the 2026-12-20 test kept 6.6 px of the card's 10, and at `--lean 0.45` 9.5 to 12 px in front and back views, but no side profile kept a lean (band 9 to 26).
 - **Redraws with Gemini (Nano Banana 3), owner 2026-12-10.** The method of the Crimson Lich and the Stormguard (O948, `gen_banana_monsters.py`).
-  - Input is OUR committed art only: a reference sheet of one of our monsters (art_import), never purchased, donor, library or Drive art.
+  - Input is OUR committed art only: a reference sheet of one of our monsters (art_import), never purchased, donor, library or Drive art (the O1062 exception above aside).
   - The reference sheet: the source's frames on a 4 x 4 grid of 160 x 160 cells on flat magenta #FF00FF, each frame on the source's canvas and foot line.
   - The prompt is our words, kept in a words csv beside the art (key, monster, source, the prompt as sent).
     Ask for "the same figure, same pose, frames, size and pixel grid as the reference sheet", then the new colours: dark low-key body, one accent hue on the edges, what the hands hold.

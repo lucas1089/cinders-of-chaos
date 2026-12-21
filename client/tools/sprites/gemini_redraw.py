@@ -4,7 +4,8 @@ model's answer back to our frames and the art pass by code. One tool for every r
 script of its own.
 
     python3 -I gemini_redraw.py ref OUT.png FRAME... [--grid 4] [--cell 160] [--tight [--margin 2]] [--per-dir N | --dir D]   # FRAME: PNG or PNG@x,y,w,h
-    python3 -I gemini_redraw.py send REF.png PROMPT.txt OUT.png [--model M] [--log CSV]   # key from GEMINI_API_KEY, never an argument
+    python3 -I gemini_redraw.py ref-donor2 OUT.png KEY --donor-dat D --donor-spr S [--group walk] [--phases 0,2,4,6] [--tight] [--dir D]
+    python3 -I gemini_redraw.py send REF.png PROMPT.txt OUT.png [--model M] [--log CSV] [--donor-dat D --donor-spr S]   # key from GEMINI_API_KEY, never an argument
     python3 -I gemini_redraw.py cut MODEL.png OUT_DIR [--layout REF.json] [--block B] [--colours 40]
     python3 -I gemini_redraw.py check DIR [--kind outfit_3] [--accent LO-HI] [--accent-px 6] [--eyes LO-HI]
     python3 -I gemini_redraw.py facing-table   # the facing rule on every redraw of art_import/facing.csv (CI)
@@ -24,7 +25,9 @@ recorded one or not the sheet its sources make (it is built again from the HEAD 
 compared pixel for pixel: a REF.json written by hand does not pass), and a source frame whose path is not a clean repository path
 (no absolute path, no '..', no backslash) under OWN_ART (the folders of art drawn by us or for us from our words), not tracked by
 git, or whose file differs from HEAD or from the recorded sha256. Purchased, donor, library and Drive art lies outside OWN_ART and is
-refused by the positive list. Every request is a row of LOG (date, model, the sheet and prompt sha256, the sources, the prompt) for
+refused by the positive list. The one exception (owner 2026-12-21 "Pode enviar"): the seventeen recoloured outfits of
+gen_donor2_monsters.py (O1062). `ref-donor2` builds such a sheet from the donor files; `send --donor-dat --donor-spr` builds the
+outfit again, holds it to the src digest of the committed table and each frame to the sha256 REF.json records. Every request is a row of LOG (date, model, the sheet and prompt sha256, the sources, the prompt) for
 the CREDITS row "Google Gemini image model".
 
 `cut` (MODEL_PX answer -> frames on the source canvas), in order:
@@ -100,6 +103,11 @@ KEY_ENV = 'GEMINI_API_KEY'
 OWN_ART = tuple('client/tools/sprites/art_import/%s/' % d for d in (
     'class_redraw', 'oblique_monsters', 'pixellab_monsters', 'apex_monsters', 'campaign_bosses', 'fun_costumes', 'banana_monsters',
     'chest_looks/ref', 'nb3_tests', 'struct_refs', 'gear_sets'))
+# the one donor source that may go out (owner 2026-12-21 "Pode enviar", after the O1062 import): the seventeen recoloured outfits of
+# gen_donor2_monsters.py, rebuilt by code from the donor files the owner holds. The files never enter git, so a frame of this kind
+# names the key, group, direction and phase and the sha256 of its pixels; `send` builds the outfit again (gen_donor2_monsters
+# .measure), holds it to the committed src digest of the table (the reviewed files, not others) and every frame to its sha256
+DONOR2 = 'donor2'
 LOG = os.path.join(HERE, 'art_import', 'gemini_requests.csv')
 LOG_HEADER = ['date', 'model', 'ref_sha256', 'prompt_sha256', 'sources', 'prompt']
 
@@ -177,11 +185,52 @@ def clean_path(rel):
     return rel
 
 
-def rebuilt(lay, repo=REPO):
-    """the sheet (RGB) as `ref` makes it from the HEAD bytes of the recorded sources and the recorded layout, None when a source
-    cannot be read"""
+def donor2_placed(key, dat_path, spr_path):
+    """{(group, direction): [frames]} of one O1062 outfit as gen_donor2_monsters builds it; ValueError when the key is not one of its
+    rows or the donor files are not the reviewed ones (the src digest of the committed table)"""
+    import gen_donor2_monsters as G
+    from datspr import Dat, Spr
+    if key not in G.KEYS:
+        raise ValueError('%s is not a key of gen_donor2_monsters.MONSTERS' % key)
+    row = {r['key']: r for r in G.rows()}[key]
+    did = dict((k, d) for k, d, _m in G.MONSTERS)[key]
+    r, placed = G.measure(Dat(dat_path), Spr(spr_path), key, did, int(row['new']))
+    if r['src'] != row['src']:
+        raise ValueError('%s: the donor files give src %s, the committed table says %s' % (key, r['src'], row['src']))
+    return placed
+
+
+def donor2_frame(placed, s):
+    a = placed[(s['group'], DIRS.index(s['dir']))][s['phase']]
+    return np.ascontiguousarray(a, np.uint8)
+
+
+def frame_sha(a):
+    return sha256_bytes(np.ascontiguousarray(a, np.uint8).tobytes() + repr(a.shape).encode())
+
+
+def _donor_cache(lay, donor):
+    out = {}
+    for s in lay.get('sources') or []:
+        if DONOR2 in s and s[DONOR2] not in out:
+            out[s[DONOR2]] = donor2_placed(s[DONOR2], *donor)
+    return out
+
+
+def rebuilt(lay, repo=REPO, donor=None):
+    """the sheet (RGB) as `ref` makes it from the HEAD bytes of the recorded sources (a donor2 frame: from the donor files) and the
+    recorded layout, None when a source cannot be read"""
     frames = []
+    try:
+        cache = _donor_cache(lay, donor) if donor else {}
+    except (ValueError, KeyError, OSError, SystemExit):
+        return None
     for s in lay['sources']:
+        if DONOR2 in s:
+            if s[DONOR2] not in cache:
+                return None
+            frames.append(donor2_frame(cache[s[DONOR2]], s))
+            continue
         b = head_bytes(s['path'], repo)
         if b is None:
             return None
@@ -198,8 +247,9 @@ def rebuilt(lay, repo=REPO):
         return None
 
 
-def provenance_problems(ref_path, repo=REPO, own=OWN_ART):
-    """why the sheet may not go to the model ([] when every frame is our committed art)"""
+def provenance_problems(ref_path, repo=REPO, own=OWN_ART, donor=None):
+    """why the sheet may not go to the model ([] when every frame is our committed art or an O1062 donor frame; donor: the
+    (dat, spr) the donor frames are built again from)"""
     lay_path = os.path.splitext(ref_path)[0] + '.json'
     if not os.path.exists(lay_path):
         return ['%s has no %s beside it (make the sheet with `ref`)' % (ref_path, os.path.basename(lay_path))]
@@ -211,7 +261,26 @@ def provenance_problems(ref_path, repo=REPO, own=OWN_ART):
     src = lay.get('sources') or []
     if not src:
         out.append('%s names no source frames' % os.path.basename(lay_path))
+    cache = {}
+    if any(DONOR2 in s for s in src):
+        if not donor:
+            out.append('%s has donor2 frames: give the donor files (--donor-dat, --donor-spr)' % os.path.basename(lay_path))
+        else:
+            try:
+                cache = _donor_cache(lay, donor)
+            except (ValueError, OSError, SystemExit) as e:
+                out.append('donor2: %s' % e)
     for s in src:
+        if DONOR2 in s:
+            k = s[DONOR2]
+            if k in cache:
+                try:
+                    ok = frame_sha(donor2_frame(cache[k], s)) == s.get('sha256')
+                except (KeyError, IndexError, ValueError):
+                    ok = False
+                if not ok:
+                    out.append('%s %s %s %s: not the frame gen_donor2_monsters builds' % (k, s.get('group'), s.get('dir'), s.get('phase')))
+            continue
         rel = clean_path(s.get('path') or '')
         if rel is None:
             out.append('%r: not a clean repository path (absolute, .., or a backslash)' % s.get('path'))
@@ -227,7 +296,7 @@ def provenance_problems(ref_path, repo=REPO, own=OWN_ART):
         if sha256_bytes(head) != s.get('sha256') or not os.path.exists(disk) or sha256_file(disk) != s.get('sha256'):
             out.append('%s: differs from HEAD or from the recorded sha256' % rel)
     if not out:
-        want = rebuilt(lay, repo)
+        want = rebuilt(lay, repo, donor)
         got = np.array(Image.open(ref_path).convert('RGB'))
         if want is None or want.shape != got.shape or not np.array_equal(want, got):
             out.append('%s is not the sheet its sources make (built again from HEAD with the recorded layout)' % ref_path)
@@ -243,7 +312,13 @@ def log_request(log, model, ref_sha, prompt, srcs, when=None):
         if new:
             w.writerow(LOG_HEADER)
         w.writerow([when or datetime.date.today().isoformat(), model, ref_sha, sha256_bytes(prompt.encode('utf-8')),
-                    ' '.join(s['path'] + ('@' + ','.join(map(str, s['crop'])) if s.get('crop') else '') for s in srcs), prompt])
+                    ' '.join(_src_text(s) for s in srcs), prompt])
+
+
+def _src_text(s):
+    if DONOR2 in s:
+        return '%s:%s/%s/%s/%s' % (DONOR2, s[DONOR2], s['group'], s['dir'], s['phase'])
+    return s['path'] + ('@' + ','.join(map(str, s['crop'])) if s.get('crop') else '')
 
 
 # ------------------------------------------------------------------------------------------------------- the reference
@@ -347,9 +422,9 @@ def send(ref_png, prompt, model=MODEL, timeout=300, opener=None):
     return png
 
 
-def send_ref(ref_path, prompt, model=MODEL, log=LOG, repo=REPO, opener=None):
+def send_ref(ref_path, prompt, model=MODEL, log=LOG, repo=REPO, opener=None, donor=None):
     """the guarded request: the provenance of the sheet first (SystemExit with the problems), then the request and its log row"""
-    bad = provenance_problems(ref_path, repo)
+    bad = provenance_problems(ref_path, repo, donor=donor)
     if bad:
         raise SystemExit('refused, only our committed art goes to the model:\n  ' + '\n  '.join(bad))
     with open(ref_path, 'rb') as f:
@@ -375,6 +450,31 @@ def write_ref(out, specs, grid=GRID, cell=CELL, tight=False, margin=2, repo=REPO
     big = upscale(ref_sheet(frames, lay))
     Image.fromarray(big).save(out)
     lay.update(sources=sources(specs, repo), sent=int(big.shape[0]), sent_sha256=sha256_file(out))
+    with open(os.path.splitext(out)[0] + '.json', 'w') as f:
+        json.dump(lay, f, indent=1)
+    return lay
+
+
+
+def donor2_picks(group='walk', phases=(0, 2, 4, 6), dirs=DIRS):
+    return [(group, d, ph) for d in dirs for ph in phases]
+
+
+def write_ref_donor2(out, key, donor, picks=None, grid=GRID, cell=CELL, tight=False, margin=2, one_dir=None):
+    """the reference sheet of an O1062 outfit (donor: the donor dat and spr): picks [(group, direction, phase)], by default the
+    walk's phases 0, 2, 4, 6 a direction, north, east, south, west. REF.json records each frame as donor2 / group / dir / phase /
+    sha256 of its pixels"""
+    placed = donor2_placed(key, *donor)
+    picks = picks or donor2_picks(dirs=(one_dir,) if one_dir else DIRS)
+    frames, srcs = [], []
+    for g, d, ph in picks:
+        a = donor2_frame(placed, dict(group=g, dir=d, phase=ph))
+        frames.append(a)
+        srcs.append({DONOR2: key, 'group': g, 'dir': d, 'phase': ph, 'sha256': frame_sha(a)})
+    lay = layout(frames, grid, cell, tight, margin, [d for _g, d, _p in picks])
+    big = upscale(ref_sheet(frames, lay))
+    Image.fromarray(big).save(out)
+    lay.update(sources=srcs, sent=int(big.shape[0]), sent_sha256=sha256_file(out))
     with open(os.path.splitext(out)[0] + '.json', 'w') as f:
         json.dump(lay, f, indent=1)
     return lay
@@ -785,7 +885,21 @@ def main(argv=None):
     p.add_argument('--margin', type=int, default=2)
     p.add_argument('--per-dir', type=int, default=None, help='frames a direction, in runs (default: a grid row each)')
     p.add_argument('--dir', default=None, help='every frame faces this direction')
+    p = sub.add_parser('ref-donor2')
+    p.add_argument('out')
+    p.add_argument('key')
+    p.add_argument('--donor-dat', required=True)
+    p.add_argument('--donor-spr', required=True)
+    p.add_argument('--group', default='walk', choices=('walk', 'idle'))
+    p.add_argument('--phases', default='0,2,4,6')
+    p.add_argument('--grid', type=int, default=GRID)
+    p.add_argument('--cell', type=int, default=CELL)
+    p.add_argument('--tight', action='store_true')
+    p.add_argument('--margin', type=int, default=2)
+    p.add_argument('--dir', default=None, help='a sheet of this direction only')
     p = sub.add_parser('send')
+    p.add_argument('--donor-dat')
+    p.add_argument('--donor-spr')
     p.add_argument('ref')
     p.add_argument('prompt')
     p.add_argument('out')
@@ -815,10 +929,21 @@ def main(argv=None):
         if bad:
             print('note: `send` will refuse this sheet:\n  ' + '\n  '.join(bad))
         return 0
+    if a.cmd == 'ref-donor2':
+        donor = (a.donor_dat, a.donor_spr)
+        ph = tuple(int(v) for v in a.phases.split(','))
+        picks = donor2_picks(a.group, ph, (a.dir,) if a.dir else DIRS)
+        lay = write_ref_donor2(a.out, a.key, donor, picks, a.grid, a.cell, a.tight, a.margin)
+        print('ref %s: %s, %d frames, cell %d px, sent at %d px' % (a.out, a.key, len(picks), lay['cell'], lay['sent']))
+        bad = provenance_problems(a.out, donor=donor)
+        if bad:
+            print('note: `send` will refuse this sheet:\n  ' + '\n  '.join(bad))
+        return 0
     if a.cmd == 'send':
         with open(a.prompt, encoding='utf-8') as f:
             prompt = f.read().strip()
-        png = send_ref(a.ref, prompt, a.model, a.log)
+        donor = (a.donor_dat, a.donor_spr) if a.donor_dat and a.donor_spr else None
+        png = send_ref(a.ref, prompt, a.model, a.log, donor=donor)
         with open(a.out, 'wb') as f:
             f.write(png)
         print('saved %s (%d bytes)' % (a.out, len(png)))
