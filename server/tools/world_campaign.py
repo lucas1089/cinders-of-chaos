@@ -57,6 +57,8 @@ LAST_COPIES = 3               # the last story act (the endgame): 150 players a 
 POST_COPIES = 3               # O1052: copies of a post-campaign act (150 players a zone at once; instances open by demand)
 COPY_GAP = 24                 # tiles between two stacked copy blocks
 ARENA_MIN = (20, 20)          # an act boss's arena: at least this many tiles each way (phase 2)
+BOSS_RESPAWN = 300            # s: an act boss is a quest step every player of a copy kills; 3600 (27 min at the
+                              # dynamic floor of respawn_config.lua) queued a beta full of players for hours
 DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under this: the zone's packs grow (phase 2;
 DENSITY_PASSES = 3            # at most this many growth passes
 DENSITY_GOAL = 3.9            # audit_hunts.py SPARSE 3.0, PACKED 6.0) to about this
@@ -585,7 +587,7 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
                 paths=paths, spawns=spawns, entry=dict(zone='camp'),
                 exit=dict(zone='camp', to=dict(x=exit_to[0], y=exit_to[1], z=exit_to[2])))
     if boss_monster:
-        plan['boss'] = dict(zone='boss', monster=boss_monster, respawn=3600, title=boss)
+        plan['boss'] = dict(zone='boss', monster=boss_monster, respawn=BOSS_RESPAWN, title=boss)
     if conns:
         plan['connections'] = conns
     if bl:

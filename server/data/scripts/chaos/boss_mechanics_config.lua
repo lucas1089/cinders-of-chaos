@@ -5,6 +5,8 @@
 -- A profile (key = the boss's shown name in lower case, or a role key such as "rift_guardian"):
 --   label       the short name in the warnings ("%s" of a text)
 --   size        the boss's footprint (1, 2 or 4 tiles a side): the shapes grow with it (boss_mechanics_core G.scaleShape)
+--   radius      the box arena of an auto-attached boss (default 8): its players, marks and shapes; the campaign act bosses
+--               15 (their rooms are up to 30 x 30)
 --   difficulty  0..1: the warning time 3.0 s at 0 down to 1.5 s at 1 (0-0.33: the default 2.5-3 s); enraged +0.3
 --   fair        refLevel: the walking speed the fairness check assumes (a player of that level, vocation base 220, no
 --               haste, normal ground: data/lib/chaos_speed.lua); reactionMs: the time to see a mark and start moving
@@ -17,6 +19,7 @@
 --   timed       channel (a cast of channelMs; a totem appears; kill it to stop the hit), soak (a circle: stand in it to
 --               split total share; nobody in it: everyone takes missShare), los (a room-wide blast after hideMs; hide
 --               behind a pillar); every = ms between two, below = from this health fraction on
+--               a channel's totem: totemHealth x (1 + totemPerExtra x (players - 1)), players counted at most totemMaxPlayers
 --   softEnrage  from `at` seconds on the boss hits +perMin per minute harder, at most maxMult
 --   phases      (O966) fight phases at health fractions: {{at, element, text, hit, fallback}, ...}; phase i + 1 from phases[i].at
 --               on, its element for the share hits; a telegraph or timed mechanic with phases = {n, ...} runs only in those
@@ -35,6 +38,7 @@ local WARD = "Hex Effigy" -- the immobile totem of the raid, reused (its own scr
 local CFG = {
 	enabled = true,
 	tickMs = 250,
+	resetMs = 15000, -- nobody in the arena this long: the fight clock (soft enrage) starts again (G.presence)
 	opcodeAction = "mech", -- on ChaosOpcodes.monsterbar (125): the cast bar of game_monsterbar
 	warnEffect = "warning_zone", -- the danger pulse
 	fillEffect = "warning_fill", -- the last pulse before the hit
@@ -442,7 +446,7 @@ local CFG = {
 		-- health = the file health x the engine's level factor (1 + 0.0074 x level), dps = tools/boss_length_model.py one_target(level)
 		-- of today, held by its CAMPAIGN_BOSSES check (server/README.md "Act bosses of the campaign (O966)")
 		["the well ghoul"] = {
-			label = "O Carniçal", size = 1, element = "death", difficulty = 0.1, every = 11000,
+			label = "O Carniçal", size = 1, radius = 15, element = "death", difficulty = 0.1, every = 11000,
 			fair = {refLevel = 15},
 			telegraphs = {
 				{key = "bile_spew", label = "Bile Spew", kind = "line", halfWidth = 0, length = 6, share = 0.3,
@@ -455,7 +459,7 @@ local CFG = {
 			ref = {health = 5401, heal = 0, dps = 42, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["grael"] = {
-			label = "Grael", size = 1, element = "physical", difficulty = 0.15, every = 10000,
+			label = "Grael", size = 1, radius = 15, element = "physical", difficulty = 0.15, every = 10000,
 			fair = {refLevel = 80},
 			telegraphs = {
 				{key = "tithe_cleave", label = "Tithe Cleave", kind = "cone", length = 5, spread = 2, share = 0.35,
@@ -471,7 +475,7 @@ local CFG = {
 			ref = {health = 30659, heal = 0, dps = 240, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["velkara"] = {
-			label = "Velkara", size = 1, element = "death", difficulty = 0.15, every = 10000,
+			label = "Velkara", size = 1, radius = 15, element = "death", difficulty = 0.15, every = 10000,
 			fair = {refLevel = 180},
 			telegraphs = {
 				{key = "profane_cross", label = "Profane Cross", kind = "cross", halfWidth = 1, share = 0.35, hit = "shadow_eruption",
@@ -488,7 +492,7 @@ local CFG = {
 			ref = {health = 74153, heal = 0, dps = 583, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["ithrael"] = {
-			label = "Ithrael", size = 2, element = "holy", difficulty = 0.2, every = 10000,
+			label = "Ithrael", size = 2, radius = 15, element = "holy", difficulty = 0.2, every = 10000,
 			fair = {refLevel = 240},
 			telegraphs = {
 				{key = "falling_feathers", label = "Falling Feathers", kind = "puddles", count = 4, onPlayers = 1, radius = 1,
@@ -498,7 +502,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "seraph_pyre", label = "Seraph's Pyre", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
-					totemType = WARD, totemName = "Pyre Censer", totemHealth = 3500, totemPerExtra = 1.0, share = 0.5,
+					totemType = WARD, totemName = "Pyre Censer", totemHealth = 3500, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
 					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
 					text = "%s lights the Seraph's Pyre! Destroy the Pyre Censer!",
 					tip = "A Pyre Censer rises while he burns: kill it (about 5 s alone) before the cast ends."}
@@ -506,7 +510,7 @@ local CFG = {
 			ref = {health = 99914, heal = 0, dps = 784, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["malchior"] = {
-			label = "Malchior", size = 2, element = "physical", difficulty = 0.2, every = 10000,
+			label = "Malchior", size = 2, radius = 15, element = "physical", difficulty = 0.2, every = 10000,
 			fair = {refLevel = 300},
 			telegraphs = {
 				{key = "legion_charge", label = "Legion Charge", kind = "line", halfWidth = 1, length = 10, share = 0.4,
@@ -523,7 +527,7 @@ local CFG = {
 			ref = {health = 126776, heal = 0, dps = 994, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["thraxas"] = {
-			label = "Thraxas", size = 2, element = "fire", difficulty = 0.2, every = 9500,
+			label = "Thraxas", size = 2, radius = 15, element = "fire", difficulty = 0.2, every = 9500,
 			fair = {refLevel = 365},
 			telegraphs = {
 				{key = "forge_breath", label = "Forge Breath", kind = "cone", length = 6, spread = 3, share = 0.4,
@@ -533,7 +537,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "hellforge", label = "Hellforge", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
-					totemType = WARD, totemName = "Hellforge Anvil", totemHealth = 5500, totemPerExtra = 1.0, share = 0.5,
+					totemType = WARD, totemName = "Hellforge Anvil", totemHealth = 5500, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
 					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
 					text = "%s fires the Hellforge! Destroy the Hellforge Anvil!",
 					tip = "A Hellforge Anvil rises while he forges: kill it (about 4 s alone) before the cast ends."}
@@ -544,7 +548,7 @@ local CFG = {
 		},
 		-- the final boss: three phases (G.update `phases`): fire, from 66% holy, from 33% void (death); each mechanic names its phases
 		["caelith"] = {
-			label = "Caelith", size = 2, element = "fire", difficulty = 0.25, every = 9500,
+			label = "Caelith", size = 2, radius = 15, element = "fire", difficulty = 0.25, every = 9500,
 			fair = {refLevel = 400},
 			phases = {
 				{at = 0.66, element = "holy", hit = "holy_hit", fallback = "CONST_ME_HOLYAREA",
@@ -571,7 +575,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "faceless_rite", label = "Faceless Rite", kind = "channel", channelMs = 9000, every = 45000, phases = {3},
-					totemType = WARD, totemName = "Faceless Idol", totemHealth = 6500, totemPerExtra = 1.0, share = 0.55,
+					totemType = WARD, totemName = "Faceless Idol", totemHealth = 6500, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.55,
 					hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
 					text = "%s begins the Faceless Rite! Destroy the Faceless Idol!",
 					tip = "Phase 3: a Faceless Idol rises while it chants: kill it (about 5 s alone) before the cast ends."}

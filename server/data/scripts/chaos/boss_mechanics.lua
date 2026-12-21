@@ -185,6 +185,11 @@ local function inPz(pos)
 end
 M.inPz = inPz
 
+-- staff (a GM watching, ghost or not) never counts as a fighter: not for the clock (G.presence), not for the party size
+local function isStaff(p)
+	return Chaos and Chaos.isStaff and Chaos.isStaff(p) or false
+end
+
 local function fightPlayers(f)
 	local list = {}
 	if f.opts.players then
@@ -192,7 +197,7 @@ local function fightPlayers(f)
 		if ok and type(got) == "table" then
 			for _, p in ipairs(got) do
 				local pos = p:getPosition()
-				if f.grid.set[G.key(pos.x, pos.y)] and pos.z == f.grid.z and not inPz(pos) then
+				if f.grid.set[G.key(pos.x, pos.y)] and pos.z == f.grid.z and not inPz(pos) and not isStaff(p) then
 					list[#list + 1] = p
 				end
 			end
@@ -204,12 +209,32 @@ local function fightPlayers(f)
 	local rx, ry = math.floor((r.x2 - r.x1) / 2) + 1, math.floor((r.y2 - r.y1) / 2) + 1
 	for _, c in ipairs(Game.getSpectators(Position(cx, cy, f.grid.z), false, true, rx, rx, ry, ry) or {}) do
 		local pos = c:getPosition()
-		if c:isPlayer() and f.grid.set[G.key(pos.x, pos.y)] and not inPz(pos) then
+		if c:isPlayer() and f.grid.set[G.key(pos.x, pos.y)] and not inPz(pos) and not isStaff(c) then
 			list[#list + 1] = c
 		end
 	end
 	return list
 end
+
+-- the boss's own target is in the fight wherever it stands: a player (or a player's summon) on its floor, out of a PZ.
+-- A player kiting the boss outside the grid (a campaign boss room is 30 x 30) keeps the fight clock running
+local function targetEngaged(f, boss)
+	local ok, t = pcall(function() return boss:getTarget() end)
+	if not ok or not t then
+		return false
+	end
+	local p = t
+	if not p:isPlayer() then
+		local okM, m = pcall(function() return t:getMaster() end)
+		p = okM and m or nil
+	end
+	if not p or not p:isPlayer() or isStaff(p) then
+		return false
+	end
+	local pos = p:getPosition()
+	return pos.z == f.grid.z and not inPz(pos)
+end
+M.targetEngaged = targetEngaged
 
 local function positions(players)
 	local out = {}
@@ -906,7 +931,17 @@ local function tick(id, token)
 	local now = mnow()
 	local live = liveAdds(f)
 	local hp = boss:getHealth() / math.max(1, boss:getMaxHealth())
-	f.st.players = math.max(1, #fightPlayers(f))
+	local present = #fightPlayers(f)
+	f.st.players = math.max(1, present)
+	-- the soft enrage clock starts with the players, again after a wipe; a system whose event has its own clock opts out
+	-- (opts.resetMs = false: the world boss's 30 min enrage keeps counting while the arena is empty)
+	local resetMs = f.opts.resetMs
+	if resetMs == nil then
+		resetMs = C().resetMs or 15000
+	end
+	if resetMs then
+		G.presence(f.st, now, (present > 0 or targetEngaged(f, boss)) and math.max(1, present) or 0, resetMs)
+	end
 	for _, a in ipairs(G.update(f.st, now, hp, live)) do
 		if a.kind == "telegraph" then
 			telegraph(f, a.spec, a.warnMs)

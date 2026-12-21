@@ -4,6 +4,7 @@ tools/world_campaign.py on a small campaign world, built in memory (about 10 s; 
 The full example is audited by `campaign_audit.py areaplan/world/examples/campaign_world.json --check` (CI line).
 """
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -124,7 +125,27 @@ finally:
 ok(zr['trono_sem_rosto']['polish']['arena'] >= CA.ARENA_PIECES, 'the act boss arena holds its pillars and fires')
 ok(zr['poco_de_brenmoor']['polish']['arena'] >= CA.ARENA_PIECES, 'a deep boss arena too')
 b = zr['poco_de_brenmoor']['boss']['room']
+_bp = [a['plan']['boss'] for a in world['areas'] if (a.get('plan') or {}).get('boss')]
+ok(_bp and all(x.get('respawn') == WC.BOSS_RESPAWN for x in _bp), 'every act boss respawns in BOSS_RESPAWN: %s' % _bp)
 ok(b[2] - b[0] + 1 >= WC.ARENA_MIN[0] and b[3] - b[1] + 1 >= WC.ARENA_MIN[1], 'the arena is at least ARENA_MIN')
+# an act boss respawns even with a player beside its spot (src-patch 0041 keeps the stock block, which restarts the
+# timer while a player stands within spawnMinPlayerDistance; only an ignorespawnblock monster spawns anyway): every
+# boss the campaign world names, found by its monster file's name
+_here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(_here, 'areaplan', 'world', 'examples', 'campaign_world.json'), encoding='utf-8') as _fh:
+    _names = set(re.findall(r'"boss":\s*"([^"]+)"', _fh.read()))
+_files = {}
+for _root, _dirs, _fns in os.walk(os.path.join(_here, '..', 'data', 'monster')):
+    for _fn in _fns:
+        if _fn.endswith('.xml'):
+            with open(os.path.join(_root, _fn), encoding='utf-8') as _fh:
+                _t = _fh.read()
+            _m = re.search(r'<monster\s+name="([^"]+)"', _t)
+            if _m and _m.group(1) in _names:
+                _files[_m.group(1)] = _t
+ok(len(_names) >= 8 and set(_files) == _names, 'every campaign boss has a monster file: %s' % sorted(_names - set(_files)))
+for _n, _t in sorted(_files.items()):
+    ok('<flag ignorespawnblock="1"/>' in _t, 'the act boss %s ignores the spawn block' % _n)
 areas = {a['id']: a for a in world['areas']}
 pl = cam['places']
 for name in ('portal.descent.main', 'portal.raid.main', 'xmas.tree'):
