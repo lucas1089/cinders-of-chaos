@@ -160,6 +160,9 @@ TalkAction = function(words)
 	function t:register() talks[self.words] = self end
 	return t
 end
+RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE = 0, 1
+local callbacks = {register = function() end}
+EventCallback = callbacks
 addEvent = function(fn, ms) events[#events + 1] = {fn = fn, at = clock + ms} end
 local players = {}
 local function mockPlayer(id, name)
@@ -198,6 +201,12 @@ local d = registered.ChaosCutsceneHealth.onHealthChange(hero, {}, 50, 1, 10, 2, 
 eq(d, 0, "no damage from others")
 eq(select(3, registered.ChaosCutsceneHealth.onHealthChange(hero, {}, 50, 1, 10, 2, 0)), 0, "no second damage")
 eq(registered.ChaosCutsceneHealth.onHealthChange(hero, hero, 50, 1, 0, 0, 0), 50, "own changes pass")
+local foe = {isPlayer = function() return false end, getMaster = function() return nil end}
+local pet = {isPlayer = function() return false end, getMaster = function() return hero end}
+eq(callbacks.onTargetCombat(hero, foe), RETURNVALUE_NOTPOSSIBLE, "the player cannot attack in a scene")
+eq(callbacks.onTargetCombat(pet, foe), RETURNVALUE_NOTPOSSIBLE, "nor a summon of theirs")
+eq(callbacks.onTargetCombat(foe, hero), RETURNVALUE_NOERROR, "others are not held by it")
+eq(callbacks.onTargetCombat(hero, hero), RETURNVALUE_NOERROR, "own effects pass")
 local onExt = registered.ChaosCutsceneExtended.onExtendedOpcode
 clock = clock + 200
 onExt(hero, 133, '{"action":"skip"}')
@@ -212,6 +221,7 @@ check(not X.active(hero), "a skip ends the scene")
 eq(hero.speed, 220, "the speed is back")
 check(C.seen(hero.store[cfg.storage], 0), "marked seen")
 eq(registered.ChaosCutsceneHealth.onHealthChange(hero, {}, 50, 1, 0, 0, 0), 50, "damage again after it")
+eq(callbacks.onTargetCombat(hero, foe), RETURNVALUE_NOERROR, "attacks again after it")
 check(sent[#sent].buf:find("stop", 1, true) ~= nil, "the client was told to stop")
 -- the clock of the first scene fires later: it must not end a newer one
 clock = clock + 100

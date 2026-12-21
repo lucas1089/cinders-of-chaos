@@ -153,7 +153,7 @@ try:
     r = L.check_world_pvp(cfg_lua, OPTIN_OFF)
     ok(status(r) == 'FAIL' and 'open to everyone' in r[2], 'world_pvp: pvp with the opt-in off is open PvP, FAIL: ' + r[2])
     r = L.check_world_pvp('worldType = "no-pvp"\n', None)
-    ok(status(r) == 'WARN' and 'contingency' in r[2] and '0102-pvp-optin' in r[2],
+    ok(status(r) == 'WARN' and 'contingency' in r[2] and '0102-pvp-optin' in r[2] and 'turns PvP by choice off' in r[2],
        'world_pvp: no-pvp is the contingency, WARN, the opt-in is not read, the arena names the engine patch: ' + r[2])
     ok(status(L.check_world_pvp('worldType = "No-PvP"\n', None)) == 'WARN', 'world_pvp: the case of worldType does not matter')
     r = L.check_world_pvp('worldType = "pvp-enforced"\n', OPTIN_ON)

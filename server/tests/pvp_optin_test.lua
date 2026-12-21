@@ -493,6 +493,8 @@ do
 	local ordinary = {hasFlag = function() return false end}
 	tiles[key(a.pos)], tiles[key(b.pos)] = ordinary, ordinary
 	eq(ChaosSpell.canAttack(a, b), false, "no-pvp: both on outside the arena")
+	eq(X.enabled(), false, "no-pvp: PvP by choice is off")
+	eq(X.shows(a), false, "no-pvp: no mark")
 	tiles[key(a.pos)] = floor
 	eq(ChaosSpell.canAttack(a, b), false, "no-pvp: target outside")
 	eq(ChaosSpell.canAttack(b, a), false, "no-pvp: caster outside")

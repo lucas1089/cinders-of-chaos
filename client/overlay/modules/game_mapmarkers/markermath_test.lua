@@ -186,6 +186,8 @@ eq(g.cellH, 32, 'a phone: 32 px boxes'); eq(g.height, 160, 'a phone: five rows o
 local er = { x = 100, y = 100, width = 100, height = 100 }
 eq(M.questMark(nil, { x = 150, y = 150 }, nil, er, 7), nil, 'no target: no mark')
 eq(M.questMark({ x = 1, y = 1, z = 7 }, nil, nil, er, 7), nil, 'no point: no mark')
+eq(M.questMark({ x = 1, y = 1 }, { x = 150, y = 150 }, nil, er, 7), nil, 'no floor: no mark')
+eq(M.questMark({ x = 1, y = 1, z = 7 }, { x = 150, y = 150 }, nil, er, nil).floor, nil, 'no camera floor: no floor arrow')
 local q = M.questMark({ x = 110, y = 100, z = 7, n = 'Campos de Varn' }, { x = 150, y = 150 }, { x = 100, y = 100, z = 7 }, er, 7)
 ok(q and q.inside and q.image == 'poi_questgoal' and q.x == 150 and q.floor == nil, 'a target on the minimap: its flag on its tile')
 ok(q and q.text:find('Campos de Varn', 1, true) and q.text:find('10', 1, true), 'the text names it with the distance')

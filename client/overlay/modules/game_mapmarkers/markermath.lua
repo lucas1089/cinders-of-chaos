@@ -132,7 +132,8 @@ end
 -- edge toward it; floor 'up' / 'down' when it is on another floor; the text names it with the distance in tiles.
 M.QUEST_TINT = '#ffd84a'
 function M.questMark(target, pt, me, edgeRect, camZ)
-  if type(target) ~= 'table' or type(target.x) ~= 'number' or type(target.y) ~= 'number' then return nil end
+  if type(target) ~= 'table' or type(target.x) ~= 'number' or type(target.y) ~= 'number'
+    or type(target.z) ~= 'number' then return nil end
   if type(pt) ~= 'table' or type(pt.x) ~= 'number' or type(pt.y) ~= 'number' or (pt.x == -1 and pt.y == -1) then return nil end
   local inside, ex, ey, dir = M.edge(pt.x, pt.y, edgeRect, M.EDGE_MARGIN)
   local image = inside and 'poi_questgoal' or ('party_arrow_' .. (dir or 'n'))
@@ -142,7 +143,7 @@ function M.questMark(target, pt, me, edgeRect, camZ)
   end
   local name = (target.n and target.n ~= '') and target.n or tr('Quest objective')
   local text = dist and tr('%s (%d sqm)', name, dist) or name
-  return { image = image, x = ex, y = ey, inside = inside, floor = M.floorArrow(target.z, camZ), text = text }
+  return { image = image, x = ex, y = ey, inside = inside, floor = type(camZ) == 'number' and M.floorArrow(target.z, camZ) or nil, text = text }
 end
 
 -- the part of the minimap an edge arrow may use: the map's own controls (zoom, floor, compass: narrow widgets over its

@@ -1,6 +1,6 @@
 -- Cutscenes (client game_cutscenes; server/README.md "Cutscenes (O1061)"). ChaosCutscene.play(player, id) sends the scene of
 -- cutscene_config.lua on extended opcode 133 and holds the player while the client plays it: no step (speed taken down),
--- no damage, no healing from others. The scene ends when the client says done (not before its length), on a skip (if
+-- no damage, no healing from others, no attacks of its own. The scene ends when the client says done (not before its length), on a skip (if
 -- the scene allows it, after skipAfterMs), on logout, or on the server's own clock (length + graceMs), whichever comes
 -- first; then the speed comes back and the scene is marked seen (storage +0, a bit per scene index).
 -- Wire: server -> client `play {id, len, skip, steps}` / `stop {id}`; client -> server `skip {}` / `done {}`.
@@ -137,6 +137,23 @@ function mana.onManaChange(creature, attacker, primaryDamage, primaryType, secon
 end
 mana:type("manachange")
 mana:register()
+
+-- and no attacks from the player (or a summon of theirs) while it plays: the hold works both ways
+local guard = EventCallback
+guard.onTargetCombat = function(creature, target)
+	if not creature or creature == target then
+		return RETURNVALUE_NOERROR
+	end
+	local p = creature
+	if not p:isPlayer() then
+		p = creature.getMaster and creature:getMaster() or nil
+	end
+	if p and p:isPlayer() and X.sessions[p:getId()] then
+		return RETURNVALUE_NOTPOSSIBLE
+	end
+	return RETURNVALUE_NOERROR
+end
+guard:register()
 
 local login = CreatureEvent("ChaosCutsceneLogin")
 function login.onLogin(player)

@@ -48686,7 +48686,8 @@ the player's client; nobody else sees them.
 
 **Rules.** One scene at a time. Not in a fight (`Chaos.inCombat`), unless staff forces it. A scene with `once` plays
 once a character (storage +0, a bit per scene index). While it plays the player's speed is taken down to 0 and
-`onHealthChange` / `onManaChange` cancel damage and healing from others. The scene ends on the first of: the client's
+`onHealthChange` / `onManaChange` cancel damage and healing from others. An `onTargetCombat` callback refuses the player's own attacks and those of their summons, and the client closes the
+scene on the server's `stop` only, so a skip the server ignores leaves it playing. The scene ends on the first of: the client's
 `done` (not before the scene's length minus 500 ms), a `skip` (only a scene with `skip`, after `skipAfterMs` 1500), the
 logout, or the server's clock (length + `graceMs` 3000). Then the speed comes back and the scene is marked seen. An
 old clock never ends a newer scene. `cutscene_core.lua` checks every scene at load (kinds, time order, tiles in reach,

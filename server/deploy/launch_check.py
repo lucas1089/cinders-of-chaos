@@ -582,7 +582,8 @@ def check_world_pvp(config_text, optin_text, path='config.lua', optin_path='pvp_
     wt = wt.lower()
     if wt == 'no-pvp':
         return warn(name, 'worldType = "no-pvp": the contingency of F4, no PvP but the arena. The plan is "pvp" with PvP by choice. '
-                    'The arena needs the engine built with %s.' % ENGINE_PVP_PATCH)
+                    'pvp_optin.lua turns PvP by choice off in this world (no toggle, no mark, whatever %s says). '
+                    'The arena needs the engine built with %s.' % (optin_path, ENGINE_PVP_PATCH))
     if wt != 'pvp':
         return fail(name, 'worldType = "%s": PvP would be open to everyone. Use "pvp" with PvP by choice, or "no-pvp".' % wt)
     prot = lua_value(strip_comments(config_text), 'protectionLevel')
