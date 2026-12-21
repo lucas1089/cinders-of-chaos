@@ -627,9 +627,10 @@ def _make_handler(app: ForgeApp):
 
             try:
                 if path == "/api/study/import":
-                    bucket = q("bucket", "")
+                    bucket = q("bucket", "auto")
                     filename = q("filename", "") or self.headers.get("X-Filename", "")
                     category = q("category", "")
+                    hint = q("hint", "")
                     try:
                         length = int(self.headers.get("Content-Length") or "0")
                     except ValueError as exc:
@@ -639,7 +640,13 @@ def _make_handler(app: ForgeApp):
                     if length > 64 * 1024 * 1024:
                         raise ValueError("Arquivo excede o limite de 64 MB.")
                     raw = self.rfile.read(length)
-                    res = app.study.import_file(bucket=bucket, filename=filename, raw=raw, category=category)
+                    res = app.study.import_file(
+                        bucket=bucket,
+                        filename=filename,
+                        raw=raw,
+                        category=category,
+                        active_hint=hint,
+                    )
                     self._send_json(res, 200)
                     return
                 body = self._read_json()

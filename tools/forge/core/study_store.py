@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from . import art_study, audio_study, balance_study, fx_study, map_png_learn, text_study
+from . import art_study, audio_study, balance_study, fx_study, import_classify, map_png_learn, text_study
 from .config import (
     ForgeConfig,
     IMPORT_ALLOWED_EXTS,
@@ -307,7 +307,31 @@ class StudyStore:
             raise ValueError(f"Bucket de importação inválido: {bucket!r}")
         return ensure_under(self.cfg.imports_dir() / bucket, self.cfg.imports_dir())
 
-    def import_file(self, bucket: str, filename: str, raw: bytes, category: str = "") -> Dict[str, Any]:
+    def import_file(
+        self,
+        bucket: str,
+        filename: str,
+        raw: bytes,
+        category: str = "",
+        active_hint: str = "",
+    ) -> Dict[str, Any]:
+        req_bucket = str(bucket or "auto").strip().lower()
+        req_cat = str(category or "").strip().lower()
+        detected = False
+        confidence = "alta"
+        reason = "escolhido manualmente"
+
+        if req_bucket in ("", "auto"):
+            cls = import_classify.classify_file(filename, raw, active_hint=active_hint)
+            bucket = cls["bucket"]
+            cat = cls["category"] if req_cat in ("", "auto") else req_cat
+            detected = True
+            confidence = cls["confidence"]
+            reason = cls["reason"]
+        else:
+            bucket = req_bucket
+            cat = req_cat
+
         safe_name, ext_l = self._sanitize_import_filename(filename, bucket)
         self._validate_import_bytes(ext_l, raw)
         bdir = self._bucket_dir(bucket)
@@ -317,12 +341,17 @@ class StudyStore:
         tmp.write_bytes(raw)
         os.replace(tmp, dest)
 
-        cat = str(category or "").strip().lower()
         if bucket == "maps":
-            if cat not in VALID_MAP_STYLE_CATEGORIES:
-                cat = "hunts"
-        else:
-            cat = cat or "importado"
+            if cat in ("", "auto") or cat not in VALID_MAP_STYLE_CATEGORIES:
+                if not detected:
+                    cat, reason = import_classify.classify_map_category(filename, raw=raw)
+                    detected = True
+                    confidence = "media"
+                elif cat not in VALID_MAP_STYLE_CATEGORIES:
+                    cat = "hunts"
+        elif cat in ("", "auto"):
+            cls_sub = import_classify.classify_file(filename, raw, active_hint=bucket)
+            cat = cls_sub["category"] if cls_sub["bucket"] == bucket else "importado"
 
         manifest = self._read_imports_manifest()
         manifest[f"{bucket}/{safe_name}"] = {
@@ -331,6 +360,9 @@ class StudyStore:
             "category": cat,
             "size": len(raw),
             "source_kind": ext_l.lstrip("."),
+            "detected": detected,
+            "confidence": confidence,
+            "reason": reason,
             "added_at": int(time.time()),
         }
         self._write_imports_manifest(manifest)
@@ -344,6 +376,9 @@ class StudyStore:
             "category": cat,
             "size": len(raw),
             "source_kind": ext_l.lstrip("."),
+            "detected": detected,
+            "confidence": confidence,
+            "reason": reason,
         }
 
     def list_imports(self, bucket: Optional[str] = None) -> List[Dict[str, Any]]:

@@ -278,7 +278,7 @@
     const agg = ov.png_aggregate || {};
     const metrics = agg.metrics || {};
     const palTop = ov.palette_top || [];
-    const catOpts = cats.map((c) => `<option value="${B().esc(c)}">${B().esc(c)}</option>`).join('');
+    const catOpts = `<option value="auto">auto (detectar)</option>` + cats.map((c) => `<option value="${B().esc(c)}">${B().esc(c)}</option>`).join('');
 
     const palHtml = palTop.length
       ? `<div class="chip-row" style="margin-top:4px">${palTop.map((p) => `<span class="badge mono" style="gap:5px"><span class="swatch-dot" style="background:${B().esc(p.hex)};width:10px;height:10px"></span>${B().esc(p.hex)} ${Math.round((p.share || 0) * 100)}%</span>`).join('')}</div>`
@@ -330,7 +330,7 @@
           <button id="btn-map-rescan" class="btn btn-secondary" type="button">Reescanear</button>
           <button id="btn-map-learn" class="btn btn-secondary" type="button">Aprender</button>
         </div>
-        <div class="import-dropzone">Arraste <code>.otbm</code>, <code>.png</code> ou <code>.webp</code> para este cartão para importar e aprender automaticamente.</div>
+        <div class="import-dropzone">Arraste arquivos em qualquer lugar da janela. O Forge reconhece mapas, sprites, artes e áudio automaticamente.</div>
         <div class="chip-row">${cats.map((c) => `<span class="badge">${B().esc(c)}</span>`).join('')}</div>
       </div>
       ${aggHtml}
@@ -432,21 +432,11 @@
       const btnLearn = $('btn-map-learn');
       const btnImp = $('btn-map-import');
       const inpImp = $('map-import-input');
-      const dropCard = $('map-import-drop');
       if (btnRescan) btnRescan.addEventListener('click', () => runLearnJob());
       if (btnLearn) btnLearn.addEventListener('click', () => runLearnJob());
       if (btnImp && inpImp) {
         btnImp.addEventListener('click', () => { inpImp.value = ''; inpImp.click(); });
         inpImp.addEventListener('change', () => uploadMapFiles(inpImp.files));
-      }
-      if (dropCard) {
-        dropCard.addEventListener('dragover', (e) => { e.preventDefault(); dropCard.classList.add('drop-active'); });
-        dropCard.addEventListener('dragleave', () => dropCard.classList.remove('drop-active'));
-        dropCard.addEventListener('drop', (e) => {
-          e.preventDefault();
-          dropCard.classList.remove('drop-active');
-          if (e.dataTransfer && e.dataTransfer.files) uploadMapFiles(e.dataTransfer.files);
-        });
       }
       body.querySelectorAll('[data-mdel-name]').forEach((b) => {
         b.addEventListener('click', () => deleteImportedMap(b.dataset.mdelName));
@@ -732,25 +722,12 @@
   async function uploadMapFiles(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
-    const cat = ($('map-import-cat') && $('map-import-cat').value) || 'hunts';
-    let okCount = 0;
-    const errs = [];
-    for (const file of files) {
-      try {
-        const url = `/api/study/import?bucket=maps&category=${encodeURIComponent(cat)}&filename=${encodeURIComponent(file.name)}`;
-        const resp = await fetch(url, { method: 'POST', body: file });
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || !data.ok) errs.push(`${file.name}: ${data.error || resp.statusText}`);
-        else okCount += 1;
-      } catch (e) {
-        errs.push(`${file.name}: ${e.message}`);
-      }
+    const cat = ($('map-import-cat') && $('map-import-cat').value) || 'auto';
+    const results = await B().smartImportFiles(files, { bucket: 'maps', category: cat, hint: 'maps' });
+    const firstOk = (results || []).find((r) => r.ok);
+    if (firstOk) {
+      await loadAll(st.selectedId);
     }
-    if (okCount) {
-      B().toast(`${okCount} mapa/imagem importado(s). Aprendendo...`);
-      await runLearnJob();
-    }
-    if (errs.length) B().toast(errs[0], true);
   }
 
   async function deleteImportedMap(name) {

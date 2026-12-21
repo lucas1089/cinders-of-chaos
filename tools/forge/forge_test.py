@@ -1356,6 +1356,73 @@ class StudyCliModulesTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
+    def test_auto_classify_and_auto_import_route(self) -> None:
+        from core import import_classify as IC
+
+        # .otbm categories
+        self.assertEqual(IC.classify_file("caverna_boss.otbm", b"\x00\x00\x00\x00")["category"], "cavernas")
+        self.assertEqual(IC.classify_file("cidade_ostenvale.otbm", b"\x00\x00\x00\x00")["category"], "cidades")
+        self.assertEqual(IC.classify_file("boss_arena.otbm", b"\x00\x00\x00\x00")["category"], "quests")
+        self.assertEqual(IC.classify_file("porto_norte.otbm", b"\x00\x00\x00\x00")["category"], "navios")
+        self.assertEqual(IC.classify_file("taverna_centro.otbm", b"\x00\x00\x00\x00")["category"], "casas")
+        self.assertEqual(IC.classify_file("floresta_leste.otbm", b"\x00\x00\x00\x00")["category"], "hunts")
+
+        # Unambiguous extensions
+        self.assertEqual(IC.classify_file("piece.obd", b"\x00\x00\x00\x00")["bucket"], "sprites")
+        self.assertEqual(IC.classify_file("panel.otui", b"MainWindow\n")["bucket"], "art_ui")
+        self.assertEqual(IC.classify_file("hit.ogg", b"OggS1234")["category"], "sfx")
+        self.assertEqual(IC.classify_file("theme_bg.ogg", b"OggS1234")["category"], "musica")
+
+        # Image pixel-based detection
+        mag_png = oe.encode_png_rgba(64, 64, (bytes((255, 0, 255, 255)) * 3000 + bytes((40, 50, 70, 255)) * 1096))
+        c_mag = IC.classify_file("mystery_01.png", mag_png)
+        self.assertEqual(c_mag["bucket"], "sprites")
+        self.assertEqual(c_mag["confidence"], "alta")
+
+        trans_png = oe.encode_png_rgba(64, 64, (bytes((0, 0, 0, 0)) * 3000 + bytes((100, 90, 70, 255)) * 1096))
+        self.assertEqual(IC.classify_file("mystery_02.png", trans_png)["bucket"], "sprites")
+
+        # Opaque large map-like multi-color PNG with 32px grid dimensions
+        px_map = bytearray()
+        for y in range(320):
+            for x in range(320):
+                px_map.extend(((x * 3 + y) % 256, (y * 5 + x // 2) % 256, (x + y * 2) % 256, 255))
+        map_png = oe.encode_png_rgba(320, 320, bytes(px_map))
+        c_map = IC.classify_file("print_hunt_01.png", map_png)
+        self.assertEqual(c_map["bucket"], "maps")
+        self.assertEqual(c_map["category"], "hunts")
+
+        ui_png = oe.encode_png_rgba(320, 320, bytes(px_map))
+        self.assertEqual(IC.classify_file("hud_mockup_v2.png", ui_png)["bucket"], "art_ui")
+
+        # End-to-end HTTP POST with default bucket=auto
+        with tempfile.TemporaryDirectory(prefix="forge_auto_http_") as td:
+            tp = Path(td)
+            cfg = ForgeConfig(repo_dir=str(REPO_DIR))
+            cfg.data_dir = lambda: tp / "data"  # type: ignore[method-assign]
+            cfg.imports_dir = lambda: tp / "data" / "imports"  # type: ignore[method-assign]
+            cfg.backups_dir = lambda: tp / "bak"  # type: ignore[method-assign]
+            server, _app = forge_srv.create_server(port=0, config_path=tp / "forge.json", cfg=cfg)
+            port = server.server_address[1]
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                req = urllib.request.Request(
+                    f"{base}/api/study/import?bucket=auto&category=auto&filename=auto_hero.png",
+                    data=mag_png,
+                    method="POST",
+                )
+                with urllib.request.urlopen(req) as resp:
+                    r = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(r["ok"])
+                self.assertTrue(r["detected"])
+                self.assertEqual(r["bucket"], "sprites")
+                self.assertTrue((tp / "data" / "imports" / "sprites" / "auto_hero.png").is_file())
+            finally:
+                server.shutdown()
+                server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
