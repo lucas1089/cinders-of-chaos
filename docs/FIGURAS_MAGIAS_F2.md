@@ -164,31 +164,11 @@ A aprovação não cobre o HD ligado nem figuras trocadas por um par novo.
 ## Limitação conhecida com HD ligado
 
 Só existe com a opção de efeitos HD ligada. Com HD desligado, o padrão, nada muda.
-Os números vêm da sonda do PR [#856](https://github.com/lucas1089/cinders-of-chaos/pull/856), `check_new_spell_hd.py`: ela lança as 189 magias e anota os efeitos, os mísseis e o acerto no alvo.
 
-**A figura própria.** Enquanto o #856 não entrar na `main`, **119 magias novas** trocam a própria figura por outra em HD.
+- **Efeitos genéricos.** Acertos, brilhos e outros apoios que o conteúdo antigo também usa continuam em HD em parte das magias novas.
+- **A figura própria** de cada magia nova é tratada no PR [#856](https://github.com/lucas1089/cinders-of-chaos/pull/856). Sem ele na `main`, parte delas ainda é trocada por outra com HD ligado.
 
-**Os ids compartilhados.** Com o #856 ou sem ele, **21 ids** que o conteúdo antigo também usa continuam em HD. Eles aparecem em **70 magias novas**.
-Nenhum deles é a figura própria de uma magia nova.
+A lista fechada e testada dos efeitos que seguem em HD fica no #856, não aqui.
 
-Onze são apoios. Contando também o acerto no alvo, eles aparecem em 46 das 70:
-
-| Id | O que é | Magias novas |
-|---|---|---|
-| efeito 3036 | peso do lento | 265, 290, 308, 353, 355, 364, 373, 380, 389, 436 |
-| efeito 452 | espinhos de terra | 258, 260, 269, 276 |
-| efeito 530 | domo sagrado | 422, 431, 440 |
-| efeito 389 | anel de sangue | 263, 272, 281 |
-| efeito 13 | brilho azul | 273, 291, 315, 318, 324, 333 |
-| efeito 15 | brilho verde | 264, 300, 309, 316, 325, 334, 336, 372, 381, 390, 399, 408, 409, 413, 417 |
-| efeito 494 | corte pesado | 266, 275 |
-| efeito 510 | garra | 256 |
-| efeito 482 | pancada | 265 |
-| efeito 4 | bloqueio | 358 |
-| míssil 129 | lança sagrada | 438 |
-
-Os outros dez são acertos e brilhos comuns do jogo: efeitos 1, 3, 10, 12, 14, 18, 21, 37, 40 e 44.
-A lista por magia está na descrição e no teste do #856. O kit de elemento das Formas e dos despertares, comum a todas as magias, também segue em HD e fica fora desta conta.
-
-Isso se resolve no próximo par de sprites que for montado por outro motivo. Não se monta um par só por causa disso.
+Os efeitos genéricos se resolvem no próximo par de sprites que for montado por outro motivo. Não se monta um par só por causa disso.
 Foi uma escolha da coordenação do projeto. O dono pode mudar depois.
