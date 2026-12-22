@@ -11,7 +11,8 @@ figure. The source of the map is client/tools/sprites/art_import/hd_fx_map.csv (
 Held, for the 189 new spells (ids 256-444):
   1. no id of the new spells' figure tables is in the map: every plain effect, every heading, every missile (FIGURES);
   2. the real spell scripts run on the mocked engine (spell_fx_probe.lua: every vocation, a far and a near target, four
-     directions) and nothing they send is in the map: effects, missiles and the hit effect of a combat call;
+     directions) and nothing they send is in the map: effects, missiles and the hit effect of a combat call. A spell that
+     sends nothing there fails: it was not measured;
   3. SHARED is the closed exception: ids the old game sends too, so they stay HD. The list may only shrink: a new id or a
      new spell on it fails, and so does a row that no longer holds;
   4. the old effects stay HD: a row kept for the new spells (REASON) is an id no old spell sends, the map keeps at least
@@ -39,10 +40,7 @@ FIGURES = ('chaos_new_spell_pack_ids.lua', 'chaos_new_spell_fx_ids.lua', 'chaos_
 FIRST, LAST = 256, 444
 REASON = 'new spells: the approved figure stays with HD effects on (2026-12-22)'
 MAP_MIN = 4218
-OLD_HD_MIN = 214
-
-# spells whose cast sends nothing in the mock (a group heal with nobody to heal): rule 1 holds their figures
-SILENT = {336, 417}
+OLD_HD_MIN = 221
 
 # (kind, id): who else sends it, the new spells that do. Closed: it may only shrink.
 SHARED = {
@@ -57,16 +55,16 @@ SHARED = {
     ('e', 12): ('the energy hit: Prismatic Rupture, the engine',
         {328}),
     ('e', 13): ('the blue shimmer: Lightward, Ironhold, the engine',
-        {273, 315, 318, 324, 333}),
+        {273, 291, 315, 318, 324, 333}),
     ('e', 14): ('the red shimmer: Red Frenzy, Bloodrage',
         {327}),
     ('e', 15): ('the green shimmer: Tautstring, heals, the engine',
-        {264, 300, 309, 316, 325, 334, 372, 381, 390, 399, 408, 409}),
+        {264, 300, 309, 316, 325, 334, 336, 372, 381, 390, 399, 408, 409, 413, 417}),
     ('e', 18): ('the death hit: Marrow Bolt, Grave Nova, the engine',
         {374, 400}),
     ('e', 21): ("the poison hit: Packhunter's Dart, Venom Spiral",
         {304, 337}),
-    ('e', 37): ('the fire hit: runes, monsters, the engine',
+    ('e', 37): ('the fire hit: monsters, item powers',
         {310, 322, 391}),
     ('e', 40): ('the holy hit: Judgement, Radiant Smite, Sunspear',
         {284, 418, 427, 436}),
@@ -216,17 +214,15 @@ def figure_errors(figures, hd):
             for k in sorted(figures) if k in hd]
 
 
-def cast_errors(casts, hd, names, shared, silent):
+def cast_errors(casts, hd, names, shared):
     """rules 2 and 3"""
     errs = []
     users = {}
     for sid in sorted(casts):
         if not is_new(sid):
             continue
-        if not casts[sid] and sid not in silent:
+        if not casts[sid]:                 # never a pass for want of a measure
             errs.append('%s (%d) sends nothing in the probe: it is not checked' % (names[sid], sid))
-        if casts[sid] and sid in silent:
-            errs.append('SILENT: %s (%d) sends effects now, take it off the list' % (names[sid], sid))
         for k in sorted(casts[sid]):
             users.setdefault(k, set()).add(sid)
             if k in hd and sid not in shared.get(k, ('', ()))[1]:
@@ -284,7 +280,7 @@ def main(argv):
     if sorted(new) != list(range(FIRST, LAST + 1)):
         errs.append('%d new spells found in spells_chaos.xml, not every id of %d-%d' % (len(new), FIRST, LAST))
     errs += table_errors(table, hd) + figure_errors(figures, hd)
-    errs += cast_errors(casts, hd, names, SHARED, SILENT) + old_errors(casts, hd, table, MAP_MIN, OLD_HD_MIN)
+    errs += cast_errors(casts, hd, names, SHARED) + old_errors(casts, hd, table, MAP_MIN, OLD_HD_MIN)
     for e in errs:
         print('check_new_spell_hd:', e)
     if errs:

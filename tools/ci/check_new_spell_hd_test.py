@@ -8,17 +8,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_new_spell_hd as c  # noqa: E402
 
 FIGURE, SUPPORT, SPLASH, OLD = ('e', 9000), ('m', 116), ('e', 10), ('e', 700)
-NAMES = {1: 'Old Spell', 256: 'New Spell', 257: 'Quiet Spell'}
+NAMES = {1: 'Old Spell', 256: 'New Spell', 257: 'Second Spell'}
 SHARED = {SPLASH: ('the hit area', {256})}
-CASTS = {1: {OLD, SPLASH}, 256: {FIGURE, SUPPORT, SPLASH}, 257: set()}
+CASTS = {1: {OLD, SPLASH}, 256: {FIGURE, SUPPORT, SPLASH}, 257: {FIGURE}}
 
 # the ids agreed on 2026-12-22: SHARED may lose rows, never gain one
 AGREED = {('e', i) for i in (1, 3, 4, 10, 12, 13, 14, 15, 18, 21, 37, 40, 44, 389, 452, 482, 494, 510, 530, 3036)} | {('m', 129)}
 
 
 class Rules(unittest.TestCase):
-    def cast(self, hd, casts=CASTS, shared=SHARED, silent=(257,)):
-        return c.cast_errors(casts, hd, NAMES, shared, set(silent))
+    def cast(self, hd, casts=CASTS, shared=SHARED):
+        return c.cast_errors(casts, hd, NAMES, shared)
 
     def test_clean(self):
         hd = {SPLASH, OLD}
@@ -29,7 +29,8 @@ class Rules(unittest.TestCase):
     def test_a_figure_back_in_the_map_fails(self):
         hd = {SPLASH, OLD, FIGURE}
         self.assertEqual(len(c.figure_errors({FIGURE: 'nsf_x'}, hd)), 1)
-        self.assertEqual(self.cast(hd), ['New Spell (256) sends effect 9000, drawn in HD'])
+        self.assertEqual(self.cast(hd), ['New Spell (256) sends effect 9000, drawn in HD',
+                                         'Second Spell (257) sends effect 9000, drawn in HD'])
 
     def test_a_support_missile_back_in_the_map_fails(self):
         self.assertEqual(self.cast({SPLASH, OLD, SUPPORT}), ['New Spell (256) sends missile 116, drawn in HD'])
@@ -37,15 +38,16 @@ class Rules(unittest.TestCase):
     def test_a_shared_id_covers_only_its_spells(self):
         casts = dict(CASTS)
         casts[257] = {SPLASH}
-        self.assertEqual(self.cast({SPLASH, OLD}, casts, silent=()), ['Quiet Spell (257) sends effect 10, drawn in HD'])
+        self.assertEqual(self.cast({SPLASH, OLD}, casts), ['Second Spell (257) sends effect 10, drawn in HD'])
 
     def test_a_stale_shared_row_fails(self):
         self.assertIn('no longer sent', self.cast({SPLASH, OLD}, {256: {FIGURE}})[0])
         self.assertIn('not in the HD map', self.cast({OLD})[0])
 
-    def test_a_silent_spell_must_be_named(self):
-        self.assertIn('sends nothing', self.cast({SPLASH}, silent=())[0])
-        self.assertIn('SILENT', self.cast({SPLASH}, silent=(256, 257))[0])
+    def test_a_silent_spell_fails(self):
+        casts = dict(CASTS)
+        casts[257] = set()
+        self.assertEqual(self.cast({SPLASH}, casts), ['Second Spell (257) sends nothing in the probe: it is not checked'])
 
     def test_old_effects_stay(self):
         hd = {SPLASH, OLD}

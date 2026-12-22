@@ -354,7 +354,11 @@ os.time = os.time
 Game = setmetatable({}, {__index = function(t, k)
 	return function() return nil end
 end})
-function Game.getSpectators() return {} end
+function Game.getSpectators(_, _, onlyPlayers)
+	-- CHAOS_PROBE_HITS=1: the caster and the target stand there, so a group heal has somebody to heal and an area its victim
+	if os.getenv("CHAOS_PROBE_HITS") == "1" then return onlyPlayers and {caster} or {caster, target} end
+	return {}
+end
 function Game.createMonster() return nil end
 function Game.getWorldTime() return 0 end
 

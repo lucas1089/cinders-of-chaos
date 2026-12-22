@@ -11177,7 +11177,7 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   without the sheets, and refuses when the atlases would change. `tools/ci/check_new_spell_hd.py` casts the spells and holds it.
   **Known limit**: the server sends an id only, so an id the old game sends too cannot be pixel art for one spell and HD for
   another. 21 such ids stay in HD, mostly stock hit splashes (effects 1, 3, 4, 10, 12, 13, 14, 15, 18, 21, 37, 40, 44, 389, 452, 482,
-  494, 510, 530, 3036, missile 129): 66 new spells still show one of them in HD, their own figure does not. The way out is a copy
+  494, 510, 530, 3036, missile 129): 70 new spells still show one of them in HD, their own figure does not. The way out is a copy
   of the art under an id of its own in a next pair. The element kit of a Form or an awakened cast is shared by all spells: HD.
 - **Not done**: no in-client recording (no local server in this session); not built for Windows or Android; Unity untouched.
 
