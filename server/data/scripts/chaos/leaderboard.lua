@@ -59,6 +59,13 @@ LB.ranked = {} -- board -> ranked list (cleared when the board changes)
 LB.held = LB.held or {week = 0, awards = {}, byGuid = {}} -- titles held this week (awarded for the previous week)
 LB.ladder = {} -- base id -> {at, rows}
 
+-- A pending title can predate a switch change. Keep its original payment rule
+-- separate from the boards players may browse or score on this week.
+local rewardBoardByKey = {}
+for _, b in ipairs(cfg.boards) do
+	rewardBoardByKey[b.key] = b
+end
+
 -- Load independently of revscript order. Metadata, seasonal views and weekly awards
 -- all use this list. A stale saved selection opens the default board instead.
 local race = dofile("data/scripts/chaos/ssf_race_config.lua")
@@ -271,13 +278,12 @@ function LB.deliverPending(player)
 		db.query(string.format("UPDATE `%s` SET `rewarded` = 1 WHERE `week` = %d AND `board` = %s AND `rank` = %d",
 			T_TITLES, r.week, db.escapeString(r.board), r.rank))
 		local parts = {}
-		local nb = boardByKey[r.board]
-		for _, it in ipairs(not (nb and nb.noReward) and cfg.rewards[r.rank] or {}) do -- noReward: the title only
+		local b = rewardBoardByKey[r.board]
+		for _, it in ipairs(not (b and b.noReward) and cfg.rewards[r.rank] or {}) do -- noReward: the title only
 			if inboxGive(player, it.id, it.count) then
 				parts[#parts + 1] = it.count .. "x " .. itemName(it.id)
 			end
 		end
-		local b = boardByKey[r.board]
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player,
 			"Leaderboard: %s place on the %s board last week. You hold the title %s this week.%s",
 			cfg.rankNames[r.rank] or ("#" .. r.rank), b and b.name or r.board, r.title,

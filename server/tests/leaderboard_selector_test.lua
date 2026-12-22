@@ -101,6 +101,43 @@ assert(LB.current.scores[default] == other and reads == 2, "preserve the other c
 checkSelector(true)
 reload(false)
 checkSelector(false)
+
+-- A pending race title earned before logout still pays no orbs after the race
+-- closes. The ordinary first-place award must still reach the same inbox.
+do
+	local selectRows = Chaos.select
+	local pending, updates, items = {}, 0, {}
+	Chaos.select = function(sql)
+		assert(sql:find("`rewarded` = 0", 1, true))
+		return pending
+	end
+	db.query = function(sql)
+		assert(sql:find("SET `rewarded` = 1", 1, true))
+		updates = updates + 1
+	end
+	local inbox = {addItem = function(_, id, count)
+		items[#items + 1] = {id = id, count = count}
+	end}
+	function player:getInbox() return inbox end
+	function player:getPosition() return {sendMagicEffect = noop} end
+	player.sendTextMessage = noop
+	ItemType = noop
+	local function deliver(key)
+		pending = {{week = 20261214, board = key, rank = 1, title = "Test title"}}
+		LB.deliverPending(player)
+	end
+	deliver(race)
+	assert(updates == 1 and #items == 0, "disabled race: process the pending title without orbs")
+	assert(not LB.boardEnabled(race), "reward lookup must not expose the race")
+	deliver(default)
+	local expected = Chaos.leaderboardConfig.rewards[1]
+	assert(updates == 2 and #expected > 0 and #items == #expected, "ordinary first-place reward")
+	for i, item in ipairs(expected) do
+		assert(items[i].id == item.id and items[i].count == item.count, "ordinary orb type and count")
+	end
+	Chaos.select = selectRows
+end
+
 reload(true)
 checkSelector(true)
 assert(reads == 2 and LB.current.scores[race][7] == e, "reuse the warm race cache")
