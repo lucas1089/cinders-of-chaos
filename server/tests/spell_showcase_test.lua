@@ -133,7 +133,8 @@ function Position(x,y,z)
 	return {x=x,y=y,z=z, isSightClear=function() return true end,
 		getDistance=function(self,p) return math.max(math.abs(x-p.x),math.abs(y-p.y)) end}
 end
-local center, tiles = nil, {}
+-- An object two floors up disqualifies the entire first candidate.
+local center, tiles = nil, {["22000,22000,8"] = {}}
 local function arrive(self,p)
 	center = p
 	self.getPosition = function() return p end
@@ -181,6 +182,7 @@ players = {caster}
 spectators = {{isMonster=function() return true end, getMaster=function() end, getId=function() return 42 end,
 	remove=function() removed=removed+1 end}, {isMonster=function() return true end, getMaster=function() return hero end, getId=function() return 43 end, remove=function() removed=removed+1 end}}
 registered.onThink(1500)
+eq(center.x,22064,"skip occupied frame before building")
 eq(removed,2,"only own Beastmaster wolves are exempt")
 eq(floor[1].gone and floor[2].gone and not floor[3].gone,true,"clear corpse and drops only")
 prepare.onSay(hero,"!film","423")

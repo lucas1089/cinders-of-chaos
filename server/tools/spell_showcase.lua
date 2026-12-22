@@ -97,18 +97,31 @@ local function marble(at)
 	assert(Game.createItem(407, 1, at) and tile:getGround(), "missing film floor")
 end
 
-local function filmRoom()
-	if origin then return origin end
-	local center = Position(15000, 15000, 10)
-	backstage = Position(center.x + 32, center.y, center.z)
-	assert(not Tile(backstage), "film spawn occupied")
+local function emptyRoom(center)
+	if Tile(Position(center.x + 32, center.y, center.z)) then return false end
 	for x = -16, 16 do
 		for y = -16, 16 do
 			for z = center.z - 2, center.z + 2 do
-				assert(not Tile(Position(center.x + x, center.y + y, z)), "film room occupied")
+				if Tile(Position(center.x + x, center.y + y, z)) then return false end
 			end
 		end
 	end
+	return true
+end
+
+local function filmRoom()
+	if origin then return origin end
+	-- Look between the rift grid and the deep areas, never inside either.
+	local center
+	for x = 22000, 23000, 64 do
+		local candidate = Position(x, 22000, 10)
+		if emptyRoom(candidate) then
+			center = candidate
+			break
+		end
+	end
+	assert(center, "no empty film room")
+	backstage = Position(center.x + 32, center.y, center.z)
 	for x = -16, 16 do
 		for y = -16, 16 do
 			marble(Position(center.x + x, center.y + y, center.z))
