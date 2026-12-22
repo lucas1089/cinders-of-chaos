@@ -124,6 +124,7 @@ def worldwalk_facts(d, errors=0):
              for k, v in findings.items()}
     return {**TWW.movement_summary(d), 'verdict': verdict, 'why': why, 'world': d.get('world'), 'totals': TWW.totals(d), 'rows': TWW.report_rows(d),
             'split': d.get('split') or {}, 'teleports': int(d.get('teleports') or 0), 'deaths': int(d.get('deaths') or 0),
+            'deaths_session': d.get('deaths_session'),
             'again_counts': d.get('again_counts') or {}, 'changed': d.get('changed') or {},
             'finding_spots': {k: ps for k, ps in spots.items() if ps}, 'findings': {k: v.get('n', 0) for k, v in findings.items()},
             'story': d.get('story') or {}, 'stuck': d.get('stuck') or []}
@@ -176,10 +177,11 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
                     'World %s: %d targets planned, ok %d, fail %d, skip %d (%d not reached); %d TEST ONLY teleports, %d deaths.' % (
                         cell(w['world']), t.get('planned', 0), t.get('ok', 0), t.get('fail', 0), t.get('skip', 0), t.get('not reached', 0),
                         w['teleports'], w['deaths']), '']
-            out += ['Coverage: %d/%d targets confirmed. **%d deaths** across all sessions. '
+            ds = w.get('deaths_session')
+            out += ['Coverage: %d/%d targets confirmed. **%d deaths** in the walk%s. '
                     'Movement: %d step refused signals, %d observed blockage locations, %d walking retreats, %d boxed in (stuck).' %
-                    (t['ok'], t['planned'], w['deaths'], w['step_refused'], len(w['blocked_spots']), len(w['retreats']),
-                     len(w.get('boxed') or ())), '']
+                    (t['ok'], t['planned'], w['deaths'], '' if ds is None else ' (%d in all sessions)' % int(ds), w['step_refused'],
+                     len(w['blocked_spots']), len(w['retreats']), len(w.get('boxed') or ())), '']
             if w['blocked_spots']:
                 out += ['Observed positions: ' + ', '.join(w['blocked_spots'][:20]), '']
             if w.get('again_counts'):
@@ -203,12 +205,16 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
                         '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|']
                 for b, v in sorted(w['story'].items()):
                     last = v.get('last') or {}
-                    used = (v.get('potions') or {}).get('used')
+                    flow, sent = v.get('potions') or {}, v.get('potions_sent')
+                    used = flow.get('used')
+                    potions = ('%s%d health, %d mana' % ('at least ' if flow.get('open') else '', used[0], used[1]) if used else '')
+                    if isinstance(sent, (list, tuple)) and len(sent) == 2:
+                        potions += '%s%d / %d sent' % ('; ' if potions else '', sent[0], sent[1])
                     out.append('| %s | %s | %d/%d | %d | %d | %d | %d | %d | %s | %s | %s | %s | %s | %s |' % (
                         cell(b), cell('-'.join(str(a) for a in v.get('acts') or [])), v.get('ok', 0), v.get('planned', 0), v.get('fail', 0),
                         v.get('not_reached', 0), v.get('deaths', 0), v.get('retries', 0), v.get('stuck', 0), cell(v.get('outcome')),
                         cell(v.get('level')), cell(v.get('deaths_session', '')), cell(v.get('room_fails', '')),
-                        cell('%d health, %d mana' % tuple(used) if used else ''), cell('%s %s' % (last.get('key', ''), last.get('reason', '')))))
+                        cell(potions), cell('%s %s' % (last.get('key', ''), last.get('reason', '')))))
                 out.append('')
             out += ['| result | region | kind | target | at | bot | secs | reason |', '|---|---|---|---|---|---|---|---|']
             for r in w['rows']:
@@ -339,13 +345,15 @@ def merge_facts(reports):
                                         'jobs': []})
             a['bots'] += 1
             a['done'] += 1 if v.get('done') else 0
-            v.setdefault('deaths_session', v.get('deaths') or 0)   # an older report: the story's own
-            for k in ('ok', 'planned', 'deaths', 'deaths_session', 'stuck'):
+            ds = v.get('deaths_session')
+            ds = v.get('deaths') if ds is None else ds   # an older report: the story's own; the run.json is read, not changed
+            for k in ('ok', 'planned', 'deaths', 'stuck'):
                 a[k] += int(v.get(k) or 0)
+            a['deaths_session'] += int(ds or 0)
             if label not in a['jobs']:
                 a['jobs'].append(label)
             last = v.get('last') or {}
-            bots.append(dict(v, bot=name, job=label, last_key=last.get('key'), last_reason=last.get('reason')))
+            bots.append(dict(v, deaths_session=ds, bot=name, job=label, last_key=last.get('key'), last_reason=last.get('reason')))
         if not w.get('story'):
             acts.setdefault(label, {'act': label, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'deaths_session': 0, 'stuck': 0,
                                     'jobs': [label], 'missing': (d or {}).get('infrastructure') or 'no report'})

@@ -2172,9 +2172,10 @@ eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
 
 # Observed mixed purchase in 49588847965. Never repeat health,
 # double-buy a late delivery or loop when mana is still missing.
-for bank, followup, delivered, retry in [(2650, [47, 100], 100, True), (2650, [47, 47], 47, True),
-                                         (2650, [100], 100, False),
-                                         (2650, [60], 60, False), (12650, [47, 100, 200, 300], 300, True)]:
+# The bank pays both lines (6 health at 45, 53 mana at 50: 2,920); the fake NPC takes the gold of the mana orders alone.
+for bank, followup, delivered, retry in [(2920, [47, 100], 100, True), (2920, [47, 47], 47, True),
+                                         (2920, [100], 100, False),
+                                         (2920, [60], 60, False), (12920, [47, 100, 200, 300], 300, True)]:
     shopper = Seller(Map(), 'Retry')
     shopper.visits = []
     shopper.bag = dict(slots=15, free=1762380, bank=bank)
@@ -2185,6 +2186,23 @@ for bank, followup, delivered, retry in [(2650, [47, 100], 100, True), (2650, [4
     eq(shopper.visits, [('Veyra', order) for order in orders], 'retry only the missing mana once')
     eq(report['after'], (100, delivered), 'do not infer delivery from an open trade')
     eq(report.get('retry_requested'), (0, 53) if retry else None, 'track retry separately from planned supplies')
+
+# The review of #832: 6 health and 53 mana (2,920) with 2,649 in the bank. Priced each alone, the NPC sold the health stack and refused
+# the mana one; the mana line takes the gold first now (52 of 53) and the health line what is left (1 of 6), one order both can pay.
+shopper = Seller(Map(), 'Tight')
+shopper.visits = []
+shopper.bag = dict(slots=15, free=1762380, bank=2649)
+shopper.inventory = [(98, 80), (94, 47), (95, 99)]
+report = {}
+asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report))
+eq(shopper.visits, [('Veyra', (1, 52))], 'one order the gold pays for both lines, mana first')
+eq((report['after'], report['requested'], report['short']['wanted']), ((95, 99), (1, 52), [6, 53]), 'delivered whole, the short part said')
+shopper = Seller(Map(), 'Heavy')
+shopper.visits = []
+shopper.bag = dict(slots=15, free=270 * 55, bank=100000)   # room for 55 potions of 270
+shopper.inventory = [(98, 80), (94, 47), (96, 100)]
+asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, {}))
+eq(shopper.visits, [('Veyra', (2, 53))], 'the capacity too: mana first, health in the room left')
 
 # run 50965396987 (Act II, Tester Aaa, level 128): 100 great mana potions (12,000) asked with 2,506 in the bank, none sold.
 # Short of the base refill's gold, the bot sells its loot at the Loot Buyer first; the order asks what the gold pays and says the short
@@ -2936,8 +2954,12 @@ eq(run['not_reached'], run['story']['B']['not_reached'], 'the run end keeps the 
 # ---------------------------------------------------------------- run 50965396987: 15 bots on one zone (B1-B6)
 W.CROWD.clear()
 spots = [(1000 + 3 * i, 1000, 7) for i in range(5)]
-eq([W.crowd_pick(spots, (1000, 1000, 7), s, 3) for s in range(4)], [spots[0], spots[1], spots[2], spots[0]],
-   'the bots of one step spread over the nearest spawns, one each')
+eq([W.share_of(spots, s, 3) for s in range(3)], [spots[:1], spots[1:3], spots[3:]], 'three bots: three runs of the spawns that follow on')
+eq(W.share_of(spots[:2], 4, 5), [spots[1]], 'more bots than spawns: the spawn the slot falls on')
+eq([W.crowd_pick(spots, (1000, 1000, 7), s, 3) for s in range(4)], [spots[0], spots[1], spots[3], spots[0]],
+   'the bots of one step each walk the nearest spawn of their own share')
+eq(W.crowd_pick(spots, (1012, 1000, 7), 0, 3), spots[0], 'its own share, not the spawn beside it of another bot')
+eq(W.crowd_pick(spots[1:], (1012, 1000, 7), 0, 3, full=spots), spots[4], 'its share walked this round: the nearest of the others')
 eq(W.crowd_pick(spots, (1000, 1000, 7), 0, 1, empty={spots[0]: 50.0}, now=100.0), spots[1], 'a spawn found empty is left out')
 eq(W.crowd_pick(spots, (1000, 1000, 7), 0, 1, empty={spots[0]: 50.0}, now=50.0 + W.EMPTY_REST), spots[0], '... for EMPTY_REST')
 eq(W.crowd_pick(spots[:2], (1000, 1000, 7), 0, 1, empty={spots[0]: 60.0, spots[1]: 40.0}, now=100.0), spots[1],
@@ -3014,10 +3036,104 @@ try:
         W.crowd_join(kill_step['key'], n)
     third = Hunter(Map(), 'Tester C', every=1.0, need=3)
     asyncio.run(W.story_credit(third, third, W.new_state([], {}), kill_step))
-    eq(third.walked[0], spots[2], 'the third bot on the step starts at the third nearest spawn')
+    eq(third.walked[0], spots[3], 'the third bot on the step starts in the third share')
     eq(sorted(W.CROWD[kill_step['key']]), ['Tester A', 'Tester B'], 'and leaves the step when done')
 finally:
     W.continuous_leg = original_leg
+    W.CROWD.clear()
+
+
+class ZoneHunter(Hunter):
+    """a Hunter in a shared zone (review of #832): a spawn gives a kill to the first bot standing on it once its monster is back
+    (RESPAWN s of that bot's clock), else the bot is refused for no target; sleep yields so the bots of asyncio.gather interleave"""
+    RESPAWN = 60.0
+
+    def __init__(self, m, name, zone, need):
+        super().__init__(m, name, every=1e9, need=need)
+        self.zone, self.tally, self.last_progress, self.hit_at = zone, {}, 0.0, 0.0
+
+    async def sleep(self, s):
+        self.clock += s
+        await asyncio.sleep(0)
+        if self.pos in self.zone:
+            if self.zone[self.pos] <= self.clock:
+                self.zone[self.pos] = self.clock + self.RESPAWN
+                self.kills += 1
+                self.last_progress = self.clock
+            else:
+                self.tally['refused:no target'] = self.tally.get('refused:no target', 0) + 1
+
+
+async def zone_leg(io, ex, state, t, near):
+    io.walked.append((t['x'], t['y'], t['z']))
+    io.pos = (t['x'], t['y'], t['z'])
+    io.clock += 5.0
+    await asyncio.sleep(0)
+    return 'foot'
+
+
+async def zone_run(bots, step):
+    async def one(b):
+        W.crowd_join(step['key'], b.name)   # as testers.py: every bot of the step is on it before the first pick
+        await asyncio.sleep(0)
+        return await W.story_credit(b, b, W.new_state([], {}), step)
+    return await asyncio.gather(*(one(b) for b in bots))
+
+
+try:
+    W.continuous_leg = zone_leg
+    W.CROWD.clear()
+    zone = {p: 0.0 for p in spots}
+    crowd = [ZoneHunter(Map(), 'Tester %s' % c, zone, need=12) for c in 'ABCD']
+    got = asyncio.run(zone_run(crowd, kill_step))
+    eq(got, ['foot'] * 4, 'four bots on one kill step in one zone: each gets its credit')
+    eq(len({b.walked[0] for b in crowd[:3]}), 3, 'the first three walk to three different spawns')
+    ok(all(b.clock < W.CREDIT_CAP for b in crowd), 'within CREDIT_CAP (%s s)' % [round(b.clock) for b in crowd])
+    ok(all(len(set(b.walked)) >= 2 for b in crowd), 'each one moved on from a spawn another took')
+    eq(W.CROWD.get(kill_step['key']) or set(), set(), 'and all left the step')
+    # twice the bots of the spawns: the credit still comes, more slowly
+    zone = {p: 0.0 for p in spots}
+    many = [ZoneHunter(Map(), 'Tester %02d' % i, zone, need=8) for i in range(10)]
+    eq(asyncio.run(zone_run(many, kill_step)), ['foot'] * 10, 'ten bots on five spawns: every one gets its credit')
+finally:
+    W.continuous_leg = original_leg
+    W.CROWD.clear()
+
+# a kill step that runs long reads the bag between spawns and walks to the act's apothecary (review of #832)
+original = (W.continuous_leg, W.camp_supplies, W.potion_stock)
+try:
+    W.continuous_leg = hunt_leg
+    reads = [(5, 10), (100, 300)]
+
+    async def fake_stock(io, record, stage):
+        return reads[0] if len(reads) == 1 else reads.pop(0)
+
+    async def fake_camp(io, ex, state, shop, record):
+        io.clock += 400.0
+        record['at_shop'], record['after'] = [5, 10], [100, 300]
+        return 'foot'
+    W.potion_stock, W.camp_supplies = fake_stock, fake_camp
+    shopper = Hunter(Map(), 'Restocker', every=30.0, need=20)
+    rec = {}
+    eq(asyncio.run(W.story_credit(shopper, shopper, W.new_state([], {}), dict(kill_step, restock={'n': 'Veyra'}), rec)), 'foot',
+       'low on potions in the hunt: a trip to town, then the credit')
+    eq((len(rec['restocks']), rec['restocks'][0]['held'], rec['held']), (1, [5, 10], [100, 300]), 'one trip, its reads recorded')
+    flow = W.potion_flow([{'result': 'ok', 'supplies': {'credit': rec, 'arrival': [90, 280]}}])
+    eq((flow['bought'], flow['used']), ([95, 290], [10, 20]), 'the trip\'s potions in the net use')
+
+    async def lost_camp(io, ex, state, shop, record):
+        return 'died in combat'
+    reads[:] = [(5, 10)]
+    W.camp_supplies = lost_camp
+    lost = Hunter(Map(), 'Lost', every=30.0, need=20)
+    eq(asyncio.run(W.story_credit(lost, lost, W.new_state([], {}), dict(kill_step, restock={'n': 'Veyra'}))),
+       'credit restock died in combat', 'a trip that fails ends the step with why')
+    reads[:] = [(5, 10)]
+    boss = Hunter(Map(), 'Boss', every=30.0, need=1)
+    ok(asyncio.run(W.credit_supplies(boss, boss, W.new_state([], {}), dict(kill_step, kind='boss', restock={'n': 'V'}), {}, False))[0]
+       == 'foot', 'a boss step: no trip')
+finally:
+    W.continuous_leg, W.camp_supplies, W.potion_stock = original
     W.CROWD.clear()
 
 eq(W.crowd_budget(1800.0, 1), 1800.0, 'alone: the plain budget')
@@ -3034,9 +3150,10 @@ eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), gate_t, rec)), 'foot', '1
 eq((rec['crowd'], rec['to']), (15, 12), 'the crowd is recorded')
 W.CROWD.clear()
 g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
-g.level, g.every = 6, 500.0   # 6 levels at 500 s: slower than GRIND_PER_LEVEL, so the levels gained give no more time
+g.level, g.every = 6, 500.0   # 6 levels at 500 s: 3000 s, past the 1800 s budget; each level gained gives GRIND_PACE x 500 s more
 rec = {}
-eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), gate_t, rec)), 'grind level 8 of 12', 'alone, a level every 500 s: the budget ends it')
+eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), gate_t, rec)), 'foot', 'a level every 500 s: the gate goes on at that pace')
+ok(rec['budget'] >= 3000, 'the budget followed the pace (%d s)' % rec['budget'])
 g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
 g.level = 6
 
@@ -3088,18 +3205,33 @@ eq([r['reason'] for r in fst2['rows'][1:]], ['not reached: an earlier target fai
 fst3 = W.new_state([], {})
 W.not_reached(fst3, [reg2])
 eq(fst3['rows'][0]['reason'], 'not reached: the run ended first', 'no failure: the run ended first')
+fst4 = W.new_state([], {})
+reg4 = {'id': 'act-iii', 'targets': [dict(t, region='act-iii') for t in short['targets'][:3]]}
+W.row(fst4, reg4['targets'][0], 'fail', 'not reached on foot')
+W.not_reached(fst4, [reg4])
+eq([r['reason'] for r in fst4['rows'][1:]], ['not reached: the run ended first'] * 2,
+   'a world region: its targets are free of each other, a failure does not stop the rest')
 
 flow = W.potion_flow([{'supplies': {'before': [90, 80], 'at_shop': [88, 70], 'after': [100, 300], 'arrival': [95, 250]}},
                       {'supplies': {'level_gate': {'restocks': [{'at_shop': [40, 50], 'after': [100, 200]}]}, 'arrival': [60, 20]}}])
-eq(flow, {'first': [90, 80], 'bought': [72, 380], 'last': [60, 20], 'used': [102, 440]}, 'net potions from the bag reads')
+eq(flow, {'first': [90, 80], 'bought': [72, 380], 'last': [60, 20], 'used': [102, 440], 'open': False}, 'net potions from the bag reads')
+flow = W.potion_flow([{'result': 'ok', 'supplies': {'departure': [100, 300],
+                                                    'credit': {'restocks': [{'held': [20, 40], 'at_shop': [20, 40], 'after': [100, 300]}],
+                                                               'held': [70, 150]}, 'arrival': [60, 120]}},
+                      {'result': 'fail', 'supplies': {'departure': [60, 120], 'credit': {'held': [30, 50]}}},
+                      {'result': 'skip', 'supplies': {}}])
+eq(flow, {'first': [100, 300], 'bought': [80, 260], 'last': [30, 50], 'used': [150, 510], 'open': True},
+   'the kill step\'s trips and field reads count; a death with no arrival: the last field read, open')
 eq(W.potion_flow([{}]), None, 'no read: None')
 sub = W.new_state([], {})
 sub['walk_deaths'] = 4
+sub['credit_waits'] = {'a1s2': 1500}
 run2 = W.new_state([], {})
 got = W.story_fold(run2, {'state': sub, 'region': {'id': 'story', 'targets': []}, 'outcome': 'failed'}, 'X', 1, 10,
                    {'deaths_session': 6, 'room_fails': 2, 'potions_sent': [1, 2]})
 eq((got['deaths'], got['deaths_session'], got['room_fails'], run2['deaths_session']), (4, 6, 2, 6),
    'the deaths of the walk (its gates too) and of the session, the room refusals')
+eq(got['credit_waits'], {'a1s2': 1500}, 'the wait each kill step reached goes to the report')
 
 if FAILS:
     print('\n'.join(FAILS))

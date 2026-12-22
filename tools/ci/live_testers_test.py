@@ -286,10 +286,10 @@ class Report(unittest.TestCase):
 
     def test_story_matrix_merge(self):
         # Item 16: per-bot story numbers in the job report, then the matrix's aggregate: errors once across jobs, completion by act and bot
-        def job(name, act, story, log=None):
+        def job(name, act, story, log=None, **more):
             state = os.path.join(self.tmp, 's-' + name)
             os.makedirs(state)
-            ww = {'world': 'w', 'planned': 4, 'not_reached': 0, 'teleports': 0, 'deaths': 1, 'split': {}, 'rows': [], 'story': story}
+            ww = {'world': 'w', 'planned': 4, 'not_reached': 0, 'teleports': 0, 'deaths': 1, 'split': {}, 'rows': [], 'story': story, **more}
             with open(os.path.join(state, 'run.json'), 'w') as f:
                 json.dump({'logins': 2, 'worldwalk': ww}, f)
             out = os.path.join(self.tmp, name)
@@ -300,10 +300,12 @@ class Report(unittest.TestCase):
             f.write(CONSOLE)
         done = {'acts': [2, 2], 'planned': 2, 'ok': 2, 'fail': 0, 'deaths': 0, 'retries': 1, 'stuck': 0, 'outcome': 'done', 'level': 90,
                 'done': True, 'last': {'key': 'act:b:boss', 'result': 'ok', 'reason': ''}}
-        stuck = dict(done, ok=1, fail=1, stuck=1, deaths=1, deaths_session=3, room_fails=7, potions={'used': [12, 40]}, outcome='stuck', done=False,
+        stuck = dict(done, ok=1, fail=1, stuck=1, deaths=1, deaths_session=3, room_fails=7, potions={'used': [12, 40], 'open': True},
+                     potions_sent=[15, 44], outcome='stuck', done=False,
                      last={'key': 'act:b:kill:z', 'result': 'fail', 'reason': 'stuck: no progress in 15 min at 1,2,7'})
         a2 = job('act-2', 2, {'Tester Aka': done, 'Tester Bel': stuck}, log)
-        a3 = job('act-3', 3, {'Tester Cor': dict(done, acts=[3, 3])}, log)
+        a3 = job('act-3', 3, {'Tester Cor': dict(done, acts=[3, 3], deaths_session=None)}, log, deaths_session=4)
+        self.assertIn('**1 deaths** in the walk (4 in all sessions).', read(os.path.join(a3, 'live-testers-report.md')))
         md = read(os.path.join(a2, 'live-testers-report.md'))
         self.assertIn('Story walkers: 1 of 2 through every target.', md)
         self.assertIn('| Tester Bel | 2-2 | 1/2 | 1 |', md)
@@ -313,7 +315,7 @@ class Report(unittest.TestCase):
         self.assertEqual(LR.main(['merge', '--out', out, a2, a3, missing]), 0)
         m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
         self.assertEqual(m['totals'], {'bots': 3, 'done': 2, 'deaths': 1, 'deaths_session': 3, 'stuck': 1, 'jobs': 3})
-        self.assertIn('| 3 | 7 | 12 health, 40 mana |', md)   # run 50965396987: the session's deaths, the bag refusals, the net potions
+        self.assertIn('| 3 | 7 | at least 12 health, 40 mana; 15 / 44 sent |', md)   # run 50965396987: the session's deaths, the bag refusals, the net potions
         by = {a['act']: a for a in m['acts']}
         self.assertEqual((by[2]['bots'], by[2]['done'], by[2]['rate'], by[3]['rate']), (2, 1, 0.5, 1.0))
         self.assertEqual(by['act-4']['missing'], 'no report')
@@ -324,6 +326,7 @@ class Report(unittest.TestCase):
         text = read(os.path.join(out, 'campaign-matrix-report.md'))
         self.assertIn('| Act II | 2 | 1 | 50 % |', text)
         self.assertIn('1 deaths in the story (3 in the whole session)', text)
+        self.assertIn('**1 deaths** in the walk.', md)   # the job's run.json has no deaths_session: no session count invented
         self.assertIn('stuck: no progress in 15 min', text)
         self.assertIn('in all jobs', read(os.path.join(out, 'server-errors.txt')))
         self.assertEqual(LR.main(['merge', '--out', out]), 2)
