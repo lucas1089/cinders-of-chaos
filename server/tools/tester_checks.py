@@ -9851,6 +9851,8 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
         if slot == 'aura':
             notes.append('%s ally=%s class=%s distance=%s bot bar=%s ally bar=%s' % (
                 sid, r.get('partner'), r.get('partner_class'), r.get('distance'), r.get('own_keys'), r.get('ally_keys')))
+            if r.get('before') or r.get('after'):
+                notes.append('%s ally timers before=%s after missing row=%s' % (sid, r.get('before'), r.get('after')))
             for side, field in (('bar', 'own_keys'), ('ally', 'ally_keys')):
                 covered = [i for key, i in r.get('rivals', {}).items() if key in (r.get(field) or [])]
                 if covered and r.get(side) is False:
@@ -9914,10 +9916,15 @@ async def new_spell_partner(io, name, level, aura_ids, kinds):
                     continue
                 wanted = {kinds[str(i)] for i in aura_ids}
                 conflict = [i for i in state['active'] if kinds.get(str(i)) in wanted]
+                peer = io.io_of(other) if hasattr(io, 'io_of') else None
+                if getattr(getattr(peer, 'bot', None), 'probing_spells', False):
+                    # partners() may return bots still casting their own spells.
+                    conflict.extend(s['id'] for s in peer.class_spells() or []
+                                    if kinds.get(str(s.get('id'))) in wanted)
                 if not conflict:
                     chosen = other
                     return other, ''
-                reason = '%s already has competing aura %s' % (other, conflict)
+                reason = '%s has active or pending competing aura %s' % (other, conflict)
         finally:
             if hasattr(io, 'release_partner'):
                 for other in pool:
@@ -10239,6 +10246,9 @@ async def probe_new_spells(io, name, cls, level):
                     await io.helper('spellup mana', 'spellup', ANSWER)
                     if slot != 'heal':   # up to 61 s at the hunt: health to the top again (live run 50880851331: deaths standing still)
                         await io.helper('spellup health', 'spellup', ANSWER)
+                if proofs and slot == 'aura' and ally:
+                    timers = await io.helper('spellup auras ' + ally, 'spellup', ANSWER) or {}
+                    row['before'] = timers.get('active')
                 if proofs and s['id'] == 257:
                     # Recheck after the hop wait and every recovery, just before saying the words.
                     for attempt in range(2):
@@ -10246,7 +10256,8 @@ async def probe_new_spells(io, name, cls, level):
                         if line.get('aligned') is True:
                             break
                         if attempt or await new_spell_target(io, 257):
-                            refusal = 'setup: Rat off axis before 257'
+                            if not again:
+                                refusal = 'setup: Rat off axis before 257'
                             break
                     if line.get('aligned') is not True:
                         break
@@ -10339,6 +10350,9 @@ async def probe_new_spells(io, name, cls, level):
                                 row['ally'] = ('ns_%s' % skey) in keys
                                 if row['ally']:
                                     break
+                if slot == 'aura' and ally and (not row['bar'] or row['ally'] is False):
+                    timers = await io.helper('spellup auras ' + ally, 'spellup', ANSWER) or {}
+                    row['after'] = timers.get('active')
             rows.append(row)
         if proofs:
             lg = await io.helper('spellup log', 'spellup', ANSWER) or {}

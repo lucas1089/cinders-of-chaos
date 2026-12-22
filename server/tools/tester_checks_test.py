@@ -8915,6 +8915,27 @@ class NewSpellProofs(unittest.TestCase):
             self.assertEqual(result.status, TX.FAIL if second else TX.SKIP, result.detail)
             self.assertIn('hit nothing' if second else 'off axis', result.detail)
 
+    def test_f2_silent_dash_is_not_excused_by_a_later_lost_target(self):
+        io = ProofIO([spell('dash', 'attack', 1, id=257)], ('cast',))
+        answers = iter([True, False, False])
+        io.answers['spellup line'] = lambda _: {'aligned': next(answers)}
+        result = self.go(io)
+        self.assertEqual(result.status, TX.FAIL, result.detail)
+        self.assertIn('server ran no cast', result.detail)
+
+    def test_f2_partner_still_probing_a_competing_aura(self):
+        class Busy(ProofIO):
+            def io_of(self, name):
+                return self
+
+            class bot:
+                probing_spells = True
+
+        io = Busy([spell('cloak', 'support', 1, id=342)])
+        partner, reason = run(TX.new_spell_partner(io, 'Tester New', 100, [396], {}))
+        self.assertIsNone(partner)
+        self.assertIn('competing aura [342]', reason)
+
     def test_f2_aura_timers_and_missing_bars(self):
         class Pool(ProofIO):
             async def partners(self, n, low):
@@ -8937,6 +8958,7 @@ class NewSpellProofs(unittest.TestCase):
             self.assertEqual(io.parties[0], ('Tester Ccc',))
             self.assertIn('Tester Bbb', released)
             self.assertIn('ally=Tester Ccc', result.detail)
+            self.assertEqual(io.helped.count('spellup auras Tester Ccc'), 3 if invisible else 2)
             self.assertIn('distance=2 bot bar=', result.detail)
             self.assertIn('ally bar=', result.detail)
             self.assertEqual(result.status, TX.FAIL if invisible else TX.PASS, result.detail)
