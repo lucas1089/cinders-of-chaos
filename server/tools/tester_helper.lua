@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 82
+HELPER_VERSION = 83
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -6102,6 +6102,7 @@ local SU = T.spellup
 SU.lastRow, SU.fires = SU.lastRow or {}, SU.fires or {} -- the combo row that just fired, per bot; the fires of a bot {row id, target id, ms}
 SU.casts = SU.casts or {} -- bot id -> {spell id -> casts the server ran} (phase 8c)
 SU.mobs = SU.mobs or {} -- bot id -> the ids of the Rats of its last `mob` (phase 8c)
+SU.samples = SU.samples or {} -- TEST ONLY, latest precast per bot and spell since log clear
 SU.heals = SU.heals or {} -- bot id -> {spell id -> {heals, health given}} (F2)
 local function nowMs()
 	return os.mtime and os.mtime() or os.time() * 1000
@@ -6435,6 +6436,24 @@ local function suWrap()
 	-- phase 8c: the casts the server really ran (the cast event of engine patch 0008: after the mana was paid), per bot and spell id; the bot only knows it said the words
 	local SE = rawget(_G, "ChaosSpellEvents")
 	if SE and SE.set then
+		-- The dash can move the caster before "cast". Snapshot here, then mark
+		-- acceptance separately. Grave Hand may hit after the cast callback.
+		SE.set("precast", "zz_tester_helper_su", function(player, _, id)
+			if not id or not player or not eligible(player) then return end
+			local pid, sample = player:getId()
+			if id == 257 or id == 364 then
+				local p, target = player:getPosition(), player:getTarget()
+				local q = target and target:getPosition()
+				sample = {bot = {p.x, p.y, p.z}, dir = player:getDirection(), target = target and target:getId() or 0,
+					pos = q and {q.x, q.y, q.z}, damage = 0}
+			elseif id >= 264 and id <= 444 and (id - 264) % 9 == 0 then -- last slot of each new block
+				sample = {hp = player:getHealth(), max = player:getMaxHealth(), restored = 0}
+			end
+			if sample then
+				SU.samples[pid] = SU.samples[pid] or {}
+				SU.samples[pid][tostring(id)] = sample
+			end
+		end)
 		SE.set("cast", "zz_tester_helper_su", function(player, _, id)
 			if player and id and eligible(player) then
 				local byP = SU.casts[player:getId()]
@@ -6443,6 +6462,8 @@ local function suWrap()
 					SU.casts[player:getId()] = byP
 				end
 				byP[id] = (byP[id] or 0) + 1
+				local sample = (SU.samples[player:getId()] or {})[tostring(id)]
+				if sample then sample.accepted = true end
 			end
 		end)
 	end
@@ -6451,6 +6472,10 @@ local function suWrap()
 		local orig = CL.spellHook
 		CL.spellHook = function(owner, summon, creature, amount, spellId, ...)
 			if spellId and eligible(owner) then
+				local sample = (SU.samples[owner:getId()] or {})[tostring(spellId)]
+				if sample and sample.target == creature:getId() and not summon and amount > 0 then
+					sample.damage = sample.damage + amount
+				end
 				local c = suCell(owner:getId(), spellId, suPvp(owner, creature)).hit
 				c[1], c[2], c[3] = c[1] + 1, c[2] + (tonumber(amount) or 0), math.max(c[3], tonumber(amount) or 0)
 			end
@@ -6461,6 +6486,10 @@ local function suWrap()
 		local origHeal = CL.healSpellHook
 		CL.healSpellHook = function(healer, ally, eff, spellId, ...)
 			if spellId and eligible(healer) then
+				local sample = (SU.samples[healer:getId()] or {})[tostring(spellId)]
+				if sample and sample.restored and ally:getId() == healer:getId() and eff > 0 then
+					sample.restored = sample.restored + eff
+				end
 				local byP = SU.heals[healer:getId()]
 				if not byP then
 					byP = {}
@@ -6806,9 +6835,10 @@ function commands.spellup(player, arg)
 		end
 		table.sort(heals, function(a, b) return a[1] < b[1] end)
 		if w.clear then
+			SU.samples[pid] = nil
 			SU.log[pid], SU.fires[pid], SU.casts[pid], SU.heals[pid] = {}, {}, {}, {}
 		end
-		tell(player, "spellup", {log = rows, fires = fires, casts = casts, heals = heals, cleared = w.clear or nil})
+		tell(player, "spellup", {log = rows, fires = fires, casts = casts, heals = heals, samples = SU.samples[pid], cleared = w.clear or nil})
 	elseif w.what == "rank" then
 		local m = R.catalog and R.catalog[w.spell]
 		if not st or not m then
@@ -6826,9 +6856,10 @@ function commands.spellup(player, arg)
 	elseif w.what == "hurt" then
 		-- phase 8d, TEST ONLY: health down to PERCENT of the maximum (a heal, a leech or a reflect then has something to heal)
 		local want = math.max(1, math.floor(player:getMaxHealth() * w.pct / 100))
-		local drop = player:getHealth() - want
-		if drop > 0 then
-			player:addHealth("physical", -drop)
+		-- Physical damage can drain mana or energy instead. Set only the
+		-- fixture HP, without changing either shield or healing a lower bot.
+		if player:getHealth() > want then
+			player:setHealth(want)
 		end
 		tell(player, "spellup", {hurt = player:getHealth(), max = player:getMaxHealth()})
 	elseif w.what == "pack" then
@@ -7191,6 +7222,7 @@ function commands.spellup(player, arg)
 		for i = 0, 9 do
 			player:setStorageValue(k.awakenedSlots + i, 0)
 		end
+		SU.samples[pid] = nil
 		SU.log[pid], SU.fires[pid], T.sig[pid], T.fstat[pid], SU.casts[pid], SU.heals[pid] = {}, {}, {}, {}, {}, {}
 		tell(player, "spellup", {cleared = true})
 	end

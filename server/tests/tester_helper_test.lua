@@ -4733,6 +4733,8 @@ do
 		entry = function(sid) if sid == 201 then return {parts = {{kind = "PULSE"}, {kind = "MARK"}}} end end,
 		onCast = function(p, b, info) if info.pvp then return end ChaosSpellAwakening.run(p, {}, {op = "pulse"}, {}, 1, b.spellId) ChaosSpellForms.ops.dealHit(p, nil, 1, 120) end,
 		run = function(p, spec, a) awCast = (awCast or 0) + 1 if runHook then runHook(p, a) end end}
+	local hooks, savedEvents = {}, ChaosSpellEvents
+	ChaosSpellEvents = {set = function(kind, key, callback) hooks[kind] = callback end}
 	local spellHits = 0
 	ChaosCombatLog = {spellHook = function() spellHits = spellHits + 1 end}
 	local formOps = {dealHit = function() end, dealHeal = function() end, addShield = function() end}
@@ -4941,11 +4943,40 @@ do
 	say2("spellup rank 201 12 #983")
 	eq(ranked.sp[201], 24, "spellup rank without a percent: at the start of the rank")
 	sup.health = 500
-	sup.addHealth = function(self, kind, n) self.health = self.health + n end
+	sup.addHealth = function() end -- physical damage fully absorbed
+	sup.setHealth = function(self, n) self.health = n end
 	say2("spellup hurt 40 #984")
 	check(sup.health == 200 and last(sup):find('"hurt":200', 1, true), "spellup hurt: the health goes down to 40% of 500: " .. last(sup))
 	say2("spellup hurt 90 #985")
 	check(sup.health == 200 and last(sup):find('"hurt":200', 1, true), "spellup hurt: a bot already below the percent is left as it is")
+	do
+		hooks.precast(sup, "", 318)
+		ChaosCombatLog.healSpellHook(sup, mon, 120, 318)
+		ChaosCombatLog.healSpellHook(sup, sup, 70, 318)
+		hooks.cast(sup, "", 318)
+		sup.target, sup.getDirection = mon, function() return 1 end
+		mon.pos.x = 101
+		for _, sid in ipairs({257, 364}) do
+			hooks.precast(sup, "", sid)
+			sup.pos.x = 103
+			if sid == 364 then hooks.cast(sup, "", sid) end
+			ChaosCombatLog.spellHook(sup, nil, stranger, 900, sid)
+			ChaosCombatLog.spellHook(sup, nil, mon, 42, sid)
+			if sid == 257 then hooks.cast(sup, "", sid) end
+			sup.pos.x = 100
+		end
+		say2("spellup log #986")
+		local log = last(sup)
+		check(log:find('"318":{"accepted":true,"hp":200,"max":500,"restored":70}', 1, true), "only effective self heals: " .. log)
+		for _, sid in ipairs({257, 364}) do
+			check(log:find('"' .. sid .. '":{"accepted":true,"bot":[100,100,7],"damage":42,"dir":1,"pos":[101,100,7],"target":268436101}', 1, true),
+				"precast geometry and damage on the same target: " .. log)
+		end
+		say2("spellup log clear #987")
+		say2("spellup log #988")
+		check(not last(sup):find('"samples"', 1, true), "log clear resets the precast samples")
+		ChaosSpellEvents = savedEvents
+	end
 	check(H.parseSpellup("health").what == "health" and H.parseSpellup("health 5") == nil, "spellup: health (F2)")
 	local healBefore = Chaos.heal
 	Chaos.heal = function(c, n) c.health = c.health + n return n end

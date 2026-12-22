@@ -226,6 +226,15 @@ class Report(unittest.TestCase):
         self.assertLess(md.index('| FAIL | rift |'), md.index('| PASS | pets |'))
         self.assertIn('none (the shipped switches)', md)
 
+    def test_check_summary_names_bots_once_per_status(self):
+        facts = LR.checks_facts([{'bot': name, 'status': status} for name, status in
+                                 [('Aad', 'fail'), ('Aad', 'FAIL'), ('Aap', 'skip'), ('Aaq', 'pass')]])
+        md = LR.markdown('checks', {'checks': facts}, [], [])
+        summary = md.split('| status |')[0]
+        self.assertIn('**FAIL bots (1)** Aad', summary)
+        self.assertIn('**SKIP bots (1)** Aap', summary)
+        self.assertNotIn('Aaq', summary)
+
     def test_a_long_fail_reason_is_whole(self):
         # run 50925580758: the new spells FAIL lines were cut at 300 characters and hid the later spells of a class
         tail = '; '.join('%d (A1) hit nothing with its id' % i for i in range(300, 340))

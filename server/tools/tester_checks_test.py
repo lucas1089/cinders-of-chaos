@@ -8507,7 +8507,8 @@ class ProofIO(SpellIO):
         self.ran, self.bar, self.ally_bar, self.d, self.hp = [], set(), set(), None, 100
         self.tapping, self.helped = False, []
         self.parties = []
-        self.answers = {'spellup state': {'on': True}, 'spellup log': lambda io: io.log(), 'spellup hurt 75': lambda io: io.hurt(),
+        self.answers = {'spellup state': {'on': True}, 'spellup log clear': {'cleared': True},
+                        'spellup log': lambda io: io.log(), 'spellup hurt 75': lambda io: io.hurt(),
                         'mount state': {'pz': False}, 'spellup lane rat': {'ready': True, 'mob': 1}}
 
     async def helper(self, command, kind, wait=4.0):
@@ -8524,7 +8525,9 @@ class ProofIO(SpellIO):
 
     def log(self):
         rows = [[sid, 0, 0, 0, 0, 0, 0, 0, 0 if 'hit' in self.broken else 3] for sid in self.ran]
-        return {'casts': [[sid, 1] for sid in self.ran if 'cast' not in self.broken], 'log': rows}
+        heals = [[sid, 1, 50] for sid in self.ran if TX.new_spells_slots()[sid][0] == 'heal' and 'heal' not in self.broken]
+        samples = {str(sid): dict(hp=750, max=1000, accepted=True, restored=50) for sid in self.ran}
+        return {'casts': [[sid, 1] for sid in self.ran if 'cast' not in self.broken], 'log': rows, 'heals': heals, 'samples': samples}
 
     async def said_and_heard(self, text, wait=1.5, kind=1):
         self.cast.append(text)
@@ -8740,10 +8743,61 @@ class NewSpellProofs(unittest.TestCase):
         self.assertIn('spellup chi', io.helped)
         self.assertEqual(io.cast, ['kah shur dhun', 'kah shur dhun'])
 
+    def test_f2_no_stale_log(self):
+        io = ProofIO(WARRIOR_NEW)
+        io.answers['spellup log clear'] = {}
+        self.assertEqual(self.go(io).status, TX.SKIP)
+        self.assertFalse(io.cast)
+
+    def test_f2_wound_required_before_saying_words(self):
+        for sid in (291, 300, 309, 318, 327, 336, 372, 381, 390):
+            for reply in ({'hurt': 1000, 'max': 1000}, {}):
+                io = ProofIO([spell('heal', 'healing', 1, id=sid)])
+                io.answers['spellup hurt 75'] = reply
+                result = self.go(io)
+                self.assertEqual(result.status, TX.SKIP, result.detail)
+                self.assertIn('%s=setup: wound not proven' % sid, result.detail)
+                self.assertFalse(io.cast)
+
+    def test_f2_effective_self_heal_requires_wound_at_precast(self):
+        for data, status in [({}, TX.SKIP), (dict(hp=1000, max=1000, restored=50, accepted=True), TX.FAIL),
+                             (dict(hp=750, max=1000, restored=0, accepted=True), TX.FAIL)]:
+            io = ProofIO([WARRIOR_NEW[4]])
+            io.answers['spellup log'] = lambda io: dict(io.log(), samples={'264': data})
+            result = self.go(io)
+            self.assertEqual(result.status, status, result.detail)
+
+    def test_f2_target_at_precast_and_matching_damage(self):
+        for sid in (257, 364):
+            for broken, damage, status in [(('hit',), 0, TX.FAIL), ((), 0, TX.FAIL), ((), 42, TX.PASS)]:
+                io = ProofIO([spell('attack', 'attack', 1, id=sid)], broken)
+                sample = dict(bot=[20, 30, 7], dir=1, target=123, pos=[21, 30, 7], accepted=True, damage=damage)
+                io.answers['spellup log'] = lambda io: dict(io.log(), samples={str(sid): sample})
+                result = self.go(io)
+                self.assertEqual(result.status, status, result.detail)
+                self.assertIn('bot=[20, 30, 7] dir=1 target=123 pos=[21, 30, 7] distance=1', result.detail)
+                self.assertIn('target damage=%s' % damage, result.detail)
+                self.assertEqual(io.ran, [sid])
+
+    def test_f2_unread_bar_and_party_survive_a_failure(self):
+        class Missing(ProofIO):
+            async def request(self, opname, *args):
+                if opname != 'buffs':
+                    return await super().request(opname, *args)
+
+            def io_of(self, name):
+                return None
+
+        io = Missing([spell('buff', 'support', 1, id=325), spell('aura', 'support', 1, id=387), WARRIOR_NEW[4]], ('heal',))
+        result = self.go(io)
+        self.assertEqual(result.status, TX.FAIL, result.detail)
+        for detail in ('264 healed nothing', '325: bar not read', '387: ally not read'):
+            self.assertIn(detail, result.detail)
+
     def test_f4_the_server_heal_total(self):
         class Healed(ProofIO):
             def log(self):
-                return dict(super().log(), heals=[[264, 1, 183]])
+                return dict(super().log(), heals=[[264, 1, 183]], samples={'264': dict(hp=750, max=1000, accepted=True, restored=183)})
         r = self.go(Healed(WARRIOR_NEW, broken=('heal',)))
         self.assertEqual(r.status, TX.PASS, r.detail)
         self.assertIn('264 healed 183 health on the server (18% of maximum 1000)', r.detail)
@@ -9081,9 +9135,11 @@ class NewSpellProofs(unittest.TestCase):
 
     def test_heal_under_damage(self):
         # live run 50925580758: 264 / 354 / 426 / 435 read 74% -> 63%: the heal landed, the monsters hit harder over the window
-        self.assertEqual(TX.new_spells_proofs([{'s': {'id': 264}, 'slot': 'heal', 'refusal': None, 'heal': (74, 63, 9)}], {264: 1}, {}, {})[3]['heal'], 1)
-        bad = TX.new_spells_proofs([{'s': {'id': 264}, 'slot': 'heal', 'refusal': None, 'heal': (74, 63, 2)}], {264: 1}, {}, {})[0]
-        self.assertIn('264 healed nothing (74% -> 63%, biggest rise 2)', bad, 'a regen tick is no heal')
+        row = {'s': {'id': 264}, 'slot': 'heal', 'heal': (74, 95, 21),
+               'sample': dict(hp=740, max=1000, accepted=True, restored=210)}
+        _, _, unread, done = TX.new_spells_proofs([row], {264: 1}, {}, {})
+        self.assertEqual(done['heal'], 0)
+        self.assertIn('264: effective server heal not read', unread)
 
         class Hit(ProofIO):
             async def said_and_heard(self, text, wait=1.5, kind=1):
