@@ -1858,7 +1858,9 @@ jobs:
 
       - name: Cinders Forge (core modules, 318 monster XML round-trip, local API)
         if: env.CI_ALL == 'true'
-        run: python3 -I tools/forge/forge_test.py
+        run: |
+          python3 -I tools/forge/forge_test.py
+          python3 -I tools/forge/editor_test.py
 
       - name: No one-argument addHealth in the server Lua (heals through Chaos.heal, O682)
         if: env.CI_ALL == 'true'

@@ -32,6 +32,11 @@ STATIC_FILES = {
     "texts.js": ("texts.js", "application/javascript; charset=utf-8"),
     "ids.js": ("ids.js", "application/javascript; charset=utf-8"),
     "map.js": ("map.js", "application/javascript; charset=utf-8"),
+    "editor_core.js": ("editor_core.js", "application/javascript; charset=utf-8"),
+    "editor_gen.js": ("editor_gen.js", "application/javascript; charset=utf-8"),
+    "editor_view.js": ("editor_view.js", "application/javascript; charset=utf-8"),
+    "editor.js": ("editor.js", "application/javascript; charset=utf-8"),
+    "editor.css": ("editor.css", "text/css; charset=utf-8"),
     "study.js": ("study.js", "application/javascript; charset=utf-8"),
     "sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
     "looks.js": ("looks.js", "application/javascript; charset=utf-8"),
@@ -49,6 +54,7 @@ from core.config import (  # noqa: E402
     save_config,
     validate_config_update,
 )
+from core.editor_store import MAX_UPLOAD as EDITOR_MAX_UPLOAD, EditorStore  # noqa: E402
 from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.items_store import ItemStore  # noqa: E402
@@ -93,6 +99,7 @@ class ForgeApp:
         self.ids = IdsStore(self.cfg)
         self.maps = MapStore(self.cfg)
         self.sprites = SpriteProvider(repo, pair, base)
+        self.editor = EditorStore(self.cfg, self.sprites, self.items, self.jobs)
         self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
         self.looks = LooksStore(self.cfg, self.monsters, self.npcs, self.sprites, self.lists)
         self.ops = OpsStore(self.cfg)
@@ -236,7 +243,7 @@ def _make_handler(app: ForgeApp):
             if os.environ.get("FORGE_VERBOSE"):
                 super().log_message(format, *args)
 
-        def _send_bytes(self, body: bytes, content_type: str, status: int = 200) -> None:
+        def _send_bytes(self, body: bytes, content_type: str, status: int = 200, download: str = "") -> None:
             if "\r" in content_type or "\n" in content_type:
                 raise ValueError("Invalid Content-Type header")
             self.send_response(status)
@@ -244,6 +251,8 @@ def _make_handler(app: ForgeApp):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            if download:
+                self.send_header("Content-Disposition", 'attachment; filename="%s"' % "".join(c for c in download if c.isalnum() or c in "-_. "))
             self.end_headers()
             self.wfile.write(body)
 
@@ -256,9 +265,17 @@ def _make_handler(app: ForgeApp):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
 
-        def _read_json(self) -> Dict[str, Any]:
+        def _send_editor(self, res: Any) -> None:
+            """the map editor answers with JSON, or with (bytes, type, download name)"""
+            if not isinstance(res, tuple):
+                self._send_json(res)
+                return
+            raw, ctype, name = res
+            self._send_bytes(raw, ctype, 200, name)
+
+        def _read_json(self, limit: int = 10 * 1024 * 1024) -> Dict[str, Any]:
             length = int(self.headers.get("Content-Length") or "0")
-            if length > 10 * 1024 * 1024:
+            if length > limit:
                 raise ValueError("Payload too large.")
             raw = self.rfile.read(length) if length > 0 else b"{}"
             data = json.loads(raw.decode("utf-8"))
@@ -299,6 +316,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path.startswith("/static/"):
                     self._serve_static(path[len("/static/"):])
+                    return
+                if path.startswith("/api/editor/"):
+                    self._send_editor(app.editor.http_get(path[len("/api/editor/"):], q))
                     return
                 if path == "/api/status":
                     self._send_json(app.status_dict())
@@ -625,6 +645,12 @@ def _make_handler(app: ForgeApp):
                 vals = qs.get(key)
                 return vals[0] if vals else default
 
+            # a page of another site must not write through the owner's browser
+            origin = self.headers.get("Origin")
+            if origin and urllib.parse.urlparse(origin).hostname not in ("127.0.0.1", "localhost"):
+                self._send_json({"error": "Forbidden"}, HTTPStatus.FORBIDDEN)
+                return
+
             try:
                 if path == "/api/study/import":
                     bucket = q("bucket", "auto")
@@ -648,6 +674,15 @@ def _make_handler(app: ForgeApp):
                         active_hint=hint,
                     )
                     self._send_json(res, 200)
+                    return
+                if path == "/api/editor/upload":
+                    length = int(self.headers.get("Content-Length") or "0")
+                    if not 0 < length <= EDITOR_MAX_UPLOAD:
+                        raise ValueError("O arquivo está vazio ou passa de 512 MB.")
+                    self._send_editor(app.editor.upload(q("filename", "mapa.otbm"), self.rfile.read(length), q("mode", "open")))
+                    return
+                if path.startswith("/api/editor/"):
+                    self._send_editor(app.editor.http_post(path[len("/api/editor/"):], self._read_json(64 * 1024 * 1024)))
                     return
                 body = self._read_json()
                 if path == "/api/monsters/validate":

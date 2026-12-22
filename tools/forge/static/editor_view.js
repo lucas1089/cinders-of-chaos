@@ -1,0 +1,347 @@
+/* Cinders Forge map editor, the view: the open map in memory, sprites, drawing, undo and the line to the server. The tools and panels
+   are in editor.js; both share window.ForgeEd. */
+(() => {
+  'use strict';
+  const C = window.ForgeCore;
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('forge.editor.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('forge.editor.' + k, JSON.stringify(v)); } catch (e) { /* private window */ } },
+  };
+  const VIEW = { grid: false, lower: true, shade: true, items: false, ids: true, zones: true, houses: true, spawns: true, light: false, walk: false, anim: true, notes: true, hidden: false,
+    card: true, flash: true, wind: false, quality: 'alta' };
+  const E = {
+    C, $, store, cat: null, world: new C.World(), map: null, cam: { x: 512, y: 512, z: 7, tile: 32 }, back: [], view: Object.assign({}, VIEW, store.get('view', {})), edge: Object.assign({ auto: true, mode: 'both',
+      replaceManual: true, vary: true, onPaste: false }, store.get('edge', {})), sel: new Set(), mask: null, locks: store.get('locks', []), ghost: null, hover: null, spawns: [], houses: [], towns: [], waypoints: [], notes: [],
+    undo: [], redo: [], pending: new Map(), sideDirty: new Set(), sprites: new Map(), wanted: new Set(), asked: new Set(), loading: new Map(), mini: new Map(), play: null, flashes: [], dirty: true, saved: true, looks: new Map(), draft: null, hits: [],
+  };
+  window.ForgeEd = E;
+  const B = () => window.ForgeBridge;
+  E.api = async (path, body) => (await B().api('/api/editor/' + path, body === undefined ? {} : { method: 'POST', body })).data;
+  E.toast = (m, bad) => B().toast(m, bad);
+  E.esc = (s) => B().esc(s);
+  E.fail = (e) => E.toast(e.message || String(e), true);
+  E.redraw = () => { E.dirty = true; };
+
+  // ---------------------------------------------------------------- the map
+  E.reset = (state) => {
+    E.map = state; E.world = new C.World(); E.loading.clear(); E.mini.clear(); E.undo = []; E.redo = []; E.pending.clear(); E.sideDirty.clear(); E.sel = new Set(); E.mask = null; E.ghost = null; E.draft = null; E.play = null; E.hits = [];
+    E.spawns = state.spawns; E.houses = state.houses; E.towns = state.towns; E.waypoints = state.waypoints; E.notes = state.notes; E.saved = !state.dirty;
+    [E.cam.x, E.cam.y, E.cam.z] = state.start;
+    E.redraw();
+  };
+  const CK = (cx, cy, z) => C.key(cx, cy, z);
+  async function fetchChunks(list) {
+    const need = list.filter(([x, y, z]) => x >= 0 && y >= 0 && x < 2048 && y < 2048 && !E.world.chunks.has(CK(x, y, z)) && !E.loading.has(CK(x, y, z)));
+    const world = E.world;
+    for (let i = 0; i < need.length; i += 200) {
+      const part = need.slice(i, i + 200), job = E.api('chunks', { chunks: part }).then((d) => {
+        if (world !== E.world) return;
+        for (const [cx, cy, z, rows] of d.chunks) { E.world.load(cx, cy, z, rows); E.loading.delete(CK(cx, cy, z)); }
+        E.redraw();
+      });
+      for (const [x, y, z] of part) E.loading.set(CK(x, y, z), job);
+      job.catch((e) => { for (const [x, y, z] of part) E.loading.delete(CK(x, y, z)); E.fail(e); });
+    }
+    await Promise.all(list.map(([x, y, z]) => E.loading.get(CK(x, y, z))).filter(Boolean));
+  }
+  /** loads the map round a box before something works on it */
+  E.ensure = (x0, y0, x1, y1, z0, z1, pad) => {
+    const m = pad === undefined ? 10 : pad, list = [];
+    for (let z = Math.max(0, z0); z <= Math.min(15, z1); z++) for (let y = Math.max(0, y0 - m) >> 5; y <= (y1 + m) >> 5; y++) for (let x = Math.max(0, x0 - m) >> 5; x <= (x1 + m) >> 5; x++) list.push([x, y, z]);
+    return fetchChunks(list);
+  };
+  E.ensureKeys = (keys, pad) => { const b = C.boxOf(keys); return b ? E.ensure(b[0], b[1], b[3], b[4], b[2], b[5], pad) : Promise.resolve(); };
+
+  // ---------------------------------------------------------------- edits
+  E.locked = (x, y, z) => E.locks.some((l) => l.map === E.map.open && l.z === z && x >= l.x0 && x <= l.x1 && y >= l.y0 && y <= l.y1);
+  E.allow = (x, y, z) => E.world.has(x, y, z) && !(E.mask && !E.mask.has(C.key(x, y, z))) && !(E.locks.length && E.locked(x, y, z));
+  E.tx = (label) => new C.Tx(E.world, E.cat, label, E.allow);
+  const SIDE = ['spawns', 'houses', 'towns', 'waypoints'];
+  /** takes an edit in: `side` holds new lists of spawns, houses, towns or waypoints; `join` adds it to the last entry (one stroke) */
+  E.commit = (tx, side, join) => {
+    const ch = tx ? tx.commit() : [], s = {};
+    for (const k of SIDE) if (side && side[k] && side[k] !== E[k]) { s[k] = [E[k], side[k]]; E[k] = side[k]; E.sideDirty.add(k); }
+    if (tx && tx.refused) E.refused = (E.refused || 0) + tx.refused;
+    if (!ch.length && !Object.keys(s).length) return 0;
+    const last = E.undo[E.undo.length - 1];
+    if (join && last && last.join === join) {
+      for (const c of ch) { const k = C.key(c[0], c[1], c[2]), old = last.at.get(k); if (old) old[4] = c[4]; else { last.ch.push(c); last.at.set(k, c); } }
+      for (const k of Object.keys(s)) last.side[k] = [last.side[k] ? last.side[k][0] : s[k][0], s[k][1]];
+    } else {
+      E.undo.push({ label: (tx && tx.label) || (side && side.label) || 'edição', ch, side: s, join, at: join ? new Map(ch.map((c) => [C.key(c[0], c[1], c[2]), c])) : null, when: Date.now() });
+      if (E.undo.length > 300) E.undo.shift();
+    }
+    E.redo = [];
+    if (E.view.flash && !join && ch.length < 6000) E.flashes.push({ at: performance.now(), pts: ch.map((c) => [c[0], c[1], c[2]]) });
+    touched(ch);
+    return ch.length;
+  };
+  function touched(ch) {
+    for (const c of ch) { E.pending.set(C.key(c[0], c[1], c[2]), c[4]); const m = E.mini.get(CK(c[0] >> 8, c[1] >> 8, c[2])); if (m && m.data) paintMini(m, c[0], c[1], c[4]); }
+    E.saved = false; E.redraw(); later();
+    if (E.onChange) E.onChange();
+  }
+  async function step(from, to, back) {
+    const u = from.pop();
+    if (!u) { E.toast(back ? 'Nada para desfazer.' : 'Nada para refazer.'); return; }
+    if (u.op) {
+      try { await E.flush(); const d = await E.api('undo', { op: u.op }); if (d.spawns) E.spawns = d.spawns; E.reload(); } catch (e) { E.fail(e); return; }
+    } else {
+      const ch = u.ch.map(([x, y, z, a, b]) => [x, y, z, b, back ? a : b]);
+      for (const [x, y, z, , t] of ch) E.world.set(x, y, z, t);
+      for (const [k, v] of Object.entries(u.side)) { E[k] = back ? v[0] : v[1]; E.sideDirty.add(k); }
+      touched(ch);
+    }
+    u.join = null;
+    to.push(u);
+    if (E.onChange) E.onChange();
+  }
+  E.doUndo = () => step(E.undo, E.redo, true);
+  E.doRedo = () => step(E.redo, E.undo, false);
+  /** the server changed the map by itself: drop what is loaded and read it again */
+  E.reload = () => { E.world = new C.World(); E.loading.clear(); E.mini.clear(); E.saved = false; E.redraw(); };
+  E.bulkDone = (res) => { if (res.spawns) E.spawns = res.spawns; E.undo.push({ label: res.label, op: res.op, side: {}, ch: [], when: Date.now() }); E.redo = []; E.reload(); if (E.onChange) E.onChange(); };
+
+  let timer = null, sending = null;
+  function later() { clearTimeout(timer); timer = setTimeout(() => E.flush().catch(() => {}), 500); }
+  E.flush = async () => {
+    clearTimeout(timer);
+    while (sending) await sending.catch(() => {});
+    if (!E.pending.size && !E.sideDirty.size) return;
+    const work = async () => {
+      while (E.pending.size || E.sideDirty.size) {
+        const part = [...E.pending].slice(0, 20000), sides = [...E.sideDirty], body = { open: E.map.open, tiles: part.map(([k, t]) => { const p = C.unkey(k); return t ? [...p, ...t] : p; }) };
+        for (const k of sides) body[k] = E[k];
+        for (const [k] of part) E.pending.delete(k);
+        E.sideDirty.clear();
+        try { await E.api('apply', body); } catch (e) { for (const [k, t] of part) if (!E.pending.has(k)) E.pending.set(k, t); sides.forEach((k) => E.sideDirty.add(k)); E.fail(e); throw e; }
+      }
+    };
+    sending = work();
+    try { await sending; } finally { sending = null; }
+  };
+  E.save = async (label) => { await E.flush(); const r = await E.api('save', { label: label || '' }); E.saved = !E.pending.size; if (E.onChange) E.onChange(); return r; };
+
+  // ---------------------------------------------------------------- sprites
+  let sheetBusy = false;
+  function want(id) { if (!E.asked.has(id)) { E.asked.add(id); E.wanted.add(id); } }
+  E.want = want;
+  async function loadSheets() {
+    if (sheetBusy || !E.wanted.size || !E.cat) return;
+    sheetBusy = true;
+    const ids = [...E.wanted].slice(0, 220);
+    ids.forEach((i) => E.wanted.delete(i));
+    try {
+      const d = await E.api('items', { ids });
+      let bmp = null;
+      if (d.png) bmp = await createImageBitmap(await (await fetch('data:image/png;base64,' + d.png)).blob());
+      for (const [id, m] of Object.entries(d.meta)) { E.cat.learn(Number(id), m); E.sprites.set(Number(id), { m, bmp: m.w ? bmp : null }); }
+      E.redraw();
+      if (E.onSprites) E.onSprites();
+    } catch (e) { E.fail(e); }
+    sheetBusy = false;
+  }
+  /** facts of items before a rule needs them (what blocks, what is ground) */
+  E.facts = async (ids) => { ids.forEach(want); while (ids.some((i) => !E.sprites.has(i))) { if (!sheetBusy) { if (!E.wanted.size) break; await loadSheets(); } else await new Promise((r) => setTimeout(r, 30)); } };
+  /** the address of a look's picture; a missing colour (-1) reads as 0 */
+  E.lookUrl = (l) => { const [a, b, c, d, e, f] = [0, 1, 2, 3, 4, 5].map((i) => Math.max(0, Number(l[i]) || 0)); return `/api/sprite/outfit?look=${a}&dir=s&head=${b}&body=${c}&legs=${d}&feet=${e}&addons=${f}`; };
+  E.look = (l) => {
+    const k = l.join('.');
+    if (!E.looks.has(k)) {
+      const img = new Image();
+      img.onload = () => { img.ok = true; E.redraw(); };
+      img.src = E.lookUrl(l);
+      E.looks.set(k, img);
+    }
+    return E.looks.get(k);
+  };
+
+  // ---------------------------------------------------------------- colours and the small map
+  const col8 = (c) => [Math.floor(c / 36) * 51, (Math.floor(c / 6) % 6) * 51, (c % 6) * 51];
+  E.colour = (c) => (c ? `rgb(${col8(c).join()})` : '#000');
+  const tileColour = (t) => { let c = 0; if (t) for (const i of t[2]) c = E.cat.fact(C.idOf(i)).c || c; return c || (t && t[2].length ? 1 : 0); };
+  function paintMini(m, x, y, t) { const i = ((y & 255) * 256 + (x & 255)) * 4, c = tileColour(t), [r, g, b] = c === 1 ? [70, 60, 52] : col8(c); m.data.data.set([r, g, b, c ? 255 : 0], i); m.stale = true; }
+  E.miniArea = (ax, ay, z) => {
+    if (ax < 0 || ay < 0 || ax > 255 || ay > 255) return null;
+    const k = CK(ax, ay, z);
+    let m = E.mini.get(k);
+    if (!m) {
+      const f = E.map.floors[z];
+      E.mini.set(k, m = { cv: null, data: null });
+      const touchedHere = E.undo.length || (f && ax * 256 <= f[2] && ay * 256 <= f[3] && ax * 256 + 255 >= f[0] && ay * 256 + 255 >= f[1]);
+      if (touchedHere) fetch(`/api/editor/minimap?ax=${ax}&ay=${ay}&z=${z}`).then((r) => r.arrayBuffer()).then((b) => {
+        const raw = new Uint8Array(b), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+        const g = cv.getContext('2d'), d = g.createImageData(256, 256);
+        for (let i = 0; i < 65536; i++) if (raw[i]) { const [r, gg, bb] = raw[i] === 1 ? [70, 60, 52] : col8(raw[i]); d.data.set([r, gg, bb, 255], i * 4); }
+        g.putImageData(d, 0, 0); m.cv = cv; m.data = d; E.redraw();
+      });
+    }
+    if (m.stale) { m.cv.getContext('2d').putImageData(m.data, 0, 0); m.stale = false; }
+    return m.cv;
+  };
+  E.drawMini = (g, w, h, cx, cy, z, scale) => {
+    g.imageSmoothingEnabled = false; g.fillStyle = '#0a0807'; g.fillRect(0, 0, w, h);
+    const x0 = cx - w / 2 / scale, y0 = cy - h / 2 / scale;
+    for (let ay = Math.floor(y0) >> 8; ay <= Math.floor(y0 + h / scale) >> 8; ay++) for (let ax = Math.floor(x0) >> 8; ax <= Math.floor(x0 + w / scale) >> 8; ax++) { const cv = E.miniArea(ax, ay, z); if (cv) g.drawImage(cv, (ax * 256 - x0) * scale, (ay * 256 - y0) * scale, 256 * scale, 256 * scale); }
+    return [x0, y0];
+  };
+
+  // ---------------------------------------------------------------- drawing
+  const get = (x, y, z) => (E.ghost && E.ghost.tx ? E.ghost.tx.get(x, y, z) : E.world.get(x, y, z));
+  E.at = get;
+  function drawItem(g, it, X, Y, x, y, z, s, lift, now, hook) {
+    const id = C.idOf(it), sp = E.sprites.get(id);
+    if (!sp) { want(id); return 0; }
+    const m = sp.m;
+    if (!sp.bmp) { if (m.o !== 1) { g.fillStyle = m.c ? E.colour(m.c) : '#3a332d'; const q = m.o === 0 ? 0 : s * 0.22; g.fillRect(X + q, Y + q, s - 2 * q, s - 2 * q); } return 0; }
+    const [px, py, pz] = m.p, k = s / 32;
+    let ax = x % px, ay = y % py;
+    if (m.st && px >= 4 && py >= 2) { const n = typeof it === 'object' ? it.n || 1 : 1, i = n < 2 ? 0 : n < 3 ? 1 : n < 4 ? 2 : n < 5 ? 3 : n < 10 ? 4 : n < 25 ? 5 : n < 50 ? 6 : 7; ax = i % 4; ay = i >> 2; } else if (m.hg && px >= 3) { ax = hook === 's' ? 1 : hook === 'e' ? 2 : 0; ay = 0; }
+    const ph = m.f > 1 && E.view.anim ? Math.floor(now / (m.ms || 150)) % m.f : 0;
+    if (m.f > 1) E.moving = true;
+    const n = ((ph * pz + (z % pz)) * py + ay) * px + ax, w = m.w * 32, h = m.h * 32, d = m.d || [0, 0];
+    let dx = X - (w - 32 + d[0] + lift) * k;
+    const dy = Y - (h - 32 + d[1] + lift) * k;
+    if (E.view.wind && m.o === 5 && m.b && m.h > 1 && /tree|bush|grass|fern|palm|vine/.test(m.n)) { dx += Math.sin(now / 700 + x * 0.9 + y * 0.6) * k * 1.5; E.moving = true; }
+    g.drawImage(sp.bmp, m.x + (n % m.cols) * w, m.y + Math.floor(n / m.cols) * h, w, h, Math.round(dx), Math.round(dy), Math.ceil(w * k), Math.ceil(h * k));
+    return m.e || 0;
+  }
+  const ORDER = [0, 1, 2, 5, 3];
+  function drawTile(g, t, X, Y, x, y, z, s, now) {
+    let lift = 0, hook = null;
+    for (const it of t[2]) { const f = E.cat.fact(C.idOf(it)); if (f.hk) hook = f.hk; }
+    for (const o of ORDER) for (const it of t[2]) if (E.cat.fact(C.idOf(it)).o === o) lift = Math.min(24, lift + drawItem(g, it, X, Y, x, y, z, s, o === 3 ? 0 : lift, now, hook));
+  }
+  E.drawItem = drawItem;
+  E.screen = (x, y) => { const s = E.cam.tile, c = E.canvas; return [Math.round((x - E.cam.x) * s + c.w / 2), Math.round((y - E.cam.y) * s + c.h / 2)]; };
+  E.tileAt = (mx, my) => { const s = E.cam.tile, c = E.canvas; return [Math.floor((mx - Math.round(c.w / 2)) / s + E.cam.x), Math.floor((my - Math.round(c.h / 2)) / s + E.cam.y)]; };
+  function visible(pad) { const s = E.cam.tile, c = E.canvas, a = E.tileAt(0, 0), b = E.tileAt(c.w, c.h); return [Math.max(0, a[0] - 1), Math.max(0, a[1] - 1), Math.min(65535, b[0] + (s < 10 ? 0 : pad)), Math.min(65535, b[1] + (s < 10 ? 0 : pad))]; }
+  E.visible = visible;
+
+  function draw(now) {
+    const cv = E.canvas;
+    if (!cv || !cv.w || !E.map || !E.cat) return;
+    const g = cv.getContext('2d'), s = E.cam.tile, z = E.cam.z, [x0, y0, x1, y1] = visible(4);
+    g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); g.imageSmoothingEnabled = false;
+    g.fillStyle = '#080605'; g.fillRect(0, 0, cv.w, cv.h);
+    E.moving = false;
+    const small = s < 10;
+    if (small) E.drawMini(g, cv.w, cv.h, E.cam.x, E.cam.y, z, s);
+    else {
+      const floors = [];
+      if (E.view.lower) for (let f = Math.min(15, z <= 7 ? 7 : z + 2); f > z; f--) floors.push(f);
+      floors.push(z);
+      const list = [];
+      for (const f of floors) for (let cy = y0 >> 5; cy <= y1 >> 5; cy++) for (let cx = x0 >> 5; cx <= x1 >> 5; cx++) list.push([cx, cy, f]);
+      if (E.T && E.T.tool === 'mountain' && z > 0) for (const [cx, cy, f] of list.slice()) if (f === z) list.push([cx, cy, z - 1]); // its top goes one floor up
+      fetchChunks(list);
+      for (const f of floors) {
+        const off = f - z;
+        if (off === 0 && E.view.lower && E.view.shade && floors.length > 1) { g.fillStyle = 'rgba(8,6,5,.5)'; g.fillRect(0, 0, cv.w, cv.h); }
+        for (let y = y0 - off; y <= y1; y++) for (let x = x0 - off; x <= x1; x++) {
+          const t = get(x, y, f);
+          if (!t || !t[2].length) continue;
+          const [X, Y] = E.screen(x + off, y + off);
+          drawTile(g, t, X, Y, x, y, f, s, now);
+        }
+      }
+    }
+    overlay(g, x0, y0, x1, y1, s, z, small, now);
+  }
+  function box(g, x, y, s, fill, stroke) { const [X, Y] = E.screen(x, y); if (fill) { g.fillStyle = fill; g.fillRect(X, Y, s, s); } if (stroke) { g.strokeStyle = stroke; g.strokeRect(X + 0.5, Y + 0.5, s - 1, s - 1); } }
+  function edgeOf(g, set, x, y, z, s, colour, wide) {
+    const [X, Y] = E.screen(x, y);
+    g.strokeStyle = colour; g.lineWidth = wide || 1; g.beginPath();
+    if (!set.has(C.key(x, y - 1, z))) { g.moveTo(X, Y + 0.5); g.lineTo(X + s, Y + 0.5); }
+    if (!set.has(C.key(x, y + 1, z))) { g.moveTo(X, Y + s - 0.5); g.lineTo(X + s, Y + s - 0.5); }
+    if (!set.has(C.key(x - 1, y, z))) { g.moveTo(X + 0.5, Y); g.lineTo(X + 0.5, Y + s); }
+    if (!set.has(C.key(x + 1, y, z))) { g.moveTo(X + s - 0.5, Y); g.lineTo(X + s - 0.5, Y + s); }
+    g.stroke(); g.lineWidth = 1;
+  }
+  function overlay(g, x0, y0, x1, y1, s, z, small, now) {
+    const v = E.view, hue = (n) => (n * 47) % 360;
+    g.font = `${Math.max(9, Math.min(12, s * 0.32))}px ui-monospace, monospace`; g.textBaseline = 'top';
+    if (!small && (v.zones || v.houses || v.walk || v.items || v.ids || v.hidden)) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const t = get(x, y, z);
+      if (!t) continue;
+      if (v.zones && t[0]) box(g, x, y, s, t[0] & 1 ? 'rgba(70,190,110,.22)' : t[0] & 4 ? 'rgba(90,150,230,.22)' : t[0] & 16 ? 'rgba(220,80,70,.24)' : 'rgba(220,190,80,.22)');
+      if (v.houses && t[1]) box(g, x, y, s, `hsla(${hue(t[1])},70%,55%,.26)`);
+      if (v.walk) box(g, x, y, s, E.cat.walkable(t, true) ? 'rgba(80,200,120,.25)' : 'rgba(210,70,60,.3)');
+      if (v.items && t[2].some((i) => E.cat.fact(C.idOf(i)).o > 2)) box(g, x, y, s, null, 'rgba(214,162,74,.8)');
+      if (v.hidden && t[2].some((i) => E.cat.fact(C.idOf(i)).nv)) box(g, x, y, s, 'rgba(230,220,60,.3)', '#e6dc3c');
+      if (v.ids && s >= 20) { const it = t[2].find((i) => typeof i === 'object' && (i.a || i.u || i.to)); if (it) { const [X, Y] = E.screen(x, y), txt = it.a ? 'A' + it.a : it.u ? 'U' + it.u : '→'; g.fillStyle = 'rgba(10,8,7,.75)'; g.fillRect(X, Y, g.measureText(txt).width + 4, 13); g.fillStyle = it.a ? '#e0b04a' : it.u ? '#8fc2ff' : '#d59bff'; g.fillText(txt, X + 2, Y + 1); } }
+    }
+    if (v.grid && s >= 8) { g.strokeStyle = 'rgba(236,228,216,.13)'; g.beginPath(); for (let x = x0; x <= x1; x++) { const X = E.screen(x, 0)[0] + 0.5; g.moveTo(X, 0); g.lineTo(X, E.canvas.h); } for (let y = y0; y <= y1; y++) { const Y = E.screen(0, y)[1] + 0.5; g.moveTo(0, Y); g.lineTo(E.canvas.w, Y); } g.stroke(); }
+    if (v.light && !small) lights(g, x0, y0, x1, y1, s, z);
+    if (v.spawns) for (const q of E.spawns.concat((E.ghost && E.ghost.spawns) || [])) {
+      if (q.z !== z || q.x + q.r < x0 || q.x - q.r > x1 || q.y + q.r < y0 || q.y - q.r > y1) continue;
+      const [X, Y] = E.screen(q.x - q.r, q.y - q.r);
+      if (s >= 6) { g.strokeStyle = 'rgba(224,87,79,.55)'; g.setLineDash([4, 4]); g.strokeRect(X + 0.5, Y + 0.5, (2 * q.r + 1) * s, (2 * q.r + 1) * s); g.setLineDash([]); }
+      for (const [name, a, b] of q.m) {
+        const [PX, PY] = E.screen(q.x + a, q.y + b), look = E.lookOf && E.lookOf(name), img = look && s >= 14 ? E.look(look) : null;
+        if (img && img.ok) { const w = (img.naturalWidth * s) / 32, h = (img.naturalHeight * s) / 32; g.drawImage(img, PX + s - w, PY + s - h, w, h); } else { g.fillStyle = '#e0574f'; g.beginPath(); g.arc(PX + s / 2, PY + s / 2, Math.max(1.5, s * 0.22), 0, 7); g.fill(); }
+        if (s >= 40) { g.fillStyle = '#7fe08c'; g.textAlign = 'center'; g.fillText(name, PX + s / 2, PY - 12); g.textAlign = 'left'; }
+      }
+    }
+    for (const [list, tag, colour] of [[E.towns, 'Templo: ', '#ffd27a'], [E.waypoints, '', '#9ad7ff']]) for (const t of list) if (t.pos[2] === z) { const [X, Y] = E.screen(t.pos[0], t.pos[1]); g.strokeStyle = colour; g.strokeRect(X + 0.5, Y + 0.5, s, s); g.fillStyle = colour; g.fillText(tag + t.name, X + s + 3, Y); }
+    if (v.notes) for (const n of E.notes) if (n.area && n.area[4] === z && n.status !== 'fechado') {
+      const [X, Y] = E.screen(n.area[0], n.area[1]), w = (n.area[2] - n.area[0] + 1) * s, h = (n.area[3] - n.area[1] + 1) * s;
+      g.strokeStyle = n.colour || '#d6a24a'; g.setLineDash([6, 4]); g.strokeRect(X + 0.5, Y + 0.5, w, h); g.setLineDash([]); g.fillStyle = 'rgba(14,12,10,.8)'; const txt = n.title.slice(0, 40); g.fillRect(X, Y - 15, g.measureText(txt).width + 8, 15); g.fillStyle = n.colour || '#d6a24a'; g.fillText(txt, X + 4, Y - 13);
+    }
+    for (const l of E.locks) if (l.map === E.map.open && l.z === z) { const [X, Y] = E.screen(l.x0, l.y0); g.strokeStyle = '#ff7a6e'; g.strokeRect(X + 0.5, Y + 0.5, (l.x1 - l.x0 + 1) * s, (l.y1 - l.y0 + 1) * s); g.fillStyle = '#ff7a6e'; g.fillText('trancado', X + 3, Y + 2); }
+    if (E.mask) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = C.key(x, y, z); if (!E.mask.has(k)) box(g, x, y, s, 'rgba(8,6,5,.45)'); }
+    const shown = (set, fill, colour) => { if (set.size > 60000 && small) return; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (set.has(C.key(x, y, z))) { if (fill) box(g, x, y, s, fill); edgeOf(g, set, x, y, z, s, colour, 2); } };
+    if (E.sel.size) shown(E.sel, 'rgba(120,180,255,.18)', '#8fc2ff');
+    if (E.ghost && E.ghost.keys) shown(E.ghost.keys, null, '#ffd27a');
+    for (const h of E.hits) if (h[2] === z) box(g, h[0], h[1], s, 'rgba(255,210,122,.35)', '#ffd27a');
+    if (E.drag && E.drag.rect) { const [a, b, c, d] = E.drag.rect, [X, Y] = E.screen(Math.min(a, c), Math.min(b, d)), w = Math.abs(c - a) + 1, h = Math.abs(d - b) + 1; g.strokeStyle = '#8fc2ff'; g.fillStyle = 'rgba(120,180,255,.12)'; g.fillRect(X, Y, w * s, h * s); g.strokeRect(X + 0.5, Y + 0.5, w * s, h * s); g.fillStyle = '#cfe4ff'; g.fillText(`${w} x ${h}`, X + 4, Y + 4); }
+    if (E.cursor && !E.play) E.cursor(g, s, z, box);
+    E.flashes = E.flashes.filter((f) => now - f.at < 420);
+    for (const f of E.flashes) { const a = 1 - (now - f.at) / 420; g.fillStyle = `rgba(255,214,140,${(a * 0.5).toFixed(3)})`; for (const [x, y, fz] of f.pts) if (fz === z && x >= x0 && x <= x1 && y >= y0 && y <= y1) { const [X, Y] = E.screen(x, y); g.fillRect(X, Y, s, s); } E.moving = true; }
+    if (E.play) playLayer(g, s, now);
+  }
+  function lights(g, x0, y0, x1, y1, s, z) {
+    const cv = E.lightCv || (E.lightCv = document.createElement('canvas')), w = E.canvas.w, h = E.canvas.h;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const q = cv.getContext('2d');
+    q.globalCompositeOperation = 'source-over'; q.fillStyle = z > 7 ? 'rgb(28,24,34)' : 'rgb(70,66,84)'; q.fillRect(0, 0, w, h); q.globalCompositeOperation = 'lighter';
+    const spot = (x, y, r, c) => { const [X, Y] = E.screen(x, y), cx = X + s / 2, cy = Y + s / 2, k = q.createRadialGradient(cx, cy, 0, cx, cy, r * s), [a, b, d] = col8(c); k.addColorStop(0, `rgba(${a},${b},${d},.9)`); k.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = k; q.fillRect(cx - r * s, cy - r * s, 2 * r * s, 2 * r * s); };
+    for (let y = y0 - 6; y <= y1 + 6; y++) for (let x = x0 - 6; x <= x1 + 6; x++) { const t = get(x, y, z); if (t) for (const i of t[2]) { const l = E.cat.fact(C.idOf(i)).l; if (l && l[0] > 0) spot(x, y, Math.min(9, l[0]) + 0.5, l[1] || 206); } }
+    if (E.play && E.play.torch) spot(E.play.x, E.play.y, 6, 206);
+    g.globalCompositeOperation = 'multiply'; g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-over';
+  }
+  function playLayer(g, s, now) {
+    const p = E.play, look = E.look(p.look || [128, 78, 69, 58, 76, 0]), [X, Y] = E.screen(p.x, p.y);
+    if (look.ok) { const w = (look.naturalWidth * s) / 32, h = (look.naturalHeight * s) / 32; g.drawImage(look, X + s - w - s * 0.25, Y + s - h - s * 0.25, w, h); } else { g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(X + s / 2, Y + s / 2, s * 0.35, 0, 7); g.fill(); }
+    E.moving = E.moving || now - (p.at || 0) < 200;
+  }
+
+  // ---------------------------------------------------------------- the loop
+  let last = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (!E.active) return;
+    if (E.wanted.size) loadSheets();
+    if (!E.map) return;
+    if (E.tick) E.tick(now);
+    if (!E.dirty && !(E.moving && now - last > (E.view.quality === 'baixa' ? 250 : 80))) return;
+    E.dirty = false; last = now;
+    draw(now);
+    if (E.after) E.after();
+  }
+  E.fit = () => {
+    const cv = E.canvas, r = cv.parentElement.getBoundingClientRect(), d = E.view.quality === 'baixa' ? 1 : Math.min(E.view.quality === 'alta' ? 3 : 1.25, window.devicePixelRatio || 1);
+    cv.w = Math.floor(r.width); cv.h = Math.floor(r.height); cv.dpr = d; cv.width = Math.round(cv.w * d); cv.height = Math.round(cv.h * d); cv.style.width = cv.w + 'px'; cv.style.height = cv.h + 'px';
+    E.redraw();
+  };
+  E.start = (canvas) => { E.canvas = canvas; new ResizeObserver(E.fit).observe(canvas.parentElement); E.fit(); requestAnimationFrame(loop); };
+  E.setView = (k, v) => { E.view[k] = v; store.set('view', E.view); if (k === 'quality') { E.view.anim = v !== 'baixa'; E.fit(); } E.redraw(); };
+  E.go = (x, y, z, keep) => { if (!keep) { E.back.push([E.cam.x, E.cam.y, E.cam.z]); if (E.back.length > 50) E.back.shift(); } E.cam.x = x + 0.5; E.cam.y = y + 0.5; if (z !== undefined && z !== null) E.cam.z = z; E.redraw(); if (E.onChange) E.onChange(); };
+  E.zoom = (f, mx, my) => {
+    const cv = E.canvas, steps = [1, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96], i = steps.indexOf(E.cam.tile), n = steps[Math.max(0, Math.min(steps.length - 1, i + f))];
+    if (n === E.cam.tile) return;
+    const px = (mx === undefined ? cv.w / 2 : mx) - cv.w / 2, py = (my === undefined ? cv.h / 2 : my) - cv.h / 2;
+    E.cam.x += px / E.cam.tile - px / n; E.cam.y += py / E.cam.tile - py / n; E.cam.tile = n; E.redraw(); if (E.onChange) E.onChange();
+  };
+})();

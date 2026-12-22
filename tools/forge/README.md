@@ -45,7 +45,7 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
 - `map_style_dirs`: pastas extras com `.otbm` ou `.png`/`.webp` para a biblioteca de estilos da aba **Mapa**.
 - `study_dirs`: pastas locais lidas em modo somente leitura pela aba **Estudar** (`.otbm`, `.png`, `.webp`, `.obd`, `.dat`, `.spr`, `.otb`, `.otui`, `.ogg`, `.wav`, `.mp3`).
 
-## Abas disponíveis (fases 1 a 7)
+## Abas disponíveis (fases 1 a 8)
 
 | Fase | Abas | Principais funções |
 |---|---|---|
@@ -56,6 +56,38 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
 | 5 | `Mapa`, `Estudar` | Planos `areaplan` em 12 sub-abas, prévia em memória, ranking de 8 seeds, compilação `.otbm`, botão **Importar mapa/imagem** (`auto`) e Central de Estudo em 7 domínios com **Importar arquivos** e arrastar e soltar global com classificação automática. |
 | 6 | `Sprites` | Catálogo `OWN_ART`, palco 4 direções, caneta vermelha, 10 exportadores (incl. `.obd` v2 LZMA), `sprite_gate.py`, suporte a §3.8.1 e §3.8.2 (`struct_refs`), navegador do par e botão **Importar p/ aprender**. |
 | 7 | `Looks`, `Créditos`, `Áudio & QA`, `Empacotamento`, `Cliente & Site`, `Configs Lua`, `Admin Ref` | Prévia de máscara de 4 cores e busca reversa de outfits/mounts, `CREDITS.md`, jobs locais permitidos, dry-run de empacotamento, leitura de configs Lua e atalho para `ADMIN_APP.md`. |
+| 8 | `Editor` | Editor de mapa `.otbm` completo no navegador. Veja a seção abaixo. |
+
+## Editor de mapas (aba `Editor`, O1066)
+
+Editor de mapa no navegador, só nesta máquina. Abre `.otbm`, `.otgz` ou `.zip`, com ou sem os XML de spawns e casas.
+Trabalha em uma cópia em `tools/forge/out/editor/NOME/`. O mapa da pasta base nunca é alterado.
+Tiles que você não toca voltam para o arquivo byte por byte iguais.
+
+Com `base_dir` e `pair_dir` nos Ajustes, o editor usa os itens e os sprites reais. Sem eles, mostra cores no lugar dos sprites.
+
+| Parte | O que faz |
+|---|---|
+| Ferramentas | Selecionar, varinha, chão com borda automática, balde, parede que se alinha, porta, decoração com mistura (Ctrl + clique), tapete, item por id, borda à mão, montanha com topo, borracha, zonas, casas, criaturas e notas. Tamanhos 1 a 9, quadrado ou redondo. |
+| Paleta | 58 chãos nossos e os da base, paredes, decoração, itens, bordas, criaturas, favoritos e recentes. `Novo pincel` cria chão, parede, decoração ou tapete. |
+| Cenário | Escreva "floresta com rio e estrada". Gera até 4 variações em prévia. Uma seleção pode virar conceito com nome próprio. |
+| Geradores | Masmorras, terreno, hunts (até 3 andares, grade até 4 x 4), estruturas, cidades, um continente pequeno e o gerador de mundo do servidor (`server/tools/world_gen.py`, precisa do luajit). |
+| Seleção | Copiar, girar, espelhar, refazer bordas, preencher pelo exemplo em volta, suavizar, corroer, manchas, arrumar decoração, trocar itens, máscara de pintura e áreas trancadas. |
+| Pesquisar | Itens (também dentro de baús), criaturas, action id, unique id, textos, teleportes e depósitos no mapa inteiro. |
+| Diagnóstico | Nota de 0 a 100, problemas com link para o lugar e limpezas que Ctrl+Z desfaz. |
+| Famílias | Lê um mapa e propõe pincéis de chão com as 12 bordas, paredes e decoração, com a confiança de cada um. |
+| Notas, Missões | Notas por área com quadro e histórico. Rascunho de missão com placas no mapa; a missão de verdade continua no servidor. |
+| Casas e cidades | Casas com entrada, aluguel e cidade, templos e waypoints. |
+| Arquivos | Gravar, gravar sozinho, baixar em `.zip`, trazer outro mapa para dentro do aberto e 20 pontos de restauração. |
+| Testar andando | Enter. WASD anda com colisão, escadas, buracos e teleportes. L liga a tocha. |
+
+O botão `Atalhos` mostra todas as teclas. `Exibir` liga grade, luz, zonas, passagem e qualidade. `Layout` muda a posição e esconde ferramentas.
+
+Arquivos: `core/otbm_edit.py` (formato), `core/editor_catalog.py` (pincéis do repositório), `core/editor_store.py` (projeto e tarefas),
+`static/editor_core.js` (regras), `static/editor_gen.js` (geradores), `static/editor_view.js` (desenho), `static/editor.js` (tela).
+As regras de borda e parede são iguais às de `areagen_core.lua`; o teste compara todos os casos.
+
+Não tem conta, nuvem, sala online nem música: a Forge escuta só em `127.0.0.1`. Para editar em dupla, use o editor de desktop (File > Co-op).
 
 ## Atalhos de teclado
 
@@ -87,9 +119,10 @@ python3 -I tools/forge/core/text_study.py --repo . --json
 ## Testes
 
 ```bash
-python3 -I -m py_compile tools/forge/forge.py tools/forge/forge_test.py tools/forge/core/*.py
+python3 -I -m py_compile tools/forge/forge.py tools/forge/forge_test.py tools/forge/editor_test.py tools/forge/core/*.py
 for f in tools/forge/static/*.js; do node --check "$f"; done
 python3 -I tools/forge/forge_test.py
+python3 -I tools/forge/editor_test.py   # editor de mapas; as regras em JavaScript rodam com node
 ```
 
 Os arquivos gerados em tempo de execução (`tools/forge/forge.json`, `tools/forge/data/`, `tools/forge/out/`, `tools/forge/backups/`) são ignorados pelo git.
