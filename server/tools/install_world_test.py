@@ -214,6 +214,9 @@ try:
                                sign_id=1438, text='Act "Two": nível 20-40', tiles=[[OX + 5, OY + 5, Z]])],
                  cities=[dict(id='hold', name='Hold', act='a1', temple=[OX + 1, OY + 1, Z],
                               tp_portals=[dict(at=[OX + 3, OY + 1, Z], target='z1', kind='zone')])],
+                 shops=[dict(npc='Cantor Velith', city='hold', town=1, trade='lore', stall='stall_velith',
+                             at=[OX + 3, OY + 3, Z], talk=[[OX + 3, OY + 4, Z]], sign=[OX + 4, OY + 4, Z],
+                             sign_id=5338, text='Coro Velado de Velith', placer='junk')],
                  npcs=[dict(kind='gambler', npc='Mordecai Ashwager', name='Mordecai Ashwager', at=[OX + 2, OY + 3, Z],
                             city='hold', acts=['a1'])])
         c.update(over)
@@ -245,10 +248,16 @@ try:
                      'assert(t.entries[1].act == "a2" and t.entries[1].sign_id == 1438 and t.entries[1].tiles == nil); '
                      'assert(t.entries[1].text == \'Act "Two": nível 20-40\'); assert(t.cities[1].tp_portals[1].target == "z1"); '
                      'assert(t.npcs[1].npc == "Mordecai Ashwager" and t.npcs[1].at[3] == %d and t.npcs[1].acts == nil); '
-                     'print("ok")' % Z)
+                     'dofile(arg[2]); local k = ChaosCampaignCore; local idx = {shops = k.shopPlan(t)}; '
+                     'local e = assert(k.shopFor(idx, "Cantor Velith", nil, 1)); '
+                     'assert(e.city == "hold" and e.stall == "stall_velith" and e.trade == "lore"); '
+                     'assert(e.pos.x == %d and e.talk[1].y == %d and e.sign.z == %d); '
+                     'assert(e.signId == 5338 and e.text == "Coro Velado de Velith"); '
+                     'print("ok")' % (Z, OX + 3, OY + 4, Z))
             pf = os.path.join(tmp, 'probe.lua')
             open(pf, 'w').write(probe + '\n')
-            p = subprocess.run([lj, pf, lua], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            p = subprocess.run([lj, pf, lua, os.path.join(SERVER, 'data', 'scripts', 'chaos', 'campaign_core.lua')],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                universal_newlines=True, timeout=60)
             ok(p.stdout.strip() == 'ok', 'the campaign Lua loads in %s: %s' % (lj, p.stdout))
     before = tree(srvc)

@@ -220,7 +220,9 @@ def campaign_table(c):
                        for g in c.get('gates') or []], cities=cities,
                 entries=[_pick(e, ('id', 'act', 'from_act', 'at', 'sign', 'sign_id', 'text'))
                          for e in c.get('entries') or [] if isinstance(e, dict)],
-                npcs=[_pick(n, ('kind', 'npc', 'name', 'at', 'city')) for n in c.get('npcs') or [] if isinstance(n, dict)])
+                npcs=[_pick(n, ('kind', 'npc', 'name', 'at', 'city')) for n in c.get('npcs') or [] if isinstance(n, dict)],
+                shops=[_pick(s, ('npc', 'city', 'town', 'trade', 'stall', 'at', 'talk', 'sign', 'sign_id', 'text'))
+                       for s in c.get('shops') or [] if isinstance(s, dict)])
 
 
 LUA_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*$')
