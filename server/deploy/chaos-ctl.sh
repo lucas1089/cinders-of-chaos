@@ -346,7 +346,7 @@
 #                               key=value lines: bounty_pool / bestiary_spawns =same|changed|new, NAME_repo_copy=same|differs
 #                               (update-apply copies the repo copy back), NAME_lines, poi= (--write), spawn_data=dry-run|
 #                               nothing|written|failed, restart_needed=yes|no (--write; the scripts read them at a start)
-#   launch-check [--json] [--max-players N] [--launch "YYYY-MM-DD HH:MM"]
+#   launch-check [--beta] [--json] [--max-players N] [--launch "YYYY-MM-DD HH:MM"]
 #                               the launch list against the INSTALLED server (O440, server/README.md "Launch check (O440)"),
 #                               read-only: one line per check, OK, WARN or FAIL, a name and one sentence, then a summary line;
 #                               exit 1 when any is FAIL. beta_config and beta_mode switches off, no beta coins cron, payments
@@ -4722,12 +4722,12 @@ PY
     lcargs=()
     while [ $# -gt 0 ]; do
       case $1 in
-        --json) lcargs+=(--json) ;;
+        --json|--beta) lcargs+=("$1") ;;
         --max-players) shift; { num "${1:-}" && [ "${#1}" -le 5 ] && [ "$((10#$1))" -ge 1 ]; } || die "launch-check --max-players N"
           lcargs+=(--max-players "$((10#$1))") ;;
         --launch) shift; [[ ${1:-} =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2}$ ]] || die "launch-check --launch \"YYYY-MM-DD HH:MM\""
           lcargs+=(--launch "$1") ;;
-        *) die "launch-check [--json] [--max-players N] [--launch \"YYYY-MM-DD HH:MM\"]" ;;
+        *) die "launch-check [--beta] [--json] [--max-players N] [--launch \"YYYY-MM-DD HH:MM\"]" ;;
       esac
       shift
     done

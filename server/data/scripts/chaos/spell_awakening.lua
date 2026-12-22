@@ -94,16 +94,30 @@ end
 local SEAL_FROM = {waystone = "waystone map", rift = "Greater Rift", pinnacle = "Ascended boss"}
 AW.sealFrom = SEAL_FROM
 
--- the state the client shows: the Seals, the slots with the spell in each, what each slot costs
+-- A release may temporarily exclude an entire O982 line from spells.xml and awakened.csv.
+-- Its paid slot stays occupied across logins. A class change is reconciled when the spell returns.
+local function unavailable(id)
+	if id <= 0 or (R.catalog and R.catalog[id]) then
+		return false
+	end
+	local ns = ChaosNewSpells or dofile("data/scripts/chaos/new_spells_config.lua")
+	return ns.classOf(id) ~= nil
+end
+
+-- Only the wire uses -1 for a reserved slot. Never expose the excluded spell id.
 function AW.payload(player)
 	local s = AW.seals(player)
 	local slots = AW.slots(player)
+	local held = A.held(cfg, slots)
 	local costs = {}
 	for i = 1, cfg.maxSlots do
+		if unavailable(slots[i]) then
+			slots[i] = -1
+		end
 		costs[i] = A.slotCost(cfg, i)
 	end
 	-- v 2 (O871 phase 2): seals is one number, every cost one number
-	return {v = 2, on = AW.on(), seals = s, slots = slots, costs = costs, held = A.held(cfg, slots), bonus = cfg.bonus}
+	return {v = 2, on = AW.on(), seals = s, slots = slots, costs = costs, held = held, bonus = cfg.bonus}
 end
 
 function AW.push(player)
@@ -307,7 +321,9 @@ function AW.sync(player)
 		if id > 0 then
 			local info = R.catalog and R.catalog[id]
 			local _, _, _, aw = packedOf(player, id)
-			if not info or not aw then
+			if aw and unavailable(id) then
+				known[id] = true
+			elseif not info or not aw then
 				-- a slot with no awakened bit (a reset, a reassigned id): free
 				player:setStorageValue(k.awakenedSlots + i - 1, 0)
 				slots[i] = 0

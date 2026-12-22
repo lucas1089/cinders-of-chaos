@@ -40464,7 +40464,7 @@ gets exactly what it got before. `chaos_constants.lua` loads it and adds `Chaos.
 
 ## Launch check (O440) (`deploy/launch_check.py`, `chaos-ctl.sh launch-check`)
 
-`chaos-ctl.sh launch-check [--json] [--max-players N] [--launch "YYYY-MM-DD HH:MM"]` checks the **installed** server against the
+`chaos-ctl.sh launch-check [--beta] [--json] [--max-players N] [--launch "YYYY-MM-DD HH:MM"]` checks the **installed** server against the
 launch list and **changes nothing**. One line per check, `OK`, `WARN` or `FAIL`, a short name and one sentence, then
 `launch check: N FAIL, N WARN, N OK`. **Exit 1 when any check is FAIL**, else 0. `--json` prints one JSON line. A check that cannot
 run (a file is missing, the database is down, a Lua config does not read) is a FAIL that says why, never a crash and never a
@@ -40477,7 +40477,7 @@ never a guess.
 
 | Name | Reads | FAIL | WARN |
 |---|---|---|---|
-| `beta_config` | `beta_config.lua` `enabled` | true, or unreadable | |
+| `beta_config` | `beta_config.lua` `enabled` | true unless using Conferir beta (`--beta`), or unreadable | |
 | `beta_mode` | `beta_mode_config.lua` `enabled` (file only: beta mode is read at the start of the scripts) | true, or unreadable | |
 | `beta_cron` | `/etc/cron.d/chaos-beta-coins` (`CHAOS_BETA_CRON` for tests) | the file exists | |
 | `payments` | `pay-status`: providers, mock flag, Mercado Pago token kind | a mock provider; no payments status | no live provider; a Mercado Pago TEST token |
@@ -40490,7 +40490,7 @@ never a guess.
 | `dates_founder` | `founder_config.lua` (follows the launch, or its own window) | its own start that is not the launch, or any own window while open | |
 | `dates_creator` | `creator_codes_config.lua` `launchBonusStart`, `launchBonusDays` | cannot read | the start is not the launch, or its own while open |
 | `client_guard` | `config.lua` `clientGuardMode`, `clientGuardAllowDevKey`; the key: `CHAOS_CLIENT_KEY` of the env file, `clientGuardKey`, `clientGuardKeyFile` | mode off or not set; a dev key allowed; no key | mode `log` |
-| `world_pvp` | `config.lua` `worldType`; with `"pvp"`, `protectionLevel` and `pvp_optin_config.lua` `enabled` (F4 of docs/BETA_READINESS.md: the beta opens with PvP by choice, owner 2026-12-15) | open PvP: `"pvp"` with `enabled = false`, `"pvp-enforced"` or another value; `protectionLevel` below 50 (prod_config.py, O370); any of them unreadable | `"no-pvp"`: the F4 contingency (no PvP, the arena). The OK and the WARN name the engine they need, built with `src-patches/0102-pvp-optin.patch`: the binary is not read |
+| `world_pvp` | `config.lua` `worldType`; with `"pvp"`, `protectionLevel` and `pvp_optin_config.lua` `enabled` (F4 of docs/BETA_READINESS.md: the beta opens with PvP by choice, owner 2026-12-15) | open PvP: `"pvp"` with `enabled = false`, `"pvp-enforced"` or another value; `protectionLevel` other than 50 in either mode (prod_config.py, O370); any of them unreadable | `"no-pvp"`: the F4 contingency (no PvP, the arena). The OK and the WARN name the engine they need, built with `src-patches/0102-pvp-optin.patch`: the binary is not read |
 | `patch_notes` | `data/patchnotes/LAUNCHDATE.md` and `.pt-br.md` | | either missing; skipped (OK, "not checked") while no launch date is set |
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest database dump of the backup folder (`CHAOS_BACKUP_DIR/db/chaos-db-*.sql.gz`, `backup.sh`); a `.partial` of a killed run, the data archive and other files do not count | none | 24 hours old or more |
@@ -48686,7 +48686,8 @@ ultimate, out of the rotation; group 2 s). `server/tools/new_spells.py` reads th
 the Beastmaster 24 once every block is in (`--complete` asks every block). Attacks sit only in A1-A5. The spell cap is
 42 (`patch_spell_cap.py` `MAX_SPELLS`). `rotation_sim.py --ladder` pins A1-A4 at their rung and keeps A5 out.
 `tests/spell_ids_test.lua` refuses an id above 255 outside a block. `register_spells.py` writes a block line as a
-comment while `chaosWideSpellIds` is false ("Wide spell ids" above). `tests/class_spell_progression_test.lua` leaves the
+comment while `chaosWideSpellIds` is false ("Wide spell ids" above). For a release, list disabled line keys
+in `tools/disabled_spell_lines.txt` (one per line, docs/BETA.md 3.2). Both installation and client assembly read this list. `tests/class_spell_progression_test.lua` leaves the
 blocks to their slot levels.
 
 **Where a lot writes.** Its numbers in `data/scripts/chaos/new_spells_<line>_config.lua` (`ChaosNewSpells.register{...}`,

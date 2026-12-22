@@ -272,7 +272,9 @@ local function renderAwake(p, id, rank, pk, entry)
   local lines = {}
   for i = 1, AL.MAX_SLOTS do
     local held = awake.slots[i]
-    if held > 0 then
+    if held == -1 then
+      lines[#lines + 1] = tr('Slot %d: %s', i, tr('Unavailable'))
+    elseif held > 0 then
       lines[#lines + 1] = tr('Slot %d: %s', i, AL.nameOf(data, held, pt) or '?')
     else
       local c = awake.costs[i]

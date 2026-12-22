@@ -84,7 +84,7 @@ def wide_ids_on(data):
     return WIDE.parse(open(path, encoding='utf-8', errors='surrogateescape').read()) is True
 
 
-def split_wide(frag, wide):
+def split_wide(frag, wide, disabled=()):
     """(fragment, held back names, refused names): with wide False the instants of the O982 blocks are cut out of the
     fragment; an id over 255 outside the blocks is refused either way"""
     held, refused = [], []
@@ -97,6 +97,8 @@ def split_wide(frag, wide):
             return m.group(0)
         if sid > 255 and not NS.is_new(sid):
             refused.append(a.get('name', '?'))
+        elif sid in disabled:
+            return ''
         elif NS.is_new(sid) and not wide:
             held.append(a.get('name', '?'))
             return '<!-- %s (id %d) waits for chaosWideSpellIds (register_spells.py) -->' % (
@@ -121,7 +123,10 @@ def main():
             sys.exit(f'missing file: {p}')
 
     frag = open(frag_path, encoding='utf-8').read()
-    frag, held, refused = split_wide(frag, wide_ids_on(data))
+    disabled = NS.disabled_lines()
+    if disabled:
+        print('Disabled spell lines: ' + ', '.join(sorted(disabled)))
+    frag, held, refused = split_wide(frag, wide_ids_on(data), NS.disabled_ids(disabled))
     if refused:
         sys.exit('refusing to register: a spellid over 255 outside the O982 blocks 256-444: ' + ', '.join(refused))
     blocks = INSTANT.findall(re.sub(r'<!--.*?-->', '', frag, flags=re.S))

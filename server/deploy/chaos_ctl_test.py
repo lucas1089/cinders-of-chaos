@@ -4776,6 +4776,8 @@ def test_launch_check():
         put(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = true}\n')
         r = run('launch-check', '--max-players', '400')
         check(r.returncode == 1 and st(r).get('beta_config') == 'FAIL', 'launch-check: beta_config true: FAIL, exit 1')
+        r = run('launch-check', '--beta', '--max-players', '400')
+        check(r.returncode == 0 and st(r).get('beta_config') == 'OK', 'launch-check --beta allows starter coins')
         put(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = false}\n')
         put(os.path.join(tmp, 'chaos-beta-coins'), '* * * * * root true\n')
         r = run('launch-check', '--max-players', '400')

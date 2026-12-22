@@ -20,6 +20,7 @@ final class LaunchCheckCard {
     private final MainActivity a;
     private final Ui ui;
     private final MaterialButton run;
+    private final MaterialButton beta;
     private final MaterialButton copy;
     private final TextView summary;
     private final TextView out;
@@ -35,8 +36,11 @@ final class LaunchCheckCard {
                 + "chave do client, os patch notes, contagens do banco, o último backup e a versão instalada. As "
                 + "falhas vêm primeiro."));
         run = ui.secondary("Conferir", R.drawable.ic_refresh);
-        run.setOnClickListener(v -> load());
+        run.setOnClickListener(v -> load(false));
         b.addView(run, ui.gap(8));
+        beta = ui.secondary("Conferir beta", R.drawable.ic_refresh);
+        beta.setOnClickListener(v -> load(true));
+        b.addView(beta, ui.gap(4));
         copy = ui.secondary("Copiar", R.drawable.ic_copy);
         copy.setEnabled(false);
         copy.setOnClickListener(v -> a.copy(last, "Copiado."));
@@ -51,16 +55,18 @@ final class LaunchCheckCard {
         b.addView(out, ui.gap(4));
     }
 
-    private void load() {
+    private void load(boolean forBeta) {
         if (!a.store.configured()) {
             a.snack("Configure o servidor na aba Config.", false);
             return;
         }
         run.setEnabled(false);
+        beta.setEnabled(false);
         summary.setText("Conferindo…");
         out.setText("");
-        a.remote(a.ctl(LaunchCheckInfo.COMMAND), 120, (r, e) -> {
+        a.remote(a.ctl(LaunchCheckInfo.COMMAND + (forBeta ? " --beta" : "")), 120, (r, e) -> {
             run.setEnabled(true);
+            beta.setEnabled(true);
             if (e != null || r == null) {
                 Friendly f = Friendly.ofException(e != null ? e : new IllegalStateException("sem resposta"));
                 summary.setText(f.title + ". " + f.detail);
@@ -75,9 +81,11 @@ final class LaunchCheckCard {
                 copy.setEnabled(false);
                 return;
             }
-            last = LaunchCheckInfo.summary(rep) + "\n\n" + LaunchCheckInfo.render(rep);
+            String title = forBeta && rep.fails == 0 && rep.warns == 0 ? "Beta sem falhas ou avisos"
+                    : (forBeta ? "Beta · " : "") + LaunchCheckInfo.summary(rep);
+            last = title + "\n\n" + LaunchCheckInfo.render(rep);
             copy.setEnabled(true);
-            summary.setText(LaunchCheckInfo.summary(rep));
+            summary.setText(title);
             out.setText(LaunchCheckInfo.render(rep));
         });
     }

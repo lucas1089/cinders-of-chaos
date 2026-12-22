@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- B4. A instalação e o cliente usam a mesma seleção de lotes. Os sete seguem ligados. Falta conferir a seleção final e o servidor instalado com Conferir beta.
+
 - F2, run 51113523442. A sonda exige ferimento antes da cura e vida recuperada pela magia no bot. Para 257 e 364, registra alvo e dano. Falta validar no servidor de teste com 21 bots.
 
 - Ato VI, pendência do #832. O relatório do Gambler separa entregas diretas e arrastes confirmados. A regressão reproduz o zero da execução 50965396987 com um Mystic de nível 365. Falta conferir os slots numa nova campanha.
