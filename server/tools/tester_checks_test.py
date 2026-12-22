@@ -8630,6 +8630,9 @@ class ProofIO(SpellIO):
         self.tapping, self.helped = False, []
         self.parties = []
         self.answers = {'spellup state': {'on': True}, 'spellup log clear': {'cleared': True},
+                        'spellup line': {'aligned': True},
+                        'spellup auras ' + str(partner): {'active': [], 'kinds': {
+                            str(i): 'dodge' if i in (342, 396) else str(i) for i, (slot, _) in TX.new_spells_slots().items() if slot == 'aura'}},
                         'spellup log': lambda io: io.log(), 'spellup hurt 75': lambda io: io.hurt(),
                         'mount state': {'pz': False}, 'spellup lane rat': {'ready': True, 'mob': 1}}
 
@@ -8900,6 +8903,66 @@ class NewSpellProofs(unittest.TestCase):
                 self.assertIn('bot=[20, 30, 7] dir=1 target=123 pos=[21, 30, 7] distance=1', result.detail)
                 self.assertIn('target damage=%s' % damage, result.detail)
                 self.assertEqual(io.ran, [sid])
+
+    def test_f2_line_retry_and_no_impact(self):
+        for second in (False, True):
+            io = ProofIO([spell('dash', 'attack', 1, id=257)], ('hit',))
+            answers = iter([False, second])
+            io.answers['spellup line'] = lambda _: {'aligned': next(answers)}
+            result = self.go(io)
+            self.assertEqual(len(io.lanes()), 2)
+            self.assertEqual(io.ran, [257] if second else [])
+            self.assertEqual(result.status, TX.FAIL if second else TX.SKIP, result.detail)
+            self.assertIn('hit nothing' if second else 'off axis', result.detail)
+
+    def test_f2_silent_dash_is_not_excused_by_a_later_lost_target(self):
+        io = ProofIO([spell('dash', 'attack', 1, id=257)], ('cast',))
+        answers = iter([True, False, False])
+        io.answers['spellup line'] = lambda _: {'aligned': next(answers)}
+        result = self.go(io)
+        self.assertEqual(result.status, TX.FAIL, result.detail)
+        self.assertIn('server ran no cast', result.detail)
+
+    def test_f2_partner_still_probing_a_competing_aura(self):
+        class Busy(ProofIO):
+            def io_of(self, name):
+                return self
+
+            class bot:
+                probing_spells = True
+
+        io = Busy([spell('cloak', 'support', 1, id=342)])
+        partner, reason = run(TX.new_spell_partner(io, 'Tester New', 100, [396], {}))
+        self.assertIsNone(partner)
+        self.assertIn('competing aura [342]', reason)
+
+    def test_f2_aura_timers_and_missing_bars(self):
+        class Pool(ProofIO):
+            async def partners(self, n, low):
+                return ['Tester Bbb', 'Tester Ccc']
+
+            def release_partner(self, name, other):
+                released.update((name, other))
+
+        for invisible, covered in ((False, False), (True, False), (True, True)):
+            released = set()
+            io = Pool([spell('still', 'support', 1, id=396)], ('bar', 'ally') if invisible else ())
+            candidate = io.answers['spellup auras Tester Bbb']
+            candidate['active'] = [342]
+            io.answers['spellup auras Tester Ccc'] = dict(candidate, active=[405])
+            io.answers['spellup ally Tester Ccc'] = {'dist': 2, 'sameFloor': True}
+            if covered:
+                io.bar.add('ns_cloakoftheguild')
+                io.ally_bar.add('ns_cloakoftheguild')
+            result = self.go(io)
+            self.assertEqual(io.parties[0], ('Tester Ccc',))
+            self.assertIn('Tester Bbb', released)
+            self.assertIn('ally=Tester Ccc', result.detail)
+            self.assertEqual(io.helped.count('spellup auras Tester Ccc'), 3 if invisible else 2)
+            self.assertIn('distance=2 bot bar=', result.detail)
+            self.assertIn('ally bar=', result.detail)
+            self.assertEqual(result.status, TX.FAIL if invisible else TX.PASS, result.detail)
+            self.assertEqual('covered by competing aura [342]' in result.detail, covered, result.detail)
 
     def test_f2_unread_bar_and_party_survive_a_failure(self):
         class Missing(ProofIO):

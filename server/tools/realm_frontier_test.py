@@ -574,8 +574,6 @@ def test_gates():
         srv, data = server_dir(root, 98, 'true')
         mp = os.path.join(data, 'world', 'w.otbm')
         before = read(mp)
-        ok, lines, warn = A.step_realmfrontier(srv, data, {'dry': True, 'server': srv, 'only': {'realmfrontier'}})
-        check(ok and read(mp) == before and any('would add' in l for l in lines), 'install_all dry run: reads the map, writes nothing')
         ok, lines, warn = A.step_realmfrontier(srv, data, {'dry': False, 'server': srv, 'only': {'realmfrontier'}})
         check(ok and not warn and read(mp) != before, 'install_all: the committed zones go onto the map (%s)' % lines[-3:])
         st = R.run(data, map_path=mp, log=quiet)

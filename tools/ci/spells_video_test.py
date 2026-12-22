@@ -108,7 +108,7 @@ class Static(unittest.TestCase):
         self.assertIn('zz_spell_showcase.lua', inst)
         self.assertIn('zz_spell_showcase_core.lua', inst)
         # the showcase is installed after the helper and before the server starts (install_switches may sit between)
-        self.assertRegex(sh, r'install_tester_helper\ninstall_spell_showcase\n(install_switches\n)?start_tfs')
+        self.assertRegex(sh, r'install_tester_helper\ninstall_loadtest_scripts\ninstall_spell_showcase\n(install_switches\n)?start_tfs')
         chars = re.search(r"new_showcase\(\) \{.*?^\}", sh, re.S | re.M).group(0)
         self.assertIn("'$PN', 6,", chars, 'a showcase character is a group 6 staff character')
         self.assertIn('VALUES (\'$PA\', SHA1(\'$PP\'), 6', chars)
@@ -253,7 +253,6 @@ class Static(unittest.TestCase):
         got = dict((c, int(v)) for c, v in re.findall(r'(\w+) = \{\n    vocation = (\d+),', logic))
         self.assertEqual(got, CLASSES)
 
-    @unittest.skipUnless(shutil.which('awk'), 'needs awk')
     def test_all_new_scenes_have_a_single_target_in_range(self):
         helper = read('server', 'tools', 'spell_showcase.lua')
         self.assertIn('if C.NEW then', helper)
@@ -275,6 +274,7 @@ class Static(unittest.TestCase):
         for i in (260, 267, 269, 274, 277, 278, 358, 419, 440):
             self.assertEqual(distances[i], 1)
 
+    @unittest.skipUnless(shutil.which('awk'), 'needs awk')
     def test_templar_stage_matches_client_casts(self):
         sh = read('tools', 'ci', 'spells_video.sh')
         program = sh.split('if ! awk -v key=')[1].split("'")[1]

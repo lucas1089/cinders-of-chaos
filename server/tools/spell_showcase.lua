@@ -55,7 +55,7 @@ local function keepPack(player)
 	end
 end
 
--- New films run sequentially in one disposable cave. Remove the dummy
+-- New films run sequentially in one disposable room. Remove the dummy
 -- without killing it, even between variants of the same spell.
 local scene, ratId, owner, home
 local distances = {
@@ -75,7 +75,7 @@ local function clearRat()
 end
 
 local function cleanFloor(pos)
-	-- Another class may have filmed in this cave on the same server.
+	-- Another class may have filmed in this room on the same server.
 	for x = -8, 8 do
 		for y = -6, 6 do
 			local tile = Tile(Position(pos.x + x, pos.y + y, pos.z))
@@ -87,6 +87,49 @@ local function cleanFloor(pos)
 			end
 		end
 	end
+end
+
+-- Build once, away from the login cave. Leave room for camera movement
+-- and check neighbouring floors before creating anything in the void.
+local origin, backstage
+local function marble(at)
+	local tile = assert(Game.createTile(at, true))
+	assert(Game.createItem(407, 1, at) and tile:getGround(), "missing film floor")
+end
+
+local function emptyRoom(center)
+	if Tile(Position(center.x + 32, center.y, center.z)) then return false end
+	for x = -16, 16 do
+		for y = -16, 16 do
+			for z = center.z - 2, center.z + 2 do
+				if Tile(Position(center.x + x, center.y + y, z)) then return false end
+			end
+		end
+	end
+	return true
+end
+
+local function filmRoom()
+	if origin then return origin end
+	-- Look between the rift grid and the deep areas, never inside either.
+	local center
+	for x = 22000, 23000, 64 do
+		local candidate = Position(x, 22000, 10)
+		if emptyRoom(candidate) then
+			center = candidate
+			break
+		end
+	end
+	assert(center, "no empty film room")
+	backstage = Position(center.x + 32, center.y, center.z)
+	for x = -16, 16 do
+		for y = -16, 16 do
+			marble(Position(center.x + x, center.y + y, center.z))
+		end
+	end
+	marble(backstage)
+	origin = center
+	return origin
 end
 
 local function stage(player, id)
@@ -111,9 +154,11 @@ local function stage(player, id)
 		if tile and tile:getGround() and not tile:getTopCreature() and not tile:hasFlag(TILESTATE_PROTECTIONZONE)
 				and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_TELEPORT)
 				and not tile:hasFlag(TILESTATE_FLOORCHANGE) and pos:isSightClear(at, true) then
-			rat = Game.createMonster("Rat", at, false, false)
-			if rat and rat:getPosition():getDistance(at) ~= 0 then
-				rat:remove() -- the engine chose a neighbouring tile
+			-- placeCreature sends CONST_ME_TELEPORT to witnesses. Enter
+			-- view by movement instead (sendAddCreature with isLogin=false).
+			rat = Game.createMonster("Rat", backstage, false, false)
+			if rat and (not rat:teleportTo(at) or rat:getPosition():getDistance(at) ~= 0) then
+				rat:remove()
 				rat = nil
 			end
 			if rat then
@@ -137,7 +182,7 @@ end
 local function setup(player, id)
 	if owner ~= classKey(player) then
 		reset()
-		owner, home = classKey(player), player:getPosition()
+		owner, home = classKey(player), filmRoom()
 	end
 	clearRat()
 	if player:getPosition():getDistance(home) > 0 then
