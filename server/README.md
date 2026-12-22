@@ -30357,7 +30357,7 @@ led back too.
 
 - The spawn block of a display monster had no `direction`, so the engine put it facing north. A monster in a north cell showed its back to the teleport and the player.
 - `install_content_areas.py` now writes `direction` on every display block: 2 (south) for a cell north of the corridor's middle row, 0 (north) for a cell south of it (`display_facing`). An old block without it is written again; a second run changes nothing.
-- `hunt_teleports.lua` turns a display monster to the same direction at its spawn and at every think (`ChaosHallDisplayGuard.onThink`, rule `ChaosHuntTeleportsCore.displayFacing`). This also holds the base server's own display blocks and a turn toward a player standing near.
+- `hunt_teleports.lua` turns a display monster to the same direction at its spawn and at every think (`ChaosHallDisplayFacing.onThink`, rule `ChaosHuntTeleportsCore.displayFacing`). This also holds the base server's own display blocks and a turn toward a player standing near.
 - Run the install step `contentareas` again on the VPS to write the attribute; the Lua part works at once.
 
 ## Quest hall showcase (O361) (`tools/patch_quest_showcase.py`, `tools/quest_showcase.json`, install step `questshowcase`)
@@ -46453,6 +46453,9 @@ coordinates outside `place()`. They do nothing on the world.
 
 Owner 2026-12-16: "coloque os NPCs em lojas próprias com as plaquinhas, atrás de balcões". Before, our own NPCs
 (Veyra, Mordecai, the Loot Buyer and the others) stood on the plaza grass of each campaign city.
+
+Reinstall existing campaign worlds with `tools/install_world.py` to restore the `shops` list in
+`data/lib/chaos_campaign.lua`. Without it neither the faction placer nor the city fallback knows Cantor Velith's spot.
 
 **Stalls.** `world_campaign.SHOP_NPCS` names every trading or service NPC: where it stands, a trade, a sign item and
 the sign text in pt-BR and English. "all" gives a stall in every city (Veyra, Mordecai, the Loot Buyer, the Material

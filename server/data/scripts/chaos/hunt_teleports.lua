@@ -143,21 +143,25 @@ function guard.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end
+guard:register()
+
 -- a display monster keeps facing its teleport (O713): the engine turns an idle monster to a player near it, and
--- an unset spawn direction is north; turn it back at every think
-function guard.onThink(creature, interval)
+-- an unset spawn direction is north. Each CreatureEvent accepts only one callback.
+local facing = CreatureEvent("ChaosHallDisplayFacing")
+function facing.onThink(creature, interval)
 	local d = creature and H.displayFacing(cfg, creature:getPosition())
 	if d and creature:getDirection() ~= d then
 		pcall(function() creature:setDirection(d) end)
 	end
 	return true
 end
-guard:register()
+facing:register()
 
 local displaySpawn = EventCallback
 displaySpawn.onSpawn = function(self, position, startup, artificial)
 	if not self:getMaster() and HT.isDisplaySpot(position) then
 		self:registerEvent("ChaosHallDisplayGuard")
+		self:registerEvent("ChaosHallDisplayFacing")
 		local d = H.displayFacing(cfg, position)
 		if d then
 			pcall(function() self:setDirection(d) end)
