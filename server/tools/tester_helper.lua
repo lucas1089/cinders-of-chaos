@@ -5572,7 +5572,9 @@ end
 function H.riftHit(run, id, origin, damage)
 	if not run or run.state ~= "running" or run.size ~= 1 or not origin or damage <= 0 then return end
 	local phase = run.bossIds and run.bossIds[id] and "boss" or run.aliveIds and run.aliveIds[id] and "pack"
-	local kind = origin == ORIGIN_SPELL and "Spell" or (origin == ORIGIN_MELEE or origin == ORIGIN_RANGED) and "Weapon"
+	-- O359: the Mystic's wand uses origin 5 even when the engine exports no Lua constant.
+	local weapon = origin == ORIGIN_MELEE or origin == ORIGIN_RANGED or origin == (ORIGIN_WAND or 5)
+	local kind = origin == ORIGIN_SPELL and "Spell" or weapon and "Weapon"
 	if phase and kind then
 		local key = phase .. kind
 		run.testerHits = run.testerHits or {}

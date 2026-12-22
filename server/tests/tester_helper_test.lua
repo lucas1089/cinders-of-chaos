@@ -2533,6 +2533,7 @@ do
 		H.riftHit(run, 7, 10, 5)
 		H.riftHit(run, 7, 12, 4)
 		H.riftHit(run, 8, 11, 6)
+		H.riftHit(run, 8, ORIGIN_WAND or 5, 13)
 		H.riftHit(run, 8, 12, 3)
 		H.riftHit(run, 8, 99, 50)
 		H.riftHit(run, 9, 12, 50)
@@ -2541,7 +2542,7 @@ do
 		ORIGIN_MELEE, ORIGIN_RANGED, ORIGIN_SPELL = melee, ranged, spell
 		eq(run.testerHits.packWeapon, 5, "rift pack melee")
 		eq(run.testerHits.packSpell, 4, "rift pack spell")
-		eq(run.testerHits.bossWeapon, 6, "rift guardian ranged")
+		eq(run.testerHits.bossWeapon, 19, "rift guardian ranged and Mystic wand")
 		eq(run.testerHits.bossSpell, 3, "rift guardian spell only during combat")
 	end
 	local riftClose, given = 0, 0
