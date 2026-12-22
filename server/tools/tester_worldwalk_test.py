@@ -1685,8 +1685,8 @@ eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), 'g
 ok(g.clock >= W.GRIND_MAX, 'the limit is GRIND_MAX')
 g = Grinder(Map(), 'Grinder', at=(1004, 1004, 6))
 rec = {}
-eq((asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), rec.get('skipped')), ('foot', 'another floor'),
-   'the last hunt on another floor: no wait')
+eq((asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), rec.get('to')), ('foot', 12),
+   'a temple on another floor does not waive the level gate')
 
 
 
@@ -3341,6 +3341,145 @@ got = W.story_fold(run2, {'state': sub, 'region': {'id': 'story', 'targets': []}
 eq((got['deaths'], got['deaths_session'], got['room_fails'], run2['deaths_session']), (4, 6, 2, 6),
    'the deaths of the walk (its gates too) and of the session, the room refusals')
 eq(got['credit_waits'], {'a1s2': 1500}, 'the wait each kill step reached goes to the report')
+
+# Matrix 51026080717: per-bot order, real act labels, and no retroactive failure.
+mixed = W.new_state([], {})
+acts = dict(reg2, targets=[dict(t, region='act:ato%d' % i) for i, t in enumerate(reg2['targets'])])
+W.row(mixed, acts['targets'][1], 'fail', 'died in combat')
+W.not_reached(mixed, [acts])
+eq([r['reason'] for r in mixed['rows'][1:]], ['not reached: the run ended first', 'not reached: an earlier target failed'],
+   'only subsequent steps of this story follow the failure')
+
+
+class QueueBot(TakenBot):
+    async def helper(self, command, kind, wait=4.0):
+        if command.startswith('tile ') and tuple(map(int, command.split()[1:])) == self.taken:
+            return dict(pos=self.pos, creature=True, who='player', ground=True)
+        return await super().helper(command, kind, wait)
+
+
+queued = QueueBot(walk4, (5, 3, 7), (6, 3, 7))
+queued.step_events = {'occupied': 1}
+how, qs = asyncio.run(walk_once(WR.Router.from_grid(walk4), queued, goal4))
+eq((how, qs['routes'].get('queues'), qs['routes'].get('pack_waits', 0)), ('foot', 1, 0), 'player queue takes the other gap')
+queued = QueueBot(passage, (5, 3, 7), (6, 3, 7))
+queued.step_events = {'occupied': 1}
+how, qs = asyncio.run(walk_once(narrow, queued, far_end))
+ok(how not in ('foot', W.NO_WAY) and qs['routes'].get('queues') == 6, 'bounded queue on a blocked single lane')
+
+
+class Scout(Bot):
+    foes_at = 0
+    foes = []
+
+    async def helper(self, command, kind, wait=4.0):
+        if command == 'foes':
+            return {'foes': self.foes}
+        return await super().helper(command, kind, wait)
+
+
+scout = Scout(Map(), 'Scout')
+area = [(1000, 1000, 7), (1005, 1000, 7), (1007, 1000, 7)]
+scout.last_pos = scout.pos
+empty, rec = {}, {}
+asyncio.run(W.hunt_hold(scout, scout, {}, kill_step, scout.pos, area, empty, rec))
+eq((sorted(empty), scout.clock), (area[:2], 0), 'confirmed empty aim radius: move on before another rotation')
+scout.foes = [dict(x=1007, y=1002, z=7, dist=7)]
+asyncio.run(W.hunt_hold(scout, scout, W.new_state([], {}), kill_step, scout.pos, area, empty, rec))
+ok(rec.get('approaches') == 1 and W.cheb(scout.pos, (1007, 1002, 7)) <= 5, 'approach a wandering monster outside aim range')
+scout.foes = [dict(x=1007, y=1006, z=7, dist=6)]
+asyncio.run(W.hunt_hold(scout, scout, W.new_state([], {}), kill_step, scout.pos, area, empty, rec))
+eq(rec['approaches'], 1, 'never follow a monster outside the hunt')
+scout.health = 30
+scout.checks = 0
+
+
+async def retreat():
+    scout.checks += 1
+    return True
+
+
+scout.retreat_if_due = retreat
+asyncio.run(W.recover_before_pull(scout))
+eq(scout.checks, 1, 'low health: try retreat before the next pack')
+shield = DryGrind(Map(), 'Shield', at=(1004, 1004, 7))
+shield.mana_role = lambda: 'shield'
+shield.inventory = [(100, 38)]
+eq(asyncio.run(W.level_gate(shield, shield, W.new_state([], {}), dict(gated2[2]), {})), 'grind shield potions out',
+   'a shield bot cannot start a dry hunt without a mana reserve')
+
+
+async def relog_story(deaths, wrong_temple=False):
+    # Drive the session entry point twice, including its done fence and end-of-run aggregation.
+    b = Bot(Map(), 'Relog')
+    b.args = SimpleNamespace(foot_campaign=True)
+    b.died, b.deaths_total, b.deaths_at, b.level = False, 0, [], 90
+    b.live_set = lambda **kwargs: None
+    b.explorer_of = lambda: b
+    b.alive = lambda: not b.died
+    run = W.new_state([], {})
+    b.results = SimpleNamespace(d={'worldwalk': run})
+    targets = [W.target('act:ato1:' + str(i), 'zone', 'act:ato1', (1000 + i, 1000, 7), 'hunt',
+                        act_index=1, step=i + 1, shop={'gambler': True}) for i in range(3)]
+    region = dict(id='story', kind='story', name='test', acts=[1, 1], start=b.pos, targets=targets)
+    run['planned'] = len(targets)
+    sub = W.new_state([region], {})
+    mine = dict(region=region, state=sub, started=False, outcome='not started')
+    clock = {'stop': False}
+    walked, trips = [], []
+    old = _T.WORLDWALK, _T.ExploreIO, W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock
+
+    async def leg(io, ex, state, t, near):
+        walked.append(t['step'])
+        if t['step'] == 2 and io.deaths_total < deaths:
+            io.died = True
+            io.deaths_total += 1
+            return 'gone'
+        io.pos = t['x'], t['y'], t['z']
+        return 'foot'
+
+    async def buy(io, ex, state, shop, record):
+        trips.append((io.pos, shop.get('gambler')))
+        return 'foot'
+
+    async def stock(*args):
+        return (100, 500)
+
+    async def earned(*args):
+        return 'foot'
+
+    try:
+        _T.WORLDWALK = dict(foot={b.name: mine}, done=set(), regions={}, ramped=0)
+        _T.ExploreIO = lambda bot, clock: bot
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = leg, earned, buy, stock
+        await _T.worldwalk_do(b, clock)
+        eq((mine['outcome'], clock['stop'], _T.story_all_through(), 'deaths' in mine), ('recovering', False, False, False),
+           'a death waits for a login, without freezing the counters or stopping other walkers')
+        b.died, b.pos = False, (1200, 1200, 7) if wrong_temple else region['start']
+        await _T.worldwalk_do(b, clock)
+        eq((clock['stop'], b.cmds.count('campaign act 1')), (True, 1), 'no second act unlock')
+        b.deaths_total += 1   # after the walk: only the session sees it
+        _T.worldwalk_end([b], b.results)
+        story = run['story'][b.name]
+        eq((story['deaths'], story['deaths_session'], run['deaths'], run['deaths_session']),
+           (deaths, deaths + 1, deaths, deaths + 1), 'walk and session counters remain distinct')
+        eq((len(run['rows']), run['rows'][1]['deaths'], run['rows'][1]['attempts'][0]['result']), (3, deaths, 'fail'),
+           'one row per target with the failed attempt retained')
+        if wrong_temple:
+            eq((walked, story['fail']), ([1, 2], 1), 'never resume from an arbitrary tile')
+        else:
+            eq(trips[2], (region['start'], True), 'shop with gear after the temple login')
+            eq((walked, story['done'], story['fail']), ([1, 2, 2, 3], True, 0) if deaths == 1 else ([1, 2, 2], False, 1),
+               'resume the same target just once, even when it dies again')
+    finally:
+        _T.WORLDWALK, _T.ExploreIO, W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = old
+
+
+asyncio.run(relog_story(1))
+asyncio.run(relog_story(2))
+asyncio.run(relog_story(1, True))
+eq(W.retry_story(dict(rows=[dict(result='fail', reason='died in combat', deaths=1)], teleports=0, recoveries=W.STORY_RECOVERIES),
+                 acts, SimpleNamespace(died=True)), False, 'whole walk recovery limit')
 
 if FAILS:
     print('\n'.join(FAILS))
