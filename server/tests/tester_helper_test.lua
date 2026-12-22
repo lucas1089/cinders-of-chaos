@@ -4687,6 +4687,10 @@ do
 	check(H.parseSpellup("sig").what == "sig" and H.parseSpellup("sig clear").clear == true and H.parseSpellup("fstat clear").what == "fstat" and H.parseSpellup("sig x") == nil,
 		"spellup: sig and fstat [clear]")
 	local pk = H.parseSpellup("pick 200 1 2")
+	local ln = H.parseSpellup("lane rat 287")
+	check(ln.what == "lane" and ln.rat == true and ln.spell == 287 and H.parseSpellup("lane rat").spell == nil and H.parseSpellup("lane").rat == false
+		and H.parseSpellup("lane rat x") == nil, "F2: spellup lane [rat [ID]]: the spell the Rat is for")
+	check(H.parseSpellup("chi").what == "chi" and H.parseSpellup("chi 5") == nil, "F2: spellup chi")
 	check(H.parseSpellup("mob clear").what == "mob" and H.parseSpellup("mob clear").clear == true and H.parseSpellup("mob").clear == nil and H.parseSpellup("mob x") == nil, "spellup: mob [clear]")
 	eq(H.parseSpellup("mana").what, "mana", "spellup: mana (phase 8c, TEST ONLY: mana to the top)")
 	check(pk.what == "pick" and pk.spell == 200 and pk.f1 == 1 and pk.f2 == 2 and H.parseSpellup("pick 200 3 0") == nil and H.parseSpellup("pick 200 1") == nil, "spellup: pick SPELL F1 F2")
@@ -4786,13 +4790,19 @@ do
 	check(spellHits == 2, "the wrapper of the combat log calls the original")
 	local stranger = creature(268436102, "Ana Three", {player = true})
 	rf(stranger, mon, ORIGIN_SPELL, 1)
+	-- F2: the health a new heal gave, per spell id (live run 51024520874: 417 read no rise with monsters hitting the bot)
+	ChaosCombatLog.healSpellHook(sup, sup, 250, 417)
+	ChaosCombatLog.healSpellHook(sup, mon, 120.6, 417)
+	ChaosCombatLog.healSpellHook(stranger, stranger, 999, 417)
 	say2("spellup log #902")
 	out = last(sup)
+	check(out:find('"heals":[[417,2,370]]', 1, true), "F2: spellup log: the heals of a tester and the health they gave, no stranger's: " .. out)
 	check(out:find('"log":[[200,1,1.0900,1,1.1500,1.1500,1,1.1000,2,1000,600,1.1000,1.1000]]', 1, true), "spellup log: factors, combo and awakening procs, the hits and their total and best")
 	check(out:find('"fires":[["steam_burst",', 1, true) and out:find(',' .. mon.id .. ',', 1, true), "spellup log: the combo row that fired, the target and the time")
 	say2("spellup log clear #903")
 	say2("spellup log #904")
 	check(last(sup):find('"log":[]', 1, true), "spellup log clear: the log is empty after it")
+	check(last(sup):find('"heals":[]', 1, true), "F2: spellup log clear: the heals too")
 	-- grants
 	ChaosSpellForms.element = function(sid) return sid == 200 and "fire" or nil end
 	say2("spellup combos #930")
@@ -6072,6 +6082,84 @@ do
 	check(row.hp == 25 and row.dist == 3 and row.res.holy == -15 and row.onMe == true, "a foe row: health percent, distance, resists, on me")
 	local row2 = H.foeRow({name = "Rat", id = 8, hp = 1, max = 0, x = 10, y = 9, z = 7, elements = nil, target = 9}, {x = 10, y = 10, z = 7}, 3)
 	check(row2.hp == 0 and row2.onMe == nil and next(row2.res) == nil, "a foe of no max health, not on me")
+end
+
+-- F2: the lane of the new spells probe: the bot's own tile when it is open (no teleport, no stair-hop pacify), a teleport named
+-- `moved`, Rats pinned to their tiles, a rain spell's Rat with pinned Rats round it (live run 51024520874: 287 hit nothing with one Rat)
+do
+	local keep = {Tile, Game.createMonster, ChaosNewSpells, TILESTATE_PROTECTIONZONE, TILESTATE_BLOCKSOLID}
+	TILESTATE_PROTECTIONZONE = TILESTATE_PROTECTIONZONE or 8
+	TILESTATE_BLOCKSOLID = TILESTATE_BLOCKSOLID or 16
+	local pz, wall = {}, function() return false end
+	Tile = function(p)
+		return {getGround = function() return true end, getTopCreature = function() return nil end,
+			hasFlag = function(_, f) return (f == TILESTATE_PROTECTIONZONE and pz[p.x .. "," .. p.y] == true)
+				or (f == TILESTATE_BLOCKSOLID and wall(p.x, p.y)) end}
+	end
+	local made = {}
+	Game.createMonster = function(name, pos)
+		local m = {id = 9000 + #made, pos = pos, blocked = false}
+		function m:getId() return self.id end
+		function m:setMaxHealth(v) self.max = v end
+		function m:setHealth(v) self.hp = v end
+		function m:setMovementBlocked(v) self.blocked = v end
+		made[#made + 1] = m
+		return m
+	end
+	ChaosNewSpells = {byId = {[287] = {shape = "rain", radius = 3, drops = 12}, [256] = {shape = "line"},
+		[320] = {shape = "rain", radius = 3, drops = 10}, [323] = {shape = "rain", radius = 4, drops = 10}}}
+	local bot = {pos = {x = 100, y = 100, z = 7}, tele = 0}
+	function bot:getPosition() return {x = self.pos.x, y = self.pos.y, z = self.pos.z} end
+	function bot:teleportTo(p) self.pos, self.tele = {x = p.x, y = p.y, z = p.z}, self.tele + 1 return true end
+	function bot:getId() return 77 end
+	function bot:setDirection() end
+	function bot:setTarget(m) self.target = m end
+	function bot:getTarget() return self.target end
+	local SU = TesterHelper.spellup
+	local a = SU.lane(bot, true, 256)
+	check(a.ready == true and a.mob == 1 and a.pack == 0 and a.moved == false and bot.tele == 0, "F2 lane: the open tile of the bot, no teleport")
+	check(made[1].blocked == true and made[1].hp == 5000000, "F2 lane: the Rat pinned and sturdy")
+	made = {}
+	a = SU.lane(bot, true, 287)
+	check(a.pack == 25 and #made == 26 and a.moved == false and a.sure == true,
+		"F2 lane: 287 gets 26 Rats on its open disc of 37 (37 - 12 + 1), no more: " .. tostring(a.pack))
+	local allPinned = true
+	for _, m in ipairs(made) do allPinned = allPinned and m.blocked end
+	check(allPinned, "F2 lane: every Rat of the pack pinned")
+	-- a corridor of 3 rows: 21 open tiles of the disc, 26 needed (37 - 12 + 1) so no draw of 12 distinct drops misses them all
+	wall = function(x, y) return x < 130 and math.abs(y - 100) > 1 end
+	made = {}
+	a = SU.lane(bot, true, 287)
+	check(a.moved == true and a.pack + 1 >= 26 and bot.pos.x > 120, "F2 lane: a corridor is no rain spot, the bot goes to an open one: "
+		.. tostring(a.pack) .. " at " .. tostring(bot.pos.x))
+	for _, m in ipairs(made) do
+		check(not wall(m.pos.x, m.pos.y), "F2 lane: no Rat in a wall")
+	end
+	-- 320 sweeps its whole disc and 323 drops its first meteor on the target: one Rat, the bot's own tile
+	wall = function() return false end
+	bot.pos, bot.tele = {x = 100, y = 100, z = 7}, 0
+	for _, sid in ipairs({320, 323}) do
+		made = {}
+		a = SU.lane(bot, true, sid)
+		check(a.pack == 0 and #made == 1 and a.moved == false and a.sure == nil, "F2 lane: " .. sid .. " has its target sure: one Rat, no fill")
+	end
+	-- no sure 287 spot in reach (a corridor everywhere): the most open spot, `sure` false, and the search stops at its Tile reads
+	local reads, realTile = 0, Tile
+	Tile = function(p) reads = reads + 1 return realTile(p) end
+	wall = function(_, y) return math.abs(y - 100) > 1 end
+	made = {}
+	a = SU.lane(bot, true, 287)
+	check(a.mob == 1 and a.sure == false and a.pack + 1 == #made and #made < 26, "F2 lane: no sure rain spot: the most open one, named: "
+		.. tostring(a.sure) .. " " .. #made)
+	check(reads < 20000 + 400, "F2 lane: the rain spot search stops at its Tile reads: " .. reads)
+	Tile = realTile
+	wall = function() return false end
+	bot.pos, bot.tele = {x = 100, y = 100, z = 7}, 0
+	pz["100,100"] = true
+	made = {}
+	a = SU.lane(bot, true, 256)
+	check(a.moved == true and bot.tele == 1 and a.ready == true, "F2 lane: a protection zone tile: teleported, `moved` named for the stair-hop wait")
+	Tile, Game.createMonster, ChaosNewSpells, TILESTATE_PROTECTIONZONE, TILESTATE_BLOCKSOLID = keep[1], keep[2], keep[3], keep[4], keep[5]
 end
 
 print = origPrint

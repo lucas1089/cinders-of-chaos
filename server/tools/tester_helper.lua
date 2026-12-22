@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 79
+HELPER_VERSION = 82
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -6102,6 +6102,7 @@ local SU = T.spellup
 SU.lastRow, SU.fires = SU.lastRow or {}, SU.fires or {} -- the combo row that just fired, per bot; the fires of a bot {row id, target id, ms}
 SU.casts = SU.casts or {} -- bot id -> {spell id -> casts the server ran} (phase 8c)
 SU.mobs = SU.mobs or {} -- bot id -> the ids of the Rats of its last `mob` (phase 8c)
+SU.heals = SU.heals or {} -- bot id -> {spell id -> {heals, health given}} (F2)
 local function nowMs()
 	return os.mtime and os.mtime() or os.time() * 1000
 end
@@ -6455,6 +6456,24 @@ local function suWrap()
 			end
 			return orig(owner, summon, creature, amount, spellId, ...)
 		end
+		-- F2: the health a new heal really gave, per bot and spell id (CL.healSpellHook: the effective heal, overheal left out); `log` sends it
+		-- as `heals` (live run 51024520874: 417 read no rise on the bot's health with monsters hitting it, nothing told the heal from no heal)
+		local origHeal = CL.healSpellHook
+		CL.healSpellHook = function(healer, ally, eff, spellId, ...)
+			if spellId and eligible(healer) then
+				local byP = SU.heals[healer:getId()]
+				if not byP then
+					byP = {}
+					SU.heals[healer:getId()] = byP
+				end
+				local e = byP[spellId] or {0, 0}
+				e[1], e[2] = e[1] + 1, e[2] + (tonumber(eff) or 0)
+				byP[spellId] = e
+			end
+			if origHeal then
+				return origHeal(healer, ally, eff, spellId, ...)
+			end
+		end
 	end
 end
 
@@ -6553,21 +6572,72 @@ local function suHealth(player)
 	return out
 end
 
+-- F2: the rain spells whose drops are drawn on their disc with no tile sure (AttackKit, spell_shapes_core.lua S.rain): the lane fills the disc
+local RAIN_DRAWN = {[287] = true}
+local RAIN_LOOKS = 20000 -- Tile reads a rain spot search may take in one call (the game thread waits for it)
+
+-- a TEST ONLY Rat of the lane stays on its tile (a delayed spell of radius 0 lands where it stood); pcall: an engine without the call
+local function suPin(m)
+	pcall(function()
+		m:setMaxHealth(5000000)
+		m:setHealth(5000000)
+		if m.setMovementBlocked then
+			m:setMovementBlocked(true)
+		end
+	end)
+end
+
 -- F2 only. A cardinal melee target with four clear steps behind it for leaps.
 -- Search outwards from the hunt, including when the hunt itself is in a PZ.
-function SU.lane(player, rat)
+-- `spell`: the id of the new spell the Rat is for; a rain spell (12 drops on distinct random tiles of its disc) takes a spot whose disc
+-- round the target has at most drops - 1 tiles without a Rat and fills the rest with pinned Rats: no draw misses them all (live run
+-- 51024520874: 287 hit nothing on 2 of 3 bots with one Rat; 8 Rats still missed 2.8% of casts, a corridor up to 45%).
+-- `moved`: the bot was teleported; the engine's stair-hop delay pacifies it for about 2 s after a teleport, and an attack spell said
+-- in that time is refused as exhausted.
+function SU.lane(player, rat, spell)
 	local here = player:getPosition()
+	local looks = 0 -- Tile reads of this call: a rain spot search stops at RAIN_LOOKS
 	local function free(p, origin)
+		looks = looks + 1
 		local t = Tile(p)
 		return t and t:getGround() and not houseTile(t) and not t:hasFlag(TILESTATE_PROTECTIONZONE)
 			and not t:hasFlag(TILESTATE_BLOCKSOLID) and not t:hasFlag(TILESTATE_TELEPORT)
 			and not t:hasFlag(TILESTATE_FLOORCHANGE) and (origin or not t:getTopCreature())
 	end
-	local function stage(x, y)
+	-- F2: a rain spell's drops are distinct tiles of its disc (spell_shapes_core.lua S.rain); with a Rat on all but drops - 1 of them
+	-- one drop always lands on a Rat. `rain`: the Rats the disc must hold, nil for any other spell. Only RAIN_DRAWN: 320 sweeps every
+	-- tile of its disc from the target and 323 drops its first meteor on the target (_mysticline.lua ML.spiral, ML.meteorTiles)
+	local N = rawget(_G, "ChaosNewSpells")
+	local spec = spell and RAIN_DRAWN[spell] and N and N.byId and N.byId[spell]
+	local rain, radius
+	if spec and spec.shape == "rain" and spec.radius and spec.drops then
+		radius = spec.radius
+		local n = 0
+		for dy = -radius, radius do
+			for dx = -radius, radius do
+				if dx * dx + dy * dy <= radius * radius + radius then n = n + 1 end
+			end
+		end
+		rain = math.max(1, n - spec.drops + 1)
+	end
+	local function rainFill(q, bx, by)
+		local out = {}
+		for dy = -radius, radius do
+			for dx = -radius, radius do
+				local t = Position(q.x + dx, q.y + dy, q.z)
+				if dx * dx + dy * dy <= radius * radius + radius and (t.x ~= bx or t.y ~= by) and free(t) then
+					out[#out + 1] = t
+				end
+			end
+		end
+		return out
+	end
+	local best -- the rain spot with the most open tiles, taken when no spot is sure: {x, y, i, n}
+	local function stage(x, y, need, only)
 		local p = Position(x, y, here.z)
 		local origin = x == here.x and y == here.y
 		if not free(p, origin) then return end
-		for i = 1, 4 do
+		for i = only or 1, only or 4 do
 			local d, clear = RINGS[i], true
 			for n = 1, 5 do
 				if not free(Position(x + n * d[1], y + n * d[2], here.z)) then
@@ -6575,22 +6645,40 @@ function SU.lane(player, rat)
 					break
 				end
 			end
+			local q = Position(x + d[1], y + d[2], here.z)
+			local fill = clear and rain and rainFill(q, x, y) or nil
+			if fill and #fill < need then
+				if not best or #fill > best[4] then best = {x, y, i, #fill} end
+				clear = false -- F2: too few open tiles round this target: a drop could miss every Rat; the next spot
+			end
 			if clear and (origin or player:teleportTo(p, false)) then
 				local actual = player:getPosition()
 				if actual.x ~= x or actual.y ~= y or actual.z ~= here.z then return {err = "lane redirected"} end
-				if not rat then return {ready = true} end
-				local q = Position(x + d[1], y + d[2], here.z)
+				if not rat then return {ready = true, moved = not origin} end
 				local m = Game.createMonster("Rat", q, false, false)
 				if not m then return {err = "Rat spawn failed"} end
 				local id = player:getId()
 				SU.mobs[id] = SU.mobs[id] or {}
 				table.insert(SU.mobs[id], m:getId())
-				m:setMaxHealth(5000000)
-				m:setHealth(5000000)
+				suPin(m)
+				local pack = 0
+				for _, t in ipairs(fill or {}) do
+					if pack + 1 >= rain then break end -- enough Rats: no draw misses them all
+					if t.x ~= q.x or t.y ~= q.y then
+						local e = Game.createMonster("Rat", t, false, false)
+						if e then
+							table.insert(SU.mobs[id], e:getId())
+							suPin(e)
+							pack = pack + 1
+						end
+					end
+				end
 				player:setDirection(H.directionTo(p, q))
 				player:setTarget(m)
 				local target = player:getTarget()
-				return {ready = target and target:getId() == m:getId() or false, mob = 1}
+				local sure = nil
+				if rain then sure = pack + 1 >= rain end
+				return {ready = target and target:getId() == m:getId() or false, mob = 1, pack = pack, moved = not origin, sure = sure}
 			end
 		end
 	end
@@ -6598,11 +6686,20 @@ function SU.lane(player, rat)
 		for dx = -r, r do
 			for dy = -r, r do
 				if math.max(math.abs(dx), math.abs(dy)) == r then
-					local result = stage(here.x + dx, here.y + dy)
+					local result = stage(here.x + dx, here.y + dy, rain or 0)
 					if result then return result end
+					if rain and looks > RAIN_LOOKS then
+						break
+					end
 				end
 			end
+			if rain and looks > RAIN_LOOKS then break end
 		end
+		if rain and looks > RAIN_LOOKS then break end
+	end
+	if best then -- no sure rain spot within reach: the most open one (`sure` false in the answer)
+		local result = stage(best[1], best[2], 0, best[3])
+		if result then return result end
 	end
 	return {err = "no open lane outside protection"}
 end
@@ -6703,10 +6800,15 @@ function commands.spellup(player, arg)
 			casts[#casts + 1] = {sid, n}
 		end
 		table.sort(casts, function(a, b) return a[1] < b[1] end) -- F2: no cut (one row a spell id): 20 rows hid the new spells 256+ behind the old ids
-		if w.clear then
-			SU.log[pid], SU.fires[pid], SU.casts[pid] = {}, {}, {}
+		local heals = {}
+		for sid, e in pairs(SU.heals[pid] or {}) do
+			heals[#heals + 1] = {sid, e[1], math.floor(e[2])}
 		end
-		tell(player, "spellup", {log = rows, fires = fires, casts = casts, cleared = w.clear or nil})
+		table.sort(heals, function(a, b) return a[1] < b[1] end)
+		if w.clear then
+			SU.log[pid], SU.fires[pid], SU.casts[pid], SU.heals[pid] = {}, {}, {}, {}
+		end
+		tell(player, "spellup", {log = rows, fires = fires, casts = casts, heals = heals, cleared = w.clear or nil})
 	elseif w.what == "rank" then
 		local m = R.catalog and R.catalog[w.spell]
 		if not st or not m then
@@ -6796,8 +6898,20 @@ function commands.spellup(player, arg)
 		-- F2, TEST ONLY: health to the top before a probed cast (the new spells check stands at the hunt with its heals held; live run 50880851331: L737 / L741 died)
 		local gave = Chaos.heal(player, player:getMaxHealth() - player:getHealth())
 		tell(player, "spellup", {health = player:getHealth(), max = player:getMaxHealth(), gave = gave or 0})
+	elseif w.what == "chi" then
+		-- F2, TEST ONLY: the Monk line's chi to the top, so a finisher (394 Seven Point Strike) is cast and not refused for no chi
+		local M = rawget(_G, "ChaosMonk")
+		if not (M and M.addChi) then
+			pcall(dofile, "data/scripts/chaos/monk_chi_core.lua")
+			M = rawget(_G, "ChaosMonk")
+		end
+		if not (M and M.addChi) then
+			tell(player, "spellup", {err = "no monk chi"})
+			return
+		end
+		tell(player, "spellup", {chi = M.addChi(player, 99)})
 	elseif w.what == "lane" then
-		tell(player, "spellup", SU.lane(player, w.rat))
+		tell(player, "spellup", SU.lane(player, w.rat, w.spell))
 	elseif w.what == "mob" then
 		-- three Rats beside the bot (a monster of the hunt would kill a bot of its own gear), for the casts of a combo that need a target: the helper's
 		-- own loop aims the bot at them. Made with Game.createMonster and left as they are
@@ -7077,7 +7191,7 @@ function commands.spellup(player, arg)
 		for i = 0, 9 do
 			player:setStorageValue(k.awakenedSlots + i, 0)
 		end
-		SU.log[pid], SU.fires[pid], T.sig[pid], T.fstat[pid], SU.casts[pid] = {}, {}, {}, {}, {}
+		SU.log[pid], SU.fires[pid], T.sig[pid], T.fstat[pid], SU.casts[pid], SU.heals[pid] = {}, {}, {}, {}, {}, {}
 		tell(player, "spellup", {cleared = true})
 	end
 end

@@ -3120,7 +3120,7 @@ end
 -- grant of a rank (0-20) or of Seals (0-999 each), the monster health factor H on two fresh copies of a monster nearby (switch off, then on),
 -- and the log of the factors the hooks of ChaosPassiveDealt applied to the bot's hits. Only a tester character gets it (the guard of every command).
 H.COMMANDS.spellup = true
-H.SPELLUP_USAGE = "usage: spellup [state | log [clear] | h | forms | combos | mob [clear] | mana | health | hurt [PERCENT] | ally NAME | pack [N] | clear | rank SPELL RANK [PERCENT] | near SPELL | seals [N] | sig [clear] | fstat [clear] | pick SPELL F1 F2 | awk [SPELL] | class VOCATION | source waystone TIER [first] | source rift G [fail] | source pinnacle]"
+H.SPELLUP_USAGE = "usage: spellup [state | log [clear] | h | forms | combos | lane [rat [ID]] | chi | mob [clear] | mana | health | hurt [PERCENT] | ally NAME | pack [N] | clear | rank SPELL RANK [PERCENT] | near SPELL | seals [N] | sig [clear] | fstat [clear] | pick SPELL F1 F2 | awk [SPELL] | class VOCATION | source waystone TIER [first] | source rift G [fail] | source pinnacle]"
 
 function H.parseSpellup(arg)
 	local s = tostring(arg or "")
@@ -3129,8 +3129,10 @@ function H.parseSpellup(arg)
 	end
 	local word, rest = s:match("^%s*(%a+)%s*(.-)%s*$")
 	word = word and word:lower()
-	if word == "lane" and (rest == "" or rest == "rat") then
-		return {what = "lane", rat = rest == "rat"}
+	if word == "lane" and (rest == "" or rest == "rat" or rest:match("^rat %d+$")) then -- F2: `rat ID` names the spell the Rat is for
+		return {what = "lane", rat = rest ~= "", spell = tonumber(rest:match("^rat (%d+)$"))}
+	elseif word == "chi" and rest == "" then -- F2, TEST ONLY: the Monk line's chi to the top
+		return {what = "chi"}
 	elseif word == "mob" and rest:lower() == "clear" then -- phase 8c: the Rats of the earlier `mob` removed
 		return {what = "mob", clear = true}
 	elseif word == "hurt" then -- phase 8d, TEST ONLY: health to PERCENT (default 50) of the maximum, so a heal or a leech has something to heal

@@ -9389,13 +9389,17 @@ SPELL_REFUSALS = (('unknown', ('you need to learn this spell first', 'you must l
                   ('level', ('you do not have enough level', 'you do not have enough magic level')),
                   ('mana', ('you do not have enough mana',)), ('exhausted', ('you are exhausted',)),
                   ('soul', ('you do not have enough soul',)), ('not possible', ('sorry, not possible',)),
-                  ('no target', ('you can only use it on creatures', 'you can only use this rune on creatures', 'a target is required')),
-                  ('too far', ('too far away', 'destination is out of range')),
+                  ('no target', ('you can only use it on creatures', 'you can only use this rune on creatures', 'a target is required',
+                                 'target lost')),
+                  # live run 51024520874: a targeted cast refused with an engine text outside this list read as "no refusal"
+                  ('too far', ('too far away', 'destination is out of range', 'destination is out of reach', 'creature is not reachable',
+                               'there is no way')),
                   ('weapon', ('you need to equip a weapon', 'you need a weapon', 'you need a shield for')),
                   ('companion', ('you have no companion out',)), ('room', ('there is not enough room',)),
                   ('blocked', ('you may not attack this player', 'you may not attack this creature', 'you cannot throw there',
-                               'you can not throw there', 'you cannot use this object', 'you are not allowed to attack')),
+                               'you can not throw there', 'you cannot use this object', 'you are not allowed to attack', 'you cannot attack')),
                   ('chi', ('you have no chi',)), ('pz', ('not permitted in a protection zone',)),
+                  ('muted', ('you are still muted', 'you are muted')),
                   ('party', ('heals only you or a member of your party',)))
 SPELL_BAD = ('unknown', 'vocation', 'premium')   # a refusal of a spell the class lists: a bug; every other kind only holds the cast back
 
@@ -9654,9 +9658,12 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
         if r.get('refusal') is not None:
             continue
         sid, slot = r['s'].get('id'), r.get('slot')
-        if not casts.get(sid):
-            bad.append('%s said with no refusal and the server ran no cast of the id' % sid)
+        if not casts.get(sid) and sid not in seen:   # F1: a 0xA4 of the id with its own time proves the cast the counter missed
+            bad.append('%s said with no refusal and the server ran no cast of the id (heard: %s)' % (
+                sid, ' | '.join(r.get('heard') or []) or 'nothing'))
             continue
+        if not casts.get(sid):
+            notes.append('%s: no cast event counted, its 0xA4 proves the cast' % sid)
         done['cast'] += 1
         if slot in NEW_SPELL_ATTACKS:
             if hits.get(sid):
@@ -9668,13 +9675,23 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
         if 'heal' in r:
             h0, h1 = r['heal'][:2]
             rise = r['heal'][2] if len(r['heal']) > 2 else 0
-            if h0 is None or h1 is None:
+            healed = r.get('healed')   # F4: the health the server's heal gave (helper v80 `spellup log` heals), None from an older helper
+            hmax = r.get('hmax')
+            floor = max(2, (int(hmax) * NEW_SPELL_HEAL_FLOOR + 99) // 100) if hmax else 2
+            if healed is not None and 0 < healed < floor:   # F4: a heal that gave a point or two is a broken heal, not a proof
+                bad.append('%s healed only %d health on the server, under %d (%d%% of maximum %s)' % (
+                    sid, healed, floor, NEW_SPELL_HEAL_FLOOR, hmax if hmax else 'unknown'))
+            elif healed:
+                done['heal'] += 1
+                notes.append('%s healed %d health on the server (%s)' % (
+                    sid, healed, '%d%% of maximum %d' % (healed * 100 // int(hmax), int(hmax)) if hmax else 'maximum unknown'))
+            elif h0 is None or h1 is None:
                 unread.append('%s: health not read' % sid)
             elif h1 > h0 or h0 >= 100 or rise >= NEW_SPELL_HEAL_RISE:
                 done['heal'] += 1
             else:
-                bad.append('%s healed nothing (%d%% -> %d%%, biggest rise %d)' % (sid, h0, h1, rise) if len(r['heal']) > 2
-                           else '%s healed nothing (%d%% -> %d%%)' % (sid, h0, h1))
+                bad.append(('%s healed nothing (%d%% -> %d%%, biggest rise %d)' % (sid, h0, h1, rise) if len(r['heal']) > 2
+                            else '%s healed nothing (%d%% -> %d%%)' % (sid, h0, h1)) + ('' if healed is None else ', server heal total 0'))
         for k, what in (('bar', 'no buff bar row'), ('icon', 'no debuff icon of its own on opcode 185'), ('ally', 'the party member holds no aura row')):
             if k not in r:
                 continue
@@ -9750,12 +9767,93 @@ async def new_spell_off_pz(io):
                    else 'no confirmed protection zone state')
 
 
-async def new_spell_target(io):
+NEW_SPELL_HOP = 2.2          # seconds: the engine pacifies a player for its stair-hop delay (2 s) after a teleport; an attack spell said in it reads "exhausted"
+NEW_SPELL_CD_WAIT = 61       # seconds at most waited for a spell's own cooldown before the one retry of an exhausted cast (the auras: 60 s)
+NEW_SPELL_ALLY_POLLS = 8     # reads of the party member's bar 0.5 s apart after an aura (the aura think covers the party once a second)
+
+
+async def new_spell_target(io, sid=None):
+    """'' when a fresh TEST ONLY Rat stands beside the bot on an open lane off a protection zone (its target, pinned to its tile; a rain spell `sid`
+    gets pinned Rats round it), else why not. A teleport to the lane waits out the stair-hop pacify first"""
     await io.helper('spellup mob clear', 'spellup', ANSWER)
-    a = await io.helper('spellup lane rat', 'spellup', ANSWER)
+    a = await io.helper('spellup lane rat' + (' %d' % sid if sid else ''), 'spellup', ANSWER)
     if not isinstance(a, dict) or a.get('ready') is not True or a.get('mob') != 1:
-        return 'no verified adjacent Rat on an open lane'
+        return 'no verified adjacent Rat on an open lane' + (' (%s)' % str(a['err'])[:40] if isinstance(a, dict) and a.get('err') else '')
+    if a.get('moved'):
+        await io.sleep(NEW_SPELL_HOP)
     return ''
+
+
+NEW_SPELL_TRIES = 6           # casts of one spell at most: the first and one recovery of each kind new_spell_recovery names
+NEW_SPELL_HEAL_FLOOR = 2      # percent of the bot's maximum health the server's heal total must reach (F4: 1 health point is no heal)
+
+
+def new_spell_recovery(refusal, proofs, targeted, used):
+    """F1 / F5: what one more cast of a new spell recovers from after `refusal` (None: no refusal heard), or None to keep the result,
+    or 'contradiction' (a pz / no target refusal again after the spot was made right). Each recovery once: `used` holds those done"""
+    kind = {'exhausted': 'exhausted', 'muted': 'muted', 'chi': 'chi', 'too far': 'retarget', 'not possible': 'retarget',
+            'blocked': 'retarget', 'room': 'retarget', 'pz': 'spot', 'no target': 'spot'}.get(refusal)
+    if refusal is None:
+        kind = 'silent' if proofs else None   # a self-cast too: 314, 335, 393, 411 were silent in live run 51024520874
+    if kind is None or not proofs and kind not in ('exhausted', 'muted'):
+        return None
+    if kind in ('retarget', 'spot') and not targeted:
+        return None
+    if kind in used:
+        return 'contradiction' if kind == 'spot' else None
+    return kind
+
+
+MUTED_RE = re.compile(r'muted for (\d+) second')
+
+
+def muted_wait(heard):
+    """seconds to wait out a mute: the time the server's line names (+0.5 s), else 5 s; capped"""
+    for t in reversed(heard or []):
+        m = MUTED_RE.search(str(t).lower())
+        if m:
+            return min(int(m.group(1)) + 0.5, NEW_SPELL_CD_WAIT)
+    return 5.0
+
+
+async def new_spell_hurt(io):
+    """the Rats gone and the bot's health set to NEW_SPELL_HURT percent (TEST ONLY) before a heal: (health percent or None, maximum or None)"""
+    await io.helper('spellup mob clear', 'spellup', ANSWER)   # the Rats hit the bot during the heal
+    h = await io.helper('spellup hurt %d' % NEW_SPELL_HURT, 'spellup', ANSWER) or {}
+    if h.get('hurt') is not None and h.get('max'):
+        return int(h['hurt']) * 100 // int(h['max']), int(h['max'])
+    return None, None
+
+
+def new_spell_wait(s):
+    """seconds to wait before the one retry of an exhausted cast: the spell's own cooldown (the bot's rotation cast it before the probe paused it),
+    less the gap already waited, capped"""
+    return max(0.0, min(int(s.get('cooldown') or 0) / 1000.0 + 0.3, NEW_SPELL_CD_WAIT) - SPELL_GAP)
+
+
+def heard_tail(heard, n=3):
+    """the last `n` server lines of a cast, cut short, for the Result (the activity log keeps only the last 20000 lines of a run)"""
+    return [str(t)[:90] for t in (heard or [])[-n:]]
+
+
+def tap_drain(io, name, cds):
+    """the 0xA4 cooldowns the tap read so far merged into `cds` {spell id: ms}; the tap is started again for the rest of the probe"""
+    if not hasattr(io, 'tap_of'):
+        return cds
+    for e in io.tap_of(name) or []:
+        if len(e) >= 4 and e[1] == 'cooldown':
+            cds[e[2]] = e[3]
+    io.tap_of(name, NEW_SPELL_NO_BOX)
+    return cds
+
+
+async def new_spell_ran(io, name, s, cds):
+    """True when the server ran the cast of `s`: its 0xA4 cooldown came, or `spellup log` counts a cast of the id"""
+    sid = s.get('id')
+    if cooldown_matches([{'s': s, 'refusal': None}], tap_drain(io, name, cds)):
+        return True
+    lg = await io.helper('spellup log', 'spellup', ANSWER) or {}
+    return any(isinstance(r, (list, tuple)) and len(r) >= 2 and int(r[0]) == sid and int(r[1]) > 0 for r in lg.get('casts') or [])
 
 
 async def say_debuff(io, words):
@@ -9844,7 +9942,8 @@ async def probe_new_spells(io, name, cls, level):
         if hasattr(io, 'tap_of'):
             io.tap_of(name, NEW_SPELL_NO_BOX)
         fb = ['spellup lane rat (TEST ONLY: open lane outside protection, one adjacent Rat)',
-              'spellup mana / health / hurt (TEST ONLY: mana to the top before each cast, health to the top before the others and to %d%% before a heal)' % NEW_SPELL_HURT]
+              'spellup mana / health / hurt (TEST ONLY: mana to the top before each cast, health to the top before the others and to %d%% before a heal)' % NEW_SPELL_HURT,
+              'spellup chi (TEST ONLY: the Monk line\'s chi to the top when a finisher is refused for no chi)']
     cast, rows, ally, ally_why = [], [], None, None
 
     def interrupted(detail):
@@ -9854,7 +9953,9 @@ async def probe_new_spells(io, name, cls, level):
         return Result(key, name, cls, SKIP, detail, fb)
 
     casts, hits, cds = {}, {}, {}
-    bonded = False
+    bonded, ally_held = False, False
+    if proofs and hasattr(io, 'probing'):
+        io.probing(True)
     try:
         for s in picks:
             # CheckIO returns an empty reply when disconnected. Silence in that
@@ -9878,18 +9979,19 @@ async def probe_new_spells(io, name, cls, level):
                 if slot == 'debuff':
                     before = await debuff_snapshot(io)
                 if targeted:   # live run 50925580758: 23 attacks hit nothing and debuffs showed no icon with no creature beside the bot
-                    miss = await new_spell_target(io)
+                    miss = await new_spell_target(io, s['id'])
                     if miss:
                         cast.append((s, 'setup: ' + miss))
                         continue
                 if slot == 'heal':
-                    await io.helper('spellup mob clear', 'spellup', ANSWER)   # the Rats hit the bot during the heal
-                    h = await io.helper('spellup hurt %d' % NEW_SPELL_HURT, 'spellup', ANSWER) or {}
-                    if h.get('hurt') is not None and h.get('max'):
-                        h0 = int(h['hurt']) * 100 // int(h['max'])
+                    h0, hmax = await new_spell_hurt(io)
+                    if hmax:
+                        row['hmax'] = hmax
                 if slot == 'aura':
                     if ally is None and ally_why is None:   # one party member for every aura (an advanced class holds two)
                         ally, ally_why = await new_spell_ally(io, name, int(level or 0))
+                        if ally and hasattr(io, 'hold_take'):   # F3: the party member held where it stands (no walk, no hunt) for the aura proofs
+                            ally_held = io.hold_take(ally, name)
                     if not ally:
                         row['ally'] = ally_why
                     else:   # live run 50925580758: 8 auras missed a party member who had walked off
@@ -9897,7 +9999,16 @@ async def probe_new_spells(io, name, cls, level):
                         if far:
                             row['ally'] = far
             words = s['words'] + (' "%s"' % name if s.get('params') else '')
-            for again in range(3):
+            used = set()   # F1 / F5: each recovery once per spell (exhausted, muted, chi, retarget, spot, silent): an exhausted then a chi refusal both recover
+            for again in range(NEW_SPELL_TRIES):
+                if again and proofs:   # a retry after a wait: mana, and the heal's health, as before the first try
+                    await io.helper('spellup mana', 'spellup', ANSWER)
+                    if slot == 'heal':
+                        h0, hmax = await new_spell_hurt(io)
+                        if hmax:
+                            row['hmax'] = hmax
+                    else:   # up to 61 s at the hunt: health to the top again (live run 50880851331: deaths standing still)
+                        await io.helper('spellup health', 'spellup', ANSWER)
                 if proofs and slot == 'debuff':
                     heard, early = await say_debuff(io, words)
                 elif proofs and slot == 'heal':
@@ -9907,24 +10018,31 @@ async def probe_new_spells(io, name, cls, level):
                 if not io.alive():
                     return interrupted('tester disconnected during spell %s' % s['id'])
                 refusal = spell_refusal(heard)
-                if proofs and targeted and refusal in ('too far', 'not possible', 'blocked', 'room', 'exhausted') and not again:
-                    miss = await new_spell_target(io)
-                    if miss:
-                        row['target'] = miss
-                        break
-                    continue
-                if proofs and targeted and refusal in ('pz', 'no target'):   # the spot, not the spell: the precondition once more
-                    if again:   # off the zone and Rats beside the bot, and the server still refuses: no spot to blame
-                        row['contradiction'] = refusal
-                        break
-                    miss = await new_spell_target(io)
-                    if miss:
-                        row['target'] = miss
-                        break
-                    row.pop('target', None)
-                    continue
-                if refusal != 'exhausted' or again:   # exhausted: one more try after the gap
+                row['heard'] = heard_tail(heard)
+                step = new_spell_recovery(refusal, proofs, targeted, used)
+                if step is None:
                     break
+                if step == 'contradiction':   # off the zone and Rats beside the bot, and the server still refuses: no spot to blame
+                    row['contradiction'] = refusal
+                    break
+                if step == 'silent':   # F1 (live run 51024520874): no refusal heard: a cast the server ran ends here; else once more
+                    if await new_spell_ran(io, name, s, cds):
+                        break
+                    row['silent'] = row['heard']
+                used.add(step)
+                if step == 'exhausted':   # F5: the spell's own cooldown from the bot's rotation: wait it out
+                    await io.sleep(new_spell_wait(s))
+                elif step == 'muted':   # F1: the server muted the bot: wait the seconds it names
+                    await io.sleep(muted_wait(heard))
+                elif step == 'chi':   # F5: a finisher (394) with no chi: the chi to the top (TEST ONLY)
+                    await io.helper('spellup chi', 'spellup', ANSWER)
+                if targeted and proofs:   # a fresh pinned Rat for every retry of a targeted cast
+                    miss = await new_spell_target(io, s['id'])
+                    if miss:
+                        row['target'] = miss
+                        break
+                    if step == 'spot':
+                        row.pop('target', None)
             cast.append((s, refusal))
             row['refusal'] = refusal
             if refusal == 'companion':
@@ -9942,8 +10060,13 @@ async def probe_new_spells(io, name, cls, level):
                     other = io.io_of(ally) if hasattr(io, 'io_of') else None
                     row['ally'] = None
                     if other:
-                        for poll in range(3):
+                        for poll in range(NEW_SPELL_ALLY_POLLS):
                             if poll:
+                                if poll % 2 == 0:   # F3: the party member moved on (a flee): the bot steps beside it again
+                                    far = await new_spell_beside(io, ally)
+                                    if far:
+                                        row['ally'] = far
+                                        break
                                 await io.sleep(0.5)
                             keys = buff_bar_keys(await other.request('buffs', 'sync', {}, ('full',), ANSWER))
                             if keys is not None:
@@ -9955,10 +10078,21 @@ async def probe_new_spells(io, name, cls, level):
             lg = await io.helper('spellup log', 'spellup', ANSWER) or {}
             casts = {int(r[0]): int(r[1]) for r in lg.get('casts') or [] if isinstance(r, (list, tuple)) and len(r) >= 2}
             hits = {int(r[0]): int(r[8]) for r in lg.get('log') or [] if isinstance(r, (list, tuple)) and len(r) >= 9}
+            if isinstance(lg.get('heals'), list):   # F4: the health each heal gave on the server (helper v80)
+                heals = {int(r[0]): int(r[2]) for r in lg['heals'] if isinstance(r, (list, tuple)) and len(r) >= 3}
+                for r in rows:
+                    if 'heal' in r:
+                        r['healed'] = heals.get(r['s'].get('id'), 0)
     finally:
         if proofs:
             if hasattr(io, 'tap_of'):
-                cds = {e[2]: e[3] for e in io.tap_of(name) or [] if len(e) >= 4 and e[1] == 'cooldown'}
+                for e in io.tap_of(name) or []:
+                    if len(e) >= 4 and e[1] == 'cooldown':
+                        cds[e[2]] = e[3]
+            if ally_held:   # F3: only this probe's hold ends; a hold the partner's own check set meanwhile stays
+                io.hold_release(ally, name)
+            if hasattr(io, 'probing'):
+                io.probing(False)
             if ally:
                 other = io.io_of(ally) if hasattr(io, 'io_of') else None
                 if other is not None:
