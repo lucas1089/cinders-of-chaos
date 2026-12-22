@@ -20,6 +20,7 @@ local packets = {
   ['saen ferh reth'] = {164,53,1,152,58,0,0},
 }
 local function run(drop, replacement, onlyWolf, scenario)
+  local bone = scenario == 'skeleton'
   local now, queue, signal, result, attacked = 0, {}
   local lost, bonds, counts, ready, groups = false, 0, {}, {}, {}
   local function creature(x, kind)
@@ -40,6 +41,7 @@ local function run(drop, replacement, onlyWolf, scenario)
   g_ui = {createWidget=function() return {} end}
   local transient
   g_map = {getSpectators=function()
+    if bone then return {rat,transient} end
     if transient then return {wolf,rat,transient} end
     return scenario == 'extra' and {wolf,rat,creature(3,1)} or onlyWolf and {wolf} or {wolf,rat} end}
   g_clock = {millis=function() return now end}
@@ -57,6 +59,11 @@ local function run(drop, replacement, onlyWolf, scenario)
       if attacked == c then attacked=nil else attacked=c end
     end}
   function g_game.talk(words)
+    if bone and words == 'kah oss volv' then
+      assert(attacked == rat)
+      counts[382] = 1
+      return
+    end
     local p = packets[words]
     if not p then return end
     local id = p[2]+256*p[3]
@@ -81,7 +88,11 @@ local function run(drop, replacement, onlyWolf, scenario)
   end
   dofile(base .. 'test_spelltour/spelltour.lua')
   local old = os.getenv
-  os.getenv = function(k) return env[k] end
+  os.getenv = function(k)
+    if bone and k == 'CHAOS_SPELLTOUR_CLASS' then return 'bonelord' end
+    if bone and k == 'CHAOS_LIVE_CHARACTER' then return 'Showcase Bonelord' end
+    return env[k]
+  end
   ChaosSpellTour.init()
   os.getenv = old
   while not result do
@@ -90,9 +101,11 @@ local function run(drop, replacement, onlyWolf, scenario)
     now = math.max(now,event.at)
     event.fn()
     if g_ui.onSpellFilmFrame and scenario ~= 'missing' then
-      if readyToFilm and counts[301] == 1 and not counts[302] and scenario == 'flash' then
+      if readyToFilm and (counts[382] or (counts[301] == 1 and not counts[302] and scenario == 'flash')) then
         -- One render between casts. The next frame is clean but the film must fail.
-        transient = creature(7,1)
+        -- Skeletal Volley uses existing skeletons, never raises one.
+        transient = creature(7,bone and 3 or 1)
+        if bone then transient.getName=function() return 'Risen Skeleton [4]' end end
         assert(not g_ui.onSpellFilmFrame() and invalid)
         transient = nil
         assert(not g_ui.onSpellFilmFrame())
@@ -119,6 +132,7 @@ for words, p in pairs(packets) do
   assert(run(words,{164,p[2],p[4],p[5],0,0}) == failure)
   assert(run(words,{164,p[2],1-p[3],p[4],p[5],0,0}) == failure)
 end
+assert(run(nil,nil,false,'skeleton') == 'rejected flash')
 assert(run(nil,nil,false,'flash') == 'rejected flash')
 for _, scenario in ipairs({'extra','foreign','minion','far'}) do
   assert(run(nil,nil,false,scenario):find('done fail invalid frame'))

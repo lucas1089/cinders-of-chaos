@@ -133,11 +133,33 @@ function Position(x,y,z)
 	return {x=x,y=y,z=z, isSightClear=function() return true end,
 		getDistance=function(self,p) return math.max(math.abs(x-p.x),math.abs(y-p.y)) end}
 end
+-- An object two floors up disqualifies the entire first candidate.
+local center, tiles = nil, {["22000,22000,8"] = {}}
+local function arrive(self,p)
+	center = p
+	self.getPosition = function() return p end
+	return true
+end
 caster.getPosition = function() return Position(100,200,8) end
+caster.teleportTo = arrive
+local function key(p) return p.x .. "," .. p.y .. "," .. p.z end
+Game.createTile = function(p)
+	assert(not tiles[key(p)])
+	local t = {getGround=function(self) return self.ground end}
+	tiles[key(p)] = t
+	return t
+end
+Game.createItem = function(id,n,p)
+	assert(id == 407 and n == 1)
+	tiles[key(p)].ground = id
+	return true
+end
 function Tile(p)
+	if not center then return tiles[key(p)] end
+	assert(tiles[key(p)].ground == 407)
 	return {getGround=function() return true end, hasFlag=function() return false end,
-		getTopCreature=function() return p.x > 100 end, -- east blocked
-		getItems=function() if p.x == 100 and p.y == 200 then return floor end end}
+		getTopCreature=function() return p.x > center.x end, -- east blocked
+		getItems=function() if p.x == center.x and p.y == center.y then return floor end end}
 end
 local function item(corpse, movable)
 	return {getType=function() return {isCorpse=function() return corpse end,
@@ -147,7 +169,9 @@ end
 floor = {item(true,false), item(false,true), item(false,false)}
 Game.createMonster = function(name,p,extended,force)
 	assert(name == "Rat" and not force and not rat)
-	rat = {getId=function() return 17 end, getPosition=function() return p end,
+	assert(p:getDistance(center) > 16 and Tile(p):getGround(), "spawn out of sight")
+	rat = {teleportTo=function(_,at) p=at return true end,
+		getId=function() return 17 end, getPosition=function() return p end,
 		setMaxHealth=function(self,n) self.max=n end, setHealth=function(self,n) self.hp=n end,
 		setMovementBlocked=function(self,v) self.blocked=v end,
 		getSpeed=function() return 100 end, changeSpeed=function(self,n) self.speed=100+n end,
@@ -158,6 +182,7 @@ players = {caster}
 spectators = {{isMonster=function() return true end, getMaster=function() end, getId=function() return 42 end,
 	remove=function() removed=removed+1 end}, {isMonster=function() return true end, getMaster=function() return hero end, getId=function() return 43 end, remove=function() removed=removed+1 end}}
 registered.onThink(1500)
+eq(center.x,22064,"skip occupied frame before building")
 eq(removed,2,"only own Beastmaster wolves are exempt")
 eq(floor[1].gone and floor[2].gone and not floor[3].gone,true,"clear corpse and drops only")
 prepare.onSay(hero,"!film","423")
@@ -166,7 +191,7 @@ spectators = {}
 for id,d in ipairs({2,1,3,3,3,2,2,2,2}) do
 	prepare.onSay(caster,"!film",tostring(417+id))
 	registered.onThink(1500)
-	eq(rat and 100-rat:getPosition().x or 0,d,"clear caster, west fallback for " .. (417+id))
+	eq(rat and center.x-rat:getPosition().x or 0,d,"clear caster, west fallback for " .. (417+id))
 	if d > 0 then
 		eq(rat.hp == rat.max and rat.hp == 5000000 and rat.blocked and rat.speed == 0,true,"durable stationary target")
 	end
@@ -180,7 +205,7 @@ local wolf = {isMonster=function() return true end, getId=function() return 44 e
 	remove=function() error("lost own wolf") end}
 spectators = {wolf}
 prepare.onSay(hero,"!film","301")
-eq(100-rat:getPosition().x,3,"wolf and one quarry")
+eq(center.x-rat:getPosition().x,3,"wolf and one quarry")
 spectators = {}
 dofile("../client/overlay/modules/game_chaosspells/spelldata.lua")
 local seen = 0
