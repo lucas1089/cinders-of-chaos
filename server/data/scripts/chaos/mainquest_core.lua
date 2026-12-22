@@ -828,13 +828,23 @@ end
 -- ------------------------------------------------------------------------------------------------- the tracker
 -- the message: {title, step, count, chapter, chapterName, rows = [{key, title, progress, target, state, hint, where, detail}]}
 -- rows = {} hides the section. facts of the current step; vars: M.vars; weakest text for a resist step
-function M.view(cfg, state, stepIndex, facts, lang, vars)
+-- Only the presentation changes. Tier credit comes from the map clear listener.
+function M.presentation(step, atlas)
+	local where = step.where
+	if not atlas and where and where.f == "showWaystone" then
+		where = nil
+	end
+	return {hint = not atlas and step.mapHint or step.hint, title = not atlas and step.mapTitle or step.title, where = where}
+end
+
+function M.view(cfg, state, stepIndex, facts, lang, vars, atlas)
 	local steps = cfg.steps
 	local i = floor(num(stepIndex, 1))
 	if state ~= cfg.states.active or not steps[i] then
 		return {rows = {}}
 	end
 	local step = steps[i]
+	local display = M.presentation(step, atlas)
 	local p, t, running = M.progress(step, facts)
 	local title = M.fill(M.text(step.title, lang), vars)
 	if not running then
@@ -860,7 +870,7 @@ function M.view(cfg, state, stepIndex, facts, lang, vars)
 	return {title = M.text(cfg.texts.title, lang), step = i, count = #steps, chapter = ch and ch.n or 0,
 		chapterName = ch and M.text(ch.name, lang) or "",
 		rows = {{key = step.key, title = title, progress = p, target = t, state = (running and p >= t) and "done" or "open",
-			hint = M.fill(M.text(step.hint, lang), vars), where = step.where, detail = detail}}}
+			hint = M.fill(M.text(display.hint, lang), vars), where = display.where, detail = detail}}}
 end
 
 function M.sig(v, lang)

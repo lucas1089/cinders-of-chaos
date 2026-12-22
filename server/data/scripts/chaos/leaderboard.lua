@@ -59,9 +59,17 @@ LB.ranked = {} -- board -> ranked list (cleared when the board changes)
 LB.held = LB.held or {week = 0, awards = {}, byGuid = {}} -- titles held this week (awarded for the previous week)
 LB.ladder = {} -- base id -> {at, rows}
 
+-- Load independently of revscript order. Metadata, seasonal views and weekly awards
+-- all use this list. A stale saved selection opens the default board instead.
+local race = dofile("data/scripts/chaos/ssf_race_config.lua")
+cfg.boards = LB.visibleBoards(cfg.boards, race)
 local boardByKey = {}
 for _, b in ipairs(cfg.boards) do
 	boardByKey[b.key] = b
+end
+
+function LB.boardEnabled(key)
+	return key == cfg.ladder.key or boardByKey[key] ~= nil
 end
 
 function LB.now()
@@ -125,8 +133,10 @@ local function loadHeld(week)
 		T_TITLES, week), {{"board", "s"}, {"rank", "n"}, {"player_id", "n"}, {"value", "n"}, {"title", "s"}, {"name", "s"}})
 	local awards = {}
 	for _, r in ipairs(rows) do
-		awards[#awards + 1] = {board = r.board, rank = r.rank, rankName = cfg.rankNames[r.rank] or ("#" .. r.rank),
-			guid = r.player_id, name = r.name, value = r.value, title = r.title}
+		if boardByKey[r.board] then
+			awards[#awards + 1] = {board = r.board, rank = r.rank, rankName = cfg.rankNames[r.rank] or ("#" .. r.rank),
+				guid = r.player_id, name = r.name, value = r.value, title = r.title}
+		end
 	end
 	LB.held = {week = week, awards = awards, byGuid = LB.titleMap(awards)}
 end
@@ -219,6 +229,7 @@ function LB.titlesOf(guid)
 end
 
 function LB.rankedBoard(board)
+	if not boardByKey[board] then return {} end
 	local cur = ensureWeek()
 	if not LB.ranked[board] then
 		LB.ranked[board] = LB.rank(cur.scores[board] or {}, cfg.staffGroup, (boardByKey[board] or {}).mode == "min")
@@ -578,6 +589,9 @@ local function sendMeta(player, open)
 end
 
 function LB.sendBoard(player, key, groupKey, season, mode, page, find)
+	if not LB.boardEnabled(key) then
+		return
+	end
 	-- the "Season" view (season.lua): only the running season's characters (mode: a tab of season_modes.lua)
 	if season and ChaosSeason and ChaosSeason.sendBoard and ChaosSeason.sendBoard(player, key, groupKey, mode) then
 		return
@@ -737,7 +751,7 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 	local group = LB.groupKey(data.group) and data.group or nil
 	if msg.action == "open" then
 		sendMeta(player, true)
-		LB.sendBoard(player, key or cfg.boards[1].key)
+		LB.sendBoard(player, LB.boardEnabled(key) and key or cfg.boards[1].key)
 	elseif msg.action == "get" then
 		LB.sendBoard(player, key or cfg.boards[1].key, group, data.season == true,
 			type(data.mode) == "string" and data.mode:sub(1, 12) or nil, Chaos.toInt(data.page, 1, 100000),

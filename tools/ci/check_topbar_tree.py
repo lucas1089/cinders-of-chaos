@@ -215,6 +215,52 @@ def tracked_module_files():
     return [n for n in names if not n.endswith('_test.lua') and '/client_chaos_topbar/' not in n]
 
 
+def switch_problems():
+    # Cross-file contracts outside the tree. Lua tests exercise the state changes.
+    server = os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos')
+    out = []
+
+    def require(folder, name, *patterns):
+        src = read(os.path.join(folder, name + '.lua'))
+        for pattern in patterns:
+            if not re.search(pattern, src, re.S):
+                out.append('%s: missing switch guard %s' % (name, pattern))
+
+    require(TOPBAR, 'topbarunlockslogic', "if e and e.off then return 'hidden'.*?state.all or state.showAll")
+    require(server, 'leaderboard', r'ssf_race_config[.]lua.*cfg.boards = LB.visibleBoards.*local boardByKey',
+            r'function LB.sendBoard.*?LB.boardEnabled[(]key[)].*?ChaosSeason.sendBoard')
+    require(server, 'ssf_race', 'function SR.ladder[(][)].*?if not C[(][)].enabled then return',
+            'if cmd == "top" then.*?if not C[(][)].enabled then return')
+    for name in ('season', 'season_modes'):
+        require(server, name, r'LB.boardEnabled[(]key[)]')
+    for name, flag in [('riftatlas', 'waystoneOn'), ('emberatlas', 'emberOn')]:
+        folder = os.path.join(MOD, 'game_' + name)
+        require(folder, name, "msg.action == 'hello'.*?" + flag + ' = true',
+                'unless = function[(][)] return not ' + flag,
+                'local function onGameEnd[(][)].*?' + flag + ' = false')
+        src = read(os.path.join(folder, name + '.lua'))
+        if flag + ' = false' in src.split('local function onGameStart()')[-1].split('local function onGameEnd()')[0]:
+            out.append(name + ': game start discards an early hello')
+    require(os.path.join(MOD, 'game_riftatlas'), 'riftatlas',
+            "if m == 'waystone' and not waystoneOn then return end",
+            "key == 'endgame'.*?not waystoneOn then return end")
+    require(os.path.join(MOD, 'game_howitworks'), 'howitworks', 'waystoneatlas.*?isWaystoneOn')
+    require(os.path.join(MOD, 'game_goals'), 'mainquest', 'goButton:setVisible.*?not data.hideGo')
+    require(server, 'goalboard_core', 'w.atlas and cfg.where.waystone')
+    require(server, 'goalboard', 'not ChaosUnlocksCore.off[(]e[)]', 'WA.on[(][)]')
+    require(server, 'mainquest', 'ChaosWaystoneAtlas.on[(][)]', 'K.presentation')
+    require(os.path.join(MOD, 'game_helpsearch'), 'helpsearch', 'isWaystoneOn', 'waystoneatlas')
+    require(os.path.join(MOD, 'game_realmwar'), 'realmwar', 'available = function.*?isActive')
+    require(os.path.join(MOD, 'game_crafting'), 'crafting', 'pageVisible = [{] rarity = false')
+    require(os.path.join(MOD, 'game_hideout'), 'hideout', 'setVisible[(]trophiesVisible[)]')
+    # Internal selectors have no card. Check the server handshake and the logout reset.
+    for name, setter in [('trophies', 'setEnabled'), ('rarityforge', 'setEnabled'), ('soulalbum', None)]:
+        require(server, name, 'cfg.enabled.*?"hello"')
+        require(os.path.join(MOD, 'game_' + name), name, "msg.action == 'hello'",
+                'local function onGameEnd[(][)].*?' + (setter + '[(]false[)]' if setter else 'enabled = false'))
+    return out
+
+
 def main():
     tree = parse_tree(read(os.path.join(TOPBAR, 'topbar_tree.lua')))
     cards = parse_cards(read(os.path.join(TOPBAR, 'topbar_cards.lua')))
@@ -225,7 +271,7 @@ def main():
     files = dict((n, read(os.path.join(ROOT, n))) for n in tracked_module_files())
     added, bad = registered_from_modules(files)
     registered.update(added)
-    found = problems(tree, cards, glyph_names, registered, npc_only, pt_br) + bad
+    found = problems(tree, cards, glyph_names, registered, npc_only, pt_br) + bad + switch_problems()
     for p in found:
         print('topbar tree: ' + p)
     ncards = sum(len(t['cards']) for h in tree['hubs'] for t in h['tabs'])

@@ -268,9 +268,17 @@ end
 
 -- target: the window the card explains (optional): the card stands beside it when there is room
 function show(key, target) return showCard(H.find(HowData, key), target) end
-function showForUnlock(key) return showCard(H.forUnlock(HowData, key)) end
+local function unlockCard(key)
+  if key == 'waystoneatlas' then
+    local atlas = modules.game_riftatlas
+    if not (atlas and atlas.isWaystoneOn and atlas.isWaystoneOn()) then return nil end
+  end
+  return H.forUnlock(HowData, key)
+end
+
+function showForUnlock(key) return showCard(unlockCard(key)) end
 function showForGoal(key) return showCard(H.forGoal(HowData, key)) end
-function hasUnlock(key) return H.forUnlock(HowData, key) ~= nil end
+function hasUnlock(key) return unlockCard(key) ~= nil end
 function hasGoal(key) return H.forGoal(HowData, key) ~= nil end
 
 -- ---------------------------------------------------------------- first open

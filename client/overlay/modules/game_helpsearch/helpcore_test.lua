@@ -16,6 +16,15 @@ dofile(dir .. '../game_codex/codex_data.lua')
 dofile(dir .. 'helpcore.lua')
 local C = HelpCore
 
+do
+  local title = { en = 'Map', pt = 'Mapa' }
+  local help = { unlocks = { { key = 'waystoneatlas', title = title, why = title, level = 1100, menu = 'Map' } } }
+  for _, on in ipairs({ true, false, true }) do
+    local ix = C.buildIndex(nil, help, nil, function(key) return key ~= 'waystoneatlas' or on end)
+    eq(#ix.docs, on and 1 or 0, 'only currently available unlocks enter search')
+  end
+end
+
 -- folding: UTF-8 (the data) and cp1252 (the client's text box) give the same ASCII
 eq(C.fold('N\195\173vel'), 'nivel', 'UTF-8 accent off')
 eq(C.fold('N\237vel'), 'nivel', 'cp1252 accent off')

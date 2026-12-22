@@ -39,6 +39,18 @@ eq(L.status(s, 'Events'), 'open', 'option: the whole menu'); eq(L.blockedLevel(s
 s.showAll = false
 eq(L.status(state({}, {}, nil, { all = true }), 'Events'), 'open', 'server: all')
 
+do
+  local entry = { key = 'optional', menu = 'Optional', level = 1, off = true }
+  local restricted = state({ 'optional' }, {}, nil, { entries = { entry }, all = true })
+  eq(L.status(restricted, entry.menu), 'hidden', 'server off overrides staff')
+  restricted.all, restricted.showAll = false, true
+  eq(L.status(restricted, entry.menu), 'hidden', 'server off overrides whole menu')
+  eq(L.isNew(restricted, entry.menu), false, 'no stale badge')
+  entry.off = false
+  L.apply(restricted, { entries = { entry } })
+  eq(L.status(restricted, entry.menu), 'open', 'whole menu after re-enable')
+end
+
 -- the badge: unlocked and not opened
 s = state({ 'bounty', 'passive' }, { 'bounty' }, { key = 'events', level = 30 })
 eq(L.isNew(s, 'Bounty Board'), false); eq(L.isNew(s, 'Passive Tree'), true); eq(L.isNew(s, 'Events'), false, 'locked is not new')

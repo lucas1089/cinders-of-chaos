@@ -30,7 +30,7 @@ function L.apply(state, data)
   state.entries, state.byMenu, state.unlocked, state.seen = {}, {}, {}, {}
   for _, e in ipairs(data.entries or {}) do
     if type(e) == 'table' and e.key and e.menu then
-      local entry = { key = e.key, level = tonumber(e.level) or 0, menu = e.menu }
+      local entry = { key = e.key, level = tonumber(e.level) or 0, menu = e.menu, off = e.off == true }
       state.entries[e.key] = entry
       state.byMenu[e.menu] = entry
     end
@@ -67,8 +67,10 @@ end
 -- entry of the menu); before the state came, or with the whole menu on (the server's `all` or the option), all are open.
 -- The next one to unlock is 'locked' (grey, with its level); the others still locked are 'hidden'.
 function L.status(state, menu)
-  if not state.loaded or state.all or state.showAll then return 'open' end
   local e = state.byMenu[menu]
+  -- Staff and the whole-menu option bypass level requirements only.
+  if e and e.off then return 'hidden', e.level end
+  if not state.loaded or state.all or state.showAll then return 'open' end
   if not e or state.unlocked[e.key] then return 'open' end
   if state.next and state.next.key == e.key then return 'locked', e.level end
   return 'hidden', e.level
@@ -85,7 +87,7 @@ end
 -- the "New" badge: unlocked and not opened yet
 function L.isNew(state, menu)
   local e = state.byMenu[menu]
-  return e ~= nil and state.unlocked[e.key] == true and not state.seen[e.key]
+  return e ~= nil and not e.off and state.unlocked[e.key] == true and not state.seen[e.key]
 end
 
 -- texts (tr is the client's translation function; every key is in client_chaos_locale/pt_br.lua)

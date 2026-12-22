@@ -7087,6 +7087,13 @@ Add HD art for a monster (a creature look, one layer, 4 directions or 1):
    tile, so after a pair that retouches a look run `build DAT SPR` again.
 
 ## Menu hubs (O550, `client_chaos_topbar`, base patch 0199)
+
+The Waystone and Ember Atlas entries use the server hello for the current session.
+Logout revokes access even for staff and the whole-menu option. A hello received
+before game start is valid. Help search rebuilds its index when availability changes.
+Without the Waystone Atlas, the map device and map objectives still work. The journal
+and goal board omit the atlas action. The weekly selector uses the server's board
+list, which omits the disabled race independently of seasonal Self-Found modes.
 UI revamp batch 1: the menu bar, the badges, the hub window and the search window are on ChaosKit pieces (kit panel bar, icon_button cells for the badges, `ChaosKitWindow`, `ChaosKitTab`, kit card, kit badge for NEW and the counts), every colour a token (`topbar_hub.lua` `TOKEN_OF`, `chaos_topbar.lua` `kitColor`), the card grid 180 x 68 with 8 px gaps (`H.CARD_W`, `H.CARD_GAP`), the windows 780 x 264 (phone 780 x 296). Widget ids, card texts and the $mobile rules stay.
 
 

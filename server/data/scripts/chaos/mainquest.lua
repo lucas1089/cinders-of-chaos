@@ -33,6 +33,10 @@ W.sent = W.sent or {} -- player id -> the signature the client has
 W.ready = W.ready or {} -- player id -> true once the first look is done
 W.sweep = W.sweep or 0
 
+local function atlasOn()
+	return ChaosWaystoneAtlas and ChaosWaystoneAtlas.on and ChaosWaystoneAtlas.on()
+end
+
 local function C()
 	return K.cfg()
 end
@@ -366,7 +370,7 @@ W.resolveWhere = resolveWhere -- O890: the quest guide wisp (questguide.lua) ask
 function W.view(player)
 	local lang = langOf(player)
 	local i = get(player, "step")
-	local v = K.view(C(), get(player, "state"), i, W.facts(player, i), lang, vars(lang))
+	local v = K.view(C(), get(player, "state"), i, W.facts(player, i), lang, vars(lang), atlasOn())
 	return v, lang
 end
 
@@ -432,7 +436,7 @@ local function announceStep(player, i, lang)
 	local step = C().steps[i]
 	if step then
 		local v = vars(lang)
-		tell(player, string.format(K.text(C().texts.next, lang), K.fill(K.text(step.title, lang), v), K.fill(K.text(step.hint, lang), v)))
+		tell(player, string.format(K.text(C().texts.next, lang), K.fill(K.text(step.title, lang), v), K.fill(K.text(K.presentation(step, atlasOn()).hint, lang), v)))
 		local ch = C().chapters[step.ch]
 		local prev = C().steps[i - 1]
 		if ch and (not prev or prev.ch ~= step.ch) then
@@ -945,6 +949,10 @@ function W.state(player)
 	local i = math.max(1, get(player, "step"))
 	local state = get(player, "state")
 	local out = {state = state, step = i, count = #c.steps, chapters = {}, steps = {}, epilogue = {}}
+	local atlas = atlasOn()
+	if c.steps[i] and c.steps[i].where and not K.presentation(c.steps[i], atlas).where then
+		out.hideGo = true -- keep Skip chapter available
+	end
 	local counts = K.chapterCounts(c, state == c.states.done and #c.steps + 1 or i)
 	for _, ch in ipairs(c.chapters) do
 		local cc = counts[ch.n] or {done = 0, total = 0}
@@ -954,7 +962,7 @@ function W.state(player)
 	for n, st in ipairs(c.steps) do
 		local s = (state == c.states.done or n < i) and "done" or (n == i and "open" or "todo")
 		out.steps[#out.steps + 1] = {i = n, key = st.key, ch = st.ch, level = st.level, title = K.fill(K.text(st.title, lang), v),
-			hint = K.fill(K.text(st.hint, lang), v), state = s}
+			hint = K.fill(K.text(K.presentation(st, atlas).hint, lang), v), state = s}
 		if s == "open" and state == c.states.active then
 			local rule = K.killRule(c, n)
 			if rule and rule.cond.item and not K.legacy(n, get(player, "items")) then
@@ -964,7 +972,7 @@ function W.state(player)
 		end
 	end
 	for _, e in ipairs(c.epilogue) do
-		out.epilogue[#out.epilogue + 1] = {key = e.key, level = e.level, title = K.text(e.title, lang), text = K.text(e.text, lang)}
+		out.epilogue[#out.epilogue + 1] = {key = e.key, level = e.level, title = K.text(K.presentation(e, atlas).title, lang), text = K.text(e.text, lang)}
 	end
 	return out
 end
@@ -992,7 +1000,7 @@ function W.probe(player)
 		pos = cond.pos and {x = cond.pos.x, y = cond.pos.y, z = cond.pos.z} or nil, bring = cond.bring, flag = cond.key, stat = cond.stat}
 	out.progress, out.target = row and row.progress, row and row.target
 	out.ready = row and row.state == "done" or false
-	local w = resolveWhere(player, step.where, "en")
+	local w = resolveWhere(player, K.presentation(step, atlasOn()).where, "en")
 	if w then
 		local wp = w.pos
 		out.where = {k = w.k, name = w.name, label = w.label, pos = wp and {x = wp.x, y = wp.y, z = wp.z} or nil}

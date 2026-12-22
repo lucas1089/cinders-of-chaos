@@ -212,6 +212,11 @@ local got = {}
 for _, r in ipairs(sent[1].data.rows) do got[r.key] = r end
 ok(got.uber_vhoss and got.pinnacle_vhoss, "the pinnacle facts were read")
 eq(got.waystone.title, "Clear a waystone map of tier 7", "the waystone atlas was read")
+eq(got.waystone.where, nil, "map progress without an atlas action")
+ChaosWaystoneAtlas.on = function() return true end
+for _, row in ipairs(GB.view(player).rows) do
+	if row.key == "waystone" then eq(row.where, cfg.where.waystone, "atlas action returns") end
+end
 ok(not got.greater, "no Greater Rift system: no row")
 events.ChaosGoalBoardExtended.onExtendedOpcode(player, 127, {action = "open"})
 eq(#sent, 1, "another opcode is ignored")
