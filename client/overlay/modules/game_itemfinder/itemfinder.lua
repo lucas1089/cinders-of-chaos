@@ -408,7 +408,7 @@ function init()
   window.listPager.prevButton.onClick = function() if results then doSearch(results.p - 1) end end
   window.listPager.nextButton.onClick = function() if results then doSearch(results.p + 1) end end
   window.backButton.onClick = function() back() end
-  window.closeButton.onClick = function() hide() end
+  window.closeX.onClick = function() hide() end
   window.onEscape = function() hide() end
   -- this handler replaces UIWindow:onKeyDown, which is what calls onEscape: Escape is handled here (live test
   -- winpkg-35: the window did not close)

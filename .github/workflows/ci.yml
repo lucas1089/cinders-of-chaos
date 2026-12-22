@@ -1458,6 +1458,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/questlog_patch_test.py
 
+      - name: Quest Log missions wrap inside their row (base patch 0266)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/questlog_wrap_patch_test.py
+
       - name: Modal dialog choices wider (base patch 0215)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/modal_choices_patch_test.py

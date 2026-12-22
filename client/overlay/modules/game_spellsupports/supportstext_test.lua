@@ -34,6 +34,14 @@ eq(T.wrap('', 9), '', 'wrap empty')
 eq(T.wrap('averyveryverylongword x', 5), 'averyveryverylongword\nx', 'wrap long word')
 for line in T.wrap(long, 40, '    '):gmatch('[^\n]+') do eq(#line <= 40, true, 'wrap width ' .. line) end
 
+-- the three sockets stay inside their panel in every layout, with the free line and without it
+for name, l in pairs(T.LAYOUTS) do
+  eq(T.detailsHeight(l) <= l.details, true, name .. ': the sockets fit the panel')
+  local alone = { info = T.infoAlone(l.info, l.free), free = T.NO_FREE, freeTop = l.freeTop, socket = l.socket }
+  eq(T.detailsHeight(alone), T.detailsHeight(l), name .. ': without the free line the separator stays')
+end
+eq(T.NO_FREE > 0, true, 'never a height of 0: the client gives such a label the height of its text')
+
 -- O451: the free support of the held spell modifier mastery (server spell.free), the line of the rune window
 local free = {choice = 7, name = 'Crimson Fork', support = 'fork', supportName = 'Fork', active = true}
 local mod = 'Crimson Covenant forks to 1 more enemy within 3 sqm for 26% of the hit. A reduced Fork rune, free.'
