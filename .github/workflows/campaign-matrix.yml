@@ -5,8 +5,9 @@
 # --story-end ACT), each with its own rows, deaths, retries and stuck watch; the job ends when every bot is through or the minutes are over.
 # The job `report` merges the act artifacts (tools/ci/live_testers_report.py merge): the server errors once across the jobs, deaths, stuck spots and the
 # completion by act and by bot (campaign-matrix-report.md / .json, server-errors.txt, the job summary).
-# An act job fails only when its set-up fails; FAIL rows and stuck bots are the findings, read in the report. The job `report` fails when no bot
-# is through its act or a bot's walk had an "unexpected start" (merge --gate); the reports are uploaded either way.
+# An act job fails only when its set-up fails; FAIL rows and stuck bots are the findings, read in the report. The job `report` fails when a
+# planned act has no bot through it (run 50965396987: Acts I-VI at 0 %, green on the prologue's 13) or a bot's walk had an "unexpected start"
+# (merge --gate); the reports are uploaded either way.
 # MANUAL ONLY (workflow_dispatch). About 25 minutes of set-up a job, then the minutes given. No secret is used: each job makes its guard key (openssl rand).
 name: Campaign matrix
 
@@ -205,7 +206,7 @@ jobs:
             mkdir -p "acts/act-$a"
             dirs+=("acts/act-$a")
           done
-          # --gate: exit 3 when no bot is through its act or a bot had "unexpected start" (run 50917783128 closed green with 0 of 105)
+          # --gate: exit 3 when a planned act has no bot through it or a bot had "unexpected start" (runs 50917783128, 50965396987)
           # a smoke run under 30 minutes: no bot may have had the time for its act, only the set-up errors fail it (--gate-setup)
           gate=--gate
           if [ "$CM_MINUTES" -lt 30 ]; then

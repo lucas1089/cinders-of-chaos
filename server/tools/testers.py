@@ -2793,6 +2793,7 @@ class TesterBot(LT.Bot):
         self.nothing_to_sell = False
         self.walk_until = 0.0  # until when a blind walk is the likely cause of a "not possible"
         self.room_fails = 0  # "not enough room" since the bag was last emptied (helper "bag")
+        self.room_fails_total = 0   # every one of the run: room_fails is reset when the bag is kept (the story report's room_fails)
         self.bag_at = -999.0  # when the bag was last looked at
         self.bag_report = {}  # the newest `!tester bag` answer
         self.waiters = []  # (opcode, {actions}, future): requests of the keystone scenario waiting for their answer
@@ -3309,6 +3310,7 @@ class TesterBot(LT.Bot):
                 self.walk_refused += 1
             elif detail == 'not enough room':
                 self.room_fails += 1
+                self.room_fails_total = getattr(self, 'room_fails_total', 0) + 1
                 if now - self.bag_at < 30:
                     detail = ROOM_AFTER_BAG  # not expected: the bot kept its bag a moment ago (O800: bag_at is the end of do_keep)
             elif detail in ('no mana', 'no soul', 'no chi', 'exhausted') and self.pending:
@@ -10817,7 +10819,11 @@ def worldwalk_end(bots, results):
             mine['outcome'] = 'cut'
         # the numbers at the story's end (worldwalk_do), else the bot's now: a wait after the story is not the story's
         deaths = mine.get('deaths', getattr(bot, 'deaths_total', len(getattr(bot, 'deaths_at', None) or [])))
-        TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)))
+        # run 50965396987: the story's deaths beside every death of the session, the bag's full refusals and the potion use packets
+        tally = getattr(bot, 'tally', None) or {}
+        extra = {'deaths_session': getattr(bot, 'deaths_total', deaths), 'room_fails': getattr(bot, 'room_fails_total', 0),
+                 'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)]} if bot is not None else None
+        TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}
     TWW.not_reached(st, list(WORLDWALK['regions'].values()))
     v, why = TWW.verdict(st)
