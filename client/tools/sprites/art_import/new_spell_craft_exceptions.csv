@@ -55,9 +55,9 @@ missile,304,templar_spear,420 Hallowed Spear,pending,se,art_h=42 art_w=42 colour
 missile,304,templar_spear,420 Hallowed Spear,pending,s,art_h=32 art_w=15 colour_density=0.024 rim_dark=0.281 semi_share=0.296
 missile,304,templar_spear,420 Hallowed Spear,pending,sw,art_h=42 art_w=42 colour_density=0.017 rim_dark=0.316 semi_share=0.343
 missile,304,templar_spear,420 Hallowed Spear,pending,w,art_h=15 art_w=32 colour_density=0.024 rim_dark=0.322 semi_share=0.301
-missile,330,warrior_shield,268 Colossus Rebound,review,e,art_w=37 colour_density=0.016 dither=0.016 semi_share=0.013
-missile,330,warrior_shield,268 Colossus Rebound,review,s,art_h=39 colour_density=0.021 dither=0.012 semi_share=0.012
-missile,330,warrior_shield,268 Colossus Rebound,review,w,art_w=37 colour_density=0.026 dither=0.005 semi_share=0.034
+missile,330,warrior_shield,268 Colossus Rebound,accepted,e,art_w=37 colour_density=0.016 dither=0.016 semi_share=0.013
+missile,330,warrior_shield,268 Colossus Rebound,accepted,s,art_h=39 colour_density=0.021 dither=0.012 semi_share=0.012
+missile,330,warrior_shield,268 Colossus Rebound,accepted,w,art_w=37 colour_density=0.026 dither=0.005 semi_share=0.034
 missile,338,warrior_anvil,265 Anvil Toss,accepted,nw,art_h=33 art_w=33 colour_density=0.02 noise=16.444 rim_dark=0.208 semi_share=0.557
 missile,338,warrior_anvil,265 Anvil Toss,accepted,n,art_h=32 art_w=33 colour_density=0.02 noise=15.922 rim_dark=0.215 semi_share=0.544
 missile,338,warrior_anvil,265 Anvil Toss,accepted,ne,art_w=40 colour_density=0.02 noise=15.098 rim_dark=0.292 semi_share=0.55
@@ -66,5 +66,5 @@ missile,338,warrior_anvil,265 Anvil Toss,accepted,se,art_h=38 art_w=33 colour_de
 missile,338,warrior_anvil,265 Anvil Toss,accepted,s,art_h=36 art_w=33 colour_density=0.019 noise=15.069 rim_dark=0.381 semi_share=0.413
 missile,338,warrior_anvil,265 Anvil Toss,accepted,sw,art_w=36 colour_density=0.019 rim_dark=0.385 semi_share=0.484
 missile,338,warrior_anvil,265 Anvil Toss,accepted,w,art_w=34 colour_density=0.02 rim_dark=0.33 semi_share=0.505
-missile,339,ranger_shock_bolt,295 Crossfire,review,e,art_h=7 art_w=33 noise=80.93 semi_share=0.058
-missile,353,thief_dart,337 Venom Dart,review,w,art_h=13 art_w=32 noise=51.223 semi_share=0.022
+missile,339,ranger_shock_bolt,295 Crossfire,accepted,e,art_h=7 art_w=33 noise=80.93 semi_share=0.058
+missile,353,thief_dart,337 Venom Dart,accepted,w,art_h=13 art_w=32 noise=51.223 semi_share=0.022

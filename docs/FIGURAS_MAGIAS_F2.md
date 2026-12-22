@@ -75,14 +75,13 @@ São **26 figuras enviadas** na lista: 14 efeitos e 12 mísseis. Antes eram 41 a
 
 | Situação | Figuras |
 |---|---|
-| Aceitas pelo dono | 2 (mísseis 299 e 338) |
-| Em avaliação | 3 (mísseis 330, 339 e 353) |
+| Aceitas pelo dono | 5 (mísseis 299, 330, 338, 339 e 353) |
 | Pendentes | 21 |
 
 **Situação.** O dono viu e aprovou nos vídeos as magias das outras 24, e o 299 e o 338 pelas imagens. Isso cobre a parte visual do critério, não a medida.
 Os mísseis **338** (265 Anvil Toss) e **299** (382 Skeletal Volley) são **exceções aceitas pelo dono** em 2026-12-22. Ele viu as imagens e sabe que as duas reprovam no `craft_check.py`.
 Eles entraram com o PR [#855](https://github.com/lucas1089/cinders-of-chaos/pull/855), no lugar do 333 e do 308.
-Os mísseis 330, 339 e 353 são **pendências do F2**, em avaliação. Também não são exceções aprovadas.
+Os mísseis **330** (268 Colossus Rebound), **339** (295 Crossfire) e **353** (337 Venom Dart) também são **exceções aceitas pelo dono** em 2026-12-22, vendo as imagens. Ele aceitou o desenho.
 
 As medidas: `art_w` e `art_h` são largura e altura em pixels; `semi_share`, a parte translúcida; `dither`, a malha de pixels alternados;
 `tail_dither`, a mesma malha no fim; `colour_density`, cores por pixel; `noise`, contraste entre vizinhos; `rim_dark`, contorno escuro;
@@ -129,10 +128,10 @@ As medidas: `art_w` e `art_h` são largura e altura em pixels; `semi_share`, a p
 | míssil 299 `necromancer_bone_throw` | 382 Skeletal Volley | aceita pelo dono | noroeste: `art_w` 32, `colour_density` 0,025, `dither` 0,007, `semi_share` 0,036; sul: `art_h` 35, `colour_density` 0,023, `dither` 0,011, `semi_share` 0,074 |
 | míssil 301 `ranger_sunray` | 284 Dawn Ricochet | pendente | noroeste: `art_h` 41, `art_w` 40, `colour_density` 0,018, `noise` 50,603, `semi_share` 0,295; norte: `art_h` 46, `colour_density` 0,018, `noise` 51,073, `semi_share` 0,25; nordeste: `art_h` 43, `art_w` 41, `colour_density` 0,018, `semi_share` 0,265; leste: `art_w` 42, `colour_density` 0,018, `noise` 52,195, `semi_share` 0,27; sudeste: `art_h` 41, `art_w` 39, `colour_density` 0,019, `semi_share` 0,298; sul: `art_h` 44, `colour_density` 0,018, `dither` 0,003, `semi_share` 0,259; sudoeste: `art_h` 43, `art_w` 41, `colour_density` 0,018, `semi_share` 0,272; oeste: `art_w` 44, `colour_density` 0,018, `noise` 51,871, `semi_share` 0,273 |
 | míssil 304 `templar_spear` | 420 Hallowed Spear | pendente | noroeste: `art_h` 42, `art_w` 42, `colour_density` 0,017, `rim_dark` 0,347, `semi_share` 0,363; norte: `art_h` 32, `art_w` 15, `colour_density` 0,024, `rim_dark` 0,233, `semi_share` 0,301; nordeste: `art_h` 42, `art_w` 42, `colour_density` 0,017, `rim_dark` 0,296, `semi_share` 0,361; leste: `art_h` 15, `art_w` 32, `colour_density` 0,024, `rim_dark` 0,281, `semi_share` 0,307; sudeste: `art_h` 42, `art_w` 42, `colour_density` 0,017, `rim_dark` 0,312, `semi_share` 0,351; sul: `art_h` 32, `art_w` 15, `colour_density` 0,024, `rim_dark` 0,281, `semi_share` 0,296; sudoeste: `art_h` 42, `art_w` 42, `colour_density` 0,017, `rim_dark` 0,316, `semi_share` 0,343; oeste: `art_h` 15, `art_w` 32, `colour_density` 0,024, `rim_dark` 0,322, `semi_share` 0,301 |
-| míssil 330 `warrior_shield` | 268 Colossus Rebound | em avaliação | leste: `art_w` 37, `colour_density` 0,016, `dither` 0,016, `semi_share` 0,013; sul: `art_h` 39, `colour_density` 0,021, `dither` 0,012, `semi_share` 0,012; oeste: `art_w` 37, `colour_density` 0,026, `dither` 0,005, `semi_share` 0,034 |
+| míssil 330 `warrior_shield` | 268 Colossus Rebound | aceita pelo dono | leste: `art_w` 37, `colour_density` 0,016, `dither` 0,016, `semi_share` 0,013; sul: `art_h` 39, `colour_density` 0,021, `dither` 0,012, `semi_share` 0,012; oeste: `art_w` 37, `colour_density` 0,026, `dither` 0,005, `semi_share` 0,034 |
 | míssil 338 `warrior_anvil` | 265 Anvil Toss | aceita pelo dono | noroeste: `art_h` 33, `art_w` 33, `colour_density` 0,02, `noise` 16,444, `rim_dark` 0,208, `semi_share` 0,557; norte: `art_h` 32, `art_w` 33, `colour_density` 0,02, `noise` 15,922, `rim_dark` 0,215, `semi_share` 0,544; nordeste: `art_w` 40, `colour_density` 0,02, `noise` 15,098, `rim_dark` 0,292, `semi_share` 0,55; leste: `art_w` 38, `colour_density` 0,019, `noise` 13,84, `rim_dark` 0,305, `semi_share` 0,504; sudeste: `art_h` 38, `art_w` 33, `colour_density` 0,017, `noise` 12,784, `rim_dark` 0,262, `semi_share` 0,441; sul: `art_h` 36, `art_w` 33, `colour_density` 0,019, `noise` 15,069, `rim_dark` 0,381, `semi_share` 0,413; sudoeste: `art_w` 36, `colour_density` 0,019, `rim_dark` 0,385, `semi_share` 0,484; oeste: `art_w` 34, `colour_density` 0,02, `rim_dark` 0,33, `semi_share` 0,505 |
-| míssil 339 `ranger_shock_bolt` | 295 Crossfire | em avaliação | leste: `art_h` 7, `art_w` 33, `noise` 80,93, `semi_share` 0,058 |
-| míssil 353 `thief_dart` | 337 Venom Dart | em avaliação | oeste: `art_h` 13, `art_w` 32, `noise` 51,223, `semi_share` 0,022 |
+| míssil 339 `ranger_shock_bolt` | 295 Crossfire | aceita pelo dono | leste: `art_h` 7, `art_w` 33, `noise` 80,93, `semi_share` 0,058 |
+| míssil 353 `thief_dart` | 337 Venom Dart | aceita pelo dono | oeste: `art_h` 13, `art_w` 32, `noise` 51,223, `semi_share` 0,022 |
 <!-- new_spell_craft.py: fim da lista -->
 
 ### Por que cada uma sai da faixa
@@ -168,13 +167,13 @@ Cada figura foi olhada quadro a quadro. Nenhuma medida foi afrouxada.
 | míssil 339 | Flecha fina branca e azul com fios elétricos soltos na cauda. Na horizontal é uma linha de 7 px de altura, e o branco ao lado do contorno escuro dá o ruído. |
 | míssil 353 | Haste verde e fina de pontas rosadas, com uma folha que se solta. Na horizontal fica comprida e baixa. O ruído passa do teto por cerca de 1 ponto. |
 
-### Os três mísseis em avaliação
+### Os mísseis 330, 339 e 353
 
 Os três foram olhados em tamanho de jogo, nas direções que reprovam, ao lado de um míssil original parecido.
 
 - **O desenho não tem defeito que o jogador perceba.** Nada cortado na borda, nenhuma direção trocada, a mesma figura nas oito direções. O que sai da faixa é o comprimento de um tiro reto e alguns pixels de faísca.
 - **Aqui vale só o desenho.** O desvio de posição dos mísseis 3x3 é medido à parte.
-- Aceitar os três como exceção ou trocar de figura é escolha do dono.
+- **O dono aceitou os três desenhos** como exceção em 2026-12-22.
 
 ### As 15 que saíram da lista
 

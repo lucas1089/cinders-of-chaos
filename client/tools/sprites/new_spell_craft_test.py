@@ -236,7 +236,7 @@ class Committed(unittest.TestCase):
     def test_accepted_only_by_the_owner(self):
         # the owner's decisions of 2026-12-22; an id joins this line only with a new one of theirs
         entries, _bad = N.read_list(N.read(N.LIST))
-        self.assertEqual({k for k, e in entries.items() if e['status'] == 'accepted'}, {('missile', 299), ('missile', 338)})
+        self.assertEqual({k for k, e in entries.items() if e['status'] == 'accepted'}, {('missile', i) for i in (299, 330, 338, 339, 353)})
 
 
 if __name__ == '__main__':
