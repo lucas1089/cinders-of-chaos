@@ -315,6 +315,24 @@ class Report(unittest.TestCase):
         self.assertIn('stuck: no progress in 15 min', text)
         self.assertIn('in all jobs', read(os.path.join(out, 'server-errors.txt')))
         self.assertEqual(LR.main(['merge', '--out', out]), 2)
+        # run 50917783128: the matrix may not close green with no bot through its act or a set-up error
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate', a2, a3]), 0)
+        zero = job('act-6', 6, {'Tester Dun': dict(stuck, acts=[6, 6])})
+        start = job('act-1', 1, {'Tester Eva': dict(stuck, acts=[1, 1], last={'key': 'act:a:talk', 'result': 'fail',
+                                                                              'reason': 'unexpected start at [1, 2, 7]'})})
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate', zero]), 3)
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate', a3, start]), 3)
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate', missing]), 3)
+            # review of #826: a short smoke run (--gate-setup) fails only on a set-up error, not on 0 bots through
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', zero]), 0)
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', a3, start]), 3)
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', missing]), 3)
+        self.assertIn('0 of 1 bots through their act', buf.getvalue())
+        self.assertIn('unexpected start', buf.getvalue())
+        self.assertIn('no story walker', buf.getvalue())
         # review of #820: valid JSON that is not a report object is "no report", not a crash
         odd = os.path.join(self.tmp, 'act-5')
         os.makedirs(odd)

@@ -15,6 +15,8 @@
 #   LT_MINUTES   wall minutes of the bots (default 60, 5 to 300); a guided run ends sooner when every row has its verdict
 #   LT_MAX_MINUTES the most LT_MINUTES may be (default 300; tools/ci/story_e2e.sh: a long local run)
 #   LT_STORY_END optional last story act of a worldwalk with LT_ONLY=story (0 the prologue .. 6 Act VI; campaign-matrix.yml: the job's act)
+#   LT_RAMP      optional seconds between two bot logins (testers.py --ramp, default 1; campaign-matrix.yml: 15 bots on one temple tile
+#                queued at one NPC in run 50917783128)
 #   LT_TESTERS   the testers.py to run (tools/ci/live_testers_test.py runs this script with a fake one)
 #
 # FAIL rows are the findings, not an error: the exit code is 1 only when the bots could not run (testers.py refused or stopped with an error, no run.json).
@@ -46,6 +48,11 @@ if ! [[ "$MAX_MINUTES" =~ ^[0-9]+$ ]] || ! [[ "$MINUTES" =~ ^[0-9]+$ ]] || [ "$M
 fi
 if [ -n "$ONLY" ] && ! [[ "$ONLY" =~ ^[A-Za-z0-9_:\ ,-]+$ ]]; then
   echo "LT_ONLY: names of rows, areas, checks or world regions separated by commas" >&2
+  exit 2
+fi
+RAMP=${LT_RAMP:-}
+if [ -n "$RAMP" ] && ! [[ "$RAMP" =~ ^[0-9]{1,3}(\.[0-9]+)?$ ]]; then
+  echo "LT_RAMP: seconds between two logins (a number)" >&2
   exit 2
 fi
 STORY_END=${LT_STORY_END:-}
@@ -102,6 +109,13 @@ trap cleanup EXIT
 
 # the bots' live files go when the run ends (O727): a copy every 20 s keeps the last state for the artifact
 (
+  nap=""
+  # shellcheck disable=SC2317,SC2329 # run by the trap
+  stop_nap() {
+    if [ -n "$nap" ]; then kill "$nap" 2> /dev/null || true; fi
+    exit 0
+  }
+  trap stop_nap TERM INT
   while :; do
     if [ -d "$LIVE" ] && [ -n "$(find "$LIVE" -maxdepth 1 -name '*.json' -print -quit 2> /dev/null)" ]; then
       rm -rf "$SNAP.new"
@@ -111,7 +125,9 @@ trap cleanup EXIT
       mv "$SNAP.new" "$SNAP"
     fi
     sleep 20 &
-    wait "$!"   # a TERM ends the wait at once
+    nap=$!
+    wait "$nap" || true   # a TERM ends the wait at once; the trap kills the sleep so none is left behind
+    nap=""   # the sleep is over: the trap must not kill a recycled PID (review of #826)
   done
 ) > /dev/null 2>&1 &
 SNAPPID=$!
@@ -130,6 +146,7 @@ if [ -n "$PORT" ]; then args+=(--port "$PORT"); fi
 if [ -n "$ONLY" ]; then args+=(--only "${ONLY// /}"); fi
 if [ -n "$BOSS" ]; then args+=(--boss "$BOSS"); fi
 if [ -n "$STORY_END" ]; then args+=(--story-end "$STORY_END"); fi
+if [ -n "$RAMP" ]; then args+=(--ramp "$RAMP"); fi
 
 echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}${BOSS:+, boss $BOSS}"
 rc=0

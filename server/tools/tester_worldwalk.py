@@ -411,8 +411,14 @@ def story_start(world, index):
     zones = {z['id']: z for z in ((world or {}).get('campaign') or {}).get('zones', [])}
     first = zones.get((acts[index].get('zones') or [None])[0]) or {}
     level = max(STORY_LEVEL_MIN, zone_floor(first) or STORY_LEVEL_MIN)
+    # the engine town id of the quest town (manifest towns by temple, else by name): the character's home, not town 1 (run 50917783128)
+    towns = ((world or {}).get('manifest') or {}).get('towns') or []
+    tid = next((t.get('id') for t in towns if pos(t.get('temple')) == pos(town['temple'])), None)
+    if tid is None:
+        tid = next((t.get('id') for t in towns if t.get('name') and t.get('name') == town.get('name')), None)
     return {'act': index, 'id': acts[index]['id'], 'temple': list(pos(town['temple'])), 'level': level,
-            'town': town.get('name') or town.get('id'), 'gold': story_gold(index, level)}
+            'town': town.get('name') or town.get('id'), 'town_id': tid if isinstance(tid, int) else None,
+            'gold': story_gold(index, level)}
 
 
 def story_plan(world, start_act=0, end_act=None):
@@ -509,6 +515,23 @@ async def continuous_leg(io, ex, state, t, near):
         if how not in PACK_HOW or not io.alive() or fled_since(io, started) or state['teleports']:
             break
     return how
+
+
+async def npc_leg(io, ex, state, t, near=NEAR_NPC):
+    """the walk beside an NPC (continuous_leg to `near`); when no way leads beside it (a counter, a queue of bots round it: run
+    50917783128, 15 bots at Warden Ysolde) the bot stays or walks within TALK_NPC, the talk radius of the helper's H.NPC_TALK, as
+    run_target_walk does (O988). Counted in state['npc_talk_range']. -> 'foot' or why not"""
+    how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
+    if how == 'foot' or not io.alive() or state.get('teleports'):
+        return how
+    spot = (t['x'], t['y'], t['z'])
+    here = await where(io)
+    if not (here is not None and here[2] == spot[2] and cheb(here, spot) <= TALK_NPC):
+        how = await continuous_leg(io, ex, state, dict(t, kind='spot'), TALK_NPC)
+        if how != 'foot':
+            return how
+    state['npc_talk_range'] = state.get('npc_talk_range', 0) + 1
+    return 'foot'
 
 
 async def story_credit(io, ex, state, t):
@@ -627,9 +650,14 @@ def potion_tier(line, level):
 
 def potion_ids(level, most=4):
     """the potion ids `count` reads for a bot of `level`: each line's tiers it may drink, the strongest `most` (the helper's
-    COUNT_MAX is 8). A potion of a lower tier left in the bag is drunk too, so it counts"""
+    COUNT_MAX is 8). A potion of a lower tier left in the bag is drunk too, so it counts. The plain tier always counts: it is the helper's
+    supply (SUPPLIES 7618 / 7620), and run 50917783128 read 0 health potions at level 200 when the fifth health tier pushed 7618 out"""
     lv = level if isinstance(level, int) else 0
-    return {line: [r[1] for r in rows if r[0] <= lv][-most:] for line, rows in POTION_TIERS.items()}
+    out = {}
+    for line, rows in POTION_TIERS.items():
+        ids = [r[1] for r in rows if r[0] <= lv]
+        out[line] = ids if len(ids) <= most else ids[:1] + ids[-(most - 1):]
+    return out
 
 
 def potion_rows_named(shop, names):
@@ -802,7 +830,7 @@ async def camp_potions(io, ex, state, shop, record):
     # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
     buyer = shop.get('buyer')
     if buyer and record['before_bag']['slots'] == 0 and io.alive():
-        how = await continuous_leg(io, ex, state, dict(buyer, kind='spot'), NEAR_NPC)
+        how = await npc_leg(io, ex, state, buyer)
         if how != 'foot':
             return 'loot buyer ' + how
         if io.alive():
@@ -810,7 +838,7 @@ async def camp_potions(io, ex, state, shop, record):
             sale = await io.shop_here(buyer['n'], order=(0, 0))
             record['buyer_window'] = bool(sale and sale.get('window'))
             await stock('sale')
-    how = await continuous_leg(io, ex, state, dict(shop, kind='spot'), NEAR_NPC)
+    how = await npc_leg(io, ex, state, shop)
     if how != 'foot':
         return 'apothecary ' + how
     # The walk back can consume potions too.
@@ -912,7 +940,7 @@ async def story_gear(io, ex, state, gambler, record):
     if not hasattr(io, 'request'):
         trip['notes'].append('no window requests on this client')
         return 'foot'
-    how = await continuous_leg(io, ex, state, dict(gambler, kind='spot'), NEAR_NPC)
+    how = await npc_leg(io, ex, state, gambler)
     if how != 'foot':
         return how
     bag = await potion_stock(io, trip, 'gold')
@@ -991,7 +1019,10 @@ async def walk_foot(io, ex, state, region):
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 if region['id'] == 'story':
                     supplies['departure'] = await potion_stock(io, supplies, 'departure')
-                how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
+                if t['kind'] == 'npc':
+                    how = await npc_leg(io, ex, state, t, near)   # beside it, else within its talk radius (review of #826)
+                else:
+                    how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
         if how == 'foot' and region['id'] == 'story':
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
@@ -1008,7 +1039,7 @@ async def walk_foot(io, ex, state, region):
             how = 'last-resort flee (%s)' % last_resort(io)
         elif not io.alive() or fled_since(io, began) or state['teleports']:
             how = 'interrupted'
-        elif how == 'foot' and (not end or ('patrol' not in t and (end[2] != goal[2] or cheb(end, goal) > max(1, near)))):
+        elif how == 'foot' and not arrived(t, end, goal, near):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         row(state, t, 'ok' if ok else 'fail', '' if ok else (how if end is None else '%s at %s' % (how, end)), ex.name, io.now() - began,
@@ -1941,6 +1972,18 @@ async def judge_gate(io, ex, state, t):
         return 'ok', ''
     return 'fail', '; '.join(x for x in ('sealed it let the bot through (at %s)' % (sealed_at,) if not sealed_ok else '',
                                           'open it left the bot at %s' % (after,) if not open_ok else '') if x)
+
+
+def arrived(t, end, goal, near):
+    """the walk's end counts as there: a patrol anywhere, an NPC within TALK_NPC (the helper's H.NPC_TALK, the walk of npc_leg; the sight
+    is the NPC's own answer, the hi and the quest credit that follow: run 50917783128 queued 15 bots at Warden Ysolde, the ones 2-3 tiles
+    off failed), else within `near` on the goal's floor"""
+    if not end:
+        return False
+    if 'patrol' in t:
+        return True
+    reach = TALK_NPC if t.get('kind') == 'npc' else max(1, near)
+    return end[2] == goal[2] and cheb(end, goal) <= reach
 
 
 def near_of(t):

@@ -3442,8 +3442,12 @@ function commands.tile(player, arg)
 		return
 	end
 	local info = journeyTile(p.x, p.y, p.z) or {}
+	-- run 50917783128: the kind of the creature on the tile; a player in a protection zone is walked through (Player::canWalkthrough)
+	local top = tile:getTopCreature()
+	local who = top and ((top:isPlayer() and "player") or (top:isNpc() and "npc") or "monster") or nil
 	tell(player, "tile", {pos = posOf(here), x = p.x, y = p.y, z = p.z, ground = tile:getGround() ~= nil, solid = tile:hasFlag(TILESTATE_BLOCKSOLID) or false,
-		creature = tile:getTopCreature() ~= nil, house = houseTile(tile), pz = tile:hasFlag(TILESTATE_PROTECTIONZONE) or false,
+		creature = top ~= nil, who = who, house = houseTile(tile), pz = tile:hasFlag(TILESTATE_PROTECTIONZONE) or false,
+		depot = (TILESTATE_DEPOT ~= nil and tile:hasFlag(TILESTATE_DEPOT)) or false,
 		dest = info.dest, change = info.change, use = topUse(tile)})
 end
 

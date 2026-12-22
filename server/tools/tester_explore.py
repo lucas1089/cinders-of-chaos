@@ -489,7 +489,10 @@ def step_obstacle(origin, tile, allow_jump=False):
         return 'position changed'
     if tile.get('solid'):
         return 'solid'
-    if tile.get('creature'):
+    # a player on a protection zone tile is walked through (the engine's canWalkthrough): 15 bots at one NPC, run 50917783128;
+    # never on a depot or a house tile (src-patch 0101 ChaosFreestep::tileAllows: depot, house door), there the player blocks
+    passes = tile.get('who') == 'player' and tile.get('pz') and not tile.get('house') and not tile.get('depot')
+    if tile.get('creature') and not passes:
         return 'occupied'
     if not allow_jump:
         if tile.get('change'):

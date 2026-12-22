@@ -1568,6 +1568,27 @@ class OneBlock(Bot):
         return await super().helper(command, kind, wait)
 
 
+# review of #826: an NPC no way leads beside (a counter, a ring of bots round it) is reached within its talk radius, by walk_foot itself
+npc_t = dict(W.target('npc:warden', 'npc', 'act:a', (1012, 1000, 7), 'Warden Ysolde'), n='Warden Ysolde')
+ringed = dict(foot, targets=[short['targets'][0], npc_t])
+for ring in (True, False):
+    walker = Bot(Map(), 'Walker')
+    if ring:
+        walker.m.walls.update((1012 + dx, 1000 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
+    st = W.new_state([ringed], {})
+    asyncio.run(W.walk_foot(walker, walker, st, ringed))
+    eq([r['result'] for r in st['rows']], ['ok', 'ok'], 'the NPC is reached %s' % ('within its talk radius' if ring else 'beside it'))
+    end = st['rows'][1]['end']
+    ok(end[2] == 7 and W.cheb(end, (1012, 1000, 7)) <= (W.TALK_NPC if ring else 1), 'the walk ended at %s' % (end,))
+    eq(st.get('npc_talk_range', 0), 1 if ring else 0, 'the talk radius only when no way leads beside it')
+    W.not_reached(st, [ringed])
+    eq(W.verdict(st)[0], 'PASS', 'a counter NPC passes')
+walker = Bot(Map(), 'Walker')
+walker.m.walls.update((1012 + dx, 1000 + dy, 7) for dx in range(-3, 4) for dy in range(-3, 4) if dx or dy)
+st = W.new_state([ringed], {})
+asyncio.run(W.walk_foot(walker, walker, st, ringed))
+eq([r['result'] for r in st['rows']], ['ok', 'fail'], 'an NPC with no way within its talk radius still fails')
+
 walker = OneBlock(Map(), 'Walker')
 st = W.new_state([short], {})
 asyncio.run(W.walk_foot(walker, walker, st, short))
@@ -2661,6 +2682,8 @@ eq(W.potion_ids(9), {'health': [7618], 'mana': [7620]}, 'a low bot counts the pl
 ids = W.potion_ids(250)
 ok(len(ids['health']) + len(ids['mana']) <= 8 and ids['health'][-1] == 26031 and ids['mana'][-1] == 26029,
    "a high bot counts its strongest tiers within the helper's COUNT_MAX")
+eq(W.potion_ids(200)['health'], [7618, 7591, 8473, 26031], 'level 200 keeps the plain health potion of the helper (run 50917783128)')
+eq(W.potion_ids(130)['health'], [7618, 7588, 7591, 8473], 'four tiers: all of them')
 shop_rows = [{'name': 'Mana Potion', 'buy': 50}, {'name': 'Strong Mana Potion', 'buy': 80}, {'name': 'strong health potion', 'buy': 100}]
 eq(W.potion_rows_named(shop_rows, ('strong health potion', 'strong mana potion')), (shop_rows[2], shop_rows[1]), 'rows by name')
 
@@ -2777,6 +2800,18 @@ high['campaign']['zones'][0]['level'] = [12, 20]
 eq(W.story_start(high, 1)['level'], 12, 'a band floor above 8 is the start')
 eq(st1['gold'] > W.story_gold(0, 8) and W.story_gold(0, 8) > W.GEAR_KEEP, True, 'a later act holds more gold, the prologue its refill')
 eq(W.story_start(two, 7), None, 'no such act')
+eq(W.arrived({'kind': 'npc'}, (13, 10, 7), (10, 10, 7), 1), True, 'an NPC 3 tiles off is in talk range (H.NPC_TALK)')
+eq(W.arrived({'kind': 'npc'}, (14, 10, 7), (10, 10, 7), 1), False, 'an NPC 4 tiles off is not')
+eq(W.arrived({'kind': 'spot'}, (12, 10, 7), (10, 10, 7), 1), False, 'a plain spot keeps its near')
+eq(W.arrived({'kind': 'npc'}, (10, 10, 6), (10, 10, 7), 1), False, 'another floor is not there')
+eq(W.arrived({'kind': 'spot', 'patrol': 1}, (99, 10, 6), (10, 10, 7), 1), True, 'a patrol ends anywhere')
+eq(W.arrived({'kind': 'npc'}, None, (10, 10, 7), 1), False, 'no end: not there')
+eq(st1['town_id'], None, 'no manifest towns: no town id (setup keeps --town)')
+towned = _copy.deepcopy(two)
+towned['manifest'] = {'towns': [{'id': 1, 'name': 'North', 'temple': [1000, 1000, 7]}, {'id': 4, 'name': 'South', 'temple': [2000, 2000, 7]}]}
+eq(W.story_start(towned, 1)['town_id'], 4, 'run 50917783128: act 1 is the home of its quest town (manifest town by temple), not town 1')
+towned['manifest']['towns'][1]['temple'] = [9, 9, 7]
+eq(W.story_start(towned, 1)['town_id'], 4, 'by name when the temple differs')
 
 watch = {}
 eq(W.stuck_due(watch, (0, 10, (100, 100, 7)), 0.0, 600), False, 'the first look marks')

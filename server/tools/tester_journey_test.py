@@ -252,6 +252,8 @@ class World:
         if words[0] == 'bag':
             return {'used': 5, 'size': 20, 'sell': 0, 'better': None, 'rows': [], 'junk': []}
         if words[0] == 'town':
+            if kind != 'town':   # run 50917783128: the answer of `town` is "town"; waiting for "journey" heard no answer
+                return None
             self.pos, self.hunt, self.mon = TEMPLE, None, None
             self.teleports.append(('town', ''))
             return {'pos': xyz(self.pos)}
