@@ -664,7 +664,7 @@ Check the server folder before the first start (`ls data/scripts data/scripts/ta
 - the **mock donation provider**: `CHAOS_PAY_PIX_PROVIDER=mock` / `CHAOS_PAY_PAYPAL_PROVIDER=mock` in
   `/etc/chaos/payments.env` approve every donation by themselves after a few seconds (free Chaos Coins). Live values:
   `mercadopago` / `paypal` (or `off`); see "Donations" below.
-- the **beta switch**: `server/data/scripts/chaos/beta_config.lua` `enabled = true` gives every account 5,000 free
+- the **beta switch**: `server/data/scripts/chaos/beta_config.lua` `enabled = true` gives every account 500 free
   Chaos Coins at its first new character (server/README.md "Beta starter coins"). Set `enabled = false` on the launch
   server before the first start; check with `grep -n "enabled" data/scripts/chaos/beta_config.lua`. The beta coins, the
   purchases made with them and the grant rows (`chaos_shop_coins`, `chaos_shop_purchases`, `chaos_shop_history`,
@@ -674,7 +674,7 @@ Check the server folder before the first start (`ls data/scripts data/scripts/ta
   back with `enabled = false`. The website's Donate menu entry follows `/etc/chaos/payments.env`: pay-set of a provider
   shows or hides it at once.
 
-**Two beta switches, not one.** `beta_config.lua` `enabled` is the beta starter coins (5,000 free coins per account) and the
+**Two beta switches, not one.** `beta_config.lua` `enabled` is the beta starter coins (500 free coins per account) and the
 Beta Tester record: no admin app button, `true` today, must be `false` at launch. `beta_mode_config.lua` `enabled` is beta
 test mode, which lifts weekly and daily gameplay limits: admin app tab Comandos > Ações rápidas > Servidor > card Modo beta (testes) >
 Desligar (or Desligar e reiniciar), must be `false` at launch too. Turning one off does not turn off the other.
