@@ -28,9 +28,14 @@ local function run(drop, replacement, onlyWolf, scenario)
       getType=function() return kind end}
   end
   local player, wolf, rat = creature(0,0), creature(1,3), creature(scenario == 'far' and 8 or 2,1)
-  modules = {}
+  local options = {}
+  modules = {
+    game_visualfx = {onOption=function(k,v) options[k]=v end},
+    game_chaosweather = {setEnabled=function(v) options.weather=v end, setAmbientEnabled=function(v) options.ambient=v end},
+    game_chaosnotify = {hideAllNotifications=function() options.hidden=true end}
+  }
   g_ui = {createWidget=function() return {} end}
-  g_map = {getSpectators=function() return onlyWolf and {wolf} or {wolf,rat} end}
+  g_map = {getSpectators=function() return scenario == 'extra' and {wolf,rat,creature(3,1)} or onlyWolf and {wolf} or {wolf,rat} end}
   g_clock = {millis=function() return now end}
   g_logger = {info=function(s) if s:find('spelltour: done') then result=s end end}
   function scheduleEvent(fn, ms) queue[#queue+1]={at=now+ms,fn=fn} end
@@ -74,6 +79,8 @@ local function run(drop, replacement, onlyWolf, scenario)
     now = math.max(now,event.at)
     event.fn()
   end
+  assert(options.weather == false and options.ambient == false and options.hidden)
+  assert(options.atmosphere == 1 and options.screenGrade == false and options.spellLight == nil)
   assert(not attacked or attacked == rat)
   if result:find('done ok') then
     for id=301,309 do assert(counts[id] == (id >= 306 and id <= 308 and 2 or 4)) end
@@ -90,6 +97,7 @@ for words, p in pairs(packets) do
   assert(run(words,{164,p[2],p[4],p[5],0,0}) == failure)
   assert(run(words,{164,p[2],1-p[3],p[4],p[5],0,0}) == failure)
 end
+assert(run(nil,nil,false,'extra'):find('no target for 301'))
 assert(run(nil,nil,true):find('no target for 301'))
 for _, mode in ipairs({'lost','stall'}) do assert(run(nil,nil,false,mode):find('done ok')) end
 assert(run(nil,nil,false,'dead'):find('no live companion'))

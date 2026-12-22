@@ -241,6 +241,10 @@ for name, c in pairs(ChaosNewSpells.classes) do
 end
 -- a class with no new spell in spelldata.lua (no lot merged): the film is refused
 local realData, realForms = ChaosSpellData, ChaosFormsData
+for class in pairs(L.NEW_CLASSES) do
+  local actions, ms = L.newTimeline(class)
+  check(actions and ms < L.DEFAULT_SECONDS * 1000, 'default limit ' .. class)
+end
 local film, duration = L.newTimeline('templar')
 local previous, lastCast
 local tail = {[419]=3000,[421]=7000,[422]=8000,[423]=60000,[424]=15000,[425]=8000,[426]=6000}

@@ -221,19 +221,25 @@ for ENVF in "$@"; do
   total=$((total + RECORDED))
 
   cut_log "$CLOG" "$CLASS"
-  # A successful client exit alone does not prove the server prepared
-  # each Templar scene. A short film can stop between caption and cast.
-  if [ "$CLASS" = new-templar ]; then
-    if ! awk '
-      FILENAME == ARGV[1] && /\[showcase stage error\]/ { bad = 1 }
-      FILENAME == ARGV[1] && /\[showcase stage\]/ { stage[++n] = $NF }
-      FILENAME == ARGV[2] && /spelltour: cast / {
-        sub(/^.*spelltour: cast /, "")
-        if (stage[++casts] != $1) bad = 1
+  # The server log spans classes. Compare this class only. Wild Bond
+  # setup and retries are checked separately by check_beast_film.py.
+  if [[ "$CLASS" == new-* ]]; then
+    if ! awk -v key="${CLASS#new-}" '
+      FILENAME == ARGV[1] {
+        if (index($0, "[showcase stage error] " key " ")) bad = 1
+        if (index($0, "[showcase stage] " key " ")) stage[++n] = $NF
+        if (index($0, "[showcase finished] " key " ")) done[++m] = $NF
+        next
       }
-      END { exit (bad || !casts || n > casts + 1) }
+      /spelltour: cast / {
+        sub(/^.*spelltour: cast /, "")
+        if ($1 == 248) next
+        casts++
+        if (stage[casts] != $1 || done[casts] != $1) bad = 1
+      }
+      END { exit (bad || !casts || n != casts || m != casts) }
     ' "${UL_WORK:?}/tfs.log" "$OUT/client-log-$CLASS.txt"; then
-      class_fail "$CLASS: missing or mismatched Templar stage"
+      class_fail "$CLASS: missing or mismatched stage or finished cast"
       rm -f "$VIDEO"
       continue
     fi

@@ -218,18 +218,43 @@ class Static(unittest.TestCase):
         self.assertEqual(got, CLASSES)
 
     @unittest.skipUnless(shutil.which('awk'), 'needs awk')
+    def test_all_new_scenes_have_a_single_target_in_range(self):
+        helper = read('server', 'tools', 'spell_showcase.lua')
+        self.assertIn('if C.NEW then', helper)
+        self.assertIn('UL_SPELL_SHOWCASE_MODE', read('server', 'tools', 'spell_showcase_core.lua'))
+        distances = {int(i): int(d) for i, d in re.findall(r'\[(\d+)\]=(\d+)', helper)}
+        data = read('client', 'overlay', 'modules', 'game_chaosspells', 'spelldata.lua')
+        rows = re.findall(r'id = (\d+), name = "([^"]+)".*?needTarget = (\w+), range = (\d+)', data)
+        audit = read('docs', 'SPELL_VIDEO_AUDIT.md')
+        seen = set()
+        for raw, name, targeted, limit in rows:
+            i = int(raw)
+            if not 256 <= i <= 444:
+                continue
+            seen.add(i)
+            d = distances.get(i, 2)
+            self.assertTrue(1 <= d <= (int(limit) if targeted == 'true' else 3), name)
+            self.assertRegex(audit, rf'(?m)^\| {i} \| {re.escape(name)} \| [^|]+ \| {d} \|')
+        self.assertEqual(seen, set(range(256, 445)))
+        for i in (260, 267, 269, 274, 277, 278, 358, 419, 440):
+            self.assertEqual(distances[i], 1)
+
     def test_templar_stage_matches_client_casts(self):
         sh = read('tools', 'ci', 'spells_video.sh')
-        program = sh.split('if [ "$CLASS" = new-templar ]; then')[1].split("'")[1]
+        program = sh.split('if ! awk -v key=')[1].split("'")[1]
         with tempfile.TemporaryDirectory() as tmp:
             server, client = (os.path.join(tmp, name) for name in ('server', 'client'))
             with open(client, 'w') as f:
                 f.write('info spelltour: cast 421 Dawn Seal\ninfo spelltour: cast 422 Ember Dawn Judgment\n')
-            for ids, expected in [([], 1), ([421], 1), ([422, 421], 1), ([421, 422], 0), ([421, 422, 423], 0)]:
+            for ids, expected in [([], 1), ([421], 1), ([422, 421], 1), ([421, 422], 0), ([421, 422, 423], 1), ([421, 422, None], 1)]:
                 with open(server, 'w') as f:
                     for spell in ids:
-                        f.write('[showcase stage] %d\n' % spell)
-                self.assertEqual(subprocess.call(['awk', program, server, client]), expected, ids)
+                        if spell is None:
+                            f.write('[showcase stage error] templar blocked\n')
+                        else:
+                            f.write('[showcase stage] templar %d\n[showcase finished] templar %d\n' % (spell, spell))
+                    f.write('[showcase stage] warrior 256\n[showcase finished] warrior 256\n')
+                self.assertEqual(subprocess.call(['awk', '-v', 'key=templar', program, server, client]), expected, ids)
 
     def test_showcase_helper_is_test_only(self):
         inst = read('server', 'tools', 'install_all.py')

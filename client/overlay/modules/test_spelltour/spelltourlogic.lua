@@ -301,11 +301,11 @@ function L.newTimeline(class)
     cast(S, id, at)
     -- Let the last burn, marks, phased hits, aura, buff and heal pulses
     -- expire before the next caption. Keep the real cooldown floor above.
-    local tail = class == 'templar' and ({
-      [418]=9000, [419]=4500, [420]=9000, [421]=8500, [422]=9500,
-      [423]=61500, [424]=16500, [425]=9500, [426]=7500
-    })[id]
-    t = at + (tail or L.AFTER_MS)
+    -- All 21 blocks have the same nine slots. Include the last pulse,
+    -- the rendered sprite and the delayed hits of Forms in each take.
+    local slot = (id - 256) % 9 + 1
+    local tail = ({12000, 10000, 10000, 10000, 10000, 62500, 17500, 12500, 10000})[slot]
+    t = at + tail
   end
   add({at = t, ['do'] = 'phase', name = 'new spells'})
   if class == 'beastmaster' then

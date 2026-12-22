@@ -11,6 +11,7 @@ end
 
 dofile("tools/spell_showcase_core.lua")
 local C = ShowcaseCore
+C.NEW = false -- exercise both modes independently of the invoking shell
 
 -- the name rule
 eq(C.isShowcase("Showcase Elementalist"), true, "a showcase name")
@@ -120,7 +121,11 @@ spectators = {}
 registered.onThink(1500)
 eq(#created, 0, "no known monster: none made")
 
--- The Templar gets a separate stage, even after another class.
+-- Switch the mock to the disposable new-spell server.
+C.NEW = true
+dofile("data/scripts/chaos/new_spells_config.lua")
+local chi = 0
+ChaosMonk = {addChi=function(_,n) chi=chi+n end}
 local caster = player("Showcase Templar", 100, 200)
 local rat, floor, removed = nil, {}, 0
 function Monster(id) if id == 17 then return rat end end
@@ -151,14 +156,14 @@ Game.createMonster = function(name,p,extended,force)
 end
 players = {caster}
 spectators = {{isMonster=function() return true end, getMaster=function() end, getId=function() return 42 end,
-	remove=function() removed=removed+1 end}, {isMonster=function() return true end, getMaster=function() return hero end}}
+	remove=function() removed=removed+1 end}, {isMonster=function() return true end, getMaster=function() return hero end, getId=function() return 43 end, remove=function() removed=removed+1 end}}
 registered.onThink(1500)
-eq(removed,1,"despawn wild monster only")
+eq(removed,2,"only own Beastmaster wolves are exempt")
 eq(floor[1].gone and floor[2].gone and not floor[3].gone,true,"clear corpse and drops only")
 prepare.onSay(hero,"!film","423")
 eq(rat ~= nil,true,"other classes cannot change the scene")
 spectators = {}
-for id,d in ipairs({2,1,3,3,3,0,0,2,0}) do
+for id,d in ipairs({2,1,3,3,3,2,2,2,2}) do
 	prepare.onSay(caster,"!film",tostring(417+id))
 	registered.onThink(1500)
 	eq(rat and 100-rat:getPosition().x or 0,d,"clear caster, west fallback for " .. (417+id))
@@ -166,7 +171,33 @@ for id,d in ipairs({2,1,3,3,3,0,0,2,0}) do
 		eq(rat.hp == rat.max and rat.hp == 5000000 and rat.blocked and rat.speed == 0,true,"durable stationary target")
 	end
 end
-prepare.onSay(caster,"!film","425")
+local last = rat
+prepare.onSay(caster,"!film","426")
+eq(rat ~= last,true,"same id, clean variant")
+hero.getPosition = caster.getPosition
+local wolf = {isMonster=function() return true end, getId=function() return 44 end,
+	getMaster=function() return hero end, getName=function() return "War Wolf" end,
+	remove=function() error("lost own wolf") end}
+spectators = {wolf}
+prepare.onSay(hero,"!film","301")
+eq(100-rat:getPosition().x,3,"wolf and one quarry")
+spectators = {}
+dofile("../client/overlay/modules/game_chaosspells/spelldata.lua")
+local seen = 0
+for _, spell in ipairs(ChaosSpellData) do
+	if spell.id >= 256 and spell.id <= 444 then
+		local name = ChaosNewSpells.classOf(spell.id):gsub(" ", "")
+		local actor = player("Showcase " .. name,100,200)
+		actor.getPosition = caster.getPosition
+		local before = rat
+		prepare.onSay(actor,"!film",tostring(spell.id))
+		local d = rat:getPosition():getDistance(actor:getPosition())
+		eq(before ~= rat and d > 0 and d <= (spell.needTarget and spell.range or 3),true,"single in range " .. spell.id)
+		seen = seen + 1
+	end
+end
+eq(seen,189,"all class blocks")
+eq(chi,5,"finisher setup")
 players = {}
 registered.onThink(1500)
 eq(rat,nil,"early logout leaves no dummy for another class")

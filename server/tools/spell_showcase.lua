@@ -7,7 +7,7 @@
 -- ShowcaseCore.isShowcase) and, when fewer than ShowcaseCore.WANT monsters stand within ShowcaseCore.RADIUS tiles, makes the missing ones on
 -- free tiles round the character (nearest first), so the spells of the film always have a target and the area spells hit something. The
 -- monsters are stock ones (a Troll, else a Rotworm, else a Rat), made with Game.createMonster and left as they are: no monster or player
--- gets health, damage, a target or a status in that pack. Showcase Templar uses a separate stage below.
+-- gets health, damage, a target or a status in that pack. Only forms uses the pack. New films use the single stage below.
 -- Assumed engine API (TFS 1.4.2): GlobalEvent, Game.getPlayers, Game.getSpectators, Game.createMonster, Player:getName / getPosition,
 -- Creature:isMonster. Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
@@ -55,12 +55,18 @@ local function keepPack(player)
 	end
 end
 
--- Templar only. Removing loot after a kill is too late for the kill hooks
--- (rare drops, achievements and Bestiary). Use a pinned, durable Rat as
--- in tester_helper's spell lane. Despawn without killing between scenes.
-local templar = "Showcase Templar"
-local scene, ratId
-local distances = {[418]=2, [419]=1, [420]=3, [421]=3, [422]=3, [425]=2}
+-- New films run sequentially in one disposable cave. Remove the dummy
+-- without killing it, even between variants of the same spell.
+local scene, ratId, owner, home
+local distances = {
+	[256]=3, [257]=3, [260]=1, [267]=1, [269]=1, [274]=1, [276]=3, [277]=1, [278]=1,
+	[301]=3, [303]=3, [358]=1, [391]=1, [392]=1, [394]=1, [400]=1, [401]=1,
+	[404]=1, [409]=1, [419]=1, [420]=3, [421]=3, [422]=3, [436]=1, [440]=1
+}
+
+local function classKey(player)
+	return player:getName():sub(#C.PREFIX + 1):lower()
+end
 
 local function clearRat()
 	local rat = ratId and Monster(ratId)
@@ -85,20 +91,19 @@ end
 
 local function stage(player, id)
 	local pos = player:getPosition()
-	if scene ~= id then
-		clearRat()
-		cleanFloor(pos)
-		scene = id
-	end
-	for _, c in ipairs(Game.getSpectators(pos, false, false, 8, 8, 6, 6)) do
-		if c:isMonster() and not c:getMaster() and c:getId() ~= ratId then
-			c:remove()
+	cleanFloor(pos)
+	for _, c in ipairs(Game.getSpectators(pos, false, false, 16, 16, 16, 16)) do
+		if c:isMonster() and c:getId() ~= ratId then
+			local wolf = owner == "beastmaster" and c:getMaster() == player
+				and (c:getName():lower() == "wolf" or c:getName():lower() == "war wolf")
+			if not wolf then
+				c:remove()
+			end
 		end
 	end
-	local d = distances[id]
-	if not d then return end -- aura, buff and party heal: caster alone
+	local d = distances[id] or 2
 	local rat = ratId and Monster(ratId)
-	if rat and rat:getPosition():getDistance(pos) == d then return end
+	if rat then return end -- let the current spell push, pull or dash
 	clearRat()
 	for _, offset in ipairs({{d,0}, {-d,0}, {0,d}, {0,-d}}) do
 		local at = Position(pos.x + offset[1], pos.y + offset[2], pos.z)
@@ -106,6 +111,10 @@ local function stage(player, id)
 		if tile and tile:getGround() and not tile:getTopCreature() and not tile:hasFlag(TILESTATE_PROTECTIONZONE)
 				and pos:isSightClear(at, true) then
 			rat = Game.createMonster("Rat", at, false, false)
+			if rat and rat:getPosition():getDistance(at) ~= 0 then
+				rat:remove() -- the engine chose a neighbouring tile
+				rat = nil
+			end
 			if rat then
 				ratId = rat:getId()
 				rat:setMaxHealth(5000000)
@@ -116,15 +125,37 @@ local function stage(player, id)
 			end
 		end
 	end
-	error("no free Templar target at distance " .. d)
+	error("no free film target at distance " .. d)
+end
+
+local function reset()
+	clearRat()
+	scene, owner, home = nil, nil, nil
+end
+
+local function setup(player, id)
+	if owner ~= classKey(player) then
+		reset()
+		owner, home = classKey(player), player:getPosition()
+	end
+	clearRat()
+	if player:getPosition():getDistance(home) > 0 then
+		assert(player:teleportTo(home, true), "cannot restore film origin")
+	end
+	scene = id
+	stage(player, id)
 end
 
 local prepare = TalkAction("!film")
 function prepare.onSay(player, words, param)
 	local id = tonumber(param)
-	if player:getName() ~= templar or not id or id < 418 or id > 426 then return false end
-	stage(player, id)
-	print("[showcase stage] " .. id)
+	if not C.NEW or not C.isShowcase(player:getName()) or not id or id % 1 ~= 0 then return false end
+	local class = ChaosNewSpells.classOf(id)
+	if not class or class:lower():gsub(" ", "") ~= classKey(player) then return false end
+	setup(player, id)
+	-- Seven Point Strike spends all chi on every take.
+	if id == 394 then ChaosMonk.addChi(player, 5) end
+	print("[showcase stage] " .. owner .. " " .. id)
 	io.flush()
 	return false
 end
@@ -133,36 +164,36 @@ prepare:register()
 
 local think = GlobalEvent("ZzSpellShowcasePack")
 function think.onThink(interval)
-	local players = Game.getPlayers()
-	local active
-	for _, player in ipairs(players) do
-		if player:getName() == templar then active = player end
-	end
-	if not active and scene then
-		clearRat()
-		scene = nil
-	end
-	for _, player in ipairs(players) do
-		if player == active then
-			local ok, err = pcall(stage, player, scene or 418)
-			if not ok then print("[showcase stage error] " .. tostring(err)) end
-		elseif C.isShowcase(player:getName()) then
-			local ok, err = pcall(keepPack, player)
-			if not ok then
-				print("[spell showcase] " .. tostring(err))
+	for _, player in ipairs(Game.getPlayers()) do
+		if C.isShowcase(player:getName()) then
+			if C.NEW then
+				local key = classKey(player)
+				local ok, err
+				if key == owner and scene then
+					ok, err = pcall(stage, player, scene)
+				else
+					ok, err = pcall(setup, player, 0)
+				end
+				if not ok then print("[showcase stage error] " .. key .. " " .. tostring(err)) end
+				return true
 			end
+			local ok, err = pcall(keepPack, player)
+			if not ok then print("[spell showcase] " .. tostring(err)) end
 		end
 	end
+	if owner then reset() end
 	return true
 end
-think:interval(C.INTERVAL_MS)
+think:interval(C.NEW and 250 or C.INTERVAL_MS)
 think:register()
-
-print("[spell showcase] TEST ONLY: a pack of monsters is kept round the characters named \"" .. C.PREFIX .. "Xxx\"")
 
 -- The engine can impose a cooldown on a failed target lookup. Only the
 -- finishedCast branch in patch 0008 reaches this independent witness.
 ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
+	if C.NEW and C.isShowcase(player:getName()) and id ~= 248 then
+		print("[showcase finished] " .. classKey(player) .. " " .. id)
+		io.flush()
+	end
 	if player:getName() ~= "Showcase Beastmaster" then return end
 	local wolves = 0
 	for _, s in ipairs(player:getSummons()) do

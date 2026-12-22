@@ -34,7 +34,7 @@
 #   UL_SPELL_SHOWCASE=1  (--serve-only) the spells video of .github/workflows/spells-video.yml (O692): the spell ranks switch (spell_ranks_config.lua `enabled`) is ON
 #                   in this run's server copy (in the repository too since O709; a copy with false is switched), with the monster health factor that comes with it; three staff characters, "Showcase
 #                   Elementalist", "Showcase Deadeye" and "Showcase Illusionist" (group 6, level 1000, mana and health of a hunter, the Illusionist half hurt so that a heal
-#                   lands), stand in the rat cave and the TEST ONLY pack helper (server/tools/spell_showcase.lua) keeps six monsters round whichever one is online.
+#                   lands), stand in the rat cave and the TEST ONLY pack helper (server/tools/spell_showcase.lua) keeps a pack for forms, one durable enemy for new.
 #                   WORK/spell-CLASS.env (mode 600, one per class: CHAOS_LIVE_*, CHAOS_SPELLTOUR_CLASS, CHAOS_CLIENT_KEY) is what tools/ci/spells_video.sh needs
 #                   UL_SPELL_SHOWCASE_MODE=new (O982): the film of the new spells instead: one staff character per class of UL_SPELL_SHOWCASE_CLASSES (a comma list
 #                   of the keys of test_spelltour NEW_CLASSES, warrior ... sentinel; NEW_SHOWCASE_VOCATIONS below), half hurt so that a heal lands; needs
@@ -347,7 +347,7 @@ install_spell_showcase() {
   [ "${UL_SPELL_SHOWCASE:-0}" = 1 ] || return 0
   # Group 6 keeps /spellrank and /spellseal. HasNoExhaustion skips addCooldowns
   # entirely, so even a successful Wild Bond would send no 0xA4 (src patch 0008).
-  if [ "${UL_SPELL_SHOWCASE_MODE:-forms}" = new ] && [[ ",${UL_SPELL_SHOWCASE_CLASSES:-}," == *,beastmaster,* ]]; then
+  if [ "${UL_SPELL_SHOWCASE_MODE:-forms}" = new ]; then
     python3 -I "$REPO/tools/ci/showcase_cooldowns.py" "$SERVER/data/XML/groups.xml" || die "cannot enable showcase cooldowns"
   fi
   local cfg="$SERVER/data/scripts/chaos/spell_ranks_config.lua"
