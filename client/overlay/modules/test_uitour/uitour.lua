@@ -5,7 +5,7 @@
 -- menu (uitourlogic.lua plan: the cards of ChaosTopBarTree, the Store) one at a time through ChaosTopBar.runRaw (the window
 -- itself, never the side dock): it waits until a window shows (the visible widgets before and after), gives it time to draw,
 -- writes "uitour: still VIEW/NAME WxH ..." (the script grabs that rectangle of the screen), holds it, runs the entry again to
--- close it and hides what is left. An entry that shows nothing is logged as a skip. At the end "uitour: done ok" and the
+-- close it and hides what is left. An executed entry that shows nothing fails the run. At the end "uitour: done ok" and the
 -- client exits. Without the variable init() returns at once: no window, no hotkey, no hub card. The password is never logged.
 ChaosUiTour = {}
 local T = ChaosUiTour
@@ -180,16 +180,16 @@ local function tourEntry(view, item, done, viaMenu)
       log(('%s/%s: "%s" %s, again through the menu route'):format(view.id, item.name, item.text, why))
       return later(L.CLOSE_MS, function() tourEntry(view, item, done, true) end)
     end
-    skips = skips + 1
-    log(('skip %s/%s: "%s" %s'):format(view.id, item.name, item.text, why))
+    log(('fail window %s/%s: "%s" %s'):format(view.id, item.name, item.text, why))
     later(L.GAP_MS, done)
   end
   hideCards()
   local before = snapshot()
   local ok, ran = pcall(run, item.text)
-  if not ok or not ran then
+  if not ok then return nothing('raised an error: ' .. tostring(ran)) end
+  if not ran then
     skips = skips + 1
-    log(('skip %s/%s: "%s" is not in the menu (%s)'):format(view.id, item.name, item.text, ok and 'no entry' or tostring(ran)))
+    log(('skip %s/%s: "%s" is not in the menu (no entry)'):format(view.id, item.name, item.text))
     return later(L.GAP_MS, done)
   end
   local how = viaMenu and 'menu' or 'entry'
@@ -203,6 +203,10 @@ local function tourEntry(view, item, done, viaMenu)
     later(L.DRAW_MS, function()
       local now = snapshot()
       local d = L.diff(before, now, keep)
+      if item.text == 'Quest Tracker' then
+        local tracker = rootWidget:recursiveGetChildById('questTracker')
+        if not tracker or not tracker:isVisible() then return nothing('missing questTracker') end
+      end
       if #d.added > 0 then
         still(view, item.name, ('%s "%s" shows %s'):format(how, item.text, ids(d.added, now)))
         for _, k in ipairs(d.added) do
@@ -775,7 +779,7 @@ local function tourView(view, done)
     i = i + 1
     local item = plan[i]
     if not item then return done() end
-    tourEntry(view, item, step)
+    tourEntry(view, item, step, item.text == 'Quest Tracker')
   end
   later(L.DRAW_MS, function()
     if wanted(L.SCREENS.hud) then still(view, L.SCREENS.hud, 'every window closed') end

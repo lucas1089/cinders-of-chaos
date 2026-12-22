@@ -44493,7 +44493,9 @@ Note: the pinnacle model gives a fragment set in 2.77 hours (band 2.5-7). Fragme
 
 One window lists every unique, set piece, raid unique, card and pinnacle item by source.
 Each row is owned, seen or not yet, with the count and the first drop date.
-The pity panel shows the count of every source above, the pinnacle bosses too.
+The pity panel shows active sources only. Disabling a source preserves its count.
+Waystone bosses depend on tier maps and content rewards, independently of the Atlas.
+Pinnacle bosses keep their own counts even when chase pity is disabled.
 
 - Owned: a row of `chaos_collection_log`, a row of `chaos_conquest_seen`, or a Deck of Cards copy.
 - Seen: a bestiary kill of a monster that lists the item.

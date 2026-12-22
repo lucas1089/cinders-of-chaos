@@ -28,6 +28,38 @@ function T.audit(view, done, global, later, waitFor, still, log)
   local function violation(key)
     log('fail disabled system ' .. view.id .. ' ' .. key)
   end
+  -- Exercise the real release handler on two window cards during the existing page pass.
+  local checked = {}
+  local function openCard(w)
+    local key = w.auditKey
+    local tracker = key == 'Quest Tracker'
+    local collection = modules.game_collectionlog
+    local function target()
+      if tracker then
+        local t = rootWidget:recursiveGetChildById('questTracker')
+        return t and t:isVisible() and t:getWidth() > 0 and t:getHeight() > 0
+      end
+      return collection.auditCollection()
+    end
+    assert(not target(), 'already open ' .. key)
+    local pos = w:getPosition()
+    assert(w.onMouseRelease(w, {x = pos.x + 2, y = pos.y + 2}, MouseLeftButton))
+    waitFor(target, L.OPEN_WAIT_MS, function()
+      shot(L.nameOf(key), function()
+        assert(target(), 'closed too soon ' .. key)
+        checked[key] = true
+        if tracker then return 'Quest Tracker shows questTracker' end
+        local data, rows = collection.auditCollection()
+        return L.auditCollection(data, rows, expectedPity, activeGroups, violation)
+      end, function()
+        assert(global('ChaosTopBar').run(key))
+        later(L.CLOSE_MS, function()
+          assert(not target(), 'did not close ' .. key)
+          step()
+        end)
+      end)
+    end, function() error('card did not open ' .. key) end)
+  end
   local function page(prefix, id, tab, fav)
     queue[#queue+1] = function()
       if fav then assert(hub.openFavourites()) else assert(hub.open(id)) end
@@ -36,6 +68,7 @@ function T.audit(view, done, global, later, waitFor, still, log)
         local b = visible(child(win, 'tabs'):getChildren()[tab])
         b.onClick(b)
       end
+      local probe
       shot(prefix .. '_' .. id .. '_' .. (tab or 0), function()
         local group, active = hub.auditPage()
         local panel = child(visible(win), 'cards')
@@ -48,7 +81,15 @@ function T.audit(view, done, global, later, waitFor, still, log)
         assert(group.id == id and active == tab, 'wrong menu page')
         local count = #group.tabs[tab].cards
         assert(count > 0, 'empty menu page')
+        if prefix == 'menu' and not fav then
+          for _,w in ipairs(panel:getChildren()) do
+            if w.auditKey == 'Quest Tracker' or w.auditKey == 'Collection Log' then probe = w end
+          end
+        end
         return L.auditCards(panel:getChildren(), count, nil, nil, disabled, violation)
+      end, function()
+        if probe then return openCard(probe) end
+        step()
       end)
     end
   end
@@ -65,6 +106,7 @@ function T.audit(view, done, global, later, waitFor, still, log)
   pages('menu', false)
   queue[#queue+1] = function()
     hub.close()
+    assert(checked['Quest Tracker'] and checked['Collection Log'], 'missing window cards')
     pages('whole', true)
     assert(hub.openFavourites())
     local fav = hub.auditPage()

@@ -973,6 +973,23 @@ end
 local function routeColumnEntry(text)
   local ids = L.columnEntry(text)
   if not ids or not st.enabled or isPhone() then return false end
+  -- The base tracker is local to game_questlog. Its normal toggle calls addToPanels,
+  -- which can close it again when the desktop has no visible side panels.
+  if text == 'Quest Tracker' then
+    local root = gameRoot()
+    local w = root and root:recursiveGetChildById(ids[1])
+    if w then
+      if w:isVisible() then
+        w:close()
+      else
+        takeFromColumn(w)
+        placeLifted() -- discard the previous closed instance before lifting again
+        w:open()
+        lift(w)
+      end
+      return true
+    end
+  end
   for _, id in ipairs(ids) do asked[id] = true end
   for _, w in ipairs(lifted) do
     if alive(w) and L.entryHas(ids, w:getId()) and w:isVisible() then

@@ -48,7 +48,7 @@ files may not be extracted, decrypted or reused elsewhere: some art is licensed 
   - Source: supplied by the owner (a client's sprite file), origin unknown, source not named
   - Used for: 28 monster looks (spirits, beasts, fiends, reptiles, spiders, undead), client pair 70
 - **Owner-supplied creature looks, second client**
-  - Source: a second client donated to the owner (2026-12-21, "Temos permissão"), source not named
+  - Source: creature sprites supplied with permission, source not named
   - Used for: 17 hunt monster looks recoloured by code (gargoyle, reapers, knight, minotaur, behemoth, tortoise, squid, crab, spiders, trolls, bonebeast, beetle, golems), outfits 3779-3795, client pair 122 (O1062); the art is not in the repository, only in the sprite pair
 - **Owner's outfit sheets, 2026-12-15**
   - Source: six outfit contact sheets given by the owner (2026-12-15, "Importar como está"), origin not recorded

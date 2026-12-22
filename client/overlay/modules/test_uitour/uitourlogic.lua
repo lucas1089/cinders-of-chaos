@@ -42,6 +42,7 @@ L.IGNORE = { howWindow = true, chaosTopBar = true, topBarHub = true, hubWindow =
 -- 2026-12-10: "showed no window" though the tracker was on the screen)
 L.HUD = {
   ['Task Tracker'] = 'bestiaryTracker',
+  ['Quest Tracker'] = 'questTracker',
   ['Goal Tracker'] = 'goalsTracker',
 }
 
@@ -425,6 +426,22 @@ function L.walkProbe(free)
       end
     end
   end
+end
+
+function L.auditCollection(data, widgets, expected, groups, violation)
+  assert(#data.rows > 0 and #data.rows == data.total, 'incomplete catalog')
+  assert(#widgets == #data.pity, 'incomplete pity panel')
+  local seen = {}
+  for _,p in ipairs(data.pity) do
+    assert(expected[p.key] ~= nil and not seen[p.key], 'unknown or duplicate pity row ' .. p.key)
+    if not expected[p.key] then violation(p.key) end
+    seen[p.key] = true
+  end
+  for key,on in pairs(expected) do assert(not on or seen[key], 'missing pity row ' .. key) end
+  for _,row in ipairs(data.rows) do
+    if groups[row.group] == false then violation(row.group) end
+  end
+  return 'collection rows ' .. #data.rows .. ' pity ' .. #widgets
 end
 
 function L.auditQueries(lang)

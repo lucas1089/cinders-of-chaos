@@ -463,6 +463,20 @@ battle:setParent(container)
 battle:show(); runEvents()
 eq(battle.visible, false, 'closed by the player: back to the column rule')
 
+-- The tracker starts closed in a hidden column. Reopening it must reuse the same miniwindow.
+do
+  local tracker = widget('UIMiniWindow', 'questTracker', container)
+  tracker:hide()
+  tracker.open, tracker.close = W.show, W.hide
+  for i = 1, 2 do
+    eq(D.route('Quest Tracker'), true, 'tracker press taken'); runEvents()
+    eq(tracker.parent, gameRoot, 'tracker lifted')
+    eq(tracker:isVisible(), true, 'tracker stays visible')
+    eq(D.route('Quest Tracker'), true, 'second press taken'); runEvents()
+    eq(tracker:isVisible(), false, 'tracker closed')
+  end
+end
+
 -- Party (UI tour seventh review 2026-12-10): the same rule for the stock party list, closed at the start
 eq(D.route('Party'), false, 'party closed in the column: the entry opens it')
 partyWin:show(); runEvents()

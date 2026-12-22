@@ -92,15 +92,29 @@ function CP.record(player, key, hit, forced)
 end
 
 -- the pity panel: the sources of the config, then the pinnacle bosses' own count (pinnacle_config.lua unique.pity)
-function CP.view(player)
-	local rows = K.view(cfg(), function(src)
-		return CP.misses(player, src.key)
-	end)
+function CP.view(player, staff)
 	local P = Chaos.pinnacleConfig
 	if not P then
 		local ok, loaded = pcall(dofile, "data/scripts/chaos/pinnacle_config.lua")
 		P = ok and loaded or nil
 	end
+	-- The Atlas skill trees do not switch off the runs that award these drops.
+	local rewards = ChaosContentRewards and ChaosContentRewards.config
+	local tiers = ChaosWaystoneTiers and ChaosWaystoneTiers.config
+	local forge = ChaosRarityForge and ChaosRarityForge.config
+	local visible = {}
+	if CP.enabled() then
+		visible.rift = true
+		visible.guardian = rewards and rewards.enabled ~= false
+		visible.waystone = visible.guardian and tiers and tiers.enabled ~= false
+		visible.pocket = Chaos.pocketBossConfig and Chaos.pocketBossConfig.enabled
+		visible.fragment = P and P.enabled
+		visible.divine = forge and forge.enabled
+	end
+	if staff then visible = nil end
+	local rows = K.view(cfg(), function(src)
+		return CP.misses(player, src.key)
+	end, visible)
 	if P and P.enabled and P.unique and P.storage then
 		for i, b in ipairs(P.bosses or {}) do
 			local v = tonumber(player:getStorageValue(P.storage.base + P.storage.pity + i - 1)) or 0
@@ -129,7 +143,7 @@ function talk.onSay(player, words, param)
 		end
 	end
 	local parts = {}
-	for _, r in ipairs(CP.view(target)) do
+	for _, r in ipairs(CP.view(target, true)) do
 		parts[#parts + 1] = string.format("%s %d/%d", r.k, r.d, r.n)
 	end
 	player:sendTextMessage(MESSAGE_INFO_DESCR, target:getName() .. ": " .. table.concat(parts, ", "))

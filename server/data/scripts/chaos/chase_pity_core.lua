@@ -16,7 +16,7 @@
 --   K.shift(p, n, ramp)              -> 1 - p x meanEvents: how much shorter the chase is (0 .. 1)
 --   K.deriveN(p, ramp, maxShift)     -> the smallest n whose shift is at most maxShift
 --   K.progress(src, misses)          -> {key, done = misses, n, text = "37 / 60"}
---   K.view(cfg, missesOf)            -> the rows of the Collection log's pity panel, in cfg.order
+--   K.view(cfg, missesOf, visible)   -> the rows of the Collection log's pity panel, in cfg.order
 -- Lua 5.1 / LuaJIT and Lua 5.3.
 
 ChaosChasePityCore = ChaosChasePityCore or {}
@@ -125,11 +125,11 @@ function K.progress(src, misses)
 end
 
 -- missesOf(src) -> the character's count of that source (nil = 0)
-function K.view(cfg, missesOf)
+function K.view(cfg, missesOf, visible)
 	local out = {}
 	for _, key in ipairs(cfg.order or {}) do
 		local src = K.source(cfg, key)
-		if src then
+		if src and (not visible or visible[key]) then
 			local pr = K.progress(src, missesOf and missesOf(src) or 0)
 			out[#out + 1] = {k = key, l = src.label, d = pr.done, n = pr.n}
 		end

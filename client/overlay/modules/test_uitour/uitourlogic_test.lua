@@ -206,6 +206,16 @@ check(hit == 'atlas', 'disabled search result')
 check(not pcall(L.auditCards, {}, 0, 'atlas', nil, off, flag), 'missing search completion')
 check(not pcall(L.auditCards, {}, 1, nil, nil, off, flag), 'missing widget')
 check(pcall(L.auditCards, {}, 0, 'atlas', 'atlas', off, flag), 'completed empty search')
+local data = {rows = {{group = 'hunt'}}, total = 1, pity = {{key = 'rift'}}}
+local expected = {rift = true, divine = false}
+hit = nil
+L.auditCollection(data, {{}}, expected, {}, flag)
+check(not hit, 'active rows')
+data.pity[2] = {key = 'divine'}
+L.auditCollection(data, {{}, {}}, expected, {}, flag)
+check(hit == 'divine', 'disabled forge row')
+check(not pcall(L.auditCollection, data, {}, expected, {}, flag), 'missing rendered rows')
+check(L.hudSet('Quest Tracker').questTracker, 'track the base widget even when minimized')
 assert(loadfile('tools/ci/ui_tour_menu.lua'))
 assert(loadfile('tools/ci/ui_tour_probe.lua'))
 
