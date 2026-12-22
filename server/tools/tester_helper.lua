@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 81
+HELPER_VERSION = 82
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -6572,6 +6572,10 @@ local function suHealth(player)
 	return out
 end
 
+-- F2: the rain spells whose drops are drawn on their disc with no tile sure (AttackKit, spell_shapes_core.lua S.rain): the lane fills the disc
+local RAIN_DRAWN = {[287] = true}
+local RAIN_LOOKS = 20000 -- Tile reads a rain spot search may take in one call (the game thread waits for it)
+
 -- a TEST ONLY Rat of the lane stays on its tile (a delayed spell of radius 0 lands where it stood); pcall: an engine without the call
 local function suPin(m)
 	pcall(function()
@@ -6592,16 +6596,19 @@ end
 -- in that time is refused as exhausted.
 function SU.lane(player, rat, spell)
 	local here = player:getPosition()
+	local looks = 0 -- Tile reads of this call: a rain spot search stops at RAIN_LOOKS
 	local function free(p, origin)
+		looks = looks + 1
 		local t = Tile(p)
 		return t and t:getGround() and not houseTile(t) and not t:hasFlag(TILESTATE_PROTECTIONZONE)
 			and not t:hasFlag(TILESTATE_BLOCKSOLID) and not t:hasFlag(TILESTATE_TELEPORT)
 			and not t:hasFlag(TILESTATE_FLOORCHANGE) and (origin or not t:getTopCreature())
 	end
 	-- F2: a rain spell's drops are distinct tiles of its disc (spell_shapes_core.lua S.rain); with a Rat on all but drops - 1 of them
-	-- one drop always lands on a Rat. `rain`: the Rats the disc must hold, nil for any other spell
+	-- one drop always lands on a Rat. `rain`: the Rats the disc must hold, nil for any other spell. Only RAIN_DRAWN: 320 sweeps every
+	-- tile of its disc from the target and 323 drops its first meteor on the target (_mysticline.lua ML.spiral, ML.meteorTiles)
 	local N = rawget(_G, "ChaosNewSpells")
-	local spec = spell and N and N.byId and N.byId[spell]
+	local spec = spell and RAIN_DRAWN[spell] and N and N.byId and N.byId[spell]
 	local rain, radius
 	if spec and spec.shape == "rain" and spec.radius and spec.drops then
 		radius = spec.radius
@@ -6625,11 +6632,12 @@ function SU.lane(player, rat, spell)
 		end
 		return out
 	end
-	local function stage(x, y)
+	local best -- the rain spot with the most open tiles, taken when no spot is sure: {x, y, i, n}
+	local function stage(x, y, need, only)
 		local p = Position(x, y, here.z)
 		local origin = x == here.x and y == here.y
 		if not free(p, origin) then return end
-		for i = 1, 4 do
+		for i = only or 1, only or 4 do
 			local d, clear = RINGS[i], true
 			for n = 1, 5 do
 				if not free(Position(x + n * d[1], y + n * d[2], here.z)) then
@@ -6639,7 +6647,8 @@ function SU.lane(player, rat, spell)
 			end
 			local q = Position(x + d[1], y + d[2], here.z)
 			local fill = clear and rain and rainFill(q, x, y) or nil
-			if clear and rain and (not fill or #fill < rain) then
+			if fill and #fill < need then
+				if not best or #fill > best[4] then best = {x, y, i, #fill} end
 				clear = false -- F2: too few open tiles round this target: a drop could miss every Rat; the next spot
 			end
 			if clear and (origin or player:teleportTo(p, false)) then
@@ -6654,6 +6663,7 @@ function SU.lane(player, rat, spell)
 				suPin(m)
 				local pack = 0
 				for _, t in ipairs(fill or {}) do
+					if pack + 1 >= rain then break end -- enough Rats: no draw misses them all
 					if t.x ~= q.x or t.y ~= q.y then
 						local e = Game.createMonster("Rat", t, false, false)
 						if e then
@@ -6663,13 +6673,12 @@ function SU.lane(player, rat, spell)
 						end
 					end
 				end
-				if rain and pack + 1 < rain then
-					return {err = "rain pack short", pack = pack}
-				end
 				player:setDirection(H.directionTo(p, q))
 				player:setTarget(m)
 				local target = player:getTarget()
-				return {ready = target and target:getId() == m:getId() or false, mob = 1, pack = pack, moved = not origin}
+				local sure = nil
+				if rain then sure = pack + 1 >= rain end
+				return {ready = target and target:getId() == m:getId() or false, mob = 1, pack = pack, moved = not origin, sure = sure}
 			end
 		end
 	end
@@ -6677,11 +6686,20 @@ function SU.lane(player, rat, spell)
 		for dx = -r, r do
 			for dy = -r, r do
 				if math.max(math.abs(dx), math.abs(dy)) == r then
-					local result = stage(here.x + dx, here.y + dy)
+					local result = stage(here.x + dx, here.y + dy, rain or 0)
 					if result then return result end
+					if rain and looks > RAIN_LOOKS then
+						break
+					end
 				end
 			end
+			if rain and looks > RAIN_LOOKS then break end
 		end
+		if rain and looks > RAIN_LOOKS then break end
+	end
+	if best then -- no sure rain spot within reach: the most open one (`sure` false in the answer)
+		local result = stage(best[1], best[2], 0, best[3])
+		if result then return result end
 	end
 	return {err = "no open lane outside protection"}
 end

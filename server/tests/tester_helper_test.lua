@@ -6106,7 +6106,8 @@ do
 		made[#made + 1] = m
 		return m
 	end
-	ChaosNewSpells = {byId = {[287] = {shape = "rain", radius = 3, drops = 12}, [256] = {shape = "line"}}}
+	ChaosNewSpells = {byId = {[287] = {shape = "rain", radius = 3, drops = 12}, [256] = {shape = "line"},
+		[320] = {shape = "rain", radius = 3, drops = 10}, [323] = {shape = "rain", radius = 4, drops = 10}}}
 	local bot = {pos = {x = 100, y = 100, z = 7}, tele = 0}
 	function bot:getPosition() return {x = self.pos.x, y = self.pos.y, z = self.pos.z} end
 	function bot:teleportTo(p) self.pos, self.tele = {x = p.x, y = p.y, z = p.z}, self.tele + 1 return true end
@@ -6120,7 +6121,8 @@ do
 	check(made[1].blocked == true and made[1].hp == 5000000, "F2 lane: the Rat pinned and sturdy")
 	made = {}
 	a = SU.lane(bot, true, 287)
-	check(a.pack == 35 and #made == 36 and a.moved == false, "F2 lane: a rain spell fills its open disc of 37 round the Rat (the bot's tile left free): " .. tostring(a.pack))
+	check(a.pack == 25 and #made == 26 and a.moved == false and a.sure == true,
+		"F2 lane: 287 gets 26 Rats on its open disc of 37 (37 - 12 + 1), no more: " .. tostring(a.pack))
 	local allPinned = true
 	for _, m in ipairs(made) do allPinned = allPinned and m.blocked end
 	check(allPinned, "F2 lane: every Rat of the pack pinned")
@@ -6133,6 +6135,24 @@ do
 	for _, m in ipairs(made) do
 		check(not wall(m.pos.x, m.pos.y), "F2 lane: no Rat in a wall")
 	end
+	-- 320 sweeps its whole disc and 323 drops its first meteor on the target: one Rat, the bot's own tile
+	wall = function() return false end
+	bot.pos, bot.tele = {x = 100, y = 100, z = 7}, 0
+	for _, sid in ipairs({320, 323}) do
+		made = {}
+		a = SU.lane(bot, true, sid)
+		check(a.pack == 0 and #made == 1 and a.moved == false and a.sure == nil, "F2 lane: " .. sid .. " has its target sure: one Rat, no fill")
+	end
+	-- no sure 287 spot in reach (a corridor everywhere): the most open spot, `sure` false, and the search stops at its Tile reads
+	local reads, realTile = 0, Tile
+	Tile = function(p) reads = reads + 1 return realTile(p) end
+	wall = function(_, y) return math.abs(y - 100) > 1 end
+	made = {}
+	a = SU.lane(bot, true, 287)
+	check(a.mob == 1 and a.sure == false and a.pack + 1 == #made and #made < 26, "F2 lane: no sure rain spot: the most open one, named: "
+		.. tostring(a.sure) .. " " .. #made)
+	check(reads < 20000 + 400, "F2 lane: the rain spot search stops at its Tile reads: " .. reads)
+	Tile = realTile
 	wall = function() return false end
 	bot.pos, bot.tele = {x = 100, y = 100, z = 7}, 0
 	pz["100,100"] = true
