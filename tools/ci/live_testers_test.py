@@ -300,7 +300,7 @@ class Report(unittest.TestCase):
             f.write(CONSOLE)
         done = {'acts': [2, 2], 'planned': 2, 'ok': 2, 'fail': 0, 'deaths': 0, 'retries': 1, 'stuck': 0, 'outcome': 'done', 'level': 90,
                 'done': True, 'last': {'key': 'act:b:boss', 'result': 'ok', 'reason': ''}}
-        stuck = dict(done, ok=1, fail=1, stuck=1, deaths=1, outcome='stuck', done=False,
+        stuck = dict(done, ok=1, fail=1, stuck=1, deaths=1, deaths_session=3, room_fails=7, potions={'used': [12, 40]}, outcome='stuck', done=False,
                      last={'key': 'act:b:kill:z', 'result': 'fail', 'reason': 'stuck: no progress in 15 min at 1,2,7'})
         a2 = job('act-2', 2, {'Tester Aka': done, 'Tester Bel': stuck}, log)
         a3 = job('act-3', 3, {'Tester Cor': dict(done, acts=[3, 3])}, log)
@@ -312,7 +312,8 @@ class Report(unittest.TestCase):
         os.makedirs(missing)
         self.assertEqual(LR.main(['merge', '--out', out, a2, a3, missing]), 0)
         m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
-        self.assertEqual(m['totals'], {'bots': 3, 'done': 2, 'deaths': 1, 'stuck': 1, 'jobs': 3})
+        self.assertEqual(m['totals'], {'bots': 3, 'done': 2, 'deaths': 1, 'deaths_session': 3, 'stuck': 1, 'jobs': 3})
+        self.assertIn('| 3 | 7 | 12 health, 40 mana |', md)   # run 50965396987: the session's deaths, the bag refusals, the net potions
         by = {a['act']: a for a in m['acts']}
         self.assertEqual((by[2]['bots'], by[2]['done'], by[2]['rate'], by[3]['rate']), (2, 1, 0.5, 1.0))
         self.assertEqual(by['act-4']['missing'], 'no report')
@@ -322,6 +323,7 @@ class Report(unittest.TestCase):
         self.assertEqual(m['errors'][0]['jobs'], ['act-2', 'act-3'])
         text = read(os.path.join(out, 'campaign-matrix-report.md'))
         self.assertIn('| Act II | 2 | 1 | 50 % |', text)
+        self.assertIn('1 deaths in the story (3 in the whole session)', text)
         self.assertIn('stuck: no progress in 15 min', text)
         self.assertIn('in all jobs', read(os.path.join(out, 'server-errors.txt')))
         self.assertEqual(LR.main(['merge', '--out', out]), 2)
@@ -340,6 +342,12 @@ class Report(unittest.TestCase):
             self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', zero]), 0)
             self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', a3, start]), 3)
             self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', missing]), 3)
+            # run 50965396987: the prologue through and Act VI at 0 % failed nothing; every planned act needs one bot through
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate', a2, zero]), 3)
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate', a2, a3, missing]), 3)
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', a2, zero]), 0)
+        self.assertIn('Act VI: 0 of 1 bots through their act', buf.getvalue())
+        self.assertIn('act-4: 0 of 0 bots through their act (no report)', buf.getvalue())
         self.assertIn('0 of 1 bots through their act', buf.getvalue())
         self.assertIn('unexpected start', buf.getvalue())
         self.assertIn('no story walker', buf.getvalue())

@@ -199,14 +199,16 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
             if w.get('story'):
                 done = sum(1 for v in w['story'].values() if v.get('done'))
                 out += ['Story walkers: %d of %d through every target.' % (done, len(w['story'])), '',
-                        '| bot | acts | ok | fail | not reached | deaths | retries | stuck | outcome | level | last |',
-                        '|---|---|---|---|---|---|---|---|---|---|---|']
+                        '| bot | acts | ok | fail | not reached | deaths | retries | stuck | outcome | level | session deaths | room | potions used | last |',
+                        '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|']
                 for b, v in sorted(w['story'].items()):
                     last = v.get('last') or {}
-                    out.append('| %s | %s | %d/%d | %d | %d | %d | %d | %d | %s | %s | %s |' % (
+                    used = (v.get('potions') or {}).get('used')
+                    out.append('| %s | %s | %d/%d | %d | %d | %d | %d | %d | %s | %s | %s | %s | %s | %s |' % (
                         cell(b), cell('-'.join(str(a) for a in v.get('acts') or [])), v.get('ok', 0), v.get('planned', 0), v.get('fail', 0),
                         v.get('not_reached', 0), v.get('deaths', 0), v.get('retries', 0), v.get('stuck', 0), cell(v.get('outcome')),
-                        cell(v.get('level')), cell('%s %s' % (last.get('key', ''), last.get('reason', '')))))
+                        cell(v.get('level')), cell(v.get('deaths_session', '')), cell(v.get('room_fails', '')),
+                        cell('%d health, %d mana' % tuple(used) if used else ''), cell('%s %s' % (last.get('key', ''), last.get('reason', '')))))
                 out.append('')
             out += ['| result | region | kind | target | at | bot | secs | reason |', '|---|---|---|---|---|---|---|---|']
             for r in w['rows']:
@@ -333,36 +335,39 @@ def merge_facts(reports):
         w = (d or {}).get('worldwalk') or {}
         for name, v in sorted((w.get('story') or {}).items()):
             first = (v.get('acts') or [None])[0]
-            a = acts.setdefault(first, {'act': first, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'stuck': 0, 'jobs': []})
+            a = acts.setdefault(first, {'act': first, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'deaths_session': 0, 'stuck': 0,
+                                        'jobs': []})
             a['bots'] += 1
             a['done'] += 1 if v.get('done') else 0
-            for k in ('ok', 'planned', 'deaths', 'stuck'):
+            v.setdefault('deaths_session', v.get('deaths') or 0)   # an older report: the story's own
+            for k in ('ok', 'planned', 'deaths', 'deaths_session', 'stuck'):
                 a[k] += int(v.get(k) or 0)
             if label not in a['jobs']:
                 a['jobs'].append(label)
             last = v.get('last') or {}
             bots.append(dict(v, bot=name, job=label, last_key=last.get('key'), last_reason=last.get('reason')))
         if not w.get('story'):
-            acts.setdefault(label, {'act': label, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'stuck': 0,
+            acts.setdefault(label, {'act': label, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'deaths_session': 0, 'stuck': 0,
                                     'jobs': [label], 'missing': (d or {}).get('infrastructure') or 'no report'})
     for a in acts.values():
         a['rate'] = round(a['done'] / a['bots'], 3) if a['bots'] else 0.0
     rows = sorted(acts.values(), key=lambda a: (not isinstance(a['act'], int), str(a['act']) if not isinstance(a['act'], int) else '%02d' % a['act']))
     return {'acts': rows, 'bots': bots, 'errors': [errors[k] for k in order],
             'totals': {'bots': len(bots), 'done': sum(1 for b in bots if b.get('done')), 'deaths': sum(int(b.get('deaths') or 0) for b in bots),
+                       'deaths_session': sum(int(b.get('deaths_session') or 0) for b in bots),
                        'stuck': sum(int(b.get('stuck') or 0) for b in bots), 'jobs': len(reports)}}
 
 
 def merge_markdown(m):
     t = m['totals']
     out = ['## Campaign matrix (Mystic story by act)', '',
-           '%d jobs, %d bots: **%d through their act** (%.0f %%), %d deaths, %d stuck.' % (
-               t['jobs'], t['bots'], t['done'], 100.0 * t['done'] / t['bots'] if t['bots'] else 0.0, t['deaths'], t['stuck']), '',
-           '| act | bots | through | rate | targets ok | deaths | stuck | note |', '|---|---|---|---|---|---|---|---|']
+           '%d jobs, %d bots: **%d through their act** (%.0f %%), %d deaths in the story (%d in the whole session), %d stuck.' % (
+               t['jobs'], t['bots'], t['done'], 100.0 * t['done'] / t['bots'] if t['bots'] else 0.0, t['deaths'], t['deaths_session'], t['stuck']), '',
+           '| act | bots | through | rate | targets ok | deaths | session deaths | stuck | note |', '|---|---|---|---|---|---|---|---|---|']
     for a in m['acts']:
-        out.append('| %s | %d | %d | %.0f %% | %d/%d | %d | %d | %s |' % (
+        out.append('| %s | %d | %d | %.0f %% | %d/%d | %d | %d | %d | %s |' % (
             cell(act_name(a['act']) if isinstance(a['act'], int) else a['act']), a['bots'], a['done'], 100.0 * a['rate'], a['ok'], a['planned'],
-            a['deaths'], a['stuck'], cell(a.get('missing', ''))))
+            a['deaths'], a['deaths_session'], a['stuck'], cell(a.get('missing', ''))))
     out += ['', '### Bots', '', '| job | bot | acts | ok | deaths | retries | stuck | outcome | level | last target |',
             '|---|---|---|---|---|---|---|---|---|---|']
     for b in sorted(m['bots'], key=lambda b: (b.get('done', False), str(b['job']), str(b['bot']))):
@@ -382,7 +387,7 @@ def merge_markdown(m):
 
 def merge_gate(m, completion=True):
     """the reasons the matrix may not close green (run 50917783128: 0 of 105 bots left their town, every job green): no bot, no bot through
-    its act, or a bot whose walk never began where the setup put it ('unexpected start'). `completion` False (a short smoke run, merge
+    its act, a planned act with no bot through (run 50965396987), or a bot whose walk never began where the setup put it ('unexpected start'). `completion` False (a short smoke run, merge
     --gate-setup): only the set-up reasons, a bot that had no time to finish its act is no failure. [] when it may"""
     t = m['totals']
     why = []
@@ -390,6 +395,12 @@ def merge_gate(m, completion=True):
         why.append('no story walker reported in any job')
     elif completion and not t['done']:
         why.append('0 of %d bots through their act' % t['bots'])
+    if completion and t['bots']:
+        # run 50965396987: 13 of 105 through, all in the prologue, Acts I-VI at 0 % and the job green; every planned act must close with one
+        for a in m['acts']:
+            if not a['done']:
+                name = act_name(a['act']) if isinstance(a['act'], int) else a['act']
+                why.append('%s: 0 of %d bots through their act%s' % (name, a['bots'], ' (%s)' % a['missing'] if a.get('missing') else ''))
     bad = sorted('%s %s' % (b['job'], b['bot']) for b in m['bots'] if str(b.get('last_reason') or '').startswith('unexpected start'))
     if bad:
         why.append('%d bot(s) with "unexpected start" (a set-up error): %s' % (len(bad), ', '.join(bad[:10])))
