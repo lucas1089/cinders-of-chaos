@@ -10910,12 +10910,13 @@ async def worldwalk_do(self, clock):
     ex = self.explorer_of()
     if getattr(self.args, 'foot_campaign', False):
         mine = WORLDWALK['foot'].get(self.name)
-        if mine is not None and not mine['started']:
+        retry = mine is not None and mine['outcome'] == 'recovering'
+        if mine is not None and (not mine['started'] or retry):
             mine['started'] = True
             region, sub = mine['region'], mine['state']
             self.live_set(goal='Story walk', why='%s on foot, acts %s' % (region['name'], '-'.join(map(str, region.get('acts') or []))),
                           plan=['Every quest step on foot', 'A target with no progress in %d min is stuck' % (TWW.STORY_STUCK // 60)])
-            if region['id'] == 'story' and not await TWW.story_open(io, sub, (region.get('acts') or [0])[0]):
+            if not retry and region['id'] == 'story' and not await TWW.story_open(io, sub, (region.get('acts') or [0])[0]):
                 mine['outcome'] = 'refused'
                 TWW.story_refused(sub, region, self.name)   # a fail row: FAIL in the verdict, the reason in the report
                 self.results.count('failures', 'story walk: `!tester campaign act %d` refused (%s)' % (
@@ -10923,7 +10924,9 @@ async def worldwalk_do(self, clock):
             else:
                 mine['outcome'] = 'walking'
                 try:
-                    mine['outcome'] = await TWW.story_walk(io, ex, sub, region)   # the end it saw
+                    mine['outcome'] = await TWW.story_walk(io, ex, sub, region)
+                    if mine['outcome'] == 'recovering':
+                        return None   # normal death relog, still pending in story_all_through
                 except BaseException:
                     mine['outcome'] = 'interrupted'   # a death or a disconnect cut the walk (the task cancelled or the link lost)
                     raise
