@@ -4,7 +4,7 @@
 
 - B4. A instalação e o cliente usam a mesma seleção de lotes. Os sete seguem ligados. Falta conferir a seleção final e o servidor instalado com Conferir beta.
 
-- F2, figuras das magias novas. O dono aprovou 189/189 no Par 121 com HD desligado. Valem `craft_check.py` com todos os quadros e a aprovação dele. Falta o script ler todos os quadros. Falta também gravar 265 e 382 de novo com o #855 na main e o dono confirmar no jogo. Lista em docs/FIGURAS_MAGIAS_F2.md.
+- F2, figuras das magias novas. O dono aprovou 189/189 no Par 121 com HD desligado. Valem `craft_check.py` com todos os quadros e a aprovação dele. O script lê todos os quadros e a CI confere a lista de exceções (26 figuras). Falta o dono decidir as pendentes. Falta também gravar 265 e 382 de novo com o #855 na main e o dono confirmar no jogo. Lista em docs/FIGURAS_MAGIAS_F2.md.
 
 - F2, run 51113523442. A sonda exige ferimento antes da cura e vida recuperada pela magia no bot. Para 257 e 364, registra alvo e dano. Falta validar no servidor de teste com 21 bots.
 
