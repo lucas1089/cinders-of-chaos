@@ -28,17 +28,6 @@ function T.audit(view, done, global, later, waitFor, still, log)
   local function violation(key)
     log('fail disabled system ' .. view.id .. ' ' .. key)
   end
-  local function cards(panel, count)
-    local rows, names = panel:getChildren(), {}
-    assert(#rows == count, 'incomplete card list')
-    for i,w in ipairs(rows) do
-      local key = assert(visible(w).auditKey, 'missing card key')
-      assert(child(w, 'name'):getText() ~= '', 'blank card')
-      if disabled[key] then violation(key) end
-      names[i] = key
-    end
-    return 'cards ' .. count .. ' ' .. table.concat(names, ', ')
-  end
   local function page(prefix, id, tab, fav)
     queue[#queue+1] = function()
       if fav then assert(hub.openFavourites()) else assert(hub.open(id)) end
@@ -59,7 +48,7 @@ function T.audit(view, done, global, later, waitFor, still, log)
         assert(group.id == id and active == tab, 'wrong menu page')
         local count = #group.tabs[tab].cards
         assert(count > 0, 'empty menu page')
-        return cards(panel, count)
+        return L.auditCards(panel:getChildren(), count, nil, nil, disabled, violation)
       end)
     end
   end
@@ -89,8 +78,9 @@ function T.audit(view, done, global, later, waitFor, still, log)
         box:setText(query)
         shot('search_' .. i, function()
           local panel = child(visible(win), 'results')
-          assert(box:getText() == query and panel.auditQuery == query, 'search did not run')
-          return query .. ' ' .. cards(panel, panel.auditCount)
+          assert(box:getText() == query, 'wrong search text')
+          return query .. ' ' .. L.auditCards(panel:getChildren(), panel.auditCount, query,
+            panel.auditQuery, disabled, violation)
         end)
       end
     end

@@ -191,6 +191,21 @@ L.auditBoards(opts, flags, flag)
 check(not hit, 'race switched on')
 check(not pcall(L.auditBoards, {}, flags, flag), 'no ranking data')
 check(not pcall(L.auditBoards, {{text='?'}}, flags, flag), 'unreadable category')
+local map, atlas = widget('Waystone'), widget('Atlas')
+map.auditKey, atlas.auditKey = 'map', 'atlas'
+map.recursiveGetChildById = function(w) return w end
+atlas.recursiveGetChildById = map.recursiveGetChildById
+local off = {atlas=true}
+L.auditCards({map}, 1, 'waystone', 'waystone', off, flag)
+check(not hit, 'legitimate map result')
+L.auditCards({atlas}, 1, nil, nil, off, flag)
+check(hit == 'atlas', 'disabled card in menu')
+hit = nil
+L.auditCards({map, atlas}, 2, 'waystone', 'waystone', off, flag)
+check(hit == 'atlas', 'disabled search result')
+check(not pcall(L.auditCards, {}, 0, 'atlas', nil, off, flag), 'missing search completion')
+check(not pcall(L.auditCards, {}, 1, nil, nil, off, flag), 'missing widget')
+check(pcall(L.auditCards, {}, 0, 'atlas', 'atlas', off, flag), 'completed empty search')
 assert(loadfile('tools/ci/ui_tour_menu.lua'))
 assert(loadfile('tools/ci/ui_tour_probe.lua'))
 
