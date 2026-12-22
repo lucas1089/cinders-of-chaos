@@ -1,0 +1,124 @@
+# Load rehearsal check (docs/BETA_READINESS.md B5, step 1; server/README.md "Load rehearsal check in CI (B5)"): 30 bots of loadtest.py hunt for 180 s on
+# the campaign map, the map of the beta. tools/ci/unity_live_check.sh --serve-only brings a disposable server up (the base server of windows-assets, the
+# campaign world and install_all.py of this commit, a private MariaDB, the engine of the newest winpkg release or of release_tag) with the TEST ONLY hunt
+# script and probe (UL_LOADTEST=1). Then tools/ci/loadtest_live.py runs loadtest.py setup, run and cleanup with the options of the B5 script.
+#
+# The job is red when a bot is not armed, the bots face no target or spend no mana, the casts per bot are under 90% of the reference of the script, or a
+# loadbot account is left. The delay and the CPU are printed and decide nothing: a CI runner does not measure the beta host, so this run never replaces
+# the 300-bot rehearsal there. The job summary starts with the cause. Artifact loadtest-live:
+#   loadtest-live.md / .json   the verdict, the minute lines of the hunt script, the casts per bot, the output of loadtest.py
+#   server-console-tail.txt    the last 300 console lines (a line with a sensitive word dropped)
+#
+# MANUAL ONLY (workflow_dispatch). About 35 minutes. No secret is used: the guard key is made in the run (openssl rand) and masked.
+name: Load rehearsal live
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Engine of this release, winpkg-N (empty: the newest winpkg)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loadtest-live-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  loadtest:
+    name: 30 bots on the campaign map
+    runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image (MariaDB 11.8)
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LL_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check the inputs
+        id: inputs
+        run: python3 -I chaos/tools/ci/loadtest_live.py inputs --tag "$LL_TAG"
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          # All dependencies come from Ubuntu. An unrelated runner feed can return 403 and stop apt before setup.
+          sources=$(mktemp -d)
+          cp /etc/apt/sources.list.d/ubuntu.sources "$sources/"
+          sudo apt-get -o Dir::Etc::sourceparts="$sources" update -qq
+          # the private database of the run; numpy and luajit: world_gen.py and the install steps
+          sudo apt-get -o Dir::Etc::sourceparts="$sources" install -y -qq mariadb-server mariadb-client python3-numpy luajit lua5.3
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+
+      - name: Make the guard key of the run
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Start the server on the campaign map
+        env:
+          UL_ASSETS: ${{ github.workspace }}/assets
+          UL_WORK: ${{ runner.temp }}/ul
+          UL_IDENTITIES: chaos
+          # the pair of windows-assets: the campaign world needs its art items
+          UL_CLIENT_PAIR: assets
+          UL_WORLD: campaign
+          UL_LOADTEST: "1"
+          UL_MAX_PLAYERS: "400"   # as in production (server/tools/prod_config.py)
+          UL_ENGINE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p "$UL_WORK"
+          bash chaos/tools/ci/unity_live_check.sh --serve-only
+
+      - name: Run the bots and delete them
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: python3 -I chaos/tools/ci/loadtest_live.py run --work "$UL_WORK" --out "$RUNNER_TEMP/loadtest-live"
+
+      - name: Stop the server
+        if: always()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          if [ -d "$UL_WORK" ]; then
+            bash chaos/tools/ci/unity_live_check.sh --stop
+          fi
+
+      # after the stop: tfs writes its last console lines when it goes down
+      - name: Verdict and report
+        if: always() && steps.inputs.outcome == 'success'
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: python3 -I chaos/tools/ci/loadtest_live.py report --work "$UL_WORK" --out "$RUNNER_TEMP/loadtest-live"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: loadtest-live
+          # the report and the console tail, secrets cut. Never the work folder, key.pem, config.lua or the database
+          path: |
+            ${{ runner.temp }}/loadtest-live/loadtest-live.md
+            ${{ runner.temp }}/loadtest-live/loadtest-live.json
+            ${{ runner.temp }}/loadtest-live/server-console-tail.txt
+          if-no-files-found: warn
+          retention-days: 14

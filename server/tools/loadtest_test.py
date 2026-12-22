@@ -5,10 +5,15 @@ spread over temples and hunting areas.
 Run: python3 -I server/tools/loadtest_test.py (standard library only; a fake login server on 127.0.0.1)."""
 import asyncio
 import base64
+import contextlib
 import hashlib
+import io
+import json
 import os
+import re
 import struct
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import loadtest as lt  # noqa: E402
@@ -614,6 +619,133 @@ eq(lt.expected_view([('A', 0, 'You are at place 2 of 2 on the waiting list.'),
 eq(lt.expected_view([('A', 0, 'You are at place 2 of 2 on the waiting list.'),
                      ('A', 140.0006, 'You are at place 1 of 1 on the waiting list.')])[1],
    'The server is full. | You are at place 1 of 1 in the queue.', '140.001 s is past FORGET_AFTER')
+
+# ---------------------------------------------------------------- the campaign map (B5): places from the installed world
+def exits(fn, *a):
+    """the text of the SystemExit fn ends with, None when it returns"""
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            fn(*a)
+    except SystemExit as e:
+        return str(e)
+    return None
+
+
+def spawn_xml(rows):
+    return '<spawns>%s</spawns>' % ''.join(
+        '<spawn centerx="%d" centery="%d" centerz="%d" radius="3">%s</spawn>' % (
+            x, y, z, ''.join('<monster name="%s" x="0" y="0" spawntime="60"/>' % n for n in names)) for x, y, z, names in rows)
+
+
+def put(root, path, text):
+    path = os.path.join(root, *path.split('/'))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text)
+
+
+BASE_SPAWNS = [(1003, 1002, 7, ['Rat']), (1010, 1000, 7, ['Rat']), (2002, 2001, 8, ['Ogre']), (3000, 3000, 9, ['Titan'])]
+WORLD_SPAWNS = [
+    (40010, 40010, 7, ['Rat', 'Wolf']), (40030, 40010, 7, ['Wolf']), (40050, 40010, 7, ['Rat', 'Ogre']),
+    (40070, 40010, 7, ['Ghost Lord']), (40073, 40010, 7, ['Wolf']),   # a boss the pool does not know, and its neighbour
+    (40110, 40010, 7, ['Wolf']), (40210, 40010, 9, ['Ogre']), (40250, 40010, 9, ['Titan']),
+    (45000, 45000, 7, ['Wolf'])]   # outside every zone
+
+
+def fake_server(root, map_name='test_world', world=True):
+    put(root, 'config.lua', 'mapName = "%s"\n' % map_name)
+    put(root, 'data/XML/vocations.xml', '<vocations><vocation id="4" name="Warrior" gainhp="15" gainmana="5"/></vocations>')
+    put(root, 'data/chaos_poi.lua', '{k = "temple", x = 900, y = 900, z = 7, n = "Town"},\n'
+        '{k = "hunt", x = 1001, y = 1001, z = 7, n = "Fields (level 60-90)"},\n{k = "hunt", x = 2001, y = 2001, z = 8, n = "Caves (level 200-300)"},\n')
+    put(root, 'data/world/base-spawn.xml', spawn_xml(BASE_SPAWNS))
+    if not world:
+        return
+    put(root, 'data/scripts/chaos/bounty_pool.lua', 'hunt = {{name = "Rat", level = 55}, {name = "Wolf", level = 90}, '
+        '{name = "Ogre", level = 250}, {name = "Titan", level = 600}}, bosses = {}')
+    with open(os.path.join(os.path.dirname(lt.__file__), '..', 'data', 'scripts', 'chaos', 'campaign_config.lua'), encoding='utf-8') as f:
+        put(root, 'data/scripts/chaos/campaign_config.lua', f.read())
+    zones = [
+        {'id': 'a', 'level': [50, 100], 'start': [40001, 40001, 7], 'copies': [{'copy': 1, 'box': [40100, 40000, 40199, 40099], 'start': [40101, 40001, 7]},
+                                                                                 {'copy': 0, 'box': [40000, 40000, 40099, 40099], 'start': [40001, 40001, 7]}]},
+        {'id': 'b', 'level': [200, 600], 'start': [40201, 40001, 9], 'copies': [{'copy': 0, 'box': [40200, 40000, 40299, 40099], 'start': [40201, 40001, 9]}]}]
+    put(root, 'data/world/chaos_world.json', json.dumps({'schema': 'chaos-world-install/1', 'world': 'test_world'}))
+    put(root, 'data/world/test_world.json', json.dumps({'towns': []}))
+    put(root, 'data/world/test_world-campaign.json', json.dumps({'cities': [{'temple': [39000, 39000, 7]}], 'zones': zones}))
+    put(root, 'data/world/test_world-spawn.xml', spawn_xml(WORLD_SPAWNS))
+
+
+def class_args(root, cmd='setup', count=20, levels='100,300', share='0.1'):
+    return lt.parse([cmd, '--count', str(count), '--classes', 'Warrior:1', '--levels', levels, '--server-data', root,
+                     '--town-share', share, '--hash-iterations', '0'])
+
+
+def statements(root, **kw):
+    a = class_args(root, **kw)
+    with contextlib.redirect_stdout(io.StringIO()):
+        return lt.setup_classes(a, lt.class_plan(a))
+
+
+def insert_positions(st):
+    return [tuple(int(v) for v in re.search(r', 1, (\d+), (\d+), (\d+), UNIX_TIMESTAMP', s).groups()) for s in st if 'INTO `players`' in s]
+
+
+with tempfile.TemporaryDirectory() as root:
+    fake_server(root)
+    w = lt.world_places(root)
+    eq(w['id'], 'test_world', 'the world of config.lua mapName')
+    eq(w['temples'], [(39000, 39000, 7)], 'the temples of the world')
+    eq(w['finished'], 7101034, 'the storage of a finished campaign, from campaign_config.lua')
+    eq([s[2:] for s in w['spots']], [(40010, 40010, 7), (40030, 40010, 7), (40050, 40010, 7), (40210, 40010, 9), (40250, 40010, 9)],
+       'the open copy only (copy 1 spawns nothing until it opens), no boss and nothing beside one, nothing outside a zone')
+    eq([s[2:] for s in lt.world_fit(w['spots'], 100)], [(40010, 40010, 7), (40030, 40010, 7)],
+       'level 100: every monster 50-100 (the Rat and Ogre spawn is too strong)')
+    eq([s[2:] for s in lt.world_fit(w['spots'], 300)], [(40210, 40010, 9)], 'level 300: 150-300')
+    st = statements(root)
+    ps = insert_positions(st)
+    plan = lt.class_plan(class_args(root))
+    town = [p for p in ps if max(abs(p[0] - 39000), abs(p[1] - 39000)) <= 5]
+    eq(len(town), 2, '10% of the bots in town')
+    good = {(s[2:], lv) for lv in (100, 300) for s in lt.world_fit(w['spots'], lv)}
+    eq([p for p, (_, lv) in zip(ps, plan) if p not in town and (p, lv) not in good], [], 'every other bot on a spawn centre of its level')
+    eq(st, statements(root), 'the same options give the same places')
+    eq(sum("SELECT `id`, 7101034, 1 FROM `players`" in s for s in st), 20, 'every bot may stay in the zones after the campaign')
+    x, y, z = ps[3]
+    eq("UPDATE `players` SET `posx` = %d, `posy` = %d, `posz` = %d WHERE `name` = 'Loadbot Aad';" % (x, y, z) in st, True,
+       'a bot of an earlier setup moves to its place')
+
+    # no place of the level: setup and run stop before anything is written or logged in, whatever the count
+    for levels, count in (('100,5000', 20), ('5000', 1), ('100,5000', 1)):
+        text = exits(lambda: statements(root, levels=levels, count=count))
+        eq('no hunting place for level 5000' in (text or '') and 'test_world' in text, True, 'setup names the level and the map: %r' % text)
+        a = class_args(root, cmd='run', levels=levels, count=count)
+        eq(exits(lambda: asyncio.run(lt.run_test(a))), text, 'run stops the same way')
+    put(root, 'data/world/test_world-campaign.json', json.dumps({'cities': [{'temple': [39000, 39000, 7]}], 'zones': []}))
+    eq('no campaign zones' in (exits(lt.world_places, root) or ''), True, 'a world without zones')
+    os.remove(os.path.join(root, 'data', 'world', 'test_world.json'))
+    eq('cannot be read' in (exits(lt.world_places, root) or ''), True, 'a world with a file missing is no base map')
+    os.remove(os.path.join(root, 'config.lua'))
+    eq('no mapName' in (exits(lt.world_places, root) or ''), True, 'no config.lua: the map is not known')
+
+# the base map: the places and the statements of before (BASE_WANT: the commit before the campaign places)
+BASE_WANT = [(1003, 1002, 7), (2002, 2001, 8), (1003, 1002, 7), (2002, 2001, 8), (1003, 1002, 7), (2002, 2001, 8),
+              (1003, 1002, 7), (2002, 2001, 8), (1003, 1002, 7), (902, 904, 7)]
+with tempfile.TemporaryDirectory() as root:
+    fake_server(root, world=False)
+    st = statements(root, count=10)
+    eq(insert_positions(st), BASE_WANT, 'base map: the same places as before')
+    eq(len(st), 20, 'base map: an account and a character a bot, nothing else')
+with tempfile.TemporaryDirectory() as root:
+    fake_server(root, map_name='base')
+    eq(lt.world_places(root), None, 'a world on the disk that the server does not run')
+    eq(insert_positions(statements(root, count=10)), BASE_WANT, 'its places are the base map ones')
+
+# cleanup proves that no account is left
+real_sql = lt.sql
+for answer_text, want in (('COUNT(*)\n0\n', None), ('COUNT(*)\n2\n', 'cleanup: the loadbot accounts are not all gone'),
+                          ('', 'cleanup: the loadbot accounts are not all gone')):
+    lt.sql = lambda args, st: answer_text if 'COUNT' in st[0] else ''
+    eq(exits(lt.cleanup, lt.parse(['cleanup'])), want, 'accounts left: %r' % answer_text)
+lt.sql = real_sql
 
 for f in FAILS:
     print('FAIL ' + f)

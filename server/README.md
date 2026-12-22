@@ -15012,6 +15012,37 @@ counted as 1.5-2 bots. The knee here is 450-500 bots (dispatcher 83-96%); on the
 docs/BETA_READINESS.md B6: does the full map hold 300 players with pack combat (pace) on when they play area classes?
 The melee-only test of "Pack combat (pace)" could not answer it.
 
+**Campaign map (B5).** The setup below is the base map. On a server that runs the campaign world, `setup --classes` took the
+base map's coordinates (`chaos_poi.lua`, the first spawn file), so no bot stood in a campaign hunt. Now `loadtest.py` asks
+`tester_worldwalk.load_world`, as the live tests do (`data/world/chaos_world.json` and `config.lua` `mapName`).
+- **Places.** The spawn centres of the world's own spawn file. All monsters there have a level (`bounty_pool.lua`) from half
+  the bot's to the bot's. No boss or much stronger monster stands within 8 sqm. The town share goes to the city temples.
+- **Open copy only.** Copy 0 of each zone is always open. The other copies spawn nothing until the game opens them.
+- **After the campaign.** `campaign.lua` sends a character out of a post-campaign zone until its campaign is finished. Level
+  600 and 1000 hunt there, so `setup` marks the bots' campaign as finished (storage 7101034; `cleanup` deletes it with them).
+- **No place.** `setup` and `run` stop and name the level. They check every level of `--levels`, whatever the count.
+- On the world of winpkg-172: 460 places for level 100, 1,338 for 300, 2,060 for 600 and 530 for 1000.
+- The base map is as before, held by `tools/loadtest_test.py`.
+
+### Load rehearsal check in CI (B5)
+
+Manual workflow `.github/workflows/loadtest-live.yml` (Actions > Load rehearsal live > Run workflow, about 35 minutes): the
+30-bot check of docs/BETA_READINESS.md B5, step 1, on the campaign map. Input: `release_tag` (`winpkg-N`; empty: the newest).
+- **Server.** `tools/ci/unity_live_check.sh --serve-only` with `UL_WORLD=campaign` and `UL_LOADTEST=1`, which copies the TEST
+  ONLY `loadtest_hunt.lua` and `loadtest_probe.lua` into the run's server. Unset, nothing changes.
+- **Run.** `tools/ci/loadtest_live.py run`: `loadtest.py setup`, `run` (180 s) and `cleanup`, which runs even after a failure.
+- **Red** when the bots are not on the campaign map, one did not enter, `armed` is not `bots`, `faced` or `mana_used` is 0 with
+  every bot in game, the casts per bot per minute are under 14.22 attack or 3.42 support (90% of 15.8 and 3.8), or a loadbot
+  account is left.
+- **Ramp.** The casts are divided by `--duration`, but the bots also cast while the others log in. `--ramp 1.5` gives 30 bots
+  the share of the reference run (12%). With 0.5 a healthy run would be about 1% over the limit (computed from the rotations).
+- **No delay limit.** The lag and the CPU are in the report and decide nothing: a CI runner does not measure the beta host.
+- Report: job summary and artifact `loadtest-live`, the verdict and its causes first (pt-BR). Tests: `tools/ci/loadtest_live_test.py`.
+
+**Still open:** the first run of this workflow. The placement is tested on the files of winpkg-172, not yet in a running game.
+
+### The runs of 2026-10-14
+
 **Setup.** The same as "Load test on the full map". The base server from `windows-assets` with every `install_all.py`
 step (contentareas and spawns included), engine 0001-0039, `prod_config.py` (client guard enforce, the development key
 allowed, a test server only), `slowTaskLogMs = 50`, and a private MariaDB. The machine has 4 vCPU at 2.1 GHz and also

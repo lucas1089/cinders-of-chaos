@@ -82,7 +82,10 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
    A versão com os três também traz `server/tests/loadtest_hunt_test.lua` e escreve `armed`, `faced` e `mana_used` na linha do minuto.
    O resto continua igual: alvo a até 5 sqm, cura abaixo da metade da vida, morte recusada e conferência a cada 2 s.
    Não recrie a cópia histórica com vida x3. Ela serve só para explicar a diferença com a referência abaixo.
-   **Conferência antes do ensaio:** rode `setup` e `run` com `--count 30` e as opções dos passos 2 e 3, com `--duration 180`.
+   **Conferência antes do ensaio:** rode `setup` e `run` com `--count 30` e as opções dos passos 2 e 3, com `--duration 180 --ramp 1.5`.
+   A rampa conta: os bots já lançam magias enquanto os outros entram. Com 30 bots, `--ramp 1.5` dá a mesma parcela do ensaio de 300.
+   A mesma conferência roda na CI, no mapa da campanha: Actions > Load rehearsal live > Run workflow (`loadtest-live.yml`).
+   Ela prova os lugares, as armas e as magias. Não mede o host e não substitui o passo no beta.
    Em cada linha `[loadtest-hunt]` do log, `armed` deve ser igual a `bots`, e `faced` e `mana_used` devem passar de zero.
    No relatório, divida `casts` e `support_casts` pelo número de bots e pela duração do `run` em minutos.
    A referência dá 15,8 ataques e 3,8 suportes por bot por minuto, ou 79 e 19 por segundo com 300 bots.
@@ -91,7 +94,9 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
    Se o ensaio de 300 ficar abaixo disso, ele não substitui a referência e o B5 continua aberto.
 2. Em `setup` e `run`, use `--count 300 --server-data SERVER_DIR --levels 100,300,600,1000`
    e `--classes "Elementalist:5,Berserker:4,Mystic:3,Beastmaster:3,Inquisitor:2,Bone Lord:2,Lich:1,Illusionist:1,Warrior:1,Deadeye:1,Thief:1,Monk:1,Samurai:1"`.
-   `SERVER_DIR` contém a pasta `data`. Com classes, o script lê dali as posições e ignora `--spread`.
+   `SERVER_DIR` contém `config.lua` e a pasta `data`. Com classes, o script lê dali as posições e ignora `--spread`.
+   No mapa da campanha, os lugares saem dos spawns do próprio mapa, com monstros entre a metade e o nível do bot.
+   O `setup` escreve `campaign map ...: hunting places by level`. Se um nível não tem lugar, `setup` e `run` param e dizem qual.
 3. Em `setup`, acrescente `--power 1.6 --town-share 0.1`. Em `run`, use `--hunt --pull 8,6 --duration 600`
    e informe `--server-pid PID --server-log ARQUIVO` para medir a CPU da thread do jogo e ler a sonda.
    Use a chave de B8 pela variável protegida `CHAOS_CLIENT_KEY` e a versão da release em `--client-build N`.
@@ -100,7 +105,7 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
    Calcule a mediana, o p90 e o pior valor dos `lag_p95_ms` das janelas restantes no log da sonda.
    O resumo automático usa outro recorte e omite o p90 dessas janelas.
    Registre a máquina que executou os bots, o mapa, os patches, `slowTaskLogMs` e os indicadores abaixo.
-5. Ao terminar, execute `cleanup`, confirme que restam zero contas `loadbot` e retire os scripts de teste antes da abertura.
+5. Ao terminar, execute `cleanup`, confirme na saída `loadbot accounts left: 0` e retire os scripts de teste antes da abertura.
 
 O [relatório de `01330d01`](https://github.com/lucas1089/cinders-of-chaos/blob/01330d0165aa48eacaa98e64079af6700dd93633/server/README.md#L4542-L4579)
 mediu 300 bots, 73% com classes de área, com `pace` ativo e o filtro de saque corrigido. O servidor e os bots dividiram 4 vCPUs de 2,1 GHz.

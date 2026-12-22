@@ -2122,6 +2122,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I tools/ci/login_queue_live_test.py
 
+      - name: 'Load rehearsal check (B5, manual workflow loadtest-live.yml: the commands and numbers of the B5 script, the verdict and its causes, the report, the workflow rules)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I tools/ci/loadtest_live_test.py
+
       - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
@@ -2535,7 +2539,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_poi_test.py
 
-      - name: Load test tool (failure reasons, bot password hashes, spread over towns and hunting areas, login waiting list on a fake engine)
+      - name: Load test tool (failure reasons, bot password hashes, spread over towns and hunting areas, places on the campaign map, login waiting list on a fake engine)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/loadtest_test.py
 
