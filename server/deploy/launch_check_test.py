@@ -152,10 +152,10 @@ try:
        and '0102-pvp-optin' in r[2], 'world_pvp: pvp with PvP by choice is OK, and names the rule and the engine patch: ' + r[2])
     r = L.check_world_pvp(cfg_lua, OPTIN_OFF)
     ok(status(r) == 'FAIL' and 'open to everyone' in r[2], 'world_pvp: pvp with the opt-in off is open PvP, FAIL: ' + r[2])
-    r = L.check_world_pvp('worldType = "no-pvp"\n', None)
+    r = L.check_world_pvp('worldType = "no-pvp"\nprotectionLevel = 50\n', None)
     ok(status(r) == 'WARN' and 'contingency' in r[2] and '0102-pvp-optin' in r[2] and 'turns PvP by choice off' in r[2],
        'world_pvp: no-pvp is the contingency, WARN, the opt-in is not read, the arena names the engine patch: ' + r[2])
-    ok(status(L.check_world_pvp('worldType = "No-PvP"\n', None)) == 'WARN', 'world_pvp: the case of worldType does not matter')
+    ok(status(L.check_world_pvp('worldType = "No-PvP"\nprotectionLevel = 50\n', None)) == 'WARN', 'world_pvp: the case of worldType does not matter')
     r = L.check_world_pvp('worldType = "pvp-enforced"\n', OPTIN_ON)
     ok(status(r) == 'FAIL' and 'pvp-enforced' in r[2], 'world_pvp: pvp-enforced is FAIL: ' + r[2])
     ok(status(L.check_world_pvp('worldType = "x"\n', OPTIN_ON)) == 'FAIL', 'world_pvp: an unknown value is FAIL')
@@ -163,11 +163,11 @@ try:
     ok(status(r) == 'FAIL' and 'protectionLevel = 1' in r[2] and '50' in r[2], 'world_pvp: the base protectionLevel 1 is FAIL: ' + r[2])
     ok(status(L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 49\n', OPTIN_ON)) == 'FAIL', 'world_pvp: 49 is FAIL')
     r = L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 80\n', OPTIN_ON)
-    ok(status(r) == 'OK' and 'protectionLevel = 80' in r[2], 'world_pvp: above 50 is OK: ' + r[2])
+    ok(status(r) == 'FAIL' and 'protectionLevel = 80' in r[2], 'world_pvp: above 50 is FAIL: ' + r[2])
     for bad in ('worldType = "pvp"\n', 'worldType = "pvp"\nprotectionLevel = os.getenv("P")\n', 'worldType = "pvp"\nprotectionLevel = true\n'):
         r = L.check_world_pvp(bad, OPTIN_ON)
         ok(status(r) == 'FAIL' and "'protectionLevel'" in r[2], 'world_pvp: protectionLevel unreadable is FAIL: %r %s' % (bad, r[2]))
-    ok(status(L.check_world_pvp('worldType = "no-pvp"\nprotectionLevel = 1\n', None)) == 'WARN', 'world_pvp: no-pvp does not read protectionLevel')
+    ok(status(L.check_world_pvp('worldType = "no-pvp"\nprotectionLevel = 1\n', None)) == 'FAIL', 'world_pvp: no-pvp still requires 50')
     r = L.check_world_pvp(cfg_lua, 'return {enabled = os.getenv("PVP") == "1"}\n')
     ok(status(r) == 'FAIL' and 'cannot read' in r[2], 'world_pvp: the opt-in as an expression cannot be read: ' + r[2])
     r = L.check_world_pvp('worldType = "no-pvp" -- worldType = "pvp"\nprotectionLevel = 50\n', OPTIN_ON)
@@ -552,6 +552,8 @@ try:
 
     # break one thing at a time
     write(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = true}\n')
+    rc, out = go(('--beta',))
+    ok(rc == 0 and by_name(out)['beta_config'] == 'OK' and 'free starter coins' in out, 'beta: coins are informational')
     rc, out = go()
     ok(rc == 1 and by_name(out)['beta_config'] == 'FAIL', 'beta_config true: exit 1')
     write(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = false}\n')

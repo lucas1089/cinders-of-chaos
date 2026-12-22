@@ -940,6 +940,9 @@ def write(path, text):
 
 # ------------------------------------------------------------------------------------------------ steps
 def step_files(server, data, ctx):
+    sys.path.insert(0, HERE)
+    import new_spells
+    filters = new_spells.server_filters(new_spells.disabled_lines())
     lines, warn = [], []
     copied = same = 0
     for sub, keep, recursive in COPY:
@@ -958,8 +961,10 @@ def step_files(server, data, ctx):
                 if IGNORE.search(rel) or (keep and not keep(name)):
                     continue
                 dst = os.path.join(dst_root, *rel.split('/'))
-                if sub + '/' + rel in KEEP_SWITCH:
-                    text = keep_switch(sub + '/' + rel, read(src), read(dst) if os.path.isfile(dst) else None)
+                key = sub + '/' + rel
+                if key in KEEP_SWITCH or key in filters:
+                    text = (filters[key](read(src)) if key in filters else
+                            keep_switch(key, read(src), read(dst) if os.path.isfile(dst) else None))
                     if os.path.isfile(dst) and read(dst) == text:
                         same += 1
                         continue

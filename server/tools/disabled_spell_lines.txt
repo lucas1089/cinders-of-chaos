@@ -1,0 +1,1 @@
+# One O982 line per row (lowercase). Empty selection keeps all seven available.

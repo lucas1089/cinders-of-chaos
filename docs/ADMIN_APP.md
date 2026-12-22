@@ -380,9 +380,10 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   com as falhas primeiro: beta e modo beta desligados, cron das moedas de teste ausente, pagamentos sem mock, arquivos de
   teste, fuso horário, `maxPlayers`, a data do lançamento (`launch_config.lua`; "em aberto" é um aviso: "nenhuma data de lançamento
   definida"), datas da Season 1, da temporada PvP, do Founder Pack e do bônus dos criadores contra ela, chave e modo do guarda do client (só presença: a chave nunca aparece), o PvP do mundo (`worldType = "pvp"` com o PvP por
-  escolha ligado e `protectionLevel` 50 ou mais; `no-pvp` é aviso, a contingência do F4; PvP aberto é falha), patch notes do lançamento,
+  escolha ligado e `protectionLevel` exatamente 50 nos dois modos; `no-pvp` é aviso, a contingência do F4; PvP aberto é falha), patch notes do lançamento,
   contagens do banco (sem nomes), backup de menos de 24 horas e a versão instalada. Copiar leva o resultado para o
-  clipboard. O app precisa ser recompilado para ter o cartão. No desktop: VPS e manutenção > Conferir lançamento > Conferir
+  clipboard. No mesmo cartão, **Conferir beta** aceita moedas iniciais ligadas (`launch-check --beta`).
+  As demais regras continuam iguais. Se o botão faltar, use Config > Atualização do app. No desktop: VPS e manutenção > Conferir lançamento > Conferir
   (as linhas do próprio comando). Detalhes das regras: server/README.md "Launch check (O440)". A linha `mc_salt` falha
   sem `CHAOS_MC_SALT` em `/etc/chaos/chaos.env`, o sal do `/ipallow` (só o tamanho é lido). A próxima atualização por tag
   cria o sal uma vez, e o log da atualização mostra "CHAOS_MC_SALT made once". Sem botão novo.

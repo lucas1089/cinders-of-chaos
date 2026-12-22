@@ -57,7 +57,7 @@ Um sistema desligado não mostra janela nem cartão no menu, e os testes de bot 
 | Rift Atlas | `atlas_config.lua`, sem chave | **ligado** | Já ligado. Precisa das fendas funcionando no mapa do beta (3.4). |
 | Waystone Atlas | `waystone_atlas_config.lua` `enabled` | **desligado** (O984) | Decisão do dono: um atlas só no beta (3.4). |
 | Atlas das Brasas | `emberatlas_config.lua` `enabled` | **desligado** | Decisão do dono: um atlas só no beta (3.4). |
-| Magias novas, lotes 1 a 7 | `new_spells_<linha>_config.lua` de cada lote e a chave do servidor `chaosWideSpellIds` | **só os lotes que passarem** | Seção 3.2. |
+| Magias novas, lotes 1 a 7 | `server/tools/disabled_spell_lines.txt` e `chaosWideSpellIds` | **só os lotes que passarem** | Seção 3.2. |
 | Altar das Brasas, mecânica da Temporada 1 | `altar_config.lua` `enabled` | **só se passar** | Seção 3.3. |
 | Mapa da campanha, continente contínuo | mundo instalado, `mapName` | **sim, se estável** | Seção 3.5. |
 | PvP | `pvp_optin_config.lua` `enabled` (O986) | **só opcional, por escolha do jogador** | Seção 3.6. |
@@ -70,7 +70,12 @@ Um sistema desligado não mostra janela nem cartão no menu, e os testes de bot 
 | Play Integrity | `playintegrity_config.lua` | desligado | O cliente Android está pausado. |
 | Anti-bot | `antibot_config.lua` `failAction` | só log | Sem punição automática. A equipe decide. |
 
-O comando `chaos-ctl.sh launch-check` lê o estado das chaves. Pelo app: AR > Servidor > Conferir lançamento.
+No app, use Comandos > Ações rápidas > Servidor > Conferir lançamento > Conferir beta.
+Se faltar o botão, atualize em Config > Atualização do app.
+No terminal, use `chaos-ctl.sh launch-check --beta`. A consulta informa as moedas iniciais ligadas como OK.
+O botão Conferir e o comando sem `--beta` mantêm FAIL para essas moedas no lançamento.
+O modo de testes e o cron continuam com verificações separadas. A consulta não cobre todas as chaves da tabela.
+Confira também `protectionLevel = 50`, inclusive na contingência `no-pvp`.
 
 ### 3.2 Magias novas (O982)
 
@@ -87,8 +92,17 @@ Além disso, as checagens de CI do lote passam e os modelos rodam com `--check` 
 Os ids largos são pré-requisito de qualquer lote: `chaosWideSpellIds` ligado.
 Pelo app: Comandos > Ações rápidas > Sistema (VPS) > Ids largos de magia > Ligar. Pelo shell: `chaos-ctl.sh widespellids-on`.
 
-Um lote que não passou fica fora: o seu `new_spells_<linha>_config.lua` não entra no commit do beta.
-Os lotes que ficarem de fora viram um patch de magias durante o beta ou na primeira temporada.
+Para excluir lotes, liste em `server/tools/disabled_spell_lines.txt` uma linha por lote.
+Use `warrior`, `ranger`, `mystic`, `thief`, `necromancer`, `monk` ou `templar`.
+O arquivo só com comentários mantém os sete ligados. Preserve todos os arquivos originais.
+
+Use o mesmo commit para a instalação completa com `server/tools/install_all.py` e a montagem
+do cliente com `client/tools/assemble_client.sh`. Isso vale também para atualizações.
+A instalação substitui os scripts do lote por arquivos inativos, retira as 27 magias de
+`spells.xml` e filtra formas e despertares. A montagem filtra os catálogos e rotações do cliente.
+Reinicie o servidor e use o cliente atualizado. Um pacote antigo ainda pode mostrar nomes locais.
+Confira o livro, os atalhos e a rotação das três classes do lote.
+Para religar, remova a linha e repita os dois processos. Os dados dos personagens ficam preservados.
 
 ### 3.3 Temporada 1: Altar das Brasas (O874)
 

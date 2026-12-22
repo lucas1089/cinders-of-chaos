@@ -6,6 +6,10 @@ O1000: the stock spells with ids over 255 (Headsman's Hurl 261, Hallowed Ground 
 ...) do not block the O982 spells of those ids: patch_spell_ids.py runs first in the install, and register_spells.py counts
 such a stock spell with its new id; a second run of both changes nothing."""
 import os
+import re
+import shutil
+from pathlib import Path
+from unittest.mock import patch
 import subprocess
 import sys
 import tempfile
@@ -119,6 +123,68 @@ with tempfile.TemporaryDirectory() as tmp:
     data = wide_data(tmp, inst('Stray', 300), stock)
     r = run('register_spells.py', data)
     ok(r.returncode == 1 and 'spellid="300" already used' in r.stdout + r.stderr, 'a stock id no tool moves still clashes')
+
+# B4: exercise the shipped fragment and generated client catalogs, including an upgrade over old files.
+import install_all as installer  # noqa: E402
+client = Path(HERE).parents[1] / 'client'
+sys.path.insert(0, str(client / 'tools'))
+import filter_spell_lines as client_lines  # noqa: E402
+
+with tempfile.TemporaryDirectory() as tmp, patch.object(R.NS, 'HERE', tmp):
+    root = Path(tmp)
+    manifest = root / 'disabled_spell_lines.txt'
+    manifest.write_text('typo\n')
+    try:
+        R.NS.disabled_lines()
+        ok(False, 'unknown line accepted')
+    except ValueError:
+        pass
+    data = root / 'data'
+    spells = data / 'spells'
+    spells.mkdir(parents=True)
+    xml = spells / 'spells.xml'
+    xml.write_text('<spells>\n</spells>\n')
+    (root / 'config.lua').write_text('chaosWideSpellIds = true\n')
+    scripts = data / 'scripts' / 'chaos'
+    modules = root / 'modules'
+    source = client / 'overlay' / 'modules'
+    keys = [line['key'] for line in R.NS.CFG['lines'].values()]
+    for key in keys:
+        ok(len(R.NS.disabled_ids({key})) == 27, '27 ids for ' + key)
+    # Only the relevant parts of the files step, without a base engine or database.
+    folders = [('scripts/chaos', lambda n: n.startswith('new_spells'), False),
+               ('spells/chaos', None, True), ('spells', lambda n: n in ('forms.csv', 'awakened.csv'), False)]
+    for off in (['warrior'], [], ['warrior', 'monk'], ['warrior', 'monk'], keys, []):
+        manifest.write_text('\n'.join(off))
+        hidden = R.NS.disabled_ids(set(off))
+        with patch.object(installer, 'COPY', folders):
+            success, lines, warnings = installer.step_files(tmp, str(data), {})
+            ok(success and not warnings, 'files step: ' + str(warnings))
+        with patch.object(sys, 'argv', ['register_spells.py', str(data)]):
+            R.main()
+        ids = {int(i) for i in re.findall(r'spellid="(\d+)"', xml.read_text(encoding='utf8'))}
+        ok(ids & set(range(256, 445)) == set(range(256, 445)) - hidden and 200 in ids, 'XML: ' + str(off))
+        for key in keys:
+            config = scripts / ('new_spells_%s_config.lua' % key)
+            ok(('ChaosNewSpells.register' in config.read_text(encoding='utf8')) == (key not in off), 'Lua: ' + key)
+        ok(('shade_discipline' in (scripts / 'new_spells_monk.lua').read_text(encoding='utf8')) == ('monk' not in off),
+           'Monk hook must not dereference a disabled spec')
+        for table in ('forms.csv', 'awakened.csv'):
+            rows = (spells / table).read_text(encoding='utf8').splitlines()[1:]
+            actual = {int(row.split(',')[0]) for row in rows}
+            ok(not actual & hidden and (256 in actual) == ('warrior' not in off), table + str(off))
+        for name in client_lines.CATALOGS:
+            (modules / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / name, modules / name)
+        client_lines.apply(modules, hidden)
+        for name in client_lines.CATALOGS:
+            def records(base):
+                return {int(m[1]) for row in (base / name).read_text(encoding='utf8').splitlines()
+                        if (m := client_lines.ROW.match(row))}
+            ok(256 in records(source) and records(modules) == records(source) - hidden, name + str(off))
+        if 'warrior' in off:
+            rotation = (modules / client_lines.CATALOGS[-1]).read_text(encoding='utf8')
+            ok('spells = { 61 }, creatures = { 1 }' in rotation and '256, 61' not in rotation, 'paired presets')
 
 if fails:
     sys.exit(1)

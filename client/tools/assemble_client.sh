@@ -38,6 +38,7 @@ printf 'Module\n  name: game_helper_base_retired\n  description: the base helper
 # the browser build's emblem show the base client's name in the picture (client/BASE.md "Names check")
 rm -f "$OUT/data/images/splash.png" "$OUT"/data/images/*-client-emblem.png
 cp -a "$HERE"/overlay/modules/. "$OUT/modules/"
+python3 -I "$HERE/tools/filter_spell_lines.py" "$OUT/modules"
 cp -a "$HERE"/overlay/data/. "$OUT/data/"
 # one game_helper, ours, and no two modules of one name (tools/ci/check_assembled.py): a base helper left next to ours
 # is merged into it by the engine and wins, and the helper loses its Auto setup and Support tab
