@@ -298,6 +298,9 @@ server/
   src-patches/0105-login-queue-place-of-total.patch   engine: the login waiting list counts a place from the front of
                                       the list (it counted from the end, so the first in line got in last) and sends
                                       "place N of M" (see "Login waiting list (src-patch 0105, S4)"; tools/login_queue_patch_test.py)
+  src-patches/0106-login-queue-renew-timeout.patch   engine: a retry on the login waiting list renews the player's timeout
+                                      (the base wrote it over the guid, so the place was lost at the second retry; see
+                                      "Login waiting list (src-patch 0105, S4)"; tools/login_queue_expiry_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -47982,8 +47985,8 @@ Leaving the queue (Abort) or losing the connection needs no message: the entry e
 and the length into the stock waiting window in the player's language (client/MANIFEST.md).
 
 **Check on a full server.** `loadtest.py queue`, tested in `tools/loadtest_test.py` on a fake engine that follows the
-base server's `clientLogin` / `findClient` line by line (the 0105 rules pass; the stock rules and the `->second` line below
-fail): set `maxPlayers = 2` in the test server's config.lua, `loadtest.py setup --count 5` (no `--classes`: premium bots
+base server's `clientLogin` / `findClient` line by line (the rules of 0105 with 0106 pass; the stock rules and the
+`->second` line below fail): set `maxPlayers = 2` in the test server's config.lua, `loadtest.py setup --count 5` (no `--classes`: premium bots
 join the priority list; the `CHAOS_DB_*` settings or `--db` of the test database), then
 `loadtest.py queue --holders 2 --waiters 3 --open 2` (`--key key.pem` when the server has its own RSA key, `--dev-key` or
 `--client-key` against a client guard in enforce mode). Two bots fill the server, three join the list 2 s apart and log in
@@ -47992,14 +47995,19 @@ only when the n-th waiter first reads "place n of M", no place goes back, some a
 get in in join order, the next one moves up and the client module's parser (`loginqueue_core.lua` under luajit or lua5.3,
 SKIPPED without one) shows the same numbers and "You moved up"; exit 2 when the server is not full at `--holders` or the
 logins fail. Afterwards `loadtest.py cleanup` and `maxPlayers` back to its value. The engine of the winpkg releases built
-from #804 on (winpkg-170, winpkg-171) carries 0105.
+from #804 on (winpkg-170, winpkg-171) carries 0105, not 0106.
 
-**Known gap: the base `->second` line.** The base server's `clientLogin` keeps a waiter that cannot get in yet with
+**The base `->second` line, fixed by src-patch 0106.** The base server's `clientLogin` keeps a waiter that cannot get in yet with
 `std::get<1>(result)->second = OTSYS_TIME() + (getTimeout(currentSlot) * 1000);`: `second` is the guid of the pair
 (timeout, guid), so the first retry writes the time over the guid, the timeout stays, and the next retry no longer finds
-the player: it joins again at the end while the stale entry stays until its old timeout. On the real engine a waiter's
-place goes back after its second retry, so a live `queue` run fails until an engine patch writes `->first`. 0105 does not
-touch that line.
+the player: it joins again at the end while the stale entry stays until its old timeout. On an engine without 0106 a
+waiter's place goes back at its second retry, so a live `queue` run fails there. `0106-login-queue-renew-timeout.patch`
+writes `->first`; it was the only wrong use of the pair. `tools/login_queue_expiry_patch_test.py` runs a model of the list
+with the pair member the patch names (the old line fails, the new one passes, no compiler needed). In CI the job
+`live-pair` also applies every src-patch to the real base server of `windows-assets`, then compiles the real waiting list
+code of before and after 0106 with stubs and runs the same scenario.
+
+**Still open:** a new winpkg (winpkg-171 and older have the old line) and the live `queue` run above on its engine.
 
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 

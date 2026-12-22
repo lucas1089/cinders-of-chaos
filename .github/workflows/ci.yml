@@ -2406,6 +2406,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/login_queue_patch_test.py
 
+      - name: Login waiting list timeout renewed on a retry (src-patch 0106, S4)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/login_queue_expiry_patch_test.py
+
       - name: Freestep rules (C++; header from server src-patch 0101, O1004)
         if: env.CI_ALL == 'true'
         run: |
@@ -4152,8 +4156,21 @@ jobs:
           path: assets
           sparse-checkout: |
             things
+            server
             SHA256SUMS.parts
           sparse-checkout-cone-mode: true
+
+      # the same script as windows-package.yml: a patch that does not apply to the real base fails here, not at the release
+      - name: Every engine src-patch applies to the real base server, waiting list of 0106 compiled and run
+        run: |
+          set -euo pipefail
+          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
+          mkdir "$RUNNER_TEMP/base-server"
+          tar -xJf assets/server/base-server.tar.xz -C "$RUNNER_TEMP/base-server" --strip-components=1 \
+            --wildcards --no-wildcards-match-slash '*/CMakeLists.txt' '*/src'
+          bash chaos/tools/windows/apply_engine_patches.sh "$RUNNER_TEMP/base-server"
+          command -v g++  # without it the test only skips the compiled part
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_queue_expiry_patch_test.py
 
       - name: Unpack live pair, install pinned Pillow/numpy and LuaJIT
         run: |

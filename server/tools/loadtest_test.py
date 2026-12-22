@@ -430,9 +430,9 @@ eq(lt.check_queue(J, GOOD, [], 1), ['0 of 1 freed seats taken'], 'a freed seat n
 
 async def queue_scenario(mode, guid_bug=False, extra=()):
     """a fake engine with the waiting list of the base server's protocolgame.cpp (clientLogin, findClient, getWaitTime,
-    cleanupList; one list: the bots are not premium): mode front = with src-patch 0105, base = the stock findClient
+    cleanupList; one list: the bots are not premium): mode front = with src-patches 0105 and 0106, base = the stock findClient
     (place from the end, + 1, no total). guid_bug = the base's `std::get<1>(result)->second = OTSYS_TIME() + ...`, which
-    writes the timeout over the guid of a waiter that could not get in (src-patch 0105 keeps that line). Wait times are
+    writes the timeout over the guid of a waiter that could not get in (fixed by src-patch 0106). Wait times are
     the engine's in tenths (getWaitTime 5 s -> 0.5 s)."""
     online, wl, holders = set(), [], 2   # wl: [timeout, name] as the engine's pair<int64 timeout, uint32 guid>
     real_rsa = lt.rsa_block
@@ -524,10 +524,10 @@ async def queue_scenario(mode, guid_bug=False, extra=()):
             s.close()
 
 
-eq(asyncio.run(queue_scenario('front'))[0], 0, 'queue run on the 0105 rules (gap 0: the move up is waited for): OK')
+eq(asyncio.run(queue_scenario('front'))[0], 0, 'queue run on the 0105 and 0106 rules (gap 0: the move up is waited for): OK')
 eq(asyncio.run(queue_scenario('base'))[0], 1, 'queue run on the stock rules: FAIL')
 eq(asyncio.run(queue_scenario('front', guid_bug=True))[0], 1,
-   'queue run on 0105 with the base ->second line (the shipped engine): FAIL')
+   'queue run on 0105 with the base ->second line (an engine without 0106): FAIL')
 eq(asyncio.run(queue_scenario('front', extra=['--holders', '3', '--open', '1']))[0], 2,
    'a server whose maxPlayers is below --holders: abort with 2, not a FAIL')
 code, online, _ = asyncio.run(queue_scenario('front', extra=['--waiters', '1', '--open', '1', '--holders', '1']))
