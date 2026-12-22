@@ -6,6 +6,7 @@
   <title>Cinders Forge</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314110f'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23d6a24a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/forge.css">
+  <link rel="stylesheet" href="/static/editor.css">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -575,6 +576,44 @@
             <button id="btn-show-guide" class="btn btn-secondary" type="button">Rever guia rápido</button>
           </div>
         </div>
+      </section>
+
+      <!-- Map editor -->
+      <section id="view-editor" class="hidden" aria-label="Editor de mapas">
+        <div class="ed-bar">
+          <span id="ed-name"></span><span class="ed-grow"></span>
+          <button id="ed-pair" class="btn btn-secondary hidden" type="button">Apontar os sprites</button>
+          <button id="ed-new" class="btn btn-secondary" type="button">Novo</button>
+          <button id="ed-open" class="btn btn-secondary" type="button">Abrir</button>
+          <button id="ed-undo" class="btn btn-secondary" type="button" disabled>Desfazer</button>
+          <button id="ed-redo" class="btn btn-secondary" type="button" disabled>Refazer</button>
+          <button id="ed-play" class="btn btn-secondary" type="button">Testar andando</button>
+          <button id="ed-view" class="btn btn-secondary" type="button">Exibir</button>
+          <button id="ed-layout" class="btn btn-secondary" type="button">Layout</button>
+          <button id="ed-keys" class="btn btn-secondary" type="button">Atalhos</button>
+          <button id="ed-save" class="btn btn-primary" type="button" disabled>Gravar mapa</button>
+        </div>
+        <div class="ed-toolrow"><div id="ed-tools" role="toolbar" aria-label="Ferramentas"></div><div id="ed-opts"></div></div>
+        <aside class="ed-pal" aria-label="Paleta">
+          <div class="ed-palhead">
+            <div class="ed-row"><input id="ed-q" class="input" placeholder="Filtrar" aria-label="Filtrar a paleta"><button id="ed-find-btn" class="btn-chip" type="button">Achar tudo</button><button id="ed-newbrush" class="btn-chip" type="button">Novo pincel</button></div>
+            <div id="ed-tabs"></div>
+          </div>
+          <div id="ed-grid"></div>
+        </aside>
+        <div class="ed-map">
+          <canvas id="ed-canvas" tabindex="0" aria-label="Mapa"></canvas>
+          <div id="ed-empty"><h2>Abra ou crie um mapa</h2><p class="muted">O painel Arquivos, ao lado, mostra seus mapas e os da pasta base. O original nunca é alterado: o editor trabalha em uma cópia.</p></div>
+          <div id="ed-draft" class="hidden"></div>
+          <div id="ed-card" class="hidden"></div>
+        </div>
+        <aside class="ed-side" aria-label="Painéis">
+          <div class="ed-sidehead"><select id="ed-panel-pick" class="select" aria-label="Painel" style="width:100%"></select></div>
+          <div id="ed-panel"></div>
+        </aside>
+        <div id="ed-status" class="ed-status"></div>
+        <div id="ed-menu" class="hidden" role="menu"></div>
+        <div id="ed-modal" class="modal-backdrop hidden"></div>
       </section>
 
       <!-- Map Generator View (Phase 5) -->
@@ -1267,6 +1306,10 @@
   <script src="/static/texts.js"></script>
   <script src="/static/ids.js"></script>
   <script src="/static/map.js"></script>
+  <script src="/static/editor_core.js"></script>
+  <script src="/static/editor_gen.js"></script>
+  <script src="/static/editor_view.js"></script>
+  <script src="/static/editor.js"></script>
   <script src="/static/study.js"></script>
   <script src="/static/sprites.js"></script>
   <script src="/static/looks.js"></script>

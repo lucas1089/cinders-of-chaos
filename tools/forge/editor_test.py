@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Tests of the Forge map editor (tab Editor): the OTBM reader and writer, the store, its HTTP side, and editor_core_test.js (rules and
+generators, run with node when it is there; the edge and wall rules are held to areagen_core.lua when luajit or lua5.3 is there)."""
+from __future__ import annotations
+
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+FORGE_DIR = Path(__file__).resolve().parent
+REPO_DIR = FORGE_DIR.parent.parent
+if str(FORGE_DIR) not in sys.path:
+    sys.path.insert(0, str(FORGE_DIR))
+
+import forge as forge_srv  # noqa: E402
+from core.config import ForgeConfig  # noqa: E402
+from core.editor_catalog import build_catalog  # noqa: E402
+from core.otbm_edit import (  # noqa: E402
+    OtbmDoc, OtbmError, check_tile, read_houses, read_spawns, write_houses, write_spawns)
+
+VECTORS = """
+dofile("server/data/scripts/chaos/areagen_core.lua")
+local A, u = ChaosAreaGenCore, unpack or table.unpack
+local function row(n, f)
+  local o = {}
+  for m = 0, n - 1 do
+    local b = {}
+    for i = 0, 7 do b[i + 1] = math.floor(m / 2 ^ i) % 2 == 1 end
+    o[#o + 1] = '"' .. f(b) .. '"'
+  end
+  return "[" .. table.concat(o, ",") .. "]"
+end
+print('{"border":' .. row(256, function(b) return table.concat(A.borderPieces(u(b)), ",") end)
+  .. ',"shore":' .. row(256, function(b) return table.concat(A.shorePieces(u(b)), ",") end)
+  .. ',"wall":' .. row(16, function(b) return A.wallPiece(b[1], b[2], b[3], b[4]) end) .. '}')
+"""
+
+
+def sample() -> OtbmDoc:
+    d = OtbmDoc(width=2048, height=2048)
+    for y in range(20):
+        for x in range(20):
+            d.set((100 + x, 200 + y, 7), [0, 0, [36300]])
+    d.set((105, 205, 7), [1, 3, [36300, {"i": 1987, "a": 1001, "u": 2002, "t": "olá \xfd\xfe\xff", "c": [{"i": 2148, "n": 50}, {"i": 1987, "c": [2160]}]}]])
+    d.set((106, 205, 7), [4 | 8, 0, [36300, {"i": 1387, "to": [110, 210, 7]}]])
+    d.set((300, 600, 8), [16, 0, [101]])
+    d.towns = [{"id": 1, "name": "Cinderhold", "pos": [101, 201, 7]}]
+    d.waypoints = [{"name": "porta", "pos": [102, 202, 7]}]
+    d.towns_dirty = d.waypoints_dirty = True
+    return d
+
+
+class OtbmTests(unittest.TestCase):
+    def test_round_trip(self) -> None:
+        raw = sample().to_bytes()
+        d = OtbmDoc(raw)
+        self.assertEqual(d.to_bytes(), raw)
+        t = d.get((105, 205, 7))
+        self.assertEqual(t[:2], [1, 3])
+        self.assertEqual(t[2][1]["t"], "olá \xfd\xfe\xff")
+        self.assertEqual(t[2][1]["c"][1]["c"], [2160])
+        self.assertEqual(d.get((106, 205, 7))[2][1]["to"], [110, 210, 7])
+        self.assertEqual([t["name"] for t in d.towns], ["Cinderhold"])
+        self.assertEqual(d.waypoints[0]["pos"], [102, 202, 7])
+        self.assertEqual(sum(1 for _ in d.tiles()), 401)
+
+    def test_an_edit_touches_only_its_tile(self) -> None:
+        d = OtbmDoc(sample().to_bytes())
+        before = {p: t for p, t in d.tiles()}
+        d.set((100, 200, 7), [0, 0, [36456]])
+        d.set((101, 200, 7), None)
+        after = {p: t for p, t in OtbmDoc(d.to_bytes()).tiles()}
+        self.assertEqual(after.pop((100, 200, 7))[2], [36456])
+        self.assertNotIn((101, 200, 7), after)
+        before.pop((100, 200, 7))
+        before.pop((101, 200, 7))
+        self.assertEqual(after, before)
+
+    def test_bad_input_is_refused(self) -> None:
+        raw = sample().to_bytes()
+        for bad in (b"", b"nope", raw[:-40]):
+            with self.assertRaises(ValueError):
+                doc = OtbmDoc(bad)
+                list(doc.tiles())
+                raise OtbmError("read a broken map") if not doc.areas else AssertionError("accepted")
+        for tile in ([0, 0, [70000]], [0, 0, ["1"]], [0, 0], [0, 0, [{"i": 1, "to": [1]}]]):
+            with self.assertRaises(ValueError):
+                check_tile(tile)
+
+    def test_spawns_and_houses(self) -> None:
+        sp = [{"x": 10, "y": 20, "z": 7, "r": 3, "m": [["Rat & <co>", 1, -1, 60, 0, 2], ["Iselde", 0, 0, 60, 1, 3]]}]
+        self.assertEqual(read_spawns(write_spawns(sp)), sp)
+        ho = [{"id": 3, "name": 'Casa "A"', "entry": [5, 6, 7], "rent": 100, "town": 1}]
+        self.assertEqual(read_houses(write_houses(ho, {3: 12})), ho)
+
+
+class RuleTests(unittest.TestCase):
+    def test_core_and_generators(self) -> None:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs node")
+        lua = shutil.which("luajit") or shutil.which("lua5.3")
+        with tempfile.TemporaryDirectory() as tmp:
+            args = [Path(tmp) / "cat.json"]
+            args[0].write_text(json.dumps(build_catalog(REPO_DIR)), encoding="utf-8")
+            if lua:
+                (Path(tmp) / "vec.lua").write_text(VECTORS, encoding="utf-8")
+                args.append(Path(tmp) / "vec.json")
+                args[1].write_bytes(subprocess.run([lua, str(Path(tmp) / "vec.lua")], cwd=REPO_DIR, check=True, capture_output=True).stdout)
+            r = subprocess.run([node, str(FORGE_DIR / "editor_core_test.js"), *map(str, args)], capture_output=True, text=True, timeout=240)
+            self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+
+
+class PageTests(unittest.TestCase):
+    def test_page_has_every_id_the_scripts_ask_for(self) -> None:
+        html = (FORGE_DIR / "static" / "index.html").read_text(encoding="utf-8")
+        js = (FORGE_DIR / "static" / "editor.js").read_text(encoding="utf-8")
+        have = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js)) | set(re.findall(r"check\('([\w-]+)'", js))
+        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb)-[\w-]+)'\)", js))
+        self.assertEqual(sorted(asked - have), [])
+        for name in ("editor_core.js", "editor_gen.js", "editor_view.js", "editor.js", "editor.css"):
+            self.assertIn("/static/" + name, html)
+            self.assertIn(name, forge_srv.STATIC_FILES)
+        self.assertNotRegex(html + js, r"(src|href)=\"https?://")
+
+
+class StoreTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.server, cls.app = forge_srv.create_server(port=0, config_path=Path(cls.tmp.name) / "forge.json", cfg=ForgeConfig(repo_dir=str(REPO_DIR)))
+        cls.ed = cls.app.editor
+        cls.ed.root = Path(cls.tmp.name) / "maps"
+        cls.url = f"http://127.0.0.1:{cls.server.server_address[1]}"
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.tmp.cleanup()
+
+    def call(self, path: str, body=None, headers=None, code: int = 200):
+        data = body if isinstance(body, (bytes, type(None))) else json.dumps(body).encode()
+        req = urllib.request.Request(self.url + path, data=data, headers=headers or {}, method="GET" if body is None else "POST")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw, got = r.read(), r.status
+        except urllib.error.HTTPError as e:
+            raw, got = e.read(), e.code
+        self.assertEqual(got, code, raw[:300])
+        return json.loads(raw) if raw[:1] in (b"{", b"[") else raw
+
+    def job(self, kind: str, **body):
+        jid = self.call("/api/editor/job", {"kind": kind, **body})["id"]
+        for _ in range(600):
+            j = self.call("/api/jobs/" + jid)
+            j = j.get("job", j)
+            if j["status"] not in ("pending", "running"):
+                self.assertEqual(j["status"], "passed", j["output"])
+                return j["result"]
+            time.sleep(0.05)
+        raise AssertionError("job hangs")
+
+    def setUp(self) -> None:
+        if self.ed.root.is_dir():
+            shutil.rmtree(self.ed.root)
+        st = self.call("/api/editor/upload?mode=open&filename=" + urllib.parse.quote("../Minha ilha.otbm"), sample().to_bytes())
+        self.name = st["open"]
+
+    def test_open_edit_save_restore(self) -> None:
+        self.assertNotIn("/", self.name)
+        self.assertNotIn("..", self.name)
+        ch = self.call("/api/editor/chunks", {"chunks": [[3, 6, 7]]})["chunks"]
+        self.assertTrue(ch[0][3])
+        self.call("/api/editor/save", {})
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [36456]], [101, 200, 7]],
+                                        "spawns": [{"x": 103, "y": 203, "z": 7, "r": 3, "m": [["Rat", 0, 0, 60, 0, 2]]}]})
+        self.call("/api/editor/apply", {"open": "outro", "tiles": []}, code=400)
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [99999]]]}, code=400)
+        saved = self.call("/api/editor/save", {})
+        self.assertEqual(len(saved["backups"]), 1)
+        on_disk = OtbmDoc(Path(saved["path"]).read_bytes())
+        self.assertEqual(on_disk.get((100, 200, 7))[2], [36456])
+        self.assertIsNone(on_disk.get((101, 200, 7)))
+        st = self.call("/api/editor/restore", {"backup": saved["backups"][0]["id"]})
+        self.assertEqual(st["spawns"], [])
+        self.assertEqual(self.ed.doc.get((100, 200, 7))[2], [36300])
+        self.call("/api/editor/restore", {"backup": "../../x"}, code=400)
+        zf = zipfile.ZipFile(io.BytesIO(self.call("/api/editor/download")))
+        self.assertEqual(len(zf.namelist()), 3)
+        again = self.call("/api/editor/upload?mode=open&filename=volta.zip", self.call("/api/editor/download"))
+        self.assertEqual(again["towns"][0]["name"], "Cinderhold")
+
+    def test_whole_map_jobs_can_be_taken_back(self) -> None:
+        r = self.job("replace", **{"from": [36300], "to": 36456})
+        self.assertEqual(r["replaced"], 400)
+        self.assertEqual(self.ed.doc.get((110, 210, 7))[2], [36456])
+        self.call("/api/editor/undo", {"op": r["op"]})
+        self.assertEqual(self.ed.doc.get((110, 210, 7))[2], [36300])
+        self.call("/api/editor/undo", {"op": r["op"]})
+        self.assertEqual(self.ed.doc.get((110, 210, 7))[2], [36456])
+
+    def test_search_kinds(self) -> None:
+        for what, text, n in (("aid", "1001", 1), ("aid", "1002-1010", 0), ("uid", "", 1), ("text", "olá", 1), ("teleport", "", 1), ("item", "2148", 1), ("item", "36300", 400)):
+            self.assertEqual(self.job("search", what=what, text=text)["total"], n, (what, text))
+        self.assertTrue(self.job("search", what="item", text="2160", containers=True)["hits"][0]["in"])
+
+    def test_diagnose_import_and_group(self) -> None:
+        d = self.job("diagnose", reach=False)
+        self.assertEqual(d["tiles"], 401)
+        self.assertEqual(d["special"]["teleport"], 1)
+        got = self.call("/api/editor/upload?mode=import&filename=b.otbm", sample().to_bytes())
+        self.assertEqual(got["tiles"], 401)
+        r = self.job("import", at=[1000, 1000, 7], mode="empty", box=got["box"])
+        self.assertEqual(r["tiles"], 401)
+        self.assertEqual(self.ed.doc.get((1006, 1005, 7))[2][1]["to"], [1010, 1010, 7])
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [], "spawns": [
+            {"x": 103 + i, "y": 203, "z": 7, "r": 1, "m": [["Rat", 0, 0, 60, 0, 2]]} for i in range(3)]})
+        g = self.job("clean", what="group")
+        self.assertEqual(sum(len(s["m"]) for s in g["spawns"]), 3)
+        self.assertLess(len(g["spawns"]), 3)
+
+    def test_library_and_notes(self) -> None:
+        lib = {"grounds": {"meu chão": {"items": [[36300, 1]], "z": 10, "borders": []}}, "favourites": [["ground", "meu chão"]]}
+        self.call("/api/editor/library", {"library": lib})
+        self.assertEqual(self.call("/api/editor/catalog")["library"]["grounds"], lib["grounds"])
+        self.call("/api/editor/notes", {"notes": [{"id": "1", "title": "x", "area": [1, 2, 3, 4, 7]}]})
+        self.assertEqual(self.call("/api/editor/state")["notes"][0]["title"], "x")
+
+    def test_another_site_cannot_write(self) -> None:
+        self.call("/api/editor/save", {}, {"Origin": "https://example.com"}, 403)
+        self.call("/api/editor/save", {}, {"Origin": self.url})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
