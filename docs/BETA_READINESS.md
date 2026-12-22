@@ -29,7 +29,7 @@ Uma linha B aberta: não vai, ou só a equipe joga naquele fim de semana.
 | # | O quê | Quem | Como conferir | Se não passar |
 |---|---|---|---|---|
 | F1 | **Mapa da campanha estável.** Instalado no servidor de teste e andado por bots no mundo inteiro. | Dev | `campaign_audit.py --check` sem erro. Bots de jornada e de exploração visitam cada zona e cada cidade no mapa dos bots, sem passo recusado, ponto preso ou teleporte que não leva. A quest principal até o fim do ato 1 por um bot. **Aberto em 22/12.** A 3ª Campaign matrix ([51026080717](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51026080717)) foi **reprovada**: 12 de 105 bots concluíram, todos no Prólogo (12/15). Os Atos I a VI ficaram em 0/15 cada, com 0 erros Lua. A 4ª ([51116573334](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51116573334), pós-#842) está pendente. | O dev **avisa o dono antes** de voltar ao mapa antigo. O dono decide. |
-| F2 | **Cada lote de magias novas.** Figuras e bot (docs/BETA.md seção 3.2). | Dev | Figuras olhadas quadro a quadro, barras de qualidade, MP4, par no windows-assets com o OK do dono. Teste `new_spells` PASS ao vivo para cada magia do lote. CI e modelos `--check` e `--today`. **Aberto em 22/12.** Bot ([51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)): 15 PASS, 1 FAIL e 5 SKIP em 21 bots, 185/189 magias com prova limpa em ao menos um bot, 0 erros Lua. Novo run ([51113523442](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51113523442), pós-#841) pendente. Figuras: o dono aprovou só Inquisitor e Beastmaster (2/21 classes, 18/189 magias); os GIFs das outras 19 aguardam. `sprite_quality.py` e `style_check.py` ainda reprovam parte das figuras. O par 122 não foi montado nem publicado. | O lote fica fora do beta. Entra num patch depois. |
+| F2 | **Cada lote de magias novas.** Figuras e bot (docs/BETA.md seção 3.2). | Dev | Figuras: `craft_check.py` na arte que o jogo envia, lendo todos os quadros, mais a aprovação visual do dono. `sprite_quality.py` e `style_check.py` não valem para elas. Teste `new_spells` PASS ao vivo para cada magia do lote. CI e modelos `--check` e `--today`. **Aberto em 22/12.** Figuras: o dono aprovou 21/21 classes e 189/189 magias, no Par 121 com HD desligado. O dono já aprovou as figuras novas de 265 e 382 pelas imagens (mísseis 338 e 299, PR #855), como exceções ao `craft_check.py`. Falta gravar as duas de novo depois do merge do #855 e o dono confirmar no jogo. Falta também a leitura completa no `craft_check.py`. As 41 figuras a revisar e a limitação com HD ligado estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md). Bot: vale o run [51113523442](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51113523442), pós-#841, com **11 PASS e 10 FAIL** em 21 bots. Nove curas ficaram sem prova, porque o bot não estava ferido. O run anterior ([51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)) contava cura com a vida cheia: os 183 e 185 de 189 caem para 175 e 176. O run [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171) (`b0d205995`) ainda estava em andamento em 22/12 às 17h27 de Brasília e não conta aqui. | O lote fica fora do beta. Entra num patch depois. |
 | F3 | **Altar das Brasas, Temporada 1.** | Dev | `tests/altar_test.lua` passa. A equipe acende um altar num cliente e recebe a oferta. [Bot aprovado em servidor isolado](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49346010498) com temporada e morte simuladas. Falta a sessão da equipe no cliente. | `altar_config.lua` fica `enabled = false`. Espera a primeira temporada depois do beta. |
 | F4 | **PvP só opcional** (O986). O beta abre com `worldType = "pvp"`, `protectionLevel = 50` e a adesão ligada (`pvp_optin_config.lua` `enabled = true`). Decisão do Lucas em 2026-12-15. | Dev | O patch `0102-pvp-optin` está na main. O motor do beta precisa ser compilado com ele. Em 15/12, o [ensaio local](../server/README.md#pvp-by-choice-o986) zerou as 15 falhas em `pvp` e as oito em `no-pvp`. As partidas 1v1, 2v2 e 3v3 passaram nos dois modos com personagens sintéticos. O cliente local automatizado confirmou o botão, a espera e a persistência após reconectar. Falta a sessão humana no pacote do beta. | Contingência: `worldType = "no-pvp"`, com o mesmo motor e a arena. Siga o procedimento abaixo. Nunca abrir com PvP irrestrito. |
 | F5 | **Rift Atlas no mapa do beta.** | Dev | Um bot de nível 100 sela uma fenda de tier 1 no mundo instalado e ganha um ponto. A janela abre pelo cartão Adventure e pelo HUD. | Achar e corrigir antes do commit do beta: é o único atlas. |
@@ -72,7 +72,7 @@ Esse comportamento está implementado em `guildwar_core.lua` e `guildwar.lua` (c
 
 Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acesso aos jogadores.
 
-1. Confira que não há contas `loadbot` e instale a sonda e o script de caça apenas para o ensaio.
+1. Confira que não há contas `loadbot` (sobras: `python3 -I server/tools/loadtest.py cleanup`) e instale a sonda e o script de caça apenas para o ensaio.
    Registre as versões de `loadtest_probe.lua` e `loadtest_hunt.lua` e mantenha `pace` ativo.
    Use `server/tools/loadtest_hunt.lua` do commit do beta, sem edição. Copie para `data/scripts/zz_loadtest_hunt.lua`.
    **Pré-requisito:** essa versão precisa ter três itens que o `loadtest.py` exige com `--classes`.
@@ -82,8 +82,14 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
    A versão com os três também traz `server/tests/loadtest_hunt_test.lua` e escreve `armed`, `faced` e `mana_used` na linha do minuto.
    O resto continua igual: alvo a até 5 sqm, cura abaixo da metade da vida, morte recusada e conferência a cada 2 s.
    Não recrie a cópia histórica com vida x3. Ela serve só para explicar a diferença com a referência abaixo.
-   **Conferência antes do ensaio:** rode `setup` e `run` com `--count 30` e as opções dos passos 2 e 3, com `--duration 180`.
-   Em cada linha `[loadtest-hunt]` do log, `armed` deve ser igual a `bots`, e `faced` e `mana_used` devem passar de zero.
+   **Conferência antes do ensaio:** rode `setup` e `run` com `--count 30` e as opções dos passos 2 e 3, com `--duration 180 --ramp 1.5`.
+   A rampa conta: os bots já lançam magias enquanto os outros entram. Com 30 bots, `--ramp 1.5` dá a mesma parcela do ensaio de 300.
+   A mesma conferência roda na CI, no mapa da campanha: Actions > Load rehearsal live > Run workflow (`loadtest-live.yml`).
+   Ela prova os lugares, as armas e as magias. Não mede o host e não substitui o passo no beta.
+   Comece o `run` logo depois de uma linha `[loadtest-hunt]` do log. Ela sai a cada minuto, e assim os 30 já entraram na próxima.
+   Em cada linha com bots, `armed` deve ser igual a `bots`, e `faced` e `mana_used` devem passar de zero.
+   A linha `[loadtest-hunt-bots]` antes dela traz `faced/mana_used` de cada bot. Cada nível precisa de ao menos um bot ativo.
+   Os 30 bots cobrem as 13 classes e os quatro níveis do passo 2, com pelo menos seis bots caçando em cada nível.
    No relatório, divida `casts` e `support_casts` pelo número de bots e pela duração do `run` em minutos.
    A referência dá 15,8 ataques e 3,8 suportes por bot por minuto, ou 79 e 19 por segundo com 300 bots.
    O relatório conta as magias enviadas. O `mana_used` mostra que o servidor aceitou e cobrou as magias.
@@ -91,7 +97,9 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
    Se o ensaio de 300 ficar abaixo disso, ele não substitui a referência e o B5 continua aberto.
 2. Em `setup` e `run`, use `--count 300 --server-data SERVER_DIR --levels 100,300,600,1000`
    e `--classes "Elementalist:5,Berserker:4,Mystic:3,Beastmaster:3,Inquisitor:2,Bone Lord:2,Lich:1,Illusionist:1,Warrior:1,Deadeye:1,Thief:1,Monk:1,Samurai:1"`.
-   `SERVER_DIR` contém a pasta `data`. Com classes, o script lê dali as posições e ignora `--spread`.
+   `SERVER_DIR` contém `config.lua` e a pasta `data`. Com classes, o script lê dali as posições e ignora `--spread`.
+   No mapa da campanha, os lugares saem dos spawns do próprio mapa, com monstros entre a metade e o nível do bot.
+   O `setup` escreve `campaign map ...: hunting places by level`. Se um nível não tem lugar, `setup` e `run` param e dizem qual.
 3. Em `setup`, acrescente `--power 1.6 --town-share 0.1`. Em `run`, use `--hunt --pull 8,6 --duration 600`
    e informe `--server-pid PID --server-log ARQUIVO` para medir a CPU da thread do jogo e ler a sonda.
    Use a chave de B8 pela variável protegida `CHAOS_CLIENT_KEY` e a versão da release em `--client-build N`.
@@ -100,7 +108,7 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
    Calcule a mediana, o p90 e o pior valor dos `lag_p95_ms` das janelas restantes no log da sonda.
    O resumo automático usa outro recorte e omite o p90 dessas janelas.
    Registre a máquina que executou os bots, o mapa, os patches, `slowTaskLogMs` e os indicadores abaixo.
-5. Ao terminar, execute `cleanup`, confirme que restam zero contas `loadbot` e retire os scripts de teste antes da abertura.
+5. Ao terminar, execute `cleanup`, confirme na saída `loadbot accounts left: 0` e retire os scripts de teste antes da abertura.
 
 O [relatório de `01330d01`](https://github.com/lucas1089/cinders-of-chaos/blob/01330d0165aa48eacaa98e64079af6700dd93633/server/README.md#L4542-L4579)
 mediu 300 bots, 73% com classes de área, com `pace` ativo e o filtro de saque corrigido. O servidor e os bots dividiram 4 vCPUs de 2,1 GHz.

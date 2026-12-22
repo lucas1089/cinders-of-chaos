@@ -82,9 +82,13 @@ Confira também `protectionLevel = 50`, inclusive na contingência `no-pvp`.
 São 7 lotes de linha, um por classe base com as suas avançadas. Depois vêm o lote 8, integração, e o lote 9, teste ao vivo.
 Um lote entra no beta só com os dois testes passando até 08/01:
 
-1. **Figuras.** O efeito de cada magia do lote foi olhado quadro a quadro, nas quatro direções, num chão do par.
-   `sprite_quality.py`, `craft_check.py` e `style_check.py` passam. O MP4 da prévia foi gravado.
-   O par novo foi para o windows-assets com o OK do dono.
+1. **Figuras.** Valem duas coisas para os efeitos e os mísseis das magias novas:
+   `craft_check.py` na arte que o jogo envia, lendo todos os quadros da animação, e a aprovação visual do dono.
+   `sprite_quality.py` e `style_check.py` não valem para essas figuras: um foi medido num chefe de 4x4 tiles e o outro em ícones de equipamento.
+   A aprovação do dono vale para o Par 121 com HD desligado.
+   O comando `craft_check.py dat` ainda não lê todos os quadros e pula figuras de primeiro quadro quase vazio.
+   A lacuna, as 41 figuras a revisar e a aprovação estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md).
+   Um par novo só vai para o windows-assets com o OK do dono.
 2. **Bot.** O teste `new_spells` de `tester_checks.py` dá PASS ao vivo para cada magia do lote:
    a magia é aceita, a recarga chega com o id de 16 bits, o golpe, a cura, a barra de buffs, o ícone de debuff, a aura.
 
@@ -146,6 +150,11 @@ Portão do Rift Atlas no beta: as fendas precisam abrir no mapa da campanha. As 
 Em 14/12, um Mystic de nível 100 abriu uma fenda de tier 1 no mundo instalado. O [teste do Atlas](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49330338359)
 confirmou que o saldo disponível passou de zero a três pontos. A configuração concede um por conclusão inédita, um por terminar sem mortes e outro pelo tempo.
 O teste usou o comando de teste para selar a fenda. Falta repetir a conclusão em combate normal e verificar a abertura pelo menu Adventure e pelo HUD.
+
+A [checagem de combate](../server/README.md#f5-a-tier-one-rift-won-in-combat) usa `live-testers.yml` com
+`mode=checks`, `world=campaign` e `only=rift_combat`. A prova exige PASS nessa linha do relatório,
+com golpes e magias nos grupos e no guardião, vitória na mesma fenda e crédito no Atlas.
+A CI automática cobre a simulação. A execução na campanha continua pendente.
 
 Para o endgame: o Rift Atlas abre no 100, dentro da faixa de 300 a 500. Não precisa mudar.
 O que fica tarde são os mapas de pedra-guia, do nível 1100 em diante. Nenhum jogador chega lá no beta.

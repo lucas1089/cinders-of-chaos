@@ -13533,6 +13533,39 @@ Proven by tests: the helper command, the bot's walk and its fallbacks (`testers_
 goes (it has a node limit: a far place is walked in several asks, and a place across the world falls back to the teleport, counted), and
 whether the map marks are on tiles a person can stand next to.
 
+##### F5. A tier-one rift won in combat
+
+Run `live-testers.yml` on the revision under test. Set `mode=checks`, `world=campaign`, `only=rift_combat`,
+`bots=1`, `levels=100`, `minutes=30`, `switch_on=false`, `wide_spell_ids=true`. Leave `boss` and `switches` empty.
+The workflow installs the campaign from this revision with the server and map assets from `windows-assets`.
+Read the **rift_combat** row in the live-testers artifact. A green job alone says nothing about the fight.
+This check runs only when selected alone. The guided checklist and `closed_rift_atlas` retain their TEST ONLY seal.
+
+* Helper v84 skips the class kit for this run. The Mystic kit wand (27665) requires level 250.
+  The fresh level-100 Mystic gets 20,000 TEST ONLY bank gold. During setup `gear_up` buys a usable weapon
+  and basic armor from Mordecai Ashwager (Gambler), with the installed class and level rules. The check
+  requires a worn weapon and at least one basic armor piece. Only a weapon with known positive power for
+  the class qualifies at purchase and again before entry. A melee-only stock sends a Mystic through the
+  existing paid rerolls within the same limits. If there is still no usable wand, the check fails before
+  requesting a key. The report lists equipment IDs, rotation and starting stock.
+  An older helper lacks the combat proof and cannot produce PASS. Other modes keep their kit and replies.
+* Prices depend on stock. Read the actual gold for each confirmed piece, weapon and reroll in `gear_up`,
+  alongside passive points, setup travel and any additional TEST ONLY grant. There is no fixed total.
+  The bot keeps 5,000 in reserve and caps purchases at 4,000,000 per armor piece and 6,000,000 per weapon.
+  Extra bank grants stop at 8,000,000 per setup. The helper also limits grants to 3,000,000 per request
+  and 16,000,000 per tester until reload. These are ceilings, not observed expenses.
+* The class spell list
+  and Auto rotation come from `testers.py` class setup and the installed spells. The guard casts attacks and heals.
+  Supplies give 100 health potions (7618) and 100 mana potions (7620). Veyra can replace missing stock before entry.
+  No Everfull flasks or helper refills. The tester receives one unmodified tier-one key and uses the item packet.
+* Inside, the bot takes the engine path one step at a time, uses ladders and fights the nearest targets.
+  The 30-second blocked-path check counts walking time only. The server owns the clock and revives. A death continues the same run without another key, gear or town trip.
+  The tier-one layout allows 1,000 seconds and normally three lives including the last one. The third death ends it.
+* PASS requires observed movement, the pack quota, direct weapon and spell damage on both packs and guardian,
+  the same solo run ending in success before its deadline and a fresh Atlas gaining at least one earned and free point.
+  The damage numbers are positive health-change event inputs on targeted monsters, not net HP loss or DPS.
+  Check deaths, time, stuck coordinates, kills, guardian health and damage if it fails. No balance changes follow automatically.
+
 ##### 5. The rift by walking (O592, `!tester rift`, `rift_walk`)
 
 A rift is opened with a key in a protection zone (`rift_config.lua` `needProtectionZone`); there is no rift portal to walk to, so "the entrance" is the
@@ -15012,6 +15045,42 @@ counted as 1.5-2 bots. The knee here is 450-500 bots (dispatcher 83-96%); on the
 docs/BETA_READINESS.md B6: does the full map hold 300 players with pack combat (pace) on when they play area classes?
 The melee-only test of "Pack combat (pace)" could not answer it.
 
+**Campaign map (B5).** The setup below is the base map. On a server that runs the campaign world, `setup --classes` took the
+base map's coordinates (`chaos_poi.lua`, the first spawn file), so no bot stood in a campaign hunt. Now `loadtest.py` asks
+`tester_worldwalk.load_world`, as the live tests do (`data/world/chaos_world.json` and `config.lua` `mapName`).
+- **Places.** The spawn centres of the world's own spawn file. All monsters there have a level (`bounty_pool.lua`) from half
+  the bot's to the bot's. No boss or much stronger monster stands within 8 sqm. The town share goes to the city temples.
+- **Open copy only.** Copy 0 of each zone is always open. The other copies spawn nothing until the game opens them.
+- **After the campaign.** `campaign.lua` sends a character out of a post-campaign zone until its campaign is finished. Level
+  600 and 1000 hunt there, so `setup` marks the bots' campaign as finished (storage 7101034; `cleanup` deletes it with them).
+- **No place.** `setup` and `run` stop and name the level. They check every level of `--levels`, whatever the count.
+- On the world of winpkg-172: 460 places for level 100, 1,338 for 300, 2,060 for 600 and 530 for 1000.
+- The base map is as before, held by `tools/loadtest_test.py`.
+
+### Load rehearsal check in CI (B5)
+
+Manual workflow `.github/workflows/loadtest-live.yml` (Actions > Load rehearsal live > Run workflow, about 35 minutes): the
+30-bot check of docs/BETA_READINESS.md B5, step 1, on the campaign map. Input: `release_tag` (`winpkg-N`; empty: the newest).
+- **Server.** `tools/ci/unity_live_check.sh --serve-only` with `UL_WORLD=campaign` and `UL_LOADTEST=1`, which copies the TEST
+  ONLY `loadtest_hunt.lua` and `loadtest_probe.lua` into the run's server. Unset, nothing changes.
+- **Run.** `tools/ci/loadtest_live.py run`: `loadtest.py setup`, `run` (180 s) and `cleanup`, which runs even after a failure.
+  The run starts right after a minute line of the hunt script, so every bot is in game at the next one.
+- **Levels.** The bots take the levels in turn, so the 30 hunt at 100, 300, 600 and 1000, at least six at each.
+- **Red** when the bots are not on the campaign map, one did not enter, a minute line with bots has `armed` other than `bots` or
+  `faced` or `mana_used` at 0, a level has no active bot (turned to a target and spent mana during the run; the report counts
+  them by level from the `[loadtest-hunt-bots]` lines), the casts per bot per minute are under 14.22 attack or 3.42 support (90% of 15.8 and 3.8), or a
+  loadbot account is left.
+- **Old bots.** `setup` stops before it writes when a character of another account has a bot's name, or a bot of an earlier
+  setup has another level or vocation than the plan (a hunt can level it up). Then run `loadtest.py cleanup` first.
+- **Ramp.** The casts are divided by `--duration`, but the bots also cast while the others log in. `--ramp 1.5` gives 30 bots
+  the share of the reference run (12%). With 0.5 a healthy run would be about 1% over the limit (computed from the rotations).
+- **No delay limit.** The lag and the CPU are in the report and decide nothing: a CI runner does not measure the beta host.
+- Report: job summary and artifact `loadtest-live`, the verdict and its causes first (pt-BR). Tests: `tools/ci/loadtest_live_test.py`.
+
+**Still open:** the first run of this workflow. The placement is tested on the files of winpkg-172, not yet in a running game.
+
+### The runs of 2026-10-14
+
 **Setup.** The same as "Load test on the full map". The base server from `windows-assets` with every `install_all.py`
 step (contentareas and spawns included), engine 0001-0039, `prod_config.py` (client guard enforce, the development key
 allowed, a test server only), `slowTaskLogMs = 50`, and a private MariaDB. The machine has 4 vCPU at 2.1 GHz and also
@@ -15020,7 +15089,8 @@ runs the bots. The map holds about 98,500 monsters alive.
 The bots (`loadtest.py setup/run --classes ... --levels 100,300,600,1000 --power 1.6 --pull 8,6 --hunt --dev-key`):
 - Class weights: Elementalist 5, Berserker 4, Mystic 3, Beastmaster 3, Inquisitor 2, Bone Lord 2, and 1 each of Lich,
   Illusionist, Warrior, Deadeye, Thief, Monk and Samurai. That is 73% area classes.
-- Each class gets every level band in turn.
+- Each class gets every level band in turn (until 2026-12-22 the level changed once a round of 26 bots: 78 bots each at
+  100, 300 and 600 and 66 at 1000 of 300; since then from bot to bot, 75 or so each).
 - 10% stand in the towns. The others hunt their band, in map hunts (`chaos_poi.lua`) and in the planned hunts behind
   the hunt teleports (`chaos_hunt_places.lua`).
 - They cast their real rotation by the say packet: 79 attack and 19 support casts a second at 300 bots. They lure 8
@@ -48750,6 +48820,17 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
   square, a box, a big UI disc, an object or a pin, showed another element, or were too faint. The rule no longer
   offers the sc3 floors, vents, mines and markers, the m4 sigils and traps or the mv pings. Hand picks are claimed
   first and the plain alts last, so neither takes a pick of another name.
+- **Two projectiles swapped (owner 2026-12-22).** Anvil Toss (265) read as a steel star (333): it sends the tumbling
+  boulder `sc3_stone_lob` (338), the nearest heavy object, as the pair holds no whole anvil. Skeletal Volley (382) read
+  as a ringed ball (308): it sends the skulls and bones `sc3_grave_swarm` (299). That art is 3 x 3 and stands one tile up
+  and left of its line, so its row carries `dx`, `dy` (`SHIFTED` in the tool) and the door moves both ends. The other
+  3 x 3 projectiles of the table still go out without theirs. `craft_check.py` fails both figures (6 and 4 rows off, 3
+  allowed): the owner saw them and accepted both as visual exceptions (2026-12-22). Test: `tools/map_new_spell_pack_fx_test.py`.
+- **The offset only for who draws the art.** The engine swaps a wide id for its one-byte fallback per connection, after the
+  positions are fixed (src-patch 0094). So `C.shoot` sends a moved missile in two packets: the blank missile 419 on the plain
+  line, whose fallback is the row's `fb`, then the art on the moved line with no fallback. A 16-bit client draws only the
+  art, a one-byte client only the fallback, on its own line. Keep 419 blank (the padding of the Templar block). An end past
+  65534 leaves both ends as they are. Test: the two observers of `tests/new_spell_fx_test.lua`.
 - **Door.** `chaos_new_spell_fx.lua` reads the pack ids first (`C.PACK`), the code art after. A wave or line spell
   with a heading set sends one effect from the caster facing its way (`_attackkit.lua`). The gate stays pair 121.
   A pack missile above 255 falls back to its one-byte `fb` on an old client (O737).

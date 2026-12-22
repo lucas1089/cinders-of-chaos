@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 83
+HELPER_VERSION = 84
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -251,7 +251,7 @@ local function info(player)
 	end
 	local ever = ChaosPotionsConfig and ChaosPotionsConfig.everfull or {}
 	for line, stock in pairs(H.STOCK_POTIONS) do
-		local id = H.pickPotion(line, ever, count, player:getLevel(), stock)
+		local id = H.pickPotion(line, H.riftCombatOnly() and {} or ever, count, player:getLevel(), stock)
 		local it = id and ItemType(id)
 		data.potions[line] = it and it:getClientId() or 0
 	end
@@ -911,11 +911,18 @@ local function giveFlasks(player, levelled)
 	return flasks, flaskWhy
 end
 
+function H.riftCombatOnly()
+	return os.getenv and os.getenv("LT_MODE") == "checks" and os.getenv("LT_ONLY") == "rift_combat"
+end
+
 -- potions topped up to their number when under half of it (a tester dies about thirty times an hour and loses some).
 -- O1010: also the Everfull flasks of the model's tier the level may drink (live world walk ltww6: the shield bots held stock mana
 -- potions only, about 850 mana each against about 800 damage a second, and ran out in 9 to 135 minutes); -> the stacks really added
 -- (a full backpack refuses them: ltww6 counted 166 "topped" restocks that put nothing in) and the stacks refused
 local function topUp(player)
+	if H.riftCombatOnly() then
+		return 0, 0
+	end
 	pcall(giveFlasks, player, true)
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
 	if not bag then
@@ -1812,6 +1819,8 @@ function commands.rift(player, arg)
 	if want.what == "seal" then
 		local ok, why = false, "no such helper"
 		if RF.testerSeal then
+			local run = RF.runOf and RF.runOf[player:getId()]
+			if run and H.riftCombatOnly() then run.testerSealUsed = true end
 			ok, why = RF.testerSeal(player)
 		end
 		tell(player, "rift", H.riftAnswer(RF.probe(player), ok and {sealing = true} or {err = tostring(why)}))
@@ -1833,7 +1842,10 @@ function commands.rift(player, arg)
 		return
 	end
 	local itk = ItemType(cfg.key.itemId)
-	tell(player, "rift", H.riftAnswer(probe, {tier = tierOf(), keyClientId = itk and itk:getClientId() or 0})) -- O671: the key the bag holds is used by its client id
+	local run = RF.runOf and RF.runOf[player:getId()]
+	local combat = run and H.riftCombatOnly() and os.getenv("LT_WORLD") == "campaign" and {
+		limit = run.limit, livesMax = run.livesMax, deaths = run.deaths, hits = run.testerHits, seal = run.testerSealUsed} or nil
+	tell(player, "rift", H.riftAnswer(probe, {tier = tierOf(), keyClientId = itk and itk:getClientId() or 0, combat = combat})) -- O671: the key the bag holds is used by its client id
 end
 
 -- ---------------------------------------------------------------- O651 the pocket bosses
@@ -5419,7 +5431,8 @@ local function supplies(player)
 	if not bag then
 		bag = player:addItem(BACKPACK, 1, false, 1, CONST_SLOT_BACKPACK)
 	end
-	local K = ChaosTestKit
+	-- F5 buys a level-appropriate weapon at the Gambler. The Mystic kit wand requires level 250.
+	local K = not H.riftCombatOnly() and ChaosTestKit
 	local kit = K and K.kits and K.kindFor and K.kits[K.kindFor(player:getVocation():getId())]
 	for _, slot in ipairs({CONST_SLOT_LEFT, CONST_SLOT_RIGHT}) do
 		local id = kit and kit.slots and kit.slots[slot]
@@ -5482,7 +5495,8 @@ function login.onLogin(player)
 	local route = os.getenv and os.getenv("LT_MODE") == "worldwalk" and os.getenv("LT_ONLY")
 	pcall(supplies, player)
 	local id = player:getId()
-	if route ~= "foot" and route ~= "story" then
+	-- A revived F5 tester stays in the same run with the remaining stock.
+	if not H.riftCombatOnly() and route ~= "foot" and route ~= "story" then
 		pcall(topUp, player)
 		addEvent(function() pcall(loginGuard, id) end, 300)
 	end
@@ -5555,6 +5569,20 @@ local function hitKindOf(creature, attacker, origin)
 		dot = cond ~= nil and origin == cond})
 end
 
+-- Only direct weapon and spell hits on this solo run's own monsters. The run survives a relog.
+function H.riftHit(run, id, origin, damage)
+	if not run or run.state ~= "running" or run.size ~= 1 or not origin or damage <= 0 then return end
+	local phase = run.bossIds and run.bossIds[id] and "boss" or run.aliveIds and run.aliveIds[id] and "pack"
+	-- O359: the Mystic's wand uses origin 5 even when the engine exports no Lua constant.
+	local weapon = origin == ORIGIN_MELEE or origin == ORIGIN_RANGED or origin == (ORIGIN_WAND or 5)
+	local kind = origin == ORIGIN_SPELL and "Spell" or weapon and "Weapon"
+	if phase and kind then
+		local key = phase .. kind
+		run.testerHits = run.testerHits or {}
+		run.testerHits[key] = (run.testerHits[key] or 0) + damage
+	end
+end
+
 -- on monsters a tester hits: damage dealt by a tester (or its summon)
 local dealt = CreatureEvent("TesterHelperDealt")
 function dealt.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
@@ -5566,6 +5594,9 @@ function dealt.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 		if eligible(p) then
 			local dmg = H.damageOf(primaryDamage, primaryType, secondaryDamage, secondaryType)
 			if dmg > 0 and p:isPlayer() then -- O695: the tally the party fight's report reads
+				if p == attacker and ChaosRift and ChaosRift.runOf and ChaosRift.runOf[p:getId()] and H.riftCombatOnly() then
+					H.riftHit(ChaosRift.runOf[p:getId()], creature:getId(), origin, dmg)
+				end
 				local PNb = ChaosPinnacle
 				local okB, isBoss = pcall(function() return PNb and PNb.isBoss and PNb.isBoss(creature) end)
 				T.dealt = T.dealt or {}

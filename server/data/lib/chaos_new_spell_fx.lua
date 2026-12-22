@@ -8,7 +8,9 @@
 -- id a client cannot draw.
 --   C.at(pos, name[, who])          a named effect at its send offset (who: only that player sees it)
 --   C.shoot(from, to, name)         a named missile; an id above 255 goes through ChaosWideMissiles.id (O737): a client without
---                                   16-bit missiles sees the row's one-byte fallback `fb`
+--                                   16-bit missiles sees the row's one-byte fallback `fb`; a row with dx, dy flies that many
+--                                   tiles over (a 3 x 3 projectile whose art stands up and left of its line),
+--                                   only for the clients that draw it: the fallback keeps the plain line (C.moved)
 --   C.fallbacks()                   {[missile id] = fb} of every row: C.register merges them into ChaosWideMissiles.FALLBACK and
 --                                   the engine (Game.setMissileFallback) once at startup
 --
@@ -240,6 +242,22 @@ function C.plan(name)
 	return {once = U.once == true, centre = U.centre == true}
 end
 
+C.BLANK = 419 -- the last missile of pair 121, a blank one (padding of the Templar block): it draws nothing
+C.MAX_XY = 65534 -- the client reads 65535 as "no map position"
+
+-- the two ends moved by dx, dy; nil when an end would leave the map (both stay then, so the line keeps its heading)
+function C.moved(from, to, dx, dy)
+	if (dx == 0 and dy == 0) or not Position then
+		return nil
+	end
+	local fx, fy, fz = xyz(from)
+	local tx, ty, tz = xyz(to)
+	if not fx or not tx or math.max(fx + dx, tx + dx, fy + dy, ty + dy) > C.MAX_XY or math.min(fx + dx, tx + dx, fy + dy, ty + dy) < 0 then
+		return nil
+	end
+	return Position(fx + dx, fy + dy, fz), Position(tx + dx, ty + dy, tz)
+end
+
 function C.shoot(from, to, name)
 	if C.ON and C.converted() then
 		return false
@@ -258,7 +276,31 @@ function C.shoot(from, to, name)
 	if not id then
 		return false
 	end
-	from:sendDistanceEffect(to, id)
+	local from2, to2
+	if id == m.id then
+		from2, to2 = C.moved(from, to, m.dx or 0, m.dy or 0)
+	end
+	if not from2 then
+		from:sendDistanceEffect(to, id)
+		return true
+	end
+	-- The offset is the art's, so only a client that draws m.id may get it. The engine picks the id per connection (src-patch
+	-- 0094) after the positions are fixed, and Lua cannot ask which client is which. So two sends, and the fallbacks the engine
+	-- holds during each decide who sees what: the blank missile on the plain line (a one-byte client gets `fb`, a 16-bit one
+	-- draws nothing), then m.id on the moved line without a fallback (a one-byte client gets nothing). A send is written to
+	-- every connection before it returns, so the fallback of m.id is back for the next sender.
+	local set = id > 255 and Game and Game.setMissileFallback
+	if set then
+		local fb = W and W.FALLBACK and W.FALLBACK[id] or m.fb
+		set(C.BLANK, fb)
+		from:sendDistanceEffect(to, C.BLANK)
+		set(C.BLANK, 0)
+		set(id, 0)
+		local sent = pcall(from2.sendDistanceEffect, from2, to2, id)
+		set(id, fb)
+		return sent
+	end
+	from2:sendDistanceEffect(to2, id)
 	return true
 end
 

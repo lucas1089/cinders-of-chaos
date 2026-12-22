@@ -628,7 +628,7 @@ A conta por forma: alvo único 1 efeito, corrente 2, círculo 1, zona 2 (nasce e
 - **Partículas por tema**: brasa sobe; geada cai; peste e veneno pingam; morte e vazio sobem oscilando; luz sagrada cai de cima e sobe em fiapos; energia em arcos curtos; físico em pó e lascas.
 - **Regras da casa**: alfa só 0, 144 ou 255; contorno seletivo; paleta curta com sombra fria e luz quente; laço fecha; efeito de uma vez termina vazio; quadros iguais juntados; quatro direções ou nenhuma; nada cortado na borda; efeito de chão no pé do corpo pela regra de O917 e O585; 100 ms por fase, 83 ms nos mísseis.
 - **PixelLab** `vfx_workbench`, opcional, só para partes com figura: a mão da cova, o clone sombrio, o falcão, os lobos espectrais, o trono de ossos. Só com nossas palavras. Arte comprada ou de terceiros nunca vai a um serviço. Ver o saldo antes de gastar.
-- **Barra de qualidade** antes de entrar no par: `sprite_quality.py check --kind effect`, `craft_check.py check --kind effect`, `style_check.py`. O lote olha cada figura e grava um MP4 por linha numa cena de chão do par, nunca no git.
+- **Barra de qualidade**, mudada pelo dono em 2026-12-22: `craft_check.py` na arte que o jogo envia, lendo todos os quadros, mais a aprovação visual do dono. `sprite_quality.py` e `style_check.py` não valem para os efeitos e mísseis das magias novas. O motivo, a lacuna do comando `dat` e as figuras a revisar estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md). O lote olha cada figura e grava um MP4 por linha numa cena de chão do par, nunca no git.
 
 ### Par novo
 
