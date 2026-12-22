@@ -9805,12 +9805,15 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
             notes.append('%s precast bot=%s dir=%s target=%s pos=%s distance=%s accepted=%s target damage=%s id hits=%s' % (
                 sid, p, sample.get('dir'), sample.get('target'), q, distance, sample.get('accepted'),
                 sample.get('damage'), hits.get(sid, 0)))
+            notes.append('%s read bot=%s pos=%s' % (sid, sample.get('readBot'), sample.get('readPos')))
             if not hits.get(sid):
                 bad.append('%s (%s) hit nothing with its id' % (sid, slot))
             elif not sample.get('accepted') or not sample.get('target') or distance is None:
                 unread.append('%s: no accepted cast with a located target' % sid)
             elif sample.get('damage', 0) <= 0:
                 bad.append('%s: no damage to the precast target' % sid)
+            elif sid == 257 and (q[0] - p[0], q[1] - p[1]) != {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}.get(sample.get('dir')):
+                unread.append('257: target off axis at precast')
             else:
                 done['hit'] += 1
         elif slot in NEW_SPELL_ATTACKS:
@@ -9845,6 +9848,14 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
                 done['heal'] += 1
                 notes.append('%s healed %d health on the server (%s)' % (
                     sid, healed, '%d%% of maximum %d' % (healed * 100 // int(hmax), int(hmax)) if hmax else 'maximum unknown'))
+        if slot == 'aura':
+            notes.append('%s ally=%s class=%s distance=%s bot bar=%s ally bar=%s' % (
+                sid, r.get('partner'), r.get('partner_class'), r.get('distance'), r.get('own_keys'), r.get('ally_keys')))
+            for side, field in (('bar', 'own_keys'), ('ally', 'ally_keys')):
+                covered = [i for key, i in r.get('rivals', {}).items() if key in (r.get(field) or [])]
+                if covered and r.get(side) is False:
+                    unread.append('%s: %s covered by competing aura %s' % (sid, side, covered))
+                    # The absent row still fails below.
         for k, what in (('bar', 'no buff bar row'), ('icon', 'no debuff icon of its own on opcode 185'), ('ally', 'the party member holds no aura row')):
             if k not in r:
                 continue
@@ -9882,12 +9893,48 @@ def cooldown_matches(rows, cooldowns):
 NEW_SPELL_ALLY_BAND = (0.75, 1.34)   # F2: the partner's level as a share of the bot's: `spellup ally` takes the bot to the partner's hunt
 
 
-async def new_spell_ally(io, name, level=0):
-    """a party member beside the bot for the aura: (its name or None, why). The bot joins it with the helper's `spellup ally` (TEST ONLY)"""
+async def new_spell_partner(io, name, level, aura_ids, kinds):
+    """Reserve a clean source for all casts. Only ask for alternatives on a conflict."""
     lo, hi = NEW_SPELL_ALLY_BAND
-    other = await io.partner(int(level * lo), int(level * hi) if level else None) if hasattr(io, 'partner') else None
-    if not other:
+    low, high = int(level * lo), int(level * hi) if level else None
+    first = await io.partner(low, high) if hasattr(io, 'partner') else None
+    if not first:
         return None, 'no partner in game for the aura'
+    reason = 'partner aura timers not read'
+    pool = [first]
+    for attempt in range(2):
+        chosen = None
+        try:
+            for other in pool:
+                if high and hasattr(io, 'level_of') and io.level_of(other) > high:
+                    continue
+                state = await io.helper('spellup auras ' + other, 'spellup', ANSWER) or {}
+                kinds.update(state.get('kinds') or {})
+                if 'active' not in state or not all(str(i) in kinds for i in aura_ids):
+                    continue
+                wanted = {kinds[str(i)] for i in aura_ids}
+                conflict = [i for i in state['active'] if kinds.get(str(i)) in wanted]
+                if not conflict:
+                    chosen = other
+                    return other, ''
+                reason = '%s already has competing aura %s' % (other, conflict)
+        finally:
+            if hasattr(io, 'release_partner'):
+                for other in pool:
+                    if other != chosen:
+                        # release_partner discards both names. Keep the caster reserved with the chosen partner.
+                        io.release_partner(other if chosen else name, other)
+        if attempt or not hasattr(io, 'partners'):
+            break
+        pool = await io.partners(2, low)
+    return None, reason
+
+
+async def new_spell_ally(io, name, level, aura_ids, kinds):
+    """a party member beside the bot for the aura: (its name or None, why). The bot joins it with the helper's `spellup ally` (TEST ONLY)"""
+    other, reason = await new_spell_partner(io, name, level, aura_ids, kinds)
+    if not other:
+        return None, reason
     if not (hasattr(io, 'party_group') and await io.party_group([other])):
         if hasattr(io, 'release_partner'):
             io.release_partner(name, other)
@@ -10032,11 +10079,12 @@ async def say_debuff(io, words):
         task.cancel()
 
 
-async def new_spell_beside(io, ally):
+async def new_spell_beside(io, ally, row):
     """'' when the party member stands within NEW_SPELL_AURA_REACH of the bot on its floor (the bot steps beside it again first), else why not"""
     a = await io.helper('spellup ally %s' % ally, 'spellup', ANSWER)
     if not isinstance(a, dict):
         return ''
+    row['distance'] = a.get('dist')
     if a.get('err'):
         return 'party member: %s' % str(a['err'])[:60]
     if a.get('sameFloor') is False or int(a.get('dist') or 0) > NEW_SPELL_AURA_REACH:
@@ -10136,6 +10184,8 @@ async def probe_new_spells(io, name, cls, level):
         return Result(key, name, cls, SKIP, detail, fb)
 
     casts, hits, cds = {}, {}, {}
+    aura_ids = [s['id'] for s in picks if slots.get(s['id'], (None,))[0] == 'aura']
+    kinds = {}
     bonded, ally_held = False, False
     if proofs and hasattr(io, 'probing'):
         io.probing(True)
@@ -10168,13 +10218,18 @@ async def probe_new_spells(io, name, cls, level):
                         continue
                 if slot == 'aura':
                     if ally is None and ally_why is None:   # one party member for every aura (an advanced class holds two)
-                        ally, ally_why = await new_spell_ally(io, name, int(level or 0))
+                        ally, ally_why = await new_spell_ally(io, name, int(level or 0), aura_ids, kinds)
                         if ally and hasattr(io, 'hold_take'):   # F3: the party member held where it stands (no walk, no hunt) for the aura proofs
                             ally_held = io.hold_take(ally, name)
+                    row['partner'] = ally
+                    row['partner_class'] = io.class_of(ally) if ally and hasattr(io, 'class_of') else ''
+                    row['rivals'] = {'ns_' + key: i for i, (role, key) in slots.items()
+                                     if role == 'aura' and i != s['id'] and kinds.get(str(i))
+                                     and kinds[str(i)] == kinds.get(str(s['id']))}
                     if not ally:
                         row['ally'] = ally_why
                     else:   # live run 50925580758: 8 auras missed a party member who had walked off
-                        far = await new_spell_beside(io, ally)
+                        far = await new_spell_beside(io, ally, row)
                         if far:
                             row['ally'] = far
             words = s['words'] + (' "%s"' % name if s.get('params') else '')
@@ -10184,6 +10239,17 @@ async def probe_new_spells(io, name, cls, level):
                     await io.helper('spellup mana', 'spellup', ANSWER)
                     if slot != 'heal':   # up to 61 s at the hunt: health to the top again (live run 50880851331: deaths standing still)
                         await io.helper('spellup health', 'spellup', ANSWER)
+                if proofs and s['id'] == 257:
+                    # Recheck after the hop wait and every recovery, just before saying the words.
+                    for attempt in range(2):
+                        line = await io.helper('spellup line', 'spellup', ANSWER) or {}
+                        if line.get('aligned') is True:
+                            break
+                        if attempt or await new_spell_target(io, 257):
+                            refusal = 'setup: Rat off axis before 257'
+                            break
+                    if line.get('aligned') is not True:
+                        break
                 if proofs and slot == 'debuff':
                     heard, early = await say_debuff(io, words)
                 elif proofs and slot == 'heal':
@@ -10243,11 +10309,15 @@ async def probe_new_spells(io, name, cls, level):
             if refusal == 'companion':
                 bonded = False
             if proofs and refusal is None:
+                if s['id'] in (257, 364):
+                    # Freeze the first post-cast positions before a later lane clears the Rat.
+                    await io.helper('spellup log', 'spellup', ANSWER)
                 if slot == 'heal':
                     row['heal'] = (h0, h1, rise)
                 if slot in ('buff', 'aura'):
                     keys = buff_bar_keys(await io.request('buffs', 'sync', {}, ('full',), ANSWER))
                     row['bar'] = None if keys is None else ('ns_%s' % skey) in keys
+                    row['own_keys'] = sorted(keys) if keys is not None else None
                 if slot == 'debuff':
                     after = await debuff_snapshot(io)
                     row['icon'] = debuff_new_own(before, early) or (None if after is None else debuff_new_own(before, after))
@@ -10258,13 +10328,14 @@ async def probe_new_spells(io, name, cls, level):
                         for poll in range(NEW_SPELL_ALLY_POLLS):
                             if poll:
                                 if poll % 2 == 0:   # F3: the party member moved on (a flee): the bot steps beside it again
-                                    far = await new_spell_beside(io, ally)
+                                    far = await new_spell_beside(io, ally, row)
                                     if far:
                                         row['ally'] = far
                                         break
                                 await io.sleep(0.5)
                             keys = buff_bar_keys(await other.request('buffs', 'sync', {}, ('full',), ANSWER))
                             if keys is not None:
+                                row['ally_keys'] = sorted(keys)
                                 row['ally'] = ('ns_%s' % skey) in keys
                                 if row['ally']:
                                     break

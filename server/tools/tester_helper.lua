@@ -6655,6 +6655,7 @@ end
 -- `moved`: the bot was teleported; the engine's stair-hop delay pacifies it for about 2 s after a teleport, and an attack spell said
 -- in that time is refused as exhausted.
 function SU.lane(player, rat, spell)
+	local redirects = 0
 	local here = player:getPosition()
 	local looks = 0 -- Tile reads of this call: a rain spot search stops at RAIN_LOOKS
 	local function free(p, origin)
@@ -6662,7 +6663,7 @@ function SU.lane(player, rat, spell)
 		local t = Tile(p)
 		return t and t:getGround() and not houseTile(t) and not t:hasFlag(TILESTATE_PROTECTIONZONE)
 			and not t:hasFlag(TILESTATE_BLOCKSOLID) and not t:hasFlag(TILESTATE_TELEPORT)
-			and not t:hasFlag(TILESTATE_FLOORCHANGE) and (origin or not t:getTopCreature())
+			and not t:hasFlag(TILESTATE_MAGICFIELD) and not t:hasFlag(TILESTATE_FLOORCHANGE) and (origin or not t:getTopCreature())
 	end
 	-- F2: a rain spell's drops are distinct tiles of its disc (spell_shapes_core.lua S.rain); with a Rat on all but drops - 1 of them
 	-- one drop always lands on a Rat. `rain`: the Rats the disc must hold, nil for any other spell. Only RAIN_DRAWN: 320 sweeps every
@@ -6717,6 +6718,13 @@ function SU.lane(player, rat, spell)
 				if not rat then return {ready = true, moved = not origin} end
 				local m = Game.createMonster("Rat", q, false, false)
 				if not m then return {err = "Rat spawn failed"} end
+				local born = m:getPosition()
+				if born.x ~= q.x or born.y ~= q.y or born.z ~= q.z then
+					m:remove()
+					redirects = redirects + 1
+					if redirects >= 3 then return {err = "Rat redirected three times"} end
+					return -- next origin in the bounded search
+				end
 				local id = player:getId()
 				SU.mobs[id] = SU.mobs[id] or {}
 				table.insert(SU.mobs[id], m:getId())
@@ -6764,7 +6772,39 @@ function SU.lane(player, rat, spell)
 	return {err = "no open lane outside protection"}
 end
 
+function SU.inFront(player)
+	local m, p = player:getTarget(), player:getPosition()
+	local d = RINGS[player:getDirection() + 1]
+	local q = m and m:getPosition()
+	local rats = SU.mobs[player:getId()]
+	return q and rats and rats[1] == m:getId() and d and player:getDirection() < 4
+		and q.z == p.z and q.x == p.x + d[1] and q.y == p.y + d[2] or false
+end
+
+-- Use the same timer and narrowed kind as the live aura think.
+function SU.auras(other)
+	local N, X = ChaosNewSpells, ChaosClassAuras
+	if not other or not eligible(other) or not N or not X then return {err = "aura state unavailable"} end
+	local kinds, active = {}, {}
+	for _, spec in ipairs(N.ofKind("aura")) do
+		kinds[tostring(spec.id)] = X.auraKey(spec)
+		if other:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, N.subOf(spec.id)) then
+			active[#active + 1] = spec.id
+		end
+	end
+	return {kinds = kinds, active = active}
+end
+
 function commands.spellup(player, arg)
+	if arg == "line" then
+		tell(player, "spellup", {aligned = SU.inFront(player)})
+		return
+	end
+	local candidate = arg and arg:match("^auras (.+)$")
+	if candidate then
+		tell(player, "spellup", SU.auras(Player(candidate)))
+		return
+	end
 	local w, usage = H.parseSpellup(arg)
 	if not w then
 		tell(player, "spellup", {err = usage})
@@ -6865,6 +6905,13 @@ function commands.spellup(player, arg)
 			heals[#heals + 1] = {sid, e[1], math.floor(e[2])}
 		end
 		table.sort(heals, function(a, b) return a[1] < b[1] end)
+		for _, sample in pairs(SU.samples[pid] or {}) do
+			if sample.target and not sample.readBot then
+				local p, m = player:getPosition(), Creature(sample.target)
+				local q = m and m:getPosition()
+				sample.readBot, sample.readPos = {p.x, p.y, p.z}, q and {q.x, q.y, q.z}
+			end
+		end
 		if w.clear then
 			SU.samples[pid] = nil
 			SU.log[pid], SU.fires[pid], SU.casts[pid], SU.heals[pid] = {}, {}, {}, {}
