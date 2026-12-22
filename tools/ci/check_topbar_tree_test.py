@@ -3,6 +3,7 @@
 import importlib.util
 import os
 import sys
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('check_topbar_tree', os.path.join(HERE, 'check_topbar_tree.py'))
@@ -91,6 +92,30 @@ check(has(run(tree=TREE.replace("hunt = 'a'", "hunt = 'zz'")), 'no such hub'), '
 check(has(run(tree=TREE.replace("'Card 1' }", "'Nope' }", 1).replace("['Alt Card'] = 'Card 1'", "['Alt Card'] = 'Nope2'")), 'SHARED'), 'a shared slot that is no card fails')
 many = TREE.replace("T.CATEGORY_HUB", "".join("  { id = 'h%d', name = 'H', glyph = 'gx', tabs = {\n  } },\n" % i for i in range(7)) + "T.CATEGORY_HUB")
 check(has(run(tree=many), 'hubs'), 'more than six hubs fails')
+
+# Remove one guard at a time in memory. A reset in terminate does not protect a relog.
+def missing_guard(path, statement, last=False):
+    original = C.read
+    src = original(path)
+    check(statement in src, 'mutation target present: ' + statement)
+    mutated = ''.join(src.rsplit(statement, 1) if last else src.split(statement, 1))
+    with patch.object(C, 'read', lambda filename: mutated if filename == path else original(filename)):
+        check(C.switch_problems(), 'undetected removal of ' + statement.strip() + ' in ' + path)
+
+
+def module(name, script):
+    return os.path.join(C.MOD, 'game_' + name, script + '.lua')
+
+
+for name, flag in [('riftatlas', 'waystoneOn'), ('emberatlas', 'emberOn')]:
+    missing_guard(module(name, name), '\n  ' + flag + ' = false')
+missing_guard(module('riftatlas', 'riftatlas'), '\n  refreshAvailability()')
+missing_guard(module('riftatlas', 'riftatlas'), 'pcall(help.refreshUnlocks)')
+missing_guard(module('helpsearch', 'helpsearch'), '\n  index = nil')
+missing_guard(module('helpsearch', 'helpsearch'), "safeDraw(edit and edit:getText() or '')", last=True)
+missing_guard(module('goals', 'mainquest'), ' and not data.hideGo')
+missing_guard(module('goals', 'goalsview'), ', hideGo = data.hideGo == true')
+missing_guard(os.path.join(C.ROOT, 'server', 'data', 'scripts', 'chaos', 'mainquest.lua'), 'out.hideGo = true')
 
 # the real repository
 check(C.main() == 0, 'the real tree passes')

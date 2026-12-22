@@ -108,6 +108,10 @@ local function ensureWeek()
 	if not LB.current or LB.current.week ~= week then
 		LB.current = {week = week, scores = loadScores(week)}
 		LB.ranked = {}
+	elseif race.enabled and not LB.current.scores[race.board] then
+		-- A same-week reload can restore the race after a cold start with it off.
+		-- Recover its persisted maximum without replacing other boards' pending writes.
+		LB.current.scores[race.board] = loadScores(week)[race.board]
 	end
 	return LB.current
 end

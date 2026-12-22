@@ -226,6 +226,11 @@ def switch_problems():
             if not re.search(pattern, src, re.S):
                 out.append('%s: missing switch guard %s' % (name, pattern))
 
+    def body(src, name):
+        # These module-level functions have an unindented closing end.
+        match = re.search(r'^(?:local )?function ' + re.escape(name) + r'\([^\n]*\)\n(.*?)^end\b', src, re.M | re.S)
+        return match.group(1) if match else ''
+
     require(TOPBAR, 'topbarunlockslogic', "if e and e.off then return 'hidden'.*?state.all or state.showAll")
     require(server, 'leaderboard', r'ssf_race_config[.]lua.*cfg.boards = LB.visibleBoards.*local boardByKey',
             r'function LB.sendBoard.*?LB.boardEnabled[(]key[)].*?ChaosSeason.sendBoard')
@@ -236,16 +241,27 @@ def switch_problems():
     for name, flag in [('riftatlas', 'waystoneOn'), ('emberatlas', 'emberOn')]:
         folder = os.path.join(MOD, 'game_' + name)
         require(folder, name, "msg.action == 'hello'.*?" + flag + ' = true',
-                'unless = function[(][)] return not ' + flag,
-                'local function onGameEnd[(][)].*?' + flag + ' = false')
+                'unless = function[(][)] return not ' + flag)
         src = read(os.path.join(folder, name + '.lua'))
-        if flag + ' = false' in src.split('local function onGameStart()')[-1].split('local function onGameEnd()')[0]:
+        logout = body(src, 'onGameEnd')
+        if not re.search(r'^\s*' + flag + r' = false\b', logout, re.M):
+            out.append(name + ': missing logout reset')
+        if name == 'riftatlas' and ('refreshAvailability()' not in logout or
+                                    'pcall(help.refreshUnlocks)' not in body(src, 'refreshAvailability')):
+            out.append(name + ': logout must refresh help')
+        if flag + ' = false' in body(src, 'onGameStart'):
             out.append(name + ': game start discards an early hello')
     require(os.path.join(MOD, 'game_riftatlas'), 'riftatlas',
             "if m == 'waystone' and not waystoneOn then return end",
             "key == 'endgame'.*?not waystoneOn then return end")
     require(os.path.join(MOD, 'game_howitworks'), 'howitworks', 'waystoneatlas.*?isWaystoneOn')
-    require(os.path.join(MOD, 'game_goals'), 'mainquest', 'goButton:setVisible.*?not data.hideGo')
+    require(os.path.join(MOD, 'game_goals'), 'mainquest', r'goButton:setVisible\([^)]*not data.hideGo')
+    require(os.path.join(MOD, 'game_goals'), 'goalsview', 'hideGo = data.hideGo == true')
+    require(server, 'mainquest', 'out.hideGo = true')
+    help_src = read(os.path.join(MOD, 'game_helpsearch', 'helpsearch.lua'))
+    refresh = body(help_src, 'refreshUnlocks')
+    if 'index = nil' not in refresh or 'safeDraw(' not in refresh:
+        out.append('helpsearch: stale unlock index after logout')
     require(server, 'goalboard_core', 'w.atlas and cfg.where.waystone')
     require(server, 'goalboard', 'not ChaosUnlocksCore.off[(]e[)]', 'WA.on[(][)]')
     require(server, 'mainquest', 'ChaosWaystoneAtlas.on[(][)]', 'K.presentation')
