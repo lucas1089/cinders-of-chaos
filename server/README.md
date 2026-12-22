@@ -48007,7 +48007,26 @@ with the pair member the patch names (the old line fails, the new one passes, no
 `live-pair` also applies every src-patch to the real base server of `windows-assets`, then compiles the real waiting list
 code of before and after 0106 with stubs and runs the same scenario.
 
-**Still open:** a new winpkg (winpkg-171 and older have the old line) and the live `queue` run above on its engine.
+### Live login queue run in CI
+
+Manual workflow `.github/workflows/login-queue-live.yml` (Actions > Login queue live > Run workflow, about 20 minutes): the check above on a
+real, full server. Inputs: `release_tag` (`winpkg-N`; empty: the newest winpkg), `holders` 2 (also `maxPlayers`, 1 to 20), `waiters` 3 (1 to
+19: from place 20 on the engine's retry time is 60 s), `open` 2 (1 to `holders`).
+
+- **Server.** `tools/ci/unity_live_check.sh --serve-only`, as the live tester run, with three options that change nothing when unset:
+  `UL_ENGINE_TAG`, `UL_ENGINE_PATCHES` and `UL_MAX_PLAYERS`.
+- **Patch check** (`tools/ci/login_queue_live.py engine`, before the server is set up, so an old engine ends the run in about a minute).
+  0106 leaves no text in the binary. The archive's `BUILD_INFO.txt` names the commit it was built from, and that build applies every file of
+  `server/src-patches` or stops, so `server/src-patches` at that commit must hold 0105 and 0106 with the git blob ids of this checkout. The
+  text 0105 changes must also be inside `server/tfs`. No proof is a failure too. A queue run on an engine without 0106 would fail as well: a
+  place goes back at the second retry.
+- **Run.** `loadtest.py setup --count holders+waiters`, then `loadtest.py queue`, on the port, `key.pem`, guard key and database of the run.
+- **Result.** Red when a patch is missing, the server does not start or the queue fails. The job summary and the artifact `login-queue-live`
+  start with the verdict and its cause (pt-BR), then the winpkg, the patch table with its proof and the output of `loadtest.py`;
+  `server-console-tail.txt` is the server console with the secrets cut.
+- Tests: `tools/ci/login_queue_live_test.py` (the bash part, the engine step with a fake `gh`, runs in CI only).
+
+**Still open:** a new winpkg (winpkg-171 and older have the old line) and the first run of this workflow on its engine.
 
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 

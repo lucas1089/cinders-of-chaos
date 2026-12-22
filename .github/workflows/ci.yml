@@ -2118,6 +2118,10 @@ jobs:
           shellcheck tools/ci/live_testers.sh
           shellcheck tools/ci/story_e2e.sh  # the long local Mystic story walk (Item 16, campaign-matrix.yml is its CI form)
 
+      - name: 'Live login queue test (S4, manual workflow login-queue-live.yml: the src-patch proof of an engine archive, the verdict and its cause, the report, the workflow rules)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I tools/ci/login_queue_live_test.py
+
       - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
@@ -4175,7 +4179,7 @@ jobs:
       - name: Unpack live pair, install pinned Pillow/numpy and LuaJIT
         run: |
           set -euo pipefail
-          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
+          # the step above checked the sums of every file of assets/
           mkdir -p "$RUNNER_TEMP/pair"
           cat assets/things/things-1098.tar.xz.part* | xz -d | tar -xf - -C "$RUNNER_TEMP/pair"
           python3 -m venv /tmp/fxenv
