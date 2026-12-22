@@ -50,7 +50,7 @@ on:
         required: false
         default: ""
       bots:
-        description: "Tester bots (1 to 20)"
+        description: "Tester bots (1 to 21: 21 plays every class once)"
         required: false
         default: "4"
       minutes:
@@ -123,8 +123,8 @@ jobs:
             echo "::error::mode worldwalk walks the campaign world: set world to campaign"
             exit 1
           fi
-          if ! [[ "$LT_BOTS" =~ ^[0-9]+$ ]] || [ "$LT_BOTS" -lt 1 ] || [ "$LT_BOTS" -gt 20 ]; then
-            echo "::error::bots must be a number from 1 to 20"
+          if ! [[ "$LT_BOTS" =~ ^[0-9]+$ ]] || [ "$LT_BOTS" -lt 1 ] || [ "$LT_BOTS" -gt 21 ]; then
+            echo "::error::bots must be a number from 1 to 21"
             exit 1
           fi
           if ! [[ "$LT_MINUTES" =~ ^[0-9]+$ ]] || [ "$LT_MINUTES" -lt 5 ] || [ "$LT_MINUTES" -gt 300 ]; then

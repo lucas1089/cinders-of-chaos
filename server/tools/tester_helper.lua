@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 79
+HELPER_VERSION = 80
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -6102,6 +6102,7 @@ local SU = T.spellup
 SU.lastRow, SU.fires = SU.lastRow or {}, SU.fires or {} -- the combo row that just fired, per bot; the fires of a bot {row id, target id, ms}
 SU.casts = SU.casts or {} -- bot id -> {spell id -> casts the server ran} (phase 8c)
 SU.mobs = SU.mobs or {} -- bot id -> the ids of the Rats of its last `mob` (phase 8c)
+SU.heals = SU.heals or {} -- bot id -> {spell id -> {heals, health given}} (F2)
 local function nowMs()
 	return os.mtime and os.mtime() or os.time() * 1000
 end
@@ -6455,6 +6456,24 @@ local function suWrap()
 			end
 			return orig(owner, summon, creature, amount, spellId, ...)
 		end
+		-- F2: the health a new heal really gave, per bot and spell id (CL.healSpellHook: the effective heal, overheal left out); `log` sends it
+		-- as `heals` (live run 51024520874: 417 read no rise on the bot's health with monsters hitting it, nothing told the heal from no heal)
+		local origHeal = CL.healSpellHook
+		CL.healSpellHook = function(healer, ally, eff, spellId, ...)
+			if spellId and eligible(healer) then
+				local byP = SU.heals[healer:getId()]
+				if not byP then
+					byP = {}
+					SU.heals[healer:getId()] = byP
+				end
+				local e = byP[spellId] or {0, 0}
+				e[1], e[2] = e[1] + 1, e[2] + (tonumber(eff) or 0)
+				byP[spellId] = e
+			end
+			if origHeal then
+				return origHeal(healer, ally, eff, spellId, ...)
+			end
+		end
 	end
 end
 
@@ -6553,9 +6572,24 @@ local function suHealth(player)
 	return out
 end
 
+-- a TEST ONLY Rat of the lane stays on its tile (a delayed spell of radius 0 lands where it stood); pcall: an engine without the call
+local function suPin(m)
+	pcall(function()
+		m:setMaxHealth(5000000)
+		m:setHealth(5000000)
+		if m.setMovementBlocked then
+			m:setMovementBlocked(true)
+		end
+	end)
+end
+
 -- F2 only. A cardinal melee target with four clear steps behind it for leaps.
 -- Search outwards from the hunt, including when the hunt itself is in a PZ.
-function SU.lane(player, rat)
+-- `spell`: the id of the new spell the Rat is for; a rain spell (12 drops on random tiles of its disc) gets a pinned Rat on every free
+-- tile round the target too, so a drop lands on one (live run 51024520874: 287 hit nothing on 2 of 3 bots with one Rat).
+-- `moved`: the bot was teleported; the engine's stair-hop delay pacifies it for about 2 s after a teleport, and an attack spell said
+-- in that time is refused as exhausted.
+function SU.lane(player, rat, spell)
 	local here = player:getPosition()
 	local function free(p, origin)
 		local t = Tile(p)
@@ -6578,19 +6612,34 @@ function SU.lane(player, rat)
 			if clear and (origin or player:teleportTo(p, false)) then
 				local actual = player:getPosition()
 				if actual.x ~= x or actual.y ~= y or actual.z ~= here.z then return {err = "lane redirected"} end
-				if not rat then return {ready = true} end
+				if not rat then return {ready = true, moved = not origin} end
 				local q = Position(x + d[1], y + d[2], here.z)
 				local m = Game.createMonster("Rat", q, false, false)
 				if not m then return {err = "Rat spawn failed"} end
 				local id = player:getId()
 				SU.mobs[id] = SU.mobs[id] or {}
 				table.insert(SU.mobs[id], m:getId())
-				m:setMaxHealth(5000000)
-				m:setHealth(5000000)
+				suPin(m)
+				local N, pack = rawget(_G, "ChaosNewSpells"), 0
+				local spec = spell and N and N.byId and N.byId[spell]
+				if spec and spec.shape == "rain" then
+					for k = 1, 8 do -- the 8 tiles round the target (RINGS goes on to the farther rings)
+						local r = RINGS[k]
+						local t = Position(q.x + r[1], q.y + r[2], q.z)
+						if (t.x ~= x or t.y ~= y) and free(t) then
+							local e = Game.createMonster("Rat", t, false, false)
+							if e then
+								table.insert(SU.mobs[id], e:getId())
+								suPin(e)
+								pack = pack + 1
+							end
+						end
+					end
+				end
 				player:setDirection(H.directionTo(p, q))
 				player:setTarget(m)
 				local target = player:getTarget()
-				return {ready = target and target:getId() == m:getId() or false, mob = 1}
+				return {ready = target and target:getId() == m:getId() or false, mob = 1, pack = pack, moved = not origin}
 			end
 		end
 	end
@@ -6703,10 +6752,15 @@ function commands.spellup(player, arg)
 			casts[#casts + 1] = {sid, n}
 		end
 		table.sort(casts, function(a, b) return a[1] < b[1] end) -- F2: no cut (one row a spell id): 20 rows hid the new spells 256+ behind the old ids
-		if w.clear then
-			SU.log[pid], SU.fires[pid], SU.casts[pid] = {}, {}, {}
+		local heals = {}
+		for sid, e in pairs(SU.heals[pid] or {}) do
+			heals[#heals + 1] = {sid, e[1], math.floor(e[2])}
 		end
-		tell(player, "spellup", {log = rows, fires = fires, casts = casts, cleared = w.clear or nil})
+		table.sort(heals, function(a, b) return a[1] < b[1] end)
+		if w.clear then
+			SU.log[pid], SU.fires[pid], SU.casts[pid], SU.heals[pid] = {}, {}, {}, {}
+		end
+		tell(player, "spellup", {log = rows, fires = fires, casts = casts, heals = heals, cleared = w.clear or nil})
 	elseif w.what == "rank" then
 		local m = R.catalog and R.catalog[w.spell]
 		if not st or not m then
@@ -6796,8 +6850,20 @@ function commands.spellup(player, arg)
 		-- F2, TEST ONLY: health to the top before a probed cast (the new spells check stands at the hunt with its heals held; live run 50880851331: L737 / L741 died)
 		local gave = Chaos.heal(player, player:getMaxHealth() - player:getHealth())
 		tell(player, "spellup", {health = player:getHealth(), max = player:getMaxHealth(), gave = gave or 0})
+	elseif w.what == "chi" then
+		-- F2, TEST ONLY: the Monk line's chi to the top, so a finisher (394 Seven Point Strike) is cast and not refused for no chi
+		local M = rawget(_G, "ChaosMonk")
+		if not (M and M.addChi) then
+			pcall(dofile, "data/scripts/chaos/monk_chi_core.lua")
+			M = rawget(_G, "ChaosMonk")
+		end
+		if not (M and M.addChi) then
+			tell(player, "spellup", {err = "no monk chi"})
+			return
+		end
+		tell(player, "spellup", {chi = M.addChi(player, 99)})
 	elseif w.what == "lane" then
-		tell(player, "spellup", SU.lane(player, w.rat))
+		tell(player, "spellup", SU.lane(player, w.rat, w.spell))
 	elseif w.what == "mob" then
 		-- three Rats beside the bot (a monster of the hunt would kill a bot of its own gear), for the casts of a combo that need a target: the helper's
 		-- own loop aims the bot at them. Made with Game.createMonster and left as they are
@@ -7077,7 +7143,7 @@ function commands.spellup(player, arg)
 		for i = 0, 9 do
 			player:setStorageValue(k.awakenedSlots + i, 0)
 		end
-		SU.log[pid], SU.fires[pid], T.sig[pid], T.fstat[pid], SU.casts[pid] = {}, {}, {}, {}, {}
+		SU.log[pid], SU.fires[pid], T.sig[pid], T.fstat[pid], SU.casts[pid], SU.heals[pid] = {}, {}, {}, {}, {}, {}
 		tell(player, "spellup", {cleared = true})
 	end
 end

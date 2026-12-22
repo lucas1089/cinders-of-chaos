@@ -8512,7 +8512,11 @@ class ProofIO(SpellIO):
 
     async def helper(self, command, kind, wait=4.0):
         self.helped.append(command)
-        return await super().helper(command, kind, wait)
+        # F2: `spellup lane rat ID` names the spell the Rat is for; one scripted answer for every id
+        return await super().helper('spellup lane rat' if command.startswith('spellup lane rat') else command, kind, wait)
+
+    def lanes(self):
+        return [c for c in self.helped if c.startswith('spellup lane rat')]
 
     def hurt(self):
         self.hp = 75
@@ -8558,7 +8562,8 @@ class ProofIO(SpellIO):
             self.tapping = True
             return []
         cd = {s['id']: s.get('cooldown', 4000) for s in self.list}
-        ev = [(1.0, 'cooldown', sid, cd[sid]) for sid in self.ran if self.wide and not (sid == 256 and '0xA4' in self.broken)]
+        # a cast the server never ran brings no cooldown packet either
+        ev = [(1.0, 'cooldown', sid, cd[sid]) for sid in self.ran if self.wide and 'cast' not in self.broken and not (sid == 256 and '0xA4' in self.broken)]
         return ev + [(1.0, 'magic', (1, 1, 7), 3)] + list(getattr(self, 'stray', []))
 
     async def partner(self, min_level=0, max_level=None):
@@ -8634,7 +8639,7 @@ class NewSpellProofs(unittest.TestCase):
         self.assertEqual(io.moves, ['hunt'], 'out of the protection zone first')
         self.assertIn('spellup hurt 75', io.helped, 'above the bot\'s own heal at 70')
         self.assertIn(('ally', 'buffs', 'off'), io.asked, 'the party member\'s bar is switched off too')
-        self.assertIn('spellup lane rat', io.helped)
+        self.assertIn('spellup lane rat 256', io.helped, 'the lane names the spell the Rat is for')
         self.assertIn('spellup ally Tester Bbb', io.helped)
         self.assertEqual(io.helped[-1], 'spellup mob clear', 'the Rats go at the end')
         self.assertEqual(io.parties, [('Tester Bbb',), ('leave', 'Tester Bbb')], 'the party is left')
@@ -8657,6 +8662,132 @@ class NewSpellProofs(unittest.TestCase):
             r = self.go(ProofIO(WARRIOR_NEW, broken=(broken,)))
             self.assertEqual(r.status, TX.FAIL, broken)
             self.assertIn(words, r.detail, broken)
+
+    def test_f1_silence_is_retried_and_named(self):
+        # live run 51024520874: 40 targeted casts heard no refusal and the server ran none; the probe says them once more on a fresh Rat, the heard
+        # lines go into the Result, and a 0xA4 of the id proves a cast the counter missed
+        io = ProofIO(WARRIOR_NEW, broken=('cast',), replies_by_words={'kah thral brak': ['A Rat loses 3 hitpoints.']})
+        r = self.go(io)
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertEqual(io.cast.count('kah thral brak'), 2, 'one more try of a silent targeted cast')
+        self.assertEqual(io.cast.count('vyr brak ira'), 1, 'a buff is not retried')
+        self.assertIn('256 said with no refusal and the server ran no cast of the id (heard: A Rat loses 3 hitpoints.)', r.detail)
+        self.assertIn('262 said with no refusal and the server ran no cast of the id (heard: nothing)', r.detail)
+
+        class Lost(ProofIO):
+            def log(self):   # the cast counter misses every cast; the 0xA4 packets come
+                return dict(super().log(), casts=[])
+        r = self.go(Lost(WARRIOR_NEW))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('256: no cast event counted, its 0xA4 proves the cast', r.detail)
+
+        class Late(ProofIO):   # the first say of 256 is lost on the way; the second runs
+            async def said_and_heard(self, text, wait=1.5, kind=1):
+                if text == 'kah thral brak' and not getattr(self, 'dropped', False):
+                    self.dropped = True
+                    self.cast.append(text)
+                    return []
+                return await super().said_and_heard(text, wait, kind)
+        io = Late(WARRIOR_NEW)
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.cast.count('kah thral brak'), 2)
+
+    def test_f1_engine_refusals_and_the_stair_hop(self):
+        for text, kind in (('Creature is not reachable.', 'too far'), ('There is no way.', 'too far'), ('Destination is out of reach.', 'too far'),
+                           ('Target lost.', 'no target'), ('You cannot attack.', 'blocked')):
+            self.assertEqual(TX.spell_refusal([text]), kind, text)
+        slept = []
+
+        class Hop(ProofIO):
+            async def sleep(self, seconds):
+                slept.append(seconds)
+        io = Hop(WARRIOR_NEW)
+        io.answers['spellup lane rat'] = {'ready': True, 'mob': 1, 'moved': True}
+        self.assertEqual(self.go(io).status, TX.PASS)
+        self.assertIn(TX.NEW_SPELL_HOP, slept, 'a teleport to the lane waits out the stair-hop pacify')
+
+    def test_f5_exhausted_waits_the_cooldown_and_chi_is_granted(self):
+        slept = []
+
+        class Tired(ProofIO):
+            async def sleep(self, seconds):
+                slept.append(seconds)
+        io = Tired(WARRIOR_NEW)
+        base = io.said_and_heard
+
+        async def once(text, wait=1.5, kind=1):
+            if text == 'vok frak rhov' and 'vok frak rhov' not in io.cast:
+                io.cast.append(text)
+                return ['You are exhausted.']
+            return await base(text, wait, kind)
+        io.said_and_heard = once
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn(round(20.3 - TX.SPELL_GAP, 6), [round(x, 6) for x in slept], 'the cooldown of 263 (20 s) less the gap')
+        self.assertEqual(TX.new_spell_wait({'cooldown': 120000}), TX.NEW_SPELL_CD_WAIT - TX.SPELL_GAP, 'capped')
+        io = ProofIO([spell('kah shur dhun', 'attack', 150, id=394, needtarget=True, cooldown=11000)])
+        base2 = io.said_and_heard
+
+        async def chi(text, wait=1.5, kind=1):
+            if 'spellup chi' not in io.helped:
+                io.cast.append(text)
+                return ['You have no chi. Build it with your strikes first.']
+            return await base2(text, wait, kind)
+        io.said_and_heard = chi
+        r = self.go(io, 200, 'Shadowfist')
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('spellup chi', io.helped)
+        self.assertEqual(io.cast, ['kah shur dhun', 'kah shur dhun'])
+
+    def test_f4_the_server_heal_total(self):
+        class Healed(ProofIO):
+            def log(self):
+                return dict(super().log(), heals=[[264, 1, 1830]])
+        r = self.go(Healed(WARRIOR_NEW, broken=('heal',)))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('264 healed 1830 health on the server', r.detail)
+
+        class Nothing(ProofIO):
+            def log(self):
+                return dict(super().log(), heals=[])
+        r = self.go(Nothing(WARRIOR_NEW, broken=('heal',)))
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('264 healed nothing (75% -> 75%, biggest rise 0), server heal total 0', r.detail)
+
+    def test_f3_the_party_member_is_held_and_followed(self):
+        class Held(ProofIO):
+            def hold_of(self, name):
+                self.holds = getattr(self, 'holds', []) + [('of', name)]
+                return (False, False, False)
+
+            def hold_set(self, name, state):
+                self.holds.append(('set', name, state))
+
+            def raid_mode(self, names, on, keep_flee=False):
+                self.holds = getattr(self, 'holds', []) + [('raid', tuple(names), on)]
+        io = Held(WARRIOR_NEW)
+        polls = []
+        base = io.io_of
+
+        def io_of(name):
+            ally = base(name)
+            real = ally.request
+
+            async def request(opname, action, data, expect, timeout):
+                if action == 'sync':
+                    polls.append(1)
+                    if len(polls) < 5:   # the aura lands on the third think
+                        return {'action': 'full', 'data': {'list': []}}
+                return await real(opname, action, data, expect, timeout)
+            ally.request = request
+            return ally
+        io.io_of = io_of
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn(('raid', ('Tester Bbb',), True), io.holds)
+        self.assertEqual(io.holds[-1], ('set', 'Tester Bbb', (False, False, False)), 'the partner\'s own hold put back')
+        self.assertGreaterEqual(io.helped.count('spellup ally Tester Bbb'), 3, 'the bot steps beside the partner again while it reads')
 
     def test_an_icon_of_another_player_is_no_proof(self):
         class Other(ProofIO):
@@ -8707,7 +8838,7 @@ class NewSpellProofs(unittest.TestCase):
         r = self.go(io)
         self.assertEqual(r.status, TX.FAIL, 'Rats beside the bot and no hit: the bug stays')
         self.assertIn('256 (A1) hit nothing with its id', r.detail)
-        self.assertGreaterEqual(io.helped.count('spellup lane rat'), 2, 'fresh Rats before each target spell')
+        self.assertGreaterEqual(len(io.lanes()), 2, 'fresh Rats before each target spell')
 
         class Pz(ProofIO):
             async def go(self, place):

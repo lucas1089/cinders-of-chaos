@@ -1687,6 +1687,17 @@ class CheckIO(KeyIO):
                 b.stay = bool(on)
                 b.held = bool(on)   # O992: io.go('hunt') inside the run keeps the hold (TC.check_stay)
 
+    def hold_of(self, name):
+        """F3: the hold of the bot `name` (in_raid, stay, held) before a check holds it, for hold_set; None when it is not in game"""
+        b = self._bot(name)
+        return None if b is None else (getattr(b, 'in_raid', False), getattr(b, 'stay', False), getattr(b, 'held', False))
+
+    def hold_set(self, name, state):
+        """F3: the hold of hold_of put back (a partner held for an aura keeps the hold of its own check)"""
+        b = self._any_bot(name)
+        if b is not None and state is not None:
+            b.in_raid, b.stay, b.held = state
+
     def flee_to(self, names, command=None):
         """O977: the helper command a flee says (None: `town`, the temple). A Wandering Path ends for a member out of its area for
         leaveSeconds, so its check retreats the bot to the path's camp (`paths camp`) while the path runs (live run 2026-12-11, fifth)"""
