@@ -549,7 +549,8 @@ eq(lt.check_queue(['A', 'B', 'C'], {'A': [(1, 1)], 'B': [(2, 2)], 'C': [(3, 2)]}
    'C: a total below the place', 'a total below the place')
 eq(lt.check_view([('A', 'The server is full. | You are at place 1 of 1 in the queue.')],
                  [('A', 0, 'You are at place 1 of 3 on the waiting list.')]),
-   ['A: the client showed "The server is full. | You are at place 1 of 1 in the queue." for "place 1 of 3"'],
+   ['A: the client showed "The server is full. | You are at place 1 of 1 in the queue." for "The server is full. | '
+    'You are at place 1 of 3 in the queue."'],
    'the client must show the numbers the server sent')
 view = lt.client_view([('A', 0, 'Too many players online.\nYou are at place 2 of 2 on the waiting list.'),
                        ('A', 5, 'Too many players online.\nYou are at place 1 of 1 on the waiting list.')])
@@ -559,6 +560,39 @@ else:
     eq([v[1] for v in view], ['The server is full. | You are at place 2 of 2 in the queue.',
                               'The server is full. | You are at place 1 of 1 in the queue. | You moved up 1 place.'],
        'the client module shows the place and the move up')
+
+# re-review of #840: the two false passes. A says 1/1 while B and C wait (M must be the list then), C's last answer has
+# no total; and an empty client output against three texts.
+J3 = ['A', 'B', 'C']
+P3 = {'A': [(1, 1), (1, 1)], 'B': [(2, 2)], 'C': [(3, 3), (2, 2), (1, None)]}
+AT3 = {'A': [0.0, 3.0], 'B': [1.0], 'C': [2.0, 5.0, 7.0]}
+got = lt.check_queue(J3, P3, ['A', 'B'], 2, at=AT3, entered_at={'A': 4.0, 'B': 6.0})
+eq('A: at 3.0 s read 1 of 1, the list then: place 1 of 3' in got, True, 'M checked against the list at that moment')
+eq('C: an answer without "of M" at 7.0 s' in got, True, 'every answer needs its total, not only the first')
+eq(lt.check_queue(J3, {'A': [(1, 1), (1, 3)], 'B': [(2, 2)], 'C': [(3, 3), (2, 2), (1, 1)]}, ['A', 'B'], 2, at=AT3,
+                  entered_at={'A': 4.0, 'B': 6.0}), [], 'the same run with the right totals passes')
+got = lt.check_queue(J3, {'A': [(1, 1)], 'B': [(2, 2)], 'C': [(3, 3), (3, 3)]}, ['A'], 1, at={'A': [0.0], 'B': [1.0], 'C': [2.0, 5.0]},
+                     entered_at={'A': 4.0})
+eq('C: at 5.0 s read 3 of 3, the list then: place 2 of 2' in got, True, 'the place follows the ones that got in')
+T3 = [('A', 0, 'Too many players online.\nYou are at place 1 of 2 on the waiting list.'),
+      ('A', 5, 'Too many players online.\nYou are at place 1 of 1 on the waiting list.'),
+      ('B', 1, 'Too many players online.\nYou are at place 2 of 2 on the waiting list.')]
+eq(lt.check_view([], T3), ['the client printed 0 lines for 3 waiting list texts'], 'an empty Lua output fails')
+eq(lt.check_view([('A', 'The server is full. | You are at place 1 of 2 in the queue.')] * 3, T3),
+   ['A: the client showed "The server is full. | You are at place 1 of 2 in the queue." for "The server is full. | '
+    'You are at place 1 of 1 in the queue."',
+    'B: the client showed "The server is full. | You are at place 1 of 2 in the queue." for "The server is full. | '
+    'You are at place 2 of 2 in the queue."'], 'every line equal to the expected one')
+eq(lt.check_view([('A', 'The server is full. | You are at place 1 of 2 in the queue.'),
+                  ('A', 'The server is full. | You are at place 1 of 1 in the queue.'),
+                  ('B', 'The server is full. | You are at place 2 of 2 in the queue.')],
+                 [T3[0], (T3[1][0], T3[1][1], 'Too many players online.\nYou are at place 1 of 1 on the waiting list.'), T3[2]]),
+   [], 'the right lines pass')
+eq(lt.expected_view([('A', 0, 'You are at place 3 of 3 on the waiting list.'), ('A', 5, 'You are at place 1 of 2 on the waiting list.'),
+                     ('A', 6, 'Server is closed.'), ('A', 7, 'You are at place 1 of 1 on the waiting list.')]),
+   ['The server is full. | You are at place 3 of 3 in the queue.',
+    'The server is full. | You are at place 1 of 2 in the queue. | You moved up 2 places.', 'nil',
+    'The server is full. | You are at place 1 of 1 in the queue.'], 'the Python twin of LoginQueueCore.step')
 
 for f in FAILS:
     print('FAIL ' + f)
