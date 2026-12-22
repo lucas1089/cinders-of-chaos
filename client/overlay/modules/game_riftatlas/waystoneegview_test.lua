@@ -125,7 +125,7 @@ do
   ok(src:find("msg.action == 'hello' then[^\n]*\n%s*waystoneOn = true") ~= nil, 'the hello switches the Waystone Atlas on')
   ok(src:find('waystoneTab:setVisible%(waystoneOn%)') and src:find('endgameTab:setVisible%(waystoneOn%)'),
     'the Waystone and Endgame tabs hide while off')
-  ok(src:find("if m == 'waystone' and not waystoneOn then m = 'rift' end", 1, true) ~= nil, 'off: a Waystone call opens the Rift Atlas')
+  ok(src:find("if m == 'waystone' and not waystoneOn then return end", 1, true) ~= nil, 'off: a Waystone call leaves the current window alone')
 end
 
 print(string.format('waystoneegview_test: %d checks, %d failed', checks, fails))

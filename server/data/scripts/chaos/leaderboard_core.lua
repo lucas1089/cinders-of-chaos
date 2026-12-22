@@ -24,6 +24,17 @@ end
 ChaosLeaderboard = ChaosLeaderboard or {}
 local LB = ChaosLeaderboard
 
+-- The race is independent of the seasonal Self-Found mode. Leave the source list intact.
+function LB.visibleBoards(boards, race)
+	local out = {}
+	for _, b in ipairs(boards) do
+		if b.key ~= race.board or race.enabled == true then
+			out[#out + 1] = b
+		end
+	end
+	return out
+end
+
 -- ---------------------------------------------------------------- weeks
 function LB.week(t, hour)
 	return ChaosBounty.week(t, {rollHour = hour})

@@ -15,6 +15,7 @@ if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
 dofile("data/scripts/chaos/goalboard_core.lua")
+dofile("data/scripts/chaos/unlocks_core.lua")
 Chaos.goalBoardConfig = dofile("data/scripts/chaos/goalboard_config.lua")
 
 ChaosGoalBoard = ChaosGoalBoard or {}
@@ -48,7 +49,7 @@ local function unlockFact(level)
 	end
 	local best
 	for _, e in ipairs(cfg.entries or cfg.list or {}) do
-		if (tonumber(e.level) or 0) > level and (not best or e.level < best.level) then
+		if not ChaosUnlocksCore.off(e) and (tonumber(e.level) or 0) > level and (not best or e.level < best.level) then
 			best = e
 		end
 	end
@@ -104,7 +105,7 @@ local function waystoneFact(player)
 		return nil
 	end
 	local st = WA.get(player:getGuid())
-	return {best = K.waystoneBest(st and st.done), tiers = C().waystone.tiers, fromLevel = C().waystone.fromLevel}
+	return {atlas = WA.on and WA.on() or false, best = K.waystoneBest(st and st.done), tiers = C().waystone.tiers, fromLevel = C().waystone.fromLevel}
 end
 
 local function setsFact(player)

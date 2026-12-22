@@ -137,7 +137,7 @@ function drawMainQuest()
   mqPanel.skipChapterButton:setEnabled(data.state == 0)
   -- the campaign's acts have no Go and no Skip (owner 2026-12-19); the lists then take the buttons' row (a hidden widget
   -- keeps its place, and both frames hang from goButton.top)
-  mqPanel.goButton:setVisible(not data.noGo)
+  mqPanel.goButton:setVisible(not data.noGo and not data.hideGo)
   mqPanel.skipChapterButton:setVisible(not data.noGo)
   local gap = data.noGo and -mqPanel.goButton:getHeight() or 8
   mqPanel.chapterFrame:setMarginBottom(gap)
@@ -172,6 +172,7 @@ end
 -- the Go button: the open step's where, as a click on the tracker row does it
 function goCurrentStep()
   local st = mqState()
+  if st and st.mq and st.mq.hideGo then return end
   local r = st and st.welcome and st.welcome[1]
   if not r then return end
   if V.action(r.where) then runWhere(r.where) end

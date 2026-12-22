@@ -79,7 +79,13 @@ local function codexData()
 end
 
 local function ensureIndex()
-  if not index then index = H.buildIndex(howData(), HelpSearchData, codexData()) end
+  if not index then
+    local atlas = moduleTable('game_riftatlas')
+    local enabled = atlas and atlas.isWaystoneOn and atlas.isWaystoneOn()
+    index = H.buildIndex(howData(), HelpSearchData, codexData(), function(key)
+      return key ~= 'waystoneatlas' or enabled
+    end)
+  end
   return index
 end
 
@@ -333,6 +339,15 @@ local function addMenu()
     local ok, added = pcall(api.addEntry, 'system',
       { text = 'Help Search', icon = 'help', modules = { 'game_helpsearch' }, fns = { 'toggle' }, key = 'Alt+F' })
     menuAdded = ok and added == true
+  end
+end
+
+-- Help stays open across sessions. Refresh the visible results as well as the cache.
+function refreshUnlocks()
+  index = nil
+  if isHelpOpen('search') then
+    local edit = child('searchEdit')
+    safeDraw(edit and edit:getText() or '')
   end
 end
 

@@ -215,6 +215,68 @@ def tracked_module_files():
     return [n for n in names if not n.endswith('_test.lua') and '/client_chaos_topbar/' not in n]
 
 
+def switch_problems():
+    # Cross-file contracts outside the tree. Lua tests exercise the state changes.
+    server = os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos')
+    out = []
+
+    def require(folder, name, *patterns):
+        src = read(os.path.join(folder, name + '.lua'))
+        for pattern in patterns:
+            if not re.search(pattern, src, re.S):
+                out.append('%s: missing switch guard %s' % (name, pattern))
+
+    def body(src, name):
+        # These module-level functions have an unindented closing end.
+        match = re.search(r'^(?:local )?function ' + re.escape(name) + r'\([^\n]*\)\n(.*?)^end\b', src, re.M | re.S)
+        return match.group(1) if match else ''
+
+    require(TOPBAR, 'topbarunlockslogic', "if e and e.off then return 'hidden'.*?state.all or state.showAll")
+    require(server, 'leaderboard', r'ssf_race_config[.]lua.*cfg.boards = LB.visibleBoards.*local boardByKey',
+            r'function LB.sendBoard.*?LB.boardEnabled[(]key[)].*?ChaosSeason.sendBoard')
+    require(server, 'ssf_race', 'function SR.ladder[(][)].*?if not C[(][)].enabled then return',
+            'if cmd == "top" then.*?if not C[(][)].enabled then return')
+    for name in ('season', 'season_modes'):
+        require(server, name, r'LB.boardEnabled[(]key[)]')
+    for name, flag in [('riftatlas', 'waystoneOn'), ('emberatlas', 'emberOn')]:
+        folder = os.path.join(MOD, 'game_' + name)
+        require(folder, name, "msg.action == 'hello'.*?" + flag + ' = true',
+                'unless = function[(][)] return not ' + flag)
+        src = read(os.path.join(folder, name + '.lua'))
+        logout = body(src, 'onGameEnd')
+        if not re.search(r'^\s*' + flag + r' = false\b', logout, re.M):
+            out.append(name + ': missing logout reset')
+        if name == 'riftatlas' and ('refreshAvailability()' not in logout or
+                                    'pcall(help.refreshUnlocks)' not in body(src, 'refreshAvailability')):
+            out.append(name + ': logout must refresh help')
+        if flag + ' = false' in body(src, 'onGameStart'):
+            out.append(name + ': game start discards an early hello')
+    require(os.path.join(MOD, 'game_riftatlas'), 'riftatlas',
+            "if m == 'waystone' and not waystoneOn then return end",
+            "key == 'endgame'.*?not waystoneOn then return end")
+    require(os.path.join(MOD, 'game_howitworks'), 'howitworks', 'waystoneatlas.*?isWaystoneOn')
+    require(os.path.join(MOD, 'game_goals'), 'mainquest', r'goButton:setVisible\([^)]*not data.hideGo')
+    require(os.path.join(MOD, 'game_goals'), 'goalsview', 'hideGo = data.hideGo == true')
+    require(server, 'mainquest', 'out.hideGo = true')
+    help_src = read(os.path.join(MOD, 'game_helpsearch', 'helpsearch.lua'))
+    refresh = body(help_src, 'refreshUnlocks')
+    if 'index = nil' not in refresh or 'safeDraw(' not in refresh:
+        out.append('helpsearch: stale unlock index after logout')
+    require(server, 'goalboard_core', 'w.atlas and cfg.where.waystone')
+    require(server, 'goalboard', 'not ChaosUnlocksCore.off[(]e[)]', 'WA.on[(][)]')
+    require(server, 'mainquest', 'ChaosWaystoneAtlas.on[(][)]', 'K.presentation')
+    require(os.path.join(MOD, 'game_helpsearch'), 'helpsearch', 'isWaystoneOn', 'waystoneatlas')
+    require(os.path.join(MOD, 'game_realmwar'), 'realmwar', 'available = function.*?isActive')
+    require(os.path.join(MOD, 'game_crafting'), 'crafting', 'pageVisible = [{] rarity = false')
+    require(os.path.join(MOD, 'game_hideout'), 'hideout', 'setVisible[(]trophiesVisible[)]')
+    # Internal selectors have no card. Check the server handshake and the logout reset.
+    for name, setter in [('trophies', 'setEnabled'), ('rarityforge', 'setEnabled'), ('soulalbum', None)]:
+        require(server, name, 'cfg.enabled.*?"hello"')
+        require(os.path.join(MOD, 'game_' + name), name, "msg.action == 'hello'",
+                'local function onGameEnd[(][)].*?' + (setter + '[(]false[)]' if setter else 'enabled = false'))
+    return out
+
+
 def main():
     tree = parse_tree(read(os.path.join(TOPBAR, 'topbar_tree.lua')))
     cards = parse_cards(read(os.path.join(TOPBAR, 'topbar_cards.lua')))
@@ -225,7 +287,7 @@ def main():
     files = dict((n, read(os.path.join(ROOT, n))) for n in tracked_module_files())
     added, bad = registered_from_modules(files)
     registered.update(added)
-    found = problems(tree, cards, glyph_names, registered, npc_only, pt_br) + bad
+    found = problems(tree, cards, glyph_names, registered, npc_only, pt_br) + bad + switch_problems()
     for p in found:
         print('topbar tree: ' + p)
     ncards = sum(len(t['cards']) for h in tree['hubs'] for t in h['tabs'])

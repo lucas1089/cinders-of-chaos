@@ -321,6 +321,10 @@ SR.load()
 eq(SR.count, 1, "the racers of the table at startup")
 ok(SR.racing(7) and not SR.racing(8), "who races and who left")
 C.enabled = false
+gm.dialog = nil
+talk.onSay(gm, "/ssfrace", "top")
+eq(gm.dialog, nil, "no staff ladder while off")
+eq(#SR.ladder(), 0, "no direct ladder while off")
 eq(S.modeFlagsOfGuid(7).ssf, false, "off again: nobody is isolated")
 
 if failures > 0 then

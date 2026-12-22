@@ -217,7 +217,7 @@ local function addTitle(doc, pair)
 end
 
 -- how = HowData, help = HelpSearchData, codex = CodexData (each may be nil)
-function C.buildIndex(how, help, codex)
+function C.buildIndex(how, help, codex, available)
   local docs, cardDoc = {}, {}
   local meta = help and help.cards or {}
   for _, f in ipairs(how and how.features or {}) do
@@ -242,22 +242,24 @@ function C.buildIndex(how, help, codex)
     cardDoc[f.key] = doc
   end
   for _, u in ipairs(help and help.unlocks or {}) do
-    local doc = u.card and cardDoc[u.card]
-    if doc then
-      -- the unlock entry belongs to a card: its title, menu and lines make that card easier to find
-      addSet(doc.g, u.title.en)
-      addSet(doc.g, u.title.pt)
-      addSet(doc.g, u.menu)
-      addSet(doc.b, u.why.en)
-      addSet(doc.b, u.why.pt)
-      if not doc.level or u.level < doc.level then doc.level = u.level end
-    else
-      doc = newDoc('unlock', u.key, u.title)
-      addTitle(doc, u.title)
-      addSet(doc.g, u.menu)
-      doc.level, doc.menu = u.level, u.menu
-      addText(doc, u.why)
-      docs[#docs + 1] = doc
+    if not available or available(u.key) then
+      local doc = u.card and cardDoc[u.card]
+      if doc then
+        -- the unlock entry belongs to a card: its title, menu and lines make that card easier to find
+        addSet(doc.g, u.title.en)
+        addSet(doc.g, u.title.pt)
+        addSet(doc.g, u.menu)
+        addSet(doc.b, u.why.en)
+        addSet(doc.b, u.why.pt)
+        if not doc.level or u.level < doc.level then doc.level = u.level end
+      else
+        doc = newDoc('unlock', u.key, u.title)
+        addTitle(doc, u.title)
+        addSet(doc.g, u.menu)
+        doc.level, doc.menu = u.level, u.menu
+        addText(doc, u.why)
+        docs[#docs + 1] = doc
+      end
     end
   end
   for _, tab in ipairs(codex and codex.tabs or {}) do

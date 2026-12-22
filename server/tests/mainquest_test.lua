@@ -14,6 +14,30 @@ dofile("data/scripts/chaos/mainquest_core.lua")
 local K = ChaosMainQuestCore
 local cfg = K.cfg()
 check(cfg, "the config loads")
+do
+	local found = 0
+	for i, step in ipairs(cfg.steps) do
+		if step.key:match("^b_waystone") then
+			found = found + 1
+			local facts = {level = step.level, stats = {waystone_tier = step.conds[1].target}}
+			check(K.isDone(step, facts), "map clear alone completes " .. step.key)
+			for _, lang in ipairs({"en", "pt"}) do
+				for _, on in ipairs({true, false, true}) do
+					local row = K.view(cfg, cfg.states.active, i, facts, lang, {}, on).rows[1]
+					eq(row.where and row.where.f, on and "showWaystone" or nil, "map action")
+					check(on or not row.hint:lower():find("atlas"), "no disabled atlas in map hint")
+				end
+			end
+		end
+	end
+	eq(found, 3, "all three map milestones")
+	for _, e in ipairs(cfg.epilogue) do
+		if e.key == "waystone" then
+			eq(K.presentation(e, false).title, e.mapTitle, "maps remain in epilogue")
+			eq(K.presentation(e, true).title, e.title, "atlas restored")
+		end
+	end
+end
 eq(#K.validate(cfg), 0, "the shipped config validates: " .. table.concat(K.validate(cfg), "; "))
 eq(cfg.storage.base, Chaos.storage.mainQuest, "the storage base is Chaos.storage.mainQuest")
 eq(cfg.storage.last - cfg.storage.base + 1, 30, "a block of 30 keys")

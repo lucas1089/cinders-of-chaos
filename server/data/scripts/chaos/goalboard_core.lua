@@ -163,10 +163,10 @@ local function waystoneGoal(cfg, facts, out)
 	end
 	if best <= 0 then
 		add(out, {key = "waystone", kind = "waystoneFirst", source = "waystone", args = {}, why = "waystoneFirstWhy",
-			whyArgs = {from}, cur = 0, max = 1, where = cfg.where.waystone})
+			whyArgs = {from}, cur = 0, max = 1, where = w.atlas and cfg.where.waystone or nil})
 	elseif best < tiers then
 		add(out, {key = "waystone", kind = "waystone", args = {best + 1}, why = "waystoneWhy", whyArgs = {best, tiers},
-			cur = best, max = tiers, where = cfg.where.waystone})
+			cur = best, max = tiers, where = w.atlas and cfg.where.waystone or nil})
 	end
 end
 
@@ -289,7 +289,7 @@ end
 function K.sig(view)
 	local parts = {}
 	for _, r in ipairs(view and view.rows or {}) do
-		parts[#parts + 1] = table.concat({tostring(r.key), tostring(r.title), tostring(r.why), tostring(r.cur), tostring(r.max)}, "|")
+		parts[#parts + 1] = table.concat({tostring(r.key), tostring(r.title), tostring(r.why), tostring(r.cur), tostring(r.max), tostring(r.where)}, "|")
 	end
 	return table.concat(parts, "\n")
 end
