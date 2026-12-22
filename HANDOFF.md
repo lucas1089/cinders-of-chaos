@@ -1,18 +1,36 @@
 # Cinders of Chaos | Status e Handoff
 
-Atualizado em **2026-12-22** (`main` em `a153e32d3`, PR #842).
+Atualizado em **2026-12-22** (`main` em `05993154b`, PR #861).
 Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md](docs/BETA.md) e [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Estado atual
-- Branch `main`: `a153e32d3`. Além deste registro, há um PR aberto: [#840](https://github.com/lucas1089/cinders-of-chaos/pull/840) (S4, ensaio da fila com `loadtest.py`), em revisão.
+- Branch `main`: `05993154b`. Os PRs abertos estão logo abaixo.
 - Beta previsto para **29/01/2027 às 15h** (encerra **21/02/2027 às 23h**). Congelamento de features: **08/01/2027 23:59**.
-- **Continuam abertos: F1, F2, F3, F4, F6, S4, S6, B3, B9 e o par 122.** Nenhum resultado abaixo fecha um deles.
-- **Uma execução pendente em 22/12**, sem resultado registrado aqui:
-  - 4ª Campaign matrix, pós-#842: [51116573334](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51116573334) (`a153e32d3`).
+- **Continuam abertos: F1, F2, F3, F4, F5, F6, S4, S6, B3, B5, B9 e o par 122.** Nenhum resultado abaixo fecha um deles.
+- **A equipe do beta é só o dono**, nos três papéis (22/12/2026). Horário e texto aos jogadores são propostas em docs/BETA.md seção 10.
+- **As matrizes completas da campanha estão pausadas.** O bot não serve para medir a dificuldade.
+- **Uma execução em andamento em 22/12**: Live testers [51170330613](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51170330613) (`32477f1d0`), sem resultado registrado aqui.
 - **Cinders Forge** na `main`. Rode `python3 -I tools/forge/forge.py` e abra `http://127.0.0.1:8765`. Configure `base_dir` e `pair_dir` na aba **Ajustes**. Detalhes em [tools/forge/README.md](tools/forge/README.md).
 
-## PRs integrados desde o último registro (#802 a #842)
-O #840 é o único número da faixa ainda aberto.
+## PRs abertos em 22/12, à noite
+- **#852**: prova da instalação limpa em três passagens (B6).
+- **#856**: magias novas mantêm as figuras aprovadas com "Efeitos em HD" ligado (F2).
+- **#860**: `craft_check.py` lê todos os quadros, com lista de exceções (F2).
+- **#862**: linha da `257` e auras concorrentes na sonda (F2).
+- **#863**, rascunho: concessão das moedas de teste do beta (B3).
+- **#864** e **#865**: correções de janelas do cliente.
+
+## PRs integrados em 22/12 depois do #842
+- **F2, magias novas**: #845 (cura só conta com o bot ferido), #855 (projéteis novos de `265` e `382`), #854 (portão e critério das figuras).
+- **F2, vídeos**: #844 (cenas do Templar), #846 (21 classes com um inimigo), #853 (caverna isolada), #861 (palco isolado e rato fora de vista).
+- **S4, fila de login**: #840 (ensaio da fila), #847 (src-patch 0106), #848 (workflow manual).
+- **Prontidão do beta**: #849 (S2, chaves do beta em ranking, atlas e missões), #850 (B4, lotes reversíveis e Conferir beta), #851 (B5, ensaio no mapa da campanha), #859 (B3, 500 moedas de teste e modo beta desligado).
+- **F5**: #858 (checagem `rift_combat`).
+- **Cliente**: #857 (menus, busca e ranking no UI tour).
+- **Registro**: #843 (este arquivo).
+
+## PRs integrados do #802 ao #842
+O #840 entrou depois e está na lista acima.
 - **Campanha, mundo e servidor**: #802 (preto além do mar e da rocha), #819 (Ato VI para 150 jogadores), #821 (respawn dos chefes de ato, totens e enrage), #822 (`windows-package` monta a campanha por padrão), #827 (Ysolde em posto aberto, sistemas do mapa base desligados), #828 (teto dos totens restantes), #831 (barracas preservadas, callbacks de monstros).
 - **Campanha, bots**: #809, #812, #815, #816, #817, #818, #820 (matrix por ato), #825, #826, #832 (reprova ato com zero conclusões), #839 (conta peças do Gambler equipadas direto) e #842 (retoma após morte e desvia de filas).
 - **F2, magias novas**: #813, #823, #824, #829, #830, #833, #834, #835, #836, #837 e #841 (isola curas e repete `297` e `359` com verificação).
@@ -22,7 +40,7 @@ O #840 é o único número da faixa ainda aberto.
 
 ## Testes e resultados (servidor descartável / CI)
 
-### Campanha (F1): três matrizes, nenhuma aprovada
+### Campanha (F1): quatro matrizes, nenhuma aprovada
 Cada matriz usa 105 bots Mystic, 15 por ato. A conclusão é passar por todos os alvos do ato.
 
 | Matriz | Commit | Concluíram | Prólogo | Atos I a VI | Erros Lua |
@@ -30,6 +48,7 @@ Cada matriz usa 105 bots Mystic, 15 por ato. A conclusão é passar por todos os
 | 1ª, [50917783128](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50917783128) | `60403c9ac` (#820) | 0/105 | 0/15 | 0/90 | 0 |
 | 2ª, [50965396987](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50965396987) | `7d0c4eaec` (#826) | 13/105 | 13/15 | 0/90 | 0 |
 | 3ª, [51026080717](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51026080717) | `06bc8a81e` (#832) | 12/105 | 12/15 | 0/90 | 0 |
+| 4ª, [51116573334](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51116573334) | `a153e32d3` (#842) | 15/105 | 15/15 | 0/90 | 0 |
 
 **A 3ª matriz foi REPROVADA.** Os 7 atos rodaram até o fim. O job `Campaign matrix report` falhou no gate por ato: os Atos I a VI tiveram zero conclusões.
 Os jobs verdes por ato só dizem que a infraestrutura funcionou.
@@ -48,20 +67,28 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - Dos 86 alvos que falharam, 75 foram por morte e 11 por rota. Outros sete bots esgotaram as 4 horas.
 - Mortes concentradas em Vilas Dizimadas (13), Catacumbas (10), Salões do Coro (14) e Rios de Lava (10).
 - No Ato VI, dez bots pararam na rota do Lago de Fogo.
-- O #842 trata a retomada após morte e as filas. A eficácia ao vivo depende da 4ª matriz.
+- **4ª matriz, também REPROVADA.** Com o #842, o Prólogo fechou em 15/15, com 75 de 75 alvos e nenhuma morte.
+  - Alvos OK por ato, de 75: I 39, II 35, III 59, IV 32, V 40, VI 34. No total, 314 de 525. Nenhum bot ficou preso.
+  - Mortes na história por ato: I 35, II 34, III 10, IV 30, V 31, VI 34. No total, 174.
 - Sem prova ao vivo: chefes dos Atos I a VI, teto e reinício do enrage (#821) e cópias extras do Ato VI (#819).
 
 ### Magias novas (F2): parcial
-- **Bot, run que vale: [51113523442](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51113523442)** (`51e09fcda`, pós-#841, 21 bots): `new_spells` com **11 PASS e 10 FAIL**. O job ficou verde mesmo assim.
-  - Prova limpa em ao menos um bot: 180/189. Em todos os bots que tentaram: 178/189.
-  - Duas dessas leituras ficaram por confirmar: uma barra de buff no Elementalist e uma aura de grupo no Bone Lord. Os totais podem cair em até dois.
-  - Sem prova: as curas `291`, `300`, `309`, `318`, `327`, `336`, `372`, `381` e `390`. O bot estava com a vida cheia, então o run não prova nem desmente a cura. No critério estrito faltam também `257` e `364`.
+- **Bot, run que vale: [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171)** (`b0d205995`, 21 bots de nível 750): `new_spells` com **19 PASS e 2 FAIL**, 0 erros Lua.
+  - **189/189 magias em ao menos um bot e 187/189 em todos.** As nove curas e a `364` passaram.
+  - A `257` falhou no Berserker: o alvo estava um tile fora da linha. Passou no Warrior e no Juggernaut.
+  - A `396` falhou no Shadowfist: sem barra de buff nem aura no grupo. Passou no Monk e no Iron Sage.
+  - O run é anterior ao #855. Ele não cobre as figuras novas de `265` e `382`.
+- Run anterior: [51113523442](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51113523442) (`51e09fcda`), com 11 PASS e 10 FAIL. Nove curas ficaram sem prova, com o bot de vida cheia.
 - **Correção do run [51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)** (`5bab8ebc7`, 15 PASS, 1 FAIL, 5 SKIP): a sonda aceitava cura com a vida cheia. Exigindo vida recuperada no servidor, **185 cai para 176** (ao menos um bot) e **183 cai para 175** (todos os bots que tentaram).
 - O run [51136897045](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51136897045) rodou no modo guided e não serve como prova.
-- O run [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171) (`b0d205995`) ainda estava em andamento em 22/12 às 17h27 de Brasília e não conta aqui.
 - **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. O dono já aprovou as figuras novas de `265` e `382` pelas imagens (mísseis 338 e 299, PR #855), como exceções ao `craft_check.py`. Falta gravar as duas de novo depois do merge do #855 e o dono confirmar no jogo.
 - **Critério das figuras**: `craft_check.py` na arte enviada, lendo todos os quadros, mais a aprovação do dono. `sprite_quality.py` e `style_check.py` saíram.
 - Runs dos vídeos, 41 figuras a revisar, lacuna do script e limitação com HD ligado: [docs/FIGURAS_MAGIAS_F2.md](docs/FIGURAS_MAGIAS_F2.md).
+
+### Fila, carga e Rift Atlas
+- **S4**, run [51158282618](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51158282618) (`8d913bba3`): passou com o motor `winpkg-172`, patches 0105 e 0106. Servidor com 2 vagas e 3 bots na fila. Dois entraram, na ordem.
+- **B5, passo 1**, run [51166047597](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51166047597) (`d41e0bd1a`): passou com 30 bots no mapa da campanha. Não mede o host do beta.
+- **F5**, run [51161282885](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51161282885) (`8d913bba3`): a janela do Rift Atlas abriu pelo Adventure e pela função do botão do HUD, só com a aba certa. O personagem estava na cidade.
 
 ### Registros anteriores
 - `worldwalk` completo do F1: **171/171 alvos OK**, 0 erros Lua, somando `50702035666`, `50713402316` e [50732129579](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50732129579). Prova o mapa andável, não a quest principal.
@@ -74,19 +101,19 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - `altar_config.lua`: `enabled = false` (F3, falta a sessão da equipe no cliente).
 - `wandering_paths_config.lua`: `enabled = false` (F6). O NPC Pathwarden some junto com a chave (#807). O teste `wandering_paths` ao vivo segue pendente.
 - **F2 e par 122**: `PAIR_ASSETS = 121`, `PAIR_MEGA5 = 122`, `PAIR_DONOR2 = 122`. Falta montar, aprovar e publicar o par 122.
-- **S4 (fila de espera visível)**: em código (src-patch 0105, módulo `client_chaos_loginqueue`). O #840 traz o ensaio com `loadtest.py` e está aberto. Falta conferir num servidor cheio.
+- **S4 (fila de espera visível)**: parte automática cumprida, com uma fila pequena de bots. Falta ver a janela num cliente, com uma pessoa.
 - **S6 (nota de patch do beta)**: rascunho bilíngue `_2027-01-29.md` e `_2027-01-29.pt-br.md` em `server/data/patchnotes/`, oculto por `_` (#803). O CI confere o glossário (#805). Falta revisar após 08/01, renomear e ver abrir na primeira entrada.
 - **B9 (pagamentos desligados)**: código pronto. `beta_config.lua` tem `payments = false` (#807) e o `pay-set` sincroniza o item Doar do site (#811). Falta a conferência no app e no site instalado.
-- **B3**: faltam os nomes da equipe (docs/BETA.md seção 10). Decidido em 22/12/2026: `beta_mode` desligado, 500 moedas de teste por conta, sem o cron das moedas.
+- **B3**: decidido em 22/12/2026: equipe só com o dono, `beta_mode` desligado, 500 moedas de teste por conta, sem o cron das moedas. Falta o dono confirmar o horário e o texto aos jogadores (docs/BETA.md seção 10).
 - **Bloqueios humanos/VPS**: `B1–B3, B5, B7–B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Próximos passos ao retomar
-1. **Auditar o run pendente** `51116573334`. Leia os artefatos, não só a cor do job. Depois atualize este arquivo e o F1 de docs/BETA_READINESS.md.
-2. **F2**: provar ao vivo as nove curas com o bot ferido, mais `257` e `364`. Fazer o `craft_check.py dat` ler todos os quadros. Com o #855 na `main`, gravar `265` e `382` de novo e o dono confirmar no jogo.
+1. **F5**: ler o relatório do run `51170330613` e procurar a linha `rift_combat`. Falta a fenda vencida em combate, com o ponto.
+2. **F2**: corrigir a sonda da `257` e da `396` e repetir. Fechar a leitura do `craft_check.py` (#860). Com o #855 na `main`, gravar `265` e `382` de novo e o dono confirmar no jogo.
 3. **F1**: levar a quest principal até o fim do Ato I por um bot, meta mínima do portão.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
-5. **S4**: concluir a revisão do #840 e conferir a fila num servidor cheio.
-6. **Dono**: B3, conferência do B9, F6 fora ou dentro do beta e infraestrutura (B1 a B16).
+5. **S4 e B5**: ver a fila num cliente, com uma pessoa. Rodar o ensaio de 300 bots no host do beta.
+6. **Dono**: confirmar o horário e o texto do B3, conferência do B9, F6 fora ou dentro do beta e infraestrutura (B1 a B16).
 
 ## Observações do ambiente
 - Clientes em `unity/` e `client/android/` estão pausados. App admin em `android/` segue ativo.

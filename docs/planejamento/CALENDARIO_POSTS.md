@@ -85,7 +85,7 @@ Esta fase segue o calendário do seu Plano de divulgação, contado a partir do 
 | D-9 (qua 20/01) | Contagem no Discord e no site já ligada; trailer nos fóruns, listas, YouTube e Reddit |
 | D-9 a D-1 (20 a 28/01) | Um vídeo curto por dia, os roteiros 2 a 10 do Plano (Elementalist, Beastmaster, Bone Lord, drop lendário, árvore passiva, "Morri para isso", Torre Infinita, arena 1v1). O roteiro "Roda no celular" sai, porque o beta é só no PC. |
 | D-7 e D-2 (22/01 e 27/01) | Grupos de Facebook e WhatsApp |
-| D-1 (qui 28/01) | Lembrete em todos os canais; escala da equipe conferida; criadores com código e kit prontos |
+| D-1 (qui 28/01) | Lembrete em todos os canais; horário do dono conferido (docs/BETA.md seção 10); criadores com código e kit prontos |
 | D (sex 29/01, 15h) | Anúncio na hora da abertura; à noite, caçada a chefe com GM |
 | D+1 (sáb 30/01) | Post "obrigado + o que corrigimos" com os primeiros patch notes |
 
