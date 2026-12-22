@@ -15031,9 +15031,12 @@ Manual workflow `.github/workflows/loadtest-live.yml` (Actions > Load rehearsal 
 - **Server.** `tools/ci/unity_live_check.sh --serve-only` with `UL_WORLD=campaign` and `UL_LOADTEST=1`, which copies the TEST
   ONLY `loadtest_hunt.lua` and `loadtest_probe.lua` into the run's server. Unset, nothing changes.
 - **Run.** `tools/ci/loadtest_live.py run`: `loadtest.py setup`, `run` (180 s) and `cleanup`, which runs even after a failure.
-- **Red** when the bots are not on the campaign map, one did not enter, `armed` is not `bots`, `faced` or `mana_used` is 0 with
-  every bot in game, the casts per bot per minute are under 14.22 attack or 3.42 support (90% of 15.8 and 3.8), or a loadbot
-  account is left.
+  The run starts right after a minute line of the hunt script, so every bot is in game at the next one.
+- **Levels.** The bots take the levels in turn, so the 30 hunt at 100, 300, 600 and 1000, at least six at each.
+- **Red** when the bots are not on the campaign map, one did not enter, a minute line with bots has `armed` other than `bots` or
+  `faced` or `mana_used` at 0, the casts per bot per minute are under 14.22 attack or 3.42 support (90% of 15.8 and 3.8), or a
+  loadbot account is left.
+- **Names.** `setup` stops before it writes when a character of another account has a bot's name.
 - **Ramp.** The casts are divided by `--duration`, but the bots also cast while the others log in. `--ramp 1.5` gives 30 bots
   the share of the reference run (12%). With 0.5 a healthy run would be about 1% over the limit (computed from the rotations).
 - **No delay limit.** The lag and the CPU are in the report and decide nothing: a CI runner does not measure the beta host.
@@ -15051,7 +15054,8 @@ runs the bots. The map holds about 98,500 monsters alive.
 The bots (`loadtest.py setup/run --classes ... --levels 100,300,600,1000 --power 1.6 --pull 8,6 --hunt --dev-key`):
 - Class weights: Elementalist 5, Berserker 4, Mystic 3, Beastmaster 3, Inquisitor 2, Bone Lord 2, and 1 each of Lich,
   Illusionist, Warrior, Deadeye, Thief, Monk and Samurai. That is 73% area classes.
-- Each class gets every level band in turn.
+- Each class gets every level band in turn (until 2026-12-22 the level changed once a round of 26 bots: 78 bots each at
+  100, 300 and 600 and 66 at 1000 of 300; since then from bot to bot, 75 or so each).
 - 10% stand in the towns. The others hunt their band, in map hunts (`chaos_poi.lua`) and in the planned hunts behind
   the hunt teleports (`chaos_hunt_places.lua`).
 - They cast their real rotation by the say packet: 79 attack and 19 support casts a second at 300 bots. They lure 8

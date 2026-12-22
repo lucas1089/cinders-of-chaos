@@ -11,8 +11,10 @@
            console lines then
              loadtest_live.py report --work UL_WORK --out DIR
 
-Red when the bots were not placed on the campaign map, a bot did not enter, a [loadtest-hunt] line has armed other than bots, a line with every bot has
-faced or mana_used at 0, the attack or support casts per bot per minute are under 90% of the reference of the B5 script, or a loadbot account is left.
+Red when the bots were not placed on the campaign map, a bot did not enter, a [loadtest-hunt] line with a bot has armed other than bots or faced or
+mana_used at 0, the attack or support casts per bot per minute are under 90% of the reference of the B5 script, or a loadbot account is left.
+The hunt script counts a minute at a time, so `run` starts right after one of its lines: the first line with bots then comes when all are in game, and no
+line judges a bot that logged in a second before it.
 The delay numbers of the probe are in the report as they are and decide nothing: a CI runner does not measure the beta host.
 
 The casts are counted as the script says: casts / bots / minutes of --duration. The bots also cast while the others still log in, so the ramp is part of
@@ -45,6 +47,7 @@ LEVELS = '100,300,600,1000'
 REFERENCE = {'casts': 15.8, 'support_casts': 3.8}   # per bot per minute
 SHARE = 0.9
 SECONDS = {'setup': 300, 'run': 900, 'cleanup': 120}
+LINE_WAIT = 150   # s: the hunt script prints a line each 60 s
 RUN_FILE = 'loadtest-run.json'
 NAMES = {'casts': 'ataques', 'support_casts': 'suportes'}
 
@@ -60,7 +63,19 @@ def commands(facts, work):
             ('cleanup', ['cleanup'])]
 
 
-def run_check(work, runner=LQ.execute, clock=time.time):
+def wait_line(work, sleep=time.sleep):
+    """True right after the hunt script printed its next minute line, False when none came in LINE_WAIT s"""
+    def count():
+        return len(re.findall(r'\[loadtest-hunt\] t=\d+ .*\n', LQ.read(os.path.join(work, 'tfs.log'), '')))
+    before = count()
+    for _ in range(LINE_WAIT):
+        sleep(1)
+        if count() > before:
+            return True
+    return False
+
+
+def run_check(work, runner=LQ.execute, clock=time.time, wait=wait_line):
     """{'setup' / 'run' / 'cleanup': {'exit', 'output'}, 'from', 'to' (unix times of the run), 'error'}; the secrets are cut from every output"""
     try:
         facts = LQ.server_facts(work)
@@ -74,6 +89,9 @@ def run_check(work, runner=LQ.execute, clock=time.time):
         if failed and name != 'cleanup':
             continue
         if name == 'run':
+            if not wait(work):
+                out['no_line'] = failed = True
+                continue
             out['from'] = int(clock())
         code, text = runner(tool + args, facts['env'], SECONDS[name])
         if name == 'run':
@@ -119,6 +137,8 @@ def problems(run, rows):
         out.append('loadtest.py setup falhou (exit %s): %s' % ((setup or {}).get('exit'), last_line(setup)))
     elif not re.search(r'^campaign map \S+: hunting places by level:', setup['output'], re.M):
         out.append('o setup não usou o mapa da campanha')
+    if run.get('no_line'):
+        out.append('o script de caça não escreveu a linha do minuto em %d s: o ensaio não rodou' % LINE_WAIT)
     if load:
         if load['exit']:
             out.append('loadtest.py run falhou (exit %s): %s' % (load['exit'], last_line(load)))
@@ -143,9 +163,9 @@ def load_problems(text, rows):
     if not full:
         out.append('nenhuma linha [loadtest-hunt] com os %d bots' % BOTS)
     for key, why in (('faced', 'os bots não viram para um alvo: sem monstro por perto'), ('mana_used', 'o servidor não cobrou mana: as magias falham')):
-        zero = [r for r in full if not r[key]]
+        zero = [r for r in rows if not r[key]]
         if zero:
-            out.append('%s=0 na linha t=%d (%s)' % (key, zero[0]['t'], why))
+            out.append('%s=0 com bots=%d na linha t=%d (%s)' % (key, zero[0]['bots'], zero[0]['t'], why))
     rates = cast_rates(text)
     for key, want in REFERENCE.items():
         if rates[key] < SHARE * want:

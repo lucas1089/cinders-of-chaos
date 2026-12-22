@@ -86,7 +86,9 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
    A rampa conta: os bots já lançam magias enquanto os outros entram. Com 30 bots, `--ramp 1.5` dá a mesma parcela do ensaio de 300.
    A mesma conferência roda na CI, no mapa da campanha: Actions > Load rehearsal live > Run workflow (`loadtest-live.yml`).
    Ela prova os lugares, as armas e as magias. Não mede o host e não substitui o passo no beta.
-   Em cada linha `[loadtest-hunt]` do log, `armed` deve ser igual a `bots`, e `faced` e `mana_used` devem passar de zero.
+   Comece o `run` logo depois de uma linha `[loadtest-hunt]` do log. Ela sai a cada minuto, e assim os 30 já entraram na próxima.
+   Em cada linha com bots, `armed` deve ser igual a `bots`, e `faced` e `mana_used` devem passar de zero.
+   Os 30 bots cobrem as 13 classes e os quatro níveis do passo 2, com pelo menos seis bots caçando em cada nível.
    No relatório, divida `casts` e `support_casts` pelo número de bots e pela duração do `run` em minutos.
    A referência dá 15,8 ataques e 3,8 suportes por bot por minuto, ou 79 e 19 por segundo com 300 bots.
    O relatório conta as magias enviadas. O `mana_used` mostra que o servidor aceitou e cobrou as magias.

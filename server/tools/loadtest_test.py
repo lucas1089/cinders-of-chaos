@@ -11,6 +11,7 @@ import io
 import json
 import os
 import re
+import sqlite3
 import struct
 import sys
 import tempfile
@@ -258,7 +259,9 @@ for bad in ('A:0', 'A:x', 'A:-2'):
         eq(True, True, 'bad weight %r refused' % bad)
 classes = [('E', 2), ('B', 1)]
 plan = [lt.assign(i, classes, [100, 300]) for i in range(12)]
-eq(plan[:6], [('E', 100), ('E', 100), ('B', 100), ('E', 300), ('E', 300), ('B', 300)], 'class by weight, then the next level')
+eq(plan[:6], [('E', 100), ('E', 300), ('B', 100), ('E', 300), ('E', 100), ('B', 300)], 'class by weight, the levels in turn')
+for size in range(1, 7):   # whatever the number of classes: every class at every level after as many rounds as levels
+    eq(len({lt.assign(i, [('C%d' % c, 1) for c in range(size)], [1, 2, 3, 4]) for i in range(4 * size)}), 4 * size, '%d classes x 4 levels' % size)
 eq(sum(1 for c, _ in plan if c == 'E'), 8, 'weights kept')
 eq(sorted(set(plan)), [('B', 100), ('B', 300), ('E', 100), ('E', 300)], 'every class at every level')
 eq(lt.exp_for_level(100), 15694800, 'experience of level 100 (the engine formula)')
@@ -315,7 +318,7 @@ eq(lt.snap_to_spawn((1500, 1500, 8), idx), (1500, 1500, 8), 'none within reach: 
 a = lt.parse(['run', '--classes', 'Elementalist:3,Berserker', '--levels', '100,600', '--server-data', '/x', '--pull', '5,8'])
 eq((a.class_weights, a.level_list, a.pull), ([('Elementalist', 3), ('Berserker', 1)], [100, 600], (5, 8.0)),
    '--classes, --levels, --pull')
-eq(lt.class_plan(a)[:4], [('Elementalist', 100)] * 3 + [('Berserker', 100)], 'the plan of setup and run')
+eq(lt.class_plan(a)[:4], [('Elementalist', 100), ('Elementalist', 600), ('Elementalist', 100), ('Berserker', 600)], 'the plan of setup and run')
 eq(lt.class_plan(lt.parse(['run'])), None, 'no --classes: the old bots')
 eq(lt.parse(['cleanup', '--classes', 'A']).classes, 'A', 'cleanup needs no server data')
 for bad in (['--classes', 'A'], ['--classes', 'A:0', '--server-data', '/x'], ['--levels', '0'], ['--levels', ''],
@@ -710,7 +713,8 @@ with tempfile.TemporaryDirectory() as root:
     eq(st, statements(root), 'the same options give the same places')
     eq(sum("SELECT `id`, 7101034, 1 FROM `players`" in s for s in st), 20, 'every bot may stay in the zones after the campaign')
     x, y, z = ps[3]
-    eq("UPDATE `players` SET `posx` = %d, `posy` = %d, `posz` = %d WHERE `name` = 'Loadbot Aad';" % (x, y, z) in st, True,
+    eq("UPDATE `players` SET `posx` = %d, `posy` = %d, `posz` = %d WHERE `name` = 'Loadbot Aad' AND `account_id` = "
+       "(SELECT `id` FROM `accounts` WHERE `name` = 'loadbot0003');" % (x, y, z) in st, True,
        'a bot of an earlier setup moves to its place')
 
     # no place of the level: setup and run stop before anything is written or logged in, whatever the count
@@ -738,6 +742,65 @@ with tempfile.TemporaryDirectory() as root:
     fake_server(root, map_name='base')
     eq(lt.world_places(root), None, 'a world on the disk that the server does not run')
     eq(insert_positions(statements(root, count=10)), BASE_WANT, 'its places are the base map ones')
+
+# setup against a real SQL engine: a character of another account with a bot's name is never touched
+class Database:
+    def __init__(self):
+        self.db = sqlite3.connect(':memory:')
+        self.db.create_function('UNIX_TIMESTAMP', 0, lambda: 1700000000)
+        self.db.executescript('''
+            CREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, password TEXT, email TEXT, premium_ends_at INT);
+            CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, account_id INT, %s);
+            CREATE TABLE player_storage (player_id INT, key INT, value INT, PRIMARY KEY (player_id, key));''' % ', '.join(
+                c + ' INT' for c in ('group_id vocation level health healthmax experience mana manamax maglevel skill_fist skill_club '
+                                     'skill_sword skill_axe skill_dist skill_shielding cap town_id posx posy posz lastlogin looktype').split()))
+
+    def run(self, args, st):
+        out = []
+        for s in st:
+            s = s.replace('INSERT IGNORE', 'INSERT OR IGNORE').replace('ON DUPLICATE KEY UPDATE', 'ON CONFLICT DO UPDATE SET')
+            cur = self.db.execute(s)
+            if cur.description:   # as mysql --batch: a header line, then tabs; nothing for an empty result
+                rows = cur.fetchall()
+                out += ['\t'.join(str(v) for v in r) for r in ([[d[0] for d in cur.description]] + rows if rows else [])]
+        return ''.join(line + '\n' for line in out)
+
+    def rows(self, text):
+        return self.db.execute(text).fetchall()
+
+
+real_sql = lt.sql
+with tempfile.TemporaryDirectory() as root:
+    fake_server(root)
+    modes = {'classes': class_args(root, count=5), 'plain': lt.parse(['setup', '--count', '5', '--hash-iterations', '0'])}
+    for mode, a in modes.items():
+        for owner in ('someone', 'loadbot0004', None):   # another player, the account of another bot, an account that is gone
+            d = Database()
+            lt.sql = d.run
+            if owner:
+                d.db.execute('INSERT INTO accounts (id, name) VALUES (77, ?)', (owner,))
+            d.db.execute("INSERT INTO players (id, name, account_id, posx, posy, posz) VALUES (9, 'loadbot aad', 77, 1, 2, 3)")
+            before = [d.rows('SELECT * FROM ' + t) for t in ('accounts', 'players', 'player_storage')]
+            text = exits(lt.setup, a) or ''
+            eq('already belong to a character of another account: loadbot aad.' in text, True, '%s, %s: setup stops: %r' % (mode, owner, text))
+            eq([d.rows('SELECT * FROM ' + t) for t in ('accounts', 'players', 'player_storage')], before, '%s, %s: nothing written' % (mode, owner))
+        d = Database()
+        lt.sql = d.run
+        eq([exits(lt.setup, a), exits(lt.setup, a)], [None, None], '%s: setup twice over its own bots' % mode)
+        eq(d.rows('SELECT COUNT(*), COUNT(DISTINCT account_id) FROM players'), [(5, 5)], '%s: a character an account' % mode)
+    # the statements alone, without the check before them (a name taken in between)
+    d = Database()
+    d.db.execute("INSERT INTO accounts (id, name) VALUES (77, 'someone')")
+    d.db.execute("INSERT INTO players (id, name, account_id, posx, posy, posz) VALUES (9, 'Loadbot Aad', 77, 1, 2, 3)")
+    st = statements(root, count=5)
+    d.run(None, st)
+    d.db.execute('UPDATE players SET posx = 5 WHERE id != 9')
+    d.run(None, st)
+    eq(d.rows('SELECT account_id, posx, posy, posz FROM players WHERE id = 9'), [(77, 1, 2, 3)], 'the other character stays where it is')
+    eq(d.rows('SELECT player_id FROM player_storage WHERE player_id = 9'), [], 'its campaign is not marked as finished')
+    eq(d.rows('SELECT COUNT(*) FROM player_storage WHERE key = 7101034 AND value = 1'), [(4,)], 'the bots have the mark')
+    eq(d.rows('SELECT COUNT(*) FROM players WHERE posx = 5'), [(0,)], 'the bots move back to their places')
+lt.sql = real_sql
 
 # cleanup proves that no account is left
 real_sql = lt.sql

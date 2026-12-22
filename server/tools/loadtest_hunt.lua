@@ -165,6 +165,7 @@ local function step()
 		end
 		print(string.format("[loadtest-hunt] t=%d bots=%d fighting=%d armed=%d faced=%d mana_used=%d", os.time(), n,
 			fighting, withWeapon, stats.faced, stats.manaUsed))
+		io.stdout:flush() -- a console that goes to a file: tools/ci/loadtest_live.py waits for this line
 		stats.since, stats.faced, stats.manaUsed = os.time(), 0, 0
 	end
 	addEvent(step, STEP_MS)

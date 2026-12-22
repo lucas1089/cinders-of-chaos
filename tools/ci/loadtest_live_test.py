@@ -45,7 +45,7 @@ def line(t=1100, bots=30, fighting=20, armed=30, faced=300, mana=9000):
     return '[loadtest-hunt] t=%d bots=%d fighting=%d armed=%d faced=%d mana_used=%d\n' % (t, bots, fighting, armed, faced, mana)
 
 
-ROWS = L.hunt_lines(line(1020, bots=6, armed=6, faced=0, mana=0) + line(1080) + line(1140), 1000, 1240)
+ROWS = L.hunt_lines(line(1020, bots=6, armed=6, faced=9, mana=400) + line(1080) + line(1140), 1000, 1240)
 
 
 class Run(unittest.TestCase):
@@ -60,14 +60,55 @@ class Run(unittest.TestCase):
         L.LQ.write(os.path.join(self.tmp, 'client-chaos.env'), 'export CHAOS_CLIENT_KEY=%s\n' % KEY)
         L.LQ.write(os.path.join(self.tmp, 'run', 'tfs.pid'), '4321\n')
 
-    def go(self, codes):
+    def go(self, codes, line_comes=True):
         self.calls = []
+
+        def wait(work):
+            self.calls.append([None, None, None, 'wait'])
+            return line_comes
 
         def runner(argv, env, seconds):
             self.calls.append(argv)
             self.assertEqual((env['CHAOS_DB_PASS'], env['CHAOS_CLIENT_KEY']), (DB_WORD, KEY))
             return codes[argv[3]], 'says %s and %s\n' % (KEY, DB_WORD)
-        return L.run_check(self.tmp, runner, iter((1000.4, 1240.2)).__next__)
+        res = L.run_check(self.tmp, runner, iter((1000.4, 1240.2)).__next__, wait)
+        self.order = [c[3] for c in self.calls]
+        self.calls = [c for c in self.calls if c[0]]
+        return res
+
+    def test_the_run_starts_right_after_a_minute_line(self):
+        self.go({'setup': 0, 'run': 0, 'cleanup': 0})
+        self.assertEqual(self.order, ['setup', 'wait', 'run', 'cleanup'])
+        self.assertLess(L.BOTS * L.RAMP, 60 - 10, 'every bot is in game before the first line of the run')
+        res = self.go({'setup': 0, 'cleanup': 0}, line_comes=False)
+        self.assertEqual(self.order, ['setup', 'wait', 'cleanup'])
+        self.assertTrue(any('não escreveu a linha do minuto' in p for p in L.problems(res, [])))
+        log, naps = os.path.join(self.tmp, 'tfs.log'), []
+
+        def nap(seconds):
+            naps.append(seconds)
+            if len(naps) == 3:
+                L.LQ.write(log, line(900, bots=0) + '[loadtest-hunt] t=960 bots')   # half a line does not count
+            if len(naps) == 5:
+                L.LQ.write(log, line(900, bots=0) + line(960, bots=0))
+        L.LQ.write(log, '[loadtest-hunt] running (TEST ONLY)\n' + line(900, bots=0))
+        self.assertTrue(L.wait_line(self.tmp, nap))
+        self.assertEqual(len(naps), 5)
+        self.assertFalse(L.wait_line(self.tmp, lambda s: None))
+
+    def test_thirty_bots_hunt_at_every_level(self):
+        a = loadtest.parse(L.commands({'port': '1', 'key': 'k', 'pid': '2'}, self.tmp)[0][1])
+        plan = loadtest.class_plan(a)
+        world = {'temples': [(1, 1, 7)], 'spots': [(lv // 2, lv, lv * 10 + k, 5000, 8) for lv in a.level_list for k in range(9)]}
+        places = loadtest.world_positions(world, [lv for _, lv in plan], a.town_share)
+        hunting = {}
+        for (_, level), (x, y, z) in zip(plan, places):
+            if y == 5000:
+                self.assertIn((x, y, z), [s[2:] for s in loadtest.world_fit(world['spots'], level)])
+                hunting[level] = hunting.get(level, 0) + 1
+        self.assertEqual(sorted(hunting), [100, 300, 600, 1000])
+        self.assertEqual((sum(hunting.values()), min(hunting.values())), (27, 6))
+        self.assertEqual({c for c, _ in plan}, {c for c, _ in a.class_weights}, 'and every class is there')
 
     def test_the_commands_are_the_ones_of_the_script(self):
         res = self.go({'setup': 0, 'run': 0, 'cleanup': 0})
@@ -147,6 +188,26 @@ class Verdict(unittest.TestCase):
     def test_the_casts_as_the_script_counts_them(self):
         self.assertEqual({k: round(v, 2) for k, v in L.cast_rates(load_text(1404, 342)).items()}, {'casts': 15.6, 'support_casts': 3.8})
         self.assertEqual(L.problems(good(run={'exit': 0, 'output': load_text(1280, 308)}), ROWS), [], 'just over 90%')
+
+    def test_each_red_condition_alone(self):
+        """one thing wrong in a good run: exactly that cause"""
+        early = {'bots': 6, 'armed': 6, 'faced': 9, 'mana': 400}
+        ok = line(1020, **early) + line(1080) + line(1140)
+        self.assertEqual(L.problems(good(), L.hunt_lines(ok, 1000, 1240)), [])
+        for bad, words in (({'armed': 5}, 'armed=5 com bots=6'), ({'faced': 0}, 'faced=0 com bots=6'), ({'mana': 0}, 'mana_used=0 com bots=6')):
+            got = L.problems(good(), L.hunt_lines(line(1020, **dict(early, **bad)) + line(1080) + line(1140), 1000, 1240))
+            self.assertEqual((len(got), words in got[0]), (1, True), got)
+        for bad, words in (({'armed': 29}, 'armed=29 com bots=30'), ({'faced': 0}, 'faced=0 com bots=30'), ({'mana': 0}, 'mana_used=0 com bots=30')):
+            got = L.problems(good(), L.hunt_lines(line(1020, **early) + line(1080) + line(1140, **bad), 1000, 1240))
+            self.assertEqual((len(got), words in got[0]), (1, True), got)
+        got = L.problems(good(), L.hunt_lines(line(1020, bots=6, armed=6, faced=0, mana=0) + line(1080) + line(1140), 1000, 1240))
+        self.assertEqual([p.split('=0')[0] for p in got], ['faced', 'mana_used'], 'the six bots of the review')
+        for kw, words in (({'casts': 1279}, 'ataques'), ({'support': 307}, 'suportes')):
+            got = L.problems(good(run={'exit': 0, 'output': load_text(**kw)}), ROWS)
+            self.assertEqual((len(got), words in got[0]), (1, True), got)
+        for left in ('1', '30', 'unknown'):
+            got = L.problems(good(cleanup={'exit': 0, 'output': CLEAN.replace(': 0', ': ' + left)}), ROWS)
+            self.assertEqual((len(got), 'sobraram contas loadbot' in got[0]), (1, True), got)
 
     def test_every_failure_names_its_cause(self):
         def load(**kw):

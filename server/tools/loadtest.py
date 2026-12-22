@@ -43,8 +43,8 @@ player dies now and then; a level 100 bot in a level 400 area would nearly die e
 all prepare-death events, which is not what players cost). --health sets the bots' health.
 Classes (server/README.md "Load test with area classes"): --classes "Elementalist:5,Berserker:4,..." (vocation names of
 the installed data/XML/vocations.xml, weights) and --levels 100,300,600,1000 give bot i the class of a weighted round
-robin and, class by class, the next level band (assign(); setup and run need the same two options, and run uses the
-first --count of the plan). setup writes the vocation, level, its experience, health and mana by the vocation's gains,
+robin, and the levels in turn: the next bot takes the next level, and each class meets every level after as many rounds as
+there are levels (assign(); setup and run need the same two options, and run uses the first --count of the plan). setup writes the vocation, level, its experience, health and mana by the vocation's gains,
 a magic level and weapon skills of a hunter of that level (--power multiplies both: gear, gems and the tree), and 30
 days of premium (the stamina bonus of a paying player; no spell needs premium since server/README.md "Free spells"). It places the bots in hunts of their level band: the map
 markers of data/chaos_poi.lua and, through the hunt teleports' data/lib/chaos_hunt_places.lua, spawn points of the
@@ -79,7 +79,7 @@ Storms and spam (the stress test of server/README.md "Stress test"):
   --party S            every S s: invite another bot in game into a party (it joins), or leave the party
   The report counts the sessions, cut logins, the opcodes, messages and party actions sent, and every kick.
 Never run setup against a live database you cannot clean: cleanup removes exactly the loadbot accounts and their
-characters.
+characters. setup stops before it writes anything when a character of another account has a bot's name.
 
 Protocol (what the engine's protocollogin.cpp / protocolgame.cpp expect, the same as the client sends):
   every packet   u16 length, u32 adler32 of the rest, then the body; after the first packet the body is XTEA encrypted
@@ -1147,10 +1147,12 @@ def parse_weights(text):
 
 
 def assign(index, classes, levels):
-    """(class, level) of bot index: the classes round robin by weight, each class through every level band in turn
-    (setup and run compute the same, so both need the same --classes and --levels)"""
+    """(class, level) of bot index: the classes round robin by weight, the levels in turn from bot to bot, one further each
+    round. So a run smaller than a round has every level too, and each class meets every level (setup and run compute the
+    same, so both need the same --classes and --levels)"""
     wheel = [name for name, w in classes for _ in range(w)]
-    return wheel[index % len(wheel)], levels[(index // len(wheel)) % len(levels)]
+    turn, place = divmod(index, len(wheel))
+    return wheel[place], levels[(place + turn) % len(levels)]
 
 
 def exp_for_level(level):
@@ -1833,17 +1835,34 @@ def setup_classes(args, plan):
                   % (bot_name(i), vocs[cls]['id'], level, hp, hp, exp_for_level(level), mana, mana, ml, skill, skill,
                      skill, skill, skill, skill, args.town, px, py, z, acc))
         if world:
-            one = "WHERE `name` = '%s'" % bot_name(i)
+            one = "WHERE `name` = '%s' AND `account_id` = (SELECT `id` FROM `accounts` WHERE `name` = '%s')" % (bot_name(i), acc)
             st.append("UPDATE `players` SET `posx` = %d, `posy` = %d, `posz` = %d %s;" % (px, py, z, one))
             st.append("INSERT INTO `player_storage` (`player_id`, `key`, `value`) SELECT `id`, %d, 1 FROM `players` %s "
                       "ON DUPLICATE KEY UPDATE `value` = 1;" % (world['finished'], one))
     return st
 
 
+def check_names(args):
+    """exits when a character of another account has the name of a bot: INSERT IGNORE would skip that bot without a word"""
+    own = {bot_name(i).lower(): '%s%04d' % (PREFIX, i) for i in range(args.count)}
+    rows = sql(args, ["SELECT p.`name`, COALESCE(a.`name`, '') FROM `players` p LEFT JOIN `accounts` a ON a.`id` = p.`account_id` "
+                      "WHERE p.`name` IN (%s);" % ', '.join("'%s'" % bot_name(i) for i in range(args.count))])
+    taken = []
+    for line in rows.splitlines():
+        name, tab, account = line.partition('\t')
+        if tab and name.lower() in own and account.lower() != own[name.lower()]:
+            taken.append(name)
+    if taken:
+        sys.exit('setup: %d bot name(s) already belong to a character of another account: %s%s. Nothing was written; rename or '
+                 'delete those characters first' % (len(taken), ', '.join(sorted(taken)[:5]), ', ...' if len(taken) > 5 else ''))
+
+
 def setup(args):
     plan = class_plan(args)
     if plan:
-        sql(args, setup_classes(args, plan))
+        st = setup_classes(args, plan)
+        check_names(args)
+        sql(args, st)
         out = sql(args, ["SELECT p.`vocation`, p.`level`, COUNT(*) FROM `players` p JOIN `accounts` a ON a.`id` = "
                          "p.`account_id` WHERE a.`name` LIKE '%s%%' GROUP BY 1, 2;" % PREFIX])
         print('bot characters in the database (vocation, level, count):\n' + out.strip())
@@ -1866,6 +1885,7 @@ def setup(args):
                   "`looktype`) SELECT '%s', `id`, 1, %d, 100, %d, %d, 15694800, 500, 500, 1500, %d, %d, %d, %d, "
                   "UNIX_TIMESTAMP() - 86400, 128 FROM `accounts` WHERE `name` = '%s';"
                   % (bot_name(i), args.vocation, args.health, args.health, args.town, px, py, z, acc))
+    check_names(args)
     sql(args, st)
     out = sql(args, ["SELECT COUNT(*) FROM `players` p JOIN `accounts` a ON a.`id` = p.`account_id` "
                      "WHERE a.`name` LIKE '%s%%';" % PREFIX])
