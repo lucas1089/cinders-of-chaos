@@ -1,0 +1,24 @@
+--- a/src/framework/ui/uimanager.cpp
++++ b/src/framework/ui/uimanager.cpp
+@@ -91,4 +91,21 @@
+ void UIManager::render(Fw::DrawPane drawPane)
+ {
++    // Only in the disposable spell video build. Once armed, never fall
++    // back to drawing the HUD, even on a missing widget or a late popup.
++    static bool filming = false;
++    const auto caption = m_rootWidget->getChildById("spellTourFilm");
++    if (caption || filming) {
++        filming = true;
++        const auto map = m_rootWidget->recursiveGetChildById("gameMapPanel");
++        if (!map || !caption || (drawPane == Fw::MapBackgroundPane &&
++                !g_lua.callGlobalField<bool>("g_ui", "onSpellFilmFrame"))) {
++            g_logger.error("spelltour: invalid frame");
++            return;
++        }
++        map->drawSelf(drawPane);
++        if (drawPane == Fw::ForegroundPane)
++            caption->drawSelf(drawPane);
++        return;
++    }
+     m_rootWidget->draw(m_rootWidget->getRect(), drawPane);
+ #ifdef CHAOS_RMLUI

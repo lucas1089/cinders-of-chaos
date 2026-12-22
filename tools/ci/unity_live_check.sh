@@ -357,6 +357,7 @@ install_spell_showcase() {
   # Group 6 keeps /spellrank and /spellseal. HasNoExhaustion skips addCooldowns
   # entirely, so even a successful Wild Bond would send no 0xA4 (src patch 0008).
   if [ "${UL_SPELL_SHOWCASE_MODE:-forms}" = new ]; then
+    python3 -I "$REPO/tools/ci/showcase_stage.py" "$SERVER/data/world" "$SHOWCASE_AT" || die "cannot isolate film stage"
     python3 -I "$REPO/tools/ci/showcase_cooldowns.py" "$SERVER/data/XML/groups.xml" || die "cannot enable showcase cooldowns"
   fi
   local cfg="$SERVER/data/scripts/chaos/spell_ranks_config.lua"

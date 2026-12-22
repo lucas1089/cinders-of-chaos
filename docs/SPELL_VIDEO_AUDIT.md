@@ -10,7 +10,9 @@ A última coluna considera as duas opções de Forma I do roteiro e a Forma II e
 
 ## Palco descartável
 
-O servidor usa um Rat de teste e conserva os lobos do Beastmaster. O cliente confere um único inimigo vivo antes de cada lançamento. As três cenas direcionais 257, 344 e 440 viram o personagem para ele. O modo `forms` conserva seu grupo original.
+O servidor usa um Rat de teste e conserva os lobos do Beastmaster. Antes da partida, o modo `new` remove os pontos nativos de monstros até 32 casas da origem e dois andares acima e abaixo, só no XML descartável. Na [gravação do Templar](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51139016551), os ratos laterais de 4,6 e 24,8 s coincidem com os pontos de 20 s nas colunas −7, −6 e +5. A limpeza a cada 250 ms chegava depois do desenho.
+
+O cliente de vídeo desenha apenas o mapa e a legenda. Isso preserva os efeitos no mapa e exclui os painéis, inclusive a mensagem de história enviada também por texto após 30 s de sessão. Antes de desenhar cada quadro, inclusive nas esperas e trocas, conta os monstros conhecidos na área do cliente. Exige um Rat vivo entre uma e três casas no mesmo andar e permite somente os lobos próprios do Beastmaster. Uma falha invalida o filme inteiro. A gravação termina antes da saída do cliente. A verificação usa o estado de desenho e não analisa os pixels do MP4. O cliente confere um único inimigo vivo antes de cada lançamento. As três cenas direcionais 257, 344 e 440 viram o personagem para ele. O modo `forms` conserva seu grupo original.
 
 No processo de vídeo, `test_spelltour/spelltour.lua` usa `game_chaosweather/chaosweather.lua` e `chaosambient.lua` para desligar chuva, brasas, poeira e partículas. Em `game_visualfx/visualfx.lua`, a opção `atmosphere` em 1 desliga névoa, fachos, grão e partículas do bioma. A opção `screenGrade` em falso desliga vinheta e cor por região. A fila de `game_chaosnotify/notifications.lua` fica vazia e sem novos avisos. Luz das magias, efeitos de combate, áudio e legenda permanecem. Nenhuma preferência é gravada.
 
