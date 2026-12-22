@@ -345,6 +345,11 @@ install_tester_helper() {
 # top-level switch; the repository's file stays false), and the TEST ONLY pack helper goes into data/scripts. Both before tfs starts.
 install_spell_showcase() {
   [ "${UL_SPELL_SHOWCASE:-0}" = 1 ] || return 0
+  # Group 6 keeps /spellrank and /spellseal. HasNoExhaustion skips addCooldowns
+  # entirely, so even a successful Wild Bond would send no 0xA4 (src patch 0008).
+  if [ "${UL_SPELL_SHOWCASE_MODE:-forms}" = new ] && [[ ",${UL_SPELL_SHOWCASE_CLASSES:-}," == *,beastmaster,* ]]; then
+    python3 -I "$REPO/tools/ci/showcase_cooldowns.py" "$SERVER/data/XML/groups.xml" || die "cannot enable showcase cooldowns"
+  fi
   local cfg="$SERVER/data/scripts/chaos/spell_ranks_config.lua"
   [ -f "$cfg" ] || die "no $cfg (install_all.py did not put the spell ranks there)"
   # O709: the repository's switch is true now, so this only keeps the run right if a copy still has it false
