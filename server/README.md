@@ -48754,7 +48754,12 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
   as a ringed ball (308): it sends the skulls and bones `sc3_grave_swarm` (299). That art is 3 x 3 and stands one tile up
   and left of its line, so its row carries `dx`, `dy` (`SHIFTED` in the tool) and the door moves both ends. The other
   3 x 3 projectiles of the table still go out without theirs. `craft_check.py` fails both figures (6 and 4 rows off, 3
-  allowed): they are visual exceptions for the owner. Test: `tools/map_new_spell_pack_fx_test.py`.
+  allowed): the owner saw them and accepted both as visual exceptions (2026-12-22). Test: `tools/map_new_spell_pack_fx_test.py`.
+- **The offset only for who draws the art.** The engine swaps a wide id for its one-byte fallback per connection, after the
+  positions are fixed (src-patch 0094). So `C.shoot` sends a moved missile in two packets: the blank missile 419 on the plain
+  line, whose fallback is the row's `fb`, then the art on the moved line with no fallback. A 16-bit client draws only the
+  art, a one-byte client only the fallback, on its own line. Keep 419 blank (the padding of the Templar block). An end past
+  65534 leaves both ends as they are. Test: the two observers of `tests/new_spell_fx_test.lua`.
 - **Door.** `chaos_new_spell_fx.lua` reads the pack ids first (`C.PACK`), the code art after. A wave or line spell
   with a heading set sends one effect from the caster facing its way (`_attackkit.lua`). The gate stays pair 121.
   A pack missile above 255 falls back to its one-byte `fb` on an old client (O737).
