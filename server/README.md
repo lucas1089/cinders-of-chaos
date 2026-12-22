@@ -6551,7 +6551,7 @@ convenience only, never power. Every price was decided on 2026-10-14 (owner dele
   exclusive), `tests/transmog_test.lua`, `tests/cosmetics_test.lua` (shaders on and priced), `tests/season_test.lua`
   (the new categories for season characters), `tests/shop_payments_test.lua`, client `game_shop/rotation_test.lua`,
   website `chaos_coins_test.php`, `chaos_pay_test.php`, `chaos_donation_page_test.php`, `chaos_legal_pages_test.php`.
-- **Beta:** while `Chaos.beta.enabled` is on, every account gets 5,000 Chaos Coins once, at its first new character's
+- **Beta:** while `Chaos.beta.enabled` is on, every account gets 500 Chaos Coins once, at its first new character's
   first login ("Beta starter coins"); they are wiped at launch.
 
 ### Store price review: level prices, account discount, weekly groups (O317, owner 2026-10-29)
@@ -11426,7 +11426,7 @@ config.lua): outfit looks 3511-3524 need pair 72, 3555-3560 pair 78, 3589-3733 p
 cosmetics_config.lua entry with `pair = N` that pair. A bot never sends a look the pair does not draw.
 
 **Coins.** No real money anywhere. The store (opcode 218) is used only with the open beta's starter coins (`beta_config.lua`
-`starterCoins = 5000`, given once per account at the first login of a new character while `enabled = true`; every beta character gets
+`starterCoins = 500`, given once per account at the first login of a new character while `enabled = true`; every beta character gets
 them, the testers included). A buyer by taste buys at most 2 offers a run, each at most half its coins, in a category it wants. At launch
 (`enabled = false`) the testers have no coins and buy nothing. The coins, the purchases, the beta grant and every cosmetic unlock stay on
 the tester accounts and characters (`chaos_shop_coins`, `chaos_shop_purchases`, `chaos_beta_grants`, `chaos_cosmetics` by account id,
@@ -33582,9 +33582,10 @@ form cleanly, so at login (after `delayMs`, 2.5 s) such an account gets two line
 
 ## Beta starter coins (`beta.lua`, `beta_core.lua`, `beta_config.lua`, `sql/chaos_beta.sql`)
 
-Owner request (beta only): testers start with 5,000 Chaos Coins so they can try every store feature. One switch,
+Owner request (beta only): testers start with 500 Chaos Coins so they can try the store (500 since the owner decision of
+2026-12-22, 5,000 before; the coin top-up cron `/etc/cron.d/chaos-beta-coins` is not used in the beta). One switch,
 `Chaos.beta` (`beta_config.lua`): `enabled` (true now; **set it to false on the launch server**, docs/LAUNCH.md section 11)
-and `starterCoins` (5000).
+and `starterCoins` (500).
 
 - **Once per account.** Chaos Coins belong to the account (`chaos_shop_coins`), so the grant does too. At a character's
   first login (`Player:getLastLoginSaved() == 0`; `firstLoginOnly`) `beta.lua` writes the account's row in
@@ -40549,7 +40550,7 @@ never a guess.
 |---|---|---|---|
 | `beta_config` | `beta_config.lua` `enabled` | true unless using Conferir beta (`--beta`), or unreadable | |
 | `beta_mode` | `beta_mode_config.lua` `enabled` (file only: beta mode is read at the start of the scripts) | true, or unreadable | |
-| `beta_cron` | `/etc/cron.d/chaos-beta-coins` (`CHAOS_BETA_CRON` for tests) | the file exists | |
+| `beta_cron` | `/etc/cron.d/chaos-beta-coins` (`CHAOS_BETA_CRON` for tests) | the file exists, also with `--beta` | |
 | `payments` | `pay-status`: providers, mock flag, Mercado Pago token kind | a mock provider; no payments status | no live provider; a Mercado Pago TEST token |
 | `test_files` | `zz_*` and `ztest*` under `data/scripts`, `ztest*` in the server folder | any (5 listed) | |
 | `timezone` | `chaos_timezone.py` (see Timezone guard) | not on the expected zone and offset | |

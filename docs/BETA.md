@@ -61,8 +61,8 @@ Um sistema desligado não mostra janela nem cartão no menu, e os testes de bot 
 | Altar das Brasas, mecânica da Temporada 1 | `altar_config.lua` `enabled` | **só se passar** | Seção 3.3. |
 | Mapa da campanha, continente contínuo | mundo instalado, `mapName` | **sim, se estável** | Seção 3.5. |
 | PvP | `pvp_optin_config.lua` `enabled` (O986) | **só opcional, por escolha do jogador** | Seção 3.6. |
-| Moedas de teste | `beta_config.lua` `enabled` | ligado | Desligar no lançamento. |
-| Modo beta, limites diários e semanais | `beta_mode_config.lua` `enabled` | **O dono decide** | Recomendado: desligado, para medir o ritmo real. |
+| Moedas de teste | `beta_config.lua` `enabled` | ligado | 500 por conta (dono, 22/12/2026). Desligar no lançamento. |
+| Modo beta, limites diários e semanais | `beta_mode_config.lua` `enabled` | **desligado** (dono, 22/12/2026) | Os limites diários e semanais valem no beta, para medir o ritmo real. |
 | Bazar de personagens | `bazaar_config.lua` | desligado (O868) | |
 | Guerra dos Reinos | `realmwar_config.lua` | desligado (dono) | |
 | Sendas Errantes | `wandering_paths_config.lua` | desligado | Só liga se o teste `wandering_paths` passar ao vivo antes do congelamento. |
@@ -189,9 +189,10 @@ Se o O986 não passar no seu teste até 08/01, o beta abre com `worldType "no-pv
 - Pagamentos desligados. Pix e PayPal em `off` no `/etc/chaos/payments.env`, nunca `mock`.
   No jogo, `beta_config.lua` `payments = false` desliga Pix e PayPal enquanto o beta está ligado. A aba Doar some do cliente.
   No site, o item Doar do menu some quando nenhum método tem provedor. O `pay-set` de um provedor já mostra ou esconde o item.
-- Moedas de teste: `beta_config.lua` dá 5.000 Chaos Coins uma vez por conta, na primeira entrada do primeiro personagem novo.
-- O cron `/etc/cron.d/chaos-beta-coins` pode manter todo saldo em 100.000.000. **O dono decide** se usa.
-  Antes do wipe e do lançamento: apagar o cron e pôr `beta_config.lua` `enabled = false` (docs/LAUNCH.md seção 11).
+- Moedas de teste: `beta_config.lua` dá 500 Chaos Coins uma vez por conta, na primeira entrada do primeiro personagem novo (dono, 22/12/2026).
+- O cron `/etc/cron.d/chaos-beta-coins`, que mantinha todo saldo em 100.000.000, **não é usado no beta** (dono, 22/12/2026).
+  Nenhum instalador cria esse cron. O `launch-check --beta` dá FAIL em `beta_cron` se o arquivo existir: apagar.
+  Antes do wipe e do lançamento: conferir que o cron não existe e pôr `beta_config.lua` `enabled = false` (docs/LAUNCH.md seção 11).
 - Correção pontual: `/coins <personagem>, <quantia>` (grupo 5+), ou o painel de admin, Loja > Dar Chaos Coins.
 - Dizer em todo lugar: as moedas do beta não são reais e somem no lançamento.
 
