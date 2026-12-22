@@ -379,7 +379,7 @@ acceptCb:register()
 local slice, ticks = 0, 0
 local think = GlobalEvent("ChaosIdleHallThink")
 function think.onThink(interval)
-	if not cfg.enabled then
+	if not cfg.enabled or (Chaos.campaignActive and Chaos.campaignActive()) then
 		return true
 	end
 	local slices = math.max(1, cfg.slices or 10)

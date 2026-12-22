@@ -264,6 +264,10 @@ ok(type(EventCallback.onItemMoved) == "function" and type(EventCallback.onMoveCr
 ChaosCampaign = {active = function() return true end}
 globals.ChaosIdleHallStartup.onStartup()
 eq(#created, 0, "campaign world: no fixture placed")
+for _ = 1, 3 * math.floor(60000 / math.max(1, cfg.thinkMs or 1000)) do
+	globals.ChaosIdleHallThink.onThink(cfg.thinkMs)
+end
+eq(#created, 0, "campaign world: the think lays no fixture either (its 60 s retry)")
 ChaosCampaign = nil
 globals.ChaosIdleHallStartup.onStartup()
 eq(#IH.temples, 1, "the temples read at startup")

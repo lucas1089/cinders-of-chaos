@@ -46498,10 +46498,11 @@ at map load with a warning. `building_families.json` marks them `moveable`, and 
 house tiles (`world_gen.drop_house_movables`). The plain world generator keeps them: its held O855 bytes stay.
 
 **Base map systems on the campaign world.** `Chaos.campaignActive()` (chaos_constants.lua) is true while the campaign
-world runs. Then the systems that anchor on base map tiles stand down: the area generator's hunt entrances (unless the
+world runs. Then the systems that anchor on base map tiles stand down: the area generator's hunt entrances and the exits' way back to them (unless the
 world names `areagen.<id>.entrance`), the boss lairs, the guild hub's ways back and the idle hall. A faction NPC
 whose base town is missing (Cantor Velith) stands in its campaign stall. The invasion and merchant town areas take the
-campaign city's name (`world_places.py`), not "Thornmere". The base map keeps every behaviour.
+campaign city's name (`world_places.py`), not "Thornmere", and the invasions and world events pick only the areas the
+world names (`ChaosInvasion.onMap`: no storm in "the Thornmere wilds"). The base map keeps every behaviour.
 
 **Signs.** The sign item (the base sign series 5332-5360, one icon a trade) stands on the wall beside the door.
 `campaign.lua` writes its text at startup, the same way as the act signs. The text has the pt-BR line first, then

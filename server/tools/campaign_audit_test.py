@@ -186,6 +186,10 @@ for c in cities:
     spots = [tuple(n['at']) for n in c['npcs']] + [tuple(n['at']) for n in npcs if n['city'] == c['id']]
     ok(len(spots) == len(set(spots)), '%s: one NPC a spot' % c['id'])
     ok(all(s in world['walk'] for s in spots), '%s: every NPC on walkable ground' % c['id'])
+# run 50917783128: no moveable item on a house tile (the engine drops it at load: "Moveable item ... in house")
+_mov = WG.house_movables()
+ok(world['house_of'] and not [t for t in world['house_of'] if any(i in _mov for i, _a in world['tiles'][t]['items'])],
+   'no moveable item on a house tile of the small world')
 # O1030: our NPCs in their stalls of the market, behind a counter, the sign at the door
 ok(not [f for f in bad if f.startswith('shops: ')], 'the stalls of the small world pass: %s' % [f for f in bad if f.startswith('shops')][:3])
 ok(not WC.shop_faults(world), 'shop_faults is empty on the small world: %s' % WC.shop_faults(world)[:3])
