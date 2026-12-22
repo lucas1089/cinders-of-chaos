@@ -13541,14 +13541,22 @@ The workflow installs the campaign from this revision with the server and map as
 Read the **rift_combat** row in the live-testers artifact. A green job alone says nothing about the fight.
 This check runs only when selected alone. The guided checklist and `closed_rift_atlas` retain their TEST ONLY seal.
 
-* Setup uses the first tester (Mystic), the plain class weapon from `tester_helper.lua` supplies and the normal
-  `gear_up` purchases from the Gambler. That row records gear, passive points, setup travel and any test gold.
-  The check lists the worn weapon and basic armor IDs, attack rotation and starting stock. The class spell list
+* Helper v84 skips the class kit for this run. The Mystic kit wand (27665) requires level 250.
+  The fresh level-100 Mystic gets 20,000 TEST ONLY bank gold. During setup `gear_up` buys a usable weapon
+  and basic armor from Mordecai Ashwager (Gambler), with the installed class and level rules. The check
+  requires a worn weapon and at least one basic armor piece. It lists their IDs, rotation and starting stock.
+  An older helper lacks the combat proof and cannot produce PASS. Other modes keep their kit and replies.
+* Prices depend on stock. Read the actual gold for each confirmed piece, weapon and reroll in `gear_up`,
+  alongside passive points, setup travel and any additional TEST ONLY grant. There is no fixed total.
+  The bot keeps 5,000 in reserve and caps purchases at 4,000,000 per armor piece and 6,000,000 per weapon.
+  Extra bank grants stop at 8,000,000 per setup. The helper also limits grants to 3,000,000 per request
+  and 16,000,000 per tester until reload. These are ceilings, not observed expenses.
+* The class spell list
   and Auto rotation come from `testers.py` class setup and the installed spells. The guard casts attacks and heals.
   Supplies give 100 health potions (7618) and 100 mana potions (7620). Veyra can replace missing stock before entry.
   No Everfull flasks or helper refills. The tester receives one unmodified tier-one key and uses the item packet.
 * Inside, the bot takes the engine path one step at a time, uses ladders and fights the nearest targets.
-  The server owns the clock and revives. A death continues the same run without another key, gear or town trip.
+  The 30-second blocked-path check counts walking time only. The server owns the clock and revives. A death continues the same run without another key, gear or town trip.
   The tier-one layout allows 1,000 seconds and normally three lives including the last one. The third death ends it.
 * PASS requires observed movement, the pack quota, direct weapon and spell damage on both packs and guardian,
   the same solo run ending in success before its deadline and a fresh Atlas gaining at least one earned and free point.

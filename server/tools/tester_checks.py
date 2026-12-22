@@ -3563,7 +3563,8 @@ async def check_rift_combat(io, name, cls, level):
             spells = [sp['name'] for sp in bot.rotation if sp.get('group') == 'attack']
             kit = 'weapon %s armor %s potions HP/MP %s/%s rotation %s' % (
                 (weapon or {}).get('id'), armor, stock.get('health'), stock.get('mana'), ', '.join(spells))
-            if why or not weapon or not armor or not spells or not all(0 < stock.get(k, 0) <= POTION_WANT for k in ('health', 'mana')):
+            if (why or not weapon or not equip_fitter(io, cls, level)(weapon) or not armor or not spells
+                    or not all(0 < stock.get(k, 0) <= POTION_WANT for k in ('health', 'mana'))):
                 return fail('incomplete loadout: ' + kit)
             trace = dict(faults=[], steps=0, kills=0, boss_seen=False, hp=None, fought=0, stuck=None, floor=False,
                          level=100, theme=None, kit=kit, started=time.monotonic(), moved=False, deaths=0)
@@ -3877,6 +3878,7 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
     elapsed, misses, fight_since, last_kills, looted = 0.0, 0, None, None, 0.0
     first_kills = None
     budget = trace['limit'] + 5 if combat else RIFT_BUDGET
+    walk_time = 0.0  # the rift clock keeps running during fights, the blocked-step clock does not
     home = home_rule('rift_walk', name, cls, trace.get('level'))   # O659: the way home of a second retreat
     keep_trace(io, trace)   # O809
     while io.alive() and elapsed < budget:
@@ -3949,7 +3951,7 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
             await io.use_at((u['x'], u['y'], u['z']), u.get('clientId'), u.get('stack', 1))
             trace['uses'] = trace.get('uses', 0) + 1
         elif g.get('mode') == 'walk' and isinstance(g.get('goal'), dict):
-            plan = r['walker'].steps(s['pos'], g['goal'], RIFT_STEPS, elapsed)
+            plan = r['walker'].steps(s['pos'], g['goal'], RIFT_STEPS, walk_time)
             if not r['walker'].blocked:   # the engine's path first (walls, doors); the side step only when the way is blocked
                 got = await hcmd(io, r, 'rift path', 'rift')
                 if isinstance(got, dict) and str(got.get('err')) == 'another floor':
@@ -3957,12 +3959,14 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
                     break
                 steps = raid_path_steps((got or {}).get('path')) if isinstance(got, dict) and not got.get('err') else []
                 plan = steps[:RIFT_STEPS] or plan
-            if r['walker'].stuck(elapsed) >= RIFT_STUCK:
+            if r['walker'].stuck(walk_time) >= RIFT_STUCK:
                 trace['stuck'] = (s['pos']['x'], s['pos']['y'])
                 break
         elif g.get('mode') == 'wait' and g.get('area') == 'pack' and not trace['kills']:
             trace['floor'] = True   # the monsters left are on another floor
             break
+        if plan:
+            walk_time += len(plan) * RAID_STEP + RAID_LOOK
         for step in plan:
             await raid_walk(io, r, step)
             trace['steps'] += 1

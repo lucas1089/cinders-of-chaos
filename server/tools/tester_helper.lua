@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 83
+HELPER_VERSION = 84
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -5431,7 +5431,8 @@ local function supplies(player)
 	if not bag then
 		bag = player:addItem(BACKPACK, 1, false, 1, CONST_SLOT_BACKPACK)
 	end
-	local K = ChaosTestKit
+	-- F5 buys a level-appropriate weapon at the Gambler. The Mystic kit wand requires level 250.
+	local K = not H.riftCombatOnly() and ChaosTestKit
 	local kit = K and K.kits and K.kindFor and K.kits[K.kindFor(player:getVocation():getId())]
 	for _, slot in ipairs({CONST_SLOT_LEFT, CONST_SLOT_RIGHT}) do
 		local id = kit and kit.slots and kit.slots[slot]

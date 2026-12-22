@@ -762,6 +762,35 @@ class RiftCombat(unittest.TestCase):
             del io.damage[key]
             self.assertEqual(run(TX.check_rift_combat(io, 'A', 'Mystic', 100)).status, TX.FAIL, key)
 
+    def test_overlevel_weapon_stops_before_the_key(self):
+        io = self.Game()
+        io.equip_rules = lambda: {'rule': {42: (250, 0)}}
+        result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+        self.assertEqual(result.status, TX.FAIL)
+        self.assertNotIn('rift key 1', io.commands)
+
+    def test_fight_time_does_not_count_as_a_blocked_walk(self):
+        class LongFight(self.Game):
+            async def helper(self, command, kind, wait=4):
+                s = await super().helper(command, kind, wait)
+                if command != 'rift state' or not self.entered or self.looks <= 3:
+                    return s
+                if self.looks <= 39 or self.blocked:
+                    self.sealed = False
+                    s['pos']['x'] = 10  # first step met the pack and did not land
+                    s['run'].update(state='running', left=1000 - self.looks, boss='waiting', killed=0)
+                    s['guide'] = dict(mode='fight' if self.looks <= 38 else 'walk', goal=dict(x=19, y=10, z=7))
+                return s
+
+        for blocked in (False, True):
+            io = LongFight()
+            io.blocked = blocked
+            result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.FAIL if blocked else TX.PASS, result.detail)
+            if blocked:
+                self.assertIn('path blocked', result.detail)
+                self.assertGreaterEqual(io.t, 35 + TX.RIFT_STUCK)
+
     def test_server_revive_or_last_life(self):
         for deaths in (1, 3):
             io = self.Game()
