@@ -52,6 +52,7 @@ BALANCE = os.path.join(SERVER, 'data', 'scripts', 'chaos', 'spell_upgrade_balanc
 COMBOS = os.path.join(SERVER, 'data', 'scripts', 'chaos', 'spell_combos_config.lua')
 COMBO_LUA = os.path.join(SERVER, 'tools', 'combo_numbers.lua')
 AWAKENING_LUA = os.path.join('tools', 'awakening_numbers.lua')
+LUA_BINARIES = (os.environ['LUAJIT'],) if 'LUAJIT' in os.environ else ('luajit', 'lua5.3', 'lua53')
 PROGRESSION = os.path.join('tools', 'progression_model.lua')
 MEASURED = os.path.join(SERVER, 'data', 'spells', 'class_dps_measured.csv')
 LEVELS = (100, 500, 1000)
@@ -228,7 +229,7 @@ def combos_numbers(path=COMBOS):
     key = ('comboNumbers', path)
     if key not in _CACHE:
         out, last = None, None
-        for exe in ('luajit', 'lua5.3'):
+        for exe in LUA_BINARIES:
             try:
                 r = subprocess.run([exe, COMBO_LUA, path], cwd=SERVER, capture_output=True, text=True, timeout=120)
             except FileNotFoundError:
@@ -306,7 +307,7 @@ def awakening_numbers():
     data/spells/awakened.csv, from the one implementation (tools/awakening_numbers.lua)"""
     if 'awakening' not in _CACHE:
         out, last = None, None
-        for exe in ('luajit', 'lua5.3'):
+        for exe in LUA_BINARIES:
             try:
                 r = subprocess.run([exe, AWAKENING_LUA], cwd=SERVER, capture_output=True, text=True, timeout=120)
             except FileNotFoundError:
@@ -522,7 +523,7 @@ def form_rows():
                 m = model.get(s['words'])
                 t5.append('%d\t%s' % (s['id'], m['t5'] if m and s['group'] == 'attack' else 1))
         out, last = None, None
-        for exe in ('luajit', 'lua5.3'):
+        for exe in LUA_BINARIES:
             try:
                 r = subprocess.run([exe, FORMS_LUA], cwd=SERVER, input='\n'.join(t5) + '\n', capture_output=True, text=True, timeout=300)
             except FileNotFoundError:
@@ -610,18 +611,21 @@ def minutes_per_level():
     (the model derives H and the gain from it; O709: the default of progression_model.lua is the upgrades mode now)"""
     if 'minutes' not in _CACHE:
         import json
-        last = None
-        for exe in ('luajit', 'lua5.3'):
+        for exe in LUA_BINARIES:
             try:
                 r = subprocess.run([exe, PROGRESSION, '--today', '--sp-pace', '--curve-json', '2250'], cwd=SERVER, capture_output=True, text=True, timeout=300)
             except FileNotFoundError:
                 continue
-            if r.returncode == 0:
-                last = json.loads(r.stdout)
-                break
-        if last is None:
+            if r.returncode:
+                raise RuntimeError(f'{exe} {PROGRESSION} --curve-json failed ({r.returncode}): {r.stderr.strip()}')
+            levels = json.loads(r.stdout)['levels']
+            curve = {int(k): float(v) for k, v in levels.items()}
+            if curve.keys() != set(range(1, 2251)):
+                raise RuntimeError(f'{PROGRESSION} --curve-json expected levels 1 through 2250')
+            _CACHE['minutes'] = curve
+            break
+        else:
             raise RuntimeError('progression_model.lua --curve-json needs luajit or lua5.3')
-        _CACHE['minutes'] = {int(k): float(v) for k, v in last['levels'].items()}
     return _CACHE['minutes']
 
 

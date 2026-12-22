@@ -2,8 +2,6 @@
 -- O135: the leveling journey stays smooth. Unit tests of tools/progression_model.lua and the check itself:
 -- the experience stage table of tools/late_game.py, the minutes per level from 8 to 2200, the hunts of the pool and
 -- of the teleport hall in reach of every level. Also pins the old table's cliff, so the check is known to bite.
-local POSIX = dofile("tests/lib/posix.lua")
-POSIX.need("progression_test", "ls")
 ChaosProgressionLib = true
 local M = dofile("tools/progression_model.lua")
 local n = 0
@@ -33,6 +31,19 @@ local r = M.runs(1, 10, function(L) return L == 2 or L == 3 or L == 10 end)
 eq(#r, 2); eq(r[1][1], 2); eq(r[1][2], 3); eq(r[2][1], 10); eq(r[2][2], 10)
 local bands = {{0, 0, "a", 100}, {0, 0, "b", 130}, {0, 0, "c", 70}, {0, 0, "d", 131}}
 eq(M.hallCount(bands, 100, {lo = 0.7, hi = 1.3}), 3, "70, 100 and 130 are in reach of 100, 131 is not")
+
+-- A pipe can close successfully even when the listing stops after one file.
+local function listingFailure(output, expected)
+	local popen = io.popen
+	io.popen = function()
+		return {lines = function() return output:gmatch("[^\n]+") end, close = function() return true end}
+	end
+	local success, err = pcall(M.load)
+	io.popen = popen
+	ok(not success and err:find(expected, 1, true), tostring(err))
+end
+listingFailure("tools/areaplan/plans/partial.json\n", "failed to list tools/areaplan/plans")
+listingFailure("DONE\n", "no files matching tools/areaplan/plans/*.json")
 
 -- the repository's data: smooth
 local env = M.load()

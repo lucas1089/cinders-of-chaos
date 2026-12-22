@@ -2,9 +2,11 @@
 """Tests of spell_upgrade_model.py (O686 phase 3): the rank curve against the design's table, the power and the health curve, the
 switch (off = today, on = the gain and H), the PvP half rule, the parts, the check on the committed files and on broken ones, and that
 every balance model answers the --upgrades flag."""
+import json
 import os
 import subprocess
 import sys
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -23,6 +25,36 @@ def check(cond, msg):
 
 def near(a, b, tol, msg):
     check(abs(a - b) <= tol, '%s: %s vs %s (tolerance %s)' % (msg, a, b, tol))
+
+
+# A broken listing must reach the caller, even when a second interpreter is installed.
+for result, expected in (
+    (subprocess.CompletedProcess([], 1, '', 'failed to list plans'), 'failed to list plans'),
+    (subprocess.CompletedProcess([], 0, '{"levels":{"1":0.1}}', ''), 'expected levels'),
+):
+    with patch.object(subprocess, 'run', return_value=result) as run:
+        try:
+            SU.minutes_per_level()
+        except RuntimeError as exc:
+            check(expected in str(exc), str(exc))
+        else:
+            check(False, 'broken progression input accepted')
+        check(run.call_count == 1 and 'minutes' not in SU._CACHE, 'no retry or cache on broken input')
+
+
+# Exercise the Windows executable name and the full curve without launching Lua.
+with patch.dict(SU._CACHE, clear=True), patch.object(SU, 'LUA_BINARIES', ('luajit', 'lua5.3', 'lua53')):
+    payload = json.dumps({'levels': {lv: lv / 10 for lv in range(1, 2251)}})
+    with patch.object(subprocess, 'run', side_effect=[
+        FileNotFoundError(), FileNotFoundError(), subprocess.CompletedProcess([], 0, payload, ''),
+    ]) as run:
+        check(SU.minutes(2250) == 225 and SU.minutes(1) == 0.1, 'complete progression curve')
+        check(run.call_args.args[0] == ['lua53', SU.PROGRESSION, '--today', '--sp-pace', '--curve-json', '2250'],
+              'Lua 5.3 on Windows reads the same SP curve')
+
+if sys.argv[1:] == ['--inputs-only']:
+    print('spell_upgrade_model_test inputs: %s' % ('FAILED' if failures else 'ok'))
+    sys.exit(1 if failures else 0)
 
 
 # ---- the rank curve: the design's cost table (docs/SPELL_UPGRADES.md 1.4) and the hours of 5.3
@@ -146,6 +178,8 @@ rest = SU.from_argv(['--check', '--upgrades', '--levels', '1'])
 check(rest == ['--check', '--levels', '1'] and SU.active(), '--upgrades is taken out of the arguments and sets the mode')
 rest = SU.from_argv(['--today'])
 check(rest == [] and not SU.active(), '--today sets it off')
+SU.set_mode(None)
+check(SU.main(['--check', '--today']) == 0 and not SU.active(), '--check --today checks the switch-off model')
 SU.set_mode(None)
 check('ON' in SU.banner() or 'off' in SU.banner(), 'the banner')
 
