@@ -48749,6 +48749,12 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
   square, a box, a big UI disc, an object or a pin, showed another element, or were too faint. The rule no longer
   offers the sc3 floors, vents, mines and markers, the m4 sigils and traps or the mv pings. Hand picks are claimed
   first and the plain alts last, so neither takes a pick of another name.
+- **Two projectiles swapped (owner 2026-12-22).** Anvil Toss (265) read as a steel star (333): it sends the tumbling
+  boulder `sc3_stone_lob` (338), the nearest heavy object, as the pair holds no whole anvil. Skeletal Volley (382) read
+  as a ringed ball (308): it sends the skulls and bones `sc3_grave_swarm` (299). That art is 3 x 3 and stands one tile up
+  and left of its line, so its row carries `dx`, `dy` (`SHIFTED` in the tool) and the door moves both ends. The other
+  3 x 3 projectiles of the table still go out without theirs. `craft_check.py` fails both figures (6 and 4 rows off, 3
+  allowed): they are visual exceptions for the owner. Test: `tools/map_new_spell_pack_fx_test.py`.
 - **Door.** `chaos_new_spell_fx.lua` reads the pack ids first (`C.PACK`), the code art after. A wave or line spell
   with a heading set sends one effect from the caster facing its way (`_attackkit.lua`). The gate stays pair 121.
   A pack missile above 255 falls back to its one-byte `fb` on an old client (O737).

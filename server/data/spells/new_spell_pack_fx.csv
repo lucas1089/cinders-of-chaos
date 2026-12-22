@@ -86,7 +86,7 @@ nsf_necromancer_bone_mend,Necromancer,bone_mending,heal,nsfx,heal,mv_status_rene
 nsf_necromancer_bone_spikes,Necromancer,ossuary_wall,A2,nsfx,beam,m3_rubble_fault_line,7246,sc3_spirit_rupture,8972,physical,"rule; alt: a skull burst for the bones, not a blue void eddy"
 nsf_necromancer_bone_spin,Necromancer,bone_chain,A2,nsshot,missile,sc3_grave_twin,300,,,physical,missile: bones turning in flight (steel_disc went to the warrior shield)
 nsf_necromancer_bone_splinters,Necromancer,skeletal_volley,A1,nsfx,hit,sc3_steel_graze,8978,,,physical,rule
-nsf_necromancer_bone_throw,Necromancer,skeletal_volley,A1,nsshot,missile,sc3_sand_lob,308,,,physical,rule
+nsf_necromancer_bone_throw,Necromancer,skeletal_volley,A1,nsshot,missile,sc3_grave_swarm,299,,,physical,"missile: a volley of skulls and bones, not a ringed ball"
 nsf_necromancer_calcify,Necromancer,calcify,buff,nsfx,buff,sc3_sand_skin,9011,,,physical,rule
 nsf_necromancer_chill_mist,Necromancer,graveyard_chill,aura,nsfx,aura,mv_aura_abyssal_gaze_shadow,7909,,,death,rule
 nsf_necromancer_corpse_feast,Necromancer,corpse_feast,heal,nsfx,heal,mv_aura_death_shroud_void,7932,,,death,rule
@@ -209,7 +209,7 @@ nsf_thief_steel,Thief,kunaifan,A1,nsfx,cone,m3_blackout_pillar_path,5629,sc3_ste
 nsf_thief_thousand,Thief,thousandcuts,A5,nsfx,hit,sc3_steel_crater,8977,,,physical,rule
 nsf_thief_tonic,Thief,banditstonic,heal,nsfx,heal,sc3_verdant_siphon,9024,,,earth,"heal: green life drawn in, not poison slime"
 nsf_thief_windpath,Thief,windpathblade,A3,nsfx,tile,sc3_thunder_cross,8853,,,energy,"tile: energy bursting along the path, not a pink arcane shard"
-nsf_warrior_anvil,Warrior,anvil_toss,A1,nsshot,missile,sc3_steel_lob,333,,,physical,"missile: a lobbed steel weight reads as the anvil, not the teal wind drill"
+nsf_warrior_anvil,Warrior,anvil_toss,A1,nsshot,missile,sc3_stone_lob,338,,,physical,"missile: a tumbling boulder, the nearest heavy object (no whole anvil in the pair), not a steel star"
 nsf_warrior_anvilring,Warrior,anvil_toss,A1,nsfx,hit,mv_impact_rampage_steel,8215,,,physical,rule
 nsf_warrior_banner,Warrior,banner_of_the_iron_band,aura,nsfx,aura,mv_aura_berserk_fury_hellfire,7914,,,fire,rule
 nsf_warrior_bloodarc,Warrior,blood_arc,A2,nsfx,cone,m3_blackout_shockwave,5637,m4_fb_bleed_tick,7597,physical,"cone: a crescent shock wave for the arc, not a spray of boulders; alt: a cut that bleeds, not a green skull crater"

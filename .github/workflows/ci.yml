@@ -753,6 +753,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
           # O993: the new spells send purchased pack effects of pair 121 by role, element and size (table, ids file, no effect sent twice)
           python3 -I server/tools/map_new_spell_pack_fx.py --check
+          python3 -I server/tools/map_new_spell_pack_fx_test.py
           # O1002: from pair 122 a new spell name takes a Vol. 4 effect where it scores better than its O993 pick (table, ids file, hand rows of the local review, element, once)
           python3 -I server/tools/map_spellcraft4_fx_test.py
           python3 -I server/tools/map_spellcraft4_fx.py --check

@@ -8,7 +8,8 @@
 -- id a client cannot draw.
 --   C.at(pos, name[, who])          a named effect at its send offset (who: only that player sees it)
 --   C.shoot(from, to, name)         a named missile; an id above 255 goes through ChaosWideMissiles.id (O737): a client without
---                                   16-bit missiles sees the row's one-byte fallback `fb`
+--                                   16-bit missiles sees the row's one-byte fallback `fb`; a row with dx, dy flies that many
+--                                   tiles over (a 3 x 3 projectile whose art stands up and left of its line)
 --   C.fallbacks()                   {[missile id] = fb} of every row: C.register merges them into ChaosWideMissiles.FALLBACK and
 --                                   the engine (Game.setMissileFallback) once at startup
 --
@@ -257,6 +258,14 @@ function C.shoot(from, to, name)
 	end
 	if not id then
 		return false
+	end
+	local dx, dy = m.dx or 0, m.dy or 0
+	if id == m.id and (dx ~= 0 or dy ~= 0) and Position then -- the art's own offset; the one-byte fallback flies as it is
+		local fx, fy, fz = xyz(from)
+		local tx, ty, tz = xyz(to)
+		if fx and tx then
+			from, to = Position(fx + dx, fy + dy, fz), Position(tx + dx, ty + dy, tz)
+		end
 	end
 	from:sendDistanceEffect(to, id)
 	return true
