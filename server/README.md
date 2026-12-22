@@ -12202,7 +12202,7 @@ or the owner dispatches it; nothing on the VPS changes.
 
 **Inputs.** `mode` guided (the checklist of "Guided tester run (O820)"), checks (each bot's `tester_checks.py` checks) or worldwalk ("Whole-world walk of the campaign map (O985)", with `world` campaign); `world` base or campaign (O985: the server runs the campaign world of the commit); `only` an
 optional comma list of guided rows or areas (`tester_guided.select_rows`, `testers.py run --guided --only`) or of check names; `bots` 1 to
-20 (default 4); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
+21 (default 4; 21 plays every class once, `testers.py plan_bots`); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
 turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
 on): the systems that ship OFF go ON in the run's server copy only; `switches` (optional) the keys of `live_switches.py` to switch on
 instead of all of them (e.g. `wanderingpaths`); `boss` (optional, O981 b) the boss of the check `boss_copy_walk` by name or a part of

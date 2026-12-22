@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -508,6 +509,16 @@ class Workflow(unittest.TestCase):
         self.assertIn('setup_tester_run()', text)
         self.assertIn('install_switches\nstart_tfs', text)
         self.assertIn('[ -n "${UL_TESTER_RUN:-}" ] || return 0', text)
+
+    def test_bot_cap_is_one_number(self):
+        # bots=21 (every class once) passed the workflow and died in the server set-up's own cap of 20 (PR #835 review)
+        flow = read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml'))
+        setup = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
+        cap = re.search(r'"\$LT_BOTS" -gt (\d+) \]', flow)
+        run = re.search(r'\[ "\$n" -gt (\d+) \]; then die "UL_TESTER_RUN', setup)
+        self.assertTrue(cap and run, 'both caps found')
+        self.assertEqual(cap.group(1), run.group(1), 'the workflow and the server set-up take the same number of bots')
+        self.assertEqual(int(run.group(1)), 21, '21 classes: a run of every class once')
 
     def test_wide_spell_ids_wiring(self):
         # O998: the new spells (ids 256-444) are registered only with chaosWideSpellIds true, which register_spells.py reads during install_all.py
