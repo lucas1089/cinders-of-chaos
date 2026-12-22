@@ -44,6 +44,11 @@ PIDS=()
 cleanup() {
   local p
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+  wait 2>/dev/null || true
+  # Preserve the current attempt even when ffmpeg or a pipeline fails early.
+  if [[ -f "$LOG" ]] && declare -F redact >/dev/null; then
+    redact "$LOG" > "$OUT/client-log.txt"
+  fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -62,6 +67,11 @@ done
   set -a
   # shellcheck disable=SC1090
   . "$ENVF"
+  if [[ "${UT_PROFILE:-}" == new ]]; then
+    export CHAOS_LIVE_ACCOUNT=${CHAOS_LIVE_NEW_ACCOUNT:?}
+    export CHAOS_LIVE_PASSWORD=${CHAOS_LIVE_NEW_PASSWORD:?}
+    export CHAOS_LIVE_CHARACTER=${CHAOS_LIVE_NEW_CHARACTER:?}
+  fi
   set +a
   export CHAOS_UITOUR=1 CHAOS_UPDATE_OFF=1 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null HOME="$WORK/home"
   export CHAOS_UITOUR_VIEWS="${UT_VIEWS:-}" CHAOS_UITOUR_ONLY="${UT_ONLY:-}"
@@ -79,7 +89,7 @@ envvalue() {
 }
 redact() {
   local args=() s
-  for s in "$(envvalue CHAOS_LIVE_ACCOUNT)" "$(envvalue CHAOS_LIVE_PASSWORD)"; do
+  for s in "$(envvalue CHAOS_LIVE_ACCOUNT)" "$(envvalue CHAOS_LIVE_PASSWORD)" "$(envvalue CHAOS_LIVE_NEW_ACCOUNT)" "$(envvalue CHAOS_LIVE_NEW_PASSWORD)"; do
     if [[ "$s" =~ ^[A-Za-z0-9]{6,}$ ]]; then args+=(-e "s/$s/<removed>/g"); fi
   done
   if [ "${#args[@]}" -gt 0 ]; then sed "${args[@]}" "$1"; else cat "$1"; fi
@@ -116,6 +126,7 @@ while kill -0 "$CLIENT" 2>/dev/null; do
       echo "still $view/$name ${sw}x${sh}"
     else
       echo "could not grab $view/$name" >&2
+      if [[ "${UT_ONLY:-}" == menu_audit ]]; then exit 1; fi
     fi
   done
   if [[ "${UT_VIDEO:-}" == 1 && -z "${video:-}" ]] && grep -aq 'uitour: video start' "$LOG"; then
@@ -171,5 +182,17 @@ grep -a 'uitour:' "$OUT/client-log.txt" | grep -av 'uitour: still ' || true
 
 n=$(wc -l < "$ROWS")
 echo "stills: $n"
+if [[ "${UT_ONLY:-}" == menu_audit ]]; then
+  grep -aFq "uitour: done ok ($n stills, 0 skipped)" "$OUT/client-log.txt" || exit 1
+  for view in ${UT_VIEWS//,/ }; do
+    for prefix in menu_ whole_ menu_fav; do
+      compgen -G "$OUT/stills/$view/$prefix*.png" >/dev/null || exit 1
+    done
+    for name in search_1 search_2 search_3 ranking_categories; do
+      test -s "$OUT/stills/$view/$name.png" || exit 1
+    done
+  done
+  if grep -aFq 'uitour: fail disabled system ' "$OUT/client-log.txt"; then exit 1; fi
+fi
 [ "$n" -gt 0 ] || { echo "no still was taken" >&2; exit 1; }
 grep -aq 'uitour: done ok' "$OUT/client-log.txt" || { echo "the tour did not end ok" >&2; exit 1; }

@@ -125,6 +125,17 @@ jobs:
             exit 1
           fi
 
+      - name: Exercise UI tour login, captures and failure logs with a fake client
+        run: |
+          bash tools/ci/apt_install.sh xvfb
+          bash tools/ci/ui_tour_test.sh
+
+      - name: Check menu audit probes against a disposable overlay
+        run: |
+          temp=$(mktemp -d)
+          cp -r client/overlay/modules/{client_chaos_topbar,game_emberatlas,game_realmwar,test_uitour} "$temp/"
+          (cd server && luajit ../tools/ci/ui_tour_probe.lua "$temp/")
+
       - name: Client unit tests (modules without client API)
         run: |
           log=$(mktemp -d)

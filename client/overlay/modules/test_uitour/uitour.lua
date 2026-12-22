@@ -743,7 +743,20 @@ local function waypointTour(view, done)
   end
 end
 
+local language
+
 local function tourView(view, done)
+  local profile = os.getenv('UT_PROFILE')
+  local level = me():getLevel()
+  log(('actual %s level %d %s %dx%d'):format(ChaosLocale.lang, level, view.id, view.width, view.height))
+  assert(not language or ChaosLocale.lang == language, 'wrong language')
+  local expected = ({new = 1, staff = 1200, ['1500'] = 1500})[profile]
+  assert(not expected or level == expected, 'wrong character level')
+  if profile == 'new' then assert(me():getExperience() == 0, 'unexpected character XP') end
+  if cfg.only and cfg.only.menu_audit then
+    closeStrayWindows()
+    return T.audit(view, done, topbarGlobal, later, waitFor, still, log)
+  end
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
@@ -819,6 +832,7 @@ end
 local function start()
   local fs = rawget(_G, 'ChaosFirstStart')
   waitFor(function() return not (fs and fs.blocking and fs.blocking()) end, 60000, function()
+    if language then assert(ChaosLocale.set(language, true)) end
     log('ready')
     screenStills(L.SCREENS.login, 'login screen', function()
       login(function()
@@ -886,6 +900,8 @@ function T.init()
     if err ~= 'off' then log('not armed: ' .. tostring(err)) end
     return
   end
+  language = os.getenv('UT_LANGUAGE')
+  if language == 'auto' or language == '' then language = nil end
   local names = {}
   for _, v in ipairs(cfg.views) do names[#names + 1] = ('%s %dx%d'):format(v.id, v.width, v.height) end
   log('armed, views ' .. table.concat(names, ', '))
