@@ -612,6 +612,12 @@ do
 	ChaosCombatLog.isTrainer, ChaosCombatLog.trainerHook = nil, nil
 end
 
+-- The engine supplies the exact wide id even when the local name index has no entry.
+ChaosSpellEvents.onSpellPreCast(hero, "Gleaming Strike", 418, 1, true, 15, 0)
+eq(CL.castIdOf(hero:getId()), 418, "wide precast id without a name lookup")
+ChaosSpellEvents.onSpellCast(hero, "Gleaming Strike", 418, 1, true, 15, 0)
+eq(CL.castIdOf(hero:getId()), nil, "cast credit cleared")
+
 -- a spell through the engine's precast / cast events (synchronous part), then outside it
 ChaosSpellEvents.onSpellPreCast(hero, "Witchfire Bolt", 201, 1, true, 70, 0)
 engineHit(hero, dragon, COMBAT_FIREDAMAGE, 300, ORIGIN_SPELL)

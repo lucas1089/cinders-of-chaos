@@ -172,12 +172,16 @@ if not ChaosSpellEvents or not ChaosSpellEvents.set then
 	pcall(dofile, "data/lib/chaos_spell_events.lua")
 end
 if ChaosSpellEvents and ChaosSpellEvents.set then
-	ChaosSpellEvents.set("precast", "combatlog", function(player, name)
+	ChaosSpellEvents.set("precast", "combatlog", function(player, name, id)
 		local s = castSrcByName(name)
 		local pid = player:getId()
 		precast[pid] = s
-		local entry = type(name) == "string" and spellIndex().byName[name:lower()] or nil
-		precastId[pid] = entry and entry.id or nil
+		if id and id > 0 then
+			precastId[pid] = id
+		else
+			local entry = type(name) == "string" and spellIndex().byName[name:lower()] or nil
+			precastId[pid] = entry and entry.id or nil
+		end
 		-- a cast that fails (or a later precast handler that cancels) never reaches onSpellCast
 		rawAddEvent(clearPrecast, 0, pid, s)
 	end)

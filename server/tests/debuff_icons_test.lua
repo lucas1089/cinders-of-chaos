@@ -370,6 +370,10 @@ for _, m in ipairs(sent) do
 	end
 end
 eq(batOwn, 1, "the caster sees its own sunder bright")
+-- A second nearby caster misses the bat while the first timer is still fresh.
+ChaosSpellEvents.onSpellPreCast(other, "Sunder Cry", 263, 0, true, 0, 0)
+ChaosSpellEvents.onSpellCast(other, "Sunder Cry", 263, 0, true, 0, 0)
+eq(G.state.marks[502].sunder.src, 1, "an unchanged fresh timer keeps its owner")
 inView = {me, other, rat, wolf}
 
 -- the rat leaves the view
@@ -378,6 +382,26 @@ sent = {}
 globals.ChaosDebuffIconsScan.onThink(500)
 eq(sent[1].msg.data.l[1], 500, "rat cleared")
 eq(#sent[1].msg.data.l[2], 0, "empty list")
+
+eq(#nsRows, #NS.ofKind("debuff"), "every registered debuff has an icon")
+for _, row in ipairs(nsRows) do
+	local id = 600 + row[3]
+	local victim = mkCreature(id, false, {})
+	inView = {me, victim}
+	ChaosSpellEvents.onSpellPreCast(me, "test", row[3], 0, true, 0, 0)
+	victim.conds[CONDITION_ATTRIBUTES .. ":" .. row[1]] = row[4]
+	ChaosSpellEvents.onSpellCast(me, "test", row[3], 0, true, 0, 0)
+	sent = {}
+	globals.ChaosDebuffIconsScan.onThink(500)
+	local own
+	for _, m in ipairs(sent) do
+		local list = m.msg.data.l
+		for i = 1, #list, 2 do
+			if list[i] == id then own = list[i + 1][4] end
+		end
+	end
+	eq(own, 1, "own icon after timer application " .. row[3])
+end
 
 -- hello off
 events.ChaosDebuffIconsExtended.onExtendedOpcode(me, 185, json.encode({action = "hello", data = {on = 0}}))

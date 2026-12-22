@@ -151,7 +151,9 @@ function NM.stun(target, ms)
 	c:setParameter(CONDITION_PARAM_TICKS, ms)
 	c:setParameter(CONDITION_PARAM_SUBID, M.ids.subId.stun)
 	c:setFormula(-1, 0, -1, 0)
-	target:addCondition(c)
+	if not target:addCondition(c) then
+		return false
+	end
 	MonkSpell.timer(target, M.ids.subId.stunImmune, ms + M.cfg.stun.immuneMs)
 	return true
 end

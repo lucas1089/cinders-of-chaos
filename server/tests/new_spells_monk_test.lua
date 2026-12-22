@@ -148,4 +148,24 @@ NSM.think()
 eq(speed[10][2], 0, "the attack speed goes back when the buff ends")
 eq(ChaosPlayerDefenceSources.dodge.newAuraDodge(a), 3, "Still Mind: 3 points of dodge")
 
+-- 398 on an ordinary monster uses the short stun, not the boss attributes timer.
+do
+	local loadFile = dofile
+	dofile = function() end
+	loadFile("data/spells/chaos/monk/nerve_strike.lua")
+	dofile = loadFile
+	local target = {isMonster = function() return true end, getId = function() return 123 end, getPosition = function() return {} end}
+	local caster = {getPlayer = function(self) return self end, getId = function() return 77 end}
+	local applied, mark = true, nil
+	ChaosSpell = {targetOf = function() return target end, canAttack = function() return true end}
+	NewMonkSpell = {spec = function(key) return N.spells[key] end, isBoss = function() return false end,
+		stun = function() return applied end, fx = function() end}
+	ChaosDebuffIcons = {markCreature = function(...) mark = {...} end}
+	ok(onCastSpell(caster, {}), "nerve strike casts")
+	ok(mark and mark[1] == 123 and mark[2] == "stun" and mark[3] == N.spells.nerve_strike.stunMs and mark[4] == 77,
+		"the applied stun identifies the caster")
+	applied, mark = false, nil
+	ok(onCastSpell(caster, {}) and not mark, "an immune monster receives no stun icon")
+end
+
 print("new_spells_monk_test: " .. checks .. " ok")

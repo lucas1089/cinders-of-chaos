@@ -27,6 +27,7 @@ local condRows        -- {{type, kind}} resolved once
 local newRows         -- K.newSpellRows of the new spells' debuffs, kept once a line config is loaded (an empty list is asked again)
 local newBySpell      -- spell id -> its row
 local scans = 0
+local beforeCast = {} -- player id -> remaining ticks by monster before the synchronous cast
 
 local function nowMs()
 	return os.mtime and os.mtime() or os.time() * 1000
@@ -129,7 +130,7 @@ end
 -- the owner of a new spell's debuff: after the cast (the cast event of engine patch 0008, ChaosSpellEvents, one Lua state for
 -- every interface) the monsters round the caster that now hold a fresh timer of that spell are marked as the caster's, so its
 -- icon is bright for it even on a monster nobody hit yet (the condition itself names no caster)
-function K.noteNewSpellCast(player, spellId)
+local function visitTimers(player, spellId, before, snapshot)
 	if watching == 0 or not player or not spellId then
 		return 0
 	end
@@ -144,7 +145,9 @@ function K.noteNewSpellCast(player, spellId)
 		if c:isMonster() then
 			local cond = c:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, r[1])
 			local ticks = cond and cond:getTicks() or 0
-			if K.freshTimer(ticks, r[4]) then
+			if snapshot then
+				if ticks > 0 then snapshot[c:getId()] = ticks end
+			elseif ticks > (before and before[c:getId()] or 0) and K.freshTimer(ticks, r[4]) then
 				for _, kind in ipairs(r[2]) do
 					K.mark(st, c:getId(), kind, ticks, player:getId(), 0, now)
 				end
@@ -154,11 +157,28 @@ function K.noteNewSpellCast(player, spellId)
 	end
 	return n
 end
+function K.noteNewSpellCast(player, spellId)
+	local pid = player and player:getId()
+	local before = pid and beforeCast[pid]
+	if pid then beforeCast[pid] = nil end
+	return visitTimers(player, spellId, before)
+end
 if not (rawget(_G, "ChaosSpellEvents") and ChaosSpellEvents.set) then
 	pcall(dofile, "data/lib/chaos_spell_events.lua")
 end
 local SE = rawget(_G, "ChaosSpellEvents")
 if SE and SE.set then
+	SE.set("precast", "debuff_icons_owner", function(player, _, id)
+		local pid = player:getId()
+		beforeCast[pid] = nil -- a cancelled cast has no post-cast event
+		if watching == 0 then return end
+		newSpellRows()
+		if newBySpell and newBySpell[id] then
+			local snapshot = {}
+			visitTimers(player, id, nil, snapshot)
+			beforeCast[pid] = snapshot
+		end
+	end)
 	SE.set("cast", "debuff_icons_owner", function(player, _, id)
 		K.noteNewSpellCast(player, id)
 	end)
@@ -259,6 +279,7 @@ login:register()
 
 local logout = CreatureEvent("ChaosDebuffIconsLogout")
 function logout.onLogout(player)
+	beforeCast[player:getId()] = nil
 	unwatch(player:getId())
 	return true
 end

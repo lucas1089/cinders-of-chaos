@@ -17,8 +17,11 @@ function onCastSpell(creature, variant, isHotkey)
 	local spec = NM.spec('nerve_strike')
 	if NM.isBoss(target) then
 		NM.timer(target, spec.id, spec.durationMs)
-	elseif target:isMonster() then
-		NM.stun(target, spec.stunMs)
+	elseif target:isMonster() and NM.stun(target, spec.stunMs) then
+		-- The ordinary monster gets only paralysis, no boss timer for the cast hook to read.
+		if ChaosDebuffIcons and ChaosDebuffIcons.markCreature then
+			ChaosDebuffIcons.markCreature(target:getId(), "stun", spec.stunMs, player:getId())
+		end
 	end
 	NM.fx(target:getPosition(), spec.nsfx, "CONST_ME_STUN")
 	return true

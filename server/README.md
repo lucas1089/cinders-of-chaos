@@ -43157,8 +43157,8 @@ index it does not know).
   `CONDITION_ATTRIBUTES` of sub id `ChaosNewSpells.subOf(spell id)`, the timer every line already sets (one lookup a spell):
   the kind is its `axis` through `newSpellAxes` (`K.newSpellRows`), the spec's `icon` only when the axis has none (a line's
   extra, such as Mind Fog's 2 s confusion, is its own mark), and a spec with `taunt` adds the taunt kind. The condition names
-  no caster, so the cast event (`ChaosSpellEvents` "cast", engine patch 0008) marks the monsters round the caster that hold a
-  fresh timer of that spell as the caster's (`K.noteNewSpellCast`, only while a client watches). Merged by kind, the later
+  no caster, so the precast and cast events (engine patch 0008) compare remaining ticks. Only a new or extended
+  fresh timer counts as the caster's (`K.noteNewSpellCast`, only while a client watches). Merged by kind, the later
   end wins.
 - **Own or another's.** The owner of a kind is the player of the mark, else the player whose damage over time tick of that
   kind last hit the monster (`ChaosDebuffIcons.noteTick`, one call at the top of the healthchange event of
