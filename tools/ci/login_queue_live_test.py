@@ -338,7 +338,7 @@ case "$1 $2" in
   "api repos/o/r/releases?per_page=30") jq -r "$4" "$FIX/releases.json" ;;
   "api repos/o/r/releases/tags/"*) jq -r --arg t "${2##*/}" '.[] | select(.tag_name == $t)' "$FIX/releases.json" | jq -r "$4" ;;
   "api repos/o/r/contents/"*) cat "$FIX/contents.json" ;;
-  "release download") cp "$FIX/engine.tar.gz" "$8/CindersOfChaos-Server-Linux.tar.gz" ;;
+  "release download") cp "$FIX/engine.tar.gz" "$9/CindersOfChaos-Server-Linux.tar.gz" ;;
   *) echo "fake gh: $*" >&2; exit 1 ;;
 esac
 """
