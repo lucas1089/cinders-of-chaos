@@ -260,6 +260,15 @@ end
 ok(globals.ChaosIdleHallThink and globals.ChaosIdleHallStartup, "the think and the startup")
 ok(type(EventCallback.onItemMoved) == "function" and type(EventCallback.onMoveCreature) == "function"
 	and type(EventCallback.onTradeRequest) == "function" and type(EventCallback.onTradeAccept) == "function", "the callbacks")
+-- run 50917783128: the hall is a room of the base map; on the campaign world the startup lays nothing
+ChaosCampaign = {active = function() return true end}
+globals.ChaosIdleHallStartup.onStartup()
+eq(#created, 0, "campaign world: no fixture placed")
+for _ = 1, 3 * math.floor(60000 / math.max(1, cfg.thinkMs or 1000)) do
+	globals.ChaosIdleHallThink.onThink(cfg.thinkMs)
+end
+eq(#created, 0, "campaign world: the think lays no fixture either (its 60 s retry)")
+ChaosCampaign = nil
 globals.ChaosIdleHallStartup.onStartup()
 eq(#IH.temples, 1, "the temples read at startup")
 eq(#created, #cfg.slots.dummies + #cfg.slots.benches + 1, "the dummies, benches and the sign")

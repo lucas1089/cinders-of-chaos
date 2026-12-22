@@ -120,4 +120,9 @@ eq(G.halls[71], nil, "a hall whose row is gone is dropped")
 eq(G.testerHalls[71], nil, "...and forgotten")
 eq(G.built[hall.slot], nil, "its slot is free to be built again")
 
+-- run 50917783128: the teleport hub's hunting areas are on the base map only; the campaign world gets no way back
+ChaosCampaign = {active = function() return true end}
+eq(G.placeHubReturns(), 0, "campaign world: no way back from the hub's hunts")
+ChaosCampaign = nil
+
 print(string.format("guild_hall_closed_test: %d checks OK", checks))

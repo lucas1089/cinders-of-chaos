@@ -803,6 +803,22 @@ do
 		eq(why, "water", "invasion tileOk: the reason")
 		Tile = nil
 	end
+	-- run 50917783128: on the campaign world only the areas the world names (its town areas); the base map's hunts drop
+	do
+		local all = #ChaosInvasion.areas()
+		local keepCC, keepCP, keepCA = ChaosCampaign, ChaosPlace, Chaos.campaignActive
+		Chaos.campaignActive = function() return true end
+		ChaosPlace = {has = function(name) return name == "invasion.thornmere" or name == "invasion.cinderhold" end}
+		local keys = {}
+		for _, a in ipairs(ChaosInvasion.areas()) do
+			keys[#keys + 1] = a.key
+		end
+		table.sort(keys)
+		eq(table.concat(keys, ","), "cinderhold,thornmere", "campaign world: only the areas the world names")
+		eq(#ChaosInvasion.cfg().areas, 2, "campaign world: the config the world events read holds them alone")
+		ChaosCampaign, ChaosPlace, Chaos.campaignActive = keepCC, keepCP, keepCA
+		eq(#ChaosInvasion.areas(), all, "base map: every area again")
+	end
 	local asked = {}
 	ChaosLoot = {rollUniques = function(tier, name) asked[#asked + 1] = name return {} end,
 		uniqueList = function() return {} end}

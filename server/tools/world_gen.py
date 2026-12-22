@@ -908,6 +908,34 @@ def _compile_or_fail(plan, client_pair, log, tries=()):
 
 
 # ================================================================================================= tile helpers
+def house_movables():
+    """{item id}: the stock pieces of building_families.json marked `moveable` (chairs, the table, lockers)"""
+    import area_plan_buildings as B
+    out = set()
+    for f in B.families().values():
+        if f.get('moveable'):
+            out.update(list(f.get('ids', [])) + list(f.get('dirs', {}).values()) + list(f.get('h', [])) + list(f.get('v', [])))
+    return out
+
+
+def drop_house_movables(tiles, walk, house_tiles, movables=None):
+    """a moveable item never stays on a house tile: the engine drops it at map load with a warning ("Moveable item with
+    ID ... in house", run 50917783128). Takes them off `house_tiles`; a tile left empty is walkable -> the count"""
+    movables = house_movables() if movables is None else movables
+    n = 0
+    for t in house_tiles:
+        tile = tiles.get(t)
+        if not tile:
+            continue
+        keep = [(i, a) for i, a in tile['items'] if i not in movables]
+        if len(keep) != len(tile['items']):
+            n += len(tile['items']) - len(keep)
+            tile['items'] = keep
+            if not keep:
+                walk.add(t)
+    return n
+
+
 def plain(tiles, t):
     return t in tiles and not tiles[t]['items']
 

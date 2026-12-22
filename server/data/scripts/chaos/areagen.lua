@@ -116,9 +116,16 @@ local function spotFree(pos)
 		and not tile:hasFlag(TILESTATE_TELEPORT) and not tile:hasFlag(TILESTATE_FLOORCHANGE)
 end
 
+-- the entrances are base map tiles: none on the campaign world unless it names the place (/areagen goto still works)
+local function entranceOnMap(def)
+	return def.entrance ~= nil and not ((Chaos.campaignActive and Chaos.campaignActive()) and not (ChaosPlace
+		and ChaosPlace.has and ChaosPlace.has("areagen." .. tostring(def.id) .. ".entrance")))
+end
+AG.entranceOnMap = entranceOnMap
+
 local function placeEntrance(entry)
 	local def = entry.def
-	if not def.entrance then
+	if not entranceOnMap(def) then
 		return true
 	end
 	local pos = P(def.entrance)
@@ -799,7 +806,7 @@ function step.onStepIn(creature, item, position, fromPosition)
 	end
 	-- the exit: back beside the entrance, or to the temple for an area without one
 	local entry = areaOfExit(position)
-	local back = entry and (entry.def.back or entry.def.entrance)
+	local back = entry and entranceOnMap(entry.def) and (entry.def.back or entry.def.entrance)
 	-- a planned content hunt's exit: back to the teleport room (hunt_teleports.lua)
 	local room = not back and ChaosHuntTeleports and ChaosHuntTeleports.backFor and ChaosHuntTeleports.backFor(position)
 	player:teleportTo(back and P(back) or room or player:getTown():getTemplePosition())

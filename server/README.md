@@ -46486,6 +46486,24 @@ schema takes up to 64 buildings.
 stones and kit decoration, keeps its ground and border pieces and is walkable. Temple, depot and bank stay on the
 plaza by the temple. Generated shops keep their own buildings.
 
+**Open post (run 50917783128).** Warden Ysolde, the main quest giver of every act, gets no stall
+(`world_campaign.OPEN_POSTS`). On day 1 every new character talks to her, and 13 testers jammed at the stall's one-tile
+door ("far" / "no path"). She stands on an open post of the market, else of the plaza. `open_post` picks the tile
+nearest the zone's middle whose ring of 2 tiles is walkable, empty and off every building. On wild ground she gets a
+flagstone slab under her. `campaign_audit.py shops` (`post_faults`) fails when fewer than 20 of the 24 ring tiles are
+free, walkable and reached from the temple.
+
+**Houses.** The engine drops a moveable item (chairs 1650-1653, the table 1615, lockers 1732-1735) from a house tile
+at map load with a warning. `building_families.json` marks them `moveable`, and the campaign world takes them off its
+house tiles (`world_gen.drop_house_movables`). The plain world generator keeps them: its held O855 bytes stay.
+
+**Base map systems on the campaign world.** `Chaos.campaignActive()` (chaos_constants.lua) is true while the campaign
+world runs. Then the systems that anchor on base map tiles stand down: the area generator's hunt entrances and the exits' way back to them (unless the
+world names `areagen.<id>.entrance`), the boss lairs, the guild hub's ways back and the idle hall. A faction NPC
+whose base town is missing (Cantor Velith) stands in its campaign stall. The invasion and merchant town areas take the
+campaign city's name (`world_places.py`), not "Thornmere", and the invasions and world events pick only the areas the
+world names (`ChaosInvasion.onMap`: no storm in "the Thornmere wilds"). The base map keeps every behaviour.
+
 **Signs.** The sign item (the base sign series 5332-5360, one icon a trade) stands on the wall beside the door.
 `campaign.lua` writes its text at startup, the same way as the act signs. The text has the pt-BR line first, then
 English.

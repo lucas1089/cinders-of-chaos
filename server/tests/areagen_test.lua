@@ -573,6 +573,15 @@ do
 		"the entrance portal is placed on the map with its action id")
 	-- its look text comes from this config: the area's name and level band (cityportals.lua, cityportals_fx.lua)
 	eq(ChaosCityPortals.kindOf(cfg.aid.entrance), "hunt", "the entrance is a labelled city portal")
+	-- run 50917783128: the entrances are base map tiles; on the campaign world they (and the exit's way back to them)
+	-- stand down unless the world names the place
+	ok(AG.entranceOnMap(em.def), "base map: the entrance is on the map")
+	Chaos.campaignActive = function() return true end
+	ChaosPlace = {has = function() return false end}
+	ok(not AG.entranceOnMap(em.def), "campaign world: no entrance (the exit leads to the temple)")
+	ChaosPlace = {has = function(name) return name == "areagen.emberdeep.entrance" end}
+	ok(AG.entranceOnMap(em.def), "campaign world naming the entrance: on the map")
+	Chaos.campaignActive, ChaosPlace = nil, nil
 	for _, def in ipairs(cfg.areas) do
 		if def.entrance and AG.built[def.id] then
 			local lv = def.spawns and def.spawns.level

@@ -107,10 +107,21 @@ local function playerOf(creature)
 end
 
 -- ======================================================================== areas and tiles
+-- an area of the config is on the running map: on the campaign world only the ones the world names (world_places.py:
+-- the town areas of its cities); the rest are base map places ("the Thornmere wilds", run 50917783128)
+function V.onMap(a)
+	if not (Chaos.campaignActive and Chaos.campaignActive()) then
+		return true
+	end
+	return ChaosPlace ~= nil and ChaosPlace.has ~= nil and ChaosPlace.has("invasion." .. tostring(a.key)) == true
+end
+
 function V.areas()
 	local list = {}
 	for _, a in ipairs(C().areas or {}) do
-		list[#list + 1] = a
+		if V.onMap(a) then
+			list[#list + 1] = a
+		end
 	end
 	for _, a in ipairs(V.extraAreas) do
 		list[#list + 1] = a
@@ -121,7 +132,7 @@ end
 -- the config with the runtime areas (test servers add theirs with V.addArea)
 function V.cfg()
 	local c = C()
-	if #V.extraAreas == 0 then
+	if #V.extraAreas == 0 and not (Chaos.campaignActive and Chaos.campaignActive()) then
 		return c
 	end
 	local copy = {}

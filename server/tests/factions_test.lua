@@ -860,6 +860,22 @@ end
 
 print = print_
 check(#logged >= 1 and logged[1]:find("4 faction NPC", 1, true) ~= nil, "startup log")
+
+-- run 50917783128: on the campaign world a faction NPC whose base town is missing (Cantor Velith of Bellwatch) stands in
+-- its stall there; on the base map it is still not placed
+do
+	local bell = temples.Bellwatch
+	temples.Bellwatch = nil
+	local askedFor
+	ChaosCampaign = {shopSpot = function(name) askedFor = name return name == "Cantor Velith" and Position(900, 100, 7) or nil end}
+	print = function() end
+	eq(F.placeNpcs(), 3, "base map: the NPC of a missing town is not placed")
+	Chaos.campaignActive = function() return true end
+	eq(F.placeNpcs(), 4, "campaign world: the NPC of a missing town stands in its stall")
+	check(askedFor ~= nil, "campaign world: the stall asked by name")
+	print = print_
+	Chaos.campaignActive, ChaosCampaign, temples.Bellwatch = nil, nil, bell
+end
 print(string.format("factions_test: %s (%d checks)", failures == 0 and "OK" or (failures .. " FAILED"), count))
 if failures > 0 then
 	os.exit(1)

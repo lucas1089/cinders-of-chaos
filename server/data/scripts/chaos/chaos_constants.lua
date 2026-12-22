@@ -324,6 +324,17 @@ Chaos.storage.tester = 7102900
 Chaos.storage.waystoneEndgame = 7103300
 Chaos.testerGuids = Chaos.testerGuids or {} -- guid -> name of every tester character (testers.lua fills it)
 
+-- the campaign world is the running map (campaign.lua ChaosCampaign.active): the base map's fixed places (its hunt
+-- entrances, boss lairs, hub hunts, idle hall, towns) are not on it, so their systems stand down
+function Chaos.campaignActive()
+	local CC = rawget(_G, "ChaosCampaign")
+	if not (CC and CC.active) then
+		return false
+	end
+	local ok, on = pcall(CC.active)
+	return ok and on == true
+end
+
 -- a tester bot: the storage, as the engine reads it
 function Chaos.isTester(player)
 	local ok, v = pcall(function()

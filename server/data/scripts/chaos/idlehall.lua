@@ -379,7 +379,7 @@ acceptCb:register()
 local slice, ticks = 0, 0
 local think = GlobalEvent("ChaosIdleHallThink")
 function think.onThink(interval)
-	if not cfg.enabled then
+	if not cfg.enabled or (Chaos.campaignActive and Chaos.campaignActive()) then
 		return true
 	end
 	local slices = math.max(1, cfg.slices or 10)
@@ -427,8 +427,8 @@ exitStep:register()
 
 local startup = GlobalEvent("ChaosIdleHallStartup")
 function startup.onStartup()
-	if not cfg.enabled then
-		return true
+	if not cfg.enabled or (Chaos.campaignActive and Chaos.campaignActive()) then
+		return true -- the hall is a room of the base map (install step contentareas): none on the campaign world
 	end
 	try("hooks", IH.installHooks)
 	local temples = try("temples", IH.loadTemples) or {}

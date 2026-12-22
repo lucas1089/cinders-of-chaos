@@ -1107,6 +1107,11 @@ function F.placeNpcs()
 		else
 			local town = (n.town and Town(n.town)) or (n.townId and Town(n.townId))
 			local temple = town and town:getTemplePosition()
+			if not temple and (Chaos.campaignActive and Chaos.campaignActive()) and ChaosCampaign.shopSpot then
+				-- its base town is not on the campaign world (Cantor Velith of town 11): it stands in its stall there
+				local ok, spot = pcall(ChaosCampaign.shopSpot, n.name, nil, n.townId or n.town)
+				temple = ok and spot or nil
+			end
 			done = temple and try("place " .. n.name, ChaosNpcPlace.place, n.name, temple, cfg.npcOffsets, cfg.npcPlace)
 		end
 		if done then

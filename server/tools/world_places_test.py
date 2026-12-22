@@ -58,6 +58,8 @@ ok(d['tale.hunts']['zones'] == [dict(name='Ash Fields', low=8, high=30, monsters
 ok(d['zone.z1.start']['x'] == 1300 and d['waypoint.z1']['x'] == 1300 and d['zone.z1.boss']['x'] == 1350, 'a zone')
 ok(d['waypoint.z2']['x'] == 1400 and d['gate.east_gate']['x'] == 1500, 'a waypoint and a gate')
 ok(d['entry.a2']['x'] == 1600, 'an act entry (O974)')
+ok(d['invasion.main']['name'] == 'Ashford' and d['invasion.second']['name'] == 'Skyreach Hold' and
+   d['invasion.thornmere']['name'] == 'Skyreach Hold', 'the town areas take the campaign city names, not Thornmere (run 50917783128)')
 ok(d['portal.descent.main'] == {'x': 1120, 'y': 1220, 'z': 7}, 'the campaign places: a list position')
 ok(d['boss.rat'] == {'pos': {'x': 1600, 'y': 1601, 'z': 8}}, 'the campaign places: an entry table as written')
 ok(d['temple.main'] == {'x': 1102, 'y': 1202, 'z': 7}, 'the campaign places win')

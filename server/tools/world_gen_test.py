@@ -468,6 +468,15 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     # O974: the map faults the owner found on the renders (land cut against the black, two floors with no edge, stray
     # stair pieces, no ground, a ground as an item) are none on the campaign's floors
     ok(wc['faults'] and not any(wc['faults'].values()), 'no map fault on the campaign floors: %s' % wc['faults'])
+    # run 50917783128: the engine drops a moveable item from a house tile at load ("Moveable item ... in house"): none is laid
+    mov = WG.house_movables()
+    ok({1615, 1650, 1651, 1652, 1653, 1732, 1733, 1734, 1735} <= mov, 'the moveable stock pieces: %s' % sorted(mov))
+    ok(wc['house_of'] and not [t for t in wc['house_of'] if any(i in mov for i, _a in wc['tiles'][t]['items'])],
+       'no moveable item on a house tile of the campaign')
+    ft = {(0, 0, 7): dict(ground=3152, items=[(1650, {}), (7801, {})], flags=0), (1, 0, 7): dict(ground=3152, items=[(1615, {})], flags=0)}
+    fw = set()
+    ok(WG.drop_house_movables(ft, fw, list(ft)) == 2 and ft[(0, 0, 7)]['items'] == [(7801, {})] and fw == {(1, 0, 7)},
+       'drop_house_movables: the chair and the table go, the bed stays, an emptied tile is walkable')
     import types
     import world_campaign as WC_
     ft = {(x, y, 7): dict(ground=3152 if x < 3 else 10766, items=[], flags=0) for x in range(6) for y in range(6)}
