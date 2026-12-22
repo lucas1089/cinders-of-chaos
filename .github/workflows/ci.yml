@@ -3375,6 +3375,8 @@ jobs:
         run: |
           python3 -I tools/ci/run_parallel.py --name audits <<'EOF'
           python3 -I tools/ci/check_spell_fx.py
+          python3 -I tools/ci/check_new_spell_hd.py  # the new spells keep their figures with the client option "HD effects" on (O801)
+          python3 -I tools/ci/check_new_spell_hd_test.py
           python3 -I server/tools/audit_map_plans.py --check --quiet
           python3 -I server/tools/audit_plan_look.py --check
           python3 -I client/tools/gen_spell_previews.py --check  # the Spellbook's spell preview steps from the same probe (O890)

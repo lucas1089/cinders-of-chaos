@@ -309,13 +309,20 @@ end
 function doSendMagicEffect(pos, id) Position(pos):sendMagicEffect(id) end
 function doSendDistanceShoot(from, to, id) Position(from):sendDistanceEffect(Position(to), id) end
 function doAreaCombat() return true end
+-- CHAOS_PROBE_HITS=1 (tools/ci/check_new_spell_hd.py): the hit effect the engine draws on the target of a script's doTargetCombat is
+-- printed as `HIT id`, a line no other reader of this probe takes for a sent effect
+local HITS = os.getenv("CHAOS_PROBE_HITS") == "1"
 function doTargetCombat(cid, tgt, ctype, mn, mx, effect)
+	if HITS and type(effect) == "number" and effect ~= 0 and effect ~= CONST_ME_NONE then rec("HIT", effect) end
 	-- an awakened run records the hit effect the engine would send on the target (a raw send of the script, or what the look left of it)
 	if awake and type(effect) == "number" and effect ~= 0 and effect ~= CONST_ME_NONE then
 		local at = type(tgt) == "table" and tgt._pos or TARGET_POS
 		Position(at):sendMagicEffect(effect)
 	end
 	return true
+end
+if HITS then
+	doTargetCombatHealth = doTargetCombat
 end
 function doAreaCombatHealth(cid, ct, pos, area, mn, mx, e)
 	local c = (type(area) == "table" and area.cells) or 1
