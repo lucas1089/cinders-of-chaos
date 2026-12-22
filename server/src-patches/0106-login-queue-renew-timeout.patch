@@ -1,0 +1,20 @@
+# Chaos: a retry on the login waiting list renews the player's timeout (S4 of docs/BETA_READINESS.md, after 0001-0105).
+# An entry of the list is the pair (timeout, player guid). When a waiting player logged in again and still found no
+# seat, the base wrote the new timeout into `second`, the guid. The entry then belonged to nobody and kept its old
+# timeout, so the next retry did not find the player and put them at the end of the list again, and the dead entry
+# still counted in every place and in the total until it expired. The new timeout now goes into `first`.
+# findClient (guid = second), cleanupList (timeout = first) and the two emplace_back calls of clientLogin already use
+# the pair the right way round; this was the only wrong line.
+# Test: server/tools/login_queue_expiry_patch_test.py.
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -122,7 +122,8 @@ std::size_t clientLogin(const Player& player)
+ 		}
+ 
+ 		//let them wait a bit longer
+-		std::get<1>(result)->second = OTSYS_TIME() + (getTimeout(currentSlot) * 1000);
++		// Chaos (patch 0106): renew the timeout (first); the base wrote it over the player guid (second)
++		std::get<1>(result)->first = OTSYS_TIME() + (getTimeout(currentSlot) * 1000);
+ 		return currentSlot;
+ 	}
+ 
