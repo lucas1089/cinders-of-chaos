@@ -3531,6 +3531,129 @@ async def check_closed_altar(io, name, cls, level):
         io.raid_mode([name], False)
 
 
+RIFT_COMBAT = 'rift_combat'
+
+
+async def combat_atlas(io):
+    msg = await io.request('riftAtlas', 'open', {}, ['state'], ANSWER)
+    return (msg or {}).get('data') or {}
+
+
+async def check_rift_combat(io, name, cls, level):
+    """F5. One key across all the server's revives."""
+    def fail(why):
+        return Result(RIFT_COMBAT, name, cls, FAIL, why)
+
+    bot = io.bot
+    trace = getattr(bot, 'rift_attempt', None)
+    io.raid_mode([name], True)  # no emergency teleport
+    try:
+        if not trace:
+            state = await io.helper('rift state', 'rift', ANSWER) or {}
+            if (level != 100 or state.get('level') != 100 or state.get('inside') is not False
+                    or not state.get('pz') or state.get('held') is not False):
+                return fail('need level 100 in town outside a rift with no key')
+            before = await combat_atlas(io)
+            if before.get('earned') != 0 or before.get('points') != 0:
+                return fail('need a fresh Atlas with zero earned and free points')
+            found, why = await found_look(io)
+            weapon = hand_weapon((found or {}).get('hands'))
+            armor = [w['id'] for w in (found or {}).get('worn') or [] if w.get('s') in GEAR_SLOTS]
+            stock = (await io.helper('bag', 'bag', ANSWER) or {}).get('potions') or {}
+            spells = [sp['name'] for sp in bot.rotation if sp.get('group') == 'attack']
+            kit = 'weapon %s armor %s potions HP/MP %s/%s rotation %s' % (
+                (weapon or {}).get('id'), armor, stock.get('health'), stock.get('mana'), ', '.join(spells))
+            power = weapon_power_fn(io, cls)
+            value = power(weapon) if weapon and power else None
+            if not value or value <= 0:
+                return fail('need positive weapon power for %s before using the key (power %s): %s' % (cls, value, kit))
+            if (why or not equip_fitter(io, cls, level)(weapon) or not armor or not spells
+                    or not all(0 < stock.get(k, 0) <= POTION_WANT for k in ('health', 'mana'))):
+                return fail('incomplete loadout: ' + kit)
+            trace = dict(faults=[], steps=0, kills=0, boss_seen=False, hp=None, fought=0, stuck=None, floor=False,
+                         level=100, theme=None, kit=kit, started=time.monotonic(), moved=False, deaths=0)
+            greater, key = await greater_open(io, trace, 'rift key 1')
+            if greater != 0 or key.get('tier') != 1 or not key.get('held'):
+                return fail(trace.get('why', 'expected a held tier-one key'))
+            state = await io.helper('rift state', 'rift', ANSWER) or {}
+            run = state.get('run') or {}
+            if state.get('level') != 100 or not run.get('id') or run.get('state') != 'running' or not state.get('pos'):
+                return fail('could not confirm level 100 inside the new run')
+            proof = state.get('combat') or {}
+            if not proof.get('limit'):
+                return fail('need mode=checks world=campaign only=rift_combat and the matching tester helper')
+            trace.update(run_id=run['id'], start=state['pos'], limit=proof['limit'], last=run, proof=proof)
+            reason = combat_sample(trace, state)
+            if reason:
+                return fail(reason)
+            bot.rift_attempt = trace
+        r = {'name': name, 'lead': True, 'walker': RaidWalker()}
+        return await rift_walk_play(io, name, cls, r, trace, combat=True)
+    finally:
+        if io.alive():
+            bot.rift_attempt = None
+            io.raid_mode([name], False)
+
+
+def combat_sample(trace, state):
+    run = state.get('run') or {}
+    proof = state.get('combat') or {}
+    if not state.get('inside'):
+        if trace.get('reviving'):
+            return 'death without return to the same run'
+        return 'time expired' if trace.get('last', {}).get('left', 0) <= 5 else 'unexpected exit'
+    if (run.get('id') != trace['run_id'] or run.get('tier') != 1 or run.get('players') != 1
+            or run.get('greater') or proof.get('seal') or not trace['limit'] or proof.get('limit') != trace['limit']):
+        return 'invalid solo tier-one run or test seal'
+    trace['last'], trace['proof'] = run, proof
+    if trace['steps'] and state.get('pos') and state['pos'] != trace['start'] and not trace.get('reviving'):
+        trace['moved'] = True
+    if trace.pop('reviving', False):
+        trace['start'] = state.get('pos')
+    if (not 0 < run.get('lives', 0) <= proof.get('livesMax', 0) or proof.get('deaths') != trace['deaths']
+            or run['lives'] + trace['deaths'] != proof['livesMax']):
+        return 'death or invalid lives'
+    if run.get('state') == 'success':
+        # R.onBossKilled checks the deadline. R.timeLeft is zero after every success.
+        return 'success'
+    if run.get('state') != 'running' or run.get('left', 0) <= 0:
+        return 'time or failed run'
+    return None
+
+
+async def combat_result(io, name, cls, t, reason):
+    run, proof = t.get('last', {}), t.get('proof', {})
+    hits = proof.get('hits') or {}
+    damage = [hits.get(k, 0) for k in ('packWeapon', 'packSpell', 'bossWeapon', 'bossSpell')]
+    seconds = round(time.monotonic() - t['started'])
+    status = FAIL
+    if reason == 'success':
+        atlas = await combat_atlas(io)
+        earned = atlas.get('earned')
+        if run.get('boss') != 'dead' or not 0 < run.get('bossAt', 0) <= run.get('killed', 0):
+            reason = 'missing pack or guardian kills'
+        elif not t['moved'] or not all(n > 0 for n in damage):
+            reason = 'missing movement or direct combat evidence'
+        elif type(earned) is not int or earned < 1 or atlas.get('points') != earned:
+            reason = 'no Atlas credit (earned %s, free %s)' % (earned, atlas.get('points'))
+        else:
+            status, reason = PASS, 'sealed in combat, Atlas earned 0 to %d, free %d' % (earned, earned)
+    if not reason:
+        if getattr(io.bot, 'died', False):
+            reason = 'death'
+        elif t['stuck'] or t['floor'] or t['faults']:
+            reason = 'path blocked'
+        else:
+            reason = 'time or interrupted'
+    detail = ('%s, L100 T1 run %s, %ds/%ss, deaths %d/%s, steps %d stuck %s, kills %s/%s, boss HP %s%%, '
+              'damage weapon/spell pack %s/%s boss %s/%s, longest fight %ds, %s') % (
+        reason, t['run_id'], seconds, t['limit'], t['deaths'], proof.get('livesMax'), t['steps'], t['stuck'] or t['faults'],
+        run.get('killed'), run.get('bossAt'), t['hp'], *damage, t['fought'], t['kit'])
+    if status == FAIL and t['fought'] >= RIFT_FIGHT_MIN:
+        detail += ', possible low damage'
+    return Result(RIFT_COMBAT, name, cls, status, detail)
+
+
 async def check_closed_rift_atlas(io, name, cls, level):
     """Beta F5. A fresh level-100 character opens a tier-one rift and reads the real Atlas after a TEST ONLY seal."""
     def result(status, text):
@@ -3753,11 +3876,13 @@ async def check_rift_walk(io, name, cls, level):
         await io.go('hunt')
 
 
-async def rift_walk_play(io, name, cls, r, trace):
+async def rift_walk_play(io, name, cls, r, trace, combat=False):
+    reason = None
     key = 'rift_walk'
     elapsed, misses, fight_since, last_kills, looted = 0.0, 0, None, None, 0.0
     first_kills = None
-    budget = RIFT_BUDGET
+    budget = trace['limit'] + 5 if combat else RIFT_BUDGET
+    walk_time = 0.0  # the rift clock keeps running during fights, the blocked-step clock does not
     home = home_rule('rift_walk', name, cls, trace.get('level'))   # O659: the way home of a second retreat
     keep_trace(io, trace)   # O809
     while io.alive() and elapsed < budget:
@@ -3771,12 +3896,16 @@ async def rift_walk_play(io, name, cls, r, trace):
             continue
         misses = 0
         run = s.get('run') or {}
+        if combat:
+            reason = combat_sample(trace, s)
+            if reason:
+                break
         if not s.get('inside') or run.get('state') not in (None, 'running'):
             trace['died'] = not trace['kills'] and elapsed < budget and not trace['boss_seen']
             break
         trace['theme'] = run.get('theme') or trace['theme']
         trace['floors'] = int(run.get('floors') or 1)
-        if trace['floors'] > 1:
+        if not combat and trace['floors'] > 1:
             budget = RIFT_BUDGET_TWO
         trace['links'] = int(run.get('links') or 0)
         z = (s.get('pos') or {}).get('z')
@@ -3790,7 +3919,7 @@ async def rift_walk_play(io, name, cls, r, trace):
         trace['kills'] = max(trace['kills'], killed - first_kills)
         if killed != last_kills:
             last_kills, fight_since = killed, None
-            if elapsed - looted >= 3.0:   # the corpses of the pack: the bot takes the loot as it does anywhere
+            if not combat and elapsed - looted >= 3.0:   # the corpses of the pack: the bot takes the loot as it does anywhere
                 await io.loot()
                 looted = elapsed
         if run.get('boss') == 'alive':
@@ -3799,7 +3928,7 @@ async def rift_walk_play(io, name, cls, r, trace):
             if hp is not None:
                 trace['hp'] = hp if trace['hp'] is None else min(trace['hp'], hp)
         g = s.get('guide') or {}
-        spent = await retreat_or_home(io, r, s, trace, g, home)   # O659: the retreat of the rift loop; a second one goes home
+        spent = 0 if combat else await retreat_or_home(io, r, s, trace, g, home)   # O659: the retreat of the rift loop; a second one goes home
         if trace.get('gone'):
             break
         if spent:
@@ -3810,7 +3939,7 @@ async def rift_walk_play(io, name, cls, r, trace):
             trace['fought'] = max(trace['fought'], elapsed - fight_since)
         elif g.get('mode') != 'wait':
             fight_since = None
-        if trace['kills'] > 0 and trace['boss_seen'] and trace['hp'] is not None and trace['hp'] < 100:
+        if not combat and trace['kills'] > 0 and trace['boss_seen'] and trace['hp'] is not None and trace['hp'] < 100:
             break   # a pack monster killed and the guardian hurt: the run has been walked through
         if g.get('area') == 'stairs' and isinstance(g.get('goal'), dict) and raid_near(s.get('pos'), g['goal'], 1):
             trace['at_stairs'] = trace.get('at_stairs', 0) + 1
@@ -3826,7 +3955,7 @@ async def rift_walk_play(io, name, cls, r, trace):
             await io.use_at((u['x'], u['y'], u['z']), u.get('clientId'), u.get('stack', 1))
             trace['uses'] = trace.get('uses', 0) + 1
         elif g.get('mode') == 'walk' and isinstance(g.get('goal'), dict):
-            plan = r['walker'].steps(s['pos'], g['goal'], RIFT_STEPS, elapsed)
+            plan = r['walker'].steps(s['pos'], g['goal'], RIFT_STEPS, walk_time)
             if not r['walker'].blocked:   # the engine's path first (walls, doors); the side step only when the way is blocked
                 got = await hcmd(io, r, 'rift path', 'rift')
                 if isinstance(got, dict) and str(got.get('err')) == 'another floor':
@@ -3834,12 +3963,14 @@ async def rift_walk_play(io, name, cls, r, trace):
                     break
                 steps = raid_path_steps((got or {}).get('path')) if isinstance(got, dict) and not got.get('err') else []
                 plan = steps[:RIFT_STEPS] or plan
-            if r['walker'].stuck(elapsed) >= RIFT_STUCK:
+            if r['walker'].stuck(walk_time) >= RIFT_STUCK:
                 trace['stuck'] = (s['pos']['x'], s['pos']['y'])
                 break
         elif g.get('mode') == 'wait' and g.get('area') == 'pack' and not trace['kills']:
             trace['floor'] = True   # the monsters left are on another floor
             break
+        if plan:
+            walk_time += len(plan) * RAID_STEP + RAID_LOOK
         for step in plan:
             await raid_walk(io, r, step)
             trace['steps'] += 1
@@ -3849,6 +3980,8 @@ async def rift_walk_play(io, name, cls, r, trace):
         elapsed += RAID_LOOK
         trace['secs'] = int(elapsed)
     trace['secs'] = int(elapsed)
+    if combat:
+        return await combat_result(io, name, cls, trace, reason)
     status, text = rift_walk_verdict(trace)
     status, text = home_verdict(trace, status, text)   # O659
     return Result(key, name, cls, status, text, trace.get('fallbacks'))
@@ -14173,13 +14306,13 @@ async def heal_rule_ready(io, g):
         g['notes'].append('the heal rule knows no potion id')
 
 
-async def gear_up(io, name, cls, level, tree=None):
+async def gear_up(io, name, cls, level, tree=None, *, rift_combat=False):
     """the gear-up before a hard check: -> the Result 'gear_up' (PASS: what was done, or nothing was needed; SKIP: a step that could not be done,
     with its reason) with the fallbacks (walks by the helper, gold grants) named. `tree` (O685, a pinnacle bot): the id of the class's Recommended build, applied
     with "Reset and apply" in place of the Defense and damage focus builds (those stay the fallback when it is refused); tree=False takes no tree step at all"""
     key = 'gear_up'
     g = {'worn': 0, 'pieces': [], 'bought': [], 'potions': None, 'granted': 0, 'notes': [], 'fallbacks': [], 'heal': None,
-         'cls': cls, 'gap_why': {}, 'after': None}
+         'cls': cls, 'gap_why': {}, 'after': None, 'rift_combat': rift_combat}
     refused = set()
     free = await make_room(io, 'gear_up')   # O660: a purchase that finds the backpack full goes to the inbox (gamble.lua deliver), and a piece there is never worn
     if free is not None and free < ROOM_NEED:
@@ -14297,6 +14430,8 @@ class CheckRun:
         self.geared = False    # the creature id of the login that was geared up (None for an io with no bot)
         self.only = set(only) if only else None
         self.table = CHECKS + (CLOSED_CHECKS if closed else [])   # the closed-mode checks only in a --closed run (O582)
+        if self.only == {RIFT_COMBAT}:
+            self.table = [(RIFT_COMBAT, check_rift_combat, lambda c: True)]
         self.done = set()
         self.results = []
         self.resets = []
@@ -14313,28 +14448,42 @@ class CheckRun:
             if not io.alive():
                 return False
             lvl = int(getattr(getattr(io, 'bot', None), 'level', 0) or 0) or self.level   # O658: the level now (a death takes some)
+            resuming = key == RIFT_COMBAT and getattr(io.bot, 'rift_attempt', None)
             gated = level_gate(key, lvl)
             if gated:   # O658: the content opens above the bot's level: no walk, no gear-up, no death to find it out
                 self.results.append(Result(key, self.name, self.cls, SKIP, gated))
                 self.done.add(key)
                 continue
-            if self.gear and key in FIGHT_KEYS and self.gear_due(io):
+            if self.gear and (key in FIGHT_KEYS or key == RIFT_COMBAT) and not resuming and self.gear_due(io):
                 await self.gear_once(io, lvl)
                 if not io.alive():
                     return False
             if self.live is not None:
                 self.live(key, self.todo())
-            await settle_in_town(io, key)   # O660: the bot waits in the temple between the checks
+            if key != RIFT_COMBAT:
+                await settle_in_town(io, key)   # O660: the bot waits in the temple between the checks
             if key in ROOM_KEYS:   # O660: room in the backpack before the helper hands items out
                 await make_room(io, key)
             try:
                 r = await fn(io, self.name, self.cls, lvl)
             except Exception as e:  # noqa: BLE001 - a check that breaks is a result, not a crash of the run
-                r = Result(key, self.name, self.cls, SKIP, 'the check broke: %s' % e)
+                r = Result(key, self.name, self.cls, FAIL if key == RIFT_COMBAT else SKIP, 'the check broke: %s' % e)
             if r.status == SKIP and key in FIGHT_KEYS and getattr(io, 'retreats', 0) and 'retreated home' not in r.detail:
                 r.detail += ' (the bot retreated %d time(s) to heal)' % io.retreats
             await npc_talk_end(io, bye=False)   # O656: a check that ended with the NPC's focus held lets go of it
             if not io.alive() and r.status != PASS:
+                if key == RIFT_COMBAT:
+                    attempt = getattr(io.bot, 'rift_attempt', None)
+                    if attempt and getattr(io.bot, 'died', False):
+                        attempt['deaths'] += 1
+                        if attempt['deaths'] < attempt.get('proof', {}).get('livesMax', 0):
+                            attempt['reviving'] = True
+                            return False  # server revive only, same key, no gear-up
+                        r = await combat_result(io, self.name, self.cls, attempt, 'death: no lives left')
+                    self.results.append(r)
+                    self.done.add(key)
+                    io.bot.rift_attempt = None
+                    return False
                 give_up = cut_verdict(self, key, io, r)   # O660: the same check killed the bot CUT_MAX times: SKIP with the count, go on
                 if give_up is not None:
                     self.results.append(give_up)
@@ -14351,7 +14500,10 @@ class CheckRun:
     async def gear_once(self, io, level):
         """O658: the gear-up of this login, its result in the list (a gear-up cut off by the bot's death is done again after the next login)"""
         try:
-            r = await gear_up(io, self.name, self.cls, level)
+            if self.only == {RIFT_COMBAT}:
+                r = await gear_up(io, self.name, self.cls, level, rift_combat=True)
+            else:
+                r = await gear_up(io, self.name, self.cls, level)
         except Exception as e:  # noqa: BLE001 - a gear-up that breaks is a result, not a crash of the run
             r = Result('gear_up', self.name, self.cls, SKIP, 'the gear-up broke: %s' % e)
         if io.alive():
@@ -15160,6 +15312,15 @@ async def gear_weapon(io, name, g, found, level):
     fit = equip_fitter(io, g.get('cls'), level)   # O663: only a weapon the class and the level may wear is worn or bought
     power = weapon_power_fn(io, g.get('cls'))     # O665: what the class's spells read (the attack plus the element damage, the wand's damage), None: item level
     worn_power = power(worn) if power is not None and worn else None
+    if g.get('rift_combat'):
+        if power is None:
+            g['notes'].append('cannot verify weapon power for the class')
+            return
+        # The empty hand has no power. Keep the normal paid rerolls and caps, but never
+        # buy a wrong-class or unknown weapon on the item-level fallback.
+        allowed = fit
+        fit = lambda row: allowed(row) and (power(row) or 0) > 0
+        worn_power = worn_power or 0
     held = weapon_held(hands, have, fits=fit, power=power, worn_power=worn_power)
     if held is not None and await wear_weapon(io, g, held, worn):
         return

@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F5. A checagem `rift_combat` acompanha uma chave até a vitória ou a falha. Falta comprovar o ponto no servidor da campanha e verificar as duas entradas da janela.
+
 - B4. A instalação e o cliente usam a mesma seleção de lotes. Os sete seguem ligados. Falta conferir a seleção final e o servidor instalado com Conferir beta.
 
 - F2, figuras das magias novas. O dono aprovou 189/189 no Par 121 com HD desligado. Valem `craft_check.py` com todos os quadros e a aprovação dele. Falta o script ler todos os quadros. Falta também gravar 265 e 382 de novo com o #855 na main e o dono confirmar no jogo. Lista em docs/FIGURAS_MAGIAS_F2.md.

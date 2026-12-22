@@ -151,6 +151,11 @@ Em 14/12, um Mystic de nível 100 abriu uma fenda de tier 1 no mundo instalado. 
 confirmou que o saldo disponível passou de zero a três pontos. A configuração concede um por conclusão inédita, um por terminar sem mortes e outro pelo tempo.
 O teste usou o comando de teste para selar a fenda. Falta repetir a conclusão em combate normal e verificar a abertura pelo menu Adventure e pelo HUD.
 
+A [checagem de combate](../server/README.md#f5-a-tier-one-rift-won-in-combat) usa `live-testers.yml` com
+`mode=checks`, `world=campaign` e `only=rift_combat`. A prova exige PASS nessa linha do relatório,
+com golpes e magias nos grupos e no guardião, vitória na mesma fenda e crédito no Atlas.
+A CI automática cobre a simulação. A execução na campanha continua pendente.
+
 Para o endgame: o Rift Atlas abre no 100, dentro da faixa de 300 a 500. Não precisa mudar.
 O que fica tarde são os mapas de pedra-guia, do nível 1100 em diante. Nenhum jogador chega lá no beta.
 
