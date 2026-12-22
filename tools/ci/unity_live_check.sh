@@ -48,6 +48,9 @@
 #                   server/tools/testers.py setup in this run's database (levels UL_TESTER_LEVELS, default 150,500,1000,1800 in turn; classes UL_TESTER_CLASSES, default auto),
 #                   the TEST ONLY tester helper installed, the closed switch on, the guard key file the bots read. WORK/testers.env (mode 600) holds what
 #                   tools/ci/live_testers.sh needs, the database login of the run included
+#   UL_LOADTEST=1   the load rehearsal check of .github/workflows/loadtest-live.yml (docs/BETA_READINESS.md B5): the TEST ONLY scripts of server/tools/loadtest.py
+#                   (loadtest_hunt.lua: targets, mana and weapons of its bots; loadtest_probe.lua: the game loop lag) go into data/scripts of this run's server
+#                   before tfs starts. They act for characters named "Loadbot ..." only. Unset: not copied
 #   UL_WORLD        base (default) | campaign: the map of the run. campaign (O985, the beta's map): world_gen.py builds the campaign world of the committed spec
 #                   (UL_WORLD_SPEC, default server/tools/areaplan/world/examples/campaign_world.json; about 10 minutes) into WORK/world with the base server's
 #                   items.xml, and install_all.py installs it with CHAOS_WORLD_DIR (install step world: install_world.py, the places file, the NPCs, spawns,
@@ -348,6 +351,14 @@ install_tester_helper() {
     cp "$REPO/tools/ci/ui_tour_pouches.lua" "$SERVER/data/scripts/zz_ui_tour_pouches.lua"
   fi
   echo "   tester helper installed (TEST ONLY: data/scripts/zz_tester_helper*.lua)"
+}
+
+# install_loadtest_scripts: UL_LOADTEST=1 (B5): the TEST ONLY hunt script and lag probe of server/tools/loadtest.py, under the names its docs give them
+install_loadtest_scripts() {
+  [ "${UL_LOADTEST:-0}" = 1 ] || return 0
+  cp "$REPO/server/tools/loadtest_hunt.lua" "$SERVER/data/scripts/zz_loadtest_hunt.lua"
+  cp "$REPO/server/tools/loadtest_probe.lua" "$SERVER/data/scripts/zz_loadtest_probe.lua"
+  echo "   load test scripts installed (TEST ONLY: data/scripts/zz_loadtest_*.lua)"
 }
 
 # install_spell_showcase: the spells video (O692, UL_SPELL_SHOWCASE=1). The spell ranks switch goes ON in the run's own copy of spell_ranks_config.lua (the first `enabled =` line, the
@@ -1007,6 +1018,7 @@ if [ "$MODE" != serve ]; then
 fi
 
 install_tester_helper
+install_loadtest_scripts
 install_spell_showcase
 install_switches
 start_tfs; mark "tfs start"

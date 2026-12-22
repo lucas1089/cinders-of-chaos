@@ -186,6 +186,26 @@ eq(tonumber(line:match("armed=(%d+)")), bots, "every bot armed")
 eq(tonumber(line:match("faced=(%d+)")), 2 * bots, "two turns a bot counted")
 -- 500 - 120 at the first round, 500 - 300 at the last; the other bots were full
 eq(tonumber(line:match("mana_used=(%d+)")), 380 + 200, "mana given back counted")
+-- the line before it: turns and mana of each bot (tools/ci/loadtest_live.py counts the active bots of each level with it)
+local each = printed[#printed - 1] or ""
+ok(each:find("^%[loadtest%-hunt%-bots%] t=%d+ ") ~= nil, "bots line: " .. each)
+local listed = 0
+for _ in each:gmatch(" %S+=%d+/%d+") do
+	listed = listed + 1
+end
+eq(listed, bots, "every bot in the line")
+ok(each:find(" Caster=2/580", 1, true) ~= nil, "the caster's turns and mana: " .. each)
+ok(each:find(" monk=2/0", 1, true) ~= nil, "a bot that spent nothing: " .. each)
+-- the next minute counts from zero
+print = function(s)
+	printed[#printed + 1] = s
+end
+clock = clock + 60
+for _ = 1, 4 do
+	step()
+end
+print = realPrint
+ok((printed[#printed - 1] or ""):find(" Caster=0/0", 1, true) ~= nil, "a new minute: " .. tostring(printed[#printed - 1]))
 ok(not events.LoadTestHuntNoDeath.onPrepareDeath(caster, nil), "a death is refused")
 
 print(string.format("loadtest_hunt_test: %d checks, %d failed", checks, fails))
