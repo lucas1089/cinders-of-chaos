@@ -379,14 +379,15 @@ def merge_markdown(m):
     return '\n'.join(out) + '\n'
 
 
-def merge_gate(m):
+def merge_gate(m, completion=True):
     """the reasons the matrix may not close green (run 50917783128: 0 of 105 bots left their town, every job green): no bot, no bot through
-    its act, or a bot whose walk never began where the setup put it ('unexpected start'). [] when it may"""
+    its act, or a bot whose walk never began where the setup put it ('unexpected start'). `completion` False (a short smoke run, merge
+    --gate-setup): only the set-up reasons, a bot that had no time to finish its act is no failure. [] when it may"""
     t = m['totals']
     why = []
     if not t['bots']:
         why.append('no story walker reported in any job')
-    elif not t['done']:
+    elif completion and not t['done']:
         why.append('0 of %d bots through their act' % t['bots'])
     bad = sorted('%s %s' % (b['job'], b['bot']) for b in m['bots'] if str(b.get('last_reason') or '').startswith('unexpected start'))
     if bad:
@@ -416,7 +417,7 @@ def merge(dirs, out, gate=False):
     with open(os.path.join(out, 'server-errors.txt'), 'w', encoding='utf-8') as f:
         f.write(errors_text(m['errors']).replace('time(s)', 'time(s) in all jobs'))
     if gate:
-        why = merge_gate(m)
+        why = merge_gate(m, gate != 'setup')
         for w in why:
             print('::error::campaign matrix: %s' % w)
         return 3 if why else 0
@@ -452,13 +453,13 @@ def main(argv):
             run = {}
         print('\n'.join(progress_lines(run)))
         return 0
-    if argv and argv[0] == 'merge':   # merge --out DIR [--gate] JOB_DIR... (--gate: exit 3 when merge_gate names a reason)
+    if argv and argv[0] == 'merge':   # merge --out DIR [--gate | --gate-setup] JOB_DIR... (exit 3 when merge_gate names a reason)
         out = _arg(argv, '--out')
-        dirs = [a for i, a in enumerate(argv[1:], 1) if a not in ('--out', '--gate') and argv[i - 1] != '--out']
+        dirs = [a for i, a in enumerate(argv[1:], 1) if a not in ('--out', '--gate', '--gate-setup') and argv[i - 1] != '--out']
         if not out or not dirs:
-            print('merge --out DIR [--gate] JOB_DIR...', file=sys.stderr)
+            print('merge --out DIR [--gate | --gate-setup] JOB_DIR...', file=sys.stderr)
             return 2
-        return merge(dirs, out, '--gate' in argv)
+        return merge(dirs, out, 'setup' if '--gate-setup' in argv else '--gate' in argv)
     if not argv or argv[0] != 'build':
         print(__doc__)
         return 2

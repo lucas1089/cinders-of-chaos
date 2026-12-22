@@ -1568,6 +1568,27 @@ class OneBlock(Bot):
         return await super().helper(command, kind, wait)
 
 
+# review of #826: an NPC no way leads beside (a counter, a ring of bots round it) is reached within its talk radius, by walk_foot itself
+npc_t = dict(W.target('npc:warden', 'npc', 'act:a', (1012, 1000, 7), 'Warden Ysolde'), n='Warden Ysolde')
+ringed = dict(foot, targets=[short['targets'][0], npc_t])
+for ring in (True, False):
+    walker = Bot(Map(), 'Walker')
+    if ring:
+        walker.m.walls.update((1012 + dx, 1000 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
+    st = W.new_state([ringed], {})
+    asyncio.run(W.walk_foot(walker, walker, st, ringed))
+    eq([r['result'] for r in st['rows']], ['ok', 'ok'], 'the NPC is reached %s' % ('within its talk radius' if ring else 'beside it'))
+    end = st['rows'][1]['end']
+    ok(end[2] == 7 and W.cheb(end, (1012, 1000, 7)) <= (W.TALK_NPC if ring else 1), 'the walk ended at %s' % (end,))
+    eq(st.get('npc_talk_range', 0), 1 if ring else 0, 'the talk radius only when no way leads beside it')
+    W.not_reached(st, [ringed])
+    eq(W.verdict(st)[0], 'PASS', 'a counter NPC passes')
+walker = Bot(Map(), 'Walker')
+walker.m.walls.update((1012 + dx, 1000 + dy, 7) for dx in range(-3, 4) for dy in range(-3, 4) if dx or dy)
+st = W.new_state([ringed], {})
+asyncio.run(W.walk_foot(walker, walker, st, ringed))
+eq([r['result'] for r in st['rows']], ['ok', 'fail'], 'an NPC with no way within its talk radius still fails')
+
 walker = OneBlock(Map(), 'Walker')
 st = W.new_state([short], {})
 asyncio.run(W.walk_foot(walker, walker, st, short))

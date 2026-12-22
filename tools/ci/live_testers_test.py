@@ -326,6 +326,10 @@ class Report(unittest.TestCase):
             self.assertEqual(LR.main(['merge', '--out', out, '--gate', zero]), 3)
             self.assertEqual(LR.main(['merge', '--out', out, '--gate', a3, start]), 3)
             self.assertEqual(LR.main(['merge', '--out', out, '--gate', missing]), 3)
+            # review of #826: a short smoke run (--gate-setup) fails only on a set-up error, not on 0 bots through
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', zero]), 0)
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', a3, start]), 3)
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate-setup', missing]), 3)
         self.assertIn('0 of 1 bots through their act', buf.getvalue())
         self.assertIn('unexpected start', buf.getvalue())
         self.assertIn('no story walker', buf.getvalue())

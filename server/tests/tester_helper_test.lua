@@ -5095,7 +5095,7 @@ do
 	-- the engine file
 	local savedTile, savedSpect = Tile, Game.getSpectators
 	local saved = {ITEM_TYPE_TELEPORT, TILESTATE_PROTECTIONZONE, ChaosPoi}
-	ITEM_TYPE_TELEPORT, TILESTATE_PROTECTIONZONE = 21, 8
+	ITEM_TYPE_TELEPORT, TILESTATE_PROTECTIONZONE, TILESTATE_DEPOT = 21, 8, 64
 	local grid = {}
 	Tile = function(p)
 		if not p or not p.x then return nil end
@@ -5107,10 +5107,11 @@ do
 			if flag == TILESTATE_TELEPORT then return f.dest ~= nil end
 			if flag == TILESTATE_FLOORCHANGE then return f.change ~= nil end
 			if flag == TILESTATE_PROTECTIONZONE then return f.pz == true end
+			if flag == TILESTATE_DEPOT then return f.depot == true end
 			return false
 		end
 		function t:getTopCreature()
-			return f.creature and {isPlayer = function() return f.creature == "player" end, isNpc = function() return false end} or nil
+			return f.creature and {isPlayer = function() return f.creature == "player" end, isNpc = function() return f.creature == "npc" end} or nil
 		end
 		function t:getItemByType(kind) if kind == ITEM_TYPE_TELEPORT and f.dest then return {getDestination = function() return f.dest end} end end
 		function t:getItems() return {} end
@@ -5146,9 +5147,13 @@ do
 	say3("tile 106 105 7 #803")
 	check(last(ex):find('"creature":true', 1, true) and last(ex):find('"solid":false', 1, true), "tile: a creature in the way")
 	check(last(ex):find('"who":"monster"', 1, true), "tile: the kind of the creature in the way: " .. last(ex))
-	grid["106,105,7"] = {creature = "player"}
-	say3("tile 106 105 7 #804")
-	check(last(ex):find('"who":"player"', 1, true), "tile: a player in the way (walked through in a protection zone, run 50917783128)")
+	grid["106,105,7"] = {creature = "player", pz = true, depot = true}
+	say3("tile 106 105 7 #841")
+	check(last(ex):find('"who":"player"', 1, true) and last(ex):find('"depot":true', 1, true),
+		"tile: a player in the way on a depot tile (no walk through there, src-patch 0101): " .. last(ex))
+	grid["106,105,7"] = {creature = "npc"}
+	say3("tile 106 105 7 #842")
+	check(last(ex):find('"who":"npc"', 1, true), "tile: an NPC in the way: " .. last(ex))
 	say3("tile 103 100 7 #804")
 	check(last(ex):find('"dest":{"x":900', 1, true), "tile: a teleport and where it leads")
 	say3("tile 200 100 7 #805")

@@ -196,6 +196,7 @@ jobs:
       - name: Merge the act reports
         env:
           CM_ACTS: ${{ needs.plan.outputs.acts }}
+          CM_MINUTES: ${{ inputs.minutes }}
         run: |
           mkdir -p acts out
           # every planned act is a folder: an act whose job left no artifact is a "no report" row, not a missing one
@@ -205,8 +206,13 @@ jobs:
             dirs+=("acts/act-$a")
           done
           # --gate: exit 3 when no bot is through its act or a bot had "unexpected start" (run 50917783128 closed green with 0 of 105)
+          # a smoke run under 30 minutes: no bot may have had the time for its act, only the set-up errors fail it (--gate-setup)
+          gate=--gate
+          if [ "$CM_MINUTES" -lt 30 ]; then
+            gate=--gate-setup
+          fi
           rc=0
-          python3 -I chaos/tools/ci/live_testers_report.py merge --out out --gate "${dirs[@]}" || rc=$?
+          python3 -I chaos/tools/ci/live_testers_report.py merge --out out "$gate" "${dirs[@]}" || rc=$?
           if [ -f out/campaign-matrix-report.md ]; then
             cat out/campaign-matrix-report.md >> "$GITHUB_STEP_SUMMARY"
           fi

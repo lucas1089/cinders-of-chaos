@@ -127,6 +127,7 @@ trap cleanup EXIT
     sleep 20 &
     nap=$!
     wait "$nap" || true   # a TERM ends the wait at once; the trap kills the sleep so none is left behind
+    nap=""   # the sleep is over: the trap must not kill a recycled PID (review of #826)
   done
 ) > /dev/null 2>&1 &
 SNAPPID=$!

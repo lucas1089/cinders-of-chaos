@@ -517,6 +517,23 @@ async def continuous_leg(io, ex, state, t, near):
     return how
 
 
+async def npc_leg(io, ex, state, t, near=NEAR_NPC):
+    """the walk beside an NPC (continuous_leg to `near`); when no way leads beside it (a counter, a queue of bots round it: run
+    50917783128, 15 bots at Warden Ysolde) the bot stays or walks within TALK_NPC, the talk radius of the helper's H.NPC_TALK, as
+    run_target_walk does (O988). Counted in state['npc_talk_range']. -> 'foot' or why not"""
+    how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
+    if how == 'foot' or not io.alive() or state.get('teleports'):
+        return how
+    spot = (t['x'], t['y'], t['z'])
+    here = await where(io)
+    if not (here is not None and here[2] == spot[2] and cheb(here, spot) <= TALK_NPC):
+        how = await continuous_leg(io, ex, state, dict(t, kind='spot'), TALK_NPC)
+        if how != 'foot':
+            return how
+    state['npc_talk_range'] = state.get('npc_talk_range', 0) + 1
+    return 'foot'
+
+
 async def story_credit(io, ex, state, t):
     """Observe quest credit without advancing storage. Hunt nearby spawns until the server confirms the step."""
     index, step = t['act_index'], t['step']
@@ -813,7 +830,7 @@ async def camp_potions(io, ex, state, shop, record):
     # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
     buyer = shop.get('buyer')
     if buyer and record['before_bag']['slots'] == 0 and io.alive():
-        how = await continuous_leg(io, ex, state, dict(buyer, kind='spot'), NEAR_NPC)
+        how = await npc_leg(io, ex, state, buyer)
         if how != 'foot':
             return 'loot buyer ' + how
         if io.alive():
@@ -821,7 +838,7 @@ async def camp_potions(io, ex, state, shop, record):
             sale = await io.shop_here(buyer['n'], order=(0, 0))
             record['buyer_window'] = bool(sale and sale.get('window'))
             await stock('sale')
-    how = await continuous_leg(io, ex, state, dict(shop, kind='spot'), NEAR_NPC)
+    how = await npc_leg(io, ex, state, shop)
     if how != 'foot':
         return 'apothecary ' + how
     # The walk back can consume potions too.
@@ -923,7 +940,7 @@ async def story_gear(io, ex, state, gambler, record):
     if not hasattr(io, 'request'):
         trip['notes'].append('no window requests on this client')
         return 'foot'
-    how = await continuous_leg(io, ex, state, dict(gambler, kind='spot'), NEAR_NPC)
+    how = await npc_leg(io, ex, state, gambler)
     if how != 'foot':
         return how
     bag = await potion_stock(io, trip, 'gold')
@@ -1002,7 +1019,10 @@ async def walk_foot(io, ex, state, region):
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 if region['id'] == 'story':
                     supplies['departure'] = await potion_stock(io, supplies, 'departure')
-                how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
+                if t['kind'] == 'npc':
+                    how = await npc_leg(io, ex, state, t, near)   # beside it, else within its talk radius (review of #826)
+                else:
+                    how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
         if how == 'foot' and region['id'] == 'story':
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
@@ -1955,8 +1975,9 @@ async def judge_gate(io, ex, state, t):
 
 
 def arrived(t, end, goal, near):
-    """the walk's end counts as there: a patrol anywhere, an NPC within TALK_NPC (the helper's H.NPC_TALK; its sight is the hi of judge:
-    run 50917783128 queued 15 bots at Warden Ysolde, the ones 2-3 tiles off failed), else within `near` on the goal's floor"""
+    """the walk's end counts as there: a patrol anywhere, an NPC within TALK_NPC (the helper's H.NPC_TALK, the walk of npc_leg; the sight
+    is the NPC's own answer, the hi and the quest credit that follow: run 50917783128 queued 15 bots at Warden Ysolde, the ones 2-3 tiles
+    off failed), else within `near` on the goal's floor"""
     if not end:
         return False
     if 'patrol' in t:

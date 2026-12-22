@@ -152,6 +152,9 @@ eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True}), None, 'step_ob
 eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'creature': True, 'who': 'player', 'pz': True}), None,
    'a player in a protection zone is walked through (run 50917783128)')
 eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'creature': True, 'who': 'player'}), 'occupied', 'a player outside a pz blocks')
+for _k in ('house', 'depot'):
+    eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'creature': True, 'who': 'player', 'pz': True, _k: True}), 'occupied',
+       'a player on a %s tile in a pz blocks (src-patch 0101 tileAllows, review of #826)' % _k)
 eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'creature': True, 'who': 'npc', 'pz': True}), 'occupied', 'an NPC blocks')
 eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'creature': True, 'pz': True}), 'occupied', 'an old helper (no who) blocks')
 eq(TE.step_obstacle(_orig, {'pos': [10, 10, 7], 'ground': True, 'change': 'down'}), 'floor change', 'step_obstacle refuses floor change')

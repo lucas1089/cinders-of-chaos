@@ -429,6 +429,12 @@ def setup_statements(bots, pw_hash_of):
     return st
 
 
+def ramp_pause(ramp, rnd=random):
+    """seconds between two logins: `ramp`, and from 2 s on 0.5 to 1.5 times it, so the bots of one temple tile do not reach their
+    first NPC in step (run 50917783128; review of #826). The mean stays `ramp`"""
+    return ramp * (0.5 + rnd.random()) if ramp >= 2 else ramp
+
+
 def start_stats(text):
     """{vocation id: (health, mana, gainhp, gainmana)} of a start_stats.lua (one row per line, as the file asks of its readers)"""
     out = {}
@@ -3298,7 +3304,9 @@ class TesterBot(LT.Bot):
                             # helper v78 names the next stock tier the bag still holds (a stronger stack ran out), else 0 again
                             self.say('!tester info')
             elif detail == 'not enough room' and now < self.walk_until:
-                pass   # a step (a stroll, a path) into an occupied tile, not a full bag: no bag check for it (run 50917783128)
+                # a step (a stroll, a path) into an occupied tile, not a full bag: a refused step for the walk that sent it
+                # (ExploreIO.walk, walk_path), no bag check (run 50917783128; review of #826)
+                self.walk_refused += 1
             elif detail == 'not enough room':
                 self.room_fails += 1
                 if now - self.bag_at < 30:
@@ -10872,8 +10880,12 @@ async def worldwalk_do(self, clock):
         if mine is not None and 'deaths' not in mine:
             mine['deaths'], mine['level'] = getattr(self, 'deaths_total', len(self.deaths_at)), getattr(self, 'level', None)
         WORLDWALK['done'].add(self.name)
-        # every bot's own story verdict, not only the last one's (run 50917783128 counted "14 ok / 1 failed" with 15 of 15 failed)
-        outcome = TWW.foot_outcome(mine['state']) if mine else True
+        # every bot's own story verdict, not only the last one's (run 50917783128 counted "14 ok / 1 failed" with 15 of 15 failed),
+        # once a bot: the waits in the temple after it are not judged (None), else each one counted the verdict again (review of #826)
+        outcome = None
+        if not getattr(self, 'story_reported', False):
+            self.story_reported = True
+            outcome = TWW.foot_outcome(mine['state']) if mine else True
         if story_all_through():
             clock['stop'] = True   # every bot is through its story: the run ends
             return outcome
@@ -10938,6 +10950,7 @@ async def worldwalk_do(self, clock):
 TesterBot.do_worldwalk = worldwalk_do   # O985: the behaviour `worldwalk` of act()
 TesterBot.worldwalk_opened = False
 TesterBot.worldwalk_refused = False
+TesterBot.story_reported = False   # review of #826: the story verdict is counted once a bot, not at every wait after it
 TesterBot.worldwalk_round = 0     # O988: the later round the bot walks (2, 3, ...)
 TesterBot.worldwalk_keys = None    # the targets done in that round
 TesterBot.worldwalk_round_t0 = 0.0
@@ -11030,7 +11043,8 @@ async def run_bots(a, entries):
         if clock['stop']:
             break
         tasks.append(asyncio.ensure_future(bot.run(clock)))
-        await asyncio.sleep(a.ramp)
+        if bot is not bots[-1]:
+            await asyncio.sleep(ramp_pause(a.ramp))
     WORLDWALK['ramped'] = time.monotonic()
     await asyncio.gather(*tasks)
     guided_end(bots, results)   # O820: the rows no bot reached are SKIP "not reached"
