@@ -212,7 +212,7 @@ def is_new(sid):
 
 def figure_errors(figures, hd):
     """rule 1"""
-    return ['%s (%s) is a figure of a new spell and is drawn in HD: give it a keep row' % (label(k), figures[k])
+    return ['%s (%s) is a figure of a new spell and is drawn in HD: a keep row in hd_fx_map.csv, then gen_hd_fx.py map' % (label(k), figures[k])
             for k in sorted(figures) if k in hd]
 
 
