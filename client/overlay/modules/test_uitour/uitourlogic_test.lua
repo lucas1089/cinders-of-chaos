@@ -169,5 +169,30 @@ local tl = L.treeLine({id = 'desktop'}, {builtFor = '1:5', jobsDone = 3, jobs = 
 check(tl == 'uitour: tree desktop: built 1:5, building -, jobs 3/9, vocation known, builds 1, last build 840 ms, layers 1', 'tree line: ' .. tl)
 check(L.treeLine(nil, nil):find('vocation unknown', 1, true) ~= nil, 'tree line without state')
 
+check(L.auditQueries('pt-BR')[2] == 'atlas das brasas', 'Portuguese search')
+check(L.auditQueries('en')[3] == 'realm war', 'English search')
+local opts = {{data='maps', text='Waystone Maps'}, {data='season', text='Self-Found'}}
+local flags = {maps=true, season=true, race=false}
+local hit
+local function flag(key) hit = key end
+local names = L.auditBoards(opts, flags, flag)
+check(not hit and #names == 2, 'maps and seasonal Self-Found are legitimate')
+local function widget(text, children)
+  return {getText=function() return text end, getChildren=function() return children or {} end,
+          isVisible=function() return true end}
+end
+check(not L.popupMatches(widget(names[1]), names), 'partial popup')
+check(L.popupMatches(widget('', {widget(names[2]), widget(names[1])}), names), 'visible popup')
+opts[3] = {data='race', text='Corrida'}
+L.auditBoards(opts, flags, flag)
+check(hit == 'race', 'race disabled despite localized name')
+hit, flags.race = nil, true
+L.auditBoards(opts, flags, flag)
+check(not hit, 'race switched on')
+check(not pcall(L.auditBoards, {}, flags, flag), 'no ranking data')
+check(not pcall(L.auditBoards, {{text='?'}}, flags, flag), 'unreadable category')
+assert(loadfile('tools/ci/ui_tour_menu.lua'))
+assert(loadfile('tools/ci/ui_tour_probe.lua'))
+
 print(('uitourlogic_test: %d checks, %d failures'):format(n, bad))
 os.exit(bad == 0 and 0 or 1)

@@ -23,12 +23,22 @@ name: UI tour
 on:
   workflow_dispatch:
     inputs:
+      language:
+        description: "Tour language (auto keeps the current locale)"
+        type: choice
+        options: [auto, pt-BR, en]
+        default: auto
+      profile:
+        description: "Disposable character (staff is level 1200)"
+        type: choice
+        options: ["1500", new, staff]
+        default: "1500"
       views:
         description: "Views, comma list (desktop = 1280x720, mobile = 960x540)"
         required: false
         default: "desktop,mobile"
       only:
-        description: "Only these windows, comma list of NAMEs (empty: every window)"
+        description: "Only these windows, comma list of NAMEs (empty: every window, menu_audit: menus and ranking)"
         required: false
         default: ""
       video:
@@ -64,6 +74,8 @@ jobs:
       CLIENT_BUILD: ${{ inputs.client_build }}
       TOUR_REF: ${{ github.ref_name }}
       UT_VIEWS: ${{ inputs.views }}
+      UT_LANGUAGE: ${{ inputs.language }}
+      UT_PROFILE: ${{ inputs.profile }}
       UT_ONLY: ${{ inputs.only }}
       UT_VIDEO_ON: ${{ inputs.video }}
       UT_WORLD: ${{ inputs.world }}
@@ -86,6 +98,12 @@ jobs:
           if ! [[ "$UT_ONLY" =~ ^[a-z0-9_,]*$ ]]; then
             echo "::error::only is a comma list of window NAMEs"
             exit 1
+          fi
+          case "$UT_LANGUAGE" in auto|pt-BR|en) ;; *) exit 1 ;; esac
+          case "$UT_PROFILE" in 1500|new|staff) ;; *) exit 1 ;; esac
+          if [[ ",$UT_ONLY," == *,menu_audit,* ]]; then
+            [[ "$UT_VIEWS" =~ ^(desktop|mobile)(,(desktop|mobile))*$ ]] || exit 1
+            [[ "$UT_ONLY" == menu_audit && "$UT_VIDEO_ON" == false ]] || exit 1
           fi
           # the artifact name: the ref with / as -
           echo "ARTIFACT_NAME=ui-tour-${TOUR_REF//\//-}" >> "$GITHUB_ENV"
@@ -148,6 +166,9 @@ jobs:
           rm -rf game/modules/test_uitour
           cp -r chaos/client/overlay/modules/test_uitour game/modules/test_uitour
           test -f game/modules/test_uitour/uitour.lua
+          if [[ "$UT_ONLY" == menu_audit ]]; then
+            (cd chaos/server && luajit ../tools/ci/ui_tour_probe.lua "$GITHUB_WORKSPACE/game/modules/")
+          fi
           git -C chaos rev-parse HEAD > "$RUNNER_TEMP/ref-commit.txt"
           echo "client of $TOUR_REF at $(cat "$RUNNER_TEMP/ref-commit.txt")"
 
@@ -198,7 +219,7 @@ jobs:
           UL_CLIENT_PAIR: assets
           UL_LOGIN_PORT: "7171"
           UL_GAME_PORT: "7172"
-          UL_LOOT_TESTER: "1"
+          UL_LOOT_TESTER: ${{ inputs.profile == '1500' && '1' || '0' }}
         run: |
           mkdir -p "$UL_WORK"
           UL_WORLD="$UT_WORLD" bash chaos/tools/ci/unity_live_check.sh --serve-only
@@ -210,7 +231,7 @@ jobs:
           echo "waypoint stone: ${stone:-none}, first zone start: ${start:-none}"
           test -f "$UL_WORK/client-chaos.env"
           # the account and the password of the run are not shown in any log
-          ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
+          ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" && echo "::add-mask::$CHAOS_LIVE_NEW_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_NEW_PASSWORD" )
 
       - name: Write the server login key into the client
         env:
@@ -244,6 +265,12 @@ jobs:
             sleep 5
             bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"
           fi
+
+      - name: Tour summary
+        if: always()
+        run: |
+          echo "Language $UT_LANGUAGE · profile $UT_PROFILE · requested $UT_VIEWS (desktop 1280x720, mobile 960x540)" >> "$GITHUB_STEP_SUMMARY"
+          grep -aoE 'uitour: actual (en|pt-BR) level [0-9]+ (desktop|mobile) [0-9]+x[0-9]+' "$RUNNER_TEMP/ui-tour/client-log.txt" >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Stop the server
         if: always()

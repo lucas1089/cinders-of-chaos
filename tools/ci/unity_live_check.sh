@@ -884,6 +884,7 @@ serve_clients() {
   for id in ${IDENTITIES//,/ }; do
     case "$id" in extended|chaos) ;; *) die "unknown identity $id" ;; esac
     if [ "${UL_PINNACLE_PARTY:-0}" = 1 ]; then new_spectator   # O689: the camera of the boss fight video
+    elif [ "${UT_PROFILE:-}" = staff ]; then new_chars 1 0 "$TEMPLE_AT" "$(beside "$TEMPLE_AT")"
     elif [ "${UL_LOOT_TESTER:-0}" = 1 ]; then new_testers "$id"   # O676: a tester main character for the loot video
     else new_chars 0 0 "$TEMPLE_AT" "$(beside "$TEMPLE_AT")"; fi
     local main_a=$PA main_n=$PN main_p=$PP
