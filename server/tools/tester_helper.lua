@@ -6022,7 +6022,7 @@ function commands.found(player, arg)
 		local item = player:getSlotItem(e[2])
 		if item then
 			local okS, set = pcall(function() return ChaosItemSets and ChaosItemSets.pieceOf and ChaosItemSets.pieceOf(item) end)
-			worn[e[2]] = {score = pieceScore(item, ItemType(item:getId())), set = okS and set and set.key or nil,
+			worn[e[2]] = {id = item:getId(), score = pieceScore(item, ItemType(item:getId())), set = okS and set and set.key or nil,
 				unique = flag(function() return item:getCustomAttribute("chaos_unique") ~= nil end) or nil}
 		end
 	end

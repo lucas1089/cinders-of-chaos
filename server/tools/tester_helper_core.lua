@@ -2794,7 +2794,7 @@ function H.foundReport(rows, worn, state)
 	end
 	local out = {}
 	for slot, w in pairs(worn or {}) do
-		out[#out + 1] = {s = slot, sc = w.score, set = w.set, unique = w.unique and true or nil}
+		out[#out + 1] = {s = slot, id = w.id, sc = w.score, set = w.set, unique = w.unique and true or nil}
 	end
 	table.sort(out, function(a, b) return a.s < b.s end)
 	return {orbs = orbs, drops = drops, pieces = pieces, best = best, worn = out, sets = (state or {}).sets or {}}
