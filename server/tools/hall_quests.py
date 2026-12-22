@@ -537,7 +537,7 @@ def distance(a, b):
 WAY_BACK_NEAR = 4  # the base server's ways back stand one to three tiles from the arrival
 
 
-def ways_back(tele, owners, skip=lambda p: False, slot_fronts=(), near=WAY_BACK_NEAR):
+def ways_back(tele, owners, skip=lambda p: False, slot_fronts=(), near=WAY_BACK_NEAR, settled=False):
     """[(pos, dest, owner)]: the teleports of the map (tele {pos: dest}, outside the hall: skip) that lead in front of
     one of the hall's teleports - the way back from a hunt or a quest. owners: [{id, dest, fronts, want}], the tile in
     front of the owner's teleport where the base server had it and where it stands now (fronts), and where its way
@@ -548,7 +548,14 @@ def ways_back(tele, owners, skip=lambda p: False, slot_fronts=(), near=WAY_BACK_
     stands within `near` tiles of an owner's arrival (same floor) is that owner's way back, whatever slot it leads to:
     an earlier install with another order (a hunt's level or a new hunt changed it) left it in front of a slot that is
     neither where the base server had its hunt nor where it stands now (beta report 2026-10-22: the order changed and
-    seven ways back led in front of another hunt's teleport)."""
+    seven ways back led in front of another hunt's teleport).
+    settled: the hall on the map is already the one the run writes, so an earlier run led every way back. One that
+    leads in front of an owner's teleport and stands near no arrival is that owner's: the tile may also be where the base server
+    had another hunt or quest, and the nearest-arrival rule then led it on to that one at the second install (B6: the
+    way back at 33458,31723,9 went from its hunt to a quest's alcove)."""
+    wants = {}
+    for o in sorted(owners, key=lambda o: o['id']):
+        wants.setdefault(tuple(o['want']), o)
     by_front = {}
     for o in owners:
         for f in o['fronts']:
@@ -562,6 +569,8 @@ def ways_back(tele, owners, skip=lambda p: False, slot_fronts=(), near=WAY_BACK_
         close = [o for o in owners if o['dest'][2] == pos[2] and distance(pos, o['dest']) <= near]
         if close:
             o = min(close, key=lambda o: (distance(pos, o['dest']), o['id']))
+        elif settled and tuple(d) in wants:
+            o = wants[tuple(d)]
         elif claim:
             o = min(claim, key=lambda o: (distance(pos, o['dest']), o['id']))
         else:

@@ -2776,9 +2776,13 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_all_keepswitch_test.py
 
-      - name: The dry run follows the monster look steps (install_all.py LOOK_STEPS, O1055)
+      - name: The dry run is the real run on a copy (install_all.py, O1055, B6)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_all_lookchain_test.py
+
+      - name: Clean install proof (B6, workflow clean-install.yml - the comparison of files and tables, each fault red, the workflow rules)
+        if: env.CI_ALL == 'true'
+        run: python3 -I tools/ci/clean_install_test.py
 
       - name: Base monsters take their new looks (patch_base_looks.py, baselooks step)
         if: env.CI_ALL == 'true'

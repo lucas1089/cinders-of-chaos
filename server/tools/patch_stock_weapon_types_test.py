@@ -195,7 +195,6 @@ check("STEPS.insert(STEPS.index('monsternames') + 1, 'weapontypes')" in src, 'we
 check('def step_weapontypes(' in src and "patch_stock_weapon_types.py" in src, 'the step runs the tool')
 check(src.index("'weapontypes'") < src.index("def step_vocations("), 'the step is defined before vocations')
 check(re.search(r"^  weapontypes  tools/patch_stock_weapon_types\.py", src, re.M) is not None, 'the docstring lists the step')
-check("--dry-run'] if ctx['dry']" in src[src.index('def step_weapontypes('):src.index('def step_vocations(')], 'the step passes --dry-run')
 doc_start = src.index('"""') + 3
 doc_steps = re.findall(r"^  (\w+)\s+tools/", src[doc_start:src.index('"""', doc_start)], re.M)
 check(doc_steps.index('weapontypes') < doc_steps.index('vocations'), 'the docstring lists it before vocations')

@@ -355,6 +355,30 @@ class World:
         return [(int(t['x'][i]), int(t['y'][i]), z) for i in self.m.rect(x0, y0, x1, y1, z)]
 
 
+class GrownWorld:
+    """the map as it stands once `tiles` ({pos: tile}, the grown room) are on it and the tiles of `cut` are gone, for the
+    hall order's reads. The order was read from the map before the room grew: the corridor's new end tiles are
+    protection zone, the old ones were not, so the first install stood four display monsters where nothing spawns and
+    only the second one took them off (B6)."""
+
+    def __init__(self, world, tiles, cut=()):
+        self.world, self.tiles, self.cut = world, tiles, set(cut) - set(tiles)
+        self.tele = world.tele
+
+    def has(self, p):
+        return p in self.tiles or (p not in self.cut and self.world.has(p))
+
+    def stack(self, p):
+        if p in self.tiles:
+            return stack_of(self.tiles[p])
+        return None if p in self.cut else self.world.stack(p)
+
+    def flags(self, p):
+        if p in self.tiles:
+            return self.tiles[p].get('flags') or 0
+        return 0 if p in self.cut else self.world.flags(p)
+
+
 def item_kinds(data_dir, log=print):
     """(ground item ids, teleport item ids) of the server's items.otb (tools/map/itemdb.py: group 1 and group 7);
     (None, set()) without one (the ground under the wings is then not checked, the ways back only with the room's
@@ -976,6 +1000,9 @@ def display_facing(cell, mid):
     return 2 if cell[1] * 2 < mid else 0
 
 
+PLACE_MARK = '\0blocks\0'  # no spawn file holds a NUL
+
+
 def update_spawns(text, plan_blocks, displays, spawntime, takeover=(), mid=None):
     """the spawn file with the plans' blocks (once each) and exactly the wanted display blocks; returns (text, notes).
     displays: {id: (monster, cells[, spawntime])}; takeover: display cells of the hall order whose unmarked blocks (the
@@ -1039,10 +1066,15 @@ def update_spawns(text, plan_blocks, displays, spawntime, takeover=(), mid=None)
         if have:
             if sorted(have) == sorted(wanted):
                 continue
-            # the plan's spawn list changed since it was placed: its blocks are written again
-            for b in have:
+            # the plan's spawn list changed since it was placed, or a later step renamed monsters in it (apexhunts and
+            # its kind): its blocks are written again where they stood. At the end of the file they would jump over the
+            # blocks of later steps, and every second install would change the file (B6)
+            text = text.replace(have[0], PLACE_MARK, 1)
+            for b in have[1:]:
                 text = text.replace(b, '', 1)
+            text = text.replace(PLACE_MARK, ''.join(wanted), 1)
             notes.append('%s: %d spawn block(s) replaced by %d' % (pid, len(have), len(wanted)))
+            continue
         elif wanted:
             notes.append('%s: %d spawn block(s) added' % (pid, len(wanted)))
         add.extend(wanted)  # none: an area without monsters (the Memorial's plaza)
@@ -1418,8 +1450,11 @@ def hall_edit(world, map_path, cfg, rows, hl, hall_on, new_tiles, log, wing_lays
 
     def in_hall(p):
         return (p[2] in hall['floors'] and hall['x'][0] <= p[0] <= hall['x'][1] and r0 <= p[1] <= r1) or p in quest_spots
+    # the hall on the map is the one this run writes: an earlier run led every way back already
+    settled = all(world.tele.get(tuple(p)) == (tuple(d) if d else None) for p, d in hl['portal'].items())
     found = Q.ways_back(world.tele, owners, in_hall,
-                        slot_fronts=[H.front_of(room, s['teleport']) for s in hl['slots'] if s.get('teleport')])
+                        slot_fronts=[H.front_of(room, s['teleport']) for s in hl['slots'] if s.get('teleport')],
+                        settled=settled)
     ed.need(*[p for p, _d, _o in found], optional=True)
     # ground under the ground floor's wings
     box = set()
@@ -1650,7 +1685,8 @@ def run(data_dir, dry=False, only=None, room_on=True, plans_dir=PLANS_DIR, confi
             try:
                 sp0 = spawn_path(map_path)
                 known = spawned_tiles(open(sp0, encoding='latin-1').read()) if sp0 else set()
-                hl = hall_layout(world, cfg, rows, lay['slots'], order, plans, placed, hall_on, log,
+                seen = GrownWorld(world, grow_tiles, grow_cut) if rstate == 'todo' else world
+                hl = hall_layout(seen, cfg, rows, lay['slots'], order, plans, placed, hall_on, log,
                                  monsters=hall_order.monster_files(data_dir) or None, known=known)
             except hall_order.HallError as e:
                 raise InstallError('hall order: %s' % e)
