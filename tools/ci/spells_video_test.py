@@ -217,6 +217,20 @@ class Static(unittest.TestCase):
         got = dict((c, int(v)) for c, v in re.findall(r'(\w+) = \{\n    vocation = (\d+),', logic))
         self.assertEqual(got, CLASSES)
 
+    @unittest.skipUnless(shutil.which('awk'), 'needs awk')
+    def test_templar_stage_matches_client_casts(self):
+        sh = read('tools', 'ci', 'spells_video.sh')
+        program = sh.split('if [ "$CLASS" = new-templar ]; then')[1].split("'")[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            server, client = (os.path.join(tmp, name) for name in ('server', 'client'))
+            with open(client, 'w') as f:
+                f.write('info spelltour: cast 421 Dawn Seal\ninfo spelltour: cast 422 Ember Dawn Judgment\n')
+            for ids, expected in [([], 1), ([421], 1), ([422, 421], 1), ([421, 422], 0), ([421, 422, 423], 0)]:
+                with open(server, 'w') as f:
+                    for spell in ids:
+                        f.write('[showcase stage] %d\n' % spell)
+                self.assertEqual(subprocess.call(['awk', program, server, client]), expected, ids)
+
     def test_showcase_helper_is_test_only(self):
         inst = read('server', 'tools', 'install_all.py')
         self.assertNotIn('spell_showcase', inst, 'the pack helper is never an install step')
@@ -224,8 +238,11 @@ class Static(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, 'server', 'tools', f)))
             self.assertFalse(os.path.exists(os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos', f)))
         lua = read('server', 'tools', 'spell_showcase.lua')
+        pack, stage = lua.split('local function stage(player, id)')
         for word in ('setMaxHealth', 'addHealth', 'setHealth', 'setTarget'):
-            self.assertNotIn(word, lua, 'the pack helper changes no health and no target')
+            self.assertNotIn(word, pack, 'the ordinary pack changes no health and no target')
+        self.assertNotIn('player:setHealth', stage)
+        self.assertIn('rat:setMaxHealth(5000000)', stage)
 
 
 FAKE_CLIENT = """#!/usr/bin/env bash

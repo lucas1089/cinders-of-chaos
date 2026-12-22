@@ -7,7 +7,7 @@
 -- ShowcaseCore.isShowcase) and, when fewer than ShowcaseCore.WANT monsters stand within ShowcaseCore.RADIUS tiles, makes the missing ones on
 -- free tiles round the character (nearest first), so the spells of the film always have a target and the area spells hit something. The
 -- monsters are stock ones (a Troll, else a Rotworm, else a Rat), made with Game.createMonster and left as they are: no monster or player
--- gets health, damage, a target or a status from this file. No other character is read.
+-- gets health, damage, a target or a status in that pack. Showcase Templar uses a separate stage below.
 -- Assumed engine API (TFS 1.4.2): GlobalEvent, Game.getPlayers, Game.getSpectators, Game.createMonster, Player:getName / getPosition,
 -- Creature:isMonster. Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
@@ -55,10 +55,98 @@ local function keepPack(player)
 	end
 end
 
+-- Templar only. Removing loot after a kill is too late for the kill hooks
+-- (rare drops, achievements and Bestiary). Use a pinned, durable Rat as
+-- in tester_helper's spell lane. Despawn without killing between scenes.
+local templar = "Showcase Templar"
+local scene, ratId
+local distances = {[418]=2, [419]=1, [420]=3, [421]=3, [422]=3, [425]=2}
+
+local function clearRat()
+	local rat = ratId and Monster(ratId)
+	if rat then rat:remove() end
+	ratId = nil
+end
+
+local function cleanFloor(pos)
+	-- Another class may have filmed in this cave on the same server.
+	for x = -8, 8 do
+		for y = -6, 6 do
+			local tile = Tile(Position(pos.x + x, pos.y + y, pos.z))
+			for _, item in ipairs(tile and tile:getItems() or {}) do
+				local kind = item:getType()
+				if kind:isCorpse() or (kind:isMovable() and kind:isPickupable()) then
+					item:remove()
+				end
+			end
+		end
+	end
+end
+
+local function stage(player, id)
+	local pos = player:getPosition()
+	if scene ~= id then
+		clearRat()
+		cleanFloor(pos)
+		scene = id
+	end
+	for _, c in ipairs(Game.getSpectators(pos, false, false, 8, 8, 6, 6)) do
+		if c:isMonster() and not c:getMaster() and c:getId() ~= ratId then
+			c:remove()
+		end
+	end
+	local d = distances[id]
+	if not d then return end -- aura, buff and party heal: caster alone
+	local rat = ratId and Monster(ratId)
+	if rat and rat:getPosition():getDistance(pos) == d then return end
+	clearRat()
+	for _, offset in ipairs({{d,0}, {-d,0}, {0,d}, {0,-d}}) do
+		local at = Position(pos.x + offset[1], pos.y + offset[2], pos.z)
+		local tile = Tile(at)
+		if tile and tile:getGround() and not tile:getTopCreature() and not tile:hasFlag(TILESTATE_PROTECTIONZONE)
+				and pos:isSightClear(at, true) then
+			rat = Game.createMonster("Rat", at, false, false)
+			if rat then
+				ratId = rat:getId()
+				rat:setMaxHealth(5000000)
+				rat:setHealth(5000000)
+				if rat.setMovementBlocked then rat:setMovementBlocked(true) end
+				rat:changeSpeed(-rat:getSpeed())
+				return
+			end
+		end
+	end
+	error("no free Templar target at distance " .. d)
+end
+
+local prepare = TalkAction("!film")
+function prepare.onSay(player, words, param)
+	local id = tonumber(param)
+	if player:getName() ~= templar or not id or id < 418 or id > 426 then return false end
+	stage(player, id)
+	print("[showcase stage] " .. id)
+	io.flush()
+	return false
+end
+prepare:separator(" ")
+prepare:register()
+
 local think = GlobalEvent("ZzSpellShowcasePack")
 function think.onThink(interval)
-	for _, player in ipairs(Game.getPlayers()) do
-		if C.isShowcase(player:getName()) then
+	local players = Game.getPlayers()
+	local active
+	for _, player in ipairs(players) do
+		if player:getName() == templar then active = player end
+	end
+	if not active and scene then
+		clearRat()
+		scene = nil
+	end
+	for _, player in ipairs(players) do
+		if player == active then
+			local ok, err = pcall(stage, player, scene or 418)
+			if not ok then print("[showcase stage error] " .. tostring(err)) end
+		elseif C.isShowcase(player:getName()) then
 			local ok, err = pcall(keepPack, player)
 			if not ok then
 				print("[spell showcase] " .. tostring(err))
