@@ -520,7 +520,6 @@ eq(G.totemHealth(mc, 5), 6500 * 5, "and grows by a player up to five")
 do
 	local limits = {
 		["nyxareth the void archon"] = 40, -- world event, unlike its five-player pocket
-		["forgewarden kharzun"] = 1, -- solo dungeon
 		["gorvath the banner-eater"] = 20, -- guild
 		gloomfire = 20 -- dormant, tuned for twenty
 	}

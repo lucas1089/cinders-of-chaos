@@ -20,7 +20,7 @@
 --               split total share; nobody in it: everyone takes missShare), los (a room-wide blast after hideMs; hide
 --               behind a pillar); every = ms between two, below = from this health fraction on
 --               a channel's totem: totemHealth x (1 + totemPerExtra x (players - 1)), players counted at most totemMaxPlayers
---               Count up to the encounter's admission limit, five for open-world solo bosses and the reference
+--               Count up to the event's admission limit, five for open-world solo bosses and the reference
 --               group size for dormant bosses. Pocket copies use their own party limit.
 --   softEnrage  from `at` seconds on the boss hits +perMin per minute harder, at most maxMult
 --   phases      (O966) fight phases at health fractions: {{at, element, text, hit, fallback}, ...}; phase i + 1 from phases[i].at
@@ -350,7 +350,8 @@ local CFG = {
 			},
 			timed = {
 				{key = "furnace_heart", label = "Furnace Heart", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
-					totemType = WARD, totemName = "Bellows Totem", totemHealth = 15000, totemPerExtra = 1.0, totemMaxPlayers = 1, share = 0.5,
+					-- Keep the dungeon's five-player balance curve (O703), even when the entrance is solo.
+					totemType = WARD, totemName = "Bellows Totem", totemHealth = 15000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
 					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
 					text = "%s stokes the Furnace Heart! Destroy the Bellows Totem!",
 					tip = "A Bellows Totem rises while he stokes the furnace: kill it (about 5 s alone) before the cast ends."}
