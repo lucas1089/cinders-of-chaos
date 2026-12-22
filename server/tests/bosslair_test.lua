@@ -311,6 +311,13 @@ eq(created[1].aid, cfg.aid, "with the lairs' action id")
 eq(X.placePortal(talath), "kept", "a second startup keeps it")
 eq(#created, 1, "and makes no second one")
 eq(X.placeAll(), 1, "one open lair")
+-- run 50917783128: the lairs are rooms of the base map's hunts; on the campaign world nothing is placed or logged
+ChaosCampaign = {active = function() return true end}
+local before = #created
+eq(X.placeAll(), 0, "campaign world: no lair placed")
+eq(#created, before, "campaign world: no portal made")
+ChaosCampaign = nil
+eq(X.placeAll(), 1, "base map again: the open lair")
 eq(spawnCb(mon("Talath"), nil, true, false), true, "pair 73: Talath spawns")
 
 -- O686 phase 3: a lair boss takes H of the spell ranks at the level its lair is planned for, once, at its first think

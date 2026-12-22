@@ -197,7 +197,16 @@ for i, c in enumerate(cities):
     ok(sorted(sh['npc'] for sh in c['shops']) == sorted(r[0] for r in rows_c), '%s: a stall per row of SHOP_NPCS' % c['id'])
     ok(any(z['id'] == 'market' for z in areas[c['area']]['plan']['zones']), '%s: a market zone' % c['id'])
     for sh in c['shops']:
+        if sh.get('post'):
+            continue
         ok(sh['text'].count('\n') == 1 and sh['sign'] is not None, '%s: %s has a sign in pt-BR and English' % (c['id'], sh['npc']))
+    # run 50917783128: the main quest giver stands on an open post of the market, no 1-tile stall door to funnel a crowd
+    post = [sh for sh in c['shops'] if sh['npc'] == 'Warden Ysolde']
+    ok(len(post) == 1 and post[0].get('post') and post[0]['stall'] is None and
+       not any(r['id'] == WC.stall_id('Warden Ysolde') for r in areas[c['area']]['res']['buildings']),
+       '%s: Warden Ysolde on an open post, no stall' % c['id'])
+    free = [q for q in WC.post_ring(tuple(post[0]['at'])) if q in world['walk'] and WG.plain(world['tiles'], q)]
+    ok(len(free) >= WC.POST_OPEN, '%s: %d free tiles round Warden Ysolde (at least %d)' % (c['id'], len(free), WC.POST_OPEN))
 by_city = {c['id']: {sh['npc'] for sh in c['shops']} for c in cities}
 ok({'Veyra the Apothecary', 'Mordecai Ashwager', 'Wandering Merchant', 'Keeper of Trials', 'Cantor Velith',
     'Ascendant Oracle', 'Pathwarden'} <= by_city['ostenvale'], 'Ostenvale (level 15) holds the NPCs whose content starts there')
@@ -235,6 +244,15 @@ far = tuple(sh0['talk'][0])
 sh0['talk'].append([far[0] + 9, far[1] + 9, far[2]])
 ok([f for f in WC.shop_faults(world) if 'out of talk range' in f], 'a talk tile out of range fails')
 sh0['talk'].pop()
+ys = [sh for sh in ost['shops'] if sh.get('post')][0]
+ring = [q for q in WC.post_ring(tuple(ys['at'])) if q in world['walk']]
+keep_walk = set(ring)
+for q in ring[:WC.POST_OPEN // 2]:
+    world['walk'].discard(q)
+ok([f for f in WC.shop_faults(world) if 'Warden Ysolde' in f and 'a funnel' in f],
+   'a quest giver walled in to a narrow way fails (run 50917783128)')
+world['walk'] |= keep_walk
+ok(not [f for f in WC.shop_faults(world) if 'Warden Ysolde' in f], 'and passes again once open')
 grass = sorted(WC.wild_grounds(world.get('client_pair')))
 ok(grass, 'wild grounds known')
 wtile = next(t for t in sorted(world['walk']) if t in set(areas[ost['area']]['res']['tiles']) and

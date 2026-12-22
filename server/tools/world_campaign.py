@@ -315,6 +315,10 @@ SHOP_PATHWARDEN = ('Pathwarden', 'wandering_paths', 'lore', 5334, 'Guia das Send
                    'wandering_paths_config.lua')
 STALL_SIZE = [6, 6]           # stall_*.json: a 4 x 4 room (back row, keeper, counter, the customers' row)
 STALL_DOOR = 's'              # the door and its sign on the south wall: the south and east walls show under the roof
+# NPCs that stand on an open post of the market square, not in a stall: npc -> reason. A stall's 1-tile door funnels a
+# crowd (run 50917783128: 13 testers at the main quest giver on day 1, "far" / "no path" behind each other)
+OPEN_POSTS = {'Warden Ysolde': 'the main quest giver of every act: every new character talks to her on day 1'}
+POST_RING = 2       # an open post keeps every tile this far round it (chebyshev) walkable and free: its talk tiles
 SIGN_IDS = frozenset(r[3] for r in SHOP_NPCS + (SHOP_PATHWARDEN,))
 _NPC_LEVELS = None
 
@@ -399,10 +403,14 @@ def add_market(plan, rows, big):
             y += sizes[m][1] + C.GAP
             plan['paths'].append({'from': 'plaza', 'to': mid, 'width': 3, 'style': 'corridor'})
             for r in part:
+                if r[0] in OPEN_POSTS:
+                    continue
                 plan['buildings'].append(dict(id=stall_id(r[0]), kind='shop', prefab='stall_' + r[2], zone=mid,
                                               size=list(STALL_SIZE), door=STALL_DOOR))
         return plan
     for r in rows:
+        if r[0] in OPEN_POSTS:
+            continue
         plan['buildings'].append(dict(id=stall_id(r[0]), kind='shop', prefab='stall_' + r[2], zone='market',
                                       size=list(STALL_SIZE), door=STALL_DOOR))
     return plan
@@ -1488,6 +1496,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                     ht = sorted(t for t in r['foot'] if t not in r['walls'])
                     for t in ht:
                         house_of[t] = hid
+                    WG.drop_house_movables(tiles, walk, ht)
                     for t in r['door']:
                         for iid, _a in tiles[t]['items']:
                             if iid in r['door_ids']:
@@ -1729,6 +1738,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 portals.append(dict(cont=rec['id'], city=crec['id'], kind=kind, at=list(t), to=list(dest), target=name))
             crec['tp_portals'] = [p for p in portals if p.get('city') == crec['id']]
     world_npcs = place_city_npcs(spec, conts, by_id, tiles, walk, E)
+    bfoot.update(tuple(p) for rec in conts for crec in rec['cities'] for p in crec.get('post_floor') or ())
     world_objects, object_places = place_city_objects(conts, by_id, tiles, walk, world_npcs, E)
     for rec in conts:
         for hole, ladder, aid in rec['joints']:
@@ -2643,6 +2653,34 @@ def campaign_places(cities, zones, tiles, walk, keep=()):
     return out
 
 
+def post_ring(at, ring=POST_RING):
+    """the tiles round an open post (chebyshev 1..ring), in a fixed order"""
+    return [(at[0] + dx, at[1] + dy, at[2]) for dy in range(-ring, ring + 1) for dx in range(-ring, ring + 1) if dx or dy]
+
+
+def open_post(cres, tiles, walk, used):
+    """the spot of an OPEN_POSTS NPC: a tile of a market zone (else of the plaza) whose POST_RING ring is walkable, empty
+    and off every building, NPC_GAP from every NPC spot; the one nearest the zone's middle -> the tile or None"""
+    foot = set()
+    for b in cres['buildings']:
+        foot.update(tuple(k) for k in b.get('foot') or ())
+        foot.update(tuple(k) for k in b.get('outside') or ())
+    zr = cres['zrect']
+    zones = sorted(z for z in zr if z == 'market' or z.startswith('market_')) + ['plaza']
+    for zid in zones:
+        if zid not in zr:
+            continue
+        x1, y1, x2, y2, z = zr[zid]
+        mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+        cands = sorted(((x, y, z) for x in range(x1 + POST_RING, x2 - POST_RING + 1) for y in range(y1 + POST_RING, y2 - POST_RING + 1)),
+                       key=lambda t: (abs(t[0] - mx) + abs(t[1] - my), t[1], t[0]))
+        for t in cands:
+            if all(q in walk and WG.plain(tiles, q) and q not in foot for q in [t] + post_ring(t)) and \
+                    all(_cheb(t, u) >= NPC_GAP + POST_RING for u in used):
+                return t
+    return None
+
+
 def place_city_npcs(spec, conts, by_id, tiles, walk, E):
     """the NPCs of the campaign cities -> the generated NPC records (files and spawn lines of the world, O860 roles
     temple / banker / shop; never a travel NPC: travel is the temples' portals). The plaza spots of our own NPCs go to
@@ -2650,6 +2688,8 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
     taken = set(C.npcs())
     used = set()
     out = []
+    wild = wild_grounds(spec.get('client_pair'))
+    slab = C.materials(client_pair=spec.get('client_pair'))['families']['flagstone']['grounds'][0]   # the stalls' floor
 
     def name_for(base, city):
         n, k = base, 2
@@ -2704,20 +2744,35 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
             crec['shops'] = []
             for row in city_shop_rows(city_levels(spec), crec['town'] - 1, crec['wandering_paths']):
                 npc = row[0]
-                r = stalls.get(stall_id(npc))
-                at = tuple(r['npc']) if r and r.get('npc') else None
-                if at is None or at in used:
-                    E('%s: no stall for the NPC %s' % (crec['area'], npc))
-                    continue
-                used.add(at)
-                sign = stall_sign_tile(r)
-                if sign is None:
-                    E('%s: the stall of %s has no wall beside its door for the sign' % (crec['area'], npc))
+                if npc in OPEN_POSTS:
+                    at = open_post(cres, tiles, walk, used)
+                    if at is None:
+                        E('%s: no open post on the market or the plaza for the NPC %s' % (crec['area'], npc))
+                        continue
+                    used.add(at)
+                    if tiles[at]['ground'] in wild:
+                        # never on wild ground (O1030): a slab of the stalls' floor under her, a building tile for the
+                        # floor faults (an indoor floor carries no edge)
+                        tiles[at]['ground'] = slab
+                        crec.setdefault('post_floor', []).append(list(at))
+                    shop = dict(npc=npc, trade=row[2], stall=None, post=True, at=list(at),
+                                talk=[list(t) for t in post_ring(at)], door=None, outside=None, sign=None,
+                                sign_id=row[3], text=sign_text(row), placer=row[6])
                 else:
-                    tiles[sign]['items'].append((row[3], {}))
-                shop = dict(npc=npc, trade=row[2], stall=r['id'], at=list(at), talk=sorted(list(t) for t in r['reach']),
-                            door=list(r['door'][0]), outside=list(r['outside'][0]), sign=list(sign) if sign else None,
-                            sign_id=row[3], text=sign_text(row), placer=row[6])
+                    r = stalls.get(stall_id(npc))
+                    at = tuple(r['npc']) if r and r.get('npc') else None
+                    if at is None or at in used:
+                        E('%s: no stall for the NPC %s' % (crec['area'], npc))
+                        continue
+                    used.add(at)
+                    sign = stall_sign_tile(r)
+                    if sign is None:
+                        E('%s: the stall of %s has no wall beside its door for the sign' % (crec['area'], npc))
+                    else:
+                        tiles[sign]['items'].append((row[3], {}))
+                    shop = dict(npc=npc, trade=row[2], stall=r['id'], at=list(at), talk=sorted(list(t) for t in r['reach']),
+                                door=list(r['door'][0]), outside=list(r['outside'][0]), sign=list(sign) if sign else None,
+                                sign_id=row[3], text=sign_text(row), placer=row[6])
                 crec['shops'].append(shop)
                 kind = 'wandering_paths' if npc == PATHWARDEN else kind_of.get(npc)
                 if kind is None:
@@ -3000,7 +3055,7 @@ def object_faults(world):
 # O1030: the trade stalls of the campaign cities (shop_faults, campaign_audit.py `shops`). An NPC stands on the floor of a
 # building that is not a house; one that stays outside is named here with the reason, and even then never on wild
 # ground. Rows: npc name -> reason. Empty: every NPC of the campaign has its building.
-OUTDOOR_NPCS = {}
+OUTDOOR_NPCS = dict(OPEN_POSTS)
 WILD_WORDS = ('grass', 'moss', 'bog', 'mud', 'stubble', 'meadow', 'loam', 'soil', 'earth', 'dirt', 'olive', 'thorn')
 TALK_RANGE = 3      # an NPC hears a player this far (chebyshev tiles)
 
@@ -3023,6 +3078,24 @@ def market_decor(client_pair):
     for piece in WG.audit_cfg(client_pair)['pieces'].values():
         keep.update(v for v in piece.values() if isinstance(v, int))
     return set(D.all_ids()) - keep
+
+
+POST_OPEN = 20      # walkable, free talk tiles an open post keeps round it at least (of the 24 of its ring)
+
+
+def post_faults(cid, sh, tiles, walk, reach, floor_of):
+    """[message]: an OPEN_POSTS NPC stands outside every building, POST_OPEN of its ring tiles free, walkable and reached
+    on foot from the temple, its talk tiles in talk range: no 1-tile funnel to the quest giver"""
+    out, at = [], tuple(sh['at'])
+    if at in floor_of:
+        out.append('%s: %s stands at %s inside a building, not on an open post' % (cid, sh['npc'], at))
+    free = [q for q in post_ring(at) if q in walk and q in reach and WG.plain(tiles, q)]
+    if len(free) < POST_OPEN:
+        out.append('%s: the post of %s at %s has %d free tiles round it (at least %d): a funnel' % (
+            cid, sh['npc'], at, len(free), POST_OPEN))
+    if any(_cheb(at, tuple(t)) > TALK_RANGE for t in sh['talk']) or not sh['talk']:
+        out.append('%s: the talk tiles of %s are out of talk range' % (cid, sh['npc']))
+    return out
 
 
 def shop_faults(world):
@@ -3049,6 +3122,9 @@ def shop_faults(world):
         stalls = {r['id']: r for r in res['buildings'] if r['id'].startswith('stall_')}
         for sh in c.get('shops') or []:
             at, r = tuple(sh['at']), stalls.get(sh['stall'])
+            if sh.get('post'):
+                out.extend(post_faults(c['id'], sh, tiles, walk, reach, floor_of))
+                continue
             if r is None:
                 out.append('%s: %s has no stall %s' % (c['id'], sh['npc'], sh['stall']))
                 continue

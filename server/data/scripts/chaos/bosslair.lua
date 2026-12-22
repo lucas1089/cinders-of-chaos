@@ -101,8 +101,8 @@ end
 
 function X.placeAll()
 	local placed = 0
-	if cfg.enabled == false then
-		return placed
+	if cfg.enabled == false or (Chaos.campaignActive and Chaos.campaignActive()) then
+		return placed -- the lairs are rooms of the base map's hunts: none on the campaign world
 	end
 	for _, lair in ipairs(cfg.lairs or {}) do
 		local state, why = X.placePortal(lair)

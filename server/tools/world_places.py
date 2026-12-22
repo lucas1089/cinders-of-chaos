@@ -195,6 +195,8 @@ def derive(manifest, campaign=None):
              'target': {'x': t['x'], 'y': t['y'], 'z': t['z']}}
         if 'town' in t:
             a['town'] = t['town']
+        if (ci or {}).get('name'):
+            a['name'] = ci['name']     # the event texts name the campaign city, not the base town of the config
         # O1030: a campaign city is a protection zone end to end, where the merchant's random tile never falls: he
         # stands in his stall of the city's market (worldevents.lua takes merchantSpots first)
         spots = [pos(sh.get('at')) for sh in (ci or {}).get('shops') or [] if isinstance(sh, dict) and

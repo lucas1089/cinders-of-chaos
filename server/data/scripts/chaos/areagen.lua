@@ -118,7 +118,9 @@ end
 
 local function placeEntrance(entry)
 	local def = entry.def
-	if not def.entrance then
+	-- the entrances are base map tiles: none on the campaign world unless it names the place (/areagen goto still works)
+	if not def.entrance or ((Chaos.campaignActive and Chaos.campaignActive()) and not (ChaosPlace and ChaosPlace.has
+			and ChaosPlace.has("areagen." .. tostring(def.id) .. ".entrance"))) then
 		return true
 	end
 	local pos = P(def.entrance)

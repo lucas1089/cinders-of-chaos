@@ -540,6 +540,9 @@ hubBack:register()
 -- the forcefields of the ways back (runtime items, made at startup where missing)
 function G.placeHubReturns()
 	local made = 0
+	if (Chaos.campaignActive and Chaos.campaignActive()) then
+		return made -- the teleport hub's hunting areas are on the base map only
+	end
 	for _, d in ipairs(H.hub or {}) do
 		if d.back and H.aid.hubBack then
 			local pos = P(d.back)
