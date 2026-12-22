@@ -126,7 +126,6 @@ jobs:
           fi
 
       - name: Beta starter coins on a real MariaDB (races, crashes between statements, a killed database)
-        if: success() || failure()  # also when a unit test above failed
         run: |
           bash tools/ci/apt_install.sh mariadb-server mariadb-client python3-pymysql
           # the test starts its own mariadbd; the system's profile would keep the private data folder out
