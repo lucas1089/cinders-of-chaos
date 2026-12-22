@@ -6087,12 +6087,14 @@ end
 -- F2: the lane of the new spells probe: the bot's own tile when it is open (no teleport, no stair-hop pacify), a teleport named
 -- `moved`, Rats pinned to their tiles, a rain spell's Rat with pinned Rats round it (live run 51024520874: 287 hit nothing with one Rat)
 do
-	local keep = {Tile, Game.createMonster, ChaosNewSpells, TILESTATE_PROTECTIONZONE}
+	local keep = {Tile, Game.createMonster, ChaosNewSpells, TILESTATE_PROTECTIONZONE, TILESTATE_BLOCKSOLID}
 	TILESTATE_PROTECTIONZONE = TILESTATE_PROTECTIONZONE or 8
-	local pz = {}
+	TILESTATE_BLOCKSOLID = TILESTATE_BLOCKSOLID or 16
+	local pz, wall = {}, function() return false end
 	Tile = function(p)
 		return {getGround = function() return true end, getTopCreature = function() return nil end,
-			hasFlag = function(_, f) return f == TILESTATE_PROTECTIONZONE and pz[p.x .. "," .. p.y] == true end}
+			hasFlag = function(_, f) return (f == TILESTATE_PROTECTIONZONE and pz[p.x .. "," .. p.y] == true)
+				or (f == TILESTATE_BLOCKSOLID and wall(p.x, p.y)) end}
 	end
 	local made = {}
 	Game.createMonster = function(name, pos)
@@ -6104,7 +6106,7 @@ do
 		made[#made + 1] = m
 		return m
 	end
-	ChaosNewSpells = {byId = {[287] = {shape = "rain"}, [256] = {shape = "line"}}}
+	ChaosNewSpells = {byId = {[287] = {shape = "rain", radius = 3, drops = 12}, [256] = {shape = "line"}}}
 	local bot = {pos = {x = 100, y = 100, z = 7}, tele = 0}
 	function bot:getPosition() return {x = self.pos.x, y = self.pos.y, z = self.pos.z} end
 	function bot:teleportTo(p) self.pos, self.tele = {x = p.x, y = p.y, z = p.z}, self.tele + 1 return true end
@@ -6118,15 +6120,26 @@ do
 	check(made[1].blocked == true and made[1].hp == 5000000, "F2 lane: the Rat pinned and sturdy")
 	made = {}
 	a = SU.lane(bot, true, 287)
-	check(a.pack == 7 and #made == 8, "F2 lane: a rain spell's Rat with 7 pinned Rats round it (the bot's tile left free): " .. tostring(a.pack))
+	check(a.pack == 35 and #made == 36 and a.moved == false, "F2 lane: a rain spell fills its open disc of 37 round the Rat (the bot's tile left free): " .. tostring(a.pack))
 	local allPinned = true
 	for _, m in ipairs(made) do allPinned = allPinned and m.blocked end
 	check(allPinned, "F2 lane: every Rat of the pack pinned")
+	-- a corridor of 3 rows: 21 open tiles of the disc, 26 needed (37 - 12 + 1) so no draw of 12 distinct drops misses them all
+	wall = function(x, y) return x < 130 and math.abs(y - 100) > 1 end
+	made = {}
+	a = SU.lane(bot, true, 287)
+	check(a.moved == true and a.pack + 1 >= 26 and bot.pos.x > 120, "F2 lane: a corridor is no rain spot, the bot goes to an open one: "
+		.. tostring(a.pack) .. " at " .. tostring(bot.pos.x))
+	for _, m in ipairs(made) do
+		check(not wall(m.pos.x, m.pos.y), "F2 lane: no Rat in a wall")
+	end
+	wall = function() return false end
+	bot.pos, bot.tele = {x = 100, y = 100, z = 7}, 0
 	pz["100,100"] = true
 	made = {}
 	a = SU.lane(bot, true, 256)
 	check(a.moved == true and bot.tele == 1 and a.ready == true, "F2 lane: a protection zone tile: teleported, `moved` named for the stair-hop wait")
-	Tile, Game.createMonster, ChaosNewSpells, TILESTATE_PROTECTIONZONE = keep[1], keep[2], keep[3], keep[4]
+	Tile, Game.createMonster, ChaosNewSpells, TILESTATE_PROTECTIONZONE, TILESTATE_BLOCKSOLID = keep[1], keep[2], keep[3], keep[4], keep[5]
 end
 
 print = origPrint

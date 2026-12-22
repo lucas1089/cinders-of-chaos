@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 80
+HELPER_VERSION = 81
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -6585,8 +6585,9 @@ end
 
 -- F2 only. A cardinal melee target with four clear steps behind it for leaps.
 -- Search outwards from the hunt, including when the hunt itself is in a PZ.
--- `spell`: the id of the new spell the Rat is for; a rain spell (12 drops on random tiles of its disc) gets a pinned Rat on every free
--- tile round the target too, so a drop lands on one (live run 51024520874: 287 hit nothing on 2 of 3 bots with one Rat).
+-- `spell`: the id of the new spell the Rat is for; a rain spell (12 drops on distinct random tiles of its disc) takes a spot whose disc
+-- round the target has at most drops - 1 tiles without a Rat and fills the rest with pinned Rats: no draw misses them all (live run
+-- 51024520874: 287 hit nothing on 2 of 3 bots with one Rat; 8 Rats still missed 2.8% of casts, a corridor up to 45%).
 -- `moved`: the bot was teleported; the engine's stair-hop delay pacifies it for about 2 s after a teleport, and an attack spell said
 -- in that time is refused as exhausted.
 function SU.lane(player, rat, spell)
@@ -6596,6 +6597,33 @@ function SU.lane(player, rat, spell)
 		return t and t:getGround() and not houseTile(t) and not t:hasFlag(TILESTATE_PROTECTIONZONE)
 			and not t:hasFlag(TILESTATE_BLOCKSOLID) and not t:hasFlag(TILESTATE_TELEPORT)
 			and not t:hasFlag(TILESTATE_FLOORCHANGE) and (origin or not t:getTopCreature())
+	end
+	-- F2: a rain spell's drops are distinct tiles of its disc (spell_shapes_core.lua S.rain); with a Rat on all but drops - 1 of them
+	-- one drop always lands on a Rat. `rain`: the Rats the disc must hold, nil for any other spell
+	local N = rawget(_G, "ChaosNewSpells")
+	local spec = spell and N and N.byId and N.byId[spell]
+	local rain, radius
+	if spec and spec.shape == "rain" and spec.radius and spec.drops then
+		radius = spec.radius
+		local n = 0
+		for dy = -radius, radius do
+			for dx = -radius, radius do
+				if dx * dx + dy * dy <= radius * radius + radius then n = n + 1 end
+			end
+		end
+		rain = math.max(1, n - spec.drops + 1)
+	end
+	local function rainFill(q, bx, by)
+		local out = {}
+		for dy = -radius, radius do
+			for dx = -radius, radius do
+				local t = Position(q.x + dx, q.y + dy, q.z)
+				if dx * dx + dy * dy <= radius * radius + radius and (t.x ~= bx or t.y ~= by) and free(t) then
+					out[#out + 1] = t
+				end
+			end
+		end
+		return out
 	end
 	local function stage(x, y)
 		local p = Position(x, y, here.z)
@@ -6609,32 +6637,34 @@ function SU.lane(player, rat, spell)
 					break
 				end
 			end
+			local q = Position(x + d[1], y + d[2], here.z)
+			local fill = clear and rain and rainFill(q, x, y) or nil
+			if clear and rain and (not fill or #fill < rain) then
+				clear = false -- F2: too few open tiles round this target: a drop could miss every Rat; the next spot
+			end
 			if clear and (origin or player:teleportTo(p, false)) then
 				local actual = player:getPosition()
 				if actual.x ~= x or actual.y ~= y or actual.z ~= here.z then return {err = "lane redirected"} end
 				if not rat then return {ready = true, moved = not origin} end
-				local q = Position(x + d[1], y + d[2], here.z)
 				local m = Game.createMonster("Rat", q, false, false)
 				if not m then return {err = "Rat spawn failed"} end
 				local id = player:getId()
 				SU.mobs[id] = SU.mobs[id] or {}
 				table.insert(SU.mobs[id], m:getId())
 				suPin(m)
-				local N, pack = rawget(_G, "ChaosNewSpells"), 0
-				local spec = spell and N and N.byId and N.byId[spell]
-				if spec and spec.shape == "rain" then
-					for k = 1, 8 do -- the 8 tiles round the target (RINGS goes on to the farther rings)
-						local r = RINGS[k]
-						local t = Position(q.x + r[1], q.y + r[2], q.z)
-						if (t.x ~= x or t.y ~= y) and free(t) then
-							local e = Game.createMonster("Rat", t, false, false)
-							if e then
-								table.insert(SU.mobs[id], e:getId())
-								suPin(e)
-								pack = pack + 1
-							end
+				local pack = 0
+				for _, t in ipairs(fill or {}) do
+					if t.x ~= q.x or t.y ~= q.y then
+						local e = Game.createMonster("Rat", t, false, false)
+						if e then
+							table.insert(SU.mobs[id], e:getId())
+							suPin(e)
+							pack = pack + 1
 						end
 					end
+				end
+				if rain and pack + 1 < rain then
+					return {err = "rain pack short", pack = pack}
 				end
 				player:setDirection(H.directionTo(p, q))
 				player:setTarget(m)

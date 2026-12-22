@@ -1129,9 +1129,7 @@ class CheckIO(KeyIO):
         n0 = self.bot.recent_n
         self.bot.say(text, kind)
         await self.bot.conn.w.drain()
-        await asyncio.sleep(wait)
-        new = min(self.bot.recent_n - n0, len(self.bot.recent))
-        return list(self.bot.recent[-new:]) if new > 0 else []
+        return await heard_since(self.bot, n0, wait)
 
     async def say_modal(self, text, ids, wait=5.0, kind=1):
         """says `text` to an NPC and waits for a modal window with one of `ids`: (the window dict of parse_modal or None, the server's text lines meanwhile)"""
@@ -1528,7 +1526,8 @@ class CheckIO(KeyIO):
         end = time.monotonic() + PARTNER_WAIT_S
         while True:
             if self.bot.name not in PARTY_BUSY:
-                for cid, other in sorted(ONLINE.items()):
+                # F3: a bot in its own new spells probe last: it teleports to its lanes and an aura of this bot's probe misses it
+                for cid, other in sorted(ONLINE.items(), key=lambda kv: (kv[1].name in NEW_SPELL_PROBING, kv[0])):
                     if cid != self.bot.cid and other is not self.bot and other.alive and not other.died \
                             and other.name not in PARTY_BUSY and (getattr(other, 'level', 0) or 0) >= min_level \
                             and (max_level is None or (getattr(other, 'level', 0) or 0) <= max_level) \
@@ -1683,20 +1682,39 @@ class CheckIO(KeyIO):
         for name in names or []:
             b = self._bot(name)
             if b is not None:
-                b.in_raid = bool(on) and not keep_flee
-                b.stay = bool(on)
-                b.held = bool(on)   # O992: io.go('hunt') inside the run keeps the hold (TC.check_stay)
+                state = (bool(on) and not keep_flee, bool(on), bool(on))
+                if getattr(b, 'hold_by', None):   # F3: another check holds it: this is the hold it gets back when that check lets go
+                    b.hold_prior = state
+                    continue
+                b.in_raid, b.stay, b.held = state   # held: O992, io.go('hunt') inside the run keeps the hold (TC.check_stay)
 
-    def hold_of(self, name):
-        """F3: the hold of the bot `name` (in_raid, stay, held) before a check holds it, for hold_set; None when it is not in game"""
+    def hold_take(self, name, by):
+        """F3: the bot `name` held where it stands (no walk, no hunt; it may still flee at low health, the probe follows it) for the check of the bot `by`; the hold it had is kept and given
+        back by the last hold_release, and a raid_mode of its own check meanwhile only changes that kept hold. False when it is not in game"""
         b = self._bot(name)
-        return None if b is None else (getattr(b, 'in_raid', False), getattr(b, 'stay', False), getattr(b, 'held', False))
+        if b is None:
+            return False
+        holders = b.__dict__.setdefault('hold_by', set())
+        if not holders:
+            b.hold_prior = (getattr(b, 'in_raid', False), getattr(b, 'stay', False), getattr(b, 'held', False))
+        holders.add(by)
+        b.stay = b.held = True
+        return True
 
-    def hold_set(self, name, state):
-        """F3: the hold of hold_of put back (a partner held for an aura keeps the hold of its own check)"""
+    def hold_release(self, name, by):
+        """F3: the hold of hold_take by `by` ends; the last one puts back the bot's own hold (as its own check set it meanwhile)"""
         b = self._any_bot(name)
-        if b is not None and state is not None:
-            b.in_raid, b.stay, b.held = state
+        holders = getattr(b, 'hold_by', None) if b is not None else None
+        if not holders or by not in holders:
+            return
+        holders.discard(by)
+        if not holders:
+            b.in_raid, b.stay, b.held = getattr(b, 'hold_prior', None) or (False, False, False)
+            b.hold_prior = None
+
+    def probing(self, on):
+        """F3: this bot runs the new spells probe (it teleports to its lanes): partner() takes another bot first"""
+        (NEW_SPELL_PROBING.add if on else NEW_SPELL_PROBING.discard)(self.bot.name)
 
     def flee_to(self, names, command=None):
         """O977: the helper command a flee says (None: `town`, the temple). A Wandering Path ends for a member out of its area for
@@ -2254,6 +2272,22 @@ class BusyNames:
 
 PARTNER_WAIT_S = 60.0  # seconds partner() waits for a bot in no other party check
 PARTY_HOLD_S = 120.0  # a party check (form, look, leave and PARTY_RELEASE_S) is over well within it
+
+async def heard_since(bot, n0, wait):
+    """the server's text lines from line number `n0` on for `wait` seconds, each as it comes (Bot.on_text hands it to the sink): the bot
+    keeps only its last 60 lines, and a busy hunt (damage, loot, the helper's answers) sent more in a cast's 2.7 s than that, so a read at
+    the end lost the refusal (F1, live run 51024520874: 40 casts with no refusal heard, no cast run, no 0xA4 and no Lua error)"""
+    n = bot.recent_n
+    out = list(bot.recent[-min(n - n0, len(bot.recent)):]) if n > n0 else []   # what came between the say and the sink
+    sinks = bot.__dict__.setdefault('text_sinks', [])
+    sinks.append(out)
+    try:
+        await asyncio.sleep(wait)
+    finally:
+        sinks.remove(out)
+    return out
+
+NEW_SPELL_PROBING = set()   # F3: the bots running the new spells probe (tester_checks.probe_new_spells) now
 PARTY_BUSY = BusyNames()
 PARTY_RELEASE_S = 10.0  # seconds after a leave before both bots are free again
 
@@ -3243,6 +3277,8 @@ class TesterBot(LT.Bot):
             self.cast_until = time.monotonic() + bar[1] / 1000.0 + TC.CAST_SLOP if bar[0] == 'start' else 0.0
         self.recent.append(text)
         self.recent_n += 1
+        for sink in getattr(self, 'text_sinks', None) or ():   # F1: a cast's lines, every one (heard_since)
+            sink.append(text)
         if TC.HIT_RE.search(text):
             self.hit_at = time.monotonic()   # O1009: a hit taken, the fight the mana rules ask for
             self.hits = TC.hit_push(getattr(self, 'hits', None), self.hit_at, text)   # O1010: who and how hard, for the flee line
