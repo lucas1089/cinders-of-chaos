@@ -3384,9 +3384,12 @@ scout.last_pos = scout.pos
 empty, rec = {}, {}
 asyncio.run(W.hunt_hold(scout, scout, {}, kill_step, scout.pos, area, empty, rec))
 eq((sorted(empty), scout.clock), (area[:2], 0), 'confirmed empty aim radius: move on before another rotation')
-scout.foes = [dict(x=1007, y=1000, z=7, dist=7)]
+scout.foes = [dict(x=1007, y=1002, z=7, dist=7)]
 asyncio.run(W.hunt_hold(scout, scout, W.new_state([], {}), kill_step, scout.pos, area, empty, rec))
-ok(rec.get('approaches') == 1 and W.cheb(scout.pos, area[-1]) <= 5, 'approach the visible spawn outside aim range')
+ok(rec.get('approaches') == 1 and W.cheb(scout.pos, (1007, 1002, 7)) <= 5, 'approach a wandering monster outside aim range')
+scout.foes = [dict(x=1007, y=1006, z=7, dist=6)]
+asyncio.run(W.hunt_hold(scout, scout, W.new_state([], {}), kill_step, scout.pos, area, empty, rec))
+eq(rec['approaches'], 1, 'never follow a monster outside the hunt')
 scout.health = 30
 scout.checks = 0
 

@@ -725,9 +725,13 @@ async def hunt_hold(io, ex, state, t, p, spots, empty, record):
         elif isinstance(foes, list) and foes and isinstance(foes[0], dict):
             foe = foes[0]
             at = pos(foe)
-            if at and at in spots and 5 < (foe.get('dist') or 0) <= 7 and io.alive() and not fled_since(io, before[1]):
-                record['approaches'] = record.get('approaches', 0) + 1
-                await walk_to(io, ex, state, dict(t, kind='spot', x=at[0], y=at[1], z=at[2]), 4)
+            if at and 5 < (foe.get('dist') or 0) <= 7 and io.alive() and not fled_since(io, before[1]):
+                # Monsters wander. Stop within three of a patrol marker within two of the monster,
+                # keeping the destination inside the cleared hunt and the monster within aim range.
+                marker = min((q for q in spots if q[2] == at[2]), key=lambda q: cheb(q, at), default=None)
+                if marker and cheb(marker, at) <= 2:
+                    record['approaches'] = record.get('approaches', 0) + 1
+                    await walk_to(io, ex, state, dict(t, kind='spot', x=marker[0], y=marker[1], z=marker[2]), 3)
     await fight_hold(io, 6)
     if found_empty(bot, before):
         empty[p] = io.now()
@@ -1374,7 +1378,7 @@ async def walk_foot(io, ex, state, region):
         state['walk_deaths'] = state.get('walk_deaths', 0) + died
         result = row(state, t, 'ok' if ok else 'fail', '' if ok else (how if end is None else '%s at %s' % (how, end)), ex.name, io.now() - began,
             tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'supplies': supplies,
-                          'blocked_spawns': state.get('blocked_spawns', {}).get(t['key'], []),
+                          'blocked_spawns': list(state.get('blocked_spawns', {}).get(t['key'], [])),
                           'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
                           'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key']), 'deaths': died,
