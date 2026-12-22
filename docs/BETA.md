@@ -82,9 +82,13 @@ Confira também `protectionLevel = 50`, inclusive na contingência `no-pvp`.
 São 7 lotes de linha, um por classe base com as suas avançadas. Depois vêm o lote 8, integração, e o lote 9, teste ao vivo.
 Um lote entra no beta só com os dois testes passando até 08/01:
 
-1. **Figuras.** O efeito de cada magia do lote foi olhado quadro a quadro, nas quatro direções, num chão do par.
-   `sprite_quality.py`, `craft_check.py` e `style_check.py` passam. O MP4 da prévia foi gravado.
-   O par novo foi para o windows-assets com o OK do dono.
+1. **Figuras.** Valem duas coisas para os efeitos e os mísseis das magias novas:
+   `craft_check.py` na arte que o jogo envia, lendo todos os quadros da animação, e a aprovação visual do dono.
+   `sprite_quality.py` e `style_check.py` não valem para essas figuras: um foi medido num chefe de 4x4 tiles e o outro em ícones de equipamento.
+   A aprovação do dono vale para o Par 121 com HD desligado.
+   O comando `craft_check.py dat` ainda não lê todos os quadros e pula figuras de primeiro quadro quase vazio.
+   A lacuna, as 38 figuras a revisar e a aprovação estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md).
+   Um par novo só vai para o windows-assets com o OK do dono.
 2. **Bot.** O teste `new_spells` de `tester_checks.py` dá PASS ao vivo para cada magia do lote:
    a magia é aceita, a recarga chega com o id de 16 bits, o golpe, a cura, a barra de buffs, o ícone de debuff, a aura.
 

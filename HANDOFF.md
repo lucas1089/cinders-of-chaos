@@ -7,8 +7,7 @@ Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md
 - Branch `main`: `a153e32d3`. Além deste registro, há um PR aberto: [#840](https://github.com/lucas1089/cinders-of-chaos/pull/840) (S4, ensaio da fila com `loadtest.py`), em revisão.
 - Beta previsto para **29/01/2027 às 15h** (encerra **21/02/2027 às 23h**). Congelamento de features: **08/01/2027 23:59**.
 - **Continuam abertos: F1, F2, F3, F4, F6, S4, S6, B3, B9 e o par 122.** Nenhum resultado abaixo fecha um deles.
-- **Duas execuções pendentes em 22/12**, sem resultado registrado aqui:
-  - Live testers F2 com 21 bots, pós-#841: [51113523442](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51113523442) (`51e09fcda`).
+- **Uma execução pendente em 22/12**, sem resultado registrado aqui:
   - 4ª Campaign matrix, pós-#842: [51116573334](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51116573334) (`a153e32d3`).
 - **Cinders Forge** na `main`. Rode `python3 -I tools/forge/forge.py` e abra `http://127.0.0.1:8765`. Configure `base_dir` e `pair_dir` na aba **Ajustes**. Detalhes em [tools/forge/README.md](tools/forge/README.md).
 
@@ -53,14 +52,16 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - Sem prova ao vivo: chefes dos Atos I a VI, teto e reinício do enrage (#821) e cópias extras do Ato VI (#819).
 
 ### Magias novas (F2): parcial
-- **Live testers [51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)** (`5bab8ebc7`, 21 bots): `new_spells` com **15 PASS, 1 FAIL e 5 SKIP**, 0 erros Lua.
-  - **185/189** magias com prova limpa em ao menos um bot. No critério estrito, em todos os bots que tentaram, são 183/189.
-  - Sem prova limpa nesse run: `297` Sight of the Hunt, `359` Final Bow, `408` Shadow Breath e `435` Purifying Light.
-  - O job ficou verde mesmo com o FAIL. Verde ali não quer dizer F2 aprovado.
-- **Vídeos no par 121**: 21/21 classes e 189/189 magias gravadas, em cliente automatizado. A auditoria não inspecionou os quadros.
-  - Runs [50986413165](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50986413165), [50986417094](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50986417094) (seis classes válidas; o job falhou no Inquisitor), [50986420859](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50986420859), [51005005543](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51005005543) (Inquisitor refeito) e [51055232082](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51055232082) (Beastmaster refeito).
-- **Aprovação visual do dono**: só Inquisitor e Beastmaster, **2/21 classes e 18/189 magias**. Os GIFs das outras 19 classes foram entregues e aguardam o dono.
-- **Barras de arte** (240 figuras: 216 efeitos e 24 projéteis): `craft_check.py` 240 PASS. `sprite_quality.py` 30 PASS e 186 FAIL, só nos efeitos. `style_check.py` 74 PASS e 166 FAIL. A decisão sobre as receitas é do dono.
+- **Bot, run que vale: [51113523442](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51113523442)** (`51e09fcda`, pós-#841, 21 bots): `new_spells` com **11 PASS e 10 FAIL**. O job ficou verde mesmo assim.
+  - Prova limpa em ao menos um bot: 180/189. Em todos os bots que tentaram: 178/189.
+  - Duas dessas leituras ficaram por confirmar: uma barra de buff no Elementalist e uma aura de grupo no Bone Lord. Os totais podem cair em até dois.
+  - Sem prova: as curas `291`, `300`, `309`, `318`, `327`, `336`, `372`, `381` e `390`. O bot estava com a vida cheia, então o run não prova nem desmente a cura. No critério estrito faltam também `257` e `364`.
+- **Correção do run [51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)** (`5bab8ebc7`, 15 PASS, 1 FAIL, 5 SKIP): a sonda aceitava cura com a vida cheia. Exigindo vida recuperada no servidor, **185 cai para 176** (ao menos um bot) e **183 cai para 175** (todos os bots que tentaram).
+- O run [51136897045](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51136897045) rodou no modo guided e não serve como prova.
+- O run [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171) (`b0d205995`) ainda estava em andamento em 22/12 às 17h06 de Brasília e não conta aqui.
+- **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. `265` e `382` trocam de projétil e voltam ao dono.
+- **Critério das figuras**: `craft_check.py` na arte enviada, lendo todos os quadros, mais a aprovação do dono. `sprite_quality.py` e `style_check.py` saíram.
+- Runs dos vídeos, 38 figuras a revisar, lacuna do script e limitação com HD ligado: [docs/FIGURAS_MAGIAS_F2.md](docs/FIGURAS_MAGIAS_F2.md).
 
 ### Registros anteriores
 - `worldwalk` completo do F1: **171/171 alvos OK**, 0 erros Lua, somando `50702035666`, `50713402316` e [50732129579](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50732129579). Prova o mapa andável, não a quest principal.
@@ -80,8 +81,8 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **Bloqueios humanos/VPS**: `B1–B3, B5, B7–B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Próximos passos ao retomar
-1. **Auditar os dois runs pendentes** (`51113523442` e `51116573334`). Leia os artefatos, não só a cor do job. Depois atualize este arquivo e o F1 e o F2 de docs/BETA_READINESS.md.
-2. **F2**: provar ao vivo `297`, `359`, `408` e `435`. O dono olha os GIFs das 19 classes restantes e decide sobre as barras de arte e o par 122.
+1. **Auditar o run pendente** `51116573334`. Leia os artefatos, não só a cor do job. Depois atualize este arquivo e o F1 de docs/BETA_READINESS.md.
+2. **F2**: provar ao vivo as nove curas com o bot ferido, mais `257` e `364`. Fazer o `craft_check.py dat` ler todos os quadros. Trocar o projétil de `265` e `382` e mostrar ao dono.
 3. **F1**: levar a quest principal até o fim do Ato I por um bot, meta mínima do portão.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
 5. **S4**: concluir a revisão do #840 e conferir a fila num servidor cheio.
