@@ -392,6 +392,38 @@ function M.earlyGap(levels, from, to)
 	return best
 end
 
+-- Only repository constants enter the shell. LuaJIT may report a successful
+-- close even on command failure, so require the shell's completion marker.
+local function inputFiles(dir, ext, nested)
+	local cmd
+	if package.config:sub(1, 1) == "\\" then
+		cmd = "dir /b /a-d /s " .. dir:gsub("/", "\\") .. "\\*." .. ext
+	else
+		cmd = "find " .. dir .. " -maxdepth " .. (nested and 2 or 1) .. " -type f -name '*." .. ext .. "'"
+	end
+	local pipe = assert(io.popen(cmd .. " && echo DONE"))
+	local files, complete, rootFound, childFound = {}, false, false, false
+	for line in pipe:lines() do
+		-- dir /s returns absolute paths. Keep exactly the original glob depths.
+		local name = line:gsub("\\", "/"):match("^.*" .. dir .. "/(.+)%." .. ext .. "$")
+		if line == "DONE" then
+			complete = true
+		elseif name and not name:find("/") then
+			rootFound = true
+			files[#files + 1] = dir .. "/" .. name .. "." .. ext
+		elseif nested and name and name:match("^[^/]+/[^/]+$") then
+			childFound = true
+			files[#files + 1] = dir .. "/" .. name .. "." .. ext
+		end
+	end
+	pipe:close()
+	assert(complete, "failed to list " .. dir .. " (*." .. ext .. ")")
+	assert(rootFound, "no files matching " .. dir .. "/*." .. ext)
+	assert(not nested or childFound, "no files matching " .. dir .. "/*/*." .. ext)
+	table.sort(files)
+	return files
+end
+
 function M.load(opts)
 	opts = opts or {}
 	ChaosPaceCore = nil
@@ -421,15 +453,15 @@ function M.load(opts)
 	end
 	env.kph = kph
 	local plans = {}
-	local p = io.popen("ls tools/areaplan/plans/*.json")
-	for path in p:lines() do plans[path:match("([^/]+)%.json$")] = readAll(path) end
-	p:close()
+	for _, path in ipairs(inputFiles("tools/areaplan/plans", "json")) do
+		plans[path:match("([^/]+)%.json$")] = readAll(path)
+	end
 	-- O375: the planned monsters the generated pool does not list yet (M.plannedMonsters)
 	if not opts.poolOnly then
 		local files = {}
-		p = io.popen("ls data/monster/monsters/chaos/*.xml data/monster/monsters/chaos/*/*.xml")
-		for path in p:lines() do files[#files + 1] = readAll(path) end
-		p:close()
+		for _, path in ipairs(inputFiles("data/monster/monsters/chaos", "xml", true)) do
+			files[#files + 1] = readAll(path)
+		end
 		env.planned = M.plannedMonsters(env.pool, plans, files)
 		local hunt = {}
 		for _, e in ipairs(env.pool.hunt) do hunt[#hunt + 1] = e end

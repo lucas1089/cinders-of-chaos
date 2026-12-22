@@ -27446,6 +27446,11 @@ experience re-fit: 500 -> 1000 in 112 h for the median class again, the model's 
 
 ## Progression smoothness (O135, `tools/progression_model.lua`, `progression_config.lua`, `tools/late_game.py` `SMOOTH_STAGES`, 2026-10-23)
 
+Run from server/ with LuaJIT or Lua 5.3. The model lists plan JSON files and monster XML files
+with Windows cmd.exe (dir) or Unix find. It requires plans and both monster groups (root and one
+directory down) before emitting a curve. Set `LUAJIT` to the Lua executable for spell_upgrade_model.py
+and its dependent models, for example `lua53` on Windows.
+
 **Seen in a client (2026-11-26, V15).** A level 200 Elementalist (magic level 90, Rare helmet, armour and legs of item
 level 150 from the tester helper, Auto setup, Magic Shooter and Auto Target on) hunted Azuregate Reliquary (180-220), set
 up in the hall and placed 6 tiles from the quietest pack: 200 -> 201 in 3.5 minutes from the first step (2.6-3.3 minutes a
