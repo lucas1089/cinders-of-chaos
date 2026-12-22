@@ -9665,7 +9665,22 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
         if not casts.get(sid):
             notes.append('%s: no cast event counted, its 0xA4 proves the cast' % sid)
         done['cast'] += 1
-        if slot in NEW_SPELL_ATTACKS:
+        sample = r.get('sample') or {}
+        if sid in (257, 364):
+            p, q = sample.get('bot'), sample.get('pos')
+            distance = max(abs(p[0] - q[0]), abs(p[1] - q[1])) if p and q and p[2] == q[2] else None
+            notes.append('%s precast bot=%s dir=%s target=%s pos=%s distance=%s accepted=%s target damage=%s id hits=%s' % (
+                sid, p, sample.get('dir'), sample.get('target'), q, distance, sample.get('accepted'),
+                sample.get('damage'), hits.get(sid, 0)))
+            if not hits.get(sid):
+                bad.append('%s (%s) hit nothing with its id' % (sid, slot))
+            elif not sample.get('accepted') or not sample.get('target') or distance is None:
+                unread.append('%s: no accepted cast with a located target' % sid)
+            elif sample.get('damage', 0) <= 0:
+                bad.append('%s: no damage to the precast target' % sid)
+            else:
+                done['hit'] += 1
+        elif slot in NEW_SPELL_ATTACKS:
             if hits.get(sid):
                 done['hit'] += 1
             elif r.get('target'):   # the test's own precondition failed (no Rat beside the bot, a protection zone): not proven, no bug
@@ -9678,20 +9693,25 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
             healed = r.get('healed')   # F4: the health the server's heal gave (helper v80 `spellup log` heals), None from an older helper
             hmax = r.get('hmax')
             floor = max(2, (int(hmax) * NEW_SPELL_HEAL_FLOOR + 99) // 100) if hmax else 2
-            if healed is not None and 0 < healed < floor:   # F4: a heal that gave a point or two is a broken heal, not a proof
+            hp, maximum = sample.get('hp'), sample.get('max')
+            restored = sample.get('restored')
+            notes.append('%s hurt=%s%% precast=%s/%s self heal=%s' % (sid, h0, hp, maximum, restored))
+            if h0 is None or h0 >= 100 or not sample.get('accepted') or not maximum or hp is None:
+                unread.append('%s: missing wound or accepted precast sample' % sid)
+            elif not 0 < hp < maximum:
+                bad.append('%s: not wounded at precast (%s/%s)' % (sid, hp, maximum))
+            elif healed is None or restored is None:
+                unread.append('%s: effective server heal not read' % sid)
+            elif min(healed, restored) <= 0:
+                bad.append('%s healed nothing (%s%% -> %s%%, biggest rise %s), server heal total %s, self %s' % (
+                    sid, h0, h1, rise, healed, restored))
+            elif min(healed, restored) < floor:   # F4: a heal that gave a point or two is a broken heal, not a proof
                 bad.append('%s healed only %d health on the server, under %d (%d%% of maximum %s)' % (
-                    sid, healed, floor, NEW_SPELL_HEAL_FLOOR, hmax if hmax else 'unknown'))
-            elif healed:
+                    sid, min(healed, restored), floor, NEW_SPELL_HEAL_FLOOR, hmax if hmax else 'unknown'))
+            else:
                 done['heal'] += 1
                 notes.append('%s healed %d health on the server (%s)' % (
                     sid, healed, '%d%% of maximum %d' % (healed * 100 // int(hmax), int(hmax)) if hmax else 'maximum unknown'))
-            elif h0 is None or h1 is None:
-                unread.append('%s: health not read' % sid)
-            elif healed is None and (h1 > h0 or rise >= NEW_SPELL_HEAL_RISE):
-                done['heal'] += 1
-            else:
-                bad.append(('%s healed nothing (%d%% -> %d%%, biggest rise %d)' % (sid, h0, h1, rise) if len(r['heal']) > 2
-                            else '%s healed nothing (%d%% -> %d%%)' % (sid, h0, h1)) + ('' if healed is None else ', server heal total 0'))
         for k, what in (('bar', 'no buff bar row'), ('icon', 'no debuff icon of its own on opcode 185'), ('ally', 'the party member holds no aura row')):
             if k not in r:
                 continue
@@ -9744,7 +9764,6 @@ async def new_spell_ally(io, name, level=0):
     return other, ''
 
 
-NEW_SPELL_HEAL_RISE = 3     # health points (percent) one read rises over the one before during a heal cast: the heal (a regen tick is far less), with monsters hitting the bot
 NEW_SPELL_AURA_REACH = 4    # tiles: the radius of all 21 auras of the line configs; beside the bot within it and no row stays a FAIL
 
 
@@ -9822,7 +9841,7 @@ async def new_spell_hurt(io):
     """the Rats gone and the bot's health set to NEW_SPELL_HURT percent (TEST ONLY) before a heal: (health percent or None, maximum or None)"""
     await io.helper('spellup mob clear', 'spellup', ANSWER)   # the Rats hit the bot during the heal
     h = await io.helper('spellup hurt %d' % NEW_SPELL_HURT, 'spellup', ANSWER) or {}
-    if h.get('hurt') is not None and h.get('max'):
+    if h.get('hurt', 0) and h['hurt'] > 0 and h.get('max', 0) > 0:
         return int(h['hurt']) * 100 // int(h['max']), int(h['max'])
     return None, None
 
@@ -9894,8 +9913,7 @@ async def new_spell_beside(io, ally):
 
 async def said_with_rise(io, words, gap):
     """(heard, biggest rise): the words said while the bot's health is read every 0.2 s; the biggest step up of one read over the one before. A
-    monster's hit only takes health away, so a rise is the heal even when the end reads lower than the start (live run 50925580758: 264, 354,
-    426, 435 read 74% -> 63% with the heal landed)"""
+    rise is diagnostic only. Regeneration can also raise HP and combat can hide a heal."""
     reads = [hp for hp in (health_now(io),) if hp is not None]
 
     async def watch():
@@ -9927,8 +9945,9 @@ async def new_spell_heal(io, words, row):
         if delay > 0:
             await io.sleep(min(delay, NEW_SPELL_CD_WAIT))
         h0, hmax = await new_spell_hurt(io)
-        if hmax:
-            row['hmax'] = hmax
+        if h0 is None or h0 >= 100:
+            return [], 0, h0, None
+        row['hmax'] = hmax
         heard, rise = await said_with_rise(io, words, SPELL_GAP)
         return heard, rise, h0, health_now(io)
     finally:
@@ -9952,6 +9971,8 @@ async def probe_new_spells(io, name, cls, level):
     if picks:
         a = await io.helper('spellup state', 'spellup', ANSWER)
         proofs, why = spellup_on(a)
+    if proofs and any(s['id'] not in slots for s in picks):
+        return Result(key, name, cls, SKIP, 'missing new spell slots, cannot verify effects')
     if proofs and not await io.go('hunt'):   # out of the protection zone: the attacks and the Rats need it
         return Result(key, name, cls, SKIP, 'lot 9 proofs not run: ' + not_at_hunt(io))
     if proofs:   # live run 50925580758: the Berserker and the Deadeye cast at their hunt on a protection zone tile (10 and 12 held by pz)
@@ -9963,7 +9984,9 @@ async def probe_new_spells(io, name, cls, level):
         # stands elsewhere, the attacks need the Rats beside the bot
         order = {'debuff': 0, 'aura': 2}
         picks.sort(key=lambda s: order.get(slots.get(s['id'], ('',))[0], 1))
-        await io.helper('spellup log clear', 'spellup', ANSWER)
+        cleared = await io.helper('spellup log clear', 'spellup', ANSWER)
+        if not cleared or cleared.get('cleared') is not True:
+            return Result(key, name, cls, SKIP, 'spellup log clear not confirmed, stale evidence possible')
         await io.helper('spellup mob clear', 'spellup', ANSWER)
         await io.request('debuffIcons', 'hello', {'on': 1}, ('cfg',), ANSWER)
         if hasattr(io, 'tap_of'):
@@ -10032,6 +10055,9 @@ async def probe_new_spells(io, name, cls, level):
                     heard, early = await say_debuff(io, words)
                 elif proofs and slot == 'heal':
                     heard, rise, h0, h1 = await new_spell_heal(io, words, row)
+                    if h0 is None or h0 >= 100:
+                        refusal = 'setup: wound not proven (HP %s%%), no cast' % h0
+                        break
                 else:
                     heard = await io.said_and_heard(words, SPELL_GAP)
                 if not io.alive():
@@ -10114,6 +10140,8 @@ async def probe_new_spells(io, name, cls, level):
             lg = await io.helper('spellup log', 'spellup', ANSWER) or {}
             casts = {int(r[0]): int(r[1]) for r in lg.get('casts') or [] if isinstance(r, (list, tuple)) and len(r) >= 2}
             hits = new_spell_hits(lg)
+            for r in rows:
+                r['sample'] = (lg.get('samples') or {}).get(str(r['s']['id']))
             if isinstance(lg.get('heals'), list):   # F4: the health each heal gave on the server (helper v80)
                 heals = {int(r[0]): int(r[2]) for r in lg['heals'] if isinstance(r, (list, tuple)) and len(r) >= 3}
                 for r in rows:
@@ -10143,7 +10171,7 @@ async def probe_new_spells(io, name, cls, level):
     status, text = new_spells_verdict(cast, held)
     if above:
         text += '; above level %s: %s' % (level, ', '.join(map(str, above)))
-    if status == FAIL or not cast:
+    if not cast or (status == FAIL and not proofs):
         return Result(key, name, cls, status, text, fb)
     if not proofs:
         return Result(key, name, cls, SKIP, '%s; lot 9 proofs not run: %s' % (text, why), fb)
@@ -10151,10 +10179,12 @@ async def probe_new_spells(io, name, cls, level):
     text += '; proofs: server ran %(cast)d, hits %(hit)d, heals %(heal)d, bar rows %(bar)d, debuff icons %(icon)d, party auras %(ally)d, 0xA4 %(cooldown)d' % done
     if notes:
         text += '; ' + '; '.join(notes)
-    if bad:   # every failure named: a cut list hid the later spells of a class
-        return Result(key, name, cls, FAIL, text + '; ' + '; '.join(bad), fb)
-    if unread:   # a proof asked and not read is no PASS
-        return Result(key, name, cls, SKIP, text + '; not proven: ' + '; '.join(unread), fb)
+    if bad:
+        status, text = FAIL, text + '; ' + '; '.join(bad)
+    if unread:
+        text += '; not proven: ' + '; '.join(unread)
+        if status != FAIL:
+            status = SKIP
     return Result(key, name, cls, status, text, fb)
 
 

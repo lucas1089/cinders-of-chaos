@@ -227,6 +227,9 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
         if not c or not c['rows']:
             out += ['**No check result in run.json**: the bots did not get to their checks.', '']
         else:
+            for status in ('FAIL', 'SKIP'):
+                bots = sorted({cell(r.get('bot')) for r in c['rows'] if str(r.get('status')).upper() == status})
+                out += ['**%s bots (%d)** %s' % (status, len(bots), ', '.join(bots) or 'none'), '']
             out += ['**%s**' % ', '.join('%s %d' % (k, v) for k, v in sorted(c['totals'].items())), '',
                     '| status | check | bot | class | detail |', '|---|---|---|---|---|']
             out += ['| %s | %s | %s | %s | %s |' % (cell(r.get('status')).upper(), cell(r.get('check')), cell(r.get('bot')), cell(r.get('class')),
