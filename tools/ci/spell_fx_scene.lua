@@ -265,7 +265,7 @@ function P:sendDistanceEffect(_, id)
 	if w then
 		w = shots[w] or w
 		send("m", w)
-		local b = w > 255 and rawget(_G, "ChaosWideMissiles") and ChaosWideMissiles.FALLBACK[w]
+		local b = w > 255 and X.missileFallback[w]
 		if b and mode == "BASE" then
 			base["BYTE" .. b] = true
 		elseif b and (mode == "SEND" or not base["BYTE" .. b]) then

@@ -24,8 +24,9 @@ Held, for the 189 new spells (ids 256-444):
      spell sends; the map keeps at least MAP_MIN rows; every id of OLD_HD (what the old spells send in HD) has its row;
   6. NARROW: rules 1 to 3 are for a client with 16-bit missile ids (feature 77). Without them the server sends an old one-byte
      missile for an id above 255, in HD. Closed too. A client that has this map can be without them: it asks at login only when
-     the 4 bytes of the "W" block fit the 128-byte login block (client base patch 0208), and a long account name, password or
-     Google / Discord login token leaves no room. Such a client never draws the purchased projectiles, HD on or off.
+     the 4 bytes of the "W" block fit the 128-byte login block (client base patch 0208). A long account name, password and
+     character name together leave no room: by an estimate on a local base client, a block of 125 to 128 bytes. Such a
+     client never draws the purchased projectiles, HD on or off.
 
 Not measured, and not claimed:
   - a Form that converts the element, and an awakened cast, may show the element's effects in place of the spell's own figure,
