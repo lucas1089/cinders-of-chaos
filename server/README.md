@@ -36968,6 +36968,34 @@ player reads changes.
   Codex and wiki texts generated from server tables, chat lines a boss says through `<voice>` (they say no name), stock base
   bosses. Tests: `tools/gen_boss_names_test.py`, `tests/i18n_test.lua` and `tests/look_i18n_test.lua` (server loop).
 
+## Campaign place names in English (O1064)
+
+Owner 2026-12-22, option A, first step: a player who reads English sees the cities, zones and acts of the campaign in English.
+`campaign_world.json` names them in pt-BR; that name stays the key everywhere (map, ids, saved progress, zone order). No world
+needs a new install: the name is turned at the moment it is sent. A pt-BR player reads the text of before.
+
+* **The table:** `data/lib/campaign_place_names_en.csv` (name, en, why), by hand: 33 names of the owner's list, Ostenvale (the
+  same in both), "Prologue", "Act I" to "Act VI", and "Chapter I: Broken Coast" (a proposal, open with the owner).
+* **A new place:** `tools/gen_place_names.py --check` (CI) fails on a city, zone or act label of `campaign_world.json` without a
+  row, a row that names no place, two places with one English name or a stale Lua table; `--missing` lists what lacks,
+  `--write` writes `data/lib/chaos_place_names.lua`. The table also holds the names without accents (the town names of the map).
+* **Texts:** `ChaosI18n.text` swaps an argument that is a place name (so `Chaos.t`, `npcText`, `Chaos.broadcast` and the deferred
+  texts), and the names inside a text without arguments that is no key; `ChaosI18n.translate` the names inside a finished
+  text. `ChaosI18n.placeText(lang, text)` does "Campos de Varn (15-35)" by whole names, the longest first. `tostring()` of a
+  deferred text keeps the pt-BR names: such a string may be stored and shown to a pt-BR player.
+* **Fields sent outside `Chaos.t`:** `Chaos.placeNames(player, value, keys)` on a string, or on the fields `keys` of a payload (a
+  copy; the very same table for pt-BR). Used by the waypoint window (city, zones, act labels), the instance list, the campaign
+  tracker and chapter window, the quest guide, map marks and goals, the invasion HUD, event calendar and login lines,
+  professions, Boss Spawns, bestiary, monster inspect, item finder, loadouts, mini-events and the wandering paths. The house
+  broker answers to both names of a town. The tales (`tales_config.lua`) write the English name in their English text.
+* **The language comes late:** a client's hello may come after the map marks were sent. `ChaosI18n.onLang` runs when the hello
+  changes the language; `poi.lua` sends the marks and goals again.
+* **Left in pt-BR for now:** what is written with the world (signs, house names such as "O Mirante, House 3", the lines and
+  names of the generated NPCs), the event calendar of the login screen (no language known there), Discord rows, staff texts.
+  A name a player types that equals a place name word for word is swapped for English readers too.
+* **Tests:** `tools/gen_place_names_test.py`, `tests/place_names_test.lua`, and the O1064 parts of `campaign_engine_test.lua`,
+  `i18n_test.lua`, `tales_test.lua`, `events_schedule_test.lua`, `service_npcs_test.lua`.
+
 ## Smart loot (`smartloot.lua`, `smartloot_core.lua`, `smartloot_config.lua`)
 
 Owner goal (2026-10-15): drops should feel relevant. A gear drop that nobody near the corpse can wear (a wand in a Warrior

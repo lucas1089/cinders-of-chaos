@@ -47,8 +47,10 @@ do
 			if step.campaignZone then
 				checked = checked + 1
 				eq(step.pos.x, 40120)
-				for _, text in pairs(step.text) do
-					assert(text:find(step.campaignZone, 1, true))
+				eq(step.campaignZone, "Estrada das Cinzas")
+				for lang, text in pairs(step.text) do -- O1064: the English text names the zone in English
+					assert(text:find(lang == "en" and "Ash Road" or "Estrada das Cinzas", 1, true), lang .. ": " .. text)
+					assert(lang ~= "en" or not text:find("Estrada", 1, true), text)
 					if step.kind == "elite" then assert(text:find("Gnawbone", 1, true)) end
 				end
 			end

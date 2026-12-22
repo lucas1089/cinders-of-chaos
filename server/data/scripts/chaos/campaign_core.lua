@@ -1403,11 +1403,17 @@ end
 
 -- ---------------------------------------------------------------- names in a sentence (owner 2026-12-18)
 -- the act's name in the character's language: the campaign data names the acts in pt-BR ("Prólogo", "Ato I"); English
--- reads "Prologue", "Act I". Another name stays as it is
+-- reads "Prologue", "Act I", a chapter its name of the place table ("Chapter I: Broken Coast", O1064). Another name stays as
+-- it is
 function K.actLabel(act, pt)
 	local name = tostring(act and act.name or "")
 	if pt then
 		return name
+	end
+	local I18n = rawget(_G, "ChaosI18n")
+	local en = I18n and I18n.placeName and I18n.placeName("en", name) or name
+	if en ~= name then
+		return en
 	end
 	if name == "Prólogo" then
 		return "Prologue"

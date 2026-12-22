@@ -2003,6 +2003,12 @@ jobs:
           python3 -I server/tools/gen_boss_names.py --check
           python3 -I server/tools/gen_boss_names_test.py
 
+      - name: Every city, zone and act of the campaign has an English name and the table is current (gen_place_names.py, O1064)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/gen_place_names.py --check
+          python3 -I server/tools/gen_place_names_test.py
+
       - name: Every Chaos monster voice has its pt-BR line and the client table is current (gen_monster_voices.py, ROADMAP 147)
         if: env.CI_ALL == 'true'
         run: |
