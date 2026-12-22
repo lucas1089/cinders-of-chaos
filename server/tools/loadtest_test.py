@@ -5,10 +5,16 @@ spread over temples and hunting areas.
 Run: python3 -I server/tools/loadtest_test.py (standard library only; a fake login server on 127.0.0.1)."""
 import asyncio
 import base64
+import contextlib
 import hashlib
+import io
+import json
 import os
+import re
+import sqlite3
 import struct
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import loadtest as lt  # noqa: E402
@@ -253,7 +259,9 @@ for bad in ('A:0', 'A:x', 'A:-2'):
         eq(True, True, 'bad weight %r refused' % bad)
 classes = [('E', 2), ('B', 1)]
 plan = [lt.assign(i, classes, [100, 300]) for i in range(12)]
-eq(plan[:6], [('E', 100), ('E', 100), ('B', 100), ('E', 300), ('E', 300), ('B', 300)], 'class by weight, then the next level')
+eq(plan[:6], [('E', 100), ('E', 300), ('B', 100), ('E', 300), ('E', 100), ('B', 300)], 'class by weight, the levels in turn')
+for size in range(1, 7):   # whatever the number of classes: every class at every level after as many rounds as levels
+    eq(len({lt.assign(i, [('C%d' % c, 1) for c in range(size)], [1, 2, 3, 4]) for i in range(4 * size)}), 4 * size, '%d classes x 4 levels' % size)
 eq(sum(1 for c, _ in plan if c == 'E'), 8, 'weights kept')
 eq(sorted(set(plan)), [('B', 100), ('B', 300), ('E', 100), ('E', 300)], 'every class at every level')
 eq(lt.exp_for_level(100), 15694800, 'experience of level 100 (the engine formula)')
@@ -310,7 +318,7 @@ eq(lt.snap_to_spawn((1500, 1500, 8), idx), (1500, 1500, 8), 'none within reach: 
 a = lt.parse(['run', '--classes', 'Elementalist:3,Berserker', '--levels', '100,600', '--server-data', '/x', '--pull', '5,8'])
 eq((a.class_weights, a.level_list, a.pull), ([('Elementalist', 3), ('Berserker', 1)], [100, 600], (5, 8.0)),
    '--classes, --levels, --pull')
-eq(lt.class_plan(a)[:4], [('Elementalist', 100)] * 3 + [('Berserker', 100)], 'the plan of setup and run')
+eq(lt.class_plan(a)[:4], [('Elementalist', 100), ('Elementalist', 600), ('Elementalist', 100), ('Berserker', 600)], 'the plan of setup and run')
 eq(lt.class_plan(lt.parse(['run'])), None, 'no --classes: the old bots')
 eq(lt.parse(['cleanup', '--classes', 'A']).classes, 'A', 'cleanup needs no server data')
 for bad in (['--classes', 'A'], ['--classes', 'A:0', '--server-data', '/x'], ['--levels', '0'], ['--levels', ''],
@@ -614,6 +622,217 @@ eq(lt.expected_view([('A', 0, 'You are at place 2 of 2 on the waiting list.'),
 eq(lt.expected_view([('A', 0, 'You are at place 2 of 2 on the waiting list.'),
                      ('A', 140.0006, 'You are at place 1 of 1 on the waiting list.')])[1],
    'The server is full. | You are at place 1 of 1 in the queue.', '140.001 s is past FORGET_AFTER')
+
+# ---------------------------------------------------------------- the campaign map (B5): places from the installed world
+def exits(fn, *a):
+    """the text of the SystemExit fn ends with, None when it returns"""
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            fn(*a)
+    except SystemExit as e:
+        return str(e)
+    return None
+
+
+def spawn_xml(rows):
+    return '<spawns>%s</spawns>' % ''.join(
+        '<spawn centerx="%d" centery="%d" centerz="%d" radius="3">%s</spawn>' % (
+            x, y, z, ''.join('<monster name="%s" x="0" y="0" spawntime="60"/>' % n for n in names)) for x, y, z, names in rows)
+
+
+def put(root, path, text):
+    path = os.path.join(root, *path.split('/'))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text)
+
+
+BASE_SPAWNS = [(1003, 1002, 7, ['Rat']), (1010, 1000, 7, ['Rat']), (2002, 2001, 8, ['Ogre']), (3000, 3000, 9, ['Titan'])]
+WORLD_SPAWNS = [
+    (40010, 40010, 7, ['Rat', 'Wolf']), (40030, 40010, 7, ['Wolf']), (40050, 40010, 7, ['Rat', 'Ogre']),
+    (40070, 40010, 7, ['Ghost Lord']), (40073, 40010, 7, ['Wolf']),   # a boss the pool does not know, and its neighbour
+    (40110, 40010, 7, ['Wolf']), (40210, 40010, 9, ['Ogre']), (40250, 40010, 9, ['Titan']),
+    (45000, 45000, 7, ['Wolf'])]   # outside every zone
+
+
+def fake_server(root, map_name='test_world', world=True):
+    put(root, 'config.lua', 'mapName = "%s"\n' % map_name)
+    put(root, 'data/XML/vocations.xml', '<vocations><vocation id="4" name="Warrior" gainhp="15" gainmana="5"/></vocations>')
+    put(root, 'data/chaos_poi.lua', '{k = "temple", x = 900, y = 900, z = 7, n = "Town"},\n'
+        '{k = "hunt", x = 1001, y = 1001, z = 7, n = "Fields (level 60-90)"},\n{k = "hunt", x = 2001, y = 2001, z = 8, n = "Caves (level 200-300)"},\n')
+    put(root, 'data/world/base-spawn.xml', spawn_xml(BASE_SPAWNS))
+    if not world:
+        return
+    put(root, 'data/scripts/chaos/bounty_pool.lua', 'hunt = {{name = "Rat", level = 55}, {name = "Wolf", level = 90}, '
+        '{name = "Ogre", level = 250}, {name = "Titan", level = 600}}, bosses = {}')
+    with open(os.path.join(os.path.dirname(lt.__file__), '..', 'data', 'scripts', 'chaos', 'campaign_config.lua'), encoding='utf-8') as f:
+        put(root, 'data/scripts/chaos/campaign_config.lua', f.read())
+    zones = [
+        {'id': 'a', 'level': [50, 100], 'start': [40001, 40001, 7], 'copies': [{'copy': 1, 'box': [40100, 40000, 40199, 40099], 'start': [40101, 40001, 7]},
+                                                                                 {'copy': 0, 'box': [40000, 40000, 40099, 40099], 'start': [40001, 40001, 7]}]},
+        {'id': 'b', 'level': [200, 600], 'start': [40201, 40001, 9], 'copies': [{'copy': 0, 'box': [40200, 40000, 40299, 40099], 'start': [40201, 40001, 9]}]}]
+    put(root, 'data/world/chaos_world.json', json.dumps({'schema': 'chaos-world-install/1', 'world': 'test_world'}))
+    put(root, 'data/world/test_world.json', json.dumps({'towns': []}))
+    put(root, 'data/world/test_world-campaign.json', json.dumps({'cities': [{'temple': [39000, 39000, 7]}], 'zones': zones}))
+    put(root, 'data/world/test_world-spawn.xml', spawn_xml(WORLD_SPAWNS))
+
+
+def class_args(root, cmd='setup', count=20, levels='100,300', share='0.1'):
+    return lt.parse([cmd, '--count', str(count), '--classes', 'Warrior:1', '--levels', levels, '--server-data', root,
+                     '--town-share', share, '--hash-iterations', '0'])
+
+
+def statements(root, **kw):
+    a = class_args(root, **kw)
+    with contextlib.redirect_stdout(io.StringIO()):
+        return lt.setup_classes(a, lt.class_plan(a))
+
+
+def insert_positions(st):
+    return [tuple(int(v) for v in re.search(r', 1, (\d+), (\d+), (\d+), UNIX_TIMESTAMP', s).groups()) for s in st if 'INTO `players`' in s]
+
+
+with tempfile.TemporaryDirectory() as root:
+    fake_server(root)
+    w = lt.world_places(root)
+    eq(w['id'], 'test_world', 'the world of config.lua mapName')
+    eq(w['temples'], [(39000, 39000, 7)], 'the temples of the world')
+    eq(w['finished'], 7101034, 'the storage of a finished campaign, from campaign_config.lua')
+    eq([s[2:] for s in w['spots']], [(40010, 40010, 7), (40030, 40010, 7), (40050, 40010, 7), (40210, 40010, 9), (40250, 40010, 9)],
+       'the open copy only (copy 1 spawns nothing until it opens), no boss and nothing beside one, nothing outside a zone')
+    eq([s[2:] for s in lt.world_fit(w['spots'], 100)], [(40010, 40010, 7), (40030, 40010, 7)],
+       'level 100: every monster 50-100 (the Rat and Ogre spawn is too strong)')
+    eq([s[2:] for s in lt.world_fit(w['spots'], 300)], [(40210, 40010, 9)], 'level 300: 150-300')
+    st = statements(root)
+    ps = insert_positions(st)
+    plan = lt.class_plan(class_args(root))
+    town = [p for p in ps if max(abs(p[0] - 39000), abs(p[1] - 39000)) <= 5]
+    eq(len(town), 2, '10% of the bots in town')
+    good = {(s[2:], lv) for lv in (100, 300) for s in lt.world_fit(w['spots'], lv)}
+    eq([p for p, (_, lv) in zip(ps, plan) if p not in town and (p, lv) not in good], [], 'every other bot on a spawn centre of its level')
+    eq(st, statements(root), 'the same options give the same places')
+    eq(sum("SELECT `id`, 7101034, 1 FROM `players`" in s for s in st), 20, 'every bot may stay in the zones after the campaign')
+    x, y, z = ps[3]
+    eq("UPDATE `players` SET `posx` = %d, `posy` = %d, `posz` = %d WHERE `name` = 'Loadbot Aad' AND `account_id` = "
+       "(SELECT `id` FROM `accounts` WHERE `name` = 'loadbot0003');" % (x, y, z) in st, True,
+       'a bot of an earlier setup moves to its place')
+
+    # no place of the level: setup and run stop before anything is written or logged in, whatever the count
+    for levels, count in (('100,5000', 20), ('5000', 1), ('100,5000', 1)):
+        text = exits(lambda: statements(root, levels=levels, count=count))
+        eq('no hunting place for level 5000' in (text or '') and 'test_world' in text, True, 'setup names the level and the map: %r' % text)
+        a = class_args(root, cmd='run', levels=levels, count=count)
+        eq(exits(lambda: asyncio.run(lt.run_test(a))), text, 'run stops the same way')
+    put(root, 'data/world/test_world-campaign.json', json.dumps({'cities': [{'temple': [39000, 39000, 7]}], 'zones': []}))
+    eq('no campaign zones' in (exits(lt.world_places, root) or ''), True, 'a world without zones')
+    os.remove(os.path.join(root, 'data', 'world', 'test_world.json'))
+    eq('cannot be read' in (exits(lt.world_places, root) or ''), True, 'a world with a file missing is no base map')
+    os.remove(os.path.join(root, 'config.lua'))
+    eq('no mapName' in (exits(lt.world_places, root) or ''), True, 'no config.lua: the map is not known')
+
+# the base map: the places and the statements of before (BASE_WANT: the commit before the campaign places)
+BASE_WANT = [(1003, 1002, 7), (2002, 2001, 8), (1003, 1002, 7), (2002, 2001, 8), (1003, 1002, 7), (2002, 2001, 8),
+              (1003, 1002, 7), (2002, 2001, 8), (1003, 1002, 7), (902, 904, 7)]
+with tempfile.TemporaryDirectory() as root:
+    fake_server(root, world=False)
+    st = statements(root, count=10)
+    eq(insert_positions(st), BASE_WANT, 'base map: the same places as before')
+    eq(len(st), 20, 'base map: an account and a character a bot, nothing else')
+with tempfile.TemporaryDirectory() as root:
+    fake_server(root, map_name='base')
+    eq(lt.world_places(root), None, 'a world on the disk that the server does not run')
+    eq(insert_positions(statements(root, count=10)), BASE_WANT, 'its places are the base map ones')
+
+# setup against a real SQL engine: a character of another account with a bot's name is never touched
+class Database:
+    def __init__(self):
+        self.db = sqlite3.connect(':memory:')
+        self.db.create_function('UNIX_TIMESTAMP', 0, lambda: 1700000000)
+        self.db.executescript('''
+            CREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, password TEXT, email TEXT, premium_ends_at INT);
+            CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, account_id INT, %s);
+            CREATE TABLE player_storage (player_id INT, key INT, value INT, PRIMARY KEY (player_id, key));''' % ', '.join(
+                c + ' INT' for c in ('group_id vocation level health healthmax experience mana manamax maglevel skill_fist skill_club '
+                                     'skill_sword skill_axe skill_dist skill_shielding cap town_id posx posy posz lastlogin looktype').split()))
+
+    def run(self, args, st):
+        out = []
+        for s in st:
+            s = s.replace('INSERT IGNORE', 'INSERT OR IGNORE').replace('ON DUPLICATE KEY UPDATE', 'ON CONFLICT DO UPDATE SET')
+            cur = self.db.execute(s)
+            if cur.description:   # as mysql --batch: a header line, then tabs; nothing for an empty result
+                rows = cur.fetchall()
+                out += ['\t'.join(str(v) for v in r) for r in ([[d[0] for d in cur.description]] + rows if rows else [])]
+        return ''.join(line + '\n' for line in out)
+
+    def rows(self, text):
+        return self.db.execute(text).fetchall()
+
+
+real_sql = lt.sql
+with tempfile.TemporaryDirectory() as root:
+    fake_server(root)
+    modes = {'classes': class_args(root, count=5), 'plain': lt.parse(['setup', '--count', '5', '--hash-iterations', '0'])}
+    for mode, a in modes.items():
+        for owner in ('someone', 'loadbot0004', None):   # another player, the account of another bot, an account that is gone
+            d = Database()
+            lt.sql = d.run
+            if owner:
+                d.db.execute('INSERT INTO accounts (id, name) VALUES (77, ?)', (owner,))
+            d.db.execute("INSERT INTO players (id, name, account_id, posx, posy, posz) VALUES (9, 'loadbot aad', 77, 1, 2, 3)")
+            before = [d.rows('SELECT * FROM ' + t) for t in ('accounts', 'players', 'player_storage')]
+            text = exits(lt.setup, a) or ''
+            eq('already belong to a character of another account: loadbot aad.' in text, True, '%s, %s: setup stops: %r' % (mode, owner, text))
+            eq([d.rows('SELECT * FROM ' + t) for t in ('accounts', 'players', 'player_storage')], before, '%s, %s: nothing written' % (mode, owner))
+        d = Database()
+        lt.sql = d.run
+        eq([exits(lt.setup, a), exits(lt.setup, a)], [None, None], '%s: setup twice over its own bots' % mode)
+        eq(d.rows('SELECT COUNT(*), COUNT(DISTINCT account_id) FROM players'), [(5, 5)], '%s: a character an account' % mode)
+        # a bot of an earlier setup with another level or vocation: refused as a whole, whatever the others are
+        d.db.execute('UPDATE players SET posx = 5')
+        for column, value in (('level', 101), ('level', 99), ('vocation', 3)):
+            old = d.rows("SELECT %s FROM players WHERE name = 'Loadbot Aac'" % column)[0][0]
+            d.db.execute("UPDATE players SET %s = %d WHERE name = 'Loadbot Aac'" % (column, value))
+            before = [d.rows('SELECT * FROM ' + t) for t in ('accounts', 'players', 'player_storage')]
+            text = exits(lt.setup, a) or ''
+            eq('1 bot(s) of an earlier setup do not fit this plan: Loadbot Aac (vocation ' in text
+               and text.endswith('python3 -I server/tools/loadtest.py cleanup'), True, '%s, %s %d: %r' % (mode, column, value, text))
+            eq([d.rows('SELECT * FROM ' + t) for t in ('accounts', 'players', 'player_storage')], before, '%s: nothing written' % mode)
+            d.db.execute("UPDATE players SET %s = %d WHERE name = 'Loadbot Aac'" % (column, old))
+        eq(exits(lt.setup, a), None, '%s: the same bots fit again' % mode)
+    # the review of #851: other options over old bots (level 100 on an Ogre 250, level 300 on a Wolf 90)
+    d = Database()
+    lt.sql = d.run
+    old, new = class_args(root, count=5, levels='100'), class_args(root, count=8, levels='100,300')
+    eq(exits(lt.setup, old), None, 'five bots of level 100')
+    new.db = 'chaos'
+    text = exits(lt.setup, new) or ''
+    eq('2 bot(s) of an earlier setup' in text and 'Loadbot Aab (vocation 4 level 100, the plan: vocation 4 level 300); Loadbot Aad' in text
+       and text.endswith('loadtest.py cleanup --db chaos'), True, 'the plan of today over old bots: %r' % text)
+    eq(d.rows('SELECT COUNT(*), MAX(level) FROM players'), [(5, 100)], 'no bot added or moved')
+    eq(exits(lt.setup, class_args(root, count=8, levels='100')), None, 'more bots of the same plan')
+    eq(d.rows('SELECT COUNT(*) FROM players'), [(8,)], 'three added to the five')
+    # the statements alone, without the check before them (a name taken in between)
+    d = Database()
+    d.db.execute("INSERT INTO accounts (id, name) VALUES (77, 'someone')")
+    d.db.execute("INSERT INTO players (id, name, account_id, posx, posy, posz) VALUES (9, 'Loadbot Aad', 77, 1, 2, 3)")
+    st = statements(root, count=5)
+    d.run(None, st)
+    d.db.execute('UPDATE players SET posx = 5 WHERE id != 9')
+    d.run(None, st)
+    eq(d.rows('SELECT account_id, posx, posy, posz FROM players WHERE id = 9'), [(77, 1, 2, 3)], 'the other character stays where it is')
+    eq(d.rows('SELECT player_id FROM player_storage WHERE player_id = 9'), [], 'its campaign is not marked as finished')
+    eq(d.rows('SELECT COUNT(*) FROM player_storage WHERE key = 7101034 AND value = 1'), [(4,)], 'the bots have the mark')
+    eq(d.rows('SELECT COUNT(*) FROM players WHERE posx = 5'), [(0,)], 'the bots move back to their places')
+lt.sql = real_sql
+
+# cleanup proves that no account is left
+real_sql = lt.sql
+for answer_text, want in (('COUNT(*)\n0\n', None), ('COUNT(*)\n2\n', 'cleanup: the loadbot accounts are not all gone'),
+                          ('', 'cleanup: the loadbot accounts are not all gone')):
+    lt.sql = lambda args, st: answer_text if 'COUNT' in st[0] else ''
+    eq(exits(lt.cleanup, lt.parse(['cleanup'])), want, 'accounts left: %r' % answer_text)
+lt.sql = real_sql
 
 for f in FAILS:
     print('FAIL ' + f)

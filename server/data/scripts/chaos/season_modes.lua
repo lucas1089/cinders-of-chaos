@@ -707,6 +707,9 @@ end
 -- a mode tab of the season view (season.lua S.sendBoard): returns true when it answered
 function S.modesSendBoard(player, key, groupKey, mode)
 	local season, LB, lc = S.current(), ChaosLeaderboard, lbCfg()
+	if LB and LB.boardEnabled and not LB.boardEnabled(key) then
+		return false
+	end
 	if not season or not LB or not lc or not M.ladderClause(mode) then
 		return false
 	end

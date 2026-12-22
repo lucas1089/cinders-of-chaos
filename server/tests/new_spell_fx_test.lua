@@ -154,6 +154,73 @@ ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 1) and sent[2].id == 61
 ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 7) and sent[3].id == 6101, "north-east heading")
 ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone") and sent[4].id == 6001, "no heading: the plain alt")
 ok(C.shoot(from, {x = 2, y = 2, z = 7}, "nsf_test_orb") and sent[5].shot == 300, "a mapped missile")
+-- a missile row with a send offset flies that many tiles over, both ends; the one-byte fallback flies the plain line
+eq(W.missiles.nsf_warrior_anvil.id, 338, "Anvil Toss sends the boulder")
+eq(W.missiles.nsf_necromancer_bone_throw.id, 299, "Skeletal Volley sends the skulls and bones")
+eq(W.missiles.nsf_necromancer_bone_throw.dx .. "," .. W.missiles.nsf_necromancer_bone_throw.dy, "1,1", "at the offset of its art")
+do
+	local plainPosition, flown = Position, nil
+	function Position(x, y, z)
+		return {x = x, y = y, z = z, sendDistanceEffect = function(self, to, id) flown = {self.x, self.y, to.x, to.y, id} end}
+	end
+	ChaosNewSpellPackIds.missiles.nsf_test_wide = {id = 301, dx = 1, dy = 1, fb = 4, el = "fire", src = "w"}
+	ok(C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_wide"), "a shifted missile")
+	eq(table.concat(flown, ","), "2,2,6,4,301", "both ends one tile over")
+	ok(C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_orb"), "a missile without an offset")
+	eq(table.concat(flown, ","), "1,1,5,3,300", "on the plain line")
+	local wideId = ChaosWideMissiles.id
+	ChaosWideMissiles.id = function(id, fb) return id > 255 and fb or id end
+	C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_wide")
+	eq(table.concat(flown, ","), "1,1,5,3,4", "the fallback is not moved")
+	ChaosWideMissiles.id = wideId
+	Position = plainPosition
+end
+-- two observers of one cast, as src-patch 0094 serves them: `wide` asked for 16-bit missile ids, `narrow` gets one byte, the
+-- fallback the engine holds at that moment or nothing. The offset belongs to the art of 299, so only `wide` may see a moved line
+do
+	local plainPosition, plainGame, fallback = Position, Game, {}
+	local wide, narrow = {}, {}
+	Game = {setMissileFallback = function(id, fb)
+		fallback[id] = fb and fb > 0 and fb or nil
+		return true
+	end}
+	function Position(x, y, z)
+		return {x = x, y = y, z = z, sendDistanceEffect = function(self, to, id)
+			local line = self.x .. "," .. self.y .. "," .. to.x .. "," .. to.y .. ","
+			if id ~= C.BLANK then -- a blank missile draws nothing
+				wide[#wide + 1] = line .. id
+			end
+			local byte = id <= 255 and id or fallback[id]
+			if byte then
+				narrow[#narrow + 1] = line .. byte
+			end
+		end}
+	end
+	local function cast(fx, fy, tx, ty, name)
+		wide, narrow = {}, {}
+		ok(C.shoot(Position(fx, fy, 7), Position(tx, ty, 7), name), name .. ": sent")
+		return table.concat(wide, " "), table.concat(narrow, " ")
+	end
+	ChaosNewSpellPackIds.missiles.nsf_necromancer_bone_throw = W.missiles.nsf_necromancer_bone_throw
+	C.register()
+	local w, n = cast(100, 200, 100, 199, "nsf_necromancer_bone_throw")
+	eq(w, "101,201,101,200,299", "16-bit client: 299 once, at the offset of its art")
+	eq(n, "100,200,100,199,36", "one-byte client: the bone once, on the plain line")
+	eq(fallback[299], 36, "the fallback of 299 is back after the cast")
+	w, n = cast(100, 200, 105, 203, "nsf_necromancer_bone_throw")
+	eq(w .. " " .. n, "101,201,106,204,299 100,200,105,203,36", "a second cast, another heading")
+	w, n = cast(65534, 200, 65530, 200, "nsf_necromancer_bone_throw")
+	eq(w .. " " .. n, "65534,200,65530,200,299 65534,200,65530,200,36", "at the end of the map both ends stay, the line keeps its heading")
+	w, n = cast(1, 1, 5, 3, "nsf_test_orb")
+	eq(w .. " " .. n, "1,1,5,3,300 1,1,5,3,4", "a missile without an offset: one send for both")
+	Position, Game = plainPosition, plainGame
+end
+-- the blank missile that carries the one-byte fallback is no missile of ours
+for _, set in ipairs({I.missiles, W.missiles}) do
+	for name, m in pairs(set) do
+		ok(m.id ~= C.BLANK, name .. ": not the blank missile")
+	end
+end
 C.ON = false
 ok(not C.at({x = 100, y = 100, z = 7}, "nsf_test_burst") and not C.headed("nsf_test_cone"), "the gate holds the purchased art too")
 C.ON = true

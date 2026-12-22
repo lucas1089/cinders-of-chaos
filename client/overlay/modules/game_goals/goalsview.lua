@@ -114,7 +114,7 @@ function V.onMQ(st, data)
     state = num(data.state, -1), step = num(data.step, 1), count = num(data.count),
     chapters = list(data.chapters), steps = list(data.steps), epilogue = list(data.epilogue),
     -- the campaign's page (server campaign_core.lua K.questState) has no Go and no Skip button
-    noGo = data.noGo == true
+    noGo = data.noGo == true, hideGo = data.hideGo == true
   }
   return st
 end

@@ -122,6 +122,37 @@ def start_of(cls, cfg=CFG):
     return cfg['classes'][cls]['line']
 
 
+def disabled_lines():
+    """Release selection shared by server installation and client assembly."""
+    with open(os.path.join(HERE, 'disabled_spell_lines.txt'), encoding='utf-8') as f:
+        keys = {row.partition('#')[0].strip() for row in f} - {''}
+    unknown = keys - {line['key'] for line in CFG['lines'].values()}
+    if unknown:
+        raise ValueError('disabled_spell_lines.txt: unknown lines: ' + ', '.join(sorted(unknown)))
+    return keys
+
+
+def disabled_ids(keys):
+    return {sid for cls in CFG['classes'] if CFG['lines'][start_of(cls)]['key'] in keys for sid in block(cls)}
+
+
+def server_filters(keys):
+    """Overwrite old revscripts too. The engine loads them independently of the registry."""
+    filters = {}
+    for key in keys:
+        hook = 'necro' if key == 'necromancer' else key
+        for suffix in (key + '_config', hook):
+            filters['scripts/chaos/new_spells_%s.lua' % suffix] = lambda text: '-- O982: disabled for this release\n'
+    if keys:
+        ids = {str(i) for i in disabled_ids(keys)}
+
+        def filter_table(text):
+            return ''.join(row for row in text.splitlines(True) if row.partition(',')[0] not in ids)
+
+        filters['spells/forms.csv'] = filters['spells/awakened.csv'] = filter_table
+    return filters
+
+
 def level_of(spell_id, cfg=CFG):
     cls, slot = class_of(spell_id, cfg)
     return cfg['levels'][cfg['classes'][cls]['tier']][slot] if cls else None

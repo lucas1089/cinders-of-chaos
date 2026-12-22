@@ -8,6 +8,7 @@ The script run (`SpellsVideoRun`) uses a fake client (a shell script that writes
 skipped when either is missing. No server, no client build, no sprite.
 """
 import os
+from pathlib import Path
 import re
 import runpy
 import shutil
@@ -131,6 +132,41 @@ class Static(unittest.TestCase):
         self.assertRegex(cfg, r'(?m)^\tenabled = true,')
         self.assertIn('^\tenabled = false,', inst)
         self.assertIn('enabled = \\(false\\|true\\),', inst)
+
+    def test_new_stage_removes_native_spawns_before_start(self):
+        sh = read('tools', 'ci', 'unity_live_check.sh')
+        inst = re.search(r"install_spell_showcase\(\) \{.*?^\}", sh, re.S | re.M).group(0)
+        new = inst.split('UL_SPELL_SHOWCASE_MODE:-forms}" = new ]; then')[1].split('  fi')[0]
+        self.assertIn('showcase_stage.py" "$SERVER/data/world" "$SHOWCASE_AT"', new)
+        isolate = runpy.run_path(os.path.join(ROOT, 'tools', 'ci', 'showcase_stage.py'))['isolate']
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, 'map-spawn.xml')
+            path.write_text('<spawns><spawn centerx="32369" centery="32214" centerz="8">'
+                            '<monster name="Rat" x="-7" y="0" spawntime="20"/>'
+                            '<monster name="Rat" x="0" y="3" spawntime="60"/>'
+                            '<npc name="Guide"/></spawn>'
+                            '<spawn centerx="32409" centery="32214" centerz="8">'
+                            '<monster name="Rat" x="-35" y="0"/><monster name="Far"/></spawn>'
+                            '<spawn centerx="32369" centery="32214" centerz="9">'
+                            '<monster name="Below"/></spawn></spawns>')
+            self.assertEqual(isolate(path.parent, '32369,32214,8'), 4)
+            tree = ET.parse(path)
+            self.assertEqual(len(tree.findall('spawn')), 2)
+            self.assertEqual([m.get('name') for m in tree.findall('spawn/*')], ['Guide', 'Far'])
+            with self.assertRaises(ValueError):
+                isolate(path.parent, '32369,32214,8')
+
+    def test_new_render_and_recording_boundary(self):
+        workflow = read('.github', 'workflows', 'spells-video.yml')
+        self.assertIn('if [ "$SV_MODE" = new ]; then\n            (cd game && git apply ../chaos/tools/ci/showcase_render.patch)', workflow)
+        patch = read('tools', 'ci', 'showcase_render.patch')
+        self.assertLess(patch.index('onSpellFilmFrame'), patch.index('map->drawSelf'))
+        self.assertIn('caption->drawSelf', patch)
+        self.assertNotIn('drawChildren', patch)
+        sh = read('tools', 'ci', 'spells_video.sh').split('# the tour ends the film:')[1]
+        self.assertLess(sh.index('wait "$FFPID"'), sh.index('still running after the tour'))
+        self.assertIn("grep -q 'spelltour: invalid frame'", sh)
+        self.assertIn("! grep -q 'spelltour: frame guard active'", sh)
 
     def test_beastmaster_staff_cooldowns(self):
         sh = read('tools', 'ci', 'unity_live_check.sh')

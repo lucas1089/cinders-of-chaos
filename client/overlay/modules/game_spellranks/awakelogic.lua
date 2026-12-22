@@ -1,7 +1,7 @@
 -- Pure logic of the spell awakening client (O686 phase 7): no UI calls, tested by awakelogic_test.lua (client loop).
 -- Server: server/data/scripts/chaos/spell_awakening.lua, extended opcode 168 (JSON {action, data}).
 --   client -> server  awaken {spell, slot}      (slot 1..3: the lowest free one; the server refuses another)
---   server -> client  awakened {on, v = 2, seals = n, slots = [spell id or 0, x3], costs = [n x3], held, bonus}
+--   server -> client  awakened {on, v = 2, seals = n, slots = [spell id, 0 free or -1 reserved, x3], costs = [n x3], held, bonus}
 --                     awaken {ok, why, spell, slot, name, namePt, cost = n, need = n}
 -- O871 phase 2 (owner 2026-12-09): the Waystone, Rift and Pinnacle Seals are one counter. A v 1 message (three counts) is read as their sum.
 -- The names and the signature effect of each spell: awakened_data.lua (generated from server/data/spells/awakened.csv by
@@ -46,8 +46,8 @@ function A.cleanState(data)
   local out = { on = data.on == true, seals = count(data.seals), slots = {}, costs = {}, held = 0, bonus = math.max(0, num(data.bonus, 0.1)) }
   for i = 1, A.MAX_SLOTS do
     local id = type(data.slots) == 'table' and int(data.slots[i], 0) or 0
-    out.slots[i] = id > 0 and id or 0
-    if out.slots[i] > 0 then out.held = out.held + 1 end
+    out.slots[i] = id >= -1 and id or 0
+    if out.slots[i] ~= 0 then out.held = out.held + 1 end
     out.costs[i] = count(type(data.costs) == 'table' and data.costs[i] or nil)
   end
   return out
@@ -79,7 +79,7 @@ end
 -- the slot (1..3) a spell is awakened in, nil when it is not
 function A.slotOf(state, id)
   id = int(id, nil)
-  if not id or not A.isOn(state) then return nil end
+  if not id or id <= 0 or not A.isOn(state) then return nil end
   for i = 1, A.MAX_SLOTS do
     if state.slots[i] == id then return i end
   end

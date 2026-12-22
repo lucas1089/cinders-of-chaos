@@ -17,6 +17,21 @@ local function eq(a, b, m)
 	end
 end
 
+do
+	local race = dofile("data/scripts/chaos/ssf_race_config.lua")
+	for _, on in ipairs({true, false, true}) do
+		local visible = LB.visibleBoards(cfg.boards, {enabled = on, board = race.board})
+		local i = 0
+		for _, b in ipairs(cfg.boards) do
+			if on or b.key ~= race.board then
+				i = i + 1
+				eq(visible[i], b, "other boards and order unchanged")
+			end
+		end
+		eq(#visible, #cfg.boards - (on and 0 or 1), "only the race follows its switch")
+	end
+end
+
 local function t(y, mo, d, hh, mi)
 	return ChaosTimezone.time({year = y, month = mo, day = d, hour = hh, min = mi or 0, sec = 0})
 end

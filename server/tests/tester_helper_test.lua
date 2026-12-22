@@ -414,6 +414,24 @@ eq(tester.bank, 20000, "gold only once")
 
 do
 	local getenv = os.getenv
+	os.getenv = function(key) return ({LT_MODE = "checks", LT_ONLY = "rift_combat", LT_WORLD = "campaign"})[key] end
+	local fresh = creature(268439901, "Tester Fff", {store = {[ST] = 1}})
+	events.TesterHelperLogin.onLogin(fresh)
+	local items = {}
+	for _, it in ipairs(fresh.log.items) do items[it[1]] = it[2] end
+	check(not items[8209], "F5: no kit weapon")
+	eq(items[7618], 100, "F5: ordinary health stock")
+	eq(items[7620], 100, "F5: ordinary mana stock")
+	eq(fresh.bank, 20000, "F5: ordinary starting bank")
+	local first = #fresh.log.items
+	events.TesterHelperLogin.onLogin(fresh)
+	eq(#fresh.log.items, first, "F5: no refill on revive")
+	events.TesterHelperLogout.onLogout(fresh)
+	os.getenv = getenv
+end
+
+do
+	local getenv = os.getenv
 	local previousCount = tester.getItemCount
 	function tester:getItemCount() return 0 end
 	for _, route in ipairs({"story", "foot"}) do
@@ -2526,6 +2544,26 @@ do
 	ChaosGuildBoss, ChaosGuild = realB, realG
 
 	-- ---- the rift
+	do
+		local run = {state = "running", size = 1, aliveIds = {[7] = true}, bossIds = {[8] = true}}
+		check(HELPER_VERSION >= 84, "F5: combat proof in rift state")
+		local melee, ranged, spell = ORIGIN_MELEE, ORIGIN_RANGED, ORIGIN_SPELL
+		ORIGIN_MELEE, ORIGIN_RANGED, ORIGIN_SPELL = 10, 11, 12
+		H.riftHit(run, 7, 10, 5)
+		H.riftHit(run, 7, 12, 4)
+		H.riftHit(run, 8, 11, 6)
+		H.riftHit(run, 8, ORIGIN_WAND or 5, 13)
+		H.riftHit(run, 8, 12, 3)
+		H.riftHit(run, 8, 99, 50)
+		H.riftHit(run, 9, 12, 50)
+		run.state = "success"
+		H.riftHit(run, 8, 12, 50)
+		ORIGIN_MELEE, ORIGIN_RANGED, ORIGIN_SPELL = melee, ranged, spell
+		eq(run.testerHits.packWeapon, 5, "rift pack melee")
+		eq(run.testerHits.packSpell, 4, "rift pack spell")
+		eq(run.testerHits.bossWeapon, 19, "rift guardian ranged and Mystic wand")
+		eq(run.testerHits.bossSpell, 3, "rift guardian spell only during combat")
+	end
 	local riftClose, given = 0, 0
 	local rcfg = {key = {itemId = 4444}, maxTier = 5}
 	ChaosRiftConfig = rcfg

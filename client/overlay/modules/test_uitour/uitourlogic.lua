@@ -427,4 +427,58 @@ function L.walkProbe(free)
   end
 end
 
+function L.auditQueries(lang)
+  assert(lang == 'pt-BR' or lang == 'en', 'unknown search language')
+  if lang == 'pt-BR' then return {'waystone', 'atlas das brasas', 'guerra dos reinos'} end
+  return {'waystone', 'ember atlas', 'realm war'}
+end
+
+-- Compare canonical option IDs, never substrings of localized map or season names.
+function L.auditCards(rows, count, query, completed, disabled, violation)
+  assert(query == completed, 'search did not run')
+  assert(#rows == count, 'incomplete card list')
+  local names = {}
+  for i,w in ipairs(rows) do
+    local key = w.auditKey
+    assert(type(key) == 'string' and key:find('%S'), 'missing card key')
+    local label = w:recursiveGetChildById('name')
+    assert(w:isVisible() and label:isVisible() and label:getText():find('%S'), 'unreadable card')
+    if disabled[key] then violation(key) end
+    names[i] = key
+  end
+  return 'cards ' .. count .. ' ' .. table.concat(names, ', ')
+end
+
+function L.auditBoards(options, allowed, violation)
+  local seen, names = {}, {}
+  for i,o in ipairs(options) do
+    local key = o.data
+    assert(allowed[key] ~= nil and not seen[key], 'unknown or repeated category ' .. tostring(key))
+    assert(type(o.text) == 'string' and o.text:find('%S'), 'blank category')
+    if not allowed[key] then violation(key) end
+    seen[key], names[i] = true, o.text
+  end
+  for key,on in pairs(allowed) do
+    assert(not on or seen[key], 'missing category ' .. key)
+  end
+  assert(#names > 0, 'empty ranking')
+  return names
+end
+
+function L.popupMatches(popup, names)
+  local left = {}
+  for _,name in ipairs(names) do left[name] = (left[name] or 0) + 1 end
+  local function visit(w)
+    if not w:isVisible() then return end
+    local text = w:getText()
+    if left[text] then
+      left[text] = left[text] - 1
+      if left[text] == 0 then left[text] = nil end
+    end
+    for _,c in ipairs(w:getChildren()) do visit(c) end
+  end
+  visit(popup)
+  return #names > 0 and next(left) == nil
+end
+
 return L

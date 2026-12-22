@@ -1135,6 +1135,40 @@ do
 	eq(AW.slots(p)[1], 0, "the login event frees a dormant slot")
 end
 
+-- B4: log in with the Warrior line removed, then reinstall it with the same player data.
+do
+	storage = {}
+	local login = registered["ChaosSpellAwakeningLogin"].onLogin
+	local info = {id = 256, name = "Chain Haul", level = 12}
+	local rows = AW.table()
+	local entry = rows[256]
+	R.catalog[256] = info
+	p.learned = {["Chain Haul"] = true, Doomtide = true, ["Final Verdict"] = true, ["Mirror Mend"] = true}
+	seals(1500)
+	for _, id in ipairs({256, 206, 218, 96}) do
+		setSpell(id, 20, 1, 2, false)
+	end
+	eq(AW.awaken(p, 256, 1).ok, true, "Warrior pays for slot one")
+	local packed = storage[RC.storage.rankBase + 256]
+	R.catalog[256], rows[256] = nil, nil
+	login(p)
+	eq(AW.slots(p)[1], 256, "excluded spell keeps its paid slot")
+	eq(AW.payload(p).slots[1], -1, "reserved slot hides the excluded id")
+	eq(AW.payload(p).held, 1, "the reservation counts")
+	eq(AW.awaken(p, 206, nil).slot, 2, "only slot two is available next")
+	eq(AW.awaken(p, 218, nil).slot, 3, "third slot")
+	login(p)
+	eq(AW.awaken(p, 96, nil).why, "slot", "cannot exceed three while disabled")
+	local balance = held()
+	R.catalog[256], rows[256] = info, entry
+	login(p)
+	eq(AW.payload(p).slots[1], 256, "the original slot returns")
+	eq(storage[RC.storage.rankBase + 256], packed, "rank, forms and awakening preserved")
+	eq(held(), balance, "no additional charge")
+	eq(storage[RC.storage.awakened], 3, "all slots still occupied")
+	eq(AW.awaken(p, 96, nil).why, "slot", "cannot exceed three after reactivation")
+end
+
 -- ---------------------------------------------------------------- B7b. a spell without needlearn (every class spell of the game)
 -- The live pass (O686 phase 8): the engine never lists such a spell as learned, so `hasLearnedSpell` is false for it; the class and the level decide
 do

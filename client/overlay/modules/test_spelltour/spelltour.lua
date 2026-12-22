@@ -13,6 +13,7 @@ local cfg
 local events = {}
 local finished = false
 local caption
+local frames, badFrame = 0, false
 
 local function log(text)
   g_logger.info('spelltour: ' .. text)
@@ -92,9 +93,9 @@ function T.finish(state, ok)
   if finished then return end
   finished = true
   log('done ' .. (ok and 'ok ' or 'fail ') .. tostring(state))
-  if caption then pcall(function() caption:destroy() end) caption = nil end
-  -- one second for the last frames and the log line to reach the file, then the client leaves
-  scheduleEvent(function() g_app.exit() end, 1000)
+  -- Keep drawing and checking the final take until the recorder has stopped.
+  if cfg.mode ~= 'new' and caption then pcall(function() caption:destroy() end) caption = nil end
+  scheduleEvent(function() g_app.exit() end, cfg.mode == 'new' and 5000 or 1000)
 end
 
 local function characterNames()
@@ -160,7 +161,7 @@ local function showCaption(text)
   if not caption then
     caption = g_ui.createWidget('Label', rootWidget)
     pcall(function()
-      caption:setId('spellTourCaption')
+      caption:setId(cfg.mode == 'new' and 'spellTourFilm' or 'spellTourCaption')
       caption:setTextAlign(AlignCenter)
       caption:setColor('#ffe9a8')
       caption:setBackgroundColor('#000000b0')
@@ -182,6 +183,41 @@ end
 -- ---------------------------------------------------------------- the actions
 local function distance(a, b)
   return math.max(math.abs(a.x - b.x), math.abs(a.y - b.y))
+end
+
+-- Called by the video build before EVERY map draw, even in cooldown
+-- gaps, at scene changes and after done. Never sample on a timer.
+local function filmFrame()
+  frames = frames + 1
+  if badFrame then return false end
+  local player = me()
+  local pos = player and player:getPosition()
+  local targets = 0
+  if pos then
+    for _, c in ipairs(g_map.getSpectators(pos, true)) do
+      local summon = ChaosTargetGuard.isSummon(c)
+      if c:isMonster() or summon then
+        local name = c:getName():lower():gsub(' %[%d+%]$', '')
+        local wolf = beastFilm() and ChaosTargetGuard.isOwnSummon(c)
+          and (name == 'wolf' or name == 'war wolf')
+        if not wolf then
+          targets = targets + 1
+          local at = c:getPosition()
+          if summon or name ~= 'rat' or c:getHealthPercent() <= 0 or not at
+              or at.z ~= pos.z or distance(pos, at) > 3 or distance(pos, at) == 0 then
+            badFrame = true
+          end
+        end
+      end
+    end
+  end
+  if targets ~= 1 or badFrame then
+    badFrame = true
+    log(('invalid frame %d targets %d'):format(frames, targets))
+    later(0, function() T.finish('invalid frame', false) end)
+    return false
+  end
+  return true
 end
 
 -- the nearest monster in view becomes the target (a spell that needs one); false when there is none
@@ -383,8 +419,19 @@ local function tour()
   later(readyAt - g_clock.millis(), function()
     fitWindow()
     pcall(function() g_app.setMaxFps(30) end)
-    log('ready')
-    play(list, g_clock.millis())
+    local function start()
+      log('ready')
+      play(list, g_clock.millis())
+    end
+    if cfg.mode ~= 'new' then return start() end
+    g_ui.onSpellFilmFrame = filmFrame
+    showCaption('')
+    -- Let the window resize and the old UI queue drain before x11grab.
+    later(1000, function()
+      if frames == 0 or badFrame then return T.finish('frame guard unavailable or invalid', false) end
+      log('frame guard active')
+      start()
+    end)
   end)
 end
 
@@ -411,6 +458,7 @@ function T.init()
 end
 
 function T.terminate()
+  if cfg and cfg.mode == 'new' then g_ui.onSpellFilmFrame = nil end
   if cfg then disconnect(g_game, {onSpellCooldown = castCooldown}) end
   for _, e in ipairs(events) do removeEvent(e) end
   events = {}

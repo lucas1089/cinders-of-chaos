@@ -20,6 +20,7 @@
 --     [loadtest-hunt] t=<unix time> bots=<n> fighting=<n> armed=<n> faced=<n> mana_used=<n>
 --     armed: online bots with a weapon in a hand; faced: turns to the target in that minute; mana_used: the mana given
 --     back in that minute: what the bots' spells cost, less their regeneration (a refused spell costs none).
+--     Before it, the last two of each online bot: [loadtest-hunt-bots] t=<unix time> <Aaa>=<faced>/<mana_used> ...
 -- Use: copy to <server>/data/scripts/zz_loadtest_hunt.lua with the probe (loadtest_probe.lua), restart, run the load
 -- test with --hunt, then DELETE both copies and restart again.
 local PREFIX = "Loadbot "
@@ -113,7 +114,7 @@ local function nearestMonster(player)
 	return best
 end
 
-local stats = {group = 0, since = 0, faced = 0, manaUsed = 0}
+local stats = {group = 0, since = 0, faced = 0, manaUsed = 0, faces = {}, mana = {}}
 
 local function step()
 	local g = stats.group
@@ -131,6 +132,7 @@ local function step()
 				if missing > 0 then
 					player:addMana(missing)
 					stats.manaUsed = stats.manaUsed + missing
+					stats.mana[id] = (stats.mana[id] or 0) + missing
 				end
 				local target = player:getTarget()
 				if not target then
@@ -144,13 +146,14 @@ local function step()
 					if dir and dir ~= player:getDirection() then
 						player:setDirection(dir)
 						stats.faced = stats.faced + 1
+						stats.faces[id] = (stats.faces[id] or 0) + 1
 					end
 				end
 			end
 		end
 	end
 	if os.time() - stats.since >= 60 then
-		local n, fighting, withWeapon = 0, 0, 0
+		local n, fighting, withWeapon, each = 0, 0, 0, {}
 		for id in pairs(bots) do
 			local player = Player(id)
 			if player then
@@ -161,11 +164,16 @@ local function step()
 				if armed(player) then
 					withWeapon = withWeapon + 1
 				end
+				each[n] = string.format("%s=%d/%d", player:getName():sub(#PREFIX + 1), stats.faces[id] or 0, stats.mana[id] or 0)
 			end
+		end
+		if n > 0 then
+			print(string.format("[loadtest-hunt-bots] t=%d %s", os.time(), table.concat(each, " ")))
 		end
 		print(string.format("[loadtest-hunt] t=%d bots=%d fighting=%d armed=%d faced=%d mana_used=%d", os.time(), n,
 			fighting, withWeapon, stats.faced, stats.manaUsed))
-		stats.since, stats.faced, stats.manaUsed = os.time(), 0, 0
+		io.stdout:flush() -- a console that goes to a file: tools/ci/loadtest_live.py waits for this line
+		stats.since, stats.faced, stats.manaUsed, stats.faces, stats.mana = os.time(), 0, 0, {}, {}
 	end
 	addEvent(step, STEP_MS)
 end

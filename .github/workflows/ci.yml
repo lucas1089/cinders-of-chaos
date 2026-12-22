@@ -125,6 +125,17 @@ jobs:
             exit 1
           fi
 
+      - name: Exercise UI tour login, captures and failure logs with a fake client
+        run: |
+          bash tools/ci/apt_install.sh xvfb
+          bash tools/ci/ui_tour_test.sh
+
+      - name: Check menu audit probes against a disposable overlay
+        run: |
+          temp=$(mktemp -d)
+          cp -r client/overlay/modules/{client_chaos_topbar,game_emberatlas,game_realmwar,test_uitour} "$temp/"
+          (cd server && luajit ../tools/ci/ui_tour_probe.lua "$temp/")
+
       - name: Client unit tests (modules without client API)
         run: |
           log=$(mktemp -d)
@@ -753,6 +764,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
           # O993: the new spells send purchased pack effects of pair 121 by role, element and size (table, ids file, no effect sent twice)
           python3 -I server/tools/map_new_spell_pack_fx.py --check
+          python3 -I server/tools/map_new_spell_pack_fx_test.py
           # O1002: from pair 122 a new spell name takes a Vol. 4 effect where it scores better than its O993 pick (table, ids file, hand rows of the local review, element, once)
           python3 -I server/tools/map_spellcraft4_fx_test.py
           python3 -I server/tools/map_spellcraft4_fx.py --check
@@ -2122,6 +2134,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I tools/ci/login_queue_live_test.py
 
+      - name: 'Load rehearsal check (B5, manual workflow loadtest-live.yml: the commands and numbers of the B5 script, the verdict and its causes, the report, the workflow rules)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I tools/ci/loadtest_live_test.py
+
       - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
@@ -2535,7 +2551,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_poi_test.py
 
-      - name: Load test tool (failure reasons, bot password hashes, spread over towns and hunting areas, login waiting list on a fake engine)
+      - name: Load test tool (failure reasons, bot password hashes, spread over towns and hunting areas, places on the campaign map, login waiting list on a fake engine)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/loadtest_test.py
 

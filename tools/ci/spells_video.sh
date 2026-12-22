@@ -203,6 +203,14 @@ for ENVF in "$@"; do
     if [ -n "$FFPID" ]; then kill -0 "$FFPID" 2>/dev/null || break; fi
     sleep 0.5
   done
+  # Stop x11grab while the client still renders the final guarded take.
+  capture_ok=1
+  if [[ "$CLASS" == new-* && -n "$FFPID" ]]; then
+    kill -INT "$FFPID" 2>/dev/null || capture_ok=0
+    wait "$FFPID" 2>/dev/null || true
+    FFPID=""
+    kill -0 "$CLIENT" 2>/dev/null || capture_ok=0
+  fi
   for _ in $(seq 1 60); do
     kill -0 "$CLIENT" 2>/dev/null || break
     sleep 1
@@ -224,6 +232,12 @@ for ENVF in "$@"; do
   # The server log spans classes. Compare this class only. Wild Bond
   # setup and retries are checked separately by check_beast_film.py.
   if [[ "$CLASS" == new-* ]]; then
+    if [ "$capture_ok" != 1 ] || ! grep -q 'spelltour: frame guard active' "$CLOG" ||
+        grep -q 'spelltour: invalid frame' "$CLOG"; then
+      class_fail "$CLASS: unguarded recording or invalid frame"
+      rm -f "$VIDEO"
+      continue
+    fi
     if ! awk -v key="${CLASS#new-}" '
       FILENAME == ARGV[1] {
         if (index($0, "[showcase stage error] " key " ")) bad = 1

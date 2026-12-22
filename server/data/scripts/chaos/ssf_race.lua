@@ -193,6 +193,7 @@ function SR.advanced(player, level)
 end
 
 function SR.ladder()
+	if not C().enabled then return {} end
 	local list = {}
 	for _, r in pairs(SR.rows) do
 		list[#list + 1] = r
@@ -435,7 +436,8 @@ function talk.onSay(player, words, param)
 	local cmd, arg = tostring(param or ""):gsub("^%s+", ""):gsub("%s+$", ""):match("^(%S*)%s*(.*)$")
 	cmd = (cmd or ""):lower()
 	if cmd == "top" then
-		local lines = {tr(player, tx.title) .. (C().enabled and "" or " (off)")}
+		if not C().enabled then return false end
+		local lines = {tr(player, tx.title)}
 		for i, r in ipairs(SR.ladder()) do
 			local name = Chaos.select(string.format("SELECT `name` FROM `players` WHERE `id` = %d", r.player_id), {{"name", "s"}})[1]
 			lines[#lines + 1] = string.format("%d. %s %d", i, name and name.name or "?", r.best_level)

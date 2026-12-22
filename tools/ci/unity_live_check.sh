@@ -48,6 +48,9 @@
 #                   server/tools/testers.py setup in this run's database (levels UL_TESTER_LEVELS, default 150,500,1000,1800 in turn; classes UL_TESTER_CLASSES, default auto),
 #                   the TEST ONLY tester helper installed, the closed switch on, the guard key file the bots read. WORK/testers.env (mode 600) holds what
 #                   tools/ci/live_testers.sh needs, the database login of the run included
+#   UL_LOADTEST=1   the load rehearsal check of .github/workflows/loadtest-live.yml (docs/BETA_READINESS.md B5): the TEST ONLY scripts of server/tools/loadtest.py
+#                   (loadtest_hunt.lua: targets, mana and weapons of its bots; loadtest_probe.lua: the game loop lag) go into data/scripts of this run's server
+#                   before tfs starts. They act for characters named "Loadbot ..." only. Unset: not copied
 #   UL_WORLD        base (default) | campaign: the map of the run. campaign (O985, the beta's map): world_gen.py builds the campaign world of the committed spec
 #                   (UL_WORLD_SPEC, default server/tools/areaplan/world/examples/campaign_world.json; about 10 minutes) into WORK/world with the base server's
 #                   items.xml, and install_all.py installs it with CHAOS_WORLD_DIR (install step world: install_world.py, the places file, the NPCs, spawns,
@@ -350,6 +353,14 @@ install_tester_helper() {
   echo "   tester helper installed (TEST ONLY: data/scripts/zz_tester_helper*.lua)"
 }
 
+# install_loadtest_scripts: UL_LOADTEST=1 (B5): the TEST ONLY hunt script and lag probe of server/tools/loadtest.py, under the names its docs give them
+install_loadtest_scripts() {
+  [ "${UL_LOADTEST:-0}" = 1 ] || return 0
+  cp "$REPO/server/tools/loadtest_hunt.lua" "$SERVER/data/scripts/zz_loadtest_hunt.lua"
+  cp "$REPO/server/tools/loadtest_probe.lua" "$SERVER/data/scripts/zz_loadtest_probe.lua"
+  echo "   load test scripts installed (TEST ONLY: data/scripts/zz_loadtest_*.lua)"
+}
+
 # install_spell_showcase: the spells video (O692, UL_SPELL_SHOWCASE=1). The spell ranks switch goes ON in the run's own copy of spell_ranks_config.lua (the first `enabled =` line, the
 # top-level switch; the repository's file stays false), and the TEST ONLY pack helper goes into data/scripts. Both before tfs starts.
 install_spell_showcase() {
@@ -357,6 +368,7 @@ install_spell_showcase() {
   # Group 6 keeps /spellrank and /spellseal. HasNoExhaustion skips addCooldowns
   # entirely, so even a successful Wild Bond would send no 0xA4 (src patch 0008).
   if [ "${UL_SPELL_SHOWCASE_MODE:-forms}" = new ]; then
+    python3 -I "$REPO/tools/ci/showcase_stage.py" "$SERVER/data/world" "$SHOWCASE_AT" || die "cannot isolate film stage"
     python3 -I "$REPO/tools/ci/showcase_cooldowns.py" "$SERVER/data/XML/groups.xml" || die "cannot enable showcase cooldowns"
   fi
   local cfg="$SERVER/data/scripts/chaos/spell_ranks_config.lua"
@@ -498,7 +510,15 @@ beside() { local x y z; IFS=, read -r x y z <<< "$1"; echo "$((x + 1)),$y,$z"; }
 # lastlogin 0, no staff right, no tester row): the first login gives the start level, the kit, the welcome and the temple of Cinderhold. Sets PA PN PP; the
 # partner of live_run is not used. The Extended identity gets a Warrior (vocation 4), the Chaos one a Mystic (vocation 1): a melee and a caster first spell.
 new_newbie() {
-  local id=$1 voc=4 look=128
+  local id=$1 voc=4 look=128 px=0 py=0 pz=0 lastlogin=0
+  # Only the UI tour requests a level-one snapshot. A real first login
+  # raises the character to startLevel and gives the kit (newplayer.lua).
+  # A recent previous login with no tutorial stage skips both. No XP,
+  # storage, inventory or staff rights. Spawn directly at this world's temple.
+  if [[ "${2:-}" == new ]]; then
+    IFS=, read -r px py pz <<< "$TEMPLE_AT"
+    lastlogin=$(date +%s)
+  fi
   [ "$id" = chaos ] && voc=1
   RUN_NO=$((RUN_NO + 1))
   PA="lcn$RUN_NO$(rand_hex 3)"; QA=""; QN=""; QP=""
@@ -510,7 +530,7 @@ new_newbie() {
 INSERT INTO accounts (name, password, type, creation) VALUES ('$PA', SHA1('$PP'), 1, UNIX_TIMESTAMP());
 INSERT INTO players (name, group_id, account_id, vocation, level, experience, health, healthmax, mana, manamax, cap, soul,
                      sex, looktype, lookhead, lookbody, looklegs, lookfeet, lookaddons, town_id, posx, posy, posz, lastlogin)
-  SELECT '$PN', 1, id, $voc, 1, 0, 150, 150, 0, 0, 400, 100, 1, $look, 78, 68, 58, 76, 3, 2, 0, 0, 0, 0 FROM accounts WHERE name = '$PA';
+  SELECT '$PN', 1, id, $voc, 1, 0, 150, 150, 0, 0, 400, 100, 1, $look, 78, 68, 58, 76, 3, 2, $px, $py, $pz, $lastlogin FROM accounts WHERE name = '$PA';
 SQL
 }
 
@@ -883,10 +903,11 @@ serve_clients() {
   for id in ${IDENTITIES//,/ }; do
     case "$id" in extended|chaos) ;; *) die "unknown identity $id" ;; esac
     if [ "${UL_PINNACLE_PARTY:-0}" = 1 ]; then new_spectator   # O689: the camera of the boss fight video
+    elif [ "${UT_PROFILE:-}" = staff ]; then new_chars 1 0 "$TEMPLE_AT" "$(beside "$TEMPLE_AT")"
     elif [ "${UL_LOOT_TESTER:-0}" = 1 ]; then new_testers "$id"   # O676: a tester main character for the loot video
     else new_chars 0 0 "$TEMPLE_AT" "$(beside "$TEMPLE_AT")"; fi
     local main_a=$PA main_n=$PN main_p=$PP
-    new_newbie "$id"   # one more, never logged in (the new player first minute of the player smoke, O433); it sets PA PN PP, the normal ones are kept above
+    new_newbie "$id" "${UT_PROFILE:-}"   # O433 first login unless the UI tour requests a level-one snapshot
     file="$WORK/client-$id.env"
     (
       umask 077
@@ -1006,6 +1027,7 @@ if [ "$MODE" != serve ]; then
 fi
 
 install_tester_helper
+install_loadtest_scripts
 install_spell_showcase
 install_switches
 start_tfs; mark "tfs start"

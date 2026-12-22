@@ -57,12 +57,12 @@ Um sistema desligado não mostra janela nem cartão no menu, e os testes de bot 
 | Rift Atlas | `atlas_config.lua`, sem chave | **ligado** | Já ligado. Precisa das fendas funcionando no mapa do beta (3.4). |
 | Waystone Atlas | `waystone_atlas_config.lua` `enabled` | **desligado** (O984) | Decisão do dono: um atlas só no beta (3.4). |
 | Atlas das Brasas | `emberatlas_config.lua` `enabled` | **desligado** | Decisão do dono: um atlas só no beta (3.4). |
-| Magias novas, lotes 1 a 7 | `new_spells_<linha>_config.lua` de cada lote e a chave do servidor `chaosWideSpellIds` | **só os lotes que passarem** | Seção 3.2. |
+| Magias novas, lotes 1 a 7 | `server/tools/disabled_spell_lines.txt` e `chaosWideSpellIds` | **só os lotes que passarem** | Seção 3.2. |
 | Altar das Brasas, mecânica da Temporada 1 | `altar_config.lua` `enabled` | **só se passar** | Seção 3.3. |
 | Mapa da campanha, continente contínuo | mundo instalado, `mapName` | **sim, se estável** | Seção 3.5. |
 | PvP | `pvp_optin_config.lua` `enabled` (O986) | **só opcional, por escolha do jogador** | Seção 3.6. |
-| Moedas de teste | `beta_config.lua` `enabled` | ligado | Desligar no lançamento. |
-| Modo beta, limites diários e semanais | `beta_mode_config.lua` `enabled` | **O dono decide** | Recomendado: desligado, para medir o ritmo real. |
+| Moedas de teste | `beta_config.lua` `enabled` | ligado | 500 por conta (dono, 22/12/2026). Desligar no lançamento. |
+| Modo beta, limites diários e semanais | `beta_mode_config.lua` `enabled` | **desligado** (dono, 22/12/2026) | Os limites diários e semanais valem no beta, para medir o ritmo real. |
 | Bazar de personagens | `bazaar_config.lua` | desligado (O868) | |
 | Guerra dos Reinos | `realmwar_config.lua` | desligado (dono) | |
 | Sendas Errantes | `wandering_paths_config.lua` | desligado | Só liga se o teste `wandering_paths` passar ao vivo antes do congelamento. |
@@ -70,16 +70,25 @@ Um sistema desligado não mostra janela nem cartão no menu, e os testes de bot 
 | Play Integrity | `playintegrity_config.lua` | desligado | O cliente Android está pausado. |
 | Anti-bot | `antibot_config.lua` `failAction` | só log | Sem punição automática. A equipe decide. |
 
-O comando `chaos-ctl.sh launch-check` lê o estado das chaves. Pelo app: AR > Servidor > Conferir lançamento.
+No app, use Comandos > Ações rápidas > Servidor > Conferir lançamento > Conferir beta.
+Se faltar o botão, atualize em Config > Atualização do app.
+No terminal, use `chaos-ctl.sh launch-check --beta`. A consulta informa as moedas iniciais ligadas como OK.
+O botão Conferir e o comando sem `--beta` mantêm FAIL para essas moedas no lançamento.
+O modo de testes e o cron continuam com verificações separadas. A consulta não cobre todas as chaves da tabela.
+Confira também `protectionLevel = 50`, inclusive na contingência `no-pvp`.
 
 ### 3.2 Magias novas (O982)
 
 São 7 lotes de linha, um por classe base com as suas avançadas. Depois vêm o lote 8, integração, e o lote 9, teste ao vivo.
 Um lote entra no beta só com os dois testes passando até 08/01:
 
-1. **Figuras.** O efeito de cada magia do lote foi olhado quadro a quadro, nas quatro direções, num chão do par.
-   `sprite_quality.py`, `craft_check.py` e `style_check.py` passam. O MP4 da prévia foi gravado.
-   O par novo foi para o windows-assets com o OK do dono.
+1. **Figuras.** Valem duas coisas para os efeitos e os mísseis das magias novas:
+   `craft_check.py` na arte que o jogo envia, lendo todos os quadros da animação, e a aprovação visual do dono.
+   `sprite_quality.py` e `style_check.py` não valem para essas figuras: um foi medido num chefe de 4x4 tiles e o outro em ícones de equipamento.
+   A aprovação do dono vale para o Par 121 com HD desligado.
+   O comando `craft_check.py dat` ainda não lê todos os quadros e pula figuras de primeiro quadro quase vazio.
+   A lacuna, as 41 figuras a revisar e a aprovação estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md).
+   Um par novo só vai para o windows-assets com o OK do dono.
 2. **Bot.** O teste `new_spells` de `tester_checks.py` dá PASS ao vivo para cada magia do lote:
    a magia é aceita, a recarga chega com o id de 16 bits, o golpe, a cura, a barra de buffs, o ícone de debuff, a aura.
 
@@ -87,8 +96,19 @@ Além disso, as checagens de CI do lote passam e os modelos rodam com `--check` 
 Os ids largos são pré-requisito de qualquer lote: `chaosWideSpellIds` ligado.
 Pelo app: Comandos > Ações rápidas > Sistema (VPS) > Ids largos de magia > Ligar. Pelo shell: `chaos-ctl.sh widespellids-on`.
 
-Um lote que não passou fica fora: o seu `new_spells_<linha>_config.lua` não entra no commit do beta.
-Os lotes que ficarem de fora viram um patch de magias durante o beta ou na primeira temporada.
+Para excluir lotes, liste em `server/tools/disabled_spell_lines.txt` uma linha por lote.
+Use `warrior`, `ranger`, `mystic`, `thief`, `necromancer`, `monk` ou `templar`.
+O arquivo só com comentários mantém os sete ligados. Preserve todos os arquivos originais.
+
+Use o mesmo commit para a instalação completa com `server/tools/install_all.py` e a montagem
+do cliente com `client/tools/assemble_client.sh`. Isso vale também para atualizações.
+A instalação substitui os scripts do lote por arquivos inativos, retira as 27 magias de
+`spells.xml` e filtra formas e despertares. A montagem filtra os catálogos e rotações do cliente.
+Reinicie o servidor e use o cliente atualizado. Um pacote antigo ainda pode mostrar nomes locais.
+Confira o livro, os atalhos e a rotação das três classes do lote.
+Um despertar pago continua ocupando o mesmo espaço e conta para o limite de três.
+O cliente mostra o espaço indisponível, sem identificar a magia.
+Para religar, remova a linha e repita os dois processos. Os dados dos personagens ficam preservados.
 
 ### 3.3 Temporada 1: Altar das Brasas (O874)
 
@@ -131,6 +151,11 @@ Em 14/12, um Mystic de nível 100 abriu uma fenda de tier 1 no mundo instalado. 
 confirmou que o saldo disponível passou de zero a três pontos. A configuração concede um por conclusão inédita, um por terminar sem mortes e outro pelo tempo.
 O teste usou o comando de teste para selar a fenda. Falta repetir a conclusão em combate normal e verificar a abertura pelo menu Adventure e pelo HUD.
 
+A [checagem de combate](../server/README.md#f5-a-tier-one-rift-won-in-combat) usa `live-testers.yml` com
+`mode=checks`, `world=campaign` e `only=rift_combat`. A prova exige PASS nessa linha do relatório,
+com golpes e magias nos grupos e no guardião, vitória na mesma fenda e crédito no Atlas.
+A CI automática cobre a simulação. A execução na campanha continua pendente.
+
 Para o endgame: o Rift Atlas abre no 100, dentro da faixa de 300 a 500. Não precisa mudar.
 O que fica tarde são os mapas de pedra-guia, do nível 1100 em diante. Nenhum jogador chega lá no beta.
 
@@ -164,9 +189,10 @@ Se o O986 não passar no seu teste até 08/01, o beta abre com `worldType "no-pv
 - Pagamentos desligados. Pix e PayPal em `off` no `/etc/chaos/payments.env`, nunca `mock`.
   No jogo, `beta_config.lua` `payments = false` desliga Pix e PayPal enquanto o beta está ligado. A aba Doar some do cliente.
   No site, o item Doar do menu some quando nenhum método tem provedor. O `pay-set` de um provedor já mostra ou esconde o item.
-- Moedas de teste: `beta_config.lua` dá 5.000 Chaos Coins uma vez por conta, na primeira entrada do primeiro personagem novo.
-- O cron `/etc/cron.d/chaos-beta-coins` pode manter todo saldo em 100.000.000. **O dono decide** se usa.
-  Antes do wipe e do lançamento: apagar o cron e pôr `beta_config.lua` `enabled = false` (docs/LAUNCH.md seção 11).
+- Moedas de teste: `beta_config.lua` dá 500 Chaos Coins uma vez por conta, na primeira entrada do primeiro personagem novo (dono, 22/12/2026).
+- O cron `/etc/cron.d/chaos-beta-coins`, que mantinha todo saldo em 100.000.000, **não é usado no beta** (dono, 22/12/2026).
+  Nenhum instalador cria esse cron. O `launch-check --beta` dá FAIL em `beta_cron` se o arquivo existir: apagar.
+  Antes do wipe e do lançamento: conferir que o cron não existe e pôr `beta_config.lua` `enabled = false` (docs/LAUNCH.md seção 11).
 - Correção pontual: `/coins <personagem>, <quantia>` (grupo 5+), ou o painel de admin, Loja > Dar Chaos Coins.
 - Dizer em todo lugar: as moedas do beta não são reais e somem no lançamento.
 

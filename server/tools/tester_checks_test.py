@@ -697,6 +697,128 @@ class RiftAtlasThreshold(unittest.TestCase):
         self.assertIn('closed_rift_atlas', TX.CheckRun('A', 'Mystic', 100, closed=True).todo())
 
 
+class RiftCombat(unittest.TestCase):
+    class Game(RiftAtlasThreshold.AtlasIO):
+        def __init__(self):
+            super().__init__()
+            self.bot = self
+            self.rotation = [dict(group='attack', name='Fire')]
+            self.weapon_stats = lambda: {42: dict(type='wand', wand=62)}
+            self.commands, self.walked, self.died = [], False, False
+            self.damage = dict(packWeapon=5, packSpell=40, bossWeapon=12, bossSpell=50)
+            self.finish, self.lost, self.die, self.stationary = {}, 0, False, False
+            self.looks, self.seal = 0, False
+
+        async def step(self, dx, dy):
+            self.walked = True
+
+        async def helper(self, command, kind, wait=4):
+            self.commands.append(command)
+            if command == 'found':
+                return dict(hands=dict(worn=[dict(s=6, id=42)]), worn=[dict(s=4, id=53)])
+            if command == 'bag':
+                return dict(potions=dict(health=100, mana=100))
+            if command == 'rift key 1':
+                return await super().helper(command, kind)
+            if command == 'rift path':
+                return {}
+            assert command == 'rift state', command
+            if not self.entered:
+                return dict(level=100, inside=False, pz=True, held=False)
+            self.looks += 1
+            pos = dict(x=11 if self.walked and not self.stationary else 10, y=10, z=7)
+            data = dict(id=85, state='running', tier=self.tier, players=1, lives=3-self.lost, left=950,
+                        killed=0, bossAt=7, boss='waiting')
+            guide = dict(mode='walk', goal=dict(x=19, y=10, z=7))
+            if self.walked:
+                data.update(killed=7, boss='alive', bossHp=42)
+                guide = dict(mode='fight')
+                if self.die:
+                    self.died, self.up, self.die = True, False, False
+                elif self.looks >= 6:
+                    self.sealed = True
+                    data.update(state='success', boss='dead', left=0)
+                    data.update(self.finish)
+            return dict(level=100, inside=True, pos=pos, run=data, guide=guide,
+                        combat=dict(limit=1000, deaths=self.lost, livesMax=3, hits=self.damage, seal=self.seal))
+
+    def test_only_explicit_solo_attempt(self):
+        self.assertNotIn('rift_combat', TX.CheckRun('A', 'Mystic', 100, closed=True).todo())
+        io = self.Game()
+        result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+        self.assertEqual(result.status, TX.PASS, result.detail)
+        self.assertIn('Atlas earned 0 to 3', result.detail)
+        self.assertEqual(io.moves, [])
+        self.assertEqual(set(io.commands), {'found', 'bag', 'rift key 1', 'rift state', 'rift path'})
+
+    def test_fail_closed(self):
+        for changes in [dict(credit=0), dict(seal=True), dict(stationary=True), dict(tier=2), dict(finish=dict(id=99)),
+                        dict(finish=dict(state='failed')), dict(finish=dict(players=2)), dict(finish=dict(lives=4)),
+                        dict(finish=dict(boss='alive')), dict(finish=dict(killed=0)), dict(rotation=[])]:
+            io = self.Game()
+            vars(io).update(changes)
+            self.assertEqual(run(TX.check_rift_combat(io, 'A', 'Mystic', 100)).status, TX.FAIL, changes)
+        for key in self.Game().damage:
+            io = self.Game()
+            del io.damage[key]
+            self.assertEqual(run(TX.check_rift_combat(io, 'A', 'Mystic', 100)).status, TX.FAIL, key)
+
+    def test_wrong_or_unknown_weapon_stops_before_the_key(self):
+        for stats in ({42: dict(type='club', attack=60)}, {42: dict(type='wand', wand=0)}, {99: {}}, {}):
+            io = self.Game()
+            io.weapon_stats = lambda: stats
+            result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.FAIL, result.detail)
+            self.assertIn('positive weapon power', result.detail)
+            self.assertNotIn('rift key 1', io.commands)
+
+    def test_overlevel_weapon_stops_before_the_key(self):
+        io = self.Game()
+        io.equip_rules = lambda: {'rule': {42: (250, 0)}}
+        result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+        self.assertEqual(result.status, TX.FAIL)
+        self.assertNotIn('rift key 1', io.commands)
+
+    def test_fight_time_does_not_count_as_a_blocked_walk(self):
+        class LongFight(self.Game):
+            async def helper(self, command, kind, wait=4):
+                s = await super().helper(command, kind, wait)
+                if command != 'rift state' or not self.entered or self.looks <= 3:
+                    return s
+                if self.looks <= 39 or self.blocked:
+                    self.sealed = False
+                    s['pos']['x'] = 10  # first step met the pack and did not land
+                    s['run'].update(state='running', left=1000 - self.looks, boss='waiting', killed=0)
+                    s['guide'] = dict(mode='fight' if self.looks <= 38 else 'walk', goal=dict(x=19, y=10, z=7))
+                return s
+
+        for blocked in (False, True):
+            io = LongFight()
+            io.blocked = blocked
+            result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.FAIL if blocked else TX.PASS, result.detail)
+            if blocked:
+                self.assertIn('path blocked', result.detail)
+                self.assertGreaterEqual(io.t, 35 + TX.RIFT_STUCK)
+
+    def test_server_revive_or_last_life(self):
+        for deaths in (1, 3):
+            io = self.Game()
+            checks = TX.CheckRun('A', 'Mystic', 100, only=['rift_combat'], gear=False)
+            for i in range(deaths):
+                io.up, io.died, io.die, io.lost = True, False, True, i
+                run(checks.run(io))
+            if deaths == 1:
+                self.assertFalse(checks.finished)
+                io.up, io.died, io.lost = True, False, 1
+                run(checks.run(io))
+            self.assertTrue(checks.finished)
+            self.assertEqual(io.commands.count('rift key 1'), 1)
+            self.assertEqual(io.commands.count('bag'), 1)
+            self.assertEqual(checks.results[-1].status, TX.PASS if deaths == 1 else TX.FAIL, checks.results[-1].detail)
+            self.assertIn('deaths %d/3' % deaths, checks.results[-1].detail)
+
+
 class ContentRewards(unittest.TestCase):
     def io(self, loot=None, rift=None, waystone_err=None):
         way = {'tier': 8, 'loot': loot if loot is not None else loot_answer()}
@@ -12671,6 +12793,21 @@ class Power665(unittest.TestCase):
                            hand_il=hand_il)
         io.hand['id'] = hand_id
         return io
+
+    def test_rift_combat_rerolls_melee_only_stock_for_a_mystic(self):
+        sword = dict(i=1, id=900, sn='Weapon', p=800000, l=130)
+        wand = dict(i=1, id=999, sn='Weapon', p=900000, l=15)
+        self.stats[999] = dict(type='wand', wand=62)
+        for fresh in (sword, wand):
+            io = self._reroll_io(None, 0, [sword], [fresh], level=100)
+            r = run(TX.gear_up(io, 'Tester Fff', 'Mystic', 100, rift_combat=True))
+            self.assertEqual(io.rerolls, 1, r.detail)
+            self.assertIn('a reroll for 500000 gold', r.detail)
+            self.assertEqual(io.hand['id'], 999 if fresh is wand else None, r.detail)
+            self.assertEqual(io.bank, 10 ** 7 - 500000 - (900000 if fresh is wand else 0))
+        io = self._reroll_io(None, 0, [sword], [wand], level=100)
+        run(TX.gear_up(io, 'Tester Fff', 'Mystic', 100))
+        self.assertEqual((io.rerolls, io.hand['id']), (0, 900))  # other modes retain item-level fallback
 
     def test_a_hand_under_half_the_plan_with_no_better_weapon_in_the_stock_pays_for_fresh_crates(self):
         TX.POWER_REROLLS.clear()

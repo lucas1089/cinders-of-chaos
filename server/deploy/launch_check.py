@@ -9,9 +9,9 @@ the known keys); what it cannot read is "cannot read", never a guess. The key of
 presence: it is never printed, logged or hashed.
 
 Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
-  beta_config     beta_config.lua enabled: FAIL when true or unreadable
+  beta_config     beta_config.lua enabled: FAIL when true (unless --beta) or unreadable
   beta_mode       beta_mode_config.lua enabled (beta test mode, file only: it is read at the start): FAIL when true
-  beta_cron       /etc/cron.d/chaos-beta-coins (docs/BETA.md section 4): FAIL when the file exists
+  beta_cron       /etc/cron.d/chaos-beta-coins (docs/BETA.md section 4): FAIL when the file exists, also with --beta
   payments        payments env: FAIL on a mock provider; WARN with no live provider (Mercado Pago, PayPal) or a test token
   test_files      zz_* / ztest* under data/scripts, ztest* in the server folder: FAIL, at most 5 listed
   timezone        chaos_timezone.py: FAIL when the machine is not on America/Sao_Paulo (UTC-3), or CHAOS_TIMEZONE
@@ -27,9 +27,9 @@ Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
   client_guard    config.lua clientGuardMode and the key (CHAOS_CLIENT_KEY of the env file, clientGuardKey, a key file):
                   FAIL without a key, with mode off or a dev key allowed; WARN in log mode
   world_pvp       config.lua worldType and protectionLevel, pvp_optin_config.lua enabled (F4 of docs/BETA_READINESS.md,
-                  owner 2026-12-15): OK for "pvp" with PvP by choice on and protectionLevel 50 or more (prod_config.py,
+                  owner 2026-12-15): OK for "pvp" with PvP by choice on and protectionLevel exactly 50 (prod_config.py,
                   O370); WARN for "no-pvp" (the contingency); FAIL for open PvP ("pvp" with enabled = false, or
-                  "pvp-enforced"), another value, protectionLevel below 50, or unreadable. Config only: the OK and the WARN
+                  "pvp-enforced"), another value, protectionLevel other than 50, or unreadable. Config only: the OK and the WARN
                   name the engine they need, built with server/src-patches/0102-pvp-optin.patch (the binary is not read)
   patch_notes     data/patchnotes/LAUNCHDATE.md and .pt-br.md: WARN when missing; OK "not checked" while no launch date is set
   database        counts only: players, accounts, accounts with coins, players_online, chaos_beta_testers: WARN when
@@ -73,7 +73,7 @@ LAUNCH_FILE = 'launch_config.lua'
 BACKUP_MAX_HOURS = 24
 LIST_MAX = 5
 MC_SALT_MIN = 32   # multiclient.lua SALT_MIN: a shorter CHAOS_MC_SALT is ignored by the server
-PROTECTION_LEVEL_MIN = 50   # prod_config.py protectionLevel (O370): the Arena's entry level, no PvP below it
+PROTECTION_LEVEL = 50   # prod_config.py protectionLevel (O370): the Arena's entry level, no PvP below it
 ENGINE_PVP_PATCH = '0102-pvp-optin'   # server/src-patches/: F4 needs it in the engine as well as pvp_optin.lua
 CRON_FILE = '/etc/cron.d/chaos-beta-coins'
 DB_COUNTS = ('players', 'accounts', 'accounts_with_coins', 'players_online', 'beta_testers')
@@ -256,12 +256,14 @@ def unreadable(name, what):
     return fail(name, 'cannot read %s' % what)
 
 
-def check_beta_config(text, path='beta_config.lua'):
+def check_beta_config(text, path='beta_config.lua', beta=False):
     name = 'beta_config'
     if text is None:
         return unreadable(name, path)
     v = lua_value(strip_comments(text), 'enabled')
     if v is True:
+        if beta:
+            return ok(name, '%s enabled = true: free starter coins for beta only.' % path)
         return fail(name, '%s has enabled = true: every new account gets free starter coins. Set enabled = false.' % path)
     if v is False:
         return ok(name, '%s enabled = false: no free starter coins.' % path)
@@ -580,21 +582,21 @@ def check_world_pvp(config_text, optin_text, path='config.lua', optin_path='pvp_
     if not isinstance(wt, str):
         return unreadable(name, "'worldType' in %s" % path)
     wt = wt.lower()
+    if wt in ('pvp', 'no-pvp'):
+        prot = lua_value(strip_comments(config_text), 'protectionLevel')
+        if not isinstance(prot, int) or isinstance(prot, bool):
+            return unreadable(name, "'protectionLevel' in %s" % path)
+        if prot != PROTECTION_LEVEL:
+            return fail(name, 'protectionLevel = %d: expected exactly %d (prod_config.py).' % (prot, PROTECTION_LEVEL))
     if wt == 'no-pvp':
         return warn(name, 'worldType = "no-pvp": the contingency of F4, no PvP but the arena. The plan is "pvp" with PvP by choice. '
                     'pvp_optin.lua turns PvP by choice off in this world (no toggle, no mark, whatever %s says). '
                     'The arena needs the engine built with %s.' % (optin_path, ENGINE_PVP_PATCH))
     if wt != 'pvp':
         return fail(name, 'worldType = "%s": PvP would be open to everyone. Use "pvp" with PvP by choice, or "no-pvp".' % wt)
-    prot = lua_value(strip_comments(config_text), 'protectionLevel')
-    if not isinstance(prot, int) or isinstance(prot, bool):
-        return unreadable(name, "'protectionLevel' in %s" % path)
     if optin_text is None:
         return unreadable(name, optin_path)
     v = lua_value(strip_comments(optin_text), 'enabled')
-    if v is True and prot < PROTECTION_LEVEL_MIN:
-        return fail(name, 'protectionLevel = %d: players below level %d could turn PvP on and be attacked. '
-                    'Use %d (prod_config.py).' % (prot, PROTECTION_LEVEL_MIN, PROTECTION_LEVEL_MIN))
     if v is True:
         return ok(name, 'worldType = "pvp", %s enabled = true, protectionLevel = %d: PvP only between players who turned it on. '
                   'Config only: the rule is pvp_optin.lua (onTargetCombat) with the engine built with %s (fields, conditions, '
@@ -809,7 +811,7 @@ def run_all(opts, facts, now, zone_info=None, runner=None):
     env_text = read_text(opts.env_file) if opts.env_file else None
     config_text = read_text(os.path.join(opts.server, 'config.lua'))
     res = [
-        check_beta_config(read_text(os.path.join(cfg, 'beta_config.lua'))),
+        check_beta_config(read_text(os.path.join(cfg, 'beta_config.lua')), beta=opts.beta),
         check_beta_mode(read_text(os.path.join(cfg, 'beta_mode_config.lua'))),
         check_beta_cron(os.path.exists(opts.cron_file), opts.cron_file),
         check_payments(facts['pay']),
@@ -878,6 +880,7 @@ def parse_args(argv):
     p.add_argument('--launch', default='', help='the launch, server local time "YYYY-MM-DD HH:MM". Default: the one value of '
                    'launch_config.lua in the server folder ("open" = no date)')
     p.add_argument('--max-players', type=int, default=None, help='the maxPlayers the owner decided: FAIL when config.lua differs')
+    p.add_argument('--beta', action='store_true', help='allow free starter coins during beta only')
     p.add_argument('--json', action='store_true')
     a = p.parse_args(argv)
     if a.launch:

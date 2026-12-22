@@ -54,6 +54,9 @@ OVERRIDES = os.path.join(SRV, 'spells', 'new_spell_pack_overrides.csv')
 TABLE = os.path.join(SRV, 'spells', 'new_spell_pack_fx.csv')
 OUT_LUA = os.path.join(SRV, 'lib', 'chaos_new_spell_pack_ids.lua')
 PAIR = 121
+# projectile names that carry the send offset (dx, dy) of their art into the ids file, so the door flies them on their own line.
+# Only a name listed here is moved: the other 3 x 3 projectiles of the table still go out without theirs, one tile up and left
+SHIFTED = ('nsf_necromancer_bone_throw',)
 DIRS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']
 LINES = ['warrior', 'ranger', 'mystic', 'thief', 'necromancer', 'monk', 'templar']
 TABLE_FIELDS = ['name', 'line', 'spell', 'slot', 'field', 'role', 'art', 'id', 'alt', 'alt_id', 'element', 'reason']
@@ -447,7 +450,8 @@ def lua_text(rows, cat):
            '-- data/lib/chaos_new_spell_fx_ids.lua gets an effect (or a missile) of the O735 sets (ids 5442-8316) or of the O896 set',
            '-- (effects 8458-9267, missiles 256-363). effects: a plain effect, `src` the pack name. heads: a heading set (a cone or',
            '-- a wave), the eight entries by n ne e se s sw w nw, sent once from the caster; `alt` the plain effect of a caller without',
-           '-- a heading. missiles: fb the one-byte missile of a client without 16-bit missiles (O737). Read by',
+           '-- a heading. missiles: fb the one-byte missile of a client without 16-bit missiles (O737); dx, dy the send offset of a',
+           '-- name in SHIFTED of the tool (the art of a 3 x 3 projectile stands one tile up and left of its line). Read by',
            '-- data/lib/chaos_new_spell_fx.lua, which sends them only while config.lua chaosClientPair is %d or more.' % PAIR,
            'ChaosNewSpellPackIds = {',
            '\tpair = %d,' % PAIR,
@@ -473,7 +477,8 @@ def lua_text(rows, cat):
         if r['role'] != 'missile':
             continue
         e = cat[r['art']]
-        out.append('\t\t%s = {id = %d, fb = %d, el = "%s", src = "%s"},' % (r['name'], e['id'], e['fb'], e['el'], r['art']))
+        at = 'dx = %d, dy = %d, ' % (e['dx'], e['dy']) if r['name'] in SHIFTED else ''
+        out.append('\t\t%s = {id = %d, %sfb = %d, el = "%s", src = "%s"},' % (r['name'], e['id'], at, e['fb'], e['el'], r['art']))
     out.append('\t},')
     out.append('}')
     return '\n'.join(out) + '\n'

@@ -43,14 +43,23 @@ player dies now and then; a level 100 bot in a level 400 area would nearly die e
 all prepare-death events, which is not what players cost). --health sets the bots' health.
 Classes (server/README.md "Load test with area classes"): --classes "Elementalist:5,Berserker:4,..." (vocation names of
 the installed data/XML/vocations.xml, weights) and --levels 100,300,600,1000 give bot i the class of a weighted round
-robin and, class by class, the next level band (assign(); setup and run need the same two options, and run uses the
-first --count of the plan). setup writes the vocation, level, its experience, health and mana by the vocation's gains,
+robin, and the levels in turn: the next bot takes the next level, and each class meets every level after as many rounds as
+there are levels (assign(); setup and run need the same two options, and run uses the first --count of the plan). setup writes the vocation, level, its experience, health and mana by the vocation's gains,
 a magic level and weapon skills of a hunter of that level (--power multiplies both: gear, gems and the tree), and 30
 days of premium (the stamina bonus of a paying player; no spell needs premium since server/README.md "Free spells"). It places the bots in hunts of their level band: the map
 markers of data/chaos_poi.lua and, through the hunt teleports' data/lib/chaos_hunt_places.lua, spawn points of the
 planned hunts (up to 12 each), a band starting at half the level to the level; each position is moved to the nearest
 spawn centre (a tile a monster stands on, so no wall: a character on a wall goes to its temple); --town-share of them,
-spread evenly over the bots, at the temples. run reads the installed data/spells/spells.xml and
+spread evenly over the bots, at the temples.
+On a server that runs a generated world (the campaign map: data/world/chaos_world.json names the world of config.lua
+mapName, tester_worldwalk.load_world as for the live tests) the places come from that world instead: its city temples
+and the spawn centres of its own spawn file inside the first copy of each campaign zone (the only copy that is always
+open: a closed one spawns nothing), each bot on a centre whose monsters all have a level from half the bot's to the
+bot's (bounty_pool.lua) and with no boss or stronger monster within WORLD_CLEAR sqm. setup also marks the bots'
+campaign as finished (campaign.lua sends a character without it out of the zones after the campaign) and moves bots
+that already exist to their places. When a level of --levels has no such place, setup and run stop with the reason,
+even when --count is too small for a bot of that level. --spread knows the base map only.
+run reads the installed data/spells/spells.xml and
 server/data/spells/rotation_model.csv (--rotation-model): each bot casts, by the real say packet, the attack spells
 its class and level may use (no learned spells, no hand-cast utilities), the area spells first (most targets of 5),
 each when its own and its group's cooldown are over, plus the class's pet and rage spells (CLASS_SUPPORT). --pull
@@ -70,7 +79,9 @@ Storms and spam (the stress test of server/README.md "Stress test"):
   --party S            every S s: invite another bot in game into a party (it joins), or leave the party
   The report counts the sessions, cut logins, the opcodes, messages and party actions sent, and every kick.
 Never run setup against a live database you cannot clean: cleanup removes exactly the loadbot accounts and their
-characters.
+characters. setup stops before it writes anything when a character of another account has a bot's name,
+or when a bot of an earlier setup has another level or vocation than this plan gives it (other options, or it gained levels in a
+hunt): run cleanup first.
 
 Protocol (what the engine's protocollogin.cpp / protocolgame.cpp expect, the same as the client sends):
   every packet   u16 length, u32 adler32 of the rest, then the body; after the first packet the body is XTEA encrypted
@@ -1138,10 +1149,12 @@ def parse_weights(text):
 
 
 def assign(index, classes, levels):
-    """(class, level) of bot index: the classes round robin by weight, each class through every level band in turn
-    (setup and run compute the same, so both need the same --classes and --levels)"""
+    """(class, level) of bot index: the classes round robin by weight, the levels in turn from bot to bot, one further each
+    round. So a run smaller than a round has every level too, and each class meets every level (setup and run compute the
+    same, so both need the same --classes and --levels)"""
     wheel = [name for name, w in classes for _ in range(w)]
-    return wheel[index % len(wheel)], levels[(index // len(wheel)) % len(levels)]
+    turn, place = divmod(index, len(wheel))
+    return wheel[place], levels[(place + turn) % len(levels)]
 
 
 def exp_for_level(level):
@@ -1332,6 +1345,116 @@ def level_positions(hunts, temples, levels_of_bots, town_share, pick=None):
     return out
 
 
+WORLD_CLEAR = 8   # sqm: a hunting bot takes targets within 5 and walks a few steps after them
+
+
+def world_spots(spawn_text, levels, boxes, mult=None, clear=WORLD_CLEAR):
+    """[(low, high, x, y, z)] of the spawn centres inside `boxes` [(x1, y1, x2, y2)]: the lowest and the highest hunting
+    level of the monsters there; a centre with a monster the pool does not know (a boss) is left out, and so is one with
+    a monster above its own `high` x 2, or an unknown one, within `clear` sqm on its floor. Sorted, without repeats"""
+    mult = base_level_mult() if mult is None else mult
+    at = {}
+    for m in re.finditer(r'<spawn\s+centerx="(\d+)"\s+centery="(\d+)"\s+centerz="(\d+)"[^>]*>(.*?)</spawn>',
+                         spawn_text, re.S):
+        centre = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        found = [levels.get(n.lower()) for n in re.findall(r'<monster\s+name="([^"]+)"', m.group(4))]
+        if found:
+            at.setdefault(centre, []).extend(10 ** 9 if lv is None else mult * lv for lv in found)
+    cells = {}
+    for (x, y, z), lvs in at.items():
+        cells.setdefault((x // 16, y // 16, z), []).append((x, y, max(lvs)))
+    out = []
+    for (x, y, z), lvs in sorted(at.items()):
+        low, high = min(lvs), max(lvs)
+        if high >= 10 ** 9 or not any(b[0] <= x <= b[2] and b[1] <= y <= b[3] for b in boxes):
+            continue
+        near = (o for gx in range((x - clear) // 16, (x + clear) // 16 + 1)
+                for gy in range((y - clear) // 16, (y + clear) // 16 + 1) for o in cells.get((gx, gy, z), ()))
+        if all(o[2] <= 2 * high for o in near if max(abs(o[0] - x), abs(o[1] - y)) <= clear):
+            out.append((low, high, x, y, z))
+    return out
+
+
+def world_fit(spots, level):
+    """the spots of a bot of this level: every monster from half its level to its level (hunts_for_level's rule, held for
+    the whole band and with no fallback to another level)"""
+    return [s for s in spots if level * 0.5 <= s[0] and s[1] <= level]
+
+
+def world_places(server_dir):
+    """the campaign map's {'id', 'temples', 'spots', 'finished'} when the server runs a generated world, else None (the base
+    map); exits when the world is there but gives no hunting place"""
+    marker = os.path.join(server_dir, 'data', 'world', 'chaos_world.json')
+    if not os.path.exists(marker):
+        return None
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import tester_worldwalk as TWW   # the live tests' reader of the installed world; it imports this file, so only here
+    name = TWW.map_name(server_dir)
+    try:
+        with open(marker, encoding='utf-8') as f:
+            installed = json.load(f).get('world')
+    except (OSError, ValueError, AttributeError) as e:
+        sys.exit('generated world: %s cannot be read: %s' % (marker, e))
+    if name is None:
+        sys.exit('generated world: no mapName in %s, so the map of this server is not known' % os.path.join(server_dir, 'config.lua'))
+    if name != installed:
+        return None   # the world is on the disk, the server runs the base map
+    world = TWW.load_world(server_dir)
+    if world is None:
+        sys.exit('generated world %s: its files in data/world cannot be read (run install_world.py again)' % name)
+    boxes = []
+    for zone in (world['campaign'] or {}).get('zones') or []:
+        copies = [c for c in zone.get('copies') or [] if isinstance(c.get('box'), list) and len(c['box']) >= 4]
+        if copies:
+            boxes.append(tuple(min(copies, key=lambda c: c.get('copy', 0))['box'][:4]))
+    temples = TWW.world_marks(world)[0]
+    if not boxes or not temples:
+        sys.exit('generated world %s: no campaign zones or no temple in its files, so no place for the bots' % name)
+    scripts = os.path.join(server_dir, 'data', 'scripts', 'chaos')
+    try:
+        levels = pool_levels(read_text(os.path.join(scripts, 'bounty_pool.lua')))
+        config = read_text(os.path.join(scripts, 'campaign_config.lua'))
+        spots = world_spots(read_text(world['spawn']), levels, boxes)
+    except OSError as e:
+        sys.exit('generated world %s: %s' % (name, e))
+    m = re.search(r'^\s*storage = \{base = (\d+),[^\n]*\bfinished = (\d+)', config, re.M)
+    if not m:
+        sys.exit('generated world %s: no storage base and finished in campaign_config.lua' % name)
+    return {'id': name, 'temples': temples, 'spots': spots, 'finished': int(m.group(1)) + int(m.group(2))}
+
+
+def check_world_levels(world, levels):
+    """exits when a level has no hunting place on the campaign map; prints the places of each level"""
+    counts = [(lv, len(world_fit(world['spots'], lv))) for lv in sorted(set(levels))]
+    missing = [lv for lv, n in counts if not n]
+    if missing:
+        known = [s[0] for s in world['spots']] + [s[1] for s in world['spots']]
+        sys.exit('campaign map %s: no hunting place for level %s (monsters from half the level to the level in the open copy of '
+                 'a zone); its places have monsters of level %s. Choose other --levels'
+                 % (world['id'], ', '.join(str(lv) for lv in missing), '%d to %d' % (min(known), max(known)) if known else 'none'))
+    print('campaign map %s: hunting places by level: %s' % (world['id'], ', '.join('%d: %d' % c for c in counts)))
+
+
+def world_positions(world, levels_of_bots, town_share):
+    """one position per bot on the campaign map: the towns as in level_positions, the others on the spawn centres of their
+    level, no centre twice before all were used; deterministic"""
+    out, used, fits = [], {}, {}
+    for i, level in enumerate(levels_of_bots):
+        if int((i + 1) * town_share + 1e-9) > int(i * town_share + 1e-9):
+            rnd = random.Random(i)
+            x, y, z = world['temples'][i % len(world['temples'])]
+            out.append((x + rnd.randint(-5, 5), y + rnd.randint(-5, 5), z))
+            continue
+        fit = fits.setdefault(level, world_fit(world['spots'], level))
+        k = used.get(level, 0)
+        used[level] = k + 1
+        step = 7919 if len(fit) % 7919 else 1   # 7919 is prime: the walk meets every spot before one comes again
+        out.append(fit[(k * step + level) % len(fit)][2:])
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ server sampling
 class Sampler:
     def __init__(self, pid):
@@ -1455,6 +1578,11 @@ def tick_lines(probe, proxy):
 
 
 async def run_test(args):
+    plan = class_plan(args)
+    if plan:
+        world = world_places(args.server_data)
+        if world:
+            check_world_levels(world, args.level_list)
     n = modulus_from_pem(args.key) if args.key else OT_RSA_N
     stats = {'login_ms': [], 'charlist_ms': [], 'failed': [], 'kicked': [], 'bytes': 0, 'disconnects': 0, 'walks': 0,
              'says': 0, 'no_challenge': 0, 'in_game': 0, 'connecting': 0, 'stop': False, 'reconnect': bool(args.reconnect)}
@@ -1469,7 +1597,6 @@ async def run_test(args):
     # the hold starts when the last bot was started (the ramp takes longer than ramp x count on a busy machine)
     clock = {'until': float('inf')}
     bots = [Bot(i, args, n, stats) for i in range(args.count)]
-    plan = class_plan(args)
     if plan:
         spells = parse_spells(read_text(os.path.join(args.server_data, 'data', 'spells', 'spells.xml')))
         model_path = args.rotation_model or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data',
@@ -1662,12 +1789,8 @@ def class_plan(args):
     return [assign(i, args.class_weights, args.level_list) for i in range(args.count)]
 
 
-def setup_classes(args, plan):
-    data = os.path.join(args.server_data, 'data')
-    vocs = parse_vocations(read_text(os.path.join(data, 'XML', 'vocations.xml')))
-    missing = sorted({c for c, _ in plan} - set(vocs))
-    if missing:
-        sys.exit('--classes: no such vocation in vocations.xml: %s' % ', '.join(missing))
+def base_positions(args, plan, data):
+    """the bots' positions on the base map (data/chaos_poi.lua, data/lib/chaos_hunt_places.lua, its spawn file)"""
     poi = read_text(os.path.join(data, 'chaos_poi.lua'))
     temples = [m[1:] for m in poi_marks(poi) if m[0] == 'temple']
     hunts = hunt_marks(poi)
@@ -1682,6 +1805,21 @@ def setup_classes(args, plan):
     if spawns:
         index = spawn_index(read_text(spawns[0]))
         positions = [snap_to_spawn(p, index) for p in positions]
+    return positions
+
+
+def setup_classes(args, plan):
+    data = os.path.join(args.server_data, 'data')
+    vocs = parse_vocations(read_text(os.path.join(data, 'XML', 'vocations.xml')))
+    missing = sorted({c for c, _ in plan} - set(vocs))
+    if missing:
+        sys.exit('--classes: no such vocation in vocations.xml: %s' % ', '.join(missing))
+    world = world_places(args.server_data)
+    if world:
+        check_world_levels(world, args.level_list)
+        positions = world_positions(world, [lv for _, lv in plan], args.town_share)
+    else:
+        positions = base_positions(args, plan, data)
     pw = password_hash(PREFIX, args.hash_iterations)
     st = []
     for i, (cls, level) in enumerate(plan):
@@ -1698,13 +1836,46 @@ def setup_classes(args, plan):
                   "%d, %d, %d, UNIX_TIMESTAMP() - 86400, 128 FROM `accounts` WHERE `name` = '%s';"
                   % (bot_name(i), vocs[cls]['id'], level, hp, hp, exp_for_level(level), mana, mana, ml, skill, skill,
                      skill, skill, skill, skill, args.town, px, py, z, acc))
+        if world:
+            one = "WHERE `name` = '%s' AND `account_id` = (SELECT `id` FROM `accounts` WHERE `name` = '%s')" % (bot_name(i), acc)
+            st.append("UPDATE `players` SET `posx` = %d, `posy` = %d, `posz` = %d %s;" % (px, py, z, one))
+            st.append("INSERT INTO `player_storage` (`player_id`, `key`, `value`) SELECT `id`, %d, 1 FROM `players` %s "
+                      "ON DUPLICATE KEY UPDATE `value` = 1;" % (world['finished'], one))
     return st
+
+
+def check_existing(args, wanted):
+    """exits when a character that exists has a bot's name and is not the bot of this setup: INSERT IGNORE would keep it as it
+    is without a word. wanted: [(vocation id, level)] per bot"""
+    own = {bot_name(i).lower(): ('%s%04d' % (PREFIX, i),) + tuple(wanted[i]) for i in range(args.count)}
+    rows = sql(args, ["SELECT p.`name`, COALESCE(a.`name`, ''), p.`vocation`, p.`level` FROM `players` p LEFT JOIN `accounts` a ON a.`id` = p.`account_id` "
+                      "WHERE p.`name` IN (%s);" % ', '.join("'%s'" % bot_name(i) for i in range(args.count))])
+    taken, other = [], []
+    for line in rows.splitlines():
+        cells = line.split('\t')
+        if len(cells) != 4 or cells[0].lower() not in own:
+            continue   # the header line
+        account, vocation, level = own[cells[0].lower()]
+        if cells[1].lower() != account:
+            taken.append(cells[0])
+        elif (int(cells[2]), int(cells[3])) != (vocation, level):
+            other.append('%s (vocation %s level %s, the plan: vocation %d level %d)' % (cells[0], cells[2], cells[3], vocation, level))
+    if taken:
+        sys.exit('setup: %d bot name(s) already belong to a character of another account: %s%s. Nothing was written; rename or '
+                 'delete those characters first' % (len(taken), ', '.join(sorted(taken)[:5]), ', ...' if len(taken) > 5 else ''))
+    if other:
+        sys.exit('setup: %d bot(s) of an earlier setup do not fit this plan: %s%s. Nothing was written. Delete the old bots, then '
+                 'run setup again: python3 -I server/tools/loadtest.py cleanup%s'
+                 % (len(other), '; '.join(sorted(other)[:5]), '; ...' if len(other) > 5 else '', ' --db ' + args.db if args.db else ''))
 
 
 def setup(args):
     plan = class_plan(args)
     if plan:
-        sql(args, setup_classes(args, plan))
+        st = setup_classes(args, plan)
+        vocs = parse_vocations(read_text(os.path.join(args.server_data, 'data', 'XML', 'vocations.xml')))
+        check_existing(args, [(vocs[cls]['id'], level) for cls, level in plan])
+        sql(args, st)
         out = sql(args, ["SELECT p.`vocation`, p.`level`, COUNT(*) FROM `players` p JOIN `accounts` a ON a.`id` = "
                          "p.`account_id` WHERE a.`name` LIKE '%s%%' GROUP BY 1, 2;" % PREFIX])
         print('bot characters in the database (vocation, level, count):\n' + out.strip())
@@ -1727,6 +1898,7 @@ def setup(args):
                   "`looktype`) SELECT '%s', `id`, 1, %d, 100, %d, %d, 15694800, 500, 500, 1500, %d, %d, %d, %d, "
                   "UNIX_TIMESTAMP() - 86400, 128 FROM `accounts` WHERE `name` = '%s';"
                   % (bot_name(i), args.vocation, args.health, args.health, args.town, px, py, z, acc))
+    check_existing(args, [(args.vocation, 100)] * args.count)
     sql(args, st)
     out = sql(args, ["SELECT COUNT(*) FROM `players` p JOIN `accounts` a ON a.`id` = p.`account_id` "
                      "WHERE a.`name` LIKE '%s%%';" % PREFIX])
@@ -1736,7 +1908,10 @@ def setup(args):
 def cleanup(args):
     sql(args, ["DELETE p FROM `players` p JOIN `accounts` a ON a.`id` = p.`account_id` WHERE a.`name` LIKE '%s____';"
                % PREFIX, "DELETE FROM `accounts` WHERE `name` LIKE '%s____';" % PREFIX])
-    print('loadbot accounts and characters deleted')
+    left = sql(args, ["SELECT COUNT(*) FROM `accounts` WHERE `name` LIKE '%s%%';" % PREFIX]).split()
+    print('loadbot accounts and characters deleted; loadbot accounts left: %s' % (left[-1] if left else 'unknown'))
+    if not left or left[-1] != '0':
+        sys.exit('cleanup: the loadbot accounts are not all gone')
 
 
 def load_opcodes(path):
@@ -1818,7 +1993,7 @@ def parse(argv):
     if not a.level_list or any(not 1 <= lv <= 5000 for lv in a.level_list):
         sys.exit('--levels: levels 1..5000')
     if a.classes and a.cmd != 'cleanup' and not a.server_data:
-        sys.exit('--classes needs --server-data SERVER_DIR (its vocations.xml, spells.xml and chaos_poi.lua)')
+        sys.exit('--classes needs --server-data SERVER_DIR (its vocations.xml, spells.xml and map places)')
     if not 0.1 <= a.power <= 10:
         sys.exit('--power 0.1..10')
     if a.pull:

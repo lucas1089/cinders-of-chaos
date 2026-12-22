@@ -22,6 +22,7 @@ local handlers = {}
 local reported = {}
 local box
 local menuAdded = false
+local emberOn = false -- reset on logout, since hello can precede onGameStart
 
 local function safe(name, fn)
   return function(...)
@@ -38,6 +39,7 @@ local function safe(name, fn)
 end
 
 local function send(action, data)
+  if not emberOn then return end
   local protocol = g_game.getProtocolGame()
   if protocol then
     protocol:sendExtendedOpcode(OPCODE, json.encode({ action = action, data = data or {} }))
@@ -340,7 +342,7 @@ function center()
 end
 
 function show()
-  if not window then return end
+  if not emberOn or not window then return end
   window:show()
   window:raise()
   window:focus()
@@ -364,7 +366,7 @@ local function addMenu()
   local api = top and top.ChaosTopBar
   if api and api.addEntry then
     menuAdded = pcall(api.addEntry, 'adventure',
-      { text = 'Ember Atlas', icon = 'dungeons', modules = { 'game_emberatlas' }, fns = { 'toggle' } })
+      { text = 'Ember Atlas', icon = 'dungeons', modules = { 'game_emberatlas' }, fns = { 'toggle' }, unless = function() return not emberOn end })
   end
 end
 
@@ -372,7 +374,10 @@ local function onMessage(_, opcode, msg)
   if opcode ~= OPCODE or type(msg) ~= 'table' then return end
   local d = type(msg.data) == 'table' and msg.data or {}
   if msg.action == 'hello' then
+    emberOn = true
     addMenu()
+    local top = modules.client_chaos_topbar
+    if top and top.ChaosTopBar then pcall(top.ChaosTopBar.refresh) end
   elseif msg.action == 'tree' then
     tree = d
     ix = V.index(tree)
@@ -412,6 +417,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
+  emberOn = false
   hide()
 end
 
@@ -455,6 +461,7 @@ function init()
 end
 
 function terminate()
+  emberOn = false
   disconnect(g_game, handlers.game)
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   closeBox()

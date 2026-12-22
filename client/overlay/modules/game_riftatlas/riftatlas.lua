@@ -9,7 +9,7 @@
 -- tiers (server waystone_endgame.lua): eg_open | eg_spend {key} | eg_reset, answer eg_state.
 -- O984 (the January beta has one atlas, the Rift Atlas): the Waystone tab, the Endgame tab and the Adventure > Waystone
 -- Atlas card show only after the server's `hello` on opcode 159 (waystone_atlas_config.lua enabled). Off, a call for the
--- Waystone or Endgame page opens the Rift Atlas.
+-- Waystone or Endgame page leaves the current window alone.
 
 local OPCODES = { rift = 210, waystone = 159 }
 local TITLES = { rift = 'Rift Atlas', waystone = 'Waystone Atlas', endgame = 'Waystone Atlas', device = 'Waystone Device' }
@@ -65,6 +65,7 @@ local function safe(name, fn)
 end
 
 local function send(action, data)
+  if mode == 'waystone' and not waystoneOn then return end
   local protocol = g_game.getProtocolGame()
   if protocol then
     protocol:sendExtendedOpcode(OPCODES[mode], json.encode({ action = action, data = data or {} }))
@@ -569,12 +570,20 @@ end
 
 local addWaystoneMenu
 
+local function refreshAvailability()
+  local top = modules.client_chaos_topbar
+  if top and top.ChaosTopBar then pcall(top.ChaosTopBar.refresh) end
+  local help = modules.game_helpsearch
+  if help and help.refreshUnlocks then pcall(help.refreshUnlocks) end
+end
+
 local function onMessage(protocol, opcode, msg)
   if type(msg) ~= 'table' or type(msg.data) ~= 'table' then return end
   local m = opcode == OPCODES.waystone and 'waystone' or 'rift'
   if m == 'waystone' and msg.action == 'hello' then -- O984: the Waystone Atlas is on
     waystoneOn = true
     addWaystoneMenu()
+    refreshAvailability()
     applyPage()
     return
   end
@@ -619,7 +628,7 @@ end
 -- show the other atlas in the window: the current one goes to its stash, the other comes back with its map position
 local function switchMode(m)
   if not OPCODES[m] then return end
-  if m == 'waystone' and not waystoneOn then m = 'rift' end -- O984: off, the Rift Atlas
+  if m == 'waystone' and not waystoneOn then return end
   if window then
     window.rewardNote:setText(rewardText(m))
   end
@@ -645,6 +654,7 @@ local function switchMode(m)
 end
 
 function show()
+  if page ~= 'device' and mode == 'waystone' and not waystoneOn then return end
   if not window then return end
   window:show()
   window:raise()
@@ -656,6 +666,7 @@ function show()
 end
 
 local function showMap(m)
+  if m == 'waystone' and not waystoneOn then return end
   switchMode(m)
   setEndgame(false)
   setPage('map')
@@ -702,12 +713,12 @@ function unregisterPage(key, hooks)
 end
 
 function openAtlas(key, quiet)
+  if (key == 'waystone' or key == 'endgame') and not waystoneOn then return end
   if key == 'rift' or key == 'waystone' then
     showMap(key)
   elseif key == 'endgame' then
     switchMode('waystone')
     setEndgame(true)
-    if not egView then setPage('map') end -- O984: off, the Rift Atlas
     show()
   elseif key == 'device' then
     deviceOn = true
@@ -775,7 +786,7 @@ addWaystoneMenu = function()
   local api = top and top.ChaosTopBar
   if api and api.addEntry and not handlers.waystoneMenu then
     handlers.waystoneMenu = pcall(api.addEntry, 'adventure',
-      { text = 'Waystone Atlas', icon = 'dungeons', modules = { 'game_riftatlas' }, fns = { 'toggleWaystone' } })
+      { text = 'Waystone Atlas', icon = 'dungeons', modules = { 'game_riftatlas' }, fns = { 'toggleWaystone' }, unless = function() return not waystoneOn end })
   end
 end
 
@@ -784,7 +795,9 @@ local function onGameStart()
   stash = { rift = {}, waystone = {} }
   egModel = nil
   deviceOn = false
-  waystoneOn = false
+  -- A login hello can precede onGameStart. Only logout revokes it.
+  mode = 'rift'
+  if window then window.rewardNote:setText(rewardText(mode)) end
   setEndgame(false)
   page = 'map'
   clearMap()
@@ -794,6 +807,7 @@ end
 
 local function onGameEnd()
   waystoneOn = false
+  refreshAvailability()
   hide()
 end
 
@@ -843,6 +857,7 @@ function init()
 end
 
 function terminate()
+  waystoneOn = false
   disconnect(g_game, handlers.game)
   for _, op in pairs(OPCODES) do
     pcall(ProtocolGame.unregisterExtendedJSONOpcode, op)
