@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Test of the dry run of tools/install_all.py over the monster look steps (O1055): on an installed server the dry run stopped at
-monsterdonorlooks (Banshee on 3744, Infernal Phantom on 3588) while the real run passed, since every look step got --dry-run and a
-later step met the look an earlier one only reported (baselooks puts the committed look back). The look steps (LOOK_STEPS) now
-write on the throwaway copy of a dry run, and the real folder stays as it was.
+"""Test of the dry run of tools/install_all.py: every step writes for real, on a throwaway copy of the server with its map, so a step
+reads what the one before it wrote and the dry run ends as the real run does. The real folder and the database stay as they were.
+Before, a step only reported, or read the untouched server: the dry run of an installed server stopped at monsterdonorlooks (O1055),
+and the dry run of a clean one at apexhunts and world (B6), while the real run passed.
 
-Two stand-in tools take the places of patch_base_looks.py and install_monster_donor_looks.py (their order and their rule: the
-second one knows only the look the first one writes), so no base server is needed.
+Stand-in tools take the places of three steps, so no base server is needed.
 
 Run: python3 -I server/tools/install_all_lookchain_test.py (standard library only)."""
+import contextlib
 import inspect
+import io
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -57,82 +59,120 @@ for name, (old, new) in MAP.items():
 sys.exit(1 if bad else 0)
 '''
 
+# a map step: needs the look the donor step wrote and the map, and writes both the map and its spawn file
+MAPSTEP = '''import os, sys
+data = sys.argv[1]
+if 'type="3408"' not in open(os.path.join(data, 'monster', 'banshee.xml')).read():
+    print('ERROR the donor step has not run'); sys.exit(1)
+for name, text in (('w.otbm', 'new map'), ('w-spawn.xml', 'new spawns')):
+    p = os.path.join(data, 'world', name)
+    if open(p).read() != text:
+        open(p, 'w').write(text)
+'''
+
 root = tempfile.mkdtemp(prefix='install_lookchain_test_')
 try:
     tools = os.path.join(root, 'tools')
     os.makedirs(tools)
     open(os.path.join(tools, 'base.py'), 'w').write(BASE)
     open(os.path.join(tools, 'donor.py'), 'w').write(DONOR)
-    fake = {'patch_base_looks.py': os.path.join(tools, 'base.py'), 'install_monster_donor_looks.py': os.path.join(tools, 'donor.py')}
+    open(os.path.join(tools, 'mapstep.py'), 'w').write(MAPSTEP)
+    fake = {'patch_map_fixes.py': os.path.join(tools, 'mapstep.py'),
+            'patch_base_looks.py': os.path.join(tools, 'base.py'), 'install_monster_donor_looks.py': os.path.join(tools, 'donor.py')}
     real_tool = I.tool
     I.tool = lambda name: fake.get(name, real_tool(name))
 
     # an installed server: the later pairs' looks are on the files (Banshee 3744 of pair 86, Infernal Phantom 3588 of pair 81)
     server = os.path.join(root, 'server')
     os.makedirs(os.path.join(server, 'data', 'monster'))
-    open(os.path.join(server, 'config.lua'), 'w').write('chaosClientPair = 121\n')
+    open(os.path.join(server, 'config.lua'), 'w').write('mapName = "w"\nchaosClientPair = 121\n')
     for name, look in (('banshee', 3744), ('infernal_phantom', 3588)):
         open(os.path.join(server, 'data', 'monster', name + '.xml'), 'w').write('<monster><look type="%d"/></monster>\n' % look)
 
-    def files():
-        mon = os.path.join(server, 'data', 'monster')
-        return {n: open(os.path.join(mon, n)).read() for n in sorted(os.listdir(mon))}
+    os.makedirs(os.path.join(server, 'data', 'world'))
+    open(os.path.join(server, 'data', 'world', 'w.otbm'), 'w').write('old map')
+    open(os.path.join(server, 'data', 'world', 'w-spawn.xml'), 'w').write('old spawns')
 
-    only = ['--only', 'baselooks,monsterdonorlooks', '--no-sql', '--quiet']
+    def files():
+        out = {}
+        for dp, _dn, fs in os.walk(server):
+            for n in fs:
+                p = os.path.join(dp, n)
+                out[os.path.relpath(p, server).replace(os.sep, '/')] = open(p).read()
+        return out
+
+    def run(*args):
+        """(exit code, output)"""
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text):
+            rc = I.main([server] + list(args))
+        return rc, text.getvalue()
+
+    def summary(text):
+        return int(re.search(r'^Summary: (\d+) file', text, re.M).group(1))
+
+    # the sql step: a client that must not run in a dry run
+    I.sql_files = lambda ctx: [os.path.join(root, 'chaos.sql')]
+    only = ['--only', 'baselooks,monsterdonorlooks,mapfixes']
     before = files()
-    check(I.main([server, '--dry-run'] + only) == 0, 'the dry run of an installed server passes the donor step')
+    rc, text = run('--dry-run', '--only', 'baselooks,monsterdonorlooks,mapfixes,sql', '--mysql', os.path.join(root, 'no-such-client'))
+    check(rc == 0, 'the dry run passes, each step on what the one before it wrote: %s' % text)
+    check('(dry run) would run against' in text, 'the SQL is only listed: %s' % text)
     check(files() == before, 'the dry run leaves the real folder as it was')
-    check(I.main([server] + only) == 0, 'the real run passes')
+    planned = summary(text)
+    rc, text = run('--no-sql', *only)
+    check(rc == 0, 'the real run passes: %s' % text)
     after = files()
-    check('type="3408"' in after['banshee.xml'] and 'type="3418"' in after['infernal_phantom.xml'], 'the real run moves both: %s' % after)
-    check(I.main([server, '--dry-run'] + only) == 0 and files() == after, 'a second dry run passes and writes nothing')
+    check('type="3408"' in after['data/monster/banshee.xml'] and 'type="3418"' in after['data/monster/infernal_phantom.xml'],
+          'the real run moves both: %s' % after)
+    check(after['data/world/w.otbm'] == 'new map', 'the real run writes the map')
+    check(summary(text) == planned > 0, 'the dry run counted what the real run changed: %d, %d' % (planned, summary(text)))
+    rc, text = run('--dry-run', '--no-sql', *only)
+    check(rc == 0 and files() == after, 'a second dry run passes and writes nothing')
+
+    # the restore marker: a dry run restores the map on its copy only
+    mp = os.path.join(server, 'data', 'world', 'w.otbm')
+    open(mp + '.bak', 'w').write('base map')
+    open(mp + I.RESTORE_SUFFIX, 'w').close()
+    before = files()
+    rc, text = run('--dry-run', '--no-sql', *only)
+    check(rc == 0 and 'restored from w.otbm.bak' in text and files() == before, 'the marker: restored on the copy only: %s' % text)
     I.tool = real_tool
 finally:
     shutil.rmtree(root, ignore_errors=True)
 
-# the flag: none on the dry copy, kept on the real folder and in a real run
-srv = os.path.join(os.sep, 'srv', 'chaos')
-check(I.look_dry_flag(os.path.join(os.sep, 'tmp', 'copy', 'data'), {'dry': True, 'server': srv}) == [], 'no --dry-run on the copy')
-check(I.look_dry_flag(os.path.join(srv, 'data'), {'dry': True, 'server': srv}) == ['--dry-run'], '--dry-run on the real folder')
-check(I.look_dry_flag(os.path.join(srv, 'data'), {'dry': False, 'server': srv}) == [], 'no flag in a real run')
-
-# a copy whose look folder is a symbolic link out of it keeps --dry-run (make_dry_copy copies links as links): its writes would land
-# in the real server's files. Skipped where the system lets no link be made
+# a symbolic link in the server folder is copied as what it names: a write on the copy never lands in the real file. Skipped where the
+# system lets no link be made
 root = tempfile.mkdtemp(prefix='install_lookchain_link_')
 try:
     outside = os.path.join(root, 'elsewhere', 'monster')
     os.makedirs(outside)
-    open(os.path.join(outside, 'banshee.xml'), 'w').write('<monster><look type="3744"/></monster>\n')
-    copy = os.path.join(root, 'copy', 'data')
-    os.makedirs(os.path.join(copy, 'scripts', 'chaos'))
+    open(os.path.join(outside, 'banshee.xml'), 'w').write('real')
+    server = os.path.join(root, 'server')
+    os.makedirs(os.path.join(server, 'data', 'scripts'))
+    open(os.path.join(server, 'config.lua'), 'w').write('mapName = "w"\n')
     try:
-        os.symlink(outside, os.path.join(copy, 'monster'), target_is_directory=True)
-        os.symlink(os.path.join(outside, 'banshee.xml'), os.path.join(copy, 'scripts', 'chaos', 'bounty_pool.lua'))
+        os.symlink(outside, os.path.join(server, 'data', 'monster'), target_is_directory=True)
+        os.symlink(os.path.join(outside, 'banshee.xml'), os.path.join(server, 'data', 'scripts', 'one.lua'))
+        os.symlink(os.path.join(root, 'gone'), os.path.join(server, 'data', 'scripts', 'dangling.lua'))
         linked = True
     except (OSError, NotImplementedError, AttributeError):
         linked = False
         print('SKIP: no symbolic link on this system')
     if linked:
-        ctx = {'dry': True, 'server': srv}
-        check(I.look_links_out(copy) == ['monster', 'scripts/chaos/bounty_pool.lua'], 'both links out are found: %s' % I.look_links_out(copy))
-        check(I.look_dry_flag(copy, ctx) == ['--dry-run'] and ctx['look_links_out'], 'a copy that links out keeps --dry-run')
-        os.makedirs(os.path.join(root, 'copy2', 'data', 'monster'))
-        inside = os.path.join(root, 'copy2', 'data', 'monster', 'real.xml')
-        open(inside, 'w').write('x')
-        os.symlink(inside, os.path.join(root, 'copy2', 'data', 'monster', 'alias.xml'))
-        check(I.look_links_out(os.path.join(root, 'copy2', 'data')) == [], 'a link inside the copy is fine')
-        check(I.look_dry_flag(os.path.join(root, 'copy2', 'data'), {'dry': True, 'server': srv}) == [], 'no flag on that copy')
+        copy = I.make_dry_copy(server, os.path.join(root, 'tmp'))
+        for rel in ('monster/banshee.xml', 'scripts/one.lua'):
+            p = os.path.join(copy, 'data', *rel.split('/'))
+            check(open(p).read() == 'real', 'the copy holds the linked file: ' + rel)
+            open(p, 'w').write('changed on the copy')
+        check(open(os.path.join(outside, 'banshee.xml')).read() == 'real', 'the real file behind the link stays')
 finally:
     shutil.rmtree(root, ignore_errors=True)
 
-# every look step is on the list and asks look_dry_flag, and the list is in install order
-uses = {n for n in I.STEPS if 'look_dry_flag' in inspect.getsource(getattr(I, 'step_' + n))}
-check(uses == set(I.LOOK_STEPS), 'the steps that ask look_dry_flag are LOOK_STEPS: %s' % sorted(uses ^ set(I.LOOK_STEPS)))
-check([s for s in I.STEPS if s in I.LOOK_STEPS] == list(I.LOOK_STEPS), 'LOOK_STEPS is in the order of STEPS')
-src = {n: inspect.getsource(getattr(I, 'step_' + n)) for n in I.STEPS}
-looky = {n for n, s in src.items() if "['--dry-run'] if ctx['dry']" in s and "real = os.path.join(ctx['server'], 'data')" not in s
-         and "tool('install_monster_" in s}
-check(not looky, 'no other monster look step on the copy keeps the plain --dry-run: %s' % sorted(looky))
+# no step may only report again: the next one would read files of before it
+for n in I.STEPS:
+    src = inspect.getsource(getattr(I, 'step_' + n))
+    check("ctx['dry']" not in src and "ctx.get('dry" not in src and "'--dry-run'" not in src, 'step %s has a dry form of its own' % n)
 
 if failed:
     sys.exit(1)

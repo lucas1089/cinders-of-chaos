@@ -302,7 +302,7 @@ class Workflow(unittest.TestCase):
 
     def test_it_can_run_again_on_any_commit(self):
         self.assertIn('workflow_dispatch:', self.text)
-        self.assertIn('ref: ${{ inputs.ref }}', self.text)
+        self.assertNotIn('inputs.', self.text)   # no other commit in the default branch's cache scope
 
     def test_the_paths_exist(self):
         paths = re.findall(r'^      - "([^"]+)"$', self.text, re.M)

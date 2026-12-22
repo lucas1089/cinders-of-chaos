@@ -292,7 +292,7 @@ try:
     rc, text = install_all(srv4, '--only', 'world', '--no-sql')
     ok(rc == 1 and '--only world needs the world folder' in text, '--only world without a folder fails: %s' % text[-400:])
     rc, text = install_all(srv4, '--only', 'world', '--no-sql', '--dry-run', '--world', world)
-    ok(rc == 0 and mapname(srv4) == 'forgotten' and 'dry run: nothing written' in text, 'install_all --dry-run --world: %s' % text[-600:])
+    ok(rc == 0 and mapname(srv4) == 'forgotten' and 'DRY RUN on a temporary copy' in text and 'would change' in text, 'install_all --dry-run --world: %s' % text[-600:])
     rc, text = install_all(srv4, '--only', 'world,towns', '--no-sql', env={'CHAOS_WORLD_DIR': world})
     ok(rc == 0 and mapname(srv4) == 'new_world', 'install_all --only world,towns with CHAOS_WORLD_DIR installs: %s' % text[-800:])
     ok('WARNING: towns skipped on the generated world new_world' in text and '1 base map step(s) skipped (towns)' in text,

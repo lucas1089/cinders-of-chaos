@@ -507,7 +507,7 @@ Every `.lua` must parse in Lua 5.3 and LuaJIT. Run Python tools with `-I`.
 
 Install into a base server folder: `python3 -I server/tools/install_all.py SERVER_DIR [--dry-run] [--only STEP,...]`.
 Every step is idempotent. Its docstring lists the steps in order.
-The monster look steps (`LOOK_STEPS`) write on the throwaway copy of a dry run, so each one reads the look the one before it wrote (O1055, `server/tools/install_all_lookchain_test.py`).
+A dry run is the real run on a throwaway copy with the map, without the SQL: a step has no dry form of its own, so each one reads what the one before it wrote (`server/tools/install_all_lookchain_test.py`).
 Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-patches/` and copies `overlay/`.
 `windows-package.yml` is manual only. Its large inputs live on the private branch `windows-assets`.
 

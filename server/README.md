@@ -30821,7 +30821,8 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
 - **Red** when a pass fails, when the dry run or the second install changed a file or a table (the log lists them, the pass output names the step),
   when the real install changed nothing, or when the second summary is not `0 file(s) changed, 0 new table(s)`.
 - **When.** Pull requests that touch the installer or `server/sql`. A change of `server/data` alone does not start it.
-- **On a chosen commit**, the final one of the beta too: Actions > Clean install > Run workflow, `ref` = the commit. The report names the commit.
+- **By hand**, on the final commit of the beta too: Actions > Clean install > Run workflow, on the branch or tag that points at it. The report names
+  the commit.
 - Tests: `tools/ci/clean_install_test.py`.
 
 ## Monster level: no skull, no spread (O326, engine patch 0082)
@@ -38835,18 +38836,19 @@ damage"). Same percentages.
   With a Mythic Emberbrand (20%) socketed and shown in the supports window: ice 1231 + fire 245 (19.9%), health lost 1476.
   The fire is added; the ice hit is not converted. Nothing to fix.
 
-## Dry run of the monster look steps (O1055, `install_all.py` `LOOK_STEPS`)
+## Dry run of the installer (`install_all.py --dry-run`, O1055, B6)
 
-The look steps rewrite one another's work. `baselooks` puts the committed look back on a base monster, then every later map moves
-it on: `monsterdonorlooks`, `monsterwstlooks` and the rest up to `campaignbossart`. With `--dry-run` on each of them, a later step
-met the look an earlier one had only reported. The dry run of an installed server then stopped at `monsterdonorlooks` (Banshee on
-3744 of pair 86, Infernal Phantom on 3588 of pair 81), although the real run passed. Now these steps write on the throwaway copy
-of a dry run (`look_dry_flag`), as in a real run. The real folder is never their data folder in a dry run, and it is left as it
-was. Their file counts in the report include the files `baselooks` puts back and a later step moves on again, as a real run's
-do: the dry run's total is a sum over the steps, not the number of distinct files. `make_dry_copy` keeps symbolic links, so a
-copy whose `data/monster`, `data/scripts` or `data/lib` holds a link out of the copy (`look_links_out`) keeps `--dry-run` on the
-look steps and prints one WARNING: they cannot write the real server's files through it. `tools/install_all_lookchain_test.py` holds the chain, the flag and the list. Checked on a copy of an installed pair 121
-server: the whole `install_all.py --dry-run --no-sql` passes, and the copied folder hashes the same before and after.
+A dry run is the real run on a throwaway copy: `make_dry_copy` copies `config.lua` and `data/` with the map, and every step writes
+there. The real folder and the database are not touched; the SQL step lists its files. No step has a dry form of its own.
+
+- **Why.** A step that only reported left the next one to read files of before it. The dry run of an installed server stopped at
+  `monsterdonorlooks` (O1055). The dry run of a clean server stopped at `fusionlist` or `apexhunts`, and at `world` with `--world`,
+  while the real run passed (B6).
+- **The report.** It counts the files the real run changes. A file two steps write counts twice, as in a real run.
+- **Links.** A symbolic link of the server folder is copied as the file or folder it names, so no write goes through it.
+- **Cost.** About the time of a real run, and room for the map twice in the temporary folder (`TMPDIR` moves it).
+  `chaos_update.sh` runs it on the server before every update, while the game is up.
+- Tests: `tools/install_all_lookchain_test.py`; `tools/ci/clean_install.py` runs it on a clean server.
 
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)
 
@@ -47015,8 +47017,7 @@ Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an ea
 - **Map.** `data/monster/monster_donor2_looks.csv` (monster, old look of the committed pool, new look), written by
   `gen_donor2_monsters.py looks` and held by `tools/ci/check_content.py`: no player look, no look another monster wears, an idle row
   in `look_idle.csv` (4 phases), the ids in map order.
-- **Step.** `tools/install_monster_donor2_looks.py` (install_all step `monsterdonor2looks`, right after `campaignbossart`, a look step
-  of LOOK_STEPS): only at config.lua `chaosClientPair >= 122` (`client_pair.PAIR_DONOR2`); the monster files under data/monster
+- **Step.** `tools/install_monster_donor2_looks.py` (install_all step `monsterdonor2looks`, right after `campaignbossart`): only at config.lua `chaosClientPair >= 122` (`client_pair.PAIR_DONOR2`); the monster files under data/monster
   and their rows of the installed bounty pool move from the old look to the new one, colours stay; below the pair a WARNING line and
   nothing written; a look none of the known ones stops the step.
 - **Audits.** `audit_shared_looks.py`, `audit_idle_looks.py` and `gen_bounty_pool.py` read the map at pair 122 (no shared look, every

@@ -5,18 +5,14 @@
 # Two maps, side by side: `base` runs every step; `campaign` is the map windows-package.yml ships, where the steps of the base map are skipped.
 #
 # Pull requests that touch the installer or its SQL run it. Not a job of ci.yml: it is longer than the longest job there, and a data-only change goes
-# through upgrade-install.yml. By hand on any commit, the final commit of the beta too: Actions > Clean install > Run workflow, `ref` = the commit.
+# through upgrade-install.yml. By hand, on the final commit of the beta too: Actions > Clean install > Run workflow, on the branch or tag that
+# points at it. No `ref` input: a run by hand has the cache scope of the default branch, so it must not run any other code (code scanning).
 #
 # No secret is used: the database password is made in the run. Artifact clean-install-MAP: report.md, report.json and the output of each pass.
 name: Clean install
 
 on:
   workflow_dispatch:
-    inputs:
-      ref:
-        description: "Commit, tag or branch to prove (empty: the head of the branch chosen above)"
-        required: false
-        default: ""
   pull_request:
     paths:
       - "server/tools/install_*.py"
@@ -32,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: clean-install-${{ github.ref }}-${{ inputs.ref }}
+  group: clean-install-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -48,7 +44,6 @@ jobs:
       - name: Check out Cinders of Chaos
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
           path: chaos
 
       - name: Check out the assets
