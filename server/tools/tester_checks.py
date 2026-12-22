@@ -3563,7 +3563,11 @@ async def check_rift_combat(io, name, cls, level):
             spells = [sp['name'] for sp in bot.rotation if sp.get('group') == 'attack']
             kit = 'weapon %s armor %s potions HP/MP %s/%s rotation %s' % (
                 (weapon or {}).get('id'), armor, stock.get('health'), stock.get('mana'), ', '.join(spells))
-            if (why or not weapon or not equip_fitter(io, cls, level)(weapon) or not armor or not spells
+            power = weapon_power_fn(io, cls)
+            value = power(weapon) if weapon and power else None
+            if not value or value <= 0:
+                return fail('need positive weapon power for %s before using the key (power %s): %s' % (cls, value, kit))
+            if (why or not equip_fitter(io, cls, level)(weapon) or not armor or not spells
                     or not all(0 < stock.get(k, 0) <= POTION_WANT for k in ('health', 'mana'))):
                 return fail('incomplete loadout: ' + kit)
             trace = dict(faults=[], steps=0, kills=0, boss_seen=False, hp=None, fought=0, stuck=None, floor=False,
@@ -14302,13 +14306,13 @@ async def heal_rule_ready(io, g):
         g['notes'].append('the heal rule knows no potion id')
 
 
-async def gear_up(io, name, cls, level, tree=None):
+async def gear_up(io, name, cls, level, tree=None, *, rift_combat=False):
     """the gear-up before a hard check: -> the Result 'gear_up' (PASS: what was done, or nothing was needed; SKIP: a step that could not be done,
     with its reason) with the fallbacks (walks by the helper, gold grants) named. `tree` (O685, a pinnacle bot): the id of the class's Recommended build, applied
     with "Reset and apply" in place of the Defense and damage focus builds (those stay the fallback when it is refused); tree=False takes no tree step at all"""
     key = 'gear_up'
     g = {'worn': 0, 'pieces': [], 'bought': [], 'potions': None, 'granted': 0, 'notes': [], 'fallbacks': [], 'heal': None,
-         'cls': cls, 'gap_why': {}, 'after': None}
+         'cls': cls, 'gap_why': {}, 'after': None, 'rift_combat': rift_combat}
     refused = set()
     free = await make_room(io, 'gear_up')   # O660: a purchase that finds the backpack full goes to the inbox (gamble.lua deliver), and a piece there is never worn
     if free is not None and free < ROOM_NEED:
@@ -14496,7 +14500,10 @@ class CheckRun:
     async def gear_once(self, io, level):
         """O658: the gear-up of this login, its result in the list (a gear-up cut off by the bot's death is done again after the next login)"""
         try:
-            r = await gear_up(io, self.name, self.cls, level)
+            if self.only == {RIFT_COMBAT}:
+                r = await gear_up(io, self.name, self.cls, level, rift_combat=True)
+            else:
+                r = await gear_up(io, self.name, self.cls, level)
         except Exception as e:  # noqa: BLE001 - a gear-up that breaks is a result, not a crash of the run
             r = Result('gear_up', self.name, self.cls, SKIP, 'the gear-up broke: %s' % e)
         if io.alive():
@@ -15305,6 +15312,15 @@ async def gear_weapon(io, name, g, found, level):
     fit = equip_fitter(io, g.get('cls'), level)   # O663: only a weapon the class and the level may wear is worn or bought
     power = weapon_power_fn(io, g.get('cls'))     # O665: what the class's spells read (the attack plus the element damage, the wand's damage), None: item level
     worn_power = power(worn) if power is not None and worn else None
+    if g.get('rift_combat'):
+        if power is None:
+            g['notes'].append('cannot verify weapon power for the class')
+            return
+        # The empty hand has no power. Keep the normal paid rerolls and caps, but never
+        # buy a wrong-class or unknown weapon on the item-level fallback.
+        allowed = fit
+        fit = lambda row: allowed(row) and (power(row) or 0) > 0
+        worn_power = worn_power or 0
     held = weapon_held(hands, have, fits=fit, power=power, worn_power=worn_power)
     if held is not None and await wear_weapon(io, g, held, worn):
         return

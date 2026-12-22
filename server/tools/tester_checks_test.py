@@ -703,6 +703,7 @@ class RiftCombat(unittest.TestCase):
             super().__init__()
             self.bot = self
             self.rotation = [dict(group='attack', name='Fire')]
+            self.weapon_stats = lambda: {42: dict(type='wand', wand=62)}
             self.commands, self.walked, self.died = [], False, False
             self.damage = dict(packWeapon=5, packSpell=40, bossWeapon=12, bossSpell=50)
             self.finish, self.lost, self.die, self.stationary = {}, 0, False, False
@@ -761,6 +762,15 @@ class RiftCombat(unittest.TestCase):
             io = self.Game()
             del io.damage[key]
             self.assertEqual(run(TX.check_rift_combat(io, 'A', 'Mystic', 100)).status, TX.FAIL, key)
+
+    def test_wrong_or_unknown_weapon_stops_before_the_key(self):
+        for stats in ({42: dict(type='club', attack=60)}, {42: dict(type='wand', wand=0)}, {99: {}}, {}):
+            io = self.Game()
+            io.weapon_stats = lambda: stats
+            result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.FAIL, result.detail)
+            self.assertIn('positive weapon power', result.detail)
+            self.assertNotIn('rift key 1', io.commands)
 
     def test_overlevel_weapon_stops_before_the_key(self):
         io = self.Game()
@@ -12783,6 +12793,21 @@ class Power665(unittest.TestCase):
                            hand_il=hand_il)
         io.hand['id'] = hand_id
         return io
+
+    def test_rift_combat_rerolls_melee_only_stock_for_a_mystic(self):
+        sword = dict(i=1, id=900, sn='Weapon', p=800000, l=130)
+        wand = dict(i=1, id=999, sn='Weapon', p=900000, l=15)
+        self.stats[999] = dict(type='wand', wand=62)
+        for fresh in (sword, wand):
+            io = self._reroll_io(None, 0, [sword], [fresh], level=100)
+            r = run(TX.gear_up(io, 'Tester Fff', 'Mystic', 100, rift_combat=True))
+            self.assertEqual(io.rerolls, 1, r.detail)
+            self.assertIn('a reroll for 500000 gold', r.detail)
+            self.assertEqual(io.hand['id'], 999 if fresh is wand else None, r.detail)
+            self.assertEqual(io.bank, 10 ** 7 - 500000 - (900000 if fresh is wand else 0))
+        io = self._reroll_io(None, 0, [sword], [wand], level=100)
+        run(TX.gear_up(io, 'Tester Fff', 'Mystic', 100))
+        self.assertEqual((io.rerolls, io.hand['id']), (0, 900))  # other modes retain item-level fallback
 
     def test_a_hand_under_half_the_plan_with_no_better_weapon_in_the_stock_pays_for_fresh_crates(self):
         TX.POWER_REROLLS.clear()

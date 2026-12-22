@@ -13544,7 +13544,10 @@ This check runs only when selected alone. The guided checklist and `closed_rift_
 * Helper v84 skips the class kit for this run. The Mystic kit wand (27665) requires level 250.
   The fresh level-100 Mystic gets 20,000 TEST ONLY bank gold. During setup `gear_up` buys a usable weapon
   and basic armor from Mordecai Ashwager (Gambler), with the installed class and level rules. The check
-  requires a worn weapon and at least one basic armor piece. It lists their IDs, rotation and starting stock.
+  requires a worn weapon and at least one basic armor piece. Only a weapon with known positive power for
+  the class qualifies at purchase and again before entry. A melee-only stock sends a Mystic through the
+  existing paid rerolls within the same limits. If there is still no usable wand, the check fails before
+  requesting a key. The report lists equipment IDs, rotation and starting stock.
   An older helper lacks the combat proof and cannot produce PASS. Other modes keep their kit and replies.
 * Prices depend on stock. Read the actual gold for each confirmed piece, weapon and reroll in `gear_up`,
   alongside passive points, setup travel and any additional TEST ONLY grant. There is no fixed total.
