@@ -25,9 +25,12 @@ local function run(drop, replacement, onlyWolf, scenario)
   local function creature(x, kind)
     return {getPosition=function() return {x=x,y=1,z=8} end, isMonster=function() return true end,
       getHealthPercent=function() return (kind == 3 and lost) and 0 or 100 end,
+      getName=function() return kind == 3 and 'War Wolf [1000]' or 'Rat [4]' end,
       getType=function() return kind end}
   end
   local player, wolf, rat = creature(0,0), creature(1,3), creature(scenario == 'far' and 8 or 2,1)
+  if scenario == 'foreign' then wolf.getType=function() return 4 end end
+  if scenario == 'minion' then wolf.getName=function() return 'Minion' end end
   local options = {}
   modules = {
     game_visualfx = {onOption=function(k,v) options[k]=v end},
@@ -35,9 +38,17 @@ local function run(drop, replacement, onlyWolf, scenario)
     game_chaosnotify = {hideAllNotifications=function() options.hidden=true end}
   }
   g_ui = {createWidget=function() return {} end}
-  g_map = {getSpectators=function() return scenario == 'extra' and {wolf,rat,creature(3,1)} or onlyWolf and {wolf} or {wolf,rat} end}
+  local transient
+  g_map = {getSpectators=function()
+    if transient then return {wolf,rat,transient} end
+    return scenario == 'extra' and {wolf,rat,creature(3,1)} or onlyWolf and {wolf} or {wolf,rat} end}
   g_clock = {millis=function() return now end}
-  g_logger = {info=function(s) if s:find('spelltour: done') then result=s end end}
+  local invalid, readyToFilm = false, false
+  g_logger = {info=function(s)
+    if s:find('spelltour: done') then result=s end
+    if s:find('spelltour: invalid frame') then invalid=true end
+    if s:find('spelltour: ready') then readyToFilm=true end
+  end}
   function scheduleEvent(fn, ms) queue[#queue+1]={at=now+ms,fn=fn} end
   function connect(_, hooks) signal=hooks.onSpellCooldown end
   g_game = {isOnline=function() return true end, getLocalPlayer=function() return player end,
@@ -78,6 +89,17 @@ local function run(drop, replacement, onlyWolf, scenario)
     local event = assert(table.remove(queue))
     now = math.max(now,event.at)
     event.fn()
+    if g_ui.onSpellFilmFrame and scenario ~= 'missing' then
+      if readyToFilm and counts[301] == 1 and not counts[302] and scenario == 'flash' then
+        -- One render between casts. The next frame is clean but the film must fail.
+        transient = creature(7,1)
+        assert(not g_ui.onSpellFilmFrame() and invalid)
+        transient = nil
+        assert(not g_ui.onSpellFilmFrame())
+        return 'rejected flash'
+      end
+      g_ui.onSpellFilmFrame()
+    end
   end
   assert(options.weather == false and options.ambient == false and options.hidden)
   assert(options.atmosphere == 1 and options.screenGrade == false and options.spellLight == nil)
@@ -97,11 +119,14 @@ for words, p in pairs(packets) do
   assert(run(words,{164,p[2],p[4],p[5],0,0}) == failure)
   assert(run(words,{164,p[2],1-p[3],p[4],p[5],0,0}) == failure)
 end
-assert(run(nil,nil,false,'extra'):find('no target for 301'))
-assert(run(nil,nil,true):find('no target for 301'))
+assert(run(nil,nil,false,'flash') == 'rejected flash')
+for _, scenario in ipairs({'extra','foreign','minion','far'}) do
+  assert(run(nil,nil,false,scenario):find('done fail invalid frame'))
+end
+assert(run(nil,nil,true):find('done fail invalid frame'))
+assert(run(nil,nil,false,'missing'):find('frame guard unavailable or invalid'))
 for _, mode in ipairs({'lost','stall'}) do assert(run(nil,nil,false,mode):find('done ok')) end
 assert(run(nil,nil,false,'dead'):find('no live companion'))
-assert(run(nil,nil,false,'far'):find('no target'))
 env.CHAOS_SPELLTOUR_SECONDS='120'
 assert(run():find('time limit'))
 print('spelltour cooldowns OK')
