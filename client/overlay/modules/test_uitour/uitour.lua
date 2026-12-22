@@ -752,6 +752,7 @@ local function tourView(view, done)
   assert(not language or ChaosLocale.lang == language, 'wrong language')
   local expected = ({new = 1, staff = 1200, ['1500'] = 1500})[profile]
   assert(not expected or level == expected, 'wrong character level')
+  if profile == 'new' then assert(me():getExperience() == 0, 'unexpected character XP') end
   if cfg.only and cfg.only.menu_audit then
     closeStrayWindows()
     return T.audit(view, done, topbarGlobal, later, waitFor, still, log)

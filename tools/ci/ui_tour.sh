@@ -44,6 +44,11 @@ PIDS=()
 cleanup() {
   local p
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+  wait 2>/dev/null || true
+  # Preserve the current attempt even when ffmpeg or a pipeline fails early.
+  if [[ -f "$LOG" ]] && declare -F redact >/dev/null; then
+    redact "$LOG" > "$OUT/client-log.txt"
+  fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT

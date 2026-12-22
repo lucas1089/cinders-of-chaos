@@ -7,10 +7,14 @@
 # build (about 15 minutes), the server of tools/ci/unity_live_check.sh --serve-only (the install of the content takes about 12), then the
 # tour (about 120 windows, two views, about 5 s a window: 20 minutes).
 #
+# Run each language/profile combination sequentially on a ref. Wait for
+# completion before dispatching another (the concurrency group replaces pending runs).
+# new is a level-one, zero-XP snapshot at the temple with a prior login
+# timestamp. A real first login grants level 8 and a kit.
 # What comes from where:
 #   * client       the ref the run is dispatched on (no other ref is checked out, so no code of an input ref runs in the job):
 #                  client/tools/assemble_client.sh on the base client of windows-assets, built as client/LINUX.md "Build" says.
-#   * server       the same commit (tools/ci/unity_live_check.sh --serve-only with UL_LOOT_TESTER=1: one
+#   * server       the same commit (tools/ci/unity_live_check.sh --serve-only by default with UL_LOOT_TESTER=1: one
 #                  "Tester Xxx" character of level 1500, so every menu entry is unlocked), so the before and the after run see the same game.
 #   * sprite pair  windows-assets/things, checked against client_pair.py of this commit; it never leaves the job (only the stills do).
 #   * client run   tools/ci/ui_tour.sh: Xvfb 1280x720, test_uitour (armed only by CHAOS_UITOUR=1) writes a still line per window, the
@@ -29,7 +33,7 @@ on:
         options: [auto, pt-BR, en]
         default: auto
       profile:
-        description: "Disposable character (staff is level 1200)"
+        description: "Disposable character (new = level 1 snapshot, not first login; staff = level 1200)"
         type: choice
         options: ["1500", new, staff]
         default: "1500"

@@ -499,7 +499,15 @@ beside() { local x y z; IFS=, read -r x y z <<< "$1"; echo "$((x + 1)),$y,$z"; }
 # lastlogin 0, no staff right, no tester row): the first login gives the start level, the kit, the welcome and the temple of Cinderhold. Sets PA PN PP; the
 # partner of live_run is not used. The Extended identity gets a Warrior (vocation 4), the Chaos one a Mystic (vocation 1): a melee and a caster first spell.
 new_newbie() {
-  local id=$1 voc=4 look=128
+  local id=$1 voc=4 look=128 px=0 py=0 pz=0 lastlogin=0
+  # Only the UI tour requests a level-one snapshot. A real first login
+  # raises the character to startLevel and gives the kit (newplayer.lua).
+  # A recent previous login with no tutorial stage skips both. No XP,
+  # storage, inventory or staff rights. Spawn directly at this world's temple.
+  if [[ "${2:-}" == new ]]; then
+    IFS=, read -r px py pz <<< "$TEMPLE_AT"
+    lastlogin=$(date +%s)
+  fi
   [ "$id" = chaos ] && voc=1
   RUN_NO=$((RUN_NO + 1))
   PA="lcn$RUN_NO$(rand_hex 3)"; QA=""; QN=""; QP=""
@@ -511,7 +519,7 @@ new_newbie() {
 INSERT INTO accounts (name, password, type, creation) VALUES ('$PA', SHA1('$PP'), 1, UNIX_TIMESTAMP());
 INSERT INTO players (name, group_id, account_id, vocation, level, experience, health, healthmax, mana, manamax, cap, soul,
                      sex, looktype, lookhead, lookbody, looklegs, lookfeet, lookaddons, town_id, posx, posy, posz, lastlogin)
-  SELECT '$PN', 1, id, $voc, 1, 0, 150, 150, 0, 0, 400, 100, 1, $look, 78, 68, 58, 76, 3, 2, 0, 0, 0, 0 FROM accounts WHERE name = '$PA';
+  SELECT '$PN', 1, id, $voc, 1, 0, 150, 150, 0, 0, 400, 100, 1, $look, 78, 68, 58, 76, 3, 2, $px, $py, $pz, $lastlogin FROM accounts WHERE name = '$PA';
 SQL
 }
 
@@ -888,7 +896,7 @@ serve_clients() {
     elif [ "${UL_LOOT_TESTER:-0}" = 1 ]; then new_testers "$id"   # O676: a tester main character for the loot video
     else new_chars 0 0 "$TEMPLE_AT" "$(beside "$TEMPLE_AT")"; fi
     local main_a=$PA main_n=$PN main_p=$PP
-    new_newbie "$id"   # one more, never logged in (the new player first minute of the player smoke, O433); it sets PA PN PP, the normal ones are kept above
+    new_newbie "$id" "${UT_PROFILE:-}"   # O433 first login unless the UI tour requests a level-one snapshot
     file="$WORK/client-$id.env"
     (
       umask 077
