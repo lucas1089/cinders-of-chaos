@@ -241,6 +241,17 @@ for name, c in pairs(ChaosNewSpells.classes) do
 end
 -- a class with no new spell in spelldata.lua (no lot merged): the film is refused
 local realData, realForms = ChaosSpellData, ChaosFormsData
+local film, duration = L.newTimeline('templar')
+local previous, lastCast
+local tail = {[419]=3000,[421]=7000,[422]=8000,[423]=60000,[424]=15000,[425]=8000,[426]=6000}
+for _, a in ipairs(film) do
+  if a['do'] == 'caption' and previous then
+    check(a.at - lastCast > (tail[previous] or 0), 'effect finished before caption after ' .. previous)
+  elseif a['do'] == 'cast' then
+    previous, lastCast = a.spell, a.at
+  end
+end
+check(previous == 426 and duration - lastCast > 6000 and duration < L.DEFAULT_SECONDS * 1000, 'complete Templar heal within film limit')
 local bondAt, wolves = nil, {}
 for _, a in ipairs(assert(L.newTimeline('beastmaster'))) do
   if a['do'] == 'cast' then

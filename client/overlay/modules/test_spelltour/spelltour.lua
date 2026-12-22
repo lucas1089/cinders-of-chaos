@@ -232,6 +232,9 @@ local function act(a)
     log('rank ' .. a.spell)
     g_game.talk(L.RANK_SAY .. a.spell .. ' ' .. L.RANK)
   elseif what == 'caption' then
+    if cfg.mode == 'new' and cfg.class == 'templar' then
+      g_game.talk('!film ' .. a.caption.spell)
+    end
     local text = L.captionText(a.caption, rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr)
     log('caption ' .. text)
     showCaption(text)
@@ -240,7 +243,9 @@ local function act(a)
   elseif what == 'cast' then
     local s = L.spell(a.spell)
     if not s then return log('fail no spell ' .. tostring(a.spell)) end
-    if s.needTarget and not beastFilm() and not targetNearest() then
+    if cfg.mode == 'new' and cfg.class == 'templar' and s.needTarget then
+      if not targetNearest(s.range) then return T.finish('no target for ' .. s.id, false) end
+    elseif s.needTarget and not beastFilm() and not targetNearest() then
       log('no monster to target for ' .. s.name)
     end
     if beastFilm() then

@@ -43,6 +43,11 @@ eq(free[1][1] == 1 and free[1][2] == 0, false, "the first free offset is not the
 
 -- the engine file on a mock: a pack is made for a showcase character only, up to the wanted count, with the first monster name the server knows
 local created, spectators, players = {}, {}, {}
+local prepare
+function TalkAction(name)
+	assert(name == "!film")
+	return {separator=function() end, register=function(self) prepare = self end}
+end
 local registered
 function GlobalEvent(name)
 	local o = {}
@@ -114,6 +119,57 @@ created = {}
 spectators = {}
 registered.onThink(1500)
 eq(#created, 0, "no known monster: none made")
+
+-- The Templar gets a separate stage, even after another class.
+local caster = player("Showcase Templar", 100, 200)
+local rat, floor, removed = nil, {}, 0
+function Monster(id) if id == 17 then return rat end end
+function Position(x,y,z)
+	return {x=x,y=y,z=z, isSightClear=function() return true end,
+		getDistance=function(self,p) return math.max(math.abs(x-p.x),math.abs(y-p.y)) end}
+end
+caster.getPosition = function() return Position(100,200,8) end
+function Tile(p)
+	return {getGround=function() return true end, hasFlag=function() return false end,
+		getTopCreature=function() return p.x > 100 end, -- east blocked
+		getItems=function() if p.x == 100 and p.y == 200 then return floor end end}
+end
+local function item(corpse, movable)
+	return {getType=function() return {isCorpse=function() return corpse end,
+		isMovable=function() return movable end, isPickupable=function() return movable end} end,
+		remove=function(self) self.gone = true end}
+end
+floor = {item(true,false), item(false,true), item(false,false)}
+Game.createMonster = function(name,p,extended,force)
+	assert(name == "Rat" and not force and not rat)
+	rat = {getId=function() return 17 end, getPosition=function() return p end,
+		setMaxHealth=function(self,n) self.max=n end, setHealth=function(self,n) self.hp=n end,
+		setMovementBlocked=function(self,v) self.blocked=v end,
+		getSpeed=function() return 100 end, changeSpeed=function(self,n) self.speed=100+n end,
+		remove=function() rat=nil end}
+	return rat
+end
+players = {caster}
+spectators = {{isMonster=function() return true end, getMaster=function() end, getId=function() return 42 end,
+	remove=function() removed=removed+1 end}, {isMonster=function() return true end, getMaster=function() return hero end}}
+registered.onThink(1500)
+eq(removed,1,"despawn wild monster only")
+eq(floor[1].gone and floor[2].gone and not floor[3].gone,true,"clear corpse and drops only")
+prepare.onSay(hero,"!film","423")
+eq(rat ~= nil,true,"other classes cannot change the scene")
+spectators = {}
+for id,d in ipairs({2,1,3,3,3,0,0,2,0}) do
+	prepare.onSay(caster,"!film",tostring(417+id))
+	registered.onThink(1500)
+	eq(rat and 100-rat:getPosition().x or 0,d,"clear caster, west fallback for " .. (417+id))
+	if d > 0 then
+		eq(rat.hp == rat.max and rat.hp == 5000000 and rat.blocked and rat.speed == 0,true,"durable stationary target")
+	end
+end
+prepare.onSay(caster,"!film","425")
+players = {}
+registered.onThink(1500)
+eq(rat,nil,"early logout leaves no dummy for another class")
 
 print(string.format("spell_showcase_test: %d checks, %d failures", checks, fails))
 if fails > 0 then

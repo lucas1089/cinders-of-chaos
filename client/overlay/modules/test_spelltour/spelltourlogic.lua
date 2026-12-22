@@ -299,7 +299,13 @@ function L.newTimeline(class)
     end
     add({at = at, ['do'] = 'cast', spell = id})
     cast(S, id, at)
-    t = at + L.AFTER_MS
+    -- Let the last burn, marks, phased hits, aura, buff and heal pulses
+    -- expire before the next caption. Keep the real cooldown floor above.
+    local tail = class == 'templar' and ({
+      [418]=9000, [419]=4500, [420]=9000, [421]=8500, [422]=9500,
+      [423]=61500, [424]=16500, [425]=9500, [426]=7500
+    })[id]
+    t = at + (tail or L.AFTER_MS)
   end
   add({at = t, ['do'] = 'phase', name = 'new spells'})
   if class == 'beastmaster' then
