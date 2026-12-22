@@ -47974,6 +47974,14 @@ Leaving the queue (Abort) or losing the connection needs no message: the entry e
 (`getTimeout`), as in the base. Testers and staff never wait (0059 and the base). The client module puts the place
 and the length into the stock waiting window in the player's language (client/MANIFEST.md).
 
+**Check on a full server.** `loadtest.py queue` (tested on a fake engine with both rules in `tools/loadtest_test.py`):
+set `maxPlayers = 2` in the test server's config.lua, `loadtest.py setup --count 5` (no `--classes`: premium bots join the
+priority list), then `loadtest.py queue --holders 2 --waiters 3 --open 2`. Two bots fill the server, three join the list
+2 s apart and log in again at each retry time, two holders log out one by one. Exit 0 only when the n-th waiter first reads
+"place n of M", no place goes back, the waiters get in in join order, the next one moves up and the client module's parser
+(`loginqueue_core.lua` under luajit or lua5.3, skipped without one) shows the place and "You moved up". The engine of the
+winpkg releases built from #804 on (winpkg-170, winpkg-171) carries 0105.
+
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 
 A hunt event (pt-BR "Rito das Cinzas"; design in pt-BR: `docs/RITO_DAS_CINZAS.md`). **Off**: `ashrite_config.lua`

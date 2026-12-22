@@ -414,6 +414,102 @@ eq((c.decrypt(deflated(b'\xa4\x05\x01' * 30)), c.decrypt(deflated(b'\x17hello' *
 plain = struct.pack('<H', 3) + b'abc' + b'\x00' * 3
 eq(c.decrypt(struct.pack('<I', 77) + lt.xtea_encrypt(plain, c.key)), b'abc', 'a plain body beside them')
 
+# ---------------------------------------------------------------- the login waiting list of a full server (queue, S4, src-patch 0105)
+eq(lt.queue_place('Too many players online.\nYou are at place 2 of 5 on the waiting list.'), (2, 5), 'place N of M')
+eq(lt.queue_place('Too many players online.\nYou are at place 3 on the waiting list.'), (3, None), 'the base text: no total')
+eq(lt.queue_place('Server is closed.'), (None, None), 'another 0x16 text')
+J = ['A', 'B', 'C']
+GOOD = {'A': [(1, 1), (1, 3)], 'B': [(2, 2), (1, 2)], 'C': [(3, 3), (2, 2), (1, 1)]}
+eq(lt.check_queue(J, GOOD, ['A', 'B'], 2), [], 'front first, in join order, the rest moves up')
+eq(len(lt.check_queue(J, {'A': [(3, None)], 'B': [(2, None)], 'C': [(1, None)]}, ['C'], 1)), 7,
+   'the base engine: no total, places from the end, the last one in first')
+eq(lt.check_queue(J, dict(GOOD, B=[(2, 2), (3, 3)]), ['A'], 1), ['B: the place went back: 2 3', 'B never moved up'],
+   'a place that goes back, a waiter that never moves up')
+eq(lt.check_queue(J, GOOD, [], 1), ['0 of 1 freed seats taken'], 'a freed seat nobody took')
+
+
+async def queue_scenario(mode):
+    """a fake engine with the waiting list rules of WaitingList::clientLogin: front = src-patch 0105, base = the stock
+    findClient (place from the end of the list, no total)"""
+    online, wl, holders = set(), [], 2
+    real_rsa = lt.rsa_block
+    lt.rsa_block = lambda payload, n: payload.ljust(128, b'\x00')  # the fake reads the block in the clear
+
+    def send(writer, key, payload):
+        c = lt.Conn(None, writer)
+        c.key = key
+        c.send(payload)
+
+    async def login(reader, writer):
+        msg = await reader.readexactly(struct.unpack('<H', await reader.readexactly(2))[0])
+        rsa = msg[4 + 1 + 8 + 12 + 1:]
+        account, _ = lt.read_string(rsa, 17)
+        send(writer, list(struct.unpack('<4I', rsa[1:17])), b'\x28' + lt.string(account) + b'\x64\x01\x00' + lt.string('Fake')
+             + lt.string('127.0.0.1') + struct.pack('<H', gport) + b'\x00')
+        await writer.drain()
+        writer.close()
+
+    async def game(reader, writer):
+        body = struct.pack('<IH', 0, 6) + b'\x1f' + struct.pack('<IB', 0, 0)
+        writer.write(struct.pack('<H', len(body)) + body)
+        await writer.drain()
+        msg = await reader.readexactly(struct.unpack('<H', await reader.readexactly(2))[0])
+        rsa = msg[4 + 1 + 8 + 1 + 2:]
+        key = list(struct.unpack('<4I', rsa[1:17]))
+        _, i = lt.read_string(rsa, 18)
+        name, _ = lt.read_string(rsa, i)
+        ok = not wl and len(online) < holders
+        if not ok:
+            if name not in wl:
+                wl.append(name)
+            place = wl.index(name) + 1 if mode == 'front' else len(wl) - wl.index(name)
+            if len(online) + place <= holders:
+                wl.remove(name)
+                ok = True
+        if not ok:
+            total = ' of %d' % len(wl) if mode == 'front' else ''
+            send(writer, key, b'\x16' + lt.string('Too many players online.\nYou are at place %d%s on the waiting list.'
+                                                  % (place, total)) + b'\x01')
+            await writer.drain()
+            writer.close()
+            return
+        online.add(name)
+        send(writer, key, b'\x17' + struct.pack('<I', len(online)) + b'\x00' * 8)
+        await writer.drain()
+        c = lt.Conn(reader, writer)
+        c.key = key
+        try:
+            while c.decrypt(await c.read_message())[:1] != b'\x14':
+                pass
+        except (asyncio.IncompleteReadError, ConnectionError):
+            pass
+        online.discard(name)
+        writer.close()
+
+    ls = await asyncio.start_server(login, '127.0.0.1', 0)
+    gs = await asyncio.start_server(game, '127.0.0.1', 0)
+    gport = gs.sockets[0].getsockname()[1]
+    args = lt.parse(['queue', '--port', str(ls.sockets[0].getsockname()[1]), '--holders', '2', '--waiters', '3',
+                     '--open', '2', '--gap', '0.1', '--hop-timeout', '8', '--no-source-ips'])
+    try:
+        return await lt.run_queue(args)
+    finally:
+        lt.rsa_block = real_rsa
+        for s in (ls, gs):
+            s.close()
+
+
+eq(asyncio.run(queue_scenario('front')), 0, 'queue run on the 0105 rules: OK')
+eq(asyncio.run(queue_scenario('base')), 1, 'queue run on the stock rules: FAIL')
+view = lt.client_view([('A', 0, 'Too many players online.\nYou are at place 2 of 2 on the waiting list.'),
+                       ('A', 5, 'Too many players online.\nYou are at place 1 of 1 on the waiting list.')])
+if view is None:
+    print('SKIP client view: no luajit / lua5.3 / lua on PATH (CI runs it)')
+else:
+    eq([v[1] for v in view], ['The server is full. | You are at place 2 of 2 in the queue.',
+                              'The server is full. | You are at place 1 of 1 in the queue. | You moved up 1 place.'],
+       'the client module shows the place and the move up')
+
 for f in FAILS:
     print('FAIL ' + f)
 print('loadtest_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
