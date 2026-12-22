@@ -125,6 +125,15 @@ jobs:
             exit 1
           fi
 
+      - name: Beta starter coins on a real MariaDB (races, crashes between statements, a killed database)
+        if: success() || failure()  # also when a unit test above failed
+        run: |
+          bash tools/ci/apt_install.sh mariadb-server mariadb-client python3-pymysql
+          # the test starts its own mariadbd; the system's profile would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+          /usr/bin/python3 -I server/tools/beta_grant_db_test.py --require
+
       - name: Exercise UI tour login, captures and failure logs with a fake client
         run: |
           bash tools/ci/apt_install.sh xvfb
