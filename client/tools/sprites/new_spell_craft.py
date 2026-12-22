@@ -12,8 +12,6 @@ by craft_check.read_thing: every frame, the first frame with enough drawing, a m
 The list is art_import/new_spell_craft_exceptions.csv, one row a figure and failing direction (`dir` empty for an effect):
   kind, id, name, spell   the figure, its nsf_ name without the prefix, the spells that send it
   status                  accepted (the owner accepted the figure knowing it fails), review (under evaluation), pending
-  swap                    the id that takes or took this one's place under the same name: the figure may be off the sent table
-                          while that id is on it (never both). It lets the list hold before and after a swap is merged.
   off                     `metric=value` of each row off
 `live` measures the sent and the listed figures and fails on: a figure that fails and is not listed; a listed one with another
 failing direction, another metric or another value; a listed one, or a direction of it, that fails no more; an id no spell sends.
@@ -38,7 +36,7 @@ DRAWN = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_new_spell_fx_ids.lua'
 DOC = os.path.join(ROOT, 'docs', 'FIGURAS_MAGIAS_F2.md')
 PAIR = 121
 ALLOW = 3
-FIELDS = ('kind', 'id', 'name', 'spell', 'status', 'swap', 'dir', 'off')
+FIELDS = ('kind', 'id', 'name', 'spell', 'status', 'dir', 'off')
 KINDS = {'effect': 'e', 'missile': 'm'}
 STATUS = {'accepted': 'aceita pelo dono', 'review': 'em avaliação', 'pending': 'pendente'}
 DIR_ORDER = ('', 'nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w')
@@ -79,7 +77,7 @@ def parse_off(text):
 
 
 def read_list(text):
-    """({(kind, id): {name, spell, status, swap, dirs: {dir: {metric: value}}}}, [faults of the file])"""
+    """({(kind, id): {name, spell, status, dirs: {dir: {metric: value}}}}, [faults of the file])"""
     out, bad = {}, []
     rows = csv.DictReader(io.StringIO(text))
     if tuple(rows.fieldnames or ()) != FIELDS:
@@ -88,10 +86,9 @@ def read_list(text):
         key = (r['kind'], int(r['id']))
         who = '%s %d' % key
         head = {k: r[k] for k in ('name', 'spell', 'status')}
-        head['swap'] = int(r['swap']) if r['swap'] else None
         e = out.setdefault(key, dict(head, dirs={}))
         if any(e[k] != head[k] for k in head):
-            bad.append('%s: two rows disagree on the name, spell, status or swap' % who)
+            bad.append('%s: two rows disagree on the name, spell or status' % who)
         if r['kind'] not in KINDS or r['status'] not in STATUS or r['dir'] not in DIR_ORDER or not r['off']:
             bad.append('%s: unknown kind, status or direction, or nothing off' % who)
         if r['dir'] in e['dirs']:
@@ -110,24 +107,16 @@ def list_text(entries):
     w.writerow(FIELDS)
     for (kind, i), e in sorted(entries.items()):
         for d in sorted(e['dirs'], key=DIR_ORDER.index):
-            w.writerow((kind, i, e['name'], e['spell'], e['status'], e['swap'] or '', d,
+            w.writerow((kind, i, e['name'], e['spell'], e['status'], d,
                         ' '.join('%s=%s' % (k, number(v)) for k, v in sorted(e['dirs'][d].items()))))
     return f.getvalue()
 
 
 # --------------------------------------------------------------------------------------------------------------------- rules
 def on_table(entries, sent):
-    """what the sent table says of the list: a listed id is sent under its name, or its swap is (one of the two, never both)"""
-    bad = []
-    for (kind, i), e in sorted(entries.items()):
-        who = '%s %d %s' % (kind, i, e['name'])
-        here = e['name'] in sent.get((kind, i), ())
-        other = e['swap'] is not None and e['name'] in sent.get((kind, e['swap']), ())
-        if here and other:
-            bad.append('%s: sent together with its swap %d' % (who, e['swap']))
-        elif not here and not other:
-            bad.append('%s: stale, no new spell sends it' % who)
-    return bad
+    """what the sent table says of the list: a listed id is sent under its name"""
+    return ['%s %d %s: stale, no new spell sends it' % (kind, i, e['name'])
+            for (kind, i), e in sorted(entries.items()) if e['name'] not in sent.get((kind, i), ())]
 
 
 def compare(entries, sent, measured):
@@ -166,7 +155,7 @@ def counts(entries, sent):
 
 # ------------------------------------------------------------------------------------------------------------------ document
 def table(entries):
-    """the list as the document shows it; nothing of it depends on the sent table, so a merged swap leaves it as it is"""
+    """the list as the document shows it"""
     out = ['| Figura | Magia | Situação | Medidas fora da faixa |', '|---|---|---|---|']
     for (kind, i), e in sorted(entries.items()):
         by = {}
@@ -174,8 +163,7 @@ def table(entries):
             t = ', '.join('`%s` %s' % (m, number(v).replace('.', ',')) for m, v in sorted(e['dirs'][d].items()))
             by.setdefault(t, []).append(DIR_PT[d])
         cell = '; '.join(('%s: %s' % (', '.join(ds), t)) if ds != [''] else t for t, ds in by.items())
-        state = STATUS[e['status']] + (', par de troca do %d' % e['swap'] if e['swap'] else '')
-        out.append('| %s %d `%s` | %s | %s | %s |' % (KIND_PT[kind], i, e['name'], e['spell'], state, cell))
+        out.append('| %s %d `%s` | %s | %s | %s |' % (KIND_PT[kind], i, e['name'], e['spell'], STATUS[e['status']], cell))
     return '\n'.join(out)
 
 

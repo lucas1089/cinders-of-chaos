@@ -59,7 +59,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **Correção do run [51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)** (`5bab8ebc7`, 15 PASS, 1 FAIL, 5 SKIP): a sonda aceitava cura com a vida cheia. Exigindo vida recuperada no servidor, **185 cai para 176** (ao menos um bot) e **183 cai para 175** (todos os bots que tentaram).
 - O run [51136897045](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51136897045) rodou no modo guided e não serve como prova.
 - O run [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171) (`b0d205995`) ainda estava em andamento em 22/12 às 17h27 de Brasília e não conta aqui.
-- **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. O dono já aprovou as figuras novas de `265` e `382` pelas imagens (mísseis 338 e 299, PR #855), como exceções ao `craft_check.py`. Falta gravar as duas de novo depois do merge do #855 e o dono confirmar no jogo.
+- **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. O dono já aprovou as figuras novas de `265` e `382` pelas imagens (mísseis 338 e 299, PR #855), como exceções ao `craft_check.py`. O #855 já está na `main`. Falta gravar as duas de novo e o dono confirmar no jogo.
 - **Critério das figuras**: `craft_check.py` na arte enviada, lendo todos os quadros, mais a aprovação do dono. `sprite_quality.py` e `style_check.py` saíram.
 - Runs dos vídeos, 26 figuras na lista de exceções e limitação com HD ligado: [docs/FIGURAS_MAGIAS_F2.md](docs/FIGURAS_MAGIAS_F2.md).
 

@@ -34,8 +34,8 @@ LUA = '''ChaosNewSpellPackIds = {
 OFF = {'a': 1.0, 'b': 2.0, 'c': 3.0, 'd': 4.0}
 
 
-def entry(name, dirs, status='pending', swap=None):
-    return {'name': name, 'spell': '1 Test', 'status': status, 'swap': swap, 'dirs': dirs}
+def entry(name, dirs, status='pending'):
+    return {'name': name, 'spell': '1 Test', 'status': status, 'dirs': dirs}
 
 
 class Rules(unittest.TestCase):
@@ -79,17 +79,8 @@ class Rules(unittest.TestCase):
         got = {k: v for k, v in self.GOT.items() if k != ('effect', 1)}
         self.one(N.compare(self.LIST, self.SENT, got), 'effect 1', 'not measured')
 
-    def test_swap_holds_in_both_orders(self):
-        entries = {('missile', 3): entry('shot', {'w': OFF}, swap=4), ('missile', 4): entry('shot', {'n': OFF}, 'accepted', swap=3)}
-        got = {('missile', 3): {'w': OFF}, ('missile', 4): {'n': OFF}}
-        for now in (3, 4):
-            self.assertEqual(N.compare(entries, {('missile', now): {'shot'}}, got), [])
-        self.assertEqual(N.counts(entries, {('missile', 3): {'shot'}}), {'accepted': 0, 'review': 0, 'pending': 1})
-        self.assertEqual(N.counts(entries, {('missile', 4): {'shot'}}), {'accepted': 1, 'review': 0, 'pending': 0})
-        self.assertEqual(len(N.on_table(entries, {('missile', 3): {'shot'}, ('missile', 4): {'shot'}})), 2)
-        self.assertEqual(len(N.on_table(entries, {('missile', 5): {'shot'}})), 2)
-        # the swap counts under the same name only
-        self.assertEqual(len(N.on_table({('missile', 4): entries[('missile', 4)]}, {('missile', 3): {'other'}})), 1)
+    def test_other_name_is_stale(self):
+        self.one(N.on_table({('missile', 3): entry('shot', {'w': OFF})}, {('missile', 3): {'other'}}), 'missile 3', 'stale')
 
     def test_accepted_is_not_everyone(self):
         out = io.StringIO()
@@ -181,17 +172,6 @@ class Committed(unittest.TestCase):
         # the owner's decisions of 2026-12-22; an id joins this line only with a new one of theirs
         entries, _bad = N.read_list(N.read(N.LIST))
         self.assertEqual({k for k, e in entries.items() if e['status'] == 'accepted'}, {('missile', 299), ('missile', 338)})
-
-    def test_either_order_of_the_swap(self):
-        """the committed list holds on the sent table with 333 / 308 and with 338 / 299 in their place"""
-        entries, sent, _bad = N.static()
-        for a, b in ((333, 338), (308, 299)):
-            now, then = ('missile', a), ('missile', b)
-            if then in sent:
-                now, then = then, now
-            sent = {(then if k == now else k): v for k, v in sent.items()}
-        self.assertEqual(N.on_table(entries, sent), [])
-        self.assertEqual(sum(N.counts(entries, sent).values()), 26)
 
 
 if __name__ == '__main__':
