@@ -8758,6 +8758,8 @@ class NewSpellProofs(unittest.TestCase):
         class Nothing(ProofIO):
             def log(self):
                 return dict(super().log(), heals=[])
+        r = self.go(Nothing(WARRIOR_NEW))
+        self.assertEqual(r.status, TX.FAIL, 'a rise cannot override a server total of zero')
         r = self.go(Nothing(WARRIOR_NEW, broken=('heal',)))
         self.assertEqual(r.status, TX.FAIL, r.detail)
         self.assertIn('264 healed nothing (75% -> 75%, biggest rise 0), server heal total 0', r.detail)
@@ -8833,6 +8835,86 @@ class NewSpellProofs(unittest.TestCase):
             self.assertEqual(r.status, TX.PASS, (first, r.detail))
             self.assertIn('spellup chi', io.helped)
             self.assertEqual(len(said), 3, 'two recoveries, then the cast')
+
+    def test_f2_heal_holds_emergency_only_for_the_sample(self):
+        from types import SimpleNamespace
+        bot = SimpleNamespace(health=30, flee_check=None, pending={}, back_at=0, mana=None, args=None,
+                              heal_first=False, fight_view=lambda now: None, ready={'healing': time.monotonic() + 2})
+        calls = []
+
+        class EndBeat(Exception):
+            pass
+
+        def ladder(now, foes):
+            calls.append('emergency')
+            raise EndBeat
+
+        def after_heals():
+            calls.append('held')
+            raise EndBeat
+
+        bot.heal_ladder, bot.mana_role = ladder, after_heals
+
+        class Heal(ProofIO):
+            async def said_and_heard(self, text, wait=1.5, kind=1):
+                with self_test.assertRaises(EndBeat):
+                    TS.TesterBot.keep_alive(bot, 1)
+                if self.broken:
+                    raise ConnectionError()
+                return await super().said_and_heard(text, wait, kind)
+
+        self_test = self
+        io = Heal([spell('saen puir sol lyss', 'healing', id=435, cooldown=15000)])
+        io.bot = bot
+        start = io.t
+        self.assertEqual(self.go(io).status, TX.PASS)
+        self.assertGreater(io.t - start, TX.SPELL_GAP + 1)
+        io.broken.add('disconnect')
+        with self.assertRaises(ConnectionError):
+            self.go(io)
+        with self.assertRaises(EndBeat):
+            TS.TesterBot.keep_alive(bot, 1)
+        self.assertEqual(calls, ['held', 'held', 'emergency'])
+        self.assertFalse(bot.probing_heal)
+
+    def test_f2_self_refusal_checks_evidence_and_retries_once(self):
+        aura = [spell('vyr kin sekh', id=297, cooldown=60000)]
+        class Refused(ProofIO):
+            async def said_and_heard(self, text, wait=1.5, kind=1):
+                if not self.cast or 'always' in self.broken:
+                    self.cast.append(text)
+                    return ['Sorry, not possible.']
+                return await super().said_and_heard(text, wait, kind)
+
+        for broken, expected in [((), TX.PASS), (('always',), TX.SKIP), (('ally',), TX.FAIL)]:
+            io = Refused(aura, broken)
+            start = io.t
+            r = self.go(io)
+            self.assertEqual(r.status, expected, r.detail)
+            self.assertEqual((len(io.cast), io.lanes()), (2, []))
+            self.assertGreaterEqual(io.t - start, TX.SPELL_GAP)
+        for spells, line in [(aura, 'Sorry, not possible.'), ([WARRIOR_NEW[4]], 'You are exhausted.')]:
+            io = ProofIO(spells)
+            io.by_words = {spells[0]['words']: [line]}
+            self.assertEqual(self.go(io).status, TX.PASS)
+            self.assertEqual(len(io.cast), 1, 'the server ran the cast despite unrelated text')
+
+    def test_f2_final_bow_retries_only_a_missing_impact(self):
+        class Bow(ProofIO):
+            def log(self):
+                lg = super().log()
+                if len(self.ran) == 1 and 'first' in self.broken:
+                    lg['log'] = []
+                return lg
+
+        for broken, expected, count in [((), TX.PASS, 1), (('first',), TX.PASS, 2), (('hit',), TX.FAIL, 2)]:
+            io = Bow([spell('kah zar kaen ylth', 'attack', id=359, needtarget=True, cooldown=45000)], broken)
+            start = io.t
+            r = self.go(io)
+            self.assertEqual(r.status, expected, r.detail)
+            self.assertEqual((len(io.cast), len(io.lanes())), (count, count))
+            if count == 2:
+                self.assertGreaterEqual(io.t - start, 45 - TX.SPELL_GAP)
 
     def test_f5_a_heal_retry_renews_mana_and_the_hurt(self):
         io = ProofIO(WARRIOR_NEW)

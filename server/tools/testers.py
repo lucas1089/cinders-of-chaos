@@ -3745,9 +3745,11 @@ class TesterBot(LT.Bot):
         pot_ready = bool(self.heal_first and self.cid and self.ready.get('potion', 0) <= now
                          and (self.helper.get('info') or {}).get('potions', {}).get('health'))   # O684: a potion could go this beat
         foes = self.fight_view(now)   # O1053: the monsters in view and the bot's conditions (helper `foes`), None when not fresh
-        mode, heal_at = self.heal_ladder(now, foes)
-        if mode != 'emergency' and TC.drag_hold(getattr(self, 'probing_spells', False), self.health):
-            heal_at = (0, 0)   # F2: the new spells probe holds the heal spell and the health potion above DRAG_HOLD_HEALTH (they share its group / action)
+        if getattr(self, 'probing_heal', False) or TC.drag_hold(getattr(self, 'probing_spells', False), self.health):
+            # The ladder itself can cast a dispel. Hold even emergency heals during the controlled hurt and cast only.
+            mode, heal_at = None, (0, 0)
+        else:
+            mode, heal_at = self.heal_ladder(now, foes)
         if self.health < heal_at[0] and self.heal and can_heal and self.ready.get('heal', 0) <= now \
                 and self.ready.get(self.heal['group'], 0) <= now:
             healed = True
