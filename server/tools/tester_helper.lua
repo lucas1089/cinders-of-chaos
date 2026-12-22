@@ -190,6 +190,7 @@ HELPER_VERSION = 85
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
+T.supply = T.supply or {} -- tester name -> what `supplies` gave a story bot: {gold, kitGold, health, mana, kit} (the answer `info` carries it)
 T.hot = T.hot or {} -- O802: hunt cells where a monster far above a tester was seen or killed one (H.rememberHot)
 T.seq = T.seq or {} -- player id -> the number of the bot's newest numbered command ("!tester <cmd> #N"): the answers carry it (O579)
 
@@ -251,7 +252,12 @@ local function info(player)
 	end
 	local ever = ChaosPotionsConfig and ChaosPotionsConfig.everfull or {}
 	for line, stock in pairs(H.STOCK_POTIONS) do
-		local id = H.pickPotion(line, H.riftCombatOnly() and {} or ever, count, player:getLevel(), stock)
+		local id
+		if H.storyWalk() then
+			id = H.storyPotion(line, ever, count, player:getLevel(), stock)
+		else
+			id = H.pickPotion(line, H.riftCombatOnly() and {} or ever, count, player:getLevel(), stock)
+		end
 		local it = id and ItemType(id)
 		data.potions[line] = it and it:getClientId() or 0
 	end
@@ -275,6 +281,7 @@ local function info(player)
 		end
 	end
 	data.monster = best
+	data.supply = T.supply[player:getName()]
 	tell(player, "info", data)
 end
 
@@ -416,8 +423,8 @@ function commands.info(player)
 	info(player)
 end
 
--- O1053: "!tester foes": the monsters within H.FOE_RANGE on the tester's floor, nearest first, and its own conditions
-function commands.foes(player)
+-- the monsters within H.FOE_RANGE on the tester's floor, nearest first
+function T.foeRows(player)
 	local here = player:getPosition()
 	local rows = {}
 	local okS, seen = pcall(Game.getSpectators, here, false, false, H.FOE_RANGE, H.FOE_RANGE, H.FOE_RANGE, H.FOE_RANGE)
@@ -440,6 +447,12 @@ function commands.foes(player)
 		end
 	end
 	table.sort(rows, function(a, b) return a.dist < b.dist or (a.dist == b.dist and a.id < b.id) end)
+	return rows
+end
+
+-- O1053: "!tester foes": those monsters and its own conditions
+function commands.foes(player)
+	local rows = T.foeRows(player)
 	local conds = {}
 	for _, name in ipairs(H.FOE_CONDITIONS) do
 		local ct = _G["CONDITION_" .. name:upper()]
@@ -5423,16 +5436,44 @@ end
 -- ---------------------------------------------------------------- login: supplies once, hunt spot, info
 local BACKPACK = 1988
 
+-- a story bot starts as a new character does: the kit of newplayer.lua (ChaosNewPlayer.giveKit, the game's own list). testers.py
+-- writes a past `lastlogin`, so the kit of a first login never came. Before the plain backpack: the kit brings its own
+function T.starterKit(player)
+	local NP = rawget(_G, "ChaosNewPlayer")
+	if not NP or not NP.giveKit then
+		return false, "no ChaosNewPlayer.giveKit"
+	end
+	local ok, given, why = pcall(NP.giveKit, player)
+	if not ok or not given then
+		return false, tostring(ok and why or given)
+	end
+	return true
+end
+
 local function supplies(player)
 	if player:getStorageValue(STORE + 1) == 1 then
 		return
+	end
+	local story, gold, supply = H.storyWalk(), GOLD, nil
+	if story then
+		local before = player:getMoney()
+		local okK, whyK = T.starterKit(player)
+		if not okK then
+			print("[tester-helper] starter kit of " .. player:getName() .. " failed: " .. tostring(whyK))
+		end
+		-- the kit's own gold counts in the test gold: a story bot never starts with more than before the kit
+		local kitGold = math.max(0, player:getMoney() - before)
+		gold = math.max(0, GOLD - kitGold)
+		supply = {kit = okK, kitGold = kitGold, gold = gold, health = SUPPLIES[1][2], mana = SUPPLIES[2][2]}
+		T.supply[player:getName()] = supply
 	end
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
 	if not bag then
 		bag = player:addItem(BACKPACK, 1, false, 1, CONST_SLOT_BACKPACK)
 	end
 	-- F5 buys a level-appropriate weapon at the Gambler. The Mystic kit wand requires level 250.
-	local K = not H.riftCombatOnly() and ChaosTestKit
+	-- A story bot wears the starter kit above, never the staff's.
+	local K = not H.riftCombatOnly() and not story and ChaosTestKit
 	local kit = K and K.kits and K.kindFor and K.kits[K.kindFor(player:getVocation():getId())]
 	for _, slot in ipairs({CONST_SLOT_LEFT, CONST_SLOT_RIGHT}) do
 		local id = kit and kit.slots and kit.slots[slot]
@@ -5448,7 +5489,7 @@ local function supplies(player)
 		end
 	end
 	if player.setBankBalance then
-		player:setBankBalance(player:getBankBalance() + GOLD)
+		player:setBankBalance(player:getBankBalance() + gold)
 	end
 	player:setStorageValue(STORE + 1, 1)
 end
@@ -5496,7 +5537,7 @@ function login.onLogin(player)
 	pcall(supplies, player)
 	local id = player:getId()
 	-- A revived F5 tester stays in the same run with the remaining stock.
-	if not H.riftCombatOnly() and route ~= "foot" and route ~= "story" then
+	if not H.riftCombatOnly() and route ~= "foot" and not H.storyWalk() then
 		pcall(topUp, player)
 		addEvent(function() pcall(loginGuard, id) end, 300)
 	end
@@ -5541,7 +5582,8 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 			level = creature:getLevel(), raw = raw > dmg and raw or nil}
 		local id = creature:getId()
 		T.hits[id] = T.hits[id] or {}
-		H.pushHit(T.hits[id], os.time(), {damage = dmg, raw = raw, by = attacker and attacker:getName() or "?"})
+		H.pushHit(T.hits[id], os.time(), {damage = dmg, raw = raw, by = attacker and attacker:getName() or "?",
+			hp = creature:getHealth()})
 		local rule = H.hitAnomaly(hit)
 		if rule then
 			hit.who = creature:getName()
@@ -5701,14 +5743,65 @@ end
 killHits:type("healthchange")
 killHits:register()
 
+-- what a story bot had when it died: worn gear, health before the last hit, mana, every potion kind, the monsters round it, who hit
+-- it and where. The engine runs this event before it drops the loot, so the gear is still worn
+T.SLOT_NAMES = {"head", "necklace", "backpack", "armor", "right hand", "left hand", "legs", "feet", "ring", "ammo"}
+
+function T.deathScene(player, hits, now)
+	local out = {pos = posOf(player:getPosition()), mana = player:getMana(), maxMana = player:getMaxMana(), worn = {}, potions = {},
+		by = H.hitsBy(hits, now), near = 0, onMe = 0}
+	local last = hits and hits[#hits]
+	out.health = last and last.hp or nil
+	for slot, name in ipairs(T.SLOT_NAMES) do
+		local item = player:getSlotItem(slot)
+		if item then
+			out.worn[#out.worn + 1] = {slot = name, id = item:getId(), name = ItemType(item:getId()):getName()}
+		end
+	end
+	local function potion(id)
+		local n = tonumber(player:getItemCount(id)) or 0
+		if n > 0 then
+			out.potions[#out.potions + 1] = {id = id, name = ItemType(id):getName(), n = n}
+		end
+	end
+	for _, line in ipairs({"health", "mana"}) do
+		for _, row in ipairs(H.STOCK_POTIONS[line]) do
+			potion(row[1])
+		end
+	end
+	for _, e in ipairs(ChaosPotionsConfig and ChaosPotionsConfig.everfull or {}) do
+		potion(e.id)
+	end
+	local rows, names = T.foeRows(player), {}
+	for _, f in ipairs(rows) do
+		out.near = out.near + (f.dist <= 2 and 1 or 0)
+		out.onMe = out.onMe + (f.onMe and 1 or 0)
+		names[f.name] = (names[f.name] or 0) + 1
+	end
+	out.foes, out.foeNames = #rows, names
+	return out
+end
+
 local death = CreatureEvent("TesterHelperDeath")
 function death.onDeath(creature, corpse, killer, mostDamageKiller)
 	if eligible(creature) then
 		local id = creature:getId()
 		local started = T.loginAt[id]
-		print("[tester-event] " .. H.json(H.deathRecord(T.hits[id], os.time(), {who = creature:getName(),
+		local rec = H.deathRecord(T.hits[id], os.time(), {who = creature:getName(),
 			level = creature:getLevel(), killer = killer and killer:getName() or "?", maxHealth = creature:getMaxHealth(),
-			secsOnline = started and os.time() - started or nil})))
+			secsOnline = started and os.time() - started or nil})
+		if H.storyWalk() then
+			local okS, scene = pcall(T.deathScene, creature, T.hits[id], os.time())
+			if okS then
+				for k, v in pairs(scene) do
+					rec[k] = v
+				end
+			else
+				rec.sceneError = tostring(scene):sub(1, 120)
+			end
+			creature:sendTextMessage(MESSAGE_INFO_DESCR, H.encode("death", rec)) -- no command number: it answers none
+		end
+		print("[tester-event] " .. H.json(rec))
 		T.hits[id] = nil
 		-- O802: a monster far above the tester killed it: its hunt spot is hot for the next look (safeHunt, `hunt`)
 		local k = killer or mostDamageKiller

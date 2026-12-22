@@ -3368,6 +3368,168 @@ T.asyncio.run(combat.finish_skirmish())
 eq(combat.skirmish_seconds, 16, 'stop the new wait immediately on death')
 
 
+# ---------------------------------------------------------------- the campaign's story bot (matrix 51116573334)
+def _foe(x, y, on=True, at=(100, 100)):
+    return {'name': 'Ghoul', 'x': x, 'y': y, 'z': 7, 'dist': max(abs(x - at[0]), abs(y - at[1])), 'onMe': on}
+
+
+_three = [_foe(101, 100), _foe(99, 100), _foe(100, 102)]
+eq(TC.story_retreat_due('shield', 100, 71, 100, _three, True), None, 'three beside it, 71 % shield: it fights')
+eq(TC.story_retreat_due('shield', 100, 70, 100, _three, True), 'pack', 'at 70 %: it steps back before it is surrounded')
+eq(TC.foot_retreat_due('shield', 100, 70, 100, [], [], 14.0), None, 'the shared rule alone stayed there')
+eq(TC.story_retreat_due('melee', 70, 0, 100, _three, True), 'pack', 'another role: its health')
+eq(TC.story_retreat_due('shield', 100, 100, 100, [_foe(100 + d, 101) for d in (-2, -1, 0, 1, 2)], True), 'pack', 'five beside it: at any pool')
+eq(TC.story_retreat_due('shield', 100, 55, 100, [_foe(104, 100), _foe(105, 100)], True), 'mana', 'two shooters on it and half the shield gone')
+eq(TC.story_retreat_due('shield', 100, 55, 100, [_foe(104, 100), _foe(105, 100, on=False)], True), None, 'one on it: the potions keep up')
+eq(TC.story_retreat_due('shield', 100, 56, 100, [_foe(104, 100), _foe(105, 100)], True), None, 'over STORY_POOL')
+eq([TC.story_retreat_due('shield', 100, 10, 100, f, y) for f, y in ((None, True), ([], True), (_three, False))], [None] * 3,
+   'no answer, no monster or no fight: the shared rule decides')
+eq([TC.foot_rested('pack', h, m, 100) for h, m in ((100, 69), (79, 100), (80, 70))], [False, False, True], 'a pack retreat waits for both pools')
+
+
+class StoryFight(StalePosRetreatProbe):
+    """a story bot with an `!tester foes` answer in hand"""
+    cls, foes = 'Mystic', []
+
+    def __init__(self, trail=3):
+        StalePosRetreatProbe.__init__(self)
+        self.trail, self.tallied = [(1, 0)] * trail, []
+
+    def foes_now(self):
+        return self.foes
+
+    def tally_count(self, key):
+        self.tallied.append(key)
+
+    def casting(self, now=None):   # the bot's own: no spell being cast
+        return False
+
+
+_nav_was, T.NAV.nav = T.NAV.nav, None
+T.TE.step_pause = lambda rng: (0, False)
+try:
+    # the retreat asks the story's rule, and only for the story
+    _sf = StoryFight()
+    _sf.foes, _sf.mana, _sf.hit_at = _three, 65, _sf.clock
+    eq(T.asyncio.run(_sf.retreat_if_due()), True, 'a pack beside it at 65 %: back along its trail')
+    eq((_sf.sent[:3], _sf.step_events.get('retreat pack')), ([(-1, 0)] * 3, 1), 'three steps out, noted')
+    _sf = StoryFight()
+    _sf.foes, _sf.mana, _sf.hit_at, _sf.only = _three, 65, _sf.clock, 'foot'
+    eq((T.asyncio.run(_sf.retreat_if_due()), _sf.sent), (False, []), 'the foot walk keeps the shared rule')
+
+    # distance
+    _kf = StoryFight()
+    _kf.foes = [_foe(101, 100)]
+    eq((T.asyncio.run(_kf.keep_distance()), _kf.sent, _kf.trail), (True, [(-1, 0)], [(1, 0)] * 2), 'a monster at its side: one step back the way it came')
+    eq((T.asyncio.run(_kf.keep_distance()), len(_kf.sent)), (False, 1), 'not two steps at once (STORY_KITE_GAP)')
+    eq((_kf.tallied, _kf.retreating), (['move:kite'], False), 'counted, and no retreat left open')
+    _kf.clock += TC.STORY_KITE_GAP
+    eq((T.asyncio.run(_kf.keep_distance()), len(_kf.sent)), (False, 1), 'two tiles away: it stands and casts')
+    for _what, _set in [('a melee class stays', {'cls': 'Templar'}), ('another walk stays', {'only': 'foot'}), ('a check stays', {'foot_campaign': False}),
+                        ('a retreat goes on', {'retreating': True}), ('the steps of one fight are bounded', {'kite_n': TC.STORY_KITE_STEPS, 'kite_at': 8.0}),
+                        ('no answer: no step', {'foes': []})]:
+        _kf = StoryFight()
+        _kf.foes = [_foe(101, 100)]
+        for _k, _v in _set.items():
+            setattr(_kf, _k, _v)
+        eq((T.asyncio.run(_kf.keep_distance()), _kf.sent), (False, []), _what)
+    _kf = StoryFight()
+    _kf.foes, _kf.kite_n, _kf.kite_at = [_foe(101, 100)], TC.STORY_KITE_STEPS, _kf.clock - TC.STORY_KITE_REST - 1
+    eq((T.asyncio.run(_kf.keep_distance()), _kf.kite_n), (True, 1), 'a new fight: the count begins anew')
+    _kf = StoryFight()
+    _kf.foes = [_foe(101, 100), _foe(99, 100)]
+    eq((T.asyncio.run(_kf.keep_distance()), _kf.sent), (False, []), 'a monster on the way back: no step into it')
+finally:
+    T.TE.step_pause, T.NAV.nav = _pace, _nav_was
+
+# a fresh answer only
+_fb = _ty678.SimpleNamespace(args=_ty678.SimpleNamespace(only='story', foot_campaign=True), helper={'foes': {'foes': _three + ['x']}}, foes_at=0.0)
+_fio = T.ExploreIO.__new__(T.ExploreIO)
+_fio.bot, _fio.now = _fb, lambda: T.FOES_FRESH
+eq((_fio.foes_now(), _fio.foes_on()), (_three, 3), 'the monsters of the answer')
+_fio.now = lambda: T.FOES_FRESH + 0.1
+eq((_fio.foes_now(), _fio.foes_on()), (None, 0), 'an old answer is none')
+
+
+# pull few: the story fights on where it stands while two or more are on it; every other walk keeps its 12 s
+class StorySkirmish(Skirmish):
+    def __init__(self, seconds, on, only='story'):
+        Skirmish.__init__(self, seconds, True)
+        self.only, self.on = only, on
+
+    def under_attack(self):
+        return self.in_fight(0)
+
+    def foes_on(self):
+        return self.on
+
+    async def keep_distance(self):
+        return False
+
+    async def retreat_if_due(self):
+        return False
+
+
+for _secs, _on, _only, _want in [(300, 3, 'story', TC.STORY_SKIRMISH), (300, 1, 'story', 12), (20, 3, 'story', 20), (300, 3, 'foot', 12)]:
+    combat = StorySkirmish(_secs, _on, _only)
+    T.asyncio.run(combat.finish_skirmish())
+    eq(combat.elapsed, _want, 'the fight before the next step: %s, %d on it' % (_only, _on))
+
+
+# the backpack: one opcode a message is all the engine reads, so the story sends the use alone; every other run keeps its packet
+for _only, _want in [('story', TC.use_packet((0xFFFF, 3, 0), 1988)), ('foot', TC.open_bag_packets(1988)), (None, TC.open_bag_packets(1988))]:
+    _args = A()
+    _args.only, _args.foot_campaign = _only, _only is not None
+    _bb = T.TesterBot(12, dict(bot), _args, 1, T.Results(1), {'rotation': [], 'heal': None})
+    _bb.conn, _bb.cid, _bb.alive, _bb.died = KC(), 0x1000000c, True, False
+    T.asyncio.run(T.ExploreIO(_bb, {'stop': False, 'until': 1e12}).open_bag(1988))
+    eq(_bb.conn.out, [_want], 'the packets that open the backpack: %s' % _only)
+
+# the death record: the server's, one that comes late, and none
+_REC = {'pos': {'x': 900, 'y': 901, 'z': 8}, 'level': 37, 'health': 55, 'maxHealth': 400, 'mana': 0, 'maxMana': 900,
+        'worn': [{'slot': 'armor', 'id': 3, 'name': 'Robe'}], 'potions': [{'id': 7620, 'name': 'mana potion', 'n': 4}],
+        'near': 4, 'onMe': 3, 'foes': 6, 'foeNames': {'Ghoul': 6}, 'by': [['Ghoul', 3, 210]]}
+_LINE = '[tester-helper] death ' + json.dumps(_REC)
+_was = T.WORLDWALK.get('foot')
+
+
+def _dying(only='story'):
+    args = A()
+    args.only, args.foot_campaign = only, True
+    res = T.Results(1)
+    res.activity = io.StringIO()
+    b = T.TesterBot(19, dict(bot), args, 1, res, {'rotation': [], 'heal': None})
+    b.last, b.died, b.health, b.last_pos = 'worldwalk', False, 40, (1, 2, 7)
+    T.WORLDWALK['foot'] = {b.name: {'state': {'current': 'act:ato1:kill'}}}
+    return b, T.WORLDWALK['foot'][b.name]['state'], res
+
+
+try:
+    _db, _st, _res = _dying()
+    _db.on_text(_LINE)
+    _db.on_death()
+    _e = _st['death_log'][0]
+    eq((_e['source'], _e['target'], _e['pos'], _e['health'], _e['mana'], _e['worn'][0]['name'], _e['potions'][0]['n'], _e['near'], _e['by']),
+       ('server', 'act:ato1:kill', [900, 901, 8], 55, 0, 'Robe', 4, 4, [['Ghoul', 3, 210]]), 'the server\'s record in the bot\'s state')
+    ok('wore armor Robe; potions 4 mana potion; 4 monsters near, 3 on it, 6 in view (6 Ghoul); hit by Ghoul 3x 210 (server)'
+       in _res.activity.getvalue(), 'and in the activity log: ' + _res.activity.getvalue())
+    _db, _st, _res = _dying()
+    _db.on_death()
+    eq((_st['death_log'][0]['source'], _st['death_log'][0]['worn'], _st['death_log'][0]['pos']), ('bot', None, [1, 2, 7]),
+       'no record: the bot\'s own view, the rest unknown')
+    ok('wore unknown; potions unknown' in _res.activity.getvalue(), 'unknown is said, never "nothing"')
+    _db.on_text(_LINE)
+    eq((len(_st['death_log']), _st['death_log'][0]['source'], _st['death_log'][0]['near']), (1, 'server', 4), 'a late record fills the same entry')
+    ok('death record: at 900,901,8' in _res.activity.getvalue(), 'and is logged')
+    _db, _st, _res = _dying('foot')
+    _db.on_text(_LINE)
+    _db.on_death()
+    eq(('death_log' in _st, 'wore' in _res.activity.getvalue()), (False, False), 'no other run records it')
+finally:
+    T.WORLDWALK['foot'] = _was
+eq(T.TesterBot(20, dict(bot, balance=61725), A(), 1, T.Results(1), {'rotation': [], 'heal': None}).story_gold, 61725, 'the setup\'s test gold is known to the bot')
+
+
 for f in FAILS:
     print('FAIL ' + f)
 print('testers_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
