@@ -185,24 +185,34 @@ local function distance(a, b)
 end
 
 -- the nearest monster in view becomes the target (a spell that needs one); false when there is none
-local function targetNearest(range)
+local function targetNearest(range, sceneId, selectTarget)
   local player = me()
   if not player then return false end
   local pos = player:getPosition()
   local ok, list = pcall(function() return g_map.getSpectators(pos, false) end)
   if not ok or type(list) ~= 'table' then return false end
-  local best, bestD
+  local best, bestD, count = nil, nil, 0
   for _, c in ipairs(list) do
     local okM, isMonster = pcall(function() return c:isMonster() end)
     if okM and isMonster and not (ChaosTargetGuard and ChaosTargetGuard.isSummon(c)) then
       local okP, cp = pcall(function() return c:getPosition() end)
       if okP and cp and cp.z == pos.z then
+        count = count + 1
         local d = distance(pos, cp)
         if (not range or (d <= range and c:getHealthPercent() > 0)) and (bestD == nil or d < bestD) then best, bestD = c, d end
       end
     end
   end
-  if not best then return false end
+  if not best or (sceneId and count ~= 1) then return false end
+  if sceneId then
+    local p = best:getPosition()
+    if p.x ~= pos.x and p.y ~= pos.y then return false end
+    if sceneId == 257 or sceneId == 344 or sceneId == 440 then
+      g_game.turn(p.x > pos.x and East or p.x < pos.x and West or p.y > pos.y and South or North)
+    end
+    log(('scene %d single distance %d'):format(sceneId, bestD))
+    if not selectTarget then return true end
+  end
   -- Game.attack toggles the current target off when sent twice.
   local keep = g_game.getAttackingCreature() == best
   if not keep then g_game.attack(best) end
@@ -232,7 +242,7 @@ local function act(a)
     log('rank ' .. a.spell)
     g_game.talk(L.RANK_SAY .. a.spell .. ' ' .. L.RANK)
   elseif what == 'caption' then
-    if cfg.mode == 'new' and cfg.class == 'templar' then
+    if cfg.mode == 'new' then
       g_game.talk('!film ' .. a.caption.spell)
     end
     local text = L.captionText(a.caption, rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr)
@@ -243,12 +253,10 @@ local function act(a)
   elseif what == 'cast' then
     local s = L.spell(a.spell)
     if not s then return log('fail no spell ' .. tostring(a.spell)) end
-    if cfg.mode == 'new' and cfg.class == 'templar' and s.needTarget then
-      if not targetNearest(s.range) then return T.finish('no target for ' .. s.id, false) end
-    elseif s.needTarget and not beastFilm() and not targetNearest() then
+    if cfg.mode ~= 'new' and s.needTarget and not targetNearest() then
       log('no monster to target for ' .. s.name)
     end
-    if beastFilm() then
+    if cfg.mode == 'new' then
       pending = a.spell
       log(('attempt %d at %d ms'):format(a.spell, g_clock.millis()))
     end
@@ -262,7 +270,7 @@ local function act(a)
 end
 
 -- Advance serially so a slow frame or a late cooldown cannot compress the next gap.
-local function playBeast(list, startAt)
+local function playNew(list, startAt)
   local index, shift, waiting = 1, 0, nil
   local function step()
     if finished then return end
@@ -292,7 +300,7 @@ local function playBeast(list, startAt)
           return later(2700, step)
         end
       end
-      if s.needTarget and not targetNearest(s.range) then
+      if s.id ~= 248 and not targetNearest(s.needTarget and s.range or 3, s.id, s.needTarget) then
         if now - due > 20000 then return T.finish('no target for ' .. s.id, false) end
         return later(250, step)
       end
@@ -306,7 +314,7 @@ local function playBeast(list, startAt)
 end
 
 local function play(list, startAt)
-  if beastFilm() then return playBeast(list, startAt) end
+  if cfg.mode == 'new' then return playNew(list, startAt) end
   local limit = cfg.seconds * 1000
   for _, a in ipairs(list) do
     if a.at >= 0 then
@@ -329,7 +337,28 @@ local function play(list, startAt)
   end
 end
 
+-- Only this armed client process. Do not write options or mute combat FX.
+local function clearBackdrop()
+  local weather, fx, notices = modules.game_chaosweather, modules.game_visualfx, modules.game_chaosnotify
+  if weather then
+    weather.setEnabled(false)
+    weather.setAmbientEnabled(false)
+  end
+  if fx then
+    fx.onOption('weather', false)
+    fx.onOption('ambientParticles', false)
+    fx.onOption('atmosphere', 1) -- AtmosLogic.OFF
+    fx.onOption('screenGrade', false)
+  end
+  if notices then
+    notices.hideAllNotifications()
+    notices.addNotification = function() end
+    notices.showDanger = function() end
+  end
+end
+
 local function tour()
+  if cfg.mode == 'new' then clearBackdrop() end
   pcall(function() g_game.setChaseMode(DontChase) end)
   local list, length = L.timelineFor(cfg)
   if not list then

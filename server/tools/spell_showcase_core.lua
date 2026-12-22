@@ -1,12 +1,12 @@
 -- Spell showcase pack, the pure part (O692, TEST ONLY: server/README.md "Spell showcase video (O692)").
 -- tools/ci/unity_live_check.sh with UL_SPELL_SHOWCASE=1 copies spell_showcase.lua and this file into data/scripts of the run's own server
--- (never into the install, never into the repository's data). They keep a pack of weak monsters round a showcase character so that the
--- spells of the film always have a target: no health or damage of any monster or player is changed, a monster that dies is replaced.
+-- (never into the install, never into the repository's data). Only forms uses the ordinary pack. New uses a single durable target.
 -- Plain Lua 5.1 / LuaJIT / 5.3; tests/spell_showcase_test.lua.
 
 ShowcaseCore = ShowcaseCore or {}
 local C = ShowcaseCore
 
+C.NEW = os.getenv("UL_SPELL_SHOWCASE_MODE") == "new"
 C.PREFIX = "Showcase "       -- a showcase character is named "Showcase Elementalist" (letters only)
 C.WANT = 6                   -- monsters kept round the character
 C.RADIUS = 5                 -- tiles: a monster this near counts

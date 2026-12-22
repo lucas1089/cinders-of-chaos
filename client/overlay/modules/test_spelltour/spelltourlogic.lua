@@ -289,23 +289,26 @@ function L.newTimeline(class)
   end
   t = L.GRACE_MS
   local S = {ready = {}, group = {}}
+  -- !film can restore the origin after a dash. The engine pacifies
+  -- a teleported caster for about two seconds (tester_helper SU.lane).
+  local stageLead = 3000
   local function castOne(id, caption, before)
-    local at = math.max(t + L.CAPTION_LEAD_MS, readyAt(S, id))
+    local at = math.max(t + stageLead, readyAt(S, id))
     if before then at = math.max(at, t + L.PICK_SETTLE_MS + 300) end
-    add({at = at - L.CAPTION_LEAD_MS, ['do'] = 'caption', caption = caption})
+    add({at = at - stageLead, ['do'] = 'caption', caption = caption})
     if before then
-      before.at = at - L.CAPTION_LEAD_MS + 100
+      before.at = at - stageLead + 100
       add(before)
     end
     add({at = at, ['do'] = 'cast', spell = id})
     cast(S, id, at)
     -- Let the last burn, marks, phased hits, aura, buff and heal pulses
     -- expire before the next caption. Keep the real cooldown floor above.
-    local tail = class == 'templar' and ({
-      [418]=9000, [419]=4500, [420]=9000, [421]=8500, [422]=9500,
-      [423]=61500, [424]=16500, [425]=9500, [426]=7500
-    })[id]
-    t = at + (tail or L.AFTER_MS)
+    -- All 21 blocks have the same nine slots. Include the last pulse,
+    -- the rendered sprite and the delayed hits of Forms in each take.
+    local slot = (id - 256) % 9 + 1
+    local tail = ({12000, 10000, 10000, 10000, 10000, 62500, 17500, 12500, 10000})[slot]
+    t = at + tail
   end
   add({at = t, ['do'] = 'phase', name = 'new spells'})
   if class == 'beastmaster' then
