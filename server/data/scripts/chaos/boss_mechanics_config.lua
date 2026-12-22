@@ -20,6 +20,8 @@
 --               split total share; nobody in it: everyone takes missShare), los (a room-wide blast after hideMs; hide
 --               behind a pillar); every = ms between two, below = from this health fraction on
 --               a channel's totem: totemHealth x (1 + totemPerExtra x (players - 1)), players counted at most totemMaxPlayers
+--               Count up to the encounter's admission limit, five for open-world solo bosses and the reference
+--               group size for dormant bosses. Pocket copies use their own party limit.
 --   softEnrage  from `at` seconds on the boss hits +perMin per minute harder, at most maxMult
 --   phases      (O966) fight phases at health fractions: {{at, element, text, hit, fallback}, ...}; phase i + 1 from phases[i].at
 --               on, its element for the share hits; a telegraph or timed mechanic with phases = {n, ...} runs only in those
@@ -123,7 +125,7 @@ local CFG = {
 					groupOnly = true, text = "%s opens an Event Horizon! Stand in the circle together!",
 					tip = "A circle opens: at least three players stand in it to split the hit; nobody in it hurts everyone."},
 				{key = "oblivion", label = "Oblivion", kind = "channel", channelMs = 9000, every = 55000, below = 0.6,
-					totemType = WARD, totemName = "Void Anchor", totemHealth = 120000, totemPerExtra = 0.05, share = 0.6,
+					totemType = WARD, totemName = "Void Anchor", totemHealth = 120000, totemPerExtra = 0.05, totemMaxPlayers = 40, share = 0.6,
 					hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA",
 					text = "%s channels Oblivion! Destroy the Void Anchor!",
 					tip = "A Void Anchor appears while he channels: kill it before the cast bar ends."}
@@ -182,7 +184,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "dirge", label = "Dirge of the Empty Throne", kind = "channel", channelMs = 10000, every = 60000,
-					below = 0.75, totemType = WARD, totemName = "Hollow Totem", totemHealth = 12000, totemPerExtra = 1.0,
+					below = 0.75, totemType = WARD, totemName = "Hollow Totem", totemHealth = 12000, totemPerExtra = 1.0, totemMaxPlayers = 5,
 					share = 0.5, hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA",
 					text = "%s sings the Dirge! Destroy the Hollow Totem!",
 					tip = "A Hollow Totem rises while he sings: kill it (about 8 s alone) before the cast ends."}
@@ -231,7 +233,7 @@ local CFG = {
 			fair = {refLevel = 900},
 			timed = {
 				{key = "dirge", label = "Dirge of the Empty Throne", kind = "channel", channelMs = 9000, every = 60000,
-					below = 0.8, totemType = WARD, totemName = "Hollow Totem", totemHealth = 15000, totemPerExtra = 1.0,
+					below = 0.8, totemType = WARD, totemName = "Hollow Totem", totemHealth = 15000, totemPerExtra = 1.0, totemMaxPlayers = 5,
 					share = 0.6, hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA",
 					text = "%s sings the Dirge! Destroy the Hollow Totem!", tip = "Kill the Hollow Totem before the cast ends."},
 				{key = "crown_of_night", label = "Crown of Night", kind = "los", hideMs = 3500, every = 70000, below = 0.5,
@@ -264,7 +266,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "last_light", label = "The Last Light", kind = "channel", channelMs = 9000, every = 60000, below = 0.3,
-					totemType = WARD, totemName = "Ember Totem", totemHealth = 15000, totemPerExtra = 1.0, share = 0.7,
+					totemType = WARD, totemName = "Ember Totem", totemHealth = 15000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.7,
 					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
 					text = "%s is gathering flame! Destroy the Ember Totem!", tip = "Kill the Ember Totem before the cast ends."}
 			},
@@ -348,7 +350,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "furnace_heart", label = "Furnace Heart", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
-					totemType = WARD, totemName = "Bellows Totem", totemHealth = 15000, totemPerExtra = 1.0, share = 0.5,
+					totemType = WARD, totemName = "Bellows Totem", totemHealth = 15000, totemPerExtra = 1.0, totemMaxPlayers = 1, share = 0.5,
 					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
 					text = "%s stokes the Furnace Heart! Destroy the Bellows Totem!",
 					tip = "A Bellows Totem rises while he stokes the furnace: kill it (about 5 s alone) before the cast ends."}
@@ -423,7 +425,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "bone_requiem", label = "Bone Requiem", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
-					totemType = WARD, totemName = "Bone Totem", totemHealth = 12000, totemPerExtra = 1.0, share = 0.5,
+					totemType = WARD, totemName = "Bone Totem", totemHealth = 12000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
 					hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA",
 					text = "%s chants the Bone Requiem! Destroy the Bone Totem!", tip = "Kill the Bone Totem in time."}
 			},
@@ -614,7 +616,7 @@ local CFG = {
 			fair = {refLevel = 300},
 			timed = {
 				{key = "devour_standard", label = "Devour the Standard", kind = "channel", channelMs = 9000, every = 55000,
-					below = 0.8, totemType = WARD, totemName = "Gnawed Standard", totemHealth = 15000, totemPerExtra = 0.5,
+					below = 0.8, totemType = WARD, totemName = "Gnawed Standard", totemHealth = 15000, totemPerExtra = 0.5, totemMaxPlayers = 20,
 					share = 0.5, hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA",
 					text = "%s starts to devour the standard! Destroy it!", tip = "Kill the Gnawed Standard before the cast ends."},
 				{key = "shared_oath", label = "Shared Oath", kind = "soak", radius = 2, total = 1.2, min = 2, missShare = 0.5,
@@ -690,7 +692,7 @@ local CFG = {
 					hit = "shadow_hit", fallback = "CONST_ME_MORTAREA", tip = "Walk out once it stops."}
 			},
 			timed = {{key = "eclipse", label = "Eclipse", kind = "channel", channelMs = 9000, every = 55000, below = 0.7,
-				totemType = WARD, totemName = "Gloom Totem", totemHealth = 150000, totemPerExtra = 0.05, share = 0.6,
+				totemType = WARD, totemName = "Gloom Totem", totemHealth = 150000, totemPerExtra = 0.05, totemMaxPlayers = 20, share = 0.6,
 				hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA", text = "%s channels the Eclipse! Destroy the Gloom Totem!",
 				tip = "Kill the Gloom Totem in time."}},
 			ref = {health = 20000000, heal = 1200, dps = 52000, uptime = 1, players = 20}
@@ -761,7 +763,7 @@ local CFG = {
 			},
 			timed = {
 				{key = "hexbind", label = "Hexbind", kind = "channel", channelMs = 8000, every = 70000, below = 0.6,
-					totemType = WARD, totemName = "Hex Idol", totemHealth = 50000, totemPerExtra = 0.05, share = 0.6,
+					totemType = WARD, totemName = "Hex Idol", totemHealth = 50000, totemPerExtra = 0.05, totemMaxPlayers = 5, share = 0.6,
 					hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA", text = "%s channels a Hexbind! Destroy the Hex Idol!",
 					tip = "Kill the Hex Idol before the cast ends."}
 			},
@@ -870,6 +872,7 @@ for key, spec in pairs(POCKET.bosses) do
 		if m.totemHealth then
 			m.totemHealth = round(m.totemHealth * k)
 			m.totemPerExtra = POCKET.perExtra
+			m.totemMaxPlayers = POCKET.players
 		end
 	end
 	p.ref = {health = POCKET.health, heal = POCKET.heal, dps = POCKET.dps, uptime = POCKET.uptime, players = 1, limit = 900}
