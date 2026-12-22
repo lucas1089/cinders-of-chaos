@@ -39,7 +39,7 @@
 #                   UL_SPELL_SHOWCASE_MODE=new (O982): the film of the new spells instead: one staff character per class of UL_SPELL_SHOWCASE_CLASSES (a comma list
 #                   of the keys of test_spelltour NEW_CLASSES, warrior ... sentinel; NEW_SHOWCASE_VOCATIONS below), half hurt so that a heal lands; needs
 #                   UL_WIDE_SPELL_IDS=1. WORK/spell-new-CLASS.env adds CHAOS_SPELLTOUR_MODE=new
-#   UL_TESTER_RUN=N  (--serve-only) the live tester run of .github/workflows/live-testers.yml (server/README.md "Live tester run in CI"): N tester bots (1 to 20) made by
+#   UL_TESTER_RUN=N  (--serve-only) the live tester run of .github/workflows/live-testers.yml (server/README.md "Live tester run in CI"): N tester bots (1 to 21) made by
 #                   server/tools/testers.py setup in this run's database (levels UL_TESTER_LEVELS, default 150,500,1000,1800 in turn; classes UL_TESTER_CLASSES, default auto),
 #                   the TEST ONLY tester helper installed, the closed switch on, the guard key file the bots read. WORK/testers.env (mode 600) holds what
 #                   tools/ci/live_testers.sh needs, the database login of the run included
@@ -724,7 +724,7 @@ PY
 # WORK/testers.env for tools/ci/live_testers.sh. Nothing secret is printed.
 setup_tester_run() {
   local n=$UL_TESTER_RUN levels=${UL_TESTER_LEVELS:-150,500,1000,1800} classes=${UL_TESTER_CLASSES:-auto} state="$WORK/testers" keyfile="$RUN/tester-key"
-  if ! [[ "$n" =~ ^[0-9]+$ ]] || [ "$n" -lt 1 ] || [ "$n" -gt 20 ]; then die "UL_TESTER_RUN must be a number from 1 to 20"; fi
+  if ! [[ "$n" =~ ^[0-9]+$ ]] || [ "$n" -lt 1 ] || [ "$n" -gt 21 ]; then die "UL_TESTER_RUN must be a number from 1 to 21 (21: every class once)"; fi
   [[ "$levels" =~ ^[0-9]+(,[0-9]+)*$ ]] || die "UL_TESTER_LEVELS: levels separated by commas"
   log "live tester run: $n testers (levels $levels), the closed switch, the key file"
   printf 'on\n' > "$SERVER/data/chaos_testers_closed"
