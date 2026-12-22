@@ -8507,7 +8507,8 @@ class ProofIO(SpellIO):
         self.ran, self.bar, self.ally_bar, self.d, self.hp = [], set(), set(), None, 100
         self.tapping, self.helped = False, []
         self.parties = []
-        self.answers = {'spellup state': {'on': True}, 'spellup log': lambda io: io.log(), 'spellup hurt 75': lambda io: io.hurt()}
+        self.answers = {'spellup state': {'on': True}, 'spellup log': lambda io: io.log(), 'spellup hurt 75': lambda io: io.hurt(),
+                        'mount state': {'pz': False}, 'spellup lane rat': {'ready': True, 'mob': 1}}
 
     async def helper(self, command, kind, wait=4.0):
         self.helped.append(command)
@@ -8593,6 +8594,27 @@ class NewSpellProofs(unittest.TestCase):
     def go(self, io, level=100, cls='Warrior'):
         return run(TX.check_new_spells(io, 'Tester New', cls, level))
 
+    def test_lane_and_companion(self):
+        io = ProofIO(WARRIOR_NEW)
+        io.answers['mount state'] = None
+        self.assertEqual(self.go(io).status, TX.SKIP)
+        self.assertFalse(io.cast)
+        io = ProofIO([spell('wolf', 'attack', 1, id=301), spell('howl', 'attack', 1, id=303)])
+        base = io.said_and_heard
+
+        async def say(text, gap):
+            if text == 'vael ferh':
+                io.cast.append(text)
+                return []
+            return await base(text, gap)
+        io.said_and_heard = say
+        io.by_words['wolf'] = ['You have no companion out. Call it with Wild Bond.']
+        r = self.go(io, cls='Beastmaster')
+        self.assertEqual(io.cast, ['vael ferh', 'wolf', 'vael ferh', 'howl'])
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('301=companion', r.detail)
+        self.assertIn('hits 1', r.detail)
+
     def test_the_slots_come_from_the_line_configs(self):
         slots = TX.new_spells_slots()
         self.assertEqual(len(slots), 189, 'every new spell of the 21 classes')
@@ -8612,7 +8634,7 @@ class NewSpellProofs(unittest.TestCase):
         self.assertEqual(io.moves, ['hunt'], 'out of the protection zone first')
         self.assertIn('spellup hurt 75', io.helped, 'above the bot\'s own heal at 70')
         self.assertIn(('ally', 'buffs', 'off'), io.asked, 'the party member\'s bar is switched off too')
-        self.assertIn('spellup mob', io.helped)
+        self.assertIn('spellup lane rat', io.helped)
         self.assertIn('spellup ally Tester Bbb', io.helped)
         self.assertEqual(io.helped[-1], 'spellup mob clear', 'the Rats go at the end')
         self.assertEqual(io.parties, [('Tester Bbb',), ('leave', 'Tester Bbb')], 'the party is left')
@@ -8675,17 +8697,17 @@ class NewSpellProofs(unittest.TestCase):
     def test_target_preconditions(self):
         # live run 50925580758: attacks with no Rat beside the bot and casts on a protection zone tile are the spot, not the spell
         io = ProofIO(WARRIOR_NEW, broken=('hit', 'icon'))
-        io.answers['spellup mob'] = {'mob': 0}
+        io.answers['spellup lane rat'] = {'mob': 0}
         r = self.go(io)
         self.assertEqual(r.status, TX.SKIP, r.detail)
-        self.assertIn('256 (A1): no Rat could be made beside the bot', r.detail)
-        self.assertIn('263: no Rat could be made beside the bot', r.detail)
+        self.assertIn('256=setup: no verified adjacent Rat', r.detail)
+        self.assertIn('263=setup: no verified adjacent Rat', r.detail)
         io = ProofIO(WARRIOR_NEW, broken=('hit',))
-        io.answers['spellup mob'] = {'mob': 3}
+        io.answers['spellup lane rat'] = {'ready': True, 'mob': 1}
         r = self.go(io)
         self.assertEqual(r.status, TX.FAIL, 'Rats beside the bot and no hit: the bug stays')
         self.assertIn('256 (A1) hit nothing with its id', r.detail)
-        self.assertGreaterEqual(io.helped.count('spellup mob'), 2, 'fresh Rats before each target spell')
+        self.assertGreaterEqual(io.helped.count('spellup lane rat'), 2, 'fresh Rats before each target spell')
 
         class Pz(ProofIO):
             async def go(self, place):
@@ -8695,6 +8717,8 @@ class NewSpellProofs(unittest.TestCase):
         io.answers['mount state'] = {'pz': True}
         r = self.go(io)
         self.assertEqual(r.status, TX.SKIP)
+        self.assertFalse(io.cast)
+        self.assertIn('spellup lane', io.helped)
         self.assertIn('lot 9 proofs not run: the bot stands in a protection zone at its hunt', r.detail)
         self.assertEqual(io.moves, ['hunt', 'hunt'], 'one more trip to the hunt first')
         io = Pz(WARRIOR_NEW)
@@ -8753,7 +8777,7 @@ class NewSpellProofs(unittest.TestCase):
 
     def test_no_wide_ids_on_the_login_is_named_not_failed(self):
         r = self.go(ProofIO(WARRIOR_NEW, wide=False))
-        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(r.status, TX.SKIP, r.detail)
         self.assertIn('0xA4 0', r.detail)
         self.assertIn('the bot login asks no wide spell ids', r.detail)
 
@@ -8799,7 +8823,7 @@ class NewSpellProofs(unittest.TestCase):
         io = ProofIO(WARRIOR_NEW, wide=False)
         io.stray = [(1.0, 'cooldown', 300, 1234), (1.0, 'cooldown', 256, 999999 // 2)]   # an id never cast, a cast id with a time far off
         r = self.go(io)
-        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(r.status, TX.SKIP, r.detail)
         self.assertIn('the bot login asks no wide spell ids', r.detail)
         rows = [{'s': WARRIOR_NEW[0], 'refusal': None}]
         self.assertEqual(TX.cooldown_matches(rows, {256: 4100}), {256})

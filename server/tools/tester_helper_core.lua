@@ -3129,7 +3129,9 @@ function H.parseSpellup(arg)
 	end
 	local word, rest = s:match("^%s*(%a+)%s*(.-)%s*$")
 	word = word and word:lower()
-	if word == "mob" and rest:lower() == "clear" then -- phase 8c: the Rats of the earlier `mob` removed
+	if word == "lane" and (rest == "" or rest == "rat") then
+		return {what = "lane", rat = rest == "rat"}
+	elseif word == "mob" and rest:lower() == "clear" then -- phase 8c: the Rats of the earlier `mob` removed
 		return {what = "mob", clear = true}
 	elseif word == "hurt" then -- phase 8d, TEST ONLY: health to PERCENT (default 50) of the maximum, so a heal or a leech has something to heal
 		local p = rest == "" and 50 or tonumber(rest:match("^(%d+)$"))

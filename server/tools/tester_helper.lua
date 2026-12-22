@@ -6553,6 +6553,60 @@ local function suHealth(player)
 	return out
 end
 
+-- F2 only. A cardinal melee target with four clear steps behind it for leaps.
+-- Search outwards from the hunt, including when the hunt itself is in a PZ.
+function SU.lane(player, rat)
+	local here = player:getPosition()
+	local function free(p, origin)
+		local t = Tile(p)
+		return t and t:getGround() and not houseTile(t) and not t:hasFlag(TILESTATE_PROTECTIONZONE)
+			and not t:hasFlag(TILESTATE_BLOCKSOLID) and not t:hasFlag(TILESTATE_TELEPORT)
+			and not t:hasFlag(TILESTATE_FLOORCHANGE) and (origin or not t:getTopCreature())
+	end
+	local function stage(x, y)
+		local p = Position(x, y, here.z)
+		local origin = x == here.x and y == here.y
+		if not free(p, origin) then return end
+		for i = 1, 4 do
+			local d, clear = RINGS[i], true
+			for n = 1, 5 do
+				if not free(Position(x + n * d[1], y + n * d[2], here.z)) then
+					clear = false
+					break
+				end
+			end
+			if clear and (origin or player:teleportTo(p, false)) then
+				local actual = player:getPosition()
+				if actual.x ~= x or actual.y ~= y or actual.z ~= here.z then return {err = "lane redirected"} end
+				if not rat then return {ready = true} end
+				local q = Position(x + d[1], y + d[2], here.z)
+				local m = Game.createMonster("Rat", q, false, false)
+				if not m then return {err = "Rat spawn failed"} end
+				local id = player:getId()
+				SU.mobs[id] = SU.mobs[id] or {}
+				table.insert(SU.mobs[id], m:getId())
+				m:setMaxHealth(5000000)
+				m:setHealth(5000000)
+				player:setDirection(H.directionTo(p, q))
+				player:setTarget(m)
+				local target = player:getTarget()
+				return {ready = target and target:getId() == m:getId() or false, mob = 1}
+			end
+		end
+	end
+	for r = 0, 32 do
+		for dx = -r, r do
+			for dy = -r, r do
+				if math.max(math.abs(dx), math.abs(dy)) == r then
+					local result = stage(here.x + dx, here.y + dy)
+					if result then return result end
+				end
+			end
+		end
+	end
+	return {err = "no open lane outside protection"}
+end
+
 function commands.spellup(player, arg)
 	local w, usage = H.parseSpellup(arg)
 	if not w then
@@ -6742,6 +6796,8 @@ function commands.spellup(player, arg)
 		-- F2, TEST ONLY: health to the top before a probed cast (the new spells check stands at the hunt with its heals held; live run 50880851331: L737 / L741 died)
 		local gave = Chaos.heal(player, player:getMaxHealth() - player:getHealth())
 		tell(player, "spellup", {health = player:getHealth(), max = player:getMaxHealth(), gave = gave or 0})
+	elseif w.what == "lane" then
+		tell(player, "spellup", SU.lane(player, w.rat))
 	elseif w.what == "mob" then
 		-- three Rats beside the bot (a monster of the hunt would kill a bot of its own gear), for the casts of a combo that need a target: the helper's
 		-- own loop aims the bot at them. Made with Game.createMonster and left as they are
