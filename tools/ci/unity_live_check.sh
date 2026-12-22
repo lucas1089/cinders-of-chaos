@@ -14,6 +14,11 @@
 #   UL_OUT          folder for the reports and the summary (the artifact of the workflow); nothing secret goes in
 #   UL_ENGINE_TAR   a CindersOfChaos-Server-Linux.tar.gz already downloaded (else: gh release download, GH_TOKEN, read only)
 #   UL_ENGINE_REPO  repository of the releases (default GITHUB_REPOSITORY, else the origin of this checkout)
+#   UL_ENGINE_TAG   winpkg-N: the engine of this release instead of the newest one (.github/workflows/login-queue-live.yml)
+#   UL_ENGINE_PATCHES  NNNN,NNNN: the engine is downloaded first and must be built with these server/src-patches (tools/ci/login_queue_live.py engine:
+#                   the commit in the archive's BUILD_INFO.txt), else the run stops before the server is set up. WORK/engine-check.json holds the
+#                   result. Unset: no check
+#   UL_MAX_PLAYERS  config.lua maxPlayers of the run (the login queue test fills the server). Unset: the base value
 #   UL_LOGIN_PORT, UL_GAME_PORT, UL_DB_PORT   default 17171, 17172, 13306
 #   UL_IDENTITIES   default extended,chaos
 #   UL_GROUPS       default newplayer,temple,shop,shared,death,market,tester (the rift groups run last: its slots build a minute after the start)
@@ -131,6 +136,8 @@ LOGIN_PORT=${UL_LOGIN_PORT:-17171}
 GAME_PORT=${UL_GAME_PORT:-17172}
 DB_PORT=${UL_DB_PORT:-13306}
 IDENTITIES=${UL_IDENTITIES:-extended,chaos}
+MAX_PLAYERS=${UL_MAX_PLAYERS:-}
+[[ "$MAX_PLAYERS" =~ ^([1-9][0-9]{0,3})?$ ]] || { echo "UL_MAX_PLAYERS must be a number from 1 to 9999" >&2; exit 2; }
 GROUPS_TO_RUN=${UL_GROUPS:-newplayer,temple,shop,shared,death,market,tester}
 SERVER="$WORK/server"
 RUN="$WORK/run"
@@ -235,9 +242,10 @@ load_base_schema() {
 # ---------------------------------------------------------------------------------------------------- 3. config, install
 write_config() {
   log "config.lua (ports $LOGIN_PORT/$GAME_PORT, database, client guard in enforce mode, no shutdown at the daily save)"
-  python3 -I - "$SERVER/config.lua" "$LOGIN_PORT" "$GAME_PORT" "$DB_PORT" "$DBPASS" "$REPO/server/tools" <<'PY'
+  python3 -I - "$SERVER/config.lua" "$LOGIN_PORT" "$GAME_PORT" "$DB_PORT" "$DBPASS" "$REPO/server/tools" "$MAX_PLAYERS" <<'PY'
 import re, sys
 path, login, game, dbport, dbpass, tools = sys.argv[1:7]
+max_players = sys.argv[7] if len(sys.argv) > 7 else ''
 sys.path.insert(0, tools)
 import prod_config
 text = open(path, encoding='latin-1').read()
@@ -254,7 +262,8 @@ for key, value in want.items():
 for key, value in (('clientGuardMode', '"enforce"'), ('clientGuardKey', '""'), ('clientGuardAllowDevKey', 'false'),
                    ('serverSaveShutdown', 'false'), ('serverSaveClose', 'false'),
                    # the production respawn pace (prod_config.py): the base 1 a check left a hunt with many bots short of monsters
-                   ('rateSpawn', dict(prod_config.settings({'--public-host': 'x'}))['rateSpawn'])):
+                   ('rateSpawn', dict(prod_config.settings({'--public-host': 'x'}))['rateSpawn']),
+                   *([('maxPlayers', max_players)] if max_players else [])):   # UL_MAX_PLAYERS
     text, n = re.subn(r'^(%s\s*=\s*)[^\r\n]*' % key, lambda m: m.group(1) + value, text, count=1, flags=re.M)
     if n == 0:
         text = text.rstrip('\n') + '\n%s = %s\n' % (key, value)
@@ -377,18 +386,25 @@ install_switches() {
 
 # ---------------------------------------------------------------------------------------------------- 4. engine
 ENGINE_FROM=""
-fetch_engine() {
-  log "engine (tfs of the newest winpkg release with a Linux server)"
-  local repo=${UL_ENGINE_REPO:-${GITHUB_REPOSITORY:-}} tag="" id="" tar=${UL_ENGINE_TAR:-}
+ENGINE_TAR=""
+# get_engine: the archive (ENGINE_TAR) and where it is from (ENGINE_FROM, WORK/engine.txt), with UL_ENGINE_PATCHES also the check of its src-patches
+get_engine() {
+  log "engine (tfs of ${UL_ENGINE_TAG:-the newest winpkg release with a Linux server})"
+  local repo=${UL_ENGINE_REPO:-${GITHUB_REPOSITORY:-}} tag="" id="" tar=${UL_ENGINE_TAR:-} query='.[]'
+  if [ -z "$repo" ] && { [ -z "$tar" ] || [ -n "${UL_ENGINE_PATCHES:-}" ]; }; then
+    repo=$(git -C "$REPO" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+  fi
   if [ -z "$tar" ]; then
-    if [ -z "$repo" ]; then
-      repo=$(git -C "$REPO" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+    local releases="repos/$repo/releases?per_page=30"
+    if [ -n "${UL_ENGINE_TAG:-}" ]; then
+      [[ "$UL_ENGINE_TAG" =~ ^winpkg-[0-9]+$ ]] || die "UL_ENGINE_TAG must be winpkg-N"
+      releases="repos/$repo/releases/tags/$UL_ENGINE_TAG"; query='.'
     fi
     # REST only (gh release list is GraphQL): the releases come newest first
     while read -r t i; do
       tag=$t; id=$i; break
-    done < <(gh api "repos/$repo/releases?per_page=30" --jq '.[] | select(.tag_name | startswith("winpkg-")) | .tag_name as $t | .assets[] | select(.name == "CindersOfChaos-Server-Linux.tar.gz") | "\($t) \(.id)"')
-    [ -n "$tag" ] || die "no winpkg release with CindersOfChaos-Server-Linux.tar.gz in $repo"
+    done < <(gh api "$releases" --jq "$query"' | select(.tag_name | startswith("winpkg-")) | .tag_name as $t | .assets[] | select(.name == "CindersOfChaos-Server-Linux.tar.gz") | "\($t) \(.id)"')
+    [ -n "$tag" ] || die "no ${UL_ENGINE_TAG:-winpkg} release with CindersOfChaos-Server-Linux.tar.gz in $repo"
     mkdir -p "$WORK/engine-dl"
     tar="$WORK/engine-dl/CindersOfChaos-Server-Linux.tar.gz"
     if ! gh release download "$tag" -R "$repo" -p CindersOfChaos-Server-Linux.tar.gz -D "$WORK/engine-dl" --clobber > /dev/null 2>&1; then
@@ -400,12 +416,22 @@ fetch_engine() {
     ENGINE_FROM="given file $(basename "$tar")"
   fi
   [ -s "$tar" ] || die "the engine archive is empty"
+  ENGINE_TAR=$tar
+  echo "$ENGINE_FROM" > "$WORK/engine.txt"
+  if [ -n "${UL_ENGINE_PATCHES:-}" ]; then
+    python3 -I "$REPO/tools/ci/login_queue_live.py" engine --tar "$tar" --source "${tag:-$(basename "$tar")}" --repo "$repo" \
+      --patches "$UL_ENGINE_PATCHES" --out "$WORK/engine-check.json" || die "the engine ($ENGINE_FROM) did not pass the src-patch check"
+  fi
+}
+
+fetch_engine() {
+  [ -n "$ENGINE_TAR" ] || get_engine
+  local tar=$ENGINE_TAR
   # only the binary and its libraries (RUNPATH $ORIGIN/lib); the server folder of the archive is not used
   tar -xzf "$tar" -C "$SERVER" --strip-components=2 --wildcards '*/server/tfs' '*/server/lib/*'
   tar -xzf "$tar" -O --wildcards '*/BUILD_INFO.txt' 2>/dev/null | sed 's/^/   build info: /' | head -n 8 || true
   chmod 0755 "$SERVER/tfs"
   if ldd "$SERVER/tfs" 2>&1 | grep -q 'not found'; then ldd "$SERVER/tfs" | grep 'not found'; die "the engine lacks a library on this system"; fi
-  echo "$ENGINE_FROM" > "$WORK/engine.txt"
   echo "   $ENGINE_FROM, tfs $(du -h "$SERVER/tfs" | cut -f1), lib $(ls "$SERVER/lib" | wc -l) files"
 }
 
@@ -958,6 +984,8 @@ command -v mariadbd > /dev/null || die "mariadbd not found (apt-get install mari
 
 fresh=1
 if stage_done install && [ -x "$SERVER/tfs" ]; then fresh=0; log "server folder and schema kept from an earlier run (UL_RESUME)"; fi
+# an engine without a needed src-patch stops the run here, not after the quarter of an hour of the set-up
+if [ "$fresh" = 1 ] && [ -n "${UL_ENGINE_PATCHES:-}" ]; then get_engine; mark "engine check"; fi
 if [ "$fresh" = 1 ]; then prepare_base; mark "base server"; fi
 start_db; mark "database up"
 if [ "$fresh" = 1 ]; then
