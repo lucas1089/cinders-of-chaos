@@ -130,6 +130,7 @@ def worldwalk_facts(d, errors=0):
 
 
 def cell(text, width=300):
+    """a Markdown table cell; width None keeps the whole text (a FAIL reason cut at 300 hid the later spells of a class, run 50925580758)"""
     return str(text if text is not None else '').replace('|', '\\|').replace('\n', ' ')[:width]
 
 
@@ -160,7 +161,7 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
             for r in g['rows']:
                 out.append('| %s | %s | %s | %s | %s | %s | %s |' % (
                     cell(r.get('result')).upper(), cell(r.get('area')), cell(r.get('key')), cell(r.get('bot')), int(r.get('seconds') or 0),
-                    int(r.get('tries') or 0), cell(r.get('reason'))))
+                    int(r.get('tries') or 0), cell(r.get('reason'), None)))
             if g['notest']:
                 out += ['', '### No test yet', '', '| area | row | reason |', '|---|---|---|']
                 out += ['| %s | %s | %s |' % (cell(r.get('area')), cell(r.get('key')), cell(r.get('reason'))) for r in g['notest']]
@@ -211,7 +212,7 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
             for r in w['rows']:
                 out.append('| %s | %s | %s | %s | %s | %s | %s | %s |' % (
                     cell(r.get('result')).upper(), cell(r.get('region')), cell(r.get('kind')), cell(r.get('name')),
-                    cell(','.join(str(c) for c in r.get('at') or [])), cell(r.get('bot')), int(r.get('secs') or 0), cell(r.get('reason'))))
+                    cell(','.join(str(c) for c in r.get('at') or [])), cell(r.get('bot')), int(r.get('secs') or 0), cell(r.get('reason'), None)))
             out += ['', 'Regions by bot: %s.' % '; '.join('%s: %s' % (b, ', '.join(rs) or 'none') for b, rs in sorted(w['split'].items()))]
     else:
         c = facts.get('checks')
@@ -221,7 +222,7 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
             out += ['**%s**' % ', '.join('%s %d' % (k, v) for k, v in sorted(c['totals'].items())), '',
                     '| status | check | bot | class | detail |', '|---|---|---|---|---|']
             out += ['| %s | %s | %s | %s | %s |' % (cell(r.get('status')).upper(), cell(r.get('check')), cell(r.get('bot')), cell(r.get('class')),
-                                                     cell(r.get('detail'))) for r in c['rows']]
+                                                     cell(r.get('detail'), None)) for r in c['rows']]
     out += ['', '### Server errors', '']
     if errors:
         out += ['%d different error(s), %d in all (server-errors.txt has every traceback).' % (len(errors), sum(e['count'] for e in errors)), '',
