@@ -468,6 +468,14 @@ do
   local tracker = widget('UIMiniWindow', 'questTracker', container)
   tracker:hide()
   tracker.open, tracker.close = W.show, W.hide
+  eq(D.toggleQuestTracker(tracker), true, 'Quest Log button taken')
+  runEvents()
+  eq(tracker:isVisible(), true, 'button opens beside the dock')
+  eq(D.route('Quest Tracker'), true, 'card closes the same tracker')
+  eq(tracker:isVisible(), false, 'one toggle only')
+  eq(D.toggleQuestTracker(tracker), true, 'button reopens')
+  eq(D.toggleQuestTracker(tracker), true, 'button closes')
+  eq(tracker:isVisible(), false, 'closed by the button')
   for i = 1, 2 do
     eq(D.route('Quest Tracker'), true, 'tracker press taken'); runEvents()
     eq(tracker.parent, gameRoot, 'tracker lifted')

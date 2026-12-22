@@ -143,6 +143,16 @@ local hud = {r = before.r, ['r/a'] = before['r/a'], ['r/t'] = wd('bestiaryTracke
 check(#L.diff(before, hud).added == 0, 'a small HUD piece is no window by default')
 local dh = L.diff(before, hud, L.hudSet('Task Tracker'))
 check(#dh.added == 1 and dh.added[1] == 'r/t', 'the Task Tracker HUD counts for its own entry')
+do
+  local compact = {p = wd('PartyWindow', 'r', 176, 55)}
+  local other = {x = wd('partyFinderWindow', 'r', 420, 300)}
+  check(#L.entryDiff('Party', {}, compact).added == 1, 'compact party opened')
+  check(#L.entryDiff('Party', compact, {}).removed == 1, 'party starts open')
+  check(#L.entryDiff('Party', {}, other).added == 0, 'unrelated window cannot pass')
+  check(#L.entryDiff('Party', compact, {q = compact.p}).added == 0, 'reparenting is no toggle')
+  check(#L.entryDiff('Party Finder', {}, compact).added == 0, 'threshold unchanged elsewhere')
+  check(not L.partyKey({p = wd('PartyWindow', 'r', 176, 0)}), 'zero height cannot pass')
+end
 check(L.hudSet('Bank') == nil, 'an entry with no HUD piece has no keep set')
 for text, id in pairs(L.HUD) do
   check(L.NAMES[text] ~= nil and type(id) == 'string' and id ~= '', 'HUD piece of a named card: ' .. text)

@@ -193,16 +193,15 @@ local function tourEntry(view, item, done, viaMenu)
     return later(L.GAP_MS, done)
   end
   local how = viaMenu and 'menu' or 'entry'
-  local keep = L.hudSet(item.text)
   waitFor(function()
-    local d = L.diff(before, snapshot(), keep)
+    local d = L.entryDiff(item.text, before, snapshot())
     if #d.added > 0 or #d.removed > 0 then return d end
     return false
   end, L.OPEN_WAIT_MS, function()
     -- give a list a moment to fill, then read the change again (the window may have brought more with it)
     later(L.DRAW_MS, function()
       local now = snapshot()
-      local d = L.diff(before, now, keep)
+      local d = L.entryDiff(item.text, before, now)
       if item.text == 'Quest Tracker' then
         local tracker = rootWidget:recursiveGetChildById('questTracker')
         if not tracker or not tracker:isVisible() then return nothing('missing questTracker') end
@@ -231,8 +230,15 @@ local function tourEntry(view, item, done, viaMenu)
       elseif #d.removed > 0 then
         -- the entry hid a window that was already shown (a toggle): show it again, take it, leave it as it was
         log(('%s/%s: "%s" hid %s, shown again'):format(view.id, item.name, item.text, ids(d.removed, before)))
-        pcall(run, item.text)
-        holdStill(view, item.name, ('%s "%s" kept open'):format(how, item.text), function() later(L.GAP_MS, done) end)
+        local restored, ranAgain = pcall(run, item.text)
+        later(L.DRAW_MS, function()
+          if item.text == 'Party' and not (restored and ranAgain and L.partyKey(snapshot())) then
+            log('fail window ' .. view.id .. '/' .. item.name .. ': Party did not reopen')
+            return later(L.GAP_MS, done)
+          end
+          still(view, item.name, ('%s "%s" kept open'):format(how, item.text))
+          later(L.HOLD_MS + L.GAP_MS, done)
+        end)
       else
         nothing('showed a window that went at once')
       end

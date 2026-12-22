@@ -967,28 +967,30 @@ end
 
 -- ---------------------------------------------------------------- the menu and the keys
 -- client_chaos_topbar asks before it runs an entry: true when the dock took it (it opened or closed the dock)
+-- Both the card and the Quest Log button pass the base miniwindow here.
+-- Never dispatch a menu action from this path (the base toggle is its fallback).
+function M.toggleQuestTracker(w)
+  if not st or not st.enabled or isPhone() or not alive(w) or not gameRoot() then return false end
+  if w:isVisible() then
+    w:close()
+  else
+    takeFromColumn(w)
+    placeLifted() -- discard a previous closed instance
+    w:open()
+    return lift(w)
+  end
+  return true
+end
+
 -- an entry of L.COLUMN_ENTRIES (Battle List, VIP List) while the column hides its window: the press shows it lifted out of
 -- the column (open but hidden there: shown without its entry, which would close it), a press on the lifted one closes it,
 -- a closed one opens through its entry and the next column cycle lifts it. True when the dock took the press.
 local function routeColumnEntry(text)
   local ids = L.columnEntry(text)
   if not ids or not st.enabled or isPhone() then return false end
-  -- The base tracker is local to game_questlog. Its normal toggle calls addToPanels,
-  -- which can close it again when the desktop has no visible side panels.
   if text == 'Quest Tracker' then
     local root = gameRoot()
-    local w = root and root:recursiveGetChildById(ids[1])
-    if w then
-      if w:isVisible() then
-        w:close()
-      else
-        takeFromColumn(w)
-        placeLifted() -- discard the previous closed instance before lifting again
-        w:open()
-        lift(w)
-      end
-      return true
-    end
+    return M.toggleQuestTracker(root and root:recursiveGetChildById(ids[1]))
   end
   for _, id in ipairs(ids) do asked[id] = true end
   for _, w in ipairs(lifted) do

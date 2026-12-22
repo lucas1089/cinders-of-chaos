@@ -43,6 +43,7 @@ L.IGNORE = { howWindow = true, chaosTopBar = true, topBarHub = true, hubWindow =
 L.HUD = {
   ['Task Tracker'] = 'bestiaryTracker',
   ['Quest Tracker'] = 'questTracker',
+  ['Party'] = 'PartyWindow',
   ['Goal Tracker'] = 'goalsTracker',
 }
 
@@ -381,6 +382,21 @@ function L.diff(before, after, keep)
     return keys
   end
   return {added = outer(after, before), removed = outer(before, after)}
+end
+
+-- Party can be shorter than MIN_H. Only its own visibility transition counts,
+-- even when another window changes or the same list moves to a different parent.
+function L.partyKey(set)
+  local keep = L.hudSet('Party')
+  for k,w in pairs(set) do
+    if keep[w.id] and L.isWindowLike(w, keep) then return k end
+  end
+end
+
+function L.entryDiff(text, before, after)
+  if text ~= 'Party' then return L.diff(before, after, L.hudSet(text)) end
+  local old, new = L.partyKey(before), L.partyKey(after)
+  return {added = not old and new and {new} or {}, removed = old and not new and {old} or {}}
 end
 
 -- the index of the character to enter: the one named character, else the first; nil when the list is empty

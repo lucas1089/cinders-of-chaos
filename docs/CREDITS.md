@@ -50,8 +50,8 @@ files may not be extracted, decrypted or reused elsewhere: some art is licensed 
 - **Owner-supplied creature looks, second client**
   - Source: creature sprites supplied with permission, source not named
   - Used for: 17 hunt monster looks recoloured by code (gargoyle, reapers, knight, minotaur, behemoth, tortoise, squid, crab, spiders, trolls, bonebeast, beetle, golems), outfits 3779-3795, client pair 122 (O1062); the art is not in the repository, only in the sprite pair
-- **Owner's outfit sheets, 2026-12-15**
-  - Source: six outfit contact sheets given by the owner (2026-12-15, "Importar como está"), origin not recorded
+- **Owner's outfit sheets**
+  - Source: six outfit contact sheets supplied by the owner with permission to import as drawn, origin not recorded
   - Used for: six player outfits with two addons and a mounted pose, imported as drawn (outfits 3773-3778, client pair 122, O1026); the art is not in the repository, only in the sprite pair
 - **Region music**
   - Author: the Cinders of Chaos team (own work, synthesised by `client/tools/gen_music.py`; no samples)
