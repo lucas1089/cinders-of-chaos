@@ -2749,6 +2749,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_all_lookchain_test.py
 
+      - name: Clean install proof (B6, workflow clean-install.yml - the comparison of files and tables, each fault red, the workflow rules)
+        if: env.CI_ALL == 'true'
+        run: python3 -I tools/ci/clean_install_test.py
+
       - name: Base monsters take their new looks (patch_base_looks.py, baselooks step)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_looks_test.py

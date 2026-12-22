@@ -1,0 +1,104 @@
+# Clean install proof (docs/BETA_READINESS.md B6; server/README.md "Clean install in CI"): install_all.py --dry-run, the real install with its SQL, and
+# the same install again, in a row, on one commit, one throwaway server folder and one throwaway MariaDB. tools/ci/clean_install.py reads every file and
+# every table before and after each pass: the dry run and the second install must change nothing, else the job is red and lists what changed.
+#
+# Two maps, side by side: `base` runs every step; `campaign` is the map windows-package.yml ships, where the steps of the base map are skipped.
+#
+# Pull requests that touch the installer or its SQL run it. Not a job of ci.yml: it is longer than the longest job there, and a data-only change goes
+# through upgrade-install.yml. By hand on any commit, the final commit of the beta too: Actions > Clean install > Run workflow, `ref` = the commit.
+#
+# No secret is used: the database password is made in the run. Artifact clean-install-MAP: report.md, report.json and the output of each pass.
+name: Clean install
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit, tag or branch to prove (empty: the head of the branch chosen above)"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "server/tools/install_*.py"
+      - "server/tools/patch_*.py"
+      - "server/tools/register_*.py"
+      - "server/tools/install_all.py"
+      - "server/tools/client_pair.py"
+      - "server/sql/**"
+      - "tools/ci/clean_install.py"
+      - ".github/workflows/clean-install.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-install-${{ github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  install:
+    name: Dry run, install, install again (${{ matrix.world }} map)
+    runs-on: ubuntu-24.04  # the private MariaDB does not install on the 26.04 image (MariaDB 11.8), as in launch-rehearsal.yml
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        world: [base, campaign]
+    steps:
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          # the private database of the run; numpy and luajit: install step contentareas and world_gen.py
+          bash chaos/tools/ci/apt_install.sh mariadb-server mariadb-client python3-numpy luajit lua5.3
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+
+      # the compiled zone plans of ci.yml's campaign-audit (docs/CI.md "Compiled plan cache"): read only, a miss compiles them again
+      - name: Planner digest
+        id: plans
+        if: matrix.world == 'campaign'
+        run: |
+          digest=$(python3 -I -c 'import sys; sys.path.insert(0, "chaos/server/tools"); import world_gen; print(world_gen.source_digest())')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the compiled plans
+        if: matrix.world == 'campaign'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/plan-cache
+          key: campaign-plans-v1-${{ steps.plans.outputs.digest }}-
+          restore-keys: campaign-plans-v1-${{ steps.plans.outputs.digest }}-
+
+      - name: Dry run, install, install again
+        env:
+          CINDERS_PLAN_CACHE: ${{ matrix.world == 'campaign' && format('{0}/plan-cache', runner.temp) || '' }}
+        run: >-
+          python3 -I chaos/tools/ci/clean_install.py --assets assets --work "$RUNNER_TEMP/clean-install" --out "$RUNNER_TEMP/clean-install-out"
+          --world ${{ matrix.world }}
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-install-${{ matrix.world }}
+          # the report and the installer's output; never the work folder (server, database, config.lua, key.pem)
+          path: ${{ runner.temp }}/clean-install-out
+          if-no-files-found: warn
+          retention-days: 90

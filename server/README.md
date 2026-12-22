@@ -30810,6 +30810,20 @@ every build started from the base map and the install steps, so an edit lived on
   the update asks for the map from its backup, it runs again with `<map>.otbm.restore` and passes with a warning: create
   the marker on the VPS before that update. Runs on pull requests that touch `server/tools` or `server/data`.
 
+### Clean install in CI
+`.github/workflows/clean-install.yml`, `tools/ci/clean_install.py` (`docs/BETA_READINESS.md` B6). Three passes of `install_all.py` in a row, on one
+commit, one base server folder and one private MariaDB: `--dry-run`, the real install with its SQL, the same install again.
+- **Two maps, side by side.** `base` runs every step (with the map master when `windows-assets` has one). `campaign` builds the campaign world, the
+  map of the package; the steps of the base map are skipped there. Both use the client pair of `windows-assets`.
+- **What is compared.** The state before and after each pass: every path of the server folder (content sha256, the map too, link target, permission
+  bits), and every table, view, trigger, routine and event of the database, with the rows. Nothing is left out. A new modification time with the same
+  bytes is no change.
+- **Red** when a pass fails, when the dry run or the second install changed a file or a table (the log lists them, the pass output names the step),
+  when the real install changed nothing, or when the second summary is not `0 file(s) changed, 0 new table(s)`.
+- **When.** Pull requests that touch the installer or `server/sql`. A change of `server/data` alone does not start it.
+- **On a chosen commit**, the final one of the beta too: Actions > Clean install > Run workflow, `ref` = the commit. The report names the commit.
+- Tests: `tools/ci/clean_install_test.py`.
+
 ## Monster level: no skull, no spread (O326, engine patch 0082)
 Owner 2026-10-29 (pt-BR): "monstros com caveira ainda estao muito fortes, tire a mecanica da caveira". Coordinator
 decision: no skull, and no weaker monsters on average; the complaint is the high rolls.
