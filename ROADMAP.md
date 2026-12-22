@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F5. A checagem `rift_combat` acompanha uma chave até a vitória ou a falha. Falta comprovar o ponto no servidor da campanha e verificar as duas entradas da janela.
+
 - B4. A instalação e o cliente usam a mesma seleção de lotes. Os sete seguem ligados. Falta conferir a seleção final e o servidor instalado com Conferir beta.
 
 - F2, run 51113523442. A sonda exige ferimento antes da cura e vida recuperada pela magia no bot. Para 257 e 364, registra alvo e dano. Falta validar no servidor de teste com 21 bots.

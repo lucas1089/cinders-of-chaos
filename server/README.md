@@ -13533,6 +13533,28 @@ Proven by tests: the helper command, the bot's walk and its fallbacks (`testers_
 goes (it has a node limit: a far place is walked in several asks, and a place across the world falls back to the teleport, counted), and
 whether the map marks are on tiles a person can stand next to.
 
+##### F5. A tier-one rift won in combat
+
+Run `live-testers.yml` on the revision under test. Set `mode=checks`, `world=campaign`, `only=rift_combat`,
+`bots=1`, `levels=100`, `minutes=30`, `switch_on=false`, `wide_spell_ids=true`. Leave `boss` and `switches` empty.
+The workflow installs the campaign from this revision with the server and map assets from `windows-assets`.
+Read the **rift_combat** row in the live-testers artifact. A green job alone says nothing about the fight.
+This check runs only when selected alone. The guided checklist and `closed_rift_atlas` retain their TEST ONLY seal.
+
+* Setup uses the first tester (Mystic), the plain class weapon from `tester_helper.lua` supplies and the normal
+  `gear_up` purchases from the Gambler. That row records gear, passive points, setup travel and any test gold.
+  The check lists the worn weapon and basic armor IDs, attack rotation and starting stock. The class spell list
+  and Auto rotation come from `testers.py` class setup and the installed spells. The guard casts attacks and heals.
+  Supplies give 100 health potions (7618) and 100 mana potions (7620). Veyra can replace missing stock before entry.
+  No Everfull flasks or helper refills. The tester receives one unmodified tier-one key and uses the item packet.
+* Inside, the bot takes the engine path one step at a time, uses ladders and fights the nearest targets.
+  The server owns the clock and revives. A death continues the same run without another key, gear or town trip.
+  The tier-one layout allows 1,000 seconds and normally three lives including the last one. The third death ends it.
+* PASS requires observed movement, the pack quota, direct weapon and spell damage on both packs and guardian,
+  the same solo run ending in success before its deadline and a fresh Atlas gaining at least one earned and free point.
+  The damage numbers are positive health-change event inputs on targeted monsters, not net HP loss or DPS.
+  Check deaths, time, stuck coordinates, kills, guardian health and damage if it fails. No balance changes follow automatically.
+
 ##### 5. The rift by walking (O592, `!tester rift`, `rift_walk`)
 
 A rift is opened with a key in a protection zone (`rift_config.lua` `needProtectionZone`); there is no rift portal to walk to, so "the entrance" is the

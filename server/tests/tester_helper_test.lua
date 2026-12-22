@@ -2526,6 +2526,24 @@ do
 	ChaosGuildBoss, ChaosGuild = realB, realG
 
 	-- ---- the rift
+	do
+		local run = {state = "running", size = 1, aliveIds = {[7] = true}, bossIds = {[8] = true}}
+		local melee, ranged, spell = ORIGIN_MELEE, ORIGIN_RANGED, ORIGIN_SPELL
+		ORIGIN_MELEE, ORIGIN_RANGED, ORIGIN_SPELL = 10, 11, 12
+		H.riftHit(run, 7, 10, 5)
+		H.riftHit(run, 7, 12, 4)
+		H.riftHit(run, 8, 11, 6)
+		H.riftHit(run, 8, 12, 3)
+		H.riftHit(run, 8, 99, 50)
+		H.riftHit(run, 9, 12, 50)
+		run.state = "success"
+		H.riftHit(run, 8, 12, 50)
+		ORIGIN_MELEE, ORIGIN_RANGED, ORIGIN_SPELL = melee, ranged, spell
+		eq(run.testerHits.packWeapon, 5, "rift pack melee")
+		eq(run.testerHits.packSpell, 4, "rift pack spell")
+		eq(run.testerHits.bossWeapon, 6, "rift guardian ranged")
+		eq(run.testerHits.bossSpell, 3, "rift guardian spell only during combat")
+	end
 	local riftClose, given = 0, 0
 	local rcfg = {key = {itemId = 4444}, maxTier = 5}
 	ChaosRiftConfig = rcfg

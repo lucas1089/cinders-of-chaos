@@ -2925,9 +2925,13 @@ class TesterBot(LT.Bot):
         self.say('!tester info')
         if self.checks_stay() or self.video():   # O660: the checks run from the temple, not from a hunt spot of a bot with no gear; O689: the video run never hunts
             self.stay = True
-            if not self.walking():   # O803: a walking bot goes by the Town Portal when its checks start (io.go('town'))
+            if not self.walking() and not getattr(self, 'rift_attempt', None):   # a revived tester stays in the rift
                 self.say('!tester town')
-        if self.after_death:  # a dead tester wakes in the temple and rests there before it goes back to its hunt
+        if getattr(self, 'rift_attempt', None):
+            self.after_death = False
+            self.in_raid = self.stay = self.held = True
+            self.back_at = self.rest_since = None
+        elif self.after_death:  # a dead tester wakes in the temple and rests there before it goes back to its hunt
             self.after_death = False
             rest = TC.death_rest(self.deaths_at, time.monotonic())
             self.back_at = time.monotonic() + rest
@@ -3597,7 +3601,7 @@ class TesterBot(LT.Bot):
             if now >= next_ping:
                 self.conn.send(b'\x1E')
                 next_ping = now + 2
-            if (self.room_fails >= ROOM_FAILS_BAG or now >= next_bag) and self.cid:
+            if (self.room_fails >= ROOM_FAILS_BAG or now >= next_bag) and self.cid and not getattr(self, 'rift_attempt', None):
                 next_bag = now + BAG_EVERY
                 try:
                     if self.room_fails >= ROOM_FAILS_BAG:
@@ -5909,9 +5913,10 @@ class TesterBot(LT.Bot):
         run = self.checks
         run.live = self.live_check   # O727
         io = CheckIO(self, clock)
-        await asyncio.sleep(10 if first else 3)
-        await self.check_rest()   # O660: after a death the bot rests in the temple as long as the death rule says
-        if self.checks_stay():   # O660: a person does his errands in town; a check that needs the hunt asks for it (io.go('hunt'))
+        if not getattr(self, 'rift_attempt', None):
+            await asyncio.sleep(10 if first else 3)
+            await self.check_rest()   # O660: after a death the bot rests in the temple as long as the death rule says
+        if self.checks_stay() and not getattr(self, 'rift_attempt', None):   # O660: a person does his errands in town; a check that needs the hunt asks for it (io.go('hunt'))
             self.stay = True
             await io.go('town')
         mark = len(run.results)
