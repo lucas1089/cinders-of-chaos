@@ -4107,7 +4107,9 @@ m 112 magic_missile_loop 1.5 0 0 0 1
 m 113 acid_glob_loop 1.5 0 0 0 1
 m 114 ice_shard_projectile_loop 1.5 0 0 0 1
 m 115 ice_shard_projectile_loop 2 0 0 0 1
+m 116 ice_shard_projectile_loop 1.5 0 0 0 1
 m 117 fireball_projectile_loop 2 0 0 0 1
+m 118 ice_shard_projectile_loop 1.5 0 0 0 1
 m 119 magic_missile_loop 1.5 0 0 0 1
 m 120 magic_missile_loop 1.5 0 0 0 1
 m 122 dark_orb_loop 1.5 0 0 0 0

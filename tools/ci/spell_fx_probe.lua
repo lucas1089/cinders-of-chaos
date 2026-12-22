@@ -309,20 +309,13 @@ end
 function doSendMagicEffect(pos, id) Position(pos):sendMagicEffect(id) end
 function doSendDistanceShoot(from, to, id) Position(from):sendDistanceEffect(Position(to), id) end
 function doAreaCombat() return true end
--- CHAOS_PROBE_HITS=1 (tools/ci/check_new_spell_hd.py): the hit effect the engine draws on the target of a script's doTargetCombat is
--- printed as `HIT id`, a line no other reader of this probe takes for a sent effect
-local HITS = os.getenv("CHAOS_PROBE_HITS") == "1"
 function doTargetCombat(cid, tgt, ctype, mn, mx, effect)
-	if HITS and type(effect) == "number" and effect ~= 0 and effect ~= CONST_ME_NONE then rec("HIT", effect) end
 	-- an awakened run records the hit effect the engine would send on the target (a raw send of the script, or what the look left of it)
 	if awake and type(effect) == "number" and effect ~= 0 and effect ~= CONST_ME_NONE then
 		local at = type(tgt) == "table" and tgt._pos or TARGET_POS
 		Position(at):sendMagicEffect(effect)
 	end
 	return true
-end
-if HITS then
-	doTargetCombatHealth = doTargetCombat
 end
 function doAreaCombatHealth(cid, ct, pos, area, mn, mx, e)
 	local c = (type(area) == "table" and area.cells) or 1
@@ -354,11 +347,7 @@ os.time = os.time
 Game = setmetatable({}, {__index = function(t, k)
 	return function() return nil end
 end})
-function Game.getSpectators(_, _, onlyPlayers)
-	-- CHAOS_PROBE_HITS=1: the caster and the target stand there, so a group heal has somebody to heal and an area its victim
-	if os.getenv("CHAOS_PROBE_HITS") == "1" then return onlyPlayers and {caster} or {caster, target} end
-	return {}
-end
+function Game.getSpectators() return {} end
 function Game.createMonster() return nil end
 function Game.getWorldTime() return 0 end
 
@@ -424,6 +413,13 @@ if rawget(_G, "ChaosWideMissiles") then
 		if type(id) ~= "number" then return id end
 		return ChaosWideMissiles.id(id)
 	end
+end
+
+-- tools/ci/check_new_spell_hd.py plays its own scenes on this engine (more creatures, a clock, the server's missile table): from here on
+-- the run is spell_fx_scene.lua's
+if os.getenv("CHAOS_PROBE_HITS") == "1" then
+	return assert(loadfile(PROBE_DIR .. "/spell_fx_scene.lua"))({vocId = vocId, script = script, level = level, STORE = STORE, wireMissile = wireMissile,
+		old = spellId < 256 or spellId > 444})
 end
 
 ------------------------------------------------------------------ run

@@ -11172,13 +11172,21 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   draw after its range with their row's own `add` (a row of a normal blend is no longer added by the batch). The `blend` column
   of `hd_fx_map.csv` is what the player sees. Tests: `client/tools/chaoshdfxglow_test.cpp`, `hdfx_glow_patch_test.py`.
 - **New spells keep their figures (2026-12-22)**: the 189 new spells (ids 256-444) draw the pair's figure with the option on.
-  229 rows are `keep` now: 225 purchased effects of `chaos_new_spell_pack_ids.lua`, and effect 483 and missiles 116, 118 and 131,
-  which only new spells send. 4,218 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum
-  without the sheets, and refuses when the atlases would change. `tools/ci/check_new_spell_hd.py` casts the spells and holds it.
+  227 rows are `keep` now: 225 purchased effects of `chaos_new_spell_pack_ids.lua`, and effect 483 and missile 131, which only
+  new spells send. 4,220 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum without the
+  sheets, and refuses when the atlases would change. `tools/ci/check_new_spell_hd.py` plays the spells through the scenes of
+  `tools/ci/spell_fx_scene.lua` and holds what reaches the client, after the server's missile table (src-patch 0045).
   **Known limit**: the server sends an id only, so an id the old game sends too cannot be pixel art for one spell and HD for
-  another. 21 such ids stay in HD, mostly stock hit splashes (effects 1, 3, 4, 10, 12, 13, 14, 15, 18, 21, 37, 40, 44, 389, 452, 482,
-  494, 510, 530, 3036, missile 129): 70 new spells still show one of them in HD, their own figure does not. The way out is a copy
-  of the art under an id of its own in a next pair. The element kit of a Form or an awakened cast is shared by all spells: HD.
+  another. 43 such ids stay in HD: hit splashes and shimmers (effects 1, 3, 4, 10, 12, 13, 14, 15, 18, 21, 37, 40, 44, 798), small
+  supports (389, 415, 452, 482, 492 to 499, 508 to 515, 530, 3036) and missiles 129, 136, 153, 173, 175, 180, 181. 140 new spells can
+  show one of them in HD; no id of their own figure tables is. Six of them (301, 303, 310, 311, 319, 320) shoot a bolt of the
+  old game: `fire_bolt` leaves as 173, `ice_shard` as 175, `shadow_bolt` as 181. The engine's own splash of a damage hit
+  (effects 40, 796, 797, 800, 801, 811, 828) is HD for every hit, old or new. The way out is a copy of the art under an id of its
+  own in a next pair.
+  **Not measured**: a Form that converts the element, and an awakened cast, can put the shared element art (HD) in place of the
+  spell's own figure, as with the option off. The ticks and icon of a condition (poison 337 and 348, fire 419, dazzled 427), the
+  marks the client draws on a slowed or stunned creature, combos, supports, skins and the critical mark are the same for old and
+  new spells. The scenes are chosen cases, not a proof of every branch: `--cover` lists the lines none of them ran.
 - **Not done**: no in-client recording (no local server in this session); not built for Windows or Android; Unity untouched.
 
 ## Realm War (O864, `game_realmwar`, `tools/gen_realmwar_art.py`)

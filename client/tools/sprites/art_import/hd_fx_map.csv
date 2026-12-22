@@ -6874,9 +6874,9 @@ missile,112,magic_missile_loop,1.5,0,0,0,add,auto,arcane/missile 32x15px 4f
 missile,113,acid_glob_loop,1.5,0,0,0,add,auto,earth/missile 32x15px 4f
 missile,114,ice_shard_projectile_loop,1.5,0,0,0,add,auto,ice/missile 32x15px 4f
 missile,115,ice_shard_projectile_loop,2,0,0,0,add,auto,ice/missile 39x11px 8f
-missile,116,keep,1.5,0,0,0,add,new spells: the approved figure stays with HD effects on (2026-12-22),ice/missile 34x14px 8f
+missile,116,ice_shard_projectile_loop,1.5,0,0,0,add,auto,ice/missile 34x14px 8f
 missile,117,fireball_projectile_loop,2,0,0,0,add,auto,fire/missile 40x12px 8f
-missile,118,keep,1.5,0,0,0,add,new spells: the approved figure stays with HD effects on (2026-12-22),ice/missile 33x13px 8f
+missile,118,ice_shard_projectile_loop,1.5,0,0,0,add,auto,ice/missile 33x13px 8f
 missile,119,magic_missile_loop,1.5,0,0,0,add,auto,arcane/missile 36x13px 8f
 missile,120,magic_missile_loop,1.5,0,0,0,add,auto,arcane/missile 32x12px 8f
 missile,121,keep,1.5,0,0,0,normal,auto,neutral/missile 32x10px 8f
