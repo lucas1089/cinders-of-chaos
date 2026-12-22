@@ -414,6 +414,8 @@ Chaos.tables = {
 	-- beta starter coins, one row per account (beta.lua, beta_core.lua ChaosBetaCore.TABLE, sql/chaos_beta.sql)
 	betaGrants = "chaos_beta_grants"
 }
+-- beta starter coins (beta.lua): 1 while the grant of the character's first login is still to be tried again; 7103420 - 7103429
+Chaos.storage.betaRetry = 7103420
 -- Rift Atlas: one row per character, completed grid cells and allocated nodes (atlas.lua, sql/chaos_rift_atlas.sql)
 Chaos.tables.riftAtlas = "chaos_rift_atlas"
 -- Waystone Atlas: one row per character, completed map cells and allocated nodes (waystone_atlas.lua, sql/chaos_waystone_atlas.sql)

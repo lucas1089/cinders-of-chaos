@@ -225,10 +225,10 @@ reg{id = "beta_view", name = "Beta coins: view", description = "Whether the acco
 		if not B or not Chaos.beta then return false, "beta.lua is not loaded on this server." end
 		local t, err = ChaosAdmin.targetAny(actor, p.player)
 		if not t then return false, err end
-		local row = Chaos.select(B.grantedSql(t.account) or "SELECT 0 AS `coins` FROM DUAL WHERE 1 = 0", {{"coins", "n"}})[1]
+		local row = Chaos.select(B.grantedSql(t.account), B.GRANTED_COLUMNS)[1]
 		local coins = ChaosShop and ChaosShop.getCoins and ChaosShop.getCoins(t.account)
 		return true, string.format("%s (account %d): beta %s (%d starter coins), %s; balance %s Chaos Coins.", t.name, t.account,
-			B.enabled(Chaos.beta) and "on" or "off", B.starterCoins(Chaos.beta), row and ("granted " .. row.coins) or "not granted",
+			B.enabled(Chaos.beta) and "on" or "off", B.starterCoins(Chaos.beta), B.stateText(row),
 			tostring(coins or "?"))
 	end}
 
@@ -239,7 +239,9 @@ reg{id = "beta_give", name = "Beta coins: give starter coins", description = "Gi
 		if not Beta then return false, why end
 		local t, err = ChaosAdmin.targetOnline(actor, p.player)
 		if not t then return false, err end
-		if not Beta.grantStarter(t) then return false, "Not given: the beta is off, the store is not loaded or the account had its coins." end
-		if Beta.tell then pcall(Beta.tell, t:getId(), ChaosBetaCore.starterCoins(Chaos.beta)) end
+		local given, info = Beta.grantStarter(t)
+		if not given and info == "failed" then return false, "Not given: the store is not loaded or the database refused it. Try again." end
+		if not given then return false, "Not given: the beta is off or the account had its coins." end
+		if Beta.tell then pcall(Beta.tell, t:getId(), info) end
 		return true, t:getName() .. ": beta starter coins given to the account."
 	end}
