@@ -65,6 +65,14 @@ class Rules(unittest.TestCase):
         self.assertEqual(c.engine_errors({801, 9}, {('e', 801)}, {801: 'fire'}), [])
         self.assertEqual(len(c.engine_errors({801}, {('e', 801)}, {})), 1)
 
+    def test_the_one_byte_list_is_closed(self):
+        hd = {('m', 36)}
+        self.assertEqual(c.narrow_errors({36: {256}, 40: {257}}, hd, {36: {256}}), [])
+        self.assertIn('[257] send missile 36', c.narrow_errors({36: {256, 257}}, hd, {36: {256}})[0])
+        self.assertIn('no longer', c.narrow_errors({36: {256}}, set(), {36: {256}})[0])
+        self.assertLessEqual(set(c.NARROW), {4, 5, 29, 31, 36})
+        self.assertEqual(len(set().union(*c.NARROW.values())), 22)
+
     def test_ranges(self):
         self.assertEqual(c.ranges({1, 3, 4, 5}), '1 3-5')
         self.assertEqual(c.unranges('1 3-5'), {1, 3, 4, 5})

@@ -2,6 +2,7 @@
 -- One run plays every scene with the real scripts and prints what the client is asked to draw, each line once:
 --   SEND e|m id    an effect or a missile of a script, the missile after the server's translation (below)
 --   LATER e|m id   what a later trigger sends only because the spell was cast before it (a basic attack, a hit taken, a kill, the thinks)
+--   BYTE id        the one-byte missile of the same send for a connection without 16-bit ids (src-patch 0094, ChaosWideMissiles.FALLBACK)
 --   ENG id         the engine's own effect of a damage hit, by element (physical: by race), after the translation
 --   COND name      a damage condition the spell leaves (its ticks and icon are the client's and the engine's, not measured)
 --   SCENE n        scenes whose cast went through;  ERR text  an error of a script: a path that was not measured
@@ -261,7 +262,16 @@ function P:sendMagicEffect(id) send("e", id) return true end
 local shots = {}
 function P:sendDistanceEffect(_, id)
 	local w = X.wireMissile(id)
-	if w then send("m", shots[w] or w) end
+	if w then
+		w = shots[w] or w
+		send("m", w)
+		local b = w > 255 and rawget(_G, "ChaosWideMissiles") and ChaosWideMissiles.FALLBACK[w]
+		if b and mode == "BASE" then
+			base["BYTE" .. b] = true
+		elseif b and (mode == "SEND" or not base["BYTE" .. b]) then
+			put("BYTE\t" .. b)
+		end
+	end
 	return true
 end
 function P:getNextPosition(dir, n) local d = STEP[dir] or {0, 0} self.x, self.y = self.x + d[1] * (n or 1), self.y + d[2] * (n or 1) end

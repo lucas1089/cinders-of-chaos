@@ -21,7 +21,11 @@ Held, for the 189 new spells (ids 256-444):
      new spell on it fails, and so does a row that no longer holds;
   4. ENGINE: the engine's own effect of a damage hit, by element, is HD for every hit of the game, old or new. Closed too;
   5. the old effects stay HD: a row kept for the new spells (REASON) is a figure or an id a new spell sends, and none an old
-     spell sends; the map keeps at least MAP_MIN rows; every id of OLD_HD (what the old spells send in HD) has its row.
+     spell sends; the map keeps at least MAP_MIN rows; every id of OLD_HD (what the old spells send in HD) has its row;
+  6. NARROW: rules 1 to 3 are for a client with 16-bit missile ids (feature 77). Without them the server sends an old one-byte
+     missile for an id above 255, in HD. Closed too. A client that has this map can be without them: it asks at login only when
+     the 4 bytes of the "W" block fit the 128-byte login block (client base patch 0208), and a long account name, password or
+     Google / Discord login token leaves no room. Such a client never draws the purchased projectiles, HD on or off.
 
 Not measured, and not claimed:
   - a Form that converts the element, and an awakened cast, may show the element's effects in place of the spell's own figure,
@@ -148,6 +152,17 @@ SHARED = {
 ENGINE = {828: 'blood', 801: 'fire', 800: 'ice', 797: 'energy', 811: 'earth', 796: 'death', 40: 'holy'}
 
 
+# a connection without 16-bit missile ids (feature 77; src-patch 0094) gets an old one-byte missile for an id above 255
+# (chaos_wide_missiles.lua FALLBACK), in HD like every old shot. Closed too: {one-byte missile: the new spells}
+NARROW = {
+    4: {310, 322, 323},                    # stock fire
+    5: {295, 312, 322},                    # stock energy
+    29: {322, 373},                        # stock ice
+    31: {284, 420, 428},                   # stock holy
+    36: {256, 265, 268, 283, 290, 292, 293, 294, 296, 328, 346, 365, 382},  # stock energy ball
+}
+
+
 def read_map(path=MAP):
     """{(kind, id)} drawn in HD"""
     out = set()
@@ -244,10 +259,10 @@ def faults(lines):
 
 
 def cast_all(spells, pair, cover=None):
-    """{spell id: {(kind, id)}} over every vocation, every scene in one run; the engine's own ids; and the errors.
+    """{spell id: {(kind, id)}} over every vocation, every scene in one run; the engine's own ids; {one-byte missile: spells}; the errors.
     cover: a set that takes the file:line of every script line that ran"""
     root, exe = make_root(), lua()
-    errs, engine = [], set()
+    errs, engine, narrow = [], set(), {}
     env = dict(os.environ, CHAOS_PROBE_HITS='1', CHAOS_PROBE_COVER='0' if cover is None else '1')
     probe = os.path.abspath(fx.PROBE).replace(os.sep, '/')
 
@@ -266,9 +281,12 @@ def cast_all(spells, pair, cover=None):
                 errs += ['%s (%d) as %s: %s' % (s['name'], s['id'], voc, e) for e in bad]
                 if is_new(s['id']):
                     engine |= {int(x[4:]) for x in lines if x.startswith('ENG\t')}
+                    for x in lines:
+                        if x.startswith('BYTE\t'):
+                            narrow.setdefault(int(x[5:]), set()).add(s['id'])
                 if cover is not None:
                     cover |= {x[4:] for x in lines if x.startswith('COV\t')}
-        return out, engine, errs
+        return out, engine, narrow, errs
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -362,6 +380,18 @@ def engine_errors(engine, hd, known):
     return ['the engine draws effect %d on a hit of a new spell, in HD and not in ENGINE' % i for i in sorted(engine) if ('e', i) in hd and i not in known]
 
 
+def narrow_errors(narrow, hd, known):
+    """rule 6"""
+    errs = []
+    for i in sorted(set(narrow) | set(known)):
+        sends, rows = narrow.get(i, set()) if ('m', i) in hd else set(), known.get(i, set())
+        if sends - rows:
+            errs.append('without 16-bit missile ids %s send missile %d, drawn in HD and not in NARROW' % (sorted(sends - rows), i))
+        if rows - sends:
+            errs.append('NARROW: missile %d is no longer drawn in HD for %s: take them off its row' % (i, sorted(rows - sends)))
+    return errs
+
+
 def old_errors(casts, hd, table, figures, map_min, old_hd):
     """rule 5"""
     errs = []
@@ -396,7 +426,7 @@ def main(argv):
         cast_all([s for s in spells if is_new(s['id'])], fx.live_pair(), cover)
         print('\n'.join(uncovered(cover)))
         return 0
-    casts, engine, errs = cast_all(spells, fx.live_pair())
+    casts, engine, narrow, errs = cast_all(spells, fx.live_pair())
     if '--measure' in argv:
         users = {}
         for sid in new:
@@ -407,6 +437,7 @@ def main(argv):
                   'old: %s' % ', '.join(names[i] for i in sorted(casts) if not is_new(i) and k in casts[i]))
         old = set().union(*(casts[i] for i in casts if not is_new(i)))
         print('map rows', len(hd), 'shared', len(users), 'in', len(set().union(*users.values())), 'spells, engine', sorted(engine))
+        print('NARROW', {i: sorted(narrow[i]) for i in sorted(narrow) if ('m', i) in hd})
         for kind in 'em':
             print('OLD_HD', kind, ranges(i for k, i in old & hd if k == kind))
         return 0
@@ -414,6 +445,7 @@ def main(argv):
         errs.append('%d new spells found in spells_chaos.xml, not every id of %d-%d' % (len(new), FIRST, LAST))
     errs += table_errors(table, hd) + figure_errors(figures, hd)
     errs += cast_errors(casts, hd, names, SHARED) + old_errors(casts, hd, table, figures, MAP_MIN, OLD_HD) + engine_errors(engine, hd, ENGINE)
+    errs += narrow_errors(narrow, hd, NARROW)
     for e in errs:
         print('check_new_spell_hd:', e)
     if errs:
