@@ -56,10 +56,13 @@ Esse recorte lê os mísseis só na direção noroeste. São **41 ids a revisar*
 | **Total** | **41** |
 
 O comando oficial aponta 31 deles. Os outros dez só aparecem na leitura completa.
+O PR [#855](https://github.com/lucas1089/cinders-of-chaos/pull/855) troca dois mísseis: 333 por 338 e 308 por 299.
+**A conta é a mesma antes e depois dele**: os quatro reprovam no comando oficial, saem dois e entram dois. Nenhuma outra magia nova envia esses ids.
 Cada uma foi olhada quadro a quadro. Nenhuma medida foi afrouxada.
 
 **Situação.** O dono viu e aprovou nos vídeos as magias das 41. Isso cobre a parte visual do critério, não a medida.
-`warrior_anvil` (265) e `necromancer_bone_throw` (382) estão **em troca por decisão do dono**. Elas não são exceções aceitas.
+Os mísseis **338** (265 Anvil Toss) e **299** (382 Skeletal Volley) são **exceções aceitas pelo dono** em 2026-12-22. Ele viu as imagens e sabe que as duas reprovam no `craft_check.py`.
+Os mísseis 333 e 308, das mesmas magias, não são exceções aceitas: eles só valem até o #855 entrar na `main`.
 Os mísseis 330, 339 e 353 são **pendências do F2**. Também não são exceções aprovadas.
 
 As medidas nas tabelas: `art_w` e `art_h` são largura e altura em pixels; `semi_share`, a parte translúcida; `dither`, a malha de pixels alternados;
@@ -68,6 +71,8 @@ As medidas nas tabelas: `art_w` e `art_h` são largura e altura em pixels; `semi
 O número entre parênteses é a faixa.
 
 ### 1. Reprovadas no comando oficial (16)
+
+As magias 265 e 382 contam uma vez cada. A linha que vale é a do míssil que a `main` envia: 333 e 308 sem o #855, 338 e 299 com ele.
 
 | Figura | Magia | Medidas fora da faixa | Justificativa |
 |---|---|---|---|
@@ -78,8 +83,10 @@ O número entre parênteses é a faixa.
 | míssil 294 `ranger_heavy_bolt` | 292 Bolt Through, 293 Mark Detonation | `art_w` 40, `art_h` 41, `dither` 0,021, `semi_share` 0,238 | Dardo pesado de ponta verde. O corpo é sólido; só a cauda é translúcida. O tamanho combina com um tiro que atravessa. |
 | míssil 301 `ranger_sunray` | 284 Dawn Ricochet | `art_w` 40, `art_h` 41, `colour_density` 0,018, `noise` 50,60 (máx. 50,09), `semi_share` 0,295 | Cometa dourado com brilho em estrela. O ruído passa do teto por meio ponto, no contraste entre a estrela e a cauda. |
 | míssil 304 `templar_spear` | 420 Hallowed Spear | `art_w` 42, `art_h` 42, `colour_density` 0,017, `rim_dark` 0,347, `semi_share` 0,363 | Lança de luz branca e dourada. É feita de luz, por isso não tem contorno escuro nem corpo todo sólido. |
-| míssil 308 `necromancer_bone_throw` | 382 Skeletal Volley | `art_w` 34, `colour_density` 0,024, `rim_dark` 0,143, `semi_share` 0,478 | **Em troca por decisão do dono.** Parece uma bola marrom, não um osso. |
-| míssil 333 `warrior_anvil` | 265 Anvil Toss | `art_w` 33, `colour_density` 0,024, `rim_dark` 0,278, `semi_share` 0,578 | **Em troca por decisão do dono.** Parece uma estrela de aço de quatro pontas, não uma bigorna. |
+| míssil 308 `necromancer_bone_throw` | 382 Skeletal Volley | `art_w` 34, `colour_density` 0,024, `rim_dark` 0,143, `semi_share` 0,478 | **Sai com o #855**, por decisão do dono. Parece uma bola marrom, não um osso. |
+| míssil 299, no lugar do 308 | 382 Skeletal Volley | `art_w` 32 (16-30), `colour_density` 0,025 (mín. 0,028), `dither` 0,007 (0), `semi_share` 0,036 (0) | **Exceção aceita pelo dono.** Crânios e ossos claros voando juntos, com brilho verde. Lê como saraivada de ossos. São 4 medidas fora de 7, todas por pouco: o bando se espalha 2 px além da faixa e a parte translúcida é pequena. |
+| míssil 333 `warrior_anvil` | 265 Anvil Toss | `art_w` 33, `colour_density` 0,024, `rim_dark` 0,278, `semi_share` 0,578 | **Sai com o #855**, por decisão do dono. Parece uma estrela de aço de quatro pontas, não uma bigorna. |
+| míssil 338, no lugar do 333 | 265 Anvil Toss | `art_w` 33 (16-30), `art_h` 33 (15,8-31), `colour_density` 0,02 (mín. 0,028), `noise` 16,44 (mín. 16,83), `rim_dark` 0,208 (mín. 0,387), `semi_share` 0,557 (0) | **Exceção aceita pelo dono.** Pedregulho marrom que gira, com lascas em volta. São 6 medidas fora de 7. A sombra separada no chão e o halo translúcido em volta da pedra aumentam a caixa e enfraquecem cor, ruído e contorno. |
 | efeito 7626 `mystic_cage_bolt` | 321 Thunder Cage | `change` 0,974 (0,502-0,953), `colour_density` 0,009 (mín. 0,014), `noise` 67,68 (máx. 44,46), `tail_dither` 0,12 (0) | Descarga que se parte em arcos soltos. Raio salta de um quadro ao outro e tem poucas cores muito contrastadas. A malha do fim são as faíscas. |
 | efeito 8478 `monk_still_mind` | 396 Still Mind, aura | `change` 0,368, `colour_density` 0,008, `dither` 0,003, `fade_last` 0,972 (máx. 0,904), `tail_dither` 0,001 | Roda espiritual azul-esverdeada que gira devagar. É aura em laço: não pode sumir no fim. |
 | efeito 8761 `necromancer_bone_cage` | 389 Bone Cage | `change` 0,371, `colour_density` 0,01, `fade_last` 0,928, `noise` 48,72 | Costelas fecham em volta de um anel verde. Tem 20 quadros: o `fade_last` some na leitura completa, porque ela termina quase vazia. Ainda reprova por `phases` 20 (7-16) e as outras três. |
@@ -141,7 +148,9 @@ Estes três passam a noroeste e têm 4 medidas fora em pelo menos uma outra dire
 
 Aprovadas **21/21 classes e 189/189 magias** em 2026-12-22, no **Par 121 com HD desligado**, que é o padrão do cliente.
 A aprovação não cobre o HD ligado nem figuras trocadas por um par novo.
-As magias **265 e 382 voltam ao dono** quando o projétil mudar.
+
+**265 e 382.** O dono aprovou as figuras novas, 338 e 299, em 2026-12-22, vendo as imagens. Isso não é aprovação em jogo.
+**Pendente:** depois que o #855 entrar na `main`, as duas magias são gravadas de novo e o dono confirma no jogo.
 
 | Run dos vídeos | Classes aprovadas a partir dele |
 |---|---|
