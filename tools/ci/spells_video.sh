@@ -221,6 +221,13 @@ for ENVF in "$@"; do
   total=$((total + RECORDED))
 
   cut_log "$CLOG" "$CLASS"
+  if [ "$CLASS" = new-beastmaster ]; then
+    if ! python3 -I "$REPO/tools/ci/check_beast_film.py" "$OUT/client-log-$CLASS.txt" "${UL_WORK:?}/tfs.log" >> "$REPORT"; then
+      class_fail "$CLASS: incomplete cast evidence"
+      rm -f "$VIDEO"
+      continue
+    fi
+  fi
   grep -q 'spelltour: done ok' "$OUT/client-log-$CLASS.txt" || { tail -n 25 "$OUT/client-log-$CLASS.txt" >&2 || true; class_fail "$CLASS: the tour did not end ok"; rm -f "$VIDEO"; continue; }
   if [ "${SV_NO_VIDEO:-0}" != 1 ]; then
     [ -s "$VIDEO" ] || { class_fail "$CLASS: no video"; continue; }
