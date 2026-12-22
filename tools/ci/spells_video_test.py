@@ -9,11 +9,13 @@ skipped when either is missing. No server, no client build, no sprite.
 """
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -129,6 +131,41 @@ class Static(unittest.TestCase):
         self.assertRegex(cfg, r'(?m)^\tenabled = true,')
         self.assertIn('^\tenabled = false,', inst)
         self.assertIn('enabled = \\(false\\|true\\),', inst)
+
+    def test_beastmaster_staff_cooldowns(self):
+        sh = read('tools', 'ci', 'unity_live_check.sh')
+        inst = re.search(r"install_spell_showcase\(\) \{.*?^\}", sh, re.S | re.M).group(0)
+        self.assertIn('showcase_cooldowns.py" "$SERVER/data/XML/groups.xml"', inst)
+        enable = runpy.run_path(os.path.join(ROOT, 'tools', 'ci', 'showcase_cooldowns.py'))['enable']
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'groups.xml')
+            with open(path, 'w') as f:
+                f.write('<groups><group id="5"><flags><flag hasnoexhaustion="1"/></flags></group>'
+                        '<group id="6" access="1"><flags><flag hasnoexhaustion="1"/>'
+                        '<flag ignorespellcheck="1"/></flags></group></groups>')
+            enable(path)
+            enable(path)
+            tree = ET.parse(path)
+            other, staff = tree.getroot()
+            self.assertEqual(other[0][0].get('hasnoexhaustion'), '1')
+            self.assertEqual(staff.get('access'), '1')
+            self.assertEqual(staff[0][0].get('hasnoexhaustion'), '0')
+            self.assertEqual(staff[0][1].get('ignorespellcheck'), '1')
+            staff.set('flags', str(1 << 12))
+            tree.write(path)
+            with self.assertRaises(ValueError):
+                enable(path)
+
+    def test_wolf_packets_match_server(self):
+        # Check the Lua replay against both the server catalog and the live tester's wire decoder.
+        scan = runpy.run_path(os.path.join(ROOT, 'server', 'tools', 'tester_core.py'))['scan_cooldowns']
+        xml = ET.fromstring("<spells>" + read('server', 'data', 'spells', 'chaos', 'spells_chaos.xml') + "</spells>")
+        lua = read('client', 'overlay', 'modules', 'test_spelltour', 'spelltour_test.lua')
+        packets = dict(re.findall(r"\['([^']+)'\] = \{(164,[\d,]+)\}", lua))
+        for sid in (248, 301, 303):
+            spell = xml.find(".//instant[@spellid='%d']" % sid)
+            packet = bytes(map(int, packets[spell.get('words')].split(',')))
+            self.assertEqual(scan(packet, first=248), [(sid, int(spell.get('cooldown')))])
 
     def test_new_spells_film(self):
         # O982: mode new films the new spells of each class; the vocation ids are the server's, the keys those of the client module

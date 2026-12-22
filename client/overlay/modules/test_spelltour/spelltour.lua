@@ -191,7 +191,7 @@ local function targetNearest()
   local best, bestD
   for _, c in ipairs(list) do
     local okM, isMonster = pcall(function() return c:isMonster() end)
-    if okM and isMonster then
+    if okM and isMonster and not (ChaosTargetGuard and ChaosTargetGuard.isSummon(c)) then
       local okP, cp = pcall(function() return c:getPosition() end)
       if okP and cp and cp.z == pos.z then
         local d = distance(pos, cp)
@@ -234,12 +234,15 @@ local function act(a)
   elseif what == 'cast' then
     local s = L.spell(a.spell)
     if not s then return log('fail no spell ' .. tostring(a.spell)) end
-    if s.needTarget and not targetNearest() then log('no monster to target for ' .. s.name) end
-    log(('cast %d %s%s'):format(a.spell, s.name, a.combo and (' (combo ' .. a.combo .. ' part ' .. a.part .. ')') or ''))
+    if pendingWolf then return T.finish('no cooldown for ' .. pendingWolf, false) end
+    if s.needTarget and not targetNearest() then
+      log('no monster to target for ' .. s.name)
+      if a.spell == 301 or a.spell == 303 then return T.finish('no target for ' .. a.spell, false) end
+    end
     if a.spell == 248 or a.spell == 301 or a.spell == 303 then
-      if pendingWolf then return T.finish('no cooldown for ' .. pendingWolf, false) end
       pendingWolf = a.spell
     end
+    log(('cast %d %s%s'):format(a.spell, s.name, a.combo and (' (combo ' .. a.combo .. ' part ' .. a.part .. ')') or ''))
     g_game.talk(s.words)
   elseif what == 'phase' then
     log('phase ' .. a.name)

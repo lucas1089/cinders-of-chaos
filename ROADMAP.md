@@ -5,6 +5,8 @@ Status: `todo`, `in progress`, `done`.
 
 ## Now (in progress)
 
+- Beastmaster showcase (run 51024525834). Enable group 6 cooldowns in the disposable film server and verify 248, 301 and 303. A fresh film is pending.
+
 Art tooling (done). [MagicTools](client/tools/art_studio/magictools/README.md) checks walk cycles offline, exports UI sound sketches and provides the seven reference palettes for Pixelorama. Review the Slagback Hound diagonal loops before any art change.
 
 2026-12-15. Beta F4 passed the disposable engine matrix with opt-in PvP and the no-pvp fallback. The new guard
