@@ -44,11 +44,23 @@ Par 121, tolerância padrão de até 3 medidas fora da faixa, 392 ids:
 | Comando oficial, até 16 quadros | 361 | 16 | 15 |
 | Todos os quadros | 354 | 23 | 15 |
 
-São 38 figuras a revisar: 16 do comando oficial, 7 que só reprovam na leitura completa e 15 não medidas.
+Esse recorte lê os mísseis só na direção noroeste. São **41 ids a revisar** no F2:
+
+| De onde vem | Ids |
+|---|---|
+| Reprovam no comando oficial (seção 1) | 16 |
+| O comando oficial não mede, `EMPTY` (seção 3) | 15 |
+| Só reprovam com todos os quadros (seção 2) | 7 |
+| **Recorte noroeste, todos os quadros** | **38** |
+| Mísseis que só reprovam em outra direção (seção 4) | 3 |
+| **Total** | **41** |
+
+O comando oficial aponta 31 deles. Os outros dez só aparecem na leitura completa.
 Cada uma foi olhada quadro a quadro. Nenhuma medida foi afrouxada.
 
-**Situação.** O dono viu e aprovou todas nos vídeos. Trinta e seis ficam como estão.
+**Situação.** O dono viu e aprovou nos vídeos as magias das 41. Isso cobre a parte visual do critério, não a medida.
 `warrior_anvil` (265) e `necromancer_bone_throw` (382) estão **em troca por decisão do dono**. Elas não são exceções aceitas.
+Os mísseis 330, 339 e 353 são **pendências do F2**. Também não são exceções aprovadas.
 
 As medidas nas tabelas: `art_w` e `art_h` são largura e altura em pixels; `semi_share`, a parte translúcida; `dither`, a malha de pixels alternados;
 `tail_dither`, a mesma malha no fim; `colour_density`, cores por pixel; `noise`, contraste entre vizinhos; `rim_dark`, contorno escuro;
@@ -114,15 +126,16 @@ O ensaio não substitui o comando: ele precisa da mudança pendente acima.
 | efeito 8144 `thief_shadowcut` | 340 Shadow Cut Cross | 5 e 300 px | `ms` 62 | Corte em X rosa e vermelho. É pequeno porque o traço é fino, e rápido porque é um golpe. |
 | efeito 8175 `warrior_ironspark` | 256 Chain Haul | 3 e 599 px | `ms` 62, `colour_density` 0,636 (máx. 0,278) | Ponta de aço que cai e solta lascas. Os dois primeiros quadros têm 3 e 5 px; o 3º, com 22 px, tem quase uma cor por pixel. |
 
-### Mísseis nas outras direções
+### 4. Mísseis que só reprovam em outra direção (3)
 
-O mesmo ensaio leu os 24 mísseis nas oito direções. Três passam a noroeste e têm 4 medidas fora em outra direção:
+O jogo envia as oito direções, então elas entram na conta. Um ensaio à parte leu os 24 mísseis em todas elas.
+Estes três passam a noroeste e têm 4 medidas fora em pelo menos uma outra direção. **Pendentes no F2.**
 
-- 330 `warrior_shield`: oeste, leste e sul;
-- 339 `ranger_shock_bolt`: leste;
-- 353 `thief_dart`: oeste.
-
-Eles não entram nas 38, que seguem o comando oficial. Entram na conta quando o script ler as oito direções.
+| Figura | Magia | Direção e medidas fora da faixa | O que se vê |
+|---|---|---|---|
+| míssil 330 `warrior_shield` | 268 Colossus Rebound | Oeste: `art_w` 37 (16-30), `colour_density` 0,026 (mín. 0,028), `dither` 0,005 (0), `semi_share` 0,034 (0). Leste: `art_w` 37, `colour_density` 0,016, `dither` 0,016, `semi_share` 0,013. Sul: `art_h` 39 (15,8-31), `colour_density` 0,021, `dither` 0,012, `semi_share` 0,012 | Escudo redondo de aço com borda serrilhada. Tem uma faísca na frente e lascas escuras atrás. Deitado ou em pé, a faísca e as lascas esticam a caixa. |
+| míssil 339 `ranger_shock_bolt` | 295 Crossfire | Leste: `art_w` 33 (16-30), `art_h` 7 (15,8-31), `noise` 80,93 (máx. 50,09), `semi_share` 0,058 (0) | Flecha fina branca e azul com fios elétricos soltos na cauda. Na horizontal é uma linha de 7 px de altura, e o branco ao lado do contorno escuro dá o ruído. |
+| míssil 353 `thief_dart` | 337 Venom Dart | Oeste: `art_w` 32 (16-30), `art_h` 13 (15,8-31), `noise` 51,22 (máx. 50,09), `semi_share` 0,022 (0) | Haste verde e fina de pontas rosadas, com uma folha que se solta. Na horizontal fica comprida e baixa. O ruído passa do teto por cerca de 1 ponto. |
 
 ## Aprovação visual do dono
 
@@ -141,10 +154,15 @@ As magias **265 e 382 voltam ao dono** quando o projétil mudar.
 
 ## Limitação conhecida com HD ligado
 
-Só existe com a opção de efeitos HD ligada. Com HD desligado nada muda.
+Só existe com a opção de efeitos HD ligada. Com HD desligado, o padrão, nada muda.
+Os números vêm da sonda do PR [#856](https://github.com/lucas1089/cinders-of-chaos/pull/856), `check_new_spell_hd.py`: ela lança as 189 magias e anota os efeitos, os mísseis e o acerto no alvo.
 
-**11 efeitos de apoio** continuam aparecendo em HD em **31 magias novas**, porque conteúdo antigo usa os mesmos ids.
-A figura nova dessas magias não é um desses 11 ids.
+**A figura própria.** Enquanto o #856 não entrar na `main`, **119 magias novas** trocam a própria figura por outra em HD.
+
+**Os ids compartilhados.** Com o #856 ou sem ele, **21 ids** que o conteúdo antigo também usa continuam em HD. Eles aparecem em **70 magias novas**.
+Nenhum deles é a figura própria de uma magia nova.
+
+Onze são apoios. Contando também o acerto no alvo, eles aparecem em 46 das 70:
 
 | Id | O que é | Magias novas |
 |---|---|---|
@@ -152,17 +170,16 @@ A figura nova dessas magias não é um desses 11 ids.
 | efeito 452 | espinhos de terra | 258, 260, 269, 276 |
 | efeito 530 | domo sagrado | 422, 431, 440 |
 | efeito 389 | anel de sangue | 263, 272, 281 |
-| efeito 13 | brilho azul | 315, 324, 333 |
-| efeito 15 | brilho verde | 316, 325, 334 |
+| efeito 13 | brilho azul | 273, 291, 315, 318, 324, 333 |
+| efeito 15 | brilho verde | 264, 300, 309, 316, 325, 334, 336, 372, 381, 390, 399, 408, 409, 413, 417 |
 | efeito 494 | corte pesado | 266, 275 |
 | efeito 510 | garra | 256 |
 | efeito 482 | pancada | 265 |
 | efeito 4 | bloqueio | 358 |
 | míssil 129 | lança sagrada | 438 |
 
-A 265 aparece duas vezes, por isso são 31 magias.
+Os outros dez são acertos e brilhos comuns do jogo: efeitos 1, 3, 10, 12, 14, 18, 21, 37, 40 e 44.
+A lista por magia está na descrição e no teste do #856. O kit de elemento das Formas e dos despertares, comum a todas as magias, também segue em HD e fica fora desta conta.
+
 Isso se resolve no próximo par de sprites que for montado por outro motivo. Não se monta um par só por causa disso.
 Foi uma escolha da coordenação do projeto. O dono pode mudar depois.
-
-A figura nova em si é outro caso. Enquanto a correção dela não entrar na `main`, com HD ligado **115 magias novas** trocam a figura nova por outra.
-Essa correção vem num PR separado. Depois dela, sobra só a tabela acima.

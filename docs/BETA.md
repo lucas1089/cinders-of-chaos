@@ -87,7 +87,7 @@ Um lote entra no beta só com os dois testes passando até 08/01:
    `sprite_quality.py` e `style_check.py` não valem para essas figuras: um foi medido num chefe de 4x4 tiles e o outro em ícones de equipamento.
    A aprovação do dono vale para o Par 121 com HD desligado.
    O comando `craft_check.py dat` ainda não lê todos os quadros e pula figuras de primeiro quadro quase vazio.
-   A lacuna, as 38 figuras a revisar e a aprovação estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md).
+   A lacuna, as 41 figuras a revisar e a aprovação estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md).
    Um par novo só vai para o windows-assets com o OK do dono.
 2. **Bot.** O teste `new_spells` de `tester_checks.py` dá PASS ao vivo para cada magia do lote:
    a magia é aceita, a recarga chega com o id de 16 bits, o golpe, a cura, a barra de buffs, o ícone de debuff, a aura.

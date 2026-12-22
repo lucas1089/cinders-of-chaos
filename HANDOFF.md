@@ -58,10 +58,10 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
   - Sem prova: as curas `291`, `300`, `309`, `318`, `327`, `336`, `372`, `381` e `390`. O bot estava com a vida cheia, então o run não prova nem desmente a cura. No critério estrito faltam também `257` e `364`.
 - **Correção do run [51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)** (`5bab8ebc7`, 15 PASS, 1 FAIL, 5 SKIP): a sonda aceitava cura com a vida cheia. Exigindo vida recuperada no servidor, **185 cai para 176** (ao menos um bot) e **183 cai para 175** (todos os bots que tentaram).
 - O run [51136897045](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51136897045) rodou no modo guided e não serve como prova.
-- O run [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171) (`b0d205995`) ainda estava em andamento em 22/12 às 17h06 de Brasília e não conta aqui.
+- O run [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171) (`b0d205995`) ainda estava em andamento em 22/12 às 17h27 de Brasília e não conta aqui.
 - **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. `265` e `382` trocam de projétil e voltam ao dono.
 - **Critério das figuras**: `craft_check.py` na arte enviada, lendo todos os quadros, mais a aprovação do dono. `sprite_quality.py` e `style_check.py` saíram.
-- Runs dos vídeos, 38 figuras a revisar, lacuna do script e limitação com HD ligado: [docs/FIGURAS_MAGIAS_F2.md](docs/FIGURAS_MAGIAS_F2.md).
+- Runs dos vídeos, 41 figuras a revisar, lacuna do script e limitação com HD ligado: [docs/FIGURAS_MAGIAS_F2.md](docs/FIGURAS_MAGIAS_F2.md).
 
 ### Registros anteriores
 - `worldwalk` completo do F1: **171/171 alvos OK**, 0 erros Lua, somando `50702035666`, `50713402316` e [50732129579](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50732129579). Prova o mapa andável, não a quest principal.
