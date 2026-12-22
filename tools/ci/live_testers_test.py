@@ -225,6 +225,16 @@ class Report(unittest.TestCase):
         self.assertLess(md.index('| FAIL | rift |'), md.index('| PASS | pets |'))
         self.assertIn('none (the shipped switches)', md)
 
+    def test_a_long_fail_reason_is_whole(self):
+        # run 50925580758: the new spells FAIL lines were cut at 300 characters and hid the later spells of a class
+        tail = '; '.join('%d (A1) hit nothing with its id' % i for i in range(300, 340))
+        facts = {'checks': LR.checks_facts([{'status': 'fail', 'check': 'new_spells', 'bot': 'Tester Aaa', 'class': 'Mystic', 'detail': tail}])}
+        md = LR.markdown('checks', facts, [], [])
+        self.assertIn('339 (A1) hit nothing with its id |', md)
+        guided = {'totals': {'fail': 1}, 'rows': [{'result': 'fail', 'area': 'a', 'key': 'k', 'bot': 'b', 'reason': tail}], 'notest': [], 'bots': ['b']}
+        self.assertIn('339 (A1) hit nothing with its id |', LR.markdown('guided', {'guided': guided}, [], []))
+        self.assertEqual(len(LR.cell('x' * 400)), 300, 'the short cells keep their cut')
+
     def test_worldwalk_report(self):
         # O985: the whole-world walk: the verdict (the server's Lua errors make it FAIL), every target row FAIL first, the split
         state = os.path.join(self.tmp, 'ws')

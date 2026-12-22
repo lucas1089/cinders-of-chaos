@@ -9582,6 +9582,54 @@ def debuff_own(data):
     return False
 
 
+def debuff_merge(book, data):
+    """book {monster id: payload}: a debuff icon message `d` (opcode 185) laid over it; a message names only the monsters whose icons changed,
+    an empty payload ({} or []) is a monster with no icon any more"""
+    rows = data.get('l') if isinstance(data, dict) else None
+    rows = rows if isinstance(rows, list) else []
+    for i in range(0, len(rows) - 1, 2):
+        book[rows[i]] = rows[i + 1] if isinstance(rows[i + 1], list) else []
+    return book
+
+
+def debuff_own_rows(book):
+    """{(monster id, kind): ms left} of the watcher's own icons (own = 1) of a merged book (debuff_merge); ms 0 is no known end"""
+    out = {}
+    for mid, p in book.items():
+        for i in range(0, len(p) - 3, 4):
+            if p[i + 3] == 1:
+                out[(mid, p[i])] = int(p[i + 1] or 0)
+    return out
+
+
+def debuff_new_own(before, after):
+    """True when `after` (debuff_own_rows) holds an own icon `before` did not, or one whose time left grew (the cast refreshed it: a held icon
+    only counts down between the two reads)"""
+    return any(k not in (before or {}) or (ms and ms > (before or {})[k]) for k, ms in (after or {}).items())
+
+
+NEW_SPELL_ICON_POLLS = 6   # reads of the debuff icons 0.25 s apart after a resync: the server scans every 500 ms (debuff_icons_config.lua scanMs)
+
+
+async def debuff_snapshot(io):
+    """the watcher's own debuff icons now (debuff_own_rows), None when the bot reads no message. The hello `on` makes the server forget what it
+    told the bot (debuff_icons.lua), so its next scan sends every monster in view with icons; the messages of the window are merged. Only the
+    newest message was read before, and a later one for another monster (or none: K.changes sends nothing for an unchanged icon) hid the own
+    icon of the cast"""
+    if not hasattr(io, 'last_message'):
+        return None
+    seen = io.last_message('debuffIcons', 'd')
+    await io.request('debuffIcons', 'hello', {'on': 1}, ('cfg',), ANSWER)
+    book = {}
+    for _ in range(NEW_SPELL_ICON_POLLS):
+        await io.sleep(0.25)
+        d = io.last_message('debuffIcons', 'd')
+        if d is not seen:
+            seen = d
+            debuff_merge(book, d)
+    return debuff_own_rows(book)
+
+
 def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
     # cooldowns: {spell id: ms}; only the ids this check cast whose time is near their cooldown count (cooldown_matches), so stray bytes of
     # another packet never turn `wide` on
@@ -9607,18 +9655,25 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
         if slot in NEW_SPELL_ATTACKS:
             if hits.get(sid):
                 done['hit'] += 1
+            elif r.get('target'):   # the test's own precondition failed (no Rat beside the bot, a protection zone): not proven, no bug
+                unread.append('%s (%s): %s' % (sid, slot, r['target']))
             else:
                 bad.append('%s (%s) hit nothing with its id' % (sid, slot))
         if 'heal' in r:
-            h0, h1 = r['heal']
+            h0, h1 = r['heal'][:2]
+            rise = r['heal'][2] if len(r['heal']) > 2 else 0
             if h0 is None or h1 is None:
                 unread.append('%s: health not read' % sid)
-            elif h1 > h0 or h0 >= 100:
+            elif h1 > h0 or h0 >= 100 or rise >= NEW_SPELL_HEAL_RISE:
                 done['heal'] += 1
             else:
-                bad.append('%s healed nothing (%d%% -> %d%%)' % (sid, h0, h1))
+                bad.append('%s healed nothing (%d%% -> %d%%, biggest rise %d)' % (sid, h0, h1, rise) if len(r['heal']) > 2
+                           else '%s healed nothing (%d%% -> %d%%)' % (sid, h0, h1))
         for k, what in (('bar', 'no buff bar row'), ('icon', 'no debuff icon of its own on opcode 185'), ('ally', 'the party member holds no aura row')):
             if k not in r:
+                continue
+            if k == 'icon' and r[k] is False and r.get('target'):
+                unread.append('%s: %s' % (sid, r['target']))
                 continue
             if r[k] is True:
                 done[k] += 1
@@ -9666,6 +9721,75 @@ async def new_spell_ally(io, name, level=0):
     return other, ''
 
 
+NEW_SPELL_HEAL_RISE = 2     # health points (percent) one read rises over the one before during a heal cast: the heal, with monsters hitting the bot
+NEW_SPELL_AURA_REACH = 3    # tiles: the auras reach 4 (radius of the line configs), one tile of slack for a partner who steps
+
+
+def health_now(io):
+    hp = getattr(io, 'health', None)   # CheckIO.health is a property
+    return hp() if callable(hp) else hp
+
+
+async def new_spell_off_pz(io):
+    """(ok, why): the bot off a protection zone tile (`mount state` pz), with one more trip to the hunt when it stands on one; no answer: the
+    cast's own refusal tells"""
+    for again in (False, True):
+        if again and not await io.go('hunt'):
+            return False, not_at_hunt(io)
+        a = await io.helper('mount state', 'mount', ANSWER)
+        if not (isinstance(a, dict) and a.get('pz')):
+            return True, ''
+    return False, 'the bot stands in a protection zone at its hunt'
+
+
+async def new_spell_target(io):
+    """'' when fresh TEST ONLY Rats stand beside the bot off a protection zone (the first its target), else why not. Fresh ones before every
+    spell that needs a creature: the earlier ones walked off, or a debuff of an earlier spell sat on them"""
+    ok, why = await new_spell_off_pz(io)
+    if not ok:
+        return why
+    await io.helper('spellup mob clear', 'spellup', ANSWER)
+    a = await io.helper('spellup mob', 'spellup', ANSWER)
+    if isinstance(a, dict) and not int(a.get('mob') or 0):
+        return 'no Rat could be made beside the bot'
+    return ''
+
+
+async def new_spell_beside(io, ally):
+    """'' when the party member stands within NEW_SPELL_AURA_REACH of the bot on its floor (the bot steps beside it again first), else why not"""
+    a = await io.helper('spellup ally %s' % ally, 'spellup', ANSWER)
+    if not isinstance(a, dict):
+        return ''
+    if a.get('err'):
+        return 'party member: %s' % str(a['err'])[:60]
+    if a.get('sameFloor') is False or int(a.get('dist') or 0) > NEW_SPELL_AURA_REACH:
+        return 'the party member stands %s tile(s) away%s, out of the aura' % (a.get('dist'), '' if a.get('sameFloor') is not False else ' on another floor')
+    return ''
+
+
+async def said_with_rise(io, words, gap):
+    """(heard, biggest rise): the words said while the bot's health is read every 0.2 s; the biggest step up of one read over the one before. A
+    monster's hit only takes health away, so a rise is the heal even when the end reads lower than the start (live run 50925580758: 264, 354,
+    426, 435 read 74% -> 63% with the heal landed)"""
+    reads = [hp for hp in (health_now(io),) if hp is not None]
+
+    async def watch():
+        while True:
+            hp = health_now(io)
+            if hp is not None:
+                reads.append(hp)
+            await asyncio.sleep(0.2)
+    task = asyncio.ensure_future(watch())
+    try:
+        heard = await io.said_and_heard(words, gap)
+    finally:
+        task.cancel()
+    hp = health_now(io)
+    if hp is not None:
+        reads.append(hp)
+    return heard, max([b - a for a, b in zip(reads, reads[1:])] + [0])
+
+
 async def probe_new_spells(io, name, cls, level):
     """casts every new spell of the class (O982) by its words, as a person on the hotbar, and proves (lot 9, docs/NOVAS_MAGIAS.md 11) what the
     server did with it: the cast it ran and the hit credited to the id (`spellup log`), the heal, the buff bar row, the own debuff icon of opcode
@@ -9684,6 +9808,8 @@ async def probe_new_spells(io, name, cls, level):
         proofs, why = spellup_on(a)
     if proofs and not await io.go('hunt'):   # out of the protection zone: the attacks and the Rats need it
         proofs, why = False, not_at_hunt(io)
+    if proofs:   # live run 50925580758: the Berserker and the Deadeye cast at their hunt on a protection zone tile (10 and 12 held by pz)
+        proofs, why = await new_spell_off_pz(io)
     if proofs:
         # the debuffs first, on fresh Rats (no damage over time of an attack shows an icon for them); the auras last: the party member
         # stands elsewhere, the attacks need the Rats beside the bot
@@ -9714,12 +9840,18 @@ async def probe_new_spells(io, name, cls, level):
                 return interrupted('tester offline before spell %s' % s['id'])
             slot, skey = slots.get(s['id'], (None, None))
             row = {'s': s, 'slot': slot}
-            h0, before = None, None
+            h0, before, rise = None, None, 0
+            targeted = slot in NEW_SPELL_ATTACKS or slot == 'debuff' or bool(s.get('needtarget'))
             if proofs:
                 await io.helper('spellup mana', 'spellup', ANSWER)
                 if slot != 'heal':   # the bot stands still at its hunt with its heals held: health to the top (live run 50880851331: L737 / L741 died here)
                     await io.helper('spellup health', 'spellup', ANSWER)
+                if targeted:   # live run 50925580758: 23 attacks hit nothing and debuffs showed no icon with no creature beside the bot
+                    miss = await new_spell_target(io)
+                    if miss:
+                        row['target'] = miss
                 if slot == 'heal':
+                    await io.helper('spellup mob clear', 'spellup', ANSWER)   # the Rats hit the bot during the heal
                     h = await io.helper('spellup hurt %d' % NEW_SPELL_HURT, 'spellup', ANSWER) or {}
                     if h.get('hurt') is not None and h.get('max'):
                         h0 = int(h['hurt']) * 100 // int(h['max'])
@@ -9728,28 +9860,42 @@ async def probe_new_spells(io, name, cls, level):
                         ally, ally_why = await new_spell_ally(io, name, int(level or 0))
                     if not ally:
                         row['ally'] = ally_why
-                before = io.last_message('debuffIcons', 'd') if hasattr(io, 'last_message') else None
+                    else:   # live run 50925580758: 8 auras missed a party member who had walked off
+                        far = await new_spell_beside(io, ally)
+                        if far:
+                            row['ally'] = far
+                if slot == 'debuff':
+                    before = await debuff_snapshot(io)
             words = s['words'] + (' "%s"' % name if s.get('params') else '')
-            for _ in range(2):
-                heard = await io.said_and_heard(words, SPELL_GAP)
+            for again in range(3):
+                if proofs and slot == 'heal':
+                    heard, rise = await said_with_rise(io, words, SPELL_GAP)
+                else:
+                    heard = await io.said_and_heard(words, SPELL_GAP)
                 if not io.alive():
                     return interrupted('tester disconnected during spell %s' % s['id'])
                 refusal = spell_refusal(heard)
-                if refusal != 'exhausted':
+                if proofs and again == 0 and refusal in ('pz', 'no target'):   # the spot, not the spell: the precondition once more
+                    miss = await new_spell_target(io)
+                    if miss:
+                        row['target'] = miss
+                        break
+                    row.pop('target', None)
+                    continue
+                if refusal != 'exhausted' or again:   # exhausted: one more try after the gap
                     break
             cast.append((s, refusal))
             row['refusal'] = refusal
             if proofs and refusal is None:
                 if slot == 'heal':
-                    hp = getattr(io, 'health', None)   # CheckIO.health is a property
-                    row['heal'] = (h0, hp() if callable(hp) else hp)
+                    row['heal'] = (h0, health_now(io), rise)
                 if slot in ('buff', 'aura'):
                     keys = buff_bar_keys(await io.request('buffs', 'sync', {}, ('full',), ANSWER))
                     row['bar'] = None if keys is None else ('ns_%s' % skey) in keys
                 if slot == 'debuff':
-                    d = io.last_message('debuffIcons', 'd') if hasattr(io, 'last_message') else None
-                    row['icon'] = d is not before and debuff_own(d)
-                if slot == 'aura' and ally:
+                    after = await debuff_snapshot(io)
+                    row['icon'] = None if after is None else debuff_new_own(before, after)
+                if slot == 'aura' and ally and 'ally' not in row:
                     other = io.io_of(ally) if hasattr(io, 'io_of') else None
                     keys = buff_bar_keys(await other.request('buffs', 'sync', {}, ('full',), ANSWER)) if other else None
                     row['ally'] = None if keys is None else ('ns_%s' % skey) in keys

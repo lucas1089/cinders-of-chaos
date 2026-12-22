@@ -8545,6 +8545,8 @@ class ProofIO(SpellIO):
         self.asked.append((opname, action, data))
         if (opname, action) == ('buffs', 'sync'):
             return {'action': 'full', 'data': {'list': [{'k': k} for k in sorted(self.bar)]}}
+        if (opname, action) == ('debuffIcons', 'hello') and data.get('on') and self.d:
+            self.d = dict(self.d)   # debuff_icons.lua: the hello forgets what the bot was told, the next scan sends the icons again
         return None
 
     def last_message(self, opname, action):
@@ -8627,7 +8629,7 @@ class NewSpellProofs(unittest.TestCase):
 
     def test_each_missing_proof_is_a_fail(self):
         for broken, words in (('cast', 'the server ran no cast of the id'), ('hit', '256 (A1) hit nothing with its id'),
-                              ('heal', '264 healed nothing (75% -> 75%)'), ('bar', '262: no buff bar row'),
+                              ('heal', '264 healed nothing (75% -> 75%, biggest rise 0)'), ('bar', '262: no buff bar row'),
                               ('icon', '263: no debuff icon of its own'), ('ally', '261: the party member holds no aura row'),
                               ('0xA4', '256: no 16-bit 0xA4 cooldown packet')):
             r = self.go(ProofIO(WARRIOR_NEW, broken=(broken,)))
@@ -8644,6 +8646,106 @@ class NewSpellProofs(unittest.TestCase):
         r = self.go(Other(WARRIOR_NEW))
         self.assertEqual(r.status, TX.FAIL)
         self.assertIn('263: no debuff icon of its own', r.detail)
+
+    def test_debuff_185_parser_merges_messages(self):
+        # opcode 185 (debuff_icons_core.lua K.changes / payload): l = {monster id, {kind, ms, stacks, own, ...}, ...}; a later message for another
+        # monster must not hide the own icon of the first, and an empty payload clears a monster
+        book = TX.debuff_merge({}, {'l': [9001, ['bleed', 3000, 1, 0, 'curse', 8000, 1, 1]]})
+        TX.debuff_merge(book, {'l': [9002, ['bleed', 2000, 1, 0]]})
+        self.assertEqual(TX.debuff_own_rows(book), {(9001, 'curse'): 8000})
+        TX.debuff_merge(book, {'l': [9001, {}]})
+        self.assertEqual(TX.debuff_own_rows(book), {})
+        self.assertTrue(TX.debuff_own({'l': [9001, ['curse', 8000, 1, 1]]}))
+        self.assertTrue(TX.debuff_new_own({}, {(1, 'curse'): 8000}), 'a new own icon')
+        self.assertTrue(TX.debuff_new_own({(1, 'curse'): 4000}, {(1, 'curse'): 8000}), 'refreshed by the cast')
+        self.assertFalse(TX.debuff_new_own({(1, 'curse'): 8000}, {(1, 'curse'): 5000}), 'an older icon counting down is no proof')
+        self.assertFalse(TX.debuff_new_own({}, {}))
+
+    def test_debuff_icon_read_after_a_later_message(self):
+        class Late(ProofIO):
+            async def sleep(self, seconds):   # another monster's change comes in after the resync's full list
+                if self.d and 9001 in self.d.get('l', []):
+                    self.polls = getattr(self, 'polls', 0) + 1
+                    if self.polls == 2:
+                        self.d = {'l': [9002, ['bleed', 2000, 1, 0]]}
+        r = self.go(Late(WARRIOR_NEW))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('debuff icons 1', r.detail)
+
+    def test_target_preconditions(self):
+        # live run 50925580758: attacks with no Rat beside the bot and casts on a protection zone tile are the spot, not the spell
+        io = ProofIO(WARRIOR_NEW, broken=('hit', 'icon'))
+        io.answers['spellup mob'] = {'mob': 0}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('256 (A1): no Rat could be made beside the bot', r.detail)
+        self.assertIn('263: no Rat could be made beside the bot', r.detail)
+        io = ProofIO(WARRIOR_NEW, broken=('hit',))
+        io.answers['spellup mob'] = {'mob': 3}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.FAIL, 'Rats beside the bot and no hit: the bug stays')
+        self.assertIn('256 (A1) hit nothing with its id', r.detail)
+        self.assertGreaterEqual(io.helped.count('spellup mob'), 2, 'fresh Rats before each target spell')
+
+        class Pz(ProofIO):
+            async def go(self, place):
+                self.moves.append(place)
+                return True
+        io = Pz(WARRIOR_NEW)
+        io.answers['mount state'] = {'pz': True}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('lot 9 proofs not run: the bot stands in a protection zone at its hunt', r.detail)
+        self.assertEqual(io.moves, ['hunt', 'hunt'], 'one more trip to the hunt first')
+        io = Pz(WARRIOR_NEW)
+        states = iter([{'pz': True}, {'pz': False}])
+        io.answers['mount state'] = lambda io: next(states, {'pz': False})
+        self.assertEqual(self.go(io).status, TX.PASS, 'off the zone after the second trip')
+
+    def test_pz_refusal_is_retried_after_the_spot(self):
+        io = ProofIO(WARRIOR_NEW)
+        said = []
+        base = io.said_and_heard
+
+        async def once(text, wait=1.5, kind=1):
+            said.append(text)
+            if text == 'kah thral brak' and said.count(text) == 1:
+                io.cast.append(text)
+                return ['This action is not permitted in a protection zone.']
+            return await base(text, wait, kind)
+        io.said_and_heard = once
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(said.count('kah thral brak'), 2)
+
+    def test_heal_under_damage(self):
+        # live run 50925580758: 264 / 354 / 426 / 435 read 74% -> 63%: the heal landed, the monsters hit harder over the window
+        self.assertEqual(TX.new_spells_proofs([{'s': {'id': 264}, 'slot': 'heal', 'refusal': None, 'heal': (74, 63, 9)}], {264: 1}, {}, {})[3]['heal'], 1)
+        bad = TX.new_spells_proofs([{'s': {'id': 264}, 'slot': 'heal', 'refusal': None, 'heal': (74, 63, 1)}], {264: 1}, {}, {})[0]
+        self.assertIn('264 healed nothing (74% -> 63%, biggest rise 1)', bad)
+
+        class Hit(ProofIO):
+            async def said_and_heard(self, text, wait=1.5, kind=1):
+                out = await super().said_and_heard(text, wait, kind)
+                if self.hp == 80:   # the heal, seen by the watch, then the monsters' hits
+                    await asyncio.sleep(0.3)
+                    self.hp = 60
+                return out
+        r = self.go(Hit(WARRIOR_NEW))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('heals 1', r.detail)
+
+    def test_aura_partner_out_of_reach(self):
+        io = ProofIO(WARRIOR_NEW)
+        io.answers['spellup ally Tester Bbb'] = {'ally': 'Tester Bbb', 'moved': False, 'dist': 9, 'sameFloor': True}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('261: the party member stands 9 tile(s) away, out of the aura', r.detail)
+        io = ProofIO(WARRIOR_NEW, broken=('ally',))
+        io.answers['spellup ally Tester Bbb'] = {'ally': 'Tester Bbb', 'moved': True, 'dist': 1, 'sameFloor': True}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.FAIL, 'beside the bot and no aura row: the bug stays')
+        self.assertIn('261: the party member holds no aura row', r.detail)
 
     def test_no_wide_ids_on_the_login_is_named_not_failed(self):
         r = self.go(ProofIO(WARRIOR_NEW, wide=False))
