@@ -428,12 +428,41 @@ eq(lt.check_queue(J, dict(GOOD, B=[(2, 2), (3, 3)]), ['A'], 1), ['B: the place w
 eq(lt.check_queue(J, GOOD, [], 1), ['0 of 1 freed seats taken'], 'a freed seat nobody took')
 
 
-async def queue_scenario(mode):
-    """a fake engine with the waiting list rules of WaitingList::clientLogin: front = src-patch 0105, base = the stock
-    findClient (place from the end of the list, no total)"""
-    online, wl, holders = set(), [], 2
+async def queue_scenario(mode, guid_bug=False, extra=()):
+    """a fake engine with the waiting list of the base server's protocolgame.cpp (clientLogin, findClient, getWaitTime,
+    cleanupList; one list: the bots are not premium): mode front = with src-patch 0105, base = the stock findClient
+    (place from the end, + 1, no total). guid_bug = the base's `std::get<1>(result)->second = OTSYS_TIME() + ...`, which
+    writes the timeout over the guid of a waiter that could not get in (src-patch 0105 keeps that line). Wait times are
+    the engine's in tenths (getWaitTime 5 s -> 0.5 s)."""
+    online, wl, holders = set(), [], 2   # wl: [timeout, name] as the engine's pair<int64 timeout, uint32 guid>
     real_rsa = lt.rsa_block
     lt.rsa_block = lambda payload, n: payload.ljust(128, b'\x00')  # the fake reads the block in the clear
+    clock = asyncio.get_event_loop().time
+
+    def wait_time(slot):
+        return 5 if slot < 5 else 10 if slot < 10 else 20 if slot < 20 else 60 if slot < 50 else 120
+
+    def timeout(slot):
+        return clock() + (wait_time(slot) + 15) / 10.0
+
+    def client_login(name):
+        wl[:] = [e for e in wl if e[0] > clock()]   # cleanupList
+        if not wl and len(online) < holders:
+            return 0
+        idx = next((i for i, e in enumerate(wl) if e[1] == name), None)
+        if idx is not None:   # findClient
+            slot = idx + 1 if mode == 'front' else len(wl) - idx + 1
+            if len(online) + slot <= holders:
+                del wl[idx]
+                return 0
+            if guid_bug:
+                wl[idx][1] = timeout(slot)
+            else:
+                wl[idx][0] = timeout(slot)
+            return slot
+        slot = len(wl) + 1
+        wl.append([timeout(slot), name])
+        return slot
 
     def send(writer, key, payload):
         c = lt.Conn(None, writer)
@@ -458,18 +487,14 @@ async def queue_scenario(mode):
         key = list(struct.unpack('<4I', rsa[1:17]))
         _, i = lt.read_string(rsa, 18)
         name, _ = lt.read_string(rsa, i)
-        ok = not wl and len(online) < holders
-        if not ok:
-            if name not in wl:
-                wl.append(name)
-            place = wl.index(name) + 1 if mode == 'front' else len(wl) - wl.index(name)
-            if len(online) + place <= holders:
-                wl.remove(name)
-                ok = True
-        if not ok:
-            total = ' of %d' % len(wl) if mode == 'front' else ''
-            send(writer, key, b'\x16' + lt.string('Too many players online.\nYou are at place %d%s on the waiting list.'
-                                                  % (place, total)) + b'\x01')
+        slot = client_login(name)
+        if slot:
+            if mode == 'front':
+                text = 'place %d of %d on' % (slot, max(slot, len(wl)))
+            else:
+                text = 'place %d on' % slot
+            send(writer, key, b'\x16' + lt.string('Too many players online.\nYou are at %s the waiting list.' % text)
+                 + bytes([max(1, wait_time(slot) // 5)]))   # retry byte in whole seconds: 1 s for the 0.5 s tenth
             await writer.drain()
             writer.close()
             return
@@ -490,17 +515,42 @@ async def queue_scenario(mode):
     gs = await asyncio.start_server(game, '127.0.0.1', 0)
     gport = gs.sockets[0].getsockname()[1]
     args = lt.parse(['queue', '--port', str(ls.sockets[0].getsockname()[1]), '--holders', '2', '--waiters', '3',
-                     '--open', '2', '--gap', '0.1', '--hop-timeout', '8', '--no-source-ips'])
+                     '--open', '2', '--gap', '0', '--hop-timeout', '4', '--no-source-ips'] + list(extra))
     try:
-        return await lt.run_queue(args)
+        return await lt.run_queue(args), online, wl
     finally:
         lt.rsa_block = real_rsa
         for s in (ls, gs):
             s.close()
 
 
-eq(asyncio.run(queue_scenario('front')), 0, 'queue run on the 0105 rules: OK')
-eq(asyncio.run(queue_scenario('base')), 1, 'queue run on the stock rules: FAIL')
+eq(asyncio.run(queue_scenario('front'))[0], 0, 'queue run on the 0105 rules (gap 0: the move up is waited for): OK')
+eq(asyncio.run(queue_scenario('base'))[0], 1, 'queue run on the stock rules: FAIL')
+eq(asyncio.run(queue_scenario('front', guid_bug=True))[0], 1,
+   'queue run on 0105 with the base ->second line (the shipped engine): FAIL')
+eq(asyncio.run(queue_scenario('front', extra=['--holders', '3', '--open', '1']))[0], 2,
+   'a server whose maxPlayers is below --holders: abort with 2, not a FAIL')
+code, online, _ = asyncio.run(queue_scenario('front', extra=['--waiters', '1', '--open', '1', '--holders', '1']))
+eq(code, 2, 'a server whose maxPlayers is above --holders: abort with 2')
+eq(online, set(), 'an aborted run logs every bot out')
+for bad in (['--waiters', '0'], ['--holders', '0'], ['--open', '3'], ['--open', '0'], ['--hop-timeout', '0'], ['--gap', '-1']):
+    try:
+        lt.parse(['queue'] + bad)
+        eq('accepted', 'refused', 'queue %s' % ' '.join(bad))
+    except SystemExit:
+        eq(True, True, 'queue %s refused' % ' '.join(bad))
+eq(lt.check_queue(['A'], {'A': [(None, None), (1, 1)]}, [], 1),
+   ['A: 1 waiting list answers without "place N"', '0 of 1 freed seats taken'], 'a 0x16 text without a place: no TypeError')
+eq(lt.check_queue(['A', 'B'], {'A': [(None, None)], 'B': [(2, 2)]}, ['A'], 1),
+   ['A: 1 waiting list answers without "place N"', 'B never moved up'], 'only unreadable answers')
+eq(lt.check_queue(['A', 'B'], {'A': [(1, 1)], 'B': [(2, 2)]}, ['A'], 1),
+   ['B never moved up'], 'B read 2 of 2 and the total named the whole list')
+eq(lt.check_queue(['A', 'B', 'C'], {'A': [(1, 1)], 'B': [(2, 2)], 'C': [(3, 2)]}, [], 1)[0],
+   'C: a total below the place', 'a total below the place')
+eq(lt.check_view([('A', 'The server is full. | You are at place 1 of 1 in the queue.')],
+                 [('A', 0, 'You are at place 1 of 3 on the waiting list.')]),
+   ['A: the client showed "The server is full. | You are at place 1 of 1 in the queue." for "place 1 of 3"'],
+   'the client must show the numbers the server sent')
 view = lt.client_view([('A', 0, 'Too many players online.\nYou are at place 2 of 2 on the waiting list.'),
                        ('A', 5, 'Too many players online.\nYou are at place 1 of 1 on the waiting list.')])
 if view is None:
