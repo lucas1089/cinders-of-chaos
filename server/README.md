@@ -30823,7 +30823,11 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
 - **When.** Pull requests that touch the installer or `server/sql`. A change of `server/data` alone does not start it.
 - **By hand**, on the final commit of the beta too: Actions > Clean install > Run workflow, on the branch or tag that points at it. The report names
   the commit.
-- Tests: `tools/ci/clean_install_test.py`.
+- **What the first runs found**, each fixed in the installer. A dry run stopped on a clean server ("Dry run of the installer"). A second install moved the
+  damage growth marker of `items.xml` over later blocks and wrote the campaign world's NPC files again. On the base map, in `contentareas`: the hall order
+  read the corridor's ends from before the room grew, so four display monsters stood on protection zone, where nothing spawns; one way back
+  went on to a quest's alcove; the spawn blocks that `apexhunts` and its kind had renamed jumped to the end of the file.
+- Tests: `tools/ci/clean_install_test.py`; the fixes in the tests of each tool (`tools/install_content_areas_test.py` `second_install_checks`).
 
 ## Monster level: no skull, no spread (O326, engine patch 0082)
 Owner 2026-10-29 (pt-BR): "monstros com caveira ainda estao muito fortes, tire a mecanica da caveira". Coordinator

@@ -738,6 +738,69 @@ def display_cell_checks():
           == {(11, 10, 6)}, 'spawned tiles: the monster\'s tile')
 
 
+def second_install_checks():
+    """what made a second install change a clean base server (B6): each case is the state the first one leaves"""
+    import hall_order as H
+    import hall_quests as Q
+
+    class W:
+        tele = {}
+
+        def __init__(self, tiles):
+            self.t = tiles
+
+        def has(self, p):
+            return p in self.t
+
+        def stack(self, p):
+            return self.t[p][0] if p in self.t else None
+
+        def flags(self, p):
+            return self.t[p][1] if p in self.t else 0
+
+    # the corridor's end: open cells of the base room, protection zone once the room has grown over them
+    room = dict(teleportRows=[32254, 32258], cellRows=[32253, 32259], signRows=[32253, 32259], back={'x': 31648})
+    pos, ends = (31667, 32256, 5), [(31668, 32255, 5), (31668, 32257, 5)]
+    base = W({ends[0]: ([G, 1], 0), ends[1]: ([G], 0), pos: ([G], 1), (1, 1, 7): ([G], 0)})
+    grown = {p: dict(flags=1, ground=G, items=[]) for p in ends}
+    seen = T.GrownWorld(base, grown, cut=[(1, 1, 7)] + ends)
+    check(H.display_cells(base, room, pos, known=ends, end_row=32256) == ends, 'before the room grows the ends are cells')
+    check(H.display_cells(seen, room, pos, known=ends, end_row=32256) == [], 'the grown room is read: a PZ end is no cell')
+    check(sorted(H.pz_cells(seen, room, pos, known=ends, end_row=32256)) == ends, 'the base monsters on them are taken off')
+    check(seen.has(ends[0]) and seen.stack(ends[0]) == [G] and seen.flags(ends[0]) == 1, 'a grown tile is read as the new one')
+    check(not seen.has((1, 1, 7)) and seen.stack((1, 1, 7)) is None and seen.flags((1, 1, 7)) == 0, 'a cut tile is gone')
+    check(seen.has(pos) and seen.stack(pos) == [G] and seen.flags(pos) == 1, 'any other tile is the map\'s')
+
+    # a way back far from every arrival: its hunt's new place is where the base server had a quest
+    hunt = dict(id='h', dest=(900, 900, 9), fronts=((10, 10, 6), (20, 20, 7)), want=(20, 20, 7))
+    quest = dict(id='q', dest=(520, 520, 7), fronts=((20, 20, 7), (30, 30, 7)), want=(30, 30, 7))
+    at = (500, 500, 9)
+    first = Q.ways_back({at: (10, 10, 6)}, [hunt, quest])
+    check([(d, o['id']) for _p, d, o in first] == [((10, 10, 6), 'h')], 'first install: the hunt\'s way back')
+    again = Q.ways_back({at: (20, 20, 7)}, [hunt, quest], settled=True)
+    check([o['id'] for _p, _d, o in again] == ['h'], 'second install: it stays the hunt\'s, not the quest\'s')
+    fresh = Q.ways_back({at: (20, 20, 7)}, [hunt, quest])
+    check([o['id'] for _p, _d, o in fresh] == ['q'], 'a hall not laid yet: the quest that stood there owns it')
+    near = Q.ways_back({(521, 520, 7): (20, 20, 7)}, [hunt, quest], settled=True)
+    check([o['id'] for _p, _d, o in near] == ['q'], 'beside an arrival it is that owner\'s, settled or not')
+
+    # a plan's blocks a later step renamed are written again where they stood
+    def blk(name, x, tag=''):
+        return ('\t<spawn centerx="%d" centery="5" centerz="7" radius="1"%s>\n\t\t<monster name="%s" x="0" y="0" z="7" '
+                'spawntime="60" />\n\t</spawn>\n' % (x, tag, name))
+    plans = [('a', '<spawns>\n' + blk('Rat', 1) + blk('Bat', 2) + blk('Rat', 1) + '</spawns>\n'),
+             ('b', '<spawns>\n' + blk('Elf', 3) + '</spawns>\n')]
+    text, _ = T.update_spawns('<spawns>\n</spawns>\n', plans, {}, 120)
+    later = text.replace('</spawns>', blk('Boss', 9, ' chaosroom="r"') + '</spawns>')
+    swapped = later.replace('chaoscontent="a">\n\t\t<monster name="Rat"', 'chaoscontent="a" chaosapex="Rat">\n\t\t<monster name="Wyrm"')
+    check(swapped.count('Wyrm') == 2, 'the fixture renames both')
+    back, notes = T.update_spawns(swapped, plans, {}, 120)
+    check(back == later, 'replaced blocks keep their place before the later step\'s: %s' % notes)
+    check(T.update_spawns(back, plans, {}, 120) == (back, []), 'and then nothing changes')
+    none, _ = T.update_spawns(swapped, [('a', '<spawns>\n</spawns>\n'), plans[1]], {}, 120)
+    check('chaoscontent="a"' not in none and T.PLACE_MARK not in none and 'Boss' in none, 'a plan without monsters now loses its blocks')
+
+
 def shared_cell_checks(root):
     """beta 2026-10-23 (a hunt with no showcase): two teleports with one free cell between them (z 6 31657 / 31659 on
     the base map: the cells beside the second one are a wall and the first one's) left the second hunt without a display
@@ -1501,6 +1564,7 @@ def main():
         again, notes = T.update_spawns(fixed, [], dsp, 120, mid=32254 + 32258)
         check(again == fixed and not notes, 'display facing is idempotent')
         display_cell_checks()
+        second_install_checks()
         frame_checks(root)
         reshape_checks(root)
     finally:
