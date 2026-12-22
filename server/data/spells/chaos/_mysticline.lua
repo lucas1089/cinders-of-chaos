@@ -484,7 +484,7 @@ function ML.debuff(key, creature)
 	local n = 0
 	for _, c in ipairs(A.shapeVictims(player, tiles, centre.z)) do
 		if c:isMonster() then
-			timer(c, spec.id, spec.durationMs)
+			ChaosSpell.debuffTimer(player, c, spec)
 			if X.addDebuff then
 				X.addDebuff(c:getId(), spec.id, spec.axis, spec.value, now() + spec.durationMs, player:getId())
 			end

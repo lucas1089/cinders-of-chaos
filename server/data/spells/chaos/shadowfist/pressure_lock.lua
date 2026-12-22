@@ -15,7 +15,7 @@ function onCastSpell(creature, variant, isHotkey)
 		return ChaosSpell.cancel(player, RETURNVALUE_YOUCANONLYUSEITONCREATURES)
 	end
 	local spec = NM.spec('pressure_lock')
-	NM.timer(target, spec.id, spec.durationMs)
+	ChaosSpell.debuffTimer(player, target, spec)
 	NM.fx(target:getPosition(), spec.nsfx, "CONST_ME_MAGIC_RED")
 	return true
 end

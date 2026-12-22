@@ -794,6 +794,13 @@ function S.newAura(player, now, def)
 	local kind = def.auraSpec and X and X.auraKey and X.auraKey(def.auraSpec) or def.auraKind
 	local s = row and kind and row[kind]
 	if not s or s.spellId ~= def.spellId or now >= s.untilMs then
+		-- The Ranger line renews these independent bonuses even when another damage aura wins.
+		local spec = def.auraSpec
+		if spec and (spec.distancePercent or spec.wolfBonus or spec.critPoints)
+				and CONDITION_ATTRIBUTES and CONDITIONID_DEFAULT and ChaosNewSpells and ChaosNewSpells.subOf
+				and player:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_DEFAULT, ChaosNewSpells.subOf(spec.id)) then
+			return {item(def)}
+		end
 		return nil
 	end
 	return {item(def, nil, math.floor(s.value * 100 + 0.5))}

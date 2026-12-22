@@ -612,6 +612,38 @@ do
 	ChaosCombatLog.isTrainer, ChaosCombatLog.trainerHook = nil, nil
 end
 
+-- A first ranged hit and secondary targets bypass onTargetCombat. HP and attribution are separate proofs.
+do
+	local caster = login(creature({kind = "player", name = "Ranged", guid = 333, hp = 1000, maxHp = 1000}))
+	caster.pos = {x = 100, y = 100, z = 7}
+	local credit, old = {}, CL.spellHook
+	CL.spellHook = function(owner, summon, victim, amount, id)
+		if owner == caster then credit[#credit + 1] = {victim, amount, id} end
+	end
+	for _, id in ipairs({418, 256}) do
+		local fresh = creature({kind = "monster", name = "Rat", hp = 1000, maxHp = 1000})
+		fresh.pos = {x = 103, y = 100, z = 7}
+		ChaosSpellEvents.onSpellPreCast(caster, "Unindexed", tostring(id), 1, true, 15, 0)
+		for i = 1, 2 do
+			local n = #credit
+			doTargetCombat(caster, i == 1 and fresh or fresh:getId(), COMBAT_HOLYDAMAGE, -100, -100, 0, ORIGIN_SPELL)
+			eq(fresh.hp, 1000 - i * 100, "first and repeat hit affect health")
+			eq(#credit, n + 1, "one credit per hit without prior onTargetCombat")
+			local row = credit[#credit]
+			ok(row[1] == fresh and row[2] == 100 and row[3] == id, "correct target, amount and numeric spell id")
+			callbacks.onTargetCombat(caster, fresh)
+		end
+		ChaosSpellEvents.onSpellCast(caster, "Unindexed", id, 1, true, 15, 0)
+	end
+	CL.spellHook = old
+end
+
+-- The engine supplies the exact wide id even when the local name index has no entry.
+ChaosSpellEvents.onSpellPreCast(hero, "Gleaming Strike", 418, 1, true, 15, 0)
+eq(CL.castIdOf(hero:getId()), 418, "wide precast id without a name lookup")
+ChaosSpellEvents.onSpellCast(hero, "Gleaming Strike", 418, 1, true, 15, 0)
+eq(CL.castIdOf(hero:getId()), nil, "cast credit cleared")
+
 -- a spell through the engine's precast / cast events (synchronous part), then outside it
 ChaosSpellEvents.onSpellPreCast(hero, "Witchfire Bolt", 201, 1, true, 70, 0)
 engineHit(hero, dragon, COMBAT_FIREDAMAGE, 300, ORIGIN_SPELL)

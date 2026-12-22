@@ -545,6 +545,22 @@ do
 	for _, id in ipairs({369, 378, 387, 423}) do
 		ok(seen[id], "narrowed aura " .. id .. " on the bar")
 	end
+	-- Another damage aura wins, while the separate distance and wolf carriers still run.
+	X.state[77] = {damageDealt = {spellId = 432, value = 0.03, untilMs = now + 5000}}
+	for _, key in ipairs({"hunters_vigil", "pack_bond"}) do
+		local def = B.byKey["ns_" .. key]
+		cond(p, CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, ChaosNewSpells.subOf(def.spellId), 60000)
+		ok(not B.sources.newAura(p, now, def), "a caster timer alone does not prove coverage")
+		cond(p, CONDITION_ATTRIBUTES, CONDITIONID_DEFAULT, ChaosNewSpells.subOf(def.spellId), 1500)
+		local saved, default = ChaosNewSpells.subOf, CONDITIONID_DEFAULT
+		ChaosNewSpells.subOf = nil
+		ok(not B.sources.newAura(p, now, def), "missing sub id helper")
+		ChaosNewSpells.subOf, CONDITIONID_DEFAULT = saved, nil
+		ok(not B.sources.newAura(p, now, def), "missing default condition id")
+		CONDITIONID_DEFAULT = default
+		local got = B.sources.newAura(p, now, def)
+		ok(got and got[1].key == def.key and not got[1].stacks, "active carrier despite stronger damage aura " .. key)
+	end
 	X.state[77] = nil
 end
 

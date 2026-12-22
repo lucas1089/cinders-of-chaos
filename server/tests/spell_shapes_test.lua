@@ -188,6 +188,7 @@ N.register({
 	t_rain = spec("rain", {id = 260, radius = 1, drops = 4, dropMs = 250}),
 	t_dash = spec("dash", {id = 265, length = 5, leap = false}),
 	t_leap = spec("dash", {id = 266, length = 5, leap = true}),
+	t_rush = spec("dash", {id = 338, length = 3, leap = true}),
 	t_bend = spec("bend", {id = 267, length = 6}),
 	t_phased = spec("phased", {id = 268, phases = {{atMs = 0, ring = 1, mult = 1}, {atMs = 500, radius = 1, mult = 2}}}),
 })
@@ -269,6 +270,30 @@ ok(A.cast("t_dash", p, {}) and #cancels == 0, "a dash into the monster in front 
 eq(p.pos.y, 100, "the caster stays")
 h = hits()
 ok(#h == 1 and h[1].target == front, "and hits it in place")
+
+-- Backstab Rush: the target occupies the end of the leap, or the whole lane is occupied.
+do
+	reset()
+	p = player()
+	local last = creature(103, 100)
+	ok(A.cast("t_rush", p, {target = last}), "leap to the last occupied tile")
+	eq(p.pos.x, 102, "last free landing before the occupied end")
+	ok(#hits() == 1 and hits()[1].target == last, "hit the selected target at maximum range")
+	reset()
+	p = player()
+	for x = 101, 102 do creature(x, 100) end
+	local target = creature(103, 100)
+	ok(A.cast("t_rush", p, {target = target}), "occupied lane still attacks")
+	eq(p.pos.x, 100, "no teleport onto a creature")
+	eq(#hits(), 3, "each creature on the way hit once")
+end
+
+do
+	local steps = S.timeline({shape = "dash", length = 3, leap = true}, {
+		origin = {x = 100, y = 100, z = 7}, target = {x = 100, y = 103, z = 8}, dir = 2,
+		blocked = function() return true end})
+	eq(#steps, 0, "a target downstairs cannot extend the leap")
+end
 
 -- the bending beam reaches a target off the straight line
 reset()

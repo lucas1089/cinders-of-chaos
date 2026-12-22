@@ -545,7 +545,7 @@ local function debuffTarget(player, variant, s)
 	if s.shot or s.nsshot then
 		shoot(player:getPosition(), t:getPosition(), s, s.nsshot)
 	end
-	timer(t, s.id, s.durationMs)
+	ChaosSpell.debuffTimer(player, t, s)
 	fx(t:getPosition(), nil, s.nsfx)
 	return t
 end

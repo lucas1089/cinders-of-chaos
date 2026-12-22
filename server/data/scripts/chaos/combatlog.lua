@@ -172,12 +172,17 @@ if not ChaosSpellEvents or not ChaosSpellEvents.set then
 	pcall(dofile, "data/lib/chaos_spell_events.lua")
 end
 if ChaosSpellEvents and ChaosSpellEvents.set then
-	ChaosSpellEvents.set("precast", "combatlog", function(player, name)
+	ChaosSpellEvents.set("precast", "combatlog", function(player, name, id)
 		local s = castSrcByName(name)
 		local pid = player:getId()
 		precast[pid] = s
-		local entry = type(name) == "string" and spellIndex().byName[name:lower()] or nil
-		precastId[pid] = entry and entry.id or nil
+		id = tonumber(id)
+		if id and id > 0 then
+			precastId[pid] = id
+		else
+			local entry = type(name) == "string" and spellIndex().byName[name:lower()] or nil
+			precastId[pid] = entry and entry.id or nil
+		end
 		-- a cast that fails (or a later precast handler that cancels) never reaches onSpellCast
 		rawAddEvent(clearPrecast, 0, pid, s)
 	end)
@@ -586,6 +591,16 @@ local function measured(attacker, victim, ctype, before)
 	end
 end
 
+-- Scripted doTargetCombat can reach a new monster without onTargetCombat (also secondary hits).
+local function watchMonster(victim)
+	if not victim or not victim:isMonster() then return end
+	if Chaos and Chaos.registerOnce then
+		Chaos.registerOnce(victim, "ChaosCombatLogHealth")
+	else
+		victim:registerEvent("ChaosCombatLogHealth")
+	end
+end
+
 -- the optional arguments (origin, blockArmor, ...) are passed on exactly as given: the engine reads an explicit nil
 -- origin as 0 (ORIGIN_NONE, no health events: no tree bonus, class factor, keystones or healing rules) where a missing
 -- one is ORIGIN_SPELL, so a wrapper that names the parameter must not pass it when the caller left it out
@@ -605,9 +620,13 @@ local function wrapTarget(raw)
 			pushed = true
 		end
 		local victim, before
-		if origin == O.NONE and cfg.enabled then
+		if cfg.enabled and (owner or origin == O.NONE) then
 			victim = creatureArg(target)
-			before = victim and victim:getHealth()
+			if origin == O.NONE then
+				before = victim and victim:getHealth()
+			elseif owner then
+				watchMonster(victim)
+			end
 		end
 		local ok, res = pcall(raw, cid, target, ctype, mn, mx, effect, ...)
 		if ok and before then
@@ -694,24 +713,11 @@ function mana.onManaChange(creature, attacker, pd, pt, sd, st, origin)
 end
 mana:register()
 
--- Chaos.registerOnce / eventKnown (chaos_constants.lua): register on a monster once, not at every hit
-local function registerOnce(creature, name)
-	local f = Chaos and Chaos.registerOnce
-	if f then
-		return f(creature, name)
-	end
-	creature:registerEvent(name)
-	return true
-end
-local function eventKnown(creature, name)
-	local f = Chaos and Chaos.eventKnown
-	return f ~= nil and f(creature, name)
-end
 local target = EventCallback
 target.onTargetCombat = function(creature, victim)
-	if cfg.enabled and creature and victim and victim:isMonster() and not eventKnown(victim, "ChaosCombatLogHealth")
-			and ownerOf(creature) then
-		registerOnce(victim, "ChaosCombatLogHealth")
+	if cfg.enabled and creature and victim and victim:isMonster()
+			and not (Chaos and Chaos.eventKnown and Chaos.eventKnown(victim, "ChaosCombatLogHealth")) and ownerOf(creature) then
+		watchMonster(victim)
 	end
 	return RETURNVALUE_NOERROR
 end

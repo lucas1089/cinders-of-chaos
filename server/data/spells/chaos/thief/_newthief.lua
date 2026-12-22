@@ -147,8 +147,8 @@ function T.target(player, variant)
 end
 
 -- a debuff on a creature: its timer (new_spells_effects.lua enters it in the cap on the next hit) and its art
-function T.debuff(target, spec)
-	T.timer(target, spec.id, spec.durationMs)
+function T.debuff(player, target, spec)
+	ChaosSpell.debuffTimer(player, target, spec)
 	T.fx(target:getPosition(), spec.nsfx, CONST_ME_SMALLCLOUDS)
 end
 

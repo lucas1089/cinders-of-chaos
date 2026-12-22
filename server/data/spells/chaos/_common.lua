@@ -1089,7 +1089,16 @@ function ChaosSpell.buffTimer(player, subId, ticks)
 	local c = Condition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT)
 	c:setParameter(CONDITION_PARAM_SUBID, subId)
 	c:setParameter(CONDITION_PARAM_TICKS, ticks)
-	player:addCondition(c)
+	return player:addCondition(c)
+end
+
+-- Report the actual recipient, including refreshes whose remaining ticks have not changed.
+function ChaosSpell.debuffTimer(player, target, spec)
+	local applied = ChaosSpell.buffTimer(target, ChaosNewSpells.subOf(spec.id), spec.durationMs)
+	if applied and ChaosDebuffIcons and ChaosDebuffIcons.applied then
+		ChaosDebuffIcons.applied(player, target, spec.id, spec.durationMs)
+	end
+	return applied
 end
 
 -- ------------------------------------------------------------------------------------------------ Thief line

@@ -210,7 +210,7 @@ end
 
 local function debuffOne(player, target, s)
 	if target:isMonster() then
-		timer(target, s)
+		ChaosSpell.debuffTimer(player, target, s)
 		-- the hook of new_spells_effects.lua reads the timer on the monster's next hit or the next hit it takes
 		if Chaos and Chaos.registerOnce then
 			Chaos.registerOnce(target, "ChaosNewSpellsHealth")

@@ -137,7 +137,7 @@ function W.debuffAround(player, spec, extra)
 	local pos = player:getPosition()
 	local n = 0
 	for _, c in ipairs(ChaosSpell.enemiesAround(player, pos, spec.radius)) do
-		W.timer(c, spec, spec.durationMs)
+		ChaosSpell.debuffTimer(player, c, spec)
 		if extra then
 			extra(c)
 		end

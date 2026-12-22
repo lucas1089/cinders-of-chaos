@@ -432,6 +432,22 @@ local function hits(kind)
 	return out
 end
 
+-- 418 is single-target for the whole line. Exercise its real spec and extras with a mocked holy hit.
+do
+	realDofile("data/scripts/chaos/new_spells_templar_config.lua")
+	realDofile("data/spells/chaos/templar/_newspells.lua")
+	reset()
+	local p, t = player(), creature(103, 100)
+	creature(102, 100)
+	local heal, oldHeal = 0, ChaosSpell.healTarget
+	ChaosSpell.healTarget = function(_, who, lo) if who == p then heal = lo end end
+	ok(A.cast("gleamingstrike", p, {target = t}), "418 casts at range three")
+	local h = hits("holy")
+	ok(#h == 1 and h[1].target == t and h[1].lo > 0 and h[1].hi >= h[1].lo, "418 one positive holy hit on selected target")
+	ok(heal > 0, "418 self heal after the strike")
+	ChaosSpell.healTarget = oldHeal
+end
+
 -- a magic single target (Phantom Needles): ORIGIN_SPELL, the energy type, values from level and magic level
 do
 	reset()

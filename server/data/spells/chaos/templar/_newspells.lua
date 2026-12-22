@@ -203,7 +203,7 @@ function T.debuffAround(creature, key, extra)
 	local any = false
 	for _, c in ipairs(ChaosSpell.enemiesAround(player, pos, spec.radius)) do
 		if c ~= player and (not c:isPlayer() or ChaosSpell.canAttack(player, c)) then
-			T.timer(c, spec.id, spec.durationMs)
+			ChaosSpell.debuffTimer(player, c, spec)
 			c:registerEvent("ChaosNewSpellsHealth")
 			c:registerEvent("ChaosTemplarCombat")
 			T.fx(c:getPosition(), spec.nsfx, CONST_ME_HOLYDAMAGE)
