@@ -46,13 +46,14 @@ def wand_grows(level):
 
 
 def write_block(text, begin, lines, root):
-    """the text with the marker comment holding `lines` (none: without one), before the closing root tag"""
+    """the text with the marker comment holding `lines` (none: without one): where it stands, a new one before the closing root tag.
+    (Moved to the end, it jumped over the blocks later install steps had put after it: a second install changed the file.)"""
     span = WG.block_span(text, begin)
+    block = begin + ''.join('\t\t%s\n' % l for l in lines) + END if lines else ''
     if span:
-        text = text[:span[0]] + text[span[1]:]
+        return text[:span[0]] + block + text[span[1]:]
     if not lines:
         return text
-    block = begin + ''.join('\t\t%s\n' % l for l in lines) + END
     at = text.rfind(root)
     if at < 0:
         raise SystemExit('no %s' % root)
