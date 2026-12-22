@@ -182,7 +182,7 @@ def round_left(left, full, empty, now):
     return list(full)
 
 
-def found_empty(bot, before, now=None):
+def found_empty(bot, before):
     """the spawn gave no fight: since `before` (the tally of no-target refusals and the time, read when the bot stood at the spawn:
     the walk there is refused on every empty corridor) the rotation was refused for no target, no experience or loot came
     (bot.last_progress) and no hit was taken (bot.hit_at)"""
@@ -642,7 +642,10 @@ async def credit_supplies(io, ex, state, t, record, dry):
         return 'foot', dry, held
     trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held)}
     record.setdefault('restocks', []).append(trip)
-    how = await camp_supplies(io, ex, state, dict(shop, enough=None), trip)
+    trip_shop = dict(shop, enough=None)
+    if not gear_due(shop, state, bot_of(io)):
+        trip_shop.pop('gambler', None)   # the Gambler only when a visit is due (O1050), not on every restock of the hunt
+    how = await camp_supplies(io, ex, state, trip_shop, trip)
     trip.pop('before_bag', None)
     if how != 'foot':
         return 'credit restock ' + how, dry, held
@@ -652,9 +655,15 @@ async def credit_supplies(io, ex, state, t, record, dry):
     return 'foot', not after or after[0] < GRIND_RESTOCK[0] or after[1] < GRIND_RESTOCK[1], after
 
 
-def watch_supplies(io, held, dry):
-    """the potion watches of a leg (supplies_low) from a bag read, as the level gate arms them"""
-    tally = getattr(bot_of(io), 'tally', None) or {}
+async def watch_supplies(io, held, dry):
+    """the potion watches of a leg (supplies_low) from a bag read, as the level gate arms them: the potion ids read back first when
+    the bag holds a kind the engine has at 0 (O823), else the watch would break the leg off with potions in the bag"""
+    bot = bot_of(io)
+    info = getattr(bot, 'helper', None)
+    pots = ((info.get('info') or {}).get('potions') if isinstance(info, dict) else None) or {}
+    if held and ((held[0] > 0 and pots.get('health') == 0) or (held[1] > 0 and pots.get('mana') == 0)):
+        await io.helper('info', 'info', ANSWER)
+    tally = getattr(bot, 'tally', None) or {}
     if held and held[0] >= GRIND_HEALTH_FLOOR:
         io.grind_health_watch = (held[0], tally.get('potion:health', 0))
     if held and not dry and held[1] >= GRIND_POTION_FLOOR:
@@ -724,12 +733,27 @@ async def _story_credit(io, ex, state, t, name, record):
                 continue
             p = crowd_pick(sorted(patrol), here, *crowd_of(t['key'], name), empty=empty, now=io.now(), full=full)
             patrol.discard(p)
-            watch_supplies(io, held, dry)
-            try:
+            if held and dry and held[0] < GRIND_HEALTH_FLOOR:
+                return 'credit health potions out'   # no trip buys them, as the level gate: the step ends here, not in the pack
+            await watch_supplies(io, held, dry)
+            before = None
+            try:   # one finally for the leg and the fight: a raise in either leaves no watch armed (review r2 of #832)
                 how = await continuous_leg(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
+                low = supplies_low(io)
+                if not low and how == 'foot':
+                    before = spot_mark(io)
+                    await fight_hold(io, 6)
+                    low = supplies_low(io)
             finally:
-                if how != 'foot':
-                    io.grind_watch = io.grind_health_watch = None
+                io.grind_watch = io.grind_health_watch = None
+            if before and found_empty(bot_of(io), before):
+                empty[p] = io.now()   # another bot took its monsters: the next spawns first
+            if last_resort(io):
+                return 'fled'
+            if low and io.alive():
+                # the watch broke the leg off (walk_route says 'fled'): the read at the loop's top sends it to the apothecary
+                record['supply_breaks'] = record.get('supply_breaks', 0) + 1
+                continue
             # Combat during a blocked leg may have earned the last kill.
             # Read the server once more before reporting a movement failure.
             if how in PACK_HOW and not state['teleports'] and not fled_since(io, started):
@@ -742,13 +766,6 @@ async def _story_credit(io, ex, state, t, name, record):
             if how != 'foot':
                 return 'patrol ' + how
             consecutive_blocks = 0
-            before = spot_mark(io)
-            try:
-                await fight_hold(io, 6)
-            finally:
-                io.grind_watch = io.grind_health_watch = None
-            if found_empty(bot_of(io), before):
-                empty[p] = io.now()   # another bot took its monsters: the next spawns first
         else:
             await fight_hold(io, 2)
     return 'quest credit not observed'

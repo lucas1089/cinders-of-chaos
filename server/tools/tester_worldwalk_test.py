@@ -3132,6 +3132,53 @@ try:
     boss = Hunter(Map(), 'Boss', every=30.0, need=1)
     ok(asyncio.run(W.credit_supplies(boss, boss, W.new_state([], {}), dict(kill_step, kind='boss', restock={'n': 'V'}), {}, False))[0]
        == 'foot', 'a boss step: no trip')
+    # review r2 of #832: the mana watch breaks the leg off ('fled'); the step goes to the apothecary, not FAIL 'patrol fled'
+    reads[:] = [(100, 120), (100, 120), (100, 300)]   # before the leg; the leg drinks the next read down to 30 mana; the refill
+    drinker = Hunter(Map(), 'Drinker', every=30.0, need=20)
+    drinker.tally = {}
+
+    async def drink_leg(io, ex, state, t, near):
+        io.walked.append((t['x'], t['y'], t['z']))
+        io.clock += 5.0
+        if len(io.walked) == 1:
+            io.tally['potion:mana'] = 90   # 120 - 90 = 30, under GRIND_POTION_FLOOR
+            reads[0] = (100, 30)   # the next read sees the drunk bag
+            ok(W.supplies_low(io), 'the watch is armed on the leg')
+            return 'fled'
+        return 'foot'
+    W.continuous_leg, W.camp_supplies = drink_leg, fake_camp
+    rec = {}
+    eq(asyncio.run(W.story_credit(drinker, drinker, W.new_state([], {}), dict(kill_step, restock={'n': 'Veyra'}), rec)), 'foot',
+       'a leg the potion watch broke off: a trip to town, then the credit')
+    eq((rec.get('supply_breaks'), len(rec.get('restocks') or [])), (1, 1), 'the break is counted, one trip')
+    ok(getattr(drinker, 'grind_watch', None) is None and getattr(drinker, 'grind_health_watch', None) is None, 'no watch left armed')
+
+    async def raise_leg(io, ex, state, t, near):
+        raise RuntimeError('disconnected')
+    W.continuous_leg = raise_leg
+    reads[:] = [(100, 300)]
+    raiser = Hunter(Map(), 'Raiser', every=30.0, need=20)
+    try:
+        asyncio.run(W.story_credit(raiser, raiser, W.new_state([], {}), dict(kill_step, restock={'n': 'Veyra'})))
+    except RuntimeError:
+        pass
+    ok(raiser.grind_watch is None and raiser.grind_health_watch is None, 'a leg that raises leaves no watch armed')
+    eq(W.CROWD.get(kill_step['key']) or set(), set(), 'and the bot left the step')
+
+    # O823: the engine has a kind at 0 while the bag holds it: the potion ids read back before the watch, as the gate does
+    class InfoIO:
+        """an io whose bot's engine info has the mana potion at 0 (O823) and records the helper commands"""
+        def __init__(self):
+            self.asked, self.tally = [], {}
+            self.bot = type('B', (), {'helper': {'info': {'potions': {'health': 3, 'mana': 0}}}, 'tally': {}})()
+
+        async def helper(self, command, kind, wait=4.0):
+            self.asked.append(command)
+            return {}
+    io823 = InfoIO()
+    asyncio.run(W.watch_supplies(io823, (50, 120), False))
+    asked = io823.asked
+    ok('info' in asked, 'mana at 0 in the engine with 120 in the bag: info asked again')
 finally:
     W.continuous_leg, W.camp_supplies, W.potion_stock = original
     W.CROWD.clear()
