@@ -9645,6 +9645,8 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
     # 255); else two cast ids with their own time show the login read 16-bit packets
     wide = asked or len(seen) >= 2
     for r in rows:
+        if r.get('contradiction'):
+            bad.append('%s refused "%s" with the bot off a protection zone and Rats beside it' % (r['s'].get('id'), r['contradiction']))
         if r.get('refusal') is not None:
             continue
         sid, slot = r['s'].get('id'), r.get('slot')
@@ -9721,8 +9723,8 @@ async def new_spell_ally(io, name, level=0):
     return other, ''
 
 
-NEW_SPELL_HEAL_RISE = 2     # health points (percent) one read rises over the one before during a heal cast: the heal, with monsters hitting the bot
-NEW_SPELL_AURA_REACH = 3    # tiles: the auras reach 4 (radius of the line configs), one tile of slack for a partner who steps
+NEW_SPELL_HEAL_RISE = 3     # health points (percent) one read rises over the one before during a heal cast: the heal (a regen tick is far less), with monsters hitting the bot
+NEW_SPELL_AURA_REACH = 4    # tiles: the radius of all 21 auras of the line configs; beside the bot within it and no row stays a FAIL
 
 
 def health_now(io):
@@ -9875,7 +9877,10 @@ async def probe_new_spells(io, name, cls, level):
                 if not io.alive():
                     return interrupted('tester disconnected during spell %s' % s['id'])
                 refusal = spell_refusal(heard)
-                if proofs and again == 0 and refusal in ('pz', 'no target'):   # the spot, not the spell: the precondition once more
+                if proofs and refusal in ('pz', 'no target'):   # the spot, not the spell: the precondition once more
+                    if again:   # off the zone and Rats beside the bot, and the server still refuses: no spot to blame
+                        row['contradiction'] = refusal
+                        break
                     miss = await new_spell_target(io)
                     if miss:
                         row['target'] = miss

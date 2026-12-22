@@ -8717,12 +8717,16 @@ class NewSpellProofs(unittest.TestCase):
         r = self.go(io)
         self.assertEqual(r.status, TX.PASS, r.detail)
         self.assertEqual(said.count('kah thral brak'), 2)
+        io = ProofIO(WARRIOR_NEW, replies_by_words={'kah thral brak': ['This action is not permitted in a protection zone.']})
+        r = self.go(io)
+        self.assertEqual(r.status, TX.FAIL, 'the spot fixed and still refused: the server, not the test')
+        self.assertIn('256 refused "pz" with the bot off a protection zone and Rats beside it', r.detail)
 
     def test_heal_under_damage(self):
         # live run 50925580758: 264 / 354 / 426 / 435 read 74% -> 63%: the heal landed, the monsters hit harder over the window
         self.assertEqual(TX.new_spells_proofs([{'s': {'id': 264}, 'slot': 'heal', 'refusal': None, 'heal': (74, 63, 9)}], {264: 1}, {}, {})[3]['heal'], 1)
-        bad = TX.new_spells_proofs([{'s': {'id': 264}, 'slot': 'heal', 'refusal': None, 'heal': (74, 63, 1)}], {264: 1}, {}, {})[0]
-        self.assertIn('264 healed nothing (74% -> 63%, biggest rise 1)', bad)
+        bad = TX.new_spells_proofs([{'s': {'id': 264}, 'slot': 'heal', 'refusal': None, 'heal': (74, 63, 2)}], {264: 1}, {}, {})[0]
+        self.assertIn('264 healed nothing (74% -> 63%, biggest rise 2)', bad, 'a regen tick is no heal')
 
         class Hit(ProofIO):
             async def said_and_heard(self, text, wait=1.5, kind=1):
@@ -8742,9 +8746,9 @@ class NewSpellProofs(unittest.TestCase):
         self.assertEqual(r.status, TX.SKIP, r.detail)
         self.assertIn('261: the party member stands 9 tile(s) away, out of the aura', r.detail)
         io = ProofIO(WARRIOR_NEW, broken=('ally',))
-        io.answers['spellup ally Tester Bbb'] = {'ally': 'Tester Bbb', 'moved': True, 'dist': 1, 'sameFloor': True}
+        io.answers['spellup ally Tester Bbb'] = {'ally': 'Tester Bbb', 'moved': True, 'dist': 4, 'sameFloor': True}
         r = self.go(io)
-        self.assertEqual(r.status, TX.FAIL, 'beside the bot and no aura row: the bug stays')
+        self.assertEqual(r.status, TX.FAIL, 'inside the aura radius 4 and no aura row: the bug stays')
         self.assertIn('261: the party member holds no aura row', r.detail)
 
     def test_no_wide_ids_on_the_login_is_named_not_failed(self):
