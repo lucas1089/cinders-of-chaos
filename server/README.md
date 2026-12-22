@@ -47981,6 +47981,26 @@ Leaving the queue (Abort) or losing the connection needs no message: the entry e
 (`getTimeout`), as in the base. Testers and staff never wait (0059 and the base). The client module puts the place
 and the length into the stock waiting window in the player's language (client/MANIFEST.md).
 
+**Check on a full server.** `loadtest.py queue`, tested in `tools/loadtest_test.py` on a fake engine that follows the
+base server's `clientLogin` / `findClient` line by line (the 0105 rules pass; the stock rules and the `->second` line below
+fail): set `maxPlayers = 2` in the test server's config.lua, `loadtest.py setup --count 5` (no `--classes`: premium bots
+join the priority list; the `CHAOS_DB_*` settings or `--db` of the test database), then
+`loadtest.py queue --holders 2 --waiters 3 --open 2` (`--key key.pem` when the server has its own RSA key, `--dev-key` or
+`--client-key` against a client guard in enforce mode). Two bots fill the server, three join the list 2 s apart and log in
+again at each retry time (5 s), two holders log out one by one, and the run waits for the next waiter to move up. Exit 0
+only when the n-th waiter first reads "place n of M", no place goes back, some answer names the whole list, the waiters
+get in in join order, the next one moves up and the client module's parser (`loginqueue_core.lua` under luajit or lua5.3,
+SKIPPED without one) shows the same numbers and "You moved up"; exit 2 when the server is not full at `--holders` or the
+logins fail. Afterwards `loadtest.py cleanup` and `maxPlayers` back to its value. The engine of the winpkg releases built
+from #804 on (winpkg-170, winpkg-171) carries 0105.
+
+**Known gap: the base `->second` line.** The base server's `clientLogin` keeps a waiter that cannot get in yet with
+`std::get<1>(result)->second = OTSYS_TIME() + (getTimeout(currentSlot) * 1000);`: `second` is the guid of the pair
+(timeout, guid), so the first retry writes the time over the guid, the timeout stays, and the next retry no longer finds
+the player: it joins again at the end while the stale entry stays until its old timeout. On the real engine a waiter's
+place goes back after its second retry, so a live `queue` run fails until an engine patch writes `->first`. 0105 does not
+touch that line.
+
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 
 A hunt event (pt-BR "Rito das Cinzas"; design in pt-BR: `docs/RITO_DAS_CINZAS.md`). **Off**: `ashrite_config.lua`

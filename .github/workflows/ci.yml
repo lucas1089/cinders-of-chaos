@@ -2527,7 +2527,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_poi_test.py
 
-      - name: Load test tool (failure reasons, bot password hashes, spread over towns and hunting areas)
+      - name: Load test tool (failure reasons, bot password hashes, spread over towns and hunting areas, login waiting list on a fake engine)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/loadtest_test.py
 

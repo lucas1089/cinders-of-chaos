@@ -15,6 +15,16 @@ Standard library only (Python 3.7+). Three commands:
                  [--classes ... --levels ... --server-data SERVER_DIR [--pull STEPS,SECONDS] [--rotation-model CSV]]
   cleanup  delete the bot characters and accounts again
              python3 -I server/tools/loadtest.py cleanup
+  queue    the login waiting list of a full server (S4, src-patch 0105; the server's maxPlayers set to --holders):
+             python3 -I server/tools/loadtest.py queue --holders 2 --waiters 3 [--open 2] [--gap 2] [--hop-timeout 40]
+           (setup --count holders + waiters first, without --classes: premium bots go to the priority list).
+           --holders bots fill the server, the waiters join one by one --gap s apart and log in again at the retry
+           time the 0x16 answer gives; then --open holders log out one at a time. It fails (exit 1) unless the n-th
+           waiter first reads "place n of M", no place ever goes back, the waiters get in in the order they joined,
+           the next one moves up (waited for, up to --hop-timeout), and the client module's own parser
+           (loginqueue_core.lua, run with luajit or lua5.3 when one is on PATH, else SKIPPED in the report) shows the
+           same place and total and "You moved up". Exit 2 when the run cannot start: maxPlayers is not --holders, or
+           a bot's login fails 3 times in a row (no setup, a wrong --key); every bot in game logs out first.
 
 Accounts are named loadbot0000..., password "loadbot", stored as the website stores it (PBKDF2 with --hash-iterations,
 which must equal the server's passwordHashIterations, default 120000; one salt for all bots). --hash-iterations 0 writes
@@ -369,6 +379,13 @@ class Bot:
         port = self.args.game_port or world[1]
         self.stage = 'game server: connect'
         c = await self.open(port)
+        try:
+            return await self.game_login(c, session)
+        except BaseException:
+            c.w.close()  # a refusal, a waiting list answer or a timeout leaves no socket behind
+            raise
+
+    async def game_login(self, c, session):
         self.stage = 'game server: waiting for the challenge'
         msg = await asyncio.wait_for(c.read_message(), 15)
         if len(msg) < 12 or msg[6] != 0x1F:
@@ -393,7 +410,8 @@ class Bot:
             text, _ = read_string(first, 1)
             raise RuntimeError('game refused: ' + text.replace('\n', ' '))
         if first and first[0] == 0x16:
-            raise RuntimeError('waiting list (server full)')
+            text, i = read_string(first, 1)
+            raise WaitingList(text, first[i] if i < len(first) else 5)
         if len(first) >= 3 and first[0] == 0x43:   # F2: the feature list the markers bring comes first (u16 count, u8 feature + u8 on each)
             first = first[3 + 2 * struct.unpack_from('<H', first, 1)[0]:]
         if len(first) >= 5 and first[0] == 0x17:
@@ -624,6 +642,328 @@ def next_spell(rotation, ready, now, attack=True, mana=None):
 
 class LoginAborted(Exception):
     pass
+
+
+class WaitingList(RuntimeError):
+    """the game server's 0x16 answer: the waiting list text and the retry time in seconds"""
+    def __init__(self, text, retry):
+        RuntimeError.__init__(self, 'waiting list (server full)')
+        self.text, self.retry = text, retry
+
+
+def queue_place(text):
+    """(place, total) of a 0x16 text; total None without src-patch 0105 (the rule of client_chaos_loginqueue C.parse)"""
+    m = re.search(r'place (\d+) of (\d+) on the waiting list', text)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m = re.search(r'place (\d+) on the waiting list', text)
+    return (int(m.group(1)), None) if m else (None, None)
+
+
+QUEUE_SLACK = 0.5  # s: an answer and an entry this close may have crossed on the wire (the order the bots saw them)
+
+
+def check_queue(joined, places, entered, opened, at=None, entered_at=None, started=None):
+    """the waiting list rules of src-patch 0105 on what a queue run saw: joined = waiter names in join order,
+    places = name -> [(place, total), ...] in time order, entered = waiter names in the order they got in, opened =
+    seats freed. With at (name -> the seconds of each answer, parallel to places) and entered_at (name -> seconds it
+    got in) every answer is also held to the list of that moment: the j-th waiter (from 0) reads place j + 1 - k of
+    n - k, k the waiters already in, n the waiters that had joined (their first answer), QUEUE_SLACK either way, one k
+    for the place and the total of one answer, n never above the waiters started by then (started: name -> seconds).
+    Returns the problems (an empty list: the list behaved)."""
+    out = []
+    totals = []
+    first = {n: (at or {}).get(n, [None])[0] for n in joined}
+    for j, name in enumerate(joined):
+        raw = places.get(name) or []
+        times = (at or {}).get(name) or []
+        for i, (place, total) in enumerate(raw):
+            if place is None or i >= len(times) or entered_at is None:
+                continue
+            t = times[i]
+
+            def count(stamps, d):
+                return sum(1 for v in stamps if v is not None and v <= t + d)
+            ins = list(entered_at.values())
+            k_lo, k, k_hi = count(ins, -QUEUE_SLACK), count(ins, 0), count(ins, QUEUE_SLACK)
+            n_lo = max(j + 1, count(first.values(), -QUEUE_SLACK))
+            n, n_hi = max(j + 1, count(first.values(), 0)), max(j + 1, count(first.values(), QUEUE_SLACK))
+            if started is not None:  # a bot not started yet is on no list
+                n_hi = min(n_hi, count(started.values(), 0))
+                n = min(n, n_hi)
+            bad = not any(place == j + 1 - kk and (total is None or n_lo - kk <= total <= n_hi - kk)
+                          for kk in range(k_lo, k_hi + 1))
+            if bad:  # the first one of a waiter: the later ones follow from it
+                read = '%s of %s' % (place, total) if total is not None else str(place)
+                out.append('%s: at %.1f s read %s, the list then: place %d of %d' % (name, t, read, j + 1 - k, n - k))
+                break
+        if raw and raw[0][1] is not None:
+            for i, (place, total) in enumerate(raw):
+                if place is not None and total is None:
+                    out.append('%s: an answer without "of M" at %s' % (
+                        name, '%.1f s' % times[i] if i < len(times) else 'answer %d' % (i + 1)))
+        seen = [pt for pt in raw if pt[0] is not None]
+        if len(seen) < len(raw):
+            out.append('%s: %d waiting list answers without "place N"' % (name, len(raw) - len(seen)))
+        if not seen:
+            if not raw:
+                out.append('%s: no 0x16 answer (the server was not full)' % name)
+            continue
+        place, total = seen[0]
+        if total is None:
+            out.append('%s: "place %s" without "of M": the engine lacks src-patch 0105' % (name, place))
+        if place != j + 1:
+            out.append('%s joined %d. but read place %s first' % (name, j + 1, place))
+        if any(b[0] > a[0] for a, b in zip(seen, seen[1:])):
+            out.append('%s: the place went back: %s' % (name, ' '.join(str(p) for p, _ in seen)))
+        if any(t is not None and t < p for p, t in seen):
+            out.append('%s: a total below the place' % name)
+        totals += [t for _, t in seen if t is not None]
+    if totals and len(joined) > 1 and max(totals) < len(joined):
+        out.append('no answer named the whole list: M at most %d with %d waiting' % (max(totals), len(joined)))
+    if entered != joined[:len(entered)]:
+        out.append('entered out of order: %s (joined %s)' % (', '.join(entered), ', '.join(joined)))
+    if len(entered) != min(opened, len(joined)):
+        out.append('%d of %d freed seats taken' % (len(entered), min(opened, len(joined))))
+    if entered and len(joined) > len(entered):
+        rest = joined[len(entered)]
+        seen = [pt for pt in places.get(rest) or [] if pt[0] is not None]
+        if not seen or seen[-1][0] >= seen[0][0]:
+            out.append('%s never moved up' % rest)
+    return out
+
+
+def moved_up(seen):
+    """a waiter's places [(place, total), ...] show a move up"""
+    got = [p for p, _ in seen if p is not None]
+    return bool(got) and got[-1] < got[0]
+
+
+LUA_VIEW = r'''dofile(CORE)
+local st = {}
+for line in io.lines(FILE) do
+  local who, t, msg = line:match('^([^\t]*)\t([^\t]*)\t(.*)$')
+  st[who] = st[who] or {}
+  local s = LoginQueueCore.step(st[who], (msg:gsub('\\n', '\n')), tonumber(t), function(f, ...) return string.format(f, ...) end)
+  print(who .. '\t' .. ((s or 'nil'):gsub('\n', ' | ')))
+end
+'''
+
+
+def client_view(texts, lua=None):
+    """the waiting list texts of a run [(name, seconds, text), ...] shown by the client's own parser
+    (client_chaos_loginqueue/loginqueue_core.lua, LoginQueueCore.step): [(name, shown), ...], or None without a Lua.
+    A Lua that fails raises RuntimeError with its message."""
+    lua = lua or shutil.which('luajit') or shutil.which('lua5.3') or shutil.which('lua')
+    if not lua:
+        return None
+    core = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'client', 'overlay', 'modules',
+                        'client_chaos_loginqueue', 'loginqueue_core.lua')
+    with tempfile.TemporaryDirectory() as d:
+        data, script = os.path.join(d, 'texts.tsv'), os.path.join(d, 'view.lua')
+        with open(data, 'w', encoding='latin-1', newline='\n') as f:
+            for name, t, text in texts:
+                f.write('%s\t%.3f\t%s\n' % (name, t, text.replace('\n', '\\n')))
+        with open(script, 'w', newline='\n') as f:
+            f.write('CORE = %r\nFILE = %r\n' % (core.replace('\\', '/'), data.replace('\\', '/')) + LUA_VIEW)
+        run = subprocess.run([lua, script], capture_output=True, text=True)
+    if run.returncode:
+        raise RuntimeError('%s failed: %s' % (os.path.basename(lua), (run.stderr or run.stdout).strip()[-300:]))
+    return [tuple(line.split('\t', 1)) for line in run.stdout.splitlines() if '\t' in line]
+
+
+LOGINQUEUE_FORGET_AFTER = 140  # loginqueue_core.lua C.FORGET_AFTER
+
+
+def expected_view(texts):
+    """what LoginQueueCore.step (client_chaos_loginqueue/loginqueue_core.lua, English tr) prints for each text, the
+    lines joined by " | " and "nil" for a text that is no waiting list text: the Python twin client_view is held to"""
+    state, out = {}, []
+    for name, t, text in texts:
+        t = float('%.3f' % t)  # the time as client_view writes it for the Lua (tonumber of three decimals)
+        st = state.setdefault(name, {})
+        place, total = queue_place(text)
+        if place is None or place < 1:
+            st.clear()
+            out.append('nil')
+            continue
+        if total is not None and total < place:
+            total = place
+        before = st.get('place')
+        if before is not None and t - st['at'] > LOGINQUEUE_FORGET_AFTER:
+            before = None
+        st.update(place=place, at=t)
+        lines = ['The server is full.', 'You are at place %d of %d in the queue.' % (place, total) if total is not None
+                 else 'You are at place %d in the queue.' % place]
+        if before is not None and place < before:
+            lines.append('You moved up 1 place.' if before - place == 1 else 'You moved up %d places.' % (before - place))
+        out.append(' | '.join(lines))
+    return out
+
+
+def check_view(view, texts):
+    """the client lines of client_view against the texts it read: one line per text, each the name of its waiter
+    and exactly what expected_view says (the place, the total, "You moved up")"""
+    if len(view) != len(texts):
+        return ['the client printed %d lines for %d waiting list texts' % (len(view), len(texts))]
+    out = []
+    for (name, shown), (who, _, _), want in zip(view, texts, expected_view(texts)):
+        if name != who or shown != want:
+            out.append('%s: the client showed "%s" for "%s"' % (who, shown, want))
+    return out
+
+
+async def hold(bot, stop):
+    """keep a character in game: read what the server sends, ping every 5 s, answer a late client guard challenge,
+    log out when stop is set"""
+    c, ping = bot.conn, time.monotonic() + 5
+    while not stop.is_set():
+        try:
+            msg = await asyncio.wait_for(c.read_message(), 1)
+            if bot.guard_wait:
+                nonce = find_challenge(c.decrypt(msg))
+                if nonce is not None:
+                    bot.send_guard_answer(c, nonce)
+                elif time.monotonic() > bot.guard_wait:
+                    bot.guard_wait = 0
+        except asyncio.TimeoutError:
+            pass
+        except (asyncio.IncompleteReadError, ConnectionError, OSError):
+            return
+        try:
+            if time.monotonic() >= ping:
+                ping = time.monotonic() + 5
+                c.send(b'\x1e')
+            await c.w.drain()
+        except (ConnectionError, OSError):
+            return
+    try:
+        c.send(b'\x14')
+        await c.w.drain()
+    except (ConnectionError, OSError):
+        pass
+    c.w.close()
+
+
+class QueueAbort(Exception):
+    pass
+
+
+async def run_queue(args):
+    """queue: --holders bots fill a server whose maxPlayers equals --holders, --waiters bots join the waiting list
+    --gap s apart and log in again at the retry time of each 0x16 answer, then --open holders log out one by one; the
+    report checks the place order, the order the waiters get in (check_queue) and what the client module shows
+    (client_view). Exit 0 OK, 1 the list misbehaved, 2 the run could not be set up (server not full, logins refused)."""
+    n = modulus_from_pem(args.key) if args.key else OT_RSA_N
+    stats = {'failed': [], 'stop': False}
+    t0 = time.monotonic()
+    holders = [Bot(i, args, n, stats) for i in range(args.holders)]
+    waiters = [Bot(args.holders + j, args, n, stats) for j in range(args.waiters)]
+    for b in holders + waiters:
+        b.abort_at = None
+    stops = {b.name: asyncio.Event() for b in holders + waiters}
+    tasks, places, texts, entered, broken, at, entered_at, started = {}, {}, [], [], {}, {}, {}, {}
+
+    async def wait(b):
+        errors = 0
+        while not stops[b.name].is_set():
+            try:
+                b.conn = await b.enter_game(*await b.login_server())
+            except WaitingList as w:
+                errors = 0
+                now = time.monotonic() - t0
+                places.setdefault(b.name, []).append(queue_place(w.text))
+                at.setdefault(b.name, []).append(now)
+                texts.append((b.name, now, w.text))
+                # the engine keeps the place 15 s past the retry time; stop ends the sleep early
+                try:
+                    await asyncio.wait_for(stops[b.name].wait(), max(0.2, w.retry))
+                except asyncio.TimeoutError:
+                    pass
+                continue
+            except Exception as e:  # noqa: BLE001
+                errors += 1
+                stats['failed'].append((b.name, failure_reason(b.stage, e)))
+                if errors >= 3:  # a missing account or a closed server: no point in trying until the end
+                    broken[b.name] = failure_reason(b.stage, e)
+                    return
+                await asyncio.sleep(2)
+                continue
+            entered.append(b.name)
+            entered_at[b.name] = time.monotonic() - t0
+            print('  %s got in' % b.name, flush=True)
+            await hold(b, stops[b.name])
+            return
+
+    async def until(cond, seconds):
+        deadline = time.monotonic() + seconds
+        while not cond() and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        return cond()
+
+    opened = 0
+    try:
+        for b in holders:
+            try:
+                b.conn = await b.enter_game(*await b.login_server())
+            except WaitingList:
+                raise QueueAbort('holder %s got a waiting list answer: maxPlayers is below --holders %d'
+                                 % (b.name, args.holders))
+            except Exception as e:  # noqa: BLE001
+                raise QueueAbort('holder %s did not get in: %s (did setup --count %d run?)'
+                                 % (b.name, failure_reason(b.stage, e), args.holders + args.waiters))
+            tasks[b.name] = asyncio.ensure_future(hold(b, stops[b.name]))
+        print('%d holders in game' % len(holders), flush=True)
+        for b in waiters:
+            started[b.name] = time.monotonic() - t0
+            tasks[b.name] = asyncio.ensure_future(wait(b))
+            await until(lambda: b.name in places or b.name in entered or tasks[b.name].done(), args.hop_timeout)
+            if b.name in entered:
+                raise QueueAbort('%s got in without waiting: maxPlayers is above --holders %d' % (b.name, args.holders))
+            if b.name not in places:
+                raise QueueAbort('%s got no waiting list answer: %s' % (b.name, broken.get(b.name, 'timeout')))
+            await asyncio.sleep(args.gap)
+        for b in holders[:args.open]:
+            got = len(entered)
+            stops[b.name].set()
+            opened += 1
+            await until(lambda: len(entered) > got, args.hop_timeout)
+            await asyncio.sleep(args.gap)
+        if len(entered) < len(waiters):
+            # the next one in line moves up only at its next retry (up to 5 s on the real engine): wait for it
+            rest = waiters[len(entered)].name
+            await until(lambda: moved_up(places.get(rest, [])), args.hop_timeout)
+    except QueueAbort as e:
+        print('queue ABORT: %s' % e)
+        return 2
+    finally:
+        for e in stops.values():
+            e.set()
+        await asyncio.gather(*tasks.values(), return_exceptions=True)
+    joined = [b.name for b in waiters]
+    for name in joined:
+        print('  %s: %s' % (name, ' '.join('%s/%s' % pt for pt in places.get(name, [])) or 'no place'))
+    problems = check_queue(joined, places, entered, opened, at, entered_at, started)
+    try:
+        view = client_view(texts)
+    except (RuntimeError, OSError) as e:
+        view = None
+        problems.append('client view: %s' % e)
+    else:
+        if view is None:
+            print('client view: SKIPPED (no luajit / lua5.3 / lua on PATH); the server side alone was checked')
+        else:
+            problems += check_view(view, texts)
+            last = dict(view)
+            for name in joined:
+                print('  client %s: %s' % (name, last.get(name, '-')))
+    for count, why, names in group_reasons(stats['failed']):
+        print('  failed %dx: %s (%s)' % (count, why, ', '.join(names)))
+    print('queue %s: %d waiters, %d seats opened, entered %s' % (
+        'OK' if not problems else 'FAIL', len(joined), opened, ', '.join(entered) or 'none'))
+    for p in problems:
+        print('  - ' + p)
+    return 1 if problems else 0
 
 
 ONLINE = {}  # creature id -> Bot in game (the targets of private messages and party invites)
@@ -1420,7 +1760,7 @@ class Args:
 
 
 def parse(argv):
-    if not argv or argv[0] not in ('setup', 'run', 'cleanup'):
+    if not argv or argv[0] not in ('setup', 'run', 'cleanup', 'queue'):
         print(__doc__)
         sys.exit(2)
     a = Args()
@@ -1431,7 +1771,8 @@ def parse(argv):
                 '--client-build': 1, '--login-timeout': 20.0, '--hash-iterations': 120000, '--spread': '',
                 '--town-share': 0.34, '--health': 1500, '--area-level': 150, '--reconnect': '', '--drop': 0.0,
                 '--abort': 0.0, '--opcodes': '', '--opcode-every': 0.0, '--pm': 0.0, '--party': 0.0,
-                '--classes': '', '--levels': '100', '--power': 1.0, '--server-data': '', '--pull': '', '--rotation-model': ''}
+                '--classes': '', '--levels': '100', '--power': 1.0, '--server-data': '', '--pull': '', '--rotation-model': '',
+                '--holders': 2, '--waiters': 3, '--gap': 2.0, '--open': 2, '--hop-timeout': 40.0}
     vals = dict(defaults)
     flags = {'--no-source-ips': False, '--dev-key': False, '--hunt': False}
     i = 1
@@ -1452,6 +1793,13 @@ def parse(argv):
         sys.exit('--town-share 0..1')
     if a.count < 1 or a.count > 9999:
         sys.exit('--count 1..9999')
+    if a.cmd == 'queue':
+        if not (1 <= a.holders <= 999 and 1 <= a.waiters <= 999 and a.holders + a.waiters <= 9999):
+            sys.exit('--holders and --waiters 1..999')
+        if not 1 <= a.open <= a.holders:
+            sys.exit('--open 1..--holders (%d)' % a.holders)
+        if not (0 <= a.gap <= 600 and 1 <= a.hop_timeout <= 3600):
+            sys.exit('--gap 0..600 s, --hop-timeout 1..3600 s')
     if not 1 <= a.client_build <= 0xFFFF:
         sys.exit('--client-build 1..65535')
     if a.reconnect:
@@ -1497,6 +1845,8 @@ def main(argv):
         setup(args)
     elif args.cmd == 'cleanup':
         cleanup(args)
+    elif args.cmd == 'queue':
+        return asyncio.run(run_queue(args))
     else:
         asyncio.run(run_test(args))
     return 0
