@@ -154,7 +154,7 @@ ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 1) and sent[2].id == 61
 ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 7) and sent[3].id == 6101, "north-east heading")
 ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone") and sent[4].id == 6001, "no heading: the plain alt")
 ok(C.shoot(from, {x = 2, y = 2, z = 7}, "nsf_test_orb") and sent[5].shot == 300, "a mapped missile")
--- a missile row with a send offset flies that many tiles over, both ends; the one-byte fallback flies the plain line
+-- a missile row with a send offset, on an engine without src-patch 0107: the plain line, as it was before the patch
 eq(W.missiles.nsf_warrior_anvil.id, 338, "Anvil Toss sends the boulder")
 eq(W.missiles.nsf_necromancer_bone_throw.id, 299, "Skeletal Volley sends the skulls and bones")
 eq(W.missiles.nsf_necromancer_bone_throw.dx .. "," .. W.missiles.nsf_necromancer_bone_throw.dy, "1,1", "at the offset of its art")
@@ -164,8 +164,8 @@ do
 		return {x = x, y = y, z = z, sendDistanceEffect = function(self, to, id) flown = {self.x, self.y, to.x, to.y, id} end}
 	end
 	ChaosNewSpellPackIds.missiles.nsf_test_wide = {id = 301, dx = 1, dy = 1, fb = 4, el = "fire", src = "w"}
-	ok(C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_wide"), "a shifted missile")
-	eq(table.concat(flown, ","), "2,2,6,4,301", "both ends one tile over")
+	ok(C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_wide"), "a missile with an offset")
+	eq(table.concat(flown, ","), "1,1,5,3,301", "is not moved, and no error")
 	ok(C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_orb"), "a missile without an offset")
 	eq(table.concat(flown, ","), "1,1,5,3,300", "on the plain line")
 	local wideId = ChaosWideMissiles.id
@@ -175,8 +175,8 @@ do
 	ChaosWideMissiles.id = wideId
 	Position = plainPosition
 end
--- two observers of one cast on an engine without src-patch 0107, as src-patch 0094 serves them: `wide` asked for 16-bit missile ids, `narrow` gets one byte, the
--- fallback the engine holds at that moment or nothing. The offset belongs to the art of 299, so only `wide` may see a moved line
+-- two observers of one cast on an engine without src-patch 0107, as src-patch 0094 serves them: `wide` asked for 16-bit missile
+-- ids, `narrow` gets one byte, the fallback the engine holds at that moment or nothing. The offset belongs to the art of 299, so only `wide` may see a moved line
 do
 	local plainPosition, plainGame, fallback = Position, Game, {}
 	local wide, narrow = {}, {}

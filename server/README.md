@@ -301,6 +301,9 @@ server/
   src-patches/0106-login-queue-renew-timeout.patch   engine: a retry on the login waiting list renews the player's timeout
                                       (the base wrote it over the guid, so the place was lost at the second retry; see
                                       "Login waiting list (src-patch 0105, S4)"; tools/login_queue_expiry_patch_test.py)
+  src-patches/0107-missile-art-offset.patch   engine: position:sendMissileArt sends a missile at the offset of its art only to the
+                                      clients that draw it (see "Send offset of a missile's art (src-patch 0107)";
+                                      header src/chaosmissileart.h, tools/chaosmissileart_test.cpp, tools/missile_art_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -44421,6 +44424,35 @@ Owner 2026-11-23 (pt-BR): "Pode fazer o patch do motor". A missile (distance eff
 
 **Tests.** `tools/chaoswidemissile_test.cpp` (header cut out of the patch in CI, also under sanitizers), `tools/wide_missile_patch_test.py` (files, no one-byte type left in the written signatures, read order, feature only when asked, drop before write, symmetric hunks, applied to a tree rebuilt from its own context; `SRC_TREE=DIR` dry-runs a real tree), `tests/wide_missiles_test.lua` (server loop), `tools/cast_relay_test.py`, client `client/tools/wide_missile_patch_test.py`, Unity `Core.Tests` (markers, 0x85 under feature 77). Written on a source tree rebuilt from the base with 0001-0093: `patch -p1 --fuzz=0` applies 0094 there and every `src/*.cpp` passes `g++ -std=c++17 -fsyntax-only`; the client patch applies to the base client after 0001-0207 and `protocolgamesend.cpp` passes `-fsyntax-only`. **Not done yet:** a full build and link of either engine, and a login on a live server: check that our new client gets feature 77 (log of features in the Unity live check, or a missile on screen), that an older client still sees one-byte missiles, and that a session key near the block limit still logs in.
 
+## Send offset of a missile's art (src-patch 0107) (`src-patches/0107-missile-art-offset.patch`, `data/lib/chaos_new_spell_fx.lua`, `data/lib/chaos_fx_owner.lua`)
+
+Owner 2026-12-22, after a simulation of the shots: correct the place of the 3 x 3 projectiles of the new spells. The client draws such art so
+that its last tile is the tile the missile is sent to, so the middle of the picture flew one tile up and left of the shot.
+
+- **Lua.** `position:sendMissileArt(positionEx, missile, dx, dy[, fallback[, player]])`. Both ends move by `dx`, `dy` for a client that draws
+  `missile`. A client without 16-bit missiles gets `fallback` on the plain line; 0 or none asks the table of `Game.setMissileFallback`, which
+  this call never writes. An end below 0 or past 65534 leaves both ends as they are. An offset past 8 tiles is no offset.
+- **Engine.** An overload of `Game::addDistanceEffect` and of `Player` / `ProtocolGame::sendDistanceShoot` carries `ChaosMissileArt::Art`. Each
+  connection picks its id with `ChaosWideMissile::decide` (0094), places the ends (`chaosmissileart.h` `place`) and calls the plain
+  `sendDistanceShoot`, the one writer of packet 0x85. The viewers are those of the plain line. The packet format is the same: no client update.
+- **Nothing else moves.** The patch only adds lines. Combat, monsters, weapons, `sendDistanceEffect` and the live cast keep their functions. A
+  missile swapped by `Game.setMissileEffect` (0045) goes the plain way: it is another picture, at the offset of the swap.
+- **Who uses it.** Only the door of the new spells, for a table row with `dx`, `dy`. The rows come from `tools/map_new_spell_pack_fx.py` and
+  `tools/map_spellcraft4_fx.py`, which read the offset of the art from the catalog: a swapped figure brings its own. Today 23 figures: 269 274
+  276 277 279 282 283 294 295 299 300 301 302 304 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. On pair 122
+  Static Orb sends the 443, 1 x 1, with no offset.
+- **Engine without the patch.** The door asks whether the position has the method. Without it Skeletal Volley (299) keeps its two sends
+  (`C.TWO_SENDS`) and the other 22 fly the plain line, as before. So the Lua may go out before the engine.
+- **Own effects.** `chaos_fx_owner.lua` wraps the new method too and marks the missile at the moved tile (O567).
+- **Tests.** `tools/chaosmissileart_test.cpp` (pure rules, also under sanitizers); `tools/missile_art_patch_test.py` (shape, only additions, applies on
+  its own context; with `SRC_TREE` it cuts the real functions out of the engine, compiles them with stubs and compares 5760 plain sends byte for
+  byte before and after, then two viewers of one shot in 8 headings, the map edges, the swap and the fallbacks); `tests/new_spell_fx_test.lua` and
+  `tests/fx_owner_test.lua`.
+- **What CI does with the engine.** Job `live-pair` applies every patch to the real base source, runs that test and passes the touched files and
+  `combat.cpp` through `g++ -fsyntax-only` with the real libraries. Nothing there links or runs the engine: only `windows-package.yml`, started by
+  hand, builds it.
+- **Not done yet.** A server package and update, then a recording of diagonal shots and of Colossus Rebound (268, missile 330) in the open.
+
 ## Purchased head pieces and capes (O747; `data/lib/chaos_wst_wear.lua`, `data/lib/chaos_wst_wear_ids.lua`, gate `chaosClientPair` 83)
 
 Owner 2026-11-24: "Pode importar, com levitação e camada nova. Remova as nossas artes já publicadas que estão com qualidade
@@ -48824,14 +48856,14 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
 - **Two projectiles swapped (owner 2026-12-22).** Anvil Toss (265) read as a steel star (333): it sends the tumbling
   boulder `sc3_stone_lob` (338), the nearest heavy object, as the pair holds no whole anvil. Skeletal Volley (382) read
   as a ringed ball (308): it sends the skulls and bones `sc3_grave_swarm` (299). That art is 3 x 3 and stands one tile up
-  and left of its line, so its row carries `dx`, `dy` (`SHIFTED` in the tool) and the door moves both ends. The other
-  3 x 3 projectiles of the table still go out without theirs. `craft_check.py` fails both figures (6 and 4 rows off, 3
+  and left of its line, so its row carries `dx`, `dy` and the door moves both ends. `craft_check.py` fails both figures (6 and 4 rows off, 3
   allowed): the owner saw them and accepted both as visual exceptions (2026-12-22). Test: `tools/map_new_spell_pack_fx_test.py`.
-- **The offset only for who draws the art.** The engine swaps a wide id for its one-byte fallback per connection, after the
-  positions are fixed (src-patch 0094). So `C.shoot` sends a moved missile in two packets: the blank missile 419 on the plain
-  line, whose fallback is the row's `fb`, then the art on the moved line with no fallback. A 16-bit client draws only the
-  art, a one-byte client only the fallback, on its own line. Keep 419 blank (the padding of the Templar block). An end past
-  65534 leaves both ends as they are. Test: the two observers of `tests/new_spell_fx_test.lua`.
+- **Every 3 x 3 projectile on its line (owner 2026-12-22).** The tool writes the `dx`, `dy` of the art for every missile row that has one: 23 of
+  the 24. The engine moves the two ends only for a client that draws the art ("Send offset of a missile's art (src-patch 0107)").
+- **An engine without src-patch 0107.** It swaps a wide id for its one-byte fallback per connection, after the positions are fixed
+  (src-patch 0094). There `C.shoot` sends the 299 in two packets: the blank missile 419 on the plain line, whose fallback is the row's
+  `fb`, then the art on the moved line with no fallback. The other 22 keep the plain line. Keep 419 blank (the padding of the Templar
+  block). Test: the two observers of `tests/new_spell_fx_test.lua`.
 - **Door.** `chaos_new_spell_fx.lua` reads the pack ids first (`C.PACK`), the code art after. A wave or line spell
   with a heading set sends one effect from the caster facing its way (`_attackkit.lua`). The gate stays pair 121.
   A pack missile above 255 falls back to its one-byte `fb` on an old client (O737).
