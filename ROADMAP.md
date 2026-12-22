@@ -1,12 +1,14 @@
 # Cinders of Chaos roadmap
 
-- F5. A checagem `rift_combat` acompanha uma chave até a vitória ou a falha. A janela abriu pelas duas entradas no run 51161282885, com o personagem na cidade. Falta comprovar a vitória e o ponto no servidor da campanha.
+- F5. A checagem `rift_combat` acompanha uma chave até a vitória ou a falha. Falta comprovar o ponto no servidor da campanha e verificar as duas entradas da janela.
 
 - B4. A instalação e o cliente usam a mesma seleção de lotes. Os sete seguem ligados. Falta conferir a seleção final e o servidor instalado com Conferir beta.
 
 - F2, figuras das magias novas. O dono aprovou 189/189 no Par 121 com HD desligado. Valem `craft_check.py` com todos os quadros e a aprovação dele. Falta o script ler todos os quadros. Falta também gravar 265 e 382 de novo com o #855 na main e o dono confirmar no jogo. Lista em docs/FIGURAS_MAGIAS_F2.md.
 
-- F2, run 51152045171. A sonda exige ferimento antes da cura e vida recuperada pela magia no bot. Com 21 bots, 189 de 189 magias passaram em ao menos um e 187 em todos. Falta corrigir a sonda da 257 e da 396 e repetir.
+- F5, atualização de 22/12. A janela abriu pelas duas entradas no run 51161282885, com o personagem na cidade. O `rift_combat` falhou no run 51170330613: o bot morreu três vezes antes do guardião. Falta a vitória com o ponto.
+
+- F2, run 51152045171. A sonda exige ferimento antes da cura e vida recuperada pela magia no bot. Com 21 bots, 189 de 189 magias passaram em ao menos um e 187 em todos. O #862 ajustou a sonda da 257 e da 396. Falta repetir ao vivo.
 
 - Ato VI, pendência do #832. O relatório do Gambler separa entregas diretas e arrastes confirmados. A regressão reproduz o zero da execução 50965396987 com um Mystic de nível 365. Falta conferir os slots numa nova campanha.
 

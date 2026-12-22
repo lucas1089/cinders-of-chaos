@@ -158,7 +158,8 @@ O personagem estava na cidade. O clique no HUD dentro de uma fenda ainda não fo
 A [checagem de combate](../server/README.md#f5-a-tier-one-rift-won-in-combat) usa `live-testers.yml` com
 `mode=checks`, `world=campaign` e `only=rift_combat`. A prova exige PASS nessa linha do relatório,
 com golpes e magias nos grupos e no guardião, vitória na mesma fenda e crédito no Atlas.
-A CI automática cobre a simulação. A execução na campanha continua pendente.
+A CI automática cobre a simulação. Em 22/12, o run [51170330613](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51170330613) **falhou**: o Mystic de nível 100 morreu três vezes em 81 segundos.
+Ele matou 11 de 173 monstros e não chegou ao guardião. A vitória e o ponto continuam pendentes.
 
 Para o endgame: o Rift Atlas abre no 100, dentro da faixa de 300 a 500. Não precisa mudar.
 O que fica tarde são os mapas de pedra-guia, do nível 1100 em diante. Nenhum jogador chega lá no beta.

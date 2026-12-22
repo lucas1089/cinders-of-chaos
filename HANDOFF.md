@@ -1,27 +1,29 @@
 # Cinders of Chaos | Status e Handoff
 
-Atualizado em **2026-12-22** (`main` em `05993154b`, PR #861).
+Atualizado em **2026-12-22** (`main` em `30b487bf2`, PR #862).
 Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md](docs/BETA.md) e [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Estado atual
-- Branch `main`: `05993154b`. Os PRs abertos estão logo abaixo.
+- Branch `main`: `30b487bf2`. Os PRs abertos estão logo abaixo.
 - Beta previsto para **29/01/2027 às 15h** (encerra **21/02/2027 às 23h**). Congelamento de features: **08/01/2027 23:59**.
 - **Continuam abertos: F1, F2, F3, F4, F5, F6, S4, S6, B3, B5, B9 e o par 122.** Nenhum resultado abaixo fecha um deles.
 - **A equipe do beta é só o dono**, nos três papéis (22/12/2026). Horário e texto aos jogadores são propostas em docs/BETA.md seção 10.
 - **As matrizes completas da campanha estão pausadas.** O bot não serve para medir a dificuldade.
-- **Uma execução em andamento em 22/12**: Live testers [51170330613](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51170330613) (`32477f1d0`), sem resultado registrado aqui.
 - **Cinders Forge** na `main`. Rode `python3 -I tools/forge/forge.py` e abra `http://127.0.0.1:8765`. Configure `base_dir` e `pair_dir` na aba **Ajustes**. Detalhes em [tools/forge/README.md](tools/forge/README.md).
 
 ## PRs abertos em 22/12, à noite
 - **#852**: prova da instalação limpa em três passagens (B6).
 - **#856**: magias novas mantêm as figuras aprovadas com "Efeitos em HD" ligado (F2).
 - **#860**: `craft_check.py` lê todos os quadros, com lista de exceções (F2).
-- **#862**: linha da `257` e auras concorrentes na sonda (F2).
 - **#863**, rascunho: concessão das moedas de teste do beta (B3).
 - **#864** e **#865**: correções de janelas do cliente.
+- **#867**: projéteis 3x3 das magias novas na linha do tiro (F2).
+- **#868**: nomes de lugar da campanha em inglês.
+- **#869**: retorno do login social e entrada no mapa, no UI tour.
+- **#870**: bot da campanha com kit de jogador novo e luta com recuo (F1).
 
 ## PRs integrados em 22/12 depois do #842
-- **F2, magias novas**: #845 (cura só conta com o bot ferido), #855 (projéteis novos de `265` e `382`), #854 (portão e critério das figuras).
+- **F2, magias novas**: #845 (cura só conta com o bot ferido), #855 (projéteis novos de `265` e `382`), #854 (portão e critério das figuras), #862 (sonda da `257` e da `396`).
 - **F2, vídeos**: #844 (cenas do Templar), #846 (21 classes com um inimigo), #853 (caverna isolada), #861 (palco isolado e rato fora de vista).
 - **S4, fila de login**: #840 (ensaio da fila), #847 (src-patch 0106), #848 (workflow manual).
 - **Prontidão do beta**: #849 (S2, chaves do beta em ranking, atlas e missões), #850 (B4, lotes reversíveis e Conferir beta), #851 (B5, ensaio no mapa da campanha), #859 (B3, 500 moedas de teste e modo beta desligado).
@@ -89,6 +91,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **S4**, run [51158282618](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51158282618) (`8d913bba3`): passou com o motor `winpkg-172`, patches 0105 e 0106. Servidor com 2 vagas e 3 bots na fila. Dois entraram, na ordem.
 - **B5, passo 1**, run [51166047597](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51166047597) (`d41e0bd1a`): passou com 30 bots no mapa da campanha. Não mede o host do beta.
 - **F5**, run [51161282885](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51161282885) (`8d913bba3`): a janela do Rift Atlas abriu pelo Adventure e pela função do botão do HUD, só com a aba certa. O personagem estava na cidade.
+- **F5, combate**, run [51170330613](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51170330613) (`32477f1d0`): `rift_combat` com **FAIL**. O Mystic de nível 100 morreu três vezes em 81 segundos, com 11 de 173 monstros mortos. O job ficou verde mesmo assim.
 
 ### Registros anteriores
 - `worldwalk` completo do F1: **171/171 alvos OK**, 0 erros Lua, somando `50702035666`, `50713402316` e [50732129579](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50732129579). Prova o mapa andável, não a quest principal.
@@ -108,8 +111,8 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **Bloqueios humanos/VPS**: `B1–B3, B5, B7–B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Próximos passos ao retomar
-1. **F5**: ler o relatório do run `51170330613` e procurar a linha `rift_combat`. Falta a fenda vencida em combate, com o ponto.
-2. **F2**: corrigir a sonda da `257` e da `396` e repetir. Fechar a leitura do `craft_check.py` (#860). Com o #855 na `main`, gravar `265` e `382` de novo e o dono confirmar no jogo.
+1. **F5**: entender as três mortes do run `51170330613` e repetir o `rift_combat`. Falta a fenda vencida em combate, com o ponto.
+2. **F2**: repetir a `257` e a `396` ao vivo, com a sonda do #862. Fechar a leitura do `craft_check.py` (#860). Com o #855 na `main`, gravar `265` e `382` de novo e o dono confirmar no jogo.
 3. **F1**: levar a quest principal até o fim do Ato I por um bot, meta mínima do portão.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
 5. **S4 e B5**: ver a fila num cliente, com uma pessoa. Rodar o ensaio de 300 bots no host do beta.
