@@ -594,6 +594,27 @@ eq(lt.expected_view([('A', 0, 'You are at place 3 of 3 on the waiting list.'), (
     'The server is full. | You are at place 1 of 2 in the queue. | You moved up 2 places.', 'nil',
     'The server is full. | You are at place 1 of 1 in the queue.'], 'the Python twin of LoginQueueCore.step')
 
+# second re-review of #840: one k for the place and the total of one answer, n held to the bots already started,
+# the time the Lua reads (three decimals) in the Python twin
+got = lt.check_queue(J3, {'A': [(1, 1)], 'B': [(2, 2)], 'C': [(3, 3), (2, 3)]}, ['A'], 1,
+                     at={'A': [0.0], 'B': [1.0], 'C': [2.0, 5.1]}, entered_at={'A': 5.0})
+eq('C: at 5.1 s read 2 of 3, the list then: place 2 of 2' in got, True, '2 of 3 right after A got in: only 3/3 or 2/2')
+eq([g for g in lt.check_queue(J3, {'A': [(1, 1)], 'B': [(2, 2)], 'C': [(3, 3), (3, 3)]}, ['A'], 1,
+                              at={'A': [0.0], 'B': [1.0], 'C': [2.0, 5.1]}, entered_at={'A': 5.0}) if 'at 5.1' in g], [],
+   '3 of 3 right after A got in: the entry may not have reached C yet')
+got = lt.check_queue(['A', 'B'], {'A': [(1, 2)], 'B': [(2, 2)]}, [], 0, at={'A': [0.0], 'B': [0.4]}, entered_at={},
+                     started={'A': -0.1, 'B': 0.3})
+eq('A: at 0.0 s read 1 of 2, the list then: place 1 of 1' in got, True, 'A reads 1 of 2 before B started')
+eq(lt.check_queue(['A', 'B'], {'A': [(1, 1)], 'B': [(2, 2)]}, [], 0, at={'A': [0.0], 'B': [0.4]}, entered_at={},
+                  started={'A': -0.1, 'B': 0.3}), [], 'A 1 of 1, then B 2 of 2')
+eq(lt.expected_view([('A', 0, 'You are at place 2 of 2 on the waiting list.'),
+                     ('A', 140.0004, 'You are at place 1 of 1 on the waiting list.')])[1],
+   'The server is full. | You are at place 1 of 1 in the queue. | You moved up 1 place.',
+   '140.0004 s is 140.000 in the Lua file: not past FORGET_AFTER')
+eq(lt.expected_view([('A', 0, 'You are at place 2 of 2 on the waiting list.'),
+                     ('A', 140.0006, 'You are at place 1 of 1 on the waiting list.')])[1],
+   'The server is full. | You are at place 1 of 1 in the queue.', '140.001 s is past FORGET_AFTER')
+
 for f in FAILS:
     print('FAIL ' + f)
 print('loadtest_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

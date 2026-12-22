@@ -663,12 +663,13 @@ def queue_place(text):
 QUEUE_SLACK = 0.5  # s: an answer and an entry this close may have crossed on the wire (the order the bots saw them)
 
 
-def check_queue(joined, places, entered, opened, at=None, entered_at=None):
+def check_queue(joined, places, entered, opened, at=None, entered_at=None, started=None):
     """the waiting list rules of src-patch 0105 on what a queue run saw: joined = waiter names in join order,
     places = name -> [(place, total), ...] in time order, entered = waiter names in the order they got in, opened =
     seats freed. With at (name -> the seconds of each answer, parallel to places) and entered_at (name -> seconds it
     got in) every answer is also held to the list of that moment: the j-th waiter (from 0) reads place j + 1 - k of
-    n - k, k the waiters already in, n the waiters that had joined (their first answer), QUEUE_SLACK either way.
+    n - k, k the waiters already in, n the waiters that had joined (their first answer), QUEUE_SLACK either way, one k
+    for the place and the total of one answer, n never above the waiters started by then (started: name -> seconds).
     Returns the problems (an empty list: the list behaved)."""
     out = []
     totals = []
@@ -687,9 +688,11 @@ def check_queue(joined, places, entered, opened, at=None, entered_at=None):
             k_lo, k, k_hi = count(ins, -QUEUE_SLACK), count(ins, 0), count(ins, QUEUE_SLACK)
             n_lo = max(j + 1, count(first.values(), -QUEUE_SLACK))
             n, n_hi = max(j + 1, count(first.values(), 0)), max(j + 1, count(first.values(), QUEUE_SLACK))
-            bad = not j + 1 - k_hi <= place <= j + 1 - k_lo
-            if total is not None and not n_lo - k_hi <= total <= n_hi - k_lo:
-                bad = True
+            if started is not None:  # a bot not started yet is on no list
+                n_hi = min(n_hi, count(started.values(), 0))
+                n = min(n, n_hi)
+            bad = not any(place == j + 1 - kk and (total is None or n_lo - kk <= total <= n_hi - kk)
+                          for kk in range(k_lo, k_hi + 1))
             if bad:  # the first one of a waiter: the later ones follow from it
                 read = '%s of %s' % (place, total) if total is not None else str(place)
                 out.append('%s: at %.1f s read %s, the list then: place %d of %d' % (name, t, read, j + 1 - k, n - k))
@@ -777,6 +780,7 @@ def expected_view(texts):
     lines joined by " | " and "nil" for a text that is no waiting list text: the Python twin client_view is held to"""
     state, out = {}, []
     for name, t, text in texts:
+        t = float('%.3f' % t)  # the time as client_view writes it for the Lua (tonumber of three decimals)
         st = state.setdefault(name, {})
         place, total = queue_place(text)
         if place is None or place < 1:
@@ -858,7 +862,7 @@ async def run_queue(args):
     for b in holders + waiters:
         b.abort_at = None
     stops = {b.name: asyncio.Event() for b in holders + waiters}
-    tasks, places, texts, entered, broken, at, entered_at = {}, {}, [], [], {}, {}, {}
+    tasks, places, texts, entered, broken, at, entered_at, started = {}, {}, [], [], {}, {}, {}, {}
 
     async def wait(b):
         errors = 0
@@ -911,6 +915,7 @@ async def run_queue(args):
             tasks[b.name] = asyncio.ensure_future(hold(b, stops[b.name]))
         print('%d holders in game' % len(holders), flush=True)
         for b in waiters:
+            started[b.name] = time.monotonic() - t0
             tasks[b.name] = asyncio.ensure_future(wait(b))
             await until(lambda: b.name in places or b.name in entered or tasks[b.name].done(), args.hop_timeout)
             if b.name in entered:
@@ -938,7 +943,7 @@ async def run_queue(args):
     joined = [b.name for b in waiters]
     for name in joined:
         print('  %s: %s' % (name, ' '.join('%s/%s' % pt for pt in places.get(name, [])) or 'no place'))
-    problems = check_queue(joined, places, entered, opened, at, entered_at)
+    problems = check_queue(joined, places, entered, opened, at, entered_at, started)
     try:
         view = client_view(texts)
     except (RuntimeError, OSError) as e:
