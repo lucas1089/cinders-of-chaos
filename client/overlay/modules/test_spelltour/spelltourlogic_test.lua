@@ -244,6 +244,14 @@ local realData, realForms = ChaosSpellData, ChaosFormsData
 for class in pairs(L.NEW_CLASSES) do
   local actions, ms = L.newTimeline(class)
   check(actions and ms < L.DEFAULT_SECONDS * 1000, 'default limit ' .. class)
+  local staged
+  for _, a in ipairs(actions) do
+    if a['do'] == 'caption' then staged = a.at end
+    if a['do'] == 'cast' and a.spell ~= 248 then
+      check(staged and a.at - staged >= 3000, 'teleport recovery ' .. a.spell)
+      staged = nil
+    end
+  end
 end
 local film, duration = L.newTimeline('templar')
 local previous, lastCast

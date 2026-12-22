@@ -109,7 +109,8 @@ local function stage(player, id)
 		local at = Position(pos.x + offset[1], pos.y + offset[2], pos.z)
 		local tile = Tile(at)
 		if tile and tile:getGround() and not tile:getTopCreature() and not tile:hasFlag(TILESTATE_PROTECTIONZONE)
-				and pos:isSightClear(at, true) then
+				and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_TELEPORT)
+				and not tile:hasFlag(TILESTATE_FLOORCHANGE) and pos:isSightClear(at, true) then
 			rat = Game.createMonster("Rat", at, false, false)
 			if rat and rat:getPosition():getDistance(at) ~= 0 then
 				rat:remove() -- the engine chose a neighbouring tile
@@ -154,7 +155,10 @@ function prepare.onSay(player, words, param)
 	if not class or class:lower():gsub(" ", "") ~= classKey(player) then return false end
 	setup(player, id)
 	-- Seven Point Strike spends all chi on every take.
-	if id == 394 then ChaosMonk.addChi(player, 5) end
+	if id == 394 then
+		if not (ChaosMonk and ChaosMonk.addChi) then dofile("data/scripts/chaos/monk_chi_core.lua") end
+		ChaosMonk.addChi(player, 5)
+	end
 	print("[showcase stage] " .. owner .. " " .. id)
 	io.flush()
 	return false

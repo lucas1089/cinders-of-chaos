@@ -289,12 +289,15 @@ function L.newTimeline(class)
   end
   t = L.GRACE_MS
   local S = {ready = {}, group = {}}
+  -- !film can restore the origin after a dash. The engine pacifies
+  -- a teleported caster for about two seconds (tester_helper SU.lane).
+  local stageLead = 3000
   local function castOne(id, caption, before)
-    local at = math.max(t + L.CAPTION_LEAD_MS, readyAt(S, id))
+    local at = math.max(t + stageLead, readyAt(S, id))
     if before then at = math.max(at, t + L.PICK_SETTLE_MS + 300) end
-    add({at = at - L.CAPTION_LEAD_MS, ['do'] = 'caption', caption = caption})
+    add({at = at - stageLead, ['do'] = 'caption', caption = caption})
     if before then
-      before.at = at - L.CAPTION_LEAD_MS + 100
+      before.at = at - stageLead + 100
       add(before)
     end
     add({at = at, ['do'] = 'cast', spell = id})
