@@ -517,12 +517,27 @@ eq(G.damageDealtMult(f2, 730000, 0), 1, "the next try starts at 1")
 local mc = cfg.profiles["caelith"].timed[1]
 eq(G.totemHealth(mc, 50), G.totemHealth(mc, 5), "Caelith's totem stops growing at five players")
 eq(G.totemHealth(mc, 5), 6500 * 5, "and grows by a player up to five")
-for _, nm in ipairs({"ithrael", "thraxas", "caelith"}) do
-	for _, m in ipairs(cfg.profiles[nm].timed or {}) do
-		if m.totemHealth then
-			check(G.totemHealth(m, 100) <= 5 * m.totemHealth, nm .. ": totem capped for a crowd")
+do
+	local limits = {
+		["nyxareth the void archon"] = 40, -- world event, unlike its five-player pocket
+		["gorvath the banner-eater"] = 20, -- guild
+		gloomfire = 20 -- dormant, tuned for twenty
+	}
+	for name, profile in pairs(cfg.profiles) do
+		for _, m in ipairs(profile.timed or {}) do
+			if m.kind == "channel" then
+				local cap = limits[name] or 5
+				local hp = math.floor(m.totemHealth * (1 + m.totemPerExtra * (cap - 1)))
+				eq(m.totemMaxPlayers, cap, name .. ": totem player limit")
+				eq(G.totemHealth(m, 1), m.totemHealth, name .. ": solo totem")
+				eq(G.totemHealth(m, cap), hp, name .. ": totem at the limit")
+				eq(G.totemHealth(m, cap + 1), hp, name .. ": first extra player")
+				eq(G.totemHealth(m, 100), hp, name .. ": crowd")
+			end
 		end
 	end
+	local bone = cfg.profiles["the ossuary warden"].timed[1]
+	eq(G.totemHealth(bone, 50), 60000, "Bone Requiem: fifty nearby players count as five")
 end
 -- empower, heal, shield
 local st2 = G.newFight({adds = {{at = 0.9, mode = "empower", perAdd = 0.2}, {at = 0.5, mode = "heal", perAdd = 0.01},

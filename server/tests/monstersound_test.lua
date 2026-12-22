@@ -175,28 +175,40 @@ local a = newPlayer(1)
 events.ChaosWorldSoundLogin.onLogin(a)
 scheduled[1].fn()
 print = realPrint
-local all = {}
-for _, s in ipairs(sentOps) do
-	eq(s.op, 124, "sent on 124")
-	ok(#s.buffer <= Chaos.extendedOpcodeMax, "each part under the engine limit")
-	all[#all + 1] = s.buffer
+-- The fixture has one lever, so items fits in one frame. Compare the reassembled
+-- families to the full catalog, without using the server splitter as the oracle.
+local items = json.encode({action = "items", data = W.message()})
+local families = json.encode({action = "families", data = msg})
+ok(#families > 8192, "the catalog exercises multipart delivery")
+local function checkDelivery(label, enabled)
+	local parts = {}
+	for i, s in ipairs(sentOps) do
+		eq(s.op, 124, label .. ": opcode")
+		ok(#s.buffer <= 8192, label .. ": frame including its prefix fits the engine limit")
+		if i == 1 then
+			eq(s.buffer, items, label .. ": items first")
+		else
+			local prefix = i == 2 and "S" or (i == #sentOps and "E" or "P")
+			eq(s.buffer:sub(1, 1), prefix, label .. ": families frame " .. (i - 1))
+			parts[#parts + 1] = s.buffer:sub(2)
+		end
+	end
+	if enabled then
+		ok(#parts >= 2, label .. ": start and end frames")
+		ok(table.concat(parts) == families, label .. ": families reassembled byte for byte")
+	else
+		eq(#sentOps, 1, label .. ": items only")
+	end
 end
-local text = table.concat(all)
-local items = text:find('"action":"items"', 1, true)
-local fams = text:find('"action":"families"', 1, true)
-ok(items ~= nil, "the items are sent")
-ok(fams ~= nil, "the families are sent")
-ok(items and fams and items < fams, "the families after the items")
-ok(text:find('"skeleton"', 1, true) ~= nil or familyOf["skeleton"] == nil, "names in the message")
--- the switch: monsterSounds = false sends the items only
-eq(ChaosWorldSoundConfig and ChaosWorldSoundConfig.monsterSounds, true, "monster sounds on by default")
+checkDelivery("login", true)
+sentOps = {}
+events.ChaosWorldSoundExtended.onExtendedOpcode(a, 124, '{"action":"hello"}')
+checkDelivery("hello", true)
+eq(ChaosWorldSoundConfig.monsterSounds, true, "monster sounds on by default")
 ChaosWorldSoundConfig.monsterSounds = false
 sentOps = {}
 W.sendTo(a)
-text = ""
-for _, s in ipairs(sentOps) do text = text .. s.buffer end
-ok(text:find('"action":"items"', 1, true) ~= nil, "switch off: the items still go")
-ok(text:find('"action":"families"', 1, true) == nil, "switch off: no families")
+checkDelivery("switch off", false)
 ChaosWorldSoundConfig.monsterSounds = true
 
 print(string.format("monstersound_test: %d checks, %d failed", checks, fails))
