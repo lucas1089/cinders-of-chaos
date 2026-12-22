@@ -11,7 +11,7 @@ function onCastSpell(creature, variant, isHotkey)
 	if not target then
 		return false
 	end
-	NewThief.debuff(target, spec)
+	NewThief.debuff(player, target, spec)
 	if spec.taunt and target:isMonster() and not target:getMaster() then
 		target:selectTarget(player)
 	end

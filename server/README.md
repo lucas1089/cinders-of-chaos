@@ -23865,6 +23865,10 @@ Part of the Hunt Tracker family. Client `game_dpsmeter`, extended opcode 204 (`C
 Hunt > DPS Meter or the Meter button of the Hunt Tracker. Settings: `combatlog_config.lua` (`Chaos.combatLogConfig`).
 No DB tables, no storages. The pure logic is `combatlog_core.lua`, tested by `tests/combatlog_test.lua`.
 
+Scripted `doTargetCombat` can hit a monster before any `onTargetCombat` callback, including a secondary target.
+The wrapper registers `ChaosCombatLogHealth` once before the first such hit so the meter and spell ranks see the
+damage. `ORIGIN_NONE` keeps its separate before/after measurement.
+
 **What it shows.** A compact panel over the game view. It can be moved by its strip, resized by its corner grip and
 locked. It has a bar per source with its icon (the spell's own icon from the spell sheet, a rune's item, the buff bar's
 icons for damage over time, our icons from `client/tools/gen_dpsmeter_icons.py` for the rest), total, per second and
@@ -43157,9 +43161,10 @@ index it does not know).
   `CONDITION_ATTRIBUTES` of sub id `ChaosNewSpells.subOf(spell id)`, the timer every line already sets (one lookup a spell):
   the kind is its `axis` through `newSpellAxes` (`K.newSpellRows`), the spec's `icon` only when the axis has none (a line's
   extra, such as Mind Fog's 2 s confusion, is its own mark), and a spec with `taunt` adds the taunt kind. The condition names
-  no caster, so the precast and cast events (engine patch 0008) compare remaining ticks. Only a new or extended
-  fresh timer counts as the caster's (`K.noteNewSpellCast`, only while a client watches). Merged by kind, the later
-  end wins.
+  no caster. `ChaosSpell.debuffTimer` reports the actual recipient after a successful application, even if two
+  casts arrive within one tick. The precast and cast events (engine patch 0008) also compare remaining ticks
+  for the same spell as a fallback. Only new or extended fresh timers count in that comparison. A miss cannot
+  claim another player's unchanged timer. Merged by kind, the later end wins.
 - **Own or another's.** The owner of a kind is the player of the mark, else the player whose damage over time tick of that
   kind last hit the monster (`ChaosDebuffIcons.noteTick`, one call at the top of the healthchange event of
   `monster_defence.lua`: an engine condition tick or a scripted tick of `ChaosDot`, a summon's ticks count for its master,

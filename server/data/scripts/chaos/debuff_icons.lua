@@ -127,7 +127,21 @@ local function conditionsOf(creature)
 	return out
 end
 
--- the owner of a new spell's debuff: after the cast (the cast event of engine patch 0008, ChaosSpellEvents, one Lua state for
+-- A successful application can renew a timer before its first tick. Only the spell knows
+-- which monster it actually hit in that case, since getTicks() is unchanged.
+function K.applied(player, target, spellId, ms)
+	if watching == 0 or not target:isMonster() then return end
+	newSpellRows()
+	local row = newBySpell and newBySpell[spellId]
+	if row then
+		local now = nowMs()
+		for _, kind in ipairs(row[2]) do
+			K.mark(st, target:getId(), kind, ms, player:getId(), 0, now)
+		end
+	end
+end
+
+-- Fallback for casts without a direct application hook: after the cast (the cast event of engine patch 0008, ChaosSpellEvents, one Lua state for
 -- every interface) the monsters round the caster that now hold a fresh timer of that spell are marked as the caster's, so its
 -- icon is bright for it even on a monster nobody hit yet (the condition itself names no caster)
 local function visitTimers(player, spellId, before, snapshot)
@@ -161,7 +175,7 @@ function K.noteNewSpellCast(player, spellId)
 	local pid = player and player:getId()
 	local before = pid and beforeCast[pid]
 	if pid then beforeCast[pid] = nil end
-	return visitTimers(player, spellId, before)
+	return visitTimers(player, spellId, before and before.id == spellId and before.ticks or nil)
 end
 if not (rawget(_G, "ChaosSpellEvents") and ChaosSpellEvents.set) then
 	pcall(dofile, "data/lib/chaos_spell_events.lua")
@@ -176,7 +190,7 @@ if SE and SE.set then
 		if newBySpell and newBySpell[id] then
 			local snapshot = {}
 			visitTimers(player, id, nil, snapshot)
-			beforeCast[pid] = snapshot
+			beforeCast[pid] = {id = id, ticks = snapshot}
 		end
 	end)
 	SE.set("cast", "debuff_icons_owner", function(player, _, id)

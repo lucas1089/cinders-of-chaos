@@ -271,7 +271,7 @@ function S.timeline(spec, o)
 		end
 	elseif shape == "dash" then
 		local path, land = S.dash(o.origin.x, o.origin.y, o.dir or 2, spec.length, spec.leap, o.blocked or function() return false end,
-			spec.width, o.stop, o.target)
+			spec.width, o.stop, o.target and o.target.z == o.origin.z and o.target or nil)
 		if #path > 0 then
 			steps[1] = {atMs = 0, tiles = path, mult = 1, land = land}
 		end

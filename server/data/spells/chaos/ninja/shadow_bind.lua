@@ -11,7 +11,7 @@ function onCastSpell(creature, variant, isHotkey)
 	if not target then
 		return false
 	end
-	NewThief.debuff(target, spec)
+	NewThief.debuff(player, target, spec)
 	NewThief.control(target, spec.control, 1, spec.durationMs)
 	return true
 end

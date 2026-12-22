@@ -17,7 +17,7 @@ function onCastSpell(creature, variant, isHotkey)
 		NewThief.fx(Position(t[1], t[2], pos.z), spec.nsfx, CONST_ME_POFF)
 	end
 	for _, v in ipairs(NewThief.victims(player, tiles, pos.z)) do
-		NewThief.timer(v, spec.id, spec.durationMs)
+		ChaosSpell.debuffTimer(player, v, spec)
 	end
 	return true
 end

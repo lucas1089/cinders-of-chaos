@@ -288,6 +288,13 @@ do
 	eq(#hits(), 3, "each creature on the way hit once")
 end
 
+do
+	local steps = S.timeline({shape = "dash", length = 3, leap = true}, {
+		origin = {x = 100, y = 100, z = 7}, target = {x = 100, y = 103, z = 8}, dir = 2,
+		blocked = function() return true end})
+	eq(#steps, 0, "a target downstairs cannot extend the leap")
+end
+
 -- the bending beam reaches a target off the straight line
 reset()
 p = player()

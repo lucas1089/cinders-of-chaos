@@ -37,7 +37,7 @@ local victims = {}
 local dropped = {}
 ChaosSpell = {
 	fx = function() end,
-	buffTimer = function() end,
+	debuffTimer = function() end,
 	slow = function() end,
 	dropTarget = function(c) dropped[c:getId()] = true end,
 }

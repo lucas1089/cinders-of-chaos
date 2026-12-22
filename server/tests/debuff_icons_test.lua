@@ -374,6 +374,40 @@ eq(batOwn, 1, "the caster sees its own sunder bright")
 ChaosSpellEvents.onSpellPreCast(other, "Sunder Cry", 263, 0, true, 0, 0)
 ChaosSpellEvents.onSpellCast(other, "Sunder Cry", 263, 0, true, 0, 0)
 eq(G.state.marks[502].sunder.src, 1, "an unchanged fresh timer keeps its owner")
+do
+	ChaosSupportsSpell, Fx, FxMissile = {}, {}, {}
+	NORTH, EAST, SOUTH, WEST, NORTHEAST, SOUTHEAST, SOUTHWEST, NORTHWEST = 0, 1, 2, 3, 4, 5, 6, 7
+	dofile("data/spells/chaos/_common.lua")
+	CONDITION_PARAM_SUBID, CONDITION_PARAM_TICKS = 1, 2
+	Condition = function() return {setParameter = function(self, k, v) self[k] = v end} end
+	function bat:addCondition(c)
+		self.conds[CONDITION_ATTRIBUTES .. ":" .. c[1]] = c[2]
+		return true
+	end
+	local spec = NS.spells.sunder_cry
+	ChaosSpell.debuffTimer(me, bat, spec)
+	now = now + 300
+	ChaosSpellEvents.onSpellPreCast(other, "Sunder Cry", 263, 0, true, 0, 0)
+	ChaosSpell.debuffTimer(other, bat, spec)
+	ChaosSpellEvents.onSpellCast(other, "Sunder Cry", 263, 0, true, 0, 0)
+	eq(G.state.marks[502].sunder.src, 2, "same ticks after 300 ms, actual recipient changes owner")
+	sent = {}
+	globals.ChaosDebuffIconsScan.onThink(500)
+	local own
+	for _, m in ipairs(sent) do
+		local list = m.msg.data.l
+		for i = 1, #list, 2 do
+			if list[i] == 502 then own = list[i + 1][4] end
+		end
+	end
+	eq(own, 0, "the previous owner receives the ownership change even at equal ticks")
+	function bat:addCondition() return false end
+	ChaosSpell.debuffTimer(me, bat, spec)
+	eq(G.state.marks[502].sunder.src, 2, "failed application cannot claim ownership")
+	ChaosSpellEvents.onSpellPreCast(me, "Sunder Cry", 263, 0, true, 0, 0)
+	bat.conds[CONDITION_ATTRIBUTES .. ":" .. NS.subOf(317)] = NS.spells.elemental_unravel.durationMs
+	eq(G.noteNewSpellCast(me, 317), 1, "cancelled precast of another id cannot mask a fresh timer")
+end
 inView = {me, other, rat, wolf}
 
 -- the rat leaves the view

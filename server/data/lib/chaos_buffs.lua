@@ -797,6 +797,7 @@ function S.newAura(player, now, def)
 		-- The Ranger line renews these independent bonuses even when another damage aura wins.
 		local spec = def.auraSpec
 		if spec and (spec.distancePercent or spec.wolfBonus or spec.critPoints)
+				and CONDITION_ATTRIBUTES and CONDITIONID_DEFAULT and ChaosNewSpells and ChaosNewSpells.subOf
 				and player:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_DEFAULT, ChaosNewSpells.subOf(spec.id)) then
 			return {item(def)}
 		end
