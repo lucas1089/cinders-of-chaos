@@ -2013,6 +2013,68 @@ eq(rec['gear'][0]['keep'], W.GEAR_KEEP + 70 * 45 + 80 * 50, 'the keep of the tri
 eq((gb.worn, rec['gear'][0]['worn'], st['gear_at'], st['gear_l']), ([(0, 4)], 1, 45, {'Armor': 20, 'Legs': 19}), 'worn, and remembered')
 eq(gb.reqs[-1], ('gamble', 'close'), 'the window closed')
 ok(not any(c.startswith(('gold', 'give', 'campaign go', 'bag')) for c in gb.cmds), 'no gold grant, no test command')
+
+
+class ActSixGear(GearBot):
+    # Run 50965396987, Aac. The log gives the slots, prices and levels, not the base ids.
+    level, cls = 365, 'Mystic'
+    stock = [('Armor', 2466, 69, 141500), ('Legs', 2470, 69, 123000),
+             ('Helmet', 2498, 66, 112000), ('Boots', 2195, 69, 110700)]
+    before, after = [], [{'s': 4, 'id': 2466}, {'s': 7, 'id': 2470}, {'s': 1, 'id': 2498}, {'s': 8, 'id': 2195}]
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            return {'bank': 534500, 'money': 0, 'slots': 48, 'free': 2085320,
+                    'n': [{'id': 26031, 'n': 100}, {'id': 26029, 'n': 99}]}
+        if kind == 'found':
+            return {'pieces': [], 'worn': self.after if self.sold else self.before}
+        return await super().helper(command, kind, wait)
+
+    async def request(self, op, action, data, expect, timeout):
+        if action == 'buy':
+            self.sold.add(data['i'])
+        items = [dict(i=i, sn=sn, id=id_, l=l, p=p, sold=i in self.sold)
+                 for i, (sn, id_, l, p) in enumerate(self.stock, 1)]
+        return {'action': 'state', 'data': {'items': items, 'w': 7}}
+
+
+def act_six_trip(bot, mana=100):
+    rec = {}
+    asyncio.run(W.story_gear(bot, bot, W.new_state([], {}), {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, rec, mana))
+    return rec['gear'][0]
+
+
+six = ActSixGear(Map(), 'Aac', at=(1004, 1004, 7))
+trip = act_six_trip(six)
+eq((trip['keep'], len(trip['bought']), six.worn), (2350, 4, []), 'Act VI historical refill, four sold and no drag')
+eq(trip['worn'], 4, 'Act VI delivery straight to four empty slots')
+eq((sorted(trip['direct']), trip['dragged']), (['Armor', 'Boots', 'Helmet', 'Legs'], 0), 'direct delivery is distinct from drags')
+six = ActSixGear(Map(), 'Aac', at=(1004, 1004, 7))
+six.before = [{'s': 4, 'id': 2466}]
+six.after = six.before + [{'s': 7, 'id': 2498}, {'s': 1, 'id': 2470}]
+trip = act_six_trip(six)
+eq(trip['worn'], 0, 'already worn, wrong slots and missing boots are not confirmed by sold')
+six = ActSixGear(Map(), 'Aac', at=(1004, 1004, 7))
+trip = act_six_trip(six, W.mana_target(6))
+eq((trip['keep'], len(trip['bought']), trip['worn']), (247350, 2, 2), 'current Act VI reserve, only purchased slots count')
+six = ActSixGear(Map(), 'Aac', at=(1004, 1004, 7))
+six.before = None
+trip = act_six_trip(six)
+eq((trip['worn'], bool(trip['notes'])), (0, True), 'missing baseline is not evidence of empty slots')
+
+
+class MixedGear(ActSixGear):
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'found' and self.sold and not self.worn:
+            return {'worn': self.after[1:], 'pieces': [{'id': 2466, 's': 4, 'i': 0, 'cid': 99}], 'best': 0}
+        return await super().helper(command, kind, wait)
+
+
+six = MixedGear(Map(), 'Aac', at=(1004, 1004, 7))
+trip = act_six_trip(six)
+eq((len(trip['direct']), trip['dragged'], trip['worn']), (3, 1, 4), 'observe delivery before dragging the last piece')
+
+
 class GearBotCid(GearBot):
     """the backpack open under container 3 (run 49992616245: a drag from container 0 was refused)"""
     async def helper(self, command, kind, wait=4.0):

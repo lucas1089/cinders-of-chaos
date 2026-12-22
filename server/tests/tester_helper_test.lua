@@ -3539,6 +3539,7 @@ do
 	check(line:find('"k":"gem"', 1, true) ~= nil and line:find('"k":"orb"', 1, true) ~= nil, "found: the gem and the orb are drops")
 	check(line:find('"set":"ashen"', 1, true) ~= nil and line:find('"unique":true', 1, true) ~= nil, "found: the set and unique facts of the piece")
 	check(line:find('"best":3', 1, true) ~= nil, "found: the unique set piece of armour 5 is the best: " .. tostring(line))
+	check(line:match('"worn":%[%{[^}]*"id":3001[,}]') ~= nil, "found: worn reports the helmet base id")
 	check(line:find('"bagClientId":11988', 1, true) ~= nil and line:find('"level":300', 1, true) ~= nil, "found: the backpack id and the level")
 	check(line:find('"bagOpen":false', 1, true) ~= nil, "found: a backpack that is no open container 0 says so (O662): " .. tostring(line))
 	local bagOf = fb.slots[CONST_SLOT_BACKPACK]

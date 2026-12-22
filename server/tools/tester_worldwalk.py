@@ -1178,6 +1178,8 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
     keep = trip['keep'] = potion_keep(bag, prices=(potion_tier('health', level)[3], potion_tier('mana', level)[3]), mana=mana)
     trip.pop('gold_bag', None)
     last = state.setdefault('gear_l', {})
+    purchased = {}
+    before = None
     try:
         reply = await io.request('gamble', 'open', {}, ('state',), ANSWER)
         a = (reply or {}).get('data') if isinstance(reply, dict) else None
@@ -1187,6 +1189,11 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
         buys = gear_buys(a.get('items'), last, gold, keep)
         if not buys:
             trip['notes'].append(gear_none_note(a.get('items'), last, gold, keep))
+        elif hasattr(io, 'wear'):
+            before, why = await TX.found_look(io)
+            if not isinstance((before or {}).get('worn'), list):
+                before = None
+                trip['notes'].append('before purchase: ' + (why or 'missing worn slots'))
         for row in buys:
             if not io.alive():
                 break
@@ -1199,6 +1206,7 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
             if now is not None and now.get('sold'):
                 trip['bought'].append('%s l%s for %d' % (row.get('sn'), row.get('l'), int(row['p'])))
                 last[row['sn']] = int(row.get('l') or 0)
+                purchased[row['sn']] = row.get('id')
                 a = b
             else:
                 trip['notes'].append('%s not sold (%s)' % (row.get('sn'), TX.gamble_refusal(got, b)))
@@ -1209,9 +1217,21 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
             state['gear_at'] = now_lv
     if io.alive() and hasattr(io, 'wear'):
         g = {'worn': 0, 'pieces': [], 'notes': []}
-        await TX.gear_wear(io, g, set())
-        trip['worn'] = g['worn']
+        # addItemEx can fill an empty slot before the first drag. Count only a matching
+        # server id in that slot, never a sold flag, an old piece or a backpack delivery.
+        initial = await TX.found_look(io) if purchased else None
+        direct = trip['direct'] = []
+        if initial and before is not None and initial[0] is not None:
+            after = {w.get('s'): w.get('id') for w in initial[0].get('worn') or [] if isinstance(w, dict)}
+            for slot, name in TX.slot_gaps(before).items():
+                if purchased.get(name) and after.get(slot) == purchased[name]:
+                    direct.append(name)
+        await TX.gear_wear(io, g, set(), initial=initial)
+        trip['dragged'] = g['worn']
+        trip['worn'] = len(direct) + g['worn']
         trip['notes'].extend(g['notes'][:2])
+        if purchased and not trip['worn']:
+            trip['notes'].append('no wear confirmed after purchase')
     log = getattr(getattr(bot, 'results', None), 'log', None)
     if callable(log):
         log(bot, 'do', 'gambler: bought %s; wore %d' % (', '.join(trip['bought']) or 'nothing', trip.get('worn', 0)))

@@ -12707,7 +12707,9 @@ It never buys at or under the level it last bought for a slot.
 The Gambler comes before the apothecary. It keeps back the base refill to 100 health and 100 mana potions at Veyra's prices, plus 2,000 (`potion_keep`, `GEAR_KEEP`).
 The larger mana stacks of 200 to 500 are bought only with the gold left after the pieces.
 The gold is the bot's own: bank and bag of `!tester count`, no grant.
-Then `tester_checks.gear_wear` drags the best backpack piece onto the paper doll; the server's class and level rules decide.
+The story trip checks `!tester found` before buying and again before dragging. Its `direct` list names previously empty slots now holding the purchased server item ID.
+Then `tester_checks.gear_wear` drags the best backpack piece onto the paper doll. The server's class and level rules decide.
+In supplies, `worn` counts both direct deliveries and successful drags (`dragged`, including other backpack upgrades). A sale alone confirms neither.
 Each trip is in the row: `supplies.gear` (bought, worn, notes), and a line "gambler: bought ...; wore N" in the activity log.
 A trip that buys nothing notes why: the gold, the 10,000 kept and the cheapest upgrade (`gear_none_note`).
 Live run 49966591100: the trip ran at level 45 and bought nothing. The potion restock had left 12,662 gold, and the cheapest piece costs about 10,000.

@@ -13963,13 +13963,14 @@ async def gold_enough(io, g, need, why):
     return True
 
 
-async def gear_wear(io, g, refused):
+async def gear_wear(io, g, refused, initial=None):
     """wears the best piece of the backpack, again and again until none beats what is worn (a person drags it onto the paper doll; the server's
     class and level rules decide: a piece it keeps in the bag is not worn twice). -> the last `!tester found` answer, None when it gave none"""
     for _ in range(GEAR_WEAR_MAX):
         if not io.alive():
             return None
-        a, why = await found_look(io)
+        a, why = initial if initial is not None else await found_look(io)
+        initial = None
         if a is None:
             g['notes'].append(why)
             return None

@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- Ato VI, pendência do #832. O relatório do Gambler separa entregas diretas e arrastes confirmados. A regressão reproduz o zero da execução 50965396987 com um Mystic de nível 365. Falta conferir os slots numa nova campanha.
+
 - Beastmaster, vídeo de magias novas após #834. O roteiro confere os 30 usos de 301 a 309 e cada 248 com a recarga e o registro do servidor. Os três espaços de despertar ficam com 301, 303 e 309. Falta confirmar em gravação real.
 
 Priority order agreed with the project owner. Update the status here when something is started or done.
