@@ -14,7 +14,8 @@ Vale para os efeitos e os mísseis das magias novas (ids 256 a 444), na arte que
 Motivo: um foi medido num chefe de 4x4 tiles e o outro em ícones de equipamento de 32 px, então os dois julgam um efeito por outro tipo de imagem.
 Eles seguem valendo para o resto da arte, como diz docs/SPRITE_STYLE.md.
 
-A arte que o jogo envia são 368 efeitos e 24 mísseis do Par 121, listados em `server/data/lib/chaos_new_spell_pack_ids.lua`.
+A arte que o jogo pode enviar são 368 efeitos e 24 mísseis do Par 121, listados em `server/data/lib/chaos_new_spell_pack_ids.lua`.
+Uma simulação das 189 magias enviou 360 desses 392 ids. Os outros 32 são figuras sem direção de magias que usam direção, e as oito direções de `monk_eclipse_fist` e de `ranger_spirit_wolves`. Todos são medidos.
 As 240 figuras desenhadas por código são só a reserva.
 
 ## Como o comando mede
@@ -24,7 +25,7 @@ As 240 figuras desenhadas por código são só a reserva.
 - **Todos os quadros** da animação. Antes parava no 16º, e 84 dos 368 efeitos têm mais que isso.
 - **A aparência no primeiro quadro com desenho suficiente.** Tamanho, cor, ruído e contorno saem dele. O movimento usa a sequência inteira.
 - **Os mísseis nas oito direções.** Reprova se uma direção reprova, e o comando diz qual. A direção do meio não conta: é o tiro no próprio tile.
-- **`EMPTY` só para a figura vazia em todos os quadros**, e agora isso reprova.
+- **`EMPTY` só para a figura sem nenhum quadro com 8 pixels visíveis**, e agora isso reprova. Uma figura de 1 a 7 pixels conta como vazia.
 
 **Desenho suficiente** é ter pelo menos 5% dos pixels do quadro mais cheio, e nunca menos de 8 pixels.
 Os 8 pixels são o mínimo que as medidas aceitam. Os 5% vêm da própria faixa: ela nasceu do primeiro quadro dos efeitos originais do jogo.
@@ -61,6 +62,9 @@ A lista fica em `client/tools/sprites/art_import/new_spell_craft_exceptions.csv`
 `client/tools/sprites/new_spell_craft.py` a confere de dois jeitos, e a CI roda os dois:
 
 - `check`, sem o par: a lista contra os ids enviados e contra este documento (job `art-sprites`).
+  Também lê os scripts e as configurações: todo nome de figura própria tem de estar entre os medidos, toda figura medida tem de ter quem a chame, e magia nova não envia efeito por número.
+  O teste `server/tests/new_spell_fx_test.lua` confere que cada nome, em cada direção, envia o id medido.
+  Fica de fora: um número escondido numa variável, um efeito comum chamado pelo nome e qual magia usa qual figura medida.
 - `live DAT SPR`, no Par 121 do `windows-assets`: mede as figuras de verdade (job `live-pair`).
 
 O `live` só passa se cada figura enviada passa ou está na lista **com as mesmas falhas**.

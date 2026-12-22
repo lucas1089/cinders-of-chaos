@@ -16,11 +16,17 @@ The list is art_import/new_spell_craft_exceptions.csv, one row a figure and fail
 `live` measures the sent and the listed figures and fails on: a figure that fails and is not listed; a listed one with another
 failing direction, another metric or another value; a listed one, or a direction of it, that fails no more; an id no spell sends.
 Being listed is not being accepted: only `accepted` rows are, the rest are printed as open. A new figure and a status are typed by
-hand; --write never adds a figure. The list is of one pair (PAIR): `check` fails when client_pair.PAIR_ASSETS is another, and asks for a new measurement.
+hand; --write never adds a figure. A number off is finite: nan and inf fail in the list and in a measurement.
+The table is what the spells send: `check` reads every script and config under server/data (scripts, spells) and fails on an nsf_ name the
+table does not hold in that kind, on a name of the table no script names, on the generated tables read outside the door
+(chaos_new_spell_fx.lua) and, in the files of the new spells, on an effect or missile given as a number. That the door sends the
+table's id, for every name and direction, is server/tests/new_spell_fx_test.lua. Not seen: a number behind a variable, a base effect
+by its name (CONST_ME_, the packs' names), and which spell sends which name of the table. The list is of one pair (PAIR): `check` fails when client_pair.PAIR_ASSETS is another, and asks for a new measurement.
 """
 import argparse
 import csv
 import io
+import math
 import os
 import re
 import sys
@@ -33,6 +39,7 @@ sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
 LIST = os.path.join(HERE, 'art_import', 'new_spell_craft_exceptions.csv')
 SENT = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_new_spell_pack_ids.lua')
 DRAWN = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_new_spell_fx_ids.lua')
+DATA = os.path.join(ROOT, 'server', 'data')
 DOC = os.path.join(ROOT, 'docs', 'FIGURAS_MAGIAS_F2.md')
 PAIR = 121
 ALLOW = 3
@@ -72,8 +79,62 @@ def names_of(text):
     return set(re.findall(r'\bnsf_(\w+) = \{', text))
 
 
+# a script under server/data that draws a new spell: its spec has one of these, or it is a spell script of a spec's id
+NEW_SPELL = re.compile(r'nsf_|\bns(?:fx|shot|warn)\b|ChaosNewSpellFx\b|\bNew(?:Thief|MonkSpell|Spells?)\b|\bnew_spells')
+TABLES = re.compile(r'\bChaos(?:NewSpellPackIds|NewSpellFxIds|Spellcraft4SpellIds)\b')
+NUMBER = re.compile(r'\bsendMagicEffect\(\s*\d|\bsendDistanceEffect\(.*,\s*\d+\s*[,)]|\bCOMBAT_PARAM_(?:DISTANCE)?EFFECT\s*,\s*\d'
+                    r'|\b(?:ns\w+|\w*[fF]x|shot)\s*=\s*\d|\bdo\w*Combat\w*\(.*,\s*\d+\s*(?:,\s*ORIGIN_\w+\s*)?\)')
+
+
+def scripts(root):
+    """{path from root: text without comments} of every Lua file of the scripts and spells folders"""
+    out = {}
+    for top in ('scripts', 'spells'):
+        for d, _dirs, names in os.walk(os.path.join(root, top)):
+            for n in names:
+                if n.endswith('.lua'):
+                    p = os.path.join(d, n)
+                    text = re.sub(r'--\[\[.*?\]\]', lambda m: '\n' * m.group(0).count('\n'), read(p), flags=re.S)
+                    out[os.path.relpath(p, root).replace(os.sep, '/')] = re.sub(r'--[^\n]*', '', text)
+    return out
+
+
+def new_spell_scripts(root, texts):
+    """the files that draw a new spell: by what they name, and the script of every spell id a new_spells config holds"""
+    ids = {i for p, t in texts.items() if re.search(r'/new_spells_\w+_config\.lua$', p) for i in re.findall(r'\bid = (\d+)', t)}
+    out = {p for p, t in texts.items() if NEW_SPELL.search(t)}
+    xml = os.path.join(root, 'spells', 'chaos', 'spells_chaos.xml')
+    if os.path.exists(xml):
+        for i, p in re.findall(r'\bspellid="(\d+)"[^>]*?\bscript="([^"]+)"', read(xml)):
+            if i in ids:
+                out.add('spells/' + p)
+    return out & set(texts)
+
+
+def uses(texts, new, sent):
+    """the faults of what the scripts send against the measured names"""
+    names = {k: {n for (kind, _i), v in sent.items() if kind == k for n in v} for k in KINDS}
+    bad, used = [], set()
+    for p, text in sorted(texts.items()):
+        for at, line in enumerate(text.splitlines(), 1):
+            for key, name, tail in re.findall(r'(?:\b(\w+)\s*=\s*)?["\']nsf_(\w*)["\'](\s*\.\.)?', line):
+                kinds = ('missile',) if key == 'nsshot' else ('effect',) if key else tuple(KINDS)
+                hit = {n for k in kinds for n in names[k] if (n.startswith(name) if tail else n == name)}
+                used |= hit
+                if not hit:
+                    bad.append('%s:%d: nsf_%s is no measured %s' % (p, at, name, ' or '.join(kinds)))
+            if TABLES.search(line):
+                bad.append('%s:%d: reads a generated table past chaos_new_spell_fx.lua' % (p, at))
+            if p in new and NUMBER.search(line):
+                bad.append('%s:%d: an effect or missile by number: %s' % (p, at, line.strip()[:80]))
+    return bad + ['nsf_%s: measured, and no script names it' % n for n in sorted(set().union(*names.values()) - used)]
+
+
 def parse_off(text):
-    return {k: float(v) for k, v in (p.split('=') for p in text.split())}
+    out = {k: float(v) for k, v in (p.split('=') for p in text.split())}
+    if not all(map(math.isfinite, out.values())):
+        raise ValueError('a number off is not finite: %s' % text)
+    return out
 
 
 def read_list(text):
@@ -93,7 +154,10 @@ def read_list(text):
             bad.append('%s: unknown kind, status or direction, or nothing off' % who)
         if r['dir'] in e['dirs']:
             bad.append('%s: the direction %r twice' % (who, r['dir']))
-        e['dirs'][r['dir']] = parse_off(r['off'])
+        try:
+            e['dirs'][r['dir']] = parse_off(r['off'])
+        except ValueError as x:
+            bad.append('%s: %s' % (who, x))
     return out, bad
 
 
@@ -128,6 +192,10 @@ def compare(entries, sent, measured):
             bad.append('%s: not measured' % who)
             continue
         got, e = measured[key], entries.get(key)
+        odd = sorted({m for v in list(got.values()) + list(e['dirs'].values() if e else ()) for m, x in v.items() if not math.isfinite(x)})
+        if odd:
+            bad.append('%s: not a finite number: %s' % (who, ' '.join(odd)))
+            continue
         if e is None:
             for d in got:
                 bad.append('%s%s: fails and is not on the list: %s' % (who, d and ' ' + d, ' '.join(sorted(got[d]))))
@@ -206,6 +274,8 @@ def static():
     loose = names_of(read(DRAWN)) - {n for v in sent.values() for n in v}
     if loose:
         bad.append('names that send the code art and are not measured: %s' % ', '.join(sorted(loose)))
+    texts = scripts(DATA)
+    bad += uses(texts, new_spell_scripts(DATA, texts), sent)
     return entries, sent, bad + on_table(entries, sent) + doc_faults(read(DOC), entries)
 
 

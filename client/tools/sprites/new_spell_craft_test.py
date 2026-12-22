@@ -90,6 +90,56 @@ class Rules(unittest.TestCase):
         self.assertIn('accepted by the owner 0, under evaluation 0, pending 2', out.getvalue())
 
 
+class Uses(unittest.TestCase):
+    """the scripts against the measured names (gate F2): a copy of a small server/data with one fault at a time"""
+    SENT = {('effect', 7503): {'thief_petals'}, ('effect', 8): {'monk_link_ice'}, ('missile', 300): {'thief_kunai'}}
+    CONFIG = 'return {\n\tpetals = {id = 358, nsfx = "nsf_thief_petals", nsshot = "nsf_thief_kunai", fx = "blood"}, -- nsf_gone\n}\n'
+    SPELL = 'local s = spec\nNewThief.fx(pos, s.nsfx, nil)\npos:sendMagicEffect(CONST_ME_BLOCKHIT)\nx("nsf_monk_link_" .. el)\n'
+    PLAIN = 'local pos = p\npos:sendMagicEffect(3)\n'
+
+    def faults(self, config=None, spell=None, plain=None):
+        with tempfile.TemporaryDirectory() as d:
+            for path, text in (('scripts/chaos/new_spells_thief_config.lua', config or self.CONFIG),
+                               ('spells/chaos/samurai/petal.lua', spell or self.SPELL), ('scripts/chaos/old.lua', plain or self.PLAIN),
+                               ('spells/chaos/spells_chaos.xml', '<instant spellid="358" name="P" script="chaos/samurai/petal.lua"/>')):
+                p = os.path.join(d, path)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, 'w', encoding='utf-8') as f:
+                    f.write(text)
+            texts = N.scripts(d)
+            return N.uses(texts, N.new_spell_scripts(d, texts), self.SENT)
+
+    def one(self, faults, *words):
+        self.assertEqual(len(faults), 1, faults)
+        for w in words:
+            self.assertIn(w, faults[0])
+
+    def test_same_names_pass(self):
+        self.assertEqual(self.faults(), [])
+
+    def test_swapped_for_a_number(self):
+        # the review's case: the petals of spell 358 replaced by the blank effect 77
+        bad = self.faults(config=self.CONFIG.replace('"nsf_thief_petals"', '77'))
+        self.assertEqual(len(bad), 2, bad)
+        self.assertIn('by number', bad[0])
+        self.assertIn('nsf_thief_petals: measured, and no script names it', bad[1])
+        for line in ('pos:sendMagicEffect(77)', 'pos:sendMagicEffect(77, player)', 'a:sendDistanceEffect(b, 300)',
+                     'c:setParameter(COMBAT_PARAM_EFFECT, 77)', 'doAreaCombatHealth(p, 1, pos, area, -1, -2, 77, ORIGIN_SPELL)'):
+            self.one(self.faults(spell='local s = spec\n%s\nx("nsf_monk_link_" .. el)\n' % line), 'petal.lua:2', 'by number')
+        # a script that names nothing of ours is still the script of spell 358
+        self.assertIn('petal.lua:1', self.faults(spell='pos:sendMagicEffect(77)\n')[0])
+
+    def test_unmeasured_name(self):
+        bad = self.faults(config=self.CONFIG.replace('nsf_thief_petals', 'nsf_thief_void'))
+        self.assertEqual(len(bad), 2, bad)
+        self.assertIn('nsf_thief_void is no measured effect', bad[0])
+        self.one(self.faults(config=self.CONFIG.replace('fx = "blood"', 'nsshot = "nsf_thief_petals"')), 'no measured missile')
+        self.assertTrue(self.faults(spell=self.SPELL.replace('monk_link_', 'monk_chain_')))
+
+    def test_table_past_the_door(self):
+        self.one(self.faults(plain='local t = ChaosNewSpellPackIds.effects\n'), 'old.lua:1', 'past chaos_new_spell_fx.lua')
+
+
 class Files(unittest.TestCase):
     def test_sent_ids(self):
         self.assertEqual(N.sent_ids(LUA), {('effect', 10): {'monk_wave'}, ('effect', 11): {'monk_wave'}, ('effect', 12): {'monk_wave'},
@@ -101,6 +151,15 @@ class Files(unittest.TestCase):
         self.assertTrue(N.read_list(text.replace('pending', 'fine'))[1])
         self.assertTrue(N.read_list(text + text.splitlines()[-1] + '\n')[1])
         self.assertTrue(N.read_list(text.replace('dir,', 'way,'))[1])
+
+    def test_not_finite(self):
+        text = N.list_text(Rules.LIST)
+        for v in ('nan', 'inf', '-inf'):
+            self.assertIn('not finite', ' '.join(N.read_list(text.replace('a=1', 'a=' + v))[1]), v)
+            for where in ('list', 'pair'):
+                entries, got = copy.deepcopy(Rules.LIST), copy.deepcopy(Rules.GOT)
+                (entries[('effect', 2)]['dirs'] if where == 'list' else got[('effect', 2)])['']['a'] = float(v)
+                self.assertIn('not a finite number: a', ' '.join(N.compare(entries, Rules.SENT, got)), (v, where))
 
     def test_document(self):
         doc = 'x\n%s\n%s\n| efeito 2 | why |\n| míssil 3 | why |\n' % (N.BEGIN, N.END)
@@ -167,6 +226,12 @@ class Committed(unittest.TestCase):
         entries, sent, bad = N.static()
         self.assertEqual(bad, [])
         self.assertGreater(len(sent), 300)
+
+    def test_every_new_spell_is_read(self):
+        texts = N.scripts(N.DATA)
+        new = N.new_spell_scripts(N.DATA, texts)
+        self.assertGreaterEqual(len([p for p in new if p.startswith('spells/chaos/') and not os.path.basename(p).startswith('_')]), 189)
+        self.assertIn('spells/chaos/samurai/falling_petal_counter.lua', new)
 
     def test_accepted_only_by_the_owner(self):
         # the owner's decisions of 2026-12-22; an id joins this line only with a new one of theirs
