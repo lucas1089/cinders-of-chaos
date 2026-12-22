@@ -5,6 +5,8 @@ those blocks is refused; a run on a synthetic data folder registers the rest and
 O1000: the stock spells with ids over 255 (Headsman's Hurl 261, Hallowed Ground 268, Bewitching Hex 391, Arcane Ripple 394
 ...) do not block the O982 spells of those ids: patch_spell_ids.py runs first in the install, and register_spells.py counts
 such a stock spell with its new id; a second run of both changes nothing."""
+from contextlib import redirect_stdout
+from io import StringIO
 import os
 import re
 import shutil
@@ -26,6 +28,18 @@ def ok(cond, what):
     if not cond:
         print('FAIL', what)
         fails += 1
+
+
+def register_fixture(data):
+    """These XML fixtures predate the release selection and need all seven lines."""
+    args = ['register_spells.py', data]
+    out = StringIO()
+    with patch.object(R.NS, 'disabled_lines', return_value=set()), patch.object(sys, 'argv', args), redirect_stdout(out):
+        try:
+            R.main()
+        except SystemExit as exc:
+            return subprocess.CompletedProcess(args, 1, out.getvalue(), str(exc))
+    return subprocess.CompletedProcess(args, 0, out.getvalue(), '')
 
 
 def inst(name, sid):
@@ -52,8 +66,7 @@ with tempfile.TemporaryDirectory() as tmp:
     open(os.path.join(chaos, 'spells_chaos.xml'), 'w').write(FRAG)
     xml = os.path.join(data, 'spells', 'spells.xml')
     open(xml, 'w').write('<?xml version="1.0"?>\n<spells>\n</spells>\n')
-    tool = os.path.join(HERE, 'register_spells.py')
-    r = subprocess.run([sys.executable, '-I', tool, data], capture_output=True, text=True)
+    r = register_fixture(data)
     text = open(xml).read()
     ok(r.returncode == 0 and '2 new spells wait for chaosWideSpellIds' in r.stdout, 'no config.lua: off: ' + r.stdout + r.stderr)
     ok('spellid="20"' in text and 'spellid="256"' not in text, 'off: only the old spell registered')
@@ -63,7 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
     ok(R.wide_ids_on(data) is False, 'false is off')
     open(os.path.join(tmp, 'config.lua'), 'w').write('chaosWideSpellIds = true -- on\n')
     ok(R.wide_ids_on(data) is True, 'true is on')
-    r = subprocess.run([sys.executable, '-I', tool, data], capture_output=True, text=True)
+    r = register_fixture(data)
     text = open(xml).read()
     ok(r.returncode == 0 and 'wait' not in r.stdout and 'spellid="256"' in text and 'spellid="444"' in text,
        'on: the block spells registered: ' + r.stdout + r.stderr)
@@ -97,6 +110,8 @@ def wide_data(tmp, frag, stock):
 
 
 def run(tool, data):
+    if tool == 'register_spells.py':
+        return register_fixture(data)
     return subprocess.run([sys.executable, '-I', os.path.join(HERE, tool), data], capture_output=True, text=True)
 
 
@@ -154,7 +169,7 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(R.NS, 'HERE', tmp):
     # Only the relevant parts of the files step, without a base engine or database.
     folders = [('scripts/chaos', lambda n: n.startswith('new_spells'), False),
                ('spells/chaos', None, True), ('spells', lambda n: n in ('forms.csv', 'awakened.csv'), False)]
-    for off in (['warrior'], [], ['warrior', 'monk'], ['warrior', 'monk'], keys, []):
+    for off in [[key] for key in keys] + [[], ['warrior', 'monk'], ['warrior', 'monk'], keys, []]:
         manifest.write_text('\n'.join(off))
         hidden = R.NS.disabled_ids(set(off))
         with patch.object(installer, 'COPY', folders):

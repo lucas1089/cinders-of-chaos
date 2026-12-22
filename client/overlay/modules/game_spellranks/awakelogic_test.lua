@@ -21,7 +21,7 @@ local old = A.cleanState({ on = true, v = 1, seals = { 41, 2, 0 }, costs = { { 4
 eq(old.seals, 43, 'a v 1 message: the three counts summed') eq(old.costs[1], 92, 'and its costs summed')
 eq(A.cleanState(nil), nil, 'no state') eq(A.cleanState('x'), nil, 'junk state')
 eq(A.cleanState({ seals = {} }).on, false, 'no on flag: off')
-local junk = A.cleanState({ on = true, seals = -3, slots = { 'a', -1, 5 }, costs = 'x' })
+local junk = A.cleanState({ on = true, seals = -3, slots = { 'a', -2, 5 }, costs = 'x' })
 eq(junk.seals, 0, 'a negative count reads as 0') eq(A.cleanState({ seals = 'x' }).seals, 0, 'junk reads as 0') eq(junk.slots[1], 0, 'junk slot') eq(junk.slots[3], 5, 'a slot')
 eq(junk.held, 1, 'one held') eq(junk.costs[1], 0, 'junk costs read as 0')
 eq(A.isOn(nil), false, 'no state: off') eq(A.isOn(st), true, 'on')
@@ -41,6 +41,10 @@ code = A.whyCode({ ok = false, why = 'whatever' }) eq(code, 'other', 'unknown re
 eq((A.whyCode(nil)), 'other', 'no answer')
 
 -- slots
+local reserved = A.cleanState({ on = true, slots = { -1, 206, 218 } })
+eq(reserved.held, 3, 'reserved slot counts')
+eq(A.lowestFree(reserved), nil, 'reserved slot is unavailable')
+eq(A.slotOf(reserved, -1), nil, 'reservation has no spell')
 eq(A.slotOf(st, 206), 1, 'awakened in slot 1') eq(A.slotOf(st, 218), nil, 'not awakened') eq(A.slotOf(nil, 206), nil, 'no state')
 eq(A.lowestFree(st), 2, 'the lowest free slot')
 eq(A.lowestFree(A.cleanState({ on = true, slots = { 1, 2, 3 } })), nil, 'all taken')

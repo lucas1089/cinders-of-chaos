@@ -102,6 +102,8 @@ A instalação substitui os scripts do lote por arquivos inativos, retira as 27 
 `spells.xml` e filtra formas e despertares. A montagem filtra os catálogos e rotações do cliente.
 Reinicie o servidor e use o cliente atualizado. Um pacote antigo ainda pode mostrar nomes locais.
 Confira o livro, os atalhos e a rotação das três classes do lote.
+Um despertar pago continua ocupando o mesmo espaço e conta para o limite de três.
+O cliente mostra o espaço indisponível, sem identificar a magia.
 Para religar, remova a linha e repita os dois processos. Os dados dos personagens ficam preservados.
 
 ### 3.3 Temporada 1: Altar das Brasas (O874)
