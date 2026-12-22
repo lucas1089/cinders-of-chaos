@@ -68,7 +68,24 @@ local function keepClear()
   scheduleEvent(keepClear, 2000)
 end
 
+-- A cast log is only an attempt. The server sends a cooldown after onCastSpell succeeds.
+local pendingWolf, wolfSeen = nil, {}
+local function wolfCooldown(id, delay)
+  if id == pendingWolf and delay > 0 then
+    wolfSeen[id], pendingWolf = true, nil
+    log(('confirmed %d cooldown %d'):format(id, delay))
+  end
+end
+
 function T.finish(state, ok)
+  if ok and cfg.mode == 'new' and cfg.class == 'beastmaster' then
+    for _, id in ipairs({248, 301, 303}) do
+      if pendingWolf == id or not wolfSeen[id] then
+        ok, state = false, 'unconfirmed wolf spell ' .. id
+        break
+      end
+    end
+  end
   if finished then return end
   finished = true
   log('done ' .. (ok and 'ok ' or 'fail ') .. tostring(state))
@@ -219,6 +236,10 @@ local function act(a)
     if not s then return log('fail no spell ' .. tostring(a.spell)) end
     if s.needTarget and not targetNearest() then log('no monster to target for ' .. s.name) end
     log(('cast %d %s%s'):format(a.spell, s.name, a.combo and (' (combo ' .. a.combo .. ' part ' .. a.part .. ')') or ''))
+    if a.spell == 248 or a.spell == 301 or a.spell == 303 then
+      if pendingWolf then return T.finish('no cooldown for ' .. pendingWolf, false) end
+      pendingWolf = a.spell
+    end
     g_game.talk(s.words)
   elseif what == 'phase' then
     log('phase ' .. a.name)
@@ -287,6 +308,7 @@ function T.init()
     if err ~= 'off' then log('not armed: ' .. tostring(err)) end
     return
   end
+  connect(g_game, {onSpellCooldown = wolfCooldown})
   log(('armed: account %s, class %s, at most %d s of film'):format(cfg.account, cfg.class, cfg.seconds))
   -- game_chaosspells and game_spellranks are sandboxed: their data tables live in modules.<name>, not in _G, where the logic reads them
   local mods = rawget(_G, 'modules') or {}
@@ -302,6 +324,7 @@ function T.init()
 end
 
 function T.terminate()
+  if cfg then disconnect(g_game, {onSpellCooldown = wolfCooldown}) end
   for _, e in ipairs(events) do removeEvent(e) end
   events = {}
   if caption then pcall(function() caption:destroy() end) caption = nil end

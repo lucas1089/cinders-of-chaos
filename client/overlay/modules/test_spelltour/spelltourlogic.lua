@@ -300,6 +300,12 @@ function L.newTimeline(class)
     t = at + L.AFTER_MS
   end
   add({at = t, ['do'] = 'phase', name = 'new spells'})
+  if class == 'beastmaster' then
+    if not L.spell(248) then return nil, 'Wild Bond missing' end
+    add({at = t, ['do'] = 'cast', spell = 248})
+    cast(S, 248, t)
+    t = t + 2700
+  end
   for _, id in ipairs(ids) do
     castOne(id, {kind = 'form', spell = id, tier = 0, pick = 0})
     for pick = 1, 2 do

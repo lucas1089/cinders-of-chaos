@@ -150,20 +150,31 @@ for ENVF in "$@"; do
   # the login, the entry and the staff commands that set the ranks: the ready line (a client that leaves before it gets one more try)
   ready=0
   for attempt in 1 2; do
+    started=$SECONDS
     start_client "$ENVF" "$CLOG"
-    for i in $(seq 1 $((READY_WAIT / 2))); do
+    reason=timeout
+    while :; do
       if grep -q 'spelltour: ready' "$CLOG" 2>/dev/null; then ready=1; break; fi
-      if grep -q 'spelltour: done' "$CLOG" 2>/dev/null; then break; fi
-      kill -0 "$CLIENT" 2>/dev/null || break
-      if [ $((i % 60)) = 0 ]; then echo "   still waiting for the ready line: $((i * 2)) s"; fi
-      sleep 2
+      if grep -q 'spelltour: done' "$CLOG" 2>/dev/null; then reason='tour ended early'; break; fi
+      if ! kill -0 "$CLIENT" 2>/dev/null; then
+        rc=0
+        wait "$CLIENT" || rc=$?
+        reason="client exited early (status $rc)"
+        break
+      fi
+      [ $((SECONDS - started)) -lt "$READY_WAIT" ] || break
+      sleep 1
     done
     [ "$ready" = 1 ] && break
     cut_log "$CLOG" "$CLASS"
+    elapsed=$((SECONDS - started))
+    evidence=$(grep -Ei 'spelltour: (fail|done)|kick|disconnect|connection (lost|error)' "$OUT/client-log-$CLASS.txt" | tail -1 | cut -c1-200 || true)
+    diagnostic="no ready line after $elapsed s on attempt $attempt: $reason${evidence:+, $evidence}"
+    echo "$CLASS: $diagnostic" >> "$REPORT"
     tail -n 25 "$OUT/client-log-$CLASS.txt" >&2 || true
     kill "$CLIENT" 2>/dev/null || true
     wait "$CLIENT" 2>/dev/null || true
-    if [ "$attempt" = 1 ] && ! kill -0 "$CLIENT" 2>/dev/null && ! grep -q 'spelltour: ready' "$CLOG" 2>/dev/null && [ "$i" -lt $((READY_WAIT / 2)) ]; then
+    if [ "$attempt" = 1 ] && [ "$reason" != timeout ]; then
       echo "   the client left before the ready line: one more try in 15 s"
       mv "$CLOG" "$CLOG.try1"
       cut_log "$CLOG.try1" "$CLASS-try1"
@@ -173,7 +184,7 @@ for ENVF in "$@"; do
     break
   done
   if [ "$ready" != 1 ]; then
-    class_fail "$CLASS: no ready line in $READY_WAIT s"
+    class_fail "$CLASS: $diagnostic"
     continue
   fi
   echo "   ready: recording at most $SECS s at ${W}x${H}"

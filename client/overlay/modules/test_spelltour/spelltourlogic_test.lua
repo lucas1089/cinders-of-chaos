@@ -241,6 +241,17 @@ for name, c in pairs(ChaosNewSpells.classes) do
 end
 -- a class with no new spell in spelldata.lua (no lot merged): the film is refused
 local realData, realForms = ChaosSpellData, ChaosFormsData
+local bondAt, wolves = nil, {}
+for _, a in ipairs(assert(L.newTimeline('beastmaster'))) do
+  if a['do'] == 'cast' then
+    if a.spell == 248 then bondAt = a.at end
+    if a.spell == 301 or a.spell == 303 then
+      check(bondAt and a.at >= bondAt + 2000, 'Wild Bond before the pack')
+      wolves[a.spell] = true
+    end
+  end
+end
+check(wolves[301] and wolves[303], 'both pack attacks')
 local none, why = L.newTimeline('warrior')
 if #L.newSpells('warrior') == 0 then check(none == nil and why:find('no new spell', 1, true), 'no new spell: refused') end
 -- a synthetic block: two spells, one with Forms
