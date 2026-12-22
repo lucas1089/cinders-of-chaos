@@ -127,8 +127,11 @@ try:
           'the real run moves both: %s' % after)
     check(after['data/world/w.otbm'] == 'new map', 'the real run writes the map')
     check(summary(text) == planned > 0, 'the dry run counted what the real run changed: %d, %d' % (planned, summary(text)))
-    rc, text = run('--dry-run', '--no-sql', *only)
-    check(rc == 0 and files() == after, 'a second dry run passes and writes nothing')
+    # a second run: baselooks puts the committed looks back and the donor step moves them on again, so nothing changed
+    for args in (('--dry-run',), ()):
+        rc, text = run('--no-sql', *args, *only)
+        check(rc == 0 and files() == after, 'a second run %s passes and changes nothing' % (args or 'for real',))
+        check(summary(text) == 0 and '2 file(s) rewritten by one step and put back by a later one' in text, 'its summary says 0: %s' % text)
 
     # the restore marker: a dry run restores the map on its copy only
     mp = os.path.join(server, 'data', 'world', 'w.otbm')

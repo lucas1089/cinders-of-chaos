@@ -766,7 +766,8 @@ The password comes from the environment variable CHAOS_DB_PASS, else MYSQL_PWD, 
 the mysql client through a temporary option file (mode 0600), never on the command line.
 
 The report lists, per step, the files that changed (compared by content; the map .otbm by size and modification time,
-so the towns, worldtexts and contentareas steps count it) and the tool's own output. Exit status 0 when
+so the towns, worldtexts and contentareas steps count it) and the tool's own output. The summary counts the files that
+differ between the start and the end of the run: a file one step rewrites and a later one puts back is no change. Exit status 0 when
 every step succeeded, 1 otherwise (the run stops at the first failed step: later steps build on earlier ones).
 """
 import hashlib
@@ -2932,12 +2933,12 @@ def main(argv):
         hooks = class_hooks()
         say('  class hook installers: %s' % (', '.join(os.path.basename(h) for h in hooks) or 'none yet'))
         say()
-        total_changed, warnings, failed = 0, [], None
+        total_changed, touched, warnings, failed = 0, set(), [], None
         quiet = bool(args.get('--quiet'))
         sql_only = steps == ['sql']
         t_start = time.monotonic()
         marker = None if sql_only else restore_map(data, say)
-        snap = None if sql_only else snapshot(target)
+        first = snap = None if sql_only else snapshot(target)
         t_snap = time.monotonic() - t_start
         times = []  # (step, seconds of the step, seconds of the change report after it)
         gen_skipped = []
@@ -2961,7 +2962,7 @@ def main(argv):
                 added, changed, removed = diff(snap, after)
                 snap = after
                 n = len(added) + len(changed) + len(removed)
-                total_changed += n
+                touched.update(added, changed, removed)
             t2 = time.monotonic()
             times.append((name, t1 - t0, t2 - t1))
             say('[%s] %s%s (%s)' % ('ok' if ok else 'FAILED', name,
@@ -2984,9 +2985,15 @@ def main(argv):
             if not ok:
                 failed = name
                 break
-        if quiet and not sql_only and snap is not None:
-            added, changed, removed = diff(snap, snapshot(target))
-            total_changed = len(added) + len(changed) + len(removed)
+        # the files that differ between the first look and the last, in every mode. A sum over the steps counted a file one step
+        # rewrites and a later one puts back (files and baselooks, then the look steps): 351 on a second install that changed none
+        if first is not None:
+            added, changed, removed = diff(first, snapshot(target) if quiet else snap)
+            net = set(added) | set(changed) | set(removed)
+            total_changed = len(net)
+            if touched - net:
+                say()
+                say('%d file(s) rewritten by one step and put back by a later one: not counted as changed' % len(touched - net))
         say()
         say(time_report(times, t_snap, time.monotonic() - t_start))
         say('Summary: %d file(s) %s%s; %s.' % (total_changed, 'would change' if dry else 'changed',

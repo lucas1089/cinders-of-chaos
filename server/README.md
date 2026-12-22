@@ -38844,7 +38844,8 @@ there. The real folder and the database are not touched; the SQL step lists its 
 - **Why.** A step that only reported left the next one to read files of before it. The dry run of an installed server stopped at
   `monsterdonorlooks` (O1055). The dry run of a clean server stopped at `fusionlist` or `apexhunts`, and at `world` with `--world`,
   while the real run passed (B6).
-- **The report.** It counts the files the real run changes. A file two steps write counts twice, as in a real run.
+- **The report.** The summary counts the files that differ between the start and the end of the run, in a real run too. A file
+  that one step rewrites and a later one puts back is named by its steps and counted on a line of its own, not as a change.
 - **Links.** A symbolic link of the server folder is copied as the file or folder it names, so no write goes through it.
 - **Cost.** About the time of a real run, and room for the map twice in the temporary folder (`TMPDIR` moves it).
   `chaos_update.sh` runs it on the server before every update, while the game is up.
