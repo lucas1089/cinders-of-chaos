@@ -33625,7 +33625,7 @@ Owner decision 2026-10-29: accounts that played the beta get a cosmetic thank-yo
 else (no coins, no items).
 
 - **Recording.** `beta_tester.lua` logs every login. When the time is inside one of `tester.windows` (31 Oct 15:00 to
-  1 Nov 23:00 and 7 Nov 15:00 to 8 Nov 23:00, server time) it writes the account into `chaos_beta_testers` with
+  1 Nov 23:00, 7 Nov 15:00 to 8 Nov 23:00 and the open beta, 29 Jan 2027 15:00 to 21 Feb 2027 23:00, Brasilia time, both ends included) it writes the account into `chaos_beta_testers` with
   `INSERT IGNORE`. The Friday staff smoke test (30 Oct) and the days between the weekends are outside the windows.
 - **Surviving the wipe.** `server/deploy/launch_wipe.py` (docs/BETA.md section 9, "Launch wipe (O438)") keeps the tables its
   policy marks `keep`; `chaos_beta_testers` is one of them (and so are `chaos_admin_log`, `chaos_patchnotes`,
@@ -33636,7 +33636,35 @@ else (no coins, no items).
   switch is off (`Chaos.beta.enabled = false`, the launch config), so testers do not see it in the beta. It has the lowest
   priority (`at = 0`), so any earned title wins the default plate. A manual row (`INSERT IGNORE INTO chaos_beta_testers
   (account_id, first_at) VALUES (<account>, 0)`) grants it to one account after a restart (the answer is cached per account).
-- **Tests:** `tests/beta_tester_test.lua` (windows, SQL, the title only with the beta off, the engine on an in-memory table).
+- **Tests:** `tests/beta_tester_test.lua` (windows, SQL, the title only with the beta off, the engine on an in-memory table). On a real server: below.
+
+### Beta tester window in CI
+
+Manual workflow `.github/workflows/beta-window-live.yml` (Actions > Beta window live > Run workflow, about 35 minutes): B11 of
+docs/BETA_READINESS.md on a real server. Input: `release_tag` (`winpkg-N`; empty: the newest).
+
+- **Server.** `tools/ci/unity_live_check.sh --serve-only`, as the live login queue run. Then `tools/ci/beta_window_live.py run` stops that
+  `tfs` and starts its own three times on the same database.
+- **Clock.** libfaketime, as in "Launch rehearsal (O441)": `LD_PRELOAD`, zone America/Sao_Paulo, rate 1. The dates are read from the last
+  window of `beta_config.lua` and are not changed; each boundary is crossed by waiting. Every time that counts is of the `tfs` process: Lua's
+  `os.time` (the window, `first_at`) and the engine's `time()` (`players.lastlogin`). MariaDB stays on the real clock: no query of this path
+  asks it for the time.
+- **What the server saw.** The TEST ONLY script `tools/ci/beta_window_probe.lua` is copied into the server of the run only. It writes the
+  server's clock, the windows as `beta_core.lua` parsed them and each login with its time. The checks judge by those times.
+- **Starts.** `abertura`: one account a minute before the window (no row) and again after it opens (a row); a new account, its second
+  character and its first one again (one row, unchanged; the starter coins once). `fechamento`: one account a minute before the end (a row),
+  another 5 s after it (no row). `lancamento`: a day later, with `enabled = false` in the run's copy of `beta_config.lua`, as docs/LAUNCH.md
+  orders. The title is held back while that switch is on, so only here it can be listed, hidden, worn, seen by another player and kept at a
+  relog. The account without a row does not have it.
+- **A login counts** when the server's login event wrote it, the client got its login packet and stayed 6 s, and `players.lastlogin` has that
+  time. Without that, "no row" is a failure.
+- **Red** when the server does not start, a check fails or a check never ran. The job summary and the artifact `beta-window-live` start with
+  the cause (pt-BR), then the time the server saw at every login and a table per case; `server-console-tail.txt` has the secrets cut.
+- Tests: `tools/ci/beta_window_live_test.py`: a model of the server with one defect at a time, each red at its own check; the client on a
+  fake server; the probe on the game's own core (Lua in CI only).
+- **Not covered:** the campaign map, the wipe (`launch_wipe.py` has its own test) and the picture of the plate on the screen.
+
+**Still open:** the first run of this workflow.
 
 ## Ascended Omens and the Cinderheart (`uber.lua`, `uber_core.lua`, `uber_config.lua`, `tools/install_ascended.py`)
 
