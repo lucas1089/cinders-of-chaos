@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- Beastmaster, vídeo de magias novas após #834. O roteiro confere os 30 usos de 301 a 309 e cada 248 com a recarga e o registro do servidor. Os três espaços de despertar ficam com 301, 303 e 309. Falta confirmar em gravação real.
+
 Priority order agreed with the project owner. Update the status here when something is started or done.
 Status: `todo`, `in progress`, `done`.
 

@@ -279,10 +279,12 @@ function L.newTimeline(class)
   local out = {}
   local function add(a) out[#out + 1] = a; return a end
   local t = -((#ids + 2) * L.RANK_GAP_MS)
-  add({at = t, ['do'] = 'seal', seals = L.SEALS})
+  add({at = t, ['do'] = 'seal', seals = class == 'beastmaster' and 477 or L.SEALS})
   t = t + L.RANK_GAP_MS
   for _, id in ipairs(ids) do
-    add({at = t, ['do'] = 'rank', spell = id})
+    if id < 306 or id > 308 then
+      add({at = t, ['do'] = 'rank', spell = id})
+    end
     t = t + L.RANK_GAP_MS
   end
   t = L.GRACE_MS
@@ -313,7 +315,17 @@ function L.newTimeline(class)
         castOne(id, {kind = 'form', spell = id, tier = 1, pick = pick}, {['do'] = 'pick', spell = id, tier = 1, pick = pick})
       end
     end
-    castOne(id, {kind = 'awaken', spell = id}, {['do'] = 'awaken', spell = id, slot = 1})
+    -- Three real slots. A repeat without a slot must not claim awakening.
+    local slot = ({[301]=1, [303]=2, [309]=3})[id]
+    if class == 'beastmaster' and not slot then
+      castOne(id, {kind = 'form', spell = id, tier = L.form(id, 1, 2) and 1 or 0, pick = 2})
+    else
+      if slot then
+        add({at = t, ['do'] = 'pick', spell = id, tier = 2, pick = 1})
+        t = t + L.PICK_SETTLE_MS
+      end
+      castOne(id, {kind = 'awaken', spell = id}, {['do'] = 'awaken', spell = id, slot = slot or 1})
+    end
   end
   t = t + L.END_MS
   add({at = t, ['do'] = 'finish'})

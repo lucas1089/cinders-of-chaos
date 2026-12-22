@@ -162,10 +162,31 @@ class Static(unittest.TestCase):
         xml = ET.fromstring("<spells>" + read('server', 'data', 'spells', 'chaos', 'spells_chaos.xml') + "</spells>")
         lua = read('client', 'overlay', 'modules', 'test_spelltour', 'spelltour_test.lua')
         packets = dict(re.findall(r"\['([^']+)'\] = \{(164,[\d,]+)\}", lua))
-        for sid in (248, 301, 303):
+        for sid in (248, *range(301, 310)):
             spell = xml.find(".//instant[@spellid='%d']" % sid)
             packet = bytes(map(int, packets[spell.get('words')].split(',')))
             self.assertEqual(scan(packet, first=248), [(sid, int(spell.get('cooldown')))])
+
+    def test_beastmaster_finished_casts(self):
+        verify = runpy.run_path(os.path.join(ROOT, 'tools', 'ci', 'check_beast_film.py'))['verify']
+        rows = [(248, 2, 0, 0, 0, 0)]
+        for sid in range(301, 310):
+            if sid in (306, 307, 308):
+                rows += [(sid, 2, 0, 0, 0, 0)] * 2
+            else:
+                for pick in (0, 1, 2, 2):
+                    rows.append((sid, 2, 20, pick, 0, 0))
+                if sid in (301, 303, 309):
+                    rows[-1] = (sid, 2, 20, 2, 1, 1)
+        client = ''.join(f'spelltour: cast {r[0]} test\nspelltour: confirmed {r[0]} cooldown 9000\n' for r in rows)
+        server = ''.join('[showcase cast] %d %d %d %d %d %d\n' % r for r in rows)
+        self.assertEqual(verify(client, server), rows)
+        for bad in (server.replace('301 2 20', '301 0 20'), server.replace('2 1 1', '2 1 0'),
+                    server.rsplit('[showcase cast]', 1)[0], server + server):
+            with self.assertRaises(ValueError):
+                verify(client, bad)
+        with self.assertRaises(ValueError):
+            verify(client.replace('confirmed 307', 'confirmed 306'), server)
 
     def test_new_spells_film(self):
         # O982: mode new films the new spells of each class; the vocation ids are the server's, the keys those of the client module

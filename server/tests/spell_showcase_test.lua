@@ -64,7 +64,22 @@ Game = {
 local function player(name, x, y)
 	return {getName = function() return name end, getPosition = function() return {x = x, y = y, z = 8} end}
 end
+local witness
+ChaosSpellEvents = {set = function(kind, key, fn) if kind == "cast" then witness = fn end end}
 dofile("tools/spell_showcase.lua")
+ChaosSpellRanksConfig = {storage = {rankBase = 10}}
+ChaosSpellRanksCore = dofile("data/scripts/chaos/spell_ranks_core.lua") or ChaosSpellRanksCore
+local hero = player("Showcase Beastmaster", 1, 2)
+hero.getStorageValue = function(_, key) assert(key == 311) return ChaosSpellRanksCore.pack(20, 2, 1, true) end
+local function pet(name, hp)
+	return {getName=function() return name end, getHealth=function() return hp end}
+end
+hero.getSummons = function() return {pet("Wolf",0), pet("War Wolf",1), pet("Rat",1)} end
+local oldPrint, evidence = print
+print = function(line) evidence = line end
+witness(hero, "Wolf Lunge", 301)
+print = oldPrint
+eq(evidence, "[showcase cast] 301 1 20 2 1 1", "live companion and actual packed state")
 eq(registered ~= nil and registered.ms, C.INTERVAL_MS, "the think event is registered at the interval")
 
 players = {player("Showcase Deadeye", 100, 200), player("Tester Aka", 500, 500)}
@@ -84,7 +99,7 @@ eq(tester, false, "no pack for a tester")
 created = {}
 spectators = {}
 for i = 1, C.WANT do
-	spectators[i] = {isMonster = function() return true end, getPosition = function() return {x = 100 + i, y = 200, z = 8} end}
+	spectators[i] = {isMonster = function() return true end, getMaster = function() end, getHealth = function() return 1 end, getPosition = function() return {x = 100 + i, y = 200, z = 8} end}
 end
 registered.onThink(1500)
 eq(#created, 0, "a full pack: nothing is made")

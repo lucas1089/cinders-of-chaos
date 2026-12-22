@@ -68,23 +68,26 @@ local function keepClear()
   scheduleEvent(keepClear, 2000)
 end
 
--- A cast log is only an attempt. The server sends a cooldown after onCastSpell succeeds.
-local pendingWolf, wolfSeen = nil, {}
-local function wolfCooldown(id, delay)
-  if id == pendingWolf and delay > 0 then
-    wolfSeen[id], pendingWolf = true, nil
+-- One in-flight cast. The film also checks the independent server post-cast trace.
+local pending, ready, groups, confirmed = nil, {}, {}, 0
+local function beastFilm()
+  return cfg.mode == 'new' and cfg.class == 'beastmaster'
+end
+
+local function castCooldown(id, delay)
+  if id == pending and delay > 0 then
+    local s, now = L.spell(id), g_clock.millis()
+    ready[id] = now + math.max(delay, s.cooldown) + L.SLACK_MS
+    groups[s.group] = now + s.groupCooldown + L.SLACK_MS
+    if id ~= 248 then confirmed = confirmed + 1 end
+    pending = nil
     log(('confirmed %d cooldown %d'):format(id, delay))
   end
 end
 
 function T.finish(state, ok)
-  if ok and cfg.mode == 'new' and cfg.class == 'beastmaster' then
-    for _, id in ipairs({248, 301, 303}) do
-      if pendingWolf == id or not wolfSeen[id] then
-        ok, state = false, 'unconfirmed wolf spell ' .. id
-        break
-      end
-    end
+  if ok and beastFilm() and (pending or confirmed ~= 30) then
+    ok, state = false, pending and ('no cooldown for ' .. pending) or 'incomplete Beastmaster film'
   end
   if finished then return end
   finished = true
@@ -182,7 +185,7 @@ local function distance(a, b)
 end
 
 -- the nearest monster in view becomes the target (a spell that needs one); false when there is none
-local function targetNearest()
+local function targetNearest(range)
   local player = me()
   if not player then return false end
   local pos = player:getPosition()
@@ -195,13 +198,16 @@ local function targetNearest()
       local okP, cp = pcall(function() return c:getPosition() end)
       if okP and cp and cp.z == pos.z then
         local d = distance(pos, cp)
-        if bestD == nil or d < bestD then best, bestD = c, d end
+        if (not range or (d <= range and c:getHealthPercent() > 0)) and (bestD == nil or d < bestD) then best, bestD = c, d end
       end
     end
   end
   if not best then return false end
-  pcall(function() g_game.attack(best) end)
-  return true
+  -- Game.attack toggles the current target off when sent twice.
+  local keep = g_game.getAttackingCreature() == best
+  if not keep then g_game.attack(best) end
+  if range then log(('target distance %d keep %s'):format(bestD, tostring(keep))) end
+  return g_game.getAttackingCreature() == best
 end
 
 local function sendPick(spell, tier, pick)
@@ -234,13 +240,12 @@ local function act(a)
   elseif what == 'cast' then
     local s = L.spell(a.spell)
     if not s then return log('fail no spell ' .. tostring(a.spell)) end
-    if pendingWolf then return T.finish('no cooldown for ' .. pendingWolf, false) end
-    if s.needTarget and not targetNearest() then
+    if s.needTarget and not beastFilm() and not targetNearest() then
       log('no monster to target for ' .. s.name)
-      if a.spell == 301 or a.spell == 303 then return T.finish('no target for ' .. a.spell, false) end
     end
-    if a.spell == 248 or a.spell == 301 or a.spell == 303 then
-      pendingWolf = a.spell
+    if beastFilm() then
+      pending = a.spell
+      log(('attempt %d at %d ms'):format(a.spell, g_clock.millis()))
     end
     log(('cast %d %s%s'):format(a.spell, s.name, a.combo and (' (combo ' .. a.combo .. ' part ' .. a.part .. ')') or ''))
     g_game.talk(s.words)
@@ -251,7 +256,52 @@ local function act(a)
   end
 end
 
+-- Advance serially so a slow frame or a late cooldown cannot compress the next gap.
+local function playBeast(list, startAt)
+  local index, shift, waiting = 1, 0, nil
+  local function step()
+    if finished then return end
+    if not me() then return T.finish('left the game', false) end
+    local now = g_clock.millis()
+    while list[index].at < 0 do index = index + 1 end
+    local a = list[index]
+    local due = startAt + shift + a.at
+    if now < due then return later(due - now, step) end
+    if pending then return T.finish('no cooldown for ' .. pending, false) end
+    if a['do'] == 'cast' then
+      local s = L.spell(a.spell)
+      local free = math.max(ready[s.id] or 0, groups[s.group] or 0)
+      if free > now then return later(free - now, step) end
+      if s.id == 301 or s.id == 303 then
+        local pos, alive = me():getPosition(), false
+        for _, c in ipairs(g_map.getSpectators(pos, false)) do
+          if ChaosTargetGuard.isOwnSummon(c) and c:getHealthPercent() > 0 then alive = true end
+        end
+        if not alive then
+          if waiting == 'bond' then return T.finish('no live companion after Wild Bond', false) end
+          local bond = L.spell(248)
+          free = math.max(ready[248] or 0, groups[bond.group] or 0)
+          if free > now then return later(free - now, step) end
+          waiting = 'bond'
+          act({['do']='cast', spell=248})
+          return later(2700, step)
+        end
+      end
+      if s.needTarget and not targetNearest(s.range) then
+        if now - due > 20000 then return T.finish('no target for ' .. s.id, false) end
+        return later(250, step)
+      end
+    end
+    shift, index, waiting = now - startAt - a.at, index + 1, nil
+    act(a)
+    if not finished then later(list[index].at - a.at, step) end
+  end
+  later(cfg.seconds * 1000, function() T.finish('time limit', false) end)
+  step()
+end
+
 local function play(list, startAt)
+  if beastFilm() then return playBeast(list, startAt) end
   local limit = cfg.seconds * 1000
   for _, a in ipairs(list) do
     if a.at >= 0 then
@@ -311,7 +361,7 @@ function T.init()
     if err ~= 'off' then log('not armed: ' .. tostring(err)) end
     return
   end
-  connect(g_game, {onSpellCooldown = wolfCooldown})
+  connect(g_game, {onSpellCooldown = castCooldown})
   log(('armed: account %s, class %s, at most %d s of film'):format(cfg.account, cfg.class, cfg.seconds))
   -- game_chaosspells and game_spellranks are sandboxed: their data tables live in modules.<name>, not in _G, where the logic reads them
   local mods = rawget(_G, 'modules') or {}
@@ -327,7 +377,7 @@ function T.init()
 end
 
 function T.terminate()
-  if cfg then disconnect(g_game, {onSpellCooldown = wolfCooldown}) end
+  if cfg then disconnect(g_game, {onSpellCooldown = castCooldown}) end
   for _, e in ipairs(events) do removeEvent(e) end
   events = {}
   if caption then pcall(function() caption:destroy() end) caption = nil end

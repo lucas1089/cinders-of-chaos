@@ -11,14 +11,23 @@ local packets = {
   ['vael ferh'] = {164,248,0,16,39,0,0},       -- 10000 ms
   ['kah luth skai'] = {164,45,1,160,15,0,0},   -- 4000 ms
   ['drai ferh rhov'] = {164,47,1,40,35,0,0},   -- 9000 ms
+  ['drai brin thral'] = {164,46,1,88,27,0,0},
+  ['kah ferh zarn'] = {164,48,1,248,42,0,0},
+  ['drai zar ferh luth'] = {164,49,1,200,175,0,0},
+  ['vyr kin ferh'] = {164,50,1,96,234,0,0},
+  ['vyr ferh khar'] = {164,51,1,200,175,0,0},
+  ['hesh sekh ferh'] = {164,52,1,32,78,0,0},
+  ['saen ferh reth'] = {164,53,1,152,58,0,0},
 }
-local function run(drop, replacement, onlyWolf)
+local function run(drop, replacement, onlyWolf, scenario)
   local now, queue, signal, result, attacked = 0, {}
+  local lost, bonds, counts, ready, groups = false, 0, {}, {}, {}
   local function creature(x, kind)
     return {getPosition=function() return {x=x,y=1,z=8} end, isMonster=function() return true end,
+      getHealthPercent=function() return (kind == 3 and lost) and 0 or 100 end,
       getType=function() return kind end}
   end
-  local player, wolf, rat = creature(0,0), creature(1,3), creature(2,1)
+  local player, wolf, rat = creature(0,0), creature(1,3), creature(scenario == 'far' and 8 or 2,1)
   modules = {}
   g_ui = {createWidget=function() return {} end}
   g_map = {getSpectators=function() return onlyWolf and {wolf} or {wolf,rat} end}
@@ -27,11 +36,27 @@ local function run(drop, replacement, onlyWolf)
   function scheduleEvent(fn, ms) queue[#queue+1]={at=now+ms,fn=fn} end
   function connect(_, hooks) signal=hooks.onSpellCooldown end
   g_game = {isOnline=function() return true end, getLocalPlayer=function() return player end,
-    getProtocolGame=function() end, attack=function(c) attacked=c end}
+    getProtocolGame=function() end, getAttackingCreature=function() return attacked end,
+    attack=function(c)
+      if attacked == c then attacked=nil else attacked=c end
+    end}
   function g_game.talk(words)
     local p = packets[words]
     if not p then return end
-    if words == drop then p = replacement end
+    local id = p[2]+256*p[3]
+    local s = ChaosSpellTourLogic.spell(id)
+    assert(now >= (ready[id] or 0) and now >= (groups[s.group] or 0))
+    ready[id], groups[s.group] = now+s.cooldown, now+s.groupCooldown
+    if s.needTarget then assert(attacked == rat, 'target toggled off') end
+    counts[id] = (counts[id] or 0)+1
+    if id == 248 then bonds=bonds+1; lost=scenario == 'dead' end
+    if id == 301 or id == 303 then assert(not lost) end
+    if id == 301 and counts[id] == 3 then
+      if scenario == 'lost' then lost=true end
+      if scenario == 'stall' then now=now+3000 end
+    end
+    if scenario == 'drop' and counts[id] == (id >= 306 and id <= 308 and 2 or 4) and words == drop then return end
+    if scenario ~= 'drop' and words == drop then p = replacement end
     if p and #p == 7 and p[1] == 164 then
       scheduleEvent(function()
         signal(p[2]+256*p[3], p[4]+256*p[5]+65536*p[6]+16777216*p[7])
@@ -46,19 +71,29 @@ local function run(drop, replacement, onlyWolf)
   while not result do
     table.sort(queue,function(a,b) return a.at>b.at end)
     local event = assert(table.remove(queue))
-    now = event.at
+    now = math.max(now,event.at)
     event.fn()
   end
   assert(not attacked or attacked == rat)
+  if result:find('done ok') then
+    for id=301,309 do assert(counts[id] == (id >= 306 and id <= 308 and 2 or 4)) end
+    assert(bonds == (scenario == 'lost' and 2 or 1))
+  end
   return result
 end
 assert(run() == 'spelltour: done ok script played')
 for words, p in pairs(packets) do
   local failure = 'spelltour: done fail no cooldown for ' .. (p[2]+256*p[3])
   assert(run(words) == failure)
+  if p[3] == 1 then assert(run(words,nil,false,'drop') == failure) end
   assert(run(words,{164,p[2],p[3],0,0,0,0}) == failure)
   assert(run(words,{164,p[2],p[4],p[5],0,0}) == failure)
   assert(run(words,{164,p[2],1-p[3],p[4],p[5],0,0}) == failure)
 end
 assert(run(nil,nil,true):find('no target for 301'))
+for _, mode in ipairs({'lost','stall'}) do assert(run(nil,nil,false,mode):find('done ok')) end
+assert(run(nil,nil,false,'dead'):find('no live companion'))
+assert(run(nil,nil,false,'far'):find('no target'))
+env.CHAOS_SPELLTOUR_SECONDS='120'
+assert(run():find('time limit'))
 print('spelltour cooldowns OK')

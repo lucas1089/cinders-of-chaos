@@ -583,7 +583,8 @@ SQL
 # needs the staff right. Sets PA PN PP like new_chars.
 SHOWCASE_AT="32369,32214,8"          # the rat cave under Cinderhold, the spot of the tester helper's hunt storage
 new_showcase() {
-  local class=$1 voc=$2 health=$3 title
+  local class=$1 voc=$2 health=$3 title film_level=1000
+  if [ "$class" = beastmaster ]; then film_level=2250; fi
   RUN_NO=$((RUN_NO + 1))
   PA="lcw$RUN_NO$(rand_hex 3)"
   title="$(printf '%s' "${class:0:1}" | tr '[:lower:]' '[:upper:]')${class:1}"
@@ -592,12 +593,12 @@ new_showcase() {
   ALL_SECRETS+=("$PP")
   local px py pz exp
   IFS=, read -r px py pz <<< "$SHOWCASE_AT"
-  exp=$(python3 -I -c 'L = 1000; print(50 * (L ** 3 - 6 * L ** 2 + 17 * L - 12) // 3)')
+  exp=$(python3 -I -c 'import sys; L = int(sys.argv[1]); print(50 * (L ** 3 - 6 * L ** 2 + 17 * L - 12) // 3)' "$film_level")
   dbq chaos <<SQL
 INSERT INTO accounts (name, password, type, creation) VALUES ('$PA', SHA1('$PP'), 6, UNIX_TIMESTAMP());
 INSERT INTO players (name, group_id, account_id, vocation, level, experience, health, healthmax, mana, manamax, maglevel, skill_fist, skill_club, skill_sword, skill_axe, skill_dist, skill_shielding,
                      cap, soul, sex, looktype, lookhead, lookbody, looklegs, lookfeet, lookaddons, town_id, posx, posy, posz, lastlogin)
-  SELECT '$PN', 6, id, $voc, 1000, $exp, $health, 2000000, 2000000, 2000000, 60, 130, 130, 130, 130, 130, 130, 400000, 100, 1, 128, 78, 68, 58, 76, 3, 2, $px, $py, $pz, 0 FROM accounts WHERE name = '$PA';
+  SELECT '$PN', 6, id, $voc, $film_level, $exp, $health, 2000000, 2000000, 2000000, 60, 130, 130, 130, 130, 130, 130, 400000, 100, 1, 128, 78, 68, 58, 76, 3, 2, $px, $py, $pz, 0 FROM accounts WHERE name = '$PA';
 INSERT INTO player_storage (player_id, \`key\`, value) SELECT id, 7100252, 101 FROM players WHERE name = '$PN';
 SQL
 }

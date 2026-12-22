@@ -35,7 +35,7 @@ local function keepPack(player)
 	local near = Game.getSpectators(pos, false, false, C.RADIUS, C.RADIUS, C.RADIUS, C.RADIUS)
 	local alive, occupied = 0, {}
 	for _, c in ipairs(near or {}) do
-		if c:isMonster() then
+		if c:isMonster() and not c:getMaster() and c:getHealth() > 0 then
 			alive = alive + 1
 			local cp = c:getPosition()
 			occupied[(cp.x - pos.x) .. "," .. (cp.y - pos.y)] = true
@@ -71,3 +71,20 @@ think:interval(C.INTERVAL_MS)
 think:register()
 
 print("[spell showcase] TEST ONLY: a pack of monsters is kept round the characters named \"" .. C.PREFIX .. "Xxx\"")
+
+-- The engine can impose a cooldown on a failed target lookup. Only the
+-- finishedCast branch in patch 0008 reaches this independent witness.
+ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
+	if player:getName() ~= "Showcase Beastmaster" then return end
+	local wolves = 0
+	for _, s in ipairs(player:getSummons()) do
+		local species = s:getName():lower()
+		if (species == "war wolf" or species == "wolf") and s:getHealth() > 0 then
+			wolves = wolves + 1
+		end
+	end
+	local rank, first, second, awake = ChaosSpellRanksCore.unpack(
+		player:getStorageValue(ChaosSpellRanksConfig.storage.rankBase + id))
+	print(string.format("[showcase cast] %d %d %d %d %d %d", id, wolves, rank, first, second, awake and 1 or 0))
+	io.flush()
+end)
