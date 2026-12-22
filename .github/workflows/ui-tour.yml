@@ -42,7 +42,7 @@ on:
         required: false
         default: "desktop,mobile"
       only:
-        description: "Only these windows, comma list of NAMEs (empty: every window, menu_audit: menus and ranking)"
+        description: "Window names, menu_audit, or login_bytes alone (login checks without artifacts, base world, no video)"
         required: false
         default: ""
       video:
@@ -108,6 +108,9 @@ jobs:
           if [[ ",$UT_ONLY," == *,menu_audit,* ]]; then
             [[ "$UT_VIEWS" =~ ^(desktop|mobile)(,(desktop|mobile))*$ ]] || exit 1
             [[ "$UT_ONLY" == menu_audit && "$UT_VIDEO_ON" == false ]] || exit 1
+          fi
+          if [[ ",$UT_ONLY," == *,login_bytes,* ]]; then
+            [[ "$UT_ONLY" == login_bytes && "$UT_VIDEO_ON" == false && "$UT_WORLD" == base ]] || exit 1
           fi
           # the artifact name: the ref with / as -
           echo "ARTIFACT_NAME=ui-tour-${TOUR_REF//\//-}" >> "$GITHUB_ENV"
@@ -223,7 +226,7 @@ jobs:
           UL_CLIENT_PAIR: assets
           UL_LOGIN_PORT: "7171"
           UL_GAME_PORT: "7172"
-          UL_LOOT_TESTER: ${{ inputs.profile == '1500' && '1' || '0' }}
+          UL_LOOT_TESTER: ${{ inputs.only != 'login_bytes' && inputs.profile == '1500' && '1' || '0' }}
         run: |
           mkdir -p "$UL_WORK"
           UL_WORLD="$UT_WORLD" bash chaos/tools/ci/unity_live_check.sh --serve-only
@@ -250,7 +253,16 @@ jobs:
             python3 -I chaos/client/tools/set_rsa_key.py game --clear
           fi
 
+      - name: Login byte boundaries (no recordings or client logs)
+        if: inputs.only == 'login_bytes'
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          ulimit -c 0
+          xvfb-run -a -s "-screen 0 1280x720x24" python3 -I chaos/tools/ci/login_bytes.py
+
       - name: Take the pictures
+        if: inputs.only != 'login_bytes'
         env:
           UL_WORK: ${{ runner.temp }}/ul
         run: |
@@ -271,7 +283,7 @@ jobs:
           fi
 
       - name: Tour summary
-        if: always()
+        if: always() && inputs.only != 'login_bytes'
         run: |
           echo "Language $UT_LANGUAGE · profile $UT_PROFILE · requested $UT_VIEWS (desktop 1280x720, mobile 960x540)" >> "$GITHUB_STEP_SUMMARY"
           grep -aoE 'uitour: actual (en|pt-BR) level [0-9]+ (desktop|mobile) [0-9]+x[0-9]+' "$RUNNER_TEMP/ui-tour/client-log.txt" >> "$GITHUB_STEP_SUMMARY" || true
@@ -283,7 +295,7 @@ jobs:
         run: bash chaos/tools/ci/unity_live_check.sh --stop
 
       - name: Upload the pictures
-        if: always()
+        if: always() && inputs.only != 'login_bytes'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}

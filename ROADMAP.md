@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- Login. O modo manual `login_bytes` do UI tour verifica o mapa com conta comum curta, os limites de 55 e 56 bytes e o retorno social simulado com nomes de 3 e 20 bytes. A entrada direta separa falhas anteriores à lista das recusas após a seleção. Falta executar no cliente da CI.
+
 - F5. A checagem `rift_combat` acompanha uma chave até a vitória ou a falha. Falta comprovar o ponto no servidor da campanha e verificar as duas entradas da janela.
 
 - B4. A instalação e o cliente usam a mesma seleção de lotes. Os sete seguem ligados. Falta conferir a seleção final e o servidor instalado com Conferir beta.
