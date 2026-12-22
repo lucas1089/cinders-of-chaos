@@ -332,6 +332,7 @@ local spectators = {ana, fake, marked, pet, wolf}
 local npcs = {["Keeper of Trials"] = {getName = function() return "Keeper of Trials" end, isNpc = function() return true end,
 	getPosition = function() return {x = 70, y = 70, z = 7} end}}
 function Creature(name)
+	if type(name) == "number" then return byId[name] end
 	if npcs[name] then return npcs[name] end
 	for _, c in pairs(byId) do
 		if c.name == name then return c end
@@ -5003,11 +5004,14 @@ do
 			if sid == 257 then hooks.cast(sup, "", sid) end
 			sup.pos.x = 100
 		end
+		mon.pos.x = 102
+		say2("spellup log #986")
+		mon.pos.x = 101
 		say2("spellup log #986")
 		local log = last(sup)
 		check(log:find('"318":{"accepted":true,"hp":200,"max":500,"restored":70}', 1, true), "only effective self heals: " .. log)
 		for _, sid in ipairs({257, 364}) do
-			check(log:find('"' .. sid .. '":{"accepted":true,"bot":[100,100,7],"damage":42,"dir":1,"pos":[101,100,7],"target":268436101}', 1, true),
+			check(log:find('"' .. sid .. '":{"accepted":true,"bot":[100,100,7],"damage":42,"dir":1,"pos":[101,100,7],"readBot":[100,100,7],"readPos":[102,100,7],"target":268436101}', 1, true),
 				"precast geometry and damage on the same target: " .. log)
 		end
 		say2("spellup log clear #987")
@@ -5021,6 +5025,15 @@ do
 	say2("spellup health #9851")
 	check(sup.health == 500 and last(sup):find('"gave":300', 1, true), "spellup health: the health back to the top (F2): " .. last(sup))
 	Chaos.heal = healBefore
+	do
+		local oldN, oldX, cond = ChaosNewSpells, ChaosClassAuras, sup.getCondition
+		ChaosNewSpells = {ofKind = function() return {{id = 342}, {id = 396}} end, subOf = function(id) return 1000 + id end}
+		ChaosClassAuras = {auraKey = function() return "dodge" end}
+		sup.getCondition = function(_, _, _, sub) if sub == 1342 then return {} end end
+		local timers = TesterHelper.spellup.auras(sup)
+		check(#timers.active == 1 and timers.active[1] == 342 and timers.kinds["396"] == "dodge", "F2: competing aura timer")
+		ChaosNewSpells, ChaosClassAuras, sup.getCondition = oldN, oldX, cond
+	end
 	local ally = creature(268436400, "Tester Aab1", {store = {[ST] = 1}, pos = {x = 120, y = 130, z = 7}})
 	local playerBefore = Player
 	Player = function(id) if id == "Tester Aab1" then return ally end return playerBefore(id) end
@@ -6169,6 +6182,8 @@ do
 	local made = {}
 	Game.createMonster = function(name, pos)
 		local m = {id = 9000 + #made, pos = pos, blocked = false}
+		function m:getPosition() return self.pos end
+		function m:remove() self.removed = true end
 		function m:getId() return self.id end
 		function m:setMaxHealth(v) self.max = v end
 		function m:setHealth(v) self.hp = v end
@@ -6182,7 +6197,8 @@ do
 	function bot:getPosition() return {x = self.pos.x, y = self.pos.y, z = self.pos.z} end
 	function bot:teleportTo(p) self.pos, self.tele = {x = p.x, y = p.y, z = p.z}, self.tele + 1 return true end
 	function bot:getId() return 77 end
-	function bot:setDirection() end
+	function bot:setDirection(d) self.dir = d end
+	function bot:getDirection() return self.dir end
 	function bot:setTarget(m) self.target = m end
 	function bot:getTarget() return self.target end
 	local SU = TesterHelper.spellup
@@ -6229,6 +6245,21 @@ do
 	made = {}
 	a = SU.lane(bot, true, 256)
 	check(a.moved == true and bot.tele == 1 and a.ready == true, "F2 lane: a protection zone tile: teleported, `moved` named for the stair-hop wait")
+	local spawn = Game.createMonster
+	Game.createMonster = function(name, pos)
+		local m = spawn(name, pos)
+		m.pos = {x = pos.x + 1, y = pos.y, z = pos.z}
+		return m
+	end
+	made = {}
+	a = SU.lane(bot, true, 257)
+	check(a.err and #made == 3 and made[1].removed and made[3].removed, "redirected Rats removed, limited attempts")
+	Game.createMonster = spawn
+	SU.mobs[77] = {}
+	a = SU.lane(bot, true, 257)
+	check(a.ready and SU.inFront(bot), "257 on axis")
+	bot.target.pos.x = bot.target.pos.x + 1
+	check(not SU.inFront(bot), "257 moved off axis")
 	Tile, Game.createMonster, ChaosNewSpells, TILESTATE_PROTECTIONZONE, TILESTATE_BLOCKSOLID = keep[1], keep[2], keep[3], keep[4], keep[5]
 end
 
