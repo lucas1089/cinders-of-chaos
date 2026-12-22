@@ -11,7 +11,8 @@ return {
 	payments = false,
 	-- Chaos Coins given once per ACCOUNT, at the first login of a new character of that account (not per character,
 	-- so alts cannot farm them). The grant is recorded in chaos_beta_grants, so a restart never gives them again.
-	starterCoins = 5000,
+	-- 500: owner decision 2026-12-22 for the January beta (it was 5000)
+	starterCoins = 500,
 	-- true: only a character's first login grants (a character made before this switch was on does not); the
 	-- account still gets the coins once, with its next new character
 	firstLoginOnly = true,

@@ -1,6 +1,6 @@
 -- The beta switch (Chaos.beta, beta_config.lua): beta starter coins. While the beta is on, an account gets
--- Chaos.beta.starterCoins Chaos Coins once, at the first login of a new character, so testers can try every store
--- feature. Pure logic: beta_core.lua (tests/beta_test.lua); overview: server/README.md "Beta starter coins".
+-- Chaos.beta.starterCoins Chaos Coins once, at the first login of a new character, so testers can try the store.
+-- Pure logic: beta_core.lua (tests/beta_test.lua); overview: server/README.md "Beta starter coins".
 -- Turn the switch off at launch (docs/LAUNCH.md); the wipe removes the coins (docs/BETA.md section 9).
 -- Assumed engine API (TFS 1.4): Player:getLastLoginSaved, getAccountId, getGuid, sendTextMessage; db.query.
 -- Lua 5.1 / LuaJIT compatible.

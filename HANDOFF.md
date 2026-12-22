@@ -77,7 +77,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **S4 (fila de espera visível)**: em código (src-patch 0105, módulo `client_chaos_loginqueue`). O #840 traz o ensaio com `loadtest.py` e está aberto. Falta conferir num servidor cheio.
 - **S6 (nota de patch do beta)**: rascunho bilíngue `_2027-01-29.md` e `_2027-01-29.pt-br.md` em `server/data/patchnotes/`, oculto por `_` (#803). O CI confere o glossário (#805). Falta revisar após 08/01, renomear e ver abrir na primeira entrada.
 - **B9 (pagamentos desligados)**: código pronto. `beta_config.lua` tem `payments = false` (#807) e o `pay-set` sincroniza o item Doar do site (#811). Falta a conferência no app e no site instalado.
-- **B3**: decisões do dono em docs/BETA.md, entre elas `beta_mode`.
+- **B3**: faltam os nomes da equipe (docs/BETA.md seção 10). Decidido em 22/12/2026: `beta_mode` desligado, 500 moedas de teste por conta, sem o cron das moedas.
 - **Bloqueios humanos/VPS**: `B1–B3, B5, B7–B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Próximos passos ao retomar
