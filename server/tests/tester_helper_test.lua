@@ -455,7 +455,7 @@ do
 	os.getenv = function(key) return env[key] end
 	local kits = {}
 	ChaosNewPlayer = {giveKit = function(p)
-		kits[#kits + 1] = {p.name, p.slots and p.slots[CONST_SLOT_BACKPACK] ~= nil}
+		kits[#kits + 1] = {p.name, (p.slots or {})[CONST_SLOT_BACKPACK] ~= nil}
 		p.cash = (p.cash or 0) + 500
 		return true, {}
 	end}
