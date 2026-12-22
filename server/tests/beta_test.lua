@@ -31,22 +31,22 @@ local cfg = dofile("data/scripts/chaos/beta_config.lua")
 
 -- ====================================================================== core and config
 eq(cfg.enabled, true, "the beta is on for now (off at launch)")
-eq(cfg.starterCoins, 5000, "5,000 starter coins")
+eq(cfg.starterCoins, 500, "500 starter coins")
 eq(B.TABLE, Chaos.tables.betaGrants, "table name in chaos_constants.lua")
-eq(B.starterCoins(cfg), 5000, "starter coins")
-eq(B.starterCoins({enabled = false, starterCoins = 5000}), 0, "beta off: none")
+eq(B.starterCoins(cfg), 500, "starter coins")
+eq(B.starterCoins({enabled = false, starterCoins = 500}), 0, "beta off: none")
 eq(B.starterCoins({enabled = true, starterCoins = 0}), 0, "zero: none")
 eq(B.starterCoins({enabled = true, starterCoins = -5}), 0, "negative: none")
 eq(B.starterCoins(nil), 0, "no config")
 ok(B.dueAtLogin(cfg, 0), "first login: due")
 ok(not B.dueAtLogin(cfg, 1700000000), "later login: not due")
 ok(B.dueAtLogin({enabled = true, starterCoins = 10, firstLoginOnly = false}, 1700000000), "any login when firstLoginOnly is off")
-ok(not B.dueAtLogin({enabled = false, starterCoins = 5000}, 0), "beta off: not due")
-eq(B.claimSql(7, 12, 5000, 99),
-	"INSERT IGNORE INTO `chaos_beta_grants` (`account_id`, `kind`, `coins`, `player_id`, `granted_at`) VALUES (7, 'starter', 5000, 12, 99)",
+ok(not B.dueAtLogin({enabled = false, starterCoins = 500}, 0), "beta off: not due")
+eq(B.claimSql(7, 12, 500, 99),
+	"INSERT IGNORE INTO `chaos_beta_grants` (`account_id`, `kind`, `coins`, `player_id`, `granted_at`) VALUES (7, 'starter', 500, 12, 99)",
 	"claim sql")
-eq(B.claimSql(0, 12, 5000, 99), nil, "no account")
-eq(B.claimSql("7 OR 1=1", 12, 5000, 99), nil, "not a number")
+eq(B.claimSql(0, 12, 500, 99), nil, "no account")
+eq(B.claimSql("7 OR 1=1", 12, 500, 99), nil, "not a number")
 eq(B.grantedSql(7), "SELECT `coins` FROM `chaos_beta_grants` WHERE `account_id` = 7 LIMIT 1", "granted sql")
 ok(B.claimed(1), "row made")
 ok(not B.claimed(0), "row there before")
@@ -151,13 +151,13 @@ print = function() end -- the engine's log lines
 dofile("data/scripts/chaos/beta.lua")
 ok(events.ChaosBetaLogin ~= nil and events.ChaosBetaLogin.t == "login", "login event")
 eq(Chaos.beta.enabled, true, "Chaos.beta is the switch")
-eq(Chaos.beta.starterCoins, 5000, "Chaos.beta.starterCoins")
+eq(Chaos.beta.starterCoins, 500, "Chaos.beta.starterCoins")
 
--- the first character of account 7: 5,000 coins and the message, later
+-- the first character of account 7: 500 coins and the message, later
 local first = newPlayer(1001, 7, 0)
 ok(login(first), "login allowed")
-eq(coins[7], 5000, "first character: 5,000 coins to the account")
-eq(grants[7] and grants[7].coins, 5000, "grant recorded")
+eq(coins[7], 500, "first character: 500 coins to the account")
+eq(grants[7] and grants[7].coins, 500, "grant recorded")
 eq(grants[7] and grants[7].player, 1, "with the character")
 eq(#first.msgs, 0, "message not yet")
 eq(#timers, 1, "message later")
@@ -165,20 +165,20 @@ eq(timers[1].ms, cfg.delayMs, "after the delay")
 runTimers()
 eq(#first.msgs, 1, "one message")
 eq(first.msgs[1][1], MESSAGE_EVENT_ADVANCE, "a visible message")
-ok(first.msgs[1][2]:find("5000 Chaos Coins", 1, true) and first.msgs[1][2]:find("wiped at launch", 1, true), "English text")
+ok(first.msgs[1][2]:find("500 Chaos Coins", 1, true) and first.msgs[1][2]:find("wiped at launch", 1, true), "English text")
 
 -- the same character again: no first login, nothing
 first.last = 1700000000
 login(first)
 runTimers()
-eq(coins[7], 5000, "relog: no more coins")
+eq(coins[7], 500, "relog: no more coins")
 eq(#first.msgs, 1, "relog: no message")
 
 -- a second (new) character of the same account: no grant (alts cannot farm)
 local alt = newPlayer(1002, 7, 0)
 login(alt)
 runTimers()
-eq(coins[7], 5000, "second character: no more coins")
+eq(coins[7], 500, "second character: no more coins")
 eq(#alt.msgs, 0, "second character: no message")
 
 -- a restart: the module loads again, the grants table stays
@@ -187,15 +187,15 @@ dofile("data/scripts/chaos/beta.lua")
 local alt2 = newPlayer(1003, 7, 0)
 login(alt2)
 runTimers()
-eq(coins[7], 5000, "after a restart: still once")
+eq(coins[7], 500, "after a restart: still once")
 ok(not ChaosBeta.grantStarter(alt2), "direct call: already granted")
-eq(coins[7], 5000, "direct call gave nothing")
+eq(coins[7], 500, "direct call gave nothing")
 
 -- another account, a pt-BR player
 local br = newPlayer(1004, 8, 0, "pt-BR")
 login(br)
 runTimers()
-eq(coins[8], 5000, "second account: its own grant")
+eq(coins[8], 500, "second account: its own grant")
 ok(br.msgs[1] and br.msgs[1][2]:find("moedas de teste do beta", 1, true), "pt-BR message")
 
 -- a character made before the beta switch: its login is not first, so nothing; the account gets it with a new one
@@ -204,7 +204,7 @@ login(old)
 eq(coins[9], nil, "old character: nothing")
 eq(grants[9], nil, "old character: no grant row")
 login(newPlayer(1006, 9, 0))
-eq(coins[9], 5000, "new character of that account: the grant")
+eq(coins[9], 500, "new character of that account: the grant")
 
 -- beta off: nothing at all
 Chaos.beta.enabled = false
@@ -223,7 +223,7 @@ login(newPlayer(1008, 11, 0))
 eq(grants[11], nil, "no store: no grant row")
 ChaosShop = saved
 login(newPlayer(1009, 11, 0))
-eq(coins[11], 5000, "store back: the grant")
+eq(coins[11], 500, "store back: the grant")
 
 print = realPrint
 print(string.format("beta_test: %d checks, %d failures", checks, fails))

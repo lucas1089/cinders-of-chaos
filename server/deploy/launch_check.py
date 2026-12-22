@@ -11,7 +11,7 @@ presence: it is never printed, logged or hashed.
 Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
   beta_config     beta_config.lua enabled: FAIL when true (unless --beta) or unreadable
   beta_mode       beta_mode_config.lua enabled (beta test mode, file only: it is read at the start): FAIL when true
-  beta_cron       /etc/cron.d/chaos-beta-coins (docs/BETA.md section 4): FAIL when the file exists
+  beta_cron       /etc/cron.d/chaos-beta-coins (docs/BETA.md section 4): FAIL when the file exists, also with --beta
   payments        payments env: FAIL on a mock provider; WARN with no live provider (Mercado Pago, PayPal) or a test token
   test_files      zz_* / ztest* under data/scripts, ztest* in the server folder: FAIL, at most 5 listed
   timezone        chaos_timezone.py: FAIL when the machine is not on America/Sao_Paulo (UTC-3), or CHAOS_TIMEZONE

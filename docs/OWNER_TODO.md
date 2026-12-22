@@ -86,7 +86,7 @@ each is under "Decided" with its reason. Left here: what needs the owner's own a
 
 ### Two beta switches (do not mix them up)
 
-- `server/data/scripts/chaos/beta_config.lua` `enabled`: the **beta starter coins** (5,000 free coins per account) and
+- `server/data/scripts/chaos/beta_config.lua` `enabled`: the **beta starter coins** (500 free coins per account) and
   the Beta Tester record. No admin app button. It is `true` today. **It must be `false` at launch**, before the first
   start. Check: `grep -n "enabled" data/scripts/chaos/beta_config.lua`. docs/LAUNCH.md section 11.
 - `server/data/scripts/chaos/beta_mode_config.lua` `enabled`: **beta test mode**, which lifts the weekly and daily

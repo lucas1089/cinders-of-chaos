@@ -380,7 +380,7 @@ Boss systems:
 - **Store pouches.** Loot Bag (255 slots, weightless), orb and key pouches (#41). Done.
 - **Everfull Ration.** Infinite food in the store (#136). Done.
 - **Donations** for Chaos Coins: Pix and PayPal (#47). Done, live accounts not connected.
-- **Beta starter coins.** 5,000 Chaos Coins once per account in the beta, wiped at launch (#177). Done; off at launch.
+- **Beta starter coins.** 500 Chaos Coins once per account in the beta, wiped at launch (#177). Done; off at launch.
 - **Creator codes** for streamers (#132). Done.
 - **Character Bazaar.** Character auctions for coins on the website (#134). Done.
 - **Transmog.** Account-wide wardrobe, 37 appearance sets (#48). Done.

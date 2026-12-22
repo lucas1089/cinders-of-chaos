@@ -71,7 +71,7 @@ ok(f['db'] == {'players': 12, 'accounts': 'ERR:no-table', 'x': 'ERR:database'} a
 ok(L.parse_facts('') == {'db': {}, 'pay': {}} and L.parse_facts(None) == {'db': {}, 'pay': {}}, 'no facts')
 
 # ------------------------------------------------------------------ beta switches
-ok(status(L.check_beta_config('return {\n\tenabled = false, -- the open beta is on; false at launch\n\tstarterCoins = 5000\n}')) == 'OK',
+ok(status(L.check_beta_config('return {\n\tenabled = false, -- the open beta is on; false at launch\n\tstarterCoins = 500\n}')) == 'OK',
    'beta_config false is OK')
 r = L.check_beta_config('return {\n\tenabled = true, -- beta\n}')
 ok(status(r) == 'FAIL' and 'free starter coins' in r[2], 'beta_config true is FAIL')
@@ -554,6 +554,11 @@ try:
     write(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = true}\n')
     rc, out = go(('--beta',))
     ok(rc == 0 and by_name(out)['beta_config'] == 'OK' and 'free starter coins' in out, 'beta: coins are informational')
+    # the coin top-up cron is not used in the beta (owner 2026-12-22): --beta does not excuse it
+    write(cron, '* * * * * root true\n')
+    rc, out = go(('--beta',))
+    ok(rc == 1 and by_name(out)['beta_cron'] == 'FAIL' and by_name(out)['beta_config'] == 'OK', 'beta: the cron file present: exit 1: ' + out)
+    os.remove(cron)
     rc, out = go()
     ok(rc == 1 and by_name(out)['beta_config'] == 'FAIL', 'beta_config true: exit 1')
     write(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = false}\n')
