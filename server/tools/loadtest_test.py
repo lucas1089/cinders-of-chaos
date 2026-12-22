@@ -788,6 +788,30 @@ with tempfile.TemporaryDirectory() as root:
         lt.sql = d.run
         eq([exits(lt.setup, a), exits(lt.setup, a)], [None, None], '%s: setup twice over its own bots' % mode)
         eq(d.rows('SELECT COUNT(*), COUNT(DISTINCT account_id) FROM players'), [(5, 5)], '%s: a character an account' % mode)
+        # a bot of an earlier setup with another level or vocation: refused as a whole, whatever the others are
+        d.db.execute('UPDATE players SET posx = 5')
+        for column, value in (('level', 101), ('level', 99), ('vocation', 3)):
+            old = d.rows("SELECT %s FROM players WHERE name = 'Loadbot Aac'" % column)[0][0]
+            d.db.execute("UPDATE players SET %s = %d WHERE name = 'Loadbot Aac'" % (column, value))
+            before = [d.rows('SELECT * FROM ' + t) for t in ('accounts', 'players', 'player_storage')]
+            text = exits(lt.setup, a) or ''
+            eq('1 bot(s) of an earlier setup do not fit this plan: Loadbot Aac (vocation ' in text
+               and text.endswith('python3 -I server/tools/loadtest.py cleanup'), True, '%s, %s %d: %r' % (mode, column, value, text))
+            eq([d.rows('SELECT * FROM ' + t) for t in ('accounts', 'players', 'player_storage')], before, '%s: nothing written' % mode)
+            d.db.execute("UPDATE players SET %s = %d WHERE name = 'Loadbot Aac'" % (column, old))
+        eq(exits(lt.setup, a), None, '%s: the same bots fit again' % mode)
+    # the review of #851: other options over old bots (level 100 on an Ogre 250, level 300 on a Wolf 90)
+    d = Database()
+    lt.sql = d.run
+    old, new = class_args(root, count=5, levels='100'), class_args(root, count=8, levels='100,300')
+    eq(exits(lt.setup, old), None, 'five bots of level 100')
+    new.db = 'chaos'
+    text = exits(lt.setup, new) or ''
+    eq('2 bot(s) of an earlier setup' in text and 'Loadbot Aab (vocation 4 level 100, the plan: vocation 4 level 300); Loadbot Aad' in text
+       and text.endswith('loadtest.py cleanup --db chaos'), True, 'the plan of today over old bots: %r' % text)
+    eq(d.rows('SELECT COUNT(*), MAX(level) FROM players'), [(5, 100)], 'no bot added or moved')
+    eq(exits(lt.setup, class_args(root, count=8, levels='100')), None, 'more bots of the same plan')
+    eq(d.rows('SELECT COUNT(*) FROM players'), [(8,)], 'three added to the five')
     # the statements alone, without the check before them (a name taken in between)
     d = Database()
     d.db.execute("INSERT INTO accounts (id, name) VALUES (77, 'someone')")

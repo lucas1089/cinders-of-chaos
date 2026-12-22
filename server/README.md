@@ -15034,9 +15034,11 @@ Manual workflow `.github/workflows/loadtest-live.yml` (Actions > Load rehearsal 
   The run starts right after a minute line of the hunt script, so every bot is in game at the next one.
 - **Levels.** The bots take the levels in turn, so the 30 hunt at 100, 300, 600 and 1000, at least six at each.
 - **Red** when the bots are not on the campaign map, one did not enter, a minute line with bots has `armed` other than `bots` or
-  `faced` or `mana_used` at 0, the casts per bot per minute are under 14.22 attack or 3.42 support (90% of 15.8 and 3.8), or a
+  `faced` or `mana_used` at 0, a level has no active bot (turned to a target and spent mana during the run; the report counts
+  them by level from the `[loadtest-hunt-bots]` lines), the casts per bot per minute are under 14.22 attack or 3.42 support (90% of 15.8 and 3.8), or a
   loadbot account is left.
-- **Names.** `setup` stops before it writes when a character of another account has a bot's name.
+- **Old bots.** `setup` stops before it writes when a character of another account has a bot's name, or a bot of an earlier
+  setup has another level or vocation than the plan (a hunt can level it up). Then run `loadtest.py cleanup` first.
 - **Ramp.** The casts are divided by `--duration`, but the bots also cast while the others log in. `--ramp 1.5` gives 30 bots
   the share of the reference run (12%). With 0.5 a healthy run would be about 1% over the limit (computed from the rotations).
 - **No delay limit.** The lag and the CPU are in the report and decide nothing: a CI runner does not measure the beta host.

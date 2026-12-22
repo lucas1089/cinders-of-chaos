@@ -79,7 +79,9 @@ Storms and spam (the stress test of server/README.md "Stress test"):
   --party S            every S s: invite another bot in game into a party (it joins), or leave the party
   The report counts the sessions, cut logins, the opcodes, messages and party actions sent, and every kick.
 Never run setup against a live database you cannot clean: cleanup removes exactly the loadbot accounts and their
-characters. setup stops before it writes anything when a character of another account has a bot's name.
+characters. setup stops before it writes anything when a character of another account has a bot's name,
+or when a bot of an earlier setup has another level or vocation than this plan gives it (other options, or it gained levels in a
+hunt): run cleanup first.
 
 Protocol (what the engine's protocollogin.cpp / protocolgame.cpp expect, the same as the client sends):
   every packet   u16 length, u32 adler32 of the rest, then the body; after the first packet the body is XTEA encrypted
@@ -1842,26 +1844,37 @@ def setup_classes(args, plan):
     return st
 
 
-def check_names(args):
-    """exits when a character of another account has the name of a bot: INSERT IGNORE would skip that bot without a word"""
-    own = {bot_name(i).lower(): '%s%04d' % (PREFIX, i) for i in range(args.count)}
-    rows = sql(args, ["SELECT p.`name`, COALESCE(a.`name`, '') FROM `players` p LEFT JOIN `accounts` a ON a.`id` = p.`account_id` "
+def check_existing(args, wanted):
+    """exits when a character that exists has a bot's name and is not the bot of this setup: INSERT IGNORE would keep it as it
+    is without a word. wanted: [(vocation id, level)] per bot"""
+    own = {bot_name(i).lower(): ('%s%04d' % (PREFIX, i),) + tuple(wanted[i]) for i in range(args.count)}
+    rows = sql(args, ["SELECT p.`name`, COALESCE(a.`name`, ''), p.`vocation`, p.`level` FROM `players` p LEFT JOIN `accounts` a ON a.`id` = p.`account_id` "
                       "WHERE p.`name` IN (%s);" % ', '.join("'%s'" % bot_name(i) for i in range(args.count))])
-    taken = []
+    taken, other = [], []
     for line in rows.splitlines():
-        name, tab, account = line.partition('\t')
-        if tab and name.lower() in own and account.lower() != own[name.lower()]:
-            taken.append(name)
+        cells = line.split('\t')
+        if len(cells) != 4 or cells[0].lower() not in own:
+            continue   # the header line
+        account, vocation, level = own[cells[0].lower()]
+        if cells[1].lower() != account:
+            taken.append(cells[0])
+        elif (int(cells[2]), int(cells[3])) != (vocation, level):
+            other.append('%s (vocation %s level %s, the plan: vocation %d level %d)' % (cells[0], cells[2], cells[3], vocation, level))
     if taken:
         sys.exit('setup: %d bot name(s) already belong to a character of another account: %s%s. Nothing was written; rename or '
                  'delete those characters first' % (len(taken), ', '.join(sorted(taken)[:5]), ', ...' if len(taken) > 5 else ''))
+    if other:
+        sys.exit('setup: %d bot(s) of an earlier setup do not fit this plan: %s%s. Nothing was written. Delete the old bots, then '
+                 'run setup again: python3 -I server/tools/loadtest.py cleanup%s'
+                 % (len(other), '; '.join(sorted(other)[:5]), '; ...' if len(other) > 5 else '', ' --db ' + args.db if args.db else ''))
 
 
 def setup(args):
     plan = class_plan(args)
     if plan:
         st = setup_classes(args, plan)
-        check_names(args)
+        vocs = parse_vocations(read_text(os.path.join(args.server_data, 'data', 'XML', 'vocations.xml')))
+        check_existing(args, [(vocs[cls]['id'], level) for cls, level in plan])
         sql(args, st)
         out = sql(args, ["SELECT p.`vocation`, p.`level`, COUNT(*) FROM `players` p JOIN `accounts` a ON a.`id` = "
                          "p.`account_id` WHERE a.`name` LIKE '%s%%' GROUP BY 1, 2;" % PREFIX])
@@ -1885,7 +1898,7 @@ def setup(args):
                   "`looktype`) SELECT '%s', `id`, 1, %d, 100, %d, %d, 15694800, 500, 500, 1500, %d, %d, %d, %d, "
                   "UNIX_TIMESTAMP() - 86400, 128 FROM `accounts` WHERE `name` = '%s';"
                   % (bot_name(i), args.vocation, args.health, args.health, args.town, px, py, z, acc))
-    check_names(args)
+    check_existing(args, [(args.vocation, 100)] * args.count)
     sql(args, st)
     out = sql(args, ["SELECT COUNT(*) FROM `players` p JOIN `accounts` a ON a.`id` = p.`account_id` "
                      "WHERE a.`name` LIKE '%s%%';" % PREFIX])

@@ -72,7 +72,7 @@ Esse comportamento está implementado em `guildwar_core.lua` e `guildwar.lua` (c
 
 Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acesso aos jogadores.
 
-1. Confira que não há contas `loadbot` e instale a sonda e o script de caça apenas para o ensaio.
+1. Confira que não há contas `loadbot` (sobras: `python3 -I server/tools/loadtest.py cleanup`) e instale a sonda e o script de caça apenas para o ensaio.
    Registre as versões de `loadtest_probe.lua` e `loadtest_hunt.lua` e mantenha `pace` ativo.
    Use `server/tools/loadtest_hunt.lua` do commit do beta, sem edição. Copie para `data/scripts/zz_loadtest_hunt.lua`.
    **Pré-requisito:** essa versão precisa ter três itens que o `loadtest.py` exige com `--classes`.
@@ -88,6 +88,7 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
    Ela prova os lugares, as armas e as magias. Não mede o host e não substitui o passo no beta.
    Comece o `run` logo depois de uma linha `[loadtest-hunt]` do log. Ela sai a cada minuto, e assim os 30 já entraram na próxima.
    Em cada linha com bots, `armed` deve ser igual a `bots`, e `faced` e `mana_used` devem passar de zero.
+   A linha `[loadtest-hunt-bots]` antes dela traz `faced/mana_used` de cada bot. Cada nível precisa de ao menos um bot ativo.
    Os 30 bots cobrem as 13 classes e os quatro níveis do passo 2, com pelo menos seis bots caçando em cada nível.
    No relatório, divida `casts` e `support_casts` pelo número de bots e pela duração do `run` em minutos.
    A referência dá 15,8 ataques e 3,8 suportes por bot por minuto, ou 79 e 19 por segundo com 300 bots.

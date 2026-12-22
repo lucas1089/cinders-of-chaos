@@ -48,6 +48,20 @@ def line(t=1100, bots=30, fighting=20, armed=30, faced=300, mana=9000):
 ROWS = L.hunt_lines(line(1020, bots=6, armed=6, faced=9, mana=400) + line(1080) + line(1140), 1000, 1240)
 
 
+def bots_line(t=1100, idle=(), faced=3, mana=500):
+    """the line of each bot; the bots of the levels `idle` do nothing"""
+    plan = [loadtest.assign(i, loadtest.parse_weights(L.CLASSES), [100, 300, 600, 1000])[1] for i in range(30)]
+    return '[loadtest-hunt-bots] t=%d %s\n' % (t, ' '.join(
+        '%s=%s' % (loadtest.bot_name(i)[8:], '0/0' if lv in idle else '%d/%d' % (faced, mana)) for i, lv in enumerate(plan)))
+
+
+ACTIVE = L.activity(bots_line(), 1000, 1240)
+
+
+def check(run, rows, active=ACTIVE):
+    return L.problems(run, rows, active)
+
+
 class Run(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -82,7 +96,7 @@ class Run(unittest.TestCase):
         self.assertLess(L.BOTS * L.RAMP, 60 - 10, 'every bot is in game before the first line of the run')
         res = self.go({'setup': 0, 'cleanup': 0}, line_comes=False)
         self.assertEqual(self.order, ['setup', 'wait', 'cleanup'])
-        self.assertTrue(any('não escreveu a linha do minuto' in p for p in L.problems(res, [])))
+        self.assertTrue(any('não escreveu a linha do minuto' in p for p in check(res, [])))
         log, naps = os.path.join(self.tmp, 'tfs.log'), []
 
         def nap(seconds):
@@ -169,9 +183,9 @@ class Run(unittest.TestCase):
         return code, md, text.getvalue()
 
     def test_report(self):
-        code, md, _ = self.report(good(), line(1080) + line(1140))
+        code, md, _ = self.report(good(), bots_line(1080) + line(1080) + bots_line(1140, idle=(600,)) + line(1140))
         self.assertEqual(code, 0)
-        for words in ('**PASSOU**', '- Mapa: campaign_world', '| 1080 | 30 | 20 | 30 | 300 | 9000 |', '| ataques | 15,60 | 15,80 | 14,22 |', 'loadbot accounts left: 0'):
+        for words in ('**PASSOU**', '- Mapa: campaign_world', '| 1080 | 30 | 20 | 30 | 300 | 9000 |', '| ataques | 15,60 | 15,80 | 14,22 |', '| 100 | 8 | 8 |\n| 300 | 8 | 8 |\n| 600 | 7 | 7 |\n| 1000 | 7 | 7 |', 'loadbot accounts left: 0'):
             self.assertIn(words, md)
 
     def test_report_of_no_run(self):
@@ -183,31 +197,46 @@ class Run(unittest.TestCase):
 
 class Verdict(unittest.TestCase):
     def test_pass_whatever_the_delay(self):
-        self.assertEqual(L.problems(good(), ROWS), [], 'the 9 s of lag in the report decide nothing')
+        self.assertEqual(check(good(), ROWS), [], 'the 9 s of lag in the report decide nothing')
 
     def test_the_casts_as_the_script_counts_them(self):
         self.assertEqual({k: round(v, 2) for k, v in L.cast_rates(load_text(1404, 342)).items()}, {'casts': 15.6, 'support_casts': 3.8})
-        self.assertEqual(L.problems(good(run={'exit': 0, 'output': load_text(1280, 308)}), ROWS), [], 'just over 90%')
+        self.assertEqual(check(good(run={'exit': 0, 'output': load_text(1280, 308)}), ROWS), [], 'just over 90%')
 
     def test_each_red_condition_alone(self):
         """one thing wrong in a good run: exactly that cause"""
         early = {'bots': 6, 'armed': 6, 'faced': 9, 'mana': 400}
         ok = line(1020, **early) + line(1080) + line(1140)
-        self.assertEqual(L.problems(good(), L.hunt_lines(ok, 1000, 1240)), [])
+        self.assertEqual(check(good(), L.hunt_lines(ok, 1000, 1240)), [])
         for bad, words in (({'armed': 5}, 'armed=5 com bots=6'), ({'faced': 0}, 'faced=0 com bots=6'), ({'mana': 0}, 'mana_used=0 com bots=6')):
-            got = L.problems(good(), L.hunt_lines(line(1020, **dict(early, **bad)) + line(1080) + line(1140), 1000, 1240))
+            got = check(good(), L.hunt_lines(line(1020, **dict(early, **bad)) + line(1080) + line(1140), 1000, 1240))
             self.assertEqual((len(got), words in got[0]), (1, True), got)
         for bad, words in (({'armed': 29}, 'armed=29 com bots=30'), ({'faced': 0}, 'faced=0 com bots=30'), ({'mana': 0}, 'mana_used=0 com bots=30')):
-            got = L.problems(good(), L.hunt_lines(line(1020, **early) + line(1080) + line(1140, **bad), 1000, 1240))
+            got = check(good(), L.hunt_lines(line(1020, **early) + line(1080) + line(1140, **bad), 1000, 1240))
             self.assertEqual((len(got), words in got[0]), (1, True), got)
-        got = L.problems(good(), L.hunt_lines(line(1020, bots=6, armed=6, faced=0, mana=0) + line(1080) + line(1140), 1000, 1240))
+        got = check(good(), L.hunt_lines(line(1020, bots=6, armed=6, faced=0, mana=0) + line(1080) + line(1140), 1000, 1240))
         self.assertEqual([p.split('=0')[0] for p in got], ['faced', 'mana_used'], 'the six bots of the review')
         for kw, words in (({'casts': 1279}, 'ataques'), ({'support': 307}, 'suportes')):
-            got = L.problems(good(run={'exit': 0, 'output': load_text(**kw)}), ROWS)
+            got = check(good(run={'exit': 0, 'output': load_text(**kw)}), ROWS)
             self.assertEqual((len(got), words in got[0]), (1, True), got)
         for left in ('1', '30', 'unknown'):
-            got = L.problems(good(cleanup={'exit': 0, 'output': CLEAN.replace(': 0', ': ' + left)}), ROWS)
+            got = check(good(cleanup={'exit': 0, 'output': CLEAN.replace(': 0', ': ' + left)}), ROWS)
             self.assertEqual((len(got), 'sobraram contas loadbot' in got[0]), (1, True), got)
+
+    def test_a_level_without_an_active_bot(self):
+        def active(*lines):
+            return L.activity(''.join(lines), 1000, 1240)
+        self.assertEqual(ACTIVE, {100: (8, 8), 300: (8, 8), 600: (7, 7), 1000: (7, 7)})
+        got = check(good(), ROWS, active(bots_line(idle=(600, 1000))))
+        self.assertEqual((len(got), 'no nível 600, 1000' in got[0]), (1, True), got)
+        one = bots_line(idle=(1000,)).replace(' Aad=0/0', ' Aad=1/20')
+        self.assertEqual(active(one)[1000], (1, 7))
+        self.assertEqual(check(good(), ROWS, active(one)), [], 'one active bot of the level is enough')
+        self.assertEqual(active(bots_line(1080, faced=0), bots_line(1140, mana=0)), ACTIVE, 'turns in one minute, mana in another')
+        for lines in ((bots_line(mana=0),), (bots_line(faced=0),), (bots_line(999), bots_line(1241)), ()):
+            got = check(good(), ROWS, active(*lines))
+            self.assertEqual((len(got), 'no nível 100, 300, 600, 1000' in got[0]), (1, True), got)
+        self.assertEqual(L.hunt_lines(bots_line(), 1000, 1240), [], 'not taken for a minute line')
 
     def test_every_failure_names_its_cause(self):
         def load(**kw):
@@ -237,7 +266,7 @@ class Verdict(unittest.TestCase):
             (good(cleanup=None), ROWS, 'sobraram contas loadbot'),
         ]
         for run, lines, words in cases:
-            got = L.problems(run, lines)
+            got = check(run, lines)
             self.assertTrue(any(words in p for p in got), '%s: %s' % (words, got))
 
     def test_lines_outside_the_run(self):
@@ -247,6 +276,8 @@ class Verdict(unittest.TestCase):
     def test_the_line_is_the_one_of_the_hunt_script(self):
         lua = L.LQ.read(os.path.join(REPO, 'server', 'tools', 'loadtest_hunt.lua'))
         self.assertIn('"[loadtest-hunt] t=%d bots=%d fighting=%d armed=%d faced=%d mana_used=%d"', lua)
+        self.assertIn('"[loadtest-hunt-bots] t=%d %s"', lua)
+        self.assertIn('"%s=%d/%d"', lua)
 
     def test_inputs(self):
         for tag, code in (('', 0), ('winpkg-172', 0), ('172', 1), ('winpkg-1;x', 1), ('winpkg-1\n', 1)):

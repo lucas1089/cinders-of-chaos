@@ -12,7 +12,8 @@
              loadtest_live.py report --work UL_WORK --out DIR
 
 Red when the bots were not placed on the campaign map, a bot did not enter, a [loadtest-hunt] line with a bot has armed other than bots or faced or
-mana_used at 0, the attack or support casts per bot per minute are under 90% of the reference of the B5 script, or a loadbot account is left.
+mana_used at 0, a level has no active bot (one that turned to a target and spent mana during the run: the [loadtest-hunt-bots] lines), the attack or
+support casts per bot per minute are under 90% of the reference of the B5 script, or a loadbot account is left.
 The hunt script counts a minute at a time, so `run` starts right after one of its lines: the first line with bots then comes when all are in game, and no
 line judges a bot that logged in a second before it.
 The delay numbers of the probe are in the report as they are and decide nothing: a CI runner does not measure the beta host.
@@ -33,8 +34,10 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(REPO, 'server', 'tools'))
 
 import boss_video_report as BV  # noqa: E402
+import loadtest  # noqa: E402
 import login_queue_live as LQ  # noqa: E402
 
 # the check of docs/BETA_READINESS.md B5 (loadtest_live_test.py holds these to its text)
@@ -112,6 +115,23 @@ def hunt_lines(log, start, end):
     return out
 
 
+def activity(log, start, end):
+    """{level: (active bots, bots)} of the plan: active is a bot with turns to a target and mana spent in the [loadtest-hunt-bots] lines of the run"""
+    sums = {}
+    for m in re.finditer(r'\[loadtest-hunt-bots\] t=(\d+)((?: \w+=\d+/\d+)+)', log):
+        if start <= int(m.group(1)) <= end:
+            for name, faced, mana in re.findall(r' (\w+)=(\d+)/(\d+)', m.group(2)):
+                old = sums.get(name, (0, 0))
+                sums[name] = (old[0] + int(faced), old[1] + int(mana))
+    classes, levels = loadtest.parse_weights(CLASSES), [int(v) for v in LEVELS.split(',')]
+    out = {lv: (0, 0) for lv in levels}
+    for i in range(BOTS):
+        level = loadtest.assign(i, classes, levels)[1]
+        active, bots = out[level]
+        out[level] = (active + all(sums.get(loadtest.bot_name(i).split()[1], (0, 0))), bots + 1)
+    return out
+
+
 def cast_rates(text):
     """{'casts', 'support_casts'} per bot per minute of a loadtest.py run report (0.0 when the report does not name them)"""
     out = {}
@@ -125,8 +145,8 @@ def number(value):
     return ('%.2f' % value).replace('.', ',')
 
 
-def problems(run, rows):
-    """the causes of a red run, in the order of the steps; [] when the check passed"""
+def problems(run, rows, active):
+    """the causes of a red run, in the order of the steps; [] when the check passed. active: activity()"""
     if run is None:
         return ['o servidor não subiu: o ensaio não rodou (veja o log do passo "Start the server")']
     if run.get('error'):
@@ -143,13 +163,13 @@ def problems(run, rows):
         if load['exit']:
             out.append('loadtest.py run falhou (exit %s): %s' % (load['exit'], last_line(load)))
         else:
-            out += load_problems(load['output'], rows)
+            out += load_problems(load['output'], rows, active)
     if not clean or clean['exit'] or not re.search(r'loadbot accounts left: 0$', clean['output'], re.M):
         out.append('sobraram contas loadbot ou a limpeza falhou: %s' % last_line(clean))
     return out
 
 
-def load_problems(text, rows):
+def load_problems(text, rows, active):
     out = []
     entered = re.search(r'entered the game (\d+) / (\d+)', text)
     if not entered or entered.group(1) != str(BOTS) or entered.group(2) != str(BOTS):
@@ -166,6 +186,9 @@ def load_problems(text, rows):
         zero = [r for r in rows if not r[key]]
         if zero:
             out.append('%s=0 com bots=%d na linha t=%d (%s)' % (key, zero[0]['bots'], zero[0]['t'], why))
+    idle = [str(lv) for lv, (n, _) in active.items() if not n]
+    if idle:
+        out.append('nenhum bot ativo (virado para um alvo e gastando mana) no nível %s' % ', '.join(idle))
     rates = cast_rates(text)
     for key, want in REFERENCE.items():
         if rates[key] < SHARE * want:
@@ -178,8 +201,8 @@ def last_line(step):
     return lines[-1][:300] if lines else 'sem saída'
 
 
-def build_report(run, rows, engine, world, commit=''):
-    bad = problems(run, rows)
+def build_report(run, rows, active, engine, world, commit=''):
+    bad = problems(run, rows, active)
     md = ['# Ensaio de carga B5: conferência com %d bots no mapa da campanha' % BOTS, '',
           '**PASSOU**: os bots caçam, armados e virados para o alvo, e a conta de magias bate com a referência' if not bad
           else '**FALHOU**: ' + '; '.join(bad), '',
@@ -192,6 +215,8 @@ def build_report(run, rows, engine, world, commit=''):
         md += ['| ' + ' | '.join(str(r[k]) for k in keys) + ' |' for r in rows]
     else:
         md.append('Nenhuma linha durante o ensaio.')
+    md += ['', '## Bots ativos por nível', '', 'Ativo: virou para um alvo e gastou mana durante o ensaio. Um em cada dez bots fica na cidade e não caça.', '',
+           '| Nível | Ativos | Bots |', '|---|---|---|'] + ['| %d | %d | %d |' % (lv, n, bots) for lv, (n, bots) in active.items()]
     load = (run or {}).get('run')
     rates = cast_rates(load['output']) if load else None
     md += ['', '## Magias por bot por minuto', '']
@@ -207,7 +232,7 @@ def build_report(run, rows, engine, world, commit=''):
             md += ['Atraso, CPU e tempo de login são da máquina da CI. Não medem o host do beta e não entram no resultado.', '']
         md += (['Exit %d.' % step['exit'], ''] + LQ.fence(step['output'])) if step else ['Não rodou.']
     data = {'ok': not bad, 'problems': bad, 'engine': engine.strip(), 'world': world, 'commit': commit, 'bots': BOTS, 'duration': DURATION,
-            'ramp': RAMP, 'hunt': rows, 'rates': rates, 'reference': REFERENCE, 'run': run}
+            'ramp': RAMP, 'hunt': rows, 'active': active, 'rates': rates, 'reference': REFERENCE, 'run': run}
     return bad, '\n'.join(md) + '\n', data
 
 
@@ -251,8 +276,9 @@ def main(argv):
     run = LQ.load_json(run_path)
     log = LQ.read(os.path.join(a.work, 'tfs.log'), '')
     rows = hunt_lines(log, run['from'], run['to']) if run and 'to' in run else []
+    active = activity(log, run['from'], run['to']) if run and 'to' in run else activity('', 0, 0)
     world = re.search(r'^world=(\S+)$', LQ.read(os.path.join(a.work, 'world.env'), ''), re.M)
-    bad, md, data = build_report(run, rows, LQ.read(os.path.join(a.work, 'engine.txt'), ''), world.group(1) if world else '',
+    bad, md, data = build_report(run, rows, active, LQ.read(os.path.join(a.work, 'engine.txt'), ''), world.group(1) if world else '',
                                  os.environ.get('GITHUB_SHA', ''))
     LQ.write(os.path.join(a.out, 'loadtest-live.md'), md)
     LQ.write(os.path.join(a.out, 'loadtest-live.json'), json.dumps(data, indent=1, ensure_ascii=False) + '\n')
