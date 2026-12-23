@@ -24,6 +24,8 @@ FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 import forge as forge_srv  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -109,10 +111,10 @@ class OtbmTests(unittest.TestCase):
 
 class RuleTests(unittest.TestCase):
     def test_core_and_generators(self) -> None:
-        node = shutil.which("node")
+        node = testskip.which("node", part="the rules and generators")
         if not node:
-            self.skipTest("needs node")
-        lua = shutil.which("luajit") or shutil.which("lua5.3")
+            self.skipTest("testskip.which found no node")
+        lua = testskip.which("luajit", "lua5.3", part="the edge and wall rules of areagen_core.lua")
         with tempfile.TemporaryDirectory() as tmp:
             args = [Path(tmp) / "cat.json"]
             args[0].write_text(json.dumps(build_catalog(REPO_DIR)), encoding="utf-8")
