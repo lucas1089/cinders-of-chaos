@@ -978,6 +978,20 @@
       </section>
 
       <!-- Credits, Audio/QA, Packaging, Client/Site, Configs & Admin Ref (Phase 7) -->
+      <section id="view-health" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1 style="margin:0;font-size:18px">Saúde do conteúdo</h1>
+            <div class="form-actions" style="gap:10px">
+              <input id="health-search" class="input" type="search" placeholder="Filtrar as listas" aria-label="Filtrar as listas">
+              <label class="lf-bool"><input id="health-fine" type="checkbox"> Mostrar os que estão certos</label>
+              <button id="btn-health" class="btn btn-secondary" type="button">Ler de novo</button>
+            </div>
+          </div>
+          <div id="health-body"></div>
+        </div>
+      </section>
+
       <section id="view-credits" class="view-single hidden">
         <div class="wide-shell">
           <div class="wide-head">
@@ -1329,6 +1343,7 @@
   <script src="/static/spell_shapes.js"></script>
   <script src="/static/spelldraw.js"></script>
   <script src="/static/bossfight.js"></script>
+  <script src="/static/health.js"></script>
   <script src="/static/vocations.js"></script>
   <script src="/static/calc.js"></script>
   <script src="/static/npcs.js"></script>

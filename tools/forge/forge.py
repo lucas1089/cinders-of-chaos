@@ -26,6 +26,7 @@ STATIC_FILES = {
     "items.js": ("items.js", "application/javascript; charset=utf-8"),
     "spells.js": ("spells.js", "application/javascript; charset=utf-8"),
     "spell_shapes.js": ("spell_shapes.js", "application/javascript; charset=utf-8"),
+    "health.js": ("health.js", "application/javascript; charset=utf-8"),
     "bossfight.js": ("bossfight.js", "application/javascript; charset=utf-8"),
     "spelldraw.js": ("spelldraw.js", "application/javascript; charset=utf-8"),
     "vocations.js": ("vocations.js", "application/javascript; charset=utf-8"),
@@ -92,6 +93,7 @@ from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
 from core.spelldraw_store import SpellDrawStore  # noqa: E402
 from core.bosses_store import BossesStore  # noqa: E402
+from core.health_store import HealthStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
 from core.study_store import StudyStore  # noqa: E402
@@ -134,6 +136,7 @@ class ForgeApp:
         self.configs = ConfigsStore(self.cfg, self.jobs)
         self.spelldraw = SpellDrawStore(self.cfg, self.spell_store, self.configs)
         self.bosses = BossesStore(self.cfg, self.monsters, self.configs)
+        self.health = HealthStore(self.cfg.resolved_repo_dir(), self.monsters, self.item_store, self.npcs, self.texts, self.bosses, self.spell_store)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
             self.play = PlayStore(self.cfg, self.jobs)
@@ -449,6 +452,9 @@ def _make_handler(app: ForgeApp):
                         page=int(q("page", "1") or "1"),
                         page_size=int(q("page_size", "80") or "80"),
                     ))
+                    return
+                if path == "/api/health":
+                    self._send_json(app.health.report())
                     return
                 if path == "/api/bossfight/list":
                     self._send_json(app.bosses.overview())
@@ -843,6 +849,9 @@ def _make_handler(app: ForgeApp):
                     else:
                         res.pop("undo_entry", None)
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/health/mark":
+                    self._send_json(app.health.mark(str(body.get("section") or ""), str(body.get("key") or ""), bool(body.get("fine"))))
                     return
                 if path == "/api/bossfight/play":
                     self._send_json(app.bosses.play(body))
