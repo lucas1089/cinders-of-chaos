@@ -349,6 +349,8 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   volta. Iniciar recusa com `config-missing` e os nomes que faltam. Levar patch notes ao jogo copia os arquivos novos para
   `data/patchnotes`. O campo Endereço do site (O951, `discord-bot set DISCORD_BOT_SITE_URL`) dá o link e o logo do post dos patch
   notes; Instalar já copia do ajuste do site, o campo é só para trocar (precisa de um APK novo: Config > Atualização do app).
+  O bot também lê o canal de sugestões (O1096): acha pelo nome, ou pelo campo Id do canal de sugestões (`discord-bot set
+  DISCORD_SUGGESTIONS_CHANNEL_ID`; no Android precisa de um APK novo, no desktop é o Guardar ajuste).
   Passo a passo para o dono: `server/deploy/discord_bot/README.md`. O app precisa ser recompilado para ter o cartão.
 - **Pagamentos (doações)** (`pay-status`, `pay-set NOME`, `pay-test`, `pay-enable`, `pay-disable`, O413; aba Comandos >
   Ações rápidas > Discord e pagamentos > cartão Pagamentos (doações); no desktop, VPS e manutenção > Pagamentos (doações)): um campo por chave

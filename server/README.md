@@ -39604,7 +39604,7 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
 
 - **Split.** `bot_core.py` is pure (settings, authorisation, images for vision, prompts, parsing, the SQLite store, duplicates, status
   changes, patch note rendering, daily summary). `claude_client.py` makes the calls with an injected client. `bot.py` is the thin
-  discord.py layer. Tests: `bot_core_test.py`, `claude_client_test.py` (fakes, no network), and `test_discord_bot` in `chaos_ctl_test.py`.
+  discord.py layer. Tests: `bot_core_test.py`, `suggest_core_test.py`, `bot_test.py`, `claude_client_test.py` (fakes, no network), and `test_discord_bot` in `chaos_ctl_test.py`.
 - **Claude.** Default model `claude-sonnet-5-5` (`DISCORD_BOT_MODEL`). Structured output (`output_config.format` json_schema), effort
   `low` for a message and `medium` for patch notes and priorities, no thinking, sampling or forced tool_choice settings (the model
   rejects them), screenshots as base64 image blocks (png, jpeg, gif, webp, at most 4 per message, 5 MB each). With
@@ -39627,6 +39627,18 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   `@everyone`, `@here` and the ping of a reply are not a tag. Only the bugs channel and its threads count, as before, and the hourly
   limit applies. A tag alone with no history is skipped. `bot_core.select_history`, `history_block`, `tags_bot`; tests in
   `test_mention_history`. The log line gains `history=N` (`-` without a tag).
+- **Suggestions (O1096).** Owner 2026-12-23: "Faça o bot do Discord também ver a aba de sugestões. Mesmo esquema de bugs." The
+  suggestions channel goes through the same reading as the bugs (`bot.py` `read_message`: screenshots, tag history, one at a time, failed
+  messages read again) with its own prompt, schema and store (`suggest_core.py`, `CHAOS_BOT_DATA/suggestions.sqlite3`: `suggestions`,
+  `reports`, `meta`; numbers apart from the bugs'). Channel: `DISCORD_SUGGESTIONS_CHANNEL_ID`, else the one text or forum channel of the
+  server whose name has "sugest" or "suggest"; none or several is one DM to the owner. Each new suggestion is answered with its number
+  and sent to the owner as a DM with the persistent buttons Entra / Não entra (`chaossug:yes`, `chaossug:no`; the suggestion is found by
+  the DM's id; a DM Discord refused is sent again every 5 minutes). `BugBot.decide` stores the decision (`nova`, `aceita`, `recusada`,
+  `feita`, any to any), answers at most 5 of its reports, each player once, edits the DM and marks the forum post. Duplicates are
+  checked against every suggestion, the decided ones too, so a repeated idea gets the decision as its answer. A bug posted there gets a
+  pointer to the bugs channel. The first read goes 30 days back, 300 messages per channel or post, without the hourly limit. The
+  catch-up of both channels now handles the messages of all forum posts in the order of their ids: post by post, a newer post moved
+  the last seen id past an older message of the next one, which was then never read. Tests: `suggest_core_test.py`, `bot_test.py`.
 - **Privacy.** The text of a message is never stored or logged: a bug keeps Claude's title, summary and steps, the author id, the
   message id and its link. Logs hold ids and counters. The message text and the screenshots go to the Anthropic API, and after a tag
   the conversation before it with pseudonyms.
