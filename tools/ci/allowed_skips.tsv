@@ -33,6 +33,7 @@ server/tools/fist_attack_patch_test.py	SRC_TREE	the engine source tree is not in
 server/tools/freestep_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/login_queue_expiry_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/login_queue_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/melee_skill_engine_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/missile_art_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/oauth_login_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/online_time_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here

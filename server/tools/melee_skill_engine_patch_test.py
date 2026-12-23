@@ -12,12 +12,14 @@ This test checks that
 Run: python3 -I server/tools/melee_skill_engine_patch_test.py (standard library)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(HERE, '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
+
 PATCHES = os.path.join(HERE, '..', 'src-patches')
 NAME = '0108-one-melee-skill.patch'
 STYLES = os.path.join(HERE, '..', 'data', 'scripts', 'chaos', 'weapon_styles.lua')
@@ -92,7 +94,7 @@ for f in files:
         body = open(os.path.join(PATCHES, f), encoding='utf-8').read().splitlines()
         check(not any(l.startswith('-') and 'getMeleeSkill' in l for l in body), 'no later patch undoes it: ' + f)
 
-tree = os.environ.get('SRC_TREE')
+tree = testskip.given('SRC_TREE', 'the getWeaponSkill of the real engine tree')
 player = new_side(text, 'src/player.cpp')
 if tree:
     player = open(os.path.join(tree, 'src', 'player.cpp'), encoding='utf-8').read().replace('\r\n', '\n')
@@ -103,7 +105,7 @@ else:
     weapon = player[at:].replace('\tif (!item) {\n', '\tif (!item) { return getSkillLevel(SKILL_FIST); }\n\tint32_t attackSkill;\n', 1)
     weapon = weapon.rstrip() + '\n\t\tcase WEAPON_DISTANCE: attackSkill = getSkillLevel(SKILL_DISTANCE); break;\n' \
         '\t\tdefault: attackSkill = 0;\n\t}\n\treturn attackSkill;\n}\n'
-if shutil.which('g++'):
+if testskip.which('g++', part='the compiled part'):
     with tempfile.TemporaryDirectory() as d:
         src, exe = os.path.join(d, 't.cpp'), os.path.join(d, 't')
         with open(src, 'w', encoding='utf-8') as f:
@@ -116,8 +118,6 @@ if shutil.which('g++'):
                   'sword / club / axe / distance / shield / fist / best: %s' % out)
 elif tree:
     check(False, 'SRC_TREE needs g++')
-else:
-    print('SKIP the compiled part: no g++')
 
 print('melee_skill_engine_patch_test: ' + ('OK' if not fails else '%d failed' % fails))
 sys.exit(1 if fails else 0)
