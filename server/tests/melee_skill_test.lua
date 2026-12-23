@@ -225,6 +225,13 @@ a.storage[7100028] = 1
 eq(swing(a, -100), -100, "a scripted weapon strike is left alone")
 a.storage[7100028] = 0
 ok(swing(a, -100) < -100, "and a real swing a moment later is not")
+-- O1099: an engine with src-patch 0107 (player:getMeleeSkill) rolls the hit with the best skill itself, before the armour of
+-- the monster: no multiplier here, or the skill would count twice
+local savedPlayer = rawget(_G, "Player")
+Player = {getMeleeSkill = function() return 100 end}
+eq(swing(a, -100), -sc(100, pw), "the engine's melee skill: only the power factor")
+Player = savedPlayer
+ok(swing(a, -100) < -200, "an engine without it keeps the multiplier")
 -- a spell strike, a ranged hit and a heal are not melee weapon hits
 a.skills[SKILL_CLUB] = 10
 eq(swing(a, -100, ORIGIN_SPELL), -100, "a spell is untouched")

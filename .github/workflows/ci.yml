@@ -2478,6 +2478,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/creatures_by_id_patch_test.py
 
+      - name: One melee skill in the engine (src-patch 0107, O1099)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/melee_skill_engine_patch_test.py
+
       - name: Freestep and the diagonal step (src-patch 0101, O1004)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/freestep_patch_test.py
@@ -4270,7 +4274,7 @@ jobs:
           sparse-checkout-cone-mode: true
 
       # the same script as windows-package.yml: a patch that does not apply to the real base fails here, not at the release
-      - name: Every engine src-patch applies to the real base server, waiting list of 0106 compiled and run
+      - name: Every engine src-patch applies to the real base server, functions of 0106 and 0107 compiled and run
         run: |
           set -euo pipefail
           (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
@@ -4280,6 +4284,7 @@ jobs:
           bash chaos/tools/windows/apply_engine_patches.sh "$RUNNER_TEMP/base-server"
           command -v g++  # without it the test only skips the compiled part
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_queue_expiry_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
 
       - name: Unpack live pair, install pinned Pillow/numpy and LuaJIT
         run: |

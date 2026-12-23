@@ -1,0 +1,100 @@
+# One melee skill in the engine (O1099): a sword, club or axe hits with the best of the three skills
+# (server/README.md "One melee skill"). Seen on a live server 2026-12-23: a Warrior who trained the sword and picks up
+# an axe hit up to 45% under the promise. The engine rolled the hit with the axe skill (10), took the monster's flat armour
+# and the percent armour off that small roll, and only then weapon_styles.lua multiplied what was left.
+#   * Player::getMeleeSkill(): the largest of the sword, club and axe skill (effective levels: items, conditions).
+#   * Player::getWeaponSkill returns it for a sword, a club and an axe. The weapon hit, its element damage, the stock skill
+#     spells (CALLBACK_PARAM_SKILLVALUE) and the defence of a weapon without a shield all read it. Distance, fist, wands and
+#     shields are as before.
+#   * Lua player:getMeleeSkill(). The capability the scripts detect: type(Player.getMeleeSkill) == "function";
+#     weapon_styles.lua then leaves its own multiplier out. An engine without this patch keeps the multiplier.
+# Test: server/tools/melee_skill_engine_patch_test.py, server/tests/melee_skill_test.lua.
+# Apply in the server source root after 0001-0106: patch -p1 --fuzz=0 < 0107-one-melee-skill.patch, then rebuild.
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -2726,6 +2726,7 @@
+ 	registerMethod("Player", "getFightMode", LuaScriptInterface::luaPlayerGetFightMode);
+ 	registerMethod("Player", "setFistAttack", LuaScriptInterface::luaPlayerSetFistAttack); // Chaos (src-patch 0091)
+ 	registerMethod("Player", "getFistAttack", LuaScriptInterface::luaPlayerGetFistAttack); // Chaos (src-patch 0091)
++	registerMethod("Player", "getMeleeSkill", LuaScriptInterface::luaPlayerGetMeleeSkill); // Chaos (src-patch 0107)
+ 	registerMethod("Player", "getBotSignals", LuaScriptInterface::luaPlayerGetBotSignals); // Chaos (src-patch 0093)
+ 	registerMethod("Player", "setFreestep", LuaScriptInterface::luaPlayerSetFreestep); // Chaos (src-patch 0101)
+ 	registerMethod("Player", "getFreestep", LuaScriptInterface::luaPlayerGetFreestep); // Chaos (src-patch 0101)
+@@ -11604,6 +11605,19 @@
+ 	} else {
+ 		lua_pushnil(L);
+ 	}
++	return 1;
++}
++
++int LuaScriptInterface::luaPlayerGetMeleeSkill(lua_State* L)
++{
++	// player:getMeleeSkill() (Chaos, src-patch 0107): the best of the sword, club and axe skill, what a melee weapon hits with.
++	// The scripts read that the method exists: weapon_styles.lua then leaves the melee skill to the engine
++	Player* player = getUserdata<Player>(L, 1);
++	if (player) {
++		lua_pushnumber(L, player->getMeleeSkill());
++	} else {
++		lua_pushnil(L);
++	}
+ 	return 1;
+ }
+ 
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -1087,6 +1087,7 @@
+ 		static int luaPlayerGetFightMode(lua_State* L);
+ 		static int luaPlayerSetFistAttack(lua_State* L); // Chaos (src-patch 0091)
+ 		static int luaPlayerGetFistAttack(lua_State* L); // Chaos (src-patch 0091)
++		static int luaPlayerGetMeleeSkill(lua_State* L); // Chaos (src-patch 0107)
+ 		static int luaPlayerGetBotSignals(lua_State* L); // Chaos (src-patch 0093)
+ 		static int luaPlayerSetFreestep(lua_State* L); // Chaos (src-patch 0101)
+ 		static int luaPlayerGetFreestep(lua_State* L); // Chaos (src-patch 0101)
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -251,6 +251,12 @@
+ 	return item->getWeaponType();
+ }
+ 
++int32_t Player::getMeleeSkill() const
++{
++	// Chaos (patch 0107): the character's one melee skill, effective levels (items, conditions)
++	return std::max<int32_t>({getSkillLevel(SKILL_SWORD), getSkillLevel(SKILL_CLUB), getSkillLevel(SKILL_AXE)});
++}
++
+ int32_t Player::getWeaponSkill(const Item* item) const
+ {
+ 	if (!item) {
+@@ -261,18 +267,11 @@
+ 
+ 	WeaponType_t weaponType = item->getWeaponType();
+ 	switch (weaponType) {
+-		case WEAPON_SWORD: {
+-			attackSkill = getSkillLevel(SKILL_SWORD);
+-			break;
+-		}
+-
+-		case WEAPON_CLUB: {
+-			attackSkill = getSkillLevel(SKILL_CLUB);
+-			break;
+-		}
+-
++		// Chaos (patch 0107): one melee skill. A sword, club or axe hits with the best of the three
++		case WEAPON_SWORD:
++		case WEAPON_CLUB:
+ 		case WEAPON_AXE: {
+-			attackSkill = getSkillLevel(SKILL_AXE);
++			attackSkill = getMeleeSkill();
+ 			break;
+ 		}
+ 
+--- a/src/player.h
++++ b/src/player.h
+@@ -725,6 +725,7 @@
+ 		Item* getWeapon(slots_t slot, bool ignoreAmmo) const;
+ 		Item* getWeapon(bool ignoreAmmo = false) const;
+ 		WeaponType_t getWeaponType() const;
++		int32_t getMeleeSkill() const; // Chaos (patch 0107): the best of sword, club and axe
+ 		int32_t getWeaponSkill(const Item* item) const;
+ 		void getShieldAndWeapon(const Item*& shield, const Item*& weapon) const;
+ 
