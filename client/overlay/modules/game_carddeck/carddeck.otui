@@ -40,6 +40,15 @@ CardActiveRow < ChaosKitLabel
   color: #b5a68e
   phantom: false
 
+// while the Deck is locked no card is on: this line stands in the active list and says how the Deck opens. The list is 82
+// high, the text needs six lines at most (client/tools/check_text_fit.py WRAPPED_TEXTS)
+CardLockedText < ChaosKitLabel
+  text-wrap: true
+  text-auto-resize: true
+  text-align: topLeft
+  font: verdana-11px-rounded
+  color: #e3c04f
+
 ChaosKitMainWindow
   id: cardDeckWindow
   size: 900 540

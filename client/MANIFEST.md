@@ -7492,7 +7492,7 @@ and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBotto
 that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no
 "Difficulty" heading; 1280 x 720) and `short` (940 x 492: the rail 124 with cards 156 x 104, a 50 px slice of the
 picture, the phone's card fade 28 and boss 44, no party line; banner 40, no header chips, tiles 88 without the icon and
-the text under the name, 4 px margins, the phone's 40 px queue bar; 960 x 540). `dungeons.lua` `fitScreen` sets it from
+the text under the name, 4 px margins, the phone's 40 px queue bar; 960 x 540; the sizes of 2026-12-22 are in "Cut windows of the UI tour"). `dungeons.lua` `fitScreen` sets it from
 Lua (`windowOps`, `tileOps`, `cardOps`) before the window shows and on a resize of the root while it shows (before the
 screenfit hook's queued fit); going back to `full` puts the `.otui` sizes back. The card rail is rebuilt with the
 layout's card size, so `fitCardWidth` and `artClip` work on the smaller slice as before. A phone keeps its `$mobile`
@@ -11930,6 +11930,27 @@ UI audit of 2026-12-16 (tour stills, items 13-25). Client overlay only, no base 
 - **Data.** Services: the class list starts with "Pick a class". Infinity Tower: Leave Tower only inside a run. Season
   Pass and Journey: reward glyphs from the hub menu's bar atlas (`PassView.glyphImage`), not letters. PvP: "Not rated"
   during placement. How it works: the title keeps "How it works" when the card is narrow.
+
+## Cut windows of the UI tour (2026-12-22)
+
+Texts and windows the tour stills showed cut or one over the other, at 1280 x 720 and 960 x 540. Sizes come from the
+font sheets (`client/tools/check_text_fit.py`, English and pt-BR). Not yet seen in a new tour.
+
+- `game_dungeons`: a difficulty tile is 146 wide (it was 116) and 138 high (92 in the short layout), so every line shows
+  whole with its %. The short window is 480 high, what 960 x 540 leaves under the menu bar, with a banner of 28.
+- `game_goals`, `game_chaosdock`: the tracker stands under the lifted Party, VIP and Battle windows, or at the left edge
+  when there is no room (`V.trackerDock`, `liftedRects`). It moves when one of them opens, closes or moves.
+- `game_chaosnotify`: a compact toast is cut at a whole word with ".." and drawn from the top (`V.cutText`).
+- Quest Log: base patch `0266`, the missions wrap inside their row.
+- `game_carddeck`: while the Deck is locked, how it opens stands whole in the place of the empty slots.
+- `game_professions`: the Material Broker line has two lines.
+- `game_spellsupports`: the unused free line keeps 1 px (`NO_FREE`). The client gives a label of height 0 the height of
+  its text again, and that pushed the third socket over the panel's edge.
+- `game_cinderspanels`: "Capacity" and the gold stand inside their strip of the inventory.
+- `game_itemfinder`: the X has the kit's id `closeX`, so the "?" stands left of it; Back stands over the hint line.
+
+Not done: the spell words over the key in the hotbar, the minimap over the token counter at 960 x 540, the Store's scroll
+thumb over the search.
 
 ## Cutscenes (O1061, `game_cutscenes`)
 

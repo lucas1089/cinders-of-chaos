@@ -1,0 +1,53 @@
+# Chaos: the missions of the Quest Log wrap inside their row (client/BASE.md "0266"; mods/game_questlog/questlog.lua; after
+# 0001-0265). Lua only, no engine code. UI tour 2026-12-22: 0263 lists the campaign's steps as missions, and a step is
+# longer than the row of one line 0244 gave the list, so its end was cut at the list's edge.
+#  * wrapMission: the text ends at the row's right edge and wraps, the row is as tall as the text and 10 px, never lower
+#    than its style. Both kinds of missions (onGameQuestLine, showCampaignMissions); the quest lines keep one line.
+#  * It follows the list's width, so the narrow column of the side dock wraps too.
+# Test: client/tools/questlog_wrap_patch_test.py.
+--- a/mods/game_questlog/questlog.lua
++++ b/mods/game_questlog/questlog.lua
+@@ -33,6 +33,27 @@
+ 		end
+ 	end
+ 	return children[1]
++end
++
++-- base patch 0266: a mission's text stays inside its row. The row was one line of 24 px and a campaign step is longer than
++-- the list ("Quest: speak with Warden Ysolde in Acampamento de ..." cut at its edge, UI tour 2026-12-22): the text ends at
++-- the row's right edge and wraps, the row grows with it and is never lower than its style (24, 36 on a phone). It follows
++-- the width too: the side dock (game_chaosdock) makes the list narrower.
++local MISSION_AIR = 10 -- over and under the text: one line of 14 px keeps the row's 24
++function missionRowHeight(least, textHeight)
++	return math.max(least, textHeight + MISSION_AIR)
++end
++
++local function wrapMission(widget)
++	local note = widget:recursiveGetChildById("noteText")
++	local least = widget:getHeight()
++	note:addAnchor(AnchorRight, 'parent', AnchorRight)
++	note:setMarginRight(6)
++	note:setTextWrap(true)
++	note.onGeometryChange = function(self)
++		local height = missionRowHeight(least, self:getHeight())
++		if widget:getHeight() ~= height then widget:setHeight(height) end
++	end
+ end
+ 
+ -- game_goals calls this when the campaign's state comes (the answer to the request of show)
+@@ -270,6 +291,7 @@
+ 
+ 		widget:setActionId(k)
+ 		widget:recursiveGetChildById("noteText"):setText(replaced)
++		wrapMission(widget)
+ 		widget:recursiveGetChildById("completeIcon"):setVisible(completed)
+ 
+ 		widget.missionDescription = description
+@@ -576,6 +598,7 @@
+ 		local widget = g_ui.createWidget("QuestLabel", missionList)
+ 		widget:setActionId(k)
+ 		widget:recursiveGetChildById("noteText"):setText(mission.name)
++		wrapMission(widget)
+ 		widget:recursiveGetChildById("completeIcon"):setVisible(mission.completed == true)
+ 		widget.missionDescription = mission.description
+ 	end
