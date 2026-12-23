@@ -4185,6 +4185,9 @@ jobs:
       (github.event.pull_request.head.repo.full_name == github.repository && needs.scope.outputs.live_pair == 'true')) }}
     runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 20  # 5-9 min before O769; the stipple check and the redrawn O735 forms pushed it past 10
+    env:
+      CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.live_pair_all == 'true' }}
+      CI_AREAS: ${{ needs.scope.outputs.areas }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -4217,7 +4220,7 @@ jobs:
       # no object file and no link: only windows-package.yml builds the engine. The whole files with their real headers and
       # libraries, so a wrong type, a missing declaration or an ambiguous call of a patch shows here
       - name: The engine files of src-patch 0107 and their callers pass the compiler (g++ -fsyntax-only)
-        if: needs.scope.outputs.live_pair_all == 'true'
+        if: env.CI_ALL == 'true'
         run: |
           set -euo pipefail
           bash chaos/tools/ci/apt_install.sh --no-install-recommends libboost-date-time-dev libboost-system-dev \
