@@ -253,6 +253,20 @@ Chega ao servidor na próxima atualização, pelo passo `forgenpcs` do `install_
 
 `npcmaker_test.py` faz um NPC numa cópia, confere com os testes do servidor e desfaz tudo.
 
+## Saque em massa (O1084)
+
+Aba `Itens` > `Saque em massa`. Dá dono aos itens prontos que ninguém entrega. A aba `Saúde` também abre esta tela, no botão `Distribuir`.
+
+1. **Itens.** Os desenhos de saque dos pares 108 e 113, os equipamentos que ninguém entrega e os objetos do montador. Cajados, armaduras e frascos avisam que são só desenho, sem atributos.
+2. **Quem recebe.** Faixa de nível, quantos monstros por item, chance e quanto do ouro da hora cada item vale. O tema do item escolhe a família do monstro, ou você escolhe. Dá para ficar só nos monstros do mundo da campanha. Vale para monstro nosso e do jogo base.
+3. **Conferir.** Cada monstro mostra os itens, a chance, o preço e o ouro a mais por hora, pelas regras do próprio servidor (`lootplan.lua`). Nenhum passa de 5%.
+
+Item novo recebe um preço que cabe no limite. Item que já tem preço fica com ele e cai menos. `Gravar saque` muda `forge_loot_config.lua` e `item_price_rules.csv`, e refaz a tabela de preços.
+Nenhum arquivo de monstro muda. Chega ao servidor na próxima atualização.
+
+`core/file_plan.py` e `static/maker.js` são a parte comum das telas que gravam vários arquivos: diferença, cópia de teste, gravação e desfazer.
+`lootplan_test.py` distribui, grava numa cópia, refaz os preços e roda os testes do servidor.
+
 ## Saúde do conteúdo (O1081)
 
 Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está quebrado. Lê o repositório na hora, em cerca de um segundo.

@@ -87,7 +87,8 @@ class HealthStore:
             raise RuntimeError(run.stderr.strip()[-300:])
         return [q.split("\t") for q in run.stdout.strip().split("\n") if q]
 
-    def s_items(self, lua: List[Tuple[str, str]]) -> Iterable[Dict[str, Any]]:
+    def lone_gear(self, lua: List[Tuple[str, str]]) -> Iterable[Tuple[int, str, int, str]]:
+        """the weapons and armour nobody hands out: id, name, level, origin"""
         refs = {int(n) for name, t in lua if "/lib" not in name and name.endswith("_config.lua") for n in re.findall(r"(?<![\w.])\d{4,5}(?![\w.])", t)}
         seen: Set[str] = set()
         for sid, name, level, origin, sources in sorted(self._gear(), key=lambda q: -int(float(q[2] or 0))):
@@ -95,9 +96,12 @@ class HealthStore:
                 continue
             seen.add(sid)
             name = name if not name.startswith("#") else (self.items.items_index.get(int(sid)) or {}).get("name") or ""
-            if not name or name.startswith("item #"):
-                continue  # a stock id without a name here: nothing to tell about it
-            yield row(sid, re.sub(r"^(an?|the) ", "", name), f"Nível {level}. Nenhum monstro, loja, receita ou script entrega.", "items", sid, kind="Do jogo base" if origin == "stock" or not origin else "Nosso")
+            if name and not name.startswith("item #"):  # a stock id without a name here: nothing to tell about it
+                yield int(sid), re.sub(r"^(an?|the) ", "", name), int(float(level or 0)), origin
+
+    def s_items(self, lua: List[Tuple[str, str]]) -> Iterable[Dict[str, Any]]:
+        for sid, name, level, origin in self.lone_gear(lua):
+            yield row(sid, name, f"Nível {level}. Nenhum monstro, loja, receita ou script entrega.", "items", sid, kind="Do jogo base" if origin == "stock" or not origin else "Nosso")
 
     def s_looks(self, lua: List[Tuple[str, str]]) -> Iterable[Dict[str, Any]]:
         """the loot pictures that came with a pair and that no loot, shop or recipe hands out yet"""
@@ -111,7 +115,7 @@ class HealthStore:
                 if int(sid) not in used:
                     groups.setdefault(cat, []).append((int(sid), pt))
             for cat, its in groups.items():
-                yield row(f"{name}-{cat}", f"{cat}: {len(its)} itens", ", ".join(pt for _, pt in its[:6]) + (" e outros." if len(its) > 6 else "."), "items", its[0][0])
+                yield row(f"{name}-{cat}", f"{cat}: {len(its)} itens", ", ".join(pt for _, pt in its[:6]) + (" e outros." if len(its) > 6 else "."), "loot", cat)
 
     def s_fights(self, _lua: Any) -> Iterable[Dict[str, Any]]:
         for b in self.bosses.overview()["free"]:

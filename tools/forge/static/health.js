@@ -22,9 +22,10 @@
     bind();
   }
   const table = (s) => { const n = st.all.has(s.key) ? s.list.length : SHOW; return `<ul class="hl-rows">${s.list.slice(0, n).map((r) => `<li class="${r.fine ? 'fine' : ''}">${r.look ? `<img alt="" loading="lazy" src="/api/sprite/outfit?look=${r.look}&dir=s&phase=0">` : '<i></i>'}<div><b class="${r.bad ? 'lf-bad-t' : ''}">${esc(r.name)}</b>${r.kind ? ` <span class="badge">${esc(r.kind)}</span>` : ''}<span class="muted">${esc(r.note)}</span></div>${r.tab ? `<button type="button" class="btn btn-secondary btn-xs" data-open="${s.key}:${s.rows.indexOf(r)}">${OPEN[r.tab] || 'Abrir'}</button>` : ''}<button type="button" class="btn btn-ghost btn-xs" data-fine="${s.key}:${s.rows.indexOf(r)}">${r.fine ? 'Voltar a contar' : 'Está certo assim'}</button></li>`).join('')}</ul>${s.list.length > n ? `<button type="button" class="btn-chip" data-all="${s.key}">Mostrar os ${s.list.length}</button>` : ''}`; };
-  const OPEN = { boss: 'Montar a luta', map: 'Abrir o mapa', texts: 'Traduzir' };
+  const OPEN = { loot: 'Distribuir', boss: 'Montar a luta', map: 'Abrir o mapa', texts: 'Traduzir' };
   async function show(r) {
     if (r.tab === 'boss') { B().switchTab('monsters'); return window.ForgeBossFight.open(r.at); }
+    if (r.tab === 'loot') { B().switchTab('items'); return window.ForgeLootPlan.open(r.at); }
     if (r.tab === 'items') { B().switchTab('items'); await window.ForgeItems.openId(Number(r.at)); return undefined; }
     if (r.tab === 'spells') { B().switchTab('spells'); return window.ForgeSpells.openId(Number(r.at)); }
     if (r.tab === 'texts') { B().switchTab('texts'); return window.ForgeTexts.find(r.source, r.at); }

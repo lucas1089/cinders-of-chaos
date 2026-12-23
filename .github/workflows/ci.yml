@@ -1886,6 +1886,7 @@ jobs:
           python3 -I tools/forge/bosses_test.py
           python3 -I tools/forge/health_test.py
           python3 -I tools/forge/npcmaker_test.py  # the NPC maker (O1082)
+          python3 -I tools/forge/lootplan_test.py  # loot in bulk (O1084)
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check
