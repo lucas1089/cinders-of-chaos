@@ -41,6 +41,7 @@ STATIC_FILES = {
     "editor_fx.js": ("editor_fx.js", "application/javascript; charset=utf-8"),
     "editor_build.js": ("editor_build.js", "application/javascript; charset=utf-8"),
     "editor_studio.js": ("editor_studio.js", "application/javascript; charset=utf-8"),
+    "editor_extras.js": ("editor_extras.js", "application/javascript; charset=utf-8"),
     "editor_more.js": ("editor_more.js", "application/javascript; charset=utf-8"),
     "editor_view.js": ("editor_view.js", "application/javascript; charset=utf-8"),
     "editor.js": ("editor.js", "application/javascript; charset=utf-8"),

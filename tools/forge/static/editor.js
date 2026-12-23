@@ -170,10 +170,11 @@
     const s = g.stamp, [x, y] = E.hover, z = E.cam.z, place = [x >> 3, y >> 3, z].join();
     if (g.place !== place) { g.place = place; around(s).then(() => { if (E.ghost === g) moveStamp(g); }).catch(E.fail); }
     const tx = E.tx(s.label), got = s.build(tx, x, y, z, g.seed), bad = got.why || !got.keys || !got.keys.length;
-    g.got = got; g.tx = bad ? null : tx; g.all = bad ? null : got.keys; g.keys = bad ? null : new Set(got.keys.filter((k) => unkey(k)[2] === z)); status(got.why || got.info || ''); E.redraw();
+    g.pic = got.why ? null : got.pic; g.got = got; g.tx = bad ? null : tx; g.all = bad ? null : got.keys; g.keys = bad ? null : new Set(got.keys.filter((k) => unkey(k)[2] === z)); status(got.why || got.info || ''); E.redraw();
   }
   async function dropStamp(g) {
     if (g.busy) return; g.busy = true;
+    if (g.stamp.drop) { try { await E.flush(); if (await g.stamp.drop(...E.hover, E.cam.z)) E.ghost = null; E.redraw(); } catch (e) { E.fail(e); } finally { g.busy = false; } return; }
     try {
       await around(g.stamp); if (E.ghost !== g) return; moveStamp(g); if (g.all) { await ready(g.all, 2); if (E.ghost !== g) return; moveStamp(g); }
       const got = g.got; if (!g.tx) { E.toast(got.why || 'Nada para colocar aqui.', true); return; }
@@ -386,6 +387,7 @@
     const stop = () => { ev.preventDefault(); ev.stopImmediatePropagation(); };
     if (ctrl && k === 's') { stop(); doSave(); return; }
     if (typing) { if (ev.key === 'Escape') document.activeElement.blur(); return; }
+    if (ev.altKey && /^Digit\d$/.test(ev.code) && !E.play) { stop(); E.usePin((Number(ev.code[5]) + 9) % 10); return; }
     if (E.play) { if (k === 'escape') { stop(); togglePlay(); } else if (k === 'l') E.play.torch = !E.play.torch; else if (k === 'e') { const p = E.play; if (hasId(p.x, p.y, p.z, E.cat.pieces.ladder)) E.ensure(p.x, p.y + 1, p.x, p.y + 1, p.z - 1, p.z - 1).then(() => { if (walkOk(p.x, p.y + 1, p.z - 1)) stepTo(p.x, p.y + 1, p.z - 1); }); } else { E.play.keys.add(k); E.play.goal = null; } if (!ctrl) stop(); return; }
     if (ctrl) {
       const act = { z: () => (ev.shiftKey ? E.doRedo() : E.doUndo()), y: E.doRedo, c: () => copy(false), x: () => copy(true), v: startPaste, a: selectView, d: () => { copy(false); startPaste(); }, g: goDialog, f: () => panelTo('search'), j: finder }[k];
@@ -467,7 +469,7 @@
     $('ed-grid').querySelectorAll('[data-e]').forEach((b) => {
       const e = flat[b.dataset.e];
       b.onclick = (ev) => choose(e.kind, e.kind === 'item' ? e.id : e.name, (ev.ctrlKey || ev.metaKey) && e.kind === 'doodad');
-      b.oncontextmenu = (ev) => { ev.preventDefault(); popup(ev, [[isFav(e) ? 'Tirar dos favoritos' : 'Favoritar', () => fav(e)], ...(e.group === 'Minhas' || e.kind === 'carpet' ? [['Editar', () => editBrush(e.kind, e.name)], ['Excluir', () => dropBrush(e)]] : e.kind !== 'item' && e.kind !== 'creature' && e.kind !== 'edge' ? [['Copiar e editar', () => editBrush(e.kind, e.name, true)]] : [])]); };
+      b.oncontextmenu = (ev) => { ev.preventDefault(); popup(ev, [[isFav(e) ? 'Tirar dos favoritos' : 'Favoritar', () => fav(e)], [E.isPin(JSON.parse(favKey(e))) ? 'Tirar da barra' : 'Fixar na barra', run(() => E.pin(JSON.parse(favKey(e))))], ...(e.kind === 'doodad' ? [['Como fica no mapa', run(() => E.placeForm(e.name))]] : []), ...(e.group === 'Minhas' || e.kind === 'carpet' ? [['Editar', () => editBrush(e.kind, e.name)], ['Excluir', () => dropBrush(e)]] : e.kind !== 'item' && e.kind !== 'creature' && e.kind !== 'edge' ? [['Copiar e editar', () => editBrush(e.kind, e.name, true)]] : [])]); };
     });
     $('ed-grid').querySelectorAll('details').forEach((d) => { d.ontoggle = () => paintIcons(d); });
     $('ed-grid').querySelectorAll('details[open]').forEach((d) => paintIcons(d));
@@ -512,9 +514,9 @@
   }
   function editCreature() {
     const cur = E.cat.creatures.find((c) => c.name === T.creature) || { name: '', look: [128, 78, 69, 58, 76, 0], level: 0 };
-    const m = modal('Criatura', `<form id="ed-cr"><div class="ed-row"><img id="cr-img" class="ed-look" alt=""><div class="ed-grow">${field('Nome', `<input class="input" name="name" required value="${esc(cur.name)}">`, 'O nome tem de existir no servidor. Para criar o monstro de verdade, use a aba Monstros.')}<div class="ed-row">${field('Tipo', `<select class="select" name="npc">${opts([['0', 'Monstro'], ['1', 'NPC']], cur.npc ? 1 : 0)}</select>`)}${field('Nível', `<input class="input" type="number" name="level" value="${cur.level || 0}">`)}</div></div></div><div class="ed-row">${['Look', 'Cabeça', 'Corpo', 'Pernas', 'Pés', 'Addons'].map((l, i) => field(l, `<input class="input" type="number" min="${i && i < 5 ? -1 : 0}" name="l${i}" value="${cur.look[i]}">`)).join('')}</div><div class="ed-row ed-end"><button class="btn btn-primary" type="submit">Salvar na paleta</button></div></form>`), f = m.querySelector('form');
+    const m = modal('Criatura', `<form id="ed-cr"><div class="ed-row"><img id="cr-img" class="ed-look" alt=""><div class="ed-grow">${field('Nome', `<input class="input" name="name" required value="${esc(cur.name)}">`, 'O nome tem de existir no servidor. Para criar o monstro de verdade, use a aba Monstros.')}<div class="ed-row">${field('Tipo', `<select class="select" name="npc">${opts([['0', 'Monstro'], ['1', 'NPC']], cur.npc ? 1 : 0)}</select>`)}${field('Nível', `<input class="input" type="number" name="level" value="${cur.level || 0}">`)}</div></div></div><div class="ed-row">${['Look', 'Cabeça', 'Corpo', 'Pernas', 'Pés', 'Addons'].map((l, i) => field(l, `<input class="input" type="number" min="${i && i < 5 ? -1 : 0}" name="l${i}" value="${cur.look[i]}">`)).join('')}</div><div class="ed-row ed-end"><button class="btn btn-secondary" type="button" id="cr-any">Cores ao acaso</button><button class="btn btn-primary" type="submit">Salvar na paleta</button></div></form>`), f = m.querySelector('form');
     const look = () => [0, 1, 2, 3, 4, 5].map((i) => num(f.elements['l' + i].value, 0)), sync = () => { $('cr-img').src = E.lookUrl(look()); };
-    f.oninput = sync; sync();
+    f.oninput = sync; sync(); $('cr-any').onclick = () => { E.someColours(Math.random).forEach((c, i) => { f.elements['l' + (i + 1)].value = c; }); sync(); };
     f.onsubmit = async (ev) => { ev.preventDefault(); const l = lib(), n = f.elements.name.value.trim(); l.creatures = [{ name: n, look: look(), level: num(f.elements.level.value, 0), npc: f.elements.npc.value === '1', custom: true }, ...(l.creatures || []).filter((c) => c.name !== n)]; lookFor.clear(); E.looks.clear(); closeModal(); try { await saveLib(); choose('creature', n); } catch (e) { E.fail(e); } };
   }
 
@@ -872,10 +874,7 @@
       if (mode === 'xml') { E.spawns = d.spawns; E.houses = d.houses; E.saved = false; E.redraw(); topbar(); E.toast('XML carregado.'); } else { E.reset(d); topbar(); panelTo('mini'); }
     } catch (e) { status(); E.fail(e); }
   }
-  async function importForm(d) {
-    const v = await ask(`Trazer ${d.import}: ${d.tiles} tiles`, [['at', 'Canto noroeste em X, Y, Z', `${Math.floor(E.cam.x)}, ${Math.floor(E.cam.y)}, ${d.box[2]}`], ['mode', 'Onde já existe mapa', 'empty', [['empty', 'manter o que existe'], ['add', 'somar os objetos por cima'], ['replace', 'trocar pelo que chega']]]], 'Trazer'); if (!v) return;
-    try { const at = (v.at.match(/\d+/g) || []).map(Number); if (at.length < 3) throw new Error('Diga X, Y e Z.'); const r = await job('import', { at, mode: v.mode, box: d.box }, 'Trazendo'); E.bulkDone(r); E.go(at[0] + ((d.box[3] - d.box[0]) >> 1), at[1] + ((d.box[4] - d.box[1]) >> 1), at[2]); E.toast(`${r.tiles} tiles e ${r.spawn_count} spawns trazidos. Ctrl+Z desfaz.`); } catch (e) { E.fail(e); }
-  }
+  const importForm = (d) => E.importGhost(d).catch(E.fail);
   async function doSave(label) { try { status('Gravando...'); const r = await E.save(typeof label === 'string' ? label : ''); status(); topbar(); E.toast(`Gravado em ${r.path}`); } catch (e) { status(); E.fail(e); } }
   let auto = null;
   function autosave() { clearInterval(auto); const m = store.get('auto', 5); if (m) auto = setInterval(() => { if (E.map && !E.saved && !E.draft && !from) E.save('automatico').then(() => { topbar(); status('Gravado sozinho agora'); }).catch(E.fail); }, m * 60000); }
@@ -895,7 +894,7 @@
   function toolOptions() {
     const t = T.tool, sized = !['sel', 'wand', 'bucket', 'door', 'creature', 'note'].includes(t), o = [];
     if (sized) o.push(`<span class="ed-opt">Tamanho ${[1, 2, 3, 5, 7, 9].map((n) => `<button class="btn-chip${T.size === n ? ' active' : ''}" type="button" data-size="${n}">${n}</button>`).join('')}</span><button class="btn-chip" type="button" id="to-shape">${T.shape === 'circle' ? 'Redondo' : 'Quadrado'}</button>`);
-    if (t === 'doodad') o.push(`<label class="ed-opt">Densidade <input type="range" id="to-den" min="0.05" max="1" step="0.05" value="${esc(T.density)}"></label>${T.doodads.length > 1 ? `<span class="muted">mistura de ${T.doodads.length}</span>` : ''}`);
+    if (t === 'doodad') o.push(`<label class="ed-opt">Densidade <input type="range" id="to-den" min="0.05" max="1" step="0.05" value="${esc(T.density)}"></label>${T.doodads.length > 1 ? `<span class="muted">mistura de ${T.doodads.length}</span>` : '<button class="btn-chip" type="button" id="to-how">Como fica no mapa</button>'}`);
     if (t === 'wand') o.push(`<select class="select" id="to-wk" aria-label="O que a varinha pega">${opts([['auto', 'Parede ou chão'], ['ground', 'Só chão'], ['item', 'Mesmo item'], ['zone', 'Mesma zona'], ['house', 'Mesma casa']], T.wandKind)}</select>${[0.25, 0.5, 0.75, 1].map((n) => `<button class="btn-chip${T.wandShare === n ? ' active' : ''}" type="button" data-share="${n}">${n * 100}%</button>`).join('')}`);
     if (t === 'erase') o.push(`<select class="select" id="to-er" aria-label="O que apagar">${opts([['things', 'Objetos, deixa o chão'], ['top', 'Só o do topo'], ['all', 'Tile inteiro']], T.eraser)}</select>`);
     if (t === 'zone') o.push(`<select class="select" id="to-zn" aria-label="Zona">${opts([[1, 'Proteção'], [4, 'Sem PvP'], [16, 'PvP'], [8, 'Sem logout'], [0, 'Limpar zonas']], T.zone)}</select><span class="muted">Alt tira</span>`);
@@ -904,10 +903,11 @@
     if (t === 'edge') o.push(`<button class="btn-chip" type="button" id="to-in">${T.edgeInner ? 'Por dentro do traço' : 'Por fora do traço'}</button>`);
     if (t === 'mountain') o.push(`<label class="ed-opt">Topo <select class="select" id="to-top">${opts(Object.keys(E.cat ? E.cat.grounds : {}).filter((n) => !E.cat.grounds[n].solid).map((n) => [n, n.replace(/^cinders /, '')]), T.partner || 'cinders thick lush grass')}</select></label>`);
     if (['ground', 'bucket', 'mountain', 'erase', 'sel'].includes(t)) o.push(`<button class="btn-chip${E.edge.auto ? ' active' : ''}" type="button" id="to-auto">Borda automática</button><button class="btn-chip" type="button" id="to-edge">Ajustes da borda</button>`);
+    if (E.pinBar) E.pinBar();
     H('ed-opts', o.join('') || `<span class="muted">${(TOOLS.find((q) => q[0] === t) || [])[3] || ''}</span>`);
     const w = (id, fn, evn) => { if ($(id)) $(id)[evn || 'onclick'] = (ev) => { fn(ev.target.value); if (!evn) toolOptions(); E.redraw(); }; };
     $('ed-opts').querySelectorAll('[data-size]').forEach((b) => { b.onclick = () => { T.size = Number(b.dataset.size); toolOptions(); E.redraw(); }; }); $('ed-opts').querySelectorAll('[data-share]').forEach((b) => { b.onclick = () => { T.wandShare = Number(b.dataset.share); toolOptions(); }; });
-    w('to-shape', () => { T.shape = T.shape === 'circle' ? 'square' : 'circle'; }); w('to-in', () => { T.edgeInner = !T.edgeInner; }); w('to-auto', () => edgeSet('auto', !E.edge.auto)); w('to-edge', edgeModal); w('to-hs', () => panelTo('world')); w('to-cr', editCreature);
+    w('to-shape', () => { T.shape = T.shape === 'circle' ? 'square' : 'circle'; }); w('to-in', () => { T.edgeInner = !T.edgeInner; }); w('to-auto', () => edgeSet('auto', !E.edge.auto)); w('to-edge', edgeModal); w('to-hs', () => panelTo('world')); w('to-cr', editCreature); w('to-how', run(() => E.placeForm(T.doodads[0])));
     w('to-den', (v) => { T.density = Number(v); }, 'onchange'); w('to-wk', (v) => { T.wandKind = v; }, 'onchange'); w('to-er', (v) => { T.eraser = v; }, 'onchange'); w('to-zn', (v) => { T.zone = Number(v); }, 'onchange'); w('to-secs', (v) => { T.secs = Math.max(1, num(v, 60)); }, 'onchange'); w('to-top', (v) => { T.partner = v; }, 'onchange');
   }
   function edgeModal() {
@@ -964,6 +964,6 @@
     }
     E.fit(); E.redraw();
   }
-  E.ui = { esc, H, field, opts, check, ask, modal, closeModal, run, on, ready, icon, saveLib, startStamp, movePaste, floorSel, areaKeys, draft, panelTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
+  E.ui = { esc, H, field, opts, check, ask, modal, closeModal, run, on, ready, resolve, active, choose, icon, saveLib, startStamp, movePaste, floorSel, areaKeys, draft, panelTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
   window.ForgeEditor = { activate, sleep() { E.active = false; if (E.map) E.flush().catch(() => {}); } };
 })();

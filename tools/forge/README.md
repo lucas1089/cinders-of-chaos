@@ -168,6 +168,14 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
 - Uma casa colocada vira casa de verdade, com porta de entrada. Um templo traz o ponto da cidade.
 - Os modelos ficam na biblioteca do editor e saem em `Exportar meus pincéis`.
 
+### Mapa importado no mouse, jeito da decoração e barra de pincéis (O1071)
+
+- **Trazer outro mapa** mostra ele sob o mouse antes de colocar. Até 9 mil tiles aparece com os sprites; maior, com as cores do minimapa. A barra de baixo conta os tiles já ocupados. `Na mesma posição de origem` pula essa etapa.
+- **Como fica no mapa** (botão direito em uma decoração, ou na barra da ferramenta): onde nasce, moitas, distância mínima entre iguais, ids virados para a parede ao lado e o vento de cada grupo. Vale para o pincel. Um clique em um tile só nunca é recusado.
+- **Barra de pincéis:** botão direito em algo da paleta, `Fixar na barra`. Até 10, com Alt+1 a Alt+0. Arraste para trocar a ordem.
+- **Cores ao acaso** no visual da criatura sorteia cores que combinam. Vale para a paleta da Forge: a cor no jogo vem do monstro no servidor.
+- Tudo fica na biblioteca do editor e sai em `Exportar meus pincéis`.
+
 ## Atalhos de teclado
 
 - `Ctrl+K`: paleta rápida de comandos e navegação.
