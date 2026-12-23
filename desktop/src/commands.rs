@@ -312,6 +312,7 @@ const BOT_SET_P: &[Param] = &[
             "ANTHROPIC_API_KEY",
             "DISCORD_OWNER_ID",
             "DISCORD_BUGS_CHANNEL_ID",
+            "DISCORD_SUGGESTIONS_CHANNEL_ID",
             "DISCORD_PATCH_CHANNEL_ID",
             "DISCORD_GUILD_ID",
             "DISCORD_ADMIN_ROLE_ID",

@@ -3891,7 +3891,8 @@ exit 0
         server = os.path.join(tmp, 'server')
         for d in (stub, bsrc, sysd, os.path.join(server, 'data')):
             os.makedirs(d)
-        for f in ('bot.py', 'bot_core.py', 'claude_client.py', 'changes_export.py', 'requirements.txt', '.env.example'):
+        for f in ('bot.py', 'bot_core.py', 'suggest_core.py', 'claude_client.py', 'changes_export.py', 'requirements.txt',
+                  '.env.example'):
             shutil.copy(os.path.join(HERE, 'discord_bot', f), bsrc)
         for f in ('chaos-discordbot.service', 'chaos-discordbot-sync.service', 'chaos-discordbot-sync.timer',
                   'chaos.logrotate'):
@@ -3977,7 +3978,7 @@ exit 0
         check(r.returncode == 0 and 'discord-bot install: ok' in r.stdout and 'missing settings: DISCORD_TOKEN' in r.stdout,
               'install: ' + r.stdout + r.stderr)
         check('installing python3-venv' in r.stdout, 'the install put python3-venv in first')
-        for f in ('bot.py', 'bot_core.py', 'claude_client.py'):
+        for f in ('bot.py', 'bot_core.py', 'suggest_core.py', 'claude_client.py'):
             check(os.path.exists(os.path.join(botdir, 'app', f)), 'install copies ' + f)
         check(stat.S_IMODE(os.stat(envf).st_mode) == 0o600, 'the settings file is mode 600')
         check('DISCORD_TOKEN=' in open(envf).read(), 'the settings file starts from .env.example')
@@ -4058,6 +4059,9 @@ exit 0
         r = run('set', 'DISCORD_BUGS_CHANNEL_ID', stdin='1567178340434059494\n')
         check(r.returncode == 0 and 'systemctl restart chaos-discordbot' in calls() and 'restarted' in r.stdout,
               'set: a running bot restarts with the new setting: ' + r.stdout + r.stderr)
+        r = run('set', 'DISCORD_SUGGESTIONS_CHANNEL_ID', stdin='1567178340434059495\n')
+        check(r.returncode == 0 and 'DISCORD_SUGGESTIONS_CHANNEL_ID=1567178340434059495' in open(envf).read(),
+              'set: the suggestions channel (O1096): ' + r.stdout + r.stderr)
         os.remove(os.path.join(stub, 'active'))
         r = run('set', 'ANTHROPIC_API_KEY', stdin=key + '\n')
         check(r.returncode == 0 and key not in r.stdout + r.stderr, 'set key')

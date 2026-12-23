@@ -2334,6 +2334,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: |
           python3 -I server/deploy/discord_bot/bot_core_test.py
+          python3 -I server/deploy/discord_bot/suggest_core_test.py
           python3 -I server/deploy/discord_bot/bot_test.py
           python3 -I server/deploy/discord_bot/claude_client_test.py
 
