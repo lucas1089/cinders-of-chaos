@@ -301,7 +301,8 @@ class Report(unittest.TestCase):
                  'maxMana': 900, 'worn': [{'slot': 'armor', 'id': 3, 'name': 'Robe'}], 'potions': [{'id': 1, 'name': 'mana potion', 'n': 4}],
                  'near': 4, 'onMe': 3, 'foes': 6, 'by': [['Ghoul', 3, 210]], 'source': 'server'}
         bot = {'acts': [1, 1], 'planned': 2, 'ok': 1, 'fail': 1, 'deaths': 1, 'retries': 0, 'stuck': 0, 'outcome': 'failed', 'level': 37,
-               'done': False, 'last': {'key': 'act:b:kill', 'result': 'fail', 'reason': 'died in combat'}, 'test_gold': gold}
+               'done': False, 'last': {'key': 'act:b:kill', 'result': 'fail', 'reason': 'died in combat'}, 'test_gold': gold,
+               'weapon': {'result': 'none', 'looks': 2, 'line': 'level 114: none better found (3 weapon(s) seen, 0 for the class)'}}
         state, job, out = (os.path.join(self.tmp, n) for n in ('s-gold', 'act-1', 'matrix-gold'))
         os.makedirs(state)
         with open(os.path.join(state, 'run.json'), 'w') as f:
@@ -316,6 +317,8 @@ class Report(unittest.TestCase):
                           (os.path.join(out, 'campaign-matrix-report.md'), 'act-1 Tester Aka')):
             text = read(path)
             self.assertIn('| %s | 81725 (61725 setup, 19990 helper, 10 kit) |' % who, text)
+            self.assertIn('1 **found none for the class**; 0 never looked.', text)
+            self.assertIn('| %s | none | 2 | level 114: none better found (3 weapon(s) seen, 0 for the class) |' % who, text)
             self.assertIn('| %s | 37 | act:b:kill | at 1,2,7; health 5/400, mana 0/900; wore armor Robe; potions 4 mana potion; 4 monsters near, '
                           '3 on it, 6 in view; hit by Ghoul 3x 210 (server) |' % who, text)
         m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))

@@ -11381,6 +11381,7 @@ def run(a):
             a.checks_timers = TX.load_timer_ids(sup)
         vocs = LT.parse_vocations(LT.read_text(os.path.join(a.server_dir, 'data', 'XML', 'vocations.xml')))
         a.checks_spells = load_check_spells(a.server_dir, vocs)
+    if a.checks or getattr(a, 'guided', False) or getattr(a, 'worldwalk', None):   # the story bot buys its own weapon too (story_weapon)
         a.checks_equip = TX.load_equip_rules(a.server_dir)   # O663: the weapons a class may wear
         a.checks_weapons = TW.load_weapon_stats(a.server_dir) or None   # O665: what a weapon is worth to the class's spells
     rot663 = os.path.join(HERE, '..', '..', 'client', 'overlay', 'modules', 'game_helperrotation', 'autorotation_data.lua')

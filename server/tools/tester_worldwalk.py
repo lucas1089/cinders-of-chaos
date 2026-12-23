@@ -241,6 +241,8 @@ POTION_TIERS = {
     'mana': ((0, 7620, 'mana potion', 50, 270), (50, 7589, 'strong mana potion', 80, 290),
              (80, 7590, 'great mana potion', 120, 310), (130, 26029, 'ultimate mana potion', 350, 310)),
 }
+WEAPON_REROLLS = 2     # fresh stocks of the Gambler a trip pays for while the hand holds a far too weak weapon and the stock has none for the class
+WEAPON_SLOTS = 2       # free backpack slots a weapon needs: its crate, and the old weapon it takes the place of
 STORY_GEAR_GOLD = 30000   # gold an act a bot set at a later act holds for the Gambler's pieces (story_gold)
 STORY_STUCK = 900.0    # seconds a story bot may go without progress (a target done, a level, 8 tiles walked) before it is stuck
 GEAR_EVERY = 5         # levels between two visits to the Gambler while the level gate hunts
@@ -996,8 +998,15 @@ async def potion_stock(io, record, stage):
         return None
     health = sum(counts.get(i, 0) for i in ids['health'])
     bot = bot_of(io)
+    bot.health_strong = counts.get(potion_tier('health', getattr(bot, 'level', None))[1], 0)   # those of its level: story_health
     bot.potion_read = (health, (getattr(bot, 'tally', None) or {}).get('potion:health', 0))   # health_potions_left
     return health, sum(counts.get(i, 0) for i in ids['mana'])
+
+
+def story_health(bot, held):
+    """the health potions that spare a bot a refill: only those of its level's tier. Run 51402979877: the 100 plain ones of the setup counted as a
+    full bag, so a bot of level 300 (2,600 health) walked on with them and never bought a stronger one"""
+    return min(held, getattr(bot, 'health_strong', held))
 
 
 async def story_tree(io, state):
@@ -1174,12 +1183,12 @@ async def camp_potions(io, ex, state, shop, record):
     record['mana_target'] = mana_target
     record['potions'] = list(names)
     enough = shop.get('enough') or (100, mana_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
-    if not before or (before[0] >= enough[0] and before[1] >= enough[1]):
+    if not before or (story_health(bot_of(io), before[0]) >= enough[0] and before[1] >= enough[1]):
         return 'foot'
     # Only the regular Loot Buyer can make room (or gold) here. No bag top-up or item drops.
     buyer = shop.get('buyer')
     gold = lambda stage: sum(int(record.get(stage + '_bag', {}).get(k, 0) or 0) for k in ('bank', 'money'))
-    cost = max(0, 100 - before[0]) * tier[0][3] + max(0, 100 - before[1]) * tier[1][3]   # the base refill: its gold first
+    cost = max(0, 100 - story_health(bot_of(io), before[0])) * tier[0][3] + max(0, 100 - before[1]) * tier[1][3]   # the base refill: its gold first
     short = any(k in record['before_bag'] for k in ('bank', 'money')) and gold('before') < cost
     if buyer and (record['before_bag'].get('slots') == 0 or short) and io.alive():
         how = await npc_leg(io, ex, state, buyer)
@@ -1197,7 +1206,7 @@ async def camp_potions(io, ex, state, shop, record):
     held = await stock('shop')
     if held and io.alive():
         record['at_shop'] = held
-        hp, mp = (max(0, 100 - n) for n in held)
+        hp, mp = max(0, 100 - story_health(bot_of(io), held[0])), max(0, 100 - held[1])
         # run 50965396987: a level 128 bot asked for 100 great mana potions (12,000) with 2,506 in the bank and the NPC sold none;
         # the order asks at most what the gold and the capacity pay (a stack over it is refused whole), the short part in the record.
         # The NPC sells the health line first, so the mana line (the shield is the Mystic's life) takes the gold and room first and the
@@ -1209,6 +1218,8 @@ async def camp_potions(io, ex, state, shop, record):
             purse = gold('shop')
             mana_row = afford_tier('mana', level, mp, purse)
             tier = afford_tier('health', level, hp, purse - min(mp, purse // mana_row[3]) * mana_row[3]), mana_row
+            if tier[0] != potion_tier('health', level):
+                hp = max(0, 100 - held[0])   # no gold for its level's: weaker ones only fill the count
             names = tier[0][2], tier[1][2]
             record['potions'] = list(names)
             mp = max(0, min(mp, purse // tier[1][3], free // tier[1][4]))
@@ -1312,6 +1323,144 @@ async def wear_bought(io, state, trip, initial=None):
     return g['worn']
 
 
+def weapon_line(w):
+    """one weapon look at the Gambler (story_weapon) in words"""
+    head = 'level %s: ' % w.get('level')
+    seen = '%d weapon(s) seen, %d for the class' % (w.get('seen', 0), w.get('fit', 0))
+    if w.get('rerolls'):
+        seen += ', %d new stock(s) for %d gold' % (w['rerolls'], w.get('reroll_gold', 0))
+    what = 'item %s (item level %s, power %s over %s) for %s gold' % (w.get('id'), w.get('il'), w.get('power'), w.get('hand_power'), w.get('price'))
+    return head + {'worn': 'bought and wore ' + what, 'bag': 'bought but not in the hand: ' + what, 'refused': 'the Gambler did not sell ' + what,
+                   'gold': 'found, not enough gold: ' + what + ', %s to spend' % w.get('spend'), 'none': 'none better found',
+                   'kept': 'the hand holds the best', 'unknown': 'not looked at'}.get(w.get('result'), str(w.get('result'))) \
+        + ' (%s%s)' % (seen, '; ' + w['note'] if w.get('note') else '')
+
+
+async def story_weapon(io, state, trip, a, gold, keep, slots=None):
+    """The story bot buys the weapon of its own hand with its own gold (owner's gate F1; run 51402979877: all 161 deaths with the starting wand).
+    `a` the open Gambler window. The best weapon the class's spells can use (tester_checks.weapon_pick by power), before the armour; when the stock has
+    none and the hand is far under its level, at most WEAPON_REROLLS paid new stocks. Never the test gold of gold_enough, never the potions'
+    gold (`keep`), never with under WEAPON_SLOTS free `slots` (the crate would go to the inbox). -> (the window's last state, the gold left); trip['weapon'] says what happened, for the report: a bot that found no weapon is not
+    a bot the map was too hard for"""
+    bot, level, cls = bot_of(io), trip['level'], getattr(bot_of(io), 'cls', None)
+    w = trip['weapon'] = {'level': level, 'result': 'unknown', 'seen': 0, 'fit': 0}
+    state.setdefault('weapons', []).append(w)
+    power = TX.weapon_power_fn(io, cls)
+    if power is None:
+        w['note'] = 'no weapon numbers for the class'
+        return a, gold
+    found, why = await TX.found_look(io)
+    hands = (found or {}).get('hands')
+    if not isinstance(hands, dict):
+        w['note'] = why or 'the helper reads no hands'
+        return a, gold
+    worn = TX.hand_weapon(hands)
+    il, hand = int((worn or {}).get('il') or 0), (power(worn) if worn else 0) or 0
+    w['hand_power'] = round(hand)
+    allowed = TX.equip_fitter(io, cls, level)
+    fits = lambda row: allowed(row) and (power(row) or 0) > 0
+    trip['hands'] = hands
+    if TX.weapon_held(hands, il, fits=fits, power=power, worn_power=hand) is not None:
+        w['result'], w['note'] = 'kept', 'a better one is in the bag already'
+        return a, gold
+    if isinstance(slots, int) and slots < WEAPON_SLOTS:
+        w['note'] = 'only %d free backpack slots' % slots
+        return a, gold
+    seen = set()
+
+    def look(state_):
+        rows = [e for e in state_.get('items') or [] if isinstance(e, dict) and e.get('sn') == 'Weapon']
+        fresh = [e for e in rows if (w.get('rerolls', 0), e.get('i')) not in seen]
+        seen.update((w.get('rerolls', 0), e.get('i')) for e in fresh)
+        w['seen'] += len(fresh)
+        w['fit'] += sum(1 for e in fresh if fits(e))
+        better = TX.weapon_pick(rows, il, fits=fits, power=power, worn_power=hand)
+        pays = TX.weapon_pick(rows, il, cap=min(TX.GEAR_WEAPON_CAP, max(0, gold - keep)), fits=fits, power=power, worn_power=hand)
+        return pays, better, max([int(e.get('p') or 0) for e in rows] or [0])
+
+    row, better, dear = look(a)
+    short = TX.TW is not None and TX.TW.power_short(hand, level, cls)
+    while better is None and short and io.alive() and w.get('rerolls', 0) < WEAPON_REROLLS:
+        price = int(a.get('reroll') or 0)
+        # a new stock costs half an armour piece of the level: only when a weapon can still be paid after it
+        if price <= 0 or gold - keep < price + max(dear, 3 * price // (2 ** w.get('rerolls', 0))):
+            w['note'] = 'no gold for a new stock (%d, %d to spend)' % (price, gold - keep) if price > 0 else 'no new stock left in this window'
+            break
+        await io.sleep(TX.GAMBLE_GAP)
+        got = await io.request('gamble', 'reroll', {'w': a.get('w')}, ('state', 'result'), ANSWER)
+        await io.sleep(1.0)
+        again = await io.request('gamble', 'open', {}, ('state',), ANSWER)
+        b = (again or {}).get('data') if isinstance(again, dict) else None
+        if not isinstance(b, dict) or not b.get('items') or b.get('rerolls') == a.get('rerolls'):
+            w['note'] = 'no new stock (%s)' % TX.gamble_refusal(got, b)
+            a = b if isinstance(b, dict) and b.get('items') else a
+            break
+        a, gold = b, gold - price
+        w['rerolls'], w['reroll_gold'] = w.get('rerolls', 0) + 1, w.get('reroll_gold', 0) + price
+        row, better, dear = look(a)
+    pick = row or better
+    if pick is None:
+        w['result'] = 'none' if short else 'kept'
+        return a, gold
+    w.update(id=pick.get('id'), il=int(pick.get('l') or 0), power=round(power(pick) or 0), price=int(pick['p']), spend=max(0, gold - keep))
+    if row is None:
+        w['result'] = 'gold'
+        return a, gold
+    if not io.alive():
+        return a, gold
+    await io.sleep(TX.GAMBLE_GAP)
+    got = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), ANSWER)
+    await io.sleep(1.0)
+    again = await io.request('gamble', 'open', {}, ('state',), ANSWER)
+    b = (again or {}).get('data') if isinstance(again, dict) else None
+    now = next((e for e in (b or {}).get('items') or [] if e.get('i') == row.get('i')), None) if isinstance(b, dict) else None
+    if now is None or not now.get('sold'):
+        w['result'], w['note'] = 'refused', TX.gamble_refusal(got, b)
+        return (b if isinstance(b, dict) and b.get('items') else a), gold
+    w['result'] = 'bag'   # until story_weapon_wear sees it in the hand
+    trip['bought'].append('Weapon l%s for %d' % (row.get('l'), int(row['p'])))
+    return b, gold - int(row['p'])
+
+
+async def story_weapon_wear(io, state, trip):
+    """the best weapon of the backpack onto the hand (tester_checks.wear_weapon), the one just bought or one of an earlier trip"""
+    w = trip.get('weapon')
+    hands = trip.pop('hands', None)
+    if not w or hands is None or not io.alive() or not hasattr(io, 'wear') or w['result'] not in ('bag', 'kept'):
+        return
+    bot, cls = bot_of(io), getattr(bot_of(io), 'cls', None)
+    found, _ = await TX.found_look(io)
+    hands = (found or {}).get('hands') or hands
+    power, worn = TX.weapon_power_fn(io, cls), TX.hand_weapon(hands)
+    if w['result'] == 'bag' and worn and worn.get('id') == w.get('id'):
+        w['result'] = 'worn'   # an empty hand takes it at the delivery
+        return
+    allowed = TX.equip_fitter(io, cls, getattr(bot, 'level', trip['level']))
+    mine = TX.weapon_held(hands, int((worn or {}).get('il') or 0), fits=lambda r: allowed(r) and (power(r) or 0) > 0, power=power,
+                          worn_power=(power(worn) if worn else 0) or 0)
+    if mine is None:
+        if w['result'] == 'bag':
+            w['note'] = 'not in the backpack'
+        return
+    g = {'worn': 0, 'pieces': [], 'notes': []}
+    if await TX.wear_weapon(io, g, mine, worn, room=False):   # never `!tester bag`: it gives potions
+        if w['result'] == 'kept':
+            w.update(id=mine.get('id'), il=mine.get('il'), power=round(power(mine) or 0), price=0)
+        w['result'] = 'worn'
+    else:
+        w['note'] = '; '.join(g['notes'][:1])[:200]
+
+
+def weapon_tally(looks):
+    """a bot's weapon looks for the report: {'result': worn / bag / refused / gold / none / kept / unknown, 'looks', 'line'}, or None. The best
+    result of the run counts, its last look with it is the line"""
+    order = ('worn', 'bag', 'refused', 'gold', 'none', 'kept', 'unknown')
+    if not looks:
+        return None
+    best = min((w.get('result') for w in looks), key=lambda r: order.index(r) if r in order else len(order))
+    return {'result': best, 'looks': len(looks), 'line': weapon_line([w for w in looks if w.get('result') == best][-1])}
+
+
 async def story_gear(io, ex, state, gambler, record, mana=100):
     """O1050: on foot to the Gambler, pieces bought with the bot's own gold (gear_buys), then the backpack's best pieces worn
     (tester_checks.gear_wear: the paper doll, the server's class and level rules). No gold grant, no helper walk"""
@@ -1330,8 +1479,10 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
         return how
     bag = await potion_stock(io, trip, 'gold')
     gold = sum(trip.get('gold_bag', {}).get(k, 0) for k in ('bank', 'money')) if bag is not None else 0
+    if bag is not None:
+        bag = story_health(bot, bag[0]), bag[1]
     keep = trip['keep'] = potion_keep(bag, prices=(potion_tier('health', level)[3], potion_tier('mana', level)[3]), mana=mana)
-    trip.pop('gold_bag', None)
+    slots = trip.pop('gold_bag', {}).get('slots')
     last = state.setdefault('gear_l', {})
     purchased = {}
     before = None
@@ -1341,6 +1492,7 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
         if not isinstance(a, dict):
             trip['notes'].append('no state in the Gambler window')
             return 'foot'
+        a, gold = await story_weapon(io, state, trip, a, gold, keep, slots)
         buys = gear_buys(a.get('items'), last, gold, keep)
         if not buys:
             trip['notes'].append(gear_none_note(a.get('items'), last, gold, keep))
@@ -1370,6 +1522,7 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
         now_lv = getattr(bot, 'level', level)
         if isinstance(now_lv, int) and now_lv > state.get('gear_at', 0):
             state['gear_at'] = now_lv
+    await story_weapon_wear(io, state, trip)
     if io.alive() and hasattr(io, 'wear'):
         # addItemEx can fill an empty slot before the first drag. Count only a matching
         # server id in that slot, never a sold flag, an old piece or a backpack delivery.
@@ -1385,7 +1538,8 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
             trip['notes'].append('no wear confirmed after purchase')
     log = getattr(getattr(bot, 'results', None), 'log', None)
     if callable(log):
-        log(bot, 'do', 'gambler: bought %s; wore %d' % (', '.join(trip['bought']) or 'nothing', trip.get('worn', 0)))
+        log(bot, 'do', 'gambler: bought %s; wore %d; weapon: %s' % (', '.join(trip['bought']) or 'nothing', trip.get('worn', 0),
+                                                                    weapon_line(trip['weapon']) if trip.get('weapon') else 'not looked at'))
     return 'foot'
 
 
@@ -1726,6 +1880,7 @@ def story_fold(run, mine, name, deaths=0, level=None, extra=None):
         'level': level, 'secs': sum(r.get('secs', 0) for r in sub['rows']),
         'last': {'key': last['key'], 'result': last['result'], 'reason': last['reason']} if last else None,
         'done': bool(t['planned']) and t['ok'] == t['planned'], 'potions': potion_flow(sub['rows']),
+        'weapon': weapon_tally(sub.get('weapons')),   # the weapon it bought itself, or why none
         'credit_waits': dict(sub.get('credit_waits') or {})}   # s each kill step's wait reached (CREDIT_WAIT, grown by CREDIT_IDLE)
     if extra:
         run['story'][name].update(extra)
