@@ -13582,6 +13582,9 @@ This check runs only when selected alone. The guided checklist and `closed_rift_
   The job log prints the check rows too.
   The 30-second blocked-path check counts walking time only. The server owns the clock and revives. A death continues the same run without another key, gear or town trip.
   The tier-one layout allows 1,000 seconds and normally three lives including the last one. The third death ends it.
+* The helper (v89) puts its damage counter on every monster of the run each time the bot reads the rift state. The bot
+  clicks its own target, so the helper's aim no longer does it: two won rifts of run 51395365976 (Mystic, Ninja) failed
+  with 0 damage counted on the dead guardian. The counter changes no hit.
 * PASS requires observed movement, the pack quota, direct weapon and spell damage on both packs and guardian,
   the same solo run ending in success before its deadline and a fresh Atlas gaining at least one earned and free point.
   The damage numbers are positive health-change event inputs on targeted monsters, not net HP loss or DPS.

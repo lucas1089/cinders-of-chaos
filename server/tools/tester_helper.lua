@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 88
+HELPER_VERSION = 89
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -1882,6 +1882,9 @@ function commands.rift(player, arg)
 	end
 	local itk = ItemType(cfg.key.itemId)
 	local run = RF.runOf and RF.runOf[player:getId()]
+	if run and H.riftCombatOnly() then
+		H.riftWatch(run)
+	end
 	local combat = run and H.riftCombatOnly() and os.getenv("LT_WORLD") == "campaign" and {
 		limit = run.limit, livesMax = run.livesMax, deaths = run.deaths, hits = run.testerHits, seal = run.testerSealUsed} or nil
 	tell(player, "rift", H.riftAnswer(probe, {tier = tierOf(), keyClientId = itk and itk:getClientId() or 0, combat = combat})) -- O671: the key the bag holds is used by its client id
@@ -5622,6 +5625,20 @@ function H.riftHit(run, id, origin, damage)
 		local key = phase .. kind
 		run.testerHits = run.testerHits or {}
 		run.testerHits[key] = (run.testerHits[key] or 0) + damage
+	end
+end
+
+-- v89: the damage event on every monster of the run, once each. The bot clicks its own target, so the aim of the loop no longer puts it there
+function H.riftWatch(run)
+	run.testerWatched = run.testerWatched or {}
+	for _, ids in ipairs({run.aliveIds or {}, run.bossIds or {}}) do
+		for id in pairs(ids) do
+			local m = not run.testerWatched[id] and Monster(id)
+			if m then
+				m:registerEvent("TesterHelperDealt")
+				run.testerWatched[id] = true
+			end
+		end
 	end
 end
 

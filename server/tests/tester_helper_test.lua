@@ -2564,6 +2564,16 @@ do
 		eq(run.testerHits.packSpell, 4, "rift pack spell")
 		eq(run.testerHits.bossWeapon, 19, "rift guardian ranged and Mystic wand")
 		eq(run.testerHits.bossSpell, 3, "rift guardian spell only during combat")
+		do -- v89: every monster of the run carries the damage event, put on once
+			local was, put = Monster, {}
+			Monster = function(id) return id ~= 3 and {registerEvent = function(_, n) put[#put + 1] = id .. n end} or nil end
+			local w = {aliveIds = {[1] = true, [3] = true}, bossIds = {}}
+			H.riftWatch(w)
+			w.bossIds[2] = true
+			H.riftWatch(w)
+			Monster = was
+			eq(table.concat(put, " "), "1TesterHelperDealt 2TesterHelperDealt", "the pack, then the guardian once it is there")
+		end
 	end
 	local riftClose, given = 0, 0
 	local rcfg = {key = {itemId = 4444}, maxTier = 5}
