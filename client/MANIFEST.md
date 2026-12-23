@@ -5101,7 +5101,7 @@ holds the font file used, its `OFL.txt` and a README (source URL, version, upstr
 | Alegreya Sans | AlegreyaSans-Medium.ttf (2.004) | `chaos-body-13px`, `chaos-body-12px` | `body` (off) | trial body font: Codex paragraphs, only when switched on |
 | | | `chaos-outline-11px` (antialiased border) | `outline`, `outlineSmall` | text straight over the game picture: the login scene's monster names, the modifier line over monsters (`game_monsterbar`) (the 12 px size, unused, was dropped 2026-10-14 for the splash's room) |
 
-| PT Sans | PT_Sans-Web-Regular.ttf (2.003) | `chaos-ui-10px`, `chaos-ui-bold-9px`, `chaos-ui-rounded-8px` / `-10px` / `-11px` (hinted monochrome, pixel accents) | none: they replace stock fonts by name | `verdana-9px`, `verdana-9px-bold`, `verdana-9px-rounded`, `verdana-11px-rounded` (the main button and panel font), `verdana-11px-rounded-lowspace`, `verdana-8px-rounded` |
+| PT Sans | PT_Sans-Web-Regular.ttf (2.003) | `chaos-ui-10px`, `chaos-ui-rounded-8px` (hinted monochrome, pixel accents); `chaos-ui-soft-13px` / `-11px`, `chaos-ui-strong-11px` (antialiased, soft border; O1097) | none: they replace stock fonts by name | `verdana-9px`, `verdana-9px-bold`, `verdana-9px-rounded`, `verdana-11px-rounded` (the main button and panel font), `verdana-11px-rounded-lowspace`, `verdana-8px-rounded` |
 
 **O888: Cinzel Decorative titles and Terminus.** Cinzel Decorative Bold (google/fonts `ofl/cinzeldecorative`, fetched from the repository's main branch 2026-12-06) is Cinzel with swash capitals; its sheet `chaos-title-15px` keeps the cell slot of the Cinzel title sheet (512), so the font atlas stays as full as before, and the line height grows by one pixel (22 to 23). `check_text_fit.py` passes. Terminus TTF 4.49.3 (OFL, https://files.ax86.net/terminus-ttf/) becomes `chaos-mono-12px` (hinted monochrome, 6 x 12 cells, a 256 slot) in `data/fonts-extra/` with `OFL-Terminus.txt`. It is not loaded: `client_styles` imports only `data/fonts/`, the atlas has no free 256 slot, and the client has no chat font option (the terminal module is a stub). A module can `g_fonts.importFont` it once a slot is free. `OFL-CinzelDecorative.txt` ships in `data/fonts/chaos/`.
 
@@ -5178,6 +5178,16 @@ on purpose. `--atlas-check` on the assembled client: 34 fonts, everything fits, 
 its plain letter), `PixelAccents`. Run in the Linux client: the pt-BR login screen draws "Versão", "Idioma:
 Português (Brasil)", "OPÇÕES", "CRÉDITOS" right; the English one keeps its layout. The login panels' English words
 are base patch 0054 (`BASE.md`).
+
+**O1097: the body text is antialiased.** The body, caption and count fonts (`verdana-11px-rounded` and its `-lowspace`
+twin, `verdana-9px-rounded`, `verdana-9px-bold`) were one-colour hinted pixels, made bold, with a hard black rim and 2 px
+between the letters: nearly every text of the interface read as noise, and longer pt-BR texts were cut ("Mostrar
+conclu...", "Desbloqueadas recenteme..."). They are PT Sans with a soft 1 px border now (`chaos-ui-soft-13px`,
+`chaos-ui-soft-11px`, `chaos-ui-strong-11px`): larger letters, about 10% narrower, the same names, heights, line advance and 256
+slots, so no style changes. The two small fonts have a cell one row taller (13 x 14) and all have a wider word space.
+`make_fonts.py --ink-gamma G` (below 1) fills the half-covered pixels of thin stems, so light text stays bright on
+coloured bars and over the map. The kit's inputs draw their placeholder in the body font (`placeholder-font`). Seen in
+the Linux client, every window at 1280 x 720 and 960 x 540 (UI tour).
 
 **Licence.** The OFL allows bundling the fonts and fonts made from them with the game (free or sold) if every copy
 carries the copyright notice and the licence, the fonts are never sold by themselves and stay under the OFL. So

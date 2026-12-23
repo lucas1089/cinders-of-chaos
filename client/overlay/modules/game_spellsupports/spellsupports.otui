@@ -343,6 +343,7 @@ ChaosKitMainWindow
     anchors.left: details.left
     margin-top: 6
     height: 16
+    text-auto-resize: true
     !text: tr('Your support runes (select one, then Socket; or drag it onto a socket)')
 
   ChaosKitPanel
