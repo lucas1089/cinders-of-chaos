@@ -18,6 +18,22 @@ EN = STATIC / "lang_en.json"
 WORD = re.compile(r"[A-Za-zÀ-ÿ]{2,}")
 PT = re.compile(r"[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]")
 PTW = re.compile(r"\b(de|da|do|das|dos|em|no|na|um|uma|os|as|para|por|com|sem|que|ou|mais|ao|já|só|este|esta|deste|desta|cada|quando|fora|ainda)\b", re.I)
+# Portuguese words with no accent: enough alone, "5 moedas" is a text
+PTN = set("""
+aberto achados agora alterado alvo alvos andar andares anotada antes apaga aprovada aqui arquivo arquivos arrumados artes
+ataque busca buscar campanha campo cancelada canto capturas carregado casas categoria centro certa chave checagens chefe
+cidade clara cliente coisa colados combate como conjura contraste copiada cores corpo corrija criado criaturas dano dele
+dentro depois desenhar desfaz desfeito detalhe detectado detectar devolve disso dois dono duplicados durar efeitos elemento
+encontrados enfeites enquanto escolha espera estar estudar etapas excluir exportado falhou faltam fazer fechado fica folha
+forma gerado gerador golpe grandes gravar grupos guarda guardado idiomas igual imagens iniciado inteira inteiro interrompam
+isolado itens jeito jogadores largura leitura lidos linhas lugar lugares luta luzes magia magias manchas mapa mapas mediana
+meia menor minutos modelo moedas moitas monstro monstros montado montagem montarias mostrando muda mudado mudam mudaram mudou
+nenhum nenhuma noite nome nota objetos ocupa olho ouro outra palavras para parado parede parou parte passe passos pedido
+pedra pequenas personagem plano pode ponta precisa preenchidos pretos principal prioridade prontos publicado quadrados quadro
+quadros qualquer quebrem ramo rascunho recebem refinado refine regra removido requer responde rosa saiu salvar salvo saque
+segura seguro selecionados semente senha servidor silhueta sobe sobre somente sozinho tarefa teleportes templo temporada
+teste tira tirados todos travado trazidos tudo usar valor vazio vida zero zona zonas
+""".split())
 # attributes a player of the page reads
 SHOWN = ("title", "placeholder", "aria-label", "data-tip", "alt", "label")
 
@@ -129,6 +145,8 @@ def shown(text):
     if not WORD.search(t):
         return False
     if PT.search(t) or " " in t and PTW.search(t) and not re.search(r"[<>=;]|\bno-|^[a-z-]+: ", t):
+        return True
+    if {w.lower() for w in WORD.findall(t)} & PTN and (" " in t or t[-1:] in ":.,") and not re.search(r"[<>=;/_`]|\w-\w", t):
         return True
     if re.search(r"[<>=;{}]|^[.#/]|\.(js|py|lua|json|xml|csv|png)\b|^[a-z][\w-]*( [a-z][\w-]*)*$|^[\w./:-]*[/_:][\w./:-]*$|^[A-Z][A-Z_0-9]+$|^[a-z]+[A-Z]\w*$", t):
         return " " in t and bool(re.search(r"^[A-Z].*[a-z] [a-z]", t)) and not re.search(r"[<>=;{}]", t)

@@ -26,6 +26,7 @@
         if (!m) continue;
         let k = 0;
         const value = (i) => { const v = m[i] || ''; return deep < 3 ? spaced(v, deep + 1) : v; };
+        if (s.solid < 4 && !m.slice(1).every((v) => /^[\d.,%\s]+$/.test(v))) continue; // "{} de {}" is for "3 de 8", not for "Moedas de platina"
         // "Andar {}" is a text for "Andar 7", not for the title "Andar mais fluido": a short frame wants a value, not the rest of a sentence
         if (s.solid < 12 && m.slice(1).some((v) => /^[a-zà-ÿ]\S* /.test(v) && value(m.indexOf(v)) === v)) continue;
         return s.en.replace(/\{(\d?)\}/g, (_, n) => value(n ? Number(n) : (k += 1)));
@@ -38,6 +39,7 @@
       if (!letters(core)) return text;
       let out = one(core, deep);
       if (out === core && /[.!?] /.test(core)) out = core.split(/(?<=[.!?]) /).map((q) => one(q, deep)).join(' ');
+      if (out === core && core.includes(' · ')) out = core.split(' · ').map((q) => one(q, deep)).join(' · ');
       return out === core ? text : m[1] + out + m[3];
     }
     return (text) => {

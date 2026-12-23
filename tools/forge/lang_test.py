@@ -41,7 +41,7 @@ const read = reader({ 'Gravar': 'Save', 'Nível {}. Não nasce.': 'Level {}. Doe
 assert.equal(read('Andar '), 'Floor '); assert.equal(read('Andar 7'), 'Floor 7'); assert.equal(read('Andar mais fluido'), 'Andar mais fluido');
 assert.equal(read('Gravar'), 'Save'); assert.equal(read('  Gravar\\n'), '  Save\\n');
 assert.equal(read('Nível 5. Não nasce.'), 'Level 5. Does not spawn.');
-assert.equal(read('a de b'), 'b of a'); assert.equal(read('Não Gravar'), 'Not Save'); assert.equal(read('Pronto. Gravar'), 'Done. Save');
+assert.equal(read('3 de 8'), '8 of 3'); assert.equal(read('Moedas de platina'), 'Moedas de platina'); assert.equal(read('x · Gravar'), 'x · Save'); assert.equal(read('Não Gravar'), 'Not Save'); assert.equal(read('Pronto. Gravar'), 'Done. Save');
 assert.equal(read('3 x 4'), '3 x 4'); assert.equal(read('Dragão'), 'Dragão'); assert.equal(read('$& Gravar'), '$& Gravar');
 const table = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8')), all = reader(table), t0 = Date.now();
 for (const pt of Object.keys(table)) if (!pt.includes('{}')) assert.equal(all(pt), table[pt]);
