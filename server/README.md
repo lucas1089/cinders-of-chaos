@@ -44738,11 +44738,11 @@ that its last tile is the tile the missile is sent to, so the middle of the pict
 - **Nothing else moves.** The patch only adds lines. Combat, monsters, weapons, `sendDistanceEffect` and the live cast keep their functions. A
   missile swapped by `Game.setMissileEffect` (0045) goes the plain way: it is another picture, at the offset of the swap.
 - **Who uses it.** Only the door of the new spells, for a table row with `dx`, `dy`. The rows come from `tools/map_new_spell_pack_fx.py` and
-  `tools/map_spellcraft4_fx.py`, which read the offset of the art from the catalog: a swapped figure brings its own. Today 23 figures: 269 274
-  276 277 279 282 283 294 295 299 300 301 302 304 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. On pair 122
+  `tools/map_spellcraft4_fx.py`, which read the offset of the art from the catalog: a swapped figure brings its own. Today 22 figures: 269 274
+  276 277 279 282 283 294 295 299 300 301 302 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. On pair 122
   Static Orb sends the 443, 1 x 1, with no offset.
 - **Engine without the patch.** The door asks whether the position has the method. Without it Skeletal Volley (299) keeps its two sends
-  (`C.TWO_SENDS`) and the other 22 fly the plain line, as before. So the Lua may go out before the engine.
+  (`C.TWO_SENDS`) and the other 21 fly the plain line, as before. So the Lua may go out before the engine.
 - **Own effects.** `chaos_fx_owner.lua` wraps the new method too and marks the missile at the moved tile (O567).
 - **Tests.** `tools/chaosmissileart_test.cpp` (pure rules, also under sanitizers); `tools/missile_art_patch_test.py` (shape, only additions, applies on
   its own context; with `SRC_TREE` it cuts the real functions out of the engine, compiles them with stubs and compares 5760 plain sends byte for
@@ -49207,17 +49207,26 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
   as a ringed ball (308): it sends the skulls and bones `sc3_grave_swarm` (299). That art is 3 x 3 and stands one tile up
   and left of its line, so its row carries `dx`, `dy` and the door moves both ends. `craft_check.py` fails both figures (6 and 4 rows off, 3
   allowed): the owner saw them and accepted both as visual exceptions (2026-12-22). Test: `tools/map_new_spell_pack_fx_test.py`.
-- **Every 3 x 3 projectile on its line (owner 2026-12-22).** The tool writes the `dx`, `dy` of the art for every missile row that has one: 23 of
+- **Five figures swapped (owner 2026-12-22, decision sheet, "Sim, seguir todas").** Hallowed Spear (420) sends the original
+  ethereal spear, missile 28, in place of 304; Unwavering Focus (361) `mv_status_riposte_gold` 8303 in place of 9006; Still Mind
+  (396) `mv_circle_prayer_circle_spirit` 8012 in place of 8478; Mantra of Flowing Chi (414) `mv_aura_verdant_spiral_wind` 7991 in
+  place of 8486; Shadow Bind (353) `mv_aura_frozen_mist_shadow` 7944 in place of 9007. Only the figure changes. Missile 28 is one
+  byte, so its row has no `fb` and one send serves every client (`STOCK` in the tool: a hand row only); monsters and the Bone Spear
+  fallback send it too. 8303 goes out at 0,0, the place of the sheet (`PLACE`): the swords stand over the head. The spells keep
+  their sounds (`SOUND` of `client/tools/gen_effect_sounds.py`). A figure the owner had replaced is given to no other name
+  (`REPLACED`), else the rule would move five other spells. `keep` rows of `spellcraft4_spell_overrides.csv` hold the five at pair
+  122. With HD effects on they keep these figures (`hd_fx_map.csv`).
+- **Every 3 x 3 projectile on its line (owner 2026-12-22).** The tool writes the `dx`, `dy` of the art for every missile row that has one: 22 of
   the 24. The engine moves the two ends only for a client that draws the art ("Send offset of a missile's art (src-patch 0107)").
 - **An engine without src-patch 0107.** It swaps a wide id for its one-byte fallback per connection, after the positions are fixed
   (src-patch 0094). There `C.shoot` sends the 299 in two packets: the blank missile 419 on the plain line, whose fallback is the row's
-  `fb`, then the art on the moved line with no fallback. The other 22 keep the plain line. Keep 419 blank (the padding of the Templar
+  `fb`, then the art on the moved line with no fallback. The other 21 keep the plain line. Keep 419 blank (the padding of the Templar
   block). Test: the two observers of `tests/new_spell_fx_test.lua`.
 - **Door.** `chaos_new_spell_fx.lua` reads the pack ids first (`C.PACK`), the code art after. A wave or line spell
   with a heading set sends one effect from the caster facing its way (`_attackkit.lua`). The gate stays pair 121.
   A pack missile above 255 falls back to its one-byte `fb` on an old client (O737).
 - **Counts** by line: Mystic 43, Monk 36, Ranger 36, Necromancer 32, Thief 32, Templar 31, Warrior 30.
-  By set: 98 of O896 (sc3), 142 of O735 (81 mv, 32 m3, 29 m4); the 19 plain alts 8 sc3, 11 O735.
+  By set: 94 of O896 (sc3), 145 of O735 (84 mv, 31 m3, 30 m4), 1 original missile; the 19 plain alts 8 sc3, 11 O735.
 - Tests: `tests/new_spell_fx_test.lua` (every id in the sets, tags, no id twice, headings, missiles and the door).
 
 ## Owner outfits (O1026) (`data/lib/chaos_owner_outfits.lua`, `data/lib/chaos_owner_outfits_ids.lua`, install step `outfits`, gate `chaosClientPair` 122)

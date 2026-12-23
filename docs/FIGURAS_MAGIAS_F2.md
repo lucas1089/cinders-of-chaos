@@ -49,6 +49,8 @@ Par 121, até 3 medidas fora da faixa:
 
 Outros 98 ids de efeito original estão vazios no par. A leitura nova os reprova como `EMPTY`; o jogo não tem desenho neles.
 
+Depois das cinco trocas de 2026-12-22 a contagem das 392 enviadas é **371 PASS e 21 FAIL**. As cinco novas passam.
+
 **A faixa continua a mesma.** Com a leitura nova ela ainda aprova 98% dos efeitos originais e 90% dos mísseis originais.
 Refeita com a leitura nova, a dos efeitos quase não se move. O maior passo é o `fade_last`, de 0,904 para 0,842.
 Três efeitos enviados passariam a reprovar por pouco (7615, 8481 e 9026) e nenhum sairia da lista.
@@ -71,14 +73,17 @@ O `live` só passa se cada figura enviada passa ou está na lista **com as mesma
 Ele acusa figura nova fora da lista, falha ou direção nova numa figura listada, valor que mudou e entrada que não falha mais.
 **Estar na lista não é estar aceita.** Só as linhas "aceita pelo dono" são. As outras seguem abertas no F2.
 
-São **26 figuras enviadas** na lista: 14 efeitos e 12 mísseis. Antes eram 41 a revisar. As 15 que o comando não media saíram, porque agora são medidas e passam. O 299 e o 338 tomaram o lugar do 308 e do 333.
+São **21 figuras enviadas** na lista: 10 efeitos e 11 mísseis. Eram 41 a revisar. Saíram as 15 que o comando não media, porque agora são medidas e passam. O 299 e o 338 tomaram o lugar do 308 e do 333. Depois saíram as cinco que o dono mandou trocar.
 
 | Situação | Figuras |
 |---|---|
-| Aceitas pelo dono | 5 (mísseis 299, 330, 338, 339 e 353) |
-| Pendentes | 21 |
+| Aceitas pelo dono | 21 |
+| Pendentes | 0 |
 
-**Situação.** O dono viu e aprovou nos vídeos as magias das outras 24, e o 299 e o 338 pelas imagens. Isso cobre a parte visual do critério, não a medida.
+**Situação.** O dono aceitou as 21 como exceção em 2026-12-22. Ele viu as imagens e sabe que elas reprovam no `craft_check.py`. Nenhuma está pendente.
+Dezesseis vieram da folha de decisão do mesmo dia, que ele respondeu com "Sim, seguir todas": os efeitos 7503, 7522, 7536, 7626, 8761, 8998, 9009, 9010, 9011 e 9013 e os mísseis 269, 277, 279, 283, 294 e 301.
+A aceitação vale para a figura com as falhas da lista. Se `live --write` medir outras falhas numa figura aceita, ela volta para "em avaliação".
+**O 7626 (321 Thunder Cage) e o 9013 (371 Enfeeble) valem só para o Par 121.** No Par 122 essas duas magias enviam outras figuras, que ainda precisam de medida e de aprovação.
 Os mísseis **338** (265 Anvil Toss) e **299** (382 Skeletal Volley) são **exceções aceitas pelo dono** em 2026-12-22. Ele viu as imagens e sabe que as duas reprovam no `craft_check.py`.
 Eles entraram com o PR [#855](https://github.com/lucas1089/cinders-of-chaos/pull/855), no lugar do 333 e do 308.
 Os mísseis **330** (268 Colossus Rebound), **339** (295 Crossfire) e **353** (337 Venom Dart) também são **exceções aceitas pelo dono** em 2026-12-22, vendo as imagens. Ele aceitou o desenho.
@@ -106,28 +111,23 @@ As medidas: `art_w` e `art_h` são largura e altura em pixels; `semi_share`, a p
 <!-- new_spell_craft.py: início da lista -->
 | Figura | Magia | Situação | Medidas fora da faixa |
 |---|---|---|---|
-| efeito 7503 `thief_petals` | 358 Falling Petal Counter | pendente | `fade_last` 0,976, `noise` 64,295, `phases` 24, `specks` 0,106 |
-| efeito 7522 `templar_oath_spikes` | 442 Sentinel's Oath | pendente | `colour_density` 0,013, `fade_last` 0,97, `noise` 65,879, `phases` 24 |
-| efeito 7536 `necromancer_soul_harvest` | 379 Soul Harvest | pendente | `change` 0,307, `colour_density` 0,005, `fade_last` 0,984, `phases` 20 |
-| efeito 7626 `mystic_cage_bolt` | 321 Thunder Cage | pendente | `change` 0,974, `colour_density` 0,009, `noise` 67,677, `tail_dither` 0,12 |
-| efeito 8478 `monk_still_mind` | 396 Still Mind | pendente | `change` 0,37, `colour_density` 0,008, `dither` 0,003, `fade_last` 0,997, `phases` 24, `tail_dither` 0,003 |
-| efeito 8486 `monk_flowing_mantra` | 414 Mantra of Flowing Chi | pendente | `change` 0,382, `colour_density` 0,012, `fade_last` 0,982, `phases` 24, `tail_dither` 0,001 |
-| efeito 8761 `necromancer_bone_cage` | 389 Bone Cage | pendente | `change` 0,478, `colour_density` 0,01, `noise` 48,723, `phases` 20 |
-| efeito 8998 `mystic_unravel` | 317 Elemental Unravel | pendente | `change` 0,403, `dither` 0,01, `fade_last` 0,921, `phases` 24, `tail_dither` 0,005 |
-| efeito 9006 `thief_focus` | 361 Unwavering Focus | pendente | `change` 0,284, `fade_last` 0,925, `noise` 48,565, `phases` 24, `tail_dither` 0,005 |
-| efeito 9007 `thief_bind` | 353 Shadow Bind | pendente | `change` 0,457, `dither` 0,002, `noise` 46,261, `phases` 24, `tail_dither` 0,003 |
-| efeito 9009 `ranger_pin_loop` | 290 Pinning Shot | pendente | `change` 0,405, `noise` 55,082, `phases` 24, `tail_dither` 0,002 |
-| efeito 9010 `templar_fury_eyes` | 433 Righteous Fury | pendente | `change` 0,114, `fade_last` 0,98, `noise` 51,146, `phases` 24, `tail_dither` 0,006 |
-| efeito 9011 `necromancer_calcify` | 388 Calcify | pendente | `change` 0,086, `dither` 0,002, `fade_last` 0,986, `noise` 52,797, `phases` 24, `tail_dither` 0,005 |
-| efeito 9013 `necromancer_enfeeble` | 371 Enfeeble | pendente | `change` 0,335, `dither` 0,002, `fade_last` 0,91, `phases` 24, `tail_dither` 0,002 |
-| míssil 269 `ranger_black_bolt` | 296 Execution Bolt | pendente | noroeste: `art_h` 42, `art_w` 42, `dither` 0,04, `semi_share` 0,338; nordeste, sudoeste: `art_h` 42, `art_w` 42, `dither` 0,009, `semi_share` 0,33; sudeste: `art_h` 42, `art_w` 42, `dither` 0,04, `semi_share` 0,31 |
-| míssil 277 `mystic_conv_fire` | 322 Elemental Convergence | pendente | noroeste: `art_h` 33, `art_w` 35, `colour_density` 0,02, `dither` 0,003, `semi_share` 0,232; nordeste: `art_h` 36, `art_w` 35, `colour_density` 0,02, `semi_share` 0,233; sudeste: `art_h` 35, `art_w` 33, `colour_density` 0,02, `semi_share` 0,224; sudoeste: `art_h` 36, `art_w` 36, `colour_density` 0,02, `semi_share` 0,238 |
-| míssil 279 `mystic_meteor_shot` | 323 Cataclysm Rain | pendente | noroeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 15,782, `rim_dark` 0,269, `semi_share` 0,49; norte: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,385, `rim_dark` 0,269, `semi_share` 0,49; nordeste, sudoeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,343, `semi_share` 0,481; leste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,343, `semi_share` 0,483; sudeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,044, `rim_dark` 0,303, `semi_share` 0,487; sul: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,361, `semi_share` 0,479; oeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,583, `rim_dark` 0,269, `semi_share` 0,49 |
-| míssil 283 `mystic_conv_ice` | 322 Elemental Convergence | pendente | noroeste: `art_h` 33, `art_w` 35, `colour_density` 0,026, `dither` 0,003, `semi_share` 0,308; nordeste: `art_h` 35, `art_w` 33, `colour_density` 0,025, `semi_share` 0,309; sudeste: `art_h` 33, `art_w` 34, `colour_density` 0,026, `semi_share` 0,288; sudoeste: `art_h` 34, `art_w` 33, `colour_density` 0,025, `dither` 0,003, `semi_share` 0,306 |
-| míssil 294 `ranger_heavy_bolt` | 292 Bolt Through, 293 Mark Detonation | pendente | noroeste: `art_h` 41, `art_w` 40, `dither` 0,021, `semi_share` 0,238; norte: `art_h` 55, `art_w` 13, `dither` 0,007, `semi_share` 0,229; sudoeste: `art_h` 39, `art_w` 39, `dither` 0,006, `semi_share` 0,219; oeste: `art_h` 13, `art_w` 55, `dither` 0,007, `semi_share` 0,223 |
+| efeito 7503 `thief_petals` | 358 Falling Petal Counter | aceita pelo dono | `fade_last` 0,976, `noise` 64,295, `phases` 24, `specks` 0,106 |
+| efeito 7522 `templar_oath_spikes` | 442 Sentinel's Oath | aceita pelo dono | `colour_density` 0,013, `fade_last` 0,97, `noise` 65,879, `phases` 24 |
+| efeito 7536 `necromancer_soul_harvest` | 379 Soul Harvest | aceita pelo dono | `change` 0,307, `colour_density` 0,005, `fade_last` 0,984, `phases` 20 |
+| efeito 7626 `mystic_cage_bolt` | 321 Thunder Cage | aceita pelo dono | `change` 0,974, `colour_density` 0,009, `noise` 67,677, `tail_dither` 0,12 |
+| efeito 8761 `necromancer_bone_cage` | 389 Bone Cage | aceita pelo dono | `change` 0,478, `colour_density` 0,01, `noise` 48,723, `phases` 20 |
+| efeito 8998 `mystic_unravel` | 317 Elemental Unravel | aceita pelo dono | `change` 0,403, `dither` 0,01, `fade_last` 0,921, `phases` 24, `tail_dither` 0,005 |
+| efeito 9009 `ranger_pin_loop` | 290 Pinning Shot | aceita pelo dono | `change` 0,405, `noise` 55,082, `phases` 24, `tail_dither` 0,002 |
+| efeito 9010 `templar_fury_eyes` | 433 Righteous Fury | aceita pelo dono | `change` 0,114, `fade_last` 0,98, `noise` 51,146, `phases` 24, `tail_dither` 0,006 |
+| efeito 9011 `necromancer_calcify` | 388 Calcify | aceita pelo dono | `change` 0,086, `dither` 0,002, `fade_last` 0,986, `noise` 52,797, `phases` 24, `tail_dither` 0,005 |
+| efeito 9013 `necromancer_enfeeble` | 371 Enfeeble | aceita pelo dono | `change` 0,335, `dither` 0,002, `fade_last` 0,91, `phases` 24, `tail_dither` 0,002 |
+| míssil 269 `ranger_black_bolt` | 296 Execution Bolt | aceita pelo dono | noroeste: `art_h` 42, `art_w` 42, `dither` 0,04, `semi_share` 0,338; nordeste, sudoeste: `art_h` 42, `art_w` 42, `dither` 0,009, `semi_share` 0,33; sudeste: `art_h` 42, `art_w` 42, `dither` 0,04, `semi_share` 0,31 |
+| míssil 277 `mystic_conv_fire` | 322 Elemental Convergence | aceita pelo dono | noroeste: `art_h` 33, `art_w` 35, `colour_density` 0,02, `dither` 0,003, `semi_share` 0,232; nordeste: `art_h` 36, `art_w` 35, `colour_density` 0,02, `semi_share` 0,233; sudeste: `art_h` 35, `art_w` 33, `colour_density` 0,02, `semi_share` 0,224; sudoeste: `art_h` 36, `art_w` 36, `colour_density` 0,02, `semi_share` 0,238 |
+| míssil 279 `mystic_meteor_shot` | 323 Cataclysm Rain | aceita pelo dono | noroeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 15,782, `rim_dark` 0,269, `semi_share` 0,49; norte: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,385, `rim_dark` 0,269, `semi_share` 0,49; nordeste, sudoeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,343, `semi_share` 0,481; leste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,343, `semi_share` 0,483; sudeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,044, `rim_dark` 0,303, `semi_share` 0,487; sul: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,361, `semi_share` 0,479; oeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,583, `rim_dark` 0,269, `semi_share` 0,49 |
+| míssil 283 `mystic_conv_ice` | 322 Elemental Convergence | aceita pelo dono | noroeste: `art_h` 33, `art_w` 35, `colour_density` 0,026, `dither` 0,003, `semi_share` 0,308; nordeste: `art_h` 35, `art_w` 33, `colour_density` 0,025, `semi_share` 0,309; sudeste: `art_h` 33, `art_w` 34, `colour_density` 0,026, `semi_share` 0,288; sudoeste: `art_h` 34, `art_w` 33, `colour_density` 0,025, `dither` 0,003, `semi_share` 0,306 |
+| míssil 294 `ranger_heavy_bolt` | 292 Bolt Through, 293 Mark Detonation | aceita pelo dono | noroeste: `art_h` 41, `art_w` 40, `dither` 0,021, `semi_share` 0,238; norte: `art_h` 55, `art_w` 13, `dither` 0,007, `semi_share` 0,229; sudoeste: `art_h` 39, `art_w` 39, `dither` 0,006, `semi_share` 0,219; oeste: `art_h` 13, `art_w` 55, `dither` 0,007, `semi_share` 0,223 |
 | míssil 299 `necromancer_bone_throw` | 382 Skeletal Volley | aceita pelo dono | noroeste: `art_w` 32, `colour_density` 0,025, `dither` 0,007, `semi_share` 0,036; sul: `art_h` 35, `colour_density` 0,023, `dither` 0,011, `semi_share` 0,074 |
-| míssil 301 `ranger_sunray` | 284 Dawn Ricochet | pendente | noroeste: `art_h` 41, `art_w` 40, `colour_density` 0,018, `noise` 50,603, `semi_share` 0,295; norte: `art_h` 46, `colour_density` 0,018, `noise` 51,073, `semi_share` 0,25; nordeste: `art_h` 43, `art_w` 41, `colour_density` 0,018, `semi_share` 0,265; leste: `art_w` 42, `colour_density` 0,018, `noise` 52,195, `semi_share` 0,27; sudeste: `art_h` 41, `art_w` 39, `colour_density` 0,019, `semi_share` 0,298; sul: `art_h` 44, `colour_density` 0,018, `dither` 0,003, `semi_share` 0,259; sudoeste: `art_h` 43, `art_w` 41, `colour_density` 0,018, `semi_share` 0,272; oeste: `art_w` 44, `colour_density` 0,018, `noise` 51,871, `semi_share` 0,273 |
-| míssil 304 `templar_spear` | 420 Hallowed Spear | pendente | noroeste: `art_h` 42, `art_w` 42, `colour_density` 0,017, `rim_dark` 0,347, `semi_share` 0,363; norte: `art_h` 32, `art_w` 15, `colour_density` 0,024, `rim_dark` 0,233, `semi_share` 0,301; nordeste: `art_h` 42, `art_w` 42, `colour_density` 0,017, `rim_dark` 0,296, `semi_share` 0,361; leste: `art_h` 15, `art_w` 32, `colour_density` 0,024, `rim_dark` 0,281, `semi_share` 0,307; sudeste: `art_h` 42, `art_w` 42, `colour_density` 0,017, `rim_dark` 0,312, `semi_share` 0,351; sul: `art_h` 32, `art_w` 15, `colour_density` 0,024, `rim_dark` 0,281, `semi_share` 0,296; sudoeste: `art_h` 42, `art_w` 42, `colour_density` 0,017, `rim_dark` 0,316, `semi_share` 0,343; oeste: `art_h` 15, `art_w` 32, `colour_density` 0,024, `rim_dark` 0,322, `semi_share` 0,301 |
+| míssil 301 `ranger_sunray` | 284 Dawn Ricochet | aceita pelo dono | noroeste: `art_h` 41, `art_w` 40, `colour_density` 0,018, `noise` 50,603, `semi_share` 0,295; norte: `art_h` 46, `colour_density` 0,018, `noise` 51,073, `semi_share` 0,25; nordeste: `art_h` 43, `art_w` 41, `colour_density` 0,018, `semi_share` 0,265; leste: `art_w` 42, `colour_density` 0,018, `noise` 52,195, `semi_share` 0,27; sudeste: `art_h` 41, `art_w` 39, `colour_density` 0,019, `semi_share` 0,298; sul: `art_h` 44, `colour_density` 0,018, `dither` 0,003, `semi_share` 0,259; sudoeste: `art_h` 43, `art_w` 41, `colour_density` 0,018, `semi_share` 0,272; oeste: `art_w` 44, `colour_density` 0,018, `noise` 51,871, `semi_share` 0,273 |
 | míssil 330 `warrior_shield` | 268 Colossus Rebound | aceita pelo dono | leste: `art_w` 37, `colour_density` 0,016, `dither` 0,016, `semi_share` 0,013; sul: `art_h` 39, `colour_density` 0,021, `dither` 0,012, `semi_share` 0,012; oeste: `art_w` 37, `colour_density` 0,026, `dither` 0,005, `semi_share` 0,034 |
 | míssil 338 `warrior_anvil` | 265 Anvil Toss | aceita pelo dono | noroeste: `art_h` 33, `art_w` 33, `colour_density` 0,02, `noise` 16,444, `rim_dark` 0,208, `semi_share` 0,557; norte: `art_h` 32, `art_w` 33, `colour_density` 0,02, `noise` 15,922, `rim_dark` 0,215, `semi_share` 0,544; nordeste: `art_w` 40, `colour_density` 0,02, `noise` 15,098, `rim_dark` 0,292, `semi_share` 0,55; leste: `art_w` 38, `colour_density` 0,019, `noise` 13,84, `rim_dark` 0,305, `semi_share` 0,504; sudeste: `art_h` 38, `art_w` 33, `colour_density` 0,017, `noise` 12,784, `rim_dark` 0,262, `semi_share` 0,441; sul: `art_h` 36, `art_w` 33, `colour_density` 0,019, `noise` 15,069, `rim_dark` 0,381, `semi_share` 0,413; sudoeste: `art_w` 36, `colour_density` 0,019, `rim_dark` 0,385, `semi_share` 0,484; oeste: `art_w` 34, `colour_density` 0,02, `rim_dark` 0,33, `semi_share` 0,505 |
 | míssil 339 `ranger_shock_bolt` | 295 Crossfire | aceita pelo dono | leste: `art_h` 7, `art_w` 33, `noise` 80,93, `semi_share` 0,058 |
@@ -144,12 +144,8 @@ Cada figura foi olhada quadro a quadro. Nenhuma medida foi afrouxada.
 | efeito 7522 | Anel solar fino com penas em órbita. Linhas claras e finas dão muito contraste com poucas cores. |
 | efeito 7536 | Orbe roxo-escuro que puxa estilhaços. O miolo é uma massa escura grande: poucas cores e pouca mudança, só a borda se move. |
 | efeito 7626 | Descarga que se parte em arcos soltos. Raio salta de um quadro ao outro e tem poucas cores muito contrastadas. A malha do fim são as faíscas. |
-| efeito 8478 | Roda espiritual azul-esverdeada que gira devagar. É aura em laço: não pode sumir no fim. |
-| efeito 8486 | Roda verde com cipós e flores. Gira devagar de propósito e fica acesa como aura. |
 | efeito 8761 | Costelas fecham em volta de um anel verde. São 20 quadros, por isso `phases`. No fim ela some quase toda. |
 | efeito 8998 | Corrente violeta até um disco de runas. A malha é pouca e fica no brilho em volta das runas. |
-| efeito 9006 | Armadura de vento com lâminas em volta. O corpo fica firme e só as lâminas giram. |
-| efeito 9007 | Corrente de caveiras presa a um anel de ossos. A corrente fica parada enquanto prende o alvo. O ruído vem dos elos miúdos. |
 | efeito 9009 | Corrente dourada presa a um selo de oito lados. O brilho que corre nos elos explica o ruído. |
 | efeito 9010 | Manoplas e ombreiras douradas sobre um anel. A armadura quase não se mexe, só brilha. O metal claro no escuro sobe o ruído. |
 | efeito 9011 | Armadura cor de osso. É a mais parada da lista, e isso combina com um corpo que endurece. |
@@ -161,11 +157,26 @@ Cada figura foi olhada quadro a quadro. Nenhuma medida foi afrouxada.
 | míssil 294 | Dardo pesado de ponta verde. O corpo é sólido; só a cauda é translúcida. O tamanho combina com um tiro que atravessa. |
 | míssil 299 | Crânios e ossos claros voando juntos, com brilho verde. Lê como saraivada de ossos. Reprova só a noroeste e ao sul, por pouco: o bando se espalha além da faixa e a parte translúcida é pequena. |
 | míssil 301 | Cometa dourado com brilho em estrela. O ruído passa do teto por pouco, no contraste entre a estrela e a cauda. |
-| míssil 304 | Lança de luz branca e dourada. É feita de luz, por isso não tem contorno escuro nem corpo todo sólido. |
 | míssil 330 | Escudo redondo de aço com borda serrilhada. A faísca na frente e as lascas escuras atrás esticam a caixa quando o tiro é reto. |
 | míssil 338 | Pedregulho marrom que gira, com lascas em volta. A sombra separada no chão e o halo translúcido em volta da pedra aumentam a caixa e enfraquecem cor, ruído e contorno, nas oito direções. |
 | míssil 339 | Flecha fina branca e azul com fios elétricos soltos na cauda. Na horizontal é uma linha de 7 px de altura, e o branco ao lado do contorno escuro dá o ruído. |
 | míssil 353 | Haste verde e fina de pontas rosadas, com uma folha que se solta. Na horizontal fica comprida e baixa. O ruído passa do teto por cerca de 1 ponto. |
+
+### As cinco trocadas
+
+O dono mandou trocar cinco figuras em 2026-12-22, na mesma folha de decisão. As figuras novas já estavam no Par 121 e passam na medida. Os quatro efeitos são só dessas magias. O míssil 28 também é enviado por conteúdo antigo, que não muda.
+
+| Magia | Antes | Agora | Posição | Motivo |
+|---|---|---|---|---|
+| 420 Hallowed Spear | míssil 304 | míssil 28 | na linha do tiro | uma lança de verdade no lugar do raio de luz |
+| 361 Unwavering Focus | efeito 9006 | efeito 8303 | 0,0 | espadas cruzadas acima da cabeça, que combinam com o aparo |
+| 396 Still Mind | efeito 8478 | efeito 8012 | 1,1 | círculo de oração no chão, com o personagem à vista |
+| 414 Mantra of Flowing Chi | efeito 8486 | efeito 7991 | 1,1 | anel de folhas ao vento, com o personagem à vista |
+| 353 Shadow Bind | efeito 9007 | efeito 7944 | 1,1 | faixas de sombra no lugar de caveiras |
+
+- **Só a figura muda.** Dano, alcance, duração da magia e som continuam iguais. O 8012 fica 3,7 s na tela; o 8478 ficava 2,0 s.
+- **O Par 122 envia as mesmas cinco.** Linhas `keep` em `spellcraft4_spell_overrides.csv` seguram a escolha do dono.
+- **Falta** gravar as cinco de novo e o dono confirmar no jogo.
 
 ### Os mísseis 330, 339 e 353
 
@@ -195,7 +206,8 @@ Aprovadas **21/21 classes e 189/189 magias** em 2026-12-22, no **Par 121 com HD 
 A aprovação não cobre o HD ligado nem figuras trocadas por um par novo.
 
 **265 e 382.** O dono aprovou as figuras novas, 338 e 299, em 2026-12-22, vendo as imagens. Isso não é aprovação em jogo.
-**Pendente:** o #855 já está na `main`; falta as duas magias serem gravadas de novo e o dono confirmar no jogo.
+**353, 361, 396, 414 e 420.** O dono escolheu as figuras novas em 2026-12-22, na folha de decisão. Também não é aprovação em jogo.
+**Pendente:** gravar de novo essas sete magias e as que tiverem a posição do tiro corrigida, e o dono confirmar no jogo.
 
 | Run dos vídeos | Classes aprovadas a partir dele |
 |---|---|
@@ -211,9 +223,11 @@ A aprovação não cobre o HD ligado nem figuras trocadas por um par novo.
 Só existe com a opção de efeitos HD ligada. Com HD desligado, o padrão, nada muda.
 
 - **Efeitos genéricos.** Acertos, brilhos e outros apoios que o conteúdo antigo também usa continuam em HD em parte das magias novas.
-- **A figura própria** de cada magia nova é tratada no PR [#856](https://github.com/lucas1089/cinders-of-chaos/pull/856). Sem ele na `main`, parte delas ainda é trocada por outra com HD ligado.
+- **A figura própria** de cada magia nova continua a aprovada, mesmo com HD ligado. Entrou com o PR [#856](https://github.com/lucas1089/cinders-of-chaos/pull/856) e vale também para as cinco trocadas.
+- **O projétil antigo** das magias 301, 303, 310, 311, 319 e 320 continua em HD. Ele ganha um número próprio no próximo par montado por outro motivo.
 
-A lista fechada e testada dos efeitos que seguem em HD fica no #856, não aqui.
+**Decisão do dono em 2026-12-22:** o HD continua desligado por padrão. Ligado, as magias novas mantêm as figuras aprovadas, e os efeitos que o jogo antigo também usa seguem em HD.
 
-Os efeitos genéricos se resolvem no próximo par de sprites que for montado por outro motivo. Não se monta um par só por causa disso.
-Foi uma escolha da coordenação do projeto. O dono pode mudar depois.
+A lista fechada e testada dos efeitos que seguem em HD fica em `tools/ci/check_new_spell_hd.py`, não aqui.
+
+Não se monta um par só por causa disso.

@@ -4492,7 +4492,7 @@ effect,7940,rune_glyph_burst,3,1992,-36,-30,add,auto,arcane/ring 67x69px 24f
 effect,7941,freeze_nova,3,1992,-36,-30,add,auto,ice/ring 67x69px 24f
 effect,7942,spell_circle_loop,3,1992,-32,-33,add,auto,arcane/loop 68x70px 24f
 effect,7943,frost_aura_loop,3,1992,-32,-32,add,auto,ice/loop 71x71px 24f
-effect,7944,dark_nova,2.5,1992,-34,-28,normal,auto,death/ring 59x58px 24f
+effect,7944,keep,2.5,1992,0,0,normal,new spells: the approved figure stays with HD effects on (2026-12-22),death/ring 59x58px 24f
 effect,7945,freeze_nova,2.5,1992,-34,-29,add,auto,ice/ring 59x59px 24f
 effect,7946,frost_aura_loop,2.5,1992,-36,-30,add,auto,ice/loop 55x56px 24f
 effect,7947,fire_splash,2.5,1992,-36,-30,add,auto,fire/ring 58x55px 24f
@@ -4539,7 +4539,7 @@ effect,7987,frost_aura_loop,3,1992,-38,-33,add,auto,ice/loop 60x64px 24f
 effect,7988,curse_aura_loop,2.5,1992,-37,-31,normal,auto,death/loop 48x51px 24f
 effect,7989,curse_aura_loop,2.5,1992,-5,-31,normal,auto,death/loop 50x50px 24f
 effect,7990,curse_aura_loop,3,1992,-40,-31,normal,auto,death/loop 64x66px 24f
-effect,7991,frost_aura_loop,3,1992,-40,-31,add,auto,ice/loop 64x66px 24f
+effect,7991,keep,3,1992,0,0,normal,new spells: the approved figure stays with HD effects on (2026-12-22),ice/loop 64x66px 24f
 effect,7992,keep,2,1992,-33,-32,add,new spells: the approved figure stays with HD effects on (2026-12-22),arcane/loop 41x40px 24f
 effect,7993,frost_aura_loop,2,1992,-33,-32,add,auto,ice/loop 40x41px 24f
 effect,7994,keep,2,1992,-33,-32,add,new spells: the approved figure stays with HD effects on (2026-12-22),fire/loop 41x40px 24f
@@ -4560,7 +4560,7 @@ effect,8008,keep,6,3652,-64,-65,normal,new spells: the approved figure stays wit
 effect,8009,spore_burst,5.5,3818,-66,-64,add,auto,earth/ring 131x131px 45f
 effect,8010,dark_nova,5.5,3818,-66,-64,normal,auto,death/ring 131x130px 45f
 effect,8011,keep,4,3735,-33,-33,add,new spells: the approved figure stays with HD effects on (2026-12-22),holy/big 88x85px 45f
-effect,8012,frost_spread,4,3735,-33,-33,add,auto,ice/big 86x85px 45f
+effect,8012,keep,4,3735,0,0,normal,new spells: the approved figure stays with HD effects on (2026-12-22),ice/big 86x85px 45f
 effect,8013,void_crack_burst,3.5,3735,-32,-32,normal,auto,death/burst 73x65px 44f
 effect,8014,void_crack_burst,3,3818,-32,-32,normal,auto,death/burst 67x64px 45f
 effect,8015,keep,2,3569,-32,-32,normal,new spells: the approved figure stays with HD effects on (2026-12-22),death/burst 48x46px 42f
@@ -4851,7 +4851,7 @@ effect,8299,keep,3,1328,-37,-30,add,new spells: the approved figure stays with H
 effect,8300,keep,2.5,1328,-42,-36,add,new spells: the approved figure stays with HD effects on (2026-12-22),holy/burst 54x55px 16f
 effect,8301,keep,2.5,1328,-42,-36,add,new spells: the approved figure stays with HD effects on (2026-12-22),ice/burst 56x55px 16f
 effect,8302,holy_light_burst,3.5,1328,-37,-32,add,auto,holy/burst 73x73px 16f
-effect,8303,heal_aura_loop,3,1328,-32,-32,add,auto,holy/loop 58x67px 16f
+effect,8303,keep,3,1328,0,0,normal,new spells: the approved figure stays with HD effects on (2026-12-22),holy/loop 58x67px 16f
 effect,8304,acid_splash,1.5,2739,-8,-1,add,auto,earth/burst 27x27px 32f
 effect,8305,void_crack_burst,1.5,2739,-8,-1,normal,auto,death/burst 27x27px 32f
 effect,8306,energy_hit,3.5,2905,-32,-32,add,auto,energy/burst 73x76px 34f

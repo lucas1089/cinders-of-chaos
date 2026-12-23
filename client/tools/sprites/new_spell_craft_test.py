@@ -75,6 +75,15 @@ class Rules(unittest.TestCase):
         gone = {**self.LIST, ('effect', 9): entry('gone', {'': OFF})}
         self.one(self.faults(entries=gone, e9={'': OFF}), 'effect 9', 'stale')
 
+    def test_an_accepted_figure_that_fails_another_way_goes_back_to_review(self):
+        old = {('effect', 2): entry('two', {'': OFF}, 'accepted'), ('missile', 3): entry('shot', {'w': OFF}, 'accepted')}
+        for new, status in (({'w': OFF}, 'accepted'), ({'w': dict(OFF, a=1.001)}, 'accepted'), ({'w': dict(OFF, a=1.5)}, 'review'),
+                            ({'e': OFF}, 'review'), ({'w': OFF, 'e': OFF}, 'review'), ({'w': dict(OFF, noise=9.0)}, 'review')):
+            got, again = N.remeasure(old, {('effect', 2): {}, ('missile', 3): new})
+            self.assertEqual(list(got), [('missile', 3)])                       # effect 2 fails no more: off the list
+            self.assertEqual((got[('missile', 3)]['status'], again), (status, ['missile 3 shot'] if status == 'review' else []), new)
+        self.assertEqual(old[('missile', 3)]['status'], 'accepted')
+
     def test_not_measured(self):
         got = {k: v for k, v in self.GOT.items() if k != ('effect', 1)}
         self.one(N.compare(self.LIST, self.SENT, got), 'effect 1', 'not measured')
@@ -151,6 +160,9 @@ class Files(unittest.TestCase):
         self.assertTrue(N.read_list(text.replace('pending', 'fine'))[1])
         self.assertTrue(N.read_list(text + text.splitlines()[-1] + '\n')[1])
         self.assertTrue(N.read_list(text.replace('dir,', 'way,'))[1])
+        entries, bad = N.read_list(text.replace(',w,', ',up,'))                 # named, and nothing after it trips on the row
+        self.assertEqual((len(bad), list(entries)), (1, [('effect', 2)]))
+        self.assertIn('missile 3: unknown kind, status or direction, or nothing off: missile pending up', bad[0])
 
     def test_not_finite(self):
         text = N.list_text(Rules.LIST)
@@ -162,12 +174,14 @@ class Files(unittest.TestCase):
                 self.assertIn('not a finite number: a', ' '.join(N.compare(entries, Rules.SENT, got)), (v, where))
 
     def test_document(self):
-        doc = 'x\n%s\n%s\n| efeito 2 | why |\n| míssil 3 | why |\n' % (N.BEGIN, N.END)
+        say = 'São **2 figuras enviadas** na lista: 1 efeitos e 1 mísseis.\n| Aceitas pelo dono | 0 |\n| Pendentes | 2 |'
+        doc = '%s\n%s\n%s\n| efeito 2 | why |\n| míssil 3 | why |\n' % (say, N.BEGIN, N.END)
         self.assertEqual(len(N.doc_faults(doc, Rules.LIST)), 1)
         good = N.in_doc(doc, Rules.LIST)
         self.assertIn('oeste: `a` 1', good)
         self.assertEqual(N.doc_faults(good, Rules.LIST), [])
         self.assertEqual(len(N.doc_faults(good.replace('`a` 1', '`a` 9'), Rules.LIST)), 1)
+        self.assertIn('Pendentes | 2', ' '.join(N.doc_faults(good.replace('Pendentes | 2', 'Pendentes | 21'), Rules.LIST)))
         self.assertIn('no reason', N.doc_faults(good.replace('| míssil 3 | why |', ''), Rules.LIST)[0])
         self.assertIn('not on the list', N.doc_faults(good + '| efeito 7 | why |\n', Rules.LIST)[0])
 
@@ -236,7 +250,10 @@ class Committed(unittest.TestCase):
     def test_accepted_only_by_the_owner(self):
         # the owner's decisions of 2026-12-22; an id joins this line only with a new one of theirs
         entries, _bad = N.read_list(N.read(N.LIST))
-        self.assertEqual({k for k, e in entries.items() if e['status'] == 'accepted'}, {('missile', i) for i in (299, 330, 338, 339, 353)})
+        effects = (7503, 7522, 7536, 7626, 8761, 8998, 9009, 9010, 9011, 9013)
+        missiles = (269, 277, 279, 283, 294, 299, 301, 330, 338, 339, 353)
+        self.assertEqual({k for k, e in entries.items() if e['status'] == 'accepted'},
+                         {('effect', i) for i in effects} | {('missile', i) for i in missiles})
 
 
 if __name__ == '__main__':
