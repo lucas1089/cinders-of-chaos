@@ -15,6 +15,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core.calendar_store import KINDS, TZ, CalendarError, CalendarStore, when  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -92,7 +94,7 @@ class CalendarTest(unittest.TestCase):
 
     def test_both_interpreters_and_a_switch(self) -> None:
         cmd = [str(FORGE_DIR / "calendar.lua"), str(T(2027, 1, 1)), str(T(2027, 7, 1)), "2027-03-05 15:00"]
-        got = [subprocess.run([i, *cmd], cwd=REPO_DIR / "server", capture_output=True, text=True).stdout for i in ("luajit", "lua5.3") if shutil.which(i)]
+        got = [subprocess.run([i, *cmd], cwd=REPO_DIR / "server", capture_output=True, text=True).stdout for i in ("luajit", "lua5.3") if testskip.which(i, part="the calendar in " + i)]
         self.assertEqual(len(set(got)), 1)
         with tempfile.TemporaryDirectory() as d:
             shutil.copytree(REPO_DIR / "server/data", Path(d) / "server/data", ignore=shutil.ignore_patterns("monster", "npc", "items", "world"))
