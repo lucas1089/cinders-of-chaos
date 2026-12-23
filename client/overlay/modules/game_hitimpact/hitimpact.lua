@@ -1,7 +1,7 @@
 -- game_hitimpact: the weight of a hit (O1093; client/MANIFEST.md "Weight of a hit"). The rules and numbers are in
 -- impact_logic.lua. Three things, all of them only a picture:
 --   knock   a creature that takes a blow is thrown a few pixels away from it and springs back (g_client.knockCreature of base
---           patch 0267; an older client keeps the 1-2 pixel recoil of 0151);
+--           patch 0268; an older client keeps the 1-2 pixel recoil of 0151);
 --   lunge   you lean into a blow on a monster next to you (the same call on your own character, not while you walk);
 --   sparks  a burst over the struck body in the colour of the damage: a UIWidget on the tile (Tile:addOverlayWidget, base
 --           patch 0041) that plays its strip once. Only your own hits; game_visualfx hands the kill over (onKillStop).
@@ -216,7 +216,7 @@ function onKill(creatureId, pos)
   pcall(spark, 'kill', pos, 0, tint, creature and lookWidth(creature) or 1)
 end
 
--- the option's apply (client_settings dataset.lua, base patch 0267)
+-- the option's apply (client_settings dataset.lua, base patch 0268)
 function onOption(name, value)
   if name ~= 'hitImpact' then return end
   option = I.optionOn(value)

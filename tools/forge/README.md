@@ -345,7 +345,7 @@ Os pacotes e os prêmios da jornada mudam na página `Configs`. Um prêmio ligad
 
 Arquivos: `core/season_store.py`, `season.lua`, `season_gain.py`, `static/season.js`. `season_editor_test.py` testa numa cópia, com os testes do jogo sobre uma temporada 2.
 
-## A cara da Forge (O1094)
+## A cara da Forge (O1095)
 
 - As páginas ficam no menu à esquerda, em quatro grupos: `Conteúdo`, `Mundo`, `Arte` e `Conferir`. O botão no alto encolhe o menu para só ícones, e a escolha fica guardada neste computador.
 - Monstros, itens e NPCs mostram a figura na lista quando o par está carregado.

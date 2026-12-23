@@ -1,6 +1,6 @@
 Module
   name: game_hitimpact
-  description: The weight of a hit (O1093) - the struck monster is thrown back a few pixels (base patch 0267), you lean into the blow, and sparks fly over it in the colour of the damage; a critical hit and a killing blow hit harder. Visual only
+  description: The weight of a hit (O1093) - the struck monster is thrown back a few pixels (base patch 0268), you lean into the blow, and sparks fly over it in the colour of the damage; a critical hit and a killing blow hit harder. Visual only
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ impact_logic, hitimpact ]

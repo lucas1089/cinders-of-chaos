@@ -1,0 +1,91 @@
+# Backup and restore rehearsal (docs/BETA_READINESS.md B13; server/README.md "Backup and restore rehearsal in CI (B13)"): made-up data on the real
+# schema, the real backup.sh, an encrypted copy to another folder of the runner, the database dropped, the restore commands of docs/LAUNCH.md as they
+# are written there, and a comparison by content. Damaged dumps must be refused with the data intact, and a sabotaged copy must turn the comparison red.
+#
+# Pull requests that touch the backup, the restore, the schema or docs/LAUNCH.md run it. By hand: Actions > Backup and restore rehearsal > Run
+# workflow, on the branch or tag. No inputs.
+#
+# No secret is used: the database password and the age key are made in the run. The artifact is report.md only: never a dump or a key.
+# It does not touch the live server, and does not prove the owner's off-site target: that drill is docs/LAUNCH.md section 7, on the host.
+name: Backup and restore rehearsal
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "server/tools/backup.sh"
+      - "server/tools/backup_offsite.sh"
+      - "server/tools/restore.sh"
+      - "server/deploy/backup_save_wait_test.py"
+      - "server/deploy/chaos-backup.*"
+      - "server/deploy/chaos.env.example"
+      - "server/deploy/launch_check.py"
+      - "server/sql/**"
+      - "tools/ci/ops_restore.sh"
+      - "tools/ci/ops_seed.sql"
+      - "docs/LAUNCH.md"
+      - ".github/workflows/ops-restore.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-restore-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rehearsal:
+    name: Backup, loss, restore
+    runs-on: ubuntu-24.04  # the MariaDB 10.11 of docs/LAUNCH.md; clean-install.yml says why not 26.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Scripts parse
+        run: |
+          bash -n chaos/server/tools/restore.sh
+          bash -n chaos/tools/ci/ops_restore.sh
+          shellcheck chaos/server/tools/restore.sh chaos/tools/ci/ops_restore.sh
+
+      - name: The save wait of backup.sh
+        run: python3 -I chaos/server/deploy/backup_save_wait_test.py
+
+      - name: The system's MariaDB in place of the image's MySQL
+        run: |
+          sudo systemctl stop mysql || true
+          sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq 'mysql-*'
+          sudo rm -rf /var/lib/mysql /var/log/mysql /etc/mysql
+          bash chaos/tools/ci/apt_install.sh mariadb-server mariadb-client rclone age rsync ufw
+          sudo systemctl start mariadb
+          sudo mysql -e 'SELECT VERSION()'
+
+      - name: Rehearsal
+        run: bash chaos/tools/ci/ops_restore.sh assets "$RUNNER_TEMP/ops-restore-out"
+
+      - name: Summary
+        if: always()
+        run: |
+          report="$RUNNER_TEMP/ops-restore-out/report.md"
+          if [ -f "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ops-restore
+          path: ${{ runner.temp }}/ops-restore-out/report.md
+          if-no-files-found: warn
+          retention-days: 90

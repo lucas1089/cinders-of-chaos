@@ -5,7 +5,7 @@
 -- menu (uitourlogic.lua plan: the cards of ChaosTopBarTree, the Store) one at a time through ChaosTopBar.runRaw (the window
 -- itself, never the side dock): it waits until a window shows (the visible widgets before and after), gives it time to draw,
 -- writes "uitour: still VIEW/NAME WxH ..." (the script grabs that rectangle of the screen), holds it, runs the entry again to
--- close it and hides what is left. An entry that shows nothing is logged as a skip. At the end "uitour: done ok" and the
+-- close it and hides what is left. An executed entry that shows nothing fails the run. At the end "uitour: done ok" and the
 -- client exits. Without the variable init() returns at once: no window, no hotkey, no hub card. The password is never logged.
 ChaosUiTour = {}
 local T = ChaosUiTour
@@ -180,29 +180,28 @@ local function tourEntry(view, item, done, viaMenu)
       log(('%s/%s: "%s" %s, again through the menu route'):format(view.id, item.name, item.text, why))
       return later(L.CLOSE_MS, function() tourEntry(view, item, done, true) end)
     end
-    skips = skips + 1
-    log(('skip %s/%s: "%s" %s'):format(view.id, item.name, item.text, why))
+    log(('fail window %s/%s: "%s" %s'):format(view.id, item.name, item.text, why))
     later(L.GAP_MS, done)
   end
   hideCards()
   local before = snapshot()
   local ok, ran = pcall(run, item.text)
-  if not ok or not ran then
+  if not ok then return nothing('raised an error: ' .. tostring(ran)) end
+  if not ran then
     skips = skips + 1
-    log(('skip %s/%s: "%s" is not in the menu (%s)'):format(view.id, item.name, item.text, ok and 'no entry' or tostring(ran)))
+    log(('skip %s/%s: "%s" is not in the menu (no entry)'):format(view.id, item.name, item.text))
     return later(L.GAP_MS, done)
   end
   local how = viaMenu and 'menu' or 'entry'
-  local keep = L.hudSet(item.text)
   waitFor(function()
-    local d = L.diff(before, snapshot(), keep)
+    local d = L.entryDiff(item.text, before, snapshot())
     if #d.added > 0 or #d.removed > 0 then return d end
     return false
   end, L.OPEN_WAIT_MS, function()
     -- give a list a moment to fill, then read the change again (the window may have brought more with it)
     later(L.DRAW_MS, function()
       local now = snapshot()
-      local d = L.diff(before, now, keep)
+      local d = L.entryDiff(item.text, before, now)
       if #d.added > 0 then
         still(view, item.name, ('%s "%s" shows %s'):format(how, item.text, ids(d.added, now)))
         for _, k in ipairs(d.added) do
@@ -227,8 +226,15 @@ local function tourEntry(view, item, done, viaMenu)
       elseif #d.removed > 0 then
         -- the entry hid a window that was already shown (a toggle): show it again, take it, leave it as it was
         log(('%s/%s: "%s" hid %s, shown again'):format(view.id, item.name, item.text, ids(d.removed, before)))
-        pcall(run, item.text)
-        holdStill(view, item.name, ('%s "%s" kept open'):format(how, item.text), function() later(L.GAP_MS, done) end)
+        local restored, ranAgain = pcall(run, item.text)
+        later(L.DRAW_MS, function()
+          if item.text == 'Party' and not (restored and ranAgain and L.partyKey(snapshot())) then
+            log('fail window ' .. view.id .. '/' .. item.name .. ': Party did not reopen')
+            return later(L.GAP_MS, done)
+          end
+          still(view, item.name, ('%s "%s" kept open'):format(how, item.text))
+          later(L.HOLD_MS + L.GAP_MS, done)
+        end)
       else
         nothing('showed a window that went at once')
       end
@@ -775,7 +781,7 @@ local function tourView(view, done)
     i = i + 1
     local item = plan[i]
     if not item then return done() end
-    tourEntry(view, item, step)
+    tourEntry(view, item, step, item.text == 'Quest Tracker')
   end
   later(L.DRAW_MS, function()
     if wanted(L.SCREENS.hud) then still(view, L.SCREENS.hud, 'every window closed') end

@@ -103,7 +103,7 @@ local function killedOf(guid)
 	return k
 end
 
--- ---------------------------------------------------------------- the catalog (built once)
+-- ---------------------------------------------------------------- the catalog (cached by active groups)
 local function itemName(id)
 	local ok, name = pcall(function() return ItemType(id):getName() end)
 	return ok and name and name ~= "" and name or tostring(id)
@@ -115,18 +115,23 @@ local function clientId(id)
 end
 
 function X.catalog()
-	if X.catalogCache then
+	local P, R, U = Chaos.pinnacleConfig, ChaosRaidConfig, ChaosUberConfig
+	local hidden = {
+		pinnacle = P and P.enabled == false,
+		raid = R and R.enabled == false,
+		ascended = U and U.enabled == false
+	}
+	local mask = (hidden.pinnacle and 1 or 0) + (hidden.raid and 2 or 0) + (hidden.ascended and 4 or 0)
+	if X.catalogCache and X.catalogMask == mask then
 		return X.catalogCache
 	end
 	local pin = {}
-	local P = Chaos.pinnacleConfig
 	for _, b in ipairs(P and P.bosses or {}) do
 		if b.unique and b.unique.id then
 			pin[b.unique.id] = true
 		end
 	end
 	local raid = {}
-	local R = ChaosRaidConfig
 	for _, u in ipairs(R and R.uniques or {}) do
 		raid[#raid + 1] = {id = u.id, name = u.name}
 	end
@@ -140,7 +145,7 @@ function X.catalog()
 	for i, g in ipairs(cfg().groupOrder or {}) do
 		order[g] = i
 	end
-	local cat = CL.catalog({uniques = ChaosUniqueItems or {}, raid = raid, cards = cards, pinnacle = pin, order = order})
+	local cat = CL.catalog({uniques = ChaosUniqueItems or {}, raid = raid, cards = cards, pinnacle = pin, order = order, hidden = hidden})
 	local setNames = {}
 	for _, s in ipairs(ChaosItemSets and ChaosItemSets.sets or {}) do
 		if s.key then
@@ -150,7 +155,7 @@ function X.catalog()
 	for _, r in ipairs(cat) do
 		r.c = clientId(r.id)
 	end
-	X.catalogCache = cat
+	X.catalogCache, X.catalogMask = cat, mask
 	X.groupsCache = CL.groups(cfg(), cat, setNames)
 	return cat
 end

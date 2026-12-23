@@ -8,6 +8,9 @@
  * validates the form, so a forged form for a locked class is refused by the server too).
  */
 $h = static function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
+if (!function_exists('chaos_t')) {
+	function chaos_t(string $en, ...$args): string { return $args ? vsprintf($en, $args) : $en; }
+}
 $lines = function_exists('chaos_class_lines') ? chaos_class_lines() : array();
 $offered = array_map('intval', (array)($config['available_vocations'] ?? array()));
 $towns = (array)($config['available_towns'] ?? array());
@@ -27,15 +30,15 @@ foreach ($lines as $base => $line) {
 	<h1 class="chaos-heading"><?= $h(t('createchar.title')) ?></h1>
 
 	<?php if ($formState === 'success'): ?>
-		<div class="chaos-msg chaos-msg--ok"><?= $h(t('createchar.success')) ?> Log in with the game: your character starts in the Cinderhold temple.</div>
-		<p><a class="chaos-btn" href="myaccount">My account</a></p>
+		<div class="chaos-msg chaos-msg--ok"><?= $h(t('createchar.success')) ?> <?= $h(chaos_t('Log in with the game: your character starts in the Cinderhold temple.')) ?></div>
+		<p><a class="chaos-btn" href="myaccount"><?= $h(t('nav.account')) ?></a></p>
 	<?php else: ?>
 		<?php if ($formState === 'errors'): ?>
 			<div class="chaos-msg chaos-msg--error"><?= output_errors($errors) ?></div>
 		<?php endif; ?>
 
 		<?php if ($slotUsed >= 0 && $slotLimit > 0): ?>
-			<p class="chaos-note">Character slots: <?= (int)$slotUsed ?> of <?= (int)$slotLimit ?> used.<?php if ($slotUsed >= $slotLimit): ?> More slots are sold in the game store (Storage &amp; Slots &gt; Character Slot).<?php endif; ?></p>
+			<p class="chaos-note"><?= $h(chaos_t('Character slots: %d of %d used.', $slotUsed, $slotLimit)) ?><?php if ($slotUsed >= $slotLimit): ?> <?= $h(chaos_t('More slots are sold in the game store (Storage & Slots > Character Slot).')) ?><?php endif; ?></p>
 		<?php endif; ?>
 		<form action="" method="post" class="chaos-create">
 			<div class="chaos-field">
@@ -54,17 +57,17 @@ foreach ($lines as $base => $line) {
 							<div class="chaos-class<?= $line['lock'] !== '' ? ' is-unlocked' : '' ?>"<?= $line['lock'] !== '' ? ' data-label="' . $h(function_exists('chaos_t') ? chaos_t('Unlocked') : 'Unlocked') . '"' : '' ?>>
 								<?php if ($img !== ''): ?><img src="<?= $h($img) ?>" alt=""><?php endif; ?>
 								<div class="chaos-class__name"><?= $h($line['name']) ?></div>
-								<div class="chaos-class__plays"><?= $h($line['plays']) ?></div>
+								<div class="chaos-class__plays"><?= $h(chaos_t($line['plays'])) ?></div>
 								<?php if ($line['asc']): ?>
 									<ul class="chaos-class__asc">
-										<?php foreach ($line['asc'] as $asc): ?><li><strong><?= $h($asc[0]) ?></strong><?= $h($asc[1]) ?></li><?php endforeach; ?>
+										<?php foreach ($line['asc'] as $asc): ?><li><strong><?= $h($asc[0]) ?></strong><?= $h(chaos_t($asc[1])) ?></li><?php endforeach; ?>
 									</ul>
 								<?php endif; ?>
 							</div>
 						</label>
 					<?php endforeach; ?>
 				</div>
-				<p class="chaos-note">You ascend at level 100 with the Ascendant Oracle in the market of the teleport room, in the game.<?php if ($hidden > 0): ?> More classes (the Monk, the Necromancer and the Templar) unlock for your whole account once any of its characters reaches level 200.<?php endif; ?></p>
+				<p class="chaos-note"><?= $h(chaos_t('You ascend at level 100 with the Ascendant Oracle in the market of the teleport room, in the game.')) ?><?php if ($hidden > 0): ?> <?= $h(chaos_t('More classes (the Monk, the Necromancer and the Templar) unlock for your whole account once any of its characters reaches level 200.')) ?><?php endif; ?></p>
 			</div>
 
 			<div class="chaos-field">
@@ -77,13 +80,13 @@ foreach ($lines as $base => $line) {
 
 			<?php if (count($towns) > 1): ?>
 				<div class="chaos-field">
-					<label for="cc-town">Home town</label>
+					<label for="cc-town"><?= $h(chaos_t('Home town')) ?></label>
 					<select id="cc-town" name="selected_town">
 						<?php foreach ($towns as $tid): ?>
 							<option value="<?= (int)$tid ?>"<?= ((int)($_POST['selected_town'] ?? 0) === (int)$tid) ? ' selected' : '' ?>><?= $h(town_id_to_name($tid)) ?></option>
 						<?php endforeach; ?>
 					</select>
-					<span class="chaos-note">Your home town: its temple is where you return.</span>
+					<span class="chaos-note"><?= $h(chaos_t('Your home town: its temple is where you return.')) ?></span>
 				</div>
 			<?php else: ?>
 				<input type="hidden" name="selected_town" value="<?= (int)reset($towns) ?>">
