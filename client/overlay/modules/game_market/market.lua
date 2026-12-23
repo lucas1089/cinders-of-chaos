@@ -1467,6 +1467,23 @@ local function onGameEnd()
   end
 end
 
+local function watchLanguage(fn)
+  local locale = rawget(_G, 'ChaosLocale')
+  if locale and locale.watch then locale.watch('game_market', fn) end
+end
+-- the five tabs: each as wide as its text, so the wallet line on the right keeps its room. Also run by a language switch
+-- in game (ChaosLocale.watch): the longer pt-BR names were cut in the widths of the English ones (O1097)
+local TAB_NAMES = { 'Browse', 'Sell', 'My Offers', 'History', 'Buy Orders' } -- tr('Browse') tr('Sell') tr('My Offers') tr('History') tr('Buy Orders')
+local function nameTabs()
+  local barWidth = 0
+  for i, b in ipairs(tabs) do
+    b:setText(tr(TAB_NAMES[i]))
+    b:setWidth(math.max(64, b:getTextSize().width + 24))
+    barWidth = barWidth + b:getWidth() + 4
+  end
+  window.tabBar:setWidth(barWidth)
+end
+
 function init()
   window = g_ui.displayUI('market')
   pcall(function() modules.game_howitworks.attach(window, 'market') end) -- game_howitworks: the ? button
@@ -1476,19 +1493,13 @@ function init()
   for _, id in ipairs({ 'rarityCombo', 'curCombo', 'ilvlMin', 'ilvlMax', 'priceMin', 'priceMax' }) do
     bp[id] = bp:recursiveGetChildById(id)
   end
-  for i, name in ipairs({ tr('Browse'), tr('Sell'), tr('My Offers'), tr('History'), tr('Buy Orders') }) do
+  for i = 1, #TAB_NAMES do
     local b = g_ui.createWidget('ChaosKitTab', window.tabBar)
-    b:setText(name)
     b.onClick = function() showTab(i) end
     tabs[i] = b
   end
-  -- five tabs: each as wide as its text, so the wallet line on the right keeps its room
-  local barWidth = 0
-  for _, b in ipairs(tabs) do
-    b:setWidth(math.max(64, b:getTextSize().width + 24))
-    barWidth = barWidth + b:getWidth() + 4
-  end
-  window.tabBar:setWidth(barWidth)
+  nameTabs()
+  watchLanguage(function() if window and not window:isDestroyed() then nameTabs() end end)
   tabs[1]:setChecked(true)
   local p = window.browsePanel
   p.searchEdit.onTextChange = function(w, text)
@@ -1538,6 +1549,7 @@ function init()
 end
 
 function terminate()
+  watchLanguage(nil)
   disconnect(g_game, { onGameEnd = onGameEnd })
   if searchEvent then removeEvent(searchEvent) searchEvent = nil end
   if orderSearchEvent then removeEvent(orderSearchEvent) orderSearchEvent = nil end

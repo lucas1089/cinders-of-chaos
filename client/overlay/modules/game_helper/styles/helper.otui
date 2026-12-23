@@ -197,7 +197,7 @@ ChaosHelperSupportRow < UIWidget
     anchors.left: spell.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 12
-    width: 190
+    width: 216
 
 // one slot of the magic shooter. Columns at fixed offsets, so the heading row above lines up.
 ChaosHelperSlotRow < UIWidget

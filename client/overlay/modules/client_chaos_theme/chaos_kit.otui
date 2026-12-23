@@ -482,6 +482,7 @@ ChaosKitXpBar < ChaosKitProgressBar
 ChaosKitTextEdit < UITextEdit
   opacity: 1
   font: verdana-11px-rounded
+  placeholder-font: verdana-11px-rounded
   color: #f0e4d0
   size: 160 24
   text-offset: 0 3
