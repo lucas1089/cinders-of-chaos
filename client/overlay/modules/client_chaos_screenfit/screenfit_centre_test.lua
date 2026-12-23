@@ -509,8 +509,10 @@ modules = { game_interface = { getMapPanel = function()
 end } }
 _G.UIWindow = UIWindow
 _G.UIWidget = Widget
+dofile(dir .. 'panel_logic.lua')
 dofile(dir .. 'screenfit.lua')
 init()
+setSides(false)   -- first the middle, the rule of every window without a side; the sides are the last section
 eq(type(root.onGeometryChange), 'function', 'the screen resize hook is connected')
 
 -- a resize of the screen: the engine calls the root's geometry hook
@@ -1426,6 +1428,126 @@ hide(signIn)
 
 -- a phone: no centring (the $mobile rules lay windows out), but the window keeps between the menu bar and the hotbar
 -- with its globes (UI audit 2026-12-16: the Spellbook, Character Info, the Pact and the Wardrobe covered them)
+-- ---------------------------------------------------------------- windows by side (panel_logic.lua, owner 2026-12-23)
+setSides(true)
+hudOn = true
+do
+  local P = WindowPanelLogic
+  -- every left window of the hub: at the left edge under the menu bar, whole on the screen, nothing cut
+  local n = 0
+  for _, s in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 960, 540 } }) do
+    for _, spec in ipairs(wins) do
+      if P.slotOf(spec.id) == 'left' and not OWN_LAYOUT[spec.id] then
+        setup(s[1], s[2], true)
+        local w = newWindow(spec)
+        show(w)
+        local tag = spec.id .. ' at ' .. s[1] .. 'x' .. s[2]
+        local r = w:getRect()
+        eq(r.x <= 2 * P.MARGIN + 8, true, tag .. ': at the left edge (' .. r.x .. ')')
+        eq(r.y >= 0 and r.y + r.height <= s[2], true, tag .. ': whole on the screen (' .. r.y .. '..' .. (r.y + r.height) .. ')')
+        eq(#cutWidgets(w), 0, tag .. ': nothing cut (' .. table.concat(cutWidgets(w), ',') .. ')')
+        if r.height + BAR_H + 2 * P.MARGIN + 16 <= s[2] then eq(r.y >= BAR_H, true, tag .. ': under the menu bar (' .. r.y .. ')') end
+        n = n + 1
+      end
+    end
+  end
+  eq(n >= 90, true, 'the left windows are walked (' .. n .. ')')
+
+  local dock = { open = true, closed = 0 }
+  function dock.isOpen() return dock.open end
+  function dock.coverRight() return dock.open and 384 or 0 end
+  function dock.close() dock.open = false dock.closed = dock.closed + 1 end
+  function dock.owns(w) return dock.float == w end
+  local sheet, talking = 0, false
+  modules.game_chaosdock = { ChaosDock = dock }
+  modules.game_cinderspanels = { releaseSheet = function() sheet = sheet + 1 end, occupied = function() return talking end }
+  local function win(id, width, height)
+    return newWindow({ id = id, width = width or 640, height = height or 480, anchors = { centerIn = true } })
+  end
+
+  setup(1280, 720, true)
+  local book, guild, atlas, help, ask = win('spellbookWindow'), win('guildWindow', 820), win('riftAtlasWindow', 960, 600),
+    win('helpWindow', 500, 200), win('amountWindow', 300, 160)
+  show(book)
+  eq(sheet, 1, 'the character sheet makes room')
+  eq(dock.open, true, 'the inventory stays')
+  show(guild)
+  eq(book.visible, false, 'one left window closes the other')
+  eq(guild.visible and dock.open, true, 'the guild stands beside the inventory')
+  show(ask)
+  eq(guild.visible, true, 'a dialog closes nothing')
+  show(atlas)
+  eq(guild.visible, false, 'the atlas closes the left side')
+  eq(dock.open, false, 'and the right side')
+  dock.open = true
+  sideOpened('right', 384)
+  eq(atlas.visible, false, 'the inventory closes the atlas')
+  show(book)
+  sideOpened('right', 384)
+  eq(book.visible, true, 'the inventory opens beside the left window')
+  sideOpened('left')
+  eq(book.visible, false, 'the character sheet closes it')
+  -- closed the way its own close button does it
+  local asked
+  modules.game_escclose = { closeWindow = function(w) asked = w hide(w) return true end }
+  show(book) show(guild)
+  eq(asked, book, 'closed through its own close control')
+  modules.game_escclose = nil
+  -- the player moved it: it is free, it neither closes a side nor is closed
+  guild:onDragMove({ x = 300, y = 200 }, { x = 1, y = 1 })
+  guild:setPosition({ x = 500, y = 60 })
+  show(book)
+  eq(guild.visible, true, 'a moved window is on no side')
+  hide(guild) show(guild)
+  eq(guild.x, 500, 'and keeps its place')
+  eq(book.visible, true, 'and closes nothing')
+  hide(book) hide(guild) hide(ask)
+  -- an NPC talks on the left: the window opens in the middle and the talk goes on
+  talking = true
+  local charms = win('charmsWindow')
+  show(charms)
+  eq(charms.x > 100, true, 'beside a talk: the middle (' .. charms.x .. ')')
+  hide(charms)
+  talking = false
+  -- 960 x 540: a wide window needs the dock's room, a narrow one does not; the Store of the dock's own tab keeps it
+  setup(960, 540, true)
+  dock.open, dock.closed = true, 0
+  local narrow, wide, store = win('pactWindow', 640), win('leaderboardWindow', 760), win('shopWindow', 860)
+  show(narrow)
+  eq(dock.open, true, '640 beside the dock')
+  dock.float = store
+  show(store)
+  eq(dock.open, true, "the dock's own Store")
+  dock.float = nil
+  show(wide)
+  eq(dock.open, false, '760 closes the dock')
+  -- the hub menu hides the window under it, and brings it back unless the pick took its place
+  setup(1280, 720, true)
+  dock.open = false
+  local left, other = win('bestiaryWindow', 840), win('guildWindow', 820)
+  show(left)
+  left.show = show
+  root.getChildById = function() return nil end
+  local hub = newWindow({ id = 'chaosHubWindow', width = 780, height = 264, anchors = {} })
+  table.remove(root.children)
+  hub.parent = setmetatable({ x = 0, y = 0, w = 1280, h = 720, visible = true, class = 'UIWidget', parent = root }, Widget)
+  root.children[#root.children + 1] = hub.parent
+  local function menu(pick)
+    hub.x, hub.y = 250, 52
+    show(hub)
+    eq(left.visible, false, 'under the menu')
+    pick()
+    hide(hub)
+    flush()
+  end
+  menu(function() dock.open = true end)
+  eq(left.visible and dock.open, true, 'the inventory from the menu: both stand')
+  menu(function() dock.open = true show(other) end)
+  eq(left.visible, false, 'another left window from the menu took its place')
+  modules.game_chaosdock, modules.game_cinderspanels = nil, nil
+end
+setSides(false)
+
 g_app = { isMobile = function() return true end }
 setup(960, 540, false)
 local phone = newWindow({ id = 'phoneWindow', width = 400, height = 300, anchors = {} })

@@ -181,6 +181,16 @@ do
   closeAll()
   modules.game_chaosdock = savedDock
 end
+-- the windows of the side are told, and one that opens on the left takes the sheet's place
+do
+  local opened = {}
+  modules.client_chaos_screenfit = { sideOpened = function(side) opened[#opened + 1] = side end }
+  modules.game_chaosdock = nil
+  assert(press('C') and opened[1] == 'left' and press('I') and opened[2] == 'right')
+  releaseSheet()
+  assert(not isOpen('C') and isOpen('I'), 'only the sheet makes room')
+  modules.client_chaos_screenfit = nil
+end
 terminate()
 assert(not rootWidget.onKeyDown)
 print('Cinders desktop panels OK')
