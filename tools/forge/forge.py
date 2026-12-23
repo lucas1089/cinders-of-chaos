@@ -53,6 +53,7 @@ STATIC_FILES = {
     "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
     "pair.js": ("pair.js", "application/javascript; charset=utf-8"),
     "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
+    "publish.js": ("publish.js", "application/javascript; charset=utf-8"),
     "play.js": ("play.js", "application/javascript; charset=utf-8"),
     "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
 }
@@ -82,6 +83,7 @@ from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.objects_store import ObjectsStore  # noqa: E402
 from core.pair_store import PairStore  # noqa: E402
+from core.publish_store import PublishStore  # noqa: E402
 from core.play_store import PlayStore  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
@@ -98,6 +100,7 @@ class ForgeApp:
         self.cfg = cfg if cfg is not None else load_config(self.config_path)
         self.jobs = JobManager()
         self.play: Optional[PlayStore] = None
+        self.publish: Optional[PublishStore] = None
         self.undo_history: list[tuple[str, Dict[str, Any]]] = []
         self.rebuild_state()
 
@@ -128,6 +131,7 @@ class ForgeApp:
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
             self.play = PlayStore(self.cfg, self.jobs)
         self.play.cfg = self.cfg
+        self.publish = PublishStore(self.cfg, self.jobs)
         self.study = StudyStore(
             self.cfg,
             maps=self.maps,
@@ -356,6 +360,15 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/play/state":
                     self._send_json({**app.play.state(), "classes": [{"id": v["id"], "name": v["name"]} for v in app.vocations.vocations]})
+                    return
+                if path == "/api/publish/state":
+                    self._send_json(app.publish.state())
+                    return
+                if path == "/api/publish/diff":
+                    self._send_json(app.publish.diff(str((qs.get("path") or [""])[0])))
+                    return
+                if path == "/api/publish/pr":
+                    self._send_json(app.publish.pr())
                     return
                 if path == "/api/play/info":
                     self._send_json(app.play.info())
@@ -876,6 +889,12 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/play/go":
                     self._send_json(app.play.go(body.get("do"), body.get("area"), app.editor, bool(body.get("fresh")), body.get("client") is not False))
+                    return
+                if path == "/api/publish/go":
+                    self._send_json(app.publish.publish(body.get("title"), body.get("body"), body.get("files"), body.get("generate") is not False, body.get("send") is not False), HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/publish/update":
+                    self._send_json(app.publish.update(), HTTPStatus.ACCEPTED)
                     return
                 if path == "/api/play/do":
                     self._send_json(app.play.do(body.get("do")))

@@ -27,7 +27,7 @@ from core.jobs import JobManager  # noqa: E402
 from core.objects_store import ObjectsStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
 
-EMPTY = '{"lots": [{"pair": 123, "first_item": 110, "first_outfit": 5, "objects": []}]}'
+EMPTY = '{"lots": [{"pair": 123, "first_item": 110, "first_outfit": 5, "first_effect": 20000, "first_missile": 900, "objects": []}]}'
 
 
 def art(w: int, h: int, seed: int = 0) -> np.ndarray:
@@ -75,6 +75,10 @@ class Assembler(unittest.TestCase):
         (tools / "art_import" / "forge_objects" / "objects.json").write_text(EMPTY)
         (repo / "server" / "data" / "items").mkdir(parents=True)
         (repo / "server" / "tools").mkdir()
+        for name in ("server/data/spells/spell_fx_elements.csv", "server/data/lib/chaos_wide_missiles.lua", "client/tools/sprites/art_import/hd_fx_map.csv", "client/tools/gen_effect_sounds.py",
+                     "client/overlay/modules/game_chaossound/effectsounds.lua"):
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO_DIR / name, repo / name)
         self.gates = repo / "server" / "tools" / "client_pair.py"
         self.gates.write_text("PAIR_FORGE_OBJECTS = 123\nPAIR_ASSETS = 121\n")
         self.case = cpt.Case()
@@ -99,7 +103,7 @@ class Assembler(unittest.TestCase):
         self.assertEqual(self.store.overview()["lots"][0]["objects"], [], "a check writes nothing")
         self.assertEqual({k: v for k, v in self.store.save(self.spec()).items() if k in ("key", "id", "pair")}, {"key": "ember_idol", "id": 110, "pair": 123})
         view = self.store.overview()
-        self.assertEqual((view["problems"], view["next"]), ([], {"pair": 123, "item": 111, "outfit": 5}))
+        self.assertEqual((view["problems"], view["next"]), ([], {"pair": 123, "item": 111, "outfit": 5, "effect": 20000, "missile": 900}))
         self.assertEqual(view["lots"][0]["objects"][0]["server_id"], 4110)
         self.assertIn("4110,110,123,ember_idol", self.store.table.read_text())
         self.assertTrue(self.store.picture("ember_idol").startswith(b"\x89PNG"))
@@ -116,7 +120,7 @@ class Assembler(unittest.TestCase):
         hole[:, 32:] = 0
         for a, kw, word in ((soft, {}, "Endurecer"), (pink, {}, "rosa"), (still, {}, "não se move"), (hole, {}, "vazio"), (None, {"frames": [3]}, "96 x 32"), (None, {"key": "A b"}, "chave"),
                             (None, {"name_pt": ""}, "português"), (None, {"name": 'a "b"'}, "sinal"), (None, {"from": " "}, "de onde veio"), (None, {"w": 0}, "tamanho"), (None, {"kind": "x"}, "tipo"),
-                            (None, {"kind": "ground"}, "velocidade"), (None, {"kind": "stack"}, "peso"), (None, {"cat": "x"}, "item ou uma roupa"), (None, {"frames": None}, "quadros")):
+                            (None, {"kind": "ground"}, "velocidade"), (None, {"kind": "stack"}, "peso"), (None, {"cat": "x"}, "um item, uma roupa"), (None, {"frames": None}, "quadros")):
             bad = self.store.check(self.spec(a, **kw))["problems"]
             self.assertTrue(any(word in b for b in bad), (kw, word, bad))
         self.assertEqual(self.store.check({**self.spec(soft), "harden": True})["problems"], [])
@@ -144,6 +148,64 @@ class Assembler(unittest.TestCase):
         self.studio.status = "pending"
         with self.assertRaisesRegex(ValueError, "aprovada"):
             self.store.check(spec)
+
+    @staticmethod
+    def arrow(n: int = 2) -> np.ndarray:
+        """n frames of 32 x 16 px: an arrow that points east, its tip at x 27"""
+        a = np.zeros((16, 32 * n, 4), np.uint8)
+        for k in range(n):
+            a[7:9, 32 * k + 4:32 * k + 28] = [120, 70, 40 + k, 255]
+            a[6:10, 32 * k + 24:32 * k + 27] = [200, 90, 30, 255]
+        return a
+
+    def fx(self, a: np.ndarray, **kw: object) -> dict:
+        f = dict(key="ember_bolt", name="ember bolt", name_pt="dardo de brasa", cat="missile", layout="one", facing="e", fw=32, fh=16, ms=[80], element="fire", point="middle")
+        f["from"] = "desenhado por nós"
+        f.update(kw)
+        return {"fields": f, "png": png(a), "ours": True}
+
+    def test_one_drawing_flies_in_eight_directions(self) -> None:
+        from core import fx_sheet as X
+        got = self.store.check(self.fx(self.arrow()))
+        o = got["object"]
+        self.assertEqual(got["problems"], [])
+        self.assertEqual((o["cat"], o["w"], o["h"], o["dx"], o["dy"], o["frames"], got["size"]), ("missile", 1, 1, 0, 0, [2], [192, 96]))
+        by = X.split("missile", o, np.asarray(Image.open(io.BytesIO(base64.b64decode(got["sheet"].split(",")[1])))), [], self.store.fo.DIRS9)
+        self.assertEqual(sorted(by), sorted(X.ORDER))
+        for d, (ex, ey) in {"n": (0, -1), "e": (1, 0), "s": (0, 1), "w": (-1, 0), "ne": (1, -1), "se": (1, 1), "sw": (-1, 1), "nw": (-1, -1)}.items():
+            ys, xs = np.nonzero((by[d][0][..., 0] == 200))
+            x, y = xs.mean() + 0.5 - 16, ys.mean() + 0.5 - 16
+            self.assertGreater((x * ex + y * ey) / np.hypot(ex, ey), 7, f"the head leads towards {d}")
+            self.assertLess(abs(x * ey - y * ex) / np.hypot(ex, ey), 1.5, f"straight towards {d}")
+            self.assertLessEqual({tuple(q) for q in by[d][0][by[d][0][..., 3] > 0]}, {(120, 70, 40, 255), (200, 90, 30, 255)}, "no new colour")
+            self.assertAlmostEqual(int((by[d][0][..., 3] > 0).sum()), 54, delta=9)
+        self.assertEqual(self.store.save(self.fx(self.arrow()))["id"], 900)
+        self.assertIn("[900] = 4,", (self.store.repo / self.store.fo.FX_WIDE).read_text())
+
+    def test_an_effect_on_its_centre(self) -> None:
+        a = np.zeros((48, 144, 4), np.uint8)
+        for k in range(3):
+            a[24 - 8 * k - 4:24 + 8 * k + 4, 48 * k + 24 - 8 * k - 4:48 * k + 24 + 8 * k + 4] = [220, 90, 20, 255]
+        before = {p: (self.store.repo / p).read_bytes() for p in self.store._files()}
+        spec = self.fx(a, key="ember_ring", name="ember ring", cat="effect", fw=48, fh=48, headings=1)
+        got = self.store.check(spec)
+        o = got["object"]
+        self.assertEqual((got["problems"], o["w"], o["h"], o["dx"], o["dy"], o["headings"]), ([], 3, 3, 1, 1, 1))
+        self.assertTrue(any("0 px na horizontal e 0 px" in n for n in got["notes"]), got["notes"])
+        res = self.store.save(spec)
+        self.assertEqual(res["id"], 20000)
+        self.assertIn("20000,fo_ember_ring,fire", (self.store.repo / self.store.fo.FX_TAGS).read_text())
+        self.assertIn("20000", (self.store.repo / "client/overlay/modules/game_chaossound/effectsounds.lua").read_text())
+        self.assertEqual(self.store.overview()["problems"], [])
+        self.assertEqual(self.store.check({**self.fx(a, **{**o, "layout": "ready"}), "png": base64.b64encode(self.store.picture("ember_ring")).decode()})["object"], {k: v for k, v in o.items() if k != "sha256"}, "opened again it is the same")
+        wave = self.store.save(self.fx(self.arrow(), key="ember_wave", name="ember wave", cat="effect", headings=4))
+        self.assertEqual((wave["id"], self.store.overview()["next"]["effect"]), (20001, 20005))
+        self.store.restore(res["undo_entry"])
+        self.assertEqual({p: (self.store.repo / p).read_bytes() for p in self.store._files()}, before, "undo puts every file back")
+        for kw, word in ((dict(fw=50), "não divide"), (dict(anchor=[60, 1]), "centro"), (dict(layout="x"), "arrumada"), (dict(headings=3), "direções"), (dict(facing="x", headings=4), "aponta"), (dict(first=9), "quadros")):
+            with self.assertRaisesRegex(ValueError, word):
+                self.store.check(self.fx(a, **{**dict(cat="effect", fw=48, fh=48, headings=1), **kw}))
+        self.assertTrue(any("elemento" in b for b in self.store.check(self.fx(a, cat="effect", fw=48, fh=48, headings=1, element="x"))["problems"]))
 
     def test_edit_remove_and_undo(self) -> None:
         self.store.save(self.spec())

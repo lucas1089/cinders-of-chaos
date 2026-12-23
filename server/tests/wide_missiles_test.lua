@@ -33,6 +33,7 @@ eq(C.WEAPON_TYPE, 254, "CONST_ANI_WEAPONTYPE")
 -- gen_spellcraft4_fx.py): one per missile of the two ids files, its fb
 dofile("data/lib/chaos_spellcraft3_fx_ids.lua")
 dofile("data/lib/chaos_spellcraft4_fx_ids.lua")
+dofile("data/lib/chaos_forge_fx_ids.lua") -- O1078: the projectiles made in the Forge, one row each
 local rows, want = 0, 0
 for id, fb in pairs(C.FALLBACK) do
 	rows = rows + 1
@@ -43,7 +44,11 @@ for _, I in ipairs({ChaosSpellcraft3FxIds, ChaosSpellcraft4FxIds}) do
 		eq(C.FALLBACK[m.id], m.fb, name .. ": its fallback row")
 	end
 end
-eq(rows, want, "one fallback row per projectile of pairs 106 and 122")
+for name, m in pairs(ChaosForgeFxIds.missiles) do
+	want = want + 1
+	ok(C.FALLBACK[m.id], name .. ": a fallback row")
+end
+eq(rows, want, "one fallback row per projectile of pairs 106, 122 and the Forge")
 eq(#C.check(), 0, "the shipped table passes its rule")
 
 -- the numbers held equal elsewhere

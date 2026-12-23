@@ -10185,6 +10185,9 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `check_shaders.py` compiles the nine.
 
 ## Forge objects, pair 123 (O1075; prepared 2026-12-23, no object yet, not built)
+
+O1078: the lot also takes effects (from 10443) and projectiles (from 447), appended by `import_fx_art.py` before the items and outfits. The
+pair before it must end at effect 10442 and missile 446 (pair 122 after step 9).
 - **What.** The Forge (`Sprites` > `Montar objeto`) saves pictures of ours as items and outfits of the next pair, in lots:
   `art_import/forge_objects/objects.json`, one `KEY.png` an object, its sha256. Lot 1 is pair 123 on top of pair 122: items
   from 48490 (server +4000), outfits from 3796. An id is the lot's first id plus the object's place; a published lot stays.

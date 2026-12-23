@@ -23,7 +23,7 @@
 
   const I18N = {
     'pt-BR': {
-      search_cmd: 'Buscar', undo: 'Desfazer', check: 'Checar', commit: 'Commit', save: 'Gravar ✓',
+      search_cmd: 'Buscar', undo: 'Desfazer', check: 'Checar', commit: 'Publicar', save: 'Gravar ✓',
       new_monster: '+ Novo', duplicate: 'Duplicar', select_monster: 'Selecione um monstro na lista à esquerda.',
       copy: 'Copiar', unsaved: 'alterado', revert: 'Reverter',
       readonly_notice: 'Somente leitura. Mudanças em monstros da base ou Lua passam por script de patch ou tune_monsters.py.',
@@ -41,7 +41,7 @@
       no_errors: 'Nenhum erro nas regras locais.',
     },
     en: {
-      search_cmd: 'Search', undo: 'Undo', check: 'Check', commit: 'Commit', save: 'Save ✓',
+      search_cmd: 'Search', undo: 'Undo', check: 'Check', commit: 'Publish', save: 'Save ✓',
       new_monster: '+ New', duplicate: 'Duplicate', select_monster: 'Select a monster from the list on the left.',
       copy: 'Copy', unsaved: 'modified', revert: 'Revert',
       readonly_notice: 'Read-only. Changes to base or Lua monsters go through a patch script or tune_monsters.py.',
@@ -1171,7 +1171,7 @@
   function openModal(id) {
     $('modal-backdrop').classList.remove('hidden');
     $('modal-backdrop').setAttribute('aria-hidden', 'false');
-    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-commit', 'modal-play', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
+    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
       $(mid).classList.toggle('hidden', mid !== id);
     });
   }
@@ -1369,39 +1369,6 @@
     };
   }
 
-  async function openCommitModal() {
-    const { data } = await api('/api/git/status');
-    $('commit-out').innerHTML = '';
-    $('commit-msg').value = '';
-    if (!data.files || !data.files.length) {
-      $('commit-files').textContent = '(nenhum arquivo modificado no git)';
-      $('btn-confirm-commit').disabled = true;
-    } else {
-      $('commit-files').innerHTML = data.files.map((f) => `<div><label><input type="checkbox" checked data-cfile="${esc(f.path)}"> ${esc(f.status)} ${esc(f.path)}</label></div>`).join('');
-      $('btn-confirm-commit').disabled = false;
-    }
-    openModal('modal-commit');
-  }
-
-  async function confirmCommit() {
-    const files = Array.from(document.querySelectorAll('[data-cfile]:checked')).map((el) => el.dataset.cfile);
-    const msg = $('commit-msg').value.trim();
-    if (!msg) { toast('Informe a mensagem de commit.', true); return; }
-    $('btn-confirm-commit').disabled = true;
-    const { ok, data } = await api('/api/git/commit', { method: 'POST', body: { message: msg, files }, allowError: true });
-    $('commit-out').innerHTML = (data.checks || []).map((s) =>
-      `<details class="ci-step ${s.status}" open><summary>[${s.status.toUpperCase()}] ${esc(s.label)}</summary><pre>${esc(s.output || 'OK')}</pre></details>`
-    ).join('');
-    if (!ok || !data.ok) {
-      toast(data.error || 'Commit bloqueado.', true);
-      $('btn-confirm-commit').disabled = false;
-      return;
-    }
-    toast(`Commit ${data.commit} criado.`);
-    await refreshAll();
-    closeModals();
-  }
-
   function openCmdK() {
     $('cmdk-input').value = '';
     renderCmdK('');
@@ -1422,7 +1389,8 @@
       ['Novo monstro', () => openCreateModal('')],
       ['Rodar checagens CI', runCiChecks],
       ['Desfazer última gravação', undoLast],
-      ['Abrir commit com checagens', openCommitModal],
+      ['Publicar o que mudou', () => window.ForgePublish.open()],
+      ['Testar no jogo', () => window.ForgePlay.open()],
     ];
     actions.forEach(([label, fn]) => {
       if (!q || label.toLowerCase().includes(q)) out.push({ kind: 'Ação', label, action: fn });
@@ -1557,8 +1525,6 @@
     $('btn-undo').addEventListener('click', undoLast);
     $('btn-check').addEventListener('click', runCiChecks);
     $('btn-run-ci').addEventListener('click', runCiChecks);
-    $('btn-commit').addEventListener('click', openCommitModal);
-    $('btn-confirm-commit').addEventListener('click', confirmCommit);
     $('btn-save').addEventListener('click', openDiffAndSave);
     $('btn-confirm-save').addEventListener('click', confirmSave);
     $('btn-revert').addEventListener('click', () => {

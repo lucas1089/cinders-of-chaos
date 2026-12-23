@@ -21,6 +21,9 @@ from datspr import Dat, Spr  # noqa: E402
 
 ITEM = dict(key='ember_idol', cat='item', name='ember idol', name_pt='ídolo de brasa', kind='solid', w=1, h=2, frames=[3], ms=[120], patterns=[2, 1],
             light=[5, 206], minimap=192, offset=[8, 8], **{'from': 'teste'}, owner='2026-12-23 teste')
+BURST = dict(key='ash_burst', cat='effect', name='ash burst', name_pt='estouro de cinza', w=2, h=1, frames=[3], ms=[80], headings=4, dx=1, dy=0, element='fire',
+             **{'from': 'teste'}, owner='2026-12-23 teste')
+SPIKE = dict(BURST, key='ash_spike', cat='missile', name='ash spike', w=1, h=1, frames=[2], dx=0)
 GROUND = dict(ITEM, key='ash_floor', name='ash floor', kind='ground', speed=110, h=1, frames=[1], ms=[100], patterns=[2, 2], light=None, offset=[0, 0])
 OUTFIT = dict(key='ash_guard', cat='outfit', name='ash guard', name_pt='guarda de cinza', w=2, h=2, frames=[1, 4], ms=[300, 100], layers=2, offset=[-3, 6],
               **{'from': 'teste'}, owner='2026-12-23 teste')
@@ -37,6 +40,8 @@ class Objects(unittest.TestCase):
         self.lots([ITEM, GROUND, OUTFIT])
 
     def lots(self, objects, **kw):
+        for name in os.listdir(self.root):
+            os.remove(os.path.join(self.root, name))
         lot = dict(dict(pair=123, first_item=102, first_outfit=3), **kw)
         lot['objects'] = [self.sheet(copy.deepcopy(o), n) for n, o in enumerate(objects)]
         self.write(dict(lots=[lot]))
@@ -66,7 +71,7 @@ class Objects(unittest.TestCase):
         return F.problems(self.root, self.table)
 
     def test_the_committed_objects(self):
-        self.assertEqual(F.problems(), [])
+        self.assertEqual(F.problems(repo=F.REPO), [])
 
     def test_rules(self):
         self.assertEqual(self.problems(), [])
@@ -98,6 +103,43 @@ class Objects(unittest.TestCase):
         d['lots'][1]['first_item'] = 104
         self.write(d)
         self.assertEqual(self.problems(), [])
+
+    def test_effects_and_projectiles(self):
+        c = t.Case()
+        self.addCleanup(shutil.rmtree, c.dir, True)
+        dat, spr = c.pair(*t.good_parts()[:5])
+        n = Dat(dat).counts
+        quiet = lambda *_a: None  # noqa: E731
+        first = dict(first_item=n[0] + 1, first_outfit=n[1] + 1, first_effect=n[2] + 1, first_missile=n[3] + 1)
+        self.lots([SPIKE, BURST, ITEM, dict(BURST, key='ash_ring', name='ash ring', headings=1)], **first)
+        self.assertEqual(self.problems(), [])
+        out = os.path.join(self.dir, 'fx')
+        self.assertEqual(F.build(dat, spr, out, root=self.root, log=quiet), [('ash_spike', n[3] + 1), ('ash_burst', n[2] + 1), ('ember_idol', n[0] + 1), ('ash_ring', n[2] + 5)])
+        new = (os.path.join(out, 'Tibia.dat'), os.path.join(out, 'Tibia.spr'))
+        self.assertEqual(Dat(new[0]).counts, (n[0] + 1, n[1], n[2] + 5, n[3] + 1))
+        self.assertTrue(cp.check(*new, auras={2}, old=(dat, spr)).ok)
+        self.sheet(F.read(self.root)['lots'][0]['objects'][1], 77)
+        self.assertTrue(any('differs' in q for q in F.live(*new, root=self.root, assets=123, log=quiet)), 'another drawing is found')
+        self.lots([BURST], **dict(first, first_effect=n[2] + 4, first_missile=n[3] + 3))
+        with self.assertRaises(SystemExit):
+            F.build(dat, spr, os.path.join(self.dir, 'x'), root=self.root, log=quiet)
+        F.build(dat, spr, os.path.join(self.dir, 'y'), trial=True, root=self.root, log=quiet)
+        self.assertEqual(Dat(os.path.join(self.dir, 'y', 'Tibia.dat')).counts, (n[0], n[1], n[2] + 7, n[3] + 2))
+        self.assertEqual(sorted(os.listdir(os.path.join(self.dir, 'y'))), ['Tibia.dat', 'Tibia.spr'], 'nothing but the pair')
+        for k, v, word in (('headings', 3, 'direções'), ('element', 'x', 'elemento'), ('dx', 2, 'centro'), ('frames', [2, 2], 'quadros')):
+            self.assertTrue(any(word in q for q in F.object_errors(dict(BURST, **{k: v}))), k)
+        self.assertTrue(any('3 tiles' in q for q in F.object_errors(dict(SPIKE, w=4))))
+
+    def test_the_effect_files(self):
+        data = dict(lots=[dict(pair=123, first_item=1, first_outfit=1, first_effect=10443, first_missile=447, objects=[BURST, SPIKE])])
+        got = F.fx_files(data, F.REPO)
+        self.assertEqual(sorted(got), sorted([F.FX_LUA, F.FX_TAGS, F.FX_HD, F.FX_WIDE]))
+        self.assertIn('ash_burst = {id = 10443, dirs = 4, dx = 1, dy = 0, ms = 240, el = "fire", pair = 123},', got[F.FX_LUA])
+        self.assertIn('\n10446,fo_ash_burst_w,fire\n', got[F.FX_TAGS])
+        self.assertIn('\t[447] = 4,\n', got[F.FX_WIDE])
+        self.assertEqual(sum(F.HD_REASON in q for q in got[F.FX_HD].splitlines()), 5)
+        none = F.fx_files(dict(lots=[]), F.REPO)
+        self.assertEqual(none[F.FX_TAGS], F.read_bytes(os.path.join(F.REPO, F.FX_TAGS)).decode(), 'the other rows stay as they are')
 
     def test_the_server_table(self):
         rows = [r.split(',') for r in F.table_text(F.read(self.root)).splitlines()[1:]]
