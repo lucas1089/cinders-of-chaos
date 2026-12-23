@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 86
+HELPER_VERSION = 89
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -1597,6 +1597,42 @@ local function goalPath(player, probe)
 	return H.pathAnswer(here, g.goal, dirs, nil)
 end
 
+-- the way on foot to the nearest pack monster of a rift, or to the guardian, by the steps it takes and not by the straight line: the
+-- monster nearest by the straight line is often behind a wall, and another one is nearest a few steps on, so a bot walked to and fro
+-- (live run 51289617880: 1690 steps, 12 kills). The stairs to another floor are searched the same way (v87: the engine's search gave the
+-- Mystic of run 51306742281 no path 101 times). nil when the run is not known here or nothing can be reached on this floor
+local function riftHuntPath(player, probe)
+	local run = ChaosRift.runOf and ChaosRift.runOf[player:getId()]
+	local g = probe.guide
+	if not run or type(g) ~= "table" or (g.area ~= "pack" and g.area ~= "boss" and g.area ~= "stairs") then
+		return nil
+	end
+	local here, goals = posOf(player:getPosition()), {}
+	if g.area == "stairs" and type(g.goal) == "table" and g.goal.z == here.z then
+		goals[g.goal.x .. "," .. g.goal.y] = true
+	end
+	for mid in pairs(g.area == "boss" and run.bossIds or g.area == "pack" and run.aliveIds or {}) do
+		local m = Monster(mid)
+		local at = m and m:getPosition()
+		if at and at.z == here.z then
+			goals[at.x .. "," .. at.y] = true
+		end
+	end
+	if not next(goals) then
+		return nil
+	end
+	local dirs, goal = H.walkSearch(here, function(x, y)
+		local tile = Tile(Position(x, y, here.z))
+		return tile and tile:getGround() and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_FLOORCHANGE)
+			and not tile:hasFlag(TILESTATE_TELEPORT)
+	end, function(x, y) return goals[x .. "," .. y] end)
+	if not dirs then
+		return nil
+	end
+	goal.z = here.z
+	return H.pathAnswer(here, goal, dirs, nil)
+end
+
 -- the way on foot to a fixed tile (a portal, the stone): next to it
 local function tilePath(player, dest)
 	local here = posOf(player:getPosition())
@@ -1847,7 +1883,10 @@ function commands.rift(player, arg)
 	if want.what == "path" then
 		local got, why
 		if probe.inside then
-			got, why = goalPath(player, probe)
+			got = riftHuntPath(player, probe)
+			if not got then
+				got, why = goalPath(player, probe)
+			end
 		else
 			why = "not inside a rift"
 		end
@@ -1856,6 +1895,9 @@ function commands.rift(player, arg)
 	end
 	local itk = ItemType(cfg.key.itemId)
 	local run = RF.runOf and RF.runOf[player:getId()]
+	if run and H.riftCombatOnly() then
+		H.riftWatch(run)
+	end
 	local combat = run and H.riftCombatOnly() and os.getenv("LT_WORLD") == "campaign" and {
 		limit = run.limit, livesMax = run.livesMax, deaths = run.deaths, hits = run.testerHits, seal = run.testerSealUsed} or nil
 	tell(player, "rift", H.riftAnswer(probe, {tier = tierOf(), keyClientId = itk and itk:getClientId() or 0, combat = combat})) -- O671: the key the bag holds is used by its client id
@@ -2990,7 +3032,10 @@ function commands.gear(player, arg)
 			end
 		end
 	end
-	local flasks, flaskWhy = giveFlasks(player, false)
+	local flasks, flaskWhy = {}, {}
+	if not H.riftCombatOnly() then -- v88: the F5 rift gives the gear only, its potions stay the ordinary stock
+		flasks, flaskWhy = giveFlasks(player, false)
+	end
 	player:setCapacity(capWas)
 	print(string.format("[tester-helper] gear set for %s (level %d, %s): %s%s%s", player:getName(), level, className, table.concat(given, ","),
 		#refused > 0 and (" refused " .. #refused) or "", flasks.health and (" + everfull tier " .. POTION_TIER .. " potions") or ""))
@@ -5622,6 +5667,20 @@ function H.riftHit(run, id, origin, damage)
 		local key = phase .. kind
 		run.testerHits = run.testerHits or {}
 		run.testerHits[key] = (run.testerHits[key] or 0) + damage
+	end
+end
+
+-- v89: the damage event on every monster of the run, once each. The bot clicks its own target, so the aim of the loop no longer puts it there
+function H.riftWatch(run)
+	run.testerWatched = run.testerWatched or {}
+	for _, ids in ipairs({run.aliveIds or {}, run.bossIds or {}}) do
+		for id in pairs(ids) do
+			local m = not run.testerWatched[id] and Monster(id)
+			if m then
+				m:registerEvent("TesterHelperDealt")
+				run.testerWatched[id] = true
+			end
+		end
 	end
 end
 

@@ -153,7 +153,7 @@ Como ficam os outros dois:
 Portão do Rift Atlas no beta: as fendas precisam abrir no mapa da campanha. As grades de instância seguem como antes.
 Em 14/12, um Mystic de nível 100 abriu uma fenda de tier 1 no mundo instalado. O [teste do Atlas](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49330338359)
 confirmou que o saldo disponível passou de zero a três pontos. A configuração concede um por conclusão inédita, um por terminar sem mortes e outro pelo tempo.
-O teste usou o comando de teste para selar a fenda. Falta repetir a conclusão em combate normal.
+O teste usou o comando de teste para selar a fenda. A conclusão em combate veio em 23/12, como descrito abaixo.
 Em 22/12, o run [51161282885](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51161282885) abriu a janela pelo menu Adventure e pela função do botão do HUD, só com a aba do Rift Atlas.
 O personagem estava na cidade. O clique no HUD dentro de uma fenda ainda não foi visto.
 
@@ -161,7 +161,10 @@ A [checagem de combate](../server/README.md#f5-a-tier-one-rift-won-in-combat) us
 `mode=checks`, `world=campaign` e `only=rift_combat`. A prova exige PASS nessa linha do relatório,
 com golpes e magias nos grupos e no guardião, vitória na mesma fenda e crédito no Atlas.
 A CI automática cobre a simulação. Em 22/12, o run [51170330613](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51170330613) **falhou**: o Mystic de nível 100 morreu três vezes em 81 segundos.
-Ele matou 11 de 173 monstros e não chegou ao guardião. A vitória e o ponto continuam pendentes.
+Ele matou 11 de 173 monstros e não chegou ao guardião.
+Em 23/12, o run [51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508) **passou** com um de seis bots: o Mystic de nível 100 selou a fenda em 779 segundos e ganhou um ponto.
+O teste deu o equipamento (TEST ONLY, escolha do dono): peças Magic de conjunto do nível 100. As botas foram compradas no Gambler.
+Warrior, Deadeye, Illusionist e Berserker morreram três vezes. O Ninja ficou sem tempo.
 
 Para o endgame: o Rift Atlas abre no 100, dentro da faixa de 300 a 500. Não precisa mudar.
 O que fica tarde são os mapas de pedra-guia, do nível 1100 em diante. Nenhum jogador chega lá no beta.
