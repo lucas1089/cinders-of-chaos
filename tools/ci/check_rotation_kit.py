@@ -36,6 +36,7 @@ KIT = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'attack_kit_confi
 DATA = os.path.join(REPO, 'client', 'overlay', 'modules', 'game_helperrotation', 'autorotation_data.lua')
 AREA_SHAPES = {'circle', 'around', 'wave'}
 POINT_SHAPES = {'single', 'dot', 'line'}
+FREE_SHAPES = {'drawn'}  # O1079: tiles drawn by hand, one or many; rotation_model.csv t5 says which
 
 
 def load_kit(path=KIT):
@@ -122,7 +123,7 @@ def problems(kit, spells, classes, model_spells, model):
             bad.append('%s: shape %s hits a pack but the rotation data says single target' % (k['name'], k['shape']))
         elif k['shape'] in POINT_SHAPES and s['area']:
             bad.append('%s: shape %s hits one target but the rotation data says area' % (k['name'], k['shape']))
-        elif k['shape'] not in AREA_SHAPES | POINT_SHAPES:
+        elif k['shape'] not in AREA_SHAPES | POINT_SHAPES | FREE_SHAPES:
             bad.append('%s: unknown shape %s (add it to AREA_SHAPES or POINT_SHAPES)' % (k['name'], k['shape']))
     for cls, _, _ in R.CLASSES:
         have = classes.get(cls)

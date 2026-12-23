@@ -40,6 +40,10 @@ return {
 		-- O1052 (owner 2026-12-17: "os bosses poderiam dar algum tipo de recompensa, como passiva"): the boss of each
 		-- chapter of the Reaches (the post-campaign, campaign_config.lua acts with post); an older kill of the same boss
 		-- (its lair of the old map) counts. Past the tree's cap the point is a Paragon point (O899)
-		{id = 11, name = "Vharzul the Verdant Eye", label = "Vharzul (The Reaches, chapter I)", retro = {bestiary = true}}
+		{id = 11, name = "Vharzul the Verdant Eye", label = "Vharzul (The Reaches, chapter I)", retro = {bestiary = true}},
+		{id = 12, name = "Orvhast the Moonless", label = "Orvhast (The Reaches, chapter II)", retro = {bestiary = true}},
+		{id = 13, name = "Serravine the Shattered Pane", label = "Serravine (The Reaches, chapter III)", retro = {bestiary = true}},
+		{id = 14, name = "Threnmaw the Endless", label = "Threnmaw (The Reaches, chapter IV)", retro = {bestiary = true}},
+		{id = 15, name = "Noctivar the Last Horizon", label = "Noctivar (The Reaches, chapter V)", retro = {bestiary = true}}
 	}
 }

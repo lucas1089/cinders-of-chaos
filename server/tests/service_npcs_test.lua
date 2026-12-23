@@ -323,6 +323,27 @@ said = {}
 cb(q.id, 1, "yes")
 eq(said[1], nil, "broker: a second yes does nothing here (the library answers)") -- handled false
 
+-- O1064: a campaign town in the player's language; both names are understood, the houses keep theirs
+do
+	local live = Game.getHouses
+	local mirante = mockHouse({id = 91, name = "O Mirante, House 1", town = 9, townName = "O Mirante", owner = 0, tiles = 10})
+	Game.getHouses = function() return {mirante} end
+	local en = newPlayer({id = 21, guid = 121})
+	local br = newPlayer({id = 22, guid = 122, storage = {[ChaosI18n.STORAGE] = 1}})
+	local _, line = talk("broker", en, "list")
+	check(line and line:find("The Overlook (1)", 1, true), "broker en: the town in English: " .. tostring(line))
+	_, line = talk("broker", en, "list the overlook")
+	check(line and line:find("The Overlook has 1", 1, true) and line:find("O Mirante, House 1", 1, true),
+		"broker en: asked by the English name, the house by its own: " .. tostring(line))
+	_, line = talk("broker", en, "list O Mirante")
+	check(line and line:find("The Overlook has 1", 1, true), "broker en: asked by the name of the map: " .. tostring(line))
+	_, line = talk("broker", br, "list")
+	check(line and line:find("O Mirante (1)", 1, true), "broker pt-BR: the town as today: " .. tostring(line))
+	_, line = talk("broker", br, "list o mirante")
+	check(line and line:find("O Mirante tem 1", 1, true), "broker pt-BR: the houses as today: " .. tostring(line))
+	Game.getHouses = live
+end
+
 -- every line they say has a pt-BR text (the script's t(cid, "..."), the core's K.TEXT, the XML greet / farewell lines)
 local pt = dofile("data/scripts/chaos/i18n_strings.lua")["pt-BR"]
 local function fileText(path)

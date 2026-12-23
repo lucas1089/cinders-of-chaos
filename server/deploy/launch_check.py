@@ -39,6 +39,10 @@ Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
                   longer has; FAIL when the file does not read
   backup          newest database dump of the backup folder (db/chaos-db-*.sql.gz; a .partial or the data archive does
                   not count): FAIL when none, WARN when 24 hours old or more
+  offsite         the copy off this machine (B13 of docs/BETA_READINESS.md), the same with and without --beta: FAIL when the env
+                  file names no target (backup_offsite.sh then logs "offsite: not configured", which proves nothing), when no
+                  send ever ended (.offsite_last of the backup folder, written with the log's "offsite: done"), when the last one
+                  held no database dump or is older than 26 hours; WARN when the copy is not encrypted
   checkout        git checkout the server was installed from: WARN when dirty or not on main
   mc_salt         CHAOS_MC_SALT of the env file, the salt of the /ipallow hashes (server/README.md "Multi-client"): FAIL
                   when missing, empty or below 32 characters (every allowance would end at the next restart); only its
@@ -71,6 +75,8 @@ OFFSETS = {'freeze': -5, 'wipe': -2, 'rehearsal': -1, 'founderEnd': 28}
 SEASON1_DAYS = 91   # season_config.lua lengthDays (Season 1 ends that many days after the launch)
 LAUNCH_FILE = 'launch_config.lua'
 BACKUP_MAX_HOURS = 24
+OFFSITE_MAX_HOURS = 26   # chaos_health.py: the copy is sent every 6 hours
+OFFSITE_KEYS = ('CHAOS_BACKUP_REMOTE', 'CHAOS_BACKUP_RSYNC')   # backup_offsite.sh: either is a target
 LIST_MAX = 5
 MC_SALT_MIN = 32   # multiclient.lua SALT_MIN: a shorter CHAOS_MC_SALT is ignored by the server
 PROTECTION_LEVEL = 50   # prod_config.py protectionLevel (O370): the Arena's entry level, no PvP below it
@@ -683,6 +689,36 @@ def check_backup(folder, now, max_hours=BACKUP_MAX_HOURS):
     return ok(name, 'the newest backup is %.1f hours old.' % max(hours, 0.0))
 
 
+def check_offsite(folder, env_text, now, max_hours=OFFSITE_MAX_HOURS):
+    """B13: did a dump leave this machine? Reads the stamp backup_offsite.sh writes just before it logs "offsite: done": the
+    time, `encryption=X remote=... rsync=...`, then the file names. The target itself is not asked and never printed."""
+    name = 'offsite'
+    if env_text is None:
+        return fail(name, 'cannot read the env file, so the off-site target is unknown.')
+    if not any(env_has(env_text, k) for k in OFFSITE_KEYS):
+        return fail(name, 'no off-site copy: %s are empty. A backup on this disk dies with it (docs/LAUNCH.md section 7).'
+                    % ' and '.join(OFFSITE_KEYS))
+    path = os.path.join(folder or '', '.offsite_last')
+    text = read_text(path)
+    if text is None:
+        return fail(name, 'a target is set, but no copy was ever sent (no "offsite: done"). Run systemctl start chaos-backup, '
+                    'then read /var/log/chaos/backup.log.')
+    lines = text.split('\n')
+    try:
+        sent = datetime.datetime.fromisoformat(lines[0].strip()).timestamp()
+    except ValueError:
+        return fail(name, 'cannot read %s' % path)
+    if not any(is_dump_name(x.strip()) for x in lines[2:]):
+        return fail(name, 'the last off-site copy held no database dump.')
+    hours = (now - sent) / 3600.0
+    if hours >= max_hours:
+        return fail(name, 'the last off-site copy is %.1f hours old (limit %d). Read /var/log/chaos/backup.log.' % (hours, max_hours))
+    m = re.match(r'encryption=(\S+)', lines[1])
+    if not m or m.group(1) == 'none':
+        return warn(name, 'the off-site copy is not encrypted, and the dump holds password hashes (docs/LAUNCH.md section 7).')
+    return ok(name, 'the last off-site copy is %.1f hours old, encrypted (%s).' % (max(hours, 0.0), m.group(1)))
+
+
 HOUSE_STORE_FILE = 'chaos_house_store_check.json'   # written by server/tools/house_store_check.py (O953)
 
 
@@ -839,6 +875,7 @@ def run_all(opts, facts, now, zone_info=None, runner=None):
     res.append(check_database(facts['db']))
     res.append(check_house_store(opts.server))
     res.append(check_backup(opts.backup_dir, now))
+    res.append(check_offsite(opts.backup_dir, env_text, now))
     res.append(check_checkout(git_facts(opts.repo, runner or git_runner) if opts.repo else None, opts.repo))
     res.append(check_mc_salt(env_text, opts.env_file or 'the env file (--env-file)'))
     return res

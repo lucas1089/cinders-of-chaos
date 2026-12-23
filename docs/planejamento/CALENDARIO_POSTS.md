@@ -1,12 +1,13 @@
 # Calendário de posts até o beta
 
-Origem: calendário pré-lançamento do beta, escrito em 11/12/2026. Atualizado em 17/12/2026.
-As datas valem com o beta em 29/01/2027 às 15h. O lançamento completo fica para fevereiro de 2027, data a anunciar.
+Origem: calendário pré-lançamento do beta, escrito em 11/12/2026. Atualizado em 22/12/2026.
+As datas valem com o beta em 29/01/2027 às 14h. Em 22/12 o dono trocou as 15h pelas 14h. O lançamento completo está sem data (POS_BETA.md).
+As linhas até 21/12 ficam como foram escritas.
 O beta é só no PC (decisão do dono em 17/12).
 
 ## Resumo
 
-O beta sai na sexta, 29/01/2027, às 15h (o dia D). Até lá o conteúdo mostra o jogo sendo feito (mapa novo, balanceamento, campanha) e termina na contagem regressiva que já está no seu Plano de divulgação.
+O beta sai na sexta, 29/01/2027, às 14h (o dia D). Até lá o conteúdo mostra o jogo sendo feito (mapa novo, balanceamento, campanha) e termina na contagem regressiva que já está no seu Plano de divulgação.
 
 - **Fase 1, 14/12 a 27/12:** diário de desenvolvimento. Por que o adiamento, o mapa novo, o balanceamento.
 - **Fase 2, 28/12 a 10/01:** a lore da campanha. Terra, Céu em chamas e Inferno, o Rei sem Rosto, sem revelar quem ele é.
@@ -60,11 +61,11 @@ Duas semanas contando o mundo aos poucos, na ordem da campanha: Terra, Céu em c
 
 ## Fase 3 (11 a 17/01): a data e os criadores
 
-A data do beta, 29/01 às 15h, sai nos posts desde 14/12. Esta semana repete a data em todos os canais e convida os criadores a tempo de eles se prepararem.
+A data do beta, 29/01, sai nos posts desde 14/12, com a hora antiga, 15h. Esta semana repete a data com a hora nova, 14h, em todos os canais e convida os criadores a tempo de eles se prepararem.
 
 | Dia | Canal | O que postar | Peça |
 | --- | --- | --- | --- |
-| Seg 11/01 | Todos os canais | Lembrete: "Beta aberto em 29/01 às 15h, grátis, no PC" | Posters do beta com a data preenchida |
+| Seg 11/01 | Todos os canais | Lembrete: "Beta aberto em 29/01 às 14h, grátis, no PC" | Posters do beta com a data preenchida |
 | Seg 11/01 | Site, Discord | Contagem regressiva ligada | Banner do Discord |
 | Ter 12/01 | E-mail ou DM a streamers | 10 a 20 convites com o Guia do parceiro e o kit de streamer | Kit de streamer completo |
 | Qua 13/01 | TikTok, Reels, Shorts | Vídeo curto 1 do Plano: escolha sua classe, já com o mapa novo | story/beta-1080x1920 como capa |
@@ -74,10 +75,11 @@ A data do beta, 29/01 às 15h, sai nos posts desde 14/12. Esta semana repete a d
 | Dom 17/01 | Discord | Lista dos criadores confirmados e horários das lives do dia D | Texto |
 
 Os posters do beta do kit trazem 29/01/2027 15:00 (Brasília) quando o PR 687 for mergeado. Em 17/12 ele ainda está em rascunho.
+A hora mudou para 14:00 em 22/12. Os posters precisam sair de novo antes de 11/01.
 
 ## Fase 4: contagem regressiva (D-10 a D+1, 19/01 a 30/01)
 
-Esta fase segue o calendário do seu Plano de divulgação, contado a partir do dia D do beta, sexta 29/01 às 15h. A única mudança é o trailer e os vídeos mostrarem o mapa novo e a campanha.
+Esta fase segue o calendário do seu Plano de divulgação, contado a partir do dia D do beta, sexta 29/01 às 14h. A única mudança é o trailer e os vídeos mostrarem o mapa novo e a campanha.
 
 | Dia | O que fazer |
 | --- | --- |
@@ -85,8 +87,8 @@ Esta fase segue o calendário do seu Plano de divulgação, contado a partir do 
 | D-9 (qua 20/01) | Contagem no Discord e no site já ligada; trailer nos fóruns, listas, YouTube e Reddit |
 | D-9 a D-1 (20 a 28/01) | Um vídeo curto por dia, os roteiros 2 a 10 do Plano (Elementalist, Beastmaster, Bone Lord, drop lendário, árvore passiva, "Morri para isso", Torre Infinita, arena 1v1). O roteiro "Roda no celular" sai, porque o beta é só no PC. |
 | D-7 e D-2 (22/01 e 27/01) | Grupos de Facebook e WhatsApp |
-| D-1 (qui 28/01) | Lembrete em todos os canais; escala da equipe conferida; criadores com código e kit prontos |
-| D (sex 29/01, 15h) | Anúncio na hora da abertura; à noite, caçada a chefe com GM |
+| D-1 (qui 28/01) | Lembrete em todos os canais; horário do dono conferido (docs/BETA.md seção 10); criadores com código e kit prontos |
+| D (sex 29/01, 14h) | Anúncio na hora da abertura; à noite, caçada a chefe com GM |
 | D+1 (sáb 30/01) | Post "obrigado + o que corrigimos" com os primeiros patch notes |
 
 Para medir: contas novas por dia comparadas com este calendário, e a pergunta "Onde você conheceu o jogo?" da pesquisa do nível 20.
@@ -107,8 +109,8 @@ Também vale pedir aos criadores, no convite, que não mostrem o ato VI na prime
 
 ## Para confirmar
 
-- [x] **Dia D e hora do beta:** sexta, 29/01/2027, às 15h.
-- [ ] **Janela de lançamento do código de criador (15% por 30 dias):** os seus docs ligam a janela ao lançamento de 20/11. Vale contar a partir do beta de janeiro ou do lançamento de fevereiro?
+- [x] **Dia D e hora do beta:** sexta, 29/01/2027, às 14h (mudou em 22/12).
+- [ ] **Janela de lançamento do código de criador (15% por 30 dias):** os seus docs ligam a janela ao lançamento de 20/11. Vale contar a partir do beta de janeiro ou do lançamento, ainda sem data?
 - [ ] **Título Beta Tester:** quem jogou os fins de semana de outubro e novembro continua ganhando o título?
 - [ ] **Gravações do mapa novo:** os diários e os vídeos curtos dependem do mapa estar bonito o bastante para gravar em dezembro e janeiro.
 - [ ] **Campanha no beta:** se os 6 atos estarão prontos no dia D ou se o beta abre com parte deles.

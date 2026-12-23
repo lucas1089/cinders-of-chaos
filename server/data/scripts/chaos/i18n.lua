@@ -30,7 +30,16 @@ function opcode.onExtendedOpcode(player, code, buffer)
 	end
 	local msg = Chaos.decode(buffer)
 	if msg and msg.action == "hello" and msg.lang ~= nil then
+		local before = Chaos.lang(player)
 		Chaos.setLang(player, msg.lang)
+		if Chaos.lang(player) ~= before then
+			for name, fn in pairs(ChaosI18n.onLang or {}) do
+				local ok, err = pcall(fn, player)
+				if not ok then
+					print("[Chaos i18n] " .. tostring(name) .. ": " .. tostring(err))
+				end
+			end
+		end
 	end
 end
 opcode:type("extendedopcode")

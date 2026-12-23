@@ -36,7 +36,7 @@ The first rule that matches a path wins. A path no rule names runs everything.
 | `unity/**`, `client/android/**` (out of CI, O842 / O843) | the quick steps only |
 | `mapeditor/**` | `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor` |
 | docs a check reads: `docs/CLASSES.md`, `BETA.md`, `HUNT_*.md`, `SPELL_UPGRADES.md`, `ROTEIRO_QUEST_PRINCIPAL.md` | `server-tests`, `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor` |
-| `docs/SPRITE_STYLE.md` | `art`, `art-sprites` |
+| `docs/SPRITE_STYLE.md`, `docs/SPELL_VIDEO_AUDIT.md` | `art`, `art-sprites` |
 | `docs/PROMO.md`, `docs/legal/**`, root `README.md` | the website steps (`docs/legal` also `server-tests`) |
 | `ROADMAP.md` | the news page check |
 | other `*.md` under `docs/`, at the root or in `.claude/` | the quick steps only |

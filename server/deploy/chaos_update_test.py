@@ -71,6 +71,10 @@ server = sys.argv[1]
 dry = '--dry-run' in sys.argv
 with open(os.path.join(stub, 'calls'), 'a') as f:
     f.write('install %s\n' % ('dry' if dry else 'real'))
+with open(os.path.join(stub, 'tmpdir-dry' if dry else 'tmpdir-real'), 'w') as f:
+    f.write(os.environ.get('TMPDIR', 'none'))
+if os.environ.get('STUB_NO_ROOM') and dry:
+    sys.exit('not enough disk space for the dry run: STUB')
 if os.environ.get('STUB_INSTALL_FAIL') and not dry:
     sys.exit(1)
 if not dry:
@@ -270,6 +274,19 @@ def test_refusals():
         rc = w.update('--ref', 'v2', '--check-only')
         check(rc == 0 and w.head() == w.tag('v1') and 'install dry' in w.calls
               and not any(c.startswith('backup') or 'stop' in c for c in w.calls), 'check only changes nothing', w)
+
+        # the copy of the dry run: on the disk (/var/tmp), or where CHAOS_WORK_DIR says; the installer's refusal reaches the operator
+        check(read(os.path.join(w.stub, 'tmpdir-dry')) == '/var/tmp', 'the dry run copies to /var/tmp', w)
+        room = os.path.join(w.root, 'room')
+        os.makedirs(room)
+        rc = w.update('--ref', 'v2', '--now', '--yes', extra_env={'STUB_NO_ROOM': '1', 'CHAOS_WORK_DIR': room})
+        check(read(os.path.join(w.stub, 'tmpdir-dry')) == room and room in w.out, 'CHAOS_WORK_DIR moves the copy', w)
+        check(rc == 1 and 'not enough disk space for the dry run: STUB' in w.out and 'the dry run failed (the reason is above)' in w.out,
+              'no room for the dry run: the reason is shown', w)
+        logs = [n for n in sorted(os.listdir(w.state)) if n.startswith('update-') and n.endswith('.log')]
+        check(logs and 'not enough disk space for the dry run: STUB' in read(os.path.join(w.state, logs[-1])), 'and is in the log of the run', w)
+        check(w.head() == w.tag('v1') and 'install real' not in w.calls and not any('stop chaos-server' in c for c in w.calls),
+              'nothing installed, the game not stopped, the checkout put back', w)
 
         rc = w.update('--ref', 'v2', '--now', '--yes', extra_env={'STUB_INSTALL_FAIL': '1'})
         check(rc == 1 and 'stays down' in w.out and w.state_value('status') == 'installing', 'failed install', w)

@@ -1,6 +1,6 @@
 # Planejamento do beta e do lançamento
 
-Atualizado em 17/12/2026. Junta os planos do beta e do lançamento num lugar só.
+Atualizado em 22/12/2026. Junta os planos do beta e do lançamento num lugar só.
 Os critérios técnicos do beta continuam em [BETA.md](../BETA.md) e [BETA_READINESS.md](../BETA_READINESS.md).
 O dia do lançamento fica em [LAUNCH.md](../LAUNCH.md).
 
@@ -8,8 +8,8 @@ O dia do lançamento fica em [LAUNCH.md](../LAUNCH.md).
 
 | Assunto | Decisão | Quando |
 | --- | --- | --- |
-| Beta aberto | Sexta, 29/01/2027, às 15h (Brasília). Vai até domingo, 21/02/2027, às 23h | 12/12 e 14/12 |
-| Lançamento completo e Pacote Fundador | Fevereiro de 2027, data a anunciar | 15/12, troca o "janeiro" anterior |
+| Beta aberto | Sexta, 29/01/2027, às 14h (Brasília). Vai até domingo, 28/02/2027, às 23h | 22/12, troca as 15h e o fim em 21/02 |
+| Lançamento completo e Pacote Fundador | **Pendente do dono.** Era fevereiro de 2027, mas o beta agora ocupa o mês até 28/02 | 15/12, sem data nova |
 | Marketing | Só orgânico por enquanto, sem anúncio pago | 14/12 |
 | Doações | Pix pelo Mercado Pago, em reais. PayPal, em dólares | 14/12 |
 | Antes do beta | Mapa novo, balanceamento, acabamento e a campanha completa | 11/12 |
@@ -54,7 +54,8 @@ O dia do lançamento fica em [LAUNCH.md](../LAUNCH.md).
   O AGENTS.md diz que no beta só o Rift Atlas fica ligado, a partir do nível 100.
 - **Anúncios pagos:** o plano de 14/12 recomendava R$ 4.000 em anúncios. O dono decidiu só orgânico.
   As faixas ficam no MARKETING.md como opções não escolhidas.
-- **Mês do lançamento:** a ficha de 11/12 dizia janeiro. A palavra mais nova do dono é fevereiro.
+- **Mês do lançamento:** a ficha de 11/12 dizia janeiro. A palavra seguinte do dono foi fevereiro.
+  Com o beta até 28/02, fevereiro não cabe mais. Falta o mês novo.
   O leia-me do kit de mídia ainda diz janeiro na seção "Material de novembro".
 - **Calendário pós-lançamento:** foi feito para o lançamento de 20/11. Fica guardado até haver data.
 

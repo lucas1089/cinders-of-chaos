@@ -19,8 +19,8 @@ While the launch is "open" the wipe, the launch, the Founder Pack sale, Season 1
 first regular patch note have no date: they are listed with `soon: true` (the page says "Coming soon" / "Em breve"), never dropped
 and never shown with a made-up date. With a date they follow it: wipe = launch - 2 days, Founder Pack end = launch + 28 days (the
 offsets of launch_config.lua), Season 1 = lengthDays, PvP = weeks, Tower = days.
-It also checks the source's dates against docs/OWNER_TODO.md and docs/BETA.md (the `verify` rules): when the owner changes a
-date there, this tool fails until calendar_source.json follows. It also fails when a config holds its own launch date instead of
+It also checks the source's dates against the files named by the `verify` rules (docs/BETA.md, docs/OWNER_TODO.md; the January
+beta against the window of beta_config.lua): when a date changes there, this tool fails until calendar_source.json follows. It also fails when a config holds its own launch date instead of
 reading the one value, when Season 1 or the PvP season 1 does not start with the launch, or when a launch date is set and the
 launch is not marked confirmed. Season 2 starts the day after Season 1 ends (planned); the patch note day is Wednesday (weekday 3, ISO).
 Run:  python3 -I website/tools/gen_calendar_data.py            write the file

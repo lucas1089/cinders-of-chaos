@@ -10,9 +10,9 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 101,
+  "opcode": 102,
   "out": 27,
-  "passive": 140,
+  "passive": 141,
   "place": 15,
   "staff": 24
  },
@@ -16113,7 +16113,9 @@
    "out": false,
    "skip": [],
    "skipWhy": {},
-   "systems": []
+   "systems": [
+    "spell_shapes"
+   ]
   },
   "stash": {
    "actions": [
@@ -17568,6 +17570,24 @@
   "firsthour": {
    "files": [
     "firsthour.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "forge_loot": {
+   "files": [
+    "forge_loot.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "forge_npcs": {
+   "files": [
+    "forge_npcs.lua"
    ],
    "kind": "passive",
    "opcodes": [],
@@ -19276,11 +19296,16 @@
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "spell_shapes": {
-   "files": [],
-   "kind": "passive",
-   "opcodes": [],
-   "talkactions": [],
-   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+   "files": [
+    "spellbook.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "spellbook"
+   ],
+   "talkactions": [
+    "/spells"
+   ]
   },
   "spellquest": {
    "files": [

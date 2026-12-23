@@ -294,6 +294,33 @@ class Report(unittest.TestCase):
         LR.build(state, 'worldwalk', self.secrets, out, log)
         self.assertIn('Lua error group(s) in the server console', read(os.path.join(out, 'live-testers-report.md')))
 
+    def test_story_gold_and_deaths(self):
+        # matrix 51116573334: the test gold and what each bot wore, held and faced when it died, in the job report and in the merged one
+        gold = {'setup': 61725, 'helper': 19990, 'kit': 10, 'total': 81725}
+        death = {'bot': 'Tester Aka', 'level': 37, 'target': 'act:b:kill', 'pos': [1, 2, 7], 'health': 5, 'maxHealth': 400, 'mana': 0,
+                 'maxMana': 900, 'worn': [{'slot': 'armor', 'id': 3, 'name': 'Robe'}], 'potions': [{'id': 1, 'name': 'mana potion', 'n': 4}],
+                 'near': 4, 'onMe': 3, 'foes': 6, 'by': [['Ghoul', 3, 210]], 'source': 'server'}
+        bot = {'acts': [1, 1], 'planned': 2, 'ok': 1, 'fail': 1, 'deaths': 1, 'retries': 0, 'stuck': 0, 'outcome': 'failed', 'level': 37,
+               'done': False, 'last': {'key': 'act:b:kill', 'result': 'fail', 'reason': 'died in combat'}, 'test_gold': gold}
+        state, job, out = (os.path.join(self.tmp, n) for n in ('s-gold', 'act-1', 'matrix-gold'))
+        os.makedirs(state)
+        with open(os.path.join(state, 'run.json'), 'w') as f:
+            json.dump({'logins': 1, 'worldwalk': {'world': 'w', 'planned': 2, 'not_reached': 0, 'teleports': 0, 'deaths': 1, 'split': {},
+                                                  'rows': [], 'story': {'Tester Aka': bot}, 'death_log': [death]}}, f)
+        self.assertEqual(LR.build(state, 'worldwalk', self.secrets, job, None), 0)
+        # the merge runs in a process of its own, where nothing imported the server tools yet
+        p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'live_testers_report.py'), 'merge', '--out', out, job],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        for path, who in ((os.path.join(job, 'live-testers-report.md'), 'Tester Aka'),
+                          (os.path.join(out, 'campaign-matrix-report.md'), 'act-1 Tester Aka')):
+            text = read(path)
+            self.assertIn('| %s | 81725 (61725 setup, 19990 helper, 10 kit) |' % who, text)
+            self.assertIn('| %s | 37 | act:b:kill | at 1,2,7; health 5/400, mana 0/900; wore armor Robe; potions 4 mana potion; 4 monsters near, '
+                          '3 on it, 6 in view; hit by Ghoul 3x 210 (server) |' % who, text)
+        m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
+        self.assertEqual((m['death_log'][0]['job'], m['bots'][0]['test_gold']['total']), ('act-1', 81725))
+
     def test_story_matrix_merge(self):
         # Item 16: per-bot story numbers in the job report, then the matrix's aggregate: errors once across jobs, completion by act and bot
         def job(name, act, story, log=None, **more):
