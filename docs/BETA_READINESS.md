@@ -2,7 +2,7 @@
 
 Escrito em 2026-12-11 (O984). Substitui a lista dos fins de semana de outubro e novembro de 2026.
 O plano está em docs/BETA.md. Este arquivo só diz o que precisa ser verdade, quem faz e como conferir.
-Evidências revistas em 2026-12-22, com a `main` em `30b487bf2` (#862). F1, F2, F3, F4, F5, F6, S4, S6, B3, B5, B9 e o par 122 seguem abertos.
+Evidências revistas em 2026-12-22, com a `main` em `7be8ea438` (#874). F1, F2, F3, F4, F5, F6, S4, S6, B3, B5, B9 e o par 122 seguem abertos.
 
 Datas, todas de Brasília (docs/BETA.md seção 1):
 - **Congelamento de features: sex 08/01/2027, 23:59.** Três semanas antes do beta.

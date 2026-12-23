@@ -1,10 +1,10 @@
 # Cinders of Chaos | Status e Handoff
 
-Atualizado em **2026-12-22** (`main` em `30b487bf2`, PR #862).
+Atualizado em **2026-12-22** (`main` em `7be8ea438`, PR #874).
 Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md](docs/BETA.md) e [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Estado atual
-- Branch `main`: `30b487bf2`. Os PRs abertos estão logo abaixo.
+- Branch `main`: `7be8ea438`. Os PRs abertos estão logo abaixo.
 - Beta previsto para **29/01/2027 às 15h** (encerra **21/02/2027 às 23h**). Congelamento de features: **08/01/2027 23:59**.
 - **Continuam abertos: F1, F2, F3, F4, F5, F6, S4, S6, B3, B5, B9 e o par 122.** Nenhum resultado abaixo fecha um deles.
 - **A equipe do beta é só o dono**, nos três papéis (22/12/2026). Horário e texto aos jogadores são propostas em docs/BETA.md seção 10.
@@ -12,8 +12,6 @@ Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md
 - **Cinders Forge** na `main`. Rode `python3 -I tools/forge/forge.py` e abra `http://127.0.0.1:8765`. Configure `base_dir` e `pair_dir` na aba **Ajustes**. Detalhes em [tools/forge/README.md](tools/forge/README.md).
 
 ## PRs abertos em 22/12, à noite
-- **#852**: prova da instalação limpa em três passagens (B6).
-- **#856**: magias novas mantêm as figuras aprovadas com "Efeitos em HD" ligado (F2).
 - **#860**: `craft_check.py` lê todos os quadros, com lista de exceções (F2).
 - **#863**, rascunho: concessão das moedas de teste do beta (B3).
 - **#864** e **#865**: correções de janelas do cliente.
@@ -21,13 +19,16 @@ Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md
 - **#868**: nomes de lugar da campanha em inglês.
 - **#869**: retorno do login social e entrada no mapa, no UI tour.
 - **#870**: bot da campanha com kit de jogador novo e luta com recuo (F1).
+- **#871**: checagens do CLAUDE.md que a CI não rodava (B6).
 
 ## PRs integrados em 22/12 depois do #842
-- **F2, magias novas**: #845 (cura só conta com o bot ferido), #855 (projéteis novos de `265` e `382`), #854 (portão e critério das figuras), #862 (sonda da `257` e da `396`).
+- **F2, magias novas**: #845 (cura só conta com o bot ferido), #855 (projéteis novos de `265` e `382`), #854 (portão e critério das figuras), #862 (sonda da `257` e da `396`), #856 (figuras aprovadas valem com "Efeitos em HD" ligado).
 - **F2, vídeos**: #844 (cenas do Templar), #846 (21 classes com um inimigo), #853 (caverna isolada), #861 (palco isolado e rato fora de vista).
 - **S4, fila de login**: #840 (ensaio da fila), #847 (src-patch 0106), #848 (workflow manual).
 - **Prontidão do beta**: #849 (S2, chaves do beta em ranking, atlas e missões), #850 (B4, lotes reversíveis e Conferir beta), #851 (B5, ensaio no mapa da campanha), #859 (B3, 500 moedas de teste e modo beta desligado).
 - **F5**: #858 (checagem `rift_combat`).
+- **B6**: #852 (instalação limpa em três passagens). Falta repetir no commit do beta.
+- **Ferramentas**: #872, #873 e #874 (editor de mapas do Forge no navegador).
 - **Cliente**: #857 (menus, busca e ranking no UI tour).
 - **Registro**: #843 (este arquivo).
 
