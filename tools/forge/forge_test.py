@@ -998,14 +998,9 @@ class Phase6SpriteStudioTests(unittest.TestCase):
             self.assertTrue(u1["ok"] and u1["item"]["status"] == "approved")
             c1 = ss.add_category("montarias")
             self.assertIn("montarias", c1["categories"])
-            r1 = ss.queue_refinement("ember_cultist_full", {
-                "mode": "improve",
-                "executor": "gemini_redraw",
-                "shortcuts": ["cinders_facing_fix", "cinders_north_back"],
-                "note": "keep west as back",
-            })
-            self.assertTrue(r1["ok"] and "gemini_redraw.py" in r1["revision"]["command"])
-            ss.restore_undo_entry(r1["undo_entry"])
+            undo = ss.note_revision("ember_cultist_full", {"mode": "improve", "executor": "code_fix", "note": "x"})
+            self.assertEqual(ss.detail("ember_cultist_full")["revisions"][0]["note"], "x")
+            ss.restore_undo_entry(undo)
             self.assertEqual(ss.detail("ember_cultist_full")["revisions"], [])
             ss.restore_undo_entry(u1["undo_entry"])
 
@@ -1190,7 +1185,6 @@ class ForgePolishTests(unittest.TestCase):
             self.assertIn("struct_human_base", ss.known_sprites)
             self.assertIn("ember_cultist_struct", ss.known_sprites)
             self.assertIn("struct_refs", ss.overview()["categories"])
-            self.assertTrue(any(e["id"] == "gemini_struct" for e in ss.overview()["executors"]))
 
             for slug in ("struct_human_base", "ember_cultist_struct"):
                 det = ss.detail(slug)
@@ -1204,17 +1198,6 @@ class ForgePolishTests(unittest.TestCase):
                         self.assertEqual((w, h), (256, 576))
                     else:
                         self.assertEqual((w, h), (64, 64))
-
-            rev = ss.queue_refinement("ember_cultist_struct", {
-                "mode": "improve",
-                "executor": "gemini_struct",
-                "direction": "south",
-                "note": "keep base pose",
-            })
-            self.assertTrue(rev["ok"])
-            self.assertEqual(rev["revision"]["source_lock"], "OWN_ART")
-            self.assertIn("human_base.png@64,0,32,64", rev["revision"]["command"])
-            self.assertIn("--dir south", rev["revision"]["command"])
 
     def test_otb_pickupable_parser(self) -> None:
         def _esc(raw: bytes) -> bytes:

@@ -99,10 +99,17 @@ local function levelNames()
 end
 
 -- ---------------------------------------------------------------- the hooks
+-- game_hitimpact (O1093) asks for the colour the server gave a number, which the pixel fonts below may turn white
+local lastImpact = {}
+function impactColour(thing)
+  return thing ~= nil and lastImpact.thing == thing and lastImpact.colour or nil
+end
+
 -- base patch 0100: every damage, heal, mana and experience number, before it is put on the map; never cancels
 local function onImpactText(thing, text, mode, typeId, value, percent, creatureId, pos)
   if not thing then return false end
   local colour = thing.getColor and thing:getColor() or nil
+  lastImpact.thing, lastImpact.colour = thing, colour
   local font, white = L.styleForMode(fontMode, typeId, mode, colour, fontExists)
   if font and thing.setFont then thing:setFont(font) end
   if white and thing.setColor then thing:setColor(white) end

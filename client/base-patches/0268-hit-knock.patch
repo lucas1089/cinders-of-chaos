@@ -1,0 +1,330 @@
+# Chaos: the weight of a hit (O1093; client/BASE.md "0267"; src/client/chaosknock.h (new, pure), creature.cpp, animatedtext.cpp,
+# chaostextmotion.h, luafunctions_client.cpp, mods/client_settings/classes/dataset.lua, options/effects.otui; after 0001-0266).
+# Owner 2026-12-23: "Hits terem um oomph". The recoil of 0151 is 1 or 2 pixels and only when the health percent falls, so most
+# hits showed none. g_client.knockCreature(id, dx, dy, px, hold) throws a creature's picture up to 12 pixels along (dx, dy),
+# keeps it there for the hit stop and springs it back a little past its place. Draw only. The number of a critical hit pops to
+# 1.75 of its size (1.3 before). Option hitImpact (Options > Graphics > Effects "Heavy hits", default on); the slider of 0230
+# is its strength too, its help text says so. The rules are in the overlay module game_hitimpact.
+diff -ruN a/mods/client_settings/classes/dataset.lua b/mods/client_settings/classes/dataset.lua
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2162,6 +2162,17 @@
+     end,
+   },
+ 
++  -- Chaos (base patch 0268, O1093): the weight of a hit. The struck monster is thrown back a few pixels, you lean into the
++  -- blow and sparks fly (overlay module game_hitimpact); the strength is the hit stop's slider. Visual only, applied at once.
++  hitImpact = {
++    value = true,
++    apply = function(value)
++      local m = modules.game_hitimpact
++      if m and m.onOption then m.onOption('hitImpact', value) end
++      return true
++    end,
++  },
++
+   -- Cinders of Chaos shaders (base patch 0044): the soft rarity outline of items (overlay module game_itemrarity) on
+   -- the map and in inventory / container slots, the shine on legendary and unique frames and the liquid orbs
+   -- (overlay module game_shaderfx); each module reads the value again when it changes
+diff -ruN a/mods/client_settings/options/effects.otui b/mods/client_settings/options/effects.otui
+--- a/mods/client_settings/options/effects.otui
++++ b/mods/client_settings/options/effects.otui
+@@ -497,7 +497,7 @@
+       anchors.top: hitStop.bottom
+       margin-top: 7
+       margin-left: 30
+-      !tooltip: tr('How long the hold lasts (30 to 60 thousandths of a second) and how far the view moves.')
++      !tooltip: tr('How long the hold lasts (30 to 90 thousandths of a second), how far the view moves\nand how hard a hit throws the monster back.')
+       @onSetup: |
+         self:setText(tr('Hit stop strength: %s%%', 60))
+ 
+@@ -540,6 +540,39 @@
+       image-source: /images/skin/show-gui-help-grey
+       !tooltip: tr('A monster you finish dies by the element of the blow: fire burns it to ash, ice shatters it, energy\ntears it apart, poison melts it and death turns it to smoke. A huge blow also bursts. A kill effect\nyou wear from the store or an achievement still shows instead.')
+ 
++  // Chaos (base patch 0268, O1093, overlay module game_hitimpact): the weight of a hit
++  FlatPanel
++    size: 505 24
++    anchors.top: prev.bottom
++    anchors.left: parent.left
++    margin-top: 5
++    margin-left: 4
++    margin-right: 4
++
++    SettingsCheckBox
++      id: hitImpact
++      size: 12 12
++      !text: tr('Heavy hits')
++      font: $var-cip-font
++      text-auto-resize: true
++      color: $var-text-cip-color
++      text-offset: 14 -2
++      anchors.left: parent.left
++      anchors.top: parent.top
++      margin-top: 5
++      margin-left: 5
++      image-source: /images/ui/checkbox
++      image-clip: 0 0 12 12
++
++    UIWidget
++      size: 12 12
++      anchors.top: parent.top
++      anchors.right: parent.right
++      margin-right: 5
++      margin-top: 5
++      image-source: /images/skin/show-gui-help-grey
++      !tooltip: tr('Your hits throw the monster back a little, you lean into the blow and sparks fly in the colour of the\ndamage. A critical hit and a killing blow hit harder. Only the picture moves: nobody leaves their tile.')
++
+   Button
+     id: resetButton
+     size: 43 20
+diff -ruN a/src/client/animatedtext.cpp b/src/client/animatedtext.cpp
+--- a/src/client/animatedtext.cpp
++++ b/src/client/animatedtext.cpp
+@@ -97,7 +97,8 @@
+         m_cachedText.draw(rect, color);
+         if(soft) {
+             // the pop: the queued text is drawn bigger around its own centre for the first fifth of its life
+-            const float scale = chaos::textmotion::popScale(u);
++            // Chaos (base patch 0268): a critical hit's number (type 1 of 0100) jumps out bigger
++            const float scale = chaos::textmotion::popScale(u, m_impactType == 1 ? chaos::textmotion::kPopPeakCrit : chaos::textmotion::kPopPeak);
+             if(std::abs(scale - 1.0f) > 0.01f)
+                 g_drawQueue->setScale(queueStart, rect.center(), scale);
+         }
+diff -ruN a/src/client/chaosknock.h b/src/client/chaosknock.h
+--- a/src/client/chaosknock.h
++++ b/src/client/chaosknock.h
+@@ -0,0 +1,154 @@
++// Chaos (base patch 0268, O1093): the knock of a creature's picture. A struck creature is thrown a few pixels away from the
++// blow, stands there for the hit stop, and springs back a little past its place before it settles; the one who strikes leans
++// into the blow the same way. Draw only: the tile, the walk, the name and the bars stay where they are. Pure logic, tested by
++// client/tools/chaosknock_test.cpp.
++#ifndef CHAOSKNOCK_H
++#define CHAOSKNOCK_H
++
++#include <chrono>
++#include <cmath>
++#include <cstddef>
++#include <cstdint>
++#include <unordered_map>
++
++namespace chaos {
++namespace knock {
++
++constexpr int kOutMs = 40;              // from the place to the full knock
++constexpr int kBackMs = 150;            // from the full knock back, the overshoot included
++constexpr int kMaxHoldMs = 150;         // the longest stand at the full knock
++constexpr int kMaxPx = 12;              // the longest knock, in pixels of a 32 px sprite
++constexpr float kOvershoot = 0.14f;     // how far past its place it springs (a share of the knock)
++constexpr std::size_t kMaxKnocks = 64;  // creatures knocked at once; a full table refuses a new one
++
++struct Offset {
++    int x = 0;
++    int y = 0;
++};
++
++struct Knock {
++    int64_t start = 0;
++    float ux = 0.f;
++    float uy = 0.f;
++    int px = 0;
++    int hold = 0;
++};
++
++// the share of the knock t ms after its start: 0 at once, 1 at kOutMs, 1 during the hold, then back through 0 to -kOvershoot
++// and to 0 at the end; 0 before the start and after the end
++inline float shareAt(int64_t t, int hold)
++{
++    if (t <= 0)
++        return 0.f;
++    if (t < kOutMs) {
++        const float r = 1.f - static_cast<float>(t) / kOutMs;
++        return 1.f - r * r * r;
++    }
++    t -= kOutMs;
++    if (t <= hold)
++        return 1.f;
++    t -= hold;
++    if (t >= kBackMs)
++        return 0.f;
++    const float u = static_cast<float>(t) / kBackMs;
++    constexpr float turn = 0.6f;        // where it passes furthest behind its place
++    if (u < turn) {
++        const float v = u / turn;
++        const float s = v * v * (3.f - 2.f * v);
++        return 1.f - (1.f + kOvershoot) * s;
++    }
++    const float v = (u - turn) / (1.f - turn);
++    return -kOvershoot * (1.f - v * v * (3.f - 2.f * v));
++}
++
++inline int lengthMs(int hold) { return kOutMs + hold + kBackMs; }
++
++class Table {
++public:
++    // throws creature id by px pixels along (dx, dy) and holds it there for hold ms; a knock that runs is replaced only by one
++    // at least as long, or once it is on its way back. id 0 (a widget's own creature) never. -> true when it was taken
++    bool add(uint32_t id, float dx, float dy, int px, int hold, int64_t now)
++    {
++        const float len = std::sqrt(dx * dx + dy * dy);
++        if (id == 0 || px <= 0 || !(len > 0.f) || !std::isfinite(len))
++            return false;
++        if (px > kMaxPx)
++            px = kMaxPx;
++        hold = hold < 0 ? 0 : (hold > kMaxHoldMs ? kMaxHoldMs : hold);
++        auto it = m_knocks.find(id);
++        if (it != m_knocks.end()) {
++            const int64_t age = now - it->second.start;
++            if (age >= 0 && age < kOutMs + it->second.hold && px < it->second.px)
++                return false;
++        } else if (m_knocks.size() >= kMaxKnocks) {
++            prune(now);
++            if (m_knocks.size() >= kMaxKnocks)
++                return false;
++        }
++        Knock k;
++        k.start = now;
++        k.ux = dx / len;
++        k.uy = dy / len;
++        k.px = px;
++        k.hold = hold;
++        m_knocks[id] = k;
++        return true;
++    }
++
++    // the shift of the picture now, in pixels at `scale` (sprite size over 32); an ended knock is dropped
++    Offset at(uint32_t id, int64_t now, float scale)
++    {
++        Offset o;
++        auto it = m_knocks.find(id);
++        if (it == m_knocks.end())
++            return o;
++        const Knock& k = it->second;
++        const int64_t t = now - k.start;
++        if (t < 0 || t >= lengthMs(k.hold)) {
++            m_knocks.erase(it);
++            return o;
++        }
++        const float d = shareAt(t, k.hold) * k.px * scale;
++        o.x = static_cast<int>(std::lround(k.ux * d));
++        o.y = static_cast<int>(std::lround(k.uy * d));
++        return o;
++    }
++
++    void prune(int64_t now)
++    {
++        for (auto it = m_knocks.begin(); it != m_knocks.end();) {
++            const int64_t t = now - it->second.start;
++            if (t < 0 || t >= lengthMs(it->second.hold))
++                it = m_knocks.erase(it);
++            else
++                ++it;
++        }
++    }
++
++    void clear() { m_knocks.clear(); }
++    std::size_t size() const { return m_knocks.size(); }
++
++private:
++    std::unordered_map<uint32_t, Knock> m_knocks;
++};
++
++inline Table& table()
++{
++    static Table t;
++    return t;
++}
++
++inline int64_t nowMs()
++{
++    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++// the engine glue (creature.cpp draws, luafunctions_client.cpp binds g_client.knockCreature)
++inline bool add(uint32_t id, float dx, float dy, int px, int hold) { return table().add(id, dx, dy, px, hold, nowMs()); }
++inline Offset at(uint32_t id, float scale) { return table().size() != 0 ? table().at(id, nowMs(), scale) : Offset{}; } // no clock read while nothing is knocked
++inline void clear() { table().clear(); }
++
++} // namespace knock
++} // namespace chaos
++
++#endif
+diff -ruN a/src/client/chaostextmotion.h b/src/client/chaostextmotion.h
+--- a/src/client/chaostextmotion.h
++++ b/src/client/chaostextmotion.h
+@@ -12,6 +12,7 @@
+ 
+ constexpr float kPopStart = 0.75f;   // size at the first frame (a share of the final size)
+ constexpr float kPopPeak = 1.3f;     // largest size
++constexpr float kPopPeakCrit = 1.75f; // largest size of a critical hit's number (base patch 0268)
+ constexpr float kPopUpEnd = 0.08f;   // u at which the peak is reached
+ constexpr float kPopSettleEnd = 0.24f; // u at which the size is back to 1
+ constexpr float kSpreadPixels = 8.0f;  // largest sideways spread of one text
+@@ -35,15 +36,15 @@
+ // the share of the whole way (rise, drift) that is done at u
+ inline float riseProgress(float u) { return easeOutCubic(u); }
+ 
+-// size of the text at u: grows from kPopStart to kPopPeak, then settles to 1 and stays there
+-inline float popScale(float u)
++// size of the text at u: grows from kPopStart to the peak, then settles to 1 and stays there
++inline float popScale(float u, float peak = kPopPeak)
+ {
+     if (u <= 0.0f)
+         return kPopStart;
+     if (u < kPopUpEnd)
+-        return kPopStart + (kPopPeak - kPopStart) * easeOutCubic(u / kPopUpEnd);
++        return kPopStart + (peak - kPopStart) * easeOutCubic(u / kPopUpEnd);
+     if (u < kPopSettleEnd)
+-        return kPopPeak + (1.0f - kPopPeak) * smoothStep((u - kPopUpEnd) / (kPopSettleEnd - kPopUpEnd));
++        return peak + (1.0f - peak) * smoothStep((u - kPopUpEnd) / (kPopSettleEnd - kPopUpEnd));
+     return 1.0f;
+ }
+ 
+diff -ruN a/src/client/creature.cpp b/src/client/creature.cpp
+--- a/src/client/creature.cpp
++++ b/src/client/creature.cpp
+@@ -43,6 +43,7 @@
+ #include "chaosanimhold.h"
+ #include "chaosdiagstep.h" // Chaos (base patch 0251)
+ #include "chaosdispname.h" // Chaos (base patch 0258)
++#include "chaosknock.h" // Chaos (base patch 0268)
+ 
+ #include <framework/graphics/graphics.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -292,6 +293,11 @@
+             m_recoilStart = 0;
+         }
+     }
++    // Chaos (base patch 0268, O1093): the knock of a hit or a lunge (chaosknock.h; game_hitimpact asks for it)
++    if (animate) {
++        const chaos::knock::Offset knocked = chaos::knock::at(m_id, g_sprites.spriteSize() / 32.f);
++        dest += Point(knocked.x, knocked.y);
++    }
+ 
+     const int sprSize = g_sprites.spriteSize();
+     Point jumpOffset = Point(m_jumpOffset.x, m_jumpOffset.y);
+diff -ruN a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -64,6 +64,7 @@
+ #include "chaospiecesides.h"
+ #include "chaosanimhold.h"
+ #include "chaosdispname.h"
++#include "chaosknock.h"
+ #include "healthbars.h"
+ #include "uigrid.h"
+ 
+@@ -1467,6 +1468,13 @@
+     g_lua.bindSingletonFunction("g_client", "clearCreatureAnimationHolds", []() {
+         chaos::animhold::clear();
+     });
++    // Chaos (base patch 0268, O1093): a creature's picture knocked a few pixels along (dx, dy) (game_hitimpact, chaosknock.h)
++    g_lua.bindSingletonFunction("g_client", "knockCreature", [](uint32 id, float dx, float dy, int px, int hold) {
++        return chaos::knock::add(id, dx, dy, px, hold);
++    });
++    g_lua.bindSingletonFunction("g_client", "clearCreatureKnocks", []() {
++        chaos::knock::clear();
++    });
+     // Chaos (base patch 0258, O1045): the text a monster of a name shows over its head (client_chaos_locale, chaosdispname.h)
+     g_lua.bindSingletonFunction("g_client", "setCreatureDisplayName", [](const std::string& name, const std::string& shown) {
+         return chaos::dispname::set(name, shown);

@@ -247,7 +247,7 @@ A aba `Campanha` edita `campaign_world.json`: capítulos, zonas, monstros, cidad
      - alternância **`Melhorar / Refazer este item`** (mantém o mesmo ID/slug com histórico de revisões e antes/depois) vs **`Criar Variação / Novo`**;
      - **atalhos de melhoria clicáveis** (gerais: cabelo/silhueta, rosto/olhos/acessório, sombreamento/dobras, braços/postura, roupa/cores/costuras, animação Stand/Walk, remover pixels soltos; e específicos do Cinders: corrigir inclinação oblíqua 14–22 px, corrigir recorte na borda, travar arma nos 8 quadros, escurecer contorno + luz topo-esquerda, limpar costas do Norte sem olhos);
      - **anotação em caneta vermelha no preview** para marcar a região exata que precisa de correção antes de reenviar ao gerador;
-     - **seletor de responsável / executor (`quem executa`) com histórico** por refinamento (pessoa ou fila local: `NB3 Oblíquo cinders_oblique_64`, `Gemini Redraw`, pós-processamento por código `craft_fix.py` / `pixel_grid.py` / `fix_idle_breath.py`, ou revalidação em lote com `sprite_gate.py`).
+     - **dois caminhos (O1088):** por código, sem custo, ou redesenhar com o Gemini depois de ver o pedido e o número de imagens. Antes e depois nas quatro direções, e o resultado entra no catálogo.
   - A regra de fontes continua travada no código: só arte nossa (`OWN_ART`), texto em nossas palavras ou manequins CC0 saem da máquina.
 
 #### 3.8.1 Método aprovado: base oblíqua do PixelLab e duas passadas do Nano Banana 3 (dono, 2026-12-20)
