@@ -272,19 +272,31 @@ local function moveLag()
     and LagSpot.isLagText(lagWidget:getText())
   if not alive then lagWidget = findLag(root, 1) end
   if not lagWidget then return end
-  -- a label inside a small box of its own (an icon beside it) moves with the box
   local w = lagWidget
   local parent = w:getParent()
-  if parent and parent ~= root then
+  local rect
+  if parent and parent ~= root and parent:getId() == 'game_stats' then
+    -- the base client's box lays its lines out itself, so the whole box moves, by what its shown lines need (O1097: the
+    -- label alone was moved and the box put it back, half hidden under the plate). Its world name line goes: it came out
+    -- from under the plate with it.
+    local world = parent:getChildById('worldName')
+    if world then world:hide() end
+    local fps, icon = parent:getChildById('fps'), parent:getChildById('imagePing')
+    rect = LagSpot.union({ w:getRect(), icon and icon:isVisible() and icon:getRect() or nil })
+    if rect and fps and fps:isVisible() then rect.height = math.max(rect.height, fps:getRect().y + fps:getHeight() - rect.y) end
+    w = parent
+  elseif parent and parent ~= root then -- a label inside a small box of its own (an icon beside it) moves with the box
     local pr = parent:getRect()
     if pr.width <= 2 * math.max(1, w:getWidth()) + 40 and pr.height <= 3 * math.max(1, w:getHeight()) then w = parent end
   end
   local sf = modules.client_chaos_screenfit
   local okH, list = pcall(function() return sf and sf.hudRects and sf.hudRects() or {} end)
-  local p = LagSpot.place(w:getRect(), hud:getRect(), okH and list or {}, root:getRect())
+  rect = rect or w:getRect()
+  local p = LagSpot.place(rect, hud:getRect(), okH and list or {}, root:getRect())
   if p then
+    local at = w:getPosition()
     w:breakAnchors()
-    w:setPosition(p)
+    w:setPosition({ x = at.x + p.x - rect.x, y = at.y + p.y - rect.y })
   end
 end
 

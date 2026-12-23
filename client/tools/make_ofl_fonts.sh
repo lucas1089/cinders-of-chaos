@@ -54,15 +54,22 @@ RIM=(--outline 1 --cross-outline --outline-color 0,0,0,255 --embolden 1)
 NOTE='Cinders of Chaos: replaces the stock font of this name (its sheet lacks the pt-BR letters) with a sheet made\nfrom PT Sans (SIL OFL 1.1, data/fonts/chaos/OFL-PTSans.txt) by tools/make_ofl_fonts.sh, same name and geometry.'
 "${UI[@]}" --name chaos-ui --sizes 10 --font-name verdana-9px --cell 13,13 --baseline 9 --height 13 --line 9 \
   --space-width 3 --comment "$NOTE"
-"${UI[@]}" --name chaos-ui-bold --sizes 9 --embolden 1 --font-name verdana-9px-bold --cell 13,13 --baseline 9 \
-  --height 12 --line 12 --space-width 4 --comment "$NOTE"
-"${UI[@]}" --name chaos-ui-rounded --sizes 10 "${RIM[@]}" --font-name verdana-9px-rounded --cell 13,13 --baseline 9 \
-  --height 12 --line 12 --space-width 3 --comment "$NOTE"
-"${UI[@]}" --name chaos-ui-rounded --sizes 11 "${RIM[@]}" --font-name verdana-11px-rounded --cell 16,16 --baseline 11 \
-  --height 16 --y-offset -2 --line 13 --space-width 3 --comment "$NOTE"
-# the "lowspace" stock font is the 11 px one 1 px tighter: the same sheet, its .otfont spacing one less
-"${UI[@]}" --name chaos-ui-rounded --sizes 11 "${RIM[@]}" --letter-spacing -1 --font-name verdana-11px-rounded-lowspace \
-  --cell 16,16 --baseline 11 --height 16 --y-offset -2 --line 13 --space-width 3 --comment "$NOTE"
+# body and caption (O1097): the two fonts of nearly every text of the interface. The hinted 1 bit pixels with their hard
+# black rim and 2 px between letters read as noise, so both are antialiased with a soft 1 px border (--border: still
+# readable over the map), 1 px tighter,
+# the half-covered pixels filled up (--ink-gamma) and the word space 4 px on screen. Same line advance, height and 256 slot; no string gets wider.
+SOFT=("${MK[@]}" "$PTS" --border 1.0 --ink-gamma 0.7 --letter-spacing -1 --out "$OUT" --otfont-out "$OUT/..")
+"${SOFT[@]}" --name chaos-ui-soft --sizes 11 --font-name verdana-9px-rounded --cell 13,14 --baseline 10 \
+  --height 12 --line 12 --space-width 5 --comment "$NOTE"
+"${SOFT[@]}" --name chaos-ui-soft --sizes 13 --font-name verdana-11px-rounded --cell 16,16 --baseline 11 \
+  --height 16 --y-offset -2 --line 13 --space-width 5 --comment "$NOTE"
+# counts, key names and the text on progress bars: the caption with fuller stems
+"${MK[@]}" "$PTS" --border 1.0 --ink-gamma 0.45 --letter-spacing -1 --out "$OUT" --otfont-out "$OUT/.." \
+  --name chaos-ui-strong --sizes 11 --font-name verdana-9px-bold --cell 13,14 --baseline 10 \
+  --height 12 --line 12 --space-width 5 --comment "$NOTE"
+# the "lowspace" stock font was the 11 px one 1 px tighter; the body font is that tight itself now: the same sheet and spacing
+"${SOFT[@]}" --name chaos-ui-soft --sizes 13 --font-name verdana-11px-rounded-lowspace --cell 16,16 --baseline 11 \
+  --height 16 --y-offset -2 --line 13 --space-width 5 --comment "$NOTE"
 # the stock 8 px sheet has no space-width, so the client gives its space the cell width (12): kept
 "${UI[@]}" --name chaos-ui-rounded --sizes 8 "${RIM[@]}" --font-name verdana-8px-rounded --cell 12,12 --baseline 8 \
   --height 12 --line 12 --space-width 11 --comment "$NOTE"
