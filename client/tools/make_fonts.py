@@ -298,6 +298,13 @@ def disc_offsets(radius):
     return sorted((dx, dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if dx * dx + dy * dy <= radius * radius)
 
 
+def ink_curve(mask, gamma):
+    """the coverage of an antialiased glyph raised to `gamma`: empty and full pixels stay, the ones between fill up"""
+    if gamma == 1.0:
+        return mask
+    return mask.point([int(round(255 * (v / 255.0) ** gamma)) for v in range(256)])
+
+
 def ring_pad(outline=0, border=0.0):
     """the pixels a glyph's outline or border reaches past its ink on each side"""
     return max(int(outline), int(math.ceil(border)) if border > 0 else 0)
@@ -335,7 +342,7 @@ def render(font_file, size, name, out_dir, first=32, last=255, encoding='cp1252'
            space_width=None, tight=False, border=0.0, border_color=(0, 0, 0, 230), max_cell_width=None,
            max_overhang=1, mono=False, cross_outline=False, font_name=None, otfont_out=None, cell=None, baseline=None,
            height=None, y_offset=None, line=None, comment='', pixel_accents=False, embolden=0,
-           letter_spacing=0):
+           letter_spacing=0, ink_gamma=1.0):
     """one sheet and its .otfont. With `cell` (w, h) and `baseline` the geometry is fixed (a stock font's
     replacement): glyphs wider than the cell are squeezed into it, ink above or below it is cut, and the .otfont takes
     `height`, `y_offset` and `line` (the line advance) as given"""
@@ -438,7 +445,7 @@ def render(font_file, size, name, out_dir, first=32, last=255, encoding='cp1252'
                 glyph = Image.alpha_composite(glyph, _colored(_soft_dilate(mask, border), border_color))
             elif outline:
                 glyph = Image.alpha_composite(glyph, _colored(_dilate(mask, outline, cross_outline), outline_color))
-            glyph = Image.alpha_composite(glyph, _colored(mask, (255, 255, 255, 255)))
+            glyph = Image.alpha_composite(glyph, _colored(ink_curve(mask, ink_gamma), (255, 255, 255, 255)))
             box = glyph.getchannel('A').getbbox()
             if box:
                 boxes[b] = box
@@ -673,6 +680,8 @@ def main(argv):
                     help='accented letters: the plain letter with a pixel-art mark (for --mono small sizes)')
     ap.add_argument('--embolden', type=int, default=0,
                     help='pixel bold: smear the glyphs this many px to the right (the advance grows with it)')
+    ap.add_argument('--ink-gamma', type=float, default=1.0,
+                    help='below 1 fills the half-covered pixels of a thin antialiased stem more (0.7: fuller letters, same shape)')
     ap.add_argument('--letter-spacing', type=int, default=0,
                     help='px added to the .otfont spacing between letters (the sheet is unchanged)')
     ap.add_argument('--cross-outline', action='store_true', help='the outline grows by the side neighbours only')
@@ -709,7 +718,7 @@ def main(argv):
                    shadow, parse_rgba(a.shadow_color), a.tracking, a.weight, a.space_width, a.tight,
                    a.border, parse_rgba(a.border_color), a.max_cell_width, a.max_overhang, a.mono, a.cross_outline,
                    a.font_name, a.otfont_out, cell, a.baseline, a.height, a.y_offset, a.line,
-                   a.comment.replace('\\n', '\n'), a.pixel_accents, a.embolden, a.letter_spacing)
+                   a.comment.replace('\\n', '\n'), a.pixel_accents, a.embolden, a.letter_spacing, a.ink_gamma)
         print('%s: %dx%d sheet, cell %dx%d, glyphs %d..%d (%d drawn), y-offset %d, line %d, atlas slot %d%s%s' % (
               r['name'], r['size'][0], r['size'][1], r['cell'][0], r['cell'][1], r['range'][0], r['range'][1],
               r['glyphs'], r['y_offset'], r['line'], r['slot'],

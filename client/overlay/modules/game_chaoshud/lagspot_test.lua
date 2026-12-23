@@ -57,5 +57,11 @@ eq(p and p.y, L.EDGE, 'a label at y 0 away from the HUD: moved down too')
 eq(L.place({ x = 400, y = L.EDGE, width = 110, height = 16 }, plate, {}, root), nil, 'at the margin already: left')
 eq(L.place({ x = 14, y = 14, width = 110, height = 16 }, nil, {}, root), nil, 'no plate: nothing covered')
 
+-- the label's box holds its icon too (O1097: only the label moved and the box put it back under the plate)
+local u = L.union({ { x = 0, y = 0, width = 15, height = 15 }, { x = 27, y = 1, width = 90, height = 16 }, { x = 5, y = 5, width = 0, height = 9 } })
+eq(u.x == 0 and u.y == 0 and u.width == 117 and u.height == 17, true, 'icon and label')
+eq(L.union({}), nil, 'nothing')
+eq(L.union(nil), nil, 'no list')
+
 print(string.format('lagspot: %d checks, %d failed', count, fails))
 if fails > 0 then os.exit(1) end
