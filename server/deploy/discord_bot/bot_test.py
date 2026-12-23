@@ -39,6 +39,9 @@ class _Base:
     def __init__(self, *a, **k):
         pass
 
+    def add_item(self, item):
+        pass
+
     def __init_subclass__(cls, **k):
         pass
 
@@ -58,7 +61,17 @@ class Thread:
 
 
 class ForumChannel:
-    pass
+    def __init__(self, cid=0, name='', threads=()):
+        self.id, self.name, self.threads = cid, name, list(threads)
+
+    async def archived_threads(self, limit):
+        for t in ():
+            yield t
+
+
+class TextChannel:
+    def __init__(self, cid=0, name=''):
+        self.id, self.name = cid, name
 
 
 class HTTPException(Exception):
@@ -72,6 +85,7 @@ class NotFound(HTTPException):
 ui = _module('discord.ui', View=_Base, Modal=_Base, button=lambda *a, **k: (lambda f: f))
 app_commands = _module('discord.app_commands')
 discord = _module('discord', Client=_Base, ui=ui, app_commands=app_commands, Thread=Thread, ForumChannel=ForumChannel,
+                  TextChannel=TextChannel,
                   HTTPException=HTTPException, Forbidden=HTTPException, NotFound=NotFound, Object=lambda id: NS(id=id))
 sys.modules.update({'discord': discord, 'discord.ui': ui, 'discord.app_commands': app_commands})
 
@@ -85,6 +99,7 @@ sys.modules.setdefault('claude_client', _module('claude_client', ClaudeClient=_B
 
 import bot  # noqa: E402
 import bot_core as core  # noqa: E402
+import suggest_core as sc  # noqa: E402
 
 fails = 0
 
@@ -137,10 +152,12 @@ class Source:
 def fake_bot(store, claude, channel):
     async def nothing(*a, **k):
         return None
-    b = NS(store=store, claude=claude, cfg=NS(bugs_channel_id=5), user=NS(id=1), tz=None, lock=asyncio.Lock(),
-           limiter=core.RateLimiter(100), get_channel=lambda cid: channel, warn_failure=nothing, dm_owner=nothing,
-           read_shots=None, read_history=None, bot_role_ids=lambda m: [])
-    b.handle_report = lambda m: bot.BugBot.handle_report(b, m)
+    b = object.__new__(bot.BugBot)
+    vars(b).update(store=store, suggest=sc.SuggestionStore(), claude=claude, user=NS(id=1), tz=None, ignored_seen={},
+                   cfg=NS(bugs_channel_id=5, suggestions_channel_id=None, owner_id=77, admin_role_id=None),
+                   suggest_channel_id=None, lock=asyncio.Lock(), catch_lock=asyncio.Lock(), dm_lock=asyncio.Lock(),
+                   limiter=core.RateLimiter(100), get_channel=lambda cid: channel, warn_failure=nothing,
+                   dm_owner=nothing, bot_role_ids=lambda m: [])
 
     async def read_shots(mid, atts, urls, room):
         return [], 0
@@ -196,7 +213,6 @@ async def marks():
     async def fetch_channel(cid):
         raise NotFound('gone')
     b.fetch_channel = fetch_channel
-    b.mark_thread = lambda cid, mark, archive: bot.BugBot.mark_thread(b, cid, mark, archive)
     m = Msg(700007, 'o baú do templo não abre quando clico')
     m.channel, m.jump_url = post, 'https://discord.com/channels/1/700007/700007'
     await b.handle_report(m)
@@ -226,7 +242,193 @@ async def marks():
     check(core.thread_marks(store).get('901109') == core.NOT_A_POST, 'gone post noted')
 
 
+class SugClaude(Claude):
+    """Each text maps to an answer; unknown: a new suggestion titled by the text."""
+    def __init__(self, answers=None):
+        super().__init__()
+        self.down, self.answers, self.seen = False, answers or {}, []
+
+    async def suggest(self, text, images, known, history, tz, place='', about=None):
+        self.calls += 1
+        if self.down:
+            raise ConnectionError('the API is down')
+        self.seen.append((text, place, about))
+        a = {'kind': 'suggestion', 'title': text, 'summary': text, 'duplicate_of': None}
+        a.update(self.answers.get(text, {}))
+        return a
+
+
+class DM:
+    """The owner's DM channel and user."""
+    def __init__(self):
+        self.sent, self.down, self.dm_channel = [], False, self
+
+    async def send(self, text, view=None, **k):
+        if self.down:
+            raise HTTPException('closed')
+        m = NS(id=9000 + len(self.sent), text=text, view=view)
+
+        async def edit(content=None, view=None, **k):
+            m.text, m.view = content, view
+        m.edit = edit
+        self.sent.append(m)
+        return m
+
+    def get_partial_message(self, mid):
+        return next(m for m in self.sent if m.id == mid)
+
+
+class Interaction:
+    def __init__(self, message_id, user_id=77):
+        self.message, self.user, self.log, self.modal = NS(id=message_id), NS(id=user_id, roles=[]), [], None
+
+        async def send_message(text='', **k):
+            self.log.append(text)
+
+        async def defer(**k):
+            pass
+
+        async def send_modal(m):
+            self.modal = m
+        self.response = NS(is_done=lambda: False, send_message=send_message, defer=defer, send_modal=send_modal)
+        self.followup = NS(send=send_message)
+
+
+def sug_bot(claude, chans):
+    b = fake_bot(core.Store(), claude, None)
+    b.suggest_channel_id = 6
+    b.dm = DM()
+    b.decision_view = bot.SuggestionView(b)
+
+    async def fetch_user(uid):
+        return b.dm
+
+    async def fetch_channel(cid):
+        raise NotFound('gone')
+    b.get_channel, b.fetch_channel, b.fetch_user = chans.get, fetch_channel, fetch_user
+    return b
+
+
+class Channel(Source):
+    def __init__(self, cid, msgs):
+        super().__init__(msgs)
+        self.id = cid
+        for m in msgs:
+            m.channel, m.jump_url, m.reactions = self, 'https://discord.com/channels/1/%d/%d' % (cid, m.id), []
+            m.add_reaction = lambda e, m=m: self._react(m, e)
+
+    async def _react(self, m, e):
+        m.reactions.append(e)
+
+    async def fetch_message(self, mid):
+        return next(m for m in self.msgs if m.id == mid)
+
+
+async def suggestions():
+    """O1096: a message of the suggestions channel is read, answered, sent to the owner; the button's decision goes
+    back to the player."""
+    base = core.snowflake_at(__import__('time').time() - 3600)
+    a, c, d = Msg(base + 1, 'leilão de montarias'), Msg(base + 2, 'a loja trava quando vendo'), Msg(base + 3, 'valeu pessoal!')
+    ch = Channel(600006, [a, c, d])
+    claude = SugClaude({c.content: {'kind': 'bug'}, d.content: {'kind': 'chat'}})
+    b = sug_bot(claude, {6: ch, 600006: ch})
+    b.suggest_channel_id = 600006
+    for m in ch.msgs:
+        await b.on_message(m)
+    check(len(a.replies) == 1 and 'Sugestão #1' in a.replies[0] and a.reactions, 'read: answered with its number')
+    check(len(c.replies) == 1 and '<#5>' in c.replies[0], 'a bug is sent to the bugs channel: %s' % c.replies)
+    check(d.replies == [] and d.reactions == [], 'chat: silent')
+    check(b.store.list('todos') == [], 'nothing in the bug list')
+    check(len(b.dm.sent) == 1 and 'leilão' in b.dm.sent[0].text and b.dm.sent[0].view is b.decision_view, 'one DM with buttons')
+
+    other = Interaction(b.dm.sent[0].id, 5)
+    await b.decision_view.yes(other, None)
+    check(b.suggest.get(1)['status'] == 'nova' and 'Só o dono' in other.log[0], 'only the owner decides')
+    await b.decision_view.yes(Interaction(b.dm.sent[0].id), None)
+    check(b.suggest.get(1)['status'] == 'aceita' and 'vai entrar' in a.replies[-1], 'Entra: the player knows')
+    check(b.dm.sent[0].view is None and 'Entra' in b.dm.sent[0].text, 'the DM shows the decision, no buttons')
+    n = len(a.replies)
+    await b.decision_view.yes(Interaction(b.dm.sent[0].id), None)
+    check(len(a.replies) == n, 'a second click answers nothing')
+    i = Interaction(b.dm.sent[0].id)
+    await b.decision_view.no(i, None)
+    i.modal.reason = NS(value='quebra a economia')
+    await i.modal.on_submit(Interaction(b.dm.sent[0].id))
+    check(b.suggest.get(1)['status'] == 'recusada' and 'quebra a economia' in a.replies[-1], 'Não entra: with the reason')
+    lost = Interaction(1)
+    await b.decision_view.yes(lost, None)
+    check('/sugestoes' in lost.log[0], 'a DM the bot does not know')
+
+
+async def suggestion_failures():
+    """Claude down: read again later. The DM closed: asked later. A first read covers all posts, oldest first."""
+    base = core.snowflake_at(__import__('time').time() - 20 * 86400)
+    a, c = Msg(base + 1, 'leilão de montarias'), Msg(base + 5, 'casas com jardim')
+    late, chat = Msg(base + 9, 'também quero o leilão'), Msg(base + 3, 'mais cor nas casas')
+
+    class Post(Thread, Channel):
+        def __init__(self, tid, name, msgs):
+            Thread.__init__(self, tid, name, 6)
+            Channel.__init__(self, tid, msgs)
+            self.last_message_id = msgs[-1].id
+    p1, p2 = Post(a.id, 'Leilão', [a, late]), Post(chat.id, 'Casas', [chat, c])
+    forum = ForumChannel(6, 'sugestões', [p1, p2])
+    claude = SugClaude({late.content: {'duplicate_of': 1}})
+    b = sug_bot(claude, {6: forum, p1.id: p1, p2.id: p2})
+    claude.down = b.dm.down = True
+    await b.catch_up()
+    check(b.suggest.known() == [] and len(core.failed_ids(b.suggest)) == 4, 'all kept for later: %s' % core.failed_ids(b.suggest))
+    claude.down = False
+    await b.catch_up()
+    order = [t[0].split('\n')[-1] for t in claude.seen]
+    check(order == [a.content, chat.content, c.content, late.content], 'oldest first over the posts: %s' % order)
+    check(claude.seen[-1][1] and claude.seen[-1][2] == 1, 'a reply knows its post and its suggestion: %r' % (claude.seen[-1],))
+    check(core.failed_ids(b.suggest) == set() and len(b.suggest.known()) == 3, 'read')
+    check(p1.name == '(em análise) Leilão', 'the post is marked: %s' % p1.name)
+    check(b.dm.sent == [], 'the DM is closed')
+    b.dm.down = False
+    await b.ask_owner()
+    check(len(b.dm.sent) == 3 and b.suggest.without_dm() == [], 'asked once the DM opens')
+    await b.decide(1, 'recusada', '')
+    check(p1.name == '(não entra) Leilão' and p1.archived, 'refused: marked and closed: %s' % p1.name)
+    calls = claude.calls
+    await b.catch_up()
+    check(claude.calls == calls, 'nothing read twice')
+    await b.decide(1, 'nova', '')
+    check(len(b.dm.sent) == 4 and b.dm.sent[0].view is None and b.suggest.get(1)['dm_message_id'] == b.dm.sent[3].id,
+          'open again: a new DM')
+    check(p1.name == '(em análise) Leilão' and not p1.archived, 'and the post is open again')
+
+
+async def find_channel():
+    texts = []
+
+    async def dm(text):
+        texts.append(text)
+        return True
+    guild = NS(channels=[TextChannel(5, 'bugs'), TextChannel(8, '\U0001F4A1・sugestões'), NS(id=9, name='sugestões de voz')])
+    bugs = TextChannel(5, 'bugs')
+    bugs.guild = guild
+    b = fake_bot(core.Store(), SugClaude(), bugs)
+    b.dm_owner = dm
+    await b.find_suggestions_channel()
+    check(b.suggest_channel_id == 8 and not texts, 'found by its name, text or forum only')
+    guild.channels.append(TextChannel(10, 'suggestions'))
+    await b.find_suggestions_channel()
+    await b.find_suggestions_channel()
+    check(b.suggest_channel_id is None and len(texts) == 1 and 'DISCORD_SUGGESTIONS_CHANNEL_ID' in texts[0], 'two: asked once')
+    b.cfg.suggestions_channel_id = 10
+    await b.find_suggestions_channel()
+    check(b.suggest_channel_id == 10, 'the setting wins')
+    b.cfg.suggestions_channel_id = 5
+    await b.find_suggestions_channel()
+    check(b.suggest_channel_id is None, 'never the bugs channel')
+
+
 asyncio.run(scenario())
+asyncio.run(suggestions())
+asyncio.run(suggestion_failures())
+asyncio.run(find_channel())
 asyncio.run(marks())
 print('bot_test: ok' if not fails else 'bot_test: %d failure(s)' % fails)
 sys.exit(1 if fails else 0)
