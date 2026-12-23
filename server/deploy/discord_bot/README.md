@@ -33,9 +33,9 @@ continuam valendo depois de reiniciar o bot. Para mudar de ideia, use `/sugestoe
 Num canal de fórum o título do post ganha `(em análise)`, `(vai entrar)`, `(não entra)` ou `(no jogo)`. Os dois últimos arquivam o
 post.
 
-**Qual é o canal.** O bot procura o canal de texto ou de fórum com "sugest" ou "suggest" no nome. Se não achar, ou se achar mais
-de um, ele manda uma DM. Aí salve o id em `DISCORD_SUGGESTIONS_CHANNEL_ID`: no app de desktop, **Bot do Discord** > **Guardar
-ajuste**. No app Android, o campo **Id do canal de sugestões** precisa do APK novo (Config > Atualização do app).
+**Qual é o canal.** O id do nosso canal já vem no bot (`SUGGESTIONS_CHANNEL_ID` em `bot_core.py`), não precisa preencher nada. Se o
+bot não conseguir ler o canal, ele manda uma DM. Para trocar de canal, salve o id em `DISCORD_SUGGESTIONS_CHANNEL_ID`: no app de
+desktop, **Bot do Discord** > **Guardar ajuste**. No app Android, o campo **Id do canal de sugestões** precisa do APK novo (Config > Atualização do app).
 
 **A primeira leitura.** Na primeira vez o bot lê os últimos 30 dias do canal, até 300 mensagens por canal ou post, e responde a
 cada sugestão. Você recebe uma DM por sugestão. Depois ele só lê o que é novo.
@@ -140,7 +140,7 @@ Os escopos são `bot` e `applications.commands`. O número 292057893952 são est
 4. Botão direito no canal de patch notes. É o `DISCORD_PATCH_CHANNEL_ID`.
 5. Botão direito no ícone do servidor, **Copiar ID do servidor**. É o `DISCORD_GUILD_ID`. É opcional, mas sem ele os comandos podem levar até uma hora para aparecer.
 6. Opcional: o id de um cargo de admin, `DISCORD_ADMIN_ROLE_ID`. Quem tem o cargo também usa os comandos.
-7. Opcional: o canal de sugestões, `DISCORD_SUGGESTIONS_CHANNEL_ID`. Sem ele o bot acha o canal pelo nome.
+7. Opcional: o canal de sugestões, `DISCORD_SUGGESTIONS_CHANNEL_ID`. Sem ele o bot usa o id que já vem no código.
 
 ## 3. Chave da API da Anthropic
 
@@ -285,7 +285,7 @@ Uma mensagem do canal de sugestões custa o mesmo. A primeira leitura dele custa
 | `403 Forbidden (error code: 50001): Missing Access` ao iniciar | O bot não está no servidor de `DISCORD_GUILD_ID`, ou foi convidado sem `applications.commands`, ou o id não é de servidor. Convide de novo com o link da seção 1 (pode convidar por cima). Para o id: modo desenvolvedor ligado, clique direito no nome do servidor > Copiar ID do servidor, e salve com **Guardar ajuste**. Depois **Reiniciar**. Desde 2026-10-31 o bot segue rodando sem os comandos e explica isso nos **Logs** |
 | "Integration requires code grant" ao abrir o link de convite | Na aba **Bot**, desligue **Requires OAuth2 Code Grant**, salve e abra o link de novo |
 | Não chega DM | Você precisa dividir um servidor com o bot e aceitar DM de membros dele |
-| O bot não lê as sugestões | Veja nos **Logs** a linha `suggestions channel`. Se ele não achou o canal, salve `DISCORD_SUGGESTIONS_CHANNEL_ID` |
+| O bot não lê as sugestões | Veja nos **Logs** a linha `suggestions channel`. Se ele não alcança o canal, dê acesso ao bot nesse canal, ou salve outro id em `DISCORD_SUGGESTIONS_CHANNEL_ID` |
 | `config-missing` ao iniciar | O app lista os nomes que faltam. Salve esses valores |
 | Os posts do fórum não ganham "(em análise)" nem "(resolvido)" | Falta a permissão Gerenciar Threads no canal de bugs. Dê ao cargo do bot em Editar canal > Permissões, ou convide de novo com o link da seção 1. Os **Logs** dizem `post ...: not marked (Forbidden)` |
 | O bot reage mas não responde | Falta a permissão de enviar mensagens (num fórum: enviar mensagens em threads) ou ver o histórico no canal |

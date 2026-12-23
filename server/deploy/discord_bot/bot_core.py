@@ -54,6 +54,8 @@ TZ_NAME = 'America/Sao_Paulo'
 
 ENV_REQUIRED = ('DISCORD_TOKEN', 'ANTHROPIC_API_KEY', 'DISCORD_OWNER_ID', 'DISCORD_BUGS_CHANNEL_ID',
                 'DISCORD_PATCH_CHANNEL_ID')
+# The suggestions channel of our Discord server (owner 2026-12-23); DISCORD_SUGGESTIONS_CHANNEL_ID wins over it.
+SUGGESTIONS_CHANNEL_ID = 1568283845084713073
 PATCH_AUTO_MODES = ('preview', 'publish', 'off')
 ENV_IDS = ('DISCORD_OWNER_ID', 'DISCORD_BUGS_CHANNEL_ID', 'DISCORD_PATCH_CHANNEL_ID', 'DISCORD_GUILD_ID',
            'DISCORD_ADMIN_ROLE_ID', 'DISCORD_SUGGESTIONS_CHANNEL_ID')
@@ -72,7 +74,7 @@ class Config:
         self.owner_id = kw['owner_id']
         self.bugs_channel_id = kw['bugs_channel_id']
         self.patch_channel_id = kw['patch_channel_id']
-        self.suggestions_channel_id = kw.get('suggestions_channel_id')  # O1096; None: found by its name
+        self.suggestions_channel_id = kw.get('suggestions_channel_id')  # O1096; the bugs channel: found by name
         self.guild_id = kw.get('guild_id')
         self.admin_role_id = kw.get('admin_role_id')
         self.model = kw.get('model', 'claude-sonnet-5-5')
@@ -141,7 +143,7 @@ def load_config(env):
         token=env['DISCORD_TOKEN'].strip(), api_key=env['ANTHROPIC_API_KEY'].strip(),
         owner_id=num('DISCORD_OWNER_ID'), bugs_channel_id=num('DISCORD_BUGS_CHANNEL_ID'),
         patch_channel_id=num('DISCORD_PATCH_CHANNEL_ID'), guild_id=num('DISCORD_GUILD_ID'),
-        suggestions_channel_id=num('DISCORD_SUGGESTIONS_CHANNEL_ID'),
+        suggestions_channel_id=num('DISCORD_SUGGESTIONS_CHANNEL_ID') or SUGGESTIONS_CHANNEL_ID,
         admin_role_id=num('DISCORD_ADMIN_ROLE_ID'),
         model=str(env.get('DISCORD_BOT_MODEL', '')).strip() or 'claude-sonnet-5-5',
         data_dir=str(env.get('DISCORD_BOT_DATA_DIR', '')).strip() or '/var/lib/chaos/discord-bot',
