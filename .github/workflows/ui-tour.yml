@@ -42,7 +42,7 @@ on:
         required: false
         default: "desktop,mobile"
       only:
-        description: "Window names, menu_audit, or login_bytes alone (login checks without artifacts, base world, no video)"
+        description: "Window names, menu_audit, or login_bytes alone (safe failure report only, base world, no video)"
         required: false
         default: ""
       video:
@@ -154,6 +154,13 @@ jobs:
           # the Ubuntu 24.04 libphysfs.a ships without an archive index
           sudo ranlib /usr/lib/x86_64-linux-gnu/libphysfs.a
 
+      - name: Check the login probe and its output filter offline
+        if: inputs.only == 'login_bytes'
+        working-directory: chaos
+        run: |
+          luajit tools/ci/login_bytes_test.lua
+          python3 -I tools/ci/login_bytes_test.py
+
       - name: Make the guard key of the run
         run: |
           key=$(openssl rand -hex 32)
@@ -253,13 +260,23 @@ jobs:
             python3 -I chaos/client/tools/set_rsa_key.py game --clear
           fi
 
-      - name: Login byte boundaries (no recordings or client logs)
+      - name: Login byte boundaries (no recordings or raw logs)
         if: inputs.only == 'login_bytes'
         env:
           UL_WORK: ${{ runner.temp }}/ul
         run: |
           ulimit -c 0
+          echo 'FAIL before client: display or runner setup' > "$RUNNER_TEMP/login-bytes.txt"
           xvfb-run -a -s "-screen 0 1280x720x24" python3 -I chaos/tools/ci/login_bytes.py
+
+      - name: Upload only the allowlisted login report on failure
+        if: failure() && inputs.only == 'login_bytes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: login-bytes-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/login-bytes.txt
+          retention-days: 3
+          if-no-files-found: warn
 
       - name: Take the pictures
         if: inputs.only != 'login_bytes'

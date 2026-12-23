@@ -1,6 +1,6 @@
 # Cinders of Chaos roadmap
 
-- Login. O modo manual `login_bytes` do UI tour verifica o mapa com conta comum curta, os limites de 55 e 56 bytes e o retorno social simulado com nomes de 3 e 20 bytes. A entrada direta separa falhas anteriores à lista das recusas após a seleção. Falta executar no cliente da CI.
+- Login. O modo manual `login_bytes` do UI tour verifica o mapa com conta comum curta, os limites de 55 e 56 bytes e o retorno social simulado com nomes de 3 e 20 bytes. A [primeira execução](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51181272806) esgotou o prazo do controle curto sem confirmar a conexão. Falta repetir com registro das etapas e relatório filtrado em caso de falha.
 
 - F5. A checagem `rift_combat` acompanha uma chave até a vitória ou a falha. Falta comprovar o ponto no servidor da campanha e verificar as duas entradas da janela.
 
