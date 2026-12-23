@@ -394,6 +394,10 @@ return {
 			heaven_plaza = {sky_void = "sky_void_face"},
 			hell_base = {["*"] = "hell_base_edge"}
 		},
+		-- most pieces of hell_base_edge show grey rock, not the lava cobble: every lava pool and patch of hell stood in a
+		-- grey frame. From client pair 103 the lava cobble lays the dark crust of the library nature (cfg.nature.pieces)
+		-- instead; below it nothing here is read and every held plan keeps its bytes
+		rim = {pair = 103, borders = {hell_base = "nat_crust_edge"}},
 		pieces = {
 			hell_base_edge = {n = 49423, e = 49424, s = 49425, w = 49426, cnw = 49427, cne = 49428, csw = 49429, cse = 49430,
 				dnw = 49431, dne = 49432, dse = 49433, dsw = 49434}

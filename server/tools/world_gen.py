@@ -636,7 +636,7 @@ def audit_cfg(client_pair=None):
             parts.append(name)
     if not parts:
         return cfg
-    key = 'cfg_' + '_'.join(parts)
+    key = 'cfg_%s_%d' % ('_'.join(parts), client_pair)
     if key not in _audit_tables:
         c2 = copy.deepcopy(cfg)
         for name in parts:
@@ -646,6 +646,11 @@ def audit_cfg(client_pair=None):
             for over, adds in (cfg[name].get('borderAdds') or {}).items():   # O885: the kit's cloud rim over the kit void
                 if over in c2['borders']:
                     c2['borders'][over] = dict(adds, **c2['borders'][over])
+        rim = cfg['realms'].get('rim')   # the rim of hell: the lava cobble lays the crust set from its pair on
+        if rim and client_pair >= rim['pair']:
+            for over, name in rim['borders'].items():
+                c2['pieces'].setdefault(name, cfg['nature']['pieces'][name])
+                c2['borders'][over] = {under: name for under in c2['borders'][over]}
         _audit_tables[key] = c2
     return _audit_tables[key]
 
@@ -1248,7 +1253,9 @@ def surface_border_ids(client_pair=None):
 
 D4 = ((0, -1), (1, 0), (0, 1), (-1, 0))
 # the stock grounds of areaplan_build.lua addStock: name -> (z, grounds, first id of its 12 edge pieces)
-STOCK_FAMILIES = {'st_grass': (3600, tuple(range(4526, 4542)), 4542), 'st_snow': (3650, (670,), 4737),
+# the snow of areaplan_build.lua addStock, its variants too: a variant this side did not know laid no edge on the land
+SNOW_GROUNDS = (670, 6580, 6581, 6583, 6584) + tuple(range(6587, 6609))
+STOCK_FAMILIES = {'st_grass': (3600, tuple(range(4526, 4542)), 4542), 'st_snow': (3650, SNOW_GROUNDS, 4737),
                   'st_ice': (3550, (671, 6683, 6684, 6685, 6686), 6695), 'st_dirt': (3450, (103,), None)}
 MR_PIECE_ORDER = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dsw', 'dse')
 # O980: the coast kinds of a campaign world. Each a band of our own pack ground (art_items.csv ground_<name>, its 12
@@ -1291,6 +1298,7 @@ class Surface:
         fams = dict(cfg['families'])
         rules = dict(cfg['borders'])
         pieces = dict(cfg['pieces'])
+        still = set()       # the grounds of the nature set nobody walks on
         if stock:
             # O974: the stock grounds the planner adds in areaplan_build.lua (addStock): a hunt's light grass meets the
             # land with its own edge pieces, not a plain cut
@@ -1304,6 +1312,22 @@ class Surface:
                 fams.setdefault(d['family'], dict(z=d['z'], grounds=[[d['ground'], 1]]))
                 pieces.setdefault(d['family'], dict(d['pieces']))
                 rules.setdefault(d['family'], {'*': d['family']})
+            # O1101: the swamp and lava grounds of the nature set (O880) with their edges: a bog or an ember crust met the
+            # land with a plain cut
+            nat = cfg.get('nature') or {}
+            if nat.get('families') and (client_pair or 0) >= nat['pair']:
+                for name, d in nat['families'].items():
+                    fams.setdefault(name, d)
+                    if d.get('walk') is False:
+                        still.add(name)
+                for name, rule in nat['borders'].items():
+                    rules.setdefault(name, dict(rule))
+                for name, p_ in nat['pieces'].items():
+                    pieces.setdefault(name, dict(p_))
+                for name, rule in rules.items():        # the land's lava edge glows: it is for the lava of the set,
+                    if '*' not in rule and rule.get('lava'):    # the still waters take the edge on the cracks (plain stones)
+                        rules[name] = dict({n: rule['lava'] if n.endswith('lava') else rule.get('cracks', rule['lava'])
+                                            for n in still}, **rule)
         water = set()
         for name, d in ((cfg.get('water') or {}).get('families') or {}).items():
             fams.setdefault(name, d)
@@ -1315,8 +1339,8 @@ class Surface:
             for row in d.get('grounds', []):
                 if isinstance(row[0], int):
                     self.fam.setdefault(row[0], name)
-        self.no_carve = water | {'lava'}
-        self.water_fams = water
+        self.no_carve = water | still | {'lava'}
+        self.water_fams, self.still = water, still
         self.shored = 0
         self.water_ids = {i for name in water for row in fams[name].get('grounds', []) for i in row[:1] if isinstance(i, int)}
         self.pieces = {n: {k: v for k, v in p.items() if isinstance(v, int)} for n, p in pieces.items()}
