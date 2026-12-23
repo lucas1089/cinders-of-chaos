@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Cinders of Chaos Discord bot (O324): bug reports and patch notes. The thin Discord layer.
+"""Cinders of Chaos Discord bot (O324): bug reports, suggestions (O1096) and patch notes. The thin Discord layer.
 
-The rules are in bot_core.py (pure, unit tested) and the Claude calls in claude_client.py. This file only connects
-them to discord.py: the bugs channel, the daily DM, the /bugs and /patch commands. Settings come from the
+The rules are in bot_core.py and suggest_core.py (pure, unit tested) and the Claude calls in claude_client.py. This
+file only connects them to discord.py: the bugs and suggestions channels, the owner's DMs, the /bugs, /sugestoes and
+/patch commands. Settings come from the
 environment (the systemd unit reads /etc/chaos/discord-bot.env, mode 600); see .env.example and README.md.
 
 Logging: ids and counters only. A message's text, a token or a key is never logged.
@@ -25,6 +26,7 @@ import discord  # noqa: E402
 from discord import app_commands  # noqa: E402
 
 import bot_core as core  # noqa: E402
+import suggest_core as sc  # noqa: E402
 from claude_client import ClaudeClient  # noqa: E402
 
 log = logging.getLogger('chaosbot')
@@ -32,6 +34,8 @@ NO_PINGS = discord.AllowedMentions.none()
 STATUS_CHOICES = [app_commands.Choice(name=core.STATUS_LABEL[s], value=s) for s in core.STATUSES]
 LIST_CHOICES = [app_commands.Choice(name='Abertos', value='abertos'),
                 app_commands.Choice(name='Todos', value='todos')] + STATUS_CHOICES
+DECISION_CHOICES = [app_commands.Choice(name=sc.STATUS_LABEL[s], value=s) for s in sc.STATUSES]
+SUGGEST_LIMIT = 300  # messages per channel or post the first read of the suggestions goes through
 
 
 class PatchSession:
@@ -201,14 +205,64 @@ class WriteModal(EditModal):
                                         embeds=embeds_of(self.session), view=view, ephemeral=True)
 
 
+class RefuseModal(discord.ui.Modal):
+    """Não entra: an optional reason, which the players read."""
+
+    def __init__(self, bot, sid):
+        super().__init__(title='Sugestão #%d: não entra' % sid, timeout=900)
+        self.bot, self.sid = bot, sid
+        self.reason = discord.ui.TextInput(label='Motivo (opcional, o jogador lê)', required=False, max_length=300,
+                                           style=discord.TextStyle.paragraph)
+        self.add_item(self.reason)
+
+    async def on_submit(self, interaction):
+        await interaction.response.defer()
+        await self.bot.decide(self.sid, 'recusada', self.reason.value)
+
+
+class SuggestionView(discord.ui.View):
+    """The buttons under every suggestion DM. One view for all of them (fixed custom ids, no timeout, bot.add_view at
+    start): the suggestion is the one whose DM was clicked, so old DMs work after a restart."""
+
+    def __init__(self, bot):
+        super().__init__(timeout=None)
+        self.bot = bot
+
+    async def suggestion(self, interaction):
+        if not await self.bot.guard(interaction):
+            return None
+        x = self.bot.suggest.by_dm(interaction.message.id)
+        if x is None:
+            await interaction.response.send_message('Não sei de qual sugestão é esta mensagem. Use /sugestoes decidir.',
+                                                    ephemeral=True)
+        return x
+
+    @discord.ui.button(label='Entra', style=discord.ButtonStyle.success, custom_id='chaossug:yes')
+    async def yes(self, interaction, button):
+        x = await self.suggestion(interaction)
+        if x:
+            await interaction.response.defer()
+            await self.bot.decide(x['id'], 'aceita')
+
+    @discord.ui.button(label='Não entra', style=discord.ButtonStyle.danger, custom_id='chaossug:no')
+    async def no(self, interaction, button):
+        x = await self.suggestion(interaction)
+        if x:
+            await interaction.response.send_modal(RefuseModal(self.bot, x['id']))
+
+
 class BugBot(discord.Client):
-    def __init__(self, cfg, store, claude):
+    def __init__(self, cfg, store, claude, suggest):
         intents = discord.Intents.default()
         intents.message_content = True  # needs "Message Content Intent" on in the Developer Portal (README)
         super().__init__(intents=intents, allowed_mentions=NO_PINGS)
-        self.cfg, self.store, self.claude = cfg, store, claude
+        self.cfg, self.store, self.claude, self.suggest = cfg, store, claude, suggest
+        self.suggest_channel_id = None  # find_suggestions_channel
+        self.decision_view = None       # setup_hook
         self.tree = app_commands.CommandTree(self)
         self.lock = asyncio.Lock()
+        self.catch_lock = asyncio.Lock()
+        self.dm_lock = asyncio.Lock()
         self.limiter = core.RateLimiter(cfg.per_user_hour)
         self.last_fail_dm = 0.0
         self.channels_checked = False
@@ -237,6 +291,8 @@ class BugBot(discord.Client):
         else:
             await self.tree.sync()
         self.restore_auto_pending()
+        self.decision_view = SuggestionView(self)
+        self.add_view(self.decision_view)
         self.loop.create_task(self.daily_loop())
         self.loop.create_task(self.auto_loop())
         self.loop.create_task(self.outbox_loop())
@@ -247,6 +303,10 @@ class BugBot(discord.Client):
         if not self.channels_checked:
             self.channels_checked = True
             try:
+                await self.find_suggestions_channel()
+            except Exception as e:
+                log.error('suggestions channel: %s', type(e).__name__)
+            try:
                 await self.check_channels()
             except Exception as e:
                 log.error('channel check failed: %s', type(e).__name__)
@@ -255,12 +315,37 @@ class BugBot(discord.Client):
             except Exception as e:
                 log.error('catch-up failed: %s', type(e).__name__)
 
+    async def find_suggestions_channel(self):
+        """The suggestions channel: the setting, or the one text or forum channel named so in the server of the bugs
+        channel. None or several: the owner gets one DM that names the setting."""
+        bugs = self.cfg.bugs_channel_id
+        self.suggest_channel_id = self.cfg.suggestions_channel_id
+        if self.suggest_channel_id and self.suggest_channel_id != bugs:
+            return
+        self.suggest_channel_id = None
+        ch = self.get_channel(bugs) or await self.fetch_channel(bugs)
+        found = sc.pick_channels([(c.id, c.name) for c in ch.guild.channels
+                                  if isinstance(c, (discord.TextChannel, discord.ForumChannel))], bugs)
+        if len(found) == 1:
+            self.suggest_channel_id = found[0]
+            log.info('suggestions channel ...%s: found by its name', str(found[0])[-4:])
+            return
+        log.error('suggestions channel: %d channels are named so, set DISCORD_SUGGESTIONS_CHANNEL_ID', len(found))
+        if self.suggest.meta_get('channel_asked') != str(len(found)):
+            if await self.dm_owner('Não sei qual é o canal de sugestões (%s). App: Bot do Discord > Guardar ajuste, '
+                                   'DISCORD_SUGGESTIONS_CHANNEL_ID com o id do canal, depois Reiniciar.'
+                                   % ('achei %d com esse nome' % len(found) if found else 'nenhum tem esse nome')):
+                self.suggest.meta_set('channel_asked', len(found))
+
     async def check_channels(self):
-        """At start: can the bot see the bugs and patch channels, with the permissions it needs? Logs one line per
-        channel and DMs the owner when something is wrong (owner 2026-11-03: the bot read nothing, no hint why)."""
+        """At start: can the bot see the bugs, suggestions and patch channels, with the permissions it needs? Logs one
+        line per channel and DMs the owner when something is wrong (owner 2026-11-03: the bot read nothing, no hint why)."""
         results = []
-        for label, role, cid in (('Canal de bugs', 'bugs', self.cfg.bugs_channel_id),
-                                 ('Canal de patch notes', 'patch', self.cfg.patch_channel_id)):
+        channels = [('Canal de bugs', 'bugs', self.cfg.bugs_channel_id),
+                    ('Canal de patch notes', 'patch', self.cfg.patch_channel_id)]
+        if self.suggest_channel_id:
+            channels.append(('Canal de sugestões', 'suggestions', self.suggest_channel_id))
+        for label, role, cid in channels:
             if not cid:
                 results.append((label, cid, 'not-set'))
                 log.error('%s channel: not set', role)
@@ -280,7 +365,7 @@ class BugBot(discord.Client):
             perms = ch.permissions_for(me)
             granted = core.granted_permissions(perms)
             forum = isinstance(ch, discord.ForumChannel)
-            missing = core.missing_permissions(granted, role, forum)
+            missing = core.missing_permissions(granted, 'patch' if role == 'patch' else 'bugs', forum)
             results.append((label, cid, missing or None))
             log.info('%s channel ...%s: %s%s', role, str(cid)[-4:], 'forum' if forum else 'text',
                      ', missing: ' + ', '.join(missing) if missing else ', ok')
@@ -301,14 +386,23 @@ class BugBot(discord.Client):
         return False
 
     # ---- the owner
-    async def dm_owner(self, text):
+    async def send_owner(self, text, **kw):
+        """A DM to the owner: the message, or None when Discord refuses it."""
         try:
             user = await self.fetch_user(self.cfg.owner_id)
-            await user.send(text, allowed_mentions=NO_PINGS)
-            return True
+            return await user.send(text, allowed_mentions=NO_PINGS, **kw)
         except discord.HTTPException as e:
             log.error('could not DM the owner: %s', type(e).__name__)
-            return False
+            return None
+
+    async def dm_owner(self, text):
+        return await self.send_owner(text) is not None
+
+    async def dm_owner_parts(self, text):
+        for part in core.split_message(text):
+            if not await self.dm_owner(part):
+                return False
+        return True
 
     async def daily_loop(self):
         await self.wait_until_ready()
@@ -316,7 +410,8 @@ class BugBot(discord.Client):
             try:
                 now = self.now_local()
                 if core.daily_due(now, self.store.meta_get('daily_last'), self.cfg.daily_hour):
-                    if await self.dm_owner(core.build_daily_summary(self.store, now.timestamp())):
+                    text = core.build_daily_summary(self.store, now.timestamp())
+                    if await self.dm_owner_parts(text + '\n\n' + sc.daily_text(self.suggest)):
                         self.store.meta_set('daily_last', now.strftime('%Y-%m-%d'))
                         log.info('daily summary sent')
             except Exception as e:
@@ -330,13 +425,7 @@ class BugBot(discord.Client):
         while not self.is_closed():
             try:
                 for path in core.outbox_files(self.cfg.outbox_dir):
-                    text = core.read_outbox(path)
-                    ok = True
-                    for part in core.split_message(text):
-                        if not await self.dm_owner(part):
-                            ok = False
-                            break
-                    if not ok:
+                    if not await self.dm_owner_parts(core.read_outbox(path)):
                         break
                     os.unlink(path)
                     log.info('outbox: %s sent to the owner', os.path.basename(path))
@@ -350,28 +439,42 @@ class BugBot(discord.Client):
         await self.wait_until_ready()
         while not self.is_closed():
             await asyncio.sleep(600)
-            if self.channels_checked and core.failed_ids(self.store):
+            if self.channels_checked and (core.failed_ids(self.store) or core.failed_ids(self.suggest)):
                 try:
                     await self.catch_up()
                 except Exception as e:
                     log.error('retry: %s', type(e).__name__)
 
-    # ---- the bugs channel
+    # ---- the bugs and suggestions channels
     async def catch_up(self):
-        """At start: read what was posted in the bugs channel while the bot was off (at most CATCHUP_HOURS back,
-        CATCHUP_LIMIT messages per channel or forum post). Messages answered before are skipped; messages whose
-        classification failed are read again (also every 10 minutes while there are any: retry_loop)."""
-        cid = self.cfg.bugs_channel_id
-        if not cid:
+        """At start: read what was posted in both channels while the bot was off. Messages answered before are
+        skipped; messages whose classification failed are read again (also every 10 minutes while there are any:
+        retry_loop, which passes while a read is still going on)."""
+        if self.catch_lock.locked():
             return
+        async with self.catch_lock:
+            for name, store, cid, handle, limit in (
+                    ('bugs', self.store, self.cfg.bugs_channel_id, self.handle_report, core.CATCHUP_LIMIT),
+                    ('suggestions', self.suggest, self.suggest_channel_id,
+                     lambda m: self.handle_suggestion(m, limited=False), SUGGEST_LIMIT)):
+                if not cid:
+                    continue
+                try:
+                    await self.read_back(name, store, cid, handle, limit)
+                except Exception as e:
+                    log.error('catch-up of the %s channel failed: %s', name, type(e).__name__)
+
+    async def read_back(self, name, store, cid, handle, limit):
+        """At most the store's window back and limit messages per channel or forum post, the oldest first over all the
+        posts: note_seen keeps one id for the channel, so post by post a newer post would hide an older message."""
         ch = self.get_channel(cid) or await self.fetch_channel(cid)
-        after = core.catchup_after(self.store.meta_get(core.LAST_SEEN_KEY, 0), time.time(),
-                                   failed=core.failed_ids(self.store))
+        after = core.catchup_after(store.meta_get(core.LAST_SEEN_KEY, 0), time.time(), hours=store.window_hours,
+                                   failed=core.failed_ids(store))
         sources = []
         if isinstance(ch, discord.ForumChannel):
             threads = list(ch.threads)
             try:
-                threads += [th async for th in ch.archived_threads(limit=50)]
+                threads += [th async for th in ch.archived_threads(limit=limit // 2)]
             except discord.HTTPException as e:
                 log.info('catch-up: archived posts not readable (%s)', type(e).__name__)
             seen = set()
@@ -381,20 +484,23 @@ class BugBot(discord.Client):
                     sources.append(th)
         else:
             sources.append(ch)
-        done = 0
+        found = []
         for src in sources:
-            async for m in src.history(after=discord.Object(id=after), oldest_first=True, limit=core.CATCHUP_LIMIT):
-                if m.author.bot or core.catchup_skip(self.store, m.id, time.time()):
-                    continue
-                await self.handle_report(m)
-                done += 1
-        log.info('catch-up: %d message(s) read from the bugs channel since id %s', done, after)
+            found += [m async for m in src.history(after=discord.Object(id=after), oldest_first=True, limit=limit)
+                      if not m.author.bot and not core.catchup_skip(store, m.id, time.time())]
+        found.sort(key=lambda m: m.id)
+        for m in found:
+            await handle(m)
+        log.info('catch-up: %d message(s) read from the %s channel since id %s', len(found), name, after)
 
     async def on_message(self, m):
         if m.author.bot:
             return
         thread = m.channel if isinstance(m.channel, discord.Thread) else None
         parent = thread.parent_id if thread else None
+        if core.in_bugs_channel(m.channel.id, parent, self.suggest_channel_id):
+            await self.handle_suggestion(m)
+            return
         if not core.in_bugs_channel(m.channel.id, parent, self.cfg.bugs_channel_id):
             # one line per channel an hour, ids only: shows a wrong DISCORD_BUGS_CHANNEL_ID (owner 2026-11-03)
             key = parent or m.channel.id
@@ -481,9 +587,11 @@ class BugBot(discord.Client):
                                    thread.name if thread else None, thread.id if thread else None,
                                    self.bot_role_ids(m))
 
-    async def handle_report(self, m):
-        """One message of the bugs channel (live or read back at start). A message that tags the bot also sends the
-        conversation before it (O1057)."""
+    async def read_message(self, m, store, ask, apply, where, limited=True):
+        """One message of the bugs or the suggestions channel (live or read back at start) -> what apply made of it, or
+        None when it was skipped or failed. ask(text, images, history, thread): the Claude call; apply(cls): stores the
+        answer. A message that tags the bot also sends the conversation before it (O1057). limited: counts against the
+        author's hourly limit."""
         thread = m.channel if isinstance(m.channel, discord.Thread) else None
         # content, attachments and embeds of the message and of any Discord forwarded snapshots
         body, attachments, embeds = core.message_parts(m)
@@ -498,12 +606,12 @@ class BugBot(discord.Client):
         embed_urls = core.discord_embed_image_urls(embeds, max(0, core.MAX_IMAGES - len(idx)))
         # seen only once classified or skipped on purpose; a failed classification is read again (note_failed)
         if not tagged and len(text.strip()) < 6 and not idx and not embed_urls:
-            core.note_seen(self.store, m.id)
-            return
-        if not self.limiter.allow(m.author.id, time.time()):
+            core.note_seen(store, m.id)
+            return None
+        if limited and not self.limiter.allow(m.author.id, time.time()):
             log.info('message %s: author over the hourly limit, skipped', m.id)
-            core.note_seen(self.store, m.id)
-            return
+            core.note_seen(store, m.id)
+            return None
         async with self.lock:  # one at a time, so two reports of one bug in a row are seen as duplicates
             history = []
             try:
@@ -520,36 +628,54 @@ class BugBot(discord.Client):
                         dropped += d
                 if not images and len(text.strip()) < 6 and not history:
                     log.warning('message %s: skipped, %d image(s) dropped and no text', m.id, dropped)
-                    core.note_seen(self.store, m.id)
-                    return
+                    core.note_seen(store, m.id)
+                    return None
                 try:
-                    cls = await self.claude.classify(text, images, self.store.list('abertos'), history, self.tz)
+                    cls = await ask(text, images, history, thread)
                 except anthropic.BadRequestError as e:
                     log.error('message %s: classify refused (%s): %s', m.id, len(images), getattr(e, 'message', ''))
                     if not images or (len(text.strip()) < 6 and not history):
                         raise
                     for h in history:
                         h['images'] = []
-                    cls = await self.claude.classify(text, [], self.store.list('abertos'), history, self.tz)  # no images
+                    cls = await ask(text, [], history, thread)  # no images
             except Exception as e:
                 log.error('message %s: classify failed: %s', m.id, type(e).__name__)
-                if core.note_failed(self.store, m.id):
+                if core.note_failed(store, m.id):
                     log.error('message %s: given up after %d failed attempts', m.id, core.FAILED_TRIES)
-                await self.warn_failure(type(e).__name__)
-                return
-            result = core.handle_classification(self.store, cls, m.id, m.author.id, m.jump_url)
-            core.note_seen(self.store, m.id)
-        log.info('message %s: kind=%s action=%s bug=%s images=%d dropped=%d history=%s', m.id, cls['kind'],
-                 result['action'], result.get('bug_id', '-'), len(images), dropped, len(history) if tagged else '-')
+                await self.warn_failure(type(e).__name__, where)
+                return None
+            result = apply(cls)
+            core.note_seen(store, m.id)
+        log.info('message %s: kind=%s action=%s id=%s images=%d dropped=%d history=%s', m.id, cls['kind'],
+                 result['action'], result.get('bug_id', result.get('id', '-')), len(images), dropped,
+                 len(history) if tagged else '-')
+        return result
+
+    async def answer(self, m, emoji, text):
+        """The reaction and the reply under a player's message; either may be empty."""
+        try:
+            if emoji:
+                await m.add_reaction(emoji)
+            if text:
+                await m.reply(text, mention_author=False, allowed_mentions=discord.AllowedMentions(users=[m.author]))
+        except discord.HTTPException as e:
+            log.error('message %s: could not react or reply: %s', m.id, type(e).__name__)
+
+    async def handle_report(self, m):
+        """One message of the bugs channel."""
+        result = await self.read_message(
+            m, self.store,
+            lambda text, images, history, _: self.claude.classify(text, images, self.store.list('abertos'), history,
+                                                                  self.tz),
+            lambda cls: core.handle_classification(self.store, cls, m.id, m.author.id, m.jump_url), 'bugs')
+        if result is None:
+            return
         emoji = {'new': '\U0001F41E', 'duplicate': '\U0001F501'}.get(result['action'])
         if not emoji:
             return
-        try:
-            await m.add_reaction(emoji)
-            await m.reply(core.reply_text(result, m.author.mention), mention_author=False,
-                          allowed_mentions=discord.AllowedMentions(users=[m.author]))
-        except discord.HTTPException as e:
-            log.error('message %s: could not react or reply: %s', m.id, type(e).__name__)
+        await self.answer(m, emoji, core.reply_text(result, m.author.mention))
+        thread = m.channel if isinstance(m.channel, discord.Thread) else None
         if thread is not None:  # the post read: "(em análise)" in front of its title, or as its bug's status asks
             b = self.store.get(result['bug_id']) if result.get('bug_id') else None
             mark = core.mark_for_status(b['status']) if b else core.MARK_REVIEW
@@ -558,11 +684,81 @@ class BugBot(discord.Client):
         if result['notify_owner']:
             await self.dm_owner(core.owner_alert(result['bug'], m.jump_url))
 
-    async def warn_failure(self, kind):
+    async def handle_suggestion(self, m, limited=True):
+        """One message of the suggestions channel (O1096): stored, answered, and a new one sent to the owner."""
+        def ask(text, images, history, thread):
+            in_post = thread is not None and m.id != thread.id  # a reply inside a forum post
+            about = self.suggest.of_channel(thread.id) if in_post else None
+            return self.claude.suggest(text, images, self.suggest.known(), history, self.tz,
+                                       core.strip_marks(thread.name) if in_post else '', about['id'] if about else None)
+        result = await self.read_message(
+            m, self.suggest, ask, lambda cls: sc.handle(self.suggest, cls, m.id, m.author.id, m.jump_url), 'sugestões',
+            limited)
+        if result is None:
+            return
+        emoji = {'new': '\U0001F4A1', 'duplicate': '\U0001F501'}.get(result['action'])
+        await self.answer(m, emoji, sc.reply_text(result, m.author.mention, self.cfg.bugs_channel_id))
+        if emoji and isinstance(m.channel, discord.Thread):
+            await self.suggestion_marks_tick()
+        if result['action'] == 'new':
+            await self.ask_owner()
+
+    async def ask_owner(self):
+        """The DM with the buttons for each suggestion the owner was not asked about yet, 10 at a time (every new one,
+        and every 5 minutes for those Discord refused)."""
+        async with self.dm_lock:
+            for x in self.suggest.without_dm()[:10]:
+                m = await self.send_owner(sc.owner_text(self.suggest, x['id']), view=self.decision_view)
+                if m is None:
+                    return
+                self.suggest.set_dm(x['id'], m.id)
+
+    async def decide(self, sid, status, note=''):
+        """The owner's decision, from the DM or /sugestoes decidir: stored, answered to the players, shown in the DM
+        and on the forum post. The same decision again answers nobody. -> the suggestion."""
+        old = self.suggest.get(sid)
+        x = self.suggest.set_status(sid, status, note)
+        if (old['status'], old['note']) == (x['status'], x['note']):
+            return x
+        log.info('suggestion %d: %s', x['id'], x['status'])
+        if x['status'] != 'nova':
+            await self.answer_reports(self.suggest, x['id'], lambda who: sc.decision_text(x, who),
+                                      '' if x['status'] == 'recusada' else '\u2705')
+        if old['dm_message_id']:
+            try:
+                user = await self.fetch_user(self.cfg.owner_id)
+                dm = user.dm_channel or await user.create_dm()
+                await dm.get_partial_message(old['dm_message_id']).edit(content=sc.owner_text(self.suggest, x['id']),
+                                                                        view=None)
+            except discord.HTTPException as e:
+                log.info('suggestion %d: DM not edited: %s', x['id'], type(e).__name__)
+        await self.suggestion_marks_tick()
+        if x['status'] == 'nova':
+            await self.ask_owner()
+        return x
+
+    async def answer_reports(self, store, item_id, text_of, emoji='\u2705'):
+        """Answers the players of a bug or a suggestion under their messages, each player once, at most 5."""
+        seen = set()
+        for channel_id, message_id, author_id in core.report_targets(store, item_id):
+            if author_id in seen:
+                continue
+            seen.add(author_id)
+            try:
+                ch = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
+                m = await ch.fetch_message(message_id)
+                if emoji:
+                    await m.add_reaction(emoji)
+                await m.reply(text_of('<@%d>' % author_id), mention_author=False,
+                              allowed_mentions=discord.AllowedMentions(users=[discord.Object(id=author_id)]))
+            except Exception as e:
+                log.info('item %d: report %s not answered: %s', item_id, message_id, type(e).__name__)
+
+    async def warn_failure(self, kind, where='bugs'):
         if time.time() - self.last_fail_dm > 3600:
             self.last_fail_dm = time.time()
-            await self.dm_owner('Falha ao classificar uma mensagem do canal de bugs (%s). Veja os logs: '
-                                'chaos-ctl discord-bot logs. Vou avisar de novo só daqui a uma hora.' % kind)
+            await self.dm_owner('Falha ao classificar uma mensagem do canal de %s (%s). Veja os logs: '
+                                'chaos-ctl discord-bot logs. Vou avisar de novo só daqui a uma hora.' % (where, kind))
 
     # ---- patch notes
     async def publish(self, s):
@@ -652,6 +848,11 @@ class BugBot(discord.Client):
             except Exception as e:
                 log.error('thread marks: %s', type(e).__name__)
             try:
+                await self.suggestion_marks_tick()
+                await self.ask_owner()
+            except Exception as e:
+                log.error('suggestions: %s', type(e).__name__)
+            try:
                 await self.auto_patch_tick()
             except Exception as e:
                 log.error('auto patch: %s', type(e).__name__)
@@ -668,15 +869,7 @@ class BugBot(discord.Client):
             return
         for b in closed:
             log.info('bug %d closed by commit (fixed)', b['id'])
-            for channel_id, message_id, author_id in core.report_targets(self.store, b['id']):
-                try:
-                    ch = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
-                    m = await ch.fetch_message(message_id)
-                    await m.add_reaction('\u2705')
-                    await m.reply(core.fixed_reply_text(b, '<@%d>' % author_id), mention_author=False,
-                                  allowed_mentions=discord.AllowedMentions(users=[discord.Object(id=author_id)]))
-                except Exception as e:
-                    log.info('bug %d: report %s not answered: %s', b['id'], message_id, type(e).__name__)
+            await self.answer_reports(self.store, b['id'], lambda who: core.fixed_reply_text(b, who))
         await self.dm_owner(core.fixed_owner_text(closed))
 
     async def thread_marks_tick(self):
@@ -685,19 +878,28 @@ class BugBot(discord.Client):
         for channel_id, mark, archive in core.thread_marks_due(self.store):
             await self.mark_thread(channel_id, mark, archive)
 
-    async def mark_thread(self, channel_id, mark, archive):
-        """Puts mark in front of a bugs forum post's title and archives it or opens it again. A channel that is no
-        post of the bugs forum is noted and left alone; a refusal (Gerenciar threads missing) is tried next time."""
+    async def suggestion_marks_tick(self):
+        """The same for the suggestions forum: "(vai entrar)", "(não entra)" and "(no jogo)" by the decision."""
+        if not self.suggest_channel_id:
+            return
+        for channel_id, mark, archive in sc.marks_due(self.suggest):
+            await self.mark_thread(channel_id, mark, archive, self.suggest, self.suggest_channel_id)
+
+    async def mark_thread(self, channel_id, mark, archive, store=None, parent_id=None):
+        """Puts mark in front of a forum post's title and archives it or opens it again; store, parent_id: the bugs'
+        unless given. A channel that is no post of that forum is noted and left alone; a refusal (Gerenciar
+        threads missing) is tried next time."""
+        store, parent_id = store or self.store, parent_id or self.cfg.bugs_channel_id
         try:
             ch = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
         except discord.NotFound:
-            core.note_thread_mark(self.store, channel_id, core.NOT_A_POST)
+            core.note_thread_mark(store, channel_id, core.NOT_A_POST)
             return
         except discord.HTTPException as e:
             log.info('post ...%s: not read (%s)', str(channel_id)[-4:], type(e).__name__)
             return
-        if not isinstance(ch, discord.Thread) or ch.parent_id != self.cfg.bugs_channel_id:
-            core.note_thread_mark(self.store, channel_id, core.NOT_A_POST)
+        if not isinstance(ch, discord.Thread) or ch.parent_id != parent_id:
+            core.note_thread_mark(store, channel_id, core.NOT_A_POST)
             return
         name = core.marked_name(ch.name, mark)
         try:
@@ -713,7 +915,7 @@ class BugBot(discord.Client):
         except discord.HTTPException as e:
             log.info('post ...%s: not marked (%s)', str(channel_id)[-4:], type(e).__name__)
             return
-        core.note_thread_mark(self.store, channel_id, mark)
+        core.note_thread_mark(store, channel_id, mark)
         log.info('post ...%s: %s%s', str(channel_id)[-4:], mark, ', archived' if archive else '')
 
     async def auto_patch_tick(self):
@@ -897,7 +1099,59 @@ def register_commands(bot):
             return
         await interaction.response.send_modal(WriteModal(bot, core.clean_line(versao, 40), imagem))
 
+    sug = app_commands.Group(name='sugestoes', description='Sugestões dos jogadores', guild_only=True)
+
+    @sug.command(name='lista', description='Lista de sugestões, as mais pedidas primeiro')
+    @app_commands.describe(decisao='Qual lista (padrão: esperando decisão)')
+    @app_commands.choices(decisao=DECISION_CHOICES + [app_commands.Choice(name='Todas', value='todos')])
+    async def sug_lista(interaction: discord.Interaction, decisao: app_commands.Choice[str] = None):
+        if not await bot.guard(interaction):
+            return
+        try:
+            rows = bot.suggest.list(decisao.value if decisao else 'nova')
+            await interaction.response.send_message(sc.format_list(rows), ephemeral=True)
+        except Exception as e:
+            await fail(interaction, e)
+
+    @sug.command(name='ver', description='Detalhes de uma sugestão')
+    @app_commands.describe(id='Número da sugestão')
+    async def sug_ver(interaction: discord.Interaction, id: int):
+        if not await bot.guard(interaction):
+            return
+        try:
+            emb = discord.Embed(description=sc.format_detail(bot.suggest, id), color=core.EMBED_COLOR)
+            await interaction.response.send_message(embed=emb, ephemeral=True)
+        except Exception as e:
+            await fail(interaction, e)
+
+    @sug.command(name='decidir', description='Decide uma sugestão; o bot responde aos jogadores no canal')
+    @app_commands.describe(id='Número da sugestão', decisao='A decisão', motivo='Motivo (o jogador lê)')
+    @app_commands.choices(decisao=DECISION_CHOICES)
+    async def sug_decidir(interaction: discord.Interaction, id: int, decisao: app_commands.Choice[str],
+                          motivo: str = ''):
+        if not await bot.guard(interaction):
+            return
+        try:
+            await interaction.response.defer(ephemeral=True)
+            x = await bot.decide(id, decisao.value, motivo)
+            await interaction.followup.send('Sugestão #%d: **%s**.' % (x['id'], sc.STATUS_LABEL[x['status']]),
+                                            ephemeral=True)
+        except Exception as e:
+            await fail(interaction, e)
+
+    @sug.command(name='exportar', description='Baixa todas as sugestões em Markdown')
+    async def sug_exportar(interaction: discord.Interaction):
+        if not await bot.guard(interaction):
+            return
+        try:
+            data = sc.export_markdown(bot.suggest).encode('utf-8')
+            await interaction.response.send_message('Exportado.', ephemeral=True,
+                                                    file=discord.File(io.BytesIO(data), filename='sugestoes.md'))
+        except Exception as e:
+            await fail(interaction, e)
+
     bot.tree.add_command(bugs)
+    bot.tree.add_command(sug)
     bot.tree.add_command(patch)
 
 
@@ -913,7 +1167,7 @@ def main():
     import anthropic
     store = core.Store(cfg.db_path)
     claude = ClaudeClient(anthropic.AsyncAnthropic(api_key=cfg.api_key), cfg.model, cfg.fallbacks)
-    bot = BugBot(cfg, store, claude)
+    bot = BugBot(cfg, store, claude, sc.SuggestionStore(cfg.suggestions_path))
     log.info('starting; model %s, fallbacks %s', cfg.model, 'on' if cfg.fallbacks else 'off')
     bot.run(cfg.token, log_handler=None)
     return 0
