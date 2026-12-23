@@ -304,6 +304,8 @@ server/
   src-patches/0107-missile-art-offset.patch   engine: position:sendMissileArt sends a missile at the offset of its art only to the
                                       clients that draw it (see "Send offset of a missile's art (src-patch 0107)";
                                       header src/chaosmissileart.h, tools/chaosmissileart_test.cpp, tools/missile_art_patch_test.py)
+  src-patches/0108-one-melee-skill.patch   engine: a sword, club or axe hits with the best of the three melee skills, before the
+                                      monster's armour (see "One melee skill"; tools/melee_skill_engine_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -9498,7 +9500,7 @@ Owner item 80 (2026-10-18): "cargas em amuletos não estão aparecendo" and "os 
 
 Owner debug item 46 (2026-10-17): "Simplificar skills: melee, ranged, magic, wand e shielding. Itens de melee servem a todas as
 classes de melee, e assim por diante." The skills of the game are **Melee, Ranged, Magic (wand), Shielding** (and Fist Fighting
-for the Monk line). What is done without an engine patch, and what is not:
+for the Monk line). What is done from Lua, and what the engine does since src-patch 0108:
 
 | Owner's skill | What it is on this engine | Done |
 |---|---|---|
@@ -9517,6 +9519,15 @@ for the Monk line). What is done without an engine patch, and what is not:
   storage 7100028 (`Chaos.storage.weaponStrike`) during the call, so the rule is not applied to them a second time. Spells:
   `ChaosSpell.meleeSkillLevel` (`_common.lua`; Blade Flurry, the shurikens, the Monk's staff strikes, the Templar's strikes
   already used `bestMeleeSkill`).
+- **The hit in the engine (O1099, src-patch 0108, needs a server rebuild).** The multiplier above came too late: the engine rolled
+  the hit with the axe skill (10), took the flat and the percent armour of the monster off that small roll, and Lua multiplied only
+  what was left. Now `Player::getWeaponSkill` gives the best of the three skills for a sword, a club and an axe, so the roll meets
+  the armour at its real size. The same value goes to the element damage of the weapon, to the stock skill spells and to the defence
+  of a weapon without a shield. `weapon_styles.lua` sees `Player.getMeleeSkill` and leaves its multiplier out; an engine without the
+  patch keeps it. A character whose best skill is the weapon's own hits as before. Measured
+  2026-12-23 on a real server (level 300, attack 38 axe, sword 66 and axe 10, a normal monster of level 300, about 62 s each,
+  four characters): 18.8 a hit and 930 damage in all before, 24.3 a hit and 1343 after; a trained axe 24.1 and 1272 before, 25.7
+  and 1423 after (its rule did not change: that is the spread of the runs).
 - **The training** (`melee_skill.lua`, `EventCallback.onGainSkillTries` at index 2, after the class lock and before the
   training multiplier and the island guard): tries of the sword, club or axe skill go to the best of the three
   (`ChaosMeleeSkill.routeTarget`); a tie keeps them where they are. The vocations' three multipliers are equal now
@@ -9531,12 +9542,11 @@ for the Monk line). What is done without an engine patch, and what is not:
 - **The skills window** (client `game_simpleskills`, no base patch): the club and axe rows are hidden, the sword row reads
   "Melee" with the best of the three and its percent, "Distance Fighting" reads "Ranged", the magic level "Magic / Wand", the
   Fist row only for the Monk line. Tested: `simpleskills_logic_test.lua`; the widget code is not tested without a client.
-- **Not done: a merged skill in the engine, and the stock Warrior skill spells.** The base spells (Bonebreaker, Reaver's
-  Spin, Earthbreaker, Scything Arc, Butcher's Gyre, ...) get the skill and the attack from the engine by the weapon in hand
-  (`Player::getWeaponSkill`): they still use the skill of the weapon's own type. The Chaos spells and every weapon hit use the best.
+- **The stock Warrior skill spells** (Bonebreaker, Reaver's Spin, Earthbreaker, Scything Arc, Butcher's Gyre, ...) get the skill
+  from `Player::getWeaponSkill`: the best of the three since src-patch 0108, the skill of the weapon's own type before it.
+- **Not done: a merged skill in the engine.** The three skills are still stored apart.
 
-**Engine patch proposal "attack at once" (no number yet, not written: the engine source is not in this repository, nothing here compiles it).** One
-change in `src/player.cpp` makes all of the above native and lets `weapon_styles.lua` drop its multiplier:
+**Engine patch proposal "attack at once".** Point 1 is src-patch 0108 (O1099); points 2 to 5 are not written:
 1. `Player::getWeaponSkill(const Item*)`: for `WEAPON_SWORD`, `WEAPON_CLUB` and `WEAPON_AXE` return the largest of
    `getSkillLevel(SKILL_SWORD)`, `getSkillLevel(SKILL_CLUB)` and `getSkillLevel(SKILL_AXE)` (the effective levels). Weapons, the
    stock skill spells and `Weapons::getMaxWeaponDamage` all read it.
@@ -9548,7 +9558,7 @@ change in `src/player.cpp` makes all of the above native and lets `weapon_styles
    `game_simpleskills` shows one number three times (the module can then drop its max).
 5. `CONDITION_PARAM_SKILL_SWORD / AXE / CLUB`: the bonuses of the three added together for the melee skill would triple the
    "+2 to every melee skill" items (Hornsworn Helm): keep the maximum of the three, as now.
-Order: after 0047. The Lua rescale and the training callback then become no-ops and can be removed in the same change.
+The training callback would then be a no-op and could be removed in the same change.
 A full rename (a fourth stored `SKILL_MELEE`, a new column, a client protocol change) is not worth it: the three stored
 skills cost nothing and the saves, the highscores and the exercise weapons keep working.
 
