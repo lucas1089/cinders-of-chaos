@@ -99,7 +99,7 @@
   const mod = (a, n) => ((a % n) + n) % n;
   function body(g, x, y, col) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x * T + 16, y * T + 22, 11, 5, 0, 0, 7); g.fill(); g.fillStyle = '#4e463f'; g.fillRect(x * T + 9, y * T, 13, 20); g.fillStyle = col; g.fillRect(x * T + 11, y * T - 8, 9, 9); }
   function minis() { // the small moving pictures beside the names
-    for (const [k, kind, , thing] of [...ART, ...OLD]) { const el = box() && box().querySelector(`[data-pic=${k}]`); if (!el) continue; const row = st.d.names[kind][st.s[k]]; if (!row) { el.innerHTML = ''; continue; } const t = pic(thing, row[0]); if (!t) { el.textContent = `#${row[0]}`; continue; } const x = thing === 'missiles' ? Math.min(2, t.px - 1) : 0, y = thing === 'missiles' ? Math.min(1, t.py - 1) : 0; el.innerHTML = `<img alt="" title="#${row[0]}" src="/api/pair/strip?kind=${thing}&id=${row[0]}&x=${x}&y=${y}&first=1">`; }
+    for (const [k, kind, , thing] of [...ART, ...OLD]) { const el = st.d && box() && box().querySelector(`[data-pic=${k}]`); if (!el) continue; const row = st.d.names[kind][st.s[k]]; if (!row) { el.innerHTML = ''; continue; } const t = pic(thing, row[0]); if (!t) { el.textContent = `#${row[0]}`; continue; } const x = thing === 'missiles' ? Math.min(2, t.px - 1) : 0, y = thing === 'missiles' ? Math.min(1, t.py - 1) : 0; el.innerHTML = `<img alt="" title="#${row[0]}" src="/api/pair/strip?kind=${thing}&id=${row[0]}&x=${x}&y=${y}&first=1">`; }
   }
 
   // ---------------------------------------------------------------- painting
@@ -180,5 +180,5 @@
     el.querySelector('[data-cls]').onchange = (e) => { st.cls = e.target.value; ask(); }; el.querySelector('[data-more]').ontoggle = (e) => { st.more = e.target.open; }; el.querySelector('[data-oldart]').ontoggle = (e) => { st.old = e.target.open; };
     const cv = $('sd-stage'); cv.onpointerdown = (e) => { if (st.s.shape !== 'drawn') return; e.preventDefault(); cv.setPointerCapture(e.pointerId); brush(e, true); }; cv.onpointermove = (e) => { if (st.paint) brush(e); }; cv.onpointerup = cv.onpointercancel = () => { if (st.paint) { st.paint = null; st.hold = performance.now() + 900; soon(); } };
   }
-  window.ForgeSpellDraw = { open, state: st };
+  window.ForgeSpellDraw = { open, state: st, pic, sprite, frameOf };
 })();

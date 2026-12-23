@@ -184,6 +184,43 @@ class ConfigsStore:
                     out.setdefault(n, []).append(row)
         return out
 
+    def makers_of(self, name: str) -> Tuple[Dict[str, Any], ...]:
+        """what makes the generated files that read this config, ready to run"""
+        out = []
+        for c in self.checks_of(name):
+            if c["kind"] == "gerado":
+                cmd = [a for a in c["cmd"] if a != "--check"] + (["--write"] if c["again"].endswith(" --write") else [])
+                out.append({"label": c["label"], "kind": "gerado", "cmd": cmd, "cwd": c["cwd"]})
+        return tuple(out)
+
+    def _moved(self) -> Dict[str, Optional[bytes]]:
+        """the tracked files that differ from the last commit, with their bytes"""
+        r = subprocess.run(["git", "diff", "--name-only", "-z", "HEAD"], cwd=self.repo, capture_output=True, timeout=60)
+        return {n: (self.repo / n).read_bytes() if (self.repo / n).is_file() else None for n in r.stdout.decode("utf-8", "replace").split("\0") if n}
+
+    def start_remake(self, tools: Tuple[Dict[str, Any], ...], undo: Any, kind: str, label: str) -> Dict[str, Any]:
+        """runs generators in the repository; `undo(kind, entry)` gets what they moved"""
+        def run(rec: JobRecord) -> None:
+            was, rows = self._moved(), []
+            for c in tools:
+                if not rec.cancel_requested:
+                    rows += self._side_by_side(rec, self.repo, [c])
+            moved = []
+            for rel, now in self._moved().items():
+                if rel in was:
+                    old = was[rel]
+                else:
+                    old = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=self.repo, capture_output=True, timeout=60).stdout
+                if old is not None and old != now:
+                    moved.append({"path": str(self.repo / rel), "old_bytes": old, "existed": True})
+            for rel in set(was) - set(self._moved()):  # made again as it was committed
+                moved.append({"path": str(self.repo / rel), "old_bytes": was[rel], "existed": True})
+            if moved:
+                undo(kind, {"kind": kind, "name": label, "files": moved, "timestamp": time.strftime("%Y%m%d_%H%M%S")})
+            rec.result = {"checks": rows, "moved": [str(Path(f["path"]).relative_to(self.repo)) for f in moved]}
+            rec.status = "canceled" if rec.cancel_requested else "failed" if any(q["status"] == "failed" for q in rows) else "passed"
+        return self.jobs.start(kind=f"{kind}:remake", label=label, runner=run, assignee=f"forge-{kind}")
+
     # ---------------------------------------------------------------- trying a change
     def try_change(self, rel: str, old: str, new: str, checks: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
         return self.try_files({rel: (old, new)}, checks, label)
