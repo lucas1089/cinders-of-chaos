@@ -103,7 +103,8 @@ local function login(what)
 	local p = {getId = function() return tonumber(guid) end, getGuid = function() return tonumber(guid) end,
 		getName = function() return "Tester" .. guid end, getAccountId = function() return tonumber(acc) end,
 		getLastLoginSaved = function() return tonumber(last) end, -- the engine reads a nil key as 0
-		getStorageValue = function(_, k) return store[k or 0] or -1 end, setStorageValue = function(_, k, v) store[k or 0] = v end,
+		getStorageValue = function(_, k) return store[assert(k, "nil storage key")] or -1 end, -- a nil key would be 0, shared by every script
+		setStorageValue = function(_, k, v) store[assert(k, "nil storage key")] = v end,
 		sendTextMessage = function() shown = shown + 1 end}
 	online[tonumber(guid)] = p
 	if kind == "panel" then

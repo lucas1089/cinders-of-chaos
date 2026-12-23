@@ -22,7 +22,8 @@ local cfg = Chaos.beta
 local B = ChaosBetaCore
 ChaosBeta = ChaosBeta or {}
 local Beta = ChaosBeta
-local RETRY = Chaos.storage.betaRetry -- 1 on a character whose first login could not give the coins
+-- after /reload scripts over an older version the constants have no betaRetry yet (chaos_constants.lua returns at once)
+local RETRY = Chaos.storage.betaRetry or 7103420 -- 1 on a character whose first login could not give the coins
 
 local function log(text)
 	print("[Chaos beta] " .. text)

@@ -5,6 +5,9 @@
 -- ChaosCoinBuckets.claimCreditSql and the storage key Chaos.storage.betaRetry.
 -- Returns the files /reload scripts then loads, in the engine's order (sorted by path; of data/scripts/chaos, only those
 -- the grant uses). chaos_constants.lua returns at once: Chaos exists.
+if not Chaos.t then
+	dofile("data/scripts/chaos/i18n_core.lua")
+end
 dofile("data/scripts/chaos/beta_core.lua")
 dofile("data/scripts/chaos/coin_buckets_core.lua")
 Chaos.storage.betaRetry = nil
