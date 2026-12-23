@@ -520,6 +520,67 @@
     things += dress(tx, plan, x0, y0, z, theme, r, { decor: q * 1.4 }, used, ok);
     return { things, theme: pickd };
   }
+  /** what the player's screen shows round a character: 8 tiles across and 6 up and down, and one more while walking */
+  const VIEW = [9, 7];
+  /** the black a player would see from the walkable tiles of `keys`: places with no tile on that floor and none of a lower floor showing through
+      (a tile n floors down draws n tiles up and to the left). Returns Map floor -> {x0, y0, w, h, black: Uint8Array, n} */
+  function blackInView(tx, keys) {
+    const cat = tx.cat, by = new Map(), full = (x, y, z) => { const t = tx.get(x, y, z); return !!t && t[2].length > 0; };
+    for (const k of keys) { const p = C.unkey(k); if (!cat.walkable(tx.get(p[0], p[1], p[2]), true)) continue; const b = by.get(p[2]); if (!b) by.set(p[2], { a: [p[0], p[1], p[0], p[1]], l: [p] }); else { b.l.push(p); b.a = [Math.min(b.a[0], p[0]), Math.min(b.a[1], p[1]), Math.max(b.a[2], p[0]), Math.max(b.a[3], p[1])]; } }
+    const out = new Map();
+    for (const [z, { a, l }] of by) {
+      const x0 = Math.max(0, a[0] - VIEW[0]), y0 = Math.max(0, a[1] - VIEW[1]), w = Math.min(65535, a[2] + VIEW[0]) - x0 + 1, h = Math.min(65535, a[3] + VIEW[1]) - y0 + 1, sum = new Int32Array((w + 1) * (h + 1)), black = new Uint8Array(w * h); let n = 0;
+      for (const p of l) sum[(p[1] - y0 + 1) * (w + 1) + p[0] - x0 + 1] = 1;
+      for (let y = 1; y <= h; y++) for (let x = 1; x <= w; x++) sum[y * (w + 1) + x] += sum[(y - 1) * (w + 1) + x] + sum[y * (w + 1) + x - 1] - sum[(y - 1) * (w + 1) + x - 1];
+      const seen = (x, y) => { const l0 = Math.max(0, x - VIEW[0]), t0 = Math.max(0, y - VIEW[1]), r0 = Math.min(w, x + VIEW[0] + 1), b0 = Math.min(h, y + VIEW[1] + 1); return sum[b0 * (w + 1) + r0] - sum[t0 * (w + 1) + r0] - sum[b0 * (w + 1) + l0] + sum[t0 * (w + 1) + l0] > 0; };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (full(x0 + x, y0 + y, z) || !seen(x, y)) continue;
+        let below = false; for (let d = 1; !below && z + d <= (z <= 7 ? 7 : Math.min(15, z + 2)); d++) below = full(x0 + x + d, y0 + y + d, z + d);
+        if (!below) { black[y * w + x] = 1; n++; }
+      }
+      out.set(z, { x0, y0, w, h, black, n });
+    }
+    return out;
+  }
+  /** fills that black so no player ever sees it: the water, lava or rock of the place goes on, else the rock of the theme. Only empty places are
+      filled, nothing new can be walked on, and the upper floors of a building fill on its ground floor. Returns the new keys */
+  function fillBlack(tx, keys, themeKey, seed) {
+    const cat = tx.cat, r = rng((seed || 1) + 17), made = [], count = new Map(), theme = THEMES[themeKey] || null;
+    for (const k of keys) { const z = C.unkey(k)[2]; count.set(z, (count.get(z) || 0) + 1); }
+    const top = Math.max(0, ...[...count].filter(([z]) => z <= 7).map(([, n]) => n)), base = Math.max(-1, ...[...count].filter(([z, n]) => z <= 7 && n >= top * 0.75).map(([z]) => z));
+    const holds = (name) => name && cat.grounds[name] && (cat.water.has(name) || cat.grounds[name].solid), stone = theme && holds(theme.rock) ? theme.rock : guessRock(tx, keys);
+    for (let round = 0; round < 3; round++) {
+      const todo = new Map();
+      for (const [z, b] of blackInView(tx, keys)) if (b.n) for (let i = 0; i < b.black.length; i++) if (b.black[i]) { const d = z < base ? base - z : 0, x = b.x0 + (i % b.w) + d, y = b.y0 + Math.floor(i / b.w) + d; if (x < 65536 && y < 65536) todo.set(key(x, y, z + d), null); }
+      if (!todo.size) break;
+      // the nearest water or rock goes on into the empty place, no further than a screen
+      let edge = [];
+      for (const k of todo.keys()) { const [x, y, z] = C.unkey(k); let best = null; for (const [a, b] of N8) { const n = cat.groundName(tx.get(x + a, y + b, z)); if (holds(n) && !tx.get(x + a, y + b, z)[2].some((i) => cat.wallOf.has(C.idOf(i))) && (!best || cat.water.has(n))) best = n; } if (best) { todo.set(k, best); edge.push(k); } }
+      for (let step = 0; edge.length && step < 12; step++) { const next = []; for (const k of edge) { const [x, y, z] = C.unkey(k), v = todo.get(k); for (const [a, b] of N4) { const q = key(x + a, y + b, z); if (todo.has(q) && !todo.get(q)) { todo.set(q, v); next.push(q); } } } edge = next; }
+      const now = [];
+      for (const [k, v] of todo) {
+        const [x, y, z] = C.unkey(k), name = v || stone; let own = name;
+        // rock drawn over a free tile would hide it: beside one, the floor goes on and carries the rock's edge
+        if (!cat.water.has(name)) { const near = N8.map(([a, b]) => [x + a, y + b]).filter(([a, b]) => cat.walkable(tx.get(a, b, z), true) && !todo.has(key(a, b, z))), back = near.length && N8.some(([a, b]) => { const q = key(x + a, y + b, z); return todo.has(q) && !N8.some(([c, d]) => cat.walkable(tx.get(x + a + c, y + b + d, z), true) && !todo.has(key(x + a + c, y + b + d, z))); }); if (back) own = cat.groundName(tx.get(near[0][0], near[0][1], z)) || name; }
+        now.push([k, own, name]);
+      }
+      const laid = []; for (const [k, own, name] of now) { const [x, y, z] = C.unkey(k); if (C.setGround(tx, x, y, z, cat.grounds[own].items, r, true)) laid.push([k, name]); }
+      if (!laid.length) break;
+      const mine = new Set(laid.map((q) => q[0])), was = new Map(); for (const [k] of laid) { const [x, y, z] = C.unkey(k); for (const [a, b] of N8) { const q = key(x + a, y + b, z), t = tx.get(x + a, y + b, z); if (t && !mine.has(q)) was.set(q, t); } }
+      C.borderize(tx, [...mine], { replaceManual: false });
+      const open = laid.filter(([k]) => cat.walkable(tx.get(...C.unkey(k)), true)); for (const [k, name] of open) { const [x, y, z] = C.unkey(k); C.setGround(tx, x, y, z, cat.grounds[name].items, r, true); } if (open.length) C.borderize(tx, open.map((q) => q[0]), { replaceManual: false });
+      for (const [k, t] of was) if (cat.walkable(t, true)) { const p = C.unkey(k); if (!cat.walkable(tx.get(...p), true)) tx.set(...p, t); } // an edge never closes a tile that was free
+      for (const [k] of laid) made.push(k);
+    }
+    return made;
+  }
+  /** the rock that fits a place: the one it has most of, else the rock of the theme its floor belongs to */
+  function guessRock(tx, keys) {
+    const cat = tx.cat, rock = new Map(), floor = new Map(), step = Math.max(1, Math.floor(keys.length / 20000));
+    for (let i = 0; i < keys.length; i += step) { const n = cat.groundName(tx.get(...C.unkey(keys[i]))), g = n && cat.grounds[n]; if (g && !cat.water.has(n)) { const m = g.solid ? rock : floor; m.set(n, (m.get(n) || 0) + 1); } }
+    const most = (m) => ([...m].sort((a, b) => b[1] - a[1])[0] || [])[0]; if (most(rock)) return most(rock);
+    const f = most(floor), t = Object.values(THEMES).find((q) => [q.floor, q.garden, q.alt, q.path].includes(f) && cat.grounds[q.rock].solid); return t ? t.rock : 'mountain';
+  }
   /** decoration by habit: rows of [item id, chance beside a wall, chance in the open], as counted on real maps */
   function habits(tx, plan, x0, y0, z0, r, amount, list, used, ok) {
     const cat = tx.cat, all = [1, 2].map((c) => list.reduce((s, q) => s + q[c], 0));
@@ -676,7 +737,7 @@
     return p;
   }
 
-  const api = { detail, building, stocked, VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, OPEN, Plan, regions, join, doors, settle, stairs, hole, smooth, EXTRA, THINGS, THEMES, KINDS, make, monstersFor, paintPlan, world, quest };
+  const api = { detail, VIEW, blackInView, fillBlack, building, stocked, VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, OPEN, Plan, regions, join, doors, settle, stairs, hole, smooth, EXTRA, THINGS, THEMES, KINDS, make, monstersFor, paintPlan, world, quest };
   root.ForgeGen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

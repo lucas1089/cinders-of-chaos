@@ -111,7 +111,7 @@ Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --l
 
 | Onde | O que faz |
 |---|---|
-| `Geradores` | Mais de 110, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
+| `Geradores` | 131, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
 | `Detalhar` | Passa por cima do que já está no mapa: manchas de outro chão, luz nas paredes e decoração do bioma. Não mexe no que existe nem fecha passagem. |
 | `Contorno` | Orgânico, com braços, raiz, meia-lua, estrela torta, serpente, bolsões ligados ou sorteado. Vale para qualquer gerador. Escadas, chefe, casas e templo nunca são cortados. |
 | `Becos sem saída` | De 0 a 1. Cava braços tortos que não levam a lugar nenhum. Alguns terminam em um achado. |
@@ -131,6 +131,19 @@ Depois de mudar um perfil de chefe, uma facção, a temporada ou um evento: `pyt
 Arquivos: `static/editor_fx.js`, `editor_kinds.js`, `editor_shape.js`, `editor_boss.js`, `editor_more.js` e `data/mechanics.json`.
 
 Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para editar em dupla, use o editor de desktop (File > Co-op).
+
+### Chegada fluida e preto preenchido (O1069)
+
+- **Chegada.** Cada tile entra em três tempos que se sobrepõem: chão, paredes e bordas subindo do pé, objetos.
+  Os objetos caem, brotam ou giram com peso, sombra e um assentar no fim. Uma luz suave anda na frente da onda.
+  Uma onda dura de 0,25 a 4,6 s, conforme o tamanho e a velocidade. `ForgeFx.plan` e `ForgeFx.MOVES` são puros e testados: nenhum salto entre dois quadros.
+  Em PC lento saem menos faíscas; o ritmo não muda. De longe, com o tile em poucos pixels, a onda aparece também.
+- **Névoa.** Enquanto uma área grande é montada, a área mostra a etapa e a porcentagem.
+- **Preto.** Todo gerador, cenário, imagem e mundo fecha em volta com água ou rocha até onde o jogador enxerga: 9 tiles para os lados, 7 para cima e para baixo.
+  `G.fillBlack` só ocupa lugares vazios. Nada novo pode ser pisado e nenhum caminho fecha. Um andar de cima mostra o de baixo; o que falta é preenchido no térreo.
+  A caixa `Preencher em volta` desliga. O botão `Preencher o preto` faz o mesmo na seleção ou na tela, em mapa já pronto.
+- **Limpar ilhas** deixa o que ainda é visto de onde se anda, para não abrir buraco preto.
+- **Também:** `Repetir a última chegada`, som de fundo com as músicas e os ambientes do jogo, a câmera desliza até o lugar e marca onde parou, `Você quis dizer` no cenário, exportar e trazer os próprios pincéis.
 
 ## Atalhos de teclado
 

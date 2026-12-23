@@ -232,6 +232,24 @@ test('the finishing pass adds pieces and closes no way', () => {
     allReached(m, keys, 'detail ' + kind); assert.ok(was.size);
   }
 });
+/** counts the free tiles of a map, floor by floor */
+const freeOf = (m) => { const s = new Set(); for (const [ck, ch] of m.chunks) { const [cx, cy, z] = unkey(ck); ch.forEach((t, i) => { if (t && cat.walkable(t, true)) s.add(key(cx * 32 + (i & 31), cy * 32 + (i >> 5), z)); }); } return s; };
+for (let g = 0; g < 8; g++) test('no player sees black round what a generator made, ' + g, () => {
+  Object.keys(G.KINDS).forEach((kind, i) => {
+    if (i % 8 !== g) return;
+    const theme = Object.keys(G.THEMES)[(i >> 3) % 11], w = G.KINDS[kind].min > 40 ? 60 : 34, m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, w - 4, 7 + i, { outline: i % 3 ? 'organico' : '' }), got = G.paintPlan(tx, p, 60, 60, 6, theme, 7, { spawns: false }), label = kind + ' ' + theme; tx.commit();
+    const free = freeOf(m), t2 = new C.Tx(m, cat), made = G.fillBlack(t2, got.keys, theme, 5), ch = t2.commit();
+    assert.ok(made.length > 60, label + ' ' + made.length); for (const [z, b] of G.blackInView(new C.Tx(m, cat), got.keys)) assert.strictEqual(b.n, 0, `${label}: ${b.n} black on floor ${z}`);
+    const now = freeOf(m); assert.strictEqual(now.size, free.size, label + ' walkable ' + free.size + ' > ' + now.size); for (const k of free) assert.ok(now.has(k), label + ' closed ' + unkey(k));
+    for (const c of ch) if (c[3]) assert.ok(cat.groundName(c[3]) === cat.groundName(c[4]), label + ' changed a ground');
+  });
+});
+test('the black goes on with the water of an island and the rock of a cave, and keeps what stands beside it', () => {
+  const run = (kind, theme, before) => { const m = new C.World(), t0 = new C.Tx(m, cat); if (before) { C.paintGround(t0, before, lush, {}, C.rng(1)); t0.commit(); } const tx = new C.Tx(m, cat), got = G.paintPlan(tx, G.make(kind, 40, 40, 3, {}), 60, 60, 7, theme, 3, { spawns: false }); tx.commit(); const t2 = new C.Tx(m, cat), made = G.fillBlack(t2, got.keys, theme, 2); t2.commit(); return [m, made]; };
+  const [sea, wet] = run('ilha', 'floresta'); assert.ok(wet.every((k) => cat.water.has(cat.groundName(sea.get(...unkey(k))))));
+  const [cave, dark] = run('caverna', 'caverna'); assert.ok(dark.every((k) => !cat.walkable(cave.get(...unkey(k)), true)));
+  const beside = C.rectKeys(103, 60, 108, 99, 7), [both] = run('caverna', 'caverna', beside); assert.ok(beside.every((k) => cat.groundName(both.get(...unkey(k))) === lush));
+});
 test('a tent of 2 x 2 stands whole, and a town in rings has houses at every size', () => {
   const w = new C.World(), tx = new C.Tx(w, cat), at = G.EXTRA.tenda[0]; G.paintPlan(tx, G.make('acampamento', 44, 36, 5, {}), 100, 100, 7, 'floresta', 5, { decor: 0, spawns: false });
   let n = 0; for (let y = 100; y < 136; y++) for (let x = 100; x < 144; x++) for (const i of (tx.get(x, y, 7) || [0, 0, []])[2]) { const k = at.indexOf(C.idOf(i)); if (k >= 0 && k % 4 === 0) { n++; for (let j = 1; j < 4; j++) assert.ok(tx.get(x + (j % 2), y + (j >> 1), 7)[2].some((q) => C.idOf(q) === at[k + j])); } }
@@ -250,8 +268,15 @@ test('the calendar knows Easter, Carnival and the days of the configs', () => {
 });
 test('every arrival theme and order gives each tile one time in the show, the same for the same seed', () => {
   const cells = []; for (let y = 0; y < 14; y++) for (let x = 0; x < 20; x++) cells.push([x, y, 7, null, [0, 0, [106]]]);
-  for (const theme of Object.keys(Fx.THEMES)) for (const order of Object.keys(Fx.ORDERS)) { const o = { theme, order, seed: 4, open: () => true, entry: [0, 0] }, p = Fx.plan(cells, o); assert.strictEqual(p.at.size, 280); assert.ok([...p.at.values()].every((t) => t >= 0 && t <= p.total && Number.isFinite(t)), theme + order); assert.deepStrictEqual([...p.at], [...Fx.plan(cells, o).at]); assert.ok(new Set(p.at.values()).size > 5, order); }
-  for (const [k, t] of Object.entries(Fx.THEMES)) { assert.ok(Fx.ORDERS[t.order] && Fx.MOVES[t.move], k); const [dx, dy, s, a, turn] = Fx.MOVES[t.move](1); assert.ok(Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01 && Math.abs(s - 1) < 0.01 && a === 1 && Math.abs(turn) < 0.01, k + ' does not land in place'); }
+  for (const theme of Object.keys(Fx.THEMES)) for (const order of Object.keys(Fx.ORDERS)) { const o = { theme, order, seed: 4, open: () => true, entry: [0, 0] }, p = Fx.plan(cells, o); for (const k of ['ground', 'wall', 'thing']) { assert.strictEqual(p[k].length, 280); assert.ok(p[k].every((t) => t >= 0 && t <= p.total && Number.isFinite(t)), theme + order + k); assert.deepStrictEqual(p[k], Fx.plan(cells, o)[k]); assert.ok(new Set(p[k]).size > 5, order); }
+    assert.ok(p.ground.every((t, i) => p.wall[i] > t && p.thing[i] > t), order + ': a thing before its ground'); // no gap: every tenth of the show has something on its way in
+    for (let q = 0; q < p.total; q += p.total / 10) assert.ok(['ground', 'wall', 'thing'].some((k, d) => p[k].some((t) => t <= q + p.total / 10 && t + p.dur[d] * 1.4 >= q)), order + ' stands still at ' + q); }
+  for (const [k, t] of Object.entries(Fx.THEMES)) { assert.ok(Fx.ORDERS[t.order] && Fx.MOVES[t.move], k); }
+  for (const [k, move] of Object.entries(Fx.MOVES)) for (const v of [0, 0.4, 1]) {
+    for (const p of [0.9999, 1, 1 + Fx.TAIL]) { const [dx, dy, w, h, a, turn] = move(p, v); assert.ok(Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01 && Math.abs(w - 1) < 0.01 && Math.abs(h - 1) < 0.01 && a > 0.99 && Math.abs(turn) < 0.01, k + ' does not land in place at ' + p); }
+    let was = move(0, v); assert.ok(was[4] <= 0.01 || k === 'raio', k + ' starts in sight'); // a frame at 60 a second is 1/38 of the flight: nothing jumps between two of them
+    for (let p = 1 / 38; p <= 1 + Fx.TAIL; p += 1 / 38) { const m = move(p, v); assert.ok(m[2] > 0 && m[3] > 0 && m[4] >= 0 && m[4] <= 1, k); if (was[4] > 0.1) assert.ok(Math.abs(m[2] - was[2]) < 0.3 && Math.abs(m[3] - was[3]) < 0.3 && Math.abs(m[1] - was[1]) < 0.7 && Math.abs(m[0] - was[0]) < 0.6, k + ' jumps at ' + p); was = m; }
+  }
   for (const b of Object.keys(G.THEMES)) assert.ok(Fx.THEMES[Fx.BIOMES[b]], b); for (const w of Object.values(Fx.SKY)) assert.ok(Fx.WEATHER[w]);
   assert.ok(Fx.plan(cells, { theme: 'brasa', speed: 2, seed: 1 }).total < Fx.plan(cells, { theme: 'brasa', speed: 0.5, seed: 1 }).total);
 });
