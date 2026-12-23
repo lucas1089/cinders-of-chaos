@@ -204,6 +204,10 @@ Mapa importado visto sob o mouse antes de colocar, jeito de cada decoração (on
 Um modelo com andar de cima fica inteiro nas cidades geradas, com a escada, e a casa é dona dos dois andares.
 O jeito de cada decoração vale também nos geradores e nos cenários por palavras. Detalhes: `tools/forge/README.md`.
 
+### 3.7.1 Campanha (O1085)
+
+A aba `Campanha` edita `campaign_world.json`: capítulos, zonas, monstros, cidades e chefes, com o mapa das zonas, a zona montada em segundos e a auditoria do mundo. Uso e regras: `tools/forge/README.md` "Campanha (O1085)".
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**

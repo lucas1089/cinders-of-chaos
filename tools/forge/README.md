@@ -267,6 +267,22 @@ Nenhum arquivo de monstro muda. Chega ao servidor na próxima atualização.
 `core/file_plan.py` e `static/maker.js` são a parte comum das telas que gravam vários arquivos: diferença, cópia de teste, gravação e desfazer.
 `lootplan_test.py` distribui, grava numa cópia, refaz os preços e roda os testes do servidor.
 
+## Campanha (O1085)
+
+Aba `Campanha`. Capítulos, zonas, monstros, cidades e chefes do mundo gerado, numa tela só. Grava `campaign_world.json`.
+
+1. **Lista.** Os capítulos com suas zonas. `+ Zona` põe uma antes da zona do chefe. O nome do capítulo abre a cidade: nome, casas e lojas.
+2. **Mapa.** Onde cada zona fica e por onde se chega. Uma zona nova pode não caber. `Procurar outro encaixe` muda a semente até todas caberem, e então o mundo inteiro muda de lugar.
+3. **Zona.** Nível, tamanho, andares, bioma, rio, platôs, cachoeira, ruínas, chefe e monstros. Ao lado aparecem o golpe mais forte, a passagem da zona anterior e quantos jogadores cabem.
+4. **Montar esta zona.** Gera o mapa de verdade em segundos e passa a zona pela auditoria do servidor. As bordas com o terreno em volta só aparecem na auditoria do mundo inteiro.
+5. **Auditar o mundo inteiro.** A mesma auditoria da CI. A primeira vez demora vários minutos. As zonas prontas ficam em `tools/forge/out/plan-cache`, então as próximas refazem só o que mudou.
+
+O que impede a gravação: ato da história fora do lugar, chefe sem a sua zona ou com outro nível, zona de capítulo sem chefe no fim, monstro que não existe, zona que não cabe, mais de 90 zonas. Mudar a ordem das zonas troca os pontos de viagem que os jogadores já abriram, e a tela avisa.
+
+O mundo só muda no servidor depois do workflow `World release` e de `Instalar mundo` no app admin.
+
+`campaign_check.py` roda o próprio gerador (`world_campaign.py`) até a hora de montar as zonas, então os números são os do mundo real. `campaign_test.py` testa numa cópia, e `server/tools/campaign_spec_test.py` segura as regras do arquivo.
+
 ## Saúde do conteúdo (O1081)
 
 Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está quebrado. Lê o repositório na hora, em cerca de um segundo.

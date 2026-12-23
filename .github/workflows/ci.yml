@@ -1879,6 +1879,7 @@ jobs:
           python3 -I tools/forge/health_test.py
           python3 -I tools/forge/npcmaker_test.py  # the NPC maker (O1082)
           python3 -I tools/forge/lootplan_test.py  # loot in bulk (O1084)
+          python3 -I tools/forge/campaign_test.py  # the campaign editor (O1085)
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check
@@ -3520,6 +3521,7 @@ jobs:
         run: |
           python3 -I tools/ci/run_parallel.py --name areaplan <<'EOF'
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
+          python3 -I server/tools/campaign_spec_test.py   # the committed campaign world held to its rules without a build (O1085)
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
           python3 -I server/tools/plan_cache_test.py   # compiled plan cache (O974, campaign-audit job): every file a traced compile reads is in the planner digest, the key, the disk cache
           python3 -I server/tools/area_planner_test.py
