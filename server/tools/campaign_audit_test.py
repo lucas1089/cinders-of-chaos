@@ -108,6 +108,8 @@ surf = WG.Surface({}, set(), [], 105, stock=True)
 surf.both = True
 ok(len(snow) > 20 and set(WG.SNOW_GROUNDS) == snow and {surf.fam.get(i) for i in snow} == {'st_snow'}, 'every snow variant is snow')
 ok(all(surf.bordered('cave', f) for f in ('st_snow', 'nat_bog', 'nat_crust', 'nat_blackwater')), 'snow, bog, crust and black water have an edge to the land')
+ok(surf.rules['cave']['nat_blackwater'] == 'cave_edge' and surf.rules['cave']['nat_lava'] == 'cave_over_lava',
+   'the glowing edge is on the lava only, the black water takes plain stones')
 ok('nat_bog' not in WG.Surface({}, set(), [], 98, stock=True).z, 'no nature ground below pair 103')
 
 # monster summons discovery & expansion for onehit audit

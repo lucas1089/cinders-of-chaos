@@ -1324,9 +1324,10 @@ class Surface:
                     rules.setdefault(name, dict(rule))
                 for name, p_ in nat['pieces'].items():
                     pieces.setdefault(name, dict(p_))
-                for name, rule in rules.items():        # the land's lava edge is its edge on the still black water too
-                    if '*' not in rule and rule.get('lava'):
-                        rules[name] = dict({n: rule['lava'] for n in still}, **rule)
+                for name, rule in rules.items():        # the land's lava edge glows: it is for the lava of the set,
+                    if '*' not in rule and rule.get('lava'):    # the still waters take the edge on the cracks (plain stones)
+                        rules[name] = dict({n: rule['lava'] if n.endswith('lava') else rule.get('cracks', rule['lava'])
+                                            for n in still}, **rule)
         water = set()
         for name, d in ((cfg.get('water') or {}).get('families') or {}).items():
             fams.setdefault(name, d)

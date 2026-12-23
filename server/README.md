@@ -46985,7 +46985,7 @@ Owner 2026-12-23: "Make the visuals look better", then "Inclua tudo". The seven 
 
 **Hell edges.** The lava cobble of Hell laid the O863 edge, whose pieces are mostly grey rock squares. From pair 103 it lays the ember crust edge of the O880 nature set (`realms.rim`, `areagen_core.lua` `realmRim`, `A.mergeRealmRim`); below 103 every plan keeps its bytes.
 
-**Snow, bog and ember crust.** The surface pass (`world_gen.Surface`) knew snow only as item 670: its 27 variants of `areaplan_build.lua` `addStock` were an unknown ground and laid no edge, so a snow field was cut in steps on two of three tiles (`SNOW_GROUNDS`). The swamp and lava grounds of the O880 nature set were unknown too; they now join with their own edges, and the land's lava edge is its edge on the still black water.
+**Snow, bog and ember crust.** The surface pass (`world_gen.Surface`) knew snow only as item 670: its 27 variants of `areaplan_build.lua` `addStock` were an unknown ground and laid no edge, so a snow field was cut in steps on two of three tiles (`SNOW_GROUNDS`). The swamp and lava grounds of the O880 nature set were unknown too; they now join with their own edges, and on the still waters the land lays its plain stone edge (`cave_edge`); the glowing one is for lava only.
 
 **Monster looks.** Eleven hunt monsters leave a flat one-colour recolour or a look that does not fit the name (rows of the O768 map, see "Monster looks that match the name (O768)"). Every new look was already in the pair and worn by nobody.
 
