@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import sys
 import tempfile
 import threading
@@ -15,6 +14,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import closed_lists, health_store as hs  # noqa: E402
 from core.bosses_store import BossesStore  # noqa: E402
@@ -58,7 +59,7 @@ class HealthTest(unittest.TestCase):
         page = (FORGE_DIR / "static" / "forge.js").read_text(encoding="utf-8")
         tabs = set(re.findall(r"\{ id: '(\w+)', pt:", page)) | {"boss"}
         for s in self.report["sections"]:
-            if s["key"] != "items" or shutil.which("luajit") or shutil.which("lua5.3"):
+            if s["key"] != "items" or testskip.which("luajit", "lua5.3", part="the item lists"):
                 self.assertEqual((s["key"], s["why"]), (s["key"], ""))
             self.assertEqual(len({r["key"] for r in s["rows"]}), len(s["rows"]), s["key"])
             for r in s["rows"]:
@@ -74,7 +75,7 @@ class HealthTest(unittest.TestCase):
         names = {r["name"] for r in self.by["monsters"]["rows"]}
         self.assertFalse(names & {"Ghoul Shaman", "Crimson Lich", "Talath", "Hex Effigy", "Ash Cat"})
 
-    @unittest.skipUnless(shutil.which("luajit") or shutil.which("lua5.3"), "needs Lua")
+    @unittest.skipUnless(testskip.which("luajit", "lua5.3", part="the item rows"), "needs Lua")
     def test_every_item_row_opens(self) -> None:
         """an item asked under a source that has no row for it is answered, never waited for"""
         for key in ("items", "looks"):

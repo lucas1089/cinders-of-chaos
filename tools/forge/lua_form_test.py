@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import random
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +14,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import lua_tree as L  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -218,7 +219,7 @@ class StoreTests(unittest.TestCase):
             with self.assertRaises(KeyError):
                 self.store.tree(bad)
 
-    @unittest.skipUnless(shutil.which("luajit") or shutil.which("lua5.3"), "needs Lua")
+    @unittest.skipUnless(testskip.which("luajit", "lua5.3", part="the trial in a copy"), "needs Lua")
     def test_a_change_is_tried_in_a_copy(self) -> None:
         path = self.repo / "server/data/scripts/chaos/demo_config.lua"
         old = path.read_bytes()
@@ -244,7 +245,7 @@ class StoreTests(unittest.TestCase):
 
     def test_the_compilers_have_the_last_word(self) -> None:
         self.assertEqual(compiles("return 1"), "")
-        if shutil.which("luajit") or shutil.which("luac5.3"):
+        if testskip.which("luajit", "luac5.3", part="the compiler check"):
             self.assertNotEqual(compiles("return return"), "")
 
 

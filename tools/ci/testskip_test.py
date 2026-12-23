@@ -61,7 +61,7 @@ class Base(unittest.TestCase):
         full.pop('CI', None)
         if ci:
             full['CI'] = 'true'
-        r = subprocess.run([*self.command, rel], cwd=self.root, env=full, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        r = subprocess.run([shutil.which(self.command[0]) or self.command[0], *self.command[1:], rel], cwd=self.root, env=full, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, encoding='utf-8')
         page = os.path.join(self.root, 'summary.md')
         summary = ''

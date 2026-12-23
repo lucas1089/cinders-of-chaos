@@ -17,6 +17,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import spelldraw_store as sd  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -86,7 +88,7 @@ class SpellDrawTest(unittest.TestCase):
         res = self.store.save({**body, "sha": diff["sha"]})
         self.assertEqual(self.store.detail(RAM)["spec"]["shape"], "drawn")
         self.assertEqual(self.store.plan(self.body())["files"], {}, "the saved spell reads back as it was drawn")
-        if shutil.which("luajit"):
+        if testskip.which("luajit", part="the saved config in LuaJIT"):
             run = subprocess.run(["luajit", "-e", 'dofile("data/scripts/chaos/spell_shapes_core.lua") dofile("data/scripts/chaos/attack_kit_core.lua") dofile("data/scripts/chaos/new_spells_warrior_config.lua")'], cwd=self.repo / "server", capture_output=True, text=True)
             self.assertNotIn("syntax", run.stderr)
         self.store.restore(res["undo_entry"])
@@ -131,7 +133,7 @@ class SpellDrawTest(unittest.TestCase):
         for kind, rel, *_ in sd.CHECKS:
             self.assertTrue((REPO_DIR / ("server" if kind == "lua" else "") / rel).is_file(), rel)
 
-    @unittest.skipUnless(shutil.which("lua5.3"), "the probe needs lua5.3")
+    @unittest.skipUnless(testskip.which("lua5.3", part="the spell probe"), "the probe needs lua5.3")
     def test_the_real_script_plays_the_drawing(self) -> None:
         out = self.store.preview({**self.drawn([{"atMs": 0, "rows": ["#.#", ".o."]}, {"atMs": 600, "rows": ["###", ".o."]}]), "dir": 1})
         self.assertEqual((out["problems"], out["play"]["why"]), ([], ""))
@@ -139,7 +141,7 @@ class SpellDrawTest(unittest.TestCase):
         self.assertTrue({0, 600} <= times, out["play"]["steps"])
         self.assertTrue(all(r["cast"] > 0 for r in out["estimate"]["rows"]))
 
-    @unittest.skipUnless(shutil.which("node"), "needs node")
+    @unittest.skipUnless(testskip.which("node", part="the shapes of the page"), "needs node")
     def test_the_page_draws_what_the_server_hits(self) -> None:
         r, cases = random.Random(7), []
 

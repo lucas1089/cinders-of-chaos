@@ -3656,9 +3656,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Lua 5.3, LuaJIT and numpy
-        # lua5.3 / luajit: plan_export_test and gen_editor_brushes_test; python3-numpy: brush_from_sample_test (O741)
-        run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
+      - name: Install Lua 5.3, LuaJIT, numpy and Pillow
+        # lua5.3 / luajit: plan_export_test and gen_editor_brushes_test; python3-numpy: brush_from_sample_test (O741);
+        # numpy and python3-pil: the art shape check of gen_editor_brushes_test
+        run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy python3-pil
 
       - name: Map editor cores, tools and brushes (parallel)
         run: |

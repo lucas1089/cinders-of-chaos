@@ -23,6 +23,8 @@ FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import closed_lists as cl  # noqa: E402
 from core import items_extra as ie  # noqa: E402
@@ -1074,7 +1076,7 @@ class PairStoreTests(unittest.TestCase):
             import numpy as np
             from PIL import Image
         except ImportError:
-            self.skipTest("needs Pillow and numpy")
+            self.skipTest(testskip.skip("numpy and Pillow", "the frame strip"))
         self.pair.sprites._spr = SimpleNamespace(sprite=lambda s: np.full((32, 32, 4), (s * 40, 0, 0, 255), np.uint8) if s else None)
         self.pair.sprites._dat.items.append(self.thing(104, [1, 2] * 13 + [3, 4], w=2, phases=14))
         img = Image.open(io.BytesIO(self.pair.strip("items", 104)))
