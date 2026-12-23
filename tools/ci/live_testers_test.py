@@ -498,6 +498,7 @@ class Script(unittest.TestCase):
         p, out = self.run_script(LT_MODE='checks')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn('| FAIL | pets |', read(os.path.join(out, 'live-testers-report.md')))
+        self.assertIn('| FAIL | pets |', p.stdout, 'the check rows are in the job log')
 
     def test_worldwalk_run(self):
         p, out = self.run_script(LT_MODE='worldwalk', LT_ONLY='act:a,city', WANT_ONLY='act:a,city')

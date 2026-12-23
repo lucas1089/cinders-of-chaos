@@ -4,7 +4,7 @@
 from client/tools/gen_login_art.py, as on the login screen).
 
 Run:  python3 -I website/tools/gen_site_art.py [task ...]      (no task = all)
-Tasks: theme (site logo, header, favicon, frame pieces), classes (class badges), social, discord, otlist,
+Tasks: theme (site logo, header scene, favicon, frame pieces), scene (the header scene and the wordmark alone), classes (class badges), social, discord, otlist,
        showcase (class showcase), features (features infographic), icons (the SEO icon set and the link preview
        image: favicon.ico, the PNG icons of the web manifest, the Open Graph JPEG; README "SEO and social previews")
 Output: website/overlay/layouts/chaos/assets/img/ (site), website/overlay/plugins/chaos/assets/img/ (class badges),
@@ -386,17 +386,39 @@ def make_wordmark(width):
     return img
 
 
+def scene(w, h, shift, focus_y, scale):
+    """The client's login scene at full strength for the site header: the castle moved right by shift px, the free strip
+    on the left filled with the mirrored sky, the left darkened as calm ground for the headline (shift 0: no darkening)."""
+    src = client_image("background.png").convert("RGB")
+    im = src.resize((int(src.width * scale), int(src.height * scale)), Image.LANCZOS)
+    y = int((im.height - h) * focus_y)
+    out = Image.new("RGB", (w, h))
+    if shift:
+        out.paste(im.transpose(Image.Transpose.FLIP_LEFT_RIGHT).crop((im.width - shift, y, im.width, y + h)), (0, 0))
+        out.paste(im.crop((0, y, w - shift, y + h)), (shift, 0))
+        ramp = np.interp(np.arange(w), [0, w * 0.22, w * 0.5], [0.3, 0.45, 1.0])[None, :, None]
+        out = Image.fromarray((np.asarray(out).astype(np.float32) * ramp).astype(np.uint8), "RGB")
+    else:
+        x = int(im.width * 0.62) - w // 2
+        out.paste(im.crop((x, y, x + w, y + h)), (0, 0))
+    return out
+
+
+def gen_scene():
+    """The header scene (wide and phone) and the wordmark without its tagline, for the compact header."""
+    for img, name in ((scene(1920, 960, 300, 0.4, 1.0), "scene.jpg"), (scene(900, 900, 0, 0.3, 0.95), "scene-phone.jpg")):
+        path = os.path.join(OUT_THEME, name)
+        img.save(path, quality=82, optimize=True, progressive=True)
+        print("wrote %s %s %d KB" % (os.path.relpath(path, REPO), img.size, (os.path.getsize(path) + 1023) // 1024))
+    mark = client_image("logo_small.png")
+    mark = mark.crop(mark.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox())
+    save(mark.resize((480, int(mark.height * 480 / mark.width)), Image.LANCZOS), OUT_THEME, "logo-mark.png", colors=256)
+
+
 def gen_theme():
     # logo (header and footer of the layout)
     save(make_wordmark(640), OUT_THEME, "logo.png", colors=256)
-    # header band: the client's login background, darker at the bottom where the panels start
-    W, H = 1280, 448
-    bg = backdrop(W, H, focus_y=0.35, dark=0.35, seed=11)
-    a = np.asarray(bg).astype(np.float32)
-    yy = np.mgrid[0:H, 0:W][0].astype(np.float32) / H
-    fade = np.clip((yy - 0.55) / 0.45, 0, 1) ** 1.4
-    a[..., :3] = a[..., :3] * (1 - fade[..., None]) + np.array(BLACK, np.float32) * fade[..., None]
-    save(Image.fromarray(a.astype(np.uint8), "RGBA").convert("RGB"), OUT_THEME, "header.png", colors=96)
+    gen_scene()
     # favicon: the C of the logo on a client badge
     fav = gta.render_icon(glyph_letter_c, False).crop((10, 10, gta.N - 10, gta.N - 10))
     save(fav.resize((64, 64), Image.LANCZOS), OUT_THEME, "favicon.png")
@@ -673,7 +695,7 @@ def gen_features():
     save(img.convert("RGB"), OUT_ART, "features-1200x1560.png", colors=96)
 
 
-TASKS = {"theme": gen_theme, "classes": gen_classes, "social": gen_social, "discord": gen_discord,
+TASKS = {"theme": gen_theme, "scene": gen_scene, "classes": gen_classes, "social": gen_social, "discord": gen_discord,
          "otlist": gen_otlist, "showcase": gen_showcase, "features": gen_features, "icons": gen_icons}
 
 

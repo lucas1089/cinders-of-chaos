@@ -6,9 +6,13 @@
  * (plugins/chaos/legal_lib.php). Keep the rest in step with layouts/default/views/register_form.php of ZnoteX.
  */
 $chaosRefValue = function_exists('chaos_referral_form_value') ? chaos_referral_form_value() : null;
+if (!function_exists('chaos_t')) {
+	function chaos_t(string $en, ...$args): string { return $args ? vsprintf($en, $args) : $en; }
+}
 $chaosRefDays = function_exists('chaos_referral_settings') ? (int)chaos_referral_settings()['entryDays'] : 7;
 ?>
-<form action="" method="post">
+<?php $chaosRegH = static function (string $v): string { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }; ?>
+<form class="chaos-form" action="" method="post">
 	<ul>
 		<li><?= t('reg.label_name') ?><br>
 			<input type="text" name="username">
@@ -27,10 +31,9 @@ $chaosRefDays = function_exists('chaos_referral_settings') ? (int)chaos_referral
 		</li>
 
 		<?php if ($chaosRefValue !== null) { ?>
-		<li>Referral code (optional):<br>
+		<li><?= $chaosRegH(chaos_t('Referral code (optional)')) ?>:<br>
 			<input type="text" name="referral_code" maxlength="12" placeholder="XXXX-XXXX" value="<?= chaos_h($chaosRefValue) ?>"><br>
-			<small class="chaos-muted">From a friend who plays: you get a welcome gift (potions and a title), your friend gets
-			cosmetic rewards as you level. One code per account; it can also be entered in game in the first <?= $chaosRefDays ?> days.</small>
+			<small class="chaos-muted"><?= $chaosRegH(chaos_t('From a friend who plays: you get a welcome gift (potions and a title), your friend gets cosmetic rewards as you level. One code per account; it can also be entered in game in the first %d days.', $chaosRefDays)) ?></small>
 		</li>
 		<?php } ?>
 
@@ -63,13 +66,13 @@ $chaosRefDays = function_exists('chaos_referral_settings') ? (int)chaos_referral
 
 		<li><h2><?= t('reg.rules_title') ?></h2>
 			<?php /* Cinders of Chaos: a summary of our Rules page (page?p=rules) instead of ZnoteX's sample rules */ ?>
-			<p>Play fair and be respectful: no bugs used on purpose, no bots, macros or modified clients, no harassment, no selling of accounts, characters or items for real money.</p>
-			<p>Read the full <a href="page?p=rules" target="_blank">rules of Cinders of Chaos</a>. Staff decide every case, from a warning to a permanent ban.</p>
+			<p><?= $chaosRegH(chaos_t('Play fair and be respectful: no bugs used on purpose, no bots, macros or modified clients, no harassment, no selling of accounts, characters or items for real money.')) ?></p>
+			<p><?= chaos_t('Read the full <a href="page?p=rules" target="_blank">rules of Cinders of Chaos</a>. Staff decide every case, from a warning to a permanent ban.') ?></p>
 		</li>
 
 		<li><?= t('reg.rules_agree') ?><br>
 			<select name="selected">
-			  <option value="0">Choose...</option>
+			  <option value="0"><?= t('reg.please_choose') ?></option>
 			  <option value="1"><?= t('reg.agree_yes') ?></option>
 			  <option value="2"><?= t('reg.agree_no') ?></option>
 			</select>

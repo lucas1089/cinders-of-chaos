@@ -1,4 +1,4 @@
-# Chaos: the arrows walk beside WASD, and Chat Off is the default on a computer (client/BASE.md "0268";
+# Chaos: the arrows walk beside WASD, and Chat Off is the default on a computer (client/BASE.md "0269";
 # modules/client_options/options.lua, modules/corelib/keybinds.lua, modules/game_walking/walking.lua; after 0001-0267).
 # Lua only. Owner 2026-12-23 ("Coloque pro personagem se movimentar tanto por wasd quanto pelas setas por default").
 #  * walking.lua: 0252 had left the arrows to the phone. They walk on a computer too, with the chat on or off. Two arrows,
@@ -13,7 +13,7 @@
 --- a/modules/client_options/options.lua
 +++ b/modules/client_options/options.lua
 @@ -1,3 +1,11 @@
-+-- Chaos 0268 (owner 2026-12-23): Chat Off is the default on a computer, so WASD walks from the first login; Enter opens
++-- Chaos 0269 (owner 2026-12-23): Chat Off is the default on a computer, so WASD walks from the first login; Enter opens
 +-- the chat for one message. Once per options file (the stock default was Chat On); a later choice of the player stays.
 +local function chatOffOnce(chat)
 +	if g_app.isMobile() or chat.chaosChatOffV1 then return end
@@ -38,7 +38,7 @@
            else
              table.remove(list, i)
            end
-+        -- Chaos 0268: one stock set holds M for the old map; M is the letter of the map overlay (game_cinderspanels)
++        -- Chaos 0269: one stock set holds M for the old map; M is the letter of the map overlay (game_cinderspanels)
 +        elseif action == 'ShowCyclopediaMap' and item.keysequence == 'M' then
 +          table.remove(list, i)
          end
@@ -49,7 +49,7 @@
      modules.client_terminal.bindHotkey()
    end
 +
-+  -- Chaos 0268: the reset above took WASD away and a Chat Off set does not bind it (dontBindChatoff). At a login with the
++  -- Chaos 0269: the reset above took WASD away and a Chat Off set does not bind it (dontBindChatoff). At a login with the
 +  -- chat off this runs after the console turned WASD on, and it stayed dead until the chat was toggled.
 +  local walking = modules.game_walking
 +  if chatType == 'chatOff' and walking and walking.isEnableWSAD and walking.isEnableWSAD() then
@@ -65,7 +65,7 @@
  
  function bindKeys()
 -  if not g_app.isMobile() then return end
-+  -- Chaos 0268: the arrows walk beside WASD, with the chat on too; the keypad only on the phone
++  -- Chaos 0269: the arrows walk beside WASD, with the chat on too; the keypad only on the phone
    bindWalkKey('Up', North)
    bindWalkKey('Right', East)
    bindWalkKey('Down', South)

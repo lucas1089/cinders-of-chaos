@@ -6,7 +6,7 @@ Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md
 ## Estado atual
 - Branch `main`: `acf66bfba`. Os PRs abertos estão logo abaixo.
 - Beta previsto para **29/01/2027 às 14h** (encerra **28/02/2027 às 23h**). O dono mudou a janela em 22/12/2026. Congelamento de features: **08/01/2027 23:59**.
-- **Continuam abertos: F1, F2, F3, F4, F5, F6, S4, S6, B5, B9 e o par 122.** A B3 fechou em 22/12. Nenhum resultado abaixo fecha um deles.
+- **Continuam abertos: F1, F2, F3, F4, F6, S4, S6, B5, B9 e o par 122.** A B3 fechou em 22/12 e o F5 em 23/12. Nenhum resultado abaixo fecha um deles.
 - **A equipe do beta é só o dono**, nos três papéis (22/12/2026). O dono aprovou o horário e o texto aos jogadores (docs/BETA.md seção 10).
 - **As matrizes completas da campanha estão pausadas.** O bot não serve para medir a dificuldade.
 - **Cinders Forge** na `main`. Rode `python3 -I tools/forge/forge.py` e abra `http://127.0.0.1:8765`. Configure `base_dir` e `pair_dir` na aba **Ajustes**. Detalhes em [tools/forge/README.md](tools/forge/README.md).
@@ -113,7 +113,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **Bloqueios humanos/VPS**: `B1, B2, B5, B7–B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Próximos passos ao retomar
-1. **F5**: entender as três mortes do run `51170330613` e repetir o `rift_combat`. Falta a fenda vencida em combate, com o ponto.
+1. **F5**: feito em 23/12 (#895). Um Mystic de nível 100 venceu a fenda com equipamento dado pelo teste, run [51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508).
 2. **F2**: repetir a `257` e a `396` ao vivo, com a sonda do #862. Decidir as exceções pendentes do `craft_check.py`. Com o #855 na `main`, gravar `265` e `382` de novo e o dono confirmar no jogo.
 3. **F1**: levar a quest principal até o fim do Ato I por um bot, meta mínima do portão.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.

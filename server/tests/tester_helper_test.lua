@@ -2663,6 +2663,16 @@ do
 		eq(run.testerHits.packSpell, 4, "rift pack spell")
 		eq(run.testerHits.bossWeapon, 19, "rift guardian ranged and Mystic wand")
 		eq(run.testerHits.bossSpell, 3, "rift guardian spell only during combat")
+		do -- v89: every monster of the run carries the damage event, put on once
+			local was, put = Monster, {}
+			Monster = function(id) return id ~= 3 and {registerEvent = function(_, n) put[#put + 1] = id .. n end} or nil end
+			local w = {aliveIds = {[1] = true, [3] = true}, bossIds = {}}
+			H.riftWatch(w)
+			w.bossIds[2] = true
+			H.riftWatch(w)
+			Monster = was
+			eq(table.concat(put, " "), "1TesterHelperDealt 2TesterHelperDealt", "the pack, then the guardian once it is there")
+		end
 	end
 	local riftClose, given = 0, 0
 	local rcfg = {key = {itemId = 4444}, maxTier = 5}
@@ -2707,6 +2717,43 @@ do
 	t7.getPathTo = function() return false end
 	talks["!tester"].onSay(t7, "!tester", "rift path #117")
 	check(last(t7):find('"err":"no path"', 1, true), "rift path: no path, the reason")
+	do -- the nearest monster on foot, not by the straight line: a wall between the bot and the straight one
+		local map = {
+			"#########",
+			"#A#B    #",
+			"# ##### #",
+			"#      P#",
+			"#########"}
+		local function at(x, y) return map[y] and map[y]:sub(x, x) or "#" end
+		local function open(x, y) return at(x, y) ~= "#" end
+		local dirs, goal = H.walkSearch({x = 8, y = 4}, open, function(x, y) return at(x, y) == "B" end)
+		eq(table.concat(dirs, ","), "0,0,3,3,3", "walkSearch: round the wall, up to the tile next to the goal")
+		check(goal.x == 4 and goal.y == 2, "walkSearch: the goal it reached")
+		eq(#H.walkSearch({x = 8, y = 4}, open, function(x, y) return at(x, y) == "A" end), 7, "walkSearch: the other way")
+		check(H.walkSearch({x = 2, y = 2}, open, function() return false end) == nil, "walkSearch: no goal in reach")
+		eq(#H.walkSearch({x = 8, y = 4}, open, function(x, y) return x == 7 and y == 4 end), 0, "walkSearch: next to it already")
+		local realMonster, realTile = Monster, Tile
+		ChaosRift.runOf = {[t7:getId()] = {aliveIds = {[1] = true, [2] = true}, bossIds = {}}}
+		Monster = function(id)
+			return {getPosition = function() return id == 1 and {x = 4, y = 2, z = 7} or {x = 2, y = 2, z = 6} end}
+		end
+		Tile = function(p)
+			return {getGround = function() return {} end, hasFlag = function(_, f) return f == TILESTATE_BLOCKSOLID and not open(p.x, p.y) end}
+		end
+		t7.pos = {x = 8, y = 4, z = 7}
+		talks["!tester"].onSay(t7, "!tester", "rift path #121")
+		check(last(t7):find('"path":[0,0,3,3,3]', 1, true), "rift path: the way on foot to the monster of this floor: " .. last(t7))
+		local realProbe = ChaosRift.probe
+		ChaosRift.probe = function(p)
+			local out = realProbe(p)
+			out.guide = {mode = "walk", goal = {x = 2, y = 2, z = 7}, reach = {0, 1}, area = "stairs", via = "hole"}
+			return out
+		end
+		talks["!tester"].onSay(t7, "!tester", "rift path #122")
+		check(last(t7):find('"path":[3,3,3,3,3,3,0]', 1, true), "rift path: the way on foot to the stairs: " .. last(t7))
+		ChaosRift.probe = realProbe
+		Monster, Tile, ChaosRift.runOf = realMonster, realTile, nil
+	end
 	t7.inRift = nil
 	talks["!tester"].onSay(t7, "!tester", "rift path #118")
 	check(last(t7):find("not inside a rift", 1, true), "rift path: outside, the reason")
@@ -4355,6 +4402,13 @@ do
 	local nm = #made
 	talks["!tester"].onSay(gp, "!tester", "gear set #303")
 	eq(#made, nm, "gear set again: the pieces at the level are worn already, nothing is made")
+	local realEnv = os.getenv
+	os.getenv = function(key) return ({LT_MODE = "checks", LT_ONLY = "rift_combat"})[key] end
+	flask = {}
+	gp.slots[CONST_SLOT_HEAD].il = 0
+	talks["!tester"].onSay(gp, "!tester", "gear set 3 #3031")
+	check(#made == nm + 1 and next(flask) == nil, "gear set in the F5 rift: the gear, no Everfull flask")
+	os.getenv = realEnv
 	pieces[9].stats.attack = 60
 	gp.slots[CONST_SLOT_LEFT].il = 0
 	talks["!tester"].onSay(gp, "!tester", "gear set #304")

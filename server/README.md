@@ -13581,11 +13581,17 @@ whether the map marks are on tiles a person can stand next to.
 ##### F5. A tier-one rift won in combat
 
 Run `live-testers.yml` on the revision under test. Set `mode=checks`, `world=campaign`, `only=rift_combat`,
-`bots=1`, `levels=100`, `minutes=30`, `switch_on=false`, `wide_spell_ids=true`. Leave `boss` and `switches` empty.
+`bots=6`, `levels=100`, `minutes=30`, `switch_on=false`, `wide_spell_ids=true`. Leave `boss` and `switches` empty.
 The workflow installs the campaign from this revision with the server and map assets from `windows-assets`.
 Read the **rift_combat** row in the live-testers artifact. A green job alone says nothing about the fight.
 This check runs only when selected alone. The guided checklist and `closed_rift_atlas` retain their TEST ONLY seal.
 
+* Lucas chose on 2026-12-23 to give the bot gear of its level. The run is TEST ONLY equipped, and the F5 text must say so.
+  `gear_up` first asks `!tester gear set 3` and `gear extras 3` (helper v88). They give Magic pieces of the equipment
+  sets that the class and level may wear: helmet, armor, legs, weapon, off hand, amulet and ring. No set has boots at level 100.
+  They give no Everfull flask here. Then the Gambler steps below fill the empty slots or find a stronger weapon.
+  The `gear_up` row names every piece given. The sets have no fist weapon, so the Monk line still depends on the Gambler.
+  Six bots play the first six classes and leave the Monk line out.
 * Helper v84 skips the class kit for this run. The Mystic kit wand (27665) requires level 250.
   The fresh level-100 Mystic gets 20,000 TEST ONLY bank gold. During setup `gear_up` buys a usable weapon
   and basic armor from Mordecai Ashwager (Gambler), with the installed class and level rules. The check
@@ -13603,9 +13609,26 @@ This check runs only when selected alone. The guided checklist and `closed_rift_
   and Auto rotation come from `testers.py` class setup and the installed spells. The guard casts attacks and heals.
   Supplies give 100 health potions (7618) and 100 mana potions (7620). Veyra can replace missing stock before entry.
   No Everfull flasks or helper refills. The tester receives one unmodified tier-one key and uses the item packet.
-* Inside, the bot takes the engine path one step at a time, uses ladders and fights the nearest targets.
+  `levels=180` runs the same check at the solo level the game recommends for tier 1. It does not close F5 by itself.
+  Use several bots. The Gambler's stock is fixed per character for four hours and may hold no weapon for a class.
+* Inside, the bot walks to the monster with the fewest steps on foot (helper v87, `!tester rift path`), uses ladders and fights the nearest targets. It looks after two steps with
+  a monster in view and after six steps without one. The row shows the seconds spent on each kind of action.
+  The bot clicks its own target, as a player does. The helper's aim skipped the class events of weapon hits and kept the nearest
+  monster by distance, even behind a wall. Once the guardian is there, the bot hits it before its pack.
+  The archer and the casters turn the chase mode off for the rift. The row also counts casts, idle beats, potions and target changes.
+  Every look reads the monsters in view (`!tester foes`). With a monster on it, the bot stands and lets them come.
+  It steps back along its own way when more than six are on it or its pool is under 45 percent.
+  The pool is health, or the mana behind a mana shield. A ranged class also steps off a monster at its side.
+  After 12 steps back without a kill it stands and fights. It rests to 70 percent before the next pack, 20 seconds at most.
+  Nothing teleports or refills it. The row names the steps back and the place, monsters and hits of every death.
+  The job log prints the check rows too.
   The 30-second blocked-path check counts walking time only. The server owns the clock and revives. A death continues the same run without another key, gear or town trip.
   The tier-one layout allows 1,000 seconds and normally three lives including the last one. The third death ends it.
+* The helper (v89) puts its damage counter on every monster of the run each time the bot reads the rift state. The bot
+  clicks its own target, so the helper's aim no longer does it: two won rifts of run 51395365976 (Mystic, Ninja) failed
+  with 0 damage counted on the dead guardian. The counter changes no hit.
+* Result on 2026-12-23, run [51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508), six bots with the given gear: the Mystic passed (779 s, two deaths, Atlas 0 to 1).
+  Warrior, Deadeye, Illusionist and Berserker lost all three lives. The Ninja woke the guardian and ran out of time.
 * PASS requires observed movement, the pack quota, direct weapon and spell damage on both packs and guardian,
   the same solo run ending in success before its deadline and a fresh Atlas gaining at least one earned and free point.
   The damage numbers are positive health-change event inputs on targeted monsters, not net HP loss or DPS.
@@ -31015,6 +31038,20 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
   went on to a quest's alcove; the spawn blocks that `apexhunts` and its kind had renamed jumped to the end of the file.
 - Tests: `tools/ci/clean_install_test.py`; the fixes in the tests of each tool (`tools/install_content_areas_test.py` `second_install_checks`).
 
+### Backup and restore rehearsal in CI (B13)
+`.github/workflows/ops-restore.yml`, `tools/ci/ops_restore.sh`, `tools/ci/ops_seed.sql`. The layout of `docs/LAUNCH.md` on a throwaway runner (the
+system's MariaDB, the real backup units), with made-up data on the real schema.
+- **The commands come from the document.** The blocks of `docs/LAUNCH.md` marked `<!-- ops-restore: NAME -->` are read from the file and run. A block
+  that does not work turns the run red.
+- **Proven there.** The backup with and without a target. A copy encrypted with an age key of the run, in another folder. The drill, the return from a
+  dropped database with the off-site copy only, the runbook rollback, `config.lua` and `data/`, and a machine whose database account has another host.
+- **Compared by content.** Accounts, characters, items, houses, guilds and triggers row by row, then the whole database.
+- **Sabotage.** One changed item, one lost accent, one byte of a house item, an owner, a guild member, a trigger: each must turn the comparison red.
+- **Refused, with the data intact.** A cut, empty, plain, unfinished or still encrypted file, a wrong key, broken SQL, no account, a running game.
+- **`tools/restore.sh`.** `--check` reads the file. `--into NAME` fills a new database. `--replace` loads a scratch database, compares it, and only then
+  replaces the game's. A trigger whose account is missing gets the game's own (else MariaDB answers error 1449 when a character is deleted).
+- **Not proven.** The real engine on the restored data (a stand-in runs in its unit), the owner's target and key, ssh, gpg, the website. The Linux kit
+  (`/opt/chaos-trial`) neither: its database stops with the game, so `--replace` cannot run there.
 ## Monster level: no skull, no spread (O326, engine patch 0082)
 Owner 2026-10-29 (pt-BR): "monstros com caveira ainda estao muito fortes, tire a mecanica da caveira". Coordinator
 decision: no skull, and no weaker monsters on average; the complaint is the high rolls.
@@ -40771,6 +40808,7 @@ never a guess.
 | `patch_notes` | `data/patchnotes/LAUNCHDATE.md` and `.pt-br.md` | | either missing; skipped (OK, "not checked") while no launch date is set |
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest database dump of the backup folder (`CHAOS_BACKUP_DIR/db/chaos-db-*.sql.gz`, `backup.sh`); a `.partial` of a killed run, the data archive and other files do not count | none | 24 hours old or more |
+| `offsite` | the copy off the machine (gate B13), the same with `--beta`: a target in the env file (`CHAOS_BACKUP_REMOTE` or `CHAOS_BACKUP_RSYNC`) and `.offsite_last` of the backup folder, which `backup_offsite.sh` writes with its log line `offsite: done`. The target is not asked and never printed | no target ("offsite: not configured" proves nothing), nothing ever sent, no database dump in the last copy, 26 hours old or more | the copy is not encrypted |
 | `checkout` | the checkout of `CHAOS_REPO`: branch, short commit, clean or dirty | not a checkout | dirty, or not on `main` (a detached head at the commit `main` points to counts as main) |
 | `mc_salt` | the length of `CHAOS_MC_SALT` in the env file (the /ipallow salt, "Multi-client"; the value is never read out) | missing, empty or below 32 characters (every allowance would end at the next restart), or no env file | |
 

@@ -4492,6 +4492,9 @@ ChaosLocaleStrings['pt-BR'] = {
   -- combat feel (O872, base patch 0230, game_visualfx and game_killdissolve)
   ["Hit stop"] = "Pausa no impacto",
   ["Your critical hits and killing blows hold the monster for a split second and nudge the view toward it.\nOnly the picture pauses: the game never waits for it."] = "Seus golpes críticos e golpes finais seguram o monstro por uma fração de segundo e empurram a visão na direção dele.\nSó a imagem pausa: o jogo nunca espera por isso.",
+  ["Heavy hits"] = "Golpes pesados",
+  ["Your hits throw the monster back a little, you lean into the blow and sparks fly in the colour of the\ndamage. A critical hit and a killing blow hit harder. Only the picture moves: nobody leaves their tile."] = "Seus golpes empurram o monstro um pouco, você avança no golpe e saem faíscas na cor do\ndano. O crítico e o golpe final batem mais forte. Só a imagem se move: ninguém sai do quadrado.",
+  ["How long the hold lasts (30 to 90 thousandths of a second), how far the view moves\nand how hard a hit throws the monster back."] = "Quanto tempo a pausa dura (30 a 90 milésimos de segundo), quanto a visão se move\ne com que força o golpe empurra o monstro.",
   ["How long the hold lasts (30 to 60 thousandths of a second) and how far the view moves."] = "Quanto tempo a pausa dura (30 a 60 milésimos de segundo) e quanto a visão se move.",
   ["Hit stop strength: %s%%"] = "Força da pausa no impacto: %s%%",
   ["Element deaths"] = "Mortes por elemento",

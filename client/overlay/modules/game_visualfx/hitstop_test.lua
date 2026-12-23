@@ -12,23 +12,23 @@ end
 eq(H.intensity(nil), 60, 'default 60') eq(H.intensity('x'), 60, 'junk') eq(H.intensity(-5), 0, 'floor 0')
 eq(H.intensity(140), 100, 'cap 100') eq(H.intensity(42), 40, 'steps of 5') eq(H.intensity(0 / 0), 60, 'nan')
 
--- the hold stays inside 30-60 ms for every kind and intensity, grows with both
+-- the hold stays inside 30-90 ms for every kind and intensity, grows with both
 for _, kind in ipairs({ 'crit', 'kill', 'overkill' }) do
   local last = 0
   for i = 0, 100, 5 do
     local ms = H.holdMs(kind, i)
-    eq(ms >= 30 and ms <= 60, true, kind .. ' hold in 30-60 at ' .. i .. ' (' .. ms .. ')')
+    eq(ms >= 30 and ms <= 90, true, kind .. ' hold in 30-90 at ' .. i .. ' (' .. ms .. ')')
     eq(ms >= last, true, kind .. ' hold grows with the intensity')
     last = ms
   end
 end
-eq(H.holdMs('overkill', 100), 60, 'the biggest hold is 60')
+eq(H.holdMs('overkill', 100), 90, 'the biggest hold is 90')
 eq(H.holdMs('crit', 0), 30, 'the smallest is 30')
 eq(H.holdMs('crit', 60) < H.holdMs('kill', 60), true, 'a kill holds longer than a crit')
 eq(H.holdMs('kill', 60) < H.holdMs('overkill', 60), true, 'an overkill longest')
 eq(H.holdMs('heal', 60), 0, 'unknown kind: no hold')
 eq(H.nudgePx('overkill', 100), H.MAX_NUDGE, 'full nudge') eq(H.nudgePx('kill', 0), 0, 'no nudge at 0')
-eq(H.popScale('crit', 0), 1, 'no pop at 0') eq(H.popScale('overkill', 100) <= 1.08 + 1e-9, true, 'pop at most 8 %')
+eq(H.popScale('crit', 0), 1, 'no pop at 0') eq(H.popScale('overkill', 100) <= 1.12 + 1e-9, true, 'pop at most 12 %')
 
 -- direction
 local dx, dy = H.direction({ x = 10, y = 10 }, { x = 13, y = 9 })
@@ -53,9 +53,9 @@ eq(H.start(H.newState(), 0, 'nothing', {}), nil, 'unknown kind')
 -- the nudge: full during the hold, eased back, then done
 p = H.start(H.newState(), 0, 'overkill', { intensity = 100, from = { x = 5, y = 5 }, to = { x = 4, y = 6 } })
 local x, y, done = H.offset(p, 10)
-eq(x, -4, 'held west') eq(y, 4, 'held south') eq(done, false, 'not done')
+eq(x, -7, 'held west') eq(y, 7, 'held south') eq(done, false, 'not done')
 x, y, done = H.offset(p, p.hold + H.EASE_MS / 2)
-eq(x, -2, 'half way back') eq(y, 2, 'half way back y') eq(done, false, 'easing')
+eq(x, -4, 'half way back') eq(y, 4, 'half way back y') eq(done, false, 'easing')
 x, y, done = H.offset(p, p.hold + H.EASE_MS)
 eq(x, 0, 'back') eq(y, 0, 'back y') eq(done, true, 'done')
 x, y, done = H.offset(nil, 0)

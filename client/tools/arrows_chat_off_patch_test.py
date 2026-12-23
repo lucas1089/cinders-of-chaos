@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Guard for client base patch 0268: the arrows walk beside WASD and Chat Off is the default on a computer (owner 2026-12-23,
-client/BASE.md "0268").
+"""Guard for client base patch 0269: the arrows walk beside WASD and Chat Off is the default on a computer (owner 2026-12-23,
+client/BASE.md "0269").
 
 Checks the file list and the hunk shape, applies the patch with patch --fuzz=0 on the three files rebuilt from its own old
 lines (BASE_TREE=DIR dry-runs it on a real tree with 0001-0267), then runs the new Lua under LuaJIT and Lua 5.3: the keys
@@ -15,7 +15,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
-NAME = '0268-arrows-and-chat-off.patch'
+NAME = '0269-arrows-and-chat-off.patch'
 WALK = 'modules/game_walking/walking.lua'
 KEYS = 'modules/corelib/keybinds.lua'
 OPTIONS = 'modules/client_options/options.lua'
@@ -29,8 +29,8 @@ def check(cond, what):
         print('FAIL ' + what)
 
 
-files = sorted(f for f in os.listdir(PATCHES) if f.startswith('0268-'))
-check(files == [NAME], 'one patch numbered 0268')
+files = sorted(f for f in os.listdir(PATCHES) if f.startswith('0269-'))
+check(files == [NAME], 'one patch numbered 0269')
 with open(os.path.join(PATCHES, NAME), encoding='utf-8', newline='') as fh:
     text = fh.read()
 touched = re.findall(r'^\+\+\+ b/(\S+)', text, re.M)
