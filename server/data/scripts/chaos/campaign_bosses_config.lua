@@ -2,7 +2,7 @@
 -- (tests/campaign_bosses_test.lua reads it). Lua 5.1 / LuaJIT and Lua 5.3.
 --   name     the monster's name: the boss of its zone in areaplan/world/examples/campaign_world.json (the campaign gate keys on it)
 --   file     under data/monster/monsters/chaos/campaign_bosses/
---   act      0 = the prologue, 1-6 the acts
+--   act      0 = the prologue, 1-6 the acts, 8-11 the chapters II to V of the Reaches (7 is chapter I)
 --   zone     the zone of the campaign the boss rules
 --   level    the top of the zone's band: the file's <level min max> and the level H of the spell ranks is read at
 --   look     the stand-in outfit of the file (a worn boss look, no hunt monster's; monster_campaign_looks.csv waits for the art pass)
@@ -25,6 +25,12 @@ return {
 		{name = "Ithrael", file = "ithrael.xml", act = 3, zone = "Casas dos Servos", level = 240, look = 1538},
 		{name = "Malchior", file = "malchior.xml", act = 4, zone = "Salão do Coro", level = 300, look = 1537},
 		{name = "Thraxas", file = "thraxas.xml", act = 5, zone = "Fundo das Fornalhas", level = 365, look = 1536},
-		{name = "Caelith", file = "caelith.xml", act = 6, zone = "Trono sem Rosto", level = 400, look = 2126}
+		{name = "Caelith", file = "caelith.xml", act = 6, zone = "Trono sem Rosto", level = 400, look = 2126},
+		-- O1083: the chapter bosses of the Reaches (the post-campaign; chapter I is Vharzul, a lair boss of before). `post`: no act quest and
+		-- no outfit of its own yet (no row of monster_campaign_looks.csv, no effect layer): the look is a worn boss look
+		{name = "Orvhast the Moonless", file = "orvhast_the_moonless.xml", act = 8, zone = "Ilha do Vento Branco", level = 1000, look = 3211, post = true},
+		{name = "Serravine the Shattered Pane", file = "serravine_the_shattered_pane.xml", act = 9, zone = "Serra dos Calafrios", level = 1500, look = 1175, post = true},
+		{name = "Threnmaw the Endless", file = "threnmaw_the_endless.xml", act = 10, zone = "Cratera da Meia-Noite", level = 2000, look = 3223, post = true},
+		{name = "Noctivar the Last Horizon", file = "noctivar_the_last_horizon.xml", act = 11, zone = "Goela Umbral", level = 2500, look = 3219, post = true}
 	}
 }

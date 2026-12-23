@@ -109,6 +109,21 @@ local ch, cl, ccut = V.compactHeightFor(14 * 5, 14)
 eq(cl, 28, 'two lines of text'); eq(ccut, true, 'the rest cut (tooltip)'); eq(ch, V.TEXT_TOP + 28 + V.TEXT_BOTTOM, 'toast height')
 ch, cl, ccut = V.compactHeightFor(14, 14)
 eq(cl, 14, 'one line'); eq(ccut, false, 'nothing cut')
+-- UI tour 2026-12-22: a longer text ends on a whole word and '..', never in the middle of a line
+do
+  local asked = 0
+  local function room(chars) return function(t) asked = asked + 1 return #t <= chars end end
+  eq(V.cutText('Short text.', room(40)), 'Short text.', 'a text that fits is whole')
+  eq(V.cutText('Welcome to the realm, Tester. Speak with the Warden.', room(31)), 'Welcome to the realm, Tester..', 'whole words')
+  eq(V.cutText('Welcome to the realm, Tester.', room(24)), 'Welcome to the realm..', 'no comma before the dots')
+  eq(V.cutText('Supercalifragilistic word', room(5)), 'Supercalifragilistic..', 'nothing fits: the first word')
+  eq(V.cutText('', room(0)), '', 'no text'); eq(V.cutText(nil, room(5)), '', 'nil')
+  local long = {}
+  for i = 1, 400 do long[i] = 'word' .. i end
+  asked = 0
+  eq(#V.cutText(table.concat(long, ' '), room(100)) <= 100, true, 'a long text fits its room')
+  eq(asked <= 12, true, 'in a few measures (' .. asked .. ')')
+end
 local right, top = V.toastPlace({ x = 0, y = 0, width = 1280, height = 720 }, { x = 1100, y = 0, width = 180, height = 137 }, 52)
 eq(right, 0, 'right edge of the minimap'); eq(top, 143, 'under the minimap')
 right, top = V.toastPlace({ x = 0, y = 0, width = 1280, height = 720 }, nil, 52)

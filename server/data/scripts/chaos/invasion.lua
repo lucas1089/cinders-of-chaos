@@ -291,7 +291,7 @@ end
 
 local function sendHud(player, list, index)
 	local mine = index and index[player:getGuid()]
-	Chaos.send(player, OPCODE, "hud", I.hud(state, now(), list, mine, C()))
+	Chaos.send(player, OPCODE, "hud", Chaos.placeNames(player, I.hud(state, now(), list, mine, C()), {area = true}))
 end
 
 function V.broadcastHud()
@@ -1476,8 +1476,9 @@ function V.startBuff(area)
 			bonus = {xp = v.xp}, untilTime = V.buff.endsAt}
 		V.buff.viaEvents = true
 	end
+	local where = "in " .. area.name
 	announce(ChaosI18n.msg("Victory buff: +%d%% experience %s for %d minutes!", pct,
-		V.buff.scope == "area" and ("in " .. area.name) or "for everyone", v.minutes))
+		V.buff.scope == "area" and ChaosI18n.msg(where) or "for everyone", v.minutes))
 end
 
 local xpCb = EventCallback
@@ -1743,7 +1744,7 @@ function opcode.onExtendedOpcode(player, op, buffer)
 		end
 	elseif msg.action == "calendar" then
 		local open = type(msg.data) == "table" and msg.data.open and true or false
-		Chaos.send(player, OPCODE, "calendar", {list = V.calendar(), open = open})
+		Chaos.send(player, OPCODE, "calendar", {list = Chaos.placeNames(player, V.calendar(), {name = true}), open = open})
 	end
 end
 opcode:register()

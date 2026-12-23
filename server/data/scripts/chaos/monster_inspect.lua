@@ -274,7 +274,7 @@ function M.read(player, monster)
 		local it = ItemType(id)
 		return it and it:getClientId() or id
 	end)
-	info.areas = entry and M.areaRows(entry.areas, towns(), stage, cfg) or {}
+	info.areas = entry and Chaos.placeNames(player, M.areaRows(entry.areas, towns(), stage, cfg), {text = true}) or {}
 	return M.build(info, cfg)
 end
 

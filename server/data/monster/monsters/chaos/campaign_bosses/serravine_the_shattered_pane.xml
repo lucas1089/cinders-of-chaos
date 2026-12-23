@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Serravine the Shattered Pane (O1083): the boss of chapter III of the Reaches, the post-campaign, in Serra dos Calafrios (zone band up to level 1500): the storm seer whose every reflection learned to kill. Spawned by the campaign world (tools/world_campaign.py) in the zone's boss room. Health and level: tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at level 1500); the hits: tools/campaign_boss_model.py; the telegraphed mechanics are boss_mechanics_config.lua; the look is a worn boss look (server/README.md "The Reaches, chapters II to V (O1083)"). -->
+<monster name="Serravine the Shattered Pane" nameDescription="Serravine the Shattered Pane" race="undead" experience="105750" speed="40" manacost="0">
+	<health now="80098" max="80098"/>
+	<look type="1175" corpse="6068"/>
+	<level min="1500" max="1500"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag ignorespawnblock="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-1050" max="-2100"/>
+		<attack name="energy" interval="2000" chance="20" length="8" spread="0" min="-1130" max="-1890">
+			<attribute key="areaEffect" value="energyarea"/>
+		</attack>
+		<attack name="ice" interval="2000" chance="15" range="7" radius="2" target="1" min="-1070" max="-1780">
+			<attribute key="shootEffect" value="ice"/>
+			<attribute key="areaEffect" value="icearea"/>
+		</attack>
+		<attack name="energy" interval="2000" chance="15" radius="3" target="0" min="-1010" max="-1680">
+			<attribute key="areaEffect" value="energyarea"/>
+		</attack>
+	</attacks>
+	<defenses armor="90" defense="90"/>
+	<elements>
+		<element energyPercent="45"/>
+		<element icePercent="35"/>
+		<element physicalPercent="15"/>
+		<element earthPercent="-15"/>
+		<element deathPercent="-10"/>
+		<element holyPercent="10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+		<immunity outfit="1"/>
+		<immunity drunk="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Which of me are you striking?" yell="1"/>
+		<voice sentence="Every shard remembers your face." yell="1"/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="30" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="16" chance="100000"/><!-- crystal coin -->
+		<item id="29856" countmax="3" chance="60000"/><!-- Orb of Upheaval -->
+		<item id="29857" chance="40000"/><!-- Orb of Fate -->
+		<item id="2498" chance="4000"/><!-- royal helmet -->
+		<item id="2466" chance="3000"/><!-- golden armor -->
+		<item id="2195" chance="1500"/><!-- boots of haste -->
+	</loot>
+</monster>

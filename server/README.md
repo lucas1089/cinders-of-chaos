@@ -553,6 +553,9 @@ server/
    step `servicenpcs`, after `castport`) copies the five NPCs of `service_npcs_config.lua` (`data/npc/<name>.xml`, their
    scripts and the shared `scripts/chaos_service_npc.lua`) into `data/npc`; `service_npcs.lua` places them at startup. No
    items, no tables, no opcode. See "Service NPCs".
+5i2c. Forge NPCs: `python3 -I server/tools/install_forge_npcs.py <server>/data [--dry-run]` (idempotent; `install_all.py`
+   step `forgenpcs`, after `servicenpcs`) copies the NPCs made in the Forge (`forge_npcs_config.lua`) and their shared
+   dialogue into `data/npc`. An empty list copies nothing. See "Forge NPCs (O1082)".
 5j. Infinite arrows and quivers: `python3 -I server/tools/patch_base_archery.py <server>/data [--dry-run]` (idempotent;
    `install_all.py` step `archery`, after `vocations` and `spells`) gives bows and crossbows the attack, hit chance and
    missile of their ammunition, makes the quivers off-hand equipment (items.xml, items.otb, movements.xml; needs engine
@@ -12728,13 +12731,53 @@ It wore neither: the drag came from container 0 while the backpack was open unde
 `tester_checks.gear_wear` now drags from the container the backpack is open under, the same way `wear_weapon` does for weapons (O983).
 It opens the backpack first when it is open nowhere, and it notes why a piece stays in the bag.
 
+### The campaign bot plays from the kit of a new player (O1065)
+
+Matrix 51116573334 (105 Mystic bots, 15 an act): 15 passed, all in the prologue. The run measured the bot, not the game. Everything here
+is for `--worldwalk --only story` alone (`ExploreIO.story()`, `H.storyWalk()` in the helper); no monster, price, experience or reward changed.
+None of it is proven live yet: only a new matrix can say how far the bot gets now.
+
+**Kit.** `testers.py setup` writes a `lastlogin` in the past, so the first login gave no starter kit (`newplayer_core.lua` `kitDueAtLogin`),
+and the helper gave the staff test kit instead (a level 250 wand the Mystic could not hold). The helper now calls the game's own
+`ChaosNewPlayer.giveKit` (`T.starterKit`), no copied list. The kit's coins come off the helper's bank gold, so the test gold stays the same.
+
+**Test gold.** The report names what each bot was given and did not earn: `test_gold` {setup, helper, kit, total}. Act I: 61,725 of the
+setup (`story_gold`) and 20,000 of the helper, 81,725 in all.
+
+**Deaths.** Each death writes what the bot wore, its health and mana before the last hit, the potions of each kind, the monsters near it,
+on it and in view, who hit it and where. The helper reads it on the server (`T.deathScene`, `[tester-helper] death {...}`). With no record the
+bot's own view stands in, `source` says which, and an unknown field stays unknown. It is in the activity log, `run.json` (`death_log`), the job
+report and the matrix report.
+
+**Armour.** Nine of the 15 bots of Act I died at level 35-39. The Gambler opens at 40 (`gamble_config.lua` minLevel): that is the game's rule.
+Two faults were the bot's. A bot that reached 40 in a kill step with a full bag waited for its next refill (`credit_supplies` now makes the
+first visit at once). And no bought piece was ever dragged on (330 trips, 0 dragged): the engine reads one opcode a message, so the 16 closes
+joined to the use of the backpack left it shut. The story sends the use alone; a piece that stays in the bag is worn on the next trip.
+Every other run keeps the joined packet.
+
+**Fight.** `TC.story_retreat_due` steps back with 3 monsters within 2 tiles at 70 % of the pool or less, with 5 at any pool, or at 55 % with 2
+on it (the pool is the mana of a shield bot, the health of any other). `foot_retreat_due` still counts too. A ranged class steps off a
+monster at its side along its own trail (`ExploreIO.keep_distance`: 1.5 s between steps, 8 in a row, then 20 s of casting). No such step
+leads farther than 8 tiles (`STORY_KITE_LEASH`) from where the fight began, however long it lasts; a retreat may leave that circle. After a
+boss the server credited the bot walks back to its spot; the act counts even when that way fails (`supplies.boss_return`). With 2 or more on it the bot pulls no
+other monster and fights on where it stands, 45 s at most.
+
+**Potions and the end of a step** (`restock_move`). Under 35 health or 100 mana potions it walks to the act's apothecary. When the gold does
+not pay the strong potions whole it buys a cheaper kind (`afford_tier`). A trip that leaves the bag low does not end the step any more: it
+goes back with the gold of 20 more potions, or under the floor (25 health, 60 mana) five minutes after the last trip. A trip that left it the gold of 20 plain potions bought nothing (the NPC's window did not open): under
+the floor it goes again at once, 3 trips in a row at most (`RESTOCK_TRIES`, `restock_failed`). The old rule ended
+eight bots with 29-39 mana potions left and 22 to 9,858 gold. Now a step ends only under `POTION_RESERVE` (12 health, 15 mana for a shield bot) when the trips
+could not fill it. No bot leaves for a boss under 25 health or 40 mana potions.
+
+Tests: `tester_worldwalk_test.py`, `testers_test.py`, `tools/ci/live_testers_test.py`, `tests/tester_helper_test.lua`.
+
 ### The level gate restocks on foot (O1049)
 
 Live run 49915813254 went 39 to 50 in the level gate before the Fortaleza (55-80).
 It spent every mana potion and died at 50.
 Every gated story step now carries `restock`: the apothecary of its act (loot buyer too).
 Each gate round reads the bag (`!tester count 7618 7620`).
-Under 20 health or 100 mana potions (`GRIND_RESTOCK`) it walks to the shop and buys with its own gold (`camp_supplies`).
+Under 35 health or 100 mana potions (`GRIND_RESTOCK`) it walks to the shop and buys with its own gold (`camp_supplies`).
 Then it hunts on from the nearest spot. Each trip is in the row: `supplies.level_gate.restocks`.
 
 The same run showed the O1044 bestiary rename refused by the database.
@@ -12773,7 +12816,7 @@ Live run 50846565845 lost the level 42 Mystic on the level gate's walk to the Ga
 Its mana potions ran out, it drank 104 health potions in 4 minutes and died 2 s after the last.
 For the last 2.5 minutes every tile beside it was taken: 17 failed retreats at 40214,41631, none counted stuck.
 The report also said "0 walking retreat(s)" against 22 retreats in the activity log.
-- The level gate leg watches the health potions too (`grind_health_watch`, floor `GRIND_HEALTH_FLOOR` = 25). Under it the leg breaks off for the apothecary. The bag read under 35 (`GRIND_RESTOCK`) walks there. A trip that leaves the bag under the floor ends the gate (`grind health potions out`).
+- The level gate leg watches the health potions too (`grind_health_watch`, floor `GRIND_HEALTH_FLOOR` = 25). Under it the leg breaks off for the apothecary. The bag read under 35 (`GRIND_RESTOCK`) walks there. The gate ends under `POTION_RESERVE` (O1065, `grind health potions out`).
 - A bag read sums every health potion tier the level drinks (`POTION_TIERS`, #815). A 0 potion id (O823, one stack ran out) is no 0 left, and an Everfull flask leaves the count unknown. `info` gives client ids (the stock health potion is 266), so the flask is known by its client id from `potions_config.lua` (`EVERFULL_CLIENT_IDS`), never by the server ids of the count.
 - Three failed retreats in a row within a tile, each within 30 s, are a stuck spot (`TC.foot_boxed`): step event `stuck boxed in`, the state's `boxed`, a blocked spot of the movement line.
 - The foot campaign keeps its rule of no test flee, with two counted exceptions (`TC.foot_last_flee`, flee log): boxed in, or 10 health potions or fewer left in a fight. The count is the last bag read (`potion_stock`) less the potions drunk since (`health_potions_left`). The flee sets `last_resort` once a target: every walk, wait and gate loop ends at once (`fled_since`, `walk_halt`), the row reads `last-resort flee (boxed)` or `(potions)`, and no second flee follows from the temple.
@@ -15467,6 +15510,41 @@ five has one.
 keys, pt-BR in `i18n_strings.lua` (`tests/service_npcs_test.lua` checks every line has one).
 
 Seen in a client (2026-11-26, V21): stash, Boss Spawns, balance and bank, free houses by town, the Services page, each from its NPC.
+
+## Forge NPCs (O1082) (`forge_npcs.lua`, `forge_npcs_core.lua`, `forge_npcs_config.lua`, `data/npc/scripts/forge_npc.lua`)
+
+NPCs made on the Forge page `NPCs` > `+ Novo NPC` (tools/forge/README.md "Montar NPC (O1082)"). The list is empty until the owner makes one.
+
+- **Config:** one row a NPC in `forge_npcs_config.lua`: key, name, place, conversation tree. The head of the file names every field. The
+  look, the greeting and the shop stand in `data/npc/<name>.xml`; `data/npc/scripts/forge_<key>.lua` only names the key.
+- **Talk (`forge_npcs_core.lua`):** whole words of the line, English and pt-BR; the answers below the last one first, then the top ones; the
+  longest word wins; a yes or a no ends the question. The words of the library and the shop (hi, bye, trade, buy, sell and the pt-BR
+  ones) are refused in a tree.
+- **Costs:** level, gold (coins, then bank, `Chaos.pay`, sink `npc`), stackable items only. What was taken goes back when a later part
+  fails. Then the answer is said and its action runs: `travel` (never in a fight or with a PZ lock), `heal`, `give` (never free),
+  `window` (a window of the service NPCs).
+- **Place (`forge_npcs.lua`):** a tile, or a free spot by a town's temple (`ChaosNpcPlace`); `map` keeps an NPC to one map. One that
+  cannot be placed logs its reason. A reload places nobody twice.
+- **Install:** step `forgenpcs` (`tools/install_forge_npcs.py`), before `itemprices` reads the shops. No opcode, storage key or table.
+- **Tests:** `tests/forge_npcs_test.lua` (the real list, the rules, the real script on a small NPC library, the placement),
+  `tests/npc_review_test.lua`, `tools/install_forge_npcs_test.py`, `tools/forge/npcmaker_test.py`. Not seen on a running server.
+
+## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
+
+Loot handed out on the Forge page `Itens` > `Saque em massa` (tools/forge/README.md "Saque em massa (O1084)"). Empty until the owner saves one.
+
+- **Config:** one row a monster in `forge_loot_config.lua`: level, boss, `{id, chance, most, "gear"}`. At startup every row goes on its monster
+  type with `MonsterType:addLoot`, so stock monsters take rows too and no monster file changes. Items of pairs 108 and 113 wait for their
+  `chaosClientPair`. A missing monster or item is said once in the log.
+- **Gold (`forge_loot_core.lua`):** kills an hour (`tools/spawn_tuning.json`) x chance x count x price x what the corpse keeps
+  (`pace_core.lua`), gear with its average rarity and item level, against `hunt_gold_config.lua`. A monster's rows add at most `maxShare`
+  (5%) to the hour of its level; a boss counts one kill. Computed, not measured.
+- **Prices:** fixed rows of `data/items/item_price_rules.csv` (note "Forge loot (O1084)"), then `gen_item_prices.py`. A price stays when the
+  item leaves the loot, for the copies players hold.
+- **Junk loot:** the owner took 52 sell-only items out of the loot on 2026-10-20 ("Junk loot"). Most items on offer here only sell too, so
+  the drop is rare (1% by default) and each takes about 1% of the hour.
+- **Tests:** `tests/forge_loot_test.lua` (the real list against the rules, the sums, the pair, the startup), `tools/forge/lootplan_test.py`.
+  `tools/audit_monster_loot_rows.lua` prints the rows as source `forge`. Not seen on a running server.
 
 ## Tavern rumours (O394) (`rumours.lua`, `rumours_core.lua`, `rumours_run.lua`, `rumours_config.lua`, NPC Dorrin Alewright)
 
@@ -30402,6 +30480,14 @@ west to east (north before south in a column). A floor with too few slots is gro
     front of any slot of the hall and stands within 4 tiles of a hunt's arrival (`WAY_BACK_NEAR`) belongs to that
     hunt. `tools/install_content_areas_test.py` changes the order on a second install. Checked on the copy:
     `check_hunt_returns.py` 45 of 45, a second run leaves the map unchanged.
+  - *Ways back that stand far from their arrival* (review of the clean install, 2026-12-22). A way back over 4 tiles from its hunt was still known
+    by the slot it leads to alone. An order change could send it to a quest's alcove, and a server where that had happened kept it. Now
+    `tools/hall_ways_back.csv` names the owner of every way back of the base map by its tile (58 rows: 36 hunts, 21 quests, one the hall does
+    not carry). `tools/hall_order.py ways DATA_DIR` writes it from the base map, never from an installed one. `hall_quests.ways_back` asks in this order: the arrival within 4 tiles, the
+    list, the owner whose teleport stands behind the tile it leads to. The slots of the base server decide only for an owner with no teleport on
+    the map. The next install puts a wrong one right, and the one after it changes nothing. A teleport that leads anywhere but in front of a hall
+    teleport is left alone, so a way back edited to another place stays. Limits: a listed way back edited by hand to lead in front of another
+    hall teleport is put back, because it looks like the damage; a far teleport that is not of the base map has no row, so a wrong one stays.
   - *Where the quests are.* The owner: "the quests should be further down, where the daily and weekly rewards are",
     then, on the minimap, the hall over the pond "looks ugly; you can overwrite this green region". The quests now
     stand in the plaza itself (above); the hall over the pond is taken away (`previous`).
@@ -30893,7 +30979,14 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
   bytes is no change.
 - **Red** when a pass fails, when the dry run or the second install changed a file or a table (the log lists them, the pass output names the step),
   when the real install changed nothing, or when the second summary is not `0 file(s) changed, 0 new table(s)`.
-- **When.** Pull requests that touch the installer or `server/sql`. A change of `server/data` alone does not start it.
+- **When.** Pull requests that touch the installer's tools, the tables they read or `server/sql`. A change of `server/data` alone does not start it.
+  The `paths` take all of `server/tools` and `tools/map` and take out what `install_all.py` never runs: tests, tester bots, load tests, balance
+  models. A new tool counts from its first commit. Chosen over `server/tools/**` alone by the 300 changes merged before 2026-12-22: 112 match
+  these paths, 172 would match without the exceptions, and the base map takes 24 to 36 minutes a run. The old list matched 61 and left out 119 files
+  the installer uses. `clean_install_test.py` follows the tools from `install_all.py` (imports, file names, Lua) and names a file the paths leave out.
+  Its limit: a file name put together at run time is not seen.
+- **Disk of the dry run.** The report gives the most the temporary folder held and the estimate of `install_all.py` ("Dry run of the installer"). Red when
+  the peak is over the estimate or when the dry run leaves something behind.
 - **By hand**, on the final commit of the beta too: Actions > Clean install > Run workflow, on the branch or tag that points at it. The report names
   the commit.
 - **What the first runs found**, each fixed in the installer. A dry run stopped on a clean server ("Dry run of the installer"). A second install moved the
@@ -30902,6 +30995,20 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
   went on to a quest's alcove; the spawn blocks that `apexhunts` and its kind had renamed jumped to the end of the file.
 - Tests: `tools/ci/clean_install_test.py`; the fixes in the tests of each tool (`tools/install_content_areas_test.py` `second_install_checks`).
 
+### Backup and restore rehearsal in CI (B13)
+`.github/workflows/ops-restore.yml`, `tools/ci/ops_restore.sh`, `tools/ci/ops_seed.sql`. The layout of `docs/LAUNCH.md` on a throwaway runner (the
+system's MariaDB, the real backup units), with made-up data on the real schema.
+- **The commands come from the document.** The blocks of `docs/LAUNCH.md` marked `<!-- ops-restore: NAME -->` are read from the file and run. A block
+  that does not work turns the run red.
+- **Proven there.** The backup with and without a target. A copy encrypted with an age key of the run, in another folder. The drill, the return from a
+  dropped database with the off-site copy only, the runbook rollback, `config.lua` and `data/`, and a machine whose database account has another host.
+- **Compared by content.** Accounts, characters, items, houses, guilds and triggers row by row, then the whole database.
+- **Sabotage.** One changed item, one lost accent, one byte of a house item, an owner, a guild member, a trigger: each must turn the comparison red.
+- **Refused, with the data intact.** A cut, empty, plain, unfinished or still encrypted file, a wrong key, broken SQL, no account, a running game.
+- **`tools/restore.sh`.** `--check` reads the file. `--into NAME` fills a new database. `--replace` loads a scratch database, compares it, and only then
+  replaces the game's. A trigger whose account is missing gets the game's own (else MariaDB answers error 1449 when a character is deleted).
+- **Not proven.** The real engine on the restored data (a stand-in runs in its unit), the owner's target and key, ssh, gpg, the website. The Linux kit
+  (`/opt/chaos-trial`) neither: its database stops with the game, so `--replace` cannot run there.
 ## Monster level: no skull, no spread (O326, engine patch 0082)
 Owner 2026-10-29 (pt-BR): "monstros com caveira ainda estao muito fortes, tire a mecanica da caveira". Coordinator
 decision: no skull, and no weaker monsters on average; the complaint is the high rolls.
@@ -33628,8 +33735,8 @@ Owner decision 2026-10-29: accounts that played the beta get a cosmetic thank-yo
 else (no coins, no items).
 
 - **Recording.** `beta_tester.lua` logs every login. When the time is inside one of `tester.windows` (31 Oct 15:00 to
-  1 Nov 23:00 and 7 Nov 15:00 to 8 Nov 23:00, server time) it writes the account into `chaos_beta_testers` with
-  `INSERT IGNORE`. The Friday staff smoke test (30 Oct) and the days between the weekends are outside the windows.
+  1 Nov 23:00, 7 Nov 15:00 to 8 Nov 23:00 and the open beta, the last row; Brasilia time, both ends included) it writes the account into
+  `chaos_beta_testers` with `INSERT IGNORE`. The Friday staff smoke test (30 Oct) and the days between the weekends are outside the windows.
 - **Surviving the wipe.** `server/deploy/launch_wipe.py` (docs/BETA.md section 9, "Launch wipe (O438)") keeps the tables its
   policy marks `keep`; `chaos_beta_testers` is one of them (and so are `chaos_admin_log`, `chaos_patchnotes`,
   `chaos_referral_codes`, the creator program, the legal acceptance and the payment ledger). The file must be installed
@@ -33639,7 +33746,41 @@ else (no coins, no items).
   switch is off (`Chaos.beta.enabled = false`, the launch config), so testers do not see it in the beta. It has the lowest
   priority (`at = 0`), so any earned title wins the default plate. A manual row (`INSERT IGNORE INTO chaos_beta_testers
   (account_id, first_at) VALUES (<account>, 0)`) grants it to one account after a restart (the answer is cached per account).
-- **Tests:** `tests/beta_tester_test.lua` (windows, SQL, the title only with the beta off, the engine on an in-memory table).
+- **Tests:** `tests/beta_tester_test.lua` (windows, SQL, the title only with the beta off, the engine on an in-memory table). On a real server: below.
+
+### Beta tester window in CI
+
+Manual workflow `.github/workflows/beta-window-live.yml` (Actions > Beta window live > Run workflow, about 35 minutes): B11 of
+docs/BETA_READINESS.md on a real server. Input: `release_tag` (`winpkg-N`; empty: the newest).
+
+- **Server.** `tools/ci/unity_live_check.sh --serve-only`, as the live login queue run. Then `tools/ci/beta_window_live.py run` stops that
+  `tfs` and starts its own three times on the same database.
+- **Window.** Read from the `beta_config.lua` installed in the server of the run: the last row of `tester.windows`. The shifted times are
+  computed from it; no date is written in the check. So **a wrong date in the config does not turn the run red**: the job summary starts with the
+  window it read (opening and end, Brasilia time) and whoever started the run compares it with the owner's decision. No window, a date the game
+  cannot read, an end before the opening, a last row that is not the latest or one under 15 minutes: red, with that cause.
+- **Clock.** libfaketime, as in "Launch rehearsal (O441)": `LD_PRELOAD`, zone America/Sao_Paulo, rate 1. Each boundary is crossed by
+  waiting. Every time that counts is of the `tfs` process: Lua's
+  `os.time` (the window, `first_at`) and the engine's `time()` (`players.lastlogin`). MariaDB stays on the real clock: no query of this path
+  asks it for the time.
+- **What the server saw.** The TEST ONLY script `tools/ci/beta_window_probe.lua` is copied into the server of the run only. It writes the
+  server's clock, the windows as `beta_core.lua` parsed them and each login with its time. The checks judge by those times.
+- **Starts.** `abertura`: one account in the last minute before the window (no row) and again in its first minute (a row); a new account, its
+  second character and its first one again (one row, unchanged; the starter coins once). `fechamento`: one account in the last minute of the
+  window (a row), another in the first minute after it (no row). The config counts in minutes, so a boundary one minute off turns one of these
+  four red; the summary has a table of the four with the server's time. `lancamento`: a day later, with `enabled = false` in the run's copy of `beta_config.lua`, as docs/LAUNCH.md
+  orders. The title is held back while that switch is on (`abertura` checks that a recorded account does not have it yet), so only here it can be
+  listed, hidden, worn, seen by another player and kept at a
+  relog. The account without a row does not have it.
+- **A login counts** when the server's login event wrote it, the client got its login packet and stayed 6 s, and `players.lastlogin` has that
+  time. Without that, "no row" is a failure.
+- **Red** when the server does not start, a check fails or a check never ran. The job summary and the artifact `beta-window-live` start with
+  the cause (pt-BR), then the time the server saw at every login and a table per case; `server-console-tail.txt` has the secrets cut.
+- Tests: `tools/ci/beta_window_live_test.py`: a model of the server with one defect at a time, each red at its own check; the client on a
+  fake server; the probe on the game's own core (Lua in CI only).
+- **Not covered:** the campaign map, the wipe (`launch_wipe.py` has its own test) and the picture of the plate on the screen.
+
+**Still open:** the first run of this workflow.
 
 ## Ascended Omens and the Cinderheart (`uber.lua`, `uber_core.lua`, `uber_config.lua`, `tools/install_ascended.py`)
 
@@ -36990,6 +37131,41 @@ player reads changes.
   Codex and wiki texts generated from server tables, chat lines a boss says through `<voice>` (they say no name), stock base
   bosses. Tests: `tools/gen_boss_names_test.py`, `tests/i18n_test.lua` and `tests/look_i18n_test.lua` (server loop).
 
+## Campaign place names in English (O1064)
+
+Owner 2026-12-22, option A, first step: a player who reads English sees the cities, zones and acts of the campaign in English.
+`campaign_world.json` names them in pt-BR; that name stays the key everywhere (map, ids, saved progress, zone order). No world
+needs a new install: the name is turned at the moment it is sent. A pt-BR player reads the text of before.
+
+* **The table:** `data/lib/campaign_place_names_en.csv` (name, en, why), by hand: 33 names of the owner's list, Ostenvale (the
+  same in both), "Prologue", "Act I" to "Act VI", "Chapter I: Broken Coast",
+  and the 32 names of chapters II to V (owner 2026-12-23): 25 zones carry the English name of the hunt they come from.
+* **A new place:** `tools/gen_place_names.py --check` (CI) fails on a city, zone or act label of `campaign_world.json` without a
+  row, a row that names no place, two places with one English name or a stale Lua table; `--missing` lists what lacks,
+  `--write` writes `data/lib/chaos_place_names.lua`. The table also holds the names without accents (the town names of the map).
+* **Texts:** `ChaosI18n.text` swaps an argument that is a place name (so `Chaos.t`, `npcText`, `Chaos.broadcast` and the deferred
+  texts), and the names inside a text without arguments that is no key; `ChaosI18n.translate` the names inside a finished
+  text. `ChaosI18n.placeText(lang, text)` does "Campos de Varn (15-35)" by whole names, the longest first. `tostring()` of a
+  deferred text keeps the pt-BR names: such a string may be stored and shown to a pt-BR player.
+* **Fields sent outside `Chaos.t`:** `Chaos.placeNames(player, value, keys)` on a string, or on the fields `keys` of a payload (a
+  copy; the very same table for pt-BR). Used by the waypoint window (city, zones, act labels), the instance list, the campaign
+  tracker and chapter window, the quest guide, map marks and goals, the invasion HUD, event calendar and login lines,
+  professions, Boss Spawns, bestiary, monster inspect, item finder, loadouts, mini-events, the wandering paths, the marks a
+  tale shows, and the buff bar (Golden Hour, Chaos Storm, a Victory of one area: the text goes on a copy, the kept items stay
+  as they are). The house broker answers to both names of a town. The tales (`tales_config.lua`) write the English name in their English text.
+* **The language comes late:** a client's hello may come after the map marks were sent. `ChaosI18n.onLang` runs when the hello
+  changes the language; `poi.lua` sends the marks and goals again. The buff bar's next look (a second at most) sees the new text.
+* **A text made in one file and sent by another:** `READERS` in `tools/gen_place_names.py` lists every file of `server/data` that
+  reads a place's name (an area, zone, city or town, the map marks) with the file whose `Chaos.placeNames` it goes through, or
+  why it needs none. `--check` fails on a file without a row, a stale row and a file named there without the call. It works per
+  file: a new line in a listed file, or a name read under another word, is not seen. Staff texts (`admin/`) are left out.
+* **Left in pt-BR for now:** what is written with the world (signs, house names such as "O Mirante, House 3", the lines and
+  names of the generated NPCs), the event calendar of the login screen (no language known there), Discord rows, staff texts.
+  A name a player types that equals a place name word for word is swapped for English readers too.
+* **Tests:** `tools/gen_place_names_test.py`, `tests/place_names_test.lua`, and the O1064 parts of `campaign_engine_test.lua`,
+  `i18n_test.lua`, `tales_test.lua`, `events_schedule_test.lua`, `service_npcs_test.lua`, `buffparty_glue_test.lua` (the message
+  the buff bar sends).
+
 ## Smart loot (`smartloot.lua`, `smartloot_core.lua`, `smartloot_config.lua`)
 
 Owner goal (2026-10-15): drops should feel relevant. A gear drop that nobody near the corpse can wear (a wand in a Warrior
@@ -38925,8 +39101,17 @@ there. The real folder and the database are not touched; the SQL step lists its 
 - **The report.** The summary counts the files that differ between the start and the end of the run, in a real run too. A file
   that one step rewrites and a later one puts back is named by its steps and counted on a line of its own, not as a change.
 - **Links.** A symbolic link of the server folder is copied as the file or folder it names, so no write goes through it.
-- **Cost.** About the time of a real run, and room for the map twice in the temporary folder (`TMPDIR` moves it).
-  `chaos_update.sh` runs it on the server before every update, while the game is up.
+- **Cost.** About the time of a real run, and room in the temporary folder (`TMPDIR` moves it).
+- **Room.** Checked before anything is copied. Without it the run stops: what it needs, what is free, in which folder. Nothing is copied or changed.
+  The estimate (`dry_peak`) is the copy, two more maps (`.otbm.bak`, `.otbm.tmp`), 9 bytes for every byte of the map (the parsed map, `.npz`), the
+  world folder twice with `--world`, and 256 MB for the compiled plans and what the steps add. 1 GB more stays free for the game and the database
+  (`chaos_failsafe.py` `diskMinFreeMB`). Measured on the base map of 197 MB: 2,005 MB at the peak, 1,339 MB of them the parsed map (6.8 bytes a byte).
+  The 9 covers the worst small map, 8.1 (`tools/install_content_areas_test.py` holds it).
+- **On the server.** `chaos_update.sh` runs it before every update, while the game is up, in `/var/tmp` and not in `/tmp`, which is memory on some
+  systems. `CHAOS_WORK_DIR` moves it: the folder of `chaos_kit_update.sh`, and `chaos-ctl.sh update` hands over the one set there. The error shows in the
+  terminal, in `/var/lib/chaos/deploy/update-*.log` and in the update log of the admin app; the old release goes on and the checkout goes back.
+  The first update to this version still uses `/tmp`: the `chaos_update.sh` that runs is the one of the release before.
+  When `/tmp` is too small for it, run that one from the shell with `TMPDIR=/var/tmp` in front.
 - Tests: `tools/install_all_lookchain_test.py`; `tools/ci/clean_install.py` runs it on a clean server.
 
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)
@@ -40589,6 +40774,7 @@ never a guess.
 | `patch_notes` | `data/patchnotes/LAUNCHDATE.md` and `.pt-br.md` | | either missing; skipped (OK, "not checked") while no launch date is set |
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest database dump of the backup folder (`CHAOS_BACKUP_DIR/db/chaos-db-*.sql.gz`, `backup.sh`); a `.partial` of a killed run, the data archive and other files do not count | none | 24 hours old or more |
+| `offsite` | the copy off the machine (gate B13), the same with `--beta`: a target in the env file (`CHAOS_BACKUP_REMOTE` or `CHAOS_BACKUP_RSYNC`) and `.offsite_last` of the backup folder, which `backup_offsite.sh` writes with its log line `offsite: done`. The target is not asked and never printed | no target ("offsite: not configured" proves nothing), nothing ever sent, no database dump in the last copy, 26 hours old or more | the copy is not encrypted |
 | `checkout` | the checkout of `CHAOS_REPO`: branch, short commit, clean or dirty | not a checkout | dirty, or not on `main` (a detached head at the commit `main` points to counts as main) |
 | `mc_salt` | the length of `CHAOS_MC_SALT` in the env file (the /ipallow salt, "Multi-client"; the value is never read out) | missing, empty or below 32 characters (every allowance would end at the next restart), or no env file | |
 
@@ -45742,7 +45928,7 @@ must parse with the guard's scanner, and the copy must carry the source's sha256
 **Steps that assume the base map.** While the marker names the mapName of `config.lua`, or a run installs a world, these
 steps of `install_all.py` are skipped with a WARNING each (`OLD_MAP_STEPS`). They patch positions, ids or spawn entries
 of the base map, or place content at them: `spawns`, `spawnfields`, `huntroofs`, `towns`, `houses`, `rewardchests`,
-`contentareas`, `apexhunts`, `ownermonsters`, `packmonsters`, `bananamonsters`, `importrooms`, `realmfrontier`,
+`contentareas`, `importrooms`, `realmfrontier`,
 `mapfixes`, `deadholes`, `startchest`, `templetidy`, `lavaedges`, `cryptfloors`, `huntgates`, `huntannexes`,
 `waystonetrim`, `questshowcase`, `decorflamesmap`, `xmascheck`, `hubnpcs`, `poi`. `lategame` runs safely: it writes the
 experience stages only and leaves the spawn rows of `late_game_spawns.csv` out. The run ends with one line that counts
@@ -46723,6 +46909,53 @@ hunts go on in a fourth continent, Os Confins (The Reaches), linked on foot like
   A Jornada and Os Confins), only when the character has a post zone.
 - **Experience.** The stages fall from x15 at 701 to x4 from 2460 (`late_game.py` LATE_STAGES, see "Experience
   stages"). Paragon starts at 1000, so past it the boss first kills are the steady Paragon source.
+
+## The Reaches, chapters II to V (O1083) (`campaign_world.json`, `monster/monsters/chaos/campaign_bosses/`, `tools/install_apex_hunts.py`)
+
+Owner 2026-12-23: "pode criar as caçadas acima do nível 1000". The campaign world had no hunt past 700. The Reaches go on to
+level 2500 now: 26 hunts in four chapters, in the pattern of chapter I (O1052). Chapter II (700-1000) is the bridge: the chapters open in
+order, so a hunt of level 1000 behind an empty stretch of 300 levels would not be reached.
+
+| Chapter | Levels | City | Hunts (first level) | Boss |
+|---|---|---|---|---|
+| II: Terras sem Lua | 700-1000 | the city before | Mármore Negro (700), Mata das Bruxas (750), Cripta do Pranto (805), Enseada dos Corsários (845), Brejo das Presas (895), Ilha do Vento Branco (945) | Orvhast the Moonless |
+| III: Reino de Vidro | 1000-1500 | Vigia de Vidro | Fundição de Escória (1000), Charneca Escaldada (1070), Relicário Oco (1140), Salões do Crepúsculo (1210), Covas do Verme (1250), Lodo da Forca (1290), Serra dos Calafrios (1390) | Serravine the Shattered Pane |
+| IV: Abismo Aberto | 1490-2000 | the city before | Ermo da Bigorna (1490), Bosque da Carniça (1570), Cofres do Pavor (1650), Santuário Pálido (1750), Cicatriz do Mundo (1820), Cratera da Meia-Noite (1900) | Threnmaw the Endless |
+| V: O Fim do Mapa | 2000-2500 | Último Farol | Atoleiro Sombrio (2000), Estepe da Ira (2090), Travessia da Mágoa (2180), Vilarejo das Cinzas (2280), Veios de Brasa (2350), Necrópole da Lanterna (2390), Goela Umbral (2450) | Noctivar the Last Horizon |
+
+- **Hunts.** Each names its monsters (all within 60 levels of its band) and the planner plan it comes from (`from`). Every level from
+  400 to 2500 has a hunt, every band of the Forge's health panel from 700 on at least three (`world_gen_test.py`).
+- **Cities.** Two small ones: Vigia de Vidro (chapter III) and Último Farol (chapter V). Chapters II and IV use the city before them.
+  The Keeper of the Pinnacle (level 1800) moves to Vigia de Vidro by the rule of `npc_home`; no other level NPC moves.
+- **Bosses.** Four of our own, in `campaign_bosses_config.lua` with `post = true`: 150 s alone for the median class at the level
+  (`boss_length_model.py` CAMPAIGN_BOSSES), the strongest hit at most 25% of its health, the hit cap of the act bosses
+  (`campaign_boss_model.py`), a profile each in `boss_mechanics_config.lua` (Noctivar has three phases). The dungeon bosses of these levels
+  are not used: their health belongs to the dungeon and their kill to its quest. Each wears a big outfit of the pair that no other
+  monster has (3211, 1175, 3223, 3219); no outfit made for them and no effect layer of their own yet.
+- **Reward.** The first kill of each gives a boss point (`bosspoints_config.lua` ids 12-15), as Vharzul's.
+- **Monsters of 2100-2500 on a generated world.** The steps `apexhunts`, `ownermonsters`, `packmonsters` and `bananamonsters` were
+  skipped there as base map steps, so 15 monsters would have kept their stand-in looks. They run with `--looks-only` now: the
+  monster files take the new look, the bounty pool gets a row for each one the world spawns, no pack moves.
+- **Every chapter is one piece of land.** With 34 areas the layout first grew chapter III on both sides of chapter I's land bridge: a land
+  tile belongs to the act of its nearest area, so chapter III was in two parts, and in each copy half of it could not be reached. A box is
+  placed only where no act's land lies across a way of the layout's tree now (`world_continent.py` `uncut`, `CORRIDOR`), and
+  `world_campaign.layout_errors` names a cut in a tenth of a second, before anything compiles (`cut_ways`, `world_gen_test.py`).
+- **A passage between two acts joins open land.** It took the crossing nearest the last hunt, and one began on 24 tiles of land the hill of
+  the Faceless Throne closed round: nobody could walk on to the Reaches. A pocket of fewer than `PASS_POCKET` (400) tiles is passed over
+  now (`act_passage`, `world_gen_test.py`).
+- **Build time.** The world is about twice as large. The coast mend looks at the coast only, not at the whole map each round (same tiles,
+  held on 60 random coasts), the view check reads its tiles in one array, and the build runs with the cyclic garbage collector off.
+- **Audit.** `campaign_audit.py` reads the hits of our own monster files too (`own_hit_rows`), so no hunt is `unmeasured` by the one
+  hit rule.
+- **Installing.** The new land lies north of the old one, so every place of the campaign moves. A server needs the world installed
+  again: the workflow World release, then the admin app, Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado.
+
+- **Roads over rock.** The mud road has no edge with the rock and rift floors. `road_over_rock` gives the bare earth of the coast
+  art to the road tiles within two tiles of such a floor: its edge lies over any floor.
+  `join_floors` gives the small patches their neighbour's floor first, with the roads left out, and lays a strip of earth one
+  tile wide where two big floors meet with no edge (`earth_seams`).
+- **A black position alone.** `fill_view_black` walks out from the tiles beside the black. A position with none beside it now
+  takes the ground of the nearest tile.
 
 ## No black in view of the campaign (O1063) (`tools/world_campaign.py`)
 
@@ -48823,8 +49056,9 @@ An attack is an attack kit spec (`AttackKit.cast(key, creature, variant)` of `_a
 also a cast of each on a fake engine): `chain` (jumps, jumpRadius, falloff), `zone` (radius, pulses, pulseMs), `delayed`
 (radius, delayMs, warnFx: a warning on the tiles, the blast later), `cross` (arm, diagonal), `rain` (radius, drops,
 dropMs: random tiles), `dash` (length, leap, width: the caster moves, stops before a blocked tile unless it leaps),
-`bend` (length: a beam that turns toward the target) and `phased` (phases of {atMs, ring or radius, mult}: the
-ultimate). `at = "self"` centres one on the caster. A later step finds its creatures when it lands and does nothing
+`bend` (length: a beam that turns toward the target), `phased` (phases of {atMs, ring or radius, mult}: the
+ultimate) and `drawn` (O1079, the spell editor of the Forge: up to 12 `frames` of {atMs, rows, mult, warn}, rows of `#` hit,
+`.` none, `o` the centre, `O` the centre hit; `turn` turns a drawing made facing north). `at = "self"` centres one on the caster. A later step finds its creatures when it lands and does nothing
 when the caster died or logged out.
 
 **Auras and debuffs.** `class_auras_core.lua` is the party aura rule of the Templar made general: an aura has a kind

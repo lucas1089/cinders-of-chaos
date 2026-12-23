@@ -43,7 +43,7 @@ Registre o andamento das tarefas nos PRs e em [ROADMAP.md](ROADMAP.md).
 - Preserve a fantasia sombria, a arte original e a paleta do Cinders.
   Use referências de RPG de ação para entender interações, posições e
   atalhos. Descreva ideias com palavras próprias.
-- A prioridade do beta previsto para 29/01/2027, às 15h, é o mapa novo,
+- A prioridade do beta previsto para 29/01/2027, às 14h, é o mapa novo,
   o balanceamento e o acabamento. Consulte [BETA.md](docs/BETA.md) e
   [BETA_READINESS.md](docs/BETA_READINESS.md) para datas e critérios atuais.
 - A campanha introduz mecânicas permanentes e sazonais, passa pelo prólogo

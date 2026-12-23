@@ -127,7 +127,26 @@ def worldwalk_facts(d, errors=0):
             'deaths_session': d.get('deaths_session'),
             'again_counts': d.get('again_counts') or {}, 'changed': d.get('changed') or {},
             'finding_spots': {k: ps for k, ps in spots.items() if ps}, 'findings': {k: v.get('n', 0) for k, v in findings.items()},
-            'story': d.get('story') or {}, 'stuck': d.get('stuck') or []}
+            'story': d.get('story') or {}, 'stuck': d.get('stuck') or [], 'death_log': d.get('death_log') or []}
+
+
+def story_extra(story, deaths):
+    """the test gold of each story bot and every death record (tester_core.death_entry) as Markdown lines; [] when a run has neither.
+    story: [(bot label, its numbers)], deaths: [(bot label, entry)]"""
+    if not deaths and not any(isinstance(v.get('test_gold'), dict) for _, v in story):
+        return []
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'tools'))   # merge never ran worldwalk_facts
+    import tester_core as TC
+    import tester_worldwalk as TWW
+    gold = [(b, v['test_gold']) for b, v in story if isinstance(v.get('test_gold'), dict)]
+    out = []
+    if gold:
+        out += ['Test gold: given to the bot, not earned in the campaign.', '', '| bot | total (setup, helper, kit) |', '|---|---|']
+        out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in gold] + ['']
+    if deaths:
+        out += ['Deaths: what each bot wore, held and faced.', '', '| bot | level | target | record |', '|---|---|---|---|']
+        out += ['| %s | %s | %s | %s |' % (cell(b), cell(e.get('level')), cell(e.get('target')), cell(TC.death_line(e), 700)) for b, e in deaths] + ['']
+    return out
 
 
 def cell(text, width=300):
@@ -216,6 +235,7 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
                         cell(v.get('level')), cell(v.get('deaths_session', '')), cell(v.get('room_fails', '')),
                         cell(potions), cell('%s %s' % (last.get('key', ''), last.get('reason', '')))))
                 out.append('')
+                out += story_extra(sorted(w['story'].items()), [(e.get('bot'), e) for e in w.get('death_log') or []])
             out += ['| result | region | kind | target | at | bot | secs | reason |', '|---|---|---|---|---|---|---|---|']
             for r in w['rows']:
                 out.append('| %s | %s | %s | %s | %s | %s | %s | %s |' % (
@@ -330,7 +350,7 @@ def act_name(i):
 def merge_facts(reports):
     """[(label, live-testers-report.json data)] of the campaign matrix jobs -> one view: the server errors deduplicated (the same group
     once, its counts summed, the jobs that saw it), deaths, stuck spots and the completion by act and by bot"""
-    errors, order, acts, bots = {}, [], {}, []
+    errors, order, acts, bots, deaths = {}, [], {}, [], []
     for label, d in reports:
         for e in (d or {}).get('server_errors') or []:
             key = e.get('key') or re.sub(r'\d+', 'N', ' | '.join(l.strip() for l in (e.get('lines') or [])[:6]))[:400]
@@ -342,6 +362,7 @@ def merge_facts(reports):
             if label not in g['jobs']:
                 g['jobs'].append(label)
         w = (d or {}).get('worldwalk') or {}
+        deaths += [dict(e, job=label) for e in w.get('death_log') or []]
         for name, v in sorted((w.get('story') or {}).items()):
             first = (v.get('acts') or [None])[0]
             a = acts.setdefault(first, {'act': first, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'deaths_session': 0, 'stuck': 0,
@@ -363,7 +384,7 @@ def merge_facts(reports):
     for a in acts.values():
         a['rate'] = round(a['done'] / a['bots'], 3) if a['bots'] else 0.0
     rows = sorted(acts.values(), key=lambda a: (not isinstance(a['act'], int), str(a['act']) if not isinstance(a['act'], int) else '%02d' % a['act']))
-    return {'acts': rows, 'bots': bots, 'errors': [errors[k] for k in order],
+    return {'acts': rows, 'bots': bots, 'death_log': deaths, 'errors': [errors[k] for k in order],
             'totals': {'bots': len(bots), 'done': sum(1 for b in bots if b.get('done')), 'deaths': sum(int(b.get('deaths') or 0) for b in bots),
                        'deaths_session': sum(int(b.get('deaths_session') or 0) for b in bots),
                        'stuck': sum(int(b.get('stuck') or 0) for b in bots), 'jobs': len(reports)}}
@@ -386,6 +407,8 @@ def merge_markdown(m):
             cell(b['job']), cell(b['bot']), cell('-'.join(str(x) for x in b.get('acts') or [])), int(b.get('ok') or 0), int(b.get('planned') or 0),
             int(b.get('deaths') or 0), int(b.get('retries') or 0), int(b.get('stuck') or 0), cell(b.get('outcome')), cell(b.get('level')),
             cell('%s %s' % (b.get('last_key') or '', b.get('last_reason') or ''), 160)))
+    out += [''] + story_extra([('%s %s' % (b['job'], b['bot']), b) for b in m['bots']],
+                              [('%s %s' % (e.get('job'), e.get('bot')), e) for e in m.get('death_log') or []])
     out += ['', '### Server errors (deduplicated across the jobs)', '']
     if m['errors']:
         out += ['| count | jobs | first line |', '|---|---|---|']

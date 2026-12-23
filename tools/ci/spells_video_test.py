@@ -5,7 +5,8 @@ tools/ci/unity_live_check.sh, the test-only client module test_spelltour and the
   python3 -I tools/ci/spells_video_test.py
 
 The script run (`SpellsVideoRun`) uses a fake client (a shell script that writes the module's log lines) and the real Xvfb and ffmpeg; it is
-skipped when either is missing. No server, no client build, no sprite.
+skipped when either is missing. On a CI runner (CI=true) nothing is skipped: a missing tool or module fails the test. No server, no client
+build, no sprite.
 """
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ON_CI = os.environ.get('CI') == 'true'   # the ci.yml step installs every tool: a missing one is a failure there, not a skip
 
 
 def read(*parts):
@@ -60,6 +62,8 @@ class Static(unittest.TestCase):
         try:
             import yaml
         except ImportError:
+            if ON_CI:
+                raise
             return
         d = yaml.safe_load(wf)
         self.assertEqual(list(d[True]), ['workflow_dispatch'])
@@ -274,7 +278,7 @@ class Static(unittest.TestCase):
         for i in (260, 267, 269, 274, 277, 278, 358, 419, 440):
             self.assertEqual(distances[i], 1)
 
-    @unittest.skipUnless(shutil.which('awk'), 'needs awk')
+    @unittest.skipUnless(ON_CI or shutil.which('awk'), 'needs awk')
     def test_templar_stage_matches_client_casts(self):
         sh = read('tools', 'ci', 'spells_video.sh')
         program = sh.split('if ! awk -v key=')[1].split("'")[1]
@@ -329,7 +333,7 @@ echo "[info] spelltour: done ok script played"
 """
 
 
-@unittest.skipUnless(shutil.which('Xvfb') and shutil.which('ffmpeg') and shutil.which('ffprobe'), 'needs Xvfb, ffmpeg and ffprobe')
+@unittest.skipUnless(ON_CI or (shutil.which('Xvfb') and shutil.which('ffmpeg') and shutil.which('ffprobe')), 'needs Xvfb, ffmpeg and ffprobe')
 class SpellsVideoRun(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix='spellsvideo_')

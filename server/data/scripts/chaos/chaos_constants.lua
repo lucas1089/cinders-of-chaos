@@ -68,6 +68,10 @@ end
 
 Chaos = {}
 Chaos.place = ChaosPlace.place
+-- the campaign places of a text or payload in the player's language: i18n_core.lua puts the real one here (O1064)
+function Chaos.placeNames(_, value)
+	return value
+end
 
 -- ---------------------------------------------------------------------------
 -- Extended opcodes

@@ -243,7 +243,7 @@ class ItemStore:
         self.cfg = cfg
         self.items_index = items_index
         self.monster_store = monster_store
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # detail() asks itself again under another source
         self.uniques: Dict[int, Dict[str, Any]] = {}
         self.csv_items: Dict[int, Dict[str, Any]] = {}
         self.base_items: Dict[int, Dict[str, Any]] = {}
@@ -327,6 +327,16 @@ class ItemStore:
                                 cur["sources"].append(p.name)
                 except OSError:
                     continue
+
+        # 2b. The loot pictures of the pairs (O908, O914): they stand in generated Lua tables, not in a CSV
+        for p in sorted((repo / "server" / "data" / "lib").glob("chaos_loot_icons*_ids.lua")):
+            for key, sid_s, cat, nm in re.findall(r'\["([^"]+)"\] = \{id = (\d+), category = "([^"]+)",(?: kind = "[^"]+",)? name = "([^"]+)"', p.read_text(encoding="utf-8", errors="ignore")):
+                sid = int(sid_s)
+                max_sid = max(max_sid, sid)
+                csv_items.setdefault(sid, {
+                    "id": sid, "client_id": sid - 4000, "name": nm, "key": key, "kind": cat, "mode": "", "file": f"server/data/lib/{p.name}", "extra_raw": "",
+                    "extra_pairs": [], "level": 0, "set": "", "price": self.items_index.price_of(sid), "sources": [p.name],
+                })
 
         # 3. Base items (names + values)
         base_items: Dict[int, Dict[str, Any]] = {}

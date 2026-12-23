@@ -246,6 +246,7 @@ def load_closed_lists(repo_dir: Path) -> Dict[str, Any]:
         "elements": list(fmx.ELEMENTS),
         "magic_effects": sorted(fmx.MAGIC_EFFECTS),
         "shoot_effects": sorted(fmx.SHOOT_EFFECTS),
+        "effect_hashes": sorted(fmx.MAGIC_EFFECT_HASHES | fmx.SHOOT_EFFECT_HASHES),
         "spells": sorted(fmx.known_spells()),
         "builtin_spells": sorted(fmx.BUILTIN_SPELLS),
         "damage_spells": sorted(fmx.DAMAGE_SPELLS),

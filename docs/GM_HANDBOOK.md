@@ -293,7 +293,8 @@ A duplicated item or currency is a server bug first and a ban second. Do not tel
 
 ## 7. Escalation
 
-The levels (decided). The names and contacts of each level are in the staff contact list, not in this repository:
+The levels (decided). The names and contacts of each level are in the staff contact list, not in this repository.
+In the January 2027 beta the owner holds all four levels alone (section 8):
 
 | Level | Who | When |
 |---|---|---|
@@ -305,7 +306,7 @@ The levels (decided). The names and contacts of each level are in the staff cont
 - **Crash or hang:** the server restarts itself (docs/LAUNCH.md section 5); the developer reads the crash record. Two
   crashes within an hour: level 4 decides whether to keep the server closed.
 - **Dupe or exploit in progress:** close the server to players at once (a god: admin panel Server > Open / close; or
-  the developer on the machine: `ufw insert 1 deny 7172/tcp`, docs/LAUNCH.md "Incident runbook"), then level 4.
+  the developer on the machine: `ufw deny 7172/tcp`, docs/LAUNCH.md "Incident runbook"), then level 4.
 - **Payments:** any donation question goes to level 4; staff never promise refunds.
 - Every escalation gets a line in the handover note: time, who, what, the result.
 - The server-side steps for each kind of incident (server down, crash loop, rollback, ...) are in docs/LAUNCH.md
@@ -313,7 +314,13 @@ The levels (decided). The names and contacts of each level are in the staff cont
 
 ## 8. Beta notes
 
-During the beta weekends (docs/BETA.md):
+During the January 2027 beta (docs/BETA.md):
+- The owner is the whole staff: gamemaster, administrator and developer on call (decided 2026-12-22, docs/BETA.md
+  section 10). There are no shifts. Escalating means stopping the smaller task first.
+- "Within the shift" (section 3) becomes the answer time of docs/BETA.md section 10, approved by the owner on 2026-12-22.
+  The handover note becomes the owner's note of the day.
+- The appeal rule (section 4) needs a second administrator, and this beta has none. Proposed: the owner reads the appeal
+  again on another day, with the evidence.
 - Progress will be wiped before launch; say so whenever asked, never promise anything will be kept.
 - Test coins: only the grant of docs/BETA.md section 4, by an administrator. Gamemasters give nothing.
 - Prepared test characters for the group tests are made by administrators on separate test accounts, never on a
