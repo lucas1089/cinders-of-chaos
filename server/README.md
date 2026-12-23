@@ -48791,8 +48791,9 @@ An attack is an attack kit spec (`AttackKit.cast(key, creature, variant)` of `_a
 also a cast of each on a fake engine): `chain` (jumps, jumpRadius, falloff), `zone` (radius, pulses, pulseMs), `delayed`
 (radius, delayMs, warnFx: a warning on the tiles, the blast later), `cross` (arm, diagonal), `rain` (radius, drops,
 dropMs: random tiles), `dash` (length, leap, width: the caster moves, stops before a blocked tile unless it leaps),
-`bend` (length: a beam that turns toward the target) and `phased` (phases of {atMs, ring or radius, mult}: the
-ultimate). `at = "self"` centres one on the caster. A later step finds its creatures when it lands and does nothing
+`bend` (length: a beam that turns toward the target), `phased` (phases of {atMs, ring or radius, mult}: the
+ultimate) and `drawn` (O1079, the spell editor of the Forge: up to 12 `frames` of {atMs, rows, mult, warn}, rows of `#` hit,
+`.` none, `o` the centre, `O` the centre hit; `turn` turns a drawing made facing north). `at = "self"` centres one on the caster. A later step finds its creatures when it lands and does nothing
 when the caster died or logged out.
 
 **Auras and debuffs.** `class_auras_core.lua` is the party aura rule of the Templar made general: an aura has a kind

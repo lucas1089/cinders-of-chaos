@@ -186,7 +186,10 @@ class ConfigsStore:
 
     # ---------------------------------------------------------------- trying a change
     def try_change(self, rel: str, old: str, new: str, checks: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
-        """runs the checks on a copy of the repository that holds the change; the real files are not touched"""
+        return self.try_files({rel: (old, new)}, checks, label)
+
+    def try_files(self, files: Dict[str, Tuple[str, str]], checks: List[Dict[str, Any]], label: str, before: Tuple[Dict[str, Any], ...] = ()) -> Dict[str, Any]:
+        """`before`: what makes generated files again in the copy first, one after another. Runs the checks on a copy of the repository that holds the change; the real files are not touched"""
         trials = self.repo / "tools" / "forge" / "out" / "trial"
         for left in trials.iterdir() if trials.is_dir() else ():  # a Forge that was closed during a trial leaves its copy
             if re.fullmatch(r"[0-9a-f]{12}", left.name) and not left.is_symlink() and time.time() - left.stat().st_mtime > 3600:
@@ -196,15 +199,21 @@ class ConfigsStore:
         def run(rec: JobRecord) -> None:
             try:
                 self._copy(folder)
-                target = folder / rel
-                self._put(target, new)
+                for rel, (_, new) in files.items():
+                    self._put(folder / rel, new)
+                for c in before:
+                    if not rec.cancel_requested:
+                        self._side_by_side(rec, folder, [c])
                 rows = self._side_by_side(rec, folder, checks)
                 red = [r for r in rows if r["status"] == "failed"]
                 if red and not rec.cancel_requested:  # was it red before the change too?
-                    self._put(target, old)
-                    before = {r["label"]: r["status"] for r in self._side_by_side(None, folder, [c for c in checks if c["label"] in {r["label"] for r in red}])}
+                    for rel, (old, _) in files.items():
+                        self._put(folder / rel, old)
+                    for c in before:
+                        self._side_by_side(None, folder, [c])
+                    was = {r["label"]: r["status"] for r in self._side_by_side(None, folder, [c for c in checks if c["label"] in {r["label"] for r in red}])}
                     for r in red:
-                        if before.get(r["label"]) == "failed":
+                        if was.get(r["label"]) == "failed":
                             r["status"], r["before"] = "skipped", True
                 rec.result = {"checks": rows}
                 rec.output = "\n\n".join(f"$ {r['command']}\n{r['output']}" for r in rows if r["status"] == "failed")

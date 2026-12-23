@@ -214,6 +214,7 @@ O jeito de cada decoração vale também nos geradores e nos cenários por palav
   - **Navegador do par:** todos os ids de itens, roupas, efeitos e mísseis, com animação, flags, filtros e quem usa (O1074).
   - **Montador de objeto:** uma sprite aprovada ou um PNG nosso vira item ou roupa do próximo par, por um construtor. Um par nunca é editado à mão (O1075).
   - **Efeito e projétil:** o mesmo montador corta os quadros, gira para as oito direções, centra no alvo e dá o id (O1078).
+  - **Desenhar magia:** a área nos quadrados, os efeitos, a magia tocando e o dano por nível (O1079).
   - **Testar no jogo:** um servidor local com o que foi editado e o cliente no lugar (O1076).
   - **Publicar:** o que mudou, as checagens, o commit, o envio e o PR em rascunho (O1077).
 - **Na Forge, estúdio visual de revisão, exportação e refinamento iterativo:**

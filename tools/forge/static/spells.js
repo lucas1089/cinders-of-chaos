@@ -250,6 +250,7 @@
     $('sp-file').textContent = state.detail.file || '';
     $('sp-dirty-badge').classList.toggle('hidden', !state.dirty);
     $('btn-sp-revert').classList.toggle('hidden', !state.dirty);
+    $('btn-sp-draw').classList.toggle('hidden', !(state.detail && state.detail.drawable));
     $('sp-readonly-banner').classList.toggle('hidden', state.detail.editable);
     renderSubtabs();
     renderSubtabBody();
@@ -701,6 +702,10 @@
     $('btn-spell-new').addEventListener('click', openCreateSpellModal);
     $('btn-scr-preview').addEventListener('click', () => submitCreateSpell(true));
     $('btn-scr-confirm').addEventListener('click', () => submitCreateSpell(false));
+    $('btn-sp-draw').addEventListener('click', () => {
+      if (state.dirty) { B().toast('Grave ou reverta a ficha antes de desenhar.', true); return; }
+      window.ForgeSpellDraw.open(state.selected.id);
+    });
     $('btn-sp-revert').addEventListener('click', () => {
       if (!state.origEntry) return;
       state.entry = JSON.parse(JSON.stringify(state.origEntry));

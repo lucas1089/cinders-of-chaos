@@ -129,6 +129,10 @@ local hexText = "local caster = creature:getPlayer()\n" ..
 assert(B.analyzeScript(hexText).scaling == "magic level", "Bewitching Hex text: " .. tostring(B.analyzeScript(hexText).scaling))
 assert(B.analyzeScript("combat:setParameter(COMBAT_PARAM_TYPE, COMBAT_FIREDAMAGE)\n").scaling == nil, "no input, no text")
 
+-- O1079: a drawn area is shown as it is drawn, the middle 3
+local m, centre = B.drawnArea({shape = "drawn", at = "self", turn = true, frames = {{atMs = 0, rows = {"#", "o"}}, {atMs = 9, rows = {"#..", "..#", ".o."}}, {atMs = 10, rows = {"####", "...o"}, warn = true}}})
+assert(#m == 3 and #m[1] == 3 and m[1][1] == 1 and m[2][2] == 1 and m[2][3] == 1 and m[3][2] == 3 and m[1][2] == 0 and centre == "caster", "a drawn area")
+
 if #problems > 0 then
 	error(#problems .. " spells wrong:\n  " .. table.concat(problems, "\n  "), 0)
 end

@@ -154,7 +154,7 @@ for _, key in ipairs(keys) do
 			eq(s.level, ({500, 800, 1200})[s.quest], key .. " quest level")
 			if s.quest == 1 then eq(tonumber(t:match('%scooldown="(%d+)"')), 13000, key .. " quest 1 cooldown") end
 		end
-		if s.shape == "around" then
+		if s.shape == "around" or (s.shape == "drawn" and s.at == "self") then -- drawn: O1079
 			eq(t:match('selftarget="1"') ~= nil, true, key .. " is self-targeted")
 			eq(t:match('needtarget') == nil, true, key .. " needs no target")
 		else

@@ -272,6 +272,7 @@
               </div>
               <div class="editor-head-actions">
                 <span id="sp-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-sp-draw" class="btn btn-secondary btn-sm hidden" type="button">Desenhar magia</button>
                 <button id="btn-sp-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
               </div>
             </div>
@@ -1095,6 +1096,14 @@
       <div class="modal-body" id="play-body"></div>
     </div>
 
+    <div id="modal-spelldraw" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="sd-title">
+      <div class="modal-head">
+        <h2 id="sd-title">Desenhar magia</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="sd-body"></div>
+    </div>
+
     <div id="modal-publish" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="publish-title">
       <div class="modal-head">
         <h2 id="publish-title">Publicar</h2>
@@ -1308,6 +1317,8 @@
   <script src="/static/luaform.js"></script>
   <script src="/static/items.js"></script>
   <script src="/static/spells.js"></script>
+  <script src="/static/spell_shapes.js"></script>
+  <script src="/static/spelldraw.js"></script>
   <script src="/static/vocations.js"></script>
   <script src="/static/calc.js"></script>
   <script src="/static/npcs.js"></script>
