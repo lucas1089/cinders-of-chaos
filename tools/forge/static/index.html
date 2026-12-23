@@ -89,6 +89,7 @@
               </div>
               <div class="editor-head-actions">
                 <span id="ed-dirty-badge" class="badge badge-warn hidden" data-i18n="unsaved">alterado</span>
+                <button id="btn-bossfight" class="btn btn-secondary btn-sm hidden" type="button">Luta por fases</button>
                 <button id="btn-revert" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="revert">Reverter</button>
               </div>
             </div>
@@ -272,6 +273,7 @@
               </div>
               <div class="editor-head-actions">
                 <span id="sp-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-sp-draw" class="btn btn-secondary btn-sm hidden" type="button">Desenhar magia</button>
                 <button id="btn-sp-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
               </div>
             </div>
@@ -976,6 +978,20 @@
       </section>
 
       <!-- Credits, Audio/QA, Packaging, Client/Site, Configs & Admin Ref (Phase 7) -->
+      <section id="view-health" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1 style="margin:0;font-size:18px">Saúde do conteúdo</h1>
+            <div class="form-actions" style="gap:10px">
+              <input id="health-search" class="input" type="search" placeholder="Filtrar as listas" aria-label="Filtrar as listas">
+              <label class="lf-bool"><input id="health-fine" type="checkbox"> Mostrar os que estão certos</label>
+              <button id="btn-health" class="btn btn-secondary" type="button">Ler de novo</button>
+            </div>
+          </div>
+          <div id="health-body"></div>
+        </div>
+      </section>
+
       <section id="view-credits" class="view-single hidden">
         <div class="wide-shell">
           <div class="wide-head">
@@ -1093,6 +1109,22 @@
         <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
       </div>
       <div class="modal-body" id="play-body"></div>
+    </div>
+
+    <div id="modal-spelldraw" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="sd-title">
+      <div class="modal-head">
+        <h2 id="sd-title">Desenhar magia</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="sd-body"></div>
+    </div>
+
+    <div id="modal-bossfight" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="bf-title">
+      <div class="modal-head">
+        <h2 id="bf-title">Luta do chefe</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="bf-body"></div>
     </div>
 
     <div id="modal-publish" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="publish-title">
@@ -1308,6 +1340,10 @@
   <script src="/static/luaform.js"></script>
   <script src="/static/items.js"></script>
   <script src="/static/spells.js"></script>
+  <script src="/static/spell_shapes.js"></script>
+  <script src="/static/spelldraw.js"></script>
+  <script src="/static/bossfight.js"></script>
+  <script src="/static/health.js"></script>
   <script src="/static/vocations.js"></script>
   <script src="/static/calc.js"></script>
   <script src="/static/npcs.js"></script>

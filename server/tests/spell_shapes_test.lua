@@ -96,6 +96,25 @@ ok(#S.validate({shape = "phased", phases = {{atMs = 0, ring = 1}, {atMs = 0, rin
 ok(#S.validate({shape = "rain", radius = 3, drops = 20, dropMs = 1000}, "r") > 0, "a rain of 19 s is past MAX_MS")
 ok(#S.validate({shape = "spiral"}, "s") == 1, "an unknown shape")
 
+-- O1079: an area drawn tile by tile
+local arrow = {".#.", "###", ".o."}
+local got = S.drawn(arrow)
+ok(#got == 4 and has(got, 0, -2) and has(got, -1, -1) and has(got, 1, -1) and not has(got, 0, 0), "a drawn arrow: the tiles north of its centre")
+eq(#S.drawn({"#O#"}), 3, "a big O is hit too")
+for _, bad in ipairs({{}, {"##"}, {"o.o"}, {"#o", "#"}, {"#x", ".o"}, {("#"):rep(8) .. "o"}, "o"}) do ok(S.drawn(bad) == nil, "a frame refused") end
+local drawnSpec = {shape = "drawn", turn = true, at = "self", frames = {{atMs = 0, rows = {"#", "o"}, warn = true}, {atMs = 400, rows = {"#.", "#.", "o#"}, mult = 0.5}}}
+for dir, want in pairs({[0] = {0, -2}, [1] = {2, 0}, [2] = {0, 2}, [3] = {-2, 0}, [7] = {0, -2}, [5] = {0, 2}}) do
+	local st = S.timeline(drawnSpec, {origin = {x = 50, y = 60, z = 7}, dir = dir})
+	ok(#st == 2 and st[1].warn and st[1].mult == 0 and st[2].mult == 0.5 and #st[2].tiles == 3 and has(st[2].tiles, 50 + want[1], 60 + want[2]), "a drawn area turned to " .. dir)
+end
+eq(S.hitsOnCentre({shape = "drawn", frames = {{atMs = 0, rows = {"O"}, mult = 2}, {atMs = 1, rows = {"o#"}}, {atMs = 2, rows = {"O"}, warn = true}}}), 2, "only the frames that hit the centre count")
+ok(#S.validate(drawnSpec, "w") == 1, "a warning frame needs warnFx")
+drawnSpec.warnFx = "test_warn"
+eq(#S.validate(drawnSpec, "w"), 0, "a sound drawn area")
+ok(#S.validate({shape = "drawn", frames = {{atMs = 5, rows = {"O"}}, {atMs = 5, rows = {"O"}}}}, "w") == 1, "frame times rise")
+ok(#S.validate({shape = "drawn", frames = {{atMs = 7000, rows = {"O"}}}}, "w") == 1, "a frame past MAX_MS")
+ok(#S.validate({shape = "drawn", warnFx = "x", frames = {{atMs = 0, rows = {"O"}, warn = true}}}, "w") == 1, "only warnings hit nobody")
+
 -- ------------------------------------------------------------------------------------------------ the cast on a fake engine
 local world, calls, events, cancels, nextId = {}, {}, {}, {}, 100
 function Position(px, py, pz)
@@ -190,6 +209,7 @@ N.register({
 	t_leap = spec("dash", {id = 266, length = 5, leap = true}),
 	t_rush = spec("dash", {id = 338, length = 3, leap = true}),
 	t_bend = spec("bend", {id = 267, length = 6}),
+	t_drawn = spec("drawn", {id = 269, at = "self", turn = true, fofx = "own_ring", frames = {{atMs = 0, rows = {"#", "o"}, warn = true}, {atMs = 600, rows = {"#", "#", "o"}, mult = 2}}}),
 	t_phased = spec("phased", {id = 268, phases = {{atMs = 0, ring = 1, mult = 1}, {atMs = 500, radius = 1, mult = 2}}}),
 })
 eq(#N.validate(), 0, "the synthetic registry is sound")
@@ -250,6 +270,20 @@ local north, diag = creature(100, 98), creature(101, 101)
 ok(A.cast("t_cross", p, {}), "a self cross casts without a target")
 h = hits()
 ok(#h == 1 and h[1].target == north, "the + hits the straight tile, not the diagonal")
+
+-- a drawn area: the player faces south, so the drawing points south; the warning first, then twice the hit
+reset()
+p = player()
+local south, behind = creature(100, 102), creature(100, 98)
+ok(A.cast("t_drawn", p, {}), "a drawn area round the caster casts without a target")
+eq(#hits(), 0, "its warning frame hits nobody")
+local own = {}
+ChaosForgeFx = {at = function(pos, key) own[#own + 1] = key .. pos.y; return true end}
+run()
+h = hits()
+ok(#h == 1 and h[1].target == south and h[1].lo == base * 2, "the second frame hits what stands south, twice")
+eq(table.concat(own, " "), "own_ring102 own_ring101", "the Forge's own effect on each tile")
+ChaosForgeFx = nil
 
 -- the dash stops before the wall at 100,104; the leap goes over it
 reset()

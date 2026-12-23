@@ -14,6 +14,7 @@
     { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, ready: true, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
     { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
+    { id: 'health', pt: 'Saúde', en: 'Health', phase: 8, ready: true, descPt: 'O que falta, o que ninguém usa e o que está quebrado.' },
     { id: 'texts', pt: 'Textos', en: 'Texts', phase: 4, ready: true, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
     { id: 'ids', pt: 'Ids', en: 'IDs', phase: 4, ready: true, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
     { id: 'credits', pt: 'Créditos', en: 'Credits', phase: 7, ready: true, descPt: 'Leitura e validação de docs/CREDITS.md com gen_credits.py, áudio, QA, pacotes e configs.' },
@@ -141,7 +142,7 @@
   function switchTab(id) {
     state.tab = id;
     renderTabs();
-    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'editor', 'sprites', 'looks', 'study', 'credits', 'settings', 'help'].includes(id);
+    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'editor', 'sprites', 'looks', 'study', 'health', 'credits', 'settings', 'help'].includes(id);
     $('view-monsters').classList.toggle('hidden', id !== 'monsters');
     $('view-items').classList.toggle('hidden', id !== 'items');
     $('view-spells').classList.toggle('hidden', id !== 'spells');
@@ -156,6 +157,7 @@
     $('view-sprites').classList.toggle('hidden', id !== 'sprites');
     $('view-looks').classList.toggle('hidden', id !== 'looks');
     $('view-study').classList.toggle('hidden', id !== 'study');
+    $('view-health').classList.toggle('hidden', id !== 'health');
     $('view-credits').classList.toggle('hidden', id !== 'credits');
     $('view-settings').classList.toggle('hidden', id !== 'settings');
     $('view-help').classList.toggle('hidden', id !== 'help');
@@ -189,6 +191,8 @@
       if (window.ForgeLooks) window.ForgeLooks.activate();
     } else if (id === 'study') {
       if (window.ForgeStudy) window.ForgeStudy.activate();
+    } else if (id === 'health') {
+      if (window.ForgeHealth) window.ForgeHealth.activate().catch((e) => toast(e.message, true));
     } else if (id === 'credits') {
       if (window.ForgeOps) window.ForgeOps.activate();
     } else if (id === 'settings') {
@@ -385,6 +389,8 @@
     $('btn-revert').classList.toggle('hidden', !state.dirty);
     $('btn-save').disabled = !m.editable || !state.dirty || !state.validation.ok;
     $('btn-dup-monster').disabled = m.source !== 'xml';
+    $('btn-bossfight').classList.toggle('hidden', !m.is_boss);
+    $('btn-bossfight').onclick = () => window.ForgeBossFight.open(m.name.toLowerCase());
     renderSubtabs();
     renderEditorBody();
   }
@@ -1171,7 +1177,7 @@
   function openModal(id) {
     $('modal-backdrop').classList.remove('hidden');
     $('modal-backdrop').setAttribute('aria-hidden', 'false');
-    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
+    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-spelldraw', 'modal-bossfight', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
       $(mid).classList.toggle('hidden', mid !== id);
     });
   }
@@ -1598,6 +1604,7 @@
       $('view-sprites').classList.add('hidden');
       $('view-looks').classList.add('hidden');
       $('view-study').classList.add('hidden');
+      $('view-health').classList.add('hidden');
       $('view-credits').classList.add('hidden');
       $('view-settings').classList.add('hidden');
       $('view-help').classList.add('hidden');

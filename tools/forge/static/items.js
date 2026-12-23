@@ -715,7 +715,10 @@
     $('btn-run-item-ci').addEventListener('click', runItemChecks);
   }
 
-  async function activate() {
+  /** the first opening picks an item of its own: whoever asks for one waits for it */
+  let first = null;
+  const activate = () => (istate.initialized ? Promise.resolve(first).then(syncSaveButton) : (first = opened()));
+  async function opened() {
     if (!istate.initialized) {
       istate.initialized = true;
       wireStatic();
@@ -732,7 +735,7 @@
   async function openId(id) {
     for (const source of ['unique', 'csv', 'base']) {
       const { ok } = await B().api(`/api/items/detail?id=${id}&source=${source}`, { allowError: true });
-      if (ok) { await B().switchTab('items'); await selectItem(id, source); return; }
+      if (ok) { B().switchTab('items'); await activate(); await selectItem(id, source); return; }
     }
     B().toast(`O item ${id} não tem linha nos arquivos de itens.`, true);
   }

@@ -396,6 +396,9 @@ class _Reader:
         if not self.maybe("="):
             if not local and (last is None or last.kind != "call"):
                 raise LuaError(f"Linha {self.line(start)}: comando que não entendi.")
+            if not local and last is not None and any(q.kind == "table" for q in last.items):  # register{...}: its rows are data
+                last.key, last.keyed, last.head = last.name, True, start
+                out.append(last)
             return
         for i in range(10 ** 6):
             n = self.expr()
@@ -644,6 +647,51 @@ def change(text: str, edits: List[Dict[str, Any]]) -> str:
     new_text = "".join(out) + text[pos:]
     parse(new_text)
     return new_text
+
+
+def fields(text: str, at: str, sets: Dict[str, Any], drops: Tuple[str, ...] = ()) -> str:
+    """the named fields of one table set, added after its last one or taken out; the rest of the text stays"""
+    root = parse(text)
+    n = find(root, at)
+    if n.kind != "table" or not n.items:
+        raise LuaError("Só uma tabela com campos muda assim.")
+    spans: List[Tuple[int, int, str]] = []
+    for key in drops:
+        c = n.child(key)
+        if c is None:
+            continue
+        a, b = c.head, c.stop
+        if c is n.items[-1] and len(n.items) > 1 and c.stop == c.end:
+            a = n.items[n.items.index(c) - 1].end  # the comma before the last one goes with it
+        else:
+            while b < len(text) and text[b] in " \t":
+                b += 1
+            if text[b:b + 1] == "\n" and text[a - 1] == " ":
+                a -= 1
+        spans.append((a, b, ""))
+    new, deep = [], _tabs(text, n)
+    for key, value in sets.items():
+        c = n.child(key)
+        if c is None:
+            new.append(f"{key} = {to_lua(value, deep)}")
+        elif plain(c, text) != value or c.kind == "code":
+            spans.append((c.start, c.end, to_lua(value, deep)))
+    if new:
+        kept = [c for c in n.items if c.key not in drops]
+        if not kept:
+            raise LuaError("A tabela ficaria vazia.")
+        spans.append((kept[-1].end, kept[-1].end, ", " + ", ".join(new)))
+    spans.sort(key=lambda s: (s[0], s[1]))
+    for one, two in zip(spans, spans[1:]):
+        if one[1] > two[0]:
+            raise LuaError("Duas mudanças no mesmo lugar.")
+    out, pos = [], 0
+    for a, b, s in spans:
+        out += [text[pos:a], s]
+        pos = b
+    done = "".join(out) + text[pos:]
+    parse(done)
+    return done
 
 
 def plain(n: Node, text: str) -> Any:

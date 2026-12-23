@@ -221,6 +221,53 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
 
+## Desenhar magia (O1079)
+
+Aba `Magias` > uma magia de ataque > `Desenhar magia`. Vale para as magias de ataque com linha nos configs (`attack_kit_config.lua` e `new_spells_*_config.lua`).
+
+1. **Área.** Escolha a forma ou `Desenho livre`: clique e arraste nos quadrados. Um desenho tem até 12 quadros, cada um com tempo, força ou só aviso. Pode virar para onde o jogador olha: desenhe olhando para o norte. `Passar para desenho livre` parte da forma de agora.
+2. **Efeitos.** O efeito em cada quadrado, o projétil e o aviso, pelo nome, com a figura ao lado. Os efeitos feitos na Forge aparecem quando existem.
+3. **Palco.** A magia toca com os sprites do seu par. A Forge roda o script real e mostra o que o servidor envia.
+4. **Dano por nível.** Conta para um personagem comum da classe, de 1 alvo e de 5, com a diferença para o que está gravado. A última coluna compara com a magia mais forte da classe; abaixo de 60% fica vermelha. É estimativa, não medição.
+5. **Testar numa cópia** refaz os arquivos gerados e roda as checagens das magias, sem mexer no repositório. Leva cerca de quatro minutos.
+6. **Ver diferença e gravar** muda de uma vez o config, `spells_chaos.xml`, `rotation_model.csv`, a área do Livro de Magias e o tipo nos suportes. `Desfazer` volta tudo. Depois, `Refazer gerados` atualiza os dados do cliente, as prévias e as rotações, em cerca de um minuto.
+
+- **Script próprio.** Uma magia cujo script faz a própria área não troca de forma aqui. Os números e os efeitos mudam.
+- **Preso.** Recarga e nível das magias novas são do lugar delas na classe. A tela mostra o campo travado.
+- **Textos.** A frase da magia no script e nos textos do jogo não muda sozinha. A tela lembra.
+- `core/spelldraw_store.py` grava, `spelldraw.lua` pergunta às regras do servidor, `static/spelldraw.js` desenha. `static/spell_shapes.js` tem as mesmas áreas do servidor, conferidas por `spelldraw_test.py`.
+
+## Saúde do conteúdo (O1081)
+
+Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está quebrado. Lê o repositório na hora, em cerca de um segundo.
+
+- **Faixas com pouca caçada:** quantas caçadas servem cada faixa de nível, no mapa de hoje e no mundo da campanha. Menos de 3 vira linha.
+- **Quebrado:** ficha de monstro com erro, texto sem tradução ou com campos trocados, NPC sem script, laço de ouro.
+- **Sem uso:** monstro que não nasce em lugar nenhum, equipamento que nenhum monstro, loja ou receita entrega, desenho de saque que veio com o par e está parado, magia de ataque fora de todas as rotações.
+- **Incompleto:** chefe sem luta própria, chefe sem nome em português, item único sem efeito ou sem texto.
+
+O botão de cada linha abre a ferramenta que resolve. `Está certo assim` tira a linha da conta só neste computador, em `tools/forge/out/health_fine.json`. `Mostrar os que estão certos` traz de volta.
+
+- Sem uso não quer dizer errado. A magia de nível baixo sai das rotações quando a classe cresce, por exemplo.
+- A origem dos equipamentos vem das auditorias do servidor, `weapon_coverage.lua` e `gear_coverage.lua`, lidas por `health.lua`.
+- `core/health_store.py` faz as listas, `static/health.js` desenha. `health_test.py` testa no repositório e num pequeno com um defeito de cada tipo.
+
+## Luta por fases (O1080)
+
+Aba `Monstros` > um chefe > `Luta por fases`. Abre a luta do chefe em `boss_mechanics_config.lua`, ou um começo com dois ataques para o chefe que ainda não tem.
+
+1. **O que dá para pôr.** Ataque marcado (11 formas), golpe especial (canalização com totem, círculo para dividir, esconder atrás do pilar), ajudantes, fases com outro elemento, acúmulo e fúria. Um golpe pode aparecer só em algumas fases.
+2. **Pela vida do chefe.** Cada mecânica é uma faixa entre 100% e 0% da vida. Arraste para mudar quando começa, clique para editar.
+3. **A luta inteira.** A Forge joga a luta com as regras do próprio servidor: quando cada golpe sai, quanto tempo avisa, quem consegue sair, quando os ajudantes morrem e quando o chefe morre. A arena toca a luta com os efeitos do par. Clique na linha do tempo para ir a um momento.
+4. **Avisos.** Um golpe novo pede o aviso em inglês e em português. `%s` é o nome do chefe. A tradução entra em `i18n_strings.lua` junto.
+5. **O que para a gravação.** As regras de `boss_mechanics_test.lua`: dano de 1% a 60% da vida, um jogador sozinho consegue nas lutas feitas para um, a luta não fica mais longa do que a vida compensa.
+6. **Testar numa cópia** roda os testes e os modelos dos chefes, em cerca de um minuto. `Desfazer` volta tudo. `Refazer gerados` atualiza a wiki e o editor de mapas.
+
+- **Vida do monstro.** A Referência só diz ao servidor quanto a luta deve durar. A vida fica na ficha do monstro.
+- **Sistema próprio.** Os chefes Ascended, o Cinderheart e o chefe da guilda têm ataques marcados do sistema deles. Aqui ficam só os golpes a mais.
+- **A sala** se confere no `Editor` de mapas, na parte de chefes (O1068).
+- `core/bosses_store.py` lê e grava, `bossplay.lua` joga a luta com `boss_mechanics_core.lua`, `static/bossfight.js` desenha. `bosses_test.py` testa numa cópia.
+
 ## Testar no jogo (O1076)
 
 Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o que está gravado e abre o jogo no lugar.
