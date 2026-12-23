@@ -182,6 +182,7 @@
         else badges.push('<span class="mr-tag">base</span>');
         if (it.used_count > 0) badges.push(`<span class="mr-tag">${it.used_count} uso</span>`);
         return `<button type="button" class="monster-row ${active}" data-iid="${it.id}" data-isrc="${esc(it.source)}">
+          ${B().rowPic('item', it.id)}
           <div style="min-width:0">
             <div class="mr-name">${esc(it.name)}${badges.join('')}</div>
             <div class="mr-sub">${esc(it.category)}${it.set ? ' · set:' + esc(it.set) : ''}${it.level ? ' · lv ' + it.level : ''}</div>

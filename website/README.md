@@ -745,8 +745,8 @@ Accounts use the game server's salted password format (engine patch 0014, `serve
 ## Layout
 
 ZnoteX's ready-made purple layout is **Void** (layout catalogue, by the ZnoteX authors). Ours, `layouts/chaos`, names
-it as its parent in `theme.json`, so the page shell comes from Void and an update of ZnoteX or Void never touches our
-folder. The changes:
+it as its parent in `theme.json`, so what we do not replace comes from Void and an update of ZnoteX or Void never
+touches our folder. The changes:
 
 - `tools/recolor_layout.py` maps every violet colour of Void's three stylesheets to the client palette
   (`client/tools/gen_theme_art.py`): near-black violets to the iron blacks (`#050405` .. `#241f27`), lavender text to
@@ -765,7 +765,10 @@ folder. The changes:
   - The live online dot is the only thing that pulses. Off for reduced motion.
   - Hover changes colour or border only, 140 ms, one easing.
   - Sentence case, no tracked caps. Weights 400 to 600, no italic.
-  - Spacing on a 4 px grid. Type 12 / 14 / 16 / 18 / 24 / 32.
+  - Spacing on a 4 px grid. Type 12 / 14 / 16 / 18 / 24 / 32, 44 for the front page's headline.
+  - Figures are lining and tabular, so the numbers of a table line up.
+  - One bright thing: the castle under the red moon in the header. Only the main box of a page wears the heavy window
+    frame; the side panels and the other boxes are flat plates with a hairline.
 - Fonts, self-hosted woff2 in `assets/fonts/` with their OFL texts: Cinzel 400-600 (headings, menu, window titles)
   and Alegreya Sans Medium (body). Both come from `client/fonts-src/` (docs/CREDITS.md).
   Made with fonttools and brotli, Latin subset (`U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,`
@@ -773,18 +776,27 @@ folder. The changes:
   `fonttools varLib.instancer Cinzel-VariableFont_wght.ttf wght=400:600 -o c.ttf`, then
   `pyftsubset <ttf> --unicodes=... --layout-features=kern,liga,lnum,tnum --flavor=woff2` (Alegreya Sans also
   `onum,pnum`).
-- The header is the client's login scene (`header.png`, from the client background) with a few faint embers
-  (`assets/js/shadow-particles.js`, off for reduced motion); the logo is the client's CHAOS wordmark.
-- Phone (900 px and less): the same script folds the menu into one Menu button (no script: the bar stays open).
-  The page column comes before the side columns. At 600 px and less the header keeps the logo and the online count,
-  so the headline and the download button are on the first screen.
-- Home hero: a headline that says what the game is, one line of pitch, Download (primary) and Create an account
-  (secondary), and four figures from the page (classes, passive nodes, rarities, world bosses). "Read the guide"
-  sits under the features. All home texts go through `chaos_t()` (pt-BR in `plugins/chaos/i18n/pt-BR.php`;
+- The shell is ours (`shells/default.php`, from Void's, whose footer, side columns and account header it keeps). The menu
+  bar is on top, stays there while the page scrolls and ends with the language link (`menu.php`: labels through
+  `chaos_t()`, the entry of the open page marked). Below it the header: the client's login scene (`scene.jpg`,
+  `scene-phone.jpg`, task `scene` of `gen_site_art.py`), the logo without its tagline (`logo-mark.png`), the players
+  online and the download.
+- The front page's hero is drawn inside the header. `views/index.php` prints it between `<!--chaos-hero-->` and
+  `<!--/chaos-hero-->` and the shell moves that part up; only this header has the faint embers
+  (`assets/js/shadow-particles.js`, off for reduced motion).
+- Narrow windows (1199 px and less): the same script folds the menu into one Menu button (no script: the bar stays open).
+  At 900 px and less the page column comes before the side columns. At 600 px and less the scene is the phone picture
+  and the header keeps the logo, the online count and the download button.
+- Home hero: a headline that says what the game is, one line of pitch, Download (primary) and the trailer
+  (secondary), two quiet links (create an account, start here) and four figures from the page (classes, passive nodes,
+  rarities, world bosses). All home texts go through `chaos_t()` (pt-BR in `plugins/chaos/i18n/pt-BR.php`;
   `tests/chaos_i18n_test.php` checks the keys).
+- ZnoteX's stock pages (online list, guilds, houses, deaths, account pages) take our headings, tables, forms and buttons
+  from chaos.css; the login page, the guild list and the guilds with most frags have views of ours.
 - Views: the home page (pitch, classes, features, latest patch notes, news), character creation as class cards,
   highscores with class names grouped by line, downloads, server info (the README for players); the right column ranks
-  characters with their class badge. `locale/en.php` replaces stock texts that name another game's client.
+  characters with their class badge. `locale/en.php` replaces stock texts that name another game's client, in both
+  languages. Test of the shell, menu, wording and guild lists: `tests/chaos_layout_test.php`.
 
 ZnoteX's own credits stay in the footer ("Powered by ZnoteX") and on `credits.php`; ZnoteX's license is in the
 installed checkout.
@@ -810,7 +822,7 @@ are. Highscores and Balance telemetry already used dropdown forms.
 
 ## Art
 
-`python3 -I website/tools/gen_site_art.py [theme classes social discord otlist showcase features icons]` (Pillow + numpy;
+`python3 -I website/tools/gen_site_art.py [theme scene classes social discord otlist showcase features icons]` (Pillow + numpy;
 the `icons` task needs Pillow only and reads the committed social image, the others also scipy through the client generator).
 It reuses the client generator (palette, glyph badges, CHAOS wordmark, corner ornaments, login background), so site
 and client stay one look. Text uses the first serif font it finds (`CHAOS_ART_FONTS` adds folders); the committed
@@ -819,7 +831,8 @@ PNGs were drawn with Crimson Pro. All art is procedural: no screenshots, logos o
 | File | Size | Use |
 |---|---|---|
 | `overlay/layouts/chaos/assets/img/logo.png` | 640x300 | site logo / wordmark with the tagline |
-| `overlay/layouts/chaos/assets/img/header.png` | 1280x448 | header background |
+| `overlay/layouts/chaos/assets/img/logo-mark.png` | 480x307 | the wordmark alone, the logo of the header and the footer |
+| `overlay/layouts/chaos/assets/img/scene.jpg`, `scene-phone.jpg` | 1920x960, 900x900 | header background, computer and phone (task `scene`, Pillow and numpy only) |
 | `overlay/layouts/chaos/assets/img/favicon.png` | 64 | the admin panel's Favicon option (default) |
 | `overlay/favicon.ico`, `overlay/layouts/chaos/assets/img/favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `android-chrome-192x192.png`, `android-chrome-512x512.png` | 16+32+48, 16, 32, 180, 192, 512 | the icon set of every page and of `site.webmanifest` (task `icons`) |
 | `overlay/layouts/chaos/assets/img/og-image-1200x630.jpg` | 1200x630 | the Open Graph image (the social share image as a JPEG under 300 KB, task `icons`) |
@@ -1718,3 +1731,6 @@ English (`plugins/chaos/i18n_lib.php`): `&l=pt-BR` / `&l=en` (kept in the `chaos
 cookie, else the browser's Accept-Language, else English. `chaos_t('English %s', $x)` takes its text from
 `plugins/chaos/i18n/pt-BR.php`; each page has a link to the other language. The wiki and the legal pages keep their
 own texts (Portuguese by default). Test: `tests/chaos_i18n_test.php`.
+The menu, the header, the side columns, the front page, downloads, highscores, sign-up and ZnoteX's stock pages follow the
+same choice: `layouts/chaos/locale/en.php` answers a Portuguese page with ZnoteX's and Void's own `pt_br.php`, ours first.
+Still English only: server info, seasons, the community goal, guild wars and account recovery.

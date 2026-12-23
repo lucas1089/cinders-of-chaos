@@ -231,6 +231,55 @@ function H.pathDirections(path)
 	return out
 end
 
+-- the shortest way on foot from `from` {x, y} to a tile next to the first goal reached, as engine directions, or nil when none is in
+-- reach within `most` tiles. open(x, y): the tile can be walked. isGoal(x, y): something to reach stands there. A diagonal counts as one
+-- step and is taken only where neither of its two straight ways is free, as the engine's own path search does
+local WALK_DIRS = {{0, 0, -1}, {1, 1, 0}, {2, 0, 1}, {3, -1, 0}, {4, -1, 1}, {5, 1, 1}, {6, -1, -1}, {7, 1, -1}}
+H.WALK_MOST = 12000
+function H.walkSearch(from, open, isGoal, most)
+	local function key(x, y)
+		return y * 65536 + x
+	end
+	local free = {}
+	local function isOpen(x, y)
+		local k = key(x, y)
+		if free[k] == nil then
+			free[k] = open(x, y) and true or false
+		end
+		return free[k]
+	end
+	local start = key(from.x, from.y)
+	local came, queue, head = {[start] = {}}, {{from.x, from.y}}, 1
+	while queue[head] and head <= (most or H.WALK_MOST) do
+		local x, y = queue[head][1], queue[head][2]
+		for dy = -1, 1 do
+			for dx = -1, 1 do
+				if isGoal(x + dx, y + dy) then
+					local back, out, k = {}, {}, key(x, y)
+					while came[k].from do
+						back[#back + 1] = came[k].dir
+						k = came[k].from
+					end
+					for i = #back, math.max(1, #back - H.RAID_PATH_MAX + 1), -1 do
+						out[#out + 1] = back[i]
+					end
+					return out, {x = x + dx, y = y + dy}
+				end
+			end
+		end
+		for _, d in ipairs(WALK_DIRS) do
+			local nx, ny = x + d[2], y + d[3]
+			if not came[key(nx, ny)] and isOpen(nx, ny)
+				and (d[1] < 4 or not (isOpen(nx, y) or isOpen(x, ny))) then
+				came[key(nx, ny)] = {from = key(x, y), dir = d[1]}
+				queue[#queue + 1] = {nx, ny}
+			end
+		end
+		head = head + 1
+	end
+	return nil
+end
+
 function H.raidAnswer(probe, extra)
 	probe = type(probe) == "table" and probe or {}
 	local out = {inside = probe.inside and true or false, level = probe.level, minLevel = probe.minLevel, minPlayers = probe.minPlayers,

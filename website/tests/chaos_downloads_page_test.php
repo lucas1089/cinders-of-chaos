@@ -63,7 +63,7 @@ array_pop($ENTRIES);
 $view = (string)file_get_contents(__DIR__ . '/../overlay/layouts/chaos/views/downloads.php');
 $table = require __DIR__ . '/../overlay/plugins/chaos/i18n/pt-BR.php';
 preg_match_all("/chaos_t\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $view, $m);
-check(count($m[1]) === 10, 'setup, how to start and Soon: ten chaos_t texts without an argument in the view (' . count($m[1]) . ')');
+check(count($m[1]) === 18, 'client names, lead, buttons, setup, how to start and Soon: eighteen chaos_t texts without an argument in the view (' . count($m[1]) . ')');
 preg_match_all("/chaos_t\\('((?:[^'\\\\]|\\\\.)*)', /", $view, $m2);
 check(count($m2[1]) === 3, 'setup, server and Discord: three chaos_t texts with an argument');
 foreach (array_merge($m[1], $m2[1]) as $en) {
