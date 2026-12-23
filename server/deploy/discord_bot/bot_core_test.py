@@ -18,6 +18,8 @@ import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace as NS
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bot_core as core  # noqa: E402
@@ -855,7 +857,7 @@ def test_launcher_image():
         import PIL.ImageOps  # noqa: F401
     except ImportError:
         PIL = None
-        print('bot_core_test: Pillow not installed, the re-encode cases are skipped')
+        testskip.skip('Pillow', 'Pillow not installed, the re-encode cases')
     if PIL is not None:
         def png(w, h, mode='RGBA', colour=(200, 40, 10, 0)):
             buf = io.BytesIO()
@@ -1002,8 +1004,7 @@ def test_fixed_by_commit():
     o = core.fixed_owner_text([s.get(b1['id'])])
     check(o.startswith('Fechei 1 bug corrigido') and '#%d Autoloot' % b1['id'] in o and '/bugs status' in o, 'owner DM: ' + o)
     import re
-    import shutil
-    if shutil.which('git'):
+    if testskip.which('git'):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import changes_export
         with tempfile.TemporaryDirectory() as tmp:

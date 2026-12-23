@@ -6,10 +6,11 @@ lua5.3 with a mocked engine (unlockAll on: every other waypoint in the menu at t
 the base rule); and the install_all.py step is wired.
 Run: python3 -I server/tools/patch_base_waypoints_test.py"""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -180,7 +181,7 @@ check(P.patch(odd)[3] is not None and P.patch(odd)[0] == odd, 'a script without 
 check(P.patch(BASE.replace('MoveEvent()', 'Other()'))[3] is not None, 'a script without a MoveEvent is left alone')
 check(P.patch('x = player:getStorageValue(a.actionId) == 10\n')[1] == 0, 'only the test against 1')
 
-luas = [b for b in ('luajit', 'lua5.3') if shutil.which(b)]
+luas = [b for b in ('luajit', 'lua5.3') if testskip.which(b)]
 with tempfile.TemporaryDirectory() as d:
     rc, out = run(d)
     check(rc == 0 and 'not there' in out, 'a data folder without the script: %s' % out)

@@ -36,7 +36,7 @@ if f then
     check(info.name:lower():gsub(' ', '') == key, 'class name of ' .. key)
   end
 else
-  print('note: server/data not found, the class table was not compared with chaos_constants.lua')
+  error('server/data of the repository was not found')
 end
 
 -- every class icon exists (client/tools/gen_charselect_art.py)

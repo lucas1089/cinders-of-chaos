@@ -12,10 +12,11 @@ own 25 or 80 stays, the migration runs once (a 40 chosen afterwards stays), and 
 Run: python3 -I client/tools/ambient_light_patch_test.py (standard library; skips the Lua part when no Lua is found)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -93,7 +94,7 @@ eq(store.ambientLight, 40, 'once: a 40 chosen after the migration stays')
 os.exit(fails == 0 and 0 or 1)
 ''' % fn
 
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, 'm.lua')
@@ -103,8 +104,6 @@ if lua:
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'the migration in ' + os.path.basename(lua))
-else:
-    print('ambient_light_patch_test: no luajit or lua5.3, the Lua part skipped')
 
 if fails:
     print('ambient_light_patch_test: %d failed' % fails)

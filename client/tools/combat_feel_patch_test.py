@@ -15,10 +15,11 @@ modules hear the values.
 Run: python3 -I client/tools/combat_feel_patch_test.py (standard library; skips the Lua part when no Lua is found)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -105,7 +106,7 @@ def new_side(patch_text, path):
     return out
 
 
-patch_bin = shutil.which('patch')
+patch_bin = testskip.which('patch')
 p0220 = open(os.path.join(PATCHES, '0220-hd-effects.patch'), encoding='utf-8').read()
 if patch_bin:
     with tempfile.TemporaryDirectory() as d:
@@ -119,15 +120,13 @@ if patch_bin:
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'applies with --fuzz=0 on the parts 0220 leaves')
-    base = os.environ.get('BASE_TREE')
+    base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
     if base:
         r = subprocess.run([patch_bin, '-p1', '--fuzz=0', '--dry-run', '-d', base, '-i', os.path.join(PATCHES, NAME)],
                            capture_output=True, text=True)
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'applies with --fuzz=0 on BASE_TREE')
-else:
-    print('combat_feel_patch_test: no patch tool, the apply part skipped')
 
 LUA = r'''
 local heard = {}
@@ -158,7 +157,7 @@ eq(data.hitStop.apply(true), true, 'no module: still fine')
 os.exit(fails == 0 and 0 or 1)
 '''
 
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     ds = new_side(text, 'mods/client_settings/classes/dataset.lua')
     body = [l for l in ds[3:-3] if not l.lstrip().startswith('--')]
@@ -170,8 +169,6 @@ if lua:
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'the dataset entries in ' + os.path.basename(lua))
-else:
-    print('combat_feel_patch_test: no luajit or lua5.3, the Lua part skipped')
 
 if fails:
     print('combat_feel_patch_test: %d failed' % fails)

@@ -10,6 +10,8 @@ installed the patched lines also run against a mocked item.
 """
 import os
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -58,7 +60,6 @@ crlf, status6 = P.patch_exercise_charges(STOCK.replace('\n', '\r\n'))
 check(status6 == 'patched' and '\r\n' + IND + 'if exercise.sendUpdate then\r\n' in crlf, 'CRLF line ends are kept')
 
 # run the patched lines against a mocked item: what each engine does with charges 5 and 1
-import shutil
 import subprocess
 block = new.split('\n', 2)[2].rsplit('local voc', 1)[0]
 LUA = r"""
@@ -81,7 +82,7 @@ print(run(true, 5)); print(run(true, 1)); print(run(false, 5)); print(run(false,
 want = 'set 4,update=4\nset 0,update=0\ntransform 27737 4=4\nset 0=0\n'
 ran = 0
 for lua in ('luajit', 'lua5.3'):
-    exe = shutil.which(lua)
+    exe = testskip.which(lua)
     if not exe:
         continue
     out = subprocess.run([exe, '-'], input=LUA, capture_output=True, text=True)

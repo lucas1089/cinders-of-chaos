@@ -9,6 +9,8 @@ NPC anchors and reservations, the noise and lanes, the route CSV and its validat
 move the bot, the cache round trip and the offline gate.
 """
 import os, sys, tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -229,8 +231,8 @@ def main():
                             'resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, 1 << 30)); N.set_mem_cap(4096); '
                             'print(resource.getrlimit(resource.RLIMIT_DATA))' % HERE], capture_output=True, text=True)
         check(p.returncode == 0 and str(1 << 30) in p.stdout, 'the cap never goes above a hard limit already set: %s %s' % (p.stdout, p.stderr[-200:]))
-    except ImportError:
-        pass   # no resource module here (Windows): build_capped reads the map in the process
+    except ImportError:   # Windows: build_capped reads the map in the process
+        testskip.skip('the resource module', 'the memory cap')
 
     # NavMap.from_map (the base world, live run 50880851331): the same blocks, regions and ways as build() from the arrays of a map
     import numpy as np

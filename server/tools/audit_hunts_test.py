@@ -2,6 +2,8 @@
 import os
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -191,7 +193,7 @@ try:
     broken = H.audit_base(brows, sp, lambda p: p in gnd, lambda p: True, [], {}, None, None, lambda hid: ([], set(), ['no portal at x']))
     check('annex' in broken[0]['flags'], 'annex: a broken annex is flagged: %r' % broken[0]['flags'])
 except ImportError:
-    print('numpy missing: the base hunt test is skipped')
+    testskip.skip('numpy', 'the base hunt test')
 
 # ---- hunt cluster, suggestion, rename
 try:
@@ -225,7 +227,7 @@ try:
           'rename: %r' % back)
     check(H.apply_renames([(dict(id='base_1'), 'Wasp')], cp2, lambda *_: None) == 0, 'a second rename changes nothing')
 except ImportError:
-    print('numpy missing: the suggestion test is skipped')
+    testskip.skip('numpy', 'the suggestion test')
 
 # ---- generated tables
 old_t = '\t["rat"] = {spawns = 3, areas = {{1, 2, 7, 3}}},\n\t["wolf"] = {spawns = 2, areas = {{1, 2, 7, 2}}},\n'

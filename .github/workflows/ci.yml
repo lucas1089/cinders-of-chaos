@@ -113,7 +113,7 @@ jobs:
           printf '%s\n' "$@" | xargs -P "$(nproc)" -I{} sh -c '
             t="$1"; l="$2/$(echo "$t" | tr / _).log"
             { echo "== luajit $t"; luajit "$t" && echo "== lua5.3 $t" && lua5.3 "$t"; } > "$l" 2>&1 \
-              && rm -f "$l" || echo "$t" >> "$2/FAILED"
+              && { grep "^SKIPPED " "$l"; rm -f "$l"; } || echo "$t" >> "$2/FAILED"
           ' _ {} "$log"
           if [ -s "$log/FAILED" ]; then
             sort "$log/FAILED" | while IFS= read -r t; do
@@ -144,7 +144,7 @@ jobs:
           printf '%s\n' "$@" | xargs -P "$(nproc)" -I{} sh -c '
             t="$1"; l="$2/$(echo "$t" | tr / _).log"
             { echo "== luajit $t"; luajit "$t" && echo "== lua5.3 $t" && lua5.3 "$t"; } > "$l" 2>&1 \
-              && rm -f "$l" || echo "$t" >> "$2/FAILED"
+              && { grep "^SKIPPED " "$l"; rm -f "$l"; } || echo "$t" >> "$2/FAILED"
           ' _ {} "$log"
           if [ -s "$log/FAILED" ]; then
             sort "$log/FAILED" | while IFS= read -r t; do
@@ -788,6 +788,9 @@ jobs:
           # packages.microsoft.com answered 403 on 2026-12-12 and fails the whole update; this job needs nothing from it
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update -qq
+
+      - name: Install Lua 5.3 and LuaJIT (the client patch tests run their patched Lua)
+        run: bash tools/ci/apt_install.sh lua5.3 luajit
 
       - name: Display scale, pure parts (C++; header from server src-patch 0037)
         if: env.CI_ALL == 'true'
@@ -1789,7 +1792,19 @@ jobs:
 
       - name: Install Lua 5.3 and LuaJIT
         # python3-numpy: brush_from_sample_test reads synthetic OTBM samples with tools/map/otbm.py (O741)
-        run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
+        # python3-pil: the Discord bot's pictures and the streamer kit, run with python3 -I
+        run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy python3-pil
+
+      - name: Tools of single tests (a test without its tool fails, tools/ci/testskip.py)
+        if: env.CI_ALL == 'true'
+        # ffmpeg: gen_sound_mix_test, boss_video_test (with xvfb and python3-yaml); mariadb-server: fresh_db_check_test starts a
+        # private server; strace: install_content_areas_test; libcrypto++-dev: oauth_login_patch_test
+        run: bash tools/ci/apt_install.sh ffmpeg xvfb python3-yaml mariadb-server strace libcrypto++-dev
+
+      - name: Left out parts of a test are named and allowed (tools/ci/testskip.py, tools/ci/allowed_skips.tsv)
+        run: |
+          python3 -I tools/ci/check_test_skips.py
+          python3 -I tools/ci/check_test_skips_test.py
 
       - name: Lua syntax (Lua 5.3 and LuaJIT, parallel)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ') || contains(env.CI_AREAS, ' android ') || contains(env.CI_AREAS, ' desktop ') || contains(env.CI_AREAS, ' launcher ')
@@ -3205,6 +3220,9 @@ jobs:
             echo "merge conflict markers found" >&2
             exit 1
           fi
+
+      - name: Left out parts in Python, Lua and PHP tests fail on CI unless listed (tools/ci/testskip.py, .lua, .php)
+        run: python3 -I tools/ci/testskip_test.py
 
       - name: Parallel CI runner (tools/ci/run_parallel.py)
         run: python3 -I tools/ci/run_parallel_test.py

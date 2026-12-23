@@ -20,7 +20,7 @@ if f then
   local cfg = dofile(dir .. '../../../../server/data/scripts/chaos/passivetree_config.lua')
   eq(K.DEFAULT_MAX, cfg.keystoneMax, 'the default cap is the server config keystoneMax')
 else
-  print('note: server/data not found, the cap was not compared with passivetree_config.lua')
+  error('server/data of the repository was not found')
 end
 eq(K.DEFAULT_MAX, 3, 'the owner decision of 2026-11-09')
 eq(K.max(3), 3, 'the server number'); eq(K.max(2), 2, 'a lower cap'); eq(K.max(0), 0, 'zero is a number')

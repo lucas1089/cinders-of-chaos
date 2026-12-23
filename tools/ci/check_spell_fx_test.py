@@ -8,6 +8,8 @@ import os
 import shutil
 import sys
 import unittest
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -117,7 +119,7 @@ class FormRule(unittest.TestCase):
             self.assertGreater(len(reason.strip()), 10)
 
 
-@unittest.skipIf(shutil.which('lua5.3') is None, 'lua5.3 not installed')
+@unittest.skipIf(testskip.which('lua5.3') is None, 'lua5.3 not installed')
 class FormProbe(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -343,7 +345,7 @@ class Tables(unittest.TestCase):
         self.assertIn('Ranger', by[214]['vocs'])
 
 
-@unittest.skipIf(shutil.which('lua5.3') is None, 'lua5.3 not installed')
+@unittest.skipIf(testskip.which('lua5.3') is None, 'lua5.3 not installed')
 class Probe(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

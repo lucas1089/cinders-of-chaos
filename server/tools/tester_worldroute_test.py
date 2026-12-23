@@ -7,6 +7,8 @@ Run: python3 -I server/tools/tester_worldroute_test.py (standard library only)."
 import os
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tester_worldroute as R  # noqa: E402
@@ -199,7 +201,7 @@ ok(p_only is not None and (4, 2, 8) in p_only, 'still cross diagonal crack when 
 try:
     import numpy as _np
 except ImportError:
-    _np = None
+    _np = testskip.skip('numpy', 'the load of a map') and None
 
 if _np is not None:
     import types as _types

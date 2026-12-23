@@ -302,13 +302,9 @@ for want in ('== Parties and talk (O804)', 'parties formed 3 (ended 2): mean siz
 eq(SOC.report_lines(None), [], 'no table: no section')
 
 # ---------------------------------------------------------------- the rules of the words
-try:
-    import check_names as CN
-except ImportError:
-    CN = None
+import check_names as CN  # noqa: E402
 allw = [x for k in SOC.LINES.values() for lang in k.values() for x in lang]
-if CN is not None:
-    eq([x for x in allw if CN.name_hit(x)], [], 'no line names another game or server (check_names.py)')
+eq([x for x in allw if CN.name_hit(x)], [], 'no line names another game or server (check_names.py)')
 BAD = ('idiota', 'burro', 'noob', 'lixo', 'merda', 'porra', 'caralho', 'fdp', 'stupid', 'idiot', 'trash', 'damn', 'hell')
 eq([x for x in allw if any(b in x.lower().split() for b in BAD)], [], 'no offensive word')
 ok(all(len(x) <= 40 for x in allw), 'short lines')

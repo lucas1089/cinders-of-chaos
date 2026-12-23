@@ -13,12 +13,6 @@
 -- Node positions are computed as the client does (passivetree.lua: group centre + orbit radius at orbitIndex degrees);
 -- node sizes from passivetree.otui (27 small, 38 notable, 41 rare, 60 keystone; start medallions 245 root, 150 class).
 local TD = "../client/overlay/modules/game_passivetree/treedata/"
-local fh = io.open(TD .. "nodes.lua")
-if not fh then
-	print("passivetree_layout_test: client tree not found, skipped")
-	return
-end
-fh:close()
 dofile(TD .. "groups.lua")
 dofile(TD .. "nodes.lua")
 local G, N = getTreeGroups(), getTreeNodes()

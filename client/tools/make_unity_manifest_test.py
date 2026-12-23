@@ -3,6 +3,8 @@
 Pack a fake Unity player folder, publish it signed, verify it, and refuse the bad cases. The key is a throwaway one."""
 import hashlib, io, json, os, shutil, sys, tempfile, unittest, zipfile
 from contextlib import redirect_stdout, redirect_stderr
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -186,7 +188,7 @@ class PackAndPublish(Base):
         try:
             os.symlink(os.path.join(self.player, 'UnityPlayer.dll'), os.path.join(self.player, 'link.dll'))
         except OSError:
-            self.skipTest('no symlinks here')
+            self.skipTest(testskip.skip('symlinks', 'the refusal of a link'))
         code, _, err = run(['pack', self.player, '--out', self.zip, '--package', '31'])
         self.assertNotEqual(code, 0)
         self.assertIn('link.dll', err)

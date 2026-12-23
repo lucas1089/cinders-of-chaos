@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.normpath(os.path.join(HERE, '..'))
@@ -87,7 +89,7 @@ check(not dead, 'every id is a known item: %s' % dead)
 for name, tup in OTHERS.items():
     dead = [e for e in tup[0] if e[0] not in known]
     check(not dead, '%s: every id is a known item: %s' % (name, dead))
-xml = os.environ.get('CHAOS_ITEMS_XML')
+xml = testskip.given('CHAOS_ITEMS_XML', 'the item ids against the installed items.xml')
 if xml and os.path.isfile(xml):
     live = set(int(x) for x in re.findall(r'<item id="(\d+)"', read(xml)))
     live |= set(int(a) for a, b in re.findall(r'<item fromid="(\d+)" toid="(\d+)"', read(xml)) for a in range(int(a), int(b) + 1))
@@ -186,7 +188,7 @@ def put(root, rel, text, crlf=False):
 
 def lua_parses(path):
     for exe, args in (('luac5.3', ['-p']), ('luajit', ['-bl'])):
-        if shutil.which(exe):
+        if testskip.which(exe):
             r = subprocess.run([exe] + args + [path], capture_output=True, text=True)
             if exe == 'luajit':
                 r = subprocess.run([exe, '-b', path, os.devnull], capture_output=True, text=True)
@@ -252,7 +254,7 @@ try:
     check(R.STRIP_MARK in text and 'positions("roulette.18562", "strip", {' in text and 'Position(1, 1, 7),' in text,
           'the boss strip reads the world place roulette.18562, the base list kept as the old value')
     check(R.STRIP_MARK in read(cry2) and '"roulette.18566"' in read(cry2), 'each script by its own action id')
-    if shutil.which('luajit'):
+    if testskip.which('luajit'):
         probe = os.path.join(root, 'probe.lua')
         for preset, want in (('', '1'), ('ChaosPlace = {positions = function(n, f, old) return {n, f} end}', 'roulette.18562 strip')):
             with open(probe, 'w', encoding='utf-8') as f:

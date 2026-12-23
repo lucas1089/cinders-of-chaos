@@ -14,6 +14,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -124,7 +126,7 @@ try:
     check(r.returncode == 0 and os.path.isfile(out2), 'command line: %s' % r.stdout)
 
     # the Lua the server reads: K.foundPoints of the real core takes the file
-    lua = shutil.which('luajit') or shutil.which('lua5.3')
+    lua = testskip.which('luajit', 'lua5.3')
     if lua:
         script = ('dofile("data/scripts/chaos/place_marks_core.lua")\n'
                   'local cfg = {kinds = {"roulette", "forge"}, find = {roulette = {18562, 18563, 18565}, forge = {38820, 38826}},'
@@ -134,8 +136,6 @@ try:
         r = subprocess.run([lua, '-e', script], cwd=SERVER, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            universal_newlines=True)
         check(r.stdout.split() == ['5', '2', 'roulette', '6'], 'the core reads the file: %r' % r.stdout)
-    else:
-        print('SKIP: no luajit / lua5.3 for the Lua read')
 finally:
     shutil.rmtree(root, ignore_errors=True)
 

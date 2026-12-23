@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -259,7 +261,7 @@ try:
     text = open(lua, encoding='utf-8').read()
     ok('junk' not in text and 'The Rot King' in text and '47110' in text, 'the Lua holds what the server reads only')
     for lj in ('luajit', 'lua5.3'):
-        if shutil.which(lj):
+        if testskip.which(lj):
             probe = ('local t = dofile(arg[1]); assert(t.world == "new_world"); assert(#t.zones == 2); '
                      'assert(t.zones[1].copies[1].cap == 50); assert(t.gates[1].aid == 47110); '
                      'assert(t.acts[2].name == \'Act "Two"\'); '
@@ -322,7 +324,7 @@ try:
     rc, text = install_all(srv5, '--only', 'world', '--no-sql')
     ok(rc == 1, 'without a folder --only world fails')
     # ---- a real world of world_gen.py (one small continent on the base map's spot), when luajit is there
-    if shutil.which('luajit'):
+    if testskip.which('luajit'):
         spec = dict(schema='chaos-world/1', id='tiny_world', name='Tiny World', seed=7, sea=20, origin=[31000, 31000],
                     continents=[dict(id='terra', name='Terra', theme='earth', coast=10,
                                      city=dict(size=[64, 72], plaza=[40, 40], shops=1, houses=2), sewer=dict(size=[36, 30]),
@@ -340,8 +342,6 @@ try:
            and any(f.endswith('.xml') for f in os.listdir(os.path.join(srv6, 'data', 'npc'))), 'its house file and NPC files are in')
         rc, lines = W.install(srv6, tw, stamp='T7')
         ok(rc == 0 and any('nothing to do' in l for l in lines), 'the tiny world a second time: nothing to do')
-    else:
-        print('install_world_test: no luajit, the world_gen.py case skipped')
     import install_all as IA  # noqa: E402
     ok(all(k in IA.STEPS for k in IA.OLD_MAP_STEPS), 'every OLD_MAP_STEPS name is a step')
     ok(IA.STEPS.index('world') > IA.STEPS.index('pair50items') and IA.STEPS.index('world') < IA.STEPS.index('spawns'),

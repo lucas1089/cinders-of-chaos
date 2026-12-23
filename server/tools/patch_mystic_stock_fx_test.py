@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patch_mystic_stock_fx as P
@@ -71,7 +73,7 @@ try:
     ok(hx.count(P.HEAD_BEGIN) == 1 and hx.count(P.TAIL_BEGIN) == 1, 'blocks once')
     # the patched scripts parse in Lua (luajit and lua5.3 when present)
     for lua in ('luajit', 'lua5.3'):
-        if shutil.which(lua):
+        if testskip.which(lua):
             for f in ('bewitched_curse.lua', 'arcane_wave.lua'):
                 r = subprocess.run([lua, '-e', 'assert(loadfile("%s"))' % os.path.join(base, f)],
                                    capture_output=True)

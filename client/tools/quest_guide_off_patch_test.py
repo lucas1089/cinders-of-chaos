@@ -13,10 +13,11 @@ cut from the patch in LuaJIT (or Lua 5.3) on a fake g_settings like the engine's
 Run: python3 -I client/tools/quest_guide_off_patch_test.py (standard library; skips a part when patch or Lua is missing)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -85,7 +86,7 @@ for hunk in re.split(r'^@@ .*@@.*$', text, flags=re.M)[1:]:
     check(lead == trail, 'symmetric hunk context (%d / %d)' % (lead, trail))
 
 # apply on a tree rebuilt from what 0232, 0247 and 0262 leave in the three files
-if shutil.which('patch'):
+if testskip.which('patch'):
     with tempfile.TemporaryDirectory() as d:
         base = os.path.join(d, 'mods', 'client_settings')
         os.makedirs(os.path.join(base, 'classes'))
@@ -105,8 +106,6 @@ if shutil.which('patch'):
             with open(os.path.join(base, 'options', 'interface.otui'), encoding='utf-8') as fh:
                 got = fh.read()
             check('questGuideAlways' not in got and 'size: 505 24' in got, 'one quest guide row left')
-else:
-    print('quest_guide_off_patch_test: no patch, the apply skipped')
 
 plus = '\n'.join(l[1:] for l in sett.splitlines() if l.startswith('+') and not l.startswith('+++'))
 start = plus.index('local function migrateQuestGuideDefaultOff()')
@@ -132,7 +131,7 @@ start({questGuide = true}); store.questGuide = true; migrateQuestGuideDefaultOff
 eq(store.questGuide, true, 'once: the guide turned on after the migration stays on')
 os.exit(fails == 0 and 0 or 1)
 ''' % fn
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, 'm.lua')
@@ -142,8 +141,6 @@ if lua:
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'the migration in ' + os.path.basename(lua))
-else:
-    print('quest_guide_off_patch_test: no luajit or lua5.3, the Lua part skipped')
 
 if fails:
     print('quest_guide_off_patch_test: %d failed' % fails)

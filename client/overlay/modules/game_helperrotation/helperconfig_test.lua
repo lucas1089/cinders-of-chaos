@@ -59,7 +59,7 @@ local function hand()
     timerConfig = { ruleCounter = -2, rules = {
       { key = 'r1', type = 'words', value = 'utani hur', cooldown = 0, unit = 'sec', enabled = true },
       { key = 'r2', type = 'item', itemId = 'x', value = 'x', cooldown = 2.5, unit = 'day' },
-      { key = 'r3', type = 'script', value = 'os.exit()', cooldown = 1 },
+      { key = 'r3', type = 'script', value = 'os.exit()', cooldown = 1 }, -- not a skip: text of a rule
       { key = 'r4', type = 'words', value = 'exura', cooldown = 1e12, unit = 'hr' } } },
     selectedShooterProfile = 5,
     targetMonsterList = { 'x' },

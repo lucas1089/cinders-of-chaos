@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ui_compare as U  # noqa: E402
@@ -55,7 +57,7 @@ def main():
         check(set(got) == {'desktop/game_bank', 'mobile/game_bank', 'desktop/game_gone'}, 'names from the tree, stills/ left out: %s' % sorted(got))
         check(set(U.collect(os.path.join(before, 'stills'))) == set(got), 'the stills folder itself gives the same names')
 
-        r = U.run(before, after, out, seconds=2.5, fps=10, max_mb=10, video=bool(shutil.which('ffmpeg')))
+        r = U.run(before, after, out, seconds=2.5, fps=10, max_mb=10, video=bool(testskip.which('ffmpeg')))
         check(r['pairs'] == ['desktop/game_bank', 'mobile/game_bank'], 'pairs: the names in both')
         check(r['only_before'] == ['desktop/game_gone'] and r['only_after'] == ['desktop/game_new'], 'the names on one side only')
         with open(os.path.join(out, 'compare.json')) as f:
@@ -80,7 +82,7 @@ def main():
         hb, fade, ha = U.frame_plan(2.5, 10)
         check(hb + fade + ha == 25 and fade >= 1 and hb >= 5 and ha >= 5, 'a window is 2.5 s: held, faded, held')
 
-        if shutil.which('ffmpeg') and shutil.which('ffprobe'):
+        if testskip.which('ffmpeg') and testskip.which('ffprobe'):
             mp4 = os.path.join(out, 'compare.mp4')
             check(os.path.exists(mp4) and os.path.getsize(mp4) <= 10 * 1048576, 'the slideshow is under 10 MB')
             p = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
@@ -104,8 +106,6 @@ def main():
             except SystemExit as e:
                 check('fit' in str(e), 'a limit no quality meets fails with the reason')
             check(not os.path.exists(os.path.join(out2, 'compare.mp4')), 'and leaves no oversized video')
-        else:
-            print('ffmpeg or ffprobe not found: the slideshow part is skipped')
 
         # nothing in common: an error
         empty = os.path.join(tmp, 'empty')

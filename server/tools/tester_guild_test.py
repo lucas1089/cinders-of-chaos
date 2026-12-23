@@ -19,11 +19,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(1, os.path.join(HERE, '..', '..', 'tools', 'ci'))
 import tester_guild as TG  # noqa: E402
 import tester_social as SOC  # noqa: E402
-
-try:
-    import check_names as CN  # noqa: E402
-except ImportError:   # the names check lives in tools/ci of the repository
-    CN = None
+import check_names as CN  # noqa: E402
 
 FAILS = []
 CHECKS = [0]
@@ -222,8 +218,7 @@ line = TG.guild_line(t, 'war', 1.0, None, guild='Tester Guild Corvo')
 ok(line and t.next_ok > 1.0, 'a war line, then the pace')
 eq(TG.guild_line(t, 'war', 1.0, None, guild='x'), None, 'not again before the pace allows')
 allw = [x for k_ in TG.LINES.values() for lang in k_.values() for x in lang]
-if CN is not None:
-    eq([x for x in allw if CN.name_hit(x)], [], 'no line names another game or server (check_names.py)')
+eq([x for x in allw if CN.name_hit(x)], [], 'no line names another game or server (check_names.py)')
 ok(all(len(x) <= 40 for x in allw), 'short lines')
 ok(all(x.encode('latin-1', 'replace').decode('latin-1') == x for x in allw), 'every line fits the protocol (latin-1)')
 

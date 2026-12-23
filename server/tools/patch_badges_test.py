@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -255,7 +257,7 @@ def main():
         # a script patched before O149 (chaosHolds there, elseif still in the chain) is upgraded by a second patch
         new, n = P.legendary(old)
         ok(n == 15 and 'elseif' not in new and P.legendary(new)[1] == 0, 'an O142-patched script gets the 15 ifs, once (%d)' % n)
-        lua = shutil.which('luajit') or shutil.which('lua5.3')
+        lua = testskip.which('luajit', 'lua5.3')
         if lua:
             # the patched script runs: with ChaosCards the weapon decides; without it the stock list does
             script = os.path.join(tmp, 'leg.lua')
@@ -326,7 +328,7 @@ def main():
         live = re.sub(r'--\[==\[.*?\]==\]', '', smith, flags=re.S)
         ok('Shadowwoven Gloves' not in live and 'Dawnforged Gloves' not in live, 'no gloves recipe is live')
         ok('Steel Helmet' in live and 'Soulbinder Sandals' in live, 'the other recipes stay, in order')
-        lua = shutil.which('luajit') or shutil.which('lua5.3')
+        lua = testskip.which('luajit', 'lua5.3')
         if lua:
             script = os.path.join(tmp, 'run.lua')
             with open(script, 'w') as f:

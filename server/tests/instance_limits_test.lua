@@ -354,14 +354,8 @@ do -- /instances
 end
 
 -- ======================================================================== base lever boss rooms
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("instance_limits_test: python3 not found, the boss room part is skipped")
-else
+local SKIP = dofile("../tools/ci/testskip.lua")
+if SKIP.python("instance_limits_test.lua", "the boss room part") then
 	local function readFile(path)
 		local f = io.open(path, "rb")
 		if not f then return nil end

@@ -20,6 +20,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'src-patches')
@@ -100,7 +102,7 @@ def main():
             check(not any('BaseXpGain' in l or 'baseXpGain' in l for l in gone), 'no later patch removes it: ' + n)
 
     # apply on a tree rebuilt from the patch's own context (the base tree is not in the repository)
-    if shutil.which('patch'):
+    if testskip.which('patch'):
         tmp = tempfile.mkdtemp(prefix='p0096_')
         try:
             for f, hs in h.items():
@@ -118,7 +120,7 @@ def main():
                 check('msg.add<uint16_t>(100); // base xp gain rate' not in pg, 'the fixed 100 is gone after the apply')
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        tree = os.environ.get('SRC_TREE')
+        tree = testskip.given('SRC_TREE', 'the run on the real server tree')
         if tree:
             r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-i', os.path.join(PATCHES, NAME)], cwd=tree,
                                capture_output=True, text=True)

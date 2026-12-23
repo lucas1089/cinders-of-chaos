@@ -11,10 +11,11 @@ The pure rewrite is checked without a database; the database part needs MariaDB 
 luajit or lua5.3, and is skipped without them.
 Run: python3 -I server/tools/fresh_db_check_test.py"""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -85,10 +86,8 @@ check(M.rewrite_sql('ADD `a` DECIMAL(10,2) NOT NULL DEFAULT 0, ADD `b` varchar(3
 check(M.rewrite_sql('DROP `a`, ADD `b` int') is None, 'a mixed statement stays')
 
 # ---------------------------------------------------------------- on a fresh database
-lua = shutil.which('luajit') or shutil.which('lua5.3')
-if not (shutil.which('mariadb-install-db') or shutil.which('mysql_install_db')) or not shutil.which('mariadbd') or not lua:
-    print('fresh_db_check_test: MariaDB or Lua not found, database part skipped')
-else:
+lua = testskip.which('luajit', 'lua5.3')
+if testskip.which('mariadb-install-db', 'mysql_install_db') and testskip.which('mariadbd') and lua:
     with tempfile.TemporaryDirectory() as tmp:
         srv = os.path.join(tmp, 'server')
         for v, body in MIGRATIONS.items():

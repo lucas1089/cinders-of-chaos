@@ -5,9 +5,10 @@ Run: python3 -I server/tools/survival_model_test.py
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import survival_model as M
@@ -81,7 +82,7 @@ ok(min(peers) >= 20 and sorted(peers)[len(peers) // 2] >= 90, 'the other classes
 # ---- the Lua dump under both interpreters, and the guard read from classes.lua
 outs = []
 for exe in ('luajit', 'lua5.3'):
-    if shutil.which(exe):
+    if testskip.which(exe):
         outs.append(subprocess.run([exe, 'tools/survival_numbers.lua', '100', '757'], cwd=M.SERVER, check=True,
                                    capture_output=True, text=True).stdout)
 ok(len(outs) < 2 or outs[0] == outs[1], 'survival_numbers.lua prints the same under luajit and lua5.3')

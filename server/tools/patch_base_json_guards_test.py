@@ -7,12 +7,14 @@ import os
 import shutil
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import patch_base_json_guards as P  # noqa: E402
 
-BASE = os.environ.get('CHAOS_BASE_DATA', '')
+BASE = testskip.given('CHAOS_BASE_DATA', 'the checks on the real base data')
 fails = []
 
 

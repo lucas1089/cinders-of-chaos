@@ -64,13 +64,9 @@ ok(N.killCounts(NORMAL[3], "Bloated Corpse Grub", nil), "killCounts: hyphen or s
 ok(not N.killCounts(NORMAL[1], "Demon Lord", "Demon Lord"), "killCounts: another monster")
 
 -- ---------------------------------------------------------------- the patch tool
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print(string.format("task_names_test: %d checks, %d failures (python3 not found, patch part skipped)", checks, fails))
+local SKIP = dofile("../tools/ci/testskip.lua")
+if not SKIP.python("task_names_test.lua", "the patch part") then
+	print(string.format("task_names_test: %d checks, %d failures", checks, fails))
 	os.exit(fails > 0 and 1 or 0)
 end
 

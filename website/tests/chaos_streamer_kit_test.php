@@ -4,6 +4,7 @@
 // the partner guide (both languages, its numbers against creator_codes_config.lua, the Discord link from CHAOS_DISCORD_URL), the
 // creators page showing it, the media kit manifest listing it, and where the files live. php-cli only (GD is used when present).
 require __DIR__ . '/chaos_pages_helper.php';
+require dirname(__DIR__, 2) . '/tools/ci/testskip.php';
 $plugin = CHAOS_TEST_REPO . '/website/overlay/plugins/chaos';
 require $plugin . '/lib.php';
 require $plugin . '/i18n_lib.php';
@@ -93,7 +94,7 @@ if (function_exists('imagecreatefrompng')) {
 	}
 	check($ringOutside === 0, 'discord icon: nothing but dark background beyond 97% of the radius, so a circle crop loses nothing');
 } else {
-	echo "note: GD is not installed: transparency and circle checks skipped\n";
+	chaos_test_skip('php-gd', 'the transparency and circle checks');
 }
 
 // the OBS browser source: static, no cookies, no storage, no requests, no account data
@@ -163,7 +164,7 @@ if ($pyStatus === 0 && is_file("$pdir/guide/guia-do-parceiro.pt-BR.md")) {
 	check(strpos((string)file_get_contents("$pdir/chat/chat-commands.txt"), '{CODE}') !== false, 'chat commands keep the {CODE} field');
 	check(is_file("$pdir/obs-overlay.html"), 'the preview carries the OBS page');
 } else {
-	echo "note: python3 with Pillow not usable here: markdown comparison skipped\n";
+	chaos_test_skip('python3 with Pillow', 'the markdown guide against the page: ' . implode(' ', array_slice($py, -1)));
 }
 exec('rm -rf ' . escapeshellarg($pdir));
 

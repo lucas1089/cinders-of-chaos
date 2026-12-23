@@ -33,7 +33,7 @@ All checks CI runs (`.github/workflows/ci.yml`):
 cd server && for t in tests/*_test.lua; do luajit "$t" && lua5.3 "$t"; done
 cd server && luajit tests/arena_test.lua          # one test
 # Windows: the same loop runs in PowerShell; a test that lists files with ls, find or grep prints
-# "SKIP <test>: needs the POSIX ..." (tests/lib/posix.lua). A scan of zero files fails. .gitattributes keeps LF.
+# "SKIPPED <test> [ls]: ..." (tests/lib/posix.lua). A scan of zero files fails. .gitattributes keeps LF.
 # Known: tester_helper_test fails only under Lua 5.3 on Windows ("kill: the pity counts"): Lua 5.3's math.random
 # is the C library's (random() on Linux, rand() on Windows) and the Windows draw drops a fragment. Left as it is.
 
@@ -49,6 +49,7 @@ python3 -I tools/ci/check_content.py   # server XML, spells, items, monsters
 python3 -I tools/ci/check_names.py     # no other server/game/client names anywhere
 ! git grep -nE '^(<<<<<<< |>>>>>>> )' -- .   # no merge conflict markers left in a tracked file
 python3 -I tools/ci/check_workflow_steps.py && python3 -I tools/ci/check_workflow_steps_test.py   # a failing command of a workflow run block fails its step: no `&&` list in the middle of a multi-line block (bash -e does not stop left of `&&`); one command per line, a guard as `if` (O545)
+python3 -I tools/ci/check_test_skips.py && python3 -I tools/ci/check_test_skips_test.py && python3 -I tools/ci/testskip_test.py   # a test without its tool, module or file fails on CI: the one helper tools/ci/testskip.py (.lua, .php), private inputs named with a reason in tools/ci/allowed_skips.tsv and printed as SKIPPED, the verdict then reads PARTIAL; no other way to skip in a test (docs/CI.md "Skipped tests")
 python3 -I tools/ci/check_live_pair.py && python3 -I tools/ci/check_live_pair_test.py   # a workflow that runs the main client on the windows-assets pair against unity_live_check.sh --serve-only sets UL_CLIENT_PAIR: the steps that give the pair's animated looks FLAG_ANIMATION run, else every 0x6E with such an item comes short ("Container 0 could not be opened (item 38649)")
 python3 -I tools/ci/check_locales.py   # every client tr() key has pt-BR; no hard-coded UI text (--missing, --fix); a rawget read of tr falls back to ChaosLocale.tr (O479); a client file that groups thousands with a comma reads ChaosLocale (pt-BR writes 1.234.567, O506)
 python3 -I tools/ci/check_pt_terms.py && python3 -I tools/ci/check_pt_terms_test.py   # pt-BR values of pt_br.lua and i18n_strings.lua free of the replaced words (level, gold coins, Seus magias, fenda, Presságio, missão, masmorra, passe de temporada, English menu paths; owner 2026-12-16), every live Chaos.t / NPC text of server/data has a pt-BR entry (O1037)

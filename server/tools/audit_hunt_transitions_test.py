@@ -2,6 +2,8 @@
 import os
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import audit_hunt_transitions as A
@@ -42,7 +44,7 @@ check(sorted(set(g.values())) == [1, 2, 3], 'group numbers from 1')
 try:
     import numpy as np  # noqa: F401
 except ImportError:
-    print('numpy missing: the spawn tests are skipped')
+    testskip.skip('numpy', 'the spawn tests')
     sys.exit(1 if fails else 0)
 
 levels = {'rat': 5, 'wolf': 10, 'demon': 120, 'hydra': 140, 'ghost': 0}

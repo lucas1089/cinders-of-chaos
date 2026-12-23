@@ -27,6 +27,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLIENT = os.path.dirname(HERE)
@@ -89,7 +91,7 @@ secs = sections(text)
 check(list(secs) == FILES, 'files: %r' % list(secs))
 
 # ---- apply to a tree rebuilt from the hunks: each old line at its own line number, filler lines between
-patch = shutil.which('patch')
+patch = testskip.which('patch')
 if patch:
     tmp = tempfile.mkdtemp()
     try:
@@ -116,8 +118,6 @@ if patch:
         check(r.returncode == 0, 'applies to a tree of its own hunks: ' + r.stdout + r.stderr)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-else:
-    print('oldwindows_patch_test: no patch tool, the apply part skipped')
 
 # ---- ids kept
 for f in FILES:
@@ -364,7 +364,7 @@ os.exit(fails == 0 and 0 or 1)
        cut(ql_add, 'function openJournal()'),
        'local FIT_ROOM = 8\nlocal FIT_MAX_SHRINK = 160\n' + cut(ql_add, 'function fitShrink('))
 
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, 'q.lua')
@@ -374,11 +374,9 @@ if lua:
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'kitColor and openJournal in ' + os.path.basename(lua))
-else:
-    print('oldwindows_patch_test: no luajit or lua5.3, the Lua part skipped')
 
 # ---- a real tree
-base = os.environ.get('BASE_TREE')
+base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
 if base and patch:
     tmp = tempfile.mkdtemp()
     try:
@@ -390,7 +388,7 @@ if base and patch:
         r = subprocess.run([patch, '-p1', '--fuzz=0', '-s', '-i', os.path.join(PATCHES, NAME)], cwd=tree,
                            capture_output=True, text=True)
         check(r.returncode == 0, 'applies on BASE_TREE: ' + r.stdout + r.stderr)
-        for lua_bin in [b for b in (shutil.which('luajit'), shutil.which('lua5.3')) if b]:
+        for lua_bin in [b for b in (testskip.which('luajit'), testskip.which('lua5.3')) if b]:
             for f in FILES:
                 if f.endswith('.lua'):
                     r = subprocess.run([lua_bin, '-e', "assert(loadfile('%s'))" % os.path.join(tree, f)],

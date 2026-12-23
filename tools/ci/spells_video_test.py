@@ -17,6 +17,8 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -60,7 +62,7 @@ class Static(unittest.TestCase):
         try:
             import yaml
         except ImportError:
-            return
+            self.skipTest(testskip.skip('PyYAML', 'the workflow inputs'))
         d = yaml.safe_load(wf)
         self.assertEqual(list(d[True]), ['workflow_dispatch'])
         inputs = d[True]['workflow_dispatch']['inputs']
@@ -274,7 +276,7 @@ class Static(unittest.TestCase):
         for i in (260, 267, 269, 274, 277, 278, 358, 419, 440):
             self.assertEqual(distances[i], 1)
 
-    @unittest.skipUnless(shutil.which('awk'), 'needs awk')
+    @unittest.skipUnless(testskip.which('awk'), 'needs awk')
     def test_templar_stage_matches_client_casts(self):
         sh = read('tools', 'ci', 'spells_video.sh')
         program = sh.split('if ! awk -v key=')[1].split("'")[1]
@@ -329,7 +331,7 @@ echo "[info] spelltour: done ok script played"
 """
 
 
-@unittest.skipUnless(shutil.which('Xvfb') and shutil.which('ffmpeg') and shutil.which('ffprobe'), 'needs Xvfb, ffmpeg and ffprobe')
+@unittest.skipUnless(testskip.which('Xvfb') and testskip.which('ffmpeg') and testskip.which('ffprobe'), 'needs Xvfb, ffmpeg and ffprobe')
 class SpellsVideoRun(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix='spellsvideo_')

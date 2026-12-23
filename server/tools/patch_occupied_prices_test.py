@@ -5,10 +5,11 @@ window, the trade, a part buy and the talk trade, and the stock prices without i
 wired.
 Run: python3 -I server/tools/patch_occupied_prices_test.py"""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -122,7 +123,7 @@ bad, note = P.patch(STOCK.replace('local totalCost = amount * shopItem.buy', 'lo
 check(bad == STOCK.replace('local totalCost = amount * shopItem.buy', 'local totalCost = shopItem.buy')
       and 'not found' in note, 'a changed base is refused whole: ' + note)
 
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     with tempfile.TemporaryDirectory() as d:
         f = os.path.join(d, 'run.lua')
@@ -136,8 +137,6 @@ if lua:
         check(got[0] == stock, 'no invasion.lua: stock prices ' + got[0])
         check(got[1] == '625,250,90,90,125,-1,0,30,125,30', 'occupied: scaled everywhere ' + got[1])
         check(got[2] == stock, 'a failing call: stock prices ' + got[2])
-else:
-    print('no luajit / lua5.3: Lua run skipped')
 
 with tempfile.TemporaryDirectory() as d:
     path = os.path.join(d, P.REL)

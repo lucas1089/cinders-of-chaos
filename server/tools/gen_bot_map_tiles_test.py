@@ -10,13 +10,15 @@ import struct
 import sys
 import tempfile
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 warnings.simplefilter('ignore', ResourceWarning)   # the map readers of tools/map leave files to the garbage collector
 try:
     import numpy as np
     from PIL import Image
 except ImportError:
-    print('numpy and Pillow are needed (CI uses the fx venv): skipped')
+    testskip.skip('numpy and Pillow', 'numpy and Pillow are needed (CI uses the fx venv):')
     sys.exit(0)
 
 HERE = os.path.dirname(os.path.abspath(__file__))

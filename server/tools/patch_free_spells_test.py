@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patch_free_spells as P
@@ -94,7 +96,7 @@ def snapshot(d):
 
 def lua_parses(path):
     for lua in ('luajit', 'lua5.3', 'lua'):
-        exe = shutil.which(lua)
+        exe = testskip.which(lua)
         if exe:
             r = subprocess.run([exe, '-e', 'assert(loadfile(%r))' % path], stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)

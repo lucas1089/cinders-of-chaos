@@ -4,10 +4,11 @@ Step 22: the "Loot of" line reads a text rarity (a shielded forged drop) through
 Step 23: the look text names the seven rarities through ChaosRarity.name (run with luajit or lua5.3 when found).
 Run: python3 -I server/tools/rarity_stock_patch_test.py"""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -98,7 +99,7 @@ again, st = P.patch_look_rarity_name(look)
 check(st == 'already' and again == look, 'step 23: idempotent')
 _, st = P.patch_look_rarity_name(STOCK)
 check(st.startswith('unexpected'), 'step 23: a file without the line is refused')
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     lib = os.path.join(HERE, '..', 'data', 'lib', 'chaos_rarity.lua')
     probe = (look + 'local out = {prefix(3), prefix("3"), prefix(6), prefix(nil)}\n'

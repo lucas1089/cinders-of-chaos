@@ -10,6 +10,8 @@ import json
 import os
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -108,7 +110,7 @@ def main():
             from cryptography.hazmat.primitives import hashes, serialization
             from cryptography.hazmat.primitives.asymmetric import padding, rsa
         except ImportError:
-            print("cryptography missing: RS256 step skipped")
+            testskip.skip('cryptography', 'cryptography missing: RS256 step')
         else:
             k = rsa.generate_private_key(public_exponent=65537, key_size=2048)
             pem = k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,

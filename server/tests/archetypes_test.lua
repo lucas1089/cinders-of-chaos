@@ -550,7 +550,7 @@ if fh then
 	-- the 24 converted leaves each have a cell of their own; the three new nodes of the fourth round reuse cells (O450)
 	for _, n in ipairs(C.nodes) do check(icons:find(n.flag .. " = {", 1, true) ~= nil, "icon of " .. n.flag) end
 else
-	print("(client tree not found: tooltip check skipped)")
+	error("the client tree of the repository did not load")
 end
 -- the uniques: XML -> specs -> config -> drop table
 local xml = io.open("data/items/chaos_items.xml"):read("*a")

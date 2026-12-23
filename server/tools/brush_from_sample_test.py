@@ -16,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -220,14 +222,10 @@ class Rule(unittest.TestCase):
 
     def test_against_lua(self):
         py = self.py()
-        ran = 0
         for lua in ('luajit', 'lua5.3'):
-            if not shutil.which(lua):
+            if not testskip.which(lua):
                 continue
-            ran += 1
             self.assertEqual(GT.lua_pieces(lua), py, lua)
-        if not ran:
-            self.skipTest('no luajit or lua5.3')
 
     def test_editor_rule_and_agreement(self):
         same = 0

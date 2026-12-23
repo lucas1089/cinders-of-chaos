@@ -3,6 +3,8 @@
 32..255), the cell rows (vertical_fit), the .otfont text, variable font axes, the font atlas allocator, and the
 shipped sheets' glyph ranges. Run: python3 -I client/tools/make_fonts_test.py"""
 import os, struct, sys, unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_fonts as M
 
@@ -121,7 +123,7 @@ class Shipped(unittest.TestCase):
         try:
             import PIL  # noqa: F401
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         for n in self.names():
             width = self.sheet(n)
             if self.RANGE.get(n, 255) < 192:
@@ -141,7 +143,7 @@ class Shipped(unittest.TestCase):
         try:
             import PIL  # noqa: F401
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         for n in self.names():
             width = self.sheet(n)
             self.assertLessEqual(width(ord('Q')), width(ord('O')) + 2, n)
@@ -222,7 +224,7 @@ class StockReplacements(unittest.TestCase):
         try:
             import PIL  # noqa: F401
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         sheet = Shipped.sheet.__get__(self)
         for name in self.STOCK:
             _, val = self.read(name)
@@ -301,7 +303,7 @@ class RenderTest(unittest.TestCase):
         try:
             from PIL import Image
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         import re, shutil, tempfile
         font = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fonts-src', 'AlegreyaSans',
                             'AlegreyaSans-Medium.ttf')
@@ -336,7 +338,7 @@ class RenderTest(unittest.TestCase):
         try:
             from PIL import Image
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         import re, shutil, tempfile
         font = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fonts-src', 'AlegreyaSans',
                             'AlegreyaSans-Medium.ttf')
@@ -524,7 +526,7 @@ class AtlasTest(unittest.TestCase):
         try:
             from PIL import Image
         except ImportError:
-            return
+            self.skipTest(testskip.skip('Pillow', 'the atlas folder check'))
         Image.new('RGBA', (300, 200)).save(os.path.join(d, 'x.png'))
         open(os.path.join(d, 'x.otfont'), 'w').write(M.otfont_text('x', 'x', 10, 10, 10, 3))
         os.mkdir(os.path.join(d, 'sub'))

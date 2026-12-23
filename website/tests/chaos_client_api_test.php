@@ -7,6 +7,7 @@
 // the per-minute flood limit, a password change ending the token, a banned account) and the class look of new characters.
 // php-cli with pdo_sqlite; ZnoteX's functions are small stand-ins with ZnoteX's behaviour (no ZnoteX checkout).
 $repo = realpath(__DIR__ . '/../..');
+require $repo . '/tools/ci/testskip.php';
 $data = sys_get_temp_dir() . '/chaos_client_api_test_' . getmypid();
 @mkdir($data . '/XML', 0700, true);
 @symlink($repo . '/server/data/scripts', $data . '/scripts');
@@ -414,11 +415,14 @@ check(chaos_class_colors(2) === null, 'no colours for a retired id');
 check(chaos_start_stats(1) === array('level' => 8, 'experience' => 4200, 'health' => 185, 'mana' => 300, 'cap' => 470, 'soul' => 100),
 	'Mystic: level 8, its level 1 row plus 7 levels of gains');
 check(chaos_start_stats(2) === null, 'no stats for a retired id');
-$lua = trim((string)shell_exec('command -v luajit || command -v lua5.3 || command -v lua'));
+$lua = trim((string)shell_exec('command -v luajit || command -v lua5.3 || command -v lua'));   // not a skip: chaos_test_skip below
 $lua = $lua === '' ? '' : strtok($lua, "\n");
+if ($lua === '') {
+	chaos_test_skip('luajit or lua5.3', 'the looks, colours and start stats compared with the server');
+}
 $luaCheck = $lua === '' ? '' : trim((string)shell_exec('cd ' . escapeshellarg($repo . '/server') . ' && ' . escapeshellarg($lua) . ' -e '
 	. escapeshellarg('Chaos = {classes = {}}; dofile("data/scripts/chaos/class_looks_core.lua"); local t = {}; for v = 1, 25 do for s = 0, 1 do t[#t + 1] = v .. ":" .. s .. "=" .. tostring((ChaosClassLooks.lookFor(v, s)) or "nil") end end; io.write(table.concat(t, " "))') . ' 2>/dev/null'));
-if ($luaCheck !== '') {
+if ($lua !== '') {
 	$php = array();
 	for ($v = 1; $v <= 25; $v++) {
 		for ($s = 0; $s <= 1; $s++) {
@@ -426,12 +430,10 @@ if ($luaCheck !== '') {
 		}
 	}
 	check(implode(' ', $php) === $luaCheck, 'every class and sex: the same look as ChaosClassLooks.lookFor');
-} else {
-	echo "note: no Lua interpreter, the class look comparison with class_looks_core.lua was skipped\n";
 }
 $luaColors = $lua === '' ? '' : trim((string)shell_exec('cd ' . escapeshellarg($repo . '/server') . ' && ' . escapeshellarg($lua) . ' -e '
 	. escapeshellarg('Chaos = {classes = {}}; dofile("data/scripts/chaos/class_looks_core.lua"); local t = {}; for v = 0, 25 do local c = ChaosClassLooks.startColors[v]; t[#t + 1] = v .. "=" .. (c and (c.head .. "/" .. c.body .. "/" .. c.legs .. "/" .. c.feet) or "nil") end; io.write(table.concat(t, " "))') . ' 2>/dev/null'));
-if ($luaColors !== '') {
+if ($lua !== '') {
 	$php = array();
 	for ($v = 0; $v <= 25; $v++) {
 		$c = chaos_class_colors($v);
@@ -441,7 +443,7 @@ if ($luaColors !== '') {
 }
 $luaStats = $lua === '' ? '' : trim((string)shell_exec('cd ' . escapeshellarg($repo . '/server') . ' && ' . escapeshellarg($lua) . ' -e '
 	. escapeshellarg('dofile("data/scripts/chaos/chaos_constants.lua"); dofile("data/scripts/chaos/newplayer_core.lua"); local NP = ChaosNewPlayer; local S = NP.startStatsCfg(); local L = NP.startLevel(); local t = {}; for v = 0, 25 do local r = S.stats[v] and NP.statsFor(v, L); t[#t + 1] = v .. "=" .. (r and (r.health .. "/" .. r.mana .. "/" .. r.cap .. "/" .. r.soul) or "nil") end; io.write(table.concat(t, " "))') . ' 2>/dev/null'));
-if ($luaStats !== '') {
+if ($lua !== '') {
 	$php = array();
 	for ($v = 0; $v <= 25; $v++) {
 		$st = chaos_start_stats($v);

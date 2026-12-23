@@ -12,10 +12,11 @@ lua5.3) on a tiny mocked engine:
 
 Run: python3 -I server/tools/stamina_catchup_patch_test.py (standard library; luajit or lua5.3 for the run part)."""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -145,11 +146,7 @@ print("drops " .. drops .. " nothing " .. nothing .. " stamina " .. math.floor(p
 
 
 def lua():
-    for name in ('luajit', 'lua5.3', 'lua'):
-        path = shutil.which(name)
-        if path:
-            return path
-    return None
+    return testskip.which('luajit', 'lua5.3', 'lua')
 
 
 def main():
@@ -190,9 +187,7 @@ def main():
     check(status == 'patched' and '\r\n' + '\t' + P.OFFLINE_MARKER + '\r\n' in crlf, 'CRLF login')
 
     exe = lua()
-    if exe is None:
-        print('no lua interpreter: run part skipped')
-    else:
+    if exe:
         with tempfile.TemporaryDirectory() as tmp:
             paths = {}
             for name, text in (('loot', loot), ('login', login), ('stock_loot', STOCK_LOOT),

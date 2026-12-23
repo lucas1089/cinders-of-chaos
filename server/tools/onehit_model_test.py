@@ -5,9 +5,10 @@ of the survival model's hunts.
 Run: python3 -I server/tools/onehit_model_test.py
 """
 import os
-import shutil
 import subprocess
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import onehit_model as M  # noqa: E402
@@ -105,7 +106,7 @@ ok(dr and all(x['worstKept'] > 0.999 for x in dr.values()), 'the cap leaves the 
 # ---- the dump under both interpreters
 outs = []
 for exe in ('luajit', 'lua5.3'):
-    if shutil.which(exe):
+    if testskip.which(exe):
         outs.append(subprocess.run([exe, 'tools/survival_numbers.lua', '220'], cwd=M.SERVER, check=True,
                                    capture_output=True, text=True).stdout)
 ok(len(outs) < 2 or outs[0] == outs[1], 'survival_numbers.lua prints the same under luajit and lua5.3')

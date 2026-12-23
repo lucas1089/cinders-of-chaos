@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -148,7 +150,7 @@ check(re.search(r'#if defined\(ANDROID\).*#else.*return "";', rm, re.S) is not N
 check('"playIntegrity"' in added_of(b229, 'src/framework/luafunctions.cpp'), 'g_resources.playIntegrity is bound')
 
 # apply all five in order on a tree rebuilt from their own context
-patch = shutil.which('patch')
+patch = testskip.which('patch')
 if patch:
     # each patch alone on a tree of its own context (the later ones change files the earlier ones made)
     for name in EXPECT:
@@ -176,7 +178,7 @@ if patch:
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
-base = os.environ.get('BASE_TREE')
+base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
 if base:
     tmp = tempfile.mkdtemp()
     try:

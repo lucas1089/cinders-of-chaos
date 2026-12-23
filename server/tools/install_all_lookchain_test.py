@@ -15,6 +15,8 @@ import re
 import shutil
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import install_all as I  # noqa: E402
@@ -161,7 +163,7 @@ try:
         linked = True
     except (OSError, NotImplementedError, AttributeError):
         linked = False
-        print('SKIP: no symbolic link on this system')
+        testskip.skip('symlinks', 'the copy of linked files')
     if linked:
         copy = I.make_dry_copy(server, os.path.join(root, 'tmp'))
         for rel in ('monster/banshee.xml', 'scripts/one.lua'):

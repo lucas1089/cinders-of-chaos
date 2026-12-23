@@ -6,9 +6,10 @@ usage: python3 -I server/tools/weapon_family_model_test.py   (luajit or lua5.3 f
 """
 import copy
 import os
-import shutil
 import subprocess
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -32,7 +33,7 @@ c = W.config()
 
 # ---- the parser reads what the game reads
 for lua in ('luajit', 'lua5.3'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         code = ('local c = dofile("%s"); local f = c.families; io.write(string.format("%%.6f %%.6f %%.6f %%.6f %%.6f %%.6f %%d %%.6f %%.6f", '
                 'f.sword.single, f.axe.single, f.club.single, f.sword.tempo.edge, f.axe.cleave.pool, f.club.daze.chance, '
                 'f.axe.cleave.maxTargets, f.club.daze.bossSlow, f.club.daze.bossChance))' % W.CONFIG)

@@ -7,12 +7,13 @@ transforms and removes the same items as before (Yasir: loads the town part and 
 """
 import io
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -182,7 +183,7 @@ CASES = {
 
 
 def interpreters():
-    return [i for i in ('luajit', 'lua5.3') if shutil.which(i)]
+    return [i for i in ('luajit', 'lua5.3') if testskip.which(i)]
 
 
 def run_lua(lua, path, rnd, tiles, entry):
@@ -278,10 +279,6 @@ class TileGuards(unittest.TestCase):
 
     def test_scripts_under_lua(self):
         luas = interpreters()
-        if len(luas) < 2 and os.environ.get('CI'):
-            self.fail('CI needs luajit and lua5.3 on PATH, found %s' % luas)
-        if not luas:
-            self.skipTest('no luajit or lua5.3 on PATH')
         for lua in luas:
             for name, (rel, rnd, tiles, entry, want) in CASES.items():
                 with self.subTest(lua=lua, script=name, state='base text, no tile'):

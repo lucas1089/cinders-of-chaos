@@ -7,6 +7,8 @@ changes nothing; a taken target tile, an area on map tiles and a changed plan ar
 chronicle folder) is placed at its origin with its spawns but gets no teleport and no places line; a fixed plan without
 an origin is left out; two areas on one tile are refused. No base server needed."""
 import glob, hashlib, json, os, re, shutil, struct, sys, tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -1068,8 +1070,8 @@ def cache_checks():
         check(T.compile_fingerprint(srv) != base, 'fingerprint follows a new monster file')
         T._fingerprint.clear()
 
-        # the inputs list covers every file a real compile opens (strace; skipped where it is missing)
-        strace = shutil.which('strace')
+        # the inputs list covers every file a real compile opens (strace)
+        strace = testskip.which('strace')
         if strace:
             trace = os.path.join(root, 'trace.txt')
             outd = os.path.join(root, 'traced')
@@ -1098,8 +1100,6 @@ def cache_checks():
                     missed.append(os.path.relpath(path, T.SERVER))
             check(opened > 100, 'inputs: the trace saw the compile open files (%d)' % opened)
             check(not missed, 'inputs: files a compile reads that COMPILE_INPUTS does not cover: %s' % missed[:10])
-        else:
-            print('(strace is not installed: the inputs trace was skipped)')
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

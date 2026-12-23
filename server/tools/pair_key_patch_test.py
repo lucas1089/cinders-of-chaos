@@ -19,10 +19,11 @@ by ci.yml), client/tools/encrypt_pair_test.py.
 Run: python3 -I server/tools/pair_key_patch_test.py (standard library; the apply step needs the patch tool)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -109,9 +110,9 @@ def main():
         check('BEGIN' not in added or 'PRIVATE KEY' not in added, '%s: no private key' % name)
 
     # apply with --fuzz=0 to a tree rebuilt from the patch's own context
-    if shutil.which('patch'):
+    if testskip.which('patch'):
         with tempfile.TemporaryDirectory() as tmp:
-            src_tree = os.environ.get('SRC_TREE')
+            src_tree = testskip.given('SRC_TREE', 'the run on the real server tree')
             if src_tree:
                 r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-d', src_tree],
                                    input=text, capture_output=True, text=True)
@@ -132,8 +133,6 @@ def main():
             if r.returncode == 0:
                 got = open(os.path.join(tmp, 'src', 'chaospairkey.h'), encoding='utf-8').read()
                 check(got.rstrip('\n') == header.rstrip('\n'), 'the new header is written whole')
-    else:
-        print('patch tool not found: the apply step is skipped')
 
     if failures:
         print('pair_key_patch: %d failure(s)' % len(failures))

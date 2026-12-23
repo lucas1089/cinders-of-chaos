@@ -119,7 +119,7 @@ def outside_reads(paths):
     try:
         import numpy
         allowed.add(os.path.dirname(os.path.dirname(numpy.__file__)))
-    except ImportError:
+    except ImportError:   # not a skip: no numpy, no files of it to allow
         pass
     allowed = [os.path.realpath(a).rstrip(os.sep) + os.sep for a in allowed]
     return sorted(p for p in paths if os.path.isfile(p) and not any(os.path.realpath(p).startswith(a) for a in allowed))

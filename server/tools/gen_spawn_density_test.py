@@ -4,6 +4,8 @@
     python3 -I server/tools/gen_spawn_density_test.py
 """
 import os, sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -11,7 +13,7 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools', 'map'))
 try:
     import numpy as np
 except ImportError:
-    print('gen_spawn_density_test: numpy missing, skipped')
+    testskip.skip('numpy', 'the whole test')
     sys.exit(0)
 import gen_spawn_density as G  # noqa: E402
 

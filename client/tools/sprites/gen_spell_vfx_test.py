@@ -3,6 +3,8 @@
 generated server files. No pack art and no pair: python3 -I client/tools/sprites/gen_spell_vfx_test.py (numpy, Pillow)."""
 import os
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -175,7 +177,7 @@ def main():
         import numpy  # noqa: F401
         from PIL import Image  # noqa: F401
     except ImportError:
-        print('gen_spell_vfx_test: numpy / Pillow missing, the art tests are skipped')
+        testskip.skip('numpy and Pillow', 'the art tests')
     else:
         test_effect()
         test_lift()

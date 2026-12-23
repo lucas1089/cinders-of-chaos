@@ -294,7 +294,7 @@ if fh then
 	for _, cn in pairs(nodes) do if cn.isKeystone then keystones = keystones + 1 end end
 	eq(keystones, 49, "the client marks 49 keystones (47 and the 2 rotation rites of O873)")
 else
-	print("(client tree not found: tooltip checks skipped)")
+	error("the client tree of the repository did not load")
 end
 
 -- the cap: Momentum, Attunement and Open Wounds are keystones like any other, three at most

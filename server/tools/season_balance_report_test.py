@@ -4,9 +4,10 @@ without Lua (equal to tools/keystone_numbers.lua when luajit is there), the spel
 usage: python3 -I server/tools/season_balance_report_test.py"""
 import json
 import os
-import shutil
 import subprocess
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -54,7 +55,7 @@ holds = S.holdings()
 ok(len(holds) == 21, '21 classes')
 ok({'ksCleavingArc', 'ksBulwark'} <= holds['warrior'] and 'ksImmovable' in holds['juggernaut'], 'variants by keystone key')
 ok('arOpenHand' not in holds['monk'] and 'ksArcaneEcho' in holds['mystic'], 'class lists')
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     out = subprocess.run([lua, 'tools/keystone_numbers.lua'], cwd=S.SERVER, check=True, capture_output=True,
                          text=True).stdout

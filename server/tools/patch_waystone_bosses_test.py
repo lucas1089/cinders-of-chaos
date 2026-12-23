@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patch_waystone_bosses as P
@@ -129,7 +131,7 @@ def lua_run(script, boss):
         write(h, HARNESS)
         write(s, script)
         for lua in ('luajit', 'lua5.3'):
-            if shutil.which(lua):
+            if testskip.which(lua):
                 p = subprocess.run([lua, h, s, boss], capture_output=True, text=True)
                 res[lua] = (p.stdout.strip(), p.stderr.strip())
     return res
@@ -173,7 +175,7 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out = run(data2)
     check(code == 1 and 'missing' in out, 'a missing file refused: ' + out)
 
-base = os.environ.get('WAYSTONE_BASE_DATA')
+base = testskip.given('WAYSTONE_BASE_DATA', 'the checks on the real base data')
 if base and os.path.isdir(base):
     with tempfile.TemporaryDirectory() as tmp:
         data = os.path.join(tmp, 'data')

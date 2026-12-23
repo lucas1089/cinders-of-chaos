@@ -18,6 +18,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -92,7 +94,7 @@ for path, sec in by_file.items():
             if l[:1] == ' ' and l[1:].strip():
                 check(l[1:] in earlier, '%s: context line known from an earlier patch: %r' % (path, l[1:]))
 
-patch = shutil.which('patch')
+patch = testskip.which('patch')
 if patch:
     tmp = tempfile.mkdtemp()
     try:
@@ -115,7 +117,7 @@ if patch:
             check('chaos::dispname::apply' in open(os.path.join(tmp, 'src', 'client', 'creature.cpp'), encoding='utf-8').read(), 'applied')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-base = os.environ.get('BASE_TREE')
+base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
 if base:
     r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-i', os.path.join(PATCHES, NAME)], cwd=base, capture_output=True, text=True)
     check(r.returncode == 0, 'patch --dry-run on BASE_TREE: ' + r.stdout + r.stderr)

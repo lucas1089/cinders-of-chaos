@@ -15,6 +15,8 @@ import copy
 import json
 import os
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -70,7 +72,7 @@ try:
     codes = {c: found.count(c) for c in AMT.CODES if found.count(c)}
     ok(not codes, 'ember_crowns: the map tile audit is clean %s' % codes)
 except ImportError:
-    print('  (numpy missing: the map tile audit is skipped)')
+    testskip.skip('numpy', 'the map tile audit')
 import audit_plan_look as APL  # noqa: E402
 ok(not APL.audit_plan(os.path.join(EX, 'ember_crowns.json'))[1], 'ember_crowns: the look audit is clean')
 

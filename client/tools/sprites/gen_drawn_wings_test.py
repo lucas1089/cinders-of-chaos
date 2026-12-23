@@ -15,13 +15,15 @@ import tempfile
 
 import numpy as np
 from PIL import Image
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_drawn_wings as gd  # noqa: E402
 import gen_drawn_wings_families as fm  # noqa: E402
 
 fails = 0
-SHEETS = os.environ.get('CHAOS_WINGS_SRC', '')   # the private folder of the painted sheets (O594), or nothing
+SHEETS = testskip.given('CHAOS_WINGS_SRC', 'the painted wing sheets')   # the private folder of the painted sheets (O594), or nothing
 fm.use_src('')                                   # everything below is the code drawing until the O594 part names it
 
 

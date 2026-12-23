@@ -16,10 +16,11 @@ The header's logic: server/tools/chaosoauthlogin_test.cpp (cut from the patch by
 Run: python3 -I server/tools/oauth_login_patch_test.py (standard library; the apply step needs patch, the compile g++)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -151,9 +152,9 @@ def main():
     check(block(sql) != '' and block(sql) == block(inst), 'the same chaos_login_tokens in server/sql and install.sql')
 
     # apply with --fuzz=0 to a tree rebuilt from the patch's own context
-    if shutil.which('patch'):
+    if testskip.which('patch'):
         with tempfile.TemporaryDirectory() as tmp:
-            src_tree = os.environ.get('SRC_TREE')
+            src_tree = testskip.given('SRC_TREE', 'the run on the real server tree')
             if src_tree:
                 r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-d', src_tree],
                                    input=text, capture_output=True, text=True)
@@ -174,12 +175,10 @@ def main():
             if r.returncode == 0:
                 got = open(os.path.join(tmp, 'src', 'chaosoauthlogin.h'), encoding='utf-8').read()
                 check(got.rstrip('\n') == header.rstrip('\n'), 'the new header is written whole')
-    else:
-        print('patch tool not found: the apply step is skipped')
 
     # the engine function compiles against stand-ins
-    gxx = shutil.which('g++')
-    if gxx and os.path.exists('/usr/include/cryptopp/sha.h') and func:
+    gxx = testskip.which('g++')
+    if gxx and testskip.have(os.path.exists('/usr/include/cryptopp/sha.h'), 'libcrypto++-dev', 'the compile step') and func:
         with tempfile.TemporaryDirectory() as tmp:
             with open(os.path.join(tmp, 'chaosoauthlogin.h'), 'w', encoding='utf-8') as f:
                 f.write(header + '\n')
@@ -191,8 +190,6 @@ def main():
             check(r.returncode == 0, 'the engine function compiles: ' + r.stderr[-2000:])
             if r.returncode == 0:
                 check(subprocess.run([os.path.join(tmp, 'f')]).returncode == 0, 'password and malformed token paths')
-    else:
-        print('g++ or Crypto++ headers not found: the compile step is skipped')
 
     if failures:
         print('oauth_login_patch: %d failure(s)' % len(failures))

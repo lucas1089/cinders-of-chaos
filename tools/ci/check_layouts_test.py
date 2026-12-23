@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """python3 -I tools/ci/check_layouts_test.py : check_layouts.py on synthetic .otui text (an anchor cycle across axes
 like the Auto Seller window's item row of 2026-10-14, the fixed row, a chain, fit-children) and on the committed
-game_pouches/autoseller.otui as it was before the fix (from git, when git is there)."""
+game_pouches/autoseller.otui, with the window as it was before the fix (tools/ci/fixtures/autoseller_2026-10-14.otui,
+the file of commit d99fc12f: CI has no history to read it from)."""
 import os
 import pathlib
-import subprocess
 import sys
 import tempfile
 
@@ -82,14 +82,8 @@ check(errors_of("""W < UIWidget
 """) != [], 'fit-children with anchors.fill is still reported')
 
 root = HERE.parents[1]
-try:
-    old = subprocess.run(['git', '-C', str(root), 'show', 'd99fc12f:client/overlay/modules/game_pouches/autoseller.otui'],
-                         capture_output=True, text=True, timeout=30)
-except (OSError, subprocess.SubprocessError):
-    old = None
-if old is not None and old.returncode == 0 and old.stdout:
-    e = errors_of(old.stdout)
-    check(any('itemEdit' in x and 'addButton' in x for x in e), 'the 2026-10-14 Auto Seller window is caught: %r' % e)
+e = errors_of((HERE / 'fixtures' / 'autoseller_2026-10-14.otui').read_text(encoding='utf-8'))
+check(any('itemEdit' in x and 'addButton' in x for x in e), 'the 2026-10-14 Auto Seller window is caught: %r' % e)
 check(errors_of((root / 'client/overlay/modules/game_pouches/autoseller.otui').read_text(encoding='utf-8')) == [],
       'the Auto Seller window now passes')
 

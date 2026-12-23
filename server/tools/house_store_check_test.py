@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -335,7 +337,7 @@ class MapTests(unittest.TestCase):
         try:
             import numpy  # noqa: F401
         except ImportError:
-            self.skipTest('numpy')
+            self.skipTest(testskip.skip('numpy', 'the picture cases'))
         import audit_map_synth as S
         with tempfile.TemporaryDirectory() as tmp:
             world = os.path.join(tmp, 'data', 'world')

@@ -22,7 +22,7 @@ if f then
     if r.server < 20000 then eq(r.id - r.server, R.SERVER_OFFSET, r.name .. ' client id') end
   end
 else
-  print('helper_runes_test: server file not found, the server check was skipped')
+  error('the server file of the repository was not found')
 end
 local seen = {}
 for _, r in ipairs(R.LIST) do
