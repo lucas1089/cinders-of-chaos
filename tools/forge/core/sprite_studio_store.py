@@ -13,7 +13,7 @@ Implements docs/FORGE.md §§3.8 and 3.8.1:
   - One-click exporters: .obd, csv_row, sheet_full, sheet_small (256x192),
     staircase PNG, GIF (Pillow optional), MP4 (ffmpeg optional), preset JSON,
     metadata JSON, and standalone offline HTML presentation.
-  - Red-pen annotation PNG storage and safe OWN_ART-locked refinement queue.
+  - Red-pen annotation PNG storage; the refinement itself is refine_store.py (O1088).
   - Read-only Pair (.dat/.spr) browser, build_pair*.py inventory, and facing.csv.
 """
 from __future__ import annotations
@@ -41,10 +41,11 @@ from .config import ForgeConfig, ensure_under
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_\-]{0,63}$")
 CAT_RE = re.compile(r"^[\w\s\-/À-ÿ]{1,32}$")
 DIRS = ("N", "E", "S", "W")
+META_FORM = 2  # moves when _decode_sprite reads a sheet another way, so an old cache is measured again
 DIR_NAMES = {"N": "north", "E": "east", "S": "south", "W": "west"}
 COL_MAP_CLASS_REDRAW = {"N": 0, "E": 1, "S": 2, "W": 3}
 
-DEFAULT_CATEGORIES = ["classes", "monstros", "chefes", "nb3", "struct_refs"]
+DEFAULT_CATEGORIES = ["classes", "monstros", "chefes", "nb3", "struct_refs", "refino"]
 GOLDEN_REFS = {"crimsonlich", "plaguemedic"}
 EXCLUDED_REFS = {"ghoulshaman"}
 
@@ -60,15 +61,6 @@ EXPORT_KINDS: Dict[str, Tuple[str, str]] = {
     "metadata": ("{slug}_metadata.json", "application/json; charset=utf-8"),
     "html": ("{slug}_presentation.html", "text/html; charset=utf-8"),
 }
-
-EXECUTORS: List[Dict[str, str]] = [
-    {"id": "nb3_oblique", "label": "NB3 Oblíquo (cinders_oblique_64)"},
-    {"id": "gemini_redraw", "label": "Gemini Redraw (2 passadas §3.8.1)"},
-    {"id": "gemini_struct", "label": "Ref. estrutural (§3.8.2 — struct_refs)"},
-    {"id": "code_fix", "label": "Pós-processamento (craft_fix / pixel_grid / idle)"},
-    {"id": "sprite_gate", "label": "Revalidação sprite_gate.py"},
-    {"id": "human", "label": "Artista / revisão manual"},
-]
 
 REFINEMENT_SHORTCUTS: List[Dict[str, str]] = [
     {"id": "hair_silhouette", "group": "geral", "label": "Cabelo / silhueta"},
@@ -389,6 +381,20 @@ class SpriteStudioStore:
                 csv_row={"tiles": "2x2"},
             )
 
+        # 10. refinements the owner accepted (O1088): kept on this computer until they become an object of a pair
+        done = self.cfg.out_dir() / "refined"
+        for dp in sorted(done.iterdir()) if done.is_dir() else []:
+            if SLUG_RE.match(dp.name) and (dp / "walk").is_dir() and dp.name not in self.known_sprites:
+                try:
+                    note = json.loads((dp / "refined.json").read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    note = {}
+                self.known_sprites[dp.name] = {
+                    "slug": dp.name, "name": str(note.get("name") or dp.name), "path": str(dp), "rel_path": f"tools/forge/out/refined/{dp.name}",
+                    "format": "dir", "category": "refino", "base": str(note.get("from") or "refino"), "golden_ref": False, "approved_method_ref": False,
+                    "excluded_from_rule": False, "look_id": "", "prompt": str(note.get("prompt") or ""), "tiles": "",
+                }
+
         # Facing CSV & build_pair scripts
         self._facing_rows = []
         fcsv = self.art_root / "facing.csv"
@@ -417,16 +423,13 @@ class SpriteStudioStore:
 
         if fmt == "class_redraw":
             w, h, rgba = obd_export.decode_png_rgba(path.read_bytes())
-            # 512x576 layout: 8 cols (0..3 = N,E,S,W base; 4..7 = mask) x 9 rows (0 = stand; 1..8 = walk).
-            cell = max(1, w // 8) if w >= h // 2 else max(1, w // 4)
+            # one block is 8 cols (0..3 = N,E,S,W base; 4..7 = mask) x idle rows then 8 walk rows; addon blocks follow at the right (gen_class_redraw.make_sheet)
+            cell = w // 8 if w * 9 == h * 8 else 64
             rows = max(1, h // cell)
+            n_idle = max(1, rows - 8)
             for d, col in COL_MAP_CLASS_REDRAW.items():
-                stand[d] = obd_export.crop_rgba(w, h, rgba, col * cell, 0, cell, cell)
-                walk[d] = [
-                    obd_export.crop_rgba(w, h, rgba, col * cell, r * cell, cell, cell)
-                    for r in range(1, min(rows, 9))
-                ]
-                idle[d] = [stand[d]]
+                cut = [obd_export.crop_rgba(w, h, rgba, col * cell, r * cell, cell, cell) for r in range(rows)]
+                stand[d], idle[d], walk[d] = cut[0], cut[:n_idle], cut[n_idle:n_idle + 8] or [cut[0]]
         elif fmt == "struct_ref":
             w, h, rgba = obd_export.decode_png_rgba(path.read_bytes())
             # 128x448 layout: 4 cols (N,E,S,W) x 7 rows (32x64 frames; rows 0 and 4 standing).
@@ -483,7 +486,7 @@ class SpriteStudioStore:
         except OSError:
             mtime = 0
         cached = self._meta_cache.get(slug)
-        if isinstance(cached, dict) and cached.get("mtime") == mtime:
+        if isinstance(cached, dict) and cached.get("mtime") == mtime and cached.get("form") == META_FORM:
             return cached
 
         bundle = self._decode_sprite(slug)
@@ -497,6 +500,7 @@ class SpriteStudioStore:
             mag_total += mc
         meta = {
             "mtime": mtime,
+            "form": META_FORM,
             "cell": cell,
             "swatches": swatches,
             "magenta_px": mag_total,
@@ -564,7 +568,6 @@ class SpriteStudioStore:
             "counts": counts,
             "categories": categories,
             "category_counts": dict(by_cat),
-            "executors": EXECUTORS,
             "shortcuts": REFINEMENT_SHORTCUTS,
             "export_kinds": list(EXPORT_KINDS.keys()),
             "pair_status": pair_st,
@@ -795,7 +798,7 @@ class SpriteStudioStore:
                 "cell": cell,
                 "swatches": item["swatches"],
                 "anchor": item["anchor"],
-                "executor": "gemini_redraw" if item["approved_method_ref"] else "nb3_oblique",
+                "executor": "gemini_redraw" if item["approved_method_ref"] else "",
             }
             txt = json.dumps(preset, indent=2, ensure_ascii=False) + "\n"
             _atomic_write_text(fp, txt)
@@ -943,63 +946,12 @@ class SpriteStudioStore:
             progress_cb(100, f"Gate {slug}: {'PASS' if gate.get('pass') else 'FAIL'}")
         return gate
 
-    def queue_refinement(self, slug: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def note_revision(self, slug: str, rev: Dict[str, Any]) -> Dict[str, Any]:
+        """a line of the sprite's own history (refine_store.py writes one for every accepted result)"""
         if slug not in self.known_sprites:
             raise KeyError(f"Unknown sprite slug: {slug}")
-        info = self.known_sprites[slug]
-        mode = str(payload.get("mode") or "improve")
-        if mode not in ("improve", "variation"):
-            raise ValueError("mode deve ser improve ou variation.")
-        executor = str(payload.get("executor") or "gemini_redraw")
-        valid_exec = {e["id"] for e in EXECUTORS}
-        if executor not in valid_exec:
-            executor = "human"
-        valid_sc = {s["id"] for s in REFINEMENT_SHORTCUTS}
-        shortcuts = [str(s) for s in (payload.get("shortcuts") or []) if str(s) in valid_sc]
-        note = str(payload.get("note") or "").strip()[:800]
-        direction = str(payload.get("direction") or "west").lower()
-        if direction not in ("north", "east", "south", "west"):
-            direction = "west"
-
-        # Generate safe local command preview strictly against OWN_ART path.
-        if executor == "gemini_redraw":
-            if "cinders_north_back" in shortcuts:
-                cmd_preview = f"python3 -I client/tools/sprites/gemini_redraw.py ref --tight --dir north {info['rel_path']}"
-            else:
-                cmd_preview = f"python3 -I client/tools/sprites/gemini_redraw.py ref --tight --dir {direction} {info['rel_path']} && check {direction}"
-        elif executor == "gemini_struct":
-            col_x = {"north": 0, "east": 32, "south": 64, "west": 96}[direction]
-            cmd_preview = (
-                f"python3 -I client/tools/sprites/gemini_redraw.py ref out_{direction}.png "
-                f"client/tools/sprites/art_import/struct_refs/human_base.png@{col_x},0,32,64 "
-                f"--tight --dir {direction} && check {direction} --kind outfit_2"
-            )
-        elif executor == "nb3_oblique":
-            cmd_preview = f"python3 -I client/tools/sprites/nb3_craft.py --preset cinders_oblique_64 --ref {info['rel_path']}"
-        elif executor == "code_fix":
-            cmd_preview = f"python3 -I client/tools/sprites/craft_fix.py {info['rel_path']}"
-        elif executor == "sprite_gate":
-            cmd_preview = f"python3 -I client/tools/sprites/sprite_gate.py --input {info['rel_path']} --json"
-        else:
-            cmd_preview = "Revisão manual registrada no histórico."
-
-        rev = {
-            "id": uuid.uuid4().hex[:8],
-            "ts": int(time.time()),
-            "mode": mode,
-            "executor": executor,
-            "shortcuts": shortcuts,
-            "note": note,
-            "has_mask": bool(payload.get("has_mask") or (self.cfg.out_dir() / "sprites" / slug / "annotation.png").is_file()),
-            "source_lock": "OWN_ART",
-            "status": "queued",
-            "command": cmd_preview,
-        }
         cat = self._load_catalog()
         cur = dict((cat.get("items") or {}).get(slug) or {})
-        revs = list(cur.get("revisions") or [])
-        revs.insert(0, rev)
-        cur["revisions"] = revs[:30]
+        cur["revisions"] = [{"id": uuid.uuid4().hex[:8], "ts": int(time.time()), **rev}] + list(cur.get("revisions") or [])[:29]
         cat.setdefault("items", {})[slug] = cur
-        undo_entry = self._save_catalog(cat)
-        return {"ok": True, "revision": rev, "revisions": cur["revisions"], "undo_entry": undo_entry}
+        return self._save_catalog(cat)

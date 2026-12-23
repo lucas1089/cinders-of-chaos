@@ -55,6 +55,8 @@ STATIC_FILES = {
     "editor_more.js": ("editor_more.js", "application/javascript; charset=utf-8"),
     "editor_view.js": ("editor_view.js", "application/javascript; charset=utf-8"),
     "editor.js": ("editor.js", "application/javascript; charset=utf-8"),
+    # the display face of the game, from the sources of the client's own fonts (OFL, docs/CREDITS.md)
+    "cinzel.ttf": ("../../../client/fonts-src/Cinzel/Cinzel-VariableFont_wght.ttf", "font/ttf"),
     "editor.css": ("editor.css", "text/css; charset=utf-8"),
     "study.js": ("study.js", "application/javascript; charset=utf-8"),
     "sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
@@ -63,6 +65,7 @@ STATIC_FILES = {
     "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
     "pair.js": ("pair.js", "application/javascript; charset=utf-8"),
     "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
+    "refine.js": ("refine.js", "application/javascript; charset=utf-8"),
     "publish.js": ("publish.js", "application/javascript; charset=utf-8"),
     "play.js": ("play.js", "application/javascript; charset=utf-8"),
     "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
@@ -92,6 +95,7 @@ from core.npcs_store import NpcStore  # noqa: E402
 from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.objects_store import ObjectsStore  # noqa: E402
+from core.refine_store import RefineStore  # noqa: E402
 from core.pair_store import PairStore  # noqa: E402
 from core.publish_store import PublishStore  # noqa: E402
 from core.play_store import PlayStore  # noqa: E402
@@ -154,6 +158,7 @@ class ForgeApp:
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
         self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot))}
         self.calendar = CalendarStore(self.cfg)
+        self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
             self.play = PlayStore(self.cfg, self.jobs)
@@ -639,6 +644,12 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/pair/browse":
                     self._send_json(app.pair.browse(q("kind", "outfits"), q("q", ""), q("only", "all"), q("flag", ""), int(q("page", "1") or "1"), int(q("size", "60") or "60")))
+                    return
+                if path == "/api/refine":
+                    self._send_json(app.refine.view(q("slug", "")))
+                    return
+                if path in ("/api/refine/strip", "/api/refine/picture"):
+                    self._send_bytes(app.refine.strip(q("id", ""), q("side", ""), q("part", "")) if path.endswith("/strip") else app.refine.picture(q("id", ""), q("name", "")), "image/png", 200)
                     return
                 if path == "/api/objects":
                     self._send_json(app.objects.overview())
@@ -1277,13 +1288,12 @@ def _make_handler(app: ForgeApp):
                     job = app.jobs.start(kind="sprite_gate", label=f"sprite_gate: {slug}", runner=_run_gate, assignee="sprite-gate")
                     self._send_json(job, HTTPStatus.ACCEPTED)
                     return
-                if path == "/api/sprites/refine":
-                    slug = str(body.get("slug") or "")
-                    res = app.sprite_studio.queue_refinement(slug, body)
-                    if res.get("ok") and res.get("undo_entry"):
+                if path in ("/api/refine/draft", "/api/refine/send", "/api/refine/code", "/api/refine/accept", "/api/refine/drop"):
+                    res = getattr(app.refine, path.rsplit("/", 1)[1])(body)
+                    if res.get("undo_entry"):
                         app.record_undo("sprite_catalog", res.pop("undo_entry"))
                         res["undo_count"] = app.undo_count()
-                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    self._send_json(res)
                     return
                 if path == "/api/credits/run":
                     job_key = str(body.get("job_key") or "credits_check")

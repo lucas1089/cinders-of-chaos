@@ -78,6 +78,7 @@
     const el = $('npc-list');
     el.innerHTML = state.items.map((n) => `
       <button type="button" class="monster-row ${state.selectedId === n.id ? 'active' : ''}" data-nid="${esc(n.id)}">
+        ${B().rowPic('outfit', n.look_type)}
         <div class="mr-main">
           <span class="mr-name">${esc(n.name)}</span>
           <span class="mr-meta mono">${esc(n.script || '(sem script)')}</span>
