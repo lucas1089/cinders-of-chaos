@@ -113,7 +113,7 @@ function H.baseTexts(tr)
     attack = tr('Attack: the base damage of the weapon.'),
     defense = tr('Defense: blocks a part of the hits you take.'),
     armor = tr('Armour: lowers the physical damage you take.'),
-    dps = tr('Estimated DPS: about how much damage per second your auto attack deals with it.'),
+    dps = tr('Estimated DPS: about how much damage per second your character deals with its auto attack, with your level, skills, stance and passive tree. The armour and resistances of the monster are not counted, so your hits on it are usually lower.'),
     yourinterval = tr('Your Attack Interval: the seconds between your auto attacks with it.'),
   }
 end
