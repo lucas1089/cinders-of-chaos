@@ -2634,6 +2634,15 @@ do
 		t7.pos = {x = 8, y = 4, z = 7}
 		talks["!tester"].onSay(t7, "!tester", "rift path #121")
 		check(last(t7):find('"path":[0,0,3,3,3]', 1, true), "rift path: the way on foot to the monster of this floor: " .. last(t7))
+		local realProbe = ChaosRift.probe
+		ChaosRift.probe = function(p)
+			local out = realProbe(p)
+			out.guide = {mode = "walk", goal = {x = 2, y = 2, z = 7}, reach = {0, 1}, area = "stairs", via = "hole"}
+			return out
+		end
+		talks["!tester"].onSay(t7, "!tester", "rift path #122")
+		check(last(t7):find('"path":[3,3,3,3,3,3,0]', 1, true), "rift path: the way on foot to the stairs: " .. last(t7))
+		ChaosRift.probe = realProbe
 		Monster, Tile, ChaosRift.runOf = realMonster, realTile, nil
 	end
 	t7.inRift = nil

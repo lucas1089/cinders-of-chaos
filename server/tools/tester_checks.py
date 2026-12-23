@@ -3785,6 +3785,8 @@ async def combat_result(io, name, cls, t, reason):
         run.get('killed'), run.get('bossAt'), t['hp'], *damage, t['fought'], t['kit'])
     if t.get('spent'):
         detail += ', seconds ' + ' '.join('%s %d' % (k, v) for k, v in sorted(t['spent'].items()))
+    if t.get('boss_after') is not None:
+        detail += ', guardian after %ds' % t['boss_after']
     if t.get('no_path'):
         detail += ', no path %d' % t['no_path']
     if t.get('moves'):
@@ -4081,9 +4083,12 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
             trace['fought'] = max(trace['fought'], elapsed - fight_since)
         elif g.get('mode') != 'wait':
             fight_since = None
+        if combat and trace['boss_seen']:
+            trace.setdefault('boss_after', round(time.monotonic() - trace['started']))
         if combat and g.get('mode') != 'use' and await combat_tactics(io, cls, r, trace, s, elapsed):
-            await io.sleep(RAID_LOOK)
-            elapsed += RAID_LOOK
+            look = COMBAT_LOOK if trace.get('doing') == 'back' else RAID_LOOK
+            await io.sleep(look)
+            elapsed += look
             continue
         if not combat and trace['kills'] > 0 and trace['boss_seen'] and trace['hp'] is not None and trace['hp'] < 100:
             break   # a pack monster killed and the guardian hurt: the run has been walked through

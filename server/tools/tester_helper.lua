@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 86
+HELPER_VERSION = 87
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -1586,15 +1586,19 @@ end
 
 -- the way on foot to the nearest pack monster of a rift, or to the guardian, by the steps it takes and not by the straight line: the
 -- monster nearest by the straight line is often behind a wall, and another one is nearest a few steps on, so a bot walked to and fro
--- (live run 51289617880: 1690 steps, 12 kills). nil when the run is not known here or nothing can be reached on this floor
+-- (live run 51289617880: 1690 steps, 12 kills). The stairs to another floor are searched the same way (v87: the engine's search gave the
+-- Mystic of run 51306742281 no path 101 times). nil when the run is not known here or nothing can be reached on this floor
 local function riftHuntPath(player, probe)
 	local run = ChaosRift.runOf and ChaosRift.runOf[player:getId()]
 	local g = probe.guide
-	if not run or type(g) ~= "table" or (g.area ~= "pack" and g.area ~= "boss") then
+	if not run or type(g) ~= "table" or (g.area ~= "pack" and g.area ~= "boss" and g.area ~= "stairs") then
 		return nil
 	end
 	local here, goals = posOf(player:getPosition()), {}
-	for mid in pairs((g.area == "boss" and run.bossIds or run.aliveIds) or {}) do
+	if g.area == "stairs" and type(g.goal) == "table" and g.goal.z == here.z then
+		goals[g.goal.x .. "," .. g.goal.y] = true
+	end
+	for mid in pairs(g.area == "boss" and run.bossIds or g.area == "pack" and run.aliveIds or {}) do
 		local m = Monster(mid)
 		local at = m and m:getPosition()
 		if at and at.z == here.z then

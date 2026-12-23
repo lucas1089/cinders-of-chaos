@@ -13563,7 +13563,7 @@ This check runs only when selected alone. The guided checklist and `closed_rift_
   No Everfull flasks or helper refills. The tester receives one unmodified tier-one key and uses the item packet.
   `levels=180` runs the same check at the solo level the game recommends for tier 1. It does not close F5 by itself.
   Use several bots. The Gambler's stock is fixed per character for four hours and may hold no weapon for a class.
-* Inside, the bot walks to the monster with the fewest steps on foot (helper v86, `!tester rift path`), uses ladders and fights the nearest targets. It looks after two steps with
+* Inside, the bot walks to the monster with the fewest steps on foot (helper v87, `!tester rift path`), uses ladders and fights the nearest targets. It looks after two steps with
   a monster in view and after four steps without one. The row shows the seconds spent on each kind of action.
   Every look reads the monsters in view (`!tester foes`). With a monster on it, the bot stands and lets them come.
   It steps back along its own way when more than six are on it or its pool is under 45 percent.
