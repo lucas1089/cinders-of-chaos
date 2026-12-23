@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 102,
   "out": 27,
-  "passive": 142,
+  "passive": 144,
   "place": 15,
   "staff": 24
  },
@@ -16877,6 +16877,15 @@
    ],
    "talkactions": []
   },
+  "brews": {
+   "files": [
+    "brews.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "build_trends": {
    "files": [
     "build_trends.lua"
@@ -19665,6 +19674,15 @@
     "unlocks"
    ],
    "talkactions": []
+  },
+  "vaultkeys": {
+   "files": [
+    "vaultkeys.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "vigils": {
    "files": [
