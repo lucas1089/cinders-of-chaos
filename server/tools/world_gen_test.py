@@ -819,7 +819,7 @@ def _ridge(pocket):
     g.kind[:] = 2
     g.kind[(X == 40) | (X == 41)] = 3
     if pocket:
-        g.kind[26:35, 33:40] = 1
+        g.kind[18:43, 33:40] = 1
         g.kind[28:33, 35:40] = 2
     ts = {(x, y, 7): dict(ground=106, items=[], flags=0) for x in range(80) for y in range(60)}
     return g, ts, {k for k in ts if g.kind[k[1], k[0]] == 2}

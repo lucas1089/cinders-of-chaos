@@ -958,7 +958,7 @@ look,kind,size,action,old_dx,old_dy,new_dx,new_dy,shift_x,shift_y,before_x,befor
 1172,monster,2x2,report,0,0,0,0,0,0,2,16,2,16,13,6,monster look: reported apart
 1173,monster,3x3,report,0,0,0,0,0,0,5,13,5,13,16,9,monster look: reported apart
 1174,monster,3x3,report,0,0,0,0,0,0,1.5,14.5,1.5,14.5,26,7,monster look: reported apart
-1175,other,4x4,report,0,0,0,0,0,0,5.5,22,5.5,22,6,3,not a player look
+1175,monster,4x4,report,0,0,0,0,0,0,5.5,22,5.5,22,6,3,monster look: reported apart
 1176,other,3x3,report,0,0,0,0,0,0,0,7,0,7,11,7,not a player look
 1177,wings,3x3,report,0,0,0,0,0,0,-15,-4.5,-15,-4.5,27,3,not a body
 1178,wings,3x3,report,0,0,0,0,0,0,-15,-5,-15,-5,29,2,not a body
@@ -2474,7 +2474,7 @@ look,kind,size,action,old_dx,old_dy,new_dx,new_dy,shift_x,shift_y,before_x,befor
 3208,other,2x2,report,0,0,0,0,0,0,12,25,12,25,11,3,not a player look
 3209,monster,3x3,report,0,0,0,0,0,0,-21.5,-4.5,-21.5,-4.5,5,3,monster look: reported apart
 3210,other,2x2,report,0,0,0,0,0,0,12,26,12,26,11,2,not a player look
-3211,other,4x4,report,0,0,0,0,0,0,-20,-4.5,-20,-4.5,15,8,not a player look
+3211,monster,4x4,report,0,0,0,0,0,0,-20,-4.5,-20,-4.5,15,8,monster look: reported apart
 3212,other,4x4,report,0,0,0,0,0,0,-20,-4.5,-20,-4.5,15,8,not a player look
 3213,other,2x2,report,0,0,0,0,0,0,16.5,26,16.5,26,8,3,not a player look
 3214,other,2x2,report,0,0,0,0,0,0,6,27,6,27,12,2,not a player look
@@ -2482,11 +2482,11 @@ look,kind,size,action,old_dx,old_dy,new_dx,new_dy,shift_x,shift_y,before_x,befor
 3216,monster,2x2,report,0,0,0,0,0,0,14,27,14,27,5,2,monster look: reported apart
 3217,monster,2x2,report,0,0,0,0,0,0,5,24.5,5,24.5,11,5,monster look: reported apart
 3218,monster,2x2,report,0,0,0,0,0,0,9.5,22.5,9.5,22.5,9,7,monster look: reported apart
-3219,other,4x4,report,0,0,0,0,0,0,1.5,12.5,1.5,12.5,12,10,not a player look
+3219,monster,4x4,report,0,0,0,0,0,0,1.5,12.5,1.5,12.5,12,10,monster look: reported apart
 3220,other,4x4,report,0,0,0,0,0,0,2,12.5,2,12.5,11,10,not a player look
 3221,other,5x5,report,0,0,0,0,0,0,-19.5,7,-19.5,7,16,7,not a player look
 3222,monster,5x5,report,0,0,0,0,0,0,-16.5,7,-16.5,7,16,7,monster look: reported apart
-3223,other,5x5,report,0,0,0,0,0,0,-17,6.5,-17,6.5,16,8,not a player look
+3223,monster,5x5,report,0,0,0,0,0,0,-17,6.5,-17,6.5,16,8,monster look: reported apart
 3224,monster,2x2,report,0,0,0,0,0,0,14,21,14,21,7,7,monster look: reported apart
 3225,monster,2x2,report,0,0,0,0,0,0,7.5,23,7.5,23,17,2,monster look: reported apart
 3226,other,2x2,report,0,0,0,0,0,0,11.5,26.5,11.5,26.5,3,2,not a player look
