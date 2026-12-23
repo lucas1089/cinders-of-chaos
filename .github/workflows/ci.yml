@@ -1498,6 +1498,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/questlog_wrap_patch_test.py
 
+      - name: Arrows walk, chat off by default (base patch 0269)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/arrows_chat_off_patch_test.py
+
       - name: Modal dialog choices wider (base patch 0215)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/modal_choices_patch_test.py

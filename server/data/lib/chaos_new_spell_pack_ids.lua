@@ -4,7 +4,8 @@
 -- (effects 8458-9267, missiles 256-363). effects: a plain effect, `src` the pack name. heads: a heading set (a cone or
 -- a wave), the eight entries by n ne e se s sw w nw, sent once from the caster; `alt` the plain effect of a caller without
 -- a heading. missiles: fb the one-byte missile of a client without 16-bit missiles (O737); dx, dy the send offset
--- of the art when it has one (a 3 x 3 projectile stands one tile up and left of its line), from the catalog. Read by
+-- of the art when it has one (a 3 x 3 projectile stands one tile up and left of its line), from the catalog; no fb: an
+-- original one-byte missile (STOCK of the tool), drawn by every client. Read by
 -- data/lib/chaos_new_spell_fx.lua, which sends them only while config.lua chaosClientPair is 121 or more.
 ChaosNewSpellPackIds = {
 	pair = 121,
@@ -15,7 +16,7 @@ ChaosNewSpellPackIds = {
 		nsf_monk_dragon_kick = {id = 7630, dx = 1, dy = 1, ms = 747, el = "any", src = "m4_fbb_hit_slash"},
 		nsf_monk_eclipse_fist = {id = 8832, dx = 1, dy = 1, ms = 1245, el = "any", src = "sc3_steel_smite"},
 		nsf_monk_ember_palm = {id = 8187, dx = 1, dy = 1, ms = 744, el = "fire", src = "mv_impact_heavy_smash_fire"},
-		nsf_monk_flowing_mantra = {id = 8486, dx = 1, dy = 1, ms = 1992, el = "earth", src = "sc3_verdant_aureole"},
+		nsf_monk_flowing_mantra = {id = 7991, dx = 1, dy = 1, ms = 1992, el = "any", src = "mv_aura_verdant_spiral_wind"},
 		nsf_monk_harmony_breath = {id = 8188, dx = 1, dy = 1, ms = 868, el = "earth", src = "mv_impact_holy_heal_nature"},
 		nsf_monk_hollow_orbit = {id = 7916, dx = 1, dy = 1, ms = 1992, el = "death", src = "mv_aura_blood_moon_void"},
 		nsf_monk_inner_fire = {id = 7994, dx = 1, dy = 1, ms = 1992, el = "fire", src = "mv_aura_voidbound_helix_hellfire"},
@@ -39,7 +40,7 @@ ChaosNewSpellPackIds = {
 		nsf_monk_shade_circle = {id = 7910, dx = 1, dy = 1, ms = 1992, el = "death", src = "mv_aura_abyssal_gaze_void"},
 		nsf_monk_shadow_breath = {id = 7971, dx = 1, dy = 1, ms = 1992, el = "death", src = "mv_aura_shadow_veil_abyss"},
 		nsf_monk_shadow_jab = {id = 8217, dx = 1, dy = 1, ms = 744, el = "death", src = "mv_impact_shadow_burst_necrotic"},
-		nsf_monk_still_mind = {id = 8478, dx = 1, dy = 1, ms = 1992, el = "any", src = "sc3_spirit_aureole"},
+		nsf_monk_still_mind = {id = 8012, dx = 1, dy = 1, ms = 3735, el = "any", src = "mv_circle_prayer_circle_spirit"},
 		nsf_monk_tempered_palm = {id = 9183, dx = 1, dy = 1, ms = 830, el = "any", src = "sc3_shield_bash_se"},
 		nsf_monk_vanish_kick = {id = 9191, dx = 1, dy = 1, ms = 830, el = "any", src = "sc3_spirit_flurry_se"},
 		nsf_monk_vanish_smoke = {id = 8952, dx = 1, dy = 0, ms = 664, el = "any", src = "sc3_gale_graze"},
@@ -168,7 +169,7 @@ ChaosNewSpellPackIds = {
 		nsf_templar_unbroken_ring = {id = 7967, dx = 1, dy = 1, ms = 1992, el = "holy", src = "mv_aura_sanctum_pillars_radiant"},
 		nsf_templar_wheel_spark = {id = 7600, dx = 1, dy = 1, ms = 1328, el = "any", src = "m4_fb_combo_hit"},
 		nsf_templar_wrath_pillar = {id = 7625, dx = 1, dy = 1, ms = 830, el = "holy", src = "m4_fbb_hit_holy"},
-		nsf_thief_bind = {id = 9007, dx = 1, dy = 1, ms = 1992, el = "death", src = "sc3_grave_siphon"},
+		nsf_thief_bind = {id = 7944, dx = 1, dy = 1, ms = 1992, el = "death", src = "mv_aura_frozen_mist_shadow"},
 		nsf_thief_bow = {id = 8965, dx = 1, dy = 1, ms = 664, el = "any", src = "sc3_sand_graze"},
 		nsf_thief_breath = {id = 7973, dx = 1, dy = 1, ms = 1992, el = "any", src = "mv_aura_silk_ribbons_wind"},
 		nsf_thief_brushcircle = {id = 7951, dx = 1, dy = 1, ms = 1992, el = "any", src = "mv_aura_juggernaut_steel"},
@@ -176,7 +177,7 @@ ChaosNewSpellPackIds = {
 		nsf_thief_cloak = {id = 7917, dx = 1, dy = 1, ms = 1992, el = "death", src = "mv_aura_bone_ward_blood"},
 		nsf_thief_clone = {id = 8969, dx = 1, dy = 1, ms = 1079, el = "death", src = "sc3_shadow_rupture"},
 		nsf_thief_drip = {id = 8216, dx = 1, dy = 1, ms = 682, el = "earth", src = "mv_impact_rend_poison"},
-		nsf_thief_focus = {id = 9006, dx = 1, dy = 1, ms = 1992, el = "any", src = "sc3_gale_skin"},
+		nsf_thief_focus = {id = 8303, dx = 0, dy = 0, ms = 1328, el = "holy", src = "mv_status_riposte_gold"},
 		nsf_thief_footsteps = {id = 7918, dx = 1, dy = 1, ms = 1992, el = "death", src = "mv_aura_bone_ward_shadow"},
 		nsf_thief_guard = {id = 7609, dx = 1, dy = 1, ms = 913, el = "any", src = "m4_fb_perfect_parry"},
 		nsf_thief_hundred = {id = 8146, dx = 1, dy = 1, ms = 806, el = "death", src = "mv_impact_death_strike_shadow"},
@@ -436,7 +437,7 @@ ChaosNewSpellPackIds = {
 		nsf_ranger_spirit_hawk = {id = 349, dx = 1, dy = 1, fb = 30, el = "earth", src = "sc3_venom_arrow"},
 		nsf_ranger_split_arrow = {id = 329, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_steel_arrow"},
 		nsf_ranger_sunray = {id = 301, dx = 1, dy = 1, fb = 31, el = "holy", src = "sc3_radiant_comet"},
-		nsf_templar_spear = {id = 304, dx = 1, dy = 1, fb = 31, el = "holy", src = "sc3_radiant_ray"},
+		nsf_templar_spear = {id = 28, el = "any", src = "stock_ethereal_spear"},
 		nsf_templar_wheel = {id = 302, dx = 1, dy = 1, fb = 31, el = "holy", src = "sc3_radiant_disc"},
 		nsf_thief_dart = {id = 353, dx = 1, dy = 1, fb = 30, el = "earth", src = "sc3_verdant_arrow"},
 		nsf_thief_kunai = {id = 331, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_steel_drill"},

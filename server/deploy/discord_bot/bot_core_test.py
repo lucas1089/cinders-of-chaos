@@ -62,7 +62,8 @@ def test_config():
     check(c.owner_id == 111111111111111111 and c.model == 'claude-sonnet-5-5' and c.fallbacks and c.daily_hour == 9,
           'config defaults')
     check(c.db_path.endswith('bugs.sqlite3') and c.patchnotes_dir.endswith('patchnotes'), 'config paths')
-    check(c.suggestions_channel_id is None and c.suggestions_path != c.db_path, 'suggestions channel optional (O1096)')
+    check(c.suggestions_channel_id == 1568283845084713073 and c.suggestions_path != c.db_path,
+          'no suggestions channel set: the owner\'s channel (O1096)')
     check(core.load_config(dict(GOOD, DISCORD_SUGGESTIONS_CHANNEL_ID='444444444444444444')).suggestions_channel_id
           == 444444444444444444, 'suggestions channel set')
     c = core.load_config(dict(GOOD, DISCORD_BOT_MODEL='claude-opus-5-5', DISCORD_BOT_FALLBACKS='0',

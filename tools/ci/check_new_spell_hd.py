@@ -56,7 +56,7 @@ LIB = os.path.join(ROOT, 'server/data/lib')
 FIGURES = ('chaos_new_spell_pack_ids.lua', 'chaos_new_spell_fx_ids.lua', 'chaos_mega5_fx_ids.lua')
 FIRST, LAST = 256, 444
 REASON = 'new spells: the approved figure stays with HD effects on (2026-12-22)'
-MAP_MIN = 4220
+MAP_MIN = 4216
 
 # (kind, id): who else sends it, the new spells that do. Closed: it may only shrink.
 SHARED = {
@@ -159,7 +159,7 @@ NARROW = {
     4: {310, 322, 323},                    # stock fire
     5: {295, 312, 322},                    # stock energy
     29: {322, 373},                        # stock ice
-    31: {284, 420, 428},                   # stock holy
+    31: {284, 428},                        # stock holy
     36: {256, 265, 268, 283, 290, 292, 293, 294, 296, 328, 346, 365, 382},  # stock energy ball
 }
 

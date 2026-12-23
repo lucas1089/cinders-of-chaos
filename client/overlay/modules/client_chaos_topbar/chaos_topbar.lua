@@ -788,13 +788,22 @@ local function askCardPoints(force)
   if type(send) == 'function' and isOnline() then pcall(send, 'requestPoints') end
 end
 
+-- the letter of game_cinderspanels (desktop, chat off), else the entry's own key
+local function keyFor(entry)
+  local panels = getModule('game_cinderspanels')
+  local keyOf = panels and rawget(panels, 'keyOf')
+  local ok, key = false, nil
+  if type(keyOf) == 'function' and isOnline() then ok, key = pcall(keyOf, entry.text) end
+  return ok and key or entry.key
+end
+
 local function hubItems()
   local out = {}
   local function add(category, item)
     if item.separator or item.sub then return end
     local text = item.entry.text
     out[#out + 1] = {
-      text = text, category = CATEGORY_ALIAS[category.id] or category.id, icon = item.entry.icon, key = item.entry.key,
+      text = text, category = CATEGORY_ALIAS[category.id] or category.id, icon = item.entry.icon, key = keyFor(item.entry),
       status = item.locked and 'locked' or 'open', level = item.locked,
       isNew = not item.locked and unlockIsNew(text),
       points = not item.locked and cardPoints(text) or nil,

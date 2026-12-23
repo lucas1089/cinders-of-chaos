@@ -16,7 +16,7 @@ The list is art_import/new_spell_craft_exceptions.csv, one row a figure and fail
 `live` measures the sent and the listed figures and fails on: a figure that fails and is not listed; a listed one with another
 failing direction, another metric or another value; a listed one, or a direction of it, that fails no more; an id no spell sends.
 Being listed is not being accepted: only `accepted` rows are, the rest are printed as open. A new figure and a status are typed by
-hand; --write never adds a figure. A number off is finite: nan and inf fail in the list and in a measurement.
+hand; --write never adds a figure, and an accepted one whose failures are not the ones the owner accepted goes back to review. A number off is finite: nan and inf fail in the list and in a measurement.
 The table is what the spells send: `check` reads every script and config under server/data (scripts, spells) and fails on an nsf_ name the
 table does not hold in that kind, on a name of the table no script names, on the generated tables read outside the door
 (chaos_new_spell_fx.lua) and, in the files of the new spells, on an effect or missile given as a number. That the door sends the
@@ -146,12 +146,13 @@ def read_list(text):
     for r in rows:
         key = (r['kind'], int(r['id']))
         who = '%s %d' % key
+        if r['kind'] not in KINDS or r['status'] not in STATUS or r['dir'] not in DIR_ORDER or not r['off']:
+            bad.append('%s: unknown kind, status or direction, or nothing off: %s' % (who, ' '.join((r['kind'], r['status'], r['dir']))))
+            continue
         head = {k: r[k] for k in ('name', 'spell', 'status')}
         e = out.setdefault(key, dict(head, dirs={}))
         if any(e[k] != head[k] for k in head):
             bad.append('%s: two rows disagree on the name, spell or status' % who)
-        if r['kind'] not in KINDS or r['status'] not in STATUS or r['dir'] not in DIR_ORDER or not r['off']:
-            bad.append('%s: unknown kind, status or direction, or nothing off' % who)
         if r['dir'] in e['dirs']:
             bad.append('%s: the direction %r twice' % (who, r['dir']))
         try:
@@ -216,6 +217,26 @@ def compare(entries, sent, measured):
     return bad
 
 
+def same(new, old):
+    """the same directions fail, by the same metrics and values"""
+    return set(new) == set(old) and all(set(new[d]) == set(old[d]) and all(abs(new[d][m] - old[d][m]) <= EPS for m in new[d])
+                                        for d in new)
+
+
+def remeasure(entries, measured):
+    """the list with the measured failures; [accepted figures that fail another way: review again]"""
+    out, again = {}, []
+    for k, e in entries.items():
+        if not measured[k]:
+            continue
+        status = e['status']
+        if status == 'accepted' and not same(measured[k], e['dirs']):
+            status = 'review'
+            again.append('%s %d %s' % (k + (e['name'],)))
+        out[k] = dict(e, status=status, dirs=measured[k])
+    return out, again
+
+
 def counts(entries, sent):
     """{status: sent figures of the list}"""
     return {s: sum(1 for k, e in entries.items() if k in sent and e['status'] == s) for s in STATUS}
@@ -250,8 +271,17 @@ def explained(doc):
     return {(back[k], int(i)) for k, i in re.findall(r'^\| (efeito|míssil) (\d+)\b', text, re.M)}
 
 
+def tallies(entries):
+    """the counts the document writes outside the generated table"""
+    n = {s: sum(e['status'] == s for e in entries.values()) for s in STATUS}
+    kinds = [sum(k == kind for k, _i in entries) for kind in KINDS]
+    out = ['**%d figuras enviadas** na lista: %d efeitos e %d mísseis' % (len(entries), *kinds),
+           '| Aceitas pelo dono | %d |' % n['accepted'], '| Pendentes | %d |' % n['pending']]
+    return out + (['| Em avaliação | %d |' % n['review']] if n['review'] else [])
+
+
 def doc_faults(doc, entries):
-    bad = []
+    bad = ['the document does not say "%s"' % t for t in tallies(entries) if t not in doc]
     if in_doc(doc, entries) != doc:
         bad.append("the document's table is not the list: run new_spell_craft.py doc")
     why = explained(doc)
@@ -328,10 +358,9 @@ def main(argv=None):
     sent = sent_ids(read(SENT))
     measured = measure(datspr.Dat(a.dat), datspr.Spr(a.spr), sorted(set(sent) | set(entries)), CC.load_bar())
     if a.write:
-        for k, e in list(entries.items()):
-            e['dirs'] = measured[k]
-            if not e['dirs']:
-                del entries[k]
+        entries, again = remeasure(entries, measured)
+        for who in again:
+            print('REVIEW  %s: accepted with other failures, the owner has to see it again' % who)
         with open(LIST, 'w', encoding='utf-8', newline='\n') as f:
             f.write(list_text(entries))
         main(['doc'])

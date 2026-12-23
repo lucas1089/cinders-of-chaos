@@ -7309,6 +7309,30 @@ online and offline: no anchors means centred below the bar, anchored means never
 the oversized window, the HUD and the phone. `layout_test.lua` has the saved-position cases.
 Not run in a real client.
 
+### Letters of the windows (owner 2026-12-23, `game_cinderspanels`)
+
+"Binde teclas comuns para atalhos. C para personagem, v ou I para inventário, assim por diante". Desktop, chat off (the
+default since base patch 0269). The table is `shortcuts` in `panels.lua`.
+
+| Letter | Window | Letter | Window |
+| --- | --- | --- | --- |
+| C | Character | L | Quest Log |
+| I or V | Inventory | M | Map overlay |
+| P | Passive Tree | G | Rift Atlas |
+| K | Spellbook | B | Store (was M) |
+| J or U | Main Quest | O | Options |
+
+- The same letter closes the window. A letter pressed in one of these windows opens the next one; in a dialog or a text field
+  it types, and the settings window answers only to O.
+- The "How it works" card (`howWindow`) lets the letters through, and closes with the window it explains
+  (`game_howitworks`): left alone it kept the keyboard, and the character did not walk.
+- A letter the player gave to a spell or an action keeps that use. The window is then on Shift + the letter.
+- Spellbook, Main Quest and Store stand beside the inventory. The map closes the open panels first, since it stays hidden
+  under them.
+- The Spellbook gives up the focus of its search box when a letter opened it. Its card in the menu gives it as before.
+- The cards of the hub menu show the letter that works now (`keyOf`), else the old Alt key.
+- Tests: `panels_test.lua`; the walking keys: `client/tools/arrows_chat_off_patch_test.py`.
+
 ### Windows by side (owner 2026-12-23, `client_chaos_screenfit`, `game_cinderspanels`, `game_chaosdock`, `game_escclose`, `game_chaoslayout`)
 
 The owner asked for windows with a fixed side, where one that opens closes the one it replaces. Before, every hub window
@@ -8987,7 +9011,7 @@ Owner 2026-11-23 (pt-BR), option A of the UI mockups: "eu gostei do A. quando fo
 - **Inventory in the dock**: game_bagpanel `setDocked(on)` (spec field `docked`, `BagPanelCore.dockChrome`) hides the panel's title bar (text and frame header) and its own tab row (Equip / Quest / Stats / Buffs / Shop) while docked and moves the contents up; given back, both return.
 - **How it works cards**: the card keeps left of the dock (`HowCore.cardFit`: 8 px clear; narrower to the room left of a wide dock, down to 260 px); the dock calls `game_howitworks.reposition()` when the width it covers changes. Info & Services shows the card of the page shown: only Events has one (Invasions, `chaosinfoview.lua` page field `card`); Character Info had opened "How it works: Invasions" because the card was tied to the whole window.
 - **Hub menu (O550)**: `chaos_topbar.lua` asks `ChaosDock.route(text)` before it runs an entry (card, text menu, entry key). An entry of a tab opens the dock there; the same entry again closes it; other entries open their window as before. Character Info shares its window with other Info pages: another page gives it back first.
-- **Small screens (audit 2026-12-19)**: `game_cinderspanels` keeps C, I, P, G, U, O, M and Esc at every desktop size; only the side-by-side layout needs 1080 x 600. Below it one panel replaces the other (C closes the inventory or the dock, I closes C), a resize closes the older one and the 300 ms tick no longer closes both. The 50-slot inventory joins the dock only at the wide size (`isDesktop`); below it the dock shows `game_bagpanel`. Tests at 1024 x 768 and 800 x 600 in `panels_test.lua`.
+- **Small screens (audit 2026-12-19)**: `game_cinderspanels` keeps its letters ("Letters of the windows") and Esc at every desktop size; only the side-by-side layout needs 1080 x 600. Below it one panel replaces the other (C closes the inventory or the dock, I closes C), a resize closes the older one and the 300 ms tick no longer closes both. The 50-slot inventory joins the dock only at the wide size (`isDesktop`); below it the dock shows `game_bagpanel`. Tests at 1024 x 768 and 800 x 600 in `panels_test.lua`.
 - **Keys**: Alt+D shows or hides the dock (last tab and window). Alt+I Equip., Alt+Q Quests, Alt+A Attributes; a tab key on the tab shown closes. Spells and Shop open with the entry keys Alt+S and Alt+E. Settings `chaosDockTab`, `chaosDockSubs`.
 - **Off**: Layout options > "Windows in a side panel with tabs" (setting `chaosDockEnabled`, on by default). Off: no routing, no keys, the floating windows as before. A phone has no Layout options window: the dock stays on there.
 - **Hotbar and globes**: unchanged. game_hotbar keeps the bar at the bottom centre with the health globe left and the mana globe right (game_shaderfx `setOrbDock`, action bar layout). The dock stops above the hotbar (6 px) when the bar and its globes reach under it.
@@ -11242,8 +11266,8 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   draw after its range with their row's own `add` (a row of a normal blend is no longer added by the batch). The `blend` column
   of `hd_fx_map.csv` is what the player sees. Tests: `client/tools/chaoshdfxglow_test.cpp`, `hdfx_glow_patch_test.py`.
 - **New spells keep their figures (2026-12-22)**: the 189 new spells (ids 256-444) draw the pair's figure with the option on.
-  227 rows are `keep` now: 225 purchased effects of `chaos_new_spell_pack_ids.lua`, and effect 483 and missile 131, which only
-  new spells send. 4,220 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum without the
+  231 rows are `keep` for them: 229 purchased effects of `chaos_new_spell_pack_ids.lua` (four since the swaps of 2026-12-22: 7944, 7991,
+  8012, 8303), and effect 483 and missile 131, which only new spells send. 4,216 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum without the
   sheets, and refuses when the atlases would change. `tools/ci/check_new_spell_hd.py` plays the spells through the scenes of
   `tools/ci/spell_fx_scene.lua` and holds what reaches the client, after the server's missile table (src-patch 0045).
   **Known limit**: the server sends an id only, so an id the old game sends too cannot be pixel art for one spell and HD for
@@ -11255,8 +11279,7 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   own in a next pair.
   310 is a case apart: its main shot is its own purchased dart (missile 276, never HD); only its jumps to the next enemies are 173.
   **Only for a client with 16-bit missile ids (feature 77).** Without them the server sends an old one-byte missile for an id above
-  255 (src-patch 0094), and 22 new spells then show one in HD: 4 (310, 322, 323), 5 (295, 312, 322), 29 (322, 373), 31 (284, 420,
-  428), 36 (256, 265, 268, 283, 290, 292, 293, 294, 296, 328, 346, 365, 382). They are among the 140. A client with this map can be
+  255 (src-patch 0094), and 21 new spells then show one in HD: 4 (310, 322, 323), 5 (295, 312, 322), 29 (322, 373), 31 (284, 428), 36 (256, 265, 268, 283, 290, 292, 293, 294, 296, 328, 346, 365, 382). They are among the 140. A client with this map can be
   in that state: base patch 0208 asks only when its 4 bytes fit the 128-byte login block. A long account name, password
   and character name together leave no room: by an estimate on a local base client, a block of 125 to 128 bytes. The purchased projectile is not drawn there with the option off either.
   **Not measured**: a Form that converts the element, and an awakened cast, can put the shared element art (HD) in place of the

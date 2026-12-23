@@ -546,7 +546,7 @@
 #   discord-bot set NAME        saves one setting into the env file, the value on stdin (one line, checked per NAME, never
 #                               printed, never on a command line). NAME: DISCORD_TOKEN ANTHROPIC_API_KEY DISCORD_OWNER_ID
 #                               DISCORD_BUGS_CHANNEL_ID DISCORD_PATCH_CHANNEL_ID DISCORD_GUILD_ID DISCORD_ADMIN_ROLE_ID
-#                               DISCORD_SUGGESTIONS_CHANNEL_ID (O1096; empty: the channel named sugestões)
+#                               DISCORD_SUGGESTIONS_CHANNEL_ID (O1096; empty: the id in bot_core.py)
 #                               DISCORD_BOT_MODEL DISCORD_BOT_PATCH_AUTO (preview|publish|off: the patch notes after a
 #                               server update, default publish). Empty input removes the line. A running bot restarts
 #   discord-bot start | stop | restart

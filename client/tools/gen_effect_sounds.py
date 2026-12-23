@@ -7,7 +7,8 @@ awakened kits, donor and mega effects) carry their element in server/data/spells
 check holds it). This tool turns those rows into a sound-only table, so a cast of a new effect sounds like its element;
 the visual table (lights, glow) is not touched. Left out: element `any`, the melee slashes (sl_: the hit already
 sounds), the status layer (st_: loops on a creature, not casts), and names with aura, loop or footprint.
-A name with `heal` is the healing theme. Ranges of one theme are folded to {first, last}.
+SOUND keeps the
+sound of a spell whose figure alone was swapped. A name with `heal` is the healing theme. Ranges of one theme are folded to {first, last}.
 
 usage: python3 -I client/tools/gen_effect_sounds.py           write effectsounds.lua
        python3 -I client/tools/gen_effect_sounds.py --check   exit 1 when it is not what the csv makes
@@ -25,6 +26,10 @@ THEME = {'fire': 'fire', 'ice': 'frost', 'energy': 'energy', 'arcane': 'arcane',
          'earth': 'earth', 'physical': 'physical'}
 SKIP_PREFIX = ('sl_', 'st_')
 SKIP_WORDS = ('aura', 'loop', 'footprint')
+# owner 2026-12-22: five spells changed the figure and nothing else, so the new effect sounds as the old one did (None: no sound).
+# No other spell sends these ids. Unwavering Focus 9006 -> 8303, Mantra of Flowing Chi 8486 -> 7991, Shadow Bind 9007 -> 7944;
+# Still Mind (8478 -> 8012) has no sound by the rule before and after
+SOUND = {8303: None, 7991: 'earth', 7944: 'death'}
 
 
 def theme_of(name, element):
@@ -44,7 +49,7 @@ def table(rows):
             continue
         if i < FIRST_ID:
             continue
-        t = theme_of(r.get('name') or '', (r.get('element') or '').strip())
+        t = SOUND[i] if i in SOUND else theme_of(r.get('name') or '', (r.get('element') or '').strip())
         if t:
             out.setdefault(t, set()).add(i)
     return {t: sorted(v) for t, v in out.items()}
