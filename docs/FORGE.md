@@ -204,6 +204,10 @@ Mapa importado visto sob o mouse antes de colocar, jeito de cada decoração (on
 Um modelo com andar de cima fica inteiro nas cidades geradas, com a escada, e a casa é dona dos dois andares.
 O jeito de cada decoração vale também nos geradores e nos cenários por palavras. Detalhes: `tools/forge/README.md`.
 
+### 3.7.3 Calendário (O1087)
+
+A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, avisa quando dois caem juntos e deixa ver outra data de lançamento. Uso: `tools/forge/README.md` "Calendário (O1087)".
+
 ### 3.7.2 Nova caçada (O1086)
 
 A aba `Nova caçada` junta o que a `Campanha`, o `Saque em massa` e as histórias da Arquivista já fazem: lugar, monstros, saque, inimigo do fim e missão num plano só, com uma diferença, um desfazer e a publicação no fim. Uso e regras: `tools/forge/README.md` "Nova caçada (O1086)".

@@ -1387,3 +1387,23 @@ button.pair-cell { color: inherit; font: inherit; cursor: pointer; } button.pair
 .hm-made li span { flex: 1; }
 .hm-made small { display: block; opacity: .75; }
 @media (max-width: 800px) { .hm-two, .hm-two-lang { grid-template-columns: minmax(0, 1fr); } #hm-side { position: static; border-left: 0; padding: 0; } }
+
+/* the calendar of events (O1087) */
+.ca-two { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; margin-top: 18px; align-items: start; }
+#ca-year { min-width: 760px; position: relative; }
+.ca-months, .ca-lane { display: grid; grid-template-columns: 170px 1fr; align-items: center; min-height: 28px; }
+.ca-lane { border-top: 1px solid var(--border); } .ca-lane > span { font-size: 12.5px; } .ca-lane > div, .ca-months > div { position: relative; height: 26px; }
+.ca-months button { position: absolute; background: none; border: 0; border-left: 1px solid var(--border); color: var(--muted); cursor: pointer; padding: 4px 6px; font-size: 12px; }
+.ca-bar { position: absolute; top: 3px; height: 20px; border: 0; border-radius: 4px; color: #15100b; font-size: 11px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; padding: 0 5px; text-align: left; box-shadow: inset -1px 0 0 #15100b; }
+.ca-mark, .ca-hit { position: absolute; transform: translateX(-50%); background: none; border: 0; color: #f0d9b0; cursor: pointer; top: 2px; padding: 2px 4px; }
+.ca-hit::before { content: ''; display: block; width: 9px; height: 9px; margin: 4px 0; border-radius: 50%; background: #e0523c; }
+.ca-now { position: absolute; left: 170px; right: 0; top: 0; bottom: 0; pointer-events: none; } .ca-now i { position: absolute; top: 0; bottom: 0; min-width: 3px; background: #ffffff1f; }
+#ca-chips i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; } #ca-chips .btn-chip:not(.active) { opacity: .5; }
+.ca-grid { display: grid; grid-template-columns: 34px repeat(7, minmax(96px, 1fr)); min-width: 720px; margin-top: 8px; }
+.ca-col { border-left: 1px solid var(--border); padding: 0 2px; } .ca-day { height: 24px; font-size: 12.5px; }
+.ca-whole { overflow: hidden; } .ca-whole span { display: block; font-size: 11px; border-left: 3px solid; padding: 1px 5px; margin-bottom: 2px; }
+.ca-hours { position: relative; background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 66px); } .ca-clock i { position: absolute; font-size: 10.5px; font-style: normal; color: var(--muted); }
+.ca-ev { position: absolute; border: 0; border-radius: 3px; color: #fff; font-size: 10px; line-height: 13px; overflow: hidden; white-space: nowrap; text-align: left; padding: 0 3px; cursor: pointer; } .ca-ev.hit { outline: 2px solid #ff6a4d; z-index: 1; }
+.ca-list { list-style: none; padding: 0; margin: 6px 0 16px; } .ca-list li { padding: 7px 0; border-top: 1px solid var(--border); } .ca-list small { display: block; opacity: .8; } .ca-list span { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+@media (max-width: 800px) { .ca-two { grid-template-columns: minmax(0, 1fr); } }
+.ca-list .link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; } .ca-list .link-btn:hover { text-decoration: underline; }

@@ -267,6 +267,19 @@ Nenhum arquivo de monstro muda. Chega ao servidor na próxima atualização.
 `core/file_plan.py` e `static/maker.js` são a parte comum das telas que gravam vários arquivos: diferença, cópia de teste, gravação e desfazer.
 `lootplan_test.py` distribui, grava numa cópia, refaz os preços e roda os testes do servidor.
 
+## Calendário (O1087)
+
+Aba `Calendário`. Temporadas, invasões e eventos numa linha do tempo, no horário de Brasília.
+
+- **Ano:** uma linha por festa, temporada e ciclo, com as datas do lançamento e um ponto vermelho em cada choque de horário. Clique leva à semana.
+- **Semana:** os eventos por hora. O que se choca fica com contorno. Clique abre a config daquele evento em `Créditos` > `Configs Lua`.
+- **Caem na mesma hora:** cada par de eventos que disputa o jogador, quantas vezes no ano e quando.
+- **Bônus que se somam:** os dias em que experiência ou saque de dois eventos se multiplicam.
+- **E se o lançamento fosse em:** mostra a temporada, o PvP, a Torre e o aniversário a partir de outra data. Nada é gravado.
+
+As horas saem dos scripts do próprio servidor (`calendar.lua`), inclusive o dia sorteado de cada invasão surpresa. Os betas vêm do calendário do site. A aba só lê.
+Código: `core/calendar_store.py`, `static/calendar.js`, `calendar_test.py`. Um evento novo do servidor precisa de uma linha em `calendar.lua` e outra em `KINDS`.
+
 ## Nova caçada (O1086)
 
 A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de uma vez.
