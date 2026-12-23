@@ -13570,7 +13570,10 @@ This check runs only when selected alone. The guided checklist and `closed_rift_
   `levels=180` runs the same check at the solo level the game recommends for tier 1. It does not close F5 by itself.
   Use several bots. The Gambler's stock is fixed per character for four hours and may hold no weapon for a class.
 * Inside, the bot walks to the monster with the fewest steps on foot (helper v87, `!tester rift path`), uses ladders and fights the nearest targets. It looks after two steps with
-  a monster in view and after four steps without one. The row shows the seconds spent on each kind of action.
+  a monster in view and after six steps without one. The row shows the seconds spent on each kind of action.
+  The bot clicks its own target, as a player does. The helper's aim skipped the class events of weapon hits and kept the nearest
+  monster by distance, even behind a wall. Once the guardian is there, the bot hits it before its pack.
+  The archer and the casters turn the chase mode off for the rift. The row also counts casts, idle beats, potions and target changes.
   Every look reads the monsters in view (`!tester foes`). With a monster on it, the bot stands and lets them come.
   It steps back along its own way when more than six are on it or its pool is under 45 percent.
   The pool is health, or the mana behind a mana shield. A ranged class also steps off a monster at its side.

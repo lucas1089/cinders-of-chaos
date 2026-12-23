@@ -3921,9 +3921,13 @@ class TesterBot(LT.Bot):
             self.fight_tg.pick([], now)   # an add seen again after a step back is targeted again (0xA1)
             return self.rotation
         was = self.fight_tg.cur
-        target = self.fight_tg.pick(foes, now, FT.BOSS_ADDS)
-        # a held bot (the world walk, a check) keeps the helper's aim, except on a boss's add or totem: a person breaks those first
-        if target is not None and target.get('id') != was and self.conn and (not self.stay or target.get('name') in FT.BOSS_ADDS):
+        rift = getattr(self, 'rift_attempt', None)
+        boss = rift.get('boss_name') if isinstance(rift, dict) else None
+        target = self.fight_tg.pick(foes, now, FT.BOSS_ADDS | {boss} if boss else FT.BOSS_ADDS)
+        # a held bot (the world walk, a check) keeps the helper's aim, except on a boss's add or totem: a person breaks those first.
+        # F5: the rift combat bot clicks for itself. The helper's setTarget skips onTargetCombat, so its weapon hits had no class events,
+        # and it kept the nearest monster by distance, one behind a wall too
+        if target is not None and target.get('id') != was and self.conn and (not self.stay or rift is not None or target.get('name') in FT.BOSS_ADDS):
             self.conn.send(b'\xA1' + struct.pack('<II', int(target['id']), int(target['id'])))   # a person clicks the monster
             self.tally_count('target:switch')
         return FT.order_spells(self.rotation, FIGHT['data'], foes, target, FIGHT['book'])

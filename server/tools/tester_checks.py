@@ -3538,7 +3538,7 @@ RIFT_COMBAT_LEVELS = (100, 180)   # the level of gate F5, and the solo level the
 
 
 COMBAT_STEPS = 2        # steps between two looks with a monster in view: a person sees the pack before walking into it
-COMBAT_STEPS_FREE = 4   # steps between two looks with no monster in view
+COMBAT_STEPS_FREE = 6   # steps between two looks with no monster in view
 COMBAT_LOOK = 0.3       # seconds between the last step and the next look: a person looks while walking
 COMBAT_BACK = 3         # steps back at a time
 COMBAT_BACK_MAX = 12    # steps back without a kill, then it stands and fights
@@ -3627,6 +3627,11 @@ async def combat_tactics(io, cls, r, trace, s, now):
         m.update(kills=kills, back=0, hold=None)
     got = await io.helper('foes', 'foes', ANSWER)
     foes = [f for f in (got or {}).get('foes') or () if isinstance(f, dict) and f.get('x') is not None and f.get('dist') is not None]
+    boss = (s.get('run') or {}).get('bossPos')
+    if isinstance(boss, dict):   # the guardian by its tile: the bot hits it before the pack round it
+        for f in foes:
+            if (f['x'], f['y']) == (boss.get('x'), boss.get('y')):
+                trace['boss_name'] = f.get('name')
     trace['scene'] = dict(at=(pos['x'], pos['y'], pos.get('z')), kills=kills, near=len(foes), on=sum(1 for f in foes if f.get('onMe')))
     pool = trace['pool'] = combat_pool(io)
     move = combat_move(cls, foes, pool, m['back'])
@@ -3678,7 +3683,7 @@ async def check_rift_combat(io, name, cls, level):
     def fail(why):
         return Result(RIFT_COMBAT, name, cls, FAIL, why)
 
-    bot = io.bot
+    bot, still = io.bot, False
     trace = getattr(bot, 'rift_attempt', None)
     io.raid_mode([name], True)  # no emergency teleport
     try:
@@ -3722,9 +3727,15 @@ async def check_rift_combat(io, name, cls, level):
                 return fail(reason)
             bot.rift_attempt = trace
         r = {'name': name, 'lead': True, 'walker': RaidWalker()}
+        if cls in FT.KITE_CLASSES:
+            still = True
+            await io.chase(False)   # the login turns the chase on: it walked the archer and the casters into the pack they step back from
+        trace.setdefault('tally', dict(getattr(bot, 'tally', None) or {}))
         return await rift_walk_play(io, name, cls, r, trace, combat=True)
     finally:
         if io.alive():
+            if still:
+                await io.chase(True)
             bot.rift_attempt = None
             io.raid_mode([name], False)
 
@@ -3785,6 +3796,10 @@ async def combat_result(io, name, cls, t, reason):
         run.get('killed'), run.get('bossAt'), t['hp'], *damage, t['fought'], t['kit'])
     if t.get('spent'):
         detail += ', seconds ' + ' '.join('%s %d' % (k, v) for k, v in sorted(t['spent'].items()))
+    casts = {k: n - (t.get('tally') or {}).get(k, 0) for k, n in (getattr(io.bot, 'tally', None) or {}).items()
+             if k.startswith(('cast:', 'beat:', 'potion:', 'target:'))}
+    if any(casts.values()):
+        detail += ', did ' + ' '.join('%s %d' % kv for kv in sorted(casts.items()) if kv[1])
     if t.get('boss_after') is not None:
         detail += ', guardian after %ds' % t['boss_after']
     if t.get('no_path'):
@@ -15516,6 +15531,7 @@ async def wear_weapon(io, g, mine, worn, row=None):
             after, _ = await found_look(io)
             mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine   # O983: the slot now, not the one before make_room
             cid = bag_container(after)
+            n0 = getattr(bot, 'recent_n', None)   # before the open: its refusal is an answer too
             if cid is not None and cid < 0 and isinstance(after, dict) and after.get('bagClientId'):
                 await io.open_bag(after['bagClientId'])   # open nowhere: the bot opens it as a person does, as container 0
                 await io.sleep(1.0)
@@ -15524,7 +15540,6 @@ async def wear_weapon(io, g, mine, worn, row=None):
                     after = again
                     mine = weapon_in_bag(after.get('hands'), mine.get('id')) or mine
                     cid = bag_container(after)
-            n0 = getattr(bot, 'recent_n', None)
             if cid is not None and cid > 0:
                 await io.wear(mine['i'], mine['cid'], slot, container=cid)
             else:

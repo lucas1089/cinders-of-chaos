@@ -707,7 +707,10 @@ class RiftCombat(unittest.TestCase):
             self.commands, self.walked, self.died = [], False, False
             self.damage = dict(packWeapon=5, packSpell=40, bossWeapon=12, bossSpell=50)
             self.finish, self.lost, self.die, self.stationary = {}, 0, False, False
-            self.looks, self.seal = 0, False
+            self.looks, self.seal, self.chased = 0, False, []
+
+        async def chase(self, on):
+            self.chased.append(on)
 
         async def step(self, dx, dy):
             self.walked = True
@@ -903,6 +906,25 @@ class RiftCombat(unittest.TestCase):
         self.assertEqual(sent, [(-1, 0), (-1, 0)])
         self.assertEqual(looks, [True, True, True, False])   # stands with its back to the start, walks on after COMBAT_HOLD
         self.assertEqual(trace['moves'], dict(kite=2))
+
+    def test_a_ranged_class_does_not_chase(self):
+        io = self.Game()
+        self.assertEqual(run(TX.check_rift_combat(io, 'A', 'Mystic', 100)).status, TX.PASS)
+        self.assertEqual(io.chased, [False, True])   # off for the rift, on again after it
+
+    def test_knows_the_guardian_by_its_tile(self):
+        io = self.Game()
+
+        async def helper(command, kind, wait=4):
+            return dict(foes=[dict(x=12, y=10, dist=2, onMe=True, name='crypt reaper'), dict(x=13, y=10, dist=3, name='abyssal sovereign')])
+
+        io.helper, trace = helper, dict(steps=0)
+        s = dict(pos=dict(x=10, y=10, z=7), run=dict(killed=9))
+        run(TX.combat_tactics(io, 'Templar', {}, trace, s, 0))
+        self.assertNotIn('boss_name', trace)
+        s['run']['bossPos'] = dict(x=13, y=10, z=7)
+        run(TX.combat_tactics(io, 'Templar', {}, trace, s, 1))
+        self.assertEqual(trace['boss_name'], 'abyssal sovereign')
 
     def test_walks_on_faster_with_no_monster_in_view(self):
         for seen, want in (([], TX.COMBAT_STEPS_FREE), ([dict(x=17, y=10, dist=6, onMe=False)], TX.COMBAT_STEPS)):
