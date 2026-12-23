@@ -305,7 +305,7 @@ The levels (decided). The names and contacts of each level are in the staff cont
 - **Crash or hang:** the server restarts itself (docs/LAUNCH.md section 5); the developer reads the crash record. Two
   crashes within an hour: level 4 decides whether to keep the server closed.
 - **Dupe or exploit in progress:** close the server to players at once (a god: admin panel Server > Open / close; or
-  the developer on the machine: `ufw insert 1 deny 7172/tcp`, docs/LAUNCH.md "Incident runbook"), then level 4.
+  the developer on the machine: `ufw deny 7172/tcp`, docs/LAUNCH.md "Incident runbook"), then level 4.
 - **Payments:** any donation question goes to level 4; staff never promise refunds.
 - Every escalation gets a line in the handover note: time, who, what, the result.
 - The server-side steps for each kind of incident (server down, crash loop, rollback, ...) are in docs/LAUNCH.md

@@ -798,7 +798,7 @@ with the settings loaded: `sudo -i`, then `set -a; . /etc/chaos/chaos.env; set +
    server", "Rollback"). By hand: `git -C /opt/chaos/repo checkout <last good commit>`, run `install_all.py` again, or
    restore the data archive of section 7, then `systemctl restart chaos-server`.
 3. It started with no update: a player action or a bad row. Close the server to players while you look:
-   `ufw insert 1 deny 7172/tcp` (the login still answers), fix, `ufw delete deny 7172/tcp`.
+   `ufw deny 7172/tcp` (the login still answers), fix, `ufw allow 7172/tcp`.
 4. To stop the loop while you work: `systemctl stop chaos-server` (it stays down until you start it).
 
 **DB down** (`FAIL database`, `FAIL service mariadb`):
@@ -821,7 +821,7 @@ with the settings loaded: `sudo -i`, then `set -a; . /etc/chaos/chaos.env; set +
 <!-- ops-restore: rollback -->
 ```
 systemctl stop chaos-health.timer chaos-backup.timer          # no alerts or new dumps while you work
-ufw insert 1 deny 7171/tcp && ufw insert 1 deny 7172/tcp      # nobody logs in (before the allow rules)
+ufw deny 7171/tcp && ufw deny 7172/tcp                        # nobody logs in ("insert 1 deny" is skipped: the allow rule exists)
 systemctl stop chaos-server                                   # saves, then stops
 ls -lt /var/backups/chaos/db | head                           # pick the dump (newest before the incident)
 DUMP=/var/backups/chaos/db/chaos-db-$CHAOS_DB_NAME-YYYYmmdd-HHMMSS.sql.gz
@@ -830,7 +830,7 @@ DUMP=/var/backups/chaos/db/chaos-db-$CHAOS_DB_NAME-YYYYmmdd-HHMMSS.sql.gz
 # only if the server folder is damaged (the map .otbm is not in the archive):
 # tar -C /opt/chaos/server -xzf /var/backups/chaos/data/chaos-data-YYYYmmdd-HHMMSS.tar.gz && chown -R chaos:chaos /opt/chaos/server
 systemctl start chaos-server && tail -f /var/log/chaos/server.log    # wait for the map, log in with a staff character
-ufw delete deny 7171/tcp && ufw delete deny 7172/tcp
+ufw allow 7171/tcp && ufw allow 7172/tcp                      # open again
 systemctl start chaos-health.timer chaos-backup.timer
 ```
 `restore.sh` refuses a bad dump and leaves the database as it is: pick the next older one. With the database gone, the safety

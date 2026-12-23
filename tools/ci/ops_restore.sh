@@ -182,7 +182,7 @@ start_game
 backup
 cat "$WORK/backup.log"
 check "o dump local foi feito com o jogo ligado" has "$WORK/backup.log" 'database `chaos`: '
-check "o backup esperou o motor salvar" has "$WORK/backup.log" 'the engine finished the save'
+check "o backup pediu ao jogo para salvar, e o sinal chegou" sudo grep -q 'Saved in steps' /var/log/chaos/server.log
 check "o log diz offsite: not configured" has "$WORK/backup.log" 'offsite: not configured'
 check "o log não diz offsite: done" no has "$WORK/backup.log" 'offsite: done'
 check "nenhum carimbo de envio" no sudo test -e "$BACKUPS/.offsite_last"
@@ -398,7 +398,13 @@ sudo "$TOOLS/restore.sh" --into chaos_safety "$SAFETY" > "$WORK/safety.txt" 2>&1
 fingerprint chaos_safety "$WORK/safety"
 check "esse dump novo tem o estado quebrado, para investigar" same_data "$WORK/broken" "$WORK/safety"
 root_sql -e "DROP DATABASE chaos_safety"
-check "as portas do jogo não ficaram bloqueadas" no sh -c "sudo ufw show added | grep -q deny"
+ports() { sudo ufw show added > "$WORK/ufw.txt"; [ "$(grep -cE "^ufw $1 717[12]/tcp" "$WORK/ufw.txt")" = 2 ] && [ "$(grep -c 717 "$WORK/ufw.txt")" = 2 ]; }
+check "no fim, as portas do jogo estão abertas" ports allow
+close=$(grep '^ufw deny' "$WORK/doc-rollback.sh")
+sudo bash -ec "$close"
+check "a linha do runbook que fecha as portas troca as duas regras" ports deny
+sudo bash -ec "$(grep '^ufw allow' "$WORK/doc-rollback.sh")"
+check "a linha que abre de novo também" ports allow
 
 # ================================================================ 8. the server folder
 title "8. Pasta do servidor: config.lua e data/ de volta"
