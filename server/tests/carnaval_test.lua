@@ -5,7 +5,7 @@
 -- carnaval_core.lua (Easter and Carnival Tuesday 2026-2029, the window in Brasilia time, the forced state, the Brasilia
 -- day, the parade clock, route, column and winners, the gift and expiry gold, the revelers' bands and respawn rule, the
 -- damage shares, the shop, the client state), then carnaval.lua on a mocked engine: open at startup in the window, King
--- Momo placed, a respawn turned into a recoloured reveler, its fall pays confete, the parade at 18:30 walks and pays the
+-- Momo placed, a respawn turned into a recoloured reveler, its fall pays confete, the parade at 20:00 walks and pays the
 -- followers once a day, the exchange and the fireworks, the event shuts (revelers and King Momo gone) and the leftover
 -- confete turns into bank gold.
 local POSIX = dofile("tests/lib/posix.lua")
@@ -202,16 +202,16 @@ eq(K.forceOf("maybe"), nil, "unknown")
 eq(K.dayKey(cfg, brt(2027, 2, 7, 23, 59)), 20270207, "the Brasilia day")
 eq(K.dayKey(cfg, brt(2027, 2, 8, 0, 0)), 20270208, "midnight Brasilia")
 -- the parade clock
-eq(K.paradeAt(cfg, brt(2027, 2, 7, 9)), brt(2027, 2, 7, 18, 30), "today's parade at 18:30")
-eq(K.nextParade(cfg, brt(2027, 2, 7, 9), e27), brt(2027, 2, 7, 18, 30), "the next parade today")
-eq(K.nextParade(cfg, brt(2027, 2, 7, 21), e27), brt(2027, 2, 8, 18, 30), "after 18:30: tomorrow's")
+eq(K.paradeAt(cfg, brt(2027, 2, 7, 9)), brt(2027, 2, 7, 20, 0), "today's parade at 20:00")
+eq(K.nextParade(cfg, brt(2027, 2, 7, 9), e27), brt(2027, 2, 7, 20, 0), "the next parade today")
+eq(K.nextParade(cfg, brt(2027, 2, 7, 21), e27), brt(2027, 2, 8, 20), "after 20:00: tomorrow's")
 eq(K.nextParade(cfg, brt(2027, 2, 9, 21), e27), nil, "none after the last evening of the window")
-local due, today = K.paradeDue(cfg, brt(2027, 2, 7, 18, 30), nil)
-check(due and today == 20270207, "due at 18:30")
-check(not K.paradeDue(cfg, brt(2027, 2, 7, 18, 33), 20270207), "not twice a day")
-check(not K.paradeDue(cfg, brt(2027, 2, 7, 18, 29), nil), "not before")
-check(not K.paradeDue(cfg, brt(2027, 2, 7, 18, 41), nil), "not after the slack")
-check(K.paradeWarn(cfg, brt(2027, 2, 7, 18, 26)) and not K.paradeWarn(cfg, brt(2027, 2, 7, 18, 20)), "the warning")
+local due, today = K.paradeDue(cfg, brt(2027, 2, 7, 20, 0), nil)
+check(due and today == 20270207, "due at 20:00")
+check(not K.paradeDue(cfg, brt(2027, 2, 7, 20, 3), 20270207), "not twice a day")
+check(not K.paradeDue(cfg, brt(2027, 2, 7, 19, 59), nil), "not before")
+check(not K.paradeDue(cfg, brt(2027, 2, 7, 20, 11), nil), "not after the slack")
+check(K.paradeWarn(cfg, brt(2027, 2, 7, 19, 56)) and not K.paradeWarn(cfg, brt(2027, 2, 7, 19, 50)), "the warning")
 -- the route: the waypoints joined tile by tile from the temple; a blocked tile skipped
 local origin = {x = 100, y = 100, z = 7}
 local route = K.route(cfg, origin, function() return true end)
@@ -286,7 +286,7 @@ eq(select(2, K.buyCheck(K.offer(cfg, "fireworks"), 14, false)), "confete", "too 
 eq(select(2, K.buyCheck(K.offer(cfg, "mask"), 9999, true)), "owned", "owned")
 local s = K.state(cfg, inside, true, {confete = 42, fireworks = 3, giftTaken = true, near = true, owned = {mask = true}})
 check(s.open and s.from == s27 and s.to == e27 and s.c == 42 and s.f == 3 and s.gift and s.near, "the state")
-eq(s.next, brt(2027, 2, 7, 18, 30), "the next parade in the state")
+eq(s.next, brt(2027, 2, 7, 20, 0), "the next parade in the state")
 eq(#s.shop, #cfg.shop, "every offer")
 check(s.shop[1].own == true and s.shop[1].k == "mask", "an owned mask marked")
 s = K.state(cfg, july, false, {})
@@ -511,14 +511,14 @@ eq(t9:getStorageValue(cfg.storage.confete), -1, "a tester takes none")
 eq(X.state.alive, 0, "the fall leaves the count")
 math.random = realRandom
 
--- the parade: warned, then at 18:30 a column leaves both temples; a follower gets the gift, a late one not
-now = brt(2027, 2, 7, 18, 26)
+-- the parade: warned, then at 20:00 a column leaves both temples; a follower gets the gift, a late one not
+now = brt(2027, 2, 7, 19, 56)
 globals.ChaosCarnavalTick.onThink(1000)
 eq(said[#said].text, string.format(cfg.messages.warn, cfg.parade.warnMinutes), "the warning")
 local nsaid = #said
 globals.ChaosCarnavalTick.onThink(1000)
 eq(#said, nsaid, "warned once")
-now = brt(2027, 2, 7, 18, 30)
+now = brt(2027, 2, 7, 20, 0)
 blocked[(temple.x + 3) .. ":" .. (temple.y + 3)] = true
 globals.ChaosCarnavalTick.onThink(1000)
 eq(said[#said].text, cfg.messages.paradeStart, "the parade is announced")

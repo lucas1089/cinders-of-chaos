@@ -17481,10 +17481,10 @@ invasion, the Victory buff and the world event; offline rewards wait in memory l
 
 ### When
 
-- **Schedule** (`schedule`): Wednesday 19:30 and Sunday 17:30, area and faction `"random"`. A random pick depends only
+- **Schedule** (`schedule`): Wednesday and Sunday 19:00, area and faction `"random"`. A random pick depends only
   on the start time, so the warnings, the calendar and the start name the same area and faction.
-- **Random invasion** (`random`): on 35% of the days, at a random minute between 12:00 and 23:00, at least 90 minutes
-  from a scheduled one and outside the world boss hours 15 and 21. It is decided by the date alone (a restart does not
+- **Random invasion** (`random`): on 35% of the days, at 19:00 or 22:00, never on a Saturday and at least an hour
+  from a scheduled one (35% of the days that are not a Saturday). It is decided by the date alone (a restart does not
   roll again) and kept secret until its first warning.
 - **Warnings** 30, 10 and 1 minutes before (broadcast + toast). The login-screen calendar and Adventure > Events get one
   whole-day "Invasion" entry per scheduled weekday (added to `Chaos.events.list` at load, as the siege does).
@@ -17760,9 +17760,10 @@ lua5.3 (the core and the engine file on a mocked engine). Nothing is built and n
 existing hunts (`professions_config.lua` `areas`), the treasure goblins, the monster tiers and the existing PvP place.
 
 **When.** Slots of a Brasilia day (UTC-3, the game clock: the UTC clock plus `timezone_config.lua`, so a wrong machine zone does not
-move them; "Game clock on Brasilia time (O439)"): 00:30, then every 2 hours from 08:30 to 22:30; quiet from 01:00 to 08:30. Slot `i` of Brasilia day `d` runs
+move them; "Game clock on Brasilia time (O439)"): 08:00, 10:00, 12:00, 13:00, 14:00, 16:00, 17:00, 23:00 and 00:00; quiet from 01:00 to 08:00. Slot `i` of Brasilia day `d` runs
 `rotation[(d x #slots + i - 1) % #rotation + 1]`: 9 slots and 5 kinds, so the same hour sees every kind within 5 days.
-The slots stay clear of the world boss (03 / 09 / 15 / 21:00) and of the weekly invasions; a slot that still finds an
+Owner 2026-12-23: every event of the server starts on the full hour, at least 1 hour from the others, so the evening (18:00 to
+22:00) is left to the big ones; `tools/forge/calendar_test.py` holds that for the calendar of two years. A slot that still finds an
 invasion or a world boss running is skipped with a broadcast, and the next one runs as planned.
 
 **Kinds.**
@@ -21436,7 +21437,7 @@ under "The rest of the closed audit (O589)".
 base server's `Creature:onTargetCombat`, see "PvP inside"). The Chaos spells ask the siege through
 `ChaosSiege.canAttack` in `data/spells/chaos/_common.lua` (reinstall the spells with `register_spells.py`).
 
-**Schedule.** Saturday 20:00 server time (`weekday`, `hour`, `minute`). Broadcasts 60, 15, 5 and 1 minutes before (the
+**Schedule.** Saturday 22:00 server time (`weekday`, `hour`, `minute`). Broadcasts 60, 15, 5 and 1 minutes before (the
 first and the last also as a toast), with the guilds signed up so far. The login-screen calendar and Adventure > Events show a
 "Guild Siege" day: siege.lua adds that entry to `Chaos.events.list` when it loads (no edit of the calendar config).
 
@@ -40574,7 +40575,7 @@ gets exactly what it got before. `chaos_constants.lua` loads it and adds `Chaos.
 - **Left on the machine zone, on purpose:** `timezone_core.lua` itself (the guard reads the machine zone to warn) and the
   restart check of `discord.lua` (it compares with `globalServerSaveTime`, which the engine reads in the machine zone).
 - **Test:** `tests/game_clock_test.lua` fakes the machine zone (UTC, UTC+9, Brasilia) and checks that each schedule fires at
-  the Brasilia hour, written by hand in UTC (bounty 06:00 = 09:00 UTC, siege Saturday 20:00 = 23:00 UTC, invasions, weekend
+  the Brasilia hour, written by hand in UTC (bounty 06:00 = 09:00 UTC, siege Saturday 22:00 = Sunday 01:00 UTC, invasions, weekend
   Friday 18:00, boss slots, calendar days, harvest, mini-events, Christmas). It also scans every server Lua file: an
   `os.date` without `!` or an `os.time` of a table outside the two files above fails. Tests build their times with
   `ChaosTimezone.time`, so they pass on any machine zone.
@@ -48308,7 +48309,7 @@ them). At most `maxAlive` (80) on the server and `perCell` (2) in a 64 x 64 squa
 health path, family or look audit moves. A reveler gives every player with 10% of its damage 3-6 confete (storage +1). A
 tester gets none. They go when the event shuts.
 
-**Daily parade.** At 18:30 Brasilia (a warning 5 minutes before) a column of 6 `Ember Reveler` NPCs leaves every town temple
+**Daily parade.** At 20:00 Brasilia (a warning 5 minutes before) a column of 6 `Ember Reveler` NPCs leaves every town temple
 (`Game.getTowns`, minus `skipTowns`) and walks a 37-tile loop round it (waypoints from the temple, unwalkable tiles skipped),
 one tile every 0.9 s, with fireworks every 4 steps. A player (level 8+) within 4 tiles of the head for 60% of the steps and
 within 5 tiles of the last tile at the end gets the gift once a Brasilia day (storage +0): 25 confete, an Orb of Awakening and

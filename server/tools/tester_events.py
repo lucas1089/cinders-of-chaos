@@ -97,7 +97,7 @@ TEMPLATES = (
     ('xmas', 'open', "The Christmas event has begun! Use the town tree beside Cinderhold's temple for a daily gift."),
     ('xmas', 'close', 'The Christmas event is over. Merry Christmas, and see you next year!'),
     ('xmas', 'refused', "The Christmas event is the players' event: the testers stay out of it."),
-    ('carnaval', 'open', 'The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 18:30.'),
+    ('carnaval', 'open', 'The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00.'),
     ('carnaval', 'close', 'The Ember Carnival is over. The masks come off until next year.'),
     ('carnaval', 'refused', "The Ember Carnival is the players' event: the testers stay out of it."),
     ('storm', 'start', 'A Chaos Storm rages over %s until %s: magic, rare and legendary monsters appear %s times as often there.'),
@@ -401,6 +401,11 @@ def schedule_problem(kind, t, cfg):
             if 0 <= minute - at <= START_SLACK // 60:
                 return None
         r = c.get('random') or {}
+        if r.get('hours'):
+            if lt.tm_hour in r['hours'] and lt.tm_min <= START_SLACK // 60 and lua_wday not in (r.get('skipWeekdays') or []):
+                return None
+            return ('an event started outside its schedule', 'an invasion at %s: no schedule row and not an hour of the surprise one, %s '
+                    '(a staff /invasion start?)' % (clock, ' '.join('%s:00' % h for h in r['hours'])))
         if r and int(r.get('fromHour', 0)) <= lt.tm_hour <= int(r.get('toHour', 23)):
             return None
         return ('an event started outside its schedule', 'an invasion at %s: no schedule row and outside the random window %s-%s h '

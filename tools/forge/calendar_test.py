@@ -37,9 +37,9 @@ class CalendarTest(unittest.TestCase):
         self.assertEqual([when(r[1]).strftime("%d/%m") for r in self.of("harvest")], ["25/10"])
         self.assertEqual(len(self.of("xmas")), 2)  # it goes over the new year
         self.assertEqual({when(r[1]).strftime("%H:%M") for r in self.of("worldboss")}, {"03:00", "09:00", "15:00", "21:00"})
-        self.assertEqual({when(r[1]).strftime("%w %H:%M") for r in self.of("siege")}, {"6 20:00"})
+        self.assertEqual({when(r[1]).strftime("%w %H:%M") for r in self.of("siege")}, {"6 22:00"})
         self.assertEqual({when(r[1]).strftime("%w %H:%M") for r in self.of("weekend")}, {"5 18:00"})
-        self.assertEqual({when(r[1]).strftime("%w %H:%M") for r in self.of("invasion")}, {"3 19:30", "0 17:30"})
+        self.assertEqual({when(r[1]).strftime("%w %H:%M") for r in self.of("invasion")}, {"3 19:00", "0 19:00"})
         self.assertEqual(len(self.of("mini")), 9 * 365)
         self.assertTrue(all(r[2] >= r[1] for r in self.year["rows"]))
         for f in {f for _, _, f in KINDS.values() if f}:
@@ -62,13 +62,19 @@ class CalendarTest(unittest.TestCase):
             self.store.view(1, "")
 
     def test_what_falls_together(self) -> None:
-        said = {c["text"]: c for c in self.year["together"]}
-        for gone in ("Ovo Ancestral e chefe do sábado", "Desfile do Carnaval e cerco de guildas"):  # moved apart, owner 2026-12-23
-            self.assertNotIn(gone, said)
+        # owner 2026-12-23: every event on the full hour, at least 1 hour from the others
+        for y in (2027, 2028):
+            v = self.store.view(y, "2027-03-05 15:00")
+            some = [r for r in v["rows"] if KINDS[r[0]][1] in ("hour", "small")]
+            self.assertEqual({when(r[1]).strftime("%M") for r in some}, {"00"})
+            starts = sorted(r[1] for r in some)
+            self.assertGreaterEqual(min(q - p for p, q in zip(starts, starts[1:])), 3600)
+            self.assertEqual([c for c in v["together"] if all(KINDS[k][1] in ("hour", "small") for k in c["kinds"])], [])
         row = lambda k, a, b, n="": {"kind": k, "start": a, "end": b, "name": n or KINDS[k][0], "xp": 0.0, "loot": 0.0}  # noqa: E731
         a, b, d = T(2027, 1, 1), T(2028, 1, 1), 86400
         pair = lambda *r: self.store.together(sorted(r, key=lambda q: q["start"]), a, b)  # noqa: E731
-        self.assertEqual(pair(row("siege", a, a + 1500), row("worldboss", a + 1500, a + 3000)), [])  # one ends as the other starts
+        self.assertEqual(pair(row("siege", a, a + 1500), row("worldboss", a + 3600, a + 7200)), [])
+        self.assertEqual([(c["level"], c["minutes"]) for c in pair(row("siege", a, a + 1500), row("worldboss", a + 1500, a + 3000))], [(2, 0)])  # one ends as the other starts: too close
         self.assertEqual(pair(row("mini", a, a + 900), row("mini", a, a + 900)), [])
         sat = T(2027, 3, 27, 19)
         got = pair(*(row(k, t, t + 1800) for t in (sat, sat + 7 * d) for k in ("egg", "highlight")))

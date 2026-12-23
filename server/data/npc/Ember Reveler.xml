@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Ember Reveler: a dancer of the Ember Carnival's daily parade (O923, server/data/scripts/chaos/carnaval.lua; server/README.md
-     "Ember Carnival (O923)"). carnaval.lua creates a column of them at every temple at 18:30 Brasilia time, walks them round
+     "Ember Carnival (O923)"). carnaval.lua creates a column of them at every temple at 20:00 Brasilia time, walks them round
      the temple yard in carnival colours and removes them at the end. Installed by server/tools/install_carnaval.py. -->
 <npc name="Ember Reveler" script="carnaval_reveler.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />

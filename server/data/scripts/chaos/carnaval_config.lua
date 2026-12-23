@@ -47,7 +47,7 @@ C.confete = {count = {3, 6}, minShare = 0.10}
 -- stand on is skipped), one tile every stepMs. A player within followRadius of the head at followShare of the steps and
 -- within endRadius of the last tile at the end gets the gift, once a Brasilia day per character (level minLevel+).
 -- towns: nil = every town of the map; skipTowns: town ids without a parade (the temple yard too small)
-C.parade = {hour = 18, minute = 30, warnMinutes = 5, slackSeconds = 600, npc = "Ember Reveler", size = 6, gap = 1,
+C.parade = {hour = 20, minute = 0, warnMinutes = 5, slackSeconds = 600, npc = "Ember Reveler", size = 6, gap = 1,
 	stepMs = 900, followRadius = 4, followShare = 0.6, endRadius = 5, minLevel = 8, towns = nil, skipTowns = {},
 	waypoints = {{0, 3}, {6, 3}, {6, -3}, {-6, -3}, {-6, 3}, {0, 3}},
 	-- head / body / legs / feet of each reveler in the column (looked up by its place, wrapping)
@@ -85,13 +85,13 @@ C.expiry = {goldPerConfeteHours = 0.0005}
 
 -- every message, in English; pt-BR in i18n_strings.lua (tests/carnaval_test.lua checks)
 C.messages = {
-	opened = "The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 18:30.",
+	opened = "The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00.",
 	closed = "The Ember Carnival is over. The masks come off until next year.",
 	shut = "The Ember Carnival is not open now.",
 	testers = "The Ember Carnival is the players' event: the testers stay out of it.",
 	warn = "The carnival parade leaves the temple in %d minutes! Follow it to the end for a gift.",
 	paradeStart = "The carnival parade leaves the temple! Follow it to the end for a gift.",
-	paradeEnd = "The parade is over. See you tomorrow at 18:30!",
+	paradeEnd = "The parade is over. See you tomorrow at 20:00!",
 	paradeGift = "You followed the parade to the end: %d confete and %d gold in the bank.",
 	paradeTaken = "You took today's parade gift already.",
 	paradeShort = "You did not follow the parade long enough for a gift.",
@@ -107,6 +107,6 @@ C.messages = {
 }
 
 -- the client calendar (ChaosEvents.dynamic) while open
-C.calendar = {name = "Ember Carnival", description = "Masked revelers in the hunts, a parade at every temple at 18:30, King Momo trades confete."}
+C.calendar = {name = "Ember Carnival", description = "Masked revelers in the hunts, a parade at every temple at 20:00, King Momo trades confete."}
 
 return C

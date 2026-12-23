@@ -15,6 +15,7 @@ from .config import ForgeConfig
 TZ = dt.timezone(dt.timedelta(hours=-3))
 SITE = "website/overlay/plugins/chaos/calendar/calendar_data.json"
 DAY = 86400
+GAP = 3600  # events start at least an hour apart (owner 2026-12-23)
 # kind: name, group (long: a stretch of days; hour: people have to be there; small: short and often), the config that sets it
 KINDS: Dict[str, Tuple[str, str, str]] = {
     "season": ("Temporada", "long", "season_config.lua"), "pvp": ("Temporada de PvP", "long", "battleground_config.lua"), "tower": ("Temporada da Torre", "long", "chaos_constants.lua"),
@@ -88,12 +89,12 @@ class CalendarStore:
         pairs: Dict[Tuple[str, str], List[Tuple[int, int]]] = {}
         live: List[Dict[str, Any]] = []
         for r in moments:  # sorted by start
-            live = [q for q in live if q["end"] > r["start"]]
+            live = [q for q in live if max(q["end"], q["start"] + GAP) > r["start"]]
             for q in live:
                 if KINDS[q["kind"]][1] == KINDS[r["kind"]][1] == "small":
                     continue
                 k = tuple(sorted((q["kind"], r["kind"])))
-                pairs.setdefault(k, []).append((r["start"], min(q["end"], r["end"]) - r["start"]))  # type: ignore[arg-type]
+                pairs.setdefault(k, []).append((r["start"], max(0, min(q["end"], r["end"]) - r["start"])))  # type: ignore[arg-type]
             live.append(r)
         out = []
         for (x, y), hits in pairs.items():

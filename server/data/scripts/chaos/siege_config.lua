@@ -7,7 +7,7 @@ return {
 
 	-- weekly start, server local time. weekday as os.date("*t").wday: 1 = Sunday, 2 = Monday ... 7 = Saturday
 	weekday = 7,
-	hour = 20,
+	hour = 22, -- an hour after the world boss of 21:00 (owner 2026-12-23: events at least 1 hour apart, on the full hour)
 	minute = 0,
 	warnMinutes = {60, 15, 5, 1}, -- broadcasts before the start (the first and the last also as a toast)
 	signupCloseMinutes = 5, -- sign-ups (and withdrawals) close this long before the start

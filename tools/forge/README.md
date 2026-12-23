@@ -273,7 +273,7 @@ Aba `Calendário`. Temporadas, invasões e eventos numa linha do tempo, no horá
 
 - **Ano:** uma linha por festa, temporada e ciclo, com as datas do lançamento e um ponto vermelho em cada choque de horário. Clique leva à semana.
 - **Semana:** os eventos por hora. O que se choca fica com contorno. Clique abre a config daquele evento em `Créditos` > `Configs Lua`.
-- **Caem na mesma hora:** cada par de eventos que disputa o jogador, quantas vezes no ano e quando.
+- **Caem juntos ou com menos de 1 hora:** cada par de eventos que disputa o jogador ou começa com menos de 1 hora de diferença, quantas vezes no ano e quando.
 - **Bônus que se somam:** os dias em que experiência ou saque de dois eventos se multiplicam.
 - **E se o lançamento fosse em:** mostra a temporada, o PvP, a Torre e o aniversário a partir de outra data. Nada é gravado.
 
