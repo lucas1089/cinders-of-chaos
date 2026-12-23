@@ -7277,6 +7277,30 @@ online and offline: no anchors means centred below the bar, anchored means never
 the oversized window, the HUD and the phone. `layout_test.lua` has the saved-position cases.
 Not run in a real client.
 
+### Letters of the windows (owner 2026-12-23, `game_cinderspanels`)
+
+"Binde teclas comuns para atalhos. C para personagem, v ou I para inventário, assim por diante". Desktop, chat off (the
+default since base patch 0268). The table is `shortcuts` in `panels.lua`.
+
+| Letter | Window | Letter | Window |
+| --- | --- | --- | --- |
+| C | Character | L | Quest Log |
+| I or V | Inventory | M | Map overlay |
+| P | Passive Tree | G | Rift Atlas |
+| K | Spellbook | B | Store (was M) |
+| J or U | Main Quest | O | Options |
+
+- The same letter closes the window. A letter pressed in one of these windows opens the next one; in a dialog or a text field
+  it types, and the settings window answers only to O.
+- The "How it works" card (`howWindow`) lets the letters through, and closes with the window it explains
+  (`game_howitworks`): left alone it kept the keyboard, and the character did not walk.
+- A letter the player gave to a spell or an action keeps that use. The window is then on Shift + the letter.
+- Spellbook, Main Quest and Store stand beside the inventory. The map closes the open panels first, since it stays hidden
+  under them.
+- The Spellbook gives up the focus of its search box when a letter opened it. Its card in the menu gives it as before.
+- The cards of the hub menu show the letter that works now (`keyOf`), else the old Alt key.
+- Tests: `panels_test.lua`; the walking keys: `client/tools/arrows_chat_off_patch_test.py`.
+
 ### Windows by side (owner 2026-12-23, `client_chaos_screenfit`, `game_cinderspanels`, `game_chaosdock`, `game_escclose`, `game_chaoslayout`)
 
 The owner asked for windows with a fixed side, where one that opens closes the one it replaces. Before, every hub window
@@ -8955,7 +8979,7 @@ Owner 2026-11-23 (pt-BR), option A of the UI mockups: "eu gostei do A. quando fo
 - **Inventory in the dock**: game_bagpanel `setDocked(on)` (spec field `docked`, `BagPanelCore.dockChrome`) hides the panel's title bar (text and frame header) and its own tab row (Equip / Quest / Stats / Buffs / Shop) while docked and moves the contents up; given back, both return.
 - **How it works cards**: the card keeps left of the dock (`HowCore.cardFit`: 8 px clear; narrower to the room left of a wide dock, down to 260 px); the dock calls `game_howitworks.reposition()` when the width it covers changes. Info & Services shows the card of the page shown: only Events has one (Invasions, `chaosinfoview.lua` page field `card`); Character Info had opened "How it works: Invasions" because the card was tied to the whole window.
 - **Hub menu (O550)**: `chaos_topbar.lua` asks `ChaosDock.route(text)` before it runs an entry (card, text menu, entry key). An entry of a tab opens the dock there; the same entry again closes it; other entries open their window as before. Character Info shares its window with other Info pages: another page gives it back first.
-- **Small screens (audit 2026-12-19)**: `game_cinderspanels` keeps C, I, P, G, U, O, M and Esc at every desktop size; only the side-by-side layout needs 1080 x 600. Below it one panel replaces the other (C closes the inventory or the dock, I closes C), a resize closes the older one and the 300 ms tick no longer closes both. The 50-slot inventory joins the dock only at the wide size (`isDesktop`); below it the dock shows `game_bagpanel`. Tests at 1024 x 768 and 800 x 600 in `panels_test.lua`.
+- **Small screens (audit 2026-12-19)**: `game_cinderspanels` keeps its letters ("Letters of the windows") and Esc at every desktop size; only the side-by-side layout needs 1080 x 600. Below it one panel replaces the other (C closes the inventory or the dock, I closes C), a resize closes the older one and the 300 ms tick no longer closes both. The 50-slot inventory joins the dock only at the wide size (`isDesktop`); below it the dock shows `game_bagpanel`. Tests at 1024 x 768 and 800 x 600 in `panels_test.lua`.
 - **Keys**: Alt+D shows or hides the dock (last tab and window). Alt+I Equip., Alt+Q Quests, Alt+A Attributes; a tab key on the tab shown closes. Spells and Shop open with the entry keys Alt+S and Alt+E. Settings `chaosDockTab`, `chaosDockSubs`.
 - **Off**: Layout options > "Windows in a side panel with tabs" (setting `chaosDockEnabled`, on by default). Off: no routing, no keys, the floating windows as before. A phone has no Layout options window: the dock stays on there.
 - **Hotbar and globes**: unchanged. game_hotbar keeps the bar at the bottom centre with the health globe left and the mana globe right (game_shaderfx `setOrbDock`, action bar layout). The dock stops above the hotbar (6 px) when the bar and its globes reach under it.

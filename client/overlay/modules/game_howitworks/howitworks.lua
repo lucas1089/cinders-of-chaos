@@ -203,6 +203,10 @@ placeBeside = function(target)
             if later then later(function() if alive(window) then raiseCard() end end) else raiseCard() end
           end
         end,
+        -- the card goes with the window it explains: left alone it kept the keyboard, and the character did not walk
+        onVisibilityChange = function(self, shown)
+          if not shown and cardTarget == self then hide() end
+        end,
         -- the window moved or resized (dragged, a tab changed its size, screenfit lowered it): the card placed again
         onGeometryChange = function(self)
           if moving or rePlacing or cardTarget ~= self or not (alive(window) and window:isVisible()) then return end

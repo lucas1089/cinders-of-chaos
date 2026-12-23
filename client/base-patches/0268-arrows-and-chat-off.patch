@@ -1,0 +1,91 @@
+# Chaos: the arrows walk beside WASD, and Chat Off is the default on a computer (client/BASE.md "0268";
+# modules/client_options/options.lua, modules/corelib/keybinds.lua, modules/game_walking/walking.lua; after 0001-0267).
+# Lua only. Owner 2026-12-23 ("Coloque pro personagem se movimentar tanto por wasd quanto pelas setas por default").
+#  * walking.lua: 0252 had left the arrows to the phone. They walk on a computer too, with the chat on or off. Two arrows,
+#    or an arrow and a WASD key, held together make a diagonal (Smart Walk). The keypad stays with the phone.
+#  * options.lua: with Chat On the letters type, so WASD did not walk until the player turned the chat off. chatOffOnce
+#    turns it off once per options file (flag `chatOptions.chaosChatOffV1`). Enter opens the chat for one message, and a
+#    player who turns the chat on again keeps it on.
+#  * keybinds.lua: one stock hotkey set held M for the old map. The entry goes, M is the map overlay (game_cinderspanels).
+#    setupAndReset gives WASD back after its reset: at a login with the chat off it ran after the console had turned WASD on,
+#    and WASD stayed dead until the chat was toggled (found with real key presses in the client).
+# The phone is not touched. Test: client/tools/arrows_chat_off_patch_test.py.
+--- a/modules/client_options/options.lua
++++ b/modules/client_options/options.lua
+@@ -1,3 +1,11 @@
++-- Chaos 0268 (owner 2026-12-23): Chat Off is the default on a computer, so WASD walks from the first login; Enter opens
++-- the chat for one message. Once per options file (the stock default was Chat On); a later choice of the player stays.
++local function chatOffOnce(chat)
++	if g_app.isMobile() or chat.chaosChatOffV1 then return end
++	chat.chatModeOn = false
++	chat.chaosChatOffV1 = true
++end
++
+ function init()
+ 	connect(g_game, {
+ 		onGameStart = online,
+@@ -68,6 +76,7 @@
+ 
+ 	-- load common
+ 	Options.chatOptions = Options.array["chatOptions"]
++	chatOffOnce(Options.chatOptions)
+ 	Options.isChatOnEnabled = Options.chatOptions["chatModeOn"]
+ 
+ 	-- Checks for import 13 hotkeys
+--- a/modules/corelib/keybinds.lua
++++ b/modules/corelib/keybinds.lua
+@@ -993,6 +993,9 @@
+           else
+             table.remove(list, i)
+           end
++        -- Chaos 0268: one stock set holds M for the old map; M is the letter of the map overlay (game_cinderspanels)
++        elseif action == 'ShowCyclopediaMap' and item.keysequence == 'M' then
++          table.remove(list, i)
+         end
+       end
+       if mode == 'chatOff' then
+@@ -1063,6 +1066,13 @@
+   if modules.client_terminal and modules.client_terminal.bindHotkey then
+     modules.client_terminal.bindHotkey()
+   end
++
++  -- Chaos 0268: the reset above took WASD away and a Chat Off set does not bind it (dontBindChatoff). At a login with the
++  -- chat off this runs after the console turned WASD on, and it stayed dead until the chat was toggled.
++  local walking = modules.game_walking
++  if chatType == 'chatOff' and walking and walking.isEnableWSAD and walking.isEnableWSAD() then
++    walking.enableWSAD(true)
++  end
+ end
+ 
+ function KeyBinds:setup()
+--- a/modules/game_walking/walking.lua
++++ b/modules/game_walking/walking.lua
+@@ -306,12 +306,12 @@
+ end
+ 
+ function bindKeys()
+-  if not g_app.isMobile() then return end
++  -- Chaos 0268: the arrows walk beside WASD, with the chat on too; the keypad only on the phone
+   bindWalkKey('Up', North)
+   bindWalkKey('Right', East)
+   bindWalkKey('Down', South)
+   bindWalkKey('Left', West)
+-
++  if not g_app.isMobile() then return end
+   bindWalkKey('NUp', North)
+   bindWalkKey('NPgUp', NorthEast)
+   bindWalkKey('NRight', East)
+@@ -323,12 +323,11 @@
+ end
+ 
+ function unbindKeys()
+-  if not g_app.isMobile() then return end
+   unbindWalkKey('Up', North)
+   unbindWalkKey('Right', East)
+   unbindWalkKey('Down', South)
+   unbindWalkKey('Left', West)
+-
++  if not g_app.isMobile() then return end
+   unbindWalkKey('NUp', North)
+   unbindWalkKey('NPgUp', NorthEast)
+   unbindWalkKey('NRight', East)

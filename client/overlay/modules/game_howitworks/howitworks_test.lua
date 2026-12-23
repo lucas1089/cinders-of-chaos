@@ -355,6 +355,16 @@ eq(overlap(root, mover), false, 'and stays off it')
 hide()
 handlers[mover].onGeometryChange(mover)
 eq(root.visible, false, 'a hidden card stays hidden')
+-- the card goes with the window it explains: left alone it held the focus and the character did not walk
+show('arena', mover)
+handlers[mover].onVisibilityChange(mover, true)
+eq(root.visible, true, 'the window shown: the card stays')
+handlers[mover].onVisibilityChange(mover, false)
+eq(root.visible, false, 'the window closed: its card too')
+show('arena')
+handlers[mover].onVisibilityChange(mover, false)
+eq(root.visible, true, 'a card of its own stays')
+hide()
 
 -- audit regression: onGameEnd connected to hide; terminate disconnects and clears howWatched so re-init re-hooks cleanly
 do
