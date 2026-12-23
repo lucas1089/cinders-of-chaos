@@ -13,7 +13,8 @@
     modFilter: 'all',
     modQ: '',
     cfgQ: '',
-    cfgDetail: null,
+    cfgDoc: null,
+    cfgFind: '',
     adminQ: '',
     lastJobId: null,
     pollTimer: null,
@@ -230,23 +231,20 @@
     const q = st.cfgQ.trim().toLowerCase();
     const list = (st.data.configs || []).filter((c) => !q || c.name.toLowerCase().includes(q));
     const listHtml = list.map((c) => `
-      <button class="monster-row ${st.cfgDetail && st.cfgDetail.name === c.name ? 'active' : ''}" data-cfgname="${B().esc(c.name)}" type="button">
-        <div class="mr-top"><span class="mr-name mono" style="font-size:12px">${B().esc(c.name)}</span><span class="badge mono">${c.scalars}</span></div>
+      <button class="monster-row ${st.cfgDoc && st.cfgDoc.name === c.name ? 'active' : ''}" data-cfgname="${B().esc(c.name)}" type="button">
+        <div class="mr-top"><span class="mr-name mono" style="font-size:12px">${B().esc(c.name)}</span></div>
         <div class="mr-sub muted">${c.lines} linhas${c.model_hint ? ' · modelo' : ''}</div>
       </button>`).join('');
-    let detHtml = '<div class="empty-state">Selecione um arquivo *_config.lua à esquerda.</div>';
-    if (st.cfgDetail) {
-      const d = st.cfgDetail;
-      const rows = (d.scalars || []).map((s) =>
-        `<tr><td class="mono muted">${s.line}</td><td class="mono">${B().esc(s.key)}</td><td class="mono">${B().esc(s.value)}</td></tr>`
-      ).join('') || '<tr><td colspan="3" class="muted">Sem chaves escalares no topo.</td></tr>';
-      detHtml = `
-        <div class="card">
-          <div class="card-title">${B().esc(d.rel_path)} (${d.lines} linhas · somente leitura)</div>
-          <table class="data-table"><thead><tr><th>L</th><th>Chave</th><th>Valor</th></tr></thead><tbody>${rows}</tbody></table>
-        </div>
-        <div class="card"><div class="card-title">Prévia (primeiras 160 linhas)</div><pre class="ops-log mono" style="max-height:300px">${B().esc(d.preview)}</pre></div>`;
-    }
+    const d = st.cfgDoc;
+    const detHtml = !d ? '<div class="empty-state">Selecione um arquivo *_config.lua à esquerda.</div>' : `
+        <div class="card lf-card">
+          <div class="card-title">${B().esc(d.data.rel_path)}</div>
+          ${d.data.about ? `<details class="lf-about"><summary class="muted">O que é este arquivo</summary><p class="muted">${B().esc(d.data.about)}</p></details>` : ''}
+          <input id="ops-cfg-find" class="input" type="search" placeholder="🔎 buscar um valor por nome, texto ou número" value="${B().esc(st.cfgFind)}">
+          <div id="ops-cfg-form" class="lf"></div>
+          <div id="ops-cfg-bar"></div>
+          <div id="ops-cfg-out"></div>
+        </div>`;
     return `
       <div class="ops-cfg-split">
         <div class="card">
@@ -281,6 +279,20 @@
         </table>
       </div>`;
   }
+
+  function wireConfig(doc) {
+    const form = $('ops-cfg-form'), find = $('ops-cfg-find');
+    let paint = () => {};
+    const draw = () => window.ForgeLua.draw(form, doc, { q: st.cfgFind, onChange: () => paint() });
+    draw();
+    paint = window.ForgeLua.wire(doc, { bar: $('ops-cfg-bar'), out: $('ops-cfg-out'), redraw: draw, saved: draw });
+    find.addEventListener('input', () => { st.cfgFind = find.value; draw(); });
+  }
+  // a taken back file is read again
+  document.addEventListener('forge:undo', async () => {
+    if (!st.cfgDoc) return;
+    try { st.cfgDoc = await window.ForgeLua.open(st.cfgDoc.name); if (st.sub === 'configs') renderBody(); } catch (_) { st.cfgDoc = null; }
+  });
 
   function renderBody() {
     const el = $('ops-body');
@@ -317,11 +329,11 @@
     if (fq) fq.addEventListener('input', (e) => { st.cfgQ = e.target.value; renderBody(); const x = $('ops-cfg-q'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } });
     el.querySelectorAll('[data-cfgname]').forEach((b) => {
       b.addEventListener('click', async () => {
-        const { data } = await B().api(`/api/ops/config-detail?name=${encodeURIComponent(b.dataset.cfgname)}`);
-        st.cfgDetail = data;
-        renderBody();
+        if (st.cfgDoc && st.cfgDoc.dirty && !window.confirm('Há mudanças não gravadas neste arquivo. Descartar?')) return;
+        try { st.cfgDoc = await window.ForgeLua.open(b.dataset.cfgname); st.cfgFind = ''; renderBody(); } catch (e) { B().toast(e.message, true); }
       });
     });
+    if ($('ops-cfg-form') && st.cfgDoc) wireConfig(st.cfgDoc);
     const aq = $('ops-admin-q');
     if (aq) aq.addEventListener('input', (e) => { st.adminQ = e.target.value; renderBody(); const x = $('ops-admin-q'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } });
   }

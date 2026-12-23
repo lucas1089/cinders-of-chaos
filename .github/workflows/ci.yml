@@ -187,6 +187,14 @@ jobs:
           bash tools/ci/apt_install.sh --no-install-recommends ffmpeg
           /tmp/fxenv/bin/python -I tools/ci/ui_compare_test.py
 
+      - name: 'Spell showcase video (O692, manual workflow spells-video.yml: the workflow rules, the showcase parts of the server script, the script run with a fake client on the real Xvfb and ffmpeg; shellcheck)'
+        if: env.CI_ALL == 'true'
+        # here and not in checks: about a minute and a half of filming, and this job has room and ffmpeg already
+        run: |
+          bash tools/ci/apt_install.sh --no-install-recommends xvfb ffmpeg python3-yaml
+          python3 -I tools/ci/spells_video_test.py -v
+          shellcheck tools/ci/spells_video.sh
+
       - name: Outfit layer composer, art generators and sprite checks, part 1 (parallel; part 2 runs in the art-sprites job)
         if: env.CI_ALL == 'true'
         run: |
@@ -429,6 +437,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_chest_looks_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_elemental_chests.py check  # the owner's five elemental chests of pair 122 and their opening strips
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_elemental_chests_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/forge_objects.py check  # objects put together in the Forge (O1075)
+          /tmp/fxenv/bin/python -I client/tools/sprites/forge_objects_test.py
+          /tmp/fxenv/bin/python -I tools/forge/objects_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -849,6 +860,17 @@ jobs:
           "$d/chaoswidemissile_test"
           g++ -std=c++17 -fsanitize=address,undefined -I "$d" server/tools/chaoswidemissile_test.cpp -o "$d/chaoswidemissile_asan"
           "$d/chaoswidemissile_asan"
+
+      - name: "Send offset of a missile's art, pure rules (C++; header from server src-patch 0107)"
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/chaosmissileart.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            server/src-patches/0107-missile-art-offset.patch > "$d/chaosmissileart.h"
+          g++ -std=c++17 -Wall -Wextra -Werror -I "$d" server/tools/chaosmissileart_test.cpp -o "$d/chaosmissileart_test"
+          "$d/chaosmissileart_test"
+          g++ -std=c++17 -fsanitize=address,undefined -I "$d" server/tools/chaosmissileart_test.cpp -o "$d/chaosmissileart_asan"
+          "$d/chaosmissileart_asan"
 
       - name: "Sprite pair key on the login server (C++ on Crypto++; header from server src-patch 0098, O827)"
         if: env.CI_ALL == 'true'
@@ -1868,6 +1890,14 @@ jobs:
         run: |
           python3 -I tools/forge/forge_test.py
           python3 -I tools/forge/editor_test.py
+          python3 -I tools/forge/lua_form_test.py
+          python3 -I tools/forge/play_test.py
+          python3 -I tools/forge/publish_test.py
+          python3 -I tools/forge/spelldraw_test.py
+          python3 -I tools/forge/bosses_test.py
+          python3 -I tools/forge/health_test.py
+          python3 -I tools/forge/npcmaker_test.py  # the NPC maker (O1082)
+          python3 -I tools/forge/lootplan_test.py  # loot in bulk (O1084)
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check
@@ -1928,6 +1958,7 @@ jobs:
           python3 -I server/tools/gen_item_prices.py --check
           python3 -I server/tools/install_item_prices_test.py
           python3 -I server/tools/install_service_npcs_test.py  # the five service NPCs (hub stalls)
+          python3 -I server/tools/install_forge_npcs_test.py  # the NPCs made in the Forge (O1082)
           python3 -I server/tools/install_npc_looks_test.py  # NPC looks (O1035): the table against the look facts and the monster looks, the step on synthetic NPC files
           python3 -I server/tools/install_apothecary_test.py  # Veyra the Apothecary (hub supplies)
           python3 -I server/tools/patch_bank_payments_test.py  # every gold price of the base scripts pays from the bank too
@@ -2014,6 +2045,12 @@ jobs:
         run: |
           python3 -I server/tools/gen_boss_names.py --check
           python3 -I server/tools/gen_boss_names_test.py
+
+      - name: Every city, zone and act of the campaign has an English name and the table is current (gen_place_names.py, O1064)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/gen_place_names.py --check
+          python3 -I server/tools/gen_place_names_test.py
 
       - name: Every Chaos monster voice has its pt-BR line and the client table is current (gen_monster_voices.py, ROADMAP 147)
         if: env.CI_ALL == 'true'
@@ -2149,6 +2186,10 @@ jobs:
       - name: 'Load rehearsal check (B5, manual workflow loadtest-live.yml: the commands and numbers of the B5 script, the verdict and its causes, the report, the workflow rules)'
         if: env.CI_ALL == 'true'
         run: python3 -I tools/ci/loadtest_live_test.py
+
+      - name: 'Beta tester window check (B11, manual workflow beta-window-live.yml: the cases on a model of the server with one defect at a time, the client on a fake server, the Lua probe on the game core, the report, the workflow rules)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I tools/ci/beta_window_live_test.py
 
       - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
         if: env.CI_ALL == 'true'
@@ -2334,6 +2375,7 @@ jobs:
           python3 -I server/tools/install_temple_art_test.py
           python3 -I server/tools/install_decor_flames_test.py
           python3 -I server/tools/install_cliff_art_test.py
+          python3 -I server/tools/install_forge_objects_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
           python3 -I server/tools/install_crypt_kit_test.py
           python3 -I server/tools/install_void_lip_test.py
@@ -2441,6 +2483,10 @@ jobs:
       - name: Login waiting list timeout renewed on a retry (src-patch 0106, S4)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/login_queue_expiry_patch_test.py
+
+      - name: Send offset of a missile's art, per client (src-patch 0107)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/missile_art_patch_test.py
 
       - name: Freestep rules (C++; header from server src-patch 0101, O1004)
         if: env.CI_ALL == 'true'
@@ -2550,6 +2596,20 @@ jobs:
       - name: Absorb ceiling (patch_absorb_ceiling.py on made-up scripts)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_absorb_ceiling_test.py
+
+      - name: Installer steps and small server tools on synthetic files (decor flames and hunt roofs on the map, astro door, corpse decay, debuff durations, junk loot, premium XP, starter backpack, hub destinations, mini-event status; B6)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/patch_decor_flames_map_test.py
+          python3 -I server/tools/patch_hunt_roofs_test.py
+          python3 -I server/tools/patch_astro_door_test.py
+          python3 -I server/tools/patch_corpse_decay_test.py
+          python3 -I server/tools/patch_debuff_durations_test.py
+          python3 -I server/tools/patch_junk_loot_test.py
+          python3 -I server/tools/patch_premium_xp_test.py
+          python3 -I server/tools/patch_starter_backpack_test.py
+          python3 -I server/tools/check_hub_destinations_test.py
+          python3 -I server/tools/minievent_status_test.py
 
       - name: Database migrations on a fresh database (patch_base_migrations.py; fresh_db_check.py needs MariaDB, else skipped)
         if: env.CI_ALL == 'true'
@@ -3561,7 +3621,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.campaign_audit == 'true') }}
     runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
-    timeout-minutes: 25  # ~3-5 min across 4 cores
+    timeout-minutes: 40  # O1083: 55 zones; the last pass over the whole world runs on one core
     steps:
       - uses: actions/checkout@v4
 
@@ -4182,6 +4242,9 @@ jobs:
       (github.event.pull_request.head.repo.full_name == github.repository && needs.scope.outputs.live_pair == 'true')) }}
     runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 20  # 5-9 min before O769; the stipple check and the redrawn O735 forms pushed it past 10
+    env:
+      CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.live_pair_all == 'true' }}
+      CI_AREAS: ${{ needs.scope.outputs.areas }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -4199,7 +4262,7 @@ jobs:
           sparse-checkout-cone-mode: true
 
       # the same script as windows-package.yml: a patch that does not apply to the real base fails here, not at the release
-      - name: Every engine src-patch applies to the real base server, waiting list of 0106 compiled and run
+      - name: Every engine src-patch applies to the real base server, waiting list of 0106 and missiles of 0107 compiled and run
         run: |
           set -euo pipefail
           (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
@@ -4209,6 +4272,21 @@ jobs:
           bash chaos/tools/windows/apply_engine_patches.sh "$RUNNER_TEMP/base-server"
           command -v g++  # without it the test only skips the compiled part
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_queue_expiry_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/missile_art_patch_test.py
+
+      # no object file and no link: only windows-package.yml builds the engine. The whole files with their real headers and
+      # libraries, so a wrong type, a missing declaration or an ambiguous call of a patch shows here
+      - name: The engine files of src-patch 0107 and their callers pass the compiler (g++ -fsyntax-only)
+        if: env.CI_ALL == 'true'
+        run: |
+          set -euo pipefail
+          bash chaos/tools/ci/apt_install.sh --no-install-recommends libboost-date-time-dev libboost-system-dev \
+            libboost-filesystem-dev libboost-iostreams-dev libfmt-dev libpugixml-dev libcrypto++-dev \
+            libluajit-5.1-dev libmariadb-dev libmariadb-dev-compat
+          cd "$RUNNER_TEMP/base-server/src"
+          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp | xargs -P 4 -I {} \
+            g++ -std=c++17 -fsyntax-only -Wall -Wextra -I /usr/include/luajit-2.1 -I /usr/include/mariadb \
+              -include otpch.h {}
 
       - name: Unpack live pair, install pinned Pillow/numpy and LuaJIT
         run: |
@@ -4369,6 +4447,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_chest_looks.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The five elemental chests of pair 122 sit at their ids (gen_elemental_chests.py live; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_elemental_chests.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The lots of Forge objects of a published pair sit at their ids (forge_objects.py live; pending before)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/forge_objects.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The Vol. 5 swaps of pair 122 sit at their ids (gen_mega5_fx.py live, O1060; pending before: missiles 2, 3, 14 in their pair 121 form)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_mega5_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)

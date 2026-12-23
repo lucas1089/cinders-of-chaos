@@ -410,6 +410,30 @@ class EditorStore:
         self.aux = (doc, spawns, label)
         return {"import": label, "box": box, "tiles": n, "spawns": len(spawns)}
 
+    def import_view(self, most: int = 9000) -> Dict[str, Any]:
+        """what the page shows under the mouse before an imported map is placed: the colours of its fullest floor, at most 512 a side,
+        and every tile of a small one, counted from its north-west corner"""
+        with self.lock:
+            if self.aux is None:
+                raise ValueError("Escolha antes o mapa a importar.")
+            src = self.aux[0]
+            rows = list(src.tiles())
+            floors = Counter(p[2] for p, _t in rows)
+            main = max(floors, key=lambda z: (floors[z], z))
+            box = [f(p[i] for p, _t in rows) for f in (min, max) for i in range(3)]
+            step = max(1, -(-max(box[3] - box[0] + 1, box[4] - box[1] + 1) // 512))
+            w, h = (box[3] - box[0]) // step + 1, (box[4] - box[1]) // step + 1
+            pic = bytearray(w * h)
+            for (x, y, z), t in rows:
+                if z != main or (x - box[0]) % step or (y - box[1]) % step:
+                    continue
+                c = 0
+                for it in t[2]:
+                    c = self.facts.get(item_id(it)).get("c") or c
+                pic[(y - box[1]) // step * w + (x - box[0]) // step] = c or (1 if t[2] else 0)
+            return {"box": box, "main": main, "count": len(rows), "w": w, "h": h, "data": base64.b64encode(bytes(pic)).decode("ascii"),
+                    "tiles": [[p[0] - box[0], p[1] - box[1], p[2] - box[2], t[0], t[2]] for p, t in rows] if len(rows) <= most else None}
+
     def import_from(self, name: str) -> Dict[str, Any]:
         n = clean_name(name)
         return self._set_aux(*(lambda r: (r[0], r[1], n))(self._read_set(self._dir(n) / f"{n}.otbm")))
@@ -886,9 +910,13 @@ class EditorStore:
             if not (d.towns or d.waypoints):
                 raise ValueError("Sem templo nem waypoint não dá para saber o que é alcançável.")
             walk, seen = self._reach(tick)
+            # what a player still sees from where they can stand stays (8 tiles across, 6 up and down): a hole there would be black
+            near = {(x // 10, y // 8, z) for x, y, z in seen}
             for p in walk - seen:
-                after[p] = None
-            return {**self._bulk("limpar ilhas sem acesso", after), "removed": len(after)}
+                cx, cy = p[0] // 10, p[1] // 8
+                if not any((cx + a, cy + b, p[2]) in near for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                    after[p] = None
+            return {**self._bulk("limpar ilhas sem acesso", after), "removed": len(after), "kept": len(walk - seen) - len(after)}
         if what == "spawn":
             out = []
             for s in self.spawns:
@@ -1229,6 +1257,12 @@ class EditorStore:
             return self.learned()
         if path == "mechanics":
             return json.loads((Path(__file__).resolve().parent.parent / "data" / "mechanics.json").read_text(encoding="utf-8"))
+        if path == "sound":  # the game's own music and biome sounds, by name from a closed list
+            for sub in ("game_chaosmusic/music", "game_chaosambience/ambience"):
+                for f in sorted((self.repo / "client/overlay/modules" / sub).glob("*.ogg")):
+                    if f.stem == q("name"):
+                        return f.read_bytes(), "audio/ogg", ""
+            raise ValueError("Som desconhecido.")
         if path == "fxlist":
             return {"effects": self.effects()}
         if path == "minimap":
@@ -1267,6 +1301,8 @@ class EditorStore:
             return self.set_library(body.get("library"))
         if path == "undo":
             return self.undo_bulk(str(body.get("op") or ""))
+        if path == "import-view":
+            return self.import_view()
         if path == "import-from":
             return self.import_from(str(body.get("name") or ""))
         if path == "teach":

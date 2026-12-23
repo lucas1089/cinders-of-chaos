@@ -21,7 +21,8 @@ each is under "Decided" with its reason. Left here: what needs the owner's own a
 - [x] **Dates.** Confirmed 2026-10-29 (below); both beta weekends are over; the launch day itself is on hold (above).
   - **Confirmed by the owner, 2026-10-29:** Season 1 and PvP Season 1 start with the launch; one full wipe before it.
   - Open betas on the weekends of 31 Oct and 7 Nov. The beta is open, with no keys.
-  - We plan to run the open beta from Fri 29 Jan 2027 15:00 to Sun 21 Feb 2027 23:00 (Brasília time, docs/BETA.md section 1).
+  - We plan to run the open beta from Fri 29 Jan 2027 14:00 to Sun 28 Feb 2027 23:00 (Brasília time, owner 2026-12-22,
+    docs/BETA.md section 1).
   - Season 1 runs 13 weeks from the launch; done in `season_config.lua`. PvP
     Season 1 starts at the launch too (`battleground_config.lua`). Season 2 is planned for the day after Season 1 ends.
     The Chronicle's goal sizes assume the launch start (server/README.md "The Ashen Chronicle", "Goal sizes").

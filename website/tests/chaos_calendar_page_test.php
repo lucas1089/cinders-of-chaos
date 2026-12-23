@@ -64,8 +64,15 @@ foreach (array('2026-11-10T12:00:00-03:00', '2026-12-01T00:00:00-03:00') as $whe
 	$v = chaos_calendar_view($d, $t($when));
 	check($v['next'] !== null && $v['next']['id'] === 'beta3', "on $when the next is the January beta");
 }
-check(chaos_calendar_fmt($byId['beta3']['start'], 'pt-BR') === '29/01/2027 15:00 (UTC-3)', 'beta 3: 29/01/2027 15:00');
-foreach (array('2027-02-22T00:00:00-03:00', '2031-01-01T00:00:00-03:00') as $when) {
+check(chaos_calendar_fmt($byId['beta3']['start'], 'pt-BR') === '29/01/2027 14:00 (UTC-3)', 'beta 3: 29/01/2027 14:00');
+check(chaos_calendar_fmt($byId['beta3']['end'], 'pt-BR') === '28/02/2027 23:00 (UTC-3)', 'beta 3: ends 28/02/2027 23:00');
+// the opening is 17:00 UTC: next until the second before, no longer next at the opening itself
+$opens = gmmktime(17, 0, 0, 1, 29, 2027);
+$v = chaos_calendar_view($d, $opens - 1);
+check($v['next'] !== null && $v['next']['id'] === 'beta3', 'a second before the opening the January beta is still next');
+check(chaos_calendar_view($d, $opens)['next'] === null, 'at the opening the January beta is no longer next');
+check($t($byId['beta3']['end']) === gmmktime(2, 0, 0, 3, 1, 2027), 'beta 3 ends at 02:00 UTC of 1 March');
+foreach (array('2027-02-28T22:59:59-03:00', '2027-02-28T23:00:00-03:00', '2027-03-01T00:00:00-03:00', '2031-01-01T00:00:00-03:00') as $when) {
 	$v = chaos_calendar_view($d, $t($when));
 	check($v['next'] === null, "open: no next event on $when (a soon event is never next)");
 	check($v['seasons'][0]['state'] === 'soon' && $v['seasons'][0]['soon'] === true && $v['seasons'][0]['known'] === false, "open: Season 1 is soon on $when, never running by itself");

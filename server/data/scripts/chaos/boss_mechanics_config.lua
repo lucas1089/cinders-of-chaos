@@ -585,6 +585,91 @@ local CFG = {
 			},
 			ref = {health = 181636, heal = 0, dps = 1425, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
+		-- the chapter bosses of the Reaches (O1083, the post-campaign): the act bosses' rules, 150 s alone at the level
+		["orvhast the moonless"] = {
+			label = "Orvhast", size = 2, radius = 15, element = "ice", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 1000},
+			telegraphs = {
+				{key = "moonless_ring", label = "Moonless Ring", kind = "ring", inner = 2, outer = 6, share = 0.4,
+					hit = "frost_nova", fallback = "CONST_ME_ICEAREA", tip = "A ring of black frost: hug him or run out past it."},
+				{key = "falling_night", label = "Falling Night", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "ice_shatter", fallback = "CONST_ME_ICEAREA", tip = "Pieces of the night fall on you and around: step off."}
+			},
+			timed = {
+				{key = "long_night", label = "Long Night", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
+					totemType = WARD, totemName = "Snuffed Lantern", totemHealth = 24000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
+					hit = "big_shock_frost_7", fallback = "CONST_ME_ICEAREA",
+					text = "%s calls the Long Night! Destroy the Snuffed Lantern!",
+					tip = "A Snuffed Lantern rises while he calls: kill it (about 5 s alone) before the cast ends."}
+			},
+			ref = {health = 669643, heal = 0, dps = 5252, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["serravine the shattered pane"] = {
+			label = "Serravine", size = 2, radius = 15, element = "energy", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 1500},
+			telegraphs = {
+				{key = "shard_lines", label = "Shard Lines", kind = "lines", count = 3, share = 0.35,
+					hit = "lightning_strike", fallback = "CONST_ME_ENERGYAREA", tip = "Shards fly along three lines: stand between them."},
+				{key = "broken_mirror", label = "Broken Mirror", kind = "cross", halfWidth = 1, share = 0.4,
+					hit = "big_lightning_burst_7", fallback = "CONST_ME_ENERGYAREA", tip = "Light breaks through her in a cross: stand on a diagonal."}
+			},
+			adds = {
+				{at = 0.5, mode = "shield", reduce = 0.6, type = WARD, name = "Mirror Shard", count = 2, health = 70000,
+					healthPerExtra = 0, text = "%s steps behind the glass: break the 2 Mirror Shards!", doneText = "The glass bursts!",
+					tip = "At 50% she takes 60% less damage until the 2 Mirror Shards die (about 10 s each alone)."}
+			},
+			ref = {health = 969184, heal = 0, dps = 7601, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["threnmaw the endless"] = {
+			label = "Threnmaw", size = 2, radius = 15, element = "death", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 2000},
+			telegraphs = {
+				{key = "hungry_dark", label = "Hungry Dark", kind = "follow", radius = 2, followMs = 1500, share = 0.35,
+					hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA", tip = "It follows you, then stops: walk out."},
+				{key = "open_jaw", label = "Open Jaw", kind = "cone", length = 6, spread = 3, share = 0.4,
+					hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA", tip = "The jaw opens towards you: step to its side."}
+			},
+			adds = {
+				{at = 0.5, mode = "empower", perAdd = 0.12, type = WARD, name = "Swallowed Idol", count = 3, health = 50000,
+					healthPerExtra = 0, text = "%s coughs up 3 Swallowed Idols: break them!", doneText = "The idols crumble!",
+					tip = "At 50% it hits 12% harder for each living Swallowed Idol (about 5 s each alone)."}
+			},
+			softEnrage = {at = 240, perMin = 0.08, maxMult = 1.5, text = "%s is still hungry: every minute it hits harder!"},
+			ref = {health = 1390742, heal = 0, dps = 10908, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		-- the last boss of the Reaches: three phases, fire, from 66% energy, from 33% void (death)
+		["noctivar the last horizon"] = {
+			label = "Noctivar", size = 2, radius = 15, element = "fire", difficulty = 0.25, every = 9000,
+			fair = {refLevel = 2500},
+			phases = {
+				{at = 0.66, element = "energy", hit = "lightning_strike", fallback = "CONST_ME_ENERGYAREA",
+					text = "%s tears the sky open: the fire turns to storm!"},
+				{at = 0.33, element = "death", hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s wipes the horizon away: the storm turns to void!"}
+			},
+			telegraphs = {
+				{key = "burning_edge", label = "Burning Edge", kind = "line", halfWidth = 1, length = 10, share = 0.4, phases = {1},
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "Phase 1: a three-wide line of fire towards you: sidestep."},
+				{key = "last_sunset", label = "Last Sunset", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3, phases = {1},
+					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "Phase 1: pieces of the sun fall on you and around: step off."},
+				{key = "sky_seams", label = "Sky Seams", kind = "lines", count = 3, share = 0.35, phases = {2},
+					hit = "lightning_strike", fallback = "CONST_ME_ENERGYAREA", tip = "Phase 2: the sky splits along three lines: stand between them."},
+				{key = "storm_eye", label = "Storm Eye", kind = "ring", inner = 2, outer = 6, share = 0.4, phases = {2},
+					hit = "big_lightning_burst_7", fallback = "CONST_ME_ENERGYAREA", tip = "Phase 2: a ring of storm: hug it or run out past it."},
+				{key = "blank_cross", label = "Blank Cross", kind = "cross", halfWidth = 1, share = 0.4, phases = {3},
+					hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA", tip = "Phase 3: the map is wiped in a cross: stand on a diagonal."},
+				{key = "erased_ground", label = "Erased Ground", kind = "follow", radius = 2, followMs = 1500, share = 0.35, phases = {3},
+					hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA", tip = "Phase 3: it follows you, then stops: walk out."}
+			},
+			timed = {
+				{key = "end_of_map", label = "End of the Map", kind = "channel", channelMs = 9000, every = 45000, phases = {3},
+					totemType = WARD, totemName = "Horizon Stone", totemHealth = 62000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.55,
+					hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s draws the End of the Map! Destroy the Horizon Stone!",
+					tip = "Phase 3: a Horizon Stone rises while it draws: kill it (about 5 s alone) before the cast ends."}
+			},
+			ref = {health = 1725817, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
 
 		-- ================================================================ hunting monsters (open world, level 1900-2000)
 		-- the two top monsters of the 1300-2000 set (server/README.md "Late game"): two light telegraphs each, rare

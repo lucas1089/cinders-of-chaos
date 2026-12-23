@@ -2,8 +2,8 @@
  "note": "Texts of the social / forum promo kit (gen_promo_kit.py). dates: leave empty to draw no date line; beta_label / launch_label: a small label over a date that is not final (empty: none); an empty launch date follows server/data/scripts/chaos/launch_config.lua (Em breve / Coming soon while it is open, the date once it is set). After a change run python3 -I website/tools/gen_promo_kit.py.",
  "site": "www.cindersofchaos.com",
  "dates": {
-  "pt-BR": {"beta": "29/01/2027 15:00 (Brasília)", "beta_label": "Data prevista", "launch": ""},
-  "en": {"beta": "29 Jan 2027, 15:00 (Brasília)", "beta_label": "Planned date", "launch": ""}
+  "pt-BR": {"beta": "29/01/2027 14:00 (Brasília)", "beta_label": "Data prevista", "launch": ""},
+  "en": {"beta": "29 Jan 2027, 14:00 (Brasília)", "beta_label": "Planned date", "launch": ""}
  },
  "text": {
   "pt-BR": {

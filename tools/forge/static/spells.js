@@ -250,6 +250,7 @@
     $('sp-file').textContent = state.detail.file || '';
     $('sp-dirty-badge').classList.toggle('hidden', !state.dirty);
     $('btn-sp-revert').classList.toggle('hidden', !state.dirty);
+    $('btn-sp-draw').classList.toggle('hidden', !(state.detail && state.detail.drawable));
     $('sp-readonly-banner').classList.toggle('hidden', state.detail.editable);
     renderSubtabs();
     renderSubtabBody();
@@ -701,6 +702,10 @@
     $('btn-spell-new').addEventListener('click', openCreateSpellModal);
     $('btn-scr-preview').addEventListener('click', () => submitCreateSpell(true));
     $('btn-scr-confirm').addEventListener('click', () => submitCreateSpell(false));
+    $('btn-sp-draw').addEventListener('click', () => {
+      if (state.dirty) { B().toast('Grave ou reverta a ficha antes de desenhar.', true); return; }
+      window.ForgeSpellDraw.open(state.selected.id);
+    });
     $('btn-sp-revert').addEventListener('click', () => {
       if (!state.origEntry) return;
       state.entry = JSON.parse(JSON.stringify(state.origEntry));
@@ -731,7 +736,10 @@
     });
   }
 
-  async function activate() {
+  /** the first opening picks a spell of its own: whoever asks for one waits for it */
+  let first = null;
+  const activate = () => (state.loaded ? Promise.resolve(first).then(syncSaveButton) : (first = opened()));
+  async function opened() {
     if (!state.loaded) {
       state.loaded = true;
       bindOnce();
@@ -754,5 +762,5 @@
     }
   }
 
-  window.ForgeSpells = { activate, reload, syncSaveButton, openDiffAndSave };
+  window.ForgeSpells = { current: () => state.entry, values: () => { const a = state.entry.attrs || {}; return { name: a.name, words: a.words, level: Number(a.level) || 0, cls: (state.entry.vocations || [])[0] }; }, activate, reload, syncSaveButton, openDiffAndSave, openId: async (id) => { await activate(); await selectSpell(id); } };
 })();

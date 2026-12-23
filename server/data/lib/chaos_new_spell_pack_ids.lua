@@ -3,9 +3,9 @@
 -- data/lib/chaos_new_spell_fx_ids.lua gets an effect (or a missile) of the O735 sets (ids 5442-8316) or of the O896 set
 -- (effects 8458-9267, missiles 256-363). effects: a plain effect, `src` the pack name. heads: a heading set (a cone or
 -- a wave), the eight entries by n ne e se s sw w nw, sent once from the caster; `alt` the plain effect of a caller without
--- a heading. missiles: fb the one-byte missile of a client without 16-bit missiles (O737); dx, dy the send offset of a
--- name in SHIFTED of the tool (the art of a 3 x 3 projectile stands one tile up and left of its line); no fb: an original
--- one-byte missile (STOCK of the tool), drawn by every client. Read by
+-- a heading. missiles: fb the one-byte missile of a client without 16-bit missiles (O737); dx, dy the send offset
+-- of the art when it has one (a 3 x 3 projectile stands one tile up and left of its line), from the catalog; no fb: an
+-- original one-byte missile (STOCK of the tool), drawn by every client. Read by
 -- data/lib/chaos_new_spell_fx.lua, which sends them only while config.lua chaosClientPair is 121 or more.
 ChaosNewSpellPackIds = {
 	pair = 121,
@@ -420,29 +420,29 @@ ChaosNewSpellPackIds = {
 		},
 	},
 	missiles = {
-		nsf_mystic_conv_energy = {id = 341, fb = 5, el = "energy", src = "sc3_thunder_hawk"},
-		nsf_mystic_conv_fire = {id = 277, fb = 4, el = "fire", src = "sc3_flame_comet"},
-		nsf_mystic_conv_ice = {id = 283, fb = 29, el = "ice", src = "sc3_frost_comet"},
-		nsf_mystic_ember_dart = {id = 276, fb = 4, el = "fire", src = "sc3_flame_arrow"},
-		nsf_mystic_glass_needle = {id = 274, fb = 36, el = "any", src = "sc3_crystal_drill"},
-		nsf_mystic_meteor_shot = {id = 279, fb = 4, el = "fire", src = "sc3_flame_lob"},
-		nsf_mystic_static_orb = {id = 340, fb = 5, el = "energy", src = "sc3_thunder_drill"},
-		nsf_necromancer_bone_spin = {id = 300, fb = 36, el = "any", src = "sc3_grave_twin"},
+		nsf_mystic_conv_energy = {id = 341, dx = 1, dy = 1, fb = 5, el = "energy", src = "sc3_thunder_hawk"},
+		nsf_mystic_conv_fire = {id = 277, dx = 1, dy = 1, fb = 4, el = "fire", src = "sc3_flame_comet"},
+		nsf_mystic_conv_ice = {id = 283, dx = 1, dy = 1, fb = 29, el = "ice", src = "sc3_frost_comet"},
+		nsf_mystic_ember_dart = {id = 276, dx = 1, dy = 1, fb = 4, el = "fire", src = "sc3_flame_arrow"},
+		nsf_mystic_glass_needle = {id = 274, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_crystal_drill"},
+		nsf_mystic_meteor_shot = {id = 279, dx = 1, dy = 1, fb = 4, el = "fire", src = "sc3_flame_lob"},
+		nsf_mystic_static_orb = {id = 340, dx = 1, dy = 1, fb = 5, el = "energy", src = "sc3_thunder_drill"},
+		nsf_necromancer_bone_spin = {id = 300, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_grave_twin"},
 		nsf_necromancer_bone_throw = {id = 299, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_grave_swarm"},
-		nsf_necromancer_wraith_shot = {id = 282, fb = 29, el = "ice", src = "sc3_frost_arrow"},
-		nsf_ranger_black_bolt = {id = 269, fb = 36, el = "any", src = "sc3_clockhand_dagger"},
-		nsf_ranger_heavy_bolt = {id = 294, fb = 36, el = "any", src = "sc3_glass_javelin"},
-		nsf_ranger_long_bolt = {id = 318, fb = 36, el = "any", src = "sc3_spirit_arrow"},
-		nsf_ranger_shock_bolt = {id = 339, fb = 5, el = "energy", src = "sc3_thunder_arrow"},
-		nsf_ranger_spirit_hawk = {id = 349, fb = 30, el = "earth", src = "sc3_venom_arrow"},
-		nsf_ranger_split_arrow = {id = 329, fb = 36, el = "any", src = "sc3_steel_arrow"},
-		nsf_ranger_sunray = {id = 301, fb = 31, el = "holy", src = "sc3_radiant_comet"},
+		nsf_necromancer_wraith_shot = {id = 282, dx = 1, dy = 1, fb = 29, el = "ice", src = "sc3_frost_arrow"},
+		nsf_ranger_black_bolt = {id = 269, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_clockhand_dagger"},
+		nsf_ranger_heavy_bolt = {id = 294, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_glass_javelin"},
+		nsf_ranger_long_bolt = {id = 318, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_spirit_arrow"},
+		nsf_ranger_shock_bolt = {id = 339, dx = 1, dy = 1, fb = 5, el = "energy", src = "sc3_thunder_arrow"},
+		nsf_ranger_spirit_hawk = {id = 349, dx = 1, dy = 1, fb = 30, el = "earth", src = "sc3_venom_arrow"},
+		nsf_ranger_split_arrow = {id = 329, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_steel_arrow"},
+		nsf_ranger_sunray = {id = 301, dx = 1, dy = 1, fb = 31, el = "holy", src = "sc3_radiant_comet"},
 		nsf_templar_spear = {id = 28, el = "any", src = "stock_ethereal_spear"},
-		nsf_templar_wheel = {id = 302, fb = 31, el = "holy", src = "sc3_radiant_disc"},
-		nsf_thief_dart = {id = 353, fb = 30, el = "earth", src = "sc3_verdant_arrow"},
-		nsf_thief_kunai = {id = 331, fb = 36, el = "any", src = "sc3_steel_drill"},
+		nsf_templar_wheel = {id = 302, dx = 1, dy = 1, fb = 31, el = "holy", src = "sc3_radiant_disc"},
+		nsf_thief_dart = {id = 353, dx = 1, dy = 1, fb = 30, el = "earth", src = "sc3_verdant_arrow"},
+		nsf_thief_kunai = {id = 331, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_steel_drill"},
 		nsf_warrior_anvil = {id = 338, fb = 36, el = "any", src = "sc3_stone_lob"},
-		nsf_warrior_chain = {id = 295, fb = 36, el = "any", src = "sc3_grapple_hook"},
-		nsf_warrior_shield = {id = 330, fb = 36, el = "any", src = "sc3_steel_disc"},
+		nsf_warrior_chain = {id = 295, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_grapple_hook"},
+		nsf_warrior_shield = {id = 330, dx = 1, dy = 1, fb = 36, el = "any", src = "sc3_steel_disc"},
 	},
 }

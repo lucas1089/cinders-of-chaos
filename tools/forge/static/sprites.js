@@ -26,7 +26,7 @@
 
   const st = {
     booted: false,
-    subview: 'studio', // studio | pair
+    subview: 'studio', // studio | pair | objects
     overview: null,
     items: [],
     filter: { q: '', status: 'all', category: 'all', group: false, archived: false },
@@ -44,10 +44,6 @@
     penDirty: false,
     refineMode: 'improve',
     refineShortcuts: new Set(),
-    pairKind: 'outfits',
-    pairQuery: '',
-    pairPage: 1,
-    pairData: null,
     gatePoll: null,
   };
 
@@ -570,52 +566,24 @@
     }
   }
 
-  async function loadPair(page = 1) {
-    st.pairPage = page;
-    const qs = new URLSearchParams({ kind: st.pairKind, q: st.pairQuery, page: String(page), page_size: '36' });
-    const { data } = await B().api(`/api/sprites/pair?${qs}`);
-    st.pairData = data;
-    const grid = $('spr-pair-grid');
-    if (grid) {
-      const avail = !!(data.pair_status && data.pair_status.available);
-      grid.innerHTML = (data.items || []).map((it) => {
-        let imgUrl = '';
-        if (avail) {
-          if (it.kind === 'outfit') imgUrl = `/api/sprite/outfit?look=${it.id}&dir=s&phase=0`;
-          else if (it.kind === 'item') imgUrl = `/api/sprite/item?id=${it.id}`;
-          else if (it.kind === 'effect') imgUrl = `/api/sprite/effect?id=${it.id}&phase=0`;
-          else if (it.kind === 'missile') imgUrl = `/api/sprite/missile?id=${it.id}&dir=s`;
-        }
-        return `<div class="pair-cell">
-          ${imgUrl ? `<img src="${imgUrl}" data-pid="${B().esc(String(it.id))}" alt="${B().esc(it.name)}" loading="lazy">` : `<div class="pair-ph mono">#${it.id}</div>`}
-          <div class="mr-name" style="font-size:11px" title="${B().esc(it.name)}">${B().esc(it.name)}</div>
-        </div>`;
-      }).join('') || '<div class="muted">Nenhum item encontrado.</div>';
-      grid.querySelectorAll('img[data-pid]').forEach((img) => {
-        img.addEventListener('error', () => {
-          const ph = document.createElement('div');
-          ph.className = 'pair-ph mono';
-          ph.textContent = `#${img.dataset.pid || '?'}`;
-          img.replaceWith(ph);
-        }, { once: true });
-      });
-    }
-    const pgEl = $('spr-pair-pg');
-    if (pgEl) pgEl.textContent = `${data.page}/${data.total_pages} (${data.total})`;
-  }
-
-  function switchSubview(sv) {
+  function switchSubview(sv, o) {
     st.subview = sv;
-    $('spr-view-studio').classList.toggle('hidden', sv !== 'studio');
-    $('spr-view-pair').classList.toggle('hidden', sv !== 'pair');
-    $('btn-spr-sv-studio').classList.toggle('active', sv === 'studio');
-    $('btn-spr-sv-pair').classList.toggle('active', sv === 'pair');
-    if (sv === 'pair') loadPair(1);
+    for (const k of ['studio', 'pair', 'objects']) {
+      $(`spr-view-${k}`).classList.toggle('hidden', sv !== k);
+      $(`btn-spr-sv-${k}`).classList.toggle('active', sv === k);
+    }
+    if (sv === 'pair') window.ForgePair.open(o); else window.ForgePair.stop();
+    if (sv === 'objects') window.ForgeObjects.open(o).catch((e) => B().toast(e.message, true)); else window.ForgeObjects.stop();
   }
 
   function bind() {
     $('btn-spr-sv-studio').addEventListener('click', () => switchSubview('studio'));
     $('btn-spr-sv-pair').addEventListener('click', () => switchSubview('pair'));
+    $('btn-spr-sv-objects').addEventListener('click', () => switchSubview('objects'));
+    $('btn-spr-to-object').addEventListener('click', () => {
+      if (st.detail && st.detail.status === 'approved') switchSubview('objects', st.detail.slug);
+      else B().toast('Aprove a sprite antes de montar.', true);
+    });
     const btnSprImp = $('btn-spr-import');
     const inpSprImp = $('spr-import-input');
     if (btnSprImp && inpSprImp) {
@@ -774,20 +742,7 @@
       B().pollJobs();
     });
 
-    // Pair browser controls
-    document.querySelectorAll('[data-pkind]').forEach((b) => {
-      b.addEventListener('click', () => {
-        st.pairKind = b.dataset.pkind;
-        document.querySelectorAll('[data-pkind]').forEach((x) => x.classList.toggle('active', x === b));
-        loadPair(1);
-      });
-    });
-    $('spr-pair-search').addEventListener('input', (e) => { st.pairQuery = e.target.value; loadPair(1); });
-    $('btn-spr-pair-prev').addEventListener('click', () => { if (st.pairPage > 1) loadPair(st.pairPage - 1); });
-    $('btn-spr-pair-next').addEventListener('click', () => {
-      if (st.pairData && st.pairPage < st.pairData.total_pages) loadPair(st.pairPage + 1);
-    });
   }
 
-  window.ForgeSprites = { activate, reload, selectSprite };
+  window.ForgeSprites = { activate, reload, selectSprite, openPair: (o) => switchSubview('pair', o) };
 })();

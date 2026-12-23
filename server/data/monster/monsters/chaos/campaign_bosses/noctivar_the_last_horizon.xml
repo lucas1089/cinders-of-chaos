@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Noctivar the Last Horizon (O1083): the boss of chapter V of the Reaches, the post-campaign, in Goela Umbral (zone band up to level 2500): the end of the map: fought in three phases (fire, energy, void). Spawned by the campaign world (tools/world_campaign.py) in the zone's boss room. Health and level: tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at level 2500); the hits: tools/campaign_boss_model.py; the telegraphed mechanics are boss_mechanics_config.lua; the look is a worn boss look (server/README.md "The Reaches, chapters II to V (O1083)"). -->
+<monster name="Noctivar the Last Horizon" nameDescription="Noctivar the Last Horizon" race="fire" experience="234000" speed="34" manacost="0">
+	<health now="88503" max="88503"/>
+	<look type="3219" corpse="6068"/>
+	<level min="2500" max="2500"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag ignorespawnblock="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-1220" max="-2450"/>
+		<attack name="fire" interval="2000" chance="20" length="7" spread="3" min="-1320" max="-2200">
+			<attribute key="areaEffect" value="firearea"/>
+		</attack>
+		<attack name="energy" interval="2000" chance="15" range="7" radius="2" target="1" min="-1250" max="-2080">
+			<attribute key="shootEffect" value="energy"/>
+			<attribute key="areaEffect" value="energyarea"/>
+		</attack>
+		<attack name="death" interval="2000" chance="15" radius="3" target="0" min="-1180" max="-1960">
+			<attribute key="areaEffect" value="mortarea"/>
+		</attack>
+	</attacks>
+	<defenses armor="110" defense="110"/>
+	<elements>
+		<element firePercent="35"/>
+		<element energyPercent="35"/>
+		<element deathPercent="35"/>
+		<element physicalPercent="20"/>
+		<element icePercent="-15"/>
+		<element holyPercent="-10"/>
+		<element earthPercent="10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+		<immunity outfit="1"/>
+		<immunity drunk="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Past me there is nothing drawn." yell="1"/>
+		<voice sentence="Turn back. The map ends here." yell="1"/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="30" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="20" chance="100000"/><!-- crystal coin -->
+		<item id="29856" countmax="3" chance="60000"/><!-- Orb of Upheaval -->
+		<item id="29857" chance="40000"/><!-- Orb of Fate -->
+		<item id="2498" chance="4000"/><!-- royal helmet -->
+		<item id="2466" chance="3000"/><!-- golden armor -->
+		<item id="2195" chance="1500"/><!-- boots of haste -->
+	</loot>
+</monster>

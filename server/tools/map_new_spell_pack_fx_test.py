@@ -67,13 +67,31 @@ class SwappedProjectiles(unittest.TestCase):
             self.assertEqual(ids.count(mid), 1, name)
             self.assertNotIn(art, taken)
 
-    def test_only_the_swapped_wide_projectile_carries_its_send_offset(self):
-        e = M.catalogs()['sc3_grave_swarm']
-        self.assertEqual((e['dx'], e['dy']), (1, 1))            # a 3 x 3 art: one tile up and left of its line without it
-        self.assertEqual({n: rest.split(' fb')[0] for n, (_, rest) in self.missiles.items() if 'dx' in rest},
-                         {'nsf_necromancer_bone_throw': 'dx = 1, dy = 1,'})
-        stone = M.catalogs()['sc3_stone_lob']
-        self.assertEqual((stone['dx'], stone['dy']), (0, 0))    # flies on its line as it is
+    def test_every_projectile_carries_the_send_offset_of_its_art(self):
+        # the catalog's canvas says it: a 3 x 3 art stands one tile up and left of its line, a 2 x 2 or 1 x 1 art on it
+        cat, moved = M.catalogs(), []
+        for name, (mid, rest) in self.missiles.items():
+            e = cat[self.table[name]['art']]
+            want = {(3, 3): (1, 1), (2, 2): (0, 0), (1, 1): (0, 0)}[e['size']]
+            self.assertEqual((e['dx'], e['dy']), want, name)
+            got = re.match(r'dx = (-?\d+), dy = (-?\d+), fb', rest)
+            self.assertEqual((int(got.group(1)), int(got.group(2))) if got else (0, 0), want, name)
+            if got:
+                moved.append(mid)
+        # 21 of the study and 299 (Skeletal Volley); 338 (Anvil Toss) is 2 x 2
+        self.assertEqual(sorted(moved), [269, 274, 276, 277, 279, 282, 283, 294, 295, 299, 300, 301, 302, 318, 329, 330,
+                                         331, 339, 340, 341, 349, 353])
+
+    def test_the_offset_goes_with_the_art_not_with_the_name(self):
+        cat, rows = M.catalogs(), list(self.table.values())
+        for art, at in (('sc3_stone_lob', ''), ('sc3_grave_swarm', 'dx = 1, dy = 1, ')):
+            swapped = [dict(r, art=art) if r['name'] == 'nsf_warrior_shield' else r for r in rows]
+            self.assertIn('nsf_warrior_shield = {id = %d, %sfb = ' % (cat[art]['id'], at), M.lua_text(swapped, cat))
+
+    def test_the_two_sends_of_an_old_engine_are_for_the_committed_figure_only(self):
+        door = open(os.path.join(M.SRV, 'lib', 'chaos_new_spell_fx.lua'), encoding='utf-8').read()
+        self.assertEqual(re.findall(r'^C\.TWO_SENDS = \{(.*)\}$', door, re.M), ['[299] = true'])
+        self.assertEqual(self.missiles['nsf_necromancer_bone_throw'][0], 299)
 
     def test_the_impact_effects_stay(self):
         effects = lua_ids('effects')

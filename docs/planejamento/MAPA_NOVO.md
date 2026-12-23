@@ -1,7 +1,7 @@
 # Plano do mapa novo
 
 Escrito em 11/12/2026, com as decisões do dono do mesmo dia. Atualizado em 17/12/2026.
-O beta abre em 29/01/2027 às 15h. Os critérios de entrada estão em [BETA.md](../BETA.md).
+O beta abre em 29/01/2027 às 14h. Os critérios de entrada estão em [BETA.md](../BETA.md).
 
 ## Resumo
 
@@ -155,7 +155,7 @@ O mapa fica pronto em 7 semanas se cada mundo levar cerca de 10 dias e as fases 
 3. **Endgame e posições:** refazer as cerca de 60 configurações com coordenadas, gerar de novo o bounty pool e o bestiário, colocar o Guia das Sendas Errantes em Ostenvale.
 4. **Bots e balanceamento:** a jornada dos bots do nível 1 ao 400 em cada classe, os minutos por zona contra a curva e os 10 testes de sistemas.
 
-O beta abre na sexta, 29/01/2027, às 15h. O congelamento de features é em 08/01/2027 (BETA.md).
+O beta abre na sexta, 29/01/2027, às 14h. O congelamento de features é em 08/01/2027 (BETA.md).
 
 ## Riscos e decisões
 

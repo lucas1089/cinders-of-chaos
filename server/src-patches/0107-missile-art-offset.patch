@@ -1,0 +1,253 @@
+# Missiles whose art stands off their line (F2, owner 2026-12-22; server/README.md "Send offset of a missile's art (src-patch 0107)").
+# The client draws a 3 x 3 projectile so that its last tile is the tile it is sent to: the middle of the art flies one tile up and
+# left of the shot. The cure is to send both ends dx, dy tiles over, but only to a client that draws that art. A client without
+# 16-bit missiles gets the one-byte fallback instead (0094), other art, and must keep the plain line. Lua cannot know which client
+# is which: the engine picks the id per connection, after the positions are fixed. So the offset now travels with the send:
+#   * position:sendMissileArt(positionEx, missile, dx, dy[, fallback[, player]]): a new Lua method. A script asks whether it is there
+#     (an engine without this patch has none) and otherwise sends as before.
+#   * Game::addDistanceEffect, Player / ProtocolGame::sendDistanceShoot get an overload with ChaosMissileArt::Art {dx, dy, fallback}.
+#     ProtocolGame picks the id for its own client (ChaosWideMissile::decide), moves the two ends only when that is the missile
+#     itself (chaosmissileart.h place) and hands the result to the plain sendDistanceShoot, which writes the packet as always.
+#   * An end below 0 or past 65534 leaves both ends where they are: the shot never bends.
+#   * The fallback of a send counts for that send alone. 0 asks the table of Game.setMissileFallback, which is never written here.
+#   * A missile swapped by Game.setMissileEffect (0045) goes the plain way: it is another picture, with the offset of the swap.
+# The patch only adds lines. Every other caller (combat, monsters, weapons, position:sendDistanceEffect, the live cast, which mirrors
+# the packet its player got) keeps the functions it had, so its packets are the same bytes.
+# Guard: server/tools/missile_art_patch_test.py (with SRC_TREE it compiles the real functions with stubs and compares the packets).
+# Applies after 0001-0106 (0045 and 0094 give the context lines).
+diff --git a/src/game.h b/src/game.h
+--- a/src/game.h
++++ b/src/game.h
+@@ -463,6 +463,10 @@
+ 		static void addMagicEffect(const SpectatorVec& spectators, const Position& pos, uint16_t effect);
+ 		void addDistanceEffect(const Position& fromPos, const Position& toPos, uint16_t effect);
+ 		static void addDistanceEffect(const SpectatorVec& spectators, const Position& fromPos, const Position& toPos, uint16_t effect);
++		// Chaos (src-patch 0107): the same with the send offset of the missile's art and its own one-byte fallback (chaosmissileart.h)
++		void addDistanceEffect(const Position& fromPos, const Position& toPos, uint16_t effect, const ChaosMissileArt::Art& art);
++		static void addDistanceEffect(const SpectatorVec& spectators, const Position& fromPos, const Position& toPos, uint16_t effect,
++		                              const ChaosMissileArt::Art& art);
+ 
+ 		// Chaos (src-patch 0045): hit effects and missiles swapped from Lua (Game.setHitEffect / Game.setMissileEffect)
+ 		static void setHitEffectOverride(uint8_t kind, uint16_t key, int32_t effect, int8_t dx, int8_t dy);
+diff --git a/src/game.cpp b/src/game.cpp
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -5126,6 +5126,31 @@
+ 	}
+ }
+ 
++// Chaos (src-patch 0107): a missile with the send offset of its art; the viewers are those of the plain line
++void Game::addDistanceEffect(const Position& fromPos, const Position& toPos, uint16_t effect, const ChaosMissileArt::Art& art)
++{
++	SpectatorVec spectators, toPosSpectators;
++	map.getSpectators(spectators, fromPos, true, true);
++	map.getSpectators(toPosSpectators, toPos, true, true);
++	spectators.addSpectators(toPosSpectators);
++
++	addDistanceEffect(spectators, fromPos, toPos, effect, art);
++}
++
++void Game::addDistanceEffect(const SpectatorVec& spectators, const Position& fromPos, const Position& toPos, uint16_t effect,
++                             const ChaosMissileArt::Art& art)
++{
++	if (chaosMissileOverrides.find(effect) != chaosMissileOverrides.end()) {
++		addDistanceEffect(spectators, fromPos, toPos, effect); // swapped (0045): another picture, at the offset of the swap
++		return;
++	}
++	for (Creature* spectator : spectators) {
++		if (Player* tmpPlayer = spectator->getPlayer()) {
++			tmpPlayer->sendDistanceShoot(fromPos, toPos, effect, art);
++		}
++	}
++}
++
+ void Game::setAccountStorageValue(const uint32_t accountId, const uint32_t key, const int32_t value)
+ {
+ 	if (value == -1) {
+diff --git a/src/player.h b/src/player.h
+--- a/src/player.h
++++ b/src/player.h
+@@ -1063,6 +1063,12 @@
+ 				client->sendDistanceShoot(from, to, type);
+ 			}
+ 		}
++		// Chaos (src-patch 0107): a missile whose art stands off its line
++		void sendDistanceShoot(const Position& from, const Position& to, uint16_t type, const ChaosMissileArt::Art& art) const {
++			if (client) {
++				client->sendDistanceShoot(from, to, type, art);
++			}
++		}
+ 		void sendHouseWindow(House* house, uint32_t listId) const;
+ 		void sendCreatePrivateChannel(uint16_t channelId, const std::string& channelName) {
+ 			if (client) {
+diff --git a/src/protocolgame.h b/src/protocolgame.h
+--- a/src/protocolgame.h
++++ b/src/protocolgame.h
+@@ -8,6 +8,7 @@
+ #include "chat.h"
+ #include "creature.h"
+ #include "tasks.h"
++#include "chaosmissileart.h"
+ 
+ class NetworkMessage;
+ class Player;
+@@ -193,6 +194,7 @@
+ 		void sendFYIBox(const std::string& message);
+ 
+ 		void sendDistanceShoot(const Position& from, const Position& to, uint16_t type);
++		void sendDistanceShoot(const Position& from, const Position& to, uint16_t type, const ChaosMissileArt::Art& art); // Chaos (src-patch 0107)
+ 		void sendMagicEffect(const Position& pos, uint16_t type);
+ 		void sendCreatureHealth(const Creature* creature);
+ 		void sendSkills();
+diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -2745,6 +2745,19 @@
+ 	writeToOutputBuffer(msg);
+ }
+ 
++void ProtocolGame::sendDistanceShoot(const Position& from, const Position& to, uint16_t type, const ChaosMissileArt::Art& art)
++{
++	// Chaos (src-patch 0107): the offset is the art's, so only a client that draws `type` gets it; a client that gets the
++	// fallback keeps the plain line. What this client gets is chosen here, the packet is written by the plain send above
++	const uint16_t fallback = art.fallback != 0 ? art.fallback : Game::getMissileFallback(type);
++	const ChaosWideMissile::Send send = ChaosWideMissile::decide(type, chaosWideMissiles, fallback);
++	if (send.wire == ChaosWideMissile::Wire::DROP) {
++		return;
++	}
++	const ChaosMissileArt::Line line = ChaosMissileArt::place({from.x, from.y, to.x, to.y}, art, send.id == type);
++	sendDistanceShoot(Position(line.fromX, line.fromY, from.z), Position(line.toX, line.toY, to.z), send.id);
++}
++
+ void ProtocolGame::sendMagicEffect(const Position& pos, uint16_t type)
+ {
+ 	// Chaos (patch 0060): an effect redrawn in place with art bigger than a tile goes to its centring tile (the
+diff --git a/src/luascript.h b/src/luascript.h
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -623,6 +623,7 @@
+ 
+ 		static int luaPositionSendMagicEffect(lua_State* L);
+ 		static int luaPositionSendDistanceEffect(lua_State* L);
++		static int luaPositionSendMissileArt(lua_State* L); // Chaos (src-patch 0107)
+ 
+ 		// Tile
+ 		static int luaTileCreate(lua_State* L);
+diff --git a/src/luascript.cpp b/src/luascript.cpp
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -2252,6 +2252,7 @@
+ 
+ 	registerMethod("Position", "sendMagicEffect", LuaScriptInterface::luaPositionSendMagicEffect);
+ 	registerMethod("Position", "sendDistanceEffect", LuaScriptInterface::luaPositionSendDistanceEffect);
++	registerMethod("Position", "sendMissileArt", LuaScriptInterface::luaPositionSendMissileArt); // Chaos (src-patch 0107)
+ 
+ 	// Tile
+ 	registerClass("Tile", "", LuaScriptInterface::luaTileCreate);
+@@ -5475,6 +5476,34 @@
+ 	return 1;
+ }
+ 
++int LuaScriptInterface::luaPositionSendMissileArt(lua_State* L)
++{
++	// position:sendMissileArt(positionEx, missile, dx, dy[, fallback = 0[, player = nullptr]])  Chaos (src-patch 0107)
++	// both ends move by dx, dy for a client that draws `missile`; a client without 16-bit missiles gets `fallback` (1..255;
++	// 0: the one of Game.setMissileFallback) on the plain line. An end off the map leaves both ends where they are.
++	SpectatorVec spectators;
++	if (lua_gettop(L) >= 7) {
++		Player* player = getPlayer(L, 7);
++		if (player) {
++			spectators.emplace_back(player);
++		}
++	}
++
++	const int64_t fallback = isNumber(L, 6) ? getNumber<int64_t>(L, 6) : 0;
++	const ChaosMissileArt::Art art = ChaosMissileArt::make(getNumber<int64_t>(L, 4), getNumber<int64_t>(L, 5), fallback);
++	const uint16_t missile = getNumber<uint16_t>(L, 3);
++	const Position& positionEx = getPosition(L, 2);
++	const Position& position = getPosition(L, 1);
++	if (!spectators.empty()) {
++		Game::addDistanceEffect(spectators, position, positionEx, missile, art);
++	} else {
++		g_game.addDistanceEffect(position, positionEx, missile, art);
++	}
++
++	pushBoolean(L, true);
++	return 1;
++}
++
+ // Tile
+ int LuaScriptInterface::luaTileCreate(lua_State* L)
+ {
+diff --git a/src/chaosmissileart.h b/src/chaosmissileart.h
+new file mode 100644
+--- /dev/null
++++ b/src/chaosmissileart.h
+@@ -0,0 +1,67 @@
++// Chaos (src-patch 0107): a missile (distance effect) whose art stands off its line. Pure: no engine header, so
++// server/tools/chaosmissileart_test.cpp tests it alone (ci.yml cuts it out of the patch).
++// A 3 x 3 projectile drawn by the client ends on the tile it is sent to, so its middle flies one tile up and left of the
++// shot. The server sends such a missile dx, dy tiles over. The offset is the art's: a client that gets the one-byte
++// fallback in place of the missile (chaoswidemissile.h) draws other art and keeps the plain line, so place() is asked per
++// connection.
++
++#ifndef FS_CHAOSMISSILEART_H
++#define FS_CHAOSMISSILEART_H
++
++#include <cstdint>
++
++namespace ChaosMissileArt {
++
++static constexpr int32_t MAX_XY = 65534; // a client reads 65535 as "no map position"
++static constexpr int64_t MAX_OFFSET = 8; // a thing of the client is 8 tiles a side at most
++
++struct Art {
++	int16_t dx = 0;
++	int16_t dy = 0;
++	uint16_t fallback = 0; // the one-byte missile of this send, 0 = the one of Game.setMissileFallback
++};
++
++struct Line {
++	uint16_t fromX;
++	uint16_t fromY;
++	uint16_t toX;
++	uint16_t toY;
++};
++
++// the art of a send from script numbers: an offset past MAX_OFFSET is no offset, a fallback out of 1..255 is none
++inline Art make(int64_t dx, int64_t dy, int64_t fallback)
++{
++	Art art;
++	if (dx >= -MAX_OFFSET && dx <= MAX_OFFSET && dy >= -MAX_OFFSET && dy <= MAX_OFFSET) {
++		art.dx = static_cast<int16_t>(dx);
++		art.dy = static_cast<int16_t>(dy);
++	}
++	if (fallback > 0 && fallback <= 0xFF) {
++		art.fallback = static_cast<uint16_t>(fallback);
++	}
++	return art;
++}
++
++inline bool onMap(int32_t v)
++{
++	return v >= 0 && v <= MAX_XY;
++}
++
++// the two ends one client gets. draws: this client gets the missile itself, not its fallback. Both ends move or none does
++// (an end off the map), so the heading of the shot never changes
++inline Line place(const Line& line, const Art& art, bool draws)
++{
++	if (!draws || (art.dx == 0 && art.dy == 0)) {
++		return line;
++	}
++	const int32_t fromX = line.fromX + art.dx, fromY = line.fromY + art.dy;
++	const int32_t toX = line.toX + art.dx, toY = line.toY + art.dy;
++	if (!onMap(fromX) || !onMap(fromY) || !onMap(toX) || !onMap(toY)) {
++		return line;
++	}
++	return {static_cast<uint16_t>(fromX), static_cast<uint16_t>(fromY), static_cast<uint16_t>(toX), static_cast<uint16_t>(toY)};
++}
++
++} // namespace ChaosMissileArt
++
++#endif

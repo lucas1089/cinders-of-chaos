@@ -8,10 +8,13 @@ Os horários são de Brasília, UTC-3, o fuso do servidor.
 Ligados a este: docs/BETA_READINESS.md (vai ou não vai), docs/LAUNCH.md (instalação, backups, dia do lançamento),
 docs/GM_HANDBOOK.md (equipe), docs/NOVAS_MAGIAS.md (lotes de magias), docs/ENDGAME_ATLAS.md (atlas), ROADMAP.md.
 
+Neste documento, "a equipe" é o dono, sozinho (seção 10).
+
 ## 1. Datas
 
-Datas confirmadas pelo dono em 12/12/2026: abertura sexta 29/01/2027 às 15:00, fim domingo 21/02/2027 às 23:00.
-Todas as outras datas saem dela. Se o dia mudar, o congelamento anda junto: sempre 3 semanas antes.
+Janela decidida pelo dono em 22/12/2026: abertura sexta 29/01/2027 às 14:00, fim domingo 28/02/2027 às 23:00. O beta dura um mês.
+Antes, a janela de 12/12 era: abertura **Sex 29/01/2027, 15:00**, fim Dom 21/02/2027, 23:00. O calendário do site ainda usa essa, até o PR separado entrar.
+O congelamento, o commit do beta e o teste de fumaça não mudaram. Se o dia da abertura mudar, o congelamento anda junto: sempre 3 semanas antes.
 
 | Quando | O quê |
 |---|---|
@@ -19,9 +22,9 @@ Todas as outras datas saem dela. Se o dia mudar, o congelamento anda junto: semp
 | **Sex 08/01/2027, 23:59** | **Congelamento de features.** Só entra no beta o que passou no seu portão até aqui (seção 3). Depois disso, só correção de bug. |
 | Seg 11/01 a qui 21/01 | Correções. Teste de carga no host do beta. Pacote do cliente da release. |
 | Sex 22/01/2027 | Commit do beta marcado. Instalação no host do beta. Todas as linhas B de BETA_READINESS.md conferidas. |
-| Qui 28/01/2027, 20:00 | Teste de fumaça da equipe, servidor fechado para jogadores. Vai ou não vai. |
-| **Sex 29/01/2027, 15:00** | **Beta abre.** Nota de patch do beta na primeira entrada. |
-| Dom 21/02/2027, 23:00 | **Encerramento do beta**, confirmado em 12/12/2026. |
+| Qui 28/01/2027, 20:00 | Teste de fumaça do dono, servidor fechado para jogadores. Vai ou não vai. |
+| **Sex 29/01/2027, 14:00** | **Beta abre.** Nota de patch do beta na primeira entrada. |
+| Dom 28/02/2027, 23:00 | **Encerramento do beta.** |
 | Depois do beta | Backup final, wipe (seção 9), instalação do lançamento. A data do lançamento segue em aberto (docs/LAUNCH.md). |
 
 O feriado de fim de ano cai antes do congelamento. Quem tem um portão para passar deve contar com isso.
@@ -41,7 +44,8 @@ O feriado de fim de ano cai antes do congelamento. Quem tem um portão para pass
   No ticket, a equipe pede os nomes de quem divide a conexão e concede por pouco tempo. O motivo fica registrado.
   A tabela `chaos_ip_allow` não guarda o IP, só um código derivado dele. O IP fica só na memória enquanto o personagem está online. O código expira em até 30 dias e é apagado no wipe do lançamento.
   O código usa o sal `CHAOS_MC_SALT` do `chaos.env`, conferido pela linha `mc_salt` do launch-check. Sem ele, toda liberação acaba no próximo reinício.
-- Título "Beta Tester": `beta_config.lua` `tester.windows` tem a janela do beta aberto, 29/01/2027 15:00 a 21/02/2027 23:00 (datas confirmadas pelo dono em 12/12/2026).
+- Título "Beta Tester": `beta_config.lua` `tester.windows` guarda a janela do beta aberto. Ela precisa ir de 29/01/2027 14:00 a 28/02/2027 23:00.
+  Em 22/12, o código ainda tem a janela antiga, até 21/02. A troca vem em PR separado e precisa entrar antes do commit do beta.
   Só quem entra em uma das janelas configuradas fica registrado.
 
 ## 3. O que o beta liga, e o portão de cada coisa
@@ -149,12 +153,15 @@ Como ficam os outros dois:
 Portão do Rift Atlas no beta: as fendas precisam abrir no mapa da campanha. As grades de instância seguem como antes.
 Em 14/12, um Mystic de nível 100 abriu uma fenda de tier 1 no mundo instalado. O [teste do Atlas](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49330338359)
 confirmou que o saldo disponível passou de zero a três pontos. A configuração concede um por conclusão inédita, um por terminar sem mortes e outro pelo tempo.
-O teste usou o comando de teste para selar a fenda. Falta repetir a conclusão em combate normal e verificar a abertura pelo menu Adventure e pelo HUD.
+O teste usou o comando de teste para selar a fenda. Falta repetir a conclusão em combate normal.
+Em 22/12, o run [51161282885](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51161282885) abriu a janela pelo menu Adventure e pela função do botão do HUD, só com a aba do Rift Atlas.
+O personagem estava na cidade. O clique no HUD dentro de uma fenda ainda não foi visto.
 
 A [checagem de combate](../server/README.md#f5-a-tier-one-rift-won-in-combat) usa `live-testers.yml` com
 `mode=checks`, `world=campaign` e `only=rift_combat`. A prova exige PASS nessa linha do relatório,
 com golpes e magias nos grupos e no guardião, vitória na mesma fenda e crédito no Atlas.
-A CI automática cobre a simulação. A execução na campanha continua pendente.
+A CI automática cobre a simulação. Em 22/12, o run [51170330613](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51170330613) **falhou**: o Mystic de nível 100 morreu três vezes em 81 segundos.
+Ele matou 11 de 173 monstros e não chegou ao guardião. A vitória e o ponto continuam pendentes.
 
 Para o endgame: o Rift Atlas abre no 100, dentro da faixa de 300 a 500. Não precisa mudar.
 O que fica tarde são os mapas de pedra-guia, do nível 1100 em diante. Nenhum jogador chega lá no beta.
@@ -207,9 +214,9 @@ O Altar só roda na temporada do beta se passou no portão da seção 3.3.
 
 - **No jogo:** Sistema > Reportar bug e clique direito > Denunciar jogador. Tudo cai em `chaos_reports`.
 - **Discord:** `#beta-anuncios` (só leitura), `#bugs` (um bug por mensagem: o quê, onde, quando, personagem, imagem),
-  `#equilibrio`, `#grupos`, `#duvidas`. Webhooks `CHAOS_REPORTS_WEBHOOK` e `CHAOS_ALERT_WEBHOOK` em canais da equipe.
+  `#equilibrio`, `#grupos`, `#duvidas`. Webhooks `CHAOS_REPORTS_WEBHOOK` e `CHAOS_ALERT_WEBHOOK` em canais que só o dono vê.
 - **Toda segunda:** uma pesquisa curta. Classe, nível, o que foi ruim, se jogaria no lançamento.
-- Triagem diária da equipe: cada bug ganha gravidade (queda ou duplicação, trava o jogo, errado, visual) e um dono.
+- Triagem diária, no horário da seção 10: cada bug ganha gravidade (queda ou duplicação, trava o jogo, errado, visual) e uma ordem na fila.
 
 ## 7. O que medir
 
@@ -228,7 +235,7 @@ Cada medida tem um número de comparação. O beta serve para ver se o número r
 
 ## 8. Testes em grupo marcados
 
-Com 300 vagas, grupos não se formam sozinhos. A equipe marca horário no Discord, um dia antes, com recompensa cosmética.
+Com 300 vagas, grupos não se formam sozinhos. O dono marca horário no Discord, um dia antes, com recompensa cosmética. Um teste por vez.
 Raide, Presságios em grupo, campo de batalha 5v5, Descida em grupo, fendas de tier alto em grupo, Marchas Calcinadas.
 Os personagens de teste preparados ficam em contas de teste separadas. O wipe apaga tudo.
 
@@ -262,13 +269,108 @@ O passo a passo, como root no servidor do jogo, depois do fim do beta:
 6. **Desligar o beta.** `beta_config.lua` `enabled = false`, apagar o cron das moedas.
 7. **Instalação do lançamento.** docs/LAUNCH.md seções 4, 11 e 13.
 
-O app de admin não tem botão para o wipe, de propósito. É um passo de shell como root.
+O wipe do fim do beta é um passo de shell, como root. O dono decidiu em 22/12/2026 tirar o botão de wipe do app.
+O botão ainda está na `main`: cartão "Wipe de lançamento" no app Android e ação no app desktop. Não use nenhum dos dois neste passo.
 Ensaiar uma vez numa cópia restaurada antes: docs/LAUNCH.md seção 7 "Wipe rehearsal".
 
 ## 10. Equipe
 
-**O dono decide** os nomes. Recomendado: um GM no jogo sempre que o beta estiver aberto, um administrador alcançável e um dev de plantão.
-Nos fins de semana: turnos de 4 horas das 15:00 às 23:00, com GM no jogo. De madrugada, administrador e dev alcançáveis.
-Eventos fixos para vigiar: cerco de guilda sábado 20:00, chefes de mundo 03:00, 09:00, 15:00 e 21:00, invasão domingo 17:30,
-reset semanal segunda 06:00, gravação diária 06:00.
-Cada turno termina com uma nota de passagem: denúncias abertas, bugs achados, jogadores a observar.
+**Decidido em 22/12/2026: a equipe do beta é só o dono, nos três papéis.** Ele é GM, administrador e dev de plantão.
+O plano antigo pedia três pessoas e turnos de 4 horas. Ele não vale mais.
+Uma pessoa não cobre a madrugada nem o fim de semana inteiro. O servidor precisa aguentar sozinho boa parte do tempo.
+
+### 10.1 Horário (aprovado pelo dono em 22/12/2026)
+
+Tudo no horário de Brasília, UTC-3, o fuso do servidor (`timezone_config.lua`).
+
+| Quando | No jogo | Por quê |
+|---|---|---|
+| Qui 28/01 | 20:00 às 21:30 | Teste de fumaça, servidor fechado. |
+| **Sex 29/01, abertura** | 13:30 às 18:00 e 19:00 às 22:00 | Abre às 14:00. Pausa das 18:00 às 19:00. |
+| **Sábados** | 19:30 às 20:45 | Cerco de guilda às 20:00. As inscrições fecham 5 minutos antes. Dura até cerca de 20:30. |
+| **Domingos** | 17:15 às 18:00 | Invasão às 17:30, no máximo 20 minutos. |
+| Segundas, terças e sextas | 20:00 às 21:00 | Denúncias e bugs do dia. Na segunda, também a pesquisa. |
+| Quartas | 19:15 às 20:15 | Invasão das 19:30, depois as denúncias. |
+| Quintas | Folga | Só alcançável pelos avisos. |
+| Dom 28/02, fim | 17:15 às 18:00 e 22:15 às 23:15 | Encerramento às 23:00. |
+
+A rotina semanal vale até 28/02.
+
+- **Alcançável:** 09:00 às 23:00, todos os dias, pelo celular. Não precisa estar no jogo nem no computador.
+- **Pausas:** 12:00 às 13:00 e 18:00 às 19:00. Nelas, só uma queda que não voltou sozinha justifica parar.
+- **Sono:** 23:00 às 09:00, com o celular em silêncio. Ninguém responde nesse período.
+- **09:00:** ler o resumo diário, as quedas da noite e as denúncias novas.
+- **Atualizações:** de manhã ou à tarde, com 2 horas livres depois. Nunca à noite nem na gravação das 06:00.
+- **Nota do dia:** denúncias abertas, bugs achados, jogadores a observar. Ela substitui a nota de passagem.
+- Os testes em grupo da seção 8 cabem nesse horário, um por vez.
+
+Eventos que ficam sem ninguém olhando:
+- Chefes de mundo às 03:00, 09:00, 15:00 e 21:00. Pedem nível 300, longe para os primeiros dias.
+- Mini-eventos a cada 2 horas, das 08:30 às 00:30, e as invasões surpresa.
+- Gravação diária às 06:00 e reset semanal na segunda, também às 06:00.
+
+### 10.2 Quando ninguém está olhando
+
+- **Queda do jogo:** o systemd religa sozinho. A meta é voltar em até 7 segundos (dono, 22/12/2026). O código ainda não mudou na `main`.
+- **Jogo travado:** o vigia reinicia depois de 3 checagens sem resposta, cerca de 3 minutos.
+- **Banco de dados caído:** o failsafe reinicia o banco e depois o jogo.
+- **5 quedas em 15 minutos:** se houve atualização nas últimas 2 horas, a versão anterior volta sozinha. Sem atualização recente, só sai o aviso.
+- **Eventos:** começam e terminam sozinhos. O cerco é cancelado com menos de 2 guildas. A invasão marcada pede 3 jogadores de nível 30.
+- **Denúncias e bugs:** ficam em `chaos_reports` até alguém ler.
+- **O que espera o dono:** banir, soltar um personagem preso, devolver item, fechar o servidor por duplicação.
+
+Isso só vale com as unidades de docs/LAUNCH.md seção 5 instaladas e ligadas (BETA_READINESS.md B14).
+
+### 10.3 Avisos automáticos que já existem
+
+Conferidos no código em 22/12/2026. **Nenhum chega sem configuração.**
+
+| Aviso | O que dispara | Canal | O que falta configurar |
+|---|---|---|---|
+| Queda do jogo (`server/tools/chaos_crashlog.sh`) | O jogo parou sem ser a parada normal. | Discord, `CHAOS_ALERT_WEBHOOK` | O webhook, vazio por padrão. A unidade `chaos-server` já chama o script. |
+| Saúde (`server/tools/chaos_health.py`) | A cada 5 minutos: serviço, porta, banco, fuso, disco ou backup falhou ou voltou. Erro novo no log. Gravações lentas no banco. | O mesmo | O webhook e o `chaos-health.timer` ligado. Backup externo só com destino configurado. |
+| Resumo diário (o mesmo script) | Todo dia às 09:00: pico, quedas, reinícios, backups, erros e disco. | O mesmo | O mesmo. |
+| Failsafe (`server/tools/chaos_failsafe.py`) | A cada minuto: banco caído, serviço auxiliar que não volta, 5 quedas em 15 minutos, volta de versão, disco quase cheio. | O mesmo | O webhook e a instalação. App: Comandos > Ações rápidas > Sistema (VPS) > Failsafe (volta sozinho) > Instalar ou atualizar. As opções vêm ligadas. |
+| Denúncia ou bug do jogo (`server/data/scripts/chaos/reports.lua`) | Cada envio de jogador. Traz número, tipo, nome e lugar, nunca o texto. | Discord, `CHAOS_REPORTS_WEBHOOK`, e mensagem para a equipe conectada | O webhook, vazio por padrão. |
+| Bug crítico no Discord (`server/deploy/discord_bot/`) | O bot classifica uma mensagem do canal de bugs como crítica. Também manda um resumo às 09:00. | Mensagem direta ao dono | Instalar o bot, com as chaves e os canais. App: Comandos > Ações rápidas > Discord e pagamentos > Bot do Discord. |
+
+- Os webhooks não mencionam ninguém. O celular só toca se o canal estiver em "todas as mensagens".
+- Os apps de administração não mandam notificação ao celular. O dono precisa abrir para ver.
+- A saúde precisa de duas falhas seguidas nas checagens do jogo, cerca de 10 minutos. Ela avisa na mudança, sem repetir.
+- Antes da abertura, faça o teste de aviso do B14 e veja o celular tocar.
+
+### 10.4 O que fica sem aviso
+
+- VPS desligada ou sem rede, e o próprio Discord fora do ar. Um monitor externo resolve o primeiro caso (docs/LAUNCH.md seção 5). Ele ainda não existe.
+- Travamento que o vigia resolveu. Aparece no registro do vigia e no resumo das 09:00.
+- Lag, queda no número de jogadores e servidor cheio.
+- Duplicação de item ou ouro. O `gold_alert` só escreve no log do servidor.
+- Suspeita de bot. Só log e a lista de revisão no jogo.
+- Evento que não começou, chefe ou quest presos, se não houver erro de Lua.
+- Gravidade de uma denúncia feita no jogo. O aviso é igual para um erro de texto e para uma duplicação.
+- Site com erro enquanto o nginx e o PHP seguem ativos.
+- Webhook errado ou apagado. O sinal é o resumo das 09:00 não chegar.
+
+Por isso o dono olha três coisas todo dia: o resumo, as denúncias e o log de transferências grandes.
+
+### 10.5 Texto para os jogadores (aprovado pelo dono em 22/12/2026)
+
+Para `#beta-anuncios`.
+
+pt-BR:
+
+> **Suporte no beta**
+> Uma pessoa só cuida deste beta. Ela lê todas as denúncias e bugs, mas não responde na hora.
+> A resposta costuma sair em até 24 horas. Entre 23:00 e 09:00 (Brasília, UTC-3), ninguém responde.
+> Se o servidor cair, ele tenta voltar sozinho. Espere alguns minutos e entre de novo.
+> Achou um problema? No jogo, use Sistema > Reportar um bug. Se não conseguir entrar, escreva em #bugs.
+> Conte o que houve, onde, a hora e o nome do personagem. Itens duplicados ou perdidos: avise logo e não repita o erro.
+
+English:
+
+> **Support during the beta**
+> One person runs this beta. They read every report and bug, but cannot answer right away.
+> Most answers come within 24 hours. Nobody answers between 23:00 and 09:00 (Brasília time, UTC-3).
+> If the server goes down, it tries to come back by itself. Wait a few minutes and log in again.
+> Found a problem? In the game, use System > Report a Bug. If you cannot log in, write in #bugs.
+> Tell us what happened, where, the time and your character name. Duplicated or lost items: tell us at once and do not repeat the bug.

@@ -326,8 +326,8 @@ sudo systemctl enable --now chaos-server chaos-clientservices chaos-backup.timer
   que o banco responde; o jogo não fica reiniciando contra um banco morto), reinicia `chaos-clientservices`,
   `chaos-wsbridge` e `chaos-cloudflared` quando estão ligados mas caíram (no máximo 3 vezes por hora; parar à mão deixa parado), liga depois de um
   reinício da VPS toda unidade ligada que ficou parada, compacta os logs quando o disco enche (nunca apaga saves, backups
-  ou o banco) e avisa no Discord quando o jogo cai 5 vezes em 15 minutos. A volta automática de versão vem desligada:
-  App admin, mesmo card > Ligar volta automática (shell: `... failsafe-set autoRollback on`). Detalhes: server/README.md
+  ou o banco) e avisa no Discord quando o jogo cai 5 vezes em 15 minutos. A volta automática de versão vem ligada
+  (dono, 2026-12-02). Para desligar: App admin, mesmo card > Desligar volta automática (shell: `... failsafe-set autoRollback off`). Detalhes: server/README.md
   "Failsafe (O830)".
 - **Fora da VPS (dois passos do dono).** Nada na VPS religa uma VPS que está desligada. (1) No painel do provedor da
   VPS, ligue a opção de reiniciar sozinha quando trava ou cai (o nome muda por provedor: "auto-restart", "reiniciar em
@@ -411,7 +411,8 @@ right after `backup.sh`. It sends the newest dump and the newest data archive, e
 encrypted when a key is set, then deletes `chaos-db-*` and `chaos-data-*` files older than `CHAOS_BACKUP_REMOTE_KEEP`
 days (30) on the target, always keeping the newest of each kind there (a data archive is only made when the data
 changed). Success writes `DIR/.offsite_last`; the health check alerts when that is older than 26 h. With no target set
-it logs one line ("not configured") and exits 0. Encryption writes a temporary copy in `DIR` first, so `DIR` needs free
+it logs one line ("not configured") and exits 0; that proves nothing, and `launch-check` line `offsite` stays FAIL until a
+copy was sent. Encryption writes a temporary copy in `DIR` first, so `DIR` needs free
 space for one more dump. Settings: `server/deploy/chaos.env.example`.
 
 Owner setup, once, as root:
@@ -435,39 +436,65 @@ Owner setup, once, as root:
      `CHAOS_BACKUP_PASSPHRASE_FILE=/etc/chaos/backup.pass`. Copy the passphrase to your password manager too: a lost
      server loses this file with it.
 3. Test: `sudo sh -c 'set -a; . /etc/chaos/chaos.env; /opt/chaos/repo/server/tools/backup_offsite.sh --dry-run'`, then
-   `sudo systemctl start chaos-backup` and read `/var/log/chaos/backup.log` (lines `offsite: ...`).
+   `sudo systemctl start chaos-backup` and read `/var/log/chaos/backup.log`: the last line must be `offsite: done (...)`.
 
 ### Restore
 
+CI runs the blocks marked `ops-restore` as they are written here (`.github/workflows/ops-restore.yml`): keep the marks.
 A full rollback with exact commands is in "Incident runbook" below. In short:
+<!-- ops-restore: restore -->
 ```
 sudo systemctl stop chaos-server                      # saves, then stops
-set -a; . /etc/chaos/chaos.env; set +a
-sudo mysql -e "DROP DATABASE $CHAOS_DB_NAME; CREATE DATABASE $CHAOS_DB_NAME"      # as a user that may do this
-zcat /var/backups/chaos/db/chaos-db-<db>-<timestamp>.sql.gz | sudo mysql "$CHAOS_DB_NAME"
-# only if the server folder is lost or damaged (the map .otbm is not in the archive: copy it from the download):
-sudo tar -C /opt/chaos/server -xzf /var/backups/chaos/data/chaos-data-<timestamp>.tar.gz
+sudo ls -lt /var/backups/chaos/db | head              # pick the dump
+sudo /opt/chaos/repo/server/tools/restore.sh --replace /var/backups/chaos/db/chaos-db-<db>-<timestamp>.sql.gz
 sudo systemctl start chaos-server
 ```
-An off-site copy first comes back and is decrypted:
+`restore.sh` checks the file, loads it into a scratch database and compares it, and only then replaces the game's database. A
+damaged, cut or still encrypted file is refused with the data intact. It needs free disk for one more copy of the database.
+These steps are for the layout of this document, with the system's MariaDB. The Linux kit (`/opt/chaos-trial`) stops its database
+with the game, so `--replace` cannot run there; `--check` can.
+
+Only if the server folder is lost or damaged:
+<!-- ops-restore: data -->
 ```
-sudo rclone --config /etc/chaos/rclone.conf copy b2:chaos-backups/chaos-db-<db>-<timestamp>.sql.gz.age /tmp/  # or scp
-age -d -i chaos-backup.key -o chaos-db.sql.gz /tmp/chaos-db-<db>-<timestamp>.sql.gz.age      # age
-gpg -o chaos-db.sql.gz -d /tmp/chaos-db-<db>-<timestamp>.sql.gz.gpg                          # gpg (key or passphrase)
+sudo tar -C /opt/chaos/server -xzf /var/backups/chaos/data/chaos-data-<timestamp>.tar.gz
+sudo chown -R chaos:chaos /opt/chaos/server
 ```
+An off-site copy first comes back and is decrypted, in a folder only root reads. `chaos-backup.key` is the private key, brought
+from your password manager for this and deleted after:
+<!-- ops-restore: fetch -->
+```
+sudo install -d -m 700 /root/chaos-restore
+sudo rclone --config /etc/chaos/rclone.conf copy b2:chaos-backups/chaos-db-<db>-<timestamp>.sql.gz.age /root/chaos-restore/   # or scp
+sudo age -d -i chaos-backup.key -o /root/chaos-restore/chaos-db.sql.gz /root/chaos-restore/chaos-db-<db>-<timestamp>.sql.gz.age
+```
+With gpg (key or passphrase) the last line is
+`sudo gpg -o /root/chaos-restore/chaos-db.sql.gz -d /root/chaos-restore/chaos-db-<db>-<timestamp>.sql.gz.gpg`.
+Then `restore.sh` takes `/root/chaos-restore/chaos-db.sql.gz`.
+
+**What no backup holds.** After a lost machine these come from elsewhere:
+- the world map (`data/world/*.otbm`): the release or the map master (server/README.md "Map master"). House items are in the dump;
+- the engine `tfs` and the base `key.pem`: the release;
+- `/etc/chaos` (`chaos.env`, `payments.env`, `rclone.conf`, `rsa/`): never in a backup, on purpose. Keep copies in your password
+  manager. Without the same `CHAOS_CLIENT_KEY` and RSA key the released client cannot log in;
+- the website folder and its uploads, and the systemd units (`server/deploy/`).
 
 ### Restore drill
 
 Before launch and then once a month, restore the newest dump into a scratch database, from the off-site copy (that also
-proves the key works):
+proves the key works). Fetch and decrypt it as above, then, with the game running if need be:
+<!-- ops-restore: drill -->
 ```
-sudo mysql -e "CREATE DATABASE chaos_drill"
-zcat chaos-db.sql.gz | sudo mysql chaos_drill
-sudo mysql -e "SELECT COUNT(*) FROM chaos_drill.accounts; SELECT COUNT(*) FROM chaos_drill.players;
-               SELECT MAX(lastlogin) FROM chaos_drill.players"       # counts close to live, last login recent
+sudo /opt/chaos/repo/server/tools/restore.sh --into chaos_drill /root/chaos-restore/chaos-db.sql.gz
+```
+It prints accounts, characters, items, houses, guilds, triggers and the last login, live next to restored. The numbers must be
+close to live and the last login recent. Look up a character you know, then clean up:
+<!-- ops-restore: drill-end -->
+```
 sudo mysql -e "DROP DATABASE chaos_drill"
+sudo rm -r /root/chaos-restore
 ```
-Write down the date and how long it took; that time is the rollback time.
+Write down the date and the seconds of its last line. `--replace` loads the dump twice: count about double for a rollback.
 
 ### Wipe rehearsal (O438)
 
@@ -475,11 +502,11 @@ The beta wipe (docs/BETA.md section 9, `server/deploy/launch_wipe.py`) runs once
 running if need be: the tool skips the server check for a database other than `CHAOS_DB_NAME`. The dump has triggers
 whose definer is the database user of `chaos.env`, so that user needs the copy:
 ```
-sudo mysql -e "GRANT ALL ON chaos_drill.* TO 'chaos'@'localhost'"        # after the restore drill's CREATE and zcat steps
+sudo mysql -e "GRANT ALL ON chaos_drill.* TO 'chaos'@'localhost'"        # after the restore drill's restore.sh step
 sudo mysql chaos_drill -e "DELETE FROM players_online"                   # the dump holds the rows of the moment it was made
 sudo python3 -I /opt/chaos/repo/server/deploy/launch_wipe.py --db chaos_drill                       # dry run
 sudo python3 -I /opt/chaos/repo/server/deploy/launch_wipe.py --db chaos_drill --execute \
-  --confirm "WIPE chaos_drill" --backup chaos-db.sql.gz --backup-max-age-minutes 100000
+  --confirm "WIPE chaos_drill" --backup /root/chaos-restore/chaos-db.sql.gz --backup-max-age-minutes 100000
 sudo python3 -I /opt/chaos/repo/server/deploy/launch_wipe.py --db chaos_drill --verify
 sudo mysql -e "REVOKE ALL ON chaos_drill.* FROM 'chaos'@'localhost'; DROP DATABASE chaos_drill"
 ```
@@ -742,7 +769,7 @@ Done or decided since the first version of this list (ROADMAP "Open decisions an
    events, players online), a store purchase, a crafting orb, the bank, the stash.
 8. Website: character creation with the class lock (section 6). Donations: the sandbox test of "Donations" below, then
    the live credentials.
-9. Backups: run `chaos-backup.service` once, check the off-site copy, do the restore drill (section 7).
+9. Backups: run `chaos-backup.service` once, read `offsite: done` in `backup.log`, do the restore drill (section 7).
    Alerts: `chaos_health.py --test-alert`, then `--dry-run` shows every check `ok` (section 9).
 10. `maxPlayers` 400 (section 3; load test on the full map in section 9); `loadtest.py cleanup` if bots were run.
 11. Open the firewall ports, announce.
@@ -771,7 +798,7 @@ with the settings loaded: `sudo -i`, then `set -a; . /etc/chaos/chaos.env; set +
    server", "Rollback"). By hand: `git -C /opt/chaos/repo checkout <last good commit>`, run `install_all.py` again, or
    restore the data archive of section 7, then `systemctl restart chaos-server`.
 3. It started with no update: a player action or a bad row. Close the server to players while you look:
-   `ufw insert 1 deny 7172/tcp` (the login still answers), fix, `ufw delete deny 7172/tcp`.
+   `ufw deny 7172/tcp` (the login still answers), fix, `ufw allow 7172/tcp`.
 4. To stop the loop while you work: `systemctl stop chaos-server` (it stays down until you start it).
 
 **DB down** (`FAIL database`, `FAIL service mariadb`):
@@ -791,24 +818,23 @@ with the settings loaded: `sudo -i`, then `set -a; . /etc/chaos/chaos.env; set +
 3. A full disk can stop saves: once there is space, `systemctl kill -s SIGUSR1 chaos-server` (save now) and read the log.
 
 **Rollback to the last backup** (data loss up to the dump time; announce it first):
+<!-- ops-restore: rollback -->
 ```
 systemctl stop chaos-health.timer chaos-backup.timer          # no alerts or new dumps while you work
-ufw insert 1 deny 7171/tcp && ufw insert 1 deny 7172/tcp      # nobody logs in (before the allow rules)
+ufw deny 7171/tcp && ufw deny 7172/tcp                        # nobody logs in ("insert 1 deny" is skipped: the allow rule exists)
 systemctl stop chaos-server                                   # saves, then stops
 ls -lt /var/backups/chaos/db | head                           # pick the dump (newest before the incident)
 DUMP=/var/backups/chaos/db/chaos-db-$CHAOS_DB_NAME-YYYYmmdd-HHMMSS.sql.gz
-gzip -t "$DUMP" && zcat "$DUMP" | tail -n 1                   # must end with "Dump completed"
-/opt/chaos/repo/server/tools/backup.sh --no-data             # keep the broken state too, for the investigation
-mysql -e "DROP DATABASE \`$CHAOS_DB_NAME\`; CREATE DATABASE \`$CHAOS_DB_NAME\`"
-zcat "$DUMP" | mysql "$CHAOS_DB_NAME"
-mysql "$CHAOS_DB_NAME" -e "SELECT COUNT(*) FROM players; SELECT MAX(lastlogin) FROM players"
+/opt/chaos/repo/server/tools/backup.sh --no-data --keep-days 3650    # keep the broken state too; prunes no old dump
+/opt/chaos/repo/server/tools/restore.sh --replace "$DUMP"     # proves the dump first; read its before / restored table
 # only if the server folder is damaged (the map .otbm is not in the archive):
 # tar -C /opt/chaos/server -xzf /var/backups/chaos/data/chaos-data-YYYYmmdd-HHMMSS.tar.gz && chown -R chaos:chaos /opt/chaos/server
 systemctl start chaos-server && tail -f /var/log/chaos/server.log    # wait for the map, log in with a staff character
-ufw delete deny 7171/tcp && ufw delete deny 7172/tcp
+ufw allow 7171/tcp && ufw allow 7172/tcp                      # open again
 systemctl start chaos-health.timer chaos-backup.timer
 ```
-The safety dump taken before the drop is the newest file in `db/` now: the rollback dump is the second newest. Donations
+`restore.sh` refuses a bad dump and leaves the database as it is: pick the next older one. With the database gone, the safety
+dump fails: go on. The safety dump is the newest file in `db/` now: the rollback dump is the second newest. Donations
 paid after the dump time are not in the restored database: compare the provider's list with `chaos_coin_orders` and
 credit them again (admin panel, Store > Donations).
 
@@ -1425,7 +1451,9 @@ The script, in order:
 2. Records the deployed commit (`/var/lib/chaos/deploy/state`) and fetches the tag. Refuses a branch or a commit
    without a tag, and engine patches without `--engine`.
 3. Backup first: `server/tools/backup.sh` with the SIGUSR1 save and the data archive (section 7). Stops if it fails.
-4. Checks out the tag and shows `install_all.py --dry-run`. A failed dry run puts the checkout back.
+4. Checks out the tag and shows `install_all.py --dry-run`. A failed dry run puts the checkout back. It works on a copy in
+   `/var/tmp` (`CHAOS_WORK_DIR` moves it) and stops before copying when the disk has no room: the message gives the need
+   (about 4 GB with the base map), the free space and the folder (server/README.md "Dry run of the installer").
 5. Asks (`--yes` skips the question).
 6. Waits for the stop (`--at-save`) or stops (`--now`), holds the health, watchdog and backup timers, and dumps the
    stopped database (`backup.sh --no-data`): the exact state before the install.

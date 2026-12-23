@@ -69,7 +69,7 @@ function T.revealPlaces(player)
 			for _, m in ipairs(P.all) do
 				if M.atPlace(step, m) and not set[P.key(m)] then
 					set[P.key(m)] = true
-					list[#list + 1] = {k = m.k, x = m.x, y = m.y, z = m.z, n = m.n}
+					list[#list + 1] = {k = m.k, x = m.x, y = m.y, z = m.z, n = Chaos.placeNames(player, m.n)}
 				end
 			end
 		end

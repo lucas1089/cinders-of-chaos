@@ -1,6 +1,6 @@
 -- The run-time half of tools/audit_monster_loot.py (server/README.md "Monster loot audit (O1046)"): prints, from the repository
 -- alone, the loot rows the startup scripts add with MonsterType:addLoot (class_loot.lua, jewelry.lua, fist_weapons.lua,
--- weapons800.lua, gear_sets.lua, item_packs.lua), the hunting level and the notable share the engine keeps (pace_core.lua
+-- weapons800.lua, gear_sets.lua, item_packs.lua, forge_loot.lua), the hunting level and the notable share the engine keeps (pace_core.lua
 -- P.entryLevel, P.factors) of every pool monster, the stock rarity roll and the hunting level's rarity roll of loot_config.lua.
 -- Run from server/:  luajit tools/audit_monster_loot_rows.lua
 -- Output lines (tab separated):  row SOURCE MONSTER ID CHANCE  |  pool MONSTER LEVEL SCALED NOTABLE  |
@@ -51,6 +51,14 @@ try("packs", function()
 	if P.PAIR100 then
 		rows("packs", P.lootRows(P.huntMonsters(pool), P.bosses(pool, P.gearSetBosses(ChaosGearSets))))
 	end
+end)
+
+try("forge", function()
+	local list = {}
+	for _, r in ipairs(dofile("data/scripts/chaos/forge_loot_core.lua").rows(dofile("data/scripts/chaos/forge_loot_config.lua"), math.huge)) do
+		list[#list + 1] = r
+	end
+	rows("forge", list)
 end)
 
 -- a Rare+ drop is a notable drop (P.levelPlan): the engine keeps P.factors(...).notable of it, max(loot, smooth notable)

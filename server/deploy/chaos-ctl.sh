@@ -356,7 +356,7 @@
 #                               Pack and the creator bonus against it (open: they wait, OK), client guard key and mode (presence
 #                               only, the key is never printed), the launch patch notes (skipped while open), counts of players /
 #                               accounts / coins in the database,
-#                               the newest backup, the checkout. --json: one JSON line. Changes nothing
+#                               the newest backup, its copy off this machine, the checkout. --json: one JSON line. Changes nothing
 #                               (server/deploy/launch_check.py)
 #   gm-logs [N] [PLAYER]        staff logs: "@staff" (names with a log), "@files" (SERVER/data/logs), "@commands PLAYER"
 #                               (the newest N lines of the base server's "<PLAYER> commands.log", newest first) and
@@ -2326,7 +2326,7 @@ print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
     [ -x "$REPO/server/deploy/chaos_update.sh" ] || die "no $REPO/server/deploy/chaos_update.sh"
     mkdir -p "$(dirname "$ULOG")"
     : > "$ULOG"
-    setsid "$REPO/server/deploy/chaos_update.sh" "${args[@]}" --yes >> "$ULOG" 2>&1 < /dev/null &
+    CHAOS_WORK_DIR=$WORKDIR setsid "$REPO/server/deploy/chaos_update.sh" "${args[@]}" --yes >> "$ULOG" 2>&1 < /dev/null &
     echo "started ($cmd ${args[*]}); follow it with: chaos-ctl.sh update-log"
     ;;
   update-log)
