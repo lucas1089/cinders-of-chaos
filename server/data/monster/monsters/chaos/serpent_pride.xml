@@ -1,64 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<monster name="Serpent Pride" nameDescription="a serpent spawn pride" race="venom" experience="15000" speed="550" manacost="0">
-	<health now="800000" max="800000"/>
+<monster name="Serpent Pride" nameDescription="a serpent pride" race="venom" experience="2950" speed="56" manacost="0">
+	<health now="10470" max="10470"/>
 	<look type="220" corpse="6068"/>
-	<targetchange interval="5000" chance="8"/>
+	<level min="530" max="550"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
 		<flag summonable="0"/>
 		<flag attackable="1"/>
 		<flag hostile="1"/>
-		<flag illusionable="1"/>
+		<flag illusionable="0"/>
 		<flag convinceable="0"/>
 		<flag pushable="0"/>
 		<flag canpushitems="1"/>
-		<flag canpushcreatures="0"/>
+		<flag canpushcreatures="1"/>
 		<flag targetdistance="1"/>
 		<flag staticattack="90"/>
-		<flag runonhealth="50"/>
+		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="1500" min="-1800" max="-2800"/>
-		<attack name="earth" interval="2000" chance="55" length="6" spread="2" min="-1500" max="-2900">
-			<attribute key="areaEffect" value="smallplants"/>
-		</attack>	
-		<attack name="lifedrain" interval="1200" chance="60" range="5" target="1" min="-700" max="-1600">
-			<attribute key="shootEffect" value="death"/>
-			<attribute key="areaEffect" value="rednote"/>
-		</attack>	
-		<attack name="outfit" interval="4000" chance="10" range="7" item="3976" duration="4000">
-			<attribute key="areaEffect" value="blueshimmer"/>
+		<attack name="melee" interval="2000" min="-440" max="-680"/>
+		<attack name="earth" interval="2000" chance="30" length="6" spread="2" min="-410" max="-670">
+			<attribute key="areaEffect" value="poison"/>
 		</attack>
-		<attack name="speed" range="7" target="1" speedchange="-850" duration="10000" interval="4000" chance="25">
+		<attack name="poisoncondition" interval="2000" chance="15" range="5" target="1" min="-150" max="-240" tick="4000">
 			<attribute key="shootEffect" value="poison"/>
-			<attribute key="areaEffect" value="redshimmer"/>
+			<attribute key="areaEffect" value="greenspark"/>
 		</attack>
 	</attacks>
-	<defenses armor="16" defense="16">
-		<defense name="healing" interval="2000" chance="10" min="1200" max="1525">
+	<defenses armor="23" defense="23">
+		<defense name="healing" interval="2000" chance="15" min="100" max="1050">
 			<attribute key="areaEffect" value="blueshimmer"/>
 		</defense>
 	</defenses>
 	<elements>
 		<element earthPercent="40"/>
+		<element icePercent="-15"/>
+		<element physicalPercent="10"/>
 	</elements>
-	<immunities>
-		<immunity invisible="1"/>
-	</immunities>
-	<voices interval="5000" chance="9">
-		<voice sentence="Sssssouls for the one"/>
-		<voice sentence="HISSSS" yell="1"/>
-		<voice sentence="Tsssse one will risssse again"/>
-		<voice sentence="I bring your deathhh, mortalssss"/>
+	<voices interval="5000" chance="10">
+		<voice sentence="The brood ssstands together!"/>
+		<voice sentence="Sssmall prey."/>
 	</voices>
 	<loot>
 		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
 		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
-		<item id="2152" countmax="20" chance="50000"/><!-- platinum coin -->
-		<item id="2149" countmax="3" chance="6000"/><!-- small emerald -->
-		<item id="7884" chance="300"/><!-- terra mantle -->
-		<item id="7885" chance="300"/><!-- terra legs -->
-		<item id="7886" chance="300"/><!-- terra boots -->
-		<item id="2536" chance="250"/><!-- medusa shield -->
-		<item id="8912" chance="300"/><!-- springsprout rod -->
+		<item id="2148" countmax="100" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="50" chance="65000"/><!-- Platinum Coin -->
+		<item id="11302" chance="375"/>
+		<item id="11301" chance="375"/>
+		<item id="11304" chance="375"/>
+		<item id="11303" chance="375"/>
+		<item id="8891" chance="375"/>
+		<item id="9931" chance="375"/>
+		<item id="11356" chance="375"/>
+		<item id="2645" chance="375"/>
+		<item id="8889" chance="250"/>
+		<item id="8887" chance="250"/>
+		<item id="12607" chance="250"/>
+		<item id="8880" chance="250"/>
+		<item id="2522" chance="250"/>
+		<item id="2520" chance="250"/>
+		<item id="11117" chance="250"/>
+		<item id="5741" chance="250"/>
 	</loot>
 </monster>

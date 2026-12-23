@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Drowned Shade" nameDescription="a drowned shade" race="undead" experience="58900" speed="30" manacost="0">
+	<health now="34100" max="34100"/>
+	<look type="2123" corpse="6068"/>
+	<level min="2040" max="2080"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-1150" max="-1700"/>
+		<attack name="death" interval="2000" chance="30" range="7" radius="3" target="1" min="-1250" max="-1850">
+			<attribute key="shootEffect" value="suddendeath"/>
+			<attribute key="areaEffect" value="mortarea"/>
+		</attack>
+		<attack name="ice" interval="2000" chance="20" radius="3" target="0" min="-1250" max="-1930">
+			<attribute key="areaEffect" value="watersplash"/>
+		</attack>
+	</attacks>
+	<defenses armor="62" defense="62">
+		<defense name="healing" interval="2000" chance="15" min="340" max="3410">
+			<attribute key="areaEffect" value="blueshimmer"/>
+		</defense>
+	</defenses>
+	<elements>
+		<element icePercent="40"/>
+		<element deathPercent="25"/>
+		<element holyPercent="-20"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="The water kept my name."/>
+		<voice sentence="Come down. It is quiet here."/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="90" chance="65000"/><!-- platinum coin -->
+		<item id="12607" chance="562"/>
+		<item id="3983" chance="444"/>
+		<item id="2495" chance="444"/>
+		<item id="2469" chance="444"/>
+		<item id="7894" chance="444"/>
+		<item id="8888" chance="444"/>
+		<item id="2500" chance="444"/>
+		<item id="2472" chance="444"/>
+		<item id="8885" chance="444"/>
+		<item id="8884" chance="444"/>
+		<item id="5462" chance="429"/>
+		<item id="2644" chance="429"/>
+		<item id="11118" chance="429"/>
+		<item id="11240" chance="429"/>
+		<item id="2537" chance="429"/>
+		<item id="2514" chance="429"/>
+		<item id="2499" chance="429"/>
+	</loot>
+</monster>

@@ -31,6 +31,7 @@ A row whose reason starts with TEMPORARY names the new look of a monster of a la
 still at its pair until its frames are drawn (O726 redraws), and the row is stale as soon as the look moves.
 """
 import csv
+import json
 import os
 import re
 import sys
@@ -166,6 +167,21 @@ def boss_looks(root=S.OURS):
     return out
 
 
+def world_looks(root=S.OURS, spec=os.path.join(REPO, 'server', 'tools', 'areaplan', 'world', 'examples', 'campaign_world.json')):
+    """{look} of our monster files that a zone of the campaign world names (O1106): they are in no pool until that world is installed."""
+    acts = [a for c in json.load(open(spec, encoding='utf-8'))['campaign']['continents'] for a in c['acts']]
+    names = {m.lower() for a in acts for z in a['zones'] for m in z.get('monsters') or ()}
+    out = set()
+    for dp, _dn, fs in os.walk(root):
+        for f in fs:
+            if f.endswith('.xml'):
+                t = open(os.path.join(dp, f), encoding='utf-8', errors='replace').read()
+                m, lk = re.search(r'<monster\s[^>]*\bname="([^"]+)"', t), re.search(r'<look\s[^>]*\btype="(\d+)"', t)
+                if m and lk and m.group(1).lower() in names:
+                    out.add(int(lk.group(1)))
+    return out - {0}
+
+
 def write_idle(dat, pool=POOL, path=IDLE, allow_path=ALLOW):
     """Write look_idle.csv: one row per look of the pool (hunt list and bosses), of the allow list (met monsters with 3 to 5
     spawn points are not in the pool), of the look maps of the later pairs and of our boss files (boss_looks, O1029). Returns the
@@ -189,6 +205,7 @@ def write_idle(dat, pool=POOL, path=IDLE, allow_path=ALLOW):
     looks |= {new for _old, new in S.load_campaign().values()}      # O966, pair 120 (act bosses, no pool)
     looks |= set(boss_looks())                                      # O1029: our boss files (no pool row)
     looks |= {new for _old, new in S.load_drive(MALGRATH).values()}  # O637 and O1029, pair 74: Malgrath and its pinnacle form
+    looks |= world_looks()                                          # O1106: the monsters of the campaign world's zones
     walk = {}
     facts = dat_facts(dat, looks, walk)
     with open(path, 'w', newline='', encoding='utf-8') as f:

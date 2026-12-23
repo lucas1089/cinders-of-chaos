@@ -21922,14 +21922,14 @@ above does the weapons. This audit does the rest of the slots and adds a fairnes
 | Armor | Necromancer, Lich, Bone Lord | 26/100 | 13/156 | 22/182 | 19/234 | 32/136 | 12/100 | 19/105 | 7/100 | 5/109 | 7/112 |
 | Armor | Monk, Shadowfist, Iron Sage | 26/100 | 13/141 | 23/160 | 20/209 | 33/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
 | Armor | Templar, Inquisitor, Sentinel | 26/100 | 13/126 | 23/144 | 20/185 | 33/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
-| Legs | Warrior, Juggernaut, Berserker, Templar, Inquisitor, Sentinel | 15/166 | 8/100 | 8/186 | 7/257 | 18/122 | 7/100 | 8/100 | 10/100 | 8/107 | 7/107 |
-| Legs | Ranger, Deadeye, Beastmaster, Monk, Shadowfist, Iron Sage | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 6/104 | 7/100 | 9/100 | 8/107 | 7/107 |
-| Legs | Mystic, Elementalist, Illusionist | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 8/132 | 9/100 | 7/107 | 7/107 |
-| Legs | Thief, Ninja, Samurai | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 7/131 | 7/100 | 9/100 | 8/107 | 7/107 |
-| Legs | Necromancer, Lich, Bone Lord | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 7/100 | 9/100 | 7/107 | 7/107 |
-| Boots | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 6 | 8/150 | 8/200 | 8/200 | 15/138 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
-| Boots | Ranger, Deadeye, Beastmaster | 6 | 8/150 | 8/200 | 9/200 | 15/138 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
-| Boots | Thief, Ninja, Samurai | 6 | 8/150 | 8/200 | 9/200 | 15/138 | 14/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Legs | Warrior, Juggernaut, Berserker, Templar, Inquisitor, Sentinel | 15/166 | 7/100 | 9/186 | 7/257 | 18/122 | 7/100 | 8/100 | 10/100 | 8/107 | 7/107 |
+| Legs | Ranger, Deadeye, Beastmaster, Monk, Shadowfist, Iron Sage | 15/166 | 7/100 | 9/217 | 7/257 | 18/138 | 6/104 | 7/100 | 9/100 | 8/107 | 7/107 |
+| Legs | Mystic, Elementalist, Illusionist | 15/229 | 7/100 | 8/260 | 6/300 | 18/157 | 6/117 | 8/132 | 9/100 | 7/107 | 7/107 |
+| Legs | Thief, Ninja, Samurai | 15/166 | 7/100 | 9/217 | 7/257 | 18/138 | 7/131 | 7/100 | 9/100 | 8/107 | 7/107 |
+| Legs | Necromancer, Lich, Bone Lord | 15/229 | 7/100 | 8/260 | 6/300 | 18/157 | 6/117 | 7/100 | 9/100 | 7/107 | 7/107 |
+| Boots | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 5 | 8/150 | 9/200 | 8/200 | 15/138 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Boots | Ranger, Deadeye, Beastmaster | 5 | 8/150 | 9/200 | 9/200 | 15/138 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Boots | Thief, Ninja, Samurai | 5 | 8/150 | 9/200 | 9/200 | 15/138 | 14/133 | 7/100 | 12/120 | 7/100 | 12/100 |
 | Shield | Warrior, Juggernaut, Templar, Inquisitor, Sentinel | 23/100 | 13/142 | 5/118 | 15/125 | 11/100 | 9/100 | 10/100 | 11/100 | 9/113 | 11/100 |
 | Spellbook | Mystic, Elementalist, Illusionist | 3/107 | 3/100 | 5/100 | 10/125 | 7/125 | 6/100 | 7/100 | 7/100 | 8/106 | 7/100 |
 | Spellbook | Necromancer, Lich, Bone Lord | 3/107 | 3/100 | 5/100 | 10/125 | 7/125 | 6/100 | 8/100 | 7/100 | 8/106 | 7/100 |
@@ -41701,7 +41701,7 @@ data, is a boss for the layer (cap 75, no bonus) while its file stays at 40. Our
 | Pyrewing Tyrant | fire 55, energy 55 | fire 40, energy 40 |
 | Cinderhorn Juggernaut | physical 55, fire 55 | physical 40, fire 40 |
 | Necro Lich Shade | death 100 (immune), drown immune | death 40, drown 40 |
-| Ancient Fungus | immune to earth | earth 40 |
+| Ancient Fungus (rewritten by O1106) | immune to earth | earth 40, fire -20 |
 | Hollow Rider (boss) | drown immune | drown 75 |
 | Skaldra the Rime Queen (world boss) | immune to ice | ice 75 |
 | Captain Bloodbeard | all seven 30, drown immune | physical, earth, death 30; fire, energy, holy, ice 0; drown 40 |
@@ -49471,3 +49471,48 @@ owner picks where each plays.
 `tests/cutscene_test.lua` (the config, the checks, the wire in both languages, the seen bits, the timing, the engine
 file on a mock: speed, damage, skip, done, clock, logout, the staff command, the opcode); client
 `game_cutscenes/cutscenelogic_test.lua`.
+
+## Fourteen old monsters (O1106) (`data/monster/monsters/chaos/*.xml`, `tools/tune_monsters.py` RETURN_BAND)
+
+Fourteen monster files had no level and no place on any map, so the Forge's health panel named them. Each has a level, attacks and
+resistances of its own and a zone of the campaign world (`campaign_world.json` `monsters`).
+
+| Monster | Level | Zone |
+|---|---|---|
+| Jadefen Badger | 35 | `minas_rachadas` |
+| Serpent Pride | 540 | `viuvamar` |
+| Giant Asura | 730 | `marmore_negro` |
+| Ancient Fungus | 780 | `mata_das_bruxas` |
+| Infectanus | 920 | `brejo_das_presas` |
+| Ward Barbarian | 970 | `ilha_do_vento_branco` |
+| Slagheart Golem | 1040 | `fundicao_de_escoria` |
+| Reliquary Zealot | 1180 | `relicario_oco` |
+| Mortal Illusion | 1250 | `saloes_do_crepusculo` |
+| Frostglass Seraph | 1440 | `serra_dos_calafrios` |
+| Vorathrax | 1620 | `bosque_da_carnica` |
+| Arcane Energizer | 1800 | `santuario_palido` |
+| Drowned Shade | 2060 | `atoleiro_sombrio` |
+| Tarrasque | 2240 | `travessia_da_magoa` |
+
+Health, damage, experience and speed come from the curves of the other monsters of the level: `pack30_targets` under level 650,
+`late_targets` above. The Jadefen Badger has its own low row. The loot tables are those of a monster of a close level.
+`audit_idle_looks.py --write-idle` now also reads the monsters the campaign zones name, so a look with one standing picture walks in place
+(`game_bossanimate`). They spawn once the campaign map is installed. Not seen in a game yet.
+
+Four have a new name (owner 2026-12-23 "pode trocar os quatro pelos nomes em negrito"): Actors Power is the Frostglass Seraph, Evil Man
+the Reliquary Zealot, Metal Freak the Slagheart Golem and Plant the Drowned Shade, which now hits with ice and death.
+
+## Five base weapons nobody gave (O1107) (`forge_loot_config.lua`, `tools/patch_saelith_star.py`)
+
+Five pieces of the base data had no giver. They drop now, each at 1 in 1000 kills except the last.
+
+| Item | Monster | Level | NPC price of a plain copy |
+|---|---|---|---|
+| 2441 scorchveil axe | Orc Berserker | 22 | 600 |
+| 5940 wolf tooth chain | War Wolf | 12 | 300 |
+| 10304 fencing quill | Elf | 10 | 200 |
+| 10313 grubbins slayer | Troll Champion | 10 | 200 |
+| 25526 throwing star of Saelith | Umbral Devourer | 2500 | 33834 |
+
+The star had attack 250 and no level, so a new character could have thrown it. Install step `saelithstar` gives it level 2400 and attack 165,
+which is 0.67 of the level 2160 bow because a thrown weapon attacks every 2 s and a bow every 3 s. It drops at 1 in 5000 kills.

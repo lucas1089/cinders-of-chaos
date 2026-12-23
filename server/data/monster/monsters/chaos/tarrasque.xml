@@ -1,77 +1,67 @@
-<?xml version="1.0" encoding="ISO-8859-1"?>
-<monster name="Tarrasque" nameDescription="a tarrasque" race="blood" experience="155000" speed="650">
-	<health now="2000000" max="2000000" />
-	<look type="2124" corpse="6068" />
-	<targetchange interval="4000" chance="10" />
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Tarrasque" nameDescription="a tarrasque" race="blood" experience="66750" speed="27" manacost="0">
+	<health now="35100" max="35100"/>
+	<look type="2124" corpse="6068"/>
+	<level min="2220" max="2260"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
-		<flag summonable="0" />
-		<flag attackable="1" />
-		<flag hostile="1" />
-		<flag illusionable="0" />
-		<flag convinceable="0" />
-		<flag pushable="0" />
-		<flag canpushitems="1" />
-		<flag canpushcreatures="1" />
-		<flag targetdistance="1" />
-		<flag staticattack="70" />
-		<flag runonhealth="0" />
-		<flag canwalkonenergy="0" />
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="1000" min="-24000" max="-28000" />
-		<attack name="fire" interval="2000" chance="30" length="4" spread="3" min="-22000" max="-30800">
-			<attribute key="areaEffect" value="explosion" />
+		<attack name="melee" interval="2000" min="-1400" max="-2050"/>
+		<attack name="physical" interval="2000" chance="25" radius="4" target="0" min="-1350" max="-2000">
+			<attribute key="areaEffect" value="groundshaker"/>
 		</attack>
-		<attack name="fire" interval="2000" chance="25" range="7" target="1" min="-26000" max="-38550">
-			<attribute key="shootEffect" value="fire" />
-			<attribute key="areaEffect" value="firearea" />
-		</attack>
-		<attack name="energy" interval="2000" chance="35" range="7" target="1" min="-22550" max="-35000">
-			<attribute key="shootEffect" value="energy" />
-			<attribute key="areaEffect" value="energy" />
-		</attack>
-		<attack name="earth" interval="1000" chance="10" target="1" radius="4" min="-23000" max="-28800">
-			<attribute key="areaEffect" value="poff" />
-		</attack>
-		<attack name="poisoncondition" interval="2000" chance="10" target="1" min="-800" max="-2000">
-			<attribute key="shootEffect" value="poison" />
+		<attack name="earth" interval="2000" chance="25" range="7" radius="2" target="1" min="-1400" max="-2070">
+			<attribute key="shootEffect" value="largerock"/>
+			<attribute key="areaEffect" value="stones"/>
 		</attack>
 	</attacks>
-	<defenses armor="43" defense="43">
-		<defense name="healing" interval="2000" chance="15" min="18000" max="35000">
-			<attribute key="areaEffect" value="blueshimmer" />
+	<defenses armor="69" defense="69">
+		<defense name="healing" interval="2000" chance="15" min="350" max="3510">
+			<attribute key="areaEffect" value="blueshimmer"/>
 		</defense>
 	</defenses>
 	<elements>
-		<element energyPercent="30"/>
-		<element earthPercent="30"/>	
-		<element holyPercent="30"/>
-		<element deathPercent="30"/>
-		<element icePercent="30"/>
-		<element firePercent="30"/>
+		<element earthPercent="40"/>
+		<element physicalPercent="30"/>
+		<element energyPercent="20"/>
+		<element icePercent="-15"/>
 	</elements>
-	<immunities>
-      	<immunity lifedrain="1"/>
-      	<immunity paralyze="1"/>
-      	<immunity outfit="1"/>
-      	<immunity drunk="1"/>
-      	<immunity invisible="1"/>
-	</immunities>
-	   <voices interval="5000" chance="70">
-		<voice sentence="GGRRRRR!"/>
-		<voice sentence="ZZZZZZSSS!"/>
+	<voices interval="5000" chance="10">
+		<voice sentence="*the ground jumps*"/>
+		<voice sentence="RRRROAAR!"/>
 	</voices>
 	<loot>
-		<item id="2148" countmax="100" chance="60000"/><!-- gold coin -->
-		<item id="2148" countmax="100" chance="60000"/><!-- gold coin -->
-		<item id="2152" countmax="70" chance="80000"/><!-- platinum coin -->
-		<item id="2160" countmax="2" chance="20000"/><!-- crystal coin -->
-		<item id="2492" chance="400"/><!-- dragon scale mail -->
-		<item id="2469" chance="500"/><!-- dragon scale legs -->
-		<item id="11118" chance="500"/><!-- dragon scale boots -->
-		<item id="2516" chance="500"/><!-- dragon shield -->
-		<item id="7899" chance="300"/><!-- magma coat -->
-		<item id="7894" chance="300"/><!-- magma legs -->
-		<item id="7430" chance="300"/><!-- dragonbone staff -->
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="100" chance="65000"/><!-- platinum coin -->
+		<item id="3983" chance="444"/>
+		<item id="2495" chance="444"/>
+		<item id="2469" chance="444"/>
+		<item id="7894" chance="444"/>
+		<item id="8888" chance="444"/>
+		<item id="2500" chance="444"/>
+		<item id="2472" chance="444"/>
+		<item id="8885" chance="444"/>
+		<item id="8884" chance="444"/>
+		<item id="5462" chance="429"/>
+		<item id="2644" chance="429"/>
+		<item id="11118" chance="429"/>
+		<item id="11240" chance="429"/>
+		<item id="2537" chance="429"/>
+		<item id="2514" chance="429"/>
+		<item id="2499" chance="429"/>
 	</loot>
 </monster>

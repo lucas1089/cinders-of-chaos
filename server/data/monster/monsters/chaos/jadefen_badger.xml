@@ -1,35 +1,40 @@
-<?xml version="1.0" encoding="ISO-8859-1"?>
-<monster name="Jadefen Badger" nameDescription="a jadefen badger" race="blood" experience="70" speed="176" manacost="305">
-	<health now="65" max="65" />
-	<look type="2121" corpse="6068" />
-	<targetchange interval="4000" chance="0" />
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Jadefen Badger" nameDescription="a jadefen badger" race="blood" experience="330" speed="150" manacost="0">
+	<health now="520" max="520"/>
+	<look type="2121" corpse="6068"/>
+	<level min="33" max="37"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
-		<flag summonable="0" />
-		<flag attackable="1" />
-		<flag hostile="1" />
-		<flag illusionable="0" />
-		<flag convinceable="0" />
-		<flag pushable="0" />
-		<flag canpushitems="0" />
-		<flag canpushcreatures="0" />
-		<flag targetdistance="1" />
-		<flag staticattack="70" />
-		<flag runonhealth="0" />
-		<flag canwalkonenergy="0" />
-		<flag canwalkonfire="0" />
-		<flag canwalkonpoison="0" />
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="0"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="2000" min="0" max="-40" />
+		<attack name="melee" interval="2000" min="0" max="-110"/>
+		<attack name="physical" interval="2000" chance="20" range="1" target="1" min="-60" max="-100">
+			<attribute key="areaEffect" value="blackspark"/>
+		</attack>
 	</attacks>
-	<defenses armor="1" defense="1" />
+	<defenses armor="3" defense="3">
+	</defenses>
+	<elements>
+		<element earthPercent="20"/>
+		<element firePercent="-10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="Grrrk!"/>
+		<voice sentence="Hsss!"/>
+	</voices>
 	<loot>
-        <item id="2148" countmax="70" chance="37500"/><!-- gold coin -->
-		<item id="2148" countmax="50" chance="37500"/><!-- gold coin -->
-		<item id="7461" countmax="1" chance="200"/><!-- items for loot seller-->
-		<item id="3968" countmax="1" chance="200"/>
-		<item id="7896" countmax="1" chance="200"/>
-		<item id="11303" countmax="1" chance="200"/>
-		<item id="2527" countmax="1" chance="200"/>
+		<item id="2148" countmax="80" chance="70000"/><!-- gold coin -->
+		<item id="2152" countmax="1" chance="12000"/><!-- platinum coin -->
 	</loot>
 </monster>

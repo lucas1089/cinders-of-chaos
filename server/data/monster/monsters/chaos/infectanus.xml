@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<monster name="Infectanus" nameDescription="the Infectanus" race="blood" experience="85000" speed="500" manacost="0">
-	<health now="150000" max="150000"/>
+<monster name="Infectanus" nameDescription="an infectanus" race="blood" experience="12450" speed="48" manacost="0">
+	<health now="20700" max="20700"/>
 	<look type="356" corpse="6068"/>
-	<targetchange interval="5000" chance="8"/>
+	<level min="900" max="940"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
 		<flag summonable="0"/>
 		<flag attackable="1"/>
@@ -12,49 +13,58 @@
 		<flag pushable="0"/>
 		<flag canpushitems="1"/>
 		<flag canpushcreatures="1"/>
-		<flag targetdistance="1"/>
+		<flag targetdistance="4"/>
 		<flag staticattack="90"/>
-		<flag runonhealth="30000"/>
+		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="1500" min="-1200" max="-2500"/>
-		<attack name="earth" interval="2000" chance="40" length="8" spread="3" min="-1300" max="-2500">
+		<attack name="earth" interval="2000" chance="100" range="7" min="-530" max="-820">
+			<attribute key="shootEffect" value="poisonarrow"/>
+			<attribute key="areaEffect" value="greenspark"/>
+		</attack>
+		<attack name="earth" interval="2000" chance="25" length="7" spread="3" min="-610" max="-1020">
 			<attribute key="areaEffect" value="carniphila"/>
 		</attack>
-		<attack name="lifedrain" interval="2000" chance="100" range="7" min="-900" max="-1300"> 
-			<attribute key="shootEffect" value="earth"/>
-			<attribute key="areaeffect" value="carniphila"/>
-		</attack>
-		<attack name="speed" interval="2000" chance="10" radius="5" target="0" duration="10000" speedchange="-700">
-			<attribute key="areaEffect" value="poff"/>
-		</attack>
-		<attack name="speed" interval="2000" chance="30" range="7" duration="10000" speedchange="-700">
-			<attribute key="areaEffect" value="redshimmer"/>
-			<outfit type="333"/>
+		<attack name="speed" interval="2000" chance="12" range="7" target="1" speedchange="-600" duration="4000">
+			<attribute key="areaEffect" value="greensmoke"/>
 		</attack>
 	</attacks>
-	<defenses armor="29" defense="29">
-		<defense name="healing" interval="3000" chance="20" min="1000" max="5000">
+	<defenses armor="36" defense="36">
+		<defense name="healing" interval="2000" chance="15" min="210" max="2070">
 			<attribute key="areaEffect" value="blueshimmer"/>
 		</defense>
 	</defenses>
-	<immunities>
-		<immunity paralyze="1"/>
-		<immunity invisible="1"/>
-	</immunities>
+	<elements>
+		<element earthPercent="40"/>
+		<element deathPercent="20"/>
+		<element firePercent="-15"/>
+		<element holyPercent="-15"/>
+	</elements>
 	<voices interval="5000" chance="10">
-		<voice sentence="You will ssuch a fine ssstatue!"/>
+		<voice sentence="You carry it now."/>
+		<voice sentence="Such a fine host!"/>
 	</voices>
 	<loot>
 		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
 		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
-		<item id="2152" countmax="35" chance="65000"/><!-- platinum coin -->
-		<item id="2149" countmax="4" chance="8000"/><!-- small emerald -->
-		<item id="7884" chance="400"/><!-- terra mantle -->
-		<item id="7885" chance="400"/><!-- terra legs -->
-		<item id="7886" chance="400"/><!-- terra boots -->
-		<item id="8869" chance="250"/><!-- greenwood coat -->
-		<item id="8912" chance="300"/><!-- springsprout rod -->
-		<item id="2499" chance="250"/><!-- amazon helmet -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="50" chance="65000"/><!-- Platinum Coin -->
+		<item id="27053" countmax="1" chance="75"/> 
+		<item id="3983" countmax="1" chance="444"/>
+		<item id="2495" countmax="1" chance="444"/>
+		<item id="2469" countmax="1" chance="444"/>
+		<item id="7894" countmax="1" chance="444"/>
+		<item id="8888" countmax="1" chance="444"/>
+		<item id="2500" countmax="1" chance="444"/>
+		<item id="2472" countmax="1" chance="444"/>
+		<item id="8885" countmax="1" chance="444"/>
+		<item id="8884" countmax="1" chance="444"/>
+		<item id="5462" countmax="1" chance="429"/>
+		<item id="2644" countmax="1" chance="429"/>
+		<item id="11118" countmax="1" chance="429"/>
+		<item id="11240" countmax="1" chance="429"/>
+		<item id="2537" countmax="1" chance="429"/>
+		<item id="2514" countmax="1" chance="429"/>
+		<item id="2499" countmax="1" chance="429"/>
 	</loot>
 </monster>

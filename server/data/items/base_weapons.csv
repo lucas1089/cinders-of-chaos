@@ -362,7 +362,7 @@ id,kind,hands,level,attack,element,defense,hit,range,wmin,wmax,mana,charges,clas
 25422,wand,1,100,0,0,0,0,4,80,110,19,0,Mystic|Elementalist|Illusionist|Necromancer|Lich|Bone Lord
 25522,bow,2,120,70,0,0,98,7,0,0,0,0,Ranger|Deadeye|Beastmaster
 25523,crossbow,2,120,71,0,0,94,5,0,0,0,0,Ranger|Deadeye
-25526,throw,1,0,250,0,0,0,4,0,0,0,0,*
+25526,throw,1,2400,165,0,0,0,4,0,0,0,0,*
 25879,sword,1,0,50,0,33,0,0,0,0,0,0,*
 25880,sword,2,0,52,0,32,0,0,0,0,0,0,*
 25881,axe,1,0,51,0,31,0,0,0,0,0,0,*
