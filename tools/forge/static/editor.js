@@ -17,7 +17,7 @@
     ['erase', 'Borracha', 'X', 'Apaga coisas, o item do topo ou o tile inteiro.'], ['zone', 'Zona', 'Z', 'Proteção, sem PvP, PvP, sem logout.'], ['house', 'Casa', 'H', 'Marca os tiles da casa ativa.'], ['creature', 'Criatura', 'C', 'Coloca criaturas. Botão direito tira.'], ['note', 'Nota', 'N', 'Arraste uma área e escreva uma nota.'],
   ];
   const TABS = [['ground', 'Chão'], ['wall', 'Paredes'], ['doodad', 'Decoração'], ['item', 'Itens'], ['carpet', 'Tapetes'], ['edge', 'Bordas'], ['creature', 'Criaturas'], ['fav', 'Favoritos'], ['mine', 'Minhas']];
-  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['quest', 'Missões'], ['files', 'Arquivos'], ['undo', 'Histórico']];
+  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['falls', 'Cachoeiras'], ['models', 'Modelos de prédios'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['quest', 'Missões'], ['files', 'Arquivos'], ['undo', 'Histórico']];
 
   let said = ''; // the status bar's message
   // ---------------------------------------------------------------- shared helpers
@@ -149,6 +149,7 @@
   function movePaste() {
     const g = E.ghost;
     if (!g || !g.paste || !E.hover) return;
+    if (g.stamp) { moveStamp(g); return; }
     const tx = E.tx('Colar'), [x, y] = E.hover, c = g.paste;
     g.at = [x, y, E.cam.z]; g.tx = tx; g.keys = new Set(C.pasteClip(tx, c, x, y, E.cam.z, { merge: g.merge, auto: E.edge.onPaste }));
     g.spawns = (c.spawns || []).map((s) => Object.assign({}, s, { x: s.x + x, y: s.y + y, z: s.z + E.cam.z }));
@@ -156,13 +157,33 @@
   }
   async function dropPaste(stay) {
     const g = E.ghost;
+    if (g.stamp) { await dropStamp(g); return; }
     await ready([...g.keys], 2); movePaste();
     const n = E.commit(g.tx, { spawns: g.spawns.length ? [...E.spawns, ...g.spawns] : E.spawns });
     E.sel = new Set(g.keys); E.ghost = stay ? { paste: g.paste } : null;
     E.toast(`${n} tiles colados.`); if (stay) movePaste(); panel();
   }
+  // a stamp builds itself again wherever the mouse is: {label, build(tx, x, y, z, seed) -> {keys, add, info} or {why}, turn(flip), pad, up}
+  function startStamp(s) { E.ghost = { paste: { tiles: [] }, stamp: s, seed: seed() }; if (!E.hover) E.hover = [Math.floor(E.cam.x), Math.floor(E.cam.y)]; movePaste(); }
+  const around = (s) => { const [x, y] = E.hover, z = E.cam.z, p = s.pad || 12; return E.ensure(x - p, y - p, x + p, y + p, Math.max(0, z - (s.up || 0)), z, 2); };
+  function moveStamp(g) {
+    const s = g.stamp, [x, y] = E.hover, z = E.cam.z, place = [x >> 3, y >> 3, z].join();
+    if (g.place !== place) { g.place = place; around(s).then(() => { if (E.ghost === g) moveStamp(g); }).catch(E.fail); }
+    const tx = E.tx(s.label), got = s.build(tx, x, y, z, g.seed), bad = got.why || !got.keys || !got.keys.length;
+    g.got = got; g.tx = bad ? null : tx; g.all = bad ? null : got.keys; g.keys = bad ? null : new Set(got.keys.filter((k) => unkey(k)[2] === z)); status(got.why || got.info || ''); E.redraw();
+  }
+  async function dropStamp(g) {
+    if (g.busy) return; g.busy = true;
+    try {
+      await around(g.stamp); if (E.ghost !== g) return; moveStamp(g); if (g.all) { await ready(g.all, 2); if (E.ghost !== g) return; moveStamp(g); }
+      const got = g.got; if (!g.tx) { E.toast(got.why || 'Nada para colocar aqui.', true); return; }
+      const side = {}; addSides(g.tx, got.add || {}, side); const n = E.commit(g.tx, Object.assign(side, { label: g.stamp.label, fx: { biome: T.stampTheme } }));
+      E.toast(`${g.stamp.label}: ${n} tiles. Ctrl+Z desfaz.`); g.seed = seed(); g.tx = null; g.all = g.keys = null; E.redraw(); // the next one shows when the mouse moves
+    } catch (e) { E.fail(e); } finally { g.busy = false; }
+  }
   function del() { const keys = floorSel(); if (!keys.length) return; const gone = E.sel, tx = E.tx('Apagar'); keys.forEach((k) => tx.set(...unkey(k), null)); C.borderize(tx, keys, E.edge); E.commit(tx, { spawns: dropCreatures((x, y, z) => gone.has(key(x, y, z))) }); }
   function rotateSel(flip) {
+    if (E.ghost && E.ghost.stamp) { if (E.ghost.stamp.turn) { E.ghost.stamp.turn(flip); movePaste(); } return; }
     if (E.ghost && E.ghost.paste) { E.ghost.paste = T.clip = flip ? C.mirrorClip(E.ghost.paste) : C.rotateClip(E.ghost.paste); movePaste(); return; }
     onSel(flip ? 'Espelhar' : 'Girar', (tx, keys) => {
       const clip = C.copyKeys(E.world, keys); if (!clip) return 'Nada na seleção.';
@@ -211,14 +232,18 @@
     bar.querySelector('[data-ok]').onclick = keepDraft; bar.querySelector('[data-no]').onclick = dropDraft;
     bar.querySelector('[data-more]').onclick = () => draft(d.label, d.build, d.count, d.prep, d.box);
   }
+  /** the houses and birth places a build brings, as new entries of the map */
+  function addSides(tx, add, side) {
+    if (add.houses && add.houses.length) {
+      let id = E.houses.reduce((m, h) => Math.max(m, h.id), 0); side.houses = E.houses.slice();
+      for (const h of add.houses) { id++; side.houses.push({ id, name: `Casa ${id}`, entry: h.entry, rent: 0, town: (E.towns[0] || {}).id || 1 }); C.setHouse(tx, h.keys || C.rectKeys(h.x0, h.y0, h.x1, h.y1, h.z), id); }
+    }
+    if (add.towns && add.towns.length) { let id = E.towns.reduce((m, t) => Math.max(m, t.id), 0); side.towns = [...E.towns, ...add.towns.map((p) => { id++; return { id, name: `Cidade ${id}`, pos: p }; })]; }
+  }
   function keepDraft() {
     const d = E.draft, v = d.list[d.at], add = (v.side && v.side.add) || {}, side = {};
     if (add.spawns && add.spawns.length) side.spawns = [...(v.before ? v.before().spawns : E.spawns), ...add.spawns];
-    if (add.houses && add.houses.length) {
-      let id = E.houses.reduce((m, h) => Math.max(m, h.id), 0); side.houses = E.houses.slice();
-      for (const h of add.houses) { id++; side.houses.push({ id, name: `Casa ${id}`, entry: h.entry, rent: 0, town: (E.towns[0] || {}).id || 1 }); C.setHouse(v.tx, C.rectKeys(h.x0, h.y0, h.x1, h.y1, h.z), id); }
-    }
-    if (add.towns && add.towns.length) { let id = E.towns.reduce((m, t) => Math.max(m, t.id), 0); side.towns = [...E.towns, ...add.towns.map((p) => { id++; return { id, name: `Cidade ${id}`, pos: p }; })]; }
+    addSides(v.tx, add, side);
     const n = E.commit(v.tx, Object.assign(side, { label: d.label, fx: v.fx }));
     if (add.notes && add.notes.length) { E.notes = [...E.notes, ...add.notes.map((q) => note(q.text, '', [q.pos[0], q.pos[1], q.pos[0], q.pos[1], q.pos[2]]))]; saveNotes(); }
     dropDraft(); E.toast(`${d.label}: ${n ? n + ' tiles no mapa' : 'pronto'}. Ctrl+Z desfaz.`); panel();
@@ -792,10 +817,11 @@
     if (w * h * n * n > 90000) { E.toast('Mapa grande: pode levar alguns segundos.'); await new Promise((q) => setTimeout(q, 40)); }
     const x0 = b ? b[0] : Math.floor(E.cam.x - (w * n + 4 * (n - 1)) / 2), y0 = b ? b[1] : Math.floor(E.cam.y - (h * n + 4 * (n - 1)) / 2), z0 = E.cam.z - (k.up || 0), set = o.keys ? new Set(o.keys.map((q) => { const p = unkey(q); return p[0] + ',' + p[1]; })) : null;
     if (x0 < 0 || y0 < 0) throw new Error('Não cabe aqui; vá mais para o meio do mapa.');
-    await E.facts(G.extraIds()); const boss = k.group === 'Chefes' ? E.bossName(o.boss) : '';
+    await E.facts([...G.extraIds(), ...window.ForgeBuild.fallIds(E.cat)]); if (E.shareModels) { E.shareModels(); await E.facts([...new Set((G.models || []).flatMap((m) => m.floors.flatMap((f) => f.things.map((t) => t[2]).filter((t) => typeof t === 'number'))))]); } const boss = k.group === 'Chefes' ? E.bossName(o.boss) : '';
     if (z0 < 0) throw new Error('Este gerador usa o andar de cima; desça um andar.');
     const W = w * n + 4 * (n - 1), H2 = h * n + 4 * (n - 1);
     await draft(k.label, (s) => {
+      if (G.modelsTry) { G.modelsTry.clear(); G.modelsFit.clear(); }
       const tx = E.tx(k.label), add = { spawns: [], houses: [], towns: [], notes: [] }, keys = [], range = o.to && o.to !== o.level, seen = new Set(), theme = auto ? K.themeFor(K.KINDS[kind].family, C.rng(s + 5)) : o.theme, names = G.monstersFor(E.cat, theme, o.level, 3);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const q = s + i * 31 + j * 977, drawn = set && set.size < w * h ? { has: (x, y) => set.has((x0 + x) + ',' + (y0 + y)) } : null, p = G.make(kind, w, h, q, Object.assign({}, o, { outline: drawn || o.outline })), got = G.paintPlan(tx, p, x0 + i * (w + 4), y0 + j * (h + 4), z0, theme, q, { habit: habits[theme], monsters: names, decor: o.decor, spawns: o.spawns && !range, boss, doors: o.doors, allowed: set && set.size < w * h ? (x, y) => set.has(x + ',' + y) : null });
@@ -804,7 +830,8 @@
         for (const [a, c, t] of p.notes) add.notes.push({ text: t, pos: [X + a, Y + c, z0] });
         if (range && o.spawns && p.packs) { const l = B.levelSpawns((a, c, d) => tx.get(a, c, d), E.cat, got.keys, { from: o.level, to: o.to, order: 'entrada', entry: [X + p.entry[0], Y + p.entry[1]], density: p.packs.density, species: 3, seed: q }); add.spawns.push(...l.spawns); l.names.forEach((nm) => seen.add(nm)); }
       }
-      return { tx, keys, fill: theme, side: { add }, fx: { biome: theme, entry: add.entry }, info: add.spawns.length ? `${add.spawns.reduce((a, q) => a + q.m.length, 0)} criaturas: ${boss ? boss : (range ? [...seen] : names).slice(0, 6).join(', ')}` : '' };
+      const left = G.modelsLeft ? G.modelsLeft() : [];
+      return { tx, keys, fill: theme, side: { add }, fx: { biome: theme, entry: add.entry }, info: left.length ? `sem lote para: ${left.join(', ')}` : add.spawns.length ? `${add.spawns.reduce((a, q) => a + q.m.length, 0)} criaturas: ${boss ? boss : (range ? [...seen] : names).slice(0, 6).join(', ')}` : '' };
     }, o.count || 1, () => ready(C.rectKeys(x0, y0, x0 + W - 1, y0 + H2 - 1, E.cam.z), 4).then(() => E.ensure(x0, y0, x0 + W, y0 + H2, z0, z0 + 2, 4)), [x0, y0, x0 + W - 1, y0 + H2 - 1]);
   }
   /** a picture's terrain laid on the map as a draft */
@@ -937,6 +964,6 @@
     }
     E.fit(); E.redraw();
   }
-  E.ui = { esc, H, field, opts, check, ask, modal, closeModal, run, on, ready, floorSel, areaKeys, draft, panelTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
+  E.ui = { esc, H, field, opts, check, ask, modal, closeModal, run, on, ready, icon, saveLib, startStamp, movePaste, floorSel, areaKeys, draft, panelTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
   window.ForgeEditor = { activate, sleep() { E.active = false; if (E.map) E.flush().catch(() => {}); } };
 })();

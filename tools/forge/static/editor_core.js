@@ -113,6 +113,7 @@
       for (const [name, d] of Object.entries(this.doodads)) for (const [id] of d.items) if (!this.doodadOf.has(id)) this.doodadOf.set(id, name);
       this.water = new Set();
       for (const c of raw.concepts || []) if (c.role === 'water' || c.role === 'river') for (const [id] of c.grounds) this.water.add(this.groundOf.get(id));
+      for (const s of (raw.falls || {}).sets || []) this.water.add(this.groundOf.get(s.pool));
       // the edges of rock (dirt walls, mountain rims) stand in the way like the rock itself
       this.solidEdge = new Set();
       for (const g of Object.values(this.grounds)) if (g.solid) for (const b of g.borders || []) (this.borders[b.border] || []).forEach((v) => each(v, (id) => this.solidEdge.add(id)));

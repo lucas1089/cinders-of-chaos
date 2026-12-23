@@ -145,3 +145,22 @@ button.ed-item:hover, .ed-item.active { background: var(--accent-dim); }
 #ed-panel h3:first-child { margin-top: 0; }
 #bs-hits .ed-row { flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--border); }
 #bs-hits .ed-field { width: 78px; }
+
+/* the studio of building models (O1070) */
+.ed-studio { display: grid; grid-template-columns: 250px minmax(0, 1fr) 230px; gap: 14px; align-items: start; }
+.ed-studio h3 { margin: 10px 0 5px; font-size: 13px; }
+.ed-studio-tools { max-height: 70vh; overflow-y: auto; padding-right: 4px; }
+.ed-studio-tools > .ed-row { margin-bottom: 6px; }
+.ed-studio-tools .chip-row, .ed-studio-stage .chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.ed-studio-stage { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ed-studio-stage canvas { align-self: center; border: 1px solid var(--border); cursor: crosshair; touch-action: none; }
+.ed-studio-stage .input { width: 74px; display: inline-block; }
+.ed-studio-says { display: flex; flex-direction: column; gap: 6px; }
+.ed-studio-says .ed-item { text-align: left; margin-bottom: 4px; }
+.ed-studio-end { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ed-bad { box-shadow: inset 3px 0 0 #e0574f; }
+.ed-good { color: #8fc79a; margin: 0; }
+.ed-model { align-items: flex-start; }
+.ed-model > canvas { flex: none; background: #0d0a08; border-radius: 3px; }
+.ed-model small { display: block; margin: 2px 0 5px; }
+@media (max-width: 1080px) { .ed-studio { grid-template-columns: 1fr; } .ed-studio-tools { max-height: 34vh; } }
