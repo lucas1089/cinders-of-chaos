@@ -628,6 +628,40 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(len(vnew) == vb['view_black'][0] and sea_ | rock_ == vnew and (-5, 3, 7) in sea_ and (6, 3, 7) in rock_
        and (7, 3, 7) in rock_ and not WC_.view_black(vt, vw, {7}),
        'filled: the sea goes on past the sea, the rock past the land, no black left: %d sea %d rock' % (len(sea_), len(rock_)))
+    # O1083: a black position whose neighbours all show the floor below has no tile to walk out from: it takes the ground
+    # of the nearest tile
+    it = {(x, y, 7): dict(ground=3152, items=[], flags=0) for x in range(3) for y in range(3)}
+    iw = set(it)
+    for x in range(-WC_.VIEW_X - 1, 4 + WC_.VIEW_X):
+        for y in range(-WC_.VIEW_Y - 1, 4 + WC_.VIEW_Y):
+            if (x, y, 7) not in it and (x, y) != (5, 1):
+                it[(x, y, 8)] = dict(ground=3152, items=[], flags=0)
+    it.pop((6, 2, 8), None)     # the other tile that would show at 5, 1
+    isurf = WG.Surface(it, iw, [], 116, stock=True)
+    ok(WC_.view_black(it, iw, {7}) == [(5, 1, 7)], 'one black position alone: %s' % WC_.view_black(it, iw, {7}))
+    inew = WC_.fill_view_black(isurf, it, iw, {}, [dict(z=7, layout=dict(rect=(0, 0, 2, 2)), theme='earth')],
+                               [types.SimpleNamespace(ridge_ground=WCN.MOUNTAIN)], {7}, deep)
+    ok(inew == {(5, 1, 7)} and it[(5, 1, 7)]['ground'] == WCN.MOUNTAIN and not WC_.view_black(it, iw, {7}),
+       'a black position alone is filled from the nearest tile: %s' % inew)
+    # O1083: a long mud road over the rift floor (no edge between the two) turns to bare earth there and stays mud on
+    # the grass; before, unify_floors left a road over its cap with a plain cut
+    def road_world():
+        rt = {(x, y, 7): dict(ground=25549 if x < 40 else 4526, items=[], flags=0) for x in range(80) for y in range(9)}
+        rw = set(rt)
+        rs = WG.Surface(rt, rw, [], 116, stock=True)
+        rs.both = True
+        for x in range(80):
+            rs.carve((x, 4, 7), [11561])
+        return rt, rw, rs
+    rt, rw, rs = road_world()
+    WC_.unify_floors(rs, rt, rw, {7}, set(), cap=50)
+    ok(WC_.world_faults(rt, rw, rs, {7})['unbordered'][0] > 0, 'a road over the cap keeps its plain cut without the step')
+    rt, rw, rs = road_world()
+    rturn = WC_.road_over_rock(rs, rt)
+    WC_.unify_floors(rs, rt, rw, {7}, set(), cap=50)
+    ok(rturn == {(x, 4, 7) for x in range(42)} and rt[(0, 4, 7)]['ground'] == 36365 and rt[(60, 4, 7)]['ground'] == 11561
+       and WC_.world_faults(rt, rw, rs, {7})['unbordered'][0] == 0,
+       'the road is bare earth over the rift floor, mud on the grass, an edge everywhere: %d' % len(rturn))
     order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
     ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
     ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')

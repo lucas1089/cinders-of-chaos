@@ -1447,6 +1447,9 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
     sealed = seal_world(tiles, walk, owner, conts, grids, floors)
     if sealed:
         W('%d tile(s) of rock or void laid where the floor met nothing' % len(sealed))
+    turned = road_over_rock(surf, tiles)
+    if turned:
+        W('%d road tile(s) took the bare earth where the road has no edge with the land' % len(turned))
     painted = unify_floors(surf, tiles, walk, floors, bfoot)
     if painted:
         W('%d floor tile(s) took the family round them (no edge either way)' % len(painted))
@@ -1969,6 +1972,43 @@ def seal_world(tiles, walk, owner, conts, grids, floors):
     return new
 
 
+ROAD_EARTH = 'coast_earth'      # the bare earth of the coast art: its edge lies over any floor
+
+
+def road_over_rock(surf, tiles, reach=2):
+    """O1083: the mud road has no edge with the rock and rift floors of the late acts. unify_floors gave a small road the
+    floor round it; a road of more than its cap stayed with a plain cut on both sides (14,829 tiles of the Reaches). The
+    road tiles within `reach` of a floor their family has no edge with take the bare earth, whose edge lies over any
+    floor (the mud's too) -> the tiles changed"""
+    if ROAD_EARTH not in surf.families:
+        return set()
+    grounds = [row[0] for row in surf.families[ROAD_EARTH]['grounds'] if isinstance(row[0], int)]
+    clash, out = {}, set()
+    for k in sorted(surf.road):
+        if k not in tiles or k not in surf.walk:
+            continue
+        f = surf.family(k)
+        if f is None or f == ROAD_EARTH or not surf.bordered(f, ROAD_EARTH):
+            continue
+        for dx in range(-reach, reach + 1):
+            for dy in range(-reach, reach + 1):
+                q = (k[0] + dx, k[1] + dy, k[2])
+                h = surf.family(q) if q in surf.walk else None
+                if h is None or h == f or not surf.walkable.get(h, True):
+                    continue
+                if (f, h) not in clash:
+                    clash[(f, h)] = not surf.bordered(f, h) and surf.bordered(ROAD_EARTH, h)
+                if clash[(f, h)]:
+                    out.add(k)
+                    break
+            if k in out:
+                break
+    for k in out:
+        tiles[k]['ground'] = grounds[(k[0] * 7919 + k[1] * 104729) % len(grounds)]
+        tiles[k]['items'] = [it for it in tiles[k]['items'] if it[0] not in surf.border_ids]
+    return out
+
+
 def unify_floors(surf, tiles, walk, floors, skip, cap=2500):
     """O974: two walkable families that meet with no edge either way (no rule, or the same height): the smaller patch
     (a component of one family, buildings left alone) takes the ground of the biggest such neighbour, smallest first,
@@ -2336,6 +2376,19 @@ def fill_view_black(surf, tiles, walk, owner, conts, grids, floors, deep, prior=
                     if q not in nxt or cand[0] < nxt[q][0]:
                         nxt[q] = cand
         front = list(nxt.values())
+    # O1083: a black position with only see-through ones round it (a floor below shows there) has no tile to walk out
+    # from: the nearest tile in the player's view gives it its ground
+    for k in black:
+        if k in got:
+            continue
+        for r in range(2, VIEW_X + VIEW_Y):
+            near = [(k[0] + dx, k[1] + dy, k[2]) for dx in range(-r, r + 1) for dy in range(-r, r + 1)
+                    if max(abs(dx), abs(dy)) == r]
+            near = [(fill_of(q), q) for q in near if q in tiles and tiles[q].get('ground')]
+            if near:
+                (rank, g, sea), src = min(near, key=lambda n_: (n_[0][0], n_[1]))
+                got[k] = (g if g else rock_at(k), sea, src, rank)
+                break
     # the line where the sea's walk met the rock's: a new tile with 3 or 4 sides (or 5 of its 8 round it) of the other
     # kind (water or not, as world_faults `coast_notch` reads it) takes it, until none is left: no thin line of rock in
     # the sea, no notch

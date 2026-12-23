@@ -46753,6 +46753,11 @@ order, so a hunt of level 1000 behind an empty stretch of 300 levels would not b
 - **Installing.** The new land lies north of the old one, so every place of the campaign moves. A server needs the world installed
   again: the workflow World release, then the admin app, Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado.
 
+- **Roads over rock.** The mud road has no edge with the rock and rift floors. `road_over_rock` gives the bare earth of the coast
+  art to the road tiles within two tiles of such a floor: its edge lies over any floor.
+- **A black position alone.** `fill_view_black` walks out from the tiles beside the black. A position with none beside it now
+  takes the ground of the nearest tile.
+
 ## No black in view of the campaign (O1063) (`tools/world_campaign.py`)
 
 The owner's crop of Campos de Varn (2026-12-21): from the coast the player saw a big black area past the sea, in
