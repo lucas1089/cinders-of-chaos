@@ -437,6 +437,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_chest_looks_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_elemental_chests.py check  # the owner's five elemental chests of pair 122 and their opening strips
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_elemental_chests_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/forge_objects.py check  # objects put together in the Forge (O1075)
+          /tmp/fxenv/bin/python -I client/tools/sprites/forge_objects_test.py
+          /tmp/fxenv/bin/python -I tools/forge/objects_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -1876,6 +1879,13 @@ jobs:
         run: |
           python3 -I tools/forge/forge_test.py
           python3 -I tools/forge/editor_test.py
+          python3 -I tools/forge/lua_form_test.py
+          python3 -I tools/forge/play_test.py
+          python3 -I tools/forge/publish_test.py
+          python3 -I tools/forge/spelldraw_test.py
+          python3 -I tools/forge/bosses_test.py
+          python3 -I tools/forge/health_test.py
+          python3 -I tools/forge/npcmaker_test.py  # the NPC maker (O1082)
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check
@@ -1936,6 +1946,7 @@ jobs:
           python3 -I server/tools/gen_item_prices.py --check
           python3 -I server/tools/install_item_prices_test.py
           python3 -I server/tools/install_service_npcs_test.py  # the five service NPCs (hub stalls)
+          python3 -I server/tools/install_forge_npcs_test.py  # the NPCs made in the Forge (O1082)
           python3 -I server/tools/install_npc_looks_test.py  # NPC looks (O1035): the table against the look facts and the monster looks, the step on synthetic NPC files
           python3 -I server/tools/install_apothecary_test.py  # Veyra the Apothecary (hub supplies)
           python3 -I server/tools/patch_bank_payments_test.py  # every gold price of the base scripts pays from the bank too
@@ -2342,6 +2353,7 @@ jobs:
           python3 -I server/tools/install_temple_art_test.py
           python3 -I server/tools/install_decor_flames_test.py
           python3 -I server/tools/install_cliff_art_test.py
+          python3 -I server/tools/install_forge_objects_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
           python3 -I server/tools/install_crypt_kit_test.py
           python3 -I server/tools/install_void_lip_test.py
@@ -4377,6 +4389,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_chest_looks.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The five elemental chests of pair 122 sit at their ids (gen_elemental_chests.py live; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_elemental_chests.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The lots of Forge objects of a published pair sit at their ids (forge_objects.py live; pending before)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/forge_objects.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The Vol. 5 swaps of pair 122 sit at their ids (gen_mega5_fx.py live, O1060; pending before: missiles 2, 3, 14 in their pair 121 form)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_mega5_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)

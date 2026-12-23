@@ -15,6 +15,11 @@
 --   bend     length (2-10), from the caster toward the target and turning to keep on it every step (a beam that bends)
 --   phased   phases = {{atMs, ring | radius, mult}, ...} (2-6 phases, times rising, ring = the tiles at that Chebyshev distance,
 --            radius = the disc); a phased ultimate
+--   drawn    frames = {{atMs, rows, mult, warn}, ...} (1-12 frames, times rising): an area drawn tile by tile, one frame a time
+--            (O1079, the spell editor of the Forge writes it). rows are texts of one length, north on top: "#" a tile, "." none,
+--            "o" the centre (at) not hit, "O" the centre hit; one centre a frame, at most 15 x 15 with the centre at most 7 tiles
+--            from every edge. at = "target" | "self"; turn (true): drawn as if the caster faced north, turned to where the cast goes.
+--            warn (true): the frame only shows warnFx / nswarn, no damage
 -- Every step a timeline gives is {atMs, tiles = {{x, y}, ...}, mult, warn}: deal lo..hi x mult to every enemy on the tiles at atMs
 -- (warn: only the warning effect, no damage). The chain is the one shape decided by the creatures: S.chainOrder.
 -- Plain Lua 5.1 / LuaJIT / 5.3.
@@ -24,7 +29,7 @@ local S = ChaosSpellShapes
 
 local abs, max, min, floor = math.abs, math.max, math.min, math.floor
 
-S.SHAPES = {chain = true, zone = true, delayed = true, cross = true, rain = true, dash = true, bend = true, phased = true}
+S.SHAPES = {chain = true, zone = true, delayed = true, cross = true, rain = true, dash = true, bend = true, phased = true, drawn = true}
 -- the engine's direction steps (NORTH 0, EAST 1, SOUTH 2, WEST 3, SOUTHWEST 4, SOUTHEAST 5, NORTHWEST 6, NORTHEAST 7), the same as
 -- ChaosAttackKitCore.STEP
 S.STEP = {[0] = {0, -1}, [1] = {1, 0}, [2] = {0, 1}, [3] = {-1, 0}, [4] = {-1, 1}, [5] = {1, 1}, [6] = {-1, -1}, [7] = {1, -1}}
@@ -247,6 +252,58 @@ function S.chainOrder(first, list, jumps, jumpRadius, falloff)
 	return out
 end
 
+-- the offsets {{dx, dy}, ...} a drawn frame hits from its centre, in reading order; nil and why when it is not sound (O1079)
+S.DRAWN_REACH = 7
+S.DRAWN_FRAMES = 12
+function S.drawn(rows)
+	if type(rows) ~= "table" or #rows < 1 or #rows > 2 * S.DRAWN_REACH + 1 then
+		return nil, "a frame has 1-" .. (2 * S.DRAWN_REACH + 1) .. " rows"
+	end
+	local cx, cy
+	for y, row in ipairs(rows) do
+		if type(row) ~= "string" or #row ~= #rows[1] or #row < 1 or row:find("[^#%.oO]") then
+			return nil, "row " .. y .. " must be a text of # . o O as long as the first"
+		end
+		for x = 1, #row do
+			if row:sub(x, x):lower() == "o" then
+				if cx then
+					return nil, "a frame has one centre"
+				end
+				cx, cy = x, y
+			end
+		end
+	end
+	if not cx then
+		return nil, "a frame needs its centre (o or O)"
+	end
+	local out = {}
+	for y, row in ipairs(rows) do
+		for x = 1, #row do
+			local c = row:sub(x, x)
+			if max(abs(x - cx), abs(y - cy)) > S.DRAWN_REACH then
+				return nil, "a frame reaches at most " .. S.DRAWN_REACH .. " tiles from its centre"
+			end
+			if c == "#" or c == "O" then
+				out[#out + 1] = {x - cx, y - cy}
+			end
+		end
+	end
+	return out
+end
+
+-- an offset drawn facing north turned to `dir`; a diagonal cast takes the side it leans to, north or south
+function S.turned(dx, dy, dir)
+	local s = S.STEP[dir] or S.STEP[2]
+	if s[2] < 0 then
+		return dx, dy
+	elseif s[2] > 0 then
+		return -dx, -dy
+	elseif s[1] > 0 then
+		return -dy, dx
+	end
+	return dy, -dx
+end
+
 -- ---------------------------------------------------------------------------------------------------- timeline
 -- the steps of a shape: o = {origin = {x, y, z} (the caster), target = {x, y, z} or nil, dir (a S.STEP key), rng, blocked}.
 -- The chain gives no tile steps (S.chainOrder decides it); the dash gives one step at once, its `land` the tile the caster moves to.
@@ -282,6 +339,20 @@ function S.timeline(spec, o)
 			local tiles = ph.ring and S.ring(c.x, c.y, ph.ring) or S.disc(c.x, c.y, ph.radius or 0)
 			steps[i] = {atMs = ph.atMs, tiles = tiles, mult = ph.mult or 1}
 		end
+	elseif shape == "drawn" then
+		for _, fr in ipairs(spec.frames) do
+			local tiles = {}
+			for i, t in ipairs(S.drawn(fr.rows) or {}) do
+				local dx, dy = t[1], t[2]
+				if spec.turn then
+					dx, dy = S.turned(dx, dy, o.dir or 2)
+				end
+				tiles[i] = {c.x + dx, c.y + dy}
+			end
+			if #tiles > 0 then
+				steps[#steps + 1] = {atMs = fr.atMs, tiles = tiles, mult = fr.warn and 0 or fr.mult or 1, warn = fr.warn}
+			end
+		end
 	end
 	return steps
 end
@@ -300,6 +371,16 @@ function S.hitsOnCentre(spec)
 		for _, ph in ipairs(spec.phases) do
 			if (ph.ring == 0) or (ph.ring == nil) then
 				sum = sum + (ph.mult or 1)
+			end
+		end
+		return sum
+	elseif shape == "drawn" then
+		local sum = 0
+		for _, fr in ipairs(spec.frames) do
+			for _, t in ipairs(not fr.warn and S.drawn(fr.rows) or {}) do
+				if t[1] == 0 and t[2] == 0 then
+					sum = sum + (fr.mult or 1)
+				end
 			end
 		end
 		return sum
@@ -326,7 +407,7 @@ function S.validate(spec, keyName)
 	end
 	local need = ({
 		chain = {"jumps", "jumpRadius", "falloff"}, zone = {"radius", "pulses", "pulseMs"}, delayed = {"radius", "delayMs"},
-		cross = {"arm"}, rain = {"radius", "drops", "dropMs"}, dash = {"length"}, bend = {"length"}, phased = {},
+		cross = {"arm"}, rain = {"radius", "drops", "dropMs"}, dash = {"length"}, bend = {"length"}, phased = {}, drawn = {},
 	})[shape]
 	for _, f in ipairs(need) do
 		inBounds(spec, f, bad, keyName)
@@ -366,6 +447,37 @@ function S.validate(spec, keyName)
 			end
 		end
 	end
+	if shape == "drawn" then
+		local fs = spec.frames
+		if type(fs) ~= "table" or #fs < 1 or #fs > S.DRAWN_FRAMES then
+			bad[#bad + 1] = keyName .. ": frames must list 1-" .. S.DRAWN_FRAMES .. " frames"
+		else
+			local last, hits = -1, 0
+			for i, fr in ipairs(fs) do
+				local tiles, why = S.drawn(fr.rows)
+				if not tiles then
+					bad[#bad + 1] = keyName .. ": frame " .. i .. ": " .. why
+				elseif #tiles == 0 then
+					bad[#bad + 1] = keyName .. ": frame " .. i .. " has no tile"
+				elseif not fr.warn then
+					hits = hits + 1
+				end
+				if type(fr.atMs) ~= "number" or fr.atMs <= last then
+					bad[#bad + 1] = keyName .. ": frame " .. i .. " atMs must rise"
+				end
+				last = type(fr.atMs) == "number" and fr.atMs or last
+				if fr.mult ~= nil and (type(fr.mult) ~= "number" or fr.mult <= 0 or fr.mult > 3) then
+					bad[#bad + 1] = keyName .. ": frame " .. i .. " mult above 0, at most 3"
+				end
+				if fr.warn and not spec.warnFx then
+					bad[#bad + 1] = keyName .. ": frame " .. i .. " warns and the spell has no warnFx"
+				end
+			end
+			if hits == 0 then
+				bad[#bad + 1] = keyName .. ": no frame deals damage"
+			end
+		end
+	end
 	local last = 0
 	if shape == "zone" and spec.pulses and spec.pulseMs then
 		last = (spec.pulses - 1) * spec.pulseMs
@@ -375,6 +487,8 @@ function S.validate(spec, keyName)
 		last = spec.delayMs or 0
 	elseif shape == "phased" and type(spec.phases) == "table" and #spec.phases > 0 then
 		last = spec.phases[#spec.phases].atMs or 0
+	elseif shape == "drawn" and type(spec.frames) == "table" and #spec.frames > 0 then
+		last = spec.frames[#spec.frames].atMs or 0
 	end
 	if last > S.MAX_MS then
 		bad[#bad + 1] = keyName .. ": runs " .. last .. " ms, at most " .. S.MAX_MS
