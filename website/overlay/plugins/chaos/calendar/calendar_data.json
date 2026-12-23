@@ -62,13 +62,13 @@
     "en": "January open beta"
    },
    "text": {
-    "pt-BR": "Planejamos abrir o beta no novo mapa da campanha na sexta-feira, 29/01/2027, às 15h. A previsão de encerramento é domingo, 21/02/2027, às 23h, após três fins de semana. Os horários são de Brasília (UTC-3). Doações ficam desligadas e cada conta recebe moedas de teste.",
-    "en": "We plan to open the beta on the new campaign map on Friday 29 Jan 2027 at 15:00. We expect it to end on Sunday 21 Feb 2027 at 23:00, after three weekends. All times follow the Brasília time zone (UTC-3). Donations are off and every account gets test coins."
+    "pt-BR": "Planejamos abrir o beta no novo mapa da campanha na sexta-feira, 29/01/2027, às 14h. A previsão de encerramento é domingo, 28/02/2027, às 23h, após cinco fins de semana. Os horários são de Brasília (UTC-3). Doações ficam desligadas e cada conta recebe moedas de teste.",
+    "en": "We plan to open the beta on the new campaign map on Friday 29 Jan 2027 at 14:00. We expect it to end on Sunday 28 Feb 2027 at 23:00, after five weekends. All times follow the Brasília time zone (UTC-3). Donations are off and every account gets test coins."
    },
    "patchnoteReady": false,
-   "start": "2027-01-29T15:00:00-03:00",
+   "start": "2027-01-29T14:00:00-03:00",
    "hasTime": true,
-   "end": "2027-02-21T23:00:00-03:00"
+   "end": "2027-02-28T23:00:00-03:00"
   },
   {
    "id": "wipe",

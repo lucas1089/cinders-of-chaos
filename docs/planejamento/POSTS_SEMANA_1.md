@@ -4,6 +4,8 @@ Escrito em 15/12/2026. Os textos dizem só PC. O dono confirmou em 17/12 que o b
 
 Os 8 posts da fase 1 do calendário pré-lançamento, prontos para copiar. Todos usam a data do beta: sexta, 29/01/2027, às 15h (Brasília), 18h UTC. Nada foi postado nem agendado.
 
+**A abertura mudou para as 14h (Brasília), 17h UTC, em 22/12/2026.** Os textos desta semana ficam como foram escritos. Troque a hora antes de reutilizar.
+
 ## Antes de postar
 
 - **Discord:** o link de convite é https://discord.gg/xmGEdHxFM. Ele expira por volta de 16/01/2027. Depois disso, troque pelo convite novo.

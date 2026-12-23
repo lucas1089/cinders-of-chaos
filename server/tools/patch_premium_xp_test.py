@@ -100,6 +100,7 @@ with tempfile.TemporaryDirectory() as d:
         f.write(LUA_RUN)
     for lua in ('luajit', 'lua5.3'):
         if not shutil.which(lua):
+            check(os.environ.get('CI') != 'true', '%s is missing on the CI runner: the patched function did not run' % lua)
             continue
         for name, text, want in (('stock', STOCK, '150'), ('patched', new, '100')):
             src = os.path.join(d, name + '.lua')
