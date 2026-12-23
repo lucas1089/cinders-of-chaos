@@ -31015,6 +31015,20 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
   went on to a quest's alcove; the spawn blocks that `apexhunts` and its kind had renamed jumped to the end of the file.
 - Tests: `tools/ci/clean_install_test.py`; the fixes in the tests of each tool (`tools/install_content_areas_test.py` `second_install_checks`).
 
+### Backup and restore rehearsal in CI (B13)
+`.github/workflows/ops-restore.yml`, `tools/ci/ops_restore.sh`, `tools/ci/ops_seed.sql`. The layout of `docs/LAUNCH.md` on a throwaway runner (the
+system's MariaDB, the real backup units), with made-up data on the real schema.
+- **The commands come from the document.** The blocks of `docs/LAUNCH.md` marked `<!-- ops-restore: NAME -->` are read from the file and run. A block
+  that does not work turns the run red.
+- **Proven there.** The backup with and without a target. A copy encrypted with an age key of the run, in another folder. The drill, the return from a
+  dropped database with the off-site copy only, the runbook rollback, `config.lua` and `data/`, and a machine whose database account has another host.
+- **Compared by content.** Accounts, characters, items, houses, guilds and triggers row by row, then the whole database.
+- **Sabotage.** One changed item, one lost accent, one byte of a house item, an owner, a guild member, a trigger: each must turn the comparison red.
+- **Refused, with the data intact.** A cut, empty, plain, unfinished or still encrypted file, a wrong key, broken SQL, no account, a running game.
+- **`tools/restore.sh`.** `--check` reads the file. `--into NAME` fills a new database. `--replace` loads a scratch database, compares it, and only then
+  replaces the game's. A trigger whose account is missing gets the game's own (else MariaDB answers error 1449 when a character is deleted).
+- **Not proven.** The real engine on the restored data (a stand-in runs in its unit), the owner's target and key, ssh, gpg, the website. The Linux kit
+  (`/opt/chaos-trial`) neither: its database stops with the game, so `--replace` cannot run there.
 ## Monster level: no skull, no spread (O326, engine patch 0082)
 Owner 2026-10-29 (pt-BR): "monstros com caveira ainda estao muito fortes, tire a mecanica da caveira". Coordinator
 decision: no skull, and no weaker monsters on average; the complaint is the high rolls.
@@ -40771,6 +40785,7 @@ never a guess.
 | `patch_notes` | `data/patchnotes/LAUNCHDATE.md` and `.pt-br.md` | | either missing; skipped (OK, "not checked") while no launch date is set |
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest database dump of the backup folder (`CHAOS_BACKUP_DIR/db/chaos-db-*.sql.gz`, `backup.sh`); a `.partial` of a killed run, the data archive and other files do not count | none | 24 hours old or more |
+| `offsite` | the copy off the machine (gate B13), the same with `--beta`: a target in the env file (`CHAOS_BACKUP_REMOTE` or `CHAOS_BACKUP_RSYNC`) and `.offsite_last` of the backup folder, which `backup_offsite.sh` writes with its log line `offsite: done`. The target is not asked and never printed | no target ("offsite: not configured" proves nothing), nothing ever sent, no database dump in the last copy, 26 hours old or more | the copy is not encrypted |
 | `checkout` | the checkout of `CHAOS_REPO`: branch, short commit, clean or dirty | not a checkout | dirty, or not on `main` (a detached head at the commit `main` points to counts as main) |
 | `mc_salt` | the length of `CHAOS_MC_SALT` in the env file (the /ipallow salt, "Multi-client"; the value is never read out) | missing, empty or below 32 characters (every allowance would end at the next restart), or no env file | |
 
