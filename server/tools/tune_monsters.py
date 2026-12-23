@@ -287,6 +287,15 @@ CAMPAIGN_BAND = [('the_well_ghoul', 15, 4861, 200, 80), ('grael', 80, 19258, 140
 for _f, _L, _hp, _sp, _hit in CAMPAIGN_BAND:
     TUNING['campaign_bosses/' + _f + '.xml'] = dict(health=_hp, experience=_hp, speed=_sp, level=(_L, _L), hit=_hit)
 
+# O1083: the chapter bosses of the Reaches (the post-campaign, chapters II to V): the act bosses' rules at levels 1000 to 2500 (health of
+# boss_length_model.py, the strongest hit at most 25% of the median class's health, campaign_boss_model.py). The experience is three times a
+# hunt monster's of the level (late_targets), so a chapter boss is worth its walk.
+REACHES_BAND = [('orvhast_the_moonless', 1000, 79719, 46, 1800), ('serravine_the_shattered_pane', 1500, 80098, 40, 2100),
+                ('threnmaw_the_endless', 2000, 88022, 36, 1560), ('noctivar_the_last_horizon', 2500, 88503, 34, 2450)]
+for _f, _L, _hp, _sp, _hit in REACHES_BAND:
+    TUNING['campaign_bosses/' + _f + '.xml'] = dict(health=_hp, experience=3 * late_targets(_L)['experience'], speed=_sp,
+                                                    level=(_L, _L), hit=_hit)
+
 
 def pack30_targets(L):
     """a hunting monster under level 650 on the pack 30 template: the Cunning Hyaena (650: health 12,600, experience 4,300,

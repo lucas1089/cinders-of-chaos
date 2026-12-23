@@ -2,7 +2,7 @@
 """The O948 hunt monsters (the Crimson Lich, the Stormguard) join their hunts once the client has pair 118. install_all.py step
 `bananamonsters`.
 
-usage: python3 -I install_banana_monsters.py DATA_DIR [--dry-run] [--swaps CSV] [--map CSV] [--spawn PATH]
+usage: python3 -I install_banana_monsters.py DATA_DIR [--dry-run] [--looks-only] [--swaps CSV] [--map CSV] [--spawn PATH]
 
 Client pair 118 holds their outfits 3764-3765 (client/tools/sprites/gen_banana_monsters.py, README "Crimson Lich and Stormguard (O948)"),
 redrawn from our own O847 monster art. Their monster files are ours (data/monster/monsters/chaos, registered by the `monsters` step) and
@@ -65,6 +65,7 @@ def read_map(path=MAP):
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     dry = '--dry-run' in args
+    looks_only = '--looks-only' in args   # a generated world (install_apex_hunts.py, O1083)
     opts = {}
     for k in ('--swaps', '--spawn', '--map', '--later'):
         if k in args:
@@ -80,6 +81,8 @@ def main(argv=None):
     print(why)
     if not ok:
         return 0
+    if looks_only:
+        return X.run_looks(data_dir, read_map(opts.get('--map', MAP)), read_later(opts.get('--later', LATER_MAP)), dry, opts.get('--spawn'))
     swaps = read_swaps(opts.get('--swaps', SWAPS))
     sp = opts.get('--spawn') or X.spawn_file(data_dir)
     if not sp or not os.path.exists(sp):

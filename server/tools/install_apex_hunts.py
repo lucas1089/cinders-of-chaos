@@ -2,7 +2,7 @@
 """The ten hunt monsters of levels 2100-2500 (O763) join the six O759 hall hunts once the client has pair 84.
 install_all.py step `apexhunts`.
 
-usage: python3 -I install_apex_hunts.py DATA_DIR [--dry-run] [--swaps CSV] [--map CSV] [--spawn PATH]
+usage: python3 -I install_apex_hunts.py DATA_DIR [--dry-run] [--looks-only] [--swaps CSV] [--map CSV] [--spawn PATH]
 
 Client pair 84 holds their outfits 3734-3743 (client/tools/sprites/gen_apex_monsters.py, README "Hunt monsters above level 2000 (O763)").
 Their monster files are ours (data/monster/monsters/chaos, registered by the `monsters` step) and keep a stand-in look of pair 83 in the
@@ -22,6 +22,11 @@ chaosClientPair is 84 or more (client_pair.py, README "Client pair guard"):
     health of its file, its new look), a row of a new monster gets its new look, in the order of the pool (level, then name).
 A swap whose plan has no block in the spawn file, or a new monster without a file or with a look that is neither of its map row, stops the step (exit 1). Below pair 84 the step
 prints a WARNING line and changes nothing; a second run changes nothing. --dry-run writes nothing.
+
+--looks-only (O1083): for a generated world (install_all.py passes it when the map is one). Such a world names these monsters in its own
+spawn file (the campaign world, chapter V of the Reaches), and has none of the base hunts: no pack moves, the monster files take their new
+look all the same, and the pool rows of the monsters the world spawns get their count and look. install_owner_monsters.py,
+install_pack_monsters.py and install_banana_monsters.py take the same flag and use run_looks() below.
 """
 import csv
 import os
@@ -210,9 +215,73 @@ def write(path, text):
     os.replace(tmp, path)
 
 
+def write_all(writes):
+    for p, t in writes:
+        if p.endswith('-spawn.xml'):
+            write(p, t)
+        else:
+            with open(p + '.tmp', 'w', encoding='utf-8', newline='') as f:
+                f.write(t)
+            os.replace(p + '.tmp', p)
+
+
+def run_looks(data_dir, looks, later=None, dry=False, spawn=None):
+    """--looks-only: the monster files of `looks` ({name: (stand-in, new look)}) take their new look (or keep the one of a later
+    map, `later` {name: look}), and each of them the loaded world spawns has its pool row; the spawn file is only read. -> exit code"""
+    later = later or {}
+    sp = spawn or spawn_file(data_dir)
+    counts = {}
+    if sp and os.path.exists(sp):
+        with open(sp, encoding='latin-1', newline='') as f:
+            counts = spawn_counts(f.read())
+    stats, wears, writes, bad, moved = {}, {}, [], [], 0
+    for name in sorted(looks):
+        old, new = looks[name]
+        p = monster_path(data_dir, name)
+        if p is None:
+            bad.append('%s: no monster file of ours under %s' % (name, MONSTER_DIR))
+            continue
+        with open(p, encoding='utf-8', newline='') as f:
+            mt = f.read()
+        out, state = retype(mt, {old}, new)
+        cur = re.search(r'<look\s+type="(\d+)"', mt)
+        wear = new
+        if state == 'other' and cur and int(cur.group(1)) == later.get(name):
+            wear, state = later[name], 'done'
+        if state == 'other':
+            bad.append('%s: %s has a look that is neither %d nor %d' % (name, os.path.relpath(p, data_dir), old, new))
+            continue
+        if state == 'moved':
+            moved += 1
+            writes.append((p, out))
+        st = monster_file(data_dir, name)
+        if counts.get(name) and st:
+            stats[name], wears[name] = st[:3] + (wear,), wear
+    for line in bad:
+        print('ERROR', line)
+    if bad:
+        return 1
+    print('looks only (a generated world): %d monster file(s) moved to their new look, %d already there; %d of them spawn on it' % (
+        moved, len(looks) - moved, len(stats)))
+    pool = os.path.join(data_dir, POOL)
+    if os.path.exists(pool):
+        with open(pool, encoding='utf-8', newline='') as f:
+            ptext = f.read()
+        out, set_, added = pool_text(ptext, set(stats), counts, stats, wears)
+        print('bounty_pool.lua: %d rows set, %d rows added' % (set_, added))
+        if out != ptext:
+            writes.append((pool, out))
+    if dry:
+        print('dry run: nothing written (%d files would change)' % len(writes))
+        return 0
+    write_all(writes)
+    return 0
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     dry = '--dry-run' in args
+    looks_only = '--looks-only' in args
     opts = {}
     for k in ('--swaps', '--spawn', '--map'):
         if k in args:
@@ -228,6 +297,8 @@ def main(argv=None):
     print(why)
     if not ok:
         return 0
+    if looks_only:
+        return run_looks(data_dir, read_map(opts.get('--map', MAP)), None, dry, opts.get('--spawn'))
     swaps = read_swaps(opts.get('--swaps', SWAPS))
     sp = opts.get('--spawn') or spawn_file(data_dir)
     if not sp or not os.path.exists(sp):
@@ -276,13 +347,7 @@ def main(argv=None):
     if dry:
         print('dry run: nothing written (%d files would change)' % len(writes))
         return 0
-    for p, t in writes:
-        if p.endswith('-spawn.xml'):
-            write(p, t)
-        else:
-            with open(p + '.tmp', 'w', encoding='utf-8', newline='') as f:
-                f.write(t)
-            os.replace(p + '.tmp', p)
+    write_all(writes)
     return 0
 
 

@@ -538,6 +538,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                lower monsters of the six O759 hall hunts by data/monster/apex_hunt_swaps.csv (the plans' spawn blocks, names only) and
                get their rows and spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 84, README
                "Client pair guard" and "Hunt monsters above level 2000 (O763)"; right after contentareas
+               On a generated world this step and ownermonsters, packmonsters, bananamonsters run with --looks-only (O1083): the looks
+               and the pool rows of the monsters the world spawns, no pack of a base hunt moves
   ownermonsters tools/install_owner_monsters.py   the owner's own hunt monsters (O841: the Ghoul Shaman, client pair 94, outfit 3747) take
                the packs of data/monster/owner_hunt_swaps.csv (the Rimeshroud Revenant's in Hushbone Barrows; the plans' spawn blocks,
                names only), wear their outfit and get their rows and spawn counts in the installed bounty pool; waits for config.lua
@@ -1408,10 +1410,6 @@ OLD_MAP_STEPS = {
     'houses': 'base street names by base house id (tools/base_house_names.csv)',
     'rewardchests': 'quest chests of the base map and the placed areas, by position',
     'contentareas': 'planned areas placed into the map with hall portals at base map positions',
-    'apexhunts': 'packs of six base hall hunts in the spawn file',
-    'ownermonsters': 'packs of a base hunt (Hushbone Barrows) in the spawn file',
-    'packmonsters': 'packs of two base hunts in the spawn file',
-    'bananamonsters': 'packs of two base hunts in the spawn file',
     'importrooms': 'imported rooms with teleports to base map positions',
     'realmfrontier': 'the Realm War Frontier zones and their portals on the base map',
     'mapfixes': 'teleport fixes of tools/teleport_fixes.csv at base map positions',
@@ -1443,6 +1441,11 @@ def generated_world_active(target, ctx):
             return os.path.basename(os.path.normpath(ctx['world_dir']))
     m = install_world.installed_world(target)
     return m.get('world') if m else None
+
+
+def looks_only(server, ctx):
+    """the flag of the monster steps that move packs of base hunts (O1083): on a generated world they set the looks only"""
+    return ['--looks-only'] if generated_world_active(server, ctx) else []
 
 
 def step_gems(server, data, ctx):
@@ -2150,7 +2153,7 @@ STEPS.insert(STEPS.index('contentareas') + 1, 'mapfixes')  # after contentareas 
 
 def step_apexhunts(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 84) is in the tool; its warning reaches the report.
-    return tool_result_warn(run_tool([tool('install_apex_hunts.py'), data], 'install_apex_hunts.py'))
+    return tool_result_warn(run_tool([tool('install_apex_hunts.py'), data] + looks_only(server, ctx), 'install_apex_hunts.py'))
 
 
 STEPS.insert(STEPS.index('contentareas') + 1, 'apexhunts')  # right after contentareas wrote the plans' spawn blocks (O763, pair 84)
@@ -2230,7 +2233,7 @@ STEPS.insert(STEPS.index('aniversario') + 1, 'wanderingpaths')  # the Wandering 
 
 def step_ownermonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 94) is in the tool; its warning reaches the report.
-    return tool_result_warn(run_tool([tool('install_owner_monsters.py'), data], 'install_owner_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_owner_monsters.py'), data] + looks_only(server, ctx), 'install_owner_monsters.py'))
 
 
 STEPS.insert(STEPS.index('apexhunts') + 1, 'ownermonsters')  # the owner's monsters (O841, pair 94), after the apex swaps, before importrooms
@@ -2256,7 +2259,7 @@ STEPS.insert(STEPS.index('obliquemonsters') + 1, 'realmwarbosses')  # O864 (pair
 
 def step_packmonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 109) is in the tool; its warning reaches the report.
-    return tool_result_warn(run_tool([tool('install_pack_monsters.py'), data], 'install_pack_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_pack_monsters.py'), data] + looks_only(server, ctx), 'install_pack_monsters.py'))
 
 
 STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 109), the pack monsters, after every step that sets a look
@@ -2264,7 +2267,7 @@ STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 10
 
 def step_bananamonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 118) is in the tool; its warning reaches the report.
-    return tool_result_warn(run_tool([tool('install_banana_monsters.py'), data], 'install_banana_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_banana_monsters.py'), data] + looks_only(server, ctx), 'install_banana_monsters.py'))
 
 
 STEPS.insert(STEPS.index('packmonsters') + 1, 'bananamonsters')  # O948 (pair 118), the Crimson Lich and the Stormguard, after packmonsters

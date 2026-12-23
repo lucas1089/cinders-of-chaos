@@ -24,7 +24,7 @@ end
 -- ---------------------------------------------------------------- the list
 local index = K.build(cfg)
 check(#index.problems == 0, "config has no problems: " .. table.concat(index.problems, "; "))
-check(index.total == 11, "eleven bosses (about 11 points; O1052: the boss of chapter I of the Reaches)")
+check(index.total == 15, "fifteen bosses (about 15 points; O1052, O1083: the bosses of the five chapters of the Reaches)")
 local worldBosses = 0
 for _, b in ipairs((Chaos.worldBoss or {}).bosses or {}) do
 	check(K.isBoss(index, b.name) ~= nil, "world boss listed: " .. b.name)
@@ -48,11 +48,11 @@ local bad = K.build({maxId = 5, bosses = {{id = 1, name = "A"}, {id = 1, name = 
 check(#bad.problems == 3 and bad.total == 1, "bad config entries are reported and skipped")
 
 -- counting / state
-local flags = {[1] = true, [6] = true, [15] = true}
+local flags = {[1] = true, [6] = true, [19] = true}
 local function has(id) return flags[id] == true end
 check(K.count(index, has) == 2, "only listed bosses count")
 local st = K.state(index, has)
-check(st.got == 2 and st.total == 11 and st.label == "Boss points 2/11" and #st.bosses == 11, "state")
+check(st.got == 2 and st.total == 15 and st.label == "Boss points 2/15" and #st.bosses == 15, "state")
 check(st.bosses[1].done and not st.bosses[2].done and st.bosses[6].done, "state flags")
 
 -- killers: damage map + last hit / most damage, each once, stable
@@ -200,7 +200,7 @@ local toastsBefore = tank.toasts or 0
 check(toastsBefore >= 1, "a toast was sent")
 local lastInfo
 for _, s in ipairs(sentOpcodes) do if s.player == tank and s.action == "bossPoints" then lastInfo = s.data end end
-check(lastInfo and lastInfo.got == 1 and lastInfo.total == 11 and lastInfo.label == "Boss points 1/11", "window info sent")
+check(lastInfo and lastInfo.got == 1 and lastInfo.total == 15 and lastInfo.label == "Boss points 1/15", "window info sent")
 local sentPoints = false
 for _, s in ipairs(sentOpcodes) do if s.player == tank and s.action == "sendPoints" then sentPoints = s.data end end
 check(sentPoints == base + 1, "free points refreshed after the kill")
@@ -230,7 +230,7 @@ registered.ChaosBossPointsLogin.onLogin(veteran)
 check(B.count(veteran) == 4, "retro: Kaelgor (stat), Rotmother + Ul'thazmor (bestiary), Warden (Trial stage)")
 check(veteran.storage[cfg.storageBase] == cfg.retroVersion, "retro marked done")
 local retroText = texts[#texts].text
-check(retroText:find("+4", 1, true) and retroText:find("Boss points 4/11", 1, true), "retro message")
+check(retroText:find("+4", 1, true) and retroText:find("Boss points 4/15", 1, true), "retro message")
 dbRows.bestiary[201]["apocalypse"] = 5
 registered.ChaosBossPointsLogin.onLogin(veteran)
 check(B.count(veteran) == 4, "retro runs once (a later kill counts through the death event)")

@@ -45731,7 +45731,7 @@ must parse with the guard's scanner, and the copy must carry the source's sha256
 **Steps that assume the base map.** While the marker names the mapName of `config.lua`, or a run installs a world, these
 steps of `install_all.py` are skipped with a WARNING each (`OLD_MAP_STEPS`). They patch positions, ids or spawn entries
 of the base map, or place content at them: `spawns`, `spawnfields`, `huntroofs`, `towns`, `houses`, `rewardchests`,
-`contentareas`, `apexhunts`, `ownermonsters`, `packmonsters`, `bananamonsters`, `importrooms`, `realmfrontier`,
+`contentareas`, `importrooms`, `realmfrontier`,
 `mapfixes`, `deadholes`, `startchest`, `templetidy`, `lavaedges`, `cryptfloors`, `huntgates`, `huntannexes`,
 `waystonetrim`, `questshowcase`, `decorflamesmap`, `xmascheck`, `hubnpcs`, `poi`. `lategame` runs safely: it writes the
 experience stages only and leaves the spawn rows of `late_game_spawns.csv` out. The run ends with one line that counts
@@ -46712,6 +46712,53 @@ hunts go on in a fourth continent, Os Confins (The Reaches), linked on foot like
   A Jornada and Os Confins), only when the character has a post zone.
 - **Experience.** The stages fall from x15 at 701 to x4 from 2460 (`late_game.py` LATE_STAGES, see "Experience
   stages"). Paragon starts at 1000, so past it the boss first kills are the steady Paragon source.
+
+## The Reaches, chapters II to V (O1083) (`campaign_world.json`, `monster/monsters/chaos/campaign_bosses/`, `tools/install_apex_hunts.py`)
+
+Owner 2026-12-23: "pode criar as caçadas acima do nível 1000". The campaign world had no hunt past 700. The Reaches go on to
+level 2500 now: 26 hunts in four chapters, in the pattern of chapter I (O1052). Chapter II (700-1000) is the bridge: the chapters open in
+order, so a hunt of level 1000 behind an empty stretch of 300 levels would not be reached.
+
+| Chapter | Levels | City | Hunts (first level) | Boss |
+|---|---|---|---|---|
+| II: Terras sem Lua | 700-1000 | the city before | Mármore Negro (700), Mata das Bruxas (750), Cripta do Pranto (805), Enseada dos Corsários (845), Brejo das Presas (895), Ilha do Vento Branco (945) | Orvhast the Moonless |
+| III: Reino de Vidro | 1000-1500 | Vigia de Vidro | Fundição de Escória (1000), Charneca Escaldada (1070), Relicário Oco (1140), Salões do Crepúsculo (1210), Covas do Verme (1250), Lodo da Forca (1290), Serra dos Calafrios (1390) | Serravine the Shattered Pane |
+| IV: Abismo Aberto | 1490-2000 | the city before | Ermo da Bigorna (1490), Bosque da Carniça (1570), Cofres do Pavor (1650), Santuário Pálido (1750), Cicatriz do Mundo (1820), Cratera da Meia-Noite (1900) | Threnmaw the Endless |
+| V: O Fim do Mapa | 2000-2500 | Último Farol | Atoleiro Sombrio (2000), Estepe da Ira (2090), Travessia da Mágoa (2180), Vilarejo das Cinzas (2280), Veios de Brasa (2350), Necrópole da Lanterna (2390), Goela Umbral (2450) | Noctivar the Last Horizon |
+
+- **Hunts.** Each names its monsters (all within 60 levels of its band) and the planner plan it comes from (`from`). Every level from
+  400 to 2500 has a hunt, every band of the Forge's health panel from 700 on at least three (`world_gen_test.py`).
+- **Cities.** Two small ones: Vigia de Vidro (chapter III) and Último Farol (chapter V). Chapters II and IV use the city before them.
+  The Keeper of the Pinnacle (level 1800) moves to Vigia de Vidro by the rule of `npc_home`; no other level NPC moves.
+- **Bosses.** Four of our own, in `campaign_bosses_config.lua` with `post = true`: 150 s alone for the median class at the level
+  (`boss_length_model.py` CAMPAIGN_BOSSES), the strongest hit at most 25% of its health, the hit cap of the act bosses
+  (`campaign_boss_model.py`), a profile each in `boss_mechanics_config.lua` (Noctivar has three phases). The dungeon bosses of these levels
+  are not used: their health belongs to the dungeon and their kill to its quest. Each wears a big outfit of the pair that no other
+  monster has (3211, 1175, 3223, 3219); no outfit made for them and no effect layer of their own yet.
+- **Reward.** The first kill of each gives a boss point (`bosspoints_config.lua` ids 12-15), as Vharzul's.
+- **Monsters of 2100-2500 on a generated world.** The steps `apexhunts`, `ownermonsters`, `packmonsters` and `bananamonsters` were
+  skipped there as base map steps, so 15 monsters would have kept their stand-in looks. They run with `--looks-only` now: the
+  monster files take the new look, the bounty pool gets a row for each one the world spawns, no pack moves.
+- **Every chapter is one piece of land.** With 34 areas the layout first grew chapter III on both sides of chapter I's land bridge: a land
+  tile belongs to the act of its nearest area, so chapter III was in two parts, and in each copy half of it could not be reached. A box is
+  placed only where no act's land lies across a way of the layout's tree now (`world_continent.py` `uncut`, `CORRIDOR`), and
+  `world_campaign.layout_errors` names a cut in a tenth of a second, before anything compiles (`cut_ways`, `world_gen_test.py`).
+- **A passage between two acts joins open land.** It took the crossing nearest the last hunt, and one began on 24 tiles of land the hill of
+  the Faceless Throne closed round: nobody could walk on to the Reaches. A pocket of fewer than `PASS_POCKET` (400) tiles is passed over
+  now (`act_passage`, `world_gen_test.py`).
+- **Build time.** The world is about twice as large. The coast mend looks at the coast only, not at the whole map each round (same tiles,
+  held on 60 random coasts), the view check reads its tiles in one array, and the build runs with the cyclic garbage collector off.
+- **Audit.** `campaign_audit.py` reads the hits of our own monster files too (`own_hit_rows`), so no hunt is `unmeasured` by the one
+  hit rule.
+- **Installing.** The new land lies north of the old one, so every place of the campaign moves. A server needs the world installed
+  again: the workflow World release, then the admin app, Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado.
+
+- **Roads over rock.** The mud road has no edge with the rock and rift floors. `road_over_rock` gives the bare earth of the coast
+  art to the road tiles within two tiles of such a floor: its edge lies over any floor.
+  `join_floors` gives the small patches their neighbour's floor first, with the roads left out, and lays a strip of earth one
+  tile wide where two big floors meet with no edge (`earth_seams`).
+- **A black position alone.** `fill_view_black` walks out from the tiles beside the black. A position with none beside it now
+  takes the ground of the nearest tile.
 
 ## No black in view of the campaign (O1063) (`tools/world_campaign.py`)
 

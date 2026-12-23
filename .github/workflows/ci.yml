@@ -3573,7 +3573,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.campaign_audit == 'true') }}
     runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
-    timeout-minutes: 25  # ~3-5 min across 4 cores
+    timeout-minutes: 40  # O1083: 55 zones; the last pass over the whole world runs on one core
     steps:
       - uses: actions/checkout@v4
 
