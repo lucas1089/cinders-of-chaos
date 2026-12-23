@@ -136,8 +136,8 @@ return {
 			"Cesta de Brasas",
 		["Ember Easter"] =
 			"Páscoa das Brasas",
-		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 19:00."] =
-			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 19:00.",
+		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 18:00."] =
+			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 18:00.",
 		["Happy Easter, |PLAYERNAME|! Bring me ember {eggs} and pick a gift."] =
 			"Feliz Páscoa, |PLAYERNAME|! Traga {ovos} de brasa e escolha um presente.",
 		["May the old fire keep you warm, |PLAYERNAME|."] =
@@ -1175,6 +1175,9 @@ return {
 		["Welcome to Cinders of Chaos"] = "Bem-vindo a Cinders of Chaos",
 		["Welcome, %s the %s.\n\nYour starter kit is in your backpack. Next steps:\n- Hero > Spellbook (Alt+S): every spell of your class and what it does.\n- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n- The store (top menu, Economy): temple scrolls, stamina and services.\n- Cinderhold is the main city: the great purple teleport north of its temple leads to the teleport room, a portal to a hunt of every level.\n- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n%s"] =
 			"Bem-vindo, %s, o %s.\n\nSeu kit inicial está na sua mochila. Próximos passos:\n- Herói > Spellbook (Alt+S): todas as magias da sua classe e o que cada uma faz.\n- A árvore passiva (menu do topo, Character): um ponto a cada 2 níveis acima do nível 8, mais devagar depois.\n- Aventura > Bounty Board: contratos diários que pagam ouro e Orbs of Upheaval.\n- A loja (menu do topo, Economy): pergaminhos do templo, stamina e serviços.\n- Cinderhold é a cidade principal: o grande teleporte roxo ao norte do templo leva à sala de teleportes, um portal para uma caçada de cada nível.\n- O menu do topo tem todas as janelas do jogo: dungeons, a torre, as diárias, o banco e o stash.\n\n%s",
+		-- the same for the campaign world, where a new character lives in Brenmoor (newplayer_config.lua welcome.campaign)
+		["Welcome, %s the %s.\n\nYour starter kit is in your backpack. Next steps:\n- Hero > Spellbook (Alt+S): every spell of your class and what it does.\n- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n- The store (top menu, Economy): temple scrolls, stamina and services.\n- Brenmoor is your first city: traders and services in its market, the campaign's quests with Warden Ysolde, the hunts a walk away.\n- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n%s"] =
+			"Bem-vindo, %s, o %s.\n\nSeu kit inicial está na sua mochila. Próximos passos:\n- Herói > Spellbook (Alt+S): todas as magias da sua classe e o que cada uma faz.\n- A árvore passiva (menu do topo, Character): um ponto a cada 2 níveis acima do nível 8, mais devagar depois.\n- Aventura > Bounty Board: contratos diários que pagam ouro e Orbs of Upheaval.\n- A loja (menu do topo, Economy): pergaminhos do templo, stamina e serviços.\n- Brenmoor é sua primeira cidade: comerciantes e serviços no mercado, quests da campanha com a Guardiã Ysolde e caçadas a uma caminhada.\n- O menu do topo tem todas as janelas do jogo: dungeons, a torre, as diárias, o banco e o stash.\n\n%s",
 		["Welcome to Cinders of Chaos! Your kit is in your backpack. Everything else is in the menu at the top."] =
 			"Bem-vindo a Cinders of Chaos! Seu kit está na sua mochila. Todo o resto está no menu do topo.",
 		["A gift waits for you at level %s."] = "Um presente espera por você no nível %s.",
@@ -1192,10 +1195,12 @@ return {
 		["You leave the island at once and get the rest of your starter kit at the temple of Cinderhold. You cannot come back."] =
 			"Você sai da ilha na hora e recebe o resto do seu kit inicial no templo de Cinderhold. Não dá para voltar.",
 		["Start tutorial"] = "Começar tutorial",
-		["The tutorial island is closed: you start in Cinderhold at level 8 with your full kit."] =
-			"A ilha do tutorial está fechada: você começa em Cinderhold no nível 8 com seu kit completo.",
+		["The tutorial island is closed: you start at the temple, at level 8, with your full kit."] =
+			"A ilha do tutorial está fechada: você começa no templo, no nível 8, com seu kit completo.",
 		["Welcome to Cinders of Chaos! You start in Cinderhold at level 8, wearing your kit. Set up your helper in one click."] =
 			"Bem-vindo a Cinders of Chaos! Você começa em Cinderhold no nível 8, usando seu kit. Configure seu helper com um clique.",
+		["Welcome to Cinders of Chaos! You start in Brenmoor at level 8, wearing your kit. Set up your helper in one click."] =
+			"Bem-vindo a Cinders of Chaos! Você começa em Brenmoor no nível 8, usando seu kit. Configure seu helper com um clique.",
 		["Set up your helper in one click: press Auto setup."] = "Configure seu helper com um clique: aperte Configuração automática.",
 		["Skip to Cinderhold"] = "Pular para Cinderhold",
 		["Welcome to the Isle of First Blood"] = "Bem-vindo à Isle of First Blood",

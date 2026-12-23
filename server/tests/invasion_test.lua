@@ -140,6 +140,24 @@ do -- random daily invasion
 			ok(minutes >= 90, "random start 90 minutes from the scheduled one")
 		end
 	end
+	-- full hours: the shipped rule (never on a Saturday, never within minGapMinutes of a scheduled one)
+	local own = dofile("data/scripts/chaos/invasion_config.lua")
+	c.schedule, c.random = own.schedule, {chance = 100, hours = own.random.hours, skipWeekdays = own.random.skipWeekdays,
+		minGapMinutes = own.random.minGapMinutes, salt = own.random.salt}
+	local at = {}
+	for d = 0, 60 do
+		local r = I.randomStart(c, T(2026, 5, 1, 12) + d * 86400)
+		local w = ChaosTimezone.date("*t", T(2026, 5, 1, 12) + d * 86400).wday
+		eq(r ~= nil, w ~= 7, "a surprise on every day but Saturday")
+		if r then
+			local hm = ChaosTimezone.date("*t", r.at)
+			eq(hm.min, 0, "on the full hour")
+			ok(hm.hour == 22 or (hm.hour == 19 and w ~= 1 and w ~= 4), "19:00 only without a scheduled invasion")
+			at[hm.hour] = true
+		end
+	end
+	ok(at[19] and at[22], "both hours are used")
+	c.random = {chance = 100, fromHour = 12, toHour = 23, minGapMinutes = 90, salt = 5}
 	-- avoidHours
 	c.schedule = {}
 	c.random.avoidHours = {15, 21}

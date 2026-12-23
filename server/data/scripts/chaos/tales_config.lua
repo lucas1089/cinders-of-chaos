@@ -51,9 +51,11 @@ local config = {
 	-- player storages (server/README.md "Storage keys"). Block 7101500-7101549: +0 language (1 en, 2 pt); slot s from 1
 	-- to `slots`: base + 1 + s = state (0 or -1 not taken, 1..n the step in progress, 100 done), base + 21 + s = the
 	-- step's count. Block 7101560-7101599 (`ext`) for the slots after `slots`: ext.base + n = state, ext.base +
-	-- ext.count + n = count, n = s - slots - 1 (slots 20-39). A slot is never reused.
+	-- ext.count + n = count, n = s - slots - 1 (slots 20-39). Block 7102120-7102219 (`forge`, O1086) the same way for the
+	-- hunts of forge_hunts_config.lua (slots 40-89). A slot is never reused.
 	storage = {base = 7101500, lang = 0, state = 1, count = 21, last = 7101549, slots = 19,
-		ext = {base = 7101560, count = 20, last = 7101599}},
+		ext = {base = 7101560, count = 20, last = 7101599},
+		forge = {first = 40, base = 7102120, count = 50, last = 7102219}},
 	done = 100,
 
 	-- the visit steps: the characters waiting for one are checked this often; every visitSweep checks all online
@@ -1038,6 +1040,24 @@ local config = {
 				.. "história é tão sua quanto minha."}}
 	}
 }
+
+-- O1086: the tales of the hunts made in the Forge, each only on a map that holds its hunt
+do
+	local function file(name)
+		for _, d in ipairs({"data/scripts/chaos/", "server/data/scripts/chaos/"}) do
+			local ok, t = pcall(dofile, d .. name)
+			if ok and type(t) == "table" then
+				return t
+			end
+		end
+	end
+	local made, core = file("forge_hunts_config.lua"), file("forge_hunts_core.lua")
+	if made and core then
+		for _, t in ipairs(core.tales(made, resolve)) do
+			config.tales[#config.tales + 1] = t
+		end
+	end
+end
 
 -- Offer a local species only when no original target appears in the campaign.
 -- Keep all original credit, including kills outside the generated hunts.

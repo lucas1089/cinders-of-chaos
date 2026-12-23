@@ -10,10 +10,11 @@ return {
 	-- Brasilia time without daylight saving: the game clock of timezone_config.lua (UTC plus its offset, ChaosTimezone),
 	-- so the slots do not move if the machine's zone is wrong, like every other schedule (O439). A number in
 	-- utcOffsetHours would pin another offset for these slots only (tests); leave it out.
-	-- the slots of a day (HH:MM, Brasilia): every 2 hours on the half hour, 08:30 to 00:30; quiet from 01:00 to 08:30.
-	-- Clear of the world boss (03 / 09 / 15 / 21:00 plus its fight) and of the invasions (Wed 19:30, Sun 17:30): a slot
+	-- the slots of a day (HH:MM, Brasilia): on the full hour, 08:00 to 00:00; quiet from 01:00 to 08:00.
+	-- At least 1 hour from every other event (owner 2026-12-23): the world boss has 03 / 09 / 15 / 21:00, and 18:00 to 22:00
+	-- belongs to the invasions, the weekend boss, the guild siege, the Ancestral Egg and the parade. A slot
 	-- that still finds an invasion or a world boss running is skipped (announced), the next one runs as usual.
-	slots = {"00:30", "08:30", "10:30", "12:30", "14:30", "16:30", "18:30", "20:30", "22:30"},
+	slots = {"00:00", "08:00", "10:00", "12:00", "13:00", "14:00", "16:00", "17:00", "23:00"},
 	-- the kinds in turn: slot i of Brasilia day d (days since 1970-01-01 there) runs rotation[(d x #slots + i - 1) % #rotation + 1].
 	-- 9 slots and 5 kinds: the same hour sees every kind within 5 days.
 	rotation = {"emberrush", "champion", "gathering", "ffa", "surge"},

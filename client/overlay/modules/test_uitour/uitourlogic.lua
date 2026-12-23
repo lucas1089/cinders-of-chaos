@@ -42,6 +42,8 @@ L.IGNORE = { howWindow = true, chaosTopBar = true, topBarHub = true, hubWindow =
 -- 2026-12-10: "showed no window" though the tracker was on the screen)
 L.HUD = {
   ['Task Tracker'] = 'bestiaryTracker',
+  ['Quest Tracker'] = 'goalsTracker',
+  ['Party'] = 'PartyWindow',
   ['Goal Tracker'] = 'goalsTracker',
 }
 
@@ -382,6 +384,21 @@ function L.diff(before, after, keep)
   return {added = outer(after, before), removed = outer(before, after)}
 end
 
+-- Party can be shorter than MIN_H. Only its own visibility transition counts,
+-- even when another window changes or the same list moves to a different parent.
+function L.partyKey(set)
+  local keep = L.hudSet('Party')
+  for k,w in pairs(set) do
+    if keep[w.id] and L.isWindowLike(w, keep) then return k end
+  end
+end
+
+function L.entryDiff(text, before, after)
+  if text ~= 'Party' then return L.diff(before, after, L.hudSet(text)) end
+  local old, new = L.partyKey(before), L.partyKey(after)
+  return {added = not old and new and {new} or {}, removed = old and not new and {old} or {}}
+end
+
 -- the index of the character to enter: the one named character, else the first; nil when the list is empty
 function L.pickCharacter(names, wanted)
   if type(names) ~= 'table' or #names == 0 then return nil end
@@ -425,6 +442,34 @@ function L.walkProbe(free)
       end
     end
   end
+end
+
+-- Test the title, body and lower edge after the map and other HUD layers settle.
+function L.auditWindow(rect, view, reaches)
+  local x, y, w, h = rect.x, rect.y, rect.width, rect.height
+  assert(w >= 24 and h >= 24 and x >= 0 and y >= 0 and x + w <= view.width and y + h <= view.height,
+    'window outside viewport')
+  for _,dy in ipairs({9, math.floor(h / 2), h - 10}) do
+    for _,dx in ipairs({10, math.floor(w / 2), w - 11}) do
+      assert(reaches(x + dx, y + dy), 'covered window at ' .. (x + dx) .. ',' .. (y + dy))
+    end
+  end
+end
+
+function L.auditCollection(data, widgets, expected, groups, violation)
+  assert(#data.rows > 0 and #data.rows == data.total, 'incomplete catalog')
+  assert(#widgets == #data.pity, 'incomplete pity panel')
+  local seen = {}
+  for _,p in ipairs(data.pity) do
+    assert(expected[p.key] ~= nil and not seen[p.key], 'unknown or duplicate pity row ' .. p.key)
+    if not expected[p.key] then violation(p.key) end
+    seen[p.key] = true
+  end
+  for key,on in pairs(expected) do assert(not on or seen[key], 'missing pity row ' .. key) end
+  for _,row in ipairs(data.rows) do
+    if groups[row.group] == false then violation(row.group) end
+  end
+  return 'collection rows ' .. #data.rows .. ' pity ' .. #widgets
 end
 
 function L.auditQueries(lang)

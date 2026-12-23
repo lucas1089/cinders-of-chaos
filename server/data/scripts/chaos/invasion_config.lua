@@ -20,15 +20,17 @@ return {
 	-- ======================================================================= when
 	-- weekdays: 1 = Sunday .. 7 = Saturday (nil = every day). area / faction: a key below or "random"
 	-- (the random pick depends only on the start time, so the warnings and the calendar name the real one).
-	-- The guild siege is Saturday 20:00 and the world boss 03/09/15/21:00: keep clear of them.
+	-- Owner 2026-12-23: events start on the full hour, at least 1 hour apart (tools/forge/calendar_test.py holds it for every
+	-- event of the server). World boss 03/09/15/21:00; 18:00 is the Ancestral Egg's, 20:00 the parade's, Saturday 19:00 and
+	-- 22:00 the weekend boss's and the guild siege's.
 	schedule = {
-		{weekdays = {4}, hour = 19, minute = 30, area = "random", faction = "random"}, -- Wednesday evening
-		{weekdays = {1}, hour = 17, minute = 30, area = "random", faction = "random"} -- Sunday afternoon
+		{weekdays = {4}, hour = 19, minute = 0, area = "random", faction = "random"}, -- Wednesday evening
+		{weekdays = {1}, hour = 19, minute = 0, area = "random", faction = "random"} -- Sunday evening
 	},
-	-- one surprise invasion on `chance` percent of the days, at a random minute between fromHour and toHour, at least
-	-- minGapMinutes away from a scheduled one and from the world boss hours (avoidHours). Decided by the date alone,
+	-- one surprise invasion on `chance` percent of the days, on one of `hours`, never on
+	-- `skipWeekdays` (Saturday: both hours are taken), at least minGapMinutes away from a scheduled one. Decided by the date alone,
 	-- so a restart does not roll again. Not shown in the calendar; announced 30 / 10 / 1 minutes before like the others.
-	random = {chance = 35, fromHour = 12, toHour = 23, minGapMinutes = 90, avoidHours = {15, 21}, salt = 7919},
+	random = {chance = 35, hours = {19, 22}, skipWeekdays = {7}, minGapMinutes = 60, salt = 7919},
 	-- O393 (owner 2026-11-03): an automatic start (schedule or random) goes ahead only with at least minOnline players
 	-- online of minLevel or more (else the horde turns back, announced) and cooldownMinutes after the last invasion
 	-- ended (else it is skipped, and so are its warnings). The /invasion staff commands ignore both. Memory only: a

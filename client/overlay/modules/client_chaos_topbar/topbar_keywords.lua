@@ -79,8 +79,7 @@ K.WORDS = {
   -- Adventure > Tasks
   ['Kill Tasks'] = 'kill count slayer tarefas matar',
   ['Task Tracker'] = 'tasks tracker rastreador tarefas',
-  ['Quest Tracker'] = 'quest tracker rastreador missoes',
-  ['Goal Tracker'] = 'goal achievement tracker rastreador metas',
+  ['Quest Tracker'] = 'quest tracker rastreador missoes goal metas objetivos',
   ['Goal Board'] = 'goal next pinnacle rift waystone set quadro metas proximas',
   -- Adventure > War
   ['Arena'] = 'pvp duel ranked duelo',

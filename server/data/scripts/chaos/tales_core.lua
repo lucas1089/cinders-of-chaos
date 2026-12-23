@@ -174,10 +174,14 @@ function M.tale(key)
 end
 
 -- slots 1..storage.slots live in the first block (+1 + slot state, +21 + slot count); the later slots in the second
--- block (storage.ext: +0 + n state, +count + n count, n = slot - storage.slots - 1)
+-- block (storage.ext: +0 + n state, +count + n count, n = slot - storage.slots - 1), the slots from storage.forge.first on
+-- (the Forge's hunts, O1086) in the third, the same way
 local function extOf(t)
 	local s = M.cfg().storage
 	local first = s.slots or 19
+	if s.forge and t.slot >= s.forge.first then
+		return s.forge, t.slot - s.forge.first
+	end
 	if s.ext and t.slot > first then
 		return s.ext, t.slot - first - 1
 	end
@@ -578,7 +582,7 @@ function M.problems(cfg)
 		slots[t.slot] = true
 		for _, k in ipairs({M.stateKey(t), M.countKey(t)}) do
 			local inBase = k > s.base + s.lang and k <= s.last
-			local inExt = s.ext and k >= s.ext.base and k <= s.ext.last
+			local inExt = (s.ext and k >= s.ext.base and k <= s.ext.last) or (s.forge and k >= s.forge.base and k <= s.forge.last)
 			if not inBase and not inExt then
 				bad(t, "storage " .. k .. " outside the blocks")
 			end

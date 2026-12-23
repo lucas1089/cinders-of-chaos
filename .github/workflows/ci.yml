@@ -125,6 +125,14 @@ jobs:
             exit 1
           fi
 
+      - name: Beta starter coins on a real MariaDB (races, crashes between statements, a killed database)
+        run: |
+          bash tools/ci/apt_install.sh mariadb-server mariadb-client python3-pymysql
+          # the test starts its own mariadbd; the system's profile would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+          /usr/bin/python3 -I server/tools/beta_grant_db_test.py --require
+
       - name: Exercise UI tour login, captures and failure logs with a fake client
         run: |
           bash tools/ci/apt_install.sh xvfb
@@ -133,7 +141,7 @@ jobs:
       - name: Check menu audit probes against a disposable overlay
         run: |
           temp=$(mktemp -d)
-          cp -r client/overlay/modules/{client_chaos_topbar,game_emberatlas,game_realmwar,test_uitour} "$temp/"
+          cp -r client/overlay/modules/{client_chaos_topbar,game_emberatlas,game_realmwar,game_collectionlog,test_uitour} "$temp/"
           (cd server && luajit ../tools/ci/ui_tour_probe.lua "$temp/")
 
       - name: Client unit tests (modules without client API)
@@ -1479,7 +1487,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/quest_guide_off_patch_test.py
 
-      - name: Campaign quest lines in the Quest Log (base patch 0263)
+      - name: Quest Log campaign lines and tracker button (base patches 0263 and 0267)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/questlog_patch_test.py
 
@@ -1898,6 +1906,9 @@ jobs:
           python3 -I tools/forge/health_test.py
           python3 -I tools/forge/npcmaker_test.py  # the NPC maker (O1082)
           python3 -I tools/forge/lootplan_test.py  # loot in bulk (O1084)
+          python3 -I tools/forge/campaign_test.py  # the campaign editor (O1085)
+          python3 -I tools/forge/hunt_test.py  # a whole hunt in one go (O1086)
+          python3 -I tools/forge/calendar_test.py  # the calendar of events (O1087)
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check
@@ -3567,6 +3578,7 @@ jobs:
         run: |
           python3 -I tools/ci/run_parallel.py --name areaplan <<'EOF'
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
+          python3 -I server/tools/campaign_spec_test.py   # the committed campaign world held to its rules without a build (O1085)
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
           python3 -I server/tools/plan_cache_test.py   # compiled plan cache (O974, campaign-audit job): every file a traced compile reads is in the planner digest, the key, the disk cache
           python3 -I server/tools/area_planner_test.py

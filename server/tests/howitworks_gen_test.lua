@@ -175,9 +175,9 @@ do -- the unlock card's rule (unlocks_config.lua rifts): a group of warn.partySi
 end
 ok(rowText("arena", "often", "en"):find("10 rewarded wins", 1, true), "arena: daily wins"); count()
 ok(rowText("raid", "often", "en"):find("Monday at 06:00", 1, true), "raid: weekly reset"); count()
-ok(rowText("siege", "often", "en"):find("Saturday at 20:00", 1, true), "siege: day and time"); count()
-ok(rowText("siege", "often", "pt"):find("sábado às 20:00", 1, true), "siege: pt day"); count()
-ok(rowText("invasion", "often", "en"):find("Wednesday 19:30 and Sunday 17:30", 1, true), "invasion: schedule"); count()
+ok(rowText("siege", "often", "en"):find("Saturday at 22:00", 1, true), "siege: day and time"); count()
+ok(rowText("siege", "often", "pt"):find("sábado às 22:00", 1, true), "siege: pt day"); count()
+ok(rowText("invasion", "often", "en"):find("Wednesday 19:00 and Sunday 19:00", 1, true), "invasion: schedule"); count()
 ok(rowText("bosses", "often", "en"):find("03:00, 09:00, 15:00, 21:00", 1, true), "world boss hours"); count()
 ok(rowText("tower", "death", "en"):find("never lose items", 1, true), "death rule text"); count()
 -- the launch is open (O463, launch_config.lua): the season card says "coming soon", with no date, in both languages
@@ -230,7 +230,7 @@ do
 	end
 	ok(row("arena", "who"):find("Level 77+", 1, true), "arena level follows the config"); count()
 	ok(row("arena", "often"):find("33 rewarded wins", 1, true), "arena wins follow the config"); count()
-	ok(row("siege", "often"):find("Monday at 20:00", 1, true), "siege day follows the config"); count()
+	ok(row("siege", "often"):find("Monday at 22:00", 1, true), "siege day follows the config"); count()
 	ok(row("tower", "who"):find("up to 9", 1, true), "tower party follows the run file value"); count()
 end
 -- the death text refuses a server that takes items

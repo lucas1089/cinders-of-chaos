@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 102,
   "out": 27,
-  "passive": 141,
+  "passive": 142,
   "place": 15,
   "staff": 24
  },
@@ -17571,6 +17571,13 @@
    "files": [
     "firsthour.lua"
    ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "forge_hunts": {
+   "files": [],
    "kind": "passive",
    "opcodes": [],
    "talkactions": [],

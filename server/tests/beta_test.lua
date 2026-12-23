@@ -2,7 +2,8 @@
 -- The beta switch (data/scripts/chaos/beta_core.lua, beta_config.lua): the starter coins are on only in the beta, due
 -- at a character's first login, the claim SQL. Then beta.lua against a mocked engine with an in-memory table: the
 -- first character of an account gets the coins once, a second character and a restart get nothing, beta off = nothing,
--- the message comes later in the player's language.
+-- the message comes later in the player's language. Failures, crashes and races: tests/beta_grant_test.lua (simulated),
+-- tools/beta_grant_db_test.py (a real MariaDB).
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1
@@ -42,58 +43,85 @@ ok(B.dueAtLogin(cfg, 0), "first login: due")
 ok(not B.dueAtLogin(cfg, 1700000000), "later login: not due")
 ok(B.dueAtLogin({enabled = true, starterCoins = 10, firstLoginOnly = false}, 1700000000), "any login when firstLoginOnly is off")
 ok(not B.dueAtLogin({enabled = false, starterCoins = 500}, 0), "beta off: not due")
+ok(B.dueAtLogin(cfg, 1700000000, true), "later login of a character whose first grant failed: due")
+ok(not B.dueAtLogin({enabled = false, starterCoins = 500}, 0, true), "beta off: a failed grant is not due either")
 eq(B.claimSql(7, 12, 500, 99),
-	"INSERT IGNORE INTO `chaos_beta_grants` (`account_id`, `kind`, `coins`, `player_id`, `granted_at`) VALUES (7, 'starter', 500, 12, 99)",
+	"INSERT IGNORE INTO `chaos_beta_grants` (`account_id`, `kind`, `coins`, `player_id`, `granted_at`, `state`) VALUES (7, 'starter', 500, 12, 99, 'pending')",
 	"claim sql")
 eq(B.claimSql(0, 12, 500, 99), nil, "no account")
 eq(B.claimSql("7 OR 1=1", 12, 500, 99), nil, "not a number")
-eq(B.grantedSql(7), "SELECT `coins` FROM `chaos_beta_grants` WHERE `account_id` = 7 LIMIT 1", "granted sql")
-ok(B.claimed(1), "row made")
-ok(not B.claimed(0), "row there before")
-ok(not B.claimed(nil), "no answer")
+eq(B.grantedSql(7), "SELECT `coins`, `state`, `credit_ref` FROM `chaos_beta_grants` WHERE `account_id` = 7 LIMIT 1", "granted sql")
+eq(B.grantedSql(7, true), B.grantedSql(7) .. " FOR UPDATE", "granted sql after the credit")
+ok(B.isPending({state = "pending"}), "pending row")
+ok(not B.isPending({state = "paid"}) and not B.isPending({state = "legacy"}) and not B.isPending(nil), "paid, old and no row: not pending")
+eq(B.stateText(nil), "not granted", "panel: no row")
+eq(B.stateText({state = "paid", coins = 500}), "granted 500", "panel: paid")
+ok(B.stateText({state = "pending", coins = 500}):find("owed 500", 1, true), "panel: pending")
+ok(B.stateText({state = "legacy", coins = 5000}):find("older version", 1, true), "panel: an old row says so")
 
 -- the SQL file has the same table as the engine's CREATE
 local sql = readFile("sql/chaos_beta.sql")
 ok(sql:find("CREATE TABLE IF NOT EXISTS `chaos_beta_grants`", 1, true) ~= nil, "sql file")
 ok(sql:find("PRIMARY KEY (`account_id`)", 1, true) ~= nil and B.SCHEMA:find("PRIMARY KEY (`account_id`)", 1, true) ~= nil,
 	"one row per account")
+for _, col in ipairs({"`state` varchar(8) NOT NULL DEFAULT 'legacy'", "`credit_ref` varchar(48) NOT NULL DEFAULT ''"}) do
+	ok(B.SCHEMA:find(col, 1, true) and B.MIGRATE:find("ADD COLUMN IF NOT EXISTS " .. col, 1, true), "beta.lua: " .. col)
+	ok(sql:find("  " .. col, 1, true) and sql:find("ADD COLUMN IF NOT EXISTS " .. col, 1, true), "sql file: " .. col)
+end
+-- the credit: coins and state in one statement, only for a pending row
+dofile("data/scripts/chaos/coin_buckets_core.lua")
+eq(ChaosCoinBuckets.claimCreditSql("c", "g", 7, "1-2-3'"), "UPDATE `c` JOIN `g` ON `g`.`account_id` = `c`.`account_id` SET " ..
+	"`c`.`pass` = LEAST(`c`.`pass`, GREATEST(0, `c`.`coins` - LEAST(`c`.`bought`, `c`.`coins`))), " ..
+	"`c`.`bought` = LEAST(`c`.`bought`, `c`.`coins`), `c`.`coins` = `c`.`coins` + `g`.`coins`, `g`.`state` = 'paid', " ..
+	"`g`.`credit_ref` = '1-2-3' WHERE `g`.`account_id` = 7 AND `g`.`state` = 'pending'", "credit sql")
 -- the pt-BR text exists
 local pt = dofile("data/scripts/chaos/i18n_strings.lua")["pt-BR"]
 local key = readFile("data/scripts/chaos/beta.lua"):match('Chaos%.t%(p, "([^"]+)"')
 ok(key ~= nil and pt[key] ~= nil, "pt-BR message")
 
 -- ====================================================================== engine
-local grants, coins = {}, {}
-local lastRowCount = 0
+local Mock = dofile("tests/fixtures/coin_sql_mock.lua")
+local grants, bank = {}, {coins = {}}
+local coins = bank.coins
 local cursor, nextId = {}, 0
 db = {
 	escapeString = function(s) return "'" .. tostring(s) .. "'" end,
 	query = function(q)
-		if q:find("CREATE TABLE", 1, true) then
+		if q:find("CREATE TABLE", 1, true) or q:find("ALTER TABLE", 1, true) then
 			return true
 		end
-		local acc, kind, n, pid, at = q:match("VALUES %((%d+), '(%a+)', (%d+), (%d+), (%d+)%)")
-		if q:find("INSERT IGNORE INTO `chaos_beta_grants`", 1, true) and acc then
+		local acc, kind, n, pid, at, state = q:match("^INSERT IGNORE INTO `chaos_beta_grants` .* VALUES %((%d+), '(%a+)', (%d+), (%d+), (%d+), '(%a+)'%)$")
+		if acc then
 			acc = tonumber(acc)
-			if grants[acc] then
-				lastRowCount = 0
-			else
-				grants[acc] = {kind = kind, coins = tonumber(n), player = tonumber(pid), at = tonumber(at)}
-				lastRowCount = 1
+			grants[acc] = grants[acc] or {kind = kind, coins = tonumber(n), player = tonumber(pid), at = tonumber(at), state = state, credit_ref = ""}
+			return true
+		end
+		local ref, paid = q:match("^UPDATE `chaos_shop_coins` JOIN `chaos_beta_grants` .*`credit_ref` = '([^']*)' WHERE `chaos_beta_grants`%.`account_id` = (%d+) " ..
+			"AND `chaos_beta_grants`%.`state` = 'pending'$")
+		if ref then
+			local g = grants[tonumber(paid)]
+			if g and g.state == "pending" and coins[tonumber(paid)] then
+				coins[tonumber(paid)] = coins[tonumber(paid)] + g.coins
+				g.state, g.credit_ref = "paid", ref
 			end
+			return true
+		end
+		if Mock.apply(bank, q) then
 			return true
 		end
 		error("unexpected query " .. q)
 	end,
 	storeQuery = function(q)
-		local rows
-		if q:find("ROW_COUNT()", 1, true) then
-			rows = {{n = lastRowCount}}
-		else
+		local acc = q:match("FROM `chaos_beta_grants` WHERE `account_id` = (%d+)")
+		if not acc then
 			error("unexpected query " .. q)
 		end
+		local row = grants[tonumber(acc)]
+		if not row then
+			return false
+		end
 		nextId = nextId + 1
-		cursor[nextId] = {rows = rows, i = 1}
+		cursor[nextId] = {rows = {row}, i = 1}
 		return nextId
 	end
 }
@@ -103,10 +131,7 @@ result = {
 	next = function(id) cursor[id].i = cursor[id].i + 1; return cursor[id].rows[cursor[id].i] ~= nil end,
 	free = function(id) cursor[id] = nil end
 }
-ChaosShop = {
-	addCoins = function(acc, n) coins[acc] = (coins[acc] or 0) + n end,
-	getCoins = function(acc) return coins[acc] or 0 end
-}
+ChaosShop = {} -- the store is loaded
 MESSAGE_EVENT_ADVANCE = 19
 local events, timers = {}, {}
 function CreatureEvent(name)
@@ -216,14 +241,18 @@ eq(grants[10], nil, "beta off: no grant row")
 eq(#off.msgs, 0, "beta off: no message")
 Chaos.beta.enabled = true
 
--- the store not loaded: nothing recorded, so the grant comes later
+-- the store not loaded: nothing recorded, so the grant comes later, to the same character too
 local saved = ChaosShop
 ChaosShop = nil
-login(newPlayer(1008, 11, 0))
+local early = newPlayer(1008, 11, 0)
+login(early)
 eq(grants[11], nil, "no store: no grant row")
+eq(early:getStorageValue(Chaos.storage.betaRetry), 1, "no store: the character is marked")
 ChaosShop = saved
-login(newPlayer(1009, 11, 0))
-eq(coins[11], 500, "store back: the grant")
+early.last = 1700000000
+login(early)
+eq(coins[11], 500, "store back: the grant at the next login")
+eq(early:getStorageValue(Chaos.storage.betaRetry), -1, "and the mark is gone")
 
 print = realPrint
 print(string.format("beta_test: %d checks, %d failures", checks, fails))

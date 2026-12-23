@@ -5,7 +5,7 @@
 --             daily cap); summons, bosses and the instanced modes never
 --   egg hunt  every Brasilia day eggs hide beside the temples (cfg.hunt); the first character to use one takes its gift
 --             (table chaos_easter_finds keeps the finds of the day across restarts)
---   boss      the Ancestral Egg hatches at 19:00 in a hunt of a random band (announced 10 minutes before), crumbles after
+--   boss      the Ancestral Egg hatches at 18:00 in a hunt of a random band (announced 10 minutes before), crumbles after
 --             30 minutes; every character that hurt it gets bonus eggs once a day
 --   exchange  Ovidia the Egg Keeper beside Cinderhold's temple; the window (game_easter) opens with her words (no chat
 --             command: the players have only !bless, tests/no_player_talkactions_test.lua)

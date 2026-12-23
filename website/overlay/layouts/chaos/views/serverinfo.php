@@ -49,7 +49,7 @@ $sections = array(
 	)),
 	'pvp' => array('PvP', array(
 		'<strong>Ranked arena</strong> (Adventure > Arena): 1v1 and 2v2 with an Elo rating per mode, matched by rating and level. Nobody really dies; each win pays an Orb of Upheaval.',
-		'<strong>Guild Siege</strong> (Adventure > Guild Siege): every Saturday at 20:00, up to four guilds per arena fight over the Chaos Obelisk. The winners are Siege Champions for a week: a title and +5% experience.',
+		'<strong>Guild Siege</strong> (Adventure > Guild Siege): every Saturday at 22:00, up to four guilds per arena fight over the Chaos Obelisk. The winners are Siege Champions for a week: a title and +5% experience.',
 	)),
 	'boards' => array('Leaderboards and titles', array(
 		'Weekly boards (Social > Leaderboards) reset every Monday: World Boss damage, Bounty Hunter, Rifts, Goblin Slayer, Guild Siege, Arena 1v1 and 2v2. The top 3 of each board earn a title for the next week and orbs. The all-time Class Ladder ranks the highest characters of every class. See <a href="page?plugin=chaos&amp;p=leaderboards">Leaderboards</a>.',

@@ -254,19 +254,20 @@ class LootPlanStore(FilePlan):
         chance, wanted = self._int(body.get("chance") or 1000, "Chance"), {str(f) for f in body.get("families") or []}
         if not 1 <= lo <= hi <= 9999 or not 1 <= each <= 20:
             raise PlanError("Confira o nível e o número de monstros por item.")
+        only = {str(n).lower() for n in body.get("monsters") or []}  # these monsters, whatever their level and family (the hunt maker)
         most = self.config()["maxItems"]
-        pool = [m for m in sorted(who.values(), key=lambda m: (m["level"], m["name"])) if lo <= m["level"] <= hi and (body.get("bosses") or not m["boss"]) and (not body.get("world") or m["world"])]
+        pool = [m for m in sorted(who.values(), key=lambda m: (m["level"], m["name"])) if lo <= m["level"] <= hi and (body.get("bosses") or not m["boss"]) and (not body.get("world") or m["world"]) and (not only or m["name"].lower() in only)]
         groups: Dict[str, List[int]] = {}
         for i in ids:
             groups.setdefault(cat[i]["category"], []).append(i)
         left: List[int] = []
         for key, mine in groups.items():
             theme = wanted or set(THEMES.get(key, []))
-            fit = [m for m in pool if not theme or m["family"] in theme]
+            fit = [m for m in pool if only or not theme or m["family"] in theme]
             mine.sort(key=lambda i: (cat[i]["level"], i))
             for n, i in enumerate(mine):
                 lv = cat[i]["level"]
-                near = [m for m in fit if not lv or lv * 0.75 <= m["level"] <= lv * 1.5 + 20]
+                near = [m for m in fit if only or not lv or lv * 0.75 <= m["level"] <= lv * 1.5 + 20]
                 at = (n + 0.5) / len(mine) * len(near)
                 ranked = sorted(range(len(near)), key=lambda k: (len(rows.get(near[k]["name"], {}).get("items", [])) // 2, abs(k + 0.5 - at), k))
                 got = 0
