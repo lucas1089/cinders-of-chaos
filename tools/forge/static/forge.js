@@ -17,6 +17,7 @@
     { id: 'calendar', g: 'world', pt: 'Calendário', en: 'Calendar', phase: 8, ready: true, descPt: 'Temporadas, invasões e eventos numa linha do tempo, e o que cai junto.' },
     { id: 'sprites', g: 'art', pt: 'Sprites', en: 'Sprites', phase: 6, ready: true, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
     { id: 'looks', g: 'art', pt: 'Looks', en: 'Looks', phase: 7, ready: true, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
+    { id: 'sounds', g: 'art', pt: 'Sons', en: 'Sounds', phase: 8, ready: true, descPt: 'Ouvir, trocar e ajustar o volume dos sons do jogo, e a voz de cada monstro.' },
     { id: 'study', g: 'art', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', g: 'check', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
     { id: 'health', g: 'check', pt: 'Saúde', en: 'Health', phase: 8, ready: true, descPt: 'O que falta, o que ninguém usa e o que está quebrado.' },
@@ -40,6 +41,7 @@
     editor: 'M4 20l1-4L16 5l3 3L8 19zM13 8l3 3M14 20h6',
     hunt: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 1v4M12 19v4M1 12h4M19 12h4',
     campaign: 'M6 21V4M6 5c4-3 7 3 12 0v9c-5 3-8-3-12 0',
+    sounds: 'M4 9v6h4l5 4V5L8 9H4zM16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12',
     season: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2M4 4l3 2M20 4l-3 2',
     tree: 'M12 21v-7M12 14l-5-4M12 14l5-4M12 14V8M12 8a2 2 0 100-4 2 2 0 000 4M6 10a2 2 0 100-4 2 2 0 000 4M18 10a2 2 0 100-4 2 2 0 000 4',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M13 14h3',
@@ -218,6 +220,8 @@
       if (window.ForgeHunt) window.ForgeHunt.activate().catch((e) => toast(e.message, true));
     } else if (id === 'campaign') {
       if (window.ForgeCampaign) window.ForgeCampaign.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'sounds') {
+      if (window.ForgeSounds) window.ForgeSounds.activate().catch((e) => toast(e.message, true));
     } else if (id === 'season') {
       if (window.ForgeSeason) window.ForgeSeason.activate().catch((e) => toast(e.message, true));
     } else if (id === 'tree') {

@@ -345,6 +345,22 @@ Os pacotes e os prêmios da jornada mudam na página `Configs`. Um prêmio ligad
 
 Arquivos: `core/season_store.py`, `season.lua`, `season_gain.py`, `static/season.js`. `season_editor_test.py` testa numa cópia, com os testes do jogo sobre uma temporada 2.
 
+## Sons (O1091)
+
+A página `Sons` toca todos os sons do jogo com a força que eles têm nele, e muda o que não agrada.
+
+1. **Ouvir.** Combate, magias, monstros, mundo, eventos, janelas, passos, música e ambiente. `Ouvir uma luta` toca uma luta curta, para julgar o conjunto. O `Volume de escuta` só vale na página.
+2. **Volume e espera.** Cada som tem a força em dB e o tempo mínimo entre dois iguais. Nos monstros, o valor vale para todas as famílias.
+3. **Trocar um arquivo.** Clique no nome dele, escolha uma gravação do seu computador, arraste na onda para marcar o trecho e corte. O corte sai limpo e nivelado pelo mesmo código dos sons do jogo.
+4. **Origem.** Só entra gravação sua ou do Freesound com licença CC0. Os créditos do jogo e do site acompanham a troca.
+5. **Voz de cada monstro.** Escolha a família de sons de cada um dos monstros.
+
+A troca de um passo acerta o ganho daquele chão, para todos os chãos soarem iguais. Músicas, ambientes, avisos e o peso do golpe são feitos por código, então só tocam. A troca de arquivo precisa do ffmpeg e do numpy.
+
+O teste numa cópia roda os testes de som do cliente e as checagens dos geradores. Ao gravar, a Forge refaz os níveis, as vozes e os créditos.
+
+Arquivos: `core/sounds_store.py`, `static/sounds.js`. `sounds_test.py` testa numa cópia, com uma gravação nova em cada tipo de som.
+
 ## A cara da Forge (O1095)
 
 - As páginas ficam no menu à esquerda, em quatro grupos: `Conteúdo`, `Mundo`, `Arte` e `Conferir`. O botão no alto encolhe o menu para só ícones, e a escolha fica guardada neste computador.

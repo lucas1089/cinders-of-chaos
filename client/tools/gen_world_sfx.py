@@ -46,6 +46,7 @@ FIELDS = ['file', 'freesound_id', 'author', 'title', 'licence', 'start_ms', 'len
           'level_db', 'level_made', 'sha256']
 LEVEL_RATE = 22050   # the loudest window is measured at this rate (the cuts are 22050 or 44100 Hz)
 LICENCE = 'CC0 1.0'
+OWN = 'own work'      # a recording of ours (O1091, the Forge): no Freesound page, no entry in docs/CREDITS.md
 
 
 def read_rows(path=CSV):
@@ -104,16 +105,17 @@ def problems(rows, out_dir=OUT, logic_text=None, credits_text=None):
         if name in names:
             errs.append('%s: two rows' % name)
         names.add(name)
-        if r['licence'] != LICENCE:
+        own = r['licence'] == OWN
+        if r['licence'] != LICENCE and not own:
             errs.append('%s: licence %r is not %s' % (name, r['licence'], LICENCE))
-        if not r['freesound_id'].isdigit():
+        if own and r['freesound_id'] or not own and not r['freesound_id'].isdigit():
             errs.append('%s: freesound_id %r' % (name, r['freesound_id']))
         rate = int(r['rate'])
         if rate not in RATES:
             errs.append('%s: rate %d (want one of %s)' % (name, rate, RATES))
         if decoded_bytes(int(r['length_ms']) / 1000.0, rate) > MAX_CACHE_BYTES:
             errs.append('%s: a cut of %d ms at %d Hz is over the engine cache' % (name, int(r['length_ms']), rate))
-        if credits_text is not None and page_url(r) not in credits_text:
+        if credits_text is not None and not own and page_url(r) not in credits_text:
             errs.append('%s: %s is not in docs/CREDITS.md' % (name, page_url(r)))
         path = os.path.join(out_dir, name + '.ogg')
         if not os.path.isfile(path):
@@ -166,6 +168,8 @@ def fetch_rows(rows, dest):
     done = set()
     for r in rows:
         sid = r['freesound_id']
+        if not sid:
+            continue  # a recording of ours is in no page: a build needs it at hand
         out = os.path.join(dest, sid + '.ogg')
         if sid in done or os.path.isfile(out):
             continue
@@ -339,7 +343,8 @@ def build_rows(rows, src, out_dir, measure_fn, target_key, made_key, ceiling=Non
     lines = []
     for r in rows:
         gain, made, tp, out = done[r['file']]
-        r['sha256'] = hashlib.sha256(open(out, 'rb').read()).hexdigest()
+        with open(out, 'rb') as f:
+            r['sha256'] = hashlib.sha256(f.read()).hexdigest()
         r[made_key] = fmt % made
         lines.append('%-22s source %6.1f, gain %+5.1f dB -> %6.1f, true peak %5.1f dBTP'
                      % (r['file'], plan[r['file']][2], gain, made, tp))

@@ -215,6 +215,11 @@ Guia: `tools/forge/README.md` "Árvore de passivas (O1089)".
 A aba `Temporada` junta passe, desafios, marcos e poderes numa tela e cria o rascunho da próxima temporada por tema. As
 regras são as do servidor. Guia: `tools/forge/README.md` "Temporada (O1090)".
 
+### 3.11 Sons (O1091)
+
+A aba `Sons` toca cada som com a força do jogo, muda volume e espera, troca uma gravação e escolhe a voz de cada monstro.
+O corte usa o código dos geradores de som. Guia: `tools/forge/README.md` "Sons (O1091)".
+
 ### 3.7.3 Calendário (O1087)
 
 A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, avisa quando dois caem juntos e deixa ver outra data de lançamento. Uso: `tools/forge/README.md` "Calendário (O1087)".

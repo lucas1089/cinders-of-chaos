@@ -194,6 +194,7 @@ jobs:
         run: |
           bash tools/ci/apt_install.sh --no-install-recommends ffmpeg
           /tmp/fxenv/bin/python -I tools/ci/ui_compare_test.py
+          /tmp/fxenv/bin/python -I tools/forge/sounds_test.py  # O1091: here with ffmpeg, so recordings are cut (the checks job skips those cases)
 
       - name: 'Spell showcase video (O692, manual workflow spells-video.yml: the workflow rules, the showcase parts of the server script, the script run with a fake client on the real Xvfb and ffmpeg; shellcheck)'
         if: env.CI_ALL == 'true'
@@ -1914,6 +1915,7 @@ jobs:
           python3 -I tools/forge/calendar_test.py  # the calendar of events (O1087)
           python3 -I tools/forge/tree_test.py  # the passive tree editor (O1089)
           python3 -I tools/forge/season_editor_test.py  # the season editor (O1090)
+          python3 -I tools/forge/sounds_test.py  # the sound editor (O1091); the job art runs the cuts with ffmpeg
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check

@@ -294,12 +294,14 @@ class ConfigsStore:
                     shutil.copyfile(src, dst)
 
     @staticmethod
-    def _put(path: Path, text: Optional[str]) -> None:
+    def _put(path: Path, text: Any) -> None:
         """None: the file is not there"""
         if text is None:
             path.unlink(missing_ok=True)
         else:
-            path.write_bytes(text.encode("utf-8"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.unlink(missing_ok=True)  # the copy may hold a link to the real file (_copy)
+            path.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
 
     def _side_by_side(self, rec: Optional[JobRecord], folder: Path, checks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         done = [0]

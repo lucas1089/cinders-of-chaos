@@ -1499,3 +1499,15 @@ button.pair-cell { color: inherit; font: inherit; cursor: pointer; } button.pair
 .sz-goal { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto; gap: 4px 6px; margin-bottom: 8px; } .sz-goal span { grid-column: 1 / -1; grid-row: 2; font-size: 12px; }
 .sz-gain { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; } .sz-gain th, .sz-gain td { padding: 4px 16px 4px 0; text-align: left; border-bottom: 1px solid var(--border); }
 @media (max-width: 900px) { .sz-two { grid-template-columns: minmax(0, 1fr); } .sz-side { position: static; order: -1; } .sz-next { margin-left: 0; } }
+
+/* the sounds (O1091) */
+#so-body { display: flex; flex-direction: column; gap: 12px; } #so-list { display: flex; flex-direction: column; gap: 5px; } #so-list > p { margin: 0 0 4px; } #so-job:empty { display: none; }
+.so-near { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); } #so-body input[type="range"] { accent-color: var(--accent); }
+.so-row { display: grid; grid-template-columns: 32px minmax(110px, 1fr) minmax(0, 1.6fr) 235px 150px; gap: 10px; align-items: center; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); }
+.so-row > b { font-size: 13px; font-weight: 600; } .so-row.moved, .so-voice.moved { border-color: var(--accent); } .so-files { display: flex; flex-wrap: wrap; gap: 4px; } .so-files .on, .so-play:hover { color: var(--accent); border-color: var(--accent); } .so-new { font-style: italic; border-color: var(--accent); }
+.so-play { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; font-size: 11px; line-height: 1; padding: 0 0 0 2px; }
+.so-db, .so-gap { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); } .so-db input { width: 90px; } .so-db output { min-width: 56px; color: var(--text); font-variant-numeric: tabular-nums; } .so-gap .input { width: 72px; }
+.so-voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 5px; } .so-voice { display: grid; grid-template-columns: 32px minmax(0, 1fr) 112px; gap: 8px; align-items: center; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; }
+.so-up { position: relative; display: inline-block; margin-top: 8px; cursor: pointer; } .so-up input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .so-up:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+#so-wave { width: 100%; height: 90px; border: 1px solid var(--border); border-radius: 6px; cursor: ew-resize; touch-action: none; margin-bottom: 8px; } #so-side .field-row .sz-f { grid-template-columns: 1fr; gap: 3px; }
+@media (max-width: 1200px) { .so-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1.4fr); } .so-db { grid-column: 2; } .so-gap { grid-column: 3; } }
