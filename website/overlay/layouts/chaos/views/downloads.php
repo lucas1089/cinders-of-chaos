@@ -26,8 +26,8 @@ $discord = preg_match('~^https://~i', $discord) ? $discord : '';
 $icons = array('windows_client' => 'fa-windows', 'linux_client' => 'fa-linux', 'macos_client' => 'fa-apple');
 // ZnoteX replaces the label and description of its two built-in keys; ours are written here
 $about = array(
-	'windows_client' => array('Windows client', 'The Cinders of Chaos client for Windows 10 and 11 (64-bit).'),
-	'linux_client' => array('Linux client', 'The Cinders of Chaos client for 64-bit Linux.'),
+	'windows_client' => array(chaos_t('Windows client'), chaos_t('The Cinders of Chaos client for Windows 10 and 11 (64-bit).')),
+	'linux_client' => array(chaos_t('Linux client'), chaos_t('The Cinders of Chaos client for 64-bit Linux.')),
 );
 // Release, date, size and SHA-256 of the files in the site's dl/ folder: dl/downloads.json, written by the admin app's
 // server update (server/deploy/chaos_kit_update.sh). A link whose file name is listed there shows them.
@@ -63,8 +63,8 @@ if (is_file($setupDir . '/' . $setupName) && is_file($setupDir . '/' . $setupNam
 ?>
 <div class="chaos-page">
 <div class="chaos-box">
-	<h1 class="chaos-heading">Download the client</h1>
-	<p class="chaos-lead">Cinders of Chaos is played with its own client: the dark skin, the top menu and a window for every system (passive tree, crafting bench, rifts, leaderboards, patch notes). It is free.</p>
+	<h1 class="chaos-heading"><?= $h(chaos_t('Download the client')) ?></h1>
+	<p class="chaos-lead"><?= $h(chaos_t('Cinders of Chaos is played with its own client: the dark skin, the top menu and a window for every system (passive tree, crafting bench, rifts, leaderboards, patch notes). It is free.')) ?></p>
 	<div class="chaos-dl">
 		<?php foreach ($entries as $e):
 			if (($e['key'] ?? '') === 'unity_client') {
@@ -87,13 +87,13 @@ if (is_file($setupDir . '/' . $setupName) && is_file($setupDir . '/' . $setupNam
 				<h3><?= $h($about[$e['key']][0] ?? $e['label']) ?></h3>
 				<p><?= $h($about[$e['key']][1] ?? $e['description']) ?></p>
 				<?php if ($soon): ?>
-					<span class="chaos-btn chaos-btn--ghost" aria-disabled="true">Coming soon</span>
+					<span class="chaos-btn chaos-btn--ghost" aria-disabled="true"><?= $h(chaos_t('Coming soon')) ?></span>
 				<?php else: $meta = $fileMeta($url); ?>
 					<?php if ($meta !== null): ?>
 						<p class="chaos-dl__meta"><?= $h($meta['line']) ?></p>
 						<p class="chaos-dl__sum">SHA-256 <code><?= $h($meta['sha']) ?></code></p>
 					<?php endif; ?>
-					<a class="chaos-btn" href="<?= $h($url) ?>" rel="noopener">Download</a>
+					<a class="chaos-btn" href="<?= $h($url) ?>" rel="noopener"><?= $h(chaos_t('Download')) ?></a>
 				<?php endif; ?>
 			</div>
 		<?php endforeach; ?>
