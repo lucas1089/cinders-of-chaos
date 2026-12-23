@@ -1,7 +1,7 @@
 """Map editor of the Forge (tab Editor): the open map, its files, bulk work in jobs, notes and the user's own brushes.
 
 Everything is written under tools/forge/out/editor/ (never in git, never the base server's own world folder):
-    NAME/NAME.otbm, NAME/<spawn file>, NAME/<house file>, NAME/notes.json, NAME/backups/STAMP-label/, _library.json, _images/
+    NAME/NAME.otbm, NAME/<spawn file>, NAME/<house file>, NAME/notes.json, NAME/backups/STAMP-label/, _library.json, _learned.json, _images/
 The browser edits tiles and sends them back (`apply`); work over the whole map runs here as a job and leaves an entry the browser
 can undo (`undo_bulk`).
 """
@@ -11,6 +11,7 @@ import base64
 import io
 import gzip
 import json
+import lzma
 import os
 import re
 import shutil
@@ -25,6 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from . import editor_catalog as cat
+from . import map_learn
 from .config import ensure_under
 from .otbm_edit import (FLAG_NOLOGOUT, FLAG_NOPVP, FLAG_PVP, FLAG_PZ, OtbmDoc, OtbmError, Pos, Tile, check_tile, item_id, read_houses,
                         read_spawns, write_houses, write_spawns)
@@ -32,6 +34,10 @@ from .sprites import _OTB_UNESC_RE, _iter_otb_nodes
 
 KEEP_BACKUPS = 20
 MAX_UPLOAD = 512 * 1024 * 1024
+MODEL = Path(__file__).resolve().parent.parent / "data" / "map_model.json"
+PICTURES = (".png", ".jpg", ".jpeg", ".webp")
+LESSON_WEIGHT = 20  # what the user teaches counts more than the thousands of windows the Forge ships with
+LESSON_KEEP = {"l1": 12000, "l0": 6000, "sizes": 600, "decor": 400}
 # a creature's body ("dead rat", "slain orc"), never a dead tree or an old skeleton laid out as decoration
 CORPSE = re.compile(r"^(dead (?!(\w+ )*(tree|trees|oak|palm|sapling|sibang|snag|stump|pine|fir|bush|plant|branch|branches|grass|flower|flowers|coral|leaves|olive|wood|root|roots|vine)\b)"
                     r"|slain |remains of )", re.I)
@@ -90,6 +96,14 @@ class ItemFacts:
                     if not n or len(pl) < 8 or pl[4] != 0x10:
                         continue
                     self.otb[struct.unpack_from("<H", pl, 7)[0]] = (group, struct.unpack_from("<I", pl, 0)[0])
+
+    def from_client(self) -> Dict[int, int]:
+        """client id -> lowest server id with that look, for maps saved with client ids"""
+        self.load()
+        out: Dict[int, int] = {}
+        for sid in sorted(self.client):
+            out.setdefault(self.client[sid], sid)
+        return out
 
     @property
     def pair(self) -> bool:
@@ -343,7 +357,12 @@ class EditorStore:
         return spawns, houses
 
     def upload(self, filename: str, raw: bytes, mode: str = "open") -> Dict[str, Any]:
-        """mode: open (a new project), xml (spawns or houses of the open map), import (a map to bring into the open one)"""
+        """mode: open (a new project), xml (spawns or houses of the open map), import (a map to bring into the open one),
+        teach (maps or pictures to learn from), pictureN (a picture read as a grid; N is its tile size in pixels, none finds it)"""
+        if mode == "teach":
+            return self.teach({"filename": filename}, raw)
+        if mode.startswith("picture"):
+            return self.read_picture(raw, int(mode[7:] or 0))
         if mode == "xml":
             spawns, houses = self._xmls({filename: raw})
             if not spawns and not houses:
@@ -1052,6 +1071,115 @@ class EditorStore:
         self._install(self._free(clean_name(found[0].stem)), *self._read_set(found[0]), True)
         return {"name": self.name, "opened": True, "code": code}
 
+    # ------------------------------------------------------------ learning to generate (core/map_learn.py)
+    def _lesson(self) -> Dict[str, Any]:
+        """what this user taught, beside the model the Forge ships with"""
+        got = self._side(self.root / "_learned.json", {})
+        return got if isinstance(got, dict) and got.get("model", {}).get("v") == map_learn.VERSION else {"model": map_learn.new_model(), "known": []}
+
+    def _shipped(self) -> Dict[str, Any]:
+        try:
+            m = json.loads(MODEL.read_text(encoding="utf-8"))
+            return m if m.get("v") == map_learn.VERSION else map_learn.new_model()
+        except (OSError, ValueError):
+            return map_learn.new_model()
+
+    def learned(self) -> Dict[str, Any]:
+        own = self._lesson()["model"]
+        m = map_learn.merge(self._shipped(), own, LESSON_WEIGHT)
+        m.pop("looks", None)
+        m["own"] = {"sources": own["sources"], "families": {k: f["windows"] for k, f in own["families"].items()}}
+        return m
+
+    def forget(self) -> Dict[str, Any]:
+        with self.lock:
+            (self.root / "_learned.json").unlink(missing_ok=True)
+        return self.learned()
+
+    def read_picture(self, raw: bytes, size: int = 0) -> Dict[str, Any]:
+        from . import image_learn
+
+        return image_learn.read_picture(raw, self._shipped().get("looks") or [], size or None)
+
+    def _teach_sources(self, body: Dict[str, Any], raw: Optional[bytes]) -> List[Tuple[str, Callable[[], bytes], bool]]:
+        """(name, reader, whether ids past the stock items are our own art) of everything to study"""
+        out: List[Tuple[str, Callable[[], bytes], bool]] = []
+
+        def add(name: str, size: int, reader: Callable[[], bytes], ours: bool = False) -> None:
+            if name.lower().endswith((".otbm", ".otbm.xz") + PICTURES) and size <= MAX_UPLOAD:
+                out.append((os.path.basename(name), reader, ours))
+
+        def zipped(zf: zipfile.ZipFile) -> None:
+            for zi in zf.infolist():
+                add(zi.filename, zi.file_size, lambda zi=zi: zf.read(zi))
+
+        if raw is not None:
+            if raw[:2] == b"PK":
+                zipped(zipfile.ZipFile(io.BytesIO(raw)))
+            else:
+                add(str(body.get("filename") or ""), len(raw), lambda: raw)
+        elif body.get("what") == "open":
+            doc = self._need()
+            out.append((self.name, doc.to_bytes, True))
+        elif body.get("what") == "ours":
+            plans = self.repo / "server" / "tools" / "areaplan"
+            for f in sorted(plans.glob("imports/*.otbm.xz")) + sorted(plans.glob("realm_frontier/*.otbm.xz")):
+                add(f.name, f.stat().st_size, f.read_bytes, True)
+            for f in sorted((self.base_dir or Path("/nonexistent")).glob("world/*.otbm")):
+                add(f.name, f.stat().st_size, f.read_bytes, True)
+        else:
+            roots = [Path(e["path"]) for e in (self.cfg.map_style_dirs or []) if e.get("path")]
+            if not roots:
+                raise ValueError("Nenhuma pasta de mapas na configuração. Ponha uma em map_style_dirs, no arquivo forge.json.")
+            files = [f for root in roots if root.is_dir() for f in sorted(root.rglob("*"))]
+            for f in files:
+                if f.is_file() and f.suffix.lower() == ".zip":
+                    zipped(zipfile.ZipFile(f))
+                elif f.is_file():
+                    add(f.name, f.stat().st_size, f.read_bytes)
+        if not out:
+            raise ValueError("Nada para estudar: mande mapas .otbm, imagens ou um .zip com eles.")
+        return out
+
+    def _teach(self, body: Dict[str, Any], raw: Optional[bytes], tick: Callable[[int, int], None]) -> Dict[str, Any]:
+        self.facts.load()
+        kinds = {ours: map_learn.Kinds(self.facts.get, ours) for ours in (False, True)}
+        remap, looks = self.facts.from_client(), self._shipped().get("looks") or []
+        todo, lesson = self._teach_sources(body, raw), self._lesson()
+        known, rows, gain = set(lesson["known"]), [], map_learn.new_model()
+        for n, (name, reader, ours) in enumerate(todo):
+            step = lambda a, b, n=n: tick(n * 1000 + 1000 * a // max(1, b), len(todo) * 1000)  # noqa: E731
+            step(0, 1)
+            try:
+                data = reader()
+                if name.lower().endswith(".xz"):
+                    data = lzma.decompress(data)
+                if name.lower().endswith(PICTURES):
+                    from . import image_learn
+
+                    got = image_learn.learn_picture(gain, image_learn.read_picture(data, looks), known)
+                else:
+                    got = map_learn.learn_map(gain, data, kinds[ours], known, remap, step)
+                rows.append({"name": name, "windows": sum(got.values()), "why": "" if got else "já conhecido, vazio ou sem forma clara"})
+            except (ValueError, OSError, lzma.LZMAError, zipfile.BadZipFile) as e:
+                rows.append({"name": name, "windows": 0, "why": str(e)})
+        with self.lock:
+            lesson = self._lesson()
+            map_learn.prune(map_learn.merge(lesson["model"], gain), LESSON_KEEP)
+            lesson["known"] = sorted(set(lesson["known"]) | known)
+            self.root.mkdir(parents=True, exist_ok=True)
+            _atomic(self.root / "_learned.json", json.dumps(lesson, separators=(",", ":")).encode("utf-8"))
+        return {"files": rows, "gain": gain["sources"], "families": {k: f["windows"] for k, f in gain["families"].items()}}
+
+    def teach(self, body: Dict[str, Any], raw: Optional[bytes] = None) -> Any:
+        def run(rec: Any) -> None:
+            def tick(a: int, b: int) -> None:
+                rec.progress = int(98 * a / max(1, b))
+                if rec.cancel_requested:
+                    raise RuntimeError("Cancelado.")
+            rec.result = self._teach(body, raw, tick)
+        return self.jobs.start("editor_teach", "Editor: aprender", run)
+
     # ------------------------------------------------------------ HTTP
     def http_get(self, path: str, q: Callable[..., str]) -> Any:
         if path == "state":
@@ -1060,6 +1188,8 @@ class EditorStore:
             return self.maps()
         if path == "catalog":
             return self.catalog()
+        if path == "learned":
+            return self.learned()
         if path == "minimap":
             return self.minimap(int(q("ax")), int(q("ay")), int(q("z"))), "application/octet-stream", ""
         if path == "download":
@@ -1093,6 +1223,10 @@ class EditorStore:
             return self.undo_bulk(str(body.get("op") or ""))
         if path == "import-from":
             return self.import_from(str(body.get("name") or ""))
+        if path == "teach":
+            return self.teach({"what": str(body.get("what") or "")})
+        if path == "forget":
+            return self.forget()
         if path == "job":
             return self.job(str(body.get("kind") or ""), body)
         raise KeyError(path)

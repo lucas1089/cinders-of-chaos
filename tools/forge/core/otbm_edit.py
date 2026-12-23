@@ -218,7 +218,7 @@ class OtbmDoc:
 
     def _index(self) -> None:
         d = self.raw
-        if len(d) < 24 or d[4] != START or d[5] != N_ROOT:
+        if len(d) < 24 or d[4] != START or d[5] not in (N_ROOT, 1):  # some older editors number the root node 1
             raise OtbmError("não é um arquivo OTBM")
         root_end = _props_end(d, 6)
         head = unescape(d[6:root_end])

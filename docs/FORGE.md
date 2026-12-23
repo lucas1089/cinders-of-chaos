@@ -171,6 +171,12 @@ Aba `Editor`: um editor de `.otbm` no navegador, só em `127.0.0.1`, feito por n
 Pincéis, geradores, busca, diagnóstico, famílias, notas, casas, pontos de restauração e teste andando: `tools/forge/README.md` "Editor de mapas".
 O mapa da base não é alterado: o editor grava em `tools/forge/out/editor/`.
 
+#### 3.7.2 Aprender com mapas e imagens (O1067)
+
+O editor gera mapas com o que aprendeu de mapas e imagens reais, tudo nesta máquina e sem serviço externo.
+`core/map_learn.py` lê mapas em trechos de 48 x 48 e guarda só contagens. `core/image_learn.py` lê prints pelo aspecto de cada tile.
+`static/editor_learned.js` gera. O modelo é `data/map_model.json`; o uso está em `tools/forge/README.md` "Aprender com mapas e imagens".
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**

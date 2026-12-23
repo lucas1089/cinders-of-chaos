@@ -205,8 +205,12 @@
     const near = N8.map(([a, b]) => cat.groundName(tx.get(x + a, y + b, z)));
     const mine = cat.grounds[me], out = [];
     if (cat.water.has(me)) {
-      const land = near.map((n) => !!n && !cat.water.has(n) && !(cat.grounds[n] && /bridge|ford/.test(n)));
-      return shorePieces(...land).map((p) => cat.shore[p]).filter(Boolean);
+      // a cliff over the water keeps its own rim (its picture stands one tile up and shows nothing at the foot); only low land has a beach
+      const cliff = (n) => !!n && !cat.water.has(n) && cat.grounds[n] && cat.grounds[n].solid && (cat.grounds[n].borders || []).find((b) => b.align !== 'inner' && b.to === '*' && cat.borders[b.border]);
+      const land = near.map((n) => !!n && !cat.water.has(n) && !cliff(n) && !(cat.grounds[n] && /bridge|ford/.test(n)));
+      const beach = shorePieces(...land).map((p) => cat.shore[p]).filter(Boolean);
+      for (const n of new Set(near)) if (cliff(n)) beach.push(...borderPieces(...near.map((v) => v === n)).map((p) => cat.borders[cliff(n).border][SLOTS.indexOf(p)]).filter(Boolean).map((v) => pick(v, r)));
+      return beach;
     }
     const friend = (a, b) => a === b || (mine && mine.friends && mine.friends.includes(b)) || (cat.grounds[b] && (cat.grounds[b].friends || []).includes(a));
     const slots = (set, mask) => borderPieces(...mask).map((p) => cat.borders[set][SLOTS.indexOf(p)]).filter(Boolean).map((v) => pick(v, r));

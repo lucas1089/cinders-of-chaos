@@ -120,3 +120,7 @@ button.ed-item:hover, .ed-item.active { background: var(--accent-dim); }
   #view-editor, #view-editor[data-side="right"] { height: auto; grid-template-columns: 1fr; grid-template-rows: auto auto 60vh auto 320px auto; grid-template-areas: "bar" "tools" "map" "stat" "pal" "side"; }
   .ed-two, .ed-board { grid-template-columns: 1fr; }
 }
+.ed-know { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0 10px; }
+.ed-know th { color: var(--muted); font-weight: 500; text-align: left; padding: 3px 4px; }
+.ed-know td { border-top: 1px solid var(--border); padding: 3px 4px; }
+.ed-know th:not(:first-child), .ed-know td:not(:first-child) { text-align: right; }

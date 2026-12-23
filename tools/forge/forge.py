@@ -34,6 +34,7 @@ STATIC_FILES = {
     "map.js": ("map.js", "application/javascript; charset=utf-8"),
     "editor_core.js": ("editor_core.js", "application/javascript; charset=utf-8"),
     "editor_gen.js": ("editor_gen.js", "application/javascript; charset=utf-8"),
+    "editor_learned.js": ("editor_learned.js", "application/javascript; charset=utf-8"),
     "editor_view.js": ("editor_view.js", "application/javascript; charset=utf-8"),
     "editor.js": ("editor.js", "application/javascript; charset=utf-8"),
     "editor.css": ("editor.css", "text/css; charset=utf-8"),

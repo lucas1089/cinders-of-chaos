@@ -441,6 +441,7 @@
   }
   function dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok) {
     const cat = tx.cat, kit = (cat.raw.kits || {})[theme.kit] || {}, amount = opt.decor === undefined ? 1 : opt.decor;
+    if (opt.habit && opt.habit.length) return habits(tx, plan, x0, y0, z0, r, amount, opt.habit, used, ok);
     const list = (k) => (kit[k] || []).filter(([g]) => cat.doodads[g] && !/_[hv]$|corner/.test(g)).map(([g, w]) => [g, w]);
     const soft = list('floor').filter(([g]) => !cat.doodads[g].block), solid = [...list('wall_side'), ...list('centre')].filter(([g]) => cat.doodads[g].block);
     let n = 0;
@@ -453,6 +454,24 @@
         const room = N8.filter(([a, b]) => plan.open(x + a, y + b, f) && !used.has(plan.k(x + a, y + b, f))).length;
         if (solid.length && q < (wall ? 0.05 : 0.018) * amount && (room === 8 || (wall && room === 5 && flat(plan, x, y, f)))) { if (C.placeThing(tx, x0 + x, y0 + y, z0 + f, pick(cat.doodads[pick(solid, r)].items, r))) { n++; used.add(k); for (const [a, b] of N8) used.add(plan.k(x + a, y + b, f)); } }
         else if (soft.length && q > 1 - 0.07 * amount * (0.4 + 1.2 * noise(x, y, 6, 11)) && C.placeThing(tx, x0 + x, y0 + y, z0 + f, pick(cat.doodads[pick(soft, r)].items, r))) n++;
+      }
+    });
+    return n;
+  }
+  /** decoration by habit: rows of [item id, chance beside a wall, chance in the open], as counted on real maps */
+  function habits(tx, plan, x0, y0, z0, r, amount, list, used, ok) {
+    const cat = tx.cat, all = [1, 2].map((c) => list.reduce((s, q) => s + q[c], 0));
+    let n = 0;
+    plan.floors.forEach((_, f) => {
+      for (let y = 0; y < plan.h; y++) for (let x = 0; x < plan.w; x++) {
+        const v = plan.get(x, y, f), k = plan.k(x, y, f);
+        if ((v !== FLOOR && v !== GARDEN && v !== ALT) || used.has(k) || !ok(x0 + x, y0 + y)) continue;
+        const c = N4.some(([a, b]) => !plan.open(x + a, y + b, f)) ? 1 : 2, tuft = 0.35 + 1.3 * noise(x, y, 5, 23);
+        let q = r(); if (q >= all[c - 1] * amount * tuft) continue;
+        q /= amount * tuft; const hit = list.find((e) => (q -= e[c]) < 0); if (!hit) continue;
+        const room = N8.filter(([a, b]) => plan.open(x + a, y + b, f) && !used.has(plan.k(x + a, y + b, f))).length;
+        if (cat.fact(hit[0]).b && !(room === 8 || (c === 1 && room === 5 && flat(plan, x, y, f)))) continue;
+        if (C.placeThing(tx, x0 + x, y0 + y, z0 + f, hit[0])) { n++; if (cat.fact(hit[0]).b) used.add(k); }
       }
     });
     return n;
@@ -496,11 +515,11 @@
     const cs = Math.max(34, Math.min(58, Math.round(size * 0.3))), sites = [[w >> 1, h >> 1, cs / 2 + 3, 'cidade']], count = opt.hunts || 5;
     for (let i = 0; i < count + 3; i++) for (let t = 0; t < 60; t++) {
       const hunts = i < count, q = hunts ? 17 : 11, x = r.int(q + 6, w - q - 7), y = r.int(q + 6, h - q - 7);
-      const cave = hunts ? make('hunt', 32, 32, seed + 700 + i * 60 + t, { floors: 1 }) : null, bx = cave ? x - cave.entry[0] : 0, by = cave ? y - cave.entry[1] : 0;
+      const cave = hunts ? make(opt.learned ? 'ap_caverna' : 'hunt', 32, 32, seed + 700 + i * 60 + t, { floors: 1 }) : null, bx = cave && cave.entry ? x - cave.entry[0] : 0, by = cave && cave.entry ? y - cave.entry[1] : 0;
       // a hunt lies one floor down: on the surface it only needs the ground round its hole
       const q2 = hunts ? 4 : q, side = 2 * q2 + 5;
       if (sites.some((s) => Math.hypot(s[0] - x, s[1] - y) < (s[3] === 'hunt' ? 4 : s[2]) + q2 + 5)) continue;
-      if (cave && (bx < 0 || by < 0 || bx + 32 > w || by + 32 > h || sites.some((s) => s[4] && Math.abs(s[5] - bx) < 34 && Math.abs(s[6] - by) < 34))) continue;
+      if (cave && (!cave.entry || bx < 0 || by < 0 || bx + 32 > w || by + 32 > h || sites.some((s) => s[4] && Math.abs(s[5] - bx) < 34 && Math.abs(s[6] - by) < 34))) continue;
       if (Array.from({ length: side * side }).some((_, n) => !land(x - q2 - 2 + (n % side), y - q2 - 2 + Math.floor(n / side)))) continue;
       sites.push([x, y, q, hunts ? 'hunt' : r.pick(['castelo', 'catedral', 'anfiteatro', 'santuario']), cave, bx, by]);
       break;
@@ -512,7 +531,7 @@
     sites.slice(1).sort((a, b) => Math.hypot(a[0] - w / 2, a[1] - h / 2) - Math.hypot(b[0] - w / 2, b[1] - h / 2)).concat([sites[0]]).forEach(([x, y, , kind, p, bx, by], i) => {
       const s = seed + 101 * (i + 1), b = ground.get(key(x0 + x, y0 + y, z)) || 'floresta', names = monstersFor(cat, b, level, 3);
       let got;
-      if (kind === 'cidade') { got = paintPlan(tx, city(cs, cs, rng(s), {}), x0 + x - (cs >> 1), y0 + y - (cs >> 1), z, 'pedra', s); }
+      if (kind === 'cidade') { got = paintPlan(tx, opt.learned ? make('ap_cidade', cs, cs, s, {}) : city(cs, cs, rng(s), {}), x0 + x - (cs >> 1), y0 + y - (cs >> 1), z, 'pedra', s); }
       else if (kind === 'hunt') {
         const hx = x0 + bx, hy = y0 + by, [ex, ey] = p.entry;
         for (const [a, c] of [[0, 0], ...N8]) p.keep.add(p.k(ex + a, ey + c, 0));
@@ -585,7 +604,7 @@
     return p;
   }
 
-  const api = { VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, OPEN, Plan, regions, join, THEMES, KINDS, make, monstersFor, paintPlan, world, quest };
+  const api = { building, stocked, VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, OPEN, Plan, regions, join, THEMES, KINDS, make, monstersFor, paintPlan, world, quest };
   root.ForgeGen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
