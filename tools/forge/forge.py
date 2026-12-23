@@ -28,6 +28,9 @@ STATIC_FILES = {
     "spell_shapes.js": ("spell_shapes.js", "application/javascript; charset=utf-8"),
     "maker.js": ("maker.js", "application/javascript; charset=utf-8"),
     "lootplan.js": ("lootplan.js", "application/javascript; charset=utf-8"),
+    "huntmaker.js": ("huntmaker.js", "application/javascript; charset=utf-8"),
+    "calendar.js": ("calendar.js", "application/javascript; charset=utf-8"),
+    "campaign.js": ("campaign.js", "application/javascript; charset=utf-8"),
     "health.js": ("health.js", "application/javascript; charset=utf-8"),
     "npcmaker.js": ("npcmaker.js", "application/javascript; charset=utf-8"),
     "bossfight.js": ("bossfight.js", "application/javascript; charset=utf-8"),
@@ -97,7 +100,10 @@ from core.spells_store import SpellStore  # noqa: E402
 from core.spelldraw_store import SpellDrawStore  # noqa: E402
 from core.bosses_store import BossesStore  # noqa: E402
 from core.npcmaker_store import NpcMakerStore  # noqa: E402
+from core.calendar_store import CalendarStore  # noqa: E402
+from core.campaign_store import CampaignStore  # noqa: E402
 from core.health_store import HealthStore  # noqa: E402
+from core.hunt_store import HuntStore  # noqa: E402
 from core.lootplan_store import LootPlanStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
@@ -144,9 +150,10 @@ class ForgeApp:
         self.npcmaker = NpcMakerStore(self.cfg, self.npcs, self.items, self.configs)
         self.health = HealthStore(self.cfg.resolved_repo_dir(), self.monsters, self.item_store, self.npcs, self.texts, self.bosses, self.spell_store)
         # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
-        self.plans = {p.KIND: p for p in (
-            LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())]),
-        )}
+        loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
+        campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
+        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot))}
+        self.calendar = CalendarStore(self.cfg)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
             self.play = PlayStore(self.cfg, self.jobs)
@@ -552,6 +559,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/ids/overview":
                     self._send_json(app.ids.overview())
+                    return
+                if path == "/api/calendar":
+                    self._send_json(app.calendar.view(int(q("year", "0") or 0), q("launch", "")))
                     return
                 if path == "/api/ids/calendar":
                     self._send_json(app.ids.calendar_overview())

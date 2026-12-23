@@ -136,8 +136,8 @@ return {
 			"Cesta de Brasas",
 		["Ember Easter"] =
 			"Páscoa das Brasas",
-		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 19:00."] =
-			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 19:00.",
+		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 18:00."] =
+			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 18:00.",
 		["Happy Easter, |PLAYERNAME|! Bring me ember {eggs} and pick a gift."] =
 			"Feliz Páscoa, |PLAYERNAME|! Traga {ovos} de brasa e escolha um presente.",
 		["May the old fire keep you warm, |PLAYERNAME|."] =

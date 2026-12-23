@@ -6,7 +6,7 @@
 -- fixed Brasilia clock, the drops by band and the daily cap, the daily egg spots, the finds, the boss clock and bands,
 -- the basket, the left-over gold, the window state) and then easter_event.lua on a mocked engine: open at startup in the
 -- window, the keeper placed, eggs hidden, a find once and its gift, a second finder refused, the kill drop and its cap,
--- the boss announced at 18:50 and hatched at 19:00 with its band's health, its bonus once a day, the exchange (eggs
+-- the boss announced at 17:50 and hatched at 18:00 with its band's health, its bonus once a day, the exchange (eggs
 -- taken, an owned cosmetic refused, too far from the keeper), testers refused, the event shut by /pascoa off and the
 -- left-over eggs turned into gold once.
 local POSIX = dofile("tests/lib/posix.lua")
@@ -279,13 +279,13 @@ eq(E.bossBand(cfg, 100).level, 150, "band of 100")
 eq(E.bossBand(cfg, 2500).level, 2000, "band of 2500")
 eq(E.bossBand(cfg, 10), nil, "no band below 50")
 local day = 20270321
-eq(E.bossClock(cfg, utc(2027, 3, 21, 21, 49), nil), nil, "18:49 Brasilia: nothing")
-eq(E.bossClock(cfg, utc(2027, 3, 21, 21, 50), nil), "announce", "18:50: announce")
-eq(E.bossClock(cfg, utc(2027, 3, 21, 22, 0), nil), "spawn", "19:00: hatch")
-eq(E.bossClock(cfg, utc(2027, 3, 21, 22, 29), nil), "spawn", "a restart at 19:29 still hatches")
-eq(E.bossClock(cfg, utc(2027, 3, 21, 22, 30), nil), nil, "19:30: too late")
-eq(E.bossClock(cfg, utc(2027, 3, 21, 22, 5), day), nil, "not twice a day")
-eq(E.bossClock(cfg, utc(2027, 3, 22, 22, 5), day), "spawn", "the next day again")
+eq(E.bossClock(cfg, utc(2027, 3, 21, 20, 49), nil), nil, "17:49 Brasilia: nothing")
+eq(E.bossClock(cfg, utc(2027, 3, 21, 20, 50), nil), "announce", "17:50: announce")
+eq(E.bossClock(cfg, utc(2027, 3, 21, 21, 0), nil), "spawn", "18:00: hatch")
+eq(E.bossClock(cfg, utc(2027, 3, 21, 21, 29), nil), "spawn", "a restart at 18:29 still hatches")
+eq(E.bossClock(cfg, utc(2027, 3, 21, 21, 30), nil), nil, "18:30: too late")
+eq(E.bossClock(cfg, utc(2027, 3, 21, 21, 5), day), nil, "not twice a day")
+eq(E.bossClock(cfg, utc(2027, 3, 22, 21, 5), day), "spawn", "the next day again")
 local hunts = {
 	{i = "a", n = "Low", l = {20, 80}, a = {x = 1, y = 1, z = 7}},
 	{i = "b", n = "Mid", l = {300, 600}, a = {x = 2, y = 2, z = 7}},
@@ -627,14 +627,14 @@ eq(#ground["500:500:7"], 1, "a miss")
 -- the boss
 math.random = function(a, b) if b then return a + 1 <= b and a + 1 or a end return 0 end -- band 2, the first hunt
 local bossDay = E.dayKey(cfg, now)
-now = E.civilDays(2027, 3, 22) * 86400 + 21 * 3600 + 50 * 60 -- 18:50 Brasilia on the 22nd
+now = E.civilDays(2027, 3, 22) * 86400 + 20 * 3600 + 50 * 60 -- 17:50 Brasilia on the 22nd
 globals.ChaosEasterTick.onThink(1000)
 check(sent[#sent].text:find("hatches in " .. cfg.boss.announceMinutes .. " minutes at Mid", 1, true) ~= nil,
 	"announced 10 minutes before: " .. sent[#sent].text)
 now = now + 600
 globals.ChaosEasterTick.onThink(1000)
 local boss = X.boss and monsters[X.boss.cid]
-check(boss ~= nil and boss.name == cfg.boss.name, "hatched at 19:00")
+check(boss ~= nil and boss.name == cfg.boss.name, "hatched at 18:00")
 eq(boss and boss.maxHealth, cfg.boss.bands[2].health, "with its band's health")
 eq(boss and boss.health, cfg.boss.bands[2].health, "full")
 eq(gstorages[cfg.globalStorage.bossDay], E.dayKey(cfg, now), "the day stored")

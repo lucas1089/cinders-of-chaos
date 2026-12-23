@@ -1011,6 +1011,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7101500 - 7101549 | tales (`tales_config.lua` `storage`): +0 language (1 en, 2 pt), +1 + slot quest state, +21 + slot kill count, +41 the story introduction was told (O415, `story.intro`) |
 | 7101550 - 7101559 | first hour (`firsthour_config.lua` `storage`): +0 hints given (bits), +1 hunt reveals given (bits), +2 hints known, +3 reveals known |
 | 7101560 - 7101599 | tales, slots 20-39 (`tales_config.lua` `storage.ext`): +(slot - 20) quest state, +20 + (slot - 20) kill count |
+| 7102120 - 7102219 | tales, slots 40-89: the hunts made in the Forge (`tales_config.lua` `storage.forge`, `forge_hunts_config.lua`, O1086): +(slot - 40) quest state, +50 + (slot - 40) kill count |
 | 7101600 - 7101639 | Town Portal (`townportal_config.lua`) |
 | 7101700 - 7101799 | Vocation Trials (`trials_config.lua`) |
 | 7101800 | Last Breath power cooldown (`data/lib/chaos_powers.lua`) |
@@ -15526,6 +15527,20 @@ NPCs made on the Forge page `NPCs` > `+ Novo NPC` (tools/forge/README.md "Montar
 - **Tests:** `tests/forge_npcs_test.lua` (the real list, the rules, the real script on a small NPC library, the placement),
   `tests/npc_review_test.lua`, `tools/install_forge_npcs_test.py`, `tools/forge/npcmaker_test.py`. Not seen on a running server.
 
+## Forge hunts (O1086) (`forge_hunts_config.lua`, `forge_hunts_core.lua`)
+
+Whole hunts made on the Forge tab `Nova caçada` (tools/forge/README.md "Nova caçada (O1086)"). Empty until the owner saves one.
+
+- **A row** is the Archivist's tale of a hunt: key, slot, the zone of the campaign world, level, what to kill, the named foe at the end and
+  the rewards. The zone stands in `campaign_world.json`, the loot in `forge_loot_config.lua`.
+- **On the map:** `world_campaign.py` `campaign_places` marks a spot in the hunt's zone as `tale.<key>.elite`. `tales_config.lua` adds the
+  tale only when the running map has that place. The base map, or an older world, never offers it.
+- **The steps:** kill, the named foe (an elite of `tales.lua`, a hunt monster raised a tier), then the report.
+- **Slots** 40 to 89, storages 7102120 - 7102219. A slot is never given twice: `used` keeps the last one when a tale goes.
+- **Rewards** stay within 1.25x of what the Archivist's tales pay at the level (`curve`).
+- **Tests:** `tests/forge_hunts_test.lua` (the committed rows against the committed world, each rule, the tale with and without its place,
+  the storages), `tools/forge/hunt_test.py`.
+
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
 Loot handed out on the Forge page `Itens` > `Saque em massa` (tools/forge/README.md "Saque em massa (O1084)"). Empty until the owner saves one.
@@ -17506,10 +17521,10 @@ invasion, the Victory buff and the world event; offline rewards wait in memory l
 
 ### When
 
-- **Schedule** (`schedule`): Wednesday 19:30 and Sunday 17:30, area and faction `"random"`. A random pick depends only
+- **Schedule** (`schedule`): Wednesday and Sunday 19:00, area and faction `"random"`. A random pick depends only
   on the start time, so the warnings, the calendar and the start name the same area and faction.
-- **Random invasion** (`random`): on 35% of the days, at a random minute between 12:00 and 23:00, at least 90 minutes
-  from a scheduled one and outside the world boss hours 15 and 21. It is decided by the date alone (a restart does not
+- **Random invasion** (`random`): on 35% of the days, at 19:00 or 22:00, never on a Saturday and at least an hour
+  from a scheduled one (35% of the days that are not a Saturday). It is decided by the date alone (a restart does not
   roll again) and kept secret until its first warning.
 - **Warnings** 30, 10 and 1 minutes before (broadcast + toast). The login-screen calendar and Adventure > Events get one
   whole-day "Invasion" entry per scheduled weekday (added to `Chaos.events.list` at load, as the siege does).
@@ -17785,9 +17800,10 @@ lua5.3 (the core and the engine file on a mocked engine). Nothing is built and n
 existing hunts (`professions_config.lua` `areas`), the treasure goblins, the monster tiers and the existing PvP place.
 
 **When.** Slots of a Brasilia day (UTC-3, the game clock: the UTC clock plus `timezone_config.lua`, so a wrong machine zone does not
-move them; "Game clock on Brasilia time (O439)"): 00:30, then every 2 hours from 08:30 to 22:30; quiet from 01:00 to 08:30. Slot `i` of Brasilia day `d` runs
+move them; "Game clock on Brasilia time (O439)"): 08:00, 10:00, 12:00, 13:00, 14:00, 16:00, 17:00, 23:00 and 00:00; quiet from 01:00 to 08:00. Slot `i` of Brasilia day `d` runs
 `rotation[(d x #slots + i - 1) % #rotation + 1]`: 9 slots and 5 kinds, so the same hour sees every kind within 5 days.
-The slots stay clear of the world boss (03 / 09 / 15 / 21:00) and of the weekly invasions; a slot that still finds an
+Owner 2026-12-23: every event of the server starts on the full hour, at least 1 hour from the others, so the evening (18:00 to
+22:00) is left to the big ones; `tools/forge/calendar_test.py` holds that for the calendar of two years. A slot that still finds an
 invasion or a world boss running is skipped with a broadcast, and the next one runs as planned.
 
 **Kinds.**
@@ -21461,7 +21477,7 @@ under "The rest of the closed audit (O589)".
 base server's `Creature:onTargetCombat`, see "PvP inside"). The Chaos spells ask the siege through
 `ChaosSiege.canAttack` in `data/spells/chaos/_common.lua` (reinstall the spells with `register_spells.py`).
 
-**Schedule.** Saturday 20:00 server time (`weekday`, `hour`, `minute`). Broadcasts 60, 15, 5 and 1 minutes before (the
+**Schedule.** Saturday 22:00 server time (`weekday`, `hour`, `minute`). Broadcasts 60, 15, 5 and 1 minutes before (the
 first and the last also as a toast), with the guilds signed up so far. The login-screen calendar and Adventure > Events show a
 "Guild Siege" day: siege.lua adds that entry to `Chaos.events.list` when it loads (no edit of the calendar config).
 
@@ -36265,7 +36281,7 @@ gold rising with the level), no gear, no lore book. The cosmetic end reward is t
 - **Not tested in game.** The elites' spawn tiles at the real marks (an extended spawn at the mark, else next to the
   character) and the rare tier's strength at each band. The list shows tales in progress
 first, then new ones, then done ones. Modal windows 7170-7171. Storages 7101500 - 7101549 (slots 1-19) and 7101560 -
-7101599 (slots 20-39); a slot per tale, append only, never reuse one. No spoken `!command`. Pure logic:
+7101599 (slots 20-39), 7102120 - 7102219 (slots 40-89, the hunts made in the Forge, O1086); a slot per tale, append only, never reuse one. No spoken `!command`. Pure logic:
 `tales_core.lua`; tests: `tests/tales_test.lua`. Not run on a live server.
 
 ## First hour (`firsthour.lua`, `firsthour_core.lua`, `firsthour_config.lua`)
@@ -40666,7 +40682,7 @@ gets exactly what it got before. `chaos_constants.lua` loads it and adds `Chaos.
 - **Left on the machine zone, on purpose:** `timezone_core.lua` itself (the guard reads the machine zone to warn) and the
   restart check of `discord.lua` (it compares with `globalServerSaveTime`, which the engine reads in the machine zone).
 - **Test:** `tests/game_clock_test.lua` fakes the machine zone (UTC, UTC+9, Brasilia) and checks that each schedule fires at
-  the Brasilia hour, written by hand in UTC (bounty 06:00 = 09:00 UTC, siege Saturday 20:00 = 23:00 UTC, invasions, weekend
+  the Brasilia hour, written by hand in UTC (bounty 06:00 = 09:00 UTC, siege Saturday 22:00 = Sunday 01:00 UTC, invasions, weekend
   Friday 18:00, boss slots, calendar days, harvest, mini-events, Christmas). It also scans every server Lua file: an
   `os.date` without `!` or an `os.time` of a table outside the two files above fails. Tests build their times with
   `ChaosTimezone.time`, so they pass on any machine zone.

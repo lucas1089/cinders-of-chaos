@@ -742,7 +742,7 @@ bounties, rifts, goblins, invasions and daily and weekly challenges. The premium
 - **PvP seasons** of eight weeks for 1v1, 2v2, 3v3 and the battleground. Five placement matches, then tiers from
   *Ashen* to *Cinder Sovereign*, a soft reset each season and decay at the top. The best tier you reach pays titles,
   plate frames and cosmetics at the season's end.
-- **Guild Siege** (Adventure > Guild Siege): every Saturday at 20:00, up to four guilds per arena fight over the
+- **Guild Siege** (Adventure > Guild Siege): every Saturday at 22:00, up to four guilds per arena fight over the
   **Chaos Obelisk**.
   - You score by striking enemies down and by holding the obelisk. Nobody really dies.
   - The winners become **Siege Champions** for a week: a title and +5% experience.

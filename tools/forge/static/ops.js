@@ -342,5 +342,7 @@
     // Subview buttons are bound dynamically in renderSubtabs/renderBody.
   }
 
-  window.ForgeOps = { activate };
+  /** a config opened in its form, from another tab */
+  async function openConfig(name) { await activate('configs'); st.cfgDoc = await window.ForgeLua.open(name); st.cfgFind = ''; st.cfgQ = name; renderBody(); }
+  window.ForgeOps = { activate, openConfig };
 })();
