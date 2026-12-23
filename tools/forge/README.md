@@ -221,6 +221,22 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
 
+## Desenhar magia (O1079)
+
+Aba `Magias` > uma magia de ataque > `Desenhar magia`. Vale para as magias de ataque com linha nos configs (`attack_kit_config.lua` e `new_spells_*_config.lua`).
+
+1. **Área.** Escolha a forma ou `Desenho livre`: clique e arraste nos quadrados. Um desenho tem até 12 quadros, cada um com tempo, força ou só aviso. Pode virar para onde o jogador olha: desenhe olhando para o norte. `Passar para desenho livre` parte da forma de agora.
+2. **Efeitos.** O efeito em cada quadrado, o projétil e o aviso, pelo nome, com a figura ao lado. Os efeitos feitos na Forge aparecem quando existem.
+3. **Palco.** A magia toca com os sprites do seu par. A Forge roda o script real e mostra o que o servidor envia.
+4. **Dano por nível.** Conta para um personagem comum da classe, de 1 alvo e de 5, com a diferença para o que está gravado. A última coluna compara com a magia mais forte da classe; abaixo de 60% fica vermelha. É estimativa, não medição.
+5. **Testar numa cópia** refaz os arquivos gerados e roda as checagens das magias, sem mexer no repositório. Leva cerca de quatro minutos.
+6. **Ver diferença e gravar** muda de uma vez o config, `spells_chaos.xml`, `rotation_model.csv`, a área do Livro de Magias e o tipo nos suportes. `Desfazer` volta tudo. Depois, `Refazer gerados` atualiza os dados do cliente, as prévias e as rotações, em cerca de um minuto.
+
+- **Script próprio.** Uma magia cujo script faz a própria área não troca de forma aqui. Os números e os efeitos mudam.
+- **Preso.** Recarga e nível das magias novas são do lugar delas na classe. A tela mostra o campo travado.
+- **Textos.** A frase da magia no script e nos textos do jogo não muda sozinha. A tela lembra.
+- `core/spelldraw_store.py` grava, `spelldraw.lua` pergunta às regras do servidor, `static/spelldraw.js` desenha. `static/spell_shapes.js` tem as mesmas áreas do servidor, conferidas por `spelldraw_test.py`.
+
 ## Testar no jogo (O1076)
 
 Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o que está gravado e abre o jogo no lugar.

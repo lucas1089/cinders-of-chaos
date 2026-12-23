@@ -42,7 +42,7 @@ AREAS: List[Tuple[str, str, str, Tuple[str, ...]]] = [
 MONSTER_CHECKS = ("tune_monsters", "check_content", "onehit_model", "audit_monster_loot")
 # made from other files, in seconds: the checks on GitHub refuse an old one. (folder, script)
 GENERATORS: List[Tuple[str, str]] = [
-    (".", "client/tools/gen_spell_data.py"), (".", "client/tools/gen_credits.py"), ("server", "tools/gen_unique_specs.py"), (".", "server/tools/gen_base_wands.py"),
+    (".", "client/tools/gen_spell_data.py"), (".", "client/tools/gen_spell_previews.py"), (".", "client/tools/gen_credits.py"), ("server", "tools/gen_unique_specs.py"), (".", "server/tools/gen_base_wands.py"),
     (".", "tools/forge/gen_mechanics.py"), ("server", "tools/gen_codex_data.lua"), ("server", "tools/gen_wiki_data.lua"), ("server", "tools/gen_starter_builds.lua"),
     ("server", "tools/gen_howitworks_data.lua"), ("server", "tools/gen_guide_data.lua"), ("server", "tools/gen_forms_data.lua"), ("server", "tools/gen_awakened_data.lua"),
     ("server", "tools/gen_mainquest_script.lua"), ("server", "tools/gen_card_descriptions.lua"), (".", "website/tools/gen_calendar_data.py"),
