@@ -88,5 +88,43 @@ for _ in pairs(real) do n = n + 1 end
 ok(n > 60, "the shipped tables hold the wands and rods (" .. n .. ")")
 ok(real[2181] and real[2181].max == 48, "a stock wand")
 
+-- O1100: the stance and the class factor
+near(D.stanceFactor(1), 1, 0, "offensive") near(D.stanceFactor(2), 1.2, 0, "balanced") near(D.stanceFactor(3), 2, 0, "defensive")
+near(D.stanceFactor(nil), 1, 0, "no stance")
+near(D.estimate({level = 60, skill = 80, attack = 38, interval = 1000, styleFactor = 1, vocFactor = 1.2}),
+	D.estimate({level = 60, skill = 80, attack = 38, interval = 1000, styleFactor = 1}) * 1.2, 1e-9, "the class factor on a melee hit")
+do
+	local lo, hi = D.hitRange({level = 60, skill = 80, attack = 38, launcher = "bow", styleFactor = 1, vocFactor = 1.2})
+	local lo1, hi1 = D.hitRange({level = 60, skill = 80, attack = 38, launcher = "bow", styleFactor = 1})
+	near(lo, lo1, 0, "a launcher's low end stays") near(hi, hi1 * 1.2, 1e-9, "its top takes the class factor")
+end
+-- D.VOC_DAMAGE is the <formula meleeDamage distDamage> of the vocation files
+local xmlFactor, seen = {melee = {}, distance = {}}, 0
+for _, name in ipairs({"chaos_vocations", "chaos_vocations_monk", "chaos_vocations_necro", "chaos_vocations_templar"}) do
+	local f = assert(io.open("data/XML/" .. name .. ".xml"))
+	local text = f:read("*a"):gsub("<!%-%-.-%-%->", "")
+	f:close()
+	for id, body in text:gmatch('<vocation id="(%d+)"(.-)</vocation>') do
+		local m, d = tonumber(body:match('meleeDamage="([%d.]+)"')), tonumber(body:match('distDamage="([%d.]+)"'))
+		if m and d then
+			seen = seen + 1
+			xmlFactor.melee[tonumber(id)], xmlFactor.distance[tonumber(id)] = m, d
+		end
+	end
+end
+near(seen >= 12 and 1 or 0, 1, 0, "vocations read from the XML files: " .. seen)
+for _, kind in ipairs({"melee", "distance"}) do
+	for id, v in pairs(xmlFactor[kind]) do
+		near(D.VOC_DAMAGE[kind][id] or 1, v, 1e-9, kind .. " factor of vocation " .. id)
+	end
+	for id in pairs(D.VOC_DAMAGE[kind]) do
+		near(xmlFactor[kind][id] and 1 or 0, 1, 0, kind .. ": vocation " .. id .. " is in the XML files")
+	end
+end
+ChaosClasses = {speedComp = function(id) return id == 11 and 1500 / 1600 or 1 end}
+near(D.vocFactor(11, "melee"), 1.2 * 1500 / 1600, 1e-9, "a Thief: the class factor and the speed cut")
+near(D.vocFactor(4, "melee"), 1, 0, "a Warrior")
+ChaosClasses = nil
+
 print(string.format("weapon_dps_test: %d checks, %d failed", checks, fails))
 os.exit(fails == 0 and 0 or 1)

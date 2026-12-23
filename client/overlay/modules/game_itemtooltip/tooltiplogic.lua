@@ -37,6 +37,7 @@ local L = ItemTooltipLogic
 L.INVENTORY_X = 0xFFFF
 L.MAX_CACHE = 400
 L.PLAIN_TTL = 30 -- seconds a tooltip of an item without client attributes is kept
+L.DPS_TTL = 5 -- seconds a tooltip with the viewer's DPS is kept: it follows the stance, level, skills and passive tree
 L.WRAP = 44 -- characters per line of the flavour text
 
 -- every colour is a ChaosKit token (client_chaos_theme kit_tokens.lua, UI revamp batch 1); the fallback is the token's value
@@ -139,7 +140,7 @@ function L.identity(clientId, count, stackable)
   return { cid = tonumber(clientId) or 0, n = stackable and (tonumber(count) or 1) or nil }
 end
 
--- a small cache with an age limit for plain entries and a size limit
+-- a small cache with an age limit for plain entries (plain = true: L.PLAIN_TTL, a number: that many seconds) and a size limit
 function L.newCache()
   return { entries = {}, order = {} }
 end
@@ -158,7 +159,7 @@ function L.cachePut(cache, key, tip, plain, now)
   if not cache.entries[key] then
     cache.order[#cache.order + 1] = key
   end
-  cache.entries[key] = { tip = tip, expires = plain and ((now or 0) + L.PLAIN_TTL) or nil }
+  cache.entries[key] = { tip = tip, expires = plain and ((now or 0) + (tonumber(plain) or L.PLAIN_TTL)) or nil }
   while #cache.order > L.MAX_CACHE do
     cache.entries[table.remove(cache.order, 1)] = nil
   end
@@ -1009,6 +1010,19 @@ function L.statTiles(base)
   return tiles, rest
 end
 
+-- does the tip have the viewer's Estimated DPS row
+function L.hasDps(tip)
+  for _, b in ipairs(type(tip) == 'table' and type(tip.base) == 'table' and tip.base or {}) do
+    if type(b) == 'table' and b.k == 'dps' then return true end
+  end
+  return false
+end
+
+-- the line under the tiles that says what the DPS is (owner 2026-12-23: "deixe claro que exclui as defesas dos monstros")
+function L.dpsNote()
+  return tr("Your character's DPS, before the monsters' defences")
+end
+
 -- the rest of the base rows as centred lines: each line is parts {text, color, text, color, ...} (labels in the text
 -- colour, values green, separators dim), at most L.EXTRA_LINE characters
 function L.extraLines(rest)
@@ -1276,7 +1290,9 @@ function L.card(tip, ctx)
   end
   local tiles, rest = L.statTiles(tip.base)
   local extra = L.extraLines(rest)
-  if #tiles > 0 or #extra > 0 then card.stats = { tiles = tiles, extra = extra } end
+  if #tiles > 0 or #extra > 0 then
+    card.stats = { tiles = tiles, extra = extra, note = L.hasDps(tip) and L.dpsNote() or nil }
+  end
   local mods = L.modGroups(tip, ctx and ctx.alt)
   if #mods > 0 then card.mods = mods end
   local extras = L.extraGroups(tip)
