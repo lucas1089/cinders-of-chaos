@@ -370,7 +370,7 @@ return {
 		lessons = {
 			{title = "Station 1: Moving and fighting",
 				text = "Welcome to the Isle of First Blood.\n\n" ..
-					"Walk with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list " ..
+					"Walk with W, A, S and D, with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list " ..
 					"or with ctrl + click / right click on it. Keep an eye on your health bar.\n\n" ..
 					"Task: kill %d of the rats in this pen. The gate to the east opens when you are done.\n\n" ..
 					"Experienced? Use the goblin statue (or System > Services) to take your kit and leave at once.",
