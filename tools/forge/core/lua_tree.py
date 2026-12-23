@@ -666,7 +666,10 @@ def fields(text: str, at: str, sets: Dict[str, Any], drops: Tuple[str, ...] = ()
         else:
             while b < len(text) and text[b] in " \t":
                 b += 1
-            if text[b:b + 1] == "\n" and text[a - 1] == " ":
+            line = text.rfind("\n", 0, a) + 1
+            if text[b:b + 1] == "\n" and not text[line:a].strip():
+                a, b = line, b + 1  # it had the line for itself
+            elif text[b:b + 1] == "\n" and text[a - 1] == " ":
                 a -= 1
         spans.append((a, b, ""))
     new, deep = [], _tabs(text, n)
@@ -680,7 +683,8 @@ def fields(text: str, at: str, sets: Dict[str, Any], drops: Tuple[str, ...] = ()
         kept = [c for c in n.items if c.key not in drops]
         if not kept:
             raise LuaError("A tabela ficaria vazia.")
-        spans.append((kept[-1].end, kept[-1].end, ", " + ", ".join(new)))
+        rows = len(kept) > 1 and all(not text[text.rfind("\n", 0, c.head) + 1:c.head].strip() for c in n.items)  # one field a line
+        spans.append((kept[-1].end, kept[-1].end, "".join((",\n" + "\t" * deep if rows else ", ") + q for q in new)))
     spans.sort(key=lambda s: (s[0], s[1]))
     for one, two in zip(spans, spans[1:]):
         if one[1] > two[0]:

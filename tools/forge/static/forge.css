@@ -1458,6 +1458,22 @@ button.pair-cell { color: inherit; font: inherit; cursor: pointer; } button.pair
 .rf-ask { display: grid; grid-template-columns: 160px 1fr; gap: 10px; align-items: start; }
 .rf-ask img { width: 160px; image-rendering: pixelated; border-radius: 4px; }
 
+/* the passive tree (O1089) */
+.tr-shell { display: flex; flex-direction: column; height: 100%; }
+#tr-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.tr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .tr-bar .input { width: auto; max-width: 220px; }
+.tr-two { flex: 1; min-height: 340px; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; }
+.tr-stage { position: relative; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; min-height: 320px; } #tr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.tr-hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--muted); background: #0b0908cc; padding: 3px 8px; border-radius: 4px; pointer-events: none; }
+#tr-side { overflow-y: auto; padding: 2px 6px 12px 2px; display: flex; flex-direction: column; gap: 10px; } #tr-side > * { flex-shrink: 0; } #tr-side h3, #tr-side h4 { margin: 0; } #tr-side summary { cursor: pointer; padding: 4px 0; }
+.tr-head { display: flex; gap: 10px; align-items: center; } .tr-ico { display: inline-block; border-radius: 50%; flex: none; background-color: #171210; }
+.tr-text { margin: 0; font-size: 12.5px; color: var(--muted); } .tr-stat { display: grid; grid-template-columns: minmax(0, 1fr) 76px auto; gap: 6px; margin-bottom: 6px; align-items: center; } .tr-power { color: var(--accent); font-size: 12.5px; }
+.tr-fx { border: 1px solid var(--border); border-radius: 6px; padding: 8px; } .tr-fx > .input { margin-bottom: 6px; } .tr-lanes { list-style: none; margin: 0; padding: 0; font-size: 12px; } .tr-lanes li { padding: 3px 0; }
+.tr-icons { display: flex; flex-wrap: wrap; gap: 4px; max-height: 190px; overflow-y: auto; } .tr-icons button { background: none; border: 2px solid transparent; border-radius: 50%; padding: 1px; cursor: pointer; line-height: 0; } .tr-icons button.active { border-color: var(--accent); }
+.tr-tie { display: inline-flex; gap: 2px; } .tr-legend { list-style: none; margin: 0; padding: 0; } .tr-legend li { display: flex; gap: 8px; align-items: center; padding: 3px 0; } .tr-legend b { margin-left: auto; } .tr-legend i { width: 11px; height: 11px; border-radius: 50%; }
+.tr-note { display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px; cursor: pointer; }
+@media (max-width: 900px) { .tr-two { grid-template-columns: minmax(0, 1fr); } .tr-stage { height: 55vh; } .tr-shell { height: auto; } }
+
 /* Movement: short, and none for who asked the system for less */
 @keyframes forge-in { from { opacity: 0; transform: translateY(4px); } }
 .main-area > :not(.hidden), .modal { animation: forge-in 0.16s ease-out; }

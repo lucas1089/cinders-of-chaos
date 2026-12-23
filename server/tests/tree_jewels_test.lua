@@ -111,8 +111,8 @@ for _, id in ipairs(sockets) do
 	end
 end
 local total = 0
-for _ in pairs(tree.nodes) do
-	total = total + 1
+for id in pairs(tree.nodes) do
+	total = total + (id > 981 and 0 or 1) -- past 981: nodes the Forge added (O1089)
 end
 eq(total, 950, "950 nodes")
 

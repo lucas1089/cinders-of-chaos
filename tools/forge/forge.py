@@ -27,6 +27,7 @@ STATIC_FILES = {
     "spells.js": ("spells.js", "application/javascript; charset=utf-8"),
     "spell_shapes.js": ("spell_shapes.js", "application/javascript; charset=utf-8"),
     "maker.js": ("maker.js", "application/javascript; charset=utf-8"),
+    "tree.js": ("tree.js", "application/javascript; charset=utf-8"),
     "lootplan.js": ("lootplan.js", "application/javascript; charset=utf-8"),
     "huntmaker.js": ("huntmaker.js", "application/javascript; charset=utf-8"),
     "calendar.js": ("calendar.js", "application/javascript; charset=utf-8"),
@@ -109,6 +110,7 @@ from core.campaign_store import CampaignStore  # noqa: E402
 from core.health_store import HealthStore  # noqa: E402
 from core.hunt_store import HuntStore  # noqa: E402
 from core.lootplan_store import LootPlanStore  # noqa: E402
+from core.tree_store import TreeStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
 from core.study_store import StudyStore  # noqa: E402
@@ -156,7 +158,7 @@ class ForgeApp:
         # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
         loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
-        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot))}
+        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot), TreeStore(self.cfg, self.configs))}
         self.calendar = CalendarStore(self.cfg)
         self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
@@ -478,6 +480,9 @@ def _make_handler(app: ForgeApp):
                         page=int(q("page", "1") or "1"),
                         page_size=int(q("page_size", "80") or "80"),
                     ))
+                    return
+                if path == "/api/tree/sheet":
+                    self._send_bytes(app.plans["tree"].sheet(q("name", "")).read_bytes(), "image/png", 200)
                     return
                 if path.startswith("/api/plan/"):
                     self._send_json(app.plans[path.split("/")[3]].overview())

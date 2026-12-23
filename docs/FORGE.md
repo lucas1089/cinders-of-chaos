@@ -204,6 +204,12 @@ Mapa importado visto sob o mouse antes de colocar, jeito de cada decoração (on
 Um modelo com andar de cima fica inteiro nas cidades geradas, com a escada, e a casa é dona dos dois andares.
 O jeito de cada decoração vale também nos geradores e nos cenários por palavras. Detalhes: `tools/forge/README.md`.
 
+### 3.9 Árvore de passivas (O1089)
+
+A aba `Árvore de passivas` desenha a árvore do cliente e muda nós, ligações e classes, com nós novos no fim da lista. As
+regras do desenho são as do teste do jogo. O teste numa cópia refaz as construções automáticas e roda os modelos.
+Guia: `tools/forge/README.md` "Árvore de passivas (O1089)".
+
 ### 3.7.3 Calendário (O1087)
 
 A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, avisa quando dois caem juntos e deixa ver outra data de lançamento. Uso: `tools/forge/README.md` "Calendário (O1087)".

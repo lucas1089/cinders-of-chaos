@@ -315,6 +315,20 @@ O mundo só muda no servidor depois do workflow `World release` e de `Instalar m
 
 Cada zona, capítulo e cidade tem também o nome em inglês, ao lado do nome em português. A gravação leva esse nome para a tabela da O1064 (`core/place_names.py`), e um lugar sem ele não é gravado.
 
+## Árvore de passivas (O1089)
+
+A página `Árvore de passivas` desenha a árvore inteira como o cliente e muda os nós.
+
+1. **Achar.** Filtre por classe ou atributo, ou busque por nome ou número. `Enter` leva ao próximo achado. Com uma classe escolhida, o nó mostra o que aquela classe recebe.
+2. **Mudar.** Ao lado ficam nome, tipo, atributos, efeitos de maestria, classes, desenho e ligações. `Mover` arrasta um nó. `Ligar` une ou separa dois nós. `Novo nó` cria um nó ligado ao que você clicou.
+3. **Conferir.** `tree.lua` aplica as regras do teste de desenho do jogo a cada mudança. Ele recusa um nó em cima de outro, uma linha que passa por um nó, um nó sem caminho até o início e uma classe que perde o acesso. Um atributo maior que o de hoje só avisa.
+4. **Testar numa cópia.** Refaz a árvore do servidor e as construções automáticas numa cópia e roda os testes da árvore e oito modelos de balanceamento.
+5. **Gravar.** Muda só os nós tocados de `treedata/nodes.lua`. Depois refaz a árvore do servidor, as construções, o wiki e a tabela de keystones.
+
+O poder de uma keystone é código do servidor, então ele não passa para outro nó. Um nó gravado não sai da árvore, porque jogadores podem ter pontos nele. As faixas por classe são de `gen_class_lanes.lua` e aparecem só para leitura.
+
+`tree_test.py` testa numa cópia, com os testes do jogo sobre o resultado.
+
 ## A cara da Forge (O1094)
 
 - As páginas ficam no menu à esquerda, em quatro grupos: `Conteúdo`, `Mundo`, `Arte` e `Conferir`. O botão no alto encolhe o menu para só ícones, e a escolha fica guardada neste computador.
