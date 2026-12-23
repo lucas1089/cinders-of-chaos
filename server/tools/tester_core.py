@@ -663,9 +663,78 @@ def foot_retreat_emergency(role, health, mana, mana_max):
 def foot_rested(why, health, mana, mana_max):
     """O1047: True when a bot that stepped back on `why` may walk on: a 'mana' retreat at BACK_MANA percent mana, a 'health' one at
     FOOT_BACK_HEALTH percent health (unknown: True)"""
+    if why == 'pack':   # the campaign's step back before it is surrounded (story_retreat_due): both pools
+        return foot_rested('mana', health, mana, mana_max) and foot_rested('health', health, mana, mana_max)
     if why == 'mana':
         return mana is None or not mana_max or mana * 100 >= BACK_MANA * mana_max
     return health is None or health >= FOOT_BACK_HEALTH
+
+
+# The campaign's story bot (testers.py --worldwalk --only story) steps back before it is surrounded. Matrix 51116573334: the marks above
+# fired at a median of 32 to 38 % mana by act, with the pack already round the bot.
+STORY_NEAR = 2            # tiles from the bot that count as beside it
+STORY_PACK = 3            # monsters beside it at which it steps back with its pool at or under STORY_PACK_POOL percent
+STORY_PACK_POOL = 70      # ... the mana of a shield bot, the health of any other
+STORY_PACK_BIG = 5        # monsters beside it at which it steps back at any pool
+STORY_POOL = 55           # percent of the pool at which it steps back with STORY_FEW or more on it
+STORY_FEW = 2             # monsters on it at which it pulls no more
+STORY_SKIRMISH = 45       # seconds it fights on where it stands while STORY_FEW or more are on it
+STORY_KITE_GAP = 1.5      # seconds between two steps off a monster at its side
+STORY_KITE_STEPS = 8      # ... at most in a row, then it stands and casts for STORY_KITE_REST
+STORY_KITE_REST = 20.0    # seconds without such a step after which the count begins anew
+STORY_KITE_LEASH = 8      # tiles from where the fight began that no such step leads past, however long it lasts (review of #870: the
+#                           count alone let a boss that follows push the bot 43 tiles away in 180 s)
+
+
+def story_retreat_due(role, health, mana, mana_max, foes, fight):
+    """'pack' before the story bot is surrounded, 'mana' (a shield bot) or 'health' when STORY_FEW are on it and its pool is at
+    STORY_POOL; None. `foes`: the rows of a fresh `!tester foes` answer ({dist, onMe}), None when there is none"""
+    if not foes or not fight:
+        return None
+    near = sum(1 for f in foes if (f.get('dist') if f.get('dist') is not None else 99) <= STORY_NEAR)
+    shield = role == 'shield'
+    pool = (100.0 * mana / mana_max if mana is not None and mana_max else None) if shield else health
+    if near >= STORY_PACK_BIG or (near >= STORY_PACK and pool is not None and pool <= STORY_PACK_POOL):
+        return 'pack'
+    if pool is not None and pool <= STORY_POOL and sum(1 for f in foes if f.get('onMe')) >= STORY_FEW:
+        return 'mana' if shield else 'health'
+    return None
+
+
+def death_entry(rec, view):
+    """one death of a story bot for the report: the server's record (tester_helper.lua T.deathScene, None when it did not come) over the
+    bot's own `view` of the same fields. `source` says which; a field nobody knows is None, never a guess"""
+    rec = rec if isinstance(rec, dict) else {}
+    out = dict(view, source='server' if rec else 'bot')
+    p = rec.get('pos')
+    if isinstance(p, dict) and None not in (p.get('x'), p.get('y'), p.get('z')):
+        out['pos'] = [p['x'], p['y'], p['z']]
+    for k in ('level', 'health', 'maxHealth', 'mana', 'maxMana', 'near', 'onMe', 'foes', 'killer', 'sceneError'):
+        if rec.get(k) is not None:
+            out[k] = rec[k]
+    if 'worn' in rec:   # the helper writes an empty table as []
+        out['worn'] = [{k: w.get(k) for k in ('slot', 'id', 'name')} for w in rec['worn'] or [] if isinstance(w, dict)]
+    if 'potions' in rec:
+        out['potions'] = [{k: w.get(k) for k in ('id', 'name', 'n')} for w in rec['potions'] or [] if isinstance(w, dict)]
+    if isinstance(rec.get('foeNames'), dict):
+        out['foeNames'] = rec['foeNames']
+    if rec.get('by'):
+        out['by'] = [list(r) for r in rec['by']]
+    return out
+
+
+def death_line(e):
+    """a death_entry as one line of the activity log and the report"""
+    def of(a, b):
+        return '%s/%s' % ('?' if a is None else a, '?' if b is None else b)
+    worn, potions = e.get('worn'), e.get('potions')
+    return 'at %s; health %s, mana %s; wore %s; potions %s; %s monsters near, %s on it, %s in view%s; hit by %s (%s)' % (
+        ','.join(str(c) for c in e.get('pos') or ['?']), of(e.get('health'), e.get('maxHealth')), of(e.get('mana'), e.get('maxMana')),
+        'unknown' if worn is None else ', '.join('%s %s' % (w.get('slot'), w.get('name')) for w in worn) or 'nothing',
+        'unknown' if potions is None else ', '.join('%s %s' % (w.get('n'), w.get('name')) for w in potions) or 'none',
+        *('?' if e.get(k) is None else e[k] for k in ('near', 'onMe', 'foes')),
+        ' (%s)' % ', '.join('%s %s' % (n, k) for k, n in sorted(e['foeNames'].items())) if e.get('foeNames') else '',
+        ', '.join('%s %sx %s' % tuple(r[:3]) for r in (e.get('by') or [])[:5]) or 'unknown', e.get('source'))
 
 
 def foot_retreat_steps(trail, n=FOOT_RETREAT_STEPS):

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cinders of Chaos backup: a gzip'd mysqldump of the game database plus, when it changed, an archive of the server's
-# config.lua and data/ (without the map .otbm files and logs). Keeps the last N days. Restore: docs/LAUNCH.md, "Backups".
+# config.lua and data/ (without the map .otbm files and logs). Keeps the last N days. Restore: restore.sh (docs/LAUNCH.md section 7).
 #
 # usage: server/tools/backup.sh [--dir DIR] [--keep-days N] [--server-dir DIR] [--db NAME]
 #                               [--save-service UNIT | --save-pid PID] [--save-log FILE] [--no-data] [--dry-run]

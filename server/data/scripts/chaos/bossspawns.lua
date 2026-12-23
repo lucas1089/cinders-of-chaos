@@ -399,6 +399,7 @@ function S.payload(player)
 	if ChaosPocketBoss and ChaosPocketBoss.tidy then
 		try("pocket rows", ChaosPocketBoss.tidy, data.rows)
 	end
+	data.rows = Chaos.placeNames(player, data.rows, {loc = true, tx = true})
 	data.refresh = cfg.refreshSeconds or 30
 	return data
 end

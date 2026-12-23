@@ -172,6 +172,7 @@
           <div id="item-list" class="monster-list" role="listbox" aria-label="Lista de itens"></div>
           <div class="list-footer item-footer">
             <button id="btn-item-prev" class="btn btn-ghost btn-xs" type="button">◀</button>
+            <button id="btn-loot-bulk" class="btn btn-secondary btn-xs" type="button">Saque em massa</button>
             <button id="btn-item-new" class="btn btn-secondary btn-xs" type="button">+ Novo único</button>
             <button id="btn-item-next-id" class="btn btn-secondary btn-xs" type="button">Próx. ID</button>
             <button id="btn-item-next" class="btn btn-ghost btn-xs" type="button">▶</button>
@@ -1129,6 +1130,14 @@
       <div class="modal-body" id="nm-body"></div>
     </div>
 
+    <div id="modal-lootplan" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="lp-title">
+      <div class="modal-head">
+        <h2 id="lp-title">Saque em massa</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="lp-body"></div>
+    </div>
+
     <div id="modal-bossfight" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="bf-title">
       <div class="modal-head">
         <h2 id="bf-title">Luta do chefe</h2>
@@ -1354,6 +1363,8 @@
   <script src="/static/spelldraw.js"></script>
   <script src="/static/bossfight.js"></script>
   <script src="/static/npcmaker.js"></script>
+  <script src="/static/maker.js"></script>
+  <script src="/static/lootplan.js"></script>
   <script src="/static/health.js"></script>
   <script src="/static/vocations.js"></script>
   <script src="/static/calc.js"></script>

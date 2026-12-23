@@ -3,8 +3,8 @@
  "zip": {
   "name": "cinders-of-chaos-media-kit.zip",
   "path": "press/cinders-of-chaos-media-kit.zip",
-  "bytes": 8959632,
-  "sha256": "23610c49e893d5ad2ebfe20ff7b87c2a07e490b046c61a6eb937aae4ce3eda27"
+  "bytes": 8959682,
+  "sha256": "ffe2ca18a9c3ebe9ba53478c929905569581c3bc019969329a5b0703195af29c"
  },
  "files": [
   {
@@ -45,12 +45,12 @@
   {
    "name": "fact-sheet.en.txt",
    "bytes": 1707,
-   "sha256": "93acd96f85edc4be0eb08f23c7b579c2a12edd790cb1d2f1d3927fac0e59a61d"
+   "sha256": "7a16f0080e2f626b4e0a8155b27fd9bc8952c8961dfd705dc2e24e94feff723b"
   },
   {
    "name": "ficha-tecnica.pt-BR.txt",
    "bytes": 1800,
-   "sha256": "f2fb61ddb04be3513759cf4223d20092eaa9b6493f88012730ebee421543c684"
+   "sha256": "09f82ab4f5e6970ab4645ed042624b4be650ba122210c649b5137e127882cd5d"
   },
   {
    "name": "logo.png",
@@ -149,13 +149,13 @@
   },
   {
    "name": "social/post/beta-1080.en.jpg",
-   "bytes": 271413,
-   "sha256": "a5d46511f9dc7a8028795d737dc395528e534c4ef672575cad66b32977b408fa"
+   "bytes": 271571,
+   "sha256": "e9c8c028c5d2e975ec9301c439bf140423d943ed06533f3f44fa0dd6fc130ff5"
   },
   {
    "name": "social/post/beta-1080.pt-BR.jpg",
-   "bytes": 278294,
-   "sha256": "4fcf5e0ea9bd331492444ef6145d0fe6b566174a39114133dd7cced766278078"
+   "bytes": 278152,
+   "sha256": "af048c694ebbc10d549080e26ac42bff6f3936c901714ca7acca727448090eb8"
   },
   {
    "name": "social/post/launch-1080.en.jpg",
@@ -169,13 +169,13 @@
   },
   {
    "name": "social/story/beta-1080x1920.en.jpg",
-   "bytes": 427025,
-   "sha256": "a427b65dbbe2ac1862bae8e2f62de6f55706ececdcaa06370f42d7138278b7ea"
+   "bytes": 427193,
+   "sha256": "34e7826b57d1e1c77afd2f54606a8c368431809efe13f87e3e3127e1a3e01ec1"
   },
   {
    "name": "social/story/beta-1080x1920.pt-BR.jpg",
-   "bytes": 434473,
-   "sha256": "4241d8e62fb8813f67a994a264f3210412462e880ac5672527a3c4c89aa701e0"
+   "bytes": 434339,
+   "sha256": "bcad550480afcc257d58f25da2bdf065f8a7058e9d59edca0d5a1b7eb14d1847"
   },
   {
    "name": "streamer/banners/offline.en.png",

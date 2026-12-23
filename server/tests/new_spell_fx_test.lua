@@ -133,7 +133,11 @@ for name, set in pairs(W.heads) do
 	end
 end
 for name, m in pairs(W.missiles) do
-	ok(m.id >= 256 and m.id <= 363 and m.fb >= 1 and m.fb <= 255, name .. ": a missile of pair 106 with a fallback")
+	if name == "nsf_templar_spear" then -- the one original missile (owner 2026-12-22): one byte, so no fallback and no send offset
+		ok(m.id == 28 and m.fb == nil and m.dx == nil and m.dy == nil, name .. ": the ethereal spear as it is")
+	else
+		ok(m.id >= 256 and m.id <= 363 and m.fb >= 1 and m.fb <= 255, name .. ": a missile of pair 106 with a fallback")
+	end
 end
 eq(n, 216, "every effect name of the code art is mapped")
 
@@ -154,7 +158,7 @@ ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 1) and sent[2].id == 61
 ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 7) and sent[3].id == 6101, "north-east heading")
 ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone") and sent[4].id == 6001, "no heading: the plain alt")
 ok(C.shoot(from, {x = 2, y = 2, z = 7}, "nsf_test_orb") and sent[5].shot == 300, "a mapped missile")
--- a missile row with a send offset flies that many tiles over, both ends; the one-byte fallback flies the plain line
+-- a missile row with a send offset, on an engine without src-patch 0107: the plain line, as it was before the patch
 eq(W.missiles.nsf_warrior_anvil.id, 338, "Anvil Toss sends the boulder")
 eq(W.missiles.nsf_necromancer_bone_throw.id, 299, "Skeletal Volley sends the skulls and bones")
 eq(W.missiles.nsf_necromancer_bone_throw.dx .. "," .. W.missiles.nsf_necromancer_bone_throw.dy, "1,1", "at the offset of its art")
@@ -164,8 +168,8 @@ do
 		return {x = x, y = y, z = z, sendDistanceEffect = function(self, to, id) flown = {self.x, self.y, to.x, to.y, id} end}
 	end
 	ChaosNewSpellPackIds.missiles.nsf_test_wide = {id = 301, dx = 1, dy = 1, fb = 4, el = "fire", src = "w"}
-	ok(C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_wide"), "a shifted missile")
-	eq(table.concat(flown, ","), "2,2,6,4,301", "both ends one tile over")
+	ok(C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_wide"), "a missile with an offset")
+	eq(table.concat(flown, ","), "1,1,5,3,301", "is not moved, and no error")
 	ok(C.shoot(Position(1, 1, 7), Position(5, 3, 7), "nsf_test_orb"), "a missile without an offset")
 	eq(table.concat(flown, ","), "1,1,5,3,300", "on the plain line")
 	local wideId = ChaosWideMissiles.id
@@ -175,8 +179,8 @@ do
 	ChaosWideMissiles.id = wideId
 	Position = plainPosition
 end
--- two observers of one cast, as src-patch 0094 serves them: `wide` asked for 16-bit missile ids, `narrow` gets one byte, the
--- fallback the engine holds at that moment or nothing. The offset belongs to the art of 299, so only `wide` may see a moved line
+-- two observers of one cast on an engine without src-patch 0107, as src-patch 0094 serves them: `wide` asked for 16-bit missile
+-- ids, `narrow` gets one byte, the fallback the engine holds at that moment or nothing. The offset belongs to the art of 299, so only `wide` may see a moved line
 do
 	local plainPosition, plainGame, fallback = Position, Game, {}
 	local wide, narrow = {}, {}
@@ -213,7 +217,162 @@ do
 	eq(w .. " " .. n, "65534,200,65530,200,299 65534,200,65530,200,36", "at the end of the map both ends stay, the line keeps its heading")
 	w, n = cast(1, 1, 5, 3, "nsf_test_orb")
 	eq(w .. " " .. n, "1,1,5,3,300 1,1,5,3,4", "a missile without an offset: one send for both")
+	-- the five figures of the decision sheet (owner 2026-12-22) as the door sends them
+	ChaosNewSpellPackIds.missiles.nsf_templar_spear = W.missiles.nsf_templar_spear
+	C.register()
+	w, n = cast(100, 200, 105, 203, "nsf_templar_spear")
+	eq(w .. " " .. n, "100,200,105,203,28 100,200,105,203,28", "Hallowed Spear: the ethereal spear on its line, once, for both clients")
+	local at
+	function Position(x, y, z)
+		return {x = x, y = y, z = z, sendMagicEffect = function(self, id) at = (self.x - 100) .. "," .. (self.y - 200) .. "," .. id end}
+	end
+	for name, want in pairs({nsf_thief_focus = "0,0,8303", nsf_monk_still_mind = "1,1,8012", nsf_monk_flowing_mantra = "1,1,7991",
+		nsf_thief_bind = "1,1,7944"}) do
+		ChaosNewSpellPackIds.effects[name] = W.effects[name]
+		ok(C.at(Position(100, 200, 7), name) and at == want, name .. ": sent as " .. want .. ", got " .. tostring(at))
+	end
 	Position, Game = plainPosition, plainGame
+end
+-- src-patch 0107: position:sendMissileArt takes the offset of the art and the fallback of the send, and the engine chooses per client. The
+-- mock below follows its rules (the real functions are compiled and run by tools/missile_art_patch_test.py). Two observers of
+-- each shot: `wide` draws 16-bit ids, `narrow` gets one byte. The 23 projectiles whose art is 3 x 3 fly on their own line for the
+-- client that draws them; every other missile of every new spell goes out exactly as before
+do
+	local plainPosition, plainGame, plainPack, plainCode = Position, Game, ChaosNewSpellPackIds, ChaosNewSpellFxIds
+	local fallback, wide, narrow, sends, sets = {}, {}, {}, 0, 0
+	local newEngine = true
+	Game = {setMissileFallback = function(id, fb)
+		sets = sets + 1
+		fallback[id] = fb and fb > 0 and fb or nil
+		return true
+	end}
+	local function line(a, b, d)
+		return (a.x + d) .. "," .. (a.y + d) .. "," .. (b.x + d) .. "," .. (b.y + d) .. ","
+	end
+	local function plain(self, to, id)
+		sends = sends + 1
+		if id ~= C.BLANK then
+			wide[#wide + 1] = line(self, to, 0) .. id
+		end
+		local byte = id <= 255 and id or fallback[id]
+		if byte then
+			narrow[#narrow + 1] = line(self, to, 0) .. byte
+		end
+	end
+	local function art(self, to, id, dx, dy, fb)
+		sends = sends + 1
+		ok(dx == dy, "every offset of the table is the same both ways")
+		local far = math.max(self.x, self.y, to.x, to.y) + dx > 65534
+		wide[#wide + 1] = line(self, to, far and 0 or dx) .. id
+		local byte = id <= 255 and id or fb or fallback[id]
+		if byte then
+			narrow[#narrow + 1] = line(self, to, (far or id > 255) and 0 or dx) .. byte
+		end
+	end
+	function Position(x, y, z)
+		return {x = x, y = y, z = z, sendDistanceEffect = plain, sendMissileArt = newEngine and art or nil}
+	end
+	local function cast(fx, fy, tx, ty, name)
+		wide, narrow, sends = {}, {}, 0
+		ok(C.shoot(Position(fx, fy, 7), Position(tx, ty, 7), name), name .. ": sent")
+		return table.concat(wide, " "), table.concat(narrow, " ")
+	end
+	-- the size of the art of each missile, from the catalog of its set
+	local size = {}
+	for _, file in ipairs({"spellcraft3_fx_catalog.csv", "spellcraft4_fx_catalog.csv"}) do
+		for l in io.lines("data/spells/" .. file) do
+			local id, wh = l:match("^missile,(%d+),[^,]*,[^,]*,[^,]*,[^,]*,(%d+x%d+),")
+			if id then size[tonumber(id)] = wh end
+		end
+	end
+	ChaosNewSpellPackIds, ChaosNewSpellFxIds, ChaosSpellcraft4SpellIds = W, nil, nil
+	dofile("data/lib/chaos_new_spell_fx_ids.lua")
+	C.ON, C.ON4, C.PACK = true, false, true
+	C.register()
+	local STEP = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {-1, 1}, {1, 1}, {-1, -1}, {1, -1}} -- N E S W SW SE NW NE
+	-- casters, but also the enemy a chain leaves, a minion, a trap: the door only sees positions
+	local ORIGIN = {{100, 200}, {1024, 1024}, {32000, 31}}
+	local function each(fn)
+		for _, o in ipairs(ORIGIN) do
+			for _, s in ipairs(STEP) do
+				for _, far in ipairs({1, 2, 7}) do
+					fn(o[1], o[2], o[1] + s[1] * far, o[2] + s[2] * far)
+				end
+			end
+		end
+	end
+	local movedNames, all = {}, 0
+	for name in pairs(ChaosNewSpellFxIds.missiles) do
+		all = all + 1
+		local m = C.missile(name)
+		local d = size[m.id] == "3x3" and 1 or 0
+		if d == 1 then movedNames[#movedNames + 1] = m.id end
+		sets = 0
+		each(function(fx, fy, tx, ty)
+			local w, n = cast(fx, fy, tx, ty, name)
+			eq(w, line({x = fx, y = fy}, {x = tx, y = ty}, d) .. m.id, name .. ": the client that draws it")
+			eq(n, line({x = fx, y = fy}, {x = tx, y = ty}, 0) .. (m.fb or m.id), name .. ": the client that gets the fallback")
+			eq(sends, 1, name .. ": one send")
+		end)
+		eq(sets, 0, name .. ": the table of fallbacks is not touched")
+		eq((m.dx or 0) .. "," .. (m.dy or 0), d .. "," .. d, name .. ": the row has the offset of a " .. tostring(size[m.id]) .. " art")
+		-- an end off the map: both stay
+		for _, e in ipairs({{65534, 200, 65530, 200}, {65530, 200, 65534, 200}, {200, 65534, 200, 65530}, {200, 65530, 200, 65534}}) do
+			local w = cast(e[1], e[2], e[3], e[4], name)
+			eq(w, table.concat(e, ",") .. "," .. m.id, name .. ": at the end of the map the line stays")
+		end
+	end
+	table.sort(movedNames)
+	eq(all, 24, "every missile name of the new spells")
+	eq(table.concat(movedNames, " "), "269 274 276 277 279 282 283 294 295 299 300 301 302 318 329 330 331 339 340 341 349 353",
+		"21 of the study and the 299 of Skeletal Volley; not the 338 of Anvil Toss, 2 x 2, nor the 28 of Hallowed Spear")
+
+	-- the same table on the engine without the patch: 299 by its two sends, everything else on the plain line in one
+	newEngine = false
+	for name in pairs(ChaosNewSpellFxIds.missiles) do
+		local m = C.missile(name)
+		local two = m.id == 299
+		each(function(fx, fy, tx, ty)
+			local w, n = cast(fx, fy, tx, ty, name)
+			eq(w, line({x = fx, y = fy}, {x = tx, y = ty}, two and 1 or 0) .. m.id, name .. ": old engine, 16-bit client")
+			eq(n, line({x = fx, y = fy}, {x = tx, y = ty}, 0) .. (m.fb or m.id), name .. ": old engine, one-byte client")
+			eq(sends, two and 2 or 1, name .. ": old engine, sends")
+		end)
+		eq(fallback[m.id], m.fb, name .. ": old engine, the fallback is in place after the cast")
+	end
+	newEngine = true
+
+	-- the offset goes with the figure that is sent, not with the name of the spell: pair 122 gives Static Orb the 1 x 1 443
+	C.ON4 = true
+	C.register()
+	local w, n = cast(100, 200, 105, 203, "nsf_mystic_static_orb")
+	eq(w .. " " .. n, "100,200,105,203,443 100,200,105,203,5", "pair 122: Static Orb on the plain line")
+	eq(size[443], "1x1", "as its art asks")
+	w = cast(100, 200, 105, 203, "nsf_warrior_shield")
+	eq(w, "101,201,106,204,330", "pair 122: a name that keeps its figure keeps its offset")
+	C.ON4 = false
+	-- the switch of the purchased art off: the code art, one tile, no offset
+	C.PACK = false
+	for name, m in pairs(ChaosNewSpellFxIds.missiles) do
+		w, n = cast(100, 200, 105, 203, name)
+		eq(w .. " " .. n, "100,200,105,203," .. m.id .. " 100,200,105,203," .. m.fb, name .. ": the code art as before")
+	end
+	C.PACK = true
+	-- a server that may not send wide ids: the fallback for everybody, not moved
+	local wideId = ChaosWideMissiles.id
+	ChaosWideMissiles.id = function(id, fb) return id > 255 and fb or id end
+	w, n = cast(100, 200, 105, 203, "nsf_warrior_shield")
+	eq(w .. " " .. n, "100,200,105,203,36 100,200,105,203,36", "no wide ids: the fallback on the plain line")
+	ChaosWideMissiles.id = wideId
+	-- below pair 121 the door sends nothing: the spell draws its own shot
+	C.ON = false
+	wide = {}
+	for name in pairs(ChaosNewSpellFxIds.missiles) do
+		ok(not C.shoot(Position(100, 200, 7), Position(105, 203, 7), name), name .. ": below pair 121")
+	end
+	eq(#wide, 0, "below pair 121 nothing is sent")
+	C.ON = true
+	Position, Game, ChaosNewSpellPackIds, ChaosNewSpellFxIds = plainPosition, plainGame, plainPack, plainCode
 end
 -- the blank missile that carries the one-byte fallback is no missile of ours
 for _, set in ipairs({I.missiles, W.missiles}) do
@@ -320,6 +479,10 @@ do
 				if id ~= D.BLANK then
 					got[#got + 1] = id .. " " .. self.x .. "," .. self.y .. " " .. to.x .. "," .. to.y
 				end
+			end,
+			-- src-patch 0107: the engine moves both ends by the offset of the art
+			sendMissileArt = function(self, to, id, dx, dy)
+				got[#got + 1] = id .. " " .. (self.x + dx) .. "," .. (self.y + dy) .. " " .. (to.x + dx) .. "," .. (to.y + dy)
 			end}
 	end
 	local names, sends = {}, 0

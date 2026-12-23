@@ -386,6 +386,46 @@ try:
     os.remove(os.path.join(bdir, 'db', 'chaos-db-x-2.sql.gz'))
     ok(status(L.check_backup(bdir, NOW)) == 'WARN', 'at 24 hours and more: WARN')
 
+    # --------------------------------------------------------------- offsite (B13): with and without a send
+    ODIR = os.path.join(tmp, 'offsite')
+    os.makedirs(ODIR)
+    TARGET = 'CHAOS_BACKUP_REMOTE=b2:made-up-bucket\n'
+
+    def iso(hours):
+        return datetime.datetime.fromtimestamp(NOW - hours * 3600, datetime.timezone.utc).isoformat(timespec='seconds')
+
+    def sent(hours, enc='age', names=('chaos-db-x-9.sql.gz', 'chaos-data-1.tar.gz'), folder=ODIR):
+        with open(os.path.join(folder, '.offsite_last'), 'w') as fh:
+            fh.write('%s\nencryption=%s remote=b2:made-up-bucket rsync=\n%s\n' % (iso(hours), enc, '\n'.join(names)))
+    r = L.check_offsite(ODIR, None, NOW)
+    ok(status(r) == 'FAIL' and 'cannot read the env file' in r[2], 'offsite: no env file is FAIL: ' + r[2])
+    for env in ('CHAOS_DB_USER=x\n', 'CHAOS_BACKUP_REMOTE=\nCHAOS_BACKUP_RSYNC=\n', '#CHAOS_BACKUP_REMOTE=b2:x\n'):
+        r = L.check_offsite(ODIR, env, NOW)
+        ok(status(r) == 'FAIL' and 'no off-site copy' in r[2], 'offsite: "not configured" proves nothing, FAIL: ' + r[2])
+    r = L.check_offsite(ODIR, TARGET, NOW)
+    ok(status(r) == 'FAIL' and 'no copy was ever sent' in r[2] and 'offsite: done' in r[2], 'offsite: a target and no send is FAIL: ' + r[2])
+    sent(3)
+    for env in (TARGET, 'CHAOS_BACKUP_RSYNC=backup@host.invalid:/srv/x\n'):
+        r = L.check_offsite(ODIR, env, NOW)
+        ok(status(r) == 'OK' and '3.0 hours old, encrypted (age)' in r[2] and 'made-up-bucket' not in r[2],
+           'offsite: a send of 3 hours ago is OK, the target is not printed: ' + r[2])
+    ok(status(L.check_offsite(ODIR, 'CHAOS_BACKUP_REMOTE=\n', NOW)) == 'FAIL', 'offsite: an old send does not excuse a target taken out')
+    sent(25.9)
+    ok(status(L.check_offsite(ODIR, TARGET, NOW)) == 'OK', 'offsite: under 26 hours is OK')
+    sent(26.1)
+    r = L.check_offsite(ODIR, TARGET, NOW)
+    ok(status(r) == 'FAIL' and '26.1 hours old' in r[2], 'offsite: a send of more than 26 hours ago is FAIL: ' + r[2])
+    sent(1, names=('chaos-data-1.tar.gz',))
+    r = L.check_offsite(ODIR, TARGET, NOW)
+    ok(status(r) == 'FAIL' and 'no database dump' in r[2], 'offsite: only the data archive is FAIL: ' + r[2])
+    sent(1, enc='none')
+    r = L.check_offsite(ODIR, TARGET, NOW)
+    ok(status(r) == 'WARN' and 'not encrypted' in r[2], 'offsite: a plain copy is WARN: ' + r[2])
+    for bad in ('', 'yesterday\nencryption=age\nchaos-db-x-9.sql.gz\n'):
+        with open(os.path.join(ODIR, '.offsite_last'), 'w') as fh:
+            fh.write(bad)
+        ok(status(L.check_offsite(ODIR, TARGET, NOW)) == 'FAIL', 'offsite: a stamp that does not read is FAIL')
+
     # --------------------------------------------------------------- checkout
     def fake_git(branch='main', dirty='', head='abc1234deadbeef', main_head=None, describe='winpkg-50-3-gabc1234', fail=False):
         def run(cmd):
@@ -455,8 +495,10 @@ try:
     for n in ('2031-03-14.md', '2031-03-14.pt-br.md'):
         write(os.path.join(server, 'data', 'patchnotes', n), 'x\n')
     write(os.path.join(server, 'config.lua'), cfg_lua + 'clientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\n')
+    ENV_KEY += TARGET
     write(envf, ENV_KEY)
     stamp(os.path.join(bdir, 'db', 'chaos-db-x-9.sql.gz'), 2)
+    sent(2, folder=bdir)
     for n in os.listdir(os.path.join(bdir, 'db')):
         if n != 'chaos-db-x-9.sql.gz':
             os.remove(os.path.join(bdir, 'db', n))
@@ -501,12 +543,12 @@ try:
 
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 20, 'a good installation with a launch date: 20 checks, all OK, exit 0: ' + out)
-    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 20 OK', 'the summary line: ' + out.splitlines()[-1])
+    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 21, 'a good installation with a launch date: 21 checks, all OK, exit 0: ' + out)
+    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 21 OK', 'the summary line: ' + out.splitlines()[-1])
     ok(FAKE_KEY not in out, 'the client key is never printed')
     rc, out = go(['--json'])
     js = json.loads(out)
-    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 20 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
+    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 21 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
        and FAKE_KEY not in out, 'json run')
     rc, out = go(['--launch', '2031-04-04 18:00'])
     st = by_name(out)
@@ -517,9 +559,9 @@ try:
     write(os.path.join(cfg, 'launch_config.lua'), LCFG_OPEN)
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 20 and sorted(set(st.values())) == ['OK', 'WARN']
+    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 21 and sorted(set(st.values())) == ['OK', 'WARN']
        and [n for n, v in st.items() if v == 'WARN'] == ['launch_date'], 'open: only launch_date is WARN, exit 0: ' + out)
-    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 19 OK', 'open: the sentence and the summary: ' + out)
+    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 20 OK', 'open: the sentence and the summary: ' + out)
     ok(all(st[n] == 'OK' for n in ('dates_season', 'dates_pvp', 'dates_founder', 'dates_creator', 'patch_notes')), 'open: the date checks are OK, they wait')
     rc, out = go(['--json'])
     js = json.loads(out)
@@ -584,6 +626,20 @@ try:
     rc, out = go()
     ok(rc == 0 and by_name(out)['client_guard'] == 'WARN', 'log mode: WARN, exit 0')
     write(os.path.join(server, 'config.lua'), cfg_lua)
+    # B13: --beta does not excuse a missing off-site copy, and a send turns it OK
+    write(envf, ENV_KEY.replace(TARGET, 'CHAOS_BACKUP_REMOTE=\nCHAOS_BACKUP_RSYNC=\n'))
+    for extra in ((), ('--beta',)):
+        rc, out = go(extra)
+        st = by_name(out)
+        ok(rc == 1 and [n for n, v in st.items() if v != 'OK'] == ['offsite'] and st['offsite'] == 'FAIL',
+           'no off-site target: only offsite FAIL, exit 1 %r: %s' % (extra, out))
+    write(envf, ENV_KEY)
+    os.remove(os.path.join(bdir, '.offsite_last'))
+    rc, out = go(('--beta',))
+    ok(rc == 1 and by_name(out)['offsite'] == 'FAIL' and by_name(out)['backup'] == 'OK', 'a target, nothing sent: FAIL with --beta: ' + out)
+    sent(2, folder=bdir)
+    rc, out = go(('--beta',))
+    ok(rc == 0 and by_name(out)['offsite'] == 'OK', 'a send done: OK with --beta: ' + out)
     write(envf, 'CHAOS_DB_USER=x\n')
     rc, out = go()
     ok(rc == 1 and by_name(out)['client_guard'] == 'FAIL', 'no key anywhere: exit 1')
@@ -614,7 +670,7 @@ try:
                         '--backup-dir', bdir, '--cron-file', cron, '--max-players', '400'],
                        input=FACTS, capture_output=True, text=True, env={'PATH': os.environ.get('PATH', ''), 'TZ': 'UTC'})
     outl = p.stdout.splitlines()
-    ok(p.returncode in (0, 1) and len(outl) == 21 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
+    ok(p.returncode in (0, 1) and len(outl) == 22 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
        and outl[-1].startswith('launch check: '), 'the script runs under -I: ' + p.stdout + p.stderr)
     ok((p.returncode == 1) == any(l.startswith('FAIL') for l in outl), 'the exit code follows the FAIL lines')
     ok(FAKE_KEY not in p.stdout + p.stderr, 'the client key is not in the output of a real run')

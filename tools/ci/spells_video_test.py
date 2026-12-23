@@ -5,7 +5,8 @@ tools/ci/unity_live_check.sh, the test-only client module test_spelltour and the
   python3 -I tools/ci/spells_video_test.py
 
 The script run (`SpellsVideoRun`) uses a fake client (a shell script that writes the module's log lines) and the real Xvfb and ffmpeg; it is
-skipped when either is missing. No server, no client build, no sprite.
+skipped when either is missing. On a CI runner (CI=true) nothing is skipped: a missing tool or module fails the test. No server, no client
+build, no sprite.
 """
 import os
 from pathlib import Path

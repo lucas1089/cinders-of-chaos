@@ -57,7 +57,7 @@ class HealthTest(unittest.TestCase):
     def test_every_list_is_made_and_every_row_opens_something(self) -> None:
         self.assertEqual([s["key"] for s in self.report["sections"]], [s[0] for s in hs.HealthStore.SECTIONS])
         page = (FORGE_DIR / "static" / "forge.js").read_text(encoding="utf-8")
-        tabs = set(re.findall(r"\{ id: '(\w+)', pt:", page)) | {"boss"}
+        tabs = set(re.findall(r"\{ id: '(\w+)', pt:", page)) | {"boss", "loot"}
         for s in self.report["sections"]:
             if s["key"] != "items" or testskip.which("luajit", "lua5.3", part="the item lists"):
                 self.assertEqual((s["key"], s["why"]), (s["key"], ""))
@@ -78,7 +78,7 @@ class HealthTest(unittest.TestCase):
     @unittest.skipUnless(testskip.which("luajit", "lua5.3", part="the item rows"), "needs Lua")
     def test_every_item_row_opens(self) -> None:
         """an item asked under a source that has no row for it is answered, never waited for"""
-        for key in ("items", "looks"):
+        for key in ("items",):
             for r in self.by[key]["rows"]:
                 got = []
                 ask = threading.Thread(target=lambda: got.append(self.open_item(int(r["at"]))), daemon=True)

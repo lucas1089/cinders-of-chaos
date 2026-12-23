@@ -3,7 +3,8 @@
 --
 -- The client cannot tell whose spell drew an effect: the 10.98 effect packet has no source. Here the spell side says so. While a
 -- player's spell runs (the cast context of ChaosSupportsSpell: the script itself and every addEvent callback it started, so the
--- later waves of a big spell too), Position:sendMagicEffect and Position:sendDistanceEffect note the effect (kind, tile, id) in the
+-- later waves of a big spell too), Position:sendMagicEffect, Position:sendDistanceEffect and Position:sendMissileArt (src-patch 0107: at
+-- the moved tile, where the client that draws the missile has it) note the effect (kind, tile, id) in the
 -- caster's buffer. One dispatcher tick later the buffer goes to that player as ONE small message on ChaosOpcodes.fxOwner:
 --     marks {b = {x, y, z}, m = {kind, dx, dy, id, kind, dx, dy, id, ...}}    kind 0 effect, 1 missile; dx, dy from the base b
 -- and the client gives those effects (found by tile and id, a tile or two around it) and missiles the own alpha. Nothing else
@@ -249,6 +250,15 @@ function C.install(P)
 				pcall(C.note, C.KIND_MISSILE, self, effect)
 			end
 			return rawDistance(self, to, effect, ...)
+		end
+	end
+	local rawArt = P.sendMissileArt
+	if type(rawArt) == "function" then
+		P.sendMissileArt = function(self, to, effect, dx, dy, ...)
+			if C.owner() then
+				pcall(function() C.note(C.KIND_MISSILE, {x = self.x + dx, y = self.y + dy, z = self.z}, effect) end)
+			end
+			return rawArt(self, to, effect, dx, dy, ...)
 		end
 	end
 	return true

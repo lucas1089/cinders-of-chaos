@@ -327,6 +327,23 @@ def main(argv=()):
         check(run('update', 'v1..2', 'now').returncode != 0, 'update: ".." in a tag is refused')
         check(run('update', 'v1.2', 'later').returncode != 0, 'update: now or at-save')
         check(run('rollback').returncode != 0, 'rollback: now or at-save')
+        # the work folder of ctl.conf reaches the update: its dry run makes the temporary copy there
+        fake = os.path.join(tmp, 'work-repo', 'server', 'deploy', 'chaos_update.sh')
+        os.makedirs(os.path.dirname(fake))
+        with open(fake, 'w') as f:
+            f.write('#!/usr/bin/env bash\necho "work=$CHAOS_WORK_DIR args=$*"\n')
+        os.chmod(fake, 0o755)
+        with open(os.path.join(tmp, 'work.conf'), 'w') as f:
+            f.write('CHAOS_WORK_DIR=/srv/room\n')
+        wlog = os.path.join(tmp, 'work.log')
+        r = run('update', 'v1.2', 'now', extra={'CHAOS_REPO': os.path.join(tmp, 'work-repo'), 'CHAOS_UPDATE_LOG': wlog,
+                                                'CHAOS_CTL_CONF': os.path.join(tmp, 'work.conf')})
+        for _ in range(100):
+            if os.path.exists(wlog) and os.path.getsize(wlog):
+                break
+            time.sleep(0.1)
+        check(r.returncode == 0 and open(wlog).read() == 'work=/srv/room args=--ref v1.2 --now --yes\n',
+              'update passes the work folder on: ' + r.stdout + r.stderr + open(wlog).read())
         check(run('bogus').returncode != 0, 'unknown command')
         check('usage: chaos-ctl.sh' in run('help').stdout, 'help prints the usage')
 
@@ -4677,6 +4694,13 @@ def test_launch_check():
         env_file = os.path.join(tmp, 'chaos.env')
         good_env = 'CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\nCHAOS_BACKUP_DIR=%s\nCHAOS_CLIENT_KEY=%s\nCHAOS_MC_SALT=%s\n' % (
             bdir, fake_key, fake_salt)
+        # an off-site copy that was sent (B13: launch_check.py check offsite); the target is made up
+        target = 'CHAOS_BACKUP_REMOTE=b2:made-up-bucket\n'
+        good_env += target
+        offsite = os.path.join(bdir, '.offsite_last')
+        offsite_sent = '%s+00:00\nencryption=age remote=b2:made-up-bucket rsync=\nchaos-db-x-1.sql.gz\n' % time.strftime(
+            '%Y-%m-%dT%H:%M:%S', time.gmtime())
+        put(offsite, offsite_sent)
         put(env_file, good_env)
         penv = os.path.join(tmp, 'payments.env')
         put(penv, 'CHAOS_PAY_PIX_PROVIDER=mercadopago\nCHAOS_PAY_PAYPAL_PROVIDER=off\nCHAOS_MP_ACCESS_TOKEN=APP_USR-1234567890\n')
@@ -4722,9 +4746,9 @@ def test_launch_check():
         before = snapshot()
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 20 and set(s.values()) == {'OK'},
-              'launch-check: a good installation, 20 OK, exit 0: ' + r.stdout + r.stderr)
-        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 20 OK', 'launch-check: the summary line: ' + r.stdout)
+        check(r.returncode == 0 and len(s) == 21 and set(s.values()) == {'OK'},
+              'launch-check: a good installation, 21 OK, exit 0: ' + r.stdout + r.stderr)
+        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 21 OK', 'launch-check: the summary line: ' + r.stdout)
         check(snapshot() == before, 'launch-check changes nothing on disk')
         c = calls()
         check('SELECT COUNT(*) FROM players' in c and 'FROM chaos_shop_coins WHERE coins > 0' in c
@@ -4745,7 +4769,7 @@ def test_launch_check():
         except ValueError:
             d = {}
             check(False, 'launch-check --json: valid JSON: ' + r.stdout)
-        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 20
+        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 21
               and d.get('fail') == 0 and d.get('launch') == '2031-03-14 18:00', 'launch-check --json: one line: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', '--launch', '2031-04-04 18:00')
         s = st(r)
@@ -4756,9 +4780,9 @@ def test_launch_check():
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "open"\n}\n')
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 20 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
+        check(r.returncode == 0 and len(s) == 21 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
               and [k for k, v in s.items() if v == 'WARN'] == ['launch_date']
-              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 19 OK',
+              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 20 OK',
               'launch-check: open, one WARN that says no launch date is set, exit 0: ' + r.stdout)
         r = run('launch-check', '--json', '--max-players', '400')
         try:
@@ -4815,7 +4839,7 @@ def test_launch_check():
         check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'beta_testers (no-table)' in r.stdout,
               'launch-check: a missing table fails only that count: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_DB_FAIL': '1'})
-        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 20,
+        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 21,
               'launch-check: the database down: FAIL, no crash, every other check ran: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_GIT_DIRTY': '1'})
         check(r.returncode == 0 and st(r).get('checkout') == 'WARN' and 'dirty' in r.stdout,
@@ -4827,6 +4851,20 @@ def test_launch_check():
         r = run('launch-check', '--max-players', '400')
         check(r.returncode == 1 and st(r).get('backup') == 'FAIL', 'launch-check: no backup: FAIL')
         put(dump, '')
+        # B13: no off-site target, then a target with nothing sent, then a send; --beta excuses none of it
+        put(env_file, good_env.replace(target, ''))
+        r = run('launch-check', '--beta', '--max-players', '400')
+        check(r.returncode == 1 and st(r).get('offsite') == 'FAIL' and 'no off-site copy' in r.stdout,
+              'launch-check --beta: no off-site target: FAIL, exit 1: ' + r.stdout)
+        put(env_file, good_env)
+        os.unlink(offsite)
+        r = run('launch-check', '--beta', '--max-players', '400')
+        check(r.returncode == 1 and st(r).get('offsite') == 'FAIL' and 'no copy was ever sent' in r.stdout,
+              'launch-check --beta: a target and nothing sent: FAIL, exit 1: ' + r.stdout)
+        put(offsite, offsite_sent)
+        r = run('launch-check', '--beta', '--max-players', '400')
+        check(r.returncode == 0 and st(r).get('offsite') == 'OK' and 'made-up-bucket' not in r.stdout,
+              'launch-check --beta: a send done: OK, exit 0, the target not printed: ' + r.stdout)
 
         # refusals: nothing reaches the shell or the SQL as text
         n = len(calls())

@@ -101,6 +101,7 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
   - Prévia de **XML isolado**: só a entrada editada muda, linhas vizinhas ficam intactas e gera cópia `.bak`, com botão `Editar XML à mão`.
   - **"Usado em":** loot de quem, loja de qual NPC, quest e receita.
   - Botão **`Próximo id livre no otb`** e gravação no arquivo nosso certo ou em linha de `install_*`.
+  - **`Saque em massa` (O1084):** os itens prontos que ninguém entrega vão para os monstros por nível e tema, com o ouro a mais por hora ao lado.
   - A lista alterna com uma **grade de sprites** reais. Dois atalhos abrem os itens do `items.otb` sem linha no `items.xml` e as sprites que nenhum item usa (O1074).
 
 ### 3.3 Magias de jogador e de monstro (fase 3)

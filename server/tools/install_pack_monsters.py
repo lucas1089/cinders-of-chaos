@@ -2,7 +2,7 @@
 """The pack hunt monsters (O909: the Riftshard Golem, the Hollowgaze Horror) join their hunts once the client has pair 109.
 install_all.py step `packmonsters`.
 
-usage: python3 -I install_pack_monsters.py DATA_DIR [--dry-run] [--swaps CSV] [--map CSV] [--spawn PATH]
+usage: python3 -I install_pack_monsters.py DATA_DIR [--dry-run] [--looks-only] [--swaps CSV] [--map CSV] [--spawn PATH]
 
 Client pair 109 holds their outfits 3762-3763 (client/tools/sprites/gen_pack_monsters.py, README "Pack monsters (O909)"), cut from two
 purchased top-down creature packs. Their monster files are ours (data/monster/monsters/chaos, registered by the `monsters` step) and keep
@@ -64,6 +64,7 @@ def read_map(path=MAP):
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     dry = '--dry-run' in args
+    looks_only = '--looks-only' in args   # a generated world (install_apex_hunts.py, O1083)
     opts = {}
     for k in ('--swaps', '--spawn', '--map', '--later'):
         if k in args:
@@ -79,6 +80,8 @@ def main(argv=None):
     print(why)
     if not ok:
         return 0
+    if looks_only:
+        return X.run_looks(data_dir, read_map(opts.get('--map', MAP)), read_later(opts.get('--later', LATER_MAP)), dry, opts.get('--spawn'))
     swaps = read_swaps(opts.get('--swaps', SWAPS))
     sp = opts.get('--spawn') or X.spawn_file(data_dir)
     if not sp or not os.path.exists(sp):

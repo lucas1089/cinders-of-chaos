@@ -4,7 +4,7 @@ reads what the one before it wrote and the dry run ends as the real run does. Th
 Before, a step only reported, or read the untouched server: the dry run of an installed server stopped at monsterdonorlooks (O1055),
 and the dry run of a clean one at apexhunts and world (B6), while the real run passed.
 
-Stand-in tools take the places of three steps, so no base server is needed.
+Stand-in tools take the places of three steps, so no base server is needed. The room a dry run needs is checked before the copy.
 
 Run: python3 -I server/tools/install_all_lookchain_test.py (standard library only)."""
 import contextlib
@@ -146,6 +146,97 @@ try:
 finally:
     shutil.rmtree(root, ignore_errors=True)
 
+# the room of a dry run is looked at before anything is copied: with too little, one clear message and nothing made or changed
+root = tempfile.mkdtemp(prefix='install_dryroom_test_')
+real_usage, real_tmp, real_tool = shutil.disk_usage, tempfile.tempdir, I.tool
+try:
+    BLOCK, MB = 4096, 1 << 20
+    server, room = os.path.join(root, 'server'), os.path.join(root, 'room')
+    os.makedirs(room)
+
+    def put(rel, size, base=server):
+        p = os.path.join(base, *rel.split('/'))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'wb') as f:
+            f.write(b'x' * size)
+
+    def peak(world=None):
+        return I.dry_peak(server, world)
+    put('config.lua', 10)
+    put('data/monster/a.xml', 1)
+    empty = peak()
+    put('data/world/w.otbm', 10 * BLOCK)
+    one = peak()
+    check(one - empty == (3 + I.MAP_CACHE) * 10 * BLOCK, 'the map, its .bak, its .tmp and the parsed map: %d' % (one - empty))
+    put('data/world/w.otbm.bak', 10 * BLOCK)
+    put('data/world/w.otbm.tmp', 10 * BLOCK)
+    put('data/logs/x.log', 10 * BLOCK)
+    put('data/reports/x.txt', 10 * BLOCK)
+    put('tfs', 10 * BLOCK)
+    check(peak() == one, 'what is not copied takes no room: %d, %d' % (peak(), one))
+    put('data/monster/b.xml', 1)
+    check(peak() == one + BLOCK, 'a file takes whole blocks: %d' % (peak() - one))
+    os.remove(os.path.join(server, 'data', 'monster', 'b.xml'))
+    put('data/world/small.otbm', 2 * BLOCK)
+    check(peak() == one + 2 * BLOCK, 'another, smaller map is copied; the steps work on one map at a time: %d' % (peak() - one))
+    os.remove(os.path.join(server, 'data', 'world', 'small.otbm'))
+    # --world: the world's files come into the copy, over those of an earlier build that go to a backup; its map may be the bigger one
+    world = os.path.join(root, 'made')
+    put('w2.otbm', 20 * BLOCK, world)
+    put('npc/a.xml', 1, world)
+    check(peak(world) - one == 2 * (20 + 1) * BLOCK + (2 + I.MAP_CACHE) * 10 * BLOCK, 'a generated world: %d' % (peak(world) - one))
+    # the marker of restore_map brings the .bak along, and the map is put back through one more file
+    open(os.path.join(server, 'data', 'world', 'w.otbm' + I.RESTORE_SUFFIX), 'w').close()
+    check(peak() >= one, 'with the restore marker the .bak is copied: %d' % (peak() - one))
+    os.remove(os.path.join(server, 'data', 'world', 'w.otbm' + I.RESTORE_SUFFIX))
+
+    def tree(top):
+        return sorted((os.path.relpath(os.path.join(dp, n), top), os.stat(os.path.join(dp, n)).st_mtime_ns, os.path.getsize(os.path.join(dp, n)))
+                      for dp, dn, fs in os.walk(top) for n in dn + fs)
+    ran = os.path.join(root, 'ran')
+    fake = os.path.join(root, 'step.py')
+    open(fake, 'w').write('open(%r, "a").write("x")\n' % ran)
+    I.tool = lambda name: fake if name == 'patch_base_looks.py' else real_tool(name)
+    tempfile.tempdir = room
+    asked = []
+    need = one + I.KEEP_FREE
+
+    def free_is(n):
+        def usage(path):
+            asked.append(path)
+            return real_usage(root)._replace(free=n)
+        shutil.disk_usage = usage
+
+    def go(*args):
+        out, err = io.StringIO(), None
+        with contextlib.redirect_stdout(out):
+            try:
+                rc = I.main([server, '--no-sql', '--only', 'baselooks'] + list(args))
+            except SystemExit as e:
+                rc, err = 1, e.code
+        return rc, err, out.getvalue()
+    before = tree(server)
+    free_is(need - 1)
+    rc, err, out = go('--dry-run')
+    check(rc == 1 and isinstance(err, str), 'one byte short: refused: %r %r' % (rc, err))
+    text = str(err)
+    check(asked == [room] and room in text, 'the disk of the temporary folder is the one asked and named: %s, %s' % (asked, text))
+    check('%d MB' % (-(-need // MB)) in text and '%d MB' % ((need - 1) // MB) in text, 'the message says how much it needs and how much there is: ' + text)
+    check('%d MB' % (I.KEEP_FREE // MB) in text and 'TMPDIR' in text and 'othing was copied or changed' in text, 'and the reserve, and what to do: ' + text)
+    check(tree(server) == before and os.listdir(room) == [] and not os.path.exists(ran) and out == '', 'nothing made, changed or run: %s' % out)
+    free_is(need)
+    rc, err, out = go('--dry-run')
+    check(rc == 0 and err is None and os.path.exists(ran), 'just enough: it runs: %r %s' % (err, out))
+    check(tree(server) == before and os.listdir(room) == [], 'and leaves nothing behind')
+    free_is(0)
+    rc, err, out = go()
+    check(rc == 0 and err is None, 'a real run makes no copy and is not held: %r %s' % (err, out))
+    import chaos_failsafe
+    check(I.KEEP_FREE == int(chaos_failsafe.DEFAULTS['diskMinFreeMB']) * MB, 'what stays free is what the watchdog asks for before it warns')
+finally:
+    shutil.disk_usage, tempfile.tempdir, I.tool = real_usage, real_tmp, real_tool
+    shutil.rmtree(root, ignore_errors=True)
+
 # a symbolic link in the server folder is copied as what it names: a write on the copy never lands in the real file. Skipped where the
 # system lets no link be made
 root = tempfile.mkdtemp(prefix='install_lookchain_link_')
@@ -165,6 +256,12 @@ try:
         linked = False
         testskip.skip('symlinks', 'the copy of linked files')
     if linked:
+        small = I.dry_peak(server)
+        with open(os.path.join(outside, 'banshee.xml'), 'a') as f:
+            f.write(' ' * 100000)
+        check(I.dry_peak(server) - small == 2 * 98304, 'the room of what the two links name: %d' % (I.dry_peak(server) - small))
+        with open(os.path.join(outside, 'banshee.xml'), 'w') as f:
+            f.write('real')
         copy = I.make_dry_copy(server, os.path.join(root, 'tmp'))
         for rel in ('monster/banshee.xml', 'scripts/one.lua'):
             p = os.path.join(copy, 'data', *rel.split('/'))

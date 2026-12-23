@@ -672,6 +672,7 @@ def quest_hall_checks(root):
     T.run(os.path.join(srv4, 'data'), plans_dir=plans4, config=cfg, compiled=comp4, log=lambda s: None, fixed_dirs=(),
           hall_csv=csvp)
     check(digest(srv4) == once, 'lost quest: a second run changes nothing')
+    ways_back_install_checks(root, extra, cfg, rows)
     # a chest with another unique id is not removed (not ours)
     srv3, plans3, comp3 = setup(os.path.join(root, 'quests3'), {**extra, (36, 25, QZ): t((CHEST, {'uid': 1}))})
     try:
@@ -773,19 +774,6 @@ def second_install_checks():
     check(not seen.has((1, 1, 7)) and seen.stack((1, 1, 7)) is None and seen.flags((1, 1, 7)) == 0, 'a cut tile is gone')
     check(seen.has(pos) and seen.stack(pos) == [G] and seen.flags(pos) == 1, 'any other tile is the map\'s')
 
-    # a way back far from every arrival: its hunt's new place is where the base server had a quest
-    hunt = dict(id='h', dest=(900, 900, 9), fronts=((10, 10, 6), (20, 20, 7)), want=(20, 20, 7))
-    quest = dict(id='q', dest=(520, 520, 7), fronts=((20, 20, 7), (30, 30, 7)), want=(30, 30, 7))
-    at = (500, 500, 9)
-    first = Q.ways_back({at: (10, 10, 6)}, [hunt, quest])
-    check([(d, o['id']) for _p, d, o in first] == [((10, 10, 6), 'h')], 'first install: the hunt\'s way back')
-    again = Q.ways_back({at: (20, 20, 7)}, [hunt, quest], settled=True)
-    check([o['id'] for _p, _d, o in again] == ['h'], 'second install: it stays the hunt\'s, not the quest\'s')
-    fresh = Q.ways_back({at: (20, 20, 7)}, [hunt, quest])
-    check([o['id'] for _p, _d, o in fresh] == ['q'], 'a hall not laid yet: the quest that stood there owns it')
-    near = Q.ways_back({(521, 520, 7): (20, 20, 7)}, [hunt, quest], settled=True)
-    check([o['id'] for _p, _d, o in near] == ['q'], 'beside an arrival it is that owner\'s, settled or not')
-
     # a plan's blocks a later step renamed are written again where they stood
     def blk(name, x, tag=''):
         return ('\t<spawn centerx="%d" centery="5" centerz="7" radius="1"%s>\n\t\t<monster name="%s" x="0" y="0" z="7" '
@@ -801,6 +789,133 @@ def second_install_checks():
     check(T.update_spawns(back, plans, {}, 120) == (back, []), 'and then nothing changes')
     none, _ = T.update_spawns(swapped, [('a', '<spawns>\n</spawns>\n'), plans[1]], {}, 120)
     check('chaoscontent="a"' not in none and T.PLACE_MARK not in none and 'Boss' in none, 'a plan without monsters now loses its blocks')
+
+
+def ways_back_rule_checks():
+    """whose a way back is (hall_quests.ways_back), rule by rule: beside an arrival, the list of the base server's own ways
+    back, the teleport that stands on the map behind the tile it leads to, the owners whose teleport is not on the map"""
+    import hall_quests as Q
+    # the base server had the hunt at 10 and a quest at 20; the hall order put the hunt at 20 and the quest at 30
+    hunt = dict(id='h', dest=(900, 900, 9), fronts=((10, 10, 6), (20, 20, 7)), want=(20, 20, 7))
+    quest = dict(id='q', dest=(520, 520, 7), fronts=((20, 20, 7), (30, 30, 7)), want=(30, 30, 7))
+    fronts = {(10, 10, 6): (10, 9, 6), (20, 20, 7): (20, 19, 7), (30, 30, 7): (30, 29, 7), (40, 40, 7): (40, 39, 7)}
+    base = {(10, 9, 6): hunt['dest'], (20, 19, 7): quest['dest']}
+    laid = {(20, 19, 7): hunt['dest'], (30, 29, 7): quest['dest'], (40, 39, 7): (1, 1, 7)}  # at 40 a planned hunt, no owner
+    at = (500, 500, 9)  # far from every arrival, nearer the quest's
+
+    def whose(pos, to, hall, listed=None, owners=(hunt, quest)):
+        found = Q.ways_back({**hall, pos: to}, owners, lambda p: p in hall, fronts=fronts, listed=listed or {})
+        return [o['id'] for _p, _d, o in found]
+    check(whose(at, (10, 10, 6), base) == ['h'], 'first install: the way back of the hunt that stands there')
+    check(whose(at, (20, 20, 7), base) == ['q'], 'first install: the way back of the quest that stands there')
+    check(whose(at, (20, 20, 7), laid) == ['h'], 'second install: it stays the hunt\'s, not the quest\'s that stood there')
+    check(whose((521, 520, 7), (20, 20, 7), laid) == ['q'], 'beside an arrival it is that owner\'s')
+    # the hall as an earlier run left it, the order of this run another one: the hunt goes on to 40
+    moved = dict(hunt, fronts=((10, 10, 6), (40, 40, 7)), want=(40, 40, 7))
+    check(whose(at, (20, 20, 7), laid, owners=(moved, quest)) == ['h'],
+          'a new order: the way back goes on with its hunt, not to the quest that stood there on the base server')
+    # damaged by an earlier run: it leads to the quest, to a planned hunt, to a slot of neither
+    for to in ((30, 30, 7), (40, 40, 7), (20, 20, 7), (10, 10, 6)):
+        check(whose(at, to, laid, listed={at: 'h'}) == ['h'], 'listed: its hunt\'s, leading to %s' % (to,))
+        check(whose(at, to, laid, listed={at: 'h'}, owners=(moved, quest)) == ['h'], 'listed: also in a new order, %s' % (to,))
+    check(whose(at, (5, 5, 7), laid, listed={at: 'h'}) == [], 'listed, but it leads elsewhere: a map edit, left alone')
+    check(whose(at, (40, 40, 7), laid) == [], 'not listed, in front of a planned hunt: left alone')
+    check(whose(at, (30, 30, 7), laid, listed={at: 'gone'}) == ['q'], 'listed for a hunt that is no more: as if not listed')
+    # a hunt the CSV gave another destination stands on the map with its old one: found by its places
+    check(whose(at, (10, 10, 6), {(10, 9, 6): (77, 77, 7), (20, 19, 7): quest['dest']}) == ['h'], 'a retargeted hunt keeps its way back')
+
+
+def ways_back_list_checks():
+    """tools/hall_ways_back.csv: the base server's own ways back, each with an id of hall_hunts.csv"""
+    import hall_order as H
+    rows = {r['id']: r for r in H.read_csv()}
+    ways = H.read_ways()
+    check(len(ways) == 58, 'the 58 ways back of the base map are listed: %d' % len(ways))
+    check(set(ways.values()) <= set(rows), 'every id is in hall_hunts.csv: %s' % sorted(set(ways.values()) - set(rows)))
+    check(ways.get((33458, 31723, 9)) == 'base_6_31666_32258', 'the way back of B6 is its hunt\'s: %s' % ways.get((33458, 31723, 9)))
+    cfg = T.load_config()
+    room, hall = cfg['room'], cfg['hall']
+    r0, r1 = room['rows']
+    inside = [p for p in ways if p[2] in hall['floors'] and hall['x'][0] <= p[0] <= hall['x'][1] and r0 <= p[1] <= r1]
+    check(not inside, 'none stands in the hall: %s' % inside)
+    # made from a map: outside the hall, in front of a teleport of the CSV; the corridor, a town and a teleport of the hall are none
+    some = [rows['base_6_31666_32258'], rows['base_5_31629_32256']]
+    f = [H.front_of(room, (r['x'], r['y'], r['z'])) for r in some]
+    tele = {(100, 100, 7): f[0], (101, 100, 7): f[1], (102, 100, 7): (f[0][0], (r0 + r1) // 2, 7), (103, 100, 7): (32369, 32241, 7),
+            (some[0]['x'], some[0]['y'], some[0]['z']): f[1]}
+    got = H.find_ways(tele, some, room, hall)
+    check(got == {(100, 100, 7): some[0]['id'], (101, 100, 7): some[1]['id']}, 'found on a map: %s' % got)
+    d = tempfile.mkdtemp(prefix='hall_ways_')
+    try:
+        p = os.path.join(d, 'hall_ways_back.csv')
+        H.write_ways(ways, p)
+        check(open(p, 'rb').read() == open(H.WAYS_PATH, 'rb').read(), 'the committed list is what the tool writes')
+        check(H.read_ways(os.path.join(d, 'none.csv')) == {}, 'no list: no way back is listed')
+        with open(p, 'a', encoding='utf-8', newline='') as out:
+            out.write('33458,31723,9,base_5_31629_32256\n')
+        try:
+            H.read_ways(p)
+            check(False, 'a tile listed twice is refused')
+        except H.HallError as e:
+            check('33458,31723,9' in str(e), 'refused: %s' % e)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def lead_to(srv, pos, dest):
+    """rewrite the destination of the teleport at pos on the written map (a map edit, or what an earlier install left)"""
+    path = os.path.join(srv, 'data', 'world', 'w.otbm')
+    data = open(path, 'rb').read()
+    s, e = T.tile_ranges(data, [pos])[pos]
+    old = b'\x08' + esc(struct.pack('<HHB', *tele_of(srv, pos)))
+    node = data[s:e + 1]
+    assert node.count(old) == 1, pos
+    open(path, 'wb').write(data[:s] + node.replace(old, b'\x08' + esc(struct.pack('<HHB', *dest))) + data[e + 1:])
+    assert tele_of(srv, pos) == dest
+
+
+def ways_back_install_checks(root, extra, cfg, rows):
+    """the whole step on a map: a new hall order keeps a far way back with its hunt, a map an earlier install damaged is
+    put right by the next one, and after each the second run changes nothing. The Dragon hunt has a low level here, so it
+    stands in an alcove the base server had a quest in (B6)"""
+    import hall_order as H
+    QZ = 7
+    HUNT, ARRIVAL = 'base_6_12_11', (900, 900, 7)
+    LISTED, FREE, EDITED, QUEST = (950, 900, 9), (960, 900, 9), (970, 900, 9), (760, 700, 9)
+    world = dict(extra)
+    for p, d in ((LISTED, (12, 12, Z)), (FREE, (12, 12, Z)), (EDITED, (5, 5, QZ)), (QUEST, (12, 12, QZ))):
+        world[p] = dict(ground=None, items=[(G, {}), (PORTAL, {'tele': d})], flags=0)
+    where = os.path.join(root, 'ways')
+    srv, plans, comp = setup(where, world)
+    csvp = os.path.join(where, 'hall_hunts.csv')
+    H.write_ways({LISTED: HUNT, EDITED: HUNT, QUEST: 'base_7_12_11'}, os.path.join(where, 'hall_ways_back.csv'))
+
+    def go(level, what):
+        """the Dragon hunt at this level, installed twice; the tile in front of its teleport"""
+        H.write_csv([dict(r, lo=level, hi=level, level=level) if r['id'] == HUNT else r for r in rows if r['id'] != 'low_cave'], csvp)
+        res = []
+        for _ in range(2):
+            res.append(T.run(os.path.join(srv, 'data'), plans_dir=plans, config=cfg, compiled=comp, log=lambda s: None, fixed_dirs=(),
+                             hall_csv=csvp))
+            res.append(digest(srv))
+        check(res[1] == res[3], '%s: a second run changes nothing' % what)
+        at = res[0]['hall']['assign'][HUNT]
+        check(tele_of(srv, at) == ARRIVAL, '%s: the hunt stands at %s' % (what, at))
+        front = H.front_of(cfg['room'], at)
+        got = {p: tele_of(srv, p) for p in (LISTED, FREE, EDITED, QUEST)}
+        check(got == {LISTED: front, FREE: front, EDITED: (5, 5, QZ), QUEST: (30, 23, QZ)},
+              '%s: each way back in front of its own teleport (the hunt\'s %s), the edited one left: %s' % (what, front, got))
+        return front
+    first = go(20, 'first order')
+    second = go(450, 'new order')
+    check({first, second} == {(12, 12, QZ), (12, 14, QZ)}, 'the hunt moved between the old alcoves of the quests: %s, %s' % (first, second))
+    go(20, 'the first order again')
+    # what an install before the fix left: the hunt's way back in front of the quest's alcove, of another hunt, of an old place
+    for wrong in ((30, 23, QZ), (12, 14, QZ), (12, 12, Z)):
+        lead_to(srv, LISTED, wrong)
+        go(20, 'damaged, led to %s' % (wrong,))
+    lead_to(srv, LISTED, (30, 25, QZ))
+    go(450, 'damaged, and a new order')
 
 
 def shared_cell_checks(root):
@@ -1102,6 +1217,33 @@ def cache_checks():
             check(not missed, 'inputs: files a compile reads that COMPILE_INPUTS does not cover: %s' % missed[:10])
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def map_cache_checks():
+    """install_all.py asks for MAP_CACHE bytes of temporary room per byte of the map: the parsed map otbm.py keeps there stays under it on the
+    densest shapes of a tile (the short ones cost the most: a tile is a fixed row, its items a few bytes in the map)"""
+    import install_all
+    old, worst = os.environ.get('CHAOS_OTBM_CACHE_DIR'), 0  # not a skip: put back at the end
+    with tempfile.TemporaryDirectory() as root:
+        for name, ground, items in (('ground only', 100, []), ('ground and an item', 100, [(200, {})]), ('ground and three', 100, [(200, {})] * 3),
+                                    ('items without a ground', None, [(100, {}), (200, {})]), ('ground with an action id', 100, [(200, {'aid': 1})])):
+            folder = os.path.join(root, name)
+            os.mkdir(folder)
+            path = os.path.join(root, name + '.otbm')
+            open(path, 'wb').write(otbm_file({(1000 + x, 1000 + y, 7): {'ground': ground, 'items': items, 'flags': 0} for x in range(150) for y in range(150)}))
+            os.environ['CHAOS_OTBM_CACHE_DIR'] = folder
+            try:
+                otbm.load_otbm(path)
+            finally:
+                os.environ.pop('CHAOS_OTBM_CACHE_DIR')
+                if old is not None:
+                    os.environ['CHAOS_OTBM_CACHE_DIR'] = old
+            kept = sum(os.path.getsize(os.path.join(folder, n)) for n in os.listdir(folder))
+            share = kept / os.path.getsize(path)
+            worst = max(worst, share)
+            check(0 < share <= install_all.MAP_CACHE, 'the parsed map of "%s" takes %.2f bytes per byte of the map, MAP_CACHE is %d'
+                  % (name, share, install_all.MAP_CACHE))
+    check(worst > install_all.MAP_CACHE / 2, 'the parsed map takes %.2f at most: MAP_CACHE asks for far too much' % worst)
 
 
 def raw_items(path, pos):
@@ -1565,10 +1707,13 @@ def main():
         check(again == fixed and not notes, 'display facing is idempotent')
         display_cell_checks()
         second_install_checks()
+        ways_back_rule_checks()
         frame_checks(root)
         reshape_checks(root)
     finally:
         shutil.rmtree(root, ignore_errors=True)
+    ways_back_list_checks()
+    map_cache_checks()
     csv_name_checks()
     display_monster_checks()
     cache_checks()

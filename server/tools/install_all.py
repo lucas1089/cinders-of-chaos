@@ -538,6 +538,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                lower monsters of the six O759 hall hunts by data/monster/apex_hunt_swaps.csv (the plans' spawn blocks, names only) and
                get their rows and spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 84, README
                "Client pair guard" and "Hunt monsters above level 2000 (O763)"; right after contentareas
+               On a generated world this step and ownermonsters, packmonsters, bananamonsters run with --looks-only (O1083): the looks
+               and the pool rows of the monsters the world spawns, no pack of a base hunt moves
   ownermonsters tools/install_owner_monsters.py   the owner's own hunt monsters (O841: the Ghoul Shaman, client pair 94, outfit 3747) take
                the packs of data/monster/owner_hunt_swaps.csv (the Rimeshroud Revenant's in Hushbone Barrows; the plans' spawn blocks,
                names only), wear their outfit and get their rows and spawn counts in the installed bounty pool; waits for config.lua
@@ -761,8 +763,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
 
 --dry-run runs every step for real on a temporary copy of SERVER_DIR (config.lua and data/ with the map, without logs/ and
 reports/) and reports what would change; SERVER_DIR and the database are not touched (the SQL step only lists its files). Each
-step reads what the one before it wrote, as in a real run. The copy needs room for the map twice in the temporary folder
-(TMPDIR moves it), and the run takes about as long as a real one.
+step reads what the one before it wrote, as in a real run, and the run takes about as long as a real one. The temporary folder
+(TMPDIR moves it) needs the copy and about 11 times the map file: its backup, the file being written, the parsed map. A disk
+without that room, and 1 GB more for the game and the database that run on it, stops the dry run before it copies anything.
 --quiet prints only the step lines and the changed files, --verbose every line of the tools' own output (else 15 per step).
 
 Database: name, host, port and user default to config.lua's mysqlDatabase / mysqlHost / mysqlPort / mysqlUser. A value
@@ -1408,10 +1411,6 @@ OLD_MAP_STEPS = {
     'houses': 'base street names by base house id (tools/base_house_names.csv)',
     'rewardchests': 'quest chests of the base map and the placed areas, by position',
     'contentareas': 'planned areas placed into the map with hall portals at base map positions',
-    'apexhunts': 'packs of six base hall hunts in the spawn file',
-    'ownermonsters': 'packs of a base hunt (Hushbone Barrows) in the spawn file',
-    'packmonsters': 'packs of two base hunts in the spawn file',
-    'bananamonsters': 'packs of two base hunts in the spawn file',
     'importrooms': 'imported rooms with teleports to base map positions',
     'realmfrontier': 'the Realm War Frontier zones and their portals on the base map',
     'mapfixes': 'teleport fixes of tools/teleport_fixes.csv at base map positions',
@@ -1443,6 +1442,11 @@ def generated_world_active(target, ctx):
             return os.path.basename(os.path.normpath(ctx['world_dir']))
     m = install_world.installed_world(target)
     return m.get('world') if m else None
+
+
+def looks_only(server, ctx):
+    """the flag of the monster steps that move packs of base hunts (O1083): on a generated world they set the looks only"""
+    return ['--looks-only'] if generated_world_active(server, ctx) else []
 
 
 def step_gems(server, data, ctx):
@@ -2150,7 +2154,7 @@ STEPS.insert(STEPS.index('contentareas') + 1, 'mapfixes')  # after contentareas 
 
 def step_apexhunts(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 84) is in the tool; its warning reaches the report.
-    return tool_result_warn(run_tool([tool('install_apex_hunts.py'), data], 'install_apex_hunts.py'))
+    return tool_result_warn(run_tool([tool('install_apex_hunts.py'), data] + looks_only(server, ctx), 'install_apex_hunts.py'))
 
 
 STEPS.insert(STEPS.index('contentareas') + 1, 'apexhunts')  # right after contentareas wrote the plans' spawn blocks (O763, pair 84)
@@ -2230,7 +2234,7 @@ STEPS.insert(STEPS.index('aniversario') + 1, 'wanderingpaths')  # the Wandering 
 
 def step_ownermonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 94) is in the tool; its warning reaches the report.
-    return tool_result_warn(run_tool([tool('install_owner_monsters.py'), data], 'install_owner_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_owner_monsters.py'), data] + looks_only(server, ctx), 'install_owner_monsters.py'))
 
 
 STEPS.insert(STEPS.index('apexhunts') + 1, 'ownermonsters')  # the owner's monsters (O841, pair 94), after the apex swaps, before importrooms
@@ -2256,7 +2260,7 @@ STEPS.insert(STEPS.index('obliquemonsters') + 1, 'realmwarbosses')  # O864 (pair
 
 def step_packmonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 109) is in the tool; its warning reaches the report.
-    return tool_result_warn(run_tool([tool('install_pack_monsters.py'), data], 'install_pack_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_pack_monsters.py'), data] + looks_only(server, ctx), 'install_pack_monsters.py'))
 
 
 STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 109), the pack monsters, after every step that sets a look
@@ -2264,7 +2268,7 @@ STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 10
 
 def step_bananamonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 118) is in the tool; its warning reaches the report.
-    return tool_result_warn(run_tool([tool('install_banana_monsters.py'), data], 'install_banana_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_banana_monsters.py'), data] + looks_only(server, ctx), 'install_banana_monsters.py'))
 
 
 STEPS.insert(STEPS.index('packmonsters') + 1, 'bananamonsters')  # O948 (pair 118), the Crimson Lich and the Stormguard, after packmonsters
@@ -2876,13 +2880,14 @@ def db_settings(server, args):
     return db
 
 
-def make_dry_copy(server, tmp):
-    """config.lua + data/ with the maps, without logs and reports. The steps write on this copy as on a real server, so no symbolic
-    link is kept: a link is copied as the file or folder it names. The map's backup comes along only for restore_map"""
-    copy = os.path.join(tmp, 'server')
-    os.makedirs(copy)
-    shutil.copy2(os.path.join(server, 'config.lua'), os.path.join(copy, 'config.lua'))
-    src = os.path.join(server, 'data')
+# the room of a dry run in the temporary folder (dry_peak). Measured on the base map, 197 MB (server/README.md "Dry run of the installer")
+MAP_CACHE = 9             # bytes of the parsed map tools/map/otbm.py keeps there per byte of the map: 6.8 measured, 8.1 on the worst small map
+STEP_ROOM = 256 << 20     # the compiled plans, the files the steps add to the copy, folders
+KEEP_FREE = 1024 << 20    # stays free for the running game and its database: under it the watchdog warns (chaos_failsafe.py diskMinFreeMB)
+
+
+def dry_ignore(src):
+    """what of data/ a dry run does not copy, for shutil.copytree"""
     leave = ('.otbm.tmp',) if restore_marker(src)[1] else ('.otbm.tmp', '.otbm.bak')
 
     def ignore(folder, names):
@@ -2890,8 +2895,62 @@ def make_dry_copy(server, tmp):
         if os.path.relpath(folder, src) == '.':
             skip += [n for n in names if n in ('logs', 'reports')]
         return skip
-    shutil.copytree(src, os.path.join(copy, 'data'), ignore=ignore, ignore_dangling_symlinks=True)
+    return ignore
+
+
+def make_dry_copy(server, tmp):
+    """config.lua + data/ with the maps, without logs and reports. The steps write on this copy as on a real server, so no symbolic
+    link is kept: a link is copied as the file or folder it names. The map's backup comes along only for restore_map"""
+    copy = os.path.join(tmp, 'server')
+    os.makedirs(copy)
+    shutil.copy2(os.path.join(server, 'config.lua'), os.path.join(copy, 'config.lua'))
+    src = os.path.join(server, 'data')
+    shutil.copytree(src, os.path.join(copy, 'data'), ignore=dry_ignore(src), ignore_dangling_symlinks=True)
     return copy
+
+
+def dry_peak(server, world_dir=None):
+    """the most bytes a dry run holds at one time in the temporary folder: the copy; the map three times more, as the .otbm.bak and the
+    .otbm.tmp a map step writes and as the parsed map of tools/map/otbm.py (one at a time); the files of --world with their backups"""
+    def blocks(size):
+        return (size + 4095) // 4096 * 4096
+
+    def folder(top, ignore=lambda folder, names: ()):
+        """(bytes, the biggest map) of a folder, links followed as shutil.copytree does"""
+        total = biggest = 0
+        names = sorted(os.listdir(top))
+        skip = set(ignore(top, names))
+        for n in names:
+            p = os.path.join(top, n)
+            if n in skip or not os.path.exists(p):
+                continue
+            if os.path.isdir(p):
+                size, big = folder(p, ignore)
+            else:
+                size = blocks(os.path.getsize(p))
+                big = size if n.endswith('.otbm') else 0
+            total, biggest = total + size, max(biggest, big)
+        return total, biggest
+    src = os.path.join(server, 'data')
+    total, biggest = folder(src, dry_ignore(src))
+    total += blocks(os.path.getsize(os.path.join(server, 'config.lua')))
+    if world_dir and os.path.isdir(world_dir):
+        size, big = folder(world_dir)
+        total, biggest = total + 2 * size, max(biggest, big)
+    return total + (2 + MAP_CACHE) * biggest + STEP_ROOM
+
+
+def check_dry_room(server, world_dir=None):
+    """stops a dry run that the disk of the temporary folder has no room for, before it makes anything: a copy that fills the disk in the
+    middle would stop the game and the database that run on it"""
+    folder = tempfile.gettempdir()
+    peak, free = dry_peak(server, world_dir), shutil.disk_usage(folder).free
+    if free < peak + KEEP_FREE:
+        mb = 1 << 20
+        sys.exit('not enough disk space for the dry run: it needs %d MB free in %s (%d MB for the temporary copy and the work on the map, '
+                 '%d MB that stay free for the game and the database) and there are %d MB. Nothing was copied or changed. Free some room '
+                 'there, or set TMPDIR to a folder on a disk that has it.'
+                 % (-(-(peak + KEEP_FREE) // mb), folder, -(-peak // mb), KEEP_FREE // mb, free // mb))
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -2938,6 +2997,10 @@ def main(argv):
             steps = [s for s in steps if (s not in names) == (opt == '--skip')]
     only = {s.strip() for s in (args.get('--only') or '').split(',') if s.strip()}
 
+    world_dir = args.get('--world') or os.environ.get('CHAOS_WORLD_DIR')
+    world_dir = os.path.abspath(world_dir) if world_dir else None
+    if dry:
+        check_dry_room(server, world_dir)
     tmp = tempfile.mkdtemp(prefix='chaos_install_')
     otbm_cache = os.path.join(tmp, 'otbm_cache')
     os.makedirs(otbm_cache, exist_ok=True)
@@ -2950,7 +3013,7 @@ def main(argv):
         # dry run of a clean server failed where the real run passed. So `dry` is False for every step; only the SQL is left out
         ctx = {'dry': False, 'server': target, 'no_sql': 'dry run' if dry else '--no-sql' if args.get('--no-sql') else '', 'tmp': tmp, 'mysql': args.get('--mysql', 'mysql'),
                'db': db_settings(server, args), 'only': only,
-               'world_dir': os.path.abspath(args.get('--world') or os.environ.get('CHAOS_WORLD_DIR') or '') if (args.get('--world') or os.environ.get('CHAOS_WORLD_DIR')) else None}
+               'world_dir': world_dir}
         say('Cinders of Chaos install%s' % (' (DRY RUN on a temporary copy; nothing is changed)' if dry else ''))
         say('  server:   %s' % server)
         say('  repo:     %s' % REPO_SERVER)

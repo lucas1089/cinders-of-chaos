@@ -78,6 +78,14 @@ class EffectSounds(unittest.TestCase):
         self.assertIsNone(E.theme_of('donor_ice_aura_492', 'ice'), 'an aura')
         self.assertIsNone(E.theme_of('x_poof', 'any'), 'no element')
 
+    def test_a_swapped_figure_keeps_the_sound_of_its_spell(self):
+        # owner 2026-12-22, only the figure changes: (the id before, the id now)
+        with open(E.CSV, newline='', encoding='utf-8') as f:
+            tab = E.table(E.csv.DictReader(f))
+        theme = {i: t for t, ids in tab.items() for i in ids}
+        for old, new in ((9006, 8303), (8478, 8012), (8486, 7991), (9007, 7944)):
+            self.assertEqual(theme.get(new), theme.get(old), (old, new))
+
     def test_table_and_ranges(self):
         rows = [{'id': str(i), 'name': 'm3_x', 'element': 'fire'} for i in (900, 901, 902, 905)]
         rows += [{'id': '10', 'name': 'old', 'element': 'fire'}, {'id': 'x', 'name': 'y', 'element': 'fire'}]

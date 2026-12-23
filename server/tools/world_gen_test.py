@@ -628,6 +628,64 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(len(vnew) == vb['view_black'][0] and sea_ | rock_ == vnew and (-5, 3, 7) in sea_ and (6, 3, 7) in rock_
        and (7, 3, 7) in rock_ and not WC_.view_black(vt, vw, {7}),
        'filled: the sea goes on past the sea, the rock past the land, no black left: %d sea %d rock' % (len(sea_), len(rock_)))
+    # O1083: a black position whose neighbours all show the floor below has no tile to walk out from: it takes the ground
+    # of the nearest tile
+    it = {(x, y, 7): dict(ground=3152, items=[], flags=0) for x in range(3) for y in range(3)}
+    iw = set(it)
+    for x in range(-WC_.VIEW_X - 1, 4 + WC_.VIEW_X):
+        for y in range(-WC_.VIEW_Y - 1, 4 + WC_.VIEW_Y):
+            if (x, y, 7) not in it and (x, y) != (5, 1):
+                it[(x, y, 8)] = dict(ground=3152, items=[], flags=0)
+    it.pop((6, 2, 8), None)     # the other tile that would show at 5, 1
+    isurf = WG.Surface(it, iw, [], 116, stock=True)
+    ok(WC_.view_black(it, iw, {7}) == [(5, 1, 7)], 'one black position alone: %s' % WC_.view_black(it, iw, {7}))
+    inew = WC_.fill_view_black(isurf, it, iw, {}, [dict(z=7, layout=dict(rect=(0, 0, 2, 2)), theme='earth')],
+                               [types.SimpleNamespace(ridge_ground=WCN.MOUNTAIN)], {7}, deep)
+    ok(inew == {(5, 1, 7)} and it[(5, 1, 7)]['ground'] == WCN.MOUNTAIN and not WC_.view_black(it, iw, {7}),
+       'a black position alone is filled from the nearest tile: %s' % inew)
+    # O1083: a long mud road over the rift floor (no edge between the two) turns to bare earth there and stays mud on
+    # the grass; before, unify_floors left a road over its cap with a plain cut
+    def road_world():
+        rt = {(x, y, 7): dict(ground=25549 if x < 40 else 4526, items=[], flags=0) for x in range(80) for y in range(9)}
+        rw = set(rt)
+        rs = WG.Surface(rt, rw, [], 116, stock=True)
+        rs.both = True
+        for x in range(80):
+            rs.carve((x, 4, 7), [11561])
+        return rt, rw, rs
+    rt, rw, rs = road_world()
+    WC_.unify_floors(rs, rt, rw, {7}, set(), cap=50)
+    ok(WC_.world_faults(rt, rw, rs, {7})['unbordered'][0] > 0, 'a road over the cap keeps its plain cut without the step')
+    rt, rw, rs = road_world()
+    rturn = WC_.road_over_rock(rs, rt)
+    WC_.unify_floors(rs, rt, rw, {7}, set(), cap=50)
+    ok(rturn == {(x, 4, 7) for x in range(42)} and rt[(0, 4, 7)]['ground'] == 36365 and rt[(60, 4, 7)]['ground'] == 11561
+       and WC_.world_faults(rt, rw, rs, {7})['unbordered'][0] == 0,
+       'the road is bare earth over the rift floor, mud on the grass, an edge everywhere: %d' % len(rturn))
+    # a small cave patch beside the road pulled the road into the rock; two floors over the cap met with a plain cut
+    def rock_world():
+        rt = {(x, y, 7): dict(ground=9068 if x < 40 else 351, items=[], flags=0) for x in range(80) for y in range(20)}
+        for x in range(30, 34):
+            for y in range(5, 8):
+                rt[(x, y, 7)]['ground'] = 351
+        rw = set(rt)
+        rs = WG.Surface(rt, rw, [], 116, stock=True)
+        rs.both = True
+        for x in range(80):
+            rs.carve((x, 4, 7), [11561])
+        return rt, rw, rs
+    rt, rw, rs = rock_world()
+    big = WC_.unify_floors
+    try:
+        WC_.unify_floors = lambda *a_, **k_: big(*a_[:5], cap=100)
+        rj = WC_.join_floors(rs, rt, rw, {7}, set())
+    finally:
+        WC_.unify_floors = big
+    ok(WC_.world_faults(rt, rw, rs, {7})['unbordered'][0] == 0 and rt[(5, 15, 7)]['ground'] in range(9068, 9074)
+       and rt[(60, 15, 7)]['ground'] == 351 and rt[(40, 15, 7)]['ground'] == 36365 and rt[(39, 15, 7)]['ground'] != 36365,
+       'two big floors with no edge between them: a strip of earth one tile wide')
+    ok(rj and rt[(10, 4, 7)]['ground'] == 36365 and rt[(70, 4, 7)]['ground'] == 11561
+       and rt[(31, 6, 7)]['ground'] in range(9068, 9074), 'the road stays a road past a patch that took the rock: %d' % len(rj))
     order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
     ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
     ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')
@@ -787,15 +845,65 @@ ok(WG.spec_errors(full) == [] and WC.layout_errors(full) == [], 'the campaign ex
     WG.spec_errors(full)[:3], WC.layout_errors(full)[:3]))
 fc = full['campaign']['continents']
 ok([c['theme'] for c in fc] == ['earth', 'sky', 'hell', 'earth'] and
-   [len(c['acts']) for c in fc] == [3, 2, 2, 1] and sum(len(a['zones']) for c in fc for a in c['acts']) == 29 and
-   [a.get('post') is True for c in fc for a in c['acts']] == [False] * 7 + [True],
-   'the example: Terra (prologue, I, II), Ceu (III, IV), Inferno (V, VI), the Reaches (post chapter I), 29 zones')
+   [len(c['acts']) for c in fc] == [3, 2, 2, 5] and sum(len(a['zones']) for c in fc for a in c['acts']) == 55 and
+   [a.get('post') is True for c in fc for a in c['acts']] == [False] * 7 + [True] * 5,
+   'the example: Terra (prologue, I, II), Ceu (III, IV), Inferno (V, VI), the Reaches (post chapters I to V), 55 zones')
+# O1083: the Reaches cover 400 to 2500: each chapter opens where the one before ends, no level without a hunt, a boss at each end
+rz = [(a, z) for a in fc[3]['acts'] for z in a['zones']]
+ok(all(any(z['level'][0] <= lv <= z['level'][1] for _a, z in rz) for lv in range(400, 2501)),
+   'every level from 400 to 2500 has a hunt of its band in the Reaches')
+ok(all(0 <= b['zones'][-1]['level'][1] - a['zones'][0]['level'][0] <= 10 for b, a in zip(fc[3]['acts'], fc[3]['acts'][1:])),
+   'a chapter opens at the level the one before ends')
+ok(all(z['level'][0] >= y['level'][0] for (_a, y), (_b, z) in zip(rz, rz[1:])), 'the hunts of the Reaches climb')
+ok(all([bool(z.get('boss')) for z in a['zones']] == [False] * (len(a['zones']) - 1) + [True] for a in fc[3]['acts']),
+   'the last hunt of every chapter holds its boss, no other one does')
+# O1083: no act's land lies across the way between two areas of another act (chapter III was in two parts, its copies too)
+import world_continent as WCN  # noqa: E402
+_mt = {k: dict(act=k[0], grids=[0]) for k in ('a1', 'a2', 'b1')}
+_bx = dict(a1=(0, 0, 40, 40), a2=(200, 0, 240, 40), b1=(100, 60, 140, 100))
+ok(WCN.cut_ways(_bx, _mt, dict(a1=None, a2='a1', b1=None), ['a1', 'a2', 'b1']) == [('a2', 'a1', 'b1')],
+   'an area of another act nearer to the way than its own ends cuts it')
+ok(WCN.cut_ways(dict(_bx, b1=(100, 160, 140, 200)), _mt, dict(a1=None, a2='a1', b1=None), ['a1', 'a2', 'b1']) == [],
+   'an area further off does not')
+# O1083: an act passage never begins in a pocket of land the rock closes round (nobody could reach the next act)
+import numpy as _np  # noqa: E402
+
+
+def _ridge(pocket):
+    """act 0 west, act 1 east of a two tile ridge at x 40-41; with pocket, rock round a 5 x 5 room at the ridge, y 28-32"""
+    g = WCN.Grid(0, 7, (0, 0, 79, 59))
+    X, _Y = _np.meshgrid(_np.arange(80), _np.arange(60))
+    g.lab[:] = (X >= 41).astype(_np.int16)
+    g.kind[:] = 2
+    g.kind[(X == 40) | (X == 41)] = 3
+    if pocket:
+        g.kind[18:43, 33:40] = 1
+        g.kind[28:33, 35:40] = 2
+    ts = {(x, y, 7): dict(ground=106, items=[], flags=0) for x in range(80) for y in range(60)}
+    return g, ts, {k for k in ts if g.kind[k[1], k[0]] == 2}
+
+
+for _p in (False, True):
+    _g, _ts, _w = _ridge(_p)
+    _ap = WCN.act_passage(_ts, _w, {}, _g, 0, 1, (37, 30), 0, 1)
+    ok(_ap is not None and len(C.tile_reach(_w, _ap['way'][0], (), [])) > 4000,
+       'the passage joins the open land of both acts%s' % (' past the pocket' if _p else ''))
+_lay = WCN.grow_layout(dict(full, _seed=full['seed']), WC.districts_of, WC.DISTRICT_SIZE, WCN.continent_knobs(WCN.load_profile()))
+ok(WCN.cut_ways(_lay['boxes'], _lay['meta'], _lay['anchor'], _lay['order']) == [], 'every act of the campaign world is one piece')
+ok(WC.layout_errors(full) == [], 'the layout of the campaign world: %s' % WC.layout_errors(full)[:2])
+for lo, hi in ((700, 999), (1000, 1249), (1250, 1499), (1500, 1749), (1750, 1999), (2000, 2249), (2250, 2500)):
+    ok(sum(1 for _a, z in rz if z['level'][0] <= hi and z['level'][1] >= lo) >= 3, 'three hunts or more in %d-%d' % (lo, hi))
+mlv = C.monsters()
+ok(all(z['level'][0] - 60 <= mlv[m.lower()]['level'] <= z['level'][1] + 60 for a, z in rz if a['id'] != 'confins1' for m in z['monsters']),
+   'every monster of chapters II to V is of its hunt\'s band: %s' % [
+       (z['id'], m) for a, z in rz if a['id'] != 'confins1' for m in z['monsters']
+       if not z['level'][0] - 60 <= mlv[m.lower()]['level'] <= z['level'][1] + 60][:4])
 # O1052: the post-campaign act (The Reaches): last, three copies, a spawn block per 4 players, old hunts' monsters
 dfl = WC.act_defaults(full)
 ok(dfl['confins1'] == (WC.POST_COPIES, 0.25) and dfl['prologo'][0] == 8 and
    dfl[full['campaign']['continents'][2]['acts'][-1]['id']][0] == WC.LAST_COPIES == 3,
    'post act: 3 copies; the last story act 3 copies (150 players, 1 copy refused the 51st): %s' % dfl)
-ok(all(z.get('monsters') and z.get('from') for z in full['campaign']['continents'][3]['acts'][0]['zones']),
+ok(all(z.get('monsters') and z.get('from') for a in full['campaign']['continents'][3]['acts'] for z in a['zones']),
    'every zone of the Reaches names its old hunt and its monsters')
 bad = copy.deepcopy(full)
 bad['campaign']['continents'].insert(0, bad['campaign']['continents'].pop())
@@ -809,7 +917,8 @@ z0 = bad['campaign']['continents'][3]['acts'][0]['zones'][0]
 z0['monsters'] = [z0['monsters'][0], z0['monsters'][0].upper()]
 ok(any('monster named twice' in e for e in WC.campaign_errors(bad)), 'a monster named twice in a zone is refused')
 ok([c['name'] for _c, _a, c in WC.city_specs(full)] == ['Acampamento de Brenmoor', 'Ostenvale', 'O Mirante',
-                                                         'Bastião dos Irredentos', 'Marco das Cinzas'], 'the example cities')
+                                                         'Bastião dos Irredentos', 'Marco das Cinzas', 'Vigia de Vidro',
+                                                         'Último Farol'], 'the example cities')
 ost = next(c for _c, _a, c in WC.city_specs(full) if c['id'] == 'ostenvale')
 ok(ost['houses'] >= 100 and len(WC.districts_of(ost)) >= 2 and ost.get('wandering_paths'),
    'Ostenvale: %d houses in a core and %d districts, the Guia das Sendas' % (ost['houses'], len(WC.districts_of(ost))))
@@ -820,7 +929,7 @@ ok(all(WC.zone_copies(full, a, z) * WC.PLAYERS_PER_COPY >= 100 for c in fc for a
    'the example: every zone holds 100 players at once')
 ok(all(WC.zone_copies(full, a, z) * WC.PLAYERS_PER_COPY >= 400 for c in fc for a in c['acts'][:2] if c['id'] == 'terra'
        for z in a['zones']), 'the example: every prologue and act I zone holds 400 players')
-ok(WC.missing_bosses(full) == [], 'the example\'s seven act bosses all have a monster file (O966): %s' % WC.missing_bosses(full))
+ok(WC.missing_bosses(full) == [], 'the example\'s bosses all have a monster file (O966, O1083): %s' % WC.missing_bosses(full))
 
 if FAILS:
     print('%d FAILED' % len(FAILS))

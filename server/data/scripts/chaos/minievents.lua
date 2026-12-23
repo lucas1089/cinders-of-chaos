@@ -218,7 +218,8 @@ end
 
 local function sendHud(player, ev, phase)
 	local book = V.run and V.run.ev.key == ev.key and V.run.book or nil
-	Chaos.send(player, OPCODE, "mini", M.hud(C(), ev, phase, now(), book, player:getGuid(), hudExtra(ev)))
+	Chaos.send(player, OPCODE, "mini", M.hud(C(), ev, phase, now(), book, player:getGuid(),
+		Chaos.placeNames(player, hudExtra(ev), {place = true})))
 end
 
 local function broadcastHud(ev, phase)
@@ -515,7 +516,7 @@ local function onRunning(run)
 			names[#names + 1] = ch.place.champion .. " (" .. ch.place.name .. ")"
 		end
 		table.sort(names)
-		announce(ChaosI18n.msg("Champion Hunt: the champions are out: %s.", table.concat(names, ", ")))
+		announce(ChaosI18n.msg("Champion Hunt: the champions are out: %s.", ChaosI18n.msg(table.concat(names, ", "))))
 	end
 end
 

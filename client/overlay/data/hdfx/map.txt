@@ -3723,7 +3723,6 @@ e 7940 rune_glyph_burst 3 1992 -36 -30 1
 e 7941 freeze_nova 3 1992 -36 -30 1
 e 7942 spell_circle_loop 3 1992 -32 -33 1
 e 7943 frost_aura_loop 3 1992 -32 -32 1
-e 7944 dark_nova 2.5 1992 -34 -28 0
 e 7945 freeze_nova 2.5 1992 -34 -29 1
 e 7946 frost_aura_loop 2.5 1992 -36 -30 1
 e 7947 fire_splash 2.5 1992 -36 -30 1
@@ -3757,7 +3756,6 @@ e 7987 frost_aura_loop 3 1992 -38 -33 1
 e 7988 curse_aura_loop 2.5 1992 -37 -31 0
 e 7989 curse_aura_loop 2.5 1992 -5 -31 0
 e 7990 curse_aura_loop 3 1992 -40 -31 0
-e 7991 frost_aura_loop 3 1992 -40 -31 1
 e 7993 frost_aura_loop 2 1992 -33 -32 1
 e 7997 overload_aura_loop 3.5 1992 -33 -32 1
 e 7998 void_crack_burst 3.5 1992 -39 -34 0
@@ -3769,7 +3767,6 @@ e 8004 explosion 6 3735 -65 -65 1
 e 8005 frost_spread 5.5 3735 -65 -65 1
 e 8009 spore_burst 5.5 3818 -66 -64 1
 e 8010 dark_nova 5.5 3818 -66 -64 0
-e 8012 frost_spread 4 3735 -33 -33 1
 e 8013 void_crack_burst 3.5 3735 -32 -32 0
 e 8014 void_crack_burst 3 3818 -32 -32 0
 e 8016 void_crack_burst 2.5 3569 -32 -32 0
@@ -4015,7 +4012,6 @@ e 8293 curse_aura_loop 2.5 1328 -9 -35 0
 e 8294 overload_aura_loop 3 1328 -33 -32 1
 e 8298 poison_status_loop 2 1328 -32 -33 1
 e 8302 holy_light_burst 3.5 1328 -37 -32 1
-e 8303 heal_aura_loop 3 1328 -32 -32 1
 e 8304 acid_splash 1.5 2739 -8 -1 1
 e 8305 void_crack_burst 1.5 2739 -8 -1 0
 e 8306 energy_hit 3.5 2905 -32 -32 1
