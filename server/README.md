@@ -47513,6 +47513,55 @@ icon sheets of the treasure and magic packs, the single chapel candle (out of th
 "Par do cliente" > Gravar 114 (`chaos-ctl.sh client-pair set 114`), then Painel > Atualizar servidor. Below 114 nothing
 changes. Pair 114 is not on windows-assets yet (PENDING).
 
+## Brews (O1104) (`brews.lua`, `brews_core.lua`, `brews_config.lua`)
+
+The 30 flasks of client pair 113 did nothing. 27 of them are drinks now: nine kinds in three grades (level 20, 200, 800), ten minutes
+each, one brew at a time. Bonuses: maximum health or mana 3 / 4 / 5%, shielding 2 / 4 / 6, magic level 1 / 2 / 3, melee skills or
+distance 2 / 3 / 5, speed 10 / 20 / 30, mana or health every 3 seconds. No balance model counts them, so they stay small.
+
+- **Flask.** Drinking leaves the empty flask of the grade. Using an empty flask fills it with a random brew of its grade for 1,500 /
+  13,000 / 44,000 gold (about two minutes of hunting gold at the grade's level), carried gold first, then the bank. No NPC buys a
+  flask or a brew, so there is no gold loop.
+- **Drops.** At startup every hunt monster of level 20 or more gets three brews of its grade at 75 per 100000 each (about two brews
+  an hour), added with `MonsterType:addLoot` by `data/lib/chaos_monster_loot.lua`; no monster file changes.
+- **PvP.** A brew cannot be drunk in the arena, the battleground, a siege or a PvP zone. One drunk before keeps working inside.
+- **Rules.** The condition uses sub id 71110; the buff bar rows are `brew`, `brew_regen` and `brew_haste`. No storage key, no opcode.
+  The item text is written by `tools/loot_uses.py` from the config, so it always says the number the script uses.
+- Below `chaosClientPair` 113 nothing is registered. Not seen in a client yet. Tests: `tests/brews_test.lua`.
+
+## Vault keys (O1104) (`vaultkeys.lua`, `vaultkeys_core.lua`, `vaultkeys_config.lua`, `cursedchest.lua` `CC.useKey`)
+
+The 14 keys of pairs 108 and 113 open Cursed Chests. Use a key within 3 tiles of a chest whose five hordes are dead and that still
+holds your share: the share comes with the key's bonus on top.
+
+- **Bonus.** Iron, brass, silver and golden vault keys: the gold of 2 / 3 / 4 / 6 more minutes of hunting. Ruby, sapphire, crystal,
+  emerald, pearl and iron crypt keys: one more piece of fire, ice, energy, earth, holy or death gear near the chest's level (the item
+  packs). Jade key: two more crafting orbs. Brass hell key: one more Orb of Upheaval. Ritual key: twice the chance of a unique item.
+  Ornate ruby key: one more piece with the rarity floor of the best kind.
+- **Never lost for nothing.** The key works only after the fight is won, one key a share, for the player's own share only. When the
+  loot fails as a whole the key goes back.
+- **Drops.** Every hunt monster of level 8 or more carries one key at 100 per 100000, about one an hour against four or five chests.
+  No NPC buys a key.
+- Not seen in a client yet. Tests: `tests/brews_test.lua` (config, drops, pieces), `tests/cursedchest_test.lua` (the use).
+
+## Staffs and armour of pair 113 (O1103) (`tools/loot_icons2_gear.py`, `data/items/loot_icons2_gear.csv`, `data/lib/chaos_loot_icons2_gear.lua`)
+
+The 78 staffs and 100 armour pieces of O914 were looks without numbers. They are gear now: 78 wands, 20 helmets, 17 body pieces, 20
+legs, 20 boots and 23 fist weapons.
+
+- **Numbers.** The rules of "Pack items in loot and uniques (O867)": every kind is ordered by look and spread from level 8 to 2400 on
+  a log scale, then takes the set curves of `install_gear_sets.py` at its level. A Dread, Blazing or Frozen staff stands above the
+  plain staff it is the stronger look of. Cloth is for the casters, leather and mail for the Ranger, Thief and Monk lines, plate for
+  the Warrior and Templar lines.
+- **Gauntlets.** The game has no glove slot, so the gauntlets, gloves, bracers and arm guards are fist weapons of the Monk line, on the
+  line through the plain fist tiers. `install_fist_weapons.py --lua` lists them; `monk_chi_core.lua` `fistWeapons` holds the same ids.
+- **Drops.** `chaos_item_packs.lua` adds them to the pack pieces, inside the chances those already had, so no monster gives more gear
+  than before. Top 15% boss loot, the next 20% Cursed Chest loot, the rest hunt loot. They also count in the Recipe Cube.
+- **Prices.** The gear of both packs (pairs 100 and 113) has an NPC price by the equipment formula now; the pair 100 gear had none.
+- **Install.** Step `looticons2` also writes the equip entries (movements.xml) and the wand entries (weapons.xml).
+- After a change: `loot_icons2_gear.py --write`, `install_fist_weapons.py --lua`, `gen_item_prices.py`. Not seen in a client yet.
+  Tests: `tools/loot_icons2_gear_test.py`, `tools/install_loot_icons2_test.py`, `tests/item_packs_test.lua`, `tests/fist_weapons_test.lua`.
+
 ## Fire effects and item icons of pair 113 (O914) (`install_loot_icons2.py` step `looticons2`, `data/lib/chaos_fire_fx.lua`, client pair 113)
 
 Owner 2026-12-07: a fire magic pack, an explosion pack and ten 32 x 32 icon packs of one vendor (docs/CREDITS.md). Licence:
@@ -47534,8 +47583,8 @@ the table add the offset. Ground effects stand on the body's feet, the lava pudd
 **Items.** 576 items, server ids 51423-51998 (client 47423-47998, after the O912 decor): 78 staffs, 48 sigils, 50 undead and 50
 demon loot pieces, 48 skulls and bones, 48 crafting materials, 48 gems and ores, 100 armour pieces, 30 potions, 76 coins and
 treasures. Keys, categories, English and pt-BR names in the generated `data/lib/chaos_loot_icons2_ids.lua` (`.items`,
-`.byCategory`). Crafting materials, gems and bones stack. They are plain items: the staffs and the armour are looks without
-stats, the potions do nothing; no drop, shop or recipe takes them yet. Weights by category (`CATEGORY_WEIGHT`).
+`.byCategory`). Crafting materials, gems and bones stack. The staffs and the armour are gear since O1103, the potions and the
+keys have uses since O1104, the rest drops by the Forge loot (O1084). Weights by category (`CATEGORY_WEIGHT`).
 
 **Step `looticons2`** (`tools/install_loot_icons2.py`): items.otb nodes as `install_pack_items.py`, an items.xml block between
 marker comments (article, name, weight); an id or a name taken outside it stops the step. It runs right after `packdecor3` of

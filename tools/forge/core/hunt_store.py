@@ -49,7 +49,7 @@ class HuntStore(FilePlan):
         cfg, spec, loot, en = self.config(), self.campaign.spec(), self.loot.overview(), self.campaign.english()
         acts = [{"id": a["id"], "name": a["name"], "post": i >= STORY, "level": [a["zones"][0]["level"][0], a["zones"][-1]["level"][1]], "zones": [{"id": z["id"], "name": z["name"], "en": en.get(z["name"], z["name"]), "level": z["level"]} for z in a["zones"]]} for i, a in enumerate(acts_of(spec))]
         view = self.campaign.overview()
-        idle = [i for i in loot["items"] if not i["used"] and not i["elsewhere"] and not i["hollow"]]
+        idle = [i for i in loot["items"] if not i["used"] and not i["elsewhere"]]
         return {"acts": acts, "biomes": BIOMES, "limits": view["limits"], "monsters": [m for m in view["monsters"] if not m["boss"]], "items": idle, "categories": loot["categories"], "maxItems": loot["maxItems"], "factions": FACTIONS,
                 "hunts": cfg.get("hunts") or [], "left": cfg["slots"]["last"] - cfg["used"], "curve": cfg["curve"]}
 

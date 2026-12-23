@@ -1304,6 +1304,50 @@ do
 	ok(told, "O308: and a note when it crumbled unclaimed")
 end
 
+-- ------------------------------------------------------------------ the vault keys (O1104)
+do
+	local VC, VK = dofile("data/scripts/chaos/vaultkeys_config.lua"), dofile("data/scripts/chaos/vaultkeys_core.lua")
+	local key = VK.byId(VC)[51929]
+	local left = 1
+	local function keyItem()
+		return {getId = function() return 51929 end, remove = function() left = left - 1; return true end}
+	end
+	hero._party = nil
+	local c6 = freshChest(hero)
+	openIt(c6, hero)
+	hero._cancels = {}
+	eq(CC.useKey(hero, keyItem(), key, VC.radius), false, "a key waits for the end of the fight")
+	eq(left, 1, "and is not lost")
+	for _ = 1, 60 do
+		if c6.state == "won" then break end
+		killAll()
+		T = T + 1000
+		runQueue()
+	end
+	eq(c6.state, "won", "the fight is won")
+	hero._pos = Position(c6.pos.x + 9, c6.pos.y, 7)
+	eq(CC.useKey(hero, keyItem(), key, VC.radius), false, "too far from the chest")
+	hero._pos = Position(c6.pos.x + 1, c6.pos.y, 7)
+	local real = CC.giveLoot
+	CC.giveLoot = function() error("broken") end
+	eq(CC.useKey(hero, keyItem(), key, VC.radius), false, "a share that broke")
+	eq(left, 0, "took the key")
+	eq(hero._given[51929], 1, "and gave it back")
+	CC.giveLoot = real
+	left = 1
+	eq(CC.useKey(hero, keyItem(), key, VC.radius), true, "the key opens the share")
+	eq(left, 0, "the key is used up")
+	eq(CC.useKey(hero, keyItem(), key, VC.radius), false, "one key a share")
+	eq(left, 0, "the second key stays")
+	-- the gold of a golden key is its minutes of the curve, whatever the roll
+	local function gold(k)
+		local _, _, _, g = CC.giveLoot(hero, c6, k)
+		return g
+	end
+	local extra = K.hourlyGold(CC.cfg and CC.cfg() or cfg, c6.level) * key.gold / 60
+	ok(gold(key) >= math.floor(extra), "a golden key pays its minutes of gold")
+end
+
 -- ------------------------------------------------------------------ the monsters' aura (O341)
 do
 	local view = {x = 10, y = 8}

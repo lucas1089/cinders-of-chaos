@@ -35,6 +35,7 @@ sys.path.insert(0, HERE)
 import client_pair  # noqa: E402
 import install_gear_sets as GS  # noqa: E402
 import loot_icons2_gear as LG  # noqa: E402
+import loot_uses  # noqa: E402
 from install_pack_items import patch_otb, verify_otb  # noqa: E402
 from install_dark_tiles import xml_escape  # noqa: E402
 from install_fist_weapons import replace_block  # noqa: E402
@@ -90,15 +91,17 @@ def article(name):
     return 'an' if name[0].lower() in 'aeiou' else 'a'
 
 
-def xml_item(r, g=None):
+def xml_item(r, g=None, desc=None):
     head = 'id="%d" article="%s" name="%s"' % (r['server_id'], article(r['name']), xml_escape(r['name']))
     attrs = [('weight', LG.weight(g))] + g['xml_head'] + g['stats'] if g else [('weight', CATEGORY_WEIGHT[r['category']])]
+    if desc:
+        attrs.insert(0, ('description', xml_escape(desc)))
     return '\t<item %s>\n%s\t</item>\n' % (head, ''.join('\t\t<attribute key="%s" value="%s" />\n' % a for a in attrs))
 
 
 def patch_xml(text, rows):
-    gear = gear_by_id()
-    block = XML_BEGIN + ''.join(xml_item(r, gear.get(r['server_id'])) for r in rows) + XML_END
+    gear, uses = gear_by_id(), loot_uses.uses()
+    block = XML_BEGIN + ''.join(xml_item(r, gear.get(r['server_id']), uses.get(r['server_id'])) for r in rows) + XML_END
     s = text.find(XML_BEGIN)
     if s >= 0:
         e = text.find(XML_END, s)
