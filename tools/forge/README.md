@@ -87,6 +87,25 @@ Arquivos: `core/otbm_edit.py` (formato), `core/editor_catalog.py` (pincéis do r
 `static/editor_core.js` (regras), `static/editor_gen.js` (geradores), `static/editor_view.js` (desenho), `static/editor.js` (tela).
 As regras de borda e parede são iguais às de `areagen_core.lua`; o teste compara todos os casos.
 
+### Aprender com mapas e imagens (O1067)
+
+A Forge vem com o que aprendeu de 168 mapas e 21 imagens do dono: 50 milhões de tiles, em `data/map_model.json` (cerca de 400 KB).
+O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
+Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
+
+| Onde | O que faz |
+|---|---|
+| Painel `Geradores`, grupo `Aprendidos` | Caverna, masmorra, campo aberto, costa e ilhas, montanha, cidade e construção. |
+| Tema `Como nos mapas reais` | Escolhe o bioma na proporção em que ele aparece nos mapas. |
+| `Decoração como nos mapas reais` | Usa as peças, a quantidade e a distância da parede que os mapas usam. |
+| Painel `Aprender` | Ensina com `.otbm`, `.zip`, `.png`, `.jpg` ou `.webp`, com o mapa aberto, com os mapas do projeto ou com as pastas de `map_style_dirs`. O que você ensina pesa 20 vezes mais e fica em `out/editor/_learned.json`. `Esquecer` apaga só isso. |
+| `Imagem vira mapa` | Lê um print ou um desenho e monta o terreno dele com as nossas peças. |
+
+Limites: imagem ensina só terreno, porque parede e sala não se leem pela cor. Trechos com muitos itens desconhecidos são pulados.
+O mesmo trecho nunca conta duas vezes. As imagens precisam de Pillow e numpy.
+
+Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --looks --base DATA --pair PAR MAPAS...` (uns 5 minutos). `--check` confere.
+
 Não tem conta, nuvem, sala online nem música: a Forge escuta só em `127.0.0.1`. Para editar em dupla, use o editor de desktop (File > Co-op).
 
 ## Atalhos de teclado

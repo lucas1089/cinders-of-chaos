@@ -5,9 +5,12 @@ const assert = require('assert');
 const fs = require('fs');
 const C = require('./static/editor_core.js');
 const G = require('./static/editor_gen.js');
+const K = require('./static/editor_learned.js');
+K.setModel(JSON.parse(fs.readFileSync(__dirname + '/data/map_model.json', 'utf8')));
 const raw = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const cat = new C.Catalog(raw);
 if (process.argv[4]) for (const [id, f] of Object.entries(JSON.parse(fs.readFileSync(process.argv[4], 'utf8')))) cat.learn(Number(id), f); // the real items of a server and client
+else for (const t of Object.values(G.THEMES)) for (const [id] of cat.grounds[t.water].items) if (!cat.facts.has(id)) cat.learn(id, { o: 0, b: 1 }); // items.otb: no theme's water can be walked
 const { key, unkey } = C;
 let n = 0;
 let bad = 0;
@@ -30,6 +33,11 @@ test('a painted ground lays its edge on the lower neighbour and takes it back', 
   const back = new C.Tx(m, cat);
   C.paintGround(back, C.rectKeys(4, 4, 7, 7, 7), sand, {}, C.rng(3)); back.commit();
   for (const k of C.rectKeys(0, 0, 11, 11, 7)) assert.strictEqual(m.get(...unkey(k))[2].length, 1);
+});
+test('a cliff over water keeps its rim, low land its beach', () => {
+  const m = world(12, 12, 'water_deep'), tx = new C.Tx(m, cat); C.paintGround(tx, C.rectKeys(4, 4, 7, 7, 7), 'mountain', {}, C.rng(1)); C.paintGround(tx, C.rectKeys(0, 0, 1, 1, 7), lush, {}, C.rng(1)); tx.commit();
+  assert.ok(m.get(5, 8, 7)[2].some((i) => [cat.borders.gravel[C.SLOTS.indexOf('n')]].flat(3).includes(i)));
+  const beach = new Set(Object.values(cat.shore)); assert.ok(!m.get(5, 8, 7)[2].some((i) => beach.has(i))); assert.ok(m.get(2, 0, 7)[2].some((i) => beach.has(i)));
 });
 test('edge modes: outer only, off, hand drawn edges kept', () => {
   const m = world(12, 12, sand), tx = new C.Tx(m, cat);
@@ -141,5 +149,28 @@ test('a small world: town, hunts under their holes, all of it reached', () => {
     allReached(m, [key(...got.towns[0]), ...ch.map((c) => key(c[0], c[1], c[2]))], 'world ' + s); }
 });
 test('monsters by level and a quest', () => { assert.ok(G.monstersFor(cat, 'gelo', 60, 3).length === 3); const q = G.quest(3, ['Rat', 'Bat'], [[1, 2, 7]]); assert.ok(q.title && q.steps.length === 5 && q.texts.length === 3); });
+test('learned generators keep the shares and sizes real maps have', () => {
+  for (const [kind, k] of Object.entries(K.KINDS)) { const f = K.family(k.family), all = f.cells.reduce((a, b) => a + b, 0), want = (f.cells[1] + f.cells[4] + f.cells[5] + f.cells[7]) / all; let open = 0, size = 0;
+    for (let s = 1; s < 7; s++) { const p = G.make(kind, 72, 60, s, {}); open += p.floors[0].filter((c) => G.OPEN.has(c)).length; size += 72 * 60; assert.strictEqual(G.regions(p, 0).length, 1, kind); }
+    // a real window of a town also holds upper floors and empty land, so only the others compare
+    if (!['cidade', 'estrutura'].includes(k.family)) assert.ok(Math.abs(open / size - want) < 0.2, `${kind}: open ${open / size} for ${want}`); }
+  const town = G.make('ap_cidade', 80, 70, 3, {}); assert.ok(town.houses.length > 5); assert.ok(G.make('ap_masmorra', 80, 70, 3, {}).rooms.length > 12);
+});
+test('a learned cave never repeats one shape, and a world takes learned caves and town', () => {
+  const a = [1, 2, 3, 4].map((s) => G.make('ap_caverna', 60, 60, s, {}).floors[0].join('')); assert.strictEqual(new Set(a).size, 4);
+  const m = new C.World(), tx = new C.Tx(m, cat), got = G.world(tx, 200, 200, 7, 170, 2, { hunts: 3, learned: true }), ch = tx.commit(); assert.strictEqual(got.towns.length, 1); assert.ok(got.spawns.length > 5);
+  allReached(m, [key(...got.towns[0]), ...ch.map((c) => key(c[0], c[1], c[2]))], 'learned world');
+});
+test('decoration by habit stands beside walls when real maps put it there, and closes no way', () => {
+  const m = new C.World(), tx = new C.Tx(m, cat), p = G.make('ap_masmorra', 60, 60, 4, {}); for (const [id, b] of [[90001, 1], [90002, 0]]) cat.learn(id, { n: 'x', o: 5, b });
+  G.paintPlan(tx, p, 100, 100, 7, 'cripta', 4, { spawns: false, habit: [[90001, 0.3, 0], [90002, 0.02, 0.2]] }); const ch = tx.commit(); allReached(m, ch.map((c) => key(c[0], c[1], c[2])), 'habit');
+  const count = (id) => ch.filter(([x, y, z]) => m.get(x, y, z) && m.get(x, y, z)[2].includes(id)).length; assert.ok(count(90001) > 3 && count(90002) > 20, count(90001) + ' ' + count(90002));
+  assert.deepStrictEqual(K.habit(cat, 'nada'), []);
+});
+test('a picture becomes a plan of the same outline', () => {
+  const cells = Array.from({ length: 30 * 20 }, (_, i) => (i % 30 < 8 ? 6 : 7)), p = K.fromPicture({ w: 30, h: 20, cells, biome: 'floresta' }, C.rng(1));
+  assert.strictEqual(p.get(3, 5), G.WATER); assert.strictEqual(p.get(20, 5), G.GARDEN);
+  cells[5 * 30 + 20] = 0; cells[5 * 30 + 21] = 1; const q = K.fromPicture({ w: 30, h: 20, cells, biome: 'floresta' }, C.rng(1)); assert.deepStrictEqual([q.get(20, 5), q.get(21, 5)], [G.GARDEN, G.GARDEN]); assert.ok(!q.floors[0].includes(G.VOID));
+});
 console.log(n + ' tests passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);
