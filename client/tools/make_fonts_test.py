@@ -5,6 +5,7 @@ shipped sheets' glyph ranges. Run: python3 -I client/tools/make_fonts_test.py"""
 import os, struct, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_fonts as M
+from PIL import Image
 
 
 class Slots(unittest.TestCase):
@@ -183,10 +184,10 @@ class StockReplacements(unittest.TestCase):
     # name: (glyph-size, height, y-offset, spacing height, space-width) of the stock font
     STOCK = {
         'verdana-9px': ((13, 13), 13, 0, -4, 3),
-        'verdana-9px-bold': ((13, 13), 12, 0, 0, 4),
-        'verdana-9px-rounded': ((13, 13), 12, 0, 0, 4),
-        'verdana-11px-rounded': ((16, 16), 16, -2, -3, 4),
-        'verdana-11px-rounded-lowspace': ((16, 16), 16, -2, -3, 4),
+        'verdana-9px-bold': ((13, 14), 12, 0, 0, 6),
+        'verdana-9px-rounded': ((13, 14), 12, 0, 0, 6),  # O1097: one row more, for the descenders; a wider space
+        'verdana-11px-rounded': ((16, 16), 16, -2, -3, 6),
+        'verdana-11px-rounded-lowspace': ((16, 16), 16, -2, -3, 6),
         'verdana-8px-rounded': ((12, 12), 12, 0, 0, 12),
     }
 
@@ -212,11 +213,11 @@ class StockReplacements(unittest.TestCase):
             w, h = M.png_size(os.path.join(self.FONTS, val('texture') + '.png'))
             self.assertEqual(M.slot_size(w, h), 256, name)
             self.assertGreaterEqual((w // cell[0]) * (h // cell[1]), 224, name)  # glyphs 32..255
-        # the lowspace font is the 11 px one drawn 1 px tighter
+        # the lowspace font is the 11 px one (the body font is that tight itself since O1097)
         self.assertEqual(self.read('verdana-11px-rounded-lowspace')[1]('texture'),
                          self.read('verdana-11px-rounded')[1]('texture'))
-        self.assertEqual(int(self.read('verdana-11px-rounded-lowspace')[1]('spacing').split()[0]),
-                         int(self.read('verdana-11px-rounded')[1]('spacing').split()[0]) - 1)
+        self.assertEqual(self.read('verdana-11px-rounded-lowspace')[1]('spacing'),
+                         self.read('verdana-11px-rounded')[1]('spacing'))
 
     def test_pt_br_letters(self):
         try:
@@ -536,6 +537,16 @@ class AtlasTest(unittest.TestCase):
         Image.new('RGBA', (2048, 2048)).save(os.path.join(d, 'big.png'))
         open(os.path.join(d, 'z.otfont'), 'w').write(M.otfont_text('x', 'big', 10, 10, 10, 3))
         self.assertTrue(M.atlas_check([d], quiet=True))
+
+
+class InkCurve(unittest.TestCase):
+    def test_ends_stay_and_the_middle_fills(self):
+        mask = Image.new('L', (3, 1))
+        mask.putdata([0, 128, 255])
+        self.assertEqual(list(M.ink_curve(mask, 1.0).getdata()), [0, 128, 255])
+        low, mid, high = M.ink_curve(mask, 0.7).getdata()
+        self.assertEqual((low, high), (0, 255))
+        self.assertGreater(mid, 128)
 
 
 if __name__ == '__main__':
