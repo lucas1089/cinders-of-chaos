@@ -886,9 +886,13 @@ class EditorStore:
             if not (d.towns or d.waypoints):
                 raise ValueError("Sem templo nem waypoint não dá para saber o que é alcançável.")
             walk, seen = self._reach(tick)
+            # what a player still sees from where they can stand stays (8 tiles across, 6 up and down): a hole there would be black
+            near = {(x // 10, y // 8, z) for x, y, z in seen}
             for p in walk - seen:
-                after[p] = None
-            return {**self._bulk("limpar ilhas sem acesso", after), "removed": len(after)}
+                cx, cy = p[0] // 10, p[1] // 8
+                if not any((cx + a, cy + b, p[2]) in near for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                    after[p] = None
+            return {**self._bulk("limpar ilhas sem acesso", after), "removed": len(after), "kept": len(walk - seen) - len(after)}
         if what == "spawn":
             out = []
             for s in self.spawns:
@@ -1229,6 +1233,12 @@ class EditorStore:
             return self.learned()
         if path == "mechanics":
             return json.loads((Path(__file__).resolve().parent.parent / "data" / "mechanics.json").read_text(encoding="utf-8"))
+        if path == "sound":  # the game's own music and biome sounds, by name from a closed list
+            for sub in ("game_chaosmusic/music", "game_chaosambience/ambience"):
+                for f in sorted((self.repo / "client/overlay/modules" / sub).glob("*.ogg")):
+                    if f.stem == q("name"):
+                        return f.read_bytes(), "audio/ogg", ""
+            raise ValueError("Som desconhecido.")
         if path == "fxlist":
             return {"effects": self.effects()}
         if path == "minimap":
