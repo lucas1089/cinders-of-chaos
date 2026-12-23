@@ -237,6 +237,22 @@ Aba `Magias` > uma magia de ataque > `Desenhar magia`. Vale para as magias de at
 - **Textos.** A frase da magia no script e nos textos do jogo não muda sozinha. A tela lembra.
 - `core/spelldraw_store.py` grava, `spelldraw.lua` pergunta às regras do servidor, `static/spelldraw.js` desenha. `static/spell_shapes.js` tem as mesmas áreas do servidor, conferidas por `spelldraw_test.py`.
 
+## Montar NPC (O1082)
+
+Aba `NPCs` > `+ Novo NPC`. Um NPC feito aqui tem o botão `Conversa e loja` na ficha.
+
+1. **Quem ele é.** Nome, aparência com as quatro cores e onde fica: um ponto do mapa ou ao lado do templo de uma cidade. `Usar o ponto do editor de mapas` pega o lugar que está na tela do editor. `Só neste mapa` serve para um NPC que não existe em outro mundo.
+2. **Conversa.** Cada resposta ouve palavras do jogador, em inglês e português. Uma resposta pode ter outras depois dela. `+ Pergunta de sim ou não` monta as duas de uma vez. Palavra entre chaves vira um link que o jogador clica.
+3. **Preço e ação.** Uma resposta pode pedir nível, ouro e itens que empilham. Ela pode levar o jogador a um lugar, curar, dar itens ou abrir uma janela dos NPCs de serviço. Ninguém viaja em luta.
+4. **Loja.** O que ele vende e o que ele compra, com busca de item. Um item sem nome no repositório pede o nome em inglês.
+5. **Conversar com ele.** A página fala com o NPC pelo script do próprio jogo (`npctalk.lua` roda `forge_npc.lua`). Dá para mudar a língua, o nível, o ouro e a luta.
+6. **O que impede a gravação.** Fala sem português, termo fora do glossário, palavra oferecida que ninguém ouve, item de graça, ouro sem fim contra todas as lojas do jogo e contra o Loot Buyer, nome repetido.
+7. **O que muda.** Uma linha de `forge_npcs_config.lua`, o XML, um script de duas linhas e as traduções. O nome não muda depois de gravado. `Apagar NPC` tira a linha e os dois arquivos, e as traduções ficam.
+
+Chega ao servidor na próxima atualização, pelo passo `forgenpcs` do `install_all.py`. `Testar numa cópia` roda as checagens de NPC, preço, nome e tradução.
+
+`npcmaker_test.py` faz um NPC numa cópia, confere com os testes do servidor e desfaz tudo.
+
 ## Saúde do conteúdo (O1081)
 
 Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está quebrado. Lê o repositório na hora, em cerca de um segundo.

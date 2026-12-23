@@ -550,6 +550,9 @@ server/
    step `servicenpcs`, after `castport`) copies the five NPCs of `service_npcs_config.lua` (`data/npc/<name>.xml`, their
    scripts and the shared `scripts/chaos_service_npc.lua`) into `data/npc`; `service_npcs.lua` places them at startup. No
    items, no tables, no opcode. See "Service NPCs".
+5i2c. Forge NPCs: `python3 -I server/tools/install_forge_npcs.py <server>/data [--dry-run]` (idempotent; `install_all.py`
+   step `forgenpcs`, after `servicenpcs`) copies the NPCs made in the Forge (`forge_npcs_config.lua`) and their shared
+   dialogue into `data/npc`. An empty list copies nothing. See "Forge NPCs (O1082)".
 5j. Infinite arrows and quivers: `python3 -I server/tools/patch_base_archery.py <server>/data [--dry-run]` (idempotent;
    `install_all.py` step `archery`, after `vocations` and `spells`) gives bows and crossbows the attack, hit chance and
    missile of their ammunition, makes the quivers off-hand equipment (items.xml, items.otb, movements.xml; needs engine
@@ -15464,6 +15467,24 @@ five has one.
 keys, pt-BR in `i18n_strings.lua` (`tests/service_npcs_test.lua` checks every line has one).
 
 Seen in a client (2026-11-26, V21): stash, Boss Spawns, balance and bank, free houses by town, the Services page, each from its NPC.
+
+## Forge NPCs (O1082) (`forge_npcs.lua`, `forge_npcs_core.lua`, `forge_npcs_config.lua`, `data/npc/scripts/forge_npc.lua`)
+
+NPCs made on the Forge page `NPCs` > `+ Novo NPC` (tools/forge/README.md "Montar NPC (O1082)"). The list is empty until the owner makes one.
+
+- **Config:** one row a NPC in `forge_npcs_config.lua`: key, name, place, conversation tree. The head of the file names every field. The
+  look, the greeting and the shop stand in `data/npc/<name>.xml`; `data/npc/scripts/forge_<key>.lua` only names the key.
+- **Talk (`forge_npcs_core.lua`):** whole words of the line, English and pt-BR; the answers below the last one first, then the top ones; the
+  longest word wins; a yes or a no ends the question. The words of the library and the shop (hi, bye, trade, buy, sell and the pt-BR
+  ones) are refused in a tree.
+- **Costs:** level, gold (coins, then bank, `Chaos.pay`, sink `npc`), stackable items only. What was taken goes back when a later part
+  fails. Then the answer is said and its action runs: `travel` (never in a fight or with a PZ lock), `heal`, `give` (never free),
+  `window` (a window of the service NPCs).
+- **Place (`forge_npcs.lua`):** a tile, or a free spot by a town's temple (`ChaosNpcPlace`); `map` keeps an NPC to one map. One that
+  cannot be placed logs its reason. A reload places nobody twice.
+- **Install:** step `forgenpcs` (`tools/install_forge_npcs.py`), before `itemprices` reads the shops. No opcode, storage key or table.
+- **Tests:** `tests/forge_npcs_test.lua` (the real list, the rules, the real script on a small NPC library, the placement),
+  `tests/npc_review_test.lua`, `tools/install_forge_npcs_test.py`, `tools/forge/npcmaker_test.py`. Not seen on a running server.
 
 ## Tavern rumours (O394) (`rumours.lua`, `rumours_core.lua`, `rumours_run.lua`, `rumours_config.lua`, NPC Dorrin Alewright)
 
