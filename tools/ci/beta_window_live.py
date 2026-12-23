@@ -8,17 +8,24 @@
   report   the verdict and its cause: DIR/beta-window-live.md / .json, the job summary, exit 1 unless every check passed
              beta_window_live.py report --work UL_WORK --out DIR
 
-The clock. The dates are the ones of the game: the last window of beta_config.lua `tester.windows`, in the zone of timezone_config.lua. Nothing of
-them is changed. tfs runs under libfaketime (LD_PRELOAD, rate 1, zone America/Sao_Paulo, as launch_rehearsal.sh does), started a few minutes before a
+The window. It is read from the server of the run: the last row of `tester.windows` in the installed beta_config.lua, in the zone of the installed
+timezone_config.lua. No date of it is written here, so this check follows the config and cannot tell a wrong date from a right one: the job summary
+shows the window it read, for the person who started the run to compare with the owner's decision. A window that is missing or makes no sense is a
+failure with its cause.
+
+The clock. The dates of the game are not changed. tfs runs under libfaketime (LD_PRELOAD, rate 1, zone America/Sao_Paulo, as launch_rehearsal.sh does), started a few minutes before a
 boundary, and the boundary is crossed by waiting. Every time that counts here is of the tfs process: Lua's os.time (the window and `first_at`) and the
 engine's time() (`players.lastlogin`). MariaDB stays on the real clock: no query of this path asks it for the time. The TEST ONLY script
 beta_window_probe.lua writes the time the server saw at its start and at each login; the checks judge by that time, never by this script's own clock.
 
 The runs, each one a new tfs on the same database:
-  abertura     from one minute before `from`: cases 1, 2 (the row), 3 and 5
-  fechamento   from one minute before `to`: case 4
+  abertura     across `from`: cases 1, 2 (the row), 3 and 5
+  fechamento   across `to`: case 4
   lancamento   a day after `to`, with `enabled = false` in the run's copy of beta_config.lua, the step docs/LAUNCH.md orders: the title is held
                back while that switch is on (beta_core.lua B.testerTitle), so it can only be worn here
+
+The four sides. One login in the last minute before each boundary and one in the first minute after it. The config counts in minutes, so a boundary
+that is one minute off, either way, puts one of the four on the wrong side.
 
 A login counts when the server's own login event wrote it, the client got the game's login packet with that creature id and stayed in game, and
 players.lastlogin holds that time.
@@ -59,24 +66,27 @@ RUN_FILE = 'beta-window-run.json'
 OP_PLATE, OP_TITLES = 248, 250     # chaos_constants.lua ChaosOpcodes.nameplate / .achievements (held by the test)
 MINUTE = 60
 DAY = 86400
-LATE = 90          # s: "a minute" before or after a boundary may be up to this far from it
+SHORTEST = 15 * MINUTE     # the cases after the opening and the start before the end need this much window
+WEEKDAYS = ('segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo')
 STAY = 6           # s in game before a login counts
+AGAIN = 8          # s to wait for a name plate
 BEAT = 1.0         # s between two steps of a player in the title session
-SAME = 2           # s: two times of one login (Lua, the row, players.lastlogin)
+SAME = 5           # s: two times of one login (Lua, the row, players.lastlogin); under STAY, so never two logins. Which side of the window
+                   # a login is on is judged by the server's own times, without this slack
 BOOT_LIMIT = 420   # s for tfs to come up
 TITLE_LINE = re.compile(r'(\d+)\|([^|]*)\|([0-9a-fA-F]{6}|)\|([^|]*)\|([^|]*)(\|p)?')
 
 CASES = (
     ('0', 'Preparação: relógio, janela e banco'),
-    ('1', 'Entrada um minuto antes da abertura não registra a conta'),
+    ('1', 'Entrada antes da abertura não registra a conta; depois dela, registra'),
     ('2', 'Entrada dentro da janela registra a conta uma vez, e o título pode ser usado'),
     ('3', 'Segundo personagem da conta e nova entrada não duplicam a linha'),
-    ('4', 'Entrada depois do fim da janela não registra a conta'),
+    ('4', 'Entrada antes do fim da janela registra a conta; depois dele, não registra'),
     ('5', 'As moedas de teste chegam uma única vez por conta'),
 )
 # every check of a passing run, in the order of the report. One that never ran is a failure
 CHECKS = (
-    ('0.config', 'O servidor usa o beta_config.lua deste commit, com a chave do beta ligada'),
+    ('0.config', 'O beta_config.lua instalado, de onde saiu a janela, é o deste commit e tem a chave do beta ligada'),
     ('0.vazia', 'A tabela chaos_beta_testers começa vazia'),
     ('0.abertura', 'O servidor subiu na hora pedida e leu a mesma janela (abertura)'),
     ('0.limites', 'O servidor conta o primeiro e o último segundo da janela, e não os vizinhos'),
@@ -85,9 +95,10 @@ CHECKS = (
     ('1.entrou', 'A conta entrou no jogo antes da abertura'),
     ('1.hora', 'O servidor viu essa entrada no último minuto antes da abertura'),
     ('1.linha', 'Nenhuma linha para a conta'),
-    ('1.controle', 'O mesmo personagem entra logo depois da abertura e aí a linha aparece'),
+    ('1.controle', 'O mesmo personagem entra no primeiro minuto da janela, e aí a linha aparece'),
     ('2.entrou', 'Uma conta nova entrou dentro da janela'),
     ('2.linha', 'Uma linha, com a hora que o servidor viu e o personagem que entrou'),
+    ('2.antes', 'Durante o beta, com a chave ligada, a conta registrada ainda não tem o título'),
     ('2.lista', 'No lançamento, o servidor lista o título para a conta'),
     ('2.oculto', 'Escolher "none" tira o título ativo'),
     ('2.equipado', 'Escolher o título o torna ativo e grava a escolha'),
@@ -98,14 +109,15 @@ CHECKS = (
     ('3.volta', 'O primeiro personagem entrou de novo, e a linha não mudou'),
     ('3.titulo', 'No lançamento, o segundo personagem da conta também tem o título'),
     ('3.tabela', 'No fim, a tabela tem só as contas que entraram na janela, uma linha cada'),
-    ('4.controle', 'Uma conta entra um minuto antes do fim e é registrada'),
+    ('4.controle', 'Uma conta entra no último minuto da janela e é registrada'),
     ('4.entrou', 'Outra conta entrou no jogo depois do fim'),
-    ('4.hora', 'O servidor viu essa entrada logo depois do fim'),
+    ('4.hora', 'O servidor viu essa entrada no primeiro minuto depois do fim'),
     ('4.linha', 'Nenhuma linha para a conta'),
     ('5.credito', 'A primeira entrada credita o valor de beta_config.lua'),
     ('5.unica', 'Segundo personagem e nova entrada não creditam de novo'),
 )
 NOT_COVERED = (
+    'Se a data da janela é a que o dono decidiu. O teste segue a configuração instalada; confira a janela no começo deste resumo.',
     'O mapa é o da base, não o da campanha: a gravação não lê o mapa.',
     'O wipe entre o beta e o lançamento não roda aqui. Quem guarda a tabela é o launch_wipe.py, com teste próprio.',
     'O cliente é um robô que fala o protocolo do jogo. A placa é conferida nos dados que o servidor manda, não na tela.',
@@ -122,6 +134,50 @@ def no_comments(text):
     return re.sub(r'--[^\n]*', '', text)
 
 
+def window_rows(text):
+    """the (from, to) texts of `windows = {...}`; a row this check cannot read is an error, never skipped: the last row is the open beta"""
+    m = re.search(r'\bwindows\s*=\s*\{', text)
+    if not m:
+        raise LQ.CheckError('janela ausente: beta_config.lua não tem tester.windows')
+    depth, end = 1, m.end()
+    while depth and end < len(text):
+        depth += {'{': 1, '}': -1}.get(text[end], 0)
+        end += 1
+    row = r'\{\s*from\s*=\s*"([^"]*)"\s*,\s*to\s*=\s*"([^"]*)"\s*,?\s*\}'
+    body = text[m.end():end - 1]
+    rest = re.sub(r'[\s,]+', ' ', re.sub(row, '', body)).strip()
+    if rest:
+        raise LQ.CheckError('janela inválida: tester.windows de beta_config.lua tem uma linha sem from e to: %s' % rest[:80])
+    rows = re.findall(row, body)
+    if not rows:
+        raise LQ.CheckError('janela ausente: tester.windows de beta_config.lua está vazia')
+    return rows
+
+
+def window_time(text, offset):
+    """as beta_core.lua B.parseTime, and a day that does not exist is refused"""
+    try:
+        if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}', text):
+            raise ValueError
+        return calendar.timegm(time.strptime(text, '%Y-%m-%d %H:%M')) - offset * 60
+    except ValueError:
+        raise LQ.CheckError('janela inválida: "%s" em beta_config.lua não é uma data AAAA-MM-DD HH:MM' % text)
+
+
+def read_windows(text, offset):
+    rows = window_rows(text)
+    windows = [[window_time(t, offset) for t in row] for row in rows]
+    for (a, b), row in zip(windows, rows):
+        if b <= a:
+            raise LQ.CheckError('janela inválida em beta_config.lua: o fim (%s) não vem depois da abertura (%s)' % (row[1], row[0]))
+    if any(b >= windows[-1][0] for _, b in windows[:-1]):
+        raise LQ.CheckError('janela inválida em beta_config.lua: a última linha (%s a %s) não começa depois das outras' % rows[-1])
+    if windows[-1][1] - windows[-1][0] < SHORTEST:
+        raise LQ.CheckError('janela inválida em beta_config.lua: %s a %s é curta demais para os casos (mínimo de %d minutos)' % (
+            rows[-1] + (SHORTEST // MINUTE,)))
+    return windows
+
+
 def beta_facts(config_text, zone_text):
     """what beta_config.lua and timezone_config.lua say: the windows as unix times, the last one, the switch, the coins, the title"""
     text = no_comments(config_text)
@@ -129,25 +185,44 @@ def beta_facts(config_text, zone_text):
     enabled = re.search(r'^\tenabled\s*=\s*(true|false)\b', text, re.M)
     coins = re.search(r'^\tstarterCoins\s*=\s*(\d+)', text, re.M)
     title = re.search(r'\btitle\s*=\s*\{\s*key\s*=\s*"([^"]+)",\s*text\s*=\s*"([^"]+)",\s*color\s*=\s*"#([0-9a-fA-F]{6})"', text)
-    rows = re.findall(r'\{\s*from\s*=\s*"([^"]+)",\s*to\s*=\s*"([^"]+)"\s*\}', text)
-    if not (offset and enabled and coins and title and rows):
-        raise LQ.CheckError('beta_config.lua ou timezone_config.lua mudou de forma: não deu para ler a janela, a chave, as moedas ou o título')
+    if not offset:
+        raise LQ.CheckError('timezone_config.lua mudou de forma: não deu para ler o fuso da janela')
     offset = int(offset.group(1))
-    try:
-        windows = [[calendar.timegm(time.strptime(t, '%Y-%m-%d %H:%M')) - offset * 60 for t in row] for row in rows]
-    except ValueError as e:
-        raise LQ.CheckError('a janela de beta_config.lua não é uma data: %s' % e)
+    windows = read_windows(text, offset)
+    if not (enabled and coins and title):
+        raise LQ.CheckError('beta_config.lua mudou de forma: não deu para ler a chave, as moedas ou o título')
     return {'offset': offset, 'enabled': enabled.group(1) == 'true', 'coins': int(coins.group(1)), 'windows': windows, 'from': windows[-1][0],
             'to': windows[-1][1], 'key': title.group(1), 'title': title.group(2), 'color': title.group(3).lower()}
+
+
+def installed_facts(work):
+    """beta_facts of the server of the run: the files it was installed with, not the ones of the checkout"""
+    texts = []
+    for name in ('beta_config.lua', 'timezone_config.lua'):
+        text = LQ.read(os.path.join(work, 'server', *LUA, name), '')
+        if not text:
+            raise LQ.CheckError('janela ausente: o servidor da run não tem %s' % name)
+        texts.append(text)
+    return beta_facts(*texts)
 
 
 def local(epoch, offset, fmt='%d/%m/%Y %H:%M:%S'):
     return time.strftime(fmt, time.gmtime(epoch + offset * 60))
 
 
+def day_text(epoch, offset):
+    """'sexta, DD/MM/AAAA às HH:MM'"""
+    return '%s, %s' % (WEEKDAYS[time.gmtime(epoch + offset * 60).tm_wday], local(epoch, offset, '%d/%m/%Y às %H:%M'))
+
+
+def window_text(f):
+    return 'abre %s; termina %s (horário de Brasília)' % (day_text(f['from'], f['offset']), day_text(f['to'], f['offset']))
+
+
 def lead_of(boot):
-    """seconds between the start of tfs and a boundary: the minute before it, twice the measured start and a reserve"""
-    return int(min(900, max(180, MINUTE + 2 * boot + 60)))
+    """seconds between the start of tfs and a boundary: the minute before it, twice the measured start and a reserve. No start may take longer than
+    BOOT_LIMIT, so more than that and two minutes would only be waited out"""
+    return int(min(BOOT_LIMIT + 2 * MINUTE, max(180, 2 * boot + 2 * MINUTE)))
 
 
 def switch_off(text):
@@ -164,7 +239,7 @@ class Book:
 
     def __init__(self, path=None):
         self.path = path
-        self.data = {'checks': {}, 'logins': [], 'errors': []}
+        self.data = {'checks': {}, 'logins': [], 'sides': [], 'errors': []}
 
     def save(self):
         if self.path:
@@ -184,6 +259,12 @@ class Book:
         rec = visit.get('login') or {}
         self.data['logins'].append({'run': run, 'who': who, 'seen': rec.get('local') or 'não entrou', 'inside': rec.get('inside'),
                                     'lastlogin': local(visit['lastlogin'], offset) if visit.get('lastlogin') else None})
+        self.save()
+
+
+    def side(self, name, want, limit, seen, bad, rows):
+        """one of the four sides of the window: when the server saw the login and what it left in the table"""
+        self.data['sides'].append({'side': name, 'want': want, 'limit': limit, 'seen': seen or None, 'entered': not bad, 'rows': len(rows)})
         self.save()
 
 
@@ -214,9 +295,9 @@ class Rehearsal:
     def rows(self, who):
         return [r for r in self.live.testers() if r[0] == who['account_id']]
 
-    def enter(self, run, who):
+    def enter(self, run, who, titles=False):
         """(visit, problem); the login goes to the clock table"""
-        visit = self.live.visit(who)
+        visit = self.live.visit(who, titles)
         self.book.login(run, who['label'], visit, self.f['offset'])
         return visit, entry_problem(visit, who)
 
@@ -230,6 +311,8 @@ class Rehearsal:
             return '%s para a conta' % count(rows)
         if abs(rows[0][1] - self.seen(visit)) > SAME:
             return 'first_at é %s' % local(rows[0][1], self.f['offset'])
+        if not self.f['from'] <= rows[0][1] <= self.f['to']:
+            return 'first_at está fora da janela: %s' % local(rows[0][1], self.f['offset'])
         if rows[0][2] != who['player_id']:
             return 'player_id é de outro personagem'
         self.first[who['label']] = rows[0]
@@ -250,7 +333,7 @@ class Rehearsal:
             if last:
                 raise LiveError('o servidor levou %d s para subir e passou da hora do caso' % up['boot'])
             self.live.stop()
-            lead = min(900, int(up['boot'] * 1.5) + 2 * MINUTE)
+            lead = lead_of(up['boot'])
         rec, o = up['probe'], self.f['offset']
         bad = []
         if not begin <= rec['now'] <= begin + up['boot'] + 5:
@@ -273,15 +356,17 @@ class Rehearsal:
         book.check('0.limites', rec['edges'] == [False, True, True, False],
                    'um segundo antes, abertura, fim, um segundo depois: %s' % ', '.join('dentro' if e else 'fora' for e in rec['edges']))
 
-        live.wait_until(start - MINUTE)
+        live.wait_until(start - MINUTE + 5)
         visit, bad = self.enter('abertura', early)
         book.check('1.entrou', not bad, bad or self.when(visit))
-        book.check('1.hora', start - LATE <= self.seen(visit) < start and visit['login']['inside'] is False, self.when(visit))
+        book.check('1.hora', start - MINUTE <= self.seen(visit) < start and visit['login']['inside'] is False, self.when(visit))
         rows = self.rows(early)
+        book.side('antes da abertura', 0, start, self.seen(visit), bad, rows)
         book.check('1.linha', not bad and not rows, '%s para a conta' % count(rows) if not bad else 'sem entrada provada, zero linhas não vale')
         live.wait_until(start + 3)
         visit, bad = self.enter('abertura', early)
-        bad = bad or ('' if self.seen(visit) >= start else 'a entrada foi antes da abertura') or self.recorded(visit, early)
+        book.side('depois da abertura', 1, start, self.seen(visit), bad, self.rows(early))
+        bad = bad or ('' if start <= self.seen(visit) <= start + MINUTE else 'fora do primeiro minuto: ' + self.when(visit)) or self.recorded(visit, early)
         book.check('1.controle', not bad, bad or self.when(visit))
 
         visit, bad = self.enter('abertura', one)
@@ -294,10 +379,13 @@ class Rehearsal:
                    'saldo %s, concessões %s, esperado %d' % (coins, grants or 'nenhuma', f['coins']))
 
         for key, who in (('3.segundo', two), ('3.volta', one)):
-            visit, bad = self.enter('abertura', who)
+            visit, bad = self.enter('abertura', who, who is one)
             rows = self.rows(one)
             same = one['label'] in self.first and rows == [self.first[one['label']]]
             book.check(key, not bad and same, bad or '%s; %s, %s' % (self.when(visit), count(rows), 'igual à primeira' if same else 'mudou'))
+        held = visit.get('titles')      # of an account that has its row already
+        book.check('2.antes', not bad and same and held is not None and f['title'] not in held, bad or (
+            'o servidor não respondeu à janela de conquistas' if held is None else 'títulos da conta: %s' % names(held)))
         coins, grants = live.coins(one)
         book.check('5.unica', not bad and coins == f['coins'] and grants == [f['coins']],
                    'saldo %s, concessões %s, esperado %d' % (coins, grants or 'nenhuma', f['coins']))
@@ -307,15 +395,17 @@ class Rehearsal:
         edge, late = people['limite'], people['depois']
         end = f['to']
         self.boot('fechamento', lambda lead: end - lead, end - MINUTE, True)
-        live.wait_until(end - MINUTE)
+        live.wait_until(end - MINUTE + 5)
         visit, bad = self.enter('fechamento', edge)
-        bad = bad or ('' if self.seen(visit) <= end else 'a entrada foi depois do fim') or self.recorded(visit, edge)
+        book.side('antes do fim', 1, end, self.seen(visit), bad, self.rows(edge))
+        bad = bad or ('' if end - MINUTE <= self.seen(visit) <= end else 'fora do último minuto: ' + self.when(visit)) or self.recorded(visit, edge)
         book.check('4.controle', not bad, bad or self.when(visit))
         live.wait_until(end + 5)
         visit, bad = self.enter('fechamento', late)
         book.check('4.entrou', not bad, bad or self.when(visit))
-        book.check('4.hora', end < self.seen(visit) <= end + LATE and visit['login']['inside'] is False, self.when(visit))
+        book.check('4.hora', end < self.seen(visit) <= end + MINUTE and visit['login']['inside'] is False, self.when(visit))
         rows = self.rows(late)
+        book.side('depois do fim', 0, end, self.seen(visit), bad, rows)
         book.check('4.linha', not bad and not rows, '%s para a conta' % count(rows) if not bad else 'sem entrada provada, zero linhas não vale')
 
     def launch(self):
@@ -330,9 +420,6 @@ class Rehearsal:
         if t.get('error'):
             book.error('lançamento: %s' % t['error'])
         title, plate = f['title'], [f['title'], f['color']]
-
-        def names(held):
-            return ', '.join(held) if held else 'nenhum'
         if 'held' in t:
             book.check('2.lista', title in t['held'], 'títulos da conta: %s' % names(t['held']))
         if 'none' in t:
@@ -685,12 +772,19 @@ class Live:
         text = str(e) if isinstance(e, LiveError) else L.failure_reason(client.stage, e)
         return self.clean(text + (' (%s)' % client.goodbye if client.goodbye else ''))
 
-    def visit(self, who):
-        """one login, STAY seconds in game, logout: {'stayed', 'login': the server's line, 'arrived', 'lastlogin', 'error'}"""
+    def visit(self, who, titles=False):
+        """one login, STAY seconds in game, logout: {'stayed', 'login': the server's line, 'arrived', 'lastlogin', 'error'}, with `titles` also the
+        titles the server lists for the character, None when it did not answer"""
         async def go(client):
             try:
                 await client.enter()
-                return {'stayed': await client.stay(STAY)}
+                got = {'stayed': await client.stay(STAY)}
+                if titles and got['stayed']:
+                    try:
+                        got['titles'] = held_titles(await client.ask())
+                    except LiveError:
+                        got['titles'] = None
+                return got
             except Exception as e:  # noqa: BLE001 - every failure is a result of the test
                 return {'error': self.reason(client, e)}
             finally:
@@ -742,7 +836,7 @@ class Live:
                 out['none'] = await first.pick('none')
                 first.plates, watcher.plates = {}, {}
                 out['picked'] = await first.pick(title)
-                await first.stay(8, lambda: first.cid in first.plates and first.cid in watcher.plates)
+                await first.stay(AGAIN, lambda: first.cid in first.plates and first.cid in watcher.plates)
                 out['plate_self'], out['plate_other'] = first.plates.get(first.cid), watcher.plates.get(first.cid)
                 key = self.sql('SELECT title_key FROM chaos_player_titles WHERE player_id = %d;' % main['player_id'])
                 out['choice'] = key[0][0] if key else ''
@@ -751,8 +845,9 @@ class Live:
                 out['other_held'] = held_titles(await watcher.ask())
                 out['other_picked'] = await watcher.pick(title)
                 at = again
+                watcher.plates = {}      # the creature id may be the one of the login before: only a plate sent from now on counts
                 await enter(again, main)
-                await again.stay(8, lambda: again.cid in watcher.plates)
+                await again.stay(AGAIN, lambda: again.cid in watcher.plates)
                 active = (await again.ask()).get('activeTitle') or ''
                 out['again'], out['again_plate'] = active, watcher.plates.get(again.cid)
                 await again.leave()
@@ -774,7 +869,9 @@ def run_all(work, out):
     book = Book(os.path.join(out, RUN_FILE))
     book.save()
     try:
-        facts = beta_facts(*(LQ.read(os.path.join(REPO, 'server', *LUA, n)) for n in ('beta_config.lua', 'timezone_config.lua')))
+        facts = book.data['facts'] = installed_facts(work)      # first of all: the summary shows the window whatever happens next
+        book.save()
+        print('== janela lida: ' + window_text(facts), flush=True)
         live = Live(work, facts)
         live.stop_base()
         shutil.copyfile(os.path.join(HERE, PROBE), os.path.join(live.server, *PROBE_AT))
@@ -800,6 +897,10 @@ def causes(run):
     return out
 
 
+def names(held):
+    return ', '.join(held) if held else 'nenhum'
+
+
 def count(rows):
     return '1 linha' if len(rows) == 1 else '%d linhas' % len(rows)
 
@@ -812,19 +913,39 @@ def cell(text):
     return str(text).replace('|', '/').replace('\n', ' ')
 
 
+def window_part(f):
+    """the window this run followed, for the person who started it to compare with the owner's decision"""
+    if not f:
+        return ['## Janela lida da configuração instalada', '', '**Nenhuma: a janela não foi lida.** A causa está acima.', '']
+    return ['## Janela lida da configuração instalada', '', '| Abre (Brasília) | Termina (Brasília) |', '|---|---|',
+            '| **%s** | **%s** |' % (day_text(f['from'], f['offset']), day_text(f['to'], f['offset'])), '',
+            '**Confira com a decisão do dono.** O teste segue a configuração: uma data errada nela não deixa a run vermelha. Os dois limites contam '
+            'como dentro da janela.', '']
+
+
+def sides_part(sides, offset):
+    md = ['', '## Os quatro lados da janela', '', '| Entrada | Limite | Hora do servidor (Brasília) | Entrou | Linhas da conta | Esperado |',
+          '|---|---|---|---|---|---|']
+    for s in sides:
+        gap = s['seen'] - s['limit'] if s['seen'] else 0
+        md.append('| %s | %s | %s | %s | %d | %d |' % (
+            s['side'], local(s['limit'], offset), '%s (%d s %s)' % (local(s['seen'], offset), abs(gap), 'antes' if gap < 0 else 'depois')
+            if s['seen'] else 'não viu', 'sim' if s['entered'] else 'não', s['rows'], s['want']))
+    return md if sides else md[:3] + ['Nenhum: a run parou antes.']
+
+
 def build_report(run, engine, commit=''):
     bad = causes(run)
     done = (run or {}).get('checks', {})
     f = (run or {}).get('facts')
     md = ['# Título "Beta Tester" na janela do beta (B11)', '',
-          '**PASSOU**: só quem entrou na janela foi registrado, uma vez por conta, e o título foi usado' if not bad else '**FALHOU**: ' + '; '.join(bad), '',
-          '- Pacote da engine: %s' % (engine.strip() or 'nenhum'), '- Commit do teste: %s' % (commit or 'não informado')]
-    if f:
-        md.append('- Janela lida de `beta_config.lua`: %s a %s, UTC%+d h, os dois limites incluídos' % (
-            local(f['from'], f['offset']), local(f['to'], f['offset']), f['offset'] // 60))
-    md += ['- Relógio do servidor deslocado com libfaketime; as datas do jogo não mudaram',
+          '**PASSOU**: só quem entrou na janela foi registrado, uma vez por conta, e o título foi usado' if not bad else '**FALHOU**: ' + '; '.join(bad), '']
+    md += window_part(f)
+    md += ['- Pacote da engine: %s' % (engine.strip() or 'nenhum'), '- Commit do teste: %s' % (commit or 'não informado'),
+           '- Relógio do servidor deslocado com libfaketime; as datas do jogo não mudaram',
            '- O título só aparece com a chave do beta desligada (regra de `beta_core.lua`). Por isso ele é testado na partida `lancamento`, um dia '
-           'depois do fim, com a chave desligada só na cópia da run', '', '## Horas que o servidor viu em cada entrada', '']
+           'depois do fim, com a chave desligada só na cópia da run']
+    md += sides_part((run or {}).get('sides') or [], f['offset'] if f else 0) + ['', '## Horas que o servidor viu em cada entrada', '']
     logins = (run or {}).get('logins')
     if logins:
         md += ['| Partida | Quem | Hora do servidor (Brasília) | Na janela | `players.lastlogin` |', '|---|---|---|---|---|']
@@ -892,6 +1013,9 @@ def main(argv):
         LQ.write(os.path.join(a.out, 'server-console-tail.txt'), tail)
     add_summary(md)
     print(LQ.error_line('; '.join(bad)) if bad else 'o B11 passou')
+    facts = (data['run'] or {}).get('facts')
+    if facts:      # on the run's page too, beside the verdict
+        print('::notice::Janela lida, confira com a decisão do dono: ' + window_text(facts))
     return 1 if bad else 0
 
 

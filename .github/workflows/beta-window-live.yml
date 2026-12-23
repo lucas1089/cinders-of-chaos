@@ -2,8 +2,9 @@
 # beta_config.lua gets a row in chaos_beta_testers, once, and it can wear the title at launch.
 # tools/ci/unity_live_check.sh --serve-only prepares the server (the base server and map of windows-assets, install_all.py of this commit, a private
 # MariaDB, the engine of the newest winpkg release or of release_tag). Then tools/ci/beta_window_live.py stops that tfs and starts its own three times
-# under libfaketime: just before the window opens, just before it ends, and a day later with the beta switch off, as at launch. The dates of the game
-# are not touched. The accounts, their passwords and the database are made in the run and end with it.
+# under libfaketime: just before the window opens, just before it ends, and a day later with the beta switch off, as at launch. The window is read from
+# the beta_config.lua installed in the run; no date is written in this check. So a wrong date in the config does NOT turn the job red: compare the
+# window at the top of the job summary with the owner's decision. A window that is missing or makes no sense is a failure with its cause. The accounts, their passwords and the database are made in the run and end with it.
 #
 # The job is red when the server does not start or any check fails or never ran; the job summary starts with the cause. Artifact beta-window-live:
 #   beta-window-live.md / .json   the verdict, the time the server saw at every login, every check with what it saw
@@ -87,7 +88,7 @@ jobs:
           bash chaos/tools/ci/unity_live_check.sh --serve-only
 
       - name: Run the cases
-        timeout-minutes: 40
+        timeout-minutes: 55  # a tfs that takes the full 7 minutes to start, three times, still fits (beta_window_live_test.py)
         env:
           UL_WORK: ${{ runner.temp }}/ul
         run: python3 -I chaos/tools/ci/beta_window_live.py run --work "$UL_WORK" --out "$RUNNER_TEMP/beta-window-live"

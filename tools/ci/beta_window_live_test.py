@@ -20,6 +20,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -31,6 +32,19 @@ L, LQ = W.L, W.LQ
 CHAOS = os.path.join(REPO, 'server', *W.LUA)
 CONFIG = LQ.read(os.path.join(CHAOS, 'beta_config.lua'))
 ZONE = LQ.read(os.path.join(CHAOS, 'timezone_config.lua'))
+
+
+def config_with(rows):
+    """beta_config.lua with the text between the braces of `windows` replaced"""
+    head, rest = CONFIG.split('windows = {', 1)
+    return head + 'windows = {' + rows + rest[rest.index('\n\t\t}'):]
+
+
+def windows_like(shifts):
+    """configs whose only window is the committed one moved by (seconds at the opening, seconds at the end)"""
+    f = W.beta_facts(CONFIG, ZONE)
+    text = [[W.local(t + s, f['offset'], '%Y-%m-%d %H:%M') for t, s in zip((f['from'], f['to']), pair)] for pair in shifts]
+    return [config_with('\n\t\t\t{from = "%s", to = "%s"}' % tuple(row)) for row in text]
 
 
 def quiet(fn, *args):
@@ -61,6 +75,25 @@ class Facts(unittest.TestCase):
             with self.assertRaises(LQ.CheckError):
                 W.beta_facts(text, ZONE)
 
+    def test_a_window_that_is_missing_or_makes_no_sense_is_named(self):
+        f = W.beta_facts(CONFIG, ZONE)
+        a, b = (W.local(f[k], f['offset'], '%Y-%m-%d %H:%M') for k in ('from', 'to'))
+        row = '{from = "%s", to = "%s"}'
+        month = a[:5] + '02-30' + a[10:]
+        cases = (
+            ('', 'está vazia'), ('-- ' + row % (a, b), 'está vazia'), (row % (b, a), 'não vem depois da abertura'), (row % (a, a), 'não vem depois'),
+            (row % (a.replace('-', '/'), b), 'não é uma data'), (row % (a[:10], b), 'não é uma data'), (row % (a, ''), 'não é uma data'),
+            (row % (month, b), 'não é uma data'), (row % (a, b[:-5] + '25:00'), 'não é uma data'),
+            ('{from = "%s"}' % a, 'sem from e to'), (row % (a, b) + ', {from = "%s"}' % b, 'sem from e to'),
+            ('{to = "%s", from = "%s"}' % (b, a), 'sem from e to'), (row % (a, b) + ', ' + row % (a, b), 'não começa depois das outras'),
+            (row % (a, W.local(f['from'] + W.SHORTEST - 60, f['offset'], '%Y-%m-%d %H:%M')), 'curta demais'),
+        )
+        for rows, words in cases:
+            with self.subTest(rows), self.assertRaisesRegex(LQ.CheckError, '^janela (ausente|inválida).*' + words):
+                W.beta_facts(config_with('\n\t\t\t' + rows), ZONE)
+        with self.assertRaisesRegex(LQ.CheckError, 'não tem tester.windows'):
+            W.beta_facts(CONFIG.replace('windows = {', 'dates = {'), ZONE)
+
     def test_the_switch(self):
         off = W.switch_off(CONFIG)
         self.assertFalse(W.beta_facts(off, ZONE)['enabled'])
@@ -69,8 +102,12 @@ class Facts(unittest.TestCase):
             W.switch_off(off)
 
     def test_the_lead_holds_the_minute_and_the_start(self):
-        for boot in (1, 30, 120, 400):
-            self.assertGreaterEqual(W.lead_of(boot) - W.MINUTE, boot)
+        for boot in (1, 30, 120, 400, W.BOOT_LIMIT):
+            self.assertGreater(W.lead_of(boot) - W.MINUTE - 5, boot)
+        self.assertEqual(W.lead_of(10 ** 6), W.lead_of(W.BOOT_LIMIT), 'never longer than the slowest start needs')
+
+    def test_two_logins_are_never_taken_for_one(self):
+        self.assertLess(W.SAME, W.STAY)
 
     def test_the_opcodes_are_the_ones_of_the_game(self):
         text = LQ.read(os.path.join(CHAOS, 'chaos_constants.lua'))
@@ -86,7 +123,7 @@ class Model:
         self.boot_seconds, self.now, self.beta = 30, 0, True
         self.skew = 10 * 3600 if bug == 'clock not shifted' else 0      # the server's clock against the one the run asked for
         self.rows, self.balance, self.grants, self.last, self.choice = [], {}, {}, {}, {}
-        self.starts, self.up, self.stops = [], False, 0
+        self.starts, self.up, self.stops, self.spent = [], False, 0, 0
         self.people = {}
         for i, (key, account) in enumerate((('antes', 1), ('dentro', 2), ('dentro2', 2), ('limite', 3), ('depois', 4))):
             self.people[key] = {'label': key, 'account_id': account, 'player_id': 10 + i}
@@ -114,6 +151,8 @@ class Model:
             a -= 3600
         if self.bug == 'open late':
             b += 3600
+        a += {'opens a minute early': -60, 'opens a minute late': 60}.get(self.bug, 0)
+        b += {'ends a minute early': -60, 'ends a minute late': 60}.get(self.bug, 0)
         if self.bug == 'end excluded':
             b -= 1
         return a <= t <= b
@@ -124,8 +163,8 @@ class Model:
         if self.bug == 'no start' or self.bug == 'no second start' and len(self.starts) == 2:
             raise W.LiveError('o tfs parou ao subir (exit 1)')
         self.up = True
-        boot = 2000 if self.bug == 'slow' else 500 if self.bug == 'slow once' and len(self.starts) == 1 else 30
-        self.now = begin + boot
+        boot = {'slow': 2000, 'slow server': 400, 'slowest server': W.BOOT_LIMIT}.get(self.bug, 400 if self.bug == 'slow once' and len(self.starts) == 1 else 30)
+        self.begin, self.now = begin, begin + boot
         seen = self.now + self.skew
         a, b = self.f['windows'][-1]
         rec = {'now': seen, 'local': W.local(seen, -180), 'machine': 0 if self.bug == 'zone' else -180, 'beta': self.beta,
@@ -134,6 +173,7 @@ class Model:
         return {'probe': rec, 'boot': boot}
 
     def stop(self):
+        self.spent += self.now - self.begin if self.up else 0
         self.up = False
         self.stops += 1
 
@@ -143,7 +183,14 @@ class Model:
     def wait_until(self, t):
         self.now = max(self.now, t)
 
-    def visit(self, who):
+    def visit(self, who, titles=False):
+        out = self.enter(who)
+        if titles and not out.get('error'):
+            known = who['account_id'] in {r[0] for r in self.rows}
+            out['titles'] = None if self.bug == 'no answer' else [self.f['title']] if known and self.bug == 'title in the beta' else []
+        return out
+
+    def enter(self, who):
         assert self.up
         self.now += 1
         a, p, t = who['account_id'], who['player_id'], int(self.now) + self.skew
@@ -177,12 +224,12 @@ class Model:
         plate = [on, self.f['color'] if on else '']
         return {'held': holds['main'], 'none': title if self.bug == 'none ignored' else '', 'picked': on, 'choice': self.f['key'] if on else '',
                 'plate_self': plate, 'plate_other': None if self.bug == 'plate not sent' else plate, 'again': '' if self.bug == 'lost at relog' else on,
-                'again_plate': plate, 'other_held': holds['other'], 'other_picked': (holds['other'] or [''])[0], 'second_held': holds['second'],
+                'again_plate': None if self.bug == 'no plate at relog' else plate, 'other_held': holds['other'], 'other_picked': (holds['other'] or [''])[0], 'second_held': holds['second'],
                 'logins': [('dentro', {'local': 'x', 'inside': False})]}
 
 
-def rehearse(bug=''):
-    f = W.beta_facts(CONFIG, ZONE)
+def rehearse(bug='', config=CONFIG):
+    f = W.beta_facts(config, ZONE)
     model, book = Model(f, bug), W.Book()
     quiet(W.Rehearsal(model, f, book).all)
     return model, book.data
@@ -201,15 +248,35 @@ class Cases(unittest.TestCase):
         self.assertFalse(model.up)
         self.assertEqual(sorted(r[0] for r in model.rows), [1, 2, 3])
 
+    def test_any_window_of_the_config_works_unedited(self):
+        """the opening an hour earlier, the end a week later, both at other hours, across a year's end, the shortest window"""
+        f = W.beta_facts(CONFIG, ZONE)
+        length = f['to'] - f['from']
+        shifts = ((-3600, 0), (0, 7 * W.DAY), (-3600, 7 * W.DAY), (5 * 3600 + 1800, 90 * 60), (330 * W.DAY, 345 * W.DAY), (0, W.SHORTEST - length))
+        for shift, config in zip(shifts, windows_like(shifts)):
+            with self.subTest(shift):
+                model, run = rehearse(config=config)
+                self.assertEqual(W.causes(run), [])
+                self.assertEqual((model.f['from'], model.f['to']), (f['from'] + shift[0], f['to'] + shift[1]))
+                sides = [(s['side'], s['limit'], s['rows'], s['want']) for s in run['sides']]
+                a, b = model.f['from'], model.f['to']
+                self.assertEqual(sides, [('antes da abertura', a, 0, 0), ('depois da abertura', a, 1, 1), ('antes do fim', b, 1, 1), ('depois do fim', b, 0, 0)])
+                gaps = [s['seen'] - s['limit'] for s in run['sides']]
+                self.assertTrue(-60 <= gaps[0] < 0 <= gaps[1] <= 60 and -60 <= gaps[2] <= 0 < gaps[3] <= 60, gaps)
+                md = W.build_report(run, '')[1]
+                for t in (a, b):
+                    self.assertIn(W.local(t, f['offset'], '%d/%m/%Y às %H:%M'), md)
+
     def test_each_defect_turns_the_run_red_at_its_check(self):
         cases = {
             'dirty': '0.vazia', 'other config': '0.config', 'clock not shifted': '0.abertura', 'zone': '0.abertura', 'other window': '0.abertura',
             'end excluded': '0.limites', 'switch stays on': '0.lancamento',
+            'opens a minute early': '1.linha', 'opens a minute late': '1.controle', 'ends a minute early': '4.controle', 'ends a minute late': '4.linha',
             'open early': '1.linha', 'open late': '4.linha', 'never recorded': '1.controle',
             'login refused': '1.linha', 'late login refused': '4.linha', 'no character': '1.entrou', 'kicked': '4.entrou', 'no login event': '1.linha',
             'not saved': '4.linha',
             'wrong time': '2.linha', 'wrong player': '2.linha', 'duplicate': '3.volta', 'row rewritten': '3.segundo',
-            'no title': '2.lista', 'listed only': '2.equipado', 'none ignored': '2.oculto', 'plate not sent': '2.placa', 'lost at relog': '2.volta',
+            'title in the beta': '2.antes', 'no answer': '2.antes', 'no title': '2.lista', 'listed only': '2.equipado', 'none ignored': '2.oculto', 'plate not sent': '2.placa', 'lost at relog': '2.volta', 'no plate at relog': '2.volta',
             'title for all': '2.alheio', 'no coins': '5.credito', 'coins twice': '5.unica',
         }
         for bug, key in cases.items():
@@ -230,6 +297,18 @@ class Cases(unittest.TestCase):
         _, run = rehearse('slow')
         self.assertIn('passou da hora do caso', W.causes(run)[0])
 
+    def test_a_slow_server_fits_the_time_limit_of_the_step(self):
+        """the clock of the three starts, with room for what the model does not count: 60 s a stop, 30 s more a login, 5 minutes of titles"""
+        flow = LQ.read(os.path.join(REPO, '.github', 'workflows', 'beta-window-live.yml'))
+        limit = int(re.search(r'- name: Run the cases\n +timeout-minutes: (\d+)', flow).group(1)) * 60
+        job = int(re.search(r'\n    timeout-minutes: (\d+)', flow).group(1)) * 60
+        for bug in ('slow server', 'slowest server'):
+            with self.subTest(bug):
+                model, run = rehearse(bug)
+                self.assertEqual(W.causes(run), [])
+                self.assertLess(model.spent + 60 * len(model.starts) + 30 * len(run['logins']) + 300, limit)
+        self.assertGreaterEqual(job - limit, 35 * 60, 'the set-up before it and the report after it')
+
     def test_a_run_that_breaks_leaves_the_others(self):
         model, run = rehearse('no second start')
         self.assertIn('fechamento: o tfs parou', W.causes(run)[0])
@@ -244,10 +323,11 @@ class Cases(unittest.TestCase):
 
 class FakeGame:
     """a login and a game server on 127.0.0.1 that speak the wire loadtest.py knows, in a thread of their own: the guard's challenge before the login
-    packet, the title list in parts, a plate to everyone in game. `holders`: the characters whose account was recorded"""
+    packet, the title list in parts, a plate to everyone in game. `holders`: the characters whose account was recorded. `same_cid`: a character has the
+    creature id of its login before; `mute_again`: no plate at its second login"""
 
-    def __init__(self, holders=(), refuse=False):
-        self.holders, self.refuse = holders, refuse
+    def __init__(self, holders=(), refuse=False, same_cid=False, mute_again=False):
+        self.holders, self.refuse, self.same_cid, self.mute_again = holders, refuse, same_cid, mute_again
         self.answers, self.next_cid, self.online, self.choice, self.logins = 0, 41, {}, {}, []
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
@@ -291,13 +371,16 @@ class FakeGame:
         writer.write(struct.pack('<H', len(body)) + body)
         rsa, c = await self.first(reader, writer, 1 + 8 + 1 + 2)
         _, i = L.read_string(rsa, 18)
-        name, cid = L.read_string(rsa, i)[0], self.next_cid
+        name = L.read_string(rsa, i)[0]
+        before = [c for n, c in self.logins if n == name]
+        cid = before[-1] if before and self.same_cid else self.next_cid
         self.next_cid += 1
         self.online[cid] = (name, c)
         self.logins.append((name, cid))
         # the order of the engine (src-patch 0021): the opcode notice, the guard's challenge, then the login packet, in one message
         c.send(b'\x32\x00\x00\x00' + ext(L.GUARD_OPCODE, 'cg1:' + '0' * 32) + b'\x17' + struct.pack('<I', cid) + b'\x32\x00' + b'\x00' * 8)
-        self.plate(cid)
+        if not (before and self.mute_again):
+            self.plate(cid)
         with contextlib.suppress(asyncio.IncompleteReadError, ConnectionError):
             while True:
                 plain = c.decrypt(await c.read_message())
@@ -371,6 +454,13 @@ class Wire(unittest.TestCase):
         live.probe = lambda kind: later.pop(0)
         self.assertEqual(W.entry_problem(live.visit(live.people['dentro']), live.people['dentro']), 'o cliente não recebeu o próprio personagem')
 
+    def test_a_visit_that_reads_the_titles(self):
+        for holders, held in (((), []), (('Janela Dentro',), ['Beta Tester'])):
+            _, live = self.game(holders=holders)
+            visit = live.visit(live.people['dentro'], True)
+            self.assertIsNone(W.entry_problem(visit, live.people['dentro']))
+            self.assertEqual(visit['titles'], held)
+
     def test_a_refused_visit(self):
         _, live = self.game(refuse=True)
         visit = live.visit(live.people['dentro'])
@@ -387,6 +477,17 @@ class Wire(unittest.TestCase):
                                'other_held': [], 'other_picked': '', 'again': 'Beta Tester', 'again_plate': plate, 'second_held': ['Beta Tester']})
         self.assertEqual([n for n, _ in logins], ['depois', 'dentro', 'dentro', 'dentro2'])
         self.assertEqual(fake.online, {}, 'everyone logged out')
+
+    def test_the_plate_of_the_login_before_does_not_count(self):
+        """with the same creature id at both logins; the check 2.volta reads `again_plate`"""
+        for mute, want in ((False, ['Beta Tester', '7fd6a8']), (True, None)):
+            with self.subTest(mute):
+                fake, live = self.game(holders=('Janela Dentro', 'Janela Segundo'), same_cid=True, mute_again=mute)
+                who = live.people
+                with mock.patch.object(W, 'AGAIN', 1):
+                    got = live.titles(who['dentro'], who['dentro2'], who['depois'], 'Beta Tester')
+                self.assertEqual(len({c for n, c in fake.logins if n == 'Janela Dentro'}), 1)
+                self.assertEqual((got.get('error'), got['again'], got['again_plate']), (None, 'Beta Tester', want))
 
     def test_no_titles_is_no_list(self):
         self.assertEqual([W.held_titles(s) for s in ({}, {'heldTitles': {}}, {'heldTitles': []})], [[], [], []])
@@ -423,11 +524,15 @@ class Report(unittest.TestCase):
         return code, LQ.read(summary), text
 
     def test_a_pass(self):
-        code, md, _ = self.report(rehearse()[1])
+        code, md, text = self.report(rehearse()[1])
         self.assertEqual(code, 0)
         f = W.beta_facts(CONFIG, ZONE)
-        for words in ('**PASSOU**', 'winpkg-173', W.local(f['from'], f['offset']), W.local(f['to'], f['offset']), 'UTC-3 h', '| fechamento | depois |'):
+        for words in ('**PASSOU**', 'winpkg-173', '| fechamento | depois |', '| antes da abertura |', '| depois do fim |'):
             self.assertIn(words, md)
+        top = md.split('- Pacote da engine')[0]
+        for words in ('Confira com a decisão do dono', '**%s** | **%s**' % (W.day_text(f['from'], f['offset']), W.day_text(f['to'], f['offset']))):
+            self.assertIn(words, top, 'the window is above the details')
+        self.assertIn('::notice::Janela lida, confira com a decisão do dono: ' + W.window_text(f), text)
         self.assertNotIn('FALHOU', md)
         self.assertNotIn('não rodou', md)
 
@@ -437,8 +542,8 @@ class Report(unittest.TestCase):
         self.assertIn('**FALHOU**', md.split('\n')[2])
         self.assertIn('caso 4', md.split('\n')[2])
         self.assertTrue(text.startswith('::error::'))
-        self.assertIn('## Caso 4. Entrada depois do fim da janela não registra a conta: FALHOU', md)
-        self.assertIn('## Caso 1. Entrada um minuto antes da abertura não registra a conta: PASSOU', md)
+        self.assertIn('## Caso 4. Entrada antes do fim da janela registra a conta; depois dele, não registra: FALHOU', md)
+        self.assertIn('## Caso 1. Entrada antes da abertura não registra a conta; depois dela, registra: PASSOU', md)
 
     def test_no_run_is_a_failure(self):
         for run, words in ((None, 'o servidor não subiu'), (W.Book().data, 'não rodaram')):
@@ -453,9 +558,30 @@ class Report(unittest.TestCase):
         quiet(book.check, '0.vazia', True, '0 linhas')
         self.assertTrue(LQ.load_json(path)['checks']['0.vazia']['ok'])
 
-    def test_a_server_that_is_not_ready(self):
-        run, _ = quiet(W.run_all, self.tmp, self.tmp)
+    def installed(self, config):
+        for name, text in (('beta_config.lua', config), ('timezone_config.lua', ZONE)):
+            os.makedirs(os.path.join(self.tmp, 'server', *W.LUA), exist_ok=True)
+            LQ.write(os.path.join(self.tmp, 'server', *W.LUA, name), text)
+        return quiet(W.run_all, self.tmp, self.tmp)[0]
+
+    def test_the_window_is_the_one_of_the_installed_server(self):
+        """not the one of the checkout; and the summary has it even when the run stops right after"""
+        config = windows_like(((-3600, 7 * W.DAY),))[0]
+        run = self.installed(config)
+        f = W.beta_facts(config, ZONE)
+        self.assertEqual(run['facts'], f)
+        self.assertNotEqual(f['from'], W.beta_facts(CONFIG, ZONE)['from'])
         self.assertIn('não está pronto', W.causes(run)[0])
+        self.assertIn(W.day_text(f['to'], f['offset']), self.report(run)[1])
+
+    def test_no_window_is_a_failure_with_its_cause(self):
+        run, _ = quiet(W.run_all, self.tmp, self.tmp)
+        self.assertIn('não tem beta_config.lua', W.causes(run)[0])
+        code, md, text = self.report(self.installed(config_with('')))
+        self.assertEqual(code, 1)
+        self.assertIn('janela ausente', md.split('\n')[2])
+        self.assertIn('a janela não foi lida', md)
+        self.assertNotIn('::notice::', text)
 
     def test_inputs(self):
         self.assertEqual([quiet(W.main, ['inputs', '--tag', t])[0] for t in ('', 'winpkg-172', '172', 'winpkg-1;x', 'winpkg-1\n')], [0, 0, 1, 1, 1])
@@ -533,6 +659,11 @@ class Wiring(unittest.TestCase):
             self.assertIn(line, self.flow)
         for name in ('Stop the server', 'Verdict and report', 'Upload the report'):
             self.assertIn('if: always()', self.flow.split('- name: %s\n' % name, 1)[1].split('\n', 1)[0])
+
+    def test_no_date_is_written_in_the_check(self):
+        """the window comes from the config of the run alone"""
+        for path in ('.github/workflows/beta-window-live.yml', 'tools/ci/beta_window_live.py', 'tools/ci/' + W.PROBE):
+            self.assertNotRegex(LQ.read(os.path.join(REPO, *path.split('/'))), r'20[0-9]{2}-[0-9]{2}-[0-9]{2}|[0-9]{2}/[0-9]{2}/20[0-9]{2}|\b20[2-9][0-9]\b')
 
     def test_the_upload_names_its_files(self):
         upload = self.flow.split('- name: Upload the report', 1)[1].split('path: |', 1)[1]
