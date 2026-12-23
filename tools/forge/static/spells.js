@@ -754,5 +754,5 @@
     }
   }
 
-  window.ForgeSpells = { activate, reload, syncSaveButton, openDiffAndSave };
+  window.ForgeSpells = { current: () => state.entry, values: () => { const a = state.entry.attrs || {}; return { name: a.name, words: a.words, level: Number(a.level) || 0, cls: (state.entry.vocations || [])[0] }; }, activate, reload, syncSaveButton, openDiffAndSave };
 })();

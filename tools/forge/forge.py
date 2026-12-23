@@ -53,6 +53,7 @@ STATIC_FILES = {
     "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
     "pair.js": ("pair.js", "application/javascript; charset=utf-8"),
     "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
+    "play.js": ("play.js", "application/javascript; charset=utf-8"),
     "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
@@ -81,6 +82,7 @@ from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.objects_store import ObjectsStore  # noqa: E402
 from core.pair_store import PairStore  # noqa: E402
+from core.play_store import PlayStore  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
@@ -95,6 +97,7 @@ class ForgeApp:
         self.config_path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
         self.cfg = cfg if cfg is not None else load_config(self.config_path)
         self.jobs = JobManager()
+        self.play: Optional[PlayStore] = None
         self.undo_history: list[tuple[str, Dict[str, Any]]] = []
         self.rebuild_state()
 
@@ -122,6 +125,9 @@ class ForgeApp:
         self.pair = PairStore(self.cfg, self.sprites, self.items, self.looks)
         self.configs = ConfigsStore(self.cfg, self.jobs)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
+        if self.play is None:  # it holds the running programs: a change of the settings keeps it
+            self.play = PlayStore(self.cfg, self.jobs)
+        self.play.cfg = self.cfg
         self.study = StudyStore(
             self.cfg,
             maps=self.maps,
@@ -347,6 +353,12 @@ def _make_handler(app: ForgeApp):
                     return
                 if path.startswith("/api/editor/"):
                     self._send_editor(app.editor.http_get(path[len("/api/editor/"):], q))
+                    return
+                if path == "/api/play/state":
+                    self._send_json({**app.play.state(), "classes": [{"id": v["id"], "name": v["name"]} for v in app.vocations.vocations]})
+                    return
+                if path == "/api/play/info":
+                    self._send_json(app.play.info())
                     return
                 if path == "/api/status":
                     self._send_json(app.status_dict())
@@ -861,6 +873,15 @@ def _make_handler(app: ForgeApp):
                     raw_xml = body.get("raw_xml")
                     entry = body.get("entry")
                     self._send_json(app.npcs.preview_diff(nid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None))
+                    return
+                if path == "/api/play/go":
+                    self._send_json(app.play.go(body.get("do"), body.get("area"), app.editor, bool(body.get("fresh")), body.get("client") is not False))
+                    return
+                if path == "/api/play/do":
+                    self._send_json(app.play.do(body.get("do")))
+                    return
+                if path in ("/api/play/stop", "/api/play/forget"):
+                    self._send_json(app.play.close() if path.endswith("/stop") else app.play.forget())
                     return
                 if path == "/api/objects/check":
                     self._send_json(app.objects.check(body))

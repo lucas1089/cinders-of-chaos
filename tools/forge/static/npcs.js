@@ -310,5 +310,5 @@
     if (state.selectedId) await selectNpc(state.selectedId);
   }
 
-  window.ForgeNpcs = { activate, reload, syncSaveButton, openDiffAndSave };
+  window.ForgeNpcs = { current: () => state.entry, activate, reload, syncSaveButton, openDiffAndSave };
 })();

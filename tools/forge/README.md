@@ -42,6 +42,7 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
 
 - `base_dir`: pasta `data/` da base externa com `items/items.otb` e `items/items.xml`. Usada para resolver `server_id -> client_id` e filtrar itens pegáveis (`FLAG_PICKUPABLE`) ao estudar mapas `.otbm`.
 - `pair_dir`: pasta com o par `.dat` e `.spr` compilado para miniaturas de itens, outfits (com máscara RGBY de 4 cores e addons), efeitos e mísseis.
+- `game_dir`: pasta do pacote completo do jogo, para o botão `Testar no jogo`. Só pelo arquivo, nunca pela página.
 - `map_style_dirs`: pastas extras com `.otbm` ou `.png`/`.webp` para a biblioteca de estilos da aba **Mapa**.
 - `study_dirs`: pastas locais lidas em modo somente leitura pela aba **Estudar** (`.otbm`, `.png`, `.webp`, `.obd`, `.dat`, `.spr`, `.otb`, `.otui`, `.ogg`, `.wav`, `.mp3`).
 
@@ -213,6 +214,21 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
 - **Servidor.** O passo `forgeobjects` do `install_all.py` põe os itens no `items.otb` e no `items.xml`. Cada linha espera o seu par em `chaosClientPair`.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
+
+## Testar no jogo (O1076)
+
+Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o que está gravado e abre o jogo no lugar.
+
+1. **Uma vez:** baixe o pacote completo do jogo, o que tem `server`, `mariadb` e `client`. Em `forge.json`, escreva a pasta em `"game_dir"`. A Forge só lê essa pasta. O teste roda numa cópia, em `tools/forge/play/`, com um banco só dela.
+2. **O alvo é a aba aberta.** Monstro: aparece na sua frente. Item: vai para a mochila. Magia: aprendida, com a classe e o nível certos. NPC: você chega ao lado dele. `Editor`: o pedaço do mapa em volta da seleção ou da câmera, com os monstros; também pelo botão direito, `Testar no jogo daqui`.
+3. **Primeira vez:** cerca de um minuto e meio. Depois, uma mudança de monstro ou script leva segundos. Uma mudança que passa pela instalação refaz a cópia em cerca de um minuto.
+4. **Enquanto joga:** encher vida, vida sempre cheia, equipamento da classe, criar e tirar monstros, ir para uma posição. O painel mostra os erros do servidor.
+5. **Conta:** `forja`, senha `forja`, personagem `Forja Teste`. O cliente entra sozinho quando o pacote tem o módulo `test_forgeplay`; num pacote mais antigo, entre à mão.
+
+- **Só neste computador.** O servidor e o banco atendem em 127.0.0.1. O módulo do cliente recusa outro endereço.
+- **Missão** não tem alvo próprio: vá até o NPC ou a posição dela.
+- **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
+- `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
 
 ## Atalhos de teclado
 

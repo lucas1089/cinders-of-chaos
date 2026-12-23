@@ -737,6 +737,7 @@
     B().toast(`O item ${id} não tem linha nos arquivos de itens.`, true);
   }
   window.ForgeItems = {
+    current: () => istate.selected,
     openId,
     activate,
     syncSaveButton,

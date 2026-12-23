@@ -1872,6 +1872,7 @@ jobs:
           python3 -I tools/forge/forge_test.py
           python3 -I tools/forge/editor_test.py
           python3 -I tools/forge/lua_form_test.py
+          python3 -I tools/forge/play_test.py
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check

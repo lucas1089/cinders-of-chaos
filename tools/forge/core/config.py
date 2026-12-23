@@ -67,6 +67,7 @@ class ForgeConfig:
     repo_dir: str = ""
     base_dir: str = ""
     pair_dir: str = ""
+    game_dir: str = ""
     lang: str = "pt-BR"
     port: int = 8765
     map_style_dirs: List[Dict[str, str]] = field(default_factory=list)
@@ -129,6 +130,7 @@ class ForgeConfig:
             "pair_dir": self.pair_dir,
             "pair_dir_exists": pair is not None,
             "pair_ready": dat_ok,
+            "game_dir": self.game_dir,
             "lang": self.lang if self.lang in VALID_LANGS else "pt-BR",
             "port": int(self.port) if self.port else 8765,
             "map_style_dirs_count": len(style_dirs),
@@ -157,6 +159,7 @@ def load_config(path: Optional[Path] = None) -> ForgeConfig:
         repo_dir=str(data.get("repo_dir") or ""),
         base_dir=str(data.get("base_dir") or ""),
         pair_dir=str(data.get("pair_dir") or ""),
+        game_dir=str(data.get("game_dir") or ""),
         lang=lang,
         port=port,
         map_style_dirs=_clean_dir_entries(data.get("map_style_dirs"), VALID_MAP_STYLE_CATEGORIES),
@@ -184,6 +187,7 @@ def validate_config_update(payload: Dict[str, Any], current: ForgeConfig) -> For
         repo_dir=current.repo_dir,
         base_dir=current.base_dir,
         pair_dir=current.pair_dir,
+        game_dir=current.game_dir,
         lang=lang,
         port=port,
         map_style_dirs=list(current.map_style_dirs or []),

@@ -1,0 +1,12 @@
+Module
+  name: test_forgeplay
+  description: TEST ONLY (O1076, tools/forge/README.md "Testar no jogo") - with the environment variable CHAOS_FORGE_PLAY=1, which only the local Forge sets, it signs in with the account of CHAOS_LIVE_ACCOUNT / _PASSWORD on a server of this computer and enters with CHAOS_LIVE_CHARACTER, then leaves the player alone. Without the variable it does nothing, no window, no hotkey, not in the hub menu
+  author: Cinders of Chaos
+  sandboxed: false
+  scripts: [ forgeplaylogic, forgeplay ]
+  dependencies:
+    - client_entergame
+  autoload: true
+  autoload-priority: 1200
+  @onLoad: ChaosForgePlay.init()
+  @onUnload: ChaosForgePlay.terminate()
