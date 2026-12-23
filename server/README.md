@@ -26442,7 +26442,7 @@ Choose your ascended class (0/1). The quest's stages and storages (7101000 block
   per online character, so the Oracle NPC's own Lua state, the quest script, level ups, a Vocation Change and `/ascendset`
   all reach it without hooks. Nothing is sent while nothing changed.
 - **Client.** The section sits below the goals in the same panel, with the same rows, wrapping and bars (done rows are green
-  with "Done"). It shares the fold and the Goal Tracker switch (Adventure > Goal Tracker); with no open goals the panel is
+  with "Done"). It shares the fold and the Quest Tracker switch (Adventure > Tasks > Quest Tracker); with no open goals the panel is
   titled "Ascension".
 - Tests: `tests/ascension_tracker_test.lua` (rules, languages, signature, mocked engine), client `goalsview_test.lua`.
 - Seen in a client (2026-11-26, V16): a level 1500 Mystic sees the four steps; "ascension" at the Ascendant Oracle marks
@@ -36246,7 +36246,7 @@ and 20, more at 25, 30 and 35" (en, pt-BR).
 
 Owner goal (2026-10-15): item acquisition and progression must be clear: how to evolve, what the goal is, what to do
 next, noob friendly. Every character (not only season characters) has a panel, Adventure > Next Goals (Próximos
-objetivos), and a compact tracker on screen (Adventure > Goal Tracker or the window's box toggles it). No talkaction.
+objetivos), and a compact tracker on screen (Adventure > Tasks > Quest Tracker or the window's box toggles it). No talkaction.
 
 - **Bands.** 13 level bands from 1 to 2000+ (`goals_config.lua` `bands`: 1, 20, 50, 100, 200, 300, 500, 800, 900, 1000,
   1300, 1600, 2000). Each has a name and a line, a gear path (where the next gear comes from: hunts, dungeons, vendors,
@@ -36453,12 +36453,12 @@ The pt-BR script the owner reads is `docs/ROTEIRO_QUEST_PRINCIPAL.md`, generated
 - **Existing characters.** At the first look (12 s after login): above level 500 the state is quiet (no tracker; Ysolde offers the door). Otherwise the steps the character has done already
   pass silently (no reward); a character that played before passes silently every step `silentGap` (40) levels below its own, and the kill, drop, visit, talk and spell steps up to its
   level; the rest stay open and pay. A character on the welcome path starts after the steps it did and its old path rests (state 2). Skip: a step's window is not skippable, "Skip chapter"
-  (window), "Skip main quest" (tracker, two clicks; Ysolde offers it again with "oath"); the boss door stays.
+  (window), "Skip main quest" (right click on the tracker's title; Ysolde offers it again with "oath"); the boss door stays.
   Owner decision 2026-12-03 ("pode manter a quest a partir do passo 102"): this rule stays. A character that played before starts where its level puts it
   (a level 500 character on step 102 in the O834 run); the passed steps pay nothing.
 - **Protocol** (goals channel 178, no new opcode): `welcome {title, step, count, chapter, chapterName, rows[{key, title, progress, target, state, hint, where, detail}]}` for the tracker;
   client to server `mqOpen`, `mqSkip {scope}`, `mqGo {step}`; server to client `mq {state, step, count, chapters, steps, epilogue}` chunked (`Chaos.sendChunked`). Client: `game_goals/mainquest.lua`,
-  `mainquest.otui`, Adventure > Main Quest, "Chapters and steps" under the tracker rows; pt-BR in `client_chaos_locale/pt_br.lua`. The mark over Ysolde's head: `ChaosPoi.markSources.mainquest`.
+  `mainquest.otui`, Adventure > Main Quest, "Chapters and steps" on the menu of the tracker's title; pt-BR in `client_chaos_locale/pt_br.lua`. The mark over Ysolde's head: `ChaosPoi.markSources.mainquest`.
   Unity: not planned (it would need the window, the tracker rows and the three actions on the goals handler).
 - **Tests.** `tests/mainquest_test.lua` (config, validation, texts and placeholders against the configs, the resistance steps against `player_defence_config.lua`, progress of every
   condition, drops and pity, rewards, first look and veterans, the welcome import, skip, hooks present and guarded, the goals.lua calls), `tests/mainquest_boss_test.lua` (door, reward once,

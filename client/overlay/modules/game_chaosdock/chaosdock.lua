@@ -684,6 +684,7 @@ local function tellToasts()
   local h = modules.game_howitworks
   local place = h and rawget(h, 'reposition')
   if type(place) == 'function' then pcall(place) end
+  tellTracker()
 end
 
 -- the tabs and the sub tabs share the column's row (O755: five tabs in one column)
@@ -1017,7 +1018,18 @@ end
 -- client_chaos_topbar asks before it runs an entry: true when the dock took it (it opened or closed the dock)
 -- Both the card and the Quest Log button pass the base miniwindow here.
 -- Never dispatch a menu action from this path (the base toggle is its fallback).
+-- The tracker is the text of game_goals over the map (owner 2026-12-23); the base miniwindow, which this server never
+-- fills, stays closed and only opens in a client without that module.
 function M.toggleQuestTracker(w)
+  local goals = modules.game_goals
+  local toggle = goals and rawget(goals, 'toggleTracker')
+  if toggle then
+    local ok, taken = pcall(toggle)
+    if ok and taken then
+      if alive(w) and w:isVisible() then w:close() end
+      return true
+    end
+  end
   if not st or not st.enabled or isPhone() or not alive(w) or not gameRoot() then return false end
   if w:isVisible() then
     w:close()
@@ -1037,11 +1049,11 @@ end
 -- a closed one opens through its entry and the next column cycle lifts it. True when the dock took the press.
 local function routeColumnEntry(text)
   local ids = L.columnEntry(text)
-  if not ids or not st.enabled or isPhone() then return false end
   if text == 'Quest Tracker' then
     local root = gameRoot()
     return M.toggleQuestTracker(root and root:recursiveGetChildById(ids[1]))
   end
+  if not ids or not st.enabled or isPhone() then return false end
   for _, id in ipairs(ids) do asked[id] = true end
   for _, w in ipairs(lifted) do
     if alive(w) and L.entryHas(ids, w:getId()) and w:isVisible() then

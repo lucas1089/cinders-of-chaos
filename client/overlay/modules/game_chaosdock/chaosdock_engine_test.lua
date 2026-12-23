@@ -525,6 +525,23 @@ do
 end
 
 -- Party (UI tour seventh review 2026-12-10): the same rule for the stock party list, closed at the start
+-- With game_goals the card and the Quest Log's button show and hide its text over the map (owner 2026-12-23): the empty
+-- base miniwindow stays closed, with the dock off too.
+do
+  local presses = 0
+  modules.game_goals = modules.game_goals or {}
+  modules.game_goals.toggleTracker = function() presses = presses + 1 return true end
+  local w = widget('UIMiniWindow', 'questTracker', container)
+  w.open, w.close = W.show, W.hide
+  w:show()
+  eq(D.route('Quest Tracker'), true, 'the card reaches the text')
+  eq(presses, 1, 'one toggle'); eq(w:isVisible(), false, 'the base window closes')
+  eq(D.toggleQuestTracker(w), true, 'the Quest Log button too')
+  eq(presses, 2, 'one more'); eq(w:isVisible(), false, 'and never opens the base window')
+  modules.game_goals.toggleTracker = nil
+  w:destroy()
+end
+
 local trackerPlaced = 0
 modules.game_goals = modules.game_goals or {}
 modules.game_goals.placeTracker = function() trackerPlaced = trackerPlaced + 1 end

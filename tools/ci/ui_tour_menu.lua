@@ -36,18 +36,32 @@ function T.audit(view, done, global, later, waitFor, still, log)
     local collection = modules.game_collectionlog
     local function target()
       if tracker then
-        local t = rootWidget:recursiveGetChildById('questTracker')
+        local t = rootWidget:recursiveGetChildById('goalsTracker')
         return t and t:isVisible() and t:getWidth() > 0 and t:getHeight() > 0
       end
       return collection.auditCollection()
     end
+    if tracker and target() then global('ChaosTopBar').run(key) end -- the text is on by default: the card shows it again
     assert(not target(), 'already open ' .. key)
     local pos = w:getPosition()
     assert(w.onMouseRelease(w, {x = pos.x + 2, y = pos.y + 2}, MouseLeftButton))
     waitFor(target, L.OPEN_WAIT_MS, function()
       shot(L.nameOf(key), function()
         assert(target(), 'closed too soon ' .. key)
-        local window = child(rootWidget, tracker and 'questTracker' or 'rewardsWindow')
+        if tracker then
+          -- text over the map: the gaps let clicks through, so only the bounds and the title are checked
+          local t = child(rootWidget, 'goalsTracker')
+          local r, title = t:getRect(), child(t, 'title')
+          assert(r.x >= 0 and r.y >= 0 and r.x + r.width <= view.width and r.y + r.height <= view.height, 'tracker outside')
+          local hit = rootWidget:recursiveGetChildByPos({x = title:getX() + 10, y = title:getY() + 8}, false)
+          -- a passing toast has its strip under the minimap too (notifyview.lua toastPlace): it may lie over the title
+          local toast = hit
+          while toast and toast:getId() ~= 'notificationPanel' do toast = toast:getParent() end
+          assert(toast or hit and hit:getId() == 'title', 'covered tracker title: ' .. (hit and tostring(hit:getId()) or 'nothing'))
+          checked[key] = true
+          return 'Quest Tracker shows goalsTracker'
+        end
+        local window = child(rootWidget, 'rewardsWindow')
         L.auditWindow(window:getRect(), view, function(x, y)
           local hit = rootWidget:recursiveGetChildByPos({x = x, y = y}, false)
           while hit do
@@ -57,13 +71,13 @@ function T.audit(view, done, global, later, waitFor, still, log)
           return false
         end)
         checked[key] = true
-        if tracker then return 'Quest Tracker shows questTracker' end
         local data, rows = collection.auditCollection()
         return L.auditCollection(data, rows, expectedPity, activeGroups, violation)
       end, function()
         assert(global('ChaosTopBar').run(key))
         later(L.CLOSE_MS, function()
           assert(not target(), 'did not close ' .. key)
+          if tracker then global('ChaosTopBar').run(key) end -- on again, as at the login
           step()
         end)
       end)

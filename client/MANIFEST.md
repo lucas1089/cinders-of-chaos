@@ -11400,10 +11400,23 @@ today's look exactly.
   `--fuzz=0` on the base tree; the look was checked only in the offline preview, which emulates the engine order (shader,
   light multiply, glow). Goes live with the next client build.
 
+## Quest tracker as text over the map (owner 2026-12-23)
+
+The tracker of `game_goals` (`goalsTracker`, `tracker.otui`) is only text: no card, no border, no progress bars. A coloured
+head per section (gold main quest and goals, green ascension, blue spell quest), a small gold bullet and light text per step,
+the count in the text. It stands right aligned under the minimap, also while the hub menu hides the minimap, and at the left
+edge while the side dock is open. A click on the title folds it, a drag moves it, a right click opens a menu: Chapters and
+steps and Skip main quest (while the main quest runs), Next Goals, Hide quest tracker.
+
+Adventure > Tasks > Quest Tracker and the button of the Quest Log show and hide it (`game_goals.toggleTracker` through
+`ChaosDock.toggleQuestTracker`). The base miniwindow `questTracker`, which this server never fills, stays closed; it opens
+only in a client without `game_goals`. The card Goal Tracker did the same and is gone (`T.DROPPED` of `topbar_tree.lua`).
+Seen in the main client at 1280 x 720 and 960 x 540 with a level 1500 character; not seen with the main quest running.
+
 ## UI tour (UI revamp)
 
-With `only=menu_audit` the normal menu pass also clicks Quest Tracker and Collection Log,
-checks the viewport bounds and nine hit points per target window and compares the collection groups and pity rows with the server switches.
+With `only=menu_audit` the normal menu pass also clicks Quest Tracker and Collection Log.
+It checks the viewport bounds and nine hit points of the Collection Log, the bounds and the title of the Quest Tracker (text over the map, clicks between the lines reach the map), and compares the collection groups and pity rows with the server switches.
 Two extra stills per view add 7.8 seconds plus the wait for the windows and collection data.
 
 The full tour checks Party by changes in visibility of `PartyWindow` even at 55 px high.

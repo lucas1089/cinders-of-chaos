@@ -42,7 +42,7 @@ L.IGNORE = { howWindow = true, chaosTopBar = true, topBarHub = true, hubWindow =
 -- 2026-12-10: "showed no window" though the tracker was on the screen)
 L.HUD = {
   ['Task Tracker'] = 'bestiaryTracker',
-  ['Quest Tracker'] = 'questTracker',
+  ['Quest Tracker'] = 'goalsTracker',
   ['Party'] = 'PartyWindow',
   ['Goal Tracker'] = 'goalsTracker',
 }

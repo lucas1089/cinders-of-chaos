@@ -202,10 +202,6 @@ local function tourEntry(view, item, done, viaMenu)
     later(L.DRAW_MS, function()
       local now = snapshot()
       local d = L.entryDiff(item.text, before, now)
-      if item.text == 'Quest Tracker' then
-        local tracker = rootWidget:recursiveGetChildById('questTracker')
-        if not tracker or not tracker:isVisible() then return nothing('missing questTracker') end
-      end
       if #d.added > 0 then
         still(view, item.name, ('%s "%s" shows %s'):format(how, item.text, ids(d.added, now)))
         for _, k in ipairs(d.added) do
