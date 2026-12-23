@@ -61,6 +61,57 @@ cap = WG.pick_monsters([35, 55], [], random.Random(1), k=2, ceiling=40)
 ok(all(mons[n.lower()]['level'] <= 40 for n in cap), 'ceiling: no monster above it while k remain (%s)' % cap)
 ok(WC.zone_decoration('lava_field') == 'dense' and WC.zone_decoration('forest') == 'normal', 'dense biomes')
 
+# the paving of a city (O1101) on a small field: two buildings, a tree in the way, a rock, a chest nobody may pave over
+STREET, LAMPS = WC.street_grounds('earth', 105)
+ok(STREET and LAMPS and WC.street_grounds('hell', 105)[0] and WC.street_grounds('hell', 105)[0] != STREET, 'a street ground and a lamp by theme')
+GRASS, ROCK = 4526, 919
+tree = min(WC.theme_decor(105))
+field = {(x, y, 7): dict(ground=GRASS, items=[], flags=1) for x in range(40) for y in range(30)}
+foot = {(x, y, 7) for x in range(3, 9) for y in range(3, 9)} | {(x, y, 7) for x in range(30, 36) for y in range(20, 26)}
+rock = {(x, 14, 7) for x in range(4)}
+for k in foot:
+    field[k] = dict(ground=1, items=[(1111, {})], flags=1)
+for k in rock:
+    field[k] = dict(ground=ROCK, items=[], flags=0)
+field[(20, 5, 7)]['items'] = [(tree, {})]
+field[(20, 15, 7)]['items'] = [(tree, {})]
+field[(6, 12, 7)]['items'] = [(1740, {'uid': 9})]
+pave = dict(tiles=field, walk=set(field) - foot - rock - {(20, 5, 7), (20, 15, 7), (6, 12, 7)}, pz=set(),
+            zrect={'plaza': (10, 8, 28, 22, 7)}, buildings=[
+                dict(id='temple', kind='temple', foot=sorted(foot)[:36], outside=[(6, 9, 7)]),
+                dict(id='shop', kind='shop', foot=sorted(foot)[36:], outside=[(29, 23, 7)])])
+import copy  # noqa: E402
+before, twin = copy.deepcopy(pave), copy.deepcopy(pave)
+got = WC.pave_city(pave, 'earth', 105)
+lamp_at = {k for k, _i in got['lamps']}
+ok(got['square'] and len(lamp_at) == 4, 'a square with a lamp at each corner')
+ok(all(field[k]['ground'] in STREET and not field[k]['items'] for k in got['tiles']), 'a street tile holds the street ground and nothing else')
+ok(WC._one_region(set(got['tiles']), ()) and {(6, 9, 7), (29, 23, 7)} <= got['tiles'], 'every door is on one net of streets')
+held = foot | rock | {(6, 12, 7)}
+ok(all(field[k] == before['tiles'][k] for k in held) and not held & got['tiles'], 'no building, rock or item with an attribute is paved')
+ok(pave['walk'] >= before['walk'] - lamp_at and not pave['walk'] & lamp_at, 'only the lamps stand in the way')
+ok((20, 15, 7) in got['tiles'] and field[(20, 5, 7)]['items'], 'the tree on the square goes, one off the streets stays')
+ok(WC.pave_city(twin, 'earth', 105) == got and twin == pave, 'the same streets twice')
+near = copy.deepcopy(before)
+c0 = (got['square'][0], got['square'][1], 7)
+near['buildings'][1]['outside'].append(c0)
+got2 = WC.pave_city(near, 'earth', 105)
+ok(got2['square'] == got['square'] and len(got2['lamps']) == 3 and c0 in got2['tiles'] and c0 in near['walk'], 'no lamp on the step before a door')
+# a ground border piece is no decoration: the land's dressing laid them loose on bare dirt
+BP = WCN.border_pieces_all(105)
+ok(len(BP) > 100 and not BP & {i for i in STREET}, 'the border pieces of every ground')
+
+# the surface pass knows every snow ground of areaplan_build.lua addStock and the nature grounds of pair 103, each with its edge
+src = open(os.path.join(ROOT, 'server', 'tools', 'areaplan_build.lua'), encoding='utf-8').read()
+snow = {int(v) for m in re.findall(r'ipairs\(\{(658[01],[^}]*)\}', src) for v in re.findall(r'\d+', m)} | {670}
+surf = WG.Surface({}, set(), [], 105, stock=True)
+surf.both = True
+ok(len(snow) > 20 and set(WG.SNOW_GROUNDS) == snow and {surf.fam.get(i) for i in snow} == {'st_snow'}, 'every snow variant is snow')
+ok(all(surf.bordered('cave', f) for f in ('st_snow', 'nat_bog', 'nat_crust', 'nat_blackwater')), 'snow, bog, crust and black water have an edge to the land')
+ok(surf.rules['cave']['nat_blackwater'] == 'cave_edge' and surf.rules['cave']['nat_lava'] == 'cave_over_lava',
+   'the glowing edge is on the lava only, the black water takes plain stones')
+ok('nat_bog' not in WG.Surface({}, set(), [], 98, stock=True).z, 'no nature ground below pair 103')
+
 # monster summons discovery & expansion for onehit audit
 smap_default = CA.monster_summons()
 ok('Mechanical Fighter' in (smap_default.get('furious troll') or ()), 'stock summon: Furious Troll -> Mechanical Fighter')
@@ -273,6 +324,14 @@ ok(not [f for f in got if 'outside a building' in f] and [f for f in got if 'wil
    'a named outdoor NPC may stand outside, never on wild ground')
 del WC.OUTDOOR_NPCS[n0['name']]
 n0['at'] = keep_at
+# the streets of the cities (O1101): the ground outside every door of the first floor is paved, and the pieces of a ground's
+# border lie on no tile of the land's dressing
+for c_ in cities:
+    r_ = areas[c_['area']]['res']
+    st_ = set(WC.street_grounds({'bastiao': 'hell'}.get(c_['id'], 'earth'), world.get('client_pair'))[0])
+    paved = {k for k, t in r_['tiles'].items() if t['ground'] in st_}
+    bad = [b_['id'] for b_ in r_['buildings'] if b_.get('outside') and not any(tuple(q) in paved for q in b_['outside'])]
+    ok(len(paved) > 150 and not bad, '%s: every door opens on a street (%d tiles, off it: %s)' % (c_['id'], len(paved), bad))
 # the market is a square: no tree, bush or kit decoration between its stalls
 ores = areas[ost['area']]['res']
 mz = ores['zrect']['market']

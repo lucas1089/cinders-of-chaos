@@ -529,6 +529,11 @@ if cfg.voidlip and (flags.clientPair or 0) >= cfg.voidlip.pair then
 	A.mergeVoidLip(cfg)
 end
 
+-- the rim of hell: from its pair on the lava cobble lays the crust edge, below it the plan keeps its bytes
+if cfg.realms and cfg.realms.rim and (flags.clientPair or 0) >= cfg.realms.rim.pair then
+	A.mergeRealmRim(cfg)
+end
+
 local LIGHT = {dark = 0.5, dim = 0.75, normal = 1.0, bright = 1.5}
 local DECOR = {sparse = 0.6, normal = 1.0, dense = 1.4}
 

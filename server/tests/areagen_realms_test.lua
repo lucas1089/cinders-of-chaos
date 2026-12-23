@@ -88,6 +88,39 @@ for _, name in ipairs(LIP) do
 		"realms: edge " .. name .. " is the piece of that name")
 end
 eq(count(R.pieces.hell_base_edge), 12, "realms: 12 edge pieces")
+-- the rim of hell: from the nature's pair on the lava cobble lays the crust set, whose 12 pieces are one material
+eq(R.rim.pair, cfg.nature.pair, "rim: from the pair of the library nature on")
+eq(count(R.rim.borders), 1, "rim: one floor")
+eq(count(cfg.nature.pieces[R.rim.borders.hell_base]), 12, "rim: 12 pieces")
+do
+	local old, new = {}, {}
+	for _, id in pairs(R.pieces.hell_base_edge) do old[id] = true end
+	for _, id in pairs(cfg.nature.pieces[R.rim.borders.hell_base]) do new[id] = true end
+	local function laid(pair, kind)
+		local def = {}
+		for k, v in pairs(({waste = "cinderfall", cave = "emberdeep"})[kind] and cfg.areas or {}) do
+			if v.id == ({waste = "cinderfall", cave = "emberdeep"})[kind] then def = copy(v) end
+		end
+		def.theme, def.seed, def.floors, def.linksPerFloor, def.size = "hell_pit", 7919, 1, 1, {48, 40}
+		if def.spawns then def.spawns.band = nil end
+		local c = copy(cfg)
+		local m = A.generate(c, def, {clientPair = pair})
+		eq(#A.validate(c, m, {clientPair = pair}), 0, "rim: " .. kind .. " at pair " .. pair .. " validates")
+		local a, b = 0, 0
+		for _, t in ipairs(m.tiles) do
+			for _, id in ipairs(t.items or {}) do
+				a, b = a + (old[id] and 1 or 0), b + (new[id] and 1 or 0)
+			end
+		end
+		return a, b
+	end
+	for _, kind in ipairs({"waste", "cave"}) do
+		local a98, b98 = laid(102, kind)
+		ok(a98 > 0 and b98 == 0, "rim: " .. kind .. " below its pair keeps the old edge")
+		local a, b = laid(103, kind)
+		ok(a == 0 and b == a98, "rim: " .. kind .. " lays the crust on the same tiles (" .. b .. " of " .. a98 .. ")")
+	end
+end
 
 local used = {}
 local function rowsOf(rows, what, want)
