@@ -34,12 +34,14 @@ local function send(player, action, data)
 	Chaos.send(player, OPCODE, action, data)
 end
 
--- The descriptions are English texts of the registry (some with numbers): a player who reads pt-BR gets them through
--- Chaos.tx. The result is remembered per language (a look at the bar runs every tick, the template match does not).
+-- The descriptions are English texts of the registry (some with numbers, some with the name of a place: Golden Hour, Chaos
+-- Storm, a Victory of one area): a player who reads pt-BR gets them through Chaos.tx, one who reads English with the
+-- campaign's places in English (O1064). The result is remembered per language (a look at the bar runs every tick, the
+-- template match does not).
 local memo = {}
 local function describeFor(player, text)
 	local lang = Chaos.lang and Chaos.lang(player) or "en"
-	if lang == "en" or type(text) ~= "string" then
+	if type(text) ~= "string" then
 		return text
 	end
 	local m = memo[lang]
@@ -54,8 +56,8 @@ local function describeFor(player, text)
 			m = memo[lang]
 		end
 		-- the whole text, else sentence by sentence and "Head: tail" (itemdesc_i18n_core.lua)
-		out = Chaos.tx(player, text)
-		if out == text then
+		out = lang == "en" and Chaos.placeNames(player, text) or Chaos.tx(player, text)
+		if out == text and lang ~= "en" then
 			if not ChaosItemDescI18n then
 				dofile("data/scripts/chaos/itemdesc_i18n_core.lua")
 			end
@@ -74,18 +76,20 @@ end
 
 -- one look at one character: a full list when due, else the difference
 function Bar.update(player, w, now, force)
-	local items = B.get(player, now, B.cfg.tickMs * 0.9)
-	if Chaos.lang and Chaos.lang(player) ~= "en" then
-		local own = {}
-		for i, it in ipairs(items) do
+	-- the items are shared (B.get keeps them, the party frames read them): a text of this player's language goes on a copy.
+	-- A language changed since the last look changes the text, so B.diff sends the entry again
+	local items = {}
+	for i, it in ipairs(B.get(player, now, B.cfg.tickMs * 0.9)) do
+		local desc = describeFor(player, it.desc)
+		if desc ~= it.desc then
 			local copy = {}
 			for k, v in pairs(it) do
 				copy[k] = v
 			end
-			copy.desc = describeFor(player, it.desc)
-			own[i] = copy
+			copy.desc = desc
+			it = copy
 		end
-		items = own
+		items[i] = it
 	end
 	if force or now - (w.lastFull or 0) >= B.cfg.resyncMs then
 		w.lastFull = now

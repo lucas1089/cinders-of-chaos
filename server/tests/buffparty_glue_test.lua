@@ -210,6 +210,83 @@ ChaosBuffBar.watch[A._id] = {sent = {}, lastFull = 0}
 events.ChaosBuffBarLogout.onLogout(A)
 ok(ChaosBuffBar.watch[A._id] == nil and ChaosBuffs.cache[A._id] == nil, "logout forgets the character")
 
+-- ------------------------------------------------------------------ a campaign place in a buff's text (O1064)
+-- the message each player gets: English with the English name, pt-BR the text of before (the way of before is written out here)
+do
+	local PT, EN = "Acampamento de Brenmoor", "Brenmoor Camp"
+	local area = {name = PT}
+	ChaosInvasionCore = {inArea = function() return true end, buffActive = function(b, t) return t < b.endsAt end}
+	local e, p = newPlayer("Edith"), newPlayer("Paulo")
+	Chaos.setLang(e, "en")
+	Chaos.setLang(p, "pt-BR")
+	if not ChaosItemDescI18n then
+		dofile("data/scripts/chaos/itemdesc_i18n_core.lua")
+	end
+	local function textOfBefore(text)
+		local out = Chaos.tx(p, text)
+		return out ~= text and out or ChaosItemDescI18n.translate(text, function(s) return Chaos.tx(p, s) end) or text
+	end
+	local function entry(list, key)
+		for _, x in ipairs(list or {}) do
+			if x.k == key then return x end
+		end
+		return {}
+	end
+	local function synced(player, key)
+		ChaosRateLimit.last = {}
+		ext(player, ChaosOpcodes.buffs, "sync")
+		local got = take(player)
+		eq(got[1].msg.action, "full", key .. ": a full list")
+		return entry(got[1].msg.data.list, key).d
+	end
+	local ends = os.time() + 900
+	local cases = {
+		{"golden_hour", "More Chaos loot from every monster in %s.", function() ChaosWorldEvents = {active = {kind = "golden", area = area, endsAt = ends}} end},
+		{"chaos_storm", "Magic, rare and legendary monsters appear far more often in %s.",
+			function() ChaosWorldEvents = {active = {kind = "storm", area = area, endsAt = ends}} end},
+		{"victory", "+10%% experience in %s for holding the line.", function()
+			ChaosWorldEvents = nil
+			ChaosInvasion = {buff = {endsAt = ends, xp = 1.1, scope = "area", name = PT, area = area}}
+		end},
+	}
+	for _, c in ipairs(cases) do
+		local key, base = c[1], string.format(c[2], PT)
+		local want = string.format(c[2], EN)
+		clock = clock + 5000
+		c[3]()
+		eq(synced(e, key), want, key .. ", en")
+		eq(synced(p, key), textOfBefore(base), key .. ", pt-BR: the text of before")
+		ok(textOfBefore(base):find(PT, 1, true) ~= nil, key .. ", pt-BR: the name of the world")
+		eq(synced(e, key), want, key .. ", en, again after a pt-BR reader")
+		-- the kept list (the party frames read it) and the event keep the name of the world
+		for _, who in ipairs({e, p}) do
+			local kept
+			for _, it in ipairs(ChaosBuffs.cache[who._id].items) do
+				if it.key == key then kept = it.desc end
+			end
+			eq(kept, base, key .. ": the shared item is not changed")
+		end
+		eq(area.name, PT, key .. ": nor the area")
+		-- the language changes in the game: the next look sends the text again, once
+		for _, step in ipairs({{"pt-BR", textOfBefore(base)}, {"en", want}}) do
+			Chaos.setLang(e, step[1])
+			buffTick()
+			local got = take(e)
+			eq(#got, 1, key .. ": one message after the change to " .. step[1])
+			local data = got[1] and got[1].msg.data or {}
+			eq(#(data.add or {}), 1, key .. ": one entry, " .. step[1])
+			eq(entry(data.add, key).d, step[2], key .. ": the text in " .. step[1])
+			buffTick()
+			eq(#take(e), 0, key .. ": nothing more, " .. step[1])
+		end
+		take(p)
+	end
+	ChaosInvasionCore, ChaosInvasion, ChaosWorldEvents = nil, nil, nil
+	ext(e, ChaosOpcodes.buffs, "off")
+	ext(p, ChaosOpcodes.buffs, "off")
+	ChaosRateLimit.last = {}
+end
+
 -- ------------------------------------------------------------------ the party frames
 local L = newPlayer("Leader", 1000, 1000, 7, {["3:0:0"] = 5000})
 local M1 = newPlayer("Boran", 1010, 1000, 7)
