@@ -1048,6 +1048,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103080 - 7103089 | player defence (`player_defence_config.lua` `storage`, O464): +0 the last level the character was told about the resistance penalty (once per level); +1..9 free |
 | 7103090 - 7103099 | the first unique line (`unique_intro_config.lua` `storage`, O467): +0 is 1 once the character read what a unique is; +1..9 free |
 | 7103410 - 7103419 | cutscenes (`Chaos.storage.cutscene`, `cutscene_config.lua` `storage`, O1061): +0 the scenes seen (a bit per scene index 0-29), +1 os.time of the last scene; +2..9 free |
+| 7103420 - 7103429 | beta starter coins (`Chaos.storage.betaRetry`, `beta.lua`): +0 is 1 while the grant of the character's first login failed and is tried again at each login; +1..9 free |
 | 7103400 - 7103409 | the new spells of every class (`new_spells_config.lua` `STORAGE`, O982): +0 the aura spell id a character holds, +1 the time its aura ends, +2 stacks of a spell that counts them; +3..9 free for the lots |
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
 | 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
@@ -33723,16 +33724,39 @@ and `starterCoins` (500).
 
 - **Once per account.** Chaos Coins belong to the account (`chaos_shop_coins`), so the grant does too. At a character's
   first login (`Player:getLastLoginSaved() == 0`; `firstLoginOnly`) `beta.lua` writes the account's row in
-  `chaos_beta_grants` with `INSERT IGNORE` and adds the coins only when that insert made the row (`ROW_COUNT() = 1`).
-  A second character, a relog, a restart or two characters logging in at once: no second grant, so alts cannot farm
-  coins. A character made before the switch was on gets nothing; its account gets the coins with its next new character.
+  `chaos_beta_grants` as `pending` (`INSERT IGNORE`), then pays it: one `UPDATE` over `chaos_shop_coins` and
+  `chaos_beta_grants` (`ChaosCoinBuckets.claimCreditSql`) adds the coins and sets the row to `paid`, only while it is
+  `pending`. Both tables are InnoDB, so the statement happens whole or not at all, and sending it again changes nothing.
+  A second character, a relog, a restart, two characters or the admin panel at once: no second grant, so alts cannot farm
+  coins. Two statements in a transaction would not be safe here: the engine reconnects by itself (`Database::executeQuery`)
+  and what follows a lost `START TRANSACTION` is committed alone. A character made before the switch was on gets nothing; its account gets the coins with its next new character.
+- **A grant that failed comes back.** A `pending` row is paid at the next login of any character of the account. When not
+  even the row could be written, the character keeps a mark (storage 7103420, saved with its last login) and tries again
+  at each of its logins. A server that died before saving the character finds it at its first login again. Only while the
+  beta is on. The panel's "Beta coins: give starter coins" goes through the same steps.
+- **Rows from before the states** (this fix, 2026-12-22) are `legacy`, the column's default: never paid again by itself. The
+  old code wrote the row before the coins and did not look at the answer, so a few of them may have had no coins. The admin
+  panel shows one account (Chaos: Currencies > Beta coins: view). All of them that surely missed the credit, read only (every
+  credit makes the balance row, so an account without one never had any):
+  `SELECT g.account_id, g.coins, g.granted_at FROM chaos_beta_grants g LEFT JOIN chaos_shop_coins c ON c.account_id =
+  g.account_id WHERE g.state = 'legacy' AND c.account_id IS NULL;`
+  An account that had a balance row for another reason is not in that list: look for `[Error - mysql_real_query] Query:
+  INSERT INTO` followed by `chaos_shop_coins` and the account in the server log near `granted_at`. The old line
+  `[Chaos beta] account N: 500 starter coins` proves nothing, it came after a failed credit too. Staff gives the coins by
+  hand (`/coins`).
 - The player gets one line (English / pt-BR, `Chaos.t`) after `delayMs` (3 s): these are beta test coins, wiped at launch.
+  Only the login that finds its own credit in the row (`credit_ref`) shows it. A server that dies between the credit and
+  the line leaves the coins without the line.
 - **Season characters:** the coins go to the account like any other; what a season character may buy with them is the
   season store rule (`season_config.lua` `store`, "Seasons").
 - **Payments stay off in the beta** (docs/BETA.md section 4). The coins and everything bought with them are wiped at
   launch: docs/BETA.md section 9 truncates `chaos_shop_coins`, the purchase tables and `chaos_beta_grants`.
 - **Tests:** `tests/beta_test.lua` (config, due check, SQL, then the engine on an in-memory table: first character
   granted once, relog, second character, restart, a second account in pt-BR, an older character, beta off, store missing).
+  `tests/beta_grant_test.lua` (simulated database: every statement refused, written with an error, or the server dead before
+  or after it; two logins and the panel inside each other; old rows; the guards taken out one by one must fail).
+  `tools/beta_grant_db_test.py` (the same Lua on a real MariaDB, CI job server-tests: the columns on an old table, crashes,
+  races between connections, `mariadbd` killed; the game engine is a stub). **Not run on a live server.**
 
 ## Beta testers (`beta_tester.lua`, `beta_core.lua`, `beta_config.lua` `tester`, `sql/chaos_beta_testers.sql`)
 
