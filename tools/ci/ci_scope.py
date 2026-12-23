@@ -74,6 +74,7 @@ RULES = [
     (('docs/PROMO.md',), ('website',), 'docs read by the website promo tools'),
     (('docs/legal/**',), ('website', 'server-tests'), 'legal texts, read by the site and its server tests'),
     (('docs/SPRITE_STYLE.md',), ('art',), 'docs read by style_check.py'),
+    (('docs/SPELL_VIDEO_AUDIT.md',), ('art',), 'docs read by spells_video_test.py'),
     (('docs/FIGURAS_MAGIAS_F2.md',), ('art',), 'the exception table new_spell_craft.py check reads'),
     (('ROADMAP.md',), ('news',), 'read by the news page check (gen_changelog.py: the ROADMAP row of each entry)'),
     (('README.md',), ('website',), 'read by the website tests'),
