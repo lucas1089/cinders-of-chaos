@@ -225,7 +225,7 @@ class ConfigsStore:
     def try_change(self, rel: str, old: str, new: str, checks: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
         return self.try_files({rel: (old, new)}, checks, label)
 
-    def try_files(self, files: Dict[str, Tuple[str, str]], checks: List[Dict[str, Any]], label: str, before: Tuple[Dict[str, Any], ...] = ()) -> Dict[str, Any]:
+    def try_files(self, files: Dict[str, Tuple[Optional[str], Optional[str]]], checks: List[Dict[str, Any]], label: str, before: Tuple[Dict[str, Any], ...] = ()) -> Dict[str, Any]:
         """`before`: what makes generated files again in the copy first, one after another. Runs the checks on a copy of the repository that holds the change; the real files are not touched"""
         trials = self.repo / "tools" / "forge" / "out" / "trial"
         for left in trials.iterdir() if trials.is_dir() else ():  # a Forge that was closed during a trial leaves its copy
@@ -291,8 +291,12 @@ class ConfigsStore:
                     shutil.copyfile(src, dst)
 
     @staticmethod
-    def _put(path: Path, text: str) -> None:
-        path.write_bytes(text.encode("utf-8"))
+    def _put(path: Path, text: Optional[str]) -> None:
+        """None: the file is not there"""
+        if text is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.write_bytes(text.encode("utf-8"))
 
     def _side_by_side(self, rec: Optional[JobRecord], folder: Path, checks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         done = [0]

@@ -27,6 +27,7 @@ STATIC_FILES = {
     "spells.js": ("spells.js", "application/javascript; charset=utf-8"),
     "spell_shapes.js": ("spell_shapes.js", "application/javascript; charset=utf-8"),
     "health.js": ("health.js", "application/javascript; charset=utf-8"),
+    "npcmaker.js": ("npcmaker.js", "application/javascript; charset=utf-8"),
     "bossfight.js": ("bossfight.js", "application/javascript; charset=utf-8"),
     "spelldraw.js": ("spelldraw.js", "application/javascript; charset=utf-8"),
     "vocations.js": ("vocations.js", "application/javascript; charset=utf-8"),
@@ -93,6 +94,7 @@ from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
 from core.spelldraw_store import SpellDrawStore  # noqa: E402
 from core.bosses_store import BossesStore  # noqa: E402
+from core.npcmaker_store import NpcMakerStore  # noqa: E402
 from core.health_store import HealthStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
@@ -136,6 +138,7 @@ class ForgeApp:
         self.configs = ConfigsStore(self.cfg, self.jobs)
         self.spelldraw = SpellDrawStore(self.cfg, self.spell_store, self.configs)
         self.bosses = BossesStore(self.cfg, self.monsters, self.configs)
+        self.npcmaker = NpcMakerStore(self.cfg, self.npcs, self.items, self.configs)
         self.health = HealthStore(self.cfg.resolved_repo_dir(), self.monsters, self.item_store, self.npcs, self.texts, self.bosses, self.spell_store)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
@@ -208,8 +211,8 @@ class ForgeApp:
                 res = self.objects.restore(payload)
                 res["undo_count"] = self.undo_count()
                 return res
-            if kind in ("spelldraw", "bossfight"):
-                res = (self.spelldraw if kind == "spelldraw" else self.bosses).restore(payload)
+            if kind in ("spelldraw", "bossfight", "npcmaker"):
+                res = {"spelldraw": self.spelldraw, "bossfight": self.bosses, "npcmaker": self.npcmaker}[kind].restore(payload)
                 res["undo_count"] = self.undo_count()
                 return res
             if kind == "config":
@@ -455,6 +458,12 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/health":
                     self._send_json(app.health.report())
+                    return
+                if path == "/api/npcmaker/list":
+                    self._send_json(app.npcmaker.overview())
+                    return
+                if path == "/api/npcmaker":
+                    self._send_json(app.npcmaker.detail(q("key", "")))
                     return
                 if path == "/api/bossfight/list":
                     self._send_json(app.bosses.overview())
@@ -852,6 +861,23 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/health/mark":
                     self._send_json(app.health.mark(str(body.get("section") or ""), str(body.get("key") or ""), bool(body.get("fine"))))
+                    return
+                if path == "/api/npcmaker/play":
+                    self._send_json(app.npcmaker.play(body))
+                    return
+                if path == "/api/npcmaker/diff":
+                    self._send_json(app.npcmaker.diff(body))
+                    return
+                if path == "/api/npcmaker/save":
+                    res = app.npcmaker.save(body)
+                    app.record_undo("npcmaker", res.pop("undo_entry"))
+                    self._send_json({**res, "undo_count": app.undo_count()})
+                    return
+                if path == "/api/npcmaker/try":
+                    self._send_json(app.npcmaker.start_try(body))
+                    return
+                if path == "/api/npcmaker/remake":
+                    self._send_json(app.npcmaker.start_remake(app.record_undo))
                     return
                 if path == "/api/bossfight/play":
                     self._send_json(app.bosses.play(body))

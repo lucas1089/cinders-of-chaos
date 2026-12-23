@@ -363,6 +363,7 @@
             <div id="npc-filter-chips" class="chip-row"></div>
             <div class="list-meta">
               <span id="npc-list-count" class="muted mono">0</span>
+              <button id="btn-npc-new" class="btn btn-secondary btn-xs" type="button">+ Novo NPC</button>
             </div>
           </div>
           <div id="npc-list" class="monster-list" role="listbox" aria-label="Lista de NPCs"></div>
@@ -381,6 +382,7 @@
               </div>
               <div class="editor-head-actions">
                 <span id="npc-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-npc-maker" class="btn btn-secondary btn-sm hidden" type="button">Conversa e loja</button>
                 <button id="btn-npc-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
               </div>
             </div>
@@ -1119,6 +1121,14 @@
       <div class="modal-body" id="sd-body"></div>
     </div>
 
+    <div id="modal-npcmaker" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="nm-title">
+      <div class="modal-head">
+        <h2 id="nm-title">Montar NPC</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="nm-body"></div>
+    </div>
+
     <div id="modal-bossfight" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="bf-title">
       <div class="modal-head">
         <h2 id="bf-title">Luta do chefe</h2>
@@ -1343,6 +1353,7 @@
   <script src="/static/spell_shapes.js"></script>
   <script src="/static/spelldraw.js"></script>
   <script src="/static/bossfight.js"></script>
+  <script src="/static/npcmaker.js"></script>
   <script src="/static/health.js"></script>
   <script src="/static/vocations.js"></script>
   <script src="/static/calc.js"></script>

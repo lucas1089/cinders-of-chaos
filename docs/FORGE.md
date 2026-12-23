@@ -215,6 +215,7 @@ O jeito de cada decoração vale também nos geradores e nos cenários por palav
   - **Montador de objeto:** uma sprite aprovada ou um PNG nosso vira item ou roupa do próximo par, por um construtor. Um par nunca é editado à mão (O1075).
   - **Efeito e projétil:** o mesmo montador corta os quadros, gira para as oito direções, centra no alvo e dá o id (O1078).
   - **Desenhar magia:** a área nos quadrados, os efeitos, a magia tocando e o dano por nível (O1079).
+  - **Montador de NPC:** aparência, lugar, conversa em árvore, loja e as duas línguas, com a conversa testada na página pelo script do próprio jogo (O1082).
   - **Saúde do conteúdo:** faixas com pouca caçada, o que ninguém usa e o que está quebrado, cada linha com o botão que abre a correção (O1081).
   - **Luta por fases:** as fases, os golpes e os ajudantes de um chefe numa linha do tempo, com a luta jogada pelas regras do servidor (O1080).
   - **Testar no jogo:** um servidor local com o que foi editado e o cliente no lugar (O1076).

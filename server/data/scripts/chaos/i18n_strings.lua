@@ -10461,5 +10461,6 @@ return {
 		["%s reached rank %d."] = "%s chegou ao rank %d.",
 		[" No reward (multi-client)."] = " Sem recompensa (multicliente).",
 		["%s (%s gold)"] = "%s (%s de ouro)",
+		["Not while you are in a fight."] = "Não enquanto você está em luta.",
 	},
 }

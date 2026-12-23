@@ -1877,6 +1877,7 @@ jobs:
           python3 -I tools/forge/spelldraw_test.py
           python3 -I tools/forge/bosses_test.py
           python3 -I tools/forge/health_test.py
+          python3 -I tools/forge/npcmaker_test.py  # the NPC maker (O1082)
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check
@@ -1937,6 +1938,7 @@ jobs:
           python3 -I server/tools/gen_item_prices.py --check
           python3 -I server/tools/install_item_prices_test.py
           python3 -I server/tools/install_service_npcs_test.py  # the five service NPCs (hub stalls)
+          python3 -I server/tools/install_forge_npcs_test.py  # the NPCs made in the Forge (O1082)
           python3 -I server/tools/install_npc_looks_test.py  # NPC looks (O1035): the table against the look facts and the monster looks, the step on synthetic NPC files
           python3 -I server/tools/install_apothecary_test.py  # Veyra the Apothecary (hub supplies)
           python3 -I server/tools/patch_bank_payments_test.py  # every gold price of the base scripts pays from the bank too
