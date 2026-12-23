@@ -206,6 +206,9 @@ class SpriteProvider:
                                     mapping[sid] = cid
                 except OSError:
                     continue
+        for p in (self.repo_dir / "server" / "data" / "lib").glob("chaos_loot_icons*_ids.lua"):  # server id = client id + 4000
+            for sid in re.findall(r"\{id = (\d+), category", p.read_text(encoding="utf-8", errors="ignore")):
+                mapping[int(sid)] = int(sid) - 4000
         return mapping
 
     def status(self) -> Dict[str, object]:

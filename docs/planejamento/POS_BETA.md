@@ -1,11 +1,24 @@
 # Depois do beta
 
-Estado em 17/12/2026: **guardado para depois do beta, precisa de datas novas.**
+Estado em 22/12/2026: **guardado para depois do beta, precisa de datas novas.**
 
 O calendário pós-lançamento de 11/12/2026 foi feito para o lançamento de 20/11.
-Esse lançamento virou o beta de 29/01 a 21/02/2027.
-O lançamento completo e o Pacote Fundador ficam para fevereiro de 2027, data a anunciar.
+Esse lançamento virou o beta, que agora vai de 29/01 a 28/02/2027.
+O lançamento completo e o Pacote Fundador estavam previstos para fevereiro de 2027. **Esse mês não cabe mais.**
 Quando a data sair, o calendário de quatro semanas é refeito a partir dela.
+
+## Datas pendentes do dono
+
+O beta termina no domingo, 28/02/2027, às 23h, o último dia de fevereiro. Nenhuma data nova foi escolhida.
+
+| O quê | O que dizia | Situação |
+| --- | --- | --- |
+| Lançamento completo | Fevereiro de 2027 | Impossível: o wipe e a instalação vêm depois do beta |
+| Pacote Fundador | Fevereiro de 2027, com o lançamento | Impossível pelo mesmo motivo |
+| Backup final e wipe | Depois do beta, sem dia | Sem data. Precisa vir antes do lançamento |
+| Volta do servidor depois do wipe | Sem dia | Sem data. Os jogadores vão perguntar quanto tempo fica fechado |
+| Janela de 15% dos criadores | 30 dias, do beta ou do lançamento | Se contar do beta, acaba junto com ele, por volta de 28/02 |
+| Season 1 e PvP Season 1 | Começam com o lançamento | Sem data. Seguem o lançamento |
 
 ## O que se reaproveita
 

@@ -9,8 +9,8 @@ O guia do jogo para jogadores agora está em [docs/GAME_GUIDE.md](docs/GAME_GUID
 |---|---|
 | 31/10/2026 15:00 | Beta, primeiro fim de semana (já passou) |
 | 07/11/2026 15:00 | Beta, segundo fim de semana (já passou) |
-| Sex 29/01/2027 15:00 | Abertura prevista do beta (horário de Brasília, docs/BETA.md) |
-| Dom 21/02/2027 23:00 | Encerramento previsto do beta (horário de Brasília) |
+| Sex 29/01/2027 14:00 | Abertura prevista do beta (horário de Brasília, docs/BETA.md) |
+| Dom 28/02/2027 23:00 | Encerramento previsto do beta (horário de Brasília) |
 | Entre o beta e o lançamento | Wipe completo do beta (a tabela `chaos_beta_testers` fica) |
 | Data em aberto | Lançamento. Começam a Season 1, a Season 1 de PvP e o Founder Pack. Para fixar a data: uma linha em `launch_config.lua` (docs/LAUNCH.md) |
 | 4 semanas depois do lançamento | Fim do Founder Pack, nunca mais volta |
@@ -23,7 +23,7 @@ Patch notes toda quarta. Weekend Ritual toda sexta 18:00 até domingo 23:59, bos
 
 ## Só eu posso fazer
 
-### Antes do beta (abertura prevista para 29/01/2027 15:00; os fins de semana de 31/10 e 07/11 já passaram)
+### Antes do beta (abertura prevista para 29/01/2027 14:00; os fins de semana de 31/10 e 07/11 já passaram)
 O que o repositório não prova (estado do VPS, chaves) fica aberto até você confirmar.
 - [ ] Servidor do beta com o código do título "Beta Tester" desde o primeiro fim de semana.
 - [ ] Fuso do VPS em São Paulo: app admin, aba Comandos > Ações rápidas > Sistema (VPS) > Saúde e espaço > Ver fuso horário, depois Ajustar para São Paulo, depois reiniciar o jogo (Painel > Servidor). No shell: `chaos-ctl.sh timezone` e `chaos-ctl.sh timezone set` (ou `sudo timedatectl set-timezone America/Sao_Paulo`).

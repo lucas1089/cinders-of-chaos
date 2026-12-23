@@ -782,6 +782,16 @@ return {
 		["The banners fall!"] = "Os estandartes caem!",
 		["%s calls the Legion: every minute he hits harder!"] = "%s chama a Legião: a cada minuto ele bate mais forte!",
 		["%s fires the Hellforge! Destroy the Hellforge Anvil!"] = "%s acende a Hellforge! Destruam a Hellforge Anvil!",
+		-- O1083: the chapter bosses of the Reaches
+		["%s calls the Long Night! Destroy the Snuffed Lantern!"] = "%s chama a Longa Noite! Destruam a Lanterna Apagada!",
+		["%s steps behind the glass: break the 2 Mirror Shards!"] = "%s entra atrás do vidro: quebrem os 2 Cacos de Espelho!",
+		["The glass bursts!"] = "O vidro estoura!",
+		["%s coughs up 3 Swallowed Idols: break them!"] = "%s cospe 3 Ídolos Engolidos: quebrem todos!",
+		["The idols crumble!"] = "Os ídolos desmoronam!",
+		["%s is still hungry: every minute it hits harder!"] = "%s ainda tem fome: a cada minuto bate mais forte!",
+		["%s tears the sky open: the fire turns to storm!"] = "%s rasga o céu: o fogo vira tempestade!",
+		["%s wipes the horizon away: the storm turns to void!"] = "%s apaga o horizonte: a tempestade vira vazio!",
+		["%s draws the End of the Map! Destroy the Horizon Stone!"] = "%s desenha o Fim do Mapa! Destruam a Pedra do Horizonte!",
 		["%s burns white: the flame turns holy!"] = "%s arde em branco: a chama se torna sagrada!",
 		["%s loses its face: the flame turns to void!"] = "%s perde o rosto: a chama se torna vazio!",
 		["%s begins the Faceless Rite! Destroy the Faceless Idol!"] = "%s começa o Faceless Rite! Destruam o Faceless Idol!",
@@ -10451,5 +10461,6 @@ return {
 		["%s reached rank %d."] = "%s chegou ao rank %d.",
 		[" No reward (multi-client)."] = " Sem recompensa (multicliente).",
 		["%s (%s gold)"] = "%s (%s de ouro)",
+		["Not while you are in a fight."] = "Não enquanto você está em luta.",
 	},
 }

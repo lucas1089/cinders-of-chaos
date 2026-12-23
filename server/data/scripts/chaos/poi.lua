@@ -131,7 +131,7 @@ end
 -- ---------------------------------------------------------------- sending
 local function sendAll(player)
 	local set = seenOf(player)
-	local buffer = json.encode({action = "poi", data = {v = I.version, marks = I.view(I.all, set)}})
+	local buffer = json.encode({action = "poi", data = {v = I.version, marks = Chaos.placeNames(player, I.view(I.all, set), {n = true})}})
 	Chaos.sendChunked(player, OPCODE, buffer)
 end
 
@@ -168,7 +168,7 @@ local function goalsOf(player)
 			print("[Chaos poi] quest source " .. name .. ": " .. tostring(list))
 		end
 	end
-	return I.goals(entries, I.all or {}, cfg)
+	return Chaos.placeNames(player, I.goals(entries, I.all or {}, cfg), {n = true})
 end
 I.goalsOf = goalsOf -- O890: the quest guide wisp (questguide.lua) takes the first goal
 
@@ -181,6 +181,16 @@ local function sendGoals(player, force)
 	end
 end
 I.sendGoals = sendGoals
+
+-- the marks go out at the client's hello, which may come before the one that tells the language: sent again then (O1064)
+if ChaosI18n and ChaosI18n.onLang then
+	ChaosI18n.onLang.poi = function(player)
+		if I.watch[player:getId()] then
+			sendAll(player)
+			sendGoals(player, true)
+		end
+	end
+end
 
 -- O415: the NPCs that get a mark over their heads for this character, from every mark source
 local function marksOf(player)
@@ -220,7 +230,7 @@ I.sendMarks = sendMarks
 local function sendReveal(player, found)
 	local list = {}
 	for _, m in ipairs(found) do
-		list[#list + 1] = {k = m.k, x = m.x, y = m.y, z = m.z, n = m.n}
+		list[#list + 1] = {k = m.k, x = m.x, y = m.y, z = m.z, n = Chaos.placeNames(player, m.n)}
 	end
 	Chaos.send(player, OPCODE, "reveal", {marks = list})
 end
@@ -355,7 +365,8 @@ function think.onThink(interval)
 			for i = 1, math.min(#found, 3) do
 				names[i] = found[i].n
 			end
-			player:sendTextMessage(MESSAGE_STATUS_SMALL, Chaos.t(player, "Discovered on your map: %s", table.concat(names, "; ")) ..
+			player:sendTextMessage(MESSAGE_STATUS_SMALL, Chaos.t(player, "Discovered on your map: %s",
+				Chaos.placeNames(player, table.concat(names, "; "))) ..
 				(#found > 3 and Chaos.t(player, " and %d more", #found - 3) or ""))
 		end
 	end

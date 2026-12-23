@@ -225,7 +225,7 @@
     const n = ((ph * pz + (z % pz)) * py + ay) * px + ax, w = m.w * 32, h = m.h * 32, d = m.d || [0, 0];
     let dx = X - (w - 32 + d[0] + lift) * k;
     const dy = Y - (h - 32 + d[1] + lift) * k;
-    if (E.view.wind && m.o === 5 && m.b && m.h > 1 && /tree|bush|grass|fern|palm|vine/.test(m.n)) { dx += Math.sin(now / 700 + x * 0.9 + y * 0.6) * k * 1.5; E.moving = true; }
+    const blow = E.view.wind && m.o === 5 && E.windOf ? E.windOf(typeof it === 'object' ? it.id : it, m) : 0; if (blow) { dx += Math.sin(now / 700 + x * 0.9 + y * 0.6) * k * 1.5 * blow; E.moving = true; }
     g.drawImage(sp.bmp, m.x + (n % m.cols) * w, m.y + Math.floor(n / m.cols) * h, w, h, Math.round(dx), Math.round(dy), Math.ceil(w * k), Math.ceil(h * k));
     return m.e || 0;
   }
@@ -259,7 +259,7 @@
     }
     g.globalAlpha = 1;
   }
-  E.drawItem = drawItem;
+  E.drawItem = drawItem; E.drawTile = drawTile;
   E.screen = (x, y) => { const s = E.cam.tile, c = E.canvas; return [Math.round((x - E.cam.x) * s + c.w / 2), Math.round((y - E.cam.y) * s + c.h / 2)]; };
   E.tileAt = (mx, my) => { const s = E.cam.tile, c = E.canvas; return [Math.floor((mx - Math.round(c.w / 2)) / s + E.cam.x), Math.floor((my - Math.round(c.h / 2)) / s + E.cam.y)]; };
   function visible(pad) { const s = E.cam.tile, c = E.canvas, a = E.tileAt(0, 0), b = E.tileAt(c.w, c.h); return [Math.max(0, a[0] - 1), Math.max(0, a[1] - 1), Math.min(65535, b[0] + (s < 10 ? 0 : pad)), Math.min(65535, b[1] + (s < 10 ? 0 : pad))]; }
@@ -347,6 +347,7 @@
     if (E.mask) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = C.key(x, y, z); if (!E.mask.has(k)) box(g, x, y, s, 'rgba(8,6,5,.45)'); }
     const shown = (set, fill, colour) => { if (set.size > 60000 && small) return; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (set.has(C.key(x, y, z))) { if (fill) box(g, x, y, s, fill); edgeOf(g, set, x, y, z, s, colour, 2); } };
     if (E.sel.size) shown(E.sel, 'rgba(120,180,255,.18)', '#8fc2ff');
+    if (E.ghost && E.ghost.pic && E.ghost.pic.z === z) { const q = E.ghost.pic, [X, Y] = E.screen(q.x, q.y); if (q.plain || small) { g.globalAlpha = 0.8; g.imageSmoothingEnabled = false; g.drawImage(q.cv, X, Y, q.w * s, q.h * s); g.globalAlpha = 1; } g.strokeStyle = '#ffd27a'; g.lineWidth = 2; g.strokeRect(X, Y, q.w * s, q.h * s); g.lineWidth = 1; }
     if (E.ghost && E.ghost.keys) shown(E.ghost.keys, null, '#ffd27a');
     for (const h of E.hits) if (h[2] === z) box(g, h[0], h[1], s, 'rgba(255,210,122,.35)', '#ffd27a');
     if (E.drag && E.drag.rect) { const [a, b, c, d] = E.drag.rect, [X, Y] = E.screen(Math.min(a, c), Math.min(b, d)), w = Math.abs(c - a) + 1, h = Math.abs(d - b) + 1; g.strokeStyle = '#8fc2ff'; g.fillStyle = 'rgba(120,180,255,.12)'; g.fillRect(X, Y, w * s, h * s); g.strokeRect(X + 0.5, Y + 0.5, w * s, h * s); g.fillStyle = '#cfe4ff'; g.fillText(`${w} x ${h}`, X + 4, Y + 4); }

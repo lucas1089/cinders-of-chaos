@@ -1388,12 +1388,13 @@ def plan_ground(ed, world, box, grounds, room, gone=frozenset()):
     return writes
 
 
-def hall_edit(world, map_path, cfg, rows, hl, hall_on, new_tiles, log, wing_lays=(), grounds=None, gone=frozenset()):
+def hall_edit(world, map_path, cfg, rows, hl, hall_on, new_tiles, log, wing_lays=(), grounds=None, gone=frozenset(), ways=None):
     """The hall order's changes to existing tiles, through one reading of them (hall_quests.TileEditor): the quest
     alcoves moved to the quest hall (or back), the reward chests of the plaza taken away, the hunt teleports of every
     slot (the slot's hunt, or none), the signs of unused slots blank, the way back from every hunt and quest leading in
     front of the teleport it has now, and ground under the ground floor's wings (grounds: the ground item ids of
-    items.otb; None leaves that out; gone: the map tiles the room's growth cuts without a new tile there).
+    items.otb; None leaves that out; gone: the map tiles the room's growth cuts without a new tile there; ways: the base
+    server's own ways back, hall_order.read_ways).
     Returns ({pos: tile} to write - the map's own tiles that differ now, and the quest layout or None)."""
     import hall_order as H
     import hall_quests as Q
@@ -1450,11 +1451,14 @@ def hall_edit(world, map_path, cfg, rows, hl, hall_on, new_tiles, log, wing_lays
 
     def in_hall(p):
         return (p[2] in hall['floors'] and hall['x'][0] <= p[0] <= hall['x'][1] and r0 <= p[1] <= r1) or p in quest_spots
-    # the hall on the map is the one this run writes: an earlier run led every way back already
-    settled = all(world.tele.get(tuple(p)) == (tuple(d) if d else None) for p, d in hl['portal'].items())
-    found = Q.ways_back(world.tele, owners, in_hall,
-                        slot_fronts=[H.front_of(room, s['teleport']) for s in hl['slots'] if s.get('teleport')],
-                        settled=settled)
+    places = [tuple(s['teleport']) for s in hl['slots'] if s.get('teleport')]
+    places += [(r['x'], r['y'], r['z']) for r in rows if r['x'] is not None and r['kind'] != H.KIND_QUEST]
+    fronts = {H.front_of(room, p): p for p in places}
+    for a in (qlay['alcoves'] if qlay else []):
+        for k in ('old', 'new', 'prev'):
+            if a.get(k):
+                fronts.setdefault(tuple(a['front_' + k]), tuple(a[k]))
+    found = Q.ways_back(world.tele, owners, in_hall, fronts=fronts, listed=ways)
     ed.need(*[p for p, _d, _o in found], optional=True)
     # ground under the ground floor's wings
     box = set()
@@ -1551,7 +1555,7 @@ def run(data_dir, dry=False, only=None, room_on=True, plans_dir=PLANS_DIR, confi
         cache_dir=None):
     """compiled: {id: out_dir} already compiled (tests); world: a World (tests); fixed_dirs: the folders of the fixed
     areas (placed at their origin, no teleport); hall_csv: the base hunts of the hall (default tools/hall_hunts.csv;
-    without it the hall is left as it is); hall_on: False puts the base hunts back where they were (--remove-hall),
+    without it the hall is left as it is), with the base server's ways back beside it (hall_ways_back.csv); hall_on: False puts the base hunts back where they were (--remove-hall),
     default the config's hall.enabled; kinds: (ground ids, teleport ids) of the items (tests), default item_kinds of
     the server's items.otb. Returns a summary dict."""
     import area_plan_place as PL
@@ -1609,9 +1613,10 @@ def run(data_dir, dry=False, only=None, room_on=True, plans_dir=PLANS_DIR, confi
             log('reading %s ...' % map_path)
             world = load_world(map_path, portal, list(cfg['items'].get('questPortals') or ()) + sorted(tele_ids))
         # the hall order's data (tools/hall_hunts.csv): the base hunts and where they stood
-        rows = None
+        rows, ways = None, {}
         if room_on and cfg.get('hall'):
             rows = hall_order.read_csv(hall_csv or hall_order.CSV_PATH)
+            ways = hall_order.read_ways(os.path.join(os.path.dirname(hall_csv or hall_order.CSV_PATH), hall_order.WAYS_NAME))
             rows = hall_order.hunting_rows(rows) if rows else rows  # the CSV is on the pool scale: the hall uses hunting levels
         if hall_on is None:
             hall_on = bool(cfg.get('hall', {}).get('enabled'))
@@ -1748,7 +1753,7 @@ def run(data_dir, dry=False, only=None, room_on=True, plans_dir=PLANS_DIR, confi
         if hl:
             changed, qlay = hall_edit(world, map_path, cfg, rows, hl, hall_on, new_tiles, log,
                                       wing_lays=[l for l in wing_lays if l['z'] >= 7],  # the ground floor's
-                                      grounds=grounds, gone=set(remove) - set(new_tiles))
+                                      grounds=grounds, gone=set(remove) - set(new_tiles), ways=ways)
             if changed:
                 log('hall: %d existing tile(s) to rewrite' % len(changed))
             new_tiles.update(changed)
