@@ -834,7 +834,7 @@
       }
       const left = G.modelsLeft ? G.modelsLeft() : [];
       return { tx, keys, fill: theme, side: { add }, fx: { biome: theme, entry: add.entry }, info: left.length ? `sem lote para: ${left.join(', ')}` : add.spawns.length ? `${add.spawns.reduce((a, q) => a + q.m.length, 0)} criaturas: ${boss ? boss : (range ? [...seen] : names).slice(0, 6).join(', ')}` : '' };
-    }, o.count || 1, () => ready(C.rectKeys(x0, y0, x0 + W - 1, y0 + H2 - 1, E.cam.z), 4).then(() => E.ensure(x0, y0, x0 + W, y0 + H2, z0, z0 + 2, 4)), [x0, y0, x0 + W - 1, y0 + H2 - 1]);
+    }, o.count || 1, () => ready(C.rectKeys(x0, y0, x0 + W - 1, y0 + H2 - 1, E.cam.z), 4).then(() => E.ensure(x0, y0, x0 + W, y0 + H2, Math.max(0, z0 - (G.modelsUp ? G.modelsUp() : 0)), z0 + 2, 4)), [x0, y0, x0 + W - 1, y0 + H2 - 1]);
   }
   /** a picture's terrain laid on the map as a draft */
   async function fromPicture(got, name) {
@@ -847,7 +847,7 @@
     const size = Math.max(120, Math.min(1000, g.size || 200)), x = Math.floor(E.cam.x - size / 2), y = Math.floor(E.cam.y - size / 2), z = Math.min(7, E.cam.z);
     if (g.learned) await lessons();
     if (x < 0 || y < 0) throw new Error('O continente não cabe aqui; vá mais para o meio do mapa.');
-    await draft('Continente', (s) => { const tx = E.tx('Continente'), got = G.world(tx, x, y, z, size, s, { hunts: g.hunts, level: g.level, to: g.to, lairs: g.lairs, learned: g.learned }); return { tx, keys: got.keys, fill: 'floresta', side: { add: got }, fx: { entry: got.towns[0], biome: 'floresta' }, info: `${got.towns.length} cidade, ${got.notes.length} lugares` }; }, 1, () => E.ensure(x, y, x + size, y + size, z, z + 1, 4), [x, y, x + size - 1, y + size - 1]);
+    await draft('Continente', (s) => { const tx = E.tx('Continente'), got = G.world(tx, x, y, z, size, s, { hunts: g.hunts, level: g.level, to: g.to, lairs: g.lairs, learned: g.learned }); return { tx, keys: got.keys, fill: 'floresta', side: { add: got }, fx: { entry: got.towns[0], biome: 'floresta' }, info: `${got.towns.length} cidade, ${got.notes.length} lugares` }; }, 1, () => E.ensure(x, y, x + size, y + size, Math.max(0, z - (G.modelsUp ? G.modelsUp() : 0)), z + 1, 4), [x, y, x + size - 1, y + size - 1]);
   }
 
   // ---------------------------------------------------------------- files

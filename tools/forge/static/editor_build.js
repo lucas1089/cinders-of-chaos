@@ -170,7 +170,7 @@
   const rotate = (m) => move(m, m.h, m.w, (x, y) => [m.h - 1 - y, x], true), mirror = (m) => move(m, m.w, m.h, (x, y) => [m.w - 1 - x, y]);
   /** the cells of a model in a plan with its corner at (x0, y0); `top` is the plan floor of the model's highest floor */
   function stamp(p, x0, y0, m, top) {
-    const last = m.floors.length - 1, one = !top && p.floors.length <= last, cells = [];
+    const last = m.floors.length - 1, one = !top && p.floors.length <= last, cells = []; if (one) p.uppers.push({ m, x0, y0 });
     m.floors.forEach((f, i) => {
       if (one && i) return; const pf = one ? 0 : (top || 0) + last - i;
       f.rows.forEach((row, y) => { for (let x = 0; x < m.w; x++) { const v = SIGN[row[x]]; if (v) { p.set(x0 + x, y0 + y, v, pf); cells.push([x0 + x, y0 + y, pf, v]); } } });
@@ -181,6 +181,26 @@
     if (m.kind === 'temple' || m.kind === 'depot') p.zones.push({ x0, y0, x1: x0 + m.w - 1, y1: y0 + m.h - 1, flag: 1, cells: roof });
     return { town: m.town ? [x0 + m.town[0], y0 + m.town[1], base] : null, door: door ? [x0 + door[2], y0 + door[3]] : null };
   }
+  /** a town plan of one floor with the upper floors of its models over it, as a plan of more floors: the ground floor is the lowest.
+      A model whose ground floor was cut (one more door is no cut) stays without them; none above floor 0 and none from under the ground */
+  G.lifted = (p, z0) => {
+    const whole = (u) => u.m.floors[0].rows.every((row, y) => [...row].every((c, x) => !SIGN[c] || p.get(u.x0 + x, u.y0 + y) === SIGN[c] || (c === '#' && p.get(u.x0 + x, u.y0 + y) === DOOR)));
+    const list = z0 > 7 || p.floors.length > 1 ? [] : p.uppers.filter((u) => u.m.floors.length - 1 <= z0 && whole(u)), up = Math.max(0, ...list.map((u) => u.m.floors.length - 1));
+    if (!up) return p;
+    const q = Object.assign(new Plan(p.w, p.h, up + 1, VOID), { noRing: p.noRing, edge: p.edge, exact: p.exact, solid: p.solid, entry: p.entry, boss: p.boss, notes: p.notes, falls: p.falls.map((t) => Object.assign({}, t, { f: (t.f || 0) + up })), ground: up });
+    q.floors[up] = p.floors[0].slice(); q.packs = p.packs && Object.assign({}, p.packs, { away: [p.packs.away[0], p.packs.away[1], (p.packs.away[2] || 0) + up] });
+    q.things = p.things.map((t) => Object.assign({}, t, { f: (t.f || 0) + up })); for (const k of p.keep) q.keep.add(k + up * p.w * p.h);
+    q.rooms = p.rooms.map(([a, b, c, d, f]) => [a, b, c, d, (f || 0) + up]); q.towns = p.towns.map(([x, y, f]) => [x, y, (f || 0) + up]);
+    const cells = (l) => l && l.map((c) => [c[0], c[1], c[2] + up, c[3]]); q.zones = p.zones.map((t) => Object.assign({}, t, { cells: cells(t.cells) })); q.houses = p.houses.map((t) => Object.assign({}, t, { door: [t.door[0], t.door[1], (t.door[2] || 0) + up], cells: cells(t.cells) }));
+    for (const { m, x0, y0 } of list) {
+      const own = []; m.floors.slice(1).forEach((f, i) => f.rows.forEach((row, y) => { for (let x = 0; x < m.w; x++) { const v = SIGN[row[x]]; if (v) { q.set(x0 + x, y0 + y, v, up - i - 1); if (v !== GARDEN && v !== PATH && v !== WATER) own.push([x0 + x, y0 + y, up - i - 1, v]); } } }));
+      m.floors.forEach((f, i) => { for (const [x, y, t] of f.things) if (t === 'stairs') { if (i < m.floors.length - 1) G.stairs(q, x0 + x, y0 + y, up - i); } else if (i) { q.things.push({ x: x0 + x, y: y0 + y, f: up - i, what: t, force: true }); q.keep.add(q.k(x0 + x, y0 + y, up - i)); } });
+      for (const t of [...q.houses, ...q.zones]) if (t.cells && t.x0 === x0 && t.y0 === y0) t.cells = t.cells.concat(own);
+    }
+    return q;
+  };
+  /** how many floors the models of the towns go up, for the page to load them first */
+  G.modelsUp = () => Math.max(0, ...(G.models || []).map((m) => m.floors.length - 1));
   const OUT = (m, x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h || cell(m, x, y) === ' ' || '":'.includes(cell(m, x, y));
   /** the front door: [x, y, outside x, outside y], a south one first */
   function doorOf(m) { for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) for (let y = m.h - 1; y >= 0; y--) for (let x = 0; x < m.w; x++) if (cell(m, x, y) === '+' && OUT(m, x + a, y + b)) return [x, y, x + a, y + b]; return null; }
