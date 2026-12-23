@@ -3439,6 +3439,53 @@ try:
     _kf = StoryFight()
     _kf.foes = [_foe(101, 100), _foe(99, 100)]
     eq((T.asyncio.run(_kf.keep_distance()), _kf.sent), (False, []), 'a monster on the way back: no step into it')
+
+    # review of #870: a boss that follows its only target pushed the bot 43 tiles off in 180 s, the count began anew every 20 s
+    class _Open:
+        def walkable(self, p):
+            return True
+
+        def is_door(self, p):
+            return False
+
+    def _duel(secs, trail):
+        kf = StoryFight(trail)
+        kf.boss, far, steps = (101, 100), 0, []
+
+        async def step(todo, allow_jump=False):
+            x, y, z = kf.last_pos
+            kf.last_pos = (x + todo[0][0], y + todo[0][1], z)
+            return 1, None
+        kf.last_pos, kf.walk = (100, 100, 7), step
+        for sec in range(secs):
+            kf.clock += 1.0
+            kf.foes = [_foe(kf.boss[0], kf.boss[1], at=kf.last_pos)]
+            if T.asyncio.run(kf.keep_distance()):
+                steps.append(sec)
+            (x, y, _), (bx, by) = kf.last_pos, kf.boss
+            while max(abs(bx - x), abs(by - y)) > 1:
+                bx, by = bx + (x > bx) - (x < bx), by + (y > by) - (y < by)
+            kf.boss = (bx, by)
+            far = max(far, abs(x - 100), abs(y - 100))
+        return kf, far, steps
+    T.NAV.nav = _Open()
+    for _trail in (0, 12):
+        _kf, _far, _steps = _duel(300, _trail)
+        eq((_far <= TC.STORY_KITE_LEASH, len(_steps) >= TC.STORY_KITE_STEPS, len(_kf.trail) <= TC.FOOT_RETREAT_STEPS * 2), (True, True, True),
+           '300 s on one boss, trail %d: %d tiles off, %d steps' % (_trail, _far, len(_steps)))
+    # at the leash and surrounded: the retreat still takes it out
+    for _why in ('step', 'retreat'):
+        _kf = StoryFight()
+        _kf.fight_from, _kf.mana, _kf.hit_at = (100 + TC.STORY_KITE_LEASH, 100, 7), 65, _kf.clock
+        _kf.foes = [_foe(101, 100), _foe(101, 101), _foe(101, 99)]
+        if _why == 'step':
+            T.asyncio.run(_kf.keep_distance())
+            eq([s for s in _kf.sent if s[0] < 0], [], 'at the leash: no step farther, along it at most')
+    eq((T.asyncio.run(_kf.retreat_if_due()), _kf.sent[:3]), (True, [(-1, 0)] * 3), 'the leash holds no retreat')
+    _kf = StoryFight()
+    _kf.fight_from = (150, 100, 7)
+    T.asyncio.run(_kf.walk([(1, 0)]))
+    eq(_kf.fight_from, None, 'its own step to a target: the next fight has its own place')
 finally:
     T.TE.step_pause, T.NAV.nav = _pace, _nav_was
 

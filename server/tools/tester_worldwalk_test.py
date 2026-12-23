@@ -3445,8 +3445,83 @@ for args, want in [
         (((11, 300), 100, DRY, 1100, 40, True), 'health'), (((100, 38), None, DRY, 1100, 40, True), 'hunt')]:
     eq(W.restock_move(*args), want, 'restock_move %r' % (args,))
 eq(W.dry_after({'after': (100, 100), 'gold_left': 5}, 7.0), None, 'a full bag: not dry')
-eq(W.dry_after({'after': (100, 39), 'gold_left': 5}, 7.0), {'gold': 5, 'at': 7.0}, 'a part refill: dry, with its gold and time')
-eq(W.dry_after({}, 7.0), {'gold': None, 'at': 7.0}, 'no read: dry')
+eq(W.dry_after({'after': (100, 39), 'gold_left': 5}, 7.0), {'gold': 5, 'at': 7.0, 'failed': 0}, 'a part refill: dry, with its gold and time')
+eq(W.dry_after({}, 7.0), {'gold': None, 'at': 7.0, 'failed': 0}, 'no read: dry')
+# review of #870: the NPC's window did not open, 8,000 gold in hand: the step ended 100 s after the trip
+shut, dry_ = {'after': (100, 14), 'gold_left': 8000, 'requested': (0, 86)}, None
+for n in range(1, W.RESTOCK_TRIES + 1):
+    dry_ = W.dry_after(shut, 1000.0, dry_)
+    eq((dry_['failed'], W.restock_move((100, 14), 8000, dry_, 1100, 40, True)), (n, 'trip' if n < W.RESTOCK_TRIES else 'shield'),
+       'failed purchase %d: again, at most RESTOCK_TRIES in a row' % n)
+eq(W.restock_move((100, 38), 8000, dict(dry_, failed=1), 1100, 40, True), 'trip', 'under the floor it does not hunt on with the gold')
+eq(W.dry_after(dict(shut, gold_left=999), 1.0, dry_)['failed'], 0, 'gold for less than RESTOCK_POTIONS: no failure, it is poor')
+eq(W.dry_after(dict(shut, requested=(0, 0)), 1.0, dry_)['failed'], 0, 'no room for a potion: no failure to try again')
+eq(W.dry_after(dict(shut, after=(100, 100)), 1.0, dry_), None, 'bought at last: not dry')
+
+# the whole hunt: a shop that never sells is asked RESTOCK_TRIES times, one that sells on the second trip fills the bag
+original = (W.continuous_leg, W.camp_supplies, W.potion_stock)
+try:
+    for sells_at, want in [(None, (W.RESTOCK_TRIES, 'credit shield potions out')), (2, (2, 'foot'))]:
+        trips, bag = [], [(100, 14)]
+
+        async def gold_stock(io, record, stage):
+            record[stage + '_bag'] = {'bank': 8000}
+            return bag[0]
+
+        async def shut_camp(io, ex, state, shop, record):
+            io.clock += 60.0
+            trips.append(io.clock)
+            if len(trips) == sells_at:
+                bag[0] = (100, 100)
+            record.update(requested=(0, 86), after=bag[0], gold_left=8000)
+            return 'foot'
+
+        async def near_leg(io, ex, state, t, near):
+            return 'foot'
+        W.potion_stock, W.camp_supplies, W.continuous_leg = gold_stock, shut_camp, near_leg
+        W.CROWD.clear()
+        rich = Hunter(Map(), 'Rich', every=30.0, need=2)
+        rich.mana_role = lambda: 'shield'
+        how = asyncio.run(W.story_credit(rich, rich, W.new_state([], {}), dict(kill_step, restock={'n': 'Veyra'}), {}))
+        eq((len(trips), how), want, 'the purchase works on trip %s' % sells_at)
+finally:
+    W.continuous_leg, W.camp_supplies, W.potion_stock = original
+    W.CROWD.clear()
+
+# a boss the server credited counts wherever the fight ended (review of #870): the bot walks back, and a way back that fails is no lost act
+original = (W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree)
+try:
+    spot = (1006, 1000, 7)
+    duel = {'id': 'story', 'kind': 'act', 'name': 'Duel', 'start': (1000, 1000, 7),
+            'targets': [dict(W.target('act:a:boss', 'boss', 'act:a', spot, 'Guardian'), act_index=0, step=5)]}
+
+    async def no_stock(io, record, stage):
+        return None
+
+    async def no_tree(io, state):
+        return None
+    for back, credit, want in [('foot', 'foot', 'ok'), ('stuck', 'foot', 'ok'), ('foot', 'quest credit not observed', 'fail')]:
+        legs = []
+
+        async def far_credit(io, ex, state, t, record=None):
+            io.pos = io.last_pos = (1006 + 43, 1000, 7)   # where the reviewer's 180 s fight left it
+            return credit
+
+        async def leg(io, ex, state, t, near):
+            legs.append(near)
+            how = 'foot' if len(legs) == 1 else back
+            if how == 'foot':
+                io.pos = io.last_pos = spot
+            return how
+        W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree = leg, far_credit, no_stock, no_tree
+        duelist = Bot(Map(), 'Duelist')
+        st = W.new_state([duel], {})
+        asyncio.run(W.walk_foot(duelist, duelist, st, duel))
+        got = st['rows'][0]
+        eq((got['result'], (got.get('supplies') or {}).get('boss_return')),
+           (want, {'from': [1049, 1000, 7], 'how': back} if credit == 'foot' else None), 'credit %s, way back %s' % (credit, back))
+finally:
+    W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree = original
 eq([W.gold_of(b) for b in ({'bank': 5, 'money': 7}, {'bank': 5}, {}, None)], [12, 5, None, None], 'gold_of: None when nobody said')
 
 # the refill buys potions the gold pays for, not a few strong ones

@@ -116,12 +116,14 @@ GRIND_POTION_FLOOR = 60
 # Live run 50846565845: the level 42 Mystic ran out of mana potions, drank 104 health potions in 4 min and died 2 s after the last; the
 # leg watched the mana potions only. Under GRIND_HEALTH_FLOOR health potions it breaks off as well; the read under GRIND_RESTOCK[0] sends it to town.
 GRIND_HEALTH_FLOOR = 25
-# Matrix 51116573334: eight bots ended with 29-39 mana potions, some with 8,000 to 23,000 gold: one trip that left them under
-# GRIND_RESTOCK barred every later one (`dry`), and under the floor the step ended. Now (restock_move) a dry bot goes back once it holds
-# the gold of RESTOCK_POTIONS more, or under a floor RESTOCK_RETRY s after its last trip (the Loot Buyer takes what it hunted). The step
-# ends only under POTION_RESERVE (health, a shield bot's mana), when the trip just made could not fill it.
+# Matrix 51116573334: eight bots ended with 29-39 mana potions and 22 to 9,858 gold, seven of them with 2,060 or more: one trip that left
+# them under GRIND_RESTOCK barred every later one (`dry`), and under the floor the step ended. Now (restock_move) a dry bot goes back once
+# it holds the gold of RESTOCK_POTIONS more, or under a floor RESTOCK_RETRY s after its last trip (the Loot Buyer takes what it hunted).
+# A trip that left it that gold bought nothing (the NPC's window did not open): it goes again at once, RESTOCK_TRIES trips in a row at
+# most (restock_failed). The step ends only under POTION_RESERVE (health, a shield bot's mana), when the trips could not fill it.
 RESTOCK_POTIONS = 20
 RESTOCK_RETRY = 300.0
+RESTOCK_TRIES = 3
 POTION_RESERVE = (12, 15)
 BOSS_FLOOR = (25, 40)     # health and a shield bot's mana potions without which no bot leaves for a boss (it cannot shop in the fight)
 RECOVER_SECS = 30         # seconds a bot restores its pools, and ends the fight it is in, before the next pack
@@ -650,7 +652,7 @@ def restock_low(held):
 
 def restock_move(held, gold, dry, now, level, shield):
     """what a hunting bot does about its potions: 'hunt', 'trip' (to the act's apothecary), or the line that ends the step: 'health',
-    'shield'. `dry`: None, or {'gold', 'at'} of the last trip that left it under GRIND_RESTOCK"""
+    'shield'. `dry`: None, or the last trip that left it under GRIND_RESTOCK (dry_after)"""
     if not restock_low(held):
         return 'hunt'
     if not dry:
@@ -659,7 +661,7 @@ def restock_move(held, gold, dry, now, level, shield):
     price = POTION_TIERS['mana'][0][3] if under else potion_tier('mana', level)[3]
     if gold is not None and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * price:
         return 'trip'
-    if under and now - dry['at'] >= RESTOCK_RETRY:
+    if under and (now - dry['at'] >= RESTOCK_RETRY or 0 < dry.get('failed', 0) < RESTOCK_TRIES):
         return 'trip'
     if held[0] < POTION_RESERVE[0]:
         return 'health'
@@ -668,10 +670,22 @@ def restock_move(held, gold, dry, now, level, shield):
     return 'hunt'
 
 
-def dry_after(trip, now):
-    """the `dry` record of a trip to town: None when it filled the bag to GRIND_RESTOCK"""
+def restock_failed(trip):
+    """True when a trip to town left the bag under GRIND_RESTOCK with the gold of RESTOCK_POTIONS plain potions in hand: the purchase
+    failed. An order of nothing is no failure: the bag had no room or capacity for more"""
     after = trip.get('after') or trip.get('before')
-    return None if after and not restock_low(after) else {'gold': trip.get('gold_left'), 'at': now}
+    if after and not restock_low(after) or not any(trip.get('requested') or (1,)):
+        return False
+    return (trip.get('gold_left') or 0) >= RESTOCK_POTIONS * POTION_TIERS['mana'][0][3]
+
+
+def dry_after(trip, now, dry=None):
+    """the `dry` record of a trip to town, {'gold', 'at', 'failed'}: None when it filled the bag to GRIND_RESTOCK. `dry`: the record
+    before it; `failed`: the trips in a row whose purchase failed"""
+    after = trip.get('after') or trip.get('before')
+    if after and not restock_low(after):
+        return None
+    return {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip) else 0}
 
 
 async def credit_supplies(io, ex, state, t, record, dry):
@@ -707,7 +721,7 @@ async def credit_supplies(io, ex, state, t, record, dry):
     after = trip.get('after') or trip.get('before')
     if after:
         record['held'] = list(after)
-    dry = state['dry'] = dry_after(trip, io.now())   # it outlives the step: the next one knows the trip was made
+    dry = state['dry'] = dry_after(trip, io.now(), dry)   # it outlives the step: the next one knows the trip was made
     return 'foot', dry, after
 
 
@@ -1084,7 +1098,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how
-                dry = state['dry'] = dry_after(trip, io.now())
+                dry = state['dry'] = dry_after(trip, io.now(), dry)
                 todo = []
                 continue
         # A temple or restock on another floor must not waive the gate. Route back to the hunt.
@@ -1412,6 +1426,7 @@ async def walk_foot(io, ex, state, region):
         bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
+        credited = False   # the server gave the act for the boss's death
         trees = len(state.get('tree', []))
         if region['id'] == 'story':
             await story_tree(io, state)   # O1048
@@ -1428,9 +1443,15 @@ async def walk_foot(io, ex, state, region):
                 supplies['level_gate'] = gate
             if how == 'foot' and t.get('restock') and not t.get('shop') and io.alive():
                 # A last kill can level the bot just as it runs out. Check before crossing the next zone.
-                how, _, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'))
+                for _ in range(RESTOCK_TRIES):
+                    how, dry, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'))
+                    if how != 'foot' or not dry or not 0 < dry.get('failed', 0) < RESTOCK_TRIES or not io.alive():
+                        break
             if how == 'foot' and t.get('shop') and not (prior and 'recovery' in supplies and not gate):
-                how = await camp_supplies(io, ex, state, t['shop'], supplies)
+                for i in range(RESTOCK_TRIES):
+                    how = await camp_supplies(io, ex, state, dict(t['shop'], gambler=None) if i else t['shop'], supplies)
+                    if how != 'foot' or not restock_failed(supplies) or not io.alive():
+                        break
             if region['id'] == 'story' and how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 held = supplies['departure'] = await potion_stock(io, supplies, 'departure')
                 if held and (t.get('restock') or t.get('shop')):
@@ -1451,9 +1472,11 @@ async def walk_foot(io, ex, state, region):
             how = await story_credit(io, ex, state, t, credit)
             if credit:
                 supplies['credit'] = credit   # the kill step's own trips to the apothecary
-            at = await where(io) if how == 'foot' and t['kind'] == 'boss' and io.alive() else None
-            if at and at[2] == goal[2] and near < cheb(at, goal) <= 4 * TC.STORY_KITE_STEPS:
-                how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)   # it kept its distance: back to the boss's spot
+            credited = how == 'foot' and t['kind'] == 'boss'
+            at = await where(io) if credited and io.alive() else None
+            if at and not arrived(t, at, goal, near):
+                # it kept its distance: back to the boss's spot. The act is won wherever it stands: a way that fails is noted, no failure
+                supplies['boss_return'] = {'from': list(at), 'how': await continuous_leg(io, ex, state, dict(t, kind='spot'), near)}
         if region['id'] == 'story' and io.alive():
             supplies['arrival'] = await potion_stock(io, supplies, 'arrival')
         end = await where(io) if io.alive() else None
@@ -1467,7 +1490,7 @@ async def walk_foot(io, ex, state, region):
             how = 'last-resort flee (%s)' % last_resort(io)
         elif not io.alive() or fled_since(io, began) or state['teleports']:
             how = 'interrupted'
-        elif how == 'foot' and not arrived(t, end, goal, near):
+        elif how == 'foot' and not (credited and end) and not arrived(t, end, goal, near):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         # every death in the target (its level gate and supply trips too) is the story's (run 50965396987: 29 in the report, 41 in the console)

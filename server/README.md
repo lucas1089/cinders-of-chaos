@@ -12751,14 +12751,17 @@ Every other run keeps the joined packet.
 
 **Fight.** `TC.story_retreat_due` steps back with 3 monsters within 2 tiles at 70 % of the pool or less, with 5 at any pool, or at 55 % with 2
 on it (the pool is the mana of a shield bot, the health of any other). `foot_retreat_due` still counts too. A ranged class steps off a
-monster at its side along its own trail (`ExploreIO.keep_distance`: 1.5 s between steps, 8 a fight). With 2 or more on it the bot pulls no
+monster at its side along its own trail (`ExploreIO.keep_distance`: 1.5 s between steps, 8 in a row, then 20 s of casting). No such step
+leads farther than 8 tiles (`STORY_KITE_LEASH`) from where the fight began, however long it lasts; a retreat may leave that circle. After a
+boss the server credited the bot walks back to its spot; the act counts even when that way fails (`supplies.boss_return`). With 2 or more on it the bot pulls no
 other monster and fights on where it stands, 45 s at most.
 
 **Potions and the end of a step** (`restock_move`). Under 35 health or 100 mana potions it walks to the act's apothecary. When the gold does
 not pay the strong potions whole it buys a cheaper kind (`afford_tier`). A trip that leaves the bag low does not end the step any more: it
-goes back with the gold of 20 more potions, or under the floor (25 health, 60 mana) five minutes after the last trip. The old rule ended
-eight bots with 29-39 mana potions left. Now a step ends only under `POTION_RESERVE` (12 health, 15 mana for a shield bot) when the trip just
-made could not fill it. No bot leaves for a boss under 25 health or 40 mana potions.
+goes back with the gold of 20 more potions, or under the floor (25 health, 60 mana) five minutes after the last trip. A trip that left it the gold of 20 plain potions bought nothing (the NPC's window did not open): under
+the floor it goes again at once, 3 trips in a row at most (`RESTOCK_TRIES`, `restock_failed`). The old rule ended
+eight bots with 29-39 mana potions left and 22 to 9,858 gold. Now a step ends only under `POTION_RESERVE` (12 health, 15 mana for a shield bot) when the trips
+could not fill it. No bot leaves for a boss under 25 health or 40 mana potions.
 
 Tests: `tester_worldwalk_test.py`, `testers_test.py`, `tools/ci/live_testers_test.py`, `tests/tester_helper_test.lua`.
 

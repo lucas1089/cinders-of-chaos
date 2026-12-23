@@ -1881,7 +1881,8 @@ class ExploreIO(JourneyIO):
             return TC.in_fight(self.now(), self.bot.hit_at, self.bot.health_hist, TC.STORY_HIT_WINDOW)
         return self.bot.in_fight(self.now())
 
-    kite_at, kite_n = -1e9, 0   # the last step off a monster at its side and how many in this fight (keep_distance)
+    kite_at, kite_n = -1e9, 0   # the last step off a monster at its side and how many in a row (keep_distance)
+    fight_from = None   # the tile the bot began to step back from; its next own step to a target forgets it (walk)
 
     def story(self):
         """the campaign's story walk: the kit, retreat, distance and supply rules of its own"""
@@ -1913,6 +1914,7 @@ class ExploreIO(JourneyIO):
     async def keep_distance(self):
         """A ranged class of the story steps off a monster at its side, back along its own trail first (tester_fight.kite_step).
         fight_moves does it in free play, but `stay` holds it on the world walk. Every step is checked by walk() as any other.
+        STORY_KITE_LEASH holds the whole fight round the tile it began at; a retreat (retreat_if_due) may still leave it.
         -> True when it stepped"""
         bot, now = self.bot, self.now()
         if (not self.story() or getattr(self, 'retreating', False) or not self.alive() or getattr(bot, 'cls', None) not in FT.KITE_CLASSES
@@ -1924,6 +1926,10 @@ class ExploreIO(JourneyIO):
         foes = [f for f in self.foes_now() or () if f.get('x') is not None and f.get('y') is not None]
         if here is None or not foes or self.kite_n >= TC.STORY_KITE_STEPS:
             return False
+        if self.fight_from is None or self.fight_from[2] != here[2]:
+            self.fight_from = here
+        home = self.fight_from[:2]
+        reach = max(TC.STORY_KITE_LEASH, TWW.cheb(here, home))   # already past it (a retreat): no farther
         trail, z = self.__dict__.setdefault('trail', []), here[2]
         back = []   # the tiles of its own trail, the oldest first
         x, y = here[:2]
@@ -1933,7 +1939,7 @@ class ExploreIO(JourneyIO):
         taken, nav = {(f['x'], f['y']) for f in foes}, NAV.nav
 
         def free(px, py):
-            if (px, py) in taken:
+            if (px, py) in taken or TWW.cheb((px, py), home) > reach:
                 return False
             return (px, py) in back if nav is None else nav.walkable((px, py, z)) and not nav.is_door((px, py, z))
         step = FT.kite_step(here[:2], foes, free, back, keep=2)
@@ -1952,6 +1958,7 @@ class ExploreIO(JourneyIO):
             trail.pop()
         else:
             trail.append(step)
+            del trail[:-TC.FOOT_RETREAT_STEPS * 2]
         if hasattr(bot, 'tally_count'):
             bot.tally_count('move:kite')
         return True
@@ -2034,6 +2041,8 @@ class ExploreIO(JourneyIO):
         back = TC.foot_retreat_steps(trail)
         start = getattr(bot, 'last_pos', None)
         self.step_note('retreat ' + why, start)
+        if self.story() and self.fight_from is None:
+            self.fight_from = start
         self.retreating = True
         gone, again = 0, 0
         taken = []
@@ -2156,6 +2165,8 @@ class ExploreIO(JourneyIO):
                         self._sync_trail_z(TE.pos_of(tile.get('pos')))
                     self.step_note(reason, dest)
                     return done, None
+            if story and not getattr(self, 'retreating', False):
+                self.fight_from = None   # it walks on of its own: the next fight has its own place
             refused = bot.walk_refused
             # The engine can also answer a blocked move with "not enough
             # room". That line alone can just as easily concern inventory.

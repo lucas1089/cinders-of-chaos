@@ -680,8 +680,10 @@ STORY_POOL = 55           # percent of the pool at which it steps back with STOR
 STORY_FEW = 2             # monsters on it at which it pulls no more
 STORY_SKIRMISH = 45       # seconds it fights on where it stands while STORY_FEW or more are on it
 STORY_KITE_GAP = 1.5      # seconds between two steps off a monster at its side
-STORY_KITE_STEPS = 8      # ... at most in one fight, so it leaves neither the hunt nor the boss
+STORY_KITE_STEPS = 8      # ... at most in a row, then it stands and casts for STORY_KITE_REST
 STORY_KITE_REST = 20.0    # seconds without such a step after which the count begins anew
+STORY_KITE_LEASH = 8      # tiles from where the fight began that no such step leads past, however long it lasts (review of #870: the
+#                           count alone let a boss that follows push the bot 43 tiles away in 180 s)
 
 
 def story_retreat_due(role, health, mana, mana_max, foes, fight):
