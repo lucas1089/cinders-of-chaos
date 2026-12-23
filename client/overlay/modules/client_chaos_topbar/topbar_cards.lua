@@ -80,7 +80,6 @@ C.CARDS = {
   ['Kill Tasks'] = { 'claws', 'Kill counts for rewards' },
   ['Task Tracker'] = { 'list', 'Task progress on screen' },
   ['Quest Tracker'] = { 'scroll', 'Quest progress on screen' },
-  ['Goal Tracker'] = { 'trophy', 'Goal progress on screen' },
   ['Goal Board'] = { 'compass', 'Your next goals in one place' },
   -- Adventure > War
   ['Arena'] = { 'columns', 'Ranked player duels' },

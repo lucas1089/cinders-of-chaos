@@ -41,7 +41,7 @@ T.HUBS = {
     { id = 'rifts', name = 'Rifts', cards = { 'Rifts', 'Rift Atlas', 'Waystone Atlas', 'Ember Atlas' } },
     { id = 'trials', name = 'Trials', cards = { 'Infinity Tower', 'Ember Descent', 'Raid: Ashen Sepulchre', 'Boss Spawns' } },
     { id = 'season', name = 'Season', cards = { 'Season', 'Season Pass', 'Weekly Chest', 'Ember Cache', 'Events' } },
-    { id = 'tasks', name = 'Tasks', cards = { 'Kill Tasks', 'Task Tracker', 'Quest Tracker', 'Goal Tracker', 'Goal Board' } },
+    { id = 'tasks', name = 'Tasks', cards = { 'Kill Tasks', 'Task Tracker', 'Quest Tracker', 'Goal Board' } },
     { id = 'war', name = 'War', cards = { 'Arena', 'Battleground', 'Scorched Marches', 'Guild Siege', 'Guild Wars', 'Realm War' } },
   } },
   { id = 'trade', name = 'Trade', glyph = 'coins', tabs = {
@@ -68,7 +68,8 @@ T.CATEGORY_HUB = { character = 'hero', hunt = 'hunt', adventure = 'adventure', c
   social = 'social', system = 'system', admin = 'system' }
 
 -- entries the hubs leave out on purpose (owner decision of the hub design): still run by ChaosTopBar.run(text)
-T.DROPPED = { ['Unjustified Points'] = true, ['Crafting Tables'] = true }
+-- (Goal Tracker: the same text over the map as Quest Tracker, owner 2026-12-23)
+T.DROPPED = { ['Unjustified Points'] = true, ['Crafting Tables'] = true, ['Goal Tracker'] = true }
 -- (UI revamp batch 7: Crafting Bench, Salvage and Recipe Cube open the Forge, Salvage and Recipe Cube tabs of one
 -- Crafting window, game_crafting; the Guide is its fourth tab. Professions and Orb Exchange stay their own windows.)
 -- (UI revamp batch 8: the Passive Tree card opens the tree; its toolbar opens one Build window with the Auto build,

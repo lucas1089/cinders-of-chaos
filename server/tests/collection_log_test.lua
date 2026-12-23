@@ -218,6 +218,15 @@ eq(got[27483] and got[27483].s, 0, "a card without one is not")
 eq(got[7422] and got[7422].g, "raid", "the raid unique")
 eq(d.pity and d.pity[1].n, 114, "the pity rows")
 ok(type(d.groups) == "table" and #d.groups >= 5, "the groups")
+ChaosUberConfig = {enabled = false}
+ChaosRaidConfig.enabled, pcfg.enabled = false, false
+local filtered = X.payload(pl)
+ok(filtered.total < d.total, "disabled groups leave the cached catalog")
+for _, row in ipairs(filtered.rows) do
+	ok(row.g ~= "raid" and row.g ~= "ascended" and row.g ~= "pinnacle", "only active groups")
+end
+ChaosRaidConfig.enabled, pcfg.enabled, ChaosUberConfig.enabled = true, true, true
+eq(X.payload(pl).total, d.total, "reenabling restores the catalog")
 -- a note after the sync shows in the next one (the cache)
 X.note(pl, 7422, 1)
 ext.onExtendedOpcode(pl, 170, "sync")
