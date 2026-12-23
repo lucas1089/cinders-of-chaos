@@ -8,6 +8,7 @@ const G = require('./static/editor_gen.js');
 require('./static/editor_shape.js');
 require('./static/editor_kinds.js');
 const K = require('./static/editor_learned.js');
+const M = require('./static/editor_build.js');
 K.setModel(JSON.parse(fs.readFileSync(__dirname + '/data/map_model.json', 'utf8')));
 const argv = process.argv.slice(2).filter((a) => !/^--/.test(a));
 const raw = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
@@ -249,6 +250,58 @@ test('the black goes on with the water of an island and the rock of a cave, and 
   const [sea, wet] = run('ilha', 'floresta'); assert.ok(wet.every((k) => cat.water.has(cat.groundName(sea.get(...unkey(k))))));
   const [cave, dark] = run('caverna', 'caverna'); assert.ok(dark.every((k) => !cat.walkable(cave.get(...unkey(k)), true)));
   const beside = C.rectKeys(103, 60, 108, 99, 7), [both] = run('caverna', 'caverna', beside); assert.ok(beside.every((k) => cat.groundName(both.get(...unkey(k))) === lush));
+});
+// ---- waterfalls and building models (O1070)
+if (!argv[2]) for (const id of M.fallIds(cat)) if (!cat.isGround(id)) cat.learn(id, { o: 5, b: M.falls(cat).some((s) => ['s', 'e'].some((h) => s[h] && s[h].falls.includes(id))) ? 1 : 0 });
+const mound = (h) => { const m = world(40, 40, lush), tx = new C.Tx(m, cat), f = (z, a, b, c, d, n) => C.rectKeys(a, b, c, d, z).forEach((k) => C.setGround(tx, ...unkey(k), cat.grounds[n].items, C.rng(1), true)); for (let k = 0; k < h; k++) f(7 - k, 10, 8, 24, 20, 'mountain'); f(7 - h, 11, 9, 23, 19, sand); C.borderize(tx, C.rectKeys(9, 7, 25, 21, 7)); tx.commit(); return m; };
+test('a fall takes the pieces of its set down one to four floors, south and east', () => {
+  assert.strictEqual(M.falls(cat).length, 7);
+  for (const s of M.falls(cat)) for (const h of ['s', 'e']) for (let q = 1; q <= 4; q++) {
+    const m = mound(q), tx = new C.Tx(m, cat), at = M.near(tx, s, h, h === 's' ? 17 : 24, h === 's' ? 20 : 14, 7, 2, 4), label = s.key + h + q;
+    if (!s[h]) { assert.ok(at.why, label); continue; }
+    assert.ok(!at.why, label + ' ' + at.why); assert.strictEqual(at.height, q, label); const got = M.lay(tx, s, at, { lake: 3 }, 4); assert.ok(!got.why, label + ' ' + got.why); tx.commit();
+    for (const [x, y, z, id, part] of M.pieces(s, h, at.x, at.y, at.z, q)) { const t = m.get(x, y, z); assert.ok(t && (part === 'pool' || part === 'source' ? cat.groundName(t) === cat.groundOf.get(id) : t[2].some((i) => C.idOf(i) === id)), `${label} ${part} ${x},${y},${z}`); if (part === 'fall') assert.ok(!cat.walkable(t), label + ' open face'); }
+  }
+});
+test('no fall where there is no cliff, over a house or from under the ground to the surface', () => {
+  const s = M.setOf(cat, 'classic'), flat = new C.Tx(world(30, 30, lush), cat); assert.ok(M.near(flat, s, '', 15, 15, 7, 4, 4).why);
+  const m = mound(1); m.set(17, 21, 7, [0, 5, m.get(17, 21, 7)[2]]); assert.ok(M.site(new C.Tx(m, cat), s, 's', 17, 20, 7, 4).why); const w = world(30, 30, 'cave', 8); assert.ok(M.raise(new C.Tx(w, cat), s, 's', 15, 15, 8, 1, 'caverna', {}, 1).why);
+});
+test('a rock raised for a fall holds it, and a lake never cuts a way in two', () => {
+  for (const s of M.falls(cat)) for (const h of ['s', 'e']) for (let q = 1; q <= 3; q++) { if (!s[h]) continue; const m = world(60, 60, lush), tx = new C.Tx(m, cat), got = M.raise(tx, s, h, 30, 30, 7, q, 'floresta', { lake: 4 }, 11 * q); assert.ok(!got.why, s.key + h + q + ' ' + got.why); assert.strictEqual(got.height, q); }
+  const m = new C.World(), t0 = new C.Tx(m, cat), s = M.setOf(cat, 'jade'); C.rectKeys(10, 8, 24, 20, 7).forEach((k) => C.setGround(t0, ...unkey(k), cat.grounds.mountain.items, C.rng(1), true)); C.rectKeys(11, 9, 23, 19, 6).forEach((k) => C.setGround(t0, ...unkey(k), cat.grounds[sand].items, C.rng(1), true)); C.paintGround(t0, C.rectKeys(5, 21, 30, 25, 7), sand, {}, C.rng(1)); t0.commit();
+  const tx = new C.Tx(m, cat), at = M.near(tx, s, 's', 17, 20, 7, 1, 4), got = M.lay(tx, s, at, { lake: 8 }, 3); assert.ok(!got.why, got.why); assert.ok(C.reach((x, y, z) => tx.get(x, y, z), cat, key(6, 24, 7)).has(key(29, 24, 7)), 'cut');
+});
+test('the generators with falls lay them', () => {
+  for (const k of ['cachoeira', 'vale_cachoeiras']) for (const theme of ['floresta', 'gelo', 'pantano', 'deserto', 'caverna']) for (let q = 1; q <= 6; q++) { const w = 40 + q * 4, p = G.make(k, w, 40, q, {}), tx = new C.Tx(new C.World(), cat); G.paintPlan(tx, p, 50, 50, 6, theme, q, { spawns: false }); assert.strictEqual(p.fallsLaid, p.falls.length, `${k} ${theme} ${q}: ${p.fallsLaid} of ${p.falls.length}`); }
+});
+test('every ready model is sound in all four turns and mirrored', () => {
+  assert.ok(M.READY.length >= 14); assert.strictEqual(new Set(M.READY.map((m) => m.key)).size, M.READY.length);
+  for (const m of M.READY) { assert.deepStrictEqual(M.check(m, cat), [], m.name); assert.deepStrictEqual(M.norm(JSON.parse(JSON.stringify(m))), m); assert.deepStrictEqual(M.rotate(M.rotate(M.rotate(M.rotate(m)))), m, m.name); assert.deepStrictEqual(M.mirror(M.mirror(m)), m); assert.strictEqual(M.check(M.mirror(m), cat).filter((q) => q.bad).length, 0, m.name); }
+});
+test('a model stands on the map as drawn, with its house, zone and birth place', () => {
+  for (const m of M.READY) for (const theme of ['pedra', 'deserto', 'cripta']) {
+    const w = world(40, 40, lush), tx = new C.Tx(w, cat), got = M.place(tx, m, 8, 8, 7, theme, 3); tx.commit();
+    m.floors.forEach((f, i) => { f.rows.forEach((row, y) => [...row].forEach((c, x) => { const t = w.get(8 + x, 8 + y, 7 - i); if (c === '#') assert.ok(cat.wallAt(t), m.name); if (c === '+') assert.strictEqual(cat.wallAt(t).kind, 'door', m.name); if (c === ' ') assert.ok(!cat.wallAt(t)); })); });
+    assert.strictEqual(got.houses.length, m.kind === 'house' ? 1 : 0); assert.strictEqual(got.towns.length, m.town ? 1 : 0); if (m.town) { assert.deepStrictEqual(got.towns[0], [8 + m.town[0], 8 + m.town[1], 7]); assert.ok(w.get(...got.towns[0])[0] & 1); }
+    const n = m.floors.reduce((a, f) => a + f.things.length, 0); assert.strictEqual(got.things, n, m.name + ' ' + theme + ': a thing is missing');
+  }
+});
+test('a model read back from the map is the one laid', () => {
+  for (const key2 of ['casa_l', 'loja_balcao', 'depot_grande', 'sobrado']) { const m = M.READY.find((q) => q.key === key2), w = new C.World(), tx = new C.Tx(w, cat); M.place(tx, m, 8, 8, 7, 'pedra', 3); tx.commit(); const got = M.capture((x, y, z) => w.get(x, y, z), cat, C.rectKeys(8, 8, 7 + m.w, 7 + m.h, 7), 'x'); assert.strictEqual(got.floors.length, m.floors.length, key2); m.floors.forEach((f, i) => { f.rows.forEach((row, y) => assert.strictEqual(got.floors[i].rows[y].replace(/[,":]/g, '.'), row.replace(/[,":]/g, '.'), key2 + ' ' + i + ' ' + y)); assert.strictEqual(got.floors[i].things.length, f.things.length); }); }
+});
+test('a broken model is refused in words', () => {
+  const m = M.blank(7, 6, 'depot'), say = () => M.check(m, cat).filter((q) => q.bad).map((q) => q.text).join(); assert.ok(/porta/.test(say())); M.put(m, 3, 5, 0, '+'); assert.ok(/armários/.test(say())); m.floors[0].things.push([1, 1, 'locker']); assert.strictEqual(say(), ''); m.floors[0].things.push([3, 3, 'stairs']); assert.ok(/andar acima/.test(say()));
+  for (const bad of [null, {}, { w: 5, h: 5, floors: [] }, { w: 500, h: 5, floors: [{}] }, { w: 'x', h: 5, floors: [{}] }]) assert.throws(() => M.norm(bad)); const q = M.norm({ w: 4, h: 4, name: 'a', floors: [{ rows: ['####', '#<>#'], things: [[1, 1, 'constructor'], [9, 9, 'light'], [1, 1, 1740], [1, 1, 'light']] }] }); assert.strictEqual(q.floors[0].rows[1], '#  #'); assert.strictEqual(q.floors[0].things.length, 2);
+});
+test('the towns build with the models of the owner, and as before without them', () => {
+  const plain = JSON.stringify([...G.make('cidade', 70, 60, 5, {}).floors[0]]);
+  // a building larger than the usual lot gets a larger lot, and one no lot can take is named
+  const wideHouse = M.READY.find((m) => m.key === 'casa_patio'), huge = Object.assign(M.blank(40, 30, 'house'), { key: 'huge', name: 'Enorme' });
+  try { for (const k of ['cidade', 'cidade_radial']) { G.models = [wideHouse]; G.modelsTry.clear(); G.modelsFit.clear(); const p = G.make(k, 64, 52, 5, {}); assert.ok(G.modelsFit.has('casa_patio'), k); assert.ok(p.towns.length, k + ' keeps its temple'); assert.deepEqual(G.modelsLeft(), []); G.models = [huge]; G.modelsTry.clear(); G.modelsFit.clear(); G.make(k, 64, 52, 5, {}); assert.deepEqual(G.modelsLeft(), ['Enorme'], k); } } finally { G.models = null; }
+  G.models = M.READY.filter((m) => m.kind !== 'other');
+  try { for (const k of ['cidade', 'aldeia', 'cidade_radial', 'bairro', 'cidade_real']) { if (!G.KINDS[k]) continue; for (const q of [70, 96]) { const p = G.make(k, q, q, 5, {}), w = new C.World(), tx = new C.Tx(w, cat), got = G.paintPlan(tx, p, 20, 20, 7, 'pedra', 5, { spawns: false }); assert.ok(p.things.some((t) => t.force), k); for (const t of got.towns) assert.ok(cat.walkable(tx.get(...t), true), k + ' birth place'); for (const h of got.houses) assert.ok(cat.walkable(tx.get(...h.entry), true), k + ' ' + q + ' entry ' + h.entry); } } } finally { G.models = null; }
+  assert.strictEqual(JSON.stringify([...G.make('cidade', 70, 60, 5, {}).floors[0]]), plain);
 });
 test('a tent of 2 x 2 stands whole, and a town in rings has houses at every size', () => {
   const w = new C.World(), tx = new C.Tx(w, cat), at = G.EXTRA.tenda[0]; G.paintPlan(tx, G.make('acampamento', 44, 36, 5, {}), 100, 100, 7, 'floresta', 5, { decor: 0, spawns: false });

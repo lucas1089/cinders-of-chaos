@@ -11,7 +11,7 @@
   class Plan {
     constructor(w, h, floors, fill) {
       this.w = w; this.h = h; this.floors = Array.from({ length: floors || 1 }, () => new Uint8Array(w * h).fill(fill || VOID));
-      this.things = []; this.spawns = []; this.houses = []; this.links = []; this.zones = []; this.rooms = []; this.towns = []; this.keep = new Set(); this.notes = [];
+      this.things = []; this.spawns = []; this.houses = []; this.links = []; this.zones = []; this.rooms = []; this.towns = []; this.keep = new Set(); this.notes = []; this.falls = [];
     }
     in(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h; }
     get(x, y, f) { return this.in(x, y) ? this.floors[f || 0][y * this.w + x] : VOID; }
@@ -349,6 +349,7 @@
   // ---------------------------------------------------------------- towns
   /** kind of a building -> its rooms and things; the door is on the south side, toward its street */
   function building(p, x0, y0, x1, y1, kind, r) {
+    const own = api.models && api.fromModel && api.fromModel(p, x0, y0, x1, y1, kind, r); if (own) return own;
     p.room(x0, y0, x1, y1);
     const dx = r.int(x0 + 2, x1 - 2), mid = (x0 + x1) >> 1;
     p.set(kind === 'temple' || kind === 'depot' ? mid : dx, y1, DOOR);
@@ -358,9 +359,12 @@
     else p.add(x0 + 1, y0 + 1, 'light');
     if (kind === 'house') p.houses.push({ x0, y0, x1, y1, door: [dx, y1 + 1] });
     if (kind === 'temple' || kind === 'depot') p.zones.push({ x0, y0, x1, y1, flag: 1 });
+    return null;
   }
   function city(w, h, r, o) {
-    const p = new Plan(w, h, 1, GARDEN), walled = o.walled !== false, m = walled ? 3 : 1, bw = 10, bh = 9, street = 3;
+    const p = new Plan(w, h, 1, GARDEN), walled = o.walled !== false, m = walled ? 3 : 1, street = 3, lot = api.modelLot ? api.modelLot() : [0, 0];
+    // the owner's buildings may ask for larger lots, as long as three by three of them stay
+    const wide = (size, need, least) => Math.max(least, Math.min(need, Math.floor((size - 2 * m - street) / 3) - street)), bw = wide(w, lot[0] + 1, 10), bh = wide(h, lot[1] + 3, 9);
     if (walled) { p.frame(0, 0, w - 1, h - 1, WALL); }
     const cols = Math.max(1, Math.floor((w - 2 * m - street) / (bw + street))), rows = Math.max(1, Math.floor((h - 2 * m - street) / (bh + street)));
     const ox = Math.floor((w - (cols * (bw + street) + street)) / 2), oy = Math.floor((h - (rows * (bh + street) + street)) / 2);
@@ -378,9 +382,9 @@
       else if (kind === 'park') { p.disc((x0 + x1) >> 1, (y0 + y1) >> 1, 2, WATER); p.park = true; }
       else {
         const x = r.int(0, 1), yy = kind === 'house' ? r.int(0, 2) : 0;
-        building(p, x0, y0 + yy, x1 - x, y1 - 1, kind, r);
+        const own = building(p, x0, y0 + yy, x1 - x, y1 - 1, kind, r);
         p.rooms.push([x0, y0 + yy, x1 - x, y1 - 1, 0]);
-        if (kind === 'temple') { const t = [(x0 + x1 - x) >> 1, y0 + yy + 4]; p.towns.push(t); p.keep.add(p.k(...t, 0)); }
+        if (kind === 'temple') { const t = own && own.town ? own.town.slice(0, 2) : [(x0 + x1 - x) >> 1, y0 + yy + 4]; p.towns.push(t); p.keep.add(p.k(...t, 0)); }
       }
     });
     if (walled) {
@@ -453,7 +457,7 @@
       const X = x0 + t.x, Y = y0 + t.y, Z = z0 + t.f;
       if (!ok(X, Y)) continue;
       const pc = cat.pieces, group = THINGS[t.what] && cat.doodads[THINGS[t.what]];
-      const extra = EXTRA[t.what], id = t.what === 'locker' ? { i: pc.lockers[0], dp: opt.depot || 1 } : pc[t.what] || (group && pick(group.items, r)) || (extra && extra[0][r.int(0, extra[0].length - 1)]);
+      const extra = EXTRA[t.what], id = t.what === 'locker' ? { i: pc.lockers[0], dp: opt.depot || 1 } : typeof t.what === 'number' ? t.what : pc[t.what] || (group && pick(group.items, r)) || (extra && extra[0][r.int(0, extra[0].length - 1)]);
       if (!id) continue;
       if (extra && extra[2]) { // a thing of 2 x 2 tiles: all four free, or none of it
         const n = r.int(0, extra[0].length / 4 - 1) * 4, at = [0, 1, 2, 3].map((i) => [X + (i % 2), Y + (i >> 1), extra[0][n + i]]);
@@ -463,6 +467,7 @@
         continue;
       }
       if (extra) { const known = cat.facts.get(id); if (known && (known.unk || known.o === 0)) continue; if (!known) cat.learn(id, { o: 5, b: extra[1] }); }
+      if (t.force) { const q = tx.get(X, Y, Z); if (!q || cat.wallAt(q) || (typeof t.what !== 'number' && !cat.walkable(q, true) && !/^(light|bandeira)$/.test(t.what))) continue; tx.set(X, Y, Z, [q[0], q[1], [...q[2], id]]); out.things++; continue; } // a model says where its things stand
       if ((group || extra || /^(counter|shelf|chest)/.test(t.what)) && !cat.walkable(tx.get(X, Y, Z), true)) continue;
       if (/^(counter|shelf)/.test(t.what) || ((group || extra || t.what === 'chest') && cat.fact(id).b)) { // a light or a pillar never stands where it would close a way
         const on = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]].map(([a, b]) => cat.walkable(tx.get(X + a, Y + b, Z), true));
@@ -471,9 +476,10 @@
       if (t.what === 'stairs_top') { const q = tx.get(X, Y, Z) || [0, 0, []]; tx.set(X, Y, Z, [q[0], q[1], [id, ...q[2].filter((i) => !cat.isGround(i) && !cat.borderIds.has(C.idOf(i)))]]); }
       else { const q = tx.get(X, Y, Z); if (q) { tx.set(X, Y, Z, [q[0], q[1], [...q[2], id]]); out.things++; } }
     }
-    for (const q of plan.zones) for (let y = q.y0; y <= q.y1; y++) for (let x = q.x0; x <= q.x1; x++) if (ok(x0 + x, y0 + y)) C.setFlag(tx, [key(x0 + x, y0 + y, z0)], q.flag, true);
-    plan.houses.forEach((q) => out.houses.push({ x0: x0 + q.x0, y0: y0 + q.y0, x1: x0 + q.x1, y1: y0 + q.y1, z: z0, entry: [x0 + q.door[0], y0 + q.door[1], z0] }));
-    plan.towns.forEach(([x, y]) => out.towns.push([x0 + x, y0 + y, z0]));
+    for (const q of plan.zones) if (q.cells) C.setFlag(tx, q.cells.filter((c) => ok(x0 + c[0], y0 + c[1])).map((c) => key(x0 + c[0], y0 + c[1], z0 + c[2])), q.flag, true); else for (let y = q.y0; y <= q.y1; y++) for (let x = q.x0; x <= q.x1; x++) if (ok(x0 + x, y0 + y)) C.setFlag(tx, [key(x0 + x, y0 + y, z0)], q.flag, true);
+    plan.houses.forEach((q) => out.houses.push({ x0: x0 + q.x0, y0: y0 + q.y0, x1: x0 + q.x1, y1: y0 + q.y1, z: z0, entry: [x0 + q.door[0], y0 + q.door[1], z0 + (q.door[2] || 0)], keys: q.cells && q.cells.map((c) => key(x0 + c[0], y0 + c[1], z0 + c[2])) }));
+    plan.towns.forEach(([x, y, f]) => out.towns.push([x0 + x, y0 + y, z0 + (f || 0)]));
+    if (plan.falls.length && api.layFalls) { const got = api.layFalls(tx, plan, x0, y0, z0, typeof themeKey === 'string' ? themeKey : '', seed); for (const k of got) { const p = C.unkey(k); used.add(plan.k(p[0] - x0, p[1] - y0, p[2] - z0)); } const have = new Set(keys); for (const k of got) if (!have.has(k)) { have.add(k); keys.push(k); } }
     if (opt.decor !== 0) out.things += dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok);
     if (plan.boss && opt.boss) out.spawns.push({ x: x0 + plan.boss[0], y: y0 + plan.boss[1], z: z0, r: 1, m: [[opt.boss, 0, 0, opt.bossTime || 3600, 0, 2]] });
     if (opt.spawns !== false && plan.packs) out.spawns = out.spawns.concat(packs(plan, x0, y0, z0, r, opt.monsters || ['Rat'], opt.spawnTime || 60, used, tx, ok));

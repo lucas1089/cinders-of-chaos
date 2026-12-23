@@ -259,7 +259,7 @@
     }
     g.globalAlpha = 1;
   }
-  E.drawItem = drawItem;
+  E.drawItem = drawItem; E.drawTile = drawTile;
   E.screen = (x, y) => { const s = E.cam.tile, c = E.canvas; return [Math.round((x - E.cam.x) * s + c.w / 2), Math.round((y - E.cam.y) * s + c.h / 2)]; };
   E.tileAt = (mx, my) => { const s = E.cam.tile, c = E.canvas; return [Math.floor((mx - Math.round(c.w / 2)) / s + E.cam.x), Math.floor((my - Math.round(c.h / 2)) / s + E.cam.y)]; };
   function visible(pad) { const s = E.cam.tile, c = E.canvas, a = E.tileAt(0, 0), b = E.tileAt(c.w, c.h); return [Math.max(0, a[0] - 1), Math.max(0, a[1] - 1), Math.min(65535, b[0] + (s < 10 ? 0 : pad)), Math.min(65535, b[1] + (s < 10 ? 0 : pad))]; }

@@ -111,7 +111,7 @@ Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --l
 
 | Onde | O que faz |
 |---|---|
-| `Geradores` | 131, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
+| `Geradores` | 133, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
 | `Detalhar` | Passa por cima do que já está no mapa: manchas de outro chão, luz nas paredes e decoração do bioma. Não mexe no que existe nem fecha passagem. |
 | `Contorno` | Orgânico, com braços, raiz, meia-lua, estrela torta, serpente, bolsões ligados ou sorteado. Vale para qualquer gerador. Escadas, chefe, casas e templo nunca são cortados. |
 | `Becos sem saída` | De 0 a 1. Cava braços tortos que não levam a lugar nenhum. Alguns terminam em um achado. |
@@ -144,6 +144,29 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
   A caixa `Preencher em volta` desliga. O botão `Preencher o preto` faz o mesmo na seleção ou na tela, em mapa já pronto.
 - **Limpar ilhas** deixa o que ainda é visto de onde se anda, para não abrir buraco preto.
 - **Também:** `Repetir a última chegada`, som de fundo com as músicas e os ambientes do jogo, a câmera desliza até o lugar e marca onde parou, `Você quis dizer` no cenário, exportar e trazer os próprios pincéis.
+
+### Cachoeiras e modelos de prédios (O1070)
+
+**Cachoeiras** (painel `Cachoeiras`, regras em `static/editor_build.js`). Sete conjuntos do par 116, da tabela `mapeditor/data/1098/cinders/cinders_waterfalls.json`.
+
+- A queda segue o mouse e se encaixa no penhasco mais perto, de 1 a 4 andares, para o sul ou o leste. A cortina só cai para o sul.
+- Ela traz a poça, um lago de tamanho à escolha, a espuma, a borda no topo e a água de onde cai.
+- O lago nunca fecha a única passagem. Quando não cabe, fica menor.
+- Sem penhasco perto, a opção `criar a rocha` levanta uma no tema escolhido.
+- `Espalhar` põe várias na seleção ou na tela. O motivo de uma recusa aparece na barra de baixo.
+- Geradores novos: `Cachoeira e lago` e `Vale das cachoeiras`. O conjunto segue o tema.
+- Um par de sprites antes do 116 não tem a arte: o painel avisa e não coloca nada.
+
+**Modelos de prédios** (painel `Modelos de prédios`). Casa, loja, depot, templo ou outro, até 60 x 60 e 3 andares.
+
+- 14 modelos prontos. `Copiar e editar` abre uma cópia no estúdio.
+- No estúdio: arraste pinta um retângulo, Shift faz só a moldura, botão direito apaga. Há desfazer, girar, espelhar, tamanho, andares, item por id e o ponto onde o jogador nasce.
+- O desenho usa os sprites reais no tema escolhido. O modelo guarda a planta, não o tema.
+- A conferência aponta porta, passagem fechada e escada sem piso. Um modelo com erro pode ser salvo, mas não colocado.
+- `Copiar da seleção` lê um prédio do mapa. O que não é parede, porta ou piso vira item por id.
+- `Nas cidades geradas` faz os geradores de cidade usarem o modelo no lugar do prédio deles. A cidade murada e a em anéis aumentam os lotes para ele caber. Se não couber, a barra do rascunho diz qual ficou sem lote. Na cidade entra só o térreo.
+- Uma casa colocada vira casa de verdade, com porta de entrada. Um templo traz o ponto da cidade.
+- Os modelos ficam na biblioteca do editor e saem em `Exportar meus pincéis`.
 
 ## Atalhos de teclado
 

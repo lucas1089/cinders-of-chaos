@@ -185,7 +185,11 @@ O que serve ao servidor sai como texto em `out/`: a Forge não muda `server/data
 
 #### 3.7.4 Chegada fluida e preto preenchido (O1069)
 
-A chegada tem três tempos sobrepostos por tile e uma névoa com a etapa enquanto gera. Todo gerador fecha em volta com água ou rocha até onde o jogador enxerga (`G.fillBlack`, testado nos 131 geradores). Detalhes: `tools/forge/README.md`.
+A chegada tem três tempos sobrepostos por tile e uma névoa com a etapa enquanto gera. Todo gerador fecha em volta com água ou rocha até onde o jogador enxerga (`G.fillBlack`, testado em todos os geradores). Detalhes: `tools/forge/README.md`.
+
+#### 3.7.5 Cachoeiras e modelos de prédios (O1070)
+
+As sete cachoeiras do par 116 se encaixam no penhasco sob o mouse e vêm em dois geradores. O estúdio de modelos desenha casa, loja, depot e templo em até 3 andares, com conferência, e as cidades geradas podem usar esses modelos. Detalhes: `tools/forge/README.md`.
 
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
