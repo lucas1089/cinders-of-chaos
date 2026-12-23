@@ -12728,13 +12728,53 @@ It wore neither: the drag came from container 0 while the backpack was open unde
 `tester_checks.gear_wear` now drags from the container the backpack is open under, the same way `wear_weapon` does for weapons (O983).
 It opens the backpack first when it is open nowhere, and it notes why a piece stays in the bag.
 
+### The campaign bot plays from the kit of a new player (O1065)
+
+Matrix 51116573334 (105 Mystic bots, 15 an act): 15 passed, all in the prologue. The run measured the bot, not the game. Everything here
+is for `--worldwalk --only story` alone (`ExploreIO.story()`, `H.storyWalk()` in the helper); no monster, price, experience or reward changed.
+None of it is proven live yet: only a new matrix can say how far the bot gets now.
+
+**Kit.** `testers.py setup` writes a `lastlogin` in the past, so the first login gave no starter kit (`newplayer_core.lua` `kitDueAtLogin`),
+and the helper gave the staff test kit instead (a level 250 wand the Mystic could not hold). The helper now calls the game's own
+`ChaosNewPlayer.giveKit` (`T.starterKit`), no copied list. The kit's coins come off the helper's bank gold, so the test gold stays the same.
+
+**Test gold.** The report names what each bot was given and did not earn: `test_gold` {setup, helper, kit, total}. Act I: 61,725 of the
+setup (`story_gold`) and 20,000 of the helper, 81,725 in all.
+
+**Deaths.** Each death writes what the bot wore, its health and mana before the last hit, the potions of each kind, the monsters near it,
+on it and in view, who hit it and where. The helper reads it on the server (`T.deathScene`, `[tester-helper] death {...}`). With no record the
+bot's own view stands in, `source` says which, and an unknown field stays unknown. It is in the activity log, `run.json` (`death_log`), the job
+report and the matrix report.
+
+**Armour.** Nine of the 15 bots of Act I died at level 35-39. The Gambler opens at 40 (`gamble_config.lua` minLevel): that is the game's rule.
+Two faults were the bot's. A bot that reached 40 in a kill step with a full bag waited for its next refill (`credit_supplies` now makes the
+first visit at once). And no bought piece was ever dragged on (330 trips, 0 dragged): the engine reads one opcode a message, so the 16 closes
+joined to the use of the backpack left it shut. The story sends the use alone; a piece that stays in the bag is worn on the next trip.
+Every other run keeps the joined packet.
+
+**Fight.** `TC.story_retreat_due` steps back with 3 monsters within 2 tiles at 70 % of the pool or less, with 5 at any pool, or at 55 % with 2
+on it (the pool is the mana of a shield bot, the health of any other). `foot_retreat_due` still counts too. A ranged class steps off a
+monster at its side along its own trail (`ExploreIO.keep_distance`: 1.5 s between steps, 8 in a row, then 20 s of casting). No such step
+leads farther than 8 tiles (`STORY_KITE_LEASH`) from where the fight began, however long it lasts; a retreat may leave that circle. After a
+boss the server credited the bot walks back to its spot; the act counts even when that way fails (`supplies.boss_return`). With 2 or more on it the bot pulls no
+other monster and fights on where it stands, 45 s at most.
+
+**Potions and the end of a step** (`restock_move`). Under 35 health or 100 mana potions it walks to the act's apothecary. When the gold does
+not pay the strong potions whole it buys a cheaper kind (`afford_tier`). A trip that leaves the bag low does not end the step any more: it
+goes back with the gold of 20 more potions, or under the floor (25 health, 60 mana) five minutes after the last trip. A trip that left it the gold of 20 plain potions bought nothing (the NPC's window did not open): under
+the floor it goes again at once, 3 trips in a row at most (`RESTOCK_TRIES`, `restock_failed`). The old rule ended
+eight bots with 29-39 mana potions left and 22 to 9,858 gold. Now a step ends only under `POTION_RESERVE` (12 health, 15 mana for a shield bot) when the trips
+could not fill it. No bot leaves for a boss under 25 health or 40 mana potions.
+
+Tests: `tester_worldwalk_test.py`, `testers_test.py`, `tools/ci/live_testers_test.py`, `tests/tester_helper_test.lua`.
+
 ### The level gate restocks on foot (O1049)
 
 Live run 49915813254 went 39 to 50 in the level gate before the Fortaleza (55-80).
 It spent every mana potion and died at 50.
 Every gated story step now carries `restock`: the apothecary of its act (loot buyer too).
 Each gate round reads the bag (`!tester count 7618 7620`).
-Under 20 health or 100 mana potions (`GRIND_RESTOCK`) it walks to the shop and buys with its own gold (`camp_supplies`).
+Under 35 health or 100 mana potions (`GRIND_RESTOCK`) it walks to the shop and buys with its own gold (`camp_supplies`).
 Then it hunts on from the nearest spot. Each trip is in the row: `supplies.level_gate.restocks`.
 
 The same run showed the O1044 bestiary rename refused by the database.
@@ -12773,7 +12813,7 @@ Live run 50846565845 lost the level 42 Mystic on the level gate's walk to the Ga
 Its mana potions ran out, it drank 104 health potions in 4 minutes and died 2 s after the last.
 For the last 2.5 minutes every tile beside it was taken: 17 failed retreats at 40214,41631, none counted stuck.
 The report also said "0 walking retreat(s)" against 22 retreats in the activity log.
-- The level gate leg watches the health potions too (`grind_health_watch`, floor `GRIND_HEALTH_FLOOR` = 25). Under it the leg breaks off for the apothecary. The bag read under 35 (`GRIND_RESTOCK`) walks there. A trip that leaves the bag under the floor ends the gate (`grind health potions out`).
+- The level gate leg watches the health potions too (`grind_health_watch`, floor `GRIND_HEALTH_FLOOR` = 25). Under it the leg breaks off for the apothecary. The bag read under 35 (`GRIND_RESTOCK`) walks there. The gate ends under `POTION_RESERVE` (O1065, `grind health potions out`).
 - A bag read sums every health potion tier the level drinks (`POTION_TIERS`, #815). A 0 potion id (O823, one stack ran out) is no 0 left, and an Everfull flask leaves the count unknown. `info` gives client ids (the stock health potion is 266), so the flask is known by its client id from `potions_config.lua` (`EVERFULL_CLIENT_IDS`), never by the server ids of the count.
 - Three failed retreats in a row within a tile, each within 30 s, are a stuck spot (`TC.foot_boxed`): step event `stuck boxed in`, the state's `boxed`, a blocked spot of the movement line.
 - The foot campaign keeps its rule of no test flee, with two counted exceptions (`TC.foot_last_flee`, flee log): boxed in, or 10 health potions or fewer left in a fight. The count is the last bag read (`potion_stock`) less the potions drunk since (`health_potions_left`). The flee sets `last_resort` once a target: every walk, wait and gate loop ends at once (`fled_since`, `walk_halt`), the row reads `last-resort flee (boxed)` or `(potions)`, and no second flee follows from the temple.
