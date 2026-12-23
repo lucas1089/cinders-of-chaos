@@ -38947,6 +38947,7 @@ there. The real folder and the database are not touched; the SQL step lists its 
   systems. `CHAOS_WORK_DIR` moves it: the folder of `chaos_kit_update.sh`, and `chaos-ctl.sh update` hands over the one set there. The error shows in the
   terminal, in `/var/lib/chaos/deploy/update-*.log` and in the update log of the admin app; the old release goes on and the checkout goes back.
   The first update to this version still uses `/tmp`: the `chaos_update.sh` that runs is the one of the release before.
+  When `/tmp` is too small for it, run that one from the shell with `TMPDIR=/var/tmp` in front.
 - Tests: `tools/install_all_lookchain_test.py`; `tools/ci/clean_install.py` runs it on a clean server.
 
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)
