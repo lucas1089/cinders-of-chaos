@@ -20,6 +20,7 @@ tools/forge/forge.json
 tools/forge/backups/
 tools/forge/data/*.cache.json
 tools/forge/out/
+tools/forge/play/
 tools/forge/data/catalog.json
 tools/forge/data/imports/
 tools/forge/data/*_profile.json

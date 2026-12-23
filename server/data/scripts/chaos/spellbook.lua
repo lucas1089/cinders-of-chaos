@@ -577,10 +577,66 @@ function Book.kitScaling(kit)
 	return "skill x weapon attack"
 end
 
+-- O1079: the area of a spell drawn tile by tile (shape "drawn", spell_shapes_core.lua): every tile a frame hits, the middle 3; a
+-- spell that turns with the caster faces north here like a wave
+function Book.drawnArea(spec)
+	if not (ChaosSpellShapes and ChaosSpellShapes.drawn) then
+		pcall(dofile, "data/scripts/chaos/spell_shapes_core.lua")
+	end
+	local S = ChaosSpellShapes
+	if not S or type(spec.frames) ~= "table" then
+		return nil
+	end
+	local set, left, right, top, bottom = {}, 0, 0, 0, 0
+	for _, fr in ipairs(spec.frames) do
+		for _, t in ipairs(not fr.warn and S.drawn(fr.rows) or {}) do
+			set[t[1] .. ":" .. t[2]] = true
+			left, right = math.min(left, t[1]), math.max(right, t[1])
+			top, bottom = math.min(top, t[2]), math.max(bottom, t[2])
+		end
+	end
+	local m = {}
+	for y = top, bottom do
+		local row = {}
+		for x = left, right do
+			row[#row + 1] = (x == 0 and y == 0) and 3 or (set[x .. ":" .. y] and 1 or 0)
+		end
+		m[#m + 1] = row
+	end
+	return m, spec.at == "self" and "caster" or "target"
+end
+
+-- the spec of a spell by name when it is drawn: an attack kit row or a new spell (new_spells_config.lua)
+function Book.drawnSpec(name)
+	local kit = Book.kitSpec(name)
+	if kit then
+		return kit.shape == "drawn" and kit or nil
+	end
+	if not (ChaosNewSpells and ChaosNewSpells.load) then
+		pcall(dofile, "data/scripts/chaos/new_spells_config.lua")
+	end
+	if ChaosNewSpells and ChaosNewSpells.load and not next(ChaosNewSpells.spells or {}) then
+		pcall(ChaosNewSpells.load)
+	end
+	for _, s in pairs(ChaosNewSpells and ChaosNewSpells.spells or {}) do
+		if s.name == name then
+			return s.shape == "drawn" and s or nil
+		end
+	end
+	return nil
+end
+
 -- the area hint of a Chaos spell by name: its row of the areas config, else its attack kit shape
 function Book.areaHint(name)
 	if ChaosSpellbookAreas == nil then
 		pcall(dofile, "data/scripts/chaos/spellbook_areas_config.lua")
+	end
+	local own = Book.drawnSpec(name)
+	if own then
+		local matrix, center = Book.drawnArea(own)
+		if matrix and #matrix <= Book.maxAreaSize and #matrix[1] <= Book.maxAreaSize then
+			return matrix, center, (own.turn or center == "target") and "drawn" or "around"
+		end
 	end
 	local spec = (ChaosSpellbookAreas and ChaosSpellbookAreas[name]) or Book.kitSpec(name)
 	if not spec then

@@ -3,6 +3,7 @@
 generators, run with node when it is there; the edge and wall rules are held to areagen_core.lua when luajit or lua5.3 is there)."""
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
@@ -131,11 +132,11 @@ class RuleTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_page_has_every_id_the_scripts_ask_for(self) -> None:
         html = (FORGE_DIR / "static" / "index.html").read_text(encoding="utf-8")
-        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js"))
+        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js", "editor_studio.js", "editor_extras.js"))
         have = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js)) | set(re.findall(r"check\('([\w-]+)'", js))
-        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb)-[\w-]+)'\)", js))
+        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb|fa|md)-[\w-]+)'\)", js))
         self.assertEqual(sorted(asked - have), [])
-        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_view.js", "editor.js", "editor.css"):
+        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_build.js", "editor_studio.js", "editor_extras.js", "editor_view.js", "editor.js", "editor.css"):
             self.assertIn("/static/" + name, html)
             self.assertIn(name, forge_srv.STATIC_FILES)
         self.assertNotRegex(html + js, r"(src|href)=\"https?://")
@@ -229,6 +230,10 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(d["special"]["teleport"], 1)
         got = self.call("/api/editor/upload?mode=import&filename=b.otbm", sample().to_bytes())
         self.assertEqual(got["tiles"], 401)
+        view = self.call("/api/editor/import-view", {})
+        self.assertEqual((view["box"], view["count"], len(view["tiles"])), (got["box"], got["tiles"], got["tiles"]))
+        self.assertEqual(len(base64.b64decode(view["data"])), view["w"] * view["h"])
+        self.assertTrue(all(min(t[:3]) >= 0 for t in view["tiles"]))
         r = self.job("import", at=[1000, 1000, 7], mode="empty", box=got["box"])
         self.assertEqual(r["tiles"], 401)
         self.assertEqual(self.ed.doc.get((1006, 1005, 7))[2][1]["to"], [1010, 1010, 7])
