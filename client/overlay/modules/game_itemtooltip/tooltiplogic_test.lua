@@ -517,6 +517,7 @@ eq(#card.stats.tiles, 4, 'four tiles')
 eq(card.stats.tiles[1].key, 'dps', 'DPS first')
 eq(card.stats.tiles[1].hero, true, 'DPS is the hero tile')
 eq(card.stats.tiles[1].value, '~104', 'DPS value')
+eq(card.stats.note, "Your character's DPS, before the monsters' defences", 'the line under the tiles says what the DPS leaves out')
 eq(card.stats.tiles[2].value, '92-133', 'wand attack range')
 eq(card.stats.tiles[3].key, 'speed', 'speed tile')
 eq(card.stats.tiles[3].value, '1.08s', 'the speed tile is the player interval')
@@ -573,6 +574,14 @@ local mace = { name = 'mace', kind = 'weapon', base = { { k = 'attack', l = 'Att
   { k = 'defense', l = 'Defense', v = 12 }, { k = 'attackspeed', l = 'Attack Interval', v = 2, fmt = 'sec' } } }
 local mc = L.card(mace, {})
 eq(mc.stats.tiles[1].key, 'attack', 'no DPS tile without the row')
+eq(mc.stats.note, nil, 'and no DPS note')
+do
+  local dc = L.newCache()
+  L.cachePut(dc, 'd', wand, L.hasDps(wand) and L.DPS_TTL, 100)
+  eq(L.cacheGet(dc, 'd', 100 + L.DPS_TTL), wand, 'a tip with the DPS stays its short time')
+  eq(L.cacheGet(dc, 'd', 101 + L.DPS_TTL), nil, 'then it is asked again: the DPS follows the character')
+  eq(L.hasDps(mace), false, 'no DPS row')
+end
 eq(mc.stats.tiles[2].key, 'speed', 'speed tile from the item interval')
 eq(mc.stats.tiles[3].key, 'defense', 'defense tile')
 eq(#mc.stats.extra, 0, 'nothing left over')

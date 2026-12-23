@@ -397,6 +397,11 @@ local function buildPanel(tip, extra, heading)
   if card.stats then
     y = divider(panel, y + 4)
     if #card.stats.tiles > 0 then y = statTiles(panel, y, card.stats.tiles) end
+    if card.stats.note then
+      for _, line in ipairs(L.wrapPx(card.stats.note, CARD_W - 2 * PAD_X, function(t) return textWidth('ItemTooltipCap', t) end)) do
+        y = caption(panel, y, line, C.dim)
+      end
+    end
     if card.stats.effect then y = effectTile(panel, y, card.stats.effect) end
     for _, parts in ipairs(card.stats.extra) do
       y = centredRow(panel, y, { text = partsText(parts), color = C.text, parts = parts })
@@ -695,7 +700,8 @@ local function onTips(data)
     -- only the item asked for: an answer for another item (the slots shifted) is dropped, the hover asks again
     if p and type(row.tip) == 'table' then
       if L.tipMatches(p.ident, row.tip) then
-        L.cachePut(cache, p.key, row.tip, p.plain, t)
+        -- a DPS row follows the character while the item stays the same: kept a short time
+      L.cachePut(cache, p.key, row.tip, L.hasDps(row.tip) and L.DPS_TTL or p.plain, t)
       elseif hovered and not hovered.external and hovered.key == p.key then
         hovered.retries = (hovered.retries or 0) + 1
         if hovered.retries <= RETRIES then

@@ -9445,14 +9445,25 @@ Owner item 79 (2026-10-18): "Faça um medidor de DPS pra cada arma. Pode ser est
 distance weapon (bows and crossbows included) in the inventory or a container has a base row **Estimated DPS: ~N** under "Your Attack
 Interval". It is an estimate of the auto attack on a target that does not defend, the model `tools/weapon_sim.py` checks the styles with:
 
-- max hit = round(level / 5 (integer) + ((skill / 4 + 1) x (attack / 3) x 1.03) / attack factor), the engine's `Weapons::getMaxWeaponDamage`, attack factor 1 (offensive stance);
+- max hit = round(level / 5 (integer) + ((skill / 4 + 1) x (attack / 3) x 1.03) / attack factor), the engine's `Weapons::getMaxWeaponDamage`, the attack factor of the viewer's stance (offensive 1, balanced 1.2, defensive 2);
 - mean hit = (min + max) / 2, min 0 for melee and ceil(level / 5) for a launcher;
 - hit = mean hit x the style factor of `weapon_styles.lua` (`ChaosWeaponBalance.hitFactor`: two-handed melee, bow, crossbow);
 - DPS = hit x hit chance (launchers: the item's `hitchance`, else 100%) / "Your Attack Interval" in seconds, x the display scale factor of the character's level (like every combat number).
 
 Inputs: the item's attack (a rarity roll or a unique writes it as an attribute), the viewer's level, best melee skill (one melee skill)
 or distance skill (`item_tooltip.lua` puts them in `opts.wielder`), the interval of the tooltip (vocation, dexterity, attack speed cap).
-Left out: critical hits, modifiers of the item, passive tree and gems, resistances, spells and runes.
+
+**The character's DPS (O1100, owner 2026-12-23: "deixe o dps baseado no personagem e deixe claro que exclui as defesas dos
+monstros").** The number is the viewer's own: it also counts the stance (`D.stanceFactor`), the class (`D.vocFactor`: the
+`meleeDamage` / `distDamage` of the vocation files, held to them by `tests/weapon_dps_test.lua`, x the speed cut of
+`classes.lua` `speedComp`) and the passive tree, damage pool and class damage factor (`combat_stats.lua` `S.treeFactor`, the
+rule of `passivetree_effects.lua`; `S.wandFactor` for a wand, the element with the least bonus because Lua does not know the wand's).
+The monster is not in it: the client writes "Your character's DPS, before the monsters' defences" under the tiles
+(`tooltiplogic.lua` `L.dpsNote`), and the Alt help says the same at length. A tooltip with the row is kept 5 s (`L.DPS_TTL`), so
+a new stance, level or skill shows soon. Left out: the monster's armour, defence and resistances, critical hits, procs, the
+second hand of a dual wielder, spells and runes. Checked on a real server (Thief, attack 38 axe, 1 s): level 30 shows 57,
+measured 48 a hit on a monster of its level; level 140 shows 123, measured 99; level 60 shows 75, measured 31 on a monster that
+also takes half of physical damage. The gap is the monster's armour and resistance.
 
 **Monk fist weapons (O360, owner 2026-11-01: "sem dps").** A fist weapon's tooltip shows **Estimated DPS: ~N** too
 (`T.fistDps`): max hit = `ChaosMonk.maxWeaponDamage(level, fist skill, ChaosMonk.fistAttack(level, attack), 1)` x the
@@ -9469,8 +9480,7 @@ engine does not give weapons.xml numbers to Lua, so `item_tooltip.lua` builds `C
 `data/items/base_weapons.csv`; `--check` in CI) and the generated tables of ours (`chaos_gear_sets_items.lua`,
 `chaos_relic_sets_items.lua`, `chaos_weapons800.lua`: `stats.wandMin` / `wandMax`). A wand in none of them shows neither row.
 The client prints a `range` row as lo-hi (`tooltiplogic.lua` `L.baseValue`); a compare uses the mean. The row is not shown for a linked or inspected item (no viewer). The client caches a tooltip by item id and
-version, so after a skill or level change the number refreshes when the item is asked for again (the same as "Your Attack
-Interval"). Tests: `tests/weapon_dps_test.lua`, `tests/item_tooltip_test.lua`, client `tooltiplogic_test.lua`. Not checked live.
+version; a tooltip with this row for 5 s only (O1100). Tests: `tests/weapon_dps_test.lua`, `tests/item_tooltip_test.lua`, client `tooltiplogic_test.lua`. Not checked live.
 
 ## Item charges (`loot.lua` `L.restoreCharges`, `charges_look.lua`, `charges_look_core.lua`)
 

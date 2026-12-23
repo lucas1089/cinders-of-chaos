@@ -144,15 +144,17 @@ local function physicalAbsorb(player, protection)
 	return math.min(75, storage)
 end
 
--- the factor the passive tree and the damage pool put on a physical weapon hit (passivetree_effects.lua dealt.onHealthChange)
-local function treeFactor(player, kind)
+-- the factor the passive tree, the damage pool and the class damage factor put on a weapon hit (passivetree_effects.lua
+-- dealt.onHealthChange). kind = "distance", "wand" or a melee kind; combatType = the type of the hit (physical when nil).
+local function treeFactor(player, kind, combatType)
 	local bonuses = ChaosPassiveCache and ChaosPassiveCache[player:getId()]
 	if not bonuses or not ChaosPassiveDamagePercent then
 		return 1
 	end
 	local ok, m = pcall(function()
-		local phys = g("COMBAT_PHYSICALDAMAGE") or 1
-		local origin = kind == "distance" and (g("ORIGIN_RANGED") or 2) or (g("ORIGIN_MELEE") or 1)
+		local phys = combatType or g("COMBAT_PHYSICALDAMAGE") or 1
+		local origin = kind == "distance" and (g("ORIGIN_RANGED") or 2) or kind == "wand" and (g("ORIGIN_WAND") or 5)
+			or (g("ORIGIN_MELEE") or 1)
 		local line = ChaosPassiveLineFactor and ChaosPassiveLineFactor(player) or 1
 		-- O473: the pool (the tree, gems, Paragon and the other sources that hold without a target), then the multipliers
 		local pool = ChaosDamagePool and select(4, ChaosDamagePool.sheet(player, phys, ChaosPassiveDamageRaw(bonuses, phys, origin)))
@@ -160,6 +162,20 @@ local function treeFactor(player, kind)
 		return pool * ChaosPassiveStatMultiplier(bonuses, phys, origin) * line
 	end)
 	return ok and tonumber(m) or 1
+end
+S.treeFactor = treeFactor
+
+-- the same for a wand or rod shot. Lua does not know a wand's element, so this is the element the character has the least
+-- bonus for: what every wand gets at least
+function S.wandFactor(player)
+	local least
+	for _, name in ipairs({"COMBAT_FIREDAMAGE", "COMBAT_ENERGYDAMAGE", "COMBAT_EARTHDAMAGE", "COMBAT_ICEDAMAGE",
+		"COMBAT_DEATHDAMAGE", "COMBAT_HOLYDAMAGE"}) do
+		if g(name) then
+			least = math.min(least or math.huge, treeFactor(player, "wand", g(name)))
+		end
+	end
+	return least or 1
 end
 
 local function armourSetting()

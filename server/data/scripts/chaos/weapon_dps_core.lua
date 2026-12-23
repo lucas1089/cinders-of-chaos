@@ -9,8 +9,11 @@
 --   hit      = x the family price (O454: familyFactor, the axe and the club 0.975) when the caller passes it
 --   DPS      = hit x hit chance (launchers) / interval in seconds
 -- The attack is the item's own (a rarity roll writes it as an attribute), the skill is the character's best melee skill
--- (one melee skill) or distance skill, the interval is "Your Attack Interval" of the tooltip. Left out: critical hits, the
--- modifiers of the item and the passive tree, monster resistances, spells and the fist. Lua 5.1 / LuaJIT and 5.3.
+-- (one melee skill) or distance skill, the interval is "Your Attack Interval" of the tooltip. The character's own factors
+-- (O1100, owner 2026-12-23 "deixe o dps baseado no personagem e deixe claro que exclui as defesas dos monstros"): the
+-- stance (`factor`, D.stanceFactor), the class (`vocFactor`, D.vocFactor) and, put on by the tooltip, the passive tree, the
+-- damage pool and the class damage factor (combat_stats.lua S.treeFactor). Left out: the monster's armour, defence and
+-- resistances (the client says so under the number), critical hits, procs and the second hand. Lua 5.1 / LuaJIT and 5.3.
 -- Wands and rods (O353, owner 2026-10-31 "mostre o ataque dos rods tambem, juntamente com o dps deles"): their hit is
 -- the flat min..max of weapons.xml x a factor (weapon_styles.lua: the magic level against the typical one of the level,
 -- weapon_skill_core.lua wandFactor, x the auto attack power, weapon_power_core.lua levelFactor "wand"); D.wandHit and
@@ -32,6 +35,25 @@ function D.maxHit(level, skill, attack, factor)
 		f = 1
 	end
 	return floor(floor(num(level) / 5) + ((num(skill) / 4 + 1) * (num(attack) / 3) * 1.03) / f + 0.5)
+end
+
+-- the engine's attack factor of a fight mode (Player::getAttackFactor): 1 offensive, 2 balanced, 3 defensive
+function D.stanceFactor(mode)
+	return ({[2] = 1.2, [3] = 2})[num(mode)] or 1
+end
+
+-- the classes whose weapon hits the engine multiplies: data/XML/chaos_vocations*.xml <formula meleeDamage distDamage>, which
+-- Lua cannot read from the engine; every other vocation is 1 (tests/weapon_dps_test.lua holds the table to the XML files)
+D.VOC_DAMAGE = {
+	melee = {[11] = 1.2, [12] = 1.2, [13] = 1.3, [14] = 1.05, [17] = 1.2, [18] = 1.2, [19] = 1.1, [25] = 0.9},
+	distance = {[11] = 1.2, [12] = 1.2, [13] = 1.3, [15] = 0.9},
+}
+
+-- the class factor of a weapon hit: the XML factor x the cut of a class with a shortened attack interval (classes.lua speedComp)
+function D.vocFactor(vocId, kind)
+	local id = num(vocId)
+	local CL = ChaosClasses
+	return ((D.VOC_DAMAGE[kind] or {})[id] or 1) * (CL and CL.speedComp and CL.speedComp(id) or 1)
 end
 
 -- the parts of one landing hit: low, top (the engine's roll range) and the factor on it (style, auto attack power, family);
@@ -70,11 +92,17 @@ local function hitParts(p)
 	if family and family > 0 then
 		power = power * family
 	end
+	-- the class factor stretches the top of the roll, as the engine does (a launcher's low end stays)
+	local voc = tonumber(p.vocFactor)
+	if voc and voc > 0 then
+		top = math.max(low, top * voc)
+	end
 	return low, top, style * power
 end
 
 -- p = {level, skill, attack, interval (ms), launcher = "bow" | "crossbow" | nil, twoHanded = bool, weaponType = "sword" |
--- "club" | "axe" | nil, hitChance = percent (launchers), factor = attack factor (default 1), styleFactor = override}
+-- "club" | "axe" | nil, hitChance = percent (launchers), factor = attack factor (default 1), styleFactor = override,
+-- vocFactor = class factor (default 1)}
 -- Returns the estimate (damage per second, a number) or nil when it cannot be worked out.
 function D.estimate(p)
 	if type(p) ~= "table" or num(p.interval) <= 0 then
