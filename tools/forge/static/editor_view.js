@@ -168,6 +168,7 @@
   const col8 = (c) => [Math.floor(c / 36) * 51, (Math.floor(c / 6) % 6) * 51, (c % 6) * 51];
   E.colour = (c) => (c ? `rgb(${col8(c).join()})` : '#000');
   const tileColour = (t) => { let c = 0; if (t) for (const i of t[2]) c = E.cat.fact(C.idOf(i)).c || c; return c || (t && t[2].length ? 1 : 0); };
+  E.tileRgb = (t) => { const c = tileColour(t); return c ? (c === 1 ? [70, 60, 52] : col8(c)) : null; };
   function paintMini(m, x, y, t) { const i = ((y & 255) * 256 + (x & 255)) * 4, c = tileColour(t), [r, g, b] = c === 1 ? [70, 60, 52] : col8(c); m.data.data.set([r, g, b, c ? 255 : 0], i); m.stale = true; }
   E.miniArea = (ax, ay, z) => {
     if (ax < 0 || ay < 0 || ax > 255 || ay > 255) return null;
@@ -234,24 +235,29 @@
     for (const it of t[2]) { const f = E.cat.fact(C.idOf(it)); if (f.hk) hook = f.hk; }
     for (const o of ORDER) for (const it of t[2]) if (E.cat.fact(C.idOf(it)).o === o) lift = Math.min(24, lift + drawItem(g, it, X, Y, x, y, z, s, o === 3 ? 0 : lift, now, hook));
   }
-  /** a tile while it arrives: what was there, then the ground, then the loose things on their way in */
+  /** a tile while it arrives: what was there, then the ground, the walls growing from their foot, and the loose things on their way in */
   function drawArriving(g, st, t, X, Y, x, y, z, s, now) {
-    const old = st.old && st.old[2].length ? st.old : null;
-    if (st.wait) { if (old) drawTile(g, old, X, Y, x, y, z, s, now); return; }
-    if (old && st.p < 1) { g.globalAlpha = t && t[2].length ? 1 : 1 - st.p; drawTile(g, old, X, Y, x, y, z, s, now); }
-    if (!t || !t[2].length) { g.globalAlpha = 1; return; }
-    const wall = (i) => st.wall !== null && E.cat.wallOf.has(C.idOf(i)), flat = [], late = [], high = [];
-    let hook = null;
-    for (const i of t[2]) { const f = E.cat.fact(C.idOf(i)); if (f.hk) hook = f.hk; (f.o === 0 || f.o === 1 ? flat : wall(i) ? high : late).push([f.o, i]); }
+    const old = st.old && st.old[2].length ? st.old : null, fresh = t && t[2].length, part = Math.min(1, st.ground);
+    if (st.ground < 0) { if (old) drawTile(g, old, X, Y, x, y, z, s, now); return; }
+    if (old && part < 1) { g.globalAlpha = fresh ? 1 : 1 - part; drawTile(g, old, X, Y, x, y, z, s, now); g.globalAlpha = 1; }
+    if (!fresh) return;
+    const flat = [], edge = [], high = [], late = []; let hook = null;
+    for (const i of t[2]) { const f = E.cat.fact(C.idOf(i)); if (f.hk) hook = f.hk; (f.o === 0 || f.o === 1 ? flat : E.cat.borderIds.has(C.idOf(i)) ? edge : E.cat.wallOf.has(C.idOf(i)) ? high : late).push([f.o, i]); }
     const put = (list) => { let lift = 0; for (const o of ORDER) for (const [q, i] of list) if (q === o) lift = Math.min(24, lift + drawItem(g, i, X, Y, x, y, z, s, o === 3 ? 0 : lift, now, hook)); };
-    g.globalAlpha = st.p; put(flat);
-    if (high.length && st.wall > 0) { g.save(); g.globalAlpha = st.wall; g.translate(0, (1 - st.wall) * s * 0.8); put(high); g.restore(); }
-    if (late.length && !st.hold) {
-      const [dx, dy, size, alpha, turn] = st.move(Math.min(1, st.q));
-      g.save(); g.globalAlpha = Math.max(0, Math.min(1, alpha)); g.translate(X + s / 2 + dx * s, Y + s + dy * s); if (turn) g.rotate(turn); g.scale(size, size); g.translate(-X - s / 2, -Y - s); put(late); g.restore();
+    /** the pieces at a pose, standing on the foot of the tile */
+    const pose = (list, dx, dy, w, h, alpha, turn) => { g.save(); g.globalAlpha = alpha; g.translate(X + s / 2 + dx * s, Y + s + dy * s); if (turn) g.rotate(turn); g.scale(w, h); g.translate(-X - s / 2, -Y - s); put(list); g.restore(); };
+    // a raised ground is drawn up and to the left of its own place: until the edge beside it stands, the same rock fills that place
+    if (!st.fade && st.thing < 1) for (const [q, i] of flat) { const sp = E.sprites.get(C.idOf(i)), d = sp && sp.m.d; if (q === 0 && d && (d[0] || d[1])) { g.globalAlpha = part; drawItem(g, i, X + (d[0] * s) / 32, Y + (d[1] * s) / 32, x, y, z, s, 0, now, hook); g.globalAlpha = 1; } }
+    if (part >= 1 || st.fade) { g.globalAlpha = st.fade ? part : 1; put(flat); g.globalAlpha = 1; } else { const q = part - 1, e = 1 + 2.1 * q * q * q + 1.1 * q * q, k = 0.55 + 0.45 * e; g.save(); g.globalAlpha = Math.min(1, part * 2.4); g.translate(X + s / 2, Y + s / 2 + 0.22 * (1 - e) * s); g.scale(k, k); g.translate(-X - s / 2, -Y - s / 2); put(flat); g.restore(); }
+    if (edge.length) { const q = Math.min(1, Math.max(0, (st.ground - 0.3) / 0.9)) - 1, e = 1 + q * q * q; if (e >= 1) put(edge); else if (e > 0) pose(edge, 0, 0, 1, 0.3 + 0.7 * e, Math.min(1, e * 1.6), 0); }
+    if (high.length && st.wall > 0) { if (st.wall >= 1) put(high); else { const q = st.wall - 1, e = 1 + 2.5 * q * q * q + 1.5 * q * q; pose(high, 0, 0, 0.9 + 0.1 * e, Math.max(0.03, e), Math.min(1, st.wall * 4), 0); } }
+    if (late.length && st.thing > 0) {
+      const [dx, dy, w, h, alpha, turn, shade] = st.move(st.thing, st.luck);
+      if (shade > 0.02) window.ForgeFx.shade(g, X, Y, s, shade * alpha);
+      if (st.trail && st.thing < 1) for (const [d, a] of [[0.16, 0.12], [0.08, 0.26]]) if (st.thing > d) { const m = st.move(st.thing - d, st.luck); pose(late, m[0], m[1], m[2], m[3], a * m[4], m[5]); }
+      pose(late, dx, dy, w, h, alpha, turn);
     }
     g.globalAlpha = 1;
-    if (st.p < 1 && st.glow) { g.globalAlpha = 0.45 * (1 - st.p); g.fillStyle = st.glow; g.fillRect(X, Y, s, s); g.globalAlpha = 1; }
   }
   E.drawItem = drawItem;
   E.screen = (x, y) => { const s = E.cam.tile, c = E.canvas; return [Math.round((x - E.cam.x) * s + c.w / 2), Math.round((y - E.cam.y) * s + c.h / 2)]; };
@@ -291,6 +297,7 @@
     }
     overlay(g, x0, y0, x1, y1, s, z, small, now);
     if (fx) { try { if (fx.draw(g, s, z, now)) E.moving = E.fast = true; } catch (e) { fx.clear(); console.error(e); g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; E.redraw(); } } // a broken effect never freezes the map
+    if (E.veil && fx) { fx.veil(g, s, z, now, E.veil); E.moving = E.fast = true; if (E.veil.gone && now - E.veil.gone > 260) E.veil = null; }
     if (E.stage && E.stage(g, s, z, now, box)) E.moving = E.fast = true;
   }
   function box(g, x, y, s, fill, stroke) { const [X, Y] = E.screen(x, y); if (fill) { g.fillStyle = fill; g.fillRect(X, Y, s, s); } if (stroke) { g.strokeStyle = stroke; g.strokeRect(X + 0.5, Y + 0.5, s - 1, s - 1); } }
@@ -309,6 +316,7 @@
     if (!small && (v.zones || v.houses || v.walk || v.items || v.ids || v.hidden)) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const t = get(x, y, z);
       if (!t) continue;
+      if (window.ForgeFx) { const f = window.ForgeFx.guest(x, y, z, now); if (f !== null && f < 0) continue; } // marks come with their tile
       if (v.zones && t[0]) box(g, x, y, s, t[0] & 1 ? 'rgba(70,190,110,.22)' : t[0] & 4 ? 'rgba(90,150,230,.22)' : t[0] & 16 ? 'rgba(220,80,70,.24)' : 'rgba(220,190,80,.22)');
       if (v.houses && t[1]) box(g, x, y, s, `hsla(${hue(t[1])},70%,55%,.26)`);
       if (v.walk) box(g, x, y, s, E.cat.walkable(t, true) ? 'rgba(80,200,120,.25)' : 'rgba(210,70,60,.3)');
@@ -321,15 +329,16 @@
     if (v.spawns) for (const q of E.spawns.concat((E.ghost && E.ghost.spawns) || [])) {
       if (q.z !== z || q.x + q.r < x0 || q.x - q.r > x1 || q.y + q.r < y0 || q.y - q.r > y1) continue;
       const [X, Y] = E.screen(q.x - q.r, q.y - q.r);
-      if (s >= 6) { g.strokeStyle = 'rgba(224,87,79,.55)'; g.setLineDash([4, 4]); g.strokeRect(X + 0.5, Y + 0.5, (2 * q.r + 1) * s, (2 * q.r + 1) * s); g.setLineDash([]); }
+      const own = window.ForgeFx ? window.ForgeFx.guest(q.x, q.y, z, now) : null;
+      if (s >= 6 && (own === null || own > 0)) { g.strokeStyle = 'rgba(224,87,79,.55)'; g.setLineDash([4, 4]); g.strokeRect(X + 0.5, Y + 0.5, (2 * q.r + 1) * s, (2 * q.r + 1) * s); g.setLineDash([]); }
       for (const [name, a, b] of q.m) {
-        if (window.ForgeFx && window.ForgeFx.tile(q.x + a, q.y + b, z, now)) continue; // it comes with its tile
-        const [PX, PY] = E.screen(q.x + a, q.y + b), look = E.lookOf && E.lookOf(name), img = look && s >= 14 ? E.look(look) : null;
-        if (img && img.ok) { const w = (img.naturalWidth * s) / 32, h = (img.naturalHeight * s) / 32; g.drawImage(img, PX + s - w, PY + s - h, w, h); } else { g.fillStyle = '#e0574f'; g.beginPath(); g.arc(PX + s / 2, PY + s / 2, Math.max(1.5, s * 0.22), 0, 7); g.fill(); }
+        const came = window.ForgeFx ? window.ForgeFx.guest(q.x + a, q.y + b, z, now) : null; if (came !== null && came <= 0) continue; // it comes after its tile
+        const [PX, PY] = E.screen(q.x + a, q.y + b), grow = came !== null && came < 1 ? 1 + 2.7 * (came - 1) ** 3 + 1.7 * (came - 1) ** 2 : 1, look = E.lookOf && E.lookOf(name), img = look && s >= 14 ? E.look(look) : null;
+        if (img && img.ok) { const w = (img.naturalWidth * s) / 32, h = (img.naturalHeight * s) / 32; if (grow === 1) g.drawImage(img, PX + s - w, PY + s - h, w, h); else { g.globalAlpha = Math.min(1, came * 3); g.drawImage(img, PX + s - w * (0.5 + 0.5 * grow), PY + s - h * grow, w * grow, h * grow); g.globalAlpha = 1; } } else { g.fillStyle = '#e0574f'; g.beginPath(); g.arc(PX + s / 2, PY + s / 2, Math.max(1.5, s * 0.22), 0, 7); g.fill(); }
         if (s >= 40) { g.fillStyle = '#7fe08c'; g.textAlign = 'center'; g.fillText(name, PX + s / 2, PY - 12); g.textAlign = 'left'; }
       }
     }
-    for (const [list, tag, colour] of [[E.towns, 'Templo: ', '#ffd27a'], [E.waypoints, '', '#9ad7ff']]) for (const t of list) if (t.pos[2] === z) { const [X, Y] = E.screen(t.pos[0], t.pos[1]); g.strokeStyle = colour; g.strokeRect(X + 0.5, Y + 0.5, s, s); g.fillStyle = colour; g.fillText(tag + t.name, X + s + 3, Y); }
+    for (const [list, tag, colour] of [[E.towns, 'Templo: ', '#ffd27a'], [E.waypoints, '', '#9ad7ff']]) for (const t of list) if (t.pos[2] === z) { const f = window.ForgeFx ? window.ForgeFx.guest(...t.pos, now) : null; if (f !== null && f < 0) continue; const [X, Y] = E.screen(t.pos[0], t.pos[1]); g.strokeStyle = colour; g.strokeRect(X + 0.5, Y + 0.5, s, s); g.fillStyle = colour; g.fillText(tag + t.name, X + s + 3, Y); }
     if (v.notes) for (const n of E.notes) if (n.area && n.area[4] === z && n.status !== 'fechado') {
       const [X, Y] = E.screen(n.area[0], n.area[1]), w = (n.area[2] - n.area[0] + 1) * s, h = (n.area[3] - n.area[1] + 1) * s;
       g.strokeStyle = n.colour || '#d6a24a'; g.setLineDash([6, 4]); g.strokeRect(X + 0.5, Y + 0.5, w, h); g.setLineDash([]); g.fillStyle = 'rgba(14,12,10,.8)'; const txt = n.title.slice(0, 40); g.fillRect(X, Y - 15, g.measureText(txt).width + 8, 15); g.fillStyle = n.colour || '#d6a24a'; g.fillText(txt, X + 4, Y - 13);
@@ -371,9 +380,12 @@
     if (E.wanted.size) loadSheets();
     if (!E.map) return;
     if (E.tick) E.tick(now);
-    if (!E.dirty && !(E.moving && now - last > (E.view.quality === 'baixa' ? (E.fast ? 45 : 250) : E.fast ? 15 : 80))) return;
+    if (!E.dirty && !(E.moving && now - last > (E.view.quality === 'baixa' ? (E.fast ? 30 : 250) : E.fast ? 0 : 80))) return;
     E.dirty = false; last = now;
-    draw(now);
+    const f = E.glide, q = f ? Math.min(1, (now - f.at) / f.ms) : 1, to = [E.cam.x, E.cam.y];
+    if (q < 1) { const e = q < 0.5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2; E.cam.x = f.x + (to[0] - f.x) * e; E.cam.y = f.y + (to[1] - f.y) * e; } else E.glide = null;
+    try { draw(now); } finally { [E.cam.x, E.cam.y] = to; }
+    if (E.glide) E.moving = E.fast = true;
     if (E.after) E.after();
   }
   E.fit = () => {
@@ -383,7 +395,8 @@
   };
   E.start = (canvas) => { E.canvas = canvas; new ResizeObserver(E.fit).observe(canvas.parentElement); E.fit(); requestAnimationFrame(loop); };
   E.setView = (k, v) => { E.view[k] = v; store.set('view', E.view); if (k === 'quality') { E.view.anim = v !== 'baixa'; E.fit(); } E.redraw(); };
-  E.go = (x, y, z, keep) => { if (!keep) { E.back.push([E.cam.x, E.cam.y, E.cam.z]); if (E.back.length > 50) E.back.shift(); } E.cam.x = x + 0.5; E.cam.y = y + 0.5; if (z !== undefined && z !== null) E.cam.z = z; E.redraw(); if (E.onChange) E.onChange(); };
+  /** goes to a place: the camera is there at once, the picture glides after it when the way is short */
+  E.go = (x, y, z, keep) => { const far = Math.hypot(x - E.cam.x, y - E.cam.y), same = z === undefined || z === null || z === E.cam.z; E.glide = same && far > 0.6 && far < 160 && E.view.anim && !E.play ? { x: E.cam.x, y: E.cam.y, at: performance.now(), ms: Math.min(460, 170 + far * 4) } : null; if (!keep && !E.play && window.ForgeFx) window.ForgeFx.beacon(Math.floor(x), Math.floor(y), same ? E.cam.z : z); if (!keep) { E.back.push([E.cam.x, E.cam.y, E.cam.z]); if (E.back.length > 50) E.back.shift(); } E.cam.x = x + 0.5; E.cam.y = y + 0.5; if (z !== undefined && z !== null) E.cam.z = z; E.redraw(); if (E.onChange) E.onChange(); };
   E.zoom = (f, mx, my) => {
     const cv = E.canvas, steps = [1, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96], i = steps.indexOf(E.cam.tile), n = steps[Math.max(0, Math.min(steps.length - 1, i + f))];
     if (n === E.cam.tile) return;

@@ -183,6 +183,10 @@ O editor anima o que entra no mapa, gera áreas de qualquer tamanho e contorno, 
 Os números vêm das configs do servidor por `tools/forge/gen_mechanics.py`; o CI confere se estão em dia.
 O que serve ao servidor sai como texto em `out/`: a Forge não muda `server/data` por esses painéis. Guia: `tools/forge/README.md`.
 
+#### 3.7.4 Chegada fluida e preto preenchido (O1069)
+
+A chegada tem três tempos sobrepostos por tile e uma névoa com a etapa enquanto gera. Todo gerador fecha em volta com água ou rocha até onde o jogador enxerga (`G.fillBlack`, testado nos 131 geradores). Detalhes: `tools/forge/README.md`.
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**
