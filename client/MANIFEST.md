@@ -7492,7 +7492,7 @@ and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBotto
 that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no
 "Difficulty" heading; 1280 x 720) and `short` (940 x 492: the rail 124 with cards 156 x 104, a 50 px slice of the
 picture, the phone's card fade 28 and boss 44, no party line; banner 40, no header chips, tiles 88 without the icon and
-the text under the name, 4 px margins, the phone's 40 px queue bar; 960 x 540). `dungeons.lua` `fitScreen` sets it from
+the text under the name, 4 px margins, the phone's 40 px queue bar; 960 x 540; the sizes of 2026-12-22 are in "Cut windows of the UI tour"). `dungeons.lua` `fitScreen` sets it from
 Lua (`windowOps`, `tileOps`, `cardOps`) before the window shows and on a resize of the root while it shows (before the
 screenfit hook's queued fit); going back to `full` puts the `.otui` sizes back. The card rail is rebuilt with the
 layout's card size, so `fitCardWidth` and `artClip` work on the smaller slice as before. A phone keeps its `$mobile`
@@ -11171,6 +11171,28 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   blend, so the effects behind a hit flipped as hits came and went. Now the additive ranges nest, and the HD effects of the batch
   draw after its range with their row's own `add` (a row of a normal blend is no longer added by the batch). The `blend` column
   of `hd_fx_map.csv` is what the player sees. Tests: `client/tools/chaoshdfxglow_test.cpp`, `hdfx_glow_patch_test.py`.
+- **New spells keep their figures (2026-12-22)**: the 189 new spells (ids 256-444) draw the pair's figure with the option on.
+  227 rows are `keep` now: 225 purchased effects of `chaos_new_spell_pack_ids.lua`, and effect 483 and missile 131, which only
+  new spells send. 4,220 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum without the
+  sheets, and refuses when the atlases would change. `tools/ci/check_new_spell_hd.py` plays the spells through the scenes of
+  `tools/ci/spell_fx_scene.lua` and holds what reaches the client, after the server's missile table (src-patch 0045).
+  **Known limit**: the server sends an id only, so an id the old game sends too cannot be pixel art for one spell and HD for
+  another. 43 such ids stay in HD: hit splashes and shimmers (effects 1, 3, 4, 10, 12, 13, 14, 15, 18, 21, 37, 40, 44, 798), small
+  supports (389, 415, 452, 482, 492 to 499, 508 to 515, 530, 3036) and missiles 129, 136, 153, 173, 175, 180, 181. 140 new spells can
+  show one of them in HD; no id of their own figure tables is. Six of them (301, 303, 310, 311, 319, 320) send a bolt of the
+  old game: `fire_bolt` leaves as 173, `ice_shard` as 175, `shadow_bolt` as 181. The engine's own splash of a damage hit
+  (effects 40, 796, 797, 800, 801, 811, 828) is HD for every hit, old or new. The way out is a copy of the art under an id of its
+  own in a next pair.
+  310 is a case apart: its main shot is its own purchased dart (missile 276, never HD); only its jumps to the next enemies are 173.
+  **Only for a client with 16-bit missile ids (feature 77).** Without them the server sends an old one-byte missile for an id above
+  255 (src-patch 0094), and 22 new spells then show one in HD: 4 (310, 322, 323), 5 (295, 312, 322), 29 (322, 373), 31 (284, 420,
+  428), 36 (256, 265, 268, 283, 290, 292, 293, 294, 296, 328, 346, 365, 382). They are among the 140. A client with this map can be
+  in that state: base patch 0208 asks only when its 4 bytes fit the 128-byte login block. A long account name, password
+  and character name together leave no room: by an estimate on a local base client, a block of 125 to 128 bytes. The purchased projectile is not drawn there with the option off either.
+  **Not measured**: a Form that converts the element, and an awakened cast, can put the shared element art (HD) in place of the
+  spell's own figure, as with the option off. The ticks and icon of a condition (poison 337 and 348, fire 419, dazzled 427), the
+  marks the client draws on a slowed or stunned creature, combos, supports, skins and the critical mark are the same for old and
+  new spells. The scenes are chosen cases, not a proof of every branch: `--cover` lists the lines none of them ran.
 - **Not done**: no in-client recording (no local server in this session); not built for Windows or Android; Unity untouched.
 
 ## Realm War (O864, `game_realmwar`, `tools/gen_realmwar_art.py`)
@@ -11908,6 +11930,27 @@ UI audit of 2026-12-16 (tour stills, items 13-25). Client overlay only, no base 
 - **Data.** Services: the class list starts with "Pick a class". Infinity Tower: Leave Tower only inside a run. Season
   Pass and Journey: reward glyphs from the hub menu's bar atlas (`PassView.glyphImage`), not letters. PvP: "Not rated"
   during placement. How it works: the title keeps "How it works" when the card is narrow.
+
+## Cut windows of the UI tour (2026-12-22)
+
+Texts and windows the tour stills showed cut or one over the other, at 1280 x 720 and 960 x 540. Sizes come from the
+font sheets (`client/tools/check_text_fit.py`, English and pt-BR). Not yet seen in a new tour.
+
+- `game_dungeons`: a difficulty tile is 146 wide (it was 116) and 138 high (92 in the short layout), so every line shows
+  whole with its %. The short window is 480 high, what 960 x 540 leaves under the menu bar, with a banner of 28.
+- `game_goals`, `game_chaosdock`: the tracker stands under the lifted Party, VIP and Battle windows, or at the left edge
+  when there is no room (`V.trackerDock`, `liftedRects`). It moves when one of them opens, closes or moves.
+- `game_chaosnotify`: a compact toast is cut at a whole word with ".." and drawn from the top (`V.cutText`).
+- Quest Log: base patch `0266`, the missions wrap inside their row.
+- `game_carddeck`: while the Deck is locked, how it opens stands whole in the place of the empty slots.
+- `game_professions`: the Material Broker line has two lines.
+- `game_spellsupports`: the unused free line keeps 1 px (`NO_FREE`). The client gives a label of height 0 the height of
+  its text again, and that pushed the third socket over the panel's edge.
+- `game_cinderspanels`: "Capacity" and the gold stand inside their strip of the inventory.
+- `game_itemfinder`: the X has the kit's id `closeX`, so the "?" stands left of it; Back stands over the hint line.
+
+Not done: the spell words over the key in the hotbar, the minimap over the token counter at 960 x 540, the Store's scroll
+thumb over the search.
 
 ## Cutscenes (O1061, `game_cutscenes`)
 

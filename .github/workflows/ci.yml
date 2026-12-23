@@ -719,6 +719,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/sprite_quality_test.py
           # craft bar of the owner's sprite library (O887, docs/SPRITE_CRAFT.md): the metrics on synthetic pictures, a synthetic dat walk, the bar from synthetic stats, the committed craft_bar.json shape (numbers only)
           /tmp/fxenv/bin/python -I client/tools/sprites/craft_check_test.py
+          # gate F2: the craft exceptions of the new spells against the sent ids and docs/FIGURAS_MAGIAS_F2.md (no pair here; the figures are measured in live-pair)
+          /tmp/fxenv/bin/python -I client/tools/sprites/new_spell_craft_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/new_spell_craft.py check
           # the O887 rules by code (O906): colour map, selective outline, despeck, clumps on synthetic pictures, the in-place pair writer on a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/craft_fix_test.py
           # sprite forge (O781, docs/SPRITE_FORGE.md): picture to pixel grid, idle loops, pack and wall cut, walk sheets, prompt recipes (synthetic pictures)
@@ -1461,6 +1464,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/questlog_patch_test.py
 
+      - name: Quest Log missions wrap inside their row (base patch 0266)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/questlog_wrap_patch_test.py
+
       - name: Modal dialog choices wider (base patch 0215)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/modal_choices_patch_test.py
@@ -1873,7 +1880,12 @@ jobs:
 
       - name: Cinders Forge (core modules, 318 monster XML round-trip, local API)
         if: env.CI_ALL == 'true'
-        run: python3 -I tools/forge/forge_test.py
+        run: |
+          python3 -I tools/forge/forge_test.py
+          python3 -I tools/forge/editor_test.py
+          python3 -I tools/forge/map_learn_test.py
+          python3 -I tools/forge/learn_maps.py --check
+          python3 -I tools/forge/gen_mechanics.py --check
 
       - name: No one-argument addHealth in the server Lua (heals through Chaos.heal, O682)
         if: env.CI_ALL == 'true'
@@ -3413,6 +3425,8 @@ jobs:
         run: |
           python3 -I tools/ci/run_parallel.py --name audits <<'EOF'
           python3 -I tools/ci/check_spell_fx.py
+          python3 -I tools/ci/check_new_spell_hd.py  # the new spells keep their figures with the client option "HD effects" on (O801)
+          python3 -I tools/ci/check_new_spell_hd_test.py
           python3 -I server/tools/audit_map_plans.py --check --quiet
           python3 -I server/tools/audit_plan_look.py --check
           python3 -I client/tools/gen_spell_previews.py --check  # the Spellbook's spell preview steps from the same probe (O890)
@@ -4365,6 +4379,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_spellcraft3_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # Spell effects and projectiles of pair 122 sit at their ids (gen_spellcraft4_fx.py live, O1002; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_spellcraft4_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # Gate F2: every figure the new spells send passes craft_check or is on the exception list with the same failures (new_spell_craft.py live)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/new_spell_craft.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The six owner outfits of pair 122 sit at their ids (gen_owner_outfits.py live, O1026; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_owner_outfits.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The two chest looks of pair 122 sit at their ids (gen_chest_looks.py live, O1032; pending before)

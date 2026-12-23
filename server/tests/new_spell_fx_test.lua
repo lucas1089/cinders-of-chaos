@@ -288,4 +288,68 @@ C.ON = false
 ok(not C.at({x = 100, y = 100, z = 7}, "nsf_test_burst"), "below pair 121 nothing at all")
 C.ON = true
 
+-- gate F2: the figures client/tools/sprites/new_spell_craft.py measures are the ids in the text of the pack table, so on pair 121 the
+-- door sends exactly those: every name, without a direction and in the eight, to everyone and to one player; every missile
+do
+	ChaosNewSpellPackIds, ChaosNewSpellFxIds, ChaosWideMissiles = nil, nil, {FALLBACK = {}, id = function(id) return id end}
+	local D = dofile("data/lib/chaos_new_spell_fx.lua")
+	D.ON, D.ON4 = true, false
+	local rows, part, set = {effects = {}, heads = {}, missiles = {}}, nil, nil
+	for line in io.lines("data/lib/chaos_new_spell_pack_ids.lua") do
+		part = line:match("^\t(%a+) = {$") or part
+		local name = line:match("^\t\t(nsf_[%w_]+) = {")
+		if name and part == "heads" then
+			set = {}
+			rows.heads[name] = set
+		end
+		local id, rest = line:match("{id = (%d+)(.*)")
+		if id then
+			local e = {id = tonumber(id), dx = tonumber(rest:match("dx = (%-?%d+)") or 0), dy = tonumber(rest:match("dy = (%-?%d+)") or 0)}
+			if part == "heads" then
+				set[line:match("^%s*(%a+) = {")] = e
+			else
+				rows[part][name] = e
+			end
+		end
+	end
+	local plainPosition, plainGame, got = Position, Game, nil
+	function Position(x, y, z)
+		return {x = x, y = y, z = z,
+			sendMagicEffect = function(self, id, who) got[#got + 1] = id .. " " .. self.x .. "," .. self.y .. " " .. tostring(who) end,
+			sendDistanceEffect = function(self, to, id)
+				if id ~= D.BLANK then
+					got[#got + 1] = id .. " " .. self.x .. "," .. self.y .. " " .. to.x .. "," .. to.y
+				end
+			end}
+	end
+	local names, sends = {}, 0
+	for name in pairs(rows.effects) do names[name] = true end
+	for name in pairs(rows.heads) do names[name] = true end
+	for name in pairs(names) do
+		for dir = -1, 7 do
+			local e = dir >= 0 and rows.heads[name] and rows.heads[name][D.HEADING[dir]] or rows.effects[name]
+			ok(e, name .. ": a plain figure for a caller without a direction")
+			for _, who in ipairs({false, 42}) do
+				got = {}
+				D.at(Position(100, 100, 7), name, who or nil, dir >= 0 and dir or nil)
+				eq(table.concat(got, " | "), e.id .. " " .. (100 + e.dx) .. "," .. (100 + e.dy) .. " " .. tostring(who or nil),
+					name .. " heading " .. dir .. ": the measured figure is sent")
+				sends = sends + 1
+			end
+		end
+	end
+	for _, game in ipairs({{}, {setMissileFallback = function() return true end}}) do
+		Game = game
+		for name, m in pairs(rows.missiles) do
+			got = {}
+			D.shoot(Position(100, 100, 7), Position(104, 98, 7), name)
+			eq(table.concat(got, " | "), m.id .. " " .. (100 + m.dx) .. "," .. (100 + m.dy) .. " " .. (104 + m.dx) .. "," .. (98 + m.dy),
+				name .. ": the measured missile is sent")
+			sends = sends + 1
+		end
+	end
+	ok(sends > 3000, "the whole table: " .. sends .. " sends")
+	Position, Game = plainPosition, plainGame
+end
+
 print("new_spell_fx_test: " .. checks .. " checks ok")

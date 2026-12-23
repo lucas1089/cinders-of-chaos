@@ -1633,9 +1633,9 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_itemfinder/itemfinder.lua
   ["Click: where to find it"] = "Clique: onde achar",
   ["Where does it drop?"] = "Onde ele dropa?",
-  ["Search an item, or right-click one and choose \"Where to find\"."] = "Procure um item, ou clique com o botão direito em um e escolha \"Where to find\".",
+  ["Search an item, or right-click one and choose \"Where to find\"."] = "Procure, ou use o botão direito em um item: \"Onde achar\".",
   ["Unknown item"] = "Item desconhecido",
-  ["No known source: no monster, NPC, recipe or reward gives it."] = "Nenhuma fonte conhecida: nenhum monstro, NPC, receita ou recompensa dá esse item.",
+  ["No known source: no monster, NPC, recipe or reward gives it."] = "Sem fonte: nenhum monstro, NPC, receita ou prêmio dá este item.",
   ["Looking it up..."] = "Procurando...",
   ["Close the Item Finder (Escape)."] = "Fechar o Item Finder (Escape).",
   -- game_itemtooltip/tooltiplogic.lua: charges
@@ -7658,6 +7658,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Card set: %s"] = "Conjunto de cartas: %s",
   ["Cards go into the Deck by themselves. Click a card to turn it on or off with the button."] = "As cartas entram no Deck sozinhas. Clique numa carta e use o botão para ativá-la ou desativá-la.",
   ["Cards on (%d of %d)"] = "Cartas ativas (%d de %d)",
+  ["The Deck is locked: the panel on the right says how to open it."] = "O Deck está trancado: o painel à direita diz como abrir.",
   ["Cards your class can use"] = "Cartas que a sua classe pode usar",
   ["Cards: %d of %d  -  copies: %d  -  on: %d of %d"] = "Cartas: %d de %d  -  cópias: %d  -  ativas: %d de %d",
   ["Copies: %d"] = "Cópias: %d",

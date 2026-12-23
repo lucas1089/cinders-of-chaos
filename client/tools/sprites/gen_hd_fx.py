@@ -10,6 +10,7 @@ fixes by hand: art_import/hd_fx_map.csv.
     python3 -I gen_hd_fx.py fetch OUT_DIR [--write-sums]   # the sheets and json of every key in use, held to the sums
     python3 -I gen_hd_fx.py classify DAT SPR               # measures the pair, rewrites the auto rows of hd_fx_map.csv
     python3 -I gen_hd_fx.py build SRC_DIR [OUT_DIR]        # atlases, index.txt and map.txt in client/overlay/data/hdfx
+    python3 -I gen_hd_fx.py map                            # after a hand row: map.txt and its sum only, no sheet needed
     python3 -I gen_hd_fx.py --check                        # CI, offline: table, index, sums, budget, map file current
     python3 -I gen_hd_fx.py live DAT SPR                   # every non-blank effect and missile of the pair has a row
     python3 -I gen_hd_fx.py preview DAT SPR SRC_DIR OUT.mp4  # pixel left, HD right, a sample (never committed)
@@ -600,6 +601,25 @@ def build(src_dir, out_dir, rows, sums=None):
     return written
 
 
+def rewrite_map(out_dir=OUT, table=TABLE, atlas_sums=ATLAS_SUMS):
+    """map.txt and its sum again after a hand row. Refused when the rows ask for other atlases than the ones built (a new or
+    an unused key, another cell size): that needs `build` with the sheets. Returns the number of rows drawn in HD"""
+    rows = read_table(table)
+    with open(os.path.join(out_dir, 'index.txt'), encoding='utf-8') as f:
+        have = {k: e['cell'] for k, e in parse_index(f.read()).items()}
+    want = {k: cell_for(v) for k, v in keys_in_use(rows).items()}
+    if have != want:
+        diff = sorted(k for k in set(have) | set(want) if have.get(k) != want.get(k))
+        raise ValueError(f'the atlases change ({", ".join(diff)}): run build')
+    data = map_text(rows).encode('utf-8')
+    with open(os.path.join(out_dir, 'map.txt'), 'wb') as f:
+        f.write(data)
+    sums = read_sums(atlas_sums)
+    sums['map.txt'] = sha256(data)
+    write_sums(sums, atlas_sums)
+    return sum(1 for r in rows if r['key'] != 'keep')
+
+
 def folder_size(path):
     return sum(os.path.getsize(os.path.join(path, n)) for n in os.listdir(path) if os.path.isfile(os.path.join(path, n)))
 
@@ -819,6 +839,7 @@ def main(argv=None):
     p = sub.add_parser('build')
     p.add_argument('src_dir')
     p.add_argument('out_dir', nargs='?', default=OUT)
+    sub.add_parser('map')
     p = sub.add_parser('live')
     p.add_argument('dat')
     p.add_argument('spr')
@@ -868,6 +889,14 @@ def main(argv=None):
         if size > BUDGET:
             print(f'gen_hd_fx: over the budget of {BUDGET} bytes')
             return 1
+        return 0
+    if a.cmd == 'map':
+        try:
+            n = rewrite_map()
+        except ValueError as e:
+            print('gen_hd_fx:', e)
+            return 1
+        print(f'gen_hd_fx: map.txt written, {n} rows in HD')
         return 0
     if a.cmd == 'live':
         import datspr
