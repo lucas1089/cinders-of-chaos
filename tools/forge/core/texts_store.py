@@ -197,10 +197,10 @@ class TextsStore:
             "counts": counts,
         }
 
-    def _apply_change(self, source: str, key: str, pt_value: str, is_new: bool = False) -> Tuple[str, str, Dict[str, Any]]:
+    def _apply_change(self, source: str, key: str, pt_value: str, is_new: bool = False, text: Optional[str] = None) -> Tuple[str, str, Dict[str, Any]]:
         src = source if source in VALID_SOURCES else "server"
         p = self._file_path(src)
-        old_text = p.read_text(encoding="utf-8")
+        old_text = p.read_text(encoding="utf-8") if text is None else text
         en = str(key or "")
         pt = str(pt_value if pt_value is not None else "")
         errors: List[Dict[str, str]] = []
@@ -225,7 +225,9 @@ class TextsStore:
                 else:
                     indent = "\t\t" if src == "server" else "  "
                     line = f'{indent}["{escaped_en}"] = "{escaped_pt}",{nl}'
-                    end_m = re.search(r"(?m)^([ \t]*)\}[ \t]*$", old_text)
+                    # the server's words stand one table deeper, under ["pt-BR"]: its own brace, not the file's
+                    begin = old_text.find('["pt-BR"] = {') if src == "server" else 0
+                    end_m = re.compile(r"(?m)^([ \t]*)\},?[ \t]*$").search(old_text, max(0, begin))
                     if end_m:
                         new_text = old_text[: end_m.start()] + line + old_text[end_m.start() :]
                     else:

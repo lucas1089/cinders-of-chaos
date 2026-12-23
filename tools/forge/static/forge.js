@@ -385,6 +385,8 @@
     $('btn-revert').classList.toggle('hidden', !state.dirty);
     $('btn-save').disabled = !m.editable || !state.dirty || !state.validation.ok;
     $('btn-dup-monster').disabled = m.source !== 'xml';
+    $('btn-bossfight').classList.toggle('hidden', !m.is_boss);
+    $('btn-bossfight').onclick = () => window.ForgeBossFight.open(m.name.toLowerCase());
     renderSubtabs();
     renderEditorBody();
   }
@@ -1171,7 +1173,7 @@
   function openModal(id) {
     $('modal-backdrop').classList.remove('hidden');
     $('modal-backdrop').setAttribute('aria-hidden', 'false');
-    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-spelldraw', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
+    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-spelldraw', 'modal-bossfight', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
       $(mid).classList.toggle('hidden', mid !== id);
     });
   }

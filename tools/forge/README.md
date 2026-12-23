@@ -237,6 +237,22 @@ Aba `Magias` > uma magia de ataque > `Desenhar magia`. Vale para as magias de at
 - **Textos.** A frase da magia no script e nos textos do jogo não muda sozinha. A tela lembra.
 - `core/spelldraw_store.py` grava, `spelldraw.lua` pergunta às regras do servidor, `static/spelldraw.js` desenha. `static/spell_shapes.js` tem as mesmas áreas do servidor, conferidas por `spelldraw_test.py`.
 
+## Luta por fases (O1080)
+
+Aba `Monstros` > um chefe > `Luta por fases`. Abre a luta do chefe em `boss_mechanics_config.lua`, ou um começo com dois ataques para o chefe que ainda não tem.
+
+1. **O que dá para pôr.** Ataque marcado (11 formas), golpe especial (canalização com totem, círculo para dividir, esconder atrás do pilar), ajudantes, fases com outro elemento, acúmulo e fúria. Um golpe pode aparecer só em algumas fases.
+2. **Pela vida do chefe.** Cada mecânica é uma faixa entre 100% e 0% da vida. Arraste para mudar quando começa, clique para editar.
+3. **A luta inteira.** A Forge joga a luta com as regras do próprio servidor: quando cada golpe sai, quanto tempo avisa, quem consegue sair, quando os ajudantes morrem e quando o chefe morre. A arena toca a luta com os efeitos do par. Clique na linha do tempo para ir a um momento.
+4. **Avisos.** Um golpe novo pede o aviso em inglês e em português. `%s` é o nome do chefe. A tradução entra em `i18n_strings.lua` junto.
+5. **O que para a gravação.** As regras de `boss_mechanics_test.lua`: dano de 1% a 60% da vida, um jogador sozinho consegue nas lutas feitas para um, a luta não fica mais longa do que a vida compensa.
+6. **Testar numa cópia** roda os testes e os modelos dos chefes, em cerca de um minuto. `Desfazer` volta tudo. `Refazer gerados` atualiza a wiki e o editor de mapas.
+
+- **Vida do monstro.** A Referência só diz ao servidor quanto a luta deve durar. A vida fica na ficha do monstro.
+- **Sistema próprio.** Os chefes Ascended, o Cinderheart e o chefe da guilda têm ataques marcados do sistema deles. Aqui ficam só os golpes a mais.
+- **A sala** se confere no `Editor` de mapas, na parte de chefes (O1068).
+- `core/bosses_store.py` lê e grava, `bossplay.lua` joga a luta com `boss_mechanics_core.lua`, `static/bossfight.js` desenha. `bosses_test.py` testa numa cópia.
+
 ## Testar no jogo (O1076)
 
 Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o que está gravado e abre o jogo no lugar.

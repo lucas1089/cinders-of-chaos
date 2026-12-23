@@ -130,8 +130,6 @@ class SpellDrawTest(unittest.TestCase):
             self.assertTrue((REPO_DIR / rel).is_file(), rel)
         for kind, rel, *_ in sd.CHECKS:
             self.assertTrue((REPO_DIR / ("server" if kind == "lua" else "") / rel).is_file(), rel)
-        for rel in sd.REMADE:
-            self.assertTrue((REPO_DIR / rel).is_file(), rel)
 
     @unittest.skipUnless(shutil.which("lua5.3"), "the probe needs lua5.3")
     def test_the_real_script_plays_the_drawing(self) -> None:

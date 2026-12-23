@@ -26,7 +26,6 @@ from . import lua_tree
 from . import spells_xml as sx
 from .config import ForgeConfig, ensure_under
 from .configs_store import ConfigsStore, digest, unified
-from .jobs import JobRecord
 
 CHAOS = "server/data/scripts/chaos"
 XML = "server/data/spells/chaos/spells_chaos.xml"
@@ -46,9 +45,6 @@ EDITABLE = (*SHAPE_FIELDS, *NUMBERS, *ART, "range")
 LEVELS = (8, 50, 100, 200, 300, 500, 800, 1000, 1500, 2000, 2500)
 REMAKE = (("client/tools/gen_spell_data.py", ()), ("client/tools/gen_spell_previews.py", ()), ("server/tools/rotation_sim.py", ("--write",)),
           ("server/tools/rotation_sim.py", ("--write-digest",)))
-REMADE = ("client/overlay/modules/game_chaosspells/spelldata.lua", "client/overlay/modules/game_spellbook/spellpreview_data.lua",
-          "client/overlay/modules/game_helperrotation/autorotation_data.lua", "server/data/spells/rotation_named.csv",
-          "server/data/spells/rotation_default_digest.txt")
 CHECKS = (("lua", "tests/attack_kit_test.lua"), ("lua", "tests/new_spells_test.lua"), ("lua", "tests/new_spells_warrior_test.lua"), ("lua", "tests/new_spells_monk_test.lua"),
           ("lua", "tests/new_spells_necro_test.lua"), ("lua", "tests/new_spell_fx_test.lua"), ("lua", "tests/spell_shapes_test.lua"), ("lua", "tests/spellbook_areas_test.lua"),
           ("lua", "tests/spell_inputs_test.lua"), ("py", "tools/ci/check_rotation_kit.py"), ("py", "server/tools/class_dps_model.py", "--check"),
@@ -611,18 +607,7 @@ class SpellDrawStore:
 
     def start_remake(self, undo: Any) -> Dict[str, Any]:
         """the files made from the spells, made again in the repository; undo takes them back"""
-        def run(rec: JobRecord) -> None:
-            before = {rel: (self.repo / rel).read_bytes() for rel in REMADE if (self.repo / rel).is_file()}
-            rows = []
-            for c in self._tools():
-                if not rec.cancel_requested:
-                    rows += self.configs._side_by_side(rec, self.repo, [c])
-            moved = [{"path": str(self.repo / rel), "old_bytes": old, "existed": True} for rel, old in before.items() if (self.repo / rel).read_bytes() != old]
-            if moved:
-                undo("spelldraw", {"kind": "spelldraw", "name": "arquivos gerados das magias", "files": moved, "timestamp": time.strftime("%Y%m%d_%H%M%S")})
-            rec.result = {"checks": rows, "moved": [str(Path(f["path"]).relative_to(self.repo)) for f in moved]}
-            rec.status = "canceled" if rec.cancel_requested else "failed" if any(q["status"] == "failed" for q in rows) else "passed"
-        return self.jobs.start(kind="spelldraw:remake", label="Refazer os arquivos das magias", runner=run, assignee="forge-spelldraw")
+        return self.configs.start_remake(tuple(self._tools()), undo, "spelldraw", "Refazer os arquivos das magias")
 
     def _read(self, rel: str) -> str:
         return (self.repo / rel).read_bytes().decode("utf-8")
