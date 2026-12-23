@@ -48847,6 +48847,15 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
   and left of its line, so its row carries `dx`, `dy` (`SHIFTED` in the tool) and the door moves both ends. The other
   3 x 3 projectiles of the table still go out without theirs. `craft_check.py` fails both figures (6 and 4 rows off, 3
   allowed): the owner saw them and accepted both as visual exceptions (2026-12-22). Test: `tools/map_new_spell_pack_fx_test.py`.
+- **Five figures swapped (owner 2026-12-22, decision sheet, "Sim, seguir todas").** Hallowed Spear (420) sends the original
+  ethereal spear, missile 28, in place of 304; Unwavering Focus (361) `mv_status_riposte_gold` 8303 in place of 9006; Still Mind
+  (396) `mv_circle_prayer_circle_spirit` 8012 in place of 8478; Mantra of Flowing Chi (414) `mv_aura_verdant_spiral_wind` 7991 in
+  place of 8486; Shadow Bind (353) `mv_aura_frozen_mist_shadow` 7944 in place of 9007. Only the figure changes. Missile 28 is one
+  byte, so its row has no `fb` and one send serves every client (`STOCK` in the tool: a hand row only); monsters and the Bone Spear
+  fallback send it too. 8303 goes out at 0,0, the place of the sheet (`PLACE`): the swords stand over the head. The spells keep
+  their sounds (`SOUND` of `client/tools/gen_effect_sounds.py`). A figure the owner had replaced is given to no other name
+  (`REPLACED`), else the rule would move five other spells. `keep` rows of `spellcraft4_spell_overrides.csv` hold the five at pair
+  122. With HD effects on they keep these figures (`hd_fx_map.csv`).
 - **The offset only for who draws the art.** The engine swaps a wide id for its one-byte fallback per connection, after the
   positions are fixed (src-patch 0094). So `C.shoot` sends a moved missile in two packets: the blank missile 419 on the plain
   line, whose fallback is the row's `fb`, then the art on the moved line with no fallback. A 16-bit client draws only the
@@ -48856,7 +48865,7 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
   with a heading set sends one effect from the caster facing its way (`_attackkit.lua`). The gate stays pair 121.
   A pack missile above 255 falls back to its one-byte `fb` on an old client (O737).
 - **Counts** by line: Mystic 43, Monk 36, Ranger 36, Necromancer 32, Thief 32, Templar 31, Warrior 30.
-  By set: 98 of O896 (sc3), 142 of O735 (81 mv, 32 m3, 29 m4); the 19 plain alts 8 sc3, 11 O735.
+  By set: 94 of O896 (sc3), 145 of O735 (84 mv, 31 m3, 30 m4), 1 original missile; the 19 plain alts 8 sc3, 11 O735.
 - Tests: `tests/new_spell_fx_test.lua` (every id in the sets, tags, no id twice, headings, missiles and the door).
 
 ## Owner outfits (O1026) (`data/lib/chaos_owner_outfits.lua`, `data/lib/chaos_owner_outfits_ids.lua`, install step `outfits`, gate `chaosClientPair` 122)

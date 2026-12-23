@@ -5,7 +5,7 @@ nsf_monk_chi_wave,Monk,chi_wave,A2,nsfx,cone,m3_miasma_swarm,6029,sc3_venom_crat
 nsf_monk_dragon_kick,Monk,rising_dragon_kick,A2,nsfx,beam,m3_cyclone_arc_line,6822,m4_fbb_hit_slash,7630,physical,"beam: a wind arc for the kick, not boulders on a line; alt: a sweeping slash, not a void vortex"
 nsf_monk_eclipse_fist,Monk,eclipse_fists,A4,nsfx,cone,m3_quarry_resonance,6197,sc3_steel_smite,8832,physical,"cone: crescent shock rings from the fist, not teal boulders; alt: a steel strike, not a pink arcane shard"
 nsf_monk_ember_palm,Monk,ember_palm_strike,A1,nsfx,hit,mv_impact_heavy_smash_fire,8187,,,fire,rule
-nsf_monk_flowing_mantra,Monk,mantra_of_flowing_chi,aura,nsfx,aura,sc3_verdant_aureole,8486,,,earth,"aura: a green wheel of life, not poison slime"
+nsf_monk_flowing_mantra,Monk,mantra_of_flowing_chi,aura,nsfx,aura,mv_aura_verdant_spiral_wind,7991,,,earth,"aura: a ring of leaves in the wind round the feet, the monk in plain view (owner 2026-12-22)"
 nsf_monk_harmony_breath,Monk,harmony_of_breath,heal,nsfx,heal,mv_impact_holy_heal_nature,8188,,,earth,"heal: a green healing light, not a big earth mandala disc"
 nsf_monk_hollow_orbit,Monk,hollow_momentum,buff,nsfx,buff,mv_aura_blood_moon_void,7916,,,death,rule
 nsf_monk_inner_fire,Monk,inner_fire,buff,nsfx,buff,mv_aura_voidbound_helix_hellfire,7994,,,fire,rule
@@ -29,7 +29,7 @@ nsf_monk_seven_points,Monk,seven_point_strike,A4,nsfx,hit,sc3_steel_rupture,8979
 nsf_monk_shade_circle,Monk,shade_discipline,aura,nsfx,aura,mv_aura_abyssal_gaze_void,7910,,,death,rule
 nsf_monk_shadow_breath,Monk,shadow_breath,heal,nsfx,heal,mv_aura_shadow_veil_abyss,7971,,,death,rule
 nsf_monk_shadow_jab,Monk,shadow_jab,A1,nsfx,hit,mv_impact_shadow_burst_necrotic,8217,,,death,rule
-nsf_monk_still_mind,Monk,still_mind,aura,nsfx,aura,sc3_spirit_aureole,8478,,,physical,"aura: a calm spirit wheel, not battle cry chevrons"
+nsf_monk_still_mind,Monk,still_mind,aura,nsfx,aura,mv_circle_prayer_circle_spirit,8012,,,physical,"aura: a circle of prayer on the floor, the monk in plain view (owner 2026-12-22)"
 nsf_monk_tempered_palm,Monk,tempered_palm,A1,nsfx,hit,sc3_shield_bash_se,9183,,,physical,"hit: a ring shock from the palm, not a blue star (reads arcane)"
 nsf_monk_vanish_kick,Monk,vanishing_kick,A2,nsfx,tile,sc3_spirit_flurry_se,9191,,,physical,"tile: a quick slash on the dash, not a sakura blob"
 nsf_monk_vanish_smoke,Monk,,,nsfx,hit,sc3_gale_graze,8952,,,physical,rule
@@ -171,13 +171,13 @@ nsf_templar_quake_crack,Templar,sanctuaryquake,A4,nsfx,tile,m3_stone_spout,6689,
 nsf_templar_quake_warn,Templar,sanctuaryquake,A4,nswarn,warn,mv_circle_melody_circle_gold,8006,,,holy,"warn: a gold ring on the ground, not a map ping pin"
 nsf_templar_seal_blast,Templar,dawnseal,A4,nsfx,tile,m3_blessed_slash,6654,,,holy,"tile: a gold slash, not a purple boxed marker"
 nsf_templar_seal_warn,Templar,dawnseal,A4,nswarn,warn,mv_fx_bow_charge_holy,8056,,,holy,"warn: a gold ring gathering, not a ping with a crosshair"
-nsf_templar_spear,Templar,hallowedspear,A3,nsshot,missile,sc3_radiant_ray,304,,,holy,"missile: a gold lance for the spear, not a disc"
+nsf_templar_spear,Templar,hallowedspear,A3,nsshot,missile,stock_ethereal_spear,28,,,holy,"missile: the one real spear of the pair, not a ray of light (owner 2026-12-22)"
 nsf_templar_spear_trail,Templar,hallowedspear,A3,nsfx,beam,m3_radiant_streamer,7230,mv_field_smoke_holy,8048,holy,"rule; alt: a golden puff, not a square vent"
 nsf_templar_unbroken_ring,Templar,auraoftheunbroken,aura,nsfx,aura,mv_aura_sanctum_pillars_radiant,7967,,,holy,rule
 nsf_templar_wheel,Templar,wheelofjudgement,A2,nsshot,missile,sc3_radiant_disc,302,,,holy,"missile: a turning gold disc for the wheel, not a bird"
 nsf_templar_wheel_spark,Templar,wheelofjudgement,A2,nsfx,beam,m3_radiant_burning_path,7222,m4_fb_combo_hit,7600,holy,"beam: gold sparks along the path, not a dark cloud on a holy spell; alt: golden sparks round a wheel, not a void pulse"
 nsf_templar_wrath_pillar,Templar,pillarsofwrath,A3,nsfx,tile,m4_fbb_hit_holy,7625,,,holy,"tile: a holy star ring, not a teal crater on a holy spell"
-nsf_thief_bind,Thief,shadowbind,debuff,nsfx,debuff,sc3_grave_siphon,9007,,,death,rule
+nsf_thief_bind,Thief,shadowbind,debuff,nsfx,debuff,mv_aura_frozen_mist_shadow,7944,,,death,"debuff: bands of shadow that turn round the target, not a chain of skulls (owner 2026-12-22)"
 nsf_thief_bow,Thief,finalbow,A5,nsfx,hit,sc3_sand_graze,8965,,,physical,rule
 nsf_thief_breath,Thief,breathofsteel,heal,nsfx,heal,mv_aura_silk_ribbons_wind,7973,,,physical,rule
 nsf_thief_brushcircle,Thief,codeoftheblade,aura,nsfx,aura,mv_aura_juggernaut_steel,7951,,,physical,rule
@@ -186,7 +186,7 @@ nsf_thief_cloak,Thief,cloakoftheguild,aura,nsfx,aura,mv_aura_bone_ward_blood,791
 nsf_thief_clone,Thief,shadowclonestrike,A2,nsfx,tile,sc3_shadow_rupture,8969,,,death,"tile: a shadow strike, not a small blood vent object"
 nsf_thief_dart,Thief,venomdart,A1,nsshot,missile,sc3_verdant_arrow,353,,,earth,rule
 nsf_thief_drip,Thief,venomdart,A1,nsfx,hit,mv_impact_rend_poison,8216,,,earth,rule
-nsf_thief_focus,Thief,unwaveringfocus,buff,nsfx,buff,sc3_gale_skin,9006,,,physical,rule
+nsf_thief_focus,Thief,unwaveringfocus,buff,nsfx,buff,mv_status_riposte_gold,8303,,,holy,"buff: two crossed gold swords, the guard of the parry (owner 2026-12-22)"
 nsf_thief_footsteps,Thief,silentstep,aura,nsfx,aura,mv_aura_bone_ward_shadow,7918,,,death,rule
 nsf_thief_guard,Thief,fallingpetalcounter,A4,nswarn,warn,m4_fb_perfect_parry,7609,,,physical,"warn: a parry flash for the counter stance, not a bear trap"
 nsf_thief_hundred,Thief,hundredshadows,A5,nsfx,hit,mv_impact_death_strike_shadow,8146,,,death,rule

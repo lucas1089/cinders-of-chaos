@@ -11172,8 +11172,8 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   draw after its range with their row's own `add` (a row of a normal blend is no longer added by the batch). The `blend` column
   of `hd_fx_map.csv` is what the player sees. Tests: `client/tools/chaoshdfxglow_test.cpp`, `hdfx_glow_patch_test.py`.
 - **New spells keep their figures (2026-12-22)**: the 189 new spells (ids 256-444) draw the pair's figure with the option on.
-  227 rows are `keep` now: 225 purchased effects of `chaos_new_spell_pack_ids.lua`, and effect 483 and missile 131, which only
-  new spells send. 4,220 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum without the
+  231 rows are `keep` for them: 229 purchased effects of `chaos_new_spell_pack_ids.lua` (four since the swaps of 2026-12-22: 7944, 7991,
+  8012, 8303), and effect 483 and missile 131, which only new spells send. 4,216 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum without the
   sheets, and refuses when the atlases would change. `tools/ci/check_new_spell_hd.py` plays the spells through the scenes of
   `tools/ci/spell_fx_scene.lua` and holds what reaches the client, after the server's missile table (src-patch 0045).
   **Known limit**: the server sends an id only, so an id the old game sends too cannot be pixel art for one spell and HD for
@@ -11185,8 +11185,7 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   own in a next pair.
   310 is a case apart: its main shot is its own purchased dart (missile 276, never HD); only its jumps to the next enemies are 173.
   **Only for a client with 16-bit missile ids (feature 77).** Without them the server sends an old one-byte missile for an id above
-  255 (src-patch 0094), and 22 new spells then show one in HD: 4 (310, 322, 323), 5 (295, 312, 322), 29 (322, 373), 31 (284, 420,
-  428), 36 (256, 265, 268, 283, 290, 292, 293, 294, 296, 328, 346, 365, 382). They are among the 140. A client with this map can be
+  255 (src-patch 0094), and 21 new spells then show one in HD: 4 (310, 322, 323), 5 (295, 312, 322), 29 (322, 373), 31 (284, 428), 36 (256, 265, 268, 283, 290, 292, 293, 294, 296, 328, 346, 365, 382). They are among the 140. A client with this map can be
   in that state: base patch 0208 asks only when its 4 bytes fit the 128-byte login block. A long account name, password
   and character name together leave no room: by an estimate on a local base client, a block of 125 to 128 bytes. The purchased projectile is not drawn there with the option off either.
   **Not measured**: a Form that converts the element, and an awakened cast, can put the shared element art (HD) in place of the

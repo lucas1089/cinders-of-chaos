@@ -71,7 +71,7 @@ class Rules(unittest.TestCase):
         self.assertIn('[257] send missile 36', c.narrow_errors({36: {256, 257}}, hd, {36: {256}})[0])
         self.assertIn('no longer', c.narrow_errors({36: {256}}, set(), {36: {256}})[0])
         self.assertLessEqual(set(c.NARROW), {4, 5, 29, 31, 36})
-        self.assertEqual(len(set().union(*c.NARROW.values())), 22)
+        self.assertEqual(len(set().union(*c.NARROW.values())), 21)
 
     def test_ranges(self):
         self.assertEqual(c.ranges({1, 3, 4, 5}), '1 3-5')

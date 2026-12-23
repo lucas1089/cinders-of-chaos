@@ -133,7 +133,11 @@ for name, set in pairs(W.heads) do
 	end
 end
 for name, m in pairs(W.missiles) do
-	ok(m.id >= 256 and m.id <= 363 and m.fb >= 1 and m.fb <= 255, name .. ": a missile of pair 106 with a fallback")
+	if name == "nsf_templar_spear" then -- the one original missile (owner 2026-12-22): one byte, so no fallback and no send offset
+		ok(m.id == 28 and m.fb == nil and m.dx == nil and m.dy == nil, name .. ": the ethereal spear as it is")
+	else
+		ok(m.id >= 256 and m.id <= 363 and m.fb >= 1 and m.fb <= 255, name .. ": a missile of pair 106 with a fallback")
+	end
 end
 eq(n, 216, "every effect name of the code art is mapped")
 
@@ -213,6 +217,20 @@ do
 	eq(w .. " " .. n, "65534,200,65530,200,299 65534,200,65530,200,36", "at the end of the map both ends stay, the line keeps its heading")
 	w, n = cast(1, 1, 5, 3, "nsf_test_orb")
 	eq(w .. " " .. n, "1,1,5,3,300 1,1,5,3,4", "a missile without an offset: one send for both")
+	-- the five figures of the decision sheet (owner 2026-12-22) as the door sends them
+	ChaosNewSpellPackIds.missiles.nsf_templar_spear = W.missiles.nsf_templar_spear
+	C.register()
+	w, n = cast(100, 200, 105, 203, "nsf_templar_spear")
+	eq(w .. " " .. n, "100,200,105,203,28 100,200,105,203,28", "Hallowed Spear: the ethereal spear on its line, once, for both clients")
+	local at
+	function Position(x, y, z)
+		return {x = x, y = y, z = z, sendMagicEffect = function(self, id) at = (self.x - 100) .. "," .. (self.y - 200) .. "," .. id end}
+	end
+	for name, want in pairs({nsf_thief_focus = "0,0,8303", nsf_monk_still_mind = "1,1,8012", nsf_monk_flowing_mantra = "1,1,7991",
+		nsf_thief_bind = "1,1,7944"}) do
+		ChaosNewSpellPackIds.effects[name] = W.effects[name]
+		ok(C.at(Position(100, 200, 7), name) and at == want, name .. ": sent as " .. want .. ", got " .. tostring(at))
+	end
 	Position, Game = plainPosition, plainGame
 end
 -- the blank missile that carries the one-byte fallback is no missile of ours

@@ -59,9 +59,9 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **Correção do run [51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)** (`5bab8ebc7`, 15 PASS, 1 FAIL, 5 SKIP): a sonda aceitava cura com a vida cheia. Exigindo vida recuperada no servidor, **185 cai para 176** (ao menos um bot) e **183 cai para 175** (todos os bots que tentaram).
 - O run [51136897045](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51136897045) rodou no modo guided e não serve como prova.
 - O run [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171) (`b0d205995`) ainda estava em andamento em 22/12 às 17h27 de Brasília e não conta aqui.
-- **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. O dono já aprovou as figuras novas de `265` e `382` pelas imagens (mísseis 338 e 299, PR #855), como exceções ao `craft_check.py`. O #855 já está na `main`. Falta gravar as duas de novo e o dono confirmar no jogo.
+- **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. Em 22/12 ele trocou as figuras de `265` e `382` (PR #855) e de `353`, `361`, `396`, `414` e `420`, e aceitou as 21 exceções ao `craft_check.py`. Falta gravar as sete de novo e o dono confirmar no jogo.
 - **Critério das figuras**: `craft_check.py` na arte enviada, lendo todos os quadros, mais a aprovação do dono. `sprite_quality.py` e `style_check.py` saíram.
-- Runs dos vídeos, 26 figuras na lista de exceções e limitação com HD ligado: [docs/FIGURAS_MAGIAS_F2.md](docs/FIGURAS_MAGIAS_F2.md).
+- Runs dos vídeos, 21 figuras na lista de exceções, todas aceitas, e limitação com HD ligado: [docs/FIGURAS_MAGIAS_F2.md](docs/FIGURAS_MAGIAS_F2.md).
 
 ### Registros anteriores
 - `worldwalk` completo do F1: **171/171 alvos OK**, 0 erros Lua, somando `50702035666`, `50713402316` e [50732129579](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50732129579). Prova o mapa andável, não a quest principal.
@@ -82,7 +82,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 
 ## Próximos passos ao retomar
 1. **Auditar o run pendente** `51116573334`. Leia os artefatos, não só a cor do job. Depois atualize este arquivo e o F1 de docs/BETA_READINESS.md.
-2. **F2**: provar ao vivo as nove curas com o bot ferido, mais `257` e `364`. Decidir as exceções pendentes do `craft_check.py`. Com o #855 na `main`, gravar `265` e `382` de novo e o dono confirmar no jogo.
+2. **F2**: provar ao vivo as nove curas com o bot ferido, mais `257` e `364`. Gravar `265`, `382`, `353`, `361`, `396`, `414` e `420` de novo, mais as magias com a posição do tiro corrigida, e o dono confirmar no jogo.
 3. **F1**: levar a quest principal até o fim do Ato I por um bot, meta mínima do portão.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
 5. **S4**: concluir a revisão do #840 e conferir a fila num servidor cheio.
