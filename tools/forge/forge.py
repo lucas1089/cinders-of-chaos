@@ -51,6 +51,7 @@ STATIC_FILES = {
     "looks.js": ("looks.js", "application/javascript; charset=utf-8"),
     "luaform.js": ("luaform.js", "application/javascript; charset=utf-8"),
     "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
+    "pair.js": ("pair.js", "application/javascript; charset=utf-8"),
     "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
@@ -77,6 +78,7 @@ from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
 from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.pair_store import PairStore  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
@@ -115,6 +117,7 @@ class ForgeApp:
         self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
         self.looks = LooksStore(self.cfg, self.monsters, self.npcs, self.sprites, self.lists)
         self.ops = OpsStore(self.cfg)
+        self.pair = PairStore(self.cfg, self.sprites, self.items, self.looks)
         self.configs = ConfigsStore(self.cfg, self.jobs)
         self.study = StudyStore(
             self.cfg,
@@ -543,13 +546,15 @@ def _make_handler(app: ForgeApp):
                     self.end_headers()
                     self.wfile.write(data)
                     return
-                if path == "/api/sprites/pair":
-                    self._send_json(app.sprite_studio.pair_browse(
-                        kind=q("kind", "outfits"),
-                        query=q("q", ""),
-                        page=int(q("page", "1") or "1"),
-                        page_size=int(q("page_size", "40") or "40"),
-                    ))
+                if path == "/api/pair/browse":
+                    self._send_json(app.pair.browse(q("kind", "outfits"), q("q", ""), q("only", "all"), q("flag", ""), int(q("page", "1") or "1"), int(q("size", "60") or "60")))
+                    return
+                if path == "/api/pair/thing":
+                    self._send_json(app.pair.detail(q("kind", ""), int(q("id", "0") or "0")))
+                    return
+                if path == "/api/pair/strip":
+                    n = {k: int(q(k, "0") or "0") for k in ("id", "group", "x", "y", "z")}
+                    self._send_bytes(app.pair.strip(q("kind", ""), n["id"], n["group"], n["x"], n["y"], n["z"], q("first", "") == "1"), "image/png", 200)
                     return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")

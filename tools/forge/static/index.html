@@ -873,12 +873,17 @@
                   <button type="button" class="btn-chip" data-pkind="missiles">Mísseis</button>
                 </div>
                 <div class="form-actions" style="gap:6px">
-                  <input id="spr-pair-search" class="input" type="search" placeholder="Filtrar..." style="width:200px">
+                  <input id="spr-pair-search" class="input" type="search" placeholder="🔎 nome ou id" style="width:200px">
                   <button id="btn-spr-pair-prev" class="btn-chip" type="button">←</button>
                   <span id="spr-pair-pg" class="mono muted" style="font-size:11.5px">1/1</span>
                   <button id="btn-spr-pair-next" class="btn-chip" type="button">→</button>
                 </div>
               </div>
+              <div class="card-title-row" style="flex-wrap:wrap;gap:8px">
+                <div id="spr-pair-only" class="chip-row"></div>
+                <select id="spr-pair-flag" class="select" style="width:auto" aria-label="Filtrar por flag"></select>
+              </div>
+              <div id="spr-pair-one" class="card-block pair-one hidden"></div>
               <div id="spr-pair-grid" class="spr-pair-grid"></div>
             </div>
 
@@ -1324,6 +1329,7 @@
   <script src="/static/editor_studio.js"></script>
   <script src="/static/editor_extras.js"></script>
   <script src="/static/study.js"></script>
+  <script src="/static/pair.js"></script>
   <script src="/static/sprites.js"></script>
   <script src="/static/looks.js"></script>
   <script src="/static/ops.js"></script>
