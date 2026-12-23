@@ -193,11 +193,11 @@
   function fromPicture(got, r) {
     const map = [ROCK, FLOOR, ROCK, WALL, DOOR, PATH, WATER, GARDEN], dark = got.cells.filter((c) => c === 2 || c === 0).length > got.cells.length * 0.25 && got.biome !== 'floresta' && got.biome !== 'gelo';
     const p = new Plan(got.w, got.h, 1, dark ? ROCK : GARDEN); got.cells.forEach((c, i) => { p.floors[0][i] = c === 7 && dark ? FLOOR : map[c]; });
-    const g = p.floors[0], seen = new Uint8Array(g.length); // a speck of under five tiles is a misread square: it becomes what stands round it
-    for (let i = 0; i < g.length; i++) {
+    const g = p.floors[0]; let seen, more = true; // a speck of under five tiles is a misread square: it becomes what stands round it
+    for (let turn = 0; more && turn < 8; turn++) for (let i = (more = false, seen = new Uint8Array(g.length), 0); i < g.length; i++) {
       if (seen[i]) continue; const part = [i], round = new Map(); seen[i] = 1;
       for (let q = 0; q < part.length; q++) { const x = part[q] % got.w; for (const j of [x ? part[q] - 1 : -1, x < got.w - 1 ? part[q] + 1 : -1, part[q] - got.w, part[q] + got.w]) { if (j < 0 || j >= g.length) continue; if (g[j] !== g[i]) round.set(g[j], (round.get(g[j]) || 0) + 1); else if (!seen[j]) { seen[j] = 1; part.push(j); } } }
-      if (part.length < 5 && round.size) { const to = [...round].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]; for (const j of part) g[j] = to; }
+      if (part.length < 5 && round.size) { const to = [...round].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]; for (const j of part) g[j] = to; more = true; }
     }
     p.cut = dark ? FLOOR : GARDEN; p.keepDoors = true; p.packs = { density: 2.4, away: [-99, -99, 0] };
     return G.join(p, r, 6, 1);

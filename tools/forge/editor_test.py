@@ -130,7 +130,7 @@ class PageTests(unittest.TestCase):
         have = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js)) | set(re.findall(r"check\('([\w-]+)'", js))
         asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb)-[\w-]+)'\)", js))
         self.assertEqual(sorted(asked - have), [])
-        for name in ("editor_core.js", "editor_gen.js", "editor_view.js", "editor.js", "editor.css"):
+        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_view.js", "editor.js", "editor.css"):
             self.assertIn("/static/" + name, html)
             self.assertIn(name, forge_srv.STATIC_FILES)
         self.assertNotRegex(html + js, r"(src|href)=\"https?://")

@@ -171,6 +171,7 @@ test('a picture becomes a plan of the same outline', () => {
   const cells = Array.from({ length: 30 * 20 }, (_, i) => (i % 30 < 8 ? 6 : 7)), p = K.fromPicture({ w: 30, h: 20, cells, biome: 'floresta' }, C.rng(1));
   assert.strictEqual(p.get(3, 5), G.WATER); assert.strictEqual(p.get(20, 5), G.GARDEN);
   cells[5 * 30 + 20] = 0; cells[5 * 30 + 21] = 1; const q = K.fromPicture({ w: 30, h: 20, cells, biome: 'floresta' }, C.rng(1)); assert.deepStrictEqual([q.get(20, 5), q.get(21, 5)], [G.GARDEN, G.GARDEN]); assert.ok(!q.floors[0].includes(G.VOID));
+  const noisy = Array.from({ length: 600 }, (_, i) => (i % 30 > 10 && i % 30 < 16 && i > 120 && i < 300 ? [3, 1, 2, 5, 6][(i * 7 + (i >> 3)) % 5] : 7)), t = K.fromPicture({ w: 30, h: 20, cells: noisy, biome: 'floresta' }, C.rng(1)); for (const c of [G.WALL, G.PATH, G.WATER]) { const at = t.floors[0].reduce((a, b) => a + (b === c), 0); assert.ok(!at || at > 4, c + ': ' + at); }
 });
 console.log(n + ' tests passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);
