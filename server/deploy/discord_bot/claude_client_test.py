@@ -15,6 +15,7 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bot_core as core  # noqa: E402
+import suggest_core as sc  # noqa: E402
 from claude_client import ClaudeClient, ClaudeError, FALLBACK_BETA  # noqa: E402
 
 failures = 0
@@ -86,6 +87,16 @@ def main():
     t = sdk.calls[0][1]['messages'][0]['content'][0]['text']
     check('<history>' in t and 'jogador 2 (the message it replies to): o baú não abre' in t
           and t.index('</history>') < t.index('esse aí'), 'classify sends the conversation')
+
+    # O1096: the suggestions channel has its own prompt, schema and list
+    sdk = FakeSDK(json.dumps({'kind': 'suggestion', 'title': 'Leilão', 'summary': 's', 'duplicate_of': 4}))
+    known = [{'id': 4, 'status': 'recusada', 'title': 'Leilão de itens', 'summary': 's', 'report_count': 1}]
+    r = run(ClaudeClient(sdk).suggest('quero um leilão', [('image/png', b'abc')], known, place='Leilão', about=4))
+    kw = sdk.calls[0][1]
+    t = kw['messages'][0]['content']
+    check(r['kind'] == 'suggestion' and r['duplicate_of'] == 4 and kw['system'] == sc.CLASSIFY_SYSTEM
+          and kw['output_config']['format']['schema'] is sc.CLASSIFY_SCHEMA, 'suggest: its own prompt and schema')
+    check('#4 | recusada' in t[0]['text'] and 'suggestion #4' in t[0]['text'] and t[1]['type'] == 'image', 'suggest: the turn')
 
     sdk = FakeSDK(CLS)
     c = ClaudeClient(sdk, model='claude-opus-5-5', fallbacks=False)

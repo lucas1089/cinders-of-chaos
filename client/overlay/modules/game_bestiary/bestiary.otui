@@ -576,9 +576,9 @@ ChaosKitMainWindow
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     margin-bottom: 2
-    width: 120
+    width: 156
     !text: tr('Task tracker')
     @onCheckChange: modules.game_bestiary.setTrackerEnabled(self:isChecked())
     $mobile:
-      width: 150
+      width: 170
 

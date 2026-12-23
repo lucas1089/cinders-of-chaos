@@ -405,7 +405,7 @@ local CFG = {
 			ref = {health = 760000, dps = 5070, uptime = 1, players = 1, limit = 900, solo = true}
 		},
 
-		-- ================================================================ the bosses that had only their file's attacks (O1096)
+		-- ================================================================ the bosses that had only their file's attacks (O1100)
 		-- the hunt bosses are short fights (their files' health): two marks, no totem. ref dps: the median class at the level on a boss
 		["hollow rider"] = {
 			label = "Hollow Rider", size = 2, element = "death", difficulty = 0.15, every = 10000,

@@ -1,0 +1,122 @@
+# Live "Beta Tester" check (B11; server/README.md "Beta tester window in CI"): on a real server, only an account that logs in during the beta window of
+# beta_config.lua gets a row in chaos_beta_testers, once, and it can wear the title at launch.
+# tools/ci/unity_live_check.sh --serve-only prepares the server (the base server and map of windows-assets, install_all.py of this commit, a private
+# MariaDB, the engine of the newest winpkg release or of release_tag). Then tools/ci/beta_window_live.py stops that tfs and starts its own three times
+# under libfaketime: just before the window opens, just before it ends, and a day later with the beta switch off, as at launch. The window is read from
+# the beta_config.lua installed in the run; no date is written in this check. So a wrong date in the config does NOT turn the job red: compare the
+# window at the top of the job summary with the owner's decision. A window that is missing or makes no sense is a failure with its cause. The accounts, their passwords and the database are made in the run and end with it.
+#
+# The job is red when the server does not start or any check fails or never ran; the job summary starts with the cause. Artifact beta-window-live:
+#   beta-window-live.md / .json   the verdict, the time the server saw at every login, every check with what it saw
+#   server-console-tail.txt       the last console lines of each server (a line with a sensitive word dropped)
+#
+# MANUAL ONLY (workflow_dispatch). About 35 minutes, most of it the server set-up. No secret is used: the guard key is made in the run and masked.
+name: Beta window live
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Engine of this release, winpkg-N (empty: the newest winpkg)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-window-live-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  window:
+    name: Beta tester window on a live server
+    runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image (MariaDB 11.8)
+    timeout-minutes: 90
+    steps:
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check the input
+        id: inputs
+        env:
+          BW_TAG: ${{ inputs.release_tag }}
+        run: python3 -I chaos/tools/ci/beta_window_live.py inputs --tag "$BW_TAG"
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          # All dependencies come from Ubuntu. An unrelated runner feed can return 403 and stop apt before setup.
+          sources=$(mktemp -d)
+          cp /etc/apt/sources.list.d/ubuntu.sources "$sources/"
+          sudo apt-get -o Dir::Etc::sourceparts="$sources" update -qq
+          # the private database of the run; numpy: install step contentareas; faketime: the shifted clock
+          sudo apt-get -o Dir::Etc::sourceparts="$sources" install -y -qq mariadb-server mariadb-client python3-numpy luajit lua5.3 faketime
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+
+      - name: Make the guard key of the run
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Start the server
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UL_ASSETS: ${{ github.workspace }}/assets
+          UL_WORK: ${{ runner.temp }}/ul
+          UL_IDENTITIES: chaos
+          # the pair of windows-assets, so the steps held by the client pair run as on the shipped server
+          UL_CLIENT_PAIR: assets
+          UL_ENGINE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p "$UL_WORK"
+          bash chaos/tools/ci/unity_live_check.sh --serve-only
+
+      - name: Run the cases
+        timeout-minutes: 55  # a tfs that takes the full 7 minutes to start, three times, still fits (beta_window_live_test.py)
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: python3 -I chaos/tools/ci/beta_window_live.py run --work "$UL_WORK" --out "$RUNNER_TEMP/beta-window-live"
+
+      - name: Stop the server
+        if: always()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          if [ -d "$UL_WORK" ]; then
+            bash chaos/tools/ci/unity_live_check.sh --stop
+          fi
+
+      - name: Verdict and report
+        if: always() && steps.inputs.outcome == 'success'
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: python3 -I chaos/tools/ci/beta_window_live.py report --work "$UL_WORK" --out "$RUNNER_TEMP/beta-window-live"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: beta-window-live
+          # the report and the console tails, secrets cut. Never the work folder, key.pem, config.lua or the database
+          path: |
+            ${{ runner.temp }}/beta-window-live/beta-window-live.md
+            ${{ runner.temp }}/beta-window-live/beta-window-live.json
+            ${{ runner.temp }}/beta-window-live/server-console-tail.txt
+          if-no-files-found: warn
+          retention-days: 14

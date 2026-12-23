@@ -211,7 +211,7 @@ def lua_text(rows, cat):
         if r['role'] != 'missile':
             continue
         e = cat[r['art']]
-        out.append('\t\t%s = {id = %d, fb = %d, el = "%s", src = "%s"},' % (r['name'], e['id'], e['fb'], e['el'], r['art']))
+        out.append('\t\t%s = {id = %d, %sfb = %d, el = "%s", src = "%s"},' % (r['name'], e['id'], M.missile_at(e), e['fb'], e['el'], r['art']))
     out.append('\t},')
     out.append('}')
     return '\n'.join(out) + '\n'
