@@ -9969,7 +9969,8 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
     wide = asked or len(seen) >= 2
     for r in rows:
         if r.get('contradiction'):
-            bad.append('%s refused "%s" with the bot off a protection zone and Rats beside it' % (r['s'].get('id'), r['contradiction']))
+            bad.append('%s refused "%s" with the bot off a protection zone and Rats beside it (heard: %s)' % (
+                r['s'].get('id'), r['contradiction'], ' | '.join(r.get('heard') or []) or 'nothing'))
         if r.get('refusal') is not None:
             continue
         sid, slot = r['s'].get('id'), r.get('slot')
@@ -10255,6 +10256,18 @@ async def new_spell_ran(io, name, s, cds):
     return any(isinstance(r, (list, tuple)) and len(r) >= 2 and int(r[0]) == sid and int(r[1]) > 0 for r in lg.get('casts') or [])
 
 
+async def new_spell_stray(io, name, s, slot, heard, cds):
+    """True when "Target lost." is no answer to the cast: the engine says it whenever the attacked creature leaves, and the server ran the cast
+    (live run 51447509021: the self-cast 288 read as refused for no target). An attack must have hit too, else it is cast again"""
+    if any(w in str(t).lower() for t in heard or [] for w in ('you can only use', 'a target is required')):
+        return False
+    if not await new_spell_ran(io, name, s, cds):
+        return False
+    if slot not in NEW_SPELL_ATTACKS:
+        return True
+    return bool(new_spell_hits(await io.helper('spellup log', 'spellup', ANSWER) or {}).get(s['id']))
+
+
 async def say_debuff(io, words):
     """Bone Cage lasts 2 s. Sample during the 2.7 s group gap, before the icon expires."""
     seen = io.last_message('debuffIcons', 'd') if hasattr(io, 'last_message') else None
@@ -10468,6 +10481,9 @@ async def probe_new_spells(io, name, cls, level):
                 if proofs and ((refusal == 'not possible' and not targeted) or (refusal == 'exhausted' and slot == 'heal')) \
                         and await new_spell_ran(io, name, s, cds):
                     refusal = None   # unrelated text: still require every effect of this id below
+                    break
+                if proofs and refusal == 'no target' and await new_spell_stray(io, name, s, slot, heard, cds):
+                    refusal = None   # still require every effect of this id below
                     break
                 step = new_spell_recovery(refusal, proofs, targeted, used)
                 if proofs and refusal is None and await new_spell_ran(io, name, s, cds):

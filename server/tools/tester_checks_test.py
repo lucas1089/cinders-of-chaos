@@ -9289,6 +9289,19 @@ class NewSpellProofs(unittest.TestCase):
             if count == 2:
                 self.assertGreaterEqual(io.t - start, 45 - TX.SPELL_GAP)
 
+    def test_f2_a_stray_target_lost_line_is_no_refusal(self):
+        aura = spell('vyr kin sag', 'support', id=288, selftarget=True, cooldown=60000)
+        hit = spell('kah pyr rek', 'attack', id=310, needtarget=True, cooldown=4000)
+        for s, line, broken, expected, count in [(aura, 'Target lost.', (), TX.PASS, 1), (hit, 'Target lost.', (), TX.PASS, 1),
+                                                 (hit, 'Target lost.', ('hit',), TX.FAIL, 2),
+                                                 (hit, 'You can only use it on creatures.', (), TX.FAIL, 2)]:
+            io = ProofIO([s], broken)
+            io.by_words = {s['words']: [line]}
+            r = self.go(io)
+            self.assertEqual((r.status, len(io.cast)), (expected, count), r.detail)
+            if expected == TX.FAIL:
+                self.assertIn('heard: ' + line, r.detail)
+
     def test_f2_grave_hand_retries_one_miss(self):
         moved = dict(bot=[20, 30, 7], dir=2, target=123, pos=[20, 31, 7], readPos=[19, 31, 7], accepted=True, damage=0)
 

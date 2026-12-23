@@ -88,6 +88,11 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
   - Os SKIP: a `257` no Warrior ("not possible") e quatro auras (`342`, `360`, `423`, `432`), sem parceiro livre de outra aura.
   - **Somando este run e o 51152045171, 189/189 magias passaram em todas as classes que as usam.** Cada falha de um run passou no outro.
   - A sonda agora tira a velocidade do rato, repete a `364` uma vez se ela errar e procura mais parceiros para as auras.
+- **Conferência da sonda corrigida, run [51447509021](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51447509021)** (`39782b6e6`, 21 bots de nível 750): **16 PASS, 4 FAIL e 1 SKIP** em `new_spells`.
+  - A `364` passou nas quatro classes que a usam, e as auras que faltavam acharam parceiro.
+  - As falhas são novas e não se repetem: `256` no Warrior, `416` no Iron Sage, `310` no Elementalist e `288` no Ranger saíram como "no target". A `293` no Deadeye ficou sem o aviso de recarga.
+  - A `288` é lançada em si mesmo, então o aviso não era sobre ela. A sonda agora só aceita "Target lost." como recusa se o servidor não lançou a magia. Essa última correção foi testada só fora do servidor.
+  - Todas elas passaram nessas classes em run anterior. O 189/189 continua valendo.
 - **Bot, run anterior: [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171)** (`b0d205995`, 21 bots de nível 750): `new_spells` com **19 PASS e 2 FAIL**, 0 erros Lua.
   - **189/189 magias em ao menos um bot e 187/189 em todos.** As nove curas e a `364` passaram.
   - A `257` falhou no Berserker: o alvo estava um tile fora da linha. Passou no Warrior e no Juggernaut.
