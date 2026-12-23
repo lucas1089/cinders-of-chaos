@@ -13561,7 +13561,13 @@ This check runs only when selected alone. The guided checklist and `closed_rift_
   and Auto rotation come from `testers.py` class setup and the installed spells. The guard casts attacks and heals.
   Supplies give 100 health potions (7618) and 100 mana potions (7620). Veyra can replace missing stock before entry.
   No Everfull flasks or helper refills. The tester receives one unmodified tier-one key and uses the item packet.
-* Inside, the bot takes the engine path one step at a time, uses ladders and fights the nearest targets.
+* Inside, the bot takes the engine path two steps at a time, uses ladders and fights the nearest targets.
+  Every look reads the monsters in view (`!tester foes`). With a monster on it, the bot stands and lets them come.
+  It steps back along its own way when more than six are on it or its pool is under 45 percent.
+  The pool is health, or the mana behind a mana shield. A ranged class also steps off a monster at its side.
+  After 12 steps back without a kill it stands and fights. It rests to 70 percent before the next pack, 20 seconds at most.
+  Nothing teleports or refills it. The row names the steps back and the place, monsters and hits of every death.
+  The job log prints the check rows too.
   The 30-second blocked-path check counts walking time only. The server owns the clock and revives. A death continues the same run without another key, gear or town trip.
   The tier-one layout allows 1,000 seconds and normally three lives including the last one. The third death ends it.
 * PASS requires observed movement, the pack quota, direct weapon and spell damage on both packs and guardian,

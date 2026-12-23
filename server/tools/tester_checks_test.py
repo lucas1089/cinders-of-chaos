@@ -722,6 +722,8 @@ class RiftCombat(unittest.TestCase):
                 return await super().helper(command, kind)
             if command == 'rift path':
                 return {}
+            if command == 'foes':
+                return dict(foes=[])
             assert command == 'rift state', command
             if not self.entered:
                 return dict(level=100, inside=False, pz=True, held=False)
@@ -749,7 +751,7 @@ class RiftCombat(unittest.TestCase):
         self.assertEqual(result.status, TX.PASS, result.detail)
         self.assertIn('Atlas earned 0 to 3', result.detail)
         self.assertEqual(io.moves, [])
-        self.assertEqual(set(io.commands), {'found', 'bag', 'rift key 1', 'rift state', 'rift path'})
+        self.assertEqual(set(io.commands), {'found', 'bag', 'rift key 1', 'rift state', 'rift path', 'foes'})
 
     def test_fail_closed(self):
         for changes in [dict(credit=0), dict(seal=True), dict(stationary=True), dict(tier=2), dict(finish=dict(id=99)),
@@ -817,6 +819,57 @@ class RiftCombat(unittest.TestCase):
             self.assertEqual(io.commands.count('bag'), 1)
             self.assertEqual(checks.results[-1].status, TX.PASS if deaths == 1 else TX.FAIL, checks.results[-1].detail)
             self.assertIn('deaths %d/3' % deaths, checks.results[-1].detail)
+            self.assertIn('death %d at 11,10,7 with ' % deaths, checks.results[-1].detail)
+
+    def test_moves_of_the_fight(self):
+        def foes(*dist, on=True):
+            return [dict(x=0, y=0, dist=d, onMe=on) for d in dist]
+
+        for cls, seen, pool, back, want in (
+                ('Mystic', [], 100, 0, None), ('Mystic', [], 50, 0, 'rest'), ('Mystic', foes(2, 3, on=False), 100, 0, None),
+                ('Mystic', foes(3), 100, 0, 'hold'), ('Mystic', foes(1), 100, 0, 'kite'), ('Templar', foes(1), 100, 0, 'hold'),
+                ('Templar', foes(1), 30, 0, 'low'), ('Templar', foes(*[2] * 7), 100, 0, 'pack'),
+                ('Mystic', foes(1), 30, TX.COMBAT_BACK_MAX, 'hold')):
+            self.assertEqual(TX.combat_move(cls, seen, pool, back), want, (cls, len(seen), pool, back))
+
+    def test_the_way_back_is_the_way_it_came(self):
+        t = TX.CombatTrail()
+        t.see(dict(x=10, y=10, z=7))
+        t.sent([(1, 0), (0, 1)])
+        t.see(dict(x=11, y=11, z=7))
+        self.assertEqual(t.back([], 3), [(0, -1), (-1, 0)])
+        self.assertEqual(t.back([dict(x=10, y=10)], 3), [(0, -1)])   # a monster behind it
+        t.see(dict(x=11, y=10, z=7))
+        self.assertEqual(t.tiles, [(10, 10), (11, 10)])   # a step back is no loop
+        t.see(dict(x=40, y=40, z=7))
+        self.assertEqual(t.back([], 3), [])   # thrown: no known way
+        t.see(dict(x=40, y=40, z=8))
+        self.assertEqual((t.tiles, t.z), ([(40, 40)], 8))
+
+    def test_the_pool_is_the_mana_behind_the_shield(self):
+        io = self.Game()
+        self.assertEqual(TX.combat_pool(io), 100)
+        io.health, io.shield_mana_pct = 90, lambda: 20
+        self.assertEqual(TX.combat_pool(io), 20)
+
+    def test_steps_back_from_a_pack_then_stands(self):
+        io, sent = self.Game(), []
+
+        async def step(dx, dy):
+            sent.append((dx, dy))
+            io.pos = dict(x=io.pos['x'] + dx, y=io.pos['y'] + dy, z=7)
+
+        async def helper(command, kind, wait=4):
+            return dict(foes=[dict(x=io.pos['x'] + 1, y=10, dist=1, onMe=True)])
+
+        io.pos, io.step, io.helper = dict(x=10, y=10, z=7), step, helper
+        r, trace = dict(name='A', lead=True, walker=TX.RaidWalker()), dict(steps=0)
+        r['combat'] = dict(trail=TX.CombatTrail(), back=0, kills=0, hold=None, rest=None)
+        r['combat']['trail'].tiles, r['combat']['trail'].z = [(8, 10), (9, 10), (10, 10)], 7
+        looks = [run(TX.combat_tactics(io, 'Mystic', r, trace, dict(pos=io.pos, run=dict(killed=0)), now)) for now in (0, 2, 4, 30)]
+        self.assertEqual(sent, [(-1, 0), (-1, 0)])
+        self.assertEqual(looks, [True, True, True, False])   # stands with its back to the start, walks on after COMBAT_HOLD
+        self.assertEqual(trace['moves'], dict(kite=2))
 
 
 class ContentRewards(unittest.TestCase):

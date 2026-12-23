@@ -34,6 +34,8 @@ import os
 import re
 import time
 
+import tester_fight as FT
+
 PASS, FAIL, SKIP = 'pass', 'fail', 'skip'
 STATUSES = (FAIL, PASS, SKIP)
 NPC_CHANNEL = 12   # TALKTYPE_PRIVATE_PN: what a player says to the NPC it has greeted goes in the NPC channel (npchandler.lua ignores a plain say from a focused player)
@@ -3534,6 +3536,123 @@ async def check_closed_altar(io, name, cls, level):
 RIFT_COMBAT = 'rift_combat'
 
 
+COMBAT_STEPS = 2        # steps between two looks: a person sees the pack before walking into it
+COMBAT_BACK = 3         # steps back at a time
+COMBAT_BACK_MAX = 12    # steps back without a kill, then it stands and fights
+COMBAT_HOLD = 20.0      # seconds it lets a pack come without a kill, then it walks on
+COMBAT_LOW = 45         # percent of the pool (health, or the mana behind a mana shield)
+COMBAT_REST = 70        # percent of the pool wanted before the next pack
+COMBAT_REST_MAX = 20.0  # seconds of one rest
+
+
+class CombatTrail:
+    """The tiles walked since the last jump, loops cut out. The way back is the last tile but one."""
+
+    def __init__(self):
+        self.tiles, self.way, self.z = [], [], None
+
+    def see(self, pos):
+        p = (pos['x'], pos['y'])
+        if not self.tiles or pos.get('z') != self.z:
+            self.tiles, self.way, self.z = [p], [], pos.get('z')
+            return
+        for q in self.way[:self.way.index(p) + 1] if p in self.way else [p]:
+            if q in self.tiles:
+                del self.tiles[self.tiles.index(q) + 1:]
+            elif FT.cheb(q, self.tiles[-1]) == 1:
+                self.tiles.append(q)
+            else:   # thrown, revived or a step lost
+                self.tiles = [q]
+        self.way = []
+
+    def sent(self, steps):
+        x, y = self.tiles[-1]
+        self.way = []
+        for dx, dy in steps:
+            x, y = x + dx, y + dy
+            self.way.append((x, y))
+
+    def back(self, foes, n):
+        """up to n steps back over free tiles"""
+        taken, out = {(f['x'], f['y']) for f in foes}, []
+        for a, b in zip(reversed(self.tiles), reversed(self.tiles[:-1])):
+            if len(out) >= n or b in taken:
+                break
+            out.append((b[0] - a[0], b[1] - a[1]))
+        return out
+
+
+def combat_pool(io):
+    """the lower of health and the mana behind a mana shield, in percent"""
+    shield = getattr(io.bot, 'shield_mana_pct', None)
+    known = [v for v in (getattr(io, 'health', None), shield() if shield else None) if v is not None]
+    return min(known) if known else 100
+
+
+def combat_move(cls, foes, pool, back):
+    """'pack', 'low' or 'kite' (step back), 'hold' (let them come), 'rest' or None (walk on)"""
+    on = [f for f in foes if f.get('onMe')]
+    if back < COMBAT_BACK_MAX:
+        if len(on) > FT.LURE_MAX:
+            return 'pack'
+        if on and pool < COMBAT_LOW:
+            return 'low'
+        if cls in FT.KITE_CLASSES and any(f['dist'] <= 1 for f in on):
+            return 'kite'
+    if on:
+        return 'hold'
+    return 'rest' if pool < COMBAT_REST else None
+
+
+async def combat_tactics(io, cls, r, trace, s, now):
+    """F5. One look of the fight: steps back, waits or rests like a person. False when the bot walks on."""
+    m = r.setdefault('combat', dict(trail=CombatTrail(), back=0, kills=None, hold=None, rest=None))
+    pos, kills = s.get('pos'), (s.get('run') or {}).get('killed')
+    if not isinstance(pos, dict):
+        return False
+    m['trail'].see(pos)
+    if kills != m['kills']:
+        m.update(kills=kills, back=0, hold=None)
+    got = await io.helper('foes', 'foes', ANSWER)
+    foes = [f for f in (got or {}).get('foes') or () if isinstance(f, dict) and f.get('x') is not None and f.get('dist') is not None]
+    trace['scene'] = dict(at=(pos['x'], pos['y'], pos.get('z')), kills=kills, near=len(foes), on=sum(1 for f in foes if f.get('onMe')))
+    pool = trace['pool'] = combat_pool(io)
+    move = combat_move(cls, foes, pool, m['back'])
+    if move in ('pack', 'low', 'kite'):
+        steps = m['trail'].back(foes, 1 if move == 'kite' else COMBAT_BACK)
+        if steps:
+            trace.setdefault('moves', {})
+            trace['moves'][move] = trace['moves'].get(move, 0) + 1
+            m['back'] += len(steps)
+            m['trail'].sent(steps)
+            for step in steps:
+                await raid_walk(io, r, step)
+                trace['steps'] += 1
+                await io.sleep(RAID_STEP)
+            r['walker'] = RaidWalker()   # its own steps back are no blocked way
+            return True
+        move = 'hold'
+    if move == 'hold':
+        m['rest'] = None
+        m['hold'] = now if m['hold'] is None else m['hold']
+        return now - m['hold'] < COMBAT_HOLD
+    m['hold'] = None
+    if move == 'rest':
+        m['rest'] = now if m['rest'] is None else m['rest']
+        return now - m['rest'] < COMBAT_REST_MAX
+    m['rest'] = None
+    return False
+
+
+def combat_death(io, trace):
+    """where and by what the bot died, for the result row"""
+    import tester_core as TC
+    s = trace.get('scene') or {}
+    return 'at %s with %s killed, %s on it of %s near, pool %d%%, %s' % (
+        ','.join(str(v) for v in s.get('at') or ()) or '?', s.get('kills'), s.get('on'), s.get('near'), trace.get('pool', 100),
+        TC.hit_summary(getattr(io.bot, 'hits', None), time.monotonic()))
+
+
 async def combat_atlas(io):
     msg = await io.request('riftAtlas', 'open', {}, ['state'], ANSWER)
     return (msg or {}).get('data') or {}
@@ -3649,6 +3768,10 @@ async def combat_result(io, name, cls, t, reason):
               'damage weapon/spell pack %s/%s boss %s/%s, longest fight %ds, %s') % (
         reason, t['run_id'], seconds, t['limit'], t['deaths'], proof.get('livesMax'), t['steps'], t['stuck'] or t['faults'],
         run.get('killed'), run.get('bossAt'), t['hp'], *damage, t['fought'], t['kit'])
+    if t.get('moves'):
+        detail += ', stepped back ' + ' '.join('%s %d' % kv for kv in sorted(t['moves'].items()))
+    for i, scene in enumerate(t.get('scenes') or (), 1):
+        detail += ', death %d %s' % (i, scene)
     if status == FAIL and t['fought'] >= RIFT_FIGHT_MIN:
         detail += ', possible low damage'
     return Result(RIFT_COMBAT, name, cls, status, detail)
@@ -3939,6 +4062,10 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
             trace['fought'] = max(trace['fought'], elapsed - fight_since)
         elif g.get('mode') != 'wait':
             fight_since = None
+        if combat and g.get('mode') != 'use' and await combat_tactics(io, cls, r, trace, s, elapsed):
+            await io.sleep(RAID_LOOK)
+            elapsed += RAID_LOOK
+            continue
         if not combat and trace['kills'] > 0 and trace['boss_seen'] and trace['hp'] is not None and trace['hp'] < 100:
             break   # a pack monster killed and the guardian hurt: the run has been walked through
         if g.get('area') == 'stairs' and isinstance(g.get('goal'), dict) and raid_near(s.get('pos'), g['goal'], 1):
@@ -3955,14 +4082,15 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
             await io.use_at((u['x'], u['y'], u['z']), u.get('clientId'), u.get('stack', 1))
             trace['uses'] = trace.get('uses', 0) + 1
         elif g.get('mode') == 'walk' and isinstance(g.get('goal'), dict):
-            plan = r['walker'].steps(s['pos'], g['goal'], RIFT_STEPS, walk_time)
+            most = COMBAT_STEPS if combat else RIFT_STEPS
+            plan = r['walker'].steps(s['pos'], g['goal'], most, walk_time)
             if not r['walker'].blocked:   # the engine's path first (walls, doors); the side step only when the way is blocked
                 got = await hcmd(io, r, 'rift path', 'rift')
                 if isinstance(got, dict) and str(got.get('err')) == 'another floor':
                     trace['floor'] = True
                     break
-                steps = raid_path_steps((got or {}).get('path')) if isinstance(got, dict) and not got.get('err') else []
-                plan = steps[:RIFT_STEPS] or plan
+                steps = raid_path_steps((got or {}).get('path'), diagonal=combat) if isinstance(got, dict) and not got.get('err') else []
+                plan = steps[:most] or plan
             if r['walker'].stuck(walk_time) >= RIFT_STUCK:
                 trace['stuck'] = (s['pos']['x'], s['pos']['y'])
                 break
@@ -3971,6 +4099,8 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
             break
         if plan:
             walk_time += len(plan) * RAID_STEP + RAID_LOOK
+            if combat:
+                r['combat']['trail'].sent(plan)
         for step in plan:
             await raid_walk(io, r, step)
             trace['steps'] += 1
@@ -3981,6 +4111,8 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
         trace['secs'] = int(elapsed)
     trace['secs'] = int(elapsed)
     if combat:
+        if getattr(io.bot, 'died', False):
+            trace.setdefault('scenes', []).append(combat_death(io, trace))
         return await combat_result(io, name, cls, trace, reason)
     status, text = rift_walk_verdict(trace)
     status, text = home_verdict(trace, status, text)   # O659

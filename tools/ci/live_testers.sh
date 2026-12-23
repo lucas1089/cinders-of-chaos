@@ -170,6 +170,8 @@ python3 -I "$REPORTER" build --state "$STATE" --mode "$MODE" --secrets-file "$SE
   --switches "$SWITCHES" --minutes "$MINUTES" --exit-code "$rc" || brc=$?
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$OUT/live-testers-report.md" ]; then cat "$OUT/live-testers-report.md" >> "$GITHUB_STEP_SUMMARY"; fi
 head -n 12 "$OUT/live-testers-report.md" 2> /dev/null || true
+# the check rows in the job log too: the reason of a FAIL without the artifact
+if [ "$MODE" = checks ]; then grep -E '^\| (FAIL|SKIP|PASS) \|' "$OUT/live-testers-report.md" 2> /dev/null | head -n 60 || true; fi
 
 if [ "$rc" = 124 ]; then
   echo "::warning::the bots were stopped at the time limit; the report holds what they got through"
