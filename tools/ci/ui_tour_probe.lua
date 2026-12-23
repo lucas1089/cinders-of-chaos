@@ -36,6 +36,17 @@ for _, id in ipairs({'emberatlas', 'realmwar'}) do
   local text = s:match("addEntry,%s*'adventure',%s*{%s*text%s*=%s*'([^']+)'")
   gate(text, enabled(id))
 end
+local chase, rewards = enabled('chase_pity'), enabled('content_rewards')
+local expected = {
+  rift = chase, guardian = chase and rewards,
+  waystone = chase and rewards and enabled('waystone_tiers'),
+  divine = chase and enabled('rarityforge'), pocket = chase and enabled('pocketboss'),
+  fragment = chase and enabled('pinnacle')
+}
+for _,boss in ipairs(config('pinnacle').bosses) do
+  expected['pinnacle_' .. boss.key] = enabled('pinnacle')
+end
+local groups = {raid = enabled('raid'), pinnacle = enabled('pinnacle'), ascended = enabled('uber')}
 local race, ranking = config('ssf_race'), config('leaderboard')
 local boards = { [ranking.ladder.key] = true }
 local found = false
@@ -71,6 +82,14 @@ write(dir .. 'topbar_unlocks.lua', read(dir .. 'topbar_unlocks.lua') .. [[
 
 function U.auditState() return state end
 ]])
+local collection = root .. 'game_collectionlog/collectionlog.lua'
+write(collection, read(collection) .. [[
+
+function auditCollection()
+  if isShown() and state then return state, window.pityPanel.pityList:getChildren() end
+end
+]])
 local tour = root .. 'test_uitour/uitour.lua'
 write(tour, read(tour) .. '\nlocal disabled, boards = ' .. literal(disabled) .. ', ' .. literal(boards)
+      .. '\nlocal expectedPity, activeGroups = ' .. literal(expected) .. ', ' .. literal(groups)
       .. '\n' .. read('../tools/ci/ui_tour_menu.lua'))

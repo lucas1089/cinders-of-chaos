@@ -130,6 +130,12 @@ V.onSpellQuest(st, nil)
 eq(#st.spellquest, 0, 'spellquest: nil payload')
 eq(#V.new().spellquest, 0, 'new state has the section')
 
+-- the first head's colour is the one of its section
+eq(V.headColor({ welcome = { 1 }, tracker = { 1 }, ascension = {}, spellquest = {} })[1], 'accent', 'main quest head')
+eq(V.headColor({ welcome = {}, tracker = { 1 }, ascension = { 1 }, spellquest = {} })[1], 'warning', 'goals head')
+eq(V.headColor({ welcome = {}, tracker = {}, ascension = { 1 }, spellquest = { 1 } })[1], 'success', 'ascension head')
+eq(V.headColor({ welcome = {}, tracker = {}, ascension = {}, spellquest = { 1 } })[1], 'info', 'spell quest head')
+
 -- tracker anchors: same result for the same panels, with and without left side panels
 local a = V.trackerAnchors(true)
 eq(a[1][2], 'gameLeftPanels', 'anchored to the left panels'); eq(a[1][3], 'right', 'their right edge')
@@ -351,14 +357,19 @@ for _, m in pairs(V.MQ_MARKS) do
   if f then f:close() end
 end
 
--- audit regression: goals.lua resets skipArmed via resetSkip() in onGameEnd and terminate
+-- the tracker is only text over the map (owner 2026-12-23): no card, bar or link; "Skip main quest" is on the title's menu
 do
-  local fh = assert(io.open(dir .. 'goals.lua', 'r'))
+  local fh = assert(io.open(dir .. 'tracker.otui', 'r'))
+  local ui = fh:read('*a'):gsub('//[^\n]*', ''); fh:close()
+  for _, word in ipairs({ 'ChaosKit', 'ProgressBar', 'image%-', 'border', 'Skip main quest', 'Chapters and steps' }) do
+    eq(ui:find(word), nil, 'tracker.otui has no ' .. word)
+  end
+  local _, fills = ui:gsub('background%-color', '')
+  eq(fills, 1, 'only the bullet is filled')
+  eq(ui:match('id: goalsTracker(.-)UILabel'):find('phantom: true', 1, true) ~= nil, true, 'clicks between the lines reach the map')
+  fh = assert(io.open(dir .. 'goals.lua', 'r'))
   local src = fh:read('*a'); fh:close()
-  local ge = src:match('local function onGameEnd%(%)(.-)\nend') or ''
-  local tm = src:match('function terminate%(%)(.-)\nend') or ''
-  eq(ge:find('resetSkip()', 1, true) ~= nil, true, 'onGameEnd calls resetSkip()')
-  eq(tm:find('resetSkip()', 1, true) ~= nil, true, 'terminate calls resetSkip()')
+  eq(src:find("addOption(tr('Skip main quest'), function() send('welcomeSkip') end)", 1, true) ~= nil, true, 'the menu skips')
 end
 
 if fails > 0 then print('goalsview_test: ' .. fails .. ' failure(s)'); os.exit(1) end

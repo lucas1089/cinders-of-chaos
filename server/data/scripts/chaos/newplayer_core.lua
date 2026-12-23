@@ -32,6 +32,13 @@ function NP.cfg()
 	return NP.config
 end
 
+-- a text of the welcome (`which` = "text" or "firstToast"): the campaign world has its own, because its new characters live
+-- in another city (NP.settleHome); nil when the config has neither
+function NP.welcomeText(which, campaign, config)
+	local w = (config or NP.cfg()).welcome
+	return campaign and w.campaign and w.campaign[which] or w[which]
+end
+
 -- ------------------------------------------------------------------------------------------------ kits
 -- base class of a vocation: Chaos.classes.baseOf (classes.lua), else the engine's demotion (Vocation(id)), else nil.
 -- NP.demotionOf may be replaced (the engine glue sets it; tests set a fake).

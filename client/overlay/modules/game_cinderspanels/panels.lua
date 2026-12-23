@@ -395,6 +395,11 @@ function releaseInventory()
   dismiss('I')
 end
 
+-- another window opens on the left (client_chaos_screenfit)
+function releaseSheet()
+  dismiss('C')
+end
+
 function toggle(k)
   if not desktop() then return false end
   if k == 'I' then
@@ -417,6 +422,8 @@ function toggle(k)
   if k == 'I' and modules.game_chaosdock and modules.game_chaosdock.closeDock then modules.game_chaosdock.closeDock() end
   if not wide() then closeOther(k, true) end
   last = k
+  local fit = modules.client_chaos_screenfit
+  if fit and fit.sideOpened then fit.sideOpened(k == 'C' and 'left' or 'right', width) end
   local p = g_ui.createWidget('ChaosKitWindow', rootWidget)
   local height = panelHeight()
   p:setId(k == 'C' and 'cindersSheet' or 'cindersInventory')
@@ -446,8 +453,8 @@ function route(text)
     dismiss('I', true)
     return false
   end
-  -- Discord bug 2: any other entry (the Helper, Hunt, Autoloot...) opens its own window centred in the game screen
-  -- (client_chaos_screenfit keeps it off cindersSheet / cindersInventory). The side panels and the dock stay open.
+  -- any other entry opens its own window, and client_chaos_screenfit decides what it closes: a window of the left side
+  -- closes the sheet, the dock on the right stays (Discord bug 2: the Helper closed the inventory).
   return false
 end
 

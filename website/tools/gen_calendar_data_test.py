@@ -63,7 +63,7 @@ check("whenOpen" not in str(data["open"]), "the flag of a question is not in the
 check(g.render(data) == g.render(data), "rendering is stable")
 # O829: the scheduled mini-events from minievents_config.lua
 me = data["miniEvents"]
-check(me["slots"][0] == "00:30" and len(me["slots"]) == 9 and me["utcOffsetHours"] == -3, "mini-events: nine slots, Brasilia")
+check(me["slots"][0] == "00:00" and len(me["slots"]) == 9 and me["utcOffsetHours"] == -3, "mini-events: nine slots, Brasilia")
 check([k["id"] for k in me["kinds"]] == me["rotation"] and all(k["text"]["pt-BR"] and k["text"]["en"] for k in me["kinds"]),
       "mini-events: every kind of the rotation with its texts in both languages")
 check(all(10 <= k["minutes"] <= 20 for k in me["kinds"]), "mini-events: 10-20 minutes")

@@ -391,8 +391,8 @@
 		"seasonpass.tiers": 50,
 		"siege.minLevel": 100,
 		"siege.on": true,
-		"siege.when": "Saturday 20:00",
-		"siege.whenPt": "sábado às 20:00",
+		"siege.when": "Saturday 22:00",
+		"siege.whenPt": "sábado às 22:00",
 		"spell.count": 361,
 		"store.categories": 38,
 		"store.cosmetic": 653,
@@ -54049,7 +54049,7 @@
 						{
 							"h": "When",
 							"p": [
-								"Scheduled: Wednesday 19:30 and Sunday 17:30 (server time). There is also a chance of one random invasion a day."
+								"Scheduled: Wednesday 19:00 and Sunday 19:00 (server time). There is also a chance of one random invasion a day."
 							]
 						},
 						{
@@ -54087,14 +54087,14 @@
 				{
 					"id": "event:siege",
 					"name": "Guild Siege",
-					"sub": "Weekly, Saturday 20:00: guilds fight for the Chaos Obelisk.",
+					"sub": "Weekly, Saturday 22:00: guilds fight for the Chaos Obelisk.",
 					"color": "#ffb050",
 					"group": "siege",
 					"sections": [
 						{
 							"h": "The siege",
 							"p": [
-								"Every Saturday at 20:00 (server time). Guilds with at least 3 members of level 100 or more sign up; 2 to 4 guilds per bracket fight for 25 minutes.",
+								"Every Saturday at 22:00 (server time). Guilds with at least 3 members of level 100 or more sign up; 2 to 4 guilds per bracket fight for 25 minutes.",
 								"Points for holding the obelisk and for kills. Nobody really dies inside.",
 								"The winner: 120,000 gold to each member's bank and the title Siege Champions for 7 days; the others 40,000 gold."
 							]

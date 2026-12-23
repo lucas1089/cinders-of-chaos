@@ -52,7 +52,7 @@ eq(ChaosTimezone.date("*t", sunday).day, 11, "Sunday 11 October")
 local endOfMonth = ChaosTimezone.time({year = 2026, month = 10, day = 29, hour = 12})
 eq(ChaosTimezone.date("*t", S.nextStart(endOfMonth, cfg)).month, 10, "Saturday 31 October")
 eq(ChaosTimezone.date("*t", S.nextStart(endOfMonth + 3 * 86400, cfg)).month, 11, "into November")
-eq(S.whenText(at), "Saturday 20:00", "when text")
+eq(S.whenText(at), "Saturday 22:00", "when text")
 -- sign-ups close signupCloseMinutes before
 ok(S.signupsOpen(at - cfg.signupCloseMinutes * 60 - 1, at, cfg), "open just before the close")
 ok(not S.signupsOpen(at - cfg.signupCloseMinutes * 60, at, cfg), "closed at the close")

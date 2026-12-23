@@ -263,6 +263,11 @@ local function restoreBig(id, w)
     if saved and saved.windows then saved.windows[id] = nil end
     rect = nil
   end
+  -- a window with a side of the screen (client_chaos_screenfit panel_logic.lua) opens there, unless the player moved it
+  local fit = modules.client_chaos_screenfit
+  if rect and fit and fit.side and fit.side(w) then
+    if rect.moved then w.chaosMoved = true else rect = nil end
+  end
   if rect and ui then
     local area = { x = 0, y = 0, width = ui:getWidth(), height = ui:getHeight() }
     local size = w:getSize()
@@ -292,7 +297,7 @@ local function watchBig()
     if b and w and w:isVisible() and st.ready then
       if not b.restored then restoreBig(id, w) end
       local r = w:getRect()
-      b.rect = { x = r.x, y = r.y, width = r.width, height = r.height }
+      b.rect = { x = r.x, y = r.y, width = r.width, height = r.height, moved = w.chaosMoved == true or nil }
     end
   end
 end

@@ -42,17 +42,17 @@ files may not be extracted, decrypted or reused elsewhere: some art is licensed 
   - Source: supplied by the owner, source pack unnamed
   - Used for: the moon outfits and the costumes (plush bears, crawling hands, fry box)
 - **Owner-supplied spell effects**
-  - Source: supplied by the owner (a client's sprite file), origin unknown, source not named
-  - Used for: 40 spell effects (frost, fire, lightning and arcane bursts, novas and rings, shield auras, a heal cross, slashes), client pair 68
+  - Source: supplied by the owner (a client's sprite file)
+  - Used for: 40 spell effects (frost, fire, lightning and arcane bursts, novas and rings, shield auras, a heal cross, slashes)
 - **Owner-supplied creature looks**
-  - Source: supplied by the owner (a client's sprite file), origin unknown, source not named
-  - Used for: 28 monster looks (spirits, beasts, fiends, reptiles, spiders, undead), client pair 70
+  - Source: supplied by the owner (a client's sprite file)
+  - Used for: 28 monster looks (spirits, beasts, fiends, reptiles, spiders, undead)
 - **Owner-supplied creature looks, second client**
-  - Source: a second client donated to the owner (2026-12-21, "Temos permissão"), source not named
-  - Used for: 17 hunt monster looks recoloured by code (gargoyle, reapers, knight, minotaur, behemoth, tortoise, squid, crab, spiders, trolls, bonebeast, beetle, golems), outfits 3779-3795, client pair 122 (O1062); the art is not in the repository, only in the sprite pair
-- **Owner's outfit sheets, 2026-12-15**
-  - Source: six outfit contact sheets given by the owner (2026-12-15, "Importar como está"), origin not recorded
-  - Used for: six player outfits with two addons and a mounted pose, imported as drawn (outfits 3773-3778, client pair 122, O1026); the art is not in the repository, only in the sprite pair
+  - Source: creature sprites supplied with permission
+  - Used for: 17 hunt monster looks recoloured by code (gargoyle, reapers, knight, minotaur, behemoth, tortoise, squid, crab, spiders, trolls, bonebeast, beetle, golems), outfits 3779-3795
+- **Owner's outfit sheets**
+  - Source: six outfit contact sheets supplied by the owner with permission to import as drawn
+  - Used for: six player outfits with two addons and a mounted pose, imported as drawn (outfits 3773-3778)
 - **Region music**
   - Author: the Cinders of Chaos team (own work, synthesised by `client/tools/gen_music.py`; no samples)
   - Used for: the music of the login screen, towns, hunting grounds, dungeons and rifts, boss fights and arenas

@@ -287,12 +287,12 @@ Tudo no horário de Brasília, UTC-3, o fuso do servidor (`timezone_config.lua`)
 |---|---|---|
 | Qui 28/01 | 20:00 às 21:30 | Teste de fumaça, servidor fechado. |
 | **Sex 29/01, abertura** | 13:30 às 18:00 e 19:00 às 22:00 | Abre às 14:00. Pausa das 18:00 às 19:00. |
-| **Sábados** | 19:30 às 20:45 | Cerco de guilda às 20:00. As inscrições fecham 5 minutos antes. Dura até cerca de 20:30. |
-| **Domingos** | 17:15 às 18:00 | Invasão às 17:30, no máximo 20 minutos. |
+| **Sábados** | 21:30 às 22:45 | Cerco de guilda às 22:00. As inscrições fecham 5 minutos antes. Dura até cerca de 22:30. |
+| **Domingos** | 18:45 às 19:30 | Invasão às 19:00, no máximo 20 minutos. |
 | Segundas, terças e sextas | 20:00 às 21:00 | Denúncias e bugs do dia. Na segunda, também a pesquisa. |
-| Quartas | 19:15 às 20:15 | Invasão das 19:30, depois as denúncias. |
+| Quartas | 18:45 às 19:45 | Invasão das 19:00, depois as denúncias. |
 | Quintas | Folga | Só alcançável pelos avisos. |
-| Dom 28/02, fim | 17:15 às 18:00 e 22:15 às 23:15 | Encerramento às 23:00. |
+| Dom 28/02, fim | 18:45 às 19:30 e 22:15 às 23:15 | Encerramento às 23:00. |
 
 A rotina semanal vale até 28/02.
 
@@ -306,7 +306,7 @@ A rotina semanal vale até 28/02.
 
 Eventos que ficam sem ninguém olhando:
 - Chefes de mundo às 03:00, 09:00, 15:00 e 21:00. Pedem nível 300, longe para os primeiros dias.
-- Mini-eventos a cada 2 horas, das 08:30 às 00:30, e as invasões surpresa.
+- Mini-eventos às 08:00, 10:00, 12:00, 13:00, 14:00, 16:00, 17:00, 23:00 e 00:00, e as invasões surpresa.
 - Gravação diária às 06:00 e reset semanal na segunda, também às 06:00.
 
 ### 10.2 Quando ninguém está olhando

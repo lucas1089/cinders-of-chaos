@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The Ancestral Egg (Ovo Ancestral), boss of Ember Easter (server/README.md "Ember Easter (O924)", docs/PASCOA.md): an ember
-     spirit hatched from a cracked egg of the old fires. easter_event.lua makes it once a Brasilia day at 19:00 in a hunt of a
+     spirit hatched from a cracked egg of the old fires. easter_event.lua makes it once a Brasilia day at 18:00 in a hunt of a
      random band; the band sets its health (easter_event_config.lua boss.bands x Chaos.scaleHealth) and a factor on its damage
      (monster_damage.lua, ChaosEasterEvent.damageMultOf). The numbers below are the 250-749 band at level 500. Look 1501 (a stock
      flyer with a colour mask and an idle animation) in ember orange, egg white and gold: no new art. Drops ember eggs (6542). -->

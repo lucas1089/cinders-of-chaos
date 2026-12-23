@@ -735,7 +735,7 @@ final class CommandsTab {
     private void buildMiniEvents() {
         MaterialCardView c = ui.titledCard("Mini-eventos");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.help("Eventos curtos de 10 a 20 minutos em horários fixos (Brasília): 00:30 e de 2 em 2 horas das 08:30 às 22:30. "
+        b.addView(ui.help("Eventos curtos de 10 a 20 minutos em horários fixos (Brasília): 08:00, 10:00, 12:00, 13:00, 14:00, 16:00, 17:00, 23:00 e 00:00. "
                 + "Mostra o evento de agora (fase, fim, inscritos) e os próximos. Para começar, parar ou escolher o próximo, use no jogo "
                 + "/minievent start TIPO, /minievent stop ou /minievent next TIPO (staff)."));
         MaterialButton status = ui.primary("Estado", R.drawable.ic_refresh);

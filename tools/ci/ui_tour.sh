@@ -182,13 +182,14 @@ grep -a 'uitour:' "$OUT/client-log.txt" | grep -av 'uitour: still ' || true
 
 n=$(wc -l < "$ROWS")
 echo "stills: $n"
+if grep -aFq 'uitour: fail window ' "$OUT/client-log.txt"; then exit 1; fi
 if [[ "${UT_ONLY:-}" == menu_audit ]]; then
   grep -aFq "uitour: done ok ($n stills, 0 skipped)" "$OUT/client-log.txt" || exit 1
   for view in ${UT_VIEWS//,/ }; do
     for prefix in menu_ whole_ menu_fav; do
       compgen -G "$OUT/stills/$view/$prefix*.png" >/dev/null || exit 1
     done
-    for name in search_1 search_2 search_3 ranking_categories; do
+    for name in search_1 search_2 search_3 ranking_categories game_collectionlog game_questlog; do
       test -s "$OUT/stills/$view/$name.png" || exit 1
     done
   done
