@@ -26,7 +26,7 @@ local function is_array(t)
 end
 local function enc(v, depth)
   depth = depth or 0
-  if depth > 6 then return 'null' end
+  if depth > 12 then return 'null' end
   local tv = type(v)
   if tv == 'nil' then return 'null' end
   if tv == 'boolean' then return v and 'true' or 'false' end

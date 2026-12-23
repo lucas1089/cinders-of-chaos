@@ -49,6 +49,8 @@ STATIC_FILES = {
     "study.js": ("study.js", "application/javascript; charset=utf-8"),
     "sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
     "looks.js": ("looks.js", "application/javascript; charset=utf-8"),
+    "luaform.js": ("luaform.js", "application/javascript; charset=utf-8"),
+    "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
     "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
@@ -63,6 +65,7 @@ from core.config import (  # noqa: E402
     save_config,
     validate_config_update,
 )
+from core.configs_store import ConfigsStore, restore as restore_lua  # noqa: E402
 from core.editor_store import MAX_UPLOAD as EDITOR_MAX_UPLOAD, EditorStore  # noqa: E402
 from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
@@ -112,6 +115,7 @@ class ForgeApp:
         self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
         self.looks = LooksStore(self.cfg, self.monsters, self.npcs, self.sprites, self.lists)
         self.ops = OpsStore(self.cfg)
+        self.configs = ConfigsStore(self.cfg, self.jobs)
         self.study = StudyStore(
             self.cfg,
             maps=self.maps,
@@ -172,6 +176,11 @@ class ForgeApp:
                 return res
             if kind == "study_profile":
                 res = self.study.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "config":
+                res = restore_lua(self.cfg, payload)
+                self.quests.reload()
                 res["undo_count"] = self.undo_count()
                 return res
             if kind == "sprite_catalog":
@@ -591,6 +600,9 @@ def _make_handler(app: ForgeApp):
                 if path == "/api/ops/overview":
                     self._send_json(app.ops.overview(config_query=q("config_q", "")))
                     return
+                if path == "/api/configs/tree":
+                    self._send_json(app.configs.tree(q("name", "")))
+                    return
                 if path == "/api/ops/config-detail":
                     self._send_json(app.ops.config_detail(q("name", "")))
                     return
@@ -831,6 +843,20 @@ def _make_handler(app: ForgeApp):
                     raw_xml = body.get("raw_xml")
                     entry = body.get("entry")
                     self._send_json(app.npcs.preview_diff(nid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None))
+                    return
+                if path in ("/api/configs/diff", "/api/configs/try", "/api/configs/save"):
+                    args = (str(body.get("name") or ""), str(body.get("sha") or ""), body.get("edits"))
+                    if path.endswith("/diff"):
+                        self._send_json(app.configs.diff(*args))
+                    elif path.endswith("/try"):
+                        self._send_json(app.configs.start_try(*args))
+                    else:
+                        res = app.configs.save(*args)
+                        if res.get("undo_entry"):
+                            app.record_undo("config", res.pop("undo_entry"))
+                            app.quests.reload()
+                        res["undo_count"] = app.undo_count()
+                        self._send_json(res)
                     return
                 if path == "/api/npcs/save":
                     nid = str(body.get("id") or "")

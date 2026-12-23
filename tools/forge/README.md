@@ -182,6 +182,16 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
   Em andares debaixo da terra, ou sem espaço acima, só o térreo é usado.
 - **Jeito da decoração.** O que você define em "Como fica no mapa" vale também nos geradores, no detalhamento e nos cenários por palavras: lugar, moitas, distância e ids virados para a parede.
 
+## Configs e missões em formulário (O1073)
+
+- **Configs:** aba `Créditos` > `Configs Lua`. Escolha o arquivo e mude os valores. A busca acha por nome, texto ou número. Linhas de uma lista podem ser copiadas ou tiradas.
+- **Missões:** aba `Missões` > `Editar`. `+ Novo passo` pergunta o que o jogador faz e o que ele lê, em português e inglês. `+ Nova história` cria uma história da Arquivista.
+- **Testar antes** copia o repositório para `tools/forge/out/trial`, muda o arquivo na cópia e roda o que lê aquele arquivo: testes, modelos de equilíbrio e checagens. O motivo da falha aparece na linha. O arquivo real não muda.
+  Uma checagem que já falhava antes da mudança é marcada assim.
+- **Gravar** troca só o texto dos valores tocados. Comentários e o resto do arquivo ficam iguais. Se o arquivo mudou no disco depois de aberto, a Forge pede para abrir de novo. `Desfazer` volta o arquivo.
+- Código dentro de um config aparece, mas só se muda no arquivo. O que você digita vira valor, nunca código.
+- `core/lua_tree.py` lê o Lua com o lugar de cada valor; `core/configs_store.py` testa e grava; `static/luaform.js` desenha; `static/questform.js` é a parte das missões.
+
 ## Atalhos de teclado
 
 - `Ctrl+K`: paleta rápida de comandos e navegação.
@@ -215,6 +225,7 @@ python3 -I tools/forge/core/text_study.py --repo . --json
 python3 -I -m py_compile tools/forge/forge.py tools/forge/forge_test.py tools/forge/editor_test.py tools/forge/core/*.py
 for f in tools/forge/static/*.js; do node --check "$f"; done
 python3 -I tools/forge/forge_test.py
+python3 -I tools/forge/lua_form_test.py # configs e missões em formulário
 python3 -I tools/forge/editor_test.py   # editor de mapas; as regras em JavaScript rodam com node
 ```
 
