@@ -2,7 +2,7 @@
    side by side, checked by the game's own rules, kept as a draft only the team sees or published. */
 (() => {
   'use strict';
-  const B = () => window.ForgeBridge, M = () => window.ForgeMaker, $ = (id) => document.getElementById(id), esc = (s) => B().esc(String(s === undefined || s === null ? '' : s)), go = (fn) => M().go(fn), copy = (o) => JSON.parse(JSON.stringify(o));
+  const B = () => window.ForgeBridge, M = () => window.ForgeMaker, $ = (id) => document.getElementById(id), esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]), go = (fn) => M().go(fn), copy = (o) => JSON.parse(JSON.stringify(o));
   const WORD = { pt: 'Português', en: 'Inglês' }, HEAD_EN = { new: 'New', changes: 'Changes', fixes: 'Fixes', balance: 'Balance' }, TAG = { server: 'Servidor', client: 'Cliente', content: 'Conteúdo', website: 'Site' };
   const FACT = { zone: 'Caçada', monster: 'Monstro', boss: 'Chefe', spell: 'Magia', unique: 'Item único', npc: 'NPC', gone: 'Magia que saiu', health: 'Vida' };
   const st = { d: null, note: null, was: '', first: '', mat: null, from: '', side: 'preview', lang: 'pt', q: '', turn: 0, timer: 0, busy: false, res: null };
@@ -15,8 +15,8 @@
   function open(note, was) { st.note = copy(note); st.was = was; st.first = was ? JSON.stringify(st.note) : ''; st.res = null; draw(); check(); }
 
   function draw() {
-    const rows = st.d.notes.map((n) => `<button type="button" class="nw-note ${n.name === st.was ? 'active' : ''}" data-note="${esc(n.name)}"><b>${day(n.id)}</b>${n.draft ? '<i>rascunho</i>' : ''}<span>${esc(n.title.pt)}</span></button>`).join('');
-    $('nw-body').innerHTML = `<div class="nw-start"><label>Mudanças depois de <input class="input" type="date" id="nw-from" value="${st.from}" max="${st.d.today}"></label><button type="button" class="btn btn-primary" data-do="draft">Montar rascunho</button><button type="button" class="btn btn-secondary" data-do="blank">Começar em branco</button></div>
+    const rows = st.d.notes.map((n) => `<button type="button" class="nw-note ${n.name === st.was ? 'active' : ''}" data-note="${esc(n.name)}"><b>${esc(day(n.id))}</b>${n.draft ? '<i>rascunho</i>' : ''}<span>${esc(n.title.pt)}</span></button>`).join('');
+    $('nw-body').innerHTML = `<div class="nw-start"><label>Mudanças depois de <input class="input" type="date" id="nw-from" value="${esc(st.from)}" max="${esc(st.d.today)}"></label><button type="button" class="btn btn-primary" data-do="draft">Montar rascunho</button><button type="button" class="btn btn-secondary" data-do="blank">Começar em branco</button></div>
       <div class="nw-three"><nav class="nw-notes" aria-label="Notas">${rows}</nav><div id="nw-edit"></div><aside class="sz-side" id="nw-side"></aside></div><div id="nw-job"></div>
       <div class="lf-bar"><span class="lf-count" id="nw-count"></span><button type="button" class="btn btn-secondary" data-do="try">Testar numa cópia</button><button type="button" class="btn btn-primary" data-do="save">Ver diferença e gravar</button></div>`;
     $('nw-body').querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => go(doing[b.dataset.do]); });
@@ -26,7 +26,7 @@
   }
 
   // ---------------------------------------------------------------- the note, both languages side by side
-  const area = (path, v, label, rows) => `<textarea class="input" rows="${rows}" data-at="${path}" aria-label="${label}" placeholder="${label}">${esc(v)}</textarea>`;
+  const area = (path, v, label, rows) => `<textarea class="input" rows="${rows}" data-at="${esc(path)}" aria-label="${label}" placeholder="${label}">${esc(v)}</textarea>`;
   function edit() {
     const el = $('nw-edit'), n = st.note;
     if (!n) { el.innerHTML = '<div class="nw-empty"><p>Monte um rascunho com o que mudou, ou abra uma nota da lista.</p></div>'; return; }
@@ -65,8 +65,8 @@
     }
     if (!st.mat) { el.innerHTML = '<p class="muted">Monte um rascunho para ver o que mudou. A nota aberta fica como está.</p><button type="button" class="btn btn-secondary" id="nw-look">Ver o que mudou</button>'; $('nw-look').onclick = () => go(async () => { st.mat = await M().must('news', 'draft', { since: st.from, id: st.note.id }); pane(); }); return; }
     const q = st.q.toLowerCase(), facts = st.side === 'facts', all = (facts ? st.mat.facts : st.mat.changes).filter((x) => !q || JSON.stringify(x).toLowerCase().includes(q));
-    el.innerHTML = `<p class="muted">Depois de ${day(st.from)}.${st.mat.whole ? '' : ' Esta cópia do git não vai até essa data, então a lista começa depois.'} Um clique põe na nota.${facts ? ' Confira se o conteúdo já está ligado no servidor.' : ' Escreva para o jogador e complete a outra língua.'}</p><input class="input" type="search" id="nw-q" placeholder="Buscar" aria-label="Buscar mudança" value="${esc(st.q)}">
-      <div class="nw-mat">${all.slice(0, 120).map((x, i) => `<button type="button" data-put="${i}">${facts ? `<i>${FACT[x.kind]}</i><b>${esc(x.pt)}</b><span>${x.kind === 'health' ? `${x.old} para ${x.new}` : x.level ? `nível ${x.level}${x.to ? ` a ${x.to}` : ''}` : ''}</span>` : `<i>${day(x.date)} ${x.tags.map((t) => TAG[t] || t).join(', ')}</i><b>${esc(x.text)}</b><span>${esc(x.body)}</span>`}</button>`).join('') || '<p class="muted">Nada aqui.</p>'}</div>${all.length > 120 ? `<p class="muted">Mostrando 120 de ${all.length}. Use a busca.</p>` : ''}`;
+    el.innerHTML = `<p class="muted">Depois de ${esc(day(st.from))}.${st.mat.whole ? '' : ' Esta cópia do git não vai até essa data, então a lista começa depois.'} Um clique põe na nota.${facts ? ' Confira se o conteúdo já está ligado no servidor.' : ' Escreva para o jogador e complete a outra língua.'}</p><input class="input" type="search" id="nw-q" placeholder="Buscar" aria-label="Buscar mudança" value="${esc(st.q)}">
+      <div class="nw-mat">${all.slice(0, 120).map((x, i) => `<button type="button" data-put="${i}">${facts ? `<i>${FACT[x.kind]}</i><b>${esc(x.pt)}</b><span>${x.kind === 'health' ? `${x.old} para ${x.new}` : x.level ? `nível ${x.level}${x.to ? ` a ${x.to}` : ''}` : ''}</span>` : `<i>${esc(day(x.date))} ${x.tags.map((t) => esc(TAG[t] || t)).join(', ')}</i><b>${esc(x.text)}</b><span>${esc(x.body)}</span>`}</button>`).join('') || '<p class="muted">Nada aqui.</p>'}</div>${all.length > 120 ? `<p class="muted">Mostrando 120 de ${all.length}. Use a busca.</p>` : ''}`;
     $('nw-q').oninput = (e) => { st.q = e.target.value; const at = e.target.selectionStart; pane(); $('nw-q').focus(); $('nw-q').setSelectionRange(at, at); };
     el.querySelectorAll('[data-put]').forEach((b) => { b.onclick = () => {
       const x = all[Number(b.dataset.put)], lv = (w, to) => (x.level ? ` (${w} ${x.level}${x.to ? ` ${to} ${x.to}` : ''})` : '');
