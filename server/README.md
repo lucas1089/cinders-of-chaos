@@ -39640,8 +39640,8 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
 - **Suggestions (O1096).** Owner 2026-12-23: "Faça o bot do Discord também ver a aba de sugestões. Mesmo esquema de bugs." The
   suggestions channel goes through the same reading as the bugs (`bot.py` `read_message`: screenshots, tag history, one at a time, failed
   messages read again) with its own prompt, schema and store (`suggest_core.py`, `CHAOS_BOT_DATA/suggestions.sqlite3`: `suggestions`,
-  `reports`, `meta`; numbers apart from the bugs'). Channel: `DISCORD_SUGGESTIONS_CHANNEL_ID`, else the one text or forum channel of the
-  server whose name has "sugest" or "suggest"; none or several is one DM to the owner. Each new suggestion is answered with its number
+  `reports`, `meta`; numbers apart from the bugs'). Channel: `DISCORD_SUGGESTIONS_CHANNEL_ID`, else `SUGGESTIONS_CHANNEL_ID` of
+  `bot_core.py` (our channel, owner 2026-12-23); when that is the bugs channel, the one channel whose name has "sugest" or "suggest". Each new suggestion is answered with its number
   and sent to the owner as a DM with the persistent buttons Entra / Não entra (`chaossug:yes`, `chaossug:no`; the suggestion is found by
   the DM's id; a DM Discord refused is sent again every 5 minutes). `BugBot.decide` stores the decision (`nova`, `aceita`, `recusada`,
   `feita`, any to any), answers at most 5 of its reports, each player once, edits the DM and marks the forum post. Duplicates are
