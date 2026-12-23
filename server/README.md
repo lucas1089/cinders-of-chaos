@@ -25860,6 +25860,12 @@ milestones, island layout, station state machine) in `newplayer_core.lua`, teste
 - **Home town** (one time, `homeTown`): a brand-new character (no kit yet) moves to the main city, Cinderhold (town 2),
   at its first login, before the tutorial island; its temple, respawn and Town Portal are there from then on. Towns in
   `homeTown.keep` are kept as chosen; `id = 0` turns it off; characters with their kit keep their town. See "Main city".
+  On the campaign world the home is the city of the first act instead, Brenmoor (`ChaosCampaign.startTown`), and Cinderhold is
+  not on that map. So the welcome text and its toast have a second version, `welcome.campaign` (`NP.welcomeText`, chosen by
+  `Chaos.campaignActive()`): Brenmoor, its market, Warden Ysolde, hunts on foot, no teleport room.
+  `tests/newplayer_test.lua` moves a new character on each map with the real functions and fails when a text of the first
+  login, in English or pt-BR, does not name the city it lives in or names another one. It reads the cities from
+  `campaign_world.json` and `base_towns.csv`.
 - **Test characters** (the Windows package's `tools/windows/test_accounts.sql`, and the Linux package's with
   `CHAOS_TEST_ACCOUNTS=1`; test-only, the website's and the client's characters are not touched): Chaos Admin and
   Test Warrior / Ranger / Mystic / Thief start in town 2 at the temple of Cinderhold (32369, 32241, 7, `data/chaos_poi.lua`)
@@ -36184,6 +36190,8 @@ silently. Hints and reveals are bits by index: new ones go at the end of the lis
 (storage +2 / +3, else `legacy` = 8 hints, 6 reveals) gets the new entries of levels it already passed marked as given,
 silently, at its next login (`M.sync`); the rest come at their level. Storages 7101550 - 7101559 (+0 hints, +1 reveals,
 +2 hints known, +3 reveals known). Tests: `tests/firsthour_test.lua`.
+A hint whose places are the base map's may carry `campaign = {en, pt}`, its text on the campaign world (`M.raw`). The three
+hints due at the first level 8 have one: `start`, `gear` and `bounty`. They name Brenmoor and its market, not the teleport room.
 
 **O240, the first hour walked to level 30.** A character starts at level 8 (no tutorial island), wearing its kit. The model
 (`tools/progression_model.lua`) puts levels 8 to 20 at 0.70 - 0.74 minutes a level, so level 25 comes about 12 minutes in.

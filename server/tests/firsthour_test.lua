@@ -26,6 +26,16 @@ for i, h in ipairs(cfg.hints) do
 	local a = select(2, h.en:gsub("%%s", "")); local b = select(2, h.pt:gsub("%%s", ""))
 	eq(a, b, "same placeholders in both languages: " .. h.key); assert(a <= 1)
 	assert(not h.en:find("\226\128\148") and not h.pt:find("\226\128\148"), "no em dash")
+	-- the campaign world's own text: the same places for a name, no longer than the base map's (it fits the same toast)
+	local c = h.campaign
+	if c then
+		for _, lang in ipairs({"en", "pt"}) do
+			assert(c[lang], "campaign hint in both languages: " .. h.key)
+			eq(select(2, c[lang]:gsub("%%s", "")), a, "campaign hint, same placeholders: " .. h.key .. " " .. lang)
+			assert(#c[lang] <= #h[lang], "campaign hint no longer than the base one: " .. h.key .. " " .. lang)
+			assert(not c[lang]:find("\226\128\148"), "no em dash")
+		end
+	end
 end
 assert(#cfg.hints <= 30 and #cfg.revealAt <= 30, "masks fit")
 
@@ -64,6 +74,10 @@ eq(#got, 1); eq(got[1].x, 130, "a band starting within the slack")
 eq(M.shortName(marks[1]), "Rat, Snake (level 2-8)")
 assert(M.text(1, "pt", {"A", "B"}):find("A; B", 1, true)); assert(M.text(1, "en", {}):find(cfg.none.en, 1, true))
 assert(not M.text(4, "en"):find("%s", 1, true), "a hint without names")
+-- the campaign world: its own text where the hint has one, else the same text
+assert(M.text(1, "en", {"A"}):find("In Cinderhold", 1, true) and M.text(1, "en", {"A"}, false):find("In Cinderhold", 1, true), "base map")
+assert(M.text(1, "en", {"A"}, true):find("from Brenmoor", 1, true) and M.text(1, "pt", {"A"}, true):find("De Brenmoor", 1, true), "campaign")
+eq(M.text(4, "en", nil, true), M.text(4, "en"), "no campaign text: the same hint")
 
 -- ------------------------------------------------------------------ firsthour.lua against a mocked engine
 local events = {}
@@ -129,6 +143,17 @@ eq(#new.msgs, 1); assert(new.msgs[1]:find("Rat, Snake (level 2-8)", 1, true), "t
 eq(F.pending[new:getId()], nil, "level 1: nothing else due")
 assert(ChaosPoi.seen[new:getGuid()][key(marks[1])], "revealed in the discoveries"); assert(ChaosPoi.dirty[new:getGuid()])
 eq(sent[1][2], "reveal"); eq(sent[1][1], 153)
+assert(new.msgs[1]:find("In Cinderhold", 1, true), "the base map: Cinderhold")
+-- the same first hint while the campaign world runs (Chaos.campaignActive)
+do
+	Chaos.campaignActive = function() return true end
+	local camp = mkPlayer(9, 1)
+	camp.st[7100250] = os.time()
+	events.ChaosFirstHourLogin.onLogin(camp); flush()
+	eq(#camp.msgs, 1); assert(camp.msgs[1]:find("from Brenmoor", 1, true), "the campaign: Brenmoor")
+	assert(camp.msgs[1]:find("Rat, Snake (level 2-8)", 1, true), "the hunts named there too")
+	Chaos.campaignActive = nil
+end
 -- level 9: the gear and bounty hints; the reveal at 8 finds a new hunt
 marks[#marks + 1] = {k = "hunt", x = 150, y = 120, z = 7, n = "Hunting: Orc (level 9-15)"}
 new.level = 9

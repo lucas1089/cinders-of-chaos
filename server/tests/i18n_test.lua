@@ -508,6 +508,7 @@ for _, fam in pairs(dofile("data/scripts/chaos/trials_config.lua").families or {
 end
 local npcfg = dofile("data/scripts/chaos/newplayer_config.lua")
 for _, k in ipairs({npcfg.welcome.title, npcfg.welcome.text, npcfg.welcome.toast, npcfg.welcome.firstToast,
+		npcfg.welcome.campaign.text, npcfg.welcome.campaign.firstToast,
 		npcfg.welcome.helper.hint}) do
 	check(pt[k] ~= nil, "welcome text without pt-BR: " .. k)
 end
