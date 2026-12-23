@@ -46722,6 +46722,9 @@ order, so a hunt of level 1000 behind an empty stretch of 300 levels would not b
   tile belongs to the act of its nearest area, so chapter III was in two parts, and in each copy half of it could not be reached. A box is
   placed only where no act's land lies across a way of the layout's tree now (`world_continent.py` `uncut`, `CORRIDOR`), and
   `world_campaign.layout_errors` names a cut in a tenth of a second, before anything compiles (`cut_ways`, `world_gen_test.py`).
+- **A passage between two acts joins open land.** It took the crossing nearest the last hunt, and one began on 24 tiles of land the hill of
+  the Faceless Throne closed round: nobody could walk on to the Reaches. A pocket of fewer than `PASS_POCKET` (400) tiles is passed over
+  now (`act_passage`, `world_gen_test.py`).
 - **Build time.** The world is about twice as large. The coast mend looks at the coast only, not at the whole map each round (same tiles,
   held on 60 random coasts), the view check reads its tiles in one array, and the build runs with the cyclic garbage collector off.
 - **Audit.** `campaign_audit.py` reads the hits of our own monster files too (`own_hit_rows`), so no hunt is `unmeasured` by the one

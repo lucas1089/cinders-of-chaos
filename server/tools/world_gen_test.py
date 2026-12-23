@@ -807,6 +807,29 @@ ok(WCN.cut_ways(_bx, _mt, dict(a1=None, a2='a1', b1=None), ['a1', 'a2', 'b1']) =
    'an area of another act nearer to the way than its own ends cuts it')
 ok(WCN.cut_ways(dict(_bx, b1=(100, 160, 140, 200)), _mt, dict(a1=None, a2='a1', b1=None), ['a1', 'a2', 'b1']) == [],
    'an area further off does not')
+# O1083: an act passage never begins in a pocket of land the rock closes round (nobody could reach the next act)
+import numpy as _np  # noqa: E402
+
+
+def _ridge(pocket):
+    """act 0 west, act 1 east of a two tile ridge at x 40-41; with pocket, rock round a 5 x 5 room at the ridge, y 28-32"""
+    g = WCN.Grid(0, 7, (0, 0, 79, 59))
+    X, _Y = _np.meshgrid(_np.arange(80), _np.arange(60))
+    g.lab[:] = (X >= 41).astype(_np.int16)
+    g.kind[:] = 2
+    g.kind[(X == 40) | (X == 41)] = 3
+    if pocket:
+        g.kind[26:35, 33:40] = 1
+        g.kind[28:33, 35:40] = 2
+    ts = {(x, y, 7): dict(ground=106, items=[], flags=0) for x in range(80) for y in range(60)}
+    return g, ts, {k for k in ts if g.kind[k[1], k[0]] == 2}
+
+
+for _p in (False, True):
+    _g, _ts, _w = _ridge(_p)
+    _ap = WCN.act_passage(_ts, _w, {}, _g, 0, 1, (37, 30), 0, 1)
+    ok(_ap is not None and len(C.tile_reach(_w, _ap['way'][0], (), [])) > 4000,
+       'the passage joins the open land of both acts%s' % (' past the pocket' if _p else ''))
 _lay = WCN.grow_layout(dict(full, _seed=full['seed']), WC.districts_of, WC.DISTRICT_SIZE, WCN.continent_knobs(WCN.load_profile()))
 ok(WCN.cut_ways(_lay['boxes'], _lay['meta'], _lay['anchor'], _lay['order']) == [], 'every act of the campaign world is one piece')
 ok(WC.layout_errors(full) == [], 'the layout of the campaign world: %s' % WC.layout_errors(full)[:2])

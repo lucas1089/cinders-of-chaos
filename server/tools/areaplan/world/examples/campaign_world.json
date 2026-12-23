@@ -1293,8 +1293,7 @@
                   "Pyrewing Tyrant",
                   "Sorrowmere Weeper"
                 ],
-                "from": "blightmaw_bog",
-                "water": true
+                "from": "blightmaw_bog"
               },
               {
                 "id": "estepe_da_ira",

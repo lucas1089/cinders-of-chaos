@@ -90,6 +90,7 @@ LAND_KIT = {
 LAYERED_SWAP = {1452: 1450, 1453: 1444, 1454: 1450, 1455: 1444}
 STAIR_LIKE = {1514, 3766, 3792}   # pillar pieces drawn as a diagonal flight: they read as stairs in a grove (O974)
 PASS_HALF = 2               # an act passage is 2 x PASS_HALF + 1 tiles wide across the ridge (O974: open, no gate)
+PASS_POCKET, PASS_TRIES = 400, 2000   # O1083: an act passage joins land of this many tiles or more; crossings looked at
 PASS_CLEAR = 4              # no grove tree this near either end of an act passage (O974)
 ACT_SIGN = 1438             # a street sign at the entry of every act: campaign.lua writes its level band on it (O974)
 D4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -1675,7 +1676,25 @@ def act_passage(tiles, walk, owner, grid, a_idx, b_idx, near, land_ai, land_b=No
     px, py = near[0] - grid.x1, near[1] - grid.y1
     order = sorted(zip(ys.tolist(), xs.tolist()), key=lambda rc: ((rc[1] - px) ** 2 + (rc[0] - py) ** 2, rc))
     found = []      # (the nearest crossing first)
-    for r_, c_ in order[:40]:
+    pocket, open_ = set(), set()
+
+    def cut_off(ks):
+        """O1083: the walkable tiles of ks that lie in a pocket of fewer than PASS_POCKET tiles (the hill of the Faceless
+        Throne closed one round 24 tiles, the passage to the Reaches began there and no one could reach them)"""
+        for s in ks:
+            if s in pocket or s in open_:
+                continue
+            seen, st = {s}, [s]
+            while st and len(seen) < PASS_POCKET:
+                x, y, z = st.pop()
+                for dx, dy in D8:
+                    q = (x + dx, y + dy, z)
+                    if q in walk and q not in seen:
+                        seen.add(q)
+                        st.append(q)
+            (pocket if len(seen) < PASS_POCKET else open_).update(seen)
+        return pocket
+    for r_, c_ in order[:PASS_TRIES]:
         cx, cy = c_ + grid.x1, r_ + grid.y1
         starts = [(cx + dx, cy + dy, z0) for dx in range(-8, 9) for dy in range(-8, 9)
                   if grid.kind_at(cx + dx, cy + dy) == 2 and grid.label_at(cx + dx, cy + dy) == a_idx
@@ -1683,6 +1702,8 @@ def act_passage(tiles, walk, owner, grid, a_idx, b_idx, near, land_ai, land_b=No
         goal = {(cx + dx, cy + dy, z0) for dx in range(-8, 9) for dy in range(-8, 9)
                 if grid.kind_at(cx + dx, cy + dy) == 2 and grid.label_at(cx + dx, cy + dy) == b_idx
                 and (cx + dx, cy + dy, z0) in walk}
+        starts = [k for k in starts if k not in cut_off(starts)]
+        goal -= cut_off(goal)
         if not starts or not goal:
             continue
 
