@@ -818,6 +818,13 @@ function T.codexId(id, byId, set)
 	return nil
 end
 
+-- the viewer's passive tree, damage pool and class damage factor on a hit of this kind ("melee", "distance", "wand") and
+-- combat type (nil: physical): w.damageFactor is set by item_tooltip.lua from combat_stats.lua; 1 without it
+function T.charFactor(w, kind, combatType)
+	local f = w.damageFactor and tonumber(w.damageFactor(kind, combatType)) or 1
+	return f > 0 and f or 1
+end
+
 -- a Monk fist weapon's "Estimated DPS" row (owner 2026-11-01 "sem dps" on a pair of ember knuckles): the engine hits
 -- with fists, and monk_combat.lua scales the hit to the fist attack (ChaosMonk.fistAttack: the item's attack or the
 -- level value, the higher), the vocation's meleeDamage (the base Monk's for another viewer) and the weapon power of the
@@ -844,11 +851,11 @@ function T.fistDps(item, it, w, ms)
 		return nil
 	end
 	local attack = attrOr(item, ITEM_ATTRIBUTE_ATTACK, call(it, "getAttack"))
-	local max = MK.maxWeaponDamage(level, skill, MK.fistAttack(level, attack), 1)
+	local max = MK.maxWeaponDamage(level, skill, MK.fistAttack(level, attack), ChaosWeaponDps.stanceFactor(w.stance))
 		* ((u.meleeDamage or {})[int(w.vocId)] or (u.meleeDamage or {})[17] or 1)
 	local WP = ChaosWeaponPower
 	local power = WP and WP.hitFactor and WP.hitFactor("fist", level, skill) or 1
-	local dps = ChaosWeaponDps.round(max / 2 * power / (ms / 1000))
+	local dps = ChaosWeaponDps.round(max / 2 * power * T.charFactor(w, "melee") / (ms / 1000))
 	if not dps then
 		return nil
 	end
@@ -860,7 +867,8 @@ function T.fistDps(item, it, w, ms)
 end
 
 -- "Estimated DPS" row of a weapon (weapon_dps_core.lua). w = the wielder {level, melee (best melee skill), distance};
--- ms = the interval the viewer swings it at. Melee swords, axes, clubs and distance weapons only; nil otherwise.
+-- ms = the interval the viewer swings it at. The viewer's stance (w.stance), class (w.vocId) and tree factor count; the
+-- monster's armour, defence and resistances do not (the client says so under the number). Melee swords, axes, clubs and distance weapons only; nil otherwise.
 -- The number is x the display scale of the wielder's level, like every combat number (display_scale_core.lua).
 function T.dpsRow(item, it, w, ms)
 	local D = ChaosWeaponDps
@@ -883,13 +891,15 @@ function T.dpsRow(item, it, w, ms)
 	-- the price of the weapon's family for a wielder that gets the traits (weapon_families_core.lua, O454)
 	local FM = ChaosWeaponFamilies
 	local familyFactor = typeName and FM and FM.affected and w.vocId and FM.affected(w.vocId) and FM.single(typeName) or nil
-	local function est(attack)
-		return D.estimate({
-			familyFactor = familyFactor,
+	local dmgKind = typeName and "melee" or "distance"
+	local function est(attack, combatType)
+		local dps = D.estimate({
+			familyFactor = familyFactor, factor = D.stanceFactor(w.stance), vocFactor = D.vocFactor(w.vocId, dmgKind),
 			level = w.level, skill = typeName and w.melee or w.distance,
 			attack = attack, interval = ms,
 			launcher = launcher, twoHanded = hasBit or false, weaponType = typeName,
 			hitChance = attrOr(item, ITEM_ATTRIBUTE_HITCHANCE, call(it, "getHitChance"))})
+		return dps and dps * T.charFactor(w, dmgKind, combatType)
 	end
 	local total = est(attrOr(item, ITEM_ATTRIBUTE_ATTACK, call(it, "getAttack"))) or 0
 	-- a melee weapon's element damage (items.xml elementdeath and the like) is a second hit of each swing, rolled by the
@@ -898,7 +908,7 @@ function T.dpsRow(item, it, w, ms)
 	if typeName then
 		local element = int(call(it, "getElementDamage"))
 		if element > 0 then
-			total = total + (est(element) or 0)
+			total = total + (est(element, call(it, "getElementType")) or 0)
 		end
 	end
 	local dps = D.round(total)
@@ -927,7 +937,7 @@ function T.wandRows(item, it, w, ms)
 	end
 	local WS, WP = ChaosWeaponSkill, ChaosWeaponPower
 	local factor = (WS and WS.wandFactor and WS.wandFactor(w.level, w.magic or 0) or 1)
-		* (WP and WP.levelFactor and WP.levelFactor("wand", w.level) or 1)
+		* (WP and WP.levelFactor and WP.levelFactor("wand", w.level) or 1) * T.charFactor(w, "wand")
 	local DS = ChaosDisplayScale
 	local scale = DS and DS.factor and DS.factor(w.level) or 1
 	local lo, hi = D.wandHit(entry.min, entry.max, factor * scale)

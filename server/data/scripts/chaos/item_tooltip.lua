@@ -195,6 +195,18 @@ local function answer(player, data)
 		wielder.fist, wielder.vocId = player:getEffectiveSkillLevel(SKILL_FIST), voc and voc:getId() or 0
 		wielder.magic = player:getMagicLevel()
 		wielder.level = player:getLevel()
+		-- O1100: the character's own damage factors, so the estimate is this character's and not a bare one's
+		wielder.stance = player.getFightMode and player:getFightMode() or 1
+		local factors = {}
+		wielder.damageFactor = function(kind, combatType)
+			local key = kind .. ":" .. tostring(combatType)
+			if factors[key] == nil then
+				local CS = ChaosCombatStats
+				factors[key] = CS and (kind == "wand" and CS.wandFactor and CS.wandFactor(player)
+					or kind ~= "wand" and CS.treeFactor and CS.treeFactor(player, kind, combatType)) or 1
+			end
+			return factors[key]
+		end
 	end)
 	if not okSkill then
 		wielder.level = nil
