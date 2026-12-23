@@ -7,10 +7,11 @@ patch applied with --fuzz=0 to a tree rebuilt from its own context. BASE_TREE=<c
 dry-runs it on the real tree. Run: python3 -I client/tools/hit_knock_patch_test.py (standard library)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -83,12 +84,13 @@ with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, 'w', encoding='utf-8') as fh:
                 fh.write('\n'.join(old) + '\n')
-    tool = shutil.which('patch')
+    tool = testskip.which('patch')
     if tool:
         r = subprocess.run([tool, '-p1', '--fuzz=0', '-d', d, '-i', os.path.abspath(os.path.join(PATCHES, NAME))], capture_output=True, text=True)
         check(r.returncode == 0, 'applies with --fuzz=0 on its own context: ' + r.stdout + r.stderr)
-        if os.environ.get('BASE_TREE'):
-            r = subprocess.run([tool, '-p1', '--fuzz=0', '--dry-run', '-d', os.environ['BASE_TREE'], '-i',
+        base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
+        if base:
+            r = subprocess.run([tool, '-p1', '--fuzz=0', '--dry-run', '-d', base, '-i',
                                 os.path.abspath(os.path.join(PATCHES, NAME))], capture_output=True, text=True)
             check(r.returncode == 0, 'applies on the real tree: ' + r.stdout + r.stderr)
 

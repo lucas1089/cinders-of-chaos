@@ -31,6 +31,7 @@ ENV = {
     'HOME': 'handed to a child process', 'LUAJIT': 'the interpreter to use', 'LUA_INIT': 'saved and put back',
     'CINDERS_PLAN_CACHE': 'saved and put back', 'CINDERS_PLAN_JOBS': 'saved and put back',
     'GITHUB_STEP_SUMMARY': 'saved and put back', 'CHAOS_CLIENT_KEY': 'saved and put back',
+    'GEMINI_API_KEY': 'saved and put back',
     'CARGO_TARGET_DIR': 'a folder', 'CLIENTSERVICES_RS_BIN': 'a program, built when unset',
     'UPDATE_LAUNCHER_VECTOR': 'writes the vector', 'UPDATE_TICKET_VECTOR': 'writes the vector',
 }

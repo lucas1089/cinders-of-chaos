@@ -11,6 +11,7 @@ client/tools/freestep_patch_test.py	BASE_TREE	the patched client base tree is no
 client/tools/fxbehind_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/hardening_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/hdfx_glow_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
+client/tools/hit_knock_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/oldwindows_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/pair_chunks_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/selfsync_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
