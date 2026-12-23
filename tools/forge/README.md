@@ -230,6 +230,21 @@ Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o qu
 - **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
 - `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
 
+## Publicar (O1077)
+
+Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e leva até o pedido de mudança no GitHub.
+
+1. **Escolha.** Os arquivos vêm em grupos: monstros, itens, magias e outros. `Ver` mostra as linhas. Um arquivo com senha ou chave, e o par de sprites, não podem ir.
+2. **Escreva** o título e o porquê. A Forge já sugere os dois.
+3. **Checar e publicar.** Atualiza os arquivos gerados, roda as checagens dos grupos que mudaram e o teste do script mexido. Um erro para tudo: nada é gravado no git nem enviado.
+4. **PR.** Cria um ramo `forge/...`, envia e abre o PR em rascunho. Mais mudanças entram no mesmo PR enquanto ele estiver aberto. O painel mostra as checagens do GitHub.
+
+- **Só guardar neste computador** faz o commit e não envia.
+- **Atualizar com a versão mais nova** traz o que entrou no projeto. Se mexe nas suas linhas, para e não muda nada.
+- A Forge nunca envia para o ramo principal, nunca reescreve o histórico e não aceita o PR por você.
+- O envio usa o login do seu `git`. O PR usa o programa `gh`; sem ele, um botão abre a página do GitHub já preenchida.
+- `core/publish_store.py` faz o trabalho, `static/publish.js` desenha, `publish_test.py` testa num repositório temporário.
+
 ## Atalhos de teclado
 
 - `Ctrl+K`: paleta rápida de comandos e navegação.

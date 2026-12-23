@@ -24,7 +24,7 @@
         <button id="btn-undo" class="btn btn-secondary" type="button" disabled data-i18n="undo">Desfazer</button>
         <button id="btn-play" class="btn btn-secondary" type="button" title="Sobe o servidor de teste com o que você editou e abre o jogo">▶ Testar no jogo</button>
         <button id="btn-check" class="btn btn-secondary" type="button" data-i18n="check">Checar</button>
-        <button id="btn-commit" class="btn btn-secondary" type="button" data-i18n="commit">Commit</button>
+        <button id="btn-commit" class="btn btn-secondary" type="button" data-i18n="commit">Publicar</button>
         <button id="btn-save" class="btn btn-primary" type="button" disabled data-i18n="save">Gravar ✓</button>
       </div>
     </header>
@@ -1095,24 +1095,12 @@
       <div class="modal-body" id="play-body"></div>
     </div>
 
-    <div id="modal-commit" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="commit-title">
+    <div id="modal-publish" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="publish-title">
       <div class="modal-head">
-        <h2 id="commit-title">Commit local com checagens</h2>
+        <h2 id="publish-title">Publicar</h2>
         <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
       </div>
-      <div class="modal-body">
-        <p class="muted">Roda <code>tune_monsters.py --check</code> e <code>check_content.py</code> antes de commitar.</p>
-        <div id="commit-files" class="commit-files mono"></div>
-        <label class="field">
-          <span>Mensagem do commit</span>
-          <input id="commit-msg" class="input" type="text" placeholder="balance(monsters): tune ...">
-        </label>
-        <div id="commit-out" class="ci-results"></div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
-        <button id="btn-confirm-commit" class="btn btn-primary" type="button">Checar e commitar</button>
-      </div>
+      <div class="modal-body" id="publish-body"></div>
     </div>
 
     <!-- Owner / Lock Detail Modal -->
@@ -1347,6 +1335,7 @@
   <script src="/static/objects.js"></script>
   <script src="/static/looks.js"></script>
   <script src="/static/play.js"></script>
+  <script src="/static/publish.js"></script>
   <script src="/static/ops.js"></script>
 </body>
 </html>
