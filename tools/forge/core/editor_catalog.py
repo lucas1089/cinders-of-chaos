@@ -5,10 +5,11 @@ families, their edges and the wall sets), server/tools/areaplan/decor_kits.json 
 """
 from __future__ import annotations
 
+import csv
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 SLOTS = ("n", "e", "s", "w", "cnw", "cne", "csw", "cse", "dnw", "dne", "dse", "dsw")
 # stock pieces the generators place (areaplan_build.lua, areagen_config.lua, decor_kits.json)
@@ -187,6 +188,45 @@ def creatures(repo: Path) -> List[Dict[str, Any]]:
                     seen.add(m["name"])
                     out.append({"name": m["name"], "level": m.get("level", 0), "boss": kind == "bosses", "exp": m.get("exp", 0),
                                 "look": [m.get(k, -1 if k != "addons" else 0) for k in ("look", "head", "body", "legs", "feet", "addons")]})
+    return out + own_creatures(repo, {n.lower() for n in seen})
+
+
+def own_creatures(repo: Path, seen: Set[str]) -> List[Dict[str, Any]]:
+    """our monster files the bounty pool leaves out: every boss with marked attacks, the invasion factions, any file with a level.
+    The look is the one the install steps give the monster in the end (server/data/monster/*_looks.csv)."""
+    root = repo / "server" / "data" / "monster"
+    moves: List[Tuple[str, str, str]] = []
+    for path in sorted(root.glob("monster_*_looks.csv")):
+        with path.open(encoding="utf-8", newline="") as f:
+            moves += [(r["monster"].lower(), r["look"], r["new_look"]) for r in csv.DictReader(f) if r.get("new_look") and r.get("look") and r.get("monster")]
+    level, boss, mech = {}, set(), Path(__file__).resolve().parent.parent / "data" / "mechanics.json"
+    if mech.is_file():
+        data = json.loads(mech.read_text(encoding="utf-8"))
+        for b in data["bosses"]:
+            level[b["key"]] = b.get("level") or b["refLevel"]
+            boss.add(b["key"])
+        for f in data["factions"].values():
+            for m in f["monsters"] + f["bosses"]:
+                level.setdefault(m[0].lower(), m[1])
+            boss |= {m[0].lower() for m in f["bosses"]}
+    out = []
+    for path in sorted((root / "monsters").rglob("*.xml")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        head, look, lv = re.search(r"<monster\s([^>]*)>", text), re.search(r"<look\s([^>]*)/?>", text), re.search(r'<level\s+min="(\d+)"\s+max="(\d+)"', text)
+        at, lk = (dict(re.findall(r'(\w+)="([^"]*)"', m.group(1))) if m else {} for m in (head, look))
+        name = at.get("name", "")
+        key = name.lower()
+        own = (int(lv.group(1)) + int(lv.group(2))) // 2 if lv else level.get(key)
+        if not name or key in seen or not own or not lk.get("type", "").isdigit():
+            continue
+        seen.add(key)
+        kind, left = lk["type"], [(a, b) for n, a, b in moves if n == key]
+        while any(a == kind for a, _ in left):
+            step = next(q for q in left if q[0] == kind)
+            left.remove(step)
+            kind = step[1]
+        out.append({"name": name, "level": own, "boss": key in boss, "exp": int(at.get("experience") or 0),
+                    "look": [int(kind)] + [int(lk.get(k, -1)) for k in ("head", "body", "legs", "feet")] + [int(lk.get("addons", 0))]})
     return out
 
 

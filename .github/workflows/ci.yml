@@ -1863,6 +1863,7 @@ jobs:
           python3 -I tools/forge/editor_test.py
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
+          python3 -I tools/forge/gen_mechanics.py --check
 
       - name: No one-argument addHealth in the server Lua (heals through Chaos.heal, O682)
         if: env.CI_ALL == 'true'

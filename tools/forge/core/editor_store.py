@@ -8,6 +8,7 @@ can undo (`undo_bulk`).
 from __future__ import annotations
 
 import base64
+import csv
 import io
 import gzip
 import json
@@ -166,12 +167,27 @@ class ItemFacts:
         return out
 
     def sheet(self, ids: List[int]) -> Dict[str, Any]:
+        """facts of items `ids` and their pictures"""
+        return self._sheet(ids, self.thing, lambda sid: dict(self.get(sid)))
+
+    def effect_sheet(self, ids: List[int]) -> Dict[str, Any]:
+        """our magic effects, for the arrivals of the editor (the client's own art: it stays on this computer)"""
+        def thing(eid: int) -> Any:
+            if not self.pair:
+                return None
+            things = self.sprites._dat.effects
+            return things[eid - 1] if 0 < eid <= len(things) else None
+        got = self._sheet(ids, thing, lambda _eid: {})
+        got["meta"] = {k: {**m, "ms": m.get("ms", 100)} for k, m in got["meta"].items() if m.get("w")}
+        return got
+
+    def _sheet(self, ids: List[int], thing: Callable[[int], Any], facts: Callable[[int], Dict[str, Any]]) -> Dict[str, Any]:
         """facts of `ids`, and one picture with every pattern and phase of each: rows of patterns, columns of phases"""
         meta: Dict[str, Any] = {}
         todo = []
         for sid in ids:
-            m = dict(self.get(sid))
-            t = self.thing(sid)
+            m = facts(sid)
+            t = thing(sid)
             if t is not None:
                 ph = min(t.phases, 24)
                 cells = t.px * t.py * t.pz
@@ -503,6 +519,27 @@ class EditorStore:
         if self._catalog is None:
             self._catalog = cat.build_catalog(self.repo)
         return {**self._catalog, "library": self.library()}
+
+    def effects(self) -> List[List[Any]]:
+        """[id, name, element] of our magic effects that this client pair draws"""
+        n = len(self.sprites._dat.effects) if self.facts.pair else 0
+        src = self.repo / "server" / "data" / "spells" / "spell_fx_elements.csv"
+        if not n or not src.is_file():
+            return []
+        with src.open(encoding="utf-8", newline="") as fh:
+            return [[int(r["id"]), r["name"], r["element"]] for r in csv.DictReader(fh) if r["id"].isdigit() and 0 < int(r["id"]) <= n]
+
+    def export_text(self, name: str, text: str) -> Dict[str, Any]:
+        """a snippet for the server (a boss profile, a hunt band), written beside the map in out/, never into server/data"""
+        if not re.fullmatch(r"[a-z0-9_]{1,60}\.(lua|txt|json)", name) or len(text) > 400_000:
+            raise ValueError("Nome de arquivo inválido.")
+        with self.lock:
+            self._need()
+            folder = ensure_under(self.root / self.name, self.root)
+            folder.mkdir(parents=True, exist_ok=True)
+            target = ensure_under(folder / name, self.root)
+            target.write_text(text, encoding="utf-8")
+        return {"file": str(target)}
 
     # ------------------------------------------------------------ tiles
     def chunks(self, wanted: List[List[int]]) -> Dict[str, Any]:
@@ -1190,6 +1227,10 @@ class EditorStore:
             return self.catalog()
         if path == "learned":
             return self.learned()
+        if path == "mechanics":
+            return json.loads((Path(__file__).resolve().parent.parent / "data" / "mechanics.json").read_text(encoding="utf-8"))
+        if path == "fxlist":
+            return {"effects": self.effects()}
         if path == "minimap":
             return self.minimap(int(q("ax")), int(q("ay")), int(q("z"))), "application/octet-stream", ""
         if path == "download":
@@ -1209,6 +1250,11 @@ class EditorStore:
         if path == "items":
             ids = [int(i) for i in body.get("ids") or []][:400]
             return self.facts.sheet([i for i in ids if 0 < i <= 65535])
+        if path == "effects":
+            ids = [int(i) for i in body.get("ids") or []][:40]
+            return self.facts.effect_sheet([i for i in ids if 0 < i <= 65535])
+        if path == "export":
+            return self.export_text(str(body.get("file") or ""), str(body.get("text") or ""))
         if path == "apply":
             return self.apply(body)
         if path == "save":
