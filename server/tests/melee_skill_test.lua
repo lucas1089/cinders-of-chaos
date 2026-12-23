@@ -225,7 +225,7 @@ a.storage[7100028] = 1
 eq(swing(a, -100), -100, "a scripted weapon strike is left alone")
 a.storage[7100028] = 0
 ok(swing(a, -100) < -100, "and a real swing a moment later is not")
--- O1099: an engine with src-patch 0107 (player:getMeleeSkill) rolls the hit with the best skill itself, before the armour of
+-- O1099: an engine with src-patch 0108 (player:getMeleeSkill) rolls the hit with the best skill itself, before the armour of
 -- the monster: no multiplier here, or the skill would count twice
 local savedPlayer = rawget(_G, "Player")
 Player = {getMeleeSkill = function() return 100 end}

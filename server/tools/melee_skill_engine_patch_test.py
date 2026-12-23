@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Guard for engine src-patch 0107: a sword, club or axe hits with the best of the three melee skills (O1099).
+"""Guard for engine src-patch 0108: a sword, club or axe hits with the best of the three melee skills (O1099).
 
 The engine rolled a weapon hit with the skill of the weapon's own type and took the monster's armour off that roll; only
 then weapon_styles.lua multiplied the rest up to the best skill, so a Warrior with a trained sword hit too low with an axe.
 This test checks that
-  * it is the only patch numbered 0107, touches luascript.cpp/.h and player.cpp/.h only, and no later patch undoes it,
+  * it is the only patch numbered 0108, touches luascript.cpp/.h and player.cpp/.h only, and no later patch undoes it,
   * Player::getWeaponSkill, compiled out of the patch with stubs (g++; SKIP without it), gives the best melee skill for a
     sword, a club and an axe, and leaves distance alone,
   * player:getMeleeSkill() is registered: the capability weapon_styles.lua reads to leave out its own multiplier,
-  * with SRC_TREE=<source tree with 0001-0107 applied> the whole real getWeaponSkill is compiled instead of the hunk.
+  * with SRC_TREE=<source tree with 0001-0108 applied> the whole real getWeaponSkill is compiled instead of the hunk.
 Run: python3 -I server/tools/melee_skill_engine_patch_test.py (standard library)."""
 import os
 import re
@@ -19,7 +19,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'src-patches')
-NAME = '0107-one-melee-skill.patch'
+NAME = '0108-one-melee-skill.patch'
 STYLES = os.path.join(HERE, '..', 'data', 'scripts', 'chaos', 'weapon_styles.lua')
 fails = 0
 
@@ -80,7 +80,7 @@ def new_side(patch, path):
 
 
 files = sorted(f for f in os.listdir(PATCHES) if f.endswith('.patch'))
-check([f for f in files if f.startswith('0107-')] == [NAME], 'one patch numbered 0107')
+check([f for f in files if f.startswith('0108-')] == [NAME], 'one patch numbered 0108')
 text = open(os.path.join(PATCHES, NAME), encoding='utf-8').read()
 check(re.findall(r'^\+\+\+ b/(\S+)', text, re.M) ==
       ['src/luascript.cpp', 'src/luascript.h', 'src/player.cpp', 'src/player.h'], 'the files the patch touches')
