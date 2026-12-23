@@ -13,7 +13,7 @@
   ];
   const LORDS = ['Old {w}', 'Gravemaw of the {w}', '{w} the Unburied', 'The {w} Warden'];
   const low = (s) => String(s || '').toLowerCase(), z = () => st.b.zone, q = () => st.b.quest, mon = (n) => st.d.monsters.find((m) => low(m.name) === low(n)), old = () => (z().id ? st.d.acts.flatMap((a) => a.zones).find((v) => v.id === z().id) : null);
-  const band = () => (old() ? old().level : z().level), zoneName = () => (old() ? old().name : z().name.trim());
+  const band = () => (old() ? old().level : z().level), zoneName = () => (old() ? old().name : z().name.trim()), zoneEn = () => (old() ? old().en : (z().en || '').trim()) || zoneName();
   function worth(level) {
     const c = st.d.curve; let i = c.findIndex((r) => level <= r[0]); if (i < 0) return c[c.length - 1].slice(1); if (i === 0) return c[0].slice(1);
     const a = c[i - 1], b = c[i], f = (level - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * f);
@@ -23,7 +23,7 @@
   function chapter(level) { const mid = (level[0] + level[1]) / 2; return st.d.acts.slice().sort((a, b) => (mid < a.level[0] ? a.level[0] - mid : mid > a.level[1] ? mid - a.level[1] : 0) - (mid < b.level[0] ? b.level[0] - mid : mid > b.level[1] ? mid - b.level[1] : 0))[0].id; }
   const near = () => { const [a, b] = band(); return st.d.monsters.filter((m) => m.level >= a * 0.7 - 5 && m.level <= b * 1.35 + 5); };
   function blank() {
-    return { zone: { act: '', name: '', level: [100, 140], biome: 'cave', size: [168, 140], floors: 1, monsters: [] }, items: [], chance: 1000, each: 1, seed: undefined,
+    return { zone: { act: '', name: '', en: '', level: [100, 140], biome: 'cave', size: [168, 140], floors: 1, monsters: [] }, items: [], chance: 1000, each: 1, seed: undefined,
       quest: { name: { pt: '', en: '' }, story: { pt: '', en: '' }, outro: { pt: '', en: '' }, faction: 'vigil', count: 60, lord: '', lordOf: '', xpLevels: 0, gold: 0, rep: 0, level: 0 } };
   }
   // ---------------------------------------------------------------- what the page fills in until the person does
@@ -38,10 +38,10 @@
     if (!st.own.has('lord') && q().lordOf) { const w = q().lordOf.split(' ').pop(); q().lord = LORDS[zoneName().length % LORDS.length].replace('{w}', w.charAt(0).toUpperCase() + w.slice(1)); }
     if (!st.own.has('text') && zoneName()) draft(zoneName().length % DRAFTS.length);
   }
-  const draft = (n) => { const put = (t) => t.replaceAll('{z}', zoneName()).replaceAll('{l}', q().lord); st.draft = n; for (const k of ['name', 'story', 'outro']) q()[k] = { pt: put(DRAFTS[n][k][0]), en: put(DRAFTS[n][k][1]) }; };
+  const draft = (n) => { const put = (t, name) => t.replaceAll('{z}', name).replaceAll('{l}', q().lord); st.draft = n; for (const k of ['name', 'story', 'outro']) q()[k] = { pt: put(DRAFTS[n][k][0], zoneName()), en: put(DRAFTS[n][k][1], zoneEn()) }; };
   const monsters = () => (old() ? (st.out && st.out.zone === old().id && st.out.fact.monsters ? st.out.fact.monsters.map((m) => m.name) : []) : z().monsters);
   // ---------------------------------------------------------------- asking
-  const shape = () => JSON.stringify([z(), st.b.seed]);
+  const land = () => JSON.stringify({ ...z(), en: '' }), shape = () => land() + st.b.seed;
   const ready = () => zoneName().length > 2 && (old() || z().monsters.length > 0);
   function soon() { fill(); st.stale = true; if (st.made) st.made.old = st.made.key !== shape(); side(); clearTimeout(st.wait); st.wait = setTimeout(() => go(ask), 600); }
   async function ask() {
@@ -49,7 +49,7 @@
     const mine = ++st.asked, { ok, data } = await M().post('hunt', 'play', st.b); if (mine !== st.asked || !$('hm-side')) return;
     st.error = ok ? '' : data.error; if (ok) st.out = data; st.stale = false;
     if (ok && old() && !q().lordOf) { fill(); if (q().lordOf) { soon(); return; } }
-    const key = JSON.stringify(z());
+    const key = land();
     if (ok && data.problems.some((t) => t.includes('encaixe')) && st.fit !== key) { st.fit = key; await fit(); return; }
     side(); if (st.step === 1 || st.step === 2 || st.step === 4) { const a = document.activeElement; if (!a || !$('hm-step').contains(a) || !a.matches('input, select, textarea')) step(); }
   }
@@ -61,7 +61,7 @@
     $('hm-body').innerHTML = `<div class="hm-steps" role="tablist">${STEPS.map((s, i) => `<button type="button" role="tab" data-step="${i}">${i + 1}. ${s}</button>`).join('')}</div><div class="hm-two"><div id="hm-step"></div><aside id="hm-side"></aside></div>`;
     $('hm-body').querySelectorAll('[data-step]').forEach((b) => { b.onclick = () => { st.step = Number(b.dataset.step); step(); side(); }; }); step(); side();
   }
-  const PLACE = /encaixe|zona|Zona|nível|nome à|tema|tamanho|capítulo|monstro/;
+  const PLACE = /encaixe|zona|Zona|nível|nome à|tema|tamanho|capítulo|monstro|sem nome em inglês/;
   function side() {
     const el = $('hm-side'); if (!el) return; const o = st.out, n = zoneName(), bad = st.error ? [st.error] : o ? o.problems : [], can = ready() && !st.stale && !st.busy && !bad.length;
     $('hm-body').querySelectorAll('[data-step]').forEach((b) => { const on = Number(b.dataset.step) === st.step; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
@@ -81,6 +81,7 @@
     () => `<h2>Que caçada é esta?</h2>
       <label class="obj-f"><span>Onde ela acontece</span><select class="input" id="hm-where"><option value="">Num lugar novo</option>${st.d.acts.map((a) => `<optgroup label="${esc(a.name)}">${a.zones.map((v) => `<option value="${v.id}"${v.id === z().id ? ' selected' : ''}>${esc(v.name)}, nível ${v.level.join(' a ')}</option>`).join('')}</optgroup>`).join('')}</select></label>
       ${old() ? '<p class="muted">O lugar e os monstros já existem e não mudam. Você acrescenta o saque e a missão.</p>' : `<label class="obj-f"><span>Nome do lugar</span><input class="input" id="hm-name" maxlength="60" placeholder="Brejo das Vozes" value="${esc(z().name)}"></label>
+      <label class="obj-f"><span>Nome em inglês</span><input class="input" id="hm-en" maxlength="60" placeholder="Mire of Voices" value="${esc(z().en)}"></label>
       <div class="obj-nums cp-nums">${num('level0', 'Do nível', z().level[0], 1, 2500)}${num('level1', 'Até o nível', z().level[1], 1, 2500)}</div>
       <label class="obj-f"><span>Tema</span><select class="input" id="hm-biome">${Object.entries(st.d.biomes).sort((a, b) => a[1].localeCompare(b[1])).map(([k, t]) => `<option value="${k}"${k === z().biome ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`}
       ${st.d.hunts.length ? `<h3>Caçadas feitas aqui</h3><ul class="hm-made">${st.d.hunts.map((h) => `<li><span><b>${esc(h.name.pt)}</b><small>${esc(h.zoneName)}, nível ${h.level}. Inimigo: ${esc(h.lord.name)}</small></span><button type="button" class="btn-chip" data-edit="${h.key}">Mudar</button><button type="button" class="btn-chip" data-drop="${h.key}">Tirar a missão</button></li>`).join('')}</ul>` : ''}`,
@@ -128,7 +129,7 @@
     every('[data-floor]', (b) => { b.onclick = () => { st.floor = Number(b.dataset.floor); step(); }; });
     every('[data-edit]', (b) => { b.onclick = () => edit(b.dataset.edit); }); every('[data-drop]', (b) => { b.onclick = () => go(() => M().save('hunt', { drop: b.dataset.drop }, renew)); });
     on('hm-where', (v) => { for (const k of ['gold', 'xpLevels', 'rep', 'monsters', 'act']) st.own.delete(k); st.b.zone = v ? { id: v } : blank().zone; st.b.items = []; st.b.key = undefined; st.b.seed = undefined; q().level = 0; q().lordOf = ''; st.out = null; st.made = null; again(); });
-    on('hm-name', (v) => { z().name = v; soon(); }, 'oninput'); on('hm-biome', (v) => { z().biome = v; soon(); }); on('hm-act', (v) => { z().act = v; st.own.add('act'); soon(); }); on('hm-lord', (v) => { q().lordOf = v; soon(); }); on('hm-faction', (v) => { q().faction = v; soon(); });
+    on('hm-name', (v) => { z().name = v; soon(); }, 'oninput'); on('hm-en', (v) => { z().en = v; soon(); }, 'oninput'); on('hm-biome', (v) => { z().biome = v; soon(); }); on('hm-act', (v) => { z().act = v; st.own.add('act'); soon(); }); on('hm-lord', (v) => { q().lordOf = v; soon(); }); on('hm-faction', (v) => { q().faction = v; soon(); });
     on('hm-mon', (v) => { const m = mon(v.trim()); if (!m) { B().toast('Escolha um monstro da lista.', true); return; } st.own.add('monsters'); if (!z().monsters.includes(m.name)) z().monsters.push(m.name); again(); });
     on('hm-word', (v) => { st.word = v.trim(); step(); const i = $('hm-word'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 'oninput');
     side();

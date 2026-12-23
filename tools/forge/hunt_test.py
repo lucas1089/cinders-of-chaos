@@ -23,11 +23,12 @@ from core.file_plan import PlanError  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
 from core.lootplan_store import PRICES, REL as LOOT, LootPlanStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
+from core.place_names import LUA, TABLE  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 
 BODY = {
-    "zone": {"act": "confins2", "name": "Brejo das Vozes", "level": [895, 955], "biome": "swamp", "size": [176, 140], "monsters": ["Acid Hydra", "Blight Bloom"]},
+    "zone": {"act": "confins2", "name": "Brejo das Vozes", "en": "Mire of Voices", "level": [895, 955], "biome": "swamp", "size": [176, 140], "monsters": ["Acid Hydra", "Blight Bloom"]},
     "chance": 1000, "each": 1,
     "quest": {"name": {"pt": "As vozes do brejo", "en": "The Voices of the Mire"}, "story": {"pt": "O brejo chama pelo nome.", "en": "The mire calls by name."}, "outro": {"pt": "O brejo calou.", "en": "The mire is quiet."},
               "faction": "circle", "count": 70, "lord": "Old Mirethroat", "lordOf": "Acid Hydra", "xpLevels": 0.35, "gold": 1500000, "rep": 1200},
@@ -81,7 +82,7 @@ class HuntTest(unittest.TestCase):
         b = self.body()
         got = self.store.play(b)
         self.assertEqual((got["problems"], got["zone"], got["fits"], got["moved"]), ([], "brejo_das_vozes", True, True))
-        self.assertEqual(got["changed"], sorted([hs.REL, LOOT, PRICES, WORLD]))
+        self.assertEqual(got["changed"], sorted([hs.REL, LOOT, PRICES, WORLD, TABLE, LUA]))
         self.assertEqual(sum(len(r["items"]) for r in got["drops"]), 3)
         self.assertEqual({r["monster"] for r in got["drops"]}, {"Acid Hydra", "Blight Bloom"})
         self.assertEqual((got["tale"]["key"], got["tale"]["slot"]), ("the_voices_of_the_mire", 40))
@@ -126,6 +127,9 @@ class HuntTest(unittest.TestCase):
                 b = self.body()
                 b["zone"].update(zone)
                 self.store.play(b)
+        b = self.body()
+        b["zone"].pop("en")
+        self.assertIn("Brejo das Vozes está sem nome em inglês", self.problems(b))
         with self.assertRaisesRegex(PlanError, "não existe mais"):
             self.store.play({**self.body(), "key": "gone"})
 

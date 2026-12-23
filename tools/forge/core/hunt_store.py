@@ -46,8 +46,8 @@ class HuntStore(FilePlan):
         return lua_tree.plain(next(n for n in lua_tree.parse(text).walk() if n.kind == "table" and n.child("hunts") is not None), text)
 
     def overview(self) -> Dict[str, Any]:
-        cfg, spec, loot = self.config(), self.campaign.spec(), self.loot.overview()
-        acts = [{"id": a["id"], "name": a["name"], "post": i >= STORY, "level": [a["zones"][0]["level"][0], a["zones"][-1]["level"][1]], "zones": [{"id": z["id"], "name": z["name"], "level": z["level"]} for z in a["zones"]]} for i, a in enumerate(acts_of(spec))]
+        cfg, spec, loot, en = self.config(), self.campaign.spec(), self.loot.overview(), self.campaign.english()
+        acts = [{"id": a["id"], "name": a["name"], "post": i >= STORY, "level": [a["zones"][0]["level"][0], a["zones"][-1]["level"][1]], "zones": [{"id": z["id"], "name": z["name"], "en": en.get(z["name"], z["name"]), "level": z["level"]} for z in a["zones"]]} for i, a in enumerate(acts_of(spec))]
         view = self.campaign.overview()
         idle = [i for i in loot["items"] if not i["used"] and not i["elsewhere"] and not i["hollow"]]
         return {"acts": acts, "biomes": BIOMES, "limits": view["limits"], "monsters": [m for m in view["monsters"] if not m["boss"]], "items": idle, "categories": loot["categories"], "maxItems": loot["maxItems"], "factions": FACTIONS,
@@ -184,7 +184,8 @@ class HuntStore(FilePlan):
         zone = self._zone(body, spec)
         if isinstance(body.get("seed"), int):
             spec["seed"] = body["seed"]
-        world = self.campaign.play({"spec": spec})
+        given = {"spec": spec, "en": {} if body["zone"].get("id") else {zone["name"]: self._word(body["zone"].get("en"), 60)}}
+        world = self.campaign.play(given)
         problems, facts = list(world["problems"]), world["facts"]
         seen = {k: {"level": next(z["level"] for a in acts_of(spec) for z in a["zones"] if z["id"] == k), "monsters": [m["name"] for m in f["monsters"]]} for k, f in facts["zones"].items()}
         mons = zone.get("monsters") or seen.get(zone["id"], {}).get("monsters") or []
@@ -202,7 +203,7 @@ class HuntStore(FilePlan):
             problems.append("O inimigo do fim é feito de um monstro da zona.")
         files = {REL: (self._read(REL), text)}
         if world["changed"]:
-            files.update(self.campaign.plan({"spec": spec})["files"])
+            files.update(self.campaign.plan(given)["files"])
         loot: Dict[str, Any] = {"rows": [], "prices": {}, "sums": {}}
         ids = body.get("items") or []
         if ids:

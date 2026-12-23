@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -74,22 +75,40 @@ class CampaignTest(unittest.TestCase):
         a = self.act("confins2")
         a["zones"].insert(-1, {"id": "brejo_das_vozes", "name": "Brejo das Vozes", "level": [895, 955], "biome": ["swamp"], "size": [176, 140], "minutes": 45, "monsters": ["Acid Hydra", "Blight Bloom"]})
         said = self.problems()
+        self.assertIn("Brejo das Vozes está sem nome em inglês", said)
         self.assertIn("encaixe", said)
         self.assertNotIn("ermo_da_bigorna", said)
         self.spec["seed"] = self.store.act("seed", {"spec": self.spec})["seed"]
-        got = self.store.play({"spec": self.spec})
+        body = {"spec": self.spec, "en": {"Brejo das Vozes": "Mire of Voices"}}
+        got = self.store.play(body)
         self.assertEqual(got["problems"], [])
         self.assertEqual(len(got["notes"]), 2)
         self.assertIn("brejo_das_vozes", got["facts"]["zones"])
-        diff = self.store.diff({"spec": self.spec})
-        self.assertIn("Brejo das Vozes", diff["diff"])
+        diff = self.store.diff(body)
+        self.assertIn("Brejo das Vozes,Mire of Voices,set in the Forge", diff["diff"])
         before = (self.repo / cs.WORLD).read_bytes()
         with self.assertRaisesRegex(PlanError, "mudaram"):
-            self.store.save({"spec": self.spec, "sha": "x"})
-        entry = self.store.save({"spec": self.spec, "sha": diff["sha"]})["undo_entry"]
+            self.store.save({**body, "sha": "x"})
+        entry = self.store.save({**body, "sha": diff["sha"]})["undo_entry"]
+        run = subprocess.run([sys.executable, "-I", str(self.repo / "server/tools/gen_place_names.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout)  # the rule CI holds every place to
         self.assertEqual(self.store.spec(), self.spec)
         self.store.restore(entry)
         self.assertEqual((self.repo / cs.WORLD).read_bytes(), before)
+
+    def test_english_names(self) -> None:
+        def said(en: dict) -> str:
+            return "\n".join(self.store.play({"spec": self.spec, "en": en})["problems"])
+        self.assertEqual(said({"A Ferida": "The Gash"}), "")
+        self.assertIn("mesmo nome em inglês", said({"A Ferida": "Act I"}))
+        self.assertIn("não leva aspas", said({"A Ferida": 'The "Wound"'}))
+        self.assertIn("nome de outro lugar", said({"A Ferida": "Wound of Ato I"}))
+        got = self.store.diff({"spec": self.spec, "en": {"A Ferida": "The Gash"}})["diff"]
+        self.assertIn("+A Ferida,The Gash,set in the Forge", got)
+        self.assertNotIn("campaign_world.json", got)
+        self.act("ato1")["zones"][0]["name"] = "Vilas Queimadas"  # a new name asks for a new English one, the old row goes
+        self.assertIn("Vilas Queimadas está sem nome em inglês", said({}))
+        self.assertEqual(said({"Vilas Queimadas": "Burnt Villages"}), "")
 
     def test_what_is_refused(self) -> None:
         def told(change) -> str:

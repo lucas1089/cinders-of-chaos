@@ -106,6 +106,16 @@ end
 
 -- the tale of a row (tales_config.lua `tales`), or nil while the running map has no such zone: the generator marks the lord's spot as the
 -- place "tale.<key>.elite" (tools/world_campaign.py campaign_places), so a map without the hunt never offers its tale
+-- the English name of a zone (O1064, data/lib/chaos_place_names.lua); the text of a pt-BR player keeps the world's own
+local places
+local function english(name)
+	if not places then
+		local ok, t = pcall(dofile, "data/lib/chaos_place_names.lua")
+		places = ok and type(t) == "table" and t or {}
+	end
+	return places[name] or name
+end
+
 function M.tale(h, place)
 	local at = place("tale." .. h.key .. ".elite", {})
 	if type(at) ~= "table" or type(at.pos) ~= "table" or not at.campaignZone then
@@ -119,10 +129,10 @@ function M.tale(h, place)
 		key = h.key, slot = h.slot, minLevel = h.level, band = {h.level, h.top}, faction = h.faction, name = h.name, story = h.story,
 		steps = {
 			{kind = "kill", count = h.kill.count, monsters = list, text = {
-				en = string.format("Slay %d creatures of %s: %s", h.kill.count, h.zoneName, names(list, " or ")),
+				en = string.format("Slay %d creatures of %s: %s", h.kill.count, english(h.zoneName), names(list, " or ")),
 				pt = string.format("Mate %d criaturas de %s: %s", h.kill.count, h.zoneName, names(list, " ou "))}},
 			{kind = "elite", pos = at.pos, radius = 8, monster = h.lord.monster, name = h.lord.name, text = {
-				en = string.format("Defeat %s at the marked spot in %s", h.lord.name, h.zoneName),
+				en = string.format("Defeat %s at the marked spot in %s", h.lord.name, english(h.zoneName)),
 				pt = string.format("Derrote %s no ponto marcado em %s", h.lord.name, h.zoneName)}},
 			{kind = "report", text = {en = "Tell the Archivist how it ended", pt = "Conte à Arquivista como terminou"}}
 		},

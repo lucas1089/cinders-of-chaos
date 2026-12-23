@@ -56,6 +56,7 @@ READERS = {
     S + 'campaign_core.lua': (S + 'campaign.lua', 'rows, targets and the arguments of the quest texts'),
     S + 'chronicle.lua': (None, 'the story areas of chronicle_config.lua, no campaign place; the invasion name is only a key'),
     S + 'firsthour.lua': (None, 'marks named "(level 4-9)" of the old map only; a campaign mark is "(15-35)"'),
+    S + 'forge_hunts_core.lua': (None, 'its own English and pt-BR text, as tales_config.lua'),
     S + 'goals.lua': (None, 'the marks of firsthour_core.lua pickHunts, as firsthour.lua'),
     S + 'invasion.lua': (S + 'invasion.lua', 'HUD and calendar; the announcements take whole arguments'),
     S + 'invasion_core.lua': (S + 'invasion.lua', 'the HUD'),

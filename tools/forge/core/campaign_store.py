@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from . import lua_tree
+from . import lua_tree, place_names
 from .config import ForgeConfig
 from .configs_store import ConfigsStore, digest
 from .file_plan import FilePlan, PlanError
@@ -69,6 +69,10 @@ class CampaignStore(FilePlan):
         table = next(n for n in lua_tree.parse(text).walk() if n.kind == "table" and n.key == "bosses")
         return [lua_tree.plain(n, text) for n in table.items]
 
+    def english(self) -> Dict[str, str]:
+        """{pt-BR name: what an English player reads} of every city, zone and chapter"""
+        return {r["name"]: r["en"] for r in place_names.rows_of(self._read(place_names.TABLE))}
+
     def _tool(self, spec: Dict[str, Any], *args: str) -> Dict[str, Any]:
         run = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent.parent / "campaign_check.py"), str(self.repo), *args], input=dump(spec), capture_output=True, text=True, encoding="utf-8", timeout=120)
         if run.returncode:
@@ -98,7 +102,7 @@ class CampaignStore(FilePlan):
         text = (self.repo / "server/tools/areaplan/world/schema.json").read_text(encoding="utf-8")
         zone = json.loads(text)["properties"]["campaign"]["properties"]["continents"]["items"]["properties"]["acts"]["items"]["properties"]["zones"]["items"]["properties"]
         mons = [{k: m[k] for k in ("name", "level", "boss", "look", "family")} for m in self.monsters() if not re.search(r"\bthe\b", m["name"], re.I) or m["boss"]]
-        return {"spec": spec, "facts": self.facts(spec), "biomes": BIOMES, "monsters": sorted(mons, key=lambda m: (m["level"], m["name"])), "bosses": self.bosses(), "story": STORY, "max": ZONES_MAX,
+        return {"spec": spec, "facts": self.facts(spec), "en": self.english(), "biomes": BIOMES, "monsters": sorted(mons, key=lambda m: (m["level"], m["name"])), "bosses": self.bosses(), "story": STORY, "max": ZONES_MAX,
                 "limits": {"size": [zone["size"]["items"]["minimum"], zone["size"]["items"]["maximum"]], "floors": zone["floors"]["maximum"], "monsters": zone["monsters"]["maxItems"]}, "audit": self.last_audit()}
 
     # ---------------------------------------------------------------- the change
@@ -184,7 +188,12 @@ class CampaignStore(FilePlan):
             names = {z["id"]: z["name"] for a in acts_of(spec) for z in [*a["zones"], *([a["city"]] if a.get("city") else [])]}
             problems += [re.sub(r"[a-z][a-z0-9_]{2,}", lambda m: names.get(m.group(0), m.group(0)), self._told(e)) for e in facts["errors"]]
             problems += [f"{names[k]}: {b['text']}" for k, z in facts["zones"].items() for b in z["bad"] if b["stop"]]
-        return {"spec": spec, "was": was, "problems": problems, "facts": facts, "changed": spec != was}
+        given = body.get("en") if isinstance(body.get("en"), dict) else {}
+        try:
+            english, said = place_names.plan(self.repo, self._read(place_names.TABLE), self._read(place_names.LUA), spec, given)
+        except (KeyError, TypeError, AttributeError):
+            raise PlanError("A campanha chegou incompleta. Recarregue a página.") from None
+        return {"spec": spec, "was": was, "problems": problems + said, "facts": facts, "names": english, "changed": spec != was or any(a != b for a, b in english.values())}
 
     def play(self, body: Dict[str, Any]) -> Dict[str, Any]:
         got = self._full(body)
@@ -200,13 +209,14 @@ class CampaignStore(FilePlan):
     def plan(self, body: Dict[str, Any]) -> Dict[str, Any]:
         got = self._full(body)
         old = self._read(WORLD)
-        return {"files": {WORLD: (old, dump(got["spec"]) if got["changed"] else old)}, "problems": got["problems"], "name": "campanha"}
+        return {"files": {WORLD: (old, dump(got["spec"]) if got["spec"] != got["was"] else old), **got["names"]}, "problems": got["problems"], "name": "campanha"}
 
     def reload(self) -> None:
         self._facts = {}
 
     def checks(self, body: Dict[str, Any], plan: Dict[str, Any]) -> List[Dict[str, Any]]:
-        rows = [("server/tools/campaign_spec_test.py", [sys.executable, "-I", "server/tools/campaign_spec_test.py"], "", "teste")]
+        rows = [("server/tools/campaign_spec_test.py", [sys.executable, "-I", "server/tools/campaign_spec_test.py"], "", "teste"),
+                ("server/tools/gen_place_names.py", [sys.executable, "-I", "server/tools/gen_place_names.py", "--check"], "", "checagem")]
         lua = shutil.which("luajit") or shutil.which("lua5.3")
         for name in ("campaign_bosses_test.lua", "campaign_test.lua"):
             if lua:

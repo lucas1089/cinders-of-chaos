@@ -62,6 +62,10 @@ local t = H.tale(row(), function(name) asked = name return {pos = {x = 41000, y 
 eq(asked, "tale.salt_march.elite", "the place the generator writes")
 eq(#t.steps, 3, "kill, the lord, the report") eq(t.steps[2].pos.x, 41000, "the lord's spot") eq(t.steps[3].kind, "report", "ends at the Archivist")
 eq(t.steps[1].text.pt, "Mate 60 criaturas de Costa do Sal: Bony Sea Devil ou Saltkin Raider", "the kill step in pt-BR")
+local en = dofile("data/lib/chaos_place_names.lua")["Costa do Sal"]
+check(en and en ~= "Costa do Sal", "the zone has an English name (O1064)")
+eq(t.steps[1].text.en, "Slay 60 creatures of " .. en .. ": Bony Sea Devil or Saltkin Raider", "the kill step in English")
+check(t.steps[2].text.en:find("marked spot in " .. en, 1, true), "and the lord's step")
 
 -- in the tales' own rules and storages
 ChaosTalesConfig, own.tales[#own.tales + 1] = nil, t

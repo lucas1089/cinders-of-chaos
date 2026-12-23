@@ -295,6 +295,8 @@ A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de u
 - `Tirar a missão` guarda o lugar de memória dela, que nunca é usado de novo. A zona e o saque continuam nas abas deles.
 - Código: `core/hunt_store.py`, `huntmaker.lua` (as regras do servidor), `static/huntmaker.js`, `hunt_test.py`. No servidor: `server/README.md` "Forge hunts (O1086)".
 
+Um lugar novo pede também o nome em inglês, que aparece para quem joga em inglês.
+
 ## Campanha (O1085)
 
 Aba `Campanha`. Capítulos, zonas, monstros, cidades e chefes do mundo gerado, numa tela só. Grava `campaign_world.json`.
@@ -310,6 +312,8 @@ O que impede a gravação: ato da história fora do lugar, chefe sem a sua zona 
 O mundo só muda no servidor depois do workflow `World release` e de `Instalar mundo` no app admin.
 
 `campaign_check.py` roda o próprio gerador (`world_campaign.py`) até a hora de montar as zonas, então os números são os do mundo real. `campaign_test.py` testa numa cópia, e `server/tools/campaign_spec_test.py` segura as regras do arquivo.
+
+Cada zona, capítulo e cidade tem também o nome em inglês, ao lado do nome em português. A gravação leva esse nome para a tabela da O1064 (`core/place_names.py`), e um lugar sem ele não é gravado.
 
 ## Saúde do conteúdo (O1081)
 
