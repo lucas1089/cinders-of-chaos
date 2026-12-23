@@ -537,7 +537,7 @@
     rows.push(null, ['Propriedades', () => { E.sel = new Set([key(...t, z)]); panelTo('props'); }], ['Selecionar iguais ligados', () => wandAt(t, {})]);
     if (E.sel.size) rows.push(['Copiar', () => copy(false)], ['Recortar', () => copy(true)], ['Apagar', del], ['Girar 90 graus', () => rotateSel(false)], ['Refazer bordas', () => onSel('Bordas', (tx, k) => { C.borderize(tx, k, E.edge); })], ['Salvar como conceito', saveConcept], ['Salvar como paleta', savePalette], ['Trocar itens', () => panelTo('select')]);
     if (T.clip) rows.push(['Colar aqui', startPaste]);
-    rows.push(null, ['Testar andando daqui', () => { E.hover = t; if (E.play) togglePlay(); togglePlay(); }], ['Nota aqui', () => newNote(E.sel.size ? selArea() : [...t, ...t, z])], [`Copiar posição ${t.join(', ')}, ${z}`, () => window.ForgeBridge.copyText(`${t[0]}, ${t[1]}, ${z}`)]);
+    rows.push(null, ['Testar andando daqui', () => { E.hover = t; if (E.play) togglePlay(); togglePlay(); }], ['Testar no jogo daqui', () => E.flush().then(() => window.ForgePlay.open({ x: t[0], y: t[1], z })).catch(E.fail)], ['Nota aqui', () => newNote(E.sel.size ? selArea() : [...t, ...t, z])], [`Copiar posição ${t.join(', ')}, ${z}`, () => window.ForgeBridge.copyText(`${t[0]}, ${t[1]}, ${z}`)]);
     popup(ev, rows);
   }
   const selArea = () => { const b = C.boxOf(E.sel); return [b[0], b[1], b[3], b[4], b[2]]; };
@@ -965,5 +965,5 @@
     E.fit(); E.redraw();
   }
   E.ui = { esc, H, field, opts, check, ask, modal, closeModal, run, on, ready, resolve, active, choose, icon, saveLib, startStamp, movePaste, floorSel, areaKeys, draft, panelTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
-  window.ForgeEditor = { activate, sleep() { E.active = false; if (E.map) E.flush().catch(() => {}); } };
+  window.ForgeEditor = { activate, /** where the owner is looking, everything drawn already sent */ async spot() { if (!E.map) return null; await E.flush(); const [x, y] = E.sel.size ? ((b) => [(b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1])(selArea()) : [Math.floor(E.cam.x), Math.floor(E.cam.y)]; return { x, y, z: E.cam.z }; }, sleep() { E.active = false; if (E.map) E.flush().catch(() => {}); } };
 })();
