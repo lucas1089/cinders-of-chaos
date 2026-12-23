@@ -5,7 +5,7 @@
 --   revelers   a natural respawn of a hunt monster becomes a masked reveler at 1 in spawn.oneIn: the same monster in its
 --              band's carnival colours (EventCallback.onSpawn after the Christmas monsters'); its fall gives confete to
 --              every player with confete.minShare of its damage
---   parade     at 20:00 Brasilia a column of Ember Revelers (NPCs) walks a loop from every temple; the players that follow
+--   parade     at 18:30 Brasilia a column of Ember Revelers (NPCs) walks a loop from every temple; the players that follow
 --              it to the end get the parade gift, once a Brasilia day a character
 --   King Momo  the confete exchange beside a temple while open: head pieces and a cape (pair 83 wear), fireworks, orbs
 --   expiry     confete left after its season's window turns into bank gold at the next login or tick

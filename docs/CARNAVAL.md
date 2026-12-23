@@ -33,7 +33,7 @@ No resto do ano nada muda no live.
 
 ## O desfile
 
-1. Todo dia às 20:00 sai um desfile de cada templo.
+1. Todo dia às 18:30 sai um desfile de cada templo.
 2. Aviso 5 minutos antes.
 3. Seis Ember Revelers andam uma volta de 37 SQM.
    Um passo a cada 0,9 segundo, com fogos.

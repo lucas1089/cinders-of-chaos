@@ -18,8 +18,8 @@ return {
 		["A divorce costs %d gold."] = "Um divórcio custa %d de ouro.",
 		["You need %d gold for the divorce."] = "Você precisa de %d de ouro para o divórcio.",
 		-- Ember Carnival (O923: carnaval.lua, carnaval_config.lua messages, the NPCs King Momo and Ember Reveler)
-		["The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00."] =
-			"O Carnaval das Brasas começou! Foliões mascarados andam pelas hunts, e um desfile sai de cada templo às 20:00.",
+		["The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 18:30."] =
+			"O Carnaval das Brasas começou! Foliões mascarados andam pelas hunts, e um desfile sai de cada templo às 18:30.",
 		["The Ember Carnival is over. The masks come off until next year."] =
 			"O Carnaval das Brasas acabou. As máscaras caem até o ano que vem.",
 		["The Ember Carnival is not open now."] =
@@ -30,8 +30,8 @@ return {
 			"O desfile de carnaval sai do templo em %d minutos! Siga até o fim para ganhar um presente.",
 		["The carnival parade leaves the temple! Follow it to the end for a gift."] =
 			"O desfile de carnaval saiu do templo! Siga até o fim para ganhar um presente.",
-		["The parade is over. See you tomorrow at 20:00!"] =
-			"O desfile acabou. Até amanhã às 20:00!",
+		["The parade is over. See you tomorrow at 18:30!"] =
+			"O desfile acabou. Até amanhã às 18:30!",
 		["You followed the parade to the end: %d confete and %d gold in the bank."] =
 			"Você seguiu o desfile até o fim: %d confete e %d de ouro no banco.",
 		["You took today's parade gift already."] =
@@ -66,8 +66,8 @@ return {
 			"10 fogos de artifício",
 		["Ember Carnival"] =
 			"Carnaval das Brasas",
-		["Masked revelers in the hunts, a parade at every temple at 20:00, King Momo trades confete."] =
-			"Foliões mascarados nas hunts, um desfile em cada templo às 20:00, o Rei Momo troca confete.",
+		["Masked revelers in the hunts, a parade at every temple at 18:30, King Momo trades confete."] =
+			"Foliões mascarados nas hunts, um desfile em cada templo às 18:30, o Rei Momo troca confete.",
 		["Confete, confete! Follow the parade!"] =
 			"Confete, confete! Siga o desfile!",
 		["Hail, |PLAYERNAME|! Bring me {confete} and I {trade} you masks, fireworks and orbs."] =
@@ -136,8 +136,8 @@ return {
 			"Cesta de Brasas",
 		["Ember Easter"] =
 			"Páscoa das Brasas",
-		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 19:00."] =
-			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 19:00.",
+		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 18:00."] =
+			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 18:00.",
 		["Happy Easter, |PLAYERNAME|! Bring me ember {eggs} and pick a gift."] =
 			"Feliz Páscoa, |PLAYERNAME|! Traga {ovos} de brasa e escolha um presente.",
 		["May the old fire keep you warm, |PLAYERNAME|."] =

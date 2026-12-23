@@ -97,7 +97,7 @@ TEMPLATES = (
     ('xmas', 'open', "The Christmas event has begun! Use the town tree beside Cinderhold's temple for a daily gift."),
     ('xmas', 'close', 'The Christmas event is over. Merry Christmas, and see you next year!'),
     ('xmas', 'refused', "The Christmas event is the players' event: the testers stay out of it."),
-    ('carnaval', 'open', 'The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00.'),
+    ('carnaval', 'open', 'The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 18:30.'),
     ('carnaval', 'close', 'The Ember Carnival is over. The masks come off until next year.'),
     ('carnaval', 'refused', "The Ember Carnival is the players' event: the testers stay out of it."),
     ('storm', 'start', 'A Chaos Storm rages over %s until %s: magic, rare and legendary monsters appear %s times as often there.'),

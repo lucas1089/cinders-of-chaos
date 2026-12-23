@@ -48308,7 +48308,7 @@ them). At most `maxAlive` (80) on the server and `perCell` (2) in a 64 x 64 squa
 health path, family or look audit moves. A reveler gives every player with 10% of its damage 3-6 confete (storage +1). A
 tester gets none. They go when the event shuts.
 
-**Daily parade.** At 20:00 Brasilia (a warning 5 minutes before) a column of 6 `Ember Reveler` NPCs leaves every town temple
+**Daily parade.** At 18:30 Brasilia (a warning 5 minutes before) a column of 6 `Ember Reveler` NPCs leaves every town temple
 (`Game.getTowns`, minus `skipTowns`) and walks a 37-tile loop round it (waypoints from the temple, unwalkable tiles skipped),
 one tile every 0.9 s, with fireworks every 4 steps. A player (level 8+) within 4 tiles of the head for 60% of the steps and
 within 5 tiles of the last tile at the end gets the gift once a Brasilia day (storage +0): 25 confete, an Orb of Awakening and

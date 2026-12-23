@@ -63,13 +63,16 @@ class CalendarTest(unittest.TestCase):
 
     def test_what_falls_together(self) -> None:
         said = {c["text"]: c for c in self.year["together"]}
-        self.assertEqual((said["Ovo Ancestral e chefe do sábado"]["count"], said["Ovo Ancestral e chefe do sábado"]["when"]), (2, "sábado às 19:00"))
-        self.assertEqual(said["Desfile do Carnaval e cerco de guildas"]["first"], T(2027, 2, 6, 20))
+        for gone in ("Ovo Ancestral e chefe do sábado", "Desfile do Carnaval e cerco de guildas"):  # moved apart, owner 2026-12-23
+            self.assertNotIn(gone, said)
         row = lambda k, a, b, n="": {"kind": k, "start": a, "end": b, "name": n or KINDS[k][0], "xp": 0.0, "loot": 0.0}  # noqa: E731
         a, b, d = T(2027, 1, 1), T(2028, 1, 1), 86400
         pair = lambda *r: self.store.together(sorted(r, key=lambda q: q["start"]), a, b)  # noqa: E731
         self.assertEqual(pair(row("siege", a, a + 1500), row("worldboss", a + 1500, a + 3000)), [])  # one ends as the other starts
         self.assertEqual(pair(row("mini", a, a + 900), row("mini", a, a + 900)), [])
+        sat = T(2027, 3, 27, 19)
+        got = pair(*(row(k, t, t + 1800) for t in (sat, sat + 7 * d) for k in ("egg", "highlight")))
+        self.assertEqual([(c["level"], c["text"], c["count"], c["when"], c["minutes"]) for c in got], [(2, "Ovo Ancestral e chefe do sábado", 2, "sábado às 19:00", 30)])
         self.assertEqual([c["level"] for c in pair(row("siege", a, a + 1500), row("mini", a + 600, a + 900))], [1])
         self.assertEqual(pair(row("easter", a, a + 9 * d), row("carnaval", a + 3 * d, a + 5 * d))[0]["when"], "04/01 a 05/01")
         got = pair(row("wipe", a + 2 * d, a + 2 * d), row("xmas", a, a + 6 * d), row("season", a - d, a + 4 * d, "Season of Ash"))
