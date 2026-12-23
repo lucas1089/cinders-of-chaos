@@ -35,6 +35,12 @@ class LootPlanTest(unittest.TestCase):
         for p in REPO_DIR.iterdir():
             if p.name not in ("server", ".git"):
                 (cls.repo / p.name).symlink_to(p)
+        # the tests hand the loot out from nothing, whatever the game hands out today
+        cfg_file, rules = cls.repo / lp.REL, cls.repo / lp.PRICES
+        text = cfg_file.read_text(encoding="utf-8")
+        cfg_file.write_text(text[: text.index("\trows = {\n") + len("\trows = {\n")] + "\t}\n}\n", encoding="utf-8")
+        rules.write_text("".join(q for q in rules.read_text(encoding="utf-8").splitlines(True) if lp.NOTE not in q), encoding="utf-8")
+        subprocess.run([sys.executable, "-I", "tools/gen_item_prices.py"], cwd=cls.repo / "server", check=True, capture_output=True)
         cfg = ForgeConfig(repo_dir=str(cls.repo))
         cfg.backups_dir = lambda: Path(cls.dir.name) / "backups"  # type: ignore[method-assign]
         cfg.resolved_base_dir = lambda: None  # type: ignore[method-assign]

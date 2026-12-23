@@ -411,6 +411,7 @@ Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está queb
 O botão de cada linha abre a ferramenta que resolve. `Está certo assim` tira a linha da conta só neste computador, em `tools/forge/out/health_fine.json`. `Mostrar os que estão certos` traz de volta.
 
 - Sem uso não quer dizer errado. A magia de nível baixo sai das rotações quando a classe cresce, por exemplo.
+- Chefe é quem tem a marca `isboss`. Os da incursão e dos eventos lutam pelo script deles e não entram na lista. As magias supremas ficam fora das rotações por regra.
 - A origem dos equipamentos vem das auditorias do servidor, `weapon_coverage.lua` e `gear_coverage.lua`, lidas por `health.lua`.
 - `core/health_store.py` faz as listas, `static/health.js` desenha. `health_test.py` testa no repositório e num pequeno com um defeito de cada tipo.
 

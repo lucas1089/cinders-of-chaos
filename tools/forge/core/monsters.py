@@ -56,11 +56,8 @@ def _diff_text(old: str, new: str, path_label: str) -> str:
 
 
 def _is_boss_model(model: Dict[str, Any], rel_path: str) -> bool:
-    for fl in model.get("flags") or []:
-        if (fl.get("key") or "").lower() == "isboss" and str(fl.get("value")) == "1":
-            return True
-    low = rel_path.lower()
-    return any(p in low for p in ("bosses/", "campaign_bosses/", "world_bosses/", "ascended/", "harvest/boss/"))
+    """what the server and gen_boss_names.py call a boss: the flag (a boss's helpers lie in the same folders without it)"""
+    return any((f.get("key") or "").lower() == "isboss" and str(f.get("value")) == "1" for f in model.get("flags") or [])
 
 
 def _effective_level(model: Dict[str, Any], pool_level: Optional[float] = None) -> int:

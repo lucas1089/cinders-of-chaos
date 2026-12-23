@@ -82,6 +82,8 @@ class LootPlanStore(FilePlan):
                 out[int(sid)] = {"id": int(sid), "name": f["name"], "pt": f["namePt"], "category": f["category"], "level": int(f.get("level", 0)), "gear": f.get("kind") == "club", "pair": pair}
         for sid, name, level in self.lone():
             out.setdefault(sid, {"id": sid, "name": name, "pt": "", "category": LONE, "level": level, "gear": True, "pair": 0})
+        for i in {it[0] for r in self.config()["rows"] for it in r["items"]} - set(out):  # gear handed out here is no longer without a giver
+            out[i] = {"id": i, "name": self.monsters.items.name_of(i), "pt": "", "category": LONE, "level": 0, "gear": True, "pair": 0}
         path = self.repo / "server/data/items/forge_objects.csv"
         for r in csv.DictReader(q for q in path.read_text(encoding="utf-8").splitlines() if q and not q.startswith("#")) if path.is_file() else ():
             if int(r["otb_flags"] or 0) & 32:  # can be picked up
