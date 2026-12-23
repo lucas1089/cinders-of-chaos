@@ -36986,15 +36986,21 @@ needs a new install: the name is turned at the moment it is sent. A pt-BR player
 * **Fields sent outside `Chaos.t`:** `Chaos.placeNames(player, value, keys)` on a string, or on the fields `keys` of a payload (a
   copy; the very same table for pt-BR). Used by the waypoint window (city, zones, act labels), the instance list, the campaign
   tracker and chapter window, the quest guide, map marks and goals, the invasion HUD, event calendar and login lines,
-  professions, Boss Spawns, bestiary, monster inspect, item finder, loadouts, mini-events and the wandering paths. The house
-  broker answers to both names of a town. The tales (`tales_config.lua`) write the English name in their English text.
+  professions, Boss Spawns, bestiary, monster inspect, item finder, loadouts, mini-events, the wandering paths, the marks a
+  tale shows, and the buff bar (Golden Hour, Chaos Storm, a Victory of one area: the text goes on a copy, the kept items stay
+  as they are). The house broker answers to both names of a town. The tales (`tales_config.lua`) write the English name in their English text.
 * **The language comes late:** a client's hello may come after the map marks were sent. `ChaosI18n.onLang` runs when the hello
-  changes the language; `poi.lua` sends the marks and goals again.
+  changes the language; `poi.lua` sends the marks and goals again. The buff bar's next look (a second at most) sees the new text.
+* **A text made in one file and sent by another:** `READERS` in `tools/gen_place_names.py` lists every file of `server/data` that
+  reads a place's name (an area, zone, city or town, the map marks) with the file whose `Chaos.placeNames` it goes through, or
+  why it needs none. `--check` fails on a file without a row, a stale row and a file named there without the call. It works per
+  file: a new line in a listed file, or a name read under another word, is not seen. Staff texts (`admin/`) are left out.
 * **Left in pt-BR for now:** what is written with the world (signs, house names such as "O Mirante, House 3", the lines and
   names of the generated NPCs), the event calendar of the login screen (no language known there), Discord rows, staff texts.
   A name a player types that equals a place name word for word is swapped for English readers too.
 * **Tests:** `tools/gen_place_names_test.py`, `tests/place_names_test.lua`, and the O1064 parts of `campaign_engine_test.lua`,
-  `i18n_test.lua`, `tales_test.lua`, `events_schedule_test.lua`, `service_npcs_test.lua`.
+  `i18n_test.lua`, `tales_test.lua`, `events_schedule_test.lua`, `service_npcs_test.lua`, `buffparty_glue_test.lua` (the message
+  the buff bar sends).
 
 ## Smart loot (`smartloot.lua`, `smartloot_core.lua`, `smartloot_config.lua`)
 

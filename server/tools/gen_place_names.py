@@ -12,7 +12,11 @@ Which places: every city, zone and act label of server/tools/areaplan/world/exam
 row; every row names one. The towns of the installed map carry the name without accents (world_gen.py ascii_name), so the
 Lua table holds that form too.
 
-  python3 -I server/tools/gen_place_names.py --check    # rows complete, no stray row, texts clean, the Lua table current
+The other half of --check: a finished text or a field that holds a place name must not reach a player raw. READERS lists every
+file of server/data that reads the name of a place (an area, zone, city or town, the map marks) and how the name goes out;
+a file that starts to read one fails until it has a row. It works per file: a new line in a listed file is not seen.
+
+  python3 -I server/tools/gen_place_names.py --check    # rows complete, no stray row, texts clean, the Lua table current, READERS
   python3 -I server/tools/gen_place_names.py --write    # writes the Lua table from the csv
   python3 -I server/tools/gen_place_names.py --missing  # the places without a row (to write by hand)
 """
@@ -32,6 +36,44 @@ LUA_PATH = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_place_names.lua')
 # plain text: no em or en dash, no markup, no quote, no % (a name is an argument of string.format patterns)
 BAD_TEXT = re.compile(r'[\u2013\u2014"\\<>{}%\n]')
 SAME = 'same in both languages'  # how `why` starts on a row whose two names are equal
+
+DATA = os.path.join(ROOT, 'server', 'data')
+# Lua code that reads a place's name; P / I are the files' local names of ChaosPoi
+READS = re.compile(r'\bareaName\b|\b(?:area|zone|city|town)\.name\b|\btown:getName\(|\btownName\b|\bcampaignZone\b'
+                   r'|\b(?:P|I|ChaosPoi)\.all\b')
+STAFF = 'scripts/chaos/admin/'  # staff texts keep the world's names
+DOOR = 'Chaos.placeNames('
+# file under server/data -> (the file whose Chaos.placeNames the name goes through, None when it needs none; how it goes out)
+S = 'scripts/chaos/'
+READERS = {
+    'lib/chaos_buffs.lua': (S + 'buffbar.lua', 'the buff descriptions; the party frames get names and icons only'),
+    'npc/scripts/chaos_service_npc.lua': (None, 'whole arguments of the NPC texts; a house keeps its name'),
+    S + 'bestiary.lua': (S + 'bestiary.lua', 'the areas; the map marks only for the tester bots'),
+    S + 'bestiary_core.lua': (S + 'bestiary.lua', 'areaTexts, also shown by monster_inspect.lua and itemfinder.lua'),
+    S + 'bossspawns.lua': (S + 'bossspawns.lua', 'the rows of the window'),
+    S + 'bounty.lua': (None, 'the map marks only for the tester bots'),
+    S + 'campaign.lua': (S + 'campaign.lua', 'the windows; the messages take whole arguments'),
+    S + 'campaign_core.lua': (S + 'campaign.lua', 'rows, targets and the arguments of the quest texts'),
+    S + 'chronicle.lua': (None, 'the story areas of chronicle_config.lua, no campaign place; the invasion name is only a key'),
+    S + 'firsthour.lua': (None, 'marks named "(level 4-9)" of the old map only; a campaign mark is "(15-35)"'),
+    S + 'goals.lua': (None, 'the marks of firsthour_core.lua pickHunts, as firsthour.lua'),
+    S + 'invasion.lua': (S + 'invasion.lua', 'HUD and calendar; the announcements take whole arguments'),
+    S + 'invasion_core.lua': (S + 'invasion.lua', 'the HUD'),
+    S + 'item_prices.lua': (None, 'server log'),
+    S + 'itemfinder.lua': (S + 'itemfinder.lua', 'the detail lines'),
+    S + 'loadouts.lua': (S + 'loadouts.lua', 'the depot towns'),
+    S + 'map_marks.lua': (S + 'map_marks.lua', 'the invasion mark'),
+    S + 'poi.lua': (S + 'poi.lua', 'the map marks, goals and discoveries'),
+    S + 'professions.lua': (S + 'professions.lua', 'the window; the town name is a server log'),
+    S + 'rumours_core.lua': (None, 'whole arguments of the rumour texts'),
+    S + 'rumours_run.lua': (None, 'as rumours_core.lua'),
+    S + 'service_npcs_core.lua': (None, 'the house broker (chaos_service_npc.lua)'),
+    S + 'service_npcs_run.lua': (None, 'the house broker (chaos_service_npc.lua)'),
+    S + 'tales.lua': (S + 'tales.lua', 'the marks a tale shows on the map'),
+    S + 'tales_config.lua': (None, 'its own English and pt-BR text'),
+    S + 'weekly_challenge_core.lua': (None, 'the arena of the challenge, no campaign place'),
+    S + 'worldevents.lua': (S + 'events_schedule.lua', 'announcements take whole arguments; the calendar goes through invasion.lua'),
+}
 
 
 def ascii_name(name):
@@ -108,6 +150,35 @@ def problems(rows, places):
     return out
 
 
+def reader_problems(data=DATA, readers=None):
+    """a file that reads a place's name and is not in READERS, a row without its reads, a door without Chaos.placeNames"""
+    readers = READERS if readers is None else readers
+    out, seen, doors = [], set(), set()
+    for folder, _, files in os.walk(data):
+        for f in sorted(files):
+            if not f.endswith('.lua'):
+                continue
+            path = os.path.join(folder, f)
+            rel = os.path.relpath(path, data).replace(os.sep, '/')
+            with open(path, encoding='utf-8', errors='replace') as fh:
+                code = [line.split('--')[0] for line in fh]
+            if any(DOOR in line for line in code):
+                doors.add(rel)
+            hits = [i for i, line in enumerate(code, 1) if READS.search(line)]
+            if not hits or rel.startswith(STAFF):
+                continue
+            seen.add(rel)
+            if rel not in readers:
+                out.append('%s:%d reads the name of a place: send it through Chaos.placeNames (or as a whole argument of '
+                           'Chaos.t) and add the file to READERS of gen_place_names.py' % (rel, hits[0]))
+    for rel, (door, _) in readers.items():
+        if rel not in seen:
+            out.append('READERS: %s reads no place name any more' % rel)
+        elif door and door not in doors:
+            out.append('READERS: %s: %s does not call Chaos.placeNames' % (rel, door))
+    return out
+
+
 def lua_str(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
@@ -140,7 +211,7 @@ def main(argv, world=WORLD, table=CSV_PATH, lua=LUA_PATH):
         with open(lua, 'w', encoding='utf-8', newline='\n') as fh:
             fh.write(render(rows))
         print('place names: %d rows written' % len(rows))
-    errs = problems(rows, places)
+    errs = problems(rows, places) + reader_problems()
     text = ''
     if os.path.exists(lua):
         with open(lua, encoding='utf-8') as fh:
@@ -151,7 +222,7 @@ def main(argv, world=WORLD, table=CSV_PATH, lua=LUA_PATH):
         print('FAIL ' + e)
     if errs:
         return 1
-    print('place names: %d cities, zones and acts, every one with an English name' % len(places))
+    print('place names: %d cities, zones and acts, every one with an English name; %d files read one' % (len(places), len(READERS)))
     return 0
 
 

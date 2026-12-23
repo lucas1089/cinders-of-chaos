@@ -108,7 +108,7 @@ eq(sent[2], "Campos de Varn falls!", "a broadcast, pt-BR")
 
 -- ---------------------------------------------------------------- the files that send a name outside Chaos.t
 for file, count in pairs({campaign = 4, poi = 4, invasion = 2, events_schedule = 1, map_marks = 1, professions = 1, bossspawns = 1,
-		bestiary = 1, monster_inspect = 1, itemfinder = 1, loadouts = 1, minievents = 1, wandering_paths = 1}) do
+		bestiary = 1, monster_inspect = 1, itemfinder = 1, loadouts = 1, minievents = 1, wandering_paths = 1, buffbar = 1, tales = 1}) do
 	local fh = assert(io.open("data/scripts/chaos/" .. file .. ".lua"))
 	local text = fh:read("*a")
 	fh:close()

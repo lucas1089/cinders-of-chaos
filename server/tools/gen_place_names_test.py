@@ -114,6 +114,33 @@ class PlaceNamesTest(unittest.TestCase):
                 self.assertEqual(G.main(['--check'], lua=lua), 1)
             self.assertIn('stale', out.getvalue())
 
+    def test_a_file_that_reads_a_place_name_needs_a_row(self):
+        self.assertEqual(G.reader_problems(), [])
+        # the buff bar of Golden Hour and Chaos Storm, as the check would have met it: the text made in one file, sent by another
+        left = {k: v for k, v in G.READERS.items() if k != 'lib/chaos_buffs.lua'}
+        errs = G.reader_problems(readers=left)
+        self.assertEqual(len(errs), 1, errs)
+        self.assertRegex(errs[0], r'^lib/chaos_buffs\.lua:\d+ reads the name of a place')
+
+    def test_readers_on_a_small_tree(self):
+        with tempfile.TemporaryDirectory() as d:
+            def put(rel, text):
+                path = os.path.join(d, *rel.split('/'))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, 'w', encoding='utf-8') as fh:
+                    fh.write(text)
+            put('lib/maker.lua', 'local x = 1 -- area.name\nit.desc = "in " .. a.area.name\n')
+            put('scripts/sender.lua', 'Chaos.send(player, 1, "full", list) -- Chaos.placeNames(\n')
+            put('scripts/chaos/admin/staff.lua', 'reply(zone.name)\n')
+            put('lib/other.lua', '-- town.name\nlocal areaNamed = true\n')
+            self.assertEqual([e.split(' ')[0] for e in G.reader_problems(d, {})], ['lib/maker.lua:2'])
+            row = {'lib/maker.lua': ('scripts/sender.lua', 'the description')}
+            self.assertEqual(G.reader_problems(d, row), ['READERS: lib/maker.lua: scripts/sender.lua does not call Chaos.placeNames'])
+            put('scripts/sender.lua', 'Chaos.send(player, 1, "full", Chaos.placeNames(player, list, {d = true}))\n')
+            self.assertEqual(G.reader_problems(d, row), [])
+            self.assertEqual(G.reader_problems(d, dict(row, **{'lib/other.lua': (None, 'x')})),
+                             ['READERS: lib/other.lua reads no place name any more'])
+
     def test_the_form_without_accents(self):
         text = G.render(self.rows)
         self.assertIn('\t["Bastião dos Irredentos"] = "Bastion of the Unredeemed",\n', text)
