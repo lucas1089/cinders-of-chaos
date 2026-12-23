@@ -60,7 +60,8 @@ class LootPlanTest(unittest.TestCase):
     def test_offer(self) -> None:
         cats = {c["key"]: c for c in self.view["categories"]}
         self.assertEqual(cats["undead"]["count"], 50)
-        self.assertTrue(cats["staff"]["hollow"] and not cats["mace"]["hollow"])
+        staff = [c for c in self.view["items"] if c["category"] in ("staff", "armour", "potion")]
+        self.assertTrue(staff and all(c["elsewhere"] for c in staff))  # their own scripts hand them out (O1103, O1104)
         self.assertGreater(len(self.view["monsters"]), 850)
         self.assertTrue(any(m["world"] for m in self.view["monsters"]))
         for c in cats:

@@ -75,6 +75,11 @@ class HealthTest(unittest.TestCase):
         self.assertFalse(names & {"Ghoul Shaman", "Crimson Lich", "Talath", "Hex Effigy", "Ash Cat"})
 
     @unittest.skipUnless(shutil.which("luajit") or shutil.which("lua5.3"), "needs Lua")
+    def test_pack_gear_drops(self) -> None:
+        named = {str(r["key"]) for s in self.report["sections"] if s["title"] == "Equipamentos que ninguém entrega" for r in s["rows"]}
+        self.assertTrue(named)
+        self.assertFalse(named & {"51867", "51815"}, "the gauntlets of pair 113 drop by chaos_item_packs.lua")
+
     def test_every_item_row_opens(self) -> None:
         """an item asked under a source that has no row for it is answered, never waited for"""
         for key in ("items",):

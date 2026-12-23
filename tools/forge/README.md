@@ -500,3 +500,17 @@ python3 -I tools/forge/editor_test.py   # editor de mapas; as regras em JavaScri
 ```
 
 Os arquivos gerados em tempo de execução (`tools/forge/forge.json`, `tools/forge/data/`, `tools/forge/out/`, `tools/forge/backups/`) são ignorados pelo git.
+
+## Forge em inglês (O1105)
+
+O botão `PT-BR` / `EN` no topo troca os textos de todas as telas. O que você digitou, o código e as diferenças de arquivo não mudam.
+
+As telas são escritas em português. `static/lang.js` troca o que aparece na página com a tabela `static/lang_en.json`. Na tabela, `{}` é um valor que a tela preenche. Quando o inglês pede outra ordem, use `{1}`, `{2}`.
+
+Ao escrever um texto novo em uma tela ou em `core/`:
+
+1. Rode `python3 -I tools/forge/lang_scan.py --missing`. Ele lista os textos sem inglês.
+2. Ponha cada um em `static/lang_en.json`.
+3. Rode `python3 -I tools/forge/lang_test.py`. O CI reprova um texto sem inglês.
+
+Nomes de monstros, itens e lugares vêm dos arquivos do jogo e ficam como estão lá.

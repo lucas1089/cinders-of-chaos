@@ -237,6 +237,10 @@ def patch_npcs(npc_dir, rows, dry):
 
 # ------------------------------------------------------------------------------------------------ Lua data
 def lua_text(rows):
+    import loot_icons2_gear as LG  # the gauntlets of client pair 113 (O1103), installed and dropped by their own step and loot
+    rows = [dict(r) for r in rows] + [{'server_id': g['server_id'], 'key': g['key'], 'name': g['name'].lower(), 'loot': [],
+             'ex': dict(g['stats'], level=g['level'])} for g in LG.gear_rows() if g['kind'] == 'fist']
+    rows.sort(key=lambda r: (int(r['ex']['level']), r['server_id']))
     L = ['-- The Monk line\'s fist weapons (server/tools/install_fist_weapons.py --lua, from server/data/items/fist_items.csv and',
          '-- fist_claws.csv). Generated; do not edit by hand. The items exist after the "fistweapons" install step and need',
          '-- the matching client pair (client/tools/sprites/import_art_things.py with art_import/fist_weapons.csv for the',
@@ -244,7 +248,7 @@ def lua_text(rows):
          '-- the three new weapons 4840x are the pair 56 looks, client ids 44399-44411, gen_fist2_art.py).',
          '-- ids: the server ids by level (the same list as ChaosMonk.cfg.unarmed.fistWeapons); items[id]: key, name, attack,',
          '-- defense, level; loot: {monster, item id, chance per 100000} added to the monster types at startup',
-         '-- (data/scripts/chaos/fist_weapons.lua).', '', 'ChaosFistWeapons = {', '\tids = {%s},' % ', '.join(
+         '-- (data/scripts/chaos/fist_weapons.lua). The gauntlets 517xx-518xx are of client pair 113 (loot_icons2_gear.py, O1103).', '', 'ChaosFistWeapons = {', '\tids = {%s},' % ', '.join(
              str(r['server_id']) for r in rows), '\titems = {']
     for r in rows:
         L.append('\t\t[%d] = {key = "%s", name = "%s", attack = %s, defense = %s, level = %s%s},' % (

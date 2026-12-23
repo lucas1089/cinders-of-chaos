@@ -9,7 +9,7 @@
   async function open(cat) {
     B().openModal('modal-lootplan'); box().innerHTML = '<p class="muted">Lendo os itens e os monstros.</p>';
     st.d = await M().load('lootplan'); st.items = Object.fromEntries(st.d.items.map((c) => [c.id, c])); st.who = Object.fromEntries(st.d.monsters.map((m) => [m.name, m]));
-    Object.assign(st, { rows: JSON.parse(JSON.stringify(st.d.rows)), prices: {}, out: null, pick: new Set(), q: '', many: 60, cat: cat && st.d.categories.some((c) => c.key === cat) ? cat : st.d.categories.find((c) => !c.hollow).key });
+    Object.assign(st, { rows: JSON.parse(JSON.stringify(st.d.rows)), prices: {}, out: null, pick: new Set(), q: '', many: 60, cat: cat && st.d.categories.some((c) => c.key === cat) ? cat : st.d.categories[0].key });
     draw(); await ask();
   }
   const shown = () => st.d.items.filter((c) => c.category === st.cat && (!st.idle || !(count(c.id) || c.elsewhere)));
@@ -19,7 +19,6 @@
     const o = st.opt, c = st.d.categories.find((q) => q.key === st.cat);
     const num = (k, label, lo, hi, step = 1) => `<label class="obj-f"><span>${label}</span><input class="input" type="number" data-o="${k}" min="${lo}" max="${hi}" step="${step}" value="${o[k]}"></label>`;
     box().innerHTML = `<div class="lp-grid"><section><h4>1. Itens</h4><div class="chip-row">${st.d.categories.map((q) => `<button type="button" class="btn-chip${q.key === st.cat ? ' active' : ''}" data-cat="${q.key}">${esc(q.title)} <em>${q.count}</em></button>`).join('')}</div>
-        ${c.hollow ? '<p class="lf-bad-t">Estes desenhos parecem equipamento ou poção, mas não têm atributos. O jogador só consegue vender.</p>' : ''}
         <div class="lp-tools"><label class="lf-bool"><input type="checkbox" data-idle${st.idle ? ' checked' : ''}> Só os parados</label><button type="button" class="btn-chip" data-do="all">Marcar todos</button><button type="button" class="btn-chip" data-do="none">Desmarcar</button></div><div id="lp-items" class="lp-items"></div></section>
       <section><h4>2. Quem recebe</h4><div class="obj-nums lp-opts">${num('from', 'Do nível', 1, 2500)}${num('to', 'Até o nível', 1, 2500)}${num('each', 'Monstros por item', 1, 20)}${num('chance', 'Chance (%)', 0.02, 100, 0.1)}${num('share', 'Ouro por item (% da hora)', 0.05, 5, 0.05)}</div>
         <div class="chip-row"><button type="button" class="btn-chip${o.families.length ? '' : ' active'}" data-fam="">Pelo tema do item</button>${st.d.families.map((f) => `<button type="button" class="btn-chip${o.families.includes(f) ? ' active' : ''}" data-fam="${esc(f)}">${esc(FAMILY[f] || f)}</button>`).join('')}</div>

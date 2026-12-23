@@ -345,7 +345,7 @@ A aba `Campanha` edita `campaign_world.json`: capítulos, zonas, monstros, cidad
 - **Diff antes de gravar:** a tela mostra só as linhas que mudam no arquivo.
 - **Checagens:** o resultado de cada checagem com o comando e a saída, verde ou vermelho. Nada é escondido.
 - **Ajuda:** cada tela aponta a seção do README que explica o sistema.
-- **Idioma:** os textos da tela em pt-BR e em inglês.
+- **Idioma:** os textos da tela em pt-BR e em inglês. O botão `PT-BR` / `EN` no topo troca todas as telas na hora, sem perder o que está aberto (O1105, `static/lang.js`).
 - **Testes:** cada módulo de `core/` tem um teste sem servidor, nas fixtures do repo, rodado no CI. A API tem um teste com o servidor numa porta livre.
 
 ## 5. Fases e tamanho
