@@ -25,7 +25,8 @@
     disc(cx, cy, r, v, f, only) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r && (!only || only(x, y))) this.set(x, y, v, f); }
     carve(x0, y0, x1, y1, wide, v, f, r) {
       let x = x0, y = y0;
-      const put = () => { for (let b = 0; b < wide; b++) for (let a = 0; a < wide; a++) { const c = this.get(x + a, y + b, f); if (x + a > 0 && y + b > 0 && x + a < this.w - 1 && y + b < this.h - 1 && !OPEN.has(c)) this.set(x + a, y + b, c === WALL ? (wide === 1 ? DOOR : v) : v, f); } };
+      const m = this.edge ? -1 : 0; // open land may be dug up to its last row
+      const put = () => { for (let b = 0; b < wide; b++) for (let a = 0; a < wide; a++) { const c = this.get(x + a, y + b, f); if (x + a > m && y + b > m && x + a < this.w - 1 - m && y + b < this.h - 1 - m && !OPEN.has(c)) this.set(x + a, y + b, c === WALL ? (wide === 1 ? DOOR : v) : v, f); } };
       put();
       const xFirst = !r || r() < 0.5;
       const goX = () => { while (x !== x1) { x += Math.sign(x1 - x); put(); } }, goY = () => { while (y !== y1) { y += Math.sign(y1 - y); put(); } };
@@ -49,6 +50,7 @@
   }
   /** joins the open areas of each floor with the shortest carved way; areas under `small` cells are closed instead */
   function join(p, r, small, wide) {
+    if (p.w * p.h > 12000) return joinBig(p, r, small, wide);
     for (let f = 0; f < p.floors.length; f++) {
       const keep = new Set(p.links.flatMap((l) => (l.f === f ? [l.y * p.w + l.x] : l.f + l.d === f ? [l.y * p.w + l.x, (l.y + l.out) * p.w + l.x] : [])));
       for (let guard = 0; guard < 200; guard++) {
@@ -64,6 +66,29 @@
           if (!best || d < best[0]) best = [d, ax, ay, bx, by];
         }
         p.carve(best[1], best[2], best[3], best[4], wide || 1, p.cut || PATH, f, r);
+      }
+    }
+    return p;
+  }
+  /** the same for big plans: all areas grow at once over the closed cells, and the shortest meetings between them are carved */
+  function joinBig(p, r, small, wide) {
+    const { w, h } = p, e = p.edge ? 0 : 1;
+    for (let f = 0; f < p.floors.length; f++) {
+      const keep = new Set(p.links.flatMap((l) => (l.f === f ? [l.y * w + l.x] : l.f + l.d === f ? [l.y * w + l.x, (l.y + l.out) * w + l.x] : [])));
+      for (let guard = 0; guard < 12; guard++) {
+        const rs = regions(p, f), rest = [];
+        rs.forEach((q, i) => { if (i && q.length < (small || 0) && !q.some((c) => keep.has(c))) for (const c of q) p.floors[f][c] = p.floors[f][c] === DOOR ? WALL : p.solid || ROCK; else rest.push(q); });
+        if (rest.length < 2) break;
+        const own = new Int32Array(w * h).fill(-1), from = new Int32Array(w * h), dist = new Int32Array(w * h), list = [];
+        rest.forEach((q, i) => { for (const c of q) { own[c] = i; from[c] = c; list.push(c); } });
+        const met = [];
+        for (let n = 0; n < list.length; n++) {
+          const c = list[n], x = c % w, y = (c - x) / w;
+          for (const [a, b] of N4) { if (x + a < e || y + b < e || x + a >= w - e || y + b >= h - e) continue; const d = c + b * w + a; if (own[d] < 0) { own[d] = own[c]; from[d] = from[c]; dist[d] = dist[c] + 1; list.push(d); } else if (own[d] !== own[c]) met.push([dist[c] + dist[d], from[c], from[d], own[c], own[d]]); }
+        }
+        met.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+        const up = rest.map((_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+        for (const [, a, b, i, j] of met) { const u = top(i), v = top(j); if (u === v) continue; up[u] = v; p.carve(a % w, Math.floor(a / w), b % w, Math.floor(b / w), wide || 1, p.cut || PATH, f, r); }
       }
     }
     return p;
@@ -102,7 +127,7 @@
     const p = new Plan(w, h, 1, ROCK), leaf = o.room || 11, rooms = [];
     (function cut(x0, y0, x1, y1, deep) {
       const ww = x1 - x0 + 1, hh = y1 - y0 + 1, wide = ww > hh * 1.2 || (hh <= ww * 1.2 && r() < 0.5);
-      if (deep > 7 || (wide ? ww : hh) < leaf * 2) {
+      if (deep > Math.max(7, Math.ceil(Math.log2((w * h) / 60))) || (wide ? ww : hh) < leaf * 2) {
         const a = x0 + r.int(0, Math.max(0, Math.min(3, ww - 7))), b = y0 + r.int(0, Math.max(0, Math.min(3, hh - 7)));
         const c = x1 - r.int(0, Math.max(0, Math.min(3, x1 - a - 6))), d = y1 - r.int(0, Math.max(0, Math.min(3, y1 - b - 6)));
         p.room(a, b, c, d); rooms.push([a, b, c, d]);
@@ -381,6 +406,8 @@
     deserto: { label: 'Deserto', floor: 'cinders fine sand', alt: 'cinders red clay', rock: 'mountain', wall: 'ruin', path: 'cinders red clay', water: 'water_deep', garden: 'cinders fine sand', kit: 'vault', monsters: 'desert' },
     ceu: { label: 'Céu em ruínas', floor: 'cinders ruined heaven cracked sky marble', alt: 'cinders ruined heaven blood-soaked marble', rock: 'cinders ruined heaven open sky', wall: 'sky', path: 'cinders ruined heaven rotting gilded floor', water: 'cinders ruined heaven open sky', garden: 'cinders ruined heaven sickly cloud', kit: 'vault', monsters: 'undead' },
   };
+  /** things by item id: [ids, 1 when they block]; filled by editor_kinds.js */
+  const EXTRA = {};
   const THINGS = { light: 'coal_basin', pillar: 'marble_pillar', statue: 'statues', altar: 'altars', throne: 'stone_throne' };
 
   /** the creatures of a level band: the theme's own list first, else any hunt monster near the level */
@@ -417,15 +444,27 @@
     C.borderize(tx, keys);
     const bare = (k, all) => { const [x, y, z] = C.unkey(k), t = tx.get(x, y, z); if (t) tx.set(x, y, z, [t[0], t[1], t[2].filter((i) => !cat.borderIds.has(C.idOf(i)) || (!all && !cat.fact(C.idOf(i)).b))]); };
     for (const k of walls) bare(k, true);
+    // a rock drawn two tiles wide covers the tile up and to its left: the rock goes on under a wall, or a black strip shows behind it
+    const rock = cat.grounds[theme.rock].items, wide = cat.fact(rock[0][0]).w > 1;
+    if (wide) plan.floors.forEach((_, f) => { for (let y = 0; y < plan.h; y++) for (let x = 0; x < plan.w; x++) if (plan.get(x, y, f) === WALL && [[-1, 0], [0, -1], [-1, -1]].some(([a, b]) => plan.get(x + a, y + b, f) === ROCK)) { const X = x0 + x, Y = y0 + y, t = tx.get(X, Y, z0 + f); if (t && t[2].some((i) => cat.wallOf.has(C.idOf(i)))) C.setGround(tx, X, Y, z0 + f, rock, r); } });
     for (const l of plan.links) for (const [x, y, f] of [[l.x, l.y, l.f], [l.x, l.y - l.out * (l.d < 0 ? 1 : 0), l.f], [l.x, l.y + l.out, l.d < 0 ? l.f - 1 : l.f], [l.x, l.y, l.f + l.d]]) bare(key(x0 + x, y0 + y, z0 + f));
     const used = new Set(plan.keep);
     for (const t of plan.things) {
       const X = x0 + t.x, Y = y0 + t.y, Z = z0 + t.f;
       if (!ok(X, Y)) continue;
       const pc = cat.pieces, group = THINGS[t.what] && cat.doodads[THINGS[t.what]];
-      const id = t.what === 'locker' ? { i: pc.lockers[0], dp: opt.depot || 1 } : pc[t.what] || (group && pick(group.items, r));
+      const extra = EXTRA[t.what], id = t.what === 'locker' ? { i: pc.lockers[0], dp: opt.depot || 1 } : pc[t.what] || (group && pick(group.items, r)) || (extra && extra[0][r.int(0, extra[0].length - 1)]);
       if (!id) continue;
-      if (group && cat.fact(id).b) { // a light or a pillar never stands where it would close a way
+      if (extra && extra[2]) { // a thing of 2 x 2 tiles: all four free, or none of it
+        const n = r.int(0, extra[0].length / 4 - 1) * 4, at = [0, 1, 2, 3].map((i) => [X + (i % 2), Y + (i >> 1), extra[0][n + i]]);
+        for (const [, , i] of at) if (!cat.facts.get(i)) cat.learn(i, { o: 5, b: extra[1] });
+        const free = at.every(([a, b]) => ok(a, b) && cat.walkable(tx.get(a, b, Z), true) && ((a === X && b === Y) || !used.has(plan.k(a - x0, b - y0, t.f)))), ring = []; for (let i = -1; i < 3; i++) for (let j = -1; j < 3; j++) if (i < 0 || j < 0 || i > 1 || j > 1) ring.push([X + i, Y + j]);
+        if (free && ring.every(([a, b]) => cat.walkable(tx.get(a, b, Z), true))) for (const [a, b, i] of at) { const q = tx.get(a, b, Z); tx.set(a, b, Z, [q[0], q[1], [...q[2], i]]); used.add(plan.k(a - x0, b - y0, t.f)); out.things++; }
+        continue;
+      }
+      if (extra) { const known = cat.facts.get(id); if (known && (known.unk || known.o === 0)) continue; if (!known) cat.learn(id, { o: 5, b: extra[1] }); }
+      if ((group || extra || /^(counter|shelf|chest)/.test(t.what)) && !cat.walkable(tx.get(X, Y, Z), true)) continue;
+      if (/^(counter|shelf)/.test(t.what) || ((group || extra || t.what === 'chest') && cat.fact(id).b)) { // a light or a pillar never stands where it would close a way
         const on = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]].map(([a, b]) => cat.walkable(tx.get(X + a, Y + b, Z), true));
         if (on.filter((v, i) => v && !on[(i + 1) % 8]).length > 1) continue;
       }
@@ -436,7 +475,8 @@
     plan.houses.forEach((q) => out.houses.push({ x0: x0 + q.x0, y0: y0 + q.y0, x1: x0 + q.x1, y1: y0 + q.y1, z: z0, entry: [x0 + q.door[0], y0 + q.door[1], z0] }));
     plan.towns.forEach(([x, y]) => out.towns.push([x0 + x, y0 + y, z0]));
     if (opt.decor !== 0) out.things += dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok);
-    if (opt.spawns !== false && plan.packs) out.spawns = packs(plan, x0, y0, z0, r, opt.monsters || ['Rat'], opt.spawnTime || 60, used, tx, ok);
+    if (plan.boss && opt.boss) out.spawns.push({ x: x0 + plan.boss[0], y: y0 + plan.boss[1], z: z0, r: 1, m: [[opt.boss, 0, 0, opt.bossTime || 3600, 0, 2]] });
+    if (opt.spawns !== false && plan.packs) out.spawns = out.spawns.concat(packs(plan, x0, y0, z0, r, opt.monsters || ['Rat'], opt.spawnTime || 60, used, tx, ok));
     return out;
   }
   function dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok) {
@@ -457,6 +497,28 @@
       }
     });
     return n;
+  }
+  /** the finishing pass over a map that stands already: patches of a second ground, lights along the walls and the decoration of its biome.
+      Only on free tiles of `keys` (one floor); what is there stays, and no way closes. Returns {things, theme} */
+  function detail(tx, keys, themeKey, seed, amount) {
+    const cat = tx.cat, r = rng(seed + 3), [x0, y0, z, x1, y1] = C.boxOf(keys), w = x1 - x0 + 1, h = y1 - y0 + 1; if (w * h > 160000) throw new Error('Área grande demais: até 160 mil tiles.');
+    const plan = new Plan(w, h, 1, VOID), mine = new Set(keys), used = new Set(), count = new Map();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const t = tx.get(x0 + x, y0 + y, z); if (!t || !t[2].length) continue;
+      const name = cat.groundName(t), free = cat.walkable(t, true);
+      plan.set(x, y, free ? FLOOR : cat.water.has(name) ? WATER : t[2].some((i) => cat.wallOf.has(C.idOf(i))) || t[2].length > 1 ? WALL : ROCK);
+      if (t[1] || t[0] & 1 || t[2].some((i) => typeof i === 'object' || (!cat.isGround(i) && !cat.borderIds.has(C.idOf(i))))) used.add(plan.k(x, y));
+      else if (free && mine.has(key(x0 + x, y0 + y, z)) && name) count.set(name, (count.get(name) || 0) + 1);
+    }
+    const main = [...count].sort((a, b) => b[1] - a[1])[0]; if (!main) throw new Error('Nenhum chão livre aqui para detalhar.');
+    const fits = (t) => (t.floor === main[0] ? 3 : 0) + (t.garden === main[0] ? 2 : 0) + (t.path === main[0] || t.alt === main[0] ? 1 : 0), word = main[0], guess = /snow|ice/.test(word) ? 'gelo' : /sand|clay|desert/.test(word) ? 'deserto' : /grass|meadow|jungle/.test(word) ? 'floresta' : /swamp|bog|mud/.test(word) ? 'pantano' : /lava|basalt|ember|magma/.test(word) ? 'lava' : /crypt/.test(word) ? 'cripta' : /flagstone|marble|tile/.test(word) ? 'pedra' : 'caverna';
+    const best = Object.entries(THEMES).map(([k, t]) => [k, fits(t)]).sort((a, b) => b[1] - a[1])[0], pickd = THEMES[themeKey] ? themeKey : best[1] ? best[0] : guess, theme = THEMES[pickd], q = amount === undefined ? 1 : amount;
+    const alt = theme.alt !== main[0] ? theme.alt : theme.floor; let things = 0;
+    if (alt !== main[0] && cat.grounds[alt] && !cat.grounds[alt].solid && !cat.water.has(alt)) C.patches(tx, keys.filter((k) => { const [x, y] = C.unkey(k), a = x - x0, b = y - y0; return !used.has(plan.k(a, b)) && cat.groundName(tx.get(x, y, z)) === main[0] && N8.every(([i, j]) => plan.get(a + i, b + j) === FLOOR); }), alt, Math.min(0.3, 0.12 * q), seed);
+    const ok = (x, y) => mine.has(key(x, y, z)), lamp = cat.doodads[THINGS.light]; let next = 0;
+    if (lamp) for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { if (++next < 130 / Math.max(0.3, q) || plan.get(x, y) !== FLOOR || used.has(plan.k(x, y)) || !ok(x0 + x, y0 + y) || !N4.some(([a, b]) => plan.get(x + a, y + b) === WALL || plan.get(x + a, y + b) === ROCK) || !flat(plan, x, y, 0) || N8.filter(([a, b]) => plan.open(x + a, y + b) && !used.has(plan.k(x + a, y + b))).length !== 5) continue; if (C.placeThing(tx, x0 + x, y0 + y, z, pick(lamp.items, r))) { things++; next = 0; used.add(plan.k(x, y)); for (const [a, b] of N8) used.add(plan.k(x + a, y + b)); } }
+    things += dress(tx, plan, x0, y0, z, theme, r, { decor: q * 1.4 }, used, ok);
+    return { things, theme: pickd };
   }
   /** decoration by habit: rows of [item id, chance beside a wall, chance in the open], as counted on real maps */
   function habits(tx, plan, x0, y0, z0, r, amount, list, used, ok) {
@@ -479,21 +541,22 @@
   /** (x, y) lies against one straight wall: its other five neighbours are open in a row */
   const flat = (p, x, y, f) => N4.some(([a, b]) => { const at = (i, j) => !p.open(x + i, y + j, f); return a ? at(a, -1) && at(a, 0) && at(a, 1) : at(-1, b) && at(0, b) && at(1, b); });
   function packs(plan, x0, y0, z0, r, names, secs, used, tx, ok) {
-    const out = [], put = [], cells = [];
+    const out = [], put = new Map(), cells = [];
+    const close = (x, y, f) => { for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if ((put.get(((x >> 3) + a) + ',' + ((y >> 3) + b) + ',' + f) || []).some((q) => Math.hypot(q[0] - x, q[1] - y) < 7)) return true; return false; };
     plan.floors.forEach((_, f) => { for (let y = 1; y < plan.h - 1; y++) for (let x = 1; x < plan.w - 1; x++) if (plan.open(x, y, f)) cells.push([x, y, f]); });
     const want = Math.round((cells.length / 100) * plan.packs.density), [ex, ey, ef] = plan.packs.away;
     r.shuffle(cells);
     let n = 0;
     for (const [x, y, f] of cells) {
       if (n >= want) break;
-      if ((f === ef && Math.hypot(x - ex, y - ey) < 8) || put.some((q) => q[2] === f && Math.hypot(q[0] - x, q[1] - y) < 7)) continue;
+      if ((f === ef && Math.hypot(x - ex, y - ey) < Math.min(8, (plan.w + plan.h) / 6)) || close(x, y, f)) continue;
       const m = [], size = r.int(2, 4);
       for (const [a, b] of r.shuffle([[0, 0], ...N8])) {
         if (m.length >= size) break;
         if (plan.open(x + a, y + b, f) && ok(x0 + x + a, y0 + y + b) && !used.has(plan.k(x + a, y + b, f)) && tx.cat.walkable(tx.get(x0 + x + a, y0 + y + b, z0 + f))) m.push([r.pick(names), a, b, secs, 0, 2]);
       }
       if (!m.length) continue;
-      put.push([x, y, f]); n += m.length;
+      const at = (x >> 3) + ',' + (y >> 3) + ',' + f; put.set(at, (put.get(at) || []).concat([[x, y]])); n += m.length;
       out.push({ x: x0 + x, y: y0 + y, z: z0 + f, r: 3, m });
     }
     return out;
@@ -512,10 +575,10 @@
     const biomeAt = (x, y) => { let b = 'floresta', d = Math.hypot(x - w / 2, y - h / 2) * 1.15; for (const [a, c, n] of biomes) { const q = Math.hypot(x - a, y - c) + (noise(x, y, 12, seed + 5) - 0.5) * 26; if (q < d) { d = q; b = n; } } return b; };
     const ground = new Map(), keys = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const b = land(x, y) ? biomeAt(x, y) : null, k = key(x0 + x, y0 + y, z); ground.set(k, b); C.setGround(tx, x0 + x, y0 + y, z, cat.grounds[b ? THEMES[b].garden : 'water_deep'].items, r, true); keys.push(k); }
-    const cs = Math.max(34, Math.min(58, Math.round(size * 0.3))), sites = [[w >> 1, h >> 1, cs / 2 + 3, 'cidade']], count = opt.hunts || 5;
+    const cs = Math.max(34, Math.min(58, Math.round(size * 0.3))), sites = [[w >> 1, h >> 1, cs / 2 + 3, 'cidade']], lairs = Math.min(12, opt.lairs || 0), count = (opt.hunts || 5) + lairs;
     for (let i = 0; i < count + 3; i++) for (let t = 0; t < 60; t++) {
       const hunts = i < count, q = hunts ? 17 : 11, x = r.int(q + 6, w - q - 7), y = r.int(q + 6, h - q - 7);
-      const cave = hunts ? make(opt.learned ? 'ap_caverna' : 'hunt', 32, 32, seed + 700 + i * 60 + t, { floors: 1 }) : null, bx = cave && cave.entry ? x - cave.entry[0] : 0, by = cave && cave.entry ? y - cave.entry[1] : 0;
+      const cave = hunts ? make(i >= count - lairs ? 'chefe_natural' : opt.learned ? 'ap_caverna' : 'hunt', 32, 32, seed + 700 + i * 60 + t, { floors: 1 }) : null, bx = cave && cave.entry ? x - cave.entry[0] : 0, by = cave && cave.entry ? y - cave.entry[1] : 0;
       // a hunt lies one floor down: on the surface it only needs the ground round its hole
       const q2 = hunts ? 4 : q, side = 2 * q2 + 5;
       if (sites.some((s) => Math.hypot(s[0] - x, s[1] - y) < (s[3] === 'hunt' ? 4 : s[2]) + q2 + 5)) continue;
@@ -527,20 +590,20 @@
     const road = (a, b) => { let x = a[0], y = a[1]; while (x !== b[0] || y !== b[1]) { if (x !== b[0] && (y === b[1] || r() < Math.abs(b[0] - x) / (Math.abs(b[0] - x) + Math.abs(b[1] - y)))) x += Math.sign(b[0] - x); else y += Math.sign(b[1] - y); for (const [p, q] of [[0, 0], [1, 0], [0, 1]]) C.setGround(tx, x0 + x + p, y0 + y + q, z, cat.grounds['cinders loam'].items, r, true); } };
     for (let i = 1; i < sites.length; i++) { const near = sites.slice(0, i).sort((a, b) => Math.hypot(a[0] - sites[i][0], a[1] - sites[i][1]) - Math.hypot(b[0] - sites[i][0], b[1] - sites[i][1]))[0]; road([sites[i][0], sites[i][1] + (sites[i][3] === 'hunt' ? 0 : 12)], [near[0], near[1] + (near[3] === 'cidade' ? Math.round(near[2]) - 1 : near[3] === 'hunt' ? 0 : 12)]); }
     C.borderize(tx, keys);
-    let level = opt.level || 20;
+    let level = opt.level || 20, last = level; const rises = opt.to > level ? (opt.to / level) ** (1 / Math.max(1, sites.filter((s) => s[3] === 'hunt' && !s[4].boss).length - 1)) : 0;
     sites.slice(1).sort((a, b) => Math.hypot(a[0] - w / 2, a[1] - h / 2) - Math.hypot(b[0] - w / 2, b[1] - h / 2)).concat([sites[0]]).forEach(([x, y, , kind, p, bx, by], i) => {
-      const s = seed + 101 * (i + 1), b = ground.get(key(x0 + x, y0 + y, z)) || 'floresta', names = monstersFor(cat, b, level, 3);
+      const s = seed + 101 * (i + 1), b = ground.get(key(x0 + x, y0 + y, z)) || 'floresta', names = monstersFor(cat, b, level, 3), chief = p && p.boss ? cat.creatures.filter((c) => c.boss).sort((q, u) => Math.abs(q.level - last) - Math.abs(u.level - last))[r.int(0, 2)] : null;
       let got;
       if (kind === 'cidade') { got = paintPlan(tx, opt.learned ? make('ap_cidade', cs, cs, s, {}) : city(cs, cs, rng(s), {}), x0 + x - (cs >> 1), y0 + y - (cs >> 1), z, 'pedra', s); }
       else if (kind === 'hunt') {
         const hx = x0 + bx, hy = y0 + by, [ex, ey] = p.entry;
         for (const [a, c] of [[0, 0], ...N8]) p.keep.add(p.k(ex + a, ey + c, 0));
-        got = paintPlan(tx, p, hx, hy, z + 1, b === 'gelo' ? 'gelo' : b === 'deserto' ? 'deserto' : b === 'pantano' ? 'pantano' : 'caverna', s, { monsters: names });
+        got = paintPlan(tx, p, hx, hy, z + 1, b === 'gelo' ? 'gelo' : b === 'deserto' ? 'deserto' : b === 'pantano' ? 'pantano' : 'caverna', s, { monsters: names, boss: chief ? chief.name : '' });
         // the way down: a hole on the surface over the cave's first room, its ladder below
         for (const [a, c] of [[0, 0], ...N8]) C.setGround(tx, hx + ex + a, hy + ey + c, z, cat.grounds['cinders loam'].items, r, true);
         for (const [zz, id] of [[z, cat.pieces.hole], [z + 1, cat.pieces.ladder]]) { const t = tx.get(hx + ex, hy + ey, zz); tx.set(hx + ex, hy + ey, zz, [t[0], t[1], [...t[2].filter((q2) => cat.isGround(q2)), id]]); }
-        out.notes.push({ text: 'Hunt nível ' + level + ': ' + names.join(', '), pos: [hx + ex, hy + ey, z] });
-        level = Math.round(level * 1.45) + 8;
+        out.notes.push({ text: chief ? `Covil: ${chief.name}, nível ${chief.level}` : 'Hunt nível ' + level + ': ' + names.join(', '), pos: [hx + ex, hy + ey, z] });
+        if (!chief) { last = level; level = rises ? Math.round(level * rises) : Math.round(level * 1.45) + 8; }
       } else { const make = { castelo: castle, catedral: cathedral, anfiteatro: amphitheatre, santuario: sanctuary }[kind]; got = paintPlan(tx, make(21, 21, rng(s), {}), x0 + x - 10, y0 + y - 10, z, b === 'gelo' ? 'gelo' : 'ruina', s); out.notes.push({ text: KINDS[kind].label, pos: [x0 + x, y0 + y, z] }); }
       for (const k of ['spawns', 'houses', 'towns']) out[k].push(...got[k]);
       out.things += got.things;
@@ -587,7 +650,13 @@
     cidade: { group: 'Cidades', label: 'Cidade murada', make: city, min: 34 }, vila: { group: 'Cidades', label: 'Cidade aberta', make: (w, h, r, o) => city(w, h, r, Object.assign({}, o, { walled: false })), min: 30 },
   };
   function make(kind, w, h, seed, o) {
-    const k = KINDS[kind], n = k.min || 13; if (w < n || h < n) throw new Error(`${k.label} precisa de pelo menos ${n} x ${n} tiles.`); 
+    const k = KINDS[kind], n = k.min || 13;
+    if (w < 5 || h < 5) throw new Error('O menor tamanho é 5 x 5 tiles.');
+    if ((w < n || h < n) && api.tiny) return api.tiny(kind, w, h, rng(seed));
+    const plan = full(k, w, h, seed, o);
+    return api.tiny && plan.floors[0].reduce((n, c) => n + (OPEN.has(c) ? 1 : 0), 0) < 9 && !plan.floors.slice(1).some((f) => f.some((c) => OPEN.has(c))) ? api.tiny(kind, w, h, rng(seed)) : api.reshape && o && (o.outline || o.dead) ? api.reshape(plan, o.outline, o.dead || 0, seed, k.rock) : plan;
+  }
+  function full(k, w, h, seed, o) {
     if (!k.rock) return stocked(k, k.make(w, h, rng(seed), o || {}));
     // one more row of rock all round: the rock's edge needs rock behind it
     const p = k.make(w - 2, h - 2, rng(seed), o || {}), q = new Plan(w, h, p.floors.length, p.solid || ROCK), W = p.w;
@@ -595,6 +664,9 @@
     const by = (l) => l.map((t) => Object.assign({}, t, { x: t.x + 1, y: t.y + 1 }));
     q.things = by(p.things); q.links = by(p.links); q.rooms = p.rooms.map(([a, b, c, d, f]) => [a + 1, b + 1, c + 1, d + 1, f || 0]);
     for (const k2 of p.keep) { const f = Math.floor(k2 / (W * p.h)), i = k2 - f * W * p.h; q.keep.add(q.k((i % W) + 1, Math.floor(i / W) + 1, f)); }
+    if (p.boss) q.boss = [p.boss[0] + 1, p.boss[1] + 1];
+    q.zones = p.zones.map((t) => Object.assign({}, t, { x0: t.x0 + 1, y0: t.y0 + 1, x1: t.x1 + 1, y1: t.y1 + 1 }));
+    q.houses = p.houses.map((t) => ({ x0: t.x0 + 1, y0: t.y0 + 1, x1: t.x1 + 1, y1: t.y1 + 1, door: [t.door[0] + 1, t.door[1] + 1] })); q.towns = p.towns.map(([a, b]) => [a + 1, b + 1]); q.notes = p.notes.map(([a, b, t]) => [a + 1, b + 1, t]);
     if (p.entry) { q.entry = [p.entry[0] + 1, p.entry[1] + 1, p.entry[2]]; q.packs = p.packs && Object.assign({}, p.packs, { away: q.entry }); }
     return stocked(k, q);
   }
@@ -604,7 +676,7 @@
     return p;
   }
 
-  const api = { building, stocked, VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, OPEN, Plan, regions, join, THEMES, KINDS, make, monstersFor, paintPlan, world, quest };
+  const api = { detail, building, stocked, VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, OPEN, Plan, regions, join, doors, settle, stairs, hole, smooth, EXTRA, THINGS, THEMES, KINDS, make, monstersFor, paintPlan, world, quest };
   root.ForgeGen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

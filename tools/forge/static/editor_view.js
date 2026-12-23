@@ -73,12 +73,18 @@
       if (E.undo.length > 300) E.undo.shift();
     }
     E.redo = [];
-    if (E.view.flash && !join && ch.length < 6000) E.flashes.push({ at: performance.now(), pts: ch.map((c) => [c[0], c[1], c[2]]) });
+    show(ch, join ? 'stroke' : '', side && side.fx);
     touched(ch);
     return ch.length;
   };
+  /** the arrival of an edit: the wave of editor_fx.js, or the plain glow when the effects are off */
+  function show(ch, kind, o) {
+    if (!ch.length) return;
+    if (E.view.flash && window.ForgeFx && window.ForgeFx.start(ch, Object.assign({ kind }, o))) return;
+    if (E.view.flash && kind !== 'stroke' && ch.length < 6000) E.flashes.push({ at: performance.now(), pts: ch.map((c) => [c[0], c[1], c[2]]) });
+  }
   function touched(ch) {
-    for (const c of ch) { E.pending.set(C.key(c[0], c[1], c[2]), c[4]); const m = E.mini.get(CK(c[0] >> 8, c[1] >> 8, c[2])); if (m && m.data) paintMini(m, c[0], c[1], c[4]); }
+    for (const c of ch) { E.pending.set(C.key(c[0], c[1], c[2]), c[4]); const ck = CK(c[0] >> 8, c[1] >> 8, c[2]), m = E.mini.get(ck); if (m && m.data) paintMini(m, c[0], c[1], c[4]); else if (m && !m.asked) E.mini.delete(ck); }
     E.saved = false; E.redraw(); later();
     if (E.onChange) E.onChange();
   }
@@ -91,6 +97,7 @@
       const ch = u.ch.map(([x, y, z, a, b]) => [x, y, z, b, back ? a : b]);
       for (const [x, y, z, , t] of ch) E.world.set(x, y, z, t);
       for (const [k, v] of Object.entries(u.side)) { E[k] = back ? v[0] : v[1]; E.sideDirty.add(k); }
+      show(ch, back ? 'undo' : '');
       touched(ch);
     }
     u.join = null;
@@ -170,11 +177,12 @@
       const f = E.map.floors[z];
       E.mini.set(k, m = { cv: null, data: null });
       const touchedHere = E.undo.length || (f && ax * 256 <= f[2] && ay * 256 <= f[3] && ax * 256 + 255 >= f[0] && ay * 256 + 255 >= f[1]);
-      if (touchedHere) fetch(`/api/editor/minimap?ax=${ax}&ay=${ay}&z=${z}`).then((r) => r.arrayBuffer()).then((b) => {
+      m.asked = !!touchedHere; if (touchedHere) fetch(`/api/editor/minimap?ax=${ax}&ay=${ay}&z=${z}`).then((r) => r.arrayBuffer()).then((b) => {
         const raw = new Uint8Array(b), cv = document.createElement('canvas'); cv.width = cv.height = 256;
         const g = cv.getContext('2d'), d = g.createImageData(256, 256);
         for (let i = 0; i < 65536; i++) if (raw[i]) { const [r, gg, bb] = raw[i] === 1 ? [70, 60, 52] : col8(raw[i]); d.data.set([r, gg, bb, 255], i * 4); }
-        g.putImageData(d, 0, 0); m.cv = cv; m.data = d; E.redraw();
+        m.cv = cv; m.data = d; for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const t = E.world.get(ax * 256 + x, ay * 256 + y, z); if (t) paintMini(m, x, y, t); } // edits newer than the answer
+        g.putImageData(d, 0, 0); m.stale = false; E.redraw();
       });
     }
     if (m.stale) { m.cv.getContext('2d').putImageData(m.data, 0, 0); m.stale = false; }
@@ -186,6 +194,19 @@
     for (let ay = Math.floor(y0) >> 8; ay <= Math.floor(y0 + h / scale) >> 8; ay++) for (let ax = Math.floor(x0) >> 8; ax <= Math.floor(x0 + w / scale) >> 8; ax++) { const cv = E.miniArea(ax, ay, z); if (cv) g.drawImage(cv, (ax * 256 - x0) * scale, (ay * 256 - y0) * scale, 256 * scale, 256 * scale); }
     return [x0, y0];
   };
+
+  /** a draft seen from far: one small picture of its tiles */
+  function ghostMini(g, z, s) {
+    const gh = E.ghost; if (!gh || !gh.tx || !gh.all) return;
+    if (!gh.mini || gh.mini.z !== z) {
+      const pts = gh.all.map(C.unkey).filter((p) => p[2] === z); if (!pts.length) return;
+      let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0; for (const [x, y] of pts) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+      const cv = document.createElement('canvas'); cv.width = x1 - x0 + 1; cv.height = y1 - y0 + 1; const c = cv.getContext('2d'), d = c.createImageData(cv.width, cv.height);
+      for (const [x, y] of pts) { const v = tileColour(gh.tx.get(x, y, z)); if (v) d.data.set([...(v === 1 ? [70, 60, 52] : col8(v)), 255], ((y - y0) * cv.width + x - x0) * 4); }
+      c.putImageData(d, 0, 0); gh.mini = { cv, x0, y0, z };
+    }
+    const [X, Y] = E.screen(gh.mini.x0, gh.mini.y0); g.drawImage(gh.mini.cv, X, Y, gh.mini.cv.width * s, gh.mini.cv.height * s);
+  }
 
   // ---------------------------------------------------------------- drawing
   const get = (x, y, z) => (E.ghost && E.ghost.tx ? E.ghost.tx.get(x, y, z) : E.world.get(x, y, z));
@@ -213,6 +234,25 @@
     for (const it of t[2]) { const f = E.cat.fact(C.idOf(it)); if (f.hk) hook = f.hk; }
     for (const o of ORDER) for (const it of t[2]) if (E.cat.fact(C.idOf(it)).o === o) lift = Math.min(24, lift + drawItem(g, it, X, Y, x, y, z, s, o === 3 ? 0 : lift, now, hook));
   }
+  /** a tile while it arrives: what was there, then the ground, then the loose things on their way in */
+  function drawArriving(g, st, t, X, Y, x, y, z, s, now) {
+    const old = st.old && st.old[2].length ? st.old : null;
+    if (st.wait) { if (old) drawTile(g, old, X, Y, x, y, z, s, now); return; }
+    if (old && st.p < 1) { g.globalAlpha = t && t[2].length ? 1 : 1 - st.p; drawTile(g, old, X, Y, x, y, z, s, now); }
+    if (!t || !t[2].length) { g.globalAlpha = 1; return; }
+    const wall = (i) => st.wall !== null && E.cat.wallOf.has(C.idOf(i)), flat = [], late = [], high = [];
+    let hook = null;
+    for (const i of t[2]) { const f = E.cat.fact(C.idOf(i)); if (f.hk) hook = f.hk; (f.o === 0 || f.o === 1 ? flat : wall(i) ? high : late).push([f.o, i]); }
+    const put = (list) => { let lift = 0; for (const o of ORDER) for (const [q, i] of list) if (q === o) lift = Math.min(24, lift + drawItem(g, i, X, Y, x, y, z, s, o === 3 ? 0 : lift, now, hook)); };
+    g.globalAlpha = st.p; put(flat);
+    if (high.length && st.wall > 0) { g.save(); g.globalAlpha = st.wall; g.translate(0, (1 - st.wall) * s * 0.8); put(high); g.restore(); }
+    if (late.length && !st.hold) {
+      const [dx, dy, size, alpha, turn] = st.move(Math.min(1, st.q));
+      g.save(); g.globalAlpha = Math.max(0, Math.min(1, alpha)); g.translate(X + s / 2 + dx * s, Y + s + dy * s); if (turn) g.rotate(turn); g.scale(size, size); g.translate(-X - s / 2, -Y - s); put(late); g.restore();
+    }
+    g.globalAlpha = 1;
+    if (st.p < 1 && st.glow) { g.globalAlpha = 0.45 * (1 - st.p); g.fillStyle = st.glow; g.fillRect(X, Y, s, s); g.globalAlpha = 1; }
+  }
   E.drawItem = drawItem;
   E.screen = (x, y) => { const s = E.cam.tile, c = E.canvas; return [Math.round((x - E.cam.x) * s + c.w / 2), Math.round((y - E.cam.y) * s + c.h / 2)]; };
   E.tileAt = (mx, my) => { const s = E.cam.tile, c = E.canvas; return [Math.floor((mx - Math.round(c.w / 2)) / s + E.cam.x), Math.floor((my - Math.round(c.h / 2)) / s + E.cam.y)]; };
@@ -225,9 +265,10 @@
     const g = cv.getContext('2d'), s = E.cam.tile, z = E.cam.z, [x0, y0, x1, y1] = visible(4);
     g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); g.imageSmoothingEnabled = false;
     g.fillStyle = '#080605'; g.fillRect(0, 0, cv.w, cv.h);
-    E.moving = false;
-    const small = s < 10;
-    if (small) E.drawMini(g, cv.w, cv.h, E.cam.x, E.cam.y, z, s);
+    E.moving = false; E.fast = false;
+    const small = s < 10, fx = window.ForgeFx, waves = fx && fx.busy(), jolt = waves ? fx.shake(now) : null;
+    if (jolt) g.translate(...jolt);
+    if (small) { E.drawMini(g, cv.w, cv.h, E.cam.x, E.cam.y, z, s); ghostMini(g, z, s); }
     else {
       const floors = [];
       if (E.view.lower) for (let f = Math.min(15, z <= 7 ? 7 : z + 2); f > z; f--) floors.push(f);
@@ -240,14 +281,17 @@
         const off = f - z;
         if (off === 0 && E.view.lower && E.view.shade && floors.length > 1) { g.fillStyle = 'rgba(8,6,5,.5)'; g.fillRect(0, 0, cv.w, cv.h); }
         for (let y = y0 - off; y <= y1; y++) for (let x = x0 - off; x <= x1; x++) {
-          const t = get(x, y, f);
-          if (!t || !t[2].length) continue;
+          const t = get(x, y, f), st = waves ? fx.tile(x, y, f, now) : null;
+          if (!st && (!t || !t[2].length)) continue;
           const [X, Y] = E.screen(x + off, y + off);
+          if (st) { drawArriving(g, st, t, X, Y, x, y, f, s, now); continue; }
           drawTile(g, t, X, Y, x, y, f, s, now);
         }
       }
     }
     overlay(g, x0, y0, x1, y1, s, z, small, now);
+    if (fx) { try { if (fx.draw(g, s, z, now)) E.moving = E.fast = true; } catch (e) { fx.clear(); console.error(e); g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; E.redraw(); } } // a broken effect never freezes the map
+    if (E.stage && E.stage(g, s, z, now, box)) E.moving = E.fast = true;
   }
   function box(g, x, y, s, fill, stroke) { const [X, Y] = E.screen(x, y); if (fill) { g.fillStyle = fill; g.fillRect(X, Y, s, s); } if (stroke) { g.strokeStyle = stroke; g.strokeRect(X + 0.5, Y + 0.5, s - 1, s - 1); } }
   function edgeOf(g, set, x, y, z, s, colour, wide) {
@@ -279,6 +323,7 @@
       const [X, Y] = E.screen(q.x - q.r, q.y - q.r);
       if (s >= 6) { g.strokeStyle = 'rgba(224,87,79,.55)'; g.setLineDash([4, 4]); g.strokeRect(X + 0.5, Y + 0.5, (2 * q.r + 1) * s, (2 * q.r + 1) * s); g.setLineDash([]); }
       for (const [name, a, b] of q.m) {
+        if (window.ForgeFx && window.ForgeFx.tile(q.x + a, q.y + b, z, now)) continue; // it comes with its tile
         const [PX, PY] = E.screen(q.x + a, q.y + b), look = E.lookOf && E.lookOf(name), img = look && s >= 14 ? E.look(look) : null;
         if (img && img.ok) { const w = (img.naturalWidth * s) / 32, h = (img.naturalHeight * s) / 32; g.drawImage(img, PX + s - w, PY + s - h, w, h); } else { g.fillStyle = '#e0574f'; g.beginPath(); g.arc(PX + s / 2, PY + s / 2, Math.max(1.5, s * 0.22), 0, 7); g.fill(); }
         if (s >= 40) { g.fillStyle = '#7fe08c'; g.textAlign = 'center'; g.fillText(name, PX + s / 2, PY - 12); g.textAlign = 'left'; }
@@ -319,13 +364,14 @@
 
   // ---------------------------------------------------------------- the loop
   let last = 0;
-  function loop(now) {
+  function loop() {
     requestAnimationFrame(loop);
+    const now = performance.now(); // the frame's own time can lie before an event of the same frame
     if (!E.active) return;
     if (E.wanted.size) loadSheets();
     if (!E.map) return;
     if (E.tick) E.tick(now);
-    if (!E.dirty && !(E.moving && now - last > (E.view.quality === 'baixa' ? 250 : 80))) return;
+    if (!E.dirty && !(E.moving && now - last > (E.view.quality === 'baixa' ? (E.fast ? 45 : 250) : E.fast ? 15 : 80))) return;
     E.dirty = false; last = now;
     draw(now);
     if (E.after) E.after();

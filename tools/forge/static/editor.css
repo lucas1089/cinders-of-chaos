@@ -124,3 +124,24 @@ button.ed-item:hover, .ed-item.active { background: var(--accent-dim); }
 .ed-know th { color: var(--muted); font-weight: 500; text-align: left; padding: 3px 4px; }
 .ed-know td { border-top: 1px solid var(--border); padding: 3px 4px; }
 .ed-know th:not(:first-child), .ed-know td:not(:first-child) { text-align: right; }
+
+/* arrivals, bosses and seasons (O1068) */
+.ed-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 5px; margin: 6px 0; }
+.ed-theme { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--inset); color: var(--muted); font: 11.5px var(--font); text-align: left; cursor: pointer; }
+.ed-theme i { height: 18px; border-radius: 2px; }
+.ed-theme:hover { border-color: var(--border-hi); color: var(--text); }
+.ed-theme.active { border-color: var(--accent); color: var(--accent); }
+.ed-list { margin: 6px 0; padding-left: 16px; }
+.ed-list li { margin: 4px 0; }
+.ed-verdict { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border-hi); border-radius: 4px; background: var(--inset); }
+.ed-verdict[data-v="ok"] > b { color: #8fd67a; }
+.ed-verdict[data-v="aviso"] > b { color: #ffd27a; }
+.ed-verdict[data-v="erro"] > b { color: #ff8a7e; }
+.ed-verdict ul { margin: 6px 0; padding-left: 16px; }
+.ed-verdict li[data-v="erro"]::marker { color: #ff8a7e; }
+.ed-verdict li[data-v="aviso"]::marker { color: #ffd27a; }
+.ed-verdict li[data-v="ok"]::marker { color: #8fd67a; }
+#ed-panel h3 { margin: 14px 0 6px; font-size: 13.5px; }
+#ed-panel h3:first-child { margin-top: 0; }
+#bs-hits .ed-row { flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--border); }
+#bs-hits .ed-field { width: 78px; }

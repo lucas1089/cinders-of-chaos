@@ -177,6 +177,12 @@ O editor gera mapas com o que aprendeu de mapas e imagens reais, tudo nesta máq
 `core/map_learn.py` lê mapas em trechos de 48 x 48 e guarda só contagens. `core/image_learn.py` lê prints pelo aspecto de cada tile.
 `static/editor_learned.js` gera. O modelo é `data/map_model.json`; o uso está em `tools/forge/README.md` "Aprender com mapas e imagens".
 
+#### 3.7.3 Efeitos, chefes, níveis e temporada (O1068)
+
+O editor anima o que entra no mapa, gera áreas de qualquer tamanho e contorno, enche hunts por nível e ensaia as lutas dos nossos chefes.
+Os números vêm das configs do servidor por `tools/forge/gen_mechanics.py`; o CI confere se estão em dia.
+O que serve ao servidor sai como texto em `out/`: a Forge não muda `server/data` por esses painéis. Guia: `tools/forge/README.md`.
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**

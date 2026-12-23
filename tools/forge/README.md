@@ -89,7 +89,7 @@ As regras de borda e parede são iguais às de `areagen_core.lua`; o teste compa
 
 ### Aprender com mapas e imagens (O1067)
 
-A Forge vem com o que aprendeu de 168 mapas e 21 imagens do dono: 50 milhões de tiles, em `data/map_model.json` (cerca de 400 KB).
+A Forge vem com o que aprendeu de 168 mapas e 22 imagens do dono: 50 milhões de tiles, em `data/map_model.json` (cerca de 400 KB).
 O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
 Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
 
@@ -104,9 +104,33 @@ Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um
 Limites: imagem ensina só terreno, porque parede e sala não se leem pela cor. Trechos com muitos itens desconhecidos são pulados.
 O mesmo trecho nunca conta duas vezes. As imagens precisam de Pillow e numpy.
 
+Para somar mapas ou imagens ao que ela já sabe: `python3 -I tools/forge/learn_maps.py --add --base DATA --pair PAR ARQUIVOS...`, uma vez por arquivo.
 Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --looks --base DATA --pair PAR MAPAS...` (uns 5 minutos). `--check` confere.
 
-Não tem conta, nuvem, sala online nem música: a Forge escuta só em `127.0.0.1`. Para editar em dupla, use o editor de desktop (File > Co-op).
+### Efeitos, chefes, níveis e temporada (O1068)
+
+| Onde | O que faz |
+|---|---|
+| `Geradores` | Mais de 110, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
+| `Detalhar` | Passa por cima do que já está no mapa: manchas de outro chão, luz nas paredes e decoração do bioma. Não mexe no que existe nem fecha passagem. |
+| `Contorno` | Orgânico, com braços, raiz, meia-lua, estrela torta, serpente, bolsões ligados ou sorteado. Vale para qualquer gerador. Escadas, chefe, casas e templo nunca são cortados. |
+| `Becos sem saída` | De 0 a 1. Cava braços tortos que não levam a lugar nenhum. Alguns terminam em um achado. |
+| Forma sua | Selecione os tiles com Ctrl ou a varinha e gere: a área se fecha dentro da forma, ligada e com parede ou rocha em volta. |
+| `Criaturas por nível` | Escolha de que nível até que nível, como sobe, quantos, quantas espécies, família, facção, só estes ou nunca estes. `Conferir o que há` mostra densidade, nível médio e teto de experiência. |
+| `Chefes` | Golpes de verdade do servidor. `Gerar arena`, `Pôr aqui`, `Conferir arena` (há espaço e tempo de sair?) e `Ensaiar luta`. Com `Testar andando` ligado, o chefe mira em você. |
+| `Criar os golpes de um chefe` | 11 formas com raio, alcance e força. Ensaia na hora e exporta o perfil em Lua. |
+| `Temporada e eventos` | Poderes da temporada, calendário, enfeites que entram e saem, 15 lugares prontos, ensaio de invasão e teste do Altar das Brasas. |
+| `Efeitos e clima` | 18 temas de chegada, 17 ordens, ondas, tremor, som, efeitos mágicos do nosso jogo, clima sobre o mapa e o filme da construção, que pode virar vídeo. |
+
+No cenário, "hunt irregular nível 80" ou "caverna com becos sem saída" já usam o contorno e os becos.
+
+Os botões de exportar gravam em `out/editor/NOME/`. O servidor só muda quando alguém colar o texto lá.
+O ensaio usa as formas, os avisos e os intervalos do servidor; o dano dos ajudantes na tela é só ilustrativo.
+
+Depois de mudar um perfil de chefe, uma facção, a temporada ou um evento: `python3 -I tools/forge/gen_mechanics.py`.
+Arquivos: `static/editor_fx.js`, `editor_kinds.js`, `editor_shape.js`, `editor_boss.js`, `editor_more.js` e `data/mechanics.json`.
+
+Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para editar em dupla, use o editor de desktop (File > Co-op).
 
 ## Atalhos de teclado
 

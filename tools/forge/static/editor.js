@@ -1,7 +1,7 @@
 /* Cinders Forge map editor, the tools and panels (tab Editor). Rules: editor_core.js, generators: editor_gen.js, view: editor_view.js. */
 (() => {
   'use strict';
-  const E = window.ForgeEd, C = E.C, G = window.ForgeGen, K = window.ForgeLearned, { $, store } = E, { key, unkey, idOf } = C;
+  const E = window.ForgeEd, C = E.C, G = window.ForgeGen, K = window.ForgeLearned, B = window.ForgeBoss, Fx = window.ForgeFx, { $, store } = E, { key, unkey, idOf } = C;
   /** text for the page: every value that is not markup of this file goes through here */
   const esc = (v) => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const H = (id, html) => { $(id).innerHTML = html; };
@@ -17,7 +17,7 @@
     ['erase', 'Borracha', 'X', 'Apaga coisas, o item do topo ou o tile inteiro.'], ['zone', 'Zona', 'Z', 'Proteção, sem PvP, PvP, sem logout.'], ['house', 'Casa', 'H', 'Marca os tiles da casa ativa.'], ['creature', 'Criatura', 'C', 'Coloca criaturas. Botão direito tira.'], ['note', 'Nota', 'N', 'Arraste uma área e escreva uma nota.'],
   ];
   const TABS = [['ground', 'Chão'], ['wall', 'Paredes'], ['doodad', 'Decoração'], ['item', 'Itens'], ['carpet', 'Tapetes'], ['edge', 'Bordas'], ['creature', 'Criaturas'], ['fav', 'Favoritos'], ['mine', 'Minhas']];
-  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['quest', 'Missões'], ['files', 'Arquivos'], ['undo', 'Histórico']];
+  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['quest', 'Missões'], ['files', 'Arquivos'], ['undo', 'Histórico']];
 
   let said = ''; // the status bar's message
   // ---------------------------------------------------------------- shared helpers
@@ -184,7 +184,7 @@
   }
   function show(i) {
     const d = E.draft; d.at = i; const v = d.list[i];
-    E.ghost = { tx: v.tx, keys: v.keys.length < 60000 ? new Set(v.keys.filter((k) => unkey(k)[2] === E.cam.z)) : null, spawns: (v.side && v.side.add && v.side.add.spawns) || [] };
+    E.ghost = { tx: v.tx, all: v.keys, keys: v.keys.length < 60000 ? new Set(v.keys.filter((k) => unkey(k)[2] === E.cam.z)) : null, spawns: (v.side && v.side.add && v.side.add.spawns) || [] };
     draftBar(); E.redraw();
   }
   function draftBar() {
@@ -199,15 +199,15 @@
   }
   function keepDraft() {
     const d = E.draft, v = d.list[d.at], add = (v.side && v.side.add) || {}, side = {};
-    if (add.spawns && add.spawns.length) side.spawns = [...E.spawns, ...add.spawns];
+    if (add.spawns && add.spawns.length) side.spawns = [...(v.before ? v.before().spawns : E.spawns), ...add.spawns];
     if (add.houses && add.houses.length) {
       let id = E.houses.reduce((m, h) => Math.max(m, h.id), 0); side.houses = E.houses.slice();
       for (const h of add.houses) { id++; side.houses.push({ id, name: `Casa ${id}`, entry: h.entry, rent: 0, town: (E.towns[0] || {}).id || 1 }); C.setHouse(v.tx, C.rectKeys(h.x0, h.y0, h.x1, h.y1, h.z), id); }
     }
     if (add.towns && add.towns.length) { let id = E.towns.reduce((m, t) => Math.max(m, t.id), 0); side.towns = [...E.towns, ...add.towns.map((p) => { id++; return { id, name: `Cidade ${id}`, pos: p }; })]; }
-    const n = E.commit(v.tx, Object.assign(side, { label: d.label }));
+    const n = E.commit(v.tx, Object.assign(side, { label: d.label, fx: v.fx }));
     if (add.notes && add.notes.length) { E.notes = [...E.notes, ...add.notes.map((q) => note(q.text, '', [q.pos[0], q.pos[1], q.pos[0], q.pos[1], q.pos[2]]))]; saveNotes(); }
-    dropDraft(); E.toast(`${d.label}: ${n} tiles no mapa. Ctrl+Z desfaz.`); panel();
+    dropDraft(); E.toast(`${d.label}: ${n ? n + ' tiles no mapa' : 'pronto'}. Ctrl+Z desfaz.`); panel();
   }
   function dropDraft() { E.draft = null; E.ghost = null; draftBar(); E.redraw(); }
 
@@ -588,25 +588,32 @@
       $('sc-chips').querySelectorAll('button').forEach((b) => { b.onclick = () => { $('sc-text').value += ($('sc-text').value.trim() ? ' com ' : '') + b.dataset.w; info(); }; });
       const go = (n) => async () => {
         const spec = C.parseScenario(c, $('sc-text').value), k = kindIn(spec), keys = E.sel.size ? floorSel().filter((q) => unkey(q)[2] === E.cam.z) : areaKeys(Math.min(200, num($('sc-w').value, 40)), Math.min(200, num($('sc-h').value, 30)));
-        if (k) { await generate(k.kind, { keys, theme: themeIn(spec), level: spec.level, floors: 1, count: n }); return; }
+        if (k) { const said = E.ui.norm($('sc-text').value), bent = /irregular|tort[oa]|organic/.test(said), blind = /beco|sem saida/.test(said); await generate(k.kind, { keys, theme: themeIn(spec), level: spec.level, floors: 1, count: n, outline: bent || blind ? 'sorteio' : '', dead: blind ? 0.7 : bent ? 0.3 : 0 }); return; }
         if (!spec.concepts.length) throw new Error('Não reconheci nenhuma palavra. Clique nos atalhos para montar o texto.');
         await draft('Cenário', (s) => { const tx = E.tx('Cenário'), out = C.scenario(tx, keys, spec, s); return { tx, keys, info: `${out.things} objetos` }; }, n, () => ready(keys));
       };
       on('sc-1', go(1)); on('sc-4', go(4)); on('sc-save', saveConcept);
     },
     gen() {
-      const g = T.gen || (T.gen = { habit: true, learned: true, kind: 'hunt', theme: 'caverna', w: 48, h: 40, floors: 1, level: 60, decor: 1, grid: 1, spawns: true, doors: true, dense: false, lava: false, bridges: 1, hunts: 5 }), groups = {};
+      const g = T.gen || (T.gen = { habit: true, learned: true, kind: 'hunt', theme: 'caverna', w: 48, h: 40, floors: 1, level: 60, decor: 1, grid: 1, spawns: true, doors: true, dense: false, lava: false, bridges: 1, hunts: 5, outline: '', dead: 0, to: 0, boss: '', lairs: 2 }), groups = {};
       Object.entries(G.KINDS).forEach(([k, v]) => (groups[v.group] = groups[v.group] || []).push([k, v.label])); groups.Mundo = [['mundo', 'Continente com cidade e hunts']];
-      const isWorld = g.kind === 'mundo';
-      H('ed-panel', `${field('Gerador', `<select class="select" id="gn-kind">${Object.entries(groups).map(([n, l]) => `<optgroup label="${n}">${opts(l, g.kind)}</optgroup>`).join('')}</select>`)}
-        ${isWorld ? `<div class="ed-row">${field('Tamanho', `<input class="input" data-g="size" type="number" min="120" max="400" value="${esc(g.size || 200)}">`)}${field('Hunts', `<input class="input" data-g="hunts" type="number" min="1" max="12" value="${esc(g.hunts)}">`)}${field('Nível inicial', `<input class="input" data-g="level" type="number" value="${esc(g.level)}">`)}</div>`
-    : `${field('Tema', `<select class="select" data-g="theme">${opts([...(K.KINDS[g.kind] ? [['auto', 'Como nos mapas reais']] : []), ...Object.entries(G.THEMES).map(([k, v]) => [k, v.label])], g.theme)}</select>`)}<div class="ed-row">${field('Largura', `<input class="input" data-g="w" type="number" value="${esc(g.w)}">`)}${field('Altura', `<input class="input" data-g="h" type="number" value="${esc(g.h)}">`)}${g.kind === 'hunt' ? field('Andares', `<input class="input" data-g="floors" type="number" min="1" max="3" value="${esc(g.floors)}">`) : ''}</div><div class="ed-row">${field('Nível', `<input class="input" data-g="level" type="number" value="${esc(g.level)}">`)}${field('Decoração', `<input data-g="decor" type="range" min="0" max="2" step="0.25" value="${esc(g.decor)}">`)}${field('Em grade', `<select class="select" data-g="grid">${opts([[1, 'uma'], [2, '2 x 2'], [3, '3 x 3'], [4, '4 x 4']], g.grid)}</select>`)}</div>${check('gn-spawns', 'Criaturas', g.spawns)}${check('gn-doors', 'Portas', g.doors)}${g.kind === 'hunt' ? check('gn-dense', 'Lotada', g.dense) + check('gn-lava', 'Com líquido', g.lava) : ''}${g.kind === 'rio' ? field('Pontes', `<input class="input" data-g="bridges" type="number" min="0" max="5" value="${esc(g.bridges)}">`) : ''}<p class="muted">Com uma seleção, o gerador usa o retângulo dela${E.sel.size ? ' e respeita o contorno' : ''}. Tudo que é aberto fica alcançável.</p>`}
+      const isWorld = g.kind === 'mundo', isBoss = !isWorld && G.KINDS[g.kind].group === 'Chefes';
+      if (isBoss && !E.mech) { E.loadMech().then(() => { if (T.panel === 'gen') panels.gen(); }).catch(E.fail); }
+      H('ed-panel', `<div class="ed-row"><input class="input" id="gn-q" type="search" placeholder="Procurar gerador" aria-label="Procurar gerador"><button class="btn btn-secondary" type="button" id="gn-more" title="Enfeita e ilumina o que já está no mapa, sem fechar passagem">Detalhar</button><button class="btn btn-secondary" type="button" id="gn-luck" title="Sorteia gerador, tema e semente">Surpresa</button></div>${field('Gerador', `<select class="select" id="gn-kind">${Object.entries(groups).map(([n, l]) => `<optgroup label="${n}">${opts(l, g.kind)}</optgroup>`).join('')}</select>`)}
+        ${isWorld ? `<div class="ed-row">${field('Tamanho', `<input class="input" data-g="size" type="number" min="120" max="1000" value="${esc(g.size || 200)}">`)}${field('Hunts', `<input class="input" data-g="hunts" type="number" min="1" max="40" value="${esc(g.hunts)}">`)}${field('Covis', `<input class="input" data-g="lairs" type="number" min="0" max="12" value="${esc(g.lairs)}">`)}</div><div class="ed-row">${field('Nível de', `<input class="input" data-g="level" type="number" value="${esc(g.level)}">`)}${field('até', `<input class="input" data-g="to" type="number" value="${esc(g.to || '')}" placeholder="sobe sozinho">`)}</div>`
+    : `${field('Tema', `<select class="select" data-g="theme">${opts([...(K.KINDS[g.kind] ? [['auto', 'Como nos mapas reais']] : []), ...Object.entries(G.THEMES).map(([k, v]) => [k, v.label])], g.theme)}</select>`)}<div class="ed-row">${field('Largura', `<input class="input" data-g="w" type="number" value="${esc(g.w)}">`)}${field('Altura', `<input class="input" data-g="h" type="number" value="${esc(g.h)}">`)}</div><div class="chip-row">${[['Mínimo', 7, 7], ['P', 25, 25], ['M', 48, 40], ['G', 96, 80], ['GG', 200, 160], ['Máximo', 512, 512]].map(([l, a, b]) => `<button class="btn-chip" type="button" data-size="${a},${b}">${l}</button>`).join('')}${isBoss ? '<button class="btn-chip" type="button" data-size="boss">Do tamanho da luta</button>' : ''}</div><div class="ed-row">${field('Contorno', `<select class="select" data-g="outline">${opts([['', E.sel.size ? 'o da seleção' : 'reto, o do gerador'], ['sorteio', 'sorteado a cada vez'], ...Object.entries(G.OUTLINES).map(([k, q]) => [k, q.label])], g.outline)}</select>`)}${field('Becos sem saída', `<input data-g="dead" type="range" min="0" max="1" step="0.1" value="${esc(g.dead)}">`)}</div><div class="ed-row">${isBoss ? field('Chefe', `<select class="select" id="gn-boss">${E.bossOptions ? E.bossOptions(g.boss) : ''}</select>`) : ''}${g.kind === 'hunt' ? field('Andares', `<input class="input" data-g="floors" type="number" min="1" max="3" value="${esc(g.floors)}">`) : ''}</div><div class="ed-row">${field('Nível de', `<input class="input" data-g="level" type="number" value="${esc(g.level)}">`)}${field('até', `<input class="input" data-g="to" type="number" value="${esc(g.to || '')}" placeholder="igual">`)}${field('Decoração', `<input data-g="decor" type="range" min="0" max="2" step="0.25" value="${esc(g.decor)}">`)}${field('Em grade', `<select class="select" data-g="grid">${opts([[1, 'uma'], [2, '2 x 2'], [3, '3 x 3'], [4, '4 x 4']], g.grid)}</select>`)}</div>${check('gn-spawns', 'Criaturas', g.spawns)}${check('gn-doors', 'Portas', g.doors)}${g.kind === 'hunt' ? check('gn-dense', 'Lotada', g.dense) + check('gn-lava', 'Com líquido', g.lava) : ''}${g.kind === 'rio' ? field('Pontes', `<input class="input" data-g="bridges" type="number" min="0" max="5" value="${esc(g.bridges)}">`) : ''}<p class="muted">Para uma forma sua, selecione os tiles com Ctrl ou a varinha: o gerador se fecha dentro dela. O contorno e os becos valem para qualquer gerador. Tudo que é aberto fica alcançável. De 5 x 5 até 1024 x 1024; abaixo do mínimo do gerador sai a versão pequena dele.</p>`}
         ${isWorld ? check('gn-learned', 'Cavernas e cidade como nos mapas reais', g.learned) : check('gn-habit', 'Decoração como nos mapas reais', g.habit)}<div class="ed-row"><button class="btn btn-primary" type="button" id="gn-1">Gerar</button>${isWorld ? '' : '<button class="btn btn-secondary" type="button" id="gn-4">4 variações</button>'}</div><hr><details><summary>Mundo completo do servidor</summary><p class="muted">Usa o gerador de mundo do repositório (cidade, esgoto, hunts, quests). Precisa do luajit instalado e pode levar minutos. O resultado abre como um mapa novo.</p>${field('Modelo', '<select class="select" id="gw-ex"><option value="three_realms">Três reinos</option><option value="campaign_world">Campanha</option></select>')}${field('Semente', '<input class="input" id="gw-seed" type="number" value="0">', '0 usa a do modelo.')}<button class="btn btn-secondary" type="button" id="gw-go">Gerar mundo</button></details>`);
-      $('gn-kind').onchange = (ev) => { g.kind = ev.target.value; if (K.KINDS[g.kind]) { if (!T.autoTheme) { T.autoTheme = true; g.theme = 'auto'; } g.w = Math.max(g.w, 60); g.h = Math.max(g.h, 50); } else if (g.theme === 'auto') { g.theme = 'caverna'; T.autoTheme = false; } const k = G.KINDS[g.kind]; if (k && k.group === 'Estruturas' && g.w > 34) { g.w = 25; g.h = 25; } if (k && k.min) { g.w = Math.max(g.w, 58); g.h = Math.max(g.h, 58); } panels.gen(); };
+      $('gn-kind').onchange = (ev) => { g.kind = ev.target.value; if (K.KINDS[g.kind]) { if (!T.autoTheme) { T.autoTheme = true; g.theme = 'auto'; } g.w = Math.max(g.w, 60); g.h = Math.max(g.h, 50); } else if (g.theme === 'auto') { g.theme = 'caverna'; T.autoTheme = false; } const k = G.KINDS[g.kind]; if (k && k.group === 'Estruturas' && g.w > 34) { g.w = 25; g.h = 25; } if (k && k.min > 25) { g.w = Math.max(g.w, 58); g.h = Math.max(g.h, 58); } if (k && k.group === 'Chefes') { g.w = 25; g.h = 29; } panels.gen(); };
+      $('gn-q').oninput = () => { const q = E.ui.norm($('gn-q').value), hit = $('gn-kind').querySelectorAll('option'); let first = null; hit.forEach((o) => { const ok = E.ui.norm(o.textContent + ' ' + o.parentElement.label).includes(q); o.hidden = !ok; if (ok && !first) first = o; }); if (q && first && $('gn-kind').selectedOptions[0].hidden) $('gn-kind').value = first.value; };
+      $('gn-q').onkeydown = (ev) => { if (ev.key === 'Enter') $('gn-kind').onchange({ target: $('gn-kind') }); };
+      $('ed-panel').querySelectorAll('[data-size]').forEach((b) => { b.onclick = () => { const v = b.dataset.size === 'boss' ? B.roomFor(E.bossOf(g.boss) || { radius: 8 }) : b.dataset.size.split(',').map(Number); [g.w, g.h] = v; panels.gen(); }; });
+      if ($('gn-boss')) { g.boss = $('gn-boss').value; $('gn-boss').onchange = (ev) => { g.boss = ev.target.value; const q = E.bossOf(g.boss); if (q) { [g.w, g.h] = B.roomFor(q); if (q.level) g.level = q.level; } panels.gen(); }; }
       $('ed-panel').querySelectorAll('[data-g]').forEach((el) => { el.onchange = () => { if (el.dataset.g === 'theme') g.theme = G.THEMES[el.value] || (el.value === 'auto' && K.KINDS[g.kind]) ? el.value : g.theme; else g[el.dataset.g] = Number(el.value) || 0; }; });
       for (const k of ['spawns', 'doors', 'dense', 'lava', 'habit', 'learned']) if ($('gn-' + k)) $('gn-' + k).onchange = (ev) => { g[k] = ev.target.checked; };
       const go = (n) => async () => { if (g.kind === 'mundo') { await makeWorld(g); return; } await generate(g.kind, Object.assign({}, g, { count: n, keys: E.sel.size ? floorSel() : null })); };
       on('gn-1', go(1)); on('gn-4', go(4));
+      on('gn-more', async () => { const keys = E.sel.size ? floorSel() : areaKeys(Math.min(300, Math.ceil(E.canvas.w / E.cam.tile)), Math.min(300, Math.ceil(E.canvas.h / E.cam.tile))); await draft('Detalhar', (s) => { const tx = E.tx('Detalhar'), got = G.detail(tx, keys, null, s, 0.5 + num(g.decor, 1) * 0.7); return { tx, keys, fx: { biome: got.theme }, info: `${got.things} peças, tema ${G.THEMES[got.theme].label.toLowerCase()}` }; }, 1, async () => { await ready(keys, 2); await E.facts(G.extraIds()); }); });
+      on('gn-luck', async () => { const r = C.rng(seed()), l = Object.keys(G.KINDS); g.kind = r.pick(l); const k = G.KINDS[g.kind], big = k.group === 'Cidades' || k.group === 'Aprendidos'; g.theme = r.pick(Object.keys(G.THEMES)); g.outline = r() < 0.6 ? 'sorteio' : ''; g.dead = r.int(0, 8) / 10; g.w = r.int(big ? 48 : 21, big ? 80 : 56); g.h = r.int(big ? 48 : 21, big ? 80 : 50); panels.gen(); await go(1)(); });
       on('gw-go', async () => { const r = await job('world', { example: $('gw-ex').value, seed: num($('gw-seed').value, 0) }, 'Gerando mundo'); E.reset(await E.api('state')); topbar(); panelTo('files'); E.toast(`Mundo ${r.name} aberto.`); });
     },
     select() {
@@ -754,17 +761,23 @@
     const auto = o.theme === 'auto', themes = auto ? [...new Set(Object.values(K.THEME))] : [o.theme], habits = {};
     if (o.habit) for (const t of themes) habits[t] = await habitOf(t);
     const k = G.KINDS[kind], b = o.keys ? C.boxOf(o.keys) : null, n = o.grid || 1, w = b ? b[3] - b[0] + 1 : o.w, h = b ? b[4] - b[1] + 1 : o.h;
-    if (w * h * n * n > 160000) throw new Error('Grande demais: até 160 mil tiles por geração.');
+    if (w * h * n * n > 1048576) throw new Error('Grande demais: até 1024 x 1024 tiles por geração.');
+    if (w * h * n * n > 90000) { E.toast('Mapa grande: pode levar alguns segundos.'); await new Promise((q) => setTimeout(q, 40)); }
     const x0 = b ? b[0] : Math.floor(E.cam.x - (w * n + 4 * (n - 1)) / 2), y0 = b ? b[1] : Math.floor(E.cam.y - (h * n + 4 * (n - 1)) / 2), z0 = E.cam.z - (k.up || 0), set = o.keys ? new Set(o.keys.map((q) => { const p = unkey(q); return p[0] + ',' + p[1]; })) : null;
+    if (x0 < 0 || y0 < 0) throw new Error('Não cabe aqui; vá mais para o meio do mapa.');
+    await E.facts(G.extraIds()); const boss = k.group === 'Chefes' ? E.bossName(o.boss) : '';
     if (z0 < 0) throw new Error('Este gerador usa o andar de cima; desça um andar.');
     const W = w * n + 4 * (n - 1), H2 = h * n + 4 * (n - 1);
     await draft(k.label, (s) => {
-      const tx = E.tx(k.label), add = { spawns: [], houses: [], towns: [] }, keys = [], theme = auto ? K.themeFor(K.KINDS[kind].family, C.rng(s + 5)) : o.theme, names = G.monstersFor(E.cat, theme, o.level, 3);
+      const tx = E.tx(k.label), add = { spawns: [], houses: [], towns: [], notes: [] }, keys = [], range = o.to && o.to !== o.level, seen = new Set(), theme = auto ? K.themeFor(K.KINDS[kind].family, C.rng(s + 5)) : o.theme, names = G.monstersFor(E.cat, theme, o.level, 3);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const q = s + i * 31 + j * 977, p = G.make(kind, w, h, q, o), got = G.paintPlan(tx, p, x0 + i * (w + 4), y0 + j * (h + 4), z0, theme, q, { habit: habits[theme], monsters: names, decor: o.decor, spawns: o.spawns, doors: o.doors, allowed: set && set.size < w * h ? (x, y) => set.has(x + ',' + y) : null });
+        const q = s + i * 31 + j * 977, drawn = set && set.size < w * h ? { has: (x, y) => set.has((x0 + x) + ',' + (y0 + y)) } : null, p = G.make(kind, w, h, q, Object.assign({}, o, { outline: drawn || o.outline })), got = G.paintPlan(tx, p, x0 + i * (w + 4), y0 + j * (h + 4), z0, theme, q, { habit: habits[theme], monsters: names, decor: o.decor, spawns: o.spawns && !range, boss, doors: o.doors, allowed: set && set.size < w * h ? (x, y) => set.has(x + ',' + y) : null });
         for (const a of ['spawns', 'houses', 'towns']) add[a].push(...got[a]); for (const q2 of got.keys) keys.push(q2);
+        const X = x0 + i * (w + 4), Y = y0 + j * (h + 4); if (p.entry && !add.entry) add.entry = [X + p.entry[0], Y + p.entry[1]];
+        for (const [a, c, t] of p.notes) add.notes.push({ text: t, pos: [X + a, Y + c, z0] });
+        if (range && o.spawns && p.packs) { const l = B.levelSpawns((a, c, d) => tx.get(a, c, d), E.cat, got.keys, { from: o.level, to: o.to, order: 'entrada', entry: [X + p.entry[0], Y + p.entry[1]], density: p.packs.density, species: 3, seed: q }); add.spawns.push(...l.spawns); l.names.forEach((nm) => seen.add(nm)); }
       }
-      return { tx, keys, side: { add }, info: add.spawns.length ? `${add.spawns.reduce((a, q) => a + q.m.length, 0)} criaturas: ${names.join(', ')}` : '' };
+      return { tx, keys, side: { add }, fx: { biome: theme, entry: add.entry }, info: add.spawns.length ? `${add.spawns.reduce((a, q) => a + q.m.length, 0)} criaturas: ${boss ? boss : (range ? [...seen] : names).slice(0, 6).join(', ')}` : '' };
     }, o.count || 1, () => ready(C.rectKeys(x0, y0, x0 + W - 1, y0 + H2 - 1, E.cam.z), 4).then(() => E.ensure(x0, y0, x0 + W, y0 + H2, z0, z0 + 2, 4)));
   }
   /** a picture's terrain laid on the map as a draft */
@@ -775,10 +788,10 @@
     await draft('Imagem', (s) => { const tx = E.tx('Imagem'), p = K.fromPicture(got, C.rng(s)), r = G.paintPlan(tx, p, x0, y0, z, theme, s, { spawns: false, habit }); return { tx, keys: r.keys, side: { add: { spawns: [], houses: [], towns: [] } }, info: `${w} x ${h} tiles` }; }, 1, () => ready(C.rectKeys(x0, y0, x0 + w - 1, y0 + h - 1, z), 4));
   }
   async function makeWorld(g) {
-    const size = Math.max(120, Math.min(400, g.size || 200)), x = Math.floor(E.cam.x - size / 2), y = Math.floor(E.cam.y - size / 2), z = Math.min(7, E.cam.z);
+    const size = Math.max(120, Math.min(1000, g.size || 200)), x = Math.floor(E.cam.x - size / 2), y = Math.floor(E.cam.y - size / 2), z = Math.min(7, E.cam.z);
     if (g.learned) await lessons();
     if (x < 0 || y < 0) throw new Error('O continente não cabe aqui; vá mais para o meio do mapa.');
-    await draft('Continente', (s) => { const tx = E.tx('Continente'), got = G.world(tx, x, y, z, size, s, { hunts: g.hunts, level: g.level, learned: g.learned }); return { tx, keys: got.keys, side: { add: got }, info: `${got.towns.length} cidade, ${got.notes.length} lugares` }; }, 1, () => E.ensure(x, y, x + size, y + size, z, z + 1, 4));
+    await draft('Continente', (s) => { const tx = E.tx('Continente'), got = G.world(tx, x, y, z, size, s, { hunts: g.hunts, level: g.level, to: g.to, lairs: g.lairs, learned: g.learned }); return { tx, keys: got.keys, side: { add: got }, fx: { entry: got.towns[0], biome: 'floresta' }, info: `${got.towns.length} cidade, ${got.notes.length} lugares` }; }, 1, () => E.ensure(x, y, x + size, y + size, z, z + 1, 4));
   }
 
   // ---------------------------------------------------------------- files
@@ -847,10 +860,10 @@
     const e = E.edge, m = modal('Borda automática', `${field('Quais bordas', `<select class="select" id="ej-mode">${opts([['both', 'por fora e por dentro'], ['outer', 'só por fora'], ['inner', 'só por dentro']], e.mode)}</select>`)}${check('ej-auto', 'Ligada ao pintar', e.auto)}${check('ej-replaceManual', 'Refazer bordas desenhadas à mão', e.replaceManual)}${check('ej-onPaste', 'Refazer bordas ao colar', e.onPaste)}${check('ej-vary', 'Variar as peças de chão', e.vary)}<p class="muted">Para arredondar ou deixar o terreno mais selvagem, use o painel Seleção, em Forma do terreno.</p>`);
     $('ej-mode').onchange = (ev) => edgeSet('mode', ev.target.value); m.querySelectorAll('[type=checkbox]').forEach((c) => { c.onchange = () => edgeSet(c.id.slice(3), c.checked); });
   }
-  const VIEWS = [['lower', 'Andares de baixo'], ['shade', 'Sombrear os de baixo'], ['grid', 'Grade'], ['zones', 'Zonas'], ['houses', 'Casas'], ['spawns', 'Criaturas'], ['notes', 'Notas'], ['ids', 'AID, UID e teleportes'], ['items', 'Tiles com itens'], ['hidden', 'Itens invisíveis'], ['walk', 'Onde se anda'], ['light', 'Luz'], ['anim', 'Animações'], ['wind', 'Vento nas árvores'], ['flash', 'Brilho ao mudar'], ['card', 'Cartão ao passar o mouse']];
+  const VIEWS = [['lower', 'Andares de baixo'], ['shade', 'Sombrear os de baixo'], ['grid', 'Grade'], ['zones', 'Zonas'], ['houses', 'Casas'], ['spawns', 'Criaturas'], ['notes', 'Notas'], ['ids', 'AID, UID e teleportes'], ['items', 'Tiles com itens'], ['hidden', 'Itens invisíveis'], ['walk', 'Onde se anda'], ['light', 'Luz'], ['anim', 'Animações'], ['wind', 'Vento nas árvores'], ['flash', 'Efeitos ao mudar o mapa'], ['card', 'Cartão ao passar o mouse']];
   function viewButtons() { $('ed-play').classList.toggle('active', !!E.play); if ($('vw-list')) viewModal(); }
   function viewModal() {
-    const m = modal('Exibir', `<div id="vw-list" class="ed-two">${VIEWS.map(([k, l]) => check('vw-' + k, l, E.view[k])).join('')}</div>${field('Qualidade', `<select class="select" id="vw-q">${opts([['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa, para PC fraco']], E.view.quality)}</select>`)}`);
+    const m = modal('Exibir', `<div id="vw-list" class="ed-two">${VIEWS.map(([k, l]) => check('vw-' + k, l, E.view[k])).join('')}</div><p class="muted">Os efeitos de chegada e o clima ficam no painel Efeitos e clima.</p>${field('Qualidade', `<select class="select" id="vw-q">${opts([['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa, para PC fraco']], E.view.quality)}</select>`)}`);
     m.querySelectorAll('#vw-list input').forEach((c) => { c.onchange = () => E.setView(c.id.slice(3), c.checked); }); $('vw-q').onchange = (ev) => E.setView('quality', ev.target.value);
   }
   function layoutModal() {
@@ -892,10 +905,11 @@
       const b = { 'ed-undo': E.doUndo, 'ed-redo': E.doRedo, 'ed-save': () => doSave(), 'ed-play': togglePlay, 'ed-view': viewModal, 'ed-layout': layoutModal, 'ed-keys': shortcuts, 'ed-find-btn': finder, 'ed-new': newMap, 'ed-open': () => upload('open'), 'ed-newbrush': () => editBrush(['wall', 'doodad', 'carpet'].includes(T.tab) ? T.tab : 'ground') };
       for (const [id, fn] of Object.entries(b)) on(id, fn);
       on('ed-pair', () => window.ForgeBridge.switchTab('settings'));
-      try { E.cat = new C.Catalog(await E.api('catalog')); T.ground = 'cinders thick lush grass'; T.wall = Object.keys(E.cat.walls)[0]; T.doodads = ['bushes']; const s = await E.api('state'); if (s.open) E.reset(s); } catch (e) { E.fail(e); booted = false; return; }
+      try { E.cat = new C.Catalog(await E.api('catalog')); E.learnWords(); T.ground = 'cinders thick lush grass'; T.wall = Object.keys(E.cat.walls)[0]; T.doodads = ['bushes']; const s = await E.api('state'); if (s.open) E.reset(s); } catch (e) { E.fail(e); booted = false; return; }
       autosave(); toolOptions(); palette(); topbar(); panel(); status();
     }
     E.fit(); E.redraw();
   }
+  E.ui = { esc, H, field, opts, check, ask, modal, closeModal, run, on, ready, floorSel, areaKeys, draft, panelTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
   window.ForgeEditor = { activate, sleep() { E.active = false; if (E.map) E.flush().catch(() => {}); } };
 })();

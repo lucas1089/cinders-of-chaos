@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,7 +27,7 @@ if str(FORGE_DIR) not in sys.path:
 
 import forge as forge_srv  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
-from core.editor_catalog import build_catalog  # noqa: E402
+from core.editor_catalog import build_catalog, creatures  # noqa: E402
 from core.otbm_edit import (  # noqa: E402
     OtbmDoc, OtbmError, check_tile, read_houses, read_spawns, write_houses, write_spawns)
 
@@ -119,14 +120,18 @@ class RuleTests(unittest.TestCase):
                 (Path(tmp) / "vec.lua").write_text(VECTORS, encoding="utf-8")
                 args.append(Path(tmp) / "vec.json")
                 args[1].write_bytes(subprocess.run([lua, str(Path(tmp) / "vec.lua")], cwd=REPO_DIR, check=True, capture_output=True).stdout)
-            r = subprocess.run([node, str(FORGE_DIR / "editor_core_test.js"), *map(str, args)], capture_output=True, text=True, timeout=240)
-            self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+            parts = max(2, min(4, os.cpu_count() or 2))
+            runs = [subprocess.Popen([node, str(FORGE_DIR / "editor_core_test.js"), *map(str, args), f"--part={i}/{parts}"],
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for i in range(parts)]
+            for r in runs:
+                out, _ = r.communicate(timeout=300)
+                self.assertEqual(r.returncode, 0, out[-3000:])
 
 
 class PageTests(unittest.TestCase):
     def test_page_has_every_id_the_scripts_ask_for(self) -> None:
         html = (FORGE_DIR / "static" / "index.html").read_text(encoding="utf-8")
-        js = (FORGE_DIR / "static" / "editor.js").read_text(encoding="utf-8")
+        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js"))
         have = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js)) | set(re.findall(r"check\('([\w-]+)'", js))
         asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb)-[\w-]+)'\)", js))
         self.assertEqual(sorted(asked - have), [])
@@ -232,6 +237,18 @@ class StoreTests(unittest.TestCase):
         g = self.job("clean", what="group")
         self.assertEqual(sum(len(s["m"]) for s in g["spawns"]), 3)
         self.assertLess(len(g["spawns"]), 3)
+
+    def test_mechanics_creatures_and_export(self) -> None:
+        mech = self.call("/api/editor/mechanics")
+        rows = {c["name"].lower(): c for c in creatures(REPO_DIR)}
+        for b in mech["bosses"]:
+            if b.get("name"):
+                self.assertTrue(rows[b["name"].lower()]["boss"], b["name"])
+        self.assertEqual(rows["talath"]["look"][0], 3529)  # the look the install steps give it
+        out = Path(self.call("/api/editor/export", {"file": "golpes_teste.lua", "text": "return {}"})["file"])
+        self.assertTrue(out.is_file() and out.is_relative_to(self.ed.root.resolve()) or out.is_relative_to(self.ed.root))
+        for bad in ("../a.lua", "a.py", "A.lua", "x/y.lua"):
+            self.call("/api/editor/export", {"file": bad, "text": "x"}, code=400)
 
     def test_library_and_notes(self) -> None:
         lib = {"grounds": {"meu chão": {"items": [[36300, 1]], "z": 10, "borders": []}}, "favourites": [["ground", "meu chão"]]}
