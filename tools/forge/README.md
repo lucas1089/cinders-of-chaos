@@ -315,7 +315,7 @@ O mundo só muda no servidor depois do workflow `World release` e de `Instalar m
 
 Cada zona, capítulo e cidade tem também o nome em inglês, ao lado do nome em português. A gravação leva esse nome para a tabela da O1064 (`core/place_names.py`), e um lugar sem ele não é gravado.
 
-## A cara da Forge (O1094)
+## A cara da Forge (O1095)
 
 - As páginas ficam no menu à esquerda, em quatro grupos: `Conteúdo`, `Mundo`, `Arte` e `Conferir`. O botão no alto encolhe o menu para só ícones, e a escolha fica guardada neste computador.
 - Monstros, itens e NPCs mostram a figura na lista quando o par está carregado.

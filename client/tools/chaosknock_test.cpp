@@ -1,4 +1,4 @@
-// Knock of a creature's picture (client base patch 0267, src/client/chaosknock.h; O1093). CLAUDE.md and ci.yml cut the header
+// Knock of a creature's picture (client base patch 0268, src/client/chaosknock.h; O1093). CLAUDE.md and ci.yml cut the header
 // out of the patch and compile this file against it.
 #include "chaosknock.h"
 

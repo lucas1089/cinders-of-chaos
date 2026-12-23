@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard for client base patch 0267: the weight of a hit (O1093; client/BASE.md "0267").
+"""Guard for client base patch 0268: the weight of a hit (O1093; client/BASE.md "0268").
 
 The files it touches, the option hitImpact (default on, tells game_hitimpact), the widget and its texts with pt-BR, the Lua names
 the overlay module calls, a draw offset only for the map draw, the bigger pop for critical numbers only, balanced hunks, and the
@@ -15,7 +15,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
 MODULES = os.path.join(HERE, '..', 'overlay', 'modules')
-NAME = '0267-hit-knock.patch'
+NAME = '0268-hit-knock.patch'
 FILES = ['mods/client_settings/classes/dataset.lua', 'mods/client_settings/options/effects.otui', 'src/client/animatedtext.cpp',
          'src/client/chaosknock.h', 'src/client/chaostextmotion.h', 'src/client/creature.cpp', 'src/client/luafunctions_client.cpp']
 fails = 0
@@ -33,7 +33,7 @@ def read(*parts):
         return fh.read()
 
 
-check([f for f in sorted(os.listdir(PATCHES)) if f.startswith('0267-')] == [NAME], 'one patch numbered 0267')
+check([f for f in sorted(os.listdir(PATCHES)) if f.startswith('0268-')] == [NAME], 'one patch numbered 0268')
 text = read(PATCHES, NAME)
 sections = dict((re.match(r'diff -\S+ a/(\S+) b/', s).group(1), s) for s in re.split(r'(?m)^(?=diff -)', text)[1:])
 check(sorted(sections) == sorted(FILES), 'the files the patch touches: %r' % sorted(sections))

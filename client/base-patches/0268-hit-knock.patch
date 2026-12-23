@@ -12,7 +12,7 @@ diff -ruN a/mods/client_settings/classes/dataset.lua b/mods/client_settings/clas
      end,
    },
  
-+  -- Chaos (base patch 0267, O1093): the weight of a hit. The struck monster is thrown back a few pixels, you lean into the
++  -- Chaos (base patch 0268, O1093): the weight of a hit. The struck monster is thrown back a few pixels, you lean into the
 +  -- blow and sparks fly (overlay module game_hitimpact); the strength is the hit stop's slider. Visual only, applied at once.
 +  hitImpact = {
 +    value = true,
@@ -42,7 +42,7 @@ diff -ruN a/mods/client_settings/options/effects.otui b/mods/client_settings/opt
        image-source: /images/skin/show-gui-help-grey
        !tooltip: tr('A monster you finish dies by the element of the blow: fire burns it to ash, ice shatters it, energy\ntears it apart, poison melts it and death turns it to smoke. A huge blow also bursts. A kill effect\nyou wear from the store or an achievement still shows instead.')
  
-+  // Chaos (base patch 0267, O1093, overlay module game_hitimpact): the weight of a hit
++  // Chaos (base patch 0268, O1093, overlay module game_hitimpact): the weight of a hit
 +  FlatPanel
 +    size: 505 24
 +    anchors.top: prev.bottom
@@ -86,7 +86,7 @@ diff -ruN a/src/client/animatedtext.cpp b/src/client/animatedtext.cpp
          if(soft) {
              // the pop: the queued text is drawn bigger around its own centre for the first fifth of its life
 -            const float scale = chaos::textmotion::popScale(u);
-+            // Chaos (base patch 0267): a critical hit's number (type 1 of 0100) jumps out bigger
++            // Chaos (base patch 0268): a critical hit's number (type 1 of 0100) jumps out bigger
 +            const float scale = chaos::textmotion::popScale(u, m_impactType == 1 ? chaos::textmotion::kPopPeakCrit : chaos::textmotion::kPopPeak);
              if(std::abs(scale - 1.0f) > 0.01f)
                  g_drawQueue->setScale(queueStart, rect.center(), scale);
@@ -95,7 +95,7 @@ diff -ruN a/src/client/chaosknock.h b/src/client/chaosknock.h
 --- a/src/client/chaosknock.h
 +++ b/src/client/chaosknock.h
 @@ -0,0 +1,154 @@
-+// Chaos (base patch 0267, O1093): the knock of a creature's picture. A struck creature is thrown a few pixels away from the
++// Chaos (base patch 0268, O1093): the knock of a creature's picture. A struck creature is thrown a few pixels away from the
 +// blow, stands there for the hit stop, and springs back a little past its place before it settles; the one who strikes leans
 +// into the blow the same way. Draw only: the tile, the walk, the name and the bars stay where they are. Pure logic, tested by
 +// client/tools/chaosknock_test.cpp.
@@ -256,7 +256,7 @@ diff -ruN a/src/client/chaostextmotion.h b/src/client/chaostextmotion.h
  
  constexpr float kPopStart = 0.75f;   // size at the first frame (a share of the final size)
  constexpr float kPopPeak = 1.3f;     // largest size
-+constexpr float kPopPeakCrit = 1.75f; // largest size of a critical hit's number (base patch 0267)
++constexpr float kPopPeakCrit = 1.75f; // largest size of a critical hit's number (base patch 0268)
  constexpr float kPopUpEnd = 0.08f;   // u at which the peak is reached
  constexpr float kPopSettleEnd = 0.24f; // u at which the size is back to 1
  constexpr float kSpreadPixels = 8.0f;  // largest sideways spread of one text
@@ -287,7 +287,7 @@ diff -ruN a/src/client/creature.cpp b/src/client/creature.cpp
  #include "chaosanimhold.h"
  #include "chaosdiagstep.h" // Chaos (base patch 0251)
  #include "chaosdispname.h" // Chaos (base patch 0258)
-+#include "chaosknock.h" // Chaos (base patch 0267)
++#include "chaosknock.h" // Chaos (base patch 0268)
  
  #include <framework/graphics/graphics.h>
  #include <framework/core/eventdispatcher.h>
@@ -295,7 +295,7 @@ diff -ruN a/src/client/creature.cpp b/src/client/creature.cpp
              m_recoilStart = 0;
          }
      }
-+    // Chaos (base patch 0267, O1093): the knock of a hit or a lunge (chaosknock.h; game_hitimpact asks for it)
++    // Chaos (base patch 0268, O1093): the knock of a hit or a lunge (chaosknock.h; game_hitimpact asks for it)
 +    if (animate) {
 +        const chaos::knock::Offset knocked = chaos::knock::at(m_id, g_sprites.spriteSize() / 32.f);
 +        dest += Point(knocked.x, knocked.y);
@@ -318,7 +318,7 @@ diff -ruN a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.
      g_lua.bindSingletonFunction("g_client", "clearCreatureAnimationHolds", []() {
          chaos::animhold::clear();
      });
-+    // Chaos (base patch 0267, O1093): a creature's picture knocked a few pixels along (dx, dy) (game_hitimpact, chaosknock.h)
++    // Chaos (base patch 0268, O1093): a creature's picture knocked a few pixels along (dx, dy) (game_hitimpact, chaosknock.h)
 +    g_lua.bindSingletonFunction("g_client", "knockCreature", [](uint32 id, float dx, float dy, int px, int hold) {
 +        return chaos::knock::add(id, dx, dy, px, hold);
 +    });
