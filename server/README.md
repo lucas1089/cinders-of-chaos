@@ -26543,7 +26543,7 @@ Choose your ascended class (0/1). The quest's stages and storages (7101000 block
   per online character, so the Oracle NPC's own Lua state, the quest script, level ups, a Vocation Change and `/ascendset`
   all reach it without hooks. Nothing is sent while nothing changed.
 - **Client.** The section sits below the goals in the same panel, with the same rows, wrapping and bars (done rows are green
-  with "Done"). It shares the fold and the Goal Tracker switch (Adventure > Goal Tracker); with no open goals the panel is
+  with "Done"). It shares the fold and the Quest Tracker switch (Adventure > Tasks > Quest Tracker); with no open goals the panel is
   titled "Ascension".
 - Tests: `tests/ascension_tracker_test.lua` (rules, languages, signature, mocked engine), client `goalsview_test.lua`.
 - Seen in a client (2026-11-26, V16): a level 1500 Mystic sees the four steps; "ascension" at the Ascendant Oracle marks
@@ -31015,6 +31015,20 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
   went on to a quest's alcove; the spawn blocks that `apexhunts` and its kind had renamed jumped to the end of the file.
 - Tests: `tools/ci/clean_install_test.py`; the fixes in the tests of each tool (`tools/install_content_areas_test.py` `second_install_checks`).
 
+### Backup and restore rehearsal in CI (B13)
+`.github/workflows/ops-restore.yml`, `tools/ci/ops_restore.sh`, `tools/ci/ops_seed.sql`. The layout of `docs/LAUNCH.md` on a throwaway runner (the
+system's MariaDB, the real backup units), with made-up data on the real schema.
+- **The commands come from the document.** The blocks of `docs/LAUNCH.md` marked `<!-- ops-restore: NAME -->` are read from the file and run. A block
+  that does not work turns the run red.
+- **Proven there.** The backup with and without a target. A copy encrypted with an age key of the run, in another folder. The drill, the return from a
+  dropped database with the off-site copy only, the runbook rollback, `config.lua` and `data/`, and a machine whose database account has another host.
+- **Compared by content.** Accounts, characters, items, houses, guilds and triggers row by row, then the whole database.
+- **Sabotage.** One changed item, one lost accent, one byte of a house item, an owner, a guild member, a trigger: each must turn the comparison red.
+- **Refused, with the data intact.** A cut, empty, plain, unfinished or still encrypted file, a wrong key, broken SQL, no account, a running game.
+- **`tools/restore.sh`.** `--check` reads the file. `--into NAME` fills a new database. `--replace` loads a scratch database, compares it, and only then
+  replaces the game's. A trigger whose account is missing gets the game's own (else MariaDB answers error 1449 when a character is deleted).
+- **Not proven.** The real engine on the restored data (a stand-in runs in its unit), the owner's target and key, ssh, gpg, the website. The Linux kit
+  (`/opt/chaos-trial`) neither: its database stops with the game, so `--replace` cannot run there.
 ## Monster level: no skull, no spread (O326, engine patch 0082)
 Owner 2026-10-29 (pt-BR): "monstros com caveira ainda estao muito fortes, tire a mecanica da caveira". Coordinator
 decision: no skull, and no weaker monsters on average; the complaint is the high rolls.
@@ -36387,7 +36401,7 @@ and 20, more at 25, 30 and 35" (en, pt-BR).
 
 Owner goal (2026-10-15): item acquisition and progression must be clear: how to evolve, what the goal is, what to do
 next, noob friendly. Every character (not only season characters) has a panel, Adventure > Next Goals (Próximos
-objetivos), and a compact tracker on screen (Adventure > Goal Tracker or the window's box toggles it). No talkaction.
+objetivos), and a compact tracker on screen (Adventure > Tasks > Quest Tracker or the window's box toggles it). No talkaction.
 
 - **Bands.** 13 level bands from 1 to 2000+ (`goals_config.lua` `bands`: 1, 20, 50, 100, 200, 300, 500, 800, 900, 1000,
   1300, 1600, 2000). Each has a name and a line, a gear path (where the next gear comes from: hunts, dungeons, vendors,
@@ -36594,12 +36608,12 @@ The pt-BR script the owner reads is `docs/ROTEIRO_QUEST_PRINCIPAL.md`, generated
 - **Existing characters.** At the first look (12 s after login): above level 500 the state is quiet (no tracker; Ysolde offers the door). Otherwise the steps the character has done already
   pass silently (no reward); a character that played before passes silently every step `silentGap` (40) levels below its own, and the kill, drop, visit, talk and spell steps up to its
   level; the rest stay open and pay. A character on the welcome path starts after the steps it did and its old path rests (state 2). Skip: a step's window is not skippable, "Skip chapter"
-  (window), "Skip main quest" (tracker, two clicks; Ysolde offers it again with "oath"); the boss door stays.
+  (window), "Skip main quest" (right click on the tracker's title; Ysolde offers it again with "oath"); the boss door stays.
   Owner decision 2026-12-03 ("pode manter a quest a partir do passo 102"): this rule stays. A character that played before starts where its level puts it
   (a level 500 character on step 102 in the O834 run); the passed steps pay nothing.
 - **Protocol** (goals channel 178, no new opcode): `welcome {title, step, count, chapter, chapterName, rows[{key, title, progress, target, state, hint, where, detail}]}` for the tracker;
   client to server `mqOpen`, `mqSkip {scope}`, `mqGo {step}`; server to client `mq {state, step, count, chapters, steps, epilogue}` chunked (`Chaos.sendChunked`). Client: `game_goals/mainquest.lua`,
-  `mainquest.otui`, Adventure > Main Quest, "Chapters and steps" under the tracker rows; pt-BR in `client_chaos_locale/pt_br.lua`. The mark over Ysolde's head: `ChaosPoi.markSources.mainquest`.
+  `mainquest.otui`, Adventure > Main Quest, "Chapters and steps" on the menu of the tracker's title; pt-BR in `client_chaos_locale/pt_br.lua`. The mark over Ysolde's head: `ChaosPoi.markSources.mainquest`.
   Unity: not planned (it would need the window, the tracker rows and the three actions on the goals handler).
 - **Tests.** `tests/mainquest_test.lua` (config, validation, texts and placeholders against the configs, the resistance steps against `player_defence_config.lua`, progress of every
   condition, drops and pity, rewards, first look and veterans, the welcome import, skip, hooks present and guarded, the goals.lua calls), `tests/mainquest_boss_test.lua` (door, reward once,
@@ -40771,6 +40785,7 @@ never a guess.
 | `patch_notes` | `data/patchnotes/LAUNCHDATE.md` and `.pt-br.md` | | either missing; skipped (OK, "not checked") while no launch date is set |
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest database dump of the backup folder (`CHAOS_BACKUP_DIR/db/chaos-db-*.sql.gz`, `backup.sh`); a `.partial` of a killed run, the data archive and other files do not count | none | 24 hours old or more |
+| `offsite` | the copy off the machine (gate B13), the same with `--beta`: a target in the env file (`CHAOS_BACKUP_REMOTE` or `CHAOS_BACKUP_RSYNC`) and `.offsite_last` of the backup folder, which `backup_offsite.sh` writes with its log line `offsite: done`. The target is not asked and never printed | no target ("offsite: not configured" proves nothing), nothing ever sent, no database dump in the last copy, 26 hours old or more | the copy is not encrypted |
 | `checkout` | the checkout of `CHAOS_REPO`: branch, short commit, clean or dirty | not a checkout | dirty, or not on `main` (a detached head at the commit `main` points to counts as main) |
 | `mc_salt` | the length of `CHAOS_MC_SALT` in the env file (the /ipallow salt, "Multi-client"; the value is never read out) | missing, empty or below 32 characters (every allowance would end at the next restart), or no env file | |
 
@@ -44699,7 +44714,9 @@ Note: the pinnacle model gives a fragment set in 2.77 hours (band 2.5-7). Fragme
 
 One window lists every unique, set piece, raid unique, card and pinnacle item by source.
 Each row is owned, seen or not yet, with the count and the first drop date.
-The pity panel shows the count of every source above, the pinnacle bosses too.
+The pity panel shows active sources only. Disabling a source preserves its count.
+Waystone bosses depend on tier maps and content rewards, independently of the Atlas.
+Pinnacle bosses keep their own counts even when chase pity is disabled.
 
 - Owned: a row of `chaos_collection_log`, a row of `chaos_conquest_seen`, or a Deck of Cards copy.
 - Seen: a bestiary kill of a monster that lists the item.

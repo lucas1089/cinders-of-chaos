@@ -3948,6 +3948,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Next 2 Conquest Tokens in %d min"] = "Próximos 2 Conquest Tokens em %d min",
   -- game_goals (goals.lua, goals.otui, tracker.otui, goalsview.lua; run-time menu keys "Next Goals", "Goal Tracker")
   ["Next Goals"] = "Próximos objetivos",
+  ["Click: fold. Drag: move. Right click: more options."] = "Clique: recolher. Arraste: mover. Botão direito: mais opções.",
+  ["Hide quest tracker"] = "Esconder o Quest Tracker",
   ["Goal Tracker"] = "Rastreador de objetivos",
   ["Next Goals (%d) +"] = "Próximos objetivos (%d) +",
   ["Ascension (%d) +"] = "Ascensão (%d) +",

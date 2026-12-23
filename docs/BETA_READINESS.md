@@ -64,7 +64,7 @@ Esse comportamento está implementado em `guildwar_core.lua` e `guildwar.lua` (c
 | B10 | **Site no ar.** SMTP, reCAPTCHA, nginx com `limit_req`. | Dono, dev | Cadastro com captcha. E-mail de recuperação chega. |
 | B11 | **Título "Beta Tester".** `beta_config.lua` `tester.windows` com a janela do beta. | Dev (o código ainda tem a janela antiga; falta entrar a nova e ver ao vivo) | Uma conta que entra na janela aparece em `chaos_beta_testers`. |
 | B12 | **Teste de fumaça, qui 28/01, 20:00.** Servidor fechado para jogadores. | Dono | Entrar, loja com moedas de teste, orbe de criação, banco, baú, uma fenda e um ponto no Rift Atlas, uma masmorra, um bug reportado por conta normal. |
-| B13 | **Backups e um ensaio de restauração.** | Dono destino e chave, dev | `backup.log` com dump e linhas `offsite:`. Restauração de docs/LAUNCH.md seção 7. |
+| B13 | **Backups e um ensaio de restauração.** | Dono destino e chave, dev | `backup.log` com dump e a linha `offsite: done`, e o ensaio de docs/LAUNCH.md seção 7 feito com essa cópia. `offsite: not configured` não vale. No app, Conferir beta mostra `offsite` como OK. Na CI, `ops-restore.yml` ensaia com dados inventados: não substitui o ensaio no host. |
 | B14 | **Unidades systemd, watchdog, failsafe, alertas.** | Dev | `kill -9` do motor: volta em até 7 s, com alerta. O dono mudou a meta de 5 para 7 s em 22/12/2026. O código ainda não mudou na `main`. `chaos_health.py --test-alert` posta. |
 | B15 | **Firewall.** | Dev | `nmap` de fora: só as portas do jogo, 80 e 443. |
 | B16 | **Equipe do beta: só o dono.** | Dono | Horário aprovado em 22/12 (docs/BETA.md seção 10). Falta postar o texto da 10.5. O dono abre o painel no servidor do beta. |

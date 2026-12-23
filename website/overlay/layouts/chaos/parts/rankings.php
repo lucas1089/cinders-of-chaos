@@ -4,6 +4,9 @@
  * which draws stock job pictures. Read-only, cached like the parent's.
  */
 $chaosH = static function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
+if (!function_exists('chaos_t')) {
+	function chaos_t(string $en, ...$args): string { return $args ? vsprintf($en, $args) : $en; }
+}
 $chaosIgnoreGroup = (int)($config['highscore']['ignoreGroupId'] ?? 2);
 
 $chaosTopCache = new Cache('engine/cache/chaosTopPlayers');
@@ -36,7 +39,7 @@ $chaosName = static function (int $vocation): string {
 $chaosRank = static fn (int $i): string => 'sh-rank-' . ($i <= 3 ? $i : 'n');
 ?>
 <div class="sh-panel">
-	<div class="sh-panel-title"><i class="fa fa-trophy"></i> <?= t('void.rank.players') ?></div>
+	<div class="sh-panel-title"><?= t('void.rank.players') ?></div>
 	<ul class="sh-player-list" style="padding:8px 12px 2px;">
 		<?php if ($chaosTop): foreach ($chaosTop as $i => $p): $rank = $i + 1; ?>
 			<li>
@@ -49,11 +52,11 @@ $chaosRank = static fn (int $i): string => 'sh-rank-' . ($i <= 3 ? $i : 'n');
 			<li><span class="sh-rank-name"><?= t('common.nothing') ?></span></li>
 		<?php endif; ?>
 	</ul>
-	<a href="page?plugin=chaos&amp;p=leaderboards" class="sh-see-more"><i class="fa fa-list"></i> Leaderboards</a>
+	<a href="page?plugin=chaos&amp;p=leaderboards" class="sh-see-more"><?= $chaosH(chaos_t('Leaderboards')) ?></a>
 </div>
 
 <div class="sh-panel">
-	<div class="sh-panel-title"><i class="fa fa-shield"></i> <?= t('void.rank.guilds') ?></div>
+	<div class="sh-panel-title"><?= t('void.rank.guilds') ?></div>
 	<div style="padding:8px 12px 2px;">
 		<?php if ($chaosGuilds): foreach ($chaosGuilds as $i => $g): $rank = $i + 1; ?>
 			<div class="sh-guild-item">
@@ -68,5 +71,5 @@ $chaosRank = static fn (int $i): string => 'sh-rank-' . ($i <= 3 ? $i : 'n');
 			<div class="sh-guild-item"><span class="sh-guild-name"><?= t('common.nothing') ?></span></div>
 		<?php endif; ?>
 	</div>
-	<a href="topguilds" class="sh-see-more"><i class="fa fa-list"></i> <?= t('void.rank.view_full') ?></a>
+	<a href="topguilds" class="sh-see-more"><?= t('void.rank.view_full') ?></a>
 </div>

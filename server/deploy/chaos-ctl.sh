@@ -356,7 +356,7 @@
 #                               Pack and the creator bonus against it (open: they wait, OK), client guard key and mode (presence
 #                               only, the key is never printed), the launch patch notes (skipped while open), counts of players /
 #                               accounts / coins in the database,
-#                               the newest backup, the checkout. --json: one JSON line. Changes nothing
+#                               the newest backup, its copy off this machine, the checkout. --json: one JSON line. Changes nothing
 #                               (server/deploy/launch_check.py)
 #   gm-logs [N] [PLAYER]        staff logs: "@staff" (names with a log), "@files" (SERVER/data/logs), "@commands PLAYER"
 #                               (the newest N lines of the base server's "<PLAYER> commands.log", newest first) and
