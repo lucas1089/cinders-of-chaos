@@ -6,6 +6,8 @@ between two statements. What is real: the Lua files, their SQL, the tables of se
 connections at once, a killed mariadbd. What is simulated: the game engine (logins, saving a character, the messages) and its
 reconnect rule (Database::executeQuery: connect again and send the same statement again).
   * the table of an old install gets its columns from server/sql/chaos_beta.sql and from beta.lua alone; its rows stay unpaid
+  * a running server with the code from before the states takes the new files by /reload scripts, with the old table and
+    without the SQL file; the same when MariaDB refuses the new columns at the first reload
   * the buckets of the balance are kept, whatever order MariaDB assigns the columns in
   * a server that dies before or after any statement, and one that gets an error for a statement that was written
   * several logins of one account and the panel at the same moment (held at a barrier before every statement)
@@ -44,7 +46,7 @@ end
 local cur, nextId = {}, 0
 db = {
 	escapeString = function(s) return "'" .. tostring(s):gsub("'", "''") .. "'" end,
-	query = function(q) return ask("Q", q) == "ok" end,
+	query = function(q) return ask("Q", q or "") == "ok" end, -- the engine reads nil as ""
 	storeQuery = function(q)
 		local a = ask("S", q)
 		if a == "no" then return false end
@@ -76,7 +78,7 @@ function dofile(path)
 	return realDofile(path)
 end
 MESSAGE_EVENT_ADVANCE = 19
-local events, timers, online = {}, {}, {}
+local events, timers, online, stores = {}, {}, {}, {}
 function CreatureEvent(name)
 	return {type = function() end, register = function(self) events[name] = self end}
 end
@@ -87,15 +89,22 @@ dofile("data/scripts/chaos/chaos_constants.lua")
 dofile("data/scripts/chaos/coin_buckets_core.lua")
 ChaosShop = {addCoins = function(acc, n, bucket)
 	return db.query(ChaosCoinBuckets.creditSql(Chaos.tables.shopCoins, acc, n, bucket)) end}
-dofile("data/scripts/chaos/beta.lua")
-dofile("data/scripts/chaos/admin/actions_chaos_currency.lua")
-for i = 1, #arg do
-	local kind, acc, guid, last = arg[i]:match("^(%a+):(%d+):(%d+):(%d+)$")
-	local shown, store = 0, {}
+local reloaded
+if os.getenv("OLD_CODE") then
+	reloaded = dofile("tests/fixtures/beta_before_states.lua")
+else
+	dofile("data/scripts/chaos/beta.lua")
+	dofile("data/scripts/chaos/admin/actions_chaos_currency.lua")
+end
+local function login(what)
+	local kind, acc, guid, last = what:match("^(%a+):(%d+):(%d+):(%d+)$")
+	local shown, store = 0, stores[guid] or {} -- the storages are saved with the character
+	stores[guid] = store
 	local p = {getId = function() return tonumber(guid) end, getGuid = function() return tonumber(guid) end,
 		getName = function() return "Tester" .. guid end, getAccountId = function() return tonumber(acc) end,
-		getLastLoginSaved = function() return tonumber(last) end, getStorageValue = function(_, k) return store[k] or -1 end,
-		setStorageValue = function(_, k, v) store[k] = v end, sendTextMessage = function() shown = shown + 1 end}
+		getLastLoginSaved = function() return tonumber(last) end, -- the engine reads a nil key as 0
+		getStorageValue = function(_, k) return store[k or 0] or -1 end, setStorageValue = function(_, k, v) store[k or 0] = v end,
+		sendTextMessage = function() shown = shown + 1 end}
 	online[tonumber(guid)] = p
 	if kind == "panel" then
 		ChaosAdminPending["chaos_currency.beta_give"].handler(p, {player = p})
@@ -107,6 +116,13 @@ for i = 1, #arg do
 	for _, e in ipairs(t) do e[1](e[2], e[3]) end
 	io.stdout:write("\1L\t", acc, "\t", tostring(shown), "\n")
 	io.stdout:flush()
+end
+for i = 1, #arg do
+	if arg[i] == "reload" then -- /reload scripts
+		for _, f in ipairs(reloaded) do dofile("data/scripts/chaos/" .. f) end
+	else
+		login(arg[i])
+	end
 end
 '''
 
@@ -281,6 +297,45 @@ def test_old_install(w):
     check(len(engines) == 2, 'both tables are InnoDB: %r' % (engines,))
 
 
+def test_reload(w):
+    """`install_all.py --only files`, then /reload scripts (docs/LAUNCH.md "Hotfix without a restart"): the old code is in
+    memory, its table has no new columns, nobody ran the SQL file."""
+    old = {'OLD_CODE': '1'}
+    w.sql('DROP TABLE IF EXISTS chaos_beta_grants')
+    w.sql('DELETE FROM chaos_shop_coins')
+    shown, _, _ = w.run([w.new(1), 'reload', w.new(1), w.new(2), w.new(2), 'reload', w.new(3), w.new(2)], env=old)
+    got = [(w.coins(a), shown.get(a)) for a in (1, 2, 3)]
+    check(got == [(COINS, 1)] * 3, 'reload over the old code: every account has its coins and one line: %r' % got)
+    states = dict(w.sql('SELECT account_id, state FROM chaos_beta_grants'))
+    check(states == {1: 'legacy', 2: 'paid', 3: 'paid'}, 'reload over the old code: states %r' % states)
+
+    # another connection holds the table while the reload wants its columns: MariaDB refuses the ALTER (lock wait timeout)
+    w.sql('DROP TABLE chaos_beta_grants')
+    w.sql('DELETE FROM chaos_shop_coins')
+    w.sql(OLD_TABLE)
+    w.sql('SET GLOBAL lock_wait_timeout = 1')
+    holder = w.connect()
+    holder.autocommit(False)
+    try:
+        with holder.cursor() as c:
+            c.execute('SELECT * FROM chaos_beta_grants')
+        seen = []
+
+        def release(n, q):
+            if n == 1:
+                seen.append(w.sql("SHOW COLUMNS FROM chaos_beta_grants LIKE 'state'"))
+                holder.rollback()
+        first = w.new(5)
+        again = first.rsplit(':', 1)[0] + ':1690000000'
+        shown, _, _ = w.run(['reload', first, 'reload', again, w.new(5)], hook=release, env=old)
+        check(len(seen) == 1 and not seen[0], 'the first reload got no columns: %r' % seen)
+        check(w.coins(5) == COINS and shown.get(5) == 1, 'columns refused at the first reload: the same character gets the '
+              'coins at a later login: %d coins, %r lines' % (w.coins(5), shown.get(5)))
+    finally:
+        holder.close()
+        w.sql('SET GLOBAL lock_wait_timeout = DEFAULT')
+
+
 def test_buckets(w):
     w.clear()
     w.sql('INSERT INTO chaos_shop_coins (account_id, coins, bought, pass) VALUES (1, 1000, 300, 100), (2, 100, 300, 50)')
@@ -387,7 +442,7 @@ def main():
         w = World(pymysql, lua, tmp)
         try:
             print('MariaDB ' + w.sql('SELECT VERSION()')[0][0])
-            for test in (test_old_install, test_buckets, test_faults, test_races, test_killed_database):
+            for test in (test_old_install, test_reload, test_buckets, test_faults, test_races, test_killed_database):
                 print(test.__name__)
                 try:
                     test(w)
