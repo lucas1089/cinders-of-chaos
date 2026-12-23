@@ -61,7 +61,7 @@ cap = WG.pick_monsters([35, 55], [], random.Random(1), k=2, ceiling=40)
 ok(all(mons[n.lower()]['level'] <= 40 for n in cap), 'ceiling: no monster above it while k remain (%s)' % cap)
 ok(WC.zone_decoration('lava_field') == 'dense' and WC.zone_decoration('forest') == 'normal', 'dense biomes')
 
-# the paving of a city (O1096) on a small field: two buildings, a tree in the way, a rock, a chest nobody may pave over
+# the paving of a city (O1101) on a small field: two buildings, a tree in the way, a rock, a chest nobody may pave over
 STREET, LAMPS = WC.street_grounds('earth', 105)
 ok(STREET and LAMPS and WC.street_grounds('hell', 105)[0] and WC.street_grounds('hell', 105)[0] != STREET, 'a street ground and a lamp by theme')
 GRASS, ROCK = 4526, 919
@@ -324,7 +324,7 @@ ok(not [f for f in got if 'outside a building' in f] and [f for f in got if 'wil
    'a named outdoor NPC may stand outside, never on wild ground')
 del WC.OUTDOOR_NPCS[n0['name']]
 n0['at'] = keep_at
-# the streets of the cities (O1096): the ground outside every door of the first floor is paved, and the pieces of a ground's
+# the streets of the cities (O1101): the ground outside every door of the first floor is paved, and the pieces of a ground's
 # border lie on no tile of the land's dressing
 for c_ in cities:
     r_ = areas[c_['area']]['res']

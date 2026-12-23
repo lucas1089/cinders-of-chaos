@@ -1312,7 +1312,7 @@ class Surface:
                 fams.setdefault(d['family'], dict(z=d['z'], grounds=[[d['ground'], 1]]))
                 pieces.setdefault(d['family'], dict(d['pieces']))
                 rules.setdefault(d['family'], {'*': d['family']})
-            # O1096: the swamp and lava grounds of the nature set (O880) with their edges: a bog or an ember crust met the
+            # O1101: the swamp and lava grounds of the nature set (O880) with their edges: a bog or an ember crust met the
             # land with a plain cut
             nat = cfg.get('nature') or {}
             if nat.get('families') and (client_pair or 0) >= nat['pair']:

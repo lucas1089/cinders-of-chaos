@@ -93,13 +93,13 @@ def looks(mon):
 
 # ---- the shipped map: the owner's five picks of O768 and the two of O768b
 rows = M.read_map()
-OWNER = 7   # the rows after these are O1096: eleven hunt monsters off flat one-colour or misfit looks, each on a look of the pair nobody wore
+OWNER = 7   # the rows after these are O1101: eleven hunt monsters off flat one-colour or misfit looks, each on a look of the pair nobody wore
 check([r[0] for r in rows[:OWNER]] == ['Banshee', 'Werelion', 'Leaf Golem', 'White Lion', 'Hellhound', 'Wyrm', 'Rustheap Golem'],
       'the seven monsters of the owner, in order')
 check([r[2] for r in rows[:OWNER]] == [3744, 3745, 3746, 1041, 3280, 3348, 3119], 'the new looks: outfits 3744-3746, stock 1041, 3280, 3348 and 3119')
 check({r[0]: r[2] for r in rows[OWNER:]} == {
     'Rimeshroud Revenant': 3238, 'Hollowhorn': 3233, 'Veiled Crawler': 3217, 'Ashveil Hierarch': 3257, 'Golden Dragon': 3268, 'Celestial Wyrm': 3265,
-    'Gnarlback': 3355, 'Shadowcrystal Widow': 3318, 'Carrion Drake': 3346, 'Slagheart': 3220, 'Bellhelm Zealot': 3258}, 'the eleven looks of O1096')
+    'Gnarlback': 3355, 'Shadowcrystal Widow': 3318, 'Carrion Drake': 3346, 'Slagheart': 3220, 'Bellhelm Zealot': 3258}, 'the eleven looks of O1101')
 check(all(not 2237 <= r[2] <= 2384 and r[2] not in range(2227, 2232) for r in rows), 'no look the owner struck out')
 masked = {int(l.split(',')[0]) for l in open(os.path.join(HERE, '..', 'data', 'monster', 'look_masks.csv')) if l[:1].isdigit()}
 check(not masked & {r[2] for r in rows[OWNER:]}, 'the new looks have no colour mask: the old colour fields cannot tint them')
@@ -130,7 +130,7 @@ idle = I.load_idle()
 for n in (3744, 3745, 3746):
     check(idle.get(n, (False,))[0] and idle[n][1] == 4, 'look_idle.csv: %d has an idle group of 4 that moves' % n)
 walk = I.load_walklist()
-check(all(idle[r[2]][0] for r in rows[OWNER:]), 'the looks of O1096 move while they stand (look_idle.csv)')
+check(all(idle[r[2]][0] for r in rows[OWNER:]), 'the looks of O1101 move while they stand (look_idle.csv)')
 check(all(n in walk for n in (1041, 3280, 3348, 3119)),
       'the stock looks 1041, 3280, 3348 and 3119 walk in place while they stand (game_bossanimate, O534)')
 at86 = {r['name']: r['look'] for r in I.donor_rows(S.pool_rows(), C.PAIR_RELOOK_MONSTERS)[0]}
@@ -143,7 +143,7 @@ for n, lk in at86.items():
 check(all(worn[new] == [name] for name, _o, new in rows), 'every new look is worn by its monster alone at pair 86')
 
 # ---- the guard and the step end to end (synthetic server: base XML and Lua monsters on today's looks, the committed look, another)
-LATE = [(n, max(earlier.get(n, {o}))) for n, o, _new in rows[OWNER:]]   # today's look of each O1096 monster
+LATE = [(n, max(earlier.get(n, {o}))) for n, o, _new in rows[OWNER:]]   # today's look of each O1101 monster
 BX = LATE + [('Banshee', 3408), ('Hellhound', 3441), ('Leaf Golem', 567), ('Wilting Leaf Golem', 3473), ('Wyrm', 3453), ('Rustheap Golem', 603)]
 BL = [('White Lion', 3414), ('Werelion', 3444), ('Werelioness', 3446)]
 ptext = pool_text([('Banshee', 3408, ''), ('White Lion', 3414, ''), ('Werelion', 3444, ', head = 58, body = 2'), ('Werelioness', 3446, ''),

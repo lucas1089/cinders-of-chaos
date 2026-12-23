@@ -998,7 +998,7 @@ for msg in drive.problems() + drive.map_problems() + drive.write_map(check=True)
 # 3348 and Rustheap Golem on 3119 (O768b, owner 2026-12-18). Each old look
 # is the committed pool's; a monster of an earlier pair's map has the same committed look there and its earlier new look is replaced at
 # pair 86; no new look is a player look or worn by another monster (checked above at pair 86: no shared look, moves while it stands or
-# walks in place, not crowded). O1096: eleven more hunt monsters on looks of the pair; a monster that an earlier pair's map took off a look
+# walks in place, not crowded). O1101: eleven more hunt monsters on looks of the pair; a monster that an earlier pair's map took off a look
 # leaves it free
 import gen_relook_monsters as relook
 _omap = audit_shared_looks.load_relook()

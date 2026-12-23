@@ -44817,17 +44817,17 @@ talath pode ser maior". Options were shown in a video (V5b); the owner's picks:
 | Hellhound | 3183 | 3441 (purchased, pair 71) | 3280 | a stock look |
 | Wyrm | 3332 | 3453 (purchased, pair 71) | 3348 | a stock look: a winged drake (O768b) |
 | Rustheap Golem | 603 | 3460 (purchased, pair 71) | 3119 | a stock look: an armoured golem (O768b) |
-| Rimeshroud Revenant | 3234 | 3234 | 3238 | a frost-armoured hooded spectre (O1096) |
-| Hollowhorn | 2223 | 3404 | 3233 | a horned skull in red flame (O1096) |
-| Veiled Crawler | 2220 | 3402 | 3217 | a bone scorpion (O1096) |
-| Ashveil Hierarch | 2219 | 3401 | 3257 | a robed priest with ember veins (O1096) |
-| Golden Dragon | 1530 | 3315 | 3268 | a gold dragon (O1096) |
-| Celestial Wyrm | 1500 | 1500 | 3265 | a dragon with blue light (O1096) |
-| Gnarlback | 2224 | 3405 | 3355 | a plated, hunched beast (O1096) |
-| Shadowcrystal Widow | 2832 | 2832 | 3318 | a dark spider with an ember core (O1096) |
-| Carrion Drake | 2221 | 3403 | 3346 | a rotting drake (O1096) |
-| Slagheart | 1500 | 3392 | 3220 | a molten figure with sparks (O1096) |
-| Bellhelm Zealot | 1499 | 3391 | 3258 | a robed zealot (O1096) |
+| Rimeshroud Revenant | 3234 | 3234 | 3238 | a frost-armoured hooded spectre (O1101) |
+| Hollowhorn | 2223 | 3404 | 3233 | a horned skull in red flame (O1101) |
+| Veiled Crawler | 2220 | 3402 | 3217 | a bone scorpion (O1101) |
+| Ashveil Hierarch | 2219 | 3401 | 3257 | a robed priest with ember veins (O1101) |
+| Golden Dragon | 1530 | 3315 | 3268 | a gold dragon (O1101) |
+| Celestial Wyrm | 1500 | 1500 | 3265 | a dragon with blue light (O1101) |
+| Gnarlback | 2224 | 3405 | 3355 | a plated, hunched beast (O1101) |
+| Shadowcrystal Widow | 2832 | 2832 | 3318 | a dark spider with an ember core (O1101) |
+| Carrion Drake | 2221 | 3403 | 3346 | a rotting drake (O1101) |
+| Slagheart | 1500 | 3392 | 3220 | a molten figure with sparks (O1101) |
+| Bellhelm Zealot | 1499 | 3391 | 3258 | a robed zealot (O1101) |
 
 O768b, owner 2026-12-18 (pt-BR): "as sprites dos wyrms estão péssimas, mude pra outra", and for the Rustheap Golem "essa
 também". The candidates were free looks of pair 121: worn by no monster file of an installed server, no hunt row and no player.
@@ -46975,7 +46975,7 @@ order, so a hunt of level 1000 behind an empty stretch of 300 levels would not b
 - **A black position alone.** `fill_view_black` walks out from the tiles beside the black. A position with none beside it now
   takes the ground of the nearest tile.
 
-## Better looking campaign: streets, hell edges, no loose pieces, monster looks (O1096) (`tools/world_campaign.py`, `tools/world_continent.py`, `areagen_config.lua`, `monster_relook_looks.csv`)
+## Better looking campaign: streets, hell edges, no loose pieces, monster looks (O1101) (`tools/world_campaign.py`, `tools/world_continent.py`, `areagen_config.lua`, `monster_relook_looks.csv`)
 
 Owner 2026-12-23: "Make the visuals look better", then "Inclua tudo". The seven cities, the hunts and every hunt monster were drawn offline with the real pair 121; these are the worst things found that need no new art.
 
