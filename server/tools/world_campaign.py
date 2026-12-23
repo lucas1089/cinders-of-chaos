@@ -40,6 +40,7 @@ import random
 
 import area_plan_compile as PC
 import area_plan_core as C
+import campaign_shape as CS
 import world_continent as WCN
 import world_gen as WG
 
@@ -47,11 +48,14 @@ CAMPAIGN_MIN = 36000          # every tile at x and y >= this: above every insta
 CAMPAIGN_MAX = 65000
 GATE_ACTION_BLOCK = (47110, 47129)   # the action ids of the old act gates (O972); no gate is made since O974
 SMALL_CITY_HOUSES = 12        # up to this many houses: the O855 city plan; more: a core and districts
-QUARTER_SIZE = 30             # a quarter zone of a large city or a district: 30 x 30
-QUARTER_HOUSES = 4            # houses a quarter holds (five do not fit a 30 x 30 quarter every seed)
+QUARTER_SIZE = 32             # a quarter zone of a large city or a district: 32 x 32 (O1110: 30)
+QUARTER_HOUSES = 4            # houses a quarter holds (five do not fit a quarter every seed)
 CORE_HOUSES = 7 * QUARTER_HOUSES      # a large city's core: seven quarters round the plaza (temple, depot, shops on it)
 DISTRICT_HOUSES = 8 * QUARTER_HOUSES  # one district plan: eight quarters round its plaza (planner limit 40 buildings)
-DISTRICT_SIZE = 130           # a district plan's box (phase 2: 200 left wide rock between its quarters)
+DISTRICT_SIZE = 150           # a district plan's box (phase 2: 200 left wide rock between its quarters; O1110: 130 left no
+                              # room to move a quarter)
+QUARTER_KEEP, QUARTER_MOVE = 7, 10   # O1110: a quarter leaves its place in the grid by up to QUARTER_MOVE tiles each way, the
+                              # quarters and the plaza at least QUARTER_KEEP apart: streets bend, no town is a chessboard
 STREET_WIDTH = 3              # streets of a large city: plaza to quarter and quarter to neighbouring quarter
 TPROOM_SIZE = [19, 11]        # the teleport room of a campaign city: room for a portal per zone copy it serves
 PLAYERS_PER_COPY = 50         # default players one copy of a zone is made for (the server's cap per copy, later)
@@ -65,9 +69,10 @@ DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under
 DENSITY_PASSES = 3            # at most this many growth passes
 DENSITY_GOAL = 3.9            # audit_hunts.py SPARSE 3.0, PACKED 6.0) to about this
 STEP_CEILING = 1.9            # a zone's monsters below this x the level of the zone before (the danger step is 2.0)
-ZONE_DIV, ZONE_MAX = 3, 30    # a hunt zone of a campaign zone: a third of its box each way, at most 30 (phase 2: a quarter
-                              # read as thin blobs in a big box). O974: 30 is the plan schema's largest zone; the 44 of
-                              # phase 2 failed the schema on every zone, so each fell back to a quarter unseen
+ZONE_MAX = 30                 # the middle room, the arena and the ruins' square of a campaign zone: at most this many tiles
+RUINS_SIDE = 38               # the ruins' square of a zone
+HIGH_SIDE = (30, 38)          # the plateau's room, for one floor up and for two
+ZONE_WEBS = 4                 # webs of rooms tried for a zone before its plan is refused (O1110)
 DENSE_BIOMES = ('swamp', 'lava', 'sky', 'hell')   # biomes dressed dense (area_plan_decor.py DECOR 1.5)
 DUNGEON_FRAME = 2             # tiles of earth a dungeon zone keeps behind its walls on the surface (phase 2)
 ARENA_KIT = {'earth': ('marble_pillar', 'coal_basin'), 'sky': ('broken_pillars', 'big_coal_basin'),
@@ -264,8 +269,12 @@ def big_city_plan(city, cid, box, z, biome, seed, houses, shops, district=False)
     spots = [(x, y) for y in ys for x in xs if not (x == xs[1] and y in (ys[0], ys[1]))] if not district else \
         [(x, y) for y in ys for x in xs if not (x == xs[1] and y == ys[1])]
     nq = int(math.ceil(houses / float(QUARTER_HOUSES)))
+    qr = random.Random(WG.sub_seed(seed, 'quarters'))
+    move = [max(0, min(QUARTER_MOVE, ((d - 16 - 2 * q - 40) // 2 - QUARTER_KEEP) // 2)) for d in (W, H)]
     for k in range(nq):
         x, y = spots[k]
+        x = min(W - q - 5, max(5, x + qr.randint(-move[0], move[0])))
+        y = min(H - q - 5, max(5, y + qr.randint(-move[1], move[1])))
         zid = 'quarter_%d' % (k + 1)
         zones.append(dict(id=zid, floor=1, shape='room', size=[q, q], at=[x, y], role='camp', pz=True, ragged=True))
         paths.append({'from': 'plaza', 'to': zid, 'width': STREET_WIDTH, 'style': 'corridor'})
@@ -701,95 +710,103 @@ def zone_decoration(biome):
     return 'dense' if biome.startswith(DENSE_BIOMES) else 'normal'
 
 
-def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, theme, rng, boss_monster, spawn_target=0, band=None,
-              div=ZONE_DIV):
-    """one campaign zone: the camp (pz, the start) on the entry side, hunt zones on the other sides (and the middle and
-    two far corners when it is large), the boss room at the far end; deeper floors in the middle by stairs"""
+def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, theme, rng, boss_monster, spawn_target=0, band=None):
+    """one campaign zone (O1110: a web of rooms, campaign_shape.py): the camp (pz, the start) on the entry side, hunt
+    rooms along a winding spine and its arms, the boss room at the far end; deeper floors in the middle by stairs"""
     W, H = cz['size']
     F = cz.get('floors', 1)
-    zw, zh = max(9, min(ZONE_MAX, W // div)), max(8, min(ZONE_MAX, H // div))
-    zones = [dict(id='camp', floor=1, shape='room', size='small', place=WG.PLACE[entry], role='camp', pz=True)]
-    paths, conns, spawns, bl = [], [], [], []
     boss = cz.get('boss')
+    form = kind if kind in CS.SIZES else 'waste'
+    style = {} if form == 'dungeon' else dict(direct=True)
+    width = 3 if form == 'dungeon' else 4
+    zones, paths, conns, spawns, bl = [], [], [], [], []
     # deeper floors keep off the entry and exit rims (a quarter of the zone each): the link caves come in one floor
     # down under holes near those rims, so a deep floor there would stand in their way
     mx, my = max(18, W // 4), max(18, H // 4)
-    ax1 = mx if 'w' in (entry, exit_) else 3
-    ax2 = W - mx if 'e' in (entry, exit_) else W - 3
-    ay1 = my if 'n' in (entry, exit_) else 3
-    ay2 = H - my if 's' in (entry, exit_) else H - 3
+    ax1 = mx if 'w' in (entry, exit_) else CS.EDGE
+    ax2 = W - mx if 'e' in (entry, exit_) else W - CS.EDGE
+    ay1 = my if 'n' in (entry, exit_) else CS.EDGE
+    ay2 = H - my if 's' in (entry, exit_) else H - CS.EDGE
     aw, ah = ax2 - ax1, ay2 - ay1
     cx, cy = (ax1 + ax2) // 2, (ay1 + ay2) // 2
-
-    def side_room(d, rw, rh):
-        rw, rh = min(rw, aw // 3 - 4 if d in 'ew' else aw - 4), min(rh, ah // 3 - 4 if d in 'ns' else ah - 4)
-        rw, rh = max(8, rw), max(8, rh)
-        x = {'w': ax1, 'e': ax2 - rw}.get(d, cx - rw // 2)
-        y = {'n': ay1, 's': ay2 - rh}.get(d, cy - rh // 2)
-        return [rw, rh], [x, y]
-
     free = [d for d in 'nsew' if d not in (entry, exit_)]
-    bside = free[0] if free else 'n'
-    # the boss room goes on the deepest floor when a side room there holds the arena (ARENA_MIN), else on floor 1
-    bsz_, _bat = side_room(bside, min(ZONE_MAX, zw + 4), min(ZONE_MAX, zh + 4))
-    boss_deep = bool(boss) and F >= 2 and bsz_[0] >= ARENA_MIN[0] and bsz_[1] >= ARENA_MIN[1]
-    for d in [d for d in 'nesw' if d != entry]:
-        if d == exit_ and boss and not boss_deep:
-            zones.append(dict(id='boss', floor=1, shape='room' if kind == 'dungeon' else 'arena',
-                              size=[min(ZONE_MAX, max(ARENA_MIN[0], zw + 4)), min(ZONE_MAX, max(ARENA_MIN[1], zh + 4))],
-                              place=WG.PLACE[d], role='boss'))
-            paths.append({'from': 'camp', 'to': 'boss', 'width': 3})
-        else:
-            zones.append(dict(id='f1_' + d, floor=1, size=[zw, zh], place=WG.PLACE[d], ragged=True))
-            paths.append({'from': 'camp', 'to': 'f1_' + d, 'width': 3})
-    if F >= 2 or cz.get('ruins') or (W >= 90 and H >= 90):
-        cw_, ch_ = (min(ZONE_MAX, W // 3), min(ZONE_MAX, H // 3)) if cz.get('ruins') else (
-            (zw, zh) if div != ZONE_DIV else (max(9, zw * 2 // 3), max(8, zh * 2 // 3)))
-        zones.append(dict(id='f1_c', floor=1, size=[cw_, ch_], place='center', ragged=True,
-                          shape='room' if cz.get('ruins') else None))
-        if zones[-1]['shape'] is None:
-            del zones[-1]['shape']
-        paths.append({'from': 'camp', 'to': 'f1_c', 'width': 3})
-        if cz.get('ruins'):
-            bl = [dict(id='ruin_%d' % (i + 1), kind='house', zone='f1_c', pz=False) for i in range(cz['ruins'])]
-    if W >= 140 and H >= 140:
-        for k, place in enumerate(CORNERS[exit_]):
-            zid = 'f1_x%d' % (k + 1)
-            zones.append(dict(id=zid, floor=1, size=[max(9, zw - 6), max(8, zh - 6)], place=place, ragged=True))
-            # a boss room has one way in: a far corner then hangs off the hunt zone of its other side
-            other = next(d for d, nm in (('n', 'north'), ('s', 'south'), ('e', 'east'), ('w', 'west'))
-                         if nm in place and d != exit_)
-            src = 'f1_' + exit_ if not (boss and not boss_deep) else ('f1_' + other if other != entry else 'camp')
-            paths.append({'from': src, 'to': zid, 'width': 3})
-    for k in range(2, F + 1):
-        dw, dh = max(10, min(ZONE_MAX, aw // 3)), max(10, min(ZONE_MAX, ah // 3))   # the middle third: side rooms keep 3 tiles off
-        zones.append(dict(id='deep_%d' % k, floor=k, size=[dw, dh], at=[cx - dw // 2, cy - dh // 2], ragged=True))
-        conns.append({'type': 'stairs', 'from': 'f1_c' if k == 2 else 'deep_%d' % (k - 1), 'to': 'deep_%d' % k})
-        # a wing off the middle on a free side: one middle room alone is a boxy, mirrored floor
-        wing = 'deep_%d_w' % k
-        wf = [d for d in free if not (boss_deep and k == F and d == bside)] or free or ['s']
-        sz, at = side_room(wf[rng.randrange(len(wf))], max(9, zw - 4), max(8, zh - 4))
-        zones.append(dict(id=wing, floor=k, size=sz, at=at, ragged=True))
-        paths.append({'from': 'deep_%d' % k, 'to': wing, 'width': 3})
+    bside = free[rng.randrange(len(free))]
+    arena = min(ZONE_MAX, max(ARENA_MIN[0], min(W, H) // 4))
+    # the boss room goes on the deepest floor when it fits there beside the stairs' room, else on floor 1
+    dw, dh = max(12, min(ZONE_MAX, aw // 4)), max(12, min(ZONE_MAX, ah // 4))
+    span, own = (ah, dh) if bside in 'ns' else (aw, dw)
+    boss_deep = bool(boss) and F >= 2 and (span - own) // 2 >= ARENA_MIN[0] + CS.GAP and min(aw, ah) >= ARENA_MIN[0] + 4
     if boss_deep:
-        sz, at = side_room(bside, min(ZONE_MAX, zw + 4), min(ZONE_MAX, zh + 4))
-        zones.append(dict(id='boss', floor=F, shape='room' if kind == 'dungeon' else 'arena', size=sz, at=at, role='boss'))
-        paths.append({'from': 'deep_%d' % F, 'to': 'boss', 'width': 3})
-    hunt_zones = [z_['id'] for z_ in zones if z_['id'] not in ('camp', 'boss')]
-    # a spawn block is one pack of 2: the copy's spawn target spread over its hunt zones
+        arena = min(arena, (span - own) // 2 - CS.GAP)
+
+    leaf = ('camp', 'f1_c', 'f1_h') if cz.get('ruins') else ('camp', 'f1_h')
+
+    def floor_of(f, area, start, end, fixed, bossroom, prefix, arms=None):
+        if form == 'dungeon':
+            fixed = {zid: CS.snap(r, area) for zid, r in fixed.items()}
+        rooms, ways = CS.web(rng, area, form, start, end, fixed, bossroom, leaf, arms, prefix)
+        for zid, r in rooms.items():
+            row = dict(id=zid, floor=f, size=[r[2], r[3]], at=[r[0], r[1]])
+            if zid == 'camp':
+                row.update(shape='room', role='camp', pz=True)
+            elif zid == 'boss':
+                row.update(shape='arena', role='boss')
+            else:
+                row['ragged'] = True
+                if zid == 'f1_h' or zid == 'f1_c' and cz.get('ruins'):
+                    row['shape'] = 'room'
+            zones.append(row)
+        paths.extend(dict({'from': a, 'to': b, 'width': width}, **style) for a, b in ways)
+
+    full = (CS.EDGE, CS.EDGE, W - CS.EDGE, H - CS.EDGE)
+    camp = CS.side_spot(rng, entry, 9, 9, full, (0.2, 0.8))
+    fixed = dict(camp=camp)
+    if boss and not boss_deep:
+        fixed['boss'] = CS.side_spot(rng, exit_, arena, arena, full)
+        end = CS.middle(fixed['boss'])
+    else:
+        end = CS.middle(CS.side_spot(rng, exit_, 14, 14, full))
+    if F >= 2 or cz.get('ruins'):
+        cw, ch = (RUINS_SIDE, RUINS_SIDE) if cz.get('ruins') else (dw, dh)
+        fixed['f1_c'] = (cx - cw // 2, cy - ch // 2, cw, ch)
+    high = form != 'dungeon' and cz.get('plateaus')
+    if high:
+        # the plateau's own room, whole and at the end of a way: a lip and its ramps need the floor to themselves
+        side = HIGH_SIDE[1 if high == 2 else 0]
+        for _ in range(200):
+            r = (rng.randint(full[0], full[2] - side), rng.randint(full[1], full[3] - side), side, side)
+            if all(CS.apart(r, q) for q in fixed.values()):
+                fixed['f1_h'] = r
+                break
+    if cz.get('ruins'):
+        bl = [dict(id='ruin_%d' % (i + 1), kind='house', zone='f1_c', pz=False) for i in range(cz['ruins'])]
+    fixed_1 = fixed
+    floor_of(1, full, CS.middle(camp), end, fixed, 'boss' if boss and not boss_deep else None, 'f1_')
+    inner = (ax1, ay1, ax2, ay2)
+    for k in range(2, F + 1):
+        name = 'deep_%d' % k
+        fixed = {name: (cx - dw // 2, cy - dh // 2, dw, dh)}
+        last = boss_deep and k == F
+        way = bside if last else free[rng.randrange(len(free))]
+        if last:
+            fixed['boss'] = CS.side_spot(rng, bside, arena, arena, inner)
+        end = CS.middle(fixed['boss'] if last else CS.side_spot(rng, way, 14, 14, inner))
+        start = CS.middle(CS.side_spot(rng, OPP[way], 14, 14, inner))
+        conns.append({'type': 'stairs', 'from': 'f1_c' if k == 2 else 'deep_%d' % (k - 1), 'to': name})
+        floor_of(k, inner, start, end, fixed, 'boss' if last else None, name + '_')
+    hunt_zones = [z_ for z_ in zones if z_['id'] not in ('camp', 'boss')]
+    # a spawn block is one pack of 2: the copy's spawn target spread over its hunt rooms
     want = 2 * int(math.ceil(spawn_target / float(len(hunt_zones)))) if spawn_target else 0
-    for i, zid in enumerate(hunt_zones):
-        zz = next(z_ for z_ in zones if z_['id'] == zid)
-        sw, sh = zz['size'] if isinstance(zz['size'], list) else (zw, zh)
-        per = max(2, (sw * sh) // 45, want)
-        spawns.append(dict(zone=zid, monster=monsters[i % len(monsters)], count=per, pack=2 if per >= 4 else 1,
+    for i, zz in enumerate(hunt_zones):
+        per = max(2, (zz['size'][0] * zz['size'][1]) // 45, want)
+        spawns.append(dict(zone=zz['id'], monster=monsters[i % len(monsters)], count=per, pack=2 if per >= 4 else 1,
                            respawn=90, spread=True))
     if boss:
         spawns.append(dict(zone='boss', monster=monsters[-1], count=2, respawn=300))
     plan = dict(schema=C.SCHEMA_ID, id=cz['id'], name=cz['name'], biome=biome, size=[W, H], floors=F, roof=False,
                 decoration=cz.get('decoration') or zone_decoration(biome),
-                level=list(band or cz['level']), seed=seed, repair_reach=True, origin=dict(x=box[0], y=box[1], z=z), zones=zones,
-                paths=paths, spawns=spawns, entry=dict(zone='camp'),
+                level=list(band or cz['level']), seed=seed, repair_reach=True, slivers=True,
+                origin=dict(x=box[0], y=box[1], z=z), zones=zones, paths=paths, spawns=spawns, entry=dict(zone='camp'),
                 exit=dict(zone='camp', to=dict(x=exit_to[0], y=exit_to[1], z=exit_to[2])))
     if boss_monster:
         plan['boss'] = dict(zone='boss', monster=boss_monster, respawn=BOSS_RESPAWN, title=boss)
@@ -799,17 +816,18 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
         plan['buildings'] = bl
         plan['ruin'] = 55
     if kind != 'dungeon':
-        fz = [z_['id'] for z_ in zones if z_['floor'] == 1 and z_['id'].startswith('f1_') and z_['id'] != 'f1_c']
-        if cz.get('water') and fz:
-            plan['water'] = dict(lakes=[dict(zone=fz[rng.randrange(len(fz))], radius=[2, 3])])
-        if cz.get('plateaus') and fz and zw >= 14 and zh >= 14:
+        if 'f1_h' in fixed_1:
             # O974: `plateaus: 2` raises two floors (a second tier), so a zone climbs as well as goes down
-            hi_ = 2 if cz.get('plateaus') == 2 and min(zw, zh) >= 21 else 1
+            hi_ = 2 if high == 2 else 1
             lo_ = 17 if hi_ == 2 else 8
-            plan['plateaus'] = dict(count=1, size=[lo_, max(lo_, min(lo_ + 4, min(zw, zh) - 4))], height=hi_,
-                                    ramps=1, zones=[fz[rng.randrange(len(fz))]])
+            plan['plateaus'] = dict(count=1, size=[lo_, lo_ + 4], height=hi_, ramps=1, zones=['f1_h'])
             if cz.get('waterfalls'):
                 plan['waterfalls'] = dict(count=1)
+        # the lakes in the two largest rooms of floor 1, off the stairs' room and the plateau
+        big = sorted((z_ for z_ in hunt_zones if z_['floor'] == 1 and z_['id'] not in ('f1_c', 'f1_h')),
+                     key=lambda z_: (-min(z_['size']), z_['id']))
+        if cz.get('water') and big:
+            plan['water'] = dict(lakes=[dict(zone=z_['id'], radius=[2, 3]) for z_ in big[:2]])
     return plan
 
 
@@ -1118,17 +1136,15 @@ def _compile_zone_task(cz, box, z0, zb, kind, seed, mlist, entry, exit_, landing
     def run():
         zrng = random.Random()
         zrng.setstate(zrng_state)
-        for div in ((4,) if kind == 'dungeon' else (ZONE_DIV, 4)):
-            st_ = zrng.getstate()
-            plan = zone_plan(cz, box, z0, zb, kind, WG.sub_seed(seed, cz['id']), mlist, entry, exit_,
-                             landing, theme, zrng, boss_m, spawn_target=target, band=band, div=div)
+        for again in range(ZONE_WEBS):
+            plan = zone_plan(cz, box, z0, zb, kind, WG.sub_seed(seed, cz['id'] + (':%d' % again if again else '')), mlist,
+                             entry, exit_, landing, theme, zrng, boss_m, spawn_target=target, band=band)
             try:
                 plan, res = WG.compile_or_fail(plan, client_pair, None, zone_tries())
                 break
             except WG.WorldError:
-                if div == 4:
+                if again == ZONE_WEBS - 1:
                     raise
-                zrng.setstate(st_)
         warns = []
         dens = hunt_density(res, boss_m)
         for _grow in range(DENSITY_PASSES):
@@ -1975,8 +1991,19 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
     gravel = set(v for v in ((cfg.get('pieces') or {}).get('gravel') or {}).values() if isinstance(v, int))
     ways = {tuple(t) for g in entries for t in g['tiles']} | {tuple(g['at']) for g in entries}
     ways |= {tuple(o[k]) for rec in conts for o in rec['openings'] for k in ('land', 'inner')}
-    dropped, cleared = reopen_blocked(tiles, walk, block_pieces(client_pair), [conts[0]['temple']], ids, soft=gravel,
-                                      keep=ways)
+    ways |= {tuple(cp['entry']) for rec in conts for zr in rec['zones'] for cp in zr['copies']}      # O1110
+    ways |= {tuple(zr['start']) for rec in conts for zr in rec['zones']}
+    # O1110: a hunt cut off on foot looked reached through its city's teleport and was never joined: the join asks for the
+    # way on foot, so each block of copies (reached by a portal alone) starts from the entry of its first hunt
+    world_portals = {tuple(p['at']) for p in portals} | {tuple(a['res']['exit']['at']) for a in areas if a['res'].get('exit')}
+    firsts = {}
+    for rec in conts:
+        for zr in rec['zones']:
+            for cp in zr['copies']:
+                if cp['copy']:
+                    firsts.setdefault((zr['act'], cp['copy']), tuple(cp['entry']))
+    dropped, cleared = reopen_blocked(tiles, walk, block_pieces(client_pair), [conts[0]['temple']] + sorted(firsts.values()),
+                                      ids, soft=gravel, keep=ways, portals=world_portals)
     surf.opened = {k for k in cleared if k in tiles}
     if dropped or cleared:   # O988: a blocking piece on a walkable tile: not walkable, or its piece off where it cut a way
         W('blocking pieces: %d tile(s) no longer counted walkable, %d cleared of their piece to keep a way open (first %s)' % (
@@ -1988,7 +2015,6 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         if n:
             E('map fault %s: %d tile(s), first at %s' % (kind, n, ', '.join('%d,%d,%d' % tuple(p) for p in at[:3])))
     edges_all = WG.map_edges(tiles, walk, ids)
-    world_portals = {tuple(p['at']) for p in portals} | {tuple(a['res']['exit']['at']) for a in areas if a['res'].get('exit')}
     cont_of = {k: areas[ai]['cont'] for k, ai in owner.items()}
     foot = [e for e in edges_all if e[0] not in world_portals]
     # O974: nothing sealed: one reach on foot from the first temple over every continent (the link areas join them)
@@ -2339,25 +2365,29 @@ def block_pieces(client_pair):
     return {i for i in out if i >= 100}   # the wall tables also hold counts and weights
 
 
+STAIR_TOP = 411   # the ground at the top of the stone stairs (area_plan_plateau.py)
 POCKET = 64   # O988: a walkable part this small cut off by blocking pieces is dropped (ground nobody stands on), not joined
 
 
-def reopen_blocked(tiles, walk, block_ids, starts, ids, soft=(), keep=()):
+def reopen_blocked(tiles, walk, block_ids, starts, ids, soft=(), keep=(), portals=()):
     """O988: the live walk of run 48904183289 found the link cave of the Great Staircase walled off from the land: the
     last pass laid a dirt wall or a gravel edge on a tile the build still counted walkable. Every such tile leaves the
     walkable set. A part that is then cut off from the starts (the first temple: one reach over every continent, O974)
     of POCKET tiles or fewer leaves it too; a bigger one is joined again by taking the pieces off the fewest blocked
     tiles between (a breadth-first walk over them, first over the tiles without a `soft` piece, the mountain's gravel
     edge, whose removal shows the black under the mountain). A tile of `keep` (the ways the build laid on purpose) keeps
-    walkable and loses its piece. -> (dropped, cleared) tile sets"""
+    walkable and loses its piece. `portals`: the teleport tiles, no way on foot (O1110). -> (dropped, cleared) tile sets"""
     from collections import deque
     blocked = {k for k in walk if any(i in block_ids for i, _a in tiles[k]['items'])} if block_ids else set()
     if not blocked:
         return set(), set()
-    must = blocked & set(keep)   # a way the build laid (an act passage, an opening): its piece comes off
+    # O1110: a tile that changes the floor and the tile it leads to are ways too (a gravel edge on the foot of a hill's
+    # stairs cut the whole top off: the join below walks one floor only)
+    keep = set(keep) | {k for e in WG.map_edges(tiles, walk, ids) if e[0] not in portals for k in e}
+    must = blocked & keep        # a way the build laid (an act passage, an opening, a stair): its piece comes off
     blocked -= must
     walk -= blocked
-    edges = WG.map_edges(tiles, walk, ids)
+    edges = [e for e in WG.map_edges(tiles, walk, ids) if e[0] not in portals]
     reached = set()
     for st in starts:
         if tuple(st) in walk and tuple(st) not in reached:
@@ -2368,7 +2398,7 @@ def reopen_blocked(tiles, walk, block_ids, starts, ids, soft=(), keep=()):
     while rest:
         comp = set(C.tile_reach(rest, next(iter(rest)), (), edges))
         rest -= comp
-        if len(comp) <= POCKET:
+        if len(comp) <= POCKET and not comp & must:     # O1110: a kept way is joined, never left as a pocket of one tile
             pockets |= comp
     lost -= pockets
     walk -= pockets
@@ -2770,7 +2800,8 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
         nbs = ((x, y - 1, z), (x + 1, y - 1, z), (x + 1, y, z), (x + 1, y + 1, z), (x, y + 1, z), (x - 1, y + 1, z),
                (x - 1, y, z), (x - 1, y - 1, z))    # C.D8
         for q in nbs:
-            if q not in tiles:
+            # O1110: the top of a stair at a hill's edge has no floor beside it, the floor below shows there
+            if q not in tiles and not (g == STAIR_TOP and shows_below(q)):
                 add('void_edge', k)
                 break
         f = fam_get(g)

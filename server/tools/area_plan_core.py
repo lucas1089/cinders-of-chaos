@@ -1004,7 +1004,9 @@ def layout(plan, cat):
             cx, cy = center(r)
             rad = core_radius(r)
             target = center(rects[low['id']]) if low['id'] in rects else (cx + 2, cy + 1)
-            taken = [(l['x'], l['y']) for l in links if l['floor'] == f] + ([arrival] if arrival else [])
+            # O1110: the links of the floor above end on this floor at the same x, y: a stair down on the foot of the
+            # stair up shared one tile, and the step only led up (the third floor of a hunt was cut off)
+            taken = [(l['x'], l['y']) for l in links if l['floor'] in (f - 1, f)] + ([arrival] if arrival else [])
             cand = []
             for y in range(r[1] + 1, r[3] - 1):
                 for x in range(r[0] + 1, r[2]):
@@ -1046,6 +1048,8 @@ def layout(plan, cat):
                     c += 1000 if byid[zid].get('role') == 'boss' else 1
             return c
         opts = [[ca, (cb[0], ca[1]), cb], [ca, (ca[0], cb[1]), cb]]
+        if p.get('direct'):
+            opts = [[ca, cb]] * 2     # O1110: one line, no bend (a tunnel winds along it)
         costs = [cost(o) for o in opts]
         k = 0 if costs[0] < costs[1] else 1 if costs[1] < costs[0] else rng.randrange(2)
         isl = plan.get('islands')     # O1054: on the sea floor the paths are straight bridges

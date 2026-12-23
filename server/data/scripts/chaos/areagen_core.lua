@@ -1117,6 +1117,41 @@ local function lobeOutline(F, r, x1, y1, x2, y2, cx, cy, mark)
 	end
 end
 
+-- O1110: the rock slivers of 1-2 cells between open cells become open (off the boss room, whose door stays one)
+local function openSlivers(F)
+	local grown, more = {}, {}
+	for i in pairs(F.open) do
+		local x, y = xy(F, i)
+		for dy = -1, 1 do
+			for dx = -1, 1 do
+				if inside(F, x + dx, y + dy) then
+					grown[idx(F, x + dx, y + dy)] = true
+				end
+			end
+		end
+	end
+	for i in pairs(grown) do
+		if not F.open[i] then
+			local x, y = xy(F, i)
+			local all = x >= 3 and y >= 3 and x <= F.w - 2 and y <= F.h - 2
+			for _, d in ipairs(D8) do
+				all = all and inside(F, x + d[1], y + d[2]) and grown[idx(F, x + d[1], y + d[2])] or false
+			end
+			for _, rm in ipairs(F.rooms) do
+				if rm.kind == "boss" and x >= rm.x1 - 2 and x <= rm.x2 + 2 and y >= rm.y1 - 2 and y <= rm.y2 + 2 then
+					all = false
+				end
+			end
+			if all then
+				more[#more + 1] = i
+			end
+		end
+	end
+	for _, i in ipairs(more) do
+		F.open[i], F.corridor[i] = true, true
+	end
+end
+
 -- break the straight runs of the outline: where one side of the walkable design runs straight for more than maxRun
 -- cells, a 3-cell-wide bump pushes out 2 cells every 6-7 cells (the floor closes 1-2 cell notches, so smaller ones vanish) (never next to a boss room, never into the rim). Three
 -- passes, so the bumps' own sides stay short too. Owner rule "Asymmetric areas" (docs/MAP_GUIDE.md).
@@ -1435,6 +1470,12 @@ local function plannedLayout(F, r, p, required)
 			end
 		end
 		breakRuns(F, r, 3, keep)
+		if p.slivers then
+			-- O1110 (plan field slivers): rock of one or two tiles between two ways is opened, so what is left between
+			-- them is a wall of its own; the runs breakRuns measured on the closed shape are then the floor's own
+			openSlivers(F)
+			breakRuns(F, r, 3, keep)
+		end
 	end
 end
 

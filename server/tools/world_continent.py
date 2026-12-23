@@ -46,7 +46,8 @@ TURN = 2.0                  # radians an act turns off the one before (O974: act
 SPREAD_HEAD = 0.2           # the zones of an act: this share of the act's heading, the rest away from its middle
 SPREAD_NOISE = 1.0          # and this much noise (radians): branches to all sides (O974; O972: 0.55 and 0.6)
 OPEN_REACH = (14, 30)       # land this far round an area, the edge wandering by two noises (O972: 18-30)
-CLOSE = 30                  # and every gap between two areas of a grid narrower than twice this filled (a closing)
+CLOSE = 14                  # and every gap between two areas of a grid narrower than twice this filled (a closing; O1110: 30 made round lumps of the
+                            # land, 14 leaves its gulfs and necks)
 COAST_WATER = 4             # then this band of water / lava (the void on the Sky)
 SEA = (4, 9)                # O976: the sea wanders 4-9 tiles wide by noise, its outer edge rounded (no steps)
 SEA_ROUND = 2               # the sea mask is opened and closed by a disk this wide: an organic outer edge
@@ -69,11 +70,13 @@ CORRIDOR = 14               # O1083: on the way from a box to the one it grew fr
 LINK_SIZE = (60, 52)        # a link area between two continents (the great stair, the descent, a pass)
 LINK_FLOOR = (34, 26)       # its room on each floor
 COPY_GAP = 24
+COPY_COLUMNS = 4             # a copy stands under its act or up to this many blocks further east (O1110)
 LAND_DENSITY = 1.8          # monsters a 100 walkable land tiles (the profile: half a hunt's median)
 LAND_PACK = 2
 LAND_SPAWN_GAP = 7
 PZ_KEEP = 12                # no land spawn this near a protection zone tile
 ROAD_KEEP = 2               # nor this near a road or a gate passage
+NOISE_GAIN = 0.87           # brings noise_field to the spread of the waves it was before O1110 (a deviation of 0.46)
 GROVES = 0.62               # noise over this: a grove of the theme's blockers
 SPRINKLE = 0.0              # share of open land with a walkable sprinkle (O974 0.10; O976: dress_land, the zone's kit)
 SCATTER = 0.0               # share of the scatter lattice with a lone blocker (O974 0.20; O976: dress_land)
@@ -371,7 +374,9 @@ def act_region_box(lay, act_id):
 
 
 def copy_blocks(lay, copies_of):
-    """the instances of each act stacked south of everything that shares their columns: {(act, i): (dx, dy, block)}"""
+    """the instances of each act south of everything that shares their columns, under the act itself or up to COPY_COLUMNS
+    blocks further east (O1110: the lowest y wins, then the nearest; larger zones stacked in one column would leave the
+    map): {(act, i): (dx, dy, block)}"""
     occupied = [c['rect'] for c in lay['conts']]
     out = {}
     for act_id in lay['act_order']:
@@ -381,8 +386,8 @@ def copy_blocks(lay, copies_of):
         r = act_region_box(lay, act_id)
         w, h = r[2] - r[0] + 1, r[3] - r[1] + 1
         for i in range(1, n):
-            x = r[0]
-            y = max(o[3] for o in occupied if o[0] <= x + w - 1 and x <= o[2]) + 1 + COPY_GAP
+            y, x = min((max([lay['conts'][0]['rect'][3]] + [o[3] for o in occupied if o[0] <= x_ + w - 1 and x_ <= o[2]]) + 1 + COPY_GAP, x_)
+                       for x_ in (r[0] + k * (w + COPY_GAP) for k in range(COPY_COLUMNS + 1)))
             block = (x, y, x + w - 1, y + h - 1)
             out[(act_id, i)] = (x - r[0], y - r[1], block)
             occupied.append(block)
@@ -391,17 +396,35 @@ def copy_blocks(lay, copies_of):
 
 # ================================================================================================= noise
 def noise_field(seed, xs, ys, scale=1.0):
-    """smooth noise in about -1..1 over the grid of xs (columns) and ys (rows), numpy"""
+    """smooth noise in about -1..1 over the grid of xs (columns) and ys (rows), numpy. O1110: five layers of random
+    values on a lattice of the world, smoothly joined; before, five waves of which the first was the strongest, so the
+    groves of a whole continent stood in parallel slanted stripes"""
     import numpy as np
     r = random.Random(seed)
-    X, Y = np.meshgrid(xs.astype(np.float64), ys.astype(np.float64))
-    out = np.zeros(X.shape)
+    out = np.zeros((len(ys), len(xs)))
+
+    def value(ix, iy, salt):        # one number in -1..1 per lattice point, by its place
+        h = (ix.astype(np.uint64) * np.uint64(0x9E3779B185EBCA87)) ^ (iy.astype(np.uint64) * np.uint64(0xC2B2AE3D27D4EB4F)) \
+            ^ np.uint64(salt)
+        h = (h ^ (h >> np.uint64(33))) * np.uint64(0xFF51AFD7ED558CCD)
+        h = (h ^ (h >> np.uint64(33))) * np.uint64(0xC4CEB9FE1A85EC53)
+        return ((h ^ (h >> np.uint64(33))) >> np.uint64(12)).astype(np.float64) / float(1 << 51) - 1.0
     for k in range(5):
-        f = (0.02 + r.random() * 0.05) * scale * (1.6 ** k)
+        cell = max(2.0, 34.0 / (scale * 1.6 ** k))
+        salt = r.getrandbits(63)
+        # each layer lies turned by its own angle, so no layer shows its lattice's rows
         a = r.random() * 6.283
-        ux, uy = math.cos(a), math.sin(a)
-        out += math.pow(0.6, k) * np.sin((X * ux + Y * uy) * f + r.random() * 6.283)
-    return out / 1.9
+        ca, sa = math.cos(a) / cell, math.sin(a) / cell
+        X, Y = np.meshgrid(xs.astype(np.float64), ys.astype(np.float64))
+        u, v = X * ca - Y * sa, X * sa + Y * ca
+        iu, iv = np.floor(u), np.floor(v)
+        fu, fv = u - iu, v - iv
+        fu, fv = fu * fu * (3 - 2 * fu), fv * fv * (3 - 2 * fv)
+        iu, iv = iu.astype(np.int64), iv.astype(np.int64)
+        top = value(iu, iv, salt) * (1 - fu) + value(iu + 1, iv, salt) * fu
+        low = value(iu, iv + 1, salt) * (1 - fu) + value(iu + 1, iv + 1, salt) * fu
+        out += math.pow(0.6, k) * (top * (1 - fv) + low * fv)
+    return out * NOISE_GAIN
 
 
 def edt(mask, cap):
@@ -1610,6 +1633,9 @@ def open_area(surf, tiles, walk, owner, area, ai, grid, act_idx, n, rng, width, 
     return made
 
 
+CAVE_TRIES = 30         # O1110: places round a hunt's rim tried for its cave after the first five
+
+
 def cave_way(tiles, walk, occupied, area, grid, act_idx, cont, z0, client_pair, log, seed, band, cat, theme, used):
     """a dungeon's way in: a hole on its act's land, a cave one floor down, a ladder up inside it. -> (area, joints) or None"""
     res = area['res']
@@ -1630,21 +1656,31 @@ def cave_way(tiles, walk, occupied, area, grid, act_idx, cont, z0, client_pair, 
 
     def clear_below(t, r=9):
         return not any((t[0] + ddx, t[1] + ddy, z0 + 1) in own_z1 for ddx in range(-r, r + 1) for ddy in range(-r, r + 1))
+    every = (inner, outer)
     inner = [t for t in inner if clear_below(t)]
     outer = [t for t in outer if clear_below(t)]
-    if not inner or not outer:
-        return None
     c = WG.box_center((bx1, by1, bx2, by2))
     outer.sort(key=lambda t: (max(abs(t[0] - c[0]) - (bx2 - bx1) // 2, abs(t[1] - c[1]) - (by2 - by1) // 2), t))
     lb = 'cave'
     if 'cave' not in cat['biomes']:
         lb = WG.THEMES[theme]['link']
     pid = ('%s_way' % area['id'])[:40]
-    for tri, (ia, ib) in enumerate(((0, 0), (5, 3), (15, 10), (40, 25), (80, 60))):
-        if ia >= len(outer) or ib >= len(inner):
-            continue
-        a, b = outer[ia], min(inner, key=lambda t: ((t[0] - outer[ia][0]) ** 2 + (t[1] - outer[ia][1]) ** 2, t)) \
-            if ib == 0 else inner[ib]
+    picks = [(outer[ia], min(inner, key=lambda t: ((t[0] - outer[ia][0]) ** 2 + (t[1] - outer[ia][1]) ** 2, t))
+              if ib == 0 else inner[ib])
+             for ia, ib in ((0, 0), (5, 3), (15, 10), (40, 25), (80, 60)) if ia < len(outer) and ib < len(inner)]
+    # O1110: a large hunt has floors below most of its box and the five tries all met them: then the places round the
+    # whole rim, each with the nearest place inside, the shortest caves first; off the floor below by 6 tiles then
+    near_in, near_out = ([t for t in ts if clear_below(t, 6)] for ts in every)
+    if near_in and near_out:
+        more = {}
+        for a in near_out:
+            b = min(near_in, key=lambda t: ((t[0] - a[0]) ** 2 + (t[1] - a[1]) ** 2, t))
+            d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+            cell = (a[0] // 12, a[1] // 12)
+            if cell not in more or (d, a) < more[cell][:2]:
+                more[cell] = (d, a, b)
+        picks += [(a, b) for _d, a, b in sorted(more.values())[:CAVE_TRIES]]
+    for tri, (a, b) in enumerate(picks):
         lplan = WG.link_plan(dict(name=cont['name']), pid, a, b, z0 + 1, lb, WG.sub_seed(seed, pid) + tri, band)
         if lplan['size'][0] > 200 or lplan['size'][1] > 200:
             continue

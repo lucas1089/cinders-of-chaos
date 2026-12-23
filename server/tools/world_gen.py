@@ -699,7 +699,7 @@ _source_digest = []
 
 
 # the world and campaign layers, the tests and the tester bots: an edit there leaves every compiled plan as it was
-DIGEST_SKIP = {'world_continent.py', 'world_campaign.py', 'campaign_audit.py', 'world_places.py', 'install_world.py'}
+DIGEST_SKIP = {'world_continent.py', 'world_campaign.py', 'campaign_shape.py', 'campaign_audit.py', 'world_places.py', 'install_world.py'}
 DIGEST_SKIP_DIRS = {'areaplan/world', 'areaplan/world_profiles'}     # the world specs and profiles: they make plans, compile none
 
 

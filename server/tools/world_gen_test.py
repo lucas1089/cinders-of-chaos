@@ -94,6 +94,26 @@ _t2 = {(x, 0, 7): {'ground': 351, 'items': [(4471, {})] if x == 3 else [], 'flag
 _w2 = set(_t2)
 _dr2, _cl2 = WCM.reopen_blocked(_t2, _w2, {4471}, [(0, 0, 7)], (0, 0, 0, 0, 0, 0), keep=[(3, 0, 7)])
 ok((3, 0, 7) in _w2 and _cl2 == {(3, 0, 7)} and _t2[(3, 0, 7)]['items'] == [], 'a tile of a laid way keeps walkable, its piece off')
+# O1110: a gravel edge on the foot of a hill's stair: the stair stays, or the whole top is cut off
+_ids3 = (1, 2, 3, 3687, 3688, 411)
+_t3 = {(x, y, z): {'ground': 351, 'items': [], 'flags': 0} for x in range(10) for y in range(10) for z in (6, 7)}
+_t3[(5, 5, 7)]['items'] = [(4471, {}), (3687, {})]
+_t3[(5, 5, 6)]['ground'] = 411
+_w3 = set(_t3)
+WCM.reopen_blocked(_t3, _w3, {4471}, [(0, 0, 7)], _ids3, soft={4471})
+ok((5, 5, 7) in _w3 and _t3[(5, 5, 7)]['items'] == [(3687, {})], 'the foot of a stair loses its gravel, not its stair')
+ok(all((x, y, 6) in _w3 for x in range(10) for y in range(10)), 'and the floor above stays reached')
+# O1110: a kept tile whose neighbours are all blocked is joined, not left alone
+_t4 = {(x, 0, 7): {'ground': 351, 'items': [(4471, {})] if 3 <= x <= 5 else [], 'flags': 0} for x in range(6)}
+_w4 = set(_t4)
+WCM.reopen_blocked(_t4, _w4, {4471}, [(0, 0, 7)], (0, 0, 0, 0, 0, 0), soft={4471}, keep=[(5, 0, 7)])
+ok({(3, 0, 7), (4, 0, 7), (5, 0, 7)} <= _w4, 'a kept tile behind blocked ones is joined')
+# O1110: a part cut off on foot that a teleport reaches is joined on foot all the same
+_t5 = {(x, y, 7): {'ground': 351, 'items': [(5633, {})] if x == 5 else [], 'flags': 0} for x in range(30) for y in range(6)}
+_t5[(1, 1, 7)]['items'] = [(3, {'tele': (20, 1, 7)})]
+_w5 = set(_t5)
+_dr5, _cl5 = WCM.reopen_blocked(_t5, _w5, {5633}, [(0, 0, 7)], _ids3, portals={(1, 1, 7)})
+ok(len(_cl5) == 1 and next(iter(_cl5))[0] == 5, 'a hunt behind a wall is joined on foot though a teleport reaches it')
 ok(WCM.reopen_blocked(_t, _w, set(), [(0, 1, 7)], (0, 0, 0, 0, 0, 0)) == (set(), set()), 'no blocking ids: nothing')
 
 # ---- the spec checks, the schema, the example
@@ -485,6 +505,10 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     fs.both = True
     f0 = WC_.world_faults(ft, fw, fs, {7})
     ok(f0['void_edge'][0] == 20 and f0['unbordered'][0] == 12, 'the fault check sees the edge and the plain cut: %s' % f0)
+    st = {(x, y, 6): dict(ground=351, items=[], flags=0) for x in range(6) for y in range(3)}
+    st.update({(x, 1, 5): dict(ground=WC_.STAIR_TOP if x == 2 else 919, items=[], flags=0) for x in range(3)})
+    f1 = WC_.world_faults(st, {(2, 1, 5)}, WG.Surface(st, {(2, 1, 5)}, [], 116, stock=True), {5})
+    ok(f1['void_edge'][0] == 0, 'the top of a stair at a hill edge is no fault, the floor below shows there')
     new_ = WC_.seal_world(ft, fw, {}, [dict(z=7, layout=dict(rect=(0, 0, 5, 5)))],
                           [types.SimpleNamespace(ridge_ground=WC_.ROCK_FILL)], {7})
     painted_ = WC_.unify_floors(fs, ft, fw, {7}, set())
