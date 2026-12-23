@@ -4293,6 +4293,13 @@ do
 	local nm = #made
 	talks["!tester"].onSay(gp, "!tester", "gear set #303")
 	eq(#made, nm, "gear set again: the pieces at the level are worn already, nothing is made")
+	local realEnv = os.getenv
+	os.getenv = function(key) return ({LT_MODE = "checks", LT_ONLY = "rift_combat"})[key] end
+	flask = {}
+	gp.slots[CONST_SLOT_HEAD].il = 0
+	talks["!tester"].onSay(gp, "!tester", "gear set 3 #3031")
+	check(#made == nm + 1 and next(flask) == nil, "gear set in the F5 rift: the gear, no Everfull flask")
+	os.getenv = realEnv
 	pieces[9].stats.attack = 60
 	gp.slots[CONST_SLOT_LEFT].il = 0
 	talks["!tester"].onSay(gp, "!tester", "gear set #304")

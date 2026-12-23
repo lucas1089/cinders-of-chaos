@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 87
+HELPER_VERSION = 88
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3016,7 +3016,10 @@ function commands.gear(player, arg)
 			end
 		end
 	end
-	local flasks, flaskWhy = giveFlasks(player, false)
+	local flasks, flaskWhy = {}, {}
+	if not H.riftCombatOnly() then -- v88: the F5 rift gives the gear only, its potions stay the ordinary stock
+		flasks, flaskWhy = giveFlasks(player, false)
+	end
 	player:setCapacity(capWas)
 	print(string.format("[tester-helper] gear set for %s (level %d, %s): %s%s%s", player:getName(), level, className, table.concat(given, ","),
 		#refused > 0 and (" refused " .. #refused) or "", flasks.health and (" + everfull tier " .. POTION_TIER .. " potions") or ""))

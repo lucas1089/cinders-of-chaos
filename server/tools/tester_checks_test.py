@@ -779,6 +779,23 @@ class RiftCombat(unittest.TestCase):
             del io.damage[key]
             self.assertEqual(run(TX.check_rift_combat(io, 'A', 'Mystic', 100)).status, TX.FAIL, key)
 
+    def test_the_set_gear_comes_first_and_is_named(self):
+        class IO:
+            asked = []
+
+            async def helper(self, command, kind, wait=4):
+                self.asked.append(command)
+                if command == 'gear set 3':
+                    return dict(given=['helmet', 'weapon'], refused=[dict(slot='legs', why='refused (1)')])
+                return dict(err='closed test mode is off')
+
+        io, g = IO(), dict(notes=[], fallbacks=[])
+        run(TX.rift_combat_gear(io, g))
+        self.assertEqual(io.asked, ['gear set 3', 'gear extras 3'])
+        self.assertEqual(g['set_gear'], 'TEST ONLY Magic set gear: helmet, weapon')
+        self.assertEqual(g['notes'], ['gear set refused legs refused (1)', 'gear extras: closed test mode is off'])
+        self.assertEqual(len(g['fallbacks']), 1)
+
     def test_wrong_or_unknown_weapon_stops_before_the_key(self):
         for stats in ({42: dict(type='club', attack=60)}, {42: dict(type='wand', wand=0)}, {99: {}}, {}):
             io = self.Game()

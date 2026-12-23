@@ -13539,11 +13539,17 @@ whether the map marks are on tiles a person can stand next to.
 ##### F5. A tier-one rift won in combat
 
 Run `live-testers.yml` on the revision under test. Set `mode=checks`, `world=campaign`, `only=rift_combat`,
-`bots=4`, `levels=100`, `minutes=30`, `switch_on=false`, `wide_spell_ids=true`. Leave `boss` and `switches` empty.
+`bots=6`, `levels=100`, `minutes=30`, `switch_on=false`, `wide_spell_ids=true`. Leave `boss` and `switches` empty.
 The workflow installs the campaign from this revision with the server and map assets from `windows-assets`.
 Read the **rift_combat** row in the live-testers artifact. A green job alone says nothing about the fight.
 This check runs only when selected alone. The guided checklist and `closed_rift_atlas` retain their TEST ONLY seal.
 
+* Lucas chose on 2026-12-23 to give the bot gear of its level. The run is TEST ONLY equipped, and the F5 text must say so.
+  `gear_up` first asks `!tester gear set 3` and `gear extras 3` (helper v88). They give Magic pieces of the equipment
+  sets that the class and level may wear: helmet, armor, legs, weapon, off hand, amulet and ring. No set has boots at level 100.
+  They give no Everfull flask here. Then the Gambler steps below fill the empty slots or find a stronger weapon.
+  The `gear_up` row names every piece given. The sets have no fist weapon, so the Monk line still depends on the Gambler.
+  Six bots play the first six classes and leave the Monk line out.
 * Helper v84 skips the class kit for this run. The Mystic kit wand (27665) requires level 250.
   The fresh level-100 Mystic gets 20,000 TEST ONLY bank gold. During setup `gear_up` buys a usable weapon
   and basic armor from Mordecai Ashwager (Gambler), with the installed class and level rules. The check

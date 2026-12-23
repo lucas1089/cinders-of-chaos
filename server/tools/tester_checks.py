@@ -14558,6 +14558,26 @@ async def heal_rule_ready(io, g):
         g['notes'].append('the heal rule knows no potion id')
 
 
+RIFT_COMBAT_RARITY = 3   # the stored id of a Magic piece (data/lib/chaos_rarity.lua)
+
+
+async def rift_combat_gear(io, g):
+    """F5 (owner 2026-12-23): TEST ONLY set gear of the level, Magic, before the Gambler. His stock left the bots of run 51315144082 with a weapon of
+    item level 41 to 44 at level 180 and empty slots. No flask and no gem comes with it. What was given or refused goes in the gear_up row"""
+    given = []
+    for step in ('set', 'extras'):
+        a = await io.helper('gear %s %d' % (step, RIFT_COMBAT_RARITY), 'gear', HELPER_WAIT)
+        if not isinstance(a, dict) or a.get('err'):
+            g['notes'].append('gear %s: %s' % (step, str((a or {}).get('err') or 'no answer')[:60]))
+            continue
+        given += [str(s) for s in a.get('given') or []]
+        for x in a.get('refused') or []:
+            g['notes'].append('gear %s refused %s %s' % (step, x.get('slot'), x.get('why')))
+    if given:
+        g['set_gear'] = 'TEST ONLY Magic set gear: ' + ', '.join(given)
+        g['fallbacks'].append(fallback_note('gear set', g['set_gear']))
+
+
 async def gear_up(io, name, cls, level, tree=None, *, rift_combat=False):
     """the gear-up before a hard check: -> the Result 'gear_up' (PASS: what was done, or nothing was needed; SKIP: a step that could not be done,
     with its reason) with the fallbacks (walks by the helper, gold grants) named. `tree` (O685, a pinnacle bot): the id of the class's Recommended build, applied
@@ -14569,6 +14589,8 @@ async def gear_up(io, name, cls, level, tree=None, *, rift_combat=False):
     free = await make_room(io, 'gear_up')   # O660: a purchase that finds the backpack full goes to the inbox (gamble.lua deliver), and a piece there is never worn
     if free is not None and free < ROOM_NEED:
         g['notes'].append('the backpack has %d free slot(s): a piece bought now may go to the inbox' % free)
+    if rift_combat:
+        await rift_combat_gear(io, g)
     found = await gear_wear(io, g, refused)
     if io.alive():
         await gear_potions(io, name, g)
@@ -14593,7 +14615,7 @@ async def gear_up(io, name, cls, level, tree=None, *, rift_combat=False):
                 g['after'] = await gear_wear(io, g, refused)
     if io.alive():
         await heal_rule_ready(io, g)
-    parts = []
+    parts = [g['set_gear']] if g.get('set_gear') else []
     if g['pieces']:
         parts.append('wore %d piece(s) (%s)' % (g['worn'], ', '.join(g['pieces'][:3])))
     if g['bought']:
