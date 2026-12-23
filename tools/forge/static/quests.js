@@ -13,7 +13,7 @@
     ['ascension', 'Ascensão'],
   ];
 
-  const state = { loaded: false, group: 'all', q: '', items: [], counts: {}, selected: null, detail: null };
+  const state = { loaded: false, group: 'all', q: '', items: [], counts: {}, selected: null, detail: null, doc: null };
   function esc(s) { return B().esc(s); }
 
   function renderChips() {
@@ -53,7 +53,23 @@
     renderList();
   }
 
+  const leave = () => !state.doc || !state.doc.dirty || window.confirm('Há mudanças não gravadas nesta missão. Descartar?');
+  async function startEdit() {
+    const { group, key } = state.detail;
+    $('btn-qst-edit').textContent = 'Voltar a ler';
+    try { state.doc = await window.ForgeQuestForm.edit({ el: $('qst-body'), group, key, done: async () => { state.doc = null; await loadList(); await selectQuest(group, key); await startEdit(); } }); } catch (e) { B().toast(e.message, true); }
+  }
+  async function startNew() {
+    if (!leave()) return;
+    state.doc = null; state.selected = null; renderList();
+    $('quest-editor-empty').classList.add('hidden'); $('quest-editor-content').classList.remove('hidden');
+    $('qst-title').textContent = 'Nova história'; $('qst-group-badge').textContent = 'tales'; $('qst-storage').textContent = ''; $('qst-warning').classList.add('hidden'); $('btn-qst-edit').classList.add('hidden');
+    try { await window.ForgeQuestForm.newTale($('qst-body'), async (key) => { await loadList(); if (key) { await selectQuest('tales', key); await startEdit(); } else if (state.items.length) await selectQuest(state.items[0].group, state.items[0].key, state.items[0].id); }); } catch (e) { B().toast(e.message, true); }
+  }
+
   async function selectQuest(group, key, fullId) {
+    if (!leave()) return;
+    state.doc = null; $('btn-qst-edit').textContent = 'Editar'; $('btn-qst-edit').classList.remove('hidden');
     const { data } = await B().api(`/api/quests/detail?group=${encodeURIComponent(group)}&key=${encodeURIComponent(key)}`);
     state.selected = fullId || `${group}:${key}`;
     state.detail = data;
@@ -90,6 +106,9 @@
     if (!state.loaded) {
       state.loaded = true;
       $('quest-search').addEventListener('input', (e) => { state.q = e.target.value; loadList(); });
+      $('btn-qst-edit').addEventListener('click', () => (state.doc ? selectQuest(state.detail.group, state.detail.key) : startEdit()));
+      $('btn-qst-new').addEventListener('click', startNew);
+      document.addEventListener('forge:undo', async () => { state.doc = null; await loadList(); const q = state.items.find((x) => x.id === state.selected) || state.items[0]; if (q) await selectQuest(q.group, q.key, q.id); });
       $('btn-qst-run-ci').addEventListener('click', async () => {
         const { data } = await B().api('/api/checks/run', { method: 'POST', body: { target: 'check_quest_npcs' } });
         B().toast(`check_quest_npcs iniciado (${data.id})`);

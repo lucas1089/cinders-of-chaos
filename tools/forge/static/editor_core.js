@@ -113,6 +113,7 @@
       for (const [name, d] of Object.entries(this.doodads)) for (const [id] of d.items) if (!this.doodadOf.has(id)) this.doodadOf.set(id, name);
       this.water = new Set();
       for (const c of raw.concepts || []) if (c.role === 'water' || c.role === 'river') for (const [id] of c.grounds) this.water.add(this.groundOf.get(id));
+      for (const s of (raw.falls || {}).sets || []) this.water.add(this.groundOf.get(s.pool));
       // the edges of rock (dirt walls, mountain rims) stand in the way like the rock itself
       this.solidEdge = new Set();
       for (const g of Object.values(this.grounds)) if (g.solid) for (const b of g.borders || []) (this.borders[b.border] || []).forEach((v) => each(v, (id) => this.solidEdge.add(id)));
@@ -338,12 +339,38 @@
     }
     return tx.set(x, y, z, [old[0], old[1], items]);
   }
+  const hard = (tx, x, y, z) => { const t = tx.get(x, y, z), g = t && tx.cat.grounds[tx.cat.groundName(t)]; return !!t && (!!tx.cat.wallAt(t) || !!(g && g.solid)); };
+  /** may a decoration of this group stand here, by the way its owner set: where (wall, edge, open), group (patches of that size), gap.
+      One tile clicked by hand is never refused */
+  function placing(tx, x, y, z, name, p, r) {
+    const cat = tx.cat;
+    if (p.where === 'wall' && !N4.some(([a, b]) => hard(tx, x + a, y + b, z))) return false;
+    if (p.where === 'open' && N8.some(([a, b]) => hard(tx, x + a, y + b, z))) return false;
+    if (p.where === 'edge') { const g = cat.groundName(tx.get(x, y, z)); if (!N4.some(([a, b]) => cat.groundName(tx.get(x + a, y + b, z)) !== g)) return false; }
+    if (p.group) { let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 99991; if (noise(x, y, p.group, h) + (r() - 0.5) * 0.16 < 0.57) return false; }
+    if (p.gap) for (let b = -p.gap; b <= p.gap; b++) for (let a = -p.gap; a <= p.gap; a++) { const t = (a || b) && tx.get(x + a, y + b, z); if (t && t[2].some((i) => { const id = idOf(i); return cat.doodadOf.get(id) === name || (p.h || []).includes(id) || (p.v || []).includes(id); })) return false; }
+    return true;
+  }
+  /** the ids that face the wall beside the tile, or null */
+  function turned(tx, x, y, z, p) {
+    if (p.h && p.h.length && (hard(tx, x, y - 1, z) || hard(tx, x, y + 1, z))) return p.h;
+    return p.v && p.v.length && (hard(tx, x - 1, y, z) || hard(tx, x + 1, y, z)) ? p.v : null;
+  }
+  /** the id a generator lays for this one, by the way its owner set for the group: the same id, one that faces the wall, or 0 for "not here" */
+  function asKept(tx, x, y, z, id, r) {
+    const ways = (tx.cat.raw.library || {}).placing, name = ways && tx.cat.doodadOf.get(id), p = name && ways[name];
+    if (!p) return id;
+    if (!placing(tx, x, y, z, name, p, r)) return 0;
+    const turn = turned(tx, x, y, z, p); return turn ? r.pick(turn) : id;
+  }
   function paintDoodad(tx, keys, names, r, density) {
     let n = 0;
     for (const k of keys) {
       if (density < 1 && r() > density) continue;
-      const d = tx.cat.doodads[names.length === 1 ? names[0] : r.pick(names)], [x, y, z] = unkey(k);
-      if (d && placeThing(tx, x, y, z, pick(d.items, r))) n++;
+      const name = names.length === 1 ? names[0] : r.pick(names), d = tx.cat.doodads[name], [x, y, z] = unkey(k), p = ((tx.cat.raw.library || {}).placing || {})[name];
+      if (!d || (p && keys.length > 1 && !placing(tx, x, y, z, name, p, r))) continue;
+      const turn = p && turned(tx, x, y, z, p);
+      if (placeThing(tx, x, y, z, turn ? r.pick(turn) : pick(d.items, r))) n++;
     }
     return n;
   }
@@ -743,7 +770,7 @@
         const rows = decorItems(cat, d);
         if (!rows || r() > d.density * (0.4 + 1.2 * noise(x, y, 6, seed + 5))) continue;
         if (d.block && N8.some(([a, q]) => { const t = tx.get(x + a, y + q, z); return !t || !cat.walkable(t); })) continue;
-        if (placeThing(tx, x, y, z, pick(rows, r))) { things++; break; }
+        const id = asKept(tx, x, y, z, pick(rows, r), r); if (id && placeThing(tx, x, y, z, id)) { things++; break; }
       }
     }
     return { things, base: base.key };
@@ -765,7 +792,7 @@
       decor: [...things].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([id, c]) => ({ name: '#' + id, items: [[id, 1]], density: Math.min(0.4, c / n), block: !!cat.fact(id).b })) };
   }
 
-  const api = { SLOTS, N4, N8, WALL_KINDS, key, unkey, idOf, plain, clone, rng, pick, noise, hash2, borderPieces, shorePieces, wallPiece, Catalog, World, Tx, borderize, brushPoints, line, keysOf,
+  const api = { asKept, SLOTS, N4, N8, WALL_KINDS, key, unkey, idOf, plain, clone, rng, pick, noise, hash2, borderPieces, shorePieces, wallPiece, Catalog, World, Tx, borderize, brushPoints, line, keysOf,
     setGround, paintGround, dropGround, alignWalls, paintWall, placeDoor, placeThing, paintDoodad, paintCarpet, erase, setFlag, setHouse, drawEdge, flood, wand, rectKeys, boxOf, wfcFill, smoothEdges,
     erode, patches, copyKeys, rotateClip, mirrorClip, pasteClip, organize, randomize, replaceIn, reach, parseScenario, scenario, captureConcept };
   root.ForgeCore = api;

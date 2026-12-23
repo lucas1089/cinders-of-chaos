@@ -148,6 +148,7 @@ assert(new.msgs[1]:find("In Cinderhold", 1, true), "the base map: Cinderhold")
 do
 	Chaos.campaignActive = function() return true end
 	local camp = mkPlayer(9, 1)
+	ChaosPoi.seen[camp:getGuid()] = {}
 	camp.st[7100250] = os.time()
 	events.ChaosFirstHourLogin.onLogin(camp); flush()
 	eq(#camp.msgs, 1); assert(camp.msgs[1]:find("from Brenmoor", 1, true), "the campaign: Brenmoor")

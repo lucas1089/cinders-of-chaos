@@ -2,6 +2,7 @@
   "repo_dir": "",
   "base_dir": "",
   "pair_dir": "",
+  "game_dir": "",
   "lang": "pt-BR",
   "port": 8765,
   "map_style_dirs": [],

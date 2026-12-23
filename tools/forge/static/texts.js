@@ -160,5 +160,5 @@
     await loadList();
   }
 
-  window.ForgeTexts = { activate, reload };
+  window.ForgeTexts = { activate, reload, find: async (source, key) => { state.source = source; state.q = key; state.page = 1; await activate(); const s = $('txt-search'); if (s) s.value = key; await loadList(); } };
 })();
