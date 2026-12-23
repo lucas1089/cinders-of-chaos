@@ -101,6 +101,7 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
   - Prévia de **XML isolado**: só a entrada editada muda, linhas vizinhas ficam intactas e gera cópia `.bak`, com botão `Editar XML à mão`.
   - **"Usado em":** loot de quem, loja de qual NPC, quest e receita.
   - Botão **`Próximo id livre no otb`** e gravação no arquivo nosso certo ou em linha de `install_*`.
+  - **`Saque em massa` (O1084):** os itens prontos que ninguém entrega vão para os monstros por nível e tema, com o ouro a mais por hora ao lado.
   - A lista alterna com uma **grade de sprites** reais. Dois atalhos abrem os itens do `items.otb` sem linha no `items.xml` e as sprites que nenhum item usa (O1074).
 
 ### 3.3 Magias de jogador e de monstro (fase 3)
@@ -202,6 +203,18 @@ Mapa importado visto sob o mouse antes de colocar, jeito de cada decoração (on
 
 Um modelo com andar de cima fica inteiro nas cidades geradas, com a escada, e a casa é dona dos dois andares.
 O jeito de cada decoração vale também nos geradores e nos cenários por palavras. Detalhes: `tools/forge/README.md`.
+
+### 3.7.3 Calendário (O1087)
+
+A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, avisa quando dois caem juntos e deixa ver outra data de lançamento. Uso: `tools/forge/README.md` "Calendário (O1087)".
+
+### 3.7.2 Nova caçada (O1086)
+
+A aba `Nova caçada` junta o que a `Campanha`, o `Saque em massa` e as histórias da Arquivista já fazem: lugar, monstros, saque, inimigo do fim e missão num plano só, com uma diferença, um desfazer e a publicação no fim. Uso e regras: `tools/forge/README.md` "Nova caçada (O1086)".
+
+### 3.7.1 Campanha (O1085)
+
+A aba `Campanha` edita `campaign_world.json`: capítulos, zonas, monstros, cidades e chefes, com o mapa das zonas, a zona montada em segundos e a auditoria do mundo. Uso e regras: `tools/forge/README.md` "Campanha (O1085)".
 
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 

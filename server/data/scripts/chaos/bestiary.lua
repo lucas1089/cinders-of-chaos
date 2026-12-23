@@ -460,7 +460,7 @@ local function sendEntry(player, id)
 	if stage >= 2 and mt then
 		data.elements = C.elements(call(mt, "getElementList"))
 		data.immunities = C.immunities(call(mt, "combatImmunities"))
-		data.areas = C.areaTexts(e.areas, towns(), cfg.areasMax)
+		data.areas = Chaos.placeNames(player, C.areaTexts(e.areas, towns(), cfg.areasMax), {text = true})
 	end
 	if stage >= 2 and mt then
 		data.loot = C.loot(call(mt, "getLoot") or {}, itemInfo, stage, cfg)

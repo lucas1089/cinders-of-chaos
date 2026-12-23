@@ -1,5 +1,5 @@
 -- Ember Easter / Páscoa das Brasas (O924): the seasonal Easter event of the Brazilian players. Ember eggs from the hunts,
--- a daily egg hunt beside the temples, the Ancestral Egg boss at 19:00 Brasilia time and Ovidia the Egg Keeper's
+-- a daily egg hunt beside the temples, the Ancestral Egg boss at 18:00 Brasilia time and Ovidia the Egg Keeper's
 -- exchange (easter_event.lua; pure part easter_event_core.lua; tests/easter_event_test.lua; client game_easter;
 -- server/README.md "Ember Easter (O924)", docs/PASCOA.md). Returned as a table. No engine calls. Lua 5.1 / LuaJIT and 5.3.
 local C = {}
@@ -74,7 +74,7 @@ C.hunt = {
 -- ChaosEasterEvent.damageMultOf). Every character that hurt it gets `bonusEggs` once a day on top of the corpse loot.
 C.boss = {
 	name = "Ancestral Egg",
-	hour = 19, minute = 0,
+	hour = 18, minute = 0,
 	announceMinutes = 10,
 	stayMinutes = 30,
 	bonusEggs = 15,
@@ -123,7 +123,7 @@ C.boxFallbackEggs = 60
 C.leftover = {goldHours = 0.0006}
 
 -- the client calendar (ChaosEvents.dynamic) while open
-C.calendar = {name = "Ember Easter", description = "Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 19:00."}
+C.calendar = {name = "Ember Easter", description = "Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 18:00."}
 
 -- every message, in English; pt-BR in i18n_strings.lua (tests/i18n_test.lua checks)
 C.messages = {

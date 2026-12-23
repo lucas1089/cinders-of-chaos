@@ -172,6 +172,7 @@
           <div id="item-list" class="monster-list" role="listbox" aria-label="Lista de itens"></div>
           <div class="list-footer item-footer">
             <button id="btn-item-prev" class="btn btn-ghost btn-xs" type="button">◀</button>
+            <button id="btn-loot-bulk" class="btn btn-secondary btn-xs" type="button">Saque em massa</button>
             <button id="btn-item-new" class="btn btn-secondary btn-xs" type="button">+ Novo único</button>
             <button id="btn-item-next-id" class="btn btn-secondary btn-xs" type="button">Próx. ID</button>
             <button id="btn-item-next" class="btn btn-ghost btn-xs" type="button">▶</button>
@@ -980,6 +981,34 @@
       </section>
 
       <!-- Credits, Audio/QA, Packaging, Client/Site, Configs & Admin Ref (Phase 7) -->
+      <section id="view-hunt" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1 style="margin:0;font-size:18px">Nova caçada</h1>
+            <div id="hm-facts" class="muted"></div>
+          </div>
+          <div id="hm-body"></div>
+        </div>
+      </section>
+      <section id="view-calendar" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1 style="margin:0;font-size:18px">Calendário</h1>
+            <div id="ca-facts" class="muted"></div>
+          </div>
+          <div id="ca-body"></div>
+        </div>
+      </section>
+      <section id="view-campaign" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1 style="margin:0;font-size:18px">Campanha</h1>
+            <div id="cp-facts" class="muted"></div>
+          </div>
+          <div id="cp-body"></div>
+        </div>
+      </section>
+
       <section id="view-health" class="view-single hidden">
         <div class="wide-shell">
           <div class="wide-head">
@@ -1127,6 +1156,14 @@
         <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
       </div>
       <div class="modal-body" id="nm-body"></div>
+    </div>
+
+    <div id="modal-lootplan" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="lp-title">
+      <div class="modal-head">
+        <h2 id="lp-title">Saque em massa</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="lp-body"></div>
     </div>
 
     <div id="modal-bossfight" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="bf-title">
@@ -1354,7 +1391,12 @@
   <script src="/static/spelldraw.js"></script>
   <script src="/static/bossfight.js"></script>
   <script src="/static/npcmaker.js"></script>
+  <script src="/static/maker.js"></script>
+  <script src="/static/lootplan.js"></script>
   <script src="/static/health.js"></script>
+  <script src="/static/campaign.js"></script>
+  <script src="/static/huntmaker.js"></script>
+  <script src="/static/calendar.js"></script>
   <script src="/static/vocations.js"></script>
   <script src="/static/calc.js"></script>
   <script src="/static/npcs.js"></script>

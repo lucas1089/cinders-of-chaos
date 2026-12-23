@@ -326,8 +326,8 @@ sudo systemctl enable --now chaos-server chaos-clientservices chaos-backup.timer
   que o banco responde; o jogo não fica reiniciando contra um banco morto), reinicia `chaos-clientservices`,
   `chaos-wsbridge` e `chaos-cloudflared` quando estão ligados mas caíram (no máximo 3 vezes por hora; parar à mão deixa parado), liga depois de um
   reinício da VPS toda unidade ligada que ficou parada, compacta os logs quando o disco enche (nunca apaga saves, backups
-  ou o banco) e avisa no Discord quando o jogo cai 5 vezes em 15 minutos. A volta automática de versão vem desligada:
-  App admin, mesmo card > Ligar volta automática (shell: `... failsafe-set autoRollback on`). Detalhes: server/README.md
+  ou o banco) e avisa no Discord quando o jogo cai 5 vezes em 15 minutos. A volta automática de versão vem ligada
+  (dono, 2026-12-02). Para desligar: App admin, mesmo card > Desligar volta automática (shell: `... failsafe-set autoRollback off`). Detalhes: server/README.md
   "Failsafe (O830)".
 - **Fora da VPS (dois passos do dono).** Nada na VPS religa uma VPS que está desligada. (1) No painel do provedor da
   VPS, ligue a opção de reiniciar sozinha quando trava ou cai (o nome muda por provedor: "auto-restart", "reiniciar em
@@ -1425,7 +1425,9 @@ The script, in order:
 2. Records the deployed commit (`/var/lib/chaos/deploy/state`) and fetches the tag. Refuses a branch or a commit
    without a tag, and engine patches without `--engine`.
 3. Backup first: `server/tools/backup.sh` with the SIGUSR1 save and the data archive (section 7). Stops if it fails.
-4. Checks out the tag and shows `install_all.py --dry-run`. A failed dry run puts the checkout back.
+4. Checks out the tag and shows `install_all.py --dry-run`. A failed dry run puts the checkout back. It works on a copy in
+   `/var/tmp` (`CHAOS_WORK_DIR` moves it) and stops before copying when the disk has no room: the message gives the need
+   (about 4 GB with the base map), the free space and the folder (server/README.md "Dry run of the installer").
 5. Asks (`--yes` skips the question).
 6. Waits for the stop (`--at-save`) or stops (`--now`), holds the health, watchdog and backup timers, and dumps the
    stopped database (`backup.sh --no-data`): the exact state before the install.

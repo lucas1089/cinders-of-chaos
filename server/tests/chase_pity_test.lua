@@ -123,14 +123,42 @@ ok(not CP.topUp(pl, "fragment", 0.25, function() return 1 end), "no miss: no top
 Chaos.pinnacleConfig = dofile("data/scripts/chaos/pinnacle_config.lua")
 local P = Chaos.pinnacleConfig
 pl.st[P.storage.base + P.storage.pity + 1] = 3
+ChaosContentRewards = {config = {enabled = true}}
+ChaosWaystoneTiers = {config = {enabled = true}}
+Chaos.pocketBossConfig = {enabled = true}
+ChaosRarityForge = {config = {enabled = true}}
 local view = CP.view(pl)
 eq(#view, #cfg.order + #P.bosses, "the view: the sources and the pinnacle bosses")
 eq(view[1].k, cfg.order[1], "in the config's order")
 eq(view[#cfg.order + 2].d, 3, "the second pinnacle boss: 3 kills without its unique")
 eq(view[#cfg.order + 2].n, P.unique.pity, "of its pity")
+local function visible()
+	local byKey = {}
+	for _, row in ipairs(CP.view(pl)) do byKey[row.k] = row.d end
+	return byKey
+end
+CP.record(pl, "divine", false)
+ChaosRarityForge.config.enabled = false
+eq(visible().divine, nil, "no disabled forge")
+eq(visible().waystone, 0, "a boss is independent of its atlas")
+ChaosRarityForge.config.enabled = true
+eq(visible().divine, 1, "reopening the forge keeps progress")
+ChaosWaystoneTiers.config.enabled = false
+eq(visible().waystone, nil, "no tier maps")
+eq(visible().guardian, 0, "guardian stays")
+ChaosContentRewards.config.enabled = false
+Chaos.pocketBossConfig.enabled = false
+P.enabled = false
+eq(visible().guardian, nil, "no guardian rewards")
+eq(visible().pocket, nil, "no pocket boss")
+eq(visible().fragment, nil, "no fragments")
+eq(#CP.view(pl), 2, "only chest and forge")
+P.enabled = true
+Chaos.pocketBossConfig.enabled = true
 -- off: nothing changes
 cfg.enabled = false
 CP.config.enabled = false
+eq(#CP.view(pl), #P.bosses, "pinnacle has its own count")
 eq(CP.mult(pl, "rift"), 1, "off: x1")
 eq(CP.record(pl, "rift", false), 0, "off: no count")
 eq(pl.st[cfg.storage.base], nil, "off: the storage stays")

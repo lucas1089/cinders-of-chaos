@@ -1766,8 +1766,11 @@ eq((rec.get('supply_breaks'), rec['restocks'][0]['held']), (1, [100, 38]), 'poti
 eq(getattr(dg, 'grind_watch', None), None, 'the watch ends with the leg')
 sw = SimpleNamespace(grind_watch=(118, 5), tally={'potion:mana': 85}, helper={'info': {'potions': {'mana': 7620}}})
 eq(W.supplies_low(sw), True, '118 at the read less 80 drunk is under the floor')
-sw.tally['potion:mana'] = 70
-eq((W.supplies_low(sw), W.fled_since(sw, 0.0)), (False, False), '53 left: the leg goes on')
+sw.tally['potion:mana'] = 63
+eq((W.supplies_low(sw), W.fled_since(sw, 0.0)), (False, False), '60 left: the leg goes on')
+sw.tally['potion:mana'] = 64
+eq(W.supplies_low(sw), True, '59 left: under GRIND_POTION_FLOOR, with a minute of potions for the walk home')
+sw.tally['potion:mana'] = 63
 sw.helper['info']['potions']['mana'] = 0
 eq((W.supplies_low(sw), W.fled_since(sw, 0.0)), (True, True), 'the engine found none: the walk loops break off as on a flee')
 sw.grind_watch = None
@@ -2268,13 +2271,14 @@ eq(shopper.visits, [('Veyra', (2, 53))], 'the capacity too: mana first, health i
 
 # run 50965396987 (Act II, Tester Aaa, level 128): 100 great mana potions (12,000) asked with 2,506 in the bank, none sold.
 # Short of the base refill's gold, the bot sells its loot at the Loot Buyer first; the order asks what the gold pays and says the short
-# part; with no gold for any it asks nothing.
-for bank, want_order in [(2506, (0, 20)), (100, None)]:
+# part; with no gold for any it asks nothing. The plain potion when the gold does not pay the strong ones whole (afford_tier): 50 of 50 gold
+# instead of 20 great ones, so the bot is not back under GRIND_RESTOCK at once.
+for bank, want_order in [(2506, (0, 50)), (100, (0, 2)), (49, None)]:
     shopper = Seller(Map(), 'Poor')
     shopper.level = 128
     shopper.visits, shopper.released = [], 5
     shopper.bag = dict(slots=5, free=1878950, bank=bank)
-    shopper.inventory = [(100, 0)] * 4 + ([(100, 20)] if want_order else [])
+    shopper.inventory = [(100, 0)] * 4 + ([(100, want_order[1])] if want_order else [])
     report = {}
     asyncio.run(W.camp_potions(shopper, shopper, W.new_state([], {}), dict(camp, mana_target=100), report))
     eq(shopper.visits, [('Loot Buyer', (0, 0))] + ([('Veyra', want_order)] if want_order else []),
@@ -3402,11 +3406,242 @@ async def retreat():
 scout.retreat_if_due = retreat
 asyncio.run(W.recover_before_pull(scout))
 eq(scout.checks, 1, 'low health: try retreat before the next pack')
-shield = DryGrind(Map(), 'Shield', at=(1004, 1004, 7))
-shield.mana_role = lambda: 'shield'
-shield.inventory = [(100, 38)]
-eq(asyncio.run(W.level_gate(shield, shield, W.new_state([], {}), dict(gated2[2]), {})), 'grind shield potions out',
-   'a shield bot cannot start a dry hunt without a mana reserve')
+
+
+class ReserveGrind(DryGrind):
+    """a Mystic whose apothecary sells nothing, with `left` mana potions at every read"""
+    left = 38
+
+    def mana_role(self):
+        return 'shield'
+
+    async def sleep(self, s):
+        await GrindShop.sleep(self, s)   # no potion drunk: the bag reads alone decide
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            self.inventory = [(100, self.left)]
+        return await DryGrind.helper(self, command, kind, wait)
+
+
+# Matrix 51116573334: eight bots ended 'grind shield potions out' with 29-39 mana potions in the bag
+for left, how in [(38, 'foot'), (29, 'foot'), (15, 'foot'), (14, 'grind shield potions out')]:
+    shield = ReserveGrind(Map(), 'Shield', at=(1004, 1004, 7))
+    shield.left, rec = left, {}
+    eq(asyncio.run(W.level_gate(shield, shield, W.new_state([], {}), dict(gated2[2]), rec)), how, '%d mana potions and no gold' % left)
+    eq((len(rec['restocks']), shield.trips), (1, 1), 'the apothecary was asked first, once (%d)' % left)
+
+# restock_move: (held, gold, dry, now, level, shield) -> the move
+DRY = {'gold': 100, 'at': 1000.0}
+for args, want in [
+        (((100, 100), 0, None, 0, 40, True), 'hunt'), (((34, 300), 0, None, 0, 40, True), 'trip'), (((100, 99), 0, None, 0, 40, True), 'trip'),
+        (((100, 99), 100, DRY, 1100, 40, True), 'hunt'),                       # the trip just made bought what it could
+        (((100, 38), 100 + 20 * 50, DRY, 1100, 40, True), 'trip'),             # the gold of 20 more potions
+        (((100, 38), 99 + 20 * 50, DRY, 1100, 40, True), 'hunt'),
+        (((100, 38), 100, DRY, 1300, 40, True), 'trip'),                       # five minutes of hunting: loot for the Loot Buyer
+        (((100, 70), 100, DRY, 9999, 40, True), 'hunt'),                       # over the floor: no walk without gold
+        (((100, 14), 100, DRY, 1100, 40, True), 'shield'), (((100, 14), 100, DRY, 1300, 40, True), 'trip'),
+        (((100, 0), 100, DRY, 1100, 40, False), 'hunt'),                       # not a shield bot: mana does not end it
+        (((11, 300), 100, DRY, 1100, 40, True), 'health'), (((100, 38), None, DRY, 1100, 40, True), 'hunt')]:
+    eq(W.restock_move(*args), want, 'restock_move %r' % (args,))
+eq(W.dry_after({'after': (100, 100), 'gold_left': 5}, 7.0), None, 'a full bag: not dry')
+eq(W.dry_after({'after': (100, 39), 'gold_left': 5}, 7.0), {'gold': 5, 'at': 7.0, 'failed': 0}, 'a part refill: dry, with its gold and time')
+eq(W.dry_after({}, 7.0), {'gold': None, 'at': 7.0, 'failed': 0}, 'no read: dry')
+# review of #870: the NPC's window did not open, 8,000 gold in hand: the step ended 100 s after the trip
+shut, dry_ = {'after': (100, 14), 'gold_left': 8000, 'requested': (0, 86)}, None
+for n in range(1, W.RESTOCK_TRIES + 1):
+    dry_ = W.dry_after(shut, 1000.0, dry_)
+    eq((dry_['failed'], W.restock_move((100, 14), 8000, dry_, 1100, 40, True)), (n, 'trip' if n < W.RESTOCK_TRIES else 'shield'),
+       'failed purchase %d: again, at most RESTOCK_TRIES in a row' % n)
+eq(W.restock_move((100, 38), 8000, dict(dry_, failed=1), 1100, 40, True), 'trip', 'under the floor it does not hunt on with the gold')
+eq(W.dry_after(dict(shut, gold_left=999), 1.0, dry_)['failed'], 0, 'gold for less than RESTOCK_POTIONS: no failure, it is poor')
+eq(W.dry_after(dict(shut, requested=(0, 0)), 1.0, dry_)['failed'], 0, 'no room for a potion: no failure to try again')
+eq(W.dry_after(dict(shut, after=(100, 100)), 1.0, dry_), None, 'bought at last: not dry')
+
+# the whole hunt: a shop that never sells is asked RESTOCK_TRIES times, one that sells on the second trip fills the bag
+original = (W.continuous_leg, W.camp_supplies, W.potion_stock)
+try:
+    for sells_at, want in [(None, (W.RESTOCK_TRIES, 'credit shield potions out')), (2, (2, 'foot'))]:
+        trips, bag = [], [(100, 14)]
+
+        async def gold_stock(io, record, stage):
+            record[stage + '_bag'] = {'bank': 8000}
+            return bag[0]
+
+        async def shut_camp(io, ex, state, shop, record):
+            io.clock += 60.0
+            trips.append(io.clock)
+            if len(trips) == sells_at:
+                bag[0] = (100, 100)
+            record.update(requested=(0, 86), after=bag[0], gold_left=8000)
+            return 'foot'
+
+        async def near_leg(io, ex, state, t, near):
+            return 'foot'
+        W.potion_stock, W.camp_supplies, W.continuous_leg = gold_stock, shut_camp, near_leg
+        W.CROWD.clear()
+        rich = Hunter(Map(), 'Rich', every=30.0, need=2)
+        rich.mana_role = lambda: 'shield'
+        how = asyncio.run(W.story_credit(rich, rich, W.new_state([], {}), dict(kill_step, restock={'n': 'Veyra'}), {}))
+        eq((len(trips), how), want, 'the purchase works on trip %s' % sells_at)
+finally:
+    W.continuous_leg, W.camp_supplies, W.potion_stock = original
+    W.CROWD.clear()
+
+# a boss the server credited counts wherever the fight ended (review of #870): the bot walks back, and a way back that fails is no lost act
+original = (W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree)
+try:
+    spot = (1006, 1000, 7)
+    duel = {'id': 'story', 'kind': 'act', 'name': 'Duel', 'start': (1000, 1000, 7),
+            'targets': [dict(W.target('act:a:boss', 'boss', 'act:a', spot, 'Guardian'), act_index=0, step=5)]}
+
+    async def no_stock(io, record, stage):
+        return None
+
+    async def no_tree(io, state):
+        return None
+    for back, credit, want in [('foot', 'foot', 'ok'), ('stuck', 'foot', 'ok'), ('foot', 'quest credit not observed', 'fail')]:
+        legs = []
+
+        async def far_credit(io, ex, state, t, record=None):
+            io.pos = io.last_pos = (1006 + 43, 1000, 7)   # where the reviewer's 180 s fight left it
+            return credit
+
+        async def leg(io, ex, state, t, near):
+            legs.append(near)
+            how = 'foot' if len(legs) == 1 else back
+            if how == 'foot':
+                io.pos = io.last_pos = spot
+            return how
+        W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree = leg, far_credit, no_stock, no_tree
+        duelist = Bot(Map(), 'Duelist')
+        st = W.new_state([duel], {})
+        asyncio.run(W.walk_foot(duelist, duelist, st, duel))
+        got = st['rows'][0]
+        eq((got['result'], (got.get('supplies') or {}).get('boss_return')),
+           (want, {'from': [1049, 1000, 7], 'how': back} if credit == 'foot' else None), 'credit %s, way back %s' % (credit, back))
+finally:
+    W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree = original
+eq([W.gold_of(b) for b in ({'bank': 5, 'money': 7}, {'bank': 5}, {}, None)], [12, 5, None, None], 'gold_of: None when nobody said')
+
+# the refill buys potions the gold pays for, not a few strong ones
+eq(W.afford_tier('mana', 128, 100, 12000)[1], W.potion_tier('mana', 128)[1], 'gold for the whole order: the strongest it drinks')
+eq(W.afford_tier('mana', 128, 100, 11999)[3] < W.potion_tier('mana', 128)[3], True, 'one coin short: a cheaper kind, the whole order')
+eq(W.afford_tier('mana', 128, 100, 10)[1], 7620, 'nearly no gold: the plain potion')
+eq(W.afford_tier('mana', 9, 100, 10 ** 9)[1], 7620, 'never a potion over its level')
+
+# the watch of a leg: the floor for a full bag, the reserve for a bag already under it, the refillable flask is no potion
+wb = SimpleNamespace(tally={}, helper={'info': {'potions': {'health': 266, 'mana': 7620}}}, mana_role=lambda: 'shield')
+for held, dry_, health, mana in [((100, 300), None, W.GRIND_HEALTH_FLOOR, W.GRIND_POTION_FLOOR),
+                                 ((20, 38), DRY, W.POTION_RESERVE[0], W.POTION_RESERVE[1])]:
+    wb.grind_watch = wb.grind_health_watch = None
+    asyncio.run(W.watch_supplies(wb, held, dry_))
+    eq((wb.grind_health_watch[2], wb.grind_watch[2]), (health, mana), 'the floors of a leg begun with %r' % (held,))
+eq(W.supplies_low(wb), False, '38 held, floor 15: the leg goes on')
+wb.tally['potion:mana'] = 24
+eq(W.supplies_low(wb), True, '14 left: the leg breaks off')
+wb.tally['potion:mana'] = 0
+wb.helper['info']['potions']['mana'] = sorted(W.EVERFULL_CLIENT_IDS)[0]
+eq(W.supplies_low(wb), True, 'only the Everfull flask is left: no potion for the way home')
+
+# the first Gambler visit of a bot that reaches level 40 in a hunt, with a full bag (matrix 51116573334, Act I)
+original = (W.camp_supplies, W.potion_stock)
+try:
+    visits = []
+
+    async def rich_stock(io, record, stage):
+        record[stage + '_bag'] = {'bank': 60000}
+        return (100, 300)
+
+    async def seen_camp(io, ex, state, shop, record):
+        visits.append(io.level)
+        state['gear_at'] = io.level
+        record['after'] = (100, 300)
+        return 'foot'
+    W.potion_stock, W.camp_supplies = rich_stock, seen_camp
+    hero = Bot(Map(), 'Forty')
+    st = W.new_state([], {})
+    gear_step = dict(objective, kind='zone', restock={'n': 'Veyra', 'gambler': {'n': 'Mordecai Ashwager'}})
+    for hero.level in (39, 40, 41, 45):
+        eq(asyncio.run(W.credit_supplies(hero, hero, st, gear_step, {}, None))[0], 'foot', 'the kill step goes on')
+    eq(visits, [40], 'one visit, at the level the Gambler opens at; later ones wait for a refill')
+    hero.level = 40
+    asyncio.run(W.credit_supplies(hero, hero, W.new_state([], {}), dict(objective, kind='zone', restock={'n': 'Veyra'}), {}, None))
+    eq(visits, [40], 'no Gambler in the act: no trip')
+finally:
+    W.camp_supplies, W.potion_stock = original
+
+# a bought piece that stays in the bag is worn on the next trip, and no potion cuts its drag off
+keep_wear = W.TX.gear_wear
+try:
+    seen = []
+
+    async def half_wear(io, g, tried, initial=None):
+        seen.append(getattr(io, 'drag_quiet', None))
+        g['worn'] = len(seen) - 1
+        return None if len(seen) == 1 else {'pieces': []}
+    W.TX.gear_wear = half_wear
+    st, trip = W.new_state([], {}), {}
+    hero = Bot(Map(), 'Wearer')
+    eq((asyncio.run(W.wear_bought(hero, st, trip)), st['gear_unworn']), (0, True), 'nothing worn: remembered')
+    rec = {}
+    asyncio.run(W.camp_supplies(hero, hero, st, {'n': 'Veyra', 'x': 1004, 'y': 1000, 'z': 7}, rec))
+    eq((rec.get('dragged'), st['gear_unworn'], seen, hero.drag_quiet), (1, False, [True, True], False), 'the next trip wears it, quiet only for the drag')
+finally:
+    W.TX.gear_wear = keep_wear
+
+# the pull: no walk to a new monster with two on it
+busy = Scout(Map(), 'Busy')
+busy.last_pos = busy.pos
+busy.foes = [dict(x=1007, y=1002, z=7, dist=7), dict(x=1001, y=1000, z=7, dist=1, onMe=True), dict(x=1000, y=1001, z=7, dist=1, onMe=True)]
+rec = {}
+asyncio.run(W.hunt_hold(busy, busy, W.new_state([], {}), kill_step, busy.pos, area, {}, rec))
+eq(rec.get('approaches', 0), 0, 'two on it: it pulls no more')
+
+# recover_before_pull: full pools do not end the wait while a pack is on it; it keeps its distance meanwhile
+resting = SimpleNamespace(health=100, mana=100, mana_max=100, clock=0.0, moved=0, on=3, mana_role=lambda: 'shield', alive=lambda: True)
+resting.foes_on = lambda: resting.on
+
+
+async def rest_sleep(s):
+    resting.clock += s
+    resting.on = 3 if resting.clock < 5 else 1
+
+
+async def rest_step():
+    resting.moved += 1
+    return True
+resting.sleep, resting.keep_distance = rest_sleep, rest_step
+asyncio.run(W.recover_before_pull(resting))
+eq((resting.clock, resting.moved), (5.0, 5), 'the fight ends before the next pack')
+resting.clock, rest_sleep_on = 0.0, resting.sleep
+
+
+async def never(s):
+    resting.clock += s
+    resting.on = 3
+resting.on, resting.sleep = 3, never
+asyncio.run(W.recover_before_pull(resting))
+eq(resting.clock, W.RECOVER_SECS, 'the wait has a limit')
+
+# the departure: a boss needs more than a hunt, which can go back to town
+ok(W.BOSS_FLOOR[1] > W.POTION_RESERVE[1] and W.BOSS_FLOOR[0] > W.POTION_RESERVE[0], 'no boss on the reserve of a hunt')
+
+# the test gold and the death records in the run's state and its report
+gold = W.test_gold(61725, {'gold': 19990, 'kitGold': 10, 'kit': True})
+eq(gold, {'setup': 61725, 'helper': 19990, 'kit': 10, 'total': 81725}, 'Act I: the same 81,725 as before, the kit coins inside it')
+eq(W.test_gold(500, None), {'setup': 500, 'helper': None, 'kit': None, 'total': 500}, 'a helper that never said: unknown, not 0')
+eq(W.gold_text(W.test_gold(500, None)), '500 (500 setup, ? helper, ? kit)', 'and the report says so')
+sub = W.new_state([], {})
+sub['death_log'] = [{'target': 'act:ato1:kill', 'level': 37, 'pos': [1, 2, 7], 'worn': [], 'potions': [], 'by': [['Ghoul', 3, 210]],
+                     'near': 4, 'onMe': 3, 'foes': 5, 'health': 0, 'maxHealth': 300, 'mana': 2, 'maxMana': 900, 'source': 'server'}]
+run3 = W.new_state([], {})
+W.story_fold(run3, {'state': sub, 'region': {'id': 'story', 'targets': []}, 'outcome': 'failed'}, 'X', 1, 37, {'test_gold': gold})
+eq((run3['death_log'][0]['bot'], run3['story']['X']['test_gold']['total']), ('X', 81725), 'folded with the name of the bot')
+text = '\n'.join(W.report_lines(run3))
+ok('test gold of X, given and not earned: 81725 (61725 setup, 19990 helper, 10 kit)' in text, 'the report names the test gold')
+ok('death of X (level 37, act:ato1:kill): at 1,2,7; health 0/300, mana 2/900; wore nothing; potions none; 4 monsters near, 3 on it, '
+   '5 in view; hit by Ghoul 3x 210 (server)' in text, 'the report names every death: ' + text)
 
 
 async def relog_story(deaths, wrong_temple=False):

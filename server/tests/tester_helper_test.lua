@@ -448,6 +448,105 @@ do
 	os.getenv = getenv
 end
 
+-- the campaign's story bot: the starter kit of the game's own list, never the staff's weapon, the same test gold in all
+do
+	local getenv, oldNP, oldPotions = os.getenv, rawget(_G, "ChaosNewPlayer"), rawget(_G, "ChaosPotionsConfig")
+	local env = {LT_MODE = "worldwalk", LT_ONLY = "story"}
+	os.getenv = function(key) return env[key] end
+	local kits = {}
+	ChaosNewPlayer = {giveKit = function(p)
+		kits[#kits + 1] = {p.name, (p.slots or {})[CONST_SLOT_BACKPACK] ~= nil}
+		p.cash = (p.cash or 0) + 500
+		return true, {}
+	end}
+	local function newbie(id, name)
+		local p = creature(id, name, {store = {[ST] = 1}})
+		p.cash = 0
+		function p:getMoney() return self.cash end
+		return p
+	end
+	local st = newbie(268439911, "Tester Sta")
+	events.TesterHelperLogin.onLogin(st)
+	eq(#kits, 1, "story: the starter kit of ChaosNewPlayer.giveKit")
+	eq(kits[1][2], false, "story: before the plain backpack, the kit brings its own")
+	local have = {}
+	for _, it in ipairs(st.log.items) do have[it[1]] = it[2] end
+	check(not have[8209] and not have[10318], "story: never the staff's test kit")
+	check(have[7618] == 100 and have[7620] == 100, "story: the potions as before")
+	eq(st.bank + st.cash, 20000, "story: the kit's gold is part of the test gold, not more")
+	eq(T.supply["Tester Sta"].gold, 19500, "story: the answer carries what was given")
+	events.TesterHelperLogin.onLogin(st)
+	eq(#kits, 1, "story: the kit only once")
+	-- story_e2e.sh gives the server LT_STORY_ACT, not LT_ONLY
+	env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
+	check(H.storyWalk(), "storyWalk: LT_STORY_ACT alone")
+	-- a failing kit is said, the bot still gets the rest
+	ChaosNewPlayer = {giveKit = function() error("boom") end}
+	local bad = newbie(268439912, "Tester Stb")
+	events.TesterHelperLogin.onLogin(bad)
+	eq(bad.bank, 20000, "story: a failed kit keeps the gold")
+	eq(T.supply["Tester Stb"].kit, false, "story: and is recorded")
+	-- every other run: no kit
+	ChaosNewPlayer = {giveKit = function() kits[#kits + 1] = {"other"} return true, {} end}
+	for i, e in ipairs({{}, {LT_MODE = "checks", LT_ONLY = "rift_combat"}, {LT_MODE = "worldwalk", LT_ONLY = "foot"},
+		{LT_MODE = "checks", LT_ONLY = "new_spells"}, {LT_ONLY = "story"}}) do
+		env = e
+		check(not H.storyWalk(), "storyWalk: not run " .. i)
+		local other = newbie(268439920 + i, "Tester So" .. string.char(96 + i))
+		events.TesterHelperLogin.onLogin(other)
+		eq(other.bank, 20000, "other run " .. i .. ": the bank gold unchanged")
+		check(T.supply[other.name] == nil, "other run " .. i .. ": no story supply")
+		events.TesterHelperLogout.onLogout(other)
+	end
+	eq(#kits, 1, "no other run gives the kit")
+
+	-- the death record of a story bot
+	env = {LT_MODE = "worldwalk", LT_ONLY = "story"}
+	ChaosPotionsConfig = {everfull = {{id = 60901, line = "mana", tier = 1, level = 1}}}
+	function st:getMana() return 40 end
+	function st:getMaxMana() return 900 end
+	function st:getItemCount(id) return ({[7618] = 12, [7620] = 3, [60901] = 1})[id] or 0 end
+	st.slots = {[CONST_SLOT_ARMOR] = {getId = function() return 2463 end}}
+	T.hits[st.id] = nil
+	st.health = 180
+	events.TesterHelperHealth.onHealthChange(st, wolf, -30, COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	st.health = 150
+	events.TesterHelperHealth.onHealthChange(st, wolf, -150, COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	local sent, lines = #st.log.msgs, #printed
+	events.TesterHelperDeath.onDeath(st, nil, wolf, wolf)
+	eq(#printed, lines + 1, "story death: one console line")
+	eq(#st.log.msgs, sent + 1, "story death: one answer to the bot")
+	local msg = st.log.msgs[#st.log.msgs]
+	check(msg:find("^%[tester%-helper%] death {") ~= nil, "story death: the kind")
+	for _, part in ipairs({'"health":150', '"mana":40', '"maxMana":900', '"id":2463', '"slot":"armor"', '"by":[["wolf",2,180]]',
+		'"pos":{"x":100,"y":100,"z":7}', '"id":7618,"n":12,', '"id":7620,"n":3,', '"id":60901,"n":1,', '"foes":'}) do
+		local spaced = part
+		check(msg:find(spaced, 1, true) ~= nil, "story death: " .. part .. " in " .. msg)
+		check(printed[#printed]:find(spaced, 1, true) ~= nil, "story death: the console has " .. part)
+	end
+	check(not msg:find("sceneError", 1, true), "story death: no error")
+	-- outside the story: the old line, no answer
+	env = {}
+	sent = #st.log.msgs
+	events.TesterHelperHealth.onHealthChange(st, wolf, -30, COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	events.TesterHelperDeath.onDeath(st, nil, wolf, wolf)
+	eq(#st.log.msgs, sent, "another run's death sends nothing")
+	check(not printed[#printed]:find('"worn"', 1, true), "another run's death line is the old one")
+	events.TesterHelperLogout.onLogout(st)
+	events.TesterHelperLogout.onLogout(bad)
+
+	-- the potion: stock first, the flask when the stock is gone
+	local held = {[7618] = 0, [7588] = 4, [900] = 1}
+	local count = function(id) return held[id] or 0 end
+	local ever = {{id = 900, line = "health", tier = 1, level = 1}}
+	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), 7588, "storyPotion: the bought potion first")
+	held[7588] = 0
+	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), 900, "storyPotion: then the flask")
+	held[900] = 0
+	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), nil, "storyPotion: then nothing")
+	os.getenv, ChaosNewPlayer, ChaosPotionsConfig = getenv, oldNP, oldPotions
+end
+
 check(talks["!tester"].onSay(tester, "!tester", "town") == false, "tester: !tester consumed")
 eq(tester.log.teleports[#tester.log.teleports].x, 50, "town: to the temple")
 check(tester.log.msgs[#tester.log.msgs]:find('^%[tester%-helper%] town {"pos":') ~= nil, "town: the answer line")

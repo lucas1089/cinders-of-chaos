@@ -450,9 +450,17 @@ local function chapterNames(player)
 	for _, act in ipairs(X.idx.acts) do
 		local ch = chapters()[K.chapterOf(Q, act) or ""]
 		local nm = ch and ch.name
-		names[act.index] = type(nm) == "table" and (pt and nm.pt or nm.en) or act.name
+		names[act.index] = type(nm) == "table" and (pt and nm.pt or nm.en) or actLabel(player, act)
 	end
 	return names
+end
+
+-- the target of a step (K.questTarget, a table of its own) with the name in the player's language
+local function shownTarget(player, target)
+	if target then
+		target.n = Chaos.placeNames(player, target.n)
+	end
+	return target
 end
 
 function X.view(player)
@@ -471,7 +479,7 @@ function X.view(player)
 	end
 	local kills = storage(player, ST.kills)
 	local hold = holdOf(player, step)
-	local target = K.questTarget(X.idx, act, step, player:getPosition(), hold)
+	local target = shownTarget(player, K.questTarget(X.idx, act, step, player:getPosition(), hold))
 	return K.trackerView(act, steps, i, kills, stepText(player, step, kills, hold), target, Chaos.t(player, M.trackerTitle),
 		chapterNames(player)[act.index], hold, bandHint(player, act, step) or actLabel(player, act))
 end
@@ -546,7 +554,7 @@ function X.guideTarget(player)
 	end
 	local steps = stepsOf(act)
 	local i = math.max(1, storage(player, ST.step))
-	return K.questTarget(X.idx, act, steps[i], player:getPosition(), holdOf(player, steps[i]))
+	return shownTarget(player, K.questTarget(X.idx, act, steps[i], player:getPosition(), holdOf(player, steps[i])))
 end
 
 -- O1031: the mark over the current act's quest giver (gold "!" to start, grey "?" while the act runs)
@@ -777,7 +785,7 @@ function X.sendInstances(player, z)
 		return
 	end
 	local counts = K.layerCounts(X.idx, zone.act, positions())
-	send(player, "inst", {z = zone.id, n = zone.name,
+	send(player, "inst", {z = zone.id, n = Chaos.placeNames(player, zone.name),
 		rows = K.instanceRows(X.layers[zone.act], st, counts, cp and cp.copy, cfg.instances)})
 end
 
@@ -822,8 +830,8 @@ end
 -- ---------------------------------------------------------------- the waypoint window
 function X.sendList(player, city)
 	local done = X.accountDone(player)
-	send(player, "list", {city = city and city.name or "", skip = done and 1 or nil,
-		rows = K.waypointRows(X.idx, isUnlocked(player), done)})
+	send(player, "list", {city = Chaos.placeNames(player, city and city.name or ""), skip = done and 1 or nil,
+		rows = Chaos.placeNames(player, K.waypointRows(X.idx, isUnlocked(player), done), {n = true, a = true})})
 end
 
 function X.go(player, zoneId)

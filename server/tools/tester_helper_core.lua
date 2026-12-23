@@ -200,6 +200,22 @@ H.STOCK_POTIONS = {
 	mana = {{26029, 130}, {7590, 80}, {7589, 50}, {7620, 0}}
 }
 
+-- the story bots of the campaign (testers.py --worldwalk --only story: campaign-matrix.yml sets LT_ONLY, tools/ci/story_e2e.sh only
+-- LT_STORY_ACT). They alone get the new character's kit, the potion order and the death record below; every other run keeps its rules
+function H.storyWalk()
+	local env = os.getenv
+	if not env or env("LT_MODE") ~= "worldwalk" then
+		return false
+	end
+	return env("LT_ONLY") == "story" or (env("LT_STORY_ACT") or "") ~= ""
+end
+
+-- a story bot's potion: the stock potion it bought while one is left, then the kit's Everfull flask (tier 1 heals far less than a
+-- potion of its level, and it never runs out)
+function H.storyPotion(line, everfull, count, level, stockId)
+	return H.pickPotion(line, {}, count, level, stockId) or H.pickPotion(line, everfull, count, level, nil)
+end
+
 H.NPC_TALK = 3 -- tiles within which the NPC library hears a greeting (NpcHandler.talkRadius): `path npc` across a counter (O823)
 function H.pathDirections(path)
 	local out = {}
@@ -2269,13 +2285,30 @@ function H.landed(damage, share, pool)
 	return math.min(damage, math.floor(share * pool))
 end
 
--- hit: {damage = what landed, raw = the hit before the cap (O970, optional), by}
+-- hit: {damage = what landed, raw = the hit before the cap (O970, optional), by, hp = the health before the hit (optional)}
 function H.pushHit(list, now, hit)
 	local dmg = math.max(0, tonumber(hit.damage) or 0)
-	list[#list + 1] = {t = now, damage = dmg, raw = math.max(dmg, tonumber(hit.raw) or 0), by = hit.by}
+	list[#list + 1] = {t = now, damage = dmg, raw = math.max(dmg, tonumber(hit.raw) or 0), by = hit.by, hp = hit.hp}
 	while #list > H.HIT_KEEP or (list[1] and now - list[1].t > 2 * H.HIT_WINDOW) do
 		table.remove(list, 1)
 	end
+end
+
+-- the attackers of the last `window` seconds: {{who, hits, damage}}, the most damage first
+function H.hitsBy(list, now, window)
+	local sum, out = {}, {}
+	for _, h in ipairs(list or {}) do
+		if now - h.t <= (window or 2 * H.HIT_WINDOW) then
+			local who = tostring(h.by or "?")
+			if not sum[who] then
+				sum[who] = {who, 0, 0}
+				out[#out + 1] = sum[who]
+			end
+			sum[who][2], sum[who][3] = sum[who][2] + 1, sum[who][3] + h.damage
+		end
+	end
+	table.sort(out, function(a, b) return a[3] > b[3] or (a[3] == b[3] and a[1] < b[1]) end)
+	return out
 end
 
 -- d: {who, level, killer, maxHealth, secsOnline (seconds since the login)}; the record the console line carries: how many hits

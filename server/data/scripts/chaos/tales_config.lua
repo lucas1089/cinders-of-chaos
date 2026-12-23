@@ -23,15 +23,25 @@ if not resolve then
 	resolve = resolve or function(_, p) return p end
 end
 
+-- O1064: the English name of a campaign zone (the world data names it in pt-BR)
+local english = {}
+for _, f in ipairs({"data/lib/chaos_place_names.lua", "server/data/lib/chaos_place_names.lua"}) do
+	local ok, t = pcall(dofile, f)
+	if ok and type(t) == "table" then
+		english = t
+		break
+	end
+end
+
 -- A generated zone replaces both the mark and the old map's directions.
 local function place(key, original)
 	local step = resolve(key, original)
 	local zone = step.campaignZone
 	if zone and step.kind == "elite" then
-		step.text = {en = "Defeat " .. step.name .. " at the marked spot in " .. zone,
+		step.text = {en = "Defeat " .. step.name .. " at the marked spot in " .. (english[zone] or zone),
 			pt = "Derrote " .. step.name .. " no ponto marcado em " .. zone}
 	elseif zone and step.kind == "visit" then
-		step.text = {en = "Visit the marked spot in " .. zone, pt = "Visite o ponto marcado em " .. zone}
+		step.text = {en = "Visit the marked spot in " .. (english[zone] or zone), pt = "Visite o ponto marcado em " .. zone}
 	end
 	return step
 end
@@ -41,9 +51,11 @@ local config = {
 	-- player storages (server/README.md "Storage keys"). Block 7101500-7101549: +0 language (1 en, 2 pt); slot s from 1
 	-- to `slots`: base + 1 + s = state (0 or -1 not taken, 1..n the step in progress, 100 done), base + 21 + s = the
 	-- step's count. Block 7101560-7101599 (`ext`) for the slots after `slots`: ext.base + n = state, ext.base +
-	-- ext.count + n = count, n = s - slots - 1 (slots 20-39). A slot is never reused.
+	-- ext.count + n = count, n = s - slots - 1 (slots 20-39). Block 7102120-7102219 (`forge`, O1086) the same way for the
+	-- hunts of forge_hunts_config.lua (slots 40-89). A slot is never reused.
 	storage = {base = 7101500, lang = 0, state = 1, count = 21, last = 7101549, slots = 19,
-		ext = {base = 7101560, count = 20, last = 7101599}},
+		ext = {base = 7101560, count = 20, last = 7101599},
+		forge = {first = 40, base = 7102120, count = 50, last = 7102219}},
 	done = 100,
 
 	-- the visit steps: the characters waiting for one are checked this often; every visitSweep checks all online
@@ -1029,6 +1041,24 @@ local config = {
 	}
 }
 
+-- O1086: the tales of the hunts made in the Forge, each only on a map that holds its hunt
+do
+	local function file(name)
+		for _, d in ipairs({"data/scripts/chaos/", "server/data/scripts/chaos/"}) do
+			local ok, t = pcall(dofile, d .. name)
+			if ok and type(t) == "table" then
+				return t
+			end
+		end
+	end
+	local made, core = file("forge_hunts_config.lua"), file("forge_hunts_core.lua")
+	if made and core then
+		for _, t in ipairs(core.tales(made, resolve)) do
+			config.tales[#config.tales + 1] = t
+		end
+	end
+end
+
 -- Offer a local species only when no original target appears in the campaign.
 -- Keep all original credit, including kills outside the generated hunts.
 local zones = resolve("tale.hunts", {}).zones or {}
@@ -1053,7 +1083,7 @@ for _, tale in ipairs(config.tales) do
 				if step.kind == "kill" and step.count > 1 and not hasTarget(step) then
 					local name = zone.monsters[pick]
 					step.monsters[#step.monsters + 1] = name
-					step.text.en = step.text.en .. string.format(" (%s in %s also counts)", name, zone.name)
+					step.text.en = step.text.en .. string.format(" (%s in %s also counts)", name, english[zone.name] or zone.name)
 					step.text.pt = step.text.pt .. string.format(" (%s em %s também conta)", name, zone.name)
 					pick = pick % #zone.monsters + 1
 				end

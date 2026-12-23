@@ -653,6 +653,7 @@ Nightmare,ghost,word:nightmare
 Nightmare Scion,ghost,word:nightmare
 Nightstalker,beast,hand
 Noble Lion,beast,word:lion
+Noctivar the Last Horizon,demon,hand
 Nomad,humanoid,word:nomad
 Novice of the Cult,humanoid,word:cult
 Nyxareth the Void Archon,demon,word:void
@@ -682,6 +683,7 @@ Orclops Ravager,humanoid,hand
 Orewalker,golem,hand
 Ormathulak,fire,hand
 Oroniel,energy,hand
+Orvhast the Moonless,undead,hand
 Ossivane the Gravecage,undead,part:grave
 Ossuary Matriarch,undead,word:ossuary
 Overcharged Energy Elemental,energy,phrase:energy elemental
@@ -801,6 +803,7 @@ Sepulchre Ghoul,undead,word:ghoul
 Seraphiel,energy,hand
 Serpent Pride,dragon,word:serpent
 Serpent Spawn,dragon,word:serpent
+Serravine the Shattered Pane,undead,hand
 Shadow Pupil,ghost,word:shadow
 Shadow Reaper,ghost,word:shadow
 Shadowcrystal Widow,insect,hand
@@ -921,6 +924,7 @@ Thornhex Crone,humanoid,word:crone
 Thornveil Wraith,ghost,word:wraith
 Thranvale,demon,look:1365
 Thraxas,demon,hand
+Threnmaw the Endless,demon,hand
 Thundertusk,energy,part:thunder
 Tidecrest Serpent,dragon,word:serpent
 Tiger,beast,word:tiger

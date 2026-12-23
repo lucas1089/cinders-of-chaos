@@ -45,8 +45,10 @@ check(evs["launch"]["patchnote"] == "" and evs["launch"]["patchnoteReady"] is Fa
 check("ainda não foi definida" in evs["launch"]["text"]["pt-BR"] and "not set yet" in evs["launch"]["text"]["en"],
       "open: the launch text says the date is not set")
 check(evs["beta1"]["start"] == "2026-10-31T15:00:00-03:00", "beta 1 starts 31 Oct 15:00")
-check(evs["beta3"]["start"] == "2027-01-29T15:00:00-03:00" and evs["beta3"]["end"] == "2027-02-21T23:00:00-03:00",
-      "beta 3 (O984): 29 Jan 15:00 to 21 Feb 23:00")
+check(evs["beta3"]["start"] == "2027-01-29T14:00:00-03:00" and evs["beta3"]["end"] == "2027-02-28T23:00:00-03:00",
+      "beta 3 (owner 2026-12-22): 29 Jan 14:00 to 28 Feb 23:00")
+utc = [g.datetime.datetime.fromisoformat(evs["beta3"][k]).astimezone(g.datetime.timezone.utc).strftime("%Y-%m-%d %H:%M") for k in ("start", "end")]
+check(utc == ["2027-01-29 17:00", "2027-03-01 02:00"], "beta 3 in UTC: 29 Jan 17:00 to 1 Mar 02:00: %s" % utc)
 s1 = data["seasons"][0]
 check(s1["soon"] is True and s1["start"] is None and s1["finish"] is None and s1["lengthWeeks"] == 13 and s1["lengthDays"] == 91,
       "open: Season 1 has no dates, 13 weeks long")
@@ -61,7 +63,7 @@ check("whenOpen" not in str(data["open"]), "the flag of a question is not in the
 check(g.render(data) == g.render(data), "rendering is stable")
 # O829: the scheduled mini-events from minievents_config.lua
 me = data["miniEvents"]
-check(me["slots"][0] == "00:30" and len(me["slots"]) == 9 and me["utcOffsetHours"] == -3, "mini-events: nine slots, Brasilia")
+check(me["slots"][0] == "00:00" and len(me["slots"]) == 9 and me["utcOffsetHours"] == -3, "mini-events: nine slots, Brasilia")
 check([k["id"] for k in me["kinds"]] == me["rotation"] and all(k["text"]["pt-BR"] and k["text"]["en"] for k in me["kinds"]),
       "mini-events: every kind of the rotation with its texts in both languages")
 check(all(10 <= k["minutes"] <= 20 for k in me["kinds"]), "mini-events: 10-20 minutes")

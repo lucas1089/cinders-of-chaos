@@ -37,6 +37,7 @@
 --   B.rollover(earned, share, cap)                  new earned, removed
 --   B.seasonsToRoll(ended, lastRolled)              ids of ended seasons (sorted) above lastRolled
 --   B.warnDue(finish, now, days)                    true from `days` days before the finish until it
+--   B.claimCreditSql(tbl, claims, account, ref)     a pending claim row and its earned coins in one statement (beta.lua)
 --   B.creditSql(tbl, account, amount, bucket, paidNet) / B.spendSql / B.takeSql / B.reversalSql / B.rollSql / B.paidNetSql
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
@@ -203,6 +204,20 @@ function B.creditSql(tbl, account, amount, bucket, paidNet)
 	return string.format("INSERT INTO `%s` (`account_id`, `coins`, `bought`, `pass`) VALUES (%d, %d, %s, %d) ON DUPLICATE KEY " ..
 		"UPDATE `pass` = %s + %d, `bought` = %s + %s, `coins` = `coins` + %d", tbl, account, amount, addBought, addPass, PE, addPass,
 		BE, addBought, amount)
+end
+
+-- a claim paid out as earned coins, in one statement over two tables (beta.lua; both InnoDB, so the coins and the claim's
+-- state change together or not at all, a lost connection included). `claims` has account_id (its key), coins, state and
+-- credit_ref. Only a 'pending' claim is paid: the same statement again, from anywhere, changes nothing. `ref` names the
+-- attempt, so the caller can read back whether this credit was its own. The balance row must exist (B.creditSql of 0).
+function B.claimCreditSql(tbl, claims, account, ref)
+	local function own(expr)
+		return (expr:gsub("`(%l+)`", "`" .. tbl .. "`.`%1`")) -- `coins` is a column of both tables
+	end
+	return string.format("UPDATE `%s` JOIN `%s` ON `%s`.`account_id` = `%s`.`account_id` SET %s = %s, %s = %s, %s = %s + `%s`.`coins`, " ..
+		"`%s`.`state` = 'paid', `%s`.`credit_ref` = '%s' WHERE `%s`.`account_id` = %d AND `%s`.`state` = 'pending'",
+		tbl, claims, claims, tbl, own("`pass`"), own(PE), own("`bought`"), own(BE), own("`coins`"), own("`coins`"), claims,
+		claims, claims, tostring(ref):gsub("[^%w%-]", ""), claims, int(account), claims)
 end
 
 -- a spend: earned first (the bought part shrinks only below it); only when the balance holds it

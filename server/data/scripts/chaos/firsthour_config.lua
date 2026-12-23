@@ -33,23 +33,39 @@ return {
 	delayMs = 9000,
 
 	-- %s in a hint: the names of the hunts just revealed ("" when none). NEVER reorder or insert: the bits are by index;
-	-- add new hints at the end (up to 31)
+	-- add new hints at the end (up to 31). `campaign` = the texts of the campaign world, for a hint whose places are the base
+	-- map's: a new character lives in Brenmoor there, with its market and no teleport room with a portal per hunt
 	hints = {
 		{key = "start", level = 1,
 			en = "First hunts: %s. They are on your map now. Monsters drop gear with a rarity; your kit carries you to level 20. "
 				.. "In Cinderhold, the main city, the great purple teleport north of the temple leads to the teleport room: a portal to a hunt of every level.",
 			pt = "Primeiras caçadas: %s. Elas estão no seu mapa agora. Monstros soltam equipamentos com raridade; seu kit leva você até o nível 20. "
-				.. "Em Cinderhold, a cidade principal, o grande teleporte roxo ao norte do templo leva à sala de teleportes: um portal para uma caçada de cada nível."},
+				.. "Em Cinderhold, a cidade principal, o grande teleporte roxo ao norte do templo leva à sala de teleportes: um portal para uma caçada de cada nível.",
+			campaign = {
+				en = "First hunts: %s. They are on your map now. Monsters drop gear with a rarity; your kit carries you to level 20. "
+					.. "Every hunt is a walk from Brenmoor; the waypoint by its temple takes you back to the zones you found.",
+				pt = "Primeiras caçadas: %s. Elas estão no seu mapa agora. Monstros soltam equipamentos com raridade; seu kit leva você até o nível 20. "
+					.. "De Brenmoor dá para ir a pé a todas as caçadas; o ponto de passagem perto do templo leva de volta às zonas que você achou."}},
 		{key = "gear", level = 4,
 			en = "Better gear: the shops in town sell weapons and armour for gold, and the Loot Buyer in the teleport room's market buys what you find. "
 				.. "Trade > Item Finder tells where any item drops or who sells it.",
 			pt = "Equipamento melhor: as lojas da cidade vendem armas e armaduras por ouro, e o Comprador de Saque no mercado "
-				.. "da sala de teleportes compra o que você encontrar. Comércio > Item Finder mostra onde cada item cai ou quem o vende."},
+				.. "da sala de teleportes compra o que você encontrar. Comércio > Item Finder mostra onde cada item cai ou quem o vende.",
+			campaign = {
+				en = "Better gear: monsters drop it with a rarity, and the Loot Buyer in the town market buys what you do not use. "
+					.. "Trade > Item Finder tells where any item drops or who sells it.",
+				pt = "Equipamento melhor: os monstros soltam peças com raridade, e o Loot Buyer no mercado da cidade compra o que "
+					.. "você não usa. Comércio > Item Finder mostra onde cada item cai ou quem o vende."}},
 		{key = "bounty", level = 8,
 			en = "The Bounty Board is open to you (Adventure > Bounty Board): daily contracts at your level for gold and orbs. "
 				.. "Archivist Maelis, in the teleport room's market, has her first tale for you: ask her for \"tales\". New hunts: %s.",
 			pt = "O Bounty Board está aberto (Aventura > Bounty Board): contratos diários do seu nível por ouro e orbes. "
-				.. "A Arquivista Maelis, no mercado da sala de teleportes, tem a primeira história para você: peça \"histórias\". Novas caçadas: %s."},
+				.. "A Arquivista Maelis, no mercado da sala de teleportes, tem a primeira história para você: peça \"histórias\". Novas caçadas: %s.",
+			campaign = {
+				en = "The Bounty Board is open to you (Adventure > Bounty Board): daily contracts at your level for gold and orbs. "
+					.. "Archivist Maelis, in the market of Brenmoor, has her first tale for you: ask her for \"tales\". New hunts: %s.",
+				pt = "O Bounty Board está aberto (Aventura > Bounty Board): contratos diários do seu nível por ouro e orbes. "
+					.. "A Arquivista Maelis, no mercado de Brenmoor, tem a primeira história para você: peça \"histórias\". Novas caçadas: %s."}},
 		{key = "passive", level = 12,
 			en = "Your first passive point: Hero > Passive Tree. Start next to the centre and press Apply Plan.",
 			pt = "Seu primeiro ponto passivo: Personagem > Árvore Passiva. Comece perto do centro e clique em Aplicar Plano."},

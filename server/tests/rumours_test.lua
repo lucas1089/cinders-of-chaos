@@ -251,12 +251,12 @@ M.cfg.enabled = true
 storage[wb.rotationStorage] = 2
 local s2 = M.sources(T(2026, 11, 3, 14, 30))
 eq(s2.worldBoss.name, wb.bosses[3].name, "the next boss after the stored one")
--- the invasions of invasion_config.lua (scheduled: Wednesday 19:30), resolved to names
-local wed = T(2026, 11, 4, 19, 0) -- a Wednesday
+-- the invasions of invasion_config.lua (scheduled: Wednesday 19:00), resolved to names
+local wed = T(2026, 11, 4, 18, 30) -- a Wednesday
 local s3 = M.sources(wed)
 local found = false
 for _, s in ipairs(s3.invasions) do
-	if ChaosTimezone.date("%H:%M", s.at) == "19:30" then
+	if ChaosTimezone.date("%H:%M", s.at) == "19:00" then
 		found = s.areaName ~= nil and s.factionName ~= nil
 	end
 end

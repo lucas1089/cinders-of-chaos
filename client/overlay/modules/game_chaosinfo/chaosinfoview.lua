@@ -258,11 +258,18 @@ function V.resultText(parts, headings, translate)
   local out = {}
   for _, p in ipairs(type(parts) == 'table' and parts or {}) do
     if type(p) == 'table' and type(p.text) == 'string' and p.text ~= '' then
+      local text = p.text
+      if p.id == 'serverinfo' then
+        text = text:gsub('Exp rate: (%d+%.%d+)', function(rate)
+          local rounded = string.format('%.2f', tonumber(rate))
+          return 'Exp rate: ' .. rounded:gsub('0+$', ''):gsub('[.,]$', '')
+        end)
+      end
       local h = headings and headings[p.id]
       if h then
-        out[#out + 1] = '[ ' .. (translate and translate(h) or h) .. ' ]\n' .. p.text
+        out[#out + 1] = '[ ' .. (translate and translate(h) or h) .. ' ]\n' .. text
       else
-        out[#out + 1] = p.text
+        out[#out + 1] = text
       end
     end
   end

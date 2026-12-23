@@ -331,7 +331,7 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   nunca na linha de comando nem em log, e vira hash PBKDF2 como o site grava. O personagem se cria no client ou no site.
 - **Mini-eventos** (O829; Comandos > Ações rápidas > Jogadores > cartão Mini-eventos > Estado: `minievent-status`; no app
   desktop: Jogadores > Mini-eventos > Estado): o evento curto de agora (tipo, fase, fim, inscritos) e os próximos horários em
-  horário de Brasília (00:30 e de 2 em 2 horas das 08:30 às 22:30). Só leitura. Começar, parar ou escolher o próximo é no
+  horário de Brasília (08:00, 10:00, 12:00, 13:00, 14:00, 16:00, 17:00, 23:00 e 00:00). Só leitura. Começar, parar ou escolher o próximo é no
   jogo, com o comando de staff `/minievent start TIPO`, `/minievent stop` ou `/minievent next TIPO`. Detalhes:
   server/README.md "Scheduled mini-events (O829)". O cartão é novo: o app instalado precisa da versão nova (Config >
   Atualização do app); o comando funciona pelo SSH sem isso.

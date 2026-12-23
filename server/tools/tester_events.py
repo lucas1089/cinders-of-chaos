@@ -401,6 +401,11 @@ def schedule_problem(kind, t, cfg):
             if 0 <= minute - at <= START_SLACK // 60:
                 return None
         r = c.get('random') or {}
+        if r.get('hours'):
+            if lt.tm_hour in r['hours'] and lt.tm_min <= START_SLACK // 60 and lua_wday not in (r.get('skipWeekdays') or []):
+                return None
+            return ('an event started outside its schedule', 'an invasion at %s: no schedule row and not an hour of the surprise one, %s '
+                    '(a staff /invasion start?)' % (clock, ' '.join('%s:00' % h for h in r['hours'])))
         if r and int(r.get('fromHour', 0)) <= lt.tm_hour <= int(r.get('toHour', 23)):
             return None
         return ('an event started outside its schedule', 'an invasion at %s: no schedule row and outside the random window %s-%s h '

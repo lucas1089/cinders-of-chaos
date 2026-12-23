@@ -496,7 +496,8 @@ function P.send(player)
 	local view = {levels = S.levels, charLevel = player:getLevel(), demand = P.demand(), sold = sold, have = have, cid = P.cid,
 		areas = areaRows(S), broker = brokerNear(player), nextDay = K.nextDay(t, cfg.rollHour) - t,
 		nextWeek = K.nextWeek(t, cfg.rollHour) - t}
-	Chaos.sendChunked(player, OPCODE, json.encode({action = "state", data = K.payload(cfg, idx, view)}))
+	Chaos.sendChunked(player, OPCODE, json.encode({action = "state",
+		data = Chaos.placeNames(player, K.payload(cfg, idx, view), {n = true, near = true})}))
 end
 
 local function result(player, ok, text)

@@ -10,6 +10,9 @@
     { id: 'quests', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
     { id: 'map', pt: 'Mapa', en: 'Map', phase: 5, ready: true, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
     { id: 'editor', pt: 'Editor', en: 'Editor', phase: 8, ready: true, descPt: 'Editor de mapas: pincéis, geradores, busca, diagnóstico e teste andando.' },
+    { id: 'hunt', pt: 'Nova caçada', en: 'New hunt', phase: 8, ready: true, descPt: 'Uma caçada inteira num fluxo só: lugar, monstros, saque, inimigo do fim e missão.' },
+    { id: 'campaign', pt: 'Campanha', en: 'Campaign', phase: 8, ready: true, descPt: 'Capítulos, zonas, monstros, cidades e chefes do mundo, com a auditoria.' },
+    { id: 'calendar', pt: 'Calendário', en: 'Calendar', phase: 8, ready: true, descPt: 'Temporadas, invasões e eventos numa linha do tempo, e o que cai junto.' },
     { id: 'sprites', pt: 'Sprites', en: 'Sprites', phase: 6, ready: true, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
     { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, ready: true, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
     { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
@@ -142,7 +145,7 @@
   function switchTab(id) {
     state.tab = id;
     renderTabs();
-    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'editor', 'sprites', 'looks', 'study', 'health', 'credits', 'settings', 'help'].includes(id);
+    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'editor', 'hunt', 'campaign', 'calendar', 'sprites', 'looks', 'study', 'health', 'credits', 'settings', 'help'].includes(id);
     $('view-monsters').classList.toggle('hidden', id !== 'monsters');
     $('view-items').classList.toggle('hidden', id !== 'items');
     $('view-spells').classList.toggle('hidden', id !== 'spells');
@@ -157,6 +160,9 @@
     $('view-sprites').classList.toggle('hidden', id !== 'sprites');
     $('view-looks').classList.toggle('hidden', id !== 'looks');
     $('view-study').classList.toggle('hidden', id !== 'study');
+    $('view-calendar').classList.toggle('hidden', id !== 'calendar');
+    $('view-hunt').classList.toggle('hidden', id !== 'hunt');
+    $('view-campaign').classList.toggle('hidden', id !== 'campaign');
     $('view-health').classList.toggle('hidden', id !== 'health');
     $('view-credits').classList.toggle('hidden', id !== 'credits');
     $('view-settings').classList.toggle('hidden', id !== 'settings');
@@ -191,6 +197,12 @@
       if (window.ForgeLooks) window.ForgeLooks.activate();
     } else if (id === 'study') {
       if (window.ForgeStudy) window.ForgeStudy.activate();
+    } else if (id === 'calendar') {
+      if (window.ForgeCalendar) window.ForgeCalendar.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'hunt') {
+      if (window.ForgeHunt) window.ForgeHunt.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'campaign') {
+      if (window.ForgeCampaign) window.ForgeCampaign.activate().catch((e) => toast(e.message, true));
     } else if (id === 'health') {
       if (window.ForgeHealth) window.ForgeHealth.activate().catch((e) => toast(e.message, true));
     } else if (id === 'credits') {
@@ -1177,7 +1189,7 @@
   function openModal(id) {
     $('modal-backdrop').classList.remove('hidden');
     $('modal-backdrop').setAttribute('aria-hidden', 'false');
-    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-spelldraw', 'modal-bossfight', 'modal-npcmaker', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
+    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-spelldraw', 'modal-bossfight', 'modal-npcmaker', 'modal-lootplan', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
       $(mid).classList.toggle('hidden', mid !== id);
     });
   }
@@ -1604,6 +1616,9 @@
       $('view-sprites').classList.add('hidden');
       $('view-looks').classList.add('hidden');
       $('view-study').classList.add('hidden');
+      $('view-calendar').classList.add('hidden');
+      $('view-hunt').classList.add('hidden');
+      $('view-campaign').classList.add('hidden');
       $('view-health').classList.add('hidden');
       $('view-credits').classList.add('hidden');
       $('view-settings').classList.add('hidden');

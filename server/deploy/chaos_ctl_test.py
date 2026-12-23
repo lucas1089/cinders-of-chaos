@@ -325,6 +325,23 @@ def main(argv=()):
         check(run('update', 'v1..2', 'now').returncode != 0, 'update: ".." in a tag is refused')
         check(run('update', 'v1.2', 'later').returncode != 0, 'update: now or at-save')
         check(run('rollback').returncode != 0, 'rollback: now or at-save')
+        # the work folder of ctl.conf reaches the update: its dry run makes the temporary copy there
+        fake = os.path.join(tmp, 'work-repo', 'server', 'deploy', 'chaos_update.sh')
+        os.makedirs(os.path.dirname(fake))
+        with open(fake, 'w') as f:
+            f.write('#!/usr/bin/env bash\necho "work=$CHAOS_WORK_DIR args=$*"\n')
+        os.chmod(fake, 0o755)
+        with open(os.path.join(tmp, 'work.conf'), 'w') as f:
+            f.write('CHAOS_WORK_DIR=/srv/room\n')
+        wlog = os.path.join(tmp, 'work.log')
+        r = run('update', 'v1.2', 'now', extra={'CHAOS_REPO': os.path.join(tmp, 'work-repo'), 'CHAOS_UPDATE_LOG': wlog,
+                                                'CHAOS_CTL_CONF': os.path.join(tmp, 'work.conf')})
+        for _ in range(100):
+            if os.path.exists(wlog) and os.path.getsize(wlog):
+                break
+            time.sleep(0.1)
+        check(r.returncode == 0 and open(wlog).read() == 'work=/srv/room args=--ref v1.2 --now --yes\n',
+              'update passes the work folder on: ' + r.stdout + r.stderr + open(wlog).read())
         check(run('bogus').returncode != 0, 'unknown command')
         check('usage: chaos-ctl.sh' in run('help').stdout, 'help prints the usage')
 

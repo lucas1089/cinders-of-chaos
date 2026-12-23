@@ -42,7 +42,7 @@ Só roda dentro da janela.
 ## Ovo Ancestral
 
 - Boss do evento. Em inglês: Ancestral Egg.
-- Choca todo dia às 19:00 de Brasília.
+- Choca todo dia às 18:00 de Brasília.
 - Aviso para todos às 18:50, com o nome da hunt.
 - A hunt é sorteada dentro de uma faixa de nível.
 - Faixas:

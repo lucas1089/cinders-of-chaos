@@ -337,7 +337,10 @@ function NP.showWelcome(player, force)
 	end
 	local w = C().welcome
 	setS(player, "welcome", 1)
-	local text = Chaos.t(player, w.text, player:getName(), NP.vocationName(player:getVocation():getId()),
+	-- the city the text names is the one NP.settleHome gives: Brenmoor on the campaign world, else Cinderhold
+	local campaign = Chaos.campaignActive()
+	local welcome, firstToast = NP.welcomeText("text", campaign), NP.welcomeText("firstToast", campaign)
+	local text = Chaos.t(player, welcome, player:getName(), NP.vocationName(player:getVocation():getId()),
 		NP.giftLine(player:getLevel(), nil, Chaos.lang(player)))
 	if w.window then
 		NP.modal(player, C().tutorial.modalBase, w.title, text)
@@ -351,7 +354,7 @@ function NP.showWelcome(player, force)
 	end
 	-- the first steps: the Helper opens on its Auto setup button (owner design 2026-10-16)
 	if w.helper and w.helper.open then
-		NP.toast(player, Chaos.t(player, w.firstToast or w.toast),
+		NP.toast(player, Chaos.t(player, firstToast or w.toast),
 			{openHelper = true, hint = Chaos.t(player, w.helper.hint)})
 	else
 		NP.toast(player, Chaos.t(player, w.toast))
@@ -442,8 +445,8 @@ function login.onLogin(player)
 		return true
 	end
 	if NP.kitDueAtLogin(getS(player, "kit"), player:getLastLoginSaved()) and NP.kitFor(player:getVocation():getId()) then
-		-- a new character: the temple of the main city and the full kit now, in this login event, so its first frame
-		-- shows it in Cinderhold wearing the kit; the welcome and the Helper a moment later (the client must be in game)
+		-- a new character: the temple of its home city and the full kit now, in this login event, so its first frame
+		-- shows it there wearing the kit; the welcome and the Helper a moment later (the client must be in game)
 		NP.settleHome(player, true)
 		local okK, errK = pcall(NP.giveKit, player)
 		if not okK then

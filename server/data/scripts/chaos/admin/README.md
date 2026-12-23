@@ -193,7 +193,7 @@ Group 4 unless marked (5) = administrator, (D) = dangerous, group 6. Every one i
 * Chaos: Currencies: candlemarks_view (offline too), candlemarks_give (5), candlemarks_take (5), candlemarks_ip_reset (the
   character goes first in its IP's earning order); conquest_view, conquest_give (5), conquest_take (5, a conditional
   update), conquest_pity_reset; embers_view, embers_give (5, `ChaosEmberCache.credit` by source), embers_take (5);
-  beta_view, beta_give (5, `ChaosBeta.grantStarter`, once per account).
+  beta_view (granted, owed, or granted by an older version), beta_give (5, `ChaosBeta.grantStarter`, once per account).
 * Chaos: Progression: season_status, season_player, season_start (D), season_end (D) (the server_config override of
   `/season start|end`); pass_view, pass_xp (5); achievements_view, achievements_grant (5), achievements_stat (5),
   achievements_reset (D); chronicle_status, chronicle_world, chronicle_complete (5), chronicle_reset (D).

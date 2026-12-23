@@ -253,6 +253,68 @@ Chega ao servidor na próxima atualização, pelo passo `forgenpcs` do `install_
 
 `npcmaker_test.py` faz um NPC numa cópia, confere com os testes do servidor e desfaz tudo.
 
+## Saque em massa (O1084)
+
+Aba `Itens` > `Saque em massa`. Dá dono aos itens prontos que ninguém entrega. A aba `Saúde` também abre esta tela, no botão `Distribuir`.
+
+1. **Itens.** Os desenhos de saque dos pares 108 e 113, os equipamentos que ninguém entrega e os objetos do montador. Cajados, armaduras e frascos avisam que são só desenho, sem atributos.
+2. **Quem recebe.** Faixa de nível, quantos monstros por item, chance e quanto do ouro da hora cada item vale. O tema do item escolhe a família do monstro, ou você escolhe. Dá para ficar só nos monstros do mundo da campanha. Vale para monstro nosso e do jogo base.
+3. **Conferir.** Cada monstro mostra os itens, a chance, o preço e o ouro a mais por hora, pelas regras do próprio servidor (`lootplan.lua`). Nenhum passa de 5%.
+
+Item novo recebe um preço que cabe no limite. Item que já tem preço fica com ele e cai menos. `Gravar saque` muda `forge_loot_config.lua` e `item_price_rules.csv`, e refaz a tabela de preços.
+Nenhum arquivo de monstro muda. Chega ao servidor na próxima atualização.
+
+`core/file_plan.py` e `static/maker.js` são a parte comum das telas que gravam vários arquivos: diferença, cópia de teste, gravação e desfazer.
+`lootplan_test.py` distribui, grava numa cópia, refaz os preços e roda os testes do servidor.
+
+## Calendário (O1087)
+
+Aba `Calendário`. Temporadas, invasões e eventos numa linha do tempo, no horário de Brasília.
+
+- **Ano:** uma linha por festa, temporada e ciclo, com as datas do lançamento e um ponto vermelho em cada choque de horário. Clique leva à semana.
+- **Semana:** os eventos por hora. O que se choca fica com contorno. Clique abre a config daquele evento em `Créditos` > `Configs Lua`.
+- **Caem juntos ou com menos de 1 hora:** cada par de eventos que disputa o jogador ou começa com menos de 1 hora de diferença, quantas vezes no ano e quando.
+- **Bônus que se somam:** os dias em que experiência ou saque de dois eventos se multiplicam.
+- **E se o lançamento fosse em:** mostra a temporada, o PvP, a Torre e o aniversário a partir de outra data. Nada é gravado.
+
+As horas saem dos scripts do próprio servidor (`calendar.lua`), inclusive o dia sorteado de cada invasão surpresa. Os betas vêm do calendário do site. A aba só lê.
+Código: `core/calendar_store.py`, `static/calendar.js`, `calendar_test.py`. Um evento novo do servidor precisa de uma linha em `calendar.lua` e outra em `KINDS`.
+
+## Nova caçada (O1086)
+
+A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de uma vez.
+
+1. **Ideia:** nome, faixa de nível e tema, ou um lugar que já existe na campanha.
+2. **Lugar:** tamanho, andares, capítulo e monstros. A Forge sugere os monstros pelo nível e procura espaço no mapa sozinha. `Montar o mapa` gera a zona de verdade e audita.
+3. **Saque:** itens que nenhum monstro derruba hoje, com o preço calculado pelo ouro da hora. É opcional.
+4. **Missão:** matar as criaturas, vencer o inimigo do fim e voltar à Arquivista. Os textos vêm com um rascunho nas duas línguas.
+5. **Conferir:** teste numa cópia, uma diferença só, um desfazer só. Depois a tabela de preços é refeita e o painel de publicar abre com título e texto.
+
+- O inimigo do fim é uma versão forte e com nome de um monstro da zona. Chefe com luta própria fica no fim de um capítulo e se faz na aba `Campanha`.
+- A missão só aparece no jogo quando o mundo novo da campanha for instalado.
+- `Tirar a missão` guarda o lugar de memória dela, que nunca é usado de novo. A zona e o saque continuam nas abas deles.
+- Código: `core/hunt_store.py`, `huntmaker.lua` (as regras do servidor), `static/huntmaker.js`, `hunt_test.py`. No servidor: `server/README.md` "Forge hunts (O1086)".
+
+Um lugar novo pede também o nome em inglês, que aparece para quem joga em inglês.
+
+## Campanha (O1085)
+
+Aba `Campanha`. Capítulos, zonas, monstros, cidades e chefes do mundo gerado, numa tela só. Grava `campaign_world.json`.
+
+1. **Lista.** Os capítulos com suas zonas. `+ Zona` põe uma antes da zona do chefe. O nome do capítulo abre a cidade: nome, casas e lojas.
+2. **Mapa.** Onde cada zona fica e por onde se chega. Uma zona nova pode não caber. `Procurar outro encaixe` muda a semente até todas caberem, e então o mundo inteiro muda de lugar.
+3. **Zona.** Nível, tamanho, andares, bioma, rio, platôs, cachoeira, ruínas, chefe e monstros. Ao lado aparecem o golpe mais forte, a passagem da zona anterior e quantos jogadores cabem.
+4. **Montar esta zona.** Gera o mapa de verdade em segundos e passa a zona pela auditoria do servidor. As bordas com o terreno em volta só aparecem na auditoria do mundo inteiro.
+5. **Auditar o mundo inteiro.** A mesma auditoria da CI. A primeira vez demora vários minutos. As zonas prontas ficam em `tools/forge/out/plan-cache`, então as próximas refazem só o que mudou.
+
+O que impede a gravação: ato da história fora do lugar, chefe sem a sua zona ou com outro nível, zona de capítulo sem chefe no fim, monstro que não existe, zona que não cabe, mais de 90 zonas. Mudar a ordem das zonas troca os pontos de viagem que os jogadores já abriram, e a tela avisa.
+
+O mundo só muda no servidor depois do workflow `World release` e de `Instalar mundo` no app admin.
+
+`campaign_check.py` roda o próprio gerador (`world_campaign.py`) até a hora de montar as zonas, então os números são os do mundo real. `campaign_test.py` testa numa cópia, e `server/tools/campaign_spec_test.py` segura as regras do arquivo.
+
+Cada zona, capítulo e cidade tem também o nome em inglês, ao lado do nome em português. A gravação leva esse nome para a tabela da O1064 (`core/place_names.py`), e um lugar sem ele não é gravado.
+
 ## Saúde do conteúdo (O1081)
 
 Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está quebrado. Lê o repositório na hora, em cerca de um segundo.

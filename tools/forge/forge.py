@@ -26,6 +26,11 @@ STATIC_FILES = {
     "items.js": ("items.js", "application/javascript; charset=utf-8"),
     "spells.js": ("spells.js", "application/javascript; charset=utf-8"),
     "spell_shapes.js": ("spell_shapes.js", "application/javascript; charset=utf-8"),
+    "maker.js": ("maker.js", "application/javascript; charset=utf-8"),
+    "lootplan.js": ("lootplan.js", "application/javascript; charset=utf-8"),
+    "huntmaker.js": ("huntmaker.js", "application/javascript; charset=utf-8"),
+    "calendar.js": ("calendar.js", "application/javascript; charset=utf-8"),
+    "campaign.js": ("campaign.js", "application/javascript; charset=utf-8"),
     "health.js": ("health.js", "application/javascript; charset=utf-8"),
     "npcmaker.js": ("npcmaker.js", "application/javascript; charset=utf-8"),
     "bossfight.js": ("bossfight.js", "application/javascript; charset=utf-8"),
@@ -95,7 +100,11 @@ from core.spells_store import SpellStore  # noqa: E402
 from core.spelldraw_store import SpellDrawStore  # noqa: E402
 from core.bosses_store import BossesStore  # noqa: E402
 from core.npcmaker_store import NpcMakerStore  # noqa: E402
+from core.calendar_store import CalendarStore  # noqa: E402
+from core.campaign_store import CampaignStore  # noqa: E402
 from core.health_store import HealthStore  # noqa: E402
+from core.hunt_store import HuntStore  # noqa: E402
+from core.lootplan_store import LootPlanStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
 from core.study_store import StudyStore  # noqa: E402
@@ -140,6 +149,11 @@ class ForgeApp:
         self.bosses = BossesStore(self.cfg, self.monsters, self.configs)
         self.npcmaker = NpcMakerStore(self.cfg, self.npcs, self.items, self.configs)
         self.health = HealthStore(self.cfg.resolved_repo_dir(), self.monsters, self.item_store, self.npcs, self.texts, self.bosses, self.spell_store)
+        # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
+        loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
+        campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
+        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot))}
+        self.calendar = CalendarStore(self.cfg)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
             self.play = PlayStore(self.cfg, self.jobs)
@@ -209,6 +223,10 @@ class ForgeApp:
                 return res
             if kind == "object":
                 res = self.objects.restore(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind in self.plans:
+                res = self.plans[kind].restore(payload)
                 res["undo_count"] = self.undo_count()
                 return res
             if kind in ("spelldraw", "bossfight", "npcmaker"):
@@ -456,6 +474,9 @@ def _make_handler(app: ForgeApp):
                         page_size=int(q("page_size", "80") or "80"),
                     ))
                     return
+                if path.startswith("/api/plan/"):
+                    self._send_json(app.plans[path.split("/")[3]].overview())
+                    return
                 if path == "/api/health":
                     self._send_json(app.health.report())
                     return
@@ -538,6 +559,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/ids/overview":
                     self._send_json(app.ids.overview())
+                    return
+                if path == "/api/calendar":
+                    self._send_json(app.calendar.view(int(q("year", "0") or 0), q("launch", "")))
                     return
                 if path == "/api/ids/calendar":
                     self._send_json(app.ids.calendar_overview())
@@ -861,6 +885,20 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/health/mark":
                     self._send_json(app.health.mark(str(body.get("section") or ""), str(body.get("key") or ""), bool(body.get("fine"))))
+                    return
+                if path.startswith("/api/plan/"):
+                    kind, act = (path.split("/") + ["", ""])[3:5]
+                    store = app.plans[kind]
+                    if act == "save":
+                        res = store.save(body)
+                        app.record_undo(kind, res.pop("undo_entry"))
+                        self._send_json({**res, "undo_count": app.undo_count()})
+                    elif act == "remake":
+                        self._send_json(store.start_remake(app.record_undo))
+                    elif act in store.ACTIONS:
+                        self._send_json(store.act(act, body))
+                    else:
+                        self._send_json({"error": "Ação desconhecida."}, status=404)
                     return
                 if path == "/api/npcmaker/play":
                     self._send_json(app.npcmaker.play(body))

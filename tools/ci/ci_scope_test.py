@@ -65,6 +65,7 @@ class Cases(unittest.TestCase):
         self.assertEqual(whole(run(['docs/HUNT_AUDIT.md'])), {'server-tests', 'checks', 'models', 'audits', 'areaplan', 'campaign-audit', 'mapeditor'})
         self.assertEqual(run(['docs/ADMIN_APP.md'])['areas'], ['desktop'])
         self.assertEqual(whole(run(['docs/SPRITE_STYLE.md'])), {'art', 'art-sprites'})
+        self.assertEqual(whole(run(['docs/SPELL_VIDEO_AUDIT.md'])), {'art', 'art-sprites'})
         self.assertEqual(run(['ROADMAP.md'])['areas'], ['news'])
         self.assertEqual(ran(run(['ROADMAP.md'])), {'checks'})
         # a docs file that is no markdown (images, vectors, brand art) is read by tools: everything
