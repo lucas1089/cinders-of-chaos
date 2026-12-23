@@ -1,6 +1,6 @@
 -- Next Goals (server/data/scripts/chaos/goals.lua, extended opcode 178): the goals of the character's level band, the
 -- gear path and hunts of the band and the next unlocks, and a compact tracker on screen. The pure parts: goalsview.lua
--- (GoalsView, tested by goalsview_test.lua). Menu: Adventure > Next Goals and Adventure > Goal Tracker (added with
+-- (GoalsView, tested by goalsview_test.lua). Menu: Adventure > Next Goals and Adventure > Quest Tracker (added with
 -- ChaosTopBar.addEntry). The "where" buttons open a window or put a mark on the minimap.
 -- UI revamp batch 5 (audit H1): this module hosts the Journal, one window with the tabs Next Goals / Main Quest / Goal
 -- Board / Bounty Board / Kill Tasks / Quest Log. journalPage(key) gives game_goalboard and game_bounty the page they
@@ -220,12 +220,11 @@ local function trackerEnabled()
   return g_settings.getBoolean(SETTING_TRACKER, true)
 end
 
--- the tracker's text area is 208 px wide (220 - padding): about 28 characters of verdana 11 per line, 14 px a line.
--- Phone: 184 px wide, verdana 11 (O403, owner 2026-11-04: the 9 px text was too small). Both: 3 rows at most and a
--- "+N more" line (UI audit 2026-12-16: the desktop tracker listed every goal down to the chat), header click folds it,
--- header drag moves it.
-local TRACKER_DESKTOP = { chars = 28, line = 14, width = 220, rowGap = 12, font = 'verdana-11px-antialised', title = 'verdana-11px-rounded', titleH = 16, maxRows = 3 }
-local TRACKER_PHONE = { chars = 23, line = 14, width = 184, rowGap = 8, font = 'verdana-11px-antialised', title = 'verdana-11px-rounded', titleH = 20, maxRows = 3 }
+-- the tracker's lines are 207 px wide (220 - the bullet): about 28 characters of the outline font each, 15 px a line.
+-- Phone: 184 px wide. Rows at most and a "+N more" line (UI audit 2026-12-16: the desktop tracker listed every goal
+-- down to the chat), a click on the title folds it, a drag moves it.
+local TRACKER_DESKTOP = { chars = 28, line = 15, width = 220, rowGap = 3, titleH = 16, maxRows = 5 }
+local TRACKER_PHONE = { chars = 23, line = 15, width = 184, rowGap = 3, titleH = 20, maxRows = 3 }
 
 local function isPhone()
   local ok, m = pcall(function() return g_app.isMobile() end)
@@ -236,40 +235,32 @@ local function trackerLook()
   return isPhone() and TRACKER_PHONE or TRACKER_DESKTOP
 end
 
-local function addTrackerRow(parent, text, look, color, pct, onClick, tooltip)
+local function addTrackerRow(parent, text, look, color, onClick, tooltip)
   local w = g_ui.createWidget('GoalTrackerRow', parent)
   local wrapped, lines = V.wrapLine(text, look.chars)
-  w.label:setFont(look.font)
   w.label:setText(wrapped)
   if color then w.label:setColor(color) end
   w.label:setHeight(lines * look.line)
   w:setHeight(lines * look.line + look.rowGap)
-  w.bar:setPercent(pct)
-  w.bar:setBackgroundColor(pct >= 100 and kit('success', '#5fb35a') or kit('accent', '#ec8233'))
-  if isPhone() then w.bar:setHeight(4) end
   w.onClick = onClick or function() show() end
   if tooltip and tooltip ~= '' then w:setTooltip(tooltip) end
   return w
 end
 
--- "Skip main quest": the first click asks, a second one within SKIP_CONFIRM_MS skips (server welcomepath.lua)
-local SKIP_CONFIRM_MS = 4000
-local skipArmed, skipEvent
-local function resetSkip()
-  skipArmed = false
-  if skipEvent then removeEvent(skipEvent) skipEvent = nil end
-  if tracker and tracker.welcomeSkip then tracker.welcomeSkip:setText(tr('Skip main quest')) end
-end
-
-local function onSkipClick()
-  if not skipArmed then
-    skipArmed = true
-    tracker.welcomeSkip:setText(tr('Click again to skip'))
-    skipEvent = scheduleEvent(function() skipEvent = nil resetSkip() end, SKIP_CONFIRM_MS)
-    return
+-- right click on the title: what the text itself does not offer. The menu is the first click of "Skip main quest", the
+-- option the second one.
+local function trackerMenu(pos)
+  local menu = g_ui.createWidget('PopupMenu')
+  menu:setGameMenu(true)
+  if #st.welcome > 0 then
+    menu:addOption(tr('Chapters and steps'), function() openJournal('mainquest') end)
+    if not st.welcomeNoSkip then
+      menu:addOption(tr('Skip main quest'), function() send('welcomeSkip') end)
+    end
   end
-  resetSkip()
-  send('welcomeSkip')
+  menu:addOption(tr('Next Goals'), function() show() end)
+  menu:addOption(tr('Hide quest tracker'), function() setTrackerEnabled(false) end)
+  menu:display(pos)
 end
 
 -- Other HUDs that need the left edge hide the tracker while they show (setHiddenBy). V35, seen 2026-11-27: in a
@@ -289,16 +280,12 @@ local function renderTracker()
   if not shown then return end
   local look = trackerLook()
   tracker:setWidth(look.width)
-  tracker.title:setFont(look.title)
   tracker.title:setHeight(look.titleH)
-  tracker.ascTitle:setFont(look.title)
-  tracker.sqTitle:setFont(look.title)
-  tracker.goalsTitle:setFont(look.title)
-  tracker.welcomeSkip:setFont(look.font)
-  tracker.mqOpen:setFont(look.font)
   local folded = g_settings.getBoolean(SETTING_FOLDED, false)
   local hasWelcome = #st.welcome > 0
   local hasGoals, hasAsc, hasSq = #st.tracker > 0, #st.ascension > 0, #st.spellquest > 0
+  local head = V.headColor(st)
+  tracker.title:setColor(kit(head[1], head[2]))
   if hasWelcome then
     tracker.title:setText(V.welcomeTitle(st, folded))
   elseif hasGoals then
@@ -317,10 +304,7 @@ local function renderTracker()
   if fitRows then maxRows = maxRows and math.min(maxRows, fitRows) or fitRows end
   local take, hidden = V.budget({ #st.welcome, #st.tracker, #st.ascension, #st.spellquest }, maxRows)
   shownRows = folded and 0 or (take[1] + take[2] + take[3] + take[4])
-  if not hasWelcome then resetSkip() end
   tracker.welcomeRows:setVisible(not folded)
-  tracker.welcomeSkip:setVisible(hasWelcome and not folded and not st.welcomeNoSkip)
-  tracker.mqOpen:setVisible(hasWelcome and not folded)
   tracker.goalsTitle:setVisible(hasWelcome and hasGoals and not folded and take[2] > 0)
   tracker.rows:setVisible(not folded)
   tracker.ascTitle:setVisible(hasAsc and (hasGoals or hasWelcome) and not folded and take[3] > 0)
@@ -345,30 +329,30 @@ local function renderTracker()
         runWhere(where)
         sendData('mqGo', { step = stepKey })
       end or nil
-      addTrackerRow(tracker.welcomeRows, text, look, color, pct, click, type(r.hint) == 'string' and r.hint or nil)
+      addTrackerRow(tracker.welcomeRows, text, look, pct == 100 and color or nil, click, type(r.hint) == 'string' and r.hint or nil)
     end
   end
   for i, r in ipairs(st.spellquest) do
     if i <= take[4] then
       local text, pct, color = V.ascensionLine(r)
-      addTrackerRow(tracker.sqRows, text, look, color, pct)
+      addTrackerRow(tracker.sqRows, text, look, pct == 100 and color or nil)
     end
   end
   for i, r in ipairs(st.ascension) do
     if i <= take[3] then
       local text, pct, color = V.ascensionLine(r)
-      addTrackerRow(tracker.ascRows, text, look, color, pct)
+      addTrackerRow(tracker.ascRows, text, look, pct == 100 and color or nil)
     end
   end
   for i, r in ipairs(st.tracker) do
     if i <= take[2] then
-      local text, pct = V.trackerLine(r)
-      addTrackerRow(tracker.rows, text, look, nil, pct)
+      addTrackerRow(tracker.rows, (V.trackerLine(r)), look)
     end
   end
   if hidden > 0 then
     local l = g_ui.createWidget('UILabel', tracker)
-    l:setFont(look.font)
+    l:setFont('chaos-outline-11px')
+    l:setMarginLeft(13)
     l:setColor(kit('text.muted', '#9b8c77'))
     l:setHeight(look.line + 2)
     l:setText(V.hiddenLine(hidden))
@@ -409,8 +393,10 @@ function subscribeChat()
   chatSubscribed = true
 end
 
+-- the menu card, the Quest Log's button (game_chaosdock toggleQuestTracker): true, the tracker took the press
 function toggleTracker()
   setTrackerEnabled(not trackerEnabled())
+  return true
 end
 
 function foldTracker()
@@ -627,18 +613,27 @@ local function addMenu()
   end
 end
 
+local watchMinimap
+
+-- the server sends the rows once, 2 s after the login: a client that missed them asks again
+local ASK_ROWS_MS = 6000
+local function askRows()
+  if g_game.isOnline() and g_settings.getBoolean(SETTING_TRACKER, true) and #st.tracker == 0 then send('tracker') end
+end
+
 local function onGameStart()
   st = V.new()
+  pcall(watchMinimap, true) -- it may load after this module
   buffer = ''
   addMenu()
   pcall(subscribeChat)
   pcall(onChatChanged)
   renderTracker()
+  scheduleEvent(askRows, ASK_ROWS_MS)
   scheduleAnchor() -- the dragged place is per character
 end
 
 local function onGameEnd()
-  resetSkip()
   hide()
   st = V.new()
   hiddenBy = {}
@@ -709,14 +704,15 @@ local function anchorTracker()
     setPos(root, x, y)
     return
   end
-  -- docked under the minimap while it floats over the map and the side dock is closed (UI audit 2026-12-16)
+  -- docked under the minimap while it floats over the map and the side dock is closed (UI audit 2026-12-16); also while
+  -- the hub menu hides the minimap, so the text does not jump to the other side and back (2026-12-23)
   local map0 = root:getChildById('gameMapPanel')
   local mm = modules.game_minimap
   local mini = mm and rawget(mm, 'minimapWindow')
   local dockModule = modules.game_chaosdock
   local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
   local dockOpen = dock and dock.isOpen and dock.isOpen()
-  if map0 and mini and not mini:isDestroyed() and mini:isVisible() and not dockOpen then
+  if map0 and mini and not mini:isDestroyed() and not dockOpen then
     local m0 = map0:getRect()
     local others = dock and dock.liftedRects and dock.liftedRects() or nil
     local dx, dy = V.trackerDock(m0, mini:getRect(), tracker:getWidth(), tracker:getHeight(), 8, m0.y + m0.height - 120,
@@ -793,7 +789,22 @@ function placeTracker()
   if tracker and not tracker:isDestroyed() then onPanelsChanged() end
 end
 
+-- the minimap opened, closed, moved or grew (the hub menu and the dock cover it for a while): under it again
+local watchedMap
+function watchMinimap(connectIt)
+  local mm = modules.game_minimap
+  local w = connectIt and mm and rawget(mm, 'minimapWindow') or nil
+  if w == watchedMap then return end
+  local hooks = { onVisibilityChange = scheduleAnchor, onGeometryChange = scheduleAnchor }
+  if watchedMap and not watchedMap:isDestroyed() then disconnect(watchedMap, hooks) end
+  watchedMap = w
+  if not w then return end
+  if w.insertLuaCall then pcall(w.insertLuaCall, w, 'onGeometryChange') end
+  connect(w, hooks)
+end
+
 local function watchGeometry(connectIt)
+  watchMinimap(connectIt)
   local root = modules.game_interface.getRootPanel()
   for _, id in ipairs({ 'gameLeftPanels', 'gameMapPanel', 'horizontalLeftPanel' }) do
     local w = root and root:recursiveGetChildById(id)
@@ -810,6 +821,10 @@ end
 
 -- the title is the handle: a click folds, a drag moves (the position is saved per character)
 local function onTitlePress(w, pos, button)
+  if button == MouseRightButton then
+    trackerMenu(pos)
+    return true
+  end
   if button ~= MouseLeftButton then return false end
   dragStart = { x = pos.x, y = pos.y }
   dragOffset = { x = pos.x - tracker:getX(), y = pos.y - tracker:getY() }
@@ -866,8 +881,6 @@ function init()
   tracker.title.onMousePress = onTitlePress
   tracker.title.onMouseMove = onTitleMove
   tracker.title.onMouseRelease = onTitleRelease
-  tracker.welcomeSkip.onClick = onSkipClick
-  tracker.mqOpen.onClick = function() openJournal('mainquest') end
   -- the tracker's height follows its rows a frame after renderTracker: a new height places it again (only a new
   -- height, so the re-anchoring itself starts no loop; V38, a tall tracker under the character plate)
   tracker.onGeometryChange = function(w, oldRect, newRect)
@@ -885,7 +898,6 @@ end
 function terminate()
   if terminateMainQuest then terminateMainQuest() end
   if anchorEvent then removeEvent(anchorEvent); anchorEvent = nil end
-  resetSkip()
   pcall(watchGeometry, false)
   if chatSubscribed and ChaosFloatChat and ChaosFloatChat.unsubscribe then ChaosFloatChat.unsubscribe(onChatChanged) end
   chatSubscribed = false

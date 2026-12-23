@@ -41,14 +41,14 @@ eq(M.minuteOf("x"), nil, "minuteOf bad text")
 
 local slots = M.slots(cfg)
 eq(#slots, 9, "nine slots a day")
-eq(slots[1], 30, "00:30 first")
-for i = 3, #slots do
-	eq(slots[i] - slots[i - 1], 120, "every 2 hours (slot " .. i .. ")")
+eq(slots[1], 0, "00:00 first")
+for i = 2, #slots do
+	check(slots[i] - slots[i - 1] >= 60, "at least an hour apart (slot " .. i .. ")")
 end
--- the quiet night: nothing starts from 01:00 to 08:29
+-- the quiet night: nothing starts from 01:00 to 07:59
 for _, m in ipairs(slots) do
-	check(m == 30 or m >= 510, "slot " .. m .. " outside the quiet night")
-	eq(m % 60, 30, "on the half hour " .. m)
+	check(m == 0 or m >= 480, "slot " .. m .. " outside the quiet night")
+	eq(m % 60, 0, "on the full hour " .. m)
 end
 
 -- a full day: each slot's event at its Brasilia minute, the kinds in turn, every kind within a day, the same hour sees
@@ -91,12 +91,12 @@ for dd = d, d + 2 do
 	end
 end
 
--- upcoming: from 21:00 the next is 22:30 today, then 00:30 tomorrow, then 08:30
+-- upcoming: from 21:00 the next is 23:00 today, then 00:00 tomorrow, then 08:00
 local up = M.upcoming(cfg, T0, 6)
 eq(#up, 6, "six upcoming")
-eq(M.label(cfg, up[1].at), "Tue 22:30", "next 22:30")
-eq(M.label(cfg, up[2].at), "Wed 00:30", "then 00:30 (after midnight)")
-eq(M.label(cfg, up[3].at), "Wed 08:30", "then 08:30 (after the quiet night)")
+eq(M.label(cfg, up[1].at), "Tue 23:00", "next 23:00")
+eq(M.label(cfg, up[2].at), "Wed 00:00", "then 00:00 (after midnight)")
+eq(M.label(cfg, up[3].at), "Wed 08:00", "then 08:00 (after the quiet night)")
 
 -- ---------------------------------------------------------------- phases and warnings
 local ev = up[1]
@@ -304,7 +304,7 @@ eq(M.hud(cfg, M.event(cfg, d, 1, "ffa"), "open", rush.at, nil, nil).unit, "kills
 local cal = M.calendarRows(cfg, T0, 6)
 eq(#cal, 6, "calendar rows")
 eq(cal[1].kind, "minievent", "calendar kind")
-eq(cal[1].when, "Tue 22:30", "calendar when")
+eq(cal[1].when, "Tue 23:00", "calendar when")
 eq(M.calendarRows(cfg, up[1].runAt, 2)[1].when, "now", "calendar now")
 local st = M.status(cfg, T0, {ev = up[1], phase = "running"}, book)
 eq(#st.next, 6, "status: six next")

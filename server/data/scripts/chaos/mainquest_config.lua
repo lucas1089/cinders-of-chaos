@@ -896,8 +896,8 @@ return {
 		title = T("Main Quest", "Quest Principal"),
 		stepDone = T("Main quest %d/%d: %s. Reward: %s.", "Quest principal %d/%d: %s. Recompensa: %s."),
 		next = T("Next step: %s. %s", "Próxima etapa: %s. %s"),
-		start = T("Your Oath begins. Warden Ysolde waits in the market of the teleport room. The main quest shows in the tracker (left side of the screen); \"Skip main quest\" there ends it.",
-			"Seu Juramento começa. A Guardiã Ysolde espera no mercado da sala de teleportes. A quest principal aparece no rastreador (lado esquerdo da tela); \"Pular quest principal\" ali encerra."),
+		start = T("Your Oath begins. Warden Ysolde waits in the market of the teleport room. The main quest shows in the quest tracker on the screen; right click its title and pick \"Skip main quest\" to end it.",
+			"Seu Juramento começa. A Guardiã Ysolde espera no mercado da sala de teleportes. A quest principal aparece no Quest Tracker, na tela; clique com o botão direito no título e escolha \"Pular quest principal\" para encerrar."),
 		finished = T("Oath complete: you are Ember-Sworn. The Vigil remembers.", "Juramento completo: você é Ember-Sworn. A Vigília se lembra."),
 		-- O750: the last step of Chapter 8, and a finished quest that opens again on the new steps
 		allDone = T("Beyond the Oath: every page is done. The Vigil keeps your name with Vael's.", "Além do Juramento: todas as páginas estão feitas. A Vigília guarda o seu nome junto ao de Vael."),

@@ -164,6 +164,7 @@ function F.run(player)
 	local hmask = player:getStorageValue(key("hints"))
 	local lang = F.langOf(player)
 	local perRun = M.pace()
+	local campaign = Chaos.campaignActive ~= nil and Chaos.campaignActive()
 	local list = M.dueHints(hmask, level)
 	for n, i in ipairs(list) do
 		if n > perRun then
@@ -171,13 +172,13 @@ function F.run(player)
 			break
 		end
 		local shown = names
-		if #shown == 0 and M.cfg().hints[i][lang] and M.cfg().hints[i][lang]:find("%s", 1, true) then
+		if #shown == 0 and M.raw(i, lang, campaign):find("%s", 1, true) then
 			shown = F.peekMarks(player)
 		end
 		-- the bit first: a failed message is not repeated
 		hmask = M.set(hmask, i)
 		player:setStorageValue(key("hints"), hmask)
-		tell(player, M.text(i, lang, shown))
+		tell(player, M.text(i, lang, shown, campaign))
 	end
 end
 

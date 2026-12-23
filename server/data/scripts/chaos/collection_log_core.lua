@@ -43,12 +43,13 @@ function CL.groupOf(e, pinnacleIds)
 end
 
 -- input.uniques: the unique entries; input.raid: {{id, name}}; input.cards: {{id, name}}; input.pinnacle: {[id] = true};
+-- input.hidden: group keys excluded from the catalog while disabled
 -- input.order: {group prefix -> rank} (cfg.groupOrder as a map)
 function CL.catalog(input)
 	local out, seen = {}, {}
 	local function add(id, name, g, monsters)
 		id = int(id)
-		if id <= 0 or seen[id] then
+		if id <= 0 or seen[id] or (input.hidden and input.hidden[g]) then
 			return
 		end
 		seen[id] = true

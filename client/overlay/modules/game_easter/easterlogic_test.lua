@@ -11,7 +11,7 @@ end
 eq(L.offerName({ k = 'basket' }), 'Ember Basket', 'basket name')
 eq(L.offerName({ k = 'nope' }), 'Gift', 'unknown offer')
 
-local s = { o = 1, w = { 21, 3, 4, 4, 2027 }, e = 42, d = 3, dm = 30, f = 1, fm = 3, h = 19, mi = 0,
+local s = { o = 1, w = { 21, 3, 4, 4, 2027 }, e = 42, d = 3, dm = 30, f = 1, fm = 3, h = 18, mi = 0,
   of = { { k = 'ears', p = 120, o = 0 }, { k = 'awakening', p = 8, o = 0, id = 29851, c = 3 }, { k = 'petals', p = 150, o = 1 } } }
 eq(L.windowLine(s), 'Open: 21/03 to 04/04', 'open window')
 eq(L.windowLine({ o = 0, w = { 9, 4, 23, 4, 2028 } }), 'Next: 09/04 to 23/04 of 2028', 'next window')
@@ -19,9 +19,9 @@ eq(L.windowLine(nil), '', 'no data')
 eq(L.eggsLine(s), 'Ember eggs: 42', 'eggs')
 eq(L.dropsLine(s), 'Eggs from hunts today: 3 / 30', 'drops')
 eq(L.findsLine(s), 'Hidden eggs found today: 1 / 3', 'finds')
-eq(L.bossLine(s), 'Ancestral Egg: every day at 19:00 in a random hunt', 'boss by default')
+eq(L.bossLine(s), 'Ancestral Egg: every day at 18:00 in a random hunt', 'boss by default')
 s.b = { n = 'Ashfall Ridge', l1 = 250, l2 = 749, st = 'soon' }
-eq(L.bossLine(s), 'Ancestral Egg: Ashfall Ridge (levels 250-749) at 19:00', 'boss announced')
+eq(L.bossLine(s), 'Ancestral Egg: Ashfall Ridge (levels 250-749) at 18:00', 'boss announced')
 s.b.st = 'up'
 eq(L.bossLine(s), 'Ancestral Egg: hatched at Ashfall Ridge (levels 250-749)', 'boss up')
 

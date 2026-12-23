@@ -15,6 +15,8 @@
 --  * (UI tour 2026-12-10) the minimap and the globes are HUD too; a window first tries to fit above the hotbar; a window
 --    over an older one it mostly covers closes it; a panel of the game screen opened under a root window closes that
 --    window; a tab page shown in a window made lower fits it again (centre_logic.lua C.hides, C.coversPanel).
+--  * (2026-12-23) a window of the panel list (panel_logic.lua P.SLOTS) opens at the left edge or over the whole screen,
+--    and closes the one that was on its side.
 --  * (O952) a window of the share list (share_logic.lua S.SHARES) opens as a share of the game screen, between its
 --    designed size and 1.5 times it, inside the room the fit rule keeps; its lists take the room, an axis where no list
 --    grows keeps its size. Before the fit and the placing, so their rules still hold. Options > Interface "Window size"
@@ -24,6 +26,7 @@ local L = ScreenFitLogic
 local C = WindowCentreLogic
 local F = WindowFitLogic
 local S = WindowShareLogic
+local P = WindowPanelLogic
 
 local base = {}
 local mine = {}
@@ -81,6 +84,18 @@ local function fitOpen(w)
   w:setPosition({ x = x, y = y })
   w.chaosPlaced = true      -- our place, not the player's: chosen again when the window is placed
   fitting = false
+end
+
+-- the side a window opens on (panel_logic.lua), nil for one that keeps the middle: a phone, the login screen, a window
+-- the player moved, and the left side while an NPC talks there (closing the talk would say bye)
+local sidesOn = true
+local function sideOf(w)
+  if not sidesOn or w.chaosMoved or not topLevel(w) then return nil end
+  if g_app.isMobile() or not g_game.isOnline() then return nil end
+  local side = P.slotOf(w:getId())
+  local panels = modules.game_cinderspanels
+  if side == 'left' and panels and panels.occupied and panels.occupied('C') then return nil end
+  return side
 end
 
 -- windows that keep the place their style gives them (a HUD anchored to the top left corner)
@@ -335,7 +350,8 @@ local function fitHeight(w, force, override)
   end
   local base = st and st.base or w:getHeight()
   local info = screenInfo()
-  local clearTop = info and F.clearTop(w:getWidth(), root:getWidth(), info.plate, info.minimap)
+  -- a left window lies over the character plate, as the character sheet does: the globes show the same
+  local clearTop = info and sideOf(w) ~= 'left' and F.clearTop(w:getWidth(), root:getWidth(), info.plate, info.minimap) or nil
   local targets, strict = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop, clearTop)
   if override then
     targets, strict = {}, {}
@@ -458,7 +474,7 @@ local function shareTarget(w, rec, share)
   local info = screenInfo()
   local rw, rh = root:getWidth(), root:getHeight()
   return S.size(rec.designed, share, { width = rw, height = rh, roomHeight = function(width)
-    local ct = info and F.clearTop(width, rw, info.plate, info.minimap)
+    local ct = info and sideOf(w) ~= 'left' and F.clearTop(width, rw, info.plate, info.minimap) or nil
     local t = F.targets(1e9, rh, info and info.barBottom, info and info.hudTop, ct)
     return t[1]
   end })
@@ -598,6 +614,17 @@ local function centreNow(w)
   local info = screenInfo()
   if not info then return end
   local r = w:getRect()
+  if sideOf(w) == 'left' and (refit or shared or w.chaosPlaced or not C.validPosition({ x = r.x, y = r.y }, r, info.root)
+      or C.atRootCentre({ x = r.x, y = r.y }, r, info.root)) then
+    w.chaosCentreDone = true
+    local p = P.leftPlace({ width = r.width, height = r.height }, info.root, info.barBottom, ornInset(w))
+    fitting = true
+    w:breakAnchors()
+    w:setPosition(p)
+    w.chaosPlaced = true
+    fitting = false
+    return
+  end
   info.pos, info.size = { x = r.x, y = r.y }, { width = r.width, height = r.height }
   info.replace = refit or shared or w.chaosPlaced == true
   info.inset = ornInset(w)
@@ -636,6 +663,64 @@ end
 local NO_COVER = { howWindow = true, chaosPerfWindow = true, cindersSheet = true, cindersInventory = true,
                    enterGame = true, chaosUpdatePanel = true, waitingWindow = true }
 
+-- ---------------------------------------------------------------- one window a side (panel_logic.lua)
+-- closed the way its own close button does it, so its module knows
+local function closeWindow(o)
+  local esc = modules.game_escclose
+  if not (esc and esc.closeWindow and esc.closeWindow(o)) then o:hide() end
+end
+
+-- the open windows of the other sides that a window of `side` closes; keep: the one that opens
+local function closeSides(side, keep)
+  for _, o in ipairs(g_ui.getRootWidget():getChildren()) do
+    if o ~= keep and alive(o) and o:isVisible() and o:getClassName() == 'UIWindow' and not KEEP_PLACE[o:getId()]
+        and P.closes(side, sideOf(o)) then
+      closeWindow(o)
+    end
+  end
+end
+
+local function dockApi()
+  local m = modules.game_chaosdock
+  local d = m and rawget(m, 'ChaosDock')
+  return d and d.isOpen and d.isOpen() and d or nil
+end
+
+local function closeOthers(w)
+  local side = alive(w) and w:isVisible() and sideOf(w)
+  if not side or KEEP_PLACE[w:getId()] then return end
+  closeSides(side, w)
+  local panels = modules.game_cinderspanels
+  if panels and panels.releaseSheet then panels.releaseSheet() end
+  local dock = dockApi()
+  -- the Market and the Store opened from the dock's own tab belong to it
+  if not dock or dock.owns and dock.owns(w) then return end
+  local r = w:getRect()
+  if side == 'full' or P.overDock(r.x, r.width, g_ui.getRootWidget():getRect(), dock.coverRight()) then dock.close() end
+end
+
+-- a side panel that is no window of the list opens: the character sheet ('left') or the dock ('right', its width)
+function sideOpened(side, width)
+  if not sidesOn or not installed or g_app.isMobile() then return end
+  closeSides(side)
+  if side ~= 'right' then return end
+  local root = g_ui.getRootWidget()
+  for _, o in ipairs(root:getChildren()) do
+    if alive(o) and o:isVisible() and sideOf(o) == 'left' and not KEEP_PLACE[o:getId()]
+        and P.overDock(o:getRect().x, o:getRect().width, root:getRect(), width) then
+      closeWindow(o)
+    end
+  end
+end
+
+function place(w) centreNow(w) end
+
+-- the side of an open window (game_chaosdock: the Store it opened keeps the side it got), nil for none
+function side(w) return sideOf(w) end
+
+-- off: every window opens in the middle (the tests walk that rule too)
+function setSides(on) sidesOn = on end
+
 local function overlapArea(a, b)
   local ox = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
   local oy = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
@@ -658,8 +743,28 @@ local function hideCovered(w)
   end
 end
 
+-- the hub menu is such a panel. The window of a side that it hid comes back when the menu closes, unless the pick took
+-- its place: else a click on Inventory would close the window that stands beside it (seen in a client 2026-12-23)
+local underHub
+local function hubClosed()
+  local o = underHub
+  underHub = nil
+  if not alive(o) or o:isVisible() or not sideOf(o) then return end
+  local root = g_ui.getRootWidget()
+  local sheet = root:getChildById('cindersSheet')
+  if alive(sheet) and sheet:isVisible() then return end
+  for _, w in ipairs(root:getChildren()) do
+    if alive(w) and w:isVisible() and w:getClassName() == 'UIWindow' and P.closes(sideOf(w), sideOf(o)) then return end
+  end
+  local dock = dockApi()
+  local r = rectOf(o)
+  if dock and (sideOf(o) == 'full' or P.overDock(r.x, r.width, rectOf(root), dock.coverRight())) then return end
+  o:show()
+end
+
 -- a panel of the game screen (the DPS meter, a side dock or side panel window) that the player opens under a window of
 -- the root: it cannot be raised above the root's windows, so a root window that covers much of it is closed
+local HUB = 'chaosHubWindow'
 local function hidesPanel(p)
   if not alive(p) or isMobile() then return end
   local root = g_ui.getRootWidget()
@@ -668,6 +773,7 @@ local function hidesPanel(p)
   for _, o in ipairs(root and root:getChildren() or {}) do
     if alive(o) and o:getClassName() == 'UIWindow' and o:isVisible() and not NO_COVER[o:getId()]
         and not KEEP_PLACE[o:getId()] and C.coversPanel(rectOf(o), mine) then
+      if p:getId() == HUB and sideOf(o) then underHub = o end
       o:hide()
     end
   end
@@ -694,6 +800,7 @@ local function queueCentre(w)
   w.chaosCentreQueued = true
   addEvent(function()
     centreNow(w)
+    closeOthers(w)
     hideCovered(w)
   end)
 end
@@ -809,6 +916,7 @@ local function hook_onVisibilityChange(self, visible)
   else
     self.chaosFitOpened = nil
     self.chaosCentreDone = nil
+    if underHub and self:getId() == HUB then addEvent(hubClosed) end
   end
 end
 

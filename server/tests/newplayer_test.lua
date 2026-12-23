@@ -516,6 +516,106 @@ do
 	eq(hunts.room.town, main, "the hunt teleport room")
 end
 
+-- ------------------------------------------------------------------ the city the first texts name
+-- A new character lives where NP.settleHome puts it: town homeTown.id of the base map, the city of the first act on the
+-- campaign world. The welcome, its toast and the hints due at the start level name that city and no other, in both
+-- languages. The real functions run on a mocked player; the city names come from the two maps' data.
+do
+	local function read(path)
+		local f = assert(io.open(path, "rb"), path)
+		local s = f:read("*a")
+		f:close()
+		return s
+	end
+	local world = read("tools/areaplan/world/examples/campaign_world.json")
+	local firstId, firstName = world:match('"acts"%s*:%s*%[%s*{%s*"id"%s*:%s*"[^"]+",%s*"name"%s*:%s*"[^"]+",%s*"city"%s*:%s*{%s*"id"%s*:%s*"([^"]+)",%s*"name"%s*:%s*"([^"]+)"')
+	ok(firstId ~= nil, "the first act of campaign_world.json has a city")
+	local baseTowns, cities = {}, {}
+	for id, name in read("tools/base_towns.csv"):gmatch("(%d+),([^\r\n,]+)") do
+		baseTowns[tonumber(id)] = name
+		cities[#cities + 1] = name
+	end
+	for name in world:gmatch('"city"%s*:%s*{%s*"id"%s*:%s*"[^"]+",%s*"name"%s*:%s*"([^"]+)"') do
+		cities[#cities + 1] = name
+	end
+	ok(#cities >= 20, "the cities of both maps are found (" .. #cities .. ")")
+	-- "Acampamento de Brenmoor" is "Brenmoor Camp" in English: the texts name it by the last word
+	local function short(name)
+		return name:match("(%S+)$")
+	end
+
+	dofile("data/scripts/chaos/campaign_core.lua")
+	dofile("data/scripts/chaos/firsthour_core.lua")
+	local reg = function()
+		return {register = function() end, separator = function() end}
+	end
+	CreatureEvent, TalkAction = reg, reg
+	dofile("data/scripts/chaos/newplayer.lua")
+	local FH = ChaosFirstHourCore
+	local lang, toast
+	Chaos.lang = function() return lang end
+	json = {encode = function(t) toast = t.message return "" end}
+	local CAMPAIGN_TOWN = 1
+	local worlds = {
+		{what = "base map", towns = baseTowns, from = 1},
+		{what = "campaign", campaign = true, towns = {[CAMPAIGN_TOWN] = firstName, [2] = "Ostenvale"}, from = 2}
+	}
+	local size = {}
+	for _, w in ipairs(worlds) do
+		local idx = {acts = {{city = firstId}}, cityById = {[firstId or ""] = {town = CAMPAIGN_TOWN}}}
+		ChaosCampaign = w.campaign and {active = function() return true end,
+			startTown = function() return ChaosCampaignCore.startTown(idx) end} or nil
+		Town = function(id)
+			return w.towns[id] and {getId = function() return id end, getName = function() return w.towns[id] end,
+				getTemplePosition = function() return {sendMagicEffect = function() end} end}
+		end
+		local p = {st = {}, town = Town(w.from)}
+		function p:getName() return "Fixture" end
+		function p:getLevel() return 8 end
+		function p:getTown() return self.town end
+		function p:setTown(t) self.town = t end
+		function p:teleportTo() end
+		function p:getVocation() return {getId = function() return 1 end} end
+		function p:getStorageValue(k) return self.st[k] or -1 end
+		function p:setStorageValue(k, v) self.st[k] = v end
+		function p:sendTextMessage(_, text) self.text = text end
+		function p:sendExtendedOpcode() end
+		eq(NP.settleHome(p, true), true, w.what .. ": a new character is moved to its home city")
+		local home = p:getTown():getName()
+		eq(home, w.campaign and firstName or baseTowns[cfg.homeTown.id], w.what .. ": the home city")
+		for _, l in ipairs({"en", "pt-BR"}) do
+			lang, toast = l, nil
+			NP.showWelcome(p, true)
+			local texts = {{"welcome", p.text, true}, {"first toast", toast, true}}
+			for _, i in ipairs(FH.dueHints(0, 8)) do
+				local key = FH.cfg().hints[i].key
+				texts[#texts + 1] = {"hint " .. key, FH.text(i, l == "en" and "en" or "pt", {}, w.campaign), key == "start"}
+			end
+			ok(#texts >= 5, w.what .. ": the welcome, the toast and the first hints")
+			for _, t in ipairs(texts) do
+				local what, text = w.what .. " " .. l .. " " .. t[1], t[2] or ""
+				ok(text ~= "", what .. " is shown")
+				if t[3] then
+					ok(text:find(short(home), 1, true) ~= nil, what .. " names " .. short(home))
+				end
+				for _, name in ipairs(cities) do
+					if name ~= home then
+						ok(not text:find(name, 1, true), what .. " names another city: " .. name)
+					end
+				end
+				if w.campaign then
+					ok(not text:find("teleport room", 1, true) and not text:find("sala de teleportes", 1, true),
+						what .. " sends nobody to the base map's teleport room")
+					ok(#text <= size[l .. t[1]], what .. " is no longer than the base map's (chat and toast)")
+				else
+					size[l .. t[1]] = #text
+				end
+			end
+		end
+	end
+	ChaosCampaign, Town = nil, nil
+end
+
 print(string.format("newplayer_test: %d checks, %d failures", checks, fails))
 if fails > 0 then
 	os.exit(1)

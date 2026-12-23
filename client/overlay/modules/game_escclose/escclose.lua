@@ -117,6 +117,15 @@ function terminate()
   end
 end
 
+-- a window closed as Escape would close it (client_chaos_screenfit: another one opens on its side)
+function closeWindow(w)
+  local how = L.closeHow(api, w)
+  if how == 'escape' then api.escape(w)
+  elseif how == 'click' then api.click(L.closeControl(api, w), w)
+  else api.hide(w) end
+  return not w:isDestroyed() and not w:isVisible() or w:isDestroyed()
+end
+
 -- for the terminal: the window Escape would close now
 function topWindow()
   local w = L.top(api, LIST, rootWidget, gameRoot())

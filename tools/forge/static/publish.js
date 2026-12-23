@@ -76,7 +76,8 @@
       loop();
     }, busy ? 700 : 20000);
   }
-  async function open() { st.open = null; if (st.job && st.job.status !== 'running') st.job = null; await load(); B().openModal('modal-publish'); draw(); loop(); askPr().then(() => { if (!/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) draw(); }); }
-  $('btn-commit').onclick = () => guard(open);
+  /** given: {title, body} of a maker that just saved */
+  async function open(given) { st.open = null; if (given && given.title) { st.title = given.title; st.body = given.body || ''; st.touched = true; } if (st.job && st.job.status !== 'running') st.job = null; await load(); B().openModal('modal-publish'); draw(); loop(); askPr().then(() => { if (!/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) draw(); }); }
+  $('btn-commit').onclick = () => guard(() => open());
   window.ForgePublish = { open };
 })();

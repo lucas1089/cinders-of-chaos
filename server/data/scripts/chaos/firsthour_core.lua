@@ -161,9 +161,15 @@ function M.shortName(m)
 	return (tostring(m.n or ""):gsub("^Hunting: ", ""))
 end
 
-function M.text(i, lang, names)
+-- hint i in `lang`; campaign = the campaign world runs: the hint's own text for it, when it has one
+function M.raw(i, lang, campaign)
 	local h = M.cfg().hints[i]
-	local t = h[lang] or h.en
+	h = campaign and h.campaign or h
+	return h[lang] or h.en
+end
+
+function M.text(i, lang, names, campaign)
+	local t = M.raw(i, lang, campaign)
 	if t:find("%s", 1, true) then
 		local list = names and #names > 0 and table.concat(names, "; ") or (M.cfg().none[lang] or M.cfg().none.en)
 		t = string.format(t, list)
