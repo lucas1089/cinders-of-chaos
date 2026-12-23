@@ -1,10 +1,10 @@
 # Cinders of Chaos | Status e Handoff
 
-Atualizado em **2026-12-22** (`main` em `cfdfabb12`, PR #860).
+Atualizado em **2026-12-22** (`main` em `acf66bfba`, PR #865).
 Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md](docs/BETA.md) e [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Estado atual
-- Branch `main`: `cfdfabb12`. Os PRs abertos estão logo abaixo.
+- Branch `main`: `acf66bfba`. Os PRs abertos estão logo abaixo.
 - Beta previsto para **29/01/2027 às 14h** (encerra **28/02/2027 às 23h**). O dono mudou a janela em 22/12/2026. Congelamento de features: **08/01/2027 23:59**.
 - **Continuam abertos: F1, F2, F3, F4, F5, F6, S4, S6, B5, B9 e o par 122.** A B3 fechou em 22/12. Nenhum resultado abaixo fecha um deles.
 - **A equipe do beta é só o dono**, nos três papéis (22/12/2026). O dono aprovou o horário e o texto aos jogadores (docs/BETA.md seção 10).
@@ -13,7 +13,7 @@ Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md
 
 ## PRs abertos em 22/12, à noite
 - **#863**: concessão das moedas de teste do beta (B3).
-- **#864** e **#865**: correções de janelas do cliente.
+- **#864**: correções de janelas do cliente.
 - **#867**: projéteis 3x3 das magias novas na linha do tiro (F2).
 - **#868**: nomes de lugar da campanha em inglês.
 - **#869**: retorno do login social e entrada no mapa, no UI tour.
@@ -28,7 +28,7 @@ Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md
 - **F5**: #858 (checagem `rift_combat`).
 - **B6**: #852 (instalação limpa em três passagens). Falta repetir no commit do beta.
 - **Ferramentas**: #872, #873 e #874 (editor de mapas do Forge no navegador).
-- **Cliente**: #857 (menus, busca e ranking no UI tour).
+- **Cliente**: #857 (menus, busca e ranking no UI tour), #865 (telas cortadas e sobrepostas).
 - **Registro**: #843 (este arquivo).
 
 ## PRs integrados do #802 ao #842

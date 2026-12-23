@@ -13,7 +13,7 @@ Neste documento, "a equipe" é o dono, sozinho (seção 10).
 ## 1. Datas
 
 Janela decidida pelo dono em 22/12/2026: abertura sexta 29/01/2027 às 14:00, fim domingo 28/02/2027 às 23:00. O beta dura um mês.
-Antes, a janela de 12/12 era das 15:00 de 29/01 às 23:00 de 21/02.
+Antes, a janela de 12/12 era: abertura **Sex 29/01/2027, 15:00**, fim Dom 21/02/2027, 23:00. O calendário do site ainda usa essa, até o PR separado entrar.
 O congelamento, o commit do beta e o teste de fumaça não mudaram. Se o dia da abertura mudar, o congelamento anda junto: sempre 3 semanas antes.
 
 | Quando | O quê |
