@@ -1023,6 +1023,17 @@ def shore_ids_all(cfg):
     return out
 
 
+def border_pieces_all(client_pair):
+    """every ground border piece of our Lua tables, in the light and the dark look: a piece drawn for one ground and one
+    side is never loose decoration. The land's dressing copied those of swamp, acid and lava zones onto bare dirt (28,800
+    slivers of the campaign world lay on tiles of no such ground)"""
+    out = set()
+    for dark in (False, True):
+        for piece in C.materials(True, dark, client_pair)['pieces'].values():
+            out |= {v for v in piece.values() if isinstance(v, int)}
+    return out
+
+
 def shore_set_of(tiles, k, shore):
     """the shore set {name: id} of water tile k: its coast kind's (O980), else the O739 sand set of cfg"""
     kind = shore_kind(tiles, k) if tiles[k].get('sea') or any(

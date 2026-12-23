@@ -44817,6 +44817,17 @@ talath pode ser maior". Options were shown in a video (V5b); the owner's picks:
 | Hellhound | 3183 | 3441 (purchased, pair 71) | 3280 | a stock look |
 | Wyrm | 3332 | 3453 (purchased, pair 71) | 3348 | a stock look: a winged drake (O768b) |
 | Rustheap Golem | 603 | 3460 (purchased, pair 71) | 3119 | a stock look: an armoured golem (O768b) |
+| Rimeshroud Revenant | 3234 | 3234 | 3238 | a frost-armoured hooded spectre (O1096) |
+| Hollowhorn | 2223 | 3404 | 3233 | a horned skull in red flame (O1096) |
+| Veiled Crawler | 2220 | 3402 | 3217 | a bone scorpion (O1096) |
+| Ashveil Hierarch | 2219 | 3401 | 3257 | a robed priest with ember veins (O1096) |
+| Golden Dragon | 1530 | 3315 | 3268 | a gold dragon (O1096) |
+| Celestial Wyrm | 1500 | 1500 | 3265 | a dragon with blue light (O1096) |
+| Gnarlback | 2224 | 3405 | 3355 | a plated, hunched beast (O1096) |
+| Shadowcrystal Widow | 2832 | 2832 | 3318 | a dark spider with an ember core (O1096) |
+| Carrion Drake | 2221 | 3403 | 3346 | a rotting drake (O1096) |
+| Slagheart | 1500 | 3392 | 3220 | a molten figure with sparks (O1096) |
+| Bellhelm Zealot | 1499 | 3391 | 3258 | a robed zealot (O1096) |
 
 O768b, owner 2026-12-18 (pt-BR): "as sprites dos wyrms estão péssimas, mude pra outra", and for the Rustheap Golem "essa
 também". The candidates were free looks of pair 121: worn by no monster file of an installed server, no hunt row and no player.
@@ -44826,7 +44837,7 @@ looks have no idle group and walk in place while they stand (`game_bossanimate`,
 - **Art.** Outfits 3744-3746 of client pair 86 (`client/tools/sprites/gen_relook_monsters.py`, client/MANIFEST.md
   "Monster looks that match the name (O768)"): PixelLab drawings from our words only, 3x3, idle 4, walk 8.
 - **Map.** `data/monster/monster_relook_looks.csv` (monster, look, new_look; written by `gen_relook_monsters.py looks`): the old
-  look is the committed bounty pool's (all seven are base server monsters); White Lion's old and new look are both 1041 (it leaves
+  look is the committed bounty pool's; White Lion's old and new look are both 1041 (it leaves
   the donor look 3414). Werelioness (3446) and Wilting Leaf Golem (3473) keep theirs.
 - **Step `monsterrelooklooks`** (`tools/install_monster_relook_looks.py`, right after `monsterdrivelooks`: the last look step,
   since a step after it would meet a look it does not know). Guard `client_pair.PAIR_RELOOK_MONSTERS` = 86: below it a
@@ -46963,6 +46974,26 @@ order, so a hunt of level 1000 behind an empty stretch of 300 levels would not b
   tile wide where two big floors meet with no edge (`earth_seams`).
 - **A black position alone.** `fill_view_black` walks out from the tiles beside the black. A position with none beside it now
   takes the ground of the nearest tile.
+
+## Better looking campaign: streets, hell edges, no loose pieces, monster looks (O1096) (`tools/world_campaign.py`, `tools/world_continent.py`, `areagen_config.lua`, `monster_relook_looks.csv`)
+
+Owner 2026-12-23: "Make the visuals look better", then "Inclua tudo". The seven cities, the hunts and every hunt monster were drawn offline with the real pair 121; these are the worst things found that need no new art.
+
+**City streets.** The buildings of a campaign city stood loose on the grass. `pave_city` runs on every compiled city and district: a paved square in the middle of the plaza (the largest of `SQUARE_SIZES` that fits within `SQUARE_OFF` tiles) with a coal basin at each corner, the teleport room paved whole, and a street from every building's door, the teleport room, each market and each quarter to the nearest street already laid (3 tiles wide to a place, 2 to a door, `STREET_TURN` keeps it straight). The ground is by the continent's theme (`CITY_STREETS`: flagstone on the Earth and in the Sky, ash in Hell), each with an edge of its own. A street takes only tiles that are walkable or hold nothing but decoration (`theme_decor`): never a building, rock, water, or an item with an attribute.
+
+**Loose edge pieces.** `dress_land` copied the decoration of the nearest zone, and the edge pieces of its swamp, acid and lava counted as decoration: 28,800 slivers of a swamp or lava edge lay on bare dirt. `world_continent.border_pieces_all` names every edge piece of our tables, light and dark, and the dressing leaves them out.
+
+**Hell edges.** The lava cobble of Hell laid the O863 edge, whose pieces are mostly grey rock squares. From pair 103 it lays the ember crust edge of the O880 nature set (`realms.rim`, `areagen_core.lua` `realmRim`, `A.mergeRealmRim`); below 103 every plan keeps its bytes.
+
+**Snow, bog and ember crust.** The surface pass (`world_gen.Surface`) knew snow only as item 670: its 27 variants of `areaplan_build.lua` `addStock` were an unknown ground and laid no edge, so a snow field was cut in steps on two of three tiles (`SNOW_GROUNDS`). The swamp and lava grounds of the O880 nature set were unknown too; they now join with their own edges, and the land's lava edge is its edge on the still black water.
+
+**Monster looks.** Eleven hunt monsters leave a flat one-colour recolour or a look that does not fit the name (rows of the O768 map, see "Monster looks that match the name (O768)"). Every new look was already in the pair and worn by nobody.
+
+**Tests.** `campaign_audit_test.py` (the paving on a small field, every door of the small world's cities on a street, the edge pieces, the grounds the surface pass knows), `tests/areagen_realms_test.lua` ("rim"), `install_monster_relook_looks_test.py`, `gen_relook_monsters_test.py`, `check_content.py`.
+
+**To ship.** The map part needs a new world release and install (admin app AR > Mapa e conteúdo > Mundo gerado). The monster looks come with the next server update.
+
+**Not done, needs new art.** Vharzul, Gorebristle, Gallows Oak, Oathbroken Colossus and the Slagborers. The Sky city has stone houses of the Earth. Drawn offline only, not walked in the game.
 
 ## No black in view of the campaign (O1063) (`tools/world_campaign.py`)
 

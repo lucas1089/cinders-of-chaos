@@ -93,9 +93,16 @@ def looks(mon):
 
 # ---- the shipped map: the owner's five picks of O768 and the two of O768b
 rows = M.read_map()
-check([r[0] for r in rows] == ['Banshee', 'Werelion', 'Leaf Golem', 'White Lion', 'Hellhound', 'Wyrm', 'Rustheap Golem'],
+OWNER = 7   # the rows after these are O1096: eleven hunt monsters off flat one-colour or misfit looks, each on a look of the pair nobody wore
+check([r[0] for r in rows[:OWNER]] == ['Banshee', 'Werelion', 'Leaf Golem', 'White Lion', 'Hellhound', 'Wyrm', 'Rustheap Golem'],
       'the seven monsters of the owner, in order')
-check([r[2] for r in rows] == [3744, 3745, 3746, 1041, 3280, 3348, 3119], 'the new looks: outfits 3744-3746, stock 1041, 3280, 3348 and 3119')
+check([r[2] for r in rows[:OWNER]] == [3744, 3745, 3746, 1041, 3280, 3348, 3119], 'the new looks: outfits 3744-3746, stock 1041, 3280, 3348 and 3119')
+check({r[0]: r[2] for r in rows[OWNER:]} == {
+    'Rimeshroud Revenant': 3238, 'Hollowhorn': 3233, 'Veiled Crawler': 3217, 'Ashveil Hierarch': 3257, 'Golden Dragon': 3268, 'Celestial Wyrm': 3265,
+    'Gnarlback': 3355, 'Shadowcrystal Widow': 3318, 'Carrion Drake': 3346, 'Slagheart': 3220, 'Bellhelm Zealot': 3258}, 'the eleven looks of O1096')
+check(all(not 2237 <= r[2] <= 2384 and r[2] not in range(2227, 2232) for r in rows), 'no look the owner struck out')
+masked = {int(l.split(',')[0]) for l in open(os.path.join(HERE, '..', 'data', 'monster', 'look_masks.csv')) if l[:1].isdigit()}
+check(not masked & {r[2] for r in rows[OWNER:]}, 'the new looks have no colour mask: the old colour fields cannot tint them')
 check(C.PAIR_RELOOK_MONSTERS == 86 and P.PAIR == 86 and P.FIRST_NEW == 3744, 'the step needs pair 86, whose new outfits start at 3744')
 check([int(r['new']) for r in P.rows()] == [r[2] for r in rows[:3]], 'the outfits are the table rows of gen_relook_monsters.py')
 pool_rows = {r['name']: r for r in S.pool_rows()}
@@ -112,7 +119,7 @@ check(earlier.get('Banshee') == {3408} and earlier.get('White Lion') == {3414} a
 rc_ = S.load_recolour()
 for name, old, new in rows:
     at = S.look_at_pair(name, old, 85, rc_)
-    check(at in earlier[name] and S.look_at_pair(name, old, 86, rc_) == new and S.look_at_pair(name, at, 86, rc_) == new,
+    check(at in earlier.get(name, {old}) and S.look_at_pair(name, old, 86, rc_) == new and S.look_at_pair(name, at, 86, rc_) == new,
           'audit_shared_looks: %s wears %d at pair 85 and %d at pair 86' % (name, at, new))
     check(S.look_at_pair(name, new, 85, rc_) == at or new == old, 'a file written for pair 86 reads as the pair 85 look for pair 85 (%s)' % name)
 for pair in (85, C.PAIR_RELOOK_MONSTERS):
@@ -123,22 +130,24 @@ idle = I.load_idle()
 for n in (3744, 3745, 3746):
     check(idle.get(n, (False,))[0] and idle[n][1] == 4, 'look_idle.csv: %d has an idle group of 4 that moves' % n)
 walk = I.load_walklist()
+check(all(idle[r[2]][0] for r in rows[OWNER:]), 'the looks of O1096 move while they stand (look_idle.csv)')
 check(all(n in walk for n in (1041, 3280, 3348, 3119)),
       'the stock looks 1041, 3280, 3348 and 3119 walk in place while they stand (game_bossanimate, O534)')
 at86 = {r['name']: r['look'] for r in I.donor_rows(S.pool_rows(), C.PAIR_RELOOK_MONSTERS)[0]}
 at85 = {r['name']: r['look'] for r in I.donor_rows(S.pool_rows(), 85)[0]}
 check({n for n in at86 if at86[n] != at85[n]} == {r[0] for r in rows} and all(at86[n] == new for n, _o, new in rows),
-      'the pool reads the same at pair 85 and 86 but for the seven monsters')
+      'the pool reads the same at pair 85 and 86 but for the monsters of the map')
 worn = {}
 for n, lk in at86.items():
     worn.setdefault(lk, []).append(n)
 check(all(worn[new] == [name] for name, _o, new in rows), 'every new look is worn by its monster alone at pair 86')
 
 # ---- the guard and the step end to end (synthetic server: base XML and Lua monsters on today's looks, the committed look, another)
-BX = [('Banshee', 3408), ('Hellhound', 3441), ('Leaf Golem', 567), ('Wilting Leaf Golem', 3473), ('Wyrm', 3453), ('Rustheap Golem', 603)]
+LATE = [(n, max(earlier.get(n, {o}))) for n, o, _new in rows[OWNER:]]   # today's look of each O1096 monster
+BX = LATE + [('Banshee', 3408), ('Hellhound', 3441), ('Leaf Golem', 567), ('Wilting Leaf Golem', 3473), ('Wyrm', 3453), ('Rustheap Golem', 603)]
 BL = [('White Lion', 3414), ('Werelion', 3444), ('Werelioness', 3446)]
 ptext = pool_text([('Banshee', 3408, ''), ('White Lion', 3414, ''), ('Werelion', 3444, ', head = 58, body = 2'), ('Werelioness', 3446, ''),
-                   ('Leaf Golem', 567, ''), ('Hellhound', 3441, ''), ('Wyrm', 3453, ''), ('Rustheap Golem', 603, '')])
+                   ('Leaf Golem', 567, ''), ('Hellhound', 3441, ''), ('Wyrm', 3453, ''), ('Rustheap Golem', 603, '')] + [(n, lk, '') for n, lk in LATE])
 for pair in (None, 81, 85):
     d = server(pair, BX, BL, ptext)
     before = snapshot(d)
@@ -150,10 +159,10 @@ before = snapshot(d)
 rc, out = run(os.path.join(d, 'data'), '--dry-run')
 check(rc == 0 and 'dry run' in out and snapshot(d) == before, 'pair 86 --dry-run writes nothing')
 rc, out = run(os.path.join(d, 'data'))
-check(rc == 0 and '7 moved to their new look' in out and '7 rows moved' in out, 'pair 86: seven files and seven pool rows move (%s)' % out.strip())
+check(rc == 0 and '18 moved to their new look' in out and '18 rows moved' in out, 'pair 86: eighteen files and pool rows move (%s)' % out.strip())
 mon = os.path.join(d, 'data', 'monster')
 check(looks(mon) == {'Banshee': 3744, 'Werelion': 3745, 'Leaf Golem': 3746, 'White Lion': 1041, 'Hellhound': 3280, 'Wyrm': 3348,
-                     'Rustheap Golem': 3119, 'Wilting Leaf Golem': 3473, 'Werelioness': 3446}, 'the monsters wear their new looks, the others keep theirs: %s' % looks(mon))
+                     'Rustheap Golem': 3119, 'Wilting Leaf Golem': 3473, 'Werelioness': 3446, **{n: new for n, _o, new in rows[OWNER:]}}, 'the monsters wear their new looks, the others keep theirs: %s' % looks(mon))
 check('head="10"' in open(os.path.join(mon, 'monsters', 'misc', 'banshee.xml')).read(), 'a base XML keeps its colour fields')
 got = open(os.path.join(d, 'data', 'scripts', 'chaos', 'bounty_pool.lua')).read()
 check('look = 3745, head = 58' in got and 'look = 1041}' in got and 'look = 3280}' in got and 'look = 3348}' in got
@@ -161,17 +170,17 @@ check('look = 3745, head = 58' in got and 'look = 1041}' in got and 'look = 3280
       'the pool rows follow')
 after = snapshot(d)
 rc, out = run(os.path.join(d, 'data'))
-check(rc == 0 and '0 moved to their new look, 7 already there' in out and snapshot(d) == after, 'a second run changes nothing')
+check(rc == 0 and '0 moved to their new look, 18 already there' in out and snapshot(d) == after, 'a second run changes nothing')
 rc, out = run(os.path.join(server(90, BX, BL, ptext), 'data'))
-check(rc == 0 and '7 moved' in out, 'pair 90 installs')
-d3 = server(86, [('Banshee', 777)] + BX[1:], BL, ptext)
+check(rc == 0 and '18 moved' in out, 'pair 90 installs')
+d3 = server(86, [('Banshee', 777)] + [b for b in BX if b[0] != 'Banshee'], BL, ptext)
 b3 = snapshot(d3)
 rc, out = run(os.path.join(d3, 'data'))
 check(rc == 1 and 'ERROR Banshee' in out and 'has look 777' in out and snapshot(d3) == b3, 'a look that is none of the known ones stops the step')
 rc, out = run(os.path.join(server(86, BX, [], ptext), 'data'))
 check(rc == 1 and 'ERROR White Lion: no monster file' in out, 'a missing monster file stops the step')
 rc, out = run(os.path.join(server(86, BX, BL, None), 'data'))
-check(rc == 0 and 'bounty_pool.lua: not installed' in out and '7 moved' in out, 'no installed pool: skipped, the files move')
+check(rc == 0 and 'bounty_pool.lua: not installed' in out and '18 moved' in out, 'no installed pool: skipped, the files move')
 
 # ---- the pool generator gives the committed pool back from a server that wears the new looks
 for name, old, new in rows:
