@@ -30437,6 +30437,14 @@ west to east (north before south in a column). A floor with too few slots is gro
     front of any slot of the hall and stands within 4 tiles of a hunt's arrival (`WAY_BACK_NEAR`) belongs to that
     hunt. `tools/install_content_areas_test.py` changes the order on a second install. Checked on the copy:
     `check_hunt_returns.py` 45 of 45, a second run leaves the map unchanged.
+  - *Ways back that stand far from their arrival* (review of the clean install, 2026-12-22). A way back over 4 tiles from its hunt was still known
+    by the slot it leads to alone. An order change could send it to a quest's alcove, and a server where that had happened kept it. Now
+    `tools/hall_ways_back.csv` names the owner of every way back of the base map by its tile (58 rows: 36 hunts, 21 quests, one the hall does
+    not carry). `tools/hall_order.py ways DATA_DIR` writes it from the base map, never from an installed one. `hall_quests.ways_back` asks in this order: the arrival within 4 tiles, the
+    list, the owner whose teleport stands behind the tile it leads to. The slots of the base server decide only for an owner with no teleport on
+    the map. The next install puts a wrong one right, and the one after it changes nothing. A teleport that leads anywhere but in front of a hall
+    teleport is left alone, so a way back edited to another place stays. Limits: a listed way back edited by hand to lead in front of another
+    hall teleport is put back, because it looks like the damage; a far teleport that is not of the base map has no row, so a wrong one stays.
   - *Where the quests are.* The owner: "the quests should be further down, where the daily and weekly rewards are",
     then, on the minimap, the hall over the pond "looks ugly; you can overwrite this green region". The quests now
     stand in the plaza itself (above); the hall over the pond is taken away (`previous`).
@@ -30928,7 +30936,14 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
   bytes is no change.
 - **Red** when a pass fails, when the dry run or the second install changed a file or a table (the log lists them, the pass output names the step),
   when the real install changed nothing, or when the second summary is not `0 file(s) changed, 0 new table(s)`.
-- **When.** Pull requests that touch the installer or `server/sql`. A change of `server/data` alone does not start it.
+- **When.** Pull requests that touch the installer's tools, the tables they read or `server/sql`. A change of `server/data` alone does not start it.
+  The `paths` take all of `server/tools` and `tools/map` and take out what `install_all.py` never runs: tests, tester bots, load tests, balance
+  models. A new tool counts from its first commit. Chosen over `server/tools/**` alone by the 300 changes merged before 2026-12-22: 112 match
+  these paths, 172 would match without the exceptions, and the base map takes 24 to 36 minutes a run. The old list matched 61 and left out 119 files
+  the installer uses. `clean_install_test.py` follows the tools from `install_all.py` (imports, file names, Lua) and names a file the paths leave out.
+  Its limit: a file name put together at run time is not seen.
+- **Disk of the dry run.** The report gives the most the temporary folder held and the estimate of `install_all.py` ("Dry run of the installer"). Red when
+  the peak is over the estimate or when the dry run leaves something behind.
 - **By hand**, on the final commit of the beta too: Actions > Clean install > Run workflow, on the branch or tag that points at it. The report names
   the commit.
 - **What the first runs found**, each fixed in the installer. A dry run stopped on a clean server ("Dry run of the installer"). A second install moved the
@@ -38960,8 +38975,17 @@ there. The real folder and the database are not touched; the SQL step lists its 
 - **The report.** The summary counts the files that differ between the start and the end of the run, in a real run too. A file
   that one step rewrites and a later one puts back is named by its steps and counted on a line of its own, not as a change.
 - **Links.** A symbolic link of the server folder is copied as the file or folder it names, so no write goes through it.
-- **Cost.** About the time of a real run, and room for the map twice in the temporary folder (`TMPDIR` moves it).
-  `chaos_update.sh` runs it on the server before every update, while the game is up.
+- **Cost.** About the time of a real run, and room in the temporary folder (`TMPDIR` moves it).
+- **Room.** Checked before anything is copied. Without it the run stops: what it needs, what is free, in which folder. Nothing is copied or changed.
+  The estimate (`dry_peak`) is the copy, two more maps (`.otbm.bak`, `.otbm.tmp`), 9 bytes for every byte of the map (the parsed map, `.npz`), the
+  world folder twice with `--world`, and 256 MB for the compiled plans and what the steps add. 1 GB more stays free for the game and the database
+  (`chaos_failsafe.py` `diskMinFreeMB`). Measured on the base map of 197 MB: 2,005 MB at the peak, 1,339 MB of them the parsed map (6.8 bytes a byte).
+  The 9 covers the worst small map, 8.1 (`tools/install_content_areas_test.py` holds it).
+- **On the server.** `chaos_update.sh` runs it before every update, while the game is up, in `/var/tmp` and not in `/tmp`, which is memory on some
+  systems. `CHAOS_WORK_DIR` moves it: the folder of `chaos_kit_update.sh`, and `chaos-ctl.sh update` hands over the one set there. The error shows in the
+  terminal, in `/var/lib/chaos/deploy/update-*.log` and in the update log of the admin app; the old release goes on and the checkout goes back.
+  The first update to this version still uses `/tmp`: the `chaos_update.sh` that runs is the one of the release before.
+  When `/tmp` is too small for it, run that one from the shell with `TMPDIR=/var/tmp` in front.
 - Tests: `tools/install_all_lookchain_test.py`; `tools/ci/clean_install.py` runs it on a clean server.
 
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)
