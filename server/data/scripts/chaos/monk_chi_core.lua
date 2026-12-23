@@ -86,10 +86,13 @@ M.cfg = {
 		-- attack counts when it is higher than the level value. Server ids of the fist weapons (shield-type hand items
 		-- with an attack; server/tools/install_fist_weapons.py, data/lib/chaos_fist_weapons.lua, tests/fist_weapons_test.lua).
 		-- 22 of them, by level: 13 claws and uniques (40000-40012: 9 plain tiers from level 1 to 2200 and 4 uniques; since
-		-- pair 56 only 40000-40002 wear donor looks), the first six (36654-36659) and the three of pair 56 (48409-48411).
+		-- pair 56 only 40000-40002 wear donor looks), the first six (36654-36659), the three of pair 56 (48409-48411);
+		-- and the 23 gauntlets of pair 113 (O1103, tools/loot_icons2_gear.py).
 		-- Same order as ChaosFistWeapons.ids (the test compares them)
-		fistWeapons = {40000, 36654, 40009, 40010, 40001, 36655, 40002, 36656, 36657, 36658, 36659, 48409, 40003, 48410,
-			40004, 48411, 40005, 40011, 40006, 40007, 40012, 40008},
+		fistWeapons = {
+			40000, 36654, 51814, 51817, 40009, 51820, 51822, 51807, 40010, 51813, 40001, 51808, 51818, 36655, 51816,
+			51815, 40002, 51868, 51864, 36656, 51872, 51869, 36657, 51866, 51809, 36658, 51865, 36659, 51819, 48409,
+			40003, 51821, 48410, 40004, 51870, 48411, 40005, 40011, 51863, 40006, 40007, 51871, 40012, 40008, 51867},
 		-- a fist weapon in each hand (engine patch 0087; owner 2026-11-01: "pode adicionar golpe extra igual a thief"):
 		-- each auto attack fist hit is followed after delayMs by an off-hand strike of `share` of it, scaled by the off
 		-- hand's fist attack against the main hand's (clamped to minRatio..maxRatio). `neutral`: the main hit is cut by

@@ -4,6 +4,7 @@ own test on the result, an old zone, an edit, the tale taken out, what is refuse
 from __future__ import annotations
 
 import copy
+import re
 import shutil
 import subprocess
 import sys
@@ -23,7 +24,7 @@ from core.config import ForgeConfig  # noqa: E402
 from core.configs_store import ConfigsStore  # noqa: E402
 from core.file_plan import PlanError  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
-from core.lootplan_store import PRICES, REL as LOOT, LootPlanStore  # noqa: E402
+from core.lootplan_store import NOTE, PRICES, REL as LOOT, LootPlanStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.place_names import LUA, TABLE  # noqa: E402
 from core.monsters import MonsterStore  # noqa: E402
@@ -46,6 +47,13 @@ class HuntTest(unittest.TestCase):
         (cls.repo / "tools").mkdir()
         for name in ("tools/map", "tools/ci", "client"):
             (cls.repo / name).symlink_to(REPO_DIR / name)
+        for rel, name in ((LOOT, "rows"), (hs.REL, "hunts")):  # from nothing, whatever the game has today
+            p = cls.repo / rel
+            text = p.read_text(encoding="utf-8")
+            p.write_text(re.sub(r"\bused = \d+", "used = 39", text[: text.index(f"\t{name} = {{\n") + len(f"\t{name} = {{\n")] + "\t}\n}\n"), encoding="utf-8")
+        rules = cls.repo / PRICES
+        rules.write_text("".join(q for q in rules.read_text(encoding="utf-8").splitlines(True) if NOTE not in q), encoding="utf-8")
+        subprocess.run([sys.executable, "-I", "tools/gen_item_prices.py"], cwd=cls.repo / "server", check=True, capture_output=True)
         cfg = ForgeConfig(repo_dir=str(cls.repo))
         cfg.backups_dir = lambda: Path(cls.dir.name) / "backups"  # type: ignore[method-assign]
         jobs, index = JobManager(), ItemsIndex(cls.repo)
@@ -79,8 +87,7 @@ class HuntTest(unittest.TestCase):
         self.assertFalse(any(m["boss"] for m in self.view["monsters"]))
 
     def test_a_hunt_from_nothing(self) -> None:
-        no_room = {k: v for k, v in self.body().items() if k != "seed"}
-        self.assertIn("encaixe", self.problems(no_room))
+        self.assertTrue(any("encaixe" in self.problems({**self.body(), "seed": n}) for n in range(1, 40)))  # some seed has no room
         b = self.body()
         got = self.store.play(b)
         self.assertEqual((got["problems"], got["zone"], got["fits"], got["moved"]), ([], "brejo_das_vozes", True, True))

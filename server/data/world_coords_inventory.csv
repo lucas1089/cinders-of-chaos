@@ -24,7 +24,7 @@ server/data/scripts/chaos/bossspawns_config.lua,227,15880,15517,7,grid:content
 server/data/scripts/chaos/bossspawns_config.lua,231,16641,16021,11,grid:content
 server/data/scripts/chaos/bossspawns_config.lua,236,16038,15509,5,grid:content
 server/data/scripts/chaos/bossspawns_core.lua,58,5000,5000,7,grid:worldboss
-server/data/scripts/chaos/chaos_constants.lua,1033,5000,5000,7,grid:worldboss
+server/data/scripts/chaos/chaos_constants.lua,1039,5000,5000,7,grid:worldboss
 server/data/scripts/chaos/chronicle_config.lua,97,14910,15140,7,grid:areagen
 server/data/scripts/chaos/chronicle_config.lua,99,15100,15140,9,grid:areagen
 server/data/scripts/chaos/descent_config.lua,60,10000,10000,7,grid:descent
@@ -119,7 +119,7 @@ server/data/scripts/chaos/hideout_config.lua,64,12288,12288,7,grid:hideout
 server/data/scripts/chaos/idlehall_config.lua,55,14600,14760,7,grid:areagen
 server/data/scripts/chaos/infinitytower_run.lua,58,2000,2000,7,grid:tower
 server/data/scripts/chaos/memorial_config.lua,34,14800,14800,7,grid:areagen
-server/data/scripts/chaos/newplayer_config.lua,283,4600,4600,7,grid:tutorial
+server/data/scripts/chaos/newplayer_config.lua,300,4600,4600,7,grid:tutorial
 server/data/scripts/chaos/npc_booths_config.lua,48,14560,14820,7,grid:areagen
 server/data/scripts/chaos/npc_booths_config.lua,49,14560,14870,7,grid:areagen
 server/data/scripts/chaos/pinnacle_config.lua,75,11520,10112,7,grid:pinnacle

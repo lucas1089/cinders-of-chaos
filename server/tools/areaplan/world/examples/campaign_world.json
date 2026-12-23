@@ -123,6 +123,30 @@
                 "water": true
               },
               {
+                "id": "minas_rachadas",
+                "name": "Minas Rachadas",
+                "level": [
+                  24,
+                  48
+                ],
+                "biome": [
+                  "cave"
+                ],
+                "size": [
+                  160,
+                  144
+                ],
+                "floors": 2,
+                "minutes": 45,
+                "monsters": [
+                  "Dwarf Geomancer",
+                  "Clay Guardian",
+                  "Earth Elemental",
+                  "Enraged Crystal Golem",
+                  "Massive Earth Elemental"
+                ]
+              },
+              {
                 "id": "vilas_dizimadas",
                 "name": "Vilas Dizimadas",
                 "level": [
@@ -637,7 +661,8 @@
                   "Rootling Bug Tracker",
                   "Rootling Nutshell",
                   "Mirethorn Hexer",
-                  "Waterglow Conjurer"
+                  "Waterglow Conjurer",
+                  "Doomcrow Flock"
                 ],
                 "from": "mossgrave_tangle",
                 "plateaus": true
@@ -662,7 +687,8 @@
                   "Babayaga",
                   "Hodag",
                   "Lochtag",
-                  "Nightfang Widow"
+                  "Nightfang Widow",
+                  "Gibbetwing"
                 ],
                 "from": "sunken_mirewood",
                 "water": true

@@ -75,6 +75,12 @@ class HealthTest(unittest.TestCase):
         names = {r["name"] for r in self.by["monsters"]["rows"]}
         self.assertFalse(names & {"Ghoul Shaman", "Crimson Lich", "Talath", "Hex Effigy", "Ash Cat"})
 
+    @unittest.skipUnless(testskip.which("luajit", "lua5.3", part="the gear list"), "needs Lua")
+    def test_pack_gear_drops(self) -> None:
+        named = {str(r["key"]) for s in self.report["sections"] if s["title"] == "Equipamentos que ninguém entrega" for r in s["rows"]}
+        self.assertTrue(named)
+        self.assertFalse(named & {"51867", "51815"}, "the gauntlets of pair 113 drop by chaos_item_packs.lua")
+
     @unittest.skipUnless(testskip.which("luajit", "lua5.3", part="the item rows"), "needs Lua")
     def test_every_item_row_opens(self) -> None:
         """an item asked under a source that has no row for it is answered, never waited for"""
@@ -125,14 +131,16 @@ class HealthTest(unittest.TestCase):
             monsters = Rows(list_summary=lambda: [{**mon, "id": "1", "name": "Used Rat"}, {**mon, "id": "2", "name": "Lost Rat"}, {**mon, "id": "3", "name": "Big Rat", "is_boss": True}], detail=lambda i: {"validation": {"errors": [{"code": "x", "message": "ruim"}] if i == "1" else []}})
             npc = {"script": "a.lua", "script_exists": True, "gold_loops": 0}
             npcs = Rows(list_npcs=lambda: {"items": [{**npc, "id": "n1", "name": "Used Rat"}, {**npc, "id": "n2", "name": "Bob", "script_exists": False, "gold_loops": 1}]})
-            spell = {"source": "player", "group": "attack", "level": 10, "vocations": ["Warrior"]}
-            spells = Rows(list_spells=lambda page_size: {"items": [{**spell, "id": 1, "name": "Gyre", "words": "g"}, {**spell, "id": 2, "name": "Aid", "words": "help"}, {**spell, "id": 3, "name": "Lone", "words": "l"}]})
+            spell = {"source": "player", "group": "attack", "level": 10, "cooldown": 4000, "vocations": ["Warrior"]}
+            spells = Rows(list_spells=lambda page_size: {"items": [{**spell, "id": 1, "name": "Gyre", "words": "g"}, {**spell, "id": 2, "name": "Aid", "words": "help"}, {**spell, "id": 3, "name": "Lone", "words": "l"}, {**spell, "id": 4, "name": "Doom", "words": "d", "cooldown": 45000}]})
             texts = Rows(list_texts=lambda src, filter_key, page_size: {"items": [{"key": "Hi %s"}] if (src, filter_key) == ("server", "missing") else []})
             items = Rows(uniques={7: {"name": "Ring"}, 8: {"name": "Blade"}}, passives={8: 1}, flavor_pt={7: "x", 8: "y"})
             st = hs.HealthStore(root, monsters, items, npcs, texts, None, spells)
+            (root / "server/data/scripts/raid_config.lua").write_text('boss = {name = "Raid Rat"}\n')
+            st.bosses = Rows(overview=lambda: {"free": [{"key": "raid rat", "name": "Raid Rat", "level": 9, "id": "r", "look": 1}, {"key": "big rat", "name": "Big Rat", "level": 9, "id": "3", "look": 1}]})
             lua = st._lua()
-            got = {k: [r["name"] for r in getattr(st, f"s_{k}")(lua)] for k in ("monsters", "checks", "npcs", "spells", "texts", "uniques", "names")}
-        self.assertEqual(got, {"monsters": ["Lost Rat", "Big Rat"], "checks": ["Used Rat"], "npcs": ["Bob", "Bob", "Bob"], "spells": ["Lone"], "texts": ["Hi %s"], "uniques": ["Ring"], "names": ["Big Rat"]})
+            got = {k: [r["name"] for r in getattr(st, f"s_{k}")(lua)] for k in ("monsters", "checks", "npcs", "spells", "texts", "uniques", "names", "fights")}
+        self.assertEqual(got, {"monsters": ["Lost Rat", "Big Rat"], "checks": ["Used Rat"], "npcs": ["Bob", "Bob", "Bob"], "spells": ["Lone"], "texts": ["Hi %s"], "uniques": ["Ring"], "names": ["Big Rat"], "fights": ["Big Rat"]})
 
     def test_prose_percent_is_no_field(self) -> None:
         self.assertIsNone(check_placeholders("30% chance for %s, +%d%% experience", "30% de chance para %s, +%d%% de experiência"))

@@ -62,6 +62,7 @@ return {
 	["Lodo da Forca"] = "Gallowfen Mire",
 	["Marco das Cinzas"] = "Ashen Waymark",
 	["Mata das Bruxas"] = "Hexwood Thicket",
+	["Minas Rachadas"] = "The Cracked Mines",
 	["Muralhas da Cidadela"] = "Citadel Walls",
 	["Mármore Negro"] = "Blackmarble Halls",
 	["Marmore Negro"] = "Blackmarble Halls",

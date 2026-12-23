@@ -6,17 +6,19 @@ usage: python3 -I install_loot_icons2.py DATA_DIR [--dry-run] [--table CSV]
 The rows come from the table of client/tools/sprites/gen_loot_icons2.py (default
 client/tools/sprites/art_import/loot_icons2.csv; the pictures are purchased icon packs of one vendor that are never in git,
 docs/CREDITS.md): client ids 47423..47998, appended to pair 113 after the 47,422 items of pair 112, server id = client id + 4000
-(51423..51998). Every row is a plain item, no equipment and no use yet (the staffs and the armour pieces are looks waiting for
-their stats; README "Fire effects and item icons of pair 113 (O914)"):
+(51423..51998). The staffs and the armour pieces are gear since O1103 (loot_icons2_gear.py, README
+"Staffs and armour of pair 113 (O1103)"), every other row is a plain item (README "Fire effects and item icons of pair 113 (O914)"):
 
   stackable   craft, gem, bone: stackable, pickupable, as their dat flags
   pickupable  staff, sigil, undead, demon, armour, potion, treasure: pickupable
 The weight of a row is CATEGORY_WEIGHT of its category (hundredths of an oz).
 
 1. items.otb: one node per row (install_pack_items.py's node rules).
-2. items.xml: a block between two marker comments before </items> (article, name, weight), rewritten when the table changed;
+2. items.xml: a block between two marker comments before </items> (article, name, weight, the numbers of a piece of gear), rewritten when the table changed;
    an id with an entry outside the block, or a name another item already has, stops it.
-No drop, shop or recipe takes these items yet; the pt-BR names are in data/lib/chaos_loot_icons2_ids.lua.
+3. movements.xml and weapons.xml: the equip entries of the gear (slot, level, classes) and the wand entries of the staffs in marked
+   blocks. Run after the vocations step: the lists name the Chaos classes.
+Drops: forge_loot_config.lua (materials), chaos_item_packs.lua (gear). The pt-BR names are in data/lib/chaos_loot_icons2_ids.lua.
 
 Client pair guard (server/README.md "Client pair guard"): the items need the pair 113 client (client_pair.PAIR_FIRE_LOOT). While
 config.lua's chaosClientPair is lower than 113 or missing the step prints a warning and writes nothing; from 113 on it installs.
@@ -31,8 +33,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import client_pair  # noqa: E402
+import install_gear_sets as GS  # noqa: E402
+import loot_icons2_gear as LG  # noqa: E402
+import loot_uses  # noqa: E402
 from install_pack_items import patch_otb, verify_otb  # noqa: E402
 from install_dark_tiles import xml_escape  # noqa: E402
+from install_fist_weapons import replace_block  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 DEFAULT_TABLE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'loot_icons2.csv')
@@ -77,17 +83,25 @@ def rows_of(path=DEFAULT_TABLE, first=FIRST_CLIENT, last=LAST_CLIENT):
     return rows
 
 
+def gear_by_id():
+    return {g['server_id']: g for g in LG.gear_rows()}
+
+
 def article(name):
     return 'an' if name[0].lower() in 'aeiou' else 'a'
 
 
-def xml_item(r):
+def xml_item(r, g=None, desc=None):
     head = 'id="%d" article="%s" name="%s"' % (r['server_id'], article(r['name']), xml_escape(r['name']))
-    return '\t<item %s>\n\t\t<attribute key="weight" value="%d" />\n\t</item>\n' % (head, CATEGORY_WEIGHT[r['category']])
+    attrs = [('weight', LG.weight(g))] + g['xml_head'] + g['stats'] if g else [('weight', CATEGORY_WEIGHT[r['category']])]
+    if desc:
+        attrs.insert(0, ('description', xml_escape(desc)))
+    return '\t<item %s>\n%s\t</item>\n' % (head, ''.join('\t\t<attribute key="%s" value="%s" />\n' % a for a in attrs))
 
 
 def patch_xml(text, rows):
-    block = XML_BEGIN + ''.join(xml_item(r) for r in rows) + XML_END
+    gear, uses = gear_by_id(), loot_uses.uses()
+    block = XML_BEGIN + ''.join(xml_item(r, gear.get(r['server_id']), uses.get(r['server_id'])) for r in rows) + XML_END
     s = text.find(XML_BEGIN)
     if s >= 0:
         e = text.find(XML_END, s)
@@ -117,6 +131,17 @@ def patch_xml(text, rows):
     return text[:end] + block + text[end:], 'items.xml: item icons block added (%d items)' % len(rows)
 
 
+def patch_equip(text, what):
+    """movements.xml (every piece) or weapons.xml (the staffs)"""
+    gear = LG.gear_rows()
+    if what == 'weapons.xml':
+        gear = [g for g in gear if g['kind'] == 'wand']
+    entry, root = (GS.weapon_entry, '</weapons>') if what == 'weapons.xml' else (LG.move_entries, '</movements>')
+    block = XML_BEGIN + ''.join(entry(g) for g in gear) + XML_END
+    new, note = replace_block(text, XML_BEGIN, XML_END, block, root, [g['server_id'] for g in gear], what)
+    return new, note.replace('fist weapon block', 'item icons block')
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     dry = '--dry-run' in args
@@ -140,6 +165,11 @@ def main(argv=None):
     if not (os.path.exists(otb) and os.path.exists(xml)):
         print('items.otb / items.xml not found in', os.path.join(data_dir, 'items'))
         return 1
+    equip = [(os.path.join(data_dir, what[:-4], what), what) for what in ('movements.xml', 'weapons.xml')]
+    for path, _what in equip:
+        if not os.path.exists(path):
+            print('not found:', path)
+            return 1
     raw = open(otb, 'rb').read()
     new, c = patch_otb(raw, rows)
     n = verify_otb(new, rows)
@@ -147,6 +177,13 @@ def main(argv=None):
     text = open(xml, encoding='utf-8', errors='surrogateescape').read()
     new_text, note = patch_xml(text, rows)
     print(note)
+    changed = []
+    for path, what in equip:
+        old = open(path, encoding='utf-8', errors='surrogateescape').read()
+        fresh, note = patch_equip(old, what)
+        print(note)
+        if fresh != old:
+            changed.append((path, fresh))
     if dry:
         print('dry run: nothing written')
         return 0
@@ -156,6 +193,8 @@ def main(argv=None):
         open(otb, 'wb').write(new)
     if new_text != text:
         open(xml, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(new_text)
+    for path, fresh in changed:
+        open(path, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(fresh)
     return 0
 
 

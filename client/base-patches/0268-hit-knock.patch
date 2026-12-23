@@ -1,4 +1,4 @@
-# Chaos: the weight of a hit (O1093; client/BASE.md "0267"; src/client/chaosknock.h (new, pure), creature.cpp, animatedtext.cpp,
+# Chaos: the weight of a hit (O1093; client/BASE.md "0268"; src/client/chaosknock.h (new, pure), creature.cpp, animatedtext.cpp,
 # chaostextmotion.h, luafunctions_client.cpp, mods/client_settings/classes/dataset.lua, options/effects.otui; after 0001-0266).
 # Owner 2026-12-23: "Hits terem um oomph". The recoil of 0151 is 1 or 2 pixels and only when the health percent falls, so most
 # hits showed none. g_client.knockCreature(id, dx, dy, px, hold) throws a creature's picture up to 12 pixels along (dx, dy),

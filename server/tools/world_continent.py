@@ -767,6 +767,7 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     sea &= inner
     cur = spread_labels(cur, sea & ~land & ~occ & ~has & ~inside, SEA[1] + SEA_ROUND + 2)
     coast = sea & ~land & ~occ & ~has & ~inside & (cur >= 0)
+    land &= cur >= 0   # a spot no act's label reaches belongs to no act (seed 965 stopped on one)
     # the ridge: land near the land (or an area) of another act
     labels = sorted(set(int(v) for v in np.unique(cur[land | occ]) if v >= 0))
     cover = np.zeros((H, W), dtype=np.int8)

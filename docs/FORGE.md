@@ -204,18 +204,6 @@ Mapa importado visto sob o mouse antes de colocar, jeito de cada decoração (on
 Um modelo com andar de cima fica inteiro nas cidades geradas, com a escada, e a casa é dona dos dois andares.
 O jeito de cada decoração vale também nos geradores e nos cenários por palavras. Detalhes: `tools/forge/README.md`.
 
-### 3.7.3 Calendário (O1087)
-
-A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, avisa quando dois caem juntos e deixa ver outra data de lançamento. Uso: `tools/forge/README.md` "Calendário (O1087)".
-
-### 3.7.2 Nova caçada (O1086)
-
-A aba `Nova caçada` junta o que a `Campanha`, o `Saque em massa` e as histórias da Arquivista já fazem: lugar, monstros, saque, inimigo do fim e missão num plano só, com uma diferença, um desfazer e a publicação no fim. Uso e regras: `tools/forge/README.md` "Nova caçada (O1086)".
-
-### 3.7.1 Campanha (O1085)
-
-A aba `Campanha` edita `campaign_world.json`: capítulos, zonas, monstros, cidades e chefes, com o mapa das zonas, a zona montada em segundos e a auditoria do mundo. Uso e regras: `tools/forge/README.md` "Campanha (O1085)".
-
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**
@@ -317,6 +305,39 @@ Implementado na Forge: `struct_refs/human_base.png` e `ember_cultist_struct/shee
   - **Configs em formulário (O1073):** aba `Créditos` > `Configs Lua`. Cada `*_config.lua` abre com campos, tabelas, busca e o comentário do arquivo ao lado do valor.
     `Ver diferença` mostra a mudança. `Testar antes` roda, numa cópia do repositório, os testes, modelos e checagens que leem aquele arquivo. `Gravar` muda só os valores tocados, e `Desfazer` volta.
 
+### 3.10 Árvore de passivas (O1089)
+
+A aba `Árvore de passivas` desenha a árvore do cliente e muda nós, ligações e classes, com nós novos no fim da lista. As
+regras do desenho são as do teste do jogo. O teste numa cópia refaz as construções automáticas e roda os modelos.
+Guia: `tools/forge/README.md` "Árvore de passivas (O1089)".
+
+### 3.11 Temporada (O1090)
+
+A aba `Temporada` junta passe, desafios, marcos e poderes numa tela e cria o rascunho da próxima temporada por tema. As
+regras são as do servidor. Guia: `tools/forge/README.md` "Temporada (O1090)".
+
+### 3.12 Sons (O1091)
+
+A aba `Sons` toca cada som com a força do jogo, muda volume e espera, troca uma gravação e escolhe a voz de cada monstro.
+O corte usa o código dos geradores de som. Guia: `tools/forge/README.md` "Sons (O1091)".
+
+### 3.13 Novidades (O1092)
+
+A aba `Novidades` monta a nota de atualização com o que mudou no conteúdo desde a última, nas duas línguas.
+As regras são as do jogo e do site. Guia: `tools/forge/README.md` "Novidades (O1092)".
+
+### 3.14 Calendário (O1087)
+
+A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, avisa quando dois caem juntos e deixa ver outra data de lançamento. Uso: `tools/forge/README.md` "Calendário (O1087)".
+
+### 3.15 Nova caçada (O1086)
+
+A aba `Nova caçada` junta o que a `Campanha`, o `Saque em massa` e as histórias da Arquivista já fazem: lugar, monstros, saque, inimigo do fim e missão num plano só, com uma diferença, um desfazer e a publicação no fim. Uso e regras: `tools/forge/README.md` "Nova caçada (O1086)".
+
+### 3.16 Campanha (O1085)
+
+A aba `Campanha` edita `campaign_world.json`: capítulos, zonas, monstros, cidades e chefes, com o mapa das zonas, a zona montada em segundos e a auditoria do mundo. Uso e regras: `tools/forge/README.md` "Campanha (O1085)".
+
 ## 4. O que vale para todas as telas
 
 - **Barra de status:** o par carregado, quantos efeitos, mísseis, magias e monstros, e "tudo salvo" ou "alterado".
@@ -324,7 +345,7 @@ Implementado na Forge: `struct_refs/human_base.png` e `ember_cultist_struct/shee
 - **Diff antes de gravar:** a tela mostra só as linhas que mudam no arquivo.
 - **Checagens:** o resultado de cada checagem com o comando e a saída, verde ou vermelho. Nada é escondido.
 - **Ajuda:** cada tela aponta a seção do README que explica o sistema.
-- **Idioma:** os textos da tela em pt-BR e em inglês.
+- **Idioma:** os textos da tela em pt-BR e em inglês. O botão `PT-BR` / `EN` no topo troca todas as telas na hora, sem perder o que está aberto (O1105, `static/lang.js`).
 - **Testes:** cada módulo de `core/` tem um teste sem servidor, nas fixtures do repo, rodado no CI. A API tem um teste com o servidor numa porta livre.
 
 ## 5. Fases e tamanho
@@ -446,11 +467,13 @@ Contagem feita no repo, sem servidor instalado. Serve de base para cada tela.
 - Admin: `chaos-ctl.sh` com uns 205 comandos, o app desktop e o app Android. O painel de jogo tem 198 ações.
 - A Forge fica só no trabalho offline. O VPS continua no app de admin.
 
-## 8. O que NÃO temos hoje e o que precisamos construir
+## 8. O que faltava no começo, e a base
 
-### 8.1 Matriz de lacunas (levantamento das 8 capturas vs repositório)
+### 8.1 As lacunas de 20/12
 
-| Área | Função que não temos | O que precisamos construir | Base já existente no repo | Fase |
+Este é o levantamento do primeiro dia. As fases entregaram o que está nele. A seção 3 diz como cada tela está hoje.
+
+| Área | Função que faltava | O que foi construído | Base já existente no repo | Fase |
 |---|---|---|---|---|
 | **Shell / UI** | App web unificado em 19 abas com barra de status, desfazer, diff e `Ctrl+K` | Servidor `tools/forge/forge.py` (stdlib), módulos `core/` e SPA HTML/CSS/JS offline | Tokens em `docs/UI_DESIGN_SYSTEM.md` | 1 |
 | **Monstros** | Formulário visual (Look, Colours, Flags em pílulas, Target change, ataques e loot com `rateLoot` e ícones) | Leitor/escritor XML ISO-8859-1 byte-exato, bloqueio de campos `TUNING` e prévia 4 direções | 318 XMLs, `tune_monsters.py`, `fix_monster_xml.py`, `datspr.py` | 1 |
@@ -573,42 +596,42 @@ Simples, moderna e rápida. Uma janela, poucas cores, nada escondido. Quem sabe 
 
 Medir bibliotecas externas (somente leitura local) e o próprio jogo para aprender perfis estatísticos de qualidade, comparar a casa contra referências, achar o que destoa e alimentar os geradores e validadores da Forge. Nenhuma imagem, recorte de mapa ou nome de terceiro entra no git nem sai da máquina.
 
-### 10.2 Os 7 módulos de estudo (o que já temos vs o que precisamos criar)
+### 10.2 Os 7 módulos de estudo
 
 1. **Biblioteca de sprites (pares `.dat/.spr`, folhas PNG e pastas)**
-   - **Já existe:** `craft_check.py` (mede densidade de cor, rampas, contorno, ruído, dither, pixels soltos, inclinação, margens, fases, tempo por quadro e classifica em 19 tipos), `craft_measure.py` (grava `craft_bar.json` com p10..p90 por tipo), `item_forge_learn.py` (aprende `style.json` e `parts.json` de itens e variantes), `craft_check.pair_thing` (lê sul, camada 0, até 16 fases), `style_check.py`, `sprite_quality.py` e **`sprite_gate.py`** (`sprite_gate_test.py` no CI, 6 regras: paleta `<= 48` cores e alfa duro, zero recorte nas bordas, `lean` oblíquo `>= 9 px` nas 4 direções com S ou E em `9–26 px`, eixo `105°–155°` sem espelho em `W`, luz topo-esquerda `lit_x <= -10` / `luma_p95 >= 140` / `rim_dark >= 0,75` / `craft_check PASS`, caminhada 8q + `idle` 4q com respiração visível).
+   - **Já existia:** `craft_check.py` (mede densidade de cor, rampas, contorno, ruído, dither, pixels soltos, inclinação, margens, fases, tempo por quadro e classifica em 19 tipos), `craft_measure.py` (grava `craft_bar.json` com p10..p90 por tipo), `item_forge_learn.py` (aprende `style.json` e `parts.json` de itens e variantes), `craft_check.pair_thing` (lê sul, camada 0, até 16 fases), `style_check.py`, `sprite_quality.py` e **`sprite_gate.py`** (`sprite_gate_test.py` no CI, 6 regras: paleta `<= 48` cores e alfa duro, zero recorte nas bordas, `lean` oblíquo `>= 9 px` nas 4 direções com S ou E em `9–26 px`, eixo `105°–155°` sem espelho em `W`, luz topo-esquerda `lit_x <= -10` / `luma_p95 >= 140` / `rim_dark >= 0,75` / `craft_check PASS`, caminhada 8q + `idle` 4q com respiração visível).
    - **Referências oficiais:** `class_redraw`, `plaguemedic` e `crimsonlich`. **O `ghoulshaman` fica descartado como referência de qualidade** (4115 cores na caminhada S, `rim_dark 0,34`, eixo fora e `craft_check FAIL 4/16`).
    - **Velocidade medida no par de hoje:** cerca de 185 itens e 44 outfits por segundo em um núcleo. O par inteiro (48 mil itens, 3,7 mil outfits, 9,7 mil efeitos e 419 mísseis) leva cerca de 5 minutos em 4 núcleos.
    - **O que a Forge faz:** mede cada item, outfit, efeito e míssil (uma figura igual é medida só uma vez); gera `tools/forge/data/sprite_profile.json` com p10, p50 e p90; separa por origem (`base`, `pacote`, `biblioteca`, `código`, `IA`, lidas de `art_import` e dos portões `PAIR_*`); compara casa vs biblioteca; julga arte nova com três notas juntas (`sprite_gate.py`, perfil da casa e barra da biblioteca); e ordena os piores direto para o Estúdio de Refinamento.
 
 2. **Mapas (`.otbm` e capturas/fotos `.png` / `.webp`)**
-   - **Já existe:** `area_style_learn.py` e `world_learn.py` para `.otbm` (fonte principal: largura de corredores e salas, nichos, arenas, proporção terra/água/abismo, bordas, luzes, densidade de spawns, filtro e contagem de itens pegáveis ignorados), **`tools/mapstudio/`** (~40 ferramentas de estudo de mapa e revisão de 8 seeds clicáveis via `tools/batch.py`) e **`tools/map/`** (`analyze.py`, `survey.py`, `score_area.py`, `derive_borders.py`, `render.py` contra `docs/MAP_GUIDE.md`).
-   - **Precisamos criar (`map_png_learn.py`):** leitor/aprendiz offline de capturas e fotos de mapas (`.png`/`.webp`) como apoio de menor prioridade (`lower priority`), com grade configurável (padrão `32 px/sqm`): paleta por bioma, contraste piso/parede, razão espaço aberto vs obstáculo e pontos de luz.
+   - **Já existia:** `area_style_learn.py` e `world_learn.py` para `.otbm` (fonte principal: largura de corredores e salas, nichos, arenas, proporção terra/água/abismo, bordas, luzes, densidade de spawns, filtro e contagem de itens pegáveis ignorados), **`tools/mapstudio/`** (~40 ferramentas de estudo de mapa e revisão de 8 seeds clicáveis via `tools/batch.py`) e **`tools/map/`** (`analyze.py`, `survey.py`, `score_area.py`, `derive_borders.py`, `render.py` contra `docs/MAP_GUIDE.md`).
+   - **Criado (`map_png_learn.py`):** leitor/aprendiz offline de capturas e fotos de mapas (`.png`/`.webp`) como apoio de menor prioridade (`lower priority`), com grade configurável (padrão `32 px/sqm`): paleta por bioma, contraste piso/parede, razão espaço aberto vs obstáculo e pontos de luz.
    - **Saída:** `tools/forge/data/map_style_profile.json`, alimentando o gerador de mapa e `audit_plan_look.py`. **Nunca copia recortes literais de tiles.**
 
 3. **Artes, referências visuais e UI (ilustrações, banners, telas de HUD, ícones)**
-   - **Já existe:** cerca de 50 geradores em `client/tools/gen_*.py` (`gen_ui_kit.py`, `gen_hd_overlay.py`, `gen_minimap_swatches.py`, `gen_kill_dissolve.py`, `gen_lootbeam_art.py`, `gen_spell_icons.py`, `render_outfit_shaders.py`), `check_text_fit.py` e `check_mobile_layout.py`.
-   - **Precisamos criar (`art_study.py`):** script offline (Pillow + numpy) para extrair paletas em CIE Lab (cores base, destaque saturado, proporção 60/30/10, giro de matiz sombra → luz), histogramas de luminância, contraste WCAG AA de textos e botões, separação figura/fundo em `1×`/`2×` e margens.
+   - **Já existia:** cerca de 50 geradores em `client/tools/gen_*.py` (`gen_ui_kit.py`, `gen_hd_overlay.py`, `gen_minimap_swatches.py`, `gen_kill_dissolve.py`, `gen_lootbeam_art.py`, `gen_spell_icons.py`, `render_outfit_shaders.py`), `check_text_fit.py` e `check_mobile_layout.py`.
+   - **Criado (`art_study.py`):** script offline (Pillow + numpy) para extrair paletas em CIE Lab (cores base, destaque saturado, proporção 60/30/10, giro de matiz sombra → luz), histogramas de luminância, contraste WCAG AA de textos e botões, separação figura/fundo em `1×`/`2×` e margens.
    - **Saída:** `tools/forge/data/art_profile.json` e sugestões de paleta/tokens para `style_check.py` e `docs/UI_DESIGN_SYSTEM.md`, além de comparação com telas do cliente.
 
 4. **Efeitos visuais e projéteis (FX, partículas, auras)**
-   - **Já existe:** `craft_check.py --kind effect|missile`, `effects_catalog.csv` e `spell_fx_elements.csv`.
-   - **Precisamos criar (`fx_study.py`):** audita quantidade de quadros, `ms`/quadro, `peak_at`, `fade_last`, aderência ao alfa da casa (`0/144/255`), área ocupada no tile e legibilidade elemental sobre piso escuro.
+   - **Já existia:** `craft_check.py --kind effect|missile`, `effects_catalog.csv` e `spell_fx_elements.csv`.
+   - **Criado (`fx_study.py`):** audita quantidade de quadros, `ms`/quadro, `peak_at`, `fade_last`, aderência ao alfa da casa (`0/144/255`), área ocupada no tile e legibilidade elemental sobre piso escuro.
    - **Saída:** `tools/forge/data/fx_profile.json` e lista de efeitos fora da curva ou com cauda poluída.
 
 5. **Áudio (SFX, passos, vozes, ambiente e música)**
-   - **Já existe:** `gen_sound_levels.py`, `gen_music.py`, `gen_ambience.py`, `gen_sfx.py`, `gen_monster_sfx.py`, `gen_footstep_sfx.py`, `gen_world_sfx.py`, `ffmpeg` e `ffprobe`.
-   - **Precisamos criar (`audio_study.py`):** audita `LUFS`, pico nos 50 ms mais altos, duração, silêncio morto nas pontas, clipping e fechamento de loop por categoria.
+   - **Já existia:** `gen_sound_levels.py`, `gen_music.py`, `gen_ambience.py`, `gen_sfx.py`, `gen_monster_sfx.py`, `gen_footstep_sfx.py`, `gen_world_sfx.py`, `ffmpeg` e `ffprobe`.
+   - **Criado (`audio_study.py`):** audita `LUFS`, pico nos 50 ms mais altos, duração, silêncio morto nas pontas, clipping e fechamento de loop por categoria.
    - **Saída:** `tools/forge/data/audio_profile.json` e fila de relevel/corte para `gen_sfx.py` e geradores irmãos.
 
 6. **Balanceamento, combate e economia**
-   - **Já existe:** 44 modelos Python/Lua (`class_dps_model`, `rotation_sim`, `survival_model`, `onehit_model`, `audit_monster_loot`, `progression_model`, `check_npc_prices`).
-   - **Precisamos criar (`balance_study.py`):** consome a saída `--json` dos modelos e gera um mapa de anomalias por nível, ato e classe (risco de one-hit, hunts fora da curva, dispersão além de `±25%` da mediana e laços de ouro).
+   - **Já existia:** 44 modelos Python/Lua (`class_dps_model`, `rotation_sim`, `survival_model`, `onehit_model`, `audit_monster_loot`, `progression_model`, `check_npc_prices`).
+   - **Criado (`balance_study.py`):** consome a saída `--json` dos modelos e gera um mapa de anomalias por nível, ato e classe (risco de one-hit, hunts fora da curva, dispersão além de `±25%` da mediana e laços de ouro).
    - **Saída:** `tools/forge/data/balance_profile.json` e atalhos diretos para o monstro, item ou magia responsável.
 
 7. **Textos, diálogos e localização (`pt-BR` / `en`)**
-   - **Já existe:** `check_pt_terms.py`, `check_locales.py` e `check_text_fit.py`.
-   - **Precisamos criar (`text_study.py`):** consolida consistência de glossário, estouro de largura em botões/janelas/tooltips e traduções ausentes.
+   - **Já existia:** `check_pt_terms.py`, `check_locales.py` e `check_text_fit.py`.
+   - **Criado (`text_study.py`):** consolida consistência de glossário, estouro de largura em botões/janelas/tooltips e traduções ausentes.
    - **Saída:** `tools/forge/data/text_profile.json` e fila direta para a aba `Textos`.
 
 ### 10.3 Tela (`Estudar`)

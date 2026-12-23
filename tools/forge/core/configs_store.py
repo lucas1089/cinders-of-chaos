@@ -108,6 +108,9 @@ def restore(cfg: ForgeConfig, entry: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "name": entry.get("name", ""), "message": f"Desfeito: {entry.get('name', '')}"}
 
 
+NEEDS_MORE = re.compile(r"usage:[^\n]*\.py +(--check +)?[A-Z][A-Z_]{2,}|python3 -I [^\n]*--check [a-z]+/")  # a tool that asks for the installed server or a file never runs alone
+
+
 class ConfigsStore:
     def __init__(self, cfg: ForgeConfig, jobs: JobManager) -> None:
         self.cfg = cfg
@@ -168,7 +171,7 @@ class ConfigsStore:
                     continue
                 text = path.read_text(encoding="utf-8", errors="ignore")
                 names = set(wanted.findall(text))
-                if not names or (kind in ("modelo", "gerado") and "--check" not in text):
+                if not names or (kind in ("modelo", "gerado") and "--check" not in text) or NEEDS_MORE.search(text):
                     continue
                 rel = f"{folder}/{path.name}"
                 if path.suffix == ".py":
@@ -291,12 +294,14 @@ class ConfigsStore:
                     shutil.copyfile(src, dst)
 
     @staticmethod
-    def _put(path: Path, text: Optional[str]) -> None:
+    def _put(path: Path, text: Any) -> None:
         """None: the file is not there"""
         if text is None:
             path.unlink(missing_ok=True)
         else:
-            path.write_bytes(text.encode("utf-8"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.unlink(missing_ok=True)  # the copy may hold a link to the real file (_copy)
+            path.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
 
     def _side_by_side(self, rec: Optional[JobRecord], folder: Path, checks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         done = [0]
