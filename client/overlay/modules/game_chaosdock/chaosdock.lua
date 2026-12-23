@@ -778,6 +778,14 @@ end
 -- a window too wide for the column (fit 'float': Market, Store) opens on its own, centred in the game left of the dock
 local function placeFloat(w)
   if not alive(w) then return end
+  local fit = modules.client_chaos_screenfit
+  if fit and fit.side and fit.side(w) then
+    w.chaosPlaced = true -- it opens at the left edge like every window of that side
+    w.chaosCentreDone = nil
+    fit.place(w)
+    w:raise()
+    return
+  end
   local root = gameRoot()
   local rr = root and root:getRect()
   if not rr then return end
@@ -975,6 +983,10 @@ local function openPanel()
   if panels and panels.releaseInventory then panels.releaseInventory() end
   refreshCover()
   local wasShown = panel:isVisible()
+  if not wasShown then
+    local fit = modules.client_chaos_screenfit
+    if fit and fit.sideOpened then fit.sideOpened('right', panel:getWidth()) end
+  end
   keepColumn()
   relayout()
   panel:show()
@@ -1104,6 +1116,9 @@ function M.coverRight()
   if not st or not st.open or not alive(panel) or not panel:isVisible() or isPhone() then return 0 end
   return panel:getWidth()
 end
+
+-- a window the shop tab opened beside the dock (closing the dock closes it)
+function M.owns(w) return floated ~= nil and floated.widget == w end
 
 -- the rects of the entry windows (Party, VIP List, Battle List) that stand lifted under the minimap now, for the goal
 -- tracker of game_goals (GoalsView.trackerDock)
