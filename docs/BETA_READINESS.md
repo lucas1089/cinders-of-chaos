@@ -63,7 +63,7 @@ Esse comportamento está implementado em `guildwar_core.lua` e `guildwar.lua` (c
 | B10 | **Site no ar.** SMTP, reCAPTCHA, nginx com `limit_req`. | Dono, dev | Cadastro com captcha. E-mail de recuperação chega. |
 | B11 | **Título "Beta Tester".** `beta_config.lua` `tester.windows` com a janela de janeiro. | Dev (feito no código 12/12; falta ver ao vivo) | Uma conta que entra na janela aparece em `chaos_beta_testers`. |
 | B12 | **Teste de fumaça, qui 28/01, 20:00.** Servidor fechado para jogadores. | Dev, equipe | Entrar, loja com moedas de teste, orbe de criação, banco, baú, uma fenda e um ponto no Rift Atlas, uma masmorra, um bug reportado por conta normal. |
-| B13 | **Backups e um ensaio de restauração.** | Dono destino e chave, dev | `backup.log` com dump e linhas `offsite:`. Restauração de docs/LAUNCH.md seção 7. |
+| B13 | **Backups e um ensaio de restauração.** | Dono destino e chave, dev | `backup.log` com dump e a linha `offsite: done`, e o ensaio de docs/LAUNCH.md seção 7 feito com essa cópia. `offsite: not configured` não vale. No app, Conferir beta mostra `offsite` como OK. Na CI, `ops-restore.yml` ensaia com dados inventados: não substitui o ensaio no host. |
 | B14 | **Unidades systemd, watchdog, failsafe, alertas.** | Dev | `kill -9` do motor: volta em 5 s com alerta. `chaos_health.py --test-alert` posta. |
 | B15 | **Firewall.** | Dev | `nmap` de fora: só as portas do jogo, 80 e 443. |
 | B16 | **Equipe dos fins de semana.** | Dono | Grade postada. Cada GM abre o painel. |
