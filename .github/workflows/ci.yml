@@ -1913,6 +1913,7 @@ jobs:
           python3 -I tools/forge/hunt_test.py  # a whole hunt in one go (O1086)
           python3 -I tools/forge/calendar_test.py  # the calendar of events (O1087)
           python3 -I tools/forge/tree_test.py  # the passive tree editor (O1089)
+          python3 -I tools/forge/season_editor_test.py  # the season editor (O1090)
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
           python3 -I tools/forge/gen_mechanics.py --check

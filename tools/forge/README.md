@@ -329,6 +329,22 @@ O poder de uma keystone é código do servidor, então ele não passa para outro
 
 `tree_test.py` testa numa cópia, com os testes do jogo sobre o resultado.
 
+## Temporada (O1090)
+
+A página `Temporada` põe numa tela só o passe, os desafios, os marcos e os poderes da temporada.
+
+1. **Passe.** Os 50 níveis com o prêmio grátis e o premium. Clique para mudar um prêmio e arraste para trocar dois de lugar. A lista de cosméticos do passe e a descrição da loja acompanham.
+2. **Temporada.** Nome, marca, duração e modificador de experiência. As datas de todas se acertam: uma começa no dia seguinte ao fim da anterior.
+3. **Desafios e marcos.** Escolha o que fazer e quantos. Os textos em inglês e português saem do alvo.
+4. **Poderes.** Até três, só para o que quase ninguém usa. `Calcular` mostra quanto cada classe ganha, com o modelo do servidor.
+5. **Criar próxima temporada.** Escolha um tema. O rascunho copia o ritmo do passe, com títulos novos no lugar dos cosméticos, e repete a jornada sem os visuais. Troque o que quiser antes de gravar.
+
+A página recusa o que o jogo recusa: moedas devolvidas diferentes do preço, prêmio repetido, ouro na trilha premium, bônus acima do teto. O teste numa cópia roda os testes e modelos que leem a temporada. Ao gravar, a Forge refaz o wiki, o calendário do site e os cartões de ajuda.
+
+Os pacotes e os prêmios da jornada mudam na página `Configs`. Um prêmio ligado a outro arquivo, como um portal ou um enfeite, fica no nível dele.
+
+Arquivos: `core/season_store.py`, `season.lua`, `season_gain.py`, `static/season.js`. `season_editor_test.py` testa numa cópia, com os testes do jogo sobre uma temporada 2.
+
 ## A cara da Forge (O1094)
 
 - As páginas ficam no menu à esquerda, em quatro grupos: `Conteúdo`, `Mundo`, `Arte` e `Conferir`. O botão no alto encolhe o menu para só ícones, e a escolha fica guardada neste computador.

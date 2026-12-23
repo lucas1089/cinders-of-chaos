@@ -6,6 +6,7 @@
     { id: 'items', g: 'content', pt: 'Itens', en: 'Items', phase: 2, ready: true, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
     { id: 'spells', g: 'content', pt: 'Magias', en: 'Spells', phase: 3, ready: true, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
     { id: 'vocations', g: 'content', pt: 'Vocações', en: 'Vocations', phase: 3, ready: true, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
+    { id: 'season', g: 'content', pt: 'Temporada', en: 'Season', phase: 8, ready: true, descPt: 'O passe, os desafios, os marcos e os poderes da temporada, e o rascunho da próxima.' },
     { id: 'tree', g: 'content', pt: 'Árvore de passivas', en: 'Passive tree', phase: 8, ready: true, descPt: 'Os nós da árvore: atributos, classes, ligações e nós novos, com o teste das construções.' },
     { id: 'npcs', g: 'content', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
     { id: 'quests', g: 'content', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
@@ -39,6 +40,7 @@
     editor: 'M4 20l1-4L16 5l3 3L8 19zM13 8l3 3M14 20h6',
     hunt: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 1v4M12 19v4M1 12h4M19 12h4',
     campaign: 'M6 21V4M6 5c4-3 7 3 12 0v9c-5 3-8-3-12 0',
+    season: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2M4 4l3 2M20 4l-3 2',
     tree: 'M12 21v-7M12 14l-5-4M12 14l5-4M12 14V8M12 8a2 2 0 100-4 2 2 0 000 4M6 10a2 2 0 100-4 2 2 0 000 4M18 10a2 2 0 100-4 2 2 0 000 4',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M13 14h3',
     sprites: 'M4 4h16v16H4zM4 9.330h16M4 14.660h16M9.330 4v16M14.660 4v16',
@@ -216,6 +218,8 @@
       if (window.ForgeHunt) window.ForgeHunt.activate().catch((e) => toast(e.message, true));
     } else if (id === 'campaign') {
       if (window.ForgeCampaign) window.ForgeCampaign.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'season') {
+      if (window.ForgeSeason) window.ForgeSeason.activate().catch((e) => toast(e.message, true));
     } else if (id === 'tree') {
       if (window.ForgeTree) window.ForgeTree.activate().catch((e) => toast(e.message, true));
     } else if (id === 'health') {

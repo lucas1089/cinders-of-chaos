@@ -3074,6 +3074,7 @@ return {
 		["This season's pass and packs can only be bought while the season runs."] =
 			"O pass e os packs desta season só podem ser comprados enquanto a season está ativa.",
 		["Slay 3000 monsters"] = "Mate 3000 monstros",
+		["Season characters gain 10% more experience from monsters."] = "Personagens da temporada ganham 10% a mais de experiência dos monstros.",
 		["Gain two levels' worth of experience"] = "Ganhe o equivalente a dois níveis de experiência",
 		["Realm War: earn 1500 war points"] = "Guerra dos Reinos: ganhe 1500 pontos de guerra",
 		["Realm War: earn 2500 war points"] = "Guerra dos Reinos: ganhe 2500 pontos de guerra",

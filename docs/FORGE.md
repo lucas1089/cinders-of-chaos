@@ -210,6 +210,11 @@ A aba `Árvore de passivas` desenha a árvore do cliente e muda nós, ligações
 regras do desenho são as do teste do jogo. O teste numa cópia refaz as construções automáticas e roda os modelos.
 Guia: `tools/forge/README.md` "Árvore de passivas (O1089)".
 
+### 3.10 Temporada (O1090)
+
+A aba `Temporada` junta passe, desafios, marcos e poderes numa tela e cria o rascunho da próxima temporada por tema. As
+regras são as do servidor. Guia: `tools/forge/README.md` "Temporada (O1090)".
+
 ### 3.7.3 Calendário (O1087)
 
 A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, avisa quando dois caem juntos e deixa ver outra data de lançamento. Uso: `tools/forge/README.md` "Calendário (O1087)".

@@ -62,7 +62,8 @@ do
 	eq(S.status(s1, now0 + day, ov), "active", "open: a hand-started season is active")
 	eq(select(2, S.times(s1, ov)), now0 + 91 * day, "open: and ends after lengthDays")
 	eq(S.status(s1, now0 + 92 * day, ov), "ended", "open: and then it ends")
-	eq(S.soon(cfg.seasons, now0 + day, ov), nil, "open: a started season is no longer soon")
+	local after = S.soon(cfg.seasons, now0 + day, ov) -- the season after it, when the config has one
+	eq(after == nil or after.id > 1, true, "open: a started season is no longer soon")
 	-- a set launch: dated as before, with the finish 91 days later
 	local c1 = cfgSet.seasons[1]
 	eq(S.status(c1, ChaosTimezone.time({year = 2031, month = 3, day = 14, hour = 17, min = 59, sec = 0})), "upcoming", "set: upcoming a minute before")
