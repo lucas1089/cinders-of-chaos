@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<monster name="Plant" nameDescription="a plant" race="venom" experience="0" speed="0" manacost="0">
-	<health now="55000" max="55000"/>
-	<look type="2123" corpse="0"/>
-	<targetchange interval="5000" chance="8"/>
+<monster name="Plant" nameDescription="a plant" race="venom" experience="58900" speed="30" manacost="0">
+	<health now="34100" max="34100"/>
+	<look type="2123" corpse="6068"/>
+	<level min="2040" max="2080"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
 		<flag summonable="0"/>
 		<flag attackable="1"/>
@@ -10,50 +11,57 @@
 		<flag illusionable="0"/>
 		<flag convinceable="0"/>
 		<flag pushable="0"/>
-		<flag canpushitems="0"/>
-		<flag canpushcreatures="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
 		<flag targetdistance="1"/>
-		<flag staticattack="100"/>
+		<flag staticattack="90"/>
 		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="earth" interval="2000" chance="100" radius="6" target="0" min="-25000" max="-31000">
-			<attribute key="areaEffect" value="poison"/>
-		</attack>
-		<attack name="dread" interval="2000" chance="25" radius="4" target="0" success="35" duration="5000">
-			<attribute key="areaEffect" value="rednote"/>
-		</attack>
-		<attack name="earth" interval="2000" chance="30" range="7" target="1" min="-25000" max="-35000">
+		<attack name="melee" interval="2000" min="-1150" max="-1700"/>
+		<attack name="earth" interval="2000" chance="30" range="7" radius="3" target="1" min="-1250" max="-1850">
 			<attribute key="shootEffect" value="poison"/>
-			<attribute key="areaEffect" value="poison"/>
+			<attribute key="areaEffect" value="carniphila"/>
 		</attack>
-		<attack name="speed" target="1" speedchange="-400" duration="3000" interval="2000" range="5" chance="50">
-			<attribute key="shootEffect" value="smallice"/>
-			<attribute key="areaEffect" value="iceattack"/>
+		<attack name="ice" interval="2000" chance="20" radius="3" target="0" min="-1250" max="-1930">
+			<attribute key="areaEffect" value="watersplash"/>
 		</attack>
 	</attacks>
-	<defenses armor="0" defense="0">
-		<defense name="healing" interval="2000" chance="20" min="100" max="200">
+	<defenses armor="62" defense="62">
+		<defense name="healing" interval="2000" chance="15" min="340" max="3410">
 			<attribute key="areaEffect" value="blueshimmer"/>
 		</defense>
 	</defenses>
 	<elements>
-		<element firePercent="30"/>
+		<element earthPercent="40"/>
+		<element icePercent="25"/>
+		<element firePercent="-20"/>
 	</elements>
-	<immunities>
-		<immunity physical="1"/>
-		<immunity energy="1"/>
-		<immunity poison="1"/>
-		<immunity ice="1"/>
-		<immunity holy="1"/>
-		<immunity death="1"/>
-		<immunity lifedrain="1"/>
-		<immunity paralyze="1"/>
-		<immunity outfit="1"/>
-		<immunity drunk="1"/>
-		<immunity invisible="1"/>
-	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="The roots remember you."/>
+		<voice sentence="Sink. Feed us."/>
+	</voices>
 	<loot>
-    
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="90" chance="65000"/><!-- platinum coin -->
+		<item id="12607" chance="562"/>
+		<item id="3983" chance="444"/>
+		<item id="2495" chance="444"/>
+		<item id="2469" chance="444"/>
+		<item id="7894" chance="444"/>
+		<item id="8888" chance="444"/>
+		<item id="2500" chance="444"/>
+		<item id="2472" chance="444"/>
+		<item id="8885" chance="444"/>
+		<item id="8884" chance="444"/>
+		<item id="5462" chance="429"/>
+		<item id="2644" chance="429"/>
+		<item id="11118" chance="429"/>
+		<item id="11240" chance="429"/>
+		<item id="2537" chance="429"/>
+		<item id="2514" chance="429"/>
+		<item id="2499" chance="429"/>
 	</loot>
 </monster>

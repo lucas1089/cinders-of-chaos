@@ -366,6 +366,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                attack it grows; O673: a sword, axe or club keeps its total and has at most 35% of it as element damage, the
                rest is the physical attack a weapon spell reads, tools/stock_weapon_physical.py, README "Physical attack of
                the melee weapons (O673)")
+  saelithstar  tools/patch_saelith_star.py  the stock throwing star of Saelith (25526, attack 250 and no level) asks for level 2400 and has
+               attack 165 (O1107, README "Five base weapons nobody gave"; after weapongrowth)
   uniqueequip  tools/install_unique_equip.py     the uniques with an equip rule of their own (chaos_items.xml equipLevel /
                equipLines: the second round's archetype uniques) get it: their base items' Equip entries in
                movements.xml check the looser rule and a movement script holds each copy to its own (unique or
@@ -1786,6 +1788,14 @@ def step_weapongrowth(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('throwables') + 1, 'weapongrowth')  # O472: after archery (the launchers' attack holds the ammunition) and throwables
+
+
+def step_saelithstar(server, data, ctx):
+    args = [tool('patch_saelith_star.py'), data]
+    return tool_result_warn(run_tool(args, 'patch_saelith_star.py'))
+
+
+STEPS.insert(STEPS.index('weapongrowth') + 1, 'saelithstar')  # O1107: the stock throwing star of Saelith, before every later reader
 
 
 def step_throwables(server, data, ctx):

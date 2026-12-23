@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<monster name="Mortal Illusion" nameDescription="Mortal Illusion" race="blood" experience="50000" speed="470" manacost="0">
-	<health now="18000000" max="18000000"/>
+<monster name="Mortal Illusion" nameDescription="a mortal illusion" race="blood" experience="25000" speed="43" manacost="0">
+	<health now="26800" max="26800"/>
 	<look type="1504" corpse="6068"/>
-	<targetchange interval="5000" chance="8"/>
+	<level min="1230" max="1270"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
 		<flag summonable="0"/>
 		<flag attackable="1"/>
@@ -13,74 +14,53 @@
 		<flag canpushitems="1"/>
 		<flag canpushcreatures="1"/>
 		<flag targetdistance="1"/>
-		<flag staticattack="50"/>
-		<flag runonhealth="100"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="1000" min="-9000" max="-12000"/>
-		<attack name="speed" interval="2000" chance="20" range="7" speedchange="-400" duration="2500">
-			<attribute key="shootEffect" value="earth"/>
+		<attack name="melee" interval="2000" min="-750" max="-1100"/>
+		<attack name="lifedrain" interval="2000" chance="25" range="7" target="1" min="-700" max="-1100">
+			<attribute key="areaEffect" value="redspark"/>
 		</attack>
-		<attack name="fire" interval="2000" chance="35" radius="6" target="1" min="-8000" max="-14600">
-			<attribute key="areaEffect" value="firearea"/>
-			<attribute key="shootEffect" value="fire"/>
-		</attack>
-		<attack name="death" interval="1000" chance="28" length="8" spread="0" min="-6500" max="-16000">
+		<attack name="death" interval="2000" chance="25" radius="3" target="0" min="-800" max="-1280">
 			<attribute key="areaEffect" value="mortarea"/>
 		</attack>
-		<attack name="energy" interval="750" chance="10" radius="12" range="3" target="1" min="-7000" max="-11000">
-			<attribute key="areaEffect" value="greenspark"/>			
-		</attack>
-      		<attack name="lifedrain" interval="700" chance="25" range="3" radius="4" target="1" min="-3200" max="-6230">
-      		<attribute key="shootEffect" value="poison"/>
-      		</attack>
-		<attack name="poison" interval="700" chance="12" radius="3" target="0" min="-800" max="-2000">
-			<attribute key="areaEffect" value="poison"/>
-		</attack>
 	</attacks>
-	<defenses armor="23" defense="23">
-		<defense name="healing" interval="5000" chance="30" min="1000" max="8000">
+	<defenses armor="44" defense="44">
+		<defense name="healing" interval="2000" chance="15" min="270" max="2680">
 			<attribute key="areaEffect" value="blueshimmer"/>
 		</defense>
 	</defenses>
 	<elements>
-		<element earthPercent="40"/>
-		<element drownPercent="40"/>
-		<element physicalPercent="10"/>
-		<element deathPercent="10"/>
-		<element energyPercent="10"/>
-		<element firePercent="10"/>
-		<element holyPercent="10"/>
+		<element deathPercent="40"/>
+		<element physicalPercent="15"/>
+		<element holyPercent="-20"/>
+		<element firePercent="-10"/>
 	</elements>
-	<immunities>
-		<immunity paralyze="1"/>
-		<immunity invisible="1"/>
-		<immunity drunk="1"/>
-		<immunity outfit="1"/>
-	</immunities>
-	<summons maxSummons="1">
-		<summon name="Grandpa Lord" interval="1000" chance="8" max="1"/>
-	</summons>
-	<voices interval="3000" chance="10">
-		<voice sentence="*** BRAINS *** SMALL ***"/>
-		<voice sentence="*** LIVE *** DRY ***"/>
-		<voice sentence="*** IMPORTANT ***"/>
-		<voice sentence="*** FIRE *** HOME *** VICTORY ***"/>
-		<voice sentence="*** EXISTENCE *** FUTILE ***"/>
-		<voice sentence="*** TIME ***"/>
-		<voice sentence="*** STEALTH ***"/>
-		<voice sentence="*** DEATH ***"/>
+	<voices interval="5000" chance="10">
+		<voice sentence="You are fighting my reflection."/>
+		<voice sentence="Look again."/>
 	</voices>
 	<loot>
 		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
 		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
-		<item id="2152" countmax="60" chance="65000"/><!-- platinum coin -->
-		<item id="2160" chance="5000"/><!-- crystal coin -->
-		<item id="8871" chance="300"/><!-- focus cape -->
-		<item id="8868" chance="300"/><!-- velvet mantle -->
-		<item id="8902" chance="300"/><!-- spellbook of mind control -->
-		<item id="8920" chance="300"/><!-- wand of starstorm -->
-		<item id="7449" chance="300"/><!-- crystal sword -->
-		<item id="2124" chance="500"/><!-- crystal ring -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="50" chance="65000"/><!-- Platinum Coin -->
+		<item id="3983" countmax="1" chance="444"/>
+		<item id="2495" countmax="1" chance="444"/>
+		<item id="2469" countmax="1" chance="444"/>
+		<item id="7894" countmax="1" chance="444"/>
+		<item id="8888" countmax="1" chance="444"/>
+		<item id="2500" countmax="1" chance="444"/>
+		<item id="2472" countmax="1" chance="444"/>
+		<item id="8885" countmax="1" chance="444"/>
+		<item id="8884" countmax="1" chance="444"/>
+		<item id="5462" countmax="1" chance="429"/>
+		<item id="2644" countmax="1" chance="429"/>
+		<item id="11118" countmax="1" chance="429"/>
+		<item id="11240" countmax="1" chance="429"/>
+		<item id="2537" countmax="1" chance="429"/>
+		<item id="2514" countmax="1" chance="429"/>
+		<item id="2499" countmax="1" chance="429"/>
 	</loot>
 </monster>

@@ -143,7 +143,8 @@
                   "Clay Guardian",
                   "Earth Elemental",
                   "Enraged Crystal Golem",
-                  "Massive Earth Elemental"
+                  "Massive Earth Elemental",
+                  "Jadefen Badger"
                 ]
               },
               {
@@ -735,7 +736,8 @@
                 "monsters": [
                   "Gloomstinger",
                   "Shadowcrystal Widow",
-                  "Nightfang Widow"
+                  "Nightfang Widow",
+                  "Serpent Pride"
                 ],
                 "from": "widowmere"
               },
@@ -815,7 +817,8 @@
                   "Blazebringer",
                   "Thornveil Wraith",
                   "Garack",
-                  "Ironbound Troll"
+                  "Ironbound Troll",
+                  "Giant Asura"
                 ],
                 "from": "blackmarble_halls"
               },
@@ -838,7 +841,8 @@
                   "Cursed Ape",
                   "Gallows Oak",
                   "Webbound Crawler",
-                  "Black Stag"
+                  "Black Stag",
+                  "Ancient Fungus"
                 ],
                 "from": "hexwood_thicket",
                 "plateaus": true
@@ -909,7 +913,8 @@
                   "Nexweaver",
                   "Acid Hydra",
                   "Blight Bloom",
-                  "Mutated Visco"
+                  "Mutated Visco",
+                  "Infectanus"
                 ],
                 "from": "mirefang_basin"
               },
@@ -932,7 +937,8 @@
                   "Elite Yeti",
                   "Elite Ice Witch",
                   "Elite Ice Dragon",
-                  "Ice Lich"
+                  "Ice Lich",
+                  "Ward Barbarian"
                 ],
                 "from": "rimewind_isle",
                 "boss": "Orvhast the Moonless"
@@ -980,7 +986,8 @@
                   "Scaleborn",
                   "Twisted Shaper",
                   "Rustguard",
-                  "Celestial Wyrm"
+                  "Celestial Wyrm",
+                  "Metal Freak"
                 ],
                 "from": "slagmourn_foundry"
               },
@@ -1027,7 +1034,8 @@
                   "Gildguard Revenant",
                   "Golden Dragon",
                   "Spiky Carnivor",
-                  "Vyrm"
+                  "Vyrm",
+                  "Evil Man"
                 ],
                 "from": "hollowmass_reliquary",
                 "floors": 2
@@ -1051,7 +1059,8 @@
                   "Wan Sentry",
                   "Veiled Crawler",
                   "Pit Delver",
-                  "Stormguard"
+                  "Stormguard",
+                  "Mortal Illusion"
                 ],
                 "from": "vespergloom_halls"
               },
@@ -1122,7 +1131,8 @@
                   "Rimeshroud Revenant",
                   "Ghoul Shaman",
                   "Ashveil Hierarch",
-                  "Bonepicker"
+                  "Bonepicker",
+                  "Actors Power"
                 ],
                 "from": "shiverspine_ridge",
                 "boss": "Serravine the Shattered Pane"
@@ -1176,7 +1186,8 @@
                 "monsters": [
                   "Bloodantler Fiend",
                   "Hollowhorn",
-                  "Riftshard Golem"
+                  "Riftshard Golem",
+                  "Vorathrax"
                 ],
                 "from": "carrionwood",
                 "plateaus": true
@@ -1223,7 +1234,8 @@
                 "monsters": [
                   "Gnawbone Swarm",
                   "Ironmask Warbreaker",
-                  "Wraithbone Stalker"
+                  "Wraithbone Stalker",
+                  "Arcane Energizer"
                 ],
                 "from": "paleflame_sanctum"
               },
@@ -1317,7 +1329,8 @@
                 "monsters": [
                   "Pyre Stork",
                   "Pyrewing Tyrant",
-                  "Sorrowmere Weeper"
+                  "Sorrowmere Weeper",
+                  "Plant"
                 ],
                 "from": "blightmaw_bog"
               },
@@ -1362,7 +1375,8 @@
                 "monsters": [
                   "Bogwake Mourner",
                   "Rimewrath Lancer",
-                  "Soot Hangman"
+                  "Soot Hangman",
+                  "Tarrasque"
                 ],
                 "from": "sorrowmere_crossing",
                 "water": true

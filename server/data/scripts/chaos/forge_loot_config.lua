@@ -32,14 +32,14 @@ return {
 		{monster = "Skeleton", level = 9, items = {{51549, 1000, 1}, {51650, 1000, 1}}},
 		{monster = "Skullkin Venomsniper", level = 9, items = {{51650, 1000, 1}}},
 		{monster = "Crocodile", level = 10, items = {{51746, 1000, 1}}},
-		{monster = "Elf", level = 10, items = {{50723, 1000, 1}, {51935, 1000, 1}}},
+		{monster = "Elf", level = 10, items = {{10304, 100, 1, "gear"}, {50723, 1000, 1}, {51935, 1000, 1}}},
 		{monster = "Goblin Scavenger", level = 10, items = {{50723, 1000, 1}, {51935, 1000, 1}}},
 		{monster = "Mudgut Clan Scavenger", level = 10, items = {{51502, 1000, 1}, {51699, 1000, 1}}},
 		{monster = "Orc Spearman", level = 10, items = {{51502, 1000, 1}, {51699, 1000, 1}}},
 		{monster = "Rimekin Toolshaper", level = 10, items = {{51746, 1000, 1}}},
 		{monster = "Skullkin Fleshhunter", level = 10, items = {{50679, 1000, 1}, {51550, 1000, 1}}},
 		{monster = "Tiger", level = 10, items = {{50634, 1000, 1}}},
-		{monster = "Troll Champion", level = 10, items = {{50679, 1000, 1}, {50724, 1000, 1}}},
+		{monster = "Troll Champion", level = 10, items = {{10313, 100, 1, "gear"}, {50679, 1000, 1}, {50724, 1000, 1}}},
 		{monster = "Woodling", level = 10, items = {{50634, 1000, 1}}},
 		{monster = "Crazed Dwarf", level = 11, items = {{50724, 1000, 1}, {51936, 1000, 1}}},
 		{monster = "Dwarf", level = 11, items = {{51700, 1000, 1}, {51936, 1000, 1}}},
@@ -63,7 +63,7 @@ return {
 		{monster = "Nomad", level = 12, items = {{51702, 1000, 1}, {51939, 1000, 1}}},
 		{monster = "Skullkin Voodoomaster", level = 12, items = {{51551, 1000, 1}}},
 		{monster = "Toad", level = 12, items = {{51939, 1000, 1}}},
-		{monster = "War Wolf", level = 12, items = {{50636, 1000, 1}, {51653, 1000, 1}}},
+		{monster = "War Wolf", level = 12, items = {{5940, 100, 1, "gear"}, {50636, 1000, 1}, {51653, 1000, 1}}},
 		{monster = "Wild Warrior", level = 12, items = {{51702, 1000, 1}}},
 		{monster = "Bandit", level = 13, items = {{50681, 1000, 1}, {51940, 1000, 1}}},
 		{monster = "Carrion Worm", level = 13, items = {{50636, 1000, 1}}},
@@ -135,7 +135,7 @@ return {
 		{monster = "Dark Magician", level = 22, items = {{51709, 1000, 1}, {51948, 1000, 1}}},
 		{monster = "Dragon Hatchling", level = 22, items = {{51750, 1000, 1}, {51948, 1000, 1}}},
 		{monster = "Furious Troll", level = 22, items = {{50734, 1000, 1}, {51709, 1000, 1}}},
-		{monster = "Orc Berserker", level = 22, items = {{50734, 1000, 1}, {51511, 1000, 1}}},
+		{monster = "Orc Berserker", level = 22, items = {{2441, 100, 1, "gear"}, {50734, 1000, 1}, {51511, 1000, 1}}},
 		{monster = "Blue Djinn", level = 23, items = {{51511, 1000, 1}, {51949, 1000, 1}}},
 		{monster = "Cyclops Drone", level = 23, items = {{51949, 1000, 1}}},
 		{monster = "Doom Deer", level = 23, items = {{50641, 1000, 1}, {51658, 1000, 1}}},
@@ -717,6 +717,6 @@ return {
 		{monster = "Emberlode Behemoth", level = 2400, items = {{51647, 1000, 1}, {51648, 1000, 1}}},
 		{monster = "Gravelight Warden", level = 2400, items = {{51598, 1000, 1}, {51694, 1000, 1}}},
 		{monster = "Ossuary Matriarch", level = 2500, items = {{51694, 1000, 1}, {51695, 1000, 1}}},
-		{monster = "Umbral Devourer", level = 2500, items = {{51648, 1000, 1}}}
+		{monster = "Umbral Devourer", level = 2500, items = {{25526, 20, 1, "gear"}, {51648, 1000, 1}}}
 	}
 }

@@ -158,7 +158,6 @@ TUNING = {
     'saga.xml': {'experience': 18000000, 'health': 18000000, 'armor': 80, 'heal_spell': WORLD_BOSS_HEAL, 'hit': 9000},
     # a solo boss: ~1M health (7.7 min at the level 1000 median 2,600 per second, less its 450 heal per second)
     'legendary_warrior.xml': {'experience': 1000000, 'health': 1000000, 'hit': 2500},
-    'vorathrax.xml': {'attack': {3: {'min': '-26000', 'max': '-32000'}}},
     'world_bosses/vharok_the_blood_colossus.xml': {'drop_melee': ['bleed']},
     # 3. the late-game gold for its level (~1.25 gold per level: ~250)
     'orcaruz.xml': {'coins': 5, 'hit': 650},
@@ -320,6 +319,21 @@ for _f, _L, _sp in AISS_BAND:
         _row.update(late_targets(_L))
         _row['speed'] += _sp
         _row['level'] = (_L - 20, _L + 20)
+
+
+# O1106 (owner 2026-12-23 "pode fazer os três nessa ordem"): the fourteen old donor monsters that spawned nowhere and had no level get one
+# and a place in the campaign world (campaign_world.json `monsters`; server/README.md "Fourteen old monsters (O1106)"). The curves of the
+# others: pack30_targets under 650, late_targets above; the badger of the mines is its own low row (the Clay Guardian's band, 24-48).
+# Columns: file, level, speed step (under 650: the speed).
+RETURN_BAND = [('serpent_pride', 540, 56), ('giant_asura', 730, 0), ('ancient_fungus', 780, -4), ('infectanus', 920, 0),
+               ('ward_barbarian', 970, 3), ('metal_freak', 1040, -4), ('evil_man', 1180, 0), ('mortal_illusion', 1250, 2),
+               ('actors_power', 1440, 0), ('vorathrax', 1620, 3), ('arcane_energizer', 1800, -4), ('plant', 2060, -2), ('tarrasque', 2240, -4)]
+TUNING['jadefen_badger.xml'] = dict(health=520, experience=330, speed=150, level=(33, 37), hit=110)
+for _f, _L, _sp in RETURN_BAND:
+    _row = TUNING.setdefault(_f + '.xml', {})
+    _row.update(late_targets(_L) if _L >= 650 else pack30_targets(_L))
+    _row['speed'] = _row['speed'] + _sp if _L >= 650 else _sp
+    _row['level'] = (_L - 20, _L + 20) if _L >= 650 else (_L - 10, _L + 10)
 
 
 # O529: two hunt monsters on one lookType with a colour mask get their own colours (outfit colour table: index = row * 19 + hue

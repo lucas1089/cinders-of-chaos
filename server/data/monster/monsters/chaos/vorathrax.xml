@@ -1,77 +1,66 @@
-<?xml version="1.0" encoding="ISO-8859-1"?>
-<monster name="Vorathrax" nameDescription="a vorathrax" race="blood" experience="155000" speed="650">
-	<health now="3000000" max="3000000" />
-	<look type="1471" corpse="6068" />
-	<targetchange interval="4000" chance="10" />
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Vorathrax" nameDescription="a vorathrax" race="blood" experience="40200" speed="39" manacost="0">
+	<health now="31000" max="31000"/>
+	<look type="1471" corpse="6068"/>
+	<level min="1600" max="1640"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
-		<flag summonable="0" />
-		<flag attackable="1" />
-		<flag hostile="1" />
-		<flag illusionable="0" />
-		<flag convinceable="0" />
-		<flag pushable="0" />
-		<flag canpushitems="1" />
-		<flag canpushcreatures="1" />
-		<flag targetdistance="1" />
-		<flag staticattack="70" />
-		<flag runonhealth="0" />
-		<flag canwalkonenergy="0" />
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="fire" interval="1000" chance="100" min="-28000" max="-33000" />
-		<attack name="fire" interval="2000" chance="45" length="4" spread="3" min="-28000" max="-36800">
-			<attribute key="areaEffect" value="explosion" />
+		<attack name="melee" interval="2000" min="-1000" max="-1450"/>
+		<attack name="fire" interval="2000" chance="30" length="7" spread="3" min="-1050" max="-1580">
+			<attribute key="areaEffect" value="firearea"/>
 		</attack>
-		<attack name="fire" interval="2000" chance="35" range="7" target="1" min="-25000" max="-31550">
-			<attribute key="shootEffect" value="fire" />
-			<attribute key="areaEffect" value="firearea" />
-		</attack>
-		<attack name="earth" interval="1000" chance="20" target="1" radius="4" min="-26000" max="-32000">
-			<attribute key="areaEffect" value="poff" />
-		</attack>
-		<attack name="poisoncondition" interval="2000" chance="10" target="1" min="-800" max="-2000">
-			<attribute key="shootEffect" value="poison" />
+		<attack name="physical" interval="2000" chance="20" radius="2" target="0" min="-900" max="-1400">
+			<attribute key="areaEffect" value="blackspark"/>
 		</attack>
 	</attacks>
-	<defenses armor="43" defense="43">
-		<defense name="healing" interval="2000" chance="15" min="18000" max="35000">
-			<attribute key="areaEffect" value="blueshimmer" />
+	<defenses armor="56" defense="56">
+		<defense name="healing" interval="2000" chance="15" min="310" max="3100">
+			<attribute key="areaEffect" value="blueshimmer"/>
 		</defense>
 	</defenses>
 	<elements>
-		<element energyPercent="40"/>
-		<element earthPercent="40"/>	
-		<element holyPercent="40"/>
-		<element deathPercent="40"/>
-		<element icePercent="40"/>
 		<element firePercent="40"/>
+		<element physicalPercent="20"/>
+		<element icePercent="-20"/>
 	</elements>
-	<immunities>
-      	<immunity lifedrain="1"/>
-      	<immunity paralyze="1"/>
-      	<immunity outfit="1"/>
-      	<immunity drunk="1"/>
-      	<immunity invisible="1"/>
-	</immunities>
-	   <voices interval="5000" chance="70">
-		<voice sentence="GGRRRRR!"/>
-		<voice sentence="ZZZZZZSSS!"/>
+	<voices interval="5000" chance="10">
+		<voice sentence="GROOOAR!"/>
+		<voice sentence="*bones crack under its jaw*"/>
 	</voices>
 	<loot>
-		<item id="2148" countmax="100" chance="60000"/><!-- gold coin -->
-		<item id="2148" countmax="100" chance="60000"/><!-- gold coin -->
-		<item id="2152" countmax="80" chance="80000"/><!-- platinum coin -->
-		<item id="2160" countmax="2" chance="25000"/><!-- crystal coin -->
-		<item id="8888" chance="600"/><!-- armors -->
-		<item id="2500" chance="600"/>
-		<item id="2472" chance="600"/>
-		<item id="8885" chance="600"/>
-		<item id="8884" chance="600"/>
-		<item id="2495" chance="600"/>
-		<item id="2469" chance="600"/>
-		<item id="5462" chance="500"/><!-- shields and boots -->
-		<item id="2644" chance="500"/>
-		<item id="11240" chance="500"/>
-		<item id="2514" chance="500"/>
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="70" chance="65000"/><!-- platinum coin -->
+		<item id="2520" chance="562"/>
+		<item id="3983" chance="444"/>
+		<item id="2495" chance="444"/>
+		<item id="2469" chance="444"/>
+		<item id="7894" chance="444"/>
+		<item id="8888" chance="444"/>
+		<item id="2500" chance="444"/>
+		<item id="2472" chance="444"/>
+		<item id="8885" chance="444"/>
+		<item id="8884" chance="444"/>
+		<item id="5462" chance="429"/>
+		<item id="2644" chance="429"/>
+		<item id="11118" chance="429"/>
+		<item id="11240" chance="429"/>
+		<item id="2537" chance="429"/>
+		<item id="2514" chance="429"/>
+		<item id="2499" chance="429"/>
 	</loot>
 </monster>

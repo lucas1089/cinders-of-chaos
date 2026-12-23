@@ -1,57 +1,64 @@
-<?xml version="1.0" encoding="ISO-8859-1"?>
-<monster name="Evil Man" nameDescription="an evil man" race="undead" experience="250000" speed="450">
-	<health now="1000000" max="1000000" />
-	<look type="1550" corpse="6068" />
-	<targetchange interval="5000" chance="20" />
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Evil Man" nameDescription="an evil man" race="undead" experience="22250" speed="42" manacost="0">
+	<health now="25800" max="25800"/>
+	<look type="1550" corpse="6068"/>
+	<level min="1160" max="1200"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
-		<flag summonable="0" />
-		<flag attackable="1" />
-		<flag hostile="1" />
-		<flag illusionable="0" />
-		<flag convinceable="0" />
-		<flag pushable="0" />
-		<flag canpushitems="1" />
-		<flag canpushcreatures="1" />
-		<flag targetdistance="1" />
-		<flag staticattack="80" />
-		<flag runonhealth="0" />
-		<flag canwalkonenergy="0" />
-		<flag canwalkonfire="0" />
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="3"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="2000" min="-4000" max="-8500" />
-		<attack name="physical" interval="2000" chance="20" range="7" min="-3200" max="-6800">
-			<attribute key="shootEffect" value="suddendeath" />
-			<attribute key="areaEffect" value="mortarea" />
+		<attack name="melee" interval="2000" min="-500" max="-790"/>
+		<attack name="death" interval="2000" chance="35" range="7" radius="1" target="1" min="-740" max="-1140">
+			<attribute key="shootEffect" value="suddendeath"/>
+			<attribute key="areaEffect" value="mortarea"/>
 		</attack>
-		<attack name="death" interval="2000" chance="10" length="8" spread="0" min="-3000" max="-6200">
-			<attribute key="areaEffect" value="redspark" />
-		</attack>
-		<attack name="physical" interval="2000" chance="15" length="7" spread="3" min="-1800" max="-7500">
-			<attribute key="areaEffect" value="explosionarea" />
-		</attack>
-		<attack name="death" interval="2000" chance="10" radius="4" target="0" min="-3100" max="-7110">
-			<attribute key="areaEffect" value="redspark" />
+		<attack name="death" interval="2000" chance="20" length="7" spread="0" min="-790" max="-1220">
+			<attribute key="areaEffect" value="redspark"/>
 		</attack>
 	</attacks>
-	<defenses armor="50" defense="50">
-		<defense name="healing" interval="2000" chance="15" min="2000" max="4000">
-			<attribute key="areaEffect" value="redspark" />
-		</defense>
-		<defense name="speed" interval="2000" chance="15" speedchange="450" duration="5000">
-			<attribute key="areaEffect" value="redshimmer" />
+	<defenses armor="42" defense="42">
+		<defense name="healing" interval="2000" chance="15" min="260" max="2580">
+			<attribute key="areaEffect" value="blueshimmer"/>
 		</defense>
 	</defenses>
-	<immunities>
-		<immunity paralyze="1" />
-		<immunity invisible="1" />
-	</immunities>
+	<elements>
+		<element deathPercent="40"/>
+		<element earthPercent="15"/>
+		<element holyPercent="-20"/>
+	</elements>
 	<voices interval="5000" chance="10">
-		<voice sentence="Death!" />
-		<voice sentence="Come a little closer!" />
-		<voice sentence="The end is near!" />
+		<voice sentence="Come a little closer!"/>
+		<voice sentence="The end is near!"/>
 	</voices>
 	<loot>
-        <item id="2666" countmax="2" chance="11111"/><!-- meat -->
-    </loot>
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="50" chance="65000"/><!-- Platinum Coin -->
+		<item id="3983" countmax="1" chance="444"/>
+		<item id="2495" countmax="1" chance="444"/>
+		<item id="2469" countmax="1" chance="444"/>
+		<item id="7894" countmax="1" chance="444"/>
+		<item id="8888" countmax="1" chance="444"/>
+		<item id="2500" countmax="1" chance="444"/>
+		<item id="2472" countmax="1" chance="444"/>
+		<item id="8885" countmax="1" chance="444"/>
+		<item id="8884" countmax="1" chance="444"/>
+		<item id="5462" countmax="1" chance="429"/>
+		<item id="2644" countmax="1" chance="429"/>
+		<item id="11118" countmax="1" chance="429"/>
+		<item id="11240" countmax="1" chance="429"/>
+		<item id="2537" countmax="1" chance="429"/>
+		<item id="2514" countmax="1" chance="429"/>
+		<item id="2499" countmax="1" chance="429"/>
+	</loot>
 </monster>

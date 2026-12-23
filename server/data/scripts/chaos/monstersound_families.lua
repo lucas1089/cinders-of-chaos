@@ -599,6 +599,7 @@ return {
 		"ysgrath the cinderheart",
 	},
 	ice = {
+		"actors power",
 		"ascended talath",
 		"brinebrute pyrarch",
 		"colossal ice monkey",
@@ -701,7 +702,6 @@ return {
 	},
 	humanoid = {
 		"acolyte of the cult",
-		"actors power",
 		"adept of the cult",
 		"aeliana",
 		"amazon",

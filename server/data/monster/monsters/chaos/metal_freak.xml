@@ -1,56 +1,68 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<monster name="Metal Freak" nameDescription="a metal freak" race="blood" experience="88000" speed="1380" manacost="490">
-  <health now="10000000" max="10000000"/>
-  <look type="326" head="20" body="30" legs="40" feet="50" corpse="6068"/>
-  <targetchange interval="5000" chance="25"/>
-  <flags>
-    <flag summonable="0"/>
-    <flag attackable="1"/>
-    <flag hostile="1"/>
-    <flag illusionable="1"/>
-    <flag convinceable="0"/>
-    <flag pushable="0"/>
-    <flag canpushitems="1"/>
-    <flag canpushcreatures="1"/>
-    <flag targetdistance="1"/>
-    <flag staticattack="90"/>
-    <flag runonhealth="0"/>
-  </flags>
-  <attacks>
-    <attack name="melee" interval="1500" min="-9000" max="-12000"/>
-    <attack name="fire" interval="2000" chance="25" range="7" radius="4" target="1" min="-6500" max="-10000">
-      <attribute key="shootEffect" value="fire"/>
-      <attribute key="areaEffect" value="firearea"/>
-    </attack>
-    <attack name="death" interval="2000" chance="10" length="8" spread="0" min="-6050" max="-14000">
-      <attribute key="areaEffect" value="redspark" />
-    </attack>
-    <attack name="death" interval="2000" chance="10" radius="4" target="0" min="-6225" max="-10275">
-      <attribute key="areaEffect" value="redspark" />
-    </attack>
-  </attacks>
-  <defenses armor="13" defense="21"/>
-  <elements>
-    <element firePercent="19" />
-  </elements>
-  <immunities>
-    <immunity invisible="1"/>
-    <immunity paralyze="1" />
-  </immunities>
-  <voices interval="5000" chance="10">
-    <voice sentence="Metalllll Freakooo!"/>
-    <voice sentence="I will Freak You Body So I will Make you Metal Noob!"/>
-  </voices>
+<monster name="Metal Freak" nameDescription="a metal freak" race="fire" experience="16850" speed="41" manacost="0">
+	<health now="23300" max="23300"/>
+	<look type="326" head="20" body="30" legs="40" feet="50" corpse="6068"/>
+	<level min="1020" max="1060"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-710" max="-1060"/>
+		<attack name="fire" interval="2000" chance="30" range="7" radius="3" target="1" min="-710" max="-1110">
+			<attribute key="shootEffect" value="fire"/>
+			<attribute key="areaEffect" value="firearea"/>
+		</attack>
+		<attack name="physical" interval="2000" chance="20" radius="3" target="0" min="-660" max="-1060">
+			<attribute key="areaEffect" value="groundshaker"/>
+		</attack>
+	</attacks>
+	<defenses armor="45" defense="45">
+		<defense name="healing" interval="2000" chance="15" min="230" max="2330">
+			<attribute key="areaEffect" value="blueshimmer"/>
+		</defense>
+	</defenses>
+	<elements>
+		<element firePercent="40"/>
+		<element physicalPercent="25"/>
+		<element icePercent="-20"/>
+		<element earthPercent="-10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="Molten. Awake."/>
+		<voice sentence="The mould is broken!"/>
+	</voices>
 	<loot>
-		<item id="2148" countmax="100" chance="60000"/><!-- gold coin -->
-		<item id="2148" countmax="100" chance="60000"/><!-- gold coin -->
-		<item id="2152" countmax="60" chance="80000"/><!-- platinum coin -->
-		<item id="2160" countmax="2" chance="15000"/><!-- crystal coin -->
-		<item id="2472" chance="400"/><!-- magic plate armor -->
-		<item id="8885" chance="400"/><!-- divine plate -->
-		<item id="8889" chance="400"/><!-- skullcracker armor -->
-		<item id="2645" chance="500"/><!-- steel boots -->
-		<item id="2514" chance="400"/><!-- mastermind shield -->
-		<item id="8929" chance="300"/><!-- the stomper -->
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="50" chance="65000"/><!-- Platinum Coin -->
+		<item id="27053" countmax="1" chance="75"/> 
+		<item id="3983" countmax="1" chance="444"/>
+		<item id="2495" countmax="1" chance="444"/>
+		<item id="2469" countmax="1" chance="444"/>
+		<item id="7894" countmax="1" chance="444"/>
+		<item id="8888" countmax="1" chance="444"/>
+		<item id="2500" countmax="1" chance="444"/>
+		<item id="2472" countmax="1" chance="444"/>
+		<item id="8885" countmax="1" chance="444"/>
+		<item id="8884" countmax="1" chance="444"/>
+		<item id="5462" countmax="1" chance="429"/>
+		<item id="2644" countmax="1" chance="429"/>
+		<item id="11118" countmax="1" chance="429"/>
+		<item id="11240" countmax="1" chance="429"/>
+		<item id="2537" countmax="1" chance="429"/>
+		<item id="2514" countmax="1" chance="429"/>
+		<item id="2499" countmax="1" chance="429"/>
 	</loot>
 </monster>

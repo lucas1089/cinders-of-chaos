@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<monster name="Actors Power" nameDescription="the actors power" race="undead" experience="500000" speed="650">
-	<health now="2500000" max="2500000"/>
+<monster name="Actors Power" nameDescription="an actors power" race="undead" experience="32700" speed="38" manacost="0">
+	<health now="29200" max="29200"/>
 	<look type="1489" head="0" body="0" legs="0" feet="0" corpse="6068"/>
-	<targetchange interval="2000" chance="50"/>
+	<level min="1420" max="1460"/>
+	<targetchange interval="4000" chance="10"/>
 	<flags>
 		<flag summonable="0"/>
 		<flag attackable="1"/>
@@ -12,52 +13,55 @@
 		<flag pushable="0"/>
 		<flag canpushitems="1"/>
 		<flag canpushcreatures="1"/>
-		<flag targetdistance="1"/>
+		<flag targetdistance="3"/>
+		<flag staticattack="90"/>
 		<flag runonhealth="0"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="1000" min="-5500" max="-7500"/>
-		<attack name="physical" interval="2000" chance="25" range="7" min="-4500" max="-7000">
-			<attribute key="shootEffect" value="onyxarrow"/>
+		<attack name="melee" interval="2000" min="-700" max="-1000"/>
+		<attack name="ice" interval="2000" chance="35" range="7" radius="2" target="1" min="-900" max="-1300">
+			<attribute key="shootEffect" value="smallice"/>
+			<attribute key="areaEffect" value="icearea"/>
 		</attack>
-		<attack name="fire" interval="2000" chance="25" range="7" radius="2" target="1" min="-3000" max="-6500">
-			<attribute key="shootEffect" value="holy"/>
-			<attribute key="areaEffect" value="holyarea"/>
-		</attack>
-		<attack name="lifedrain" interval="2000" chance="15" length="5" spread="0" min="-2000" max="-3600">
-			<attribute key="areaEffect" value="redspark"/>
-		</attack>
-		<attack name="physical" interval="2000" chance="25" range="7" min="-4000" max="-8000">
-			<attribute key="shootEffect" value="spear"/>
-		</attack>
-		<attack name="holy" interval="2000" chance="15" radius="3" target="0" min="-4000" max="-8500">
-			<attribute key="areaEffect" value="holydamage"/>
+		<attack name="ice" interval="2000" chance="20" length="8" spread="3" min="-950" max="-1430">
+			<attribute key="areaEffect" value="iceattack"/>
 		</attack>
 	</attacks>
-	<defenses armor="60" defense="60"/>
-	<immunities>
-		<immunity lifedrain="1"/>
-		<immunity paralyze="0"/>
-		<immunity outfit="1"/>
-		<immunity drunk="1"/>
-		<immunity invisible="1"/>
-	</immunities>
-	<voices interval="6000" chance="10">
-  		 <voice sentence="Its not your time yet!"/>
-   		 <voice sentence="Go back, Intruder!"/>
+	<defenses armor="50" defense="50">
+		<defense name="healing" interval="2000" chance="15" min="290" max="2920">
+			<attribute key="areaEffect" value="blueshimmer"/>
+		</defense>
+	</defenses>
+	<elements>
+		<element icePercent="40"/>
+		<element energyPercent="20"/>
+		<element firePercent="-20"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="*crack*"/>
+		<voice sentence="*a thin, high ringing*"/>
 	</voices>
 	<loot>
-		<item id="2148" countmax="100" chance="60000"/><!-- gold coin -->
-		<item id="2148" countmax="100" chance="60000"/><!-- gold coin -->
-		<item id="2152" countmax="80" chance="80000"/><!-- platinum coin -->
-		<item id="2160" countmax="2" chance="30000"/><!-- crystal coin -->
-		<item id="2487" chance="400"/><!-- crown armor -->
-		<item id="2488" chance="400"/><!-- crown legs -->
-		<item id="2491" chance="400"/><!-- crown helmet -->
-		<item id="2519" chance="400"/><!-- crown shield -->
-		<item id="2466" chance="200"/><!-- golden armor -->
-		<item id="2470" chance="200"/><!-- golden legs -->
-		<item id="7429" chance="300"/><!-- blessed sceptre -->
-		<item id="7436" chance="300"/><!-- angelic axe -->
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="60" chance="65000"/><!-- platinum coin -->
+		<item id="8887" chance="562"/>
+		<item id="3983" chance="444"/>
+		<item id="2495" chance="444"/>
+		<item id="2469" chance="444"/>
+		<item id="7894" chance="444"/>
+		<item id="8888" chance="444"/>
+		<item id="2500" chance="444"/>
+		<item id="2472" chance="444"/>
+		<item id="8885" chance="444"/>
+		<item id="8884" chance="444"/>
+		<item id="5462" chance="429"/>
+		<item id="2644" chance="429"/>
+		<item id="11118" chance="429"/>
+		<item id="11240" chance="429"/>
+		<item id="2537" chance="429"/>
+		<item id="2514" chance="429"/>
+		<item id="2499" chance="429"/>
 	</loot>
 </monster>
