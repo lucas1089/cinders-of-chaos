@@ -10,10 +10,11 @@
 # NOT covered: the game's engine (a stand-in runs in its unit), the owner's real target and key, ssh, gpg, the website.
 # shellcheck disable=SC2016,SC2024,SC2317,SC2329  # SQL and awk in quotes; files of the runner; functions called through check
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+trap 'echo "::error::ops_restore.sh parou na linha $LINENO"' ERR
 ASSETS=$(realpath "${1:?assets folder}")
 mkdir -p "${2:?report folder}"
 OUT=$(realpath "$2")
+cd "$(dirname "$0")/../.."
 
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "only on a throwaway CI machine" >&2; exit 2; }
 if [ -e /opt/chaos ] || [ -e /etc/chaos ]; then echo "refused: this machine has a Chaos server" >&2; exit 2; fi
