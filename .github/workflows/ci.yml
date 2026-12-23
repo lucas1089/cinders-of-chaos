@@ -2415,6 +2415,8 @@ jobs:
           python3 -I server/tools/install_pack_decor2_test.py
           python3 -I server/tools/install_pack_decor3_test.py
           python3 -I server/tools/install_loot_icons2_test.py
+          python3 -I server/tools/loot_icons2_gear.py --check
+          python3 -I server/tools/loot_icons2_gear_test.py
           python3 -I server/tools/install_pack_decor4_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_library_nature_test.py

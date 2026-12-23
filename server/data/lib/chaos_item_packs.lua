@@ -63,6 +63,21 @@ end
 local ok, data = pcall(dofile, "data/lib/chaos_item_packs_gear.lua")
 M.items = ok and type(data) == "table" and data or {first = 49497, last = 50031, pieces = {}}
 
+-- O1103: the staffs and armour of client pair 113 (tools/loot_icons2_gear.py) drop with the pack pieces and share their chances, so
+-- a monster gives no more gear than before
+function M.addPieces(extra)
+	for _, p in ipairs(extra and extra.pieces or {}) do
+		M.items.pieces[#M.items.pieces + 1] = p
+		if M.byId then
+			M.byId[p.id] = p
+		end
+	end
+end
+if M.recorded >= 113 then
+	local ok2, extra = pcall(dofile, "data/lib/chaos_loot_icons2_gear.lua")
+	M.addPieces(ok2 and extra or nil)
+end
+
 M.config = {
 	-- monster loot: the total chance per kill (per 100000) a hunt monster shares over the hunt pieces near its level; no row under
 	-- minChance. A piece is near when the monster's level is in [level x (1 - below), level x (1 + above) + aboveFlat].

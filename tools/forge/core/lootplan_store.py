@@ -32,7 +32,7 @@ THEMES = {
 CATEGORY = {"undead": "Restos de mortos-vivos", "bone": "Crânios e ossos", "demon": "Restos de demônios", "sigil": "Sigilos", "relic": "Relíquias", "scroll": "Pergaminhos", "craft": "Materiais de ofício", "loot": "Restos de criaturas",
             "gem": "Pedras e minérios", "treasure": "Tesouros", "potion": "Frascos", "mace": "Maças e martelos", "staff": "Cajados", "armour": "Peças de armadura", LONE: "Equipamentos que ninguém entrega", "forge": "Itens do montador"}
 # pictures of gear without any number behind them (server/README.md O914): a player would take them for real gear
-HOLLOW = {"staff", "armour", "potion"}
+HOLLOW = {"potion"}
 SAY = {"twice": "{m} aparece duas vezes.", "level": "{m} não tem nível.", "many": "{m}: de 1 a {v} itens.", "again": "{m}: o item {i} aparece duas vezes.", "chance": "{m}: a chance de {i} vai de {v} a 100000.",
        "count": "{m}: {i} vem de 1 a 100 por vez.", "price": "Falta o preço de {i}.", "gold": "{m} passaria do limite: os itens novos somam {v}% do ouro da hora."}
 
@@ -122,8 +122,9 @@ class LootPlanStore(FilePlan):
                 "maxShare": cfg["maxShare"], "maxItems": cfg["maxItems"], "minChance": cfg["minChance"]}
 
     def _elsewhere(self, ids: Set[int]) -> Set[int]:
-        """the ones a monster file already drops"""
-        found: Set[int] = set()
+        """the ones that drop without this tool"""
+        gear = self.repo / "server/data/items/loot_icons2_gear.csv"  # the staffs and armour of pair 113 drop with the item packs (O1103)
+        found: Set[int] = {int(r["server_id"]) for r in csv.DictReader(gear.read_text(encoding="utf-8").splitlines())} if gear.is_file() else set()
         for x in (self.repo / "server/data/monster/monsters/chaos").rglob("*.xml"):
             found |= {int(q) for q in re.findall(r'<item\b[^>]*\bid="(\d+)"', x.read_text(encoding="utf-8", errors="replace"))}
         return found & ids
