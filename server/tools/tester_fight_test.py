@@ -193,7 +193,15 @@ def wiring():
     check(b.fight_tg.cur is None, 'no foes in view (a step back): the target choice is cleared')
     b.fight_rotation({'foes': [dict(view['foes'][0], id=10, name='Grael'), dict(view['foes'][0], id=11, name='Tithe Coffer', dist=3)]}, now + 7)
     check(len(b.conn.out) == sent + 2 and b.conn.out[-1][0] == 0xA1, 'the coffer seen again is targeted again (0xA1 sent once more)')
-    b.stay = False
+    # F5: the held bot of the rift combat check aims for itself, at the guardian first once it knows it
+    b.fight_tg, b.rift_attempt, sent = F.Targeting(), {}, len(b.conn.out)
+    pack = [dict(view['foes'][0], id=20, name='crypt reaper'), dict(view['foes'][0], id=21, name='abyssal sovereign', dist=3, onMe=False)]
+    b.fight_rotation({'foes': pack}, now + 8)
+    check(len(b.conn.out) == sent + 1 and b.fight_tg.cur == 20, 'rift combat: held, the bot clicks the monster itself')
+    b.rift_attempt = {'boss_name': 'abyssal sovereign'}
+    b.fight_rotation({'foes': pack}, now + 9)
+    check(len(b.conn.out) == sent + 2 and b.fight_tg.cur == 21, 'rift combat: the guardian before its pack')
+    b.stay, b.rift_attempt = False, None
     # kite on a bot map: a ranged class steps off the ghoul at its side
     tiles = {(x, y, 7): [NT.GRASS] for x in range(0, 20) for y in range(0, 20)}
     T.NAV.nav = N.NavMap.build(NT.KINDS, CD.World(tiles), list(tiles))
