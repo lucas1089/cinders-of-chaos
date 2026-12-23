@@ -987,7 +987,7 @@
                   "Twisted Shaper",
                   "Rustguard",
                   "Celestial Wyrm",
-                  "Metal Freak"
+                  "Slagheart Golem"
                 ],
                 "from": "slagmourn_foundry"
               },
@@ -1035,7 +1035,7 @@
                   "Golden Dragon",
                   "Spiky Carnivor",
                   "Vyrm",
-                  "Evil Man"
+                  "Reliquary Zealot"
                 ],
                 "from": "hollowmass_reliquary",
                 "floors": 2
@@ -1132,7 +1132,7 @@
                   "Ghoul Shaman",
                   "Ashveil Hierarch",
                   "Bonepicker",
-                  "Actors Power"
+                  "Frostglass Seraph"
                 ],
                 "from": "shiverspine_ridge",
                 "boss": "Serravine the Shattered Pane"
@@ -1330,7 +1330,7 @@
                   "Pyre Stork",
                   "Pyrewing Tyrant",
                   "Sorrowmere Weeper",
-                  "Plant"
+                  "Drowned Shade"
                 ],
                 "from": "blightmaw_bog"
               },

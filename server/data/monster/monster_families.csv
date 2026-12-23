@@ -4,7 +4,6 @@ Abyssal Shadowfiend,demon,word:abyssal
 Acid Blob,slime,word:blob
 Acid Hydra,dragon,word:hydra
 Acolyte of the Cult,humanoid,word:cult
-Actors Power,ice,hand
 Adept of the Cult,humanoid,word:cult
 Adult Goanna,dragon,hand
 Aegis Sentinel,golem,word:sentinel
@@ -242,6 +241,7 @@ Dragonling,dragon,word:dragonling
 Dread Intruder,undead,word:dread
 Dreamgorger,ghost,part:dream
 Drillworm,slime,part:worm
+Drowned Shade,ghost,hand
 Drownkin Elite,slime,word:drownkin
 Drownkin Guard,slime,word:drownkin
 Drownkin Scout,slime,word:drownkin
@@ -290,7 +290,6 @@ Enlightened of the Cult,humanoid,word:cult
 Enraged Crystal Golem,golem,word:golem
 Enslaved Dwarf,humanoid,word:dwarf
 Eternal Guardian,golem,hand
-Evil Man,humanoid,word:man
 Evil Mastermind,humanoid,hand
 Evil Prospector,humanoid,hand
 Evil Sheep,beast,word:sheep
@@ -330,6 +329,7 @@ Frost Whelp,ice,word:frost
 Frostbite Behemoth,ice,part:frost
 Frosted Dragon,dragon,word:dragon
 Frostfang Aberration,ice,part:frost
+Frostglass Seraph,ice,hand
 Furious Troll,humanoid,word:troll
 Fury,demon,word:fury
 Gallows Fledgling,undead,hand
@@ -585,7 +585,6 @@ Mega Dragon,dragon,word:dragon
 Mercenary,humanoid,word:mercenary
 Mercenary Ranger,humanoid,word:ranger
 Mercury Blob,slime,word:blob
-Metal Freak,golem,hand
 Metal Gargoyle,golem,word:gargoyle
 Midnight Asura,demon,phrase:midnight asura
 Mindrot,slime,hand
@@ -709,7 +708,6 @@ Pitlord Incarnate,demon,hand
 Plague Warbringer,slime,word:plague
 Plagueroot,slime,part:plague
 Plaguesmith,slime,part:plague
-Plant,earth,word:plant
 Poacher,humanoid,word:poacher
 Poison Spider,insect,word:spider
 Polar Bear,ice,word:polar
@@ -733,6 +731,7 @@ Reedgrave,undead,part:grave
 Reflect Spider,insect,word:spider
 Reliquary Urn,golem,hand
 Reliquary Warden,golem,hand
+Reliquary Zealot,humanoid,hand
 Renegade Knight,humanoid,word:knight
 Retching Horror,slime,hand
 Rhino of the Depths,beast,word:rhino
@@ -845,6 +844,7 @@ Slagborer,fire,part:slag
 Slagborer Queen,humanoid,word:queen
 Slagborer Reaver,fire,part:slag
 Slagheart,fire,part:slag
+Slagheart Golem,golem,hand
 Slick Water Elemental,ice,phrase:water elemental
 Slime,slime,word:slime
 Slinkhide,beast,part:hide

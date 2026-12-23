@@ -53,7 +53,7 @@ for _, f in ipairs(luas) do
 		eq(tonumber(v) < 100, true, f .. ": fire percent " .. v .. " is an immunity")
 	end
 end
--- the chaos monster that was immune now resists exactly PCT (the other one, plant.xml, was rewritten as a hunt monster in O1106)
+-- the chaos monster that was immune now resists exactly PCT (the other one, plant.xml, is the Drowned Shade now, O1106)
 local oee = read("data/monster/lua/chaos/overcharged_energy_elemental.lua")
 eq(oee:match("COMBAT_FIREDAMAGE%s*,%s*percent%s*=%s*(%d+)"), tostring(PCT), "overcharged energy elemental fire resistance")
 -- the pets keep the immunity (allies of the player)

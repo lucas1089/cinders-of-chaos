@@ -326,8 +326,8 @@ for _f, _L, _sp in AISS_BAND:
 # others: pack30_targets under 650, late_targets above; the badger of the mines is its own low row (the Clay Guardian's band, 24-48).
 # Columns: file, level, speed step (under 650: the speed).
 RETURN_BAND = [('serpent_pride', 540, 56), ('giant_asura', 730, 0), ('ancient_fungus', 780, -4), ('infectanus', 920, 0),
-               ('ward_barbarian', 970, 3), ('metal_freak', 1040, -4), ('evil_man', 1180, 0), ('mortal_illusion', 1250, 2),
-               ('actors_power', 1440, 0), ('vorathrax', 1620, 3), ('arcane_energizer', 1800, -4), ('plant', 2060, -2), ('tarrasque', 2240, -4)]
+               ('ward_barbarian', 970, 3), ('slagheart_golem', 1040, -4), ('reliquary_zealot', 1180, 0), ('mortal_illusion', 1250, 2),
+               ('frostglass_seraph', 1440, 0), ('vorathrax', 1620, 3), ('arcane_energizer', 1800, -4), ('drowned_shade', 2060, -2), ('tarrasque', 2240, -4)]
 TUNING['jadefen_badger.xml'] = dict(health=520, experience=330, speed=150, level=(33, 37), hit=110)
 for _f, _L, _sp in RETURN_BAND:
     _row = TUNING.setdefault(_f + '.xml', {})

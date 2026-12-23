@@ -100,7 +100,7 @@ for _, f in ipairs(luas) do
 		eq(luaImmune(t, KINDS[1]), false, f .. ": immune to physical")
 	end
 end
--- plant.xml was the one fire-only target; O1106 rewrote it as a hunt monster, so none is left
+-- plant.xml was the one fire-only target; O1106 made it the Drowned Shade, a hunt monster, so none is left
 eq(table.concat(invulnerable, ","), "", "no monster of ours is invulnerable")
 
 print(("monster_physical_resist_test: ok (%d files, %d checks)"):format(scanned, checks))

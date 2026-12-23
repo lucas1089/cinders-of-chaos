@@ -49475,19 +49475,22 @@ resistances of its own and a zone of the campaign world (`campaign_world.json` `
 | Ancient Fungus | 780 | `mata_das_bruxas` |
 | Infectanus | 920 | `brejo_das_presas` |
 | Ward Barbarian | 970 | `ilha_do_vento_branco` |
-| Metal Freak | 1040 | `fundicao_de_escoria` |
-| Evil Man | 1180 | `relicario_oco` |
+| Slagheart Golem | 1040 | `fundicao_de_escoria` |
+| Reliquary Zealot | 1180 | `relicario_oco` |
 | Mortal Illusion | 1250 | `saloes_do_crepusculo` |
-| Actors Power | 1440 | `serra_dos_calafrios` |
+| Frostglass Seraph | 1440 | `serra_dos_calafrios` |
 | Vorathrax | 1620 | `bosque_da_carnica` |
 | Arcane Energizer | 1800 | `santuario_palido` |
-| Plant | 2060 | `atoleiro_sombrio` |
+| Drowned Shade | 2060 | `atoleiro_sombrio` |
 | Tarrasque | 2240 | `travessia_da_magoa` |
 
 Health, damage, experience and speed come from the curves of the other monsters of the level: `pack30_targets` under level 650,
 `late_targets` above. The Jadefen Badger has its own low row. The loot tables are those of a monster of a close level.
 `audit_idle_looks.py --write-idle` now also reads the monsters the campaign zones name, so a look with one standing picture walks in place
 (`game_bossanimate`). They spawn once the campaign map is installed. Not seen in a game yet.
+
+Four have a new name (owner 2026-12-23 "pode trocar os quatro pelos nomes em negrito"): Actors Power is the Frostglass Seraph, Evil Man
+the Reliquary Zealot, Metal Freak the Slagheart Golem and Plant the Drowned Shade, which now hits with ice and death.
 
 ## Five base weapons nobody gave (O1107) (`forge_loot_config.lua`, `tools/patch_saelith_star.py`)
 
