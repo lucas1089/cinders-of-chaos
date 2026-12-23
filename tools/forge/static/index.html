@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cinders Forge</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314110f'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23d6a24a'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314110f'/%3E%3Cpath d='M17 4c1 6 8 8 8 15a9 9 0 0 1-18 0c0-4 2-6 3-9 2 1 2 3 2 4 3-2 4-6 5-10z' fill='%23ee8a35'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/forge.css">
   <link rel="stylesheet" href="/static/editor.css">
 </head>
@@ -13,7 +13,8 @@
     <!-- Top Bar -->
     <header class="topbar">
       <div class="topbar-left">
-        <span class="brand"><span class="brand-gem">◆</span> Cinders Forge</span>
+        <button id="btn-rail" class="btn btn-ghost rail-toggle" type="button" title="Encolher ou abrir o menu" aria-label="Encolher ou abrir o menu" aria-controls="primary-tabs" aria-expanded="true"><svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <span class="brand"><svg class="brand-flame" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#ember)" d="M13 1c1 5 7 7 7 13.500A8 8 0 0 1 4 14.500C4 11 6 9.500 7 6.500c1.500 1 2 2.500 2 4C11 8 12.500 5 13 1z"/><path fill="#ffe2a6" d="M12.500 12c.5 2 3 3 3 5.300a3.500 3.500 0 0 1-7 0c0-1.800 1.200-2.300 1.700-3.800.8.500 1.100 1.200 1.200 2 .7-1 1.100-2 1.100-3.500z"/><defs><linearGradient id="ember" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c33a17"/><stop offset="1" stop-color="#f3ac45"/></linearGradient></defs></svg>Cinders Forge</span>
         <span id="repo-path" class="repo-path mono" title="Repositório"></span>
       </div>
       <div class="topbar-right">
@@ -29,8 +30,8 @@
       </div>
     </header>
 
-    <!-- Primary Pill Tabs -->
-    <nav id="primary-tabs" class="pill-tabs" aria-label="Abas principais"></nav>
+    <!-- Pages, by group -->
+    <nav id="primary-tabs" class="rail" aria-label="Abas principais"></nav>
 
     <!-- Main View Area -->
     <main id="main-area" class="main-area">

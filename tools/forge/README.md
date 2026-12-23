@@ -315,6 +315,13 @@ O mundo só muda no servidor depois do workflow `World release` e de `Instalar m
 
 Cada zona, capítulo e cidade tem também o nome em inglês, ao lado do nome em português. A gravação leva esse nome para a tabela da O1064 (`core/place_names.py`), e um lugar sem ele não é gravado.
 
+## A cara da Forge (O1094)
+
+- As páginas ficam no menu à esquerda, em quatro grupos: `Conteúdo`, `Mundo`, `Arte` e `Conferir`. O botão no alto encolhe o menu para só ícones, e a escolha fica guardada neste computador.
+- Monstros, itens e NPCs mostram a figura na lista quando o par está carregado.
+- Os títulos usam a letra do jogo, lida de `client/fonts-src/Cinzel`. O resto usa a letra do sistema.
+- Uma página nova entra em `TABS` de `static/forge.js` com o grupo em `g` e um desenho em `ICONS`.
+
 ## Refinar uma sprite (O1088)
 
 Aba `Sprites` > uma sprite > `Refinar`. Melhora a figura ou cria uma variação, e mostra antes e depois nas quatro direções.

@@ -55,6 +55,8 @@ STATIC_FILES = {
     "editor_more.js": ("editor_more.js", "application/javascript; charset=utf-8"),
     "editor_view.js": ("editor_view.js", "application/javascript; charset=utf-8"),
     "editor.js": ("editor.js", "application/javascript; charset=utf-8"),
+    # the display face of the game, from the sources of the client's own fonts (OFL, docs/CREDITS.md)
+    "cinzel.ttf": ("../../../client/fonts-src/Cinzel/Cinzel-VariableFont_wght.ttf", "font/ttf"),
     "editor.css": ("editor.css", "text/css; charset=utf-8"),
     "study.js": ("study.js", "application/javascript; charset=utf-8"),
     "sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
