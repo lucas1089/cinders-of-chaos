@@ -434,6 +434,10 @@ def main(argv):
     sys.stderr.write('campaign_audit: %5ds  world built, auditing\n' % (time.time() - t0))
     rows, fails = audit(world, log)
     sys.stdout.write(table(rows))
+    shown = {'%s: %s' % (r['zone'], f) for r in rows for f in r['failures']}
+    for f in fails:     # O1083: the world, object, shop and NPC faults were counted and never named
+        if f not in shown:
+            print('FAIL %s' % f)
     if opts.get('--json'):
         with open(opts['--json'], 'w', encoding='utf-8') as f:
             f.write(json.dumps(dict(world=spec['id'], rows=rows, failures=fails), indent=1, ensure_ascii=False) + '\n')
