@@ -1,4 +1,5 @@
 # test<TAB>key<TAB>reason : the parts a test may leave out on CI (tools/ci/testskip.py, docs/CI.md "Skipped tests")
+client/tools/arrows_chat_off_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/animhold_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/atmos_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/character_data_folder_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
