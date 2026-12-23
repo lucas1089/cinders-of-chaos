@@ -2326,7 +2326,7 @@ print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
     [ -x "$REPO/server/deploy/chaos_update.sh" ] || die "no $REPO/server/deploy/chaos_update.sh"
     mkdir -p "$(dirname "$ULOG")"
     : > "$ULOG"
-    setsid "$REPO/server/deploy/chaos_update.sh" "${args[@]}" --yes >> "$ULOG" 2>&1 < /dev/null &
+    CHAOS_WORK_DIR=$WORKDIR setsid "$REPO/server/deploy/chaos_update.sh" "${args[@]}" --yes >> "$ULOG" 2>&1 < /dev/null &
     echo "started ($cmd ${args[*]}); follow it with: chaos-ctl.sh update-log"
     ;;
   update-log)

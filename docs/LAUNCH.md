@@ -1425,7 +1425,9 @@ The script, in order:
 2. Records the deployed commit (`/var/lib/chaos/deploy/state`) and fetches the tag. Refuses a branch or a commit
    without a tag, and engine patches without `--engine`.
 3. Backup first: `server/tools/backup.sh` with the SIGUSR1 save and the data archive (section 7). Stops if it fails.
-4. Checks out the tag and shows `install_all.py --dry-run`. A failed dry run puts the checkout back.
+4. Checks out the tag and shows `install_all.py --dry-run`. A failed dry run puts the checkout back. It works on a copy in
+   `/var/tmp` (`CHAOS_WORK_DIR` moves it) and stops before copying when the disk has no room: the message gives the need
+   (about 4 GB with the base map), the free space and the folder (server/README.md "Dry run of the installer").
 5. Asks (`--yes` skips the question).
 6. Waits for the stop (`--at-save`) or stops (`--now`), holds the health, watchdog and backup timers, and dumps the
    stopped database (`backup.sh --no-data`): the exact state before the install.
