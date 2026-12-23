@@ -911,8 +911,8 @@ final class CommandsTab {
     private void buildDiscordBot() {
         MaterialCardView c = ui.titledCard("Bot do Discord (bugs e patch notes)");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.help("Lê o canal de bugs, classifica com o Claude e avisa você. Ordem: Instalar, salvar os cinco "
-                + "valores abaixo, Iniciar. Os dois primeiros são senhas: vão pelo SSH, ficam só na VPS (arquivo "
+        b.addView(ui.help("Lê os canais de bugs e de sugestões, classifica com o Claude e avisa você. Ordem: Instalar, "
+                + "salvar os cinco valores obrigatórios abaixo, Iniciar. Os dois primeiros são senhas: vão pelo SSH, ficam só na VPS (arquivo "
                 + "/etc/chaos/discord-bot.env, modo 600) e o app não os mostra de volta. Passo a passo: "
                 + "server/deploy/discord_bot/README.md."));
         MaterialButton install = ui.primary("Instalar ou atualizar", 0);
@@ -926,6 +926,7 @@ final class CommandsTab {
         keys.put("ANTHROPIC_API_KEY", "Chave da API da Anthropic (senha)");
         keys.put("DISCORD_OWNER_ID", "Seu id de usuário no Discord");
         keys.put("DISCORD_BUGS_CHANNEL_ID", "Id do canal de bugs");
+        keys.put("DISCORD_SUGGESTIONS_CHANNEL_ID", "Id do canal de sugestões (opcional: o bot acha pelo nome)");
         keys.put("DISCORD_PATCH_CHANNEL_ID", "Id do canal de patch notes");
         keys.put("DISCORD_GUILD_ID", "Id do servidor (comandos aparecem na hora)");
         // O951: link e logo dos patch notes; Instalar já copia do ajuste do site, aqui só para trocar
