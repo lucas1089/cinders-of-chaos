@@ -155,6 +155,7 @@
 
   function applyI18n() {
     document.documentElement.lang = state.lang;
+    window.ForgeLang.set(state.lang).catch((e) => toast(e.message, true));
     $('btn-lang').textContent = state.lang === 'en' ? 'EN' : 'PT-BR';
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       el.textContent = t(el.dataset.i18n);
@@ -1172,7 +1173,7 @@
       }, { once: true });
     });
     const idle = state.detail.look_idle || {};
-    $('look-meta').textContent = `lookType ${look || '-'} · idle: ${idle.idle ? 'sim' : 'não'} · walk: ${idle.walk_frames || 1}q${pairReady ? '' : ' · silhueta'}`;
+    $('look-meta').textContent = `lookType ${look || '-'} · idle: ${idle.idle ? (state.lang === 'en' ? 'yes' : 'sim') : (state.lang === 'en' ? 'no' : 'não')} · walk: ${idle.walk_frames || 1}q${pairReady ? '' : ' · silhueta'}`;
 
     const nb = state.detail.neighbors;
     if (nb) {

@@ -1927,6 +1927,7 @@ jobs:
           python3 -I tools/forge/tree_test.py  # the passive tree editor (O1089)
           python3 -I tools/forge/season_editor_test.py  # the season editor (O1090)
           python3 -I tools/forge/news_test.py  # the news for the players (O1092)
+          python3 -I tools/forge/lang_test.py  # the Forge in English (O1105)
           python3 -I tools/forge/sounds_test.py  # the sound editor (O1091); the job art runs the cuts with ffmpeg
           python3 -I tools/forge/map_learn_test.py
           python3 -I tools/forge/learn_maps.py --check
