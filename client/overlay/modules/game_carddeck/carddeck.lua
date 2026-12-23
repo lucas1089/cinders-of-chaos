@@ -56,7 +56,11 @@ local function showSide()
   local max = L.maxOn(state)
   p.activeTitle:setText(tr('Cards on (%d of %d)', #on, max))
   p.activeList:destroyChildren()
-  for i = 1, max do
+  -- locked: how it opens, in the place of the empty slots (UI tour 2026-12-22: it was cut in the three lines of setLabel
+  -- and again in the one line under the cards)
+  local locked = state and state.unlocked ~= true
+  if locked then g_ui.createWidget('CardLockedText', p.activeList):setText(tostring(state.quest or '')) end
+  for i = 1, locked and 0 or max do
     local w = g_ui.createWidget('CardActiveRow', p.activeList)
     local r = on[i]
     if r then
@@ -68,8 +72,7 @@ local function showSide()
       w:setColor('#5e5348')
     end
   end
-  local locked = state and state.unlocked ~= true
-  p.setLabel:setText(locked and tostring(state.quest or '') or tostring(state and state.set or ''))
+  p.setLabel:setText(locked and '' or tostring(state and state.set or ''))
   local r = selected and findRow(selected) or nil
   p.nameLabel:setText(r and r.name or '')
   p.subLabel:setText(r and (r.rarity .. (r.line ~= '' and ('  -  ' .. r.line) or '')) or '')
@@ -77,7 +80,8 @@ local function showSide()
   local b = L.toggleButton(r, state)
   p.toggleButton:setText(b.label)
   p.toggleButton:setEnabled(b.enabled)
-  p.whyLabel:setText(b.why or '')
+  -- locked: the active list over it says how the Deck opens; two lines here would cut the same text
+  p.whyLabel:setText(locked and '' or b.why or '')
 end
 
 -- ---------------------------------------------------------------- cards
@@ -136,7 +140,7 @@ local function showGrid()
   window.statusLabel:setText(L.summary(rows, L.maxOn(state)))
   window.markButton:setEnabled(L.newCount(state) > 0)
   if state and state.unlocked ~= true then
-    window.hintLabel:setText(tostring(state.quest or ''))
+    window.hintLabel:setText(tr('The Deck is locked: the panel on the right says how to open it.'))
     window.hintLabel:setColor('#e3c04f')
   else
     window.hintLabel:setText(tr('Cards go into the Deck by themselves. Click a card to turn it on or off with the button.'))

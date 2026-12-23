@@ -146,6 +146,25 @@ do
   eq(V.trackerDock(map, { x = 1100, y = 0, width = 180, height = 137 }, 220, 500, 8, 600), nil, 'too tall for the room under it')
   eq(V.trackerDock(map, nil, 220, 120, 8, 600), nil, 'no minimap')
   eq(V.trackerDock(map, { x = 1100, y = 0, width = 0, height = 0 }, 220, 120, 8, 600), nil, 'a closed minimap')
+  -- UI tour 2026-12-22: Party List stood on the tracker (1280 x 720: minimap to 229, party 233 to 289; 960 x 540 too)
+  local mm = { x = 1012, y = 8, width = 260, height = 221 }
+  local party = { x = 1102, y = 233, width = 174, height = 56 }
+  local vip = { x = 1102, y = 293, width = 174, height = 100 }
+  local _, y3 = V.trackerDock(map, mm, 220, 200, 8, 600, {})
+  eq(y3, 237, 'nothing open: under the minimap')
+  _, y3 = V.trackerDock(map, mm, 220, 200, 8, 600, { party })
+  eq(y3, 297, 'under the party list')
+  _, y3 = V.trackerDock(map, mm, 220, 190, 8, 600, { vip, party })
+  eq(y3, 401, 'under both, whatever their order')
+  eq(V.trackerDock(map, mm, 220, 250, 8, 600, { party, vip }), nil, 'no room under them: the left edge')
+  _, y3 = V.trackerDock(map, mm, 220, 200, 8, 600, { { x = 700, y = 233, width = 174, height = 300 } })
+  eq(y3, 237, 'a window beside the column is not in the way')
+  _, y3 = V.trackerDock(map, mm, 220, 200, 8, 600, { { x = 1102, y = 233, width = 0, height = 0 } })
+  eq(y3, 237, 'a window with no size is not in the way')
+  local small = { x = 0, y = 0, width = 960, height = 540 }
+  local sm = { x = 692, y = 8, width = 260, height = 221 }
+  _, y3 = V.trackerDock(small, sm, 220, 110, 8, 420, { { x = 782, y = 233, width = 174, height = 56 } })
+  eq(y3, 297, '960 x 540: under the party list, above the hotbar')
   local x2 = V.trackerDock(map, { x = 10, y = 0, width = 100, height = 100 }, 220, 120, 8, 600)
   eq(x2, 0, 'never left of the map')
   eq(V.hideForChat(true, true), true, 'phone with the chat open: hidden')

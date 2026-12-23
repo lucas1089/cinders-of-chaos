@@ -464,11 +464,21 @@ battle:show(); runEvents()
 eq(battle.visible, false, 'closed by the player: back to the column rule')
 
 -- Party (UI tour seventh review 2026-12-10): the same rule for the stock party list, closed at the start
+local trackerPlaced = 0
+modules.game_goals = modules.game_goals or {}
+modules.game_goals.placeTracker = function() trackerPlaced = trackerPlaced + 1 end
+eq(#D.liftedRects(), 0, 'no entry window lifted: the tracker has the place under the minimap')
 eq(D.route('Party'), false, 'party closed in the column: the entry opens it')
 partyWin:show(); runEvents()
 eq(partyWin.visible, true, 'party: asked for, shown'); eq(partyWin.parent, gameRoot, 'party lifted out of the column')
+-- the goal tracker of game_goals docks under the same minimap: it is told and gets the rect (UI tour 2026-12-22)
+eq(trackerPlaced > 0, true, 'party lifted: the goal tracker is placed again')
+local partyRects = D.liftedRects()
+eq(#partyRects, 1, 'the party window is the one in the way'); eq(partyRects[1].y, partyWin.y, 'its own rect')
+trackerPlaced = 0
 eq(D.route('Party'), true, 'party: a second press'); runEvents()
 eq(partyWin.visible, false, 'party closed')
+eq(trackerPlaced > 0, true, 'party closed: the goal tracker is placed again'); eq(#D.liftedRects(), 0, 'nothing in the way')
 
 -- Skills (V31): open but hidden by the column, the dock takes it without running its entry (which would close it)
 local ranBefore = #ran

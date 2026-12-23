@@ -12,6 +12,8 @@ Checked now:
   The four top entries (Controls, Interface, Graphics, Misc.) keep $var-cip-font, a stock sheet not in the repo.
   UI_TEXTS: texts the UI tour stills showed cut (Auto Seller check box, map overlay strip, Info & Services field
   placeholder, leaderboard open podium place) against their room; help_rows: the Help search rows' route beside a title.
+  dungeon_tiles: every line of the six difficulty tiles of the Dungeons window, in width and in height; WRAPPED_TEXTS:
+  texts of more than one line against the width and height of their label (UI tour 2026-12-22).
 
 Usage: python3 client/tools/check_text_fit.py   (Pillow; exit 1 when a text does not fit)
 """
@@ -234,6 +236,10 @@ UI_TEXTS = (
     ('Info & Services field placeholder', TEXT_FONT, 'Name', 52),
     # game_leaderboard podium card: 196 wide, padding 8 each side, the place 26, margin 6
     ('leaderboard open podium place', TEXT_FONT, 'No one yet', 148),
+    # game_itemfinder itemSub: the 820 px window, 796 inside, less the list 280 and the gap 8 is the frame 508; the icon
+    # 10 + 36, the margins 10 and 8, and the frame's 10 at the right edge of Back
+    ('Item Finder hint', TEXT_FONT, 'Search an item, or right-click one and choose "Where to find".', 434),
+    ('Item Finder no source', TEXT_FONT, 'No known source: no monster, NPC, recipe or reward gives it.', 434),
 )
 
 
@@ -250,6 +256,113 @@ def ui_texts(tr):
                 continue
             if measure(text) > room:
                 problems.append('%s: "%s" is %d px in %s, the room is %d' % (where, text, measure(text), lang, room))
+    return problems
+
+
+LINE = {TEXT_FONT: (14, 13), CAPTION_FONT: (12, 12)}  # px of the first line and of each next one (glyph and spacing y)
+SERVER_PT = os.path.join(CLIENT, '..', 'server', 'data', 'scripts', 'chaos', 'i18n_strings.lua')
+
+
+def wrap_lines(measure, text, width):
+    """the lines BitmapFont::wrapText makes of a text in a label of a width: greedy words, one longer than a line alone"""
+    lines = 0
+    for part in text.split('\n'):
+        line = ''
+        lines += 1
+        for word in part.split(' '):
+            trial = word if not line else line + ' ' + word
+            # the engine counts the spacing (-1) of the last glyph too: 1 px of difference, taken as if it did not
+            if line and measure(trial) > width:
+                lines += 1
+                line = word
+            else:
+                line = trial
+    return lines
+
+
+def text_height(font, lines):
+    first, following = LINE[font]
+    return first + following * (lines - 1)
+
+
+# Texts that wrap: (where, font, English key, values of its %s in English and pt-BR, label width, room in height px)
+WRAPPED_TEXTS = (
+    # game_carddeck CardLockedText in activeList (82 high): the 268 px side panel less its padding of 8 each side; the text
+    # is the server's (cards_core.lua K.TEXT.locked) with the title of the main quest step (mainquest_config.lua)
+    ('Deck of Cards lock', TEXT_FONT, 'Your Deck of Cards is locked. It opens with the main quest step "%s" (Adventure > Main '
+     'Quest): your cards are kept, they work once it is open.', ('Open the Deck of Cards', 'Abra o Deck of Cards'), 252, 82),
+    # its line under the cards, one line: the 876 px window less the 120 px button and its margin
+    ('Deck of Cards locked hint', TEXT_FONT, 'The Deck is locked: the panel on the right says how to open it.', None, 748, 16),
+    # game_professions brokerState: the 820 px window less padding 12 each side, the 300 px left column and 8
+    ('Material Broker place', TEXT_FONT, 'Sell at a Material Broker (next to every temple; in Cinderhold in the market of the '
+     'teleport room).', None, 488, 28),
+    ('Material Broker here', TEXT_FONT, 'You are at a Material Broker: sell here.', None, 488, 28),
+)
+
+
+def wrapped_texts(tr):
+    """the texts of WRAPPED_TEXTS fit their label in height, English and pt-BR (client or server table)"""
+    problems = []
+    server = pt_br_table(open(SERVER_PT, encoding='utf-8').read())
+    for where, font, key, values, width, room in WRAPPED_TEXTS:
+        measure = load_font(font)
+        for i, lang in enumerate(('en', 'pt-BR')):
+            text = key if lang == 'en' else tr.get(key, server.get(key))
+            if text is None:
+                problems.append('%s: no pt-BR text for "%s"' % (where, key))
+                continue
+            if values:
+                text = text % values[i]
+            height = text_height(font, wrap_lines(measure, text, width))
+            if height > room:
+                problems.append('%s: %d px of text in %s, the label has %d' % (where, height, lang, room))
+    return problems
+
+
+DUNGEONS = os.path.join(CLIENT, 'overlay', 'modules', 'game_dungeons')
+DUNGEON_PANEL = 906   # the difficulty row in the short layout: the 940 px window less its padding 12 and the panel's 5 a side
+DUNGEON_LINES = (('Monster Health %d%%', 4), ('Boss Health %d%%', 4), ('Monster Damage %d%%', 3), ('Bonus XP +%d%%', 3),
+                 ('Gold Drop +%d%%', 3), ('Loot Chance +%d%%', 2))  # dungeonsview.lua V.panelText: key, digits of its number
+
+
+def dungeon_tiles(tr):
+    """the six difficulty tiles of the Dungeons window: every line of V.panelText with its widest number fits the text room,
+    the six tiles fit their row, six lines fit under the name in every layout, English and pt-BR (UI tour 2026-12-22: at
+    116 px "Monster Damage 130%" lost both ends, with the percent, when the font got wider)"""
+    problems = []
+    otui = open(os.path.join(DUNGEONS, 'dungeons.otui'), encoding='utf-8').read()
+    view = open(os.path.join(DUNGEONS, 'dungeonsview.lua'), encoding='utf-8').read()
+    tile = re.search(r'^DifficultyButton < Panel\n(.*?)\n\n', otui, re.M | re.S)
+    info = re.search(r'^DifficultyInfo < Label\n(.*?)\n\n', otui, re.M | re.S)
+    if not tile or not info:
+        return ['dungeon tiles: DifficultyButton or DifficultyInfo not found in dungeons.otui']
+
+    def number(block, field):
+        return int(re.search(r'^  %s: (\d+)' % field, block.group(1), re.M).group(1))
+    width, gap = number(tile, 'width'), number(tile, 'margin-right')
+    font = re.search(r'^  font: (\S+)', info.group(1), re.M).group(1)
+    room = width - number(info, 'margin-left') - number(info, 'margin-right')
+    if 6 * (width + gap) > DUNGEON_PANEL:
+        problems.append('dungeon tiles: six take %d px, the row has %d' % (6 * (width + gap), DUNGEON_PANEL))
+    measure = load_font(font)
+    for key, digits in DUNGEON_LINES:
+        if "tr('%s'" % key not in view:
+            problems.append('dungeon tiles: V.panelText has no "%s"' % key)
+        for lang in ('en', 'pt-BR'):
+            text = key if lang == 'en' else tr.get(key)
+            if text is None:
+                problems.append('dungeon tiles: no pt-BR text for "%s"' % key)
+                continue
+            line = max((text % int(d * digits) for d in '123456789'), key=measure)
+            if measure(line) > room:
+                problems.append('dungeon tiles: "%s" is %d px in %s, the room is %d' % (line, measure(line), lang, room))
+    layouts = re.findall(r'\btile = (\d+), tileIcon = \w+, iconTop = (\d+), iconHeight = (\d+)', view)
+    if len(layouts) != 3:
+        problems.append('dungeon tiles: %d layouts found in dungeonsview.lua, not 3' % len(layouts))
+    for height, top, icon in layouts:
+        need = int(top) + int(icon) + 4 + text_height(font, len(DUNGEON_LINES))
+        if need > int(height):
+            problems.append('dungeon tiles: the text ends at %d px, the tile has %s' % (need, height))
     return problems
 
 
@@ -327,6 +440,8 @@ def check():
     problems += trainer_panel(tr)
     problems += ui_texts(tr)
     problems += help_rows(tr)
+    problems += dungeon_tiles(tr)
+    problems += wrapped_texts(tr)
     return problems, widest, room
 
 

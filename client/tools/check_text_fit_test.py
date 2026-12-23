@@ -37,6 +37,14 @@ eq(T.pt_br_table('  ["Misc."] = "Diversos",\n  ["A \\"b\\""] = "C",'), {'Misc.':
 eq(T.option_labels("+local OPTION_LABELS = {\n+  controls = 'Controls', hud = 'HUD',\n+}\n"),
    {'controls': 'Controls', 'hud': 'HUD'}, 'OPTION_LABELS')
 
+# wrapped text: ten px a letter, a space of ten
+wide = T.measurer({b: 10 for b in range(33, 256)}, 0, 10)
+eq(T.wrap_lines(wide, 'aa bb', 50), 1, 'fits one line')
+eq(T.wrap_lines(wide, 'aa bb', 49), 2, 'one px short: two lines')
+eq(T.wrap_lines(wide, 'aa bb\ncc', 49), 3, 'a line break is a line')
+eq(T.text_height(T.TEXT_FONT, 2), 27, 'two lines of the 11 px font')
+eq(T.text_height(T.CAPTION_FONT, 6), 72, 'six lines of the 9 px font')
+
 # the real fonts: the old main font would not fit "Action Bar Hotkeys", the sub-entry font fits all
 eq(T.load_font('verdana-11px-rounded')('Action Bar Hotkeys') > 107, True, 'rounded 11 px is too wide')
 problems, widest, room = T.check()

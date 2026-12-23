@@ -273,8 +273,10 @@ DungeonChip < UILabel
   phantom: true
 
 DifficultyButton < Panel
-  width: 116
-  height: 136
+  // six of 146 and their margins are 900 of the panel's 906 px in the short layout: "Monster Damage 600%" and the pt-BR
+  // "Vida do chefe 100%" need 133 px of the 138 the text gets (client/tools/check_text_fit.py dungeon_tiles)
+  width: 146
+  height: 138
   margin-right: 4
   image-source: /images/dungeons/card_frame
   image-border: 4
@@ -307,7 +309,7 @@ DifficultyButton < Panel
 DifficultyIcon < Panel
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
-  margin-top: 20
+  margin-top: 18
   size: 40 42
   image-source: /images/dungeons/diff
   opacity: 1.0
@@ -589,7 +591,7 @@ ChaosKitMainWindow
         anchors.left: parent.left
         anchors.right: parent.right
         margin-top: 2
-        height: 136
+        height: 138
         layout:
           type: horizontalBox
 
@@ -710,7 +712,7 @@ ChaosKitMainWindow
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        margin-top: 8
+        margin-top: 6
         focusable: false
 
         UIWidget
