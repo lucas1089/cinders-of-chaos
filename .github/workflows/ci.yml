@@ -2201,6 +2201,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I tools/ci/loadtest_live_test.py
 
+      - name: 'Beta tester window check (B11, manual workflow beta-window-live.yml: the cases on a model of the server with one defect at a time, the client on a fake server, the Lua probe on the game core, the report, the workflow rules)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I tools/ci/beta_window_live_test.py
+
       - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
