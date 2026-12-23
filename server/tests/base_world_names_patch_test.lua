@@ -24,13 +24,8 @@ local function hasnt(text, part, what)
 	ok(text ~= nil and text:find(part, 1, true) == nil, what .. " (no " .. part .. ")")
 end
 
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("base_world_names_patch_test: python3 not found, skipped")
+local SKIP = dofile("../tools/ci/testskip.lua")
+if not SKIP.python("base_world_names_patch_test.lua", "the whole test") then
 	return
 end
 

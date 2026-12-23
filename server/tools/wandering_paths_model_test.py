@@ -4,17 +4,18 @@ changed copy of them (gold over the limit, an option that buys no more, a price 
 rerolls that do not grow, P.goldRow and the model apart)."""
 import copy
 import os
-import shutil
 import sys
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wandering_paths_model as W  # noqa: E402
 
-HAVE_LUA = shutil.which(os.environ.get('LUAJIT', 'luajit')) is not None
+LUA = testskip.which(os.environ.get('LUAJIT', 'luajit'))
 
 
-@unittest.skipUnless(HAVE_LUA, 'needs luajit')
+@unittest.skipUnless(LUA, 'testskip.which found no luajit')
 class Model(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -131,7 +132,7 @@ print(c[id], #kept, win.win, cfg.minSpawns)
 """
 
 
-@unittest.skipUnless(HAVE_LUA, 'needs luajit')
+@unittest.skipUnless(LUA, 'testskip.which found no luajit')
 class RealHuntSpawns(unittest.TestCase):
     """O971: the hunts of the live run's path, compiled from the real plans: the arrival (the protection zone camp) has no spawn within the 8
     tiles the v62 helper looked at, the area round it holds far more than minSpawns, so the core keeps the hunt and the bot must walk in"""
@@ -204,7 +205,7 @@ class Survival(unittest.TestCase):
         rows = W.survival_rows(self.nums([], []), lambda h, gap: {'rows': {}, 'median': {'damage': 0}})
         self.assertEqual(W.survival_problems(rows), ['no level with a hunt pack for the survival check'])
 
-    @unittest.skipUnless(HAVE_LUA, 'needs luajit')
+    @unittest.skipUnless(LUA, 'testskip.which found no luajit')
     def test_real_numbers_hold(self):
         nums = W.numbers()
         self.assertEqual([s['level'] for s in nums['survival']], W.SURVIVAL_LEVELS)

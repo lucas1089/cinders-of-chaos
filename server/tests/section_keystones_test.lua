@@ -298,7 +298,7 @@ end
 local nodesFile = "../client/overlay/modules/game_passivetree/treedata/nodes.lua"
 local fh = io.open(nodesFile)
 if not fh then
-	print("(client tree not found: tooltip check skipped)")
+	error("the client tree of the repository did not load")
 else
 	fh:close()
 	dofile(nodesFile)

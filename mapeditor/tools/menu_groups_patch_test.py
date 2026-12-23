@@ -17,6 +17,8 @@ import os
 import re
 import sys
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(os.path.dirname(HERE), 'patches')
@@ -190,7 +192,7 @@ class MenuGroupsPatch(unittest.TestCase):
         self.assertEqual(set(keys) - set(labels), set(), 'later rows not used')
         self.assertEqual([k for k in keys if labels[k] != 1], [], 'a later row used twice')
 
-    @unittest.skipUnless(os.environ.get('SRC_TREE'), 'SRC_TREE not set')
+    @unittest.skipUnless(testskip.given('SRC_TREE', 'the menus of the patched editor tree'), 'SRC_TREE not set')
     def test_tree_matches_core(self):
         with open(os.path.join(os.environ['SRC_TREE'], QML), encoding='utf-8') as f:
             tree = qml_tree(f.read())

@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -85,7 +87,7 @@ try:
         shutil.rmtree(empty)
     # the server reads it with dofile: it is valid Lua with the two fields
     for interp in ('luajit', 'lua5.3', 'lua'):
-        exe = shutil.which(interp)
+        exe = testskip.which(interp)
         if exe:
             chk = os.path.join(tmp, 'chk.lua')
             with open(chk, 'w') as f:
@@ -94,7 +96,7 @@ try:
             check(r.stdout == 'ok', interp + ' reads the list: ' + r.stderr)
 
     # one fixture for both sides: integrity.lua with a stand-in hash (the hex of the text) over the same folders
-    lua = shutil.which('lua5.3') or shutil.which('luajit') or shutil.which('lua')
+    lua = testskip.which('lua5.3', 'luajit', 'lua')
     if lua:
         paths = []
         hashes = {}

@@ -17,6 +17,8 @@ import sys
 import tempfile
 import time
 import unittest
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'ci'))
@@ -271,7 +273,7 @@ class Static(unittest.TestCase):
         try:
             import yaml
         except ImportError:
-            return
+            self.skipTest(testskip.skip('PyYAML', 'the workflow inputs'))
         d = yaml.safe_load(wf)
         self.assertEqual(list(d[True]), ['workflow_dispatch'])
         inputs = d[True]['workflow_dispatch']['inputs']
@@ -349,7 +351,7 @@ VERDICT = ("10:01:00 Tester Aka (L1900 Illusionist) CHECK    PASS pinnacle_party
 SKIPPED = "10:01:00 Tester Aka (L1900 Mystic) CHECK    SKIP pinnacle_party: the party could not be formed (a bot left the game)"
 
 
-@unittest.skipUnless(shutil.which('Xvfb') and shutil.which('ffmpeg') and shutil.which('ffprobe'), 'needs Xvfb, ffmpeg and ffprobe')
+@unittest.skipUnless(testskip.which('Xvfb') and testskip.which('ffmpeg') and testskip.which('ffprobe'), 'needs Xvfb, ffmpeg and ffprobe')
 class BossVideoRun(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix='bossvideo_')

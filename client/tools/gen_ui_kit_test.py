@@ -19,9 +19,10 @@
 import importlib.util
 import os
 import re
-import shutil
 import subprocess
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -256,7 +257,7 @@ def test_lua_and_fonts():
     have = open(K.LUA_OUT, encoding='utf-8').read() if os.path.exists(K.LUA_OUT) else ''
     check(have == lua, 'kit_tokens.lua is stale (run gen_ui_kit.py)')
     for exe in ('luajit', 'lua5.3'):
-        if shutil.which(exe):
+        if testskip.which(exe):
             r = subprocess.run([exe, '-e', "local K = dofile(%r); assert(K.color('accent') == '%s'); "
                                 "assert(K.size('slot', true) == 44); assert(rawget(_G, 'ChaosKit') == K)"
                                 % (K.LUA_OUT, K.T['accent'])], capture_output=True, text=True)

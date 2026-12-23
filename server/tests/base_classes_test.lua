@@ -17,13 +17,8 @@ local function eq(a, b, what)
 end
 local load = loadstring or load
 
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("base_classes_test: python3 not found, skipped")
+local SKIP = dofile("../tools/ci/testskip.lua")
+if not SKIP.python("base_classes_test.lua", "the whole test") then
 	return
 end
 

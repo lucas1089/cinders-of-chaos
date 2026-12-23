@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -283,7 +285,7 @@ ok(ST.path_width({'corridor_width': {'3': 0.2, '6': 0.25}}) == 6, 'path width: t
 # ------------------------------------------------------------------------------------------------ Lua: both interpreters
 outs = []
 for lua in ('luajit', 'lua5.3'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         res = subprocess.run([lua, 'tools/areaplan_build.lua', 'styleids'], cwd=C.SERVER, capture_output=True, text=True)
         ok(res.returncode == 0, '%s: styleids runs: %s' % (lua, res.stderr[-200:]))
         outs.append(res.stdout)

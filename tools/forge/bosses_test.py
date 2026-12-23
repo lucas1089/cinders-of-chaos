@@ -16,6 +16,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import bosses_store as bs, closed_lists, lua_tree  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -144,7 +146,7 @@ class BossesTest(unittest.TestCase):
             self.assertAlmostEqual(got["ended"] / 1000 / got["balance"]["planFinal"], 1, delta=0.15, msg=key)
         self.assertEqual(self.store.play({"key": "thraxas", "profile": self.store.detail("thraxas")["profile"], "players": 5})["players"], 5)
 
-    @unittest.skipUnless(shutil.which("luajit") and shutil.which("lua5.3"), "needs both interpreters")
+    @unittest.skipUnless(testskip.which("luajit", part="the fight in both interpreters") and testskip.which("lua5.3", part="the fight in both interpreters"), "needs both interpreters")
     def test_the_same_fight_in_both_interpreters(self) -> None:
         spec = Path(self.dir.name) / "fight.lua"
         spec.write_text('return {profile = dofile("data/scripts/chaos/boss_mechanics_config.lua").profiles["thraxas"], players = 3}')

@@ -24,13 +24,8 @@ local function ok(cond, what)
 end
 local function eq(a, b, what) ok(a == b, what .. ": " .. tostring(a) .. " ~= " .. tostring(b)) end
 
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("base_dungeon_patch_test: python3 not found, skipped")
+local SKIP = dofile("../tools/ci/testskip.lua")
+if not SKIP.python("base_dungeon_patch_test.lua", "the whole test") then
 	return
 end
 

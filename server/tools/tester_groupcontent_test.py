@@ -226,13 +226,9 @@ eq(v['goal'], 'Dungeon: Ashen Crypt (difficulty 3)', 'the staff map: the content
 ok('boss at 70 %' in v['why'] and 'led by Tester Aaa' in v['why'], 'the stage, the boss and the leader')
 eq(v['plan'][0], 'Now: 40 % of the monsters dead, boss at 70 %', 'the plan starts where the run is')
 eq(BL.GOALS.get('grouprun') is not None and BL.GOALS.get('groupwait') is not None, True, 'both behaviours have a goal')
-try:
-    import check_names as CN  # noqa: E402
-except ImportError:
-    CN = None
-if CN is not None:
-    src = open(os.path.join(HERE, 'tester_groupcontent.py'), encoding='utf-8').read()
-    eq([ln for ln in src.splitlines() if CN.name_hit(ln)], [], 'no other game or server named (check_names.py)')
+import check_names as CN  # noqa: E402
+src = open(os.path.join(HERE, 'tester_groupcontent.py'), encoding='utf-8').read()
+eq([ln for ln in src.splitlines() if CN.name_hit(ln)], [], 'no other game or server named (check_names.py)')
 
 # ---------------------------------------------------------------- the wiring in testers.py
 import testers as T  # noqa: E402

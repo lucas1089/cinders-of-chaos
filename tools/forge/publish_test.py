@@ -13,6 +13,8 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / "ci"))
+import testskip  # noqa: E402
 from core import publish_store as P  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
@@ -126,7 +128,7 @@ class Publish(unittest.TestCase):
         with self.assertRaises(P.PublishError):
             self.s.publish("title", files=["tools/key.pem"])
 
-    @unittest.skipIf(os.name == "nt", "the fake gh is a script")
+    @unittest.skipUnless(testskip.have(os.name != "nt", "POSIX", "the publish run, its fake gh is a script"), "the fake gh is a script")
     def test_publish_opens_one_pr_a_branch(self):
         self.fake_gh()
         self.put("server/data/monster/a.xml", "<a b='1'/>")

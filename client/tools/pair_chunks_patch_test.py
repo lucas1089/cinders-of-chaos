@@ -18,6 +18,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -93,7 +95,7 @@ def cut_new_file(patch_name, path):
     return '\n'.join(out) + '\n'
 
 
-patch = shutil.which('patch')
+patch = testskip.which('patch')
 if patch:
     tmp = tempfile.mkdtemp()
     try:
@@ -123,9 +125,7 @@ if patch:
         check(r.returncode == 0, 'patch -p1 --fuzz=0 applies to a tree of its own context: ' + r.stdout + r.stderr)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-else:
-    print('note: no patch program, the apply checks were skipped')
-base = os.environ.get('BASE_TREE')
+base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
 if base:
     r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-i', os.path.join(PATCHES, NAME)], cwd=base,
                        capture_output=True, text=True)

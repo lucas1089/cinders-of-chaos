@@ -7,10 +7,11 @@ of data/items/base_weapons.csv.
 usage: python3 -I server/tools/patch_stock_weapon_growth_test.py
 """
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -169,7 +170,7 @@ with tempfile.TemporaryDirectory() as td:
     check(P.read_items_block(read(td, 'items', 'items.xml')) != {}, 'the first run writes it')
 
 # the Lua audit applies the same rule to every row of the committed snapshot
-if shutil.which('luajit'):
+if testskip.which('luajit'):
     out = subprocess.run(['luajit', 'tools/weapon_coverage.lua', '--stock'], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE,
                          universal_newlines=True, check=True).stdout
     lua = {}
@@ -200,8 +201,6 @@ if shutil.which('luajit'):
     check(not bad, 'the Lua rule equals the step\'s on every row: %r' % bad[:3])
     grown = sum(1 for r in csv_rows.values() if P.grows(r['kind'], int(r['level']), int(r['charges'])))
     check(grown > 100, 'a good part of the snapshot grows (%d weapons)' % grown)
-else:
-    print('luajit not found: the Lua audit comparison is skipped')
 
 print('patch_stock_weapon_growth_test: ' + ('%d failed' % fails if fails else 'ok'))
 sys.exit(1 if fails else 0)

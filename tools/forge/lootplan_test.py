@@ -15,6 +15,8 @@ FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
 
+sys.path.append(str(FORGE_DIR.parent / "ci"))
+import testskip  # noqa: E402
 from core import closed_lists, lootplan_store as lp  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.configs_store import ConfigsStore  # noqa: E402
@@ -144,7 +146,7 @@ class LootPlanTest(unittest.TestCase):
         server = self.repo / "server"
         subprocess.run([sys.executable, "-I", "tools/gen_item_prices.py"], cwd=server, check=True, capture_output=True)
         subprocess.run([sys.executable, "-I", "tools/gen_item_prices.py", "--check"], cwd=server, check=True, capture_output=True)
-        lua = shutil.which("luajit") or shutil.which("lua5.3")
+        lua = testskip.which("luajit", "lua5.3", part="the Lua tests of the saved loot")
         for t in ("forge_loot_test.lua", "item_prices_test.lua"):
             r = subprocess.run([lua, f"tests/{t}"], cwd=server, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout[-800:] + r.stderr[-400:])

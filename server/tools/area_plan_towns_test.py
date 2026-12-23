@@ -17,8 +17,9 @@ usage: python3 -I server/tools/area_plan_towns_test.py
 import copy
 import json
 import os
-import shutil
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -59,7 +60,7 @@ def pieces(r):
 
 
 def lua53(ex, otbm, name):
-    if not (shutil.which('lua5.3') and shutil.which('luajit')):
+    if not (testskip.which('lua5.3') and testskip.which('luajit')):
         print('  (luajit or lua5.3 missing: the two interpreters are not compared)')
         return
     old = os.environ.get('LUAJIT')
@@ -92,7 +93,7 @@ def check_example(name, style):
         codes = {c: found.count(c) for c in AMT.CODES if found.count(c)}
         ok(not codes, '%s: the map tile audit is clean %s' % (name, codes))
     except ImportError:
-        print('  (numpy missing: the map tile audit is skipped)')
+        testskip.skip('numpy', 'the map tile audit')
     ok(not APL.audit_plan(os.path.join(EX, name + '.json'))[1], '%s: the look audit is clean' % name)
     ok(PC.compile_plan(copy.deepcopy(ex))['otbm'] == r['otbm'], '%s: the same bytes twice' % name)
     lua53(ex, r['otbm'], name)

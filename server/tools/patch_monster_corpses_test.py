@@ -18,6 +18,8 @@ import os
 import re
 import struct
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -289,7 +291,7 @@ try:
 except ValueError:
     pass
 for lua in ('luajit', 'lua5.3'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         with tempfile.NamedTemporaryFile('w', suffix='.lua', delete=False) as f:
             f.write(both + 'assert(onUse(nil, nil, nil, {itemid = 1}, nil) == false)\n')
         r = subprocess.run([lua, f.name], capture_output=True, text=True,

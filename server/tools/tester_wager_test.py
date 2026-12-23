@@ -11,9 +11,10 @@ Run: python3 -I server/tools/tester_wager_test.py (standard library only; no ser
 import asyncio
 import os
 import random
-import shutil
 import subprocess
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -60,7 +61,7 @@ eq(g['min_level'], 40, 'the Gambler opens at level 40')
 eq((WG.reroll_price(g, 50, 0), WG.reroll_price(g, 50, 2), WG.reroll_price(g, 50, 3)), (36300, 145200, None), 'the refresh prices at gate 50')
 hunting = WG.read_hunting()
 eq(WG.gold_for(2, 300, hunting), 350000, 'two crystal coins of the roulette at level 300')
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     code = ('dofile("data/scripts/chaos/prizes_core.lua") dofile("data/scripts/chaos/gamble_core.lua") '
             'local g = dofile("data/scripts/chaos/gamble_config.lua") '

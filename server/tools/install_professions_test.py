@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,8 +68,7 @@ try:
                            'Crafting.mining[2].materials[1].count, last.chaosProfession and "tagged" or "plain")\n'
                            % (path, path))
     for interp in ('luajit', 'lua5.3'):
-        if not shutil.which(interp):
-            print('skip', interp)
+        if not testskip.which(interp):
             continue
         r = subprocess.run([interp, probe], cwd=SERVER, capture_output=True, text=True)
         ok(r.returncode == 0, '%s ran: %s' % (interp, r.stderr.strip()))

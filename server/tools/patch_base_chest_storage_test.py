@@ -8,12 +8,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import patch_base_chest_storage as P  # noqa: E402
 
-BASE = os.environ.get('CHAOS_BASE_DATA', '')
+BASE = testskip.given('CHAOS_BASE_DATA', 'the checks on the real base data')
 fails = 0
 
 
@@ -63,7 +65,7 @@ try:
     ok(P.MARKER in text and 'storage = 7101090' in text, 'patched')
     r = run(d)
     ok('nothing to change' in r.stdout and open(path).read() == text, 'idempotent')
-    lua = shutil.which('luajit') or shutil.which('lua5.3')
+    lua = testskip.which('luajit', 'lua5.3')
     if lua:
         probe = os.path.join(tmp, 'probe.lua')
         with open(probe, 'w') as f:

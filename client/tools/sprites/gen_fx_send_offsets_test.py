@@ -8,6 +8,8 @@ import os
 import re
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -146,12 +148,12 @@ for r in pv_rows:
     worst = max(worst, abs(G.residual(px, d[0])), abs(G.residual(py, d[1])))
 ok(worst <= G.MAX_RESIDUAL, f'worst residual {worst} px')
 
-# gen_pack36_fx.pull on synthetic art (needs numpy and Pillow, like the build; skipped without)
+# gen_pack36_fx.pull on synthetic art (needs numpy and Pillow, like the build)
 try:
     import numpy as np
     import gen_pack36_fx as P
 except ImportError:
-    P = None
+    P = testskip.skip('numpy and Pillow', 'the pull on synthetic art') and None
 if P:
     def frame(x0, y0, x1, y1):
         f = np.zeros((96, 96, 4), np.uint8)

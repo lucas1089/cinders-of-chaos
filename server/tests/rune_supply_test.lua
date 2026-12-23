@@ -233,14 +233,8 @@ do
 end
 
 -- ------------------------------------------------------------------ the install tool
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("rune_supply_test: python3 not found, install tool part skipped")
-else
+local SKIP = dofile("../tools/ci/testskip.lua")
+if SKIP.python("rune_supply_test.lua", "the install tool part") then
 	local root = os.tmpname()
 	os.remove(root)
 	local data = root .. "/data"

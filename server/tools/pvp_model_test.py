@@ -5,10 +5,11 @@ limits and their exceptions, and the shipped state.
 usage: python3 -I server/tools/pvp_model_test.py   (luajit for the survival numbers, as survival_model_test.py)
 """
 import os
-import shutil
 import subprocess
 import math
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -39,7 +40,7 @@ ok(all(k.split('@')[0] in P.NAMES for k in cfg['exceptions']), 'config: every ex
 ok(all(int(k.split('@')[1]) in cfg['levels'] for k in cfg['exceptions'] if '@' in k), 'config: every exception level is a level of the table')
 ok(text.count('-- O444:') >= 3 and 'COMPUTED, NOT MEASURED' in text, 'config: the exceptions carry O444 notes and it says computed')  # O899 dropped the level 100 burst rows and their notes
 for lua in ('luajit', 'lua5.3'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         r = subprocess.run([lua, '-e', 'local c = dofile("%s"); assert(c.killMin and c.exceptions and c.levels[1] == 100)' % P.CONFIG],
                            capture_output=True, text=True)
         ok(r.returncode == 0, 'config: parses in %s: %s' % (lua, r.stderr.strip()))

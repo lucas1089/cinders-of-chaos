@@ -14,8 +14,9 @@ usage: python3 -I server/tools/area_plan_tones_test.py
 import copy
 import json
 import os
-import shutil
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -108,11 +109,11 @@ try:
     codes = {c: found.count(c) for c in AMT.CODES if found.count(c)}
     ok(not codes, 'frostmere_drifts: the map tile audit is clean %s' % codes)
 except ImportError:
-    print('  (numpy missing: the map tile audit is skipped)')
+    testskip.skip('numpy', 'the map tile audit')
 import audit_plan_look as APL  # noqa: E402
 ok(not APL.audit_plan(os.path.join(EX, 'frostmere_drifts.json'))[1], 'frostmere_drifts: the look audit is clean')
 ok(PC.compile_plan(copy.deepcopy(fm))['otbm'] == r['otbm'], 'frostmere_drifts: the same bytes twice')
-if shutil.which('lua5.3') and shutil.which('luajit'):
+if testskip.which('lua5.3') and testskip.which('luajit'):
     old = os.environ.get('LUAJIT')
     os.environ['LUAJIT'] = 'lua5.3'
     try:

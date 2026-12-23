@@ -4,7 +4,6 @@ static/lang_en.json (lang_scan.py), no value lost, the table stays free of Portu
 their place (node)."""
 import json
 import re
-import shutil
 import subprocess
 import sys
 import unittest
@@ -12,6 +11,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / "ci"))
+import testskip  # noqa: E402
 import lang_scan  # noqa: E402
 
 TABLE = json.loads(lang_scan.EN.read_text(encoding="utf-8"))
@@ -33,7 +34,7 @@ class LangTest(unittest.TestCase):
         got = lang_scan.literals("const a = `Nível ${x ? `${y} de ${z}` : 'Só fala'} e fim`; b = c / 2; d = /['\"`]/.test(e) ? \"Não\" : 'Ça\\'s';")
         self.assertEqual(sorted("".join("{}" if p is None else p for p in q) for q in got), sorted(["Nível {} e fim", "{} de {}", "Só fala", "Não", "Ça's"]))
 
-    @unittest.skipUnless(shutil.which("node"), "needs node")
+    @unittest.skipUnless(testskip.which("node", part="the page in English"), "needs node")
     def test_reader(self) -> None:
         js = """
 const { reader } = require(process.argv[1]); const assert = require('assert');

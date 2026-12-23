@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -92,8 +94,7 @@ print(P.installed(), t.x, t.town, b.key, b.pos.x, inv.target.x, inv.key, P.poi()
 '''
     open(os.path.join(tmp, 'probe.lua'), 'w').write(probe)
     for interp in ('luajit', 'lua5.3'):
-        if not shutil.which(interp):
-            print('skip', interp)
+        if not testskip.which(interp):
             continue
         open(os.path.join(tmp, 'config.lua'), 'w').write('mapName = "testworld"\n')
         r = subprocess.run([interp, 'probe.lua'], cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)

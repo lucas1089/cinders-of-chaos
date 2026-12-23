@@ -11,10 +11,11 @@ campaignQuestLines, requestCampaign and calls refreshCampaign, and every tr() ke
 Run: python3 -I client/tools/questlog_patch_test.py (standard library)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLIENT = os.path.join(HERE, '..')
@@ -107,7 +108,7 @@ eq(keptChild({a, b, c}, nil), a, 'nothing focused: the first')
 eq(keptChild({}, 7), nil, 'an empty list')
 os.exit(fails == 0 and 0 or 1)
 '''
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, 'k.lua')
@@ -117,8 +118,6 @@ if lua:
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'keptChild in ' + os.path.basename(lua))
-else:
-    print('questlog_patch_test: no luajit or lua5.3, the Lua part skipped')
 
 if fails:
     print('questlog_patch_test: %d failed' % fails)

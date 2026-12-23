@@ -148,11 +148,6 @@ function npc:getPosition() return {x = 1, y = 1, z = 7} end
 creatures[9] = npc
 
 -- ---------------------------------------------------------------- the patch tool
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
 local function runPython(fn, text)
 	local path = os.tmpname()
 	local f = assert(io.open(path, "wb"))
@@ -171,9 +166,8 @@ local function runPython(fn, text)
 	return out, status
 end
 
-if not hasPython then
-	print("npc_lib_test: python3 not found, patch checks skipped")
-else
+local SKIP = dofile("../tools/ci/testskip.lua")
+if SKIP.python("npc_lib_test.lua", "the patch checks") then
 	-- the stock library: the table reply fails like on the server (npchandler.lua:311)
 	assert(load(STOCK_HANDLER))()
 	local h = setmetatable({}, NpcHandler)

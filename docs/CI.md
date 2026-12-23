@@ -70,6 +70,25 @@ The merge flow counts a check as fine when its conclusion is success or skipped.
 - The only other step `if:` compares outputs of the job's own steps (`steps.A.outputs.X != steps.B.outputs.Y`), as the plan cache save of `campaign-audit`.
 - A new kind of path gets a rule in `RULES` and a case in the test.
 
+### Skipped tests
+
+A test that lacks a tool, a module or a file never passes in silence. One helper decides: `tools/ci/testskip.py`, with the same rules in `testskip.lua` and `testskip.php`.
+
+- On CI (`CI` is set) the test fails: `SKIP REFUSED: TEST needs KEY for PART`. Install the tool in the job of `ci.yml`.
+- A private input (the client base tree, the engine source, a base server) has a row in `tools/ci/allowed_skips.tsv`: test, key and reason. That part prints `SKIPPED TEST [KEY]: PART: REASON` in the log and on the summary page of the run.
+- `run_parallel.py` and the Lua loops of `server-tests` hide the log of a passing test. They still print its `SKIPPED` lines.
+- Off CI every left out part prints its `SKIPPED` line, and the test goes on.
+- After a left out part the verdict of the test reads `PARTIAL`, never `OK` or `passed`.
+
+In a test:
+
+- Python: `testskip.which('luajit', 'lua5.3')`, `testskip.given('BASE_TREE', 'the dry run')`, `testskip.have(cond, key, part)`, `testskip.skip(key, part)`.
+- Lua: `SKIP.python("name_test.lua", "the tool part")`, `SKIP.part("name_test.lua", key, part)`.
+- PHP: `chaos_test_skip($key, $part)`.
+- A file of the repository is always there: a test that does not find it fails.
+
+`tools/ci/check_test_skips.py` reads every test and refuses another way to go on without a tool. A line that only looks like one says `not a skip: REASON`. It also refuses a row of the list whose test or key is gone.
+
 ### Compiled plan cache (campaign-audit)
 
 `campaign-audit` keeps the compiled zone plans between runs (`CINDERS_PLAN_CACHE`, `world_gen.compile_or_fail`, O974).

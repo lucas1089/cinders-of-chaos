@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -450,12 +452,18 @@ print('run over')
 '''
 
 
+def bash_runs():
+    """bash that starts: Windows may have only the WSL stub on PATH"""
+    runs = testskip.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0
+    return testskip.have(runs, 'bash', 'the steps of the workflows')
+
+
 class Script(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
-        if not shutil.which('timeout'):
-            self.skipTest('no timeout command')
+        if not testskip.which('timeout'):
+            self.skipTest('testskip.which found no timeout command')
         self.fake = os.path.join(self.tmp, 'fake_testers.py')
         with open(self.fake, 'w') as f:
             f.write(FAKE_TESTERS)
@@ -586,7 +594,7 @@ class Workflow(unittest.TestCase):
             self.assertIn(line, wf)
         # minutes leave the 360 minute job room for set-up (about 45), the timeout's +10, the report and the upload
         self.assertIn('-gt 270 ]', wf)
-        if shutil.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0:
+        if bash_runs():
             plan = wf.split('Check the inputs\n        id: acts', 1)[1].split('run: |', 1)[1].split('\n  act:', 1)[0]
             with tempfile.TemporaryDirectory() as folder:
                 def check(acts, minutes='240'):
@@ -612,7 +620,7 @@ class Workflow(unittest.TestCase):
         job_env = wf.split('\n    env:\n', 1)[1].split('\n    steps:', 1)[0]
         self.assertNotIn('LT_ONLY', job_env)
         # Windows may have only the WSL stub on PATH; Linux CI always runs this.
-        if shutil.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0:
+        if bash_runs():
             with tempfile.TemporaryDirectory() as folder:
                 path = os.path.join(folder, 'env')
                 env = dict(os.environ, LT_MODE='worldwalk', LT_WORLD='campaign', LT_BOTS='1', LT_MINUTES='60',
@@ -625,8 +633,6 @@ class Workflow(unittest.TestCase):
                 env.update(LT_ONLY='story:Mystic', LT_BOTS='15', GITHUB_ENV=os.path.join(folder, 'env2'))
                 subprocess.run(['bash', '-c', script], env=env, check=True)   # Item 16: many story walkers, each its own state
                 self.assertEqual(read(env['GITHUB_ENV']).splitlines(), ['LT_ONLY=story', 'UL_TESTER_CLASSES=Mystic'])
-        else:
-            print('SKIP story:Ranger inputs check: needs bash')
         self.assertIn('UL_WORLD: ${{ inputs.world }}', wf)
         text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
         self.assertIn('build_world', text)

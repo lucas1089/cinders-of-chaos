@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -112,7 +114,7 @@ if m:
     snippet = '\n'.join(line[1:] for line in ('+' + m.group(1)).replace('\r', '').split('\n'))
     lua = 'OTSERV_RSA = "default"\nServices = {rsa = VALUE}\n' + snippet + '\nprint(OTSERV_RSA)\n'
     for exe in ('luajit', 'lua5.3'):
-        if not shutil.which(exe):
+        if not testskip.which(exe):
             continue
         for value, want in (('"%d"' % n1, str(n1)), ('""', 'default'), ('"123"', 'default'), ('42', 'default'),
                             ('"%d x"' % n1, 'default')):

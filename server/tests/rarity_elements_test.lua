@@ -262,14 +262,8 @@ local twoElements = makePlayer({[FIRE] = 10, [ICE] = 20})
 eq(select("#", health(monster, twoElements, -1330, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE, ORIGIN_MELEE)), 0,
 	"stock: two elements return nothing (the bug)")
 
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("rarity_elements_test: python3 not found, patch checks skipped")
-else
+local SKIP = dofile("../tools/ci/testskip.lua")
+if SKIP.python("rarity_elements_test.lua", "the patch checks") then
 	local function runPatch(text)
 		local path = os.tmpname()
 		local f = assert(io.open(path, "wb"))

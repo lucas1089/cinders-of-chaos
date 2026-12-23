@@ -52,7 +52,7 @@ if csv then
     if f then f:close() end
   end
 else
-  print('note: client/tools/music_sources.csv not found from here; csv checks skipped')
+  error('client/tools/music_sources.csv was not found')
 end
 
 -- 4. points of interest

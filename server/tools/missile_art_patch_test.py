@@ -18,12 +18,14 @@ Run: python3 -I server/tools/missile_art_patch_test.py
 """
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(HERE, '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
+
 PATCHES = os.path.join(HERE, '..', 'src-patches')
 NAME = '0107-missile-art-offset.patch'
 FILES = ['src/game.h', 'src/game.cpp', 'src/player.h', 'src/protocolgame.h', 'src/protocolgame.cpp', 'src/luascript.h',
@@ -379,14 +381,14 @@ def real_code(src, patched):
     return ('#define PATCHED\n' if patched else '') + STUBS.replace('@PLAYER@', player) + '\n'.join(body) + MAIN
 
 
-def run_real(code, headers, td, name):
+def run_real(code, headers, td, name, compiler):
     """(exit code, stdout, stderr); exit 2 = does not compile"""
     d = os.path.join(td, name)
     for path, text in headers.items():
         write(os.path.join(d, path), text)
     write(os.path.join(d, 'main.cpp'), code)
     exe = os.path.join(d, 'main.exe')
-    if shutil.which('g++'):
+    if compiler.lower().replace('.exe', '').endswith('g++'):
         cmd = ['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-pedantic', 'main.cpp', '-o', exe]
     else:
         cmd = ['cl', '/nologo', '/std:c++17', '/EHsc', '/W3', '/WX', '/wd4505', '/utf-8', 'main.cpp', '/Fe:' + exe]
@@ -414,15 +416,15 @@ def check_tree(tree, parts):
     writers = [f for f in sorted(os.listdir(os.path.join(tree, 'src'))) if f.endswith(('.cpp', '.h'))
                and 'msg.addByte(0x85)' in read(os.path.join(tree, 'src', f))]
     check(writers == ['protocolgame.cpp'], 'one writer of packet 0x85 (got %s)' % writers)
-    if not (shutil.which('g++') or shutil.which('cl')):
-        print('SKIP the real code: no compiler')
+    compiler = testskip.which('g++', 'cl', part='the real code before and after')
+    if not compiler:
         return
     headers = {'chaoswidemissile.h': read(os.path.join(tree, 'src', 'chaoswidemissile.h'))}
     with tempfile.TemporaryDirectory() as td:
-        rc, old, err = run_real(real_code(before, False), headers, td, 'before')
+        rc, old, err = run_real(real_code(before, False), headers, td, 'before', compiler)
         check(rc == 0, 'real code before the patch (exit %d): %s' % (rc, old[-2000:] + err if rc == 2 else err))
         headers['chaosmissileart.h'] = '\n'.join(parts[FILES[-1]][0][1]) + '\n'
-        rc, new, err = run_real(real_code(after, True), headers, td, 'after')
+        rc, new, err = run_real(real_code(after, True), headers, td, 'after', compiler)
         check(rc == 0, 'real code after the patch (exit %d): %s' % (rc, new[-2000:] + err if rc == 2 else err))
     lines = old.splitlines()
     check(len(lines) == 3 * 3 * 8 * 2 * 10 * 4 and sum(' 85' in l for l in lines) > len(lines) * 0.8, 'the plain sends were made (%d)' % len(lines))
@@ -466,16 +468,15 @@ def main():
             want[name] = swap(base, hunks)
             check(want[name] is not None and swap(want[name], hunks, back=True) == base, name + ': applies on its own context and comes off again')
             write(os.path.join(td, *name.split('/')), base)
-        if shutil.which('patch'):
+        if testskip.which('patch', part='the patch program on the rebuilt files'):
             r = subprocess.run(['patch', '-d', td, '-p1', '--fuzz=0', '--binary', '-s', '-i', os.path.abspath(path)], capture_output=True, text=True)
             check(r.returncode == 0, 'applies with --fuzz=0: ' + r.stdout + r.stderr)
             if r.returncode == 0:
                 check(all(read(os.path.join(td, *n.split('/'))) == t for n, t in want.items()), 'the patch program gives the same files')
-        else:
-            print('SKIP the patch program: not installed')
 
-    if os.environ.get('SRC_TREE'):
-        check_tree(os.environ['SRC_TREE'], parts)
+    tree = testskip.given('SRC_TREE', 'the run on the real server tree')
+    if tree:
+        check_tree(tree, parts)
 
     if FAILS:
         print('%d failure(s)' % len(FAILS))

@@ -15,6 +15,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -143,7 +145,7 @@ def main():
     both = P.patch_death_keep(drop)[0]
     check(P.DEATHKEEP_MARKER in both and P.KEEPALL_MARKER in both, 'steps 15 and 19 together')
 
-    lua = shutil.which('luajit') or shutil.which('lua5.3')
+    lua = testskip.which('luajit', 'lua5.3')
     if not lua:
         print('gentle_death_patch_test: patch checks ok (no Lua interpreter for the run part)')
         return 0

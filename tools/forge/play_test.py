@@ -12,6 +12,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / "ci"))
+import testskip  # noqa: E402
 from core import play_store as P  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
@@ -195,7 +197,7 @@ class Play(unittest.TestCase):
     def test_helper(self):
         ran = 0
         for lua in ("luajit", "lua5.3"):
-            if not shutil.which(lua):
+            if not testskip.which(lua, part="the helper on a fake game"):
                 continue
             f = self.tmp / "glue.lua"
             f.write_text(f'HERE = "{HERE.as_posix()}"\n' + GLUE)

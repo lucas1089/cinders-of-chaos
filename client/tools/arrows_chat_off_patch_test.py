@@ -5,13 +5,14 @@ client/BASE.md "0269").
 Checks the file list and the hunk shape, applies the patch with patch --fuzz=0 on the three files rebuilt from its own old
 lines (BASE_TREE=DIR dry-runs it on a real tree with 0001-0267), then runs the new Lua under LuaJIT and Lua 5.3: the keys
 bound and released on a computer and on a phone, the chat default once per options file, and the stock M of the old map.
-Run: python3 -I client/tools/arrows_chat_off_patch_test.py (standard library; skips a part when patch or Lua is missing)."""
+Run: python3 -I client/tools/arrows_chat_off_patch_test.py (standard library; a missing tool: tools/ci/testskip.py)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -50,7 +51,7 @@ def side(path, sign):
     return ['\n'.join(l[1:].rstrip('\r') for l in body if l[0] in (' ', sign)) for _, body in hunks(path)]
 
 
-if shutil.which('patch'):
+if testskip.which('patch', part='the apply'):
     with tempfile.TemporaryDirectory() as d:
         for path in touched:
             lines = []
@@ -64,13 +65,11 @@ if shutil.which('patch'):
         r = subprocess.run(['patch', '-p1', '--fuzz=0', '-d', d, '-i', os.path.join(PATCHES, NAME)],
                            capture_output=True, text=True)
         check(r.returncode == 0, 'applies with --fuzz=0: ' + r.stdout + r.stderr)
-    base = os.environ.get('BASE_TREE')
+    base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
     if base:
         r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-d', base, '-i', os.path.join(PATCHES, NAME)],
                            capture_output=True, text=True)
         check(r.returncode == 0, 'applies on BASE_TREE: ' + r.stdout + r.stderr)
-else:
-    print('arrows_chat_off_patch_test: no patch, the apply skipped')
 
 bind, unbind = side(WALK, '+')
 bind = bind[bind.index('function bindKeys()'):] + '\nend\n'
@@ -124,7 +123,7 @@ endOfReset('chatOff') assert(calls == 1, 'WASD comes back after the reset of a C
 endOfReset('chatOn') on = false endOfReset('chatOff') assert(calls == 1, 'and only while WASD is on')
 modules = {} endOfReset('chatOff')
 ''' % (bind, unbind, once, again)
-found = [lua for lua in ('luajit', 'lua5.3') if shutil.which(lua)]
+found = [lua for lua in ('luajit', 'lua5.3') if testskip.which(lua, part='the new Lua in ' + lua)]
 for lua in found:
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, 'm.lua')
@@ -132,8 +131,6 @@ for lua in found:
             fh.write(LUA)
         r = subprocess.run([lua, path], capture_output=True, text=True)
         check(r.returncode == 0, 'the new Lua in %s: %s' % (lua, r.stdout + r.stderr))
-if not found:
-    print('arrows_chat_off_patch_test: no luajit or lua5.3, the Lua part skipped')
 
 if fails:
     print('arrows_chat_off_patch_test: %d failed' % fails)

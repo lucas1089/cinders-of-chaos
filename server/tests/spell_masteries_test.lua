@@ -292,7 +292,7 @@ if f then
 		eq(effect.customStats.comboMod, c.id, c.name .. ": the client's combo stat")
 	end
 else
-	print("note: client data not found, the client's names were not compared")
+	error("the client data of the repository was not found")
 end
 
 print(string.format("spell_masteries_test: %d checks OK", checks))

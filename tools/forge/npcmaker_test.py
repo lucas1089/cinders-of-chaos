@@ -17,6 +17,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import npcmaker_store as nm  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -92,7 +94,7 @@ class NpcMakerTest(unittest.TestCase):
         sys.path.insert(0, str(REPO_DIR / "server" / "tools"))
         import install_forge_npcs
         self.assertEqual(install_forge_npcs.read_npcs(str(self.repo / nm.REL)), [("old_ferryman", "Old Ferryman")])
-        runs = [(lua, test) for lua in ("luajit", "lua5.3") if shutil.which(lua) for test in ("forge_npcs_test", "npc_review_test", "i18n_test")]
+        runs = [(lua, test) for lua in ("luajit", "lua5.3") if testskip.which(lua, part="the server tests of the new NPC") for test in ("forge_npcs_test", "npc_review_test", "i18n_test")]
         with ThreadPoolExecutor(4) as pool:
             for run, r in zip(runs, pool.map(lambda q: subprocess.run([q[0], f"tests/{q[1]}.lua"], cwd=self.repo / "server", capture_output=True, text=True), runs)):
                 self.assertEqual(r.returncode, 0, f"{run}: {r.stdout[-1500:]}{r.stderr[-500:]}")

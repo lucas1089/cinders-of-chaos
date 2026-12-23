@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, 'patch_shop_prices.py')
@@ -69,7 +71,7 @@ check(code == 0 and read(path) == new and 'already' in out, 'second run changes 
 
 # the patched function, run: -1 goes out as 0, the shop list keeps -1
 for lua in ('luajit', 'lua5.3'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         script = 'local ShopModule = {}\n' + new + '''
 local list = {{id = 1, buy = 10, sell = -1, name = "a"}, {id = 2, buy = -1, sell = 5, name = "b"}, {id = 3, buy = 7, sell = 3, name = "c"}}
 local w = ShopModule.requestTrade(1, "", {}, {module = {npcHandler = {shopItems = list}}})

@@ -15,6 +15,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import closed_lists, hunt_store as hs  # noqa: E402
 from core.campaign_store import WORLD, CampaignStore, acts_of  # noqa: E402
@@ -75,7 +77,7 @@ class HuntTest(unittest.TestCase):
         return "\n".join(self.store.play(b)["problems"])
 
     def lua(self) -> str:
-        run = subprocess.run([shutil.which("luajit") or "lua5.3", "tests/forge_hunts_test.lua"], cwd=self.repo / "server", capture_output=True, text=True)
+        run = subprocess.run([testskip.which("luajit", "lua5.3", part="the hunt tables in the game") or "lua5.3", "tests/forge_hunts_test.lua"], cwd=self.repo / "server", capture_output=True, text=True)
         return run.stdout + run.stderr
 
     def test_the_page_has_what_it_shows(self) -> None:

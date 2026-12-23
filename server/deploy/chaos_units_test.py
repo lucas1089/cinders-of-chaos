@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 fails = []
@@ -162,7 +164,7 @@ if len(stop) == 1:
         shutil.rmtree(tmp, ignore_errors=True)
 
 # systemd's own parser, when available (unknown directives, bad values; missing binaries are not our business here)
-if shutil.which('systemd-analyze'):
+if testskip.which('systemd-analyze'):
     for path in units:
         r = subprocess.run(['systemd-analyze', 'verify', path], capture_output=True, text=True)
         bad = [l for l in (r.stdout + r.stderr).splitlines()

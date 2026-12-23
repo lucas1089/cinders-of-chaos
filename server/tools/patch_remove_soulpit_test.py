@@ -22,6 +22,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -441,7 +443,7 @@ print(reg)
 
 
 def luajit_run(harness, *files):
-    exe = shutil.which('luajit')
+    exe = testskip.which('luajit')
     if not exe:
         return None
     fd, path = tempfile.mkstemp(suffix='.lua')
@@ -456,8 +458,7 @@ def luajit_run(harness, *files):
 
 
 def part2():
-    if not shutil.which('luajit'):
-        print('patch_remove_soulpit_test: luajit not found, part 2 skipped')
+    if not testskip.which('luajit'):
         return
     root = tempfile.mkdtemp(prefix='soulpit_test_lua_')
     try:

@@ -12,6 +12,8 @@
 import math
 import os
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -78,7 +80,7 @@ def test_emulation():
     try:
         import numpy as np
     except ImportError:
-        print('skip emulation: no numpy')
+        testskip.skip('numpy', 'emulation')
         return
     t = F.read_table()
     row = [r for r in t if r['key'] == 'caelith' and r['phase'] == '1'][0]
@@ -149,7 +151,7 @@ def test_void_motes():
     try:
         import numpy as np
     except ImportError:
-        print('skip void emulation: no numpy')
+        testskip.skip('numpy', 'void emulation')
         return
     im = _canvas()
     body = im[..., 3] == 255

@@ -17,6 +17,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import season_store as ss  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -141,7 +143,7 @@ class SeasonEditorTest(unittest.TestCase):
 
     def test_both_interpreters(self) -> None:
         texts = "\n--NEXT--\n".join((REPO_DIR / p).read_text(encoding="utf-8") for p in (ss.PASS, ss.SEASON, ss.POWERS)).encode("utf-8")
-        have = [x for x in ("luajit", "lua5.3") if shutil.which(x)]
+        have = [x for x in ("luajit", "lua5.3") if testskip.which(x, part="the season in " + x)]
         got = {subprocess.run([x, str(FORGE_DIR / "season.lua")], cwd=REPO_DIR / "server", input=texts, capture_output=True, check=True).stdout for x in have}
         self.assertEqual(len(got), 1)
 

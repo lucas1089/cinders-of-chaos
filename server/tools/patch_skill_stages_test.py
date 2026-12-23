@@ -12,6 +12,8 @@ import os
 import re
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -159,7 +161,7 @@ if os.path.isfile(real):
               'real copy: stages from 101 x5, the others as they were')
     check(r.count('onGainSkillTries') == text.count('onGainSkillTries'), 'real copy: the callback is untouched')
 else:
-    print('no real base copy at %s (skipped)' % real)
+    testskip.skip('/tmp/wk/srv', 'the stages file of a real base copy')
 
 if fails:
     print('patch_skill_stages_test: %d FAILED' % len(fails))

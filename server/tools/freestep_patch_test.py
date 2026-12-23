@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'src-patches')
@@ -128,7 +130,7 @@ def main():
                 for k, (old, _) in enumerate(hs):
                     out.write(''.join('// filler %d.%d\n' % (k, j) for j in range(8)))
                     out.write('\n'.join(old) + '\n')
-        if shutil.which('patch'):
+        if testskip.which('patch'):
             r = subprocess.run(['patch', '-p1', '--fuzz=0', '-s', '-i', os.path.join(PATCHES, NAME)], cwd=tmp,
                                capture_output=True, text=True)
             check(r.returncode == 0, 'applies with --fuzz=0 to a tree rebuilt from its context: ' + r.stdout + r.stderr)
@@ -153,12 +155,10 @@ def main():
                 creature = open(os.path.join(tmp, 'src/creature.cpp'), encoding='utf-8').read()
                 check('stepDuration *= 1.5;' in creature, "a monster's diagonal stays the stock one")
                 check(os.path.exists(os.path.join(tmp, 'src/chaosfreestep.h')), 'the header is written')
-        else:
-            print('patch tool not found: the apply step is skipped')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    tree = os.environ.get('SRC_TREE')
-    if tree and shutil.which('patch'):
+    tree = testskip.given('SRC_TREE', 'the run on the real server tree')
+    if tree and testskip.which('patch'):
         r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-i', os.path.join(PATCHES, NAME)], cwd=tree,
                            capture_output=True, text=True)
         check(r.returncode == 0, 'dry run on SRC_TREE: ' + r.stdout + r.stderr)

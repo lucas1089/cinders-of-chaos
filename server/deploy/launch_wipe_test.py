@@ -19,13 +19,14 @@ import io
 import json
 import os
 import re
-import shutil
 import sqlite3
 import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -456,9 +457,9 @@ class SqlTests(Base):
         on SQLite with the spent balances above)"""
         with open(os.path.join(REPO, 'server', 'sql', 'chaos_zz_coin_buckets.sql'), encoding='utf-8') as f:
             self.assertIn('SUM(%s) AS `back`' % lw.reversed_coins_sql().replace("'", "''"), f.read())
-        lua = shutil.which('luajit') or shutil.which('lua5.3')
+        lua = testskip.which('luajit', 'lua5.3')
         if not lua:
-            self.skipTest('no luajit or lua5.3')
+            self.skipTest(testskip.skip('luajit or lua5.3', 'the net of the game'))
         code = ('dofile("data/scripts/chaos/coin_buckets_core.lua") local B = ChaosCoinBuckets '
                 'print(B.reversedSql("p", "o")) for a = 1, 6 do '
                 'print(B.paidNetSql("chaos_coin_orders", "chaos_coin_payments", a)) end')

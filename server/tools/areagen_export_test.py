@@ -6,6 +6,8 @@ spawn point, and the same config gives the same bytes. Needs LuaJIT (LUAJIT=... 
     python3 -I server/tools/areagen_export_test.py
 """
 import os, sys, re
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import areagen_export as ax
@@ -68,7 +70,7 @@ try:  # the dat reader needs numpy and Pillow: the checks job has neither, the a
     import check_pair_test as cpt  # noqa: E402
     from datspr import Dat  # noqa: E402
 except ImportError as e:
-    print('areagen export: draws_nothing on a synthetic pair skipped (%s); the fx venv runs it' % e)
+    testskip.skip('numpy', 'areagen export: draws_nothing on a synthetic pair skipped (%s); the fx venv runs it')
 else:
     syn = Dat(cpt.dat_bytes([cpt.entry(b'', [cpt.group([1])]), cpt.entry(b'', [cpt.group([0, 0], phases=2)]),
                              cpt.entry(b'', [cpt.group([0, 3], phases=2)])], [], [], []))

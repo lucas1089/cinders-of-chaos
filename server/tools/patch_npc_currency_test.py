@@ -9,6 +9,8 @@ line becomes the setsReply call, the ServerOpcodes of global.lua move off 125, a
 alone (and reported when it names the opcode), CRLF is kept, a dry run writes nothing, a second run changes nothing,
 and every patched script still parses in LuaJIT and Lua 5.3 (when they are installed). No base server needed."""
 import os, shutil, subprocess, sys, tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -99,7 +101,7 @@ def read(path):
 
 def parses(path):
     for exe in ('luajit', 'lua5.3'):
-        if shutil.which(exe):
+        if testskip.which(exe):
             code = 'local f, e = loadfile([==[%s]==]); if not f then io.stderr:write(e); os.exit(1) end' % path
             r = subprocess.run([exe, '-e', code], capture_output=True, text=True)
             if r.returncode != 0:

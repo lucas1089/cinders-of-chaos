@@ -14,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 import zlib
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -173,7 +175,7 @@ def test_format2():
     if lengths == [0x13B, 0x1DD]:
         eq(made, vec, "encrypt --format 2 writes the vector")
     else:
-        print("note: this zlib (%s) deflates the vector chunks to %r bytes; the byte compare is skipped" % (
+        testskip.skip("zlib", "the byte compare of the vector (zlib %s deflates its chunks to %r bytes)" % (
             zlib.ZLIB_RUNTIME_VERSION, lengths))
     eq(made[:64], vec[:64], "v2 header")
     eq(E.decrypt_bytes(KP, made), plain, "v2 round trip")

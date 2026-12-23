@@ -8,10 +8,11 @@ pre-transaction cached rows instead of its own uncommitted writes.
 Run: python3 -I server/tools/login_prefetch_txn_patch_test.py
 """
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'src-patches')
@@ -51,7 +52,7 @@ def main():
     if OLD_LINE not in base_text:
         return fail('0031 does not contain expected prefetch guard line')
 
-    if shutil.which('patch'):
+    if testskip.which('patch'):
         with tempfile.TemporaryDirectory() as td:
             src_dir = os.path.join(td, 'src')
             os.makedirs(src_dir)

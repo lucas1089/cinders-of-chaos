@@ -23,6 +23,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'src-patches')
@@ -142,7 +144,7 @@ for level in (1, 8, 20, 100, 500, 1000, 2500):
             eq(patched(level, skill, 7.0, 1.0, factor), stock(level, skill, 7, factor), 'no change at attack 7 / 1: level %d skill %d factor %s' % (level, skill, factor))
 
 # optional: the dry run on a patched source tree
-tree = os.environ.get('SRC_TREE')
+tree = testskip.given('SRC_TREE', 'the run on the real server tree')
 if tree:
     tmp = tempfile.mkdtemp(prefix='fistpatch')
     try:

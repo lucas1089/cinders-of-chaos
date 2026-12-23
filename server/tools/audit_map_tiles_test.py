@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -38,7 +40,7 @@ check(R.blocking_on_special([5, 6], {300}, lambda i: True) == [], 'no special it
 # ---- the ports of the Lua rules: all 256 border patterns and all 16 wall patterns
 LUA = None
 for cand in ('luajit', 'lua5.3', 'lua'):
-    if shutil.which(cand):
+    if testskip.which(cand):
         LUA = cand
         break
 if LUA:

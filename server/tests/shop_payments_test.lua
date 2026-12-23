@@ -58,7 +58,7 @@ if f then
 		eq(php:match("define%('CHAOS_LEGAL_DONATION_" .. key .. "', '([^']*)'%)"), s, key .. " = website")
 	end
 else
-	print("note: website folder not found, refund sentences compared to the website skipped")
+	error("the website folder of the repository was not found")
 end
 en, pt = P.terms()
 eq(en, P.BEFORE_EN .. " Donation Terms on the website: page?plugin=chaos&p=legal&doc=donations", "terms before en")

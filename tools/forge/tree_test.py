@@ -15,6 +15,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import tree_store as ts  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -22,7 +24,7 @@ from core.configs_store import ConfigsStore  # noqa: E402
 from core.file_plan import PlanError  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
 
-LUA = shutil.which("luajit") or shutil.which("lua5.3")
+LUA = testskip.which("luajit", "lua5.3", part="the tree in the game")
 MOD = "client/overlay/modules/game_passivetree"
 
 

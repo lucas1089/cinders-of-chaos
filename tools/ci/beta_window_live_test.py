@@ -27,6 +27,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 import beta_window_live as W  # noqa: E402
+import testskip  # noqa: E402
 
 L, LQ = W.L, W.LQ
 CHAOS = os.path.join(REPO, 'server', *W.LUA)
@@ -611,10 +612,10 @@ class Probe(unittest.TestCase):
         self.assertIn(W.PROBE_LINES[1], text)
         self.assertNotIn('db.', text, 'the probe reads and writes no table')
 
-    @unittest.skipIf(os.name == 'nt', 'Lua runs in CI')
+    @unittest.skipUnless(testskip.have(os.name != 'nt', 'POSIX', 'the probe on the core, Lua runs in CI'), 'Lua runs in CI')
     def test_the_probe_on_the_games_own_core(self):
         f = W.beta_facts(CONFIG, ZONE)
-        found = [lua for lua in ('luajit', 'lua5.3') if shutil.which(lua)]
+        found = [lua for lua in ('luajit', 'lua5.3') if testskip.which(lua)]
         self.assertTrue(found, 'no luajit and no lua5.3 here')
         times = (f['from'] - 60, f['from'], f['to'], f['to'] + 1)
         for lua in found:

@@ -21,6 +21,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import sounds_store as so  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -28,7 +30,7 @@ from core.configs_store import ConfigsStore  # noqa: E402
 from core.file_plan import PlanError  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
 
-FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+FFMPEG = bool(testskip.which("ffmpeg", part="the cuts of a recording") and testskip.which("ffprobe", part="the cuts of a recording"))
 PAGE = "https://freesound.org/people/some.one/sounds/123456/"
 FREE, OWN = {"title": "Big Fire", "url": PAGE, "cc0": True}, {"title": "My hit", "own": True}
 
@@ -99,13 +101,13 @@ class SoundsTest(unittest.TestCase):
         with self.assertRaisesRegex(PlanError, "feito por código"):
             self.store.cut({"key": "music/music_boss", "id": "0" * 16, "start": 0, "length": 300})
 
-    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")  # not a skip: FFMPEG is asked of testskip above
     def test_what_is_no_sound(self) -> None:
         for data in (b"", b"hello", b"#EXTM3U\n#EXTINF:1,\nfile:///etc/passwd\n", b"ffconcat version 1.0\nfile /etc/hostname\n"):
             with self.assertRaises(PlanError):
                 self.store.upload(data)
 
-    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")  # not a skip: FFMPEG is asked of testskip above
     def test_a_recording_in_every_kind(self) -> None:
         up = self.store.upload(recording())
         self.assertAlmostEqual(up["seconds"], 1.5, 2)
@@ -144,7 +146,7 @@ class SoundsTest(unittest.TestCase):
                 subprocess.run(m["cmd"], cwd=self.repo, capture_output=True)
         self.assertEqual([str(p) for p, v in before.items() if p.read_bytes() != v], [])
 
-    @unittest.skipUnless(FFMPEG and shutil.which("git"), "needs ffmpeg and git")
+    @unittest.skipUnless(FFMPEG and testskip.which("git", part="the cuts of a recording"), "needs ffmpeg and git")
     def test_a_trial_leaves_the_real_file_alone(self) -> None:
         try:
             up, path = self.store.upload(recording()), self.store.path("game/crit_1")

@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -230,7 +232,7 @@ WANT = ['fused_success|29619 left= reward=1',
         'invalid_item|This item cannot be fused. left=ppp reward=0']
 ran = 0
 for name in ('luajit', 'lua5.3'):
-    exe = shutil.which(name)
+    exe = testskip.which(name)
     if not exe:
         continue
     ran += 1

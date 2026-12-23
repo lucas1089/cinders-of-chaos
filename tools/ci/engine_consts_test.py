@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -113,7 +115,7 @@ class Committed(unittest.TestCase):
         got = g.probe_problems(p)
         self.assertEqual(len(got), 2)
 
-    @unittest.skipUnless(os.environ.get('ENGINE_SRC'), 'ENGINE_SRC=DIR (the base engine src/) not set')
+    @unittest.skipUnless(testskip.given('ENGINE_SRC', 'the constants against the engine source'), 'ENGINE_SRC=DIR (the base engine src/) not set')
     def test_engine_source(self):
         with open(g.OUT, encoding='utf-8') as f:
             self.assertEqual(g.render(g.derive(os.environ['ENGINE_SRC'])), f.read())
@@ -137,9 +139,9 @@ class Compat(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertTrue(got[0].endswith(':2 CONST_ME_NOSUCH'))
 
-    @unittest.skipUnless(shutil.which('lua5.3') or shutil.which('luajit'), 'no lua')
+    @unittest.skipUnless(testskip.which('lua5.3', 'luajit'), 'no lua')
     def test_compat_runs(self):
-        lua = shutil.which('lua5.3') or shutil.which('luajit')
+        lua = testskip.which('lua5.3', 'luajit')
         consts = os.path.join(HERE, 'engine_consts.lua')
         code = ('local E = dofile(%r) for k, v in pairs(E.ME) do _G["CONST_ME_" .. k] = v end '
                 'for k, v in pairs(E.ANI) do _G["CONST_ANI_" .. k] = v end CONST_ME_STORM = 5 dofile(%r) '
@@ -172,7 +174,7 @@ end
 '''
 
 
-@unittest.skipUnless(shutil.which('lua5.3'), 'lua5.3 not found')
+@unittest.skipUnless(testskip.which('lua5.3'), 'lua5.3 not found')
 class ProbeRun(unittest.TestCase):
     def setUp(self):
         self.root = c.make_root()

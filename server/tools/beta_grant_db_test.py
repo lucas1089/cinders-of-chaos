@@ -21,7 +21,6 @@ without them, an error with --require, as in CI)
 import os
 import random
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,6 +31,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import fresh_db_check as F  # noqa: E402
+sys.path.append(os.path.join(SERVER, '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 COINS = 500
 fails = []
@@ -431,14 +432,16 @@ def test_killed_database(w):
 
 
 def main():
-    lua = shutil.which('luajit') or shutil.which('lua5.3')
+    need = 1 if '--require' in sys.argv else 0
+    lua = testskip.which('luajit', 'lua5.3', part='the starter coins on a real database')
     try:
         import pymysql
     except ImportError:
-        pymysql = None
-    if not (F.which('mariadb-install-db', 'mysql_install_db') and F.which('mariadbd') and lua and pymysql):
-        print('beta_grant_db_test: MariaDB, pymysql or Lua not found, skipped')
-        return 1 if '--require' in sys.argv else 0
+        testskip.skip('pymysql', 'the starter coins on a real database')
+        return need
+    db = F.which('mariadb-install-db', 'mysql_install_db') and F.which('mariadbd')
+    if not (testskip.have(db, 'MariaDB', 'the starter coins on a real database') and lua):
+        return need
     with tempfile.TemporaryDirectory() as tmp:
         w = World(pymysql, lua, tmp)
         try:

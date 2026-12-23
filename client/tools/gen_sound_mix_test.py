@@ -5,10 +5,11 @@ files are decoded again and their loudest 50 ms held to the tables.
   python3 -I client/tools/gen_sound_mix_test.py
 """
 import os
-import shutil
 import subprocess
 import sys
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -53,7 +54,7 @@ class Levels(unittest.TestCase):
         self.assertIn("['b/x'] = -12.0,", text)
         self.assertTrue(text.rstrip().endswith('}'))
 
-    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'no ffmpeg')
+    @unittest.skipUnless(testskip.which('ffmpeg') and testskip.which('ffprobe'), 'no ffmpeg')
     def test_heavy_and_event_levels_measured(self):
         # the generators record what the files decode to (the window at the file's own rate)
         for name, level in L.HEAVY_LEVELS.items():

@@ -12,10 +12,11 @@ x >= 0, a tall one flipped up at y >= 0, a small tooltip keeps the base place, o
 Run: python3 -I client/tools/tooltip_clamp_patch_test.py (standard library; skips the Lua part when no Lua is found)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -87,7 +88,7 @@ eq(x, 0, 'wider than the screen: starts at 0')
 os.exit(fails == 0 and 0 or 1)
 '''
 
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, 't.lua')
@@ -97,8 +98,6 @@ if lua:
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'the clamp in ' + os.path.basename(lua))
-else:
-    print('tooltip_clamp_patch_test: no luajit or lua5.3, the Lua part skipped')
 
 if fails:
     print('tooltip_clamp_patch_test: %d failed' % fails)

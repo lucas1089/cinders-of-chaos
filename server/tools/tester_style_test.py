@@ -286,12 +286,8 @@ for k in ('show_look', 'show_piece', 'show_mount', 'show_buy'):
     ok(k in SOC.LINES and SOC.LINES[k]['pt'] and SOC.LINES[k]['en'], 'the line %s is a line of the talk' % k)
 ok(any('olha minha {what} nova' == x for x in SOC.LINES['show_piece']['pt']), '"olha minha asa nova"')
 _allw = [x for k in STY.LINES.values() for lang in k.values() for x in lang]
-try:
-    import check_names as CN  # noqa: E402
-except ImportError:
-    CN = None
-if CN is not None:
-    eq([x for x in _allw if CN.name_hit(x)], [], 'no line names another game or server (check_names.py)')
+import check_names as CN  # noqa: E402
+eq([x for x in _allw if CN.name_hit(x)], [], 'no line names another game or server (check_names.py)')
 ok(all(len(x) <= 40 and x.encode('latin-1', 'replace').decode('latin-1') == x for x in _allw), 'short lines that fit the protocol')
 _tk = SOC.Talker('Tester Aaa', 1, {'main': 'social', 'mix': {'social': 1.0}})
 _tk.next_ok = 0.0

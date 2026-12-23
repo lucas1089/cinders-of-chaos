@@ -104,6 +104,8 @@ import subprocess
 import sys
 import tempfile
 import time
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, 'chaos-ctl.sh')
@@ -156,7 +158,7 @@ failures = 0
 def fake_tfs(path):
     """A process named tfs: a copy of bash (a multi-call coreutils will not run a renamed sleep).
     Run it as [path, '-c', 'sleep N; :'] so bash stays the process and SIGUSR1 ends it."""
-    shutil.copy(shutil.which('bash'), path)
+    shutil.copy(testskip.which('bash'), path)
     os.chmod(path, 0o755)
 
 
@@ -1406,7 +1408,7 @@ def test_botmap():
         shutil.copy(os.path.join(HERE, '..', 'tools', 'bot_live.py'), os.path.join(repo, 'server', 'tools', 'bot_live.py'))
         # python3 wrapper: the CI runner of this test has no numpy / Pillow, the tool is a stub, so the dependency check of
         # botmap-build is answered yes and every other call goes to the real python3
-        py3 = shutil.which('python3')
+        py3 = testskip.which('python3')
         pywrap = '#!/bin/bash\nif [ "$1" = -I ] && [ "$2" = -c ] && [ "$3" = "import numpy, PIL" ]; then exit 0; fi\nexec %s "$@"\n' % py3
         for name, body in (('systemctl', SYSTEMCTL), ('mysql', MYSQL), ('python3', pywrap)):
             pth = os.path.join(stub, name)
@@ -1508,7 +1510,7 @@ def test_botmap():
         broken = os.path.join(tmp, 'broken')
         os.makedirs(broken)
         with open(os.path.join(broken, 'python3'), 'w') as f:
-            f.write('#!/bin/bash\nfor a in "$@"; do [ "$a" = "import numpy, PIL" ] && exit 1; done\nexec ' + shutil.which('python3') + ' "$@"\n')
+            f.write('#!/bin/bash\nfor a in "$@"; do [ "$a" = "import numpy, PIL" ] && exit 1; done\nexec ' + testskip.which('python3') + ' "$@"\n')
         os.chmod(os.path.join(broken, 'python3'), 0o755)
         n0 = len(calls())
         r = run('botmap-build', extra={'PATH': broken + ':' + env['PATH']})

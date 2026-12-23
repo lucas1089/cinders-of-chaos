@@ -15,6 +15,8 @@ from pathlib import Path
 
 FORGE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(FORGE_DIR.parent / "ci"))
+import testskip  # noqa: E402
 
 import learn_maps  # noqa: E402
 from core import map_learn as L  # noqa: E402
@@ -125,7 +127,7 @@ class PictureTests(unittest.TestCase):
             import numpy as np
             from PIL import Image  # noqa: F401
         except ImportError:
-            self.skipTest("needs Pillow and numpy")
+            self.skipTest(testskip.skip("numpy and Pillow", "the picture lessons"))
         self.np = np
         self.looks = json.loads(learn_maps.MODEL.read_text(encoding="utf-8"))["looks"]
 

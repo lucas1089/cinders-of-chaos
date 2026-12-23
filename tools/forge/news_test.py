@@ -16,6 +16,8 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import news_store as nw  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -137,7 +139,7 @@ class NewsTest(unittest.TestCase):
         try:
             self.assertFalse((folder / "_2026-12-21.md").exists() or (folder / "_2026-12-21.pt-br.md").exists())
             self.assertTrue((folder / "2026-12-21.pt-br.md").is_file())
-            lua = shutil.which("luajit") or shutil.which("lua5.3")
+            lua = testskip.which("luajit", "lua5.3", part="the patch notes in the game")
             if lua:
                 shutil.copytree(REPO_DIR / "server/data/lib", self.repo / "server/data/lib", dirs_exist_ok=True)
                 shutil.copytree(REPO_DIR / "server/data/scripts", self.repo / "server/data/scripts", dirs_exist_ok=True)

@@ -9,6 +9,8 @@ import re
 import sys
 import time
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -12723,7 +12725,7 @@ class Live663(unittest.TestCase):
         import os
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'lib', 'chaos_equip_rules.lua')
         if not os.path.exists(path):
-            self.skipTest('the file is written by the install step equiprules: not in the repository')
+            self.skipTest(testskip.skip('chaos_equip_rules.lua', 'the rules file of an installed server'))
         rules = TX.parse_equip_rules(open(path, encoding='latin-1').read())
         self.assertTrue(rules and len(rules['rule']) > 100 and len(rules['sets']) > 5)
 
@@ -13219,7 +13221,7 @@ class RealmWarClosed(unittest.TestCase):
     def test_the_model_gain_passes_and_a_wrong_one_fails(self):
         M, cfg = TX.realmwar_model_cfg()
         if M is None:
-            self.skipTest('no luajit or lua5.3')
+            self.skipTest(testskip.skip('luajit or lua5.3', 'the model gain'))
         b = self.state()
         want = M.expected_gain(cfg, 'rift', 15, 1600, b, self.NOW)
         self.assertGreater(want, 0)

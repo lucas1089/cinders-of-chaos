@@ -116,13 +116,8 @@ local STOCK = table.concat({
 }, "\r\n")
 
 -- ---------------------------------------------------------------- the tool
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("potions_patch_test: python3 not found, skipped")
+local SKIP = dofile("../tools/ci/testskip.lua")
+if not SKIP.python("potions_patch_test.lua", "the whole test") then
 	return
 end
 

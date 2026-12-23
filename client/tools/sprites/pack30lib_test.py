@@ -203,11 +203,8 @@ check(P.tiles_of_px(1) == 1 and P.tiles_of_px(32) == 1 and P.tiles_of_px(33) == 
 # ------------------------------------------------------------------------------------------------ palettes
 check(all(P.rgb_to_outfit_index(P.outfit_rgb(i)) == i for i in range(133)), 'outfit palette: every colour maps to itself')
 check(len(set(P.OUTFIT_TABLE)) == 133, 'outfit palette: 133 distinct colours')
-try:
-    import compose_outfit as CO
-    check(all(P.outfit_rgb(i) == CO.outfit_colour(i) for i in range(133)), 'outfit palette: same table as compose_outfit')
-except ImportError:
-    print('skip: compose_outfit not importable')
+import compose_outfit as CO  # noqa: E402
+check(all(P.outfit_rgb(i) == CO.outfit_colour(i) for i in range(133)), 'outfit palette: same table as compose_outfit')
 check(P.rgb_to_outfit_index((255, 255, 255)) == 0 and P.rgb_to_outfit_index((0, 0, 0)) == 114, 'outfit palette: white 0, black 114')
 check(all(P.rgb_to_minimap_index(P.minimap_rgb(i)) == i for i in range(1, 216)), 'minimap cube: 215 colours map to themselves')
 check(P.rgb_to_minimap_index((0, 0, 0)) == 1 and P.rgb_to_minimap_index((255, 255, 255)) == 215, 'minimap cube: 0 is transparent, never returned')

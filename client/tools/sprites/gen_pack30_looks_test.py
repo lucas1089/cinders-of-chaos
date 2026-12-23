@@ -271,11 +271,8 @@ def test_limits_and_overrides():
 
 
 def test_committed():
-    """the committed tables, when present, agree with each other and with pack30_looks.files (no sources needed)."""
+    """the committed tables agree with each other and with pack30_looks.files (no sources needed)."""
     p = G.Paths()
-    if not os.path.isfile(p.things):
-        print('note: no committed pack30_looks.csv yet, skipped')
-        return
     bad = G.check_tables(p, None)
     check(not bad, 'committed looks tables: %s' % bad[:3])
     rows = list(__import__('csv').DictReader(open(p.things, newline='')))

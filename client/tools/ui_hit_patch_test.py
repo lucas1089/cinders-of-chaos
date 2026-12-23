@@ -18,6 +18,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -112,10 +114,10 @@ for name, files in SPECS.items():
                            capture_output=True, text=True)
         check(r.returncode == 0, '%s: applies to its own context (%s)' % (name, (r.stdout + r.stderr).strip()[-200:]))
     except FileNotFoundError:
-        print('patch not found: apply check skipped')
+        testskip.skip('patch', 'the apply on its own context')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    base = os.environ.get('BASE_TREE')
+    base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
     if base:
         r = subprocess.run(['patch', '-p1', '--dry-run', '--fuzz=0', '-d', base, '-i', os.path.join(PATCHES, name)],
                            capture_output=True, text=True)

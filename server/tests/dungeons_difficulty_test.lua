@@ -26,7 +26,7 @@ if f then
 		eq(D.panelText(i), t, "difficulty " .. i .. " matches the client panel")
 	end
 else
-	print("(client overlay not found: the panel comparison is skipped)")
+	error("the client overlay of the repository did not load")
 end
 
 -- scaling
@@ -108,7 +108,7 @@ if okCfg and type(agc) == "table" then
 	end
 	eq(n >= 5, true, "the Vault and the generated dungeons 6-9 have curves (" .. n .. ")")
 else
-	print("(areagen_config.lua not loaded: the per-dungeon check is skipped)")
+	error("areagen_config.lua did not load")
 end
 
 -- the client's copy of the table (game_dungeons/dungeonsview.lua, shown with a dungeon's own health) is this table
@@ -122,7 +122,7 @@ if okView and DungeonsView then
 		eq(DungeonsView.panelText(d, nil), D.panelText(d), "client default text " .. d)
 	end
 else
-	print("(client dungeonsview.lua not found: the client table comparison is skipped)")
+	error("client dungeonsview.lua did not load")
 end
 
 -- the boss chest of the generated dungeons: more and better every step, gold by the difficulty's gold bonus

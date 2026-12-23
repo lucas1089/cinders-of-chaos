@@ -38,6 +38,8 @@ import tempfile
 import urllib.parse
 import threading
 import zipfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, 'publish_client_update.sh')
@@ -238,7 +240,7 @@ def main():
         # answers 302 with a signed address, the signed address hands out $STUB_ZIP / $STUB_APK / $STUB_APK_INFO.
         # Every call with -K (the config on stdin) is logged: the lines of the config, the arguments; any other call
         # goes to the real curl
-        real_curl = shutil.which('curl')
+        real_curl = testskip.which('curl')
         with open(os.path.join(stub, 'curl'), 'w') as f:
             f.write('''#!/usr/bin/env python3
 import os, re, shutil, sys

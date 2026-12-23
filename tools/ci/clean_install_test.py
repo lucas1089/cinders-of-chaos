@@ -13,6 +13,8 @@ import shutil
 import sys
 import tempfile
 import unittest
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -115,7 +117,7 @@ class FileState(Folder):
     def test_a_new_time_alone_is_no_change(self):
         self.assertEqual(self.changed(lambda: os.utime(os.path.join(self.server, 'config.lua'), (1, 1))), [])
 
-    @unittest.skipIf(os.name == 'nt', 'permission bits and links need POSIX')
+    @unittest.skipUnless(testskip.have(os.name != 'nt', 'POSIX', 'the permission bits and links'), 'needs POSIX')
     def test_mode_and_link(self):
         os.symlink('items.xml', os.path.join(self.server, 'data', 'link'))
 

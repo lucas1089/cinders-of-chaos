@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -134,9 +136,8 @@ print('ok new')
 
 
 def run_lua():
-    interpreters = [i for i in ('luajit', 'lua5.3') if shutil.which(i)]
+    interpreters = [i for i in ('luajit', 'lua5.3') if testskip.which(i)]
     if not interpreters:
-        print('skip: no luajit or lua5.3')
         return
     tmp = tempfile.mkdtemp(prefix='chardata-folder-')
     try:
@@ -177,7 +178,7 @@ def scan_tree(base):
 
 
 run_lua()
-if os.environ.get('BASE_TREE'):
+if testskip.given('BASE_TREE', 'the dry run on the real client tree'):
     scan_tree(os.environ['BASE_TREE'])
 if fails:
     print('%d failure(s)' % fails)

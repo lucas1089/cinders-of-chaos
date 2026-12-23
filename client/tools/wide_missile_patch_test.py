@@ -17,6 +17,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -79,7 +81,7 @@ for h in re.split(r'(?m)^(?=@@ )', body)[1:]:
         trail += 1
     check(lead == trail and lead >= 2, 'hunk %r has %d leading and %d trailing context lines' % (h.splitlines()[0][:40], lead, trail))
 
-patch = shutil.which('patch')
+patch = testskip.which('patch')
 if patch:
     tmp = tempfile.mkdtemp()
     try:
@@ -98,7 +100,7 @@ if patch:
             check('CHAOS_CAPABILITY2_MISSILE_U16' in open(path, encoding='utf-8').read(), 'applied')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-base = os.environ.get('BASE_TREE')
+base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
 if base:
     r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-i', os.path.join(PATCHES, NAME)], cwd=base, capture_output=True, text=True)
     check(r.returncode == 0, 'patch --dry-run on BASE_TREE: ' + r.stdout + r.stderr)

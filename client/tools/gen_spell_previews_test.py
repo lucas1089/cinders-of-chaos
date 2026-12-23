@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_spell_previews as g  # noqa: E402
@@ -55,7 +57,7 @@ check(text.index('[200]') < text.index('[300]'), 'rows sorted by id')
 check('{ "m", 2, 0, 0, 1, 0, 0 }' in text and '{ "a", 9, 100 }' in text, 'steps written')
 check('dist = %d' % g.DIST in text, 'distance written')
 for lua in ('luajit', 'lua5.3'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         d = tempfile.mkdtemp()
         try:
             path = os.path.join(d, 'data.lua')
@@ -70,7 +72,7 @@ for lua in ('luajit', 'lua5.3'):
 # the probe does not read the wall clock: a second that ticks between two reads of one run gave Glacial Doom its cast
 # effect again at 100 ms (CI, 2026-12-11). Run the real probe with a clock that ticks a second on every read (LUA_INIT runs
 # before the probe) and with the plain clock: the same lines.
-if shutil.which('lua5.3'):
+if testskip.which('lua5.3'):
     fx = g.fx
     spell = [s for s in fx.chaos_spells() if s['id'] == 146]
     check(len(spell) == 1, 'Glacial Doom found')
