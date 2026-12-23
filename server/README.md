@@ -15486,6 +15486,23 @@ NPCs made on the Forge page `NPCs` > `+ Novo NPC` (tools/forge/README.md "Montar
 - **Tests:** `tests/forge_npcs_test.lua` (the real list, the rules, the real script on a small NPC library, the placement),
   `tests/npc_review_test.lua`, `tools/install_forge_npcs_test.py`, `tools/forge/npcmaker_test.py`. Not seen on a running server.
 
+## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
+
+Loot handed out on the Forge page `Itens` > `Saque em massa` (tools/forge/README.md "Saque em massa (O1084)"). Empty until the owner saves one.
+
+- **Config:** one row a monster in `forge_loot_config.lua`: level, boss, `{id, chance, most, "gear"}`. At startup every row goes on its monster
+  type with `MonsterType:addLoot`, so stock monsters take rows too and no monster file changes. Items of pairs 108 and 113 wait for their
+  `chaosClientPair`. A missing monster or item is said once in the log.
+- **Gold (`forge_loot_core.lua`):** kills an hour (`tools/spawn_tuning.json`) x chance x count x price x what the corpse keeps
+  (`pace_core.lua`), gear with its average rarity and item level, against `hunt_gold_config.lua`. A monster's rows add at most `maxShare`
+  (5%) to the hour of its level; a boss counts one kill. Computed, not measured.
+- **Prices:** fixed rows of `data/items/item_price_rules.csv` (note "Forge loot (O1084)"), then `gen_item_prices.py`. A price stays when the
+  item leaves the loot, for the copies players hold.
+- **Junk loot:** the owner took 52 sell-only items out of the loot on 2026-10-20 ("Junk loot"). Most items on offer here only sell too, so
+  the drop is rare (1% by default) and each takes about 1% of the hour.
+- **Tests:** `tests/forge_loot_test.lua` (the real list against the rules, the sums, the pair, the startup), `tools/forge/lootplan_test.py`.
+  `tools/audit_monster_loot_rows.lua` prints the rows as source `forge`. Not seen on a running server.
+
 ## Tavern rumours (O394) (`rumours.lua`, `rumours_core.lua`, `rumours_run.lua`, `rumours_config.lua`, NPC Dorrin Alewright)
 
 Owner idea of 2026-11-03: an NPC who hints where a rare monster or boss will show in the next hour. Checked first: no
