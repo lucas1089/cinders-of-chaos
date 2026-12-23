@@ -10183,6 +10183,15 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
+## Forge objects, pair 123 (O1075; prepared 2026-12-23, no object yet, not built)
+- **What.** The Forge (`Sprites` > `Montar objeto`) saves pictures of ours as items and outfits of the next pair, in lots:
+  `art_import/forge_objects/objects.json`, one `KEY.png` an object, its sha256. Lot 1 is pair 123 on top of pair 122: items
+  from 48490 (server +4000), outfits from 3796. An id is the lot's first id plus the object's place; a published lot stays.
+- **Build.** `python3 -I client/tools/sprites/forge_objects.py build P122/Tibia.dat P122/Tibia.spr OUT`: import_art_things.py
+  appends the lot, then `live` reads every picture back. Another pair is refused; `--trial` pads an older one, only to look at.
+- **Publish.** As any pair: windows-assets, `PAIR_ASSETS`, then `chaosClientPair`. Install step `forgeobjects` reads
+  `server/data/items/forge_objects.csv`, each row waits for its lot's pair.
+
 ## Pair 122 (pending) (O1002; prepared 2026-12-13, not built: the owner waits for more changes)
 - **What.** Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". The 288 picks of the
   Vol. 4 v2.0 selection (`art_import/spellcraft4v2_select.csv`, O1002 a) cut by `tools/sprites/gen_spellcraft4_fx.py`:

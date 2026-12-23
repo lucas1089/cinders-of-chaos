@@ -26,7 +26,7 @@
 
   const st = {
     booted: false,
-    subview: 'studio', // studio | pair
+    subview: 'studio', // studio | pair | objects
     overview: null,
     items: [],
     filter: { q: '', status: 'all', category: 'all', group: false, archived: false },
@@ -568,16 +568,22 @@
 
   function switchSubview(sv, o) {
     st.subview = sv;
-    $('spr-view-studio').classList.toggle('hidden', sv !== 'studio');
-    $('spr-view-pair').classList.toggle('hidden', sv !== 'pair');
-    $('btn-spr-sv-studio').classList.toggle('active', sv === 'studio');
-    $('btn-spr-sv-pair').classList.toggle('active', sv === 'pair');
+    for (const k of ['studio', 'pair', 'objects']) {
+      $(`spr-view-${k}`).classList.toggle('hidden', sv !== k);
+      $(`btn-spr-sv-${k}`).classList.toggle('active', sv === k);
+    }
     if (sv === 'pair') window.ForgePair.open(o); else window.ForgePair.stop();
+    if (sv === 'objects') window.ForgeObjects.open(o).catch((e) => B().toast(e.message, true)); else window.ForgeObjects.stop();
   }
 
   function bind() {
     $('btn-spr-sv-studio').addEventListener('click', () => switchSubview('studio'));
     $('btn-spr-sv-pair').addEventListener('click', () => switchSubview('pair'));
+    $('btn-spr-sv-objects').addEventListener('click', () => switchSubview('objects'));
+    $('btn-spr-to-object').addEventListener('click', () => {
+      if (st.detail && st.detail.status === 'approved') switchSubview('objects', st.detail.slug);
+      else B().toast('Aprove a sprite antes de montar.', true);
+    });
     const btnSprImp = $('btn-spr-import');
     const inpSprImp = $('spr-import-input');
     if (btnSprImp && inpSprImp) {

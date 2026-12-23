@@ -734,6 +734,7 @@
             <div class="chip-row">
               <button id="btn-spr-sv-studio" class="btn-chip active" type="button">Catálogo / Revisão</button>
               <button id="btn-spr-sv-pair" class="btn-chip" type="button">Par (.dat/.spr)</button>
+              <button id="btn-spr-sv-objects" class="btn-chip" type="button">Montar objeto</button>
             </div>
             <div class="chip-row">
               <span class="badge mono">OWN_ART travado</span>
@@ -810,7 +811,7 @@
 
               <!-- One-click Exporters -->
               <div class="card-block" style="gap:8px">
-                <div class="card-title">Exportadores em 1 clique</div>
+                <div class="card-title-row"><span class="card-title">Exportadores em 1 clique</span><button id="btn-spr-to-object" class="btn-chip" type="button" title="A sprite precisa estar aprovada">Montar como roupa do jogo</button></div>
                 <div id="spr-export-grid" class="spr-export-grid"></div>
                 <pre id="spr-export-out" class="diff-view mono hidden" style="max-height:70px;white-space:pre-wrap"></pre>
                 <div id="spr-exports-list" class="chip-row"></div>
@@ -852,6 +853,9 @@
               </div>
             </aside>
           </div>
+
+          <!-- Sub-view 3: pair object assembler (O1075), drawn by objects.js -->
+          <div id="spr-view-objects" class="hidden"></div>
 
           <!-- Sub-view 2: Pair Browser & facing.csv -->
           <div id="spr-view-pair" class="hidden" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px">
@@ -1331,6 +1335,7 @@
   <script src="/static/study.js"></script>
   <script src="/static/pair.js"></script>
   <script src="/static/sprites.js"></script>
+  <script src="/static/objects.js"></script>
   <script src="/static/looks.js"></script>
   <script src="/static/ops.js"></script>
 </body>
