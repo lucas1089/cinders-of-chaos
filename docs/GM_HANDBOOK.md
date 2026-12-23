@@ -317,7 +317,7 @@ In the January 2027 beta the owner holds all four levels alone (section 8):
 During the January 2027 beta (docs/BETA.md):
 - The owner is the whole staff: gamemaster, administrator and developer on call (decided 2026-12-22, docs/BETA.md
   section 10). There are no shifts. Escalating means stopping the smaller task first.
-- "Within the shift" (section 3) becomes the answer time of docs/BETA.md section 10, a proposal until the owner confirms it.
+- "Within the shift" (section 3) becomes the answer time of docs/BETA.md section 10, approved by the owner on 2026-12-22.
   The handover note becomes the owner's note of the day.
 - The appeal rule (section 4) needs a second administrator, and this beta has none. Proposed: the owner reads the appeal
   again on another day, with the evidence.

@@ -21,6 +21,7 @@ Ready-to-paste post texts are in pt-BR and en. Related: docs/BETA.md (the beta i
 The `dates` field in `website/tools/promo_source.json` supplies the poster dates.
 Its `beta_label` adds "Data prevista" / "Planned date" over the beta date while it is not final.
 Since 2026-12-14, the beta posters have shown the planned start time of 29/01/2027 15:00 (Brasília).
+The owner moved the opening to 14:00 on 2026-12-22, so the posters need a new build with the new time.
 The launch date line follows `launch_config.lua` and reads "Em breve" while the launch is open.
 
 Not in the repo: gameplay footage and screenshots. They need the real client. Sections 3 to 5 say what to capture.

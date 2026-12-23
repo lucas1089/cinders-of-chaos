@@ -12,8 +12,9 @@ Neste documento, "a equipe" é o dono, sozinho (seção 10).
 
 ## 1. Datas
 
-Datas confirmadas pelo dono em 12/12/2026: abertura sexta 29/01/2027 às 15:00, fim domingo 21/02/2027 às 23:00.
-Todas as outras datas saem dela. Se o dia mudar, o congelamento anda junto: sempre 3 semanas antes.
+Janela decidida pelo dono em 22/12/2026: abertura sexta 29/01/2027 às 14:00, fim domingo 28/02/2027 às 23:00. O beta dura um mês.
+Antes, a janela de 12/12 era das 15:00 de 29/01 às 23:00 de 21/02.
+O congelamento, o commit do beta e o teste de fumaça não mudaram. Se o dia da abertura mudar, o congelamento anda junto: sempre 3 semanas antes.
 
 | Quando | O quê |
 |---|---|
@@ -22,8 +23,8 @@ Todas as outras datas saem dela. Se o dia mudar, o congelamento anda junto: semp
 | Seg 11/01 a qui 21/01 | Correções. Teste de carga no host do beta. Pacote do cliente da release. |
 | Sex 22/01/2027 | Commit do beta marcado. Instalação no host do beta. Todas as linhas B de BETA_READINESS.md conferidas. |
 | Qui 28/01/2027, 20:00 | Teste de fumaça do dono, servidor fechado para jogadores. Vai ou não vai. |
-| **Sex 29/01/2027, 15:00** | **Beta abre.** Nota de patch do beta na primeira entrada. |
-| Dom 21/02/2027, 23:00 | **Encerramento do beta**, confirmado em 12/12/2026. |
+| **Sex 29/01/2027, 14:00** | **Beta abre.** Nota de patch do beta na primeira entrada. |
+| Dom 28/02/2027, 23:00 | **Encerramento do beta.** |
 | Depois do beta | Backup final, wipe (seção 9), instalação do lançamento. A data do lançamento segue em aberto (docs/LAUNCH.md). |
 
 O feriado de fim de ano cai antes do congelamento. Quem tem um portão para passar deve contar com isso.
@@ -43,7 +44,8 @@ O feriado de fim de ano cai antes do congelamento. Quem tem um portão para pass
   No ticket, a equipe pede os nomes de quem divide a conexão e concede por pouco tempo. O motivo fica registrado.
   A tabela `chaos_ip_allow` não guarda o IP, só um código derivado dele. O IP fica só na memória enquanto o personagem está online. O código expira em até 30 dias e é apagado no wipe do lançamento.
   O código usa o sal `CHAOS_MC_SALT` do `chaos.env`, conferido pela linha `mc_salt` do launch-check. Sem ele, toda liberação acaba no próximo reinício.
-- Título "Beta Tester": `beta_config.lua` `tester.windows` tem a janela do beta aberto, 29/01/2027 15:00 a 21/02/2027 23:00 (datas confirmadas pelo dono em 12/12/2026).
+- Título "Beta Tester": `beta_config.lua` `tester.windows` guarda a janela do beta aberto. Ela precisa ir de 29/01/2027 14:00 a 28/02/2027 23:00.
+  Em 22/12, o código ainda tem a janela antiga, até 21/02. A troca vem em PR separado e precisa entrar antes do commit do beta.
   Só quem entra em uma das janelas configuradas fica registrado.
 
 ## 3. O que o beta liga, e o portão de cada coisa
@@ -88,8 +90,8 @@ Um lote entra no beta só com os dois testes passando até 08/01:
    `craft_check.py` na arte que o jogo envia, lendo todos os quadros da animação, e a aprovação visual do dono.
    `sprite_quality.py` e `style_check.py` não valem para essas figuras: um foi medido num chefe de 4x4 tiles e o outro em ícones de equipamento.
    A aprovação do dono vale para o Par 121 com HD desligado.
-   O comando `craft_check.py dat` ainda não lê todos os quadros e pula figuras de primeiro quadro quase vazio.
-   A lacuna, as 41 figuras a revisar e a aprovação estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md).
+   O comando `craft_check.py dat` lê todos os quadros e as oito direções dos mísseis. `new_spell_craft.py` confere as exceções, e a CI o roda no Par 121.
+   As 26 figuras na lista de exceções, a situação de cada uma e a aprovação estão em [FIGURAS_MAGIAS_F2.md](FIGURAS_MAGIAS_F2.md).
    Um par novo só vai para o windows-assets com o OK do dono.
 2. **Bot.** O teste `new_spells` de `tester_checks.py` dá PASS ao vivo para cada magia do lote:
    a magia é aceita, a recarga chega com o id de 16 bits, o golpe, a cura, a barra de buffs, o ícone de debuff, a aura.
@@ -267,7 +269,8 @@ O passo a passo, como root no servidor do jogo, depois do fim do beta:
 6. **Desligar o beta.** `beta_config.lua` `enabled = false`, apagar o cron das moedas.
 7. **Instalação do lançamento.** docs/LAUNCH.md seções 4, 11 e 13.
 
-O app de admin não tem botão para o wipe, de propósito. É um passo de shell como root.
+O wipe do fim do beta é um passo de shell, como root. O dono decidiu em 22/12/2026 tirar o botão de wipe do app.
+O botão ainda está na `main`: cartão "Wipe de lançamento" no app Android e ação no app desktop. Não use nenhum dos dois neste passo.
 Ensaiar uma vez numa cópia restaurada antes: docs/LAUNCH.md seção 7 "Wipe rehearsal".
 
 ## 10. Equipe
@@ -276,20 +279,22 @@ Ensaiar uma vez numa cópia restaurada antes: docs/LAUNCH.md seção 7 "Wipe reh
 O plano antigo pedia três pessoas e turnos de 4 horas. Ele não vale mais.
 Uma pessoa não cobre a madrugada nem o fim de semana inteiro. O servidor precisa aguentar sozinho boa parte do tempo.
 
-### 10.1 Horário (PROPOSTA, falta o dono confirmar)
+### 10.1 Horário (aprovado pelo dono em 22/12/2026)
 
 Tudo no horário de Brasília, UTC-3, o fuso do servidor (`timezone_config.lua`).
 
 | Quando | No jogo | Por quê |
 |---|---|---|
 | Qui 28/01 | 20:00 às 21:30 | Teste de fumaça, servidor fechado. |
-| **Sex 29/01, abertura** | 14:30 às 18:00 e 19:00 às 22:00 | Abre às 15:00. Pausa das 18:00 às 19:00. |
+| **Sex 29/01, abertura** | 13:30 às 18:00 e 19:00 às 22:00 | Abre às 14:00. Pausa das 18:00 às 19:00. |
 | **Sábados** | 19:30 às 20:45 | Cerco de guilda às 20:00. As inscrições fecham 5 minutos antes. Dura até cerca de 20:30. |
 | **Domingos** | 17:15 às 18:00 | Invasão às 17:30, no máximo 20 minutos. |
 | Segundas, terças e sextas | 20:00 às 21:00 | Denúncias e bugs do dia. Na segunda, também a pesquisa. |
 | Quartas | 19:15 às 20:15 | Invasão das 19:30, depois as denúncias. |
 | Quintas | Folga | Só alcançável pelos avisos. |
-| Dom 21/02, fim | 17:15 às 18:00 e 22:15 às 23:15 | Encerramento às 23:00. |
+| Dom 28/02, fim | 17:15 às 18:00 e 22:15 às 23:15 | Encerramento às 23:00. |
+
+A rotina semanal vale até 28/02.
 
 - **Alcançável:** 09:00 às 23:00, todos os dias, pelo celular. Não precisa estar no jogo nem no computador.
 - **Pausas:** 12:00 às 13:00 e 18:00 às 19:00. Nelas, só uma queda que não voltou sozinha justifica parar.
@@ -306,7 +311,7 @@ Eventos que ficam sem ninguém olhando:
 
 ### 10.2 Quando ninguém está olhando
 
-- **Queda do jogo:** o systemd religa em cerca de 5 segundos.
+- **Queda do jogo:** o systemd religa sozinho. A meta é voltar em até 7 segundos (dono, 22/12/2026). O código ainda não mudou na `main`.
 - **Jogo travado:** o vigia reinicia depois de 3 checagens sem resposta, cerca de 3 minutos.
 - **Banco de dados caído:** o failsafe reinicia o banco e depois o jogo.
 - **5 quedas em 15 minutos:** se houve atualização nas últimas 2 horas, a versão anterior volta sozinha. Sem atualização recente, só sai o aviso.
@@ -348,9 +353,9 @@ Conferidos no código em 22/12/2026. **Nenhum chega sem configuração.**
 
 Por isso o dono olha três coisas todo dia: o resumo, as denúncias e o log de transferências grandes.
 
-### 10.5 Texto para os jogadores (PROPOSTA, falta o dono confirmar)
+### 10.5 Texto para os jogadores (aprovado pelo dono em 22/12/2026)
 
-Para `#beta-anuncios`, depois que o dono confirmar o horário.
+Para `#beta-anuncios`.
 
 pt-BR:
 

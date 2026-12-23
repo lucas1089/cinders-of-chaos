@@ -1,13 +1,13 @@
 # Plano de marketing do beta
 
-Escrito em 14/12/2026. Atualizado em 17/12/2026.
+Escrito em 14/12/2026. Atualizado em 22/12/2026.
 
 **Decisão do dono (14/12):** por enquanto o marketing é só orgânico, sem anúncio pago.
 As faixas pagas no fim deste arquivo são opções que ele ainda não escolheu.
 Nenhum anúncio liga sem o sim dele.
 
-O dia D é a abertura do beta: sexta, 29/01/2027, às 15h.
-O lançamento completo e o Pacote Fundador ficam para fevereiro de 2027, data a anunciar.
+O dia D é a abertura do beta: sexta, 29/01/2027, às 14h. O beta vai até domingo, 28/02/2027, às 23h.
+O lançamento completo e o Pacote Fundador estão sem data. Fevereiro não cabe mais (POS_BETA.md).
 
 ## Metas
 
@@ -100,5 +100,5 @@ A faixa forte faz mais sentido no lançamento completo, quando a retenção do b
 
 ## Para confirmar
 
-- **Janela de 15% dos criadores:** se ela conta a partir do beta ou do lançamento de fevereiro.
+- **Janela de 15% dos criadores:** se ela conta a partir do beta ou do lançamento, ainda sem data.
 - **Ficha técnica, site e posters:** com a data do beta. Os posters entram com o PR 687.
