@@ -171,6 +171,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                client pair 116 (O942; client ids 48419-48482, server ids 52419-52482: falls that block, lips, foam, rocks,
                pool water) in items.otb / items.xml; right after packdecor4; the animated ones get FLAG_ANIMATION from
                data/items/item_wire_waterfalls.csv (README "Library waterfalls (O942)"; waits for config.lua chaosClientPair >= 116)
+  forgeobjects tools/install_forge_objects.py    the items put together in the Forge (O1075; data/items/forge_objects.csv, client ids
+               from 48490, server id = client id + 4000) in items.otb / items.xml; right after librarywaterfalls; each row waits
+               for the pair of its lot (tools/forge/README.md "Montador de objetos (O1075)")
   treejewels   tools/install_tree_jewels.py      the twelve tree jewels 60401-60412 (copies of pair 113 gem icons of
                looticons2, no new sprite) in items.otb / items.xml; after librarywaterfalls; a jewel whose icon is
                missing is skipped with a warning and never drops (README "Tree jewels (O949)")
@@ -2682,6 +2685,14 @@ def step_librarywaterfalls(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('packdecor4') + 1, 'librarywaterfalls')  # O942: right after the O915 decor (client ids 48419.. of pair 116)
+
+
+def step_forgeobjects(server, data, ctx):
+    # each row waits for its own pair (config.lua chaosClientPair); the tool's warnings reach the report
+    return tool_result_warn(run_tool([tool('install_forge_objects.py'), data], 'install_forge_objects.py'))
+
+
+STEPS.insert(STEPS.index('librarywaterfalls') + 1, 'forgeobjects')  # O1075: the last items appended to the pair
 
 
 def step_treejewels(server, data, ctx):

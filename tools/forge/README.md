@@ -192,6 +192,28 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
 - Código dentro de um config aparece, mas só se muda no arquivo. O que você digita vira valor, nunca código.
 - `core/lua_tree.py` lê o Lua com o lugar de cada valor; `core/configs_store.py` testa e grava; `static/luaform.js` desenha; `static/questform.js` é a parte das missões.
 
+## Par inteiro no navegador (O1074)
+
+- Aba `Sprites` > `Par (.dat/.spr)`: todos os itens, roupas, efeitos e mísseis, por página. Filtros: com animação, sem uso, sem `items.xml`, vazios e por flag. Um clique mostra a coisa se movendo, com flags, tempo e quem usa.
+- Aba `Itens` > `Grade`: a sprite real de cada item, com atalhos para os itens sem `items.xml` e para as sprites livres.
+- Só leitura. `core/pair_store.py` lê o par, `static/pair.js` desenha.
+
+## Montador de objetos (O1075)
+
+Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
+
+1. **Imagem.** Uma sprite aprovada do catálogo vira roupa: tamanho, quadros e ponto dos pés saem dela, pela mesma conta dos nossos monstros. Um PNG vira item ou roupa: diga de onde veio e confirme que a arte é nossa.
+   Item: um quadro por coluna, um padrão por linha. Roupa: colunas norte, leste, sul e oeste, uma linha por quadro, primeiro o parado.
+2. **Números.** Tipo (enfeite, bloqueia, parede, chão, se pega e outros), tamanho, tempo, luz, minimapa, velocidade e peso.
+3. **Conferência.** Param o objeto: transparência fora de 0, 144 e 255, resto do fundo rosa, quadro vazio, animação parada e folha do tamanho errado. A inclinação e a barra de acabamento são só informação.
+4. **Guardar** grava em `client/tools/sprites/art_import/forge_objects/` e em `server/data/items/forge_objects.csv`. `Desfazer` volta tudo. Tirar um objeto muda o id dos que vêm depois; a tela diz quais.
+5. **Montar.** Cria um par novo em `tools/forge/out/pair_objects` e confere cada pixel. O seu par não muda. Um par anterior ao lote só dá um **par de teste**, com os ids que faltam vazios: serve para olhar, não para publicar.
+
+- **Ids.** O primeiro lote é o par 123: itens a partir de 48490, roupas a partir de 3796, depois do par 122. O id no servidor é o do cliente mais 4000. Quando o par do lote é publicado (`PAIR_ASSETS`), a Forge abre outro lote e o antigo não muda mais.
+- **Servidor.** O passo `forgeobjects` do `install_all.py` põe os itens no `items.otb` e no `items.xml`. Cada linha espera o seu par em `chaosClientPair`.
+- **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
+- `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
+
 ## Atalhos de teclado
 
 - `Ctrl+K`: paleta rápida de comandos e navegação.
@@ -226,6 +248,7 @@ python3 -I -m py_compile tools/forge/forge.py tools/forge/forge_test.py tools/fo
 for f in tools/forge/static/*.js; do node --check "$f"; done
 python3 -I tools/forge/forge_test.py
 python3 -I tools/forge/lua_form_test.py # configs e missões em formulário
+python3 -I tools/forge/objects_test.py  # montador de objetos (numpy e Pillow)
 python3 -I tools/forge/editor_test.py   # editor de mapas; as regras em JavaScript rodam com node
 ```
 

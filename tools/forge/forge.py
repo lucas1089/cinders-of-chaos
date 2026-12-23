@@ -51,6 +51,8 @@ STATIC_FILES = {
     "looks.js": ("looks.js", "application/javascript; charset=utf-8"),
     "luaform.js": ("luaform.js", "application/javascript; charset=utf-8"),
     "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
+    "pair.js": ("pair.js", "application/javascript; charset=utf-8"),
+    "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
     "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
@@ -77,6 +79,8 @@ from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
 from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.objects_store import ObjectsStore  # noqa: E402
+from core.pair_store import PairStore  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
@@ -115,7 +119,9 @@ class ForgeApp:
         self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
         self.looks = LooksStore(self.cfg, self.monsters, self.npcs, self.sprites, self.lists)
         self.ops = OpsStore(self.cfg)
+        self.pair = PairStore(self.cfg, self.sprites, self.items, self.looks)
         self.configs = ConfigsStore(self.cfg, self.jobs)
+        self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
         self.study = StudyStore(
             self.cfg,
             maps=self.maps,
@@ -176,6 +182,10 @@ class ForgeApp:
                 return res
             if kind == "study_profile":
                 res = self.study.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "object":
+                res = self.objects.restore(payload)
                 res["undo_count"] = self.undo_count()
                 return res
             if kind == "config":
@@ -543,13 +553,21 @@ def _make_handler(app: ForgeApp):
                     self.end_headers()
                     self.wfile.write(data)
                     return
-                if path == "/api/sprites/pair":
-                    self._send_json(app.sprite_studio.pair_browse(
-                        kind=q("kind", "outfits"),
-                        query=q("q", ""),
-                        page=int(q("page", "1") or "1"),
-                        page_size=int(q("page_size", "40") or "40"),
-                    ))
+                if path == "/api/pair/browse":
+                    self._send_json(app.pair.browse(q("kind", "outfits"), q("q", ""), q("only", "all"), q("flag", ""), int(q("page", "1") or "1"), int(q("size", "60") or "60")))
+                    return
+                if path == "/api/objects":
+                    self._send_json(app.objects.overview())
+                    return
+                if path == "/api/objects/picture":
+                    self._send_bytes(app.objects.picture(q("key", "")), "image/png", 200)
+                    return
+                if path == "/api/pair/thing":
+                    self._send_json(app.pair.detail(q("kind", ""), int(q("id", "0") or "0")))
+                    return
+                if path == "/api/pair/strip":
+                    n = {k: int(q(k, "0") or "0") for k in ("id", "group", "x", "y", "z")}
+                    self._send_bytes(app.pair.strip(q("kind", ""), n["id"], n["group"], n["x"], n["y"], n["z"], q("first", "") == "1"), "image/png", 200)
                     return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")
@@ -843,6 +861,21 @@ def _make_handler(app: ForgeApp):
                     raw_xml = body.get("raw_xml")
                     entry = body.get("entry")
                     self._send_json(app.npcs.preview_diff(nid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None))
+                    return
+                if path == "/api/objects/check":
+                    self._send_json(app.objects.check(body))
+                    return
+                if path in ("/api/objects/save", "/api/objects/remove"):
+                    res = app.objects.save(body) if path.endswith("/save") else app.objects.remove(str(body.get("key") or ""))
+                    app.record_undo("object", res.pop("undo_entry"))
+                    res["undo_count"] = app.undo_count()
+                    self._send_json(res)
+                    return
+                if path == "/api/objects/build":
+                    self._send_json(app.objects.build())
+                    return
+                if path == "/api/objects/drop-trial":
+                    self._send_json(app.objects.drop_trial())
                     return
                 if path in ("/api/configs/diff", "/api/configs/try", "/api/configs/save"):
                     args = (str(body.get("name") or ""), str(body.get("sha") or ""), body.get("edits"))

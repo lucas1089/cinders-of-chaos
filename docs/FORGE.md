@@ -101,8 +101,7 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
   - Prévia de **XML isolado**: só a entrada editada muda, linhas vizinhas ficam intactas e gera cópia `.bak`, com botão `Editar XML à mão`.
   - **"Usado em":** loot de quem, loja de qual NPC, quest e receita.
   - Botão **`Próximo id livre no otb`** e gravação no arquivo nosso certo ou em linha de `install_*`.
-- **Falta:**
-  - Alternar a lista com uma **grade de sprites**, com os itens do `items.otb` sem linha no `items.xml` e as sprites que nenhum item usa.
+  - A lista alterna com uma **grade de sprites** reais. Dois atalhos abrem os itens do `items.otb` sem linha no `items.xml` e as sprites que nenhum item usa (O1074).
 
 ### 3.3 Magias de jogador e de monstro (fase 3)
 
@@ -211,8 +210,9 @@ O jeito de cada decoração vale também nos geradores e nos cenários por palav
   - **Forja de itens, variantes e encaixes:** `item_forge.py`, `item_forge_learn.py` (`style.json`, `parts.json`), `item_post.py`, `theme_recolour.py`, `theme_sets.py`, `rift_variants.py` e `set_rider_seat.py`.
   - **Geradores de arte de UI, HUD e HD (`client/tools/gen_*.py`, ~50 scripts):** `gen_ui_kit.py`, `gen_hd_overlay.py`, `gen_minimap_swatches.py`, `gen_kill_dissolve.py`, `gen_lootbeam_art.py`, `gen_lootburst_art.py`, `gen_spell_icons.py`, `gen_keystone_icons.py`, `gen_orb_art.py`, `gen_aura_art.py`, `gen_chestshow_art.py` e `render_outfit_shaders.py`.
   - **Geração e manequins:** `gemini_redraw.py`, `nb3_craft.py` (`docs/SPRITE_NB3.md`), o pacote `client/tools/sprites/nb3/` (`build_cinders_oblique_mannequins.py`, `extract_nb3_strip.py`, `assemble_sheet.py`, `stabilize_strip.py`, `build_quad_mannequins.py`), as ferramentas de PixelLab, `pixel_grid.py`, `idle_loop.py`, `fix_idle_breath.py`, `oblique_lean.py` e os construtores de par por versão.
-- **Na Forge, navegador do par (falta o montador):**
-  - **Navegador do par:** itens, roupas, efeitos e mísseis, por nome ou id.
+- **Na Forge, navegador do par e montador:**
+  - **Navegador do par:** todos os ids de itens, roupas, efeitos e mísseis, com animação, flags, filtros e quem usa (O1074).
+  - **Montador de objeto:** uma sprite aprovada ou um PNG nosso vira item ou roupa do próximo par, por um construtor. Um par nunca é editado à mão (O1075).
 - **Na Forge, estúdio visual de revisão, exportação e refinamento iterativo:**
   1. **Catálogo visual com fluxo de aprovação:** campo de busca por nome, slug, tag ou categoria; chips com contadores (`Todos`, `✓ Aprovados`, `✗ Desaprovados`, `Pendentes`); filtro de categoria, botão `Agrupar` e `+ Categoria`. Cada cartão mostra miniatura, nome, `slug`, tag de categoria, **4 amostras de cor da paleta dominante**, rodapé técnico (`Base: <ref>` · `✓ 0 rosa` zero vazamento `#FF00FF` · **âncora `(x, y)`** ex.: `(63,63)` / pé · selo **`sprite_gate.py` PASS/FAIL** e `lean`), botões rápidos de **`Copiar` ID/caminho** e 4 ações rápidas (`✓ Aprovar`, `✗ Desaprovar`, `✎ Renomear/Categoria`, `🗑 Excluir`).
   2. **Palco de inspeção interativa:** alternância entre `Stand (Respirando)`, `Walk`, `Sheet completa` e `Etapas (Escadinha)`; modo `4 Direções` simultâneas (`N Costas`, `L Direita`, `S Frente`, `O Esquerda`) ou direção isolada (`N/E/S/W`); zoom inteiro exato (`1×`, `2×`, `3×`); fundos alternáveis (`Grade` xadrez, `Piso/Grama` real 32×32 do par, `Escuro`).
@@ -275,11 +275,6 @@ Resultado do teste: uma passada só bastou, sem âncoras. O cultista seguiu a po
 Fica aberto: a base é reta (inclinação 0), e a figura também. A faixa de 9 a 26 px vale para monstros (O728). Para roupas de jogador do tamanho 2 x 2, a inclinação vem da folha estrutural.
 O artesanato (`craft_check`) reprova 4 a 6 linhas no leste e no oeste. São detalhes de ruído e de poucas faixas de luz, corrigíveis pelo passo de arte.
 Implementado na Forge: `struct_refs/human_base.png` e `ember_cultist_struct/sheet.png` indexados no catálogo com executor `Ref. estrutural (§3.8.2 — struct_refs)`. Guia de uso local em [tools/forge/README.md](../tools/forge/README.md).
-
-Falta na tela de sprites:
-
-- **Montador de objeto:** uma sprite nova vira um item ou uma roupa por um construtor de par, nunca um par editado à mão.
-- **Navegador do par inteiro:** todos os ids, com animação e flags. Hoje a lista para em 2.000 roupas e mostra um quadro só.
 
 ### 3.9 Looks, áudio, QA, empacotamento, site, cliente, créditos, config, ajustes e ajuda (fase 7)
 
@@ -418,7 +413,7 @@ Contagem feita no repo, sem servidor instalado. Serve de base para cada tela.
 - Leitor: `datspr.py`. Conferência: `check_pair.py`.
 - Barras e regra oficial: `craft_check.py`, `sprite_quality.py`, `style_check.py` e **`sprite_gate.py`** (6 regras; referências oficiais: `class_redraw`, `plaguemedic` e `crimsonlich`; `ghoulshaman` descartado).
 - Redesenho por IA e manequins: `gemini_redraw.py`, `nb3_craft.py` (`docs/SPRITE_NB3.md`), `client/tools/sprites/nb3/` (`build_cinders_oblique_mannequins.py`, `extract_nb3_strip.py`, `assemble_sheet.py`, `stabilize_strip.py`, `build_quad_mannequins.py`) e os geradores PixelLab.
-- `import_art_things.py` é o mais perto de um "adicionar coisa". Não há editor de flags, editor de grupos de quadros, catálogo de aprovação nem exportador `.obd`.
+- `import_art_things.py` é o mais perto de um "adicionar coisa". O montador da Forge (`forge_objects.py`, O1075) prepara o objeto e chama esse importador.
 - 71 portões `PAIR_*` em `client_pair.py`. O par tem 1,7 GB e fica fora do git.
 
 ### 7.7 Áudio, QA, empacotamento, site, cliente e admin
