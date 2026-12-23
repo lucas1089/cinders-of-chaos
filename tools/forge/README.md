@@ -315,6 +315,22 @@ O mundo só muda no servidor depois do workflow `World release` e de `Instalar m
 
 Cada zona, capítulo e cidade tem também o nome em inglês, ao lado do nome em português. A gravação leva esse nome para a tabela da O1064 (`core/place_names.py`), e um lugar sem ele não é gravado.
 
+## Refinar uma sprite (O1088)
+
+Aba `Sprites` > uma sprite > `Refinar`. Melhora a figura ou cria uma variação, e mostra antes e depois nas quatro direções.
+
+1. **Por código, sem custo.** Tira pixels soltos, acerta contorno, luz, paleta, inclinação e respiração. Vale para qualquer sprite do catálogo.
+2. **Redesenhar com o gerador.** Escolha os atalhos, escreva o que mudar e marque o lugar com a caneta vermelha. `Preparar o pedido` monta a folha e o texto de cada direção, e nada é enviado ainda.
+3. **Custo.** O botão diz quantas imagens vai gerar e pede a sua confirmação. Cada imagem é cobrada na sua conta, mesmo quando não serve. Comece por `Gerar só o sul primeiro`.
+4. **Antes e depois.** Andando e parado, com as medidas do padrão. As direções que você não pediu ficam iguais, e a nova usa as cores delas.
+5. **Guardar no catálogo.** O resultado vira uma sprite nova, pendente, só neste computador. Aprove e use `Montar como roupa do jogo`.
+
+- Só sai arte nossa das pastas de `OWN_ART` em `gemini_redraw.py`, igual à do último commit. As outras pastas só têm o conserto por código.
+- A chave é a variável `GEMINI_API_KEY` do computador, definida antes de abrir a Forge. A tela não pede nem mostra a chave.
+- Os atalhos cuidam do lado que o rosto olha. Confira isso no resultado: a Forge não mede os olhos.
+- Uma sprite de classe tem máscaras de cor e addons na mesma folha. Eles não vão junto.
+- `core/refine_store.py` faz tudo, `static/refine.js` desenha, `refine_test.py` testa com um gerador de mentira.
+
 ## Saúde do conteúdo (O1081)
 
 Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está quebrado. Lê o repositório na hora, em cerca de um segundo.

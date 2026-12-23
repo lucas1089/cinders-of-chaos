@@ -1407,3 +1407,21 @@ button.pair-cell { color: inherit; font: inherit; cursor: pointer; } button.pair
 .ca-list { list-style: none; padding: 0; margin: 6px 0 16px; } .ca-list li { padding: 7px 0; border-top: 1px solid var(--border); } .ca-list small { display: block; opacity: .8; } .ca-list span { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 @media (max-width: 800px) { .ca-two { grid-template-columns: minmax(0, 1fr); } }
 .ca-list .link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; } .ca-list .link-btn:hover { text-decoration: underline; }
+
+/* refinement of a sprite (O1088) */
+#spr-refine-box { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+#spr-refine-box .field { width: 100%; }
+#spr-refine-view details + .chip-row { margin-top: 8px; }
+.rf-small { font-size: 11.5px; margin: 2px 0; }
+.rf-lab { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+.rf-run { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-size: 12px; padding: 6px 8px; margin-top: 4px; background: transparent; color: inherit; border: 1px solid var(--border-hi); border-radius: 4px; cursor: pointer; }
+.rf-run.active { border-color: var(--accent); }
+.rf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rf-pair figure { margin: 0; text-align: center; background: repeating-conic-gradient(#2a2622 0 25%, #221e1b 0 50%) 0 0 / 24px 24px; border-radius: 4px; padding: 6px; }
+.rf-pair canvas { max-width: 100%; image-rendering: pixelated; }
+.rf-pair figcaption { font-size: 12px; }
+.rf-report { display: grid; gap: 3px; font-size: 11.5px; }
+.rf-keep { display: flex; gap: 8px; }
+.rf-keep .input { flex: 1; min-width: 0; }
+.rf-ask { display: grid; grid-template-columns: 160px 1fr; gap: 10px; align-items: start; }
+.rf-ask img { width: 160px; image-rendering: pixelated; border-radius: 4px; }

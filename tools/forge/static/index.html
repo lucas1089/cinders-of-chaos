@@ -815,6 +815,9 @@
                 </div>
               </div>
 
+              <!-- Before and after of a refinement (O1088), drawn by refine.js -->
+              <div id="spr-refine-view" class="card-block hidden" style="gap:8px"></div>
+
               <!-- One-click Exporters -->
               <div class="card-block" style="gap:8px">
                 <div class="card-title-row"><span class="card-title">Exportadores em 1 clique</span><button id="btn-spr-to-object" class="btn-chip" type="button" title="A sprite precisa estar aprovada">Montar como roupa do jogo</button></div>
@@ -834,19 +837,8 @@
               </div>
 
               <div class="preview-card">
-                <div class="card-title">Refinamento iterativo</div>
-                <div class="chip-row">
-                  <button type="button" class="btn-chip active" data-sprefm="improve">Melhorar / Refazer</button>
-                  <button type="button" class="btn-chip" data-sprefm="variation">Criar Variação</button>
-                </div>
-                <label class="field"><span>Quem executa</span>
-                  <select id="spr-refine-exec" class="select"></select>
-                </label>
-                <div id="spr-shortcuts" class="chip-row"></div>
-                <label class="field"><span>Nota / instrução</span>
-                  <textarea id="spr-refine-note" class="textarea" rows="2" placeholder="Descreva o ajuste (ex.: nuca no oeste, sem olhos no norte)..."></textarea>
-                </label>
-                <button id="btn-spr-refine" class="btn btn-primary" type="button">Enfileirar refino</button>
+                <div class="card-title">Refinar</div>
+                <div id="spr-refine-box"></div>
               </div>
 
               <div class="preview-card">
@@ -1421,6 +1413,7 @@
   <script src="/static/study.js"></script>
   <script src="/static/pair.js"></script>
   <script src="/static/sprites.js"></script>
+  <script src="/static/refine.js"></script>
   <script src="/static/objects.js"></script>
   <script src="/static/looks.js"></script>
   <script src="/static/play.js"></script>
