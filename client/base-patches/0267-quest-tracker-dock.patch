@@ -1,7 +1,7 @@
 # Quest Log's tracker button uses the same miniwindow path as its menu card.
 --- a/mods/game_questlog/questlog.lua
 +++ b/mods/game_questlog/questlog.lua
-@@ -153,2 +153,5 @@
+@@ -174,2 +174,5 @@
 -function toggleTracker()
 -	if trackerWindow:isVisible() then
 +function toggleTracker()

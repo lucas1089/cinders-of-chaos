@@ -229,7 +229,8 @@ local tile = otui:match('DifficultyButton < Panel\n(.-)\n%S')
 eq(tile and tile:find('text%-align: top') ~= nil, true, 'the tile name is aligned to the top')
 eq(tile and tile:find('text%-offset: 0 %-') == nil, true, 'no negative text offset on the tile')
 
--- every pt-BR line of a tile fits its 108 px (Verdana 9 px, about 5.5 px a character: at most 19 characters)
+-- every pt-BR line of a tile is short (at most 19 characters); the pixels, in both languages and with the real font, are
+-- held by client/tools/check_text_fit.py dungeon_tiles
 ChaosLocaleStrings = nil
 local okL = pcall(dofile, dir .. '../client_chaos_locale/pt_br.lua')
 local pt = okL and ChaosLocaleStrings and ChaosLocaleStrings['pt-BR'] or nil
@@ -365,8 +366,8 @@ for _, key in ipairs(V.LAYOUT_ORDER) do
   eq(L.bannerClip.height, L.banner, key .. ': the banner slice as tall as the banner')
   eq(L.bannerScrim <= L.banner + 12, true, key .. ': the banner fade about the banner')
   local t = V.tileOps(key)
-  -- the name drawn from 5 px down, then six lines of 11 px (Hell with its own health curve)
-  eq(t.icon.marginTop + t.icon.height + 4 + 6 * 11 <= t.height, true, key .. ': the tile text fits the tile')
+  -- the name drawn from 5 px down, then six lines of 12 px, the line of verdana-9px-rounded (Hell with its own health curve)
+  eq(t.icon.marginTop + t.icon.height + 4 + 6 * 12 <= t.height - 2, true, key .. ': the tile text fits the tile')
   eq(t.icon.marginTop + t.icon.height + 4 >= 18, true, key .. ': the tile text starts under the name')
   if not t.icon.visible then eq(t.icon.height, 0, key .. ': a hidden icon takes no room') end
 end
@@ -374,6 +375,8 @@ local S = V.LAYOUTS.short
 eq(S.cardScrim, 28, 'short: the phone card fade')
 eq(S.boss, 44, 'short: the phone card boss')
 eq(S.queueBar, 40, 'short: the phone queue bar')
+-- the menu bar ends at 52 (UI tour 2026-12-22): the short window has its whole height there, nothing is squeezed
+eq(S.window <= 540 - 52 - 2 * V.FIT_MARGIN, true, 'short: fits 960 x 540 under the menu bar')
 eq(S.card < V.LAYOUTS.full.card and S.tile < V.LAYOUTS.full.tile and S.banner < V.LAYOUTS.full.banner, true,
   'short: smaller cards, tiles and banner')
 -- a narrowed short card (fitCardWidth) still cuts its picture from the middle

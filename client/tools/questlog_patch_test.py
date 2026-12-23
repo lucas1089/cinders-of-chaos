@@ -37,7 +37,7 @@ def read(*parts):
 
 files = sorted(f for f in os.listdir(PATCHES) if f.endswith('.patch'))
 check([f for f in files if f.startswith('0263-')] == [NAME], 'one patch numbered 0263')
-tracker = read('base-patches', '0266-quest-tracker-dock.patch')
+tracker = read('base-patches', '0267-quest-tracker-dock.patch')
 check('+function toggleTracker()' in tracker and 'dock.toggleQuestTracker(trackerWindow) then return end' in tracker,
       'button passes its own window to the dock and stops on success')
 check('toggleTracker()' not in '\n'.join(line for line in tracker.splitlines() if line.startswith('+\t')),

@@ -99,6 +99,24 @@ function V.compactHeightFor(textHeight, lineHeight)
   return V.TEXT_TOP + label + V.TEXT_BOTTOM, label, text > most
 end
 
+-- the longest start of a text, whole words and '..', for which fits(text) is true: a label shorter than its text shows a
+-- line sliced through its middle (UI tour 2026-12-22), so the text is cut and never the line. The whole text when it
+-- fits; the first word when nothing does
+function V.cutText(text, fits)
+  text = tostring(text or '')
+  if fits(text) then return text end
+  local ends = {}
+  for e in text:gmatch('%S+()') do ends[#ends + 1] = e - 1 end
+  local function upTo(i) return (text:sub(1, ends[i]):gsub('[%s%p]+$', '')) .. '..' end
+  if #ends == 0 then return text end
+  local low, high = 1, #ends - 1
+  while low < high do
+    local mid = math.ceil((low + high) / 2)
+    if fits(upTo(mid)) then low = mid else high = mid - 1 end
+  end
+  return upTo(low)
+end
+
 -- the reserved toast strip, top right: under the minimap when it stands at the top right of the screen (right edges
 -- aligned), else under the menu bar at the right edge. Screen rects { x, y, width, height }; returns the toast's margin
 -- from the root's right edge and its top margin from the root's top

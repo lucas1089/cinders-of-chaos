@@ -14,9 +14,13 @@ Tools:
 - `client/tools/sprites/craft_check.py` checks our art against it.
   - `craft_check.py check --kind KIND FILE.png...`: a PNG, or a strip of frames with `--cell W,H`.
   - `craft_check.py dat DAT SPR --ids 45274,45300-45310,o:3540,e:12,m:5`: things of a pair.
+    It reads every frame, the look on the first frame with 5% of the fullest frame's pixels (8 at least), and a missile in its eight directions.
+    A thing with no such frame is EMPTY and fails. A missile fails when one direction fails.
+    The bar itself was made from frame 0, 16 phases and the north west of a missile. docs/FIGURAS_MAGIAS_F2.md has both readings side by side.
   - Each row prints the metric, the value, the band and a fix hint when it is off.
   - A piece passes with at most `--allow` rows off (default 3). About 85% of library things pass at 3.
-- Test: `craft_check_test.py` (CI, fx venv).
+- `client/tools/sprites/new_spell_craft.py` holds the art of the new spells to it, with a versioned list of exceptions.
+- Tests: `craft_check_test.py`, `new_spell_craft_test.py` (CI, fx venv). `new_spell_craft.py live` runs on the pair in the job live-pair.
 
 Numbers below are the library median with the 10-90% band, written p50 [p10..p90].
 

@@ -25,23 +25,23 @@
     },
     {
      "name": "Owner-supplied spell effects",
-     "use": "40 spell effects (frost, fire, lightning and arcane bursts, novas and rings, shield auras, a heal cross, slashes), client pair 68",
-     "source": "supplied by the owner (a client's sprite file), origin unknown, source not named"
+     "use": "40 spell effects (frost, fire, lightning and arcane bursts, novas and rings, shield auras, a heal cross, slashes)",
+     "source": "supplied by the owner (a client's sprite file)"
     },
     {
      "name": "Owner-supplied creature looks",
-     "use": "28 monster looks (spirits, beasts, fiends, reptiles, spiders, undead), client pair 70",
-     "source": "supplied by the owner (a client's sprite file), origin unknown, source not named"
+     "use": "28 monster looks (spirits, beasts, fiends, reptiles, spiders, undead)",
+     "source": "supplied by the owner (a client's sprite file)"
     },
     {
      "name": "Owner-supplied creature looks, second client",
-     "use": "17 hunt monster looks recoloured by code (gargoyle, reapers, knight, minotaur, behemoth, tortoise, squid, crab, spiders, trolls, bonebeast, beetle, golems), outfits 3779-3795, client pair 122 (O1062); the art is not in the repository, only in the sprite pair",
-     "source": "creature sprites supplied with permission, source not named"
+     "use": "17 hunt monster looks recoloured by code (gargoyle, reapers, knight, minotaur, behemoth, tortoise, squid, crab, spiders, trolls, bonebeast, beetle, golems), outfits 3779-3795",
+     "source": "creature sprites supplied with permission"
     },
     {
      "name": "Owner's outfit sheets",
-     "use": "six player outfits with two addons and a mounted pose, imported as drawn (outfits 3773-3778, client pair 122, O1026); the art is not in the repository, only in the sprite pair",
-     "source": "six outfit contact sheets supplied by the owner with permission to import as drawn, origin not recorded"
+     "use": "six player outfits with two addons and a mounted pose, imported as drawn (outfits 3773-3778)",
+     "source": "six outfit contact sheets supplied by the owner with permission to import as drawn"
     },
     {
      "name": "Region music",

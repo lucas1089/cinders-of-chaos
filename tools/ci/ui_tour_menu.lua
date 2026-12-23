@@ -47,6 +47,15 @@ function T.audit(view, done, global, later, waitFor, still, log)
     waitFor(target, L.OPEN_WAIT_MS, function()
       shot(L.nameOf(key), function()
         assert(target(), 'closed too soon ' .. key)
+        local window = child(rootWidget, tracker and 'questTracker' or 'rewardsWindow')
+        L.auditWindow(window:getRect(), view, function(x, y)
+          local hit = rootWidget:recursiveGetChildByPos({x = x, y = y}, false)
+          while hit do
+            if hit:getId() == window:getId() then return true end
+            hit = hit:getParent()
+          end
+          return false
+        end)
         checked[key] = true
         if tracker then return 'Quest Tracker shows questTracker' end
         local data, rows = collection.auditCollection()

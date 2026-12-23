@@ -226,6 +226,16 @@ L.auditCollection(data, {{}, {}}, expected, {}, flag)
 check(hit == 'divine', 'disabled forge row')
 check(not pcall(L.auditCollection, data, {}, expected, {}, flag), 'missing rendered rows')
 check(L.hudSet('Quest Tracker').questTracker, 'track the base widget even when minimized')
+for _,view in ipairs({{width=1280, height=720}, {width=960, height=540}}) do
+  local rect = {x=view.width-176, y=1, width=176, height=120}
+  local function belowMap(x,y) return x < view.width-266 or y >= 230 end
+  check(not pcall(L.auditWindow, rect, view, belowMap), 'only a sliver of the title above Map View')
+  rect.y = 232
+  check(pcall(L.auditWindow, rect, view, belowMap), 'clear below Map View')
+  check(not pcall(L.auditWindow, rect, view, function(_,y) return y < 280 end), 'covered body')
+  rect.y = view.height-119
+  check(not pcall(L.auditWindow, rect, view, belowMap), 'one pixel below viewport')
+end
 assert(loadfile('tools/ci/ui_tour_menu.lua'))
 assert(loadfile('tools/ci/ui_tour_probe.lua'))
 

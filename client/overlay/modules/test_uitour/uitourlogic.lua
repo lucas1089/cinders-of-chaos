@@ -444,6 +444,18 @@ function L.walkProbe(free)
   end
 end
 
+-- Test the title, body and lower edge after the map and other HUD layers settle.
+function L.auditWindow(rect, view, reaches)
+  local x, y, w, h = rect.x, rect.y, rect.width, rect.height
+  assert(w >= 24 and h >= 24 and x >= 0 and y >= 0 and x + w <= view.width and y + h <= view.height,
+    'window outside viewport')
+  for _,dy in ipairs({9, math.floor(h / 2), h - 10}) do
+    for _,dx in ipairs({10, math.floor(w / 2), w - 11}) do
+      assert(reaches(x + dx, y + dy), 'covered window at ' .. (x + dx) .. ',' .. (y + dy))
+    end
+  end
+end
+
 function L.auditCollection(data, widgets, expected, groups, violation)
   assert(#data.rows > 0 and #data.rows == data.total, 'incomplete catalog')
   assert(#widgets == #data.pity, 'incomplete pity panel')

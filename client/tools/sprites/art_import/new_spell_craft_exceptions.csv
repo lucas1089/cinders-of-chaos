@@ -1,0 +1,70 @@
+kind,id,name,spell,status,dir,off
+effect,7503,thief_petals,358 Falling Petal Counter,pending,,fade_last=0.976 noise=64.295 phases=24 specks=0.106
+effect,7522,templar_oath_spikes,442 Sentinel's Oath,pending,,colour_density=0.013 fade_last=0.97 noise=65.879 phases=24
+effect,7536,necromancer_soul_harvest,379 Soul Harvest,pending,,change=0.307 colour_density=0.005 fade_last=0.984 phases=20
+effect,7626,mystic_cage_bolt,321 Thunder Cage,pending,,change=0.974 colour_density=0.009 noise=67.677 tail_dither=0.12
+effect,8478,monk_still_mind,396 Still Mind,pending,,change=0.37 colour_density=0.008 dither=0.003 fade_last=0.997 phases=24 tail_dither=0.003
+effect,8486,monk_flowing_mantra,414 Mantra of Flowing Chi,pending,,change=0.382 colour_density=0.012 fade_last=0.982 phases=24 tail_dither=0.001
+effect,8761,necromancer_bone_cage,389 Bone Cage,pending,,change=0.478 colour_density=0.01 noise=48.723 phases=20
+effect,8998,mystic_unravel,317 Elemental Unravel,pending,,change=0.403 dither=0.01 fade_last=0.921 phases=24 tail_dither=0.005
+effect,9006,thief_focus,361 Unwavering Focus,pending,,change=0.284 fade_last=0.925 noise=48.565 phases=24 tail_dither=0.005
+effect,9007,thief_bind,353 Shadow Bind,pending,,change=0.457 dither=0.002 noise=46.261 phases=24 tail_dither=0.003
+effect,9009,ranger_pin_loop,290 Pinning Shot,pending,,change=0.405 noise=55.082 phases=24 tail_dither=0.002
+effect,9010,templar_fury_eyes,433 Righteous Fury,pending,,change=0.114 fade_last=0.98 noise=51.146 phases=24 tail_dither=0.006
+effect,9011,necromancer_calcify,388 Calcify,pending,,change=0.086 dither=0.002 fade_last=0.986 noise=52.797 phases=24 tail_dither=0.005
+effect,9013,necromancer_enfeeble,371 Enfeeble,pending,,change=0.335 dither=0.002 fade_last=0.91 phases=24 tail_dither=0.002
+missile,269,ranger_black_bolt,296 Execution Bolt,pending,nw,art_h=42 art_w=42 dither=0.04 semi_share=0.338
+missile,269,ranger_black_bolt,296 Execution Bolt,pending,ne,art_h=42 art_w=42 dither=0.009 semi_share=0.33
+missile,269,ranger_black_bolt,296 Execution Bolt,pending,se,art_h=42 art_w=42 dither=0.04 semi_share=0.31
+missile,269,ranger_black_bolt,296 Execution Bolt,pending,sw,art_h=42 art_w=42 dither=0.009 semi_share=0.33
+missile,277,mystic_conv_fire,322 Elemental Convergence,pending,nw,art_h=33 art_w=35 colour_density=0.02 dither=0.003 semi_share=0.232
+missile,277,mystic_conv_fire,322 Elemental Convergence,pending,ne,art_h=36 art_w=35 colour_density=0.02 semi_share=0.233
+missile,277,mystic_conv_fire,322 Elemental Convergence,pending,se,art_h=35 art_w=33 colour_density=0.02 semi_share=0.224
+missile,277,mystic_conv_fire,322 Elemental Convergence,pending,sw,art_h=36 art_w=36 colour_density=0.02 semi_share=0.238
+missile,279,mystic_meteor_shot,323 Cataclysm Rain,pending,nw,art_h=33 art_w=36 colour_density=0.018 dither=0.006 noise=15.782 rim_dark=0.269 semi_share=0.49
+missile,279,mystic_meteor_shot,323 Cataclysm Rain,pending,n,art_h=33 art_w=36 colour_density=0.018 dither=0.006 noise=16.385 rim_dark=0.269 semi_share=0.49
+missile,279,mystic_meteor_shot,323 Cataclysm Rain,pending,ne,art_h=33 art_w=36 colour_density=0.018 dither=0.006 rim_dark=0.343 semi_share=0.481
+missile,279,mystic_meteor_shot,323 Cataclysm Rain,pending,e,art_h=33 art_w=36 colour_density=0.018 dither=0.006 rim_dark=0.343 semi_share=0.483
+missile,279,mystic_meteor_shot,323 Cataclysm Rain,pending,se,art_h=33 art_w=36 colour_density=0.018 dither=0.006 noise=16.044 rim_dark=0.303 semi_share=0.487
+missile,279,mystic_meteor_shot,323 Cataclysm Rain,pending,s,art_h=33 art_w=36 colour_density=0.018 dither=0.006 rim_dark=0.361 semi_share=0.479
+missile,279,mystic_meteor_shot,323 Cataclysm Rain,pending,sw,art_h=33 art_w=36 colour_density=0.018 dither=0.006 rim_dark=0.343 semi_share=0.481
+missile,279,mystic_meteor_shot,323 Cataclysm Rain,pending,w,art_h=33 art_w=36 colour_density=0.018 dither=0.006 noise=16.583 rim_dark=0.269 semi_share=0.49
+missile,283,mystic_conv_ice,322 Elemental Convergence,pending,nw,art_h=33 art_w=35 colour_density=0.026 dither=0.003 semi_share=0.308
+missile,283,mystic_conv_ice,322 Elemental Convergence,pending,ne,art_h=35 art_w=33 colour_density=0.025 semi_share=0.309
+missile,283,mystic_conv_ice,322 Elemental Convergence,pending,se,art_h=33 art_w=34 colour_density=0.026 semi_share=0.288
+missile,283,mystic_conv_ice,322 Elemental Convergence,pending,sw,art_h=34 art_w=33 colour_density=0.025 dither=0.003 semi_share=0.306
+missile,294,ranger_heavy_bolt,"292 Bolt Through, 293 Mark Detonation",pending,nw,art_h=41 art_w=40 dither=0.021 semi_share=0.238
+missile,294,ranger_heavy_bolt,"292 Bolt Through, 293 Mark Detonation",pending,n,art_h=55 art_w=13 dither=0.007 semi_share=0.229
+missile,294,ranger_heavy_bolt,"292 Bolt Through, 293 Mark Detonation",pending,sw,art_h=39 art_w=39 dither=0.006 semi_share=0.219
+missile,294,ranger_heavy_bolt,"292 Bolt Through, 293 Mark Detonation",pending,w,art_h=13 art_w=55 dither=0.007 semi_share=0.223
+missile,299,necromancer_bone_throw,382 Skeletal Volley,accepted,nw,art_w=32 colour_density=0.025 dither=0.007 semi_share=0.036
+missile,299,necromancer_bone_throw,382 Skeletal Volley,accepted,s,art_h=35 colour_density=0.023 dither=0.011 semi_share=0.074
+missile,301,ranger_sunray,284 Dawn Ricochet,pending,nw,art_h=41 art_w=40 colour_density=0.018 noise=50.603 semi_share=0.295
+missile,301,ranger_sunray,284 Dawn Ricochet,pending,n,art_h=46 colour_density=0.018 noise=51.073 semi_share=0.25
+missile,301,ranger_sunray,284 Dawn Ricochet,pending,ne,art_h=43 art_w=41 colour_density=0.018 semi_share=0.265
+missile,301,ranger_sunray,284 Dawn Ricochet,pending,e,art_w=42 colour_density=0.018 noise=52.195 semi_share=0.27
+missile,301,ranger_sunray,284 Dawn Ricochet,pending,se,art_h=41 art_w=39 colour_density=0.019 semi_share=0.298
+missile,301,ranger_sunray,284 Dawn Ricochet,pending,s,art_h=44 colour_density=0.018 dither=0.003 semi_share=0.259
+missile,301,ranger_sunray,284 Dawn Ricochet,pending,sw,art_h=43 art_w=41 colour_density=0.018 semi_share=0.272
+missile,301,ranger_sunray,284 Dawn Ricochet,pending,w,art_w=44 colour_density=0.018 noise=51.871 semi_share=0.273
+missile,304,templar_spear,420 Hallowed Spear,pending,nw,art_h=42 art_w=42 colour_density=0.017 rim_dark=0.347 semi_share=0.363
+missile,304,templar_spear,420 Hallowed Spear,pending,n,art_h=32 art_w=15 colour_density=0.024 rim_dark=0.233 semi_share=0.301
+missile,304,templar_spear,420 Hallowed Spear,pending,ne,art_h=42 art_w=42 colour_density=0.017 rim_dark=0.296 semi_share=0.361
+missile,304,templar_spear,420 Hallowed Spear,pending,e,art_h=15 art_w=32 colour_density=0.024 rim_dark=0.281 semi_share=0.307
+missile,304,templar_spear,420 Hallowed Spear,pending,se,art_h=42 art_w=42 colour_density=0.017 rim_dark=0.312 semi_share=0.351
+missile,304,templar_spear,420 Hallowed Spear,pending,s,art_h=32 art_w=15 colour_density=0.024 rim_dark=0.281 semi_share=0.296
+missile,304,templar_spear,420 Hallowed Spear,pending,sw,art_h=42 art_w=42 colour_density=0.017 rim_dark=0.316 semi_share=0.343
+missile,304,templar_spear,420 Hallowed Spear,pending,w,art_h=15 art_w=32 colour_density=0.024 rim_dark=0.322 semi_share=0.301
+missile,330,warrior_shield,268 Colossus Rebound,accepted,e,art_w=37 colour_density=0.016 dither=0.016 semi_share=0.013
+missile,330,warrior_shield,268 Colossus Rebound,accepted,s,art_h=39 colour_density=0.021 dither=0.012 semi_share=0.012
+missile,330,warrior_shield,268 Colossus Rebound,accepted,w,art_w=37 colour_density=0.026 dither=0.005 semi_share=0.034
+missile,338,warrior_anvil,265 Anvil Toss,accepted,nw,art_h=33 art_w=33 colour_density=0.02 noise=16.444 rim_dark=0.208 semi_share=0.557
+missile,338,warrior_anvil,265 Anvil Toss,accepted,n,art_h=32 art_w=33 colour_density=0.02 noise=15.922 rim_dark=0.215 semi_share=0.544
+missile,338,warrior_anvil,265 Anvil Toss,accepted,ne,art_w=40 colour_density=0.02 noise=15.098 rim_dark=0.292 semi_share=0.55
+missile,338,warrior_anvil,265 Anvil Toss,accepted,e,art_w=38 colour_density=0.019 noise=13.84 rim_dark=0.305 semi_share=0.504
+missile,338,warrior_anvil,265 Anvil Toss,accepted,se,art_h=38 art_w=33 colour_density=0.017 noise=12.784 rim_dark=0.262 semi_share=0.441
+missile,338,warrior_anvil,265 Anvil Toss,accepted,s,art_h=36 art_w=33 colour_density=0.019 noise=15.069 rim_dark=0.381 semi_share=0.413
+missile,338,warrior_anvil,265 Anvil Toss,accepted,sw,art_w=36 colour_density=0.019 rim_dark=0.385 semi_share=0.484
+missile,338,warrior_anvil,265 Anvil Toss,accepted,w,art_w=34 colour_density=0.02 rim_dark=0.33 semi_share=0.505
+missile,339,ranger_shock_bolt,295 Crossfire,accepted,e,art_h=7 art_w=33 noise=80.93 semi_share=0.058
+missile,353,thief_dart,337 Venom Dart,accepted,w,art_h=13 art_w=32 noise=51.223 semi_share=0.022

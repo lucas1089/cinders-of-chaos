@@ -468,6 +468,31 @@ do
   local tracker = widget('UIMiniWindow', 'questTracker', container)
   tracker:hide()
   tracker.open, tracker.close = W.show, W.hide
+  tracker.width, tracker.height = 176, 120
+  for _,size in ipairs({{1280,720}, {960,540}}) do
+    gameRoot.width, gameRoot.height = size[1], size[2]
+    minimap:hide()
+    if size[1] == 1280 then
+      eq(D.route('Quest Tracker'), true, 'hub still covers map at click')
+    else
+      eq(D.toggleQuestTracker(tracker), true, 'Quest Log still covers map at click')
+    end
+    ChaosRightPanel = {minimapRect = function()
+      return {x = size[1] - 266, y = 6, width = 260, height = 224}
+    end}
+    runEvents()
+    eq(tracker.y, 232, 'restored Map View clears the tracker')
+    local toast = widget('UIWidget', 'notificationPanel', root)
+    toast.x, toast.y, toast.width, toast.height = size[1] - 346, 236, 340, 110
+    runEvents()
+    eq(tracker.y, 348, 'below the map and the toast')
+    eq(tracker.y + tracker.height <= size[2], true, 'fully inside the viewport')
+    toast:destroy()
+    eq(D.toggleQuestTracker(tracker), true, 'button closes after map restoration')
+    ChaosRightPanel = nil
+    minimap:show()
+  end
+  gameRoot.width, gameRoot.height = 1280, 720
   eq(D.toggleQuestTracker(tracker), true, 'Quest Log button taken')
   runEvents()
   eq(tracker:isVisible(), true, 'button opens beside the dock')
@@ -486,11 +511,21 @@ do
 end
 
 -- Party (UI tour seventh review 2026-12-10): the same rule for the stock party list, closed at the start
+local trackerPlaced = 0
+modules.game_goals = modules.game_goals or {}
+modules.game_goals.placeTracker = function() trackerPlaced = trackerPlaced + 1 end
+eq(#D.liftedRects(), 0, 'no entry window lifted: the tracker has the place under the minimap')
 eq(D.route('Party'), false, 'party closed in the column: the entry opens it')
 partyWin:show(); runEvents()
 eq(partyWin.visible, true, 'party: asked for, shown'); eq(partyWin.parent, gameRoot, 'party lifted out of the column')
+-- the goal tracker of game_goals docks under the same minimap: it is told and gets the rect (UI tour 2026-12-22)
+eq(trackerPlaced > 0, true, 'party lifted: the goal tracker is placed again')
+local partyRects = D.liftedRects()
+eq(#partyRects, 1, 'the party window is the one in the way'); eq(partyRects[1].y, partyWin.y, 'its own rect')
+trackerPlaced = 0
 eq(D.route('Party'), true, 'party: a second press'); runEvents()
 eq(partyWin.visible, false, 'party closed')
+eq(trackerPlaced > 0, true, 'party closed: the goal tracker is placed again'); eq(#D.liftedRects(), 0, 'nothing in the way')
 
 -- Skills (V31): open but hidden by the column, the dock takes it without running its entry (which would close it)
 local ranBefore = #ran

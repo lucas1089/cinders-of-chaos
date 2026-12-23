@@ -137,6 +137,24 @@ try:
     ok(rc == 0 and any('nothing to do' in l for l in lines), 'a second run has nothing to do: %s' % lines)
     ok(tree(srv) == before, 'a second run changes nothing (no new backup either)')
 
+    # ---- the NPC files are patched by later install steps (potions, bankpayments): kept, not backed up and written again
+    npc = os.path.join(srv, 'data', 'npc', 'Keeper Test.xml')
+    fresh = open(npc, 'rb').read()
+    open(npc, 'ab').write(b'<!-- patched by a later step -->\n')
+    before = tree(srv)
+    rc, lines = W.install(srv, world, stamp='T2b')
+    ok(rc == 0 and tree(srv) == before and any('1 NPC file(s)' in l for l in lines), 'a patched NPC file stays, no backup: %s' % lines)
+    world_n = make_world(os.path.join(tmp, 'w1n'))
+    open(os.path.join(world_n, 'npc', 'Keeper Test.xml'), 'ab').write(b'<!-- a new source -->\n')
+    rc, lines = W.install(srv, world_n, stamp='T2c')
+    ok(rc == 0 and open(npc, 'rb').read() == fresh + b'<!-- a new source -->\n'
+       and b'later step' in open(os.path.join(srv, 'world-backups', 'T2c', 'data', 'npc', 'Keeper Test.xml'), 'rb').read(),
+       'a changed source is written over it, the old file backed up: %s' % lines)
+    spawn = os.path.join(srv, 'data', 'world', 'new_world-spawn.xml')
+    open(spawn, 'ab').write(b'<!-- a stray edit -->\n')
+    rc, lines = W.install(srv, world, stamp='T2d')
+    ok(rc == 0 and open(npc, 'rb').read() == fresh and b'stray' not in open(spawn, 'rb').read(), 'a world file with other bytes is written again: %s' % lines)
+
     # ---- a new build of the same world: the old map goes to the backup
     world_b = make_world(os.path.join(tmp, 'w1b'), extra={(OX + 9, OY + 9, Z): dict(items=[101])})
     rc, lines = W.install(srv, world_b, stamp='T3')
@@ -292,7 +310,7 @@ try:
     rc, text = install_all(srv4, '--only', 'world', '--no-sql')
     ok(rc == 1 and '--only world needs the world folder' in text, '--only world without a folder fails: %s' % text[-400:])
     rc, text = install_all(srv4, '--only', 'world', '--no-sql', '--dry-run', '--world', world)
-    ok(rc == 0 and mapname(srv4) == 'forgotten' and 'dry run: nothing written' in text, 'install_all --dry-run --world: %s' % text[-600:])
+    ok(rc == 0 and mapname(srv4) == 'forgotten' and 'DRY RUN on a temporary copy' in text and 'would change' in text, 'install_all --dry-run --world: %s' % text[-600:])
     rc, text = install_all(srv4, '--only', 'world,towns', '--no-sql', env={'CHAOS_WORLD_DIR': world})
     ok(rc == 0 and mapname(srv4) == 'new_world', 'install_all --only world,towns with CHAOS_WORLD_DIR installs: %s' % text[-800:])
     ok('WARNING: towns skipped on the generated world new_world' in text and '1 base map step(s) skipped (towns)' in text,

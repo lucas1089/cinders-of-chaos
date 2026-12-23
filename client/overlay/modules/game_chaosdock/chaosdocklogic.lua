@@ -328,6 +328,32 @@ function L.isEntryWindow(id)
   return false
 end
 
+-- Keep a clear tracker where it is, otherwise try below the blockers or to their left.
+function L.trackerPosition(rect, area, blockers)
+  local function clear(x, y)
+    if x < area.x or y < area.y or x + rect.width > area.x + area.width
+        or y + rect.height > area.y + area.height then return false end
+    for _,b in ipairs(blockers) do
+      if x < b.x + b.width and x + rect.width > b.x and y < b.y + b.height and y + rect.height > b.y then
+        return false
+      end
+    end
+    return true
+  end
+  if clear(rect.x, rect.y) then return nil end -- respect a manual move
+  local x = math.max(area.x, math.min(rect.x, area.x + area.width - rect.width))
+  local y = math.max(area.y, math.min(rect.y, area.y + area.height - rect.height))
+  if clear(x, y) then return {x = x, y = y} end
+  for _,b in ipairs(blockers) do
+    y = b.y + b.height + 2
+    if clear(x, y) then return {x = x, y = y} end
+  end
+  for _,b in ipairs(blockers) do
+    local x, y = b.x - rect.width - L.LIFT_GAP, math.max(area.y, b.y)
+    if clear(x, y) then return {x = x, y = y} end
+  end
+end
+
 -- the places of the lifted windows: right-aligned against the column's left edge (colX), stacked down from top; a window
 -- that would reach below bottom starts a new stack further left. sizes: { { width, height } } in order -> { { x, y } }
 function L.liftPlaces(colX, top, bottom, sizes)

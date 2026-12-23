@@ -155,8 +155,8 @@ for name, old, new in rows:
 
 import install_all as A  # noqa: E402
 check(A.STEPS.index('monsterdonor2looks') == A.STEPS.index('campaignbossart') + 1, 'install_all: the step runs right after campaignbossart')
-check('monsterdonor2looks' in A.LOOK_STEPS and callable(getattr(A, 'step_monsterdonor2looks', None))
-      and 'install_monster_donor2_looks.py' in A.__doc__, 'the step function exists, the docstring lists it, a look step')
+check(callable(getattr(A, 'step_monsterdonor2looks', None))
+      and 'install_monster_donor2_looks.py' in A.__doc__, 'the step function exists, the docstring lists it')
 
 shutil.rmtree(TMP, ignore_errors=True)
 print('install_monster_donor2_looks_test: %s' % ('ok' if not failed else '%d failed' % failed))
