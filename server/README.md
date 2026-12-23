@@ -37015,7 +37015,8 @@ Owner 2026-12-22, option A, first step: a player who reads English sees the citi
 needs a new install: the name is turned at the moment it is sent. A pt-BR player reads the text of before.
 
 * **The table:** `data/lib/campaign_place_names_en.csv` (name, en, why), by hand: 33 names of the owner's list, Ostenvale (the
-  same in both), "Prologue", "Act I" to "Act VI", and "Chapter I: Broken Coast" (a proposal, open with the owner).
+  same in both), "Prologue", "Act I" to "Act VI", "Chapter I: Broken Coast",
+  and the 32 names of chapters II to V (owner 2026-12-23): 25 zones carry the English name of the hunt they come from.
 * **A new place:** `tools/gen_place_names.py --check` (CI) fails on a city, zone or act label of `campaign_world.json` without a
   row, a row that names no place, two places with one English name or a stale Lua table; `--missing` lists what lacks,
   `--write` writes `data/lib/chaos_place_names.lua`. The table also holds the names without accents (the town names of the map).
