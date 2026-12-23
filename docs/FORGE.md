@@ -191,6 +191,10 @@ A chegada tem três tempos sobrepostos por tile e uma névoa com a etapa enquant
 
 As sete cachoeiras do par 116 se encaixam no penhasco sob o mouse e vêm em dois geradores. O estúdio de modelos desenha casa, loja, depot e templo em até 3 andares, com conferência, e as cidades geradas podem usar esses modelos. Detalhes: `tools/forge/README.md`.
 
+#### 3.7.6 Confortos do editor (O1071)
+
+Mapa importado visto sob o mouse antes de colocar, jeito de cada decoração (onde, moitas, distância, virada para a parede, vento), barra de até 10 pincéis fixados e cores ao acaso para criaturas. Detalhes: `tools/forge/README.md`.
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**

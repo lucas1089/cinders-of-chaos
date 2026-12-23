@@ -112,6 +112,17 @@ test('tidying keeps every thing and a way through', () => {
     const seen = C.reach((x, y, z) => m.get(x, y, z), cat, res.way[0]); assert.ok(open.filter((k) => !seen.has(k)).length <= 2, pattern + s);
   }
 });
+test('a decoration stands the way its owner set', () => {
+  const lib = cat.raw.library, name = 'boulders', on = (t) => t && t[2].some((i) => cat.doodadOf.get(C.idOf(i)) === name);
+  const lay = (p, keys) => { cat.raw.library = Object.assign({}, lib, { placing: { [name]: p } }); const m = world(24, 24, lush), tx = new C.Tx(m, cat); C.paintWall(tx, C.rectKeys(12, 4, 12, 18, 7), Object.keys(cat.walls)[0], C.rng(1)); C.paintDoodad(tx, keys || C.rectKeys(0, 0, 23, 23, 7), [name], C.rng(3), 1); tx.commit(); const out = []; for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) if (on(m.get(x, y, 7))) out.push([x, y]); return out; };
+  try {
+    const wall = lay({ where: 'wall' }); assert.ok(wall.length && wall.every(([x, y]) => Math.abs(x - 12) <= 1 && y >= 3 && y <= 19));
+    const open = lay({ where: 'open' }); assert.ok(open.length && open.every(([x, y]) => Math.abs(x - 12) > 1 || y < 3 || y > 19));
+    const gap = lay({ gap: 3 }); assert.ok(gap.length > 8); gap.forEach(([x, y], i) => gap.forEach(([a, b], j) => assert.ok(i === j || Math.max(Math.abs(x - a), Math.abs(y - b)) > 3)));
+    const group = lay({ group: 8 }), all = lay({}); assert.ok(group.length > 10 && group.length < all.length * 0.8); assert.deepEqual(group, lay({ group: 8 }), 'the patches stay put between strokes');
+    assert.equal(lay({ where: 'wall' }, [C.key(2, 2, 7)]).length, 1, 'one tile by hand is never refused');
+  } finally { cat.raw.library = lib; }
+});
 test('scenario words in both languages, unknown words named, seeds repeat', () => {
   const s = C.parseScenario(cat, 'Floresta com rio e uma estrada nível 80 xablau'); assert.deepStrictEqual(s.concepts.map((c) => c.key), ['forest', 'river', 'road']); assert.strictEqual(s.level, 80); assert.deepStrictEqual(s.unknown, ['xablau']);
   const run = (seed) => { const m = new C.World(), tx = new C.Tx(m, cat); C.scenario(tx, C.rectKeys(0, 0, 39, 39, 7), s, seed); return JSON.stringify(tx.commit()); };

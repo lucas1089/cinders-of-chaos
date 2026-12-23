@@ -410,6 +410,30 @@ class EditorStore:
         self.aux = (doc, spawns, label)
         return {"import": label, "box": box, "tiles": n, "spawns": len(spawns)}
 
+    def import_view(self, most: int = 9000) -> Dict[str, Any]:
+        """what the page shows under the mouse before an imported map is placed: the colours of its fullest floor, at most 512 a side,
+        and every tile of a small one, counted from its north-west corner"""
+        with self.lock:
+            if self.aux is None:
+                raise ValueError("Escolha antes o mapa a importar.")
+            src = self.aux[0]
+            rows = list(src.tiles())
+            floors = Counter(p[2] for p, _t in rows)
+            main = max(floors, key=lambda z: (floors[z], z))
+            box = [f(p[i] for p, _t in rows) for f in (min, max) for i in range(3)]
+            step = max(1, -(-max(box[3] - box[0] + 1, box[4] - box[1] + 1) // 512))
+            w, h = (box[3] - box[0]) // step + 1, (box[4] - box[1]) // step + 1
+            pic = bytearray(w * h)
+            for (x, y, z), t in rows:
+                if z != main or (x - box[0]) % step or (y - box[1]) % step:
+                    continue
+                c = 0
+                for it in t[2]:
+                    c = self.facts.get(item_id(it)).get("c") or c
+                pic[(y - box[1]) // step * w + (x - box[0]) // step] = c or (1 if t[2] else 0)
+            return {"box": box, "main": main, "count": len(rows), "w": w, "h": h, "data": base64.b64encode(bytes(pic)).decode("ascii"),
+                    "tiles": [[p[0] - box[0], p[1] - box[1], p[2] - box[2], t[0], t[2]] for p, t in rows] if len(rows) <= most else None}
+
     def import_from(self, name: str) -> Dict[str, Any]:
         n = clean_name(name)
         return self._set_aux(*(lambda r: (r[0], r[1], n))(self._read_set(self._dir(n) / f"{n}.otbm")))
@@ -1277,6 +1301,8 @@ class EditorStore:
             return self.set_library(body.get("library"))
         if path == "undo":
             return self.undo_bulk(str(body.get("op") or ""))
+        if path == "import-view":
+            return self.import_view()
         if path == "import-from":
             return self.import_from(str(body.get("name") or ""))
         if path == "teach":

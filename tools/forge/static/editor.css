@@ -164,3 +164,11 @@ button.ed-item:hover, .ed-item.active { background: var(--accent-dim); }
 .ed-model > canvas { flex: none; background: #0d0a08; border-radius: 3px; }
 .ed-model small { display: block; margin: 2px 0 5px; }
 @media (max-width: 1080px) { .ed-studio { grid-template-columns: 1fr; } .ed-studio-tools { max-height: 34vh; } }
+
+/* the bar of pinned brushes (O1071) */
+#ed-pins { display: flex; gap: 3px; }
+#ed-pins.hidden { display: none; }
+.ed-pin { position: relative; width: 34px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: 4px; background: #0d0a08; cursor: pointer; display: grid; place-items: center; overflow: hidden; }
+.ed-pin.active { border-color: #d6a24a; }
+.ed-pin img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.ed-pin kbd { position: absolute; left: 1px; top: 1px; font-size: 9px; padding: 0 2px; line-height: 1.2; }
