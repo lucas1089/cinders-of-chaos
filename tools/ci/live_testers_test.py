@@ -371,6 +371,8 @@ class Report(unittest.TestCase):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             self.assertEqual(LR.main(['merge', '--out', out, '--gate', a2, a3]), 0)
+        self.assertIn('| Act II | 2 | 1 | 50 % |', buf.getvalue())   # run 51402979877: the act and bot tables are in the job log too
+        self.assertIn('| act-2 | Tester Bel |', buf.getvalue())
         zero = job('act-6', 6, {'Tester Dun': dict(stuck, acts=[6, 6])})
         start = job('act-1', 1, {'Tester Eva': dict(stuck, acts=[1, 1], last={'key': 'act:a:talk', 'result': 'fail',
                                                                               'reason': 'unexpected start at [1, 2, 7]'})})

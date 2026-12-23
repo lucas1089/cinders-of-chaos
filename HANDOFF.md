@@ -42,7 +42,7 @@ O #840 entrou depois e está na lista acima.
 
 ## Testes e resultados (servidor descartável / CI)
 
-### Campanha (F1): quatro matrizes, nenhuma aprovada
+### Campanha (F1): cinco matrizes, o Ato I já foi concluído por bot
 Cada matriz usa 105 bots Mystic, 15 por ato. A conclusão é passar por todos os alvos do ato.
 
 | Matriz | Commit | Concluíram | Prólogo | Atos I a VI | Erros Lua |
@@ -51,6 +51,13 @@ Cada matriz usa 105 bots Mystic, 15 por ato. A conclusão é passar por todos os
 | 2ª, [50965396987](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50965396987) | `7d0c4eaec` (#826) | 13/105 | 13/15 | 0/90 | 0 |
 | 3ª, [51026080717](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51026080717) | `06bc8a81e` (#832) | 12/105 | 12/15 | 0/90 | 0 |
 | 4ª, [51116573334](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51116573334) | `a153e32d3` (#842) | 15/105 | 15/15 | 0/90 | 0 |
+| 5ª, [51402979877](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51402979877) | `9addb7624` | ver abaixo | 15/15 | Atos I e III com ao menos um bot | ver abaixo |
+
+**5ª matriz (23/12): pela primeira vez um bot terminou o Ato I.** Todos os alvos do ato ficaram OK para ele, sem teleporte de teste.
+- Alvos OK por ato, de 75: Prólogo 75, I 60, II 33, III 60, IV 32, V 33, VI 30. No total, 323 de 525. Nenhum bot ficou preso.
+- O gate segue vermelho pelos Atos II, IV, V e VI, com 0/15 cada. O log não diz quantos bots passaram nos Atos I e III, só que foi ao menos um em cada. O número exato e os erros Lua estão no resumo do run.
+- Cada bot começou no seu ato, com os anteriores marcados como feitos. Nesta matriz nenhum bot andou do Prólogo ao fim do Ato I sem parar.
+- A partir do PR #910 o job do relatório escreve a tabela por ato e por bot também no log.
 
 **A 3ª matriz foi REPROVADA.** Os 7 atos rodaram até o fim. O job `Campaign matrix report` falhou no gate por ato: os Atos I a VI tiveram zero conclusões.
 Os jobs verdes por ato só dizem que a infraestrutura funcionou.
@@ -121,7 +128,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 ## Próximos passos ao retomar
 1. **F5**: feito em 23/12 (#895). Um Mystic de nível 100 venceu a fenda com equipamento dado pelo teste, run [51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508).
 2. **F2**: a `257` e a `396` já passaram ao vivo (run 51434296857). Falta gravar `265`, `382`, `353`, `361`, `396`, `414` e `420` de novo, mais as magias com a posição do tiro corrigida, e o dono confirmar no jogo.
-3. **F1**: levar a quest principal até o fim do Ato I por um bot, meta mínima do portão.
+3. **F1**: a meta mínima do bot saiu na 5ª matriz (run 51402979877): Prólogo 15/15 e o Ato I inteiro por ao menos um bot. Falta decidir se vale um bot só do Prólogo ao fim do Ato I, e a sessão humana.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
 5. **S4 e B5**: ver a fila num cliente, com uma pessoa. Rodar o ensaio de 300 bots no host do beta.
 6. **Dono**: datas do pós-beta, conferência do B9, F6 fora ou dentro do beta e infraestrutura (B1 a B16).
