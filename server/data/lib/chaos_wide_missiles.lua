@@ -163,6 +163,8 @@ C.FALLBACK = {
 	[445] = 11,
 	[446] = 36,
 	-- END gen_spellcraft4_fx.py
+	-- BEGIN forge_objects.py (O1078): projectiles made in the Forge, one-byte fallback by element
+	-- END forge_objects.py
 }
 
 function C.parsePair(text)

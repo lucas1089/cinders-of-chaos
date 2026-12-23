@@ -136,6 +136,14 @@ def build_catalog(repo: Path) -> Dict[str, Any]:
         if rows:
             grounds["pedra " + name if name in grounds else name] = {
                 "items": rows, "z": f.get("z", 0), "group": "Base", "friends": [], "borders": [], "solid": f.get("walk") is False}
+    falls = _json(ed / "cinders_waterfalls.json")  # the waterfall sets of pair 116; each pool is a water ground of its own
+    pools = {"classic": "azul", "curtain": "da cortina", "jade": "jade", "night": "noturno"}
+    known = {i for g in grounds.values() for i, _w in g["items"]}
+    for s in falls.get("sets", []):
+        if s["pool"] not in known:
+            known.add(s["pool"])
+            grounds["lago " + pools.get(s["key"], s["key"])] = {"items": [[s["pool"], 1]], "z": 0, "group": "Cachoeiras", "friends": [], "borders": [],
+                                                               "solid": not s["poolWalk"]}
     for block in _lua_blocks(text, "borders"):
         if not isinstance(block, dict):
             continue
@@ -170,7 +178,7 @@ def build_catalog(repo: Path) -> Dict[str, Any]:
     return {
         "slots": list(SLOTS), "borders": borders, "grounds": grounds, "walls": walls, "doodads": doodads, "carpets": carpets,
         "concepts": scen.get("concepts", []), "stopwords": scen.get("stopwords", []), "hunts": scen.get("hunts", {}),
-        "shore": scen.get("shore", {}), "palettes": palettes, "pieces": PIECES,
+        "shore": scen.get("shore", {}), "palettes": palettes, "pieces": PIECES, "falls": falls,
         "kits": kits.get("kits", {}), "creatures": creatures(repo),
     }
 

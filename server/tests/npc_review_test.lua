@@ -464,6 +464,10 @@ local serviceName = {}
 for _, n in pairs(service.npcs) do
 	serviceName[n.name] = n
 end
+-- the NPCs made in the Forge (O1082): forge_npcs.lua places every row of the list; their lines are held by forge_npcs_test.lua
+for _, n in ipairs(dofile("data/scripts/chaos/forge_npcs_config.lua").npcs) do
+	serviceName[n.name] = n
+end
 local function sourceMentions(name, ...)
 	for _, f in ipairs({...}) do
 		local text = readFile("data/scripts/chaos/" .. f) or ""

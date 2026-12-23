@@ -155,10 +155,10 @@
       const kind = a >= 9 && b >= 9 && kinds.length ? kinds.shift() : n % 9 === 8 ? 'park' : 'house', [bw, bh] = kind === 'house' ? roll(fit, r) : [Math.min(a, 12), Math.min(b - 1, 10)];
       const X = x0 + r.int(0, a - bw), Y = y1 - bh; // the door side stands one tile off the street south of it
       if (kind === 'park') { p.disc((x0 + x1) >> 1, (y0 + y1) >> 1, 2, WATER); return; }
-      G.building(p, X, Y, X + bw - 1, Y + bh - 1, kind, r);
+      const own = G.building(p, X, Y, X + bw - 1, Y + bh - 1, kind, r);
       p.rooms.push([X, Y, X + bw - 1, Y + bh - 1, 0]);
-      if (kind === 'temple') { const t = [X + (bw >> 1), Y + 4]; p.towns.push(t); p.keep.add(p.k(t[0], t[1], 0)); }
-      if (kind === 'house') { // inner walls: the longer side halved until the house has its rooms
+      if (kind === 'temple') { const t = own && own.town ? own.town.slice(0, 2) : [X + (bw >> 1), Y + 4]; p.towns.push(t); p.keep.add(p.k(t[0], t[1], 0)); }
+      if (kind === 'house' && !own) { // inner walls: the longer side halved until the house has its rooms
         let halls = [[X + 1, Y + 1, X + bw - 2, Y + bh - 2]]; const want = roll(parts, r)[0];
         for (let i = 1; i < want; i++) {
           halls.sort((c, d) => (d[2] - d[0] + 1) * (d[3] - d[1] + 1) - (c[2] - c[0] + 1) * (c[3] - c[1] + 1));
