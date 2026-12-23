@@ -1210,3 +1210,40 @@ kbd { background: var(--inset); border: 1px solid var(--border-hi); border-radiu
   .col-preview { grid-template-columns: 1fr; }
   .repo-path { display: none; }
 }
+
+/* a Lua file as a form (O1073) */
+.lf { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.lf-row { display: grid; grid-template-columns: minmax(120px, 210px) minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 5px 8px; border-radius: 4px; }
+.lf-row:hover { background: var(--panel-2); }
+.lf-key { overflow-wrap: anywhere; font-size: 12.5px; padding-top: 5px; }
+.lf-val { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lf-val.lf-line { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.lf-num { width: 110px; } .lf-line .lf-num { width: 76px; } .lf-str { width: 100%; max-width: 460px; } .lf-line .lf-str { width: 170px; }
+.lf-text { width: 100%; resize: vertical; font: inherit; }
+.lf-words { font-size: 11.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.lf-line .lf-words { flex-basis: 100%; }
+.lf-code { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.lf-bool { display: inline-flex; gap: 6px; align-items: center; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; width: fit-content; }
+.lf-new { border-color: var(--accent) !important; background: var(--accent-dim) !important; }
+.lf-bad { border-color: var(--err) !important; }
+.lf-gone { opacity: 0.45; text-decoration: line-through; }
+.lf-group { border: 1px solid var(--border); border-radius: 6px; }
+.lf-group > summary { cursor: pointer; padding: 7px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lf-group > summary .lf-words { flex-basis: 100%; }
+.lf-body { padding: 4px 6px 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+.lf-body:empty { display: none; }
+.lf-tools { display: inline-flex; gap: 4px; margin-left: auto; }
+.lf-scroll { overflow-x: auto; } .lf-table .input { min-width: 70px; } .lf-table .lf-str { min-width: 130px; }
+.lf-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; background: var(--panel); border-top: 1px solid var(--border); }
+.lf-count { margin-right: auto; font-weight: 600; }
+.lf-res { display: flex; flex-direction: column; gap: 4px; }
+.lf-ok-t { color: var(--ok); } .lf-bad-t { color: var(--err); }
+.lf-about { margin-bottom: 8px; font-size: 12.5px; }
+.lf-card .card-title { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .lf-row { grid-template-columns: 1fr; gap: 2px; } }
+.qf { display: flex; flex-direction: column; gap: 8px; } .qf h3 { margin: 10px 0 0; font-size: 13.5px; }
+.qf-row { display: grid; grid-template-columns: minmax(130px, 220px) minmax(0, 1fr); gap: 10px; align-items: start; } .qf-row > span { padding-top: 6px; font-size: 13px; }
+.qf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .qf-two textarea { resize: vertical; font: inherit; } .qf-row .select { width: 100%; }
+@media (max-width: 1100px) { .qf-row, .qf-two { grid-template-columns: 1fr; } }
+.lf-why { display: block; margin: 3px 0 0 16px; color: var(--text); overflow-wrap: anywhere; }
+.lf-said { font-family: var(--font); }

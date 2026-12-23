@@ -140,8 +140,8 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
   - Editor de NPC: falas por palavra-chave, loja (compra e venda com a checagem de laço de ouro) e look. A posição no mapa se marca na aba `Editor`.
   - Navegador de storages: quem usa cada chave, as chaves livres de cada bloco, e o alerta de colisão.
   - Os textos pt-BR de cada fala (`check_pt_terms.py`).
-- **Falta:**
-  - **Editor de missão:** passos, recompensas, falas e o NPC que dá e recebe. Hoje a aba só lê.
+  - **Editor de missão (O1073):** botão `Editar`: textos nos dois idiomas, passos, recompensas, falas e NPCs. `+ Novo passo` na missão principal e nas histórias da Arquivista, `+ Nova história` com lugar livre nos storages.
+    Quem já joga guarda o passo por número. Por isso o passo novo da missão principal entra no fim, e as checagens dizem o que quebra.
 
 ### 3.6 Ações de item, scripts e tiles (fase 4)
 
@@ -299,8 +299,8 @@ Falta na tela de sprites:
   - **Aba `Ajuda / ?`:** atalhos de teclado, guia rápido e links diretos para os READMEs de cada sistema.
   - Leitura dos módulos e das janelas do cliente com os textos pt-BR faltando.
   - Um atalho para os comandos do Cinders Admin. A Forge não fala com o VPS: isso continua no app de admin.
-- **Falta:**
-  - Os configs `*_config.lua` em **formulário**, com o modelo de equilíbrio de cada um. Hoje a aba só mostra o arquivo.
+  - **Configs em formulário (O1073):** aba `Créditos` > `Configs Lua`. Cada `*_config.lua` abre com campos, tabelas, busca e o comentário do arquivo ao lado do valor.
+    `Ver diferença` mostra a mudança. `Testar antes` roda, numa cópia do repositório, os testes, modelos e checagens que leem aquele arquivo. `Gravar` muda só os valores tocados, e `Desfazer` volta.
 
 ## 4. O que vale para todas as telas
 

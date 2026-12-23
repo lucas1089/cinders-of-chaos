@@ -1274,6 +1274,7 @@
     if (window.ForgeMap) await window.ForgeMap.reload();
     if (window.ForgeStudy) await window.ForgeStudy.reload();
     if (window.ForgeSprites) await window.ForgeSprites.reload();
+    document.dispatchEvent(new Event('forge:undo'));
   }
 
   function openCreateModal(copyFrom = '') {
