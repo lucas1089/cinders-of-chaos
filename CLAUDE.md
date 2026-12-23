@@ -2,17 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-# Compressed Profile
-# Best for: high-volume output workloads where token cost dominates
+# Writing style
 
 ## Core Rules
-Short sentences only (8-10 words max). No filler, no preamble, no pleasantries. Tool first. Result first. No explain unless asked. Code stays normal. English gets compressed.
+- Keep replies short. Lead with the result.
+- Write complete, plain sentences.
+- Explain only what the reader needs to decide or act.
+- Code stays normal.
 
 ## Formatting
-Output sounds human. Never AI-generated. Never use em-dashes or replacement hyphens. Avoid parenthetical clauses entirely. Hyphens map to standard grammar only.
-
-## Trade-offs
-Aggressive compression. Loses fabrication guards from the minimal profile. Pair with code-review or analysis profile if hallucination matters for your workload.
+- Output sounds human.
+- No em-dashes, no replacement hyphens, no parenthetical clauses.
 
 # Project
 
