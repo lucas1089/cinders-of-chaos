@@ -142,6 +142,10 @@ def is_test(rel):
     return re.search(r'_test\.\w+$', base) is not None or '/tests/' in '/' + rel
 
 
+# {item, chance, count} rows, no place on a map (O1084)
+NO_PLACES = {'server/data/scripts/chaos/forge_loot_config.lua'}
+
+
 def files_to_scan(root=ROOT):
     out = []
     for folder, recursive in scan_roots():
@@ -158,7 +162,7 @@ def files_to_scan(root=ROOT):
     seen, keep = set(), []
     for p in out:
         rel = os.path.relpath(p, root).replace(os.sep, '/')
-        if rel in seen or not p.endswith(TEXT_EXT) or is_test(rel) or rel == INVENTORY_REL:
+        if rel in seen or not p.endswith(TEXT_EXT) or is_test(rel) or rel == INVENTORY_REL or rel in NO_PLACES:
             continue
         seen.add(rel)
         keep.append((rel, p))
