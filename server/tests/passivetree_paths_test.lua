@@ -184,8 +184,11 @@ for key, icons in pairs(clientIcons) do
 end
 -- the tree itself: same nodes, same neighbours, the base tree is all connected from the root
 do
-	local count = 0
-	for _ in pairs(tree.nodes) do count = count + 1 end
+	-- the nodes past 981 are the ones the Forge added (O1089): they are counted apart
+	local count, later = 0, 0
+	for id in pairs(tree.nodes) do
+		if id > 981 then later = later + 1 else count = count + 1 end
+	end
 	eq(count, 950, "950 nodes (640 + the four flask nodes of O251 + the 30 nodes of the Warrior, Ranger and Mystic class sections of O449 + the 3 round 4 keystones of O450 + the 2 rotation rites of O873 + the 181 nodes of the seven playstyle clusters of O945 + the 50 nodes of the five class branches of O946 + the 40 jewel sockets of O949)")
 	local seen, queue = {[tree.root] = true}, {tree.root}
 	local i = 1
@@ -195,7 +198,7 @@ do
 		end
 		i = i + 1
 	end
-	eq(#queue, 950, "all 950 nodes are connected to the root")
+	eq(#queue, count + later, "every node is connected to the root")
 end
 
 -- ----------------------------------------------------------------------------------------------- the migration

@@ -82,6 +82,9 @@ Use Sistema > Reportar um bug no jogo.
 - **Magias.** Suas magias agora escalam melhor.
 '''
 ok(C.patchnote_problems('2027-01-29.pt-br.md', CLEAN_NOTE) == [], 'clean patchnote passes')
+PLACE = '# Mapa\n- A Fenda\n  das Brasas abriu.\n- A fenda fechou.\n'
+ok([p.split(':')[1] for p in C.patchnote_problems('x.md', PLACE, ['Fenda das Brasas'])] == ['4'], 'an approved place name is no replaced word, the line numbers stay')
+ok('Fenda das Brasas' in C.place_names(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')), 'the place names are read')
 
 
 def make_fake_repo(root, notes):

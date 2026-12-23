@@ -18,6 +18,11 @@ WORLD = "server/tools/areaplan/world/examples/campaign_world.json"
 LISTS = {"bounty_pool.lua", "monstersound_families.lua", "i18n_strings.lua", "chaos_boss_names.lua", "sell_prices.lua", "chaos_item_prices_data.lua"}
 
 
+# the bosses named here fight by a script of their own: the raid's five, the Haunted Harvest's king, the Easter egg
+OWN_FIGHTS = ("raid_config.lua", "harvest_event_config.lua", "easter_event_config.lua")
+ULTIMATE = 45000  # ms of cooldown
+
+
 def _rows(path: Path) -> List[Dict[str, str]]:
     if not path.is_file():
         return []
@@ -117,8 +122,11 @@ class HealthStore:
             for cat, its in groups.items():
                 yield row(f"{name}-{cat}", f"{cat}: {len(its)} itens", ", ".join(pt for _, pt in its[:6]) + (" e outros." if len(its) > 6 else "."), "loot", cat)
 
-    def s_fights(self, _lua: Any) -> Iterable[Dict[str, Any]]:
+    def s_fights(self, lua: List[Tuple[str, str]]) -> Iterable[Dict[str, Any]]:
+        own = "\n".join(t for n, t in lua if n in OWN_FIGHTS)
         for b in self.bosses.overview()["free"]:
+            if f'"{b["name"]}"' in own:
+                continue
             yield row(b["key"], b["name"], f"Nível {b['level']}. Só tem os ataques do arquivo do monstro." if b["level"] else "Só tem os ataques do arquivo do monstro.", "boss", b["key"], look=b.get("look"))
 
     def s_names(self, _lua: Any) -> Iterable[Dict[str, Any]]:
@@ -141,7 +149,8 @@ class HealthStore:
         everywhere = set().union(*cast.values()) if cast else set()
         got = [s for s in self.spells.list_spells(page_size=5000)["items"] if s["source"] == "player" and s["group"] == "attack"]
         for s in sorted(got, key=lambda q: (int(q["level"] or 0), q["name"])):
-            if s["name"] not in everywhere and s["words"] not in reasons:
+            # an ultimate is out of the rotations by rule (new_spells_config.lua RUNGS)
+            if s["name"] not in everywhere and s["words"] not in reasons and int(s["cooldown"] or 0) < ULTIMATE:
                 yield row(s["words"], s["name"], f"Nível {s['level']}, {', '.join(s['vocations'][:3]) or 'todas as classes'}. Nenhuma rotação usa.", "spells", s["id"])
 
     def s_npcs(self, lua: List[Tuple[str, str]]) -> Iterable[Dict[str, Any]]:
@@ -175,7 +184,7 @@ class HealthStore:
         ("items", "Equipamentos que ninguém entrega", "A arma ou peça existe e o jogador não tem como conseguir."),
         ("looks", "Itens de saque prontos e parados", "Os desenhos vieram com o par e nenhum monstro, loja ou receita usa."),
         ("fights", "Chefes sem luta própria", "Dá para montar a luta por fases."),
-        ("spells", "Magias fora das rotações", "Magia de ataque que nenhuma rotação da classe usa."),
+        ("spells", "Magias fora das rotações", "Nenhuma rotação pronta usa. Cada uma rende pelo menos 60% da melhor da classe, então serve para quem preferir."),
         ("uniques", "Itens únicos incompletos", "Sem efeito próprio ou sem texto em português."),
         ("names", "Chefes sem nome em português", "Aparecem em inglês para todos."),
     )

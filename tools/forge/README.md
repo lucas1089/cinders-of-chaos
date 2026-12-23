@@ -315,6 +315,67 @@ O mundo só muda no servidor depois do workflow `World release` e de `Instalar m
 
 Cada zona, capítulo e cidade tem também o nome em inglês, ao lado do nome em português. A gravação leva esse nome para a tabela da O1064 (`core/place_names.py`), e um lugar sem ele não é gravado.
 
+## Árvore de passivas (O1089)
+
+A página `Árvore de passivas` desenha a árvore inteira como o cliente e muda os nós.
+
+1. **Achar.** Filtre por classe ou atributo, ou busque por nome ou número. `Enter` leva ao próximo achado. Com uma classe escolhida, o nó mostra o que aquela classe recebe.
+2. **Mudar.** Ao lado ficam nome, tipo, atributos, efeitos de maestria, classes, desenho e ligações. `Mover` arrasta um nó. `Ligar` une ou separa dois nós. `Novo nó` cria um nó ligado ao que você clicou.
+3. **Conferir.** `tree.lua` aplica as regras do teste de desenho do jogo a cada mudança. Ele recusa um nó em cima de outro, uma linha que passa por um nó, um nó sem caminho até o início e uma classe que perde o acesso. Um atributo maior que o de hoje só avisa.
+4. **Testar numa cópia.** Refaz a árvore do servidor e as construções automáticas numa cópia e roda os testes da árvore e oito modelos de balanceamento.
+5. **Gravar.** Muda só os nós tocados de `treedata/nodes.lua`. Depois refaz a árvore do servidor, as construções, o wiki e a tabela de keystones.
+
+O poder de uma keystone é código do servidor, então ele não passa para outro nó. Um nó gravado não sai da árvore, porque jogadores podem ter pontos nele. As faixas por classe são de `gen_class_lanes.lua` e aparecem só para leitura.
+
+`tree_test.py` testa numa cópia, com os testes do jogo sobre o resultado.
+
+## Temporada (O1090)
+
+A página `Temporada` põe numa tela só o passe, os desafios, os marcos e os poderes da temporada.
+
+1. **Passe.** Os 50 níveis com o prêmio grátis e o premium. Clique para mudar um prêmio e arraste para trocar dois de lugar. A lista de cosméticos do passe e a descrição da loja acompanham.
+2. **Temporada.** Nome, marca, duração e modificador de experiência. As datas de todas se acertam: uma começa no dia seguinte ao fim da anterior.
+3. **Desafios e marcos.** Escolha o que fazer e quantos. Os textos em inglês e português saem do alvo.
+4. **Poderes.** Até três, só para o que quase ninguém usa. `Calcular` mostra quanto cada classe ganha, com o modelo do servidor.
+5. **Criar próxima temporada.** Escolha um tema. O rascunho copia o ritmo do passe, com títulos novos no lugar dos cosméticos, e repete a jornada sem os visuais. Troque o que quiser antes de gravar.
+
+A página recusa o que o jogo recusa: moedas devolvidas diferentes do preço, prêmio repetido, ouro na trilha premium, bônus acima do teto. O teste numa cópia roda os testes e modelos que leem a temporada. Ao gravar, a Forge refaz o wiki, o calendário do site e os cartões de ajuda.
+
+Os pacotes e os prêmios da jornada mudam na página `Configs`. Um prêmio ligado a outro arquivo, como um portal ou um enfeite, fica no nível dele.
+
+Arquivos: `core/season_store.py`, `season.lua`, `season_gain.py`, `static/season.js`. `season_editor_test.py` testa numa cópia, com os testes do jogo sobre uma temporada 2.
+
+## Novidades (O1092)
+
+A página `Novidades` escreve a nota de atualização dos jogadores, em português e inglês lado a lado.
+
+1. **Montar rascunho.** Escolha o dia da última nota. A Forge compara o conteúdo daquele dia com o de agora e lista caçadas, monstros, chefes, magias, itens únicos e NPCs novos, magias que saíram e mudanças de vida.
+2. **Completar.** A aba `Mudanças` mostra os commits que mexeram no que o jogador recebe. Um clique põe o texto na nota, e a outra língua você escreve.
+3. **Conferir.** Enquanto você escreve, a página avisa o que o jogo recusaria: texto longo, língua faltando, palavra que trocamos, nome proibido. A prévia mostra a nota como no jogo.
+4. **Gravar.** Um rascunho fica só com a equipe. Ao desmarcar `Rascunho`, a nota sai no jogo, no Discord e no site na próxima atualização.
+
+Confira se o conteúdo novo já está ligado no servidor antes de publicar: a comparação vê os arquivos, e alguns sistemas ficam desligados por escolha.
+
+Numa cópia do git com histórico cortado, a comparação começa no commit mais antigo, e a página avisa.
+
+Arquivos: `core/news_store.py`, `static/news.js`. `news_test.py` testa com um repositório pequeno e todas as notas que já temos.
+
+## Sons (O1091)
+
+A página `Sons` toca todos os sons do jogo com a força que eles têm nele, e muda o que não agrada.
+
+1. **Ouvir.** Combate, magias, monstros, mundo, eventos, janelas, passos, música e ambiente. `Ouvir uma luta` toca uma luta curta, para julgar o conjunto. O `Volume de escuta` só vale na página.
+2. **Volume e espera.** Cada som tem a força em dB e o tempo mínimo entre dois iguais. Nos monstros, o valor vale para todas as famílias.
+3. **Trocar um arquivo.** Clique no nome dele, escolha uma gravação do seu computador, arraste na onda para marcar o trecho e corte. O corte sai limpo e nivelado pelo mesmo código dos sons do jogo.
+4. **Origem.** Só entra gravação sua ou do Freesound com licença CC0. Os créditos do jogo e do site acompanham a troca.
+5. **Voz de cada monstro.** Escolha a família de sons de cada um dos monstros.
+
+A troca de um passo acerta o ganho daquele chão, para todos os chãos soarem iguais. Músicas, ambientes, avisos e o peso do golpe são feitos por código, então só tocam. A troca de arquivo precisa do ffmpeg e do numpy.
+
+O teste numa cópia roda os testes de som do cliente e as checagens dos geradores. Ao gravar, a Forge refaz os níveis, as vozes e os créditos.
+
+Arquivos: `core/sounds_store.py`, `static/sounds.js`. `sounds_test.py` testa numa cópia, com uma gravação nova em cada tipo de som.
+
 ## A cara da Forge (O1095)
 
 - As páginas ficam no menu à esquerda, em quatro grupos: `Conteúdo`, `Mundo`, `Arte` e `Conferir`. O botão no alto encolhe o menu para só ícones, e a escolha fica guardada neste computador.
@@ -350,6 +411,7 @@ Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está queb
 O botão de cada linha abre a ferramenta que resolve. `Está certo assim` tira a linha da conta só neste computador, em `tools/forge/out/health_fine.json`. `Mostrar os que estão certos` traz de volta.
 
 - Sem uso não quer dizer errado. A magia de nível baixo sai das rotações quando a classe cresce, por exemplo.
+- Chefe é quem tem a marca `isboss`. Os da incursão e dos eventos lutam pelo script deles e não entram na lista. As magias supremas ficam fora das rotações por regra.
 - A origem dos equipamentos vem das auditorias do servidor, `weapon_coverage.lua` e `gear_coverage.lua`, lidas por `health.lua`.
 - `core/health_store.py` faz as listas, `static/health.js` desenha. `health_test.py` testa no repositório e num pequeno com um defeito de cada tipo.
 

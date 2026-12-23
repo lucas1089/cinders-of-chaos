@@ -252,7 +252,7 @@ eq(P.tierCost(cfg, 1), 1000, "tier 1 cost")
 eq(P.tierCost(cfg, 50), 2225, "tier 50 cost")
 eq(P.xpForTier(cfg, 0), 0, "tier 0")
 eq(P.xpForTier(cfg, 2), 2025, "tier 2 total")
-eq(P.maxXp(cfg), 80625, "all 50 tiers")
+eq(P.maxXp({tierXp = {base = 1000, step = 25}, maxTier = 50}), 80625, "all 50 tiers")
 local tier, into, need = P.tierOf(cfg, 0)
 eq(tier, 0, "no xp")
 eq(need, 1000, "first tier needs 1000")
@@ -369,7 +369,14 @@ eq(P.nextWeek(t(2026, 11, 9, 0, 0)), t(2026, 11, 16), "on a Monday: the one afte
 local d1 = P.challenges(cfg, 1, "daily", 20261104)
 eq(#d1, 3, "three dailies")
 -- pinned: LuaJIT (the server) and Lua 5.3 must pick the same challenges
-eq(d1[1].key .. " " .. d1[2].key .. " " .. d1[3].key, "d_exp30 d_bounty3 d_rift2", "pinned pick of 2026-11-04")
+-- (a pool of its own: the shipped one changes with the season, in the config or in the Forge)
+local pinned = {}
+for slot, list in ipairs({{"d_kill300", "d_kill500", "d_exp30"}, {"d_bounty2", "d_rift1", "d_bounty3"}, {"d_goblin1", "d_invasion1", "d_rift2"}}) do
+	pinned[slot] = {}
+	for i, key in ipairs(list) do pinned[slot][i] = {key = key, stat = "kill", target = 1, text = key} end
+end
+local p1 = P.challenges({challenges = {daily = pinned, weekly = pinned, dailyXp = 1, weeklyXp = 1}}, 1, "daily", 20261104)
+eq(p1[1].key .. " " .. p1[2].key .. " " .. p1[3].key, "d_exp30 d_bounty3 d_rift2", "pinned pick of 2026-11-04")
 eq(#P.challenges(cfg, 1, "weekly", 20261102), 3, "three weeklies")
 local d1b = P.challenges(cfg, 1, "daily", 20261104)
 for i = 1, 3 do
