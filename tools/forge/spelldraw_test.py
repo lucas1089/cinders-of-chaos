@@ -51,6 +51,7 @@ class SpellDrawTest(unittest.TestCase):
         cfg.backups_dir = lambda: Path(cls.dir.name) / "backups"  # type: ignore[method-assign]
         cls.jobs = JobManager()
         cls.store = sd.SpellDrawStore(cfg, SpellStore(cfg), ConfigsStore(cfg, cls.jobs))
+        cls.store.stage = Path(cls.dir.name) / "stage"
 
     @classmethod
     def tearDownClass(cls) -> None:

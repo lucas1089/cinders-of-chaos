@@ -112,6 +112,7 @@ class SpellDrawStore:
         self._rows: Dict[str, Tuple[Tuple[int, int], Dict[int, Dict[str, Any]]]] = {}
         self._names: Optional[Dict[str, Any]] = None
         self._sim: Any = None
+        self.stage: Optional[Path] = None  # where the recording engine runs; a test gives its own
 
     # ---------------------------------------------------------------- the rows
     def rows(self) -> Dict[int, Dict[str, Any]]:
@@ -501,6 +502,8 @@ class SpellDrawStore:
             lines = run.stdout.strip().split("\n") if run.stdout.strip() else []
             steps, cancel = G.parse(lines, dist)
         bad = [q for q in lines if q.startswith("RESULT\tfalse")]
+        if not lines:
+            return {"steps": None, "why": (run.stderr.strip().split("\n")[-1] or "O script não respondeu.")[:200]}
         return {"steps": [list(s) for s in steps], "dist": dist, "pair": pair, "why": bad[0].split("\t")[2][:200] if bad else "O script recusou o lançamento neste palco." if cancel and not steps else ""}
 
     def _previews(self) -> Any:
@@ -515,12 +518,12 @@ class SpellDrawStore:
 
     def _stage(self, files: Dict[str, Tuple[str, str]]) -> Path:
         """a folder that looks like the server to the recording engine: copies kept fresh, the changed files on top"""
-        root = self.repo / "tools" / "forge" / "out" / "spelldraw" / "stage"
+        root = self.stage or self.repo / "tools" / "forge" / "out" / "spelldraw" / "stage"
         data = self.repo / "server" / "data"
         want = {}
         for src, dst in (("lib", "data/lib"), ("scripts/chaos", "data/scripts/chaos"), ("spells/chaos", "data/spells/scripts/chaos")):
-            for path in (data / src).rglob("*"):
-                if path.suffix in (".lua", ".csv", ".xml") and path.is_file():
+            for folder, _dirs, names in os.walk(data / src, followlinks=True):
+                for path in (Path(folder) / n for n in names if n.endswith((".lua", ".csv", ".xml"))):
                     want[root / dst / path.relative_to(data / src)] = path
         for name in ("forms.csv", "awakened.csv"):
             want[root / "data" / "spells" / name] = data / "spells" / name
