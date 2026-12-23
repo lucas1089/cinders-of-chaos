@@ -6796,6 +6796,10 @@ local function suPin(m)
 		if m.setMovementBlocked then
 			m:setMovementBlocked(true)
 		end
+		-- no speed: no step of its own and no push by another monster (live run 51434296857: a blocked Rat stood one tile off, 364 missed)
+		if m.changeSpeed and m.getSpeed then
+			m:changeSpeed(-m:getSpeed())
+		end
 	end)
 end
 

@@ -8,7 +8,7 @@
 
 - F5, atualização de 22/12. A janela abriu pelas duas entradas no run 51161282885, com o personagem na cidade. O `rift_combat` falhou no run 51170330613: o bot morreu três vezes antes do guardião. A vitória veio em 23/12, na linha acima.
 
-- F2, run 51152045171. A sonda exige ferimento antes da cura e vida recuperada pela magia no bot. Com 21 bots, 189 de 189 magias passaram em ao menos um e 187 em todos. O #862 ajustou a sonda da 257 e da 396. Falta repetir ao vivo.
+- F2, run 51152045171. A sonda exige ferimento antes da cura e vida recuperada pela magia no bot. Com 21 bots, 189 de 189 magias passaram em ao menos um e 187 em todos. O #862 ajustou a sonda da 257 e da 396. O run 51434296857 as repetiu e as duas passaram. Somando os dois runs, 189 de 189 passaram em todas as classes que as usam.
 
 - Ato VI, pendência do #832. O relatório do Gambler separa entregas diretas e arrastes confirmados. A regressão reproduz o zero da execução 50965396987 com um Mystic de nível 365. Falta conferir os slots numa nova campanha.
 

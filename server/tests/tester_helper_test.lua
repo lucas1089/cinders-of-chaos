@@ -6341,6 +6341,8 @@ do
 		function m:setMaxHealth(v) self.max = v end
 		function m:setHealth(v) self.hp = v end
 		function m:setMovementBlocked(v) self.blocked = v end
+		function m:getSpeed() return self.speed or 134 end
+		function m:changeSpeed(v) self.speed = self:getSpeed() + v end
 		made[#made + 1] = m
 		return m
 	end
@@ -6363,7 +6365,7 @@ do
 	check(a.pack == 25 and #made == 26 and a.moved == false and a.sure == true,
 		"F2 lane: 287 gets 26 Rats on its open disc of 37 (37 - 12 + 1), no more: " .. tostring(a.pack))
 	local allPinned = true
-	for _, m in ipairs(made) do allPinned = allPinned and m.blocked end
+	for _, m in ipairs(made) do allPinned = allPinned and m.blocked and m.speed == 0 end
 	check(allPinned, "F2 lane: every Rat of the pack pinned")
 	-- a corridor of 3 rows: 21 open tiles of the disc, 26 needed (37 - 12 + 1) so no draw of 12 distinct drops misses them all
 	wall = function(x, y) return x < 130 and math.abs(y - 100) > 1 end

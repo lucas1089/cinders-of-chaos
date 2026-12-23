@@ -9981,6 +9981,9 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
             notes.append('%s: no cast event counted, its 0xA4 proves the cast' % sid)
         done['cast'] += 1
         sample = r.get('sample') or {}
+        if 'missed' in r:
+            m = r['missed']
+            notes.append('%s missed once: target from %s to %s, cast again' % (sid, m.get('pos'), m.get('readPos')))
         if sid in (257, 364):
             p, q = sample.get('bot'), sample.get('pos')
             distance = max(abs(p[0] - q[0]), abs(p[1] - q[1])) if p and q and p[2] == q[2] else None
@@ -10074,6 +10077,7 @@ def cooldown_matches(rows, cooldowns):
     return out
 
 
+NEW_SPELL_ALLY_POOL = 5   # bots asked for when the first partner holds a competing aura (run 51434296857: 2 left four auras unproven)
 NEW_SPELL_ALLY_BAND = (0.75, 1.34)   # F2: the partner's level as a share of the bot's: `spellup ally` takes the bot to the partner's hunt
 
 
@@ -10115,7 +10119,7 @@ async def new_spell_partner(io, name, level, aura_ids, kinds):
                         io.release_partner(other if chosen else name, other)
         if attempt or not hasattr(io, 'partners'):
             break
-        pool = await io.partners(2, low)
+        pool = await io.partners(NEW_SPELL_ALLY_POOL, low)
     return None, reason
 
 
@@ -10173,6 +10177,7 @@ async def new_spell_target(io, sid=None):
 
 
 NEW_SPELL_TRIES = 6           # casts of one spell at most: the first and one recovery of each kind new_spell_recovery names
+NEW_SPELL_LATE = (359, 364)   # one late strike on one tile (Final Bow, Grave Hand): a miss is cast once more, a second miss is a FAIL (live run 51434296857)
 NEW_SPELL_HEAL_FLOOR = 2      # percent of the bot's maximum health the server's heal total must reach (F4: 1 health point is no heal)
 
 
@@ -10466,12 +10471,14 @@ async def probe_new_spells(io, name, cls, level):
                     break
                 step = new_spell_recovery(refusal, proofs, targeted, used)
                 if proofs and refusal is None and await new_spell_ran(io, name, s, cds):
-                    if s['id'] != 359:
+                    if s['id'] not in NEW_SPELL_LATE:
                         break
-                    # Final Bow has one physical strike after 1 s. The gap has elapsed, but it can miss.
+                    # One strike on one tile 0.5 to 1 s after the cast. The gap has elapsed, but the Rat can be off the tile.
                     lg = await io.helper('spellup log', 'spellup', ANSWER) or {}
-                    if new_spell_hits(lg).get(359):
+                    if new_spell_hits(lg).get(s['id']):
                         break
+                    if 'impact' not in used:
+                        row['missed'] = (lg.get('samples') or {}).get(str(s['id'])) or {}
                     step = 'impact'
                 if step is None:
                     break

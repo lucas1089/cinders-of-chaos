@@ -9035,7 +9035,8 @@ class NewSpellProofs(unittest.TestCase):
                 self.assertEqual(result.status, status, result.detail)
                 self.assertIn('bot=[20, 30, 7] dir=1 target=123 pos=[21, 30, 7] distance=1', result.detail)
                 self.assertIn('target damage=%s' % damage, result.detail)
-                self.assertEqual(io.ran, [sid])
+                again = sid == 364 and 'hit' in broken   # its late strike missed: cast once more, still a FAIL
+                self.assertEqual(io.ran, [sid] * (2 if again else 1))
 
     def test_f2_line_retry_and_no_impact(self):
         for second in (False, True):
@@ -9287,6 +9288,24 @@ class NewSpellProofs(unittest.TestCase):
             self.assertEqual((len(io.cast), len(io.lanes())), (count, count))
             if count == 2:
                 self.assertGreaterEqual(io.t - start, 45 - TX.SPELL_GAP)
+
+    def test_f2_grave_hand_retries_one_miss(self):
+        moved = dict(bot=[20, 30, 7], dir=2, target=123, pos=[20, 31, 7], readPos=[19, 31, 7], accepted=True, damage=0)
+
+        class Hand(ProofIO):
+            def log(self):
+                lg = super().log()
+                first = len(self.ran) == 1
+                if first:
+                    lg['log'] = []
+                lg['samples'] = {'364': dict(moved, damage=0 if first else 42)}
+                return lg
+
+        io = Hand([spell('kah kadh grund', 'attack', id=364, needtarget=True, cooldown=4000)])
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual((len(io.cast), len(io.lanes())), (2, 2))
+        self.assertIn('364 missed once: target from [20, 31, 7] to [19, 31, 7]', r.detail)
 
     def test_f5_a_heal_retry_renews_mana_and_the_hurt(self):
         io = ProofIO(WARRIOR_NEW)

@@ -74,8 +74,14 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
   - Mortes na história por ato: I 35, II 34, III 10, IV 30, V 31, VI 34. No total, 174.
 - Sem prova ao vivo: chefes dos Atos I a VI, teto e reinício do enrage (#821) e cópias extras do Ato VI (#819).
 
-### Magias novas (F2): parcial
-- **Bot, run que vale: [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171)** (`b0d205995`, 21 bots de nível 750): `new_spells` com **19 PASS e 2 FAIL**, 0 erros Lua.
+### Magias novas (F2): parte do bot cumprida, faltam as figuras
+- **Repetição de 23/12, run [51434296857](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51434296857)** (`b131230d9`, 21 bots de nível 750): **17 PASS, 1 FAIL e 3 SKIP**, sem mortes.
+  - A `257` passou no Berserker e no Juggernaut. A `396` passou no Monk, no Iron Sage e no Shadowfist.
+  - O FAIL é a `364` no Bone Lord: ela bate 0,5 s depois num tile só, e o rato do teste saiu do tile. Passou no Necromancer e no Lich.
+  - Os SKIP: a `257` no Warrior ("not possible") e quatro auras (`342`, `360`, `423`, `432`), sem parceiro livre de outra aura.
+  - **Somando este run e o 51152045171, 189/189 magias passaram em todas as classes que as usam.** Cada falha de um run passou no outro.
+  - A sonda agora tira a velocidade do rato, repete a `364` uma vez se ela errar e procura mais parceiros para as auras.
+- **Bot, run anterior: [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171)** (`b0d205995`, 21 bots de nível 750): `new_spells` com **19 PASS e 2 FAIL**, 0 erros Lua.
   - **189/189 magias em ao menos um bot e 187/189 em todos.** As nove curas e a `364` passaram.
   - A `257` falhou no Berserker: o alvo estava um tile fora da linha. Passou no Warrior e no Juggernaut.
   - A `396` falhou no Shadowfist: sem barra de buff nem aura no grupo. Passou no Monk e no Iron Sage.
@@ -114,7 +120,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 
 ## Próximos passos ao retomar
 1. **F5**: feito em 23/12 (#895). Um Mystic de nível 100 venceu a fenda com equipamento dado pelo teste, run [51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508).
-2. **F2**: repetir a `257` e a `396` ao vivo, com a sonda do #862. Decidir as exceções pendentes do `craft_check.py`. Com o #855 na `main`, gravar `265` e `382` de novo e o dono confirmar no jogo.
+2. **F2**: a `257` e a `396` já passaram ao vivo (run 51434296857). Falta integrar as figuras trocadas do #881, gravar `265` e `382` de novo e o dono confirmar no jogo.
 3. **F1**: levar a quest principal até o fim do Ato I por um bot, meta mínima do portão.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
 5. **S4 e B5**: ver a fila num cliente, com uma pessoa. Rodar o ensaio de 300 bots no host do beta.
