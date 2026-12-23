@@ -295,6 +295,9 @@ PAIR_DONOR2 = 122   # pair 122's step 4 plus seventeen hunt monster outfits 3779
                     # (O1062, owner 2026-12-21 "Pode colocar os melhores monstros no jogo, substituindo alguns e mudando as cores deles";
                     # client/tools/sprites/gen_donor2_monsters.py, step 10 of client/MANIFEST.md "Pair 122 (pending)"); install step
                     # `monsterdonor2looks` moves the seventeen monsters of server/data/monster/monster_donor2_looks.csv. Not built yet.
+PAIR_FORGE_OBJECTS = 123   # pair 122 plus the first lot of objects put together in the Forge (O1075; client/tools/sprites/forge_objects.py
+                    # build on pair 122): items from 48490, outfits from 3796, the rows of art_import/forge_objects/objects.json. A later
+                    # lot names its own pair there; install step `forgeobjects` reads the pair of each row. Not built yet.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 

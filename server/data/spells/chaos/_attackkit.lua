@@ -219,7 +219,21 @@ local function newFx()
 end
 A.newFx = newFx
 
+-- O1079: an effect or a projectile of the Forge's own lots (data/lib/chaos_forge_fx.lua, its key in fofx / foshot) comes first,
+-- from the client pair that has it; below that pair the spell draws what it drew before
+local function forgeFx()
+	if ChaosForgeFx == nil then
+		ChaosForgeFx = false
+		pcall(dofile, 'data/lib/chaos_forge_fx.lua')
+	end
+	return ChaosForgeFx or nil
+end
+
 local function shot(player, spec, toPos)
+	local own = spec.foshot and forgeFx()
+	if own and own.shoot(player:getPosition(), toPos, spec.foshot) then
+		return
+	end
 	local door = spec.nsshot and newFx()
 	if door and door.shoot(player:getPosition(), toPos, spec.nsshot) then
 		return
@@ -251,8 +265,11 @@ end
 
 local function burst(pos, spec, dir, fxOnly)
 	local fallback = const(DEFAULT_HIT[spec.ctype])
+	local own = spec.fofx and forgeFx()
 	local door = spec.nsfx and newFx()
-	if door and door.at(pos, spec.nsfx) then
+	if own and own.at(pos, spec.fofx) then
+		-- the Forge's own effect (O1079)
+	elseif door and door.at(pos, spec.nsfx) then
 		-- the pair 121 art of a new spell (O982)
 	elseif spec.fx then
 		ChaosSpell.fx(pos, spec.fx, fallback)
