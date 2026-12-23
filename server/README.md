@@ -13539,7 +13539,7 @@ whether the map marks are on tiles a person can stand next to.
 ##### F5. A tier-one rift won in combat
 
 Run `live-testers.yml` on the revision under test. Set `mode=checks`, `world=campaign`, `only=rift_combat`,
-`bots=1`, `levels=100`, `minutes=30`, `switch_on=false`, `wide_spell_ids=true`. Leave `boss` and `switches` empty.
+`bots=4`, `levels=100`, `minutes=30`, `switch_on=false`, `wide_spell_ids=true`. Leave `boss` and `switches` empty.
 The workflow installs the campaign from this revision with the server and map assets from `windows-assets`.
 Read the **rift_combat** row in the live-testers artifact. A green job alone says nothing about the fight.
 This check runs only when selected alone. The guided checklist and `closed_rift_atlas` retain their TEST ONLY seal.
@@ -13561,7 +13561,9 @@ This check runs only when selected alone. The guided checklist and `closed_rift_
   and Auto rotation come from `testers.py` class setup and the installed spells. The guard casts attacks and heals.
   Supplies give 100 health potions (7618) and 100 mana potions (7620). Veyra can replace missing stock before entry.
   No Everfull flasks or helper refills. The tester receives one unmodified tier-one key and uses the item packet.
-* Inside, the bot takes the engine path two steps at a time, uses ladders and fights the nearest targets.
+  Use several bots. The Gambler's stock is fixed per character for four hours and may hold no weapon for a class.
+* Inside, the bot takes the engine path, uses ladders and fights the nearest targets. It looks after two steps with
+  a monster in view and after four steps without one. The row shows the seconds spent on each kind of action.
   Every look reads the monsters in view (`!tester foes`). With a monster on it, the bot stands and lets them come.
   It steps back along its own way when more than six are on it or its pool is under 45 percent.
   The pool is health, or the mana behind a mana shield. A ranged class also steps off a monster at its side.

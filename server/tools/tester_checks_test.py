@@ -871,6 +871,31 @@ class RiftCombat(unittest.TestCase):
         self.assertEqual(looks, [True, True, True, False])   # stands with its back to the start, walks on after COMBAT_HOLD
         self.assertEqual(trace['moves'], dict(kite=2))
 
+    def test_walks_on_faster_with_no_monster_in_view(self):
+        for seen, want in (([], TX.COMBAT_STEPS_FREE), ([dict(x=17, y=10, dist=6, onMe=False)], TX.COMBAT_STEPS)):
+            burst = []
+
+            class Walk(self.Game):
+                async def helper(self, command, kind, wait=4):
+                    if command == 'foes':
+                        return dict(foes=seen)
+                    if command == 'rift path':
+                        return dict(path=[1] * 8)
+                    if command == 'rift state' and self.entered:
+                        burst.append(0)
+                    return await super().helper(command, kind, wait)
+
+                async def step(self, dx, dy):
+                    burst[-1] += 1
+                    await super().step(dx, dy)
+
+            io = Walk()
+            result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.PASS, result.detail)
+            self.assertEqual(max(burst), want)
+            self.assertIn(', seconds fight ', result.detail)
+            self.assertIn(' walk ', result.detail)
+
 
 class ContentRewards(unittest.TestCase):
     def io(self, loot=None, rift=None, waystone_err=None):
