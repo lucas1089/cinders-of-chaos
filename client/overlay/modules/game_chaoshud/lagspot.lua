@@ -63,4 +63,16 @@ function L.place(rect, plate, hud, root)
   return nil
 end
 
+-- the rect that holds every rect of the list (nil: none of them is usable): the label with its icon and its fps line
+function L.union(rects)
+  local x1, y1, x2, y2
+  for _, r in ipairs(type(rects) == 'table' and rects or {}) do
+    if rectOk(r) then
+      x1, y1 = math.min(x1 or r.x, r.x), math.min(y1 or r.y, r.y)
+      x2, y2 = math.max(x2 or r.x + r.width, r.x + r.width), math.max(y2 or r.y + r.height, r.y + r.height)
+    end
+  end
+  return x1 and { x = x1, y = y1, width = x2 - x1, height = y2 - y1 } or nil
+end
+
 return L

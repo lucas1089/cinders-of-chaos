@@ -56,7 +56,7 @@ class HealthTest(unittest.TestCase):
     def test_every_list_is_made_and_every_row_opens_something(self) -> None:
         self.assertEqual([s["key"] for s in self.report["sections"]], [s[0] for s in hs.HealthStore.SECTIONS])
         page = (FORGE_DIR / "static" / "forge.js").read_text(encoding="utf-8")
-        tabs = set(re.findall(r"\{ id: '(\w+)', pt:", page)) | {"boss", "loot"}
+        tabs = set(re.findall(r"\{ id: '(\w+)', g: '\w+', pt:", page)) | {"boss", "loot"}
         for s in self.report["sections"]:
             if s["key"] != "items" or shutil.which("luajit") or shutil.which("lua5.3"):
                 self.assertEqual((s["key"], s["why"]), (s["key"], ""))

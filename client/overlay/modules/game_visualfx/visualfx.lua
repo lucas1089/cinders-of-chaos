@@ -125,7 +125,7 @@ local function startShake(amp)
 end
 
 -- ---------------------------------------------------------------- hit stop (O872)
--- The local player's critical hits and killing blows: the struck creature is held for 30-60 ms (a white flash held when the
+-- The local player's critical hits and killing blows: the struck creature is held for 30-90 ms (a white flash held when the
 -- hit flash option is off, a small scale pop by Creature:setDrawScale of base patch 0020, restored after the hold) and the map
 -- picture nudges a few pixels toward it and eases back (UIMap.setShake of base patch 0126; a shake of a hit taken wins). On a
 -- kill game_killdissolve asks onKillStop for the hold and keeps the dying sprite's first frame for it. Timing and sizes:
@@ -149,6 +149,11 @@ local function intensityValue()
     stopIntensity = HS.intensity(ok and v or nil)
   end
   return stopIntensity
+end
+
+-- game_hitimpact (O1093) reads the slider here: the weight of a hit has one strength
+function impactIntensity()
+  return intensityValue()
 end
 
 local function endNudge()
@@ -214,6 +219,9 @@ function onKillStop(creatureId, pos, overkill)
   hold = ok and tonumber(hold) or 0
   -- base patch 0231: the dying creature's own picture stands still too while it is still on the map
   if hold > 0 then HS.engineHold(g_client, creatureId, hold) end
+  -- O1093: the burst of the killing blow
+  local hi = modules.game_hitimpact
+  if hi and hi.onKill then pcall(hi.onKill, creatureId, pos) end
   return hold
 end
 

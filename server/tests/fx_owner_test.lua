@@ -179,6 +179,7 @@ local calls = {}
 Position = {
 	sendMagicEffect = function(self, effect, ...) calls[#calls + 1] = {"magic", self, effect, ...}; return true end,
 	sendDistanceEffect = function(self, to, effect, ...) calls[#calls + 1] = {"missile", self, to, effect, ...}; return true end,
+	sendMissileArt = function(self, to, effect, ...) calls[#calls + 1] = {"art", self, to, effect, ...}; return true end, -- src-patch 0107
 }
 local function pos(x, y, z) return {x = x, y = y, z = z} end
 
@@ -306,6 +307,13 @@ end)
 runEvents()
 eq(messages[#messages].pid, 1, "a forced owner is marked")
 eq(messages[#messages].data.m[4], 77, "its effect")
+-- a missile with the send offset of its art (src-patch 0107): marked where the client that draws it has it, the call unchanged
+C.as(1, function() Position.sendMissileArt(pos(50, 60, 7), pos(55, 60, 7), 299, 1, 1, 36, "z") end)
+local call = calls[#calls]
+eq(call[1] .. " " .. call[2].x .. " " .. call[3].x .. " " .. table.concat(call, " ", 4), "art 50 55 299 1 1 36 z", "the raw call ran, every argument as it was")
+runEvents()
+local mark = messages[#messages].data
+eq(mark.b[1] .. " " .. mark.b[2] .. " " .. table.concat(mark.m, " "), "51 61 1 0 0 299", "a missile mark at the moved tile")
 local okErr = pcall(C.as, 1, function() error("boom") end)
 eq(okErr, false, "an error in the function goes on")
 eq(C.owner(), nil, "the owner is restored after an error")

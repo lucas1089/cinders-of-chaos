@@ -222,7 +222,7 @@ ChaosKitMainWindow
       anchors.left: srcCombo.right
       margin-left: 8
       margin-top: 3
-      width: 124
+      width: 138
       !text: tr('Unlocked only')
 
     ChaosKitTextEdit

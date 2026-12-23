@@ -301,6 +301,11 @@ server/
   src-patches/0106-login-queue-renew-timeout.patch   engine: a retry on the login waiting list renews the player's timeout
                                       (the base wrote it over the guid, so the place was lost at the second retry; see
                                       "Login waiting list (src-patch 0105, S4)"; tools/login_queue_expiry_patch_test.py)
+  src-patches/0107-missile-art-offset.patch   engine: position:sendMissileArt sends a missile at the offset of its art only to the
+                                      clients that draw it (see "Send offset of a missile's art (src-patch 0107)";
+                                      header src/chaosmissileart.h, tools/chaosmissileart_test.cpp, tools/missile_art_patch_test.py)
+  src-patches/0108-one-melee-skill.patch   engine: a sword, club or axe hits with the best of the three melee skills, before the
+                                      monster's armour (see "One melee skill"; tools/melee_skill_engine_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -9495,7 +9500,7 @@ Owner item 80 (2026-10-18): "cargas em amuletos não estão aparecendo" and "os 
 
 Owner debug item 46 (2026-10-17): "Simplificar skills: melee, ranged, magic, wand e shielding. Itens de melee servem a todas as
 classes de melee, e assim por diante." The skills of the game are **Melee, Ranged, Magic (wand), Shielding** (and Fist Fighting
-for the Monk line). What is done without an engine patch, and what is not:
+for the Monk line). What is done from Lua, and what the engine does since src-patch 0108:
 
 | Owner's skill | What it is on this engine | Done |
 |---|---|---|
@@ -9514,6 +9519,15 @@ for the Monk line). What is done without an engine patch, and what is not:
   storage 7100028 (`Chaos.storage.weaponStrike`) during the call, so the rule is not applied to them a second time. Spells:
   `ChaosSpell.meleeSkillLevel` (`_common.lua`; Blade Flurry, the shurikens, the Monk's staff strikes, the Templar's strikes
   already used `bestMeleeSkill`).
+- **The hit in the engine (O1099, src-patch 0108, needs a server rebuild).** The multiplier above came too late: the engine rolled
+  the hit with the axe skill (10), took the flat and the percent armour of the monster off that small roll, and Lua multiplied only
+  what was left. Now `Player::getWeaponSkill` gives the best of the three skills for a sword, a club and an axe, so the roll meets
+  the armour at its real size. The same value goes to the element damage of the weapon, to the stock skill spells and to the defence
+  of a weapon without a shield. `weapon_styles.lua` sees `Player.getMeleeSkill` and leaves its multiplier out; an engine without the
+  patch keeps it. A character whose best skill is the weapon's own hits as before. Measured
+  2026-12-23 on a real server (level 300, attack 38 axe, sword 66 and axe 10, a normal monster of level 300, about 62 s each,
+  four characters): 18.8 a hit and 930 damage in all before, 24.3 a hit and 1343 after; a trained axe 24.1 and 1272 before, 25.7
+  and 1423 after (its rule did not change: that is the spread of the runs).
 - **The training** (`melee_skill.lua`, `EventCallback.onGainSkillTries` at index 2, after the class lock and before the
   training multiplier and the island guard): tries of the sword, club or axe skill go to the best of the three
   (`ChaosMeleeSkill.routeTarget`); a tie keeps them where they are. The vocations' three multipliers are equal now
@@ -9528,12 +9542,11 @@ for the Monk line). What is done without an engine patch, and what is not:
 - **The skills window** (client `game_simpleskills`, no base patch): the club and axe rows are hidden, the sword row reads
   "Melee" with the best of the three and its percent, "Distance Fighting" reads "Ranged", the magic level "Magic / Wand", the
   Fist row only for the Monk line. Tested: `simpleskills_logic_test.lua`; the widget code is not tested without a client.
-- **Not done: a merged skill in the engine, and the stock Warrior skill spells.** The base spells (Bonebreaker, Reaver's
-  Spin, Earthbreaker, Scything Arc, Butcher's Gyre, ...) get the skill and the attack from the engine by the weapon in hand
-  (`Player::getWeaponSkill`): they still use the skill of the weapon's own type. The Chaos spells and every weapon hit use the best.
+- **The stock Warrior skill spells** (Bonebreaker, Reaver's Spin, Earthbreaker, Scything Arc, Butcher's Gyre, ...) get the skill
+  from `Player::getWeaponSkill`: the best of the three since src-patch 0108, the skill of the weapon's own type before it.
+- **Not done: a merged skill in the engine.** The three skills are still stored apart.
 
-**Engine patch proposal "attack at once" (no number yet, not written: the engine source is not in this repository, nothing here compiles it).** One
-change in `src/player.cpp` makes all of the above native and lets `weapon_styles.lua` drop its multiplier:
+**Engine patch proposal "attack at once".** Point 1 is src-patch 0108 (O1099); points 2 to 5 are not written:
 1. `Player::getWeaponSkill(const Item*)`: for `WEAPON_SWORD`, `WEAPON_CLUB` and `WEAPON_AXE` return the largest of
    `getSkillLevel(SKILL_SWORD)`, `getSkillLevel(SKILL_CLUB)` and `getSkillLevel(SKILL_AXE)` (the effective levels). Weapons, the
    stock skill spells and `Weapons::getMaxWeaponDamage` all read it.
@@ -9545,7 +9558,7 @@ change in `src/player.cpp` makes all of the above native and lets `weapon_styles
    `game_simpleskills` shows one number three times (the module can then drop its max).
 5. `CONDITION_PARAM_SKILL_SWORD / AXE / CLUB`: the bonuses of the three added together for the melee skill would triple the
    "+2 to every melee skill" items (Hornsworn Helm): keep the maximum of the three, as now.
-Order: after 0047. The Lua rescale and the training callback then become no-ops and can be removed in the same change.
+The training callback would then be a no-op and could be removed in the same change.
 A full rename (a fourth stored `SKILL_MELEE`, a new column, a client protocol change) is not worth it: the three stored
 skills cost nothing and the saves, the highscores and the exercise weapons keep working.
 
@@ -33801,8 +33814,8 @@ Owner decision 2026-10-29: accounts that played the beta get a cosmetic thank-yo
 else (no coins, no items).
 
 - **Recording.** `beta_tester.lua` logs every login. When the time is inside one of `tester.windows` (31 Oct 15:00 to
-  1 Nov 23:00 and 7 Nov 15:00 to 8 Nov 23:00, server time) it writes the account into `chaos_beta_testers` with
-  `INSERT IGNORE`. The Friday staff smoke test (30 Oct) and the days between the weekends are outside the windows.
+  1 Nov 23:00, 7 Nov 15:00 to 8 Nov 23:00 and the open beta, the last row; Brasilia time, both ends included) it writes the account into
+  `chaos_beta_testers` with `INSERT IGNORE`. The Friday staff smoke test (30 Oct) and the days between the weekends are outside the windows.
 - **Surviving the wipe.** `server/deploy/launch_wipe.py` (docs/BETA.md section 9, "Launch wipe (O438)") keeps the tables its
   policy marks `keep`; `chaos_beta_testers` is one of them (and so are `chaos_admin_log`, `chaos_patchnotes`,
   `chaos_referral_codes`, the creator program, the legal acceptance and the payment ledger). The file must be installed
@@ -33812,7 +33825,41 @@ else (no coins, no items).
   switch is off (`Chaos.beta.enabled = false`, the launch config), so testers do not see it in the beta. It has the lowest
   priority (`at = 0`), so any earned title wins the default plate. A manual row (`INSERT IGNORE INTO chaos_beta_testers
   (account_id, first_at) VALUES (<account>, 0)`) grants it to one account after a restart (the answer is cached per account).
-- **Tests:** `tests/beta_tester_test.lua` (windows, SQL, the title only with the beta off, the engine on an in-memory table).
+- **Tests:** `tests/beta_tester_test.lua` (windows, SQL, the title only with the beta off, the engine on an in-memory table). On a real server: below.
+
+### Beta tester window in CI
+
+Manual workflow `.github/workflows/beta-window-live.yml` (Actions > Beta window live > Run workflow, about 35 minutes): B11 of
+docs/BETA_READINESS.md on a real server. Input: `release_tag` (`winpkg-N`; empty: the newest).
+
+- **Server.** `tools/ci/unity_live_check.sh --serve-only`, as the live login queue run. Then `tools/ci/beta_window_live.py run` stops that
+  `tfs` and starts its own three times on the same database.
+- **Window.** Read from the `beta_config.lua` installed in the server of the run: the last row of `tester.windows`. The shifted times are
+  computed from it; no date is written in the check. So **a wrong date in the config does not turn the run red**: the job summary starts with the
+  window it read (opening and end, Brasilia time) and whoever started the run compares it with the owner's decision. No window, a date the game
+  cannot read, an end before the opening, a last row that is not the latest or one under 15 minutes: red, with that cause.
+- **Clock.** libfaketime, as in "Launch rehearsal (O441)": `LD_PRELOAD`, zone America/Sao_Paulo, rate 1. Each boundary is crossed by
+  waiting. Every time that counts is of the `tfs` process: Lua's
+  `os.time` (the window, `first_at`) and the engine's `time()` (`players.lastlogin`). MariaDB stays on the real clock: no query of this path
+  asks it for the time.
+- **What the server saw.** The TEST ONLY script `tools/ci/beta_window_probe.lua` is copied into the server of the run only. It writes the
+  server's clock, the windows as `beta_core.lua` parsed them and each login with its time. The checks judge by those times.
+- **Starts.** `abertura`: one account in the last minute before the window (no row) and again in its first minute (a row); a new account, its
+  second character and its first one again (one row, unchanged; the starter coins once). `fechamento`: one account in the last minute of the
+  window (a row), another in the first minute after it (no row). The config counts in minutes, so a boundary one minute off turns one of these
+  four red; the summary has a table of the four with the server's time. `lancamento`: a day later, with `enabled = false` in the run's copy of `beta_config.lua`, as docs/LAUNCH.md
+  orders. The title is held back while that switch is on (`abertura` checks that a recorded account does not have it yet), so only here it can be
+  listed, hidden, worn, seen by another player and kept at a
+  relog. The account without a row does not have it.
+- **A login counts** when the server's login event wrote it, the client got its login packet and stayed 6 s, and `players.lastlogin` has that
+  time. Without that, "no row" is a failure.
+- **Red** when the server does not start, a check fails or a check never ran. The job summary and the artifact `beta-window-live` start with
+  the cause (pt-BR), then the time the server saw at every login and a table per case; `server-console-tail.txt` has the secrets cut.
+- Tests: `tools/ci/beta_window_live_test.py`: a model of the server with one defect at a time, each red at its own check; the client on a
+  fake server; the probe on the game's own core (Lua in CI only).
+- **Not covered:** the campaign map, the wipe (`launch_wipe.py` has its own test) and the picture of the plate on the screen.
+
+**Still open:** the first run of this workflow.
 
 ## Ascended Omens and the Cinderheart (`uber.lua`, `uber_core.lua`, `uber_config.lua`, `tools/install_ascended.py`)
 
@@ -39567,7 +39614,7 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
 
 - **Split.** `bot_core.py` is pure (settings, authorisation, images for vision, prompts, parsing, the SQLite store, duplicates, status
   changes, patch note rendering, daily summary). `claude_client.py` makes the calls with an injected client. `bot.py` is the thin
-  discord.py layer. Tests: `bot_core_test.py`, `claude_client_test.py` (fakes, no network), and `test_discord_bot` in `chaos_ctl_test.py`.
+  discord.py layer. Tests: `bot_core_test.py`, `suggest_core_test.py`, `bot_test.py`, `claude_client_test.py` (fakes, no network), and `test_discord_bot` in `chaos_ctl_test.py`.
 - **Claude.** Default model `claude-sonnet-5-5` (`DISCORD_BOT_MODEL`). Structured output (`output_config.format` json_schema), effort
   `low` for a message and `medium` for patch notes and priorities, no thinking, sampling or forced tool_choice settings (the model
   rejects them), screenshots as base64 image blocks (png, jpeg, gif, webp, at most 4 per message, 5 MB each). With
@@ -39590,6 +39637,18 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   `@everyone`, `@here` and the ping of a reply are not a tag. Only the bugs channel and its threads count, as before, and the hourly
   limit applies. A tag alone with no history is skipped. `bot_core.select_history`, `history_block`, `tags_bot`; tests in
   `test_mention_history`. The log line gains `history=N` (`-` without a tag).
+- **Suggestions (O1096).** Owner 2026-12-23: "Faça o bot do Discord também ver a aba de sugestões. Mesmo esquema de bugs." The
+  suggestions channel goes through the same reading as the bugs (`bot.py` `read_message`: screenshots, tag history, one at a time, failed
+  messages read again) with its own prompt, schema and store (`suggest_core.py`, `CHAOS_BOT_DATA/suggestions.sqlite3`: `suggestions`,
+  `reports`, `meta`; numbers apart from the bugs'). Channel: `DISCORD_SUGGESTIONS_CHANNEL_ID`, else the one text or forum channel of the
+  server whose name has "sugest" or "suggest"; none or several is one DM to the owner. Each new suggestion is answered with its number
+  and sent to the owner as a DM with the persistent buttons Entra / Não entra (`chaossug:yes`, `chaossug:no`; the suggestion is found by
+  the DM's id; a DM Discord refused is sent again every 5 minutes). `BugBot.decide` stores the decision (`nova`, `aceita`, `recusada`,
+  `feita`, any to any), answers at most 5 of its reports, each player once, edits the DM and marks the forum post. Duplicates are
+  checked against every suggestion, the decided ones too, so a repeated idea gets the decision as its answer. A bug posted there gets a
+  pointer to the bugs channel. The first read goes 30 days back, 300 messages per channel or post, without the hourly limit. The
+  catch-up of both channels now handles the messages of all forum posts in the order of their ids: post by post, a newer post moved
+  the last seen id past an older message of the next one, which was then never read. Tests: `suggest_core_test.py`, `bot_test.py`.
 - **Privacy.** The text of a message is never stored or logged: a bug keeps Claude's title, summary and steps, the author id, the
   message id and its link. Logs hold ids and counters. The message text and the screenshots go to the Anthropic API, and after a tag
   the conversation before it with pseudonyms.
@@ -44665,6 +44724,35 @@ Owner 2026-11-23 (pt-BR): "Pode fazer o patch do motor". A missile (distance eff
 
 **Tests.** `tools/chaoswidemissile_test.cpp` (header cut out of the patch in CI, also under sanitizers), `tools/wide_missile_patch_test.py` (files, no one-byte type left in the written signatures, read order, feature only when asked, drop before write, symmetric hunks, applied to a tree rebuilt from its own context; `SRC_TREE=DIR` dry-runs a real tree), `tests/wide_missiles_test.lua` (server loop), `tools/cast_relay_test.py`, client `client/tools/wide_missile_patch_test.py`, Unity `Core.Tests` (markers, 0x85 under feature 77). Written on a source tree rebuilt from the base with 0001-0093: `patch -p1 --fuzz=0` applies 0094 there and every `src/*.cpp` passes `g++ -std=c++17 -fsyntax-only`; the client patch applies to the base client after 0001-0207 and `protocolgamesend.cpp` passes `-fsyntax-only`. **Not done yet:** a full build and link of either engine, and a login on a live server: check that our new client gets feature 77 (log of features in the Unity live check, or a missile on screen), that an older client still sees one-byte missiles, and that a session key near the block limit still logs in.
 
+## Send offset of a missile's art (src-patch 0107) (`src-patches/0107-missile-art-offset.patch`, `data/lib/chaos_new_spell_fx.lua`, `data/lib/chaos_fx_owner.lua`)
+
+Owner 2026-12-22, after a simulation of the shots: correct the place of the 3 x 3 projectiles of the new spells. The client draws such art so
+that its last tile is the tile the missile is sent to, so the middle of the picture flew one tile up and left of the shot.
+
+- **Lua.** `position:sendMissileArt(positionEx, missile, dx, dy[, fallback[, player]])`. Both ends move by `dx`, `dy` for a client that draws
+  `missile`. A client without 16-bit missiles gets `fallback` on the plain line; 0 or none asks the table of `Game.setMissileFallback`, which
+  this call never writes. An end below 0 or past 65534 leaves both ends as they are. An offset past 8 tiles is no offset.
+- **Engine.** An overload of `Game::addDistanceEffect` and of `Player` / `ProtocolGame::sendDistanceShoot` carries `ChaosMissileArt::Art`. Each
+  connection picks its id with `ChaosWideMissile::decide` (0094), places the ends (`chaosmissileart.h` `place`) and calls the plain
+  `sendDistanceShoot`, the one writer of packet 0x85. The viewers are those of the plain line. The packet format is the same: no client update.
+- **Nothing else moves.** The patch only adds lines. Combat, monsters, weapons, `sendDistanceEffect` and the live cast keep their functions. A
+  missile swapped by `Game.setMissileEffect` (0045) goes the plain way: it is another picture, at the offset of the swap.
+- **Who uses it.** Only the door of the new spells, for a table row with `dx`, `dy`. The rows come from `tools/map_new_spell_pack_fx.py` and
+  `tools/map_spellcraft4_fx.py`, which read the offset of the art from the catalog: a swapped figure brings its own. Today 23 figures: 269 274
+  276 277 279 282 283 294 295 299 300 301 302 304 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. On pair 122
+  Static Orb sends the 443, 1 x 1, with no offset.
+- **Engine without the patch.** The door asks whether the position has the method. Without it Skeletal Volley (299) keeps its two sends
+  (`C.TWO_SENDS`) and the other 22 fly the plain line, as before. So the Lua may go out before the engine.
+- **Own effects.** `chaos_fx_owner.lua` wraps the new method too and marks the missile at the moved tile (O567).
+- **Tests.** `tools/chaosmissileart_test.cpp` (pure rules, also under sanitizers); `tools/missile_art_patch_test.py` (shape, only additions, applies on
+  its own context; with `SRC_TREE` it cuts the real functions out of the engine, compiles them with stubs and compares 5760 plain sends byte for
+  byte before and after, then two viewers of one shot in 8 headings, the map edges, the swap and the fallbacks); `tests/new_spell_fx_test.lua` and
+  `tests/fx_owner_test.lua`.
+- **What CI does with the engine.** Job `live-pair` applies every patch to the real base source, runs that test and passes the touched files and
+  `combat.cpp` through `g++ -fsyntax-only` with the real libraries. Nothing there links or runs the engine: only `windows-package.yml`, started by
+  hand, builds it.
+- **Not done yet.** A server package and update, then a recording of diagonal shots and of Colossus Rebound (268, missile 330) in the open.
+
 ## Purchased head pieces and capes (O747; `data/lib/chaos_wst_wear.lua`, `data/lib/chaos_wst_wear_ids.lua`, gate `chaosClientPair` 83)
 
 Owner 2026-11-24: "Pode importar, com levitação e camada nova. Remova as nossas artes já publicadas que estão com qualidade
@@ -49148,14 +49236,14 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
 - **Two projectiles swapped (owner 2026-12-22).** Anvil Toss (265) read as a steel star (333): it sends the tumbling
   boulder `sc3_stone_lob` (338), the nearest heavy object, as the pair holds no whole anvil. Skeletal Volley (382) read
   as a ringed ball (308): it sends the skulls and bones `sc3_grave_swarm` (299). That art is 3 x 3 and stands one tile up
-  and left of its line, so its row carries `dx`, `dy` (`SHIFTED` in the tool) and the door moves both ends. The other
-  3 x 3 projectiles of the table still go out without theirs. `craft_check.py` fails both figures (6 and 4 rows off, 3
+  and left of its line, so its row carries `dx`, `dy` and the door moves both ends. `craft_check.py` fails both figures (6 and 4 rows off, 3
   allowed): the owner saw them and accepted both as visual exceptions (2026-12-22). Test: `tools/map_new_spell_pack_fx_test.py`.
-- **The offset only for who draws the art.** The engine swaps a wide id for its one-byte fallback per connection, after the
-  positions are fixed (src-patch 0094). So `C.shoot` sends a moved missile in two packets: the blank missile 419 on the plain
-  line, whose fallback is the row's `fb`, then the art on the moved line with no fallback. A 16-bit client draws only the
-  art, a one-byte client only the fallback, on its own line. Keep 419 blank (the padding of the Templar block). An end past
-  65534 leaves both ends as they are. Test: the two observers of `tests/new_spell_fx_test.lua`.
+- **Every 3 x 3 projectile on its line (owner 2026-12-22).** The tool writes the `dx`, `dy` of the art for every missile row that has one: 23 of
+  the 24. The engine moves the two ends only for a client that draws the art ("Send offset of a missile's art (src-patch 0107)").
+- **An engine without src-patch 0107.** It swaps a wide id for its one-byte fallback per connection, after the positions are fixed
+  (src-patch 0094). There `C.shoot` sends the 299 in two packets: the blank missile 419 on the plain line, whose fallback is the row's
+  `fb`, then the art on the moved line with no fallback. The other 22 keep the plain line. Keep 419 blank (the padding of the Templar
+  block). Test: the two observers of `tests/new_spell_fx_test.lua`.
 - **Door.** `chaos_new_spell_fx.lua` reads the pack ids first (`C.PACK`), the code art after. A wave or line spell
   with a heading set sends one effect from the caster facing its way (`_attackkit.lua`). The gate stays pair 121.
   A pack missile above 255 falls back to its one-byte `fb` on an old client (O737).

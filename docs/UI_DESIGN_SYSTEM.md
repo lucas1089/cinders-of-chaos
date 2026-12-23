@@ -189,7 +189,7 @@ Only fonts the overlay ships (`client/overlay/data/fonts`). Roles:
 |---|---|---|
 | display | `chaos-subtitle-16px` | hub and page titles; window titles on mobile |
 | title | `chaos-heading-14px` | window titles, section headings |
-| body | `verdana-11px-rounded` | all UI text, rows, inputs |
+| body | `verdana-11px-rounded` | all UI text, rows, inputs and their placeholder |
 | label | `chaos-body-12px` | button labels (no black rim, crisp on every fill) |
 | labelMobile | `chaos-body-13px` | button labels on mobile |
 | caption | `verdana-9px-rounded` | hints on desktop only; body on mobile |

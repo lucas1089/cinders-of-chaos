@@ -27,6 +27,10 @@ local asStateAt = 0 -- os.time when the state came (the cooldown counts down fro
 local asKnown = false -- the server has sent the state at least once this session
 local asTick = nil
 local asChecks = {}
+local function watchLanguage(fn)
+  local locale = rawget(_G, 'ChaosLocale')
+  if locale and locale.watch then locale.watch('game_pouches', fn) end
+end
 local rules = V.normalize(nil)
 local ids, titles, owned, rarities = {}, {}, nil, {}
 local updating = false
@@ -240,13 +244,23 @@ local function buildAutoSeller()
   for i, t in ipairs(AV.TIERS) do
     local cb = g_ui.createWidget('AutoSellerRarityCheck', i <= AV.ROW_SIZE and asUi.rarityRow or asUi.rarityRow2)
     cb:setId('rarity_' .. t.key)
-    cb:setText(tr(t.name))
-    cb:setWidth(AV.checkWidth(cb:getTextSize().width, mobile and AV.CHECK_TEXT_OFFSET_MOBILE)) -- as wide as its text
     cb:setColor(t.color)
     cb.tierKey = t.key
     cb.onCheckChange = safe('rarity', onRarityCheck)
     asChecks[i] = cb
   end
+  -- each box as wide as its text; again after a language switch in game ("Magic" is shorter than "Mágica", O1097)
+  local function nameChecks()
+    for i, t in ipairs(AV.TIERS) do
+      local cb = asChecks[i]
+      if cb and not cb:isDestroyed() then
+        cb:setText(tr(t.name))
+        cb:setWidth(AV.checkWidth(cb:getTextSize().width, mobile and AV.CHECK_TEXT_OFFSET_MOBILE))
+      end
+    end
+  end
+  nameChecks()
+  watchLanguage(nameChecks)
   asUi.corpseCheck.onCheckChange = safe('corpse', onCorpseCheck)
   asUi.everyCombo.onOptionChange = safe('every', onEveryChange)
   asHooks = { onShow = function() send('as_open') end, onHide = stopTick }
@@ -475,6 +489,7 @@ function init()
 end
 
 function terminate()
+  watchLanguage(nil)
   stopRunePoll()
   removeRuneCount()
   disconnect(g_game, handlers.game)
