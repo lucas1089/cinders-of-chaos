@@ -45,7 +45,7 @@ GENERATORS: List[Tuple[str, str]] = [
     (".", "client/tools/gen_spell_data.py"), (".", "client/tools/gen_spell_previews.py"), (".", "client/tools/gen_credits.py"), ("server", "tools/gen_unique_specs.py"), (".", "server/tools/gen_base_wands.py"),
     (".", "tools/forge/gen_mechanics.py"), ("server", "tools/gen_codex_data.lua"), ("server", "tools/gen_wiki_data.lua"), ("server", "tools/gen_starter_builds.lua"),
     ("server", "tools/gen_howitworks_data.lua"), ("server", "tools/gen_guide_data.lua"), ("server", "tools/gen_forms_data.lua"), ("server", "tools/gen_awakened_data.lua"),
-    ("server", "tools/gen_mainquest_script.lua"), ("server", "tools/gen_card_descriptions.lua"), (".", "website/tools/gen_calendar_data.py"),
+    ("server", "tools/gen_mainquest_script.lua"), ("server", "tools/gen_card_descriptions.lua"), (".", "website/tools/gen_calendar_data.py"), (".", "server/tools/gen_tester_scenarios.py"),
 ]
 SECRET_PATH = re.compile(r"(^|/)(\.env[^/]*|[^/]*\.(pem|p12|pfx|key|keystore|jks)|id_(rsa|ed25519)|credentials\.json|forge\.json|config\.lua|settings\.local\.json)$", re.I)
 SECRET_TEXT = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}|\bAIza[0-9A-Za-z_-]{35}|\bsk-[A-Za-z0-9_-]{32,}")

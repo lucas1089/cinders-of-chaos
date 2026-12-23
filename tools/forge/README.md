@@ -237,6 +237,21 @@ Aba `Magias` > uma magia de ataque > `Desenhar magia`. Vale para as magias de at
 - **Textos.** A frase da magia no script e nos textos do jogo não muda sozinha. A tela lembra.
 - `core/spelldraw_store.py` grava, `spelldraw.lua` pergunta às regras do servidor, `static/spelldraw.js` desenha. `static/spell_shapes.js` tem as mesmas áreas do servidor, conferidas por `spelldraw_test.py`.
 
+## Saúde do conteúdo (O1081)
+
+Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está quebrado. Lê o repositório na hora, em cerca de um segundo.
+
+- **Faixas com pouca caçada:** quantas caçadas servem cada faixa de nível, no mapa de hoje e no mundo da campanha. Menos de 3 vira linha.
+- **Quebrado:** ficha de monstro com erro, texto sem tradução ou com campos trocados, NPC sem script, laço de ouro.
+- **Sem uso:** monstro que não nasce em lugar nenhum, equipamento que nenhum monstro, loja ou receita entrega, desenho de saque que veio com o par e está parado, magia de ataque fora de todas as rotações.
+- **Incompleto:** chefe sem luta própria, chefe sem nome em português, item único sem efeito ou sem texto.
+
+O botão de cada linha abre a ferramenta que resolve. `Está certo assim` tira a linha da conta só neste computador, em `tools/forge/out/health_fine.json`. `Mostrar os que estão certos` traz de volta.
+
+- Sem uso não quer dizer errado. A magia de nível baixo sai das rotações quando a classe cresce, por exemplo.
+- A origem dos equipamentos vem das auditorias do servidor, `weapon_coverage.lua` e `gear_coverage.lua`, lidas por `health.lua`.
+- `core/health_store.py` faz as listas, `static/health.js` desenha. `health_test.py` testa no repositório e num pequeno com um defeito de cada tipo.
+
 ## Luta por fases (O1080)
 
 Aba `Monstros` > um chefe > `Luta por fases`. Abre a luta do chefe em `boss_mechanics_config.lua`, ou um começo com dois ataques para o chefe que ainda não tem.

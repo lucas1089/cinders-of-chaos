@@ -736,7 +736,10 @@
     });
   }
 
-  async function activate() {
+  /** the first opening picks a spell of its own: whoever asks for one waits for it */
+  let first = null;
+  const activate = () => (state.loaded ? Promise.resolve(first).then(syncSaveButton) : (first = opened()));
+  async function opened() {
     if (!state.loaded) {
       state.loaded = true;
       bindOnce();
@@ -759,5 +762,5 @@
     }
   }
 
-  window.ForgeSpells = { current: () => state.entry, values: () => { const a = state.entry.attrs || {}; return { name: a.name, words: a.words, level: Number(a.level) || 0, cls: (state.entry.vocations || [])[0] }; }, activate, reload, syncSaveButton, openDiffAndSave };
+  window.ForgeSpells = { current: () => state.entry, values: () => { const a = state.entry.attrs || {}; return { name: a.name, words: a.words, level: Number(a.level) || 0, cls: (state.entry.vocations || [])[0] }; }, activate, reload, syncSaveButton, openDiffAndSave, openId: async (id) => { await activate(); await selectSpell(id); } };
 })();
