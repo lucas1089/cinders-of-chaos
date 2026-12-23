@@ -9,7 +9,7 @@
   ],
   "sea": 60,
   "client_pair": 116,
-  "notes": "Campaign world (O962, new map phase 1; O972 one continuous land): three continents, six acts and a prologue, zones met on foot; O974: every act open on foot (an open passage and a sign with its level band), acts to every side, plateaus and deep floors, a great stair up to the sky and a descent down to hell, zone copies for the launch crowd. O1052: The Reaches (Os Confins), the post-campaign: chapter I, levels 400-700, eight hunts of the old map (their biome, band and monsters) and Vharzul at its end, sealed until Caelith falls.",
+  "notes": "Campaign world (O962, new map phase 1; O972 one continuous land): three continents, six acts and a prologue, zones met on foot; O974: every act open on foot (an open passage and a sign with its level band), acts to every side, plateaus and deep floors, a great stair up to the sky and a descent down to hell, zone copies for the launch crowd. O1052: The Reaches (Os Confins), the post-campaign: chapter I, levels 400-700, eight hunts of the old map (their biome, band and monsters) and Vharzul at its end, sealed until Caelith falls. O1083: chapters II to V (700-2500, 26 hunts), each sealed until the boss of the one before falls.",
   "campaign": {
     "gap": 24,
     "row_width": 620,
@@ -761,6 +761,678 @@
                 ],
                 "from": "embergut_rift",
                 "boss": "Vharzul the Verdant Eye"
+              }
+            ]
+          },
+          {
+            "id": "confins2",
+            "name": "Capítulo II: Terras sem Lua",
+            "post": true,
+            "zones": [
+              {
+                "id": "marmore_negro",
+                "name": "Mármore Negro",
+                "level": [
+                  700,
+                  760
+                ],
+                "biome": [
+                  "hall"
+                ],
+                "size": [
+                  168,
+                  128
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Mercenary Ranger",
+                  "Blazebringer",
+                  "Thornveil Wraith",
+                  "Garack",
+                  "Ironbound Troll"
+                ],
+                "from": "blackmarble_halls"
+              },
+              {
+                "id": "mata_das_bruxas",
+                "name": "Mata das Bruxas",
+                "level": [
+                  750,
+                  810
+                ],
+                "biome": [
+                  "forest"
+                ],
+                "size": [
+                  184,
+                  144
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Cursed Ape",
+                  "Gallows Oak",
+                  "Webbound Crawler",
+                  "Black Stag"
+                ],
+                "from": "hexwood_thicket",
+                "plateaus": true
+              },
+              {
+                "id": "cripta_do_pranto",
+                "name": "Cripta do Pranto",
+                "level": [
+                  805,
+                  860
+                ],
+                "biome": [
+                  "crypt"
+                ],
+                "size": [
+                  176,
+                  136
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Loricate Orger",
+                  "Frost Maiden",
+                  "Rootbound Pilgrim",
+                  "Tundra Troll"
+                ],
+                "from": "dreadmourn_crypt",
+                "floors": 2
+              },
+              {
+                "id": "enseada_dos_corsarios",
+                "name": "Enseada dos Corsários",
+                "level": [
+                  845,
+                  905
+                ],
+                "biome": [
+                  "cave"
+                ],
+                "size": [
+                  194,
+                  150
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Gashrunner",
+                  "Ironhook Corsair",
+                  "Scourgejaw",
+                  "Stormy Seadevil"
+                ],
+                "from": "corsairs_reach"
+              },
+              {
+                "id": "brejo_das_presas",
+                "name": "Brejo das Presas",
+                "level": [
+                  895,
+                  955
+                ],
+                "biome": [
+                  "swamp"
+                ],
+                "size": [
+                  176,
+                  140
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Nexweaver",
+                  "Acid Hydra",
+                  "Blight Bloom",
+                  "Mutated Visco"
+                ],
+                "from": "mirefang_basin"
+              },
+              {
+                "id": "ilha_do_vento_branco",
+                "name": "Ilha do Vento Branco",
+                "level": [
+                  945,
+                  1000
+                ],
+                "biome": [
+                  "ice"
+                ],
+                "size": [
+                  184,
+                  140
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Elite Yeti",
+                  "Elite Ice Witch",
+                  "Elite Ice Dragon",
+                  "Ice Lich"
+                ],
+                "from": "rimewind_isle",
+                "boss": "Orvhast the Moonless"
+              }
+            ]
+          },
+          {
+            "id": "confins3",
+            "name": "Capítulo III: Reino de Vidro",
+            "post": true,
+            "city": {
+              "id": "vigia_de_vidro",
+              "name": "Vigia de Vidro",
+              "size": [
+                110,
+                96
+              ],
+              "plaza": [
+                40,
+                40
+              ],
+              "shops": 1,
+              "houses": 6,
+              "biome": [
+                "forest"
+              ]
+            },
+            "zones": [
+              {
+                "id": "fundicao_de_escoria",
+                "name": "Fundição de Escória",
+                "level": [
+                  1000,
+                  1080
+                ],
+                "biome": [
+                  "lava"
+                ],
+                "size": [
+                  188,
+                  152
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Scaleborn",
+                  "Twisted Shaper",
+                  "Rustguard",
+                  "Celestial Wyrm"
+                ],
+                "from": "slagmourn_foundry"
+              },
+              {
+                "id": "charneca_escaldada",
+                "name": "Charneca Escaldada",
+                "level": [
+                  1070,
+                  1150
+                ],
+                "biome": [
+                  "waste"
+                ],
+                "size": [
+                  188,
+                  143
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Vorkhaz",
+                  "Bellhelm Zealot",
+                  "Slagborer Reaver",
+                  "Masque Dancer"
+                ],
+                "from": "scaldmoor_expanse",
+                "plateaus": true
+              },
+              {
+                "id": "relicario_oco",
+                "name": "Relicário Oco",
+                "level": [
+                  1140,
+                  1220
+                ],
+                "biome": [
+                  "crypt"
+                ],
+                "size": [
+                  180,
+                  140
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Gildguard Revenant",
+                  "Golden Dragon",
+                  "Spiky Carnivor",
+                  "Vyrm"
+                ],
+                "from": "hollowmass_reliquary",
+                "floors": 2
+              },
+              {
+                "id": "saloes_do_crepusculo",
+                "name": "Salões do Crepúsculo",
+                "level": [
+                  1210,
+                  1280
+                ],
+                "biome": [
+                  "hall"
+                ],
+                "size": [
+                  176,
+                  136
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Wan Sentry",
+                  "Veiled Crawler",
+                  "Pit Delver",
+                  "Stormguard"
+                ],
+                "from": "vespergloom_halls"
+              },
+              {
+                "id": "covas_do_verme",
+                "name": "Covas do Verme",
+                "level": [
+                  1250,
+                  1330
+                ],
+                "biome": [
+                  "cave"
+                ],
+                "size": [
+                  180,
+                  144
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Maw Grub",
+                  "Limb Hoarder",
+                  "Blightcrown Matron",
+                  "Gorebristle"
+                ],
+                "from": "wormcoil_depths",
+                "floors": 2
+              },
+              {
+                "id": "lodo_da_forca",
+                "name": "Lodo da Forca",
+                "level": [
+                  1290,
+                  1410
+                ],
+                "biome": [
+                  "swamp"
+                ],
+                "size": [
+                  198,
+                  162
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Facetis",
+                  "Gloamfang Ravager",
+                  "Gorebristle",
+                  "Rimeshroud Revenant"
+                ],
+                "from": "gallowfen_mire",
+                "water": true
+              },
+              {
+                "id": "serra_dos_calafrios",
+                "name": "Serra dos Calafrios",
+                "level": [
+                  1390,
+                  1500
+                ],
+                "biome": [
+                  "ice"
+                ],
+                "size": [
+                  182,
+                  143
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Rimeshroud Revenant",
+                  "Ghoul Shaman",
+                  "Ashveil Hierarch",
+                  "Bonepicker"
+                ],
+                "from": "shiverspine_ridge",
+                "boss": "Serravine the Shattered Pane"
+              }
+            ]
+          },
+          {
+            "id": "confins4",
+            "name": "Capítulo IV: Abismo Aberto",
+            "post": true,
+            "zones": [
+              {
+                "id": "ermo_da_bigorna",
+                "name": "Ermo da Bigorna",
+                "level": [
+                  1490,
+                  1600
+                ],
+                "biome": [
+                  "waste"
+                ],
+                "size": [
+                  200,
+                  172
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Cinderskull Reaver",
+                  "Ashveil Hierarch",
+                  "Hollowhorn",
+                  "Bloodantler Fiend"
+                ],
+                "from": "anvilmourn_wastes",
+                "plateaus": true
+              },
+              {
+                "id": "bosque_da_carnica",
+                "name": "Bosque da Carniça",
+                "level": [
+                  1570,
+                  1670
+                ],
+                "biome": [
+                  "forest"
+                ],
+                "size": [
+                  186,
+                  149
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Bloodantler Fiend",
+                  "Hollowhorn",
+                  "Riftshard Golem"
+                ],
+                "from": "carrionwood",
+                "plateaus": true
+              },
+              {
+                "id": "cofres_do_pavor",
+                "name": "Cofres do Pavor",
+                "level": [
+                  1650,
+                  1760
+                ],
+                "biome": [
+                  "vault"
+                ],
+                "size": [
+                  180,
+                  144
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Riftshard Golem",
+                  "Oathbroken Colossus",
+                  "Siege Behemoth",
+                  "Cinderhorn Juggernaut"
+                ],
+                "from": "dreadcoffer_vaults",
+                "floors": 2
+              },
+              {
+                "id": "santuario_palido",
+                "name": "Santuário Pálido",
+                "level": [
+                  1750,
+                  1850
+                ],
+                "biome": [
+                  "sanctum"
+                ],
+                "size": [
+                  180,
+                  144
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Gnawbone Swarm",
+                  "Ironmask Warbreaker",
+                  "Wraithbone Stalker"
+                ],
+                "from": "paleflame_sanctum"
+              },
+              {
+                "id": "cicatriz_do_mundo",
+                "name": "Cicatriz do Mundo",
+                "level": [
+                  1820,
+                  1930
+                ],
+                "biome": [
+                  "abyss"
+                ],
+                "size": [
+                  184,
+                  150
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Hollowgaze Horror",
+                  "Wraithbone Stalker",
+                  "Gnarlback",
+                  "Mirecoil Wyrm"
+                ],
+                "from": "worldscar_abyss"
+              },
+              {
+                "id": "cratera_da_meia_noite",
+                "name": "Cratera da Meia-Noite",
+                "level": [
+                  1900,
+                  2000
+                ],
+                "biome": [
+                  "lava"
+                ],
+                "size": [
+                  184,
+                  150
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Gnarlback",
+                  "Mirecoil Wyrm",
+                  "Pyre Stork",
+                  "Pyrewing Tyrant"
+                ],
+                "from": "duskmarrow_crater",
+                "floors": 2,
+                "boss": "Threnmaw the Endless"
+              }
+            ]
+          },
+          {
+            "id": "confins5",
+            "name": "Capítulo V: O Fim do Mapa",
+            "post": true,
+            "city": {
+              "id": "ultimo_farol",
+              "name": "Último Farol",
+              "size": [
+                110,
+                96
+              ],
+              "plaza": [
+                40,
+                40
+              ],
+              "shops": 1,
+              "houses": 6,
+              "biome": [
+                "forest"
+              ]
+            },
+            "zones": [
+              {
+                "id": "atoleiro_sombrio",
+                "name": "Atoleiro Sombrio",
+                "level": [
+                  2000,
+                  2110
+                ],
+                "biome": [
+                  "swamp"
+                ],
+                "size": [
+                  200,
+                  192
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Pyre Stork",
+                  "Pyrewing Tyrant",
+                  "Sorrowmere Weeper"
+                ],
+                "from": "blightmaw_bog",
+                "water": true
+              },
+              {
+                "id": "estepe_da_ira",
+                "name": "Estepe da Ira",
+                "level": [
+                  2090,
+                  2210
+                ],
+                "biome": [
+                  "ice"
+                ],
+                "size": [
+                  200,
+                  200
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Rimehide Mauler",
+                  "Rimewrath Lancer",
+                  "Sorrowmere Weeper"
+                ],
+                "from": "rimewrath_steppe",
+                "plateaus": true
+              },
+              {
+                "id": "travessia_da_magoa",
+                "name": "Travessia da Mágoa",
+                "level": [
+                  2180,
+                  2310
+                ],
+                "biome": [
+                  "forest"
+                ],
+                "size": [
+                  200,
+                  192
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Bogwake Mourner",
+                  "Rimewrath Lancer",
+                  "Soot Hangman"
+                ],
+                "from": "sorrowmere_crossing",
+                "water": true
+              },
+              {
+                "id": "vilarejo_das_cinzas",
+                "name": "Vilarejo das Cinzas",
+                "level": [
+                  2280,
+                  2410
+                ],
+                "biome": [
+                  "waste"
+                ],
+                "size": [
+                  200,
+                  190
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Ashfall Penitent",
+                  "Soot Hangman",
+                  "Emberlode Behemoth"
+                ],
+                "from": "ashfall_hamlet",
+                "ruins": 3
+              },
+              {
+                "id": "veios_de_brasa",
+                "name": "Veios de Brasa",
+                "level": [
+                  2350,
+                  2450
+                ],
+                "biome": [
+                  "cave"
+                ],
+                "size": [
+                  176,
+                  140
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Ashfall Penitent",
+                  "Emberlode Behemoth",
+                  "Gravelight Warden"
+                ],
+                "from": "cindervein_hollows",
+                "floors": 2
+              },
+              {
+                "id": "necropole_da_lanterna",
+                "name": "Necrópole da Lanterna",
+                "level": [
+                  2390,
+                  2490
+                ],
+                "biome": [
+                  "crypt"
+                ],
+                "size": [
+                  176,
+                  136
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Gravelight Warden",
+                  "Emberlode Behemoth",
+                  "Ossuary Matriarch"
+                ],
+                "from": "gravelight_necropolis",
+                "floors": 2
+              },
+              {
+                "id": "goela_umbral",
+                "name": "Goela Umbral",
+                "level": [
+                  2450,
+                  2500
+                ],
+                "biome": [
+                  "abyss"
+                ],
+                "size": [
+                  180,
+                  140
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Emberlode Behemoth",
+                  "Ossuary Matriarch",
+                  "Umbral Devourer"
+                ],
+                "from": "umbral_maw",
+                "boss": "Noctivar the Last Horizon"
               }
             ]
           }

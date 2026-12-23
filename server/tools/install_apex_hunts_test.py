@@ -158,6 +158,26 @@ def main():
         before3 = read(os.path.join(data3, 'world', 'm-spawn.xml'))
         check(X.main([data3, '--swaps', sw3]) == 1 and read(os.path.join(data3, 'world', 'm-spawn.xml')) == before3,
               'a file with another look stops the step, nothing written')
+        # ---- --looks-only (O1083): a generated world: no pack moves, every look of the map is set, a pool row for what the world spawns
+        data4, _sw4 = setup(os.path.join(tmp, 'looksonly'), 84)
+        spf4 = os.path.join(data4, 'world', 'm-spawn.xml')
+        open(spf4, 'a', encoding='latin-1').write('\t<spawn centerx="9" centery="9" centerz="7" radius="1">\n\t\t<monster name="New Two" x="0" y="0" '
+                                                  'z="7" spawntime="90"/>\n\t</spawn>\n')
+        s4 = read(spf4)
+        mp4 = os.path.join(tmp, 'looks.csv')
+        open(mp4, 'w').write('monster,look,new_look\nNew One,900,3734\nNew Two,901,3743\n')
+        looks4 = [X.monster_file(data4, n)[3] for n in ('New One', 'New Two')]
+        open(mp4, 'w').write('monster,look,new_look\nNew One,%d,3734\nNew Two,%d,3743\n' % tuple(looks4))
+        check(X.main([data4, '--looks-only', '--dry-run', '--map', mp4]) == 0 and X.monster_file(data4, 'New One')[3] == looks4[0], 'looks only: dry run')
+        check(X.main([data4, '--looks-only', '--map', mp4]) == 0 and read(spf4) == s4, 'looks only: the spawn file is only read')
+        check([X.monster_file(data4, n)[3] for n in ('New One', 'New Two')] == [3734, 3743], 'looks only: both files wear the new look')
+        pool4 = os.path.join(data4, X.POOL)
+        rows4 = {m.group(1): (int(m.group(5)), int(m.group(6))) for m in X.POOL_ROW.finditer(open(pool4, encoding='utf-8').read())}
+        check(rows4.get('New Two') == (1, 3743) and 'New One' not in rows4, 'looks only: a row for the monster the world spawns only: %s' % rows4)
+        p4 = open(pool4, encoding='utf-8').read()
+        check(X.main([data4, '--looks-only', '--map', mp4]) == 0 and open(pool4, encoding='utf-8').read() == p4, 'looks only: a second run changes nothing')
+        os.remove(X.monster_path(data4, 'New One'))
+        check(X.main([data4, '--looks-only', '--map', mp4]) == 1, 'looks only: a missing monster file stops the step')
         committed = os.path.join(X.REPO, 'server', 'data', 'monster', 'monster_apex_looks.csv')
         check(X.read_map(committed)['Umbral Devourer'] == (1532, 3743), 'the committed map')
     finally:

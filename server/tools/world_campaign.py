@@ -31,6 +31,8 @@ content blocks, the generated dungeons) and the live map (x 30700-34600) lie bel
 """
 import copy
 import re
+import gc
+import itertools
 import json
 import math
 import os
@@ -210,6 +212,8 @@ def layout_errors(spec, knobs=None):
         lay = WCN.grow_layout(sp, districts_of, DISTRICT_SIZE, knobs)
     except WG.WorldError as e:
         return [str(e)]
+    for k, a, b in WCN.cut_ways(lay['boxes'], lay['meta'], lay['anchor'], lay['order']):
+        out.append('the land between %s and %s is cut by %s of another act' % (a, k, b))
     acts = {a['id']: a for c in spec['campaign']['continents'] for a in c['acts']}
     blocks = WCN.copy_blocks(lay, lambda a: zone_copies(spec, acts[a], acts[a]['zones'][0]))
     rects = [('continent %s' % c['id'], c['rect']) for c in lay['conts']]
@@ -982,7 +986,19 @@ def _run_batch(ex, items, step):
     return out
 
 
-def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
+def build_campaign(*args, **kw):
+    """_build_campaign with the cyclic garbage collector off (O1083): the world is millions of small dicts and lists that
+    all stay, and each full collection walked every one of them; reference counts free what the build drops"""
+    was = gc.isenabled()
+    gc.disable()
+    try:
+        return _build_campaign(*args, **kw)
+    finally:
+        if was:
+            gc.enable()
+
+
+def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
     """the campaign world (O962) as one continuous landmass per continent (O972): see world_continent.py"""
     import numpy as np
     step = progress or (lambda *_a: None)
@@ -2215,16 +2231,15 @@ def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
     (across, up and down) of a walkable tile of its floor -> sorted [(x, y, z)]"""
     import numpy as np
     vx, vy = view
-    by_z = {}
-    for k in tiles:
-        by_z.setdefault(k[2], []).append(k)
-    walk_z = {}
-    for k in walk:
-        if k[2] in floors and k in tiles:
-            walk_z.setdefault(k[2], []).append(k)
+    def coords(ks, n):      # O1083: one array straight from the keys (lists of millions of tuples took 20 s a call)
+        a = np.fromiter(itertools.chain.from_iterable(ks), dtype=np.int64, count=3 * n).reshape(n, 3)
+        return {int(z): a[a[:, 2] == z] for z in np.unique(a[:, 2])}
+    by_z = coords(tiles, len(tiles))
+    on = [k for k in walk if k[2] in floors and k in tiles]
+    walk_z = coords(on, len(on))
     out = []
     for z in sorted(walk_z):
-        w = np.array(walk_z[z], dtype=np.int64)
+        w = walk_z[z]
         x0, y0 = int(w[:, 0].min()) - vx, int(w[:, 1].min()) - vy
         x1, y1 = int(w[:, 0].max()) + vx, int(w[:, 1].max()) + vy
         H, W = y1 - y0 + 1, x1 - x0 + 1
@@ -2232,7 +2247,7 @@ def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
         for z2 in range(z, 16):
             if z2 not in by_z:
                 continue
-            a = np.array(by_z[z2], dtype=np.int64)
+            a = by_z[z2]
             for e in sorted({0, z2 - z}):
                 xs, ys = a[:, 0] - e, a[:, 1] - e
                 m = (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)

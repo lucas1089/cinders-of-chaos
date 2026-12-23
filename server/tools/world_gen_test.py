@@ -787,15 +787,42 @@ ok(WG.spec_errors(full) == [] and WC.layout_errors(full) == [], 'the campaign ex
     WG.spec_errors(full)[:3], WC.layout_errors(full)[:3]))
 fc = full['campaign']['continents']
 ok([c['theme'] for c in fc] == ['earth', 'sky', 'hell', 'earth'] and
-   [len(c['acts']) for c in fc] == [3, 2, 2, 1] and sum(len(a['zones']) for c in fc for a in c['acts']) == 29 and
-   [a.get('post') is True for c in fc for a in c['acts']] == [False] * 7 + [True],
-   'the example: Terra (prologue, I, II), Ceu (III, IV), Inferno (V, VI), the Reaches (post chapter I), 29 zones')
+   [len(c['acts']) for c in fc] == [3, 2, 2, 5] and sum(len(a['zones']) for c in fc for a in c['acts']) == 55 and
+   [a.get('post') is True for c in fc for a in c['acts']] == [False] * 7 + [True] * 5,
+   'the example: Terra (prologue, I, II), Ceu (III, IV), Inferno (V, VI), the Reaches (post chapters I to V), 55 zones')
+# O1083: the Reaches cover 400 to 2500: each chapter opens where the one before ends, no level without a hunt, a boss at each end
+rz = [(a, z) for a in fc[3]['acts'] for z in a['zones']]
+ok(all(any(z['level'][0] <= lv <= z['level'][1] for _a, z in rz) for lv in range(400, 2501)),
+   'every level from 400 to 2500 has a hunt of its band in the Reaches')
+ok(all(0 <= b['zones'][-1]['level'][1] - a['zones'][0]['level'][0] <= 10 for b, a in zip(fc[3]['acts'], fc[3]['acts'][1:])),
+   'a chapter opens at the level the one before ends')
+ok(all(z['level'][0] >= y['level'][0] for (_a, y), (_b, z) in zip(rz, rz[1:])), 'the hunts of the Reaches climb')
+ok(all([bool(z.get('boss')) for z in a['zones']] == [False] * (len(a['zones']) - 1) + [True] for a in fc[3]['acts']),
+   'the last hunt of every chapter holds its boss, no other one does')
+# O1083: no act's land lies across the way between two areas of another act (chapter III was in two parts, its copies too)
+import world_continent as WCN  # noqa: E402
+_mt = {k: dict(act=k[0], grids=[0]) for k in ('a1', 'a2', 'b1')}
+_bx = dict(a1=(0, 0, 40, 40), a2=(200, 0, 240, 40), b1=(100, 60, 140, 100))
+ok(WCN.cut_ways(_bx, _mt, dict(a1=None, a2='a1', b1=None), ['a1', 'a2', 'b1']) == [('a2', 'a1', 'b1')],
+   'an area of another act nearer to the way than its own ends cuts it')
+ok(WCN.cut_ways(dict(_bx, b1=(100, 160, 140, 200)), _mt, dict(a1=None, a2='a1', b1=None), ['a1', 'a2', 'b1']) == [],
+   'an area further off does not')
+_lay = WCN.grow_layout(dict(full, _seed=full['seed']), WC.districts_of, WC.DISTRICT_SIZE, WCN.continent_knobs(WCN.load_profile()))
+ok(WCN.cut_ways(_lay['boxes'], _lay['meta'], _lay['anchor'], _lay['order']) == [], 'every act of the campaign world is one piece')
+ok(WC.layout_errors(full) == [], 'the layout of the campaign world: %s' % WC.layout_errors(full)[:2])
+for lo, hi in ((700, 999), (1000, 1249), (1250, 1499), (1500, 1749), (1750, 1999), (2000, 2249), (2250, 2500)):
+    ok(sum(1 for _a, z in rz if z['level'][0] <= hi and z['level'][1] >= lo) >= 3, 'three hunts or more in %d-%d' % (lo, hi))
+mlv = C.monsters()
+ok(all(z['level'][0] - 60 <= mlv[m.lower()]['level'] <= z['level'][1] + 60 for a, z in rz if a['id'] != 'confins1' for m in z['monsters']),
+   'every monster of chapters II to V is of its hunt\'s band: %s' % [
+       (z['id'], m) for a, z in rz if a['id'] != 'confins1' for m in z['monsters']
+       if not z['level'][0] - 60 <= mlv[m.lower()]['level'] <= z['level'][1] + 60][:4])
 # O1052: the post-campaign act (The Reaches): last, three copies, a spawn block per 4 players, old hunts' monsters
 dfl = WC.act_defaults(full)
 ok(dfl['confins1'] == (WC.POST_COPIES, 0.25) and dfl['prologo'][0] == 8 and
    dfl[full['campaign']['continents'][2]['acts'][-1]['id']][0] == WC.LAST_COPIES == 3,
    'post act: 3 copies; the last story act 3 copies (150 players, 1 copy refused the 51st): %s' % dfl)
-ok(all(z.get('monsters') and z.get('from') for z in full['campaign']['continents'][3]['acts'][0]['zones']),
+ok(all(z.get('monsters') and z.get('from') for a in full['campaign']['continents'][3]['acts'] for z in a['zones']),
    'every zone of the Reaches names its old hunt and its monsters')
 bad = copy.deepcopy(full)
 bad['campaign']['continents'].insert(0, bad['campaign']['continents'].pop())
@@ -809,7 +836,8 @@ z0 = bad['campaign']['continents'][3]['acts'][0]['zones'][0]
 z0['monsters'] = [z0['monsters'][0], z0['monsters'][0].upper()]
 ok(any('monster named twice' in e for e in WC.campaign_errors(bad)), 'a monster named twice in a zone is refused')
 ok([c['name'] for _c, _a, c in WC.city_specs(full)] == ['Acampamento de Brenmoor', 'Ostenvale', 'O Mirante',
-                                                         'Bastião dos Irredentos', 'Marco das Cinzas'], 'the example cities')
+                                                         'Bastião dos Irredentos', 'Marco das Cinzas', 'Vigia de Vidro',
+                                                         'Último Farol'], 'the example cities')
 ost = next(c for _c, _a, c in WC.city_specs(full) if c['id'] == 'ostenvale')
 ok(ost['houses'] >= 100 and len(WC.districts_of(ost)) >= 2 and ost.get('wandering_paths'),
    'Ostenvale: %d houses in a core and %d districts, the Guia das Sendas' % (ost['houses'], len(WC.districts_of(ost))))
@@ -820,7 +848,7 @@ ok(all(WC.zone_copies(full, a, z) * WC.PLAYERS_PER_COPY >= 100 for c in fc for a
    'the example: every zone holds 100 players at once')
 ok(all(WC.zone_copies(full, a, z) * WC.PLAYERS_PER_COPY >= 400 for c in fc for a in c['acts'][:2] if c['id'] == 'terra'
        for z in a['zones']), 'the example: every prologue and act I zone holds 400 players')
-ok(WC.missing_bosses(full) == [], 'the example\'s seven act bosses all have a monster file (O966): %s' % WC.missing_bosses(full))
+ok(WC.missing_bosses(full) == [], 'the example\'s bosses all have a monster file (O966, O1083): %s' % WC.missing_bosses(full))
 
 if FAILS:
     print('%d FAILED' % len(FAILS))

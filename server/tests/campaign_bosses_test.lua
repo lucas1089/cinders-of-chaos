@@ -37,12 +37,14 @@ local function read(path)
 	return s
 end
 
--- the seven bosses, one per act, in order, with the names of the campaign world's zones
-eq(#cfg.bosses, 7, "seven act bosses")
+-- the seven act bosses and the four chapter bosses of the Reaches (O1083, `post`), in order, with the names of the campaign world's zones
+eq(#cfg.bosses, 11, "seven act bosses and four chapter bosses")
+local ACTS = 7 -- the bosses of the story; the chapters II to V are the acts 8 to 11 (chapter I, act 7, is Vharzul)
 local world = read("tools/areaplan/world/examples/campaign_world.json") or ""
 local levels = {}
 for i, b in ipairs(cfg.bosses) do
-	eq(b.act, i - 1, b.name .. ": the act in order")
+	eq(b.act, i <= ACTS and i - 1 or i, b.name .. ": the act in order")
+	eq(b.post == true, i > ACTS, b.name .. ": post marks the chapters of the Reaches")
 	check(world:find('"boss": "' .. b.name .. '"', 1, true) ~= nil, b.name .. ": a zone boss of campaign_world.json")
 	levels[#levels + 1] = b.level
 	if i > 1 then
@@ -83,7 +85,8 @@ eq(K.bossOf(cfg, nil), nil, "no name")
 local csv = read("data/monster/monster_campaign_looks.csv") or ""
 local seen = {}
 for _, b in ipairs(cfg.bosses) do
-	check(csv:find("\n" .. b.name .. "," .. b.look .. ",", 1, true) ~= nil, b.name .. ": a row of monster_campaign_looks.csv")
+	-- a chapter boss has no outfit of its own yet: no row, it keeps the look of its file
+	eq(csv:find("\n" .. b.name .. "," .. b.look .. ",", 1, true) ~= nil, not b.post, b.name .. ": a row of monster_campaign_looks.csv")
 	check(not seen[b.look], b.name .. ": the look " .. b.look .. " is no other act boss's")
 	seen[b.look] = true
 end
@@ -165,7 +168,7 @@ eq(K.scaled(0, 0, 1.1), nil, "no maximum")
 -- accent (Caelith: phases 2 and 3 of its fight), ids without a gap from 27 (shaders.xml)
 local FX = dofile("data/lib/chaos_campaign_boss_fx.lua")
 eq(FX.pair, 120, "the layers come with the outfits of pair 120")
-eq(#FX.bosses, #cfg.bosses, "one row a boss")
+eq(#FX.bosses, ACTS, "one row an act boss (the chapter bosses have no layer of their own)")
 local nextId = 27
 for i, b in ipairs(FX.bosses) do
 	eq(b.name, cfg.bosses[i].name, "fx row " .. i .. " is the config's boss")
@@ -189,6 +192,7 @@ eq(K.shaderFor(FX, "Grael", 2, 120), 28, "a boss without phases keeps its own")
 eq(K.shaderFor(FX, "Caelith", 1, 119), nil, "below pair 120: no layer (a stand-in look)")
 eq(K.shaderFor(FX, "Caelith", 1, nil), nil, "no recorded pair: no layer")
 eq(K.shaderFor(FX, "Grave Rat", 1, 120), nil, "another monster")
+eq(K.shaderFor(FX, "Noctivar the Last Horizon", 1, 122), nil, "a chapter boss: no layer")
 eq(K.shaderFor(nil, "Caelith", 1, 120), nil, "no fx table")
 eq(K.parsePair("-- x\nchaosClientPair = 120 -- note\n"), 120, "the pair of config.lua")
 eq(K.parsePair("chaosClientPair = 98"), 98, "on the first line")

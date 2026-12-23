@@ -209,6 +209,29 @@ def step_verdict(prev, cur):
                       dict(level=cur['median'], exp=0.0, density=cur['m']['per100']))
 
 
+def own_hit_rows(folder=None):
+    """{lower name: hits row} of the monster files of ours (O1083): guardian_hits.csv is the snapshot of the bounty pool's monsters, and
+    the hunt monsters that join the pool only at install (levels 2100-2500, the pack and image model monsters) have no row there"""
+    import survey_guardian_hits as G
+    folder = folder or os.path.join(HERE, '..', 'data', 'monster', 'monsters', 'chaos')
+    out = {}
+    for root, dirs, files in os.walk(folder):
+        dirs.sort()
+        for f in sorted(files):
+            if not f.endswith('.xml'):
+                continue
+            text = G.read(os.path.join(root, f))
+            m = re.search(r'<monster\s+name="([^"]+)"', text)
+            b = G.best(G.xml_attacks(text))
+            if not m or not b:
+                continue
+            lv = G.xml_level(text)
+            melee, elem = b.get('melee', (0, 0)), b.get('elem', (0, 0))
+            out[m.group(1).lower()] = {'name': m.group(1), 'level': lv, 'mlevel': lv, 'melee': float(melee[0]), 'elem': float(elem[0]),
+                                       'melee_mean': float(melee[1]), 'elem_mean': float(elem[1])}
+    return out
+
+
 class OneHit(object):
     """onehit_model.py's landed hit at a chosen player level (the model holds each pool monster at its hunt's low level;
     a campaign zone names its own low level)"""
@@ -218,6 +241,8 @@ class OneHit(object):
         import survival_model as S
         self.O, self.S = O, S
         self.hits = O.hit_rows()
+        for k, row in own_hit_rows().items():
+            self.hits.setdefault(k, row)
         self.cache = {}
 
     def rows(self, pairs):

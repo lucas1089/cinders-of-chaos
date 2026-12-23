@@ -65,6 +65,7 @@ MARGIN = OPEN_REACH[1] + COAST_WATER + 4
 CONT_SEP = 2 * (OPEN_REACH[1] + COAST_WATER) + 10   # two continents' areas (not the shared link area) this far apart
 LINK_CLEAR = 100   # O1052: a link area keeps this far from every box but its anchor (a cave way of a zone needs the room)
 FAR_STEP, FAR_TRIES = 8, 20  # O1052: a box that fits nowhere at its gap tries 8, 16 .. 160 tiles further out
+CORRIDOR = 14               # O1083: on the way from a box to the one it grew from, a box of another act is this much further off
 LINK_SIZE = (60, 52)        # a link area between two continents (the great stair, the descent, a pass)
 LINK_FLOOR = (34, 26)       # its room on each floor
 COPY_GAP = 24
@@ -167,6 +168,39 @@ def link_floors(z_from, z_to):
     return min(z_from, z_to), abs(z_from - z_to) + 1
 
 
+def box_far(box, x, y):
+    """the square distance of a point to a box (the metric of lay_land's labels: a land tile goes to its nearest area)"""
+    return max(box[0] - x, x - box[2], box[1] - y, y - box[3], 0)
+
+
+def way_samples(a, b):
+    """points 4 tiles apart on the line between the centres of two boxes"""
+    ax, ay, bx, by = (a[0] + a[2]) / 2.0, (a[1] + a[3]) / 2.0, (b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0
+    n = max(1, int(max(abs(bx - ax), abs(by - ay)) / 4.0))
+    return [(ax + (bx - ax) * i / n, ay + (by - ay) * i / n) for i in range(n + 1)]
+
+
+def cut_ways(boxes, meta, anchor, order):
+    """O1083: the ways of the layout's tree another act's land cuts: [(box, the box it grew from, the box in between)].
+    A land tile belongs to the act of its nearest area, so where a box of a third act is nearer to the line between two
+    boxes than their own acts are, the ridge of that act closes the land between them, and an act in two parts stays in
+    two parts in each of its copies (the Reaches of 34 zones: chapter III behind the land bridge of chapter I)"""
+    out = []
+    for k in order:
+        a = anchor.get(k)
+        if not a or not set(meta[a]['grids']) & set(meta[k]['grids']):
+            continue
+        own = {meta[a]['act'], meta[k]['act']}
+        grids = set(meta[a]['grids']) & set(meta[k]['grids'])
+        near = [boxes[o] for o in order if meta[o]['act'] in own and grids & set(meta[o]['grids'])]
+        far = [(o, boxes[o]) for o in order if meta[o]['act'] not in own and grids & set(meta[o]['grids'])]
+        hit = next((o for x, y in way_samples(boxes[a], boxes[k])
+                    for o, b in far if box_far(b, x, y) < min(box_far(n, x, y) for n in near) + CORRIDOR), None)
+        if hit:
+            out.append((k, a, hit))
+    return out
+
+
 def grow_layout(spec, districts_of, district_size, knobs):
     """-> dict(boxes, meta, anchor, order, conts, act_order): every box in world tiles"""
     camp = spec['campaign']
@@ -190,7 +224,27 @@ def grow_layout(spec, districts_of, district_size, knobs):
     def fits(box, key_new, m_new):
         return all(sep(box, boxes[k]) >= need(k, key_new, m_new) for k in order)
 
-    def place(akey, w, h, angle, gap, key_new, m_new):
+    ways = []           # O1083: per way of the tree: (its acts, its grids, [(x, y, how far its own acts' boxes are)])
+
+    def own_far(acts, grids, pts, more=()):
+        near = [boxes[o] for o in order if meta[o]['act'] in acts and grids & set(meta[o]['grids'])] + list(more)
+        return [(x, y, min(box_far(n, x, y) for n in near)) for x, y in pts]
+
+    def way_of(akey, box, m_new):
+        acts, grids = {meta[akey]['act'], m_new['act']}, set(meta[akey]['grids']) & set(m_new['grids'])
+        return acts, grids, own_far(acts, grids, way_samples(boxes[akey], box), (box,)) if grids else []
+
+    def uncut(akey, box, m_new):
+        """no act's land lies between the new box and its anchor, and the new box cuts no way of another act"""
+        for acts, grids, pts in ways:
+            if m_new['act'] not in acts and grids & set(m_new['grids']) \
+                    and any(box_far(box, x, y) < d + CORRIDOR for x, y, d in pts):
+                return False
+        acts, grids, pts = way_of(akey, box, m_new)
+        far = [boxes[o] for o in order if meta[o]['act'] not in acts and grids & set(meta[o]['grids'])]
+        return not any(box_far(b, x, y) < d + CORRIDOR for x, y, d in pts for b in far)
+
+    def place(akey, w, h, angle, gap, key_new, m_new, whole=True):
         a = boxes[akey]
         cx, cy = (a[0] + a[2]) / 2.0, (a[1] + a[3]) / 2.0
         offs = [0.0]
@@ -209,7 +263,8 @@ def grow_layout(spec, districts_of, district_size, knobs):
                     if sep(a, box) >= gap + extra:
                         break
                     t += 1.0
-                if fits(box, key_new, m_new):
+                if fits(box, key_new, m_new) and (not whole or uncut(akey, box, m_new)):
+                    ways.append(way_of(akey, box, m_new))
                     return box
         return None
 
@@ -226,7 +281,7 @@ def grow_layout(spec, districts_of, district_size, knobs):
             m_new['anchor'] = prev_last
             meta[lk] = m_new
             box = place(prev_last, LINK_SIZE[0], LINK_SIZE[1], heading + rng.gauss(0, 0.3), ACT_SEP + rng.randint(0, 4),
-                        lk, m_new)
+                        lk, m_new) or place(prev_last, LINK_SIZE[0], LINK_SIZE[1], heading, ACT_SEP, lk, m_new, False)
             if box is None:
                 raise WG.WorldError('continuous layout: no room for the link area %s' % lk)
             boxes[lk] = box
@@ -276,8 +331,9 @@ def grow_layout(spec, districts_of, district_size, knobs):
                 angle = (SPREAD_HEAD * heading + (1 - SPREAD_HEAD) * away) + rng.gauss(0, SPREAD_NOISE)
                 gap = rng.randint(*OPEN_GAP)
             box = None
-            for akey in cands:
-                box = place(akey, w, h, angle, gap, key, m_new)
+            # a way another act cuts only where nothing else fits (cut_ways names it, world_campaign.layout_errors)
+            for akey, whole in [(k, True) for k in cands] + [(k, False) for k in cands]:
+                box = place(akey, w, h, angle, gap, key, m_new, whole)
                 if box:
                     anchor[key] = akey
                     break
@@ -1018,19 +1074,37 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12):
         if any((k[0] + dx, k[1] + dy, k[2]) not in tiles for dx, dy in D8) and any(
                 is_sea((k[0] + dx, k[1] + dy, k[2])) for dx, dy in D8):
             to_sea(k)
+    # only a sea tile with a solid side can do anything here (O1083: every round read the whole map before, minutes on
+    # the campaign world): `seas` and the coast tiles among them are kept up as the tiles change
+    seas = {k for k, t in tiles.items() if t.get('sea') and k[2] in floors and t.get('ground') in water}
+
+    def coastal(k):
+        return any(solid((k[0] + dx, k[1] + dy, k[2])) for dx, dy in D4_)
+    coast = {k for k in seas if coastal(k)}
+
+    def touched(q):
+        """q changed between sea and land: the coast tiles round it again"""
+        if q[2] in floors and is_sea(q):
+            seas.add(q)
+        else:
+            seas.discard(q)
+        for dx, dy in D4_ + ((0, 0),):
+            s = (q[0] + dx, q[1] + dy, q[2])
+            if s in seas and coastal(s):
+                coast.add(s)
+            else:
+                coast.discard(s)
     for _ in range(rounds):
-        sea = sorted(k for k, t in tiles.items() if k[2] in floors and t.get('sea') and t.get('ground') in water)
-        if not sea:
+        if not seas:
             break
         moved = False
-        seas = set(sea)
-        for k in sea:
+        for k in sorted(coast):     # a tile that becomes coast in this pass has one solid side: no notch yet
             if sum(1 for dx, dy in D4_ if solid((k[0] + dx, k[1] + dy, k[2]))) >= 3:
                 to_land(k)
-                seas.discard(k)
+                touched(k)
                 moved = True
         spikes = set()
-        for k in seas:
+        for k in coast:
             for dx, dy in D4_:
                 q = (k[0] + dx, k[1] + dy, k[2])
                 t = tiles.get(q)
@@ -1039,12 +1113,15 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12):
                     spikes.add(q)
         for q in sorted(spikes):
             to_sea(q)
+            touched(q)
             moved = True
-        seas = {k for k in seas if is_sea(k)} | {q for q in spikes}
         for dx, dy in D4_:
             along = (1, 0) if dy else (0, 1)
-            for k in sorted(seas):
-                if not solid((k[0] + dx, k[1] + dy, k[2])):
+            heap = sorted(coast)
+            seen = set(heap)
+            while heap:
+                k = heapq.heappop(heap)
+                if k not in seas or not solid((k[0] + dx, k[1] + dy, k[2])):
                     continue
                 prev = (k[0] - along[0], k[1] - along[1], k[2])
                 if prev in seas and solid((prev[0] + dx, prev[1] + dy, prev[2])):
@@ -1061,7 +1138,12 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12):
                 for q in part:
                     if is_sea(q):
                         to_land(q)
-                        seas.discard(q)
+                        touched(q)
+                        for ex, ey in D4_:      # a tile further on in the pass may be coast now
+                            s = (q[0] + ex, q[1] + ey, q[2])
+                            if s > k and s in coast and s not in seen:
+                                seen.add(s)
+                                heapq.heappush(heap, s)
                 moved = True
         if not moved:
             break
