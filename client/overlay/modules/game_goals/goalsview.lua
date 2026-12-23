@@ -89,6 +89,14 @@ function V.onWelcome(st, data)
   return st
 end
 
+-- the colour of the tracker's first head, one per section as in tracker.otui: {kit token, hex}
+function V.headColor(st)
+  if #st.welcome > 0 then return { 'accent', '#ec8233' } end
+  if #st.tracker > 0 then return { 'warning', '#e3c04f' } end
+  if #st.ascension > 0 then return { 'success', '#5fb35a' } end
+  return { 'info', '#5c93d9' }
+end
+
 -- the main quest section's head (server mainquest.lua, O551; it replaced the welcome path): "Main Quest 13/103" (folded:
 -- "Main Quest (13/103) +")
 function V.welcomeTitle(st, folded)

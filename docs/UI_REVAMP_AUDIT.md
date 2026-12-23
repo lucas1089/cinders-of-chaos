@@ -62,7 +62,7 @@ Sizes are logical pixels. `fill` means anchored to its parent, `auto` means size
 | Monster bar (`monsterBar`, `monsterBarMech`) | game_monsterbar | target, opcode 125 | 420x90; 344x18 | no | Panel; MonsterBarFill, MonsterBarPlate |
 | Party frames (`partyFrames`) | game_partyframes / partyframes.otui | in a party | 200x24 + 200x44 a member | no | UIWidget; PartyFrame, PartyBar |
 | Task tracker (`bestiaryTracker`) | game_bestiary / tracker.otui | Adventure > Tasks > Task Tracker | 210xauto | no | ChaosPanelDark |
-| Goal tracker (`goalsTracker`) | game_goals / tracker.otui | Adventure > Tasks > Goal Tracker | 220xauto | no | ChaosPanelDark |
+| Quest tracker (`goalsTracker`) | game_goals / tracker.otui | Adventure > Tasks > Quest Tracker | 220xauto | no | none: text over the map (owner 2026-12-23) |
 | DPS meter (`dpsMeter`) | game_dpsmeter / dpsmeter.otui | Hunt > Records > DPS Meter | 236x200 | no | UIWidget; DpsMiniButton (h 14), DpsSegCombo |
 | Trainer DPS (`trainerDps`) | game_trainerdps / trainerdps.otui | near a training monster | 260x330 | yes | UIWidget; TrainerStat |
 | Bot HUD (`ChaosBotHud`) | game_helperhud / helperhud.otui | Helper > Tools > Bot HUD | 520x120 | no | Panel; ChaosBotHudCard |

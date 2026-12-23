@@ -318,10 +318,49 @@ local function giveColumnBack()
   end
 end
 
+-- the hub menu bar (client_chaos_topbar, O550) when it is shown: a dock under it starts below it
+local function menuBarRect()
+  local root = gameRoot()
+  local bar = root and root:getChildById('chaosMenuBar')
+  return alive(bar) and bar:isVisible() and bar:getRect() or nil
+end
+
+-- The hub hides the minimap until the frame after its card opens. A later
+-- Quest Log close can restore it too. Only move a tracker that became covered.
+local function clearQuestTracker()
+  for _,w in ipairs(lifted) do
+    if alive(w) and w:getId() == 'questTracker' and w:isVisible() and same(w:getParent(), gameRoot()) then
+      local blockers = {}
+      local mm = modules.game_minimap
+      local widget = mm and rawget(mm, 'minimapWindow')
+      local mini = alive(widget) and widget:isVisible() and widget:getRect() or mapRect()
+      if mini then blockers[#blockers + 1] = mini end
+      -- opened from the Quest Log the map is hidden and the tracker starts at the top, over the menu's buttons
+      local bar = menuBarRect()
+      if bar then blockers[#blockers + 1] = bar end
+      local toast = g_ui.getRootWidget():getChildById('notificationPanel')
+      if toast and toast:isVisible() then blockers[#blockers + 1] = toast:getRect() end
+      for _,other in ipairs(lifted) do
+        if other ~= w and alive(other) and other:isVisible() and L.isEntryWindow(other:getId()) then
+          blockers[#blockers + 1] = other:getRect()
+        end
+      end
+      local pos = L.trackerPosition(w:getRect(), gameRoot():getRect(), blockers)
+      if pos then
+        w:setPosition(pos)
+        w:raise()
+        tellTracker()
+      end
+      return
+    end
+  end
+end
+
 local function columnCycle()
   columnEvent = nil
   if not st or not g_game.isOnline() then return end
   keepColumn()
+  clearQuestTracker()
   columnEvent = scheduleEvent(columnCycle, COLUMN_MS)
 end
 
@@ -633,13 +672,6 @@ local function hotbarRect()
   return ok and alive(w) and w:getRect() or nil
 end
 
--- the hub menu bar (client_chaos_topbar, O550) when it is shown: a dock under it starts below it
-local function menuBarRect()
-  local root = gameRoot()
-  local bar = root and root:getChildById('chaosMenuBar')
-  return alive(bar) and bar:isVisible() and bar:getRect() or nil
-end
-
 -- the toasts (game_chaosnotify) and the How it works card (game_howitworks) keep left of the dock: they are told when the
 -- width it covers changes
 local function tellToasts()
@@ -652,6 +684,7 @@ local function tellToasts()
   local h = modules.game_howitworks
   local place = h and rawget(h, 'reposition')
   if type(place) == 'function' then pcall(place) end
+  tellTracker()
 end
 
 -- the tabs and the sub tabs share the column's row (O755: five tabs in one column)
@@ -983,11 +1016,43 @@ end
 
 -- ---------------------------------------------------------------- the menu and the keys
 -- client_chaos_topbar asks before it runs an entry: true when the dock took it (it opened or closed the dock)
+-- Both the card and the Quest Log button pass the base miniwindow here.
+-- Never dispatch a menu action from this path (the base toggle is its fallback).
+-- The tracker is the text of game_goals over the map (owner 2026-12-23); the base miniwindow, which this server never
+-- fills, stays closed and only opens in a client without that module.
+function M.toggleQuestTracker(w)
+  local goals = modules.game_goals
+  local toggle = goals and rawget(goals, 'toggleTracker')
+  if toggle then
+    local ok, taken = pcall(toggle)
+    if ok and taken then
+      if alive(w) and w:isVisible() then w:close() end
+      return true
+    end
+  end
+  if not st or not st.enabled or isPhone() or not alive(w) or not gameRoot() then return false end
+  if w:isVisible() then
+    w:close()
+  else
+    takeFromColumn(w)
+    placeLifted() -- discard a previous closed instance
+    w:open()
+    if not lift(w) then return false end
+    scheduleEvent(clearQuestTracker, 50) -- after the hub releases its map cover
+    return true
+  end
+  return true
+end
+
 -- an entry of L.COLUMN_ENTRIES (Battle List, VIP List) while the column hides its window: the press shows it lifted out of
 -- the column (open but hidden there: shown without its entry, which would close it), a press on the lifted one closes it,
 -- a closed one opens through its entry and the next column cycle lifts it. True when the dock took the press.
 local function routeColumnEntry(text)
   local ids = L.columnEntry(text)
+  if text == 'Quest Tracker' then
+    local root = gameRoot()
+    return M.toggleQuestTracker(root and root:recursiveGetChildById(ids[1]))
+  end
   if not ids or not st.enabled or isPhone() then return false end
   for _, id in ipairs(ids) do asked[id] = true end
   for _, w in ipairs(lifted) do

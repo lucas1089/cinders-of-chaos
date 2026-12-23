@@ -143,6 +143,16 @@ local hud = {r = before.r, ['r/a'] = before['r/a'], ['r/t'] = wd('bestiaryTracke
 check(#L.diff(before, hud).added == 0, 'a small HUD piece is no window by default')
 local dh = L.diff(before, hud, L.hudSet('Task Tracker'))
 check(#dh.added == 1 and dh.added[1] == 'r/t', 'the Task Tracker HUD counts for its own entry')
+do
+  local compact = {p = wd('PartyWindow', 'r', 176, 55)}
+  local other = {x = wd('partyFinderWindow', 'r', 420, 300)}
+  check(#L.entryDiff('Party', {}, compact).added == 1, 'compact party opened')
+  check(#L.entryDiff('Party', compact, {}).removed == 1, 'party starts open')
+  check(#L.entryDiff('Party', {}, other).added == 0, 'unrelated window cannot pass')
+  check(#L.entryDiff('Party', compact, {q = compact.p}).added == 0, 'reparenting is no toggle')
+  check(#L.entryDiff('Party Finder', {}, compact).added == 0, 'threshold unchanged elsewhere')
+  check(not L.partyKey({p = wd('PartyWindow', 'r', 176, 0)}), 'zero height cannot pass')
+end
 check(L.hudSet('Bank') == nil, 'an entry with no HUD piece has no keep set')
 for text, id in pairs(L.HUD) do
   check(L.NAMES[text] ~= nil and type(id) == 'string' and id ~= '', 'HUD piece of a named card: ' .. text)
@@ -206,6 +216,26 @@ check(hit == 'atlas', 'disabled search result')
 check(not pcall(L.auditCards, {}, 0, 'atlas', nil, off, flag), 'missing search completion')
 check(not pcall(L.auditCards, {}, 1, nil, nil, off, flag), 'missing widget')
 check(pcall(L.auditCards, {}, 0, 'atlas', 'atlas', off, flag), 'completed empty search')
+local data = {rows = {{group = 'hunt'}}, total = 1, pity = {{key = 'rift'}}}
+local expected = {rift = true, divine = false}
+hit = nil
+L.auditCollection(data, {{}}, expected, {}, flag)
+check(not hit, 'active rows')
+data.pity[2] = {key = 'divine'}
+L.auditCollection(data, {{}, {}}, expected, {}, flag)
+check(hit == 'divine', 'disabled forge row')
+check(not pcall(L.auditCollection, data, {}, expected, {}, flag), 'missing rendered rows')
+check(L.hudSet('Quest Tracker').goalsTracker, 'the text over the map, at any size')
+for _,view in ipairs({{width=1280, height=720}, {width=960, height=540}}) do
+  local rect = {x=view.width-176, y=1, width=176, height=120}
+  local function belowMap(x,y) return x < view.width-266 or y >= 230 end
+  check(not pcall(L.auditWindow, rect, view, belowMap), 'only a sliver of the title above Map View')
+  rect.y = 232
+  check(pcall(L.auditWindow, rect, view, belowMap), 'clear below Map View')
+  check(not pcall(L.auditWindow, rect, view, function(_,y) return y < 280 end), 'covered body')
+  rect.y = view.height-119
+  check(not pcall(L.auditWindow, rect, view, belowMap), 'one pixel below viewport')
+end
 assert(loadfile('tools/ci/ui_tour_menu.lua'))
 assert(loadfile('tools/ci/ui_tour_probe.lua'))
 
