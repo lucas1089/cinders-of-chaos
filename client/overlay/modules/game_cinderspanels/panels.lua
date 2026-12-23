@@ -221,8 +221,10 @@ local function inventory(p, h)
     return title
   end
   local details = place(p, 'ChaosKitCard', ox, h - 100, inside, 26)
-  local weight = label(details, '', 8, 2, 184, nil, muted)
-  local money = label(details, '', 196, 2, 152, AlignRightCenter, '#e3c04f')
+  -- the card's padding is 8 and it is 26 high: the labels of 22 start at -6 to stand 2 px inside its edges (at 2 they
+  -- stood on the bottom edge, UI tour 2026-12-22)
+  local weight = label(details, '', 0, -6, 176, nil, muted)
+  local money = label(details, '', 188, -6, 152, AlignRightCenter, '#e3c04f')
   local function refresh(a)
     for id, w in pairs(gear) do bag.updateGearSlot(w, a, id) end
     local c, key, loot = bag.currentBag()

@@ -173,8 +173,9 @@ ChaosKitMainWindow
   @onEscape: modules.game_itemfinder.hide()
 
   // the kit X of the title bar (UI revamp batch 6, audit M1); itemfinder.lua sets its click
+  // the id is the kit's: the ? of game_howitworks stands left of closeX
   ChaosKitCloseButton
-    id: closeButton
+    id: closeX
     !tooltip: tr('Close the Item Finder (Escape).')
 
   ChaosKitTextEdit
@@ -295,7 +296,8 @@ ChaosKitMainWindow
     id: backButton
     anchors.top: pageFrame.top
     anchors.right: pageFrame.right
-    margin: 10 10 0 0
+    // over the line of itemSub, which runs under the button to the frame's edge
+    margin: 5 10 0 0
     size: 60 22
     !text: tr('Back')
     !tooltip: tr('The item you looked at before (Backspace).')

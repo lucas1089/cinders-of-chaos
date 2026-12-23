@@ -718,7 +718,9 @@ local function anchorTracker()
   local dockOpen = dock and dock.isOpen and dock.isOpen()
   if map0 and mini and not mini:isDestroyed() and mini:isVisible() and not dockOpen then
     local m0 = map0:getRect()
-    local dx, dy = V.trackerDock(m0, mini:getRect(), tracker:getWidth(), tracker:getHeight(), 8, m0.y + m0.height - 120)
+    local others = dock and dock.liftedRects and dock.liftedRects() or nil
+    local dx, dy = V.trackerDock(m0, mini:getRect(), tracker:getWidth(), tracker:getHeight(), 8, m0.y + m0.height - 120,
+      others)
     if dx then
       tracker:breakAnchors()
       tracker:addAnchor(AnchorTop, 'parent', AnchorTop)
@@ -784,6 +786,11 @@ local function onPanelsChanged()
   else
     scheduleAnchor()
   end
+end
+
+-- game_chaosdock: a window it lifts under the minimap (Party, VIP List, Battle List) opened, closed, moved or grew
+function placeTracker()
+  if tracker and not tracker:isDestroyed() then onPanelsChanged() end
 end
 
 local function watchGeometry(connectIt)

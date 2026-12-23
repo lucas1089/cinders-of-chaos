@@ -233,6 +233,20 @@ local function placeLifted()
   put(others, L.liftPlaces(col.x, top, bottom, otherSizes))
 end
 
+-- the goal tracker (game_goals) docks under the same minimap: told when an entry window (Party, VIP List, Battle List)
+-- opens, closes, moves or grows, so the two never share the place (UI tour 2026-12-22: Party List over the tracker)
+local function tellTracker()
+  local goals = modules.game_goals
+  if goals and goals.placeTracker then pcall(goals.placeTracker) end
+end
+
+local function watchEntry(w)
+  if w.chaosDockWatched or not L.isEntryWindow(w:getId()) then return end
+  w.chaosDockWatched = true
+  if w.insertLuaCall then pcall(w.insertLuaCall, w, 'onGeometryChange') end
+  connect(w, { onGeometryChange = tellTracker, onVisibilityChange = tellTracker, onDestroy = tellTracker })
+end
+
 local function lift(w)
   local root = gameRoot()
   if not root then return false end
@@ -243,6 +257,8 @@ local function lift(w)
   if not ok then return false end
   lifted[#lifted + 1] = w
   placeLifted()
+  watchEntry(w)
+  tellTracker()
   return true
 end
 
@@ -1022,6 +1038,17 @@ end
 function M.coverRight()
   if not st or not st.open or not alive(panel) or not panel:isVisible() or isPhone() then return 0 end
   return panel:getWidth()
+end
+
+-- the rects of the entry windows (Party, VIP List, Battle List) that stand lifted under the minimap now, for the goal
+-- tracker of game_goals (GoalsView.trackerDock)
+function M.liftedRects()
+  local out = {}
+  local root = gameRoot()
+  for _, w in ipairs(root and root:getChildren() or {}) do
+    if w.chaosDockLifted and w:isVisible() and L.isEntryWindow(w:getId()) then out[#out + 1] = w:getRect() end
+  end
+  return out
 end
 
 -- the windows the dock holds now, for game_chaoslayout (a miniwindow is saved in the side panel it came from)
