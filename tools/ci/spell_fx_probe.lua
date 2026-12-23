@@ -406,13 +406,27 @@ if rawget(_G, "ChaosFxSendOffsetCore") then
 	end
 end
 if not rawget(_G, "ChaosWideMissiles") then pcall(dofile, "data/lib/chaos_wide_missiles.lua") end
+local missileFallback = {}
 if rawget(_G, "ChaosWideMissiles") then
 	ChaosWideMissiles.recorded = probePair or 0
-	Game.setMissileFallback = function() return true end
+	-- what the engine holds for a one-byte client right now: the table at startup, then every Game.setMissileFallback of a script
+	-- (chaos_new_spell_fx.lua swaps rows round a send); 0 or nil takes the row away, and the send with it
+	for id, fb in pairs(ChaosWideMissiles.FALLBACK) do missileFallback[id] = fb end
+	Game.setMissileFallback = function(id, fb)
+		missileFallback[id] = fb ~= 0 and fb or nil
+		return true
+	end
 	wireMissile = function(id)
 		if type(id) ~= "number" then return id end
 		return ChaosWideMissiles.id(id)
 	end
+end
+
+-- tools/ci/check_new_spell_hd.py plays its own scenes on this engine (more creatures, a clock, the server's missile table): from here on
+-- the run is spell_fx_scene.lua's
+if os.getenv("CHAOS_PROBE_HITS") == "1" then
+	return assert(loadfile(PROBE_DIR .. "/spell_fx_scene.lua"))({vocId = vocId, script = script, level = level, STORE = STORE, wireMissile = wireMissile,
+		missileFallback = missileFallback, old = spellId < 256 or spellId > 444})
 end
 
 ------------------------------------------------------------------ run

@@ -225,6 +225,19 @@ def test_build():
         rows2 = rows + [row('effect', 9, 'small_burst')]
         G.write_table(rows2, tab)
         ok(any('map.txt' in e for e in G.check(out, tab, srcs, asums)), 'a stale map.txt fails')
+        G.rewrite_map(out, tab, asums)
+        ok(G.check(out, tab, srcs, asums) == [], 'map: map.txt and its sum follow the table without the sheets')
+        kept = [r for r in rows2 if (r['kind'], r['id']) != ('effect', 9)] + [row('effect', 9, 'keep')]
+        G.write_table(kept, tab)
+        ok(G.rewrite_map(out, tab, asums) == 4 and G.check(out, tab, srcs, asums) == [], 'map: a row turned to keep leaves')
+        G.write_table([r for r in rows if r['key'] != 'big_boom'], tab)
+        try:
+            G.rewrite_map(out, tab, asums)
+            ok(False, 'map: an unused atlas needs build')
+        except ValueError as e:
+            ok('big_boom' in str(e), 'map: an unused atlas needs build')
+        G.write_table(rows, tab)
+        G.rewrite_map(out, tab, asums)
         G.write_table(rows + [row('effect', 9, 'nope')], tab)
         ok(any('nope' in e for e in G.check(out, tab, srcs, asums)), 'an unknown key fails')
         G.write_table(rows, tab)

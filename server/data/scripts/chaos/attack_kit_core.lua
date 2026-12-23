@@ -10,7 +10,8 @@ local K = ChaosAttackKitCore
 
 local floor, max, abs = math.floor, math.max, math.abs
 
-K.SHAPES = {single = true, dot = true, circle = true, around = true, wave = true, line = true}
+K.SHAPES = {single = true, dot = true, circle = true, around = true, wave = true, line = true,
+	drawn = true} -- drawn: spell_shapes_core.lua (O1079), cast by A.castShape
 -- how the hit is dealt and what scales it
 K.SCHOOLS = {melee = true, distance = true, magic = true, monk = true, blade = true, shuriken = true, spell = true,
 	templar = true, necro = true}
@@ -228,7 +229,7 @@ function K.validate(cfg)
 		if (s.chi or s.finisher) and s.school ~= "monk" then
 			add(key, "chi belongs to the monk school")
 		end
-		if s.shape ~= "around" and (s.range or 0) < 1 then
+		if s.shape ~= "around" and not (s.shape == "drawn" and s.at == "self") and (s.range or 0) < 1 then
 			add(key, "a targeted spell needs a range")
 		end
 	end

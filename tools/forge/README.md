@@ -42,10 +42,11 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
 
 - `base_dir`: pasta `data/` da base externa com `items/items.otb` e `items/items.xml`. Usada para resolver `server_id -> client_id` e filtrar itens pegáveis (`FLAG_PICKUPABLE`) ao estudar mapas `.otbm`.
 - `pair_dir`: pasta com o par `.dat` e `.spr` compilado para miniaturas de itens, outfits (com máscara RGBY de 4 cores e addons), efeitos e mísseis.
+- `game_dir`: pasta do pacote completo do jogo, para o botão `Testar no jogo`. Só pelo arquivo, nunca pela página.
 - `map_style_dirs`: pastas extras com `.otbm` ou `.png`/`.webp` para a biblioteca de estilos da aba **Mapa**.
 - `study_dirs`: pastas locais lidas em modo somente leitura pela aba **Estudar** (`.otbm`, `.png`, `.webp`, `.obd`, `.dat`, `.spr`, `.otb`, `.otui`, `.ogg`, `.wav`, `.mp3`).
 
-## Abas disponíveis (fases 1 a 7)
+## Abas disponíveis (fases 1 a 8)
 
 | Fase | Abas | Principais funções |
 |---|---|---|
@@ -56,6 +57,262 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
 | 5 | `Mapa`, `Estudar` | Planos `areaplan` em 12 sub-abas, prévia em memória, ranking de 8 seeds, compilação `.otbm`, botão **Importar mapa/imagem** (`auto`) e Central de Estudo em 7 domínios com **Importar arquivos** e arrastar e soltar global com classificação automática. |
 | 6 | `Sprites` | Catálogo `OWN_ART`, palco 4 direções, caneta vermelha, 10 exportadores (incl. `.obd` v2 LZMA), `sprite_gate.py`, suporte a §3.8.1 e §3.8.2 (`struct_refs`), navegador do par e botão **Importar p/ aprender**. |
 | 7 | `Looks`, `Créditos`, `Áudio & QA`, `Empacotamento`, `Cliente & Site`, `Configs Lua`, `Admin Ref` | Prévia de máscara de 4 cores e busca reversa de outfits/mounts, `CREDITS.md`, jobs locais permitidos, dry-run de empacotamento, leitura de configs Lua e atalho para `ADMIN_APP.md`. |
+| 8 | `Editor` | Editor de mapa `.otbm` completo no navegador. Veja a seção abaixo. |
+
+## Editor de mapas (aba `Editor`, O1066)
+
+Editor de mapa no navegador, só nesta máquina. Abre `.otbm`, `.otgz` ou `.zip`, com ou sem os XML de spawns e casas.
+Trabalha em uma cópia em `tools/forge/out/editor/NOME/`. O mapa da pasta base nunca é alterado.
+Tiles que você não toca voltam para o arquivo byte por byte iguais.
+
+Com `base_dir` e `pair_dir` nos Ajustes, o editor usa os itens e os sprites reais. Sem eles, mostra cores no lugar dos sprites.
+
+| Parte | O que faz |
+|---|---|
+| Ferramentas | Selecionar, varinha, chão com borda automática, balde, parede que se alinha, porta, decoração com mistura (Ctrl + clique), tapete, item por id, borda à mão, montanha com topo, borracha, zonas, casas, criaturas e notas. Tamanhos 1 a 9, quadrado ou redondo. |
+| Paleta | 58 chãos nossos e os da base, paredes, decoração, itens, bordas, criaturas, favoritos e recentes. `Novo pincel` cria chão, parede, decoração ou tapete. |
+| Cenário | Escreva "floresta com rio e estrada". Gera até 4 variações em prévia. Uma seleção pode virar conceito com nome próprio. |
+| Geradores | Masmorras, terreno, hunts (até 3 andares, grade até 4 x 4), estruturas, cidades, um continente pequeno e o gerador de mundo do servidor (`server/tools/world_gen.py`, precisa do luajit). |
+| Seleção | Copiar, girar, espelhar, refazer bordas, preencher pelo exemplo em volta, suavizar, corroer, manchas, arrumar decoração, trocar itens, máscara de pintura e áreas trancadas. |
+| Pesquisar | Itens (também dentro de baús), criaturas, action id, unique id, textos, teleportes e depósitos no mapa inteiro. |
+| Diagnóstico | Nota de 0 a 100, problemas com link para o lugar e limpezas que Ctrl+Z desfaz. |
+| Famílias | Lê um mapa e propõe pincéis de chão com as 12 bordas, paredes e decoração, com a confiança de cada um. |
+| Notas, Missões | Notas por área com quadro e histórico. Rascunho de missão com placas no mapa; a missão de verdade continua no servidor. |
+| Casas e cidades | Casas com entrada, aluguel e cidade, templos e waypoints. |
+| Arquivos | Gravar, gravar sozinho, baixar em `.zip`, trazer outro mapa para dentro do aberto e 20 pontos de restauração. |
+| Testar andando | Enter. WASD anda com colisão, escadas, buracos e teleportes. L liga a tocha. |
+
+O botão `Atalhos` mostra todas as teclas. `Exibir` liga grade, luz, zonas, passagem e qualidade. `Layout` muda a posição e esconde ferramentas.
+
+Arquivos: `core/otbm_edit.py` (formato), `core/editor_catalog.py` (pincéis do repositório), `core/editor_store.py` (projeto e tarefas),
+`static/editor_core.js` (regras), `static/editor_gen.js` (geradores), `static/editor_view.js` (desenho), `static/editor.js` (tela).
+As regras de borda e parede são iguais às de `areagen_core.lua`; o teste compara todos os casos.
+
+### Aprender com mapas e imagens (O1067)
+
+A Forge vem com o que aprendeu de 168 mapas e 22 imagens do dono: 50 milhões de tiles, em `data/map_model.json` (cerca de 400 KB).
+O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
+Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
+
+| Onde | O que faz |
+|---|---|
+| Painel `Geradores`, grupo `Aprendidos` | Caverna, masmorra, campo aberto, costa e ilhas, montanha, cidade e construção. |
+| Tema `Como nos mapas reais` | Escolhe o bioma na proporção em que ele aparece nos mapas. |
+| `Decoração como nos mapas reais` | Usa as peças, a quantidade e a distância da parede que os mapas usam. |
+| Painel `Aprender` | Ensina com `.otbm`, `.zip`, `.png`, `.jpg` ou `.webp`, com o mapa aberto, com os mapas do projeto ou com as pastas de `map_style_dirs`. O que você ensina pesa 20 vezes mais e fica em `out/editor/_learned.json`. `Esquecer` apaga só isso. |
+| `Imagem vira mapa` | Lê um print ou um desenho e monta o terreno dele com as nossas peças. |
+
+Limites: imagem ensina só terreno, porque parede e sala não se leem pela cor. Trechos com muitos itens desconhecidos são pulados.
+O mesmo trecho nunca conta duas vezes. As imagens precisam de Pillow e numpy.
+
+Para somar mapas ou imagens ao que ela já sabe: `python3 -I tools/forge/learn_maps.py --add --base DATA --pair PAR ARQUIVOS...`, uma vez por arquivo.
+Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --looks --base DATA --pair PAR MAPAS...` (uns 5 minutos). `--check` confere.
+
+### Efeitos, chefes, níveis e temporada (O1068)
+
+| Onde | O que faz |
+|---|---|
+| `Geradores` | 133, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
+| `Detalhar` | Passa por cima do que já está no mapa: manchas de outro chão, luz nas paredes e decoração do bioma. Não mexe no que existe nem fecha passagem. |
+| `Contorno` | Orgânico, com braços, raiz, meia-lua, estrela torta, serpente, bolsões ligados ou sorteado. Vale para qualquer gerador. Escadas, chefe, casas e templo nunca são cortados. |
+| `Becos sem saída` | De 0 a 1. Cava braços tortos que não levam a lugar nenhum. Alguns terminam em um achado. |
+| Forma sua | Selecione os tiles com Ctrl ou a varinha e gere: a área se fecha dentro da forma, ligada e com parede ou rocha em volta. |
+| `Criaturas por nível` | Escolha de que nível até que nível, como sobe, quantos, quantas espécies, família, facção, só estes ou nunca estes. `Conferir o que há` mostra densidade, nível médio e teto de experiência. |
+| `Chefes` | Golpes de verdade do servidor. `Gerar arena`, `Pôr aqui`, `Conferir arena` (há espaço e tempo de sair?) e `Ensaiar luta`. Com `Testar andando` ligado, o chefe mira em você. |
+| `Criar os golpes de um chefe` | 11 formas com raio, alcance e força. Ensaia na hora e exporta o perfil em Lua. |
+| `Temporada e eventos` | Poderes da temporada, calendário, enfeites que entram e saem, 15 lugares prontos, ensaio de invasão e teste do Altar das Brasas. |
+| `Efeitos e clima` | 18 temas de chegada, 17 ordens, ondas, tremor, som, efeitos mágicos do nosso jogo, clima sobre o mapa e o filme da construção, que pode virar vídeo. |
+
+No cenário, "hunt irregular nível 80" ou "caverna com becos sem saída" já usam o contorno e os becos.
+
+Os botões de exportar gravam em `out/editor/NOME/`. O servidor só muda quando alguém colar o texto lá.
+O ensaio usa as formas, os avisos e os intervalos do servidor; o dano dos ajudantes na tela é só ilustrativo.
+
+Depois de mudar um perfil de chefe, uma facção, a temporada ou um evento: `python3 -I tools/forge/gen_mechanics.py`.
+Arquivos: `static/editor_fx.js`, `editor_kinds.js`, `editor_shape.js`, `editor_boss.js`, `editor_more.js` e `data/mechanics.json`.
+
+Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para editar em dupla, use o editor de desktop (File > Co-op).
+
+### Chegada fluida e preto preenchido (O1069)
+
+- **Chegada.** Cada tile entra em três tempos que se sobrepõem: chão, paredes e bordas subindo do pé, objetos.
+  Os objetos caem, brotam ou giram com peso, sombra e um assentar no fim. Uma luz suave anda na frente da onda.
+  Uma onda dura de 0,25 a 4,6 s, conforme o tamanho e a velocidade. `ForgeFx.plan` e `ForgeFx.MOVES` são puros e testados: nenhum salto entre dois quadros.
+  Em PC lento saem menos faíscas; o ritmo não muda. De longe, com o tile em poucos pixels, a onda aparece também.
+- **Névoa.** Enquanto uma área grande é montada, a área mostra a etapa e a porcentagem.
+- **Preto.** Todo gerador, cenário, imagem e mundo fecha em volta com água ou rocha até onde o jogador enxerga: 9 tiles para os lados, 7 para cima e para baixo.
+  `G.fillBlack` só ocupa lugares vazios. Nada novo pode ser pisado e nenhum caminho fecha. Um andar de cima mostra o de baixo; o que falta é preenchido no térreo.
+  A caixa `Preencher em volta` desliga. O botão `Preencher o preto` faz o mesmo na seleção ou na tela, em mapa já pronto.
+- **Limpar ilhas** deixa o que ainda é visto de onde se anda, para não abrir buraco preto.
+- **Também:** `Repetir a última chegada`, som de fundo com as músicas e os ambientes do jogo, a câmera desliza até o lugar e marca onde parou, `Você quis dizer` no cenário, exportar e trazer os próprios pincéis.
+
+### Cachoeiras e modelos de prédios (O1070)
+
+**Cachoeiras** (painel `Cachoeiras`, regras em `static/editor_build.js`). Sete conjuntos do par 116, da tabela `mapeditor/data/1098/cinders/cinders_waterfalls.json`.
+
+- A queda segue o mouse e se encaixa no penhasco mais perto, de 1 a 4 andares, para o sul ou o leste. A cortina só cai para o sul.
+- Ela traz a poça, um lago de tamanho à escolha, a espuma, a borda no topo e a água de onde cai.
+- O lago nunca fecha a única passagem. Quando não cabe, fica menor.
+- Sem penhasco perto, a opção `criar a rocha` levanta uma no tema escolhido.
+- `Espalhar` põe várias na seleção ou na tela. O motivo de uma recusa aparece na barra de baixo.
+- Geradores novos: `Cachoeira e lago` e `Vale das cachoeiras`. O conjunto segue o tema.
+- Um par de sprites antes do 116 não tem a arte: o painel avisa e não coloca nada.
+
+**Modelos de prédios** (painel `Modelos de prédios`). Casa, loja, depot, templo ou outro, até 60 x 60 e 3 andares.
+
+- 14 modelos prontos. `Copiar e editar` abre uma cópia no estúdio.
+- No estúdio: arraste pinta um retângulo, Shift faz só a moldura, botão direito apaga. Há desfazer, girar, espelhar, tamanho, andares, item por id e o ponto onde o jogador nasce.
+- O desenho usa os sprites reais no tema escolhido. O modelo guarda a planta, não o tema.
+- A conferência aponta porta, passagem fechada e escada sem piso. Um modelo com erro pode ser salvo, mas não colocado.
+- `Copiar da seleção` lê um prédio do mapa. O que não é parede, porta ou piso vira item por id.
+- `Nas cidades geradas` faz os geradores de cidade usarem o modelo no lugar do prédio deles. A cidade murada e a em anéis aumentam os lotes para ele caber. Se não couber, a barra do rascunho diz qual ficou sem lote. Os andares de cima vão junto.
+- Uma casa colocada vira casa de verdade, com porta de entrada. Um templo traz o ponto da cidade.
+- Os modelos ficam na biblioteca do editor e saem em `Exportar meus pincéis`.
+
+### Mapa importado no mouse, jeito da decoração e barra de pincéis (O1071)
+
+- **Trazer outro mapa** mostra ele sob o mouse antes de colocar. Até 9 mil tiles aparece com os sprites; maior, com as cores do minimapa. A barra de baixo conta os tiles já ocupados. `Na mesma posição de origem` pula essa etapa.
+- **Como fica no mapa** (botão direito em uma decoração, ou na barra da ferramenta): onde nasce, moitas, distância mínima entre iguais, ids virados para a parede ao lado e o vento de cada grupo. Vale para o pincel e para os geradores. Um clique em um tile só nunca é recusado.
+- **Barra de pincéis:** botão direito em algo da paleta, `Fixar na barra`. Até 10, com Alt+1 a Alt+0. Arraste para trocar a ordem.
+- **Cores ao acaso** no visual da criatura sorteia cores que combinam. Vale para a paleta da Forge: a cor no jogo vem do monstro no servidor.
+- Tudo fica na biblioteca do editor e sai em `Exportar meus pincéis`.
+
+### Andares de cima nas cidades e decoração nos geradores (O1072)
+
+- **Andares de cima.** Nas cidades geradas, um modelo de 2 ou 3 andares fica inteiro, com a escada. A casa é dona de todos os andares. O térreo fica no andar em que você está.
+  Em andares debaixo da terra, ou sem espaço acima, só o térreo é usado.
+- **Jeito da decoração.** O que você define em "Como fica no mapa" vale também nos geradores, no detalhamento e nos cenários por palavras: lugar, moitas, distância e ids virados para a parede.
+
+## Configs e missões em formulário (O1073)
+
+- **Configs:** aba `Créditos` > `Configs Lua`. Escolha o arquivo e mude os valores. A busca acha por nome, texto ou número. Linhas de uma lista podem ser copiadas ou tiradas.
+- **Missões:** aba `Missões` > `Editar`. `+ Novo passo` pergunta o que o jogador faz e o que ele lê, em português e inglês. `+ Nova história` cria uma história da Arquivista.
+- **Testar antes** copia o repositório para `tools/forge/out/trial`, muda o arquivo na cópia e roda o que lê aquele arquivo: testes, modelos de equilíbrio e checagens. O motivo da falha aparece na linha. O arquivo real não muda.
+  Uma checagem que já falhava antes da mudança é marcada assim.
+- **Gravar** troca só o texto dos valores tocados. Comentários e o resto do arquivo ficam iguais. Se o arquivo mudou no disco depois de aberto, a Forge pede para abrir de novo. `Desfazer` volta o arquivo.
+- Código dentro de um config aparece, mas só se muda no arquivo. O que você digita vira valor, nunca código.
+- `core/lua_tree.py` lê o Lua com o lugar de cada valor; `core/configs_store.py` testa e grava; `static/luaform.js` desenha; `static/questform.js` é a parte das missões.
+
+## Par inteiro no navegador (O1074)
+
+- Aba `Sprites` > `Par (.dat/.spr)`: todos os itens, roupas, efeitos e mísseis, por página. Filtros: com animação, sem uso, sem `items.xml`, vazios e por flag. Um clique mostra a coisa se movendo, com flags, tempo e quem usa.
+- Aba `Itens` > `Grade`: a sprite real de cada item, com atalhos para os itens sem `items.xml` e para as sprites livres.
+- Só leitura. `core/pair_store.py` lê o par, `static/pair.js` desenha.
+
+## Montador de objetos (O1075)
+
+Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
+
+1. **Imagem.** Uma sprite aprovada do catálogo vira roupa: tamanho, quadros e ponto dos pés saem dela, pela mesma conta dos nossos monstros. Um PNG vira item ou roupa: diga de onde veio e confirme que a arte é nossa.
+   Item: um quadro por coluna, um padrão por linha. Roupa: colunas norte, leste, sul e oeste, uma linha por quadro, primeiro o parado.
+2. **Números.** Tipo (enfeite, bloqueia, parede, chão, se pega e outros), tamanho, tempo, luz, minimapa, velocidade e peso.
+3. **Conferência.** Param o objeto: transparência fora de 0, 144 e 255, resto do fundo rosa, quadro vazio, animação parada e folha do tamanho errado. A inclinação e a barra de acabamento são só informação.
+4. **Efeito ou projétil (O1078).** Um PNG com um quadro por coluna.
+   - Projétil: basta um desenho. Diga para onde a ponta olha e a Forge gira para as oito direções, sem criar cor nova.
+   - Efeito: sempre igual, com quatro ou com oito direções. Também aceita a folha já com as linhas prontas.
+   - Clique no centro da arte e diga onde ele cai: meio do quadrado, pés ou corpo do alvo. A prévia mostra o golpe no alvo e o voo em volta.
+   - O elemento dá o som e a cor esperada. A Forge avisa quando a cor da arte não combina.
+5. **Guardar** grava em `client/tools/sprites/art_import/forge_objects/` e em `server/data/items/forge_objects.csv`. `Desfazer` volta tudo. Tirar um objeto muda o id dos que vêm depois; a tela diz quais.
+6. **Montar.** Cria um par novo em `tools/forge/out/pair_objects` e confere cada pixel. O seu par não muda. Um par anterior ao lote só dá um **par de teste**, com os ids que faltam vazios: serve para olhar, não para publicar.
+
+- **Ids.** O primeiro lote é o par 123: itens a partir de 48490, roupas a partir de 3796, efeitos a partir de 10443, projéteis a partir de 447, depois do par 122. O id no servidor é o do cliente mais 4000. Quando o par do lote é publicado (`PAIR_ASSETS`), a Forge abre outro lote e o antigo não muda mais.
+- **Servidor.** O passo `forgeobjects` do `install_all.py` põe os itens no `items.otb` e no `items.xml`. Cada linha espera o seu par em `chaosClientPair`.
+- **Efeito e projétil** saem no servidor pela chave: `ChaosForgeFx.at(pos, "chave")` e `ChaosForgeFx.shoot(de, para, "chave")`, em `server/data/lib/chaos_forge_fx.lua`. Antes do par, não sai nada. `Guardar` também atualiza a tabela de elementos, os sons, o mapa HD e o projétil de reserva.
+- **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
+- `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
+
+## Desenhar magia (O1079)
+
+Aba `Magias` > uma magia de ataque > `Desenhar magia`. Vale para as magias de ataque com linha nos configs (`attack_kit_config.lua` e `new_spells_*_config.lua`).
+
+1. **Área.** Escolha a forma ou `Desenho livre`: clique e arraste nos quadrados. Um desenho tem até 12 quadros, cada um com tempo, força ou só aviso. Pode virar para onde o jogador olha: desenhe olhando para o norte. `Passar para desenho livre` parte da forma de agora.
+2. **Efeitos.** O efeito em cada quadrado, o projétil e o aviso, pelo nome, com a figura ao lado. Os efeitos feitos na Forge aparecem quando existem.
+3. **Palco.** A magia toca com os sprites do seu par. A Forge roda o script real e mostra o que o servidor envia.
+4. **Dano por nível.** Conta para um personagem comum da classe, de 1 alvo e de 5, com a diferença para o que está gravado. A última coluna compara com a magia mais forte da classe; abaixo de 60% fica vermelha. É estimativa, não medição.
+5. **Testar numa cópia** refaz os arquivos gerados e roda as checagens das magias, sem mexer no repositório. Leva cerca de quatro minutos.
+6. **Ver diferença e gravar** muda de uma vez o config, `spells_chaos.xml`, `rotation_model.csv`, a área do Livro de Magias e o tipo nos suportes. `Desfazer` volta tudo. Depois, `Refazer gerados` atualiza os dados do cliente, as prévias e as rotações, em cerca de um minuto.
+
+- **Script próprio.** Uma magia cujo script faz a própria área não troca de forma aqui. Os números e os efeitos mudam.
+- **Preso.** Recarga e nível das magias novas são do lugar delas na classe. A tela mostra o campo travado.
+- **Textos.** A frase da magia no script e nos textos do jogo não muda sozinha. A tela lembra.
+- `core/spelldraw_store.py` grava, `spelldraw.lua` pergunta às regras do servidor, `static/spelldraw.js` desenha. `static/spell_shapes.js` tem as mesmas áreas do servidor, conferidas por `spelldraw_test.py`.
+
+## Montar NPC (O1082)
+
+Aba `NPCs` > `+ Novo NPC`. Um NPC feito aqui tem o botão `Conversa e loja` na ficha.
+
+1. **Quem ele é.** Nome, aparência com as quatro cores e onde fica: um ponto do mapa ou ao lado do templo de uma cidade. `Usar o ponto do editor de mapas` pega o lugar que está na tela do editor. `Só neste mapa` serve para um NPC que não existe em outro mundo.
+2. **Conversa.** Cada resposta ouve palavras do jogador, em inglês e português. Uma resposta pode ter outras depois dela. `+ Pergunta de sim ou não` monta as duas de uma vez. Palavra entre chaves vira um link que o jogador clica.
+3. **Preço e ação.** Uma resposta pode pedir nível, ouro e itens que empilham. Ela pode levar o jogador a um lugar, curar, dar itens ou abrir uma janela dos NPCs de serviço. Ninguém viaja em luta.
+4. **Loja.** O que ele vende e o que ele compra, com busca de item. Um item sem nome no repositório pede o nome em inglês.
+5. **Conversar com ele.** A página fala com o NPC pelo script do próprio jogo (`npctalk.lua` roda `forge_npc.lua`). Dá para mudar a língua, o nível, o ouro e a luta.
+6. **O que impede a gravação.** Fala sem português, termo fora do glossário, palavra oferecida que ninguém ouve, item de graça, ouro sem fim contra todas as lojas do jogo e contra o Loot Buyer, nome repetido.
+7. **O que muda.** Uma linha de `forge_npcs_config.lua`, o XML, um script de duas linhas e as traduções. O nome não muda depois de gravado. `Apagar NPC` tira a linha e os dois arquivos, e as traduções ficam.
+
+Chega ao servidor na próxima atualização, pelo passo `forgenpcs` do `install_all.py`. `Testar numa cópia` roda as checagens de NPC, preço, nome e tradução.
+
+`npcmaker_test.py` faz um NPC numa cópia, confere com os testes do servidor e desfaz tudo.
+
+## Saúde do conteúdo (O1081)
+
+Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está quebrado. Lê o repositório na hora, em cerca de um segundo.
+
+- **Faixas com pouca caçada:** quantas caçadas servem cada faixa de nível, no mapa de hoje e no mundo da campanha. Menos de 3 vira linha.
+- **Quebrado:** ficha de monstro com erro, texto sem tradução ou com campos trocados, NPC sem script, laço de ouro.
+- **Sem uso:** monstro que não nasce em lugar nenhum, equipamento que nenhum monstro, loja ou receita entrega, desenho de saque que veio com o par e está parado, magia de ataque fora de todas as rotações.
+- **Incompleto:** chefe sem luta própria, chefe sem nome em português, item único sem efeito ou sem texto.
+
+O botão de cada linha abre a ferramenta que resolve. `Está certo assim` tira a linha da conta só neste computador, em `tools/forge/out/health_fine.json`. `Mostrar os que estão certos` traz de volta.
+
+- Sem uso não quer dizer errado. A magia de nível baixo sai das rotações quando a classe cresce, por exemplo.
+- A origem dos equipamentos vem das auditorias do servidor, `weapon_coverage.lua` e `gear_coverage.lua`, lidas por `health.lua`.
+- `core/health_store.py` faz as listas, `static/health.js` desenha. `health_test.py` testa no repositório e num pequeno com um defeito de cada tipo.
+
+## Luta por fases (O1080)
+
+Aba `Monstros` > um chefe > `Luta por fases`. Abre a luta do chefe em `boss_mechanics_config.lua`, ou um começo com dois ataques para o chefe que ainda não tem.
+
+1. **O que dá para pôr.** Ataque marcado (11 formas), golpe especial (canalização com totem, círculo para dividir, esconder atrás do pilar), ajudantes, fases com outro elemento, acúmulo e fúria. Um golpe pode aparecer só em algumas fases.
+2. **Pela vida do chefe.** Cada mecânica é uma faixa entre 100% e 0% da vida. Arraste para mudar quando começa, clique para editar.
+3. **A luta inteira.** A Forge joga a luta com as regras do próprio servidor: quando cada golpe sai, quanto tempo avisa, quem consegue sair, quando os ajudantes morrem e quando o chefe morre. A arena toca a luta com os efeitos do par. Clique na linha do tempo para ir a um momento.
+4. **Avisos.** Um golpe novo pede o aviso em inglês e em português. `%s` é o nome do chefe. A tradução entra em `i18n_strings.lua` junto.
+5. **O que para a gravação.** As regras de `boss_mechanics_test.lua`: dano de 1% a 60% da vida, um jogador sozinho consegue nas lutas feitas para um, a luta não fica mais longa do que a vida compensa.
+6. **Testar numa cópia** roda os testes e os modelos dos chefes, em cerca de um minuto. `Desfazer` volta tudo. `Refazer gerados` atualiza a wiki e o editor de mapas.
+
+- **Vida do monstro.** A Referência só diz ao servidor quanto a luta deve durar. A vida fica na ficha do monstro.
+- **Sistema próprio.** Os chefes Ascended, o Cinderheart e o chefe da guilda têm ataques marcados do sistema deles. Aqui ficam só os golpes a mais.
+- **A sala** se confere no `Editor` de mapas, na parte de chefes (O1068).
+- `core/bosses_store.py` lê e grava, `bossplay.lua` joga a luta com `boss_mechanics_core.lua`, `static/bossfight.js` desenha. `bosses_test.py` testa numa cópia.
+
+## Testar no jogo (O1076)
+
+Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o que está gravado e abre o jogo no lugar.
+
+1. **Uma vez:** baixe o pacote completo do jogo, o que tem `server`, `mariadb` e `client`. Em `forge.json`, escreva a pasta em `"game_dir"`. A Forge só lê essa pasta. O teste roda numa cópia, em `tools/forge/play/`, com um banco só dela.
+2. **O alvo é a aba aberta.** Monstro: aparece na sua frente. Item: vai para a mochila. Magia: aprendida, com a classe e o nível certos. NPC: você chega ao lado dele. `Editor`: o pedaço do mapa em volta da seleção ou da câmera, com os monstros; também pelo botão direito, `Testar no jogo daqui`.
+3. **Primeira vez:** cerca de um minuto e meio. Depois, uma mudança de monstro ou script leva segundos. Uma mudança que passa pela instalação refaz a cópia em cerca de um minuto.
+4. **Enquanto joga:** encher vida, vida sempre cheia, equipamento da classe, criar e tirar monstros, ir para uma posição. O painel mostra os erros do servidor.
+5. **Conta:** `forja`, senha `forja`, personagem `Forja Teste`. O cliente entra sozinho quando o pacote tem o módulo `test_forgeplay`; num pacote mais antigo, entre à mão.
+
+- **Só neste computador.** O servidor e o banco atendem em 127.0.0.1. O módulo do cliente recusa outro endereço.
+- **Missão** não tem alvo próprio: vá até o NPC ou a posição dela.
+- **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
+- `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
+
+## Publicar (O1077)
+
+Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e leva até o pedido de mudança no GitHub.
+
+1. **Escolha.** Os arquivos vêm em grupos: monstros, itens, magias e outros. `Ver` mostra as linhas. Um arquivo com senha ou chave, e o par de sprites, não podem ir.
+2. **Escreva** o título e o porquê. A Forge já sugere os dois.
+3. **Checar e publicar.** Atualiza os arquivos gerados, roda as checagens dos grupos que mudaram e o teste do script mexido. Um erro para tudo: nada é gravado no git nem enviado.
+4. **PR.** Cria um ramo `forge/...`, envia e abre o PR em rascunho. Mais mudanças entram no mesmo PR enquanto ele estiver aberto. O painel mostra as checagens do GitHub.
+
+- **Só guardar neste computador** faz o commit e não envia.
+- **Atualizar com a versão mais nova** traz o que entrou no projeto. Se mexe nas suas linhas, para e não muda nada.
+- A Forge nunca envia para o ramo principal, nunca reescreve o histórico e não aceita o PR por você.
+- O envio usa o login do seu `git`. O PR usa o programa `gh`; sem ele, um botão abre a página do GitHub já preenchida.
+- `core/publish_store.py` faz o trabalho, `static/publish.js` desenha, `publish_test.py` testa num repositório temporário.
 
 ## Atalhos de teclado
 
@@ -87,9 +344,12 @@ python3 -I tools/forge/core/text_study.py --repo . --json
 ## Testes
 
 ```bash
-python3 -I -m py_compile tools/forge/forge.py tools/forge/forge_test.py tools/forge/core/*.py
+python3 -I -m py_compile tools/forge/forge.py tools/forge/forge_test.py tools/forge/editor_test.py tools/forge/core/*.py
 for f in tools/forge/static/*.js; do node --check "$f"; done
 python3 -I tools/forge/forge_test.py
+python3 -I tools/forge/lua_form_test.py # configs e missões em formulário
+python3 -I tools/forge/objects_test.py  # montador de objetos (numpy e Pillow)
+python3 -I tools/forge/editor_test.py   # editor de mapas; as regras em JavaScript rodam com node
 ```
 
 Os arquivos gerados em tempo de execução (`tools/forge/forge.json`, `tools/forge/data/`, `tools/forge/out/`, `tools/forge/backups/`) são ignorados pelo git.

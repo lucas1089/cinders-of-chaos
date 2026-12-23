@@ -226,6 +226,15 @@ class SpellStore:
     def _spells_xml_path(self) -> Path:
         return self._repo() / "server" / "data" / "spells" / "chaos" / "spells_chaos.xml"
 
+    def _drawable(self, sid: int) -> bool:
+        """has the spell a row the visual editor (core/spelldraw_store.py) changes?"""
+        root = self._repo() / "server" / "data" / "scripts" / "chaos"
+        for path in [root / "attack_kit_config.lua", *root.glob("new_spells_*_config.lua")]:
+            m = re.search(rf"\{{\s*id = {int(sid)},(.*?)\n(?:\t\[|\t\t\w+ = \{{|\}})", path.read_text(encoding="utf-8") + "\n}", re.S) if path.is_file() else None
+            if m:
+                return "shape = " in m.group(1) and "bMin = " in m.group(1)
+        return False
+
     def _dps_module(self) -> Any:
         if self._dps_mod is not None:
             return self._dps_mod
@@ -720,6 +729,7 @@ class SpellStore:
             "awakened": awakened,
             "preview": preview_out,
             "script_meta": script_meta,
+            "drawable": self._drawable(sid),
             "rotation": dict(rotation) if rotation else None,
             "viability": viability,
             "monster_uses": uses,

@@ -550,6 +550,9 @@ server/
    step `servicenpcs`, after `castport`) copies the five NPCs of `service_npcs_config.lua` (`data/npc/<name>.xml`, their
    scripts and the shared `scripts/chaos_service_npc.lua`) into `data/npc`; `service_npcs.lua` places them at startup. No
    items, no tables, no opcode. See "Service NPCs".
+5i2c. Forge NPCs: `python3 -I server/tools/install_forge_npcs.py <server>/data [--dry-run]` (idempotent; `install_all.py`
+   step `forgenpcs`, after `servicenpcs`) copies the NPCs made in the Forge (`forge_npcs_config.lua`) and their shared
+   dialogue into `data/npc`. An empty list copies nothing. See "Forge NPCs (O1082)".
 5j. Infinite arrows and quivers: `python3 -I server/tools/patch_base_archery.py <server>/data [--dry-run]` (idempotent;
    `install_all.py` step `archery`, after `vocations` and `spells`) gives bows and crossbows the attack, hit chance and
    missile of their ammunition, makes the quivers off-hand equipment (items.xml, items.otb, movements.xml; needs engine
@@ -15464,6 +15467,24 @@ five has one.
 keys, pt-BR in `i18n_strings.lua` (`tests/service_npcs_test.lua` checks every line has one).
 
 Seen in a client (2026-11-26, V21): stash, Boss Spawns, balance and bank, free houses by town, the Services page, each from its NPC.
+
+## Forge NPCs (O1082) (`forge_npcs.lua`, `forge_npcs_core.lua`, `forge_npcs_config.lua`, `data/npc/scripts/forge_npc.lua`)
+
+NPCs made on the Forge page `NPCs` > `+ Novo NPC` (tools/forge/README.md "Montar NPC (O1082)"). The list is empty until the owner makes one.
+
+- **Config:** one row a NPC in `forge_npcs_config.lua`: key, name, place, conversation tree. The head of the file names every field. The
+  look, the greeting and the shop stand in `data/npc/<name>.xml`; `data/npc/scripts/forge_<key>.lua` only names the key.
+- **Talk (`forge_npcs_core.lua`):** whole words of the line, English and pt-BR; the answers below the last one first, then the top ones; the
+  longest word wins; a yes or a no ends the question. The words of the library and the shop (hi, bye, trade, buy, sell and the pt-BR
+  ones) are refused in a tree.
+- **Costs:** level, gold (coins, then bank, `Chaos.pay`, sink `npc`), stackable items only. What was taken goes back when a later part
+  fails. Then the answer is said and its action runs: `travel` (never in a fight or with a PZ lock), `heal`, `give` (never free),
+  `window` (a window of the service NPCs).
+- **Place (`forge_npcs.lua`):** a tile, or a free spot by a town's temple (`ChaosNpcPlace`); `map` keeps an NPC to one map. One that
+  cannot be placed logs its reason. A reload places nobody twice.
+- **Install:** step `forgenpcs` (`tools/install_forge_npcs.py`), before `itemprices` reads the shops. No opcode, storage key or table.
+- **Tests:** `tests/forge_npcs_test.lua` (the real list, the rules, the real script on a small NPC library, the placement),
+  `tests/npc_review_test.lua`, `tools/install_forge_npcs_test.py`, `tools/forge/npcmaker_test.py`. Not seen on a running server.
 
 ## Tavern rumours (O394) (`rumours.lua`, `rumours_core.lua`, `rumours_run.lua`, `rumours_config.lua`, NPC Dorrin Alewright)
 
@@ -30880,6 +30901,25 @@ every build started from the base map and the install steps, so an edit lived on
   the update asks for the map from its backup, it runs again with `<map>.otbm.restore` and passes with a warning: create
   the marker on the VPS before that update. Runs on pull requests that touch `server/tools` or `server/data`.
 
+### Clean install in CI
+`.github/workflows/clean-install.yml`, `tools/ci/clean_install.py` (`docs/BETA_READINESS.md` B6). Three passes of `install_all.py` in a row, on one
+commit, one base server folder and one private MariaDB: `--dry-run`, the real install with its SQL, the same install again.
+- **Two maps, side by side.** `base` runs every step (with the map master when `windows-assets` has one). `campaign` builds the campaign world, the
+  map of the package; the steps of the base map are skipped there. Both use the client pair of `windows-assets`.
+- **What is compared.** The state before and after each pass: every path of the server folder (content sha256, the map too, link target, permission
+  bits), and every table, view, trigger, routine and event of the database, with the rows. Nothing is left out. A new modification time with the same
+  bytes is no change.
+- **Red** when a pass fails, when the dry run or the second install changed a file or a table (the log lists them, the pass output names the step),
+  when the real install changed nothing, or when the second summary is not `0 file(s) changed, 0 new table(s)`.
+- **When.** Pull requests that touch the installer or `server/sql`. A change of `server/data` alone does not start it.
+- **By hand**, on the final commit of the beta too: Actions > Clean install > Run workflow, on the branch or tag that points at it. The report names
+  the commit.
+- **What the first runs found**, each fixed in the installer. A dry run stopped on a clean server ("Dry run of the installer"). A second install moved the
+  damage growth marker of `items.xml` over later blocks and wrote the campaign world's NPC files again. On the base map, in `contentareas`: the hall order
+  read the corridor's ends from before the room grew, so four display monsters stood on protection zone, where nothing spawns; one way back
+  went on to a quest's alcove; the spawn blocks that `apexhunts` and its kind had renamed jumped to the end of the file.
+- Tests: `tools/ci/clean_install_test.py`; the fixes in the tests of each tool (`tools/install_content_areas_test.py` `second_install_checks`).
+
 ## Monster level: no skull, no spread (O326, engine patch 0082)
 Owner 2026-10-29 (pt-BR): "monstros com caveira ainda estao muito fortes, tire a mecanica da caveira". Coordinator
 decision: no skull, and no weaker monsters on average; the complaint is the high rolls.
@@ -38926,18 +38966,20 @@ damage"). Same percentages.
   With a Mythic Emberbrand (20%) socketed and shown in the supports window: ice 1231 + fire 245 (19.9%), health lost 1476.
   The fire is added; the ice hit is not converted. Nothing to fix.
 
-## Dry run of the monster look steps (O1055, `install_all.py` `LOOK_STEPS`)
+## Dry run of the installer (`install_all.py --dry-run`, O1055, B6)
 
-The look steps rewrite one another's work. `baselooks` puts the committed look back on a base monster, then every later map moves
-it on: `monsterdonorlooks`, `monsterwstlooks` and the rest up to `campaignbossart`. With `--dry-run` on each of them, a later step
-met the look an earlier one had only reported. The dry run of an installed server then stopped at `monsterdonorlooks` (Banshee on
-3744 of pair 86, Infernal Phantom on 3588 of pair 81), although the real run passed. Now these steps write on the throwaway copy
-of a dry run (`look_dry_flag`), as in a real run. The real folder is never their data folder in a dry run, and it is left as it
-was. Their file counts in the report include the files `baselooks` puts back and a later step moves on again, as a real run's
-do: the dry run's total is a sum over the steps, not the number of distinct files. `make_dry_copy` keeps symbolic links, so a
-copy whose `data/monster`, `data/scripts` or `data/lib` holds a link out of the copy (`look_links_out`) keeps `--dry-run` on the
-look steps and prints one WARNING: they cannot write the real server's files through it. `tools/install_all_lookchain_test.py` holds the chain, the flag and the list. Checked on a copy of an installed pair 121
-server: the whole `install_all.py --dry-run --no-sql` passes, and the copied folder hashes the same before and after.
+A dry run is the real run on a throwaway copy: `make_dry_copy` copies `config.lua` and `data/` with the map, and every step writes
+there. The real folder and the database are not touched; the SQL step lists its files. No step has a dry form of its own.
+
+- **Why.** A step that only reported left the next one to read files of before it. The dry run of an installed server stopped at
+  `monsterdonorlooks` (O1055). The dry run of a clean server stopped at `fusionlist` or `apexhunts`, and at `world` with `--world`,
+  while the real run passed (B6).
+- **The report.** The summary counts the files that differ between the start and the end of the run, in a real run too. A file
+  that one step rewrites and a later one puts back is named by its steps and counted on a line of its own, not as a change.
+- **Links.** A symbolic link of the server folder is copied as the file or folder it names, so no write goes through it.
+- **Cost.** About the time of a real run, and room for the map twice in the temporary folder (`TMPDIR` moves it).
+  `chaos_update.sh` runs it on the server before every update, while the game is up.
+- Tests: `tools/install_all_lookchain_test.py`; `tools/ci/clean_install.py` runs it on a clean server.
 
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)
 
@@ -45723,7 +45765,7 @@ must parse with the guard's scanner, and the copy must carry the source's sha256
 **Steps that assume the base map.** While the marker names the mapName of `config.lua`, or a run installs a world, these
 steps of `install_all.py` are skipped with a WARNING each (`OLD_MAP_STEPS`). They patch positions, ids or spawn entries
 of the base map, or place content at them: `spawns`, `spawnfields`, `huntroofs`, `towns`, `houses`, `rewardchests`,
-`contentareas`, `apexhunts`, `ownermonsters`, `packmonsters`, `bananamonsters`, `importrooms`, `realmfrontier`,
+`contentareas`, `importrooms`, `realmfrontier`,
 `mapfixes`, `deadholes`, `startchest`, `templetidy`, `lavaedges`, `cryptfloors`, `huntgates`, `huntannexes`,
 `waystonetrim`, `questshowcase`, `decorflamesmap`, `xmascheck`, `hubnpcs`, `poi`. `lategame` runs safely: it writes the
 experience stages only and leaves the spawn rows of `late_game_spawns.csv` out. The run ends with one line that counts
@@ -46705,6 +46747,53 @@ hunts go on in a fourth continent, Os Confins (The Reaches), linked on foot like
 - **Experience.** The stages fall from x15 at 701 to x4 from 2460 (`late_game.py` LATE_STAGES, see "Experience
   stages"). Paragon starts at 1000, so past it the boss first kills are the steady Paragon source.
 
+## The Reaches, chapters II to V (O1083) (`campaign_world.json`, `monster/monsters/chaos/campaign_bosses/`, `tools/install_apex_hunts.py`)
+
+Owner 2026-12-23: "pode criar as caçadas acima do nível 1000". The campaign world had no hunt past 700. The Reaches go on to
+level 2500 now: 26 hunts in four chapters, in the pattern of chapter I (O1052). Chapter II (700-1000) is the bridge: the chapters open in
+order, so a hunt of level 1000 behind an empty stretch of 300 levels would not be reached.
+
+| Chapter | Levels | City | Hunts (first level) | Boss |
+|---|---|---|---|---|
+| II: Terras sem Lua | 700-1000 | the city before | Mármore Negro (700), Mata das Bruxas (750), Cripta do Pranto (805), Enseada dos Corsários (845), Brejo das Presas (895), Ilha do Vento Branco (945) | Orvhast the Moonless |
+| III: Reino de Vidro | 1000-1500 | Vigia de Vidro | Fundição de Escória (1000), Charneca Escaldada (1070), Relicário Oco (1140), Salões do Crepúsculo (1210), Covas do Verme (1250), Lodo da Forca (1290), Serra dos Calafrios (1390) | Serravine the Shattered Pane |
+| IV: Abismo Aberto | 1490-2000 | the city before | Ermo da Bigorna (1490), Bosque da Carniça (1570), Cofres do Pavor (1650), Santuário Pálido (1750), Cicatriz do Mundo (1820), Cratera da Meia-Noite (1900) | Threnmaw the Endless |
+| V: O Fim do Mapa | 2000-2500 | Último Farol | Atoleiro Sombrio (2000), Estepe da Ira (2090), Travessia da Mágoa (2180), Vilarejo das Cinzas (2280), Veios de Brasa (2350), Necrópole da Lanterna (2390), Goela Umbral (2450) | Noctivar the Last Horizon |
+
+- **Hunts.** Each names its monsters (all within 60 levels of its band) and the planner plan it comes from (`from`). Every level from
+  400 to 2500 has a hunt, every band of the Forge's health panel from 700 on at least three (`world_gen_test.py`).
+- **Cities.** Two small ones: Vigia de Vidro (chapter III) and Último Farol (chapter V). Chapters II and IV use the city before them.
+  The Keeper of the Pinnacle (level 1800) moves to Vigia de Vidro by the rule of `npc_home`; no other level NPC moves.
+- **Bosses.** Four of our own, in `campaign_bosses_config.lua` with `post = true`: 150 s alone for the median class at the level
+  (`boss_length_model.py` CAMPAIGN_BOSSES), the strongest hit at most 25% of its health, the hit cap of the act bosses
+  (`campaign_boss_model.py`), a profile each in `boss_mechanics_config.lua` (Noctivar has three phases). The dungeon bosses of these levels
+  are not used: their health belongs to the dungeon and their kill to its quest. Each wears a big outfit of the pair that no other
+  monster has (3211, 1175, 3223, 3219); no outfit made for them and no effect layer of their own yet.
+- **Reward.** The first kill of each gives a boss point (`bosspoints_config.lua` ids 12-15), as Vharzul's.
+- **Monsters of 2100-2500 on a generated world.** The steps `apexhunts`, `ownermonsters`, `packmonsters` and `bananamonsters` were
+  skipped there as base map steps, so 15 monsters would have kept their stand-in looks. They run with `--looks-only` now: the
+  monster files take the new look, the bounty pool gets a row for each one the world spawns, no pack moves.
+- **Every chapter is one piece of land.** With 34 areas the layout first grew chapter III on both sides of chapter I's land bridge: a land
+  tile belongs to the act of its nearest area, so chapter III was in two parts, and in each copy half of it could not be reached. A box is
+  placed only where no act's land lies across a way of the layout's tree now (`world_continent.py` `uncut`, `CORRIDOR`), and
+  `world_campaign.layout_errors` names a cut in a tenth of a second, before anything compiles (`cut_ways`, `world_gen_test.py`).
+- **A passage between two acts joins open land.** It took the crossing nearest the last hunt, and one began on 24 tiles of land the hill of
+  the Faceless Throne closed round: nobody could walk on to the Reaches. A pocket of fewer than `PASS_POCKET` (400) tiles is passed over
+  now (`act_passage`, `world_gen_test.py`).
+- **Build time.** The world is about twice as large. The coast mend looks at the coast only, not at the whole map each round (same tiles,
+  held on 60 random coasts), the view check reads its tiles in one array, and the build runs with the cyclic garbage collector off.
+- **Audit.** `campaign_audit.py` reads the hits of our own monster files too (`own_hit_rows`), so no hunt is `unmeasured` by the one
+  hit rule.
+- **Installing.** The new land lies north of the old one, so every place of the campaign moves. A server needs the world installed
+  again: the workflow World release, then the admin app, Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado.
+
+- **Roads over rock.** The mud road has no edge with the rock and rift floors. `road_over_rock` gives the bare earth of the coast
+  art to the road tiles within two tiles of such a floor: its edge lies over any floor.
+  `join_floors` gives the small patches their neighbour's floor first, with the roads left out, and lays a strip of earth one
+  tile wide where two big floors meet with no edge (`earth_seams`).
+- **A black position alone.** `fill_view_black` walks out from the tiles beside the black. A position with none beside it now
+  takes the ground of the nearest tile.
+
 ## No black in view of the campaign (O1063) (`tools/world_campaign.py`)
 
 The owner's crop of Campos de Varn (2026-12-21): from the coast the player saw a big black area past the sea, in
@@ -47106,8 +47195,7 @@ Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an ea
 - **Map.** `data/monster/monster_donor2_looks.csv` (monster, old look of the committed pool, new look), written by
   `gen_donor2_monsters.py looks` and held by `tools/ci/check_content.py`: no player look, no look another monster wears, an idle row
   in `look_idle.csv` (4 phases), the ids in map order.
-- **Step.** `tools/install_monster_donor2_looks.py` (install_all step `monsterdonor2looks`, right after `campaignbossart`, a look step
-  of LOOK_STEPS): only at config.lua `chaosClientPair >= 122` (`client_pair.PAIR_DONOR2`); the monster files under data/monster
+- **Step.** `tools/install_monster_donor2_looks.py` (install_all step `monsterdonor2looks`, right after `campaignbossart`): only at config.lua `chaosClientPair >= 122` (`client_pair.PAIR_DONOR2`); the monster files under data/monster
   and their rows of the installed bounty pool move from the old look to the new one, colours stay; below the pair a WARNING line and
   nothing written; a look none of the known ones stops the step.
 - **Audits.** `audit_shared_looks.py`, `audit_idle_looks.py` and `gen_bounty_pool.py` read the map at pair 122 (no shared look, every
@@ -48805,8 +48893,9 @@ An attack is an attack kit spec (`AttackKit.cast(key, creature, variant)` of `_a
 also a cast of each on a fake engine): `chain` (jumps, jumpRadius, falloff), `zone` (radius, pulses, pulseMs), `delayed`
 (radius, delayMs, warnFx: a warning on the tiles, the blast later), `cross` (arm, diagonal), `rain` (radius, drops,
 dropMs: random tiles), `dash` (length, leap, width: the caster moves, stops before a blocked tile unless it leaps),
-`bend` (length: a beam that turns toward the target) and `phased` (phases of {atMs, ring or radius, mult}: the
-ultimate). `at = "self"` centres one on the caster. A later step finds its creatures when it lands and does nothing
+`bend` (length: a beam that turns toward the target), `phased` (phases of {atMs, ring or radius, mult}: the
+ultimate) and `drawn` (O1079, the spell editor of the Forge: up to 12 `frames` of {atMs, rows, mult, warn}, rows of `#` hit,
+`.` none, `o` the centre, `O` the centre hit; `turn` turns a drawing made facing north). `at = "self"` centres one on the caster. A later step finds its creatures when it lands and does nothing
 when the caster died or logged out.
 
 **Auras and debuffs.** `class_auras_core.lua` is the party aura rule of the Templar made general: an aura has a kind

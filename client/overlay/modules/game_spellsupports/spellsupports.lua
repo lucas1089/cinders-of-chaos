@@ -277,8 +277,8 @@ local function showFreeLine(d, spell)
   local text = free and SupportsText.freeLine(free, spell.name, modText) or nil
   if not text then
     line:setVisible(false)
-    line:setHeight(0)
-    info:setHeight(info.baseHeight + line.baseHeight + line:getMarginTop())
+    line:setHeight(SupportsText.NO_FREE)
+    info:setHeight(SupportsText.infoAlone(info.baseHeight, line.baseHeight))
     return
   end
   info:setHeight(info.baseHeight)

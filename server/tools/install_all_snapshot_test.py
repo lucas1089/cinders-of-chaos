@@ -82,19 +82,16 @@ try:
     write(mp + '.bak', b'base map')
     data = os.path.join(root, 'data')
     log = []
-    check(I.restore_map(data, False, log.append) is None and open(mp, 'rb').read() == b'installed map', 'no marker: the map stays')
+    check(I.restore_map(data, log.append) is None and open(mp, 'rb').read() == b'installed map', 'no marker: the map stays')
     write(mp + I.RESTORE_SUFFIX, b'')
     log = []
-    check(I.restore_map(data, True, log.append) is None and open(mp, 'rb').read() == b'installed map', 'a dry run restores nothing')
-    check(any('would be restored' in l for l in log), 'a dry run says so: %s' % log)
-    log = []
-    marker = I.restore_map(data, False, log.append)
+    marker = I.restore_map(data, log.append)
     check(marker == mp + I.RESTORE_SUFFIX and open(mp, 'rb').read() == b'base map', 'the marker puts the backup back: %s' % log)
     check(open(mp + '.bak', 'rb').read() == b'base map' and not os.path.exists(mp + '.restore.tmp'), 'the backup stays, no temporary file')
     os.remove(mp + '.bak')
     write(mp, b'installed map')
     log = []
-    check(I.restore_map(data, False, log.append) is None and open(mp, 'rb').read() == b'installed map', 'a marker without a backup leaves the map')
+    check(I.restore_map(data, log.append) is None and open(mp, 'rb').read() == b'installed map', 'a marker without a backup leaves the map')
     check(any('no ' in l for l in log), 'and says so: %s' % log)
 finally:
     shutil.rmtree(root, ignore_errors=True)

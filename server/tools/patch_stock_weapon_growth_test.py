@@ -129,6 +129,13 @@ with tempfile.TemporaryDirectory() as td:
     before_it, before_wp = it, wp
     run(td)
     check(read(td, 'items', 'items.xml') == before_it and read(td, 'weapons', 'weapons.xml') == before_wp, 'a second run changes nothing')
+    # a later install step put its block after the marker: the marker stays where it is
+    for sub, name, root in (('items', 'items.xml', '</items>'), ('weapons', 'weapons.xml', '</weapons>')):
+        later = read(td, sub, name).replace(root, '\t<!-- a block of a later step -->\n' + root)
+        open(os.path.join(td, sub, name), 'w').write(later)
+        run(td)
+        check(read(td, sub, name) == later, '%s: the marker does not jump over the block of a later step' % name)
+        open(os.path.join(td, sub, name), 'w').write(before_it if sub == 'items' else before_wp)
     # --dry-run writes nothing
     open(os.path.join(td, 'items', 'items.xml'), 'w').write(ITEMS)
     run(td, '--dry-run')

@@ -466,10 +466,12 @@ end
 -- window does not read, so the general window fit (client_chaos_screenfit) cannot make it low enough. dungeons.lua picks
 -- one of these layouts by the room the screen has (V.layoutFor) and sets the sizes from Lua; `full` is the .otui as
 -- written, so going back to it undoes the others. `medium` (670) fits a 720 screen under the menu bar: a lower banner and
--- no "Difficulty" heading. `short` (940 x 492) fits 960 x 540 under the menu bar: the sizes of the phone rules where they
--- fit (the window's 940 width, so its frame shows on both sides; card fade and boss, a 40 px queue bar), smaller cards (156 x 104, a 50 px slice of the picture) and tiles (88, no
--- icon, the text under the name), a 40 px banner, no header chips (the card, the requirements and the queue bar say the
+-- no "Difficulty" heading. `short` (940 x 480) fits 960 x 540 under the menu bar: the sizes of the phone rules where they
+-- fit (the window's 940 width, so its frame shows on both sides; card fade and boss, a 40 px queue bar), smaller cards (156 x 104, a 50 px slice of the picture) and tiles (92, no
+-- icon, six text lines of 12 px under the name), a 28 px banner, no header chips (the card, the requirements and the queue bar say the
 -- same). Heights in interface pixels; clips {x, y, width, height} of the dungeon pictures (966 x 100).
+-- UI tour 2026-12-22: the menu bar ends at 52, so 480 is all a 540 screen has; at 492 the general fit took the 12 px from
+-- the rail and cut the queue line of the cards.
 V.FIT_MARGIN = 4 -- client_chaos_screenfit WindowFitLogic.MARGIN: kept free above and below the window
 V.LAYOUT_ORDER = { 'full', 'medium', 'short' }
 V.LAYOUTS = {
@@ -479,7 +481,7 @@ V.LAYOUTS = {
     detailTop = 8, detailBottom = 8,
     banner = 64, bannerClip = { x = 120, y = 18, width = 725, height = 64 }, bannerScrim = 52,
     chips = 20, chipsTop = 6, heading = 16, headingTop = 6, tilesTop = 2,
-    tile = 136, tileIcon = true, iconTop = 20, iconHeight = 42, reqTop = 8, queueBar = 46,
+    tile = 138, tileIcon = true, iconTop = 18, iconHeight = 42, reqTop = 6, queueBar = 46,
   },
   medium = {
     window = 670, width = 960, rail = 190, group = 190, rowMargin = 6,
@@ -487,15 +489,15 @@ V.LAYOUTS = {
     detailTop = 8, detailBottom = 8,
     banner = 52, bannerClip = { x = 120, y = 24, width = 725, height = 52 }, bannerScrim = 52,
     chips = 20, chipsTop = 6, heading = 0, headingTop = 0, tilesTop = 6,
-    tile = 136, tileIcon = true, iconTop = 20, iconHeight = 42, reqTop = 8, queueBar = 46,
+    tile = 138, tileIcon = true, iconTop = 18, iconHeight = 42, reqTop = 6, queueBar = 46,
   },
   short = {
-    window = 492, width = 940, rail = 124, group = 124, rowMargin = 4,
+    window = 480, width = 940, rail = 124, group = 124, rowMargin = 4,
     card = 104, art = 50, artClip = { x = 408, y = 25, width = 148, height = 50 }, cardScrim = 28, boss = 44, partyLine = false,
     detailTop = 4, detailBottom = 4,
-    banner = 40, bannerClip = { x = 120, y = 30, width = 725, height = 40 }, bannerScrim = 40,
-    chips = 0, chipsTop = 0, heading = 0, headingTop = 0, tilesTop = 4,
-    tile = 88, tileIcon = false, iconTop = 14, iconHeight = 0, reqTop = 4, queueBar = 40,
+    banner = 28, bannerClip = { x = 120, y = 36, width = 725, height = 28 }, bannerScrim = 28,
+    chips = 0, chipsTop = 0, heading = 0, headingTop = 0, tilesTop = 2,
+    tile = 92, tileIcon = false, iconTop = 14, iconHeight = 0, reqTop = 2, queueBar = 40,
   },
 }
 

@@ -76,7 +76,10 @@ As rifts são geradas. Não precisam de mapa. Funcionam em qualquer mundo.
    - Corte com `area_import.py` a partir do `windows-assets`.
 4. **Rifts.** Nada a fazer.
 
-## 5. Próximo passo
+## 5. O que já foi feito
 
-Nada foi implementado. O dono escolhe a ordem.
-Sugestão: começar pelo item 1, com a região de 400 a 1000 (45 planos).
+- Capítulo I dos Confins: níveis 400 a 700, 8 caçadas (O1052).
+- Capítulos II a V dos Confins: níveis 700 a 2500, 26 caçadas (O1083).
+- Cada caçada usa o bioma, a faixa e os monstros de um plano antigo (campo `from`), com um desenho novo.
+- Os planos que sobraram continuam disponíveis para caçadas extras.
+- Faltam os itens 2 e 3 da recomendação.

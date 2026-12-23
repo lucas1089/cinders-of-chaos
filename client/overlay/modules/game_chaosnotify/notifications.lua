@@ -496,7 +496,10 @@ local function createCompactNotification(data, isPinned)
             messageLabel:setSize({width = TOAST_W - TEXT_LEFT - TEXT_RIGHT, height = 1})
             messageLabel:setText(message)
             local compact = ChaosNotifyView.isCompact(data.notificationType)
+            -- a compact label is as tall as its lines: drawn from the top, so no line is halved before the first measure
+            if compact then messageLabel:setTextAlign(AlignTopLeft) end
             local function fit()
+                messageLabel:setText(message) -- measured whole, also when an earlier pass cut it
                 local height, labelHeight, cut
                 if compact then
                     local okLine, line = pcall(function() return messageLabel:getFont():getGlyphsSize().height end)
@@ -510,6 +513,12 @@ local function createCompactNotification(data, isPinned)
                 notification:setHeight(height)
                 notification.toastHeight = height
                 messageLabel:setHeight(labelHeight)
+                if cut then
+                    messageLabel:setText(ChaosNotifyView.cutText(message, function(text)
+                        messageLabel:setText(text)
+                        return messageLabel:getTextSize().height <= labelHeight
+                    end))
+                end
                 messageLabel:setTooltip(cut and message or '')
                 return changed
             end
