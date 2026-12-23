@@ -49,7 +49,9 @@ $features = array(
 $latest = $plugin && function_exists('chaos_patchnotes') ? (chaos_patchnotes()[0] ?? null) : null;
 ?>
 <div class="chaos-page">
-	<section class="chaos-box chaos-hero">
+	<?php // the shell (shells/default.php) takes the part between these comments into the header ?>
+	<!--chaos-hero-->
+	<section class="chaos-hero">
 		<div class="chaos-hero__copy">
 			<h1 class="chaos-hero__title"><?= $h(chaos_t('Top-down hunt and loot with the depth of an action RPG')) ?></h1>
 			<p class="chaos-hero__text"><?= $h(chaos_t('Cinders of Chaos is a dark fantasy online RPG with its own client: classes with ascensions, a huge passive tree, items with rarities and modifiers, crafting orbs, and an endgame built for weeks of play.')) ?></p>
@@ -75,6 +77,7 @@ $latest = $plugin && function_exists('chaos_patchnotes') ? (chaos_patchnotes()[0
 			<div><dt><?= $h(chaos_t('World bosses')) ?></dt><dd>5</dd></div>
 		</dl>
 	</section>
+	<!--/chaos-hero-->
 
 	<?= $novelty ?>
 	<?= $mediaTrailer ?>
@@ -85,15 +88,15 @@ $latest = $plugin && function_exists('chaos_patchnotes') ? (chaos_patchnotes()[0
 	<section class="chaos-box">
 		<h2 class="chaos-heading"><?= $h(chaos_t('Choose your path')) ?></h2>
 		<p class="chaos-lead"><?= $h(chaos_t('Start as one of seven classes (four free, three unlocked by reaching level 200). At level 100 you ascend into one of two specialisations with the Ascendant Oracle in the market of the teleport room.')) ?></p>
-		<div class="chaos-classes">
+		<div class="chaos-classes chaos-classes--home">
 			<?php foreach ($lines as $base => $line): ?>
 				<div class="chaos-class<?= $line['lock'] !== '' ? ' is-locked' : '' ?>"<?= $line['lock'] !== '' ? ' data-label="' . $h(chaos_t('Unlockable')) . '"' : '' ?>>
 					<img src="<?= $h($icon($line['icon'])) ?>" alt="">
 					<div class="chaos-class__name"><?= $h($line['name']) ?></div>
-					<div class="chaos-class__plays"><?= $h($line['plays']) ?></div>
+					<div class="chaos-class__plays"><?= $h(chaos_t($line['plays'])) ?></div>
 					<ul class="chaos-class__asc">
 						<?php foreach ($line['asc'] as $asc): ?>
-							<li><strong><?= $h($asc[0]) ?></strong><?= $h($asc[1]) ?></li>
+							<li><strong><?= $h($asc[0]) ?></strong><?= $h(chaos_t($asc[1])) ?></li>
 						<?php endforeach; ?>
 					</ul>
 				</div>
