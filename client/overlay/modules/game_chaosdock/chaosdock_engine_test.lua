@@ -492,6 +492,20 @@ do
     ChaosRightPanel = nil
     minimap:show()
   end
+  -- Opened from the Quest Log the dock covers the column and the map is hidden: the tracker lands at the top, on the hub menu bar.
+  minimap:hide()
+  local bar = {menuBar.x, menuBar.width}
+  for _,size in ipairs({{1280,720}, {960,540}}) do
+    gameRoot.width, gameRoot.height = size[1], size[2]
+    eq(D.toggleQuestTracker(tracker), true, 'opened with the map hidden')
+    menuBar.x, menuBar.width = tracker.x - 260, 364
+    runEvents()
+    eq(tracker.y >= menuBar.y + menuBar.height, true, 'the tracker stands below the hub menu bar')
+    eq(tracker.y + tracker.height <= size[2], true, 'fully inside the viewport')
+    eq(D.toggleQuestTracker(tracker), true, 'closed again')
+  end
+  menuBar.x, menuBar.width = bar[1], bar[2]
+  minimap:show()
   gameRoot.width, gameRoot.height = 1280, 720
   eq(D.toggleQuestTracker(tracker), true, 'Quest Log button taken')
   runEvents()

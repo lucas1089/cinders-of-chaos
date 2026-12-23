@@ -11949,7 +11949,7 @@ font sheets (`client/tools/check_text_fit.py`, English and pt-BR). Not yet seen 
 - `game_goals`, `game_chaosdock`: the tracker stands under the lifted Party, VIP and Battle windows, or at the left edge
   when there is no room (`V.trackerDock`, `liftedRects`). It moves when one of them opens, closes or moves.
 - `game_chaosnotify`: a compact toast is cut at a whole word with ".." and drawn from the top (`V.cutText`).
-- Quest Log: base patch `0266`, the missions wrap inside their row. Patch `0267` shares the tracker toggle with the menu card.
+- Quest Log: base patch `0266`, the missions wrap inside their row. Patch `0267` shares the tracker toggle with the menu card. Opened from there, the tracker stands below the hub menu bar (seen in a client at 1280x720 and 960x540, 2026-12-23).
 - `game_carddeck`: while the Deck is locked, how it opens stands whole in the place of the empty slots.
 - `game_professions`: the Material Broker line has two lines.
 - `game_spellsupports`: the unused free line keeps 1 px (`NO_FREE`). The client gives a label of height 0 the height of

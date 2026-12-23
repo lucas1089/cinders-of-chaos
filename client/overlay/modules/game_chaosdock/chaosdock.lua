@@ -318,6 +318,13 @@ local function giveColumnBack()
   end
 end
 
+-- the hub menu bar (client_chaos_topbar, O550) when it is shown: a dock under it starts below it
+local function menuBarRect()
+  local root = gameRoot()
+  local bar = root and root:getChildById('chaosMenuBar')
+  return alive(bar) and bar:isVisible() and bar:getRect() or nil
+end
+
 -- The hub hides the minimap until the frame after its card opens. A later
 -- Quest Log close can restore it too. Only move a tracker that became covered.
 local function clearQuestTracker()
@@ -328,6 +335,9 @@ local function clearQuestTracker()
       local widget = mm and rawget(mm, 'minimapWindow')
       local mini = alive(widget) and widget:isVisible() and widget:getRect() or mapRect()
       if mini then blockers[#blockers + 1] = mini end
+      -- opened from the Quest Log the map is hidden and the tracker starts at the top, over the menu's buttons
+      local bar = menuBarRect()
+      if bar then blockers[#blockers + 1] = bar end
       local toast = g_ui.getRootWidget():getChildById('notificationPanel')
       if toast and toast:isVisible() then blockers[#blockers + 1] = toast:getRect() end
       for _,other in ipairs(lifted) do
@@ -660,13 +670,6 @@ local function hotbarRect()
   local hb = rawget(_G, 'ChaosHotbar')
   local ok, w = pcall(function() return hb and hb.getWidget and hb.getWidget() end)
   return ok and alive(w) and w:getRect() or nil
-end
-
--- the hub menu bar (client_chaos_topbar, O550) when it is shown: a dock under it starts below it
-local function menuBarRect()
-  local root = gameRoot()
-  local bar = root and root:getChildById('chaosMenuBar')
-  return alive(bar) and bar:isVisible() and bar:getRect() or nil
 end
 
 -- the toasts (game_chaosnotify) and the How it works card (game_howitworks) keep left of the dock: they are told when the
