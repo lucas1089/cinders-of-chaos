@@ -11,6 +11,11 @@ the kind is held to. This script scores our art against them and says what is of
     python3 -I craft_check.py dat DAT SPR --ids 123,130-140,o:5,e:7,m:3 [--kind KIND]   # things of a pair, kind from the dat
     python3 -I craft_check.py kinds                             # the kinds and their checked numbers
 
+`dat` reads what the game draws (gate F2, docs/FIGURAS_MAGIAS_F2.md): every frame of the animation; the look on the first frame
+with enough drawing (start_frame), and a thing with no such frame is EMPTY and fails; a missile in its eight directions
+(DIRS), and it fails when one direction fails. `check` and `measure` read the picture they are given from its frame 0, and
+craft_measure.py keeps the reading that made the bar (frame 0, 16 phases, a missile's north west).
+
 A row out of its band prints "OFF  metric value (band lo..hi)  fix: ...". `check` and `dat` exit 1 when a sprite has more off
 rows than --allow (default 3): a band from the library's 10th to 90th percentile leaves one in five library sprites out of a
 two-sided row, so a row off is a hint, not a failure; 85% of the library things pass at 3. The library is two crafts, palette art
@@ -34,6 +39,16 @@ KINDS = ('ground', 'liquid', 'border', 'wall', 'decor_small', 'decor_large', 'de
 # the library is two crafts: palette art (fewer than PALETTE_MAX colours in frame 0) and painted art (more); a band of each
 STYLES = ('palette', 'painted')
 PALETTE_MAX = 64
+
+# the look of a thing is read on the first frame with enough drawing: at least START_SHARE of the pixels of its fullest frame and
+# never under MIN_PX, the fewest frame_metrics takes. START_SHARE is the bar's own floor: the bands come from frame 0 of the
+# stock effects, and in nine of ten of them frame 0 holds 4.7% or more of the fullest frame (the 10th percentile, the
+# percentile the bands use). A frame under that is a spark before the drawing: its colours per pixel and noise say nothing.
+MIN_PX = 8
+START_SHARE = 0.05
+
+# the pattern (x, y) of a 3 x 3 missile per direction of the shot; (1, 1) is a shot onto its own tile, which no spell sends
+DIRS = {'nw': (0, 0), 'n': (1, 0), 'ne': (2, 0), 'e': (2, 1), 'se': (2, 2), 's': (1, 2), 'sw': (0, 2), 'w': (0, 1)}
 
 # market categories of the dat (u16 of the market flag): weapons and worn pieces
 WEAR_MARKET = {1, 2, 3, 7, 8, 11, 13, 16, 17, 18, 19, 20, 21, 22}
@@ -180,7 +195,7 @@ def r3(v):
 
 # ------------------------------------------------------------------------------------------------------------- one picture
 def frame_metrics(a, ground=False):
-    """the numbers of one RGBA picture (H x W x 4 uint8); None when it has under 8 visible pixels"""
+    """the numbers of one RGBA picture (H x W x 4 uint8); None when it has under MIN_PX visible pixels"""
     with np.errstate(all='ignore'), warnings.catch_warnings():
         warnings.simplefilter('ignore', RuntimeWarning)
         return _frame_metrics(a, ground)
@@ -190,7 +205,7 @@ def _frame_metrics(a, ground):
     al = a[..., 3]
     vis = al > 0
     n = int(vis.sum())
-    if n < 8:
+    if n < MIN_PX:
         return None
     H, W = al.shape
     solid = al >= 128
@@ -465,9 +480,17 @@ def classify(cat, flags, w, h, phases, art_h=None):
     return 'decor_small'
 
 
-def measure(frames, kind=None, ms=None, variants=None):
-    """frame 0 numbers, the animation numbers when there are 2+ frames, the variant difference of a ground"""
-    fm = frame_metrics(frames[0], ground=kind in ('ground', 'liquid'))
+def start_frame(frames):
+    """the index of the first frame with enough drawing (START_SHARE of the fullest, MIN_PX at least), None when no frame has"""
+    area = [int((f[..., 3] > 0).sum()) for f in frames]
+    if not area or max(area) < MIN_PX:
+        return None
+    return next(i for i, n in enumerate(area) if n >= MIN_PX and n >= START_SHARE * max(area))
+
+
+def measure(frames, kind=None, ms=None, variants=None, start=0):
+    """the look of frame `start`, the animation numbers when there are 2+ frames, the variant difference of a ground"""
+    fm = frame_metrics(frames[start], ground=kind in ('ground', 'liquid'))
     if fm is None:
         return None
     res = dict(fm)
@@ -560,8 +583,9 @@ def parse_ids(text):
     return out
 
 
-def pair_thing(dat, spr, cat, tid, max_phases=16):
-    """(frames of group 0, ms list or None, ground variants, flags, w, h) of a thing of a datspr pair: south, layer 0"""
+def pair_thing(dat, spr, cat, tid, max_phases=None, pattern=None):
+    """(frames of group 0, ms list or None, ground variants, flags, w, h) of a thing of a datspr pair: south, layer 0; every
+    phase unless max_phases says fewer, the first pattern (an outfit's south) unless `pattern` (x, y) says another"""
     lst = {'i': dat.items, 'o': dat.outfits, 'e': dat.effects, 'm': dat.missiles}[cat]
     first = 100 if cat == 'i' else 1
     t = lst[tid - first]
@@ -580,11 +604,34 @@ def pair_thing(dat, spr, cat, tid, max_phases=16):
                     m = a[..., 3] > 0
                     sub[m] = a[m]
         return img
-    x0 = 2 if (cat == 'o' and px >= 4) else 0
-    frames = [pic(x0, 0, p) for p in range(min(ph, max_phases))]
+    x0, y0 = pattern or (2 if (cat == 'o' and px >= 4) else 0, 0)
+    frames = [pic(x0, y0, p) for p in range(min(ph, max_phases or ph))]
     ms = list(anim[3][0::2][:len(frames)]) if anim else None
     variants = [pic(x, y, 0) for y in range(min(py, 4)) for x in range(min(px, 4))] if 'ground' in t.flags else None
     return frames, ms, variants, t.flags, w, h
+
+
+def directions(dat, cat, tid):
+    """[(name, pattern)] a thing is measured in: the eight of a missile with 3 x 3 patterns, else its one picture"""
+    if cat == 'm':
+        g = dat.missiles[tid - 1].groups[0]
+        if g[4] >= 3 and g[5] >= 3:
+            return list(DIRS.items())
+    return [('', None)]
+
+
+def read_thing(dat, spr, cat, tid, kind=None):
+    """[{dir, frame, kind, metrics}] of a thing as the game draws it, one a direction; frame and metrics None when it is empty"""
+    out = []
+    for name, pattern in directions(dat, cat, tid):
+        frames, ms, variants, flags, w, h = pair_thing(dat, spr, cat, tid, pattern=pattern)
+        start = start_frame(frames)
+        res = None if start is None else measure(frames, None, ms, variants, start)
+        k = kind or classify(cat, flags, w, h, len(frames), res and res.get('art_h'))
+        if res and k in ('ground', 'liquid'):
+            res.update(frame_metrics(frames[start], ground=True) or {})
+        out.append({'dir': name, 'frame': start, 'kind': k, 'metrics': res})
+    return out
 
 
 # ------------------------------------------------------------------------------------------------------------------- main
@@ -636,18 +683,22 @@ def main(argv=None):
     bar = load_bar()
     ok = True
     for cat, tid in parse_ids(a.ids):
-        frames, ms, variants, flags, w, h = pair_thing(dat, spr, cat, tid)
-        res = measure(frames, None, ms, variants)
-        if res is None:
-            print('EMPTY  %s:%d' % (cat, tid))
-            continue
-        kind = a.kind or classify(cat, flags, w, h, len(frames), res.get('art_h'))
-        if kind in ('ground', 'liquid'):
-            res.update(frame_metrics(frames[0], ground=True) or {})
-        if a.json:
-            print(json.dumps({'thing': '%s:%d' % (cat, tid), 'kind': kind, 'metrics': res}, sort_keys=True))
-            continue
-        ok &= print_rows('%s:%d' % (cat, tid), kind, check(res, kind, bar, a.style), a.allow, style=a.style or style_of(res))
+        thing = '%s:%d' % (cat, tid)
+        rows = read_thing(dat, spr, cat, tid, a.kind)
+        bad = []
+        for r in rows:
+            name, res = (thing + ' ' + r['dir']).strip(), r['metrics']
+            if res is None:
+                print('FAIL  %s  kind %s EMPTY: no frame has %d visible pixels' % (name, r['kind'], MIN_PX))
+                bad.append(r['dir'])
+            elif a.json:
+                print(json.dumps(dict(r, thing=thing), sort_keys=True))
+            elif not print_rows(name, r['kind'], check(res, r['kind'], bar, a.style), a.allow, style=a.style or style_of(res)):
+                bad.append(r['dir'])
+        if len(rows) > 1 and not a.json:
+            print('%s  %s  %d of %d directions fail%s' % ('FAIL' if bad else 'PASS', thing, len(bad), len(rows),
+                                                          ': ' + ', '.join(bad) if bad else ''))
+        ok &= not bad
     return 0 if ok else 1
 
 
