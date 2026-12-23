@@ -1858,7 +1858,12 @@ jobs:
 
       - name: Cinders Forge (core modules, 318 monster XML round-trip, local API)
         if: env.CI_ALL == 'true'
-        run: python3 -I tools/forge/forge_test.py
+        run: |
+          python3 -I tools/forge/forge_test.py
+          python3 -I tools/forge/editor_test.py
+          python3 -I tools/forge/map_learn_test.py
+          python3 -I tools/forge/learn_maps.py --check
+          python3 -I tools/forge/gen_mechanics.py --check
 
       - name: No one-argument addHealth in the server Lua (heals through Chaos.heal, O682)
         if: env.CI_ALL == 'true'
@@ -2761,9 +2766,13 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_all_keepswitch_test.py
 
-      - name: The dry run follows the monster look steps (install_all.py LOOK_STEPS, O1055)
+      - name: The dry run is the real run on a copy (install_all.py, O1055, B6)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_all_lookchain_test.py
+
+      - name: Clean install proof (B6, workflow clean-install.yml - the comparison of files and tables, each fault red, the workflow rules)
+        if: env.CI_ALL == 'true'
+        run: python3 -I tools/ci/clean_install_test.py
 
       - name: Base monsters take their new looks (patch_base_looks.py, baselooks step)
         if: env.CI_ALL == 'true'
@@ -3391,6 +3400,8 @@ jobs:
         run: |
           python3 -I tools/ci/run_parallel.py --name audits <<'EOF'
           python3 -I tools/ci/check_spell_fx.py
+          python3 -I tools/ci/check_new_spell_hd.py  # the new spells keep their figures with the client option "HD effects" on (O801)
+          python3 -I tools/ci/check_new_spell_hd_test.py
           python3 -I server/tools/audit_map_plans.py --check --quiet
           python3 -I server/tools/audit_plan_look.py --check
           python3 -I client/tools/gen_spell_previews.py --check  # the Spellbook's spell preview steps from the same probe (O890)

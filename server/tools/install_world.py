@@ -28,13 +28,14 @@ What it does, in order (nothing is written before every check passed):
      copies, waypoints; it is inert while config.lua mapName is another map). A world without campaign data removes an
      earlier data/lib/chaos_campaign.lua (backed up first). A campaign file that does not hold acts, zones with copies and
      gates of the gate block 47110-47129 is a refusal. A file already there with the same bytes is left alone; one with other bytes is
-     moved to the backup first. Each copy goes through <file>.tmp and os.replace, then its sha256 is compared with the
+     moved to the backup first; an NPC file this tool wrote from the same source before (the marker's npc_sha256) stays, with what
+     later install steps patched in it. Each copy goes through <file>.tmp and os.replace, then its sha256 is compared with the
      source. Every world also gets data/lib/chaos_world_places.lua: the named places of the world for the configs'
      place("name", old) calls (tools/world_places.py, O969; inert while mapName is another map, like the campaign file).
   3. config.lua: mapName = "<id>" (the line is changed in place; config.lua goes to the backup first). The engine reads
      the spawn and house file names from the map's header, so mapName is the only config key.
-  4. the marker data/world/chaos_world.json: the world id, its name and seed, the map's sha256, the files, and the map
-     name before the first install (previous_map). install_all.py reads it: while config.lua's mapName is the world of
+  4. the marker data/world/chaos_world.json: the world id, its name and seed, the map's sha256, the files, the sha256
+     of the world's NPC files, and the map name before the first install (previous_map). install_all.py reads it: while config.lua's mapName is the world of
      the marker, the steps that patch the base map's positions are skipped with a WARNING each (install_all.py
      OLD_MAP_STEPS).
 Backups: SERVER_DIR/world-backups/<YYYYmmdd-HHMMSS>/ with the replaced files at their paths under SERVER_DIR. The old base
@@ -397,10 +398,15 @@ def installed_world(server):
     return m if map_name(text) == m.get('world') else None
 
 
-def marker_text(world, prev, digest):
+def npc_file(rel):
+    return rel.replace(os.sep, '/').startswith('data/npc/')
+
+
+def marker_text(world, prev, digest, npcs):
+    """`npcs`: {path: sha256 of the world's file} of the NPC files, which later install steps patch"""
     man = world['manifest']
     d = dict(schema=MARKER_SCHEMA, world=world['id'], name=man.get('name'), seed=man.get('seed'), map_sha256=digest,
-             previous_map=prev, files=sorted(rel.replace(os.sep, '/') for _s, rel in world['copies']))
+             previous_map=prev, npc_sha256=npcs, files=sorted(rel.replace(os.sep, '/') for _s, rel in world['copies']))
     return json.dumps(d, indent=1, sort_keys=True) + '\n'
 
 
@@ -468,19 +474,28 @@ def install(server, world_dir, dry=False, log=print, stamp=None):
 
     # the plan
     digest = {src: sha256(src) for src, _rel in world['copies']}
-    plan = []
+    npcs = {rel.replace(os.sep, '/'): digest[src] for src, rel in world['copies'] if npc_file(rel)}
+    # the NPC files of this world this tool wrote before: the potions and bankpayments steps of install_all.py patch them after it, so
+    # their bytes differ from the world's. Written again on every install they would be backed up and patched again each time
+    wrote = (marker.get('npc_sha256') if ours else None) or {}
+    plan, patched = [], 0
     for src, rel in world['copies']:
         dest = os.path.join(server, rel)
         if os.path.isfile(dest):
-            plan.append(('same' if sha256(dest) == digest[src] else 'replace', src, rel))
+            same = sha256(dest) == digest[src]
+            if not same and wrote.get(rel.replace(os.sep, '/')) == digest[src]:
+                same, patched = True, patched + 1
+            plan.append(('same' if same else 'replace', src, rel))
         else:
             plan.append(('new', src, rel))
     # the map before the first world install: kept from the marker (also when another world was installed before)
     prev = marker.get('previous_map') if marker and marker.get('previous_map') else cur
     if prev == wid:
         prev = None
+    if patched:
+        lines.append('%d NPC file(s) of this world stay as later install steps patched them' % patched)
     new_text = set_map_name(text, wid)
-    new_marker = marker_text(world, prev, digest[world['files']['otbm']])
+    new_marker = marker_text(world, prev, digest[world['files']['otbm']], npcs)
     lua_path = os.path.join(server, CAMPAIGN_LUA)
     old_lua = open(lua_path, encoding='utf-8').read() if os.path.isfile(lua_path) else None
     new_lua = campaign_lua(world['campaign']) if world.get('campaign') is not None else None
