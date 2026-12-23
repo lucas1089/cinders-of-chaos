@@ -30453,6 +30453,14 @@ west to east (north before south in a column). A floor with too few slots is gro
     front of any slot of the hall and stands within 4 tiles of a hunt's arrival (`WAY_BACK_NEAR`) belongs to that
     hunt. `tools/install_content_areas_test.py` changes the order on a second install. Checked on the copy:
     `check_hunt_returns.py` 45 of 45, a second run leaves the map unchanged.
+  - *Ways back that stand far from their arrival* (review of the clean install, 2026-12-22). A way back over 4 tiles from its hunt was still known
+    by the slot it leads to alone. An order change could send it to a quest's alcove, and a server where that had happened kept it. Now
+    `tools/hall_ways_back.csv` names the owner of every way back of the base map by its tile (58 rows: 36 hunts, 21 quests, one the hall does
+    not carry). `tools/hall_order.py ways DATA_DIR` writes it from the base map, never from an installed one. `hall_quests.ways_back` asks in this order: the arrival within 4 tiles, the
+    list, the owner whose teleport stands behind the tile it leads to. The slots of the base server decide only for an owner with no teleport on
+    the map. The next install puts a wrong one right, and the one after it changes nothing. A teleport that leads anywhere but in front of a hall
+    teleport is left alone, so a way back edited to another place stays. Limits: a listed way back edited by hand to lead in front of another
+    hall teleport is put back, because it looks like the damage; a far teleport that is not of the base map has no row, so a wrong one stays.
   - *Where the quests are.* The owner: "the quests should be further down, where the daily and weekly rewards are",
     then, on the minimap, the hall over the pond "looks ugly; you can overwrite this green region". The quests now
     stand in the plaza itself (above); the hall over the pond is taken away (`previous`).
@@ -30944,7 +30952,14 @@ commit, one base server folder and one private MariaDB: `--dry-run`, the real in
   bytes is no change.
 - **Red** when a pass fails, when the dry run or the second install changed a file or a table (the log lists them, the pass output names the step),
   when the real install changed nothing, or when the second summary is not `0 file(s) changed, 0 new table(s)`.
-- **When.** Pull requests that touch the installer or `server/sql`. A change of `server/data` alone does not start it.
+- **When.** Pull requests that touch the installer's tools, the tables they read or `server/sql`. A change of `server/data` alone does not start it.
+  The `paths` take all of `server/tools` and `tools/map` and take out what `install_all.py` never runs: tests, tester bots, load tests, balance
+  models. A new tool counts from its first commit. Chosen over `server/tools/**` alone by the 300 changes merged before 2026-12-22: 112 match
+  these paths, 172 would match without the exceptions, and the base map takes 24 to 36 minutes a run. The old list matched 61 and left out 119 files
+  the installer uses. `clean_install_test.py` follows the tools from `install_all.py` (imports, file names, Lua) and names a file the paths leave out.
+  Its limit: a file name put together at run time is not seen.
+- **Disk of the dry run.** The report gives the most the temporary folder held and the estimate of `install_all.py` ("Dry run of the installer"). Red when
+  the peak is over the estimate or when the dry run leaves something behind.
 - **By hand**, on the final commit of the beta too: Actions > Clean install > Run workflow, on the branch or tag that points at it. The report names
   the commit.
 - **What the first runs found**, each fixed in the installer. A dry run stopped on a clean server ("Dry run of the installer"). A second install moved the
@@ -37041,6 +37056,41 @@ player reads changes.
   Codex and wiki texts generated from server tables, chat lines a boss says through `<voice>` (they say no name), stock base
   bosses. Tests: `tools/gen_boss_names_test.py`, `tests/i18n_test.lua` and `tests/look_i18n_test.lua` (server loop).
 
+## Campaign place names in English (O1064)
+
+Owner 2026-12-22, option A, first step: a player who reads English sees the cities, zones and acts of the campaign in English.
+`campaign_world.json` names them in pt-BR; that name stays the key everywhere (map, ids, saved progress, zone order). No world
+needs a new install: the name is turned at the moment it is sent. A pt-BR player reads the text of before.
+
+* **The table:** `data/lib/campaign_place_names_en.csv` (name, en, why), by hand: 33 names of the owner's list, Ostenvale (the
+  same in both), "Prologue", "Act I" to "Act VI", "Chapter I: Broken Coast",
+  and the 32 names of chapters II to V (owner 2026-12-23): 25 zones carry the English name of the hunt they come from.
+* **A new place:** `tools/gen_place_names.py --check` (CI) fails on a city, zone or act label of `campaign_world.json` without a
+  row, a row that names no place, two places with one English name or a stale Lua table; `--missing` lists what lacks,
+  `--write` writes `data/lib/chaos_place_names.lua`. The table also holds the names without accents (the town names of the map).
+* **Texts:** `ChaosI18n.text` swaps an argument that is a place name (so `Chaos.t`, `npcText`, `Chaos.broadcast` and the deferred
+  texts), and the names inside a text without arguments that is no key; `ChaosI18n.translate` the names inside a finished
+  text. `ChaosI18n.placeText(lang, text)` does "Campos de Varn (15-35)" by whole names, the longest first. `tostring()` of a
+  deferred text keeps the pt-BR names: such a string may be stored and shown to a pt-BR player.
+* **Fields sent outside `Chaos.t`:** `Chaos.placeNames(player, value, keys)` on a string, or on the fields `keys` of a payload (a
+  copy; the very same table for pt-BR). Used by the waypoint window (city, zones, act labels), the instance list, the campaign
+  tracker and chapter window, the quest guide, map marks and goals, the invasion HUD, event calendar and login lines,
+  professions, Boss Spawns, bestiary, monster inspect, item finder, loadouts, mini-events, the wandering paths, the marks a
+  tale shows, and the buff bar (Golden Hour, Chaos Storm, a Victory of one area: the text goes on a copy, the kept items stay
+  as they are). The house broker answers to both names of a town. The tales (`tales_config.lua`) write the English name in their English text.
+* **The language comes late:** a client's hello may come after the map marks were sent. `ChaosI18n.onLang` runs when the hello
+  changes the language; `poi.lua` sends the marks and goals again. The buff bar's next look (a second at most) sees the new text.
+* **A text made in one file and sent by another:** `READERS` in `tools/gen_place_names.py` lists every file of `server/data` that
+  reads a place's name (an area, zone, city or town, the map marks) with the file whose `Chaos.placeNames` it goes through, or
+  why it needs none. `--check` fails on a file without a row, a stale row and a file named there without the call. It works per
+  file: a new line in a listed file, or a name read under another word, is not seen. Staff texts (`admin/`) are left out.
+* **Left in pt-BR for now:** what is written with the world (signs, house names such as "O Mirante, House 3", the lines and
+  names of the generated NPCs), the event calendar of the login screen (no language known there), Discord rows, staff texts.
+  A name a player types that equals a place name word for word is swapped for English readers too.
+* **Tests:** `tools/gen_place_names_test.py`, `tests/place_names_test.lua`, and the O1064 parts of `campaign_engine_test.lua`,
+  `i18n_test.lua`, `tales_test.lua`, `events_schedule_test.lua`, `service_npcs_test.lua`, `buffparty_glue_test.lua` (the message
+  the buff bar sends).
+
 ## Smart loot (`smartloot.lua`, `smartloot_core.lua`, `smartloot_config.lua`)
 
 Owner goal (2026-10-15): drops should feel relevant. A gear drop that nobody near the corpse can wear (a wand in a Warrior
@@ -38976,8 +39026,17 @@ there. The real folder and the database are not touched; the SQL step lists its 
 - **The report.** The summary counts the files that differ between the start and the end of the run, in a real run too. A file
   that one step rewrites and a later one puts back is named by its steps and counted on a line of its own, not as a change.
 - **Links.** A symbolic link of the server folder is copied as the file or folder it names, so no write goes through it.
-- **Cost.** About the time of a real run, and room for the map twice in the temporary folder (`TMPDIR` moves it).
-  `chaos_update.sh` runs it on the server before every update, while the game is up.
+- **Cost.** About the time of a real run, and room in the temporary folder (`TMPDIR` moves it).
+- **Room.** Checked before anything is copied. Without it the run stops: what it needs, what is free, in which folder. Nothing is copied or changed.
+  The estimate (`dry_peak`) is the copy, two more maps (`.otbm.bak`, `.otbm.tmp`), 9 bytes for every byte of the map (the parsed map, `.npz`), the
+  world folder twice with `--world`, and 256 MB for the compiled plans and what the steps add. 1 GB more stays free for the game and the database
+  (`chaos_failsafe.py` `diskMinFreeMB`). Measured on the base map of 197 MB: 2,005 MB at the peak, 1,339 MB of them the parsed map (6.8 bytes a byte).
+  The 9 covers the worst small map, 8.1 (`tools/install_content_areas_test.py` holds it).
+- **On the server.** `chaos_update.sh` runs it before every update, while the game is up, in `/var/tmp` and not in `/tmp`, which is memory on some
+  systems. `CHAOS_WORK_DIR` moves it: the folder of `chaos_kit_update.sh`, and `chaos-ctl.sh update` hands over the one set there. The error shows in the
+  terminal, in `/var/lib/chaos/deploy/update-*.log` and in the update log of the admin app; the old release goes on and the checkout goes back.
+  The first update to this version still uses `/tmp`: the `chaos_update.sh` that runs is the one of the release before.
+  When `/tmp` is too small for it, run that one from the shell with `TMPDIR=/var/tmp` in front.
 - Tests: `tools/install_all_lookchain_test.py`; `tools/ci/clean_install.py` runs it on a clean server.
 
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)

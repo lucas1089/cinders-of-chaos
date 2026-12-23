@@ -166,6 +166,20 @@ events.ChaosI18nOpcode.onExtendedOpcode(c, 158, '{"action":"hello","lang":"en"}'
 eq(Chaos.lang(c), "pt-BR", "another opcode changes nothing")
 events.ChaosI18nOpcode.onExtendedOpcode(c, 157, '{"action":"hello","lang":"en"}')
 eq(Chaos.lang(c), "en", "back to English")
+-- O1064: a change of the language calls the hooks (poi.lua sends the map marks again), the same language does not; one that
+-- fails stops nothing
+do
+	local calls, realPrint = {}, print
+	local keep = I.onLang
+	I.onLang = {bad = function() error("boom") end, good = function(p) calls[#calls + 1] = Chaos.lang(p) end}
+	print = function() end
+	for _, lang in ipairs({"en", "pt-BR", "pt-BR", "en"}) do
+		events.ChaosI18nOpcode.onExtendedOpcode(c, 157, '{"action":"hello","lang":"' .. lang .. '"}')
+	end
+	print = realPrint
+	I.onLang = keep
+	eq(table.concat(calls, ","), "pt-BR,en", "the language hooks run on a change only")
+end
 events.ChaosI18nLogout.onLogout(c)
 eq(I.players[3], nil, "the session's language is forgotten at logout")
 

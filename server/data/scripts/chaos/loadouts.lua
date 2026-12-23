@@ -440,7 +440,7 @@ local function depotItems(player)
 			return player:getDepotChest(town:getId(), false)
 		end)
 		if ok and chest then
-			out[#out + 1] = {town = town:getName(), items = containerItems(chest, "depot", {})}
+			out[#out + 1] = {town = Chaos.placeNames(player, town:getName()), items = containerItems(chest, "depot", {})}
 		end
 	end
 	return out

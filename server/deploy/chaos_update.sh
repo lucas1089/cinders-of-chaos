@@ -21,7 +21,8 @@
 #   --yes               do not ask before installing
 #   --no-backup         --rollback only: skip the backup of the broken state (an emergency; the pre-update one stays)
 #   --service UNIT      the game server unit (default chaos-server)
-#   --env FILE          the settings (default /etc/chaos/chaos.env: CHAOS_DB_*, CHAOS_BACKUP_DIR)
+#   --env FILE          the settings (default /etc/chaos/chaos.env: CHAOS_DB_*, CHAOS_BACKUP_DIR, and CHAOS_WORK_DIR, the
+#                       folder of the dry run's temporary copy, default /var/tmp)
 #   --state-dir DIR     where the deployed commit, the backups of each update and the logs are kept
 #                       (default /var/lib/chaos/deploy)
 #   --log FILE          the engine console log (default /var/log/chaos/server.log)
@@ -505,8 +506,12 @@ fi
 RESTORE_CHECKOUT=$HEAD
 g checkout --quiet --detach "$NEW"
 log "checkout at $REF ($(short "$NEW"))"
-log "install_all.py --dry-run (on a temporary copy; nothing changes):"
-python3 -I "$REPO/server/tools/install_all.py" "$SERVER" --dry-run || die "the dry run failed: nothing installed"
+# the game is up: the copy (about 2.5 GB with the work on the map) goes to the disk, never to a /tmp in memory. install_all.py
+# looks at the free room there first and says how much is missing
+DRY_TMP=${CHAOS_WORK_DIR:-/var/tmp}
+log "install_all.py --dry-run (on a temporary copy in $DRY_TMP; nothing changes):"
+TMPDIR=$DRY_TMP python3 -I "$REPO/server/tools/install_all.py" "$SERVER" --dry-run ||
+	die "the dry run failed (the reason is above): nothing installed, the game keeps running"
 
 if [ "$CHECK_ONLY" = 1 ]; then
 	log "check only: the checkout goes back, nothing else changed"

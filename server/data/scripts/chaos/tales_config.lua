@@ -23,15 +23,25 @@ if not resolve then
 	resolve = resolve or function(_, p) return p end
 end
 
+-- O1064: the English name of a campaign zone (the world data names it in pt-BR)
+local english = {}
+for _, f in ipairs({"data/lib/chaos_place_names.lua", "server/data/lib/chaos_place_names.lua"}) do
+	local ok, t = pcall(dofile, f)
+	if ok and type(t) == "table" then
+		english = t
+		break
+	end
+end
+
 -- A generated zone replaces both the mark and the old map's directions.
 local function place(key, original)
 	local step = resolve(key, original)
 	local zone = step.campaignZone
 	if zone and step.kind == "elite" then
-		step.text = {en = "Defeat " .. step.name .. " at the marked spot in " .. zone,
+		step.text = {en = "Defeat " .. step.name .. " at the marked spot in " .. (english[zone] or zone),
 			pt = "Derrote " .. step.name .. " no ponto marcado em " .. zone}
 	elseif zone and step.kind == "visit" then
-		step.text = {en = "Visit the marked spot in " .. zone, pt = "Visite o ponto marcado em " .. zone}
+		step.text = {en = "Visit the marked spot in " .. (english[zone] or zone), pt = "Visite o ponto marcado em " .. zone}
 	end
 	return step
 end
@@ -1073,7 +1083,7 @@ for _, tale in ipairs(config.tales) do
 				if step.kind == "kill" and step.count > 1 and not hasTarget(step) then
 					local name = zone.monsters[pick]
 					step.monsters[#step.monsters + 1] = name
-					step.text.en = step.text.en .. string.format(" (%s in %s also counts)", name, zone.name)
+					step.text.en = step.text.en .. string.format(" (%s in %s also counts)", name, english[zone.name] or zone.name)
 					step.text.pt = step.text.pt .. string.format(" (%s em %s também conta)", name, zone.name)
 					pick = pick % #zone.monsters + 1
 				end

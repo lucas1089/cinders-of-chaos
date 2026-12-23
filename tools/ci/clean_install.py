@@ -2,7 +2,8 @@
 """Clean install proof (docs/BETA_READINESS.md B6; .github/workflows/clean-install.yml): three passes of install_all.py in a row, of one
 commit, on one throwaway server folder and one throwaway database:
 
-  dry-run   install_all.py --dry-run     red when it fails, or when a file of the server or anything of the database changed
+  dry-run   install_all.py --dry-run     red when it fails, or when a file of the server or anything of the database changed; also when it held
+                                         more in the temporary folder than install_all.py asks for (dry_peak), or left something there
   install   install_all.py               red when it fails, or when it changed nothing (then the run proves nothing)
   again     install_all.py, same words   red when it fails, or when a file or a table changed, or its own summary counts a change
 
@@ -34,6 +35,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -200,14 +202,61 @@ def judge(name, code, output, files, tables, checkout_same=True):
     return why
 
 
+# ------------------------------------------------------------------------------------------------ the temporary folder of the dry run
+def held(folder):
+    """the bytes the disk holds for everything under folder; what goes away while it is read counts as gone"""
+    total = 0
+    for top, dirs, files in os.walk(folder):
+        for name in dirs + files:
+            try:
+                st = os.lstat(os.path.join(top, name))
+            except OSError:
+                continue
+            total += st.st_blocks * 512 if hasattr(st, 'st_blocks') else (st.st_size + 4095) // 4096 * 4096
+    return total
+
+
+class Peak:
+    """the most a folder holds while the block runs, read five times a second"""
+
+    def __init__(self, folder):
+        self.folder, self.bytes, self.done = folder, 0, threading.Event()
+        self.thread = threading.Thread(target=self.watch, daemon=True)
+
+    def watch(self):
+        while not self.done.wait(0.2):
+            self.bytes = max(self.bytes, held(self.folder))
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.done.set()
+        self.thread.join()
+
+
+def dry_estimate(server, world):
+    """what install_all.py takes a dry run of this server to hold at its peak"""
+    if TOOLS not in sys.path:
+        sys.path.insert(0, TOOLS)
+    import install_all
+    return install_all.dry_peak(server, world)
+
+
+def mb(size):
+    return '%d MB' % -(-size // (1 << 20))
+
+
 def checkout(repo=REPO):
     def git(*args):
         return subprocess.run(['git', '-C', repo] + list(args), stdout=subprocess.PIPE, check=True).stdout.decode('utf-8', 'replace').strip()
     return git('rev-parse', 'HEAD'), git('status', '--porcelain', '--untracked-files=all')
 
 
-def run_passes(server, db_state, command, out, env=None, repo_state=checkout):
-    """the three passes; [{name, seconds, code, summary, files, tables, why}]. A failed real install ends the run: the second one would
+def run_passes(server, db_state, command, out, env, repo_state, room, estimate):
+    """the three passes; [{name, seconds, code, summary, files, tables, why, peak, estimate}]. The dry run has room as its temporary folder;
+    estimate: the bytes it may hold there. A failed real install ends the run: the second one would
     only repeat it. A red dry run does not: the real install still says something"""
     results = []
     files, tables, code_state = file_state(server), db_state(), repo_state()
@@ -215,17 +264,31 @@ def run_passes(server, db_state, command, out, env=None, repo_state=checkout):
         print('== pass %s: %s' % (name, ' '.join(command[2:] + extra)), flush=True)
         t0 = time.monotonic()
         log = os.path.join(out, name + '.log')
+        peak = None
         with open(log, 'wb') as f:
-            code = subprocess.run(command + extra, stdout=f, stderr=subprocess.STDOUT, env=env).returncode
+            if name == 'dry-run':
+                os.makedirs(room, exist_ok=True)
+                with Peak(room) as watch:
+                    code = subprocess.run(command + extra, stdout=f, stderr=subprocess.STDOUT,
+                                          env=dict(env, TMPDIR=room, TEMP=room, TMP=room)).returncode
+                peak = watch.bytes
+            else:
+                code = subprocess.run(command + extra, stdout=f, stderr=subprocess.STDOUT, env=env).returncode
         seconds = time.monotonic() - t0
         with open(log, encoding='utf-8', errors='replace') as f:
             output = f.read()
         files2, tables2, code_state2 = file_state(server), db_state(), repo_state()
         changed, changed_db = diff(files, files2), diff(tables, tables2)
         why = judge(name, code, output, changed, changed_db, code_state2 == code_state)
+        if peak is not None:
+            print('   temporary folder: %s at its peak, %s estimated' % (mb(peak), mb(estimate)), flush=True)
+            if peak > estimate:
+                why.append('it held %s in the temporary folder, more than the %s install_all.py asks for (dry_peak)' % (mb(peak), mb(estimate)))
+            if os.listdir(room):
+                why.append('left in the temporary folder: %s' % ', '.join(sorted(os.listdir(room))))
         found = SUMMARY.search(output)
         results.append({'name': name, 'seconds': round(seconds), 'code': code, 'summary': found.group(0) if found else '', 'files': changed,
-                        'tables': changed_db, 'why': why})
+                        'tables': changed_db, 'why': why, 'peak': peak, 'estimate': estimate if peak is not None else None})
         files, tables = files2, tables2
         print('   %s in %d s: %d path(s) and %d database object(s) changed; %s' % (
             'RED' if why else 'green', seconds, len(changed), len(changed_db), found.group(0) if found else 'no summary'), flush=True)
@@ -258,6 +321,9 @@ def report(results, facts):
                                                            r['summary'] or 'no summary'))
     for name in ('dry-run', 'install', 'again')[len(results):]:
         lines.append('| %s | not run | | | | |' % name)
+    for r in results:
+        if r['peak'] is not None:
+            lines += ['', 'Temporary folder of the dry run: %s at its peak, %s estimated by install_all.py.' % (mb(r['peak']), mb(r['estimate']))]
     for r in results:
         rows = [('server', s, p) for s, p in r['files']] + [('database', s, p) for s, p in r['tables']]
         if r['name'] != 'install' and rows:
@@ -375,6 +441,7 @@ def main(argv=None):
         tool(os.path.join(TOOLS, 'client_pair.py'), 'set', server, pair, '--force')
         # not --quiet: the output of the pass then names the step that changed each file
         command = [sys.executable, '-I', os.path.join(TOOLS, 'install_all.py'), server]
+        world = None
         if a.world == 'campaign':
             print('== campaign world (world_gen.py)', flush=True)
             world = os.path.join(work, 'world')
@@ -388,7 +455,7 @@ def main(argv=None):
                  'database': 'MariaDB ' + db.query('SELECT VERSION();')[0][0]}
         env = {k: v for k, v in os.environ.items() if k not in ('CHAOS_WORLD_DIR', 'MYSQL_PWD')}
         env['CHAOS_DB_PASS'] = password
-        results = run_passes(server, db.state, command, out, env)
+        results = run_passes(server, db.state, command, out, env, checkout, os.path.join(work, 'tmp'), dry_estimate(server, world))
     except (SetupError, OSError, subprocess.CalledProcessError) as err:
         print('::error::clean install: the run did not finish')
         print(err)

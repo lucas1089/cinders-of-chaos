@@ -47,8 +47,10 @@ do
 			if step.campaignZone then
 				checked = checked + 1
 				eq(step.pos.x, 40120)
-				for _, text in pairs(step.text) do
-					assert(text:find(step.campaignZone, 1, true))
+				eq(step.campaignZone, "Estrada das Cinzas")
+				for lang, text in pairs(step.text) do -- O1064: the English text names the zone in English
+					assert(text:find(lang == "en" and "Ash Road" or "Estrada das Cinzas", 1, true), lang .. ": " .. text)
+					assert(lang ~= "en" or not text:find("Estrada", 1, true), text)
 					if step.kind == "elite" then assert(text:find("Gnawbone", 1, true)) end
 				end
 			end
@@ -642,6 +644,15 @@ local revealed = {}
 ChaosPoi = {all = poi.marks, key = function(m) return m.x .. ":" .. m.y .. ":" .. m.z end, seen = {}, dirty = {}, watch = {}}
 Chaos.send = function(p, op, action, data) revealed[#revealed + 1] = {action, data} end
 ChaosOpcodes = {mapMarkers = 153}
+-- the real place names (O1064) on this file's small Chaos
+local setLang
+do
+	local mocked = Chaos
+	Chaos = {}
+	dofile("data/scripts/chaos/i18n_core.lua")
+	mocked.placeNames, setLang = Chaos.placeNames, Chaos.setLang
+	Chaos, ChaosI18n = mocked, nil
+end
 local mira = mkPlayer(11, 12, pos(100, 100, 7))
 function mira:getGuid() return 511 end
 online[11] = mira
@@ -660,6 +671,20 @@ events.ChaosTalesModal.onModalWindow(mira, cfg.modal.tale, 1, 0)
 eq(mira:getStorageValue(M.stateKey(cellar)), 1); eq(T.watch[11], true, "on the watch list")
 eq(revealed[#revealed][1], "reveal"); assert(revealed[#revealed][2].marks[1].n:find("Rat", 1, true), "the cellars' mark")
 assert(ChaosPoi.dirty[511], "the mark is saved with the character")
+-- O1064: on the campaign the mark at a tale's place carries the zone's name: English for who reads English, pt-BR as before
+do
+	local at, all, seen = cellar.steps[1].pos, ChaosPoi.all, ChaosPoi.seen[511]
+	local mark = {k = "hunt", x = at.x, y = at.y, z = at.z, n = "Campos de Varn (15-35)"}
+	ChaosPoi.all = {mark}
+	for _, c in ipairs({{"en", "Varn's Fields (15-35)"}, {"pt-BR", "Campos de Varn (15-35)"}}) do
+		setLang(mira, c[1])
+		ChaosPoi.seen[511] = {}
+		eq(T.revealPlaces(mira), 1, "the mark is shown")
+		eq(revealed[#revealed][2].marks[1].n, c[2], "the mark's name, " .. c[1])
+		eq(mark.n, "Campos de Varn (15-35)", "the shared mark is not changed")
+	end
+	ChaosPoi.all, ChaosPoi.seen[511] = all, seen
+end
 -- away from the place: nothing; there: the step moves on, the message names the next step
 events.ChaosTalesVisit.onThink()
 eq(mira:getStorageValue(M.stateKey(cellar)), 1)
