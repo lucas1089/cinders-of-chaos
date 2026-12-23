@@ -7,5 +7,11 @@ CREATE TABLE IF NOT EXISTS `chaos_beta_grants` (
   `coins` int(11) NOT NULL DEFAULT 0,
   `player_id` int(11) NOT NULL DEFAULT 0,
   `granted_at` bigint(20) NOT NULL DEFAULT 0,
+  `state` varchar(8) NOT NULL DEFAULT 'legacy',
+  `credit_ref` varchar(48) NOT NULL DEFAULT '',
   PRIMARY KEY (`account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- state: 'pending' = the coins are owed, 'paid' = they went in (with credit_ref, the attempt that did it), 'legacy' = a row
+-- from before the states: never paid again by itself. A table from before gets the columns here (and in beta.lua).
+ALTER TABLE `chaos_beta_grants` ADD COLUMN IF NOT EXISTS `state` varchar(8) NOT NULL DEFAULT 'legacy',
+  ADD COLUMN IF NOT EXISTS `credit_ref` varchar(48) NOT NULL DEFAULT '';
