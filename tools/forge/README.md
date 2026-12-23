@@ -267,6 +267,21 @@ Nenhum arquivo de monstro muda. Chega ao servidor na próxima atualização.
 `core/file_plan.py` e `static/maker.js` são a parte comum das telas que gravam vários arquivos: diferença, cópia de teste, gravação e desfazer.
 `lootplan_test.py` distribui, grava numa cópia, refaz os preços e roda os testes do servidor.
 
+## Nova caçada (O1086)
+
+A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de uma vez.
+
+1. **Ideia:** nome, faixa de nível e tema, ou um lugar que já existe na campanha.
+2. **Lugar:** tamanho, andares, capítulo e monstros. A Forge sugere os monstros pelo nível e procura espaço no mapa sozinha. `Montar o mapa` gera a zona de verdade e audita.
+3. **Saque:** itens que nenhum monstro derruba hoje, com o preço calculado pelo ouro da hora. É opcional.
+4. **Missão:** matar as criaturas, vencer o inimigo do fim e voltar à Arquivista. Os textos vêm com um rascunho nas duas línguas.
+5. **Conferir:** teste numa cópia, uma diferença só, um desfazer só. Depois a tabela de preços é refeita e o painel de publicar abre com título e texto.
+
+- O inimigo do fim é uma versão forte e com nome de um monstro da zona. Chefe com luta própria fica no fim de um capítulo e se faz na aba `Campanha`.
+- A missão só aparece no jogo quando o mundo novo da campanha for instalado.
+- `Tirar a missão` guarda o lugar de memória dela, que nunca é usado de novo. A zona e o saque continuam nas abas deles.
+- Código: `core/hunt_store.py`, `huntmaker.lua` (as regras do servidor), `static/huntmaker.js`, `hunt_test.py`. No servidor: `server/README.md` "Forge hunts (O1086)".
+
 ## Campanha (O1085)
 
 Aba `Campanha`. Capítulos, zonas, monstros, cidades e chefes do mundo gerado, numa tela só. Grava `campaign_world.json`.

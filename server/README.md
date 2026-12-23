@@ -1011,6 +1011,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7101500 - 7101549 | tales (`tales_config.lua` `storage`): +0 language (1 en, 2 pt), +1 + slot quest state, +21 + slot kill count, +41 the story introduction was told (O415, `story.intro`) |
 | 7101550 - 7101559 | first hour (`firsthour_config.lua` `storage`): +0 hints given (bits), +1 hunt reveals given (bits), +2 hints known, +3 reveals known |
 | 7101560 - 7101599 | tales, slots 20-39 (`tales_config.lua` `storage.ext`): +(slot - 20) quest state, +20 + (slot - 20) kill count |
+| 7102120 - 7102219 | tales, slots 40-89: the hunts made in the Forge (`tales_config.lua` `storage.forge`, `forge_hunts_config.lua`, O1086): +(slot - 40) quest state, +50 + (slot - 40) kill count |
 | 7101600 - 7101639 | Town Portal (`townportal_config.lua`) |
 | 7101700 - 7101799 | Vocation Trials (`trials_config.lua`) |
 | 7101800 | Last Breath power cooldown (`data/lib/chaos_powers.lua`) |
@@ -15485,6 +15486,20 @@ NPCs made on the Forge page `NPCs` > `+ Novo NPC` (tools/forge/README.md "Montar
 - **Install:** step `forgenpcs` (`tools/install_forge_npcs.py`), before `itemprices` reads the shops. No opcode, storage key or table.
 - **Tests:** `tests/forge_npcs_test.lua` (the real list, the rules, the real script on a small NPC library, the placement),
   `tests/npc_review_test.lua`, `tools/install_forge_npcs_test.py`, `tools/forge/npcmaker_test.py`. Not seen on a running server.
+
+## Forge hunts (O1086) (`forge_hunts_config.lua`, `forge_hunts_core.lua`)
+
+Whole hunts made on the Forge tab `Nova caçada` (tools/forge/README.md "Nova caçada (O1086)"). Empty until the owner saves one.
+
+- **A row** is the Archivist's tale of a hunt: key, slot, the zone of the campaign world, level, what to kill, the named foe at the end and
+  the rewards. The zone stands in `campaign_world.json`, the loot in `forge_loot_config.lua`.
+- **On the map:** `world_campaign.py` `campaign_places` marks a spot in the hunt's zone as `tale.<key>.elite`. `tales_config.lua` adds the
+  tale only when the running map has that place. The base map, or an older world, never offers it.
+- **The steps:** kill, the named foe (an elite of `tales.lua`, a hunt monster raised a tier), then the report.
+- **Slots** 40 to 89, storages 7102120 - 7102219. A slot is never given twice: `used` keeps the last one when a tale goes.
+- **Rewards** stay within 1.25x of what the Archivist's tales pay at the level (`curve`).
+- **Tests:** `tests/forge_hunts_test.lua` (the committed rows against the committed world, each rule, the tale with and without its place,
+  the storages), `tools/forge/hunt_test.py`.
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
@@ -36204,7 +36219,7 @@ gold rising with the level), no gear, no lore book. The cosmetic end reward is t
 - **Not tested in game.** The elites' spawn tiles at the real marks (an extended spawn at the mark, else next to the
   character) and the rare tier's strength at each band. The list shows tales in progress
 first, then new ones, then done ones. Modal windows 7170-7171. Storages 7101500 - 7101549 (slots 1-19) and 7101560 -
-7101599 (slots 20-39); a slot per tale, append only, never reuse one. No spoken `!command`. Pure logic:
+7101599 (slots 20-39), 7102120 - 7102219 (slots 40-89, the hunts made in the Forge, O1086); a slot per tale, append only, never reuse one. No spoken `!command`. Pure logic:
 `tales_core.lua`; tests: `tests/tales_test.lua`. Not run on a live server.
 
 ## First hour (`firsthour.lua`, `firsthour_core.lua`, `firsthour_config.lua`)

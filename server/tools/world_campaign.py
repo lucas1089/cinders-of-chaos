@@ -2682,6 +2682,16 @@ def tale_levels():
     return [(name, levels[key]) for name, key in rows if key in levels]
 
 
+def forge_hunts():
+    """[(place name of the lord's spot, zone id)] of the hunts made in the Forge (forge_hunts_config.lua, O1086): each names its zone"""
+    try:
+        with open(os.path.join(_SCRIPTS, 'forge_hunts_config.lua'), encoding='utf-8') as f:
+            rows = re.findall(r'\{key = "([a-z0-9_]+)", slot = \d+, zone = "([a-z0-9_]+)"', f.read())
+    except OSError:
+        return []
+    return [('tale.%s.elite' % key, zone) for key, zone in rows]
+
+
 def campaign_places(cities, zones, tiles, walk, keep=()):
     """the rooms of the world places table (O969 "Rooms the world needs") the campaign gives, by place name: the
     Descent and raid portals, the Christmas tree and the Great Brazier (community_config.lua, O987) on the first city's
@@ -2725,8 +2735,8 @@ def campaign_places(cities, zones, tiles, walk, keep=()):
             return inside[0]
         return min(zones, key=lambda z: min(abs(z['level'][0] - level), abs(z['level'][1] - level))) if zones else None
 
-    def point(level):
-        z = zone_of(level)
+    def point(level, z=None):
+        z = z or zone_of(level)
         if not z:
             return None
         x1, y1, x2, y2 = z['box']
@@ -2755,6 +2765,11 @@ def campaign_places(cities, zones, tiles, walk, keep=()):
         if not zone or not zone['level'][0] <= level <= zone['level'][1]:
             continue
         p = point(level)
+        if p:
+            out[name] = {'pos': dict(zip('xyz', p)), 'campaignZone': zone['name']}
+    for name, zid in forge_hunts():
+        zone = next((z for z in zones if z['id'] == zid), None)
+        p = point(None, zone) if zone else None
         if p:
             out[name] = {'pos': dict(zip('xyz', p)), 'campaignZone': zone['name']}
     return out

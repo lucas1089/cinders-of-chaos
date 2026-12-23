@@ -1364,3 +1364,26 @@ button.pair-cell { color: inherit; font: inherit; cursor: pointer; } button.pair
 #view-campaign .lf-bar { bottom: -34px; z-index: 2; } .cp-two .input { max-width: 340px; }
 @media (max-width: 900px) { .cp-grid { grid-template-columns: minmax(0, 1fr); } .cp-tree { position: static; max-height: 260px; } .cp-made { grid-template-columns: 1fr; } }
 .cp-table .link-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* a whole hunt in one go (O1086) */
+#hm-step .cp-nums { display: flex; flex-wrap: wrap; gap: 10px; } #hm-step .cp-nums .obj-f { flex: 0 1 auto; } #hm-step .cp-nums input[data-t], #hm-step .cp-nums select { width: 230px; max-width: 100%; } #hm-step .lp-tools { margin: 10px 0; }
+.hm-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.hm-steps button { background: none; border: 1px solid var(--border); color: inherit; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+.hm-steps button.active { border-color: #d9813f; color: #f2b27a; }
+.hm-two { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+#hm-step > .obj-f { display: block; max-width: 520px; margin: 10px 0; }
+#hm-side { position: sticky; top: 8px; border-left: 1px solid var(--border); padding-left: 18px; }
+#hm-side .cp-dl { flex-direction: column; gap: 6px; }
+.hm-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 8px 0; }
+.hm-item { display: flex; align-items: center; gap: 8px; text-align: left; background: none; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; color: inherit; cursor: pointer; min-height: 44px; }
+.hm-item.active { border-color: #d9813f; }
+.hm-item img { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
+.hm-item span { font-size: 12px; overflow-wrap: anywhere; }
+.hm-two-lang { border: 0; padding: 0; margin: 12px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hm-two-lang legend { font-weight: 600; margin-bottom: 4px; }
+.hm-two-lang textarea { width: 100%; }
+.hm-made { list-style: none; padding: 0; }
+.hm-made li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.hm-made li span { flex: 1; }
+.hm-made small { display: block; opacity: .75; }
+@media (max-width: 800px) { .hm-two, .hm-two-lang { grid-template-columns: minmax(0, 1fr); } #hm-side { position: static; border-left: 0; padding: 0; } }
