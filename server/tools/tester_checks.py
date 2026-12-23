@@ -3534,6 +3534,7 @@ async def check_closed_altar(io, name, cls, level):
 
 
 RIFT_COMBAT = 'rift_combat'
+RIFT_COMBAT_LEVELS = (100, 180)   # the level of gate F5, and the solo level the game recommends for tier 1 (rift_config.lua warn.levels)
 
 
 COMBAT_STEPS = 2        # steps between two looks with a monster in view: a person sees the pack before walking into it
@@ -3683,9 +3684,9 @@ async def check_rift_combat(io, name, cls, level):
     try:
         if not trace:
             state = await io.helper('rift state', 'rift', ANSWER) or {}
-            if (level != 100 or state.get('level') != 100 or state.get('inside') is not False
+            if (level not in RIFT_COMBAT_LEVELS or state.get('level') != level or state.get('inside') is not False
                     or not state.get('pz') or state.get('held') is not False):
-                return fail('need level 100 in town outside a rift with no key')
+                return fail('need level %s in town outside a rift with no key' % ' or '.join(map(str, RIFT_COMBAT_LEVELS)))
             before = await combat_atlas(io)
             if before.get('earned') != 0 or before.get('points') != 0:
                 return fail('need a fresh Atlas with zero earned and free points')
@@ -3704,14 +3705,14 @@ async def check_rift_combat(io, name, cls, level):
                     or not all(0 < stock.get(k, 0) <= POTION_WANT for k in ('health', 'mana'))):
                 return fail('incomplete loadout: ' + kit)
             trace = dict(faults=[], steps=0, kills=0, boss_seen=False, hp=None, fought=0, stuck=None, floor=False,
-                         level=100, theme=None, kit=kit, started=time.monotonic(), moved=False, deaths=0)
+                         level=level, theme=None, kit=kit, started=time.monotonic(), moved=False, deaths=0)
             greater, key = await greater_open(io, trace, 'rift key 1')
             if greater != 0 or key.get('tier') != 1 or not key.get('held'):
                 return fail(trace.get('why', 'expected a held tier-one key'))
             state = await io.helper('rift state', 'rift', ANSWER) or {}
             run = state.get('run') or {}
-            if state.get('level') != 100 or not run.get('id') or run.get('state') != 'running' or not state.get('pos'):
-                return fail('could not confirm level 100 inside the new run')
+            if state.get('level') != level or not run.get('id') or run.get('state') != 'running' or not state.get('pos'):
+                return fail('could not confirm level %d inside the new run' % level)
             proof = state.get('combat') or {}
             if not proof.get('limit'):
                 return fail('need mode=checks world=campaign only=rift_combat and the matching tester helper')
@@ -3778,9 +3779,9 @@ async def combat_result(io, name, cls, t, reason):
             reason = 'path blocked'
         else:
             reason = 'time or interrupted'
-    detail = ('%s, L100 T1 run %s, %ds/%ss, deaths %d/%s, steps %d stuck %s, kills %s/%s, boss HP %s%%, '
+    detail = ('%s, L%d T1 run %s, %ds/%ss, deaths %d/%s, steps %d stuck %s, kills %s/%s, boss HP %s%%, '
               'damage weapon/spell pack %s/%s boss %s/%s, longest fight %ds, %s') % (
-        reason, t['run_id'], seconds, t['limit'], t['deaths'], proof.get('livesMax'), t['steps'], t['stuck'] or t['faults'],
+        reason, t['level'], t['run_id'], seconds, t['limit'], t['deaths'], proof.get('livesMax'), t['steps'], t['stuck'] or t['faults'],
         run.get('killed'), run.get('bossAt'), t['hp'], *damage, t['fought'], t['kit'])
     if t.get('spent'):
         detail += ', seconds ' + ' '.join('%s %d' % (k, v) for k, v in sorted(t['spent'].items()))

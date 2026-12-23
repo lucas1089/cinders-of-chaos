@@ -753,6 +753,20 @@ class RiftCombat(unittest.TestCase):
         self.assertEqual(io.moves, [])
         self.assertEqual(set(io.commands), {'found', 'bag', 'rift key 1', 'rift state', 'rift path', 'foes'})
 
+    def test_the_recommended_level_and_no_other(self):
+        for level, status in ((180, TX.PASS), (150, TX.FAIL)):
+            class At(self.Game):
+                async def helper(self, command, kind, wait=4):
+                    s = await super().helper(command, kind, wait)
+                    return dict(s, level=level) if command == 'rift state' else s
+
+            io = At()
+            result = run(TX.check_rift_combat(io, 'A', 'Mystic', level))
+            self.assertEqual(result.status, status, result.detail)
+            if status == TX.PASS:
+                self.assertIn('L180 T1', result.detail)
+        self.assertEqual(io.commands.count('rift key 1'), 0)
+
     def test_fail_closed(self):
         for changes in [dict(credit=0), dict(seal=True), dict(stationary=True), dict(tier=2), dict(finish=dict(id=99)),
                         dict(finish=dict(state='failed')), dict(finish=dict(players=2)), dict(finish=dict(lives=4)),
