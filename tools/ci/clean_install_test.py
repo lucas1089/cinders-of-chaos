@@ -263,7 +263,9 @@ class Passes(Folder):
         self.assertTrue(1 << 20 <= results[0]['peak'] < 2 << 20, results[0]['peak'])
         self.assertIsNone(results[1]['peak'])
         text = C.report(results, dict.fromkeys(('world', 'commit', 'assets', 'pair', 'database'), 'x'))
-        self.assertIn('Temporary folder of the dry run: 1 MB at its peak, 2 MB estimated by install_all.py.', text)
+        # a folder takes a block on some file systems, so the peak rounds up to 1 or 2 MB
+        self.assertEqual([C.mb(1 << 20), C.mb((1 << 20) + 4096)], ['1 MB', '2 MB'])
+        self.assertIn('Temporary folder of the dry run: %s at its peak, 2 MB estimated by install_all.py.' % C.mb(results[0]['peak']), text)
 
     def test_the_estimate_is_the_one_of_the_installer(self):
         self.put('data/world/w.otbm', 'x' * 8192)
