@@ -1447,12 +1447,9 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
     sealed = seal_world(tiles, walk, owner, conts, grids, floors)
     if sealed:
         W('%d tile(s) of rock or void laid where the floor met nothing' % len(sealed))
-    turned = road_over_rock(surf, tiles)
-    if turned:
-        W('%d road tile(s) took the bare earth where the road has no edge with the land' % len(turned))
-    painted = unify_floors(surf, tiles, walk, floors, bfoot)
+    painted = join_floors(surf, tiles, walk, floors, bfoot)
     if painted:
-        W('%d floor tile(s) took the family round them (no edge either way)' % len(painted))
+        W('%d floor tile(s) took the family round them or a strip of earth (no edge either way)' % len(painted))
     if True:     # the land is laid in every campaign world: its border pieces always
         surf.borders(conts, every=True)
         for k in sorted(redo_round(tiles, sealed | painted)):
@@ -2009,6 +2006,48 @@ def road_over_rock(surf, tiles, reach=2):
     return out
 
 
+def earth_seams(surf, tiles, walk, floors, skip):
+    """O1083: where two floors over the cap of unify_floors meet with no edge either way, the seam's tiles of the lower
+    family take the bare earth: a strip one tile wide with an edge on both sides -> the tiles changed"""
+    if ROAD_EARTH not in surf.families:
+        return set()
+    grounds = [row[0] for row in surf.families[ROAD_EARTH]['grounds'] if isinstance(row[0], int)]
+    plain, out = {}, set()
+    for k in walk:
+        if k[2] not in floors or k in skip:
+            continue
+        f = surf.family(k)
+        if f is None or not surf.walkable.get(f, True):
+            continue
+        for dx, dy in C.D8:
+            q = (k[0] + dx, k[1] + dy, k[2])
+            if q not in walk or q in skip:
+                continue
+            h = surf.family(q)
+            if h is None or h == f:
+                continue
+            if (f, h) not in plain:
+                plain[(f, h)] = (surf.walkable.get(h, True) and (surf.z.get(f, 0), f) < (surf.z.get(h, 0), h)
+                                 and not surf.bordered(f, h) and surf.bordered(ROAD_EARTH, f) and surf.bordered(ROAD_EARTH, h))
+            if plain[(f, h)]:
+                out.add(k)
+                break
+    for k in out:
+        tiles[k]['ground'] = grounds[(k[0] * 7919 + k[1] * 104729) % len(grounds)]
+        tiles[k]['items'] = [it for it in tiles[k]['items'] if it[0] not in surf.border_ids]
+    return out
+
+
+def join_floors(surf, tiles, walk, floors, skip):
+    """O1083: every plain cut between two walkable floors closed: the small patches first with the roads left out (a patch
+    that took the rock beside a road pulled the whole road into the rock after it), then the roads, the patches again,
+    and a strip of earth between two big floors -> the tiles changed"""
+    out = unify_floors(surf, tiles, walk, floors, set(skip) | surf.road)
+    out |= road_over_rock(surf, tiles)
+    out |= unify_floors(surf, tiles, walk, floors, skip)
+    return out | earth_seams(surf, tiles, walk, floors, skip)
+
+
 def unify_floors(surf, tiles, walk, floors, skip, cap=2500):
     """O974: two walkable families that meet with no edge either way (no rule, or the same height): the smaller patch
     (a component of one family, buildings left alone) takes the ground of the biggest such neighbour, smallest first,
@@ -2182,7 +2221,7 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
     """O974: the last pass before the QA, after the copies: seal, unify and lay again, then lay every tile whose edge
     pieces are missing -> (sealed, painted, laid)"""
     sealed = seal_world(tiles, walk, owner, conts, grids, floors)
-    painted = unify_floors(surf, tiles, walk, floors, skip)
+    painted = unify_floors(surf, tiles, walk, floors, skip) | earth_seams(surf, tiles, walk, floors, skip)
     for k in sorted(redo_round(tiles, sealed | painted)):
         surf.lay(k)
     laid = 0

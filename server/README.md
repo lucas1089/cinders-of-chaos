@@ -46755,6 +46755,8 @@ order, so a hunt of level 1000 behind an empty stretch of 300 levels would not b
 
 - **Roads over rock.** The mud road has no edge with the rock and rift floors. `road_over_rock` gives the bare earth of the coast
   art to the road tiles within two tiles of such a floor: its edge lies over any floor.
+  `join_floors` gives the small patches their neighbour's floor first, with the roads left out, and lays a strip of earth one
+  tile wide where two big floors meet with no edge (`earth_seams`).
 - **A black position alone.** `fill_view_black` walks out from the tiles beside the black. A position with none beside it now
   takes the ground of the nearest tile.
 

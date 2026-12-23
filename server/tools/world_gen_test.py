@@ -662,6 +662,30 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(rturn == {(x, 4, 7) for x in range(42)} and rt[(0, 4, 7)]['ground'] == 36365 and rt[(60, 4, 7)]['ground'] == 11561
        and WC_.world_faults(rt, rw, rs, {7})['unbordered'][0] == 0,
        'the road is bare earth over the rift floor, mud on the grass, an edge everywhere: %d' % len(rturn))
+    # a small cave patch beside the road pulled the road into the rock; two floors over the cap met with a plain cut
+    def rock_world():
+        rt = {(x, y, 7): dict(ground=9068 if x < 40 else 351, items=[], flags=0) for x in range(80) for y in range(20)}
+        for x in range(30, 34):
+            for y in range(5, 8):
+                rt[(x, y, 7)]['ground'] = 351
+        rw = set(rt)
+        rs = WG.Surface(rt, rw, [], 116, stock=True)
+        rs.both = True
+        for x in range(80):
+            rs.carve((x, 4, 7), [11561])
+        return rt, rw, rs
+    rt, rw, rs = rock_world()
+    big = WC_.unify_floors
+    try:
+        WC_.unify_floors = lambda *a_, **k_: big(*a_[:5], cap=100)
+        rj = WC_.join_floors(rs, rt, rw, {7}, set())
+    finally:
+        WC_.unify_floors = big
+    ok(WC_.world_faults(rt, rw, rs, {7})['unbordered'][0] == 0 and rt[(5, 15, 7)]['ground'] in range(9068, 9074)
+       and rt[(60, 15, 7)]['ground'] == 351 and rt[(40, 15, 7)]['ground'] == 36365 and rt[(39, 15, 7)]['ground'] != 36365,
+       'two big floors with no edge between them: a strip of earth one tile wide')
+    ok(rj and rt[(10, 4, 7)]['ground'] == 36365 and rt[(70, 4, 7)]['ground'] == 11561
+       and rt[(31, 6, 7)]['ground'] in range(9068, 9074), 'the road stays a road past a patch that took the rock: %d' % len(rj))
     order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
     ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
     ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')
