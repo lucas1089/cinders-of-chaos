@@ -314,6 +314,26 @@ test('the towns build with the models of the owner, and as before without them',
   try { for (const k of ['cidade', 'aldeia', 'cidade_radial', 'bairro', 'cidade_real']) { if (!G.KINDS[k]) continue; for (const q of [70, 96]) { const p = G.make(k, q, q, 5, {}), w = new C.World(), tx = new C.Tx(w, cat), got = G.paintPlan(tx, p, 20, 20, 7, 'pedra', 5, { spawns: false }); assert.ok(p.things.some((t) => t.force), k); for (const t of got.towns) assert.ok(cat.walkable(tx.get(...t), true), k + ' birth place'); for (const h of got.houses) assert.ok(cat.walkable(tx.get(...h.entry), true), k + ' ' + q + ' entry ' + h.entry); } } } finally { G.models = null; }
   assert.strictEqual(JSON.stringify([...G.make('cidade', 70, 60, 5, {}).floors[0]]), plain);
 });
+test('the models of a town keep their upper floors, reached by their stairs', () => {
+  const m = M.READY.find((q) => q.key === 'sobrado'); let seen = 0;
+  try {
+    G.models = [m]; assert.strictEqual(G.modelsUp(), 1);
+    for (const k of ['cidade', 'vila', 'aldeia', 'cidade_radial', 'bairro']) for (const [z, up] of [[7, true], [3, true], [0, false], [9, false]]) {
+      const p = G.make(k, 70, 60, 5, {}), n = p.uppers.length, w = new C.World(), tx = new C.Tx(w, cat), got = G.paintPlan(tx, p, 20, 20, z, 'pedra', 5, { spawns: false }); if (!n) continue;
+      const over = got.keys.filter((q) => unkey(q)[2] === z - 1); assert.strictEqual(over.length > 0, up, k + z); assert.ok(got.keys.every((q) => unkey(q)[2] === z || unkey(q)[2] === z - 1)); assert.ok(got.houses.every((h) => h.z === z && h.entry[2] === z) && got.towns.every((t) => t[2] === z), k + ' stays on its floor');
+      if (!up) continue; seen += n;
+      const home = got.houses.filter((h) => h.keys && h.keys.some((q) => unkey(q)[2] === z - 1)); assert.strictEqual(home.length, n, k + ' houses own their upper floor');
+      const get = (x, y, q) => tx.get(x, y, q), down = C.reach(get, cat, key(home[0].entry[0], home[0].entry[1] + 1, z));
+      for (const h of home) { const at = h.keys.map(unkey).find(([x, y, q]) => q === z && tx.get(x, y, q)[2].some((i) => C.idOf(i) === cat.pieces.stairs_up_n)); assert.ok(at, k + ' stairs'); assert.ok(down.has(key(at[0], at[1] + 1, z)), k + ' the way to the stairs'); const top = C.reach(get, cat, key(at[0], at[1] - 1, z - 1)); assert.ok(h.keys.filter((q) => unkey(q)[2] === z - 1 && cat.walkable(get(...unkey(q)), true)).every((q) => top.has(q) || (unkey(q)[0] === at[0] && unkey(q)[1] === at[1])), k + ' upstairs'); }
+    }
+  } finally { G.models = null; }
+  assert.ok(seen > 5, 'models ' + seen);
+});
+test('a generator lays decoration the way its owner set', () => {
+  const lib = cat.raw.library, run = (placing) => { cat.raw.library = Object.assign({}, lib, { placing }); try { const tx = new C.Tx(new C.World(), cat); G.paintPlan(tx, G.make('hunt', 60, 60, 4, {}), 20, 20, 7, 'caverna', 4, { spawns: false, decor: 2 }); const at = new Map(); for (let y = 20; y < 80; y++) for (let x = 20; x < 80; x++) for (const i of (tx.get(x, y, 7) || [0, 0, []])[2]) { const g = cat.doodadOf.get(C.idOf(i)); if (g) at.set(g, (at.get(g) || []).concat([[x, y]])); } return { at, tx }; } finally { cat.raw.library = lib; } };
+  const plain = run({}), name = [...plain.at].filter(([g]) => !cat.doodads[g].block).sort((a, b) => b[1].length - a[1].length)[0][0], n = plain.at.get(name).length; assert.ok(n > 8, name + n);
+  const far = run({ [name]: { gap: 4 } }).at.get(name) || []; assert.ok(far.length > 0 && far.length < n); far.forEach((a, i) => far.forEach((b, j) => assert.ok(i === j || Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 4)));
+});
 test('a tent of 2 x 2 stands whole, and a town in rings has houses at every size', () => {
   const w = new C.World(), tx = new C.Tx(w, cat), at = G.EXTRA.tenda[0]; G.paintPlan(tx, G.make('acampamento', 44, 36, 5, {}), 100, 100, 7, 'floresta', 5, { decor: 0, spawns: false });
   let n = 0; for (let y = 100; y < 136; y++) for (let x = 100; x < 144; x++) for (const i of (tx.get(x, y, 7) || [0, 0, []])[2]) { const k = at.indexOf(C.idOf(i)); if (k >= 0 && k % 4 === 0) { n++; for (let j = 1; j < 4; j++) assert.ok(tx.get(x + (j % 2), y + (j >> 1), 7)[2].some((q) => C.idOf(q) === at[k + j])); } }

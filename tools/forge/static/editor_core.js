@@ -356,6 +356,13 @@
     if (p.h && p.h.length && (hard(tx, x, y - 1, z) || hard(tx, x, y + 1, z))) return p.h;
     return p.v && p.v.length && (hard(tx, x - 1, y, z) || hard(tx, x + 1, y, z)) ? p.v : null;
   }
+  /** the id a generator lays for this one, by the way its owner set for the group: the same id, one that faces the wall, or 0 for "not here" */
+  function asKept(tx, x, y, z, id, r) {
+    const ways = (tx.cat.raw.library || {}).placing, name = ways && tx.cat.doodadOf.get(id), p = name && ways[name];
+    if (!p) return id;
+    if (!placing(tx, x, y, z, name, p, r)) return 0;
+    const turn = turned(tx, x, y, z, p); return turn ? r.pick(turn) : id;
+  }
   function paintDoodad(tx, keys, names, r, density) {
     let n = 0;
     for (const k of keys) {
@@ -763,7 +770,7 @@
         const rows = decorItems(cat, d);
         if (!rows || r() > d.density * (0.4 + 1.2 * noise(x, y, 6, seed + 5))) continue;
         if (d.block && N8.some(([a, q]) => { const t = tx.get(x + a, y + q, z); return !t || !cat.walkable(t); })) continue;
-        if (placeThing(tx, x, y, z, pick(rows, r))) { things++; break; }
+        const id = asKept(tx, x, y, z, pick(rows, r), r); if (id && placeThing(tx, x, y, z, id)) { things++; break; }
       }
     }
     return { things, base: base.key };
@@ -785,7 +792,7 @@
       decor: [...things].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([id, c]) => ({ name: '#' + id, items: [[id, 1]], density: Math.min(0.4, c / n), block: !!cat.fact(id).b })) };
   }
 
-  const api = { SLOTS, N4, N8, WALL_KINDS, key, unkey, idOf, plain, clone, rng, pick, noise, hash2, borderPieces, shorePieces, wallPiece, Catalog, World, Tx, borderize, brushPoints, line, keysOf,
+  const api = { asKept, SLOTS, N4, N8, WALL_KINDS, key, unkey, idOf, plain, clone, rng, pick, noise, hash2, borderPieces, shorePieces, wallPiece, Catalog, World, Tx, borderize, brushPoints, line, keysOf,
     setGround, paintGround, dropGround, alignWalls, paintWall, placeDoor, placeThing, paintDoodad, paintCarpet, erase, setFlag, setHouse, drawEdge, flood, wand, rectKeys, boxOf, wfcFill, smoothEdges,
     erode, patches, copyKeys, rotateClip, mirrorClip, pasteClip, organize, randomize, replaceIn, reach, parseScenario, scenario, captureConcept };
   root.ForgeCore = api;

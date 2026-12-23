@@ -164,17 +164,23 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
 - O desenho usa os sprites reais no tema escolhido. O modelo guarda a planta, não o tema.
 - A conferência aponta porta, passagem fechada e escada sem piso. Um modelo com erro pode ser salvo, mas não colocado.
 - `Copiar da seleção` lê um prédio do mapa. O que não é parede, porta ou piso vira item por id.
-- `Nas cidades geradas` faz os geradores de cidade usarem o modelo no lugar do prédio deles. A cidade murada e a em anéis aumentam os lotes para ele caber. Se não couber, a barra do rascunho diz qual ficou sem lote. Na cidade entra só o térreo.
+- `Nas cidades geradas` faz os geradores de cidade usarem o modelo no lugar do prédio deles. A cidade murada e a em anéis aumentam os lotes para ele caber. Se não couber, a barra do rascunho diz qual ficou sem lote. Os andares de cima vão junto.
 - Uma casa colocada vira casa de verdade, com porta de entrada. Um templo traz o ponto da cidade.
 - Os modelos ficam na biblioteca do editor e saem em `Exportar meus pincéis`.
 
 ### Mapa importado no mouse, jeito da decoração e barra de pincéis (O1071)
 
 - **Trazer outro mapa** mostra ele sob o mouse antes de colocar. Até 9 mil tiles aparece com os sprites; maior, com as cores do minimapa. A barra de baixo conta os tiles já ocupados. `Na mesma posição de origem` pula essa etapa.
-- **Como fica no mapa** (botão direito em uma decoração, ou na barra da ferramenta): onde nasce, moitas, distância mínima entre iguais, ids virados para a parede ao lado e o vento de cada grupo. Vale para o pincel. Um clique em um tile só nunca é recusado.
+- **Como fica no mapa** (botão direito em uma decoração, ou na barra da ferramenta): onde nasce, moitas, distância mínima entre iguais, ids virados para a parede ao lado e o vento de cada grupo. Vale para o pincel e para os geradores. Um clique em um tile só nunca é recusado.
 - **Barra de pincéis:** botão direito em algo da paleta, `Fixar na barra`. Até 10, com Alt+1 a Alt+0. Arraste para trocar a ordem.
 - **Cores ao acaso** no visual da criatura sorteia cores que combinam. Vale para a paleta da Forge: a cor no jogo vem do monstro no servidor.
 - Tudo fica na biblioteca do editor e sai em `Exportar meus pincéis`.
+
+### Andares de cima nas cidades e decoração nos geradores (O1072)
+
+- **Andares de cima.** Nas cidades geradas, um modelo de 2 ou 3 andares fica inteiro, com a escada. A casa é dona de todos os andares. O térreo fica no andar em que você está.
+  Em andares debaixo da terra, ou sem espaço acima, só o térreo é usado.
+- **Jeito da decoração.** O que você define em "Como fica no mapa" vale também nos geradores, no detalhamento e nos cenários por palavras: lugar, moitas, distância e ids virados para a parede.
 
 ## Atalhos de teclado
 

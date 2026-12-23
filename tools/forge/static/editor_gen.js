@@ -11,7 +11,7 @@
   class Plan {
     constructor(w, h, floors, fill) {
       this.w = w; this.h = h; this.floors = Array.from({ length: floors || 1 }, () => new Uint8Array(w * h).fill(fill || VOID));
-      this.things = []; this.spawns = []; this.houses = []; this.links = []; this.zones = []; this.rooms = []; this.towns = []; this.keep = new Set(); this.notes = []; this.falls = [];
+      this.things = []; this.spawns = []; this.houses = []; this.links = []; this.zones = []; this.rooms = []; this.towns = []; this.keep = new Set(); this.notes = []; this.falls = []; this.uppers = []; this.ground = 0;
     }
     in(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h; }
     get(x, y, f) { return this.in(x, y) ? this.floors[f || 0][y * this.w + x] : VOID; }
@@ -427,6 +427,7 @@
   /** lays a plan with its corner at (x0, y0) and floor 0 at z0; allowed(x, y): cells outside stay as they are.
       Returns { spawns, houses, towns, zones } in map positions and the keys painted */
   function paintPlan(tx, plan, x0, y0, z0, themeKey, seed, o) {
+    if (plan.uppers.length && api.lifted) { const q = api.lifted(plan, z0); z0 -= q.floors.length - plan.floors.length; plan = q; } // the models of a town keep their upper floors
     const cat = tx.cat, theme = typeof themeKey === 'string' ? THEMES[themeKey] : themeKey, r = rng(seed + 7), opt = o || {}, keys = [], walls = [], doorsAt = [];
     const name = { [FLOOR]: theme.floor, [ROCK]: theme.rock, [WALL]: theme.floor, [DOOR]: theme.floor, [PATH]: theme.path, [WATER]: theme.water, [ALT]: theme.alt, [GARDEN]: theme.garden };
     const out = { spawns: [], houses: [], towns: [], keys, things: 0 }, ok = opt.allowed || (() => true);
@@ -476,15 +477,17 @@
       if (t.what === 'stairs_top') { const q = tx.get(X, Y, Z) || [0, 0, []]; tx.set(X, Y, Z, [q[0], q[1], [id, ...q[2].filter((i) => !cat.isGround(i) && !cat.borderIds.has(C.idOf(i)))]]); }
       else { const q = tx.get(X, Y, Z); if (q) { tx.set(X, Y, Z, [q[0], q[1], [...q[2], id]]); out.things++; } }
     }
-    for (const q of plan.zones) if (q.cells) C.setFlag(tx, q.cells.filter((c) => ok(x0 + c[0], y0 + c[1])).map((c) => key(x0 + c[0], y0 + c[1], z0 + c[2])), q.flag, true); else for (let y = q.y0; y <= q.y1; y++) for (let x = q.x0; x <= q.x1; x++) if (ok(x0 + x, y0 + y)) C.setFlag(tx, [key(x0 + x, y0 + y, z0)], q.flag, true);
-    plan.houses.forEach((q) => out.houses.push({ x0: x0 + q.x0, y0: y0 + q.y0, x1: x0 + q.x1, y1: y0 + q.y1, z: z0, entry: [x0 + q.door[0], y0 + q.door[1], z0 + (q.door[2] || 0)], keys: q.cells && q.cells.map((c) => key(x0 + c[0], y0 + c[1], z0 + c[2])) }));
+    for (const q of plan.zones) if (q.cells) C.setFlag(tx, q.cells.filter((c) => ok(x0 + c[0], y0 + c[1])).map((c) => key(x0 + c[0], y0 + c[1], z0 + c[2])), q.flag, true); else for (let y = q.y0; y <= q.y1; y++) for (let x = q.x0; x <= q.x1; x++) if (ok(x0 + x, y0 + y)) C.setFlag(tx, [key(x0 + x, y0 + y, z0 + plan.ground)], q.flag, true);
+    plan.houses.forEach((q) => out.houses.push({ x0: x0 + q.x0, y0: y0 + q.y0, x1: x0 + q.x1, y1: y0 + q.y1, z: z0 + plan.ground, entry: [x0 + q.door[0], y0 + q.door[1], z0 + (q.door[2] || 0)], keys: q.cells && q.cells.map((c) => key(x0 + c[0], y0 + c[1], z0 + c[2])) }));
     plan.towns.forEach(([x, y, f]) => out.towns.push([x0 + x, y0 + y, z0 + (f || 0)]));
     if (plan.falls.length && api.layFalls) { const got = api.layFalls(tx, plan, x0, y0, z0, typeof themeKey === 'string' ? themeKey : '', seed); for (const k of got) { const p = C.unkey(k); used.add(plan.k(p[0] - x0, p[1] - y0, p[2] - z0)); } const have = new Set(keys); for (const k of got) if (!have.has(k)) { have.add(k); keys.push(k); } }
     if (opt.decor !== 0) out.things += dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok);
-    if (plan.boss && opt.boss) out.spawns.push({ x: x0 + plan.boss[0], y: y0 + plan.boss[1], z: z0, r: 1, m: [[opt.boss, 0, 0, opt.bossTime || 3600, 0, 2]] });
+    if (plan.boss && opt.boss) out.spawns.push({ x: x0 + plan.boss[0], y: y0 + plan.boss[1], z: z0 + plan.ground, r: 1, m: [[opt.boss, 0, 0, opt.bossTime || 3600, 0, 2]] });
     if (opt.spawns !== false && plan.packs) out.spawns = out.spawns.concat(packs(plan, x0, y0, z0, r, opt.monsters || ['Rat'], opt.spawnTime || 60, used, tx, ok));
     return out;
   }
+  /** decoration the way its owner set for its group: where it stands, its patches and gap, the ids that face a wall */
+  const lay = (tx, x, y, z, id, r) => { const own = C.asKept(tx, x, y, z, id, r); return !!own && C.placeThing(tx, x, y, z, own); };
   function dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok) {
     const cat = tx.cat, kit = (cat.raw.kits || {})[theme.kit] || {}, amount = opt.decor === undefined ? 1 : opt.decor;
     if (opt.habit && opt.habit.length) return habits(tx, plan, x0, y0, z0, r, amount, opt.habit, used, ok);
@@ -498,8 +501,8 @@
         const wall = N4.some(([a, b]) => { const q = plan.get(x + a, y + b, f); return q === WALL || q === ROCK; }), q = r();
         // a solid piece only where all eight neighbours but the wall side stay open round it, so it never closes a way
         const room = N8.filter(([a, b]) => plan.open(x + a, y + b, f) && !used.has(plan.k(x + a, y + b, f))).length;
-        if (solid.length && q < (wall ? 0.05 : 0.018) * amount && (room === 8 || (wall && room === 5 && flat(plan, x, y, f)))) { if (C.placeThing(tx, x0 + x, y0 + y, z0 + f, pick(cat.doodads[pick(solid, r)].items, r))) { n++; used.add(k); for (const [a, b] of N8) used.add(plan.k(x + a, y + b, f)); } }
-        else if (soft.length && q > 1 - 0.07 * amount * (0.4 + 1.2 * noise(x, y, 6, 11)) && C.placeThing(tx, x0 + x, y0 + y, z0 + f, pick(cat.doodads[pick(soft, r)].items, r))) n++;
+        if (solid.length && q < (wall ? 0.05 : 0.018) * amount && (room === 8 || (wall && room === 5 && flat(plan, x, y, f)))) { if (lay(tx, x0 + x, y0 + y, z0 + f, pick(cat.doodads[pick(solid, r)].items, r), r)) { n++; used.add(k); for (const [a, b] of N8) used.add(plan.k(x + a, y + b, f)); } }
+        else if (soft.length && q > 1 - 0.07 * amount * (0.4 + 1.2 * noise(x, y, 6, 11)) && lay(tx, x0 + x, y0 + y, z0 + f, pick(cat.doodads[pick(soft, r)].items, r), r)) n++;
       }
     });
     return n;
@@ -600,7 +603,7 @@
         q /= amount * tuft; const hit = list.find((e) => (q -= e[c]) < 0); if (!hit) continue;
         const room = N8.filter(([a, b]) => plan.open(x + a, y + b, f) && !used.has(plan.k(x + a, y + b, f))).length;
         if (cat.fact(hit[0]).b && !(room === 8 || (c === 1 && room === 5 && flat(plan, x, y, f)))) continue;
-        if (C.placeThing(tx, x0 + x, y0 + y, z0 + f, hit[0])) { n++; if (cat.fact(hit[0]).b) used.add(k); }
+        if (lay(tx, x0 + x, y0 + y, z0 + f, hit[0], r)) { n++; if (cat.fact(hit[0]).b) used.add(k); }
       }
     });
     return n;
@@ -679,7 +682,7 @@
       const [x, y] = C.unkey(k), b = ground.get(k);
       if (!b || r() > 0.03 || C.N8.some(([a, c]) => { const t = tx.get(x + a, y + c, z), g = cat.groundName(t); return !cat.walkable(t) || g !== THEMES[b].garden || t[2].length > 1; })) continue;
       const kit = ((cat.raw.kits || {})[THEMES[b].kit] || {}).floor || [], g = kit.filter(([n]) => cat.doodads[n]);
-      if (g.length && C.placeThing(tx, x, y, z, pick(cat.doodads[pick(g, r)].items, r))) out.things++;
+      if (g.length && lay(tx, x, y, z, pick(cat.doodads[pick(g, r)].items, r), r)) out.things++;
     }
     C.borderize(tx, keys);
     out.keys = [...tx.changes.keys()];
@@ -732,8 +735,10 @@
     q.things = by(p.things); q.links = by(p.links); q.rooms = p.rooms.map(([a, b, c, d, f]) => [a + 1, b + 1, c + 1, d + 1, f || 0]);
     for (const k2 of p.keep) { const f = Math.floor(k2 / (W * p.h)), i = k2 - f * W * p.h; q.keep.add(q.k((i % W) + 1, Math.floor(i / W) + 1, f)); }
     if (p.boss) q.boss = [p.boss[0] + 1, p.boss[1] + 1];
-    q.zones = p.zones.map((t) => Object.assign({}, t, { x0: t.x0 + 1, y0: t.y0 + 1, x1: t.x1 + 1, y1: t.y1 + 1 }));
-    q.houses = p.houses.map((t) => ({ x0: t.x0 + 1, y0: t.y0 + 1, x1: t.x1 + 1, y1: t.y1 + 1, door: [t.door[0] + 1, t.door[1] + 1] })); q.towns = p.towns.map(([a, b]) => [a + 1, b + 1]); q.notes = p.notes.map(([a, b, t]) => [a + 1, b + 1, t]);
+    q.uppers = p.uppers.map((u) => ({ m: u.m, x0: u.x0 + 1, y0: u.y0 + 1 }));
+    const cells = (l) => l && l.map((c) => [c[0] + 1, c[1] + 1, c[2], c[3]]);
+    q.zones = p.zones.map((t) => Object.assign({}, t, { x0: t.x0 + 1, y0: t.y0 + 1, x1: t.x1 + 1, y1: t.y1 + 1, cells: cells(t.cells) }));
+    q.houses = p.houses.map((t) => ({ x0: t.x0 + 1, y0: t.y0 + 1, x1: t.x1 + 1, y1: t.y1 + 1, door: [t.door[0] + 1, t.door[1] + 1, t.door[2] || 0], cells: cells(t.cells) })); q.towns = p.towns.map(([a, b]) => [a + 1, b + 1]); q.notes = p.notes.map(([a, b, t]) => [a + 1, b + 1, t]);
     if (p.entry) { q.entry = [p.entry[0] + 1, p.entry[1] + 1, p.entry[2]]; q.packs = p.packs && Object.assign({}, p.packs, { away: q.entry }); }
     return stocked(k, q);
   }
