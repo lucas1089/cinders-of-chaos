@@ -219,6 +219,24 @@ function ChaosParagonDamageMultiplier() return 1 end
 local boosted = S.compute(player)
 ok(boosted.damage > data.damage, "tree damage raises the hit")
 near(S.gather(player).mult, 1.5 * 1.1, "tree factor = percent x stats")
+-- O1100: shared with the item window; a hit of another type, and a wand (Lua does not know its element: the least of all)
+do
+	local old = {}
+	for i, name in ipairs({"COMBAT_FIREDAMAGE", "COMBAT_ENERGYDAMAGE", "COMBAT_EARTHDAMAGE", "COMBAT_ICEDAMAGE",
+		"COMBAT_DEATHDAMAGE", "COMBAT_HOLYDAMAGE"}) do
+		old[name] = {rawget(_G, name)}
+		_G[name] = 1000 + i
+	end
+	local plain, origins = ChaosPassiveDamagePercent, {}
+	ChaosPassiveDamagePercent = function(_, combatType) return combatType == 1001 and 80 or combatType == 1003 and 10 or 50 end
+	ChaosPassiveStatMultiplier = function(_, _, origin) origins[origin] = true return 1 end
+	near(S.treeFactor(player, "melee", 1001), 1.8, "the type of the hit counts")
+	origins = {}
+	near(S.wandFactor(player), 1.1, "a wand: the element with the least bonus")
+	ok(origins[rawget(_G, "ORIGIN_WAND") or 5], "asked as a wand shot")
+	ChaosPassiveDamagePercent = plain
+	for name, v in pairs(old) do _G[name] = v[1] end
+end
 ChaosPassiveCache = nil
 
 -- a wand: no attack, no damage; shield still defends

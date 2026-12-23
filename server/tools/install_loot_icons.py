@@ -38,6 +38,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import client_pair  # noqa: E402
+import loot_uses  # noqa: E402
 import install_gear_sets as GS  # noqa: E402
 import install_item_packs  # noqa: E402,F401  (registers the pseudo sets packs_<element> in GS.SET_BY_KEY)
 from install_pack_items import patch_otb, verify_otb  # noqa: E402
@@ -123,7 +124,8 @@ def article(name):
 
 def xml_item(r, g=None):
     head = 'id="%d" article="%s" name="%s"' % (r['server_id'], article(r['name']), xml_escape(r['name']))
-    attrs = [('weight', weight(r, g))] + (g['xml_head'] + g['stats'] if g else [])
+    desc = loot_uses.uses().get(r['server_id'])
+    attrs = ([('description', desc)] if desc else []) + [('weight', weight(r, g))] + (g['xml_head'] + g['stats'] if g else [])
     body = ''.join('\t\t<attribute key="%s" value="%s" />\n' % (k, xml_escape(str(v))) for k, v in attrs)
     return '\t<item %s>\n%s\t</item>\n' % (head, body)
 

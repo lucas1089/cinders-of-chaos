@@ -22,9 +22,9 @@ This module is the part that knows about the quests (the rows of hall_hunts.csv 
            alcove) is moved all the same and its teleport made again from the CSV (beta 2026-10-20: "the quest
            rewards stayed and the quests are gone")
   ways     the way back from every hunt and quest (ways_back): a teleport outside the hall that leads in front of one
-           of its teleports belongs to the hunt or quest whose arrival is nearest among those it leads in front of
-           (where the base server had it or where it stands now), or, leading in front of any slot, to the hunt whose
-           arrival is within WAY_BACK_NEAR tiles; it leads in front of the teleport it has now
+           of its teleports leads in front of the teleport its hunt or quest has now. Whose it is: the arrival within
+           WAY_BACK_NEAR tiles, else hall_ways_back.csv (the base server's own), else the teleport that stands on the
+           map behind the tile it leads to
   chests   the daily and weekly reward chests of the base plaza (royal chest, unique ids 34801-34804, their booths)
            are taken away (owner, 2026-10-18) where the config lists them, after checking the chest is there
 and TileEditor, which reads map tiles once (tile_ranges), lets the steps change them in turn and reports only what
@@ -537,36 +537,46 @@ def distance(a, b):
 WAY_BACK_NEAR = 4  # the base server's ways back stand one to three tiles from the arrival
 
 
-def ways_back(tele, owners, skip=lambda p: False, slot_fronts=(), near=WAY_BACK_NEAR):
+def ways_back(tele, owners, skip=lambda p: False, fronts=None, listed=None, near=WAY_BACK_NEAR):
     """[(pos, dest, owner)]: the teleports of the map (tele {pos: dest}, outside the hall: skip) that lead in front of
-    one of the hall's teleports - the way back from a hunt or a quest. owners: [{id, dest, fronts, want}], the tile in
-    front of the owner's teleport where the base server had it and where it stands now (fronts), and where its way
-    back should lead (want). A way back belongs to the owner whose arrival (dest) is nearest among those it leads in
-    front of: a way back that already leads in front of a hunt's new slot (the old slot of another hunt) stays with its
-    own hunt, so a second run changes nothing.
-    slot_fronts: the tiles in front of every hunt slot of the hall. A teleport that leads in front of one of them and
-    stands within `near` tiles of an owner's arrival (same floor) is that owner's way back, whatever slot it leads to:
-    an earlier install with another order (a hunt's level or a new hunt changed it) left it in front of a slot that is
-    neither where the base server had its hunt nor where it stands now (beta report 2026-10-22: the order changed and
-    seven ways back led in front of another hunt's teleport)."""
-    by_front = {}
+    one of the hall's teleports - the way back from a hunt or a quest. One that leads anywhere else is none, so a map
+    edit that sends it to another place stays. owners: [{id, dest, fronts, want}], the tile in front of the owner's
+    teleport where the base server had it and where it stands now (fronts), and where its way back should lead (want).
+    fronts: {tile in front: teleport tile} of every slot and alcove of the hall. listed: {pos: id}, the base server's own
+    ways back (hall_ways_back.csv). Its owner is the first of
+      1. the owner whose arrival (dest) is within `near` tiles on the same floor;
+      2. the owner it is listed for, wherever an earlier install led it: the hall on the map cannot tell a hunt's far way
+         back that went to a quest's alcove from the quest's own;
+      3. the owner whose teleport stands on the map now behind the tile it leads to: a new order takes it along;
+      4. of the owners whose teleport is not on the map (their hall_hunts.csv destination is another one than the map's) and
+         that had it in front of them, the one with the nearest arrival.
+    A way back in front of a planned hunt's teleport with none of these is left."""
+    by_id = {o['id']: o for o in owners}
+    listed = {tuple(p): by_id[i] for p, i in (listed or {}).items() if i in by_id}
+    fronts = {tuple(f): tuple(at) for f, at in (fronts or {}).items()}
+    by_dest = {tuple(o['dest']): o for o in owners}
+    stands = {}
+    for f, at in fronts.items():
+        o = by_dest.get(tuple(tele.get(at) or ()))
+        if o:
+            stands[f] = o
+    placed = {o['id'] for o in stands.values()}
+    claims = {}
     for o in owners:
         for f in o['fronts']:
-            by_front.setdefault(tuple(f), []).append(o)
-    slots = {tuple(f) for f in slot_fronts}
+            claims.setdefault(tuple(f), []).append(o)
     out = []
     for pos, d in sorted(tele.items()):
-        claim = by_front.get(tuple(d))
-        if (not claim and tuple(d) not in slots) or skip(pos):
+        pos, d = tuple(pos), tuple(d)
+        if (d not in claims and d not in fronts) or skip(pos):
             continue
-        close = [o for o in owners if o['dest'][2] == pos[2] and distance(pos, o['dest']) <= near]
-        if close:
-            o = min(close, key=lambda o: (distance(pos, o['dest']), o['id']))
-        elif claim:
-            o = min(claim, key=lambda o: (distance(pos, o['dest']), o['id']))
-        else:
-            continue
-        out.append((tuple(pos), tuple(d), o))
+
+        def nearest(among):
+            return min(among, key=lambda o: (distance(pos, o['dest']), o['id']), default=None)
+        o = (nearest([o for o in owners if o['dest'][2] == pos[2] and distance(pos, o['dest']) <= near])
+             or listed.get(pos) or stands.get(d) or nearest([o for o in claims.get(d, ()) if o['id'] not in placed]))
+        if o:
+            out.append((pos, d, o))
     return out
 
 

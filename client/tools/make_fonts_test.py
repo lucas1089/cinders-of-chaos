@@ -3,8 +3,11 @@
 32..255), the cell rows (vertical_fit), the .otfont text, variable font axes, the font atlas allocator, and the
 shipped sheets' glyph ranges. Run: python3 -I client/tools/make_fonts_test.py"""
 import os, struct, sys, unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_fonts as M
+from PIL import Image
 
 
 class Slots(unittest.TestCase):
@@ -121,7 +124,7 @@ class Shipped(unittest.TestCase):
         try:
             import PIL  # noqa: F401
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         for n in self.names():
             width = self.sheet(n)
             if self.RANGE.get(n, 255) < 192:
@@ -141,7 +144,7 @@ class Shipped(unittest.TestCase):
         try:
             import PIL  # noqa: F401
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         for n in self.names():
             width = self.sheet(n)
             self.assertLessEqual(width(ord('Q')), width(ord('O')) + 2, n)
@@ -183,10 +186,10 @@ class StockReplacements(unittest.TestCase):
     # name: (glyph-size, height, y-offset, spacing height, space-width) of the stock font
     STOCK = {
         'verdana-9px': ((13, 13), 13, 0, -4, 3),
-        'verdana-9px-bold': ((13, 13), 12, 0, 0, 4),
-        'verdana-9px-rounded': ((13, 13), 12, 0, 0, 4),
-        'verdana-11px-rounded': ((16, 16), 16, -2, -3, 4),
-        'verdana-11px-rounded-lowspace': ((16, 16), 16, -2, -3, 4),
+        'verdana-9px-bold': ((13, 14), 12, 0, 0, 6),
+        'verdana-9px-rounded': ((13, 14), 12, 0, 0, 6),  # O1097: one row more, for the descenders; a wider space
+        'verdana-11px-rounded': ((16, 16), 16, -2, -3, 6),
+        'verdana-11px-rounded-lowspace': ((16, 16), 16, -2, -3, 6),
         'verdana-8px-rounded': ((12, 12), 12, 0, 0, 12),
     }
 
@@ -212,17 +215,17 @@ class StockReplacements(unittest.TestCase):
             w, h = M.png_size(os.path.join(self.FONTS, val('texture') + '.png'))
             self.assertEqual(M.slot_size(w, h), 256, name)
             self.assertGreaterEqual((w // cell[0]) * (h // cell[1]), 224, name)  # glyphs 32..255
-        # the lowspace font is the 11 px one drawn 1 px tighter
+        # the lowspace font is the 11 px one (the body font is that tight itself since O1097)
         self.assertEqual(self.read('verdana-11px-rounded-lowspace')[1]('texture'),
                          self.read('verdana-11px-rounded')[1]('texture'))
-        self.assertEqual(int(self.read('verdana-11px-rounded-lowspace')[1]('spacing').split()[0]),
-                         int(self.read('verdana-11px-rounded')[1]('spacing').split()[0]) - 1)
+        self.assertEqual(self.read('verdana-11px-rounded-lowspace')[1]('spacing'),
+                         self.read('verdana-11px-rounded')[1]('spacing'))
 
     def test_pt_br_letters(self):
         try:
             import PIL  # noqa: F401
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         sheet = Shipped.sheet.__get__(self)
         for name in self.STOCK:
             _, val = self.read(name)
@@ -301,7 +304,7 @@ class RenderTest(unittest.TestCase):
         try:
             from PIL import Image
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         import re, shutil, tempfile
         font = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fonts-src', 'AlegreyaSans',
                             'AlegreyaSans-Medium.ttf')
@@ -336,7 +339,7 @@ class RenderTest(unittest.TestCase):
         try:
             from PIL import Image
         except ImportError:
-            self.skipTest('no Pillow')
+            self.skipTest(testskip.skip('Pillow', 'the picture cases'))
         import re, shutil, tempfile
         font = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fonts-src', 'AlegreyaSans',
                             'AlegreyaSans-Medium.ttf')
@@ -524,7 +527,7 @@ class AtlasTest(unittest.TestCase):
         try:
             from PIL import Image
         except ImportError:
-            return
+            self.skipTest(testskip.skip('Pillow', 'the atlas folder check'))
         Image.new('RGBA', (300, 200)).save(os.path.join(d, 'x.png'))
         open(os.path.join(d, 'x.otfont'), 'w').write(M.otfont_text('x', 'x', 10, 10, 10, 3))
         os.mkdir(os.path.join(d, 'sub'))
@@ -536,6 +539,16 @@ class AtlasTest(unittest.TestCase):
         Image.new('RGBA', (2048, 2048)).save(os.path.join(d, 'big.png'))
         open(os.path.join(d, 'z.otfont'), 'w').write(M.otfont_text('x', 'big', 10, 10, 10, 3))
         self.assertTrue(M.atlas_check([d], quiet=True))
+
+
+class InkCurve(unittest.TestCase):
+    def test_ends_stay_and_the_middle_fills(self):
+        mask = Image.new('L', (3, 1))
+        mask.putdata([0, 128, 255])
+        self.assertEqual(list(M.ink_curve(mask, 1.0).getdata()), [0, 128, 255])
+        low, mid, high = M.ink_curve(mask, 0.7).getdata()
+        self.assertEqual((low, high), (0, 255))
+        self.assertGreater(mid, 128)
 
 
 if __name__ == '__main__':

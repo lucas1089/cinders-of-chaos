@@ -2378,9 +2378,19 @@ local function voidLip(cfg, opts, over, under)
 	return V.borders[over]
 end
 
--- the pieces of a border set: cfg.pieces, or a void lip set of cfg.voidlip (O906)
+-- the edge of a floor of hell at opts.clientPair >= cfg.realms.rim.pair: the crust set of cfg.realms.rim.borders in place
+-- of the grey pieces of its own set; below that pair nil. cfg itself is never changed here
+local function realmRim(cfg, opts, over)
+	local R = cfg.realms and cfg.realms.rim
+	if not (R and (opts and opts.clientPair or 0) >= R.pair) then
+		return nil
+	end
+	return R.borders[over]
+end
+
+-- the pieces of a border set: cfg.pieces, a void lip set of cfg.voidlip (O906), or a set of cfg.nature (the rim of hell)
 local function piecesOf(cfg, name)
-	return cfg.pieces[name] or (cfg.voidlip and cfg.voidlip.pieces[name])
+	return cfg.pieces[name] or (cfg.voidlip and cfg.voidlip.pieces[name]) or (cfg.nature and cfg.nature.pieces[name])
 end
 
 -- borders over each tile from the higher families around it, then the wall pieces of a dungeon
@@ -2403,7 +2413,7 @@ local function paintBorders(cfg, def, theme, opts, F)
 					local nx, ny = x + d[1], y + d[2]
 					local g = inside(F, nx, ny) and F.fam[idx(F, nx, ny)] or nil
 					if g and g ~= f and fams[g].z > zf and not over[g] then
-						local set = voidLip(cfg, opts, g, f) or (cfg.borders[g] and (cfg.borders[g][f] or cfg.borders[g]["*"]))
+						local set = voidLip(cfg, opts, g, f) or realmRim(cfg, opts, g) or (cfg.borders[g] and (cfg.borders[g][f] or cfg.borders[g]["*"]))
 						if set then
 							over[g] = set
 						end
@@ -3911,6 +3921,19 @@ function A.mergeKit(cfg)
 	mergeKit(cfg, cfg.skykit)
 end
 
+-- the rim of hell for a caller that reads cfg.borders and cfg.pieces itself (areaplan_build.lua from cfg.realms.rim.pair
+-- on): every rule of the floor names the crust set, in a new table (the shared table of cfg.realms is never changed)
+function A.mergeRealmRim(cfg)
+	for over, set in pairs(cfg.realms.rim.borders) do
+		cfg.pieces[set] = cfg.pieces[set] or cfg.nature.pieces[set]
+		local t = {}
+		for under in pairs(cfg.borders[over] or cfg.realms.borders[over]) do
+			t[under] = set
+		end
+		cfg.borders[over] = t
+	end
+end
+
 -- the void lips (O906) for a caller that reads cfg.borders and cfg.pieces itself (areaplan_build.lua at pair 107): the
 -- lip sets join cfg.pieces and every rule of a floor over the void names its lip set, in a copy of the floor's border table
 -- (the shared table of cfg.sky / cfg.realms is never changed); call it after A.mergeKit, so the kit void's rule is
@@ -4275,6 +4298,10 @@ function A.allowedIds(cfg, def, opts)
 					end
 				end
 			end
+		end
+		local rim = realmRim(cfg, opts, over)
+		for _, v in pairs(rim and piecesOf(cfg, rim) or {}) do
+			ok[v] = true
 		end
 		for under in pairs(cfg.voidlip and cfg.voidlip.under or {}) do
 			local lip = famSet[under] and voidLip(cfg, opts, over, under)

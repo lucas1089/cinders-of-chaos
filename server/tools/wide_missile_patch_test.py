@@ -23,6 +23,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'src-patches')
@@ -142,7 +144,7 @@ check('#include "' not in hdr, 'the header includes no engine header (pure)')
 check('chaoswidemissile.h' in open(os.path.join(HERE, 'chaoswidemissile_test.cpp'), encoding='utf-8').read(),
       'the C++ test includes the header cut out of the patch')
 
-patch = shutil.which('patch')
+patch = testskip.which('patch')
 if patch:
     tmp = tempfile.mkdtemp()
     try:
@@ -170,7 +172,7 @@ if patch:
                 check(want in open(os.path.join(tmp, path), encoding='utf-8').read(), 'applied: ' + want)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-src = os.environ.get('SRC_TREE')
+src = testskip.given('SRC_TREE', 'the run on the real server tree')
 if src:
     r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-i', os.path.join(PATCHES, NAME)], cwd=src, capture_output=True, text=True)
     check(r.returncode == 0, 'patch --dry-run on SRC_TREE: ' + r.stdout + r.stderr)

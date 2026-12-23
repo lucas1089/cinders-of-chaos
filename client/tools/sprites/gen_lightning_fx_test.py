@@ -8,6 +8,8 @@ import csv
 import os
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -200,7 +202,7 @@ def main():
         import numpy  # noqa: F401
         from PIL import Image  # noqa: F401
     except ImportError:
-        print('gen_lightning_fx_test: numpy / Pillow missing, the art tests are skipped')
+        testskip.skip('numpy and Pillow', 'the art tests')
     else:
         test_table()
         test_drawing()

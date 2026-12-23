@@ -14,10 +14,11 @@ the dialog, a long text is cut at 44 with its tooltip, the cap of 600 holds, a d
 Run: python3 -I client/tools/modal_choices_patch_test.py (standard library; skips the Lua part when no Lua is found)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -118,7 +119,7 @@ os.exit(fails == 0 and 0 or 1)
 head = '\n'.join(l for l in added if 'local choiceChars = 44' in l or 'local choicesWidth = 0' in l)
 rule = '\n'.join(l for l in added if 'local listWidth' in l or 'modalDialog:setWidth(' in l)
 
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if lua:
     # the loop body: setText, the tooltip if, the measure; the "end" of the if is context in the patch
     lines = [l for l in added if 'label:setText(short_text(choiceName, choiceChars))' in l]
@@ -133,8 +134,6 @@ if lua:
         if r.returncode != 0:
             print(r.stdout + r.stderr)
         check(r.returncode == 0, 'the width rule in ' + os.path.basename(lua))
-else:
-    print('modal_choices_patch_test: no luajit or lua5.3, the Lua part skipped')
 
 if fails:
     print('modal_choices_patch_test: %d failed' % fails)

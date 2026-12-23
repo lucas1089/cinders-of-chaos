@@ -221,8 +221,10 @@ local function inventory(p, h)
     return title
   end
   local details = place(p, 'ChaosKitCard', ox, h - 100, inside, 26)
-  local weight = label(details, '', 8, 2, 184, nil, muted)
-  local money = label(details, '', 196, 2, 152, AlignRightCenter, '#e3c04f')
+  -- the card's padding is 8 and it is 26 high: the labels of 22 start at -6 to stand 2 px inside its edges (at 2 they
+  -- stood on the bottom edge, UI tour 2026-12-22)
+  local weight = label(details, '', 0, -6, 176, nil, muted)
+  local money = label(details, '', 188, -6, 152, AlignRightCenter, '#e3c04f')
   local function refresh(a)
     for id, w in pairs(gear) do bag.updateGearSlot(w, a, id) end
     local c, key, loot = bag.currentBag()
@@ -291,7 +293,7 @@ local function closeOther(k, keepCover)
   end
 end
 
--- Never consume a movement, action-bar or classic hotkey. Some profiles bind M to the map.
+-- Never consume a movement, action-bar or classic hotkey.
 local function taken(combo)
   local bar = modules.game_actionbar
   return KeyBinds:hotkeyIsUsed(combo) or (bar and bar.isHotkeyUsed and
@@ -393,6 +395,11 @@ function releaseInventory()
   dismiss('I')
 end
 
+-- another window opens on the left (client_chaos_screenfit)
+function releaseSheet()
+  dismiss('C')
+end
+
 function toggle(k)
   if not desktop() then return false end
   if k == 'I' then
@@ -415,6 +422,8 @@ function toggle(k)
   if k == 'I' and modules.game_chaosdock and modules.game_chaosdock.closeDock then modules.game_chaosdock.closeDock() end
   if not wide() then closeOther(k, true) end
   last = k
+  local fit = modules.client_chaos_screenfit
+  if fit and fit.sideOpened then fit.sideOpened(k == 'C' and 'left' or 'right', width) end
   local p = g_ui.createWidget('ChaosKitWindow', rootWidget)
   local height = panelHeight()
   p:setId(k == 'C' and 'cindersSheet' or 'cindersInventory')
@@ -444,15 +453,54 @@ function route(text)
     dismiss('I', true)
     return false
   end
-  -- Discord bug 2: any other entry (the Helper, Hunt, Autoloot...) opens its own window centred in the game screen
-  -- (client_chaos_screenfit keeps it off cindersSheet / cindersInventory). The side panels and the dock stay open.
+  -- any other entry opens its own window, and client_chaos_screenfit decides what it closes: a window of the left side
+  -- closes the sheet, the dock on the right stays (Discord bug 2: the Helper closed the inventory).
   return false
 end
 
-local shortcuts = { C = 'Character Info', I = 'Inventory', P = 'Passive Tree', G = 'Rift Atlas',
-  U = 'Main Quest', O = 'Options', M = 'Store', Escape = 'Close' }
+-- The letters of the main windows, desktop with the chat off (owner 2026-12-23). A letter the player gave to a spell or an
+-- action keeps that use, and the window is on Shift + the letter.
+local shortcuts = { C = 'Character Info', I = 'Inventory', V = 'Inventory', P = 'Passive Tree', K = 'Spellbook',
+  J = 'Main Quest', U = 'Main Quest', L = 'Quest Log', M = 'Map Overlay', G = 'Rift Atlas', B = 'Store', O = 'Options',
+  Escape = 'Close' }
 
-local windowKeys = { settingsWindow = 'O', goalsWindow = 'U', riftAtlasWindow = 'G', shopWindow = 'M' }
+-- the letter the menu shows for a window with more than one
+local shown = { Inventory = 'I', ['Main Quest'] = 'J' }
+
+-- a letter works while one of these windows has the focus: its own closes it, another opens the next window. howWindow is
+-- the "How it works" card beside a window opened for the first time (game_howitworks), it takes the focus
+local windowKeys = { goalsWindow = true, riftAtlasWindow = true, shopWindow = true, spellbookWindow = true,
+  questLogWindow = true, howWindow = true, settingsWindow = 'O' }
+
+local function lettersPass(id, k)
+  return windowKeys[id] == true or windowKeys[id] == k
+end
+
+-- windows of the left side: they stand beside the inventory (client_chaos_screenfit closes what they replace)
+local beside = { Spellbook = true, ['Main Quest'] = true, Store = true }
+
+local function openByKey(k)
+  local entry = shortcuts[k]
+  if k == 'M' then
+    -- the map stays hidden under an open panel, so the panels close first
+    local map = modules.game_mapoverlay
+    if not (map and map.isShown and map.isShown()) then closeAll() end
+    return top.runRaw(entry)
+  end
+  if beside[entry] then top.runRaw(entry) else launch(entry) end
+  -- a search box that takes the focus would type this letter and swallow the next one
+  local w = rootWidget:getFocusedChild()
+  if w and w ~= modules.game_interface.getRootPanel() and windowKeys[w:getId()] then w:focusChild(nil) end
+end
+
+-- the key of a menu entry for its card (client_chaos_topbar), nil while the letters do not work
+function keyOf(entry)
+  if not desktop() or modules.game_console.isChatEnabled() then return nil end
+  if shown[entry] then return shortcut(shown[entry]) end
+  for k, name in pairs(shortcuts) do
+    if name == entry then return shortcut(k) end
+  end
+end
 
 local function onKeyDown(_, code, modifiers)
   local k = KeyCodeDescs[code]
@@ -461,7 +509,7 @@ local function onKeyDown(_, code, modifiers)
   local w = rootWidget:getFocusedChild()
   if not w then return false end
   local game = modules.game_interface.getRootPanel()
-  if w ~= game and windowKeys[w:getId()] ~= k then return false end
+  if w ~= game and not lettersPass(w:getId(), k) then return false end
   if modules.game_console.isChatEnabled() then return false end
   if occupied('C') or occupied('I') then return false end
   if k == 'Escape' then
@@ -471,7 +519,7 @@ local function onKeyDown(_, code, modifiers)
   end
   while w do
     if w:getClassName() == 'UITextEdit' and w:isEnabled() then return false end
-    if w ~= game and w:getClassName() == 'UIWindow' and windowKeys[w:getId()] ~= k then
+    if w ~= game and w:getClassName() == 'UIWindow' and not lettersPass(w:getId(), k) then
       if k ~= 'P' or w ~= modules.game_passivetree.getTreeWindow() then return false end
     end
     w = w:getFocusedChild()
@@ -481,7 +529,8 @@ local function onKeyDown(_, code, modifiers)
     if not next(active) and not (dock and dock.isOpen and dock.isOpen()) then return false end
     closeAll()
   elseif k == 'C' or k == 'I' then return toggle(k)
-  else launch(shortcuts[k]) end
+  elseif k == 'V' then return toggle('I')
+  else openByKey(k) end
   return true
 end
 

@@ -101,7 +101,12 @@ CAMPAIGN_FOLDER = 'campaign_bosses'
 CAMPAIGN_BOSSES = (('the_well_ghoul.xml', 'the well ghoul', 15, 150, 0.85), ('grael.xml', 'grael', 80, 150, 0.85),
                    ('velkara.xml', 'velkara', 180, 150, 0.85), ('ithrael.xml', 'ithrael', 240, 150, 0.85),
                    ('malchior.xml', 'malchior', 300, 150, 0.85), ('thraxas.xml', 'thraxas', 365, 150, 0.85),
-                   ('caelith.xml', 'caelith', 400, 150, 0.85))
+                   ('caelith.xml', 'caelith', 400, 150, 0.85),
+                   # O1083: the chapter bosses of the Reaches (the post-campaign), chapters II to V
+                   ('orvhast_the_moonless.xml', 'orvhast the moonless', 1000, 150, 0.85),
+                   ('serravine_the_shattered_pane.xml', 'serravine the shattered pane', 1500, 150, 0.85),
+                   ('threnmaw_the_endless.xml', 'threnmaw the endless', 2000, 150, 0.85),
+                   ('noctivar_the_last_horizon.xml', 'noctivar the last horizon', 2500, 150, 0.85))
 CAMPAIGN_SECONDS = (120, 180)   # the task's window: the solo kill of the median class at the zone level, mechanics included
 # the pocket bosses (O704): the planned fight of the five world bosses in a pocket for the median class at the pocket's level
 POCKET_SECONDS = (300, 200)   # alone, five characters (boss_mechanics_config.lua pocket.seconds)

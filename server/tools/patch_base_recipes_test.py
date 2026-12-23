@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -88,7 +90,7 @@ def lua_runs(path, code):
     """True/False when an interpreter ran (and every one passed), None when none is installed"""
     ran = None
     for exe in ('luajit', 'lua5.3'):
-        if not shutil.which(exe):
+        if not testskip.which(exe):
             continue
         r = subprocess.run([exe, '-e', 'Crafting = {} dofile(%r) %s' % (path, code)], stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, universal_newlines=True)

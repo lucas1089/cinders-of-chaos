@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 import os, shutil, subprocess, sys, tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import patch_absorb_ceiling as P
 
-BASE = os.environ.get('CHAOS_BASE_DATA', '')  # a base server data folder; the real-file checks are skipped when unset
+BASE = testskip.given('CHAOS_BASE_DATA', 'the checks on the real base data')  # a base server data folder; the real-file checks are skipped when unset
 fails = 0
 def ok(c, m):
     global fails

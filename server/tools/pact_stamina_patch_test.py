@@ -10,10 +10,11 @@ the numbers: 6 h offline gives 120 stamina minutes, 180 with an active Pact; the
 
 Run: python3 -I server/tools/pact_stamina_patch_test.py (standard library; luajit or lua5.3 for the run part)."""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -115,11 +116,7 @@ print("tick " .. tostring(delays[1]))
 
 
 def lua():
-    for name in ('luajit', 'lua5.3', 'lua'):
-        path = shutil.which(name)
-        if path:
-            return path
-    return None
+    return testskip.which('luajit', 'lua5.3', 'lua')
 
 
 def main():
@@ -154,9 +151,7 @@ def main():
     check(status == 'patched' and '\r\n' + '\t' + P.STAMINA_MARKER + '\r\n' in crlf, 'CRLF login')
 
     exe = lua()
-    if exe is None:
-        print('no lua interpreter: run part skipped')
-    else:
+    if exe:
         with tempfile.TemporaryDirectory() as tmp:
             paths = {}
             for name, text in (('login', login), ('trainer', trainer), ('stock_login', STOCK_LOGIN),

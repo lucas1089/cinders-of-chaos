@@ -405,6 +405,162 @@ local CFG = {
 			ref = {health = 760000, dps = 5070, uptime = 1, players = 1, limit = 900, solo = true}
 		},
 
+		-- ================================================================ the bosses that had only their file's attacks (O1102)
+		-- the hunt bosses are short fights (their files' health): two marks, no totem. ref dps: the median class at the level on a boss
+		["hollow rider"] = {
+			label = "Hollow Rider", size = 2, element = "death", difficulty = 0.15, every = 10000,
+			fair = {refLevel = 390},
+			telegraphs = {
+				{key = "reaping_arc", label = "Reaping Arc", kind = "cone", length = 5, spread = 3, share = 0.35,
+					hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA", tip = "The scythe sweeps towards you: step to its side."},
+				{key = "grave_gallop", label = "Grave Gallop", kind = "line", halfWidth = 1, length = 9, share = 0.35,
+					hit = "big_shock_blood_9", fallback = "CONST_ME_GROUNDSHAKER", tip = "The horse tramples a straight lane towards you: sidestep."}
+			},
+			ref = {health = 42000, heal = 0, dps = 1390, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["vharzul the verdant eye"] = {
+			label = "Vharzul", size = 2, element = "earth", difficulty = 0.2, every = 10000,
+			fair = {refLevel = 700},
+			telegraphs = {
+				{key = "verdant_gaze", label = "Verdant Gaze", kind = "follow", radius = 2, followMs = 1500, share = 0.35,
+					hit = "big_nova_poison_7", fallback = "CONST_ME_SMALLPLANTS", tip = "The eye follows you, then locks: walk out."},
+				{key = "scorched_pools", label = "Scorched Pools", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "The pools of the rift boil over on you and around: step off."}
+			},
+			ref = {health = 96000, heal = 0, dps = 3300, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		-- the band bosses of the waystone maps (waystone_endgame_config.lua bandBosses; one a band, from tier 5 to 25)
+		["gravewatch ulrim"] = {
+			label = "Ulrim", size = 2, element = "death", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 1500},
+			telegraphs = {
+				{key = "watchmans_round", label = "Watchman's Round", kind = "ring", inner = 2, outer = 6, share = 0.4,
+					hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA", tip = "A ring of graves opens round him: hug him or run out past it."},
+				{key = "lantern_fall", label = "Lantern Fall", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "ice_shatter", fallback = "CONST_ME_ICEAREA", tip = "Cold lanterns drop on you and around: step off."}
+			},
+			timed = {
+				{key = "last_watch", label = "Last Watch", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
+					totemType = WARD, totemName = "Watch Bell", totemHealth = 35000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
+					hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s rings the Last Watch! Destroy the Watch Bell!",
+					tip = "A Watch Bell rises while he rings: kill it (about 5 s alone) before the cast ends."}
+			},
+			ref = {health = 975000, heal = 0, dps = 7601, uptime = 0.85, players = 1, limit = 600, solo = true}
+		},
+		["sister morvane of cinders"] = {
+			label = "Sister Morvane", size = 2, element = "fire", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 2000},
+			telegraphs = {
+				{key = "cinder_procession", label = "Cinder Procession", kind = "lines", count = 3, share = 0.35,
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "Embers march along three lines: stand between them."},
+				{key = "burning_psalm", label = "Burning Psalm", kind = "cross", halfWidth = 1, share = 0.4,
+					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "Fire runs out of her in a cross: stand on a diagonal."}
+			},
+			adds = {
+				{at = 0.5, mode = "shield", reduce = 0.6, type = WARD, name = "Votive Pyre", count = 2, health = 90000,
+					healthPerExtra = 0, text = "%s kneels between 2 Votive Pyres: put them out!", doneText = "The pyres go out!",
+					tip = "At 50% she takes 60% less damage until the 2 Votive Pyres die (about 8 s each alone)."}
+			},
+			ref = {health = 1560000, heal = 0, dps = 10908, uptime = 0.85, players = 1, limit = 600, solo = true}
+		},
+		["the hollow colossus"] = {
+			label = "The Colossus", size = 2, element = "physical", difficulty = 0.3, every = 9500,
+			fair = {refLevel = 2500},
+			telegraphs = {
+				{key = "colossal_step", label = "Colossal Step", kind = "follow", radius = 2, followMs = 1500, share = 0.4,
+					hit = "big_shock_blood_9", fallback = "CONST_ME_GROUNDSHAKER", tip = "Its shadow follows you, then the foot falls: walk out."},
+				{key = "falling_masonry", label = "Falling Masonry", kind = "puddles", count = 5, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "meteor_strike", fallback = "CONST_ME_GROUNDSHAKER", tip = "Stones break off on you and around: step off."}
+			},
+			adds = {
+				{at = 0.5, mode = "empower", perAdd = 0.12, type = WARD, name = "Hollow Keystone", count = 3, health = 60000,
+					healthPerExtra = 0, text = "%s draws on 3 Hollow Keystones: break them!", doneText = "The keystones crack!",
+					tip = "At 50% it hits 12% harder for each living Hollow Keystone (about 5 s each alone)."}
+			},
+			ref = {health = 2132000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
+		},
+		["vharkul the embered tyrant"] = {
+			label = "Vharkul", size = 2, element = "fire", difficulty = 0.33, every = 9000,
+			fair = {refLevel = 2500},
+			phases = {
+				{at = 0.5, element = "death", hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s burns out: the ember turns to void!"}
+			},
+			telegraphs = {
+				{key = "tyrants_breath", label = "Tyrant's Breath", kind = "cone", length = 6, spread = 3, share = 0.4, phases = {1},
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "Phase 1: a cone of embers towards you: step to his side."},
+				{key = "ember_crown", label = "Ember Crown", kind = "ring", inner = 2, outer = 6, share = 0.4,
+					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA", tip = "A burning crown round him: hug him or run out past it."},
+				{key = "ashen_verdict", label = "Ashen Verdict", kind = "lines", count = 3, share = 0.35, phases = {2},
+					hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA", tip = "Phase 2: the void judges along three lines: stand between them."}
+			},
+			timed = {
+				{key = "tyrants_decree", label = "Tyrant's Decree", kind = "channel", channelMs = 9000, every = 60000, below = 0.5,
+					totemType = WARD, totemName = "Embered Decree", totemHealth = 65000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.55,
+					hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s speaks his Decree! Destroy the Embered Decree!",
+					tip = "Below 50% an Embered Decree rises while he speaks: kill it (about 5 s alone) before the cast ends."}
+			},
+			softEnrage = {at = 300, perMin = 0.1, maxMult = 1.6, text = "%s loses patience: every minute he hits harder!"},
+			ref = {health = 2436000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
+		},
+		-- the realm bosses (realmwar_config.lua boss): open ground, many players; the reference is five of level 2000
+		["fallen seraph"] = {
+			label = "The Seraph", size = 4, radius = 12, element = "holy", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 2000},
+			telegraphs = {
+				{key = "broken_halo", label = "Broken Halo", kind = "ring", inner = 3, outer = 8, share = 0.4,
+					hit = "holy_hit", fallback = "CONST_ME_HOLYAREA", tip = "The halo falls in a ring: hug the Seraph or run far out."},
+				{key = "rotten_feathers", label = "Rotten Feathers", kind = "puddles", count = 5, perPlayer = 0.4, maxCount = 14, onPlayers = 5,
+					radius = 1, share = 0.3, hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA", tip = "Rotten feathers land on five players and around: step off."}
+			},
+			adds = {
+				{at = 0.5, mode = "shield", reduce = 0.6, type = WARD, name = "Halo Fragment", count = 3, health = 200000,
+					healthPerExtra = 0.1, text = "%s gathers 3 Halo Fragments: break them!", doneText = "The halo is broken again!",
+					tip = "At 50% it takes 60% less damage until the 3 Halo Fragments die."}
+			},
+			softEnrage = {at = 600, perMin = 0.08, maxMult = 1.6, text = "%s forgets mercy: every minute it hits harder!"},
+			ref = {health = 15997000, heal = 250, dps = 54540, uptime = 0.85, players = 5, limit = 1800}
+		},
+		["lord of the pit"] = {
+			label = "The Pit Lord", size = 4, radius = 12, element = "fire", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 2000},
+			telegraphs = {
+				{key = "pit_eruption", label = "Pit Eruption", kind = "cross", halfWidth = 1, share = 0.4,
+					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA", tip = "Lava runs out in a cross: stand on a diagonal."},
+				{key = "bone_slag", label = "Bone Slag", kind = "puddles", count = 5, perPlayer = 0.4, maxCount = 14, onPlayers = 5,
+					radius = 1, share = 0.3, hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "Molten bone lands on five players and around: step off."}
+			},
+			timed = {
+				{key = "throne_toll", label = "Throne Toll", kind = "channel", channelMs = 9000, every = 60000, below = 0.8,
+					totemType = WARD, totemName = "Toll Skull", totemHealth = 50000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA",
+					text = "%s calls the Throne Toll! Destroy the Toll Skull!",
+					tip = "A Toll Skull rises while he calls: kill it together before the cast ends."}
+			},
+			softEnrage = {at = 600, perMin = 0.08, maxMult = 1.6, text = "%s wants his toll: every minute he hits harder!"},
+			ref = {health = 15997000, heal = 250, dps = 54540, uptime = 0.85, players = 5, limit = 1800}
+		},
+		["chaos angel"] = {
+			label = "The Angel", size = 4, radius = 12, element = "holy", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 2000},
+			phases = {
+				{at = 0.5, element = "fire", hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
+					text = "%s turns its other face: Heaven falls to Hell!"}
+			},
+			telegraphs = {
+				{key = "one_wing", label = "One Wing", kind = "cone", length = 8, spread = 3, share = 0.4,
+					hit = "holy_hit", fallback = "CONST_ME_HOLYAREA", tip = "The one wing beats towards you: step to its side."},
+				{key = "split_heaven", label = "Split Heaven", kind = "lines", count = 4, share = 0.35, phases = {1},
+					hit = "lightning_strike", fallback = "CONST_ME_HOLYAREA", tip = "First half: light falls along four lines: stand between them."},
+				{key = "split_hell", label = "Split Hell", kind = "ring", inner = 3, outer = 8, share = 0.4, phases = {2},
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "Second half: a ring of fire: hug the Angel or run far out."}
+			},
+			softEnrage = {at = 600, perMin = 0.08, maxMult = 1.6, text = "%s drowns in chaos: every minute it hits harder!"},
+			ref = {health = 15997000, heal = 250, dps = 54540, uptime = 0.85, players = 5, limit = 1800}
+		},
+
 		-- ================================================================ generated areas' bosses (open world)
 		["the emberdeep maw"] = {
 			label = "The Maw", size = 2, element = "fire", difficulty = 0.15, every = 10000,
@@ -584,6 +740,91 @@ local CFG = {
 					tip = "Phase 3: a Faceless Idol rises while it chants: kill it (about 5 s alone) before the cast ends."}
 			},
 			ref = {health = 181636, heal = 0, dps = 1425, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		-- the chapter bosses of the Reaches (O1083, the post-campaign): the act bosses' rules, 150 s alone at the level
+		["orvhast the moonless"] = {
+			label = "Orvhast", size = 2, radius = 15, element = "ice", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 1000},
+			telegraphs = {
+				{key = "moonless_ring", label = "Moonless Ring", kind = "ring", inner = 2, outer = 6, share = 0.4,
+					hit = "frost_nova", fallback = "CONST_ME_ICEAREA", tip = "A ring of black frost: hug him or run out past it."},
+				{key = "falling_night", label = "Falling Night", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "ice_shatter", fallback = "CONST_ME_ICEAREA", tip = "Pieces of the night fall on you and around: step off."}
+			},
+			timed = {
+				{key = "long_night", label = "Long Night", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
+					totemType = WARD, totemName = "Snuffed Lantern", totemHealth = 24000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.5,
+					hit = "big_shock_frost_7", fallback = "CONST_ME_ICEAREA",
+					text = "%s calls the Long Night! Destroy the Snuffed Lantern!",
+					tip = "A Snuffed Lantern rises while he calls: kill it (about 5 s alone) before the cast ends."}
+			},
+			ref = {health = 669643, heal = 0, dps = 5252, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["serravine the shattered pane"] = {
+			label = "Serravine", size = 2, radius = 15, element = "energy", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 1500},
+			telegraphs = {
+				{key = "shard_lines", label = "Shard Lines", kind = "lines", count = 3, share = 0.35,
+					hit = "lightning_strike", fallback = "CONST_ME_ENERGYAREA", tip = "Shards fly along three lines: stand between them."},
+				{key = "broken_mirror", label = "Broken Mirror", kind = "cross", halfWidth = 1, share = 0.4,
+					hit = "big_lightning_burst_7", fallback = "CONST_ME_ENERGYAREA", tip = "Light breaks through her in a cross: stand on a diagonal."}
+			},
+			adds = {
+				{at = 0.5, mode = "shield", reduce = 0.6, type = WARD, name = "Mirror Shard", count = 2, health = 70000,
+					healthPerExtra = 0, text = "%s steps behind the glass: break the 2 Mirror Shards!", doneText = "The glass bursts!",
+					tip = "At 50% she takes 60% less damage until the 2 Mirror Shards die (about 10 s each alone)."}
+			},
+			ref = {health = 969184, heal = 0, dps = 7601, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["threnmaw the endless"] = {
+			label = "Threnmaw", size = 2, radius = 15, element = "death", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 2000},
+			telegraphs = {
+				{key = "hungry_dark", label = "Hungry Dark", kind = "follow", radius = 2, followMs = 1500, share = 0.35,
+					hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA", tip = "It follows you, then stops: walk out."},
+				{key = "open_jaw", label = "Open Jaw", kind = "cone", length = 6, spread = 3, share = 0.4,
+					hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA", tip = "The jaw opens towards you: step to its side."}
+			},
+			adds = {
+				{at = 0.5, mode = "empower", perAdd = 0.12, type = WARD, name = "Swallowed Idol", count = 3, health = 50000,
+					healthPerExtra = 0, text = "%s coughs up 3 Swallowed Idols: break them!", doneText = "The idols crumble!",
+					tip = "At 50% it hits 12% harder for each living Swallowed Idol (about 5 s each alone)."}
+			},
+			softEnrage = {at = 240, perMin = 0.08, maxMult = 1.5, text = "%s is still hungry: every minute it hits harder!"},
+			ref = {health = 1390742, heal = 0, dps = 10908, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		-- the last boss of the Reaches: three phases, fire, from 66% energy, from 33% void (death)
+		["noctivar the last horizon"] = {
+			label = "Noctivar", size = 2, radius = 15, element = "fire", difficulty = 0.25, every = 9000,
+			fair = {refLevel = 2500},
+			phases = {
+				{at = 0.66, element = "energy", hit = "lightning_strike", fallback = "CONST_ME_ENERGYAREA",
+					text = "%s tears the sky open: the fire turns to storm!"},
+				{at = 0.33, element = "death", hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s wipes the horizon away: the storm turns to void!"}
+			},
+			telegraphs = {
+				{key = "burning_edge", label = "Burning Edge", kind = "line", halfWidth = 1, length = 10, share = 0.4, phases = {1},
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "Phase 1: a three-wide line of fire towards you: sidestep."},
+				{key = "last_sunset", label = "Last Sunset", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3, phases = {1},
+					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "Phase 1: pieces of the sun fall on you and around: step off."},
+				{key = "sky_seams", label = "Sky Seams", kind = "lines", count = 3, share = 0.35, phases = {2},
+					hit = "lightning_strike", fallback = "CONST_ME_ENERGYAREA", tip = "Phase 2: the sky splits along three lines: stand between them."},
+				{key = "storm_eye", label = "Storm Eye", kind = "ring", inner = 2, outer = 6, share = 0.4, phases = {2},
+					hit = "big_lightning_burst_7", fallback = "CONST_ME_ENERGYAREA", tip = "Phase 2: a ring of storm: hug it or run out past it."},
+				{key = "blank_cross", label = "Blank Cross", kind = "cross", halfWidth = 1, share = 0.4, phases = {3},
+					hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA", tip = "Phase 3: the map is wiped in a cross: stand on a diagonal."},
+				{key = "erased_ground", label = "Erased Ground", kind = "follow", radius = 2, followMs = 1500, share = 0.35, phases = {3},
+					hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA", tip = "Phase 3: it follows you, then stops: walk out."}
+			},
+			timed = {
+				{key = "end_of_map", label = "End of the Map", kind = "channel", channelMs = 9000, every = 45000, phases = {3},
+					totemType = WARD, totemName = "Horizon Stone", totemHealth = 62000, totemPerExtra = 1.0, totemMaxPlayers = 5, share = 0.55,
+					hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s draws the End of the Map! Destroy the Horizon Stone!",
+					tip = "Phase 3: a Horizon Stone rises while it draws: kill it (about 5 s alone) before the cast ends."}
+			},
+			ref = {health = 1725817, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 
 		-- ================================================================ hunting monsters (open world, level 1900-2000)

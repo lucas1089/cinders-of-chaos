@@ -7,7 +7,8 @@ local screen, height, chat, focused, edit, mobile = 1280, 720, false, true, fals
 local scheduled, launched, used = nil, nil, { C = true, M = true }
 local windows, slots, inventory = {}, {}, {}
 KeyboardNoModifier, KeyboardShiftModifier = 0, 4
-KeyCodeDescs = {C='C', I='I', P='P', Escape='Escape', M='M'}
+KeyCodeDescs = {}
+for _, k in ipairs({'C', 'I', 'V', 'P', 'K', 'J', 'U', 'L', 'M', 'G', 'B', 'O', 'Escape', 'X'}) do KeyCodeDescs[k] = k end
 AnchorLeft, AnchorRight, AnchorTop = 1, 2, 3
 function tr(t) return t end
 function connect(o, t) for k, fn in pairs(t) do o[k] = fn end end
@@ -17,10 +18,11 @@ function removeEvent(fn) assert(scheduled == fn) scheduled = nil end
 local player = setmetatable({}, {__index=function() return function() return 42 end end})
 g_game = { isOnline = yes, getLocalPlayer = function() return player end }
 g_app = { isMobile = function() return mobile end }
+local front
 local editor = {getClassName=function() return 'UITextEdit' end, isEnabled=yes}
 local game = {getClassName=function() return 'UIWidget' end, getFocusedChild=function() if edit then return editor end end}
 rootWidget = {getWidth=function() return screen end, getHeight=function() return height end,
-  getFocusedChild=function() if focused then return game end end}
+  getFocusedChild=function() if focused then return front or game end end}
 local widgets = {}
 local W = {}
 function W:setId(id) widgets[id] = self end
@@ -181,6 +183,65 @@ do
   closeAll()
   modules.game_chaosdock = savedDock
 end
+-- the windows of the side are told, and one that opens on the left takes the sheet's place
+do
+  local opened = {}
+  modules.client_chaos_screenfit = { sideOpened = function(side) opened[#opened + 1] = side end }
+  modules.game_chaosdock = nil
+  assert(press('C') and opened[1] == 'left' and press('I') and opened[2] == 'right')
+  releaseSheet()
+  assert(not isOpen('C') and isOpen('I'), 'only the sheet makes room')
+  modules.client_chaos_screenfit = nil
+end
 terminate()
 assert(not rootWidget.onKeyDown)
+-- The letters of the main windows (owner 2026-12-23): V is the inventory too, a left window stands beside it, and a letter
+-- pressed in one window opens the next one.
+do
+  screen, height, used, chat, edit = 1280, 720, {}, false, false
+  local function window(id)
+    return {getClassName=function() return 'UIWindow' end, getId=function() return id end,
+      getFocusedChild=function(self) return self.child end, focusChild=function(self, c) self.child = c end}
+  end
+  closeAll()
+  modules.game_chaosdock = {closeDock=noop}
+  init()
+  assert(press('V') and isOpen('I') and press('V') and not isOpen('I'), 'V opens and closes the inventory')
+  assert(not press('X'), 'a letter with no window is left alone')
+  for k, entry in pairs({K='Spellbook', J='Main Quest', U='Main Quest', L='Quest Log', B='Store', G='Rift Atlas', O='Options'}) do
+    launched = nil
+    assert(press(k) and launched == entry, k .. ' opens ' .. entry)
+  end
+  assert(press('I') and press('K') and isOpen('I'), 'the Spellbook stands beside the inventory')
+  assert(press('L') and not isOpen('I'), 'the Quest Log opens alone')
+  -- the map stays hidden under a panel, so the panels close first; hiding it leaves them
+  local map = false
+  modules.game_mapoverlay = {isShown=function() return map end}
+  assert(press('I') and press('M') and launched == 'Map Overlay' and not isOpen('I'))
+  map = true
+  assert(press('I') and press('M') and isOpen('I'))
+  closeAll()
+  -- focus: the search box the window focuses is released, so the letter is not typed in it and closes the window again
+  front = window('spellbookWindow')
+  front.child = editor
+  assert(not press('K'), 'a letter typed in the search box stays there')
+  front.child = nil
+  local run = modules.client_chaos_topbar.ChaosTopBar.runRaw
+  modules.client_chaos_topbar.ChaosTopBar.runRaw = function(t) launched = t front.child = editor end
+  assert(press('K') and front.child == nil, 'the search box does not keep the focus')
+  modules.client_chaos_topbar.ChaosTopBar.runRaw = run
+  assert(press('J') and launched == 'Main Quest', 'from one window to the next')
+  front = window('settingsWindow')
+  assert(not press('J') and press('O'), 'the settings window answers its own letter only')
+  front = window('someDialog')
+  assert(not press('J'), 'a dialog keeps the keys')
+  front = nil
+  -- the letter on the card of the menu
+  assert(keyOf('Inventory') == 'I' and keyOf('Main Quest') == 'J' and keyOf('Spellbook') == 'K' and keyOf('Guild') == nil)
+  used = {K=true}
+  assert(keyOf('Spellbook') == 'Shift+K' and not press('K') and press('K', 4), 'a key of the player wins')
+  chat = true assert(keyOf('Inventory') == nil) chat = false
+  mobile = true assert(keyOf('Inventory') == nil and not press('V')) mobile = false
+  terminate()
+end
 print('Cinders desktop panels OK')

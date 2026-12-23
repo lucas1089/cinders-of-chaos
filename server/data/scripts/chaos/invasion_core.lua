@@ -167,7 +167,8 @@ function I.scheduledStarts(cfg, fromT, toT)
 end
 
 -- the random invasion of the calendar day of t, or nil. Decided by the day key alone (a restart does not re-roll):
--- chance percent per day, a start minute between fromHour and toHour, kept minGapMinutes away from the scheduled ones
+-- chance percent per day, one of the full `hours` (none on skipWeekdays), else a minute between fromHour and toHour, kept
+-- minGapMinutes away from the scheduled ones
 function I.randomStart(cfg, t)
 	local r = cfg.random
 	if not r or (r.chance or 0) <= 0 then
@@ -183,6 +184,19 @@ function I.randomStart(cfg, t)
 	local d = ChaosTimezone.date("*t", day)
 	local gap = (r.minGapMinutes or 0) * 60
 	local scheduled = I.scheduledStarts(cfg, day - 86400, day + 2 * 86400)
+	if r.hours then
+		local free = {}
+		for _, h in ipairs(contains(r.skipWeekdays or {}, d.wday) and {} or r.hours) do
+			local at, clash = ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = h, min = 0, sec = 0}), false
+			for _, s in ipairs(scheduled) do
+				clash = clash or math.abs(s.at - at) < gap
+			end
+			if not clash then
+				free[#free + 1] = at
+			end
+		end
+		return #free > 0 and {at = free[rng(1, #free)], area = r.area or "random", faction = r.faction or "random", source = "random"} or nil
+	end
 	for _ = 1, 8 do
 		local m = rng(fromMin, toMin)
 		local at = ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = floor(m / 60), min = m % 60, sec = 0})

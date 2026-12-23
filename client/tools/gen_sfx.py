@@ -49,6 +49,7 @@ MAX_BYTES = 1_000_000
 FIELDS = ['file', 'pack', 'source', 'author', 'title', 'start_ms', 'trim_ms', 'lowpass_hz', 'level_db', 'level_made', 'sha256']
 PACK_DIR = {'sfx impact': 'impact', 'sfx rpg': 'rpg', 'sfx interface': 'interface', 'sfx scifi': 'scifi'}
 FREESOUND = 'freesound'
+OWN = 'own'  # a recording of ours (O1091, the Forge): no source page
 
 
 def read_rows():
@@ -96,6 +97,9 @@ def problems(rows, out_dir=OUT, credits_text=None):
                 errs.append('%s: a freesound row needs the id and the author' % name)
             elif credits_text is not None and page_url(r) not in credits_text:
                 errs.append('%s: %s is not in docs/CREDITS.md' % (name, page_url(r)))
+        elif r['pack'] == OWN:
+            if r['source']:
+                errs.append('%s: a row of ours has no source' % name)
         elif r['pack'] not in PACK_DIR:
             errs.append('%s: pack %r' % (name, r['pack']))
         path = os.path.join(out_dir, name + '.ogg')
@@ -166,7 +170,7 @@ def build(packs=None, freesound=None):
                 t['fade_in_ms'] = '3'
                 t['lowpass_hz'] = r['lowpass_hz']
                 t['length_ms'] = r['trim_ms']
-            elif packs:
+            elif packs and r['pack'] in PACK_DIR:
                 d = os.path.join(packs, PACK_DIR[r['pack']])
                 p = os.path.join(d, 'Audio', r['source'] + '.ogg')
                 shutil.copyfile(p if os.path.isfile(p) else os.path.join(d, r['source'] + '.ogg'), src)

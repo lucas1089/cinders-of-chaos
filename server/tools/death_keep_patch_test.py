@@ -10,10 +10,11 @@ Stock: the Loot Bag and the ration are gone. Patched: both are in the inbox, the
 
 Run: python3 -I server/tools/death_keep_patch_test.py (standard library; luajit or lua5.3 for the run part)."""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -102,11 +103,7 @@ print(string.format("kept=%d sword=%s", kept, gone(sword) and "gone" or "here"))
 
 
 def lua():
-    for name in ('luajit', 'lua5.3', 'lua'):
-        path = shutil.which(name)
-        if path:
-            return path
-    return None
+    return testskip.which('luajit', 'lua5.3', 'lua')
 
 
 def run(interp, script, keep):
@@ -135,7 +132,6 @@ def main():
 
     interp = lua()
     if not interp:
-        print('death_keep_patch_test: patch checks passed (no lua interpreter: run part skipped)')
         return 0
     assert run(interp, STOCK, False) == 'kept=0 sword=gone', 'stock: the store items are lost on water (the bug)'
     assert run(interp, new, False) == 'kept=0 sword=gone', 'patched without death_keep.lua: the stock rule'

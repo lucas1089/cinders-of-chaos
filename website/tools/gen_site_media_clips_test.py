@@ -14,6 +14,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -128,7 +130,7 @@ def main():
     check(php_ids == clip_ids, "the slots of media_lib.php are the clips of gen_site_media.py, in order: %s" % php_ids)
     lua = None
     for exe in ("luajit", "lua5.3", "lua"):
-        if shutil.which(exe):
+        if testskip.which(exe):
             lua = exe
             break
     if lua:
@@ -145,8 +147,6 @@ def main():
             lens[cid] = int(secs)
         for cid, start, length, poster in g.CLIPS:
             check(lens.get(cid, 0) >= start + length and 0 < poster < length, "%s: the recorded loop (%ss) holds the cut %.0f + %.0f and the poster is inside it" % (cid, lens.get(cid), start, length))
-    else:
-        print("no lua: the shot id check is skipped")
     print("gen_site_media_clips_test: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

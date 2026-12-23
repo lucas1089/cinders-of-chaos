@@ -16,9 +16,10 @@ import copy
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -122,7 +123,7 @@ def py_lines():
 want = py_lines()
 ok(len(want) > 500, 'the Python stacks: %d lines' % len(want))
 for lua in ('luajit', 'lua5.3'):
-    if not shutil.which(lua):
+    if not testskip.which(lua):
         print('  (%s missing: the stack is not held to it)' % lua)
         continue
     got = subprocess.run([lua, '-'], input=LUA, cwd=SERVER, capture_output=True, text=True, check=True).stdout.split('\n')[:-1]
@@ -233,7 +234,7 @@ try:
         ok(not {c: fa.count(c) for c in AMT.CODES if fa.count(c)}, 'pair %s: the map tile audit is clean %s'
            % (cp, {c: fa.count(c) for c in AMT.CODES if fa.count(c)}))
 except ImportError:
-    print('  (numpy missing: the map tile audit of the example is skipped)')
+    testskip.skip('numpy', 'the map tile audit of the example')
 import audit_plan_look as APL  # noqa: E402
 for cp in (None, 116):
     ok(not APL.audit_plan(os.path.join(EX, 'waterfall_highland.json'), client_pair=cp)[1], 'pair %s: the look audit is clean' % cp)

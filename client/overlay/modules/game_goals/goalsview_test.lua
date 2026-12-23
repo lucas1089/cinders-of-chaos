@@ -130,6 +130,12 @@ V.onSpellQuest(st, nil)
 eq(#st.spellquest, 0, 'spellquest: nil payload')
 eq(#V.new().spellquest, 0, 'new state has the section')
 
+-- the first head's colour is the one of its section
+eq(V.headColor({ welcome = { 1 }, tracker = { 1 }, ascension = {}, spellquest = {} })[1], 'accent', 'main quest head')
+eq(V.headColor({ welcome = {}, tracker = { 1 }, ascension = { 1 }, spellquest = {} })[1], 'warning', 'goals head')
+eq(V.headColor({ welcome = {}, tracker = {}, ascension = { 1 }, spellquest = { 1 } })[1], 'success', 'ascension head')
+eq(V.headColor({ welcome = {}, tracker = {}, ascension = {}, spellquest = { 1 } })[1], 'info', 'spell quest head')
+
 -- tracker anchors: same result for the same panels, with and without left side panels
 local a = V.trackerAnchors(true)
 eq(a[1][2], 'gameLeftPanels', 'anchored to the left panels'); eq(a[1][3], 'right', 'their right edge')
@@ -146,6 +152,25 @@ do
   eq(V.trackerDock(map, { x = 1100, y = 0, width = 180, height = 137 }, 220, 500, 8, 600), nil, 'too tall for the room under it')
   eq(V.trackerDock(map, nil, 220, 120, 8, 600), nil, 'no minimap')
   eq(V.trackerDock(map, { x = 1100, y = 0, width = 0, height = 0 }, 220, 120, 8, 600), nil, 'a closed minimap')
+  -- UI tour 2026-12-22: Party List stood on the tracker (1280 x 720: minimap to 229, party 233 to 289; 960 x 540 too)
+  local mm = { x = 1012, y = 8, width = 260, height = 221 }
+  local party = { x = 1102, y = 233, width = 174, height = 56 }
+  local vip = { x = 1102, y = 293, width = 174, height = 100 }
+  local _, y3 = V.trackerDock(map, mm, 220, 200, 8, 600, {})
+  eq(y3, 237, 'nothing open: under the minimap')
+  _, y3 = V.trackerDock(map, mm, 220, 200, 8, 600, { party })
+  eq(y3, 297, 'under the party list')
+  _, y3 = V.trackerDock(map, mm, 220, 190, 8, 600, { vip, party })
+  eq(y3, 401, 'under both, whatever their order')
+  eq(V.trackerDock(map, mm, 220, 250, 8, 600, { party, vip }), nil, 'no room under them: the left edge')
+  _, y3 = V.trackerDock(map, mm, 220, 200, 8, 600, { { x = 700, y = 233, width = 174, height = 300 } })
+  eq(y3, 237, 'a window beside the column is not in the way')
+  _, y3 = V.trackerDock(map, mm, 220, 200, 8, 600, { { x = 1102, y = 233, width = 0, height = 0 } })
+  eq(y3, 237, 'a window with no size is not in the way')
+  local small = { x = 0, y = 0, width = 960, height = 540 }
+  local sm = { x = 692, y = 8, width = 260, height = 221 }
+  _, y3 = V.trackerDock(small, sm, 220, 110, 8, 420, { { x = 782, y = 233, width = 174, height = 56 } })
+  eq(y3, 297, '960 x 540: under the party list, above the hotbar')
   local x2 = V.trackerDock(map, { x = 10, y = 0, width = 100, height = 100 }, 220, 120, 8, 600)
   eq(x2, 0, 'never left of the map')
   eq(V.hideForChat(true, true), true, 'phone with the chat open: hidden')
@@ -332,14 +357,19 @@ for _, m in pairs(V.MQ_MARKS) do
   if f then f:close() end
 end
 
--- audit regression: goals.lua resets skipArmed via resetSkip() in onGameEnd and terminate
+-- the tracker is only text over the map (owner 2026-12-23): no card, bar or link; "Skip main quest" is on the title's menu
 do
-  local fh = assert(io.open(dir .. 'goals.lua', 'r'))
+  local fh = assert(io.open(dir .. 'tracker.otui', 'r'))
+  local ui = fh:read('*a'):gsub('//[^\n]*', ''); fh:close()
+  for _, word in ipairs({ 'ChaosKit', 'ProgressBar', 'image%-', 'border', 'Skip main quest', 'Chapters and steps' }) do
+    eq(ui:find(word), nil, 'tracker.otui has no ' .. word)
+  end
+  local _, fills = ui:gsub('background%-color', '')
+  eq(fills, 1, 'only the bullet is filled')
+  eq(ui:match('id: goalsTracker(.-)UILabel'):find('phantom: true', 1, true) ~= nil, true, 'clicks between the lines reach the map')
+  fh = assert(io.open(dir .. 'goals.lua', 'r'))
   local src = fh:read('*a'); fh:close()
-  local ge = src:match('local function onGameEnd%(%)(.-)\nend') or ''
-  local tm = src:match('function terminate%(%)(.-)\nend') or ''
-  eq(ge:find('resetSkip()', 1, true) ~= nil, true, 'onGameEnd calls resetSkip()')
-  eq(tm:find('resetSkip()', 1, true) ~= nil, true, 'terminate calls resetSkip()')
+  eq(src:find("addOption(tr('Skip main quest'), function() send('welcomeSkip') end)", 1, true) ~= nil, true, 'the menu skips')
 end
 
 if fails > 0 then print('goalsview_test: ' .. fails .. ' failure(s)'); os.exit(1) end

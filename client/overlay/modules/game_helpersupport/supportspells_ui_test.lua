@@ -195,7 +195,7 @@ if #slots == 2 then
   r2:getChildById('spell').onOptionChange()
   eq(U.slots()[2] and U.slots()[2].enabled, true, 'a spell picked in an empty row starts ticked')
 else
-  print('supportspells_ui_test: sanitize dropped the test spells, row checks skipped')
+  error('sanitize dropped the test spells: ' .. #slots .. ' of 2 kept')
 end
 
 -- a death is a fast relog (owner 2026-10-27, "continua limpando a lista"): the login can come before the client's spell

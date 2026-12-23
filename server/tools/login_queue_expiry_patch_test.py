@@ -16,10 +16,11 @@ Run: python3 -I server/tools/login_queue_expiry_patch_test.py   (Windows too: ne
 """
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'src-patches')
@@ -228,9 +229,8 @@ def check_tree(tree, parts):
     pushes = re.findall(r'emplace_back\((.*)\);', code)
     check(len(pushes) == 2 and all(p.startswith('OTSYS_TIME() + ') and p.endswith(', player.getGUID()') for p in pushes),
           'both joins push (timeout, guid) (got %s)' % pushes)
-    gxx = shutil.which('g++')
+    gxx = testskip.which('g++')
     if not gxx:
-        print('SKIP the real code: no g++')
         return
     with tempfile.TemporaryDirectory() as td:
         rc, out = run_real(before, gxx, td, 'before')
@@ -263,7 +263,7 @@ def main():
     base = ['// filler %d' % i for i in range(1, start)] + parts[0][0]
     want = base[:start - 1] + parts[0][1]
     check(swap(base, parts) == want, 'applies on its own context (pure Python)')
-    if shutil.which('patch'):
+    if testskip.which('patch'):
         with tempfile.TemporaryDirectory() as td:
             os.makedirs(os.path.join(td, 'src'))
             target = os.path.join(td, 'src', 'protocolgame.cpp')
@@ -274,8 +274,6 @@ def main():
             check(r.returncode == 0, 'applies with --fuzz=0: ' + r.stdout + r.stderr)
             with open(target, encoding='utf-8') as f:
                 check(f.read().splitlines() == want, 'the patch program gives the same file')
-    else:
-        print('SKIP the patch program: not installed')
 
     if before and after:
         rounds = run_model(before)[0]
@@ -284,7 +282,7 @@ def main():
         check(not good(run_model(before)), 'the old line fails the scenario')
         check(good(run_model(after)), 'the new line keeps every place (got %s)' % (run_model(after),))
 
-    tree = os.environ.get('SRC_TREE')
+    tree = testskip.given('SRC_TREE', 'the run on the real server tree')
     if tree:
         check_tree(tree, parts)
 

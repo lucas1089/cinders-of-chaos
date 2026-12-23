@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, 'patch_base_login_look.py')
@@ -120,7 +122,7 @@ def main():
 
     ran = 0
     for lua in ('luajit', 'lua5.3'):
-        if not shutil.which(lua):
+        if not testskip.which(lua):
             continue
         ran += 1
         # before: the stale storages put look 128 back over the saved 137 (colours kept): the bug of the tester report

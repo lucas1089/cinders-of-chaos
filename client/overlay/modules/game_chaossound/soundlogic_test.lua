@@ -60,7 +60,7 @@ for csvName, prefix in pairs({ ['world_sfx_sources.csv'] = 'world/', ['monster_s
   for line in text:gmatch('[^\n]+') do
     local name = line:match('^([%w_]+),')
     -- start_ms, length_ms, rate, fade_in_ms, lufs: the five numbers after the licence
-    local len, rate = line:match(',CC0 1%.0,%d+,(%d+),(%d+),')
+    local len, rate = line:gsub(',own work,', ',CC0 1.0,'):match(',CC0 1%.0,%d+,(%d+),(%d+),')
     if name and len then worldRows[prefix .. name] = { len = tonumber(len), rate = tonumber(rate) } end
   end
 end

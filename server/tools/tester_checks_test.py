@@ -9,6 +9,8 @@ import re
 import sys
 import time
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -707,7 +709,10 @@ class RiftCombat(unittest.TestCase):
             self.commands, self.walked, self.died = [], False, False
             self.damage = dict(packWeapon=5, packSpell=40, bossWeapon=12, bossSpell=50)
             self.finish, self.lost, self.die, self.stationary = {}, 0, False, False
-            self.looks, self.seal = 0, False
+            self.looks, self.seal, self.chased = 0, False, []
+
+        async def chase(self, on):
+            self.chased.append(on)
 
         async def step(self, dx, dy):
             self.walked = True
@@ -722,6 +727,8 @@ class RiftCombat(unittest.TestCase):
                 return await super().helper(command, kind)
             if command == 'rift path':
                 return {}
+            if command == 'foes':
+                return dict(foes=[])
             assert command == 'rift state', command
             if not self.entered:
                 return dict(level=100, inside=False, pz=True, held=False)
@@ -749,7 +756,21 @@ class RiftCombat(unittest.TestCase):
         self.assertEqual(result.status, TX.PASS, result.detail)
         self.assertIn('Atlas earned 0 to 3', result.detail)
         self.assertEqual(io.moves, [])
-        self.assertEqual(set(io.commands), {'found', 'bag', 'rift key 1', 'rift state', 'rift path'})
+        self.assertEqual(set(io.commands), {'found', 'bag', 'rift key 1', 'rift state', 'rift path', 'foes'})
+
+    def test_the_recommended_level_and_no_other(self):
+        for level, status in ((180, TX.PASS), (150, TX.FAIL)):
+            class At(self.Game):
+                async def helper(self, command, kind, wait=4):
+                    s = await super().helper(command, kind, wait)
+                    return dict(s, level=level) if command == 'rift state' else s
+
+            io = At()
+            result = run(TX.check_rift_combat(io, 'A', 'Mystic', level))
+            self.assertEqual(result.status, status, result.detail)
+            if status == TX.PASS:
+                self.assertIn('L180 T1', result.detail)
+        self.assertEqual(io.commands.count('rift key 1'), 0)
 
     def test_fail_closed(self):
         for changes in [dict(credit=0), dict(seal=True), dict(stationary=True), dict(tier=2), dict(finish=dict(id=99)),
@@ -762,6 +783,23 @@ class RiftCombat(unittest.TestCase):
             io = self.Game()
             del io.damage[key]
             self.assertEqual(run(TX.check_rift_combat(io, 'A', 'Mystic', 100)).status, TX.FAIL, key)
+
+    def test_the_set_gear_comes_first_and_is_named(self):
+        class IO:
+            asked = []
+
+            async def helper(self, command, kind, wait=4):
+                self.asked.append(command)
+                if command == 'gear set 3':
+                    return dict(given=['helmet', 'weapon'], refused=[dict(slot='legs', why='refused (1)')])
+                return dict(err='closed test mode is off')
+
+        io, g = IO(), dict(notes=[], fallbacks=[])
+        run(TX.rift_combat_gear(io, g))
+        self.assertEqual(io.asked, ['gear set 3', 'gear extras 3'])
+        self.assertEqual(g['set_gear'], 'TEST ONLY Magic set gear: helmet, weapon')
+        self.assertEqual(g['notes'], ['gear set refused legs refused (1)', 'gear extras: closed test mode is off'])
+        self.assertEqual(len(g['fallbacks']), 1)
 
     def test_wrong_or_unknown_weapon_stops_before_the_key(self):
         for stats in ({42: dict(type='club', attack=60)}, {42: dict(type='wand', wand=0)}, {99: {}}, {}):
@@ -783,6 +821,8 @@ class RiftCombat(unittest.TestCase):
         class LongFight(self.Game):
             async def helper(self, command, kind, wait=4):
                 s = await super().helper(command, kind, wait)
+                if command == 'foes' and 3 < self.looks <= 38:
+                    return dict(foes=[dict(x=12, y=10, dist=2, onMe=True)])
                 if command != 'rift state' or not self.entered or self.looks <= 3:
                     return s
                 if self.looks <= 39 or self.blocked:
@@ -817,6 +857,101 @@ class RiftCombat(unittest.TestCase):
             self.assertEqual(io.commands.count('bag'), 1)
             self.assertEqual(checks.results[-1].status, TX.PASS if deaths == 1 else TX.FAIL, checks.results[-1].detail)
             self.assertIn('deaths %d/3' % deaths, checks.results[-1].detail)
+            self.assertIn('death %d at 11,10,7 with ' % deaths, checks.results[-1].detail)
+
+    def test_moves_of_the_fight(self):
+        def foes(*dist, on=True):
+            return [dict(x=0, y=0, dist=d, onMe=on) for d in dist]
+
+        for cls, seen, pool, back, want in (
+                ('Mystic', [], 100, 0, None), ('Mystic', [], 50, 0, 'rest'), ('Mystic', foes(2, 3, on=False), 100, 0, None),
+                ('Mystic', foes(3), 100, 0, 'hold'), ('Mystic', foes(1), 100, 0, 'kite'), ('Templar', foes(1), 100, 0, 'hold'),
+                ('Templar', foes(1), 30, 0, 'low'), ('Templar', foes(*[2] * 7), 100, 0, 'pack'),
+                ('Mystic', foes(1), 30, TX.COMBAT_BACK_MAX, 'hold')):
+            self.assertEqual(TX.combat_move(cls, seen, pool, back), want, (cls, len(seen), pool, back))
+
+    def test_the_way_back_is_the_way_it_came(self):
+        t = TX.CombatTrail()
+        t.see(dict(x=10, y=10, z=7))
+        t.sent([(1, 0), (0, 1)])
+        t.see(dict(x=11, y=11, z=7))
+        self.assertEqual(t.back([], 3), [(0, -1), (-1, 0)])
+        self.assertEqual(t.back([dict(x=10, y=10)], 3), [(0, -1)])   # a monster behind it
+        t.see(dict(x=11, y=10, z=7))
+        self.assertEqual(t.tiles, [(10, 10), (11, 10)])   # a step back is no loop
+        t.see(dict(x=40, y=40, z=7))
+        self.assertEqual(t.back([], 3), [])   # thrown: no known way
+        t.see(dict(x=40, y=40, z=8))
+        self.assertEqual((t.tiles, t.z), ([(40, 40)], 8))
+
+    def test_the_pool_is_the_mana_behind_the_shield(self):
+        io = self.Game()
+        self.assertEqual(TX.combat_pool(io), 100)
+        io.health, io.shield_mana_pct = 90, lambda: 20
+        self.assertEqual(TX.combat_pool(io), 20)
+
+    def test_steps_back_from_a_pack_then_stands(self):
+        io, sent = self.Game(), []
+
+        async def step(dx, dy):
+            sent.append((dx, dy))
+            io.pos = dict(x=io.pos['x'] + dx, y=io.pos['y'] + dy, z=7)
+
+        async def helper(command, kind, wait=4):
+            return dict(foes=[dict(x=io.pos['x'] + 1, y=10, dist=1, onMe=True)])
+
+        io.pos, io.step, io.helper = dict(x=10, y=10, z=7), step, helper
+        r, trace = dict(name='A', lead=True, walker=TX.RaidWalker()), dict(steps=0)
+        r['combat'] = dict(trail=TX.CombatTrail(), back=0, kills=0, hold=None, rest=None)
+        r['combat']['trail'].tiles, r['combat']['trail'].z = [(8, 10), (9, 10), (10, 10)], 7
+        looks = [run(TX.combat_tactics(io, 'Mystic', r, trace, dict(pos=io.pos, run=dict(killed=0)), now)) for now in (0, 2, 4, 30)]
+        self.assertEqual(sent, [(-1, 0), (-1, 0)])
+        self.assertEqual(looks, [True, True, True, False])   # stands with its back to the start, walks on after COMBAT_HOLD
+        self.assertEqual(trace['moves'], dict(kite=2))
+
+    def test_a_ranged_class_does_not_chase(self):
+        io = self.Game()
+        self.assertEqual(run(TX.check_rift_combat(io, 'A', 'Mystic', 100)).status, TX.PASS)
+        self.assertEqual(io.chased, [False, True])   # off for the rift, on again after it
+
+    def test_knows_the_guardian_by_its_tile(self):
+        io = self.Game()
+
+        async def helper(command, kind, wait=4):
+            return dict(foes=[dict(x=12, y=10, dist=2, onMe=True, name='crypt reaper'), dict(x=13, y=10, dist=3, name='abyssal sovereign')])
+
+        io.helper, trace = helper, dict(steps=0)
+        s = dict(pos=dict(x=10, y=10, z=7), run=dict(killed=9))
+        run(TX.combat_tactics(io, 'Templar', {}, trace, s, 0))
+        self.assertNotIn('boss_name', trace)
+        s['run']['bossPos'] = dict(x=13, y=10, z=7)
+        run(TX.combat_tactics(io, 'Templar', {}, trace, s, 1))
+        self.assertEqual(trace['boss_name'], 'abyssal sovereign')
+
+    def test_walks_on_faster_with_no_monster_in_view(self):
+        for seen, want in (([], TX.COMBAT_STEPS_FREE), ([dict(x=17, y=10, dist=6, onMe=False)], TX.COMBAT_STEPS)):
+            burst = []
+
+            class Walk(self.Game):
+                async def helper(self, command, kind, wait=4):
+                    if command == 'foes':
+                        return dict(foes=seen)
+                    if command == 'rift path':
+                        return dict(path=[1] * 8)
+                    if command == 'rift state' and self.entered:
+                        burst.append(0)
+                    return await super().helper(command, kind, wait)
+
+                async def step(self, dx, dy):
+                    burst[-1] += 1
+                    await super().step(dx, dy)
+
+            io = Walk()
+            result = run(TX.check_rift_combat(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.PASS, result.detail)
+            self.assertEqual(max(burst), want)
+            self.assertIn(', seconds fight ', result.detail)
+            self.assertIn(' walk ', result.detail)
 
 
 class ContentRewards(unittest.TestCase):
@@ -8630,6 +8765,9 @@ class ProofIO(SpellIO):
         self.tapping, self.helped = False, []
         self.parties = []
         self.answers = {'spellup state': {'on': True}, 'spellup log clear': {'cleared': True},
+                        'spellup line': {'aligned': True},
+                        'spellup auras ' + str(partner): {'active': [], 'kinds': {
+                            str(i): 'dodge' if i in (342, 396) else str(i) for i, (slot, _) in TX.new_spells_slots().items() if slot == 'aura'}},
                         'spellup log': lambda io: io.log(), 'spellup hurt 75': lambda io: io.hurt(),
                         'mount state': {'pz': False}, 'spellup lane rat': {'ready': True, 'mob': 1}}
 
@@ -8900,6 +9038,66 @@ class NewSpellProofs(unittest.TestCase):
                 self.assertIn('bot=[20, 30, 7] dir=1 target=123 pos=[21, 30, 7] distance=1', result.detail)
                 self.assertIn('target damage=%s' % damage, result.detail)
                 self.assertEqual(io.ran, [sid])
+
+    def test_f2_line_retry_and_no_impact(self):
+        for second in (False, True):
+            io = ProofIO([spell('dash', 'attack', 1, id=257)], ('hit',))
+            answers = iter([False, second])
+            io.answers['spellup line'] = lambda _: {'aligned': next(answers)}
+            result = self.go(io)
+            self.assertEqual(len(io.lanes()), 2)
+            self.assertEqual(io.ran, [257] if second else [])
+            self.assertEqual(result.status, TX.FAIL if second else TX.SKIP, result.detail)
+            self.assertIn('hit nothing' if second else 'off axis', result.detail)
+
+    def test_f2_silent_dash_is_not_excused_by_a_later_lost_target(self):
+        io = ProofIO([spell('dash', 'attack', 1, id=257)], ('cast',))
+        answers = iter([True, False, False])
+        io.answers['spellup line'] = lambda _: {'aligned': next(answers)}
+        result = self.go(io)
+        self.assertEqual(result.status, TX.FAIL, result.detail)
+        self.assertIn('server ran no cast', result.detail)
+
+    def test_f2_partner_still_probing_a_competing_aura(self):
+        class Busy(ProofIO):
+            def io_of(self, name):
+                return self
+
+            class bot:
+                probing_spells = True
+
+        io = Busy([spell('cloak', 'support', 1, id=342)])
+        partner, reason = run(TX.new_spell_partner(io, 'Tester New', 100, [396], {}))
+        self.assertIsNone(partner)
+        self.assertIn('competing aura [342]', reason)
+
+    def test_f2_aura_timers_and_missing_bars(self):
+        class Pool(ProofIO):
+            async def partners(self, n, low):
+                return ['Tester Bbb', 'Tester Ccc']
+
+            def release_partner(self, name, other):
+                released.update((name, other))
+
+        for invisible, covered in ((False, False), (True, False), (True, True)):
+            released = set()
+            io = Pool([spell('still', 'support', 1, id=396)], ('bar', 'ally') if invisible else ())
+            candidate = io.answers['spellup auras Tester Bbb']
+            candidate['active'] = [342]
+            io.answers['spellup auras Tester Ccc'] = dict(candidate, active=[405])
+            io.answers['spellup ally Tester Ccc'] = {'dist': 2, 'sameFloor': True}
+            if covered:
+                io.bar.add('ns_cloakoftheguild')
+                io.ally_bar.add('ns_cloakoftheguild')
+            result = self.go(io)
+            self.assertEqual(io.parties[0], ('Tester Ccc',))
+            self.assertIn('Tester Bbb', released)
+            self.assertIn('ally=Tester Ccc', result.detail)
+            self.assertEqual(io.helped.count('spellup auras Tester Ccc'), 3 if invisible else 2)
+            self.assertIn('distance=2 bot bar=', result.detail)
+            self.assertIn('ally bar=', result.detail)
+            self.assertEqual(result.status, TX.FAIL if invisible else TX.PASS, result.detail)
+            self.assertEqual('covered by competing aura [342]' in result.detail, covered, result.detail)
 
     def test_f2_unread_bar_and_party_survive_a_failure(self):
         class Missing(ProofIO):
@@ -12527,7 +12725,7 @@ class Live663(unittest.TestCase):
         import os
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'lib', 'chaos_equip_rules.lua')
         if not os.path.exists(path):
-            self.skipTest('the file is written by the install step equiprules: not in the repository')
+            self.skipTest(testskip.skip('chaos_equip_rules.lua', 'the rules file of an installed server'))
         rules = TX.parse_equip_rules(open(path, encoding='latin-1').read())
         self.assertTrue(rules and len(rules['rule']) > 100 and len(rules['sets']) > 5)
 
@@ -13023,7 +13221,7 @@ class RealmWarClosed(unittest.TestCase):
     def test_the_model_gain_passes_and_a_wrong_one_fails(self):
         M, cfg = TX.realmwar_model_cfg()
         if M is None:
-            self.skipTest('no luajit or lua5.3')
+            self.skipTest(testskip.skip('luajit or lua5.3', 'the model gain'))
         b = self.state()
         want = M.expected_gain(cfg, 'rift', 15, 1600, b, self.NOW)
         self.assertGreater(want, 0)

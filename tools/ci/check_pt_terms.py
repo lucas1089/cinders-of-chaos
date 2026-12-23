@@ -11,6 +11,7 @@
 
 Exit 1 with one line per problem. Run from the repository root: python3 -I tools/ci/check_pt_terms.py
 """
+import csv
 import glob
 import os
 import re
@@ -92,8 +93,20 @@ def term_problems(path, text):
     return _banned_problems(path, pt_values(text))
 
 
-def patchnote_problems(path, text):
-    cleaned = HTML_COMMENT.sub(lambda m: '\n' * m.group(0).count('\n'), text)
+def place_names(root='.'):
+    """the approved pt-BR names of the campaign's places (O1064): a note may say them, "Fenda das Brasas" is no Rift"""
+    path = os.path.join(root, 'server', 'data', 'lib', 'campaign_place_names_en.csv')
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return [r['name'] for r in csv.DictReader(f)]
+
+
+def patchnote_problems(path, text, names=()):
+    lines_kept = lambda m: '\n' * m.group(0).count('\n')  # noqa: E731
+    cleaned = HTML_COMMENT.sub(lines_kept, text)
+    for n in names:  # a name may go on in the next line
+        cleaned = re.sub(r'\b' + r'\s+'.join(re.escape(w) for w in n.split()) + r'\b', lines_kept, cleaned)
     return _banned_problems(path, enumerate(cleaned.split('\n'), 1))
 
 
@@ -119,13 +132,14 @@ def missing_keys(sources, keys):
 
 def main(root='.'):
     probs = []
+    names = place_names(root)
     for f in LOCALE_FILES:
         probs += term_problems(f, open(os.path.join(root, f), encoding='utf-8').read())
     for f in sorted(glob.glob(os.path.join(root, PATCHNOTE_GLOB))):
         if os.path.basename(f) in LEGACY_PATCHNOTES:
             continue
         rel = os.path.relpath(f, root).replace(os.sep, '/')
-        probs += patchnote_problems(rel, open(f, encoding='utf-8').read())
+        probs += patchnote_problems(rel, open(f, encoding='utf-8').read(), names)
     data = [(f, open(f, encoding='utf-8', errors='replace').read())
             for f in sorted(glob.glob(os.path.join(root, 'server/data/**/*.lua'), recursive=True))]
     keys = known_keys(t for _, t in data)

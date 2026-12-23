@@ -5,8 +5,9 @@ boss point held to the Frontier manifest (server/tools/areaplan/realm_frontier/m
 import copy
 import json
 import os
-import shutil
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -32,7 +33,7 @@ def main():
 
     # both interpreters print the same numbers
     for exe in ('luajit', 'lua5.3'):
-        if shutil.which(exe):
+        if testskip.which(exe):
             check(M.load(exe) == n, 'realm_war_numbers.lua gives the same numbers in %s' % exe)
 
     # the mirror on hand-made cases
@@ -64,7 +65,7 @@ def main():
     check(M.expected_gain(cfg, 'rift', 15, lvl, dict(late, week=20261207), wk) == rift15, 'a new week clears everything')
     check(M.expected_gain(cfg, 'rift', 15, lvl, dict(fresh, capPts=cfg['weekCap'] - 7), wk) == 7, 'the weekly cap')
     check(M.expected_gain(cfg, 'rift', 15, lvl, dict(fresh, capPts=cfg['weekCap']), wk) == 0, 'at the cap nothing')
-    lua = shutil.which('luajit') or shutil.which('lua5.3')
+    lua = testskip.which('luajit', 'lua5.3')
     if lua:
         import subprocess
         code = ('dofile("data/scripts/chaos/realmwar_core.lua") local K = ChaosRealmWarCore '

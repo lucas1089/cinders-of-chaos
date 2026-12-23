@@ -34,6 +34,8 @@ import os
 import re
 import time
 
+import tester_fight as FT
+
 PASS, FAIL, SKIP = 'pass', 'fail', 'skip'
 STATUSES = (FAIL, PASS, SKIP)
 NPC_CHANNEL = 12   # TALKTYPE_PRIVATE_PN: what a player says to the NPC it has greeted goes in the NPC channel (npchandler.lua ignores a plain say from a focused player)
@@ -3532,6 +3534,143 @@ async def check_closed_altar(io, name, cls, level):
 
 
 RIFT_COMBAT = 'rift_combat'
+RIFT_COMBAT_LEVELS = (100, 180)   # the level of gate F5, and the solo level the game recommends for tier 1 (rift_config.lua warn.levels)
+
+
+COMBAT_STEPS = 2        # steps between two looks with a monster in view: a person sees the pack before walking into it
+COMBAT_STEPS_FREE = 6   # steps between two looks with no monster in view
+COMBAT_LOOK = 0.3       # seconds between the last step and the next look: a person looks while walking
+COMBAT_BACK = 3         # steps back at a time
+COMBAT_BACK_MAX = 12    # steps back without a kill, then it stands and fights
+COMBAT_QUIET = 4.0      # seconds next to a monster that does not come (a wall between), then it walks round to it
+COMBAT_HOLD = 20.0      # seconds it lets a pack come without a kill, then it walks on
+COMBAT_LOW = 45         # percent of the pool (health, or the mana behind a mana shield)
+COMBAT_REST = 70        # percent of the pool wanted before the next pack
+COMBAT_REST_MAX = 20.0  # seconds of one rest
+
+
+class CombatTrail:
+    """The tiles walked since the last jump, loops cut out. The way back is the last tile but one."""
+
+    def __init__(self):
+        self.tiles, self.way, self.z = [], [], None
+
+    def see(self, pos):
+        p = (pos['x'], pos['y'])
+        if not self.tiles or pos.get('z') != self.z:
+            self.tiles, self.way, self.z = [p], [], pos.get('z')
+            return
+        for q in self.way[:self.way.index(p) + 1] if p in self.way else [p]:
+            if q in self.tiles:
+                del self.tiles[self.tiles.index(q) + 1:]
+            elif FT.cheb(q, self.tiles[-1]) == 1:
+                self.tiles.append(q)
+            else:   # thrown, revived or a step lost
+                self.tiles = [q]
+        self.way = []
+
+    def sent(self, steps):
+        x, y = self.tiles[-1]
+        self.way = []
+        for dx, dy in steps:
+            x, y = x + dx, y + dy
+            self.way.append((x, y))
+
+    def back(self, foes, n):
+        """up to n steps back over free tiles"""
+        taken, out = {(f['x'], f['y']) for f in foes}, []
+        for a, b in zip(reversed(self.tiles), reversed(self.tiles[:-1])):
+            if len(out) >= n or b in taken:
+                break
+            out.append((b[0] - a[0], b[1] - a[1]))
+        return out
+
+
+def combat_pool(io):
+    """the lower of health and the mana behind a mana shield, in percent"""
+    shield = getattr(io.bot, 'shield_mana_pct', None)
+    known = [v for v in (getattr(io, 'health', None), shield() if shield else None) if v is not None]
+    return min(known) if known else 100
+
+
+def combat_move(cls, foes, pool, back):
+    """'pack', 'low' or 'kite' (step back), 'hold' (let them come), 'rest' or None (walk on)"""
+    on = [f for f in foes if f.get('onMe')]
+    if back < COMBAT_BACK_MAX:
+        if len(on) > FT.LURE_MAX:
+            return 'pack'
+        if on and pool < COMBAT_LOW:
+            return 'low'
+        if cls in FT.KITE_CLASSES and any(f['dist'] <= 1 for f in on):
+            return 'kite'
+    if on:
+        return 'hold'
+    return 'rest' if pool < COMBAT_REST else None
+
+
+def combat_clock(trace, doing):
+    """the real seconds since the last call go to what the bot was doing, for the result row"""
+    now, spent = time.monotonic(), trace.setdefault('spent', {})
+    if trace.get('doing'):
+        spent[trace['doing']] = spent.get(trace['doing'], 0.0) + now - trace['clock']
+    trace['doing'], trace['clock'] = doing, now
+
+
+async def combat_tactics(io, cls, r, trace, s, now):
+    """F5. One look of the fight: steps back, waits or rests like a person. False when the bot walks on."""
+    m = r.setdefault('combat', dict(trail=CombatTrail(), back=0, kills=None, hold=None, rest=None))
+    pos, kills = s.get('pos'), (s.get('run') or {}).get('killed')
+    if not isinstance(pos, dict):
+        return False
+    m['trail'].see(pos)
+    if kills != m['kills']:
+        m.update(kills=kills, back=0, hold=None)
+    got = await io.helper('foes', 'foes', ANSWER)
+    foes = [f for f in (got or {}).get('foes') or () if isinstance(f, dict) and f.get('x') is not None and f.get('dist') is not None]
+    boss = (s.get('run') or {}).get('bossPos')
+    if isinstance(boss, dict):   # the guardian by its tile: the bot hits it before the pack round it
+        for f in foes:
+            if (f['x'], f['y']) == (boss.get('x'), boss.get('y')):
+                trace['boss_name'] = f.get('name')
+    trace['scene'] = dict(at=(pos['x'], pos['y'], pos.get('z')), kills=kills, near=len(foes), on=sum(1 for f in foes if f.get('onMe')))
+    pool = trace['pool'] = combat_pool(io)
+    move = combat_move(cls, foes, pool, m['back'])
+    if move in ('pack', 'low', 'kite'):
+        steps = m['trail'].back(foes, 1 if move == 'kite' else COMBAT_BACK)
+        if steps:
+            trace.setdefault('moves', {})
+            trace['moves'][move] = trace['moves'].get(move, 0) + 1
+            combat_clock(trace, 'back')
+            m['back'] += len(steps)
+            m['trail'].sent(steps)
+            for step in steps:
+                await raid_walk(io, r, step)
+                trace['steps'] += 1
+                await io.sleep(RAID_STEP)
+            r['walker'] = RaidWalker()   # its own steps back are no blocked way
+            return True
+        move = 'hold'
+    if move == 'hold':
+        combat_clock(trace, 'hold')
+        m['rest'] = None
+        m['hold'] = now if m['hold'] is None else m['hold']
+        return now - m['hold'] < COMBAT_HOLD
+    m['hold'] = None
+    if move == 'rest':
+        combat_clock(trace, 'rest')
+        m['rest'] = now if m['rest'] is None else m['rest']
+        return now - m['rest'] < COMBAT_REST_MAX
+    m['rest'] = None
+    return False
+
+
+def combat_death(io, trace):
+    """where and by what the bot died, for the result row"""
+    import tester_core as TC
+    s = trace.get('scene') or {}
+    return 'at %s with %s killed, %s on it of %s near, pool %d%%, %s' % (
+        ','.join(str(v) for v in s.get('at') or ()) or '?', s.get('kills'), s.get('on'), s.get('near'), trace.get('pool', 100),
+        TC.hit_summary(getattr(io.bot, 'hits', None), time.monotonic()))
 
 
 async def combat_atlas(io):
@@ -3544,15 +3683,15 @@ async def check_rift_combat(io, name, cls, level):
     def fail(why):
         return Result(RIFT_COMBAT, name, cls, FAIL, why)
 
-    bot = io.bot
+    bot, still = io.bot, False
     trace = getattr(bot, 'rift_attempt', None)
     io.raid_mode([name], True)  # no emergency teleport
     try:
         if not trace:
             state = await io.helper('rift state', 'rift', ANSWER) or {}
-            if (level != 100 or state.get('level') != 100 or state.get('inside') is not False
+            if (level not in RIFT_COMBAT_LEVELS or state.get('level') != level or state.get('inside') is not False
                     or not state.get('pz') or state.get('held') is not False):
-                return fail('need level 100 in town outside a rift with no key')
+                return fail('need level %s in town outside a rift with no key' % ' or '.join(map(str, RIFT_COMBAT_LEVELS)))
             before = await combat_atlas(io)
             if before.get('earned') != 0 or before.get('points') != 0:
                 return fail('need a fresh Atlas with zero earned and free points')
@@ -3571,14 +3710,14 @@ async def check_rift_combat(io, name, cls, level):
                     or not all(0 < stock.get(k, 0) <= POTION_WANT for k in ('health', 'mana'))):
                 return fail('incomplete loadout: ' + kit)
             trace = dict(faults=[], steps=0, kills=0, boss_seen=False, hp=None, fought=0, stuck=None, floor=False,
-                         level=100, theme=None, kit=kit, started=time.monotonic(), moved=False, deaths=0)
+                         level=level, theme=None, kit=kit, started=time.monotonic(), moved=False, deaths=0)
             greater, key = await greater_open(io, trace, 'rift key 1')
             if greater != 0 or key.get('tier') != 1 or not key.get('held'):
                 return fail(trace.get('why', 'expected a held tier-one key'))
             state = await io.helper('rift state', 'rift', ANSWER) or {}
             run = state.get('run') or {}
-            if state.get('level') != 100 or not run.get('id') or run.get('state') != 'running' or not state.get('pos'):
-                return fail('could not confirm level 100 inside the new run')
+            if state.get('level') != level or not run.get('id') or run.get('state') != 'running' or not state.get('pos'):
+                return fail('could not confirm level %d inside the new run' % level)
             proof = state.get('combat') or {}
             if not proof.get('limit'):
                 return fail('need mode=checks world=campaign only=rift_combat and the matching tester helper')
@@ -3588,9 +3727,15 @@ async def check_rift_combat(io, name, cls, level):
                 return fail(reason)
             bot.rift_attempt = trace
         r = {'name': name, 'lead': True, 'walker': RaidWalker()}
+        if cls in FT.KITE_CLASSES:
+            still = True
+            await io.chase(False)   # the login turns the chase on: it walked the archer and the casters into the pack they step back from
+        trace.setdefault('tally', dict(getattr(bot, 'tally', None) or {}))
         return await rift_walk_play(io, name, cls, r, trace, combat=True)
     finally:
         if io.alive():
+            if still:
+                await io.chase(True)
             bot.rift_attempt = None
             io.raid_mode([name], False)
 
@@ -3645,10 +3790,24 @@ async def combat_result(io, name, cls, t, reason):
             reason = 'path blocked'
         else:
             reason = 'time or interrupted'
-    detail = ('%s, L100 T1 run %s, %ds/%ss, deaths %d/%s, steps %d stuck %s, kills %s/%s, boss HP %s%%, '
+    detail = ('%s, L%d T1 run %s, %ds/%ss, deaths %d/%s, steps %d stuck %s, kills %s/%s, boss HP %s%%, '
               'damage weapon/spell pack %s/%s boss %s/%s, longest fight %ds, %s') % (
-        reason, t['run_id'], seconds, t['limit'], t['deaths'], proof.get('livesMax'), t['steps'], t['stuck'] or t['faults'],
+        reason, t['level'], t['run_id'], seconds, t['limit'], t['deaths'], proof.get('livesMax'), t['steps'], t['stuck'] or t['faults'],
         run.get('killed'), run.get('bossAt'), t['hp'], *damage, t['fought'], t['kit'])
+    if t.get('spent'):
+        detail += ', seconds ' + ' '.join('%s %d' % (k, v) for k, v in sorted(t['spent'].items()))
+    casts = {k: n - (t.get('tally') or {}).get(k, 0) for k, n in (getattr(io.bot, 'tally', None) or {}).items()
+             if k.startswith(('cast:', 'beat:', 'potion:', 'target:'))}
+    if any(casts.values()):
+        detail += ', did ' + ' '.join('%s %d' % kv for kv in sorted(casts.items()) if kv[1])
+    if t.get('boss_after') is not None:
+        detail += ', guardian after %ds' % t['boss_after']
+    if t.get('no_path'):
+        detail += ', no path %d' % t['no_path']
+    if t.get('moves'):
+        detail += ', stepped back ' + ' '.join('%s %d' % kv for kv in sorted(t['moves'].items()))
+    for i, scene in enumerate(t.get('scenes') or (), 1):
+        detail += ', death %d %s' % (i, scene)
     if status == FAIL and t['fought'] >= RIFT_FIGHT_MIN:
         detail += ', possible low damage'
     return Result(RIFT_COMBAT, name, cls, status, detail)
@@ -3939,6 +4098,13 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
             trace['fought'] = max(trace['fought'], elapsed - fight_since)
         elif g.get('mode') != 'wait':
             fight_since = None
+        if combat and trace['boss_seen']:
+            trace.setdefault('boss_after', round(time.monotonic() - trace['started']))
+        if combat and g.get('mode') != 'use' and await combat_tactics(io, cls, r, trace, s, elapsed):
+            look = COMBAT_LOOK if trace.get('doing') == 'back' else RAID_LOOK
+            await io.sleep(look)
+            elapsed += look
+            continue
         if not combat and trace['kills'] > 0 and trace['boss_seen'] and trace['hp'] is not None and trace['hp'] < 100:
             break   # a pack monster killed and the guardian hurt: the run has been walked through
         if g.get('area') == 'stairs' and isinstance(g.get('goal'), dict) and raid_near(s.get('pos'), g['goal'], 1):
@@ -3949,38 +4115,54 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
                 break
         elif g.get('area') != 'stairs':
             trace['at_stairs'] = 0
+        if combat:
+            if g.get('mode') == 'fight' and not (trace.get('scene') or {}).get('on') and elapsed - fight_since >= COMBAT_QUIET:
+                g = dict(g, mode='walk')
+            combat_clock(trace, str(g.get('mode') or 'wait'))
         plan = []
         if g.get('mode') == 'use' and isinstance(g.get('use'), dict):   # the ladder is used like a click on it, from the tile next to it
             u = g['use']
             await io.use_at((u['x'], u['y'], u['z']), u.get('clientId'), u.get('stack', 1))
             trace['uses'] = trace.get('uses', 0) + 1
         elif g.get('mode') == 'walk' and isinstance(g.get('goal'), dict):
-            plan = r['walker'].steps(s['pos'], g['goal'], RIFT_STEPS, walk_time)
+            most = RIFT_STEPS
+            if combat:
+                most = COMBAT_STEPS if (trace.get('scene') or {}).get('near') else COMBAT_STEPS_FREE
+            plan = r['walker'].steps(s['pos'], g['goal'], most, walk_time)
             if not r['walker'].blocked:   # the engine's path first (walls, doors); the side step only when the way is blocked
                 got = await hcmd(io, r, 'rift path', 'rift')
+                if combat and isinstance(got, dict) and got.get('err'):
+                    trace['no_path'] = trace.get('no_path', 0) + 1
                 if isinstance(got, dict) and str(got.get('err')) == 'another floor':
                     trace['floor'] = True
                     break
-                steps = raid_path_steps((got or {}).get('path')) if isinstance(got, dict) and not got.get('err') else []
-                plan = steps[:RIFT_STEPS] or plan
+                steps = raid_path_steps((got or {}).get('path'), diagonal=combat) if isinstance(got, dict) and not got.get('err') else []
+                plan = steps[:most] or plan
             if r['walker'].stuck(walk_time) >= RIFT_STUCK:
                 trace['stuck'] = (s['pos']['x'], s['pos']['y'])
                 break
         elif g.get('mode') == 'wait' and g.get('area') == 'pack' and not trace['kills']:
             trace['floor'] = True   # the monsters left are on another floor
             break
+        look = COMBAT_LOOK if combat and plan else RAID_LOOK
         if plan:
-            walk_time += len(plan) * RAID_STEP + RAID_LOOK
+            walk_time += len(plan) * RAID_STEP + look
+            if combat:
+                r['combat']['trail'].sent(plan)
         for step in plan:
             await raid_walk(io, r, step)
             trace['steps'] += 1
-            await io.sleep(RAID_STEP)
-            elapsed += RAID_STEP
-        await io.sleep(RAID_LOOK)
-        elapsed += RAID_LOOK
+            pause = RAID_STEP * (3 if combat and step[0] and step[1] else 1)   # the engine takes three times as long for a diagonal
+            await io.sleep(pause)
+            elapsed += pause
+        await io.sleep(look)
+        elapsed += look
         trace['secs'] = int(elapsed)
     trace['secs'] = int(elapsed)
     if combat:
+        combat_clock(trace, None)
+        if getattr(io.bot, 'died', False):
+            trace.setdefault('scenes', []).append(combat_death(io, trace))
         return await combat_result(io, name, cls, trace, reason)
     status, text = rift_walk_verdict(trace)
     status, text = home_verdict(trace, status, text)   # O659
@@ -9805,12 +9987,15 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
             notes.append('%s precast bot=%s dir=%s target=%s pos=%s distance=%s accepted=%s target damage=%s id hits=%s' % (
                 sid, p, sample.get('dir'), sample.get('target'), q, distance, sample.get('accepted'),
                 sample.get('damage'), hits.get(sid, 0)))
+            notes.append('%s read bot=%s pos=%s' % (sid, sample.get('readBot'), sample.get('readPos')))
             if not hits.get(sid):
                 bad.append('%s (%s) hit nothing with its id' % (sid, slot))
             elif not sample.get('accepted') or not sample.get('target') or distance is None:
                 unread.append('%s: no accepted cast with a located target' % sid)
             elif sample.get('damage', 0) <= 0:
                 bad.append('%s: no damage to the precast target' % sid)
+            elif sid == 257 and (q[0] - p[0], q[1] - p[1]) != {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}.get(sample.get('dir')):
+                unread.append('257: target off axis at precast')
             else:
                 done['hit'] += 1
         elif slot in NEW_SPELL_ATTACKS:
@@ -9845,6 +10030,16 @@ def new_spells_proofs(rows, casts, hits, cooldowns, asked=False):
                 done['heal'] += 1
                 notes.append('%s healed %d health on the server (%s)' % (
                     sid, healed, '%d%% of maximum %d' % (healed * 100 // int(hmax), int(hmax)) if hmax else 'maximum unknown'))
+        if slot == 'aura':
+            notes.append('%s ally=%s class=%s distance=%s bot bar=%s ally bar=%s' % (
+                sid, r.get('partner'), r.get('partner_class'), r.get('distance'), r.get('own_keys'), r.get('ally_keys')))
+            if r.get('before') or r.get('after'):
+                notes.append('%s ally timers before=%s after missing row=%s' % (sid, r.get('before'), r.get('after')))
+            for side, field in (('bar', 'own_keys'), ('ally', 'ally_keys')):
+                covered = [i for key, i in r.get('rivals', {}).items() if key in (r.get(field) or [])]
+                if covered and r.get(side) is False:
+                    unread.append('%s: %s covered by competing aura %s' % (sid, side, covered))
+                    # The absent row still fails below.
         for k, what in (('bar', 'no buff bar row'), ('icon', 'no debuff icon of its own on opcode 185'), ('ally', 'the party member holds no aura row')):
             if k not in r:
                 continue
@@ -9882,12 +10077,53 @@ def cooldown_matches(rows, cooldowns):
 NEW_SPELL_ALLY_BAND = (0.75, 1.34)   # F2: the partner's level as a share of the bot's: `spellup ally` takes the bot to the partner's hunt
 
 
-async def new_spell_ally(io, name, level=0):
-    """a party member beside the bot for the aura: (its name or None, why). The bot joins it with the helper's `spellup ally` (TEST ONLY)"""
+async def new_spell_partner(io, name, level, aura_ids, kinds):
+    """Reserve a clean source for all casts. Only ask for alternatives on a conflict."""
     lo, hi = NEW_SPELL_ALLY_BAND
-    other = await io.partner(int(level * lo), int(level * hi) if level else None) if hasattr(io, 'partner') else None
-    if not other:
+    low, high = int(level * lo), int(level * hi) if level else None
+    first = await io.partner(low, high) if hasattr(io, 'partner') else None
+    if not first:
         return None, 'no partner in game for the aura'
+    reason = 'partner aura timers not read'
+    pool = [first]
+    for attempt in range(2):
+        chosen = None
+        try:
+            for other in pool:
+                if high and hasattr(io, 'level_of') and io.level_of(other) > high:
+                    continue
+                state = await io.helper('spellup auras ' + other, 'spellup', ANSWER) or {}
+                kinds.update(state.get('kinds') or {})
+                if 'active' not in state or not all(str(i) in kinds for i in aura_ids):
+                    continue
+                wanted = {kinds[str(i)] for i in aura_ids}
+                conflict = [i for i in state['active'] if kinds.get(str(i)) in wanted]
+                peer = io.io_of(other) if hasattr(io, 'io_of') else None
+                if getattr(getattr(peer, 'bot', None), 'probing_spells', False):
+                    # partners() may return bots still casting their own spells.
+                    conflict.extend(s['id'] for s in peer.class_spells() or []
+                                    if kinds.get(str(s.get('id'))) in wanted)
+                if not conflict:
+                    chosen = other
+                    return other, ''
+                reason = '%s has active or pending competing aura %s' % (other, conflict)
+        finally:
+            if hasattr(io, 'release_partner'):
+                for other in pool:
+                    if other != chosen:
+                        # release_partner discards both names. Keep the caster reserved with the chosen partner.
+                        io.release_partner(other if chosen else name, other)
+        if attempt or not hasattr(io, 'partners'):
+            break
+        pool = await io.partners(2, low)
+    return None, reason
+
+
+async def new_spell_ally(io, name, level, aura_ids, kinds):
+    """a party member beside the bot for the aura: (its name or None, why). The bot joins it with the helper's `spellup ally` (TEST ONLY)"""
+    other, reason = await new_spell_partner(io, name, level, aura_ids, kinds)
+    if not other:
+        return None, reason
     if not (hasattr(io, 'party_group') and await io.party_group([other])):
         if hasattr(io, 'release_partner'):
             io.release_partner(name, other)
@@ -10032,11 +10268,12 @@ async def say_debuff(io, words):
         task.cancel()
 
 
-async def new_spell_beside(io, ally):
+async def new_spell_beside(io, ally, row):
     """'' when the party member stands within NEW_SPELL_AURA_REACH of the bot on its floor (the bot steps beside it again first), else why not"""
     a = await io.helper('spellup ally %s' % ally, 'spellup', ANSWER)
     if not isinstance(a, dict):
         return ''
+    row['distance'] = a.get('dist')
     if a.get('err'):
         return 'party member: %s' % str(a['err'])[:60]
     if a.get('sameFloor') is False or int(a.get('dist') or 0) > NEW_SPELL_AURA_REACH:
@@ -10136,6 +10373,8 @@ async def probe_new_spells(io, name, cls, level):
         return Result(key, name, cls, SKIP, detail, fb)
 
     casts, hits, cds = {}, {}, {}
+    aura_ids = [s['id'] for s in picks if slots.get(s['id'], (None,))[0] == 'aura']
+    kinds = {}
     bonded, ally_held = False, False
     if proofs and hasattr(io, 'probing'):
         io.probing(True)
@@ -10168,13 +10407,18 @@ async def probe_new_spells(io, name, cls, level):
                         continue
                 if slot == 'aura':
                     if ally is None and ally_why is None:   # one party member for every aura (an advanced class holds two)
-                        ally, ally_why = await new_spell_ally(io, name, int(level or 0))
+                        ally, ally_why = await new_spell_ally(io, name, int(level or 0), aura_ids, kinds)
                         if ally and hasattr(io, 'hold_take'):   # F3: the party member held where it stands (no walk, no hunt) for the aura proofs
                             ally_held = io.hold_take(ally, name)
+                    row['partner'] = ally
+                    row['partner_class'] = io.class_of(ally) if ally and hasattr(io, 'class_of') else ''
+                    row['rivals'] = {'ns_' + key: i for i, (role, key) in slots.items()
+                                     if role == 'aura' and i != s['id'] and kinds.get(str(i))
+                                     and kinds[str(i)] == kinds.get(str(s['id']))}
                     if not ally:
                         row['ally'] = ally_why
                     else:   # live run 50925580758: 8 auras missed a party member who had walked off
-                        far = await new_spell_beside(io, ally)
+                        far = await new_spell_beside(io, ally, row)
                         if far:
                             row['ally'] = far
             words = s['words'] + (' "%s"' % name if s.get('params') else '')
@@ -10184,6 +10428,21 @@ async def probe_new_spells(io, name, cls, level):
                     await io.helper('spellup mana', 'spellup', ANSWER)
                     if slot != 'heal':   # up to 61 s at the hunt: health to the top again (live run 50880851331: deaths standing still)
                         await io.helper('spellup health', 'spellup', ANSWER)
+                if proofs and slot == 'aura' and ally:
+                    timers = await io.helper('spellup auras ' + ally, 'spellup', ANSWER) or {}
+                    row['before'] = timers.get('active')
+                if proofs and s['id'] == 257:
+                    # Recheck after the hop wait and every recovery, just before saying the words.
+                    for attempt in range(2):
+                        line = await io.helper('spellup line', 'spellup', ANSWER) or {}
+                        if line.get('aligned') is True:
+                            break
+                        if attempt or await new_spell_target(io, 257):
+                            if not again:
+                                refusal = 'setup: Rat off axis before 257'
+                            break
+                    if line.get('aligned') is not True:
+                        break
                 if proofs and slot == 'debuff':
                     heard, early = await say_debuff(io, words)
                 elif proofs and slot == 'heal':
@@ -10243,11 +10502,15 @@ async def probe_new_spells(io, name, cls, level):
             if refusal == 'companion':
                 bonded = False
             if proofs and refusal is None:
+                if s['id'] in (257, 364):
+                    # Freeze the first post-cast positions before a later lane clears the Rat.
+                    await io.helper('spellup log', 'spellup', ANSWER)
                 if slot == 'heal':
                     row['heal'] = (h0, h1, rise)
                 if slot in ('buff', 'aura'):
                     keys = buff_bar_keys(await io.request('buffs', 'sync', {}, ('full',), ANSWER))
                     row['bar'] = None if keys is None else ('ns_%s' % skey) in keys
+                    row['own_keys'] = sorted(keys) if keys is not None else None
                 if slot == 'debuff':
                     after = await debuff_snapshot(io)
                     row['icon'] = debuff_new_own(before, early) or (None if after is None else debuff_new_own(before, after))
@@ -10258,16 +10521,20 @@ async def probe_new_spells(io, name, cls, level):
                         for poll in range(NEW_SPELL_ALLY_POLLS):
                             if poll:
                                 if poll % 2 == 0:   # F3: the party member moved on (a flee): the bot steps beside it again
-                                    far = await new_spell_beside(io, ally)
+                                    far = await new_spell_beside(io, ally, row)
                                     if far:
                                         row['ally'] = far
                                         break
                                 await io.sleep(0.5)
                             keys = buff_bar_keys(await other.request('buffs', 'sync', {}, ('full',), ANSWER))
                             if keys is not None:
+                                row['ally_keys'] = sorted(keys)
                                 row['ally'] = ('ns_%s' % skey) in keys
                                 if row['ally']:
                                     break
+                if slot == 'aura' and ally and (not row['bar'] or row['ally'] is False):
+                    timers = await io.helper('spellup auras ' + ally, 'spellup', ANSWER) or {}
+                    row['after'] = timers.get('active')
             rows.append(row)
         if proofs:
             lg = await io.helper('spellup log', 'spellup', ANSWER) or {}
@@ -14306,6 +14573,26 @@ async def heal_rule_ready(io, g):
         g['notes'].append('the heal rule knows no potion id')
 
 
+RIFT_COMBAT_RARITY = 3   # the stored id of a Magic piece (data/lib/chaos_rarity.lua)
+
+
+async def rift_combat_gear(io, g):
+    """F5 (owner 2026-12-23): TEST ONLY set gear of the level, Magic, before the Gambler. His stock left the bots of run 51315144082 with a weapon of
+    item level 41 to 44 at level 180 and empty slots. No flask and no gem comes with it. What was given or refused goes in the gear_up row"""
+    given = []
+    for step in ('set', 'extras'):
+        a = await io.helper('gear %s %d' % (step, RIFT_COMBAT_RARITY), 'gear', HELPER_WAIT)
+        if not isinstance(a, dict) or a.get('err'):
+            g['notes'].append('gear %s: %s' % (step, str((a or {}).get('err') or 'no answer')[:60]))
+            continue
+        given += [str(s) for s in a.get('given') or []]
+        for x in a.get('refused') or []:
+            g['notes'].append('gear %s refused %s %s' % (step, x.get('slot'), x.get('why')))
+    if given:
+        g['set_gear'] = 'TEST ONLY Magic set gear: ' + ', '.join(given)
+        g['fallbacks'].append(fallback_note('gear set', g['set_gear']))
+
+
 async def gear_up(io, name, cls, level, tree=None, *, rift_combat=False):
     """the gear-up before a hard check: -> the Result 'gear_up' (PASS: what was done, or nothing was needed; SKIP: a step that could not be done,
     with its reason) with the fallbacks (walks by the helper, gold grants) named. `tree` (O685, a pinnacle bot): the id of the class's Recommended build, applied
@@ -14317,6 +14604,8 @@ async def gear_up(io, name, cls, level, tree=None, *, rift_combat=False):
     free = await make_room(io, 'gear_up')   # O660: a purchase that finds the backpack full goes to the inbox (gamble.lua deliver), and a piece there is never worn
     if free is not None and free < ROOM_NEED:
         g['notes'].append('the backpack has %d free slot(s): a piece bought now may go to the inbox' % free)
+    if rift_combat:
+        await rift_combat_gear(io, g)
     found = await gear_wear(io, g, refused)
     if io.alive():
         await gear_potions(io, name, g)
@@ -14341,7 +14630,7 @@ async def gear_up(io, name, cls, level, tree=None, *, rift_combat=False):
                 g['after'] = await gear_wear(io, g, refused)
     if io.alive():
         await heal_rule_ready(io, g)
-    parts = []
+    parts = [g['set_gear']] if g.get('set_gear') else []
     if g['pieces']:
         parts.append('wore %d piece(s) (%s)' % (g['worn'], ', '.join(g['pieces'][:3])))
     if g['bought']:
@@ -15242,6 +15531,7 @@ async def wear_weapon(io, g, mine, worn, row=None):
             after, _ = await found_look(io)
             mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine   # O983: the slot now, not the one before make_room
             cid = bag_container(after)
+            n0 = getattr(bot, 'recent_n', None)   # before the open: its refusal is an answer too
             if cid is not None and cid < 0 and isinstance(after, dict) and after.get('bagClientId'):
                 await io.open_bag(after['bagClientId'])   # open nowhere: the bot opens it as a person does, as container 0
                 await io.sleep(1.0)
@@ -15250,7 +15540,6 @@ async def wear_weapon(io, g, mine, worn, row=None):
                     after = again
                     mine = weapon_in_bag(after.get('hands'), mine.get('id')) or mine
                     cid = bag_container(after)
-            n0 = getattr(bot, 'recent_n', None)
             if cid is not None and cid > 0:
                 await io.wear(mine['i'], mine['cid'], slot, container=cid)
             else:

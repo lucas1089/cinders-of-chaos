@@ -77,6 +77,12 @@ eq(#V.frameOptions(nil), 0, 'no frames')
 
 -- result text, with headings
 eq(V.resultText({ { id = 'a', text = 'one' }, { id = 'b', text = '' }, { id = 'c', text = 'two' } }), 'one\n\ntwo', 'result join')
+for _, pair in ipairs({{'7.1999998092651', '7.2'}, {'1.236', '1.24'}, {'10.00', '10'}, {'3', '3'}}) do
+  local part = {id = 'serverinfo', text = 'Server Info:\nExp rate: ' .. pair[1] .. '\nSkill rate: 3'}
+  eq(V.resultText({part}), 'Server Info:\nExp rate: ' .. pair[2] .. '\nSkill rate: 3', 'display rate')
+  part.id = 'other'
+  eq(V.resultText({part}), part.text, 'other commands unchanged')
+end
 eq(V.resultText(nil), '', 'no parts')
 eq(V.resultText({ { id = 'exp', text = 'No Double EXP active.' } }, V.page('character').headings,
   function(s) return s:upper() end), '[ DOUBLE EXP ]\nNo Double EXP active.', 'heading over a part, translated')

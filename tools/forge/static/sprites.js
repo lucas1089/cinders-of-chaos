@@ -26,7 +26,7 @@
 
   const st = {
     booted: false,
-    subview: 'studio', // studio | pair
+    subview: 'studio', // studio | pair | objects
     overview: null,
     items: [],
     filter: { q: '', status: 'all', category: 'all', group: false, archived: false },
@@ -42,12 +42,7 @@
     penActive: false,
     penDrawing: false,
     penDirty: false,
-    refineMode: 'improve',
-    refineShortcuts: new Set(),
-    pairKind: 'outfits',
-    pairQuery: '',
-    pairPage: 1,
-    pairData: null,
+    penBox: null,
     gatePoll: null,
   };
 
@@ -85,8 +80,6 @@
       const { data } = await B().api('/api/sprites/overview');
       st.overview = data;
       populateCategorySelect();
-      populateExecutors();
-      renderShortcuts();
       renderPairOverview();
     } catch (e) {
       B().toast(`Sprites: ${e.message}`, true);
@@ -152,30 +145,6 @@
     if (editSel) {
       editSel.innerHTML = cats.map((c) => `<option value="${B().esc(c)}">${B().esc(c)}</option>`).join('');
     }
-  }
-
-  function populateExecutors() {
-    const sel = $('spr-refine-exec');
-    if (!sel || !st.overview) return;
-    sel.innerHTML = (st.overview.executors || []).map((ex) =>
-      `<option value="${B().esc(ex.id)}">${B().esc(ex.label)}</option>`
-    ).join('');
-  }
-
-  function renderShortcuts() {
-    const wrap = $('spr-shortcuts');
-    if (!wrap || !st.overview) return;
-    wrap.innerHTML = (st.overview.shortcuts || []).map((sc) =>
-      `<button type="button" class="btn-chip ${st.refineShortcuts.has(sc.id) ? 'active' : ''} ${sc.group === 'cinders' ? 'spr-sc-cinders' : ''}" data-spsc="${B().esc(sc.id)}">${B().esc(sc.label)}</button>`
-    ).join('');
-    wrap.querySelectorAll('[data-spsc]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const id = b.dataset.spsc;
-        if (st.refineShortcuts.has(id)) st.refineShortcuts.delete(id);
-        else st.refineShortcuts.add(id);
-        renderShortcuts();
-      });
-    });
   }
 
   function cardHtml(it) {
@@ -369,6 +338,7 @@
     renderExports();
     renderGateCard();
     renderRevisions();
+    window.ForgeRefine.open(st.detail);
     startTimer();
   }
 
@@ -453,13 +423,14 @@
       <div class="rev-card">
         <div class="rev-head mono">
           <span class="badge badge-gold">${B().esc(r.mode === 'variation' ? 'variação' : 'melhoria')}</span>
-          <span>${B().esc(r.executor)}</span>
+          <span>${r.executor === 'code_fix' ? 'por código' : r.sent ? `gerador, ${r.sent} imagem(ns)` : B().esc(r.executor)}</span>
           ${r.has_mask ? '<span class="badge">✎ máscara</span>' : ''}
         </div>
         ${r.note ? `<div style="font-size:11.5px">${B().esc(r.note)}</div>` : ''}
-        <div class="mono muted" style="font-size:10px;word-break:break-all">${B().esc(r.command)}</div>
+        ${r.result ? `<button class="btn-chip" type="button" data-sprev="${B().esc(r.result)}">Abrir ${B().esc(r.result)}</button>` : ''}
       </div>
-    `).join('') || '<div class="muted" style="font-size:11.5px">Nenhuma revisão enfileirada.</div>';
+    `).join('') || '<div class="muted" style="font-size:11.5px">Nenhum refino guardado.</div>';
+    el.querySelectorAll('[data-sprev]').forEach((b) => b.addEventListener('click', () => loadList(b.dataset.sprev)));
   }
 
   async function runGateJob() {
@@ -483,25 +454,16 @@
     st.gatePoll = setTimeout(tick, 400);
   }
 
-  async function submitRefine() {
-    if (!st.detail) return;
-    const payload = {
-      slug: st.detail.slug,
-      mode: st.refineMode,
-      executor: $('spr-refine-exec').value,
-      shortcuts: Array.from(st.refineShortcuts),
-      note: $('spr-refine-note').value.trim(),
-      direction: st.stageView === '4dir' ? 'west' : ({ N: 'north', E: 'east', S: 'south', W: 'west' }[st.stageView] || 'west'),
-      has_mask: st.penDirty || st.detail.has_annotation,
-    };
-    const { ok, data } = await B().api('/api/sprites/refine', { method: 'POST', body: payload, allowError: true });
-    if (!ok || !data.ok) { B().toast(data.error || 'Falha ao enfileirar.', true); return; }
-    $('spr-refine-note').value = '';
-    st.refineShortcuts.clear();
-    renderShortcuts();
-    B().toast('Refino enfileirado no histórico (OWN_ART).');
-    await selectSprite(st.detail.slug);
-    await B().refreshAll();
+  /** the red pen's place as [direction, x0, y0, x1, y1] in shares of the picture under it, null when nothing is drawn on a figure */
+  function mark() {
+    const cv = $('spr-pen-canvas');
+    if (!st.penBox || !cv) return null;
+    const c = cv.getBoundingClientRect(), [x0, y0, x1, y1] = st.penBox, mx = c.left + (x0 + x1) / 2, my = c.top + (y0 + y1) / 2;
+    for (const img of document.querySelectorAll('#spr-stage img[data-sdir]')) {
+      const r = img.getBoundingClientRect();
+      if (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) return [img.dataset.sdir, (c.left + x0 - r.left) / r.width, (c.top + y0 - r.top) / r.height, (c.left + x1 - r.left) / r.width, (c.top + y1 - r.top) / r.height];
+    }
+    return null;
   }
 
   // Red-pen annotation canvas helpers
@@ -522,6 +484,7 @@
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
     st.penDirty = false;
+    st.penBox = null;
   }
 
   async function savePenAnnotation() {
@@ -570,52 +533,24 @@
     }
   }
 
-  async function loadPair(page = 1) {
-    st.pairPage = page;
-    const qs = new URLSearchParams({ kind: st.pairKind, q: st.pairQuery, page: String(page), page_size: '36' });
-    const { data } = await B().api(`/api/sprites/pair?${qs}`);
-    st.pairData = data;
-    const grid = $('spr-pair-grid');
-    if (grid) {
-      const avail = !!(data.pair_status && data.pair_status.available);
-      grid.innerHTML = (data.items || []).map((it) => {
-        let imgUrl = '';
-        if (avail) {
-          if (it.kind === 'outfit') imgUrl = `/api/sprite/outfit?look=${it.id}&dir=s&phase=0`;
-          else if (it.kind === 'item') imgUrl = `/api/sprite/item?id=${it.id}`;
-          else if (it.kind === 'effect') imgUrl = `/api/sprite/effect?id=${it.id}&phase=0`;
-          else if (it.kind === 'missile') imgUrl = `/api/sprite/missile?id=${it.id}&dir=s`;
-        }
-        return `<div class="pair-cell">
-          ${imgUrl ? `<img src="${imgUrl}" data-pid="${B().esc(String(it.id))}" alt="${B().esc(it.name)}" loading="lazy">` : `<div class="pair-ph mono">#${it.id}</div>`}
-          <div class="mr-name" style="font-size:11px" title="${B().esc(it.name)}">${B().esc(it.name)}</div>
-        </div>`;
-      }).join('') || '<div class="muted">Nenhum item encontrado.</div>';
-      grid.querySelectorAll('img[data-pid]').forEach((img) => {
-        img.addEventListener('error', () => {
-          const ph = document.createElement('div');
-          ph.className = 'pair-ph mono';
-          ph.textContent = `#${img.dataset.pid || '?'}`;
-          img.replaceWith(ph);
-        }, { once: true });
-      });
-    }
-    const pgEl = $('spr-pair-pg');
-    if (pgEl) pgEl.textContent = `${data.page}/${data.total_pages} (${data.total})`;
-  }
-
-  function switchSubview(sv) {
+  function switchSubview(sv, o) {
     st.subview = sv;
-    $('spr-view-studio').classList.toggle('hidden', sv !== 'studio');
-    $('spr-view-pair').classList.toggle('hidden', sv !== 'pair');
-    $('btn-spr-sv-studio').classList.toggle('active', sv === 'studio');
-    $('btn-spr-sv-pair').classList.toggle('active', sv === 'pair');
-    if (sv === 'pair') loadPair(1);
+    for (const k of ['studio', 'pair', 'objects']) {
+      $(`spr-view-${k}`).classList.toggle('hidden', sv !== k);
+      $(`btn-spr-sv-${k}`).classList.toggle('active', sv === k);
+    }
+    if (sv === 'pair') window.ForgePair.open(o); else window.ForgePair.stop();
+    if (sv === 'objects') window.ForgeObjects.open(o).catch((e) => B().toast(e.message, true)); else window.ForgeObjects.stop();
   }
 
   function bind() {
     $('btn-spr-sv-studio').addEventListener('click', () => switchSubview('studio'));
     $('btn-spr-sv-pair').addEventListener('click', () => switchSubview('pair'));
+    $('btn-spr-sv-objects').addEventListener('click', () => switchSubview('objects'));
+    $('btn-spr-to-object').addEventListener('click', () => {
+      if (st.detail && st.detail.status === 'approved') switchSubview('objects', st.detail.slug);
+      else B().toast('Aprove a sprite antes de montar.', true);
+    });
     const btnSprImp = $('btn-spr-import');
     const inpSprImp = $('spr-import-input');
     if (btnSprImp && inpSprImp) {
@@ -737,11 +672,13 @@
         const r = cv.getBoundingClientRect();
         return [e.clientX - r.left, e.clientY - r.top];
       };
+      const grow = (x, y) => { const b = st.penBox; st.penBox = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; };
       cv.addEventListener('pointerdown', (e) => {
         if (!st.penActive) return;
         st.penDrawing = true;
         st.penDirty = true;
         const [x, y] = pos(e);
+        grow(x, y);
         ctx.strokeStyle = '#ff3b30';
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
@@ -752,6 +689,7 @@
       cv.addEventListener('pointermove', (e) => {
         if (!st.penDrawing) return;
         const [x, y] = pos(e);
+        grow(x, y);
         ctx.lineTo(x, y);
         ctx.stroke();
       });
@@ -759,35 +697,15 @@
       cv.addEventListener('pointercancel', () => { st.penDrawing = false; });
     }
 
-    // Refine & Gate
-    document.querySelectorAll('[data-sprefm]').forEach((b) => {
-      b.addEventListener('click', () => {
-        st.refineMode = b.dataset.sprefm;
-        document.querySelectorAll('[data-sprefm]').forEach((x) => x.classList.toggle('active', x === b));
-      });
-    });
+    // Gate
     $('btn-spr-gate').addEventListener('click', runGateJob);
-    $('btn-spr-refine').addEventListener('click', submitRefine);
     $('btn-spr-run-ci').addEventListener('click', async () => {
       await B().api('/api/checks/run', { method: 'POST', body: { target: 'sprites' } });
       B().toast('Checagens de sprites iniciadas.');
       B().pollJobs();
     });
 
-    // Pair browser controls
-    document.querySelectorAll('[data-pkind]').forEach((b) => {
-      b.addEventListener('click', () => {
-        st.pairKind = b.dataset.pkind;
-        document.querySelectorAll('[data-pkind]').forEach((x) => x.classList.toggle('active', x === b));
-        loadPair(1);
-      });
-    });
-    $('spr-pair-search').addEventListener('input', (e) => { st.pairQuery = e.target.value; loadPair(1); });
-    $('btn-spr-pair-prev').addEventListener('click', () => { if (st.pairPage > 1) loadPair(st.pairPage - 1); });
-    $('btn-spr-pair-next').addEventListener('click', () => {
-      if (st.pairData && st.pairPage < st.pairData.total_pages) loadPair(st.pairPage + 1);
-    });
   }
 
-  window.ForgeSprites = { activate, reload, selectSprite };
+  window.ForgeSprites = { activate, reload, selectSprite, mark, show: loadList, shortcuts: () => (st.overview && st.overview.shortcuts) || [], openPair: (o) => switchSubview('pair', o) };
 })();

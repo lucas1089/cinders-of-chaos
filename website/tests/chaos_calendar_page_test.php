@@ -64,8 +64,15 @@ foreach (array('2026-11-10T12:00:00-03:00', '2026-12-01T00:00:00-03:00') as $whe
 	$v = chaos_calendar_view($d, $t($when));
 	check($v['next'] !== null && $v['next']['id'] === 'beta3', "on $when the next is the January beta");
 }
-check(chaos_calendar_fmt($byId['beta3']['start'], 'pt-BR') === '29/01/2027 15:00 (UTC-3)', 'beta 3: 29/01/2027 15:00');
-foreach (array('2027-02-22T00:00:00-03:00', '2031-01-01T00:00:00-03:00') as $when) {
+check(chaos_calendar_fmt($byId['beta3']['start'], 'pt-BR') === '29/01/2027 14:00 (UTC-3)', 'beta 3: 29/01/2027 14:00');
+check(chaos_calendar_fmt($byId['beta3']['end'], 'pt-BR') === '28/02/2027 23:00 (UTC-3)', 'beta 3: ends 28/02/2027 23:00');
+// the opening is 17:00 UTC: next until the second before, no longer next at the opening itself
+$opens = gmmktime(17, 0, 0, 1, 29, 2027);
+$v = chaos_calendar_view($d, $opens - 1);
+check($v['next'] !== null && $v['next']['id'] === 'beta3', 'a second before the opening the January beta is still next');
+check(chaos_calendar_view($d, $opens)['next'] === null, 'at the opening the January beta is no longer next');
+check($t($byId['beta3']['end']) === gmmktime(2, 0, 0, 3, 1, 2027), 'beta 3 ends at 02:00 UTC of 1 March');
+foreach (array('2027-02-28T22:59:59-03:00', '2027-02-28T23:00:00-03:00', '2027-03-01T00:00:00-03:00', '2031-01-01T00:00:00-03:00') as $when) {
 	$v = chaos_calendar_view($d, $t($when));
 	check($v['next'] === null, "open: no next event on $when (a soon event is never next)");
 	check($v['seasons'][0]['state'] === 'soon' && $v['seasons'][0]['soon'] === true && $v['seasons'][0]['known'] === false, "open: Season 1 is soon on $when, never running by itself");
@@ -133,26 +140,26 @@ foreach (array('pt-BR' => 'Seu personagem é permanente, as temporadas são opci
 
 // O829: the scheduled mini-events, worked out by the server's rule (minievents_core.lua) from the data
 $mini = $d['miniEvents'];
-check(count($mini['slots']) === 9 && $mini['slots'][0] === '00:30' && !empty($mini['enabled']), 'mini-events: nine slots from 00:30');
-// 2026-12-01 21:00 Brasilia = Brasilia day 20788: the next is 22:30 today, then 00:30, then 08:30 (the quiet night between)
+check(count($mini['slots']) === 9 && $mini['slots'][0] === '00:00' && !empty($mini['enabled']), 'mini-events: nine slots from 00:00');
+// 2026-12-01 21:00 Brasilia = Brasilia day 20788: the next is 23:00 today, then 00:00, then 08:00 (the quiet night between)
 $at = $t('2026-12-01T21:00:00-03:00');
 $list = chaos_calendar_minievents($mini, $at, 6);
 check(count($list) === 6, 'mini-events: six listed');
-check(chaos_calendar_fmt($list[0]['iso'], 'pt-BR') === '01/12/2026 22:30 (UTC-3)', 'mini-events: 22:30 next');
-check(chaos_calendar_fmt($list[1]['iso'], 'pt-BR') === '02/12/2026 00:30 (UTC-3)', 'mini-events: then 00:30');
-check(chaos_calendar_fmt($list[2]['iso'], 'pt-BR') === '02/12/2026 08:30 (UTC-3)', 'mini-events: then 08:30, after the quiet night');
+check(chaos_calendar_fmt($list[0]['iso'], 'pt-BR') === '01/12/2026 23:00 (UTC-3)', 'mini-events: 23:00 next');
+check(chaos_calendar_fmt($list[1]['iso'], 'pt-BR') === '02/12/2026 00:00 (UTC-3)', 'mini-events: then 00:00');
+check(chaos_calendar_fmt($list[2]['iso'], 'pt-BR') === '02/12/2026 08:00 (UTC-3)', 'mini-events: then 08:00, after the quiet night');
 $rot = $mini['rotation'];
 check($list[0]['kind'] === $rot[(20788 * 9 + 8) % count($rot)], 'mini-events: the rotation of the server (day x slots + slot)');
 check($list[1]['kind'] === $rot[(20789 * 9) % count($rot)], 'mini-events: the next day goes on with the rotation');
 check($list[0]['kind'] !== $list[1]['kind'] && $list[1]['kind'] !== $list[2]['kind'], 'mini-events: no kind twice in a row');
-$run = chaos_calendar_minievents($mini, $t('2026-12-01T22:35:00-03:00'), 2);
-check($run[0]['running'] === true && chaos_calendar_fmt($run[0]['iso'], 'en') === '1 Dec 2026, 22:30 (UTC-3)', 'mini-events: one that started is listed as running');
+$run = chaos_calendar_minievents($mini, $t('2026-12-01T23:05:00-03:00'), 2);
+check($run[0]['running'] === true && chaos_calendar_fmt($run[0]['iso'], 'en') === '1 Dec 2026, 23:00 (UTC-3)', 'mini-events: one that started is listed as running');
 check(chaos_calendar_minievents(array_merge($mini, array('enabled' => false)), $at) === array(), 'mini-events: none while the schedule is off');
 check(chaos_calendar_minievents(array(), $at) === array(), 'mini-events: none without data');
 $enM = chaos_render_page('calendar', 'en', $at);
 $ptM = chaos_render_page('calendar', 'pt-BR', $at);
-check(strpos($enM, 'id="chaos-calendar-minievents"') !== false && strpos($enM, 'Scheduled mini-events') !== false && strpos($enM, '1 Dec 2026, 22:30 (UTC-3)') !== false, 'mini-events: the page en lists them');
-check(strpos($ptM, 'Mini-eventos programados') !== false && strpos($ptM, 'minutos') !== false && strpos($ptM, '01/12/2026 22:30 (UTC-3)') !== false, 'mini-events: the page pt-BR lists them');
+check(strpos($enM, 'id="chaos-calendar-minievents"') !== false && strpos($enM, 'Scheduled mini-events') !== false && strpos($enM, '1 Dec 2026, 23:00 (UTC-3)') !== false, 'mini-events: the page en lists them');
+check(strpos($ptM, 'Mini-eventos programados') !== false && strpos($ptM, 'minutos') !== false && strpos($ptM, '01/12/2026 23:00 (UTC-3)') !== false, 'mini-events: the page pt-BR lists them');
 
 // links
 $setup = (string)file_get_contents(CHAOS_TEST_REPO . '/website/setup/chaos_setup.php');

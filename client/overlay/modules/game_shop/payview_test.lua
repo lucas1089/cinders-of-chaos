@@ -39,7 +39,7 @@ if f then
     eq(ten, sen, 'terms = server ' .. status); eq(tpt, toCp1252(spt), 'terms pt = server in cp1252 ' .. status)
   end
 else
-  print('note: server folder not found, notice compared to the server skipped')
+  error('the server folder of the repository was not found')
 end
 for _, s in ipairs({ V.NOTICE_PT, V.NOTICE_EN, (select(2, V.thanks(1))), select(2, V.terms()), select(2, V.terms('credited')) }) do
   ok(not s:find('[\128-\159]'), 'only Latin-1 letters (cp1252 safe): ' .. s)

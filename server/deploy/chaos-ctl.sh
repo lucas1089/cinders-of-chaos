@@ -356,7 +356,7 @@
 #                               Pack and the creator bonus against it (open: they wait, OK), client guard key and mode (presence
 #                               only, the key is never printed), the launch patch notes (skipped while open), counts of players /
 #                               accounts / coins in the database,
-#                               the newest backup, the checkout. --json: one JSON line. Changes nothing
+#                               the newest backup, its copy off this machine, the checkout. --json: one JSON line. Changes nothing
 #                               (server/deploy/launch_check.py)
 #   gm-logs [N] [PLAYER]        staff logs: "@staff" (names with a log), "@files" (SERVER/data/logs), "@commands PLAYER"
 #                               (the newest N lines of the base server's "<PLAYER> commands.log", newest first) and
@@ -546,6 +546,7 @@
 #   discord-bot set NAME        saves one setting into the env file, the value on stdin (one line, checked per NAME, never
 #                               printed, never on a command line). NAME: DISCORD_TOKEN ANTHROPIC_API_KEY DISCORD_OWNER_ID
 #                               DISCORD_BUGS_CHANNEL_ID DISCORD_PATCH_CHANNEL_ID DISCORD_GUILD_ID DISCORD_ADMIN_ROLE_ID
+#                               DISCORD_SUGGESTIONS_CHANNEL_ID (O1096; empty: the id in bot_core.py)
 #                               DISCORD_BOT_MODEL DISCORD_BOT_PATCH_AUTO (preview|publish|off: the patch notes after a
 #                               server update, default publish). Empty input removes the line. A running bot restarts
 #   discord-bot start | stop | restart
@@ -1230,7 +1231,7 @@ BOTLOG=$(setting CHAOS_BOT_LOG /var/log/chaos/discord-bot.log)
 BOTPY=$(setting CHAOS_BOT_PYTHON python3)
 BOTUNIT=chaos-discordbot
 BOT_REQUIRED="DISCORD_TOKEN ANTHROPIC_API_KEY DISCORD_OWNER_ID DISCORD_BUGS_CHANNEL_ID DISCORD_PATCH_CHANNEL_ID"
-BOT_KEYS="$BOT_REQUIRED DISCORD_GUILD_ID DISCORD_ADMIN_ROLE_ID DISCORD_BOT_MODEL DISCORD_BOT_PATCH_AUTO DISCORD_BOT_SITE_URL"
+BOT_KEYS="$BOT_REQUIRED DISCORD_SUGGESTIONS_CHANNEL_ID DISCORD_GUILD_ID DISCORD_ADMIN_ROLE_ID DISCORD_BOT_MODEL DISCORD_BOT_PATCH_AUTO DISCORD_BOT_SITE_URL"
 BOTSYNC=chaos-discordbot-sync
 # whether KEY has a non-empty value in the bot's env file (the value is never printed)
 bot_has() { grep -q -- "^$1=[^[:space:]]" "$BOTENV" 2>/dev/null; }
@@ -2326,7 +2327,7 @@ print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
     [ -x "$REPO/server/deploy/chaos_update.sh" ] || die "no $REPO/server/deploy/chaos_update.sh"
     mkdir -p "$(dirname "$ULOG")"
     : > "$ULOG"
-    setsid "$REPO/server/deploy/chaos_update.sh" "${args[@]}" --yes >> "$ULOG" 2>&1 < /dev/null &
+    CHAOS_WORK_DIR=$WORKDIR setsid "$REPO/server/deploy/chaos_update.sh" "${args[@]}" --yes >> "$ULOG" 2>&1 < /dev/null &
     echo "started ($cmd ${args[*]}); follow it with: chaos-ctl.sh update-log"
     ;;
   update-log)
@@ -5435,7 +5436,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
       install)
         [ $# -eq 0 ] || die "discord-bot install (no arguments)"
         bsrc="$REPO/server/deploy/discord_bot"
-        for bf in bot.py bot_core.py claude_client.py changes_export.py requirements.txt .env.example; do
+        for bf in bot.py bot_core.py suggest_core.py claude_client.py changes_export.py requirements.txt .env.example; do
           [ -f "$bsrc/$bf" ] || die "no $bsrc/$bf (update the repository checkout first: update-apply)"
         done
         [ -f "$REPO/server/deploy/$BOTUNIT.service" ] || die "no $REPO/server/deploy/$BOTUNIT.service"
@@ -5460,7 +5461,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         install -d -m 0750 -o "$BOTUSER" -g "$BOTGROUP" "$BOTDATA" || die "cannot create $BOTDATA"
         install -d -m 0755 "$(dirname "$BOTLOG")" "$(dirname "$BOTENV")" || die "cannot create the log or settings folder"
         bchanged=0
-        for bf in bot.py bot_core.py claude_client.py changes_export.py; do
+        for bf in bot.py bot_core.py suggest_core.py claude_client.py changes_export.py; do
           if ! cmp -s "$bsrc/$bf" "$BOTDIR/app/$bf"; then
             install -m 0644 "$bsrc/$bf" "$BOTDIR/app/$bf" || die "cannot install $bf"
             bchanged=1

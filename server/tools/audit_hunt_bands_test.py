@@ -4,6 +4,8 @@ import re
 import shutil
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -38,7 +40,7 @@ check(B.tight_band(dict(level=25, lo=15, hi=60)) == (16, 38), 'tight band: level
 try:
     import numpy as np
 except ImportError:
-    print('numpy missing: the spawn tests are skipped')
+    testskip.skip('numpy', 'the spawn tests')
     sys.exit(1 if fails else 0)
 levels = {'rat': 5, 'wolf': 10, 'demon': 120, 'hydra': 140, 'troll': 12, 'ghost': 0}
 exps = {k: 1.0 for k in levels}

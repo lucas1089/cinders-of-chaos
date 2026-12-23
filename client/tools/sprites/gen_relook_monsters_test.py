@@ -74,8 +74,10 @@ def main():
     check(A.words_problems() == [], 'words: %s' % A.words_problems())
     check(A.monster_problems() == [], 'monsters: %s' % A.monster_problems())
     check(A.write_map(check=True) == [], 'monster_relook_looks.csv is current')
-    check([r[2] for r in A.map_rows()] == [3744, 3745, 3746, 1041, 3280, 3348, 3119], 'the map: outfits 3744-3746, then the stock looks')
-    check([r[1] for r in A.map_rows()] == [2687, 1049, 567, 1041, 3183, 3332, 603], 'the old looks are the committed pool looks')
+    check([r[2] for r in A.map_rows()] == [3744, 3745, 3746, 1041, 3280, 3348, 3119, 3238, 3233, 3217, 3257, 3268, 3265, 3355, 3318, 3346, 3220, 3258],
+          'the map: outfits 3744-3746, then the stock looks')
+    check([r[1] for r in A.map_rows()] == [2687, 1049, 567, 1041, 3183, 3332, 603, 3234, 2223, 2220, 2219, 1530, 1500, 2224, 2832, 2221, 1500, 1499],
+          'the old looks are the committed pool looks')
     t = A.rows()
     check([int(r['new']) for r in t] == [3744, 3745, 3746], 'outfits 3744..3746 after the 3,743 of pair 85')
     check(A.FIRST_NEW == 3744 and A.PAIR == 86, 'pair 86 from outfit 3744')

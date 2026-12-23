@@ -28,18 +28,9 @@ local function readFile(path)
 	return s
 end
 
-local STOCK = readFile("tests/fixtures/base_crafting/1crafting_mod.lua")
-if not STOCK then
-	print("base_crafting_bonus_test: fixture missing, skipped")
-	return
-end
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("base_crafting_bonus_test: python3 not found, skipped")
+local STOCK = assert(readFile("tests/fixtures/base_crafting/1crafting_mod.lua"), "the fixture is in the repository")
+local SKIP = dofile("../tools/ci/testskip.lua")
+if not SKIP.python("base_crafting_bonus_test.lua", "the whole test") then
 	return
 end
 

@@ -68,4 +68,16 @@ assertEq(callbacks.onGainExperience(nil, monster, 100, 100), 200, "wednesday dou
 assertEq(callbacks.onGainExperience(nil, player, 100, 100), 100, "non-monster xp untouched")
 os.time = realTime
 
+-- O1064: a line that names a campaign place, in the reader's language
+do
+  local t = at(2026, 10, 8)
+  E.dynamic.test = {id = "test", name = "Victory", description = "in Campos de Varn (15-35)", untilTime = t + 60}
+  local function reader(id, stored)
+    return {getId = function() return id end, getStorageValue = function(_, k) return k == ChaosI18n.STORAGE and stored or -1 end}
+  end
+  assertEq(E.describeActive(t, reader(901, -1))[1], "Victory: in Varn's Fields (15-35)", "English reader")
+  assertEq(E.describeActive(t, reader(902, 1))[1], "Victory: in Campos de Varn (15-35)", "pt-BR reader")
+  E.dynamic.test = nil
+end
+
 print("events_schedule_test: ok")

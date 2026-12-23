@@ -14,6 +14,8 @@ import shutil
 import sys
 import tempfile
 from contextlib import redirect_stdout
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -240,7 +242,7 @@ def main():
         import numpy  # noqa: F401
         from PIL import Image  # noqa: F401
     except ImportError:
-        print('fx_feet_test: numpy / Pillow missing, skipped')
+        testskip.skip('numpy and Pillow', 'the whole test')
         return 0
     test_committed()
     test_rule()

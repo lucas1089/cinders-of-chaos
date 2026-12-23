@@ -94,6 +94,7 @@ STAGES = ('opened', 'ready', 'direct', 'filled', 'request-7171', 'connected-7171
           'list', 'play', 'selected', 'connected-7172', 'started', 'map', 'stable',
           'empty', 'dialog')
 EVENTS = STAGES + ('unexpected', 'probe-error', 'login-error', 'connection-error',
+                   'connection-closed',
                    'game-ended', 'timeout')
 CLIENT = {('login-bytes: ' + key).encode(): key for key in EVENTS}
 CLIENT.update({f'ERROR: Game login RSA block exceeds capacity ({size} > 128 bytes)'.encode():
@@ -106,6 +107,8 @@ def server_lines(lines):
     for line in lines:
         if b'Server Online' in line:
             yield 'Server Online'
+        elif b'disconnected for exceeding packet per second limit' in line:
+            yield 'disconnected for exceeding packet per second limit'
         elif b'[ClientGuard]' in line:
             for key in ('no answer to the client check within 10 s', 'game login refused',
                         'login refused', 'kicked'):

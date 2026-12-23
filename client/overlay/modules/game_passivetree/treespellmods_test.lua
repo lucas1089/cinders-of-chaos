@@ -111,7 +111,7 @@ if f then
     end
   end
 else
-  print('note: server/data not found, the rows were not compared with chaos_spell_masteries_config.lua')
+  error('server/data of the repository was not found')
 end
 
 -- O686 phase 6b: the combo masteries. Every comboMod effect of a mastery node has a kind and a text, one a node, and the numbers of the
@@ -169,7 +169,7 @@ if cf then
     eq(effect and effect.customStats.comboMod, c.id, c.name .. ': its place in node ' .. c.node)
   end
 else
-  print('note: server/data not found, the combo masteries were not compared with spell_combos_config.lua')
+  error('server/data of the repository was not found')
 end
 
 if fails > 0 then

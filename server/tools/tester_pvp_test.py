@@ -326,13 +326,9 @@ eq(PVP.clean_statements({'chaos_arena_ratings'}, []), [], 'no ids: nothing')
 
 ok(PVP.duel_asked('x1?') and PVP.duel_asked('bora x1?') and PVP.duel_asked('duel?') and not PVP.duel_asked('x1') and not PVP.duel_asked('oi?'),
    'a duel asked in chat')
-try:
-    import check_names as CN
-except ImportError:
-    CN = None
+import check_names as CN  # noqa: E402
 allw = [x for k in PVP.LINES.values() for lang in k.values() for x in lang]
-if CN is not None:
-    eq([x for x in allw if CN.name_hit(x)], [], 'no line names another game or server (check_names.py)')
+eq([x for x in allw if CN.name_hit(x)], [], 'no line names another game or server (check_names.py)')
 ok(all(len(x) <= 40 and x.encode('latin-1', 'replace').decode('latin-1') == x for x in allw), 'short lines in latin-1')
 eq([PVP.line('gg', random.Random(5)) for _ in range(3)], [PVP.line('gg', random.Random(5)) for _ in range(3)], 'seeded lines')
 

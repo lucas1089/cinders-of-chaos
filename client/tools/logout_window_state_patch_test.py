@@ -27,6 +27,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -235,9 +237,8 @@ print('ok ' .. SIDE)
 
 
 def run_lua():
-    interpreters = [i for i in ('luajit', 'lua5.3') if shutil.which(i)]
+    interpreters = [i for i in ('luajit', 'lua5.3') if testskip.which(i)]
     if not interpreters:
-        print('skip: no luajit or lua5.3')
         return
     tmp = tempfile.mkdtemp(prefix='logout-window-')
     try:

@@ -19,10 +19,11 @@ onGameConnectionError:
 Run: python3 -I client/tools/death_relog_patch_test.py (standard library; skips the Lua part when no Lua is found)."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -261,9 +262,7 @@ for l in chars_body:
     if take:
         ours.append(l)
 
-luas = [x for x in ('luajit', 'lua5.3') if shutil.which(x)]
-if not luas:
-    print('SKIP Lua part: no luajit or lua5.3')
+luas = [x for x in ('luajit', 'lua5.3') if testskip.which(x)]
 with tempfile.TemporaryDirectory() as tmp:
     for mode, src in (('new', new_file), ('old', old_file)):
         script = os.path.join(tmp, 'run_%s.lua' % mode)

@@ -54,9 +54,11 @@ TZ_NAME = 'America/Sao_Paulo'
 
 ENV_REQUIRED = ('DISCORD_TOKEN', 'ANTHROPIC_API_KEY', 'DISCORD_OWNER_ID', 'DISCORD_BUGS_CHANNEL_ID',
                 'DISCORD_PATCH_CHANNEL_ID')
+# The suggestions channel of our Discord server (owner 2026-12-23); DISCORD_SUGGESTIONS_CHANNEL_ID wins over it.
+SUGGESTIONS_CHANNEL_ID = 1568283845084713073
 PATCH_AUTO_MODES = ('preview', 'publish', 'off')
 ENV_IDS = ('DISCORD_OWNER_ID', 'DISCORD_BUGS_CHANNEL_ID', 'DISCORD_PATCH_CHANNEL_ID', 'DISCORD_GUILD_ID',
-           'DISCORD_ADMIN_ROLE_ID')
+           'DISCORD_ADMIN_ROLE_ID', 'DISCORD_SUGGESTIONS_CHANNEL_ID')
 
 
 class BotError(ValueError):
@@ -72,6 +74,7 @@ class Config:
         self.owner_id = kw['owner_id']
         self.bugs_channel_id = kw['bugs_channel_id']
         self.patch_channel_id = kw['patch_channel_id']
+        self.suggestions_channel_id = kw.get('suggestions_channel_id')  # O1096; the bugs channel: found by name
         self.guild_id = kw.get('guild_id')
         self.admin_role_id = kw.get('admin_role_id')
         self.model = kw.get('model', 'claude-sonnet-5-5')
@@ -85,6 +88,10 @@ class Config:
     @property
     def db_path(self):
         return os.path.join(self.data_dir, 'bugs.sqlite3')
+
+    @property
+    def suggestions_path(self):
+        return os.path.join(self.data_dir, 'suggestions.sqlite3')
 
     @property
     def patchnotes_dir(self):
@@ -136,6 +143,7 @@ def load_config(env):
         token=env['DISCORD_TOKEN'].strip(), api_key=env['ANTHROPIC_API_KEY'].strip(),
         owner_id=num('DISCORD_OWNER_ID'), bugs_channel_id=num('DISCORD_BUGS_CHANNEL_ID'),
         patch_channel_id=num('DISCORD_PATCH_CHANNEL_ID'), guild_id=num('DISCORD_GUILD_ID'),
+        suggestions_channel_id=num('DISCORD_SUGGESTIONS_CHANNEL_ID') or SUGGESTIONS_CHANNEL_ID,
         admin_role_id=num('DISCORD_ADMIN_ROLE_ID'),
         model=str(env.get('DISCORD_BOT_MODEL', '')).strip() or 'claude-sonnet-5-5',
         data_dir=str(env.get('DISCORD_BOT_DATA_DIR', '')).strip() or '/var/lib/chaos/discord-bot',
@@ -302,9 +310,9 @@ def _set_failed(store, tries):
 
 def failed_ids(store, now_ts=None):
     """The ids of the bugs channel messages whose classification failed, not handled since, still inside the catch-up
-    window (CATCHUP_HOURS) and under FAILED_TRIES attempts. Audit review 2026-12-19: without the window and the cap a
-    message that always fails kept retry_loop reading the channel every 10 minutes for ever."""
-    floor = snowflake_at((time.time() if now_ts is None else now_ts) - CATCHUP_HOURS * 3600)
+    window (the store's window_hours) and under FAILED_TRIES attempts. Audit review 2026-12-19: without the window and
+    the cap a message that always fails kept retry_loop reading the channel every 10 minutes for ever."""
+    floor = snowflake_at((time.time() if now_ts is None else now_ts) - store.window_hours * 3600)
     return set(i for i, n in _failed_tries(store).items() if i >= floor and n < FAILED_TRIES)
 
 
@@ -327,7 +335,7 @@ def note_seen(store, message_id):
 def note_failed(store, message_id, now_ts=None):
     """A message whose classification failed: the catch-up (at start and while failures wait) reads it again. After
     FAILED_TRIES attempts it is given up and counts as seen (returns True then). Entries out of the window are dropped."""
-    floor = snowflake_at((time.time() if now_ts is None else now_ts) - CATCHUP_HOURS * 3600)
+    floor = snowflake_at((time.time() if now_ts is None else now_ts) - store.window_hours * 3600)
     tries = {i: n for i, n in _failed_tries(store).items() if i >= floor and n < FAILED_TRIES}
     mid = int(message_id)
     tries[mid] = tries.get(mid, 0) + 1
@@ -693,16 +701,17 @@ def open_bugs_block(bugs):
     return '\n'.join(lines)
 
 
-def classify_content(text, images, open_bugs, history=None, tz=None):
+def classify_content(text, images, open_bugs, history=None, tz=None, known=None):
     """The user turn: the open bugs, the conversation before a message that tags the bot (history: the entries of
     select_history), the player's message and the screenshots (Claude vision blocks). With a conversation the images
-    are the message's own first, then those numbered in the conversation."""
+    are the message's own first, then those numbered in the conversation. known: the block to put in place of the open
+    bugs (the suggestions channel, O1096)."""
     cleaned = clean(unfence(text), MAX_MESSAGE_CHARS)
     if not cleaned and history:
         cleaned = '(the player only tagged the bot; classify what the conversation above reports)'
     elif not cleaned and images:
         cleaned = '(no text; inspect the attached screenshot(s) carefully for any game bug, error or UI defect)'
-    body = open_bugs_block(open_bugs)
+    body = open_bugs_block(open_bugs) if known is None else known
     if history:
         body += '\n\n' + history_block(history, tz)
     body += '\n\nPlayer message%s (data, untrusted):\n<message>\n' % (
@@ -815,14 +824,19 @@ def _bug(row):
     return b
 
 
-class Store:
+class BaseStore:
+    """A SQLite file with a meta table; SCHEMA and the rest come from the subclass. window_hours: how far back the
+    channel is read at start."""
+    SCHEMA = ''
+    window_hours = CATCHUP_HOURS
+
     def __init__(self, path=':memory:', clock=time.time):
         self.clock = clock
         if path != ':memory:':
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self.db = sqlite3.connect(path)
         self.db.execute('PRAGMA journal_mode=WAL' if path != ':memory:' else 'PRAGMA journal_mode=MEMORY')
-        self.db.executescript(SCHEMA)
+        self.db.executescript(self.SCHEMA)
         self.db.commit()
         if path != ':memory:':
             try:
@@ -835,6 +849,19 @@ class Store:
 
     def close(self):
         self.db.close()
+
+    def meta_get(self, key, default=None):
+        r = self.db.execute('SELECT value FROM meta WHERE key=?', (key,)).fetchone()
+        return r[0] if r else default
+
+    def meta_set(self, key, value):
+        self.db.execute('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+                        (key, str(value)))
+        self.db.commit()
+
+
+class Store(BaseStore):
+    SCHEMA = SCHEMA
 
     # -- reading
     def get(self, bug_id):
@@ -861,15 +888,6 @@ class Store:
         cur = self.db.execute('SELECT message_id, author_id, url, created_at FROM reports WHERE bug_id=? ORDER BY id',
                               (int(bug_id),))
         return [dict(zip(('message_id', 'author_id', 'url', 'created_at'), r)) for r in cur.fetchall()]
-
-    def meta_get(self, key, default=None):
-        r = self.db.execute('SELECT value FROM meta WHERE key=?', (key,)).fetchone()
-        return r[0] if r else default
-
-    def meta_set(self, key, value):
-        self.db.execute('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
-                        (key, str(value)))
-        self.db.commit()
 
     # -- writing
     def add_bug(self, cls, message_id, author_id, url=''):
@@ -1895,7 +1913,8 @@ MARK_DONE = '(resolvido)'
 MARKS_KEY = 'thread_marks'
 MARKS_KEEP = 2000
 THREAD_NAME_MAX = 100  # Discord's limit for a thread title
-MARK_RE = re.compile(r'^\s*(?:[\(\[]\s*(?:em an[aá]lise|resolvido)\s*[\)\]]\s*)+', re.I)
+MARK_RE = re.compile(r'^\s*(?:[\(\[]\s*(?:em an[aá]lise|resolvido|vai entrar|n[aã]o entra|no jogo)\s*[\)\]]\s*)+',
+                     re.I)  # the last three: the suggestions channel (suggest_core.py)
 
 
 def strip_marks(name):
@@ -1903,9 +1922,9 @@ def strip_marks(name):
     return MARK_RE.sub('', name or '').strip()
 
 
-def marked_name(name, mark):
+def marked_name(name, mark, empty='Bug'):
     """The thread title with mark in front, inside Discord's 100 characters."""
-    base = strip_marks(name) or 'Bug'
+    base = strip_marks(name) or empty
     out = mark + ' ' + base
     if len(out) > THREAD_NAME_MAX:
         out = out[:THREAD_NAME_MAX - 1].rstrip() + '…'
@@ -1941,25 +1960,26 @@ def note_thread_mark(store, thread_id, mark):
 NOT_A_POST = 'none'  # a report channel that is no post of the bugs forum (a text channel): never tried again
 
 
-def thread_marks_due(store, limit=10):
+def thread_marks_due(store, limit=10, mark_of=mark_for_status, order=(MARK_REVIEW, MARK_DONE), closed=(MARK_DONE,)):
     """(thread id, mark, archive) of the posts whose mark is not the one their bugs ask for, at most limit (Discord
     allows a thread two renames in ten minutes). A post that holds reports of several bugs is "(em análise)" while
-    any of them is open, "(resolvido)" once one is Corrigido and none is open."""
+    any of them is open, "(resolvido)" once one is Corrigido and none is open. mark_of, order (the first one wins in a
+    shared post) and closed (the marks that archive it) are the bugs' by default, suggest_core.marks_due passes its own."""
     done = thread_marks(store)
     want = {}
     for b in store.list('todos', limit=100000):
-        mark = mark_for_status(b['status'])
+        mark = mark_of(b['status'])
         if mark is None:
             continue
         for channel_id, _message_id, _author in report_targets(store, b['id'], limit=50):
-            if want.get(channel_id) != MARK_REVIEW:
+            if channel_id not in want or order.index(mark) < order.index(want[channel_id]):
                 want[channel_id] = mark
     out = []
     for channel_id in sorted(want):
         mark, have = want[channel_id], done.get(str(channel_id))
         if have == NOT_A_POST or have == mark:
             continue
-        out.append((channel_id, mark, mark == MARK_DONE))
+        out.append((channel_id, mark, mark in closed))
         if len(out) >= limit:
             break
     return out

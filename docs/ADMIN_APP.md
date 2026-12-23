@@ -331,7 +331,7 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   nunca na linha de comando nem em log, e vira hash PBKDF2 como o site grava. O personagem se cria no client ou no site.
 - **Mini-eventos** (O829; Comandos > Ações rápidas > Jogadores > cartão Mini-eventos > Estado: `minievent-status`; no app
   desktop: Jogadores > Mini-eventos > Estado): o evento curto de agora (tipo, fase, fim, inscritos) e os próximos horários em
-  horário de Brasília (00:30 e de 2 em 2 horas das 08:30 às 22:30). Só leitura. Começar, parar ou escolher o próximo é no
+  horário de Brasília (08:00, 10:00, 12:00, 13:00, 14:00, 16:00, 17:00, 23:00 e 00:00). Só leitura. Começar, parar ou escolher o próximo é no
   jogo, com o comando de staff `/minievent start TIPO`, `/minievent stop` ou `/minievent next TIPO`. Detalhes:
   server/README.md "Scheduled mini-events (O829)". O cartão é novo: o app instalado precisa da versão nova (Config >
   Atualização do app); o comando funciona pelo SSH sem isso.
@@ -349,6 +349,8 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   volta. Iniciar recusa com `config-missing` e os nomes que faltam. Levar patch notes ao jogo copia os arquivos novos para
   `data/patchnotes`. O campo Endereço do site (O951, `discord-bot set DISCORD_BOT_SITE_URL`) dá o link e o logo do post dos patch
   notes; Instalar já copia do ajuste do site, o campo é só para trocar (precisa de um APK novo: Config > Atualização do app).
+  O bot também lê o canal de sugestões (O1096): acha pelo nome, ou pelo campo Id do canal de sugestões (`discord-bot set
+  DISCORD_SUGGESTIONS_CHANNEL_ID`; no Android precisa de um APK novo, no desktop é o Guardar ajuste).
   Passo a passo para o dono: `server/deploy/discord_bot/README.md`. O app precisa ser recompilado para ter o cartão.
 - **Pagamentos (doações)** (`pay-status`, `pay-set NOME`, `pay-test`, `pay-enable`, `pay-disable`, O413; aba Comandos >
   Ações rápidas > Discord e pagamentos > cartão Pagamentos (doações); no desktop, VPS e manutenção > Pagamentos (doações)): um campo por chave
@@ -381,7 +383,7 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   teste, fuso horário, `maxPlayers`, a data do lançamento (`launch_config.lua`; "em aberto" é um aviso: "nenhuma data de lançamento
   definida"), datas da Season 1, da temporada PvP, do Founder Pack e do bônus dos criadores contra ela, chave e modo do guarda do client (só presença: a chave nunca aparece), o PvP do mundo (`worldType = "pvp"` com o PvP por
   escolha ligado e `protectionLevel` exatamente 50 nos dois modos; `no-pvp` é aviso, a contingência do F4; PvP aberto é falha), patch notes do lançamento,
-  contagens do banco (sem nomes), backup de menos de 24 horas e a versão instalada. Copiar leva o resultado para o
+  contagens do banco (sem nomes), backup de menos de 24 horas, cópia fora da máquina (`offsite`) e a versão instalada. Copiar leva o resultado para o
   clipboard. No mesmo cartão, **Conferir beta** aceita moedas iniciais ligadas (`launch-check --beta`).
   As demais regras continuam iguais. Se o botão faltar, use Config > Atualização do app. No desktop: VPS e manutenção > Conferir lançamento > Conferir
   (as linhas do próprio comando). Detalhes das regras: server/README.md "Launch check (O440)". A linha `mc_salt` falha

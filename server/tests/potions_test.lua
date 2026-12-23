@@ -313,14 +313,8 @@ local STOCK = table.concat({
 	""
 }, "\r\n")
 
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then
-	python:close()
-end
-if not hasPython then
-	print("potions_test: python3 not found, the stock script part skipped")
-else
+local SKIP = dofile("../tools/ci/testskip.lua")
+if SKIP.python("potions_test.lua", "the stock script part") then
 	local function runPatch(text, fn)
 		local path = os.tmpname()
 		local f = assert(io.open(path, "wb"))

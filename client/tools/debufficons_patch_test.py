@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLIENT = os.path.dirname(HERE)
@@ -103,7 +105,7 @@ def main():
     # the dataset entry in Lua
     m = re.search(r'^  debuffIcons = \{\n(.*?)\n  \},$', plus, re.S | re.M)
     check(m is not None, 'dataset entry found')
-    lua = shutil.which('luajit') or shutil.which('lua5.3')
+    lua = testskip.which('luajit', 'lua5.3')
     if m and lua:
         prog = ('local calls = {}\nmodules = {game_debufficons = {onOption = function(n, v) calls[#calls + 1] = n .. "=" .. '
                 'tostring(v) end}}\nlocal e = {\n' + m.group(1) + '\n}\nassert(e.value == true)\nassert(e.apply(false) == true)\n'
@@ -135,7 +137,7 @@ def main():
         check(r.returncode == 0, 'patch applies with --fuzz=0: %s %s' % (r.stdout, r.stderr))
     finally:
         shutil.rmtree(tmp)
-    base = os.environ.get('BASE_TREE')
+    base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
     if base:
         r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-d', base, '-i', os.path.join(PATCHES, NAME)],
                            capture_output=True, text=True)

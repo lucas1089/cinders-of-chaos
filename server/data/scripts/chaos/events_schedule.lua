@@ -147,7 +147,7 @@ function E.describeActive(t, player)
 		if type(event.describe) == "function" then
 			lines[#lines + 1] = event.describe(player)
 		else
-			lines[#lines + 1] = event.name .. ": " .. event.description
+			lines[#lines + 1] = Chaos.placeNames(player, event.name .. ": " .. event.description)
 		end
 	end
 	return lines

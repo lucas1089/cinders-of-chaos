@@ -268,7 +268,7 @@ if fh then
 		end
 	end
 else
-	print("(client tree not found: tooltip check skipped)")
+	error("the client tree of the repository did not load")
 end
 
 -- ------------------------------------------------------------------ Thief line rules
@@ -426,7 +426,7 @@ if okLib and ChaosNecro and ChaosNecro.minionFactor then
 	eq(select(2, NL.values(nec, f)), select(2, N.values(ncfg, f, 300, 100, 0.75)), "a spell's values with the keystone")
 	eq(a0 > select(2, NL.values(nec, f)), true, "lower than without")
 else
-	print("(necro_lib.lua not loadable without the engine here: its glue check skipped)")
+	error("necro_lib.lua did not load")
 end
 -- Scarred Discipline (Monk line): no dodge, chi from hits taken (one every 2 s), -10% at 3+ chi
 local sc = CT.fx.ksScarredDiscipline

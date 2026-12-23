@@ -10,10 +10,11 @@ Run: python3 -I server/tools/login_queue_patch_test.py
 """
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'src-patches')
@@ -66,7 +67,7 @@ def main():
     check(any('place {:d} of {:d} on the waiting list.' in l for l in added), 'the message names the length')
     check(any('priorityWaitList.size() + waitList.size()' in l for l in added), 'the length is both lists')
 
-    if shutil.which('patch'):
+    if testskip.which('patch'):
         with tempfile.TemporaryDirectory() as td:
             lines = []
             for start, body in hunks(text):
@@ -79,13 +80,11 @@ def main():
             r = subprocess.run(['patch', '-d', td, '-p1', '--fuzz=0', '-s', '-i', os.path.join(PATCHES, NAME)],
                                capture_output=True, text=True)
             check(r.returncode == 0, 'applies with --fuzz=0 on its own context: ' + r.stdout + r.stderr)
-        tree = os.environ.get('SRC_TREE')
+        tree = testskip.given('SRC_TREE', 'the run on the real server tree')
         if tree:
             r = subprocess.run(['patch', '-d', tree, '-p1', '--fuzz=0', '--dry-run', '-s', '-i',
                                 os.path.join(PATCHES, NAME)], capture_output=True, text=True)
             check(r.returncode == 0, 'dry run on SRC_TREE: ' + r.stdout + r.stderr)
-    else:
-        print('SKIP apply: no patch program')
 
     # the place rule: the front of the line is place 1, the priority list before the normal one
     prio, normal = [11, 12], [21, 22, 23]

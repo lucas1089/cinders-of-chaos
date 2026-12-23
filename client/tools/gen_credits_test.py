@@ -6,6 +6,8 @@ import os
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,14 +71,13 @@ ok('pt = "Segunda \\233"' in lua, 'pt-BR heading escaped')
 ok('{ name = "Alpha Pack", author = "Some Author", credit = "Alpha Pack - Some Author", use = "spells" },' in lua,
    'fields in a fixed order')
 for interp in ('luajit', 'lua5.3'):
+    if not testskip.which(interp):
+        continue
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, 'data.lua')
         with open(path, 'w') as f:
             f.write(lua + 'io.write(ChaosCreditsData[1].entries[2].name, "|", #ChaosCreditsData)\n')
-        try:
-            out = subprocess.run([interp, path], capture_output=True, check=True).stdout
-        except FileNotFoundError:
-            continue
+        out = subprocess.run([interp, path], capture_output=True, check=True).stdout
         ok(out == 'Béta "quoted" \\ pack|2'.encode('cp1252'), f'{interp} reads the cp1252 bytes: {out!r}')
 
 data = json.loads(G.json_data(sections))

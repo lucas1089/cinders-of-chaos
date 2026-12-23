@@ -96,6 +96,18 @@ SupportsText.LAYOUTS = {
   short = { name = 'short', window = 460, details = 248, info = 14, free = 14, freeTop = 0, socket = 56, text = 30,
     buttons = { 232, 32 }, button = 112, runesFrame = 52, runeInfo = 28, result = 28, resultBeside = true },
 }
+-- the header without the O451 free line: the free label keeps one pixel (the client gives a label of height 0 the height
+-- of its text again, 14 px, which pushed the third socket over the panel's edge onto the runes title: UI tour
+-- 2026-12-22) and the info label takes the rest, so the separator stays where it is
+SupportsText.NO_FREE = 1
+function SupportsText.infoAlone(info, free)
+  return info + free - SupportsText.NO_FREE
+end
+-- the height the socket panel's content needs in a layout (spellsupports.otui details: padding 4 each side, name 16,
+-- the gaps 2, the separator 1 between gaps of 4, three sockets 4 apart)
+function SupportsText.detailsHeight(l)
+  return 4 + 16 + 2 + l.info + l.freeTop + l.free + 4 + 1 + 4 + 3 * l.socket + 2 * 4 + 4
+end
 SupportsText.FRAME = 63 -- the window's title and frame (51 + 12)
 -- a socket's text: three lines of verdana-11px-rounded are 42 px (a 16 px glyph, then 13 px a line), two 29; the card
 -- pads 3 (SupportSocket). At 40 / 28 the fit test kept a line less: "...or drag a..." (UI tour 2026-12-10)

@@ -34,6 +34,7 @@ dofile("data/scripts/chaos/cursedchest_core.lua")
 ChaosCursedChest = ChaosCursedChest or {}
 local CC = ChaosCursedChest
 local K = ChaosCursedChestCore
+local VK = dofile("data/scripts/chaos/vaultkeys_core.lua") -- O1104
 CC.chests = CC.chests or {} -- "x:y:z" -> chest record
 CC.tagged = CC.tagged or {} -- monster id -> chest record (the event's monsters)
 CC.levels = CC.levels or {} -- monster id -> the hunting level the chest scaled it to (CC.levelOf)
@@ -886,8 +887,9 @@ end
 -- one player's roll. Returns the text pieces and where the rest went when the backpack was full ("inbox", "ground" or
 -- false). Every part is its own step: one that breaks (a missing item type, a crafting error) is logged and the other
 -- parts are still given, so a loot never ends empty and silent because of one bad roll.
-function CC.giveLoot(player, ch)
+function CC.giveLoot(player, ch, key)
 	local c = cfg()
+	key = key or {} -- O1104: the vault key this share is opened with (vaultkeys_config.lua)
 	local ev = ch.ev
 	local L = ChaosLoot
 	local level, players = ch.level, ev.players
@@ -916,6 +918,7 @@ function CC.giveLoot(player, ch)
 	end
 	try("gold", function()
 		local value = K.goldValue(c, level, players, rand)
+		value = value + math.floor(K.hourlyGold(c, level) * (key.gold or 0) / 60)
 		if value > 0 then
 			for _, coin in ipairs(K.coins(value)) do
 				note(giveStack(player, coin.id, coin.count))
@@ -925,7 +928,7 @@ function CC.giveLoot(player, ch)
 		end
 	end)
 	try("orbs", function()
-		stack(c.loot.chaosOrb.id, K.chaosOrbs(c, level, players, rand))
+		stack(c.loot.chaosOrb.id, K.chaosOrbs(c, level, players, rand) + (key.upheaval or 0))
 		if K.divineOrb(c, itemFind, players, rand) then
 			stack(c.loot.divineOrb.id, 1)
 		end
@@ -933,8 +936,14 @@ function CC.giveLoot(player, ch)
 	try("shards", function() stack(c.loot.shards.id, K.shardCount(c, level, players, rand)) end)
 	try("crafting orbs", function()
 		local orbCounts, order = {}, {}
-		for _, key in ipairs(K.orbKeys(c, rand)) do
-			local orb = ChaosCrafting and ChaosCrafting.orbByKey and ChaosCrafting.orbByKey[key]
+		local names = K.orbKeys(c, rand)
+		for _ = 1, key.orbs or 0 do
+			for _, name in ipairs(K.orbKeys(c, rand)) do
+				names[#names + 1] = name
+			end
+		end
+		for _, name in ipairs(names) do
+			local orb = ChaosCrafting and ChaosCrafting.orbByKey and ChaosCrafting.orbByKey[name]
 			if orb then
 				if not orbCounts[orb.id] then
 					order[#order + 1] = orb.id
@@ -968,26 +977,42 @@ function CC.giveLoot(player, ch)
 		end)
 	end
 	-- O867: the chest pieces of the item packs (pair 100 only; data/lib/chaos_item_packs.lua rollChest)
-	local packId = ChaosItemPacks and try("pack piece", ChaosItemPacks.rollChest, level, rand)
-	if packId then
+	local function packGear(id, t)
 		try("pack gear", function()
-			local t = K.pickItemTier(c, rand)
 			local r = t.floor or 0
 			if L and L.upgradeRarity then
 				r = math.max(r, L.upgradeRarity(t.tier, L.stockRarity(), itemFind * c.loot.rarityMult, level))
 			end
 			local item = try("forge", function()
-				return ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(packId, r, ilvl)
-			end) or Game.createItem(packId, 1)
+				return ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(id, r, ilvl)
+			end) or Game.createItem(id, 1)
 			if item then
-				row(item, packId, 1)
+				row(item, id, 1)
 				note(giveEx(player, item))
-				parts[#parts + 1] = itemName(packId)
+				parts[#parts + 1] = itemName(id)
+			end
+		end)
+	end
+	local packId = ChaosItemPacks and try("pack piece", ChaosItemPacks.rollChest, level, rand)
+	if packId then
+		packGear(packId, K.pickItemTier(c, rand))
+	end
+	if key.piece and ChaosItemPacks then -- O1104: the piece of a vault key
+		try("key piece", function()
+			local list = VK.pieces(key, ChaosItemPacks.items.pieces, level, 6)
+			local t = K.pickItemTier(c, rand)
+			for _, e in ipairs(c.loot.itemTiers) do
+				if e.tier == key.tier then
+					t = e
+				end
+			end
+			if #list > 0 then
+				packGear(list[rand(1, #list)].id, t)
 			end
 		end)
 	end
 	if L and L.rollUniques then
-		local uniques = try("uniques", L.rollUniques, c.loot.unique.tier, ev.killed or "", level, itemFind * c.loot.unique.mult) or {}
+		local uniques = try("uniques", L.rollUniques, c.loot.unique.tier, ev.killed or "", level, itemFind * c.loot.unique.mult * (key.unique or 1)) or {}
 		for _, e in ipairs(uniques) do
 			try("unique", function()
 				local item = Game.createItem(e.id, 1)
@@ -1024,7 +1049,7 @@ local function claimReport(player, parts, spill)
 	notify(player, text)
 end
 
-local function claim(player, ch)
+local function claim(player, ch, key)
 	local c = cfg()
 	local ev = ch.ev
 	local ok, why = K.canClaim(ev, player:getId(), nowMs())
@@ -1045,7 +1070,7 @@ local function claim(player, ch)
 	if not K.claim(ev, player:getId()) then -- the mark first: nothing below can run twice for one player
 		return
 	end
-	local okLoot, parts, spill, rows, goldGiven = pcall(CC.giveLoot, player, ch)
+	local okLoot, parts, spill, rows, goldGiven = pcall(CC.giveLoot, player, ch, key)
 	if not okLoot then
 		-- the whole roll broke: the mark goes back so the player can use the chest again, and is told
 		print("[Chaos cursed chest] loot: " .. tostring(parts))
@@ -1058,6 +1083,32 @@ local function claim(player, ch)
 	if ChaosChestShow and ChaosChestShow.opened then -- O1032: the burst and the reveal on the client
 		try("chest show", ChaosChestShow.opened, player, ch.pos, "cursed", rows, goldGiven)
 	end
+end
+
+-- a vault key (vaultkeys.lua) opens the player's own share of a won chest within `radius` tiles; the key goes only when the share came
+function CC.useKey(player, item, key, radius)
+	local pid, best = player:getId(), nil
+	for _, ch in pairs(CC.chests) do
+		if ch.ev and near(player, ch.pos, radius) and ch.state == "won" and K.canClaim(ch.ev, pid, nowMs()) then
+			best = ch
+			break
+		end
+	end
+	if not best then
+		player:sendCancelMessage(Chaos.t(player, "Use this key beside an unsealed cursed chest that still holds your share. It adds %s.",
+			Chaos.tx(player, key.text)))
+		return false
+	end
+	local id = item:getId()
+	if not item:remove(1) then
+		return false
+	end
+	claim(player, best, key)
+	if K.canClaim(best.ev, pid, nowMs()) then -- the share did not come: the key goes back
+		giveStack(player, id, 1)
+		return false
+	end
+	return true
 end
 
 -- ------------------------------------------------------------------ the use

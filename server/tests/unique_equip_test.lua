@@ -111,12 +111,8 @@ check(not E.onEquip(player("Ranger", 999), item(15453, 1), 2, true, STOCK), "the
 check(E.onEquip(player("Ranger", 1), item(15453, nil), 2, true, STOCK), "a stock warrior's shield: anyone")
 
 -- ------------------------------------------------------------------------------------------------ the install tool
-local python = io.popen and io.popen("python3 -V 2>/dev/null")
-local hasPython = python and (python:read("*a") or ""):find("Python 3")
-if python then python:close() end
-if not hasPython then
-	print("unique_equip_test: python3 not found, the tool part skipped")
-else
+local SKIP = dofile("../tools/ci/testskip.lua")
+if SKIP.python("unique_equip_test.lua", "the tool part") then
 	local function readFile(path)
 		local f = io.open(path, "rb")
 		if not f then return nil end

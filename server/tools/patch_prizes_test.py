@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -115,7 +117,7 @@ def fn_body(text, name):
 
 def parses(path):
     """None when no Lua compiler is installed, else whether every one installed parses the file"""
-    tools = [t for t in (['luac5.3', '-p'], ['luajit', '-bl']) if shutil.which(t[0])]
+    tools = [t for t in (['luac5.3', '-p'], ['luajit', '-bl']) if testskip.which(t[0])]
     if not tools:
         return None
     return all(subprocess.run(t + [path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0

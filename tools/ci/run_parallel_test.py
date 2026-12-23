@@ -65,6 +65,24 @@ class RunTests(unittest.TestCase):
         self.assertEqual(res[2][1], 7)
         self.assertIn("boom", res[2][3])
 
+    def test_a_passing_task_shows_its_left_out_parts(self):
+        import contextlib
+        import io
+        out = "== a\nSKIPPED a_test.py [BASE_TREE]: the dry run\nPARTIAL: a_test.py left out 1 part (BASE_TREE)\n"
+        self.assertEqual(R.skipped_lines(out), ["SKIPPED a_test.py [BASE_TREE]: the dry run"])
+        shown = io.StringIO()
+        old, old_run = sys.stdin, R.run_tasks
+        sys.stdin = io.StringIO("true\nfalse\n")
+        R.run_tasks = lambda tasks, jobs: [("a", 0, 0.1, out), ("b", 1, 0.1, "SKIPPED b [x]: y\n")]
+        try:
+            with contextlib.redirect_stdout(shown):
+                self.assertEqual(R.main(["--name", "t"]), 1)
+        finally:
+            sys.stdin, R.run_tasks = old, old_run
+        lines = shown.getvalue().split("\n")
+        self.assertEqual(lines.count("SKIPPED a_test.py [BASE_TREE]: the dry run"), 1)
+        self.assertEqual(lines.count("SKIPPED b [x]: y"), 1, "a failing task prints its whole output, once")
+
     def test_empty(self):
         self.assertEqual(R.run_tasks([], jobs=4), [])
 

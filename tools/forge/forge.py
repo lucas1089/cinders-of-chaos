@@ -23,8 +23,24 @@ STATIC_FILES = {
     "index.html": ("index.html", "text/html; charset=utf-8"),
     "forge.css": ("forge.css", "text/css; charset=utf-8"),
     "forge.js": ("forge.js", "application/javascript; charset=utf-8"),
+    "lang.js": ("lang.js", "application/javascript; charset=utf-8"),
+    "lang_en.json": ("lang_en.json", "application/json; charset=utf-8"),
     "items.js": ("items.js", "application/javascript; charset=utf-8"),
     "spells.js": ("spells.js", "application/javascript; charset=utf-8"),
+    "spell_shapes.js": ("spell_shapes.js", "application/javascript; charset=utf-8"),
+    "maker.js": ("maker.js", "application/javascript; charset=utf-8"),
+    "news.js": ("news.js", "application/javascript; charset=utf-8"),
+    "sounds.js": ("sounds.js", "application/javascript; charset=utf-8"),
+    "season.js": ("season.js", "application/javascript; charset=utf-8"),
+    "tree.js": ("tree.js", "application/javascript; charset=utf-8"),
+    "lootplan.js": ("lootplan.js", "application/javascript; charset=utf-8"),
+    "huntmaker.js": ("huntmaker.js", "application/javascript; charset=utf-8"),
+    "calendar.js": ("calendar.js", "application/javascript; charset=utf-8"),
+    "campaign.js": ("campaign.js", "application/javascript; charset=utf-8"),
+    "health.js": ("health.js", "application/javascript; charset=utf-8"),
+    "npcmaker.js": ("npcmaker.js", "application/javascript; charset=utf-8"),
+    "bossfight.js": ("bossfight.js", "application/javascript; charset=utf-8"),
+    "spelldraw.js": ("spelldraw.js", "application/javascript; charset=utf-8"),
     "vocations.js": ("vocations.js", "application/javascript; charset=utf-8"),
     "calc.js": ("calc.js", "application/javascript; charset=utf-8"),
     "npcs.js": ("npcs.js", "application/javascript; charset=utf-8"),
@@ -32,9 +48,32 @@ STATIC_FILES = {
     "texts.js": ("texts.js", "application/javascript; charset=utf-8"),
     "ids.js": ("ids.js", "application/javascript; charset=utf-8"),
     "map.js": ("map.js", "application/javascript; charset=utf-8"),
+    "editor_core.js": ("editor_core.js", "application/javascript; charset=utf-8"),
+    "editor_gen.js": ("editor_gen.js", "application/javascript; charset=utf-8"),
+    "editor_learned.js": ("editor_learned.js", "application/javascript; charset=utf-8"),
+    "editor_shape.js": ("editor_shape.js", "application/javascript; charset=utf-8"),
+    "editor_kinds.js": ("editor_kinds.js", "application/javascript; charset=utf-8"),
+    "editor_boss.js": ("editor_boss.js", "application/javascript; charset=utf-8"),
+    "editor_fx.js": ("editor_fx.js", "application/javascript; charset=utf-8"),
+    "editor_build.js": ("editor_build.js", "application/javascript; charset=utf-8"),
+    "editor_studio.js": ("editor_studio.js", "application/javascript; charset=utf-8"),
+    "editor_extras.js": ("editor_extras.js", "application/javascript; charset=utf-8"),
+    "editor_more.js": ("editor_more.js", "application/javascript; charset=utf-8"),
+    "editor_view.js": ("editor_view.js", "application/javascript; charset=utf-8"),
+    "editor.js": ("editor.js", "application/javascript; charset=utf-8"),
+    # the display face of the game, from the sources of the client's own fonts (OFL, docs/CREDITS.md)
+    "cinzel.ttf": ("../../../client/fonts-src/Cinzel/Cinzel-VariableFont_wght.ttf", "font/ttf"),
+    "editor.css": ("editor.css", "text/css; charset=utf-8"),
     "study.js": ("study.js", "application/javascript; charset=utf-8"),
     "sprites.js": ("sprites.js", "application/javascript; charset=utf-8"),
     "looks.js": ("looks.js", "application/javascript; charset=utf-8"),
+    "luaform.js": ("luaform.js", "application/javascript; charset=utf-8"),
+    "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
+    "pair.js": ("pair.js", "application/javascript; charset=utf-8"),
+    "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
+    "refine.js": ("refine.js", "application/javascript; charset=utf-8"),
+    "publish.js": ("publish.js", "application/javascript; charset=utf-8"),
+    "play.js": ("play.js", "application/javascript; charset=utf-8"),
     "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
 }
 if str(FORGE_DIR) not in sys.path:
@@ -49,6 +88,8 @@ from core.config import (  # noqa: E402
     save_config,
     validate_config_update,
 )
+from core.configs_store import ConfigsStore, restore as restore_lua  # noqa: E402
+from core.editor_store import MAX_UPLOAD as EDITOR_MAX_UPLOAD, EditorStore  # noqa: E402
 from core.ids_store import IdsStore  # noqa: E402
 from core.items_index import ItemsIndex  # noqa: E402
 from core.items_store import ItemStore  # noqa: E402
@@ -59,8 +100,25 @@ from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
 from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.objects_store import ObjectsStore  # noqa: E402
+from core.refine_store import RefineStore  # noqa: E402
+from core.pair_store import PairStore  # noqa: E402
+from core.publish_store import PublishStore  # noqa: E402
+from core.play_store import PlayStore  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
+from core.spelldraw_store import SpellDrawStore  # noqa: E402
+from core.bosses_store import BossesStore  # noqa: E402
+from core.npcmaker_store import NpcMakerStore  # noqa: E402
+from core.calendar_store import CalendarStore  # noqa: E402
+from core.campaign_store import CampaignStore  # noqa: E402
+from core.health_store import HealthStore  # noqa: E402
+from core.hunt_store import HuntStore  # noqa: E402
+from core.lootplan_store import LootPlanStore  # noqa: E402
+from core.news_store import NewsStore  # noqa: E402
+from core.sounds_store import MAX_UPLOAD as SOUND_MAX_UPLOAD, SoundsStore  # noqa: E402
+from core.season_store import SeasonStore  # noqa: E402
+from core.tree_store import TreeStore  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
 from core.sprites import SpriteProvider  # noqa: E402
 from core.study_store import StudyStore  # noqa: E402
@@ -73,6 +131,8 @@ class ForgeApp:
         self.config_path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
         self.cfg = cfg if cfg is not None else load_config(self.config_path)
         self.jobs = JobManager()
+        self.play: Optional[PlayStore] = None
+        self.publish: Optional[PublishStore] = None
         self.undo_history: list[tuple[str, Dict[str, Any]]] = []
         self.rebuild_state()
 
@@ -93,9 +153,27 @@ class ForgeApp:
         self.ids = IdsStore(self.cfg)
         self.maps = MapStore(self.cfg)
         self.sprites = SpriteProvider(repo, pair, base)
+        self.editor = EditorStore(self.cfg, self.sprites, self.items, self.jobs)
         self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
         self.looks = LooksStore(self.cfg, self.monsters, self.npcs, self.sprites, self.lists)
         self.ops = OpsStore(self.cfg)
+        self.pair = PairStore(self.cfg, self.sprites, self.items, self.looks)
+        self.configs = ConfigsStore(self.cfg, self.jobs)
+        self.spelldraw = SpellDrawStore(self.cfg, self.spell_store, self.configs)
+        self.bosses = BossesStore(self.cfg, self.monsters, self.configs)
+        self.npcmaker = NpcMakerStore(self.cfg, self.npcs, self.items, self.configs)
+        self.health = HealthStore(self.cfg.resolved_repo_dir(), self.monsters, self.item_store, self.npcs, self.texts, self.bosses, self.spell_store)
+        # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
+        loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
+        campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
+        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs))}
+        self.calendar = CalendarStore(self.cfg)
+        self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)
+        self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
+        if self.play is None:  # it holds the running programs: a change of the settings keeps it
+            self.play = PlayStore(self.cfg, self.jobs)
+        self.play.cfg = self.cfg
+        self.publish = PublishStore(self.cfg, self.jobs)
         self.study = StudyStore(
             self.cfg,
             maps=self.maps,
@@ -156,6 +234,23 @@ class ForgeApp:
                 return res
             if kind == "study_profile":
                 res = self.study.restore_undo_entry(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "object":
+                res = self.objects.restore(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind in self.plans:
+                res = self.plans[kind].restore(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind in ("spelldraw", "bossfight", "npcmaker"):
+                res = {"spelldraw": self.spelldraw, "bossfight": self.bosses, "npcmaker": self.npcmaker}[kind].restore(payload)
+                res["undo_count"] = self.undo_count()
+                return res
+            if kind == "config":
+                res = restore_lua(self.cfg, payload)
+                self.quests.reload()
                 res["undo_count"] = self.undo_count()
                 return res
             if kind == "sprite_catalog":
@@ -236,7 +331,7 @@ def _make_handler(app: ForgeApp):
             if os.environ.get("FORGE_VERBOSE"):
                 super().log_message(format, *args)
 
-        def _send_bytes(self, body: bytes, content_type: str, status: int = 200) -> None:
+        def _send_bytes(self, body: bytes, content_type: str, status: int = 200, download: str = "") -> None:
             if "\r" in content_type or "\n" in content_type:
                 raise ValueError("Invalid Content-Type header")
             self.send_response(status)
@@ -244,6 +339,8 @@ def _make_handler(app: ForgeApp):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            if download:
+                self.send_header("Content-Disposition", 'attachment; filename="%s"' % "".join(c for c in download if c.isalnum() or c in "-_. "))
             self.end_headers()
             self.wfile.write(body)
 
@@ -256,9 +353,17 @@ def _make_handler(app: ForgeApp):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
 
-        def _read_json(self) -> Dict[str, Any]:
+        def _send_editor(self, res: Any) -> None:
+            """the map editor answers with JSON, or with (bytes, type, download name)"""
+            if not isinstance(res, tuple):
+                self._send_json(res)
+                return
+            raw, ctype, name = res
+            self._send_bytes(raw, ctype, 200, name)
+
+        def _read_json(self, limit: int = 10 * 1024 * 1024) -> Dict[str, Any]:
             length = int(self.headers.get("Content-Length") or "0")
-            if length > 10 * 1024 * 1024:
+            if length > limit:
                 raise ValueError("Payload too large.")
             raw = self.rfile.read(length) if length > 0 else b"{}"
             data = json.loads(raw.decode("utf-8"))
@@ -299,6 +404,24 @@ def _make_handler(app: ForgeApp):
                     return
                 if path.startswith("/static/"):
                     self._serve_static(path[len("/static/"):])
+                    return
+                if path.startswith("/api/editor/"):
+                    self._send_editor(app.editor.http_get(path[len("/api/editor/"):], q))
+                    return
+                if path == "/api/play/state":
+                    self._send_json({**app.play.state(), "classes": [{"id": v["id"], "name": v["name"]} for v in app.vocations.vocations]})
+                    return
+                if path == "/api/publish/state":
+                    self._send_json(app.publish.state())
+                    return
+                if path == "/api/publish/diff":
+                    self._send_json(app.publish.diff(str((qs.get("path") or [""])[0])))
+                    return
+                if path == "/api/publish/pr":
+                    self._send_json(app.publish.pr())
+                    return
+                if path == "/api/play/info":
+                    self._send_json(app.play.info())
                     return
                 if path == "/api/status":
                     self._send_json(app.status_dict())
@@ -366,6 +489,34 @@ def _make_handler(app: ForgeApp):
                         page_size=int(q("page_size", "80") or "80"),
                     ))
                     return
+                if path == "/api/sound/file":
+                    s = app.plans["sounds"]
+                    self._send_bytes((s.cut_file(q("cut")) if q("cut") else s.path(q("key"))).read_bytes(), "audio/ogg", 200)
+                    return
+                if path == "/api/tree/sheet":
+                    self._send_bytes(app.plans["tree"].sheet(q("name", "")).read_bytes(), "image/png", 200)
+                    return
+                if path.startswith("/api/plan/"):
+                    self._send_json(app.plans[path.split("/")[3]].overview())
+                    return
+                if path == "/api/health":
+                    self._send_json(app.health.report())
+                    return
+                if path == "/api/npcmaker/list":
+                    self._send_json(app.npcmaker.overview())
+                    return
+                if path == "/api/npcmaker":
+                    self._send_json(app.npcmaker.detail(q("key", "")))
+                    return
+                if path == "/api/bossfight/list":
+                    self._send_json(app.bosses.overview())
+                    return
+                if path == "/api/bossfight":
+                    self._send_json(app.bosses.detail(q("key", "")))
+                    return
+                if path == "/api/spelldraw":
+                    self._send_json(app.spelldraw.detail(int(q("id", "0") or "0")))
+                    return
                 if path == "/api/spells/detail":
                     src = q("source", "player")
                     if src not in ("player", "monster"):
@@ -430,6 +581,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/ids/overview":
                     self._send_json(app.ids.overview())
+                    return
+                if path == "/api/calendar":
+                    self._send_json(app.calendar.view(int(q("year", "0") or 0), q("launch", "")))
                     return
                 if path == "/api/ids/calendar":
                     self._send_json(app.ids.calendar_overview())
@@ -505,13 +659,27 @@ def _make_handler(app: ForgeApp):
                     self.end_headers()
                     self.wfile.write(data)
                     return
-                if path == "/api/sprites/pair":
-                    self._send_json(app.sprite_studio.pair_browse(
-                        kind=q("kind", "outfits"),
-                        query=q("q", ""),
-                        page=int(q("page", "1") or "1"),
-                        page_size=int(q("page_size", "40") or "40"),
-                    ))
+                if path == "/api/pair/browse":
+                    self._send_json(app.pair.browse(q("kind", "outfits"), q("q", ""), q("only", "all"), q("flag", ""), int(q("page", "1") or "1"), int(q("size", "60") or "60")))
+                    return
+                if path == "/api/refine":
+                    self._send_json(app.refine.view(q("slug", "")))
+                    return
+                if path in ("/api/refine/strip", "/api/refine/picture"):
+                    self._send_bytes(app.refine.strip(q("id", ""), q("side", ""), q("part", "")) if path.endswith("/strip") else app.refine.picture(q("id", ""), q("name", "")), "image/png", 200)
+                    return
+                if path == "/api/objects":
+                    self._send_json(app.objects.overview())
+                    return
+                if path == "/api/objects/picture":
+                    self._send_bytes(app.objects.picture(q("key", "")), "image/png", 200)
+                    return
+                if path == "/api/pair/thing":
+                    self._send_json(app.pair.detail(q("kind", ""), int(q("id", "0") or "0")))
+                    return
+                if path == "/api/pair/strip":
+                    n = {k: int(q(k, "0") or "0") for k in ("id", "group", "x", "y", "z")}
+                    self._send_bytes(app.pair.strip(q("kind", ""), n["id"], n["group"], n["x"], n["y"], n["z"], q("first", "") == "1"), "image/png", 200)
                     return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")
@@ -561,6 +729,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/ops/overview":
                     self._send_json(app.ops.overview(config_query=q("config_q", "")))
+                    return
+                if path == "/api/configs/tree":
+                    self._send_json(app.configs.tree(q("name", "")))
                     return
                 if path == "/api/ops/config-detail":
                     self._send_json(app.ops.config_detail(q("name", "")))
@@ -625,6 +796,12 @@ def _make_handler(app: ForgeApp):
                 vals = qs.get(key)
                 return vals[0] if vals else default
 
+            # a page of another site must not write through the owner's browser
+            origin = self.headers.get("Origin")
+            if origin and urllib.parse.urlparse(origin).hostname not in ("127.0.0.1", "localhost"):
+                self._send_json({"error": "Forbidden"}, HTTPStatus.FORBIDDEN)
+                return
+
             try:
                 if path == "/api/study/import":
                     bucket = q("bucket", "auto")
@@ -648,6 +825,21 @@ def _make_handler(app: ForgeApp):
                         active_hint=hint,
                     )
                     self._send_json(res, 200)
+                    return
+                if path == "/api/sound/upload":
+                    length = int(self.headers.get("Content-Length") or "0")
+                    if not 0 < length <= SOUND_MAX_UPLOAD:
+                        raise ValueError("O arquivo está vazio ou passa de 64 MB.")
+                    self._send_json(app.plans["sounds"].upload(self.rfile.read(length)))
+                    return
+                if path == "/api/editor/upload":
+                    length = int(self.headers.get("Content-Length") or "0")
+                    if not 0 < length <= EDITOR_MAX_UPLOAD:
+                        raise ValueError("O arquivo está vazio ou passa de 512 MB.")
+                    self._send_editor(app.editor.upload(q("filename", "mapa.otbm"), self.rfile.read(length), q("mode", "open")))
+                    return
+                if path.startswith("/api/editor/"):
+                    self._send_editor(app.editor.http_post(path[len("/api/editor/"):], self._read_json(64 * 1024 * 1024)))
                     return
                 body = self._read_json()
                 if path == "/api/monsters/validate":
@@ -725,6 +917,74 @@ def _make_handler(app: ForgeApp):
                         res.pop("undo_entry", None)
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
                     return
+                if path == "/api/health/mark":
+                    self._send_json(app.health.mark(str(body.get("section") or ""), str(body.get("key") or ""), bool(body.get("fine"))))
+                    return
+                if path.startswith("/api/plan/"):
+                    kind, act = (path.split("/") + ["", ""])[3:5]
+                    store = app.plans[kind]
+                    if act == "save":
+                        res = store.save(body)
+                        app.record_undo(kind, res.pop("undo_entry"))
+                        self._send_json({**res, "undo_count": app.undo_count()})
+                    elif act == "remake":
+                        self._send_json(store.start_remake(app.record_undo))
+                    elif act in store.ACTIONS:
+                        self._send_json(store.act(act, body))
+                    else:
+                        self._send_json({"error": "Ação desconhecida."}, status=404)
+                    return
+                if path == "/api/npcmaker/play":
+                    self._send_json(app.npcmaker.play(body))
+                    return
+                if path == "/api/npcmaker/diff":
+                    self._send_json(app.npcmaker.diff(body))
+                    return
+                if path == "/api/npcmaker/save":
+                    res = app.npcmaker.save(body)
+                    app.record_undo("npcmaker", res.pop("undo_entry"))
+                    self._send_json({**res, "undo_count": app.undo_count()})
+                    return
+                if path == "/api/npcmaker/try":
+                    self._send_json(app.npcmaker.start_try(body))
+                    return
+                if path == "/api/npcmaker/remake":
+                    self._send_json(app.npcmaker.start_remake(app.record_undo))
+                    return
+                if path == "/api/bossfight/play":
+                    self._send_json(app.bosses.play(body))
+                    return
+                if path == "/api/bossfight/diff":
+                    self._send_json(app.bosses.diff(body))
+                    return
+                if path == "/api/bossfight/save":
+                    res = app.bosses.save(body)
+                    app.record_undo("bossfight", res.pop("undo_entry"))
+                    self._send_json({**res, "undo_count": app.undo_count()})
+                    return
+                if path == "/api/bossfight/try":
+                    self._send_json(app.bosses.start_try(body))
+                    return
+                if path == "/api/bossfight/remake":
+                    self._send_json(app.bosses.start_remake(app.record_undo))
+                    return
+                if path == "/api/spelldraw/look":
+                    self._send_json(app.spelldraw.preview(body))
+                    return
+                if path == "/api/spelldraw/diff":
+                    self._send_json(app.spelldraw.diff(body))
+                    return
+                if path == "/api/spelldraw/save":
+                    res = app.spelldraw.save(body)
+                    app.record_undo("spelldraw", res.pop("undo_entry"))
+                    self._send_json({**res, "undo_count": app.undo_count()})
+                    return
+                if path == "/api/spelldraw/try":
+                    self._send_json(app.spelldraw.start_try(body))
+                    return
+                if path == "/api/spelldraw/remake":
+                    self._send_json(app.spelldraw.start_remake(app.record_undo))
+                    return
                 if path == "/api/spells/validate":
                     entry = body.get("entry") or {}
                     is_new = bool(body.get("is_new", False))
@@ -787,6 +1047,50 @@ def _make_handler(app: ForgeApp):
                     raw_xml = body.get("raw_xml")
                     entry = body.get("entry")
                     self._send_json(app.npcs.preview_diff(nid, entry=entry, raw_xml=str(raw_xml) if raw_xml is not None else None))
+                    return
+                if path == "/api/play/go":
+                    self._send_json(app.play.go(body.get("do"), body.get("area"), app.editor, bool(body.get("fresh")), body.get("client") is not False))
+                    return
+                if path == "/api/publish/go":
+                    self._send_json(app.publish.publish(body.get("title"), body.get("body"), body.get("files"), body.get("generate") is not False, body.get("send") is not False), HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/publish/update":
+                    self._send_json(app.publish.update(), HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/play/do":
+                    self._send_json(app.play.do(body.get("do")))
+                    return
+                if path in ("/api/play/stop", "/api/play/forget"):
+                    self._send_json(app.play.close() if path.endswith("/stop") else app.play.forget())
+                    return
+                if path == "/api/objects/check":
+                    self._send_json(app.objects.check(body))
+                    return
+                if path in ("/api/objects/save", "/api/objects/remove"):
+                    res = app.objects.save(body) if path.endswith("/save") else app.objects.remove(str(body.get("key") or ""))
+                    app.record_undo("object", res.pop("undo_entry"))
+                    res["undo_count"] = app.undo_count()
+                    self._send_json(res)
+                    return
+                if path == "/api/objects/build":
+                    self._send_json(app.objects.build())
+                    return
+                if path == "/api/objects/drop-trial":
+                    self._send_json(app.objects.drop_trial())
+                    return
+                if path in ("/api/configs/diff", "/api/configs/try", "/api/configs/save"):
+                    args = (str(body.get("name") or ""), str(body.get("sha") or ""), body.get("edits"))
+                    if path.endswith("/diff"):
+                        self._send_json(app.configs.diff(*args))
+                    elif path.endswith("/try"):
+                        self._send_json(app.configs.start_try(*args))
+                    else:
+                        res = app.configs.save(*args)
+                        if res.get("undo_entry"):
+                            app.record_undo("config", res.pop("undo_entry"))
+                            app.quests.reload()
+                        res["undo_count"] = app.undo_count()
+                        self._send_json(res)
                     return
                 if path == "/api/npcs/save":
                     nid = str(body.get("id") or "")
@@ -1007,13 +1311,12 @@ def _make_handler(app: ForgeApp):
                     job = app.jobs.start(kind="sprite_gate", label=f"sprite_gate: {slug}", runner=_run_gate, assignee="sprite-gate")
                     self._send_json(job, HTTPStatus.ACCEPTED)
                     return
-                if path == "/api/sprites/refine":
-                    slug = str(body.get("slug") or "")
-                    res = app.sprite_studio.queue_refinement(slug, body)
-                    if res.get("ok") and res.get("undo_entry"):
+                if path in ("/api/refine/draft", "/api/refine/send", "/api/refine/code", "/api/refine/accept", "/api/refine/drop"):
+                    res = getattr(app.refine, path.rsplit("/", 1)[1])(body)
+                    if res.get("undo_entry"):
                         app.record_undo("sprite_catalog", res.pop("undo_entry"))
                         res["undo_count"] = app.undo_count()
-                    self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    self._send_json(res)
                     return
                 if path == "/api/credits/run":
                     job_key = str(body.get("job_key") or "credits_check")

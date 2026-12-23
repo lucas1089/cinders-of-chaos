@@ -11,6 +11,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -256,7 +258,7 @@ try:
     eq(r.returncode, 0, '--map reads another map: ' + r.stdout)
     eq(open(os.path.join(copy, 'data', 'chaos_poi.lua')).read(), text, '--map gives the same marks')
     # the output loads as Lua (when an interpreter is there)
-    lua = shutil.which('luajit') or shutil.which('lua5.3')
+    lua = testskip.which('luajit', 'lua5.3')
     if lua:
         p = subprocess.run([lua, '-e', 'local t = dofile(%r); print(#t.marks, t.version)' % out],
                            stdout=subprocess.PIPE, universal_newlines=True)

@@ -1,7 +1,7 @@
 -- Hit stop of game_visualfx (O872, client/MANIFEST.md "Visual effects", "Hit stop"): the timing and the size of the tiny freeze
 -- on the local player's critical hits and killing blows. Pure: no engine call (hitstop_test.lua runs it with plain Lua).
 --   * the hold: the struck creature is held (a white flash held for the hold, a small scale pop; on a kill the dying sprite of
---     game_killdissolve keeps its first frame) for 30-60 ms, longer for a kill than a crit and longest for an overkill;
+--     game_killdissolve keeps its first frame) for 30-90 ms, longer for a kill than a crit and longest for an overkill;
 --   * the nudge: the map picture moves a few pixels toward the target for the hold and eases back in EASE_MS;
 --   * a gap between two stops, so an area spell that crits or kills twenty monsters is one stop, not twenty;
 --   * the intensity slider (Options > Graphics > Effects "Hit stop strength", 0-100 in steps of 5, default 60).
@@ -10,10 +10,10 @@ HitStopLogic = {}
 local H = HitStopLogic
 
 H.MIN_MS = 30              -- the shortest hold
-H.MAX_MS = 60              -- the longest hold
+H.MAX_MS = 90              -- the longest hold
 H.EASE_MS = 80             -- the nudge eases back over this many ms after the hold
-H.MAX_NUDGE = 4            -- pixels of the nudge at full intensity on an overkill
-H.MAX_POP = 0.08           -- the scale pop at full intensity on an overkill (8 % bigger)
+H.MAX_NUDGE = 7            -- pixels of the nudge at full intensity on an overkill
+H.MAX_POP = 0.12           -- the scale pop at full intensity on an overkill (12 % bigger)
 H.GAP_MS = 140             -- no second stop inside this many ms
 H.DEFAULT_INTENSITY = 60
 H.WEIGHT = { crit = 0.6, kill = 0.85, overkill = 1.0 }

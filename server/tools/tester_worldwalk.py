@@ -111,10 +111,22 @@ GRIND_RESTOCK = (35, 100)   # health over GRIND_HEALTH_FLOOR: room for the walk 
 # ran for minutes. The level 43 Mystic held 118 mana potions at the read, drank one every 1-2 s in the fight, ran out in the leg at
 # 16:05:49, let its shield lapse, walked back into the pack and died 84 s later. A leg of the gate now breaks off when the potions
 # the bot holds (the read less the potions drunk since) fall under GRIND_POTION_FLOOR: enough for the walk to the apothecary.
-GRIND_POTION_FLOOR = 40
+# Matrix 51116573334: bots broke off at 39 and died on the walk home (one potion every 1.1 s in a fight: 40 last 44 s). 60 last a minute.
+GRIND_POTION_FLOOR = 60
 # Live run 50846565845: the level 42 Mystic ran out of mana potions, drank 104 health potions in 4 min and died 2 s after the last; the
 # leg watched the mana potions only. Under GRIND_HEALTH_FLOOR health potions it breaks off as well; the read under GRIND_RESTOCK[0] sends it to town.
 GRIND_HEALTH_FLOOR = 25
+# Matrix 51116573334: eight bots ended with 29-39 mana potions and 22 to 9,858 gold, seven of them with 2,060 or more: one trip that left
+# them under GRIND_RESTOCK barred every later one (`dry`), and under the floor the step ended. Now (restock_move) a dry bot goes back once
+# it holds the gold of RESTOCK_POTIONS more, or under a floor RESTOCK_RETRY s after its last trip (the Loot Buyer takes what it hunted).
+# A trip that left it that gold bought nothing (the NPC's window did not open): it goes again at once, RESTOCK_TRIES trips in a row at
+# most (restock_failed). The step ends only under POTION_RESERVE (health, a shield bot's mana), when the trips could not fill it.
+RESTOCK_POTIONS = 20
+RESTOCK_RETRY = 300.0
+RESTOCK_TRIES = 3
+POTION_RESERVE = (12, 15)
+BOSS_FLOOR = (25, 40)     # health and a shield bot's mana potions without which no bot leaves for a boss (it cannot shop in the fight)
+RECOVER_SECS = 30         # seconds a bot restores its pools, and ends the fight it is in, before the next pack
 # Run 50965396987: 15 bots of one act hunted one zone's 30 kills (campaign_config.lua) with no party; the kill goes to the last hit and
 # the most damage, so 41 of them gave up at 8-29 kills when the fixed 600 s ran out, and 20 ended their level gate 2-9 levels short.
 # The bots of one step now spread over its spawns (crowd_pick), the credit wait goes on while the kills still rise, and the gate's
@@ -628,17 +640,74 @@ async def story_credit(io, ex, state, t, record=None):
         crowd_leave(t['key'], name)
 
 
+def gold_of(bag):
+    """the bank and backpack gold of a bag read (potion_stock's *_bag), None when the helper named neither"""
+    got = [int(bag.get(k) or 0) for k in ('bank', 'money') if k in (bag or {})]
+    return sum(got) if got else None
+
+
+def restock_low(held):
+    return held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1]
+
+
+def restock_move(held, gold, dry, now, level, shield):
+    """what a hunting bot does about its potions: 'hunt', 'trip' (to the act's apothecary), or the line that ends the step: 'health',
+    'shield'. `dry`: None, or the last trip that left it under GRIND_RESTOCK (dry_after)"""
+    if not restock_low(held):
+        return 'hunt'
+    if not dry:
+        return 'trip'
+    under = held[0] < GRIND_HEALTH_FLOOR or (shield and held[1] < GRIND_POTION_FLOOR)
+    price = POTION_TIERS['mana'][0][3] if under else potion_tier('mana', level)[3]
+    if gold is not None and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * price:
+        return 'trip'
+    if under and (now - dry['at'] >= RESTOCK_RETRY or 0 < dry.get('failed', 0) < RESTOCK_TRIES):
+        return 'trip'
+    if held[0] < POTION_RESERVE[0]:
+        return 'health'
+    if shield and held[1] < POTION_RESERVE[1]:
+        return 'shield'
+    return 'hunt'
+
+
+def restock_failed(trip):
+    """True when a trip to town left the bag under GRIND_RESTOCK with the gold of RESTOCK_POTIONS plain potions in hand: the purchase
+    failed. An order of nothing is no failure: the bag had no room or capacity for more"""
+    after = trip.get('after') or trip.get('before')
+    if after and not restock_low(after) or not any(trip.get('requested') or (1,)):
+        return False
+    return (trip.get('gold_left') or 0) >= RESTOCK_POTIONS * POTION_TIERS['mana'][0][3]
+
+
+def dry_after(trip, now, dry=None):
+    """the `dry` record of a trip to town, {'gold', 'at', 'failed'}: None when it filled the bag to GRIND_RESTOCK. `dry`: the record
+    before it; `failed`: the trips in a row whose purchase failed"""
+    after = trip.get('after') or trip.get('before')
+    if after and not restock_low(after):
+        return None
+    return {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip) else 0}
+
+
 async def credit_supplies(io, ex, state, t, record, dry):
     """the review of #832: a kill step hunts up to CREDIT_CAP, so it reads the bag between spawns as the level gate does and walks to the
-    act's apothecary (t['restock'], else the departure's shop) under GRIND_RESTOCK, once while a trip leaves it under (dry).
-    -> (how, dry, held): how 'foot', else why the trip ended the step"""
+    act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
+    level 40 in the hunt (a full bag used to put that off to the next refill). -> (how, dry, held): how 'foot', else why the step ends"""
     shop = t.get('restock') or t.get('shop')
     if not shop or t['kind'] == 'boss':
         return 'foot', dry, None
-    held = await potion_stock(io, {}, 'credit')
-    if held:
-        record['held'] = list(held)   # the step's last field read (potion_flow)
-    if not held or dry or (held[0] >= GRIND_RESTOCK[0] and held[1] >= GRIND_RESTOCK[1]):
+    read = {}
+    held = await potion_stock(io, read, 'credit')
+    if not held:
+        return 'foot', dry, held
+    record['held'] = list(held)   # the step's last field read (potion_flow)
+    bot = bot_of(io)
+    move = restock_move(held, gold_of(read.get('credit_bag')), dry, io.now(), getattr(bot, 'level', None), shield_bot(bot))
+    first_gear = not dry and not state.get('gear_at') and gear_due(shop, state, bot)
+    if move in ('health', 'shield'):
+        return 'credit %s potions out' % move, dry, held
+    if move == 'hunt' and not first_gear:
+        dry = dry if restock_low(held) else None
+        state['dry'] = dry
         return 'foot', dry, held
     trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held)}
     record.setdefault('restocks', []).append(trip)
@@ -652,7 +721,8 @@ async def credit_supplies(io, ex, state, t, record, dry):
     after = trip.get('after') or trip.get('before')
     if after:
         record['held'] = list(after)
-    return 'foot', not after or after[0] < GRIND_RESTOCK[0] or after[1] < GRIND_RESTOCK[1], after
+    dry = state['dry'] = dry_after(trip, io.now(), dry)   # it outlives the step: the next one knows the trip was made
+    return 'foot', dry, after
 
 
 def shield_bot(bot):
@@ -661,30 +731,37 @@ def shield_bot(bot):
 
 async def watch_supplies(io, held, dry):
     """the potion watches of a leg (supplies_low) from a bag read, as the level gate arms them: the potion ids read back first when
-    the bag holds a kind the engine has at 0 (O823), else the watch would break the leg off with potions in the bag"""
+    the bag holds a kind the engine has at 0 (O823), else the watch would break the leg off with potions in the bag. A bag already under a
+    floor is watched down to POTION_RESERVE"""
     bot = bot_of(io)
     info = getattr(bot, 'helper', None)
     pots = ((info.get('info') or {}).get('potions') if isinstance(info, dict) else None) or {}
     if held and ((held[0] > 0 and pots.get('health') == 0) or (held[1] > 0 and pots.get('mana') == 0)):
         await io.helper('info', 'info', ANSWER)
     tally = getattr(bot, 'tally', None) or {}
-    if held and held[0] >= GRIND_HEALTH_FLOOR:
-        io.grind_health_watch = (held[0], tally.get('potion:health', 0))
-    if held and (not dry or shield_bot(bot)) and held[1] >= GRIND_POTION_FLOOR:
-        io.grind_watch = (held[1], tally.get('potion:mana', 0))
+    if held and held[0] >= POTION_RESERVE[0]:
+        io.grind_health_watch = (held[0], tally.get('potion:health', 0),
+                                 GRIND_HEALTH_FLOOR if held[0] >= GRIND_HEALTH_FLOOR else POTION_RESERVE[0])
+    if held and (not dry or shield_bot(bot)) and held[1] >= POTION_RESERVE[1]:
+        io.grind_watch = (held[1], tally.get('potion:mana', 0),
+                          GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1])
 
 
 async def recover_before_pull(io):
-    """Let the normal rotation restore a depleted shield or health before pulling another pack."""
+    """Let the normal rotation restore a depleted shield or health, and end the fight with the monsters on the bot, before pulling
+    another pack: at most RECOVER_SECS."""
     bot = bot_of(io)
-    for _ in range(12):
+    for _ in range(RECOVER_SECS):
         if not io.alive() or supplies_low(io) or last_resort(io):
             break
         health, mana, top = getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)
-        if (health is None or health >= REST_HEALTH) and (not shield_bot(bot) or not top or mana is None or mana * 100 >= REST_MANA * top):
+        if (health is None or health >= REST_HEALTH) and (not shield_bot(bot) or not top or mana is None or mana * 100 >= REST_MANA * top) \
+                and not (hasattr(io, 'foes_on') and io.foes_on() >= TC.STORY_FEW):
             break
         if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
             break
+        if hasattr(io, 'keep_distance'):
+            await io.keep_distance()
         await io.sleep(1.0)
 
 
@@ -725,7 +802,8 @@ async def hunt_hold(io, ex, state, t, p, spots, empty, record):
         elif isinstance(foes, list) and foes and isinstance(foes[0], dict):
             foe = foes[0]
             at = pos(foe)
-            if at and 5 < (foe.get('dist') or 0) <= 7 and io.alive() and not fled_since(io, before[1]):
+            busy = sum(1 for f in foes if isinstance(f, dict) and f.get('onMe')) >= TC.STORY_FEW   # no new pull with a pack on it
+            if at and not busy and 5 < (foe.get('dist') or 0) <= 7 and io.alive() and not fled_since(io, before[1]):
                 # Monsters wander. Stop within three of a patrol marker within two of the monster,
                 # keeping the destination inside the cleared hunt and the monster within aim range.
                 marker = min((q for q in spots if q[2] == at[2]), key=lambda q: cheb(q, at), default=None)
@@ -743,7 +821,7 @@ async def _story_credit(io, ex, state, t, name, record):
     full = sorted(set(t.get('patrol', ())))
     patrol = set(full)
     started = io.now()
-    dry = False
+    dry = state.get('dry')
     # a bot that shares the spawns may wait long for its first kill, and only rising kills grow the wait: start it by the crowd too
     until = started + (min(CREDIT_CAP, crowd_budget(CREDIT_WAIT, crowd_of(t['key'], name)[1])) if patrol or t['kind'] == 'boss' else 12)
     cap = started + CREDIT_CAP
@@ -801,10 +879,6 @@ async def _story_credit(io, ex, state, t, name, record):
                 continue
             p = crowd_pick(sorted(patrol), here, *crowd_of(t['key'], name), empty=empty, now=io.now(), full=full)
             patrol.discard(p)
-            if held and dry and held[0] < GRIND_HEALTH_FLOOR:
-                return 'credit health potions out'   # no trip buys them, as the level gate: the step ends here, not in the pack
-            if held and dry and shield_bot(bot_of(io)) and held[1] < GRIND_POTION_FLOOR:
-                return 'credit shield potions out'
             how, low = await hunt_leg(io, ex, state, t, p, full, empty, record, held, dry)
             if last_resort(io):
                 return 'fled'
@@ -830,9 +904,9 @@ async def _story_credit(io, ex, state, t, name, record):
 
 
 def supplies_low(io):
-    """True while a level gate leg watches the mana potions (io.grind_watch = (held at the read, potion:mana tally then)) and the
-    bot holds under GRIND_POTION_FLOOR of them, or the health potions (io.grind_health_watch, the same form) under GRIND_HEALTH_FLOOR,
-    or the engine found none of a watched kind (testers.py O823 set the kind to 0)"""
+    """True while a level gate leg watches the mana potions (io.grind_watch = (held at the read, potion:mana tally then, floor)) and the
+    bot holds under that floor (GRIND_POTION_FLOOR when none is given), or the health potions (io.grind_health_watch, the same form),
+    or the bag has none of a watched kind: the engine found none (testers.py O823 set the kind to 0), or only the Everfull flask is left"""
     watches = (('mana', getattr(io, 'grind_watch', None), GRIND_POTION_FLOOR),
                ('health', getattr(io, 'grind_health_watch', None), GRIND_HEALTH_FLOOR))
     if not any(w for _, w, _ in watches):
@@ -842,7 +916,8 @@ def supplies_low(io):
     pots = ((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}
     tally = getattr(bot, 'tally', None) or {}
     for kind, watch, floor in watches:
-        if watch and (pots.get(kind) == 0 or watch[0] - (tally.get('potion:' + kind, 0) - watch[1]) < floor):
+        if watch and (pots.get(kind) == 0 or pots.get(kind) in EVERFULL_CLIENT_IDS
+                      or watch[0] - (tally.get('potion:' + kind, 0) - watch[1]) < (watch[2] if len(watch) > 2 else floor)):
             return True
     return False
 
@@ -872,7 +947,16 @@ async def fight_hold(io, secs):
         await io.sleep(1.0)
         if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
             return True
+        if hasattr(io, 'keep_distance'):
+            await io.keep_distance()
     return False
+
+
+def afford_tier(line, level, want, gold):
+    """the row of POTION_TIERS[line] a bot buys `want` of with `gold`: the strongest it drinks and can pay whole, else the plain one.
+    A few strong potions left it under GRIND_RESTOCK, so it was dry. Only tiers its bag count reads (potion_ids)"""
+    rows = [r for r in POTION_TIERS[line] if r[1] in potion_ids(level)[line]]
+    return next((r for r in reversed(rows) if want * r[3] <= gold), rows[0])
 
 
 def potion_tier(line, level):
@@ -978,7 +1062,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
     empty = {}
     gained, seen = started, level
     consecutive_blocks = 0
-    dry = False   # a trip that left the mana potions under GRIND_RESTOCK (no gold, no room): no second trip in this gate
+    dry = state.get('dry')   # the last trip that left the bag under GRIND_RESTOCK (restock_move)
     while io.alive() and io.now() - started < budget:
         if last_resort(io):
             return 'grind fled'   # the last-resort flee took the bot to the temple: no free trip to the apothecary, the step ends
@@ -1000,16 +1084,21 @@ async def _level_gate(io, ex, state, t, record, name, key):
             return 'grind position unavailable'
         held = None
         if t.get('restock'):
-            held = await potion_stock(io, {}, 'grind')
-            if held and not dry and (held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1] or gear_due(t['restock'], state, bot)):
+            read = {}
+            held = await potion_stock(io, read, 'grind')
+            move = restock_move(held, gold_of(read.get('grind_bag')), dry, io.now(), lv, shield_bot(bot)) if held else 'hunt'
+            if move in ('health', 'shield'):
+                return 'grind %s potions out' % move   # the trip just made could not fill it: the gate ends here, not in the pack
+            if held and not restock_low(held):
+                dry = state['dry'] = None
+            if move == 'trip' or (held and not dry and gear_due(t['restock'], state, bot)):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.setdefault('restocks', []).append(trip)
                 how = await camp_supplies(io, ex, state, t['restock'], trip)
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how
-                after = trip.get('after') or trip.get('before')
-                dry = not after or after[0] < GRIND_RESTOCK[0] or after[1] < GRIND_RESTOCK[1]   # either line: one trip, not a loop
+                dry = state['dry'] = dry_after(trip, io.now(), dry)
                 todo = []
                 continue
         # A temple or restock on another floor must not waive the gate. Route back to the hunt.
@@ -1018,10 +1107,6 @@ async def _level_gate(io, ex, state, t, record, name, key):
         slot, n = crowd_of(key, name)
         p = crowd_pick(sorted(todo), here, slot, n, empty=empty, now=io.now(), full=floor)
         todo.remove(p)
-        if held and dry and held[0] < GRIND_HEALTH_FLOOR:
-            return 'grind health potions out'   # no trip buys them: the gate ends here, not in the pack
-        if held and dry and shield_bot(bot) and held[1] < GRIND_POTION_FLOOR:
-            return 'grind shield potions out'
         how, low = await hunt_leg(io, ex, state, t, p, floor, empty, record, held, dry)
         if last_resort(io):
             return 'grind fled'
@@ -1048,6 +1133,8 @@ async def _level_gate(io, ex, state, t, record, name, key):
 async def camp_supplies(io, ex, state, shop, record):
     """O1050: the Gambler's pieces first from level 40 (the gold of the potion refill kept back), then the act's apothecary.
     Live run 49966591100: the potions first left 12,662 gold, under the cheapest piece and its reserve"""
+    if state.get('gear_unworn') and io.alive():
+        await wear_bought(io, state, record)   # bought on an earlier trip and still in the bag
     if shop.get('gambler') and io.alive():
         how = await story_gear(io, ex, state, shop['gambler'], record, shop.get('mana_target', 300))
         if how != 'foot':
@@ -1066,7 +1153,11 @@ def potion_keep(held, floor=GEAR_KEEP, prices=POTION_GOLD, mana=100):
 async def camp_potions(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
-        return await potion_stock(io, record, stage)
+        got = await potion_stock(io, record, stage)
+        left = gold_of(record.get(stage + '_bag'))
+        if left is not None:
+            record['gold_left'] = left   # restock_move: how much richer it is since this trip
+        return got
 
     level = getattr(bot_of(io), 'level', None)
     tier = potion_tier('health', level), potion_tier('mana', level)
@@ -1116,6 +1207,10 @@ async def camp_potions(io, ex, state, shop, record):
         want = hp, mp
         if 'free' in bag and any(k in bag for k in ('bank', 'money')):   # a count with no bag facts (an old helper) asks as before
             purse = gold('shop')
+            mana_row = afford_tier('mana', level, mp, purse)
+            tier = afford_tier('health', level, hp, purse - min(mp, purse // mana_row[3]) * mana_row[3]), mana_row
+            names = tier[0][2], tier[1][2]
+            record['potions'] = list(names)
             mp = max(0, min(mp, purse // tier[1][3], free // tier[1][4]))
             hp = max(0, min(hp, (purse - mp * tier[1][3]) // tier[0][3], (free - mp * tier[1][4]) // tier[0][4]))
         if (hp, mp) != want:
@@ -1201,6 +1296,22 @@ def gear_none_note(rows, worn_l, gold, keep=GEAR_KEEP, order=GEAR_SLOT_ORDER):
     return 'gold %d, keep %d, cheapest upgrade %d' % (int(gold or 0), keep, min(ups))
 
 
+async def wear_bought(io, state, trip, initial=None):
+    """the backpack's best pieces worn (tester_checks.gear_wear). No potion cuts the drag off (drag_quiet), and state['gear_unworn'] keeps
+    a piece that stayed in the bag for the next trip to town"""
+    bot, g = bot_of(io), {'worn': 0, 'pieces': [], 'notes': []}
+    quiet = getattr(bot, 'drag_quiet', False)
+    bot.drag_quiet = True
+    try:
+        left = await TX.gear_wear(io, g, set(), initial=initial)
+    finally:
+        bot.drag_quiet = quiet
+    state['gear_unworn'] = left is None or TX.chase_pick(left) is not None
+    trip['dragged'] = trip.get('dragged', 0) + g['worn']
+    trip.setdefault('notes', []).extend(g['notes'][:2])
+    return g['worn']
+
+
 async def story_gear(io, ex, state, gambler, record, mana=100):
     """O1050: on foot to the Gambler, pieces bought with the bot's own gold (gear_buys), then the backpack's best pieces worn
     (tester_checks.gear_wear: the paper doll, the server's class and level rules). No gold grant, no helper walk"""
@@ -1260,7 +1371,6 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
         if isinstance(now_lv, int) and now_lv > state.get('gear_at', 0):
             state['gear_at'] = now_lv
     if io.alive() and hasattr(io, 'wear'):
-        g = {'worn': 0, 'pieces': [], 'notes': []}
         # addItemEx can fill an empty slot before the first drag. Count only a matching
         # server id in that slot, never a sold flag, an old piece or a backpack delivery.
         initial = await TX.found_look(io) if purchased else None
@@ -1270,10 +1380,7 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
             for slot, name in TX.slot_gaps(before).items():
                 if purchased.get(name) and after.get(slot) == purchased[name]:
                     direct.append(name)
-        await TX.gear_wear(io, g, set(), initial=initial)
-        trip['dragged'] = g['worn']
-        trip['worn'] = len(direct) + g['worn']
-        trip['notes'].extend(g['notes'][:2])
+        trip['worn'] = len(direct) + await wear_bought(io, state, trip, initial=initial)
         if purchased and not trip['worn']:
             trip['notes'].append('no wear confirmed after purchase')
     log = getattr(getattr(bot, 'results', None), 'log', None)
@@ -1319,6 +1426,7 @@ async def walk_foot(io, ex, state, region):
         bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
+        credited = False   # the server gave the act for the boss's death
         trees = len(state.get('tree', []))
         if region['id'] == 'story':
             await story_tree(io, state)   # O1048
@@ -1335,13 +1443,20 @@ async def walk_foot(io, ex, state, region):
                 supplies['level_gate'] = gate
             if how == 'foot' and t.get('restock') and not t.get('shop') and io.alive():
                 # A last kill can level the bot just as it runs out. Check before crossing the next zone.
-                how, _, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), False)
+                for _ in range(RESTOCK_TRIES):
+                    how, dry, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'))
+                    if how != 'foot' or not dry or not 0 < dry.get('failed', 0) < RESTOCK_TRIES or not io.alive():
+                        break
             if how == 'foot' and t.get('shop') and not (prior and 'recovery' in supplies and not gate):
-                how = await camp_supplies(io, ex, state, t['shop'], supplies)
+                for i in range(RESTOCK_TRIES):
+                    how = await camp_supplies(io, ex, state, dict(t['shop'], gambler=None) if i else t['shop'], supplies)
+                    if how != 'foot' or not restock_failed(supplies) or not io.alive():
+                        break
             if region['id'] == 'story' and how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 held = supplies['departure'] = await potion_stock(io, supplies, 'departure')
                 if held and (t.get('restock') or t.get('shop')):
-                    if held[0] < GRIND_HEALTH_FLOOR or (shield_bot(bot_of(io)) and held[1] < GRIND_POTION_FLOOR):
+                    least = BOSS_FLOOR if t['kind'] == 'boss' else POTION_RESERVE   # a hunt can go back to town, a boss fight cannot
+                    if held[0] < least[0] or (shield_bot(bot_of(io)) and held[1] < least[1]):
                         how = 'insufficient departure potions'
                     else:
                         await recover_before_pull(io)
@@ -1357,6 +1472,11 @@ async def walk_foot(io, ex, state, region):
             how = await story_credit(io, ex, state, t, credit)
             if credit:
                 supplies['credit'] = credit   # the kill step's own trips to the apothecary
+            credited = how == 'foot' and t['kind'] == 'boss'
+            at = await where(io) if credited and io.alive() else None
+            if at and not arrived(t, at, goal, near):
+                # it kept its distance: back to the boss's spot. The act is won wherever it stands: a way that fails is noted, no failure
+                supplies['boss_return'] = {'from': list(at), 'how': await continuous_leg(io, ex, state, dict(t, kind='spot'), near)}
         if region['id'] == 'story' and io.alive():
             supplies['arrival'] = await potion_stock(io, supplies, 'arrival')
         end = await where(io) if io.alive() else None
@@ -1370,7 +1490,7 @@ async def walk_foot(io, ex, state, region):
             how = 'last-resort flee (%s)' % last_resort(io)
         elif not io.alive() or fled_since(io, began) or state['teleports']:
             how = 'interrupted'
-        elif how == 'foot' and not arrived(t, end, goal, near):
+        elif how == 'foot' and not (credited and end) and not arrived(t, end, goal, near):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         # every death in the target (its level gate and supply trips too) is the story's (run 50965396987: 29 in the report, 41 in the console)
@@ -1563,6 +1683,22 @@ def potion_flow(rows):
             'open': not isinstance(end, (list, tuple))}
 
 
+def test_gold(setup, supply):
+    """the gold a story bot got for the test, none of it earned: 'setup' the bank gold of --story-act (story_gold), 'helper' the first
+    login's bank gold, 'kit' the starter kit's own coins. helper and kit are None while the helper never said (`info` supply)"""
+    s = supply if isinstance(supply, dict) else {}
+    out = {'setup': int(setup or 0), 'helper': s.get('gold'), 'kit': s.get('kitGold')}
+    out['total'] = out['setup'] + int(s.get('gold') or 0) + int(s.get('kitGold') or 0)
+    return out
+
+
+def gold_text(g):
+    """a test_gold as the reports print it"""
+    if not isinstance(g, dict):
+        return ''
+    return '%s (%s setup, %s helper, %s kit)' % tuple('?' if g.get(k) is None else g[k] for k in ('total', 'setup', 'helper', 'kit'))
+
+
 def story_fold(run, mine, name, deaths=0, level=None, extra=None):
     """one bot's story state (mine: testers.py WORLDWALK['foot'][name]) into the run's worldwalk state: its rows (the not reached ones
     skips), its numbers in run['story'][name] (acts, targets, deaths, retries, stuck, outcome, the last target and its reason, level)
@@ -1577,7 +1713,7 @@ def story_fold(run, mine, name, deaths=0, level=None, extra=None):
     run['deaths'] = run.get('deaths', 0) + deaths
     run['not_reached'] = run.get('not_reached', 0) + sub.get('not_reached', 0)
     run['step_refused'] = int(run.get('step_refused') or 0) + int(sub.get('step_refused') or 0)
-    for k in ('retreats', 'boxed', 'stuck', 'errors', 'death_targets'):
+    for k in ('retreats', 'boxed', 'stuck', 'errors', 'death_targets', 'death_log'):
         if sub.get(k):
             run.setdefault(k, []).extend(dict(v, bot=name) if isinstance(v, dict) else '%s: %s' % (name, v) for v in sub[k])
     for k, v in (sub.get('blocked_spawns') or {}).items():
@@ -2762,6 +2898,11 @@ def report_lines(state, server_errors=0):
     movement = movement_summary(state)
     out.append('movement: %d step refused signal(s), %d observed blockage location(s), %d walking retreat(s), %d boxed in (stuck)' %
                (movement['step_refused'], len(movement['blocked_spots']), len(movement['retreats']), len(movement['boxed'])))
+    for b, v in sorted((state.get('story') or {}).items()):
+        if v.get('test_gold'):
+            out.append('test gold of %s, given and not earned: %s' % (b, gold_text(v['test_gold'])))
+    for e in state.get('death_log') or []:
+        out.append('death of %s (level %s, %s): %s' % (e.get('bot'), e.get('level'), e.get('target'), TC.death_line(e)))
     by = {}
     for r in state.get('rows') or []:
         b = by.setdefault(r['kind'], {'ok': 0, 'fail': 0, 'skip': 0})

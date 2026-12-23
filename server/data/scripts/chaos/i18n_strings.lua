@@ -136,8 +136,8 @@ return {
 			"Cesta de Brasas",
 		["Ember Easter"] =
 			"Páscoa das Brasas",
-		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 19:00."] =
-			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 19:00.",
+		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 18:00."] =
+			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 18:00.",
 		["Happy Easter, |PLAYERNAME|! Bring me ember {eggs} and pick a gift."] =
 			"Feliz Páscoa, |PLAYERNAME|! Traga {ovos} de brasa e escolha um presente.",
 		["May the old fire keep you warm, |PLAYERNAME|."] =
@@ -782,6 +782,31 @@ return {
 		["The banners fall!"] = "Os estandartes caem!",
 		["%s calls the Legion: every minute he hits harder!"] = "%s chama a Legião: a cada minuto ele bate mais forte!",
 		["%s fires the Hellforge! Destroy the Hellforge Anvil!"] = "%s acende a Hellforge! Destruam a Hellforge Anvil!",
+		-- O1083: the chapter bosses of the Reaches
+		["%s calls the Long Night! Destroy the Snuffed Lantern!"] = "%s chama a Longa Noite! Destruam a Lanterna Apagada!",
+		["%s steps behind the glass: break the 2 Mirror Shards!"] = "%s entra atrás do vidro: quebrem os 2 Cacos de Espelho!",
+		["%s rings the Last Watch! Destroy the Watch Bell!"] = "%s toca a Última Vigília! Destruam o Sino da Vigília!",
+		["%s kneels between 2 Votive Pyres: put them out!"] = "%s se ajoelha entre 2 Piras Votivas: apaguem as duas!",
+		["The pyres go out!"] = "As piras se apagam!",
+		["%s draws on 3 Hollow Keystones: break them!"] = "%s puxa força de 3 Pedras-Chave Ocas: quebrem todas!",
+		["The keystones crack!"] = "As pedras-chave racham!",
+		["%s burns out: the ember turns to void!"] = "%s se consome: a brasa vira vazio!",
+		["%s speaks his Decree! Destroy the Embered Decree!"] = "%s dita seu Decreto! Destruam o Decreto em Brasa!",
+		["%s loses patience: every minute he hits harder!"] = "%s perde a paciência: a cada minuto bate mais forte!",
+		["%s gathers 3 Halo Fragments: break them!"] = "%s reúne 3 Fragmentos da Auréola: quebrem todos!",
+		["The halo is broken again!"] = "A auréola se parte outra vez!",
+		["%s forgets mercy: every minute it hits harder!"] = "%s esquece a misericórdia: a cada minuto bate mais forte!",
+		["%s calls the Throne Toll! Destroy the Toll Skull!"] = "%s cobra o Tributo do Trono! Destruam o Crânio do Tributo!",
+		["%s wants his toll: every minute he hits harder!"] = "%s quer seu tributo: a cada minuto bate mais forte!",
+		["%s turns its other face: Heaven falls to Hell!"] = "%s vira a outra face: o Céu cai no Inferno!",
+		["%s drowns in chaos: every minute it hits harder!"] = "%s se afoga em caos: a cada minuto bate mais forte!",
+		["The glass bursts!"] = "O vidro estoura!",
+		["%s coughs up 3 Swallowed Idols: break them!"] = "%s cospe 3 Ídolos Engolidos: quebrem todos!",
+		["The idols crumble!"] = "Os ídolos desmoronam!",
+		["%s is still hungry: every minute it hits harder!"] = "%s ainda tem fome: a cada minuto bate mais forte!",
+		["%s tears the sky open: the fire turns to storm!"] = "%s rasga o céu: o fogo vira tempestade!",
+		["%s wipes the horizon away: the storm turns to void!"] = "%s apaga o horizonte: a tempestade vira vazio!",
+		["%s draws the End of the Map! Destroy the Horizon Stone!"] = "%s desenha o Fim do Mapa! Destruam a Pedra do Horizonte!",
 		["%s burns white: the flame turns holy!"] = "%s arde em branco: a chama se torna sagrada!",
 		["%s loses its face: the flame turns to void!"] = "%s perde o rosto: a chama se torna vazio!",
 		["%s begins the Faceless Rite! Destroy the Faceless Idol!"] = "%s começa o Faceless Rite! Destruam o Faceless Idol!",
@@ -1165,6 +1190,9 @@ return {
 		["Welcome to Cinders of Chaos"] = "Bem-vindo a Cinders of Chaos",
 		["Welcome, %s the %s.\n\nYour starter kit is in your backpack. Next steps:\n- Hero > Spellbook (Alt+S): every spell of your class and what it does.\n- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n- The store (top menu, Economy): temple scrolls, stamina and services.\n- Cinderhold is the main city: the great purple teleport north of its temple leads to the teleport room, a portal to a hunt of every level.\n- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n%s"] =
 			"Bem-vindo, %s, o %s.\n\nSeu kit inicial está na sua mochila. Próximos passos:\n- Herói > Spellbook (Alt+S): todas as magias da sua classe e o que cada uma faz.\n- A árvore passiva (menu do topo, Character): um ponto a cada 2 níveis acima do nível 8, mais devagar depois.\n- Aventura > Bounty Board: contratos diários que pagam ouro e Orbs of Upheaval.\n- A loja (menu do topo, Economy): pergaminhos do templo, stamina e serviços.\n- Cinderhold é a cidade principal: o grande teleporte roxo ao norte do templo leva à sala de teleportes, um portal para uma caçada de cada nível.\n- O menu do topo tem todas as janelas do jogo: dungeons, a torre, as diárias, o banco e o stash.\n\n%s",
+		-- the same for the campaign world, where a new character lives in Brenmoor (newplayer_config.lua welcome.campaign)
+		["Welcome, %s the %s.\n\nYour starter kit is in your backpack. Next steps:\n- Hero > Spellbook (Alt+S): every spell of your class and what it does.\n- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n- The store (top menu, Economy): temple scrolls, stamina and services.\n- Brenmoor is your first city: traders and services in its market, the campaign's quests with Warden Ysolde, the hunts a walk away.\n- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n%s"] =
+			"Bem-vindo, %s, o %s.\n\nSeu kit inicial está na sua mochila. Próximos passos:\n- Herói > Spellbook (Alt+S): todas as magias da sua classe e o que cada uma faz.\n- A árvore passiva (menu do topo, Character): um ponto a cada 2 níveis acima do nível 8, mais devagar depois.\n- Aventura > Bounty Board: contratos diários que pagam ouro e Orbs of Upheaval.\n- A loja (menu do topo, Economy): pergaminhos do templo, stamina e serviços.\n- Brenmoor é sua primeira cidade: comerciantes e serviços no mercado, quests da campanha com a Guardiã Ysolde e caçadas a uma caminhada.\n- O menu do topo tem todas as janelas do jogo: dungeons, a torre, as diárias, o banco e o stash.\n\n%s",
 		["Welcome to Cinders of Chaos! Your kit is in your backpack. Everything else is in the menu at the top."] =
 			"Bem-vindo a Cinders of Chaos! Seu kit está na sua mochila. Todo o resto está no menu do topo.",
 		["A gift waits for you at level %s."] = "Um presente espera por você no nível %s.",
@@ -1182,10 +1210,12 @@ return {
 		["You leave the island at once and get the rest of your starter kit at the temple of Cinderhold. You cannot come back."] =
 			"Você sai da ilha na hora e recebe o resto do seu kit inicial no templo de Cinderhold. Não dá para voltar.",
 		["Start tutorial"] = "Começar tutorial",
-		["The tutorial island is closed: you start in Cinderhold at level 8 with your full kit."] =
-			"A ilha do tutorial está fechada: você começa em Cinderhold no nível 8 com seu kit completo.",
+		["The tutorial island is closed: you start at the temple, at level 8, with your full kit."] =
+			"A ilha do tutorial está fechada: você começa no templo, no nível 8, com seu kit completo.",
 		["Welcome to Cinders of Chaos! You start in Cinderhold at level 8, wearing your kit. Set up your helper in one click."] =
 			"Bem-vindo a Cinders of Chaos! Você começa em Cinderhold no nível 8, usando seu kit. Configure seu helper com um clique.",
+		["Welcome to Cinders of Chaos! You start in Brenmoor at level 8, wearing your kit. Set up your helper in one click."] =
+			"Bem-vindo a Cinders of Chaos! Você começa em Brenmoor no nível 8, usando seu kit. Configure seu helper com um clique.",
 		["Set up your helper in one click: press Auto setup."] = "Configure seu helper com um clique: aperte Configuração automática.",
 		["Skip to Cinderhold"] = "Pular para Cinderhold",
 		["Welcome to the Isle of First Blood"] = "Bem-vindo à Isle of First Blood",
@@ -1196,8 +1226,8 @@ return {
 		["You are wearing the %s starter gear. Your Everfull potions are in your backpack."] =
 			"Você está usando o equipamento inicial de %s. Suas poções Everfull estão na mochila.",
 		["Station 1: Moving and fighting"] = "Estação 1: Andar e lutar",
-		["Welcome to the Isle of First Blood.\n\nWalk with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list or with ctrl + click / right click on it. Keep an eye on your health bar.\n\nTask: kill %d of the rats in this pen. The gate to the east opens when you are done.\n\nExperienced? Use the goblin statue (or System > Services) to take your kit and leave at once."] =
-			"Bem-vindo à Isle of First Blood.\n\nAnde com as setas ou clicando no chão. Ataque uma criatura clicando nela na battle list ou com ctrl + clique / clique direito nela. Fique de olho na sua barra de vida.\n\nTarefa: mate %d dos ratos deste cercado. O portão a leste abre quando você terminar.\n\nJá tem experiência? Use a estátua do goblin (ou Sistema > Serviços) para pegar seu kit e sair na hora.",
+		["Welcome to the Isle of First Blood.\n\nWalk with W, A, S and D, with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list or with ctrl + click / right click on it. Keep an eye on your health bar.\n\nTask: kill %d of the rats in this pen. The gate to the east opens when you are done.\n\nExperienced? Use the goblin statue (or System > Services) to take your kit and leave at once."] =
+			"Bem-vindo à Isle of First Blood.\n\nAnde com W, A, S e D, com as setas ou clicando no chão. Ataque uma criatura clicando nela na battle list ou com ctrl + clique / clique direito nela. Fique de olho na sua barra de vida.\n\nTarefa: mate %d dos ratos deste cercado. O portão a leste abre quando você terminar.\n\nJá tem experiência? Use a estátua do goblin (ou Sistema > Serviços) para pegar seu kit e sair na hora.",
 		["Station 1: kill %d rats in the first pen."] = "Estação 1: mate %d ratos no primeiro cercado.",
 		["Station 2: Spells"] = "Estação 2: Magias",
 		["Every class has its own spells. Hero > Spellbook in the top menu (Alt+S) lists them with their words, mana, level and what they do.\n\nTask: open your spellbook (Hero > Spellbook)%s"] =
@@ -3059,6 +3089,7 @@ return {
 		["This season's pass and packs can only be bought while the season runs."] =
 			"O pass e os packs desta season só podem ser comprados enquanto a season está ativa.",
 		["Slay 3000 monsters"] = "Mate 3000 monstros",
+		["Season characters gain 10% more experience from monsters."] = "Personagens da temporada ganham 10% a mais de experiência dos monstros.",
 		["Gain two levels' worth of experience"] = "Ganhe o equivalente a dois níveis de experiência",
 		["Realm War: earn 1500 war points"] = "Guerra dos Reinos: ganhe 1500 pontos de guerra",
 		["Realm War: earn 2500 war points"] = "Guerra dos Reinos: ganhe 2500 pontos de guerra",
@@ -5259,6 +5290,59 @@ return {
 		["This cursed chest is not yours."] = "Este baú amaldiçoado não é seu.",
 		["The cursed chest crumbles to dust."] = "O baú amaldiçoado vira pó.",
 		["The cursed chest is awake: horde %d/%d is upon you."] = "O baú amaldiçoado despertou: a horda %d/%d está sobre você.",
+		-- brews and vault keys (O1104)
+		["(Requires level %d.)"] = "(Requer nível %d.)",
+		["+%d%% maximum health"] = "+%d%% de vida máxima",
+		["Drink it: +%d%% maximum health for %d minutes."] = "Beba: +%d%% de vida máxima por %d minutos.",
+		["+%d%% maximum mana"] = "+%d%% de mana máxima",
+		["Drink it: +%d%% maximum mana for %d minutes."] = "Beba: +%d%% de mana máxima por %d minutos.",
+		["+%d shielding"] = "+%d de escudo",
+		["Drink it: +%d shielding for %d minutes."] = "Beba: +%d de escudo por %d minutos.",
+		["+%d magic level"] = "+%d de nível mágico",
+		["Drink it: +%d magic level for %d minutes."] = "Beba: +%d de nível mágico por %d minutos.",
+		["+%d mana every 3 seconds"] = "+%d de mana a cada 3 segundos",
+		["Drink it: +%d mana every 3 seconds for %d minutes."] = "Beba: +%d de mana a cada 3 segundos por %d minutos.",
+		["+%d speed"] = "+%d de velocidade",
+		["Drink it: +%d speed for %d minutes."] = "Beba: +%d de velocidade por %d minutos.",
+		["+%d sword, axe, club and fist fighting"] = "+%d de espada, machado, clava e punho",
+		["Drink it: +%d sword, axe, club and fist fighting for %d minutes."] = "Beba: +%d de espada, machado, clava e punho por %d minutos.",
+		["+%d distance fighting"] = "+%d de distância",
+		["Drink it: +%d distance fighting for %d minutes."] = "Beba: +%d de distância por %d minutos.",
+		["+%d health every 3 seconds"] = "+%d de vida a cada 3 segundos",
+		["Drink it: +%d health every 3 seconds for %d minutes."] = "Beba: +%d de vida a cada 3 segundos por %d minutos.",
+		["the gold of %d more minutes of hunting"] = "o ouro de mais %d minutos de caçada",
+		["It adds the gold of %d more minutes of hunting."] = "Ela dá o ouro de mais %d minutos de caçada.",
+		["a piece of fire gear"] = "uma peça de equipamento de fogo",
+		["It adds a piece of fire gear."] = "Ela dá uma peça de equipamento de fogo.",
+		["a piece of ice gear"] = "uma peça de equipamento de gelo",
+		["It adds a piece of ice gear."] = "Ela dá uma peça de equipamento de gelo.",
+		["a piece of energy gear"] = "uma peça de equipamento de energia",
+		["It adds a piece of energy gear."] = "Ela dá uma peça de equipamento de energia.",
+		["a piece of earth gear"] = "uma peça de equipamento de terra",
+		["It adds a piece of earth gear."] = "Ela dá uma peça de equipamento de terra.",
+		["a piece of holy gear"] = "uma peça de equipamento de sagrado",
+		["It adds a piece of holy gear."] = "Ela dá uma peça de equipamento de sagrado.",
+		["a piece of death gear"] = "uma peça de equipamento de morte",
+		["It adds a piece of death gear."] = "Ela dá uma peça de equipamento de morte.",
+		["two more crafting orbs"] = "mais dois orbes de criação",
+		["It adds two more crafting orbs."] = "Ela dá mais dois orbes de criação.",
+		["one more Orb of Upheaval"] = "mais um Orb of Upheaval",
+		["It adds one more Orb of Upheaval."] = "Ela dá mais um Orb of Upheaval.",
+		["twice the chance of a unique item"] = "o dobro da chance de um item único",
+		["It adds twice the chance of a unique item."] = "Ela dá o dobro da chance de um item único.",
+		["a piece of gear of the best kind"] = "uma peça de equipamento da melhor qualidade",
+		["It adds a piece of gear of the best kind."] = "Ela dá uma peça de equipamento da melhor qualidade.",
+		["One brew works at a time."] = "Só uma bebida funciona por vez.",
+		["Use it to fill it with a random brew for %d gold."] = "Use para encher com uma bebida sorteada por %d de ouro.",
+		["Use it beside an unsealed cursed chest."] = "Use ao lado de um baú amaldiçoado já aberto.",
+		["Use this key beside an unsealed cursed chest that still holds your share. It adds %s."] = "Use esta chave ao lado de um baú amaldiçoado já aberto que ainda guarda a sua parte. Ela dá %s.",
+		["You need level %d to drink this brew."] = "Você precisa do nível %d para beber isto.",
+		["You cannot drink a brew here."] = "Você não pode beber isto aqui.",
+		["The brew works for %d minutes: %s."] = "A bebida funciona por %d minutos: %s.",
+		["Filling this flask costs %d gold."] = "Encher este frasco custa %d de ouro.",
+		["You fill the flask for %d gold: %s."] = "Você enche o frasco por %d de ouro: %s.",
+		["Brew"] = "Bebida",
+		["The brew you drank is working."] = "A bebida que você tomou está funcionando.",
 		["You cannot open a cursed chest in %s."] = "Você não pode abrir um baú amaldiçoado em %s.",
 		["You already took your share of the cursed chest."] = "Você já pegou a sua parte do baú amaldiçoado.",
 		["You were not there when the curse was lifted."] = "Você não estava lá quando a maldição foi quebrada.",
@@ -10451,5 +10535,6 @@ return {
 		["%s reached rank %d."] = "%s chegou ao rank %d.",
 		[" No reward (multi-client)."] = " Sem recompensa (multicliente).",
 		["%s (%s gold)"] = "%s (%s de ouro)",
+		["Not while you are in a fight."] = "Não enquanto você está em luta.",
 	},
 }

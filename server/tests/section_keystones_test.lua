@@ -193,7 +193,7 @@ local ROUND4_PARENT = {[120] = 706, [219] = 707, [161] = 708, [290] = 709, [210]
 for id, node in pairs(tree.nodes) do
 	if id < 673 and id ~= tree.root then
 		for _, o in ipairs(node.n) do
-			check(o < 673 or ROUND4_PARENT[id] == o or (tree.nodes[o] and tree.nodes[o].j),
+			check(o < 673 or o > 981 or ROUND4_PARENT[id] == o or (tree.nodes[o] and tree.nodes[o].j), -- past 981: nodes the Forge added (O1089)
 				"old node " .. id .. " links no new node (" .. o .. ")")
 		end
 	end
@@ -298,7 +298,7 @@ end
 local nodesFile = "../client/overlay/modules/game_passivetree/treedata/nodes.lua"
 local fh = io.open(nodesFile)
 if not fh then
-	print("(client tree not found: tooltip check skipped)")
+	error("the client tree of the repository did not load")
 else
 	fh:close()
 	dofile(nodesFile)

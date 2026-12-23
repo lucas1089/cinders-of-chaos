@@ -155,7 +155,7 @@ local function buildMarks(player)
 	local V = ChaosInvasion and ChaosInvasion.state
 	if V and (V.phase == "running" or V.phase == "occupied") then
 		if V.target then
-			M.add(list, seen, "invasion", V.target, "Invasion: " .. tostring(V.areaName or "target"))
+			M.add(list, seen, "invasion", V.target, Chaos.placeNames(player, "Invasion: " .. tostring(V.areaName or "target")))
 		end
 		local pos, m = monsterPos(V.bossId)
 		if pos then

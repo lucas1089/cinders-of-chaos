@@ -17,6 +17,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, 'map_master.py')
@@ -98,7 +100,7 @@ def main():
         check(meta['header']['width'] == 0xFEFD and meta['previous'] == 0 and meta['note'] == 'first', 'pack: header, note')
         check('world/MAP_MASTER.json' in out and 'world/' + meta['parts'][0] in out, 'pack: says what to commit', out)
         check(not [n for n in os.listdir(world) if n.startswith('.')], 'pack: no temporary files')
-        if shutil.which('sha256sum'):
+        if testskip.which('sha256sum'):
             r = subprocess.run(['sha256sum', '-c', M.SUMS], cwd=world, capture_output=True, text=True)
             check(r.returncode == 0, 'SHA256SUMS: sha256sum -c accepts it', r.stdout + r.stderr)
 

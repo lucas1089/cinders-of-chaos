@@ -2,27 +2,67 @@
   'use strict';
 
   const TABS = [
-    { id: 'monsters', pt: 'Monstros', en: 'Monsters', phase: 1, ready: true },
-    { id: 'items', pt: 'Itens', en: 'Items', phase: 2, ready: true, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
-    { id: 'spells', pt: 'Magias', en: 'Spells', phase: 3, ready: true, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
-    { id: 'vocations', pt: 'Vocações', en: 'Vocations', phase: 3, ready: true, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
-    { id: 'npcs', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
-    { id: 'quests', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
-    { id: 'map', pt: 'Mapa', en: 'Map', phase: 5, ready: true, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
-    { id: 'sprites', pt: 'Sprites', en: 'Sprites', phase: 6, ready: true, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
-    { id: 'looks', pt: 'Looks', en: 'Looks', phase: 7, ready: true, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
-    { id: 'study', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
-    { id: 'calc', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
-    { id: 'texts', pt: 'Textos', en: 'Texts', phase: 4, ready: true, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
-    { id: 'ids', pt: 'Ids', en: 'IDs', phase: 4, ready: true, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
-    { id: 'credits', pt: 'Créditos', en: 'Credits', phase: 7, ready: true, descPt: 'Leitura e validação de docs/CREDITS.md com gen_credits.py, áudio, QA, pacotes e configs.' },
-    { id: 'settings', pt: 'Ajustes', en: 'Settings', phase: 1, ready: true },
-    { id: 'help', pt: '?', en: '?', phase: 1, ready: true },
+    { id: 'monsters', g: 'content', pt: 'Monstros', en: 'Monsters', phase: 1, ready: true },
+    { id: 'items', g: 'content', pt: 'Itens', en: 'Items', phase: 2, ready: true, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
+    { id: 'spells', g: 'content', pt: 'Magias', en: 'Spells', phase: 3, ready: true, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
+    { id: 'vocations', g: 'content', pt: 'Vocações', en: 'Vocations', phase: 3, ready: true, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
+    { id: 'season', g: 'content', pt: 'Temporada', en: 'Season', phase: 8, ready: true, descPt: 'O passe, os desafios, os marcos e os poderes da temporada, e o rascunho da próxima.' },
+    { id: 'tree', g: 'content', pt: 'Árvore de passivas', en: 'Passive tree', phase: 8, ready: true, descPt: 'Os nós da árvore: atributos, classes, ligações e nós novos, com o teste das construções.' },
+    { id: 'npcs', g: 'content', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
+    { id: 'quests', g: 'content', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
+    { id: 'map', g: 'world', pt: 'Mapa', en: 'Map', phase: 5, ready: true, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
+    { id: 'editor', g: 'world', pt: 'Editor', en: 'Editor', phase: 8, ready: true, descPt: 'Editor de mapas: pincéis, geradores, busca, diagnóstico e teste andando.' },
+    { id: 'hunt', g: 'world', pt: 'Nova caçada', en: 'New hunt', phase: 8, ready: true, descPt: 'Uma caçada inteira num fluxo só: lugar, monstros, saque, inimigo do fim e missão.' },
+    { id: 'campaign', g: 'world', pt: 'Campanha', en: 'Campaign', phase: 8, ready: true, descPt: 'Capítulos, zonas, monstros, cidades e chefes do mundo, com a auditoria.' },
+    { id: 'calendar', g: 'world', pt: 'Calendário', en: 'Calendar', phase: 8, ready: true, descPt: 'Temporadas, invasões e eventos numa linha do tempo, e o que cai junto.' },
+    { id: 'sprites', g: 'art', pt: 'Sprites', en: 'Sprites', phase: 6, ready: true, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
+    { id: 'looks', g: 'art', pt: 'Looks', en: 'Looks', phase: 7, ready: true, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
+    { id: 'sounds', g: 'art', pt: 'Sons', en: 'Sounds', phase: 8, ready: true, descPt: 'Ouvir, trocar e ajustar o volume dos sons do jogo, e a voz de cada monstro.' },
+    { id: 'study', g: 'art', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
+    { id: 'calc', g: 'check', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
+    { id: 'health', g: 'check', pt: 'Saúde', en: 'Health', phase: 8, ready: true, descPt: 'O que falta, o que ninguém usa e o que está quebrado.' },
+    { id: 'news', g: 'check', pt: 'Novidades', en: 'News', phase: 8, ready: true, descPt: 'A nota de atualização para os jogadores, nas duas línguas, com o que mudou desde a última.' },
+    { id: 'texts', g: 'check', pt: 'Textos', en: 'Texts', phase: 4, ready: true, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
+    { id: 'ids', g: 'check', pt: 'Ids', en: 'IDs', phase: 4, ready: true, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
+    { id: 'credits', g: 'check', pt: 'Créditos', en: 'Credits', phase: 7, ready: true, descPt: 'Leitura e validação de docs/CREDITS.md com gen_credits.py, áudio, QA, pacotes e configs.' },
+    { id: 'settings', g: 'foot', pt: 'Ajustes', en: 'Settings', phase: 1, ready: true },
+    { id: 'help', g: 'foot', pt: 'Ajuda', en: 'Help', phase: 1, ready: true },
   ];
+
+  // the rail: groups in this order, one line icon a page (24 x 24, drawn here)
+  const RAIL = [['content', 'Conteúdo', 'Content'], ['world', 'Mundo', 'World'], ['art', 'Arte', 'Art'], ['check', 'Conferir', 'Check'], ['foot', '', '']];
+  const ICONS = {
+    monsters: 'M5 4c1 3 2 4 4 5h6c2-1 3-2 4-5 1 5 0 8-2 10l-2 6H9l-2-6C5 12 4 9 5 4zM9.500 13.500h.01M14.500 13.500h.01',
+    items: 'M14 4l6-1-1 6-9 9-4-1-1-4zM6 17l-3 4M5 13l6 6',
+    spells: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9zM8 21h8',
+    vocations: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v7M9 11h6',
+    npcs: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
+    quests: 'M7 3h11v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3h9a3 3 0 0 0 3 3M7 3v15M10 8h5M10 12h5',
+    map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
+    editor: 'M4 20l1-4L16 5l3 3L8 19zM13 8l3 3M14 20h6',
+    hunt: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 1v4M12 19v4M1 12h4M19 12h4',
+    campaign: 'M6 21V4M6 5c4-3 7 3 12 0v9c-5 3-8-3-12 0',
+    news: 'M4 5h13v14H6a2 2 0 01-2-2V5zM17 9h3v8a2 2 0 01-2 2M7.5 9h6M7.5 12.5h6M7.5 16h4',
+    sounds: 'M4 9v6h4l5 4V5L8 9H4zM16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12',
+    season: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2M4 4l3 2M20 4l-3 2',
+    tree: 'M12 21v-7M12 14l-5-4M12 14l5-4M12 14V8M12 8a2 2 0 100-4 2 2 0 000 4M6 10a2 2 0 100-4 2 2 0 000 4M18 10a2 2 0 100-4 2 2 0 000 4',
+    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M13 14h3',
+    sprites: 'M4 4h16v16H4zM4 9.330h16M4 14.660h16M9.330 4v16M14.660 4v16',
+    looks: 'M12 3a4 4 0 0 1 4 4c0 2-1 3-1 4l5 3v7H4v-7l5-3c0-1-1-2-1-4a4 4 0 0 1 4-4z',
+    study: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14',
+    calc: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01',
+    health: 'M3 12h4l2-6 4 12 3-8 1 2h4',
+    texts: 'M4 6V4h16v2M12 4v16M9 20h6',
+    ids: 'M9 4L7 20M17 4l-2 16M4 9h16M4 15h16',
+    credits: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9.500a4 4 0 1 0 0 5',
+    settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+    help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500c0-3 5-3 5 0 0 2-2.500 2-2.500 4M12 17h.01',
+  };
+  const icon = (id) => `<svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id] || ICONS.help}"/></svg>`;
 
   const I18N = {
     'pt-BR': {
-      search_cmd: 'Buscar', undo: 'Desfazer', check: 'Checar', commit: 'Commit', save: 'Gravar ✓',
+      search_cmd: 'Buscar', undo: 'Desfazer', check: 'Checar', commit: 'Publicar', save: 'Gravar ✓',
       new_monster: '+ Novo', duplicate: 'Duplicar', select_monster: 'Selecione um monstro na lista à esquerda.',
       copy: 'Copiar', unsaved: 'alterado', revert: 'Reverter',
       readonly_notice: 'Somente leitura. Mudanças em monstros da base ou Lua passam por script de patch ou tune_monsters.py.',
@@ -40,7 +80,7 @@
       no_errors: 'Nenhum erro nas regras locais.',
     },
     en: {
-      search_cmd: 'Search', undo: 'Undo', check: 'Check', commit: 'Commit', save: 'Save ✓',
+      search_cmd: 'Search', undo: 'Undo', check: 'Check', commit: 'Publish', save: 'Save ✓',
       new_monster: '+ New', duplicate: 'Duplicate', select_monster: 'Select a monster from the list on the left.',
       copy: 'Copy', unsaved: 'modified', revert: 'Revert',
       readonly_notice: 'Read-only. Changes to base or Lua monsters go through a patch script or tune_monsters.py.',
@@ -115,6 +155,7 @@
 
   function applyI18n() {
     document.documentElement.lang = state.lang;
+    window.ForgeLang.set(state.lang).catch((e) => toast(e.message, true));
     $('btn-lang').textContent = state.lang === 'en' ? 'EN' : 'PT-BR';
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       el.textContent = t(el.dataset.i18n);
@@ -127,11 +168,16 @@
 
   function renderTabs() {
     const nav = $('primary-tabs');
-    nav.innerHTML = TABS.map((tb) => {
-      const label = state.lang === 'en' ? tb.en : tb.pt;
-      const cls = ['pill-tab', state.tab === tb.id ? 'active' : '', !tb.ready ? 'planned' : ''].filter(Boolean).join(' ');
-      return `<button class="${cls}" type="button" data-tab="${tb.id}">${esc(label)}</button>`;
+    nav.innerHTML = RAIL.map(([g, pt, en]) => {
+      const head = pt ? `<h2 class="rail-head">${esc(state.lang === 'en' ? en : pt)}</h2>` : '';
+      return `<div class="rail-group rail-${g}">${head}${TABS.filter((tb) => tb.g === g).map((tb) => {
+        const label = state.lang === 'en' ? tb.en : tb.pt;
+        const on = state.tab === tb.id;
+        return `<button class="rail-tab${on ? ' active' : ''}" type="button" data-tab="${tb.id}" title="${esc(label)}"${on ? ' aria-current="page"' : ''}>${icon(tb.id)}<span>${esc(label)}</span></button>`;
+      }).join('')}</div>`;
     }).join('');
+    const now = nav.querySelector('.active');
+    if (now) now.scrollIntoView({ block: 'nearest' });
     nav.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
@@ -140,24 +186,9 @@
   function switchTab(id) {
     state.tab = id;
     renderTabs();
-    const isKnown = ['monsters', 'items', 'spells', 'vocations', 'calc', 'npcs', 'quests', 'texts', 'ids', 'map', 'sprites', 'looks', 'study', 'credits', 'settings', 'help'].includes(id);
-    $('view-monsters').classList.toggle('hidden', id !== 'monsters');
-    $('view-items').classList.toggle('hidden', id !== 'items');
-    $('view-spells').classList.toggle('hidden', id !== 'spells');
-    $('view-vocations').classList.toggle('hidden', id !== 'vocations');
-    $('view-calc').classList.toggle('hidden', id !== 'calc');
-    $('view-npcs').classList.toggle('hidden', id !== 'npcs');
-    $('view-quests').classList.toggle('hidden', id !== 'quests');
-    $('view-texts').classList.toggle('hidden', id !== 'texts');
-    $('view-ids').classList.toggle('hidden', id !== 'ids');
-    $('view-map').classList.toggle('hidden', id !== 'map');
-    $('view-sprites').classList.toggle('hidden', id !== 'sprites');
-    $('view-looks').classList.toggle('hidden', id !== 'looks');
-    $('view-study').classList.toggle('hidden', id !== 'study');
-    $('view-credits').classList.toggle('hidden', id !== 'credits');
-    $('view-settings').classList.toggle('hidden', id !== 'settings');
-    $('view-help').classList.toggle('hidden', id !== 'help');
-    $('view-roadmap').classList.toggle('hidden', isKnown);
+    const isKnown = Boolean($(`view-${id}`));
+    document.querySelectorAll('.main-area > [id^="view-"]').forEach((v) => v.classList.toggle('hidden', v.id !== (isKnown ? `view-${id}` : 'view-roadmap')));
+    if (id !== 'editor' && window.ForgeEditor) window.ForgeEditor.sleep();
     if (id !== 'looks' && window.ForgeLooks && window.ForgeLooks.stopTimer) window.ForgeLooks.stopTimer();
 
     if (id === 'items') {
@@ -178,12 +209,30 @@
       if (window.ForgeIds) window.ForgeIds.activate();
     } else if (id === 'map') {
       if (window.ForgeMap) window.ForgeMap.activate();
+    } else if (id === 'editor') {
+      if (window.ForgeEditor) window.ForgeEditor.activate();
     } else if (id === 'sprites') {
       if (window.ForgeSprites) window.ForgeSprites.activate();
     } else if (id === 'looks') {
       if (window.ForgeLooks) window.ForgeLooks.activate();
     } else if (id === 'study') {
       if (window.ForgeStudy) window.ForgeStudy.activate();
+    } else if (id === 'calendar') {
+      if (window.ForgeCalendar) window.ForgeCalendar.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'hunt') {
+      if (window.ForgeHunt) window.ForgeHunt.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'campaign') {
+      if (window.ForgeCampaign) window.ForgeCampaign.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'news') {
+      if (window.ForgeNews) window.ForgeNews.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'sounds') {
+      if (window.ForgeSounds) window.ForgeSounds.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'season') {
+      if (window.ForgeSeason) window.ForgeSeason.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'tree') {
+      if (window.ForgeTree) window.ForgeTree.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'health') {
+      if (window.ForgeHealth) window.ForgeHealth.activate().catch((e) => toast(e.message, true));
     } else if (id === 'credits') {
       if (window.ForgeOps) window.ForgeOps.activate();
     } else if (id === 'settings') {
@@ -273,6 +322,18 @@
     return list;
   }
 
+  // the picture of a list row; a look the pair does not have leaves an empty square
+  const rowPic = (kind, id) => {
+    const ready = state.status && state.status.sprites && state.status.sprites.available;
+    if (!ready || !Number(id)) return '<span class="mr-pic"></span>';
+    const url = kind === 'item' ? `/api/sprite/item?id=${Number(id)}` : `/api/sprite/outfit?look=${Number(id)}&dir=s`;
+    return `<span class="mr-pic"><img src="${url}" alt="" loading="lazy"></span>`;
+  };
+  document.addEventListener('error', (ev) => {
+    const img = ev.target;
+    if (img.tagName === 'IMG' && img.parentElement && img.parentElement.classList.contains('mr-pic')) img.remove();
+  }, true);
+
   function renderMonsterList() {
     const list = filteredMonsters();
     $('list-count').textContent = `${list.length} / ${state.monsters.length}`;
@@ -285,11 +346,12 @@
       if (m.locked_count > 0) tags.push(`<span class="mr-tag lock" title="Campos travados">🔒${m.locked_count}</span>`);
       const active = m.id === state.selectedId ? 'active' : '';
       return `<button type="button" class="monster-row ${active}" data-mid="${esc(m.id)}" role="option" aria-selected="${active ? 'true' : 'false'}">
+        ${rowPic('outfit', m.look_type)}
         <div style="min-width:0">
           <div class="mr-name">${esc(m.name)}${tags.join('')}</div>
-          <div class="mr-sub">${esc(m.family || m.race || m.source)} · ${esc(m.element || '-')}</div>
+          <div class="mr-sub">${esc([m.family || m.race || m.source, m.element].filter((v) => v && v !== '-').join(' · '))}</div>
         </div>
-        <div class="mr-lv">${m.level ? m.level : '-'}</div>
+        <div class="mr-lv">${m.level ? m.level : ''}</div>
       </button>`;
     }).join('');
     if (list.length > 600) {
@@ -380,6 +442,8 @@
     $('btn-revert').classList.toggle('hidden', !state.dirty);
     $('btn-save').disabled = !m.editable || !state.dirty || !state.validation.ok;
     $('btn-dup-monster').disabled = m.source !== 'xml';
+    $('btn-bossfight').classList.toggle('hidden', !m.is_boss);
+    $('btn-bossfight').onclick = () => window.ForgeBossFight.open(m.name.toLowerCase());
     renderSubtabs();
     renderEditorBody();
   }
@@ -1109,7 +1173,7 @@
       }, { once: true });
     });
     const idle = state.detail.look_idle || {};
-    $('look-meta').textContent = `lookType ${look || '-'} · idle: ${idle.idle ? 'sim' : 'não'} · walk: ${idle.walk_frames || 1}q${pairReady ? '' : ' · silhueta'}`;
+    $('look-meta').textContent = `lookType ${look || '-'} · idle: ${idle.idle ? (state.lang === 'en' ? 'yes' : 'sim') : (state.lang === 'en' ? 'no' : 'não')} · walk: ${idle.walk_frames || 1}q${pairReady ? '' : ' · silhueta'}`;
 
     const nb = state.detail.neighbors;
     if (nb) {
@@ -1166,7 +1230,7 @@
   function openModal(id) {
     $('modal-backdrop').classList.remove('hidden');
     $('modal-backdrop').setAttribute('aria-hidden', 'false');
-    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-commit', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
+    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-spelldraw', 'modal-bossfight', 'modal-npcmaker', 'modal-lootplan', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
       $(mid).classList.toggle('hidden', mid !== id);
     });
   }
@@ -1269,6 +1333,7 @@
     if (window.ForgeMap) await window.ForgeMap.reload();
     if (window.ForgeStudy) await window.ForgeStudy.reload();
     if (window.ForgeSprites) await window.ForgeSprites.reload();
+    document.dispatchEvent(new Event('forge:undo'));
   }
 
   function openCreateModal(copyFrom = '') {
@@ -1363,37 +1428,11 @@
     };
   }
 
-  async function openCommitModal() {
-    const { data } = await api('/api/git/status');
-    $('commit-out').innerHTML = '';
-    $('commit-msg').value = '';
-    if (!data.files || !data.files.length) {
-      $('commit-files').textContent = '(nenhum arquivo modificado no git)';
-      $('btn-confirm-commit').disabled = true;
-    } else {
-      $('commit-files').innerHTML = data.files.map((f) => `<div><label><input type="checkbox" checked data-cfile="${esc(f.path)}"> ${esc(f.status)} ${esc(f.path)}</label></div>`).join('');
-      $('btn-confirm-commit').disabled = false;
-    }
-    openModal('modal-commit');
-  }
-
-  async function confirmCommit() {
-    const files = Array.from(document.querySelectorAll('[data-cfile]:checked')).map((el) => el.dataset.cfile);
-    const msg = $('commit-msg').value.trim();
-    if (!msg) { toast('Informe a mensagem de commit.', true); return; }
-    $('btn-confirm-commit').disabled = true;
-    const { ok, data } = await api('/api/git/commit', { method: 'POST', body: { message: msg, files }, allowError: true });
-    $('commit-out').innerHTML = (data.checks || []).map((s) =>
-      `<details class="ci-step ${s.status}" open><summary>[${s.status.toUpperCase()}] ${esc(s.label)}</summary><pre>${esc(s.output || 'OK')}</pre></details>`
-    ).join('');
-    if (!ok || !data.ok) {
-      toast(data.error || 'Commit bloqueado.', true);
-      $('btn-confirm-commit').disabled = false;
-      return;
-    }
-    toast(`Commit ${data.commit} criado.`);
-    await refreshAll();
-    closeModals();
+  // the rail narrow or wide, kept on this computer
+  function setRail(narrow) {
+    document.getElementById('app').classList.toggle('rail-narrow', narrow);
+    $('btn-rail').setAttribute('aria-expanded', String(!narrow));
+    try { localStorage.setItem('forge.rail', narrow ? '1' : ''); } catch (e) { /* a private window */ }
   }
 
   function openCmdK() {
@@ -1416,7 +1455,8 @@
       ['Novo monstro', () => openCreateModal('')],
       ['Rodar checagens CI', runCiChecks],
       ['Desfazer última gravação', undoLast],
-      ['Abrir commit com checagens', openCommitModal],
+      ['Publicar o que mudou', () => window.ForgePublish.open()],
+      ['Testar no jogo', () => window.ForgePlay.open()],
     ];
     actions.forEach(([label, fn]) => {
       if (!q || label.toLowerCase().includes(q)) out.push({ kind: 'Ação', label, action: fn });
@@ -1547,12 +1587,14 @@
       renderPreview();
     });
     $('btn-cmdk').addEventListener('click', openCmdK);
+    let narrow = window.innerWidth < 1280;
+    try { const kept = localStorage.getItem('forge.rail'); if (kept !== null) narrow = kept === '1'; } catch (e) { /* a private window */ }
+    setRail(narrow);
+    $('btn-rail').addEventListener('click', () => setRail(!document.getElementById('app').classList.contains('rail-narrow')));
     $('cmdk-input').addEventListener('input', (e) => renderCmdK(e.target.value));
     $('btn-undo').addEventListener('click', undoLast);
     $('btn-check').addEventListener('click', runCiChecks);
     $('btn-run-ci').addEventListener('click', runCiChecks);
-    $('btn-commit').addEventListener('click', openCommitModal);
-    $('btn-confirm-commit').addEventListener('click', confirmCommit);
     $('btn-save').addEventListener('click', openDiffAndSave);
     $('btn-confirm-save').addEventListener('click', confirmSave);
     $('btn-revert').addEventListener('click', () => {
@@ -1612,22 +1654,8 @@
     if (tab === 'map' && id && window.ForgeMap && window.ForgeMap.activate) {
       state.tab = 'map';
       renderTabs();
-      $('view-monsters').classList.add('hidden');
-      $('view-items').classList.add('hidden');
-      $('view-spells').classList.add('hidden');
-      $('view-vocations').classList.add('hidden');
-      $('view-calc').classList.add('hidden');
-      $('view-npcs').classList.add('hidden');
-      $('view-quests').classList.add('hidden');
-      $('view-texts').classList.add('hidden');
-      $('view-ids').classList.add('hidden');
-      $('view-sprites').classList.add('hidden');
-      $('view-looks').classList.add('hidden');
-      $('view-study').classList.add('hidden');
-      $('view-credits').classList.add('hidden');
-      $('view-settings').classList.add('hidden');
-      $('view-help').classList.add('hidden');
-      $('view-roadmap').classList.add('hidden');
+      if (window.ForgeEditor) window.ForgeEditor.sleep();
+      document.querySelectorAll('.main-area > [id^="view-"]').forEach((v) => v.classList.add('hidden'));
       $('view-map').classList.remove('hidden');
       await window.ForgeMap.activate(id);
       return;
@@ -1819,6 +1847,7 @@
   }
 
   window.ForgeBridge = {
+    rowPic,
     state,
     api,
     esc,

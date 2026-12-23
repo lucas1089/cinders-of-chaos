@@ -7,6 +7,7 @@ import os
 import struct
 import sys
 import tempfile
+import types
 import unittest
 
 import numpy as np
@@ -212,6 +213,133 @@ class Check(unittest.TestCase):
                     self.assertEqual(CC.main(['check', '--kind', 'effect', '--allow', '2', p]), 0)
             finally:
                 CC.BAR = old
+
+
+class FakePair:
+    """a datspr pair in memory: things from {(x, y): [pictures]} (canvas a multiple of 32), one layer"""
+
+    def __init__(self):
+        self.pics = [None]
+        self.items, self.outfits, self.effects, self.missiles = [], [], [], []
+
+    def sprite(self, i):
+        return self.pics[i] if i else None
+
+    def add(self, cat, patterns, ms=100):
+        px, py = max(x for x, _y in patterns) + 1, max(y for _x, y in patterns) + 1
+        ph = len(patterns[(0, 0)])
+        h, w = (n // 32 for n in patterns[(0, 0)][0].shape[:2])
+        ids = []
+        for p in range(ph):
+            for y in range(py):
+                for x in range(px):
+                    a = patterns[(x, y)][p]
+                    for hh in range(h):
+                        for ww in range(w):
+                            y0, x0 = (h - 1 - hh) * 32, (w - 1 - ww) * 32
+                            self.pics.append(a[y0:y0 + 32, x0:x0 + 32])
+                            ids.append(len(self.pics) - 1)
+        anim = (0, -1, 0, (ms, ms) * ph) if ph > 1 else None
+        t = types.SimpleNamespace(groups=[(w, h, 32, 1, px, py, 1, ph, ids, anim)], flags={}, px=px, py=py)
+        {'i': self.items, 'e': self.effects, 'm': self.missiles}[cat].append(t)
+        return self
+
+
+def dots(n, size=32):
+    """a picture of n visible pixels in a row"""
+    a = np.zeros((size, size, 4), np.uint8)
+    a.reshape(-1, 4)[:n] = (200, 60, 60, 255)
+    return a
+
+
+class DatCommand(unittest.TestCase):
+    """`dat` reads what the game draws: every frame, the first frame with enough drawing, every direction (gate F2)"""
+    BAR = {'kinds': {'effect': {'check': {'phases': {'lo': 1, 'hi': 16}, 'colours': {'lo': 1, 'hi': 60}}},
+                     'missile': {'check': {'art_h': {'lo': 16}, 'dither': {'hi': 0.0}}}}}
+
+    def run_dat(self, pair, ids, *extra):
+        import datspr
+        with tempfile.TemporaryDirectory() as d:
+            bar = os.path.join(d, 'bar.json')
+            with open(bar, 'w') as f:
+                json.dump(self.BAR, f)
+            old = CC.BAR, datspr.Dat, datspr.Spr
+            try:
+                CC.BAR, datspr.Dat, datspr.Spr = bar, lambda _p: pair, lambda _p: pair
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = CC.main(['dat', 'DAT', 'SPR', '--ids', ids, '--allow', '0'] + list(extra))
+            finally:
+                CC.BAR, datspr.Dat, datspr.Spr = old
+        return rc, out.getvalue()
+
+    def test_every_frame(self):
+        ball = [shaded(r=8 + i % 4) for i in range(24)]
+        rc, out = self.run_dat(FakePair().add('e', {(0, 0): ball}), 'e:1', '--json')
+        self.assertEqual(json.loads(out)['metrics']['phases'], 24)
+        rc, out = self.run_dat(FakePair().add('e', {(0, 0): ball}), 'e:1')
+        self.assertEqual(rc, 1)
+        self.assertIn('OFF  phases', out)
+
+    def test_nearly_empty_start(self):
+        ball = shaded(r=11)
+        area = int((ball[..., 3] > 0).sum())
+        few = int(area * CC.START_SHARE) - 2
+        self.assertGreaterEqual(few, CC.MIN_PX)   # a frame the metrics take, and still no drawing to judge
+        for first in (dots(3), dots(few)):
+            rc, out = self.run_dat(FakePair().add('e', {(0, 0): [first, ball, ball]}), 'e:1', '--json')
+            row = json.loads(out)
+            self.assertEqual((rc, row['frame'], row['metrics']['px']), (0, 1, area))
+            self.assertEqual(row['metrics']['phases'], 3)
+            self.assertLess(row['metrics']['fade_last'], 1.01)
+        rc, out = self.run_dat(FakePair().add('e', {(0, 0): [ball, dots(3)]}), 'e:1', '--json')
+        self.assertEqual(json.loads(out)['frame'], 0)
+
+    def test_start_frame(self):
+        self.assertEqual(CC.start_frame([dots(100), dots(900)]), 0)
+        self.assertEqual(CC.start_frame([dots(44), dots(45), dots(900)]), 1)
+        self.assertEqual(CC.start_frame([dots(7), dots(9)]), 1)          # never under what the metrics take
+        self.assertIsNone(CC.start_frame([dots(0), dots(7)]))
+
+    def test_all_empty_fails(self):
+        rc, out = self.run_dat(FakePair().add('e', {(0, 0): [dots(0), dots(3), dots(7)]}), 'e:1')
+        self.assertEqual(rc, 1)
+        self.assertIn('FAIL  e:1', out)
+        self.assertIn('EMPTY', out)
+
+    def missile(self, bad=None, empty=None):
+        good, flat = shaded(r=11), np.zeros((32, 32, 4), np.uint8)
+        flat[12:18, 4:28] = shaded(r=11)[16, 16]
+        art = {xy: [good, good] for xy in ((x, y) for x in range(3) for y in range(3))}
+        art[(1, 1)] = [dots(0), dots(0)]                                 # the middle picture no shot uses
+        if bad:
+            art[CC.DIRS[bad]] = [flat, flat]
+        if empty:
+            art[CC.DIRS[empty]] = [dots(0), dots(0)]
+        return FakePair().add('m', art)
+
+    def test_every_direction(self):
+        rc, out = self.run_dat(self.missile(), 'm:1')
+        self.assertEqual(rc, 0, out)
+        rc, out = self.run_dat(self.missile(bad='w'), 'm:1')
+        self.assertEqual(rc, 1)
+        self.assertIn('PASS  m:1 nw', out)
+        self.assertIn('FAIL  m:1 w ', out)
+        self.assertIn('FAIL  m:1  1 of 8 directions fail: w', out)
+        rc, out = self.run_dat(self.missile(empty='se'), 'm:1')
+        self.assertEqual(rc, 1)
+        self.assertIn('1 of 8 directions fail: se', out)
+
+    def test_one_picture_missile(self):
+        rc, out = self.run_dat(FakePair().add('m', {(0, 0): [shaded(r=11)]}), 'm:1')
+        self.assertEqual((rc, out.count('PASS')), (0, 1))
+
+    def test_other_users_read_as_before(self):
+        # the bar's own sweep and the PNG callers: frame 0, None when it is empty, the cap they ask for
+        self.assertIsNone(CC.measure([dots(3), shaded()], 'effect'))
+        fr = [shaded(r=8 + i % 4) for i in range(24)]
+        pair = FakePair().add('e', {(0, 0): fr})
+        self.assertEqual(len(CC.pair_thing(pair, pair, 'e', 1, CM.MAX_PHASES)[0]), CM.MAX_PHASES)
 
 
 class CommittedBar(unittest.TestCase):

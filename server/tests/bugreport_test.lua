@@ -269,10 +269,8 @@ function Player:onReportBug(message, position, category)
 	return true
 end
 ]]
-local hasPython = os.execute("python3 -c 1 >/dev/null 2>&1")
-if hasPython ~= true and hasPython ~= 0 then
-	print("bugreport_test: python3 not found, patch checks skipped")
-else
+local SKIP = dofile("../tools/ci/testskip.lua")
+if SKIP.python("bugreport_test.lua", "the patch checks") then
 	local function runPatch(text)
 		local path = os.tmpname()
 		local f = assert(io.open(path, "wb"))

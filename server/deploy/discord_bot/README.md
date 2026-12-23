@@ -1,8 +1,8 @@
-# Bot do Discord: bugs e patch notes
+# Bot do Discord: bugs, sugestões e patch notes
 
-Um bot para o seu servidor do Discord. Ele lê o canal de bugs, usa o Claude para separar bug de conversa, junta relatos repetidos, avisa você quando o bug é crítico e ajuda a escrever os patch notes. Roda na VPS do jogo como serviço do systemd. Chama-se `chaos-discordbot`.
+Um bot para o seu servidor do Discord. Ele lê o canal de bugs, usa o Claude para separar bug de conversa, junta relatos repetidos, avisa você quando o bug é crítico e ajuda a escrever os patch notes. Ele também lê o canal de sugestões e pergunta a você se cada uma entra. Roda na VPS do jogo como serviço do systemd. Chama-se `chaos-discordbot`.
 
-Código: `bot.py` é a camada fina do Discord. As regras estão em `bot_core.py` e as chamadas ao Claude em `claude_client.py`. `changes_export.py` roda como root e lê as mudanças do jogo no repositório (seção 5). Os testes são `bot_core_test.py` e `claude_client_test.py`.
+Código: `bot.py` é a camada fina do Discord. As regras estão em `bot_core.py` e `suggest_core.py` (sugestões) e as chamadas ao Claude em `claude_client.py`. `changes_export.py` roda como root e lê as mudanças do jogo no repositório (seção 5). Os testes são `bot_core_test.py`, `suggest_core_test.py`, `bot_test.py` e `claude_client_test.py`.
 
 ## O que ele faz
 
@@ -15,9 +15,38 @@ No canal de bugs o bot lê toda mensagem, inclusive prints anexados. O Claude v�
 | Bug crítico | Manda DM para você na hora. Vale para crash, exploit e perda de item |
 | Sugestão ou conversa | Não faz nada. O bot fica em silêncio |
 
-### Marcar o bot para ele ler a conversa
+### O canal de sugestões (O1096)
+
+O bot lê toda mensagem do canal de sugestões, com prints, como no de bugs.
+
+| Caso | O que o bot faz |
+|---|---|
+| Sugestão nova | Reage com 💡, responde ao jogador com o número e manda DM para você |
+| Sugestão repetida | Reage com 🔁, soma o jogador e diz se a ideia espera decisão, foi aprovada, não entra ou já está no jogo |
+| Bug no canal errado | Pede ao jogador para postar no canal de bugs |
+| Conversa | Não faz nada |
+
+A DM traz o título, o resumo, o link e dois botões. **Entra** vale na hora. **Não entra** abre um campo para o motivo, que é
+opcional. O bot responde aos jogadores no canal com a sua decisão e o motivo, no máximo 5 respostas por sugestão. Os botões
+continuam valendo depois de reiniciar o bot. Para mudar de ideia, use `/sugestoes decidir`: os jogadores recebem outra resposta.
+
+Num canal de fórum o título do post ganha `(em análise)`, `(vai entrar)`, `(não entra)` ou `(no jogo)`. Os dois últimos arquivam o
+post.
+
+**Qual é o canal.** O id do nosso canal já vem no bot (`SUGGESTIONS_CHANNEL_ID` em `bot_core.py`), não precisa preencher nada. Se o
+bot não conseguir ler o canal, ele manda uma DM. Para trocar de canal, salve o id em `DISCORD_SUGGESTIONS_CHANNEL_ID`: no app de
+desktop, **Bot do Discord** > **Guardar ajuste**. No app Android, o campo **Id do canal de sugestões** precisa do APK novo (Config > Atualização do app).
+
+**A primeira leitura.** Na primeira vez o bot lê os últimos 30 dias do canal, até 300 mensagens por canal ou post, e responde a
+cada sugestão. Você recebe uma DM por sugestão. Depois ele só lê o que é novo.
+
+O resumo das 09:00 mostra quantas sugestões esperam a sua decisão.
+
+### As marcas nos posts do fórum de bugs
 
 Num canal de fórum o bot marca o título de cada post. Quando ele lê o relato, o título ganha `(em análise)` na frente. Quando o bug fica Corrigido, o título vira `(resolvido)` e o post é arquivado. Se o bug for reaberto, o post volta a `(em análise)` e sai do arquivo. Não é bug e Duplicado deixam o título como está. A marca segue o status de qualquer caminho: o commit da correção, `/bugs status` ou Fechar no app. Ele confere a cada 5 minutos.
+
+### Marcar o bot para ele ler a conversa
 
 Marque o bot no canal de bugs ou num post do fórum, por exemplo `@Cinders Bugs esse bug aí em cima`. Ele lê a conversa antes da
 marcação e responde como a um relato.
@@ -28,7 +57,7 @@ marcação e responde como a um relato.
 - Mensagens de outros bots ficam de fora. As respostas do próprio bot entram, para ele saber que bug já registrou.
 - Os nomes viram apelidos, como "autor" e "jogador 2". Nenhum id do Discord vai para o Claude.
 - `@everyone`, `@here` e o aviso de uma resposta ao bot não contam como marcação.
-- Fora do canal de bugs a marcação não faz nada. O limite por hora de cada jogador continua valendo.
+- Fora dos canais de bugs e de sugestões a marcação não faz nada. O limite por hora de cada jogador continua valendo.
 - Só a marcação, sem conversa antes, não chama o Claude.
 - Quem marca o bot sobre um bug já registrado vira mais um relato dele, como uma resposta 🔁. Isso pode subir a gravidade.
 - Um texto que tenta fechar as marcas do pedido ao Claude, como `</history>`, é neutralizado antes de ir.
@@ -54,6 +83,10 @@ Comandos. Só você e quem tem o cargo de admin, se você definir um, conseguem 
 | `/bugs status id novo_status [duplicado_de] [nota]` | Muda o status: aberto, confirmado, em andamento, corrigido, não é bug, duplicado |
 | `/bugs exportar [incluir_fechados]` | Baixa um arquivo Markdown |
 | `/bugs resumo` | O Claude sugere prioridades e bugs que provavelmente têm a mesma causa |
+| `/sugestoes lista [decisao]` | As sugestões que esperam decisão, as mais pedidas primeiro, ou as de outra decisão |
+| `/sugestoes ver id` | Detalhes de uma sugestão |
+| `/sugestoes decidir id decisao [motivo]` | Entra, Não entra, Já no jogo ou Esperando decisão. O bot responde aos jogadores |
+| `/sugestoes exportar` | Baixa todas em Markdown |
 | `/patch gerar versao [extras] [imagem]` | Escreve os patch notes com as mudanças do jogo desde o último patch, os bugs corrigidos e os extras. Mostra a prévia com Publicar, Editar e Cancelar. `imagem` é a figura do card no launcher (veja "A imagem do launcher") |
 | `/patch escrever [versao] [imagem]` | Abre um formulário para escrever à mão, com prévia. `imagem` como no `/patch gerar` |
 
@@ -96,7 +129,7 @@ https://discord.com/oauth2/authorize?client_id=SEU_APPLICATION_ID&permissions=29
 
 Os escopos são `bot` e `applications.commands`. O número 292057893952 são estas permissões: Ver Canais, Enviar Mensagens, Enviar Mensagens em Threads (respostas nos posts de um canal de fórum), Gerenciar Threads (marcar e arquivar os posts do fórum), Inserir Links, Anexar Arquivos, Ver Histórico de Mensagens e Adicionar Reações. O canal de bugs pode ser um canal de texto ou de fórum: num fórum o bot lê o título e o texto do post.
 
-7. No canal de bugs e no canal de patch notes, confira que o cargo do bot pode ver o canal, enviar mensagens, ver o histórico e adicionar reações. No canal de patch notes ele também precisa de Inserir Links.
+7. No canal de bugs, no de sugestões e no de patch notes, confira que o cargo do bot pode ver o canal, enviar mensagens, ver o histórico e adicionar reações. No canal de patch notes ele também precisa de Inserir Links.
 8. Para receber DM do bot, você precisa estar no mesmo servidor e deixar ligada a opção "Permitir mensagens diretas de membros do servidor" nas configurações de privacidade do servidor.
 
 ## 2. Pegar os ids
@@ -105,8 +138,9 @@ Os escopos são `bot` e `applications.commands`. O número 292057893952 são est
 2. Clique com o botão direito no seu nome e em **Copiar ID do usuário**. É o `DISCORD_OWNER_ID`.
 3. Botão direito no canal de bugs, **Copiar ID do canal**. É o `DISCORD_BUGS_CHANNEL_ID`.
 4. Botão direito no canal de patch notes. É o `DISCORD_PATCH_CHANNEL_ID`.
-5. Botão direito no ícone do servidor, **Copiar ID do servidor**. É o `DISCORD_GUILD_ID`. É opcional, mas sem ele os comandos `/bugs` e `/patch` podem levar até uma hora para aparecer.
+5. Botão direito no ícone do servidor, **Copiar ID do servidor**. É o `DISCORD_GUILD_ID`. É opcional, mas sem ele os comandos podem levar até uma hora para aparecer.
 6. Opcional: o id de um cargo de admin, `DISCORD_ADMIN_ROLE_ID`. Quem tem o cargo também usa os comandos.
+7. Opcional: o canal de sugestões, `DISCORD_SUGGESTIONS_CHANNEL_ID`. Sem ele o bot usa o id que já vem no código.
 
 ## 3. Chave da API da Anthropic
 
@@ -218,10 +252,10 @@ O `/patch gerar` e o `/patch escrever` aceitam um anexo opcional `imagem`. Ele v
 
 ## 6. Dados e privacidade
 
-- O banco é um arquivo SQLite: `/var/lib/chaos/discord-bot/bugs.sqlite3`, modo 600. Inclua esse arquivo no seu backup.
+- O banco é um arquivo SQLite: `/var/lib/chaos/discord-bot/bugs.sqlite3`, modo 600. As sugestões ficam ao lado, em `suggestions.sqlite3`. Inclua os dois no seu backup.
 - O texto das mensagens dos jogadores não é guardado. O bot guarda o título, o resumo e os passos que o Claude escreveu, o id do autor, o id da mensagem e o link dela.
 - Os logs têm só ids e contadores. Nunca o texto de uma mensagem, o token ou a chave.
-- O texto de cada mensagem do canal de bugs e seus prints vão para a API da Anthropic. Quando alguém marca o bot, a conversa antes da marcação também vai, com apelidos no lugar dos nomes. Avise isso na política de privacidade e no topo do canal de bugs.
+- O texto de cada mensagem dos canais de bugs e de sugestões e seus prints vão para a API da Anthropic. Quando alguém marca o bot, a conversa antes da marcação também vai, com apelidos no lugar dos nomes. Avise isso na política de privacidade e no topo dos dois canais.
 - Um jogador gera no máximo 20 chamadas ao Claude por hora. Muda com `DISCORD_BOT_USER_LIMIT_HOUR`.
 - O bot nunca menciona ninguém além do autor da mensagem que ele responde. `@everyone` e menções vindas do Claude são neutralizadas.
 
@@ -239,16 +273,19 @@ O `claude-sonnet-5-5` custa US$ 2 por milhão de tokens de entrada e US$ 10 por 
 
 Mensagens curtas demais e sem print não chamam o Claude. Uma marcação do bot leva a conversa junto: soma até uns 2.000 tokens de entrada, cerca de US$ 0,004. Cada `/patch gerar` e `/bugs resumo` custa uns US$ 0,03. O resumo diário não usa o Claude. Para gastar menos, troque o modelo por um menor em `DISCORD_BOT_MODEL` e ponha um limite de gasto no console.
 
+Uma mensagem do canal de sugestões custa o mesmo. A primeira leitura dele custa uma vez: 100 mensagens, uns US$ 1 a 2.
+
 ## 8. Problemas comuns
 
 | Sintoma | O que fazer |
 |---|---|
-| O bot está online e ignora as mensagens | Veja **Logs** logo depois de **Reiniciar**. Ao iniciar, o bot confere os dois canais e escreve uma linha por canal: `bugs channel ...9494: text, ok` ou o que falta. Se algo falta, ele também manda DM. Confira também **Message Content Intent** na aba Bot. Uma linha `message in channel X ignored: the bugs channel is Y` quer dizer que o id salvo não é o do canal: salve X em `DISCORD_BUGS_CHANNEL_ID`. Sem nenhuma linha `ready as bot id` o bot nem conectou: veja o erro logo acima |
+| O bot está online e ignora as mensagens | Veja **Logs** logo depois de **Reiniciar**. Ao iniciar, o bot confere os canais e escreve uma linha por canal: `bugs channel ...9494: text, ok` ou o que falta. Se algo falta, ele também manda DM. Confira também **Message Content Intent** na aba Bot. Uma linha `message in channel X ignored: the bugs channel is Y` quer dizer que o id salvo não é o do canal: salve X em `DISCORD_BUGS_CHANNEL_ID`. Sem nenhuma linha `ready as bot id` o bot nem conectou: veja o erro logo acima |
 | Salvei um ajuste e nada mudou | Desde 2026-11-03, **Guardar ajuste** reinicia o bot sozinho quando ele está rodando. Antes era preciso clicar em **Reiniciar** |
 | Os comandos não aparecem | Salve `DISCORD_GUILD_ID`, reinicie e confira o convite com `applications.commands`. Sem o id do servidor pode levar uma hora |
 | `403 Forbidden (error code: 50001): Missing Access` ao iniciar | O bot não está no servidor de `DISCORD_GUILD_ID`, ou foi convidado sem `applications.commands`, ou o id não é de servidor. Convide de novo com o link da seção 1 (pode convidar por cima). Para o id: modo desenvolvedor ligado, clique direito no nome do servidor > Copiar ID do servidor, e salve com **Guardar ajuste**. Depois **Reiniciar**. Desde 2026-10-31 o bot segue rodando sem os comandos e explica isso nos **Logs** |
 | "Integration requires code grant" ao abrir o link de convite | Na aba **Bot**, desligue **Requires OAuth2 Code Grant**, salve e abra o link de novo |
 | Não chega DM | Você precisa dividir um servidor com o bot e aceitar DM de membros dele |
+| O bot não lê as sugestões | Veja nos **Logs** a linha `suggestions channel`. Se ele não alcança o canal, dê acesso ao bot nesse canal, ou salve outro id em `DISCORD_SUGGESTIONS_CHANNEL_ID` |
 | `config-missing` ao iniciar | O app lista os nomes que faltam. Salve esses valores |
 | Os posts do fórum não ganham "(em análise)" nem "(resolvido)" | Falta a permissão Gerenciar Threads no canal de bugs. Dê ao cargo do bot em Editar canal > Permissões, ou convide de novo com o link da seção 1. Os **Logs** dizem `post ...: not marked (Forbidden)` |
 | O bot reage mas não responde | Falta a permissão de enviar mensagens (num fórum: enviar mensagens em threads) ou ver o histórico no canal |
@@ -260,6 +297,8 @@ Mensagens curtas demais e sem print não chamam o Claude. Uma marcação do bot 
 
 ```
 python3 -I server/deploy/discord_bot/bot_core_test.py
+python3 -I server/deploy/discord_bot/suggest_core_test.py
+python3 -I server/deploy/discord_bot/bot_test.py
 python3 -I server/deploy/discord_bot/claude_client_test.py
 python3 -I server/deploy/chaos_ctl_test.py
 ```

@@ -564,7 +564,7 @@ function NP.tutorialFinish(player, how)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You skipped the tutorial."))
 	elseif how == "closed" then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE,
-			Chaos.t(player, "The tutorial island is closed: you start in Cinderhold at level 8 with your full kit."))
+			Chaos.t(player, "The tutorial island is closed: you start at the temple, at level 8, with your full kit."))
 	else
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You finished the tutorial. Good hunting!"))
 	end

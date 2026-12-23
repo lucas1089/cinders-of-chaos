@@ -23,6 +23,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLIENT = os.path.dirname(HERE)
@@ -144,7 +146,7 @@ check('GL_TEXTURE2' in p0, 'the water mask on texture unit 2')
 added = '\n'.join(l[1:] for l in p2.splitlines() if l.startswith('+') and not l.startswith('+++'))
 m = re.search(r'(?ms)^  atmosphere = \{\n.*?^  \},', added)
 check(m is not None, 'the dataset entry atmosphere')
-lua = shutil.which('luajit') or shutil.which('lua5.3')
+lua = testskip.which('luajit', 'lua5.3')
 if m and lua:
     script = ('local calls = {}\n'
               'modules = { game_visualfx = { onOption = function(n, v) calls[#calls + 1] = n .. "=" .. tostring(v) end } }\n'
@@ -168,7 +170,7 @@ for key in re.findall(r"tr\('((?:[^'\\]|\\.)*)'\)", added):
     check('["%s"]' % key in ptbr, 'pt-BR of %r' % key[:50])
 
 # ---- apply each patch to a tree of its own context
-patch = shutil.which('patch')
+patch = testskip.which('patch')
 if patch:
     for name in NAMES:
         tmp = tempfile.mkdtemp()
@@ -196,7 +198,7 @@ if patch:
             check(r.returncode == 0, name + ' applies to a tree of its own context: ' + r.stdout + r.stderr)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-base = os.environ.get('BASE_TREE')
+base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
 if base and patch:
     tmp = tempfile.mkdtemp()
     try:

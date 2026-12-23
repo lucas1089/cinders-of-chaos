@@ -78,6 +78,7 @@
     const el = $('npc-list');
     el.innerHTML = state.items.map((n) => `
       <button type="button" class="monster-row ${state.selectedId === n.id ? 'active' : ''}" data-nid="${esc(n.id)}">
+        ${B().rowPic('outfit', n.look_type)}
         <div class="mr-main">
           <span class="mr-name">${esc(n.name)}</span>
           <span class="mr-meta mono">${esc(n.script || '(sem script)')}</span>
@@ -151,6 +152,9 @@
     $('npc-file').textContent = state.detail.file;
     $('npc-dirty-badge').classList.toggle('hidden', !state.dirty);
     $('btn-npc-revert').classList.toggle('hidden', !state.dirty);
+    const made = /^forge_(\w+)\.lua$/.exec(state.entry.script || '');
+    $('btn-npc-maker').classList.toggle('hidden', !made);
+    $('btn-npc-maker').onclick = () => window.ForgeNpcMaker.open(made[1]);
     const loops = state.detail.gold_loops || [];
     const lb = $('npc-loop-badge');
     lb.classList.toggle('hidden', !loops.length);
@@ -307,8 +311,10 @@
   async function reload() {
     if (!state.loaded) return;
     await loadList();
-    if (state.selectedId) await selectNpc(state.selectedId);
+    const all = (await B().api('/api/npcs/list')).data.items || [];
+    const left = all.some((n) => n.id === state.selectedId) ? state.selectedId : all.length && state.selectedId ? all[0].id : null; // an undo can take the open NPC away
+    if (left) await selectNpc(left);
   }
 
-  window.ForgeNpcs = { activate, reload, syncSaveButton, openDiffAndSave };
+  window.ForgeNpcs = { current: () => state.entry, activate, reload, syncSaveButton, openDiffAndSave };
 })();

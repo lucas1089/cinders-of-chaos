@@ -16,6 +16,8 @@ import sys
 import tarfile
 import tempfile
 import unittest
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -344,7 +346,7 @@ esac
 """
 
 
-@unittest.skipIf(os.name == 'nt', 'bash is for CI')
+@unittest.skipUnless(testskip.have(os.name != 'nt', 'POSIX', 'get_engine and fetch_engine in bash'), 'bash is for CI')
 class EngineScript(Base):
     """get_engine and fetch_engine of unity_live_check.sh as they stand in the script"""
 

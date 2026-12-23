@@ -51,7 +51,7 @@ local function rand(a, b)
 end
 
 local function send(player, action, data)
-	Chaos.send(player, OPCODE, action, data or {})
+	Chaos.send(player, OPCODE, action, Chaos.placeNames(player, data or {}, {h = true}))
 end
 
 local function msg(player, text, ...)

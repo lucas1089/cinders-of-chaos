@@ -137,6 +137,36 @@ P.PAIR100 = true
 check(countPack() == 61, "from pair 100 the 61 pack uniques drop")
 P.PAIR100 = false
 
+-- the staffs and armour of pair 113 (O1103): they share the chances the pack pieces already had, so no monster gives more gear
+local function gearChance(list)
+	local sum = {}
+	for _, r in ipairs(list) do
+		sum[r[1]] = (sum[r[1]] or 0) + r[3]
+	end
+	return sum
+end
+local before = gearChance(P.lootRows(monsters, bosses))
+P.addPieces(dofile("data/lib/chaos_loot_icons2_gear.lua"))
+check(#P.items.pieces == 535 + 178 and P.piece(51867).kind == "fist", "178 pieces join the packs")
+local both = P.lootRows(monsters, bosses)
+local dropped = {}
+for _, r in ipairs(both) do
+	dropped[r[2]] = true
+end
+for name, sum in pairs(gearChance(both)) do
+	check(sum <= math.max(before[name] or 0, isBoss[name] and P.config.bossChance or P.config.monsterChance) + P.config.minChance,
+		"no more gear than before: " .. name)
+end
+local chest = {}
+for level = 8, 2500, 4 do
+	for _, p in ipairs(P.chestPieces(level)) do
+		chest[p.id] = true
+	end
+end
+for _, p in ipairs(P.items.pieces) do
+	check(p.tier == "unique" or dropped[p.id] or chest[p.id], "somebody gives " .. p.name)
+end
+
 print(string.format("item_packs_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

@@ -16,10 +16,11 @@ import itertools
 import json
 import re
 import os
-import shutil
 import subprocess
 import sys
 import unittest
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -396,7 +397,7 @@ class Mapping(unittest.TestCase):
         self.assertEqual(g.SLOTS, ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse', 'dsw'))
 
     def test_editor_rule_agrees_with_borderpieces(self):
-        interpreters = [i for i in ('luajit', 'lua5.3') if shutil.which(i)]
+        interpreters = [i for i in ('luajit', 'lua5.3') if testskip.which(i)]
         self.assertTrue(interpreters, 'no luajit or lua5.3')
         for lua in interpreters:
             ours = lua_pieces(lua)
@@ -442,7 +443,7 @@ class ArtShape(unittest.TestCase):
             import numpy  # noqa: F401
             from PIL import Image  # noqa: F401
         except ImportError:
-            raise unittest.SkipTest('Pillow and numpy are needed for the art shape check')
+            raise unittest.SkipTest(testskip.skip('numpy and Pillow', 'the art shape check'))
         art = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import')
         import csv
         from PIL import Image

@@ -981,6 +981,57 @@ do
 	eq(R.bank, 0, "a chapter pays no act reward (its point is bosspoints.lua's)")
 	registry.ChaosCampaignLogout.onLogout(R)
 end
+-- ---------------------------------------------------------------- O1064: the places in the player's language
+-- the same world with real pt-BR names: an English character reads the English ones on every payload, a pt-BR character what
+-- the world says; the names in the index stay
+do
+	local idx, city = X.idx, X.stones[1].city
+	local z1, z2, z4, a1, a3 = idx.zoneById.z1, idx.zoneById.z2, idx.zoneById.z4, idx.actById.a1, idx.actById.a3
+	z1.name, z2.name, z4.name = "Campos de Varn", "Fortaleza do Dízimo", "Costa do Sal"
+	a1.name, a3.name, city.name = "Ato I", "Capítulo I: Costa Partida", "O Mirante"
+	X.steps = {}
+	local function row(rows, z)
+		for _, r in ipairs(rows) do
+			if r.z == z then return r end
+		end
+		return {}
+	end
+	local want = {
+		["en"] = {z1 = "Varn's Fields", z2 = "Tithe Fortress", z4 = "Brinescar Strand", a1 = "Act I", a3 = "Chapter I: Broken Coast",
+			city = "The Overlook", hint = "Varn's Fields: recommended level 8 to 20"},
+		["pt-BR"] = {z1 = z1.name, z2 = z2.name, z4 = z4.name, a1 = a1.name, a3 = a3.name, city = city.name,
+			hint = "Campos de Varn: nível recomendado 8 a 20"},
+	}
+	for i, lang in ipairs({"en", "pt-BR"}) do
+		local w = want[lang]
+		X.accounts[94 + i] = {done = false, at = os.time()}
+		local p = mkPlayer("Reader" .. i, 94 + i, {x = 1, y = 1, z = 7})
+		Chaos.setLang(p, lang)
+		p.storage[ST.base + ST.step] = 2 -- the first kill step
+		local v = X.view(p)
+		check(v.rows[1].title:find(w.z1, 1, true), lang .. ": the step names the zone: " .. v.rows[1].title)
+		eq(v.rows[1].where.label, w.z1, lang .. ": the place of the tracker row")
+		eq(v.rows[1].hint, w.hint, lang .. ": the band line")
+		eq(X.guideTarget(p).n, w.z1, lang .. ": the quest guide")
+		p.storage[actBit] = 3
+		p.storage[ST.base + ST.waypoints] = 1 + 2 + 8 -- z1, z2, z4
+		sent = {}
+		X.sendList(p, city)
+		local d = sent[#sent].data
+		eq(d.city, w.city, lang .. ": the city of the waypoint window")
+		eq(row(d.rows, "z1").n, w.z1, lang .. ": a zone of the waypoint window")
+		eq(row(d.rows, "z1").a, w.a1, lang .. ": its act label")
+		eq(row(d.rows, "z4").n, w.z4, lang .. ": the chapter's zone")
+		eq(row(d.rows, "z4").a, w.a3, lang .. ": the chapter's label")
+		p.pos = Position(210, 210, 7)
+		sent = {}
+		X.sendInstances(p, "z2")
+		eq(sent[#sent] and sent[#sent].action, "inst", lang .. ": the instance list is sent")
+		eq(sent[#sent] and sent[#sent].data.n, w.z2, lang .. ": the zone of the instance list")
+		p.pos = Position(1, 1, 7)
+	end
+	eq(z1.name .. "|" .. a1.name .. "|" .. city.name, "Campos de Varn|Ato I|O Mirante", "the world's names are not touched")
+end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))
 if failures > 0 then

@@ -7,10 +7,11 @@ the Lua audit (tools/weapon_coverage.lua --stock) and the table of chaos_weapon_
 usage: python3 -I server/tools/stock_weapon_physical_test.py
 """
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -173,7 +174,7 @@ with tempfile.TemporaryDirectory() as td:
     check(open(os.path.join(td, 'items', 'items.xml')).read() == before, 'a second run changes nothing')
 
 # ------------------------------------------------------------------------------------------------ the Lua audit and the table
-if shutil.which('luajit'):
+if testskip.which('luajit'):
     out = subprocess.run(['luajit', 'tools/weapon_coverage.lua', '--stock'], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE,
                          universal_newlines=True, check=True).stdout
     lua = {int(l.split()[0]): (int(l.split()[1]), int(l.split()[2])) for l in out.splitlines()}
@@ -182,8 +183,6 @@ if shutil.which('luajit'):
     out = subprocess.run(['luajit', 'tools/weapon_coverage.lua', '--phys'], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE,
                          universal_newlines=True, check=True).stdout
     check('Juggernaut' in out and '!' not in out.split('\n\n')[0], 'the physical audit prints and flags nothing')
-else:
-    print('luajit not found: the Lua comparison is skipped')
 
 # the table of the upgrade on touch follows the rule (a stock row = the attack before the growth and after the rule)
 sys.path.insert(0, HERE)

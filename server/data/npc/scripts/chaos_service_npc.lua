@@ -103,10 +103,17 @@ local function houseText(cid, reason, price)
 	return text and t(cid, text) or t(cid, "That cannot be done now.")
 end
 
-local function townNamed(houses, text)
+-- a town of the campaign in the player's language (O1064)
+local function townShown(cid, name)
+	return ChaosI18n.placeName and ChaosI18n.placeName(ChaosI18n.langOf(cid), name) or name
+end
+
+-- the town a line names, by the name of the map or the one the player reads
+local function townNamed(cid, houses, text)
 	local lower = text:lower()
 	for _, town in ipairs(K.townCounts(houses, 99)) do
-		if town.name ~= "" and lower:find(town.name:lower(), 1, true) then
+		if town.name ~= "" and (lower:find(town.name:lower(), 1, true)
+			or lower:find(townShown(cid, town.name):lower(), 1, true)) then
 			return town
 		end
 	end
@@ -125,13 +132,13 @@ ANSWERS.broker = {
 		end
 		local parts = {}
 		for _, town in ipairs(towns) do
-			parts[#parts + 1] = string.format("%s (%d)", town.name, town.free)
+			parts[#parts + 1] = string.format("%s (%d)", townShown(cid, town.name), town.free)
 		end
 		return t(cid, "Free houses by town: %s. Ask for the {list} of a town.", table.concat(parts, ", "))
 	end,
 	list = function(cid, player, msg)
 		local houses = R.houses()
-		local town = townNamed(houses, msg)
+		local town = townNamed(cid, houses, msg)
 		if not town then
 			return ANSWERS.broker.towns(cid)
 		end

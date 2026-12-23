@@ -332,6 +332,7 @@ local spectators = {ana, fake, marked, pet, wolf}
 local npcs = {["Keeper of Trials"] = {getName = function() return "Keeper of Trials" end, isNpc = function() return true end,
 	getPosition = function() return {x = 70, y = 70, z = 7} end}}
 function Creature(name)
+	if type(name) == "number" then return byId[name] end
 	if npcs[name] then return npcs[name] end
 	for _, c in pairs(byId) do
 		if c.name == name then return c end
@@ -445,6 +446,105 @@ do
 	end
 	tester.getItemCount = previousCount
 	os.getenv = getenv
+end
+
+-- the campaign's story bot: the starter kit of the game's own list, never the staff's weapon, the same test gold in all
+do
+	local getenv, oldNP, oldPotions = os.getenv, rawget(_G, "ChaosNewPlayer"), rawget(_G, "ChaosPotionsConfig")
+	local env = {LT_MODE = "worldwalk", LT_ONLY = "story"}
+	os.getenv = function(key) return env[key] end
+	local kits = {}
+	ChaosNewPlayer = {giveKit = function(p)
+		kits[#kits + 1] = {p.name, (p.slots or {})[CONST_SLOT_BACKPACK] ~= nil}
+		p.cash = (p.cash or 0) + 500
+		return true, {}
+	end}
+	local function newbie(id, name)
+		local p = creature(id, name, {store = {[ST] = 1}})
+		p.cash = 0
+		function p:getMoney() return self.cash end
+		return p
+	end
+	local st = newbie(268439911, "Tester Sta")
+	events.TesterHelperLogin.onLogin(st)
+	eq(#kits, 1, "story: the starter kit of ChaosNewPlayer.giveKit")
+	eq(kits[1][2], false, "story: before the plain backpack, the kit brings its own")
+	local have = {}
+	for _, it in ipairs(st.log.items) do have[it[1]] = it[2] end
+	check(not have[8209] and not have[10318], "story: never the staff's test kit")
+	check(have[7618] == 100 and have[7620] == 100, "story: the potions as before")
+	eq(st.bank + st.cash, 20000, "story: the kit's gold is part of the test gold, not more")
+	eq(T.supply["Tester Sta"].gold, 19500, "story: the answer carries what was given")
+	events.TesterHelperLogin.onLogin(st)
+	eq(#kits, 1, "story: the kit only once")
+	-- story_e2e.sh gives the server LT_STORY_ACT, not LT_ONLY
+	env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
+	check(H.storyWalk(), "storyWalk: LT_STORY_ACT alone")
+	-- a failing kit is said, the bot still gets the rest
+	ChaosNewPlayer = {giveKit = function() error("boom") end}
+	local bad = newbie(268439912, "Tester Stb")
+	events.TesterHelperLogin.onLogin(bad)
+	eq(bad.bank, 20000, "story: a failed kit keeps the gold")
+	eq(T.supply["Tester Stb"].kit, false, "story: and is recorded")
+	-- every other run: no kit
+	ChaosNewPlayer = {giveKit = function() kits[#kits + 1] = {"other"} return true, {} end}
+	for i, e in ipairs({{}, {LT_MODE = "checks", LT_ONLY = "rift_combat"}, {LT_MODE = "worldwalk", LT_ONLY = "foot"},
+		{LT_MODE = "checks", LT_ONLY = "new_spells"}, {LT_ONLY = "story"}}) do
+		env = e
+		check(not H.storyWalk(), "storyWalk: not run " .. i)
+		local other = newbie(268439920 + i, "Tester So" .. string.char(96 + i))
+		events.TesterHelperLogin.onLogin(other)
+		eq(other.bank, 20000, "other run " .. i .. ": the bank gold unchanged")
+		check(T.supply[other.name] == nil, "other run " .. i .. ": no story supply")
+		events.TesterHelperLogout.onLogout(other)
+	end
+	eq(#kits, 1, "no other run gives the kit")
+
+	-- the death record of a story bot
+	env = {LT_MODE = "worldwalk", LT_ONLY = "story"}
+	ChaosPotionsConfig = {everfull = {{id = 60901, line = "mana", tier = 1, level = 1}}}
+	function st:getMana() return 40 end
+	function st:getMaxMana() return 900 end
+	function st:getItemCount(id) return ({[7618] = 12, [7620] = 3, [60901] = 1})[id] or 0 end
+	st.slots = {[CONST_SLOT_ARMOR] = {getId = function() return 2463 end}}
+	T.hits[st.id] = nil
+	st.health = 180
+	events.TesterHelperHealth.onHealthChange(st, wolf, -30, COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	st.health = 150
+	events.TesterHelperHealth.onHealthChange(st, wolf, -150, COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	local sent, lines = #st.log.msgs, #printed
+	events.TesterHelperDeath.onDeath(st, nil, wolf, wolf)
+	eq(#printed, lines + 1, "story death: one console line")
+	eq(#st.log.msgs, sent + 1, "story death: one answer to the bot")
+	local msg = st.log.msgs[#st.log.msgs]
+	check(msg:find("^%[tester%-helper%] death {") ~= nil, "story death: the kind")
+	for _, part in ipairs({'"health":150', '"mana":40', '"maxMana":900', '"id":2463', '"slot":"armor"', '"by":[["wolf",2,180]]',
+		'"pos":{"x":100,"y":100,"z":7}', '"id":7618,"n":12,', '"id":7620,"n":3,', '"id":60901,"n":1,', '"foes":'}) do
+		local spaced = part
+		check(msg:find(spaced, 1, true) ~= nil, "story death: " .. part .. " in " .. msg)
+		check(printed[#printed]:find(spaced, 1, true) ~= nil, "story death: the console has " .. part)
+	end
+	check(not msg:find("sceneError", 1, true), "story death: no error")
+	-- outside the story: the old line, no answer
+	env = {}
+	sent = #st.log.msgs
+	events.TesterHelperHealth.onHealthChange(st, wolf, -30, COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	events.TesterHelperDeath.onDeath(st, nil, wolf, wolf)
+	eq(#st.log.msgs, sent, "another run's death sends nothing")
+	check(not printed[#printed]:find('"worn"', 1, true), "another run's death line is the old one")
+	events.TesterHelperLogout.onLogout(st)
+	events.TesterHelperLogout.onLogout(bad)
+
+	-- the potion: stock first, the flask when the stock is gone
+	local held = {[7618] = 0, [7588] = 4, [900] = 1}
+	local count = function(id) return held[id] or 0 end
+	local ever = {{id = 900, line = "health", tier = 1, level = 1}}
+	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), 7588, "storyPotion: the bought potion first")
+	held[7588] = 0
+	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), 900, "storyPotion: then the flask")
+	held[900] = 0
+	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), nil, "storyPotion: then nothing")
+	os.getenv, ChaosNewPlayer, ChaosPotionsConfig = getenv, oldNP, oldPotions
 end
 
 check(talks["!tester"].onSay(tester, "!tester", "town") == false, "tester: !tester consumed")
@@ -2563,6 +2663,16 @@ do
 		eq(run.testerHits.packSpell, 4, "rift pack spell")
 		eq(run.testerHits.bossWeapon, 19, "rift guardian ranged and Mystic wand")
 		eq(run.testerHits.bossSpell, 3, "rift guardian spell only during combat")
+		do -- v89: every monster of the run carries the damage event, put on once
+			local was, put = Monster, {}
+			Monster = function(id) return id ~= 3 and {registerEvent = function(_, n) put[#put + 1] = id .. n end} or nil end
+			local w = {aliveIds = {[1] = true, [3] = true}, bossIds = {}}
+			H.riftWatch(w)
+			w.bossIds[2] = true
+			H.riftWatch(w)
+			Monster = was
+			eq(table.concat(put, " "), "1TesterHelperDealt 2TesterHelperDealt", "the pack, then the guardian once it is there")
+		end
 	end
 	local riftClose, given = 0, 0
 	local rcfg = {key = {itemId = 4444}, maxTier = 5}
@@ -2607,6 +2717,43 @@ do
 	t7.getPathTo = function() return false end
 	talks["!tester"].onSay(t7, "!tester", "rift path #117")
 	check(last(t7):find('"err":"no path"', 1, true), "rift path: no path, the reason")
+	do -- the nearest monster on foot, not by the straight line: a wall between the bot and the straight one
+		local map = {
+			"#########",
+			"#A#B    #",
+			"# ##### #",
+			"#      P#",
+			"#########"}
+		local function at(x, y) return map[y] and map[y]:sub(x, x) or "#" end
+		local function open(x, y) return at(x, y) ~= "#" end
+		local dirs, goal = H.walkSearch({x = 8, y = 4}, open, function(x, y) return at(x, y) == "B" end)
+		eq(table.concat(dirs, ","), "0,0,3,3,3", "walkSearch: round the wall, up to the tile next to the goal")
+		check(goal.x == 4 and goal.y == 2, "walkSearch: the goal it reached")
+		eq(#H.walkSearch({x = 8, y = 4}, open, function(x, y) return at(x, y) == "A" end), 7, "walkSearch: the other way")
+		check(H.walkSearch({x = 2, y = 2}, open, function() return false end) == nil, "walkSearch: no goal in reach")
+		eq(#H.walkSearch({x = 8, y = 4}, open, function(x, y) return x == 7 and y == 4 end), 0, "walkSearch: next to it already")
+		local realMonster, realTile = Monster, Tile
+		ChaosRift.runOf = {[t7:getId()] = {aliveIds = {[1] = true, [2] = true}, bossIds = {}}}
+		Monster = function(id)
+			return {getPosition = function() return id == 1 and {x = 4, y = 2, z = 7} or {x = 2, y = 2, z = 6} end}
+		end
+		Tile = function(p)
+			return {getGround = function() return {} end, hasFlag = function(_, f) return f == TILESTATE_BLOCKSOLID and not open(p.x, p.y) end}
+		end
+		t7.pos = {x = 8, y = 4, z = 7}
+		talks["!tester"].onSay(t7, "!tester", "rift path #121")
+		check(last(t7):find('"path":[0,0,3,3,3]', 1, true), "rift path: the way on foot to the monster of this floor: " .. last(t7))
+		local realProbe = ChaosRift.probe
+		ChaosRift.probe = function(p)
+			local out = realProbe(p)
+			out.guide = {mode = "walk", goal = {x = 2, y = 2, z = 7}, reach = {0, 1}, area = "stairs", via = "hole"}
+			return out
+		end
+		talks["!tester"].onSay(t7, "!tester", "rift path #122")
+		check(last(t7):find('"path":[3,3,3,3,3,3,0]', 1, true), "rift path: the way on foot to the stairs: " .. last(t7))
+		ChaosRift.probe = realProbe
+		Monster, Tile, ChaosRift.runOf = realMonster, realTile, nil
+	end
 	t7.inRift = nil
 	talks["!tester"].onSay(t7, "!tester", "rift path #118")
 	check(last(t7):find("not inside a rift", 1, true), "rift path: outside, the reason")
@@ -4255,6 +4402,13 @@ do
 	local nm = #made
 	talks["!tester"].onSay(gp, "!tester", "gear set #303")
 	eq(#made, nm, "gear set again: the pieces at the level are worn already, nothing is made")
+	local realEnv = os.getenv
+	os.getenv = function(key) return ({LT_MODE = "checks", LT_ONLY = "rift_combat"})[key] end
+	flask = {}
+	gp.slots[CONST_SLOT_HEAD].il = 0
+	talks["!tester"].onSay(gp, "!tester", "gear set 3 #3031")
+	check(#made == nm + 1 and next(flask) == nil, "gear set in the F5 rift: the gear, no Everfull flask")
+	os.getenv = realEnv
 	pieces[9].stats.attack = 60
 	gp.slots[CONST_SLOT_LEFT].il = 0
 	talks["!tester"].onSay(gp, "!tester", "gear set #304")
@@ -5003,11 +5157,14 @@ do
 			if sid == 257 then hooks.cast(sup, "", sid) end
 			sup.pos.x = 100
 		end
+		mon.pos.x = 102
+		say2("spellup log #986")
+		mon.pos.x = 101
 		say2("spellup log #986")
 		local log = last(sup)
 		check(log:find('"318":{"accepted":true,"hp":200,"max":500,"restored":70}', 1, true), "only effective self heals: " .. log)
 		for _, sid in ipairs({257, 364}) do
-			check(log:find('"' .. sid .. '":{"accepted":true,"bot":[100,100,7],"damage":42,"dir":1,"pos":[101,100,7],"target":268436101}', 1, true),
+			check(log:find('"' .. sid .. '":{"accepted":true,"bot":[100,100,7],"damage":42,"dir":1,"pos":[101,100,7],"readBot":[100,100,7],"readPos":[102,100,7],"target":268436101}', 1, true),
 				"precast geometry and damage on the same target: " .. log)
 		end
 		say2("spellup log clear #987")
@@ -5021,6 +5178,15 @@ do
 	say2("spellup health #9851")
 	check(sup.health == 500 and last(sup):find('"gave":300', 1, true), "spellup health: the health back to the top (F2): " .. last(sup))
 	Chaos.heal = healBefore
+	do
+		local oldN, oldX, cond = ChaosNewSpells, ChaosClassAuras, sup.getCondition
+		ChaosNewSpells = {ofKind = function() return {{id = 342}, {id = 396}} end, subOf = function(id) return 1000 + id end}
+		ChaosClassAuras = {auraKey = function() return "dodge" end}
+		sup.getCondition = function(_, _, _, sub) if sub == 1342 then return {} end end
+		local timers = TesterHelper.spellup.auras(sup)
+		check(#timers.active == 1 and timers.active[1] == 342 and timers.kinds["396"] == "dodge", "F2: competing aura timer")
+		ChaosNewSpells, ChaosClassAuras, sup.getCondition = oldN, oldX, cond
+	end
 	local ally = creature(268436400, "Tester Aab1", {store = {[ST] = 1}, pos = {x = 120, y = 130, z = 7}})
 	local playerBefore = Player
 	Player = function(id) if id == "Tester Aab1" then return ally end return playerBefore(id) end
@@ -6169,6 +6335,8 @@ do
 	local made = {}
 	Game.createMonster = function(name, pos)
 		local m = {id = 9000 + #made, pos = pos, blocked = false}
+		function m:getPosition() return self.pos end
+		function m:remove() self.removed = true end
 		function m:getId() return self.id end
 		function m:setMaxHealth(v) self.max = v end
 		function m:setHealth(v) self.hp = v end
@@ -6182,7 +6350,8 @@ do
 	function bot:getPosition() return {x = self.pos.x, y = self.pos.y, z = self.pos.z} end
 	function bot:teleportTo(p) self.pos, self.tele = {x = p.x, y = p.y, z = p.z}, self.tele + 1 return true end
 	function bot:getId() return 77 end
-	function bot:setDirection() end
+	function bot:setDirection(d) self.dir = d end
+	function bot:getDirection() return self.dir end
 	function bot:setTarget(m) self.target = m end
 	function bot:getTarget() return self.target end
 	local SU = TesterHelper.spellup
@@ -6229,6 +6398,21 @@ do
 	made = {}
 	a = SU.lane(bot, true, 256)
 	check(a.moved == true and bot.tele == 1 and a.ready == true, "F2 lane: a protection zone tile: teleported, `moved` named for the stair-hop wait")
+	local spawn = Game.createMonster
+	Game.createMonster = function(name, pos)
+		local m = spawn(name, pos)
+		m.pos = {x = pos.x + 1, y = pos.y, z = pos.z}
+		return m
+	end
+	made = {}
+	a = SU.lane(bot, true, 257)
+	check(a.err and #made == 3 and made[1].removed and made[3].removed, "redirected Rats removed, limited attempts")
+	Game.createMonster = spawn
+	SU.mobs[77] = {}
+	a = SU.lane(bot, true, 257)
+	check(a.ready and SU.inFront(bot), "257 on axis")
+	bot.target.pos.x = bot.target.pos.x + 1
+	check(not SU.inFront(bot), "257 moved off axis")
 	Tile, Game.createMonster, ChaosNewSpells, TILESTATE_PROTECTIONZONE, TILESTATE_BLOCKSOLID = keep[1], keep[2], keep[3], keep[4], keep[5]
 end
 

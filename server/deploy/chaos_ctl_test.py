@@ -104,6 +104,8 @@ import subprocess
 import sys
 import tempfile
 import time
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, 'chaos-ctl.sh')
@@ -156,7 +158,7 @@ failures = 0
 def fake_tfs(path):
     """A process named tfs: a copy of bash (a multi-call coreutils will not run a renamed sleep).
     Run it as [path, '-c', 'sleep N; :'] so bash stays the process and SIGUSR1 ends it."""
-    shutil.copy(shutil.which('bash'), path)
+    shutil.copy(testskip.which('bash'), path)
     os.chmod(path, 0o755)
 
 
@@ -325,6 +327,23 @@ def main(argv=()):
         check(run('update', 'v1..2', 'now').returncode != 0, 'update: ".." in a tag is refused')
         check(run('update', 'v1.2', 'later').returncode != 0, 'update: now or at-save')
         check(run('rollback').returncode != 0, 'rollback: now or at-save')
+        # the work folder of ctl.conf reaches the update: its dry run makes the temporary copy there
+        fake = os.path.join(tmp, 'work-repo', 'server', 'deploy', 'chaos_update.sh')
+        os.makedirs(os.path.dirname(fake))
+        with open(fake, 'w') as f:
+            f.write('#!/usr/bin/env bash\necho "work=$CHAOS_WORK_DIR args=$*"\n')
+        os.chmod(fake, 0o755)
+        with open(os.path.join(tmp, 'work.conf'), 'w') as f:
+            f.write('CHAOS_WORK_DIR=/srv/room\n')
+        wlog = os.path.join(tmp, 'work.log')
+        r = run('update', 'v1.2', 'now', extra={'CHAOS_REPO': os.path.join(tmp, 'work-repo'), 'CHAOS_UPDATE_LOG': wlog,
+                                                'CHAOS_CTL_CONF': os.path.join(tmp, 'work.conf')})
+        for _ in range(100):
+            if os.path.exists(wlog) and os.path.getsize(wlog):
+                break
+            time.sleep(0.1)
+        check(r.returncode == 0 and open(wlog).read() == 'work=/srv/room args=--ref v1.2 --now --yes\n',
+              'update passes the work folder on: ' + r.stdout + r.stderr + open(wlog).read())
         check(run('bogus').returncode != 0, 'unknown command')
         check('usage: chaos-ctl.sh' in run('help').stdout, 'help prints the usage')
 
@@ -1389,7 +1408,7 @@ def test_botmap():
         shutil.copy(os.path.join(HERE, '..', 'tools', 'bot_live.py'), os.path.join(repo, 'server', 'tools', 'bot_live.py'))
         # python3 wrapper: the CI runner of this test has no numpy / Pillow, the tool is a stub, so the dependency check of
         # botmap-build is answered yes and every other call goes to the real python3
-        py3 = shutil.which('python3')
+        py3 = testskip.which('python3')
         pywrap = '#!/bin/bash\nif [ "$1" = -I ] && [ "$2" = -c ] && [ "$3" = "import numpy, PIL" ]; then exit 0; fi\nexec %s "$@"\n' % py3
         for name, body in (('systemctl', SYSTEMCTL), ('mysql', MYSQL), ('python3', pywrap)):
             pth = os.path.join(stub, name)
@@ -1491,7 +1510,7 @@ def test_botmap():
         broken = os.path.join(tmp, 'broken')
         os.makedirs(broken)
         with open(os.path.join(broken, 'python3'), 'w') as f:
-            f.write('#!/bin/bash\nfor a in "$@"; do [ "$a" = "import numpy, PIL" ] && exit 1; done\nexec ' + shutil.which('python3') + ' "$@"\n')
+            f.write('#!/bin/bash\nfor a in "$@"; do [ "$a" = "import numpy, PIL" ] && exit 1; done\nexec ' + testskip.which('python3') + ' "$@"\n')
         os.chmod(os.path.join(broken, 'python3'), 0o755)
         n0 = len(calls())
         r = run('botmap-build', extra={'PATH': broken + ':' + env['PATH']})
@@ -3872,7 +3891,8 @@ exit 0
         server = os.path.join(tmp, 'server')
         for d in (stub, bsrc, sysd, os.path.join(server, 'data')):
             os.makedirs(d)
-        for f in ('bot.py', 'bot_core.py', 'claude_client.py', 'changes_export.py', 'requirements.txt', '.env.example'):
+        for f in ('bot.py', 'bot_core.py', 'suggest_core.py', 'claude_client.py', 'changes_export.py', 'requirements.txt',
+                  '.env.example'):
             shutil.copy(os.path.join(HERE, 'discord_bot', f), bsrc)
         for f in ('chaos-discordbot.service', 'chaos-discordbot-sync.service', 'chaos-discordbot-sync.timer',
                   'chaos.logrotate'):
@@ -3958,7 +3978,7 @@ exit 0
         check(r.returncode == 0 and 'discord-bot install: ok' in r.stdout and 'missing settings: DISCORD_TOKEN' in r.stdout,
               'install: ' + r.stdout + r.stderr)
         check('installing python3-venv' in r.stdout, 'the install put python3-venv in first')
-        for f in ('bot.py', 'bot_core.py', 'claude_client.py'):
+        for f in ('bot.py', 'bot_core.py', 'suggest_core.py', 'claude_client.py'):
             check(os.path.exists(os.path.join(botdir, 'app', f)), 'install copies ' + f)
         check(stat.S_IMODE(os.stat(envf).st_mode) == 0o600, 'the settings file is mode 600')
         check('DISCORD_TOKEN=' in open(envf).read(), 'the settings file starts from .env.example')
@@ -4039,6 +4059,9 @@ exit 0
         r = run('set', 'DISCORD_BUGS_CHANNEL_ID', stdin='1567178340434059494\n')
         check(r.returncode == 0 and 'systemctl restart chaos-discordbot' in calls() and 'restarted' in r.stdout,
               'set: a running bot restarts with the new setting: ' + r.stdout + r.stderr)
+        r = run('set', 'DISCORD_SUGGESTIONS_CHANNEL_ID', stdin='1567178340434059495\n')
+        check(r.returncode == 0 and 'DISCORD_SUGGESTIONS_CHANNEL_ID=1567178340434059495' in open(envf).read(),
+              'set: the suggestions channel (O1096): ' + r.stdout + r.stderr)
         os.remove(os.path.join(stub, 'active'))
         r = run('set', 'ANTHROPIC_API_KEY', stdin=key + '\n')
         check(r.returncode == 0 and key not in r.stdout + r.stderr, 'set key')
@@ -4675,6 +4698,13 @@ def test_launch_check():
         env_file = os.path.join(tmp, 'chaos.env')
         good_env = 'CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\nCHAOS_BACKUP_DIR=%s\nCHAOS_CLIENT_KEY=%s\nCHAOS_MC_SALT=%s\n' % (
             bdir, fake_key, fake_salt)
+        # an off-site copy that was sent (B13: launch_check.py check offsite); the target is made up
+        target = 'CHAOS_BACKUP_REMOTE=b2:made-up-bucket\n'
+        good_env += target
+        offsite = os.path.join(bdir, '.offsite_last')
+        offsite_sent = '%s+00:00\nencryption=age remote=b2:made-up-bucket rsync=\nchaos-db-x-1.sql.gz\n' % time.strftime(
+            '%Y-%m-%dT%H:%M:%S', time.gmtime())
+        put(offsite, offsite_sent)
         put(env_file, good_env)
         penv = os.path.join(tmp, 'payments.env')
         put(penv, 'CHAOS_PAY_PIX_PROVIDER=mercadopago\nCHAOS_PAY_PAYPAL_PROVIDER=off\nCHAOS_MP_ACCESS_TOKEN=APP_USR-1234567890\n')
@@ -4720,9 +4750,9 @@ def test_launch_check():
         before = snapshot()
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 20 and set(s.values()) == {'OK'},
-              'launch-check: a good installation, 20 OK, exit 0: ' + r.stdout + r.stderr)
-        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 20 OK', 'launch-check: the summary line: ' + r.stdout)
+        check(r.returncode == 0 and len(s) == 21 and set(s.values()) == {'OK'},
+              'launch-check: a good installation, 21 OK, exit 0: ' + r.stdout + r.stderr)
+        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 21 OK', 'launch-check: the summary line: ' + r.stdout)
         check(snapshot() == before, 'launch-check changes nothing on disk')
         c = calls()
         check('SELECT COUNT(*) FROM players' in c and 'FROM chaos_shop_coins WHERE coins > 0' in c
@@ -4743,7 +4773,7 @@ def test_launch_check():
         except ValueError:
             d = {}
             check(False, 'launch-check --json: valid JSON: ' + r.stdout)
-        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 20
+        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 21
               and d.get('fail') == 0 and d.get('launch') == '2031-03-14 18:00', 'launch-check --json: one line: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', '--launch', '2031-04-04 18:00')
         s = st(r)
@@ -4754,9 +4784,9 @@ def test_launch_check():
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "open"\n}\n')
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 20 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
+        check(r.returncode == 0 and len(s) == 21 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
               and [k for k, v in s.items() if v == 'WARN'] == ['launch_date']
-              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 19 OK',
+              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 20 OK',
               'launch-check: open, one WARN that says no launch date is set, exit 0: ' + r.stdout)
         r = run('launch-check', '--json', '--max-players', '400')
         try:
@@ -4813,7 +4843,7 @@ def test_launch_check():
         check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'beta_testers (no-table)' in r.stdout,
               'launch-check: a missing table fails only that count: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_DB_FAIL': '1'})
-        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 20,
+        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 21,
               'launch-check: the database down: FAIL, no crash, every other check ran: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_GIT_DIRTY': '1'})
         check(r.returncode == 0 and st(r).get('checkout') == 'WARN' and 'dirty' in r.stdout,
@@ -4825,6 +4855,20 @@ def test_launch_check():
         r = run('launch-check', '--max-players', '400')
         check(r.returncode == 1 and st(r).get('backup') == 'FAIL', 'launch-check: no backup: FAIL')
         put(dump, '')
+        # B13: no off-site target, then a target with nothing sent, then a send; --beta excuses none of it
+        put(env_file, good_env.replace(target, ''))
+        r = run('launch-check', '--beta', '--max-players', '400')
+        check(r.returncode == 1 and st(r).get('offsite') == 'FAIL' and 'no off-site copy' in r.stdout,
+              'launch-check --beta: no off-site target: FAIL, exit 1: ' + r.stdout)
+        put(env_file, good_env)
+        os.unlink(offsite)
+        r = run('launch-check', '--beta', '--max-players', '400')
+        check(r.returncode == 1 and st(r).get('offsite') == 'FAIL' and 'no copy was ever sent' in r.stdout,
+              'launch-check --beta: a target and nothing sent: FAIL, exit 1: ' + r.stdout)
+        put(offsite, offsite_sent)
+        r = run('launch-check', '--beta', '--max-players', '400')
+        check(r.returncode == 0 and st(r).get('offsite') == 'OK' and 'made-up-bucket' not in r.stdout,
+              'launch-check --beta: a send done: OK, exit 0, the target not printed: ' + r.stdout)
 
         # refusals: nothing reaches the shell or the SQL as text
         n = len(calls())

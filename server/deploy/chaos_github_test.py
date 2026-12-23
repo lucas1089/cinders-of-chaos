@@ -11,11 +11,12 @@ asks for a signed address with the token, the download of that address carries n
 usage: python3 -I server/deploy/chaos_github_test.py
 """
 import os
-import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.join(HERE, 'chaos_github.sh')
@@ -33,7 +34,7 @@ def check(cond, label):
 
 
 CURL = r'''#!/usr/bin/env python3
-import json, os, re, shutil, sys
+import json, os, re, sys
 stub = os.environ['STUB']
 args = sys.argv[1:]
 cfg = sys.stdin.read() if '-K' in args else ''
@@ -74,7 +75,7 @@ exec "$REALGIT" "$@"
 
 
 def main():
-    real_git = shutil.which('git')
+    real_git = testskip.which('git')
     with tempfile.TemporaryDirectory() as tmp:
         stub = os.path.join(tmp, 'stub')
         os.makedirs(stub)

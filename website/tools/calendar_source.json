@@ -11,12 +11,8 @@
       "has": "Open betas on the weekends of 31 Oct and 7 Nov"
     },
     {
-      "file": "docs/BETA.md",
-      "has": "**Sex 29/01/2027, 15:00**"
-    },
-    {
-      "file": "docs/BETA.md",
-      "has": "Dom 21/02/2027, 23:00"
+      "file": "server/data/scripts/chaos/beta_config.lua",
+      "has": "{from = \"2027-01-29 14:00\", to = \"2027-02-28 23:00\"}"
     },
     {
       "file": "docs/BETA.md",
@@ -105,8 +101,8 @@
       "kind": "beta",
       "status": "plan",
       "date": "2027-01-29",
-      "time": "15:00",
-      "endDate": "2027-02-21",
+      "time": "14:00",
+      "endDate": "2027-02-28",
       "endTime": "23:00",
       "patchnote": "",
       "title": {
@@ -114,8 +110,8 @@
         "en": "January open beta"
       },
       "text": {
-        "pt-BR": "Planejamos abrir o beta no novo mapa da campanha na sexta-feira, 29/01/2027, às 15h. A previsão de encerramento é domingo, 21/02/2027, às 23h, após três fins de semana. Os horários são de Brasília (UTC-3). Doações ficam desligadas e cada conta recebe moedas de teste.",
-        "en": "We plan to open the beta on the new campaign map on Friday 29 Jan 2027 at 15:00. We expect it to end on Sunday 21 Feb 2027 at 23:00, after three weekends. All times follow the Brasília time zone (UTC-3). Donations are off and every account gets test coins."
+        "pt-BR": "Planejamos abrir o beta no novo mapa da campanha na sexta-feira, 29/01/2027, às 14h. A previsão de encerramento é domingo, 28/02/2027, às 23h, após cinco fins de semana. Os horários são de Brasília (UTC-3). Doações ficam desligadas e cada conta recebe moedas de teste.",
+        "en": "We plan to open the beta on the new campaign map on Friday 29 Jan 2027 at 14:00. We expect it to end on Sunday 28 Feb 2027 at 23:00, after five weekends. All times follow the Brasília time zone (UTC-3). Donations are off and every account gets test coins."
       }
     },
     {

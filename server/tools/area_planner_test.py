@@ -7,6 +7,8 @@ adapter's fix loop on a fake endpoint. Needs LuaJIT (LUAJIT=... to point elsewhe
     python3 -I server/tools/area_planner_test.py
 """
 import copy, json, os, re, sys, tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -548,10 +550,9 @@ reg.onUse(player, item)
 print(reg.id, first, #got, gold, last)
 """ % (sp, c['at'][0], c['at'][1], c['at'][2]))
     for lua in ('luajit', 'lua5.3'):
-        try:
-            out = subprocess.run([lua, harness], capture_output=True, text=True).stdout.strip()
-        except FileNotFoundError:
+        if not testskip.which(lua):
             continue
+        out = subprocess.run([lua, harness], capture_output=True, text=True).stdout.strip()
         ok(out.split('\t') == [str(c['aid']), '29856x2,32251x1 250000 You take the relic offerings.', '2', '250000',
                                 'The chest is empty.'], 'chests: the script gives the reward once (%s): %s' % (lua, out))
     # ------------------------------------------------------------------------------------------------ place, install

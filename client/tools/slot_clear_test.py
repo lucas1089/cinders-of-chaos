@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PATCH = os.path.join(ROOT, 'client', 'base-patches', '0115-empty-slot-clears-decorations.patch')
@@ -242,7 +244,7 @@ def main():
     binding = '\n'.join(file_hunks(patch, 'src/client/luafunctions_client.cpp'))
     assert '"notifiesItemRemoval"' in binding, 'the engine tells Lua that it signals removals'
 
-    interpreters = [i for i in ('luajit', 'lua5.3') if shutil.which(i)]
+    interpreters = [i for i in ('luajit', 'lua5.3') if testskip.which(i)]
     if not interpreters:
         print('slot_clear_test: no luajit or lua5.3 found')
         return 1

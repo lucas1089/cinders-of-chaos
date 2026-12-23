@@ -275,13 +275,9 @@ eq(TQ.report_lines(None), [], 'no table: no section')
 eq(TQ.report_lines(TQ.new_world())[-1], '  findings (0 kinds): none', 'an empty run')
 
 # ---------------------------------------------------------------- the rules of the words
-try:
-    import check_names as CN
-except ImportError:
-    CN = None
+import check_names as CN  # noqa: E402
 words = [v[0] for v in TQ.QUESTS.values()] + [v[1] for v in TQ.QUESTS.values() if v[1]] + list(TQ.FOLLOW) + txt.split('\n')
-if CN is not None:
-    eq([x for x in words if CN.name_hit(x)], [], 'no quest, NPC or report line names another game or server (check_names.py)')
+eq([x for x in words if CN.name_hit(x)], [], 'no quest, NPC or report line names another game or server (check_names.py)')
 ok(all(x.encode('latin-1', 'replace').decode('latin-1') == x for x in TQ.FOLLOW + TQ.BYE + TQ.YES_WORDS + TQ.NO_WORDS), 'latin-1 words')
 
 # ---------------------------------------------------------------- the wiring in testers.py

@@ -31,6 +31,8 @@ content blocks, the generated dungeons) and the live map (x 30700-34600) lie bel
 """
 import copy
 import re
+import gc
+import itertools
 import json
 import math
 import os
@@ -210,6 +212,8 @@ def layout_errors(spec, knobs=None):
         lay = WCN.grow_layout(sp, districts_of, DISTRICT_SIZE, knobs)
     except WG.WorldError as e:
         return [str(e)]
+    for k, a, b in WCN.cut_ways(lay['boxes'], lay['meta'], lay['anchor'], lay['order']):
+        out.append('the land between %s and %s is cut by %s of another act' % (a, k, b))
     acts = {a['id']: a for c in spec['campaign']['continents'] for a in c['acts']}
     blocks = WCN.copy_blocks(lay, lambda a: zone_copies(spec, acts[a], acts[a]['zones'][0]))
     rects = [('continent %s' % c['id'], c['rect']) for c in lay['conts']]
@@ -445,6 +449,199 @@ def clear_market(res, client_pair):
                 if not items or all(i not in WCN.WALL_IDS and i not in WG.SPECIAL for i, _a in items):
                     res['walk'].add(k)
     return {(k[0] + dx, k[1] + dy, k[2]) for k in cleared for dx in (-1, 0, 1) for dy in (-1, 0, 1)} & res['walk']
+
+
+# the paving of a campaign city (owner 2026-12-23, "Make the visuals look better"): the buildings stood loose on the grass
+# with no street between them. continent theme -> (ground family, lamp group): each family lays an edge of its own
+CITY_STREETS = {'earth': ('coast_rock', 'coal_basin'), 'sky': ('coast_rock', 'coal_basin'), 'hell': ('nat_ash', 'coal_basin')}
+SQUARE_SIZES = ((13, 9), (11, 9), (11, 7), (9, 7), (7, 9), (7, 7), (7, 5), (5, 7), (5, 5))
+SQUARE_OFF = 9          # tiles the square's middle may lie off the plaza's
+
+STREET_TURN = 3         # a turn costs this many steps: a street runs straight, then turns once
+
+
+def street_grounds(theme, client_pair):
+    """(the ground ids, the lamp ids) of the streets of a city of this continent theme, or (None, None) below their pair"""
+    import area_plan_decor as D
+    fam, lamp = CITY_STREETS.get(theme, CITY_STREETS['earth'])
+    if fam.startswith('coast_'):
+        art = WG.coast_art().get(fam[6:])
+        grounds = [art['ground']] if art else None
+    else:
+        cfg = WG.audit_cfg(client_pair)
+        d = cfg['families'].get(fam)
+        if d is None and client_pair and client_pair >= cfg['nature']['pair']:
+            d = cfg['nature']['families'].get(fam)
+        grounds = [row[0] for row in d['grounds'] if isinstance(row[0], int)] if d else None
+    return grounds, (D.kits()['groups'].get(lamp) or {}).get('ids')
+
+
+def theme_decor(client_pair):
+    """the ids of every decoration row of the area themes (scatter, clusters, obstacles, lights, props), trees included"""
+    cfg = WG.audit_cfg(client_pair)
+    out = set()
+
+    def rows(v):
+        if isinstance(v, dict):
+            for q in v.values():
+                rows(q)
+        elif isinstance(v, (list, tuple)):
+            if len(v) == 2 and all(isinstance(q, int) for q in v):
+                out.add(v[0])
+            else:
+                for q in v:
+                    rows(q)
+    for th in list(cfg['themes'].values()) + list(cfg['nature']['themes'].values()):
+        for part in (th, th.get('dark')):
+            for key in ('decor', 'obstacles', 'lights', 'props'):
+                if isinstance(part, dict) and isinstance(part.get(key), dict):
+                    for k in ('scatter', 'items', 'clusters'):
+                        rows([c.get('items') for c in part[key][k]] if k == 'clusters' and part[key].get(k)
+                             else part[key].get(k))
+    text = open(os.path.join(C.SERVER, 'tools', 'areaplan_build.lua'), encoding='utf-8').read()
+    for m in re.finditer(r'"ids:([0-9,]+)"', text):
+        out.update(int(v) for v in m.group(1).split(','))
+    return out - set(WCN.WALL_IDS) - set(WG.SPECIAL)
+
+
+def pave_city(res, theme, client_pair):
+    """streets for a compiled city or district: a paved square in the middle of the plaza with a lamp at each corner, the
+    teleport room paved whole, and a street from the door of every building, from the teleport room, every market and
+    quarter to the square (each joins the nearest street already laid). A street takes only tiles that are walkable or
+    hold nothing but decoration: no building, rock, water, object or tile with an attribute. Its decoration goes, and a
+    tree right beside it too. -> dict(tiles, square, lamps, relay): the walkable tiles whose border pieces are laid again"""
+    import heapq
+    grounds, lamps = street_grounds(theme, client_pair)
+    out = dict(tiles=set(), square=None, lamps=[], relay=set())
+    if not grounds:
+        return out
+    if not WCN.WALL_IDS:
+        WCN.WALL_IDS.update(WCN._wall_ids(client_pair))
+    decor, tiles, walk = market_decor(client_pair) | theme_decor(client_pair), res['tiles'], res['walk']
+    border = WCN.border_pieces_all(client_pair) | WG.surface_border_ids(client_pair)
+    floor = {tiles[k]['ground'] for k in walk}      # rock and water never stand under a walkable tile
+    foot = set()
+    for b in res['buildings']:
+        foot.update(tuple(k) for k in b.get('foot') or ())
+
+    def can(k):
+        t = tiles.get(k)
+        if t is None or k in foot or t['ground'] not in floor or t['ground'] in WG.SPECIAL:
+            return False
+        return all((i in decor or i in border) and not a for i, a in t['items'])
+    ok = {k for k in tiles if can(k)}
+    by_foot = {(k[0] + dx, k[1] + dy, k[2]) for k in foot for dx, dy in C.D8}
+    street = set()
+    # no lamp on the step before a door or right beside it: a house's entry is that tile
+    entry = {(q[0] + dx, q[1] + dy, q[2]) for b in res['buildings'] for q in b.get('outside') or ()
+             for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    pl = res['zrect']['plaza']
+    mx, my, z = (pl[0] + pl[2]) // 2, (pl[1] + pl[3]) // 2, pl[4]
+    for w, h in SQUARE_SIZES:
+        spots = sorted((abs(x + w // 2 - mx) + abs(y + h // 2 - my), x, y)
+                       for x in range(pl[0], pl[2] - w + 2) for y in range(pl[1], pl[3] - h + 2))
+        for _d, x, y in spots:
+            if _d > SQUARE_OFF:
+                break
+            area = {(x + i, y + j, z) for i in range(w) for j in range(h)}
+            if area <= ok:
+                out['square'] = (x, y, x + w - 1, y + h - 1, z)
+                corner = {(cx, cy, z) for cx in (x, x + w - 1) for cy in (y, y + h - 1)} - entry
+                street |= area - corner
+                if lamps:
+                    ok -= corner        # no street runs over a lamp
+                break
+        if street:
+            break
+    doors = [(b['id'], sorted(tuple(q) for q in b['outside'])) for b in sorted(res['buildings'], key=lambda b: b['id'])
+             if b.get('outside')]
+    if not street:
+        street |= {q for i, qs in doors if i == 'temple' for q in qs if q in ok}
+    if 'tproom' in res['zrect']:
+        r = res['zrect']['tproom']
+        street |= {(x, y, r[4]) for x in range(r[0], r[2] + 1) for y in range(r[1], r[3] + 1)} & ok
+    goals = []
+    for zid, r in sorted(res['zrect'].items()):
+        if zid == 'tproom' or zid.startswith(('quarter_', 'market')):
+            c = ((r[0] + r[2]) // 2, (r[1] + r[3]) // 2)
+            near = min((k for k in ok if r[0] <= k[0] <= r[2] and r[1] <= k[1] <= r[3] and k[2] == r[4]),
+                       key=lambda k: (abs(k[0] - c[0]) + abs(k[1] - c[1]), k), default=None)
+            if near:
+                goals.append((0 if zid == 'tproom' else 1, zid, [near], 1))
+    goals += [(2, i, [q for q in qs if q in ok], 0) for i, qs in doors]
+    core = set(street)
+    if out['square']:
+        s = out['square']
+        core = {k for k in street if s[0] <= k[0] <= s[2] and s[1] <= k[1] <= s[3]}
+
+    def way(src, target):
+        """the straightest walk from src to a tile of target over the tiles a street may take, or None"""
+        heap = [(0, k, -1) for k in sorted(src)]
+        dist, prev = {(k, -1): 0 for k in src}, {}
+        while heap:
+            d, k, by = heapq.heappop(heap)
+            if d > dist.get((k, by), 1 << 30):
+                continue
+            if k in target:
+                path, at = [], (k, by)
+                while at is not None:
+                    path.append(at[0])
+                    at = prev.get(at)
+                return path[::-1]
+            for i, (dx, dy) in enumerate(WG.D4):
+                n = (k[0] + dx, k[1] + dy, k[2])
+                if n not in ok:
+                    continue
+                c = d + 1 + (STREET_TURN if by != -1 and by != i else 0) + (2 if n in by_foot else 0) \
+                    + (0 if n in walk else 1)
+                if c < dist.get((n, i), 1 << 30):
+                    dist[(n, i)] = c
+                    prev[(n, i)] = (k, by)
+                    heapq.heappush(heap, (c, n, i))
+        return None
+    order = sorted(goals, key=lambda g: (g[0], min((abs(q[0] - mx) + abs(q[1] - my) for q in g[2]), default=0), g[1]))
+    for rank, _id, src, wide in order:
+        got = way(src, core) if src else None
+        if not got:
+            continue
+        new = set(got)
+        for k in got:      # 3 tiles wide to a quarter, a market and the teleport room, 2 to a door
+            for dx, dy in (((1, 0), (-1, 0), (0, 1), (0, -1)) if wide else ((1, 0), (0, 1))):
+                q = (k[0] + dx, k[1] + dy, k[2])
+                if q in ok:
+                    new.add(q)
+        street |= new
+        core |= new
+    if out['square'] and lamps:
+        s = out['square']
+        for k in ((s[0], s[1], z), (s[2], s[1], z), (s[0], s[3], z), (s[2], s[3], z)):
+            if k not in entry:
+                out['lamps'].append((k, lamps[0]))
+    flag = tiles[min(core)]['flags'] if core else 0
+    for k in sorted(street | {k for k, _i in out['lamps']}):
+        t = tiles[k]
+        t['ground'], t['items'] = grounds[(k[0] * 7919 + k[1] * 104729) % len(grounds)], []
+        if k not in walk:
+            t['flags'] = flag
+            if flag & 1 and 'pz' in res:
+                res['pz'].add(k)
+            walk.add(k)
+    for k, i in out['lamps']:
+        tiles[k]['items'] = [(i, {})]
+        walk.discard(k)
+    side = {(k[0] + dx, k[1] + dy, k[2]) for k in street for dx, dy in C.D8} - street
+    for k in sorted(side):
+        t = tiles.get(k)
+        if t is None or k in walk or k not in ok or k in {q for q, _i in out['lamps']}:
+            continue
+        t['items'] = [(i, a) for i, a in t['items'] if i in border]
+        t['flags'] = flag
+        if flag & 1 and 'pz' in res:
+            res['pz'].add(k)
+        walk.add(k)
+    out['tiles'] = street
+    out['relay'] = {(k[0] + dx, k[1] + dy, k[2]) for k in street | side for dx in (-1, 0, 1) for dy in (-1, 0, 1)} & walk
+    return out
 
 
 MARKET_ROWS = 10        # stalls a small city's market holds (36 x 36); more make a second market
@@ -895,22 +1092,24 @@ def _compile_link_task(plan, client_pair, special_ids):
     return _with_single_job(special_ids, lambda: WG.compile_or_fail(plan, client_pair, None))
 
 
-def _compile_city_task(plan, z0, box, seed, client_pair, special_ids):
+def _compile_city_task(plan, z0, box, seed, client_pair, special_ids, theme='earth'):
     def run():
         cplan, cres = WG.compile_or_fail(plan, client_pair, None)
         mrelay = clear_market(cres, client_pair)
+        mrelay |= pave_city(cres, theme, client_pair)['relay']
         _g, relay = WCN.open_rim(cres, z0, WG.sub_seed(seed, cplan['id']), client_pair)
         _g, cleared, relay2 = WCN.organic_outline(cres, z0, box, WG.sub_seed(seed, cplan['id']), client_pair)
         return cplan, cres, relay | relay2 | mrelay, cleared
     return _with_single_job(special_ids, run)
 
 
-def _compile_district_task(dplan, did, z0, box, seed, client_pair, special_ids):
+def _compile_district_task(dplan, did, z0, box, seed, client_pair, special_ids, theme='earth'):
     def run():
         p, dres = WG.compile_or_fail(dplan, client_pair, None)
+        prelay = pave_city(dres, theme, client_pair)['relay']
         _g, relay = WCN.open_rim(dres, z0, WG.sub_seed(seed, did), client_pair)
         _g, cleared, relay2 = WCN.organic_outline(dres, z0, box, WG.sub_seed(seed, did), client_pair)
-        return p, dres, relay | relay2, cleared
+        return p, dres, relay | relay2 | prelay, cleared
     return _with_single_job(special_ids, run)
 
 
@@ -982,7 +1181,19 @@ def _run_batch(ex, items, step):
     return out
 
 
-def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
+def build_campaign(*args, **kw):
+    """_build_campaign with the cyclic garbage collector off (O1083): the world is millions of small dicts and lists that
+    all stay, and each full collection walked every one of them; reference counts free what the build drops"""
+    was = gc.isenabled()
+    gc.disable()
+    try:
+        return _build_campaign(*args, **kw)
+    finally:
+        if was:
+            gc.enable()
+
+
+def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
     """the campaign world (O962) as one continuous landmass per continent (O972): see world_continent.py"""
     import numpy as np
     step = progress or (lambda *_a: None)
@@ -1101,7 +1312,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             w = (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1)
             cspecs.append(dict(act=act, city=city, cb=cb, town=town))
             batch1.append((('city', ci, city['id']), w, (ci, nconts, 'city', 1, 1, city['id']),
-                           _compile_city_task, (plan, z0, bx, spec['_seed'], client_pair, special_ids)))
+                           _compile_city_task, (plan, z0, bx, spec['_seed'], client_pair, special_ids, cont['theme'])))
         city_specs[ci] = cspecs
 
     res1 = _run_batch(ex, batch1, step)
@@ -1135,7 +1346,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 w = (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1)
                 dspecs.append(dict(k=k, did=did))
                 batch2.append((('district', ci, city['id'], k), w, (ci, nconts, 'district', k + 1, len(dlist), did),
-                               _compile_district_task, (dplan, did, z0, bx, spec['_seed'], client_pair, special_ids)))
+                               _compile_district_task, (dplan, did, z0, bx, spec['_seed'], client_pair, special_ids, cont['theme'])))
             district_specs[(ci, city['id'])] = dspecs
         allz = [(act, z) for act in cont['acts'] for z in act['zones']]
         hub = None
@@ -1394,7 +1605,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         rec['roads'].append(dict(act=act_id, family=fam, tiles=got['tiles'], roads=got['roads'], sides=got['sides'],
                                  nodes=len(set(ns))))
     # O976: the land takes the decoration kit of its nearest zone (walkable pieces, lone blockers, lights in the dark)
-    dress_ex = (set(surf.border_ids) | WCN.shore_ids_all(cfg) | WCN._wall_ids(client_pair) | WCN.STAIR_LIKE | set(ids)
+    dress_ex = (set(surf.border_ids) | WCN.border_pieces_all(client_pair) | WCN.shore_ids_all(cfg) | WCN._wall_ids(client_pair) | WCN.STAIR_LIKE | set(ids)
                 | {WCN.ACT_SIGN})
     dress_keep = {k for k, t in tiles.items() if t.get('beach')}   # O980: the coast band stays bare
     for rec in conts:
@@ -1431,9 +1642,9 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     sealed = seal_world(tiles, walk, owner, conts, grids, floors)
     if sealed:
         W('%d tile(s) of rock or void laid where the floor met nothing' % len(sealed))
-    painted = unify_floors(surf, tiles, walk, floors, bfoot)
+    painted = join_floors(surf, tiles, walk, floors, bfoot)
     if painted:
-        W('%d floor tile(s) took the family round them (no edge either way)' % len(painted))
+        W('%d floor tile(s) took the family round them or a strip of earth (no edge either way)' % len(painted))
     if True:     # the land is laid in every campaign world: its border pieces always
         surf.borders(conts, every=True)
         for k in sorted(redo_round(tiles, sealed | painted)):
@@ -1451,7 +1662,8 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 for dx, dy in C.D8:
                     q = (k[0] + dx, k[1] + dy, k[2])
                     oq = owner.get(q)
-                    if oq is not None and oq not in lands and q in walk and areas[oq]['kind'] in ('zone', 'city', 'district'):
+                    if oq is not None and oq not in lands and (q in walk or surf.family(q) in surf.still) \
+                            and areas[oq]['kind'] in ('zone', 'city', 'district'):
                         seam.add(q)
         for k in sorted(seam):
             surf.lay(k)
@@ -1953,6 +2165,85 @@ def seal_world(tiles, walk, owner, conts, grids, floors):
     return new
 
 
+ROAD_EARTH = 'coast_earth'      # the bare earth of the coast art: its edge lies over any floor
+
+
+def road_over_rock(surf, tiles, reach=2):
+    """O1083: the mud road has no edge with the rock and rift floors of the late acts. unify_floors gave a small road the
+    floor round it; a road of more than its cap stayed with a plain cut on both sides (14,829 tiles of the Reaches). The
+    road tiles within `reach` of a floor their family has no edge with take the bare earth, whose edge lies over any
+    floor (the mud's too) -> the tiles changed"""
+    if ROAD_EARTH not in surf.families:
+        return set()
+    grounds = [row[0] for row in surf.families[ROAD_EARTH]['grounds'] if isinstance(row[0], int)]
+    clash, out = {}, set()
+    for k in sorted(surf.road):
+        if k not in tiles or k not in surf.walk:
+            continue
+        f = surf.family(k)
+        if f is None or f == ROAD_EARTH or not surf.bordered(f, ROAD_EARTH):
+            continue
+        for dx in range(-reach, reach + 1):
+            for dy in range(-reach, reach + 1):
+                q = (k[0] + dx, k[1] + dy, k[2])
+                h = surf.family(q) if q in surf.walk else None
+                if h is None or h == f or not surf.walkable.get(h, True):
+                    continue
+                if (f, h) not in clash:
+                    clash[(f, h)] = not surf.bordered(f, h) and surf.bordered(ROAD_EARTH, h)
+                if clash[(f, h)]:
+                    out.add(k)
+                    break
+            if k in out:
+                break
+    for k in out:
+        tiles[k]['ground'] = grounds[(k[0] * 7919 + k[1] * 104729) % len(grounds)]
+        tiles[k]['items'] = [it for it in tiles[k]['items'] if it[0] not in surf.border_ids]
+    return out
+
+
+def earth_seams(surf, tiles, walk, floors, skip):
+    """O1083: where two floors over the cap of unify_floors meet with no edge either way, the seam's tiles of the lower
+    family take the bare earth: a strip one tile wide with an edge on both sides -> the tiles changed"""
+    if ROAD_EARTH not in surf.families:
+        return set()
+    grounds = [row[0] for row in surf.families[ROAD_EARTH]['grounds'] if isinstance(row[0], int)]
+    plain, out = {}, set()
+    for k in walk:
+        if k[2] not in floors or k in skip:
+            continue
+        f = surf.family(k)
+        if f is None or not surf.walkable.get(f, True):
+            continue
+        for dx, dy in C.D8:
+            q = (k[0] + dx, k[1] + dy, k[2])
+            if q not in walk or q in skip:
+                continue
+            h = surf.family(q)
+            if h is None or h == f:
+                continue
+            if (f, h) not in plain:
+                plain[(f, h)] = (surf.walkable.get(h, True) and (surf.z.get(f, 0), f) < (surf.z.get(h, 0), h)
+                                 and not surf.bordered(f, h) and surf.bordered(ROAD_EARTH, f) and surf.bordered(ROAD_EARTH, h))
+            if plain[(f, h)]:
+                out.add(k)
+                break
+    for k in out:
+        tiles[k]['ground'] = grounds[(k[0] * 7919 + k[1] * 104729) % len(grounds)]
+        tiles[k]['items'] = [it for it in tiles[k]['items'] if it[0] not in surf.border_ids]
+    return out
+
+
+def join_floors(surf, tiles, walk, floors, skip):
+    """O1083: every plain cut between two walkable floors closed: the small patches first with the roads left out (a patch
+    that took the rock beside a road pulled the whole road into the rock after it), then the roads, the patches again,
+    and a strip of earth between two big floors -> the tiles changed"""
+    out = unify_floors(surf, tiles, walk, floors, set(skip) | surf.road)
+    out |= road_over_rock(surf, tiles)
+    out |= unify_floors(surf, tiles, walk, floors, skip)
+    return out | earth_seams(surf, tiles, walk, floors, skip)
+
+
 def unify_floors(surf, tiles, walk, floors, skip, cap=2500):
     """O974: two walkable families that meet with no edge either way (no rule, or the same height): the smaller patch
     (a component of one family, buildings left alone) takes the ground of the biggest such neighbour, smallest first,
@@ -2126,7 +2417,7 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
     """O974: the last pass before the QA, after the copies: seal, unify and lay again, then lay every tile whose edge
     pieces are missing -> (sealed, painted, laid)"""
     sealed = seal_world(tiles, walk, owner, conts, grids, floors)
-    painted = unify_floors(surf, tiles, walk, floors, skip)
+    painted = unify_floors(surf, tiles, walk, floors, skip) | earth_seams(surf, tiles, walk, floors, skip)
     for k in sorted(redo_round(tiles, sealed | painted)):
         surf.lay(k)
     laid = 0
@@ -2215,16 +2506,15 @@ def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
     (across, up and down) of a walkable tile of its floor -> sorted [(x, y, z)]"""
     import numpy as np
     vx, vy = view
-    by_z = {}
-    for k in tiles:
-        by_z.setdefault(k[2], []).append(k)
-    walk_z = {}
-    for k in walk:
-        if k[2] in floors and k in tiles:
-            walk_z.setdefault(k[2], []).append(k)
+    def coords(ks, n):      # O1083: one array straight from the keys (lists of millions of tuples took 20 s a call)
+        a = np.fromiter(itertools.chain.from_iterable(ks), dtype=np.int64, count=3 * n).reshape(n, 3)
+        return {int(z): a[a[:, 2] == z] for z in np.unique(a[:, 2])}
+    by_z = coords(tiles, len(tiles))
+    on = [k for k in walk if k[2] in floors and k in tiles]
+    walk_z = coords(on, len(on))
     out = []
     for z in sorted(walk_z):
-        w = np.array(walk_z[z], dtype=np.int64)
+        w = walk_z[z]
         x0, y0 = int(w[:, 0].min()) - vx, int(w[:, 1].min()) - vy
         x1, y1 = int(w[:, 0].max()) + vx, int(w[:, 1].max()) + vy
         H, W = y1 - y0 + 1, x1 - x0 + 1
@@ -2232,7 +2522,7 @@ def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
         for z2 in range(z, 16):
             if z2 not in by_z:
                 continue
-            a = np.array(by_z[z2], dtype=np.int64)
+            a = by_z[z2]
             for e in sorted({0, z2 - z}):
                 xs, ys = a[:, 0] - e, a[:, 1] - e
                 m = (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
@@ -2321,6 +2611,19 @@ def fill_view_black(surf, tiles, walk, owner, conts, grids, floors, deep, prior=
                     if q not in nxt or cand[0] < nxt[q][0]:
                         nxt[q] = cand
         front = list(nxt.values())
+    # O1083: a black position with only see-through ones round it (a floor below shows there) has no tile to walk out
+    # from: the nearest tile in the player's view gives it its ground
+    for k in black:
+        if k in got:
+            continue
+        for r in range(2, VIEW_X + VIEW_Y):
+            near = [(k[0] + dx, k[1] + dy, k[2]) for dx in range(-r, r + 1) for dy in range(-r, r + 1)
+                    if max(abs(dx), abs(dy)) == r]
+            near = [(fill_of(q), q) for q in near if q in tiles and tiles[q].get('ground')]
+            if near:
+                (rank, g, sea), src = min(near, key=lambda n_: (n_[0][0], n_[1]))
+                got[k] = (g if g else rock_at(k), sea, src, rank)
+                break
     # the line where the sea's walk met the rock's: a new tile with 3 or 4 sides (or 5 of its 8 round it) of the other
     # kind (water or not, as world_faults `coast_notch` reads it) takes it, until none is left: no thin line of rock in
     # the sea, no notch
@@ -2575,6 +2878,16 @@ def tale_levels():
     return [(name, levels[key]) for name, key in rows if key in levels]
 
 
+def forge_hunts():
+    """[(place name of the lord's spot, zone id)] of the hunts made in the Forge (forge_hunts_config.lua, O1086): each names its zone"""
+    try:
+        with open(os.path.join(_SCRIPTS, 'forge_hunts_config.lua'), encoding='utf-8') as f:
+            rows = re.findall(r'\{key = "([a-z0-9_]+)", slot = \d+, zone = "([a-z0-9_]+)"', f.read())
+    except OSError:
+        return []
+    return [('tale.%s.elite' % key, zone) for key, zone in rows]
+
+
 def campaign_places(cities, zones, tiles, walk, keep=()):
     """the rooms of the world places table (O969 "Rooms the world needs") the campaign gives, by place name: the
     Descent and raid portals, the Christmas tree and the Great Brazier (community_config.lua, O987) on the first city's
@@ -2618,8 +2931,8 @@ def campaign_places(cities, zones, tiles, walk, keep=()):
             return inside[0]
         return min(zones, key=lambda z: min(abs(z['level'][0] - level), abs(z['level'][1] - level))) if zones else None
 
-    def point(level):
-        z = zone_of(level)
+    def point(level, z=None):
+        z = z or zone_of(level)
         if not z:
             return None
         x1, y1, x2, y2 = z['box']
@@ -2648,6 +2961,11 @@ def campaign_places(cities, zones, tiles, walk, keep=()):
         if not zone or not zone['level'][0] <= level <= zone['level'][1]:
             continue
         p = point(level)
+        if p:
+            out[name] = {'pos': dict(zip('xyz', p)), 'campaignZone': zone['name']}
+    for name, zid in forge_hunts():
+        zone = next((z for z in zones if z['id'] == zid), None)
+        p = point(None, zone) if zone else None
         if p:
             out[name] = {'pos': dict(zip('xyz', p)), 'campaignZone': zone['name']}
     return out

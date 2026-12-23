@@ -100,8 +100,13 @@ local function attackFactor(player)
 	return 1.0
 end
 
--- what a hit of a sword, axe or club is multiplied by to be the hit of the best melee skill (1 when its own is the best)
+-- what a hit of a sword, axe or club is multiplied by to be the hit of the best melee skill (1 when its own is the best).
+-- O1099: an engine with src-patch 0108 rolls the hit with the best skill itself, before the monster's armour: nothing to do.
+-- Without it the armour is taken off the small roll first, so the hit stays under the promised one
 local function meleeSkillMultiplier(player, item, it, typeName)
+	if type(Player) == "table" and type(Player.getMeleeSkill) == "function" then
+		return 1
+	end
 	local own = player:getEffectiveSkillLevel(MELEE_SKILL[typeName])
 	local levels = {}
 	for name, skill in pairs(MELEE_SKILL) do

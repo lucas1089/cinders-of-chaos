@@ -653,12 +653,29 @@ eq(T.build(newItem(36656)).note, nil, "a fist weapon has none")
 local axeW = {voc = 2000, dex = 0, level = 100, melee = 70}
 local axePlain = dpsOf(T.build(newItem(2431), {wielder = axeW})).v
 axeW.vocId = 17
-eq(dpsOf(T.build(newItem(2431), {wielder = axeW})).v, axePlain, "a Monk's estimate is the plain one")
+local monkAxe = dpsOf(T.build(newItem(2431), {wielder = axeW})).v
+eq(math.abs(monkAxe - axePlain * 1.2) <= 1, true, "a Monk pays no family price, the engine's class factor 1.2 counts")
 axeW.vocId = 4
 local axeFam = dpsOf(T.build(newItem(2431), {wielder = axeW})).v
 eq(axeFam < axePlain and axeFam >= math.floor(axePlain * FM.single("axe")) - 1, true, "a Warrior's axe estimate pays the family price: " .. axeFam .. " of " .. axePlain)
 local swordW = {voc = 2000, dex = 0, level = 100, melee = 70, vocId = 4}
 eq(dpsOf(T.build(newItem(2400), {wielder = swordW})).v, row.v, "a sword's estimate is the plain one (the tempo is not in it)")
+-- O1100 (owner 2026-12-23 "deixe o dps baseado no personagem"): class, stance and the tree / pool / class damage factor
+do
+	local function v(extra)
+		local w = {voc = 2000, dex = 0, level = 60, melee = 80, vocId = 4}
+		for k, x in pairs(extra) do w[k] = x end
+		return dpsOf(T.build(newItem(2400), {wielder = w})).v
+	end
+	local plain = v({})
+	eq(math.abs(v({vocId = 11}) - plain * ChaosWeaponDps.vocFactor(11, "melee")) <= 1, true, "a Thief's class factor")
+	eq(v({stance = 1}), plain, "offensive: the plain one")
+	eq(v({stance = 2}) < plain, true, "balanced: less")
+	eq(v({stance = 3}) < v({stance = 2}), true, "defensive: the least")
+	local asked
+	eq(math.abs(v({damageFactor = function(kind) asked = kind return 0.5 end}) - plain / 2) <= 1, true, "the tree factor halves it")
+	eq(asked, "melee", "asked for a melee hit")
+end
 ChaosDisplayScale = {factor = function() return 10 end}
 eq(dpsOf(T.build(sword, {wielder = {voc = 2000, dex = 0, level = 100, melee = 70}})).v, row.v * 10, "x the display scale of the level")
 ChaosDisplayScale = nil

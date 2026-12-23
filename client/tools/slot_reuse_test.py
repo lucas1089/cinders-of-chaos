@@ -8,10 +8,11 @@ widgets; the patch builds 255 once and then only sets the slot contents. A chang
 Run: python3 -I client/tools/slot_reuse_test.py
 """
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PATCH = os.path.join(ROOT, 'client', 'base-patches', '0122-container-reopen-keeps-slots.patch')
@@ -114,8 +115,7 @@ def main():
         block = added_block(f.read())
     fails = 0
     for interp in ('luajit', 'lua5.3'):
-        if not shutil.which(interp):
-            print('skip ' + interp)
+        if not testskip.which(interp):
             continue
         stock = run(interp, STOCK)
         new = run(interp, block)

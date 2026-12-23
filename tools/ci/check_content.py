@@ -998,9 +998,11 @@ for msg in drive.problems() + drive.map_problems() + drive.write_map(check=True)
 # 3348 and Rustheap Golem on 3119 (O768b, owner 2026-12-18). Each old look
 # is the committed pool's; a monster of an earlier pair's map has the same committed look there and its earlier new look is replaced at
 # pair 86; no new look is a player look or worn by another monster (checked above at pair 86: no shared look, moves while it stands or
-# walks in place, not crowded)
+# walks in place, not crowded). O1101: eleven more hunt monsters on looks of the pair; a monster that an earlier pair's map took off a look
+# leaves it free
 import gen_relook_monsters as relook
 _omap = audit_shared_looks.load_relook()
+_oleft = {(_n, _m[_n][0]) for _m in _earlier_maps + (_xmap, _vmap) for _n in _m if _m[_n][1] != _m[_n][0]}
 _ocount = {}
 for _n, (_o, _nl) in sorted(_omap.items()):
     _ocount.setdefault(_nl, []).append(_n)
@@ -1010,8 +1012,9 @@ for _n, (_o, _nl) in sorted(_omap.items()):
         fail(f'server/data/monster/monster_relook_looks.csv: {_n} is in the map of an earlier pair with another committed look')
     if _nl in _splayer:
         fail(f'server/data/monster/monster_relook_looks.csv: {_n}: look {_nl} is a look a player can wear (player_looks.csv)')
-    if _sworn.get(_nl, set()) - {_n}:
-        fail(f'server/data/monster/monster_relook_looks.csv: {_n}: look {_nl} is worn by {sorted(_sworn[_nl] - {_n})} already')
+    _still = {_m for _m in _sworn.get(_nl, set()) - {_n} if (_m, _nl) not in _oleft}
+    if _still:
+        fail(f'server/data/monster/monster_relook_looks.csv: {_n}: look {_nl} is worn by {sorted(_still)} already')
 if sorted(_nl for _nl in _ocount if _nl > relook.OUTFITS_BEFORE) != list(range(relook.FIRST_NEW, relook.FIRST_NEW + len(relook.ROWS))):
     fail('server/data/monster/monster_relook_looks.csv: the new outfits must be 3744..%d, every one worn' % (relook.FIRST_NEW + len(relook.ROWS) - 1))
 for _nl, _ns in sorted(_ocount.items()):

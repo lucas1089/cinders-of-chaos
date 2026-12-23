@@ -89,6 +89,14 @@ function V.onWelcome(st, data)
   return st
 end
 
+-- the colour of the tracker's first head, one per section as in tracker.otui: {kit token, hex}
+function V.headColor(st)
+  if #st.welcome > 0 then return { 'accent', '#ec8233' } end
+  if #st.tracker > 0 then return { 'warning', '#e3c04f' } end
+  if #st.ascension > 0 then return { 'success', '#5fb35a' } end
+  return { 'info', '#5c93d9' }
+end
+
 -- the main quest section's head (server mainquest.lua, O551; it replaced the welcome path): "Main Quest 13/103" (folded:
 -- "Main Quest (13/103) +")
 function V.welcomeTitle(st, folded)
@@ -377,8 +385,10 @@ end
 -- UI audit 2026-12-16: the tracker is docked under the minimap, right aligned with it, while the minimap window sits over
 -- the map (the right column of the layout) and nothing else holds that place. map, mini: rects { x, y, width, height } on
 -- the screen; w, h: the tracker's size; gap: the space under the minimap; bottomY: the lowest y it may reach (the hotbar
--- or the chat). Returns x, y of the tracker's top left, or nil when it does not fit there (it stays at the left edge).
-function V.trackerDock(map, mini, w, h, gap, bottomY)
+-- or the chat). others: rects of the windows that stand in the same column (Party, VIP List, Battle List lifted by
+-- game_chaosdock): the tracker goes under every one it would meet (UI tour 2026-12-22: Party List covered its text).
+-- Returns x, y of the tracker's top left, or nil when it does not fit there (it stays at the left edge).
+function V.trackerDock(map, mini, w, h, gap, bottomY, others)
   if type(map) ~= 'table' or type(mini) ~= 'table' then return nil end
   local mx, mw, mh = num(mini.x), num(mini.width), num(mini.height)
   if mw <= 0 or mh <= 0 then return nil end
@@ -387,6 +397,16 @@ function V.trackerDock(map, mini, w, h, gap, bottomY)
   w, h = num(w), num(h)
   local x = math.max(num(map.x), right - w)
   local y = num(mini.y) + mh + num(gap)
+  local moved = true
+  while moved do -- y only grows past a rect's bottom, so each rect moves it once at most
+    moved = false
+    for _, r in ipairs(others or {}) do
+      local rx, ry, rw, rh = num(r.x), num(r.y), num(r.width), num(r.height)
+      if rw > 0 and rh > 0 and rx < x + w and rx + rw > x and ry < y + h and ry + rh + num(gap) > y then
+        y, moved = ry + rh + num(gap), true
+      end
+    end
+  end
   if bottomY ~= nil and y + h > num(bottomY) then return nil end
   return x, y
 end

@@ -1052,6 +1052,8 @@ def NV_goal(args):
 
 NAV = NV.NavHub()   # O1053: the run's map (read in a thread at the start; None until ready)
 FIGHT = {'data': {}, 'book': {}, 'on': False}   # O1053: on: the run asks `!tester foes` (run_bots sets it); spell elements and shapes (client spelldata.lua), monster resistances (the monster files)
+DEATH_REC_FRESH = 5.0   # seconds between the server's death record and the death itself, either way round
+DEATH_LOG_KEEP = 40     # deaths a story bot's state keeps
 FOES_EVERY, FOES_FRESH = 2.0, 4.0   # O1053: seconds between two `!tester foes` in a fight; an answer older than this is not read
 REQUEST_GAP = 0.35   # O660: seconds between two requests of the same opcode (one window): above the 250 and 300 ms rate limits of the windows
 
@@ -1879,6 +1881,88 @@ class ExploreIO(JourneyIO):
             return TC.in_fight(self.now(), self.bot.hit_at, self.bot.health_hist, TC.STORY_HIT_WINDOW)
         return self.bot.in_fight(self.now())
 
+    kite_at, kite_n = -1e9, 0   # the last step off a monster at its side and how many in a row (keep_distance)
+    fight_from = None   # the tile the bot began to step back from; its next own step to a target forgets it (walk)
+
+    def story(self):
+        """the campaign's story walk: the kit, retreat, distance and supply rules of its own"""
+        args = getattr(self.bot, 'args', None)
+        return getattr(args, 'only', None) == 'story' and bool(getattr(args, 'foot_campaign', False))
+
+    async def open_bag(self, client_id):
+        """The engine reads one opcode a message. The shared open_bag joins 16 closes and the use, so only the first close was read and
+        the bag stayed shut (matrix 51116573334: 330 Gambler trips, 0 pieces dragged). gear_wear asks only when the bag is open nowhere
+        (bagCid -1), so the use alone opens it"""
+        if not self.story():
+            return await super().open_bag(client_id)
+        if self.alive() and client_id:
+            self.bot.conn.send(TC.use_packet((0xFFFF, 3, 0), int(client_id)))
+            await self.bot.conn.w.drain()
+
+    def foes_now(self):
+        """the monsters of the last `!tester foes` answer while it is fresh (keep_alive asks in every fight), else None"""
+        helper = getattr(self.bot, 'helper', None)
+        got = helper.get('foes') if isinstance(helper, dict) else None
+        if not isinstance(got, dict) or got.get('err') or self.now() - getattr(self.bot, 'foes_at', -1e9) > FOES_FRESH:
+            return None
+        return [f for f in got.get('foes') or () if isinstance(f, dict)]
+
+    def foes_on(self):
+        """the monsters in view that aim at the bot"""
+        return sum(1 for f in self.foes_now() or () if f.get('onMe'))
+
+    async def keep_distance(self):
+        """A ranged class of the story steps off a monster at its side, back along its own trail first (tester_fight.kite_step).
+        fight_moves does it in free play, but `stay` holds it on the world walk. Every step is checked by walk() as any other.
+        STORY_KITE_LEASH holds the whole fight round the tile it began at; a retreat (retreat_if_due) may still leave it.
+        -> True when it stepped"""
+        bot, now = self.bot, self.now()
+        if (not self.story() or getattr(self, 'retreating', False) or not self.alive() or getattr(bot, 'cls', None) not in FT.KITE_CLASSES
+                or now - self.kite_at < TC.STORY_KITE_GAP or (hasattr(bot, 'casting') and bot.casting(now))):
+            return False
+        if now - self.kite_at > TC.STORY_KITE_REST:
+            self.kite_n = 0
+        here = TE.pos_of(getattr(bot, 'last_pos', None))
+        foes = [f for f in self.foes_now() or () if f.get('x') is not None and f.get('y') is not None]
+        if here is None or not foes or self.kite_n >= TC.STORY_KITE_STEPS:
+            return False
+        if self.fight_from is None or self.fight_from[2] != here[2]:
+            self.fight_from = here
+        home = self.fight_from[:2]
+        reach = max(TC.STORY_KITE_LEASH, TWW.cheb(here, home))   # already past it (a retreat): no farther
+        trail, z = self.__dict__.setdefault('trail', []), here[2]
+        back = []   # the tiles of its own trail, the oldest first
+        x, y = here[:2]
+        for dx, dy in reversed(trail):
+            x, y = x - dx, y - dy
+            back.insert(0, (x, y))
+        taken, nav = {(f['x'], f['y']) for f in foes}, NAV.nav
+
+        def free(px, py):
+            if (px, py) in taken or TWW.cheb((px, py), home) > reach:
+                return False
+            return (px, py) in back if nav is None else nav.walkable((px, py, z)) and not nav.is_door((px, py, z))
+        step = FT.kite_step(here[:2], foes, free, back, keep=2)
+        if step is None or step not in STEP_BYTES:
+            return False
+        self.kite_at = now
+        self.retreating = True   # walk(): no wait, no retreat and no trail entry for this one step
+        try:
+            done, _ = await self.walk([step])
+        finally:
+            self.retreating = False
+        if not done:
+            return False
+        self.kite_n += 1
+        if trail and step == (-trail[-1][0], -trail[-1][1]):
+            trail.pop()
+        else:
+            trail.append(step)
+            del trail[:-TC.FOOT_RETREAT_STEPS * 2]
+        if hasattr(bot, 'tally_count'):
+            bot.tally_count('move:kite')
+        return True
+
     async def finish_skirmish(self):
         """Give the normal rotation time to clear nearby attackers before pulling the next pack."""
         if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False) or getattr(self, 'retreating', False):
@@ -1893,7 +1977,9 @@ class ExploreIO(JourneyIO):
         if getattr(self, 'skirmish_waited', False):
             return
         self.skirmish_waited = True
-        for _ in range(12):
+        for i in range(TC.STORY_SKIRMISH if self.story() else 12):
+            if i >= 12 and self.foes_on() < TC.STORY_FEW:
+                return
             await self.sleep(1.0)
             self.skirmish_seconds = getattr(self, 'skirmish_seconds', 0) + 1
             if not self.alive():
@@ -1903,6 +1989,7 @@ class ExploreIO(JourneyIO):
                 return
             if await self.retreat_if_due() or self.walk_halt():
                 return   # supplies low: the walk stops at its next step (walk_halt), no wait in the pack
+            await self.keep_distance()
 
     def _sync_trail_z(self, pos):
         if pos is None:
@@ -1933,6 +2020,9 @@ class ExploreIO(JourneyIO):
         fight = TC.in_fight(now, getattr(bot, 'hit_at', None), getattr(bot, 'health_hist', None), TC.FIGHT_WINDOW)
         why = TC.foot_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
                                   getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now, fight=fight)
+        if not why and self.story():
+            why = TC.story_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
+                                       self.foes_now(), fight)
         trail = self.__dict__.setdefault('trail', [])
         recent = [t for t in self.__dict__.setdefault('retreat_times', []) if now - t < TC.FOOT_RETREAT_SPAN]
         self.retreat_times = recent
@@ -1951,6 +2041,8 @@ class ExploreIO(JourneyIO):
         back = TC.foot_retreat_steps(trail)
         start = getattr(bot, 'last_pos', None)
         self.step_note('retreat ' + why, start)
+        if self.story() and self.fight_from is None:
+            self.fight_from = start
         self.retreating = True
         gone, again = 0, 0
         taken = []
@@ -2035,9 +2127,12 @@ class ExploreIO(JourneyIO):
         previous = None
         done = 0
         for i, (dx, dy) in enumerate(steps):
+            kites = self.kite_n, self.kite_at
             await self.finish_skirmish()
             if not self.alive():
                 break
+            if kites != (self.kite_n, self.kite_at):
+                return done, None   # it stepped off a monster in the wait: plan on from the tile it stands on
             if story and await self.retreat_if_due():
                 # O1047: the bot stepped back and walked in again; plan on from the tile it stands on
                 return done, None
@@ -2070,6 +2165,8 @@ class ExploreIO(JourneyIO):
                         self._sync_trail_z(TE.pos_of(tile.get('pos')))
                     self.step_note(reason, dest)
                     return done, None
+            if story and not getattr(self, 'retreating', False):
+                self.fight_from = None   # it walks on of its own: the next fight has its own place
             refused = bot.walk_refused
             # The engine can also answer a blocked move with "not enough
             # room". That line alone can just as easily concern inventory.
@@ -2789,6 +2886,7 @@ class TesterBot(LT.Bot):
         self.account, self.password, self.name = entry['account'], entry['password'], entry['name']
         self.level = entry.get('level', 1)
         self.story_act = int(entry.get('story_act') or 0)   # setup --story-act N: the story walk begins at act N
+        self.story_gold = int(entry.get('balance') or 0)   # the bank gold setup gave it with that act (the report's test gold)
         self.cls = entry.get('class', '?')
         self.args, self.n, self.results = args, n_rsa, results
         self.stats = {'no_challenge': 0}
@@ -3257,13 +3355,51 @@ class TesterBot(LT.Bot):
         self.trouble = (self.trouble or []) + [time.monotonic()]   # O800: two in a row: an easier hunt
         del self.trouble[:-10]
         self.results.d['deaths'] += 1
-        self.results.log(self, 'DEATH', 'died while %s%s' % (self.last, self.death_facts()))
+        self.results.log(self, 'DEATH', 'died while %s%s%s' % (self.last, self.death_facts(), self.story_death()))
         if self.walking() and getattr(self, 'results', None) is not None:
             self.pvp_death()   # O811: nobody dies in a PvP place
         age = None if self.health_at is None else time.monotonic() - self.health_at
         rule = TC.health_anomaly(self.health, 0, True, age, self.health_at is not None)
         if rule:
             self.results.anomaly(rule, self, health_before=self.health)
+
+    def story_death(self):
+        """a story bot's death into its state (`death_log`, run.json and the report); -> the log line's part, '' in any other run.
+        The server's record comes just before the death; one that comes late fills the same entry (story_death_late)"""
+        mine = (WORLDWALK.get('foot') or {}).get(self.name)
+        if mine is None or getattr(self.args, 'only', None) != 'story':
+            return ''
+        now = time.monotonic()
+        got = getattr(self, 'death_rec', None)
+        rec = got[1] if got and now - got[0] <= DEATH_REC_FRESH else None
+        self.death_rec = None
+        foes = self.helper.get('foes') if now - self.foes_at <= FOES_FRESH else None
+        foes = [f for f in foes.get('foes') or () if isinstance(f, dict)] if isinstance(foes, dict) and not foes.get('err') else None
+        by = {}
+        for t, n, who in getattr(self, 'hits', None) or []:
+            if now - t <= TC.HIT_WINDOW:
+                row = by.setdefault(who, [who, 0, 0])
+                row[1], row[2] = row[1] + 1, row[2] + n
+        view = {'target': mine['state'].get('current'), 'level': self.level, 'pos': list(getattr(self, 'last_pos', None) or ()) or None,
+                'healthPct': self.health, 'mana': self.mana, 'maxMana': self.mana_max, 'worn': None, 'potions': None,
+                'near': None if foes is None else sum(1 for f in foes if (f.get('dist') or 0) <= TC.STORY_NEAR),
+                'onMe': None if foes is None else sum(1 for f in foes if f.get('onMe')), 'foes': None if foes is None else len(foes),
+                'by': sorted(by.values(), key=lambda r: (-r[2], r[0]))}
+        entry = TC.death_entry(rec, view)
+        log = mine['state'].setdefault('death_log', [])
+        log.append(entry)
+        del log[:-DEATH_LOG_KEEP]
+        self.death_open = None if rec else (now, entry)
+        return '; ' + TC.death_line(entry)
+
+    def story_death_late(self, data):
+        """the server's record of a death the bot already wrote down"""
+        opened, self.death_open = getattr(self, 'death_open', None), None
+        if not opened or time.monotonic() - opened[0] > DEATH_REC_FRESH:
+            self.death_rec = (time.monotonic(), data)
+            return
+        opened[1].update(TC.death_entry(data, dict(opened[1])))
+        self.results.log(self, 'do', 'death record: ' + TC.death_line(opened[1]))
 
     def death_facts(self):
         """O689: what the server said before the death, for the activity log: the attackers named in the last damage lines ("You lose 812 hitpoints due to an
@@ -3308,6 +3444,8 @@ class TesterBot(LT.Bot):
             self.helper[hk] = data
             if hk == 'foes':
                 self.foes_at = time.monotonic()   # O1053
+            elif hk == 'death':
+                self.story_death_late(data)   # sent only to the campaign's story bots (tester_helper.lua H.storyWalk)
             self.live_seen(data)
             if hk in ('hunt', 'town') and not data.get('err'):
                 self.last_move = (hk, time.monotonic())   # O689: for the death line
@@ -3316,6 +3454,8 @@ class TesterBot(LT.Bot):
             elif hk == 'town':
                 self.hunt_since = None
             if hk == 'info':
+                if isinstance(data.get('supply'), dict):
+                    self.supply = data['supply']   # what the helper gave a story bot at its first login (the report's test gold)
                 self.level = data.get('level', self.level)
                 self.follow_vocation(data.get('voc'))   # O685: an ascension in the run changes the class
                 self.refresh_rotation()   # O665: state.json holds the level of the setup; deaths and levelling moved the real one
@@ -3921,9 +4061,13 @@ class TesterBot(LT.Bot):
             self.fight_tg.pick([], now)   # an add seen again after a step back is targeted again (0xA1)
             return self.rotation
         was = self.fight_tg.cur
-        target = self.fight_tg.pick(foes, now, FT.BOSS_ADDS)
-        # a held bot (the world walk, a check) keeps the helper's aim, except on a boss's add or totem: a person breaks those first
-        if target is not None and target.get('id') != was and self.conn and (not self.stay or target.get('name') in FT.BOSS_ADDS):
+        rift = getattr(self, 'rift_attempt', None)
+        boss = rift.get('boss_name') if isinstance(rift, dict) else None
+        target = self.fight_tg.pick(foes, now, FT.BOSS_ADDS | {boss} if boss else FT.BOSS_ADDS)
+        # a held bot (the world walk, a check) keeps the helper's aim, except on a boss's add or totem: a person breaks those first.
+        # F5: the rift combat bot clicks for itself. The helper's setTarget skips onTargetCombat, so its weapon hits had no class events,
+        # and it kept the nearest monster by distance, one behind a wall too
+        if target is not None and target.get('id') != was and self.conn and (not self.stay or rift is not None or target.get('name') in FT.BOSS_ADDS):
             self.conn.send(b'\xA1' + struct.pack('<II', int(target['id']), int(target['id'])))   # a person clicks the monster
             self.tally_count('target:switch')
         return FT.order_spells(self.rotation, FIGHT['data'], foes, target, FIGHT['book'])
@@ -10877,6 +11021,8 @@ def worldwalk_end(bots, results):
         tally = getattr(bot, 'tally', None) or {}
         extra = {'deaths_session': getattr(bot, 'deaths_total', deaths), 'room_fails': getattr(bot, 'room_fails_total', 0),
                  'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)]} if bot is not None else None
+        if extra is not None and mine['region']['id'] == 'story':
+            extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}
     TWW.not_reached(st, list(WORLDWALK['regions'].values()))

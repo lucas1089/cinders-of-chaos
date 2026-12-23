@@ -8,6 +8,8 @@ from the pack's monsters.lua; the notes name the spawns.
     python3 -I server/tools/gen_editor_scripts_test.py
 """
 import os, shutil, subprocess, sys, tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -40,7 +42,7 @@ def check(cond, what):
 def lua_bins():
     out = []
     for b in ('luajit', 'lua5.1'):
-        if shutil.which(b):
+        if testskip.which(b):
             out.append(b)
     return out
 
@@ -72,7 +74,7 @@ def main():
         with open(os.path.join(out, 'README.txt'), 'rb') as f:
             check(b'\r\n' in f.read(), 'README.txt has Windows line ends')
         # every Lua file parses in the editor's Lua (luac5.1 when installed)
-        if shutil.which('luac5.1'):
+        if testskip.which('luac5.1'):
             for dirpath, _d, files in os.walk(out):
                 for f in files:
                     if f.endswith('.lua'):

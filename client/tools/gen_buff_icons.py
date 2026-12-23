@@ -823,6 +823,7 @@ MOTIFS = {  # name: (function, ramps A, B, C)
     'rested': (m_rested, 'holy', 'arcane'), 'returning': (m_returning, 'gold', 'wood'),
     'catchup': (m_catchup, 'gold', 'nature'), 'low_stamina': (m_low_stamina, 'blood', 'steel'),
     'newcomer': (m_newcomer, 'gold', 'nature'),
+    'brew': (m_spellbuff, 'blood', 'bone'), 'brew_regen': (m_spellbuff, 'nature', 'bone'), 'brew_haste': (m_spellbuff, 'water', 'bone'),
     'world_xp': (m_world_xp, 'gold', 'water'), 'world_loot': (m_world_loot, 'gold', 'wood'),
     'world_skill': (m_world_skill, 'steel', 'arcane'),
     'world_hunt': (m_world_hunt, 'gold', 'water'), 'victory': (m_victory, 'nature', 'steel', 'gold'),

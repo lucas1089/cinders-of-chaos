@@ -7,6 +7,7 @@ Reads commands from stdin:
 
 Each task runs under `bash -euo pipefail -c <cmd>` with its own temp log and `PYTHONDONTWRITEBYTECODE=1`.
 Any non-zero exit prints `::group::FAILED ...` with the task's full output and exits 1 (never swallows failures).
+A task that passes shows only the parts its tests left out: its lines `SKIPPED ...` of testskip.py.
 At the end, prints wall time, total CPU time, speedup and the slowest tasks.
 """
 import argparse
@@ -76,6 +77,11 @@ def label_of(cmd):
     """Short readable label from a command line."""
     line = cmd.split("#", 1)[0].strip() or cmd.strip()
     return line[:110]
+
+
+def skipped_lines(out):
+    """the parts left out by the tests of a task (tools/ci/testskip.py, .lua, .php)"""
+    return [ln for ln in out.splitlines() if ln.startswith("SKIPPED ")]
 
 
 def run_tasks(tasks, jobs, shell_cmd=None, env_extra=None):
@@ -152,6 +158,11 @@ def main(argv=None):
         if out:
             print(out.rstrip())
         print("::endgroup::")
+
+    for label, rc, _, out in results:
+        if rc == 0:
+            for line in skipped_lines(out):
+                print(line)
 
     speedup = (cpu / wall) if wall > 0 else 1.0
     print(f"[{a.name}] {len(results) - len(failed)}/{len(results)} passed in {wall:.1f}s wall "

@@ -23,6 +23,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -171,7 +173,7 @@ for s in re.findall(r"tr\('((?:[^'\\]|\\.)*)'\)", ogp):
     check(('["%s"]' % s) in pt, 'pt-BR of %r' % s[:50])
 m = re.search(r'^  effectsBehindCreatures = \{\n(.*?)\n  \},$', ds, re.S | re.M)
 check(m is not None, 'dataset entry found')
-luabin = shutil.which('luajit') or shutil.which('lua5.3')
+luabin = testskip.which('luajit', 'lua5.3')
 if m and luabin:
     prog = ('local calls = {}\ng_map = {setEffectsBehindCreatures = function(v) calls[#calls + 1] = tostring(v) end}\n'
             'local e = {\n' + m.group(1) + '\n}\nassert(e.value == true)\nassert(e.apply(false) == true)\n'
@@ -186,7 +188,7 @@ if m and luabin:
     finally:
         os.unlink(path)
 
-patch = shutil.which('patch')
+patch = testskip.which('patch')
 if patch:
     tmp = tempfile.mkdtemp()
     try:
@@ -213,7 +215,7 @@ if patch:
             check(got.count('drawEffectsBehindOf(tile);') == 2, 'both loops patched')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-base = os.environ.get('BASE_TREE')
+base = testskip.given('BASE_TREE', 'the dry run on the real client tree')
 if base:
     r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-i', os.path.join(PATCHES, NAME)], cwd=base, capture_output=True, text=True)
     check(r.returncode == 0, 'patch --dry-run on BASE_TREE: ' + r.stdout + r.stderr)

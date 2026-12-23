@@ -56,11 +56,8 @@ def _diff_text(old: str, new: str, path_label: str) -> str:
 
 
 def _is_boss_model(model: Dict[str, Any], rel_path: str) -> bool:
-    for fl in model.get("flags") or []:
-        if (fl.get("key") or "").lower() == "isboss" and str(fl.get("value")) == "1":
-            return True
-    low = rel_path.lower()
-    return any(p in low for p in ("bosses/", "campaign_bosses/", "world_bosses/", "ascended/", "harvest/boss/"))
+    """what the server and gen_boss_names.py call a boss: the flag (a boss's helpers lie in the same folders without it)"""
+    return any((f.get("key") or "").lower() == "isboss" and str(f.get("value")) == "1" for f in model.get("flags") or [])
 
 
 def _effective_level(model: Dict[str, Any], pool_level: Optional[float] = None) -> int:
@@ -643,13 +640,14 @@ class MonsterStore:
         res_cap = self.ownership.resist_cap_boss if is_boss else self.ownership.resist_cap_normal
         imm_set = set()
         known_imm = set(self.lists["immunities"])
+        still = any((f.get("key") or "") == "attackable" and str(f.get("value")) == "0" for f in model.get("flags") or [] if isinstance(f, dict)) if isinstance(model.get("flags"), list) else str((model.get("flags") or {}).get("attackable", "1")) == "0"
         for im in model.get("immunities") or []:
             ik = (im.get("key") or "").strip().lower()
             iv = str(im.get("value", "1"))
             if ik not in known_imm:
                 err("immunities", "immunity.unknown", f"Imunidade desconhecida: {ik!r}.")
             elif iv == "1" or im.get("style") == "name":
-                if ik == "fire":
+                if ik == "fire" and not still:  # a pet nobody can attack may have it, as in check_content.py
                     err("immunities", "immunity.fire", f"Imunidade a fogo proibida (use firePercent={self.ownership.fire_resist_percent}).")
                 imm_set.add(cl.IMMUNITY_TYPE.get(ik, ik))
 
@@ -673,6 +671,11 @@ class MonsterStore:
         known_spells = {s.lower() for s in self.lists["spells"]}
         dmg_spells = {s.lower() for s in self.lists["damage_spells"]}
         magic_fx = set(self.lists["magic_effects"])
+        hashed = set(self.lists.get("effect_hashes") or [])  # names the base takes that are kept as digests (fix_monster_xml.py)
+
+        def by_digest(v: str) -> bool:
+            return hashlib.sha256(v.encode("utf-8")).hexdigest() in hashed
+
         shoot_fx = set(self.lists["shoot_effects"])
         for block_name, sp_list in (("attacks", model.get("attacks") or []), ("defenses", (model.get("defenses") or {}).get("spells") or [])):
             for idx, sp in enumerate(sp_list):
@@ -697,10 +700,10 @@ class MonsterStore:
                 if sn != "healing" and max(abs(mn), abs(mx_v)) > self.lists["max_hit"]:
                     err(block_name, "spell.big-hit", f"{block_name}[{idx}] ({sn}): golpe acima de {self.lists['max_hit']}.")
                 afx = (sp.get("areaEffect") or "").strip().lower()
-                if afx and afx not in magic_fx:
+                if afx and afx not in magic_fx and not by_digest(afx):
                     err(block_name, "spell.effect", f"{block_name}[{idx}]: areaEffect {afx!r} inválido.")
                 sfx = (sp.get("shootEffect") or "").strip().lower()
-                if sfx and sfx not in shoot_fx:
+                if sfx and sfx not in shoot_fx and not by_digest(sfx):
                     err(block_name, "spell.effect", f"{block_name}[{idx}]: shootEffect {sfx!r} inválido.")
 
         throwables = set(self.lists["throwable_ids"])

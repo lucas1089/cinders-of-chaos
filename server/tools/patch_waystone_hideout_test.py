@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patch_waystone_hideout as P
@@ -176,7 +178,7 @@ d = tree()
 try:
     t = check_tree(d, 'lf', LUA, XML)
     for lua in ('luajit', 'lua5.3'):
-        if shutil.which(lua):
+        if testskip.which(lua):
             r = subprocess.run([lua, '-e', 'assert(loadfile("%s"))' % lua_path(d)], stdin=subprocess.DEVNULL,
                                capture_output=True, timeout=30)
             ok(r.returncode == 0, '%s parses the patched script: %s' % (lua, r.stderr[:200]))
@@ -351,7 +353,7 @@ finally:
     shutil.rmtree(d)
 
 # a copy of the real base files, when given
-base = os.environ.get('WAYSTONE_BASE_DATA')
+base = testskip.given('WAYSTONE_BASE_DATA', 'the checks on the real base data')
 if base and os.path.isfile(os.path.join(base, 'scripts', 'customs', 'waystone_system', 'tier_maps.lua')):
     d = tempfile.mkdtemp()
     try:

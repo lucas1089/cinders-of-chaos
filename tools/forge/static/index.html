@@ -4,15 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cinders Forge</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314110f'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23d6a24a'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314110f'/%3E%3Cpath d='M17 4c1 6 8 8 8 15a9 9 0 0 1-18 0c0-4 2-6 3-9 2 1 2 3 2 4 3-2 4-6 5-10z' fill='%23ee8a35'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/forge.css">
+  <link rel="stylesheet" href="/static/editor.css">
 </head>
 <body>
   <div id="app" class="app-shell">
     <!-- Top Bar -->
     <header class="topbar">
       <div class="topbar-left">
-        <span class="brand"><span class="brand-gem">◆</span> Cinders Forge</span>
+        <button id="btn-rail" class="btn btn-ghost rail-toggle" type="button" title="Encolher ou abrir o menu" aria-label="Encolher ou abrir o menu" aria-controls="primary-tabs" aria-expanded="true"><svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <span class="brand"><svg class="brand-flame" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#ember)" d="M13 1c1 5 7 7 7 13.500A8 8 0 0 1 4 14.500C4 11 6 9.500 7 6.500c1.500 1 2 2.500 2 4C11 8 12.500 5 13 1z"/><path fill="#ffe2a6" d="M12.500 12c.5 2 3 3 3 5.300a3.500 3.500 0 0 1-7 0c0-1.800 1.200-2.300 1.700-3.800.8.500 1.100 1.200 1.200 2 .7-1 1.100-2 1.100-3.500z"/><defs><linearGradient id="ember" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c33a17"/><stop offset="1" stop-color="#f3ac45"/></linearGradient></defs></svg>Cinders Forge</span>
         <span id="repo-path" class="repo-path mono" title="Repositório"></span>
       </div>
       <div class="topbar-right">
@@ -21,14 +23,15 @@
         </button>
         <button id="btn-lang" class="btn btn-ghost mono" type="button" title="Alternar idioma">PT-BR</button>
         <button id="btn-undo" class="btn btn-secondary" type="button" disabled data-i18n="undo">Desfazer</button>
+        <button id="btn-play" class="btn btn-secondary" type="button" title="Sobe o servidor de teste com o que você editou e abre o jogo">▶ Testar no jogo</button>
         <button id="btn-check" class="btn btn-secondary" type="button" data-i18n="check">Checar</button>
-        <button id="btn-commit" class="btn btn-secondary" type="button" data-i18n="commit">Commit</button>
+        <button id="btn-commit" class="btn btn-secondary" type="button" data-i18n="commit">Publicar</button>
         <button id="btn-save" class="btn btn-primary" type="button" disabled data-i18n="save">Gravar ✓</button>
       </div>
     </header>
 
-    <!-- Primary Pill Tabs -->
-    <nav id="primary-tabs" class="pill-tabs" aria-label="Abas principais"></nav>
+    <!-- Pages, by group -->
+    <nav id="primary-tabs" class="rail" aria-label="Abas principais"></nav>
 
     <!-- Main View Area -->
     <main id="main-area" class="main-area">
@@ -87,6 +90,7 @@
               </div>
               <div class="editor-head-actions">
                 <span id="ed-dirty-badge" class="badge badge-warn hidden" data-i18n="unsaved">alterado</span>
+                <button id="btn-bossfight" class="btn btn-secondary btn-sm hidden" type="button">Luta por fases</button>
                 <button id="btn-revert" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="revert">Reverter</button>
               </div>
             </div>
@@ -169,6 +173,7 @@
           <div id="item-list" class="monster-list" role="listbox" aria-label="Lista de itens"></div>
           <div class="list-footer item-footer">
             <button id="btn-item-prev" class="btn btn-ghost btn-xs" type="button">◀</button>
+            <button id="btn-loot-bulk" class="btn btn-secondary btn-xs" type="button">Saque em massa</button>
             <button id="btn-item-new" class="btn btn-secondary btn-xs" type="button">+ Novo único</button>
             <button id="btn-item-next-id" class="btn btn-secondary btn-xs" type="button">Próx. ID</button>
             <button id="btn-item-next" class="btn btn-ghost btn-xs" type="button">▶</button>
@@ -270,6 +275,7 @@
               </div>
               <div class="editor-head-actions">
                 <span id="sp-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-sp-draw" class="btn btn-secondary btn-sm hidden" type="button">Desenhar magia</button>
                 <button id="btn-sp-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
               </div>
             </div>
@@ -359,6 +365,7 @@
             <div id="npc-filter-chips" class="chip-row"></div>
             <div class="list-meta">
               <span id="npc-list-count" class="muted mono">0</span>
+              <button id="btn-npc-new" class="btn btn-secondary btn-xs" type="button">+ Novo NPC</button>
             </div>
           </div>
           <div id="npc-list" class="monster-list" role="listbox" aria-label="Lista de NPCs"></div>
@@ -377,6 +384,7 @@
               </div>
               <div class="editor-head-actions">
                 <span id="npc-dirty-badge" class="badge badge-warn hidden">alterado</span>
+                <button id="btn-npc-maker" class="btn btn-secondary btn-sm hidden" type="button">Conversa e loja</button>
                 <button id="btn-npc-revert" class="btn btn-ghost btn-sm hidden" type="button">Reverter</button>
               </div>
             </div>
@@ -414,6 +422,7 @@
             <div id="quest-filter-chips" class="chip-row"></div>
             <div class="list-meta">
               <span id="quest-list-count" class="muted mono">0</span>
+              <button id="btn-qst-new" class="btn btn-secondary btn-xs" type="button">+ Nova história</button>
             </div>
           </div>
           <div id="quest-list" class="monster-list" role="listbox" aria-label="Lista de missões"></div>
@@ -430,6 +439,7 @@
                   <span id="qst-storage" class="muted mono file-chip"></span>
                 </div>
               </div>
+              <button id="btn-qst-edit" class="btn btn-primary btn-sm" type="button">Editar</button>
             </div>
             <div id="qst-warning" class="banner banner-info hidden"></div>
             <div id="qst-body" class="editor-body"></div>
@@ -577,6 +587,44 @@
         </div>
       </section>
 
+      <!-- Map editor -->
+      <section id="view-editor" class="hidden" aria-label="Editor de mapas">
+        <div class="ed-bar">
+          <span id="ed-name"></span><span class="ed-grow"></span>
+          <button id="ed-pair" class="btn btn-secondary hidden" type="button">Apontar os sprites</button>
+          <button id="ed-new" class="btn btn-secondary" type="button">Novo</button>
+          <button id="ed-open" class="btn btn-secondary" type="button">Abrir</button>
+          <button id="ed-undo" class="btn btn-secondary" type="button" disabled>Desfazer</button>
+          <button id="ed-redo" class="btn btn-secondary" type="button" disabled>Refazer</button>
+          <button id="ed-play" class="btn btn-secondary" type="button">Testar andando</button>
+          <button id="ed-view" class="btn btn-secondary" type="button">Exibir</button>
+          <button id="ed-layout" class="btn btn-secondary" type="button">Layout</button>
+          <button id="ed-keys" class="btn btn-secondary" type="button">Atalhos</button>
+          <button id="ed-save" class="btn btn-primary" type="button" disabled>Gravar mapa</button>
+        </div>
+        <div class="ed-toolrow"><div id="ed-tools" role="toolbar" aria-label="Ferramentas"></div><div id="ed-pins" class="hidden" role="toolbar" aria-label="Pincéis fixados"></div><div id="ed-opts"></div></div>
+        <aside class="ed-pal" aria-label="Paleta">
+          <div class="ed-palhead">
+            <div class="ed-row"><input id="ed-q" class="input" placeholder="Filtrar" aria-label="Filtrar a paleta"><button id="ed-find-btn" class="btn-chip" type="button">Achar tudo</button><button id="ed-newbrush" class="btn-chip" type="button">Novo pincel</button></div>
+            <div id="ed-tabs"></div>
+          </div>
+          <div id="ed-grid"></div>
+        </aside>
+        <div class="ed-map">
+          <canvas id="ed-canvas" tabindex="0" aria-label="Mapa"></canvas>
+          <div id="ed-empty"><h2>Abra ou crie um mapa</h2><p class="muted">O painel Arquivos, ao lado, mostra seus mapas e os da pasta base. O original nunca é alterado: o editor trabalha em uma cópia.</p></div>
+          <div id="ed-draft" class="hidden"></div>
+          <div id="ed-card" class="hidden"></div>
+        </div>
+        <aside class="ed-side" aria-label="Painéis">
+          <div class="ed-sidehead"><select id="ed-panel-pick" class="select" aria-label="Painel" style="width:100%"></select></div>
+          <div id="ed-panel"></div>
+        </aside>
+        <div id="ed-status" class="ed-status"></div>
+        <div id="ed-menu" class="hidden" role="menu"></div>
+        <div id="ed-modal" class="modal-backdrop hidden"></div>
+      </section>
+
       <!-- Map Generator View (Phase 5) -->
       <section id="view-map" class="view-monsters hidden">
         <aside class="col-list">
@@ -693,6 +741,7 @@
             <div class="chip-row">
               <button id="btn-spr-sv-studio" class="btn-chip active" type="button">Catálogo / Revisão</button>
               <button id="btn-spr-sv-pair" class="btn-chip" type="button">Par (.dat/.spr)</button>
+              <button id="btn-spr-sv-objects" class="btn-chip" type="button">Montar objeto</button>
             </div>
             <div class="chip-row">
               <span class="badge mono">OWN_ART travado</span>
@@ -767,9 +816,12 @@
                 </div>
               </div>
 
+              <!-- Before and after of a refinement (O1088), drawn by refine.js -->
+              <div id="spr-refine-view" class="card-block hidden" style="gap:8px"></div>
+
               <!-- One-click Exporters -->
               <div class="card-block" style="gap:8px">
-                <div class="card-title">Exportadores em 1 clique</div>
+                <div class="card-title-row"><span class="card-title">Exportadores em 1 clique</span><button id="btn-spr-to-object" class="btn-chip" type="button" title="A sprite precisa estar aprovada">Montar como roupa do jogo</button></div>
                 <div id="spr-export-grid" class="spr-export-grid"></div>
                 <pre id="spr-export-out" class="diff-view mono hidden" style="max-height:70px;white-space:pre-wrap"></pre>
                 <div id="spr-exports-list" class="chip-row"></div>
@@ -786,19 +838,8 @@
               </div>
 
               <div class="preview-card">
-                <div class="card-title">Refinamento iterativo</div>
-                <div class="chip-row">
-                  <button type="button" class="btn-chip active" data-sprefm="improve">Melhorar / Refazer</button>
-                  <button type="button" class="btn-chip" data-sprefm="variation">Criar Variação</button>
-                </div>
-                <label class="field"><span>Quem executa</span>
-                  <select id="spr-refine-exec" class="select"></select>
-                </label>
-                <div id="spr-shortcuts" class="chip-row"></div>
-                <label class="field"><span>Nota / instrução</span>
-                  <textarea id="spr-refine-note" class="textarea" rows="2" placeholder="Descreva o ajuste (ex.: nuca no oeste, sem olhos no norte)..."></textarea>
-                </label>
-                <button id="btn-spr-refine" class="btn btn-primary" type="button">Enfileirar refino</button>
+                <div class="card-title">Refinar</div>
+                <div id="spr-refine-box"></div>
               </div>
 
               <div class="preview-card">
@@ -811,6 +852,9 @@
               </div>
             </aside>
           </div>
+
+          <!-- Sub-view 3: pair object assembler (O1075), drawn by objects.js -->
+          <div id="spr-view-objects" class="hidden"></div>
 
           <!-- Sub-view 2: Pair Browser & facing.csv -->
           <div id="spr-view-pair" class="hidden" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px">
@@ -832,12 +876,17 @@
                   <button type="button" class="btn-chip" data-pkind="missiles">Mísseis</button>
                 </div>
                 <div class="form-actions" style="gap:6px">
-                  <input id="spr-pair-search" class="input" type="search" placeholder="Filtrar..." style="width:200px">
+                  <input id="spr-pair-search" class="input" type="search" placeholder="🔎 nome ou id" style="width:200px">
                   <button id="btn-spr-pair-prev" class="btn-chip" type="button">←</button>
                   <span id="spr-pair-pg" class="mono muted" style="font-size:11.5px">1/1</span>
                   <button id="btn-spr-pair-next" class="btn-chip" type="button">→</button>
                 </div>
               </div>
+              <div class="card-title-row" style="flex-wrap:wrap;gap:8px">
+                <div id="spr-pair-only" class="chip-row"></div>
+                <select id="spr-pair-flag" class="select" style="width:auto" aria-label="Filtrar por flag"></select>
+              </div>
+              <div id="spr-pair-one" class="card-block pair-one hidden"></div>
               <div id="spr-pair-grid" class="spr-pair-grid"></div>
             </div>
 
@@ -925,11 +974,77 @@
       </section>
 
       <!-- Credits, Audio/QA, Packaging, Client/Site, Configs & Admin Ref (Phase 7) -->
+      <section id="view-hunt" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1>Nova caçada</h1>
+            <div id="hm-facts" class="muted"></div>
+          </div>
+          <div id="hm-body"></div>
+        </div>
+      </section>
+      <section id="view-news" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Novidades</h1></div>
+          <div id="nw-body"></div>
+        </div>
+      </section>
+      <section id="view-sounds" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Sons</h1></div>
+          <div id="so-body"></div>
+        </div>
+      </section>
+      <section id="view-season" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Temporada</h1></div>
+          <div id="sz-body"></div>
+        </div>
+      </section>
+      <section id="view-tree" class="view-single hidden">
+        <div class="wide-shell tr-shell">
+          <div class="wide-head"><h1>Árvore de passivas</h1></div>
+          <div id="tr-body"></div>
+        </div>
+      </section>
+      <section id="view-calendar" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1>Calendário</h1>
+            <div id="ca-facts" class="muted"></div>
+          </div>
+          <div id="ca-body"></div>
+        </div>
+      </section>
+      <section id="view-campaign" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1>Campanha</h1>
+            <div id="cp-facts" class="muted"></div>
+          </div>
+          <div id="cp-body"></div>
+        </div>
+      </section>
+
+      <section id="view-health" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1>Saúde do conteúdo</h1>
+            <div class="form-actions" style="gap:10px">
+              <input id="health-search" class="input" type="search" placeholder="Filtrar as listas" aria-label="Filtrar as listas">
+              <label class="lf-bool"><input id="health-fine" type="checkbox"> Mostrar os que estão certos</label>
+              <button id="btn-health" class="btn btn-secondary" type="button">Ler de novo</button>
+            </div>
+          </div>
+          <div id="health-body"></div>
+        </div>
+      </section>
+
       <section id="view-credits" class="view-single hidden">
         <div class="wide-shell">
           <div class="wide-head">
             <div>
-              <h1 style="margin:0;font-size:18px">Créditos e Operações Locais</h1>
+              <h1>Créditos e Operações Locais</h1>
               <div id="ops-summary" class="muted mono" style="font-size:11.5px"></div>
             </div>
           </div>
@@ -1036,24 +1151,52 @@
     </div>
 
     <!-- Commit Modal -->
-    <div id="modal-commit" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="commit-title">
+    <div id="modal-play" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="play-title">
       <div class="modal-head">
-        <h2 id="commit-title">Commit local com checagens</h2>
+        <h2 id="play-title">Testar no jogo</h2>
         <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
       </div>
-      <div class="modal-body">
-        <p class="muted">Roda <code>tune_monsters.py --check</code> e <code>check_content.py</code> antes de commitar.</p>
-        <div id="commit-files" class="commit-files mono"></div>
-        <label class="field">
-          <span>Mensagem do commit</span>
-          <input id="commit-msg" class="input" type="text" placeholder="balance(monsters): tune ...">
-        </label>
-        <div id="commit-out" class="ci-results"></div>
+      <div class="modal-body" id="play-body"></div>
+    </div>
+
+    <div id="modal-spelldraw" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="sd-title">
+      <div class="modal-head">
+        <h2 id="sd-title">Desenhar magia</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
       </div>
-      <div class="modal-foot">
-        <button class="btn btn-secondary" data-close-modal type="button">Cancelar</button>
-        <button id="btn-confirm-commit" class="btn btn-primary" type="button">Checar e commitar</button>
+      <div class="modal-body" id="sd-body"></div>
+    </div>
+
+    <div id="modal-npcmaker" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="nm-title">
+      <div class="modal-head">
+        <h2 id="nm-title">Montar NPC</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
       </div>
+      <div class="modal-body" id="nm-body"></div>
+    </div>
+
+    <div id="modal-lootplan" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="lp-title">
+      <div class="modal-head">
+        <h2 id="lp-title">Saque em massa</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="lp-body"></div>
+    </div>
+
+    <div id="modal-bossfight" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="bf-title">
+      <div class="modal-head">
+        <h2 id="bf-title">Luta do chefe</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="bf-body"></div>
+    </div>
+
+    <div id="modal-publish" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="publish-title">
+      <div class="modal-head">
+        <h2 id="publish-title">Publicar</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="publish-body"></div>
     </div>
 
     <!-- Owner / Lock Detail Modal -->
@@ -1257,19 +1400,54 @@
     <div id="smart-import-list" class="smart-import-list"></div>
   </div>
 
+  <script src="/static/lang.js"></script>
   <script src="/static/forge.js"></script>
+  <script src="/static/luaform.js"></script>
   <script src="/static/items.js"></script>
   <script src="/static/spells.js"></script>
+  <script src="/static/spell_shapes.js"></script>
+  <script src="/static/spelldraw.js"></script>
+  <script src="/static/bossfight.js"></script>
+  <script src="/static/npcmaker.js"></script>
+  <script src="/static/maker.js"></script>
+  <script src="/static/lootplan.js"></script>
+  <script src="/static/sounds.js"></script>
+  <script src="/static/news.js"></script>
+  <script src="/static/season.js"></script>
+  <script src="/static/tree.js"></script>
+  <script src="/static/health.js"></script>
+  <script src="/static/campaign.js"></script>
+  <script src="/static/huntmaker.js"></script>
+  <script src="/static/calendar.js"></script>
   <script src="/static/vocations.js"></script>
   <script src="/static/calc.js"></script>
   <script src="/static/npcs.js"></script>
+  <script src="/static/questform.js"></script>
   <script src="/static/quests.js"></script>
   <script src="/static/texts.js"></script>
   <script src="/static/ids.js"></script>
   <script src="/static/map.js"></script>
+  <script src="/static/editor_core.js"></script>
+  <script src="/static/editor_gen.js"></script>
+  <script src="/static/editor_shape.js"></script>
+  <script src="/static/editor_kinds.js"></script>
+  <script src="/static/editor_learned.js"></script>
+  <script src="/static/editor_build.js"></script>
+  <script src="/static/editor_boss.js"></script>
+  <script src="/static/editor_view.js"></script>
+  <script src="/static/editor_fx.js"></script>
+  <script src="/static/editor.js"></script>
+  <script src="/static/editor_more.js"></script>
+  <script src="/static/editor_studio.js"></script>
+  <script src="/static/editor_extras.js"></script>
   <script src="/static/study.js"></script>
+  <script src="/static/pair.js"></script>
   <script src="/static/sprites.js"></script>
+  <script src="/static/refine.js"></script>
+  <script src="/static/objects.js"></script>
   <script src="/static/looks.js"></script>
+  <script src="/static/play.js"></script>
+  <script src="/static/publish.js"></script>
   <script src="/static/ops.js"></script>
 </body>
 </html>

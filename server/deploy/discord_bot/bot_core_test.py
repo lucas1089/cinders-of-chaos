@@ -18,6 +18,8 @@ import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace as NS
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bot_core as core  # noqa: E402
@@ -62,6 +64,10 @@ def test_config():
     check(c.owner_id == 111111111111111111 and c.model == 'claude-sonnet-5-5' and c.fallbacks and c.daily_hour == 9,
           'config defaults')
     check(c.db_path.endswith('bugs.sqlite3') and c.patchnotes_dir.endswith('patchnotes'), 'config paths')
+    check(c.suggestions_channel_id == 1568283845084713073 and c.suggestions_path != c.db_path,
+          'no suggestions channel set: the owner\'s channel (O1096)')
+    check(core.load_config(dict(GOOD, DISCORD_SUGGESTIONS_CHANNEL_ID='444444444444444444')).suggestions_channel_id
+          == 444444444444444444, 'suggestions channel set')
     c = core.load_config(dict(GOOD, DISCORD_BOT_MODEL='claude-opus-5-5', DISCORD_BOT_FALLBACKS='0',
                               DISCORD_GUILD_ID='444444444444', DISCORD_BOT_DAILY_HOUR='8', DISCORD_BOT_USER_LIMIT_HOUR='5'))
     check(c.model == 'claude-opus-5-5' and not c.fallbacks and c.guild_id == 444444444444 and c.daily_hour == 8
@@ -855,7 +861,7 @@ def test_launcher_image():
         import PIL.ImageOps  # noqa: F401
     except ImportError:
         PIL = None
-        print('bot_core_test: Pillow not installed, the re-encode cases are skipped')
+        testskip.skip('Pillow', 'Pillow not installed, the re-encode cases')
     if PIL is not None:
         def png(w, h, mode='RGBA', colour=(200, 40, 10, 0)):
             buf = io.BytesIO()
@@ -1002,8 +1008,7 @@ def test_fixed_by_commit():
     o = core.fixed_owner_text([s.get(b1['id'])])
     check(o.startswith('Fechei 1 bug corrigido') and '#%d Autoloot' % b1['id'] in o and '/bugs status' in o, 'owner DM: ' + o)
     import re
-    import shutil
-    if shutil.which('git'):
+    if testskip.which('git'):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import changes_export
         with tempfile.TemporaryDirectory() as tmp:

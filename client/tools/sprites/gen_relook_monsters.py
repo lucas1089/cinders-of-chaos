@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Three hunt monster outfits 3744-3746 of pair 86 and four stock looks (O768, O768b; client/MANIFEST.md "Monster looks that match the name
+"""Three hunt monster outfits 3744-3746 of pair 86 and fifteen stock looks (O768, O768b, O1101; client/MANIFEST.md "Monster looks that match the name
 (O768)"): owner 2026-11-25 "banshee, white lion, hellhound, werelion, leaf golem ficaram ruins ou nao condizentes com o nome".
 
     python3 -I gen_relook_monsters.py check                       # the table, the sums, the words, the pictures, the monsters and the map
@@ -15,7 +15,7 @@
 
 The owner's picks (2026-11-25), out of the options of V5b: Banshee a PixelLab ghost, Werelion a PixelLab lion-headed beast-man, Leaf Golem a
 PixelLab bark and leaf golem (the three new outfits); White Lion the stock look 1041 and Hellhound the stock look 3280 (no art, only the
-map: STOCK). O768b (owner 2026-12-18): Wyrm on the stock look 3348 and Rustheap Golem on 3119, also STOCK. Talath, drawn 1.75 times in the client, is game_monsterbar's (monsterbarmath.lua LOOK_SCALE), not this tool's.
+map: STOCK). O768b (owner 2026-12-18): Wyrm on the stock look 3348 and Rustheap Golem on 3119, also STOCK; O1101: eleven more, STOCK too. Talath, drawn 1.75 times in the client, is game_monsterbar's (monsterbarmath.lua LOOK_SCALE), not this tool's.
 
 Art. Words only: each monster is drawn by PixelLab from a description of ours, never from a picture. art_import/relook_monsters_words.csv
 holds key, monster, PixelLab character id and the description (`words_problems`). Recipe: create_character mode v3 (the standard
@@ -72,6 +72,18 @@ STOCK = (
     ('Hellhound', 3280),
     ('Wyrm', 3348),
     ('Rustheap Golem', 3119),
+    # O1101 (owner 2026-12-23 "Make the visuals look better"): hunt monsters off flat one-colour or misfit looks
+    ('Rimeshroud Revenant', 3238),
+    ('Hollowhorn', 3233),
+    ('Veiled Crawler', 3217),
+    ('Ashveil Hierarch', 3257),
+    ('Golden Dragon', 3268),
+    ('Celestial Wyrm', 3265),
+    ('Gnarlback', 3355),
+    ('Shadowcrystal Widow', 3318),
+    ('Carrion Drake', 3346),
+    ('Slagheart', 3220),
+    ('Bellhelm Zealot', 3258),
 )
 ROWS = tuple((None, k, 'redraw') for k, _m in MONSTERS)
 KEYS = tuple(k for k, _m in MONSTERS)

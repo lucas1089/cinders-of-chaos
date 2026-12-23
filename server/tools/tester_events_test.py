@@ -113,7 +113,9 @@ _wd = _row['weekdays'][0]   # Lua weekday (1 = Sunday)
 _d = next(d for d in range(1, 8) if (calendar.weekday(2026, 11, d) + 1) % 7 + 1 == _wd)
 eq(EV.schedule_problem('invasion', brt(2026, 11, _d, _row['hour'], _row['minute'] + 1), CFG), None, 'a scheduled invasion')
 _r = inv['random']
-eq(EV.schedule_problem('invasion', brt(2026, 11, 3, int(_r['fromHour']) + 1, 7), CFG), None, 'a random one in its window')
+eq(EV.schedule_problem('invasion', brt(2026, 11, 3, _r['hours'][0], 2), CFG), None, 'a surprise one at its hour')
+ok(EV.schedule_problem('invasion', brt(2026, 11, 7, _r['hours'][0], 2), CFG), 'no surprise invasion on a Saturday')
+ok(EV.schedule_problem('invasion', brt(2026, 11, 3, _r['hours'][0], 40), CFG), 'and none off the full hour')
 _bad = EV.schedule_problem('invasion', brt(2026, 11, 3, 4, 7), CFG)
 eq(_bad[0], 'an event started outside its schedule', 'an invasion at 04:07 Brasilia')
 ok('staff' in _bad[1] and '04:07 Brasilia' in _bad[1], 'the detail names the clock and a staff start')
@@ -330,7 +332,7 @@ _event_heard = T.TesterBot.event_heard
 
 def _heard_at_three(self, *a, **k):
     real = time.time
-    time.time = lambda: brt(2026, 11, 3, 15, 0)
+    time.time = lambda: brt(2026, 11, 3, 19, 0)
     try:
         return _event_heard(self, *a, **k)
     finally:
@@ -543,10 +545,10 @@ ok('minievent' in EV.LABELS, 'the mini-event label')
 mc = CFG['minievent']
 eq(len(mc['slots']), 9, 'nine mini-event slots read')
 eq((mc['minLevel'], mc['ffaLevel']), (20, 150), 'the levels read')
-eq(EV.schedule_problem('minievent', brt(2026, 12, 1, 22, 31), CFG), None, 'a mini-event at 22:31 Brasilia is on time')
-eq(EV.schedule_problem('minievent', brt(2026, 12, 2, 0, 30), CFG), None, 'and at 00:30')
+eq(EV.schedule_problem('minievent', brt(2026, 12, 1, 23, 1), CFG), None, 'a mini-event at 23:01 Brasilia is on time')
+eq(EV.schedule_problem('minievent', brt(2026, 12, 2, 0, 0), CFG), None, 'and at 00:00')
 ok(EV.schedule_problem('minievent', brt(2026, 12, 2, 3, 30), CFG), 'not at 03:30 (the quiet night)')
-ok(EV.schedule_problem('minievent', brt(2026, 12, 1, 22, 50), CFG), 'not 20 minutes late')
+ok(EV.schedule_problem('minievent', brt(2026, 12, 1, 23, 20), CFG), 'not 20 minutes late')
 eq(EV.schedule_problem('minievent', 0, {}), None, 'no config: no finding')
 # deciding: the players' outside closed mode, by level and personality inside it
 MBOT = {'level': 300, 'mix': HUNTER, 'busy': None, 'party': None}

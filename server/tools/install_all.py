@@ -171,6 +171,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                client pair 116 (O942; client ids 48419-48482, server ids 52419-52482: falls that block, lips, foam, rocks,
                pool water) in items.otb / items.xml; right after packdecor4; the animated ones get FLAG_ANIMATION from
                data/items/item_wire_waterfalls.csv (README "Library waterfalls (O942)"; waits for config.lua chaosClientPair >= 116)
+  forgeobjects tools/install_forge_objects.py    the items put together in the Forge (O1075; data/items/forge_objects.csv, client ids
+               from 48490, server id = client id + 4000) in items.otb / items.xml; right after librarywaterfalls; each row waits
+               for the pair of its lot (tools/forge/README.md "Montador de objetos (O1075)")
   treejewels   tools/install_tree_jewels.py      the twelve tree jewels 60401-60412 (copies of pair 113 gem icons of
                looticons2, no new sprite) in items.otb / items.xml; after librarywaterfalls; a jewel whose icon is
                missing is skipped with a warning and never drops (README "Tree jewels (O949)")
@@ -275,6 +278,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (ChaosInvasion.npcPrice; invasion_config.lua occupation; README "Invasions and world events")
   servicenpcs  tools/install_service_npcs.py    the five service NPCs (stash keeper, pocket boss NPC, banker, house broker, services
                clerk) and their shared dialogue in data/npc (README "Service NPCs")
+  forgenpcs    tools/install_forge_npcs.py       the NPCs made in the Forge (forge_npcs_config.lua) and their shared dialogue in data/npc
+               (README "Forge NPCs (O1082)"); an empty list copies nothing
   pinnacle     tools/install_pinnacle.py         the Keeper of the Pinnacle NPC (opens the arenas of the four Ascended pinnacle bosses) in
                data/npc (README "Pinnacle bosses (O667)"; the bosses' monsters come with the `monsters` step)
   apothecary   tools/install_apothecary.py      Veyra the Apothecary, the hub's supplies seller (potions, runes, rope, shovel,
@@ -302,8 +307,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                respawn"; after monsters, which it reads)
   spawnfields  tools/patch_spawn_fields.py       the burning fire fields under nine base spawn entries in fire lairs become
                the small fire without damage, on the map: no monster is immune to fire since C7, so the start could not
-               place them ("Couldn't spawn monster", README "Spawns on fire fields"; with --dry-run it reads the real
-               map and writes nothing)
+               place them ("Couldn't spawn monster", README "Spawns on fire fields")
   worldscripts tools/patch_world_base_scripts.py  on a generated world: the base global events whose scripts name base map
                positions (yasir.lua, the Wrath of the Emperor spy holes, ...) and the base raids that spawn at base
                map positions (raids.xml, O1059) commented out with a marker, and
@@ -430,8 +434,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   huntroofs    tools/patch_hunt_roofs.py           the roofs of the Bone Slicer / Bone Warrior hunt next to the Astro tower (floors 5 and 6,
                x 31575-31607, y 32996-33029) become the clean rusty tin roof of the pair 33 kit (items 41477-41487, install step
                pack33items; one tile down and right of the old pieces, the red tile fill stays as the cover): the 2x2 wooden
-               frames, stone ledge spikes and oriel windows go (README "Hunt roofs"; after astrodoor; with --dry-run it reads
-               the real map and writes nothing)
+               frames, stone ledge spikes and oriel windows go (README "Hunt roofs"; after astrodoor)
   absorbceiling tools/patch_absorb_ceiling.py    the base absorb event limits the summed absorb storages to 75 percent per
                type (README "Absorb ceiling"; matches engine patch 0049)
   absorbplayer tools/patch_base_absorb_player.py the base absorb event returns a player's hit unchanged while the player defence layer
@@ -530,12 +533,13 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                also the fixed areas of tools/areaplan/chronicle/ (the Ashen Chronicle's two chapter
                areas, the Capital Memorial's plaza) and tools/areaplan/rooms/ (the Idle Hall, README "Idle Hall") and, only while
                ChaosHarvestArt.PAIR33 is on, tools/areaplan/events/ (the Haunted Harvest's two areas) at
-               their origins, without a teleport (their runtime portals are in the capital; after houses, before poi, which then sees the new spawns; with --dry-run it reads the
-               real map and writes nothing)
+               their origins, without a teleport (their runtime portals are in the capital; after houses, before poi, which then sees the new spawns)
   apexhunts    tools/install_apex_hunts.py       the ten hunt monsters of levels 2100-2500 (O763; client pair 84, outfits 3734-3743) take packs of the
                lower monsters of the six O759 hall hunts by data/monster/apex_hunt_swaps.csv (the plans' spawn blocks, names only) and
                get their rows and spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 84, README
                "Client pair guard" and "Hunt monsters above level 2000 (O763)"; right after contentareas
+               On a generated world this step and ownermonsters, packmonsters, bananamonsters run with --looks-only (O1083): the looks
+               and the pool rows of the monsters the world spawns, no pack of a base hunt moves
   ownermonsters tools/install_owner_monsters.py   the owner's own hunt monsters (O841: the Ghoul Shaman, client pair 94, outfit 3747) take
                the packs of data/monster/owner_hunt_swaps.csv (the Rimeshroud Revenant's in Hushbone Barrows; the plans' spawn blocks,
                names only), wear their outfit and get their rows and spawn counts in the installed bounty pool; waits for config.lua
@@ -566,13 +570,12 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
-               (README "Imported rooms (O791)"; after apexhunts, before mapfixes; with --dry-run it reads the real map and
-               writes nothing)
+               (README "Imported rooms (O791)"; after apexhunts, before mapfixes)
   realmfrontier tools/install_realm_frontier.py  the 9 Realm War Frontier zones (O864, tools/areaplan/realm_frontier/: each zone in a sky and
                a hell version of one layout) into the map, the version of the zone owner state (data/chaos_realmwar_frontier.json),
                through the map write guard, their spawn blocks tagged chaosfrontier. SKIPPED unless asked by --only
                realmfrontier; the tool then also needs realmwar_config.lua enabled = true and chaosClientPair >= 98 (right
-               after importrooms; with --dry-run it reads the real map and writes nothing; the weekly swap is
+               after importrooms; the weekly swap is
                install_realm_frontier.py DATA_DIR --swap --write)
   realmwar     tools/install_realmwar.py        the Herald of the Frontier NPC files of the Realm War (O864); inert while realmwar_config.lua says enabled = false
   ashrite      tools/install_ashrite.py         Vesk the Ash Tinker, the pedlar NPC files of the Ashen Rite (O922); inert while ashrite_config.lua says enabled = false
@@ -583,29 +586,26 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
-               Cinderhold's temple is built (temple_portals_config.lua; after contentareas, before poi; with --dry-run
-               it reads the real map and writes nothing)
+               Cinderhold's temple is built (temple_portals_config.lua; after contentareas, before poi)
   questshowcase tools/patch_quest_showcase.py  the owner's answer of 2026-11-02 (README "Quest hall showcase (O361)"): the
                rewards on show in the quest hall's alcoves match what each quest gives (tools/quest_showcase.json: an
-               item swapped, an item added, the boss-loot quests' sign text; after mapfixes, before poi; with --dry-run
-               it reads the real map and writes nothing)
+               item swapped, an item added, the boss-loot quests' sign text; after mapfixes, before poi)
   decorflamesmap tools/patch_decor_flames_map.py the owner's answer of 2026-11-28 ("Pode escolher", README "Decor flames on the
                map (O788)"): the animated decor flames of pair 74 on the map, tools/decor_flames_map.csv (braziers by
                temple, depot and bank doors, camp fires, candles on altars and counters, cold spirit flames in the ice
                temple and a crypt; a still coal basin, candelabrum or campfire swapped in place or the flame put on top);
                refused when a tile is not what the row expects; only the listed tiles change (map write guard); waits
-               for chaosClientPair >= 74 like decorflames (after questshowcase, before poi; with --dry-run it reads the
-               real map and writes nothing)
+               for chaosClientPair >= 74 like decorflames (after questshowcase, before poi)
   auditfixes   tools/patch_map_audit_fixes.py    the map audit of 2026-12-16 (README "Map audit fixes (O1043)"): the rows of
                tools/map_audit_fixes.csv, each drawn on the map first: shop signs with the shop's name on the walls of four
                shops, a closed door a ramp landed on opened, invisible blockers over a walkway two ramps land on taken off,
                four street lamps on the Isle of Hush; house tiles are rewritten in place; refused when a tile is not what
                the row expects; only the listed tiles change (map write guard); a base map step (after decorflamesmap,
-               before xmascheck; with --dry-run it reads the real map and writes nothing)
+               before xmascheck)
   fixhouses    tools/fix_houses.py --write       the safe fixes of the house audit (README "House audit (O513)", fixer O742, run
                by the install since O1043): the protection zone flag on the house tiles that lack it, a PvP flag cleared on
                a house tile; only tile flags change (map write guard); the findings for a human are listed, never touched
-               (after auditfixes; with --dry-run it reads the real map and writes nothing)
+               (after auditfixes)
   xmascheck    tools/check_xmas_decor.py         read only (O792, README "Christmas decor (O792)"): the rows of the seasonal Christmas
                decor of Cinderhold (data/scripts/chaos/xmas_decor_config.lua) against the installed map: no door, teleport, floor
                change, house tile or spawn under or next to a floor piece, a blocking piece only against a wall and never cutting
@@ -616,39 +616,35 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                recomendado", README "Place labels and marks (O889)"): the items of the map with an action id of
                place_marks_config.lua `find` (roulette levers, crafting tables) -> data/lib/chaos_place_marks_found.lua; an
                action id not on the map gets no mark and a WARNING; read only on the map (after xmascheck, the last map writer
-               before it; with --dry-run it reads the real map and writes nothing)
+               before it)
   deadholes    tools/patch_dead_holes.py         the owner's report of 2026-10-26 ("this hole leads nowhere", README "Dead holes (O264)"): the
                floor changes of the base map whose landing has no walkable ground (tools/dead_holes.csv, found by
                tools/check_dead_holes.py) lose their item or turn into plain ground; one that has a tile below now is
-               kept (after mapfixes, before poi; with --dry-run it reads the real map and writes nothing)
+               kept (after mapfixes, before poi)
   huntgates    tools/patch_hunt_gates.py         the tester's report of 2026-10-29 (README "Hunt bands (O333)"): the stock
                portals (teleports, holes, stairs) in reach of a base hunt's arrival whose far side has monsters far above
                the hunt's band (tools/hunt_gates.csv, found by tools/audit_hunt_bands.py) lose their item or turn into
-               plain ground (after deadholes, before poi; with --dry-run it reads the real map and writes nothing)
+               plain ground (after deadholes, before poi)
   huntannexes  tools/patch_hunt_annexes.py       the owner's answer of 2026-10-30 ("expanda o mapa deles", README "Hunt annexes (O337)"): the portal
                into the annex cave (areaplan/annexes/, placed by contentareas) of each of the five rare high level base hunts
-               (Emerald Mage, Scaledrake, deathrattle, Blackblade, fangclaw), tools/hunt_annexes.json (after huntgates, before poi;
-               with --dry-run it reads the real map and writes nothing)
+               (Emerald Mage, Scaledrake, deathrattle, Blackblade, fangclaw), tools/hunt_annexes.json (after huntgates, before poi)
   waystonetrim tools/patch_waystone_trim.py      the owner's answer of 2026-10-30 (README "Spawn fills of the waystone maps and the late game areas (O337)"):
                the necks in front of the dead-end lobes of waystone maps 9 and 12 get a bush, a palm or a wall
-               (tools/waystone_trim.json), so their full sweep is under 300 s (after huntannexes, before poi; with --dry-run it
-               reads the real map and writes nothing)
+               (tools/waystone_trim.json), so their full sweep is under 300 s (after huntannexes, before poi)
   lavaedges    tools/patch_lava_edges.py         the owner's report of 2026-10-28 ("some hunts have wrong floors", README "Lava edge strips (O288)"): the
                lava edge items 5840-5843 the old lava decoration kit laid on the placed lava hunts' floors are taken off
-               (after deadholes, before poi; with --dry-run it reads the real map and writes nothing)
+               (after deadholes, before poi)
   cryptfloors  tools/patch_crypt_floors.py       the owner's report of 2026-10-28 (README "Crypt floor (O288)"): the catacomb hunts' corridors
                (Hollow Crypt, Bonechoir Catacomb, Bonewright Galleries, Graveknell Catacombs, Lanternless Catacombs) lose
-               the stain patch ground 12237 for the crypt ground 13189 (after lavaedges, before poi; with --dry-run it
-               reads the real map and writes nothing)
+               the stain patch ground 12237 for the crypt ground 13189 (after lavaedges, before poi)
   startchest   tools/patch_start_chest.py         the owner's request of 2026-10-27 (README "Starter chest removed"): the base starter chest
                ("Collect First Items!", action id 33735) is cut off the map and scripts/customs/actions/first_chest.lua is
                renamed to *.chaos-off; the Chaos new-player kit gives the class kit at the first login (after deadholes,
-               before poi; with --dry-run it reads the real map and writes nothing)
+               before poi)
   templetidy   tools/patch_temple_tidy.py        the owner's request of 2026-11-03 (README "Temple tidy (O386)"): Cinderhold's
                temple loses the base map's items of temple_portals_config.lua `tidy` (the second purple teleport to the
                teleport room, its pillar, the leaves and broom of the east side room) and the floating texts of the
-               base script messages_text.lua at the tidied spots (after startchest, before poi; with --dry-run it reads
-               the real map and writes nothing)
+               base script messages_text.lua at the tidied spots (after startchest, before poi)
   hubnpcs      tools/patch_hub_npcs.py           the stalls of the hub (the market of Cinderhold's teleport room,
                npc_booths_config.lua) cleared of the base server's NPCs: their spawn file entries on the stall tiles
                go, by position; the Chaos NPCs stand there from startup (README "Hub NPC booths"; before poi)
@@ -765,10 +761,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   sql          server/sql/chaos.sql, then every other server/sql/*.sql (sorted), then the rename_spells UPDATEs, against
                the game database (CREATE TABLE IF NOT EXISTS / plain UPDATEs, safe to repeat)
 
---dry-run runs every step on a temporary copy of SERVER_DIR (config.lua and data/ without *.otbm, logs/, reports/) and
-reports what would change (the monster look steps, LOOK_STEPS, write on that copy as in a real run: each reads the look the one
-before it wrote, O1055); SERVER_DIR and the database are not touched (the SQL step only lists its files; the towns
-and worldtexts steps read the real map and only report).
+--dry-run runs every step for real on a temporary copy of SERVER_DIR (config.lua and data/ with the map, without logs/ and
+reports/) and reports what would change; SERVER_DIR and the database are not touched (the SQL step only lists its files). Each
+step reads what the one before it wrote, as in a real run, and the run takes about as long as a real one. The temporary folder
+(TMPDIR moves it) needs the copy and about 11 times the map file: its backup, the file being written, the parsed map. A disk
+without that room, and 1 GB more for the game and the database that run on it, stops the dry run before it copies anything.
 --quiet prints only the step lines and the changed files, --verbose every line of the tools' own output (else 15 per step).
 
 Database: name, host, port and user default to config.lua's mysqlDatabase / mysqlHost / mysqlPort / mysqlUser. A value
@@ -777,7 +774,8 @@ The password comes from the environment variable CHAOS_DB_PASS, else MYSQL_PWD, 
 the mysql client through a temporary option file (mode 0600), never on the command line.
 
 The report lists, per step, the files that changed (compared by content; the map .otbm by size and modification time,
-so the towns, worldtexts and contentareas steps count it) and the tool's own output. Exit status 0 when
+so the towns, worldtexts and contentareas steps count it) and the tool's own output. The summary counts the files that
+differ between the start and the end of the run: a file one step rewrites and a later one puts back is no change. Exit status 0 when
 every step succeeded, 1 otherwise (the run stops at the first failed step: later steps build on earlier ones).
 """
 import hashlib
@@ -1023,7 +1021,7 @@ def step_monsternames(server, data, ctx):
 
 
 def step_weapontypes(server, data, ctx):
-    args = [tool('patch_stock_weapon_types.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_stock_weapon_types.py'), data]
     return tool_result_warn(run_tool(args, 'patch_stock_weapon_types.py'))
 
 
@@ -1031,7 +1029,7 @@ STEPS.insert(STEPS.index('monsternames') + 1, 'weapontypes')  # O500: before voc
 
 
 def step_goblindemon(server, data, ctx):
-    args = [tool('patch_base_goblin_demon.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_goblin_demon.py'), data]
     return tool_result_warn(run_tool(args, 'patch_base_goblin_demon.py'))
 
 
@@ -1096,7 +1094,7 @@ def step_basecraftingbonus(server, data, ctx):
 
 
 def step_baserecipes(server, data, ctx):
-    args = [tool('patch_base_recipes.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_recipes.py'), data]
     return tool_result(run_tool(args, 'patch_base_recipes.py'))
 
 
@@ -1205,7 +1203,7 @@ STEPS.insert(STEPS.index('decorflames') + 1, 'cliffart')  # right after the deco
 
 def step_xmasdecor(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 93) is in the tool; its warning reaches the report
-    args = [tool('install_xmas_decor.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_xmas_decor.py'), data]
     return tool_result_warn(run_tool(args, 'install_xmas_decor.py'))
 
 
@@ -1214,7 +1212,7 @@ STEPS.insert(STEPS.index('cliffart') + 1, 'xmasdecor')  # right after the cliff 
 
 def step_ruinedheaven(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 97) is in the tool; its warning reaches the report
-    args = [tool('install_ruined_heaven.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_ruined_heaven.py'), data]
     return tool_result_warn(run_tool(args, 'install_ruined_heaven.py'))
 
 
@@ -1223,7 +1221,7 @@ STEPS.insert(STEPS.index('xmasdecor') + 1, 'ruinedheaven')  # right after the Ch
 
 def step_libraryrealms(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 98) is in the tool; its warning reaches the report
-    args = [tool('install_library_realms.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_library_realms.py'), data]
     return tool_result_warn(run_tool(args, 'install_library_realms.py'))
 
 
@@ -1232,7 +1230,7 @@ STEPS.insert(STEPS.index('ruinedheaven') + 1, 'libraryrealms')  # right after th
 
 def step_itempacks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 100) is in the tool; its warning reaches the report
-    args = [tool('install_item_packs.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_item_packs.py'), data]
     return tool_result_warn(run_tool(args, 'install_item_packs.py'))
 
 
@@ -1241,7 +1239,7 @@ STEPS.insert(STEPS.index('libraryrealms') + 1, 'itempacks')  # right after the l
 
 def step_librarynature(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 103) is in the tool; its warning reaches the report
-    args = [tool('install_library_nature.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_library_nature.py'), data]
     return tool_result_warn(run_tool(args, 'install_library_nature.py'))
 
 
@@ -1250,7 +1248,7 @@ STEPS.insert(STEPS.index('itempacks') + 1, 'librarynature')  # right after the i
 
 def step_skykit(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 104) is in the tool; its warning reaches the report
-    args = [tool('install_sky_kit.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_sky_kit.py'), data]
     return tool_result_warn(run_tool(args, 'install_sky_kit.py'))
 
 
@@ -1259,7 +1257,7 @@ STEPS.insert(STEPS.index('librarynature') + 1, 'skykit')  # right after the libr
 
 def step_cryptkit(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 105) is in the tool; its warning reaches the report
-    args = [tool('install_crypt_kit.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_crypt_kit.py'), data]
     return tool_result_warn(run_tool(args, 'install_crypt_kit.py'))
 
 
@@ -1268,7 +1266,7 @@ STEPS.insert(STEPS.index('skykit') + 1, 'cryptkit')  # right after the sky islan
 
 def step_voidlip(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 107) is in the tool; its warning reaches the report
-    args = [tool('install_void_lip.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_void_lip.py'), data]
     return tool_result_warn(run_tool(args, 'install_void_lip.py'))
 
 
@@ -1277,7 +1275,7 @@ STEPS.insert(STEPS.index('cryptkit') + 1, 'voidlip')  # right after the crypt ki
 
 def step_looticons(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 108) is in the tool; its warning reaches the report
-    args = [tool('install_loot_icons.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_loot_icons.py'), data]
     return tool_result_warn(run_tool(args, 'install_loot_icons.py'))
 
 
@@ -1286,14 +1284,14 @@ STEPS.insert(STEPS.index('voidlip') + 1, 'looticons')  # right after the void li
 
 def step_packtiles(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 110) is in the tool; its warning reaches the report
-    args = [tool('install_pack_tiles.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_pack_tiles.py'), data]
     return tool_result_warn(run_tool(args, 'install_pack_tiles.py'))
 
 
 STEPS.insert(STEPS.index('looticons') + 1, 'packtiles')  # right after the loot icons (client ids 46770-46892 appended to pair 110)
 def step_packdecor2(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 111) is in the tool; its warning reaches the report
-    args = [tool('install_pack_decor2.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_pack_decor2.py'), data]
     return tool_result_warn(run_tool(args, 'install_pack_decor2.py'))
 
 
@@ -1395,7 +1393,7 @@ def step_world(server, data, ctx):
         if 'world' in ctx.get('only', ()):
             return False, ['--only world needs the world folder: --world DIR (or the environment variable CHAOS_WORLD_DIR)'], []
         return True, ['skipped: no --world DIR (nor CHAOS_WORLD_DIR): the base map stays'], []
-    args = [tool('install_world.py'), ctx['server'], '--world', wdir] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_world.py'), ctx['server'], '--world', wdir]
     return tool_result_warn(run_tool(args, 'install_world.py'))
 
 
@@ -1413,10 +1411,6 @@ OLD_MAP_STEPS = {
     'houses': 'base street names by base house id (tools/base_house_names.csv)',
     'rewardchests': 'quest chests of the base map and the placed areas, by position',
     'contentareas': 'planned areas placed into the map with hall portals at base map positions',
-    'apexhunts': 'packs of six base hall hunts in the spawn file',
-    'ownermonsters': 'packs of a base hunt (Hushbone Barrows) in the spawn file',
-    'packmonsters': 'packs of two base hunts in the spawn file',
-    'bananamonsters': 'packs of two base hunts in the spawn file',
     'importrooms': 'imported rooms with teleports to base map positions',
     'realmfrontier': 'the Realm War Frontier zones and their portals on the base map',
     'mapfixes': 'teleport fixes of tools/teleport_fixes.csv at base map positions',
@@ -1448,6 +1442,11 @@ def generated_world_active(target, ctx):
             return os.path.basename(os.path.normpath(ctx['world_dir']))
     m = install_world.installed_world(target)
     return m.get('world') if m else None
+
+
+def looks_only(server, ctx):
+    """the flag of the monster steps that move packs of base hunts (O1083): on a generated world they set the looks only"""
+    return ['--looks-only'] if generated_world_active(server, ctx) else []
 
 
 def step_gems(server, data, ctx):
@@ -1495,7 +1494,7 @@ def step_charms(server, data, ctx):
 
 def step_craftlayer(server, data, ctx):
     # O870: the essences and socket runes (copies of stock nodes, no new sprite); a missing source node is a warning
-    args = [tool('install_craftlayer.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_craftlayer.py'), data]
     return tool_result_warn(run_tool(args, 'install_craftlayer.py'))
 
 
@@ -1505,7 +1504,7 @@ STEPS.insert(STEPS.index('charms') + 1, 'craftlayer')  # after the charms (stock
 def step_trophies(server, data, ctx):
     # O932: the boss trophies (copies of the hideout trophy decorations' stock nodes, no new sprite); a missing source
     # node is a warning
-    args = [tool('install_trophies.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_trophies.py'), data]
     return tool_result_warn(run_tool(args, 'install_trophies.py'))
 
 
@@ -1541,6 +1540,13 @@ def step_servicenpcs(server, data, ctx):
 STEPS.insert(STEPS.index('candlemarks') + 1, 'servicenpcs')  # the service NPCs (their stalls in the hub), after Osric
 
 
+def step_forgenpcs(server, data, ctx):
+    return tool_result(run_tool([tool('install_forge_npcs.py'), data], 'install_forge_npcs.py'))
+
+
+STEPS.insert(STEPS.index('servicenpcs') + 1, 'forgenpcs')  # the NPCs made in the Forge (O1082), before itemprices reads the shops
+
+
 def step_pinnacle(server, data, ctx):
     return tool_result(run_tool([tool('install_pinnacle.py'), data], 'install_pinnacle.py'))
 
@@ -1570,7 +1576,7 @@ STEPS.insert(STEPS.index('idlekick') + 1, 'baserain')  # config.lua: the base we
 
 
 def step_baseraids(server, data, ctx):
-    args = [tool('patch_base_raids.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_raids.py'), data]
     return tool_result(run_tool(args, 'patch_base_raids.py'))
 
 
@@ -1578,7 +1584,7 @@ STEPS.insert(STEPS.index('baserain') + 1, 'baseraids')  # raids that name a mons
 
 
 def step_loginoutfit(server, data, ctx):
-    args = [tool('patch_base_login_outfit.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_login_outfit.py'), data]
     return tool_result(run_tool(args, 'patch_base_login_outfit.py'))
 
 
@@ -1586,7 +1592,7 @@ STEPS.insert(STEPS.index('baseraids') + 1, 'loginoutfit')  # login.lua: the firs
 
 
 def step_loginlook(server, data, ctx):
-    args = [tool('patch_base_login_look.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_login_look.py'), data]
     return tool_result(run_tool(args, 'patch_base_login_look.py'))
 
 
@@ -1594,7 +1600,7 @@ STEPS.insert(STEPS.index('loginoutfit') + 1, 'loginlook')  # login.lua: the stor
 
 
 def step_premiumxp(server, data, ctx):
-    args = [tool('patch_premium_xp.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_premium_xp.py'), data]
     return tool_result(run_tool(args, 'patch_premium_xp.py'))
 
 
@@ -1658,56 +1664,9 @@ def step_debuffs(server, data, ctx):
 STEPS.insert(STEPS.index('monsters') + 1, 'debuffs')  # after the Chaos monsters are registered (base and Chaos files)
 
 
-def look_dry_flag(data, ctx):
-    """The --dry-run flag of a look step (LOOK_STEPS, O1055). The look steps rewrite one another's work: baselooks puts the committed
-    look back, then every later map moves it on. With --dry-run on each of them a later step met the look an earlier one only
-    reported, and the dry run of an installed server stopped where the real run passes (monsterdonorlooks: Banshee on 3744 of
-    pair 86, Infernal Phantom on 3588 of pair 81). So in a dry run they write: DATA_DIR is then the throwaway copy of
-    make_dry_copy, and the change report counts their files as it counts a real run's. A dry run on the real folder keeps the flag,
-    and so does a copy whose look folders lead out of it (look_links_out: make_dry_copy keeps symbolic links)."""
-    if not ctx['dry']:
-        return []
-    real = os.path.realpath(os.path.join(ctx['server'], 'data'))
-    if os.path.realpath(data) == real:
-        return ['--dry-run']
-    if 'look_links_out' not in ctx:
-        ctx['look_links_out'] = look_links_out(data)
-        if ctx['look_links_out']:
-            say('    WARNING: the dry copy links out of itself (%s): the look steps only report, as before O1055, and a later one'
-                ' may stop on a look an earlier one did not write' % ', '.join(ctx['look_links_out'][:3]))
-    return ['--dry-run'] if ctx['look_links_out'] else []
-
-
-LOOK_FOLDERS = ('monster', 'scripts', 'lib')   # what the look steps write: monster files, scripts/chaos/bounty_pool.lua
-
-
-def look_links_out(data):
-    """the paths (relative to data) under LOOK_FOLDERS that are symbolic links resolving outside data: a step that writes through
-    one would write the real server's file"""
-    root = os.path.realpath(data)
-    out = []
-    for top in LOOK_FOLDERS:
-        start = os.path.join(data, top)
-        cands = [start] if os.path.lexists(start) else []
-        if os.path.isdir(start) and not os.path.islink(start):
-            for dp, dn, fs in os.walk(start):
-                cands += [os.path.join(dp, n) for n in dn + fs]
-        for c in cands:
-            if os.path.islink(c):
-                r = os.path.realpath(c)
-                if r != root and not r.startswith(root + os.sep):
-                    out.append(os.path.relpath(c, data).replace(os.sep, '/'))
-    return sorted(out)
-
-
-LOOK_STEPS = ('monsterrecolour', 'baselooks', 'monsterdonorlooks', 'monsterwstlooks', 'funlooks', 'monstercreaturelooks',
-              'monsterswaplooks', 'monstermalgrathlook', 'monsterpixellablooks', 'monsterdrivelooks', 'monsterrelooklooks',
-              'obliquemonsters', 'realmwarbosses', 'campaignbossart', 'monsterdonor2looks')
-
-
 def step_monsterrecolour(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 69) is in the tool; its warning reaches the report
-    args = [tool('install_monster_recolour.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_recolour.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_recolour.py'))
 
 
@@ -1734,10 +1693,6 @@ def step_spawns(server, data, ctx):
 
 
 def step_spawnfields(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing
-        real = os.path.join(ctx['server'], 'data')
-        return tool_result(run_tool([tool('patch_spawn_fields.py'), real, '--dry-run'], 'patch_spawn_fields.py'))
     return tool_result(run_tool([tool('patch_spawn_fields.py'), data], 'patch_spawn_fields.py'))
 
 
@@ -1750,11 +1705,10 @@ def step_worldscripts(server, data, ctx):
     # wrong-case first lines (patch_base_spawns.py --registry-only: step spawns, which does it on the base map, is skipped
     # there). On the base map the events come back (--on)
     gen = generated_world_active(server, ctx)
-    dry = ['--dry-run'] if ctx['dry'] else []
-    ok, lines = run_tool([tool('patch_world_base_scripts.py'), data, '--off' if gen else '--on'] + dry, 'patch_world_base_scripts.py')
+    ok, lines = run_tool([tool('patch_world_base_scripts.py'), data, '--off' if gen else '--on'], 'patch_world_base_scripts.py')
     if not ok or not gen:
         return ok, lines, []
-    ok2, more = run_tool([tool('patch_base_spawns.py'), data, '--config', os.path.join(server, 'config.lua'), '--registry-only'] + dry,
+    ok2, more = run_tool([tool('patch_base_spawns.py'), data, '--config', os.path.join(server, 'config.lua'), '--registry-only'],
                          'patch_base_spawns.py')
     return ok2, lines + more, []
 
@@ -1763,7 +1717,7 @@ STEPS.insert(STEPS.index('spawnfields') + 1, 'worldscripts')  # after spawns (it
 
 
 def step_tileguards(server, data, ctx):
-    args = [tool('patch_base_tile_guards.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_tile_guards.py'), data]
     return tool_result(run_tool(args, 'patch_base_tile_guards.py'))
 
 
@@ -1827,7 +1781,7 @@ def step_archery(server, data, ctx):
 
 
 def step_weapongrowth(server, data, ctx):
-    args = [tool('patch_stock_weapon_growth.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_stock_weapon_growth.py'), data]
     return tool_result(run_tool(args, 'patch_stock_weapon_growth.py'))
 
 
@@ -1854,7 +1808,7 @@ STEPS.insert(STEPS.index('itemnames') + 1, 'basemonsters')  # after itemnames, w
 
 
 def step_baselooks(server, data, ctx):
-    args = [tool('patch_base_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('patch_base_looks.py'), data]
     return tool_result(run_tool(args, 'patch_base_looks.py'))
 
 
@@ -1863,7 +1817,7 @@ STEPS.insert(STEPS.index('basemonsters') + 1, 'baselooks')  # sheet / kit looks 
 
 def step_monsterdonorlooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 70) is in the tool; its warning reaches the report
-    args = [tool('install_monster_donor_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_donor_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_donor_looks.py'))
 
 
@@ -1872,7 +1826,7 @@ STEPS.insert(STEPS.index('baselooks') + 1, 'monsterdonorlooks')  # the donor loo
 
 def step_monsterwstlooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 71) is in the tool; its warning reaches the report
-    args = [tool('install_monster_wst_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_wst_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_wst_looks.py'))
 
 
@@ -1881,7 +1835,7 @@ STEPS.insert(STEPS.index('monsterdonorlooks') + 1, 'monsterwstlooks')  # the pur
 
 def step_funlooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 72) is in the tool; its warning reaches the report
-    args = [tool('install_fun_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_fun_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_fun_looks.py'))
 
 
@@ -1890,7 +1844,7 @@ STEPS.insert(STEPS.index('monsterwstlooks') + 1, 'funlooks')  # the new Dusk Mot
 
 def step_monstercreaturelooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 73) is in the tool; its warning reaches the report
-    args = [tool('install_monster_creature_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_creature_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_creature_looks.py'))
 
 
@@ -1899,7 +1853,7 @@ STEPS.insert(STEPS.index('funlooks') + 1, 'monstercreaturelooks')  # the creatur
 
 def step_monsterswaplooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 73) is in the tool; its warning reaches the report
-    args = [tool('install_monster_swap_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_swap_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_swap_looks.py'))
 
 
@@ -1908,7 +1862,7 @@ STEPS.insert(STEPS.index('monstercreaturelooks') + 1, 'monsterswaplooks')  # the
 
 def step_monstermalgrathlook(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 74) is in the tool; its warning reaches the report
-    args = [tool('install_monster_malgrath_look.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_malgrath_look.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_malgrath_look.py'))
 
 
@@ -1917,7 +1871,7 @@ STEPS.insert(STEPS.index('monsterswaplooks') + 1, 'monstermalgrathlook')  # Malg
 
 def step_monsterpixellablooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 74) is in the tool; its warning reaches the report
-    args = [tool('install_monster_pixellab_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_pixellab_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_pixellab_looks.py'))
 
 
@@ -1926,7 +1880,7 @@ STEPS.insert(STEPS.index('monstermalgrathlook') + 1, 'monsterpixellablooks')  # 
 
 def step_monsterdrivelooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 81) is in the tool; its warning reaches the report
-    args = [tool('install_monster_drive_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_drive_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_drive_looks.py'))
 
 
@@ -1935,7 +1889,7 @@ STEPS.insert(STEPS.index('monsterpixellablooks') + 1, 'monsterdrivelooks')  # th
 
 def step_monsterrelooklooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 86) is in the tool; its warning reaches the report
-    args = [tool('install_monster_relook_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_relook_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_relook_looks.py'))
 
 
@@ -1943,7 +1897,7 @@ STEPS.insert(STEPS.index('monsterdrivelooks') + 1, 'monsterrelooklooks')  # O768
 
 
 def step_monsterresists(server, data, ctx):
-    args = [tool('patch_monster_resists.py'), data, '--quiet'] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_monster_resists.py'), data, '--quiet']
     return tool_result(run_tool(args, 'patch_monster_resists.py'))
 
 
@@ -1951,7 +1905,7 @@ STEPS.insert(STEPS.index('basemonsters') + 1, 'monsterresists')  # resistance ca
 
 
 def step_monsterflat(server, data, ctx):
-    args = [tool('patch_monster_flat_defence.py'), data, '--quiet'] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_monster_flat_defence.py'), data, '--quiet']
     return tool_result(run_tool(args, 'patch_monster_flat_defence.py'))
 
 
@@ -1961,7 +1915,7 @@ STEPS.insert(STEPS.index('monsterresists') + 1, 'monsterflat')
 
 
 def step_gnometeleports(server, data, ctx):
-    args = [tool('patch_gnome_teleports.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_gnome_teleports.py'), data]
     return tool_result(run_tool(args, 'patch_gnome_teleports.py'))
 
 
@@ -1969,7 +1923,7 @@ STEPS.insert(STEPS.index('basemonsters') + 1, 'gnometeleports')  # the gnome cit
 
 
 def step_annihilatorsolo(server, data, ctx):
-    args = [tool('patch_annihilator_solo.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_annihilator_solo.py'), data]
     return tool_result(run_tool(args, 'patch_annihilator_solo.py'))
 
 
@@ -1977,7 +1931,7 @@ STEPS.insert(STEPS.index('gnometeleports') + 1, 'annihilatorsolo')  # the Annihi
 
 
 def step_astrodoor(server, data, ctx):
-    args = [tool('patch_astro_door.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_astro_door.py'), data]
     return tool_result(run_tool(args, 'patch_astro_door.py'))
 
 
@@ -1985,14 +1939,6 @@ STEPS.insert(STEPS.index('annihilatorsolo') + 1, 'astrodoor')  # the Astro tower
 
 
 def step_huntroofs(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        # the items come from the dry copy (pack33items has run on it), the map from the real server
-        return tool_result(run_tool([tool('patch_hunt_roofs.py'), data, '--dry-run', '--map', mp], 'patch_hunt_roofs.py'))
     return tool_result(run_tool([tool('patch_hunt_roofs.py'), data], 'patch_hunt_roofs.py'))
 
 
@@ -2000,7 +1946,7 @@ STEPS.insert(STEPS.index('astrodoor') + 1, 'huntroofs')  # the Bone hunt's roofs
 
 
 def step_absorbceiling(server, data, ctx):
-    args = [tool('patch_absorb_ceiling.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_absorb_ceiling.py'), data]
     return tool_result(run_tool(args, 'patch_absorb_ceiling.py'))
 
 
@@ -2008,7 +1954,7 @@ STEPS.insert(STEPS.index('annihilatorsolo') + 1, 'absorbceiling')  # the absorb 
 
 
 def step_absorbplayer(server, data, ctx):
-    args = [tool('patch_base_absorb_player.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_absorb_player.py'), data]
     return tool_result(run_tool(args, 'patch_base_absorb_player.py'))
 
 
@@ -2016,7 +1962,7 @@ STEPS.insert(STEPS.index('absorbceiling') + 1, 'absorbplayer')  # the player def
 
 
 def step_cheststorage(server, data, ctx):
-    args = [tool('patch_base_chest_storage.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_chest_storage.py'), data]
     return tool_result(run_tool(args, 'patch_base_chest_storage.py'))
 
 
@@ -2024,7 +1970,7 @@ STEPS.insert(STEPS.index('absorbplayer') + 1, 'cheststorage')  # the quest chest
 
 
 def step_armourlayer(server, data, ctx):
-    args = [tool('patch_base_armor_percent.py'), server] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_armor_percent.py'), server]
     return tool_result(run_tool(args, 'patch_base_armor_percent.py'))
 
 
@@ -2032,12 +1978,12 @@ STEPS.insert(STEPS.index('absorbplayer') + 1, 'armourlayer')  # config.lua armor
 
 
 def step_badges(server, data, ctx):
-    args = [tool('patch_badges.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_badges.py'), data]
     return tool_result(run_tool(args, 'patch_badges.py'))
 
 
 def step_openpotions(server, data, ctx):
-    args = [tool('patch_open_potions.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_open_potions.py'), data]
     return tool_result(run_tool(args, 'patch_open_potions.py'))
 
 
@@ -2046,7 +1992,7 @@ STEPS.insert(STEPS.index('absorbceiling') + 1, 'badges')  # the badge slot: afte
 
 
 def step_prizes(server, data, ctx):
-    args = [tool('patch_prizes.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_prizes.py'), data]
     return tool_result(run_tool(args, 'patch_prizes.py'))
 
 
@@ -2054,7 +2000,7 @@ STEPS.insert(STEPS.index('badges') + 1, 'prizes')  # after badges (its retired i
 
 
 def step_roulette(server, data, ctx):
-    args = [tool('patch_roulette.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_roulette.py'), data]
     return tool_result(run_tool(args, 'patch_roulette.py'))
 
 
@@ -2062,7 +2008,7 @@ STEPS.insert(STEPS.index('prizes') + 1, 'roulette')  # the pool after the prizes
 
 
 def step_jewelry(server, data, ctx):
-    args = [tool('patch_base_jewelry.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_jewelry.py'), data]
     return tool_result(run_tool(args, 'patch_base_jewelry.py'))
 
 
@@ -2077,10 +2023,6 @@ STEPS.insert(STEPS.index('basemonsters') + 1, 'migrations')  # data/migrations/*
 
 
 def step_towns(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing
-        real = os.path.join(ctx['server'], 'data')
-        return tool_result(run_tool([tool('patch_base_towns.py'), real, '--dry-run'], 'patch_base_towns.py'))
     return tool_result(run_tool([tool('patch_base_towns.py'), data], 'patch_base_towns.py'))
 
 
@@ -2096,7 +2038,7 @@ STEPS.insert(STEPS.index('npcnames') + 1, 'runes')  # after npcnames: the vendor
 
 
 def step_npccurrency(server, data, ctx):
-    args = [tool('patch_npc_currency.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_npc_currency.py'), data]
     return tool_result(run_tool(args, 'patch_npc_currency.py'))
 
 
@@ -2104,7 +2046,7 @@ STEPS.insert(STEPS.index('worldtexts') + 1, 'npccurrency')  # after the world na
 
 
 def step_npclooks(server, data, ctx):
-    args = [tool('install_npc_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_npc_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_npc_looks.py'))
 
 
@@ -2112,7 +2054,7 @@ STEPS.insert(STEPS.index('npccurrency') + 1, 'npclooks')  # O1035: after npcname
 
 
 def step_tasknpc(server, data, ctx):
-    args = [tool('patch_task_npc.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_task_npc.py'), data]
     return tool_result(run_tool(args, 'patch_task_npc.py'))
 
 
@@ -2120,7 +2062,7 @@ STEPS.insert(STEPS.index('npcnames') + 1, 'tasknpc')  # the task NPC and its kil
 
 
 def step_meleeskill(server, data, ctx):
-    args = [tool('patch_melee_skill.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_melee_skill.py'), data]
     return tool_result(run_tool(args, 'patch_melee_skill.py'))
 
 
@@ -2128,7 +2070,7 @@ STEPS.insert(STEPS.index('sql'), 'meleeskill')  # late: after every step that ad
 
 
 def step_skillstages(server, data, ctx):
-    args = [tool('patch_skill_stages.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_skill_stages.py'), data]
     return tool_result(run_tool(args, 'patch_skill_stages.py'))
 
 
@@ -2143,7 +2085,7 @@ STEPS.insert(STEPS.index('runes') + 1, 'itemprices')  # after runes: every NPC s
 
 
 def step_exercise(server, data, ctx):
-    args = [tool('patch_exercise_weapons.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_exercise_weapons.py'), data]
     return tool_result(run_tool(args, 'patch_exercise_weapons.py'))
 
 
@@ -2166,14 +2108,6 @@ STEPS.insert(STEPS.index('potions') + 1, 'pickups')  # the globes and the ember:
 
 
 def step_worldtexts(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: the data files on the copy, the map texts read from the real map, nothing written
-        ok, lines = run_tool([tool('patch_base_texts.py'), data, '--no-map'], 'patch_base_texts.py')
-        if ok:
-            real = os.path.join(ctx['server'], 'data')
-            ok, more = run_tool([tool('patch_base_texts.py'), real, '--map-only', '--dry-run'], 'patch_base_texts.py')
-            lines += more
-        return tool_result((ok, lines))
     return tool_result(run_tool([tool('patch_base_texts.py'), data], 'patch_base_texts.py'))
 
 
@@ -2196,43 +2130,14 @@ def step_houses(server, data, ctx):
 
 
 def step_poi(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write into the copy
-        real = os.path.join(ctx['server'], 'data')
-        mp = tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('gen_poi.py'), server, '--map', mp], 'gen_poi.py'))
     return tool_result(run_tool([tool('gen_poi.py'), server], 'gen_poi.py'))
 
 
 def step_rewardchests(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one; a changed map goes into the copy's temp folder, where the
-        # contentareas step reads it
-        real = os.path.join(ctx['server'], 'data')
-        mp = tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        out = os.path.join(ctx['tmp'], 'reward_chests.otbm')
-        # the new chest item is in the copy's items.otb (the rewardchest step ran on it), not in the real one yet
-        ok, lines = run_tool([tool('patch_reward_chests.py'), real, '--dry-run', '--map', mp, '--out', out,
-                              '--items-otb', os.path.join(data, 'items', 'items.otb')], 'patch_reward_chests.py')
-        if ok and os.path.isfile(out):
-            ctx['dry_map'] = out
-        return tool_result((ok, lines))
     return tool_result(run_tool([tool('patch_reward_chests.py'), data], 'patch_reward_chests.py'))
 
 
 def step_contentareas(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one (or the rewardchests step's patched copy), write nothing
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result_warn(run_tool([tool('install_content_areas.py'), data, '--dry-run', '--map', mp],
-                                         'install_content_areas.py'))
     return tool_result_warn(run_tool([tool('install_content_areas.py'), data], 'install_content_areas.py'))
 
 
@@ -2241,13 +2146,6 @@ STEPS.insert(STEPS.index('contentareas'), 'rewardchests')  # right before conten
 
 
 def step_mapfixes(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_map_fixes.py'), real, '--dry-run', '--map', mp], 'patch_map_fixes.py'))
     return tool_result(run_tool([tool('patch_map_fixes.py'), data], 'patch_map_fixes.py'))
 
 
@@ -2255,12 +2153,8 @@ STEPS.insert(STEPS.index('contentareas') + 1, 'mapfixes')  # after contentareas 
 
 
 def step_apexhunts(server, data, ctx):
-    # the client pair guard (config.lua chaosClientPair >= 84) is in the tool; its warning reaches the report. The dry copy has no
-    # spawn file: read the real one, write nothing
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        return tool_result_warn(run_tool([tool('install_apex_hunts.py'), real, '--dry-run'], 'install_apex_hunts.py'))
-    return tool_result_warn(run_tool([tool('install_apex_hunts.py'), data], 'install_apex_hunts.py'))
+    # the client pair guard (config.lua chaosClientPair >= 84) is in the tool; its warning reaches the report.
+    return tool_result_warn(run_tool([tool('install_apex_hunts.py'), data] + looks_only(server, ctx), 'install_apex_hunts.py'))
 
 
 STEPS.insert(STEPS.index('contentareas') + 1, 'apexhunts')  # right after contentareas wrote the plans' spawn blocks (O763, pair 84)
@@ -2268,13 +2162,6 @@ STEPS.insert(STEPS.index('contentareas') + 1, 'apexhunts')  # right after conten
 
 
 def step_importrooms(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one (or a patched copy), write nothing
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('install_import_rooms.py'), real, '--dry-run', '--map', mp], 'install_import_rooms.py'))
     return tool_result(run_tool([tool('install_import_rooms.py'), data], 'install_import_rooms.py'))
 
 
@@ -2283,15 +2170,9 @@ STEPS.insert(STEPS.index('apexhunts') + 1, 'importrooms')  # the imported rooms 
 
 def step_realmfrontier(server, data, ctx):
     # the Realm War Frontier (O864): only when --only names it; the tool's own gates (realmwar_config.lua enabled = true,
-    # config.lua chaosClientPair >= 98) say why they skip, the pair's warning reaches the report. Dry run: the real map, no --write
+    # config.lua chaosClientPair >= 98) say why they skip, the pair's warning reaches the report.
     if 'realmfrontier' not in ctx.get('only', ()):
         return True, ['skipped: runs only with --only realmfrontier (Realm War Frontier, O864)'], []
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result_warn(run_tool([tool('install_realm_frontier.py'), real, '--map', mp], 'install_realm_frontier.py'))
     return tool_result_warn(run_tool([tool('install_realm_frontier.py'), data, '--write'], 'install_realm_frontier.py'))
 
 
@@ -2300,8 +2181,6 @@ STEPS.insert(STEPS.index('importrooms') + 1, 'realmfrontier')  # the Realm War F
 
 def step_realmwar(server, data, ctx):
     # the Realm War NPC files (O864): inert while realmwar_config.lua says enabled = false (the Herald is placed only when on)
-    if ctx['dry']:
-        return tool_result(run_tool([tool('install_realmwar.py'), data, '--dry-run'], 'install_realmwar.py'))
     return tool_result(run_tool([tool('install_realmwar.py'), data], 'install_realmwar.py'))
 
 
@@ -2310,7 +2189,7 @@ STEPS.insert(STEPS.index('realmfrontier') + 1, 'realmwar')  # the Realm War NPC 
 
 def step_ashrite(server, data, ctx):
     # the Ashen Rite's pedlar NPC files (O922): inert while ashrite_config.lua says enabled = false (Vesk is placed only then)
-    args = [tool('install_ashrite.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_ashrite.py'), data]
     return tool_result(run_tool(args, 'install_ashrite.py'))
 
 
@@ -2319,7 +2198,7 @@ STEPS.insert(STEPS.index('realmwar') + 1, 'ashrite')  # the Ashen Rite pedlar NP
 
 def step_carnaval(server, data, ctx):
     # the Ember Carnival's NPC files (O923): King Momo and the Ember Reveler, placed by carnaval.lua only while it is open
-    args = [tool('install_carnaval.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_carnaval.py'), data]
     return tool_result(run_tool(args, 'install_carnaval.py'))
 
 
@@ -2328,7 +2207,7 @@ STEPS.insert(STEPS.index('ashrite') + 1, 'carnaval')  # the Ember Carnival NPC f
 
 def step_easter(server, data, ctx):
     # Ember Easter's exchange NPC files (O924): Ovidia is placed by easter_event.lua only while the event is open
-    args = [tool('install_easter.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_easter.py'), data]
     return tool_result(run_tool(args, 'install_easter.py'))
 
 
@@ -2337,7 +2216,7 @@ STEPS.insert(STEPS.index('carnaval') + 1, 'easter')  # Ember Easter's keeper NPC
 
 def step_aniversario(server, data, ctx):
     # the Cinders Anniversary's NPC files (O925): Celebrant Ilwen is placed only while the anniversary week is open
-    args = [tool('install_aniversario.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_aniversario.py'), data]
     return tool_result(run_tool(args, 'install_aniversario.py'))
 
 
@@ -2346,7 +2225,7 @@ STEPS.insert(STEPS.index('easter') + 1, 'aniversario')  # the Cinders Anniversar
 
 def step_wanderingpaths(server, data, ctx):
     # the Wandering Paths' guide NPC files (O964): the Pathwarden, placed by wandering_paths.lua at startup
-    args = [tool('install_wandering_paths.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_wandering_paths.py'), data]
     return tool_result(run_tool(args, 'install_wandering_paths.py'))
 
 
@@ -2354,12 +2233,8 @@ STEPS.insert(STEPS.index('aniversario') + 1, 'wanderingpaths')  # the Wandering 
 
 
 def step_ownermonsters(server, data, ctx):
-    # the client pair guard (config.lua chaosClientPair >= 94) is in the tool; its warning reaches the report. The dry copy has no
-    # spawn file: read the real one, write nothing
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        return tool_result_warn(run_tool([tool('install_owner_monsters.py'), real, '--dry-run'], 'install_owner_monsters.py'))
-    return tool_result_warn(run_tool([tool('install_owner_monsters.py'), data], 'install_owner_monsters.py'))
+    # the client pair guard (config.lua chaosClientPair >= 94) is in the tool; its warning reaches the report.
+    return tool_result_warn(run_tool([tool('install_owner_monsters.py'), data] + looks_only(server, ctx), 'install_owner_monsters.py'))
 
 
 STEPS.insert(STEPS.index('apexhunts') + 1, 'ownermonsters')  # the owner's monsters (O841, pair 94), after the apex swaps, before importrooms
@@ -2367,7 +2242,7 @@ STEPS.insert(STEPS.index('apexhunts') + 1, 'ownermonsters')  # the owner's monst
 
 def step_obliquemonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 96) is in the tool; its warning reaches the report
-    args = [tool('install_monster_oblique_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_oblique_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_oblique_looks.py'))
 
 
@@ -2376,7 +2251,7 @@ STEPS.insert(STEPS.index('ownermonsters') + 1, 'obliquemonsters')  # O847 (pair 
 
 def step_realmwarbosses(server, data, ctx):
     # the three Realm War bosses (O864): the client pair guard (config.lua chaosClientPair >= 99) is in the tool
-    args = [tool('install_monster_realmwar_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_realmwar_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_realmwar_looks.py'))
 
 
@@ -2384,24 +2259,16 @@ STEPS.insert(STEPS.index('obliquemonsters') + 1, 'realmwarbosses')  # O864 (pair
 
 
 def step_packmonsters(server, data, ctx):
-    # the client pair guard (config.lua chaosClientPair >= 109) is in the tool; its warning reaches the report. The dry copy has no
-    # spawn file: read the real one, write nothing
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        return tool_result_warn(run_tool([tool('install_pack_monsters.py'), real, '--dry-run'], 'install_pack_monsters.py'))
-    return tool_result_warn(run_tool([tool('install_pack_monsters.py'), data], 'install_pack_monsters.py'))
+    # the client pair guard (config.lua chaosClientPair >= 109) is in the tool; its warning reaches the report.
+    return tool_result_warn(run_tool([tool('install_pack_monsters.py'), data] + looks_only(server, ctx), 'install_pack_monsters.py'))
 
 
 STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 109), the pack monsters, after every step that sets a look
 
 
 def step_bananamonsters(server, data, ctx):
-    # the client pair guard (config.lua chaosClientPair >= 118) is in the tool; its warning reaches the report. The dry copy has no
-    # spawn file: read the real one, write nothing
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        return tool_result_warn(run_tool([tool('install_banana_monsters.py'), real, '--dry-run'], 'install_banana_monsters.py'))
-    return tool_result_warn(run_tool([tool('install_banana_monsters.py'), data], 'install_banana_monsters.py'))
+    # the client pair guard (config.lua chaosClientPair >= 118) is in the tool; its warning reaches the report.
+    return tool_result_warn(run_tool([tool('install_banana_monsters.py'), data] + looks_only(server, ctx), 'install_banana_monsters.py'))
 
 
 STEPS.insert(STEPS.index('packmonsters') + 1, 'bananamonsters')  # O948 (pair 118), the Crimson Lich and the Stormguard, after packmonsters
@@ -2409,7 +2276,7 @@ STEPS.insert(STEPS.index('packmonsters') + 1, 'bananamonsters')  # O948 (pair 11
 
 def step_campaignbossart(server, data, ctx):
     # the seven act bosses of the campaign (O966): the client pair guard (config.lua chaosClientPair >= 120) is in the tool
-    args = [tool('install_campaign_boss_art.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_campaign_boss_art.py'), data]
     return tool_result_warn(run_tool(args, 'install_campaign_boss_art.py'))
 
 
@@ -2418,7 +2285,7 @@ STEPS.insert(STEPS.index('bananamonsters') + 1, 'campaignbossart')  # O966 (pair
 
 def step_monsterdonor2looks(server, data, ctx):
     # seventeen hunt monsters of a second donated client, recoloured (O1062): the client pair guard (chaosClientPair >= 122) is in the tool
-    args = [tool('install_monster_donor2_looks.py'), data] + look_dry_flag(data, ctx)
+    args = [tool('install_monster_donor2_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_donor2_looks.py'))
 
 
@@ -2426,12 +2293,6 @@ STEPS.insert(STEPS.index('campaignbossart') + 1, 'monsterdonor2looks')  # O1062 
 
 
 def step_questshowcase(server, data, ctx):
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_quest_showcase.py'), real, '--dry-run', '--map', mp], 'patch_quest_showcase.py'))
     return tool_result(run_tool([tool('patch_quest_showcase.py'), data], 'patch_quest_showcase.py'))
 
 
@@ -2440,13 +2301,6 @@ STEPS.insert(STEPS.index('mapfixes') + 1, 'questshowcase')  # after mapfixes (th
 
 def step_decorflamesmap(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 74) is in the tool; its warning reaches the report
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result_warn(run_tool([tool('patch_decor_flames_map.py'), real, '--dry-run', '--map', mp],
-                                         'patch_decor_flames_map.py'))
     return tool_result_warn(run_tool([tool('patch_decor_flames_map.py'), data], 'patch_decor_flames_map.py'))
 
 
@@ -2454,16 +2308,15 @@ STEPS.insert(STEPS.index('questshowcase') + 1, 'decorflamesmap')  # after the la
 
 
 def step_xmascheck(server, data, ctx):
-    # read only: the dry run reads the real map like the real run
+    # read only
     import client_pair
     ok, why = client_pair.allows(data, client_pair.PAIR_XMAS, 'xmascheck')
     if not ok:
         return True, [], [why.split('WARNING: ', 1)[-1]]
-    real = os.path.join(ctx['server'], 'data') if ctx['dry'] else data
-    mp = (ctx.get('dry_map') if ctx['dry'] else None) or tool_map_path(real)
+    mp = tool_map_path(data)
     if not mp:
-        return tool_result((False, ['no map in %s/world' % real]))
-    good, lines = run_tool([tool('check_xmas_decor.py'), real, '--quiet', '--map', mp], 'check_xmas_decor.py')
+        return tool_result((False, ['no map in %s/world' % data]))
+    good, lines = run_tool([tool('check_xmas_decor.py'), data, '--quiet', '--map', mp], 'check_xmas_decor.py')
     warn = [l.replace('REFUSED ', 'Christmas decor row refused: ', 1) for l in lines if l.startswith('REFUSED ')]
     if not good and not warn:
         return False, lines, []
@@ -2474,12 +2327,11 @@ STEPS.insert(STEPS.index('decorflamesmap') + 1, 'xmascheck')  # read only, after
 
 
 def step_placemarks(server, data, ctx):
-    # read only on the map; the dry run reads the real map and writes nothing
-    real = os.path.join(ctx['server'], 'data') if ctx['dry'] else data
-    mp = (ctx.get('dry_map') if ctx['dry'] else None) or tool_map_path(real)
+    # read only on the map
+    mp = tool_map_path(data)
     if not mp:
-        return tool_result((False, ['no map in %s/world' % real]))
-    args = [tool('gen_place_marks.py'), data, '--map', mp] + (['--dry-run'] if ctx['dry'] else [])
+        return tool_result((False, ['no map in %s/world' % data]))
+    args = [tool('gen_place_marks.py'), data, '--map', mp]
     return tool_result_warn(run_tool(args, 'gen_place_marks.py'))
 
 
@@ -2487,14 +2339,6 @@ STEPS.insert(STEPS.index('xmascheck') + 1, 'placemarks')  # O889: after the map 
 
 
 def step_auditfixes(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_map_audit_fixes.py'), real, '--dry-run', '--map', mp],
-                                    'patch_map_audit_fixes.py'))
     return tool_result(run_tool([tool('patch_map_audit_fixes.py'), data], 'patch_map_audit_fixes.py'))
 
 
@@ -2503,13 +2347,6 @@ STEPS.insert(STEPS.index('xmascheck'), 'auditfixes')  # O1043: after decorflames
 
 def step_fixhouses(server, data, ctx):
     # fix_houses.py takes the server folder (config.lua names the map and its house file)
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('fix_houses.py'), ctx['server'], '--dry-run', '--map', mp, '--limit', '5'],
-                                    'fix_houses.py'))
     return tool_result(run_tool([tool('fix_houses.py'), server, '--write', '--limit', '5'], 'fix_houses.py'))
 
 
@@ -2517,13 +2354,6 @@ STEPS.insert(STEPS.index('auditfixes') + 1, 'fixhouses')  # O1043: after the map
 
 
 def step_deadholes(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_dead_holes.py'), real, '--dry-run', '--map', mp], 'patch_dead_holes.py'))
     return tool_result(run_tool([tool('patch_dead_holes.py'), data], 'patch_dead_holes.py'))
 
 
@@ -2531,13 +2361,6 @@ STEPS.insert(STEPS.index('mapfixes') + 1, 'deadholes')  # after mapfixes (the ha
 
 
 def step_huntgates(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_hunt_gates.py'), real, '--dry-run', '--map', mp], 'patch_hunt_gates.py'))
     return tool_result(run_tool([tool('patch_hunt_gates.py'), data], 'patch_hunt_gates.py'))
 
 
@@ -2545,12 +2368,6 @@ STEPS.insert(STEPS.index('deadholes') + 1, 'huntgates')  # after deadholes (the 
 
 
 def step_huntannexes(server, data, ctx):
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_hunt_annexes.py'), real, '--dry-run', '--map', mp], 'patch_hunt_annexes.py'))
     return tool_result(run_tool([tool('patch_hunt_annexes.py'), data], 'patch_hunt_annexes.py'))
 
 
@@ -2558,12 +2375,6 @@ STEPS.insert(STEPS.index('huntgates') + 1, 'huntannexes')  # after huntgates (th
 
 
 def step_waystonetrim(server, data, ctx):
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_waystone_trim.py'), real, '--dry-run', '--map', mp], 'patch_waystone_trim.py'))
     return tool_result(run_tool([tool('patch_waystone_trim.py'), data], 'patch_waystone_trim.py'))
 
 
@@ -2571,13 +2382,6 @@ STEPS.insert(STEPS.index('huntannexes') + 1, 'waystonetrim')  # after huntannexe
 
 
 def step_lavaedges(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_lava_edges.py'), real, '--dry-run', '--map', mp], 'patch_lava_edges.py'))
     return tool_result(run_tool([tool('patch_lava_edges.py'), data], 'patch_lava_edges.py'))
 
 
@@ -2585,12 +2389,6 @@ STEPS.insert(STEPS.index('deadholes') + 1, 'lavaedges')  # after deadholes (map 
 
 
 def step_cryptfloors(server, data, ctx):
-    if ctx['dry']:
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_crypt_floors.py'), real, '--dry-run', '--map', mp], 'patch_crypt_floors.py'))
     return tool_result(run_tool([tool('patch_crypt_floors.py'), data], 'patch_crypt_floors.py'))
 
 
@@ -2598,13 +2396,6 @@ STEPS.insert(STEPS.index('lavaedges') + 1, 'cryptfloors')  # after lavaedges (ma
 
 
 def step_startchest(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing (the script rename is only listed)
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_start_chest.py'), data, '--dry-run', '--map', mp], 'patch_start_chest.py'))
     return tool_result(run_tool([tool('patch_start_chest.py'), data], 'patch_start_chest.py'))
 
 
@@ -2612,13 +2403,6 @@ STEPS.insert(STEPS.index('deadholes') + 1, 'startchest')  # after deadholes (map
 
 
 def step_templetidy(server, data, ctx):
-    if ctx['dry']:
-        # the dry copy has no map: read the real one, write nothing (the floating texts are read from the copy)
-        real = os.path.join(ctx['server'], 'data')
-        mp = ctx.get('dry_map') or tool_map_path(real)
-        if not mp:
-            return tool_result((False, ['no map in %s/world' % real]))
-        return tool_result(run_tool([tool('patch_temple_tidy.py'), data, '--dry-run', '--map', mp], 'patch_temple_tidy.py'))
     return tool_result(run_tool([tool('patch_temple_tidy.py'), data], 'patch_temple_tidy.py'))
 
 
@@ -2634,7 +2418,6 @@ def step_hubnpcs(server, data, ctx):
     if not name:
         return tool_result((False, ['%s: mapName not found' % cfg]))
     spawn = os.path.join(data, 'world', name + '-spawn.xml')
-    # with --dry-run, data is the dry copy (it has the spawn file): the change goes there
     return tool_result(run_tool([tool('patch_hub_npcs.py'), data, '--spawn', spawn], 'patch_hub_npcs.py'))
 
 
@@ -2660,18 +2443,15 @@ def restore_marker(data):
     return None, None
 
 
-def restore_map(data, dry, log):
+def restore_map(data, log):
     """the marker: <map>.otbm.bak (the base map before the first content install) replaces <map>.otbm, written through a
-    temporary file. Returns the marker path to remove after a successful run, or None. Nothing is written in a dry run"""
+    temporary file. Returns the marker path to remove after a successful run, or None (a dry run: on its copy)"""
     mp, marker = restore_marker(data)
     if not marker:
         return None
     bak = mp + '.bak'
     if not os.path.isfile(bak):
         log('restore marker %s found but there is no %s: the map stays; remove the marker' % (marker, bak))
-        return None
-    if dry:
-        log('restore marker found: the map would be restored from %s first' % bak)
         return None
     tmp = mp + '.restore.tmp'
     shutil.copyfile(bak, tmp)
@@ -2707,7 +2487,7 @@ STEPS.insert(STEPS.index('bossrooms') + 1, 'dungeonentry')  # after bossrooms, b
 
 
 def step_dungeonbossgate(server, data, ctx):
-    args = [tool('patch_dungeon_boss_gate.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_dungeon_boss_gate.py'), data]
     return tool_result(run_tool(args, 'patch_dungeon_boss_gate.py'))
 
 
@@ -2759,7 +2539,7 @@ STEPS.insert(STEPS.index('sql'), 'bankpayments')  # late, right before sql: afte
 
 
 def step_starinlay(server, data, ctx):
-    args = [tool('patch_star_inlay.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_star_inlay.py'), data]
     return tool_result(run_tool(args, 'patch_star_inlay.py'))
 
 
@@ -2767,7 +2547,7 @@ STEPS.insert(STEPS.index('itemnames') + 1, 'starinlay')  # after itemnames (the 
 
 
 def step_jsonguards(server, data, ctx):
-    args = [tool('patch_base_json_guards.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_json_guards.py'), data]
     return tool_result(run_tool(args, 'patch_base_json_guards.py'))
 
 
@@ -2775,7 +2555,7 @@ STEPS.insert(STEPS.index('sql'), 'jsonguards')  # late: after events, waystonehi
 
 
 def step_opcodeinputs(server, data, ctx):
-    args = [tool('patch_base_opcode_inputs.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_opcode_inputs.py'), data]
     return tool_result(run_tool(args, 'patch_base_opcode_inputs.py'))
 
 
@@ -2783,7 +2563,7 @@ STEPS.insert(STEPS.index('sql'), 'opcodeinputs')  # right after jsonguards: the 
 
 
 def step_fusionlist(server, data, ctx):
-    args = [tool('patch_base_fusion_allowlist.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_fusion_allowlist.py'), data]
     return tool_result(run_tool(args, 'patch_base_fusion_allowlist.py'))
 
 
@@ -2791,7 +2571,7 @@ STEPS.insert(STEPS.index('sql'), 'fusionlist')  # right after opcodeinputs: it a
 
 
 def step_fusionplain(server, data, ctx):
-    args = [tool('patch_base_fusion_plain.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_fusion_plain.py'), data]
     return tool_result(run_tool(args, 'patch_base_fusion_plain.py'))
 
 
@@ -2799,7 +2579,7 @@ STEPS.insert(STEPS.index('sql'), 'fusionplain')  # right after fusionlist: the s
 
 
 def step_itemwire(server, data, ctx):
-    args = [tool('patch_item_wire.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_item_wire.py'), data]
     return tool_result(run_tool(args, 'patch_item_wire.py'))
 
 
@@ -2808,7 +2588,7 @@ STEPS.insert(STEPS.index('sql'), 'itemwire')  # last of the item steps: the tabl
 
 def step_idleloops(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 92) is in the tool; below it the nodes keep no phase byte
-    args = [tool('install_idle_loops.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_idle_loops.py'), data]
     return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
 
 
@@ -2818,7 +2598,7 @@ STEPS.insert(STEPS.index('itemwire') + 1, 'idleloops')  # right after itemwire: 
 def step_runepotionwire(server, data, ctx):
     # the same tool on the rune and Everfull potion table of pair 95 (O846); below chaosClientPair 95 no phase byte
     table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_runes.csv')
-    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_RUNE_POTION'] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_RUNE_POTION']
     return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
 
 
@@ -2828,7 +2608,7 @@ STEPS.insert(STEPS.index('idleloops') + 1, 'runepotionwire')  # after itemwire a
 def step_artrestorewire(server, data, ctx):
     # the same tool on the art_items pieces put back in pair 102 (O879); below chaosClientPair 102 no phase byte (blank look)
     table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_restore.csv')
-    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_ART_RESTORE'] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_ART_RESTORE']
     return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
 
 
@@ -2838,7 +2618,7 @@ STEPS.insert(STEPS.index('runepotionwire') + 1, 'artrestorewire')  # after itemw
 def step_naturewire(server, data, ctx):
     # the same tool on the library nature table of pair 103 (O880); below chaosClientPair 103 no phase byte
     table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_nature.csv')
-    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_LIBRARY_NATURE'] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_LIBRARY_NATURE']
     return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
 
 
@@ -2848,7 +2628,7 @@ STEPS.insert(STEPS.index('artrestorewire') + 1, 'naturewire')  # after artrestor
 def step_skykitwire(server, data, ctx):
     # the same tool on the sky island kit table of pair 104 (O885); below chaosClientPair 104 no phase byte
     table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_skykit.csv')
-    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_SKY_KIT'] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_SKY_KIT']
     return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
 
 
@@ -2858,7 +2638,7 @@ STEPS.insert(STEPS.index('naturewire') + 1, 'skykitwire')  # after naturewire: t
 def step_waterfallswire(server, data, ctx):
     # the same tool on the library waterfalls table of pair 116 (O942); below chaosClientPair 116 no phase byte
     table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_waterfalls.csv')
-    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_WATERFALLS'] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_WATERFALLS']
     return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
 
 
@@ -2866,7 +2646,7 @@ STEPS.insert(STEPS.index('skykitwire') + 1, 'waterfallswire')  # after skykitwir
 
 
 def step_equiprules(server, data, ctx):
-    args = [tool('install_equip_rules.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_equip_rules.py'), data]
     return tool_result(run_tool(args, 'install_equip_rules.py'))
 
 
@@ -2874,7 +2654,7 @@ STEPS.insert(STEPS.index('sql'), 'equiprules')  # after every step that writes m
 
 
 def step_lootexplosion(server, data, ctx):
-    args = [tool('patch_loot_explosion.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_loot_explosion.py'), data]
     return tool_result(run_tool(args, 'patch_loot_explosion.py'))
 
 
@@ -2883,7 +2663,7 @@ STEPS.insert(STEPS.index('sql'), 'lootexplosion')  # O669: the ownership call in
 
 def step_packdecor3(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 112) is in the tool; its warning reaches the report
-    args = [tool('install_pack_decor3.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_pack_decor3.py'), data]
     return tool_result_warn(run_tool(args, 'install_pack_decor3.py'))
 
 
@@ -2893,7 +2673,7 @@ STEPS.insert(STEPS.index(next(s for s in ('packdecor2', 'packtiles', 'looticons'
 
 def step_looticons2(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 113) is in the tool; its warning reaches the report
-    args = [tool('install_loot_icons2.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_loot_icons2.py'), data]
     return tool_result_warn(run_tool(args, 'install_loot_icons2.py'))
 
 
@@ -2903,7 +2683,7 @@ STEPS.insert(STEPS.index(next(s for s in ('packdecor3', 'packdecor2', 'looticons
 
 def step_packdecor4(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 114) is in the tool; its warning reaches the report
-    args = [tool('install_pack_decor4.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_pack_decor4.py'), data]
     return tool_result_warn(run_tool(args, 'install_pack_decor4.py'))
 
 
@@ -2913,17 +2693,25 @@ STEPS.insert(STEPS.index(next(s for s in ('looticons2', 'packdecor3', 'looticons
 
 def step_librarywaterfalls(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 116) is in the tool; its warning reaches the report
-    args = [tool('install_library_waterfalls.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_library_waterfalls.py'), data]
     return tool_result_warn(run_tool(args, 'install_library_waterfalls.py'))
 
 
 STEPS.insert(STEPS.index('packdecor4') + 1, 'librarywaterfalls')  # O942: right after the O915 decor (client ids 48419.. of pair 116)
 
 
+def step_forgeobjects(server, data, ctx):
+    # each row waits for its own pair (config.lua chaosClientPair); the tool's warnings reach the report
+    return tool_result_warn(run_tool([tool('install_forge_objects.py'), data], 'install_forge_objects.py'))
+
+
+STEPS.insert(STEPS.index('librarywaterfalls') + 1, 'forgeobjects')  # O1075: the last items appended to the pair
+
+
 def step_treejewels(server, data, ctx):
     # O949: the tree jewels (copies of pair 113 gem icons of looticons2, no new sprite); a missing source is a warning
     # (that jewel never drops)
-    args = [tool('install_tree_jewels.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_tree_jewels.py'), data]
     return tool_result_warn(run_tool(args, 'install_tree_jewels.py'))
 
 
@@ -2944,9 +2732,8 @@ def step_autoloot(server, data, ctx):
 
 def step_sql(server, data, ctx):
     files = sql_files(ctx)
-    if ctx['dry'] or ctx['no_sql']:
-        why = 'dry run' if ctx['dry'] else '--no-sql'
-        return True, ['(%s) would run against `%s`: %s' % (why, ctx['db'].get('database', '?'),
+    if ctx['no_sql']:
+        return True, ['(%s) would run against `%s`: %s' % (ctx['no_sql'], ctx['db'].get('database', '?'),
                                                          ', '.join(os.path.basename(f) for f in files))], []
     db = ctx['db']
     if not db.get('database'):
@@ -3093,21 +2880,77 @@ def db_settings(server, args):
     return db
 
 
+# the room of a dry run in the temporary folder (dry_peak). Measured on the base map, 197 MB (server/README.md "Dry run of the installer")
+MAP_CACHE = 9             # bytes of the parsed map tools/map/otbm.py keeps there per byte of the map: 6.8 measured, 8.1 on the worst small map
+STEP_ROOM = 256 << 20     # the compiled plans, the files the steps add to the copy, folders
+KEEP_FREE = 1024 << 20    # stays free for the running game and its database: under it the watchdog warns (chaos_failsafe.py diskMinFreeMB)
+
+
+def dry_ignore(src):
+    """what of data/ a dry run does not copy, for shutil.copytree"""
+    leave = ('.otbm.tmp',) if restore_marker(src)[1] else ('.otbm.tmp', '.otbm.bak')
+
+    def ignore(folder, names):
+        skip = [n for n in names if n.endswith(leave)]
+        if os.path.relpath(folder, src) == '.':
+            skip += [n for n in names if n in ('logs', 'reports')]
+        return skip
+    return ignore
+
+
 def make_dry_copy(server, tmp):
-    """config.lua + data/ without maps, logs and reports"""
+    """config.lua + data/ with the maps, without logs and reports. The steps write on this copy as on a real server, so no symbolic
+    link is kept: a link is copied as the file or folder it names. The map's backup comes along only for restore_map"""
     copy = os.path.join(tmp, 'server')
     os.makedirs(copy)
     shutil.copy2(os.path.join(server, 'config.lua'), os.path.join(copy, 'config.lua'))
     src = os.path.join(server, 'data')
-
-    def ignore(folder, names):
-        rel = os.path.relpath(folder, src).replace(os.sep, '/')
-        skip = [n for n in names if n.endswith(('.otbm', '.otbm.bak', '.otbm.tmp'))]
-        if rel == '.':
-            skip += [n for n in names if n in ('logs', 'reports')]
-        return skip
-    shutil.copytree(src, os.path.join(copy, 'data'), ignore=ignore, symlinks=True)
+    shutil.copytree(src, os.path.join(copy, 'data'), ignore=dry_ignore(src), ignore_dangling_symlinks=True)
     return copy
+
+
+def dry_peak(server, world_dir=None):
+    """the most bytes a dry run holds at one time in the temporary folder: the copy; the map three times more, as the .otbm.bak and the
+    .otbm.tmp a map step writes and as the parsed map of tools/map/otbm.py (one at a time); the files of --world with their backups"""
+    def blocks(size):
+        return (size + 4095) // 4096 * 4096
+
+    def folder(top, ignore=lambda folder, names: ()):
+        """(bytes, the biggest map) of a folder, links followed as shutil.copytree does"""
+        total = biggest = 0
+        names = sorted(os.listdir(top))
+        skip = set(ignore(top, names))
+        for n in names:
+            p = os.path.join(top, n)
+            if n in skip or not os.path.exists(p):
+                continue
+            if os.path.isdir(p):
+                size, big = folder(p, ignore)
+            else:
+                size = blocks(os.path.getsize(p))
+                big = size if n.endswith('.otbm') else 0
+            total, biggest = total + size, max(biggest, big)
+        return total, biggest
+    src = os.path.join(server, 'data')
+    total, biggest = folder(src, dry_ignore(src))
+    total += blocks(os.path.getsize(os.path.join(server, 'config.lua')))
+    if world_dir and os.path.isdir(world_dir):
+        size, big = folder(world_dir)
+        total, biggest = total + 2 * size, max(biggest, big)
+    return total + (2 + MAP_CACHE) * biggest + STEP_ROOM
+
+
+def check_dry_room(server, world_dir=None):
+    """stops a dry run that the disk of the temporary folder has no room for, before it makes anything: a copy that fills the disk in the
+    middle would stop the game and the database that run on it"""
+    folder = tempfile.gettempdir()
+    peak, free = dry_peak(server, world_dir), shutil.disk_usage(folder).free
+    if free < peak + KEEP_FREE:
+        mb = 1 << 20
+        sys.exit('not enough disk space for the dry run: it needs %d MB free in %s (%d MB for the temporary copy and the work on the map, '
+                 '%d MB that stay free for the game and the database) and there are %d MB. Nothing was copied or changed. Free some room '
+                 'there, or set TMPDIR to a folder on a disk that has it.'
+                 % (-(-(peak + KEEP_FREE) // mb), folder, -(-peak // mb), KEEP_FREE // mb, free // mb))
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -3154,6 +2997,10 @@ def main(argv):
             steps = [s for s in steps if (s not in names) == (opt == '--skip')]
     only = {s.strip() for s in (args.get('--only') or '').split(',') if s.strip()}
 
+    world_dir = args.get('--world') or os.environ.get('CHAOS_WORLD_DIR')
+    world_dir = os.path.abspath(world_dir) if world_dir else None
+    if dry:
+        check_dry_room(server, world_dir)
     tmp = tempfile.mkdtemp(prefix='chaos_install_')
     otbm_cache = os.path.join(tmp, 'otbm_cache')
     os.makedirs(otbm_cache, exist_ok=True)
@@ -3162,9 +3009,11 @@ def main(argv):
     try:
         target = make_dry_copy(server, tmp) if dry else server
         data = os.path.join(target, 'data')
-        ctx = {'dry': dry, 'server': server, 'no_sql': bool(args.get('--no-sql')), 'tmp': tmp, 'mysql': args.get('--mysql', 'mysql'),
+        # a dry run is the real run on the copy: a step that only reported left the next one to read files of before it, and the
+        # dry run of a clean server failed where the real run passed. So `dry` is False for every step; only the SQL is left out
+        ctx = {'dry': False, 'server': target, 'no_sql': 'dry run' if dry else '--no-sql' if args.get('--no-sql') else '', 'tmp': tmp, 'mysql': args.get('--mysql', 'mysql'),
                'db': db_settings(server, args), 'only': only,
-               'world_dir': os.path.abspath(args.get('--world') or os.environ.get('CHAOS_WORLD_DIR') or '') if (args.get('--world') or os.environ.get('CHAOS_WORLD_DIR')) else None}
+               'world_dir': world_dir}
         say('Cinders of Chaos install%s' % (' (DRY RUN on a temporary copy; nothing is changed)' if dry else ''))
         say('  server:   %s' % server)
         say('  repo:     %s' % REPO_SERVER)
@@ -3172,12 +3021,12 @@ def main(argv):
         hooks = class_hooks()
         say('  class hook installers: %s' % (', '.join(os.path.basename(h) for h in hooks) or 'none yet'))
         say()
-        total_changed, warnings, failed = 0, [], None
+        total_changed, touched, warnings, failed = 0, set(), [], None
         quiet = bool(args.get('--quiet'))
         sql_only = steps == ['sql']
         t_start = time.monotonic()
-        marker = None if sql_only else restore_map(data, dry, say)
-        snap = None if sql_only else snapshot(target)
+        marker = None if sql_only else restore_map(data, say)
+        first = snap = None if sql_only else snapshot(target)
         t_snap = time.monotonic() - t_start
         times = []  # (step, seconds of the step, seconds of the change report after it)
         gen_skipped = []
@@ -3201,7 +3050,7 @@ def main(argv):
                 added, changed, removed = diff(snap, after)
                 snap = after
                 n = len(added) + len(changed) + len(removed)
-                total_changed += n
+                touched.update(added, changed, removed)
             t2 = time.monotonic()
             times.append((name, t1 - t0, t2 - t1))
             say('[%s] %s%s (%s)' % ('ok' if ok else 'FAILED', name,
@@ -3224,9 +3073,15 @@ def main(argv):
             if not ok:
                 failed = name
                 break
-        if quiet and not sql_only and snap is not None:
-            added, changed, removed = diff(snap, snapshot(target))
-            total_changed = len(added) + len(changed) + len(removed)
+        # the files that differ between the first look and the last, in every mode. A sum over the steps counted a file one step
+        # rewrites and a later one puts back (files and baselooks, then the look steps): 351 on a second install that changed none
+        if first is not None:
+            added, changed, removed = diff(first, snapshot(target) if quiet else snap)
+            net = set(added) | set(changed) | set(removed)
+            total_changed = len(net)
+            if touched - net:
+                say()
+                say('%d file(s) rewritten by one step and put back by a later one: not counted as changed' % len(touched - net))
         say()
         say(time_report(times, t_snap, time.monotonic() - t_start))
         say('Summary: %d file(s) %s%s; %s.' % (total_changed, 'would change' if dry else 'changed',

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import glob
+import io
 import json
 import os
 import shutil
@@ -16,11 +17,14 @@ import urllib.error
 import urllib.request
 import zlib
 from pathlib import Path
+from types import SimpleNamespace
 
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
+sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import testskip  # noqa: E402
 
 from core import closed_lists as cl  # noqa: E402
 from core import items_extra as ie  # noqa: E402
@@ -41,6 +45,7 @@ from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
 from core.ops_store import OpsStore, parse_credits_md  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.pair_store import PairStore  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore, _eval_min_avg_max, _safe_eval_expr  # noqa: E402
 from core.sprite_studio_store import SpriteStudioStore  # noqa: E402
@@ -503,10 +508,13 @@ class HttpApiTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(body.startswith(b"\x89PNG\r\n\x1a\n"))
 
-        code, body = self._get("/api/sprites/pair?kind=outfits&page=1")
+        code, body = self._get("/api/pair/browse?kind=outfits&page=1")
         self.assertEqual(code, 200)
         spair = json.loads(body.decode("utf-8"))
-        self.assertGreater(spair["total"], 100)
+        self.assertFalse(spair["pair_status"]["available"])
+        self.assertEqual(spair["total"], 0)
+        self.assertEqual(self._get("/api/pair/thing?kind=outfits&id=1")[0], 404)
+        self.assertEqual(self._get("/api/pair/browse?kind=x")[0], 404)
 
 
 class Phase2ItemsTests(unittest.TestCase):
@@ -992,14 +1000,9 @@ class Phase6SpriteStudioTests(unittest.TestCase):
             self.assertTrue(u1["ok"] and u1["item"]["status"] == "approved")
             c1 = ss.add_category("montarias")
             self.assertIn("montarias", c1["categories"])
-            r1 = ss.queue_refinement("ember_cultist_full", {
-                "mode": "improve",
-                "executor": "gemini_redraw",
-                "shortcuts": ["cinders_facing_fix", "cinders_north_back"],
-                "note": "keep west as back",
-            })
-            self.assertTrue(r1["ok"] and "gemini_redraw.py" in r1["revision"]["command"])
-            ss.restore_undo_entry(r1["undo_entry"])
+            undo = ss.note_revision("ember_cultist_full", {"mode": "improve", "executor": "code_fix", "note": "x"})
+            self.assertEqual(ss.detail("ember_cultist_full")["revisions"][0]["note"], "x")
+            ss.restore_undo_entry(undo)
             self.assertEqual(ss.detail("ember_cultist_full")["revisions"], [])
             ss.restore_undo_entry(u1["undo_entry"])
 
@@ -1015,6 +1018,69 @@ class Phase6SpriteStudioTests(unittest.TestCase):
             durl = "data:image/png;base64," + base64.b64encode(tiny).decode("ascii")
             ann = ss.save_annotation("necromancer_m", durl)
             self.assertTrue(ann["ok"] and (tp / "out/sprites/necromancer_m/annotation.png").is_file())
+
+
+class PairStoreTests(unittest.TestCase):
+    """the pair browser on a small made-up pair"""
+
+    @staticmethod
+    def thing(tid, sprites=(1,), w=1, h=1, px=1, phases=1, flags=None, ms=None, groups=1):
+        anim = (0, 0, 0, tuple(v for d in ms for v in (d, d))) if ms else None
+        g = (w, h, 32, 1, px, 1, 1, phases, tuple(sprites), anim)
+        return SimpleNamespace(id=tid, w=w, h=h, phases=phases, flags=flags or {}, groups=[g] * groups)
+
+    def setUp(self) -> None:
+        t = self.thing
+        prov = SpriteProvider(REPO_DIR, None)
+        prov._loaded = prov._available = True
+        prov._dat = SimpleNamespace(
+            items=[t(100, (0,)), t(101, flags={"light": (5, 206)}), t(102, (1, 2), phases=2, ms=(100, 300)), t(103)],
+            outfits=[t(1, range(1, 5), px=4), t(2, (0,) * 4, px=4), t(3764, range(1, 5), px=4)], effects=[t(1), t(2, (0, 1, 0), phases=3)], missiles=[t(1), t(2)])
+        prov._server_to_client = {2000: 101, 2001: 101, 9000: 102, 9001: 100}
+        items = SimpleNamespace(base_ids={2000}, our_ids=set(), items={2000: {"name": "lamp"}})
+        looks = SimpleNamespace(used_monsters={1: [{"name": "Rat"}]}, used_npcs={}, used_scripts={1: {"scripts/a.lua"}})
+        self.pair = PairStore(ForgeConfig(repo_dir=str(REPO_DIR)), prov, items, looks)
+
+    def ids(self, kind, **kw):
+        return [r["id"] for r in self.pair.browse(kind, **kw)["items"]]
+
+    def test_filters_and_search(self) -> None:
+        d = self.pair.browse("items")
+        self.assertEqual(d["counts"], {"all": 3, "moves": 1, "free": 1, "noxml": 1, "blank": 1})
+        self.assertEqual([self.ids("items", only=o) for o in ("all", "moves", "free", "noxml", "blank")], [[101, 102, 103], [102], [103], [102], [100]])
+        self.assertEqual((self.ids("items", query="lamp"), self.ids("items", query="2001"), self.ids("items", query="#103")), ([101], [101], [103]))
+        self.assertEqual((self.ids("items", flag="light"), d["flags"]), ([101], [{"key": "light", "text": "luz"}]))
+        self.assertEqual(self.ids("outfits", query="crimson lich"), [3764], "a look that waits for its pair has its monster's name")
+        self.assertEqual(self.pair.browse("effects")["items"][0]["name"], "CONST_ME_DRAWBLOOD")
+        self.assertEqual(self.pair.browse("missiles")["items"][0]["name"], "CONST_ANI_SPEAR")
+        with self.assertRaises(KeyError):
+            self.pair.browse("nada")
+
+    def test_one_thing(self) -> None:
+        d = self.pair.detail("items", 102)
+        self.assertEqual((d["groups"][0]["ms"], d["groups"][0]["timed"], d["users"]), ([100, 300], True, [{"id": 9000, "name": "", "xml": False}]))
+        self.assertEqual(self.pair.detail("items", 101)["flags"], [{"key": "light", "text": "luz", "value": "5 x 206"}])
+        self.assertEqual(self.pair._value((65510, 3)), "-26 x 3")
+        self.assertEqual([u["name"] for u in self.pair.detail("outfits", 1)["users"]], ["Rat", "scripts/a.lua"])
+        for bad in (99, 104, 0, -1):
+            with self.assertRaises(KeyError):
+                self.pair.detail("items", bad)
+
+    def test_the_strip_holds_every_frame(self) -> None:
+        try:
+            import numpy as np
+            from PIL import Image
+        except ImportError:
+            self.skipTest(testskip.skip("numpy and Pillow", "the frame strip"))
+        self.pair.sprites._spr = SimpleNamespace(sprite=lambda s: np.full((32, 32, 4), (s * 40, 0, 0, 255), np.uint8) if s else None)
+        self.pair.sprites._dat.items.append(self.thing(104, [1, 2] * 13 + [3, 4], w=2, phases=14))
+        img = Image.open(io.BytesIO(self.pair.strip("items", 104)))
+        self.assertEqual(img.size, (12 * 64, 64))
+        self.assertEqual([img.getpixel(p)[0] for p in ((0, 0), (32, 0), (64, 32), (96, 32))], [80, 40, 160, 120])
+        west = Image.open(io.BytesIO(self.pair.strip("outfits", 1, x=3)))
+        self.assertEqual((west.size, west.getpixel((0, 0))[0]), ((32, 32), 160))
+        one = Image.open(io.BytesIO(self.pair.strip("effects", 2, first=True)))
+        self.assertEqual((one.size, one.getpixel((0, 0))[0]), ((32, 32), 40), "the fullest frame")
 
 
 class SpriteProviderOtbTests(unittest.TestCase):
@@ -1121,7 +1187,6 @@ class ForgePolishTests(unittest.TestCase):
             self.assertIn("struct_human_base", ss.known_sprites)
             self.assertIn("ember_cultist_struct", ss.known_sprites)
             self.assertIn("struct_refs", ss.overview()["categories"])
-            self.assertTrue(any(e["id"] == "gemini_struct" for e in ss.overview()["executors"]))
 
             for slug in ("struct_human_base", "ember_cultist_struct"):
                 det = ss.detail(slug)
@@ -1135,17 +1200,6 @@ class ForgePolishTests(unittest.TestCase):
                         self.assertEqual((w, h), (256, 576))
                     else:
                         self.assertEqual((w, h), (64, 64))
-
-            rev = ss.queue_refinement("ember_cultist_struct", {
-                "mode": "improve",
-                "executor": "gemini_struct",
-                "direction": "south",
-                "note": "keep base pose",
-            })
-            self.assertTrue(rev["ok"])
-            self.assertEqual(rev["revision"]["source_lock"], "OWN_ART")
-            self.assertIn("human_base.png@64,0,32,64", rev["revision"]["command"])
-            self.assertIn("--dir south", rev["revision"]["command"])
 
     def test_otb_pickupable_parser(self) -> None:
         def _esc(raw: bytes) -> bytes:

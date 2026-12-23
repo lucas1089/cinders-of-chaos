@@ -82,6 +82,7 @@ ChaosKitMainWindow
     anchors.top: parent.top
     anchors.left: parent.left
     margin-top: 5
+    text-auto-resize: true
     !text: tr('Player')
 
   ChaosKitTextEdit

@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
@@ -113,7 +115,7 @@ for f in files:
         gone = [l for l in other.splitlines() if l.startswith('-') and not l.startswith('---')]
         check(not any('diagstep' in l or 'DiagonalSameStep' in l for l in gone), 'no later patch removes it: ' + f)
 
-if shutil.which('patch'):
+if testskip.which('patch'):
     tmp = tempfile.mkdtemp(prefix='p0251_')
     try:
         for f, hs in h.items():
@@ -132,13 +134,11 @@ if shutil.which('patch'):
             check(os.path.isfile(os.path.join(tmp, 'src/client/chaosdiagstep.h')), 'the header is created')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    tree = os.environ.get('BASE_TREE')
+    tree = testskip.given('BASE_TREE', 'the dry run on the real client tree')
     if tree:
         r = subprocess.run(['patch', '-p1', '--fuzz=0', '--dry-run', '-s', '-i', os.path.join(PATCHES, NAME)], cwd=tree,
                            capture_output=True, text=True)
         check(r.returncode == 0, 'dry run on BASE_TREE: ' + r.stdout + r.stderr)
-else:
-    print('skip: no patch tool')
 
 if fails:
     print('%d failure(s)' % fails)

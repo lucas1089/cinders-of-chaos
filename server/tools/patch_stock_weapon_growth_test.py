@@ -7,10 +7,11 @@ of data/items/base_weapons.csv.
 usage: python3 -I server/tools/patch_stock_weapon_growth_test.py
 """
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -129,6 +130,13 @@ with tempfile.TemporaryDirectory() as td:
     before_it, before_wp = it, wp
     run(td)
     check(read(td, 'items', 'items.xml') == before_it and read(td, 'weapons', 'weapons.xml') == before_wp, 'a second run changes nothing')
+    # a later install step put its block after the marker: the marker stays where it is
+    for sub, name, root in (('items', 'items.xml', '</items>'), ('weapons', 'weapons.xml', '</weapons>')):
+        later = read(td, sub, name).replace(root, '\t<!-- a block of a later step -->\n' + root)
+        open(os.path.join(td, sub, name), 'w').write(later)
+        run(td)
+        check(read(td, sub, name) == later, '%s: the marker does not jump over the block of a later step' % name)
+        open(os.path.join(td, sub, name), 'w').write(before_it if sub == 'items' else before_wp)
     # --dry-run writes nothing
     open(os.path.join(td, 'items', 'items.xml'), 'w').write(ITEMS)
     run(td, '--dry-run')
@@ -162,7 +170,7 @@ with tempfile.TemporaryDirectory() as td:
     check(P.read_items_block(read(td, 'items', 'items.xml')) != {}, 'the first run writes it')
 
 # the Lua audit applies the same rule to every row of the committed snapshot
-if shutil.which('luajit'):
+if testskip.which('luajit'):
     out = subprocess.run(['luajit', 'tools/weapon_coverage.lua', '--stock'], cwd=os.path.dirname(HERE), stdout=subprocess.PIPE,
                          universal_newlines=True, check=True).stdout
     lua = {}
@@ -193,8 +201,6 @@ if shutil.which('luajit'):
     check(not bad, 'the Lua rule equals the step\'s on every row: %r' % bad[:3])
     grown = sum(1 for r in csv_rows.values() if P.grows(r['kind'], int(r['level']), int(r['charges'])))
     check(grown > 100, 'a good part of the snapshot grows (%d weapons)' % grown)
-else:
-    print('luajit not found: the Lua audit comparison is skipped')
 
 print('patch_stock_weapon_growth_test: ' + ('%d failed' % fails if fails else 'ok'))
 sys.exit(1 if fails else 0)

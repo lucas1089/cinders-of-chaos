@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -294,6 +296,33 @@ class Report(unittest.TestCase):
         LR.build(state, 'worldwalk', self.secrets, out, log)
         self.assertIn('Lua error group(s) in the server console', read(os.path.join(out, 'live-testers-report.md')))
 
+    def test_story_gold_and_deaths(self):
+        # matrix 51116573334: the test gold and what each bot wore, held and faced when it died, in the job report and in the merged one
+        gold = {'setup': 61725, 'helper': 19990, 'kit': 10, 'total': 81725}
+        death = {'bot': 'Tester Aka', 'level': 37, 'target': 'act:b:kill', 'pos': [1, 2, 7], 'health': 5, 'maxHealth': 400, 'mana': 0,
+                 'maxMana': 900, 'worn': [{'slot': 'armor', 'id': 3, 'name': 'Robe'}], 'potions': [{'id': 1, 'name': 'mana potion', 'n': 4}],
+                 'near': 4, 'onMe': 3, 'foes': 6, 'by': [['Ghoul', 3, 210]], 'source': 'server'}
+        bot = {'acts': [1, 1], 'planned': 2, 'ok': 1, 'fail': 1, 'deaths': 1, 'retries': 0, 'stuck': 0, 'outcome': 'failed', 'level': 37,
+               'done': False, 'last': {'key': 'act:b:kill', 'result': 'fail', 'reason': 'died in combat'}, 'test_gold': gold}
+        state, job, out = (os.path.join(self.tmp, n) for n in ('s-gold', 'act-1', 'matrix-gold'))
+        os.makedirs(state)
+        with open(os.path.join(state, 'run.json'), 'w') as f:
+            json.dump({'logins': 1, 'worldwalk': {'world': 'w', 'planned': 2, 'not_reached': 0, 'teleports': 0, 'deaths': 1, 'split': {},
+                                                  'rows': [], 'story': {'Tester Aka': bot}, 'death_log': [death]}}, f)
+        self.assertEqual(LR.build(state, 'worldwalk', self.secrets, job, None), 0)
+        # the merge runs in a process of its own, where nothing imported the server tools yet
+        p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'live_testers_report.py'), 'merge', '--out', out, job],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        for path, who in ((os.path.join(job, 'live-testers-report.md'), 'Tester Aka'),
+                          (os.path.join(out, 'campaign-matrix-report.md'), 'act-1 Tester Aka')):
+            text = read(path)
+            self.assertIn('| %s | 81725 (61725 setup, 19990 helper, 10 kit) |' % who, text)
+            self.assertIn('| %s | 37 | act:b:kill | at 1,2,7; health 5/400, mana 0/900; wore armor Robe; potions 4 mana potion; 4 monsters near, '
+                          '3 on it, 6 in view; hit by Ghoul 3x 210 (server) |' % who, text)
+        m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
+        self.assertEqual((m['death_log'][0]['job'], m['bots'][0]['test_gold']['total']), ('act-1', 81725))
+
     def test_story_matrix_merge(self):
         # Item 16: per-bot story numbers in the job report, then the matrix's aggregate: errors once across jobs, completion by act and bot
         def job(name, act, story, log=None, **more):
@@ -423,12 +452,18 @@ print('run over')
 '''
 
 
+def bash_runs():
+    """bash that starts: Windows may have only the WSL stub on PATH"""
+    runs = testskip.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0
+    return testskip.have(runs, 'bash', 'the steps of the workflows')
+
+
 class Script(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
-        if not shutil.which('timeout'):
-            self.skipTest('no timeout command')
+        if not testskip.which('timeout'):
+            self.skipTest('testskip.which found no timeout command')
         self.fake = os.path.join(self.tmp, 'fake_testers.py')
         with open(self.fake, 'w') as f:
             f.write(FAKE_TESTERS)
@@ -471,6 +506,7 @@ class Script(unittest.TestCase):
         p, out = self.run_script(LT_MODE='checks')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn('| FAIL | pets |', read(os.path.join(out, 'live-testers-report.md')))
+        self.assertIn('| FAIL | pets |', p.stdout, 'the check rows are in the job log')
 
     def test_worldwalk_run(self):
         p, out = self.run_script(LT_MODE='worldwalk', LT_ONLY='act:a,city', WANT_ONLY='act:a,city')
@@ -558,7 +594,7 @@ class Workflow(unittest.TestCase):
             self.assertIn(line, wf)
         # minutes leave the 360 minute job room for set-up (about 45), the timeout's +10, the report and the upload
         self.assertIn('-gt 270 ]', wf)
-        if shutil.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0:
+        if bash_runs():
             plan = wf.split('Check the inputs\n        id: acts', 1)[1].split('run: |', 1)[1].split('\n  act:', 1)[0]
             with tempfile.TemporaryDirectory() as folder:
                 def check(acts, minutes='240'):
@@ -584,7 +620,7 @@ class Workflow(unittest.TestCase):
         job_env = wf.split('\n    env:\n', 1)[1].split('\n    steps:', 1)[0]
         self.assertNotIn('LT_ONLY', job_env)
         # Windows may have only the WSL stub on PATH; Linux CI always runs this.
-        if shutil.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0:
+        if bash_runs():
             with tempfile.TemporaryDirectory() as folder:
                 path = os.path.join(folder, 'env')
                 env = dict(os.environ, LT_MODE='worldwalk', LT_WORLD='campaign', LT_BOTS='1', LT_MINUTES='60',
@@ -597,8 +633,6 @@ class Workflow(unittest.TestCase):
                 env.update(LT_ONLY='story:Mystic', LT_BOTS='15', GITHUB_ENV=os.path.join(folder, 'env2'))
                 subprocess.run(['bash', '-c', script], env=env, check=True)   # Item 16: many story walkers, each its own state
                 self.assertEqual(read(env['GITHUB_ENV']).splitlines(), ['LT_ONLY=story', 'UL_TESTER_CLASSES=Mystic'])
-        else:
-            print('SKIP story:Ranger inputs check: needs bash')
         self.assertIn('UL_WORLD: ${{ inputs.world }}', wf)
         text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
         self.assertIn('build_world', text)

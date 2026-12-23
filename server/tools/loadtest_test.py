@@ -15,6 +15,8 @@ import sqlite3
 import struct
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import loadtest as lt  # noqa: E402
@@ -562,9 +564,7 @@ eq(lt.check_view([('A', 'The server is full. | You are at place 1 of 1 in the qu
    'the client must show the numbers the server sent')
 view = lt.client_view([('A', 0, 'Too many players online.\nYou are at place 2 of 2 on the waiting list.'),
                        ('A', 5, 'Too many players online.\nYou are at place 1 of 1 on the waiting list.')])
-if view is None:
-    print('SKIP client view: no luajit / lua5.3 / lua on PATH (CI runs it)')
-else:
+if testskip.have(view is not None, 'luajit or lua5.3', 'the client view'):
     eq([v[1] for v in view], ['The server is full. | You are at place 2 of 2 in the queue.',
                               'The server is full. | You are at place 1 of 1 in the queue. | You moved up 1 place.'],
        'the client module shows the place and the move up')

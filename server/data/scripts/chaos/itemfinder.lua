@@ -386,7 +386,7 @@ function F.brief(id)
 end
 
 function F.send(player, action, data)
-	local ok, payload = pcall(json.encode, {action = action, data = data})
+	local ok, payload = pcall(json.encode, {action = action, data = Chaos.placeNames(player, data, {d = true})})
 	if ok then
 		Chaos.sendChunked(player, OPCODE, payload)
 	end

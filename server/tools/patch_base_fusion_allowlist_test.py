@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -113,7 +115,7 @@ finally:
     shutil.rmtree(d, ignore_errors=True)
 
 # Lua run: an allowed id fuses, a cheap equipment id is refused, no list means nothing fuses
-LUAJIT = shutil.which('luajit')
+LUAJIT = testskip.which('luajit')
 if LUAJIT:
     d = tempfile.mkdtemp()
     try:

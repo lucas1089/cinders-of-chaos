@@ -4,7 +4,7 @@ files (576 rows: ids, categories and their counts, names, otb flags by category 
 nothing multi-use); the nodes added and verified, idempotent; the items.xml block kept, rewritten on a change, refused when an id
 or a name is taken outside it; the client pair guard end to end, PAIR_FIRE_LOOT = 113; the install_all wiring after packdecor3).
 No base server needed (O914)."""
-import csv, os, shutil, struct, subprocess, sys, tempfile
+import csv, os, re, shutil, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -102,8 +102,18 @@ xml = '<?xml version="1.0"?>\n<items>\n\t<item id="2671" name="ham" />\n</items>
 x1, note = T.patch_xml(xml, rows)
 check('added' in note and x1.count('<item id="5') == N, 'xml: block with 576 items')
 staff = rows[0]
-check('id="51423" article="a" name="%s">\n\t\t<attribute key="weight" value="2900" />\n\t</item>' % staff['name'] in x1,
-      'xml: a staff with its weight')
+check('id="51423" article="a" name="%s">\n\t\t<attribute key="weight" value="2400" />\n\t\t<attribute key="weaponType" value="wand" />'
+      % staff['name'] in x1, 'xml: a staff with its weight and numbers')
+sigil = next(r for r in rows if r['category'] == 'sigil')
+check('name="%s">\n\t\t<attribute key="weight" value="300" />\n\t</item>' % sigil['name'] in x1, 'xml: a plain item has its weight only')
+for root, what, n in (('movements', 'movements.xml', 356), ('weapons', 'weapons.xml', 78)):
+    bare = '<%s>\n</%s>\n' % (root, root)
+    e1, _ = T.patch_equip(bare, what)
+    check(len(set(re.findall(r'(?:itemid|<wand id)="(\d+)"', e1))) == (178 if root == 'movements' else 78)
+          and e1.count('itemid="') + e1.count('<wand ') == n, '%s: an entry per piece of gear' % what)
+    check(T.patch_equip(e1, what)[0] == e1, '%s: a second run keeps the block' % what)
+check('itemid="51867" slot="shield" level="2400"' in T.patch_equip('<movements>\n</movements>\n', 'movements.xml')[0],
+      'movements.xml: a gauntlet goes in a hand')
 amber = [r for r in rows if r['name'][0] in 'AEIOU'][0]
 check('article="an" name="%s"' % amber['name'] in x1, 'xml: "an" before a vowel')
 x2, note2 = T.patch_xml(x1, rows)
@@ -135,6 +145,9 @@ def server(config):
     os.makedirs(os.path.join(d, 'data', 'items'))
     open(os.path.join(d, 'data', 'items', 'items.otb'), 'wb').write(otb([item_node(2400, 2400)]))
     open(os.path.join(d, 'data', 'items', 'items.xml'), 'w').write('<?xml version="1.0"?>\n<items>\n</items>\n')
+    for root in ('movements', 'weapons'):
+        os.makedirs(os.path.join(d, 'data', root))
+        open(os.path.join(d, 'data', root, root + '.xml'), 'w').write('<%s>\n</%s>\n' % (root, root))
     return d
 
 
@@ -172,6 +185,7 @@ check(os.path.exists(os.path.join(d, 'data', 'items', 'items.otb.bak')), 'items.
 xmlb = after[os.path.join(d, 'data', 'items', 'items.xml')]
 check(b'id="51998"' in xmlb and rows[-1]['name'].encode() in xmlb, 'pair 113: items.xml written')
 rc, out = run(d)
+check(all(b'51423' in after[os.path.join(d, 'data', n, n + '.xml')] for n in ('movements', 'weapons')), 'pair 113: the equip entries written')
 check(rc == 0 and snap(d) == after, 'pair 113: a second run changes nothing')
 
 # install_all wiring

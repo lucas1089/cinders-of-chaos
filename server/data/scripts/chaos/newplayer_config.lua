@@ -221,6 +221,7 @@ return {
 	welcome = {
 		title = "Welcome to Cinders of Chaos",
 		-- %s = character name, %s = vocation name, %s = the gift line (NP.giftLine: the milestone levels still ahead)
+		-- text and firstToast name homeTown (Cinderhold, the base map); `campaign` below holds them for the campaign world
 		text = "Welcome, %s the %s.\n\n" ..
 			"Your starter kit is in your backpack. Next steps:\n" ..
 			"- Hero > Spellbook (Alt+S): every spell of your class and what it does.\n" ..
@@ -238,7 +239,23 @@ return {
 		-- the welcome text goes to the chat (Server Log). window = true brings the modal back.
 		window = false,
 		helper = {open = true, hint = "Set up your helper in one click: press Auto setup."},
-		firstToast = "Welcome to Cinders of Chaos! You start in Cinderhold at level 8, wearing your kit. Set up your helper in one click."
+		firstToast = "Welcome to Cinders of Chaos! You start in Cinderhold at level 8, wearing your kit. Set up your helper in one click.",
+		-- the campaign world (NP.welcomeText): a new character lives in the city of the first act (NP.settleHome), Brenmoor,
+		-- which has no teleport room with a portal per hunt. A city renamed or moved in
+		-- tools/areaplan/world/examples/campaign_world.json fails tests/newplayer_test.lua until these two follow it
+		campaign = {
+			text = "Welcome, %s the %s.\n\n" ..
+				"Your starter kit is in your backpack. Next steps:\n" ..
+				"- Hero > Spellbook (Alt+S): every spell of your class and what it does.\n" ..
+				"- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n" ..
+				"- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n" ..
+				"- The store (top menu, Economy): temple scrolls, stamina and services.\n" ..
+				"- Brenmoor is your first city: traders and services in its market, the campaign's quests with Warden Ysolde, " ..
+				"the hunts a walk away.\n" ..
+				"- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n" ..
+				"%s",
+			firstToast = "Welcome to Cinders of Chaos! You start in Brenmoor at level 8, wearing your kit. Set up your helper in one click."
+		}
 	},
 
 	-- ------------------------------------------------------------------ storages (Chaos.storage.newPlayer + offset)
@@ -353,7 +370,7 @@ return {
 		lessons = {
 			{title = "Station 1: Moving and fighting",
 				text = "Welcome to the Isle of First Blood.\n\n" ..
-					"Walk with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list " ..
+					"Walk with W, A, S and D, with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list " ..
 					"or with ctrl + click / right click on it. Keep an eye on your health bar.\n\n" ..
 					"Task: kill %d of the rats in this pen. The gate to the east opens when you are done.\n\n" ..
 					"Experienced? Use the goblin statue (or System > Services) to take your kit and leave at once.",

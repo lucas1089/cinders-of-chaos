@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patch_base_npcs as P  # noqa: E402
@@ -72,7 +74,7 @@ LUA = ('local talkState, talkUser = {}, 7\n'
        + QUENTIN.strip() + '\n said = "deal"\n end\n'
        'print(said)\n')
 for lua in ('lua5.3', 'luajit'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         r = subprocess.run([lua, '-e', P.fix_talkstate(LUA)[0]], capture_output=True, text=True)
         check(r.returncode == 0 and r.stdout.strip() == 'deal', '%s runs the patched lines: %r %r' % (lua, r.stdout, r.stderr))
         r = subprocess.run([lua, '-e', LUA], capture_output=True, text=True)
@@ -115,7 +117,7 @@ RUN = ('local p = setmetatable({items = {}, storage = {}}, Player)\n'
        'print(table.concat(out, " "))\n')
 KEEP = 'function Player.hasRookgaardShield(self) return "own" end\n'
 for lua in ('lua5.3', 'luajit'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         r = subprocess.run([lua, '-e', MOCK + new + RUN], capture_output=True, text=True)
         check(r.returncode == 0 and r.stdout.strip() == 'false 0 true 2 0', '%s runs the step 7 methods: %r %r'
               % (lua, r.stdout, r.stderr))
@@ -142,7 +144,7 @@ new, status = P.patch_npc_marriage(NPC_LUA)
 check(status == 'patched' and new.endswith(P.MARRIAGE_LOAD + '\n'), 'step 8 loads chaos_marriage.lua from npc.lua')
 check(P.patch_npc_marriage(new) == (new, 'already'), 'step 8 npc.lua is idempotent')
 for lua in ('lua5.3', 'luajit'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         # the inserted refusal lines parse inside a function (the whole script is base text, never in the repo)
         r = subprocess.run([lua, '-e', 'local s = [==[' + P.LYNDA_EDITS[3][1] + ']==] assert(load("local player, cid, message, keywordHandler, npcHandler; local function f()\\n" .. s .. "\\nend"))'],
                            capture_output=True, text=True)
@@ -151,7 +153,7 @@ for lua in ('lua5.3', 'luajit'):
 # ---------------------------------------------------------------- steps 9-12: single scripts (synthetic, no base text)
 def lua_ok(code, expect):
     for lua in ('lua5.3', 'luajit'):
-        if shutil.which(lua):
+        if testskip.which(lua):
             r = subprocess.run([lua, '-e', code], capture_output=True, text=True)
             check(r.returncode == 0 and r.stdout.strip() == expect, '%s: %r %r' % (lua, r.stdout, r.stderr))
 
@@ -178,7 +180,7 @@ for eol in ('\n', '\r\n'):
 new = P.patch_cael(CAEL)[0]
 lua_ok(new + 'print(creatureSayCallback(1, 1, "trade"))', '5000 1000 Didgeridoo')
 for lua in ('lua5.3', 'luajit'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         r = subprocess.run([lua, '-e', CAEL + 'print(creatureSayCallback(1, 1, "trade"))'],
                            capture_output=True, text=True)
         check(r.returncode != 0 and 'setNewTradeTable' in r.stderr, '%s: the stock Cael fails as on the server' % lua)
@@ -310,7 +312,7 @@ for eol in ('\n', '\r\n'):
     check(P.patch_black_bert(new) == (new, 'already'), 'step 14 is idempotent (%r)' % eol)
 lua_ok(P.patch_black_bert(BERT)[0], '400\t0')
 for lua in ('lua5.3', 'luajit'):
-    if shutil.which(lua):
+    if testskip.which(lua):
         r = subprocess.run([lua, '-e', BERT], capture_output=True, text=True)
         check(r.returncode != 0 and 'compare' in r.stderr, '%s: the stock Black Bert fails as on the server' % lua)
 check(P.patch_black_bert('-- other\n')[1].startswith('unexpected'), 'step 14: another script is left alone')

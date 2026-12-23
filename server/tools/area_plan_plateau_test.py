@@ -15,6 +15,8 @@ import json
 import os
 import random
 import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -273,7 +275,7 @@ try:
     bad = {c: found.count(c) for c in AMT.CODES if found.count(c)}
     ok(not bad, 'highland_hunt: the map tile audit is clean %s' % bad)
 except ImportError:
-    print('  (numpy missing: the map tile audit of the example is skipped)')
+    testskip.skip('numpy', 'the map tile audit of the example')
 import audit_plan_look as APL  # noqa: E402
 ok(not APL.audit_plan(os.path.join(EX, 'highland_hunt.json'))[1], 'highland_hunt: the look audit is clean')
 
@@ -386,7 +388,7 @@ try:
     ok(not {c: fa.count(c) for c in AMT.CODES if fa.count(c)}, 'O746 highland_hunt at pair 83: the map tile audit is clean %s'
        % {c: fa.count(c) for c in AMT.CODES if fa.count(c)})
 except ImportError:
-    print('  (numpy missing: the map tile audit at pair 83 is skipped)')
+    testskip.skip('numpy', 'the map tile audit at pair 83')
 ok(not APL.audit_plan(os.path.join(EX, 'highland_hunt.json'), client_pair=83)[1], 'O746 highland_hunt at pair 83: the look audit is clean')
 # a cave: the earth palette (a cave plan of the held plans with one small plateau)
 cv = json.load(open(os.path.join(HERE, 'areaplan', 'plans', 'deepgrudge_warrens.json'), encoding='utf-8'))
@@ -547,7 +549,7 @@ try:
         ok(not {c: fk.count(c) for c in AMT.CODES if fk.count(c)}, 'O885 the sky highland at pair 104: the map tile audit is clean %s'
            % {c: fk.count(c) for c in AMT.CODES if fk.count(c)})
     except ImportError:
-        print('  (numpy missing: the map tile audit at pair 104 is skipped)')
+        testskip.skip('numpy', 'the map tile audit at pair 104')
     lk = APL.audit_plan(skp, client_pair=104)[1]
     ok(not lk, 'O885 the sky highland at pair 104: the look audit is clean %s' % (lk[:3],))
 finally:

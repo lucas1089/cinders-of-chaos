@@ -10,6 +10,8 @@ import os
 import shutil
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import journey_report as jr  # noqa: E402
@@ -81,7 +83,7 @@ def main():
         shutil.rmtree(d)
 
     server = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-    if shutil.which("luajit") or shutil.which("lua5.3"):
+    if testskip.which("luajit", "lua5.3"):
         curve = jr.expected_curve(server, 40)
         check(curve is not None and 8 in curve and 25 in curve and all(v > 0 for v in curve.values()) and curve[25] < 5, "the real model curve: levels 8 to 40, minutes positive and small at 25")
         check(abs(sum(curve[lv] for lv in range(8, 20)) - 5.8) < 3.0, "the real model curve: 8 to 20 in a few minutes (README table: 0.35-0.60 a level)")

@@ -186,10 +186,11 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 84
+HELPER_VERSION = 89
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
+T.supply = T.supply or {} -- tester name -> what `supplies` gave a story bot: {gold, kitGold, health, mana, kit} (the answer `info` carries it)
 T.hot = T.hot or {} -- O802: hunt cells where a monster far above a tester was seen or killed one (H.rememberHot)
 T.seq = T.seq or {} -- player id -> the number of the bot's newest numbered command ("!tester <cmd> #N"): the answers carry it (O579)
 
@@ -251,7 +252,12 @@ local function info(player)
 	end
 	local ever = ChaosPotionsConfig and ChaosPotionsConfig.everfull or {}
 	for line, stock in pairs(H.STOCK_POTIONS) do
-		local id = H.pickPotion(line, H.riftCombatOnly() and {} or ever, count, player:getLevel(), stock)
+		local id
+		if H.storyWalk() then
+			id = H.storyPotion(line, ever, count, player:getLevel(), stock)
+		else
+			id = H.pickPotion(line, H.riftCombatOnly() and {} or ever, count, player:getLevel(), stock)
+		end
 		local it = id and ItemType(id)
 		data.potions[line] = it and it:getClientId() or 0
 	end
@@ -275,6 +281,7 @@ local function info(player)
 		end
 	end
 	data.monster = best
+	data.supply = T.supply[player:getName()]
 	tell(player, "info", data)
 end
 
@@ -416,8 +423,8 @@ function commands.info(player)
 	info(player)
 end
 
--- O1053: "!tester foes": the monsters within H.FOE_RANGE on the tester's floor, nearest first, and its own conditions
-function commands.foes(player)
+-- the monsters within H.FOE_RANGE on the tester's floor, nearest first
+function T.foeRows(player)
 	local here = player:getPosition()
 	local rows = {}
 	local okS, seen = pcall(Game.getSpectators, here, false, false, H.FOE_RANGE, H.FOE_RANGE, H.FOE_RANGE, H.FOE_RANGE)
@@ -440,6 +447,12 @@ function commands.foes(player)
 		end
 	end
 	table.sort(rows, function(a, b) return a.dist < b.dist or (a.dist == b.dist and a.id < b.id) end)
+	return rows
+end
+
+-- O1053: "!tester foes": those monsters and its own conditions
+function commands.foes(player)
+	local rows = T.foeRows(player)
 	local conds = {}
 	for _, name in ipairs(H.FOE_CONDITIONS) do
 		local ct = _G["CONDITION_" .. name:upper()]
@@ -1584,6 +1597,42 @@ local function goalPath(player, probe)
 	return H.pathAnswer(here, g.goal, dirs, nil)
 end
 
+-- the way on foot to the nearest pack monster of a rift, or to the guardian, by the steps it takes and not by the straight line: the
+-- monster nearest by the straight line is often behind a wall, and another one is nearest a few steps on, so a bot walked to and fro
+-- (live run 51289617880: 1690 steps, 12 kills). The stairs to another floor are searched the same way (v87: the engine's search gave the
+-- Mystic of run 51306742281 no path 101 times). nil when the run is not known here or nothing can be reached on this floor
+local function riftHuntPath(player, probe)
+	local run = ChaosRift.runOf and ChaosRift.runOf[player:getId()]
+	local g = probe.guide
+	if not run or type(g) ~= "table" or (g.area ~= "pack" and g.area ~= "boss" and g.area ~= "stairs") then
+		return nil
+	end
+	local here, goals = posOf(player:getPosition()), {}
+	if g.area == "stairs" and type(g.goal) == "table" and g.goal.z == here.z then
+		goals[g.goal.x .. "," .. g.goal.y] = true
+	end
+	for mid in pairs(g.area == "boss" and run.bossIds or g.area == "pack" and run.aliveIds or {}) do
+		local m = Monster(mid)
+		local at = m and m:getPosition()
+		if at and at.z == here.z then
+			goals[at.x .. "," .. at.y] = true
+		end
+	end
+	if not next(goals) then
+		return nil
+	end
+	local dirs, goal = H.walkSearch(here, function(x, y)
+		local tile = Tile(Position(x, y, here.z))
+		return tile and tile:getGround() and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_FLOORCHANGE)
+			and not tile:hasFlag(TILESTATE_TELEPORT)
+	end, function(x, y) return goals[x .. "," .. y] end)
+	if not dirs then
+		return nil
+	end
+	goal.z = here.z
+	return H.pathAnswer(here, goal, dirs, nil)
+end
+
 -- the way on foot to a fixed tile (a portal, the stone): next to it
 local function tilePath(player, dest)
 	local here = posOf(player:getPosition())
@@ -1834,7 +1883,10 @@ function commands.rift(player, arg)
 	if want.what == "path" then
 		local got, why
 		if probe.inside then
-			got, why = goalPath(player, probe)
+			got = riftHuntPath(player, probe)
+			if not got then
+				got, why = goalPath(player, probe)
+			end
 		else
 			why = "not inside a rift"
 		end
@@ -1843,6 +1895,9 @@ function commands.rift(player, arg)
 	end
 	local itk = ItemType(cfg.key.itemId)
 	local run = RF.runOf and RF.runOf[player:getId()]
+	if run and H.riftCombatOnly() then
+		H.riftWatch(run)
+	end
 	local combat = run and H.riftCombatOnly() and os.getenv("LT_WORLD") == "campaign" and {
 		limit = run.limit, livesMax = run.livesMax, deaths = run.deaths, hits = run.testerHits, seal = run.testerSealUsed} or nil
 	tell(player, "rift", H.riftAnswer(probe, {tier = tierOf(), keyClientId = itk and itk:getClientId() or 0, combat = combat})) -- O671: the key the bag holds is used by its client id
@@ -2977,7 +3032,10 @@ function commands.gear(player, arg)
 			end
 		end
 	end
-	local flasks, flaskWhy = giveFlasks(player, false)
+	local flasks, flaskWhy = {}, {}
+	if not H.riftCombatOnly() then -- v88: the F5 rift gives the gear only, its potions stay the ordinary stock
+		flasks, flaskWhy = giveFlasks(player, false)
+	end
 	player:setCapacity(capWas)
 	print(string.format("[tester-helper] gear set for %s (level %d, %s): %s%s%s", player:getName(), level, className, table.concat(given, ","),
 		#refused > 0 and (" refused " .. #refused) or "", flasks.health and (" + everfull tier " .. POTION_TIER .. " potions") or ""))
@@ -5423,16 +5481,44 @@ end
 -- ---------------------------------------------------------------- login: supplies once, hunt spot, info
 local BACKPACK = 1988
 
+-- a story bot starts as a new character does: the kit of newplayer.lua (ChaosNewPlayer.giveKit, the game's own list). testers.py
+-- writes a past `lastlogin`, so the kit of a first login never came. Before the plain backpack: the kit brings its own
+function T.starterKit(player)
+	local NP = rawget(_G, "ChaosNewPlayer")
+	if not NP or not NP.giveKit then
+		return false, "no ChaosNewPlayer.giveKit"
+	end
+	local ok, given, why = pcall(NP.giveKit, player)
+	if not ok or not given then
+		return false, tostring(ok and why or given)
+	end
+	return true
+end
+
 local function supplies(player)
 	if player:getStorageValue(STORE + 1) == 1 then
 		return
+	end
+	local story, gold, supply = H.storyWalk(), GOLD, nil
+	if story then
+		local before = player:getMoney()
+		local okK, whyK = T.starterKit(player)
+		if not okK then
+			print("[tester-helper] starter kit of " .. player:getName() .. " failed: " .. tostring(whyK))
+		end
+		-- the kit's own gold counts in the test gold: a story bot never starts with more than before the kit
+		local kitGold = math.max(0, player:getMoney() - before)
+		gold = math.max(0, GOLD - kitGold)
+		supply = {kit = okK, kitGold = kitGold, gold = gold, health = SUPPLIES[1][2], mana = SUPPLIES[2][2]}
+		T.supply[player:getName()] = supply
 	end
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
 	if not bag then
 		bag = player:addItem(BACKPACK, 1, false, 1, CONST_SLOT_BACKPACK)
 	end
 	-- F5 buys a level-appropriate weapon at the Gambler. The Mystic kit wand requires level 250.
-	local K = not H.riftCombatOnly() and ChaosTestKit
+	-- A story bot wears the starter kit above, never the staff's.
+	local K = not H.riftCombatOnly() and not story and ChaosTestKit
 	local kit = K and K.kits and K.kindFor and K.kits[K.kindFor(player:getVocation():getId())]
 	for _, slot in ipairs({CONST_SLOT_LEFT, CONST_SLOT_RIGHT}) do
 		local id = kit and kit.slots and kit.slots[slot]
@@ -5448,7 +5534,7 @@ local function supplies(player)
 		end
 	end
 	if player.setBankBalance then
-		player:setBankBalance(player:getBankBalance() + GOLD)
+		player:setBankBalance(player:getBankBalance() + gold)
 	end
 	player:setStorageValue(STORE + 1, 1)
 end
@@ -5496,7 +5582,7 @@ function login.onLogin(player)
 	pcall(supplies, player)
 	local id = player:getId()
 	-- A revived F5 tester stays in the same run with the remaining stock.
-	if not H.riftCombatOnly() and route ~= "foot" and route ~= "story" then
+	if not H.riftCombatOnly() and route ~= "foot" and not H.storyWalk() then
 		pcall(topUp, player)
 		addEvent(function() pcall(loginGuard, id) end, 300)
 	end
@@ -5541,7 +5627,8 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 			level = creature:getLevel(), raw = raw > dmg and raw or nil}
 		local id = creature:getId()
 		T.hits[id] = T.hits[id] or {}
-		H.pushHit(T.hits[id], os.time(), {damage = dmg, raw = raw, by = attacker and attacker:getName() or "?"})
+		H.pushHit(T.hits[id], os.time(), {damage = dmg, raw = raw, by = attacker and attacker:getName() or "?",
+			hp = creature:getHealth()})
 		local rule = H.hitAnomaly(hit)
 		if rule then
 			hit.who = creature:getName()
@@ -5580,6 +5667,20 @@ function H.riftHit(run, id, origin, damage)
 		local key = phase .. kind
 		run.testerHits = run.testerHits or {}
 		run.testerHits[key] = (run.testerHits[key] or 0) + damage
+	end
+end
+
+-- v89: the damage event on every monster of the run, once each. The bot clicks its own target, so the aim of the loop no longer puts it there
+function H.riftWatch(run)
+	run.testerWatched = run.testerWatched or {}
+	for _, ids in ipairs({run.aliveIds or {}, run.bossIds or {}}) do
+		for id in pairs(ids) do
+			local m = not run.testerWatched[id] and Monster(id)
+			if m then
+				m:registerEvent("TesterHelperDealt")
+				run.testerWatched[id] = true
+			end
+		end
 	end
 end
 
@@ -5701,14 +5802,65 @@ end
 killHits:type("healthchange")
 killHits:register()
 
+-- what a story bot had when it died: worn gear, health before the last hit, mana, every potion kind, the monsters round it, who hit
+-- it and where. The engine runs this event before it drops the loot, so the gear is still worn
+T.SLOT_NAMES = {"head", "necklace", "backpack", "armor", "right hand", "left hand", "legs", "feet", "ring", "ammo"}
+
+function T.deathScene(player, hits, now)
+	local out = {pos = posOf(player:getPosition()), mana = player:getMana(), maxMana = player:getMaxMana(), worn = {}, potions = {},
+		by = H.hitsBy(hits, now), near = 0, onMe = 0}
+	local last = hits and hits[#hits]
+	out.health = last and last.hp or nil
+	for slot, name in ipairs(T.SLOT_NAMES) do
+		local item = player:getSlotItem(slot)
+		if item then
+			out.worn[#out.worn + 1] = {slot = name, id = item:getId(), name = ItemType(item:getId()):getName()}
+		end
+	end
+	local function potion(id)
+		local n = tonumber(player:getItemCount(id)) or 0
+		if n > 0 then
+			out.potions[#out.potions + 1] = {id = id, name = ItemType(id):getName(), n = n}
+		end
+	end
+	for _, line in ipairs({"health", "mana"}) do
+		for _, row in ipairs(H.STOCK_POTIONS[line]) do
+			potion(row[1])
+		end
+	end
+	for _, e in ipairs(ChaosPotionsConfig and ChaosPotionsConfig.everfull or {}) do
+		potion(e.id)
+	end
+	local rows, names = T.foeRows(player), {}
+	for _, f in ipairs(rows) do
+		out.near = out.near + (f.dist <= 2 and 1 or 0)
+		out.onMe = out.onMe + (f.onMe and 1 or 0)
+		names[f.name] = (names[f.name] or 0) + 1
+	end
+	out.foes, out.foeNames = #rows, names
+	return out
+end
+
 local death = CreatureEvent("TesterHelperDeath")
 function death.onDeath(creature, corpse, killer, mostDamageKiller)
 	if eligible(creature) then
 		local id = creature:getId()
 		local started = T.loginAt[id]
-		print("[tester-event] " .. H.json(H.deathRecord(T.hits[id], os.time(), {who = creature:getName(),
+		local rec = H.deathRecord(T.hits[id], os.time(), {who = creature:getName(),
 			level = creature:getLevel(), killer = killer and killer:getName() or "?", maxHealth = creature:getMaxHealth(),
-			secsOnline = started and os.time() - started or nil})))
+			secsOnline = started and os.time() - started or nil})
+		if H.storyWalk() then
+			local okS, scene = pcall(T.deathScene, creature, T.hits[id], os.time())
+			if okS then
+				for k, v in pairs(scene) do
+					rec[k] = v
+				end
+			else
+				rec.sceneError = tostring(scene):sub(1, 120)
+			end
+			creature:sendTextMessage(MESSAGE_INFO_DESCR, H.encode("death", rec)) -- no command number: it answers none
+		end
+		print("[tester-event] " .. H.json(rec))
 		T.hits[id] = nil
 		-- O802: a monster far above the tester killed it: its hunt spot is hot for the next look (safeHunt, `hunt`)
 		local k = killer or mostDamageKiller
@@ -6655,6 +6807,7 @@ end
 -- `moved`: the bot was teleported; the engine's stair-hop delay pacifies it for about 2 s after a teleport, and an attack spell said
 -- in that time is refused as exhausted.
 function SU.lane(player, rat, spell)
+	local redirects = 0
 	local here = player:getPosition()
 	local looks = 0 -- Tile reads of this call: a rain spot search stops at RAIN_LOOKS
 	local function free(p, origin)
@@ -6662,7 +6815,7 @@ function SU.lane(player, rat, spell)
 		local t = Tile(p)
 		return t and t:getGround() and not houseTile(t) and not t:hasFlag(TILESTATE_PROTECTIONZONE)
 			and not t:hasFlag(TILESTATE_BLOCKSOLID) and not t:hasFlag(TILESTATE_TELEPORT)
-			and not t:hasFlag(TILESTATE_FLOORCHANGE) and (origin or not t:getTopCreature())
+			and not t:hasFlag(TILESTATE_MAGICFIELD) and not t:hasFlag(TILESTATE_FLOORCHANGE) and (origin or not t:getTopCreature())
 	end
 	-- F2: a rain spell's drops are distinct tiles of its disc (spell_shapes_core.lua S.rain); with a Rat on all but drops - 1 of them
 	-- one drop always lands on a Rat. `rain`: the Rats the disc must hold, nil for any other spell. Only RAIN_DRAWN: 320 sweeps every
@@ -6717,6 +6870,13 @@ function SU.lane(player, rat, spell)
 				if not rat then return {ready = true, moved = not origin} end
 				local m = Game.createMonster("Rat", q, false, false)
 				if not m then return {err = "Rat spawn failed"} end
+				local born = m:getPosition()
+				if born.x ~= q.x or born.y ~= q.y or born.z ~= q.z then
+					m:remove()
+					redirects = redirects + 1
+					if redirects >= 3 then return {err = "Rat redirected three times"} end
+					return -- next origin in the bounded search
+				end
 				local id = player:getId()
 				SU.mobs[id] = SU.mobs[id] or {}
 				table.insert(SU.mobs[id], m:getId())
@@ -6764,7 +6924,39 @@ function SU.lane(player, rat, spell)
 	return {err = "no open lane outside protection"}
 end
 
+function SU.inFront(player)
+	local m, p = player:getTarget(), player:getPosition()
+	local d = RINGS[player:getDirection() + 1]
+	local q = m and m:getPosition()
+	local rats = SU.mobs[player:getId()]
+	return q and rats and rats[1] == m:getId() and d and player:getDirection() < 4
+		and q.z == p.z and q.x == p.x + d[1] and q.y == p.y + d[2] or false
+end
+
+-- Use the same timer and narrowed kind as the live aura think.
+function SU.auras(other)
+	local N, X = ChaosNewSpells, ChaosClassAuras
+	if not other or not eligible(other) or not N or not X then return {err = "aura state unavailable"} end
+	local kinds, active = {}, {}
+	for _, spec in ipairs(N.ofKind("aura")) do
+		kinds[tostring(spec.id)] = X.auraKey(spec)
+		if other:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, N.subOf(spec.id)) then
+			active[#active + 1] = spec.id
+		end
+	end
+	return {kinds = kinds, active = active}
+end
+
 function commands.spellup(player, arg)
+	if arg == "line" then
+		tell(player, "spellup", {aligned = SU.inFront(player)})
+		return
+	end
+	local candidate = arg and arg:match("^auras (.+)$")
+	if candidate then
+		tell(player, "spellup", SU.auras(Player(candidate)))
+		return
+	end
 	local w, usage = H.parseSpellup(arg)
 	if not w then
 		tell(player, "spellup", {err = usage})
@@ -6865,6 +7057,13 @@ function commands.spellup(player, arg)
 			heals[#heals + 1] = {sid, e[1], math.floor(e[2])}
 		end
 		table.sort(heals, function(a, b) return a[1] < b[1] end)
+		for _, sample in pairs(SU.samples[pid] or {}) do
+			if sample.target and not sample.readBot then
+				local p, m = player:getPosition(), Creature(sample.target)
+				local q = m and m:getPosition()
+				sample.readBot, sample.readPos = {p.x, p.y, p.z}, q and {q.x, q.y, q.z}
+			end
+		end
 		if w.clear then
 			SU.samples[pid] = nil
 			SU.log[pid], SU.fires[pid], SU.casts[pid], SU.heals[pid] = {}, {}, {}, {}

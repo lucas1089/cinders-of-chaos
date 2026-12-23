@@ -23,12 +23,21 @@ function W:hide() self.visible = false end
 function W:show() self.visible = true end
 function W:getId() return self.style end
 function W:getWidth() return 100 end
-function W:getTextSize() return {width = 120, height = 20} end
+-- the message wraps at 34 characters: 14 px the first line, 13 each next one (verdana-11px-rounded)
+function W:getTextSize()
+  local text = rawget(self, 'text')
+  if self.style ~= 'ChaosNotifyText' or not text then return {width = 120, height = 20} end
+  return {width = 230, height = 14 + 13 * (math.max(1, math.ceil(#text / 34)) - 1)}
+end
 function W:getRect() return {y = 0, height = 48} end
 function W:addAnchor(a, target, b) if a == 4 and b == 4 and target == 'parent' then self.right = true end end
 function W:setMarginRight(x) self.marginRight = x end
 function W:setMarginTop(y) self.top = y end
-function W:setText(text) if self.style == 'ChaosNotifyTitle' then titles[#titles + 1] = text end end
+local message -- the label of the last toast's text
+function W:setText(text)
+  if self.style == 'ChaosNotifyTitle' then titles[#titles + 1] = text end
+  if self.style == 'ChaosNotifyText' then self.text, message = text, self end
+end
 function W:destroy() if shown == self then shown = nil end end
 function W:isDestroyed() return false end
 -- the engine's focus (Discord bug 4): a new focusable child takes its parent's focus, and setFocusable(false) on the
@@ -126,6 +135,17 @@ addNotification('GM_BROADCAST', 'e')
 local fresh = shown
 advance(9050)
 assert(fresh and fresh == shown)
+closeNotification()
+-- a compact toast (two lines) cuts its text at a word, not through a line (UI tour 2026-12-22), again after each measure
+addNotification('ACHIEVEMENT', 'Welcome to the realm. Speak with Warden Ysolde in the camp to begin the main quest of the campaign.')
+local cutText = rawget(message, 'text')
+assert(#cutText <= 68 and cutText:sub(-2) == '..' and cutText:find('^Welcome to the realm'), 'cut to two lines: ' .. cutText)
+advance(150)
+assert(rawget(message, 'text') == cutText, 'the same after the later measure: ' .. tostring(rawget(message, 'text')))
+closeNotification()
+addNotification('ACHIEVEMENT', 'Two short words')
+assert(rawget(message, 'text') == 'Two short words', 'a short text stays whole')
+closeNotification()
 terminate()
 assert(not shown)
 print('Notification queue OK')

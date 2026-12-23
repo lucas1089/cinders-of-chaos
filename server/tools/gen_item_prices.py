@@ -447,6 +447,20 @@ def chaos_items():
         slot = {'helmet': 'head', 'armor': 'body', 'legs': 'legs', 'boots': 'feet', 'amulet': 'necklace', 'ring': 'ring',
                 'shield': 'shield', 'spellbook': 'shield'}.get(k, 'two-handed' if two else 'weapon')
         put(r['server_id'], r['name'], 'equip', None, slot, r['level'], 'relic_sets.csv')
+    # O1103: the pack gear of pair 100 and the staffs and armour of pair 113, by the same formula; the containers, tools and lights of
+    # the packs stay without a price and the pack uniques are uniques
+    for fn in ('item_packs_gear.csv', 'loot_icons2_gear.csv'):
+        for r in csv_rows(fn):
+            k, two = r['gear'], r['fit'] == '2' or r['gear'] in ('bow', 'crossbow')
+            if not r['level'] or r['tier'] == 'unique' or r['gear'] in ('container', 'tool', 'light'):
+                continue
+            slot = {'helmet': 'head', 'armor': 'body', 'legs': 'legs', 'boots': 'feet', 'amulet': 'necklace', 'ring': 'ring',
+                    'shield': 'shield', 'spellbook': 'shield'}.get(k, 'two-handed' if two else 'weapon')
+            put(int(r['server_id']), r['name'], 'equip', None, slot, int(r['level']), fn)
+    # O1104: the brews and the vault keys do something and no NPC buys them (a refill costs gold: no loop)
+    import loot_uses
+    for sid, text in loot_uses.uses().items():
+        put(sid, 'vault key' if 'chest' in text else 'brew', 'key' if 'chest' in text else 'bound', src='loot_uses.py')
     gem = read(os.path.join(DATA, 'lib', 'chaos_gems_config.lua'))
     first = int(re.search(r'firstId\s*=\s*(\d+)', gem).group(1))
     gem_types = len(re.findall(r'clientIdHigh\s*=', gem)) or 7

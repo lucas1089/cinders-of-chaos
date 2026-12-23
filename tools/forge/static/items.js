@@ -141,7 +141,8 @@
     const el = $('item-filter-chips');
     el.innerHTML = defs.map(([k, lbl]) =>
       `<button type="button" class="btn-chip ${istate.filter === k ? 'active' : ''}" data-ifk="${k}">${B().esc(lbl)}</button>`
-    ).join('');
+    ).join('') + [['noxml', 'Sem items.xml'], ['free', 'Sprites livres']].map(([k, t]) => `<button type="button" class="btn-chip" data-ipair="${k}" title="Abre no navegador do par">${t} ↗</button>`).join('');
+    el.querySelectorAll('[data-ipair]').forEach((b) => { b.onclick = async () => { await B().switchTab('sprites'); window.ForgeSprites.openPair({ kind: 'items', only: b.dataset.ipair }); }; });
     el.querySelectorAll('[data-ifk]').forEach((btn) => {
       btn.addEventListener('click', () => {
         istate.filter = btn.dataset.ifk;
@@ -166,7 +167,7 @@
       el.innerHTML = d.items.map((it) => {
         const active = istate.selected && istate.selected.id === it.id && istate.selected.source === it.source ? 'active' : '';
         return `<button type="button" class="item-card ${active}" data-iid="${it.id}" data-isrc="${esc(it.source)}" title="${esc(it.name)}">
-          ${itemIconSvg(it.category, 36)}
+          <span class="item-card-pic" data-cat="${esc(it.category)}"><img src="/api/sprite/item?id=${it.id}" alt="" loading="lazy"></span>
           <div class="item-card-name">${esc(it.name)}</div>
           <div class="item-card-id">#${it.id} · ${esc(it.source)}</div>
         </button>`;
@@ -181,6 +182,7 @@
         else badges.push('<span class="mr-tag">base</span>');
         if (it.used_count > 0) badges.push(`<span class="mr-tag">${it.used_count} uso</span>`);
         return `<button type="button" class="monster-row ${active}" data-iid="${it.id}" data-isrc="${esc(it.source)}">
+          ${B().rowPic('item', it.id)}
           <div style="min-width:0">
             <div class="mr-name">${esc(it.name)}${badges.join('')}</div>
             <div class="mr-sub">${esc(it.category)}${it.set ? ' · set:' + esc(it.set) : ''}${it.level ? ' · lv ' + it.level : ''}</div>
@@ -189,6 +191,7 @@
         </button>`;
       }).join('');
     }
+    el.querySelectorAll('.item-card-pic img').forEach((img) => img.addEventListener('error', () => { const box = img.parentElement; box.innerHTML = itemIconSvg(box.dataset.cat, 36); }, { once: true }));
     el.querySelectorAll('[data-iid]').forEach((btn) => {
       btn.addEventListener('click', () => selectItem(Number(btn.dataset.iid), btn.dataset.isrc));
     });
@@ -713,7 +716,10 @@
     $('btn-run-item-ci').addEventListener('click', runItemChecks);
   }
 
-  async function activate() {
+  /** the first opening picks an item of its own: whoever asks for one waits for it */
+  let first = null;
+  const activate = () => (istate.initialized ? Promise.resolve(first).then(syncSaveButton) : (first = opened()));
+  async function opened() {
     if (!istate.initialized) {
       istate.initialized = true;
       wireStatic();
@@ -726,7 +732,17 @@
     syncSaveButton();
   }
 
+  /** opens an item by its id alone */
+  async function openId(id) {
+    for (const source of ['unique', 'csv', 'base']) {
+      const { ok } = await B().api(`/api/items/detail?id=${id}&source=${source}`, { allowError: true });
+      if (ok) { B().switchTab('items'); await activate(); await selectItem(id, source); return; }
+    }
+    B().toast(`O item ${id} não tem linha nos arquivos de itens.`, true);
+  }
   window.ForgeItems = {
+    current: () => istate.selected,
+    openId,
     activate,
     syncSaveButton,
     openDiffAndSave,

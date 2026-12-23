@@ -66,7 +66,10 @@ local events = {
     end
     rejected = true
   end,
-  onConnectionError = function() later(function() finish('connection-error') end, 500) end,
+  onConnectionError = function(_, code)
+    -- 2 = the server closed the connection
+    later(function() finish(code == 2 and 'connection-closed' or 'connection-error') end, 500)
+  end,
   onGameEnd = function() later(function() finish('game-ended') end, 500) end,
 }
 

@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -137,6 +139,24 @@ try:
     ok(rc == 0 and any('nothing to do' in l for l in lines), 'a second run has nothing to do: %s' % lines)
     ok(tree(srv) == before, 'a second run changes nothing (no new backup either)')
 
+    # ---- the NPC files are patched by later install steps (potions, bankpayments): kept, not backed up and written again
+    npc = os.path.join(srv, 'data', 'npc', 'Keeper Test.xml')
+    fresh = open(npc, 'rb').read()
+    open(npc, 'ab').write(b'<!-- patched by a later step -->\n')
+    before = tree(srv)
+    rc, lines = W.install(srv, world, stamp='T2b')
+    ok(rc == 0 and tree(srv) == before and any('1 NPC file(s)' in l for l in lines), 'a patched NPC file stays, no backup: %s' % lines)
+    world_n = make_world(os.path.join(tmp, 'w1n'))
+    open(os.path.join(world_n, 'npc', 'Keeper Test.xml'), 'ab').write(b'<!-- a new source -->\n')
+    rc, lines = W.install(srv, world_n, stamp='T2c')
+    ok(rc == 0 and open(npc, 'rb').read() == fresh + b'<!-- a new source -->\n'
+       and b'later step' in open(os.path.join(srv, 'world-backups', 'T2c', 'data', 'npc', 'Keeper Test.xml'), 'rb').read(),
+       'a changed source is written over it, the old file backed up: %s' % lines)
+    spawn = os.path.join(srv, 'data', 'world', 'new_world-spawn.xml')
+    open(spawn, 'ab').write(b'<!-- a stray edit -->\n')
+    rc, lines = W.install(srv, world, stamp='T2d')
+    ok(rc == 0 and open(npc, 'rb').read() == fresh and b'stray' not in open(spawn, 'rb').read(), 'a world file with other bytes is written again: %s' % lines)
+
     # ---- a new build of the same world: the old map goes to the backup
     world_b = make_world(os.path.join(tmp, 'w1b'), extra={(OX + 9, OY + 9, Z): dict(items=[101])})
     rc, lines = W.install(srv, world_b, stamp='T3')
@@ -241,7 +261,7 @@ try:
     text = open(lua, encoding='utf-8').read()
     ok('junk' not in text and 'The Rot King' in text and '47110' in text, 'the Lua holds what the server reads only')
     for lj in ('luajit', 'lua5.3'):
-        if shutil.which(lj):
+        if testskip.which(lj):
             probe = ('local t = dofile(arg[1]); assert(t.world == "new_world"); assert(#t.zones == 2); '
                      'assert(t.zones[1].copies[1].cap == 50); assert(t.gates[1].aid == 47110); '
                      'assert(t.acts[2].name == \'Act "Two"\'); '
@@ -292,7 +312,7 @@ try:
     rc, text = install_all(srv4, '--only', 'world', '--no-sql')
     ok(rc == 1 and '--only world needs the world folder' in text, '--only world without a folder fails: %s' % text[-400:])
     rc, text = install_all(srv4, '--only', 'world', '--no-sql', '--dry-run', '--world', world)
-    ok(rc == 0 and mapname(srv4) == 'forgotten' and 'dry run: nothing written' in text, 'install_all --dry-run --world: %s' % text[-600:])
+    ok(rc == 0 and mapname(srv4) == 'forgotten' and 'DRY RUN on a temporary copy' in text and 'would change' in text, 'install_all --dry-run --world: %s' % text[-600:])
     rc, text = install_all(srv4, '--only', 'world,towns', '--no-sql', env={'CHAOS_WORLD_DIR': world})
     ok(rc == 0 and mapname(srv4) == 'new_world', 'install_all --only world,towns with CHAOS_WORLD_DIR installs: %s' % text[-800:])
     ok('WARNING: towns skipped on the generated world new_world' in text and '1 base map step(s) skipped (towns)' in text,
@@ -304,7 +324,7 @@ try:
     rc, text = install_all(srv5, '--only', 'world', '--no-sql')
     ok(rc == 1, 'without a folder --only world fails')
     # ---- a real world of world_gen.py (one small continent on the base map's spot), when luajit is there
-    if shutil.which('luajit'):
+    if testskip.which('luajit'):
         spec = dict(schema='chaos-world/1', id='tiny_world', name='Tiny World', seed=7, sea=20, origin=[31000, 31000],
                     continents=[dict(id='terra', name='Terra', theme='earth', coast=10,
                                      city=dict(size=[64, 72], plaza=[40, 40], shops=1, houses=2), sewer=dict(size=[36, 30]),
@@ -322,8 +342,6 @@ try:
            and any(f.endswith('.xml') for f in os.listdir(os.path.join(srv6, 'data', 'npc'))), 'its house file and NPC files are in')
         rc, lines = W.install(srv6, tw, stamp='T7')
         ok(rc == 0 and any('nothing to do' in l for l in lines), 'the tiny world a second time: nothing to do')
-    else:
-        print('install_world_test: no luajit, the world_gen.py case skipped')
     import install_all as IA  # noqa: E402
     ok(all(k in IA.STEPS for k in IA.OLD_MAP_STEPS), 'every OLD_MAP_STEPS name is a step')
     ok(IA.STEPS.index('world') > IA.STEPS.index('pair50items') and IA.STEPS.index('world') < IA.STEPS.index('spawns'),
