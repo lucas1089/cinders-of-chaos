@@ -1,5 +1,5 @@
-"""Pair object assembler (O1075): an approved sprite of ours, or a PNG the owner says is ours, becomes an item or an outfit of the next
-pair. The Forge only prepares the object (art_import/forge_objects); client/tools/sprites/forge_objects.py builds the pair. Nothing here
+"""Pair object assembler (O1075, O1078): an approved sprite of ours, or a PNG the owner says is ours, becomes an item, an outfit, an effect
+or a projectile of the next pair. The Forge only prepares the object (art_import/forge_objects); client/tools/sprites/forge_objects.py builds the pair. Nothing here
 writes to a pair, and the picture leaves this machine for nowhere."""
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import importlib.util
 import io
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -20,6 +21,9 @@ from .jobs import JobManager, JobRecord
 
 MAX_SIDE = 8192
 CRAFT_KIND = {"decor": "decor_small", "solid": "decor_large", "tall": "wall", "top": "decor_large", "wall": "hangable", "border": "border", "ground": "ground", "pickup": "item", "stack": "item"}
+FIRSTS = ("first_item", "first_outfit", "first_effect", "first_missile")
+FX_WORDS = {"fire": "fogo", "ice": "gelo", "energy": "energia", "earth": "terra", "holy": "sagrado", "death": "morte", "arcane": "arcano", "physical": "físico"}
+SOUNDS = "client/overlay/modules/game_chaossound/effectsounds.lua"
 OPTIONAL = ("light", "speed", "minimap", "weight")
 
 
@@ -73,10 +77,11 @@ class ObjectsStore:
         last = data["lots"][-1]
         if last["pair"] > assets:
             return last
-        item, outfit = self.fo.ends(last)
+        ends = self.fo.ends(last)
         if self.sprites._ensure_loaded():  # another builder may have added things since
-            item, outfit = max(item, self.sprites._dat.counts[0]), max(outfit, self.sprites._dat.counts[1])
-        data["lots"].append({"pair": max(top, last["pair"], assets) + 1, "first_item": item + 1, "first_outfit": outfit + 1, "objects": []})
+            ends = tuple(max(a, b) for a, b in zip(ends, self.sprites._dat.counts))
+        lot = {"pair": max(top, last["pair"], assets) + 1, **{k: v + 1 for k, v in zip(FIRSTS, ends) if k in last}, "objects": []}
+        data["lots"].append(lot)
         return data["lots"][-1]
 
     def overview(self) -> Dict[str, Any]:
@@ -87,10 +92,10 @@ class ObjectsStore:
             nxt = self._open_lot(data)
             last = self.fo.ends(nxt)
             ready = self.sprites._ensure_loaded()
-            counts = list(self.sprites._dat.counts[:2]) if ready else None
-            return {"lots": lots, "assets": assets, "next": {"pair": nxt["pair"], "item": last[0] + 1, "outfit": last[1] + 1},
-                    "kinds": [{"key": k, "text": v[0]} for k, v in self.fo.KINDS.items()], "problems": self.fo.problems(str(self.root), str(self.table)),
-                    "pair": {"available": ready, "counts": counts, "fits": counts == [nxt["first_item"] - 1, nxt["first_outfit"] - 1]}, "trial": self.trial()}
+            counts = list(self.sprites._dat.counts) if ready else None
+            return {"lots": lots, "assets": assets, "next": {"pair": nxt["pair"], "item": last[0] + 1, "outfit": last[1] + 1, "effect": last[2] + 1, "missile": last[3] + 1},
+                    "kinds": [{"key": k, "text": v[0]} for k, v in self.fo.KINDS.items()], "elements": [{"key": k, "text": FX_WORDS.get(k, "nenhum")} for k in self.fo.FALLBACK], "problems": self.fo.problems(str(self.root), str(self.table), str(self.repo)),
+                    "pair": {"available": ready, "counts": counts, "fits": bool(counts) and all(c == nxt.get(k, c + 1) - 1 for c, k in zip(counts, FIRSTS))}, "trial": self.trial()}
 
     # ---------------------------------------------------------------- the picture
     def _studio_sheet(self, slug: str) -> Tuple[Any, Dict[str, Any], List[str]]:
@@ -147,6 +152,60 @@ class ObjectsStore:
         sheet[sheet[..., 3] == 0] = 0
         return sheet, auto, notes
 
+    # ---------------------------------------------------------------- effects and projectiles (O1078)
+    def _fx(self, cat: str, f: Dict[str, Any], sheet: Any) -> Tuple[Any, Dict[str, Any]]:
+        """(the sheet to keep, its numbers) of a picture of frames; layout `ready` is a sheet this very function made"""
+        from . import fx_sheet as X
+        num = lambda k, d=0: int(f[k]) if isinstance(f.get(k), (int, float)) and not isinstance(f.get(k), bool) else d  # noqa: E731
+        if f.get("layout") == "ready":
+            return sheet, {k: f.get(k) for k in ("w", "h", "dx", "dy", "frames", "headings") if k != "headings" or cat == "effect"}
+        layout, want = f.get("layout") or "one", 8 if cat == "missile" else num("headings", 1)
+        if layout not in X.LAYOUTS or want not in self.fo.HEADINGS:
+            raise ValueError("Escolha como a folha está arrumada e quantas direções o efeito tem.")
+        fw, fh = num("fw", 32), num("fh", 32)
+        rows = X.cut(sheet, fw, fh, len(X.LAYOUTS[layout]), num("first", 1), num("last"))
+        a = f.get("anchor")
+        anchor = (float(a[0]), float(a[1])) if isinstance(a, list) and len(a) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in a) else (fw / 2, fh / 2)
+        if not (0 <= anchor[0] <= fw and 0 <= anchor[1] <= fh):
+            raise ValueError("O centro fica dentro do quadro.")
+        by, at = X.headings(rows, layout, str(f.get("facing") or "e"), want, anchor)
+        by, w, h, dx, dy = X.place(by, at, X.POINTS.get(str(f.get("point")), X.POINTS["body" if cat == "missile" else "middle"]), 3 if cat == "missile" else 8)
+        out = {"w": w, "h": h, "dx": dx, "dy": dy, "frames": [len(next(iter(by.values())))]}
+        return X.sheet_of(cat, by, self.fo.DIRS9), {**out, "headings": want} if cat == "effect" else out
+
+    def _measure_fx(self, o: Dict[str, Any], sheet: Any) -> Tuple[List[str], List[str]]:
+        np, _ = _libs()
+        from . import fx_sheet as X
+        bad, look = self._pixels(sheet)
+        by = X.split(o["cat"], o, sheet, self.fo.HEADINGS[o.get("headings") or 1], self.fo.DIRS9)
+        for d, v in by.items():
+            where = f" para {d.upper()}" if d else ""
+            blank = [k + 1 for k, a in enumerate(v) if not a[..., 3].any()]
+            if len(blank) == len(v):
+                bad.append(f"A direção{where} está vazia.")
+            elif blank and blank != [len(v)]:
+                look.append(f"Quadro vazio no meio{where}: {', '.join(map(str, blank[:5]))}.")
+        first = next(iter(by.values()))
+        if len(first) > 1 and len({a.tobytes() for a in first}) == 1:
+            bad.append(f"A animação não se move: os {len(first)} quadros são iguais.")
+        total = o["frames"][0] * o["ms"][0]
+        if o["cat"] == "effect":
+            look.append(f"Toca uma vez, em {total / 1000:.1f} s." + (" É longo para um golpe." if total > 1500 else ""))
+        if any(a[..., 3].any() for a in first):
+            import gen_spellcraft3_fx as S
+            hue = S.colour([a for v in by.values() for a in v])
+            if o["element"] != "any" and not S.hue_ok(o["element"], *hue):
+                look.append(f"A cor da arte não lembra {FX_WORDS[o['element']]}. Confira o elemento.")
+            if o["cat"] == "effect":
+                ys, xs = np.nonzero(np.any([a[..., 3] > 0 for a in first], 0))
+                off = (xs.mean() + 0.5 - (o["w"] - 1 - o["dx"]) * 32 - 16, ys.mean() + 0.5 - (o["h"] - 1 - o["dy"]) * 32 - 16)
+                look.append(f"O meio da arte fica a {abs(off[0]):.0f} px na horizontal e {abs(off[1]):.0f} px na vertical do meio do alvo.")
+            import craft_check as C
+            live = [a for a in first if a[..., 3].any()]
+            res = C.measure(live, o["cat"], [o["ms"][0]] * len(live) if len(live) > 1 else None)
+            look += self._bar(o["cat"], C.check(res, o["cat"], C.load_bar()) if res else [])
+        return bad, look
+
     @staticmethod
     def _cells(o: Dict[str, Any], sheet: Any) -> List[Tuple[int, int, Any]]:
         """[(row of pictures or direction, frame, picture)] of the first layer"""
@@ -158,10 +217,11 @@ class ObjectsStore:
                 out.append((y, x, a) if o["cat"] == "item" else (x, y, a))
         return out
 
-    def _measure(self, o: Dict[str, Any], sheet: Any) -> Tuple[List[str], List[str]]:
-        """(what stops the object, what is only worth a look)"""
+    @staticmethod
+    def _pixels(sheet: Any) -> Tuple[List[str], List[str]]:
+        """the rules every picture keeps: hard alpha and nothing of the pink background"""
         np, _ = _libs()
-        bad, look = [], []
+        bad: List[str] = []
         levels = sorted(set(np.unique(sheet[..., 3]).tolist()) - {0, 144, 255})
         if levels:
             bad.append(f"A transparência usa {len(levels)} níveis fora de 0, 144 e 255. Marque Endurecer a borda.")
@@ -169,6 +229,13 @@ class ObjectsStore:
         pink = int(((rgb[..., 0] > 240) & (rgb[..., 1] < 16) & (rgb[..., 2] > 240) & (sheet[..., 3] > 0)).sum())
         if pink:
             bad.append(f"Sobraram {pink} pixels do fundo rosa.")
+        return bad, []
+
+    def _measure(self, o: Dict[str, Any], sheet: Any) -> Tuple[List[str], List[str]]:
+        """(what stops the object, what is only worth a look)"""
+        if o["cat"] in self.fo.FX:
+            return self._measure_fx(o, sheet)
+        bad, look = self._pixels(sheet)
         cells = self._cells(o, sheet)
         for row, f, a in cells:
             if not a[..., 3].any():
@@ -199,6 +266,10 @@ class ObjectsStore:
         frames = [a for r, _f, a in cells if r == want][-o["frames"][-1]:]
         res = C.measure(frames, kind, [o["ms"][-1]] * len(frames) if len(frames) > 1 else None)
         rows = C.check(res, kind, C.load_bar()) if res else []
+        return self._bar(kind, rows)
+
+    @staticmethod
+    def _bar(kind: str, rows: List[Any]) -> List[str]:
         off = [r for r in rows if not r[4]]
         return [f"Barra de acabamento ({kind}): {len(rows) - len(off)} de {len(rows)} medidas na faixa." + (" Fora: " + ", ".join(str(r[0]) for r in off[:6]) + "." if off else "")] if rows else []
 
@@ -207,20 +278,25 @@ class ObjectsStore:
         sheet, auto, notes = self._picture(spec)
         f = spec.get("fields") or {}
         cat = auto.get("cat") or f.get("cat")
+        if cat in self.fo.FX:
+            sheet, auto = self._fx(cat, f, sheet)
+            auto["ms"] = f.get("ms")
         o: Dict[str, Any] = {"key": f.get("key"), "cat": cat, "name": f.get("name"), "name_pt": f.get("name_pt")}
         if cat == "item":
             o["kind"] = f.get("kind")
-        for k in ("w", "h", "frames", "ms", "offset"):
+        for k in ("w", "h", "frames", "ms", "offset") if cat not in self.fo.FX else ():
             o[k] = auto[k] if k in auto and not (k == "ms" and isinstance(f.get(k), list) and len(f[k]) >= len(auto[k])) else f.get(k)
-        if auto:
+        if cat in self.fo.FX:
+            o.update(auto, element=f.get("element"))
+        elif auto:
             o["ms"] = o["ms"][:len(o["frames"])]
         if cat == "item":
             o["patterns"] = f.get("patterns")
             o.update({k: f[k] for k in OPTIONAL if f.get(k) is not None})
-        else:
+        elif cat not in self.fo.FX:
             o["layers"] = auto.get("layers", f.get("layers"))
         o["from"] = auto.get("from") or f.get("from")
-        o["owner"] = "%s: é arte nossa" % time.strftime("%Y-%m-%d") if auto or spec.get("ours") is True else ""
+        o["owner"] = "%s: é arte nossa" % time.strftime("%Y-%m-%d") if spec.get("slug") or spec.get("ours") is True else ""
         bad = [b for b in self.fo.object_errors(o) if not b.startswith("falta ")]
         for k, word in (("name", "o nome em inglês"), ("name_pt", "o nome em português"), ("from", "de onde veio a arte")):
             if not isinstance(o[k], str) or not o[k].strip():
@@ -229,7 +305,7 @@ class ObjectsStore:
                 bad.append(f"Há um sinal que não pode em {word}: \" < > &.")
         if not o["owner"]:
             bad.append("Confirme que a arte é nossa.")
-        if not any("tamanho" in b or "quadros" in b or "padrões" in b or "camadas" in b or "item ou uma roupa" in b or "tempo" in b or "tipo" in b for b in bad):
+        if not any("tamanho" in b or "quadros" in b or "padrões" in b or "camadas" in b or "tempo" in b or "tipo" in b or "elemento" in b or "direções" in b or "centro" in b or "projétil" in b for b in bad):
             want, have = self.fo.sheet_size(o), (sheet.shape[1], sheet.shape[0])
             if want != have:
                 bad.append(f"A folha tem {have[0]} x {have[1]} px. Com estes números ela teria {want[0]} x {want[1]} px.")
@@ -257,6 +333,7 @@ class ObjectsStore:
 
     def _files(self) -> List[str]:
         rel = [str(p.relative_to(self.repo)) for p in (self.root / "objects.json", self.table)]
+        rel += [p for p in (self.fo.FX_LUA, self.fo.FX_TAGS, self.fo.FX_HD, self.fo.FX_WIDE, SOUNDS) if (self.repo / p).parent.is_dir()]
         return rel + [str(p.relative_to(self.repo)) for p in sorted(self.root.glob("*.png"))]
 
     def _put(self, rel: str, raw: Optional[bytes]) -> None:
@@ -277,7 +354,17 @@ class ObjectsStore:
                 self._put(str(base / f"{key}.png"), raw)
             self._put(str(base / "objects.json"), self.fo.text_of(data).encode("utf-8"))
             self._put(str(self.table.relative_to(self.repo)), self.fo.table_text(data).encode("utf-8"))
-            bad = self.fo.problems(str(self.root), str(self.table))
+            tags = (self.repo / self.fo.FX_TAGS)
+            old_tags = tags.read_bytes() if tags.is_file() else b""
+            for rel, text in self.fo.fx_files(data, str(self.repo)).items():
+                if (self.repo / rel).parent.is_dir():
+                    self._put(rel, text.encode("utf-8"))
+            sounds = self.repo / "client" / "tools" / "gen_effect_sounds.py"
+            if sounds.is_file() and tags.is_file() and tags.read_bytes() != old_tags:  # the sound of an effect comes from its element
+                got = subprocess.run([sys.executable, "-I", str(sounds)], cwd=str(self.repo), capture_output=True, text=True, timeout=60)
+                if got.returncode:
+                    raise ValueError("gen_effect_sounds.py falhou: " + (got.stdout + got.stderr)[-400:])
+            bad = self.fo.problems(str(self.root), str(self.table), str(self.repo) if (self.repo / self.fo.FX_LUA).is_file() else None)
             if bad:
                 raise ValueError("O lote não passou na conferência: " + "; ".join(bad[:3]))
         except BaseException:
@@ -314,7 +401,7 @@ class ObjectsStore:
                 if at is None:
                     raise ValueError("Esse objeto não está no lote aberto.")
                 if lot["objects"][at]["cat"] != o["cat"]:
-                    raise ValueError("Um item não vira roupa no mesmo lugar: os ids dos outros mudariam. Tire e monte de novo.")
+                    raise ValueError("Um item não vira roupa nem efeito no mesmo lugar: os ids dos outros mudariam. Tire e monte de novo.")
                 pictures[old] = None
                 lot["objects"][at] = o
             else:

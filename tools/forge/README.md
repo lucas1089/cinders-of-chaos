@@ -207,11 +207,17 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
    Item: um quadro por coluna, um padrão por linha. Roupa: colunas norte, leste, sul e oeste, uma linha por quadro, primeiro o parado.
 2. **Números.** Tipo (enfeite, bloqueia, parede, chão, se pega e outros), tamanho, tempo, luz, minimapa, velocidade e peso.
 3. **Conferência.** Param o objeto: transparência fora de 0, 144 e 255, resto do fundo rosa, quadro vazio, animação parada e folha do tamanho errado. A inclinação e a barra de acabamento são só informação.
-4. **Guardar** grava em `client/tools/sprites/art_import/forge_objects/` e em `server/data/items/forge_objects.csv`. `Desfazer` volta tudo. Tirar um objeto muda o id dos que vêm depois; a tela diz quais.
-5. **Montar.** Cria um par novo em `tools/forge/out/pair_objects` e confere cada pixel. O seu par não muda. Um par anterior ao lote só dá um **par de teste**, com os ids que faltam vazios: serve para olhar, não para publicar.
+4. **Efeito ou projétil (O1078).** Um PNG com um quadro por coluna.
+   - Projétil: basta um desenho. Diga para onde a ponta olha e a Forge gira para as oito direções, sem criar cor nova.
+   - Efeito: sempre igual, com quatro ou com oito direções. Também aceita a folha já com as linhas prontas.
+   - Clique no centro da arte e diga onde ele cai: meio do quadrado, pés ou corpo do alvo. A prévia mostra o golpe no alvo e o voo em volta.
+   - O elemento dá o som e a cor esperada. A Forge avisa quando a cor da arte não combina.
+5. **Guardar** grava em `client/tools/sprites/art_import/forge_objects/` e em `server/data/items/forge_objects.csv`. `Desfazer` volta tudo. Tirar um objeto muda o id dos que vêm depois; a tela diz quais.
+6. **Montar.** Cria um par novo em `tools/forge/out/pair_objects` e confere cada pixel. O seu par não muda. Um par anterior ao lote só dá um **par de teste**, com os ids que faltam vazios: serve para olhar, não para publicar.
 
-- **Ids.** O primeiro lote é o par 123: itens a partir de 48490, roupas a partir de 3796, depois do par 122. O id no servidor é o do cliente mais 4000. Quando o par do lote é publicado (`PAIR_ASSETS`), a Forge abre outro lote e o antigo não muda mais.
+- **Ids.** O primeiro lote é o par 123: itens a partir de 48490, roupas a partir de 3796, efeitos a partir de 10443, projéteis a partir de 447, depois do par 122. O id no servidor é o do cliente mais 4000. Quando o par do lote é publicado (`PAIR_ASSETS`), a Forge abre outro lote e o antigo não muda mais.
 - **Servidor.** O passo `forgeobjects` do `install_all.py` põe os itens no `items.otb` e no `items.xml`. Cada linha espera o seu par em `chaosClientPair`.
+- **Efeito e projétil** saem no servidor pela chave: `ChaosForgeFx.at(pos, "chave")` e `ChaosForgeFx.shoot(de, para, "chave")`, em `server/data/lib/chaos_forge_fx.lua`. Antes do par, não sai nada. `Guardar` também atualiza a tabela de elementos, os sons, o mapa HD e o projétil de reserva.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
 

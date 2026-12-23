@@ -1288,3 +1288,6 @@ button.pair-cell { color: inherit; font: inherit; cursor: pointer; } button.pair
 .pub-diff .diff-add, .pub-diff .diff-del, .pub-diff .diff-hdr { display: inline; }
 .pub-diff { max-height: 260px; overflow: auto; font-size: 11.5px; }
 .pub-gen { display: block; margin: 10px 0; font-size: 12.5px; }
+.obj-anchor { cursor: crosshair; image-rendering: pixelated; background: var(--inset); border: 1px solid var(--border); border-radius: 4px; justify-self: start; }
+.obj-fx { image-rendering: pixelated; border-radius: 6px; }
+.obj-nums[hidden] { display: none; }
