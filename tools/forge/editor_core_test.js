@@ -225,6 +225,13 @@ test('a plan stays inside a shape drawn by hand, whole', () => {
   Object.keys(G.KINDS).forEach((kind, n) => { if (G.KINDS[kind].bare) return; const m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, 52, 48, n + 1, { outline: { has }, dead: 0.5 }); if (p.floors[0].some((v, i) => v && !has(i % 52, Math.floor(i / 52)))) assert.fail(kind + ' leaves the shape');
     G.paintPlan(tx, p, 50, 50, 7, 'cripta', n + 1, { monsters: ['Rat'] }); allReached(m, tx.commit().map((c) => key(c[0], c[1], c[2])), kind + ' drawn', 8); });
 });
+test('the finishing pass adds pieces and closes no way', () => {
+  for (const [kind, theme] of [['caverna', 'caverna'], ['planicie', 'floresta'], ['salas', 'cripta'], ['praia', 'deserto'], ['cidade', 'pedra']]) {
+    const m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, 50, 40, 6, {}); G.paintPlan(tx, p, 50, 50, 7, theme, 6, { decor: 0, spawns: false }); const keys = tx.commit().map((c) => key(c[0], c[1], c[2])).filter((k) => unkey(k)[2] === 7), was = new Map(keys.map((k) => [k, m.get(...unkey(k))[2].length]));
+    const t2 = new C.Tx(m, cat), got = G.detail(t2, keys, null, 9, 1); t2.commit(); assert.ok(got.things > 8, kind + ' ' + got.things); if (kind === 'caverna' || kind === 'salas') assert.strictEqual(got.theme, theme);
+    allReached(m, keys, 'detail ' + kind); assert.ok(was.size);
+  }
+});
 test('a tent of 2 x 2 stands whole, and a town in rings has houses at every size', () => {
   const w = new C.World(), tx = new C.Tx(w, cat), at = G.EXTRA.tenda[0]; G.paintPlan(tx, G.make('acampamento', 44, 36, 5, {}), 100, 100, 7, 'floresta', 5, { decor: 0, spawns: false });
   let n = 0; for (let y = 100; y < 136; y++) for (let x = 100; x < 144; x++) for (const i of (tx.get(x, y, 7) || [0, 0, []])[2]) { const k = at.indexOf(C.idOf(i)); if (k >= 0 && k % 4 === 0) { n++; for (let j = 1; j < 4; j++) assert.ok(tx.get(x + (j % 2), y + (j >> 1), 7)[2].some((q) => C.idOf(q) === at[k + j])); } }

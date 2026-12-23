@@ -3,6 +3,7 @@
 
     python3 -I tools/forge/learn_maps.py [--out FILE] [--ours] PATH...      maps (.otbm, .otbm.xz), pictures, zips or folders of them
     python3 -I tools/forge/learn_maps.py --looks PATH...                    also trains the picture reader: needs the base server and the pair
+    python3 -I tools/forge/learn_maps.py --add PATH...                      more maps or pictures on top of the shipped model
     python3 -I tools/forge/learn_maps.py --check                            the shipped model is counters only and complete
 
 Paths after `--ours` are maps of this project, where ids past the stock items are our own art. The model holds counters: no position,
@@ -201,6 +202,7 @@ def main() -> int:
     ap.add_argument("--base", default="", help="the base server's data folder (default: the Forge's Config)")
     ap.add_argument("--pair", default="", help="folder of Tibia.dat and Tibia.spr (default: the Forge's Config)")
     ap.add_argument("--looks", action="store_true")
+    ap.add_argument("--add", action="store_true", help="on top of the shipped model, without the maps it came from; give each file once")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     if a.check:
@@ -215,6 +217,10 @@ def main() -> int:
     maps = [s for s in all_src if not (s[1] or s[0]).lower().endswith(PICTURES)]
     pictures = [s for s in all_src if s not in maps]
     t0, seen, plan, total = time.time(), set(), [], L.new_model()
+    if a.add:
+        old = json.loads(MODEL.read_text(encoding="utf-8"))
+        old.pop("looks", None)
+        L.merge(total, old)
     with mp.get_context("fork").Pool(min(4, os.cpu_count() or 1), maxtasksperchild=6) as pool:
         looks = json.loads(MODEL.read_text(encoding="utf-8")).get("looks", []) if MODEL.is_file() else []
         if a.looks:

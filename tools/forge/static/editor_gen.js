@@ -498,6 +498,28 @@
     });
     return n;
   }
+  /** the finishing pass over a map that stands already: patches of a second ground, lights along the walls and the decoration of its biome.
+      Only on free tiles of `keys` (one floor); what is there stays, and no way closes. Returns {things, theme} */
+  function detail(tx, keys, themeKey, seed, amount) {
+    const cat = tx.cat, r = rng(seed + 3), [x0, y0, z, x1, y1] = C.boxOf(keys), w = x1 - x0 + 1, h = y1 - y0 + 1; if (w * h > 160000) throw new Error('Área grande demais: até 160 mil tiles.');
+    const plan = new Plan(w, h, 1, VOID), mine = new Set(keys), used = new Set(), count = new Map();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const t = tx.get(x0 + x, y0 + y, z); if (!t || !t[2].length) continue;
+      const name = cat.groundName(t), free = cat.walkable(t, true);
+      plan.set(x, y, free ? FLOOR : cat.water.has(name) ? WATER : t[2].some((i) => cat.wallOf.has(C.idOf(i))) || t[2].length > 1 ? WALL : ROCK);
+      if (t[1] || t[0] & 1 || t[2].some((i) => typeof i === 'object' || (!cat.isGround(i) && !cat.borderIds.has(C.idOf(i))))) used.add(plan.k(x, y));
+      else if (free && mine.has(key(x0 + x, y0 + y, z)) && name) count.set(name, (count.get(name) || 0) + 1);
+    }
+    const main = [...count].sort((a, b) => b[1] - a[1])[0]; if (!main) throw new Error('Nenhum chão livre aqui para detalhar.');
+    const fits = (t) => (t.floor === main[0] ? 3 : 0) + (t.garden === main[0] ? 2 : 0) + (t.path === main[0] || t.alt === main[0] ? 1 : 0), word = main[0], guess = /snow|ice/.test(word) ? 'gelo' : /sand|clay|desert/.test(word) ? 'deserto' : /grass|meadow|jungle/.test(word) ? 'floresta' : /swamp|bog|mud/.test(word) ? 'pantano' : /lava|basalt|ember|magma/.test(word) ? 'lava' : /crypt/.test(word) ? 'cripta' : /flagstone|marble|tile/.test(word) ? 'pedra' : 'caverna';
+    const best = Object.entries(THEMES).map(([k, t]) => [k, fits(t)]).sort((a, b) => b[1] - a[1])[0], pickd = THEMES[themeKey] ? themeKey : best[1] ? best[0] : guess, theme = THEMES[pickd], q = amount === undefined ? 1 : amount;
+    const alt = theme.alt !== main[0] ? theme.alt : theme.floor; let things = 0;
+    if (alt !== main[0] && cat.grounds[alt] && !cat.grounds[alt].solid && !cat.water.has(alt)) C.patches(tx, keys.filter((k) => { const [x, y] = C.unkey(k), a = x - x0, b = y - y0; return !used.has(plan.k(a, b)) && cat.groundName(tx.get(x, y, z)) === main[0] && N8.every(([i, j]) => plan.get(a + i, b + j) === FLOOR); }), alt, Math.min(0.3, 0.12 * q), seed);
+    const ok = (x, y) => mine.has(key(x, y, z)), lamp = cat.doodads[THINGS.light]; let next = 0;
+    if (lamp) for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { if (++next < 130 / Math.max(0.3, q) || plan.get(x, y) !== FLOOR || used.has(plan.k(x, y)) || !ok(x0 + x, y0 + y) || !N4.some(([a, b]) => plan.get(x + a, y + b) === WALL || plan.get(x + a, y + b) === ROCK) || !flat(plan, x, y, 0) || N8.filter(([a, b]) => plan.open(x + a, y + b) && !used.has(plan.k(x + a, y + b))).length !== 5) continue; if (C.placeThing(tx, x0 + x, y0 + y, z, pick(lamp.items, r))) { things++; next = 0; used.add(plan.k(x, y)); for (const [a, b] of N8) used.add(plan.k(x + a, y + b)); } }
+    things += dress(tx, plan, x0, y0, z, theme, r, { decor: q * 1.4 }, used, ok);
+    return { things, theme: pickd };
+  }
   /** decoration by habit: rows of [item id, chance beside a wall, chance in the open], as counted on real maps */
   function habits(tx, plan, x0, y0, z0, r, amount, list, used, ok) {
     const cat = tx.cat, all = [1, 2].map((c) => list.reduce((s, q) => s + q[c], 0));
@@ -654,7 +676,7 @@
     return p;
   }
 
-  const api = { building, stocked, VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, OPEN, Plan, regions, join, doors, settle, stairs, hole, smooth, EXTRA, THINGS, THEMES, KINDS, make, monstersFor, paintPlan, world, quest };
+  const api = { detail, building, stocked, VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, OPEN, Plan, regions, join, doors, settle, stairs, hole, smooth, EXTRA, THINGS, THEMES, KINDS, make, monstersFor, paintPlan, world, quest };
   root.ForgeGen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

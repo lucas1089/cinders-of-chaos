@@ -84,7 +84,7 @@
     if (E.view.flash && kind !== 'stroke' && ch.length < 6000) E.flashes.push({ at: performance.now(), pts: ch.map((c) => [c[0], c[1], c[2]]) });
   }
   function touched(ch) {
-    for (const c of ch) { E.pending.set(C.key(c[0], c[1], c[2]), c[4]); const m = E.mini.get(CK(c[0] >> 8, c[1] >> 8, c[2])); if (m && m.data) paintMini(m, c[0], c[1], c[4]); }
+    for (const c of ch) { E.pending.set(C.key(c[0], c[1], c[2]), c[4]); const ck = CK(c[0] >> 8, c[1] >> 8, c[2]), m = E.mini.get(ck); if (m && m.data) paintMini(m, c[0], c[1], c[4]); else if (m && !m.asked) E.mini.delete(ck); }
     E.saved = false; E.redraw(); later();
     if (E.onChange) E.onChange();
   }
@@ -177,11 +177,12 @@
       const f = E.map.floors[z];
       E.mini.set(k, m = { cv: null, data: null });
       const touchedHere = E.undo.length || (f && ax * 256 <= f[2] && ay * 256 <= f[3] && ax * 256 + 255 >= f[0] && ay * 256 + 255 >= f[1]);
-      if (touchedHere) fetch(`/api/editor/minimap?ax=${ax}&ay=${ay}&z=${z}`).then((r) => r.arrayBuffer()).then((b) => {
+      m.asked = !!touchedHere; if (touchedHere) fetch(`/api/editor/minimap?ax=${ax}&ay=${ay}&z=${z}`).then((r) => r.arrayBuffer()).then((b) => {
         const raw = new Uint8Array(b), cv = document.createElement('canvas'); cv.width = cv.height = 256;
         const g = cv.getContext('2d'), d = g.createImageData(256, 256);
         for (let i = 0; i < 65536; i++) if (raw[i]) { const [r, gg, bb] = raw[i] === 1 ? [70, 60, 52] : col8(raw[i]); d.data.set([r, gg, bb, 255], i * 4); }
-        g.putImageData(d, 0, 0); m.cv = cv; m.data = d; E.redraw();
+        m.cv = cv; m.data = d; for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const t = E.world.get(ax * 256 + x, ay * 256 + y, z); if (t) paintMini(m, x, y, t); } // edits newer than the answer
+        g.putImageData(d, 0, 0); m.stale = false; E.redraw();
       });
     }
     if (m.stale) { m.cv.getContext('2d').putImageData(m.data, 0, 0); m.stale = false; }
@@ -193,6 +194,19 @@
     for (let ay = Math.floor(y0) >> 8; ay <= Math.floor(y0 + h / scale) >> 8; ay++) for (let ax = Math.floor(x0) >> 8; ax <= Math.floor(x0 + w / scale) >> 8; ax++) { const cv = E.miniArea(ax, ay, z); if (cv) g.drawImage(cv, (ax * 256 - x0) * scale, (ay * 256 - y0) * scale, 256 * scale, 256 * scale); }
     return [x0, y0];
   };
+
+  /** a draft seen from far: one small picture of its tiles */
+  function ghostMini(g, z, s) {
+    const gh = E.ghost; if (!gh || !gh.tx || !gh.all) return;
+    if (!gh.mini || gh.mini.z !== z) {
+      const pts = gh.all.map(C.unkey).filter((p) => p[2] === z); if (!pts.length) return;
+      let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0; for (const [x, y] of pts) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+      const cv = document.createElement('canvas'); cv.width = x1 - x0 + 1; cv.height = y1 - y0 + 1; const c = cv.getContext('2d'), d = c.createImageData(cv.width, cv.height);
+      for (const [x, y] of pts) { const v = tileColour(gh.tx.get(x, y, z)); if (v) d.data.set([...(v === 1 ? [70, 60, 52] : col8(v)), 255], ((y - y0) * cv.width + x - x0) * 4); }
+      c.putImageData(d, 0, 0); gh.mini = { cv, x0, y0, z };
+    }
+    const [X, Y] = E.screen(gh.mini.x0, gh.mini.y0); g.drawImage(gh.mini.cv, X, Y, gh.mini.cv.width * s, gh.mini.cv.height * s);
+  }
 
   // ---------------------------------------------------------------- drawing
   const get = (x, y, z) => (E.ghost && E.ghost.tx ? E.ghost.tx.get(x, y, z) : E.world.get(x, y, z));
@@ -254,7 +268,7 @@
     E.moving = false; E.fast = false;
     const small = s < 10, fx = window.ForgeFx, waves = fx && fx.busy(), jolt = waves ? fx.shake(now) : null;
     if (jolt) g.translate(...jolt);
-    if (small) E.drawMini(g, cv.w, cv.h, E.cam.x, E.cam.y, z, s);
+    if (small) { E.drawMini(g, cv.w, cv.h, E.cam.x, E.cam.y, z, s); ghostMini(g, z, s); }
     else {
       const floors = [];
       if (E.view.lower) for (let f = Math.min(15, z <= 7 ? 7 : z + 2); f > z; f--) floors.push(f);

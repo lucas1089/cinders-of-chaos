@@ -89,7 +89,7 @@ As regras de borda e parede são iguais às de `areagen_core.lua`; o teste compa
 
 ### Aprender com mapas e imagens (O1067)
 
-A Forge vem com o que aprendeu de 168 mapas e 21 imagens do dono: 50 milhões de tiles, em `data/map_model.json` (cerca de 400 KB).
+A Forge vem com o que aprendeu de 168 mapas e 22 imagens do dono: 50 milhões de tiles, em `data/map_model.json` (cerca de 400 KB).
 O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
 Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
 
@@ -104,6 +104,7 @@ Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um
 Limites: imagem ensina só terreno, porque parede e sala não se leem pela cor. Trechos com muitos itens desconhecidos são pulados.
 O mesmo trecho nunca conta duas vezes. As imagens precisam de Pillow e numpy.
 
+Para somar mapas ou imagens ao que ela já sabe: `python3 -I tools/forge/learn_maps.py --add --base DATA --pair PAR ARQUIVOS...`, uma vez por arquivo.
 Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --looks --base DATA --pair PAR MAPAS...` (uns 5 minutos). `--check` confere.
 
 ### Efeitos, chefes, níveis e temporada (O1068)
@@ -111,6 +112,7 @@ Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --l
 | Onde | O que faz |
 |---|---|
 | `Geradores` | Mais de 110, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
+| `Detalhar` | Passa por cima do que já está no mapa: manchas de outro chão, luz nas paredes e decoração do bioma. Não mexe no que existe nem fecha passagem. |
 | `Contorno` | Orgânico, com braços, raiz, meia-lua, estrela torta, serpente, bolsões ligados ou sorteado. Vale para qualquer gerador. Escadas, chefe, casas e templo nunca são cortados. |
 | `Becos sem saída` | De 0 a 1. Cava braços tortos que não levam a lugar nenhum. Alguns terminam em um achado. |
 | Forma sua | Selecione os tiles com Ctrl ou a varinha e gere: a área se fecha dentro da forma, ligada e com parede ou rocha em volta. |
