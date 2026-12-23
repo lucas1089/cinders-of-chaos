@@ -2608,6 +2608,34 @@ do
 	t7.getPathTo = function() return false end
 	talks["!tester"].onSay(t7, "!tester", "rift path #117")
 	check(last(t7):find('"err":"no path"', 1, true), "rift path: no path, the reason")
+	do -- the nearest monster on foot, not by the straight line: a wall between the bot and the straight one
+		local map = {
+			"#########",
+			"#A#B    #",
+			"# ##### #",
+			"#      P#",
+			"#########"}
+		local function at(x, y) return map[y] and map[y]:sub(x, x) or "#" end
+		local function open(x, y) return at(x, y) ~= "#" end
+		local dirs, goal = H.walkSearch({x = 8, y = 4}, open, function(x, y) return at(x, y) == "B" end)
+		eq(table.concat(dirs, ","), "0,0,3,3,3", "walkSearch: round the wall, up to the tile next to the goal")
+		check(goal.x == 4 and goal.y == 2, "walkSearch: the goal it reached")
+		eq(#H.walkSearch({x = 8, y = 4}, open, function(x, y) return at(x, y) == "A" end), 7, "walkSearch: the other way")
+		check(H.walkSearch({x = 2, y = 2}, open, function() return false end) == nil, "walkSearch: no goal in reach")
+		eq(#H.walkSearch({x = 8, y = 4}, open, function(x, y) return x == 7 and y == 4 end), 0, "walkSearch: next to it already")
+		local realMonster, realTile = Monster, Tile
+		ChaosRift.runOf = {[t7:getId()] = {aliveIds = {[1] = true, [2] = true}, bossIds = {}}}
+		Monster = function(id)
+			return {getPosition = function() return id == 1 and {x = 4, y = 2, z = 7} or {x = 2, y = 2, z = 6} end}
+		end
+		Tile = function(p)
+			return {getGround = function() return {} end, hasFlag = function(_, f) return f == TILESTATE_BLOCKSOLID and not open(p.x, p.y) end}
+		end
+		t7.pos = {x = 8, y = 4, z = 7}
+		talks["!tester"].onSay(t7, "!tester", "rift path #121")
+		check(last(t7):find('"path":[0,0,3,3,3]', 1, true), "rift path: the way on foot to the monster of this floor: " .. last(t7))
+		Monster, Tile, ChaosRift.runOf = realMonster, realTile, nil
+	end
 	t7.inRift = nil
 	talks["!tester"].onSay(t7, "!tester", "rift path #118")
 	check(last(t7):find("not inside a rift", 1, true), "rift path: outside, the reason")

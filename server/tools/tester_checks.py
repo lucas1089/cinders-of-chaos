@@ -3541,6 +3541,7 @@ COMBAT_STEPS_FREE = 4   # steps between two looks with no monster in view
 COMBAT_LOOK = 0.3       # seconds between the last step and the next look: a person looks while walking
 COMBAT_BACK = 3         # steps back at a time
 COMBAT_BACK_MAX = 12    # steps back without a kill, then it stands and fights
+COMBAT_QUIET = 4.0      # seconds next to a monster that does not come (a wall between), then it walks round to it
 COMBAT_HOLD = 20.0      # seconds it lets a pack come without a kill, then it walks on
 COMBAT_LOW = 45         # percent of the pool (health, or the mana behind a mana shield)
 COMBAT_REST = 70        # percent of the pool wanted before the next pack
@@ -3783,6 +3784,8 @@ async def combat_result(io, name, cls, t, reason):
         run.get('killed'), run.get('bossAt'), t['hp'], *damage, t['fought'], t['kit'])
     if t.get('spent'):
         detail += ', seconds ' + ' '.join('%s %d' % (k, v) for k, v in sorted(t['spent'].items()))
+    if t.get('no_path'):
+        detail += ', no path %d' % t['no_path']
     if t.get('moves'):
         detail += ', stepped back ' + ' '.join('%s %d' % kv for kv in sorted(t['moves'].items()))
     for i, scene in enumerate(t.get('scenes') or (), 1):
@@ -4092,6 +4095,8 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
         elif g.get('area') != 'stairs':
             trace['at_stairs'] = 0
         if combat:
+            if g.get('mode') == 'fight' and not (trace.get('scene') or {}).get('on') and elapsed - fight_since >= COMBAT_QUIET:
+                g = dict(g, mode='walk')
             combat_clock(trace, str(g.get('mode') or 'wait'))
         plan = []
         if g.get('mode') == 'use' and isinstance(g.get('use'), dict):   # the ladder is used like a click on it, from the tile next to it
@@ -4105,6 +4110,8 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
             plan = r['walker'].steps(s['pos'], g['goal'], most, walk_time)
             if not r['walker'].blocked:   # the engine's path first (walls, doors); the side step only when the way is blocked
                 got = await hcmd(io, r, 'rift path', 'rift')
+                if combat and isinstance(got, dict) and got.get('err'):
+                    trace['no_path'] = trace.get('no_path', 0) + 1
                 if isinstance(got, dict) and str(got.get('err')) == 'another floor':
                     trace['floor'] = True
                     break
@@ -4124,8 +4131,9 @@ async def rift_walk_play(io, name, cls, r, trace, combat=False):
         for step in plan:
             await raid_walk(io, r, step)
             trace['steps'] += 1
-            await io.sleep(RAID_STEP)
-            elapsed += RAID_STEP
+            pause = RAID_STEP * (3 if combat and step[0] and step[1] else 1)   # the engine takes three times as long for a diagonal
+            await io.sleep(pause)
+            elapsed += pause
         await io.sleep(look)
         elapsed += look
         trace['secs'] = int(elapsed)

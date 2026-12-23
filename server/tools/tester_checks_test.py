@@ -785,6 +785,8 @@ class RiftCombat(unittest.TestCase):
         class LongFight(self.Game):
             async def helper(self, command, kind, wait=4):
                 s = await super().helper(command, kind, wait)
+                if command == 'foes' and 3 < self.looks <= 38:
+                    return dict(foes=[dict(x=12, y=10, dist=2, onMe=True)])
                 if command != 'rift state' or not self.entered or self.looks <= 3:
                     return s
                 if self.looks <= 39 or self.blocked:

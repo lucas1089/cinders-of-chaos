@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 85
+HELPER_VERSION = 86
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -1584,6 +1584,38 @@ local function goalPath(player, probe)
 	return H.pathAnswer(here, g.goal, dirs, nil)
 end
 
+-- the way on foot to the nearest pack monster of a rift, or to the guardian, by the steps it takes and not by the straight line: the
+-- monster nearest by the straight line is often behind a wall, and another one is nearest a few steps on, so a bot walked to and fro
+-- (live run 51289617880: 1690 steps, 12 kills). nil when the run is not known here or nothing can be reached on this floor
+local function riftHuntPath(player, probe)
+	local run = ChaosRift.runOf and ChaosRift.runOf[player:getId()]
+	local g = probe.guide
+	if not run or type(g) ~= "table" or (g.area ~= "pack" and g.area ~= "boss") then
+		return nil
+	end
+	local here, goals = posOf(player:getPosition()), {}
+	for mid in pairs((g.area == "boss" and run.bossIds or run.aliveIds) or {}) do
+		local m = Monster(mid)
+		local at = m and m:getPosition()
+		if at and at.z == here.z then
+			goals[at.x .. "," .. at.y] = true
+		end
+	end
+	if not next(goals) then
+		return nil
+	end
+	local dirs, goal = H.walkSearch(here, function(x, y)
+		local tile = Tile(Position(x, y, here.z))
+		return tile and tile:getGround() and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_FLOORCHANGE)
+			and not tile:hasFlag(TILESTATE_TELEPORT)
+	end, function(x, y) return goals[x .. "," .. y] end)
+	if not dirs then
+		return nil
+	end
+	goal.z = here.z
+	return H.pathAnswer(here, goal, dirs, nil)
+end
+
 -- the way on foot to a fixed tile (a portal, the stone): next to it
 local function tilePath(player, dest)
 	local here = posOf(player:getPosition())
@@ -1834,7 +1866,10 @@ function commands.rift(player, arg)
 	if want.what == "path" then
 		local got, why
 		if probe.inside then
-			got, why = goalPath(player, probe)
+			got = riftHuntPath(player, probe)
+			if not got then
+				got, why = goalPath(player, probe)
+			end
 		else
 			why = "not inside a rift"
 		end
