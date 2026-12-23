@@ -345,6 +345,21 @@ Os pacotes e os prêmios da jornada mudam na página `Configs`. Um prêmio ligad
 
 Arquivos: `core/season_store.py`, `season.lua`, `season_gain.py`, `static/season.js`. `season_editor_test.py` testa numa cópia, com os testes do jogo sobre uma temporada 2.
 
+## Novidades (O1092)
+
+A página `Novidades` escreve a nota de atualização dos jogadores, em português e inglês lado a lado.
+
+1. **Montar rascunho.** Escolha o dia da última nota. A Forge compara o conteúdo daquele dia com o de agora e lista caçadas, monstros, chefes, magias, itens únicos e NPCs novos, magias que saíram e mudanças de vida.
+2. **Completar.** A aba `Mudanças` mostra os commits que mexeram no que o jogador recebe. Um clique põe o texto na nota, e a outra língua você escreve.
+3. **Conferir.** Enquanto você escreve, a página avisa o que o jogo recusaria: texto longo, língua faltando, palavra que trocamos, nome proibido. A prévia mostra a nota como no jogo.
+4. **Gravar.** Um rascunho fica só com a equipe. Ao desmarcar `Rascunho`, a nota sai no jogo, no Discord e no site na próxima atualização.
+
+Confira se o conteúdo novo já está ligado no servidor antes de publicar: a comparação vê os arquivos, e alguns sistemas ficam desligados por escolha.
+
+Numa cópia do git com histórico cortado, a comparação começa no commit mais antigo, e a página avisa.
+
+Arquivos: `core/news_store.py`, `static/news.js`. `news_test.py` testa com um repositório pequeno e todas as notas que já temos.
+
 ## Sons (O1091)
 
 A página `Sons` toca todos os sons do jogo com a força que eles têm nele, e muda o que não agrada.

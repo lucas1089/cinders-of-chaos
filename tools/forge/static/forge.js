@@ -21,6 +21,7 @@
     { id: 'study', g: 'art', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', g: 'check', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
     { id: 'health', g: 'check', pt: 'Saúde', en: 'Health', phase: 8, ready: true, descPt: 'O que falta, o que ninguém usa e o que está quebrado.' },
+    { id: 'news', g: 'check', pt: 'Novidades', en: 'News', phase: 8, ready: true, descPt: 'A nota de atualização para os jogadores, nas duas línguas, com o que mudou desde a última.' },
     { id: 'texts', g: 'check', pt: 'Textos', en: 'Texts', phase: 4, ready: true, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
     { id: 'ids', g: 'check', pt: 'Ids', en: 'IDs', phase: 4, ready: true, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
     { id: 'credits', g: 'check', pt: 'Créditos', en: 'Credits', phase: 7, ready: true, descPt: 'Leitura e validação de docs/CREDITS.md com gen_credits.py, áudio, QA, pacotes e configs.' },
@@ -41,6 +42,7 @@
     editor: 'M4 20l1-4L16 5l3 3L8 19zM13 8l3 3M14 20h6',
     hunt: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 1v4M12 19v4M1 12h4M19 12h4',
     campaign: 'M6 21V4M6 5c4-3 7 3 12 0v9c-5 3-8-3-12 0',
+    news: 'M4 5h13v14H6a2 2 0 01-2-2V5zM17 9h3v8a2 2 0 01-2 2M7.5 9h6M7.5 12.5h6M7.5 16h4',
     sounds: 'M4 9v6h4l5 4V5L8 9H4zM16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12',
     season: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2M4 4l3 2M20 4l-3 2',
     tree: 'M12 21v-7M12 14l-5-4M12 14l5-4M12 14V8M12 8a2 2 0 100-4 2 2 0 000 4M6 10a2 2 0 100-4 2 2 0 000 4M18 10a2 2 0 100-4 2 2 0 000 4',
@@ -220,6 +222,8 @@
       if (window.ForgeHunt) window.ForgeHunt.activate().catch((e) => toast(e.message, true));
     } else if (id === 'campaign') {
       if (window.ForgeCampaign) window.ForgeCampaign.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'news') {
+      if (window.ForgeNews) window.ForgeNews.activate().catch((e) => toast(e.message, true));
     } else if (id === 'sounds') {
       if (window.ForgeSounds) window.ForgeSounds.activate().catch((e) => toast(e.message, true));
     } else if (id === 'season') {

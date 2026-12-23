@@ -220,6 +220,11 @@ regras são as do servidor. Guia: `tools/forge/README.md` "Temporada (O1090)".
 A aba `Sons` toca cada som com a força do jogo, muda volume e espera, troca uma gravação e escolhe a voz de cada monstro.
 O corte usa o código dos geradores de som. Guia: `tools/forge/README.md` "Sons (O1091)".
 
+### 3.12 Novidades (O1092)
+
+A aba `Novidades` monta a nota de atualização com o que mudou no conteúdo desde a última, nas duas línguas.
+As regras são as do jogo e do site. Guia: `tools/forge/README.md` "Novidades (O1092)".
+
 ### 3.7.3 Calendário (O1087)
 
 A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, avisa quando dois caem juntos e deixa ver outra data de lançamento. Uso: `tools/forge/README.md` "Calendário (O1087)".
