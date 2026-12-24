@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import struct
 import sys
 import tempfile
@@ -76,6 +77,28 @@ class MapTests(unittest.TestCase):
         d = OtbmDoc(width=2048, height=2048, version=4)
         d.set((480, 480, 7), [0, 0, [501]])
         self.assertEqual(L.read_windows(d.to_bytes(), L.Kinds(facts), {501: 2})[(7, 10, 10)].cell[0], L.LIQUID)
+
+    def test_a_map_with_an_item_list_of_its_own(self) -> None:
+        """an item we have too counts as ours, another only shuts or opens its tile and is never a decoration"""
+        def node(sid: int, client: int, group: int, flags: int, colour: int = -1) -> bytes:
+            body = bytes([group]) + struct.pack("<IBHHBHH", flags, 0x10, 2, sid, 0x11, 2, client)
+            body += struct.pack("<BHH", 0x21, 2, colour) if colour >= 0 else b""
+            return b"\xfe" + re.sub(rb"([\xfd\xfe\xff])", lambda m: b"\xfd" + m.group(1), body) + b"\xff"
+        otb = b"\0\0\0\0\xfe\0" + b"".join((node(40001, 901, 1, 0), node(40002, 902, 1, 0, 179), node(40003, 903, 1, 1, 179), node(40004, 904, 0, 3),
+                                              node(40005, 905, 0, 1), node(65278, 906, 1, 1, 51))) + b"\xff"
+        self.assertEqual([r[0] for r in L.read_otb(otb)], [40001, 40002, 40003, 40004, 40005, 65278])
+        ice = L.BIOMES.index("gelo")
+        for client in (False, True):
+            k = L.Kinds(facts).with_otb(otb, {901: 1}, client)
+            d = OtbmDoc(width=2048, height=2048)
+            ids = [901, 902, 903, 904, 905, 906, 999] if client else [40001, 40002, 40003, 40004, 40005, 65278, 40999]
+            for x, i in enumerate(ids):
+                d.set((480 + x, 480, 7), [0, 0, [i]])
+            w = L.read_windows(d.to_bytes(), k)[(7, 10, 10)]
+            self.assertEqual(list(w.cell[:7]), [L.NATURE, L.NATURE, L.ROCK, L.WALL, 0, L.LIQUID, 0])
+            self.assertEqual((w.biome[1], w.items, w.unknown), (ice, [], 1))
+        with self.assertRaises(ValueError):
+            L.Kinds(facts).with_otb(b"no list", {})
 
     def test_cave_and_town(self) -> None:
         m, known = L.new_model(), set()
