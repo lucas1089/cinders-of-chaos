@@ -1171,7 +1171,7 @@ class EditorStore:
         out: List[Tuple[str, Callable[[], bytes], bool]] = []
 
         def add(name: str, size: int, reader: Callable[[], bytes], ours: bool = False) -> None:
-            if name.lower().endswith((".otbm", ".otbm.xz") + PICTURES) and size <= MAX_UPLOAD:
+            if name.lower().endswith((".otbm", ".otbm.xz", ".otmm") + PICTURES) and size <= MAX_UPLOAD:
                 out.append((os.path.basename(name), reader, ours))
 
         def zipped(zf: zipfile.ZipFile) -> None:
@@ -1203,7 +1203,7 @@ class EditorStore:
                 elif f.is_file():
                     add(f.name, f.stat().st_size, f.read_bytes)
         if not out:
-            raise ValueError("Nada para estudar: mande mapas .otbm, imagens ou um .zip com eles.")
+            raise ValueError("Nada para estudar: mande mapas .otbm, minimapas .otmm, imagens ou um .zip com eles.")
         return out
 
     def _teach(self, body: Dict[str, Any], raw: Optional[bytes], tick: Callable[[int, int], None]) -> Dict[str, Any]:
