@@ -273,7 +273,7 @@ O passo a passo, como root no servidor do jogo, depois do fim do beta:
 7. **Instalação do lançamento.** docs/LAUNCH.md seções 4, 11 e 13.
 
 O wipe do fim do beta é um passo de shell, como root. O dono decidiu em 22/12/2026 tirar o botão de wipe do app.
-O botão ainda está na `main`: cartão "Wipe de lançamento" no app Android e ação no app desktop. Não use nenhum dos dois neste passo.
+O cartão "Wipe de lançamento" saiu do app Android e a ação saiu do app desktop. Um app instalado antes disso ainda mostra o botão: não use.
 Ensaiar uma vez numa cópia restaurada antes: docs/LAUNCH.md seção 7 "Wipe rehearsal".
 
 ## 10. Equipe
@@ -314,7 +314,7 @@ Eventos que ficam sem ninguém olhando:
 
 ### 10.2 Quando ninguém está olhando
 
-- **Queda do jogo:** o systemd religa sozinho. A meta é voltar em até 7 segundos (dono, 22/12/2026). O código ainda não mudou na `main`.
+- **Queda do jogo:** o systemd religa sozinho. A meta é o motor ligar de novo em até 7 segundos (dono, 22/12/2026): no máximo 3 do aviso e 3 de espera. Depois disso ainda há o tempo de carregar o mapa.
 - **Jogo travado:** o vigia reinicia depois de 3 checagens sem resposta, cerca de 3 minutos.
 - **Banco de dados caído:** o failsafe reinicia o banco e depois o jogo.
 - **5 quedas em 15 minutos:** se houve atualização nas últimas 2 horas, a versão anterior volta sozinha. Sem atualização recente, só sai o aviso.

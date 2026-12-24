@@ -19,6 +19,7 @@ FILE="$DIR/crash-$STAMP.log"
 ls -1t "$DIR"/crash-*.log 2>/dev/null | tail -n +51 | xargs -r rm -f
 if [ -n "$CHAOS_ALERT_WEBHOOK" ] && command -v curl >/dev/null 2>&1; then
 	MSG="Cinders of Chaos: the game server stopped ($SERVICE_RESULT $EXIT_CODE $EXIT_STATUS) and is restarting. Log: $FILE"
-	curl -s -m 10 -H 'Content-Type: application/json' -d "{\"content\": \"$MSG\"}" "$CHAOS_ALERT_WEBHOOK" >/dev/null 2>&1
+	# systemd waits for this script before RestartSec: a slow webhook must not hold the restart past 7 s (gate B14)
+	curl -s -m 3 -H 'Content-Type: application/json' -d "{\"content\": \"$MSG\"}" "$CHAOS_ALERT_WEBHOOK" >/dev/null 2>&1
 fi
 exit 0

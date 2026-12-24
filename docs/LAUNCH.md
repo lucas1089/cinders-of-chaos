@@ -274,8 +274,8 @@ sudo systemctl enable --now chaos-server chaos-clientservices chaos-backup.timer
   files are not installed by `update-apply` (nor is there an admin-app button for it): after a release that changes
   them, copy them again and `systemctl daemon-reload`; the steps and the way back are in server/README.md "Server
   hardening (O196)", "Owner steps on the VPS".
-- **Crashes and hangs.** A crash (any stop that is not clean) is restarted 5 s later by `Restart=always`, without a
-  retry limit (`StartLimitIntervalSec=0`). Before that `server/tools/chaos_crashlog.sh` (`ExecStopPost`) keeps the
+- **Crashes and hangs.** A crash (any stop that is not clean) starts again within 7 s (gate B14) by `Restart=always`, without a
+  retry limit (`StartLimitIntervalSec=0`): at most 3 s for the alert, then `RestartSec=3`. The map load comes after that. First `server/tools/chaos_crashlog.sh` (`ExecStopPost`) keeps the
   last 200 console lines in `/var/log/chaos/crashes/crash-<time>.log` (newest 50 kept) and, when
   `CHAOS_ALERT_WEBHOOK` is set in `/etc/chaos/chaos.env` (a webhook that takes `{"content": ...}`, such as a Discord
   channel webhook), posts an alert. A clean stop (the daily server save, `systemctl stop`) records nothing. A hang,
@@ -510,8 +510,8 @@ sudo python3 -I /opt/chaos/repo/server/deploy/launch_wipe.py --db chaos_drill --
 sudo python3 -I /opt/chaos/repo/server/deploy/launch_wipe.py --db chaos_drill --verify
 sudo mysql -e "REVOKE ALL ON chaos_drill.* FROM 'chaos'@'localhost'; DROP DATABASE chaos_drill"
 ```
-Read the dry run, the owner decisions it lists and the checks at the end of `--execute`. The admin app has no button for
-the wipe (by design: a root shell step on the VPS); stopping and updating the server around it are Painel > Servidor and
+Read the dry run, the owner decisions it lists and the checks at the end of `--execute`. The admin apps have no button for
+the wipe (owner 2026-12-22: a root shell step on the VPS); stopping and updating the server around it are Painel > Servidor and
 Painel > Atualizar servidor.
 
 ### Clock rehearsal (O441)
