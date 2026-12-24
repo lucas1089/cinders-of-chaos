@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import shutil
 import sys
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +24,7 @@ TOOLS = REPO_DIR / "client" / "tools" / "sprites"
 sys.path[:0] = [str(FORGE_DIR), str(TOOLS)]
 
 import check_pair_test as cpt  # noqa: E402
+from core.atelier_store import AtelierStore  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
 from core.objects_store import ObjectsStore  # noqa: E402
@@ -249,6 +252,73 @@ class Assembler(unittest.TestCase):
         self.store.drop_trial()
         self.assertIsNone(self.store.trial())
         self.assertFalse((self.dir / "out" / "pair_objects").exists())
+
+    # ---------------------------------------------------------------- the workshop (O1116)
+    def atelier(self) -> AtelierStore:
+        """the workshop over the test pair: item 100 is a solid 1 x 1 floor (server 4100)"""
+        self.assertTrue(self.store.sprites._ensure_loaded())
+        solid = np.full((32, 32, 4), 255, np.uint8)
+        solid[..., :3] = np.random.default_rng(7).integers(60, 110, (32, 32, 3))
+        self.store.sprites._spr = SimpleNamespace(sprite=lambda _n: solid.copy())
+        ed = SimpleNamespace(lib={}, cat={"grounds": {"moor": {"items": [[4100, 3]], "z": 700, "borders": []}}, "borders": {}})
+        ed.library = lambda: json.loads(json.dumps(ed.lib))
+        ed.set_library = lambda v: setattr(ed, "lib", v)
+        ed.catalog = lambda: {**ed.cat, "library": ed.library()}
+        ed.facts = SimpleNamespace(client={4100: 100, 4101: 101}, load=lambda: None, get=lambda _sid: {"n": "moor floor"})
+        return AtelierStore(self.store, ed)
+
+    def test_a_ground_recoloured_with_its_edges(self) -> None:
+        at = self.atelier()
+        np.testing.assert_array_equal(at.draw({"item": 100})[0][..., 3], 255)
+        got = at.open(4100)
+        self.assertEqual((got["cid"], got["family"]["name"], got["family"]["items"], got["family"]["edge"]), (100, "moor", [[100, 3]], []))
+        cold = {"item": 100, "colour": {"tint": "3060c0", "much": 100}}
+        paint = [[4, 5, 3, "ff0000"], [6, 0, 2, ""]]
+        edge = [{**cold, "edge": {"piece": s, "seed": 3}} for s in at.rec.PIECES]
+        res = at.save({"fields": {"name": "Cold Moor", "name_pt": "Charco Frio"}, "family": {"items": [[{**cold, "paint": paint}, 3]], "edge": edge, "z": 701}})
+        self.assertEqual((res["brush"], res["ids"]), ("charco frio", list(range(110, 123))))
+        self.assertEqual([p.name for p in self.store.root.glob("*.png")], [], "no picture of the pair in the repository")
+        self.assertEqual(self.store.overview()["problems"], [])
+        lib = at.editor.lib
+        self.assertEqual((lib["grounds"]["charco frio"]["items"], lib["borders"]["charco frio"]), ([[4110, 3]], list(range(4111, 4123))))
+        o = self.store.overview()["lots"][0]["objects"][0]
+        self.assertEqual((o["key"], o["kind"], o["recipe"]["paint"]), ("cold_moor_g1", "ground", paint))
+        a = np.asarray(Image.open(io.BytesIO(self.store.picture("cold_moor_g1"))))
+        self.assertEqual((a[4, 6].tolist(), a[6, 0, 3]), ([255, 0, 0, 255], 0))
+        # the map editor draws them before the pair is built
+        thing, row = self.store.pending()[4111]
+        self.assertEqual((row["key"], thing.flags["clip"], len(thing.sprites)), ("cold_moor_n", True, 1))
+        self.assertTrue(thing.sprites[0][0, :, 3].all() and not thing.sprites[0][20:, :, 3].any())
+        # an object taken out: the brush follows the ids that moved
+        gone = at.remove("cold_moor_g1")
+        self.assertNotIn("charco frio", at.editor.lib["grounds"])
+        self.assertEqual(at.editor.lib["borders"]["charco frio"], list(range(4110, 4122)))
+        at.restore(gone["undo_entry"])
+        self.assertEqual(at.editor.lib, lib)
+        at.restore(res["undo_entry"])
+        self.assertEqual((self.store.overview()["lots"][0]["objects"], at.editor.lib), ([], {"grounds": {}, "borders": {}}))
+
+    def test_one_item_and_a_texture_of_ours(self) -> None:
+        at = self.atelier()
+        body = {"fields": {"name": "red moor", "name_pt": "charco rubro", "kind": "ground", "speed": 120, "offset": [0, 0]}, "recipes": [{"item": 100, "colour": {"hue": 90}}]}
+        self.assertEqual({k: v for k, v in at.save(body).items() if k in ("key", "id")}, {"key": "red_moor", "id": 110})
+        body["recipes"][0]["colour"] = {"light": -40}
+        body["fields"]["key"] = "red_moor"
+        self.assertEqual(at.save({**body, "replace": "red_moor"})["id"], 110)
+        self.assertEqual(len(self.store.overview()["lots"][0]["objects"]), 1)
+        tex = np.full((32, 64, 4), 255, np.uint8)
+        tex[..., :3] = np.random.default_rng(1).integers(40, 90, (32, 64, 3))
+        family = {"items": [[{"item": 0}, 5], [{"item": 1}, 1]], "edge": [{"item": 0, "edge": {"piece": s}} for s in at.rec.PIECES]}
+        own = {"fields": {"name": "ash bed", "name_pt": "leito de cinza"}, "family": family, "texture": png(tex), "from": "desenhada por nós", "ours": False}
+        with self.assertRaisesRegex(ValueError, "nossa"):
+            at.save(own)
+        self.assertEqual(at.save({**own, "ours": True})["ids"], list(range(111, 125)))
+        self.assertEqual(len(list(self.store.root.glob("*.png"))), 14)
+        self.assertEqual(self.store.overview()["problems"], [])
+        for bad, word in (({"recipes": [{"item": 100, "colour": {"hue": 999}}]}, "faixa"), ({"recipes": [{"item": 60000}]}, "não tem"), ({"recipes": [{"item": 5}], "texture": png(tex)}, "ladrilho"),
+                          ({"recipes": [{"item": 0}], "texture": png(tex[:16])}, "32 px"), ({"recipes": [{"item": 100, "paint": [[40, 0, 1, "ffffff"]]}]}, "fora da folha")):
+            with self.assertRaisesRegex(ValueError, word):
+                at.render(bad)
 
 
 if __name__ == "__main__":

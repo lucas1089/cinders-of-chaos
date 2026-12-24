@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 from .config import ForgeConfig, ensure_under
@@ -45,6 +46,7 @@ class ObjectsStore:
         self.table = self.repo / "server" / "data" / "items" / "forge_objects.csv"
         self._lock = threading.RLock()
         self._mod: Any = None
+        self._pending: Any = None
 
     @property
     def fo(self) -> Any:
@@ -134,6 +136,18 @@ class ObjectsStore:
 
     def _picture(self, spec: Dict[str, Any]) -> Tuple[Any, Dict[str, Any], List[str]]:
         np, Image = _libs()
+        if spec.get("recipe"):  # drawn from the pair again at the build: the lot keeps no picture (O1116)
+            self.fo
+            import forge_recipes as R
+            if not self.sprites._ensure_loaded():
+                raise ValueError("Aponte a pasta do par (Tibia.dat e Tibia.spr) em Ajustes.")
+            bad = R.errors(spec["recipe"])
+            if bad:
+                raise ValueError("A receita não serve: " + "; ".join(bad) + ".")
+            with self.sprites._lock:
+                sheet, nums = R.render(self.sprites._dat, self.sprites._spr, spec["recipe"])
+            nums.pop("flags")
+            return sheet, {**nums, "cat": "item", "from": f"item {spec['recipe']['item']} do par, mudado no ateliê da Forge", "recipe": spec["recipe"]}, []
         if spec.get("slug"):
             sheet, auto, notes = self._studio_sheet(str(spec["slug"]))
         else:
@@ -291,12 +305,14 @@ class ObjectsStore:
         elif auto:
             o["ms"] = o["ms"][:len(o["frames"])]
         if cat == "item":
-            o["patterns"] = f.get("patterns")
+            o["patterns"] = auto.get("patterns") or f.get("patterns")
+            if auto.get("recipe"):
+                o["recipe"] = auto["recipe"]
             o.update({k: f[k] for k in OPTIONAL if f.get(k) is not None})
         elif cat not in self.fo.FX:
             o["layers"] = auto.get("layers", f.get("layers"))
         o["from"] = auto.get("from") or f.get("from")
-        o["owner"] = "%s: é arte nossa" % time.strftime("%Y-%m-%d") if spec.get("slug") or spec.get("ours") is True else ""
+        o["owner"] = "%s: receita, a arte já está no par" % time.strftime("%Y-%m-%d") if auto.get("recipe") else "%s: é arte nossa" % time.strftime("%Y-%m-%d") if spec.get("slug") or spec.get("ours") is True else ""
         bad = [b for b in self.fo.object_errors(o) if not b.startswith("falta ")]
         for k, word in (("name", "o nome em inglês"), ("name_pt", "o nome em português"), ("from", "de onde veio a arte")):
             if not isinstance(o[k], str) or not o[k].strip():
@@ -389,12 +405,8 @@ class ObjectsStore:
             data = self._read()
             lot = self._open_lot(data)
             old = str(spec.get("replace") or "")
-            for q in data["lots"]:
-                for other in q["objects"]:
-                    if other["key"] != old and (other["key"] == o["key"] or (other["cat"], other["name"].lower()) == (o["cat"], o["name"].lower())):
-                        raise ValueError(f"Já existe um objeto com essa chave ou esse nome: {other['key']}.")
-            raw = self._png(sheet)
-            o["sha256"] = hashlib.sha256(raw).hexdigest()
+            self._free(data, o, old)
+            raw = self._sign(o, sheet)
             pictures: Dict[str, Optional[bytes]] = {}
             if old:
                 at = next((n for n, q in enumerate(lot["objects"]) if q["key"] == old), None)
@@ -410,6 +422,89 @@ class ObjectsStore:
             entry = self._write(data, pictures)
             return {"ok": True, "key": o["key"], "id": dict((q["key"], i) for q, i in self.fo.with_ids(lot))[o["key"]], "pair": lot["pair"], "notes": notes, "undo_entry": entry}
 
+    @staticmethod
+    def _free(data: Dict[str, Any], o: Dict[str, Any], old: str = "") -> None:
+        for q in data["lots"]:
+            for other in q["objects"]:
+                if other["key"] != old and (other["key"] == o["key"] or (other["cat"], other["name"].lower()) == (o["cat"], o["name"].lower())):
+                    raise ValueError(f"Já existe um objeto com essa chave ou esse nome: {other['key']}.")
+
+    def _sign(self, o: Dict[str, Any], sheet: Any) -> Optional[bytes]:
+        """the digest into the object; the PNG to keep, None for a recipe"""
+        if o.get("recipe"):
+            o["sha256"] = self.fo.digest_of(sheet)
+            return None
+        raw = self._png(sheet)
+        o["sha256"] = hashlib.sha256(raw).hexdigest()
+        return raw
+
+    def save_many(self, specs: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """new objects in one go, all or none"""
+        with self._lock:
+            data = self._read()
+            lot = self._open_lot(data)
+            pictures: Dict[str, Optional[bytes]] = {}
+            made = []
+            for spec in specs:
+                o, sheet, bad, _notes = self._object(spec)
+                if bad:
+                    raise ValueError(f"{o.get('name_pt') or o.get('key')}: " + " ".join(bad[:3]))
+                self._free(data, o)
+                pictures[o["key"]] = self._sign(o, sheet)
+                lot["objects"].append(o)
+                made.append(o["key"])
+            entry = self._write(data, pictures)
+            ids = dict((q["key"], i) for q, i in self.fo.with_ids(lot))
+            return {"ok": True, "keys": made, "ids": [ids[k] for k in made], "pair": lot["pair"], "undo_entry": entry}
+
+    def pending(self) -> Dict[int, Tuple[Any, Dict[str, Any]]]:
+        """the items of the lots this pair does not hold yet, as things of a pair whose sprites are the pixels themselves: {server id: (thing, object)}"""
+        with self._lock:
+            path = self.root / "objects.json"
+            if not path.is_file() or not self.sprites._ensure_loaded():
+                return {}
+            stamp = (path.stat().st_mtime_ns, id(self.sprites._dat))
+            if self._pending and self._pending[0] == stamp:
+                return self._pending[1]
+            out: Dict[int, Tuple[Any, Dict[str, Any]]] = {}
+            for lot in self._read()["lots"]:
+                for o, i in self.fo.with_ids(lot):
+                    if o["cat"] != "item" or i <= self.sprites._dat.counts[0]:
+                        continue
+                    try:
+                        out[i + self.fo.SERVER_OFFSET] = (self._thing(o), o)
+                    except (ValueError, OSError, SystemExit):
+                        continue  # the pair of this computer is not the one the recipe came from
+            self._pending = (stamp, out)
+            return out
+
+    def _thing(self, o: Dict[str, Any]) -> Any:
+        sheet = self._sheet_of(o)
+        W, H, (px, py), n = o["w"] * 32, o["h"] * 32, o["patterns"], o["frames"][0]
+        t = SimpleNamespace(w=o["w"], h=o["h"], layers=1, px=px, py=py, pz=1, phases=n, flags={}, anim=None, sprites=[None] * (px * py * n * o["w"] * o["h"]))
+        t.anim = (0, 0, 0, [o["ms"][0]] * n) if n > 1 else None
+        for word in self.fo.dat_flags(o).split():
+            k, *v = word.split(":")
+            t.flags[k] = True if not v else int(v[0]) if len(v) == 1 else tuple(int(q) for q in v)
+        for f in range(n):
+            for y in range(py):
+                for x in range(px):
+                    for hh in range(o["h"]):
+                        for ww in range(o["w"]):
+                            y0, x0 = (y * px + x) * H + (o["h"] - 1 - hh) * 32, f * W + (o["w"] - 1 - ww) * 32
+                            t.sprites[self.sprites._datspr.sprite_index(t, x, y, 0, 0, f, ww, hh)] = sheet[y0:y0 + 32, x0:x0 + 32].copy()
+        return t
+
+    def _sheet_of(self, o: Dict[str, Any]) -> Any:
+        """the sheet of a kept object"""
+        np, Image = _libs()
+        if not o.get("recipe"):
+            return np.asarray(Image.open(ensure_under(self.root / f"{o['key']}.png", self.root)).convert("RGBA"))
+        if not self.sprites._ensure_loaded():
+            raise ValueError("Aponte a pasta do par (Tibia.dat e Tibia.spr) em Ajustes.")
+        with self.sprites._lock:
+            return self.fo.draw_recipe(self.sprites._dat, self.sprites._spr, o)
+
     def remove(self, key: str) -> Dict[str, Any]:
         with self._lock:
             data = self._read()
@@ -424,8 +519,14 @@ class ObjectsStore:
             return {"ok": True, "moved": moved, "undo_entry": entry}
 
     def picture(self, key: str) -> bytes:
-        if not any(o["key"] == key for q in self._read()["lots"] for o in q["objects"]):
+        o = next((o for q in self._read()["lots"] for o in q["objects"] if o["key"] == key), None)
+        if o is None:
             raise KeyError(f"objeto desconhecido: {key}")
+        if o.get("recipe"):
+            try:
+                return self._png(self._sheet_of(o))
+            except SystemExit as exc:
+                raise ValueError("O par deste computador não é o par de onde a receita saiu.") from exc
         return ensure_under(self.root / f"{key}.png", self.root).read_bytes()
 
     # ---------------------------------------------------------------- the pair

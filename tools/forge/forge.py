@@ -71,6 +71,9 @@ STATIC_FILES = {
     "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
     "pair.js": ("pair.js", "application/javascript; charset=utf-8"),
     "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
+    "atelier.js": ("atelier.js", "application/javascript; charset=utf-8"),
+    "editor_review.js": ("editor_review.js", "application/javascript; charset=utf-8"),
+    "editor_tools.js": ("editor_tools.js", "application/javascript; charset=utf-8"),
     "refine.js": ("refine.js", "application/javascript; charset=utf-8"),
     "publish.js": ("publish.js", "application/javascript; charset=utf-8"),
     "play.js": ("play.js", "application/javascript; charset=utf-8"),
@@ -100,6 +103,7 @@ from core.monsters import MonsterStore  # noqa: E402
 from core.npcs_store import NpcStore  # noqa: E402
 from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
+from core.atelier_store import AtelierStore  # noqa: E402
 from core.objects_store import ObjectsStore  # noqa: E402
 from core.refine_store import RefineStore  # noqa: E402
 from core.pair_store import PairStore  # noqa: E402
@@ -170,6 +174,8 @@ class ForgeApp:
         self.calendar = CalendarStore(self.cfg)
         self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
+        self.editor.facts.pending = self.objects.pending
+        self.atelier = AtelierStore(self.objects, self.editor)
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
             self.play = PlayStore(self.cfg, self.jobs)
         self.play.cfg = self.cfg
@@ -237,7 +243,7 @@ class ForgeApp:
                 res["undo_count"] = self.undo_count()
                 return res
             if kind == "object":
-                res = self.objects.restore(payload)
+                res = self.atelier.restore(payload)
                 res["undo_count"] = self.undo_count()
                 return res
             if kind in self.plans:
@@ -671,6 +677,9 @@ def _make_handler(app: ForgeApp):
                 if path == "/api/objects":
                     self._send_json(app.objects.overview())
                     return
+                if path == "/api/atelier/open":
+                    self._send_json(app.atelier.open(int(q("id", "0") or 0)))
+                    return
                 if path == "/api/objects/picture":
                     self._send_bytes(app.objects.picture(q("key", "")), "image/png", 200)
                     return
@@ -1066,8 +1075,11 @@ def _make_handler(app: ForgeApp):
                 if path == "/api/objects/check":
                     self._send_json(app.objects.check(body))
                     return
-                if path in ("/api/objects/save", "/api/objects/remove"):
-                    res = app.objects.save(body) if path.endswith("/save") else app.objects.remove(str(body.get("key") or ""))
+                if path == "/api/atelier/render":
+                    self._send_json(app.atelier.render(body))
+                    return
+                if path in ("/api/objects/save", "/api/objects/remove", "/api/atelier/save"):
+                    res = app.atelier.save(body) if path == "/api/atelier/save" else app.objects.save(body) if path.endswith("/save") else app.atelier.remove(str(body.get("key") or ""))
                     app.record_undo("object", res.pop("undo_entry"))
                     res["undo_count"] = app.undo_count()
                     self._send_json(res)

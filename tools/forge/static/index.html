@@ -742,6 +742,7 @@
               <button id="btn-spr-sv-studio" class="btn-chip active" type="button">Catálogo / Revisão</button>
               <button id="btn-spr-sv-pair" class="btn-chip" type="button">Par (.dat/.spr)</button>
               <button id="btn-spr-sv-objects" class="btn-chip" type="button">Montar objeto</button>
+              <button id="btn-spr-sv-atelier" class="btn-chip" type="button">Ateliê</button>
             </div>
             <div class="chip-row">
               <span class="badge mono">OWN_ART travado</span>
@@ -855,6 +856,8 @@
 
           <!-- Sub-view 3: pair object assembler (O1075), drawn by objects.js -->
           <div id="spr-view-objects" class="hidden"></div>
+          <!-- Sub-view 4: the sprite workshop (O1116), drawn by atelier.js -->
+          <div id="spr-view-atelier" class="hidden"></div>
 
           <!-- Sub-view 2: Pair Browser & facing.csv -->
           <div id="spr-view-pair" class="hidden" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px">
@@ -1434,17 +1437,20 @@
   <script src="/static/editor_learned.js"></script>
   <script src="/static/editor_build.js"></script>
   <script src="/static/editor_boss.js"></script>
+  <script src="/static/editor_review.js"></script>
   <script src="/static/editor_view.js"></script>
   <script src="/static/editor_fx.js"></script>
   <script src="/static/editor.js"></script>
   <script src="/static/editor_more.js"></script>
   <script src="/static/editor_studio.js"></script>
   <script src="/static/editor_extras.js"></script>
+  <script src="/static/editor_tools.js"></script>
   <script src="/static/study.js"></script>
   <script src="/static/pair.js"></script>
   <script src="/static/sprites.js"></script>
   <script src="/static/refine.js"></script>
   <script src="/static/objects.js"></script>
+  <script src="/static/atelier.js"></script>
   <script src="/static/looks.js"></script>
   <script src="/static/play.js"></script>
   <script src="/static/publish.js"></script>
