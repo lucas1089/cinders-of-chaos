@@ -477,6 +477,30 @@ Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e le
 - Nenhum arquivo comprado, doado ou de `study_dirs` sai da máquina; perfis salvos em `tools/forge/data/*_profile.json` guardam apenas estatísticas agregadas (sem caminhos ou nomes externos).
 - A Forge não fala com o VPS nem faz deploy automático; operações de produção continuam no app de admin.
 
+### Revisar, decorar por regras e o ateliê (O1116)
+
+No editor de mapas:
+
+- **Revisar composição** lê a seleção, ou a área à vista, e dá uma nota de 0 a 100. Aponta bordas retas, migalhas de chão, peças iguais lado a lado ou em fila, porta apertada, chão vazio ou cheio demais, subsolo escuro e preto à vista. Corrige um tipo ou todos, com prévia, e recusa a correção que fecharia uma passagem.
+- **Decorar por regras** põe coisas no mapa por uma lista sua: o que nasce, em que chão, quanto, a que distância. Começa de um tema. Os conjuntos ficam na sua biblioteca.
+- **Recortes guardados** guarda um pedaço do mapa, com andares e criaturas, e mostra a foto dele. Um clique cola em qualquer mapa.
+- **Passeio de câmera** passa por pontos marcados, ou pela trilha da seleção, e grava um vídeo.
+- **Botão direito** em um tile: `Achar iguais no mapa` e `Abrir no ateliê`. A busca e a troca de itens também escolhem **pela imagem**.
+- **Ajustes da borda > Chãos sem borda entre si** junta dois chãos que devem se encostar sem peça de borda.
+- Cinco geradores: Palácio espelhado, Fortaleza sobre a lava, Rosto de demônio, Cidade redonda em ruínas e Arena em estrela.
+- Se a Forge fechar sem gravar, ela oferece as edições perdidas na próxima vez que você abrir o mapa. Um mapa novo já nasce gravado no disco.
+
+Em **Sprites > Ateliê**:
+
+- Abra um item pelo id. Mude matiz, saturação, brilho, contraste e temperatura, use uma cor pronta ou mexa só em uma faixa de cor. `Ver o original` compara enquanto você segura.
+- Pinte por cima com lápis, borracha, balde, conta-gotas, linha e retângulo.
+- Se o item é de um chão, tudo vale para o chão inteiro e as 12 bordas. As bordas novas são feitas do próprio chão. `Guardar chão e pincel` cria os itens do próximo par e o pincel em `Minhas`, e o editor de mapas já os desenha antes de o par ser montado.
+- Uma textura nossa, em PNG de 32 px de altura, vira chão do mesmo jeito.
+
+A arte do par nunca vai para o repositório. O `objects.json` guarda só a receita: o item de origem, a mudança de cor, o formato da borda e os pixels que você pintou. `client/tools/sprites/forge_recipes.py` desenha a figura na montagem e recusa um par cuja figura de origem mudou.
+
+Um PNG solto em cima de `Montar objeto` ou do ateliê abre direto nele.
+
 ## Módulos CLI da Central de Estudo (§10.2)
 
 Cada módulo roda sozinho em modo somente leitura e imprime estatísticas agregadas (sem nomes ou caminhos externos):

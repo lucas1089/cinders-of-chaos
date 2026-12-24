@@ -1,4 +1,4 @@
-/* Cinders Forge map editor, more generators (O1068): dungeons, land, hunts, buildings, towns, boss arenas and places for the seasons.
+/* Cinders Forge map editor, more generators (O1068, O1116): dungeons, land, hunts, buildings, towns, boss arenas and places for the seasons.
    Each one fills a Plan of editor_gen.js; `join` keeps every open cell reachable. Runs in the browser and in node. */
 (function (root) {
   'use strict';
@@ -143,6 +143,91 @@
   def('chefe_cruz', B, 'Arena em cruz', (w, h, r, o) => arena(w, h, r, o, (p, cx, cy) => { const a = Math.max(4, Math.round(w * 0.24)), b = Math.max(4, Math.round((h - 4) * 0.24)); shell(p, (x, y) => y < h - 4 && (Math.abs(x - cx) <= a || Math.abs(y - cy) <= b)); }, (p, cx, cy) => both(p, (m) => p.add(m(2), cy, 'light'))), boss);
   def('chefe_natural', B, 'Covil natural', (w, h, r, o) => { const s = r.int(1, 1e6), p = new Plan(w, h, 1, ROCK), cx = w >> 1, cy = (h - 4) >> 1; all(p, (x, y) => (x > 1 && y > 1 && x < w - 2 && y < h - 2 && blob(x, y, cx, cy, w * 0.42, h * 0.38, s, 0.35) ? FLOOR : null)); p.rect(cx - 1, cy, cx + 1, h - 3, FLOOR); p.boss = [cx, cy]; for (const [a, b] of [[0, 0], ...N8]) p.keep.add(p.k(cx + a, cy + b, 0)); scatter(p, r, ['ossos', 'estalagmite', 'pedra'], (w * h) / 120, (x, y) => Math.hypot(x - cx, y - cy) > Math.min(w, h) * 0.26); p.entry = [cx, h - 3, 0]; return join(p, r, 6, 3); }, { rock: true, min: 17 });
   def('chefe_ilhas', B, 'Arena sobre o abismo', (w, h, r, o) => { const p = new Plan(w, h, 1, WATER), cx = w >> 1, cy = (h - 4) >> 1; p.solid = WATER; all(p, (x, y) => (Math.hypot((x - cx) / (w / 2 - 1), (y - cy) / ((h - 4) / 2 - 1)) <= 0.86 ? FLOOR : null)); p.disc(cx, cy, Math.min(w, h) * 0.16, ALT); p.rect(cx - 1, cy, cx + 1, h - 1, PATH); p.boss = [cx, cy]; for (const [a, b] of [[0, 0], ...N8]) p.keep.add(p.k(cx + a, cy + b, 0)); ringOf(p, cx, cy, 6, w * 0.34, h * 0.28, 'light', 0.5); p.entry = [cx, h - 1, 0]; return join(p, r, 4, 3); }, boss);
+
+  // ---------------------------------------------------------------- big shapes (O1116): a palace in mirror, a keep over lava, a demon's face, a round ruined town, a star
+  const oct = (x, y, cx, cy, a, b) => Math.max(Math.abs(x - cx) / a, Math.abs(y - cy) / b, (Math.abs(x - cx) / a + Math.abs(y - cy) / b) * 0.7) <= 1;
+  /** a union of rooms: `list` of tests (x, y); the rim of the union is wall, `out(x, y)` fills what lies outside */
+  const union = (p, list, out) => { const inside = (x, y) => x >= 0 && y >= 0 && x < p.w && y < p.h && list.some((t) => t(x, y)); all(p, (x, y) => (inside(x, y) ? null : out(x, y))); return shell(p, inside); };
+  const box = (x0, y0, x1, y1) => (x, y) => x >= x0 && y >= y0 && x <= x1 && y <= y1;
+  /** a floor pattern: a disc with a cross of the other floor in it */
+  const rosette = (p, cx, cy, q) => { p.disc(cx, cy, q, ALT, 0, (x, y) => p.open(x, y)); if (q > 2.5) for (let i = 1; i < q; i++) for (const [a, b] of N4) if (p.get(cx + a * i, cy + b * i) === ALT) p.set(cx + a * i, cy + b * i, FLOOR); };
+  def('palacio_espelhado', S, 'Palácio espelhado', (w, h, r) => {
+    const p = new Plan(w, h, 1, VOID), cx = (w - 1) / 2, mid = Math.round(cx), s = r.int(1, 1e6), X = (k) => Math.round(cx * (1 - k)), Y = (k) => Math.round((h - 1) * k), sx = Math.max(3, w * 0.125), sy = Math.max(3, h * 0.12), hy = Y(0.47), lane = w > 50 ? 2 : 1;
+    const wings = [[X(0.7), Y(0.27)], [X(0.7), Y(0.62)]], south = [X(0.5), Y(0.84)], rooms = [(x, y) => oct(x, y, cx, hy, w * 0.19, h * 0.24), box(X(0.55), Y(0.05), w - 1 - X(0.55), Y(0.2)), (x, y) => oct(x, y, cx, Y(0.85), w * 0.13, h * 0.13)];
+    both(p, (m) => {
+      for (const [a, b] of wings) { rooms.push((x, y) => oct(x, y, m(a), b, sx, sy)); const l = Math.min(m(a), m(X(0.3))), q = Math.max(m(a), m(X(0.3))); rooms.push(box(l, b - lane - 1, q, b + lane + 1)); }
+      const l = Math.min(m(south[0]), mid), q = Math.max(m(south[0]), mid); rooms.push((x, y) => oct(x, y, m(south[0]), south[1], Math.max(3, w * 0.08), Math.max(3, h * 0.07)), box(l, south[1] - lane - 1, q, south[1] + lane + 1));
+      rooms.push(box(m(X(0.52)) - lane - 1, Y(0.12), m(X(0.52)) + lane + 1, Y(0.3)));
+    });
+    rooms.push(box(mid - lane - 1, Y(0.12), mid + lane + 1, Y(0.9)));
+    const bank = (x, y) => { const e = Math.min(x, y, w - 1 - x, h - 1 - y); return noise(Math.abs(x - cx), y, 7, s) + e * 0.02 > 0.52 ? WATER : GARDEN; };
+    union(p, rooms, bank); p.solid = WATER;
+    p.disc(mid, hy, Math.min(w * 0.13, h * 0.16), PATH, 0, (x, y) => p.open(x, y)); rosette(p, mid, hy, Math.min(w, h) * 0.1); p.add(mid, hy, 'fonte');
+    rosette(p, mid, Y(0.85), Math.min(w, h) * 0.06); p.rect(mid, Y(0.08), mid, Y(0.18), ALT); p.add(mid, Y(0.08), 'throne');
+    both(p, (m) => {
+      for (const [i, [a, b]] of wings.entries()) { rosette(p, m(a), b, Math.min(sx, sy) * 0.6); p.add(m(a), b, i ? 'cristal' : 'altar'); p.add(m(Math.round(a - sx * 0.55)), b, 'light'); }
+      if (h > 44) { const a = m(X(0.28)), b = m(X(0.16)); p.rect(Math.min(a, b), Y(0.1), Math.max(a, b), Y(0.14), WATER); }
+      p.add(m(X(0.12)), Math.round(hy - h * 0.15), 'pillar'); p.add(m(X(0.12)), Math.round(hy + h * 0.15), 'pillar'); p.add(m(X(0.26)), hy + 3, 'light'); p.add(m(south[0]), south[1], 'statue');
+    });
+    return end(gate(p, mid, 1), r, 5);
+  }, { min: 34 });
+  def('fortaleza_lava', S, 'Fortaleza sobre a lava', (w, h, r) => {
+    const p = new Plan(w, h, 1, VOID), X = (k) => Math.round((w - 1) * k), Y = (k) => Math.round((h - 1) * k), s = r.int(1, 1e6), flip = r() < 0.5, F = (x) => (flip ? w - 1 - x : x), cx = X(0.47), hub = [cx, Y(0.45)], q = Math.max(5, Math.min(w, h) * 0.13), t = 2;
+    const way = (a, b, c, d) => box(Math.min(a, c) - t, Math.min(b, d) - t, Math.max(a, c) + t, Math.max(b, d) + t), east = [X(0.82), Y(0.45)], gx = Math.max(4, w * 0.1), rx0 = X(0.1), rx1 = X(0.4), ry = Y(0.7), rh = Math.max(4, Math.round(h * 0.13));
+    const list = [(x, y) => Math.hypot(x - hub[0], y - hub[1]) <= q, (x, y) => oct(x, y, cx, Y(0.16), Math.max(6, w * 0.13), Math.max(5, h * 0.13)), way(cx, Y(0.16), cx, Y(0.7)), way(X(0.13), Y(0.2), cx, Y(0.2)), way(X(0.13), Y(0.2), X(0.13), ry), way(X(0.13), Y(0.45), cx, Y(0.45)), way(cx, Y(0.45), east[0], east[1]), way(X(0.13), ry, east[0], ry), way(east[0], east[1], east[0], ry), (x, y) => oct(x, y, east[0], east[1], gx, Math.max(4, h * 0.12)), (x, y) => oct(x, y, cx, ry, Math.max(4, w * 0.07), Math.max(4, h * 0.07)), box(rx0 - t, ry - rh, rx1, ry + rh)];
+    union(p, list.map((f) => (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && f(F(x), y)), (x, y) => (noise(x, y, 6, s) > 0.7 && x > 1 && y > 1 && x < w - 2 && y < h - 2 ? GARDEN : WATER)); p.solid = WATER;
+    // the rooms on both sides of the lower walk
+    const wall = (x, y) => { if (p.open(F(x), y)) p.set(F(x), y, WALL); }, a0 = rx0 + 1, a1 = rx1 - 1, step = Math.max(5, Math.round((a1 - a0) / 3));
+    for (let x = rx0 - t; x <= rx1; x++) { wall(x, ry - t); wall(x, ry + t); }
+    for (let x = rx0 - t + step; x < rx1 - 2; x += step) for (let y = ry - rh; y <= ry + rh; y++) if (Math.abs(y - ry) > t) wall(x, y);
+    for (let x = rx0 - t; x < rx1 - 2; x += step) for (const y of [ry - t, ry + t]) { const d = Math.min(rx1 - 1, x + (step >> 1)); if (p.get(F(d), y) === WALL) p.set(F(d), y, DOOR); p.add(F(d), y + Math.sign(y - ry) * (rh - t - 1), r.pick(['caixa', 'barril', 'shelf_h', 'forno', 'mesa'])); }
+    p.rect(F(X(0.13)) - 1, Math.min(Y(0.2), ry), F(X(0.13)) + 1, ry, FLOOR); // the west walk stays open through the rooms
+    // two lava half moons in the hub, a channel to the throne
+    for (const e of [-1, 1]) p.disc(F(hub[0]), hub[1], q * 0.55, WATER, 0, (x, y) => (x - F(hub[0])) * e > 1.4 && Math.hypot(x - F(hub[0]), y - hub[1]) < q * 0.55);
+    p.rect(F(cx), Y(0.13), F(cx), Math.round(hub[1] - q - 1), h > 44 ? WATER : ALT); p.add(F(cx), Y(0.09), 'throne'); p.rect(F(cx) - 1, Y(0.08), F(cx) + 1, Y(0.1), ALT);
+    for (const e of [-3, 3]) { p.add(F(cx) + e, Y(0.12), 'light'); p.add(F(cx) + e, Y(0.2), 'pillar'); p.add(F(east[0]) + e, east[1] - 2, 'cristal'); p.add(F(cx) + e, ry, 'light'); }
+    p.add(F(east[0]), east[1], 'altar'); p.cut = PATH; for (let x = F(cx), y = ry; y < h; y++) if (p.get(x, y) === WALL) { p.set(x, y, DOOR); break; }
+    return end(p, r, 7);
+  }, { min: 38 });
+  def('rosto_demonio', L, 'Rosto de demônio', (w, h, r) => {
+    const p = land(w, h, WATER), s = r.int(1, 1e6), cx = (w - 1) / 2, V = (y) => (y / (h - 1)) * 2 - 1, n = (x, y, k) => (noise(x, y, 4, s) - 0.5) * k; p.solid = WATER;
+    const face = (x, y) => {
+      const u = Math.abs((x - cx) / (w / 2)), v = V(y), q = n(x, y, 0.16), skull = Math.hypot(u / 0.62, (v + 0.2) / 0.62) + q < 1, cheek = Math.hypot((u - 0.36) / 0.3, (v - 0.22) / 0.26) + q < 1, jaw = Math.hypot(u / 0.66, (v - 0.36) / 0.58) + q < 1 && Math.hypot(u / 0.5, (v - 0.22) / 0.42) + q > 1 && v > 0.3;
+      const horn = Math.hypot((u - 0.62) / 0.36, (v + 0.95) / 0.62) + q < 1 && Math.hypot((u - 0.52) / 0.32, (v + 1.14) / 0.6) > 1 && v < -0.25;
+      if (!(skull || cheek || jaw || horn)) return u < 0.97 && Math.abs(v) < 0.95 && noise(x, y, 3.4, s + 7) > 0.8 ? ALT : null;
+      const slant = v + 0.02 + (0.32 - u) * 0.42; // the eyes fall towards the nose
+      if (!jaw && Math.hypot((u - 0.32) / 0.2, slant / 0.13) < 1) return Math.hypot((u - 0.3) / 0.06, slant / 0.06) < 1 ? ALT : null;
+      if (!jaw && u < 0.03 + (v - 0.04) * 0.62 && u > 0.012 && v > 0.04 && v < 0.27) return null; // the nose
+      if (!jaw && v > 0.34 && v < 0.62) { const tooth = Math.abs(((u * 9) % 1) - 0.5) * 2; return v < 0.36 + 0.16 * tooth ? FLOOR : null; } // the upper teeth
+      if (skull && v < 0 && u > 0.1 && Math.abs(slant + 0.17) < 0.045) return ALT; // the brow
+      return skull && x > cx && Math.abs(u - 0.3 - v * 0.12 - n(x, y, 0.1)) < 0.012 && v < -0.2 ? null : noise(x, y, 5, s + 3) > 0.72 ? ALT : FLOOR;
+    };
+    all(p, face);
+    const spotAt = (v, k, name) => { const y = Math.round(((v + 1) / 2) * (h - 1)), x = Math.round(cx), q = Math.max(2, Math.min(w, h) * k); p.disc(x, y, q, GARDEN, 0, (a, b) => a > 0 && b > 0 && a < w - 1 && b < h - 1); p.notes.push([x, y, name]); return [x, y]; };
+    spotAt(-0.45, 0.13, 'Chefe na testa'); const chin = spotAt(0.84, 0.07, 'Chefe no queixo'); p.cut = PATH;
+    return packs(join(scatter(p, r, ['ossos', 'pedra', 'estalagmite'], (w * h) / 130, (x, y) => p.get(x, y) !== GARDEN), r, Math.max(6, Math.round((w * h) / 500)), 3), 3.2, ...chin);
+  }, { min: 40 });
+  def('cidade_caida', S, 'Cidade redonda em ruínas', (w, h, r) => {
+    const p = new Plan(w, h, 1, VOID), cx = w >> 1, cy = h >> 1, s = r.int(1, 1e6), a = w / 2 - 2, b = h / 2 - 2, d = (x, y) => Math.hypot((x - cx) / a, (y - cy) / b), used = [], big = Math.min(w, h) > 60;
+    all(p, (x, y) => (d(x, y) > 1 ? (noise(x, y, 7, s + 9) > 0.8 ? ROCK : GARDEN) : null)); shell(p, (x, y) => d(x, y) <= 1, FLOOR);
+    all(p, (x, y) => (p.get(x, y) === FLOOR && noise(x, y, 6, s) > 0.62 ? GARDEN : null));
+    for (const [i, j] of N4) { const x = cx + Math.round(i * a), y = cy + Math.round(j * b), t = 3; const x0 = Math.max(0, Math.min(w - 2 * t - 1, x - t)), y0 = Math.max(0, Math.min(h - 2 * t - 1, y - t)); p.room(x0, y0, x0 + 2 * t, y0 + 2 * t); if (i) { p.set(x0, y0 + t, DOOR); p.set(x0 + 2 * t, y0 + t, DOOR); } else { p.set(x0 + t, y0, DOOR); p.set(x0 + t, y0 + 2 * t, DOOR); } p.add(x0 + 1, y0 + 1, 'light'); used.push([x0, y0, x0 + 2 * t, y0 + 2 * t]); }
+    const hw = big ? 6 : 4, h0 = Math.round(h * 0.2), h1 = Math.round(h * 0.42), hall = [cx - hw, h0, cx + hw, h1]; used.push(hall); const plaza = Math.min(w, h) * 0.12, clear = [];
+    for (let t = 0; t < 700 && clear.length < (w * h) / 190; t++) { const bw = r.int(5, big ? 11 : 7), bh = r.int(5, big ? 9 : 7), x = r.int(3, Math.max(3, w - bw - 4)), y = r.int(3, Math.max(3, h - bh - 4)); if ([[x, y], [x + bw, y], [x, y + bh], [x + bw, y + bh]].some(([m, n]) => d(m, n) > 0.92) || Math.hypot(x + bw / 2 - cx, y + bh / 2 - cy) < plaza + 5 || used.some((q) => x <= q[2] + 2 && x + bw >= q[0] - 2 && y <= q[3] + 2 && y + bh >= q[1] - 2)) continue; p.room(x, y, x + bw, y + bh); p.set(x + (bw >> 1), y + bh, DOOR); used.push([x, y, x + bw, y + bh]); clear.push([x, y, x + bw, y + bh]); }
+    all(p, (x, y) => { const v = p.get(x, y), n = noise(x, y, 3.5, s + 2); if (used.slice(0, 5).some((q) => x >= q[0] && y >= q[1] && x <= q[2] && y <= q[3])) return null; return v === WALL && n > (d(x, y) > 0.9 ? 0.74 : 0.6) ? GARDEN : null; });
+    p.room(...hall); p.set(cx, h1, DOOR); if (h1 - h0 > 7) { p.rect(cx, h0 + 4, cx, h1 - 3, WATER); p.set(cx, (h0 + h1) >> 1, PATH); } p.add(cx, h0 + 1, 'throne'); for (const e of [-2, 2]) for (let y = h0 + 3; y < h1 - 1; y += 4) p.add(cx + e, y, 'pillar');
+    p.disc(cx, cy, plaza, ALT, 0, (x, y) => p.open(x, y) && noise(x, y, 3, s + 4) > 0.3); ringOf(p, cx, cy, 8, plaza, plaza, 'gargula', 0.4); p.rooms = clear;
+    scatter(p, r, ['ossos', 'entulho', 'caixa', 'barril', 'light', 'entulho'], (w * h) / 70); p.solid = WALL; p.cut = PATH;
+    return stock(doors(join(p, r, 6)), 2.6);
+  }, { min: 36 });
+  def('chefe_estrela', B, 'Arena em estrela', (w, h, r, o) => arena(w, h, r, o, (p, cx, cy) => {
+    const q = Math.min(w, h - 4) / 2, core = q * (Math.min(w, h) < 40 ? 0.56 : 0.5), tip = q - Math.max(3, q * 0.14) - 0.5, size = Math.max(2.4, q * 0.17), arms = [0, 1, 2, 3, 4].map((i) => -T / 4 + (i * T) / 5), ends = arms.map((t) => [cx + Math.cos(t) * tip * (w / Math.max(w, h - 4)), cy + Math.sin(t) * tip]);
+    const seg = (x, y, [a, b]) => { const dx = a - cx, dy = b - cy, k = Math.max(0, Math.min(1, ((x - cx) * dx + (y - cy) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - cx - dx * k, y - cy - dy * k); };
+    shell(p, (x, y) => x >= 0 && y >= 0 && x < w && y < h - 3 && (Math.hypot(x - cx, y - cy) <= core || (y > cy && Math.abs(x - cx) <= 2) || ends.some((e) => Math.hypot(x - e[0], y - e[1]) <= size || seg(x, y, e) <= Math.max(2, size * 0.62))));
+    const pts = arms.map((t) => [cx + Math.cos(t) * core * 0.82, cy + Math.sin(t) * core * 0.82]);
+    pts.forEach(([x0, y0], i) => { const [x1, y1] = pts[(i + 2) % 5], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2); for (let k = 0; k <= n; k++) { const x = Math.round(x0 + ((x1 - x0) * k) / n), y = Math.round(y0 + ((y1 - y0) * k) / n); if (p.get(x, y) === FLOOR) p.set(x, y, ALT); } }); // the star on the floor
+    ends.forEach(([x, y]) => p.add(Math.round(x), Math.round(y), 'altar'));
+  }), Object.assign({ room: 2 }, boss));
 
   // ---------------------------------------------------------------- seasons and events
   const V = 'Temporada e eventos';
