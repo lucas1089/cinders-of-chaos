@@ -47649,6 +47649,17 @@ Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an ea
   look moves while it stands, none crowded; the pool generator turns a new look back).
 - **Tests**: `tools/install_monster_donor2_looks_test.py`, `client/tools/sprites/gen_donor2_monsters_test.py`.
 
+## Slagborers and Vharzul redrawn (O1129) (`data/monster/monster_redraw_looks.csv`, install step `monsterredrawlooks`, client pair 124)
+
+Owner 2026-12-24: "Aprovar os três". The Slagborer, the Slagborer Queen and Vharzul the Verdant Eye wear the outfits 3796-3798 of client pair
+124 (client/MANIFEST.md "Pair 124"). Stats, spawns and loot stay.
+
+- **Step.** `tools/install_monster_redraw_looks.py` (install_all step `monsterredrawlooks`, right after `monsterdonor2looks`, the same code
+  with its own map): only at config.lua `chaosClientPair >= 124` (`client_pair.PAIR_REDRAW`) the monster files and the rows of the
+  installed bounty pool, the boss row too, move to the new look. Below the pair a WARNING line and nothing written.
+- **Audits.** `audit_shared_looks.py`, `audit_idle_looks.py`, `gen_bounty_pool.py` and `tools/ci/check_content.py` read the map at pair 124.
+- **Tests**: `tools/install_monster_redraw_looks_test.py`.
+
 ## Magic and smoke effects on the feet (O917) (`data/lib/chaos_magic_fx.lua`, `data/lib/chaos_smoke_fx.lua`, client pair 115)
 
 Owner 2026-12-07: the O908 and O911 effects must stand at the player's feet; the art stays as it is. Pair 115 moves the art of

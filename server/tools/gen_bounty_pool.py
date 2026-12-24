@@ -106,6 +106,7 @@ OBLIQUE = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_obli
 PACK = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_pack_looks.csv'))   # O909, client pair 109: the same shape
 BANANA = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_banana_looks.csv'))   # O948, client pair 118: the same shape
 DONOR2 = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_donor2_looks.csv'))   # O1062, client pair 122: the same shape
+REDRAW = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_redraw_looks.csv'))   # O1129, client pair 124: the same shape
 
 
 def committed_look(name, look):
@@ -149,7 +150,10 @@ def committed_look(name, look):
     if b2 and look == b2[1]:
         return b2[0]
     d2 = DONOR2.get(name)       # O1062: from client pair 122 the step `monsterdonor2looks` writes the recoloured donor looks the same way
-    return d2[0] if d2 and look == d2[1] else look
+    if d2 and look == d2[1]:
+        return d2[0]
+    r2 = REDRAW.get(name)       # O1129: from client pair 124 the step `monsterredrawlooks` writes the three redrawn looks the same way
+    return r2[0] if r2 and look == r2[1] else look
 
 
 def attr(tag, name):

@@ -57,6 +57,7 @@ PACK = os.path.join(os.path.dirname(PURCHASED), 'monster_pack_looks.csv')
 BANANA = os.path.join(os.path.dirname(PURCHASED), 'monster_banana_looks.csv')
 CAMPAIGN = os.path.join(os.path.dirname(PURCHASED), 'monster_campaign_looks.csv')
 DONOR2 = os.path.join(os.path.dirname(PURCHASED), 'monster_donor2_looks.csv')
+REDRAW = os.path.join(os.path.dirname(PURCHASED), 'monster_redraw_looks.csv')
 ALLOW = os.path.join(REPO, 'server', 'data', 'monster', 'shared_looks_allow.csv')
 POOL = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'bounty_pool.lua')
 COLOUR_DIST = 0.28
@@ -381,6 +382,12 @@ def load_donor2(path=None):
     return load_relook(DONOR2 if path is None else path)
 
 
+def load_redraw(path=None):
+    """{monster name: (look, new_look)} of monster_redraw_looks.csv (O1129: the Slagborer, its Queen and Vharzul on outfits 3796-3798,
+    redrawn over the poses of our own art): the same shape, from pair 124 on"""
+    return load_relook(REDRAW if path is None else path)
+
+
 def load_campaign(path=None):
     """{boss name: (look, new_look)} of monster_campaign_looks.csv (O966: the seven act bosses of the campaign on outfits 3766-3772 of
     pair 120, our PixelLab drawings): the same shape; `look` is the stand-in look of the boss file, `new_look` empty until the art pass.
@@ -389,7 +396,7 @@ def load_campaign(path=None):
 
 
 def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creature=None, swap=None, pixellab=None, drive=None, relook=None,
-                 owner=None, oblique=None, pack=None, banana=None, donor2=None):
+                 owner=None, oblique=None, pack=None, banana=None, donor2=None, redraw=None):
     """the lookType of a monster at a client pair: its copy from pair 69 on, its donor look (O538) from pair 70 on, its purchased look
     (O540) from pair 71 on, its creature pack look (O605) from pair 73 on, its swapped look (O619) from pair 73 on, its PixelLab look
     (O640) from pair 74 on, the old look below
@@ -397,6 +404,7 @@ def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creatur
     monster in two maps goes through them in the order of their pairs (the swap map after the pack maps: it replaces a copy or a pack
     look; its PixelLab look (O640) from pair 74 on, its Drive pack look (O726) from pair 81 on, its O768 look from pair 86 on, the
     owner's look (O841) from pair 94 on, its O847 look from pair 96 on, its O909 pack look from pair 109 on, its O948 look from pair 118 on, its O1062 look from pair 122 on,
+    its O1129 look from pair 124 on,
     last of all)."""
     donor = load_donor() if donor is None else donor
     purchased = load_purchased() if purchased is None else purchased
@@ -410,6 +418,7 @@ def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creatur
     pack = load_pack() if pack is None else pack
     banana = load_banana() if banana is None else banana
     donor2 = load_donor2() if donor2 is None else donor2
+    redraw = load_redraw() if redraw is None else redraw
     chain = [(need, rows[name]) for rows, need in ((recolour, client_pair.PAIR_RECOLOUR), (donor, client_pair.PAIR_DONOR),
                                                    (purchased, client_pair.PAIR_PURCHASED), (creature, client_pair.PAIR_CREATURE),
                                                    (swap, client_pair.PAIR_SWAP), (pixellab, client_pair.PAIR_PIXELLAB),
@@ -419,7 +428,8 @@ def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creatur
                                                    (oblique, client_pair.PAIR_OBLIQUE_MONSTERS),
                                                    (pack, client_pair.PAIR_PACK_MONSTERS),
                                                    (banana, client_pair.PAIR_BANANA_MONSTERS),
-                                                   (donor2, client_pair.PAIR_DONOR2))
+                                                   (donor2, client_pair.PAIR_DONOR2),
+                                                   (redraw, client_pair.PAIR_REDRAW))
              if name in rows]
     if not chain or look not in {x for _n, (o, nl) in chain for x in (o, nl)}:
         return look

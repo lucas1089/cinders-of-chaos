@@ -10268,6 +10268,20 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
+## Pair 124 (O1129; prepared and built 2026-12-24; not published, `PAIR_ASSETS` stays 123)
+
+Owner 2026-12-24: "Slagboarer, slagboarer queen e vharzul são os mais fracos. Pode refazer os 3", then "Aprovar os três" on the pictures.
+- **Outfits.** 3796 Slagborer (2x2), 3797 Slagborer Queen (3x3), 3798 Vharzul the Verdant Eye (4x4): 4 directions, idle 4 of 300 ms, walk 8 of
+  100 ms, one layer (no colour mask), alpha 0 / 255. They are the lot 124 of `art_import/forge_objects/objects.json`.
+- **Source.** AutoSprite edited sheets of our own monsters (the Crawler, the Brood Queen, the O847 troll); prompts as sent:
+  `art_import/slagborer_vharzul_words.csv`. The service drew four steps; code puts a 1 px settle after each, makes the idle, limits the palette.
+- **Build.** `forge_objects.py build P123/Tibia.dat P123/Tibia.spr OUT`, then `live`. md5 here: dat c50898b4694bc43be5b04c180669c0a8
+  (17,300,693 bytes), spr 5ce9b6c2e6cfe36e290da75f7720507c (1,784,605,247 bytes). The next Forge lot is pair 125, outfits from 3799.
+- **Quality.** `craft_check.py` outfit_3 passes for the three. The lean band (O728) holds: Slagborer 11.8 px east, Queen 11.5 px east, Vharzul
+  25.7 px south. `sprite_gate.py` does not pass: the light comes from the front, not the upper left (all three); the two Slagborers are low
+  beasts and lean under 9 px in some directions (west about 0); the Queen is also a little dark and her walk closes at 1.66 (limit 1.60).
+- **Left.** Publish on windows-assets with the owner's go, then `PAIR_ASSETS` 124, a client package and `chaosClientPair` 124. Not seen in a client.
+
 ## Pair 123 (O1124; 2026-12-24, built here with pair 122; `PAIR_ASSETS` 123; windows-assets 8520bf73 (owner 2026-12-24 "pode publicar o par 123 quando ficar pronto"))
 - **md5**: dat cbc36d7aa7313678217a5d19840d93af (17,294,726 bytes), spr 42e94cdd7b2e5e5f0d76b5dad7d76798 (1,783,178,719 bytes).
   Built from pair 122 by `forge_objects.py build`: the 123 pieces of O1121, items 48490-48612.
