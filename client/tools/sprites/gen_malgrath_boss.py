@@ -534,8 +534,14 @@ def live(dat_path, spr_path, table=None, sums=None, first_outfit=FIRST_OUTFIT, f
                 if any(not np.array_equal(a, b) for a, b in zip(frames[(key, 0)], frames[(key, dd)])):
                     out.append('outfit %d: %s facing %s is not the front picture (the boss always faces the front)' % (first_outfit, key, DIRS[dd]))
         out += G.foot_problems({'tiles': n, 'placed': frames}, 'outfit %d: ' % first_outfit)
+    import fix_fx_p122             # O1034: an effect in its fixed form of pair 122 is held by fix_fx_p122.py live
+    fixed = fix_fx_p122.fixed_ids(dat_path, spr_path)
+    nfixed = 0
     for r in effs:
         eid = int(r['id'])
+        if ('effect', eid) in fixed:
+            nfixed += 1
+            continue
         te = d.effects[eid - 1]
         w, h = (int(v) for v in r['tiles'].split('x'))
         ph, ms = int(r['frames']), int(r['ms'])
@@ -550,6 +556,8 @@ def live(dat_path, spr_path, table=None, sums=None, first_outfit=FIRST_OUTFIT, f
             out.append('%s (effect %d): the pixels are not the ones of malgrath_boss.sums' % (r['name'], eid))
         if G.opaque(strip) != int(r['pixels']):
             out.append('%s (effect %d): %d opaque pixels, the table counts %s' % (r['name'], eid, G.opaque(strip), r['pixels']))
+    if nfixed:
+        log('live: %d effects in the fixed form of fix_fx_p122.py (O1034; its live holds them)' % nfixed)
     log('live: outfit %d and %d effects %d..%d checked, %d problems' % (first_outfit, len(effs), first_effect, first_effect + len(effs) - 1, len(out)))
     return out
 

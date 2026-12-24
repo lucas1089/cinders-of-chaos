@@ -10268,7 +10268,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
-## Forge objects, pair 123 (O1075; prepared 2026-12-23, not built; holds the 123 pieces of O1121)
+## Forge objects, pair 123 (O1075; prepared 2026-12-23, built 2026-12-24 in pair 123; holds the 123 pieces of O1121)
 
 O1078: the lot also takes effects (from 10443) and projectiles (from 447), appended by `import_fx_art.py` before the items and outfits. The
 pair before it must end at effect 10442 and missile 446 (pair 122 after step 9).
@@ -10280,7 +10280,7 @@ pair before it must end at effect 10442 and missile 446 (pair 122 after step 9).
 - **Publish.** As any pair: windows-assets, `PAIR_ASSETS`, then `chaosClientPair`. Install step `forgeobjects` reads
   `server/data/items/forge_objects.csv`, each row waits for its lot's pair.
 
-## Abyss and astral heaven (O1121, joins pair 123; prepared 2026-12-24, not built)
+## Abyss and astral heaven (O1121, joins pair 123; prepared 2026-12-24, built 2026-12-24 in pair 123)
 
 Owner 2026-12-24, on two moving pictures of a hell and of a heaven: "replique esses titles e decorações. Faça novos se preciso. Esse ambiente
 ficaria lindo no jogo". Every pixel is ours, drawn by `client/tools/sprites/realms_grounds.py` and `realms_solids.py`; the two pictures gave the
@@ -10295,7 +10295,7 @@ idea only and are in no file.
   are the ids, so nothing may be taken out once pair 123 is published. `scene abyss|astral OUT.mp4` draws a sample map.
 - **Bridges** lie over magma or night only: the end tile shows the liquid under it.
 
-## Pair 122 (pending) (O1002; prepared 2026-12-13, not built: the owner waits for more changes)
+## Pair 122 (O1002; prepared 2026-12-13, built 2026-12-24 in pair 123)
 - **What.** Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". The 288 picks of the
   Vol. 4 v2.0 selection (`art_import/spellcraft4v2_select.csv`, O1002 a) cut by `tools/sprites/gen_spellcraft4_fx.py`:
   681 effects 9757-10437 (33 auras, 14 circles, 46 tile fields, 29 bursts, 17 area spells, 34 impacts, 28 status marks,
@@ -10354,7 +10354,7 @@ idea only and are in no file.
 - **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
   synthetic pair 121 and read back, the refusals; fx venv).
 
-## Donor monsters of pair 122 (O1062; prepared 2026-12-21, not built: the owner waits for more changes)
+## Donor monsters of pair 122 (O1062; prepared 2026-12-21, built 2026-12-24 in pair 123)
 
 - **What.** Owner 2026-12-21: "Pode colocar os melhores monstros no jogo, substituindo alguns e mudando as cores deles". Seventeen
   2x2 monster outfits of a second donated client, chosen from the review sheets, become outfits 3779-3795 (3x3, scale 1.00) for
@@ -10376,11 +10376,11 @@ idea only and are in no file.
   most leaning one in south or east when the first is under the O728 band), the craft forms, then one whole pixel shift onto
   the O585 point. Column `redraw` of the table is the digest of the cut frames. The answers stay out of git, beside the donor
   files.
-- **Build.** See "Pair 122 (pending)" step 10. `live DAT SPR` is pending while PAIR_ASSETS < 122.
+- **Build.** See "Pair 122" step 10. `live DAT SPR` is pending while PAIR_ASSETS < 122.
 - **Tests**: `gen_donor2_monsters_test.py` (synthetic donor pictures through recolour, motion and placement, refusals; fx venv),
   `server/tools/install_monster_donor2_looks_test.py`.
 
-## Vol. 5 swaps of pair 122 (O1060; prepared 2026-12-18, not built: the owner waits for more changes)
+## Vol. 5 swaps of pair 122 (O1060; prepared 2026-12-18, built 2026-12-24 in pair 123)
 - **What.** Owner 2026-12-18, after a triage of the two new zips (v1.9 oblique and v1.1 top-down of the fifth volume of a
   purchased effect set; docs/CREDITS.md) and a before / after video: "Trocar" for eight slots, nothing else. Tool
   `tools/sprites/gen_mega5_fx.py` (`table`, `old`, `build`, `check`, `ids`, `live`), test `gen_mega5_fx_test.py`. The plan
@@ -10413,11 +10413,11 @@ idea only and are in no file.
   the attack kit their send rules (`plan`: once, centre); `chaos_pack29_vfx.lua` maps CONST_ANI_BOLT / POWERBOLT / ARROW to
   the in-place art, so the engine override sends every bolt and arrow at (1, 1) (as O526 did for 5 and 37). Tags `m5_` in
   `spell_fx_elements.csv`, HD keep rows (the old rows of 2, 3, 14 replaced). server/README.md "Vol. 5 swaps (O1060)".
-- **Build.** See "Pair 122 (pending)" step 9. A dry build on a stand-in of steps 1-8 (2026-12-18: pair 121 plus 681 blank
+- **Build.** See "Pair 122" step 9. A dry build on a stand-in of steps 1-8 (2026-12-18: pair 121 plus 681 blank
   effects and 27 blank missiles, so the counts match; not a real pair 122): 5 effects appended, 3 missiles replaced in place,
   649 sprites appended, every other entry byte for byte, `live` OK, the same bytes twice; output deleted.
 
-## Idle breath of pair 122 (O1028; prepared 2026-12-16, not built: the owner waits for more changes)
+## Idle breath of pair 122 (O1028; prepared 2026-12-16, built 2026-12-24 in pair 123)
 - **Why.** The script idle of 4 phases (`fun_costume_motion.breath_cycle`, stretch 1.4 rows) gave 0, 1, 1, 1 rows: the standing
   picture for one 300 ms phase, then one picture a row taller for three (A B B B). In the game it read as a twitch, not a breath.
 - **What.** `breath_cycle(a, 4, rows=BREATH_ROWS)` (2): rest, half, full, half, 0 / 1 / 2 / 1 rows taller (A B C B), three distinct
@@ -10447,13 +10447,13 @@ idea only and are in no file.
   .pair121.csv / .sums, which the sets' `live` take while `client_pair.PAIR_ASSETS` is under `PAIR_IDLE_BREATH` (122).
   fix_monster_craft.py takes the new form of its rimehide, gazer and seraph rows as fixed. New imports (oblique_lean.read_drop,
   gen_owner_monsters.py sheet-import) make the new breath.
-- **Build.** See "Pair 122 (pending)" step 5. A dry build on pair 121 (2026-12-16): 52 outfits rewritten, 863 records appended
+- **Build.** See "Pair 122" step 5. A dry build on pair 121 (2026-12-16): 52 outfits rewritten, 863 records appended
   (1835353 -> 1836216), every other thing byte for byte; `fix_idle_breath.py live` and the apex, drive, owner, PixelLab and craft `live`
   (as at pair 122) 0 problems; output deleted. With the player looks (2026-12-16): 70 outfits rewritten, 1173 records appended
   (1835353 -> 1836526); `fix_idle_breath.py live`, `gen_class_redraw.py live` and `gen_fun_costumes.py live` 0 problems as at
   pair 121 and 122; on the real pair 121 the 70 pending below 122 and problems from 122; output deleted.
 
-## Effect and item fixes of pair 122 (O1034; prepared 2026-12-16, not built: the owner waits for more changes)
+## Effect and item fixes of pair 122 (O1034; prepared 2026-12-16, built 2026-12-24 in pair 123)
 - **Why.** Three audits of pair 121 (effects and missiles by use, item looks, NPC effects; numbers and contact sheets, nothing
   sent to a service) found: stock effect ids the pack 36 import left with a dotted fringe or a mesh, art cut on the canvas edge,
   a pink effect 13 (CONST_ME_MAGIC_BLUE), ends that stop at full size, art far off the tile; our vfx effects with soft alpha;
@@ -10499,10 +10499,10 @@ idea only and are in no file.
   `gen_spell_vfx`, `gen_rune_potion_art` and `gen_item_packs` skip the fixed ids, held by this tool's own `live`;
   `fix_fx_p122.later(key, digests)` adds the fixed digest to a set of accepted digests.
   fix_idle_breath.py builds from the output too: its 52 outfits stay in the pair 121 form (checked on the test build).
-- **Build.** See "Pair 122 (pending)" step 6. A dry build on a hard-linked copy of pair 121 (2026-12-16): 203 things rewritten,
+- **Build.** See "Pair 122" step 6. A dry build on a hard-linked copy of pair 121 (2026-12-16): 203 things rewritten,
   2294 records appended, every other entry byte for byte, the inputs untouched; output deleted.
 
-## Owner outfits for pair 122 (O1026; prepared 2026-12-15, not built: the owner waits for more changes)
+## Owner outfits for pair 122 (O1026; prepared 2026-12-15, built 2026-12-24 in pair 123)
 - **What.** Owner 2026-12-15: six outfit sheets, "Importar como está". Outfits 3773-3778 after pair 121's 3,772: Starlance Seer,
   Hollow Wraith, Pit Brawler, Crimson Shade, Ember Pilgrim, Grove Warden (keys `owner_*`, our own words; the sheets' labels name
   looks of another game and are never written here). Tool `tools/sprites/gen_owner_outfits.py`, test `gen_owner_outfits_test.py`.
@@ -10526,7 +10526,7 @@ idea only and are in no file.
   place over the mount, as for the stock looks (no seat attribute). The feet rise 6-12 px (median of the four directions) from the
   standing rows; stock look 128 rises 7-21 (median 11.5), our class looks 1-12: inside the stock spread, but not seen on a mount
   in a client.
-- **Build.** See "Pair 122 (pending)" step 4. A dry build on a copy of pair 121 (2026-12-15): 6 outfits, 9216 sprite slots and 2304
+- **Build.** See "Pair 122" step 4. A dry build on a copy of pair 121 (2026-12-15): 6 outfits, 9216 sprite slots and 2304
   frames read back, 5112 records appended (1835353 -> 1840465), check_pair append-only passed, `live` 0 problems; output deleted.
 - **Server.** `data/lib/chaos_owner_outfits_ids.lua` (`ids`), the gate `data/lib/chaos_owner_outfits.lua`, `PAIR_OWNER_OUTFITS = 122`
   (server/README.md "Owner outfits (O1026)").
@@ -11793,7 +11793,7 @@ left.
   `check` makes them again from the raw cuts and holds the table and the words; `table --write`; `sheet OUT.png [--pair DIR]`; `build DAT SPR OUT` appends
   them after the items of pair 121 (items must end at 48482, else refused); `live DAT SPR` (pending while
   `client_pair.PAIR_ASSETS < 122`). Server side: `install_reward_chest.py` behind `client_pair.PAIR_CHEST_LOOKS = 122`
-  (server/README.md "Reward chests"). Build step 6 of "Pair 122 (pending)".
+  (server/README.md "Reward chests"). Build step 6 of "Pair 122".
 - **What it shows.** Over every quest chest, event chest (the rift and Descent chest, the Sealed Coffer) and Cursed Chest on
   screen that this character has not opened yet: smoke rising from behind the chest and swaying, hard motes rising, and a
   name label above it in the kit tooltip style ("Baú da Quest", "Baú do Evento", "Baú Amaldiçoado"). Quest gold #ffb627, event

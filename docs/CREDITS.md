@@ -137,7 +137,7 @@ ask for credit (appreciated, not required). Listed here as thanks.
 - **Mega VFX 500 Vol. 5**
   - Author: WsT
   - Licence: purchased; unlimited personal and commercial use, modified or not, no attribution needed (credit appreciated); no resale, redistribution, sublicensing or sharing of the assets, even modified, alone or in another pack, template or generator; never machine-learning training data; provided as is
-  - Used for: pair 122 (O1060, client/tools/sprites/gen_mega5_fx.py; prepared, not built yet): the oblique 32 px renders of v1.9, eight picks only (the top-down edition is not used): five effects of the new spells (the poison pool of Plague Pit, the hoarfrost of Eternal Winter, the caltrop scatter of Caltrop Scatter, the gas bomb of Smoke Serpent, the stealth smoke of Silent Step) and the stock bolt, power bolt and arrow missiles redrawn in place (client/tools/sprites/art_import/mega5_fx.csv: names, ids and source digests only, no picture); the art is not in the repository, only in the sprite pair
+  - Used for: pair 122 (O1060, client/tools/sprites/gen_mega5_fx.py; built 2026-12-24): the oblique 32 px renders of v1.9, eight picks only (the top-down edition is not used): five effects of the new spells (the poison pool of Plague Pit, the hoarfrost of Eternal Winter, the caltrop scatter of Caltrop Scatter, the gas bomb of Smoke Serpent, the stealth smoke of Silent Step) and the stock bolt, power bolt and arrow missiles redrawn in place (client/tools/sprites/art_import/mega5_fx.csv: names, ids and source digests only, no picture); the art is not in the repository, only in the sprite pair
 - **Pixel Spellcraft VFX**
   - Author: WsT
   - Licence: purchased; credit not required
@@ -149,7 +149,7 @@ ask for credit (appreciated, not required). Listed here as thanks.
 - **Pixel Spellcraft VFX Vol. 4 v2.0**
   - Author: WsT
   - Licence: purchased; unlimited personal and commercial use, modified or not, no attribution needed (credit appreciated); no resale, redistribution, sublicensing or sharing of the assets, even modified, alone or in another pack, template or generator; never machine-learning training data; provided as is
-  - Used for: pair 122 (O1002, client/tools/sprites/gen_spellcraft4_fx.py; prepared, not built yet): the 288 picks of its 500 effects (client/tools/sprites/art_import/spellcraft4v2_select.csv: names, roles and source digests only, no picture) as 681 effects (auras, circles, tile fields, bursts, area spells, impacts, status marks, and melee hits, cones and waves in eight headings) and 27 projectiles as 16-bit missiles; 23 slots of the new spells take one of them; the art is not in the repository, only in the sprite pair
+  - Used for: pair 122 (O1002, client/tools/sprites/gen_spellcraft4_fx.py; built 2026-12-24): the 288 picks of its 500 effects (client/tools/sprites/art_import/spellcraft4v2_select.csv: names, roles and source digests only, no picture) as 681 effects (auras, circles, tile fields, bursts, area spells, impacts, status marks, and melee hits, cones and waves in eight headings) and 27 projectiles as 16-bit missiles; 23 slots of the new spells take one of them; the art is not in the repository, only in the sprite pair
 - **Grid Magic 500**
   - Author: WsT
   - Licence: purchased; credit appreciated, not required; no resale, redistribution or sharing of the assets, even modified (they ship only inside the compiled game); never machine-learning training data
