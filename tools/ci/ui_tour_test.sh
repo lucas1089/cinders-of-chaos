@@ -11,7 +11,7 @@ beside() { echo "$1"; }
 new_chars() { PA=primary123 PN=Primary PP=primary456; }
 dbq() { if [[ $# == 1 ]]; then cat > "$WORK/$UT_PROFILE.sql"; fi; }
 # Load just the two fixture functions, never start the server installer.
-source <(sed -n '/^new_newbie() {$/,/^}$/p; /^serve_clients() {$/,/^}$/p' tools/ci/unity_live_check.sh)
+source <(sed -n '/^new_newbie() {$/,/^}$/p; /^film_envs() {$/,/^}$/p; /^serve_clients() {$/,/^}$/p' tools/ci/unity_live_check.sh)
 RUN_NO=0
 UT_PROFILE=1500 serve_clients
 export UT_PROFILE=new
