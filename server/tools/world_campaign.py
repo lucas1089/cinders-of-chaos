@@ -2476,7 +2476,7 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
         if _round and not more:
             break
         viewed |= more
-        mended = WCN.coast_mend(tiles, walk, floors, deep) if deep else set()
+        mended = WCN.coast_mend(tiles, walk, floors, deep, keep=surf.road) if deep else set()
         surf.coast_mended |= mended
         for k in sorted(redo_round(tiles, mended | more)):
             surf.lay(k)

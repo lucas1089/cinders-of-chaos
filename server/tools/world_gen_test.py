@@ -576,7 +576,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
        'the fault check sees the straight coast, the spike and the thin band: %s %s %s' % (
            c0['coast_run'], c0['coast_notch'], c0['coast_thin']))
     mended_ = WCN.coast_mend(ct, cw, {7}, deep)
-    ct[(9, 11, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+    ok(ct[(9, 11, 7)]['ground'] == art['rock']['ground'], 'the thin band takes its ground again (O1110)')
     for k in sorted(ct):
         cs.lay(k)
     WCN.lay_shores(ct, {7}, wcfg)

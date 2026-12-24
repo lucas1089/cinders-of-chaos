@@ -1066,13 +1066,15 @@ def shore_set_of(tiles, k, shore):
     return d['shore'] if d else shore
 
 
-def coast_mend(tiles, walk, floors, sea_ground, rounds=12):
+def coast_mend(tiles, walk, floors, sea_ground, rounds=12, keep=()):
     """O980: the coast of the sea mended after the copies and the last seal (a copy's block cuts through the sea, a
     ridge meets it, the noise leaves a step): a coast band tile with no tile beside it goes to the sea; then, until
     nothing changes, a sea tile with 3 or 4 sides on land becomes land, a coast band or mountain tile with 3 or 4
     sides on the sea becomes sea, and a straight run of coast over COAST_RUN tiles takes a one-tile step out into the
     sea from a seeded middle. New land is the coast band of its neighbours (shore_kind), the mountain where none is
-    or where the new land would touch a missing tile -> the changed tiles"""
+    or where the new land would touch a missing tile. O1110: a spike or a step may leave the band one tile wide: the
+    walkable tile beside the sea and the one behind it take the band's ground (`keep`: the roads, as they are) -> the
+    changed tiles"""
     art = WG.coast_art()
     water = {sea_ground}
     changed = set()
@@ -1144,7 +1146,9 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12):
             for dx, dy in D4_:
                 q = (k[0] + dx, k[1] + dy, k[2])
                 t = tiles.get(q)
-                if t is not None and (t.get('beach') or t.get('ground') == MOUNTAIN) and \
+                # O1110: another continent's ridge on the same floor (hell's lava in the earth's sea) is a spike too
+                if t is not None and (t.get('beach') or t.get('ground') == MOUNTAIN or (
+                        solid(q) and q not in walk and not t.get('items'))) and \
                         sum(1 for ex, ey in D4_ if (q[0] + ex, q[1] + ey, q[2]) in seas) >= 3:
                     spikes.add(q)
         for q in sorted(spikes):
@@ -1183,6 +1187,21 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12):
                 moved = True
         if not moved:
             break
+    band = {d['ground'] for d in art.values()}
+    for k in sorted(coast):
+        for dx, dy in D4_:
+            q = (k[0] + dx, k[1] + dy, k[2])
+            if not solid(q):
+                continue
+            for b in (q, (q[0] + dx, q[1] + dy, q[2])):
+                if b not in walk or not solid(b) or b in keep:
+                    break
+                if tiles[b]['ground'] not in band:
+                    kind = shore_kind(tiles, b)
+                    if kind not in art:
+                        break
+                    tiles[b] = dict(tiles[b], ground=art[kind]['ground'], beach=kind)
+                    changed.add(b)
     return changed
 
 
