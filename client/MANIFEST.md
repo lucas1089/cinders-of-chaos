@@ -10275,11 +10275,15 @@ Owner 2026-12-24: "Slagboarer, slagboarer queen e vharzul são os mais fracos. P
 - **Outfits.** 3796 Slagborer (2x2), 3797 Slagborer Queen (3x3), 3798 Vharzul the Verdant Eye (4x4): 4 directions, idle 4 of 300 ms, walk 8 of
   100 ms, one layer (no colour mask), alpha 0 / 255. They are the lot 124 of `art_import/forge_objects/objects.json`.
 - **Source.** AutoSprite edited sheets of our own monsters (the Crawler, the Brood Queen, the O847 troll); prompts as sent:
-  `art_import/slagborer_vharzul_words.csv`. The service drew four steps; code puts a 1 px settle after each, makes the idle, limits the palette.
-- **Build.** `forge_objects.py build P123/Tibia.dat P123/Tibia.spr OUT`, then `live`. md5 here: dat c50898b4694bc43be5b04c180669c0a8
-  (17,300,693 bytes), spr 5ce9b6c2e6cfe36e290da75f7720507c (1,784,605,247 bytes). The next Forge lot is pair 125, outfits from 3799.
+  `art_import/slagborer_vharzul_words.csv`. Slagborers: the service drew four steps; code puts a 1 px settle after each, makes the idle, limits
+  the palette.
+- **Vharzul's walk, second version.** Owner 2026-12-24: "A animação de andar do vharzul está bem ruim": one leg was hidden and hardly moved. A
+  second request drew him upright on both legs; a one-off script cuts each leg and forearm from that picture and moves them over 8 frames (foot on
+  the ground for four, lifted for four, arms against the legs). In side views the far leg is the near one, darker.
+- **Build.** `forge_objects.py build P123/Tibia.dat P123/Tibia.spr OUT`, then `live`. md5 here: dat 6c8ac16cddcc875ed71a0d0d6f428445
+  (17,300,693 bytes), spr becc523251975fc5906bda9ae22be2b4 (1,784,617,072 bytes). The next Forge lot is pair 125, outfits from 3799.
 - **Quality.** `craft_check.py` outfit_3 passes for the three. The lean band (O728) holds: Slagborer 11.8 px east, Queen 11.5 px east, Vharzul
-  25.7 px south. `sprite_gate.py` does not pass: the light comes from the front, not the upper left (all three); the two Slagborers are low
+  11.9 px east and 10.1 px south. `sprite_gate.py` does not pass: the light comes from the front, not the upper left (all three); the two Slagborers are low
   beasts and lean under 9 px in some directions (west about 0); the Queen is also a little dark and her walk closes at 1.66 (limit 1.60).
 - **Left.** Publish on windows-assets with the owner's go, then `PAIR_ASSETS` 124, a client package and `chaosClientPair` 124. Not seen in a client.
 

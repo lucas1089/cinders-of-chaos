@@ -3599,12 +3599,12 @@
      ],
      "layers": 1,
      "offset": [
-      -46,
-      -4
+      -48,
+      0
      ],
      "from": "O1130: redesenhado no AutoSprite sobre as poses da nossa arte (art_import/oblique_monsters/troll), texto nosso em art_import/slagborer_vharzul_words.csv",
      "owner": "2026-12-24 Lucas: Aprovar os três",
-     "sha256": "fb9c5b77bc31b41d2395956a3af68f882d8d287ba62bcc94e0e9645254053644"
+     "sha256": "da53aaaf8f70f49070d0730b99920e2568155c2a502a0726d47b9f8f5a99ba03"
     }
    ]
   }
