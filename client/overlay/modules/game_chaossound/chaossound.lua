@@ -749,7 +749,7 @@ function init()
   connect(LocalPlayer, handlers.player)
   connect(g_game, handlers.game)
   connect(UIWindow, handlers.window)
-  connect(UIButton, handlers.button)
+  connect(UIButton, handlers.button, true) -- before the base's own handler: it answers true for a pressed button, which ends the signal
   connect(Container, handlers.container)
   if ProtocolGame and ProtocolGame.registerExtendedJSONOpcode then
     pcall(ProtocolGame.registerExtendedJSONOpcode, WORLD_OPCODE, safe('world', onWorldItems))

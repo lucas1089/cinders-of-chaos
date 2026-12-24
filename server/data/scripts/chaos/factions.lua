@@ -167,14 +167,15 @@ end
 -- ---------------------------------------------------------------- player state
 -- P = {guid, st = {[faction] = entry}, dirty = {[faction] = true}, crow = {[period:faction:slot] = {level, progress,
 --      done}}, contracts = list, cday, cweek, owned = {[offer] = true}, weekly = {[offer] = n}, wweek, killPts =
---      {[faction] = n}, lb = reputation not yet on the board, open = window open}
+--      {[faction] = n}, lb = reputation not yet on the board, open = window open,
+--      unsaved = {[contract] = true}: kill contracts with kills since the last write of their row}
 local function stateOf(player)
 	local guid = player:getGuid()
 	local P = F.players[guid]
 	if P then
 		return P
 	end
-	P = {guid = guid, st = {}, dirty = {}, crow = {}, owned = {}, weekly = {}, killPts = {}, lb = 0}
+	P = {guid = guid, st = {}, dirty = {}, crow = {}, owned = {}, weekly = {}, killPts = {}, lb = 0, unsaved = {}}
 	F.players[guid] = P
 	if not F.ensureTables() then
 		return P
@@ -219,13 +220,6 @@ local function saveEntry(P, key)
 		math.floor(e.bank or 0), e.exalted or 0, math.floor(e.total or 0)))
 end
 
-local function flush(P)
-	for key in pairs(P.dirty) do
-		saveEntry(P, key)
-	end
-	P.dirty = {}
-end
-
 local function flushBoard(player, P)
 	local lb = cfg.leaderboard
 	if P.lb > 0 and lb and ChaosLeaderboard and ChaosLeaderboard.record then
@@ -247,6 +241,19 @@ local function saveContract(P, c)
 	db.asyncQuery(string.format("INSERT INTO `%s` (`player_id`, `period`, `faction`, `slot`, `level`, `progress`, `done`) " ..
 		"VALUES (%d, %s, %s, %d, %d, %d, %d) ON DUPLICATE KEY UPDATE `progress` = VALUES(`progress`), `done` = VALUES(`done`)",
 		T.contracts, P.guid, db.escapeString(per), db.escapeString(c.faction), c.slot, c.level, c.progress or 0, c.done and 1 or 0))
+	if P.unsaved then
+		P.unsaved[c] = nil
+	end
+end
+
+local function flush(P)
+	for key in pairs(P.dirty) do
+		saveEntry(P, key)
+	end
+	P.dirty = {}
+	for c in pairs(P.unsaved or {}) do
+		saveContract(P, c)
+	end
 end
 
 -- the character's contracts of the current day and week (built once per period; the level at the first look is kept)
@@ -257,6 +264,9 @@ function F.contractsOf(player)
 		return P.contracts
 	end
 	local dk, wk = periodKeys()
+	for c in pairs(P.unsaved or {}) do -- a weekly contract goes on after a day change: its last kills are written first
+		saveContract(P, c)
+	end
 	-- old periods go
 	for key in pairs(P.crow) do
 		if key:sub(1, #dk + 1) ~= dk .. ":" and key:sub(1, #wk + 1) ~= wk .. ":" then
@@ -288,7 +298,7 @@ function F.contractsOf(player)
 			list[#list + 1] = c
 		end
 	end
-	P.contracts, P.cday, P.cweek = list, d, w
+	P.contracts, P.cday, P.cweek, P.unsaved = list, d, w, {}
 	return list
 end
 
@@ -489,6 +499,9 @@ local function progress(player, match, n)
 					completeContract(player, P, c)
 				elseif c.kind ~= "kill" or p % 10 == 0 then
 					saveContract(P, c)
+				else
+					P.unsaved = P.unsaved or {} -- a state kept over /reload scripts
+					P.unsaved[c] = true -- the flush of the minute or of the logout writes it
 				end
 				pushLater(player)
 			end
@@ -758,43 +771,27 @@ function F.onInvasion(player, r)
 	end
 end
 
+-- through ChaosWrapChain: a /reload of the other system keeps its table and defines the function again without our hook
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 function F.installHooks()
-	local LB = ChaosLeaderboard
-	if LB and LB.record and not LB.factionsWrapped then
-		local original = LB.record
-		LB.record = function(board, who, value, mode)
-			local entry = original(board, who, value, mode)
-			if cfg.enabled then
-				try("leaderboard hook", onRecord, board, who, value)
-			end
-			return entry
+	local W = ChaosWrapChain
+	W.wrap(ChaosLeaderboard, "record", "factions", function(res, board, who, value)
+		if cfg.enabled then
+			try("leaderboard hook", onRecord, board, who, value)
 		end
-		LB.factionsWrapped = true
-	end
-	local W = ChaosWorldBoss
-	if W and W.computeRewards and not W.factionsWrapped then
-		local original = W.computeRewards
-		W.computeRewards = function(shares, r, boss, pool, rng, pityOf)
-			local out = original(shares, r, boss, pool, rng, pityOf)
-			if cfg.enabled then
-				try("world boss hook", F.onWorldBoss, shares, boss)
-			end
-			return out
+	end, log)
+	W.wrap(ChaosWorldBoss, "computeRewards", "factions", function(res, shares, r, boss)
+		if cfg.enabled then
+			try("world boss hook", F.onWorldBoss, shares, boss)
 		end
-		W.factionsWrapped = true
-	end
-	local V = ChaosInvasion
-	if V and V.deliver and not V.factionsWrapped then
-		local original = V.deliver
-		V.deliver = function(player, r, ...)
-			local out = original(player, r, ...)
-			if cfg.enabled and player then
-				try("invasion hook", F.onInvasion, player, r)
-			end
-			return out
+	end, log)
+	W.wrap(ChaosInvasion, "deliver", "factions", function(res, player, r)
+		if cfg.enabled and player then
+			try("invasion hook", F.onInvasion, player, r)
 		end
-		V.factionsWrapped = true
-	end
+	end, log)
 	if ChaosTitles and ChaosTitles.register then
 		ChaosTitles.register("faction", function(player)
 			local P = F.players[player:getGuid()]
@@ -1171,11 +1168,21 @@ logout:register()
 
 local think = GlobalEvent("ChaosFactionsFlush")
 function think.onThink(interval)
+	local here = {}
 	for _, player in ipairs(Game.getPlayers()) do
 		local P = F.players[player:getGuid()]
+		here[player:getGuid()] = true
 		if P then
 			flush(P)
 			try("board", flushBoard, player, P)
+		end
+	end
+	-- a death runs no onLogout: a character that stays away is written and forgotten here
+	for guid, P in pairs(F.players) do
+		if not here[guid] then
+			flush(P)
+			try("board", flushBoard, nil, P)
+			F.players[guid] = nil
 		end
 	end
 	return true

@@ -445,7 +445,8 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 			if attacker and attacker == creature then
 				K.onSelfHeal(st, cfg, ms, os.time())
 			end
-		elseif (primaryDamage or 0) > 0 or (secondaryDamage or 0) > 0 then
+		elseif (primaryDamage or 0) ~= 0 or (secondaryDamage or 0) ~= 0 then
+			-- the engine hands every handler after the first one a negative hit: any non-zero damage counts
 			K.onDamage(st, cfg, ms)
 			if attacker then
 				if playerOf(attacker) and playerOf(attacker) ~= creature then

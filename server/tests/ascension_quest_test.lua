@@ -252,6 +252,41 @@ do
 	AQ.hurt(tr, vessel, 0.2)
 	eq(hits[1] and hits[1].mn, -20, "without the archetypes module: the health alone")
 
+	-- the mana shield (README "Magic Shield"): the Trial's scale and the enrage reach the part the mana takes, once
+	do
+		dofile("data/scripts/chaos/manashield.lua")
+		local engineHit = dofile("tests/lib/engine_hit.lua")
+		local list = {registered.ChaosManaShieldMana, registered.ChaosAscensionHealth}
+		local who = {getId = function() return 77 end, isPlayer = function() return true end, getHealth = function() return 1e6 end}
+		local at = 100
+		local function foe(id)
+			return {getId = function() return id end, isMonster = function() return true end, isPlayer = function() return false end,
+				getHealth = function() return at end, getMaxHealth = function() return 100 end}
+		end
+		local boss, add = foe(501), foe(502)
+		local guardian = Q.guardianFor(1)
+		local trial = {pid = 77, guardian = guardian, guardianId = 501, scale = Q.trialScale(130)}
+		AQ.trials[77], AQ.guardianOf[501], AQ.guardianOf[502] = trial, 77, 77
+		local plain
+		for _, case in ipairs({{boss, 100}, {boss, 10}, {add, 100}}) do
+			at = case[2]
+			plain = engineHit(list, who, case[1], 1000)
+			eq(plain, math.floor(1000 * (case[1] == add and trial.scale.damage
+				or Q.guardianMultiplier(guardian, trial.scale, at, 100)) + 0.5), "ascension trial: the scaled hit")
+			for _, mana in ipairs({0, 1, 400, 5000}) do
+				local total, fromMana = engineHit(list, who, case[1], 1000, mana)
+				eq(total, plain, "ascension trial, mana " .. mana .. ": the same hit, mana and health together")
+				eq(fromMana, math.min(mana, plain), "ascension trial, mana " .. mana .. ": the mana part")
+			end
+		end
+		trial.raw = true
+		eq(engineHit(list, who, boss, 1000, 400), 1000, "ascension trial: a percent hit is never scaled")
+		AQ.trials[77] = nil
+		eq(engineHit(list, who, boss, 1000, 400), 1000, "ascension trial over: as it is")
+		eq(ChaosManaShield.lastError, nil, "no provider fails")
+		AQ.guardianOf[501], AQ.guardianOf[502] = nil, nil
+	end
+
 	-- Proof of Strength kill counting, with cursed chest monsters (owner 2026-10-29: "os monstros que spawnam do cursed
 	-- chest nao estao contando pro ascension"). The chest scales its monsters to 0.9 x the opener's level, but their
 	-- own hunting level stays the type's (a level 30 Rotworm in a chest for a level 200 player).

@@ -232,6 +232,9 @@ function init()
   classCache = {}
   handlers.creature = { onPositionChange = safe('step', onPositionChange) }
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
+  -- my own steps need the hook on LocalPlayer: the minimap and the walking module have a LocalPlayer.onPositionChange, and
+  -- that field hides Creature.onPositionChange for the local player
+  connect(LocalPlayer, handlers.creature)
   connect(Creature, handlers.creature)
   connect(g_game, handlers.game)
   events.prune = cycleEvent(safe('prune', function() F.prune(state, nowMs()) end), 5000)
@@ -241,7 +244,10 @@ end
 function terminate()
   for _, e in pairs(events) do removeEvent(e) end
   events = {}
-  if handlers.creature then disconnect(Creature, handlers.creature) end
+  if handlers.creature then
+    disconnect(LocalPlayer, handlers.creature)
+    disconnect(Creature, handlers.creature)
+  end
   if handlers.game then disconnect(g_game, handlers.game) end
   handlers = {}
 end

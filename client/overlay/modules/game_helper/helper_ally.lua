@@ -141,9 +141,9 @@ function A.selfFirst(helperCfg, healthPct)
   for _, r in ipairs(helperCfg.spells or {}) do
     if (tonumber(r.id) or 0) > 0 and hp <= (tonumber(r.percent) or 0) then return true end
   end
-  local Pot = rawget(_G, 'ChaosHelperPotions')
+  local Pot = ChaosHelperPotions -- globals of this sandboxed module: never in _G
   if Pot and Pot.healthDue(helperCfg.potions, hp) then return true end
-  local Runes = rawget(_G, 'ChaosHelperRunes')
+  local Runes = ChaosHelperRunes
   if Runes and Runes.healDue(helperCfg.runeHeal, hp) then return true end
   return false
 end

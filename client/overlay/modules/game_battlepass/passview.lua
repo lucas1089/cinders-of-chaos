@@ -11,9 +11,11 @@ PassView.GLYPHS = { title = 'laurel', portal = 'rift', frame = 'columns', shader
   outfit = 'shirt', addon = 'helm', mount = 'horns', passxp = 'star', milestone = 'trophy' }
 PassView.GLYPH_FALLBACK = 'star'
 
--- the atlas cell of a reward kind: {source, clip = "x y w h"}; nil without the atlas index (ChaosTopBarGlyphs)
+-- the atlas cell of a reward kind: {source, clip = "x y w h"}; nil without the atlas index (ChaosTopBarGlyphs, in the
+-- table of the sandboxed client_chaos_topbar)
 function PassView.glyphImage(kind, glyphs)
-  glyphs = glyphs or rawget(_G, 'ChaosTopBarGlyphs')
+  local hub = (rawget(_G, 'modules') or {}).client_chaos_topbar
+  glyphs = glyphs or hub and hub.ChaosTopBarGlyphs
   local atlas = type(glyphs) == 'table' and glyphs.bar
   if type(atlas) ~= 'table' or type(atlas.slots) ~= 'table' then return nil end
   local cell = atlas.slots[PassView.GLYPHS[kind] or PassView.GLYPH_FALLBACK] or atlas.slots[PassView.GLYPH_FALLBACK]

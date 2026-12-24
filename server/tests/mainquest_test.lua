@@ -1289,6 +1289,11 @@ do
 	players = {cp, rs, alt}
 	W.firstLook(alt)
 	check(alt.store[key("step")] >= b8 and alt.store[key("state")] == cfg.states.active, "first look of a finished character: Chapter 8")
+	-- the player skips the reopened Chapter 8: the next login leaves it skipped
+	check(W.skip(alt), "Chapter 8 can be skipped")
+	eq(alt.store[key("state")], cfg.states.skipped, "skipped")
+	W.firstLook(alt)
+	eq(alt.store[key("state")], cfg.states.skipped, "the next login: a skipped Chapter 8 stays skipped")
 	local fresh = newPlayer(68, 8)
 	W.firstLook(fresh)
 	eq(fresh.store[key("state")], nil, "first look on the campaign map: the quest rests for a character on the campaign")

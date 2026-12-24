@@ -46,6 +46,27 @@ with tempfile.TemporaryDirectory() as tmp:
         check(os.path.isfile(dst) and open(dst, 'rb').read() == open(os.path.join(I.REPO_DATA, 'spells', name), 'rb').read(), name + ' is the repo file')
     others = sorted(n for n in os.listdir(os.path.join(data, 'spells')) if os.path.isfile(os.path.join(data, 'spells', n)))
     check(others == ['awakened.csv', 'forms.csv'], 'only the two run time tables are copied from data/spells, not the 30 catalogs of the tools: ' + str(others))
+# the learned rows of renamed and retired spells: the spells step leaves their SQL in the server folder, so the sql step of another
+# process (chaos_kit_update.sh runs --no-sql, then --only sql) finds it
+with tempfile.TemporaryDirectory() as tmp:
+    data = os.path.join(tmp, 'data')
+    os.makedirs(data)
+    os.makedirs(os.path.join(tmp, 'work'))
+
+    def fake_tool(cmd, name, **kw):
+        if '--sql' in cmd:
+            with open(cmd[cmd.index('--sql') + 1], 'w', encoding='utf-8') as f:
+                f.write("DELETE FROM player_spells WHERE name = 'Old';\n")
+        return True, []
+    I.run_tool, I.unregistered_spell_fragments, I.unknown_monster_spells = fake_tool, lambda d: [], lambda d: []
+    before = [os.path.basename(p) for p in I.sql_files({'server': tmp})]
+    check(before[0] == 'chaos.sql' and I.RENAME_SQL not in before, 'no spells step yet: the files of server/sql alone')
+    ok, lines, warn = I.step_spells(tmp, data, {'tmp': os.path.join(tmp, 'work'), 'server': tmp})
+    kept = os.path.join(data, I.RENAME_SQL)
+    check(ok and os.path.isfile(kept) and 'DELETE FROM player_spells' in open(kept).read(), 'the spells step keeps the SQL in data/')
+    check(I.sql_files({'server': tmp})[-1] == kept, 'a later --only sql runs it, last: ' + str(I.sql_files({'server': tmp})[-1]))
+check([os.path.basename(h) for h in I.class_hooks()] == ['install_class_ascension.py'],
+      'the class hook runs the class installers, never their tests: %s' % [os.path.basename(h) for h in I.class_hooks()])
 if failed:
     sys.exit(1)
 print('install_all_keepswitch_test: ok')

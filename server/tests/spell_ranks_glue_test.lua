@@ -434,6 +434,42 @@ R.tick(clock)
 eq(R.tracked[900], nil, "a monster nothing has hit for a while is dropped")
 ok(R.tracked[901] ~= nil, "a fresh one stays")
 
+-- ---------------------------------------------------------------- a death writes the SP: the engine runs no onLogout there, the character
+-- is saved right after the death event and comes back under a new creature id
+local dying = newPlayer(20, 100, 201)
+local watched = {}
+function dying:registerEvent(name) watched[name] = true end
+login.onLogin(dying)
+local dst = R.players[20]
+dst.sp[200], dst.rank[200] = P.cumCost(4, cfg) - 1e-6, 3
+local monD = newMonster(530, 1000, 100)
+R.onDamage(dying, nil, monD, 1000, 200)
+xp(dying, monD, 1, 1e12)
+local rankDied, spDied = dst.rank[200], dst.sp[200]
+ok(rankDied >= 4, "a rank reached before the death")
+eq(storages[20][cfg.storage.spBase + 200], math.floor(spDied * cfg.spUnit + 0.5), "a rank-up writes its SP with the rank")
+local monD2 = newMonster(531, 1000, 100)
+R.onDamage(dying, nil, monD2, 1000, 201)
+xp(dying, monD2, 1, 5000)
+local waveDied = dst.sp[201]
+ok(waveDied > 0 and dst.dirty[201], "SP of the last hunt still wait for the flush")
+ok(watched.ChaosSpellRanksDeath, "the login registers the death event")
+local deathEvent = registered.events.ChaosSpellRanksDeath
+eq(deathEvent and deathEvent.t, "death", "of the death type")
+if deathEvent then
+	deathEvent.onDeath(dying)
+end
+storages[1020] = storages[20]
+local back = newPlayer(1020, 100, 201)
+login.onLogin(back)
+eq(R.players[1020].rank[200], rankDied, "the rank is the one before the death")
+near(R.players[1020].sp[200], spDied, 1 / cfg.spUnit, "and its SP")
+near(R.players[1020].sp[201], waveDied, 1 / cfg.spUnit, "the SP of the last seconds too")
+R.heals[20] = {}
+R.tick()
+eq(R.players[20], nil, "the state of the dead creature is dropped by the tick")
+eq(R.heals[20], nil, "with its heals")
+
 -- ---------------------------------------------------------------- off by `track`
 cfg.track = false
 local pt = newPlayer(8, 100, 81)

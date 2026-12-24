@@ -406,7 +406,7 @@ local login = CreatureEvent("ChaosPoiLogin")
 function login.onLogin(player)
 	player:registerEvent("ChaosPoiExtended")
 	player:registerEvent("ChaosPoiLogout")
-	loadSeen(player:getGuid())
+	seenOf(player) -- a death runs no onLogout: the set in memory, with its unsaved marks, goes before the stored one
 	return true
 end
 login:type("login")

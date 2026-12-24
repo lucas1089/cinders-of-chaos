@@ -1,10 +1,9 @@
 -- luajit helper_config_test.lua && lua5.3 helper_config_test.lua (from the repository root or this folder)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
-dofile(dir .. 'helper_logic.lua')
-dofile(dir .. 'helper_runes.lua')
-dofile(dir .. 'helper_ally.lua')
-dofile(dir .. 'helper_config.lua')
-local C = ChaosHelperCfg
+-- in a sandbox, as the engine loads the module
+local env = dofile(dir .. '../../../tools/sandbox_load.lua').load(dir, 'game_helper', { 'helper_potions', 'helper_potionslot',
+  'helper_runes', 'helper_ally', 'helper_config', 'helper_logic' })
+local C = env.ChaosHelperCfg
 local fails = 0
 local function eq(a, b, what)
   if a ~= b then print('FAIL ' .. what .. ': ' .. tostring(a) .. ' ~= ' .. tostring(b)); fails = fails + 1 end

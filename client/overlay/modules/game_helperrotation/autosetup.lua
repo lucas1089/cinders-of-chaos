@@ -61,6 +61,12 @@ function S.canDrink(potion, line, level)
   return (tonumber(level) or 0) >= potion.level and (potion.lines == nil or potion.lines[line] == true)
 end
 
+-- the helper's potion list: game_helper is sandboxed, so its globals are in modules.game_helper and never in _G
+local function helperPotions()
+  local m = modules and modules.game_helper
+  return m and m.ChaosHelperPotions
+end
+
 -- the best potion of a kind the character may drink and carries (has(id) -> true), else the Everfull's look. held: the
 -- Everfull the server says the character carries (ChaosEverfullHeld.get()): it counts as carried (it lives in a closed
 -- backpack as often as not), ranked as the stock potion it is as good as (ChaosHelperPotions.EVERFULL_ITEMS `rank`: the great
@@ -69,7 +75,7 @@ end
 -- the list do. What is returned for a flask it wins with: the Health / Mana Potion look when the flask is a plain health or
 -- mana one (S.EVERFULL: that row follows the flask through every upgrade, helper_potions.lua P.resolve), else its own look.
 local function heldRank(h)
-  local HP = ChaosHelperPotions
+  local HP = helperPotions()
   local e = HP and h and h.look and HP.everfullOf and HP.everfullOf(h.look)
   return (e and e.rank) or (h and h.look)
 end
@@ -78,7 +84,7 @@ end
 -- allows, for a slot the server's message says nothing about (before it arrives, or an older server). seen = true: the helper
 -- cannot follow an upgrade without the message, so the row is set on the flask's own look.
 local function seenFlasks(level, has, held)
-  local HP = ChaosHelperPotions
+  local HP = helperPotions()
   local out = {}
   if not (HP and HP.EVERFULL_ITEMS and has) then return out end
   for _, e in ipairs(HP.EVERFULL_ITEMS) do

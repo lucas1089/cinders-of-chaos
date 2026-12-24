@@ -6,10 +6,12 @@
  *
  *  - find(QUERY): the donation orders of an order id, an account number, a character name or a provider payment id:
  *    ids and values only (no e-mail, no payer data, no secret).
- *  - refund(ORDER, CENTS|null): gives money back through the provider's API (Mercado Pago POST /v1/payments/{id}/refunds,
+ *  - refund(ORDER, CENTS|null, ALREADY|null): gives money back through the provider's API (Mercado Pago POST /v1/payments/{id}/refunds,
  *    PayPal POST /v2/payments/captures/{id}/refund), with an idempotency key made of the order, the amount and what was
- *    refunded before (a second tap with the same values refunds nothing twice). Refused: an unknown order, an order not
- *    paid or credited, a chargeback, one refunded in full, an amount above what is left, the mock provider on a live site.
+ *    refunded before. A part names what was refunded when the owner confirmed it (ALREADY) and is refused when that moved,
+ *    so a repeated tap (the first answer was lost) never pays twice; a caller that does not name it (an older admin app)
+ *    is refused once something was refunded. Refused too: an unknown order, an order not paid or credited, a chargeback,
+ *    one refunded in full, an amount above what is left, a refund still under way, the mock provider on a live site.
  *    Then the order is fetched again at once (ChaosPayService::sync, the webhook's own path): the reversal is flagged
  *    and the game server takes the unspent coins back within seconds (shop_payments.lua, removeCoinsOnReversal).
  *    Coins already spent leave the balance at 0, never below.
@@ -29,6 +31,12 @@ final class ChaosPayRefund {
 		'fully-refunded' => 'the donation was already refunded in full',
 		'bad-amount' => 'the amount must be a whole number of cents above zero',
 		'amount-too-high' => 'the amount is above what is left to refund',
+		// shown to the owner as they are (an installed older admin app prints the text of a code it does not know)
+		'already-changed' => 'Já foram devolvidos %s deste pedido. Nada foi devolvido agora. Para devolver mais uma parte, busque a doação de novo ' .
+			'e confirme (se o app não oferecer, atualize em Config > Atualização do app).',
+		'refund-pending' => 'O provedor ainda processa um reembolso deste pedido. Nada foi devolvido agora. Tente de novo mais tarde.',
+		'not-credited' => 'O jogo ainda não entregou as moedas deste pedido. Nada foi devolvido agora. Espere a entrega para devolver só uma ' .
+			'parte, ou devolva tudo.',
 		'mock-live' => 'the mock provider moves no money and is refused on a live site',
 		'no-provider' => 'the provider of this order is off in payments.env',
 		'provider-error' => 'the provider refused or could not be reached',
@@ -51,7 +59,7 @@ final class ChaosPayRefund {
 
 	/**
 	 * The idempotency key of a refund (Mercado Pago X-Idempotency-Key, PayPal PayPal-Request-Id): from the order, the
-	 * amount and what was refunded before, salted with the order's own token. A repeated tap sends the same key.
+	 * amount and what was refunded before, salted with the order's own token. Two calls at the same moment send the same key.
 	 */
 	public static function idempotencyKey(int $orderId, int $cents, int $already, string $token): string {
 		return sprintf('coc-rf-%d-%d-%d-%s', $orderId, $cents, $already,
@@ -60,16 +68,20 @@ final class ChaosPayRefund {
 
 	/**
 	 * The amount rules, pure: $row (status, amount_cents, reversal, reversal_cents), $state (the provider's fetch:
-	 * status, refunded_cents), $cents (null = all that is left). Returns ['ok' => true, 'cents', 'already', 'left',
+	 * status, refunded_cents, refund_pending), $cents (null = all that is left), $seen (what was refunded when the owner
+	 * confirmed; null: the caller did not say, then a part goes only while nothing was refunded). Returns ['ok' => true, 'cents', 'already', 'left',
 	 * 'full'] or ['ok' => false, 'error' => code].
 	 */
-	public static function plan(array $row, array $state, ?int $cents): array {
+	public static function plan(array $row, array $state, ?int $cents, ?int $seen = null): array {
 		if (!in_array((string)$row['status'], array('paid', 'credited'), true)) {
 			return array('ok' => false, 'error' => 'not-paid');
 		}
 		if (in_array((string)($row['reversal'] ?? ''), array('charged_back', 'disputed'), true)
 				|| in_array((string)($state['status'] ?? ''), array('charged_back', 'disputed'), true)) {
 			return array('ok' => false, 'error' => 'charged-back');
+		}
+		if (!empty($state['refund_pending'])) {
+			return array('ok' => false, 'error' => 'refund-pending');
 		}
 		if (!in_array((string)($state['status'] ?? ''), array('approved', 'refunded'), true)) {
 			return array('ok' => false, 'error' => 'not-paid');
@@ -84,6 +96,7 @@ final class ChaosPayRefund {
 		if ($left <= 0) {
 			return array('ok' => false, 'error' => 'fully-refunded');
 		}
+		$moved = $seen !== null ? $seen !== $already : ($cents !== null && $already > 0);
 		if ($cents === null) {
 			$cents = $left;
 		}
@@ -92,6 +105,13 @@ final class ChaosPayRefund {
 		}
 		if ($cents > $left) {
 			return array('ok' => false, 'error' => 'amount-too-high', 'left' => $left);
+		}
+		if ($moved) {
+			return array('ok' => false, 'error' => 'already-changed', 'already' => $already, 'left' => $left);
+		}
+		if ((string)$row['status'] === 'paid' && $cents < $amount) {
+			// any refund before the game server credits closes the order (ChaosPayService::apply): a part would cost every coin
+			return array('ok' => false, 'error' => 'not-credited');
 		}
 		return array('ok' => true, 'cents' => $cents, 'already' => $already, 'left' => $left,
 			'full' => $already === 0 && $cents === $amount);
@@ -204,10 +224,10 @@ final class ChaosPayRefund {
 	}
 
 	/**
-	 * Refunds $cents of an order (null: all that is left). Returns ['ok' => true, 'order', 'provider', 'refund_id',
+	 * Refunds $cents of an order (null: all that is left); $seen: what was refunded when the owner confirmed (plan). Returns ['ok' => true, 'order', 'provider', 'refund_id',
 	 * 'refund_status', 'cents', 'currency', 'refunded_total', 'left', 'sync'] or ['ok' => false, 'error', 'text'].
 	 */
-	public function refund(int $orderId, ?int $cents): array {
+	public function refund(int $orderId, ?int $cents, ?int $seen = null): array {
 		$row = $orderId > 0 ? $this->order($orderId) : null;
 		if (!$row) {
 			return $this->refused('unknown-order');
@@ -240,7 +260,13 @@ final class ChaosPayRefund {
 		if ($state['psp_ref'] !== '' && (string)$row['psp_ref'] === '') {
 			$row['psp_ref'] = (string)$state['psp_ref'];
 		}
-		$plan = self::plan($row, $state, $cents);
+		$plan = self::plan($row, $state, $cents, $seen);
+		if (!$plan['ok'] && $plan['error'] === 'already-changed') {
+			// a refund made elsewhere, or one whose answer was lost: the order is brought up to date, so the next search shows it
+			$this->svc->sync($orderId);
+			return array('text' => sprintf(self::REFUSALS['already-changed'], ChaosPayService::money($plan['already'], (string)$row['currency'])))
+				+ $this->refused('already-changed', array('already' => $plan['already'], 'left' => $plan['left']));
+		}
 		if (!$plan['ok']) {
 			return $this->refused($plan['error'], isset($plan['left']) ? array('left' => (int)$plan['left']) : array());
 		}

@@ -204,14 +204,31 @@ final class PayInfo {
         return c > 0 ? c : -1;
     }
 
-    /** The chaos-ctl.sh line of a refund ("pay-refund 12 --yes", "pay-refund 12 990 --yes"); null when refused. */
-    static String refundArgs(String order, String value) {
+    /**
+     * The chaos-ctl.sh line of a refund ("pay-refund 12 --yes", "pay-refund 12 990 --already 0 --yes"); null when refused.
+     * A part names what was refunded when the dialog was shown (already, in cents: refunded()): the server refuses it when that
+     * moved. A tap repeated after a lost answer searches again, and the dialog then warns first (refundAgain).
+     */
+    static String refundArgs(String order, String value, long already) {
         long c = cents(value);
-        if (!orderOk(order) || c < 0) {
+        if (!orderOk(order) || c < 0 || (c > 0 && already < 0)) {
             return null;
         }
         String args = "pay-refund " + order.trim();
-        return args + (c > 0 ? " " + c : "") + " --yes";
+        return args + (c > 0 ? " " + c + " --already " + already : "") + " --yes";
+    }
+
+    /** What an order of pay-find had refunded, in cents; -1 when the line does not say. */
+    static long refunded(Map<String, String> m) {
+        String v = m.getOrDefault("refunded_cents", "");
+        return v.matches("[0-9]{1,9}") ? Long.parseLong(v) : -1;
+    }
+
+    /** The first lines of the confirm dialog when something was refunded before, "" else. */
+    static String refundAgain(Map<String, String> m) {
+        long before = refunded(m);
+        return before <= 0 ? "" : "ATENÇÃO: já foram devolvidos " + money(before, m.getOrDefault("currency", ""))
+                + " deste pedido. Isto devolve mais uma vez. Se você só está repetindo um toque que deu erro, cancele.\n\n";
     }
 
     /** The order lines of pay-find, each as key=value words (only lines that start with "order="). */
@@ -370,6 +387,10 @@ final class PayInfo {
             case "amount-too-high":
                 return "Valor acima do que falta devolver"
                         + (m.containsKey("left") ? " (falta " + num(m, "left") + " centavos)" : "") + ".";
+            case "already-changed":
+            case "refund-pending":
+            case "not-credited":
+                return text; // the server's text is Portuguese
             case "bad-amount":
                 return "Valor inválido.";
             case "mock-live":

@@ -197,11 +197,11 @@ if ($voidIsAccount) {
 	var d=pt?['dom','seg','ter','qua','qui','sex','sáb']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
 	    m=pt?['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 	function tick(){
-		var n=new Date();
+		var n=new Date(Date.now()-3*3600*1000); // the game clock: UTC-3, read with getUTC*, never the visitor's zone
 		var p=function(x){return String(x).padStart(2,'0');};
 		var ct=document.getElementById('sh-clock'), cd=document.getElementById('sh-clock-date');
-		if(ct) ct.textContent=p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds());
-		if(cd) cd.textContent=d[n.getDay()]+', '+n.getDate()+' '+m[n.getMonth()]+' '+n.getFullYear();
+		if(ct) ct.textContent=p(n.getUTCHours())+':'+p(n.getUTCMinutes())+':'+p(n.getUTCSeconds());
+		if(cd) cd.textContent=d[n.getUTCDay()]+', '+n.getUTCDate()+' '+m[n.getUTCMonth()]+' '+n.getUTCFullYear();
 	}
 	tick(); setInterval(tick,1000);
 })();

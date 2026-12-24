@@ -14,6 +14,18 @@ local V = JourneyView
 V.STATE_COLOR = { done = '#5fb35a', open = '#e3c04f', locked = '#5e5348', preview = '#b5a68e' }
 V.ONLY_TAG = { hc = 'Hardcore', ssf = 'Self-Found', nossf = 'Not Self-Found', nohc = 'Not Hardcore' }
 
+-- the glyph of a reward with no item or look, a cell of the hub menu's bar atlas (audit 25: the letters "T" / "?" read as
+-- placeholders): {source, clip = "x y w h"}; nil without the atlas index (in the table of the sandboxed client_chaos_topbar)
+local GLYPHS = { passxp = 'star', title = 'laurel' }
+function V.badgeGlyph(kind)
+  local hub = (rawget(_G, 'modules') or {}).client_chaos_topbar
+  local atlas = hub and hub.ChaosTopBarGlyphs and hub.ChaosTopBarGlyphs.bar
+  local cell = atlas and atlas.slots[GLYPHS[kind] or 'star']
+  if not cell then return nil end
+  return { source = '/modules/client_chaos_topbar/images/glyphs_bar',
+    clip = string.format('%d %d %d %d', cell[1], cell[2], atlas.cell, atlas.cell) }
+end
+
 local ROMAN = { 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII' }
 function V.roman(i)
   return ROMAN[i] or tostring(i)

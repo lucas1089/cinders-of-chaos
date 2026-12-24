@@ -267,10 +267,12 @@ end
 
 -- ------------------------------------------------------------------ run state
 local runCount = 0     -- runs started since the server came up: picks the theme and the layout variant
-local runs = {}        -- slot -> run
-local runOf = {}       -- player id -> run
-local monsterRun = {}  -- monster id -> run
-local monsterInfo = {} -- monster id -> {floor, tier, boss, damage}: kept until the corpse is dropped
+-- the runs live on the global: a /reload of the scripts in the middle of a run must still know that its arena is taken
+ChaosTowerRun._live = ChaosTowerRun._live or {runs = {}, runOf = {}, monsterRun = {}, monsterInfo = {}}
+local runs = ChaosTowerRun._live.runs               -- slot -> run
+local runOf = ChaosTowerRun._live.runOf             -- player id -> run
+local monsterRun = ChaosTowerRun._live.monsterRun   -- monster id -> run
+local monsterInfo = ChaosTowerRun._live.monsterInfo -- monster id -> {floor, tier, boss, damage}: kept until the corpse is dropped
 
 function ChaosTowerRun.activeRuns()
 	local n = 0
@@ -375,6 +377,12 @@ local function templeOf(player)
 	return town and town:getTemplePosition() or nil
 end
 
+-- a spot nobody is sent back to: in a tower arena or in the area of another instance (a hideout is torn down half a minute
+-- after its owner left it, its room may be somebody else's by then)
+local function noWayBack(pos)
+	return inArena(pos) or Chaos.instanceAt ~= nil and Chaos.instanceAt(pos) ~= nil
+end
+
 -- O871 phase 3: the Ember Atlas levers of a character (emberatlas_core.lua E.towerLevers); nil while the atlas is off, and
 -- then every run is as before
 local function atlasOf(player)
@@ -399,7 +407,7 @@ local function removePlayer(run, playerId, teleportOut)
 	local player = Player(playerId)
 	if player then
 		player:unregisterEvent("ChaosTowerPlayerDeath")
-		local out = teleportOut and TK.exitPos(entry.entry, templeOf(player), inArena)
+		local out = teleportOut and TK.exitPos(entry.entry, templeOf(player), noWayBack)
 		if out then
 			player:teleportTo(out)
 			player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
@@ -875,6 +883,12 @@ function ChaosTowerRun.start(player)
 			player:sendCancelMessage(Chaos.t(player, "%s does not have the required level.", m:getName()))
 			return false
 		end
+		-- the tower takes a player from wherever he stands: never out of another run (a hideout is none)
+		local other = Chaos.inAnyInstance and Chaos.inAnyInstance(m, "tower")
+		if other and other ~= "hideout" then
+			player:sendCancelMessage(Chaos.t(player, "%s is inside another instance.", m:getName()))
+			return false
+		end
 		if ChaosTower and ChaosTower.canEnter and not ChaosTower.canEnter(m) then
 			player:sendCancelMessage(Chaos.t(player, "%s has to wait before trying the tower again.", m:getName()))
 			return false
@@ -1090,7 +1104,7 @@ function ChaosTowerRun.leave(player)
 		ChaosTowerRun.pushState(player, nil)
 		return false
 	elseif rule == "stray" then
-		-- in an arena without a run (a script reload lost the run): nothing to record, straight to the temple
+		-- in an arena without a run: nothing to record, straight to the temple
 		local temple = templeOf(player)
 		if not temple then
 			player:sendCancelMessage(Chaos.t(player, "You are not inside the tower."))

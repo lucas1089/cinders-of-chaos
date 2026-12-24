@@ -398,7 +398,7 @@ function F.isChaosSpell(spell)
   if spell.chaos then
     return true
   end
-  local data = rawget(_G, 'ChaosSpellData')
+  local data = ChaosSpellData -- the module's own table (sandboxed: it is not in _G)
   if type(data) ~= 'table' or not tonumber(spell.id) then
     return false
   end
@@ -596,14 +596,14 @@ end
 -- removes the mappings (action bar slots and hotkeys: Options.actionBarMappings) that say a retired spell, and gives a slot
 -- saved with the stock words of a renamed spell its current words, so the bar finds the spell and draws its icon instead
 -- of the old words (UI audit 2026-12-16: a slot showed "exura" as text); returns how many mappings changed. The arguments
--- default to the client's globals, so the base patch calls it with the mappings only.
+-- default to the client's globals and this module's tables (spelldata.lua; the module is sandboxed, so they are not in
+-- _G), and the base patch calls it with the mappings only.
 function F.pruneRetiredSlots(mappings, lookup, set, names, chaosSpells)
   if type(mappings) ~= 'table' then return 0 end
   lookup = lookup or (rawget(_G, 'Spells') and Spells.getSpellDataByParamWords)
-  set = set or F.retiredWordSet(rawget(_G, 'ChaosRemovedSpells'), rawget(_G, 'ChaosCappedSpells'),
-    rawget(_G, 'ChaosRetiredSpells'), rawget(_G, 'ChaosSpellNames'), rawget(_G, 'ChaosSpellData'))
-  names = names or rawget(_G, 'ChaosSpellNames')
-  chaosSpells = chaosSpells or rawget(_G, 'ChaosSpellData')
+  set = set or F.retiredWordSet(ChaosRemovedSpells, ChaosCappedSpells, ChaosRetiredSpells, ChaosSpellNames, ChaosSpellData)
+  names = names or ChaosSpellNames
+  chaosSpells = chaosSpells or ChaosSpellData
   local current = {}
   for _, c in ipairs(type(chaosSpells) == 'table' and chaosSpells or {}) do
     if type(c) == 'table' and type(c.words) == 'string' then current[c.words:lower()] = true end

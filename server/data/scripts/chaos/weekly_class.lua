@@ -61,10 +61,11 @@ xp.onGainExperience = function(player, source, exp, rawExp)
 end
 xp:register(C().expIndex or 1500)
 
-function WK.flush(player)
-	local amount = K.take(WK.buf, player:getGuid())
+-- player nil: a character that is not in the game (guid)
+function WK.flush(player, guid)
+	local amount = K.take(WK.buf, player and player:getGuid() or guid)
 	if amount > 0 and ChaosLeaderboard and ChaosLeaderboard.record then
-		ChaosLeaderboard.record(C().board, player, amount, "add")
+		ChaosLeaderboard.record(C().board, player or {guid = guid}, amount, "add")
 	end
 	return amount
 end
@@ -75,6 +76,10 @@ function think.onThink(interval)
 		if WK.buf[player:getGuid()] then
 			try("flush", WK.flush, player)
 		end
+	end
+	-- what is left belongs to nobody in the game: a death runs no onLogout
+	for guid in pairs(WK.buf) do
+		try("flush", WK.flush, nil, guid)
 	end
 	return true
 end

@@ -43,6 +43,9 @@ local C = ChaosClasses
 if not ChaosAttackRate then
 	dofile("data/scripts/chaos/attack_rate_core.lua")
 end
+if not ChaosHitRules then
+	dofile("data/scripts/chaos/hit_rules_core.lua")
+end
 -- at most ChaosAttackRate limits[key] triggers per second per player (O426, the 3 attacks per second cap)
 local function arGate(pid, key)
 	return ChaosAttackRate.gate(pid, key)
@@ -314,6 +317,11 @@ local function counterStrike(playerId, targetId, amount)
 		return
 	end
 	if ChaosSpell and not ChaosSpell.canAttack(player, target) then
+		return
+	end
+	-- no event of the target runs for this strike: what it takes is asked here (a boss immune while its adds live: nothing)
+	amount = ChaosHitRules.taken(target, player, amount)
+	if amount <= 0 then
 		return
 	end
 	player:getPosition():sendDistanceEffect(target:getPosition(), CONST_ANI_WHIRLWINDSWORD)

@@ -659,24 +659,21 @@ end
 startup:register()
 
 -- ------------------------------------------------------------------------------------------------ Necromancer pact
--- ChaosNecro.minionFactor(player, kind, field): the minion pact adds its hit and health factors (wrapped once)
+-- ChaosNecro.minionFactor(player, kind, field): the minion pact adds its hit and health factors (ChaosWrapChain: the hook
+-- also outlives a /reload of necro_lib.lua)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 local function wrapNecro()
-	local N = ChaosNecro
-	if not N or not N.minionFactor or N._upWrapped then
-		return
-	end
-	N._upWrapped = true
-	local base = N.minionFactor
-	N.minionFactor = function(player, kind, field)
-		local f = base(player, kind, field)
+	ChaosWrapChain.wrap(ChaosNecro, "minionFactor", "uniquepassives", function(res, player, kind, field)
 		local st = actOf(player)
 		if st then
 			local hit, health = C.minion(st.act)
-			f = f * (field == "hit" and hit or health)
+			res[1] = res[1] * (field == "hit" and hit or health)
 		end
-		return f
-	end
+	end, function(e) print("[ChaosUniquePassives] " .. e) end)
 end
+M.wrapNecro = wrapNecro
 local wrapEv = GlobalEvent("ChaosUPWrapNecro")
 function wrapEv.onStartup()
 	addEvent(wrapNecro, 1000)

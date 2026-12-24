@@ -629,6 +629,16 @@ do
 	eq(AB.states[1].reacts.n, 1, "and a reaction after the hit")
 	h(alice, bob, 30, COMBAT_FIREDAMAGE, 0, COMBAT_NONE, ORIGIN_SPELL)
 	check(AB.states[1].lastPvp ~= nil, "a hit from a player marks PvP")
+	-- the engine hands every handler after the first one a negative hit (creatureevent.cpp executeHealthChange)
+	for _, hit in ipairs({{-50, 0}, {0, -50}}) do
+		local st = AB.states[1]
+		local n = st.reacts.n
+		st.lastDamage, st.lastPvp, st.lastBoss, st.lastHeal = nil, nil, nil, nil
+		eq(h(alice, bob, hit[1], COMBAT_FIREDAMAGE, hit[2], COMBAT_NONE, ORIGIN_SPELL), hit[1], "a negative hit passes unchanged")
+		check(st.lastDamage ~= nil and st.lastPvp ~= nil, "a negative hit is a hit (" .. hit[1] .. ", " .. hit[2] .. ")")
+		h(alice, alice, 100, COMBAT_HEALING, 0, COMBAT_NONE, ORIGIN_SPELL)
+		eq(st.reacts.n, n + 1, "and the heal after it a reaction")
+	end
 	-- spell casts with the engine's cooldowns (patch 0008): a cast the moment it is ready gives no interval
 	local E = ChaosSpellEvents
 	local clock = 1000000

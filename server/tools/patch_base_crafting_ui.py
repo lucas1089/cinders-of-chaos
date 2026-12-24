@@ -45,7 +45,10 @@ NOTIFY = 'CraftingUi.notify(player, '
 
 ANCHOR_TABLE = re.compile(r'^Crafting = \{\}[ \t]*\r?\n', re.M)
 ANCHOR_CRAFT_ACTION = re.compile(r'^([ \t]*)elseif action == "craft" then[ \t]*\r?\n', re.M)
-ANCHOR_MAT_COUNT = re.compile(r'^([ \t]*)player = player:getItemCount\(mat\.id\)[ \t]*(\r?\n)', re.M)
+# the count as patch_base_crafting.py leaves it, or the stock call of a file that has only its first version
+ANCHOR_MAT_COUNT = re.compile(
+    r'^([ \t]*)player = (?P<count>player:getItemCount\(mat\.id\)|CraftGuard\.count\(player, mat\.id\))[ \t]*(?P<nl>\r?\n)',
+    re.M)
 POPUP = re.compile(r'player:popupFYI\(')
 # the two success texts of the stock script (patch_base_crafting.py keeps them)
 SUCCESS = re.compile(r'acquired a rarity|Successfully Crafted')
@@ -216,8 +219,8 @@ def patch_v1(text):
 
     a, m = action[0], mat[0]
     tip = ('%selseif action == "tip" then %s\n%s  CraftingUi.tip(player, data)\n' % (a.group(1), MARK_TIP, a.group(1)))
-    names = ('%splayer = player:getItemCount(mat.id),%s%sname = matType and matType:getName() or "" %s%s'
-             % (m.group(1), m.group(2), m.group(1), MARK_NAMES, m.group(2)))
+    names = ('%splayer = %s,%s%sname = matType and matType:getName() or "" %s%s'
+             % (m.group(1), m.group('count'), m.group('nl'), m.group(1), MARK_NAMES, m.group('nl')))
     out = (text[:table[0].end()] + UI.replace('\n', nl)
            + text[table[0].end():a.start()] + tip.replace('\n', nl)
            + text[a.start():m.start()] + names

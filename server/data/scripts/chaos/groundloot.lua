@@ -103,6 +103,11 @@ local function houseAllowed(player, tile)
 	return not house or house:getOwnerGuid() == player:getGuid()
 end
 
+-- an item on the belt of a roulette is a picture: no label, nothing to pick up (roulette_belt.lua)
+local function beltItem(item)
+	return ChaosRoulette ~= nil and ChaosRoulette.isShown ~= nil and ChaosRoulette.isShown(item)
+end
+
 local function corpseOf(item)
 	if not item:isContainer() then
 		return false
@@ -135,7 +140,7 @@ local function describeTile(player, pos)
 					out[#out + 1] = G.wireCorpse(s, itemType:getClientId(), infos, lootExpiryOf(item))
 				end
 			end
-		elseif itemType:isPickupable() and itemType:isMovable() then
+		elseif itemType:isPickupable() and itemType:isMovable() and not beltItem(item) then
 			-- the loot of another player's kill (O669): no label, as a corpse's contents were not shown either
 			local LE = ChaosLootExplosion
 			if not (LE and LE.visibleTo) or LE.visibleTo(player, item) then
@@ -304,7 +309,7 @@ local function raise(player, data)
 	local itemType = item:getType()
 	-- a map unique id (quest items); Item:getUniqueId() would hand out a temporary script id for any other item
 	local okUid, hasUid = pcall(function() return ITEM_ATTRIBUTE_UNIQUEID and item:hasAttribute(ITEM_ATTRIBUTE_UNIQUEID) end)
-	if not itemType:isPickupable() or not itemType:isMovable() or corpseOf(item) or (okUid and hasUid) then
+	if not itemType:isPickupable() or not itemType:isMovable() or corpseOf(item) or (okUid and hasUid) or beltItem(item) then
 		return refuse("fixed")
 	end
 	if topDownItem(tile) ~= item then

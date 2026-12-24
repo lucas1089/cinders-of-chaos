@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -113,6 +114,7 @@ online() {
 		rm -f "$STUB/active/$1"; echo "engine crashed" >> "$KIT/logs/server.log"
 	else
 		touch "$STUB/active/$1"; echo ">> Cinders of Chaos Server Online!" >> "$KIT/logs/server.log"
+		if [ -n "${STUB_NOISY:-}" ]; then for i in $(seq 9000); do echo "a line of the engine log after the start, number $i"; done >> "$KIT/logs/server.log"; fi
 	fi
 }
 case "$1" in
@@ -180,6 +182,9 @@ text, _ = late_game.patch_config(text, False)
 text = re.sub(r'(?m)^rateExp = .*$', 'rateExp = 1', text)
 open(cfg, 'w').write(text)
 open(os.path.join(server, 'data', 'installed.txt'), 'w').write(open(os.path.join(here, 'version.txt')).read())
+if os.path.exists(os.path.join(here, 'renames.txt')):
+    # the learned spell renames of the spells step, for the sql step of a later run (install_all.py RENAME_SQL)
+    open(os.path.join(server, 'data', 'chaos_rename_spells.sql'), 'w').write(open(os.path.join(here, 'renames.txt')).read())
 if os.environ.get('STUB_SEEN_SERVER'):
     # the folder this install ran on
     open(os.environ['STUB_SEEN_SERVER'], 'w').write(os.path.realpath(server) + '\n')
@@ -1010,6 +1015,105 @@ def test_at_save():
         shutil.rmtree(w.root, ignore_errors=True)
 
 
+def test_rollback_guard_builds():
+    """a rollback puts the config.lua of before back, but the client update that was published stays: its build must stay
+    in clientGuardBuilds, else the server refuses every player with the current client"""
+    for staging in ('1', '0'):
+        w = World()
+        try:
+            extra = {'CHAOS_STAGING': staging}
+            cfg = os.path.join(w.server, 'config.lua')
+
+            def builds():
+                m = re.search(r'^clientGuardBuilds = "([^"]*)"', read(cfg), re.M)
+                return m.group(1) if m else None
+
+            def published(n, **more):
+                write(os.path.join(w.site, 'updates/live/manifest.json'),
+                      json.dumps({'payload': json.dumps(dict({'version': n, 'min_package': n}, **more))}))
+            w.release(47, 'engine 47\n')
+            w.push('Fix', {'server/tools/version.txt': 'v2\n'})
+            rc = w.run('apply', '--no-downloads', '--no-site', extra=extra)
+            check(rc == 0 and builds() == '45, 46, 47', 'guard builds (staging %s): apply adds 47' % staging, w.out)
+            published(47)
+            rc = w.run('rollback', extra=extra)
+            check(rc == 0 and builds() == '45, 46, 47' and read(os.path.join(w.server, 'tfs')) == 'engine 46\n',
+                  'guard builds (staging %s): the rollback keeps the published build (%s)' % (staging, builds()), w.out)
+            check(w.out.index('clientGuardBuilds') < w.out.index('waiting for "Server Online"'),
+                  'guard builds (staging %s): put back before the start' % staging, w.out)
+
+            # the automatic rollback: a client published without the server knowing (config.lua without its build), its
+            # exe newer than its min_package
+            write(cfg, read(cfg).replace('"45, 46, 47"', '"45, 46"'))
+            published(47, native={'package': 48})
+            w.release(49, 'BROKEN engine 49\n')
+            w.push('Break it', {'server/tools/version.txt': 'v3\n'})
+            rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra=extra)
+            check(rc == 2 and builds() == '45, 46, 47, 48',
+                  'guard builds (staging %s): the automatic rollback too (%s)' % (staging, builds()), w.out)
+
+            # an empty list accepts every build: it stays empty
+            write(cfg, read(cfg).replace('"45, 46, 47, 48"', '""'))
+            rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra=extra)
+            check(rc == 2 and builds() == '', 'guard builds (staging %s): an empty list stays empty (%s)' % (staging, builds()), w.out)
+        finally:
+            shutil.rmtree(w.root, ignore_errors=True)
+
+
+def test_rejected():
+    """what a rollback took away is remembered (state rejected_commit, rejected_release): `check` says rejected=yes while the
+    branch head and the newest release are still those, so the daily update does not install it again"""
+    w = World()
+    try:
+        opts = ('--no-client', '--no-downloads', '--no-site')
+
+        def rejected():
+            w.run('check')
+            return w.kv().get('rejected'), w.kv().get('update_available')
+        check(rejected()[0] == 'no', 'rejected: no before anything ran', w.out)
+        w.release(47, 'BROKEN engine 47\n')
+        w.push('Bad', {'server/tools/version.txt': 'bad\n'})
+        rc = w.run('apply', *opts)
+        check(rc == 2 and rejected() == ('yes', 'yes'), 'rejected: after an automatic rollback (%d)' % rc, w.out)
+        check(not w.state_value('installed_at'), 'installed_at: no update runs after a rollback (chaos_failsafe.py reads it)', w.out)
+        w.push('A fix', {'server/tools/version.txt': 'v3\n'})
+        check(rejected() == ('no', 'yes'), 'rejected: a new commit is worth a try', w.out)
+        rc = w.run('apply', *opts)
+        check(rc == 2 and rejected()[0] == 'yes', 'rejected: the fix failed too (%d)' % rc, w.out)
+        w.release(48, 'engine 48\n')
+        check(rejected() == ('no', 'yes'), 'rejected: a new release is worth a try', w.out)
+        rc = w.run('apply', *opts)
+        check(rc == 0 and rejected() == ('no', 'no') and not w.state_value('rejected_commit'), 'rejected: gone after a good update', w.out)
+        at = w.state_value('installed_at')
+        check(re.match(r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$', at or ''), 'installed_at: the time of the installed update: %r' % at)
+        time.sleep(1.1)
+        rc = w.run('apply', *opts)
+        check(rc == 0 and w.state_value('installed_at') == at != w.state_value('time'),
+              'installed_at: a run that installs nothing does not move it', w.out)
+        rc = w.run('update-rollback', '--foreground', ctl=True)
+        log = read(os.path.join(w.root, 'update.log'))
+        check(rc == 0 and 'RESULT ok: rolled back' in log and 'started' not in w.out,
+              'chaos-ctl update-rollback --foreground waits for the end (%d)' % rc, w.out + log)
+        check(rejected() == ('yes', 'yes'), 'rejected: a rollback by hand counts too', w.out)
+        rc = w.run('apply', *opts)
+        check(rc == 0 and rejected() == ('no', 'no'), 'rejected: Atualizar servidor by hand installs it all the same (%d)' % rc, w.out)
+    finally:
+        shutil.rmtree(w.root, ignore_errors=True)
+
+
+def test_noisy_log():
+    """a server that is online and writes a lot right after (400 KB): `tail | grep -q` under pipefail read "not online"
+    for as long as it waited, and rolled a good update back"""
+    w = World()
+    try:
+        w.release(47, 'engine 47\n')
+        w.push('Noisy', {'server/tools/version.txt': 'v2\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra={'STUB_NOISY': '1', 'CHAOS_BOOT_TIMEOUT': '3'})
+        check(rc == 0 and 'RESULT ok' in w.out, 'a noisy log after "Server Online" is still online (got %d)' % rc, w.out)
+    finally:
+        shutil.rmtree(w.root, ignore_errors=True)
+
+
 def test_shallow():
     # a shallow checkout whose fetched branch got cut off from HEAD (live 2026-11-29): check and apply deepen it
     w = World()
@@ -1073,6 +1177,17 @@ def test_speed_optimizations():
         order = [w.pos('systemctl start chaos-server'), w.pos('install --only sql'), w.pos('systemctl restart chaos-server')]
         check(all(i >= 0 for i in order) and order == sorted(order),
               'speed: server/sql/ change runs start -> --only sql -> restart %r' % order, '\n'.join(w.calls))
+
+        # a release that renames or retires spells changes only the SQL the spells step writes: it runs too, once
+        for staging in ('1', '0'):
+            w.push('Retire a spell', {'server/tools/renames.txt': '-- renames, staging %s\n' % staging})
+            rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra={'CHAOS_STAGING': staging})
+            order = [w.pos('systemctl start chaos-server'), w.pos('install --only sql'), w.pos('systemctl restart chaos-server')]
+            check(rc == 0 and all(i >= 0 for i in order) and order == sorted(order),
+                  'the spell renames changed (staging %s): --only sql runs %r' % (staging, order), w.out + '\n'.join(w.calls))
+            w.push('Something else', {'server/tools/version.txt': 'after the renames, %s\n' % staging})
+            rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra={'CHAOS_STAGING': staging})
+            check(rc == 0 and w.pos('install --only sql') == -1, 'the spell renames did not change (staging %s): no --only sql' % staging, w.out)
     finally:
         shutil.rmtree(w.root, ignore_errors=True)
 
@@ -1080,7 +1195,7 @@ def test_speed_optimizations():
 # the test functions, the slowest first (test_flow ~9 s, test_staging, test_map, test_deployed ~6 s of ~33 s in all,
 # 2026-12-18): each is a process of its own (every World is a temporary folder of its own), the output printed in this order
 TESTS = ('test_flow', 'test_staging', 'test_map', 'test_deployed', 'test_at_save', 'test_speed_optimizations',
-         'test_shallow', 'test_rates_tool')
+         'test_rollback_guard_builds', 'test_rejected', 'test_noisy_log', 'test_shallow', 'test_rates_tool')
 TEST_TIMEOUT = 600  # seconds for one test function; a stuck one fails instead of hanging the run
 
 

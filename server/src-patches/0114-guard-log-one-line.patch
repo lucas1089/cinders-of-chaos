@@ -1,0 +1,54 @@
+# One line in the client guard log for one event, whatever a client typed (server/README.md "Client guard", Log). The
+# account and character names of a login come from a client nobody checked yet, and ClientGuard::log wrote them raw to
+# the console and clientGuardLogFile: a name with a new line made a second line of the sender's choice in the log the
+# staff reads (chaos_health.py posts such a line as a server error), a terminal code could hide lines. A byte that is
+# not printable ASCII is now written as \xNN and a name is cut at 64 bytes.
+# Test: server/tools/log_text_patch_test.py. Applies with --fuzz=0 after 0001-0113.
+diff --git a/src/clientguard.cpp b/src/clientguard.cpp
+--- a/src/clientguard.cpp
++++ b/src/clientguard.cpp
+@@ -448,9 +448,12 @@
+ 	std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &tmv);
+ 	std::string id = isOfficialClientId(clientId) ? fmt::format("build {:d}", buildOf(clientId))
+ 	                                              : fmt::format("client version {:d}", clientId);
++	// Chaos (patch 0114): the names as the client typed them, on one line whatever they hold
+ 	const std::string line = fmt::format("[ClientGuard] {:s} {:s} ip={:s} account={:s} character={:s} {:s}: {:s}", stamp,
+-	                                     event, ip ? convertIPToString(ip) : "-", account.empty() ? "-" : account,
+-	                                     character.empty() ? "-" : character, id, detail);
++	                                     event, ip ? convertIPToString(ip) : "-",
++	                                     account.empty() ? "-" : logText(account, 64),
++	                                     character.empty() ? "-" : logText(character, 64), id,
++	                                     logText(detail, 1024));
+ 	std::lock_guard<std::mutex> guard(logLock);
+ 	std::cout << line << std::endl;
+ 	const std::string path = g_config.getString(ConfigManager::CLIENT_GUARD_LOG_FILE);
+diff --git a/src/clientguard.h b/src/clientguard.h
+--- a/src/clientguard.h
++++ b/src/clientguard.h
+@@ -62,6 +62,26 @@
+ std::string mac(const std::string& key, const std::string& nonce, const std::string& account,
+                 const std::string& character, uint16_t build);
+ 
++// Chaos (patch 0114): a text for one log line. A client that is not logged in chooses the account and the character
++// name, so every byte that is not printable ASCII (a new line, a terminal code) is written as \xNN and the text is cut
++// at limit bytes.
++inline std::string logText(const std::string& text, size_t limit)
++{
++	static constexpr char HEX[] = "0123456789abcdef";
++	std::string out;
++	for (size_t i = 0; i < text.size() && i < limit; ++i) {
++		const unsigned char c = static_cast<unsigned char>(text[i]);
++		if (c >= 0x20 && c < 0x7F) {
++			out += text[i];
++		} else {
++			out += "\\x";
++			out += HEX[c >> 4];
++			out += HEX[c & 15];
++		}
++	}
++	return text.size() > limit ? out + "..." : out;
++}
++
+ // one line on the console and in clientGuardLogFile (default data/logs/clientguard.log; "" = console only)
+ void log(const std::string& event, uint32_t ip, const std::string& account, const std::string& character,
+          uint32_t clientId, const std::string& detail);

@@ -135,13 +135,13 @@ eq(root.text, 'How it works: Rifts', 'rift card title')
 local screen = widget('Root')
 screen.width, screen.height = 1280, 720
 root.parentWidget, root.width, root.height = screen, 520, 440
-ChaosDock = { coverRight = function() return 330 end }
+modules = { game_chaosdock = { ChaosDock = { coverRight = function() return 330 end } } }
 show('arena')
 eq(root.x, 380, 'a narrow dock: centred is clear of it'); eq(root.y, 140, 'centred in height')
-ChaosDock = { coverRight = function() return 714 end }
+modules = { game_chaosdock = { ChaosDock = { coverRight = function() return 714 end } } }
 show('arena')
 eq(root.x, 1280 - 714 - 8 - 520, 'a wide dock: left of it, 8 px clear')
-ChaosDock = { coverRight = function() return 330 end }
+modules = { game_chaosdock = { ChaosDock = { coverRight = function() return 330 end } } }
 show('arena')
 eq(root.x, 380, 'narrow again')
 modules = { game_chaosdock = { ChaosDock = { coverRight = function() return 714 end } } }
@@ -154,7 +154,6 @@ modules = { game_chaosdock = { ChaosDock = { coverRight = function() return 0 en
 reposition()
 eq(root.width, 520, 'dock closed: its own width again'); eq(root.x, 380, 'centred')
 modules = nil
-ChaosDock = { coverRight = function() return 0 end }
 -- a window too wide for the card on either side (the Rewards window at 960 x 540): no card half behind it or over the
 -- HUD at the screen's edge (UI tour 2026-12-10: the cards covered the minimap, Next Goals and the chat): a small card
 -- over the window's own bottom right corner, in front of it, its short title, no check box
@@ -220,7 +219,6 @@ eq(root.x, 380, 'dock closed: centred again')
 root.x = nil
 show('arena')
 eq(root.x, nil, 'never moved while no dock covers the screen')
-ChaosDock = nil
 eq(showForGoal('wb1'), true, 'showForGoal')
 eq(root.text, 'How it works: Boss Spawns', 'boss card title')
 local row = widget('GoalRow')

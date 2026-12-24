@@ -105,6 +105,11 @@ local g = V.glyphImage('title', atlas)
 eq(g.clip, '192 64 32 32', 'title: the laurel cell'); eq(g.source, V.GLYPH_ATLAS, 'bar atlas')
 eq(V.glyphImage('unknown', atlas).clip, '128 160 32 32', 'unknown kind: the fallback star')
 eq(V.glyphImage('title', {}), nil, 'no atlas: nil (the letter stays)')
+-- as battlepass.lua calls it: the hub menu is sandboxed, so its atlas index is in its module table and never in _G
+eq(V.glyphImage('title'), nil, 'no hub menu module: nil')
+modules = { client_chaos_topbar = { ChaosTopBarGlyphs = atlas } }
+eq((V.glyphImage('title') or {}).clip, '192 64 32 32', 'the index of the hub menu module')
+modules = nil
 eq(ms[1].kind, 'title', 'milestone kind kept')
 
 if fails > 0 then error(fails .. ' failure(s)') end

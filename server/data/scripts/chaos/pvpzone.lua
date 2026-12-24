@@ -1651,6 +1651,17 @@ guard.onTargetCombat = function(creature, target)
 end
 guard:register(-9)
 
+-- what a hit on a player inside is multiplied by: a player's (or its summon's) by the level factor, a zone monster's by
+-- the monsters' damage; 1 for any other
+local function hitMult(creature, attacker, a)
+	if a and a:getId() ~= creature:getId() then
+		return damageScale(a, creature)
+	elseif attacker and zoneMonster(attacker) then
+		return C().monsters.damageMult
+	end
+	return 1
+end
+
 local health = CreatureEvent("ChaosMarchesHealth")
 function health.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	local tst = Z.state[creature:getId()]
@@ -1662,20 +1673,18 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 		return 0, primaryType, 0, secondaryType
 	end
 	local a = playerOf(attacker)
-	local mult = 1
 	if a and a:getId() ~= creature:getId() then
 		local ast = Z.state[a:getId()]
 		if not ast or ast.slot ~= tst.slot or isProtected(a, ast) then
 			return 0, primaryType, 0, secondaryType
 		end
-		mult = damageScale(a, creature)
 		tst.lastHit = {cid = a:getId(), at = t}
 		ast.lastCombat = t
-	elseif attacker and zoneMonster(attacker) then
-		mult = C().monsters.damageMult
 	end
 	tst.lastCombat = t
-	if mult == 1 then
+	local mult = hitMult(creature, attacker, a)
+	-- a hit a mana shield took was scaled by the mana event already (manashield.lua): the rest is left as it is
+	if mult == 1 or (ChaosManaShield and ChaosManaShield.scaled(creature, attacker, "marches")) then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
 	local p = math.floor(math.abs(primaryDamage) * mult + 0.5)
@@ -1709,6 +1718,20 @@ function mana.onManaChange(creature, attacker, primaryDamage, primaryType, secon
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end
 mana:register()
+
+-- the mana shield part of the hit (manashield.lua): the same factor (who may not hurt whom: the event above)
+if not ChaosManaShield or not ChaosManaShield.provide then
+	dofile("data/scripts/chaos/manashield_core.lua")
+end
+ChaosManaShield.provide("marches", {
+	hit = function(player, attacker, amount)
+		if not Z.state[player:getId()] then
+			return nil
+		end
+		local mult = hitMult(player, attacker, playerOf(attacker))
+		return mult ~= 1 and math.floor(amount * mult + 0.5) or nil
+	end
+})
 
 local prepare = CreatureEvent("ChaosMarchesPrepareDeath")
 function prepare.onPrepareDeath(creature, killer)

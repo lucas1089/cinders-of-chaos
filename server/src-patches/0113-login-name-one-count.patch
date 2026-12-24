@@ -1,0 +1,70 @@
+# The failed-login limit counts an account once, however its name is typed (server/README.md "Failed-login limits").
+# The limiter of patch 0047 counted by the typed name, but the database compares accounts.name without case, accents or
+# spaces at the end: "victim", "victim " and "víctim" reach one account and each had a fresh count, so guessing from many
+# addresses never met the limit of 50. The count now leaves out the spaces at the end, and a name with a byte that is not
+# printable ASCII is answered "Account name or password is not correct." before the password check. The website and
+# chaos-ctl.sh make accounts of letters and digits only. The sprite pair key limit (patch 0110) uses the same count.
+# Test: server/tools/login_name_patch_test.py. Applies with --fuzz=0 after 0001-0112.
+diff --git a/src/loginlimit.h b/src/loginlimit.h
+--- a/src/loginlimit.h
++++ b/src/loginlimit.h
+@@ -35,9 +35,10 @@
+ 		static constexpr size_t MAX_ENTRIES = 100000; // per map; expired entries are swept when it is reached
+ 		static constexpr size_t MAX_NAME = 64;
+ 
+-		// the account name as the database compares it (case-insensitive), bounded
++		// the account name as the database compares it (no case, no spaces at its end), bounded. Its rule for accents is
++		// not here: validName() refuses them
+ 		static std::string key(const std::string& account) {
+-			std::string k = account.substr(0, MAX_NAME);
++			std::string k = account.substr(0, account.find_last_not_of(' ') + 1).substr(0, MAX_NAME);
+ 			std::transform(k.begin(), k.end(), k.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+ 			return k;
+ 		}
+@@ -124,6 +125,14 @@
+ 		std::unordered_map<std::string, Entry> accounts;
+ };
+ 
++// Chaos (patch 0113): printable ASCII only. The database finds the account "victim" for "víctim" too (its collation folds
++// accents, a Unicode one also skips control bytes), so each spelling had a count of its own. No account has such a name:
++// the website and chaos-ctl.sh take letters and digits.
++inline bool validName(const std::string& account)
++{
++	return std::all_of(account.begin(), account.end(), [](unsigned char c) { return c >= 0x20 && c < 0x7F; });
++}
++
+ inline Limiter& global()
+ {
+ 	static Limiter limiter;
+diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -698,6 +698,12 @@
+ 		return;
+ 	}
+ 
++	// Chaos (patch 0113): a spelling no account has, yet the database may find one for it: answered without a check
++	if (!LoginLimit::validName(accountName)) {
++		disconnectClient("Account name or password is not correct.");
++		return;
++	}
++
+ 	// Chaos (patch 0047): too many failed logins from this IP or on this account: refused before the password check
+ 	const uint32_t clientIp = getIP();
+ 	if (const uint32_t wait = LoginLimit::global().blockedFor(clientIp, accountName, time(nullptr), loginLimitSettings())) {
+diff --git a/src/protocollogin.cpp b/src/protocollogin.cpp
+--- a/src/protocollogin.cpp
++++ b/src/protocollogin.cpp
+@@ -335,6 +335,12 @@
+ 		}
+ 	}
+ 
++	// Chaos (patch 0113): a spelling no account has, yet the database may find one for it: answered without a check
++	if (!LoginLimit::validName(accountName)) {
++		disconnectClient("Account name or password is not correct.", version);
++		return;
++	}
++
+ 	// Chaos (patch 0047): too many failed logins from this IP or on this account: refused before the password check
+ 	const uint32_t clientIp = connection->getIP();
+ 	if (const uint32_t wait = LoginLimit::global().blockedFor(clientIp, accountName, time(nullptr), loginLimitSettings())) {

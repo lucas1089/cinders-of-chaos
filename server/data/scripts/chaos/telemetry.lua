@@ -380,7 +380,9 @@ death:register()
 -- the first hit of a player on a tracked map boss (the kill time)
 local bossHit = CreatureEvent("ChaosTelemetryBossHit")
 function bossHit.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	if attacker and not T.firstHit[creature:getId()] and primaryDamage > 0 and playerOf(attacker) then
+	-- the engine hands every handler after the first one a negative hit: any non-zero damage counts
+	if attacker and not T.firstHit[creature:getId()] and primaryType ~= COMBAT_HEALING
+			and ((primaryDamage or 0) ~= 0 or (secondaryDamage or 0) ~= 0) and playerOf(attacker) then
 		T.firstHit[creature:getId()] = os.time()
 	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType

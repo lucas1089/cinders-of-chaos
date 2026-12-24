@@ -420,19 +420,28 @@ function X.monsterTaken(creature, attacker, pd, pt, sd, st)
 	return pd, pt, sd, st
 end
 
--- a member takes damage from a path monster: Brutality, Dread (elites), Keen Fangs, brands, hexes, Festering Wounds
-function X.playerHit(creature, attacker, pd, pt, sd, st)
+if not ChaosManaShield or not ChaosManaShield.note then
+	dofile("data/scripts/chaos/manashield_core.lua")
+end
+
+-- a member takes damage from a path monster: Brutality, Dread (elites), Keen Fangs, brands, hexes, Festering Wounds.
+-- viaMana: the onManaChange event, which gets the whole of a hit a mana shield takes and notes it (manashield_core.lua),
+-- so the health event leaves the rest of the same hit as it is (one scaling, one roll of each chance)
+function X.playerHit(creature, attacker, pd, pt, sd, st, viaMana)
 	if reflecting or not attacker or pt == COMBAT_HEALING then
 		return pd, pt, sd, st
 	end
 	local s = sessionOf(creature)
 	local tag = X.mon[attacker:getId()]
-	if not s or not tag or tag.sid ~= s.id then
+	if not s or not tag or tag.sid ~= s.id or (not viaMana and ChaosManaShield.scaled(creature, attacker, "paths")) then
 		return pd, pt, sd, st
 	end
 	local info
 	pd, pt, sd, st, info = R.monsterHit(cfg(), s.fx, {primary = pd, ptype = pt, secondary = sd, stype = st,
 		boss = tag.elite and true or false, scripted = true}, hitTypes(), rand)
+	if viaMana then
+		ChaosManaShield.note(creature, attacker, "paths", pd, pt, sd, st)
+	end
 	if info.crit then
 		creature:getPosition():sendMagicEffect(CONST_ME_DRAWBLOOD or CONST_ME_HITAREA)
 	end
@@ -992,7 +1001,7 @@ if CreatureEvent then
 		if not next(X.sessions) then
 			return pd, pt, sd, st
 		end
-		return X.playerHit(creature, attacker, pd, pt, sd, st)
+		return X.playerHit(creature, attacker, pd, pt, sd, st, true)
 	end
 	pm:type("manachange")
 	pm:register()

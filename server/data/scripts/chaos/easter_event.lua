@@ -54,8 +54,7 @@ end
 
 -- ------------------------------------------------------------------ open / shut
 function X.force()
-	local v = tonumber(Game.getStorageValue(cfg.globalStorage.force)) or 0
-	return v > 0 and v or 0
+	return Chaos.keptValue(cfg.globalStorage.force, cfg.keptAs.force)
 end
 
 function X.isOpen(t)
@@ -402,12 +401,19 @@ function X.spawnBoss(day)
 	return m
 end
 
+-- the egg of the day is over (slain or crumbled): kept over a restart. A crash in the middle of the fight does not count,
+-- the egg hatches again while its time lasts
+local function bossOver(day)
+	Chaos.keepValue(cfg.globalStorage.bossDay, cfg.keptAs.bossDay, day)
+end
+
 function X.removeBoss(quiet)
 	local b = X.boss
 	X.boss = nil
 	if not b then
 		return
 	end
+	bossOver(b.day)
 	local m = Monster(b.cid)
 	if m then
 		m:getPosition():sendMagicEffect(CONST_ME_POFF)
@@ -429,6 +435,7 @@ function death.onDeath(creature, corpse, killer, mostDamageKiller, lastHitUnjust
 			tell(p, cfg.messages.bossBonus, cfg.boss.bonusEggs)
 		end
 	end
+	bossOver(X.boss and X.boss.day or today)
 	X.boss = nil
 	Chaos.broadcast(MESSAGE_STATUS_WARNING, cfg.messages.slain)
 	return true
@@ -674,7 +681,7 @@ function X.tick(quiet)
 	if X.boss and (not Monster(X.boss.cid) or now >= X.boss.untilTime) then
 		X.removeBoss(false)
 	end
-	local stage = E.bossClock(cfg, now, tonumber(Game.getStorageValue(cfg.globalStorage.bossDay)))
+	local stage = E.bossClock(cfg, now, Chaos.keptValue(cfg.globalStorage.bossDay, cfg.keptAs.bossDay))
 	if stage == "announce" and not X.pick then
 		X.announce()
 	elseif stage == "spawn" and not X.boss then
@@ -725,7 +732,7 @@ function X.setForce(mode)
 	if f == nil then
 		return nil, "Use on, off or auto."
 	end
-	Game.setStorageValue(cfg.globalStorage.force, f)
+	Chaos.keepValue(cfg.globalStorage.force, cfg.keptAs.force, f)
 	X.tick(false)
 	return X.status()
 end

@@ -49,7 +49,7 @@ function V.iconCount(clientId)
 end
 
 function V.tierColor(t)
-  local tip = rawget(_G, 'ItemTooltipLogic')
+  local tip = ItemTooltipLogic -- forge.lua loads it into this sandboxed module: never in _G
   local colors = tip and tip.TIER_COLORS or V.TIER_COLORS
   return colors[num(t)] or '#9b8c77'
 end

@@ -385,17 +385,15 @@ for _, rune in ipairs(G.runeList) do
 end
 
 -- ---------------------------------------------------------------- uniques: the fixed socket in the look text
-if ChaosMakeUnique and not G.uniqueWrapped then
-	G.uniqueWrapped = true
-	local make = ChaosMakeUnique
-	ChaosMakeUnique = function(item, ...)
-		local res = make(item, ...)
-		if item and G.count(item) > 0 then
-			pcall(G.writeDescription, item)
-		end
-		return res
-	end
+-- (ChaosWrapChain on the global: the hook also outlives a /reload of data/lib/chaos_unique_items.lua)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
 end
+ChaosWrapChain.wrap(_G, "ChaosMakeUnique", "gems", function(res, item)
+	if item and G.count(item) > 0 then
+		G.writeDescription(item)
+	end
+end, function(e) print("[ChaosGems] " .. e) end)
 
 -- ---------------------------------------------------------------- login
 local login = CreatureEvent("ChaosGemsLogin")

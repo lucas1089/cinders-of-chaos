@@ -1,0 +1,70 @@
+# A login whose connection closed during the password check makes no character (server/README.md "Logins of a client that
+# left (src-patch 0112)"). The check runs on the login worker since patch 0014. A client that gave up in that time closed
+# the connection: ProtocolGame::release() ran with no character to let go, and never runs again. login() did not ask, so
+# it put the character in the world with a dead client, and the owner's next login was answered with "You are already
+# logged in.". login() now stops when release() ran or the connection is gone. connect(), which runs 1 s after a login
+# that takes over a connected character, asked only for a connection that is gone; one that closed and still sends its
+# last packets passed. It asks both now. The account login stops too, so a client that left does not use up one of the
+# sprite pair keys of patch 0110.
+# Test: server/tools/login_closed_patch_test.py. Applies with --fuzz=0 after 0001-0111.
+diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -143,6 +143,7 @@
+ void ProtocolGame::release()
+ {
+ 	//dispatcher thread
++	released = true; // Chaos (patch 0112)
+ 	if (player && player->client == shared_from_this()) {
+ 		ChaosCastServer::get().targetGone(player->getID()); // Chaos (patch 0064): its spectators start again
+ 		player->client.reset();
+@@ -310,6 +311,13 @@
+ 
+ void ProtocolGame::login(const std::string& name, uint32_t accountId, OperatingSystem_t operatingSystem)
+ {	
++	// Chaos (patch 0112): the client left while the password was checked on the login worker (patch 0014). release() has
++	// run, with no character to let go, and never runs again: a character logged in now would stand in the world with a
++	// dead client, and its owner would read "You are already logged in."
++	if (released || isConnectionExpired()) {
++		return;
++	}
++
+ 	// Chaos (patch 0021): the client guard decides first (refused here in "enforce" when it is not our client)
+ 	if (!clientGuardLogin(accountId, operatingSystem)) {
+ 		return;
+@@ -452,7 +460,8 @@
+ 		return;
+ 	}
+ 
+-	if (isConnectionExpired()) {
++	// Chaos (patch 0112): released too, a closed connection lives on while its last packets go out
++	if (released || isConnectionExpired()) {
+ 		//ProtocolGame::release() has been called at this point and the Connection object
+ 		//no longer exists, so we return to prevent leakage of the Player.
+ 		// Chaos (patch 0035): the takeover is off, so the character is no longer waiting for this connection. Left
+diff --git a/src/protocolgame.h b/src/protocolgame.h
+--- a/src/protocolgame.h
++++ b/src/protocolgame.h
+@@ -364,6 +364,7 @@
+ 
+ 		bool debugAssertSent = false;
+ 		bool acceptPackets = false;
++		bool released = false; // Chaos (patch 0112): the connection closed and release() ran (dispatcher thread)
+ 		
+ 		uint16_t otclientV8 = 0;
+ 		bool chaosClient = false; // the client sent the markers of our client after its version (see onRecvFirstMessage)
+diff --git a/src/protocollogin.cpp b/src/protocollogin.cpp
+--- a/src/protocollogin.cpp
++++ b/src/protocollogin.cpp
+@@ -71,6 +71,11 @@
+ 
+ void ProtocolLogin::getCharacterList(const std::string& accountName, const std::string& password, const std::string& token, uint16_t version, const std::shared_ptr<Account>& checkedAccount, uint32_t clientId, const std::string& guardReason, const std::string& pairRequest, const std::string& xtea16)
+ {
++	// Chaos (patch 0112): the client left while the password was checked: no sprite pair key is taken and counted for it
++	if (isConnectionExpired()) {
++		return;
++	}
++
+ 	if (!checkedAccount) {
+ 		disconnectClient("Account name or password is not correct.", version);
+ 		return;

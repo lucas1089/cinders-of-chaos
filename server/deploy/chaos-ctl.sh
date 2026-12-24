@@ -110,7 +110,8 @@
 #                               For a site whose download link still serves an older package than the published client
 #                               update; nothing changes when the downloads are the newest release's (--force replaces)
 #   update-status               the kit: running, status, result and time of the last update-apply / update-rollback
-#   update-rollback             the kit: chaos_kit_update.sh rollback in the background (update-log)
+#   update-rollback             the kit: chaos_kit_update.sh rollback in the background (update-log); --foreground waits for
+#                               it (the failsafe's automatic rollback)
 #   engine-build [status | start [--client-build N | --new-client] | log [N]]
 #                               rebuilds the server engine in GitHub Actions (O436): start dispatches windows-package.yml
 #                               on CHAOS_UPDATE_BRANCH through the GitHub API (token of github-token-set) with
@@ -264,12 +265,15 @@
 #                               lines of server/tools/chaos_failsafe.py: the switches (db, companions, crashLoop, autoRollback,
 #                               boot, disk), crashes in the window, a recent update, the last automatic rollback, the database
 #                               unit and its last SELECT 1, held_for_db, the companion units, free disk, the watchdog timer,
-#                               the last run and boot check, action_1..10 (newest first)
+#                               the last run and boot check, action_1..10 (newest first); on the Linux kit kit=DIR (its crash
+#                               lines count) and kit_paths=installed|missing (missing: failsafe-install)
 #   failsafe-set KEY VALUE      one line of CHAOS_FAILSAFE_CONF (/etc/chaos/failsafe.conf): autoRollback on|off (on by
 #                               default), db / companions / crashLoop / boot / disk on|off, crashLoopCount 2-50,
 #                               crashLoopMinutes 5-240, diskMinFreeMB 100-1000000. The watchdog reads it at its next run
-#   failsafe-install            the watchdog unit and timer from the repo (only when they differ), the database drop-in
-#                               chaos-db-failsafe.conf (Restart=on-failure, RestartSec=5) for mariadb / mysql when installed,
+#   failsafe-install            the watchdog unit and timer from the repo (only when they differ), on the Linux kit the drop-in
+#                               chaos-watchdog.service.d/chaos-kit.conf (the kit's folders, env file and update state), the
+#                               database drop-in chaos-db-failsafe.conf (Restart=on-failure, RestartSec=5) for mariadb / mysql
+#                               when installed,
 #                               daemon-reload when something changed, chaos-watchdog.timer enabled and started. Idempotent;
 #                               restarts nothing. Lines installed=, database_units=, changed=yes|no, watchdog_timer=
 #   house-fix [--write]         the house fixer (O742, O758; server/README.md "House fixer (O742)") on the world map of the
@@ -511,13 +515,15 @@
 #                               most): order date account provider method pack amount_cents currency status coins taken
 #                               refunded_cents reversal balance holds (the account still holds the coins to take back:
 #                               yes|no) psp_id. Ids and values only: no e-mail, no payer data, no secret
-#   pay-refund ORDER_ID [AMOUNT_CENTS] --yes
+#   pay-refund ORDER_ID [AMOUNT_CENTS] [--already CENTS] --yes
 #                               gives a donation back through the provider (O918; docs/PAYMENTS.md "Reembolso em um
 #                               toque"): Mercado Pago POST /v1/payments/{id}/refunds, PayPal POST /v2/payments/captures/{id}/
-#                               refund; no amount = all that is left. The keys come from $CHAOS_PAY_ENV only. Idempotency key
-#                               from order + amount (a second tap refunds once). Refused (exit 1, "refund=refused
-#                               reason=CODE"): unknown-order, not-paid, no-charge, charged-back, fully-refunded, bad-amount,
-#                               amount-too-high, mock-live, no-provider, provider-error, provider-refused, mismatch. Then the
+#                               refund; no amount = all that is left. The keys come from $CHAOS_PAY_ENV only. A part names
+#                               what was refunded when it was confirmed (--already, refunded_cents of pay-find) and is
+#                               refused when that moved (already-changed), or without --already once something was refunded:
+#                               a repeated call never pays twice. Refused (exit 1, "refund=refused reason=CODE"):
+#                               already-changed, refund-pending, not-credited, unknown-order, not-paid, no-charge, charged-back,
+#                               fully-refunded, bad-amount, amount-too-high, mock-live, no-provider, provider-error, provider-refused, mismatch. Then the
 #                               order is checked again at once: the game server takes the unspent coins back within seconds
 #   oauth-status                login with Google or Discord (O903; server/README.md "Login with Google or Discord (O903)"),
 #                               key=value lines: google=on|off, discord=on|off, set_google_id / set_google_secret /
@@ -622,7 +628,7 @@
 # (O826): CHAOS_CF_ENV /etc/chaos/cloudflared.env, CHAOS_CF_STATE /var/lib/chaos/cftunnel, CHAOS_CF_WEB_PORTS 80,443,
 # CHAOS_SYSTEMD_DIR.
 # For the failsafe (O830): CHAOS_FAILSAFE_CONF /etc/chaos/failsafe.conf, CHAOS_WATCHDOG_STATE /var/lib/chaos/watchdog.json,
-# CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state (chaos_update.sh), CHAOS_SYSTEMD_DIR.
+# CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state (chaos_update.sh; on the Linux kit CHAOS_KIT_STATE/state), CHAOS_SYSTEMD_DIR.
 # For the bot map (O727): CHAOS_BOTLIVE_DIR $CHAOS_SERVER_DIR/data/chaos_botlive (the bots' state files the site reads),
 # CHAOS_BOTMAP_STATE /var/lib/chaos/botmap (the token of the tile folder), CHAOS_SITE_DIR, CHAOS_SITE_ENV.
 # For oauth-*: CHAOS_OAUTH_ENV /etc/chaos/oauth.env, CHAOS_OAUTH_USER root, CHAOS_OAUTH_GROUP www-data, CHAOS_SITE_ENV.
@@ -750,7 +756,7 @@ SULOG=$(setting CHAOS_SERVER_USER_LOG /var/log/chaos/server-user.log)
 BALDIR=$(setting CHAOS_BALANCE_DIR /var/lib/chaos/balance)
 FSCONF=$(setting CHAOS_FAILSAFE_CONF /etc/chaos/failsafe.conf)
 FSSTATE=$(setting CHAOS_WATCHDOG_STATE /var/lib/chaos/watchdog.json)
-FSDEPLOY=$(setting CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state)
+FSDEPLOY=$(setting CHAOS_DEPLOY_STATE "$([ -n "$KIT" ] && echo "$KSTATE/state" || echo /var/lib/chaos/deploy/state)")
 if [ -z "$MYSQL" ]; then
   for c in mysql mariadb "$ROOT/mariadb/bin/mariadb"; do
     command -v "$c" >/dev/null 2>&1 && { MYSQL=$c; break; }
@@ -803,6 +809,12 @@ kit_db_stop() {
   fi
 }
 
+# the failsafe starts a kit server that gave up after its crashes; a stop, or a command that works on the server, holds it
+# (server/tools/chaos_failsafe.py held_at). Newer crashes count again, so nothing clears the file
+hold_failsafe() {
+  [ -n "$KIT" ] || return 0
+  mkdir -p "$(dirname "$FSSTATE")" 2>/dev/null && : > "$(dirname "$FSSTATE")/failsafe.hold" || true
+}
 need_unit() {
   local st
   st=$(unit_state)
@@ -1726,6 +1738,7 @@ case $cmd in
     ;;
   start|stop)
     need_unit
+    [ "$cmd" = start ] || hold_failsafe
     systemctl "$cmd" "$UNIT" && echo "$cmd: done ($(systemctl is-active "$UNIT" 2>/dev/null))"
     ;;
   save)
@@ -2437,6 +2450,8 @@ print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
         esac
       done
     else
+      ufg=0
+      if [ "$cmd" = update-rollback ] && [ "${1:-}" = --foreground ]; then ufg=1; shift; fi
       [ $# -eq 0 ] || die "$cmd takes no arguments"
     fi
     kenv=("CHAOS_REPO=$REPO" "CHAOS_KIT_DIR=$KIT" "CHAOS_SERVER_DIR=$SERVER" "CHAOS_ENV=$ENVFILE" "CHAOS_UNIT=$UNIT"
@@ -2460,6 +2475,11 @@ print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
     sub=apply
     [ "$cmd" = update-rollback ] && sub=rollback
     [ "$cmd" = update-downloads ] && sub=downloads
+    if [ "${ufg:-0}" = 1 ]; then
+      # a systemd-run unit ends (and takes the rollback down) with this script, so it waits
+      env "${kenv[@]}" "$kup" "$sub" >> "$ULOG" 2>&1 < /dev/null
+      exit $?
+    fi
     setsid env "${kenv[@]}" "$kup" "$sub" "${kargs[@]}" >> "$ULOG" 2>&1 < /dev/null &
     if [ "$cmd" = update-apply ] && [ "$(unit_user)" = root ]; then
       echo "warning: the unit $UNIT runs the server as root (the engine warns about it): chaos-ctl.sh server-user fix" >&2
@@ -3356,6 +3376,15 @@ PY
       ck=$(env "${kenv[@]}" "$kup" check 2>&1) || { au_set "save_result=failed" "save_text=check failed: $(tail -n 1 <<< "$ck" | cut -c1-160)"
         au_log "save: the update check failed: $(tail -n 1 <<< "$ck")"; au_dm "Server save: a verificação da atualização falhou ($(tail -n 1 <<< "$ck" | cut -c1-160)). Nada mudou."; return 1; }
       [ "$(au_kv update_available "$ck")" = yes ] && { new=1; why="$why code/engine/map"; }
+      # a rollback took this very version away: never by itself again (every day the same crash); a new commit or release is
+      # installed, and so is this one with Atualizar servidor
+      if [ "$new" = 1 ] && [ "$(au_kv rejected "$ck")" = yes ]; then
+        txt="$(au_kv remote_commit "$ck"), winpkg-$(au_kv latest_release "$ck")"
+        au_set "save_result=skipped" "save_text=rolled back before: $txt is not installed again by itself"
+        au_log "save: $txt was rolled back: nothing is installed until a new commit or release (update-apply installs it by hand)"
+        au_dm "Server save: a versão nova ($txt) já foi desfeita antes, então não foi instalada de novo. O servidor segue na versão de antes. Uma correção nova entra sozinha; para instalar esta mesmo assim: Atualizar servidor."
+        return 0
+      fi
       [ "$(au_kv needs_client "$ck")" = yes ] && { new=1; why="$why client"; }
       [ "$(au_kv needs_downloads "$ck")" = yes ] && { new=1; why="$why downloads"; }
       # a pair raised after the last install: its guarded items need an install (--reinstall)
@@ -4124,8 +4153,17 @@ PY
     if [ "$cmd" = failsafe-status ]; then
       [ $# -eq 0 ] || die "failsafe-status takes no arguments"
       python3 -I "$fspy" status --conf "$FSCONF" --state "$FSSTATE" --update-state "$FSDEPLOY" --server "$SERVER" \
-        --log-dir "$(dirname "$LOG")" --backup-dir "${BACKUPDIR:-/var/backups/chaos}"
-      exit $?
+        --log-dir "$(dirname "$LOG")" --backup-dir "${BACKUPDIR:-/var/backups/chaos}" --unit "$UNIT" --kit "$KIT"
+      fsrc=$?
+      # on the kit the watchdog knows its folders only through the drop-in of failsafe-install
+      if [ -n "$KIT" ]; then
+        if grep -qs -- "^Environment=CHAOS_FAILSAFE_KIT=$KIT " "$SYSD/chaos-watchdog.service.d/chaos-kit.conf"; then echo "kit_paths=installed"
+        else
+          echo "kit_paths=missing"
+          echo "note=the watchdog does not watch the kit's crashes yet: failsafe-install"
+        fi
+      fi
+      exit "$fsrc"
     fi
     [ $# -eq 2 ] || die "failsafe-set KEY VALUE (autoRollback on|off; db, companions, crashLoop, boot, disk on|off; crashLoopCount, crashLoopMinutes, diskMinFreeMB a number)"
     [[ $1 =~ ^(autoRollback|db|companions|crashLoop|boot|disk|crashLoopCount|crashLoopMinutes|diskMinFreeMB)$ ]] || die "failsafe-set: unknown setting"
@@ -4134,9 +4172,10 @@ PY
     echo "note=the watchdog reads it at its next run (within a minute); nothing was restarted"
     ;;
   failsafe-install)
-    # O830: the watchdog unit and timer from the repository (only when they differ), the database drop-in
-    # (Restart=on-failure) for mariadb / mysql when installed, daemon-reload when something changed, the timer enabled and
-    # started. Idempotent; never restarts the game or the database.
+    # O830: the watchdog unit and timer from the repository (only when they differ), on the Linux kit a drop-in with the
+    # kit's folders, env file and update state, the database drop-in (Restart=on-failure) for mariadb / mysql when
+    # installed, daemon-reload when something changed, the timer enabled and started. Idempotent; never restarts the game
+    # or the database.
     [ $# -eq 0 ] || die "failsafe-install takes no arguments"
     fschanged=0
     for f in chaos-watchdog.service chaos-watchdog.timer; do
@@ -4147,6 +4186,31 @@ PY
         fschanged=1
       fi
     done
+    # the unit file has the paths of the other layout (/opt/chaos/server, chaos_crashlog.sh, chaos_update.sh)
+    fskit="$SYSD/chaos-watchdog.service.d/chaos-kit.conf"
+    if [ -n "$KIT" ]; then
+      for f in "$KIT" "$SERVER" "$REPO" "$FSDEPLOY" "$ENVFILE" "$UNIT"; do
+        [[ $f =~ ^[A-Za-z0-9_./@-]+$ ]] || die "failsafe-install: a path systemd would misread: $f"
+      done
+      fsnew=$(mktemp) || die "mktemp failed"
+      printf '%s\n' "# Cinders of Chaos: the hang watchdog and failsafe on the Linux kit (written by chaos-ctl.sh failsafe-install)" \
+        "[Service]" "EnvironmentFile=-$ENVFILE" "Environment=CHAOS_FAILSAFE_KIT=$KIT CHAOS_FAILSAFE_UPDATE_STATE=$FSDEPLOY" "ExecStart=" \
+        "ExecStart=/usr/bin/python3 -I $REPO/server/tools/chaos_watchdog.py --unit $UNIT --port 7171 --repo $REPO --server $SERVER" \
+        > "$fsnew"
+      if ! cmp -s "$fsnew" "$fskit"; then
+        if ! install -d -m 0755 "$(dirname "$fskit")" || ! install -m 0644 "$fsnew" "$fskit"; then
+          rm -f "$fsnew"
+          die "cannot install $fskit"
+        fi
+        echo "installed=$fskit"
+        fschanged=1
+      fi
+      rm -f "$fsnew"
+    elif [ -f "$fskit" ]; then
+      rm -f "$fskit" || die "cannot remove $fskit"
+      echo "removed=$fskit"
+      fschanged=1
+    fi
     fsdrop="$REPO/server/deploy/chaos-db-failsafe.conf"
     [ -f "$fsdrop" ] || die "no $fsdrop"
     fsdb=""
@@ -4205,6 +4269,7 @@ PY
       exit "$hrc"
     fi
     need_unit
+    hold_failsafe
     systemctl stop "$UNIT" || die "house-fix: the server did not stop; nothing changed"
     hbak="$hmap.house-fix-$(date +%Y%m%d-%H%M%S)"
     if ! cp -p "$hmap" "$hbak"; then
@@ -4268,8 +4333,9 @@ EOF
     done
     [ -n "$lwdump" ] || die "launch-wipe: no new dump in $lwbdir/db; nothing changed"
     echo "backup=$lwdump"
+    hold_failsafe
     lwwas=$(systemctl is-active "$UNIT" 2>/dev/null || true)
-    if [ "$lwwas" = active ] || [ "$lwwas" = activating ]; then
+    if [ "$lwwas" = active ] || [ "$lwwas" = activating ] || [ "$lwwas" = deactivating ]; then # stopping: it still saves the players
       systemctl stop "$UNIT" || die "launch-wipe: the server did not stop; nothing changed"
     fi
     lwrc=0
@@ -4315,8 +4381,9 @@ EOF
     if [ "$hswrite" -eq 1 ]; then
       hsargs+=(--write)
       need_unit
+      hold_failsafe
       hswas=$(systemctl is-active "$UNIT" 2>/dev/null || true)
-      if [ "$hswas" = active ] || [ "$hswas" = activating ]; then
+      if [ "$hswas" = active ] || [ "$hswas" = activating ] || [ "$hswas" = deactivating ]; then # stopping: it still saves the players
         systemctl stop "$UNIT" || die "house-store-check: the server did not stop; nothing changed"
       fi
     fi
@@ -4502,8 +4569,9 @@ PY
     # the files the tool writes keep the owner of the server folder (the engine may run as its own user, server-user)
     wown=$(stat -c '%u:%g' "$SERVER/config.lua" 2>/dev/null || true)
     wmode=$(stat -c '%a' "$SERVER/config.lua" 2>/dev/null || true)
+    hold_failsafe
     wwas=$(systemctl is-active "$UNIT" 2>/dev/null || true)
-    if [ "$wwas" = active ] || [ "$wwas" = activating ]; then
+    if [ "$wwas" = active ] || [ "$wwas" = activating ] || [ "$wwas" = deactivating ]; then # stopping: it still saves the players
       systemctl stop "$UNIT" || die "$wcmd: the server did not stop; nothing changed"
     fi
     wstamp=$(mktemp)
@@ -4598,6 +4666,7 @@ PY
       exit "$rrc"
     fi
     need_unit
+    hold_failsafe
     systemctl stop "$UNIT" || die "realmwar-swap: the server did not stop; nothing changed"
     rbak="$rmap.realmwar-swap-$(date +%Y%m%d-%H%M%S)"
     if ! cp -p "$rmap" "$rbak"; then
@@ -4831,6 +4900,9 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
     if [ "$cmd" = account-create ]; then
       echo "account $name created (its character is made in the client or on the website)"
     else
+      # made by the Google or Discord login: it has its own password now (oauth_lib.php; no such table before the site)
+      mysql_q "UPDATE chaos_account_oauth SET password_set = 1 WHERE account_id = (SELECT id FROM accounts WHERE name = '$name')" \
+        >/dev/null 2>&1 || true
       echo "password of $name changed"
     fi
     ;;
@@ -5239,22 +5311,32 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
             || die "pay-find: QUERY is an order id, an account number, a character name or a provider payment id (letters, digits, space . _ -)"
           pargs=(--find "$pq")
         else
-          pord=""; pcents=""; pyes=0
-          for pa in "$@"; do
-            case $pa in
+          pord=""; pcents=""; pyes=0; palready=""
+          while [ $# -gt 0 ]; do
+            case $1 in
               --yes) pyes=1 ;;
+              --already)
+                [[ ${2:-} =~ ^[0-9]{1,9}$ ]] || die "pay-refund: --already CENTS (what was refunded before, refunded_cents of pay-find; 0 for nothing)"
+                palready=$2
+                shift ;;
               *)
-                if [ -z "$pord" ]; then pord=$pa
-                elif [ -z "$pcents" ]; then pcents=$pa
-                else die "pay-refund ORDER_ID [AMOUNT_CENTS] --yes"; fi ;;
+                if [ -z "$pord" ]; then pord=$1
+                elif [ -z "$pcents" ]; then pcents=$1
+                else die "pay-refund ORDER_ID [AMOUNT_CENTS] [--already CENTS] --yes"; fi ;;
             esac
+            shift
           done
-          [[ $pord =~ ^[1-9][0-9]{0,9}$ ]] || die "pay-refund ORDER_ID [AMOUNT_CENTS] --yes (ORDER_ID: the order number of pay-find)"
+          [[ $pord =~ ^[1-9][0-9]{0,9}$ ]] || die "pay-refund ORDER_ID [AMOUNT_CENTS] [--already CENTS] --yes (ORDER_ID: the order number of pay-find)"
           [ -z "$pcents" ] || [[ $pcents =~ ^[1-9][0-9]{0,8}$ ]] \
             || die "pay-refund: AMOUNT_CENTS is a whole number of cents above 0 (R\$ 9,90 = 990); empty refunds all that is left"
           [ "$pyes" -eq 1 ] || die "pay-refund gives money back: add --yes (the app asks first)"
+          # a site from before --already pays a repeated part twice
+          if [ -n "$pcents$palready" ] && ! grep -q "'already:'" "$pcli"; then
+            die "site-outdated: o site instalado não confere o que já foi devolvido. Nada foi devolvido. Atualize o site (Reinstalar o site: site-install) e tente de novo"
+          fi
           pargs=(--refund "$pord")
           [ -z "$pcents" ] || pargs+=(--cents "$pcents")
+          [ -z "$palready" ] || pargs+=(--already "$palready")
           pargs+=(--yes)
         fi
         # a private temp folder: the PayPal token cache of a root run never lands in the shared /tmp of the web server

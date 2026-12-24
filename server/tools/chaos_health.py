@@ -23,7 +23,7 @@ The timer runs it every 5 minutes. Each run checks:
     post one warning, at most once per --slow-commit-window (6 h); the daily summary counts them. Without the slow task
     log there are no such lines and nothing is posted.
 
-It posts {"content": ...} to CHAOS_ALERT_WEBHOOK (the same webhook as chaos_crashlog.sh) only when a check changes
+It posts {"content": ...} with no mentions to CHAOS_ALERT_WEBHOOK (the one of chaos_crashlog.sh) only when a check changes
 state: FAIL when it starts failing, OK when it recovers. Nothing is posted while a state holds. Error lines are counted
 and posted at most once per --error-window (30 min) with the first lines. The game checks (chaos-server, ports, status)
 must fail --confirm-game (2) runs in a row, and are skipped during the first --grace (300) s after a start, so the daily
@@ -57,6 +57,8 @@ GAME_CHECKS = ('unit:chaos-server', 'port:login', 'port:game', 'status')
 ERROR_RE = re.compile(r'lua script error|stack traceback|\[error\b|segmentation fault|segfault|'
                       r'attempt to (index|call|compare|perform|concatenate)|'
                       r'\[pair key limit\]', re.I)   # an account or address over the sprite key limit (src-patch 0110)
+# lines that quote a name an unchecked client typed (src-patches 0021, 0047): never an error, whatever the name says
+TYPED_RE = re.compile(r'\s*\[(?:ClientGuard|Login limit)\]')
 # a slow task log line (engine patch 0027) whose longest database query was a COMMIT
 SLOW_COMMIT_RE = re.compile(r'\[slow task\] \d+ ms\b.*\| db \d+ ms in .*, longest (\d+) ms: COMMIT\b')
 MAX_SCAN = 32 * 1024 * 1024    # read at most this much new log per run; a larger jump skips ahead
@@ -117,7 +119,7 @@ def scan_log(path, pos, max_bytes=MAX_SCAN, keep=5, commit_ms=200):
         return {'ino': st.st_ino, 'off': off}, 0, [], []
     for raw in data[:end].split(b'\n'):
         line = raw.decode('utf-8', 'replace').rstrip('\r')
-        if ERROR_RE.search(line):
+        if ERROR_RE.search(line) and not TYPED_RE.match(line):
             count += 1
             if len(lines) < keep:
                 lines.append(line.strip()[:200])
@@ -268,7 +270,8 @@ class System:
         return u.free, u.total, os.stat(path).st_dev
 
     def post(self, url, text):
-        body = json.dumps({'content': text[:MAX_POST]}).encode()
+        # no mentions: a log line in the text may hold an @everyone somebody typed
+        body = json.dumps({'content': text[:MAX_POST], 'allowed_mentions': {'parse': []}}).encode()
         req = urllib.request.Request(url, data=body, headers={'Content-Type': 'application/json',
                                                               'User-Agent': 'chaos-health/1'})
         try:

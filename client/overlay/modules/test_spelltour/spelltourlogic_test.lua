@@ -1,6 +1,8 @@
 -- run from the repository root: luajit client/overlay/modules/test_spelltour/spelltourlogic_test.lua  (and lua5.3)
-dofile('client/overlay/modules/game_chaosspells/spelldata.lua')
-dofile('client/overlay/modules/game_spellranks/forms_data.lua')
+-- the data of the two sandboxed modules is in their module tables, never in _G
+local Sandbox = dofile('client/tools/sandbox_load.lua')
+local spells = Sandbox.load('client/overlay/modules/test_spelltour/', 'game_chaosspells', { 'spelldata' })
+local forms = Sandbox.load('client/overlay/modules/test_spelltour/', 'game_spellranks', { 'forms_data' })
 dofile('client/overlay/modules/test_spelltour/spelltourlogic.lua')
 local CFG = dofile('server/data/scripts/chaos/spell_combos_config.lua')
 local L = ChaosSpellTourLogic
@@ -240,7 +242,7 @@ for name, c in pairs(ChaosNewSpells.classes) do
   check(L.NEW_CLASSES[key] and L.NEW_CLASSES[key].first == c.first, 'the block of ' .. name .. ' equals the server')
 end
 -- a class with no new spell in spelldata.lua (no lot merged): the film is refused
-local realData, realForms = ChaosSpellData, ChaosFormsData
+local realData, realForms = spells.ChaosSpellData, forms.ChaosFormsData
 for class in pairs(L.NEW_CLASSES) do
   local actions, ms = L.newTimeline(class)
   check(actions and ms < L.DEFAULT_SECONDS * 1000, 'default limit ' .. class)
@@ -278,11 +280,11 @@ check(wolves[301] and wolves[303], 'both pack attacks')
 local none, why = L.newTimeline('warrior')
 if #L.newSpells('warrior') == 0 then check(none == nil and why:find('no new spell', 1, true), 'no new spell: refused') end
 -- a synthetic block: two spells, one with Forms
-ChaosSpellData = {
+spells.ChaosSpellData = {
   {id = 256, name = 'Test Cleave', words = 'exori test', cooldown = 4000, groupCooldown = 2000, group = 1},
   {id = 264, name = 'Test Mend', words = 'exura test', cooldown = 1000, groupCooldown = 1000, group = 2},
 }
-ChaosFormsData = {spells = {[256] = {forms = {{{'ECHO', 'Echo'}, {'CHAIN', 'Chain'}}, {}}}}}
+forms.ChaosFormsData = {spells = {[256] = {forms = {{{'ECHO', 'Echo'}, {'CHAIN', 'Chain'}}, {}}}}}
 local list, length = L.newTimeline('warrior')
 check(list and length > 0, 'a film of the new spells')
 local count = {}
@@ -304,7 +306,7 @@ check(ta == 'Test Cleave, awakened', 'caption of an awakening: ' .. ta)
 local kinds = L.shows('warrior', 'new')
 check(kinds.ECHO and kinds.CHAIN, 'the Form kinds of the new spells')
 check(L.timelineFor({mode = 'new', class = 'warrior'}) ~= nil and L.timelineFor({class = 'elementalist'}) ~= nil, 'timelineFor by mode')
-ChaosSpellData, ChaosFormsData = realData, realForms
+spells.ChaosSpellData, forms.ChaosFormsData = realData, realForms
 
 print(string.format('spelltourlogic_test: %d checks, %d failures', n, bad))
 if bad > 0 then os.exit(1) end

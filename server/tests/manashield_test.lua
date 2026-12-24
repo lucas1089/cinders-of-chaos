@@ -109,7 +109,8 @@ S.provide("tiers", {
 	hit = function(_, attacker, amount) return attacker.monster and math.floor(amount * MULT) or nil end,
 	absorbed = function() sideEffects = sideEffects + 1 end
 })
-local function systemHealth(target, attacker, pd, pt, sd, st)
+local systemHealth
+function systemHealth(target, attacker, pd, pt, sd, st)
 	if attacker.monster then
 		if not S.scaled(target, attacker, "tiers") then
 			pd, sd = math.floor(pd * MULT), math.floor(sd * MULT)
@@ -167,7 +168,7 @@ hero.mana, sideEffects = 500, 0
 fm, fh = engineHit(hero, monster, 100)
 eq(fm, 200, "shield: the mana pays x2"); eq(fh, 0, "nothing from the health")
 eq(sideEffects, 1, "the side effect ran once (absorbed)")
-eq(next(S.marks), nil, "no mark when the mana took it all")
+eq(S.scaled(hero, monster, "tiers"), false, "the mana took it all: nothing of this hit is left to skip")
 
 -- shield up, not enough mana: the mana pays what it has, the health the rest of the x2 hit, scaled once
 hero.mana, hero.health, sideEffects = 150, 1000, 0
@@ -193,6 +194,61 @@ eq(r(hero, hero, 100, COMBAT_PHYSICALDAMAGE, 0, COMBAT_PHYSICALDAMAGE, 0), 100, 
 hero.conds[CONDITION_MANASHIELD] = nil
 eq(r(hero, monster, 100, COMBAT_PHYSICALDAMAGE, 0, COMBAT_PHYSICALDAMAGE, 0), 100, "no shield: untouched")
 hero.conds[CONDITION_MANASHIELD] = true
+
+-- a later mana event raises the hit past the mana (a run's own multiplier): the health takes a rest the providers scaled
+registry.RaiseMana = {onManaChange = function(_, _, pd, pt, sd, st) return pd * 3, pt, sd * 3, st end}
+hero.events[#hero.events + 1] = "RaiseMana"
+hero.mana, hero.health, sideEffects = 500, 1000, 0
+fm, fh = engineHit(hero, monster, 100)
+eq(fm, 500, "raised to 600: the whole mana"); eq(fh, 100, "the rest of 600 is not x2 again")
+eq(next(S.marks), nil, "and the mark was consumed")
+table.remove(hero.events)
+
+-- a system with a mana event of its own (blessings, the mentor, a path's map): it scales the whole hit there and notes
+-- it, and its health event leaves the rest of the same hit alone
+local HALF = 0.5
+registry.OwnMana = {onManaChange = function(target, attacker, pd, pt, sd, st)
+	pd = math.floor(pd * HALF)
+	S.note(target, attacker, "own", pd, pt, sd, st)
+	return pd, pt, sd, st
+end}
+hero.events[#hero.events + 1] = "OwnMana"
+local tiersHealth = systemHealth
+systemHealth = function(target, attacker, pd, pt, sd, st)
+	pd, pt, sd, st = tiersHealth(target, attacker, pd, pt, sd, st)
+	if not S.scaled(target, attacker, "own") then
+		pd = math.floor(pd * HALF)
+	end
+	return pd, pt, sd, st
+end
+for _, case in ipairs({{0, 0, 100}, {1, 1, 99}, {60, 60, 40}, {100, 100, 0}, {5000, 100, 0}}) do
+	hero.mana, hero.health = case[1], 1000
+	fm, fh = engineHit(hero, monster, 100)
+	eq(fm, case[2], "own event, mana " .. case[1] .. ": the mana part of 100 x2 x0.5")
+	eq(fh, case[3], "own event, mana " .. case[1] .. ": the health part")
+end
+-- the same with nothing else on the hit (no provider applied: the note makes the mark)
+hero.mana, hero.health = 30, 1000
+fm, fh = engineHit(hero, friend, 100)
+eq(fm + fh, 50, "PvP: x0.5 once, mana and health together")
+eq(next(S.marks), nil, "consumed")
+-- never noted: a mana drain (no health event follows), healing, no shield, no attacker
+S.note(hero, monster, "own", 10, COMBAT_MANADRAIN, 0, COMBAT_MANADRAIN)
+S.note(hero, monster, "own", 10, COMBAT_HEALING, 0, COMBAT_HEALING)
+S.note(hero, nil, "own", 10, COMBAT_PHYSICALDAMAGE, 0, COMBAT_PHYSICALDAMAGE)
+hero.conds[CONDITION_MANASHIELD] = nil
+S.note(hero, monster, "own", 10, COMBAT_PHYSICALDAMAGE, 0, COMBAT_PHYSICALDAMAGE)
+hero.conds[CONDITION_MANASHIELD] = true
+eq(next(S.marks), nil, "mana drain, healing, no attacker and no shield leave no mark")
+-- parity off: the systems with their own event still scale once
+S.cfg.parity = false
+hero.mana, hero.health = 30, 1000
+fm, fh = engineHit(hero, friend, 100)
+eq(fm + fh, 50, "parity off: the own event still scales once")
+S.cfg.parity = true
+table.remove(hero.events)
+systemHealth = tiersHealth
+registry.OwnMana, registry.RaiseMana = nil, nil
 
 -- a replacement (the Trials: a hit becomes a share of the maximum health; 0 while shielded after a fall)
 S.provide("tiers", {hit = function() return 0 end})

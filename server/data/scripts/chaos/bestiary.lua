@@ -85,7 +85,7 @@ local ITEMS = bountyCfg.items -- Orb of Upheaval and Orb of Fate server ids
 ChaosBestiary = ChaosBestiary or {}
 local X = ChaosBestiary
 X.players = X.players or {} -- guid -> state (kept over /reload scripts; written back at logout)
-X.recent = X.recent or {} -- guid -> {kills, at}: the kills at a logout, merged into a relog (O823)
+X.recent = X.recent or {} -- guid -> {kills, tasks, at}: the kills and tasks at a logout, merged into a relog (O823)
 local RECENT_SECONDS = 600
 X.catalogue = nil -- built at first use (the scripts load before the monsters)
 
@@ -272,6 +272,7 @@ local function loadPlayer(player)
 	st.kills, st.dirty = C.mergeKills(st.kills, old and old.kills, recent and recent.kills)
 	X.recent[guid] = nil
 	loadTasks(st)
+	C.mergeTasks(st.tasks, old and old.tasks, recent and recent.tasks)
 	recount(st)
 	X.players[guid] = st
 	return st
@@ -297,7 +298,19 @@ local function stateOf(player)
 end
 X.stateOf = stateOf
 
+-- the progress of an active task
+local function saveTask(st, t)
+	t.unsaved = nil
+	db.asyncQuery(string.format("UPDATE `%s` SET `progress` = %d, `mc` = %d WHERE `player_id` = %d AND " ..
+		"`task` = %s AND `accepted_at` = %d", cfg.tableTasks, t.progress, t.mc, st.guid, db.escapeString(t.key), t.at))
+end
+
 local function flush(st)
+	for _, t in pairs(st.tasks or {}) do
+		if t.unsaved and t.status == 0 then
+			saveTask(st, t)
+		end
+	end
 	local values = {}
 	for key in pairs(st.dirty) do
 		values[#values + 1] = string.format("(%d, %s, %d)", st.guid, db.escapeString(key), st.kills[key] or 0)
@@ -914,10 +927,12 @@ local function creditKill(player, e, direct)
 					player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Kill task %s: %d%% done (%d/%d).", t.label, pct,
 						t.progress, t.required))
 				end
-				-- progress is written every 10 kills and at the milestones (the row is rewritten at completion)
+				-- progress is written every 10 kills and at the milestones (the row is rewritten at completion), the rest
+				-- by the flush
 				if t.progress % 10 == 0 or #(crossed or {}) > 0 then
-					db.asyncQuery(string.format("UPDATE `%s` SET `progress` = %d, `mc` = %d WHERE `player_id` = %d AND " ..
-						"`task` = %s AND `accepted_at` = %d", cfg.tableTasks, t.progress, t.mc, st.guid, db.escapeString(t.key), t.at))
+					saveTask(st, t)
+				else
+					t.unsaved = true
 				end
 			end
 		end
@@ -1096,45 +1111,41 @@ xpCb:register(1)
 -- ---------------------------------------------------------------- bounty board -> tracker
 -- the bounty board refreshes its window after an accept, an abandon and a completion: the tracker follows. Its kills
 -- are caught by the bounty progress push (wrapped below), so no edit of bounty.lua is needed.
+-- Through ChaosWrapChain: the hooks also outlive a /reload of bounty.lua.
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
+local function hookLog(e)
+	print("[ChaosBestiary] bounty hook: " .. e)
+end
 local function wrapBounty()
-	local B = ChaosBounty
-	if not B or B.bestiaryWrapped or not B.sendBoard then
-		return
-	end
-	B.bestiaryWrapped = true
-	local sendBoard = B.sendBoard
-	B.sendBoard = function(player, ...)
-		local r = sendBoard(player, ...)
+	ChaosWrapChain.wrap(ChaosBounty, "sendBoard", "bestiary", function(res, player)
 		if player then
 			queueTracker(player)
 		end
-		return r
-	end
-	local onKill = B.onKill
-	if onKill then
-		B.onKill = function(creature, killer, mostDamageKiller, ...)
-			local r = onKill(creature, killer, mostDamageKiller, ...)
-			-- only characters that hold a contract today get a tracker push
-			local function push(p)
-				local bst = p and B.players and B.players[p:getGuid()]
-				if bst and B.current and B.activeCount(bst.entries or {}, B.current.day) > 0 then
-					queueTracker(p)
-				end
+	end, hookLog)
+	ChaosWrapChain.wrap(ChaosBounty, "onKill", "bestiary", function(res, creature, killer, mostDamageKiller)
+		local B = ChaosBounty
+		-- only characters that hold a contract today get a tracker push
+		local function push(p)
+			local bst = p and B.players and B.players[p:getGuid()]
+			if bst and B.current and B.activeCount(bst.entries or {}, B.current.day) > 0 then
+				queueTracker(p)
 			end
-			for _, k in ipairs({playerOf(killer), playerOf(mostDamageKiller)}) do
-				push(k)
-				local party = k:getParty()
-				if party then
-					for _, m in ipairs(party:getMembers()) do
-						push(m)
-					end
-					push(party:getLeader())
-				end
-			end
-			return r
 		end
-	end
+		for _, k in ipairs({playerOf(killer), playerOf(mostDamageKiller)}) do
+			push(k)
+			local party = k:getParty()
+			if party then
+				for _, m in ipairs(party:getMembers()) do
+					push(m)
+				end
+				push(party:getLeader())
+			end
+		end
+	end, hookLog)
 end
+X.wrapBounty = wrapBounty
 
 -- ---------------------------------------------------------------- events
 local startup = GlobalEvent("ChaosBestiaryStartup")
@@ -1201,11 +1212,10 @@ function X.onLogout(player)
 	local st = X.players[player:getGuid()]
 	if st then
 		flush(st)
-		X.recent[player:getGuid()] = {kills = st.kills, at = os.time()}
+		X.recent[player:getGuid()] = {kills = st.kills, tasks = st.tasks, at = os.time()}
 		for _, t in pairs(st.tasks) do
 			if t.status == 0 then
-				db.asyncQuery(string.format("UPDATE `%s` SET `progress` = %d, `mc` = %d WHERE `player_id` = %d AND " ..
-					"`task` = %s AND `accepted_at` = %d", cfg.tableTasks, t.progress, t.mc, st.guid, db.escapeString(t.key), t.at))
+				saveTask(st, t)
 			end
 		end
 	end

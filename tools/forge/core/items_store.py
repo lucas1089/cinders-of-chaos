@@ -17,6 +17,7 @@ from . import items_extra as ie
 from . import items_xml as ix
 from .config import ForgeConfig, ensure_under
 from .items_index import ItemsIndex
+from .undo import put_back, seal
 
 CLASS_LINES: Dict[str, List[str]] = {
     "Warrior": ["Warrior", "Juggernaut", "Berserker"],
@@ -1006,7 +1007,7 @@ class ItemStore:
             "backup": str(backup_path),
             "timestamp": stamp,
         }
-        self.undo_stack.append(undo_entry)
+        self.undo_stack.append(seal(undo_entry))
         self.items_index.load()
         self.reload()
         return {"ok": True, "changed": True, "backup": str(backup_path), "undo_entry": undo_entry, **preview}
@@ -1052,19 +1053,14 @@ class ItemStore:
             "backup": str(backup_path),
             "timestamp": stamp,
         }
-        self.undo_stack.append(undo_entry)
+        self.undo_stack.append(seal(undo_entry))
         self.items_index.load()
         self.reload()
         return {"ok": True, "dry_run": False, "id": iid, "diff": diff, "validation": validation, "backup": str(backup_path), "undo_entry": undo_entry}
 
     def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         items_root = (self.cfg.resolved_repo_dir() / "server" / "data" / "items").resolve()
-        restored = []
-        for f in reversed(entry["files"]):
-            p = ensure_under(Path(f["path"]), items_root)
-            if f["existed"]:
-                p.write_bytes(f["old_bytes"])
-                restored.append(str(p))
+        restored = put_back(entry["files"], items_root)
         self.items_index.load()
         self.reload()
         return {"ok": True, "kind": entry["kind"], "name": entry["name"], "restored": restored}

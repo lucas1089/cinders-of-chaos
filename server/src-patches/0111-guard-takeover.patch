@@ -1,0 +1,82 @@
+# A login that takes over a connected character passes the client guard (server/README.md "Client guard"; the guard: 0021).
+# Such a login waits 1 s for ProtocolGame::connect() and until then parsePacket() reads nothing (acceptPackets is false).
+# The challenge went out at once, so the client's answer came in that second and was thrown away; in enforce mode the
+# player was kicked at clientGuardTimeout. The challenge and its clock now start in connect(), when the answer is read.
+# Every other login sends it as before.
+# Test: server/tools/guard_takeover_patch_test.py. Applies with --fuzz=0 after 0001-0110.
+diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -197,6 +197,21 @@
+ 	return true;
+ }
+ 
++// Chaos (patch 0111): the challenge and its clock, sent when the answer can be read (acceptPackets)
++void ProtocolGame::clientGuardChallenge()
++{
++	NetworkMessage challenge;
++	challenge.addByte(0x32);
++	challenge.addByte(ClientGuard::HANDSHAKE_OPCODE);
++	challenge.addString(ClientGuard::challengePayload(guardNonce));
++	writeToOutputBuffer(challenge);
++	if (guardEvent != 0) {
++		g_scheduler.stopEvent(guardEvent);
++	}
++	guardEvent = g_scheduler.addEvent(createSchedulerTask(ClientGuard::timeoutSeconds() * 1000,
++	                                                      std::bind(&ProtocolGame::clientGuardTimeout, getThis())));
++}
++
+ void ProtocolGame::clientGuardTimeout()
+ {
+ 	guardEvent = 0;
+@@ -313,21 +328,15 @@
+ 
+ 	// Chaos (patch 0021): the challenge goes out before the login packets, so the client answers before its modules
+ 	// send anything (what they send earlier is held back until the answer)
+-	if (guardState == GuardState::Pending) {
+-		NetworkMessage challenge;
+-		challenge.addByte(0x32);
+-		challenge.addByte(ClientGuard::HANDSHAKE_OPCODE);
+-		challenge.addString(ClientGuard::challengePayload(guardNonce));
+-		writeToOutputBuffer(challenge);
+-		if (guardEvent != 0) {
+-			g_scheduler.stopEvent(guardEvent);
+-		}
+-		guardEvent = g_scheduler.addEvent(createSchedulerTask(ClientGuard::timeoutSeconds() * 1000,
+-		                                                      std::bind(&ProtocolGame::clientGuardTimeout, getThis())));
++	// Chaos (patch 0111): a login that takes over a connected character waits 1 s for connect() and reads nothing until
++	// then, so its challenge goes out there; sent here, the answer was thrown away and the client kicked at the timeout
++	Player* foundPlayer = g_game.getPlayerByName(name);
++	const bool waitsForTakeover = foundPlayer && foundPlayer->client && !g_config.getBoolean(ConfigManager::ALLOW_CLONES);
++	if (guardState == GuardState::Pending && !waitsForTakeover) {
++		clientGuardChallenge();
+ 	}
+ 
+ 	//dispatcher thread
+-	Player* foundPlayer = g_game.getPlayerByName(name);
+ 	if (!foundPlayer || g_config.getBoolean(ConfigManager::ALLOW_CLONES)) {
+ 		player = new Player(getThis());
+ 		player->setName(name);
+@@ -467,6 +476,11 @@
+ 	// ping is that old. Without this the no-pong kick of Player::sendPing() (60 s) logged the new client out at the
+ 	// next check, before it could answer a ping: a reconnect late in that minute was thrown out at once, no message.
+ 	player->receivePing();
++	// Chaos (patch 0111): the challenge of a login that waited 1 s for this takeover, before the login packets
++	if (guardState == GuardState::Pending && guardEvent == 0) {
++		acceptPackets = true;
++		clientGuardChallenge();
++	}
+ 	sendAddCreature(player, player->getPosition(), 0, false);
+ 	player->lastIP = player->getIP();
+ 	player->lastLoginSaved = std::max<time_t>(time(nullptr), player->lastLoginSaved + 1);
+diff --git a/src/protocolgame.h b/src/protocolgame.h
+--- a/src/protocolgame.h
++++ b/src/protocolgame.h
+@@ -335,6 +335,7 @@
+ 		// Chaos (patch 0021): the client guard
+ 		bool clientGuardLogin(uint32_t accountId, OperatingSystem_t operatingSystem);
+ 		void clientGuardTimeout();
++		void clientGuardChallenge();
+ 		void onExtendedOpcode(uint8_t opcode, const std::string& buffer);
+ 		void updateAwareRange(int width, int height);
+ 		void sendAwareRange();

@@ -332,5 +332,46 @@ do
   terminate()
 end
 
+-- 9. the click sound of a button (option "Interface", off by default). The base's UIButton:onMouseRelease answers whether the
+-- button is pressed, which it still is while the signal runs, and a handler that answers true ends the signal: ours must
+-- come before it. It never takes the click.
+do
+  local saved = { connect, disconnect, g_settings.getNode }
+  function connect(obj, slots, front)
+    for signal, slot in pairs(slots) do
+      if obj[signal] == nil then obj[signal] = {}
+      elseif type(obj[signal]) == 'function' then obj[signal] = { obj[signal] } end
+      table.insert(obj[signal], front and 1 or #obj[signal] + 1, slot)
+    end
+  end
+  function disconnect(obj, slots)
+    for signal, slot in pairs(slots) do
+      for i, f in ipairs(type(obj[signal]) == 'table' and obj[signal] or {}) do
+        if f == slot then table.remove(obj[signal], i) break end
+      end
+    end
+  end
+  g_settings.getNode = function(name) return name == 'chaosSound' and { ui = true } or nil end
+  local based = 0
+  UIButton = { onMouseRelease = function(self) based = based + 1; return self:isPressed() end }
+  local button = { isPressed = function() return true end, isEnabled = function() return true end, containsPoint = function() return true end }
+  local function click(with)
+    for _, f in ipairs(UIButton.onMouseRelease) do if f(button, { x = 1, y = 1 }, with) then return end end
+  end
+  played = {}
+  init()
+  now = now + 100000
+  click(MouseLeftButton)
+  eq(#played, 1, 'a click plays')
+  eq(#played > 0 and played[1].file:find('ui', 1, true) ~= nil, true, 'the click sound')
+  eq(based, 1, 'the base handler still runs')
+  now = now + 1000
+  click(2)
+  eq(#played, 1, 'the right button is silent')
+  terminate()
+  eq(#UIButton.onMouseRelease, 1, 'only the base handler is left')
+  connect, disconnect, g_settings.getNode = saved[1], saved[2], saved[3]
+end
+
 print(string.format('chaossound_test: %d checks, %d failed', checks, fails))
 os.exit(fails == 0 and 0 or 1)

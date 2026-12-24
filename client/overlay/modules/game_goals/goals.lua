@@ -710,7 +710,7 @@ local function anchorTracker()
   local mm = modules.game_minimap
   local mini = mm and rawget(mm, 'minimapWindow')
   local dockModule = modules.game_chaosdock
-  local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
+  local dock = dockModule and rawget(dockModule, 'ChaosDock')
   local dockOpen = dock and dock.isOpen and dock.isOpen()
   if map0 and mini and not mini:isDestroyed() and not dockOpen then
     local m0 = map0:getRect()

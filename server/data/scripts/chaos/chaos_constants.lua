@@ -1965,6 +1965,31 @@ function Chaos.select(query, columns)
 	return rows
 end
 
+-- A number of the server that survives a restart: a staff switch, "the boss of today is done". The global storages of this
+-- base are a Lua table in memory (data/lib/core/game.lua), so the value is a row of server_config too. storage: the global
+-- storage key, config: the row's name (chaos_event_...; the launch wipe deletes those, deploy/launch_wipe_tables.json).
+-- Without a database (a tool that loads the scripts) it is the memory only.
+function Chaos.keepValue(storage, config, value)
+	Game.setStorageValue(storage, value)
+	if not (db and db.escapeString) then
+		return
+	end
+	db.query(string.format("INSERT INTO `server_config` (`config`, `value`) VALUES (%s, %s) ON DUPLICATE KEY UPDATE " ..
+		"`value` = VALUES(`value`)", db.escapeString(config), db.escapeString(tostring(value))))
+end
+
+-- the kept value, 0 when none was ever kept; the database is read once after a start
+function Chaos.keptValue(storage, config)
+	local v = tonumber(Game.getStorageValue(storage))
+	if not v or v < 0 then
+		local row = db and db.escapeString and
+			Chaos.select("SELECT `value` FROM `server_config` WHERE `config` = " .. db.escapeString(config), {{"value", "s"}})[1]
+		v = row and tonumber(row.value) or 0
+		Game.setStorageValue(storage, v)
+	end
+	return v
+end
+
 -- Give items to a player; returns how many were really added (handles partial / no room).
 function Chaos.giveItem(player, itemId, count)
 	local before = player:getItemCount(itemId)

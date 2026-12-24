@@ -151,8 +151,9 @@ local panel = {
 }
 modules = { game_interface = { getMapPanel = function() return panel end } }
 function tr(s) return s end
-function getItemAttribute() return 0 end
-dofile(dir .. '../game_lootfilter/lootfilterlogic.lua')
+function getItemAttribute(item, key) return item.attrs[key] or 0 end
+-- game_lootfilter is a sandboxed module: its table is in modules.game_lootfilter, never in _G
+dofile(dir .. '../../../tools/sandbox_load.lua').load(dir, 'game_lootfilter', { 'lootfilterlogic' })
 dofile(dir .. 'labelplates.lua')
 dofile(dir .. 'groundlabelslogic.lua')
 dofile(dir .. 'groundlabels.lua')
@@ -290,6 +291,24 @@ if l2 then
   click({ x = l2.rect.x + l2.rect.width / 2, y = l2.rect.y + l2.rect.height / 2 })
   eq(#moves, 0, 'a lower item is not moved at once')
   eq(sentOpcodes[#sentOpcodes] ~= nil and sentOpcodes[#sentOpcodes].data.action, 'raise', 'the server is asked to put it on top')
+end
+
+-- ---------------------------------------------------------------- two swords of one look, the upper one saved with an old rarity id (7,
+-- Legendary today): the server says 5, and a click on its label takes that one and not the common one
+do
+  local pos3 = { x = 99, y = 99, z = 7 }
+  local common = newItem(3300, 1, 2, { [1] = 1 })
+  local old = newItem(3300, 1, 1, { [1] = 7 })
+  addTile(pos3, { common, old })
+  cycle(400)
+  answer({ { pos = pos3, rows = { { s = 3, id = 3300, c = 1, nm = 'old sword', r = 5, g = 'equipment' } } } })
+  placeBlocks()
+  moves, sentOpcodes = {}, {}
+  local l3
+  for _, l in ipairs(getLabels()) do if l.pos.x == pos3.x then l3 = l end end
+  eq(l3 ~= nil, true, 'the sword has its label')
+  if l3 then click({ x = l3.rect.x + l3.rect.width / 2, y = l3.rect.y + l3.rect.height / 2 }) end
+  eq(moves[1] and moves[1].thing, old, 'the item with the old rarity id is the one the server means')
 end
 
 print(string.format('groundlabels_engine_test: %d checks, %d failed', checks, fails))

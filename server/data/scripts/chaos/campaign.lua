@@ -54,8 +54,9 @@ local M = cfg.messages
 ChaosCampaign = ChaosCampaign or {}
 local X = ChaosCampaign
 X.config = cfg
-X.portals = {} -- key(position) -> zone of a city portal room portal
-X.stones = {} -- {pos, city}
+-- filled by X.setup at startup; a script reload runs no startup, so it keeps them
+X.portals = X.portals or {} -- key(position) -> zone of a city portal room portal
+X.stones = X.stones or {} -- {pos, city}
 X.accounts = X.accounts or {} -- account id -> {done, at}
 X.busy = X.busy or {}
 

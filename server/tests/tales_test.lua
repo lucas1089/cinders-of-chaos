@@ -1060,6 +1060,12 @@ do
 	eq(#waiting, 1, "and the story follows it")
 	late:setStorageValue(kit, 1); waiting[1].fn()
 	eq(#late.msgs, 1, "told after the welcome")
+	-- a /reload of newplayer.lua: a new function on the same table, the timer of wrapchain.lua puts the hook back
+	ChaosNewPlayer.showWelcome = function() return true end
+	ChaosWrapChain.refresh()
+	waiting = {}
+	ChaosNewPlayer.showWelcome(late)
+	eq(#waiting, 1, "after a reload: the story follows the welcome, once")
 	-- the mark sources and the diffs sent to the client
 	local fresh = mkPlayer(46, 8)
 	local marks = T.npcMarks(fresh)

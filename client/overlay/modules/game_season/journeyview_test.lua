@@ -79,6 +79,15 @@ eq(V.chapterStatus(p.chapters[2]), '9 goals', 'preview status')
 eq(V.summary(p.header, 2), 'Preview   S set 0 / 9', 'preview summary')
 eq(V.lastOpen({ { state = 'done' }, { state = 'done' }, { state = 'locked' } }), 2, 'last finished when none open')
 
+-- the glyph of a reward with no item or look: the hub menu is sandboxed, so its atlas index is in its module table only
+eq(V.badgeGlyph('title'), nil, 'no hub menu module: nil (the letter stays)')
+modules = { client_chaos_topbar = { ChaosTopBarGlyphs = { bar = { cell = 32, slots = { laurel = { 192, 64 }, star = { 128, 160 } } } } } }
+eq((V.badgeGlyph('title') or {}).clip, '192 64 32 32', 'title: the laurel cell')
+eq((V.badgeGlyph('title') or {}).source, '/modules/client_chaos_topbar/images/glyphs_bar', 'the bar atlas')
+eq((V.badgeGlyph('passxp') or {}).clip, '128 160 32 32', 'pass XP: the star cell')
+eq((V.badgeGlyph('other') or {}).clip, '128 160 32 32', 'any other kind: the star cell')
+modules = nil
+
 -- banners
 eq(V.doneText({ text = 'Seal a tier 4 rift' }), 'Objective done: Seal a tier 4 rift', 'objective banner')
 eq(V.doneText({ text = 'Ash and Iron', chapter = 2 }), 'Chapter complete: Ash and Iron!', 'chapter banner')

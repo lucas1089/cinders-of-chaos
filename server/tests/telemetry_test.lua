@@ -165,9 +165,10 @@ local seenA, seenB = 0, 0
 check(ChaosWrapChain.wrap(lib, "go", "a", function(res, x) seenA = seenA + res[1] end), "wrapped a")
 check(ChaosWrapChain.wrap(lib, "go", "b", function() seenB = seenB + 1 end), "wrapped b on top")
 check(not ChaosWrapChain.wrap(lib, "go", "a", function() seenA = seenA + 100 end), "a again: found under b, not stacked")
-check(not ChaosWrapChain.wrap(lib, "go", "b", function() end), "b again: not stacked")
+check(not ChaosWrapChain.wrap(lib, "go", "b", function() seenB = seenB + 1 end), "b again: not stacked")
 local r1, r2 = lib.go(5)
-check(r1 == 10 and r2 == "two" and lib.calls == 1 and seenA == 10 and seenB == 1, "every result through, each hook once")
+check(r1 == 10 and r2 == "two" and lib.calls == 1 and seenA == 100 and seenB == 1,
+	"every result through, each hook once, its newest function")
 check(ChaosWrapChain.wrap(lib, "go", "c", function() error("boom") end, function() end), "a failing hook")
 eq(lib.go(1), 2, "a failing hook never breaks the call")
 lib.go = function() return 0 end -- a /reload of the wrapped script
@@ -318,8 +319,15 @@ check(not imp.events.ChaosTelemetryBossHit, "an ordinary monster does not")
 local hitEv = events.ChaosTelemetryBossHit
 local a, b2 = hitEv.onHealthChange(boss, imp, 50, 1, 0, 0, 0)
 check(a == 50 and b2 == 1 and T.firstHit[9001] == nil, "a monster's hit does not start the clock; damage unchanged")
-hitEv.onHealthChange(boss, players[1], 40, 1, 0, 0, 0)
-eq(T.firstHit[9001], clock, "the first player hit starts the clock")
+COMBAT_HEALING = COMBAT_HEALING or 128
+hitEv.onHealthChange(boss, players[1], 40, COMBAT_HEALING, 0, 0, 0)
+eq(T.firstHit[9001], nil, "a heal does not start the clock")
+-- the engine hands every handler after the first one a negative hit (creatureevent.cpp executeHealthChange)
+for _, hit in ipairs({{40, 0}, {0, -40}, {-40, 0}}) do
+	T.firstHit[9001] = nil
+	eq(hitEv.onHealthChange(boss, players[1], hit[1], 1, hit[2], 0, 0), hit[1], "the hit passes unchanged")
+	eq(T.firstHit[9001], clock, "the first player hit starts the clock (" .. hit[1] .. ", " .. hit[2] .. ")")
+end
 clock = clock + 95
 hitEv.onHealthChange(boss, players[2], 40, 1, 0, 0, 0)
 boss.map = {[players[1]:getId()] = {}, [players[2]:getId()] = {}, [9002] = {}}

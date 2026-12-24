@@ -612,6 +612,56 @@ do
 	eq(found, true, "O823: a kill write never lowers the saved count")
 	local m, d = C.mergeKills({a = 3, b = 5}, {a = 4, b = 2}, nil, {c = 1})
 	eq(m.a, 4); eq(m.b, 5); eq(m.c, 1); eq(d.a, true); eq(d.b, nil); eq(d.c, true)
+	-- the same for the active kill tasks: their progress is written every 10 kills and at the milestones
+	local row = {task = "h:rat", accepted_at = 5, kind = "hunt", target = "rat", label = "Rat", lo = 0, hi = 0, level = 1, progress = 10,
+		required = 100, status = 0, mc = 0, done_day = 0, done_week = 0}
+	local realSelect = Chaos.select
+	Chaos.select = function(q)
+		if not q:find("`accepted_at`", 1, true) then return realSelect(q) end
+		local r = {}
+		for k, v in pairs(row) do r[k] = v end
+		return {r}
+	end
+	local oldSend, oldMulti = Chaos.send, Chaos.isMultiClient
+	Chaos.send, Chaos.isMultiClient = function() end, function() return false end
+	function urz.isPlayer() return true end
+	function urz.getId() return 5092 end
+	function urz.getParty() return nil end
+	function urz.getPosition() return at end
+	function urz.getLevel() return 1 end
+	function urz.sendTextMessage() end
+	X.catalogue = {byKey = {rat = {id = 1, name = "Rat", key = "rat", cat = "beast", level = 1, th = {100, 200, 300, 400}}}, list = {}}
+	local rat = {typeName = "Rat", isPlayer = function() return false end, getMaster = function() return nil end}
+	local function kills(times)
+		for _ = 1, times do X.onKill(rat, urz, urz) end
+	end
+	local function progressOf() return X.players[92].tasks["h:rat"].progress end
+	X.players[92] = nil
+	X.loadPlayer(urz)
+	eq(progressOf(), 10, "the task as stored")
+	kills(7)
+	eq(progressOf(), 17, "seven kills more, not written yet")
+	X.loadPlayer(urz)
+	eq(progressOf(), 17, "a relog after a death keeps the kills of the task")
+	kills(1)
+	X.onLogout(urz)
+	X.loadPlayer(urz) -- the queued write has not landed: the row still says 10
+	eq(progressOf(), 18, "and so does a relog right after a logout")
+	-- a character that dies and stays away: the flush writes the task too, a restart loses nothing
+	writes = {}
+	X.flush(X.players[92])
+	found = false
+	for _, q in ipairs(writes) do
+		if q:find("SET `progress` = 18,", 1, true) and q:find("`accepted_at` = 5", 1, true) then found = true end
+	end
+	eq(found, true, "the flush writes the progress between two tens")
+	writes = {}
+	X.flush(X.players[92])
+	eq(#writes, 0, "once")
+	row.accepted_at, row.progress = 9, 0 -- the same board task, accepted again: a new row
+	X.loadPlayer(urz)
+	eq(progressOf(), 0, "another acceptance never inherits the old kills")
+	Chaos.send, Chaos.isMultiClient, Chaos.select = oldSend, oldMulti, realSelect
 	X.players[92], X.recent[92] = nil, nil
 	Chaos.select, db.asyncQuery = oldSelect, oldAsync
 	setmetatable(_G, nil)

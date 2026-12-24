@@ -409,6 +409,9 @@ local function tokenService(storage, what, command)
 	}
 end
 
+-- gentledeath.lua, guild_hall.lua, pact.lua, potions.lua and store_food.lua put their services in here too, at startup and
+-- when they load. A script reload loads some of them before this file: their entries stay (see the end of the table)
+local registered = S.services
 S.services = {
 	stamina = {
 		check = function(player)
@@ -595,6 +598,11 @@ S.services = {
 		end
 	}
 }
+for name, service in pairs(registered or {}) do
+	if S.services[name] == nil then
+		S.services[name] = service
+	end
+end
 
 -- ------------------------------------------------------------------------ entry points for shop.lua
 -- an unlock offer the character (or its account) owns already: the store page shows it as owned

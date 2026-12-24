@@ -83,7 +83,7 @@ local function effect(pos, name)
 end
 
 function X.force()
-	return math.max(0, tonumber(Game.getStorageValue(cfg.globalStorage.force)) or 0)
+	return Chaos.keptValue(cfg.globalStorage.force, cfg.keptAs.force)
 end
 
 -- the areas are on the map (install step contentareas ran with the switch on)
@@ -219,7 +219,7 @@ function X.setForce(mode)
 	if f == nil then
 		return nil, "Use on, off or auto."
 	end
-	Game.setStorageValue(cfg.globalStorage.force, f)
+	Chaos.keepValue(cfg.globalStorage.force, cfg.keptAs.force, f)
 	X.tick(false)
 	return X.status()
 end
@@ -626,7 +626,7 @@ function bossHealth.onHealthChange(creature, attacker, primaryDamage, primaryTyp
 	end
 	local max = math.max(1, creature:getMaxHealth())
 	local before = creature:getHealth() * 100 / max
-	local after = (creature:getHealth() - primaryDamage - secondaryDamage) * 100 / max
+	local after = (creature:getHealth() - math.abs(primaryDamage) - math.abs(secondaryDamage)) * 100 / max
 	local i = K.bossPhase(cfg, before, after, st.done)
 	if i and X.places then
 		st.done[i] = true
@@ -651,6 +651,15 @@ function bossHealth.onHealthChange(creature, attacker, primaryDamage, primaryTyp
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end
 bossHealth:register()
+
+-- the ward for the strikes that run no event of the boss (a cleave on his court beside him)
+if not ChaosHitRules then
+	dofile("data/scripts/chaos/hit_rules_core.lua")
+end
+ChaosHitRules.rule("harvest", function(target)
+	local st = X.phases[target:getId()]
+	return st and os.time() < st.wardUntil and (100 - (cfg.boss.wardPercent or 0)) / 100 or nil
+end)
 
 local bossDeath = CreatureEvent("HarvestKingDeath")
 function bossDeath.onDeath(creature, corpse, killer, mostDamageKiller, lastHitUnjustified, mostDamageUnjustified)
