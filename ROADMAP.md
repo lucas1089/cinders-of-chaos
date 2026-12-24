@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. O bot da campanha registra o passo confirmado após um aviso para conseguir recuar. A partir do nível 200, conta os nove tipos de poção e desconta os frascos de força igual ou superior na compra. Casos reproduzidos em testes locais. A conclusão dos atos no servidor continua em aberto.
+
 - Login. O modo manual `login_bytes` do UI tour entra no mapa com contas de qualquer tamanho, também pelo login com Google ou Discord (O1112): em 24/12 passaram os oito casos em um servidor de teste local, compilado com o patch novo. No CI, o modo só passa com um pacote do servidor que já tenha o src-patch 0109. Falta uma entrada com a página real do Google e do Discord, que depende das chaves deles.
 
 - F5. A checagem `rift_combat` acompanha uma chave até a vitória ou a falha. Conferido em 23/12: um Mystic de nível 100 venceu no mapa da campanha e ganhou o ponto, com equipamento dado pelo teste ([51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508)).

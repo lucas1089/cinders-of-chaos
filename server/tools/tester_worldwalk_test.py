@@ -2860,9 +2860,9 @@ eq([W.potion_tier('mana', lv)[1] for lv in (None, 49, 50, 80, 130, 400)], [7620,
 eq([W.potion_tier('health', lv)[1] for lv in (10, 55, 90, 150, 200)], [7618, 7588, 7591, 8473, 26031], 'health tier by level')
 eq(W.potion_ids(9), {'health': [7618], 'mana': [7620]}, 'a low bot counts the plain potions only')
 ids = W.potion_ids(250)
-ok(len(ids['health']) + len(ids['mana']) <= 8 and ids['health'][-1] == 26031 and ids['mana'][-1] == 26029,
+ok(len(ids['health']) + len(ids['mana']) == 9 and ids['health'][-1] == 26031 and ids['mana'][-1] == 26029,
    "a high bot counts its strongest tiers within the helper's COUNT_MAX")
-eq(W.potion_ids(200)['health'], [7618, 7591, 8473, 26031], 'level 200 keeps the plain health potion of the helper (run 50917783128)')
+eq(W.potion_ids(200)['health'], [7618, 7588, 7591, 8473, 26031], 'level 200 keeps the plain health potion of the helper (run 50917783128)')
 eq(W.potion_ids(130)['health'], [7618, 7588, 7591, 8473], 'four tiers: all of them')
 shop_rows = [{'name': 'Mana Potion', 'buy': 50}, {'name': 'Strong Mana Potion', 'buy': 80}, {'name': 'strong health potion', 'buy': 100}]
 eq(W.potion_rows_named(shop_rows, ('strong health potion', 'strong mana potion')), (shop_rows[2], shop_rows[1]), 'rows by name')
@@ -2893,6 +2893,42 @@ eq((ts.names, rec['potions']), (('strong health potion', 'strong mana potion'), 
    'a level 60 bot buys the strong potions')
 eq(ts.cmds[0], 'count 7618 7588 7620 7589', 'its count reads both tiers')
 eq((rec['before'], ts.order[1]), ((92, 105), (10, 0)), 'the plain potions left count with the strong ones')
+
+for level, gold, item, amount in [(200, 7499, 7618, 0), (200, 7500, 7588, 75),
+                                  (200, 19000, 7591, 100), (200, 50000, 26031, 100),
+                                  (49, 50000, 7618, 0)]:
+    row, n = W.health_order(level, {7618: 100, 7588: 25}, gold)
+    eq((row[1], n), (item, amount), 'a mixed bag respects both gold and level')
+row, n = W.health_order(200, {26031: 15, 7591: 5, 7588: 10}, 7000)
+eq((row[1], n), (7588, 70), 'stronger potions already held count towards fallback stock')
+
+
+class MixedStock(Shopper):
+    level = 200
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            self.cmds.append(command)
+            return dict(self.bag, n=[dict(id=int(i), n=self.stock.get(int(i), 0)) for i in command.split()[1:]])
+        return await super().helper(command, kind, wait)
+
+    async def shop_here(self, name, order, names=None):
+        self.buys.append((names[0], order))
+        self.stock[7588] += order[0]
+        return await super().shop_here(name, order, names)
+
+
+mixed = MixedStock(Map(), 'Mixed')
+mixed.stock, mixed.buys = {7618: 100, 7588: 25, 7620: 100}, []
+mixed.bag = dict(slots=5, free=100000, bank=7500)
+eq(asyncio.run(W.potion_stock(mixed, {}, 'x')), (125, 100), 'strong potions still count after reaching level 200')
+rec = {}
+asyncio.run(W.camp_potions(mixed, mixed, W.new_state([], {}), dict(boss_shop, enough=None, mana_target=100), rec))
+eq(mixed.buys, [('strong health potion', (75, 0))], 'credit existing strong stock when budgeting a cheaper tier')
+eq(rec['after'], (200, 100), 'count the purchased tier alongside plain stock')
+asyncio.run(W.camp_potions(mixed, mixed, W.new_state([], {}), dict(boss_shop, enough=None, mana_target=100), {}))
+eq(len(mixed.buys), 1, 'do not buy the fallback tier again when fully stocked')
+
 
 # 6. a dry gate (the trip bought nothing) arms no potion watch: there is no second trip to break a leg off for
 class DryWatch(DryGrind):
