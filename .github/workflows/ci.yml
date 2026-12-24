@@ -2583,7 +2583,7 @@ jobs:
 
       - name: Sprite pair key patches (src-patch 0098 and base patch 0223, O827)
         if: env.CI_ALL == 'true'
-        run: python3 -I server/tools/pair_key_patch_test.py
+        run: python3 -I server/tools/pair_key_patch_test.py && python3 -I server/tools/pair_key_limit_patch_test.py
 
       - name: Login with Google or Discord, engine patch (src-patch 0099, O903)
         if: env.CI_ALL == 'true'
@@ -4368,6 +4368,7 @@ jobs:
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_queue_expiry_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/pair_key_limit_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/missile_art_patch_test.py
 
       # no object file and no link: only windows-package.yml builds the engine. The whole files with their real headers and
@@ -4380,7 +4381,7 @@ jobs:
             libboost-filesystem-dev libboost-iostreams-dev libfmt-dev libpugixml-dev libcrypto++-dev \
             libluajit-5.1-dev libmariadb-dev libmariadb-dev-compat
           cd "$RUNNER_TEMP/base-server/src"
-          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp | xargs -P 4 -I {} \
+          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp | xargs -P 4 -I {} \
             g++ -std=c++17 -fsyntax-only -Wall -Wextra -I /usr/include/luajit-2.1 -I /usr/include/mariadb \
               -include otpch.h {}
 

@@ -309,6 +309,8 @@ server/
   src-patches/0109-long-game-login.patch   engine: a game login whose credentials do not fit the 128 byte RSA block
                                       (see "Login with Google or Discord (O903)"; header src/chaoslogintail.h,
                                       tools/chaoslogintail_test.cpp, tools/login_tail_patch_test.py)
+  src-patches/0110-pair-key-limit.patch   engine: at most 20 sprite key answers an account and 100 an address in an hour,
+                                          every key sent in the client guard log (O1127)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -45817,6 +45819,18 @@ when the encryption goes on. With an encrypted client live and no key for a new 
 packed: no guard key or pair key in any form, no private key block, token or database password, no private file name, no open
 sprite in an encrypted build. Tests: `check_client_leaks_test.py`, `publish_client_update_test.py`, `chaos_kit_update_test.py`,
 `chaos_ctl_test.py --one test_engine_build`.
+
+### Limit of the key requests (O1127, engine `src-patches/0110-pair-key-limit.patch`)
+
+A client asks for the pair key once per start and keeps it for later logins. config.lua, all optional: `pairKeyMaxPerAccount` (20)
+and `pairKeyMaxPerIp` (100) answers within `pairKeyWindow` (3600 s), then the login of a client that asks is refused for
+`pairKeyBlock` (3600 s) with "Too many game starts. Please wait N minutes and try again." A client that already holds the key does
+not ask, so a relog is never refused. 0 turns a limit off. Raise `pairKeyMaxPerIp` for an event where many players share one address.
+
+Every key sent, every refusal and every limit reached is a line of the client guard log (`clientGuardLogFile`) with the account and the
+address. The console gets `[Pair key limit] ...` without a name, and `server/tools/chaos_health.py` posts it to the staff webhook within
+five minutes. The counts are in memory: a restart clears them. Test: `server/tools/pair_key_limit_patch_test.py`; the changed files
+pass `g++ -fsyntax-only` on the real source in CI. Not run on a live server yet.
 
 ### The pair volumes and the key (O904)
 

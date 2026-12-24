@@ -85,7 +85,7 @@ Lista completa: [ROADMAP.md](ROADMAP.md).
 |---|---|
 | Tarefas do dono para o lançamento | [docs/OWNER_TODO.md](docs/OWNER_TODO.md) |
 | Plano e passos do lançamento | [docs/LAUNCH.md](docs/LAUNCH.md), [docs/BETA.md](docs/BETA.md) |
-| Segurança | [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md) |
+| Segurança | [docs/SEGURANCA.md](docs/SEGURANCA.md) (plano), [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md) (preparo da VPS) |
 | Classes | [docs/CLASSES.md](docs/CLASSES.md) |
 | Sistemas do servidor | [server/README.md](server/README.md) |
 | Módulos do client | [client/MANIFEST.md](client/MANIFEST.md) |

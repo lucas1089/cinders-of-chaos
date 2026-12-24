@@ -14,7 +14,8 @@ The timer runs it every 5 minutes. Each run checks:
   - the newest dump in CHAOS_BACKUP_DIR/db is younger than --backup-max-age (26) hours;
   - the last off-site copy (server/tools/backup_offsite.sh) is younger than 26 hours, only when CHAOS_BACKUP_REMOTE or
     CHAOS_BACKUP_RSYNC is set;
-  - error lines in the console log since the last run (Lua errors, stack tracebacks, [Error ...], segfaults);
+  - error lines in the console log since the last run (Lua errors, stack tracebacks, [Error ...], segfaults, and the
+    [Pair key limit] line of an account or address that asked for the sprite key too often, O1127);
   - slow database COMMITs on the game loop: slow task log lines (engine patch 0027, config.lua slowTaskLogMs at or
     under --slow-commit-ms) whose longest query is a COMMIT of --slow-commit-ms (200) ms or more. A COMMIT waits for
     the database's log flush (fsync) on the game loop, so a slow disk freezes the game that long (0.3-0.8 s autosave
@@ -54,7 +55,8 @@ DEFAULT_UNITS = ['chaos-server', 'mariadb|mysql', 'chaos-clientservices', 'chaos
 OPTIONAL_UNITS = ['nginx', 'php*-fpm']
 GAME_CHECKS = ('unit:chaos-server', 'port:login', 'port:game', 'status')
 ERROR_RE = re.compile(r'lua script error|stack traceback|\[error\b|segmentation fault|segfault|'
-                      r'attempt to (index|call|compare|perform|concatenate)', re.I)
+                      r'attempt to (index|call|compare|perform|concatenate)|'
+                      r'\[pair key limit\]', re.I)   # an account or address over the sprite key limit (src-patch 0110)
 # a slow task log line (engine patch 0027) whose longest database query was a COMMIT
 SLOW_COMMIT_RE = re.compile(r'\[slow task\] \d+ ms\b.*\| db \d+ ms in .*, longest (\d+) ms: COMMIT\b')
 MAX_SCAN = 32 * 1024 * 1024    # read at most this much new log per run; a larger jump skips ahead
