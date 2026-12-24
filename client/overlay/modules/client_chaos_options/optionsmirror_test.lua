@@ -11,8 +11,8 @@ local dir = (arg and arg[0] and arg[0]:match('^(.*[/\\])')) or ''
 dofile(dir .. 'optionsmirror.lua')
 local M = OptionsMirror
 
--- the rail: ten entries, two groups, every key has a subtitle
-eq(#M.RAIL, 10, 'ten rail entries')
+-- the rail: eleven entries, two groups, every key has a subtitle
+eq(#M.RAIL, 11, 'eleven rail entries')
 local groups = 0
 for _, r in ipairs(M.RAIL) do
   if r.group then groups = groups + 1 end

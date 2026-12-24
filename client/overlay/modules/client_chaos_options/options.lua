@@ -7,13 +7,13 @@
 --           apply and every saved key work as before, and the page reads the base widgets back after each change. A part
 --           with a list or tabs (the HUD presets) has a button to the classic window. Hotkeys lists the hotkey pages of
 --           the base window (key capture: the classic window) and the hotkey window (game_hotkeys).
---   Game    Sound, Accessibility, Damage Numbers, Buff Bar and Layout are built here by their own modules (the host API
+--   Game    Sound, Accessibility, Damage Numbers, Buff Bar, Layout and Controller (O1118) are built here by their own modules (the host API
 --           below); Performance is drawn here from ChaosPerf (client_chaos_perf loads before this module).
 -- client_settings opens its window through openOptions (the hub menu, the hotkeys, toggleShortcuts): the hook sends it
 -- here, a hotkey page still opens the classic window. Closing the Settings window applies what is pending
 -- (client_settings.closeOptions), as the base window's close does.
 -- Host API (modules.client_chaos_options), for the page modules:
---   settingsPage(key)                  the page widget of a rail entry ('sound' | 'access' | 'numbers' | 'buffs' | 'layout')
+--   settingsPage(key)                  the page widget of a rail entry ('sound' | 'access' | 'numbers' | 'buffs' | 'layout' | 'gamepad')
 --   registerPage(key, hooks) / unregisterPage(key, hooks)   {onShow = function() end, onHide = function() end}
 --   openSettings(key) / closeSettings() / isSettingsOpen(key) / toggle() / openHotkeys() / rail(key)
 --   isHooked()                         the base window's openOptions sends here (client_chaos_rmloptions then stays out)
@@ -23,12 +23,12 @@ local M = OptionsMirror
 local PAGE = {
   general = 'pageGeneral', graphics = 'pageGraphics', interface = 'pageInterface', hotkeys = 'pageHotkeys',
   sound = 'pageSound', access = 'pageAccess', numbers = 'pageNumbers', buffs = 'pageBuffs', layout = 'pageLayout',
-  perf = 'pagePerf',
+  gamepad = 'pageGamepad', perf = 'pagePerf',
 }
 local RAIL = {
   general = 'railGeneral', graphics = 'railGraphics', interface = 'railInterface', hotkeys = 'railHotkeys',
   sound = 'railSound', access = 'railAccess', numbers = 'railNumbers', buffs = 'railBuffs', layout = 'railLayout',
-  perf = 'railPerf',
+  gamepad = 'railGamepad', perf = 'railPerf',
 }
 -- the pages built by other modules: what the empty state says when the module is missing
 local OWNED = {
@@ -37,6 +37,7 @@ local OWNED = {
   numbers = 'Damage numbers are not loaded.',
   buffs = 'The buff bar is not loaded.',
   layout = 'The hotbar and the floating chat are not on this device.',
+  gamepad = 'Controllers are not on this device.',
 }
 
 local window

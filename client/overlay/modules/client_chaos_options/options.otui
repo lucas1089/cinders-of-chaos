@@ -325,6 +325,11 @@ ChaosKitMainWindow
         @onClick: modules.client_chaos_options.rail('layout')
 
       SetRail
+        id: railGamepad
+        !text: tr('Controller')
+        @onClick: modules.client_chaos_options.rail('gamepad')
+
+      SetRail
         id: railPerf
         !text: tr('Performance')
         @onClick: modules.client_chaos_options.rail('perf')
@@ -397,6 +402,9 @@ ChaosKitMainWindow
 
       SetPage
         id: pageLayout
+
+      SetPage
+        id: pageGamepad
 
       // Performance: drawn here from ChaosPerf (client_chaos_perf)
       SetPage
