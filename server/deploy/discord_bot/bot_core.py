@@ -375,6 +375,7 @@ PERM_LABEL = {
 }
 BUGS_PERMS = ('view_channel', 'read_message_history', 'send_messages', 'add_reactions')
 PATCH_PERMS = ('view_channel', 'send_messages', 'embed_links')
+ANNOUNCE_PERMS = ('view_channel', 'send_messages')
 
 
 def granted_permissions(perms):
@@ -385,10 +386,10 @@ def granted_permissions(perms):
 
 
 def missing_permissions(granted, role, forum=False):
-    """The permission labels the bot lacks in a channel. granted: names the bot has; role: 'bugs' or 'patch'.
+    """The permission labels the bot lacks in a channel. granted: names the bot has; role: 'bugs', 'patch' or 'announce'.
     A forum bugs channel answers inside each post's thread, so it also needs Enviar mensagens em threads, and
     Gerenciar threads to mark and archive the players' posts (thread_marks_due)."""
-    need = list(BUGS_PERMS if role == 'bugs' else PATCH_PERMS)
+    need = list({'bugs': BUGS_PERMS, 'announce': ANNOUNCE_PERMS}.get(role, PATCH_PERMS))
     if role == 'bugs' and forum:
         need += ['send_messages_in_threads', 'manage_threads']
     return [PERM_LABEL[n] for n in need if n not in granted]

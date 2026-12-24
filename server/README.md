@@ -39729,6 +39729,12 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   `@everyone`, `@here` and the ping of a reply are not a tag. Only the bugs channel and its threads count, as before, and the hourly
   limit applies. A tag alone with no history is skipped. `bot_core.select_history`, `history_block`, `tags_bot`; tests in
   `test_mention_history`. The log line gains `history=N` (`-` without a tag).
+- **Scheduled announcements (O1120).** Owner 2026-12-24: "Faça o bot do Discord postar lá então automaticamente", at 18:00. The
+  bot posts the rows of `discord_bot/announcements.json` in the announcements channel (`announce_core.py`; time America/Sao_Paulo).
+  Only texts the owner approved go in: `announce_core_test.py` holds each by its digest. State in the `meta` table of the bugs store
+  (`announce:ID`, `announce_at:ID`): "sending" is written before the send, so no post goes out twice; more than 60 minutes late it
+  does not go out and the owner gets a DM. `/anuncios lista | mudar | cancelar`. Pictures are not supported. `discord-bot install`
+  copies the file and restarts the bot. Not run on the live server yet.
 - **Suggestions (O1096).** Owner 2026-12-23: "Faça o bot do Discord também ver a aba de sugestões. Mesmo esquema de bugs." The
   suggestions channel goes through the same reading as the bugs (`bot.py` `read_message`: screenshots, tag history, one at a time, failed
   messages read again) with its own prompt, schema and store (`suggest_core.py`, `CHAOS_BOT_DATA/suggestions.sqlite3`: `suggestions`,

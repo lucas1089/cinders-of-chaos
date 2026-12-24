@@ -425,10 +425,61 @@ async def find_channel():
     check(b.suggest_channel_id is None, 'never the bugs channel')
 
 
+async def announcements():
+    """O1120: a post goes out once, a refused one is tried again, a doubtful or late one never goes out by itself."""
+    import datetime
+    texts, sent, fault = [], [], []
+
+    async def dm(t):
+        texts.append(t)
+        return True
+
+    class Channel:
+        async def send(self, text, **kw):
+            check(b.store.meta_get('announce:a') == 'sending', 'marked before the send')
+            if fault:
+                raise fault[0]
+            sent.append(text)
+
+    b = bot.BugBot.__new__(bot.BugBot)
+    b.dm_owner, b.get_channel = dm, lambda cid: Channel()
+    at = datetime.datetime(2026, 12, 27, 18, 0)
+
+    def fresh():
+        texts.clear(), sent.clear(), fault.clear()
+        b.store = core.Store()
+        b.announce_channel_id, b.announce_told = 7, set()
+        b.announcements = [{'id': 'a', 'at': at, 'text': 'oi'}]
+
+    fresh()
+    for m in (-1, 0, 1, 90):
+        await b.announce_tick(at + datetime.timedelta(minutes=m))
+    check(sent == ['oi'] and len(texts) == 1, 'sent once')
+    fresh()
+    fault.append(NotFound('refused'))
+    await b.announce_tick(at)
+    await b.announce_tick(at)
+    check(not sent and len(texts) == 1, 'refused: one DM')
+    fault.clear()
+    await b.announce_tick(at)
+    check(sent == ['oi'], 'refused, then sent')
+    fresh()
+    fault.append(TimeoutError())
+    await b.announce_tick(at)
+    fault.clear()
+    await b.announce_tick(at)
+    check(not sent and b.store.meta_get('announce:a') == 'unsure' and len(texts) == 1, 'doubtful: never again')
+    fresh()
+    await b.announce_tick(at + datetime.timedelta(hours=5))
+    await b.announce_tick(at + datetime.timedelta(hours=5))
+    check(not sent and len(texts) == 1 and '/anuncios mudar' in texts[0], 'late: not sent, one DM')
+
+
 asyncio.run(scenario())
 asyncio.run(suggestions())
 asyncio.run(suggestion_failures())
 asyncio.run(find_channel())
 asyncio.run(marks())
+asyncio.run(announcements())
 print('bot_test: ok' if not fails else 'bot_test: %d failure(s)' % fails)
 sys.exit(1 if fails else 0)
