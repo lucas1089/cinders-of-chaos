@@ -176,7 +176,7 @@
     const o = $('at-orig'); if (o) { const see = (v) => () => { if (st.orig === v) return; st.orig = v; soon(); }; o.onpointerdown = see(true); o.onpointerup = o.onpointerleave = see(false); }
     el.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => tool(b.dataset.tool); }); if ($('at-hex')) $('at-hex').oninput = (ev) => ink(six(ev.target.value));
     on('at-undo', 'onclick', () => back('undo', 'redo')); on('at-redo', 'onclick', () => back('redo', 'undo')); on('at-wipe', 'onclick', () => { const p = cur(); st.undo.push([p.id, [...p.over]]); p.over.clear(); blend(p); show(); });
-    if ($('at-every')) $('at-every').onchange = (ev) => { st.every = ev.target.checked; }; for (const [id, k] of [['at-pt', 'name_pt'], ['at-en', 'name'], ['at-from', 'from']]) if ($(id)) $(id).oninput = (ev) => { st[k] = ev.target.value; }; if ($('at-ours')) $('at-ours').onchange = (ev) => { st.ours = ev.target.checked; };
+    if ($('at-every')) $('at-every').onchange = (ev) => { st.every = ev.target.checked; }; on('at-pt', 'oninput', (ev) => { st.name_pt = ev.target.value; }); on('at-en', 'oninput', (ev) => { st.name = ev.target.value; }); on('at-from', 'oninput', (ev) => { st.from = ev.target.value; }); if ($('at-ours')) $('at-ours').onchange = (ev) => { st.ours = ev.target.checked; };
     on('at-save', 'onclick', save); if ($('at-draw')) draws($('at-draw'));
     if (!st.bound) { st.bound = true; document.addEventListener('forge:undo', go(() => learn(null))); }
   }
