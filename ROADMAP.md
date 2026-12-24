@@ -1,6 +1,6 @@
 # Cinders of Chaos roadmap
 
-- Login. O modo manual `login_bytes` do UI tour verifica o mapa com conta comum curta, os limites de 55 e 56 bytes e o retorno social simulado com nomes de 3 e 20 bytes. A [primeira execução](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51181272806) esgotou o prazo do controle curto sem confirmar a conexão. Falta repetir com registro das etapas e relatório filtrado em caso de falha.
+- Login. O modo manual `login_bytes` do UI tour entra no mapa com conta comum curta e no limite de 55 bytes, e confere a recusa a partir de 56. Passou inteiro duas vezes em 24/12 ([51465802655](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51465802655), [51471639762](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51471639762)). O teste também comprova dois defeitos do login com Google ou Discord: o cliente apaga a credencial antes de usá-la, e ela não cabe no bloco de 128 bytes da entrada no jogo. Falta corrigir os dois e trocar o resultado esperado desses casos.
 
 - F5. A checagem `rift_combat` acompanha uma chave até a vitória ou a falha. Conferido em 23/12: um Mystic de nível 100 venceu no mapa da campanha e ganhou o ponto, com equipamento dado pelo teste ([51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508)).
 
