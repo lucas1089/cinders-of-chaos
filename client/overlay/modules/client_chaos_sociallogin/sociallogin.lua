@@ -4,10 +4,10 @@
 --     panel (ChaosLogin.setSocial): no provider on the site, no button;
 --   * a click starts a request, opens the code page in the SYSTEM browser (g_platform.openUrl, never a view inside the
 --     client) and shows the short code with Cancel while it polls;
---   * done: the website token goes to the character select (ChaosAccountApi.adopt), the account name and the one-time
---     token fill the stock fields and EnterGame.doLogin() logs in as the SIGN IN button does. "Remember password" and
---     "Auto login" are off for that login (the token is useless later and must never land in the settings), then back;
---     the password field is emptied right after.
+--   * done: the website token goes to the character select (ChaosAccountApi.adopt), the account name fills its field and
+--     EnterGame.doLogin gets the account and the one-time token as arguments. The token never stands in the password field
+--     and never lands in the settings: a login with a gtoken (GTOKEN) is not saved by "Remember password", neither when it
+--     starts nor when the character list comes. The two boxes stay as the player left them.
 --   * the launcher's "Entrar com Google / Discord" starts the client with CINDERS_SOCIAL=<provider>: once the providers
 --     are known, that login starts by itself (once per client start).
 
@@ -18,6 +18,7 @@ local providers = {}
 local current            -- { req, box, startedAt, event }
 local envUsed = false
 local fetchEvent
+local GTOKEN = 'chaos-sso' -- the stock login keeps a password with a gtoken out of the settings (entergame.lua)
 
 -- the login panel and the account API live in other (sandboxed) modules
 local function other(module, name)
@@ -71,22 +72,11 @@ local function finish(login)
   local pass = eg:getChildById('accountPasswordTextEdit')
   local token = eg:getChildById('accountTokenTextEdit')
   if not (alive(acc) and alive(pass)) then return end
-  local boxes = {}
-  for _, id in ipairs({ 'rememberPasswordBox', 'autoLoginBox' }) do
-    local b = eg:getChildById(id)
-    if alive(b) then
-      boxes[#boxes + 1] = { b, b:isChecked() }
-      b:setChecked(false)
-    end
-  end
   acc:setText(login.account)
-  pass:setText(login.password)
-  if alive(token) then token:setText('') end
-  EnterGame.doLogin()
   pass:setText('')
-  for _, pair in ipairs(boxes) do
-    if alive(pair[1]) then pair[1]:setChecked(pair[2]) end
-  end
+  if alive(token) then token:setText('') end
+  -- the login itself starts a moment later: what it needs goes in as arguments, never through a field emptied here
+  EnterGame.doLogin(login.account, login.password, '', nil, GTOKEN)
 end
 
 local function poll()

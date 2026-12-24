@@ -53,12 +53,12 @@ class LoginTest(unittest.TestCase):
             self.assertIn('Summary', report)
 
     def test_only_first_failure_stops(self):
-        for index in range(7):
+        for index in range(len(probe.CASES)):
             out = []
             with patch.object(probe, 'run', side_effect=lambda case, _: case != probe.CASES[index]) as run:
                 self.assertEqual(probe.matrix(out.append, Path(__file__)), 1)
-            self.assertEqual(run.call_count, 1 if index == 0 else 7)
-            self.assertEqual(len(out[out.index('Summary') + 1:]), 7)
+            self.assertEqual(run.call_count, 1 if index == 0 else len(probe.CASES))
+            self.assertEqual(len(out[out.index('Summary') + 1:]), len(probe.CASES))
 
     def test_process_timeout(self):
         out = []
@@ -73,17 +73,30 @@ class LoginTest(unittest.TestCase):
         self.assertEqual(trace.last, 'opened')
         self.assertCountEqual(out, ['client: opened', 'client: process timeout'])
 
-    def test_strict_dialog(self):
+    def test_only_the_map_passes(self):
+        # the refusal of before O1111 (the message box after the list) and the emptied token must fail again
         case = probe.CASES[2]
+        end = {'steps': probe.expected(case)}
+
+        def simulate(env, trace):
+            trace.steps = end['steps']
+            return True
+        with patch.object(probe, 'seed', return_value=('a', 'b', 'c')), patch.object(probe, 'client', simulate):
+            self.assertTrue(probe.run(case, probe.Trace(lambda _: None)))
+            for steps in (probe.expected(case)[:9] + ['overflow-129', 'dialog'], probe.expected(case)[:3] + ['empty']):
+                end['steps'] = steps
+                self.assertFalse(probe.run(case, probe.Trace(lambda _: None)))
+
+    def test_a_provider_token_must_be_used(self):
+        case = next(c for c in probe.CASES if c[0] == 'callback')
+
         def simulate(env, trace):
             trace.steps = probe.expected(case)
             return True
         with patch.object(probe, 'seed', return_value=('a', 'b', 'c')), patch.object(probe, 'client', simulate):
-            trace = probe.Trace(lambda _: None)
-            self.assertFalse(probe.run(case, trace))
-            trace.read(BytesIO(b'login-bytes: visible-capacity\n'))
-            self.assertTrue(probe.run(case, trace))
-            self.assertNotEqual(probe.expected(case), probe.expected(probe.CASES[0]))
+            for used, ok in ((b'1', True), (b'0', False), (b'', False)):
+                with patch.object(probe, 'sql', return_value=used):
+                    self.assertEqual(probe.run(case, probe.Trace(lambda _: None)), ok)
 
 
 if __name__ == '__main__':

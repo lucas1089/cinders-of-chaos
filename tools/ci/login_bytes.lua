@@ -165,9 +165,10 @@ local function start()
     local original = EnterGame.doLogin
     EnterGame.doLogin = function(...)
       EnterGame.doLogin = original
+      local sentAccount, sentPassword = ...
       local form = rootWidget:recursiveGetChildById('enterGame')
       pending = form:getChildById('accountPasswordTextEdit')
-      if select('#', ...) == 0 and pending:getText() == password
+      if sentAccount == account and sentPassword == password and pending:getText() == ''
           and form:getChildById('accountNameTextEdit'):getText() == account then
         mark('filled')
       end

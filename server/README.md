@@ -306,6 +306,9 @@ server/
                                       header src/chaosmissileart.h, tools/chaosmissileart_test.cpp, tools/missile_art_patch_test.py)
   src-patches/0108-one-melee-skill.patch   engine: a sword, club or axe hits with the best of the three melee skills, before the
                                       monster's armour (see "One melee skill"; tools/melee_skill_engine_patch_test.py)
+  src-patches/0109-long-game-login.patch   engine: a game login whose credentials do not fit the 128 byte RSA block
+                                      (see "Login with Google or Discord (O903)"; header src/chaoslogintail.h,
+                                      tools/chaoslogintail_test.cpp, tools/login_tail_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -48340,8 +48343,22 @@ login is one more way in, off until the owner saves the keys of a provider.
    `chaos-sso1:` + a one-time login token, and a token of the client account API (character select).
 6. The game logs in with the token in the password field. Engine patch 0099 checks a marked password against
    `chaos_login_tokens` only: the account login claims an unused token younger than 60 s once (used_at and a random
-   claim read back), the game entry that follows takes the same token for 30 minutes. The field is emptied after the
-   login, the "remember password" and auto-login boxes are off for it.
+   claim read back), the game entry that follows takes the same token for 30 minutes. The token goes to
+   the login as an argument, so no field holds it and the client saves no password for it (O1111).
+
+**A login too long for the RSA block (O1111, src-patch 0109, client base patch 0270).** The game entry puts everything in
+one RSA block of 128 bytes. 62 of them are fixed, so account, password and character share 55 bytes, and the token alone
+has 75. A long account with a long password met the same wall: the client refused the login with "too long for this
+server's login protocol". When the block has no room, it carries `chaos-tail1:SIZE` in place of the session string, and
+the string follows the block, zero padded and encrypted with XTEA under the fresh key that travels inside the block.
+
+- The account login before it has a block of its own. The client leaves out 11 marker bytes the server never reads when
+  they do not fit, so a token goes with a name of up to 32 letters (21 before).
+- A login that fits is sent as before, byte for byte. Old clients keep working on a new server.
+- The server reads the tail only behind the marker, only inside the packet and up to a size limit. Anything else closes
+  the connection. The account, the token and every check after it stay the same.
+- **Order: the server first, then the client.** A server without 0109 refuses a long login of a new client; the short
+  ones still work.
 
 Why polling and not a loopback redirect: the client's Lua has an HTTPS client but no listening socket on Windows,
 Linux or Android. Polling with a secret that never sits in a URL works on all three with no engine change.
@@ -48380,9 +48397,10 @@ address of a NEW account (a verified one, and only when no account uses it); it 
 **What is verified here and what is not.** Verified by tests: the engine header (SHA-256 vector, marker, rows, SQL)
 and the patch shape, the whole website flow with a fake provider (state, PKCE, nonce, id_token checks, linking rules,
 poll once, limits, redirects, CSRF), the client logic (`sociallogin_core_test.lua`), the launcher (providers, the env
-var at start), chaos-ctl.sh and the admin app texts. Not verified: a real login against Google and Discord, the
-engine patch applied to the real TFS tree and built (no source tree here: `SRC_TREE=DIR python3 -I
-server/tools/oauth_login_patch_test.py` dry-runs it), and the system browser opening from the real client.
+var at start), chaos-ctl.sh and the admin app texts. On 2026-12-24 the
+real client entered the map of a real server (0099 and 0109 built in) with a one-time token, the website's answer faked
+(`tools/ci/login_bytes.py`, the mode `login_bytes` of ui-tour.yml; O1111). Not verified: a real login against Google
+and Discord, and the system browser opening from the real client.
 
 ### Setup do dono (pt-BR)
 
@@ -48390,7 +48408,7 @@ O login com Google e Discord fica desligado até você salvar as chaves de um pr
 nem para o cliente: ficam só na VPS, em `/etc/chaos/oauth.env`.
 
 1. **Atualize o site e o servidor** com esta versão (o site precisa da página `chaos_oauth.php`; o servidor precisa
-   do patch 0099 recompilado: app > Painel > Recompilar engine).
+   dos patches 0099 e 0109 recompilados: app > Painel > Recompilar engine).
 2. **Veja o endereço de retorno.** No app: aba Comandos > Ações rápidas > Discord e pagamentos > cartão **Login com
    Google e Discord** > **Estado**. O cartão mostra o endereço de retorno (`https://SEU-SITE/chaos_oauth.php`) com
    Copiar e, para o Google, a origem autorizada. Se faltar o endereço do site, salve-o no campo "Endereço do site".

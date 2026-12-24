@@ -1,0 +1,188 @@
+# Game login whose credentials do not fit the RSA block (O1111, server/README.md "Login with Google or Discord (O903)").
+# The game login is one RSA block of 128 bytes: 62 are fixed, the session string (account, password, authenticator token and
+# its time) and the character name share 66. The one-time token of the Google / Discord login has 75 characters, so that
+# login reached the character list and never the map; a long account, password and character name together failed the same way.
+#   * src/chaoslogintail.h (new, header only, the same file as in client base patch 0270; server/tools/chaoslogintail_test.cpp
+#     tests it): the marker, the size rules, XTEA over the string.
+#   * ProtocolGame::onRecvFirstMessage: when the session string of the block is the marker, the real one is read after the
+#     block, decrypted with the XTEA key of that block. A tail that is short or malformed closes the connection. From there
+#     the login goes on as before: guard, limits of 0047, password or token check of 0014 and 0099.
+# A login without the marker is read as before, so an older client keeps working. A new client whose login fits sends the old
+# form too; only a login that failed before needs this patch. Update the server first, then the client.
+# Test: server/tools/login_tail_patch_test.py.
+# Apply in the server source root after 0001-0108: patch -p1 --fuzz=0 < 0109-long-game-login.patch, then rebuild.
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -28,6 +28,7 @@
+ #include "chaoscastserver.h"
+ #include "chaosfacing.h"
+ #include "chaoswidemissile.h"
++#include "chaoslogintail.h"
+ #include <fmt/format.h>
+ 
+ extern ConfigManager g_config;
+@@ -559,6 +560,7 @@
+ 	key[1] = msg.get<uint32_t>();
+ 	key[2] = msg.get<uint32_t>();
+ 	key[3] = msg.get<uint32_t>();
++	const xtea::key chaosTailKey = key; // Chaos (src-patch 0109)
+ 	enableXTEAEncryption();
+ 	setXTEAKey(std::move(key));
+ 
+@@ -566,6 +568,14 @@
+ 	msg.skipBytes(1); // gamemaster flag
+ 
+ 	std::string sessionKey = msg.getString();
++	// Chaos (src-patch 0109): credentials too long for the RSA block follow it, encrypted with the XTEA key read above
++	if (const size_t tailSize = ChaosLoginTail::announced(sessionKey)) {
++		if (!ChaosLoginTail::tailFits(chaosRsaEnd, msg.getLength(), tailSize)) {
++			disconnect();
++			return;
++		}
++		sessionKey = ChaosLoginTail::open(msg.getBuffer() + chaosRsaEnd, tailSize, chaosTailKey.data());
++	}
+ 
+ 	auto sessionArgs = explodeString(sessionKey, "\n", 4);
+ 	if (sessionArgs.size() != 4) {
+--- /dev/null
++++ b/src/chaoslogintail.h
+@@ -0,0 +1,139 @@
++// Chaos (server src-patch 0109, client base patch 0270): a game login whose credentials do not fit the RSA block. Pure: no
++// engine header. The two patches carry this file byte for byte (server/tools/login_tail_patch_test.py holds them equal),
++// server/tools/chaoslogintail_test.cpp tests it alone.
++//   * The game login is one RSA block of 128 bytes. BLOCK_OVERHEAD of them are fixed, the session string (account,
++//     password, authenticator token and its time, one a line) and the character name share the rest. The one-time token of
++//     the Google / Discord login has 75 characters and never fits; long names with a long password do not either.
++//   * When they do not fit, the block carries marker(size) in place of the session string and the string follows the block,
++//     encrypted with XTEA under the session key that lies inside the block. That key is fresh for every login and only the
++//     server's RSA key opens it: the same protection every later packet of the connection has.
++//   * A login that fits is sent as before, byte for byte. The marker is no session string (those have three line breaks), so
++//     a server without the patch closes the connection.
++
++#ifndef FS_CHAOSLOGINTAIL_H
++#define FS_CHAOSLOGINTAIL_H
++
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <string>
++
++namespace ChaosLoginTail {
++
++static constexpr const char* MARKER = "chaos-tail1:";
++static constexpr size_t MARKER_LENGTH = 12;
++static constexpr size_t MAX_PLAIN = 256; // account 32, credential 75, authenticator token and time: far under it
++// the RSA block of protocol 1098 without the two strings: zero byte 1, XTEA key 16, gamemaster flag 1, the two string
++// lengths 4, challenge 5, "OTCv8" 7, version 2, "OTCv8TierByte" 15, "A" 3, signature 4, "C" 3, capabilities 1
++static constexpr size_t BLOCK_OVERHEAD = 1 + 16 + 1 + 4 + 5 + 7 + 2 + 15 + 3 + 4 + 3 + 1;
++
++inline bool fitsBlock(size_t sessionSize, size_t characterSize, size_t rsaSize)
++{
++	return BLOCK_OVERHEAD + sessionSize + characterSize <= rsaSize;
++}
++
++inline bool validSize(size_t plainSize)
++{
++	return plainSize >= 1 && plainSize <= MAX_PLAIN;
++}
++
++// what stands in the block for a session string of plainSize bytes
++inline std::string marker(size_t plainSize)
++{
++	return MARKER + std::to_string(plainSize);
++}
++
++// the size a marker announces; 0 = not a marker (an ordinary session string) or a malformed one
++inline size_t announced(const std::string& text)
++{
++	if (text.size() <= MARKER_LENGTH || text.size() > MARKER_LENGTH + 3 || text.compare(0, MARKER_LENGTH, MARKER) != 0 ||
++	    text[MARKER_LENGTH] == '0') {
++		return 0;
++	}
++	size_t size = 0;
++	for (size_t i = MARKER_LENGTH; i < text.size(); ++i) {
++		if (text[i] < '0' || text[i] > '9') {
++			return 0;
++		}
++		size = size * 10 + static_cast<size_t>(text[i] - '0');
++	}
++	return validSize(size) ? size : 0;
++}
++
++// bytes on the wire: whole XTEA blocks
++inline size_t cipherSize(size_t plainSize)
++{
++	return (plainSize + 7) / 8 * 8;
++}
++
++// the tail lies inside what was received (offsets of the message: end of the RSA block, end of the packet)
++inline bool tailFits(size_t blockEnd, size_t packetEnd, size_t plainSize)
++{
++	return validSize(plainSize) && blockEnd <= packetEnd && packetEnd - blockEnd >= cipherSize(plainSize);
++}
++
++// XTEA, 32 rounds, on 8 byte blocks of little endian words, as the packets of the connection
++inline void cryptBlock(unsigned char* block, const uint32_t key[4], bool encrypting)
++{
++	static constexpr uint32_t DELTA = 0x9E3779B9;
++	uint32_t v0 = 0;
++	uint32_t v1 = 0;
++	for (int i = 0; i < 4; ++i) {
++		v0 |= static_cast<uint32_t>(block[i]) << (8 * i);
++		v1 |= static_cast<uint32_t>(block[4 + i]) << (8 * i);
++	}
++	uint32_t sum = encrypting ? 0 : DELTA * 32;
++	for (int round = 0; round < 32; ++round) {
++		if (encrypting) {
++			v0 += (((v1 << 4) ^ (v1 >> 5)) + v1) ^ (sum + key[sum & 3]);
++			sum += DELTA;
++			v1 += (((v0 << 4) ^ (v0 >> 5)) + v0) ^ (sum + key[(sum >> 11) & 3]);
++		} else {
++			v1 -= (((v0 << 4) ^ (v0 >> 5)) + v0) ^ (sum + key[(sum >> 11) & 3]);
++			sum -= DELTA;
++			v0 -= (((v1 << 4) ^ (v1 >> 5)) + v1) ^ (sum + key[sum & 3]);
++		}
++	}
++	for (int i = 0; i < 4; ++i) {
++		block[i] = static_cast<unsigned char>(v0 >> (8 * i));
++		block[4 + i] = static_cast<unsigned char>(v1 >> (8 * i));
++	}
++}
++
++// the bytes after the RSA block; empty when the size is not allowed
++inline std::string seal(const std::string& plain, const uint32_t key[4])
++{
++	if (!validSize(plain.size())) {
++		return std::string();
++	}
++	std::string data = plain;
++	data.resize(cipherSize(plain.size()), '\0');
++	for (size_t at = 0; at < data.size(); at += 8) {
++		cryptBlock(reinterpret_cast<unsigned char*>(&data[at]), key, true);
++	}
++	return data;
++}
++
++// the session string of cipherSize(plainSize) bytes; empty when the size or the zero padding is wrong
++inline std::string open(const void* cipher, size_t plainSize, const uint32_t key[4])
++{
++	if (!cipher || !validSize(plainSize)) {
++		return std::string();
++	}
++	std::string data(cipherSize(plainSize), '\0');
++	std::memcpy(&data[0], cipher, data.size());
++	for (size_t at = 0; at < data.size(); at += 8) {
++		cryptBlock(reinterpret_cast<unsigned char*>(&data[at]), key, false);
++	}
++	for (size_t at = plainSize; at < data.size(); ++at) {
++		if (data[at] != '\0') {
++			return std::string();
++		}
++	}
++	data.resize(plainSize);
++	return data;
++}
++
++} // namespace ChaosLoginTail
++
++#endif

@@ -2564,6 +2564,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/oauth_login_patch_test.py
 
+      - name: Login too long for the RSA block (src-patch 0109, client base patch 0270, O1111)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/login_tail_patch_test.py
+
       - name: Base raids with unknown monsters (patch_base_raids.py, install_all step baseraids)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_raids_test.py
@@ -4337,6 +4341,7 @@ jobs:
           command -v g++  # without it the test only skips the compiled part
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_queue_expiry_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/missile_art_patch_test.py
 
       # no object file and no link: only windows-package.yml builds the engine. The whole files with their real headers and
