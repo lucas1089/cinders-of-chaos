@@ -165,7 +165,7 @@ function acts.ranger(player, which)
 	player:setOutfit(outfit)
 	clearMonsters(spot)
 	cleanFloor(spot)
-	player:addHealth(player:getMaxHealth())
+	player:addHealth("healing", player:getMaxHealth())
 	player:addMana(player:getMaxMana())
 	log(("take %s: guard %.2f at level %d, health %d, mana %d"):format(which, ChaosClasses and ChaosClasses.guardReduction and
 		ChaosClasses.guardReduction(3, player:getLevel()) or guard.byVocation[3][1][2], player:getLevel(), player:getMaxHealth(), player:getMaxMana()))
