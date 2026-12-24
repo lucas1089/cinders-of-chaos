@@ -90,7 +90,7 @@ As regras de borda e parede são iguais às de `areagen_core.lua`; o teste compa
 
 ### Aprender com mapas e imagens (O1067)
 
-A Forge vem com o que aprendeu de 168 mapas e 22 imagens do dono: 50 milhões de tiles, em `data/map_model.json` (cerca de 400 KB).
+A Forge vem com o que aprendeu de 243 mapas e 22 imagens do dono: 62 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
 O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
 Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
 
@@ -99,13 +99,14 @@ Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um
 | Painel `Geradores`, grupo `Aprendidos` | Caverna, masmorra, campo aberto, costa e ilhas, montanha, cidade e construção. |
 | Tema `Como nos mapas reais` | Escolhe o bioma na proporção em que ele aparece nos mapas. |
 | `Decoração como nos mapas reais` | Usa as peças, a quantidade e a distância da parede que os mapas usam. |
-| Painel `Aprender` | Ensina com `.otbm`, `.zip`, `.png`, `.jpg` ou `.webp`, com o mapa aberto, com os mapas do projeto ou com as pastas de `map_style_dirs`. O que você ensina pesa 20 vezes mais e fica em `out/editor/_learned.json`. `Esquecer` apaga só isso. |
+| Painel `Aprender` | Ensina com `.otbm`, `.otmm` (o minimapa que um client salva), `.zip`, `.png`, `.jpg` ou `.webp`, com o mapa aberto, com os mapas do projeto ou com as pastas de `map_style_dirs`. O que você ensina pesa 20 vezes mais e fica em `out/editor/_learned.json`. `Esquecer` apaga só isso. |
 | `Imagem vira mapa` | Lê um print ou um desenho e monta o terreno dele com as nossas peças. |
 
-Limites: imagem ensina só terreno, porque parede e sala não se leem pela cor. Trechos com muitos itens desconhecidos são pulados.
+Limites: imagem e minimapa ensinam só terreno, porque parede e sala não se leem pela cor. Trechos com muitos itens desconhecidos são pulados.
 O mesmo trecho nunca conta duas vezes. As imagens precisam de Pillow e numpy.
 
-Para somar mapas ou imagens ao que ela já sabe: `python3 -I tools/forge/learn_maps.py --add --base DATA --pair PAR ARQUIVOS...`, uma vez por arquivo.
+Para somar mapas ou imagens ao que ela já sabe: `python3 -I tools/forge/learn_maps.py --add ARQUIVOS... --base DATA --pair PAR`, uma vez por arquivo.
+Com `--beside MAPAS_ANTIGOS...` ela compara lugar por lugar e só conta o que é novo, mesmo quando o mesmo mapa vem em outra versão.
 Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --looks --base DATA --pair PAR MAPAS...` (uns 5 minutos). `--check` confere.
 
 ### Efeitos, chefes, níveis e temporada (O1068)

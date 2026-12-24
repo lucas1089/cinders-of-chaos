@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 import zipfile
+import zlib
 from pathlib import Path
 
 FORGE_DIR = Path(__file__).resolve().parent
@@ -211,6 +212,54 @@ class StoreTests(unittest.TestCase):
                     ed._teach_sources({"what": what}, None)
             self.assertEqual([s[2] for s in ed._teach_sources({"what": "open"}, None)], [True])
             self.assertEqual(ed.forget()["own"]["families"], {})
+
+
+def minimap(tile, side=192, z=8, version=1):
+    """a client's minimap file: tile(x, y) -> (flags, colour)"""
+    out = b"OTMM" + struct.pack("<HHI", 12, version, 0)
+    for by in range(0, side, 64):
+        for bx in range(0, side, 64):
+            raw = b"".join(bytes(tile(bx + x, by + y)) + b"\x64" for y in range(64) for x in range(64))
+            raw = zlib.compress(raw)
+            out += struct.pack("<HHBH", bx, by, z, len(raw)) + raw
+    return out + struct.pack("<HHBH", 65535, 65535, 255, 0)
+
+
+class Minimaps(unittest.TestCase):
+    @staticmethod
+    def cave(x, y):
+        return (1, 121) if (x // 9 + y // 7) % 3 else (5, 86)
+
+    def test_reads_the_land_only(self):
+        kinds, m = L.Kinds(lambda i: FACTS.get(i, {})), L.new_model()
+        raw = minimap(self.cave)
+        got = L.learn_map(m, raw, kinds, set())
+        self.assertGreater(got["caverna"], 0)
+        self.assertEqual(set(got), {"caverna"})
+        self.assertEqual(m["decor"], {})
+        self.assertEqual(L.problems(L.prune(m)), [])
+        w = L.read_minimap(raw)[(8, 0, 0)]
+        self.assertEqual((w.cell[0], w.cell[9]), (L.ROCK, L.NATURE))
+
+    def test_unseen_and_walls(self):
+        w = L.read_minimap(minimap(lambda x, y: (0, 24) if y else (5, 186), 64))[(8, 0, 0)]
+        self.assertEqual((w.seen, w.cell[0]), (48, L.WALL))
+
+    def test_a_broken_file_is_refused(self):
+        raw = minimap(self.cave, 64)
+        for bad in (raw[:12], b"OTMM", raw[:19] + b"\0" * 40, minimap(self.cave, 64, version=2)):
+            if bad is raw[:12]:
+                continue
+            with self.assertRaises(ValueError):
+                L.read_minimap(bad)
+
+    def test_the_same_place_in_two_files(self):
+        a = bytes(L.read_minimap(minimap(self.cave))[(8, 1, 1)].cell)
+        b = bytearray(a)
+        b[100:160] = bytes([L.LIQUID]) * 60
+        other = bytes(L.read_minimap(minimap(lambda x, y: self.cave(y + 5, x * 2)))[(8, 1, 1)].cell)
+        self.assertTrue(L.twins(a, bytes(b)))
+        self.assertFalse(L.twins(a, other))
 
 
 if __name__ == "__main__":

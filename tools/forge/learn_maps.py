@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Teaches the Forge from many maps at once and writes the model it ships with, `data/map_model.json`.
 
-    python3 -I tools/forge/learn_maps.py [--out FILE] [--ours] PATH...      maps (.otbm, .otbm.xz), pictures, zips or folders of them
+    python3 -I tools/forge/learn_maps.py [--out FILE] [--ours] PATH...      maps (.otbm, .otbm.xz), minimaps (.otmm), pictures, zips or folders of them
     python3 -I tools/forge/learn_maps.py --looks PATH...                    also trains the picture reader: needs the base server and the pair
     python3 -I tools/forge/learn_maps.py --add PATH...                      more maps or pictures on top of the shipped model
+    python3 -I tools/forge/learn_maps.py --add NEW... --beside OLD...       the places NEW shares with the maps already taught do not count again
     python3 -I tools/forge/learn_maps.py --check                            the shipped model is counters only and complete
 
 Paths after `--ours` are maps of this project, where ids past the stock items are our own art. The model holds counters: no position,
@@ -66,12 +67,12 @@ def sources(paths: List[str], ours: bool) -> Iterator[Source]:
         files = sorted(q for q in path.rglob("*") if q.is_file()) if path.is_dir() else [path]
         for f in files:
             n = f.name.lower()
-            if n.endswith((".otbm", ".otbm.xz") + PICTURES):
+            if n.endswith((".otbm", ".otbm.xz", ".otmm") + PICTURES):
                 yield str(f), "", ours
             elif n.endswith(".zip"):
                 with zipfile.ZipFile(f) as z:
                     for i in z.infolist():
-                        if i.filename.lower().endswith((".otbm",) + PICTURES):
+                        if i.filename.lower().endswith((".otbm", ".otmm") + PICTURES):
                             yield str(f), i.filename, ours
 
 
@@ -84,12 +85,13 @@ def read(src: Source) -> bytes:
 
 
 def _windows(src: Source) -> Dict[Tuple[int, int, int], L.Window]:
-    return L.read_windows(read(src), kinds(src[2]), store().from_client())
+    return L.windows_of(read(src), kinds(src[2]), store().from_client())
 
 
-def _marks(src: Source) -> Tuple[Source, Optional[Set[str]], str]:
+def _marks(src: Source) -> Tuple[Source, Optional[Dict[str, Tuple[Tuple[int, int, int], bytes]]], str]:
+    """mark of each window -> its place and cells"""
     try:
-        return src, {hashlib.blake2b(bytes(w.cell), digest_size=8).hexdigest() for w in _windows(src).values()}, ""
+        return src, {hashlib.blake2b(bytes(w.cell), digest_size=8).hexdigest(): (k, bytes(w.cell)) for k, w in _windows(src).items()}, ""
     except (ValueError, OSError, lzma.LZMAError, zipfile.BadZipFile) as e:
         return src, None, str(e)
 
@@ -203,6 +205,7 @@ def main() -> int:
     ap.add_argument("--pair", default="", help="folder of Tibia.dat and Tibia.spr (default: the Forge's Config)")
     ap.add_argument("--looks", action="store_true")
     ap.add_argument("--add", action="store_true", help="on top of the shipped model, without the maps it came from; give each file once")
+    ap.add_argument("--beside", nargs="*", default=[], help="maps already in the model: only compared")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     if a.check:
@@ -225,12 +228,24 @@ def main() -> int:
         looks = json.loads(MODEL.read_text(encoding="utf-8")).get("looks", []) if MODEL.is_file() else []
         if a.looks:
             looks = train_looks(maps, pool)
-        for src, marks, why in pool.imap(_marks, maps, 1):
+        places: Dict[Tuple[int, int, int], List[bytes]] = {}
+        old_maps = [s for s in sources(a.beside, False) if not (s[1] or s[0]).lower().endswith(PICTURES)]
+        for n, (src, marks, why) in enumerate(pool.imap(_marks, old_maps + maps, 1)):
             if marks is None:
                 print(f"fora: {src[1] or src[0]}: {why}")
                 continue
-            plan.append((src, marks & seen))
-            seen |= marks
+            skip = {m for m in marks if m in seen}
+            if a.beside:
+                for m, (k, cell) in marks.items():
+                    if m not in skip:
+                        if n >= len(old_maps) and any(L.twins(cell, c) for c in places.get(k, ())):
+                            skip.add(m)
+                        else:
+                            places.setdefault(k, []).append(cell)
+            if n >= len(old_maps):
+                plan.append((src, skip))
+                print(f"{os.path.basename(src[1] or src[0])}: {len(marks) - len(skip)} de {len(marks)} trechos novos")
+            seen |= set(marks)
         for m in pool.imap(_learn, plan, 1):
             L.merge(total, m)
     if pictures:
