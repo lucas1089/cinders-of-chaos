@@ -855,9 +855,11 @@ STORY_SHIELD_POTION_AT = 50   # O1050: the story shield bot's mana potion betwee
 STORY_SHIELD_REFRESH = 150.0  # the confirmed 200 s ward leaves 50 s for a retry
 
 
-def story_potion_at(role, attacked, health, draining):
+def story_potion_at(role, attacked, health, draining, recovery=0, attackers=0):
     """Leave quiet stretches to regeneration. Keep the full combat
     threshold on a fast drain or when health is already threatened."""
+    if role == 'shield' and attackers >= STORY_PACK:
+        return 90  # leave room for a great mana potion before a pack hits together
     if draining or health < HEAL_AT[0]:
         return mana_potion_at(role, True)
     if role == 'shield':
@@ -867,7 +869,7 @@ def story_potion_at(role, attacked, health, draining):
         # about 20k gold a trip. Between packs it waits for 50%. In a fight
         # the full threshold stays: run 49983809163 at 50% in a fight fell
         # from 42% to 0 in two seconds to a charger and died at level 34.
-        return mana_potion_at(role, True) if attacked else STORY_SHIELD_POTION_AT
+        return mana_potion_at(role, True) if attacked or attackers else max(recovery, STORY_SHIELD_POTION_AT)
     if not attacked:
         return min(20, mana_potion_at(role, False))
     return mana_potion_at(role, True)

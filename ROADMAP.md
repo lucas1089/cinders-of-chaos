@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. No Ato II da execução [51662120403](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51662120403), o Mystic morreu com 481 poções de mana. O bot agora bebe até atingir a meta do descanso, protege o escudo entre golpes e interrompe a volta do recuo sob ataque. A conclusão do ato continua em aberto.
+
 - Instalação. A etapa de magias ignora os arquivos de teste ao buscar os instaladores de classe. A CI continua conferindo os NPCs da ascensão separadamente.
 
 - F1. Depois da compra em outro andar, o bot volta a pé para a caça. Quando uma criatura bloqueia a escada a duas, três ou quatro casas, ele se aproxima para lutar. A cada pilha de mana, confere o ouro e a capacidade da mochila. O relatório preserva as compras parciais e as contagens de etapas interrompidas. Testes locais com simulação. Falta medir o avanço nos atos II e VI em servidor.
