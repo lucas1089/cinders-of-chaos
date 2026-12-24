@@ -222,6 +222,12 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
 
+### Abismo e céu astral (O1121)
+
+O lote do par 123 já traz 123 peças feitas por código: os chãos, bordas, pontes, paredes e enfeites de dois ambientes. No editor de mapas eles são os temas `Abismo em brasa` e `Céu astral` de qualquer gerador, as paletas `Cinders abyss` e `Cinders astral heaven` e palavras do painel de cenários (`abismo com carne`, `astral com nuvem`).
+Sem o par 123 os mapas abrem, mas estas peças aparecem sem desenho. Um par de teste montado em `Montar objeto` mostra tudo.
+As peças se redesenham com `client/tools/sprites/gen_two_realms.py make --write`. Não mude o desenho delas pela tela: a próxima rodada do gerador põe o seu de volta.
+
 ## Desenhar magia (O1079)
 
 Aba `Magias` > uma magia de ataque > `Desenhar magia`. Vale para as magias de ataque com linha nos configs (`attack_kit_config.lua` e `new_spells_*_config.lua`).

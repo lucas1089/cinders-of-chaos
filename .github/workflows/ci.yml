@@ -451,6 +451,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_elemental_chests_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/forge_objects.py check  # objects put together in the Forge (O1075)
           /tmp/fxenv/bin/python -I client/tools/sprites/forge_objects_test.py
+          # the abyss and the astral heaven (O1121, joins pair 123): 123 pieces drawn by code in the Forge's lot, seams, loops, edges
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_two_realms.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_two_realms_test.py
           /tmp/fxenv/bin/python -I tools/forge/objects_test.py
           /tmp/fxenv/bin/python -I tools/forge/refine_test.py  # the refinement of a sprite (O1088)
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
@@ -3686,6 +3689,7 @@ jobs:
           python3 -I server/tools/gen_harvest_places.py --check
           python3 -I server/tools/gen_harvest_places_test.py
           python3 -I server/tools/area_plan_setpieces_test.py   # small set pieces (O1054): shrines, plazas, galleries, guards at bridges and doors, treasure nooks, examples/ashvigil_reliquary.json audits
+          python3 -I server/tools/area_plan_tworealms_test.py   # the abyss and the astral heaven (O1121): six biomes at pair 123, QA, map tile and look audits
           python3 -I server/tools/area_plan_towns_test.py   # towns (O1054): square, trails, braziers, landmark, well, gardens, yards, pond; examples emberbrook_hollow and duskmarrow_ruins
           EOF
 

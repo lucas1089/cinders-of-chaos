@@ -7,7 +7,7 @@
   const { rng, noise, key, unkey, idOf, N4, N8 } = C, { VOID, FLOOR, ROCK, WALL, DOOR, PATH, WATER, ALT, GARDEN, Plan } = G;
 
   // ================================================================ waterfalls
-  const MATCH = { gelo: 'glacial', pantano: 'swamp', cripta: 'night', escura: 'night', lava: 'nightglow', ceu: 'nightglow' };
+  const MATCH = { gelo: 'glacial', pantano: 'swamp', cripta: 'night', escura: 'night', lava: 'nightglow', ceu: 'nightglow', abismo: 'nightglow', astral: 'nightglow' };
   const falls = (cat) => (cat.raw.falls || {}).sets || [];
   const setOf = (cat, k) => falls(cat).find((s) => s.key === k) || falls(cat).find((s) => s.key === (cat.raw.falls || {}).default) || null;
   const setFor = (cat, theme) => setOf(cat, MATCH[theme]);

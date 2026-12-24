@@ -78,7 +78,7 @@ class Table(unittest.TestCase):
         kits = G.read_kits()
         trees = G.read_trees()
         tree_ids = {i for ids in trees.values() for i in ids}
-        kit_ids = {int(i) for g in kits.values() for i in g['ids']}
+        kit_ids = {int(i) for g in kits.values() for i in g['ids']} | {i for i, _block in G.read_pieces().values()}
         for c in self.data['concepts']:
             src, name = c['source'].split(':', 1)
             table = {'brush': brushes, 'family': areagen['families'], 'water': areagen['water']}[src]

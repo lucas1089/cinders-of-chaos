@@ -17,7 +17,7 @@ new file mode 100644
 index 0000000..14d7643
 --- /dev/null
 +++ b/editor/core/cindersitemnames.h
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,150 @@
 +// Cinders of Chaos: pt-BR item names in the status bar and the hover card of the map editor (O884, patch 0180).
 +// The item files carry English names only and no pt-BR item name list exists anywhere in the repository, so this is a
 +// small table of its own: the common grounds, walls, doors and light sources of the map, plus our 12 ground brushes.
@@ -81,6 +81,15 @@ index 0000000..14d7643
 +        {"cinders crypt grave earth", "terra de cova da cripta"}, {"cinders crypt cobble", "pedras da cripta"},
 +        {"cinders crypt flagstone", "lajotas da cripta"}, {"cinders crypt bloodied flagstone", "lajotas ensanguentadas da cripta"},
 +        // the ruined heaven (O857, pair 97) and the heaven of the library (O863, pair 98)
++        {"cinders abyssal basalt", "basalto do abismo"},
++        {"cinders smouldering basalt", "basalto em brasa"},
++        {"cinders furnace grate", "grade da fornalha"},
++        {"cinders drifting magma", "magma à deriva"},
++        {"cinders living flesh", "carne viva"},
++        {"cinders ice of the drowned souls", "gelo das almas afogadas"},
++        {"cinders astral marble", "mármore astral"},
++        {"cinders heaped cloud", "nuvem densa"},
++        {"cinders starry night below", "noite estrelada abaixo"},
 +        {"cinders ruined heaven cracked sky marble", "mármore celeste rachado do céu em ruínas"},
 +        {"cinders ruined heaven rotting gilded floor", "piso dourado apodrecido do céu em ruínas"},
 +        {"cinders ruined heaven blood-soaked marble", "mármore encharcado de sangue do céu em ruínas"},

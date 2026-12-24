@@ -156,7 +156,7 @@ function allReached(m, keys, label, least) {
 }
 for (const kind of Object.keys(G.KINDS)) for (const [w, h] of [[40, 40], [64, 44]]) test(`generator ${kind} ${w}`, () => {
   for (let s = 1; s < 9; s++) {
-    const run = () => { const m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, h, s, { floors: 1 + (s % 3) }), got = G.paintPlan(tx, p, 100, 100, 7, Object.keys(G.THEMES)[s % 11], s, { monsters: ['Rat', 'Bat'] }); return [m, tx.commit(), got, p]; };
+    const run = () => { const m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, h, s, { floors: 1 + (s % 3) }), got = G.paintPlan(tx, p, 100, 100, 7, Object.keys(G.THEMES)[s % 13], s, { monsters: ['Rat', 'Bat'] }); return [m, tx.commit(), got, p]; };
     const [m, ch, got] = run(), label = `${kind} ${w}x${h} seed ${s}`;
     if (s === 1) assert.strictEqual(JSON.stringify(run()[1]), JSON.stringify(ch));
     assert.ok(ch.every(([x, y]) => x >= 100 && y >= 100 && x < 100 + w && y < 100 + h), label);
@@ -168,7 +168,7 @@ for (const kind of Object.keys(G.KINDS)) for (const [w, h] of [[40, 40], [64, 44
 });
 for (const kind of Object.keys(G.KINDS)) test(kind + ' takes any size from 5 x 5 up', () => {
   for (const [w, h] of [[5, 5], [6, 11], [12, 7], [14, 14], [19, 23]]) for (let s = 1; s < 4; s++) {
-    const m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, h, s, {}), got = G.paintPlan(tx, p, 50, 50, 7, Object.keys(G.THEMES)[s % 11], s, { monsters: ['Rat'] }), ch = tx.commit(), label = `${kind} ${w}x${h} seed ${s}`;
+    const m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, h, s, {}), got = G.paintPlan(tx, p, 50, 50, 7, Object.keys(G.THEMES)[s % 13], s, { monsters: ['Rat'] }), ch = tx.commit(), label = `${kind} ${w}x${h} seed ${s}`;
     assert.ok(ch.every(([x, y]) => x >= 50 && y >= 50 && x < 50 + w && y < 50 + h), label); assert.ok(p.floors.some((f) => f.some((c) => G.OPEN.has(c))), label + ' nothing open');
     if (!G.KINDS[kind].bare && w > 13) allReached(m, ch.map((c) => key(c[0], c[1], c[2])), label, 8);
     for (const q of got.spawns) for (const c of q.m) assert.ok(cat.walkable(m.get(q.x + c[1], q.y + c[2], q.z)), label + ' spawn');
@@ -229,7 +229,7 @@ test('spawns climb from the first level to the last, stay on walkable tiles and 
 });
 for (const outline of Object.keys(G.OUTLINES)) test('outline ' + outline + ': no box, dead ends, all of it reached', () => {
   Object.keys(G.KINDS).forEach((kind, n) => { if (G.KINDS[kind].bare) return;
-    const m = new C.World(), tx = new C.Tx(m, cat), s = n + 1, p = G.make(kind, 52, 44, s, { outline, dead: 0.6 }), got = G.paintPlan(tx, p, 50, 50, 7, Object.keys(G.THEMES)[n % 11], s, { monsters: ['Rat'] }), ch = tx.commit(), label = `${kind} ${outline} seed ${s}`;
+    const m = new C.World(), tx = new C.Tx(m, cat), s = n + 1, p = G.make(kind, 52, 44, s, { outline, dead: 0.6 }), got = G.paintPlan(tx, p, 50, 50, 7, Object.keys(G.THEMES)[n % 13], s, { monsters: ['Rat'] }), ch = tx.commit(), label = `${kind} ${outline} seed ${s}`;
     allReached(m, ch.map((c) => key(c[0], c[1], c[2])), label, 8);
     for (const q of got.spawns) for (const c of q.m) assert.ok(cat.walkable(m.get(q.x + c[1], q.y + c[2], q.z)), label + ' spawn');
     const row = [...p.floors[0]].map((v, i) => (v ? i % p.w : -1)), full = row.filter((v) => v >= 0).length; assert.ok(full < p.w * p.h * 0.97 || p.rooms.length < 5, label + ' still a box'); });
@@ -253,7 +253,7 @@ const freeOf = (m) => { const s = new Set(); for (const [ck, ch] of m.chunks) { 
 for (let g = 0; g < 8; g++) test('no player sees black round what a generator made, ' + g, () => {
   Object.keys(G.KINDS).forEach((kind, i) => {
     if (i % 8 !== g) return;
-    const theme = Object.keys(G.THEMES)[(i >> 3) % 11], w = G.KINDS[kind].min > 40 ? 60 : 34, m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, w - 4, 7 + i, { outline: i % 3 ? 'organico' : '' }), got = G.paintPlan(tx, p, 60, 60, 6, theme, 7, { spawns: false }), label = kind + ' ' + theme; tx.commit();
+    const theme = Object.keys(G.THEMES)[(i >> 3) % 13], w = G.KINDS[kind].min > 40 ? 60 : 34, m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, w - 4, 7 + i, { outline: i % 3 ? 'organico' : '' }), got = G.paintPlan(tx, p, 60, 60, 6, theme, 7, { spawns: false }), label = kind + ' ' + theme; tx.commit();
     const free = freeOf(m), t2 = new C.Tx(m, cat), made = G.fillBlack(t2, got.keys, theme, 5), ch = t2.commit();
     assert.ok(made.length > 60, label + ' ' + made.length); for (const [z, b] of G.blackInView(new C.Tx(m, cat), got.keys)) assert.strictEqual(b.n, 0, `${label}: ${b.n} black on floor ${z}`);
     const now = freeOf(m); assert.strictEqual(now.size, free.size, label + ' walkable ' + free.size + ' > ' + now.size); for (const k of free) assert.ok(now.has(k), label + ' closed ' + unkey(k));
