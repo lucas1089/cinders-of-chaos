@@ -70,14 +70,18 @@ L.SHOTS = {
 --   helper = 'on'   the player's own helper: Auto setup for the class, magic shooter and auto target on; 'off' switches both off
 --   go = true       walks to the tile the server's last `[film] go X Y Z` line named
 --   dark = N        the ambient light option of this client at N percent
--- The two ranger films are one take each with the same place, pack, gear and helper; the after take runs first, since the before take may end in a death
+-- The two ranger films are one take each with the same place, pack, gear and helper; the before film runs first: it finds the pack the Ranger dies to
 -- both takes drink the flask at the same moments
 local FIGHT = {{at = 0, say = '!film fight'}}
 for n = 1, 6 do FIGHT[#FIGHT + 1] = {at = 1500 * n, key = 'F1'} end
 
 L.FILMS = {
+  -- no film: the gear is drawn and put on once, in a session of its own, and the character logs out: the rolled bonuses of a set the server put on count from the next login
+  {id = 'ranger-dress', seconds = 1,
+   setup = {{say = '!tester campaign open', wait = 1500}, {say = '!tester gear set', wait = 3000}, {say = '!tester gear extras', wait = 3000}}, action = {},
+   cleanup = {{say = '!film leave', wait = 200}}},
   {id = 'ranger-after', seconds = 11,
-   setup = {{say = '!tester campaign open', wait = 1500}, {say = '!tester gear set', wait = 3000}, {say = '!tester gear extras', wait = 3000}, {say = '!film ranger after', wait = 2500}, {helper = 'on', wait = 1500}, {clean = true, wait = 800}},
+   setup = {{say = '!tester campaign open', wait = 1500}, {say = '!film ranger after', wait = 2500}, {helper = 'on', wait = 1500}, {clean = true, wait = 800}},
    action = FIGHT,
    cleanup = {{helper = 'off', wait = 300}, {say = '!film report', wait = 2000}}},
   {id = 'ranger-before', seconds = 11,
@@ -89,7 +93,7 @@ L.FILMS = {
   {id = 'varn', seconds = 25,
    setup = {{say = '!film place campos_de_varn', wait = 4000}, {clean = true, wait = 800}}, action = {{at = 1500, go = true}}},
   {id = 'grael', seconds = 12,
-   setup = {{say = '!film place fortaleza_do_dizimo boss', wait = 4000}, {dark = 0, wait = 300}, {clean = true, wait = 800}},
+   setup = {{say = '!film place fortaleza_do_dizimo boss', wait = 4000}, {dark = 40, wait = 300}, {clean = true, wait = 800}},
    action = {{at = 1500, go = true}}},
 }
 

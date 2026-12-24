@@ -13,7 +13,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 FILMS = ['ranger-after', 'ranger-before', 'brenmoor', 'varn', 'grael']
 FAKE = '''#!/usr/bin/env bash
 echo "$CLIP_SHOTS $2 ${CLIP_WIDTH}x$CLIP_HEIGHT" >> "$FAKE_CALLS"
-echo film > "$3/$CLIP_SHOTS.mp4"
+[ "${CLIP_DRY:-0}" = 1 ] || echo film > "$3/$CLIP_SHOTS.mp4"
 echo log > "$3/client-log.txt"
 echo frame > "$3/frame.png"
 case "$CLIP_SHOTS" in
@@ -56,7 +56,7 @@ class Teaser(unittest.TestCase):
     def test_order_and_files(self):
         rc, calls, files, report = self.run_it('grael,ranger-before,ranger-after')
         self.assertEqual(rc, 0)
-        self.assertEqual(calls, ['ranger-after ranger.env 1280x720', 'ranger-before ranger.env 1280x720', 'grael places.env 1280x720'])
+        self.assertEqual(calls, ['ranger-dress ranger.env 1280x720', 'ranger-before ranger.env 1280x720', 'ranger-after ranger.env 1280x720', 'grael places.env 1280x720'])
         self.assertEqual([f for f in files if not f.startswith('client-log-')],
                          ['films-report.txt', 'grael.mp4', 'ranger-after.mp4', 'ranger-before.mp4'])
         self.assertIn('died at 8.0 s', report)
@@ -66,22 +66,22 @@ class Teaser(unittest.TestCase):
     def test_a_failed_film_is_red_and_the_rest_runs(self):
         rc, calls, files, report = self.run_it('ranger-after,varn', fail='ranger-after')
         self.assertEqual(rc, 1)
-        self.assertEqual([c.split()[0] for c in calls], ['ranger-after', 'ranger-after', 'varn'])  # one more try, no third
+        self.assertEqual([c.split()[0] for c in calls], ['ranger-dress', 'ranger-after', 'ranger-after', 'varn'])  # one more try, no third
         self.assertIn('ranger-after: the first session failed, one more try', report)
         self.assertIn('varn.mp4', files)
 
     def test_a_take_that_ends_the_other_way(self):
         rc, calls, _, report = self.run_it('ranger-before', lucky=1)
-        self.assertEqual((rc, len(calls)), (0, 2))
+        self.assertEqual((rc, len(calls)), (0, 3))
         self.assertIn('ranger-before: take 1 ended the other way', report)
         rc, calls, _, report = self.run_it('ranger-before', lucky=9)
-        self.assertEqual((rc, len(calls)), (0, 3))  # three takes at most: then the film is what the game does
-        self.assertIn('take 3 ended the other way', report)
+        self.assertEqual((rc, len(calls)), (0, 7))  # the gear and six takes at most: then the film is what the game does
+        self.assertIn('take 6 ended the other way', report)
 
     def test_one_list(self):
         logic = read('client', 'overlay', 'modules', 'test_cliptour', 'cliptourlogic.lua')
         block = logic[logic.index('L.FILMS = {'):logic.index('function L.shotIds()')]
-        self.assertEqual(re.findall(r"\{id = '([a-z-]+)'", block), FILMS)
+        self.assertEqual(re.findall(r"\{id = '([a-z-]+)'", block), ['ranger-dress'] + sorted(FILMS[:2]) + FILMS[2:])  # the gear session is no film
         flow = read('.github', 'workflows', 'spells-video.yml')
         self.assertIn('|'.join(FILMS) + ') ;;', flow)
         self.assertIn(', '.join(FILMS), flow)

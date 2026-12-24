@@ -6,7 +6,7 @@
 #   OUT_DIR     gets FILM.mp4, films-report.txt (what the server measured and the length of each film) and client-log-*.txt (secrets cut out)
 #   FILMS       comma list of ranger-after, ranger-before, brenmoor, varn, grael (client test_cliptour/cliptourlogic.lua L.FILMS)
 #   RANGER_ENV  film-ranger.env, PLACES_ENV film-places.env of `tools/ci/unity_live_check.sh --serve-only` with UL_FILM=1
-# Each film is a client session of its own through tools/ci/clip_tour.sh. The after take of the ranger runs before the before take, whatever the list says.
+# Each film is a client session of its own through tools/ci/clip_tour.sh. The before film of the ranger runs first, whatever the list says.
 set -euo pipefail
 
 GAME=${1:?game dir}
@@ -36,11 +36,15 @@ film() {
   if [ -f "$work/client-log.txt" ]; then mv "$work/client-log.txt" "$OUT/client-log-$name.txt"; fi
   rm -rf "$work"
 }
-for f in ranger-after ranger-before; do
+# the gear goes on in a session without a film, and the character logs out, so both sides fight with the same skills. Then the before film comes first: three before takes that end alive make the pack of the next takes one monster bigger (film_stage.lua `size`), since the gear of
+# a run is drawn. The after film then meets that same pack. A take that ended the other way is recorded again, and the report counts it
+if [[ ",$FILMS," == *",ranger-"* ]]; then
+  CLIP_DRY=1 film ranger-dress "$RANGER_ENV" ranger-dress
+fi
+for f in ranger-before ranger-after; do
   if [[ ",$FILMS," == *",$f,"* ]]; then
-    # the two films show the usual end of each side; a take that ended the other way is recorded again, and the report counts it
     if [ "$f" = ranger-after ]; then want='%, alive;'; else want='died at'; fi
-    for take in 1 2 3; do
+    for take in 1 2 3 4 5 6; do
       film "$f" "$RANGER_ENV" "$f"
       if [ "$bad" = 1 ]; then break; fi
       if grep -a -F '[film] report' "$TFS_LOG" | tail -1 | grep -q -F "$want"; then break; fi

@@ -250,8 +250,8 @@ local function run(step)
     if not goal then return log('fail go: the server named no tile') end
     log(('go %d,%d,%d %s'):format(goal.x, goal.y, goal.z, tostring(me():autoWalk(goal))))
   elseif what == 'dark' then
-    local ok = pcall(function() modules.client_options.setOption('ambientLight', step.percent, true) end)
-    log('dark ' .. step.percent .. ' ' .. tostring(ok))
+    local ok, err = pcall(function() modules.game_interface.getMapPanel():setMinimumAmbientLight(step.percent / 100) end)
+    log('dark ' .. step.percent .. ' ' .. tostring(ok and true or err))
   elseif what == 'mark' then
     if step.what == 'begin' then log(('begin %s %d'):format(step.shot, step.seconds)) else log('end ' .. step.shot) end
   else

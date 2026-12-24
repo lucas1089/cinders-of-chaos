@@ -66,6 +66,17 @@ local function character(name, storage, staff)
 	function c:setOutfit(o) self.look = o.lookType end
 	function c:getPosition() return self.at end
 	function c:getLevel() return 500 end
+	function c:getSlotItem(slot) return slot < 4 and {} or nil end
+	c.dist, c.ml, c.tries, c.spent = 130, 25, 0, 0
+	function c:getSkillLevel() return self.dist end
+	function c:getEffectiveSkillLevel() return self.dist + 5 end
+	function c:getMagicLevel() return self.ml end
+	function c:getBaseMagicLevel() return self.ml end
+	function c:getVocation() return {getRequiredSkillTries = function() return 1000 end, getRequiredManaSpent = function() return 1000 end} end
+	-- the server's rate multiplies what is added
+	function c:addSkillTries(_, n) self.tries = self.tries + n * 5 if self.tries >= 1000 then self.dist, self.tries = self.dist + 1, 0 end end
+	function c:addManaSpent(n) self.spent = self.spent + n * 5 if self.spent >= 1000 then self.ml, self.spent = self.ml + 1, 0 end end
+	function c:remove() self.gone = true end
 	return c
 end
 dofile("tools/film_stage.lua")
@@ -103,9 +114,11 @@ say(t, "report")
 eq(last:find("lost 1000", 1, true) ~= nil and last:find("died at 0.5 s", 1, true) ~= nil, true, "the report has the damage and the death: " .. last)
 eq(pack(), "", "the pack is gone after the report")
 
-t.xp = 8000
+t.xp, t.dist, t.ml = 8000, 128, 24
 say(t, "ranger after")
 eq(t.xp, 9000, "a death costs the next take nothing")
+eq(t.dist .. " " .. t.ml, "130 25", "nor a skill or magic level")
+eq(lines[#lines]:find("distance 135 (own 130), magic 25 (own 25), 3 pieces worn", 1, true) ~= nil, true, "the log names the strength: " .. lines[#lines])
 eq(Chaos.classes.guard.byVocation[3], rows, "the after take has the value of the commit")
 eq(t.at.x == first.x and t.at.y == first.y, true, "the same place in both takes")
 eq(t.hp, 1000, "full health")
@@ -114,6 +127,24 @@ eq(pack(), before, "the same pack on the same tiles in both takes")
 say(t, "report")
 say(t, "fight 2")
 eq(select(2, pack():gsub("%S+", "")), 2, "a pack of the asked size")
+say(t, "report")
+
+local function lives(side) -- a take that ends alive; the size of its pack
+	say(t, "ranger " .. side)
+	say(t, "fight")
+	local n = select(2, pack():gsub("%S+", ""))
+	say(t, "report")
+	return n
+end
+eq(lives("after") .. lives("before") .. lives("before") .. lives("before"), "3333", "three before takes meet the first pack")
+eq(lives("before") .. lives("after"), "44", "then it is one bigger, for the after take too")
+for _ = 1, 20 do lives("before") end
+eq(lives("before"), 6, "six at most")
+
+say(t, "leave")
+eq(t.gone, nil, "the character leaves after the client")
+tick(3000)
+eq(t.gone, true, "and is out of the world")
 
 print = real
 print(("film_stage_test: %d checks, %d failures"):format(checks, fails))

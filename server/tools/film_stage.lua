@@ -5,7 +5,11 @@
 --
 --   !film ranger before | after   the take: the same place, the same pack, full health and mana. `before` empties the Ranger guard (O996,
 --                                 Chaos.classes.guard.byVocation[3]) in this server's memory only, `after` puts back the value of the commit
---   !film fight [N]               the pack comes in, at the same tiles in every take; from here the health is written down every 250 ms
+--   !film fight [N]               the pack comes in, at the same tiles in every take; from here the health is written down every 250 ms.
+--                                 Three before takes that end alive make the pack of the next takes one monster bigger, up to MAX_SIZE: the gear
+--                                 of a run is drawn, and the film is about a pack the Ranger died to
+--   !film leave                   the character logs out for real three seconds later: a client that closes leaves it in the world, and the rolled
+--                                 bonuses of a piece the server put on count from the next login (or when a player moves the piece by hand)
 --   !film report                  one line in the server log: the hits taken, the lowest health, the second of the death
 --   !film place ZONE [boss]       the staff character at the zone's best view (most fires, light and buildings in sight, else its start), or in sight
 --                                 of its act boss, who stands still; the answer names where to walk
@@ -13,10 +17,13 @@
 
 local ZONE, PACK = "bosque_afundado", {"Mange Hound", "Mange Hound", "Mange Hound"}
 local OFFSETS = {{3, 0}, {-3, 0}, {0, 3}, {0, -3}, {3, 3}, {-3, -3}, {3, -3}, {-3, 3}, {4, 1}, {-4, -1}, {1, 4}, {-1, -4}}
-local SIZE = 3 -- measured 2026-12-24 (server/README.md "Teaser films (O1114)"): the pack hits evenly, so the guard decides, not one big hit
+local SIZE = 3 -- measured 2026-12-24 (server/README.md "Teaser films (O1114)"): the pack hits evenly, no single big hit decides the take
+local MAX_SIZE = 6
 local SAMPLE_MS = 250
 local LOOK = 2078 -- the Ranger class look (class_redraw.csv ranger_m): the bots of the run wear none
-local guardWas, xpWas, take, spot
+local skillsWas
+local guardWas, xpWas, take, spot, which
+local size, lived = SIZE, 0
 
 local function log(text)
 	print("[film] " .. text)
@@ -102,6 +109,12 @@ end
 local function finish()
 	log(("report: %.1f s, lost %d, healed %d, lowest %d%%, %s; health %%: %s"):format(take.ms / 1000, take.lost, take.healed,
 		math.floor(100 * take.low / take.max), take.died and ("died at %.1f s"):format(take.died) or "alive", table.concat(take.line, " ")))
+	if which == "before" and not take.died then
+		lived = lived + 1
+		if lived == 3 then
+			size, lived = math.min(size + 1, MAX_SIZE), 0
+		end
+	end
 	take = nil
 end
 
@@ -140,7 +153,49 @@ end
 
 local acts = {}
 
-function acts.ranger(player, which)
+-- what a death could take away: the two sides of the film must read the same here
+local function strength(player)
+	local worn = 0
+	for slot = 1, 10 do
+		if player:getSlotItem(slot) then
+			worn = worn + 1
+		end
+	end
+	return ("distance %d (own %d), magic %d (own %d), %d pieces worn"):format(player:getEffectiveSkillLevel(SKILL_DISTANCE),
+		player:getSkillLevel(SKILL_DISTANCE), player:getMagicLevel(), player:getBaseMagicLevel(), worn)
+end
+
+-- the skill and magic levels of the first take, after a death took some; in small steps, since the server's rates multiply each of them
+local function restoreSkills(player)
+	local voc = player:getVocation()
+	skillsWas = skillsWas or {distance = player:getSkillLevel(SKILL_DISTANCE), magic = player:getBaseMagicLevel()}
+	for _ = 1, 4000 do
+		local at = player:getSkillLevel(SKILL_DISTANCE)
+		if at >= skillsWas.distance then
+			break
+		end
+		player:addSkillTries(SKILL_DISTANCE, math.max(1, math.floor(voc:getRequiredSkillTries(SKILL_DISTANCE, at + 1) / 500)))
+	end
+	for _ = 1, 4000 do
+		local at = player:getBaseMagicLevel()
+		if at >= skillsWas.magic then
+			break
+		end
+		player:addManaSpent(math.max(1, math.floor(voc:getRequiredManaSpent(at + 1) / 500)))
+	end
+end
+
+function acts.leave(player)
+	addEvent(function(name)
+		local p = Player(name)
+		if p then
+			p:remove()
+		end
+	end, 3000, player:getName())
+end
+
+function acts.ranger(player, side)
+	which = side
 	local guard = Chaos.classes.guard
 	guardWas = guardWas or guard.byVocation[3]
 	guard.byVocation[3] = which == "before" and {{100, 0}} or guardWas
@@ -159,6 +214,7 @@ function acts.ranger(player, which)
 	if player:getExperience() < xpWas then
 		player:addExperience(xpWas - player:getExperience(), false)
 	end
+	restoreSkills(player)
 	player:teleportTo(spot)
 	local outfit = player:getOutfit()
 	outfit.lookType, outfit.lookAddons = LOOK, 0
@@ -167,20 +223,20 @@ function acts.ranger(player, which)
 	cleanFloor(spot)
 	player:addHealth("healing", player:getMaxHealth())
 	player:addMana(player:getMaxMana())
-	log(("take %s: guard %.2f at level %d, health %d, mana %d"):format(which, ChaosClasses and ChaosClasses.guardReduction and
-		ChaosClasses.guardReduction(3, player:getLevel()) or guard.byVocation[3][1][2], player:getLevel(), player:getMaxHealth(), player:getMaxMana()))
+	log(("take %s: guard %.2f at level %d, health %d, mana %d, %s"):format(which, ChaosClasses and ChaosClasses.guardReduction and
+		ChaosClasses.guardReduction(3, player:getLevel()) or guard.byVocation[3][1][2], player:getLevel(), player:getMaxHealth(), player:getMaxMana(), strength(player)))
 	answer(player, "ready " .. which)
 end
 
-function acts.fight(player, size)
+function acts.fight(player, asked)
 	if player:getPosition() ~= spot then
 		log(("the player is not on the stage but at %d,%d,%d"):format(player:getPosition().x, player:getPosition().y, player:getPosition().z))
 	end
 	clearMonsters(spot)
 	take = {n = os.time(), last = player:getHealth(), max = player:getMaxHealth(), low = player:getHealth(), lost = 0, healed = 0, ms = 0, line = {}}
 	local made = {}
-	for i = 1, tonumber(size) or SIZE do
-		local name = PACK[i]
+	for i = 1, tonumber(asked) or size do
+		local name = PACK[(i - 1) % #PACK + 1]
 		for k = 0, #OFFSETS - 1 do
 			local o = OFFSETS[(i - 1 + k) % #OFFSETS + 1]
 			local at = Position(spot.x + o[1], spot.y + o[2], spot.z)
@@ -194,7 +250,7 @@ function acts.fight(player, size)
 			end
 		end
 	end
-	log("pack " .. table.concat(made, " "))
+	log("pack " .. table.concat(made, " ") .. "; " .. strength(player))
 	addEvent(sample, SAMPLE_MS, player:getName(), take.n)
 	for _, ms in ipairs({1, 500, 5000}) do
 		addEvent(count, ms, player:getName())
@@ -260,11 +316,16 @@ function acts.place(player, param)
 			who:setMovementBlocked(true)
 		end
 		who:setDirection(DIRECTION_SOUTH)
-		for d = 5, 2, -1 do
-			if open(at[1], at[2] + d, at[3]) then
-				player:teleportTo(Position(at[1], at[2] + d + 6, at[3]))
-				if player:getPosition().y == at[2] + d + 6 then
-					return answer(player, ("go %d %d %d"):format(at[1], at[2] + d, at[3]))
+		-- the view shows four tiles over the character and five under it, and the boss is three tiles tall: the character comes from the north and
+		-- stops four tiles over the boss, who faces the camera
+		for d = 4, 3, -1 do
+			for far = 7, 3, -1 do
+				if open(at[1], at[2] - d, at[3]) and open(at[1], at[2] - d - far, at[3]) then
+					player:teleportTo(Position(at[1], at[2] - d - far, at[3]))
+					if player:getPathTo(Position(at[1], at[2] - d, at[3]), 0, 0, true, true, 30) then
+						log(("boss %s at %d,%d,%d, the walk ends %d tiles north of it"):format(name, at[1], at[2], at[3], d))
+						return answer(player, ("go %d %d %d"):format(at[1], at[2] - d, at[3]))
+					end
 				end
 			end
 		end
