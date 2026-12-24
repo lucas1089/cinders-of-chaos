@@ -570,9 +570,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   monsterdonor2looks tools/install_monster_donor2_looks.py  seventeen hunt monsters (O1062) wear the recoloured outfits 3779-3795
                of a second donated client (data/monster/monster_donor2_looks.csv) over their old looks; waits for config.lua
                chaosClientPair >= 122, README "Client pair guard" and "Donor monsters of pair 122 (O1062)"; right after campaignbossart
-  monsterredrawlooks tools/install_monster_redraw_looks.py  the Slagborer, the Slagborer Queen and Vharzul (O1129) wear their redrawn
+  monsterredrawlooks tools/install_monster_redraw_looks.py  the Slagborer, the Slagborer Queen and Vharzul (O1130) wear their redrawn
                outfits 3796-3798 (data/monster/monster_redraw_looks.csv) over their old looks; waits for config.lua chaosClientPair
-               >= 124, README "Client pair guard" and "Slagborers and Vharzul redrawn (O1129)"; right after monsterdonor2looks
+               >= 124, README "Client pair guard" and "Slagborers and Vharzul redrawn (O1130)"; right after monsterdonor2looks
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -2307,12 +2307,12 @@ STEPS.insert(STEPS.index('campaignbossart') + 1, 'monsterdonor2looks')  # O1062 
 
 
 def step_monsterredrawlooks(server, data, ctx):
-    # the Slagborer, its Queen and Vharzul redrawn (O1129): the client pair guard (chaosClientPair >= 124) is in the tool
+    # the Slagborer, its Queen and Vharzul redrawn (O1130): the client pair guard (chaosClientPair >= 124) is in the tool
     args = [tool('install_monster_redraw_looks.py'), data]
     return tool_result_warn(run_tool(args, 'install_monster_redraw_looks.py'))
 
 
-STEPS.insert(STEPS.index('monsterdonor2looks') + 1, 'monsterredrawlooks')  # O1129 (pair 124), after the last look step
+STEPS.insert(STEPS.index('monsterdonor2looks') + 1, 'monsterredrawlooks')  # O1130 (pair 124), after the last look step
 
 
 def step_questshowcase(server, data, ctx):

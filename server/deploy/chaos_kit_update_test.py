@@ -41,6 +41,7 @@ SCRIPT = os.path.join(HERE, 'chaos_kit_update.sh')
 GHLIB = os.path.join(HERE, 'chaos_github.sh')
 CTL = os.path.join(HERE, 'chaos-ctl.sh')
 RATES = os.path.join(HERE, 'chaos_config_rates.py')
+GUARD = os.path.join(HERE, 'chaos_guard_builds.py')
 STAGE_SYNC = os.path.join(HERE, 'chaos_stage_sync.py')
 LATE_GAME = os.path.join(REPO_ROOT, 'server', 'tools', 'late_game.py')
 MAP_MASTER = os.path.join(REPO_ROOT, 'server', 'tools', 'map_master.py')
@@ -253,6 +254,7 @@ class World:
         shutil.copy(NAMES, os.path.join(o, 'tools/ci/check_names.py'))
         os.makedirs(os.path.join(o, 'server/deploy'))
         shutil.copy(RATES, os.path.join(o, 'server/deploy/chaos_config_rates.py'))
+        shutil.copy(GUARD, os.path.join(o, 'server/deploy/chaos_guard_builds.py'))
         shutil.copy(STAGE_SYNC, os.path.join(o, 'server/deploy/chaos_stage_sync.py'))
         shutil.copy(SCRIPT, os.path.join(o, 'server/deploy/chaos_kit_update.sh'))
         shutil.copy(GHLIB, os.path.join(o, 'server/deploy/chaos_github.sh'))
@@ -269,7 +271,7 @@ class World:
         stages = late_game.stages_lua([(lo, hi, m * 10) for lo, hi, m in late_game.STAGES],
                                       '-- Chaos XP rate x10 (chaos-ctl.sh xp-rate)\n' + late_game.STAGES_MARK)
         write(os.path.join(self.server, 'config.lua'),
-              'serverName = "test"\nrateExp = 10\nrateLoot = 2\n' + stages + '\nmapName = "map"\n')
+              'serverName = "test"\nclientGuardBuilds = "45, 46"\nrateExp = 10\nrateLoot = 2\n' + stages + '\nmapName = "map"\n')
         write(os.path.join(self.server, 'data/world/map.otbm'), 'map\n')
         write(os.path.join(self.server, 'data/gone.txt'), 'the game removes this\n')
         write(os.path.join(self.server, 'data/shared.txt'), 'before\n')
@@ -361,7 +363,8 @@ class World:
             meta.append({'id': aid, 'name': name, 'size': len(data) + (7 if size_lie else 0),
                          'digest': 'sha256:' + hashlib.sha256(data).hexdigest()})
         write(amap_path, json.dumps(amap))
-        self.releases.insert(0, {'tag_name': 'winpkg-%d' % n, 'draft': False, 'assets': meta})
+        self.releases.insert(0, {'tag_name': 'winpkg-%d' % n, 'draft': False, 'assets': meta,
+                                 'body': 'Packages.\n\nClient build %d, built with the official key.\n' % n})
         self.releases.insert(0, {'tag_name': 'nightly', 'draft': False, 'assets': meta})
         write(os.path.join(self.stub, 'releases.json'), json.dumps(self.releases))
 
@@ -532,6 +535,8 @@ def test_flow():
         cfg = read(os.path.join(w.server, 'config.lua'))
         check('rateExp = 10' in cfg and 'multiplier = %d' % (late_game.STAGES[0][2] * 10) in cfg
               and 'Chaos XP rate x10' in cfg, 'apply: the x10 rates survive install_all', cfg)
+        check('clientGuardBuilds = "45, 46, 47"' in cfg and 'client build 47: added' in out,
+              'apply: the client build of the release is accepted before the server starts (O1126)', cfg)
         check('restored: rateExp=10' in out, 'apply: says the rates were restored', out)
         check(read(os.path.join(w.server, 'data/installed.txt')) == 'v2\n', 'apply: install_all of the new commit')
         cl = json.loads(read(os.path.join(w.server, 'data/changelog/changelog.json')))

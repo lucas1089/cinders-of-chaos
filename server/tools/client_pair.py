@@ -298,7 +298,7 @@ PAIR_DONOR2 = 122   # pair 122's step 4 plus seventeen hunt monster outfits 3779
 PAIR_FORGE_OBJECTS = 123   # pair 122 plus the first lot of objects put together in the Forge (O1075; client/tools/sprites/forge_objects.py
                     # build on pair 122): items from 48490, outfits from 3796, the rows of art_import/forge_objects/objects.json. A later
                     # lot names its own pair there; install step `forgeobjects` reads the pair of each row. Built 2026-12-24.
-PAIR_REDRAW = 124   # pair 123 plus three monster outfits redrawn over the poses of our own art (O1129, owner 2026-12-24 "Aprovar os três"):
+PAIR_REDRAW = 124   # pair 123 plus three monster outfits redrawn over the poses of our own art (O1130, owner 2026-12-24 "Aprovar os três"):
                     # 3796 Slagborer, 3797 Slagborer Queen, 3798 Vharzul, the lot 124 of art_import/forge_objects/objects.json; install
                     # step `monsterredrawlooks` moves the three of server/data/monster/monster_redraw_looks.csv. Not published yet.
 PAIR_ASSETS = 123

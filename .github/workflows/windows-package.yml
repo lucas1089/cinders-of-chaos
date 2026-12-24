@@ -946,7 +946,6 @@ jobs:
                 --pair "$(python3 -I chaos/server/tools/client_pair.py assets)" --key-env CHAOS_PAIR_KEY \
                 --release-id "$(( (CLIENT_BUILD << 32) | GITHUB_RUN_NUMBER ))"
             fi
-            python3 -I chaos/client/tools/set_server_host.py "$C" "$SERVER_HOST" --site-url "$SITE_URL"
             python3 -I chaos/client/tools/set_rsa_key.py "$C" --from-env CHAOS_RSA_PUBLIC \
               $([ "$ALLOW_DEV_KEY" = true ] && echo --allow-default)
             python3 -I chaos/client/tools/make_update_manifest.py build "$C" --dry-run --min-package "$CLIENT_BUILD"
@@ -955,6 +954,9 @@ jobs:
             rc=0
             python3 -I chaos/client/tools/set_launcher_config.py "$C" || rc=$?
             if [ "$rc" -eq 2 ]; then rm -f "$C/CindersLauncher.exe"; elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
+            # O1126: no secret, no private file and, in an encrypted build, no open sprite goes to a player
+            python3 -I chaos/client/tools/check_client_leaks.py "$C" --secret-env CHAOS_CLIENT_KEY --secret-env CHAOS_PAIR_KEY \
+              $([ "$ENCRYPT_PAIR" = true ] && echo --encrypted-pair)
             # O901: the sprite pair as volumes beside the pack (chaos_things_NN.pack), mounted from disk by the game
             mkdir "$C-packout"
             # O904: an encrypt_pair build packs only pair files of its pair into the volumes (a plain or mixed pair stops here)
@@ -1468,6 +1470,9 @@ jobs:
           # binary was built with, then strip the loose files. The Linux client keeps run-client.sh and lib/ beside the
           # binary (the launcher sets ALSOFT_DRIVERS / software GL and lib/ holds the bundled libraries, RUNPATH
           # $ORIGIN/lib); no BUILD_INFO.txt or README.txt in the folder.
+          # O1126: no secret, no private file and, in an encrypted build, no open sprite goes to a player
+          python3 -I chaos/client/tools/check_client_leaks.py "$P" --secret-env CHAOS_CLIENT_KEY --secret-env CHAOS_PAIR_KEY \
+            $([ "$ENCRYPT_PAIR" = true ] && echo --encrypted-pair)
           # O901: the sprite pair as volumes beside the pack (chaos_things_NN.pack), mounted from disk by the game
           mkdir "$P-packout"
           # O904: an encrypt_pair build packs only pair files of its pair into the volumes (a plain or mixed pair stops here)

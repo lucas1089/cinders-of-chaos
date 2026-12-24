@@ -383,7 +383,7 @@ def load_donor2(path=None):
 
 
 def load_redraw(path=None):
-    """{monster name: (look, new_look)} of monster_redraw_looks.csv (O1129: the Slagborer, its Queen and Vharzul on outfits 3796-3798,
+    """{monster name: (look, new_look)} of monster_redraw_looks.csv (O1130: the Slagborer, its Queen and Vharzul on outfits 3796-3798,
     redrawn over the poses of our own art): the same shape, from pair 124 on"""
     return load_relook(REDRAW if path is None else path)
 
@@ -404,7 +404,7 @@ def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creatur
     monster in two maps goes through them in the order of their pairs (the swap map after the pack maps: it replaces a copy or a pack
     look; its PixelLab look (O640) from pair 74 on, its Drive pack look (O726) from pair 81 on, its O768 look from pair 86 on, the
     owner's look (O841) from pair 94 on, its O847 look from pair 96 on, its O909 pack look from pair 109 on, its O948 look from pair 118 on, its O1062 look from pair 122 on,
-    its O1129 look from pair 124 on,
+    its O1130 look from pair 124 on,
     last of all)."""
     donor = load_donor() if donor is None else donor
     purchased = load_purchased() if purchased is None else purchased

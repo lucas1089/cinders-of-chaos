@@ -11,9 +11,11 @@ fi
 if [ -f /etc/apt/sources.list ] && grep -qE '^deb .* main' /etc/apt/sources.list && ! grep -qE '^deb .* universe' /etc/apt/sources.list; then
   sudo sed -i -E '/^deb / s/ main( |$)/ main universe\1/' /etc/apt/sources.list
 fi
+# A mirror can also hang without an error (2026-12-24: seven silent minutes until the job's own limit). The network part is
+# bounded and tried again, a download goes on where it stopped; the install itself has no limit, dpkg must not be cut off.
 for i in 1 2 3 4; do
-  if sudo apt-get update -qq; then
-    if sudo apt-get install -y -qq "$@"; then
+  if sudo timeout -k 10 90 apt-get update -qq; then
+    if sudo timeout -k 10 150 apt-get install -y -qq --download-only "$@" && sudo apt-get install -y -qq "$@"; then
       exit 0
     fi
   fi

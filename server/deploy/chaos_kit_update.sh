@@ -232,6 +232,10 @@ for r in data if isinstance(data, list) else []:
 if best is None:
     sys.exit('no winpkg-N release with the server package')
 print('latest=%d' % best[0])
+# O1126: the client build of the release (its text says "Client build N,"), for clientGuardBuilds
+m = re.search(r'^Client build ([0-9]{1,5}),', str(best[1].get('body') or ''), re.M)
+if m:
+    print('client_build=%d' % int(m.group(1)))
 for a in best[1].get('assets') or []:
     name = str(a.get('name', ''))
     if not re.fullmatch(r'[A-Za-z0-9._-]{1,100}', name) or not isinstance(a.get('id'), int):
@@ -678,6 +682,12 @@ install_into() {
   install_all "$dir" --no-sql 2>&1 | tail -n 60
   [ "${PIPESTATUS[0]}" = 0 ] || { log "FAIL: install_all.py failed"; return 1; }
   python3 -I "$REPO/server/deploy/chaos_config_rates.py" restore "$dir/config.lua" "$rates" || return 1
+  # O1126: the server that starts now accepts the client of this release (published at step 8), whoever started its build
+  local gb
+  gb=$(sed -n 's/^client_build=//p' <<< "$REL")
+  if [ -n "$gb" ] && [ "$client" = 1 ] && [ -f "$REPO/server/deploy/chaos_guard_builds.py" ]; then
+    log "clientGuardBuilds: client build $gb: $(python3 -I "$REPO/server/deploy/chaos_guard_builds.py" add "$dir/config.lua" "$gb")"
+  fi
 }
 # the checkout back where it was before this update (a failed staging install, a refused swap)
 revert_checkout() {

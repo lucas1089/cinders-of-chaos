@@ -1139,7 +1139,7 @@ if [_nl for _n, _o, _nl in _d2map] != list(range(donor2mon.FIRST_NEW, donor2mon.
          % (donor2mon.FIRST_NEW, donor2mon.FIRST_NEW + len(donor2mon.MONSTERS) - 1))
 for msg in donor2mon.problems() + donor2mon.map_problems() + donor2mon.write_map(check=True):
     fail(f'server/data/monster/monster_donor2_looks.csv: {msg}')
-# the O1129 map (server/data/monster/monster_redraw_looks.csv, client pair 124): the Slagborer, its Queen and Vharzul on the outfits of the
+# the O1130 map (server/data/monster/monster_redraw_looks.csv, client pair 124): the Slagborer, its Queen and Vharzul on the outfits of the
 # lot 124 of the pair object assembler, in the lot's order. No player look, no look another monster wears, an idle row
 import forge_objects
 _rdlot = [(o['name'], i) for lot in forge_objects.read()['lots'] if lot['pair'] == client_pair.PAIR_REDRAW
