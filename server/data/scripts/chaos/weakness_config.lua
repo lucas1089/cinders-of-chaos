@@ -48,6 +48,7 @@ return {
 		["Bewitching Hex"] = 3,
 		["Pyre Torrent"] = 3,
 		["Blade Flurry"] = 1,
+		["Phantom Javelin"] = 7,       -- the stock spear throw, in the Ranger sets since the 2 s rule (O1123)
 		["Sanctified Ground"] = 2,
 		-- O982: the new spells cast on the caster's own tile with no xml range (their shape in new_spells_<line>_config.lua)
 		["Quake Stride"] = 1,          -- a zone of radius 1 round you
