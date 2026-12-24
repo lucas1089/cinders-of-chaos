@@ -40,8 +40,10 @@
     on('[data-rfo]', (b) => { flip(st.ops, b.dataset.rfo); draw(); }); on('[data-rfs]', (b) => { flip(st.asks, b.dataset.rfs); draw(); });
     on('[data-rfd]', (b) => { flip(st.dirs, b.dataset.rfd); draw(); }); on('[data-rfr]', (b) => { st.run = st.view.runs.find((r) => r.id === b.dataset.rfr); draw(); show(st.run); $('spr-refine-view').scrollIntoView({ block: 'nearest' }); });
     const note = $('rf-note'); if (note) note.addEventListener('input', () => { st.note = note.value; });
-    on('#rf-code', async (b) => { b.disabled = true; b.textContent = 'Consertando'; try { st.run = await post('code', { slug: st.slug, ops: [...st.ops], dirs: [...st.dirs] }); } finally { await open(st.item); } });
-    on('#rf-draft', async (b) => { b.disabled = true; try { st.run = await post('draft', { slug: st.slug, mode: st.mode, shortcuts: [...st.asks], note: st.note, dirs: [...st.dirs], mark: window.ForgeSprites.mark() }); } finally { await open(st.item); } });
+    // the answer belongs to the sprite that asked: when another one is open by then, its list shows it later
+    const ask = async (act, body) => { const slug = st.slug; try { const run = await post(act, { slug, ...body }); if (st.slug === slug) st.run = run; } finally { if (st.slug === slug && st.item) await open(st.item); } };
+    on('#rf-code', async (b) => { b.disabled = true; b.textContent = 'Consertando'; await ask('code', { ops: [...st.ops], dirs: [...st.dirs] }); });
+    on('#rf-draft', async (b) => { b.disabled = true; await ask('draft', { mode: st.mode, shortcuts: [...st.asks], note: st.note, dirs: [...st.dirs], mark: window.ForgeSprites.mark() }); });
   }
 
   /** the open run under the stage: the request, or before and after */
@@ -91,5 +93,8 @@
     clearInterval(st.timer); step(); st.timer = setInterval(step, st.part === 'walk' ? 110 : 300);
   }
 
-  window.ForgeRefine = { open: (item) => go(() => open(item)) };
+  /** another sprite was chosen and is loading: nothing of the one before may be clicked */
+  function wait() { st.turn += 1; Object.assign(st, { slug: '', item: null, view: null, run: null }); show(null); $('spr-refine-box').innerHTML = '<p class="muted">Abrindo.</p>'; }
+
+  window.ForgeRefine = { open: (item) => go(() => open(item)), wait };
 })();

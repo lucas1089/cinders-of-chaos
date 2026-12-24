@@ -110,7 +110,9 @@ class HealthTest(unittest.TestCase):
         self.assertEqual({r["key"] for r in self.by["bands"]["rows"]}, few)
 
     def test_a_row_marked_as_fine_stops_counting(self) -> None:
-        s = next(q for q in self.report["sections"] if q["rows"])
+        self.store.s_bands = lambda _lua: iter([hs.row("a", "A", ""), hs.row("b", "B", "")])  # the repository may have no row at all
+        self.addCleanup(lambda: self.store.__dict__.pop("s_bands", None))
+        s = next(q for q in self.store.report()["sections"] if q["key"] == "bands")
         key = s["rows"][0]["key"]
         self.store.mark(s["key"], key, True)
         now = next(q for q in self.store.report()["sections"] if q["key"] == s["key"])
@@ -128,13 +130,15 @@ class HealthTest(unittest.TestCase):
             (root / "server/data/scripts").mkdir(parents=True)
             (root / "server/data/scripts/a.lua").write_text('spawn("Used Rat") -- "Lost Rat"\n')
             (root / "server/data/spells").mkdir()
-            (root / "server/data/spells/rotation_named.csv").write_text("class,spells\nWarrior,Old Cut;Gyre\n")
+            (root / "client/overlay/modules/game_helperrotation").mkdir(parents=True)
+            (root / "client/overlay/modules/game_helperrotation/autorotation_data.lua").write_text("{ level = 8, spells = { 9, 1 } }, extras = { 3 }, ultimate = 5,\n")
+            (root / "server/data/spells/rotation_situational.csv").write_text("words,name,reason\ntrap,Trap,by hand\n")
             (root / "server/data/spells/spell_viability.csv").write_text("words,class,reason\nhelp,*,support\n")
             monsters = Rows(list_summary=lambda: [{**mon, "id": "1", "name": "Used Rat"}, {**mon, "id": "2", "name": "Lost Rat"}, {**mon, "id": "3", "name": "Big Rat", "is_boss": True}], detail=lambda i: {"validation": {"errors": [{"code": "x", "message": "ruim"}] if i == "1" else []}})
             npc = {"script": "a.lua", "script_exists": True, "gold_loops": 0}
             npcs = Rows(list_npcs=lambda: {"items": [{**npc, "id": "n1", "name": "Used Rat"}, {**npc, "id": "n2", "name": "Bob", "script_exists": False, "gold_loops": 1}]})
             spell = {"source": "player", "group": "attack", "level": 10, "cooldown": 4000, "vocations": ["Warrior"]}
-            spells = Rows(list_spells=lambda page_size: {"items": [{**spell, "id": 1, "name": "Gyre", "words": "g"}, {**spell, "id": 2, "name": "Aid", "words": "help"}, {**spell, "id": 3, "name": "Lone", "words": "l"}, {**spell, "id": 4, "name": "Doom", "words": "d", "cooldown": 45000}]})
+            spells = Rows(list_spells=lambda page_size: {"items": [{**spell, "id": 1, "name": "Gyre", "words": "g"}, {**spell, "id": 2, "name": "Aid", "words": "help"}, {**spell, "id": 3, "name": "Lone", "words": "l"}, {**spell, "id": 4, "name": "Doom", "words": "d", "cooldown": 45000}, {**spell, "id": 5, "name": "End", "words": "e"}, {**spell, "id": 6, "name": "Trap", "words": "trap"}]})
             texts = Rows(list_texts=lambda src, filter_key, page_size: {"items": [{"key": "Hi %s"}] if (src, filter_key) == ("server", "missing") else []})
             items = Rows(uniques={7: {"name": "Ring"}, 8: {"name": "Blade"}}, passives={8: 1}, flavor_pt={7: "x", 8: "y"})
             st = hs.HealthStore(root, monsters, items, npcs, texts, None, spells)
@@ -143,6 +147,13 @@ class HealthTest(unittest.TestCase):
             lua = st._lua()
             got = {k: [r["name"] for r in getattr(st, f"s_{k}")(lua)] for k in ("monsters", "checks", "npcs", "spells", "texts", "uniques", "names", "fights")}
         self.assertEqual(got, {"monsters": ["Lost Rat", "Big Rat"], "checks": ["Used Rat"], "npcs": ["Bob", "Bob", "Bob"], "spells": ["Lone"], "texts": ["Hi %s"], "uniques": ["Ring"], "names": ["Big Rat"], "fights": ["Big Rat"]})
+
+    def test_a_situational_spell_is_one_no_set_holds(self) -> None:
+        self.assertEqual(self.by["spells"]["rows"], [])
+        ids = {s["words"]: (int(s["id"]), s["name"]) for s in self.store.spells.list_spells(page_size=5000)["items"]}
+        for r in hs._rows(REPO_DIR / "server/data/spells/rotation_situational.csv"):
+            self.assertEqual(ids[r["words"]][1], r["name"])
+            self.assertNotIn(ids[r["words"]][0], self.store.cast_ids(), f"{r['name']} is in a set now: take its row out")
 
     def test_prose_percent_is_no_field(self) -> None:
         self.assertIsNone(check_placeholders("30% chance for %s, +%d%% experience", "30% de chance para %s, +%d%% de experiência"))

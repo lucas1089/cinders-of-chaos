@@ -1,0 +1,6 @@
+words,name,reason
+drai snar,Snare Trap,a trap laid by hand where the monsters will walk: no rotation casts it (rotation_model.csv flag utility)
+drai kadh krak,Corpse Explosion,needs corpses on the ground and is refused without them (rotation_model.csv flag skip)
+kah brak saen,Tempered Palm,heals the nearest ally for 30% of its hit: its worth is the party and the numbers of a rotation do not count the heal
+drai xir sol khar,Pillars of Wrath,five pillars in a cross of arm 2: its worth is a pack spread in a cross; round one target Zealot's Wrath does the same work from an earlier level
+drai nir grund,False Floor,a pulsing 3 x 3 floor that slows: its worth is holding a pack in place and the numbers of a rotation do not count the slow

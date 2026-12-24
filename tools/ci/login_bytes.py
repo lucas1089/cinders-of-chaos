@@ -11,15 +11,17 @@ from threading import Thread
 HERE = Path(__file__).resolve().parent
 GAME = Path('game')
 MESSAGE = "Your login data is too long for this server's login protocol."
-# path, account, credential, character, required final observation
+# path, account, credential, character. Every one enters the map: up to 55 bytes inside the RSA block, a longer one with
+# its session string behind it (O1112, src-patch 0109 and client base patch 0270). 75 is the token of a provider login.
 CASES = (
-    ('direct', 8, 12, 8, 'map'),
-    ('direct', 12, 23, 20, 'map'),
-    ('direct', 16, 24, 16, 'dialog'),
-    ('callback', 12, 75, 3, 'empty'),
-    ('callback', 12, 75, 20, 'empty'),
-    ('direct', 12, 75, 3, 'dialog'),
-    ('direct', 12, 75, 20, 'dialog'),
+    ('direct', 8, 12, 8),
+    ('direct', 12, 23, 20),
+    ('direct', 16, 24, 16),
+    ('direct', 32, 29, 29),
+    ('callback', 12, 75, 3),
+    ('callback', 12, 75, 20),
+    ('callback', 32, 75, 29),
+    ('direct', 12, 75, 3),
 )
 
 def sql(statement):
@@ -122,16 +124,8 @@ def server_lines(lines):
 
 
 def expected(case):
-    path, a, p, c, end = case
-    steps = ['opened', 'ready', 'filled' if path == 'callback' else 'direct']
-    if end != 'empty':
-        steps += ['request-7171', 'connected-7171', 'list', 'play', 'selected', 'connected-7172']
-    if end == 'dialog':
-        # 62 fixed bytes plus three separators and the eight-digit time step.
-        steps.append(f'overflow-{73 + a + p + c}')
-    if end == 'map':
-        return steps + ['started', 'map', 'stable']
-    return steps + [end]
+    return ['opened', 'ready', 'filled' if case[0] == 'callback' else 'direct', 'request-7171', 'connected-7171', 'list',
+            'play', 'selected', 'connected-7172', 'started', 'map', 'stable']
 
 
 class Trace:
@@ -178,7 +172,7 @@ def client(env, trace):
 
 
 def run(case, trace):
-    path, a, p, c, end = case
+    path, a, p, c = case
     account, password, character = seed(a, p, c)
     with tempfile.TemporaryDirectory() as home:
         env = {k: os.environ[k] for k in ('PATH', 'DISPLAY', 'XAUTHORITY', 'LANG') if k in os.environ}
@@ -190,9 +184,7 @@ def run(case, trace):
     if p == 75:
         used = sql(f"""SELECT used_at > 0 FROM chaos_login_tokens
                        WHERE account_id = (SELECT id FROM accounts WHERE name='{account}');""")
-        ok = ok and used == (b'0' if end == 'empty' else b'1')
-    if end == 'dialog':
-        ok = ok and trace.visible == MESSAGE
+        ok = ok and used == b'1'
     return ok and trace.steps == expected(case)
 
 
@@ -200,7 +192,7 @@ def matrix(emit, log):
     summary = []
     blocked = False
     for case in CASES:
-        path, a, p, c, _ = case
+        path, a, p, c = case
         label = f'{path} {a}+{p}+{c} bytes'
         if blocked:
             summary.append('SKIP ' + label)
