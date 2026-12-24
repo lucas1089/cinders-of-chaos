@@ -122,7 +122,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 
 ## Chaves e pendências do Beta
 - `pvp_optin_config.lua`: `enabled = true` (F4). Falta a sessão humana no pacote do beta.
-- `beta_config.lua`: `enabled = true`, com a janela certa, `2027-01-29 14:00` a `2027-02-28 23:00` (#880). O teste do título (B11) roda no [51472053981](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51472053981).
+- `beta_config.lua`: `enabled = true`, com a janela certa, `2027-01-29 14:00` a `2027-02-28 23:00` (#880). O B11 fechou na CI em 23/12: no run [51472053981](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51472053981) (`52bee6d85`), só quem entrou na janela ganhou o título, e as 500 moedas saíram uma vez por conta.
 - `altar_config.lua`: `enabled = false` (F3, falta a sessão da equipe no cliente).
 - `wandering_paths_config.lua`: `enabled = false` (F6). O NPC Pathwarden some junto com a chave (#807). O teste `wandering_paths` ao vivo segue pendente.
 - **F2 e par 122**: `PAIR_ASSETS = 121`, `PAIR_MEGA5 = 122`, `PAIR_DONOR2 = 122`. Falta montar, aprovar e publicar o par 122.
@@ -133,7 +133,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **B14**: depois de uma queda, o motor liga de novo em até 7 segundos: no máximo 3 do aviso e 3 de espera. O mapa carrega depois. Falta medir no host do beta.
 - **Wipe**: o botão saiu dos dois apps. O wipe é um passo de shell na VPS (docs/BETA.md seção 9). O app precisa de um release novo para o botão sumir do celular.
 - **Pós-beta**: o lançamento em fevereiro não cabe mais. Datas pendentes do dono em docs/planejamento/POS_BETA.md.
-- **Bloqueios humanos/VPS**: `B1, B2, B5, B7–B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
+- **Bloqueios humanos/VPS**: `B1, B2, B5, B7 a B10, B12 a B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Próximos passos ao retomar
 1. **F5**: feito em 23/12 (#895). Um Mystic de nível 100 venceu a fenda com equipamento dado pelo teste, run [51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508).
