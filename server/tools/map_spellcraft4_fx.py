@@ -2,7 +2,7 @@
 """The new spells of O982 drawn with the effects of the purchased Vol. 4 set where they fit better (O1002, pair 122).
 
 Owner 2026-12-13 (pt-BR): "Quanto as magias dos zips novos, use as que podem se encaixar". The picked effects and missiles
-of client/tools/sprites/gen_spellcraft4_fx.py (effects 9757-10437, missiles 420-446, client pair 122, not built yet) are
+of client/tools/sprites/gen_spellcraft4_fx.py (effects 9757-10437, missiles 420-446, client pair 122) are
 offered to every name of data/lib/chaos_new_spell_fx_ids.lua. A name takes a Vol. 4 effect only when it fits better than
 its O993 pick (server/tools/map_new_spell_pack_fx.py): the same score of words, element and size, the Vol. 4 pick at least
 MARGIN higher (a hand-reviewed O993 pick at least HAND_MARGIN higher) and at least MIN_SCORE, so a weak fit never

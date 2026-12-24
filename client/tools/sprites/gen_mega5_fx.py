@@ -64,7 +64,7 @@ data/lib/chaos_mega5_fx.lua registers only from client pair 122), as O526 did fo
 Element tag (spell_fx_elements.csv, the ids file): the plan's element, kept only when the measured hue of the art agrees
 (gen_spellcraft3_fx.hue_ok); else `any`.
 
-Input pair: the output of step 8 of "Pair 122 (pending)" in client/MANIFEST.md (NEED_EFFECTS effects, NEED_MISSILES missiles),
+Input pair: the output of step 8 of "Pair 122" in client/MANIFEST.md (NEED_EFFECTS effects, NEED_MISSILES missiles),
 whose missiles 2, 3 and 14 are still their pair 121 form (the .pair121.sums). New effect ids FIRST.. dense, in table order.
 Needs numpy and Pillow (the fx venv of CI). Deterministic.
 """

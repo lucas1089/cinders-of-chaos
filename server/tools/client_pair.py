@@ -266,40 +266,40 @@ PAIR_SPELLCRAFT4 = 122   # pair 121 plus the 288 picked effects of the fourth vo
                     # 2026-12-12 "use as que podem se encaixar"; client/tools/sprites/gen_spellcraft4_fx.py build on the pair 121
                     # dat 4512de89...): effects 9757-10437 and the 16-bit missiles 420-446, sent only from this pair
                     # (data/lib/chaos_spellcraft4_fx.lua; the new spells by data/lib/chaos_new_spell_fx.lua and
-                    # chaos_spellcraft4_spell_ids.lua). Not built yet: the owner waits for more changes before a new pair.
+                    # chaos_spellcraft4_spell_ids.lua). Built 2026-12-24.
 PAIR_OWNER_OUTFITS = 122   # pair 121 plus six player outfits from the owner's outfit sheets of 2026-12-15 (O1026, owner "Importar como
                     # está": the drawn angle kept; client/tools/sprites/gen_owner_outfits.py build after gen_spellcraft4_fx.py build):
                     # outfits 3773-3778, outfits.xml lines and store offers only from this pair (data/lib/chaos_owner_outfits.lua,
-                    # install_outfits.py). Not built yet: the owner waits for more changes before a new pair.
+                    # install_outfits.py). Built 2026-12-24.
 PAIR_IDLE_BREATH = 122   # the idle of 52 of our monster outfits rewritten in place (O1028; client/tools/sprites/fix_idle_breath.py build
                     # after the steps above): the breath of 4 was rest, then one taller picture held three phases (a twitch); now rest,
                     # half, full, half (0, 1, 2, 1 rows). Apex 3734-3743, the drive redraws, the Ghoul Shaman 3747,
                     # 15 PixelLab looks of 3531-3554; and 18 player looks: the class redraws 2060-2063, 2067, 2068 (Templar addons
                     # too) and the fun costumes 3511-3522. No new id; the sets'
                     # `live` take their pair 121 forms (art_import/*.pair121.*, gen_class_redraw.pair121_sheet,
-                    # fun_costumes.pair121.sums) while PAIR_ASSETS is under this. Not built yet.
+                    # fun_costumes.pair121.sums) while PAIR_ASSETS is under this. Built 2026-12-24.
 PAIR_CHEST_LOOKS = 122   # pair 121 plus two chest looks of our own (O1032, redrawn by the Gemini image model from our code chests, owner 2026-12-16 "Mude os baús em si";
                     # client/tools/sprites/gen_chest_looks.py build after the steps above): items 48483 (gilded quest chest) and
                     # 48484 (rune-bound event chest). install_reward_chest.py (step `rewardchest`) gives the reward chest 32311 (the
                     # quest chests) client 48483 and the coffer 32312 and the event reward chest 32313 (rift, Descent) client 48484
-                    # only from this pair; below it they keep 38758 / 38657. Not built yet.
+                    # only from this pair; below it they keep 38758 / 38657. Built 2026-12-24.
 PAIR_FX_FIXES = 122   # the effect, missile and item art defects of the three pair 121 audits fixed by rule in place (O1034;
                     # client/tools/sprites/fix_fx_p122.py build, last step of pair 122): stock-id effects of the pack 36 import
                     # (mesh, cut edges, the pink MAGIC_BLUE, ends at full size), vfx soft alpha, frame times, item loops; no new
-                    # id. The other tools' `live` take the fixed forms (fix_fx_p122.fixed_ids). Not built yet.
+                    # id. The other tools' `live` take the fixed forms (fix_fx_p122.fixed_ids). Built 2026-12-24.
 PAIR_MEGA5 = 122   # five new spell effects 10438-10442 and the stock missiles 2, 14 and 3 rebuilt in place from the fifth volume of a
                     # purchased 32 px effect set (O1060, owner 2026-12-18 "Trocar"; client/tools/sprites/gen_mega5_fx.py build, last
                     # step of pair 122, on the output of the elemental chests): sent only from this pair (data/lib/chaos_mega5_fx.lua;
-                    # the bolts and arrow at (1, 1) through the src-patch 0045 override). Not built yet.
+                    # the bolts and arrow at (1, 1) through the src-patch 0045 override). Built 2026-12-24.
 PAIR_DONOR2 = 122   # pair 122's step 4 plus seventeen hunt monster outfits 3779-3795 of a second donated client, recoloured to our look
                     # (O1062, owner 2026-12-21 "Pode colocar os melhores monstros no jogo, substituindo alguns e mudando as cores deles";
-                    # client/tools/sprites/gen_donor2_monsters.py, step 10 of client/MANIFEST.md "Pair 122 (pending)"); install step
-                    # `monsterdonor2looks` moves the seventeen monsters of server/data/monster/monster_donor2_looks.csv. Not built yet.
+                    # client/tools/sprites/gen_donor2_monsters.py, step 10 of client/MANIFEST.md "Pair 122"); install step
+                    # `monsterdonor2looks` moves the seventeen monsters of server/data/monster/monster_donor2_looks.csv. Built 2026-12-24.
 PAIR_FORGE_OBJECTS = 123   # pair 122 plus the first lot of objects put together in the Forge (O1075; client/tools/sprites/forge_objects.py
                     # build on pair 122): items from 48490, outfits from 3796, the rows of art_import/forge_objects/objects.json. A later
-                    # lot names its own pair there; install step `forgeobjects` reads the pair of each row. Not built yet.
-PAIR_ASSETS = 121
-PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
+                    # lot names its own pair there; install step `forgeobjects` reads the pair of each row. Built 2026-12-24.
+PAIR_ASSETS = 123
+PAIR_ASSETS_DAT_MD5 = 'cbc36d7aa7313678217a5d19840d93af'
 
 
 def parse(text):

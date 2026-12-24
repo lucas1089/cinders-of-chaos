@@ -49480,7 +49480,7 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
 Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". Prepared, not built: the owner waits
 for more changes before pair 122.
 - **Art.** 681 effects 9757-10437 and 27 missiles 420-446 of the purchased Vol. 4 set, cut by
-  `client/tools/sprites/gen_spellcraft4_fx.py` (client/MANIFEST.md "Pair 122 (pending)"). Ids and send offsets:
+  `client/tools/sprites/gen_spellcraft4_fx.py` (client/MANIFEST.md "Pair 122"). Ids and send offsets:
   `data/lib/chaos_spellcraft4_fx_ids.lua`; tags `sc4_` in `data/spells/spell_fx_elements.csv`; catalog
   `data/spells/spellcraft4_fx_catalog.csv`; missile fallbacks in `data/lib/chaos_wide_missiles.lua` (O737).
 - **Gate.** `client_pair.PAIR_SPELLCRAFT4 = 122`. `PAIR_ASSETS` stays 121 until the pair is built and on windows-assets.
