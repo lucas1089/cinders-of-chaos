@@ -9,6 +9,8 @@
   const SIDE = { n: 'norte', e: 'leste', s: 'sul', w: 'oeste', cnw: 'canto noroeste', cne: 'canto nordeste', csw: 'canto sudoeste', cse: 'canto sudeste', dnw: 'curva noroeste', dne: 'curva nordeste', dse: 'curva sudeste', dsw: 'curva sudoeste' };
   const st = { src: null, tex: '', ours: false, from: '', whole: false, make: true, seed: 1, rough: 2, wide: 9, colour: {}, pieces: [], at: 0, tool: 'pencil', hex: 'c2441a', hexes: ['c2441a'], every: false, zoom: 0, name: '', name_pt: '', kind: 'decor', speed: 150, replace: '', undo: [], redo: [], asked: 0, wait: 0, orig: false };
   const hexOf = (d, i) => ((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).padStart(6, '0');
+  /** a colour field as six digits, whatever was in it */
+  const six = (v) => ((parseInt(String(v).replace('#', ''), 16) || 0) & 0xffffff).toString(16).padStart(6, '0');
   const go = (fn) => (ev) => Promise.resolve().then(() => fn(ev)).catch((e) => B().toast(e.message, true));
 
   // ---------------------------------------------------------------- the pieces: what is drawn, and the pixels painted over it
@@ -98,7 +100,7 @@
     list.querySelectorAll('[data-p]').forEach((b) => { const q = st.pieces[b.dataset.p], c = Object.assign(document.createElement('canvas'), { width: q.nums.w * 32, height: q.nums.h * 32 }); c.getContext('2d').drawImage(q.canvas, 0, 0); b.append(c); b.onclick = () => { st.at = Number(b.dataset.p); show(); }; });
     const used = new Map(), d = p.see.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const h = hexOf(d, i); used.set(h, (used.get(h) || 0) + 1); }
     $('at-cols').innerHTML = [...used].sort((a, b) => b[1] - a[1]).slice(0, 64).map(([h]) => `<button type="button" data-hex="${h}" style="background:#${h}" title="#${h}"></button>`).join(''); $('at-last').innerHTML = st.hexes.slice(0, 12).map((h) => `<button type="button" data-hex="${h}" style="background:#${h}" title="#${h}"></button>`).join('');
-    box().querySelectorAll('[data-hex]').forEach((b) => { b.onclick = () => ink(b.dataset.hex); }); $('at-every-l').classList.toggle('hidden', p.nums.frames[0] * p.nums.patterns[0] * p.nums.patterns[1] < 2); stage(); scene();
+    box().querySelectorAll('[data-hex]').forEach((b) => { b.onclick = () => ink(six(b.dataset.hex)); }); $('at-every-l').classList.toggle('hidden', p.nums.frames[0] * p.nums.patterns[0] * p.nums.patterns[1] < 2); stage(); scene();
   }
   function ink(h) { st.hex = h; $('at-hex').value = `#${h}`; if (st.tool === 'eraser' || st.tool === 'pick') tool('pencil'); }
   function tool(k) { st.tool = k; box().querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === k)); }
@@ -169,10 +171,10 @@
     on('at-whole', 'onchange', (ev) => { st.whole = ev.target.checked; return redo(); }); on('at-make', 'onchange', (ev) => { st.make = ev.target.checked; return redo(); });
     el.querySelectorAll('[data-s]').forEach((i) => { i.oninput = () => { const k = i.dataset.s, v = Number(i.value); i.nextElementSibling.textContent = v; if (['wide', 'rough', 'seed'].includes(k)) { st[k] = v; lay(); } else if (k === 'from') st.colour.only[0] = v; else if (k === 'to') st.colour.only[1] = v; else st.colour[k] = v; wheel(); soon(); }; i.ondblclick = () => { if (i.min < 0) { i.value = 0; i.oninput(); } }; });
     el.querySelectorAll('[data-ready]').forEach((b) => { b.onclick = go(() => { st.colour = Object.assign({}, READY[b.dataset.ready][1]); page(); return render(); }); });
-    on('at-tint', 'onchange', (ev) => { if (ev.target.checked) { st.colour.tint = $('at-tinthex').value.slice(1); st.colour.much = 80; } else { delete st.colour.tint; delete st.colour.much; } page(); return render(); }); if ($('at-tinthex')) $('at-tinthex').oninput = (ev) => { if (st.colour.tint) { st.colour.tint = ev.target.value.slice(1); soon(); } };
+    on('at-tint', 'onchange', (ev) => { if (ev.target.checked) { st.colour.tint = six($('at-tinthex').value); st.colour.much = 80; } else { delete st.colour.tint; delete st.colour.much; } page(); return render(); }); if ($('at-tinthex')) $('at-tinthex').oninput = (ev) => { if (st.colour.tint) { st.colour.tint = six(ev.target.value); soon(); } };
     on('at-only', 'onchange', (ev) => { if (ev.target.checked) st.colour.only = [0, 60]; else delete st.colour.only; page(); return render(); }); wheel();
     const o = $('at-orig'); if (o) { const see = (v) => () => { if (st.orig === v) return; st.orig = v; soon(); }; o.onpointerdown = see(true); o.onpointerup = o.onpointerleave = see(false); }
-    el.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => tool(b.dataset.tool); }); if ($('at-hex')) $('at-hex').oninput = (ev) => ink(ev.target.value.slice(1));
+    el.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => tool(b.dataset.tool); }); if ($('at-hex')) $('at-hex').oninput = (ev) => ink(six(ev.target.value));
     on('at-undo', 'onclick', () => back('undo', 'redo')); on('at-redo', 'onclick', () => back('redo', 'undo')); on('at-wipe', 'onclick', () => { const p = cur(); st.undo.push([p.id, [...p.over]]); p.over.clear(); blend(p); show(); });
     if ($('at-every')) $('at-every').onchange = (ev) => { st.every = ev.target.checked; }; for (const [id, k] of [['at-pt', 'name_pt'], ['at-en', 'name'], ['at-from', 'from']]) if ($(id)) $(id).oninput = (ev) => { st[k] = ev.target.value; }; if ($('at-ours')) $('at-ours').onchange = (ev) => { st.ours = ev.target.checked; };
     on('at-save', 'onclick', save); if ($('at-draw')) draws($('at-draw'));
