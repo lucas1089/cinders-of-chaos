@@ -12296,6 +12296,13 @@ potion refill at its tier and `STORY_GEAR_GOLD` an act before for the Gambler). 
 **Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only a portal of the city
 portal room or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
 
+**The story bot's own weapon.** In run 51402979877 all 161 deaths had the starting wand in the hand. From level 40, at each visit to the
+Gambler, the bot now looks at the weapon first (`tester_worldwalk.py story_weapon`): the strongest one its class's spells can use, bought
+with its own gold and dragged onto the hand. The potion gold is kept back. With no such weapon in the stock and a hand under half of its
+level's plan it pays for at most `WEAPON_REROLLS` new stocks. No helper command gives it a weapon, gold or potions. The report has a
+"Weapons" table: bought, found but too dear, or none found for the class, so a bot with no weapon is not read as a map that is too hard.
+Plain health potions no longer stand for the ones of the bot's level (`story_health`), so it buys those too when it can pay.
+
 **CI.** Actions > Campaign matrix > Run workflow (manual only): `gh workflow run campaign-matrix.yml --ref BRANCH -f acts=0,1,2,3,4,5,6
 -f bots=15 -f minutes=240` (at most 270: the 360 minute job limit keeps about 90 minutes for the set-up, the report and the
 upload; an act listed twice is refused). One job per act (`LT_STORY_ACT` = `LT_STORY_END` = the act, 15 Mystic bots, campaign world, 360 minutes a
