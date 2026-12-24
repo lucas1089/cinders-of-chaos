@@ -2146,15 +2146,18 @@ async def alternate_approach(io, router, rs, at, blocked, landing, started):
 async def approach_blocked_leg(io, path, at, wp, previous):
     """A pack can block the far end of a leg before any monster is beside us. Approach along
     this leg by ordinary steps, stopping short of the waypoint. Never cross floors here."""
-    if at is None or at[2] != wp[2] or cheb(at, wp) < 5:
+    if at is None or at[2] != wp[2] or cheb(at, wp) <= WP_NEAR:
         return
     start = path.index(previous) + 1 if previous is not None else 0
     end = path.index(wp)
-    for gap in (3, 6):
+    # On a short leg the first three-tile fallback is already beside us.
+    # Ask for a tile next to the obstruction so the normal fight wait can run.
+    gaps = (0, 1, 2) if cheb(at, wp) < 5 else (3, 6)
+    for gap in gaps:
         if end - start < gap or cheb(at, wp) <= gap + 1:
             break
         mid = path[end - gap]
-        if mid[2] != at[2] or cheb(at, mid) >= cheb(at, wp):
+        if mid[2] != at[2] or (gap and cheb(at, mid) >= cheb(at, wp)):
             break
         if await finish(io, mid, 1) != 'no path':
             break

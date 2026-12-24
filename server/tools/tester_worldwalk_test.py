@@ -1443,6 +1443,13 @@ how, st = asyncio.run(walk_once(stairs, sb, descend))
 eq(how, 'foot', 'a creature blocking the approach to the stairs: fight and try again')
 ok(st['routes'].get('pack_clear', 0) > 0 and sb.pos[2] == 6, 'the approach cleared and the bot changed floors')
 
+# The short approach to the stair can be blocked before any creature is adjacent.
+for distance in (2, 3, 4):
+    sb = StairBot(stairs, (41780, 40691 + distance, 5), creatures={(41780, 40691, 5)})
+    how, st = asyncio.run(walk_once(stairs, sb, descend))
+    eq((how, sb.pos[2], len(sb.killed)), ('foot', 6, 1),
+       'fight the blocker and descend from %d tiles away' % distance)
+
 # Run 49280420695 stopped on 41782,40692,5 with the usual approach occupied.
 base, blocked, side = (41782, 40692, 5), (41782, 40691, 5), (41781, 40691, 5)
 dest = (41780, 40689, 6)

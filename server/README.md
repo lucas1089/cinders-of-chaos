@@ -12283,7 +12283,8 @@ fake state, the script with a fake `testers.py`, the workflow rules) and `tools/
 ### Campaign matrix by act
 
 After visiting an apothecary on another floor, a hunter routes back to a patrol spawn on foot. Unexpected floor changes
-outside that return still stop the patrol. Each reserve stack uses the strongest usable mana potion that fits both the
+outside that return still stop the patrol. On a blocked approach two to four tiles away, the bot requests a path to within
+one tile and checks its position again before fighting or trying the stairs. Each reserve stack uses the strongest usable mana potion that fits both the
 remaining gold and carrying capacity. The next order waits for the inventory count to confirm the previous delivery.
 
 The story report counts all observed deliveries, including partial orders before a retry. An interrupted target can
