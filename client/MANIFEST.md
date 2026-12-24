@@ -10268,7 +10268,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
-## Forge objects, pair 123 (O1075; prepared 2026-12-23, no object yet, not built)
+## Forge objects, pair 123 (O1075; prepared 2026-12-23, not built; holds the 123 pieces of O1121)
 
 O1078: the lot also takes effects (from 10443) and projectiles (from 447), appended by `import_fx_art.py` before the items and outfits. The
 pair before it must end at effect 10442 and missile 446 (pair 122 after step 9).
@@ -10279,6 +10279,21 @@ pair before it must end at effect 10442 and missile 446 (pair 122 after step 9).
   appends the lot, then `live` reads every picture back. Another pair is refused; `--trial` pads an older one, only to look at.
 - **Publish.** As any pair: windows-assets, `PAIR_ASSETS`, then `chaosClientPair`. Install step `forgeobjects` reads
   `server/data/items/forge_objects.csv`, each row waits for its lot's pair.
+
+## Abyss and astral heaven (O1121, joins pair 123; prepared 2026-12-24, not built)
+
+Owner 2026-12-24, on two moving pictures of a hell and of a heaven: "replique esses titles e decorações. Faça novos se preciso. Esse ambiente
+ficaria lindo no jogo". Every pixel is ours, drawn by `client/tools/sprites/realms_grounds.py` and `realms_solids.py`; the two pictures gave the
+idea only and are in no file.
+- **Pieces.** 123 objects in the Forge's lot: client 48490-48612, server 52490-52612. Abyss `ab_*`: basalt, basalt in embers, moving magma,
+  living flesh, ice of the drowned, furnace grate, chain bridges, walls of black glass and of ribs, skulls, spikes, egg sacs, maw, gibbet, idol,
+  vent, braziers and the jaw gate. Astral `as_*`: marble, heaped cloud, starry night, the marble's gold edge, ivory and rainbow bridges, white
+  walls, columns, throne, lectern, benches, fountain, harp, angel, crystal, lilies and the gate of dawn.
+- **No seam.** A ground is one 128 x 128 picture that wraps, cut in 4 x 4 patterns. Its edges and bridges cut their pixels from the same picture.
+- **Moves.** Eight phases of 100 ms; the loop closes (`check`).
+- **Change it.** `gen_two_realms.py make --write`, `forge_objects.py table --write`, `server/tools/gen_editor_brushes.py`. The places in the lot
+  are the ids, so nothing may be taken out once pair 123 is published. `scene abyss|astral OUT.mp4` draws a sample map.
+- **Bridges** lie over magma or night only: the end tile shows the liquid under it.
 
 ## Pair 122 (pending) (O1002; prepared 2026-12-13, not built: the owner waits for more changes)
 - **What.** Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". The 288 picks of the

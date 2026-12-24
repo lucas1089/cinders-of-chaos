@@ -594,6 +594,90 @@ return {
 		}
 	},
 
+	-- the abyss and the astral heaven of client pair 123 (O1121), drawn by code (client/tools/sprites/gen_two_realms.py) and
+	-- installed as objects of the Forge (data/items/forge_objects.csv, step forgeobjects). areagen_core.lua skyPart merges
+	-- these parts alone, only for a def of one of the two themes and only with opts.clientPair at least `pair`. z: the
+	-- night under every floor, so the marble hangs its edge into it and the cloud heaps over both; the magma OVER the basalt
+	-- and the grate (its glowing rim lies on the floor beside it), under the flesh and the soul ice, which grow over all.
+	tworealms = {
+		pair = 123,
+		families = {
+			as_stars = {z = 60, grounds = {{52546, 1}}, walk = false},
+			as_marble = {z = 5400, grounds = {{52532, 1}}},
+			as_cloud = {z = 5410, grounds = {{52533, 1}}},
+			ab_floor = {z = 5420, grounds = {{52490, 1}}},
+			ab_ember = {z = 5421, grounds = {{52491, 1}}},
+			ab_grate = {z = 5422, grounds = {{52531, 1}}},
+			ab_magma = {z = 5430, grounds = {{52492, 1}}, walk = false},
+			ab_flesh = {z = 5440, grounds = {{52505, 1}}},
+			ab_souls = {z = 5450, grounds = {{52518, 1}}}
+		},
+		borders = {
+			as_marble = {as_stars = "as_marble_edge"},
+			as_cloud = {["*"] = "as_cloud_edge"},
+			ab_magma = {["*"] = "ab_magma_edge"},
+			ab_flesh = {["*"] = "ab_flesh_edge"},
+			ab_souls = {["*"] = "ab_souls_edge"}
+		},
+		pieces = {
+			as_marble_edge = {n = 52547, e = 52548, s = 52549, w = 52550, cnw = 52551, cne = 52552, csw = 52553, cse = 52554,
+				dnw = 52555, dne = 52556, dse = 52557, dsw = 52558},
+			as_cloud_edge = {n = 52534, e = 52535, s = 52536, w = 52537, cnw = 52538, cne = 52539, csw = 52540, cse = 52541,
+				dnw = 52542, dne = 52543, dse = 52544, dsw = 52545},
+			ab_magma_edge = {n = 52493, e = 52494, s = 52495, w = 52496, cnw = 52497, cne = 52498, csw = 52499, cse = 52500,
+				dnw = 52501, dne = 52502, dse = 52503, dsw = 52504},
+			ab_flesh_edge = {n = 52506, e = 52507, s = 52508, w = 52509, cnw = 52510, cne = 52511, csw = 52512, cse = 52513,
+				dnw = 52514, dne = 52515, dse = 52516, dsw = 52517},
+			ab_souls_edge = {n = 52519, e = 52520, s = 52521, w = 52522, cnw = 52523, cne = 52524, csw = 52525, cse = 52526,
+				dnw = 52527, dne = 52528, dse = 52529, dsw = 52530}
+		},
+		walls = {
+			abyss_glass = {horizontal = {{52569, 1}}, vertical = {{52570, 1}}, corner = {{52571, 1}}, pole = {{52572, 1}}},
+			abyss_rib = {horizontal = {{52573, 1}}, vertical = {{52574, 1}}, corner = {{52575, 1}}, pole = {{52576, 1}}},
+			astral_marble = {horizontal = {{52577, 1}}, vertical = {{52578, 1}}, corner = {{52579, 1}}, pole = {{52580, 1}}}
+		},
+		themes = {
+			-- the abyss (biomes burning_abyss, _cave, _hall): basalt round a sea of magma, embers in its cracks, living flesh
+			-- with egg sacs and maws, the ice of the drowned; skulls and claws on the floor, spikes, ribs and gibbets in the way
+			burning_abyss = {
+				floor = "ab_floor", rock = "ab_magma", rimWidth = 2, wall = "abyss_glass",
+				roomFloors = {"ab_floor", "ab_ember", "ab_grate"}, bossFloor = "ab_ember",
+				patches = {
+					{family = "ab_ember", share = 0.10, radius = {2, 4}},
+					{family = "ab_flesh", share = 0.09, radius = {2, 5}},
+					{family = "ab_souls", share = 0.05, radius = {2, 4}}
+				},
+				pools = {{family = "ab_magma", share = 0.04, radius = {1, 3}}},
+				decor = {
+					share = 0.03,
+					scatter = {{52581, 4}, {52585, 3}, {52590, 1}},
+					clusters = {
+						{per1000 = 4, size = {2, 4}, radius = 1, items = {{52581, 3}, {52585, 1}}}
+					}
+				},
+				obstacles = {share = 0.02, items = {{52583, 3}, {52584, 2}, {52582, 3}, {52589, 3}, {52593, 2}, {52586, 2}, {52588, 1}}},
+				lights = {per100 = 1.6, spacing = 7, items = {{52587, 4}, {52592, 2}}},
+				props = {per100 = 0.3, spacing = 12, items = {{52591, 2}, {52596, 1}}}
+			},
+			-- the astral heaven (biomes astral_heaven, _cave, _hall): marble islands over the starry night, clouds heaped on
+			-- them; feathers on the floor, columns, angels, crystals and still water in the way
+			astral_heaven = {
+				floor = "as_marble", rock = "as_stars", rimWidth = 2, wall = "astral_marble",
+				roomFloors = {"as_marble", "as_cloud"}, bossFloor = "as_marble",
+				patches = {{family = "as_cloud", share = 0.14, radius = {2, 5}}},
+				pools = {{family = "as_stars", share = 0.03, radius = {1, 3}}},
+				decor = {
+					share = 0.015,
+					scatter = {{52612, 1}},
+					clusters = {{per1000 = 1, size = {2, 3}, radius = 1, items = {{52612, 1}}}}
+				},
+				obstacles = {share = 0.015, items = {{52597, 4}, {52598, 3}, {52607, 3}, {52608, 2}, {52606, 2}, {52601, 1}, {52602, 1}, {52604, 1}}},
+				lights = {per100 = 1.4, spacing = 7, items = {{52605, 1}}},
+				props = {per100 = 0.3, spacing = 12, items = {{52603, 3}, {52600, 2}, {52599, 1}, {52611, 1}}}
+			}
+		}
+	},
+
 	-- the sky island kit of client pair 104 (O885), a purchased 32 px kit recoloured by code to the ruined heaven
 	-- (client/tools/sprites/gen_sky_kit.py; ids: data/lib/chaos_sky_kit_ids.lua, server id = client id + 4000). The kit's
 	-- own edges: the cloud rim over the dusk void and the withered grass and dead olive edges over any lower floor (19 piece

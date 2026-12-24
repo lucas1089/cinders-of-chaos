@@ -48,6 +48,7 @@ KITS = os.path.join(ROOT, 'server', 'tools', 'areaplan', 'decor_kits.json')
 ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
 EDITOR_LUA = os.path.join(ROOT, 'server', 'tools', 'editor_scripts', 'cinders_editor.lua')
 OUT = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders', 'cinders_scenarios.json')
+FORGE_OBJECTS = os.path.join(ROOT, 'server', 'data', 'items', 'forge_objects.csv')
 THEMES_OUT = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders', 'cinders_themes.json')
 THEME_CATEGORY = 'collection'
 THEME_PREFIX = 'Cinders theme: '
@@ -107,6 +108,27 @@ CONCEPTS = [
     {'key': 'water', 'words': ['water', 'agua', 'lake', 'lago', 'pond', 'lagoa', 'sea', 'mar'],
      'role': 'water', 'ground': ('water', 'water_deep'), 'decor': [], 'noise': (9, 3), 'share': 0.25,
      'colour': '#2d5f8c'},
+    # the abyss and the astral heaven (O1121); `piece:` names one object of server/data/items/forge_objects.csv
+    {'key': 'abyss', 'words': ['abyss', 'abismo', 'basalt', 'basalto'],
+     'role': 'area', 'ground': ('brush', 'cinders abyssal basalt'),
+     'decor': [('piece:ab_skull', 0.02), ('piece:ab_claws', 0.012), ('piece:ab_spikes', 0.012), ('piece:ab_skull_heap', 0.006),
+               ('piece:ab_brazier', 0.008)], 'noise': 'cave', 'share': 0.34, 'colour': '#2b2430'},
+    {'key': 'flesh', 'words': ['flesh', 'carne', 'visceras'],
+     'role': 'area', 'ground': ('brush', 'cinders living flesh'),
+     'decor': [('piece:ab_eggs', 0.03), ('piece:ab_maw', 0.02)], 'noise': (8, 2), 'share': 0.25, 'colour': '#8c1f2e'},
+    {'key': 'souls', 'words': ['souls', 'almas', 'drowned', 'afogados'],
+     'role': 'area', 'ground': ('brush', 'cinders ice of the drowned souls'), 'decor': [], 'noise': (8, 2), 'share': 0.22, 'colour': '#123b4c'},
+    {'key': 'astral', 'words': ['astral', 'heaven', 'ceu', 'paraiso'],
+     'role': 'area', 'ground': ('brush', 'cinders astral marble'),
+     'decor': [('piece:as_column', 0.006), ('piece:as_brazier', 0.008), ('piece:as_crystal', 0.006), ('piece:as_angel', 0.003),
+               ('piece:as_feathers', 0.01)], 'noise': (10, 3), 'share': 0.34, 'colour': '#d9d9ea'},
+    {'key': 'cloud', 'words': ['cloud', 'clouds', 'nuvem', 'nuvens'],
+     'role': 'area', 'ground': ('brush', 'cinders heaped cloud'), 'decor': [('piece:as_feathers', 0.01)], 'noise': (8, 3), 'share': 0.28,
+     'colour': '#eef6ff'},
+    {'key': 'magma_sea', 'words': ['brasa', 'fornalha', 'furnace'],
+     'role': 'water', 'ground': ('brush', 'cinders drifting magma'), 'decor': [], 'noise': (9, 3), 'share': 0.25, 'colour': '#d8501a'},
+    {'key': 'night', 'words': ['night', 'noite', 'stars', 'estrelas'],
+     'role': 'water', 'ground': ('brush', 'cinders starry night below'), 'decor': [], 'noise': (9, 3), 'share': 0.25, 'colour': '#0e1638'},
 ]
 JOINERS = ['with', 'com', 'and', 'e', 'plus', 'mais', 'of', 'de', 'do', 'da', 'in', 'em', 'no', 'na', 'over',
            'sobre', 'cheio', 'full', 'some', 'algumas', 'alguns']
@@ -247,10 +269,10 @@ def lua_block(text, name, start=0):
 
 def after_sky(text, start=0):
     """the place after the pair-gated `sky` block (O857), `cryptkit` block (O886), `realms` block (O863), `nature` block
-    (O880) and `skykit` block (O885) of areagen_config.lua, whose own families and themes tables are not the planner's;
+    (O880), `tworealms` block (O1121) and `skykit` block (O885) of areagen_config.lua, whose own families and themes tables are not the planner's;
     `start` when there are none"""
     pos = start
-    for name in ('sky', 'cryptkit', 'realms', 'nature', 'skykit'):
+    for name in ('sky', 'cryptkit', 'realms', 'nature', 'tworealms', 'skykit'):
         try:
             block, bpos = lua_block(text, name, pos)
         except ValueError:
@@ -522,6 +544,12 @@ def build_hunts(kits, pool, concept_keys):
             'monsters': [{'name': n, 'level': l} for l, n in sorted({(l, n) for n, l in pool})]}
 
 
+def read_pieces(path=FORGE_OBJECTS):
+    """{key: (server id, blocks)} of the Forge's object table"""
+    with open(path, encoding='utf-8', newline='') as f:
+        return {r['key']: (int(r['server_id']), r['kind'] in ('solid', 'tall')) for r in csv.DictReader(f)}
+
+
 def build(brushes=None, areagen=None, presets=None, kits=None, trees=None, pool=None):
     brushes = read_brush_grounds() if brushes is None else brushes
     areagen = read_areagen() if areagen is None else areagen
@@ -546,6 +574,13 @@ def build(brushes=None, areagen=None, presets=None, kits=None, trees=None, pool=
                     ids += trees[fam]
                 decor.append({'name': group, 'items': [[i, 1] for i in sorted(ids)], 'density': density,
                               'block': True})
+                continue
+            if group.startswith('piece:'):
+                pieces = read_pieces()
+                if group[6:] not in pieces:
+                    raise ValueError('%s: no object %s' % (c['key'], group[6:]))
+                sid, block = pieces[group[6:]]
+                decor.append({'name': group[6:], 'items': [[sid, 1]], 'density': density, 'block': block})
                 continue
             if group not in kits:
                 raise ValueError('%s: no decor group %s' % (c['key'], group))

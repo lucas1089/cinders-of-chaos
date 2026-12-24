@@ -23,7 +23,7 @@ check    every item id the palettes can use (stock, the water families and the s
          (not every sprite id 0, as pair 51 left the art_items pieces until pair 102, O879), the right kind (grounds are grounds, border pieces are borders, wall pieces
          walls, obstacles and lights block, lights give light, the hole changes the floor, the portal is a
          teleport). Exit code 1 on a problem. With --pair N the pair-gated blocks of the config whose pair is N or lower
-         (sky O857, realms O863, nature O880, skykit O885) join the palettes, as areagen_core.lua merges them for their themes.
+         (sky O857, realms O863, nature O880, tworealms O1121, skykit O885) join the palettes, as areagen_core.lua merges them for their themes.
 preview  OUT_DIR/<id>_z<z>.jpg per floor drawn with the client sprites (tools/map/render.py, scaled), OUT_DIR/<id>_map.png
          in minimap colours with the spawns (red), the boss (magenta), holes (blue), ladders (cyan), the arrival
          (green) and the exit (white), and with --sheet OUT_DIR/contact_sheet.jpg of all of them.
@@ -226,7 +226,7 @@ dofile("data/lib/chaos_dark_tiles.lua")
 local cfg = dofile("data/scripts/chaos/areagen_config.lua")
 local dark = arg[1] == "dark"
 local pair = tonumber(PAIR) or 0
-for _, b in ipairs({"sky", "realms", "nature", "skykit"}) do
+for _, b in ipairs({"sky", "realms", "nature", "tworealms", "skykit"}) do
   local P = cfg[b]
   if P and P.pair <= pair then
     for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
