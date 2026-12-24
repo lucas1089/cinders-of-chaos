@@ -160,8 +160,8 @@ end
 -- ---------------------------------------------------------------- the teaser films (O1114)
 -- what stays on the screen of a film: the map, the health and mana bars, the hotbar with the action bar inside it
 L.KEEP = {gameMapPanel = true, chaosHud = true, ChaosHotbar = true, chaosHotbar = true, gameRootPanel = true}
--- and what goes from inside them: the connection line, the PvP switch and the tester's name on the plate
-L.DROP = {'game_stats', 'pvpSwitch', 'name'}
+-- and what goes from inside them: the connection line, the PvP switch, the server's events and the tester's name on the plate
+L.DROP = {'game_stats', 'pvpSwitch', 'invasionHud', 'miniEventHud', 'name'}
 local cleaning = false
 local function clean()
   local gi = modules.game_interface
@@ -240,6 +240,9 @@ local function run(step)
     -- no names over the heads: the character of the run is called Tester
     local okN = pcall(function() modules.game_interface.getMapPanel():setDrawNames(false) end)
     log('names ' .. (okN and 'off' or 'not switched'))
+    -- nor "Tester says" over it at every spell
+    local okS = pcall(function() modules.client_options.setOption('showSpells', false, true) end)
+    log('spell words ' .. (okS and 'off' or 'not switched'))
     if not cleaning then cleaning = true keepClean() end
   elseif what == 'helper' then
     helperSwitch(step.on)
