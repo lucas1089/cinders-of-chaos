@@ -53,8 +53,8 @@
                   "forest"
                 ],
                 "size": [
-                  144,
-                  120
+                  168,
+                  148
                 ],
                 "minutes": 20,
                 "ruins": 6,
@@ -74,8 +74,8 @@
                   "forest"
                 ],
                 "size": [
-                  168,
-                  96
+                  200,
+                  148
                 ],
                 "minutes": 20,
                 "plateaus": 2
@@ -91,8 +91,8 @@
                   "cave"
                 ],
                 "size": [
-                  96,
-                  96
+                  148,
+                  148
                 ],
                 "floors": 2,
                 "boss": "The Well Ghoul",
@@ -117,7 +117,7 @@
                 ],
                 "size": [
                   200,
-                  168
+                  200
                 ],
                 "minutes": 45,
                 "water": true
@@ -133,8 +133,8 @@
                   "cave"
                 ],
                 "size": [
-                  160,
-                  144
+                  188,
+                  168
                 ],
                 "floors": 2,
                 "minutes": 45,
@@ -158,8 +158,8 @@
                   "forest"
                 ],
                 "size": [
-                  192,
-                  168
+                  200,
+                  200
                 ],
                 "minutes": 45,
                 "ruins": 6,
@@ -177,8 +177,8 @@
                   "catacomb_earth"
                 ],
                 "size": [
-                  144,
-                  144
+                  168,
+                  168
                 ],
                 "floors": 3,
                 "boss": "Grael",
@@ -220,7 +220,7 @@
                 ],
                 "size": [
                   200,
-                  192
+                  200
                 ],
                 "minutes": 50,
                 "ruins": 6,
@@ -237,8 +237,8 @@
                   "crypt"
                 ],
                 "size": [
-                  168,
-                  168
+                  200,
+                  200
                 ],
                 "minutes": 55,
                 "floors": 2
@@ -254,8 +254,8 @@
                   "hall"
                 ],
                 "size": [
-                  144,
-                  168
+                  168,
+                  200
                 ],
                 "floors": 3,
                 "boss": "Velkara",
@@ -307,7 +307,7 @@
                   "sky_isle"
                 ],
                 "size": [
-                  120,
+                  148,
                   200
                 ],
                 "minutes": 30,
@@ -344,8 +344,8 @@
                   "sky_ruin"
                 ],
                 "size": [
-                  192,
-                  168
+                  200,
+                  200
                 ],
                 "boss": "Ithrael",
                 "minutes": 55,
@@ -371,7 +371,7 @@
                 ],
                 "size": [
                   200,
-                  168
+                  200
                 ],
                 "minutes": 55,
                 "plateaus": true
@@ -388,8 +388,8 @@
                   "sky_heaven_hall"
                 ],
                 "size": [
-                  168,
-                  168
+                  200,
+                  200
                 ],
                 "floors": 2,
                 "minutes": 60
@@ -405,8 +405,8 @@
                   "sky_hall"
                 ],
                 "size": [
-                  132,
-                  132
+                  156,
+                  156
                 ],
                 "boss": "Malchior",
                 "minutes": 30
@@ -456,8 +456,8 @@
                   "waste"
                 ],
                 "size": [
-                  144,
-                  192
+                  168,
+                  200
                 ],
                 "minutes": 35,
                 "floors": 2
@@ -475,7 +475,7 @@
                 ],
                 "size": [
                   200,
-                  192
+                  200
                 ],
                 "minutes": 60
               },
@@ -491,8 +491,8 @@
                   "lava"
                 ],
                 "size": [
-                  168,
-                  168
+                  200,
+                  200
                 ],
                 "floors": 3,
                 "boss": "Thraxas",
@@ -517,7 +517,7 @@
                 ],
                 "size": [
                   200,
-                  168
+                  200
                 ],
                 "minutes": 50,
                 "water": true
@@ -534,8 +534,8 @@
                   "sky_heaven_hall"
                 ],
                 "size": [
-                  192,
-                  192
+                  200,
+                  200
                 ],
                 "minutes": 55,
                 "floors": 2
@@ -551,8 +551,8 @@
                   "hell_hall"
                 ],
                 "size": [
-                  132,
-                  132
+                  156,
+                  156
                 ],
                 "boss": "Caelith",
                 "minutes": 40,
@@ -607,7 +607,7 @@
                 ],
                 "size": [
                   200,
-                  160
+                  188
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -629,8 +629,8 @@
                   "cave"
                 ],
                 "size": [
-                  161,
-                  144
+                  188,
+                  168
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -654,7 +654,7 @@
                 ],
                 "size": [
                   200,
-                  150
+                  176
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -680,8 +680,8 @@
                   "swamp"
                 ],
                 "size": [
-                  168,
-                  128
+                  200,
+                  152
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -705,8 +705,8 @@
                   "cave"
                 ],
                 "size": [
-                  176,
-                  136
+                  200,
+                  160
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -729,8 +729,8 @@
                   "swamp"
                 ],
                 "size": [
-                  196,
-                  156
+                  200,
+                  184
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -752,8 +752,8 @@
                   "crypt"
                 ],
                 "size": [
-                  168,
-                  129
+                  200,
+                  152
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -776,8 +776,8 @@
                   "cave"
                 ],
                 "size": [
-                  176,
-                  127
+                  200,
+                  148
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -808,8 +808,8 @@
                   "hall"
                 ],
                 "size": [
-                  168,
-                  128
+                  200,
+                  152
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -833,8 +833,8 @@
                   "forest"
                 ],
                 "size": [
-                  184,
-                  144
+                  200,
+                  168
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -858,8 +858,8 @@
                   "crypt"
                 ],
                 "size": [
-                  176,
-                  136
+                  200,
+                  160
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -883,8 +883,8 @@
                   "cave"
                 ],
                 "size": [
-                  194,
-                  150
+                  200,
+                  176
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -906,8 +906,8 @@
                   "swamp"
                 ],
                 "size": [
-                  176,
-                  140
+                  200,
+                  164
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -930,8 +930,8 @@
                   "ice"
                 ],
                 "size": [
-                  184,
-                  140
+                  200,
+                  164
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -979,8 +979,8 @@
                   "lava"
                 ],
                 "size": [
-                  188,
-                  152
+                  200,
+                  180
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1003,8 +1003,8 @@
                   "waste"
                 ],
                 "size": [
-                  188,
-                  143
+                  200,
+                  168
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1027,8 +1027,8 @@
                   "crypt"
                 ],
                 "size": [
-                  180,
-                  140
+                  200,
+                  164
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1052,8 +1052,8 @@
                   "hall"
                 ],
                 "size": [
-                  176,
-                  136
+                  200,
+                  160
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1076,8 +1076,8 @@
                   "cave"
                 ],
                 "size": [
-                  180,
-                  144
+                  200,
+                  168
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1100,8 +1100,8 @@
                   "swamp"
                 ],
                 "size": [
-                  198,
-                  162
+                  200,
+                  192
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1124,8 +1124,8 @@
                   "ice"
                 ],
                 "size": [
-                  182,
-                  143
+                  200,
+                  168
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1157,7 +1157,7 @@
                 ],
                 "size": [
                   200,
-                  172
+                  200
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1180,8 +1180,8 @@
                   "forest"
                 ],
                 "size": [
-                  186,
-                  149
+                  200,
+                  176
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1204,8 +1204,8 @@
                   "vault"
                 ],
                 "size": [
-                  180,
-                  144
+                  200,
+                  168
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1228,8 +1228,8 @@
                   "sanctum"
                 ],
                 "size": [
-                  180,
-                  144
+                  200,
+                  168
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1251,8 +1251,8 @@
                   "abyss"
                 ],
                 "size": [
-                  184,
-                  150
+                  200,
+                  176
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1274,8 +1274,8 @@
                   "lava"
                 ],
                 "size": [
-                  184,
-                  150
+                  200,
+                  176
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1370,7 +1370,7 @@
                 ],
                 "size": [
                   200,
-                  192
+                  200
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1394,7 +1394,7 @@
                 ],
                 "size": [
                   200,
-                  190
+                  200
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1416,8 +1416,8 @@
                   "cave"
                 ],
                 "size": [
-                  176,
-                  140
+                  200,
+                  164
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1439,8 +1439,8 @@
                   "crypt"
                 ],
                 "size": [
-                  176,
-                  136
+                  200,
+                  160
                 ],
                 "minutes": 60,
                 "monsters": [
@@ -1462,8 +1462,8 @@
                   "abyss"
                 ],
                 "size": [
-                  180,
-                  140
+                  200,
+                  164
                 ],
                 "minutes": 60,
                 "monsters": [

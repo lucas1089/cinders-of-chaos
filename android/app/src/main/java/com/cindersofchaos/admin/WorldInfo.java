@@ -124,7 +124,7 @@ final class WorldInfo {
                             + ("off".equals(r.scripts) ? ". Eventos do mapa base desligados." : ": nada a fazer.") + warn(r);
                 case "installed":
                     return "Mundo " + r.world + " instalado e eventos do mapa base desligados. O servidor ficou "
-                            + "desligado: rode Itens das casas e o wipe antes de ligar." + warn(r);
+                            + "desligado: rode Itens das casas e, pelo shell da VPS, o wipe antes de ligar." + warn(r);
                 case "refused":
                     return "Recusado" + why + ": nada mudou." + start;
                 default:

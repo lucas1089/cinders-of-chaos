@@ -349,6 +349,10 @@
         "braziers": {"type": "boolean", "description": "a light where a trail meets the square or a path (default true in ruins, false in a village)"}
       }
     },
+    "slivers": {
+      "type": "boolean",
+      "description": "open the rock of one or two tiles left between two ways, so no straight sliver of wall stands between them (O1110: the campaign's zones); default false, so a held plan keeps its tiles"
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"
@@ -749,6 +753,10 @@
               "wild"
             ],
             "description": "corridor: straight runs; tunnel: winding; wild: winding with ragged sides, its width swells and narrows (default by biome)"
+          },
+          "direct": {
+            "type": "boolean",
+            "description": "one line from middle to middle, no bend (O1110: the ways of a campaign zone's web; default false: a right-angled way)"
           }
         }
       }

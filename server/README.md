@@ -47083,6 +47083,39 @@ order, so a hunt of level 1000 behind an empty stretch of 300 levels would not b
 - **A black position alone.** `fill_view_black` walks out from the tiles beside the black. A position with none beside it now
   takes the ground of the nearest tile.
 
+## Campaign maps: large and irregular (O1110) (`tools/campaign_shape.py`, `tools/world_campaign.py`, `tools/world_continent.py`)
+
+Owner 2026-12-23: "dê uma olhada em como mapas devem ser irregulares e grandes". Before, a hunt was a camp and one room
+on each other side of its box, joined by straight ways: on the map a letter E or a trident in a square.
+
+**A hunt is a web of rooms** (`campaign_shape.py`). A spine wanders from the side the zone is entered to its far end, one
+to three arms leave it, and 8 to 24 rooms of many sizes (`SIZES`) stand along both. Each room is joined to its
+neighbours by the shortest tree and by 60% (`LOOPS`) of the other neighbour ways, so there are loops to hunt round. The
+boss room hangs off the far end by one way. The best of eight webs is kept (most room, widest span). Deeper floors are
+webs too, inside the middle of the box, joined by the stairs as before. Built zones (crypts, halls, vaults) put the
+middles of their rooms on every ninth row and column, so two halls are one line or far apart. A plateau has a room of its
+own (`f1_h`), and so has the square of ruins (`f1_c`).
+
+**Two planner fields**, both off by default, so a held plan keeps its tiles: `paths[].direct` (one winding line, no
+bend) and `slivers` (rock of one or two tiles between two ways is opened: `areagen_core.lua` `openSlivers`).
+
+**Size.** Every hunt box is 148 to 200 tiles a side (before 96 to 200). The copies of an act stand under it or up to
+`COPY_COLUMNS` = 4 blocks further east, so the world is less tall than before with larger zones.
+
+**The land.** `CLOSE` 14 (before 30) leaves the gulfs and necks between the zones. `noise_field` is made of random
+values on turned lattices, not of five waves: the groves of a continent stood in parallel slanted stripes.
+
+**Large cities.** The quarters leave their grid by up to `QUARTER_MOVE` tiles and stay `QUARTER_KEEP` apart, so streets
+bend; a quarter is 32 x 32 and a district 150 x 150.
+
+**What a larger hunt broke, and the rule now.** A stair down is never put on the foot of the stair up (`area_plan_core.py`
+`layout`): the third floor was cut off. The last pass keeps every tile that changes the floor, the arrival of every hunt
+and what joins them (`reopen_blocked`): a gravel edge on a hill's stair cut its top off. A dungeon's way in by a cave is
+tried round its whole rim (`cave_way`, `CAVE_TRIES`), not at five places.
+
+Positions changed everywhere: the world must be released and installed again (admin app AR > Mapa e conteúdo > Mundo
+gerado). Tests: `campaign_shape_test.py`, `campaign_audit_test.py`, `world_gen_test.py`.
+
 ## Better looking campaign: streets, hell edges, no loose pieces, monster looks (O1101) (`tools/world_campaign.py`, `tools/world_continent.py`, `areagen_config.lua`, `monster_relook_looks.csv`)
 
 Owner 2026-12-23: "Make the visuals look better", then "Inclua tudo". The seven cities, the hunts and every hunt monster were drawn offline with the real pair 121; these are the worst things found that need no new art.
