@@ -6,7 +6,3526 @@
    "first_outfit": 3796,
    "first_effect": 10443,
    "first_missile": 447,
-   "objects": []
+   "objects": [
+    {
+     "key": "ab_floor",
+     "cat": "item",
+     "name": "abyssal basalt",
+     "name_pt": "basalto do abismo",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 86,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 110,
+     "sha256": "47953a5ff66c73809bb6a333d3828fdf55509e33261840abac7ea6a8dd0c61e8"
+    },
+    {
+     "key": "ab_floor_hot",
+     "cat": "item",
+     "name": "smouldering basalt",
+     "name_pt": "basalto em brasa",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": [
+      2,
+      193
+     ],
+     "minimap": 78,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 110,
+     "sha256": "56917fa54930016f0a731240a4703d0eee2bd1b015305fb784284f6a381c91ea"
+    },
+    {
+     "key": "ab_magma",
+     "cat": "item",
+     "name": "drifting magma",
+     "name_pt": "magma à deriva",
+     "kind": "void",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": [
+      4,
+      193
+     ],
+     "minimap": 192,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "f4a39243066690dc06f3da51b0a5b3de2758070740e035cef42b1dffd3f3b57b"
+    },
+    {
+     "key": "ab_magma_n",
+     "cat": "item",
+     "name": "magma edge, north",
+     "name_pt": "borda de magma, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "4a838e7718aa7a1b6533b11fa2f12413422338f518da41b87c03c2a50a8cf85d"
+    },
+    {
+     "key": "ab_magma_e",
+     "cat": "item",
+     "name": "magma edge, east",
+     "name_pt": "borda de magma, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "80a01d6ffe75e88ac72c658a95b0a004b2cd2160ee35ad3ea4a6228a4fc6782d"
+    },
+    {
+     "key": "ab_magma_s",
+     "cat": "item",
+     "name": "magma edge, south",
+     "name_pt": "borda de magma, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "1909aff209e78f20b8f67c5b8bd62fdd9c9610e468563778dbf602414674d0bf"
+    },
+    {
+     "key": "ab_magma_w",
+     "cat": "item",
+     "name": "magma edge, west",
+     "name_pt": "borda de magma, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "1ee673f4ada1d6f67b6b98925e847bac0256a4d4e5d722db9b4d0ec835be2bc7"
+    },
+    {
+     "key": "ab_magma_cnw",
+     "cat": "item",
+     "name": "magma edge, outer north-west",
+     "name_pt": "borda de magma, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "ae120241ad318cf3be2dfde94e76818dbdcf969d33134fd1836e9dd8c1d84998"
+    },
+    {
+     "key": "ab_magma_cne",
+     "cat": "item",
+     "name": "magma edge, outer north-east",
+     "name_pt": "borda de magma, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "7a3f89481561d4c7ba37984cc960a04178f1b5ed7d47a53ef19a6117d973f1c5"
+    },
+    {
+     "key": "ab_magma_csw",
+     "cat": "item",
+     "name": "magma edge, outer south-west",
+     "name_pt": "borda de magma, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "b4d922ae280008291bf69787b6d33bea9e4652aaee59831453256b675189a687"
+    },
+    {
+     "key": "ab_magma_cse",
+     "cat": "item",
+     "name": "magma edge, outer south-east",
+     "name_pt": "borda de magma, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "d68a191cf3d8d4697ebefec55d74625a8b2cf808dab5dbddd956041350aa986d"
+    },
+    {
+     "key": "ab_magma_dnw",
+     "cat": "item",
+     "name": "magma edge, inner north-west",
+     "name_pt": "borda de magma, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "213db2ba0a06c40d4bcd4d4a273a22103c7d26bae3aee49f971386ce59396da3"
+    },
+    {
+     "key": "ab_magma_dne",
+     "cat": "item",
+     "name": "magma edge, inner north-east",
+     "name_pt": "borda de magma, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "a67e1606c474df04e4826c478069f1e54616219dec67cece4089e38c9bedcb4a"
+    },
+    {
+     "key": "ab_magma_dse",
+     "cat": "item",
+     "name": "magma edge, inner south-east",
+     "name_pt": "borda de magma, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "185eaa6793b33b39201cc2d8104434e653e31848b848c4959b0040996befa2a9"
+    },
+    {
+     "key": "ab_magma_dsw",
+     "cat": "item",
+     "name": "magma edge, inner south-west",
+     "name_pt": "borda de magma, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "9e8d68cc03a71c154807131c98305d1d0edba263d01150585f6d928a1e905992"
+    },
+    {
+     "key": "ab_flesh",
+     "cat": "item",
+     "name": "living flesh",
+     "name_pt": "carne viva",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 144,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 130,
+     "sha256": "70efc493cdd6a43ff1afed94dd0f989865f2d54403ec51cf9bd3899c79a468b9"
+    },
+    {
+     "key": "ab_flesh_n",
+     "cat": "item",
+     "name": "living flesh edge, north",
+     "name_pt": "borda de carne viva, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "857001410a09caa545a5f83c887cad033fa19deaf6bec58d9d3be2dbaca5330b"
+    },
+    {
+     "key": "ab_flesh_e",
+     "cat": "item",
+     "name": "living flesh edge, east",
+     "name_pt": "borda de carne viva, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "2f33b756373c40f3fd2389abc66956a40b5b0b3c4e3bbcc1592cb778d29201c6"
+    },
+    {
+     "key": "ab_flesh_s",
+     "cat": "item",
+     "name": "living flesh edge, south",
+     "name_pt": "borda de carne viva, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "3370c120b745e3ca3c5a6991fef6cd3dfdb3ef26c4e05391c3b35f73db9b3890"
+    },
+    {
+     "key": "ab_flesh_w",
+     "cat": "item",
+     "name": "living flesh edge, west",
+     "name_pt": "borda de carne viva, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "4c71635fd5e5578ded8e4808431a92a30a8e27c96f10d37b6af00f81ecc8e8fb"
+    },
+    {
+     "key": "ab_flesh_cnw",
+     "cat": "item",
+     "name": "living flesh edge, outer north-west",
+     "name_pt": "borda de carne viva, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "a3e6a2fe9ecd3bcc2fabbe763b4ee599e553a626aaa83244964a2ef198444bbb"
+    },
+    {
+     "key": "ab_flesh_cne",
+     "cat": "item",
+     "name": "living flesh edge, outer north-east",
+     "name_pt": "borda de carne viva, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "0aedef894c742d99ffa239937e6ae2f360086163dd739767fc99bc3f5339e07b"
+    },
+    {
+     "key": "ab_flesh_csw",
+     "cat": "item",
+     "name": "living flesh edge, outer south-west",
+     "name_pt": "borda de carne viva, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "0daa77885a572e98ba9209ee23798d1879fc28cbf71d2a3963cae6bdc8ac35d5"
+    },
+    {
+     "key": "ab_flesh_cse",
+     "cat": "item",
+     "name": "living flesh edge, outer south-east",
+     "name_pt": "borda de carne viva, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "f75485d1a1268d0751613896e9bf400b52c50f98c37540c5aad39557c4ff5e27"
+    },
+    {
+     "key": "ab_flesh_dnw",
+     "cat": "item",
+     "name": "living flesh edge, inner north-west",
+     "name_pt": "borda de carne viva, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "6668dbc393fa9754ce3fa8eb594237556956098fbf81839a3a10e07ef26e54c2"
+    },
+    {
+     "key": "ab_flesh_dne",
+     "cat": "item",
+     "name": "living flesh edge, inner north-east",
+     "name_pt": "borda de carne viva, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "3ac0970b5d74a917df667b1cc69db80852265fab1857529ca90ebfe395e67fa0"
+    },
+    {
+     "key": "ab_flesh_dse",
+     "cat": "item",
+     "name": "living flesh edge, inner south-east",
+     "name_pt": "borda de carne viva, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "687fdbeb82c3f48e5d9783f9dc6e3f72ac11dc8e2070d9cb585d6ceb6e966268"
+    },
+    {
+     "key": "ab_flesh_dsw",
+     "cat": "item",
+     "name": "living flesh edge, inner south-west",
+     "name_pt": "borda de carne viva, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "58e7704d0158fddc0940c1fc7e6c70176bfcfeff39aef273fa6f8059d1807123"
+    },
+    {
+     "key": "ab_souls",
+     "cat": "item",
+     "name": "ice of the drowned souls",
+     "name_pt": "gelo das almas afogadas",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": [
+      2,
+      107
+     ],
+     "minimap": 45,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 120,
+     "sha256": "ee2f67b5140ede15bc431dc3233205afd51d25cb74f870f4bcbeb1c948c254bd"
+    },
+    {
+     "key": "ab_souls_n",
+     "cat": "item",
+     "name": "soul ice edge, north",
+     "name_pt": "borda de gelo das almas, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "df94b6187d04cca4cf86623e042e3f432d501c536fd1f284344822957b275f24"
+    },
+    {
+     "key": "ab_souls_e",
+     "cat": "item",
+     "name": "soul ice edge, east",
+     "name_pt": "borda de gelo das almas, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "fc021414c1d60284f92c463836fe952388d7b5fef6b47ecd1cda493c0a1b8b9c"
+    },
+    {
+     "key": "ab_souls_s",
+     "cat": "item",
+     "name": "soul ice edge, south",
+     "name_pt": "borda de gelo das almas, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "25d7b81be10b5474bb3927235827cc8a9f96a743afc6be186aa1a84b030ba198"
+    },
+    {
+     "key": "ab_souls_w",
+     "cat": "item",
+     "name": "soul ice edge, west",
+     "name_pt": "borda de gelo das almas, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "1732774f5f7044c6841ea64da62d5b00f81269c842f6046743e941b3705bb1fc"
+    },
+    {
+     "key": "ab_souls_cnw",
+     "cat": "item",
+     "name": "soul ice edge, outer north-west",
+     "name_pt": "borda de gelo das almas, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "e5f7acd680a663ac56d2842317e173b8fdbde3fe54a392ee52188d2209a593f8"
+    },
+    {
+     "key": "ab_souls_cne",
+     "cat": "item",
+     "name": "soul ice edge, outer north-east",
+     "name_pt": "borda de gelo das almas, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "55165c273a5507499d432ca730cedc7c592e73ae293bfaf3f0bf1952fbd4da33"
+    },
+    {
+     "key": "ab_souls_csw",
+     "cat": "item",
+     "name": "soul ice edge, outer south-west",
+     "name_pt": "borda de gelo das almas, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "d217509e7ca65f6a935f8eebfe5a79f288dd9cff3b1f6d0e9f2998c774787318"
+    },
+    {
+     "key": "ab_souls_cse",
+     "cat": "item",
+     "name": "soul ice edge, outer south-east",
+     "name_pt": "borda de gelo das almas, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "1ec0bb40bb27a58c9e59ae7f8917eff3d48b4d2768691a2a12d37cfbd182f7bc"
+    },
+    {
+     "key": "ab_souls_dnw",
+     "cat": "item",
+     "name": "soul ice edge, inner north-west",
+     "name_pt": "borda de gelo das almas, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "8e7bd2cef5146483e09f1a8ab824604db47b2e4a0ad09b1b254e08f7593447a9"
+    },
+    {
+     "key": "ab_souls_dne",
+     "cat": "item",
+     "name": "soul ice edge, inner north-east",
+     "name_pt": "borda de gelo das almas, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "6b07415cda0271a0e4280da6b0c58b29a555d7a6021f8aac15ffc0493b1b1d4b"
+    },
+    {
+     "key": "ab_souls_dse",
+     "cat": "item",
+     "name": "soul ice edge, inner south-east",
+     "name_pt": "borda de gelo das almas, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "7c7478283b79ad1fe4f3261c707721c92bd6eef90c86e07514b10187c6d19fb5"
+    },
+    {
+     "key": "ab_souls_dsw",
+     "cat": "item",
+     "name": "soul ice edge, inner south-west",
+     "name_pt": "borda de gelo das almas, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "3ea441e519928a0e002c70e20725246f21e13609404b1e2f7487e906e7bd9989"
+    },
+    {
+     "key": "ab_grate",
+     "cat": "item",
+     "name": "furnace grate",
+     "name_pt": "grade da fornalha",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": [
+      2,
+      193
+     ],
+     "minimap": 114,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "e880543f53afe7d4e945ffc51a5b71a68790d5a5abdba5eb61a8d8e510bf13f8"
+    },
+    {
+     "key": "as_marble",
+     "cat": "item",
+     "name": "astral marble",
+     "name_pt": "mármore astral",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 129,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 90,
+     "sha256": "e96c51d1d4698f27dfc1b280f48b4d9d58f782afc13525ed011ed1fbf4ed24d9"
+    },
+    {
+     "key": "as_cloud",
+     "cat": "item",
+     "name": "heaped cloud",
+     "name_pt": "nuvem densa",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 215,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 110,
+     "sha256": "d273c1eedc8c5cb96c1bee36d7b8767780fd05d193f387ce547bb78d31567c50"
+    },
+    {
+     "key": "as_cloud_n",
+     "cat": "item",
+     "name": "cloud edge, north",
+     "name_pt": "borda de nuvem, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "93f2f41c55d2db353e597bea8de8974b7069e34cbb4d91a016ad136619e92694"
+    },
+    {
+     "key": "as_cloud_e",
+     "cat": "item",
+     "name": "cloud edge, east",
+     "name_pt": "borda de nuvem, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "80daae03f7a81236a961338b31827cb65b5cfca8d33813498fbfbaa2b87ebf04"
+    },
+    {
+     "key": "as_cloud_s",
+     "cat": "item",
+     "name": "cloud edge, south",
+     "name_pt": "borda de nuvem, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "0302c1f804824d537265c2a508106a80eb1552841ab726e1c573517247f0b25a"
+    },
+    {
+     "key": "as_cloud_w",
+     "cat": "item",
+     "name": "cloud edge, west",
+     "name_pt": "borda de nuvem, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "6156afbfa4528a68f320ca1c989115d60cfd962f4f7cffb599dc1669f7663b7a"
+    },
+    {
+     "key": "as_cloud_cnw",
+     "cat": "item",
+     "name": "cloud edge, outer north-west",
+     "name_pt": "borda de nuvem, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "6d33c010dfc03175ffc3dd60ef46b54727b7885272fdc699c89957912ac61897"
+    },
+    {
+     "key": "as_cloud_cne",
+     "cat": "item",
+     "name": "cloud edge, outer north-east",
+     "name_pt": "borda de nuvem, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "ee6cc024339f5a18d1dd25be282dbd0f576ef24b5c6d74cc9be1d990bc82f7a2"
+    },
+    {
+     "key": "as_cloud_csw",
+     "cat": "item",
+     "name": "cloud edge, outer south-west",
+     "name_pt": "borda de nuvem, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "e3499e4064b3a53b9d85a33d10c23db42028fd199b7f5482fbe05af674807af8"
+    },
+    {
+     "key": "as_cloud_cse",
+     "cat": "item",
+     "name": "cloud edge, outer south-east",
+     "name_pt": "borda de nuvem, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "eee2c6c60d906a9b913697db39bf719bc7424bf704bc3ceb29740565c476f118"
+    },
+    {
+     "key": "as_cloud_dnw",
+     "cat": "item",
+     "name": "cloud edge, inner north-west",
+     "name_pt": "borda de nuvem, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "5e78187febd4e979785940ba2b1c9cda830a7d866bb20377bb790822bd06e6c6"
+    },
+    {
+     "key": "as_cloud_dne",
+     "cat": "item",
+     "name": "cloud edge, inner north-east",
+     "name_pt": "borda de nuvem, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "de689d77561587466d850807feea85660aa7b77dc096a4e2f5033ff7d797947a"
+    },
+    {
+     "key": "as_cloud_dse",
+     "cat": "item",
+     "name": "cloud edge, inner south-east",
+     "name_pt": "borda de nuvem, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "7ebdf1b309fd1d1e3d5ec5dbef53f5e3d46d4397db51763a89f98c40dacf7a88"
+    },
+    {
+     "key": "as_cloud_dsw",
+     "cat": "item",
+     "name": "cloud edge, inner south-west",
+     "name_pt": "borda de nuvem, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "5fee7e10251b6064edf659ebfdf9ba1f15ab51ae5624a2e913155a9d5721faf4"
+    },
+    {
+     "key": "as_stars",
+     "cat": "item",
+     "name": "starry night below",
+     "name_pt": "noite estrelada abaixo",
+     "kind": "void",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 6,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "5a9fc4337f4f4415f5d64de6032d04e1f9e733ebdea761d16ab5b5577d9725df"
+    },
+    {
+     "key": "as_edge_n",
+     "cat": "item",
+     "name": "astral marble edge, north",
+     "name_pt": "beira do mármore astral, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "a087e5fc8e4fe326d88a7e2639550fdcd565e1dd347d8cdbdf679903864d0971"
+    },
+    {
+     "key": "as_edge_e",
+     "cat": "item",
+     "name": "astral marble edge, east",
+     "name_pt": "beira do mármore astral, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "a59e9f9cffc4dba90d6cfc11cc10ec4fa205da796f7d3440d34b6815d6581703"
+    },
+    {
+     "key": "as_edge_s",
+     "cat": "item",
+     "name": "astral marble edge, south",
+     "name_pt": "beira do mármore astral, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "0bf147c6b567168f3352b4ef3288e6f84c28ffebdb4bebc5d39009e3efea8956"
+    },
+    {
+     "key": "as_edge_w",
+     "cat": "item",
+     "name": "astral marble edge, west",
+     "name_pt": "beira do mármore astral, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "e5950a805d9b780128758639021f445aea07bc92fcade1e85c5c8a60c544f73c"
+    },
+    {
+     "key": "as_edge_cnw",
+     "cat": "item",
+     "name": "astral marble edge, outer north-west",
+     "name_pt": "beira do mármore astral, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "8c9c4fc9b49adfabf3719c164f9b578b4e9280153ef769dc0614985100e175a0"
+    },
+    {
+     "key": "as_edge_cne",
+     "cat": "item",
+     "name": "astral marble edge, outer north-east",
+     "name_pt": "beira do mármore astral, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "71a0ed2feae3589a63ce71cf968216b3773de7bb9a47ed46ca89aaf04740c170"
+    },
+    {
+     "key": "as_edge_csw",
+     "cat": "item",
+     "name": "astral marble edge, outer south-west",
+     "name_pt": "beira do mármore astral, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "36c49143e3fbcba6698810dfe01731b3a43badc83cfacef2e06a3cdbf847352c"
+    },
+    {
+     "key": "as_edge_cse",
+     "cat": "item",
+     "name": "astral marble edge, outer south-east",
+     "name_pt": "beira do mármore astral, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "d258fb0f880277539d39ba75a7c22bc4dc89590e30b5b107f6492a4c949a8499"
+    },
+    {
+     "key": "as_edge_dnw",
+     "cat": "item",
+     "name": "astral marble edge, inner north-west",
+     "name_pt": "beira do mármore astral, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "759faefbd052aec7ec718a3ca2816617bf6b0ada9480e76e2a682228348567f2"
+    },
+    {
+     "key": "as_edge_dne",
+     "cat": "item",
+     "name": "astral marble edge, inner north-east",
+     "name_pt": "beira do mármore astral, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "d3d1e1b294bc4ca7f97d0e3c866fc042387339248279389c73a2f7405c216c8f"
+    },
+    {
+     "key": "as_edge_dse",
+     "cat": "item",
+     "name": "astral marble edge, inner south-east",
+     "name_pt": "beira do mármore astral, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "04dafa83d319c24a9c3b95155f9154bfe3a2af66f9022d310c5981c4ff38ce3b"
+    },
+    {
+     "key": "as_edge_dsw",
+     "cat": "item",
+     "name": "astral marble edge, inner south-west",
+     "name_pt": "beira do mármore astral, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "e06f693bed998fb675e28d2f8b2f82f10f45ab387cf6eb2be2e6804e8de15d80"
+    },
+    {
+     "key": "as_edge_n_end",
+     "cat": "item",
+     "name": "astral marble edge, start of the north side",
+     "name_pt": "beira do mármore astral, começo do lado norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "299c7709f5c5af5e9bdb26f31be5a46ebb1cb416dca726cdee3cd4e4534a0252"
+    },
+    {
+     "key": "as_edge_w_end",
+     "cat": "item",
+     "name": "astral marble edge, start of the west side",
+     "name_pt": "beira do mármore astral, começo do lado oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "0790cf1b49dbecc43b0716fb0d13db0c362479b3ccea19296bfe8b603bcf4d5d"
+    },
+    {
+     "key": "ab_bridge_h",
+     "cat": "item",
+     "name": "chain bridge",
+     "name_pt": "ponte de correntes",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": [
+      4,
+      193
+     ],
+     "minimap": 121,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "d798fecf922906e7aff78883ccfb971c061afe577cb3aecd33a5589fa572ebf4"
+    },
+    {
+     "key": "ab_bridge_v",
+     "cat": "item",
+     "name": "chain bridge to the south",
+     "name_pt": "ponte de correntes para o sul",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": [
+      4,
+      193
+     ],
+     "minimap": 121,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "8cd667ba58764b3f752cf0db92edc78d3dd6e0c42c24ae57213c780d0d7aae23"
+    },
+    {
+     "key": "as_bridge_h",
+     "cat": "item",
+     "name": "ivory bridge",
+     "name_pt": "ponte de marfim",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 129,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "6cfbd3d355ab31e2f74e53907fe57e1934b4e6404c864d85b8bdea73ae29b3ec"
+    },
+    {
+     "key": "as_bridge_v",
+     "cat": "item",
+     "name": "ivory bridge to the south",
+     "name_pt": "ponte de marfim para o sul",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 129,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "9a9cd4fc71d106d4aeb59791b023d99227bf93688e750a1556c7ebbd448e71cf"
+    },
+    {
+     "key": "as_bridge_h_end",
+     "cat": "item",
+     "name": "broken ivory bridge",
+     "name_pt": "ponte de marfim quebrada",
+     "kind": "void",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 129,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "3d81b0a4c8c3f9bb1d081ff2d1ea4670c8b108d27150d6b9b64aab0c97018335"
+    },
+    {
+     "key": "as_bridge_v_end",
+     "cat": "item",
+     "name": "broken ivory bridge to the south",
+     "name_pt": "ponte de marfim quebrada para o sul",
+     "kind": "void",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 129,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "1f36cad7411c4be5cffbc4790961572db863ed685b657409a9f8fcb93169c285"
+    },
+    {
+     "key": "as_rainbow_h",
+     "cat": "item",
+     "name": "rainbow bridge",
+     "name_pt": "ponte de arco-íris",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 210,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "58b3a168c92e9847e08ec06fafd86a91d3f0f6e0651f3a58f897c8f50a345c90"
+    },
+    {
+     "key": "as_rainbow_v",
+     "cat": "item",
+     "name": "rainbow bridge to the south",
+     "name_pt": "ponte de arco-íris para o sul",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 210,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "speed": 100,
+     "sha256": "d6d988e81372c2e2cdad8e35ea5f0736d38d36c30a99d4af72127d5ee2436ff5"
+    },
+    {
+     "key": "ab_wall_h",
+     "cat": "item",
+     "name": "black glass wall",
+     "name_pt": "parede de vidro negro",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "4a6d9443ef797b78fd5e0b631d4ac1566a14c6fcc67ad366f7dd86ddf32aeb53"
+    },
+    {
+     "key": "ab_wall_v",
+     "cat": "item",
+     "name": "black glass wall to the south",
+     "name_pt": "parede de vidro negro para o sul",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "221f1b7db81b7268e43118a4e8abd08ab48c018c58cdac6451ac119130afc46a"
+    },
+    {
+     "key": "ab_wall_corner",
+     "cat": "item",
+     "name": "black glass wall corner",
+     "name_pt": "parede de vidro negro, canto",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "cd666eb7bdaab889dbef614d9f88ae80ed40f2388e19d1107219d71a1da7dbf4"
+    },
+    {
+     "key": "ab_wall_pole",
+     "cat": "item",
+     "name": "black glass wall pillar",
+     "name_pt": "parede de vidro negro, pilar",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "79637196e0a2d49a7d6da1983592dae65435e932ab7e1e3072f3f760b0835bc4"
+    },
+    {
+     "key": "ab_ribwall_h",
+     "cat": "item",
+     "name": "rib wall",
+     "name_pt": "parede de costelas",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "5094fae32b2b72c902860f62697982c871a5fceb2dbc2e47f65744b8dda0a9f1"
+    },
+    {
+     "key": "ab_ribwall_v",
+     "cat": "item",
+     "name": "rib wall to the south",
+     "name_pt": "parede de costelas para o sul",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "8a0eb5078ee5b0cf589e0754889013580033596782605933f127b5f221353d92"
+    },
+    {
+     "key": "ab_ribwall_corner",
+     "cat": "item",
+     "name": "rib wall corner",
+     "name_pt": "parede de costelas, canto",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "ac7924bcb3c0e58e087d530991850070c3e42b45a49d65893ed49dab95aa2d26"
+    },
+    {
+     "key": "ab_ribwall_pole",
+     "cat": "item",
+     "name": "rib wall pillar",
+     "name_pt": "parede de costelas, pilar",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "5c512fa2568cb2d3e9528f0585aa985beb67ec9ea3a74df69718f95789ee534c"
+    },
+    {
+     "key": "as_wall_h",
+     "cat": "item",
+     "name": "astral wall",
+     "name_pt": "parede astral",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "5be6ac8e9a573edb615b6e2caccb1fa45d56035930fd820bc4e3cd87944e9eff"
+    },
+    {
+     "key": "as_wall_v",
+     "cat": "item",
+     "name": "astral wall to the south",
+     "name_pt": "parede astral para o sul",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "5c014ccecfa907b15d7c23d739e19bf8d6ee21f14d79ad2b33caae6c5cc7d9a5"
+    },
+    {
+     "key": "as_wall_corner",
+     "cat": "item",
+     "name": "astral wall corner",
+     "name_pt": "parede astral, canto",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "e84b8ce10100b0dca271c482d396e6009afeb3106a2fa925e7356a397c06cb37"
+    },
+    {
+     "key": "as_wall_pole",
+     "cat": "item",
+     "name": "astral wall pillar",
+     "name_pt": "parede astral, pilar",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "c5abb3fda1cc2332469f1ea9dc51cb824a400ef8ad3219889175ef6d937cff1e"
+    },
+    {
+     "key": "ab_skull",
+     "cat": "item",
+     "name": "charred skull",
+     "name_pt": "crânio carbonizado",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "236cb968ffdcd203935e5153800e9d1d38c29e5739c33865c4d8f44b93744227"
+    },
+    {
+     "key": "ab_skull_heap",
+     "cat": "item",
+     "name": "heap of charred skulls",
+     "name_pt": "monte de crânios carbonizados",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "545596bd33fd451fc76dbc021922f55bae62061bbcd68c4c019cab8eda1987f7"
+    },
+    {
+     "key": "ab_spikes",
+     "cat": "item",
+     "name": "iron spikes",
+     "name_pt": "espinhos de ferro",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "878936b30014633021a097db5c5ff63198897ee1d6e3b2130e9b0785b6f3382f"
+    },
+    {
+     "key": "ab_spikes_rust",
+     "cat": "item",
+     "name": "rusted spikes",
+     "name_pt": "espinhos enferrujados",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "71b95597e5c3558e9a5f7e9cdcc929e421e851a05d4d19326e13cb5b8a68e6a1"
+    },
+    {
+     "key": "ab_claws",
+     "cat": "item",
+     "name": "smouldering claw marks",
+     "name_pt": "marcas de garra em brasa",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "ea64a74f956418c8a7a3816838596f20286038dd3e99fefdc8fcaf0d29106e19"
+    },
+    {
+     "key": "ab_gibbet",
+     "cat": "item",
+     "name": "hanging cage",
+     "name_pt": "gaiola pendurada",
+     "kind": "tall",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      4,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "c969ab6a8c729af41227d64007376599914d0e94c0f2e562f8d7346760d6165b"
+    },
+    {
+     "key": "ab_brazier",
+     "cat": "item",
+     "name": "bone brazier",
+     "name_pt": "braseiro de osso",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      7,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "19caad23083993cd5fc7711bde9dc94a0f177060ff3d763603e759a199c5cf11"
+    },
+    {
+     "key": "ab_anvil",
+     "cat": "item",
+     "name": "torturer's anvil",
+     "name_pt": "bigorna do carrasco",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      2,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "4bc7a750dfd821f95061c29c8b81864c3834d2019354036a72a199b7018b1947"
+    },
+    {
+     "key": "ab_eggs",
+     "cat": "item",
+     "name": "pulsing eggs",
+     "name_pt": "ovos pulsantes",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "e7f9c76820e4507e31dc2c7dd23645d69258b5a455a1087cf005791c8cbd2e4f"
+    },
+    {
+     "key": "ab_maw",
+     "cat": "item",
+     "name": "hungry maw",
+     "name_pt": "bocarra faminta",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "2ac29179bff9608db3fdccd17487918d1ec1bdf9cee9cc91460409e754cb6d46"
+    },
+    {
+     "key": "ab_idol",
+     "cat": "item",
+     "name": "bone idol",
+     "name_pt": "ídolo de ossos",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      4,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "ae1b945003f7bd2467af8da33ced68b5963048c44ed0ce55632e953f6c2f7d69"
+    },
+    {
+     "key": "ab_vent",
+     "cat": "item",
+     "name": "spitting vent",
+     "name_pt": "respiradouro de lava",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      6,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "8191056496bc809cd36e8f55ca06b83368c40ad0a61aab127c5b53507abf5e74"
+    },
+    {
+     "key": "ab_ribs",
+     "cat": "item",
+     "name": "ribs of a giant",
+     "name_pt": "costelas de um gigante",
+     "kind": "solid",
+     "w": 3,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "bc4c6a1e6d81edeb44986d403cb2b4a17b8ab359622bc055f1930071789cba19"
+    },
+    {
+     "key": "ab_posts_h",
+     "cat": "item",
+     "name": "chain bridge posts",
+     "name_pt": "postes da ponte de correntes",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "7708beda884b73e77c1bfa9bd2f635c3ccc4d0a3bd2f6647643885631e1cf7c5"
+    },
+    {
+     "key": "ab_posts_v",
+     "cat": "item",
+     "name": "standing chain bridge posts",
+     "name_pt": "postes da ponte de correntes em pé",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "f2d5e3226a7babe7a81b9af0c407a0b9a83d199d8de26d4d04ad142d256f69a2"
+    },
+    {
+     "key": "ab_gate",
+     "cat": "item",
+     "name": "jaw gate",
+     "name_pt": "portão da mandíbula",
+     "kind": "top",
+     "w": 5,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      5,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "a0af4362de41e9a59a78faec5177bc49c039636f2d7793958246619e768acc56"
+    },
+    {
+     "key": "as_column",
+     "cat": "item",
+     "name": "astral column",
+     "name_pt": "coluna astral",
+     "kind": "tall",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "930905ca18da08d71fb8e67c6483aafddbcc20a5a2fe531e0533a6651fee4ef2"
+    },
+    {
+     "key": "as_column_broken",
+     "cat": "item",
+     "name": "broken astral column",
+     "name_pt": "coluna astral quebrada",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "ecffbf523451e99abaef40ce43bc220b7ba96db34dcc815deda1659366f3f067"
+    },
+    {
+     "key": "as_throne",
+     "cat": "item",
+     "name": "throne of dawn",
+     "name_pt": "trono da aurora",
+     "kind": "tall",
+     "w": 4,
+     "h": 4,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      5,
+      17
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "bc2a3d11907185fed5a1ffeea93155f0f62e48dd70152e5b572f93f3b4f485b2"
+    },
+    {
+     "key": "as_lectern",
+     "cat": "item",
+     "name": "lectern of the heavens",
+     "name_pt": "púlpito dos céus",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      3,
+      17
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "8377fe01b4d1914472f4b214843c0b2a02b3ff78d8c2ceae296906871c1a0067"
+    },
+    {
+     "key": "as_bench_h",
+     "cat": "item",
+     "name": "marble bench",
+     "name_pt": "banco de mármore",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "12362d60f922749f6758f325f31514d79206e47263f1072a9fdb57fbf9c9c1b3"
+    },
+    {
+     "key": "as_bench_v",
+     "cat": "item",
+     "name": "long marble bench",
+     "name_pt": "banco de mármore comprido",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "4d533d76e9a289ac5d6696e4bdfcf9caef13f514659881828d5917f631c2089e"
+    },
+    {
+     "key": "as_fountain",
+     "cat": "item",
+     "name": "fountain of light",
+     "name_pt": "fonte de luz",
+     "kind": "solid",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      4,
+      17
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "952415aab8c57a49408e4b75eefe90d0364abbd8a7b39654507f95bd24ee2485"
+    },
+    {
+     "key": "as_harp",
+     "cat": "item",
+     "name": "golden harp",
+     "name_pt": "harpa dourada",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      2,
+      17
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "d828ec1d1671e8b0fb9dd547902f1c7e941b1860a1cd65a8fa30060541c0e5a5"
+    },
+    {
+     "key": "as_brazier",
+     "cat": "item",
+     "name": "starfire brazier",
+     "name_pt": "braseiro de fogo estelar",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      7,
+      17
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "3f5e1998c25da860982be0732ea834f61205ced5904a2135cc9ecfb0f5dabcb9"
+    },
+    {
+     "key": "as_angel",
+     "cat": "item",
+     "name": "praying angel",
+     "name_pt": "anjo em oração",
+     "kind": "tall",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "e018157e07d64deffc78fcf3d0c81b1b43fb3fbca5b7f64688ad13fe160e80a8"
+    },
+    {
+     "key": "as_crystal",
+     "cat": "item",
+     "name": "floating sky shard",
+     "name_pt": "fragmento de céu flutuante",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      5,
+      17
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "dc4cd10d49e71d75c6f63408a8e7c857ffdfe913c161482bd24c9f9a967c0a21"
+    },
+    {
+     "key": "as_lilies",
+     "cat": "item",
+     "name": "urn of lilies",
+     "name_pt": "urna de lírios",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "365ccdb39e61b8d4e287cbc0025088bf6b6a46f043f3fa111bf375e788f7e3da"
+    },
+    {
+     "key": "as_posts_h",
+     "cat": "item",
+     "name": "ivory bridge posts",
+     "name_pt": "postes da ponte de marfim",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "141b51d72e18fa21943d1f2b42142c043fd28eef58b2e0e1adc81142428759af"
+    },
+    {
+     "key": "as_posts_v",
+     "cat": "item",
+     "name": "standing ivory bridge posts",
+     "name_pt": "postes da ponte de marfim em pé",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "1e72288eed10fc967041329eddcb2d444d9d65d3a48e207526c22b3525d0d4eb"
+    },
+    {
+     "key": "as_gate",
+     "cat": "item",
+     "name": "gate of dawn",
+     "name_pt": "portão da aurora",
+     "kind": "top",
+     "w": 5,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      6,
+      17
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "4950f8d51b4b620739d6b1d42652fd8b8fdba56019d79d3fa7b5f47cbd0db18a"
+    },
+    {
+     "key": "as_feathers",
+     "cat": "item",
+     "name": "white feathers",
+     "name_pt": "penas brancas",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_two_realms.py",
+     "owner": "2026-12-24 dono: Faça novos se preciso",
+     "sha256": "b91a4ec0b1ac441686a25fb0eee0266a92ddd396bf48b2df24298cefeaaa0410"
+    }
+   ]
   }
  ]
 }

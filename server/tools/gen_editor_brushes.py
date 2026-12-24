@@ -109,6 +109,8 @@ SKYKIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'sky_kit
 HEAVEN = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'ruined_heaven.csv')
 VOID_LIP = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'void_lip.csv')
 REALMS = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_realms.csv')
+TWO_REALMS = os.path.join(ROOT, 'server', 'data', 'items', 'forge_objects.csv')   # O1121: its ab_* and as_* rows
+REALM_PALETTES = {'ab': 'Cinders abyss', 'as': 'Cinders astral heaven'}
 HEAVEN_PALETTE = 'Cinders ruined heaven'
 REALMS_PALETTE = 'Cinders heaven'
 VOID_LIP_PALETTE = 'Cinders sky void lips'
@@ -537,8 +539,49 @@ def build_sky(hrows, lrows, rrows, scfg, krows, borders, grounds):
         }
 
 
+def read_two_realms(path=TWO_REALMS):
+    """the abyss and the astral heaven (O1121) in the Forge's object table: key, id (server), kind, name"""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return [{'key': r['key'], 'id': int(r['server_id']), 'kind': r['kind'], 'name': r['name']} for r in csv.DictReader(f)
+                if r['key'][:3] in ('ab_', 'as_')]
+
+
+def two_realms_config(path=AREAGEN):
+    """areagen_config.lua `tworealms`: ({family: (z, ground id)}, {family: {under or '*': set}}, {set: {slot: id}})"""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    at = text.find('\n\ttworealms = {')
+    if at < 0:
+        return {}, {}, {}
+    block = text[at:text.find('\n\t},', at)]
+    part = {k: block[block.find('\t\t%s = {' % k):block.find('\t\t%s = {' % after)]
+            for k, after in (('families', 'borders'), ('borders', 'pieces'), ('pieces', 'walls'))}
+    fams = {m[0]: (int(m[1]), int(m[2])) for m in re.findall(r'(\w+) = \{z = (\d+), grounds = \{\{(\d+), 1\}\}', part['families'])}
+    rules = {m[0]: {k.strip('[]"'): v for k, v in re.findall(r'(\S+) = "(\w+)"', m[1])}
+             for m in re.findall(r'(\w+) = \{([^{}]*"\w+")\}', part['borders'])}
+    pieces = {m[0]: {k: int(v) for k, v in re.findall(r'(\w+) = (\d+)', m[1])} for m in re.findall(r'(\w+) = \{(n = [^{}]*)\}', part['pieces'])}
+    return fams, rules, pieces
+
+
+def build_two_realms(trows, cfg, borders, grounds):
+    """one brush a ground of the two realms with the edges the area generator lays (in place)"""
+    fams, rules, pieces = cfg
+    name = {r['id']: NAME_PREFIX + r['name'] for r in trows}
+    for bset, slots in pieces.items():
+        borders[BORDER_PREFIX + bset] = [0] + [slots[s] for s in SLOTS]
+    for fam, (z, gid) in fams.items():
+        rule = rules.get(fam, {})
+        blks = [{'align': 'outer', 'border': BORDER_PREFIX + v, 'to': name[fams[k][1]]} for k, v in sorted(rule.items()) if k != '*']
+        if '*' in rule:
+            blks.append({'align': 'outer', 'border': BORDER_PREFIX + rule['*'], 'to': '*'})
+        grounds[name[gid]] = {'borders': blks, 'friends': [], 'hate_friends': False, 'items': [[gid, 100]], 'lookid': gid, 'optional': '',
+                              'solo_optional': False, 'zorder': z}
+
+
 def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, crows=(), prows=(), hrows=(), lrows=(),
-                  rrows=(), scfg=None):
+                  rrows=(), scfg=None, trows=(), tcfg=None):
     borders, grounds = {}, {}
     for short, g, pieces in families(rows):
         missing = [p for p in PIECE_OF.values() if p not in pieces]
@@ -562,6 +605,8 @@ def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, c
         build_skykit(krows, kcfg, borders, grounds)
     if hrows:
         build_sky(hrows, lrows, rrows, scfg or sky_config(), krows, borders, grounds)
+    if trows:
+        build_two_realms(trows, tcfg or two_realms_config(), borders, grounds)
     for fam, gs, pieces in (crypt_families(crows) if crows else ()):
         key = BORDER_PREFIX + fam
         borders[key] = [0] + [pieces[s] for s in SLOTS]
@@ -592,7 +637,7 @@ def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, c
 
 
 def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=(), drows=(), d4rows=(), wrows=(), hrows=(), lrows=(),
-                   rrows=()):
+                   rrows=(), trows=()):
     def ids(kind):
         return sorted(r['id'] for r in rows if r['kind'] == kind)
     grounds = [g['id'] for _, g, _ in families(rows)]
@@ -638,6 +683,13 @@ def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=(), drows=(), d
         out['raw'][DECOR4_PALETTE % fam] = [r['id'] for r in d4rows if r['family'] == fam]
     if wrows:
         out['raw'][WATERFALLS_PALETTE] = [r['id'] for r in wrows]
+    if trows:
+        floors = {gid for _z, gid in two_realms_config()[0].values()}
+        for side, palette in REALM_PALETTES.items():
+            mine = [r for r in trows if r['key'].startswith(side + '_')]
+            out['terrain'][palette] = [r['id'] for r in mine if r['id'] in floors]
+            out['raw'][palette + ' objects'] = [r['id'] for r in mine if r['id'] not in floors and r['kind'] != 'border']
+            out['raw'][palette + ' border pieces'] = [r['id'] for r in mine if r['kind'] == 'border']
     return out
 
 
@@ -668,7 +720,7 @@ def build_waterfalls(wcfg):
 
 
 def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None, crows=None, prows=None, drows=None,
-            d4rows=None, wrows=None, wcfg=None, hrows=None, lrows=None, rrows=None, scfg=None):
+            d4rows=None, wrows=None, wcfg=None, hrows=None, lrows=None, rrows=None, scfg=None, trows=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
     nrows = nrows if nrows is not None else read_nature()
@@ -684,15 +736,16 @@ def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=Non
     lrows = lrows if lrows is not None else read_void_lip()
     rrows = rrows if rrows is not None else read_realms()
     scfg = scfg if scfg is not None else sky_config()
+    trows = trows if trows is not None else read_two_realms()
     if wcfg is None:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import area_plan_waterfall
         wcfg = area_plan_waterfall.config()
     return {'cinders_waterfalls.json': render(build_waterfalls(wcfg)),
             'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows, prows, hrows,
-                                                                    lrows, rrows, scfg)),
+                                                                    lrows, rrows, scfg, trows)),
             'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows, prows, drows, d4rows, wrows, hrows,
-                                                                      lrows, rrows))}
+                                                                      lrows, rrows, trows))}
 
 
 def main(argv):

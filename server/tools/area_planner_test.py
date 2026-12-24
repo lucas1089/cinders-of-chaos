@@ -698,6 +698,7 @@ ok(not kit_bad, 'decor kits hold no ground, border or edge piece as a standalone
 sc_bad = []
 th = cfg[cfg.index('themes = {'):]
 th = th.replace(cfg[cfg.index('\n\tfamilies = {'):cfg.index('\n\tborders = {')], '')    # the ground families are no scatter rows
+th = _re.sub(r'\n\t\tfamilies = \{.*?\n\t\t\}', '', th, flags=_re.S)    # nor are those of the pair-gated blocks (O1121)
 for n in _re.findall(r'\{(\d{3,5}), \d+\}', th):
     if int(n) in placing:
         sc_bad.append('%s %s' % (n, placing[int(n)]))

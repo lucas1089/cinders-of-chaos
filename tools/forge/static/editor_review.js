@@ -13,7 +13,7 @@
     straight: ['Bordas retas', 3], crumb: ['Migalhas de chão', 2], twin: ['Iguais lado a lado', 1], line: ['Três iguais em fila', 1], bare: ['Chão vazio', 4], crowd: ['Decoração demais', 3],
     dark: ['Escuro', 3], door: ['Porta apertada', 5], black: ['Preto à vista', 8],
   };
-  const BUILT = /flagstone|tile|slate floor|boardwalk|bridge|marble|plaza|mosaic|block|plate|path|carpet|void|open sky|ford|chasm|cobble$|plank|wood|floor/;
+  const BUILT = /flagstone|tile|slate floor|boardwalk|bridge|marble|plaza|mosaic|block|plate|path|carpet|void|open sky|ford|chasm|cobble$|plank|wood|grate|floor/;
   const GROWS = /tree|bush|boulder|rock|plant|fern|mushroom|stalag|crystal|grass|reed|flower|stone_pile|jagged|thorn|snowy_stones|ice_stones|bones|gnarls|claw/;
 
   /** a view of the keys: the ground of each tile, what lies on it, whether one can walk there */

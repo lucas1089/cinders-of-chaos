@@ -125,8 +125,8 @@ int main()
         if (g.name.rfind("cinders ruined heaven ", 0) == 0) ++ruined;
         if (g.name.rfind("cinders heaven realm ", 0) == 0) ++heaven;
     }
-    CHECK(gt.grounds.size() == 58 && nature == 17 && sky == 6 && crypt == 4 && pack == 4 && ruined == 6 && heaven == 9,
-          "12 grounds, 17 library nature grounds, 6 sky kit, 4 crypt kit, 4 pack tile, 6 ruined heaven and 9 heaven grounds");
+    CHECK(gt.grounds.size() == 67 && nature == 17 && sky == 6 && crypt == 4 && pack == 4 && ruined == 6 && heaven == 9,
+          "12 grounds, 17 library nature grounds, 6 sky kit, 4 crypt kit, 4 pack tile, 6 ruined heaven, 9 heaven and 9 abyss and astral heaven grounds (O1121)");
     const int grass = gt.find("cinders thick lush grass"), loam = gt.find("cinders loam");
     CHECK(grass >= 0 && loam >= 0 && gt.grounds[size_t(grass)].zorder > gt.grounds[size_t(loam)].zorder,
           "grass draws over loam");

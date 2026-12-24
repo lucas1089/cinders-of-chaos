@@ -47,7 +47,7 @@ class T(unittest.TestCase):
             with open(os.path.join(d, 'cinders_tilesets.json'), 'w') as f:
                 json.dump(tilesets, f)
             return c.check(d, os.path.join(d, 'a.csv'), nature=nature, skykit=None, crypt_kit=None, pack_tiles=None, pack_decor3=None,
-                           pack_decor4=None, waterfalls=None, heaven=None, void_lip=None, realms=None)
+                           pack_decor4=None, waterfalls=None, heaven=None, void_lip=None, realms=None, two_realms=None)
 
     def test_good(self):
         self.assertEqual(self.run_check(*good()), [])

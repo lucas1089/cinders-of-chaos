@@ -167,6 +167,10 @@ def build_catalog(repo: Path) -> Dict[str, Any]:
     kits = _json(repo / "server" / "tools" / "areaplan" / "decor_kits.json")
     doodads = {k: {"items": [[i, 1] for i in g["ids"]], "block": bool(g.get("block")), "light": bool(g.get("light")),
                    "size": g.get("size", 1), "name": g.get("name", k)} for k, g in kits.get("groups", {}).items()}
+    kit_sets = dict(kits.get("kits", {}))
+    for theme, kit, groups in realm_kits(repo, text):  # the abyss and the astral heaven (O1121): their decoration by the area generator's weights
+        kit_sets[theme] = kit
+        doodads.update(groups)
     scen = _json(ed / "cinders_scenarios.json")
     tilesets = _json(ed / "cinders_tilesets.json")
     palettes: Dict[str, List[int]] = {}
@@ -179,8 +183,35 @@ def build_catalog(repo: Path) -> Dict[str, Any]:
         "slots": list(SLOTS), "borders": borders, "grounds": grounds, "walls": walls, "doodads": doodads, "carpets": carpets,
         "concepts": scen.get("concepts", []), "stopwords": scen.get("stopwords", []), "hunts": scen.get("hunts", {}),
         "shore": scen.get("shore", {}), "palettes": palettes, "pieces": PIECES, "falls": falls,
-        "kits": kits.get("kits", {}), "creatures": creatures(repo),
+        "kits": kit_sets, "creatures": creatures(repo),
     }
+
+
+def realm_kits(repo: Path, text: str) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
+    """[(theme, kit, doodad groups)] of areagen_config.lua `tworealms`: one group a piece, named by the object table"""
+    path = repo / "server" / "data" / "items" / "forge_objects.csv"
+    if not path.is_file():
+        return []
+    with path.open(encoding="utf-8", newline="") as f:
+        rows = {int(r["server_id"]): r for r in csv.DictReader(f)}
+    out = []
+    for block in _lua_blocks(text, "themes"):
+        for theme, t in block.items() if isinstance(block, dict) else ():
+            if theme not in ("burning_abyss", "astral_heaven") or not isinstance(t, dict):
+                continue
+            lists = {"floor": t["decor"]["scatter"], "centre": t["obstacles"]["items"], "wall_side": t["lights"]["items"] + t["obstacles"]["items"],
+                     "rare": t["props"]["items"]}
+            kit: Dict[str, Any] = {}
+            groups: Dict[str, Any] = {}
+            for part, items in lists.items():
+                for i, w in _weights(items):
+                    r = rows.get(i)
+                    if r is None:
+                        continue
+                    kit.setdefault(part, []).append([r["key"], w])
+                    groups[r["key"]] = {"items": [[i, 1]], "block": r["kind"] in ("solid", "tall"), "light": int(r["light_level"]) > 0, "size": 1, "name": r["name"]}
+            out.append((theme, kit, groups))
+    return out
 
 
 def creatures(repo: Path) -> List[Dict[str, Any]]:

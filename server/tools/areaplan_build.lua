@@ -509,6 +509,30 @@ if cfg.nature and (flags.clientPair or 0) >= cfg.nature.pair then
 		desc = "lava caverns: crust and cooled lava between lava, red lava pools, crust slabs and open flames"}
 end
 
+-- the abyss and the astral heaven (O1121): only from the client pair of cfg.tworealms on, alone, like the nature parts
+if cfg.tworealms and (flags.clientPair or 0) >= cfg.tworealms.pair then
+	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
+		for name, d in pairs(cfg.tworealms[part] or {}) do
+			if not cfg[part][name] then
+				cfg[part][name] = d
+			end
+		end
+	end
+	local needs = "client pair " .. cfg.tworealms.pair .. " (install step forgeobjects)"
+	BIOMES.burning_abyss = {kind = "waste", theme = "burning_abyss", z = 10, light = "dim", needs = needs,
+		desc = "the abyss: basalt round a sea of magma, living flesh with egg sacs, the ice of the drowned, spikes, ribs and braziers"}
+	BIOMES.burning_abyss_cave = {kind = "cave", theme = "burning_abyss", z = 11, light = "dim", needs = needs,
+		desc = "caverns of the abyss: basalt and embers between magma, flesh on the floor, gibbets and skulls"}
+	BIOMES.burning_abyss_hall = {kind = "dungeon", theme = "burning_abyss", z = 11, light = "dim", needs = needs,
+		desc = "halls of the abyss: rooms of basalt and furnace grate in walls of black glass, idols and vents"}
+	BIOMES.astral_heaven = {kind = "waste", theme = "astral_heaven", z = 7, light = "bright", needs = needs,
+		desc = "the astral heaven: marble islands over the starry night, heaped cloud, columns, angels and crystals"}
+	BIOMES.astral_heaven_cave = {kind = "cave", theme = "astral_heaven", z = 8, light = "normal", needs = needs,
+		desc = "broken islands of the astral heaven: marble and cloud with the night all round"}
+	BIOMES.astral_heaven_hall = {kind = "dungeon", theme = "astral_heaven", z = 8, light = "normal", needs = needs,
+		desc = "halls of the astral heaven: marble and cloud rooms in white walls with gold, fountains, thrones and harps"}
+end
+
 -- the sky island kit (O885): only from the client pair of cfg.skykit on. The sky parts and the kit parts join cfg (as
 -- areagen_core.lua skyPart does for a def of sky_isle), the O857 / O863 floors get the kit's cloud rim over the kit void,
 -- and planTheme takes sky_ruin / sky_heaven with their kit overlay; a lower pair or none leaves cfg and BIOMES as they were.
