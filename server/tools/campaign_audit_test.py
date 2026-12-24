@@ -280,6 +280,16 @@ ok([f for f in WC.npc_level_faults(world, dict(lv, Nobody=(1, 'test'))) if f.sta
    'an NPC with no stall fails')
 ok([f for f in WC.npc_level_faults(world, dict(lv, **{'Keeper of Trials': (5, 'test')})) if 'Keeper of Trials' in f],
    'an NPC in a city above its start level fails')
+# O1119: the tales of the campaign name the zones, monsters and bosses of the world
+tz = {'campaign': {'zones': [{'name': 'A', 'level': [10, 20], 'monsters': ['Boar'], 'boss': {'name': 'King'}},
+                             {'name': 'B', 'level': [40, 50], 'monsters': ['Wolf']}]}}
+tf = lambda *row: WC.tale_faults(tz, [row])  # noqa: E731
+ok(not tf('t', 10, 'A', 'hunt', ['Boar', 'Wolf']) and not tf('t', 10, 'A', 'boss', ['King']) and not tf('t', 10, 'A', '-', []),
+   'a tale the world can hold')
+ok('no zone' in tf('t', 10, 'C', '-', [])[0] and 'no hunt holds Bear' in tf('t', 10, 'A', 'hunt', ['Boar', 'Bear'])[0] and
+   'start at 40' in tf('t', 10, 'B', 'hunt', ['Wolf'])[0] and 'not the boss' in tf('t', 10, 'B', 'boss', ['King'])[0],
+   'a zone, a monster, a level and a boss the world does not have fail')
+ok(len(WC.tale_targets()) > 60 and all(z and lv for _k, lv, z, _t, _m in WC.tale_targets()), 'tale_targets.lua: a zone and level a row')
 ok(WC.npc_home([('a', 1), ('b', 80), ('c', 300)], 100) == 1 and WC.npc_home([('a', 1), ('b', 80)], 8) == 0,
    'npc_home: the last city at most the start level')
 sh0 = ost['shops'][0]

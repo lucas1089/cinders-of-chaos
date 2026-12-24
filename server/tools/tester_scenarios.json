@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 103,
   "out": 27,
-  "passive": 144,
+  "passive": 145,
   "place": 15,
   "staff": 24
  },
@@ -19451,6 +19451,13 @@
     "lore_data.lua",
     "tales.lua"
    ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "tales_campaign": {
+   "files": [],
    "kind": "passive",
    "opcodes": [],
    "talkactions": [],

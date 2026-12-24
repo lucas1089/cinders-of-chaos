@@ -222,7 +222,7 @@ login, not the caches. Full table: server/README.md "Level milestones (O378)".
 
 ## Tales
 
-Short quests with a story, 37 from level 8 to 2000. Archivist Maelis gives them and closes them. She stands next to
+Short quests with a story, 37 from level 8 to 2000 and, on the campaign map, 13 more from 600 to 2460 (O1119). Archivist Maelis gives them and closes them. She stands next to
 the first temple, placed at startup like the Ascendant Oracle, and shows on the map markers. Steps: kill, visit (stand
 at a hunting mark, revealed on the map), talk (ask a faction leader about "tales"), deliver and report. A chained tale
 opens when the one before it is done. Experience is a share of the next level, measured at most at the top of the
@@ -281,6 +281,9 @@ her for "tales" or the "story" to take the chapter.
 | VIII. The Last Light | 300 | defeat the Archon of the Last Light; tell Warden Ysolde; report | 0.5x, 200,000 gold, 1 Orb of Fate, 550 Vigil reputation |
 | IX. Brine and Ember | 430 | defeat Saltcrown the Eldest Pyrarch; report | 0.4x, 300,000 gold, 1 Orb of Fate, 650 Compact reputation |
 | X. The Founding Stone | 560 | defeat the Pitlord of the Founding Stone; write the last page | 0.4x, 450,000 gold, 2 Orbs of Fate, 800 Vigil reputation |
+
+**On the campaign map (O1119)** the tales tell of its own places and monsters (`tales_campaign_config.lua`), the last chapter of
+Cinderhold also gives the orbiting aura The Ten Pages, and the Reaches have 13 tales: The Ashmaw Tally (600), The Verdant Eye (660), The Marble Debt (730), The Salt Ledger (850), The Moonless King (960), The Last Masque (1090), The Shattered Pane (1440), The Weight of an Oath (1700), The Endless (1920), Those Who Weep (2080), The Hangmen of Soot (2300), The Other End of the Road (2400), The Last Horizon (2460).
 
 Every kill target spawns today, so the tales work before any planned area is placed. Party members within 30 tiles
 on the same floor share a kill. Every text is in English and Brazilian Portuguese: a player says "portugues" to her,

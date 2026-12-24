@@ -302,7 +302,7 @@ eq(CF.cleanLook({ f = 'ember', r = 'star' }).r, 'star', 'with a print')
 eq(CF.cleanLook({ r = 'ashrune' }).r, 'ashrune', 'a particle aura (second set)')
 local nOrbits = 0
 for _ in pairs(CF.ORBITS) do nOrbits = nOrbits + 1 end
-eq(nOrbits, 20, 'twenty orbit arts')
+eq(nOrbits, 21, 'twenty orbit arts and the pages of Cinderhold (O1119)')
 eq(CF.allowed('orbit', { othersOrbits = false }, false), false, 'others hidden')
 eq(CF.allowed('orbit', { othersOrbits = false }, true), true, 'own orbit always')
 eq(CF.allowed('orbit', nil, false), true, 'shown by default')

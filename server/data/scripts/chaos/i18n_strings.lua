@@ -9344,6 +9344,11 @@ return {
 			"Bolhas Tóxicas",
 		["Gold Fountain"] =
 			"Fonte de Ouro",
+		-- O1119: the prize of the Tale of Cinderhold
+		["The Ten Pages"] =
+			"As Dez Páginas",
+		["The ten pages of Cinderhold circle you, still burning"] =
+			"As dez páginas de Cinderhold giram ao seu redor, ainda em chamas",
 		["A white sun ring shines over your kills"] =
 			"Um anel de sol branco brilha sobre as suas mortes",
 		["A white-robed seer with a violet crescent"] =

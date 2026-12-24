@@ -175,10 +175,13 @@ end
 
 -- slots 1..storage.slots live in the first block (+1 + slot state, +21 + slot count); the later slots in the second
 -- block (storage.ext: +0 + n state, +count + n count, n = slot - storage.slots - 1), the slots from storage.forge.first on
--- (the Forge's hunts, O1086) in the third, the same way
+-- (the Forge's hunts, O1086) in the third, from storage.reaches.first on (the Reaches, O1119) in the fourth, the same way
 local function extOf(t)
 	local s = M.cfg().storage
 	local first = s.slots or 19
+	if s.reaches and t.slot >= s.reaches.first then
+		return s.reaches, t.slot - s.reaches.first
+	end
 	if s.forge and t.slot >= s.forge.first then
 		return s.forge, t.slot - s.forge.first
 	end
@@ -582,7 +585,10 @@ function M.problems(cfg)
 		slots[t.slot] = true
 		for _, k in ipairs({M.stateKey(t), M.countKey(t)}) do
 			local inBase = k > s.base + s.lang and k <= s.last
-			local inExt = (s.ext and k >= s.ext.base and k <= s.ext.last) or (s.forge and k >= s.forge.base and k <= s.forge.last)
+			local inExt = false
+			for _, b in ipairs({s.ext or {}, s.forge or {}, s.reaches or {}}) do
+				inExt = inExt or b.base ~= nil and k >= b.base and k <= b.last
+			end
 			if not inBase and not inExt then
 				bad(t, "storage " .. k .. " outside the blocks")
 			end
@@ -756,6 +762,9 @@ function M.rewardLines(t, lang, level)
 	end
 	if r.rep and r.rep > 0 and t.faction then
 		out[#out + 1] = string.format(M.t(ui.rep, lang), r.rep, M.cfg().factions[t.faction] or t.faction)
+	end
+	if r.prize then
+		out[#out + 1] = M.t(r.prize, lang)
 	end
 	if r.book then
 		local e = M.loreEntry(r.book)

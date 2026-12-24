@@ -3556,6 +3556,42 @@ def npc_level_faults(world, levels=None):
                 name, src, start, min(cities, key=lambda c: lv_of[c]), min(lv_of[c] for c in cities)))
     return out
 
+def tale_targets():
+    """[(tale, level, zone, "hunt" / "boss" / "-", [monster])] of tools/tale_targets.lua (tales_campaign_config.lua, O1119)"""
+    import subprocess
+    server = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out = subprocess.run([C.lua_bin(), os.path.join('tools', 'tale_targets.lua')], cwd=server, check=True,
+                         capture_output=True, text=True, encoding='utf-8').stdout
+    rows = [line.split('\t') for line in out.splitlines()]
+    return [(k, int(lv), zone, kind, [m for m in names.split('|') if m]) for k, lv, zone, kind, names in rows]
+
+
+def tale_faults(world, targets=None):
+    """[message]: the tales of the campaign (O1119) name what the world has: the row's zone, a hunt for every monster, one of
+    them no more than a fifth above the tale's level, and the zone's own boss"""
+    zones = world['campaign'].get('zones') or ()
+    by_name = {z['name']: z for z in zones}
+    low = {}
+    for z in zones:
+        for m in z.get('monsters') or ():
+            low[m.lower()] = min(low.get(m.lower(), 1 << 30), z['level'][0])
+    out = []
+    for key, level, zone, kind, names in tale_targets() if targets is None else targets:
+        if zone not in by_name:
+            out.append('%s: no zone "%s" on the world' % (key, zone))
+        elif kind == 'boss':
+            boss = (by_name[zone].get('boss') or {}).get('name')
+            if [boss] != names:
+                out.append('%s: %s is not the boss of %s (%s)' % (key, names[0], zone, boss))
+        elif kind == 'hunt':
+            gone = [m for m in names if m.lower() not in low]
+            if gone:
+                out.append('%s: no hunt holds %s' % (key, ', '.join(gone)))
+            elif min(low[m.lower()] for m in names) > level * 1.2:
+                out.append('%s: a tale of level %d, but its monsters start at %d' % (key, level, min(low[m.lower()] for m in names)))
+    return out
+
+
 def zres_of(areas, area_id):
     return next(a['res'] for a in areas if a['id'] == area_id)
 

@@ -71,6 +71,7 @@ CF.ORBITS = {
   galaxy = { ms = 100 },
   toxic = { ms = 100 },
   coins = { ms = 100 },
+  ledger = { ms = 100 },
 }
 
 -- effect footprints (O649, client pair 75): a footprint look that carries `e` = {id, dx, dy, ms} (a dat effect of the pair) is

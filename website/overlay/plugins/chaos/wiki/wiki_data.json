@@ -54271,7 +54271,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"Something gnaws at the ledgers I keep below the city. The cellars under Cinderhold were dug before the Cinders fell, and the rats there have grown fat on ash and old paper. Go down, see the place with your own eyes, and thin them before they eat the year I was born."
+								"When Cinderhold burned, I loaded my cellars onto one wagon: forty years of ledgers. It broke an axle on the Ash Road. Now the swamplings chew my paper and the boars sleep on it. Find the wagon's trail, then thin them out before they eat the year I was born."
 							]
 						},
 						{
@@ -54292,10 +54292,10 @@
 								[
 									"1",
 									"Go",
-									"Go down into the cellars under Cinderhold (marked on your map)",
+									"Find the wagon's trail on the Ash Road (marked on your map)",
 									"Marked on your map"
 								],
-								["2", "Hunt", "Kill 25 rats of the cellars (Rat, Cave Rat)", "Rat, Cave Rat"],
+								["2", "Hunt", "Kill 25 of the paper eaters (Swampling, Boar)", "Swampling, Boar"],
 								["3", "Report", "Tell the Archivist the ledgers are safe", "Archivist Maelis"]
 							]
 						},
@@ -54324,7 +54324,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"I keep the Chronicle of what the realm does. Older than the Chronicle is my first ledger: the founding of Cinderhold, written by the city's first archivist. The night the Cinders fell, someone tore its ten chapters out, and the pages went where the ash went. One went down a troll's throat in the caves north of the city, and the troll grew clever on it. Bring the page back. The city's tale begins again."
+								"I keep the Chronicle of what the realm does. Older than the Chronicle is my first ledger: the founding of Cinderhold, written by the city's first archivist. The night the Cinders fell the city burned, someone tore the ten chapters out, and the pages went where the ash went. One went down a troll's throat on the Ash Road, and the troll grew clever on it. Bring the page back. The city's tale begins again."
 							]
 						},
 						{
@@ -54346,7 +54346,7 @@
 								[
 									"1",
 									"Elite",
-									"Find Gnawbone the Page-Eater in the troll caves north of Cinderhold (marked on your map) and defeat him",
+									"Defeat Gnawbone the Page-Eater at the marked spot in Ash Road",
 									"Marked on your map"
 								],
 								["2", "Report", "Bring the first page to the Archivist", "Archivist Maelis"]
@@ -54375,7 +54375,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"You found the cellars; now find the road. The Ashen Vigil once lit a lantern on every grave between the towns, so the dead would know the way to rest. The lanterns went out. Ask Warden Ysolde in Cinderhold where the road begins, then put down what walks it."
+								"You found my wagon; now find the road. The Ashen Vigil once lit a lantern on every grave between the towns, so the dead would know the way to rest. At Brenmoor's well the orcs broke the lanterns for the oil, and the war wolves dig where the light is gone. Ask Warden Ysolde where the road begins, then clear it."
 							]
 						},
 						{
@@ -54394,12 +54394,12 @@
 							"cols": ["#", "Step", "What", "Where"],
 							"w": [6, 12, 52, 30],
 							"rows": [
-								["1", "Talk", "Ask Warden Ysolde in Cinderhold about the tale", "Warden Ysolde"],
+								["1", "Talk", "Ask Warden Ysolde in any city about the tale", "Warden Ysolde"],
 								[
 									"2",
 									"Hunt",
-									"Put down 30 of the restless dead (Skeleton, Skeleton Warrior, Ghost, Tarnished Spirit, Ghoul)",
-									"Skeleton, Skeleton Warrior, Ghost, Tarnished Spirit, Ghoul"
+									"Clear the graves at Brenmoor Well: 30 diggers and thieves (War Wolf, Orc Spearman)",
+									"War Wolf, Orc Spearman"
 								],
 								["3", "Report", "Tell the Archivist how far the road goes", "Archivist Maelis"]
 							]
@@ -54429,7 +54429,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"Trolls have learned to charge a toll on the roads the Compact's wagons use, and they collect it in teeth. Forgemaster Brannoc in Mirewake wants the roads open and a count he can trust. Break the toll gangs, then tell him yourself; he believes no one's ink but his own."
+								"Trolls have learned to charge a toll on the roads the Compact's wagons use, from the Ash Road to Varn's Fields, and they collect it in teeth. Forgemaster Brannoc wants the roads open and a count he can trust. Break the toll gangs, then tell him yourself; he believes no one's ink but his own."
 							]
 						},
 						{
@@ -54450,13 +54450,13 @@
 								[
 									"1",
 									"Hunt",
-									"Break the toll gangs: 35 trolls (Troll, Swamp, Mountain, Frost or Island Troll)",
-									"Troll, Swamp Troll, Mountain Troll, Frost Troll, Island Troll"
+									"Break the toll gangs: 35 trolls (Troll Champion on the Ash Road, Troll Legionnaire in Varn's Fields)",
+									"Troll Champion, Troll Legionnaire"
 								],
 								[
 									"2",
 									"Talk",
-									"Tell Forgemaster Brannoc in Mirewake about the tale",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
 									"Forgemaster Brannoc"
 								],
 								["3", "Report", "Bring Brannoc's word to the Archivist", "Archivist Maelis"]
@@ -54477,7 +54477,7 @@
 				},
 				{
 					"id": "quest:tale:anvildeep_deserters",
-					"name": "The Deserters of Anvildeep",
+					"name": "The Deserters of the Mines",
 					"sub": "Tale, level 20+: Archivist Maelis",
 					"color": "#f0d27a",
 					"group": "tale",
@@ -54485,7 +54485,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"A company of dwarves broke their oath to the obsidian forges and took a mine with them. The Compact calls it theft; the dwarves call it a strike. I call it a page I want written. Find their tunnels near Anvildeep and end the strike the way the Compact ends everything."
+								"A company of dwarves broke their oath to the obsidian forges and took a mine with them. The Compact calls it theft; the dwarves call it a strike. I call it a page I want written. Their trail crosses Varn's Fields and ends in the Cracked Mines. End the strike the way the Compact ends everything."
 							]
 						},
 						{
@@ -54506,14 +54506,14 @@
 								[
 									"1",
 									"Go",
-									"Find the deserters' tunnels near Anvildeep (marked on your map)",
+									"Find the deserters' trail in Varn's Fields (marked on your map)",
 									"Marked on your map"
 								],
 								[
 									"2",
 									"Hunt",
-									"Defeat 40 deserters (Dwarf, Dwarf Soldier, Dwarf Guard, Dwarf Geomancer)",
-									"Dwarf Soldier, Dwarf Guard, Dwarf Geomancer, Dwarf"
+									"Defeat 40 deserters and the guards they shaped, in the Cracked Mines (Dwarf Geomancer, Clay Guardian)",
+									"Dwarf Geomancer, Clay Guardian"
 								],
 								["3", "Report", "Tell the Archivist how the strike ended", "Archivist Maelis"]
 							]
@@ -54542,7 +54542,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The second page speaks of a bell cast from the founders' first fire. The Ashen Vigil rang it for every death in the young city. Warden Ysolde will know where it hung. A gargoyle carried the page to its roost south of the city and guards it as if it were its own heart."
+								"The second page speaks of a bell cast from the founders' first fire. The Ashen Vigil rang it for every death in the young city. Warden Ysolde will know where it hung. A gargoyle carried the page off to Varn's Fields and guards it there as if it were its own heart."
 							]
 						},
 						{
@@ -54562,11 +54562,11 @@
 							"cols": ["#", "Step", "What", "Where"],
 							"w": [6, 12, 52, 30],
 							"rows": [
-								["1", "Talk", "Ask Warden Ysolde in Cinderhold about the tale", "Warden Ysolde"],
+								["1", "Talk", "Ask Warden Ysolde in any city about the tale", "Warden Ysolde"],
 								[
 									"2",
 									"Elite",
-									"Find the Old Bellwarden at the gargoyle roost (marked on your map) and break it",
+									"Defeat Old Bellwarden at the marked spot in Varn's Fields",
 									"Marked on your map"
 								],
 								["3", "Report", "Bring the second page to the Archivist", "Archivist Maelis"]
@@ -54587,7 +54587,7 @@
 				},
 				{
 					"id": "quest:tale:rime_giants",
-					"name": "Rime and Ruin",
+					"name": "The Eaten Harvest",
 					"sub": "Tale, level 25+: Archivist Maelis",
 					"color": "#f0d27a",
 					"group": "tale",
@@ -54595,7 +54595,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The frost giants of the north have come down from their halls and trampled the Thornbound Circle's winter groves. Elder Bramwyn asked me for someone who does not mind the cold. Walk into the giants' halls near Rimeholt, drive them back, then let Bramwyn in Thornmere hear it from you."
+								"Varn's Fields fed three towns. Then the Tithe took the farmers, and the chitterkin took the grain. The Thornbound Circle hid its last seed under those furrows, and the swarm is digging. Elder Bramwyn asked me for someone who does not mind the legs. Walk the fields, break the swarm, then let Bramwyn hear it from you."
 							]
 						},
 						{
@@ -54616,16 +54616,11 @@
 								[
 									"1",
 									"Go",
-									"Enter the giants' halls near Rimeholt (marked on your map)",
+									"Walk the eaten furrows of Varn's Fields (marked on your map)",
 									"Marked on your map"
 								],
-								[
-									"2",
-									"Hunt",
-									"Drive back 40 frost giants (Frost Giant, Frost Giantess)",
-									"Frost Giant, Frost Giantess"
-								],
-								["3", "Talk", "Tell Elder Bramwyn in Thornmere about the tale", "Elder Bramwyn"],
+								["2", "Hunt", "Break the swarm: 40 Chitterkin", "Chitterkin"],
+								["3", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
 								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -54645,7 +54640,7 @@
 				},
 				{
 					"id": "quest:tale:stone_watchers",
-					"name": "The Stone Watchers",
+					"name": "The Watchers of Varn",
 					"sub": "Tale, level 30+: Archivist Maelis",
 					"color": "#f0d27a",
 					"group": "tale",
@@ -54653,7 +54648,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The Lantern Road ends at a roost of gargoyles. The Vigil carved them to watch over the graves; the Cinders woke them, and now they watch for the living instead. Find the roost, break the watchers and the dead they guard."
+								"The Lantern Road runs on into Varn's Fields. The Vigil paid men there to watch the graves; when the pay stopped, they kept the spades and sold what they watched. Someone buys the dead by the cartload. Find the watchers' post and break them."
 							]
 						},
 						{
@@ -54675,16 +54670,11 @@
 								[
 									"1",
 									"Go",
-									"Find the gargoyle roost at the road's end (marked on your map)",
+									"Find the watchers' post in Varn's Fields (marked on your map)",
 									"Marked on your map"
 								],
-								[
-									"2",
-									"Hunt",
-									"Break 40 watchers and their dead (Gargoyle, Zombie, Stone Golem)",
-									"Gargoyle, Zombie, Stone Golem"
-								],
-								["3", "Report", "Tell the Archivist what the watchers guarded", "Archivist Maelis"]
+								["2", "Hunt", "Break 40 of the grave sellers (Bandit)", "Bandit"],
+								["3", "Report", "Tell the Archivist who buys the dead", "Archivist Maelis"]
 							]
 						},
 						{
@@ -54711,7 +54701,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The open graves lead to a circle of necromancers who think the Cinders were a gift. They raise bonebeasts from the Vigil's own dead, and a lich and a banshee keep their books. Go to the circle, end its servants, then its keepers. Bring me whatever they were writing."
+								"The carts end in the Cracked Mines, in a circle that thinks the Cinders were a gift. The necromancers who drew it are gone; the geomancers they taught mix the Vigil's dead into clay and give the clay a name, and stone woken by that work keeps the books. Go to the circle, end its servants, then its keepers. Bring me whatever they were writing."
 							]
 						},
 						{
@@ -54722,7 +54712,7 @@
 								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
 								["Level", "40 or more (written for 40 to 90)"],
 								["Faction", "The Ashen Vigil"],
-								["After", "The Stone Watchers"]
+								["After", "The Watchers of Varn"]
 							]
 						},
 						{
@@ -54730,14 +54720,24 @@
 							"cols": ["#", "Step", "What", "Where"],
 							"w": [6, 12, 52, 30],
 							"rows": [
-								["1", "Go", "Find the grave circle (marked on your map)", "Marked on your map"],
+								[
+									"1",
+									"Go",
+									"Find the grave circle in the Cracked Mines (marked on your map)",
+									"Marked on your map"
+								],
 								[
 									"2",
 									"Hunt",
-									"End 40 of the circle's servants (Necromancer, Bonebeast)",
-									"Necromancer, Bonebeast"
+									"End 40 of the circle's servants (Dwarf Geomancer, Clay Guardian)",
+									"Dwarf Geomancer, Clay Guardian"
 								],
-								["3", "Hunt", "End 15 keepers of its books (Lich, Banshee)", "Lich, Banshee"],
+								[
+									"3",
+									"Hunt",
+									"End 15 keepers of its books (Massive Earth Elemental, Enraged Crystal Golem)",
+									"Massive Earth Elemental, Enraged Crystal Golem"
+								],
 								["4", "Report", "Bring the circle's pages to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -54767,7 +54767,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The walls of Cinderhold were mortared with dragon ash, the third page says; the Cinderforge Compact still swears by the recipe. An old dragon in the east, the one the Compact calls Ashmaw, swallowed the page with the mortar-masters who carried it. Take the page back, and enough ash from its kin for the Compact's kilns."
+								"The walls of Cinderhold were mortared with dragon ash, the third page says; the Cinderforge Compact still swears by the recipe. Ashmaw, the old dragon who swallowed the page with the mortar-masters, sleeps in the Cracked Mines, and his heat wakes the stone. Take the page back, and enough of that burnt stone for the Compact's kilns."
 							]
 						},
 						{
@@ -54790,14 +54790,14 @@
 								[
 									"1",
 									"Elite",
-									"Find Ashmaw the Mortar-Wyrm at the Dragon Scar (marked on your map) and slay it",
+									"Defeat Ashmaw the Mortar-Wyrm at the marked spot in The Cracked Mines",
 									"Marked on your map"
 								],
 								[
 									"2",
 									"Hunt",
-									"Gather ash for the kilns: slay 20 of its kin (Dragon, Dragon Hatchling)",
-									"Dragon, Dragon Hatchling"
+									"Gather burnt stone for the kilns: break 20 that his heat woke (Earth Elemental, Massive Earth Elemental, Enraged Crystal Golem)",
+									"Massive Earth Elemental, Earth Elemental, Enraged Crystal Golem"
 								],
 								["3", "Report", "Bring the third page to the Archivist", "Archivist Maelis"]
 							]
@@ -54826,7 +54826,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The Veiled Choir counts dragons the way farmers count clouds: to know what the year will bring. Their count is old. Find the lair near Ashstrand, thin the brood so the count means something, then tell Cantor Velith in Bellwatch what you saw."
+								"The Veiled Choir counts dragons the way farmers count clouds: to know what the year will bring. No one sees the brood that burned the Tithed Villages, but brimstone bugs only hatch in fresh dragon ash, and the spiders grow fat on them. Count the ash. Thin what lives in it, then tell Cantor Velith what you saw."
 							]
 						},
 						{
@@ -54847,16 +54847,16 @@
 								[
 									"1",
 									"Go",
-									"Find the dragon lair near Ashstrand (marked on your map)",
+									"Find the burned square of the Tithed Villages (marked on your map)",
 									"Marked on your map"
 								],
 								[
 									"2",
 									"Hunt",
-									"Thin the brood: 40 dragons (Dragon, Dragon Hatchling)",
-									"Dragon, Dragon Hatchling"
+									"Thin the ash brood: 40 kills (Brimstone Bug, Giant Spider)",
+									"Brimstone Bug, Giant Spider"
 								],
-								["3", "Talk", "Tell Cantor Velith in Bellwatch about the tale", "Cantor Velith"],
+								["3", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
 								["4", "Report", "Bring the new count to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -54886,7 +54886,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"Lizard legions marched with the founders once, sworn to the city for a share of its fire. The fourth page holds their oath. Their warlord broke it the night the Cinders fell, and his heirs keep the page as a trophy. Forgemaster Brannoc kept the Compact's copy of that oath; ask him what it was worth."
+								"Lizard legions marched with the founders once, sworn to the city for a share of its fire. The fourth page holds their oath. Their warlord broke it the night the Cinders fell, and now his heir sells his spears to the Tithe Fortress and keeps the page as a trophy. Forgemaster Brannoc kept the Compact's copy of that oath; ask him what it was worth."
 							]
 						},
 						{
@@ -54909,13 +54909,13 @@
 								[
 									"1",
 									"Talk",
-									"Ask Forgemaster Brannoc in Mirewake about the tale",
+									"Ask Forgemaster Brannoc in Brenmoor Camp about the tale",
 									"Forgemaster Brannoc"
 								],
 								[
 									"2",
 									"Elite",
-									"Find Sskareth the Oathbreaker among the lizard legions (marked on your map) and defeat him",
+									"Defeat Sskareth the Oathbreaker at the marked spot in Tithe Fortress",
 									"Marked on your map"
 								],
 								["3", "Report", "Bring the fourth page to the Archivist", "Archivist Maelis"]
@@ -54966,10 +54966,10 @@
 								[
 									"1",
 									"Hunt",
-									"End 40 of the moon-sick (Werewolf, Werebear, Werebadger, Wereboar, Werelion, Werelioness)",
-									"Werewolf, Werebear, Werebadger, Wereboar, Werelion, Werelioness"
+									"End 40 of the moon-sick round the Tithe Fortress (Werewolf, Werebear)",
+									"Werewolf, Werebear"
 								],
-								["2", "Talk", "Tell Elder Bramwyn in Thornmere about the tale", "Elder Bramwyn"],
+								["2", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
 								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -54991,7 +54991,7 @@
 				},
 				{
 					"id": "quest:tale:dragon_lords",
-					"name": "Lords of the Brood",
+					"name": "The Brood's Tithe",
 					"sub": "Tale, level 70+: Archivist Maelis",
 					"color": "#f0d27a",
 					"group": "tale",
@@ -54999,7 +54999,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The census named the lords of the brood: the great red ones and the white ones of the ice. The Choir wants them fewer, and I want rune shards to bind the pages, since dragon fire eats ordinary glue. Hunt the lords and bring me the shards."
+								"The dragons do not burn the villages for sport. They burn the ones that do not pay. The Tithe Fortress collects gold and cattle for the lords of the brood, and its sludgebrass men carry the carts. Break the carriers and bring me rune shards to bind the pages, since dragon fire eats ordinary glue."
 							]
 						},
 						{
@@ -55021,8 +55021,8 @@
 								[
 									"1",
 									"Hunt",
-									"Hunt 30 lords of the brood (Dragon Lord, Frost Dragon and their hatchlings)",
-									"Dragon Lord, Dragon Lord Hatchling, Frost Dragon, Frost Dragon Hatchling"
+									"Break 30 carriers of the tithe in the Tithe Fortress (Sludgebrass Bandit)",
+									"Sludgebrass Bandit"
 								],
 								["2", "Deliver", "Bring 10 rune shards to the Archivist", "Archivist Maelis"]
 							]
@@ -55051,7 +55051,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The marsh near Brassgate has a mother. Every head you cut from her children grows back as two, and the bog raiders feed them. The moon-sick were running from her. Go into the marsh and cut until the count runs the other way."
+								"Something in the canals under Ostenvale's suburbs has a hundred children. By night they walk up the steps with a crocodile's head or a lioness's, and in the morning a street is empty. The moon-sick were running from her. Find the steps and cut until the count runs the other way."
 							]
 						},
 						{
@@ -55073,14 +55073,14 @@
 								[
 									"1",
 									"Go",
-									"Enter the hydra marsh near Brassgate (marked on your map)",
+									"Find the canal steps in Ostenvale's suburbs (marked on your map)",
 									"Marked on your map"
 								],
 								[
 									"2",
 									"Hunt",
-									"Cut down 40 of the marsh's children (Hydra, Bog Raider)",
-									"Hydra, Bog Raider"
+									"Cut down 40 of the hundred children (Werecrocodile, Werelioness)",
+									"Werecrocodile, Werelioness"
 								],
 								["3", "Report", "Tell the Archivist the count", "Archivist Maelis"]
 							]
@@ -55109,7 +55109,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The Vigil's bells ring by themselves now, deep under Slagdelve, where the lost souls walk in a ring and the betrayed follow them. Warden Ysolde wants the bells quiet. Quiet the souls, then tell her the bells can rest."
+								"The Vigil's bells ring by themselves now over Ostenvale's suburbs. The stone devourers came up through the graveyard and eat the headstones, and a soul whose name is eaten walks all night looking for it. Warden Ysolde wants the bells quiet. Break the devourers, then tell her the names are safe."
 							]
 						},
 						{
@@ -55130,10 +55130,10 @@
 								[
 									"1",
 									"Hunt",
-									"Quiet 50 souls (Lost Soul, Betrayed Wraith)",
-									"Lost Soul, Betrayed Wraith"
+									"Break 50 Stone Devourers among the graves of Ostenvale's suburbs",
+									"Stone Devourer"
 								],
-								["2", "Talk", "Tell Warden Ysolde in Cinderhold about the tale", "Warden Ysolde"],
+								["2", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
 								["3", "Report", "Bring Ysolde's warning to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -55161,7 +55161,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The fifth page is a hymn, the first song sung in Cinderhold. The Veiled Choir lost it, and something else learned it: in the east a horror sings it backwards, and those who hear it choke. Ask Cantor Velith what the hymn was; then silence the thing that stole it."
+								"The fifth page is a hymn, the first song sung in Cinderhold. The Veiled Choir lost it, and something else learned it: in Ostenvale's suburbs a horror sings it backwards, and those who hear it choke. Ask Cantor Velith what the hymn was; then silence the thing that stole it."
 							]
 						},
 						{
@@ -55181,11 +55181,11 @@
 							"cols": ["#", "Step", "What", "Where"],
 							"w": [6, 12, 52, 30],
 							"rows": [
-								["1", "Talk", "Ask Cantor Velith in Bellwatch about the tale", "Cantor Velith"],
+								["1", "Talk", "Ask Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
 								[
 									"2",
 									"Elite",
-									"Find the Hymn That Chokes among the eastern horrors (marked on your map) and silence it",
+									"Defeat The Hymn That Chokes at the marked spot in Ostenvale Suburbs",
 									"Marked on your map"
 								],
 								["3", "Report", "Bring the fifth page to the Archivist", "Archivist Maelis"]
@@ -55215,7 +55215,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"Before the Sepulchre had its Sovereign, the Bone Court had its own: archers who never miss, berserkers who never tire, masters who never forget an insult. They have risen in the west. Break the court and bring me rune shards; I will seal its records so it cannot rise a third time."
+								"Under Ostenvale, long before the cathedral, the Bone Court had a crown of its own: warriors who never tire and never forget an insult. They have risen in the Blackember Catacombs. Break the court and bring me rune shards; I will seal its records so it cannot rise a third time."
 							]
 						},
 						{
@@ -55237,8 +55237,8 @@
 								[
 									"1",
 									"Hunt",
-									"Break 50 of the Bone Court (Bone Archer, Berserker, Slicer, Warrior, Master)",
-									"Bone Archer, Bone Berserker, Bone Slicer, Bone Warrior, Bone Master"
+									"Break 50 of the Bone Court in the Blackember Catacombs (Bone Warrior)",
+									"Bone Warrior"
 								],
 								["2", "Deliver", "Bring 15 rune shards to seal the records", "Archivist Maelis"]
 							]
@@ -55269,7 +55269,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"Even demons have exiles. The outcasts near Nightwrack were thrown out of something deeper, and they sell what they know to anyone with steel. The Compact would rather they sold nothing. End the outcasts and their torturers, then tell Forgemaster Brannoc the market is closed."
+								"Even demons have exiles. The outcasts of the pit kept a market in the Blackember Catacombs and sold what they knew to anyone with steel. The sellers are gone. Their feral guards stayed, and so did their parrots, which still shout every secret and its price. The Compact would like silence. Then tell Forgemaster Brannoc the market is closed."
 							]
 						},
 						{
@@ -55290,13 +55290,13 @@
 								[
 									"1",
 									"Hunt",
-									"End 50 of the pit's exiles (Demon Outcast, Dark Torturer, Hellspawn)",
-									"Demon Outcast, Dark Torturer, Hellspawn"
+									"Close the market: 50 guards and criers (Feral Werecrocodile, Angry Parrot)",
+									"Feral Werecrocodile, Angry Parrot"
 								],
 								[
 									"2",
 									"Talk",
-									"Tell Forgemaster Brannoc in Mirewake about the tale",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
 									"Forgemaster Brannoc"
 								],
 								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
@@ -55326,7 +55326,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The sixth page was never written. The first archivist died with her quill in hand, and the quill went on writing without her, in a library across the western sea. It writes the city's tale wrong, and the books there believe it. Break the quill and bring me what it wrote."
+								"The sixth page was never written. The first archivist died with her quill in hand, and the quill went on writing without her, in the library of Ostenvale Cathedral. It writes the city's tale wrong, and the books there believe it. Break the quill and bring me what it wrote."
 							]
 						},
 						{
@@ -55349,7 +55349,7 @@
 								[
 									"1",
 									"Elite",
-									"Find the Founder's Quill in the drowned library (marked on your map) and break it",
+									"Defeat The Founder's Quill at the marked spot in Ostenvale Cathedral",
 									"Marked on your map"
 								],
 								["2", "Report", "Bring the sixth page to the Archivist", "Archivist Maelis"]
@@ -55379,7 +55379,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The lords you hunted did not all stay dead. Under Nightwrack their bones fly again, with the flayers that serve them, and the black dragons come to feed on what is left. Find the boneyard, end the unburied, then the black ones. The census must count the dead too."
+								"The tithe carts you broke were not the end of the road. The gold went to the brood, and the dead went to Ostenvale Cathedral, where black dragons roost in the nave and grimeleeches drink what they leave. Find the nave, end the leeches, then the black ones. The census must count the dead too."
 							]
 						},
 						{
@@ -55390,7 +55390,7 @@
 								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
 								["Level", "160 or more (written for 160 to 260)"],
 								["Faction", "The Veiled Choir"],
-								["After", "Lords of the Brood"]
+								["After", "The Brood's Tithe"]
 							]
 						},
 						{
@@ -55401,15 +55401,10 @@
 								[
 									"1",
 									"Go",
-									"Find the dragons' boneyard under Nightwrack (marked on your map)",
+									"Find the dragons' roost in Ostenvale Cathedral (marked on your map)",
 									"Marked on your map"
 								],
-								[
-									"2",
-									"Hunt",
-									"End 40 of the unburied (Undead Dragon, Hellflayer)",
-									"Undead Dragon, Hellflayer"
-								],
+								["2", "Hunt", "End 40 Grimeleeches that drink from the unburied", "Grimeleech"],
 								["3", "Hunt", "End 15 Black Dragons that feed there", "Black Dragon"],
 								["4", "Report", "Bring the count of the dead to the Archivist", "Archivist Maelis"]
 							]
@@ -55438,7 +55433,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"A chapel sank into the marsh the night the Cinders fell. Its monks sang the dead asleep for a hundred years; now the dead sing back, and the song walks. The Ashen Vigil wants it silenced, and I want to know the words. Break the choir: forty of its singers."
+								"A choir of monks sang the dead asleep for a hundred years, up where the Firmament keeps its gardens. The night the Cinders fell they lost the tune; now the dead sing back, and the song walks from the gardens to the choir halls. The Ashen Vigil wants it silenced, and I want to know the words. Break the choir: forty of its singers."
 							]
 						},
 						{
@@ -55459,8 +55454,8 @@
 								[
 									"1",
 									"Hunt",
-									"Silence 40 of the choir's dead (Deathrattle, Skullshade, Bonecleaver, Doombone, Blackblade)",
-									"Deathrattle, Skullshade, Bonecleaver, Doombone, Blackblade"
+									"Silence 40 of the choir's dead (Shadowreaper in the Gardens of the Firmament, Bonecleaver in the Choir Halls)",
+									"Shadowreaper, Bonecleaver"
 								],
 								["2", "Report", "Tell the Archivist what they sang", "Archivist Maelis"]
 							]
@@ -55491,7 +55486,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The seventh page tells of the founders' first winter, when the Thornbound Circle kept the city alive with seed and root. A hydra in the frozen far west ate that winter's stores and the page with them, and it has not been warm there since. Elder Bramwyn remembers the seed; ask him, then end the hydra."
+								"The seventh page tells of the founders' first winter, when the Thornbound Circle kept the city alive with seed and root. A hydra ate that winter's stores and the page with them, and climbed out of reach: it nests in the Servants' Halls of the Firmament, and frost follows it. Elder Bramwyn remembers the seed; ask him, then end the hydra."
 							]
 						},
 						{
@@ -55511,11 +55506,11 @@
 							"cols": ["#", "Step", "What", "Where"],
 							"w": [6, 12, 52, 30],
 							"rows": [
-								["1", "Talk", "Ask Elder Bramwyn in Thornmere about the tale", "Elder Bramwyn"],
+								["1", "Talk", "Ask Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
 								[
 									"2",
 									"Elite",
-									"Find Rimecrown the Winter-Eater in the frozen west (marked on your map) and slay it",
+									"Defeat Rimecrown the Winter-Eater at the marked spot in Servants' Halls",
 									"Marked on your map"
 								],
 								["3", "Report", "Bring the seventh page to the Archivist", "Archivist Maelis"]
@@ -55545,7 +55540,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The eighth page tells of the night the Cinders fell: the founders lit a last light in the high tower so the people could find their way out of the ash. Above Bellwatch an archon took the light up and now believes it is the light. Put it out, gently if you can, and tell Warden Ysolde; the Vigil swore to keep that light."
+								"The eighth page tells of the night the Cinders fell: the founders lit a last light in the high tower so the people could find their way out of the ash. In the Hall of the Choir an archon took the light up and now believes it is the light. Put it out, gently if you can, and tell Warden Ysolde; the Vigil swore to keep that light."
 							]
 						},
 						{
@@ -55568,10 +55563,10 @@
 								[
 									"1",
 									"Elite",
-									"Find the Archon of the Last Light above Bellwatch (marked on your map) and put it out",
+									"Defeat The Archon of the Last Light at the marked spot in Hall of the Choir",
 									"Marked on your map"
 								],
-								["2", "Talk", "Tell Warden Ysolde in Cinderhold about the tale", "Warden Ysolde"],
+								["2", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
 								["3", "Report", "Bring the eighth page to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -55591,7 +55586,7 @@
 				},
 				{
 					"id": "quest:tale:mould_gardens",
-					"name": "The Mould Gardens",
+					"name": "The Bone Gardens",
 					"sub": "Tale, level 340+: Archivist Maelis",
 					"color": "#f0d27a",
 					"group": "tale",
@@ -55599,7 +55594,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"Far east of Ashstrand, a garden grew on a fallen Cinder. Its golems are made of rot and its phantoms of spores, and the Thornbound Circle wants it pruned before the wind changes. Walk into the garden and cut it back to the stone."
+								"On the banks of the Rivers of Fire, something planted bones in warm ash and watered them with cinders. They sprouted. The Thornbound Circle has pruned many gardens, but never one that swings back. Walk into the rows and cut them down to the stone before the wind carries the seed."
 							]
 						},
 						{
@@ -55617,12 +55612,17 @@
 							"cols": ["#", "Step", "What", "Where"],
 							"w": [6, 12, 52, 30],
 							"rows": [
-								["1", "Go", "Enter the mould gardens (marked on your map)", "Marked on your map"],
+								[
+									"1",
+									"Go",
+									"Enter the bone gardens by the Rivers of Fire (marked on your map)",
+									"Marked on your map"
+								],
 								[
 									"2",
 									"Hunt",
-									"Cut back 60 of the garden (Rotten Golem, Mould Phantom, Branchy Crawler)",
-									"Rotten Golem, Mould Phantom, Branchy Crawler"
+									"Cut back 60 of the garden (Doombone, Bonecleaver)",
+									"Doombone, Bonecleaver"
 								],
 								["3", "Report", "Tell the Archivist the garden is pruned", "Archivist Maelis"]
 							]
@@ -55702,7 +55702,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The ninth page went to sea with the founders' ships, which carried the city's fire to the islands. The pyrarchs of the brine burned the ships and kept the fire, and the page, in the crown of their eldest. Take the crown. The Compact will want the fire back too, but the page is mine."
+								"The ninth page went to sea with the founders' ships, which carried the city's fire away. The pyrarchs of the brine burned the ships on the Brinescar Strand and kept the fire, and the page, in the crown of their eldest. Take the crown. The Compact will want the fire back too, but the page is mine."
 							]
 						},
 						{
@@ -55725,7 +55725,7 @@
 								[
 									"1",
 									"Elite",
-									"Find Saltcrown the Eldest Pyrarch on the brine shore (marked on your map) and take the crown",
+									"Defeat Saltcrown the Eldest Pyrarch at the marked spot in Brinescar Strand",
 									"Marked on your map"
 								],
 								["2", "Report", "Bring the ninth page to the Archivist", "Archivist Maelis"]
@@ -55755,7 +55755,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"South of Dunescar the widows spin silk out of ash, and the hexers sell it as burial cloth. Whatever is wrapped in it does not stay buried. End the widows and the hands that trade their silk, then tell Elder Bramwyn the trade is cut."
+								"On the broken coast, from the Mossgrave Tangle to Widowmere, the widows spin silk out of ash and the hexers sell it as burial cloth. Whatever is wrapped in it does not stay buried. End the widows and the hands that trade their silk, then tell Elder Bramwyn the trade is cut."
 							]
 						},
 						{
@@ -55776,10 +55776,10 @@
 								[
 									"1",
 									"Hunt",
-									"End 60 widows and traders (Nightfang Widow, Mirethorn Hexer, Gloomstinger, Bloodspark Adept)",
-									"Nightfang Widow, Mirethorn Hexer, Gloomstinger, Bloodspark Adept"
+									"End 60 widows and traders (Mirethorn Hexer, Nightfang Widow, Gloomstinger, Shadowcrystal Widow)",
+									"Nightfang Widow, Mirethorn Hexer, Gloomstinger, Shadowcrystal Widow"
 								],
-								["2", "Talk", "Tell Elder Bramwyn in Thornmere about the tale", "Elder Bramwyn"],
+								["2", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
 								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -55828,8 +55828,8 @@
 								[
 									"1",
 									"Hunt",
-									"Slay 50 wrym (Ashfang, Shadowvein, Stormvein, Viridscale, Flarevein)",
-									"Ashfang Wrym, Shadowvein Wrym, Stormvein Wrym, Viridscale Wrym, Flarevein Wyrm"
+									"Slay 50 wrym in the Wyrmspine Hollows (Ashfang, Shadowvein, Stormvein, Viridscale)",
+									"Ashfang Wrym, Shadowvein Wrym, Stormvein Wrym, Viridscale Wrym"
 								],
 								["2", "Deliver", "Bring 20 rune shards to the Archivist", "Archivist Maelis"]
 							]
@@ -55860,7 +55860,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The last page names the Founding Stone, the first hearth of Cinderhold, which the survivors carried south when the city burned. Something from the pit sat down on it and never got up, and it drinks the city's first fire. End it, and come back to me. We will write the last chapter together."
+								"The last page names the Founding Stone, the first hearth of Cinderhold, which the survivors carried to the broken coast when the city burned. At Widowmere something from the pit sat down on it and never got up, and it drinks the city's first fire. End it, and come back to me. We will write the last chapter together."
 							]
 						},
 						{
@@ -55883,7 +55883,7 @@
 								[
 									"1",
 									"Elite",
-									"Find the Pitlord of the Founding Stone in the southern pits (marked on your map) and end it",
+									"Defeat The Pitlord of the Founding Stone at the marked spot in Widowmere",
 									"Marked on your map"
 								],
 								["2", "Report", "Write the last page with the Archivist", "Archivist Maelis"]
@@ -55902,6 +55902,173 @@
 						}
 					],
 					"icon": "wiki/i/k-ember-flame.png"
+				},
+				{
+					"id": "quest:tale:ashmaw_tally",
+					"name": "The Ashmaw Tally",
+					"sub": "Tale, level 600+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The Ashmaw clans count their dead by the skull and stack them in the Sablemourn Ossuary. This year the stack grew faster than the clan can die. They are stacking ours. The Vigil wants the raiders and the bonecallers stopped, and I want to know whose names are on the lower shelves."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "600 or more (written for 600 to 720)"],
+								["Faction", "The Ashen Vigil"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Stop 60 of the clan in the Sablemourn Ossuary (Ashmaw Raider, Ashmaw Bonecaller)",
+									"Ashmaw Raider, Ashmaw Bonecaller"
+								],
+								["2", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["3", "Report", "Read the names to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "40% of a level's experience (at most at level 720)"],
+								["Gold", "550,000 (to the bank)"],
+								["Items", "2 Orb of Fate"],
+								["Reputation", "850 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:verdant_eye",
+					"name": "The Verdant Eye",
+					"sub": "Tale, level 660+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The bonecallers did not learn to call by themselves. In the Embergut Rift the slagborer queens feed an eye that never closes, and whatever it looks at grows, even the dead. The Thornbound Circle has a word for growth without end, and it is not a kind one. Starve the eye, then shut it."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "660 or more (written for 660 to 800)"],
+								["Faction", "The Thornbound Circle"],
+								["After", "The Ashmaw Tally"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Starve the eye: 60 of those who feed it in the Embergut Rift (Slagborer Queen, Shaper Matriarch)",
+									"Slagborer Queen, Shaper Matriarch"
+								],
+								[
+									"2",
+									"Hunt",
+									"Defeat Vharzul the Verdant Eye in the Embergut Rift",
+									"Vharzul the Verdant Eye"
+								],
+								["3", "Report", "Tell the Archivist the eye is shut", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "40% of a level's experience (at most at level 800)"],
+								["Gold", "680,000 (to the bank)"],
+								["Items", "2 Orb of Fate"],
+								["Reputation", "950 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:marble_debt",
+					"name": "The Marble Debt",
+					"sub": "Tale, level 730+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The Compact paid giants to raise the Blackmarble Halls and never paid the last tenth. The asuras kept the halls as security, hired trolls in iron to hold the doors, and have charged interest ever since. Forgemaster Brannoc says the debt is void. Go and explain it to them."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "730 or more (written for 730 to 870)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Settle the debt with 70 creditors in the Blackmarble Halls (Giant Asura, Ironbound Troll)",
+									"Giant Asura, Ironbound Troll"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "40% of a level's experience (at most at level 870)"],
+								["Gold", "830,000 (to the bank)"],
+								["Items", "2 Orb of Fate"],
+								["Reputation", "1,050 with the Cinderforge Compact"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
 					"id": "quest:tale:ash_requiem",
@@ -55934,8 +56101,8 @@
 								[
 									"1",
 									"Hunt",
-									"Thin the lost court: 60 of Royal Man, Golden Lord, Frost Maiden, Dreamgorger, Loricate Orger, Tundra Troll, Swamp Snapper",
-									"Royal Man, Golden Lord, Frost Maiden, Dreamgorger, Loricate Orger, Tundra Troll, Swamp Snapper"
+									"Thin the lost court in Dreadmourn Crypt: 60 kills (Frost Maiden, Loricate Orger, Tundra Troll)",
+									"Frost Maiden, Loricate Orger, Tundra Troll"
 								],
 								[
 									"2",
@@ -56012,6 +56179,115 @@
 							]
 						},
 						{"h": "Lore", "p": ["The tale's book holds this lore."], "links": ["lore:deep_wardens"]}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:salt_ledger",
+					"name": "The Salt Ledger",
+					"sub": "Tale, level 850+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The corsairs of the Reach keep a ledger too: every ship they burned, in good handwriting. Their gashrunners would drown it before they let it be read. I have wanted that book for eleven years. Break the crews and bring me rune shards; salt eats paper, and I mean to bind this one in stone."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "850 or more (written for 850 to 1000)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Break 70 of the crews in Corsairs' Reach (Ironhook Corsair, Gashrunner)",
+									"Ironhook Corsair, Gashrunner"
+								],
+								["2", "Deliver", "Bring 30 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "35% of a level's experience (at most at level 1000)"],
+								["Gold", "1,200,000 (to the bank)"],
+								["Items", "1 Orb of Grafting"],
+								["Reputation", "1,150 with the Cinderforge Compact"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:moonless_king",
+					"name": "The Moonless King",
+					"sub": "Tale, level 960+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"On Rimewind Isle the moon has not risen in a hundred years. Orvhast took it, the ice witches say, because it watched him kill his brothers. The Thornbound Circle's seeds need a moon to wake. End the court of ice, end Orvhast, and look up when it is over."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "960 or more (written for 960 to 1100)"],
+								["Faction", "The Thornbound Circle"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"End 70 of the court of ice on Rimewind Isle (Elite Ice Witch, Ice Lich)",
+									"Elite Ice Witch, Ice Lich"
+								],
+								[
+									"2",
+									"Hunt",
+									"Defeat Orvhast the Moonless on Rimewind Isle",
+									"Orvhast the Moonless"
+								],
+								["3", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
+								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "30% of a level's experience (at most at level 1100)"],
+								["Gold", "1,900,000 (to the bank)"],
+								["Items", "1 Orb of Grafting"],
+								["Reputation", "1,300 with the Thornbound Circle"]
+							]
+						}
 					],
 					"icon": "wiki/i/k-light-eye.png"
 				},
@@ -56108,7 +56384,7 @@
 									"Defeat Ossivane the Gravecage in the Marrow Crypts",
 									"Ossivane the Gravecage"
 								],
-								["2", "Talk", "Tell Warden Ysolde in Cinderhold about the tale", "Warden Ysolde"],
+								["2", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
 								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -56125,6 +56401,58 @@
 							]
 						},
 						{"h": "Lore", "p": ["The tale's book holds this lore."], "links": ["lore:deep_dungeons"]}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:last_masque",
+					"name": "The Last Masque",
+					"sub": "Tale, level 1090+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The masque on the Scaldmoor began the night the sky split, and nobody has been allowed to leave it. The zealots ring the bells, the dancers dance, and when a mask falls there is nothing behind it to put it back on. The Veiled Choir will not sing for them. Stop the music."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1090 or more (written for 1090 to 1250)"],
+								["Faction", "The Veiled Choir"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Stop the music on the Scaldmoor Expanse: 80 guests (Masque Dancer, Bellhelm Zealot)",
+									"Masque Dancer, Bellhelm Zealot"
+								],
+								["2", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "30% of a level's experience (at most at level 1250)"],
+								["Gold", "2,400,000 (to the bank)"],
+								["Items", "2 Orb of Grafting"],
+								["Reputation", "1,450 with the Veiled Choir"]
+							]
+						}
 					],
 					"icon": "wiki/i/k-light-eye.png"
 				},
@@ -56159,8 +56487,8 @@
 								[
 									"1",
 									"Hunt",
-									"Break 80 of the Crucible's servants (Facetis, Thal, Silicron, Winterstride, Gloamfang Ravager)",
-									"Facetis, Thal, Silicron, Winterstride, Gloamfang Ravager"
+									"Break 80 of the Crucible's servants (Facetis, Gloamfang Ravager)",
+									"Facetis, Gloamfang Ravager"
 								],
 								[
 									"2",
@@ -56180,6 +56508,64 @@
 								["Gold", "3,000,000 (to the bank)"],
 								["Items", "2 Orb of Grafting"],
 								["Reputation", "1,600 with the Cinderforge Compact"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:shattered_pane",
+					"name": "The Shattered Pane",
+					"sub": "Tale, level 1440+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"On Shiverspine Ridge the seraphs are made of glass, and the glass remembers. Look into one and you see the last thing it killed. Serravine was the window of a chapel the Vigil built; it saw the Cinders fall and broke, and every piece went looking for someone to blame. Break the pieces, then the pane."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1440 or more (written for 1440 to 1600)"],
+								["Faction", "The Ashen Vigil"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Break the pieces on Shiverspine Ridge: 80 kills (Frostglass Seraph, Bonepicker)",
+									"Frostglass Seraph, Bonepicker"
+								],
+								[
+									"2",
+									"Hunt",
+									"Defeat Serravine the Shattered Pane on Shiverspine Ridge",
+									"Serravine the Shattered Pane"
+								],
+								["3", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "30% of a level's experience (at most at level 1600)"],
+								["Gold", "3,400,000 (to the bank)"],
+								["Items", "2 Orb of Grafting"],
+								["Reputation", "1,650 with the Ashen Vigil"]
 							]
 						}
 					],
@@ -56226,7 +56612,7 @@
 									"Defeat Vaelith the Fallen Seraph in the Fallen Sanctum",
 									"Vaelith the Fallen Seraph"
 								],
-								["3", "Talk", "Tell Cantor Velith in Bellwatch about the tale", "Cantor Velith"],
+								["3", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
 								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
 							]
 						},
@@ -56239,6 +56625,114 @@
 								["Gold", "4,000,000 (to the bank)"],
 								["Items", "3 Orb of Grafting"],
 								["Reputation", "1,800 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:broken_oaths",
+					"name": "The Weight of an Oath",
+					"sub": "Tale, level 1700+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The Compact buried its broken contracts in the Dreadcoffer Vaults, and it buried them well: each one was poured into iron and given legs, so it could guard the next. The colossi still say the words they broke. Silence them and bring me rune shards. An oath should end on paper."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1700 or more (written for 1700 to 1880)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Silence 80 of the iron oaths in the Dreadcoffer Vaults (Oathbroken Colossus, Cinderhorn Juggernaut)",
+									"Oathbroken Colossus, Cinderhorn Juggernaut"
+								],
+								["2", "Deliver", "Bring 40 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "30% of a level's experience (at most at level 1880)"],
+								["Gold", "4,200,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "1,850 with the Cinderforge Compact"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:endless_maw",
+					"name": "The Endless",
+					"sub": "Tale, level 1920+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The largest Cinder fell in the Duskmarrow Crater and never cooled. Threnmaw ate it, and it has been growing round that heat since, one ring a year, like a tree. The Circle counted the rings: it will reach the sea in nine winters. Cut the brood that feeds it, then prove it has an end."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1920 or more (written for 1920 to 2050)"],
+								["Faction", "The Thornbound Circle"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Cut the brood of the Duskmarrow Crater: 80 kills (Mirecoil Wyrm, Gnarlback)",
+									"Mirecoil Wyrm, Gnarlback"
+								],
+								[
+									"2",
+									"Hunt",
+									"Defeat Threnmaw the Endless in the Duskmarrow Crater",
+									"Threnmaw the Endless"
+								],
+								["3", "Report", "Tell the Archivist where it ends", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2050)"],
+								["Gold", "4,800,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "1,950 with the Thornbound Circle"]
 							]
 						}
 					],
@@ -56295,6 +56789,216 @@
 							]
 						},
 						{"h": "Lore", "p": ["The tale's book holds this lore."], "links": ["lore:cinders"]}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:those_who_weep",
+					"name": "Those Who Weep",
+					"sub": "Tale, level 2080+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"Past the last maps lies the Gloomsilt Mire, and it is not rain that fills it. The weepers cry for everyone who crossed and did not come back; the shades rise out of the water to hear their own names. The Choir asks you to do what a song cannot: let them stop."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2080 or more (written for 2080 to 2220)"],
+								["Faction", "The Veiled Choir"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Let 90 of them rest in the Gloomsilt Mire (Sorrowmere Weeper, Drowned Shade)",
+									"Sorrowmere Weeper, Drowned Shade"
+								],
+								["2", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
+								["3", "Report", "Say the names to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2220)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:soot_hangman",
+					"name": "The Hangmen of Soot",
+					"sub": "Tale, level 2300+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"Ashfall Hamlet judged itself for the fall of the Cinders. It found everyone guilty. The penitents still climb the scaffold every evening, and the hangmen of soot still do their work, and in the morning they begin again. The Vigil has read the verdict and overturns it. Carry it out."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2300 or more (written for 2300 to 2430)"],
+								["Faction", "The Ashen Vigil"],
+								["After", "Those Who Weep"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Overturn the verdict in Ashfall Hamlet: 90 kills (Soot Hangman, Ashfall Penitent)",
+									"Soot Hangman, Ashfall Penitent"
+								],
+								["2", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2430)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:gravelight",
+					"name": "The Other End of the Road",
+					"sub": "Tale, level 2400+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"You remember the Lantern Road. It has another end. In the Gravelight Necropolis one lantern never went out, and its wardens have let no soul pass since, for fear of losing it. The matriarchs of the ossuary feed the flame with those who wait. Open the gate. Let the dead finish the walk."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2400 or more (written for 2400 to 2500)"],
+								["Faction", "The Ashen Vigil"],
+								["After", "The Hangmen of Soot"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Open the gate of the Gravelight Necropolis: 90 keepers (Gravelight Warden, Ossuary Matriarch)",
+									"Gravelight Warden, Ossuary Matriarch"
+								],
+								["2", "Deliver", "Bring 50 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2500)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:last_horizon",
+					"name": "The Last Horizon",
+					"sub": "Tale, level 2460+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"Every map I own ends in the same place: a line, and nothing drawn past it. Noctivar is that line. It has eaten each road that reached it, and the devourers of the Umbral Maw carry it what is left. I am out of paper, and I am not sorry. Go and see what is on the other side."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2460 or more (written for 2460 to 2500)"],
+								["Faction", "The Veiled Choir"],
+								["After", "The Other End of the Road"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								["1", "Hunt", "End 90 Umbral Devourers in the Umbral Maw", "Umbral Devourer"],
+								[
+									"2",
+									"Hunt",
+									"Defeat Noctivar the Last Horizon in the Umbral Maw",
+									"Noctivar the Last Horizon"
+								],
+								["3", "Report", "Tell the Archivist what you saw", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2500)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "4 Orb of Grafting"],
+								["Reputation", "2,000 with the Veiled Choir"]
+							]
+						}
 					],
 					"icon": "wiki/i/k-light-eye.png"
 				},
