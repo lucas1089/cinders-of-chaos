@@ -14,11 +14,15 @@ The base raids spawn at base map positions too: "[Error] Raids: Cant place monst
          no position stay. Every <raid> of DATA_DIR/raids/raids.xml whose raid file names a base map position (x, fromx,
          tox or centerx="3xxxx", or a raid script of DATA_DIR/raids/scripts/ with a position as above) gets the same
          marker: <!-- chaosworldoff: <raid .../> -->; a raid that names no base position stays
+         The base script SPAWN_CHANCE (a kill has a 3-15% chance to raise a much stronger monster beside the corpse, whatever
+         the zone's level: the Grey Widow out of a Giant Spider, 5%) loses the line that registers its login event, so no
+         player gets its kill events: `-- chaosworldoff: loginSpawnChance:register()` (O1128)
   --on   every marked line is put back as it was (the base map is installed again)
 
 A second run changes nothing. Base data is never edited by hand: install_all.py step worldscripts runs --off while the map is
 a generated world (install_world.py's marker) and --on otherwise. Prints one line per event or raid it turns off. Line
-endings and the file's own comments are kept. Exit 0, 1 on a missing globalevents.xml (a missing raids.xml is skipped), 2
+endings and the file's own comments are kept. Exit 0, 1 on a missing globalevents.xml (a missing raids.xml or
+spawn chance script is skipped), 2
 on a usage error. Standard library only.
 """
 import os
@@ -34,6 +38,11 @@ BASE_POS_RE = re.compile(r'Position\s*\(\s*3[0-4]\d{3}\b|\bx\s*=\s*3[0-4]\d{3}\b
 # a base map position in a raid file: <singlespawn x=>, <areaspawn fromx= tox= | centerx=>
 RAID_POS_RE = re.compile(r'\s(?:x|fromx|tox|centerx)\s*=\s*"\s*3[0-4]\d{3}\s*"', re.I)
 RAID_SCRIPT_RE = re.compile(r'<script\s[^>]*?\sscript\s*=\s*"([^"]+)"', re.I)
+
+# the base chance spawns on a kill (O1128): the one line that gives them to a player at the login
+SPAWN_CHANCE = os.path.join('scripts', 'customs', 'spawn_monsters_chance', 'spawn_monsters_chance.lua')
+LUA_MARK_RE = re.compile(r'^([ \t]*)-- chaosworldoff: (loginSpawnChance:register\(\))', re.M)
+LUA_LOGIN_RE = re.compile(r'^([ \t]*)(loginSpawnChance:register\(\))', re.M)
 
 
 def read(path):
@@ -104,10 +113,16 @@ def turn_off(text, script_dir, tag_re=EVENT_RE, test=names_base_map):
     return ''.join(out), names
 
 
-def patch(path, off, dry, what, label, turn):
+def turn_off_login(text):
+    """(text, [names]): the login event of SPAWN_CHANCE no longer registers"""
+    new, n = LUA_LOGIN_RE.subn(r'\1-- chaosworldoff: \2', text)
+    return new, ['stronger monsters on a kill'] * n
+
+
+def patch(path, off, dry, what, label, turn, back=restore):
     """one file: restore the marks, turn off again with --off; prints the summary line"""
     text = read(path)
-    base = restore(text)
+    base = back(text)
     new, names = turn(base) if off else (base, [])
     for n in names:
         print('  off on the generated world: %s' % n)
@@ -137,6 +152,11 @@ def main(argv):
         patch(rpath, off, dry, 'raid', 'raids.xml', lambda t: turn_off(t, raid_dir, RAID_RE, raid_names_base_map))
     else:
         print('raids.xml: not found (skipped)')
+    spath = os.path.join(data, SPAWN_CHANCE)
+    if os.path.isfile(spath):
+        patch(spath, off, dry, 'kill spawn script', 'spawn_monsters_chance.lua', turn_off_login, lambda t: LUA_MARK_RE.sub(r'\1\2', t))
+    else:
+        print('spawn_monsters_chance.lua: not found (skipped)')
     return 0
 
 

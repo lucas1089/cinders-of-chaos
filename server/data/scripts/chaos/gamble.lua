@@ -190,6 +190,20 @@ function P.rules()
 	return P.ruleTable
 end
 
+-- the kind of a weapon base: "sword", "axe", "club", "distance", "wand", or nil
+function P.kindOf(id)
+	P.kinds = P.kinds or {}
+	local v = P.kinds[id]
+	if v == nil then
+		local ok, t = pcall(function() return ItemType(id):getWeaponType() end)
+		t = ok and t or nil
+		v = t ~= nil and ((t == WEAPON_SWORD and "sword") or (t == WEAPON_AXE and "axe") or (t == WEAPON_CLUB and "club")
+			or (t == WEAPON_DISTANCE and "distance") or (t == WEAPON_WAND and "wand")) or false
+		P.kinds[id] = v
+	end
+	return v or nil
+end
+
 local function typeOk(id)
 	P.typeOk = P.typeOk or {}
 	local v = P.typeOk[id]
@@ -211,7 +225,9 @@ local function typeOk(id)
 	end)
 	v = ok and res or false
 	if v and ChaosLoot and ChaosLoot.isGearId then
-		v = ChaosLoot.isGearId(id) and true or false
+		-- a plain stock wand or rod has no attack, defence or bonus of its type, so the loot layer's gear test refuses it
+		-- (O1128: no caster was ever offered one below level 100); the crafting layer rolls modifiers on it like on any weapon
+		v = (P.kindOf(id) == "wand" or ChaosLoot.isGearId(id)) and true or false
 	end
 	if v then
 		if not P.uniqueIds then
@@ -310,7 +326,8 @@ function P.stockOf(player, S)
 		return c.stock, S
 	end
 	local stock = K.stock(cfg, {guid = guid, window = S.window, rerolls = S.rerolls, level = S.level, gate = S.gate,
-		sets = P.setEntries(), canUse = P.canUseFor(S.level, vocationName(S.voc))})
+		sets = P.setEntries(), canUse = P.canUseFor(S.level, vocationName(S.voc)),
+		kindOf = P.kindOf})
 	P.cache[guid] = {key = key, stock = stock}
 	return stock, S
 end

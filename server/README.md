@@ -12503,6 +12503,12 @@ Grimeleech and the eight others "not found"). `chaos-ctl.sh world-install NAME -
 touch `globalevents.xml`. The town names of the OTBM are plain ASCII now (`world_gen.town_name`): the
 towns table refused the latin-1 byte of "Bastião dos Irredentos".
 
+**Kill spawns (world).** (O1128) The base script `scripts/customs/spawn_monsters_chance/spawn_monsters_chance.lua` gives 16 kinds
+of kill a chance of 3 to 15% to raise a much stronger monster beside the corpse: a Giant Spider raises the Grey Widow (3,200
+health, hits of 700) in 5% of its kills. On the campaign world the zones pick their monsters by level, so a character of level 40
+met it in the Vilas Dizimadas (run 51456994881). `patch_world_base_scripts.py --off` comments out the one line that registers the
+script's login event, `--on` puts it back, so the base map keeps the spawns.
+
 **Nil tiles in the base events (world).** After `campaign_world` (`campaign_20261218`) went in, the server log still had
 three `attempt to index a nil value` errors: `griffinclawFlower.lua:16` (`onStartup`, `bloom`), `yasir.lua:84`
 (`onStartup`) and `spyHoles.lua:18` (`onThink`, every 5 s). Each calls `Tile(pos):...` at a base map position. Install step
@@ -35181,7 +35187,10 @@ bit mask) and the early refreshes. No database rows.
 quiver 1) and a base type from `gamble_config.lua` `pool` (246 stock bases of the base server, each with the level it
 belongs to; the 12 quiver bases of "Infinite arrows and quivers" since that change, priced like a helmet, offered only to the
 bow classes, whom their movements.xml entries name: for anyone else the slot is drawn again, so their stocks are unchanged):
-the 4 bases with the highest level the character can use (`base.choices`). "Can use" is read from the installed
+the 4 bases with the highest level the character can use (`base.choices`), and for weapons also the best base of every kind the
+character can use and those 4 leave out (sword, axe, club, bow or crossbow, wand or rod; O1128), when its level is at least half
+the best one's (`base.kindShare`). Before O1128 no plain wand or rod was ever offered: it has no stats of its type, so the
+loot layer's gear test refused it, and at levels 45-64 and 75-99 the 4 best bases of a caster were all melee weapons. "Can use" is read from the installed
 `data/movements/movements.xml` (Equip entries: level and vocations, as rewritten by `add_vocations.py`) and
 `data/weapons/weapons.xml` (level, vocations); items with charges or a duration, uniques and non-gear never come. A slot with
 nothing usable is drawn again. The **item level** is between gate - 6 and the gate, where the gate is what a kill of a monster
