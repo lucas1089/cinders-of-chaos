@@ -24,6 +24,7 @@ FAMILIES = ORGANIC + ("masmorra", "cidade", "estrutura")
 BIOMES = ("floresta", "deserto", "gelo", "pantano", "lava", "caverna", "cripta", "pedra", "mar")
 OLD_GROUNDS = {102: (NATURE, 0), 490: (LIQUID, 8), 491: (LIQUID, 8), 492: (LIQUID, 8), 493: (LIQUID, 8)}  # plain grass and sea of the oldest maps
 STOCK_TOP = 26000  # ids past the stock items mean something else on every server
+OWN = 1 << 20  # ids of another server's item list, moved out of the way of ours
 VERSION = 1
 KEEP = {"l1": 3000, "l0": 1500, "sizes": 160, "decor": 90}
 
@@ -53,6 +54,31 @@ class Kinds:
 
     def __init__(self, facts: Facts, ours: bool = False) -> None:
         self.facts, self.ours, self._memo = facts, ours, {}
+        self.swap: Dict[int, int] = {}  # ids of a map with an items.otb of its own -> our stock id, or OWN + id
+
+    def with_otb(self, raw: bytes, from_client: Dict[int, int], by_client: bool = False) -> "Kinds":
+        """for a map of a server with its own item list: `raw` is that list. An item our stock has too (same client picture, ground or
+        not) counts as ours; of any other only what it does to its tile is known, by group, flags and map colour, and it is never a decoration.
+        `by_client`: the map holds client ids although its version does not say so"""
+        out, tints = Kinds(self.facts, self.ours), _tints()
+        for sid, client, group, flags, colour in read_otb(raw):
+            stock, sid = from_client.get(client), client if by_client else sid
+            f = self.facts(stock) if stock is not None and stock < STOCK_TOP else {"unk": 1}
+            if f and f.get("unk") != 1 and (f.get("o") == 0) == (group == 1):
+                out.swap[sid] = stock
+                continue
+            out.swap[sid] = OWN + sid
+            solid, tint = flags & 1, tints.get(colour)
+            if group == 1:
+                walk, shut, biome = tint or (NATURE, ROCK, BIOMES.index("caverna"))
+                out._memo[OWN + sid] = ("g", shut if solid else walk, biome)
+            elif solid and flags & 2 and (tint is None or tint[1] in (ROCK, WALL, BUILT)):
+                out._memo[OWN + sid] = ("w", ROCK if tint and tint[1] == ROCK else WALL, 0)
+            else:
+                out._memo[OWN + sid] = ("-", 0, 0)
+        if not out.swap:
+            raise ValueError("Este items.otb não tem itens que a Forge leia.")
+        return out
 
     def of(self, i: int) -> Tuple[str, int, int]:
         """(role, cell, biome): role g ground, w wall or rock or door on the tile, d decoration, - nothing, ? unknown"""
@@ -97,6 +123,24 @@ class Kinds:
 
 
 # ---------------------------------------------------------------- reading
+def read_otb(raw: bytes) -> List[Tuple[int, int, int, int, int]]:
+    """(server id, client id, group, flags, map colour) of each item of an items.otb"""
+    out = []
+    for m in re.finditer(rb"\xfe((?:\xfd.|[^\xfd\xfe\xff])*)", raw[4:], re.S):
+        d = _UNESC.sub(rb"\1", m.group(1))
+        if len(d) < 5 or d[0] > 20:
+            continue
+        got, q = {}, 5
+        while q + 3 <= len(d):
+            size = d[q + 1] | d[q + 2] << 8
+            if size == 2 and q + 5 <= len(d):
+                got[d[q]] = d[q + 3] | d[q + 4] << 8
+            q += 3 + size
+        if 0x10 in got and 0x11 in got:
+            out.append((got[0x10], got[0x11], d[0], struct.unpack_from("<I", d, 1)[0], got.get(0x21, -1)))
+    return out
+
+
 class Window:
     __slots__ = ("cell", "biome", "house", "items", "seen", "unknown", "plain")
 
@@ -119,11 +163,13 @@ def read_windows(d: bytes, kinds: Kinds, client_to_server: Optional[Dict[int, in
     ax = ay = az = 0
     win: Optional[Window] = None
     at, depth, tile_depth, start, esc, n = 0, 0, -1, -1, False, 0
-    remap = client_to_server or {}
+    remap, swap = client_to_server or {}, kinds.swap
 
     def put(i: int) -> None:
         if by_client:
             i = remap.get(i, 65535)
+        elif swap:
+            i = swap.get(i, 65535)
         role, cell, biome = of(i)
         if role == "g":
             win.cell[at], win.biome[at] = cell, biome

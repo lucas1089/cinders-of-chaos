@@ -5,6 +5,7 @@
     python3 -I tools/forge/learn_maps.py --looks PATH...                    also trains the picture reader: needs the base server and the pair
     python3 -I tools/forge/learn_maps.py --add PATH...                      more maps or pictures on top of the shipped model
     python3 -I tools/forge/learn_maps.py --add NEW... --beside OLD...       the places NEW shares with the maps already taught do not count again
+    python3 -I tools/forge/learn_maps.py --add NEW --otb ITEMS.otb          NEW comes from a server with an item list of its own: this one
     python3 -I tools/forge/learn_maps.py --check                            the shipped model is counters only and complete
 
 Paths after `--ours` are maps of this project, where ids past the stock items are our own art. The model holds counters: no position,
@@ -36,6 +37,7 @@ _facts: Dict[bool, L.Kinds] = {}
 _store: Any = None
 _dirs: Dict[str, str] = {"base": "", "pair": ""}
 Source = Tuple[str, str, bool]  # file, member of a zip, ours
+_otb: Dict[str, Any] = {"of": set(), "raw": b"", "client": False, "kinds": None}
 
 
 def store() -> Any:
@@ -85,6 +87,10 @@ def read(src: Source) -> bytes:
 
 
 def _windows(src: Source) -> Dict[Tuple[int, int, int], L.Window]:
+    if src in _otb["of"]:
+        if _otb["kinds"] is None:
+            _otb["kinds"] = kinds(False).with_otb(_otb["raw"], store().from_client(), _otb["client"])
+        return L.windows_of(read(src), _otb["kinds"], store().from_client())
     return L.windows_of(read(src), kinds(src[2]), store().from_client())
 
 
@@ -206,6 +212,8 @@ def main() -> int:
     ap.add_argument("--looks", action="store_true")
     ap.add_argument("--add", action="store_true", help="on top of the shipped model, without the maps it came from; give each file once")
     ap.add_argument("--beside", nargs="*", default=[], help="maps already in the model: only compared")
+    ap.add_argument("--otb", default="", help="items.otb of the server the maps to learn come from, when it is not the stock one (not for --beside or --ours)")
+    ap.add_argument("--client-ids", action="store_true", help="with --otb: the maps hold client ids although their version says server ids")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     if a.check:
@@ -219,6 +227,8 @@ def main() -> int:
         ap.error("diga de onde aprender")
     maps = [s for s in all_src if not (s[1] or s[0]).lower().endswith(PICTURES)]
     pictures = [s for s in all_src if s not in maps]
+    if a.otb:
+        _otb.update(of={s for s in maps if not s[2]}, raw=Path(a.otb).read_bytes(), client=a.client_ids)
     t0, seen, plan, total = time.time(), set(), [], L.new_model()
     if a.add:
         old = json.loads(MODEL.read_text(encoding="utf-8"))

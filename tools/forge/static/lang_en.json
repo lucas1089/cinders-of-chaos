@@ -1580,6 +1580,7 @@
 "Este chefe não tem golpes marcados no servidor. Dá para colocar no mapa ou criar os golpes abaixo.": "This boss has no marked attacks on the server. You can place it on the map or create the attacks below.",
 "Este corte não existe mais. Corte de novo.": "This cut no longer exists. Cut again.",
 "Este gerador usa o andar de cima; desça um andar.": "This generator uses the floor above; go down one floor.",
+"Este items.otb não tem itens que a Forge leia.": "This items.otb has no items the Forge can read.",
 "Este item está em": "This item is in",
 "Este modelo não tem andares válidos.": "This template has no valid floors.",
 "Este monstro não é chefe. Marque a flag isboss na ficha dele antes.": "This monster is not a boss. Set the isboss flag on its sheet first.",

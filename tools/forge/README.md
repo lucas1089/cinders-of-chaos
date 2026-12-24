@@ -90,7 +90,7 @@ As regras de borda e parede são iguais às de `areagen_core.lua`; o teste compa
 
 ### Aprender com mapas e imagens (O1067)
 
-A Forge vem com o que aprendeu de 243 mapas e 22 imagens do dono: 62 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
+A Forge vem com o que aprendeu de 244 mapas e 22 imagens do dono: 62 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
 O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
 Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
 
@@ -107,6 +107,7 @@ O mesmo trecho nunca conta duas vezes. As imagens precisam de Pillow e numpy.
 
 Para somar mapas ou imagens ao que ela já sabe: `python3 -I tools/forge/learn_maps.py --add ARQUIVOS... --base DATA --pair PAR`, uma vez por arquivo.
 Com `--beside MAPAS_ANTIGOS...` ela compara lugar por lugar e só conta o que é novo, mesmo quando o mesmo mapa vem em outra versão.
+Com `--otb ITEMS.otb` ela lê mapas de um servidor que tem lista de itens própria. O que também existe no nosso estoque conta como nosso; do resto ela sabe só se o quadrado abre ou fecha, e nunca o usa como decoração. Some `--client-ids` quando o mapa guarda os ids do cliente.
 Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --looks --base DATA --pair PAR MAPAS...` (uns 5 minutos). `--check` confere.
 
 ### Efeitos, chefes, níveis e temporada (O1068)
