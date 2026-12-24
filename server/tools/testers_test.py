@@ -3160,6 +3160,7 @@ for _actual, _expected, _outcome in [((101, 99, 7), (1, None), 'message after ar
     _probe = StepProbe(_free, _actual)
     eq(T.asyncio.run(_probe.walk([(1, -1)])), _expected, 'verify landing after an ambiguous message')
     eq(_probe.step_events, {_outcome: 1}, 'step attribution')
+    eq(getattr(_probe, 'trail', []), [(1, -1)] if _actual == (101, 99, 7) else [], 'retreat uses only confirmed landings')
     eq(len(_probe.conn.out), 1, 'one diagonal packet')
 
 

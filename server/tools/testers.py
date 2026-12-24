@@ -2183,22 +2183,20 @@ class ExploreIO(JourneyIO):
                 bot.walk_until = 0.0
             room_message = story and getattr(bot, 'room_fails', 0) > room
             if bot.walk_refused != refused or room_message:
-                if origin is not None:
-                    actual = await TWW.where(self)
-                    if actual == dest:
-                        self.step_note('message after arrival', dest)
-                        done += 1
-                        previous, origin = origin, dest
-                        bot.last_pos = dest
-                        continue
-                    if actual != origin:
-                        if actual is not None:
-                            bot.last_pos = actual
-                            self._sync_trail_z(actual)
-                        self.step_note('unconfirmed', dest)
-                        return done, None  # a floor change is not a refused step
+                if origin is None:
+                    return done, i
+                actual = await TWW.where(self)
+                if actual == origin:
                     self.step_note('refused', dest)
-                return done, i
+                    return done, i
+                if actual != dest:
+                    if actual is not None:
+                        bot.last_pos = actual
+                        self._sync_trail_z(actual)
+                    self.step_note('unconfirmed', dest)
+                    return done, None  # a floor change is not a refused step
+                # The step landed. Keep it in the retreat trail exactly once.
+                self.step_note('message after arrival', dest)
             if origin is not None:
                 previous, origin = origin, dest
                 bot.last_pos = dest

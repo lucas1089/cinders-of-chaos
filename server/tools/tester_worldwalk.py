@@ -968,16 +968,24 @@ def potion_tier(line, level):
     return [r for r in rows if r[0] <= lv][-1]
 
 
-def potion_ids(level, most=4):
-    """the potion ids `count` reads for a bot of `level`: each line's tiers it may drink, the strongest `most` (the helper's
-    COUNT_MAX is 8). A potion of a lower tier left in the bag is drunk too, so it counts. The plain tier always counts: it is the helper's
-    supply (SUPPLIES 7618 / 7620), and run 50917783128 read 0 health potions at level 200 when the fifth health tier pushed 7618 out"""
+def potion_ids(level):
+    """All drinkable stock tiers fit in one count, including strong health at level 200."""
     lv = level if isinstance(level, int) else 0
-    out = {}
-    for line, rows in POTION_TIERS.items():
-        ids = [r[1] for r in rows if r[0] <= lv]
-        out[line] = ids if len(ids) <= most else ids[:1] + ids[-(most - 1):]
-    return out
+    return {line: [r[1] for r in rows if r[0] <= lv] for line, rows in POTION_TIERS.items()}
+
+
+def health_order(level, counts, gold):
+    """Fill the best affordable tier to 100, crediting that tier and better ones already held.
+    Only the plain tier can be ordered partially when even the cheapest refill is too dear."""
+    held = 0
+    ids = potion_ids(level)['health']
+    for row in reversed(POTION_TIERS['health']):
+        if row[1] not in ids:
+            continue
+        held += counts.get(row[1], 0)
+        missing = max(0, 100 - held)
+        if missing * row[3] <= gold or row[1] == ids[0]:
+            return row, missing
 
 
 def potion_rows_named(shop, names):
@@ -998,6 +1006,7 @@ async def potion_stock(io, record, stage):
         return None
     health = sum(counts.get(i, 0) for i in ids['health'])
     bot = bot_of(io)
+    bot.health_counts = {i: counts.get(i, 0) for i in ids['health']}
     bot.health_strong = counts.get(potion_tier('health', getattr(bot, 'level', None))[1], 0)   # those of its level: story_health
     bot.potion_read = (health, (getattr(bot, 'tally', None) or {}).get('potion:health', 0))   # health_potions_left
     return health, sum(counts.get(i, 0) for i in ids['mana'])
@@ -1206,6 +1215,8 @@ async def camp_potions(io, ex, state, shop, record):
     held = await stock('shop')
     if held and io.alive():
         record['at_shop'] = held
+        # Combat on the way to the shop may have unlocked another tier.
+        level = getattr(bot_of(io), 'level', None)
         hp, mp = max(0, 100 - story_health(bot_of(io), held[0])), max(0, 100 - held[1])
         # run 50965396987: a level 128 bot asked for 100 great mana potions (12,000) with 2,506 in the bank and the NPC sold none;
         # the order asks at most what the gold and the capacity pay (a stack over it is refused whole), the short part in the record.
@@ -1217,13 +1228,13 @@ async def camp_potions(io, ex, state, shop, record):
         if 'free' in bag and any(k in bag for k in ('bank', 'money')):   # a count with no bag facts (an old helper) asks as before
             purse = gold('shop')
             mana_row = afford_tier('mana', level, mp, purse)
-            tier = afford_tier('health', level, hp, purse - min(mp, purse // mana_row[3]) * mana_row[3]), mana_row
-            if tier[0] != potion_tier('health', level):
-                hp = max(0, 100 - held[0])   # no gold for its level's: weaker ones only fill the count
+            mp = max(0, min(mp, purse // mana_row[3], free // mana_row[4]))
+            health_gold = purse - mp * mana_row[3]
+            health_row, hp = health_order(level, bot_of(io).health_counts, health_gold)
+            tier = health_row, mana_row
             names = tier[0][2], tier[1][2]
             record['potions'] = list(names)
-            mp = max(0, min(mp, purse // tier[1][3], free // tier[1][4]))
-            hp = max(0, min(hp, (purse - mp * tier[1][3]) // tier[0][3], (free - mp * tier[1][4]) // tier[0][4]))
+            hp = max(0, min(hp, health_gold // health_row[3], (free - mp * mana_row[4]) // health_row[4]))
         if (hp, mp) != want:
             record['short'] = {'wanted': list(want), 'gold': gold('shop'), 'free': free}
         record['requested'] = hp, mp
