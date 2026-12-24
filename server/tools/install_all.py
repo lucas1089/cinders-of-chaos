@@ -330,7 +330,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                                                  below 256 (README "Spell ids below 256"); before register_spells.py,
                                                  so the O982 ids 256-444 meet no stock id (O1000)
                tools/register_spells.py          the Chaos spells (README "Install" 3)
-               CLASS HOOK: every tools/install_class_*.py (sorted), called as `install_class_X.py DATA_DIR [--dry-run]`;
+               CLASS HOOK: tools/install_class_*.py (sorted, excluding *_test.py), called as `install_class_X.py DATA_DIR [--dry-run]`;
                the class lines (Necromancer / Monk / Templar) put their own spell or data installers there
                tools/rename_spells.py --sql      Chaos names of the stock spells and runes (+ the player_spells UPDATEs)
                tools/patch_spell_timings.py      cooldowns, group cooldowns, levels and mana of base attack spells from
@@ -2812,7 +2812,8 @@ def tool_result_warn(res):
 
 
 def class_hooks():
-    return sorted(os.path.join(HERE, n) for n in os.listdir(HERE) if re.match(r'install_class_\w+\.py$', n))
+    return sorted(os.path.join(HERE, n) for n in os.listdir(HERE)
+                  if re.fullmatch(r'install_class_\w+\.py', n) and not n.endswith('_test.py'))
 
 
 def unregistered_spell_fragments(data):

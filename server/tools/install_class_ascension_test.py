@@ -7,6 +7,7 @@ import io, os, sys, tempfile, contextlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import install_class_ascension as T  # noqa: E402
+import install_all  # noqa: E402
 
 fails = []
 
@@ -16,6 +17,10 @@ def check(ok, msg):
         fails.append(msg)
         print('FAIL ' + msg)
 
+
+hooks = [os.path.basename(path) for path in install_all.class_hooks()]
+check('install_class_ascension.py' in hooks, 'the ascension installer runs with the spell hooks')
+check(not any(name.endswith('_test.py') for name in hooks), 'tests must not run as class installers')
 
 with tempfile.TemporaryDirectory() as data:
     os.makedirs(os.path.join(data, 'npc'))
@@ -29,7 +34,7 @@ with tempfile.TemporaryDirectory() as data:
                  os.path.join('scripts', 'archivist_odrenna.lua'), os.path.join('scripts', 'keeper_of_trials.lua')):
         check(need in first and os.path.isfile(os.path.join(data, 'npc', need)), need + ' is installed')
     check(second == [], 'a second run changes nothing: %s' % second)
-    check('Ysolde' not in open(os.path.join(data, 'npc', 'Archivist Odrenna.xml'), encoding='utf-8').read().replace('Warden Ysolde', ''),
-          'the old name is gone')
+    with open(os.path.join(data, 'npc', 'Archivist Odrenna.xml'), encoding='utf-8') as npc:
+        check('Ysolde' not in npc.read().replace('Warden Ysolde', ''), 'the old name is gone')
 print('install_class_ascension_test: %s' % ('ok' if not fails else '%d failed' % len(fails)))
 sys.exit(1 if fails else 0)

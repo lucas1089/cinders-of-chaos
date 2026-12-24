@@ -830,6 +830,7 @@ async def _story_credit(io, ex, state, t, name, record):
     kills = None
     empty = {}
     blocked = None
+    returning = False
     consecutive_blocks = 0
     while io.alive() and (blocked or io.now() < until):
         if fled_since(io, started):
@@ -870,7 +871,7 @@ async def _story_credit(io, ex, state, t, name, record):
             here = pos(info.get('pos'))
             if not here:
                 return 'position unavailable'
-            if here[2] != t['z']:
+            if here[2] != t['z'] and not returning:
                 return 'patrol another floor'
             t0, trips = io.now(), len(record.get('restocks') or [])
             how, dry, held = await credit_supplies(io, ex, state, t, record, dry)
@@ -878,10 +879,13 @@ async def _story_credit(io, ex, state, t, name, record):
                 return how
             if len(record.get('restocks') or []) > trips:   # a trip to town: its time is not the hunt's; read the bot's tile again
                 until = min(cap, until + io.now() - t0)
+                returning = True   # the apothecary may be on a different floor
                 continue
             p = crowd_pick(sorted(patrol), here, *crowd_of(t['key'], name), empty=empty, now=io.now(), full=full)
             patrol.discard(p)
             how, low = await hunt_leg(io, ex, state, t, p, full, empty, record, held, dry)
+            if how == 'foot':
+                returning = False
             if last_resort(io):
                 return 'fled'
             if low and io.alive():
@@ -1104,6 +1108,8 @@ async def _level_gate(io, ex, state, t, record, name, key):
         if t.get('restock'):
             read = {}
             held = await potion_stock(io, read, 'grind')
+            if held:
+                record['held'] = list(held)
             move = restock_move(held, gold_of(read.get('grind_bag')), dry, io.now(), lv, shield_bot(bot)) if held else 'hunt'
             if move in ('health', 'shield'):
                 return 'grind %s potions out' % move   # the trip just made could not fill it: the gate ends here, not in the pack
@@ -1111,6 +1117,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 dry = state['dry'] = None
             if move == 'trip' or (held and not dry and gear_due(t['restock'], state, bot)):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
+                record.pop('held', None)   # the trip now owns this read
                 record.setdefault('restocks', []).append(trip)
                 how = await camp_supplies(io, ex, state, t['restock'], trip)
                 trip.pop('before_bag', None)
@@ -1181,10 +1188,10 @@ async def camp_potions(io, ex, state, shop, record):
     tier = potion_tier('health', level), potion_tier('mana', level)
     names = tier[0][2], tier[1][2]
 
-    def can_buy_mana(stage, amount):
+    def can_buy_mana(stage, amount, row):
         bag = record.get(stage + '_bag', {})
-        return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * tier[1][4]
-                and bag.get('bank', 0) + bag.get('money', 0) >= amount * tier[1][3])
+        return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * row[4]
+                and bag.get('bank', 0) + bag.get('money', 0) >= amount * row[3])
 
     before = await stock('before')
     record['before'] = before
@@ -1249,10 +1256,10 @@ async def camp_potions(io, ex, state, shop, record):
             # but none of the 53 mana potions. Reopen once for mana alone,
             # after another count in case the delivery was just delayed.
             if (mp and record['window'] and record['after'] == (held[0] + hp, held[1])
-                    and can_buy_mana(previous, mp) and io.alive()):
+                    and can_buy_mana(previous, mp, tier[1]) and io.alive()):
                 previous = 'recheck'
                 record['after'] = await stock(previous)
-                if record['after'] == record['refill'] and can_buy_mana(previous, mp) and io.alive():
+                if record['after'] == record['refill'] and can_buy_mana(previous, mp, tier[1]) and io.alive():
                     record['retry_requested'] = (0, mp)
                     retry = await io.shop_here(shop['n'], order=(0, mp), names=names)
                     record['retry_window'] = bool(retry and retry.get('window'))
@@ -1272,11 +1279,17 @@ async def camp_potions(io, ex, state, shop, record):
             amount = target_mp - held[1]
             if amount <= 0:
                 continue
-            if not can_buy_mana(previous, amount):
+            # The first refill may have needed just one potion, or none at all.
+            # Price each reserve independently after the preceding delivery.
+            usable = potion_ids(level)['mana']
+            reserve = next((r for r in reversed(POTION_TIERS['mana'])
+                            if r[1] in usable and can_buy_mana(previous, amount, r)), None)
+            if not reserve:
                 break
             mp += amount
             record['requested'] = hp, mp
-            order = await io.shop_here(shop['n'], order=(0, amount), names=names)
+            record[stage + '_potion'] = reserve[2]
+            order = await io.shop_here(shop['n'], order=(0, amount), names=(names[0], reserve[2]))
             record[stage + '_window'] = bool(order and order.get('window'))
             record[stage] = record['after'] = await stock(stage)
             record['after_bag'] = record.get(stage + '_bag', {})
@@ -1582,10 +1595,13 @@ async def walk_foot(io, ex, state, region):
         began = io.now()
         retries = state.get('foot_retries', 0)
         died0 = getattr(bot_of(io), 'deaths_total', 0) or 0
+        supplies = {}
+        if region['id'] == 'story':
+            # A timer or a cancelled task can end the walk before row() runs.
+            state['pending_supplies'] = supplies
         start = await where(io)
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
-        supplies = {}
         if region['id'] == 'story':
             io.step_events = {}
         bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
@@ -1603,9 +1619,10 @@ async def walk_foot(io, ex, state, region):
                     how = await camp_supplies(io, ex, state, dict(shop, enough=None), supplies.setdefault('recovery', {}))
             gate = {}
             if how == 'foot' and t.get('level'):
-                how = await level_gate(io, ex, state, t, gate)
-            if gate:
                 supplies['level_gate'] = gate
+                how = await level_gate(io, ex, state, t, gate)
+                if not gate:
+                    supplies.pop('level_gate')
             if how == 'foot' and t.get('restock') and not t.get('shop') and io.alive():
                 # A last kill can level the bot just as it runs out. Check before crossing the next zone.
                 for _ in range(RESTOCK_TRIES):
@@ -1614,8 +1631,12 @@ async def walk_foot(io, ex, state, region):
                         break
             if how == 'foot' and t.get('shop') and not (prior and 'recovery' in supplies and not gate):
                 for i in range(RESTOCK_TRIES):
-                    how = await camp_supplies(io, ex, state, dict(t['shop'], gambler=None) if i else t['shop'], supplies)
-                    if how != 'foot' or not restock_failed(supplies) or not io.alive():
+                    trip = supplies
+                    if i:
+                        trip = {}
+                        supplies.setdefault('shop_retries', []).append(trip)
+                    how = await camp_supplies(io, ex, state, dict(t['shop'], gambler=None) if i else t['shop'], trip)
+                    if how != 'foot' or not restock_failed(trip) or not io.alive():
                         break
             if region['id'] == 'story' and how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 held = supplies['departure'] = await potion_stock(io, supplies, 'departure')
@@ -1633,10 +1654,10 @@ async def walk_foot(io, ex, state, region):
         if how == 'foot' and region['id'] == 'story' and io.alive() and not fled_since(io, began) and not state['teleports']:
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
-            credit = {}
+            credit = supplies['credit'] = {}
             how = await story_credit(io, ex, state, t, credit)
-            if credit:
-                supplies['credit'] = credit   # the kill step's own trips to the apothecary
+            if not credit:
+                supplies.pop('credit')
             credited = how == 'foot' and t['kind'] == 'boss'
             at = await where(io) if credited and io.alive() else None
             if at and not arrived(t, at, goal, near):
@@ -1668,6 +1689,7 @@ async def walk_foot(io, ex, state, region):
                           'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key']), 'deaths': died,
                           'tree': state.get('tree', [])[trees:]})
+        state.pop('pending_supplies', None)
         if prior:
             finish_retry(state, result)
         fold_walk(state, io, t)
@@ -1828,8 +1850,10 @@ def potion_flow(rows):
     for r in (part for target_row in rows for part in [*target_row.get('attempts', []), target_row]):
         s = r.get('supplies') or {}
         credit = s.get('credit') or {}
-        stops = ([s.get('recovery') or {}] + list((s.get('level_gate') or {}).get('restocks') or [])
-                 + list((s.get('preparation') or {}).get('restocks') or []) + [dict(s, arrival=None)]
+        gate = s.get('level_gate') or {}
+        stops = ([s.get('recovery') or {}] + list(gate.get('restocks') or []) + [{'held': gate.get('held')}]
+                 + list((s.get('preparation') or {}).get('restocks') or []) + [dict(s, departure=None, arrival=None)]
+                 + list(s.get('shop_retries') or []) + [{'departure': s.get('departure')}]
                  + list(credit.get('restocks') or []) + [{'held': credit.get('held')}, {'arrival': s.get('arrival')}])
         for st in stops:
             for k in ('held', 'before', 'at_shop', 'after', 'departure', 'arrival'):
@@ -1885,12 +1909,16 @@ def story_fold(run, mine, name, deaths=0, level=None, extra=None):
         run.setdefault('blocked_spawns', {}).setdefault(k, []).extend(v)
     t = totals(sub)
     last = next((r for r in reversed(sub['rows']) if r['result'] != 'skip'), None)
+    # Keep unfinished reads after all completed attempts without awarding a target.
+    measured = sub['rows']
+    if 'pending_supplies' in sub:
+        measured = [*measured, {'supplies': sub['pending_supplies']}]
     run.setdefault('story', {})[name] = {
         'acts': region.get('acts'), 'planned': t['planned'], 'ok': t['ok'], 'fail': t['fail'], 'not_reached': t['not reached'],
         'deaths': deaths, 'retries': sub.get('foot_retries', 0), 'stuck': len(sub.get('stuck') or []), 'outcome': mine.get('outcome'),
         'level': level, 'secs': sum(r.get('secs', 0) for r in sub['rows']),
         'last': {'key': last['key'], 'result': last['result'], 'reason': last['reason']} if last else None,
-        'done': bool(t['planned']) and t['ok'] == t['planned'], 'potions': potion_flow(sub['rows']),
+        'done': bool(t['planned']) and t['ok'] == t['planned'], 'potions': potion_flow(measured),
         'weapon': weapon_tally(sub.get('weapons')),   # the weapon it bought itself, or why none
         'credit_waits': dict(sub.get('credit_waits') or {})}   # s each kill step's wait reached (CREDIT_WAIT, grown by CREDIT_IDLE)
     if extra:
@@ -2118,15 +2146,18 @@ async def alternate_approach(io, router, rs, at, blocked, landing, started):
 async def approach_blocked_leg(io, path, at, wp, previous):
     """A pack can block the far end of a leg before any monster is beside us. Approach along
     this leg by ordinary steps, stopping short of the waypoint. Never cross floors here."""
-    if at is None or at[2] != wp[2] or cheb(at, wp) < 5:
+    if at is None or at[2] != wp[2] or cheb(at, wp) <= WP_NEAR:
         return
     start = path.index(previous) + 1 if previous is not None else 0
     end = path.index(wp)
-    for gap in (3, 6):
+    # On a short leg the first three-tile fallback is already beside us.
+    # Ask for a tile next to the obstruction so the normal fight wait can run.
+    gaps = (0, 1, 2) if cheb(at, wp) < 5 else (3, 6)
+    for gap in gaps:
         if end - start < gap or cheb(at, wp) <= gap + 1:
             break
         mid = path[end - gap]
-        if mid[2] != at[2] or cheb(at, mid) >= cheb(at, wp):
+        if mid[2] != at[2] or (gap and cheb(at, mid) >= cheb(at, wp)):
             break
         if await finish(io, mid, 1) != 'no path':
             break

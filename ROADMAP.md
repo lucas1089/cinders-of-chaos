@@ -1,5 +1,9 @@
 # Cinders of Chaos roadmap
 
+- Instalação. A etapa de magias ignora os arquivos de teste ao buscar os instaladores de classe. A CI continua conferindo os NPCs da ascensão separadamente.
+
+- F1. Depois da compra em outro andar, o bot volta a pé para a caça. Quando uma criatura bloqueia a escada a duas, três ou quatro casas, ele se aproxima para lutar. A cada pilha de mana, confere o ouro e a capacidade da mochila. O relatório preserva as compras parciais e as contagens de etapas interrompidas. Testes locais com simulação. Falta medir o avanço nos atos II e VI em servidor.
+
 - F1. O bot da campanha registra o passo confirmado após um aviso para conseguir recuar. A partir do nível 200, conta os nove tipos de poção e desconta os frascos de força igual ou superior na compra. Casos reproduzidos em testes locais. A conclusão dos atos no servidor continua em aberto.
 
 - Login. O modo manual `login_bytes` do UI tour entra no mapa com contas de qualquer tamanho, também pelo login com Google ou Discord (O1112): em 24/12 passaram os oito casos em um servidor de teste local, compilado com o patch novo. No CI, o modo só passa com um pacote do servidor que já tenha o src-patch 0109. Falta uma entrada com a página real do Google e do Discord, que depende das chaves deles.

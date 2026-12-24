@@ -431,7 +431,8 @@ server/
    `python3 -I server/tools/patch_help_ai.py <server>/data` (same step, idempotent) adds the hook of the Help channel
    assistant to `chatchannels/scripts/help.lua` (see "Help channel assistant").
 4b. Stock promotion off, the ascension quest's base parts: `python3 -I server/tools/install_class_ascension.py <server>/data
-   [--dry-run]` (idempotent; `install_all.py` runs it as a class hook). It copies the Ascendant Oracle
+   [--dry-run]` (idempotent; `install_all.py` runs it as a class hook). The installer excludes `*_test.py` from class hooks.
+   It copies the Ascendant Oracle
    (`server/data/npc/Ascendant Oracle.xml`, `npc/scripts/ascendant_oracle.lua`) into `<server>/data/npc/` and runs
    `server/tools/patch_promotion.py <server>/data`, which makes every stock promotion path refuse: `StdModule.promotePlayer`
    in `npc/lib/npcsystem/modules.lua` (King Ormund, Queen Isadora, the emperors, Pellen, The Forgotten King, ...) says a
@@ -12281,6 +12282,16 @@ the findings: read them in the report and fix them in the code. Tests: `tools/ci
 fake state, the script with a fake `testers.py`, the workflow rules) and `tools/ci/live_switches.py check` in `ci.yml`.
 
 ### Campaign matrix by act
+
+After visiting an apothecary on another floor, a hunter routes back to a patrol spawn on foot. Unexpected floor changes
+outside that return still stop the patrol. On a blocked approach two to four tiles away, the bot requests a path to within
+one tile and checks its position again before fighting or trying the stairs. Each reserve stack uses the strongest usable mana potion that fits both the
+remaining gold and carrying capacity. The next order waits for the inventory count to confirm the previous delivery.
+
+The story report counts all observed deliveries, including partial orders before a retry. An interrupted target can
+contribute inventory reads without earning quest credit. Without an arrival count, `potions.open` marks a lower bound.
+The separate `potions_sent` counts requests. Run 51648740150 predates this change. Its Act VI report does not establish
+how many of the 134 mana requests consumed a potion.
 
 Item 16 (owner, 2026-12-21): many Mystic bots walk the campaign story at once, one CI job per story act, and one long local walk from the
 prologue to Act VI.
