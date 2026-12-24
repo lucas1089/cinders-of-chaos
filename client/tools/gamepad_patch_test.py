@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
@@ -60,7 +62,8 @@ with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.dirname(os.path.join(d, path)), exist_ok=True)
         with open(os.path.join(d, path), 'w', encoding='utf-8') as fh:
             fh.write('\n'.join(lines) + ('\n' if lines else ''))
-    for tree, extra in [(d, [])] + ([(os.environ['BASE_TREE'], ['--dry-run'])] if os.environ.get('BASE_TREE') else []):
+    real = testskip.given('BASE_TREE')
+    for tree, extra in [(d, [])] + ([(real, ['--dry-run'])] if real else []):
         out = subprocess.run(['patch', '-p1', '--fuzz=0', '-d', tree, '-i', os.path.abspath(os.path.join(PATCHES, NAME))] + extra,
                              capture_output=True, text=True)
         check(out.returncode == 0, 'patch --fuzz=0 in %s: %s' % (tree, out.stdout + out.stderr))
