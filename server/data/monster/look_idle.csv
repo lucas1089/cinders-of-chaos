@@ -192,6 +192,7 @@ look,idle,phases,frames,how,walk,walk_frames
 322,no,1,1,none,2,2
 323,no,1,1,none,2,2
 326,no,1,1,none,2,2
+332,no,1,1,none,2,2
 333,yes,4,2,animateAlways,4,2
 334,no,1,1,none,2,2
 337,no,1,1,none,2,2

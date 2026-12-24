@@ -1412,6 +1412,10 @@ DEFAULT_DIGEST = os.path.join(SPELLS, 'rotation_default_digest.txt')
 VARIANTS = ('single', 'pack', 'alt', 'alt2', 'mines')
 ALTS = ('alt', 'alt2')  # O873: the element or anchor rotations
 ALT_MIN_SHARE = 0.80               # O873: the alt rotation keeps this share of the default's score (1 target + 0.25 x 5 targets)
+# O1108: attack spells no set of any level held although a set with them is as good as the alt offered: the alt takes one of them when
+# it costs at most ALT_SHOW_LOSS of the alt's score (and twice that on one count), the first of the list first
+ALT_SHOW = ('kah nyx dhun', 'drai gal sol orr', 'drai spek lyss')
+ALT_SHOW_LOSS = 0.03
 ALT_MAX_SHARED = 3                 # O873: an alt that is not an element build shares at most this many spells with the default
 VAR_MAX_GAIN = 0.40               # owner rule: no variant above +40% over the default in its specialty
 VAR_FLAG_GAIN = 0.25              # owner rule: flag any above +25%
@@ -1632,8 +1636,17 @@ def choose_variants(sets, a1, a5, mines, default=None, caps=None):
             and s['d1'] >= l1 * a1 and s['d5'] >= l5 * a5
         key = lambda s: (-round(score(s['d1'], s['d5']) / score(a1, a5), 3),) + tie(s)
         alt = pick(lambda s: ok(s) and s['element'] != default['element'], key)
+        rule = lambda s: ok(s) and s['element'] != default['element']  # noqa: E731
         if alt is None:
-            alt = pick(lambda s: ok(s) and len(dids & {x.id for x in s['rot']}) <= ALT_MAX_SHARED, key)
+            rule = lambda s: ok(s) and len(dids & {x.id for x in s['rot']}) <= ALT_MAX_SHARED  # noqa: E731
+            alt = pick(rule, key)
+        if alt is not None:  # O1108
+            least = (1 - ALT_SHOW_LOSS) * score(alt['d1'], alt['d5'])
+            m1, m5 = (1 - 2 * ALT_SHOW_LOSS) * alt['d1'], (1 - 2 * ALT_SHOW_LOSS) * alt['d5']
+            named = lambda s: [getattr(x, 'words', '') for x in s['rot']]  # noqa: E731
+            shown = lambda s: min((ALT_SHOW.index(w) for w in named(s) if w in ALT_SHOW), default=None)  # noqa: E731
+            alt = pick(lambda s: rule(s) and shown(s) is not None and s['d1'] >= m1 and s['d5'] >= m5 and score(s['d1'], s['d5']) >= least,
+                       lambda s: (shown(s),) + key(s)) or alt
         if alt is not None:
             alt = dict(alt, kind='element' if alt['element'] != default['element'] else 'anchor')
         found['alt'] = alt

@@ -30,7 +30,7 @@ class Model:
     """answers with the sheet it was sent, reds turned to greens: a redraw of another colour in the same place"""
 
     def __init__(self) -> None:
-        self.asked, self.fail, self.blank = [], False, False
+        self.asked, self.fail, self.blank, self.same = [], False, False, False
 
     def __call__(self, req, timeout=0):
         if self.fail:
@@ -39,7 +39,7 @@ class Model:
         self.asked.append(parts[0]["text"])
         a = np.array(Image.open(io.BytesIO(base64.b64decode(parts[1]["inline_data"]["data"]))).convert("RGB"))
         key = (a == (255, 0, 255)).all(-1)
-        b = a[..., [1, 0, 2]].copy()
+        b = np.clip(a.astype(int) + 3, 0, 255).astype(np.uint8) if self.same else a[..., [1, 0, 2]].copy()
         b[key] = (255, 0, 255)
         if self.blank:
             b[:] = (255, 0, 255)
@@ -132,7 +132,20 @@ class RefineTest(unittest.TestCase):
             on, new = a[2 * cell:3 * cell, ..., 3] > 0, b[2 * cell:3 * cell, ..., 3] > 0
             self.assertGreater((on & new).sum() / (on | new).sum(), 0.97, "the figure stands where it stood")
             colours = {tuple(c) for d in "NEW" for p in ("walk", "idle") for f in old[d][p] for c in np.unique(f[f[..., 3] > 0][:, :3], axis=0)}
-            self.assertTrue({tuple(c) for c in np.unique(b[2 * cell:3 * cell][new][:, :3], axis=0)} <= colours, "on the colours of the directions that stay")
+            south = b[2 * cell:3 * cell][new][:, :3].astype(int)
+            self.assertGreater((south[:, 1] > south[:, 0] + 40).mean(), 0.05, "the green that was asked for is there")
+            self.assertLessEqual(len({tuple(c) for c in south} - colours), 10)
+        self.assertEqual(got["report"][0], {"ok": False, "text": "Cor nova que as outras direções ainda não têm. Gere também: norte, leste, oeste."})
+
+    def test_a_shade_that_only_drifted_goes_back_to_the_old_colours(self) -> None:
+        self.model.same = True
+        run = self.store.draft({"slug": "crimsonlich", "note": "contorno mais limpo", "dirs": ["S"]})
+        self.assertEqual(self.run_job({"id": run["id"], "dirs": ["S"], "pay": 1})["status"], "passed")
+        of = lambda dirs, get: {tuple(c) for d in dirs for f in get[d]["walk"] + get[d]["idle"] for c in np.unique(f[f[..., 3] > 0][:, :3], axis=0)}  # noqa: E731
+        folder, gr = self.store._dir(run["id"]) / "result", self.store.gr
+        south = {"S": {p: [gr.load(str(f)) for f in sorted((folder / p / "south").glob("*.png"))] for p in ("walk", "idle")}}
+        self.assertLessEqual(of("S", south), of("NEW", self.store.frames("crimsonlich")))
+        self.assertNotIn("Cor nova", " ".join(r["text"] for r in self.store.view("crimsonlich")["runs"][0]["report"]))
 
     def test_a_variation_needs_all_four_then_goes_to_the_catalog(self) -> None:
         run = self.store.draft({"slug": "archmage", "mode": "variation", "note": "manto verde", "dirs": ["S"]})
@@ -182,6 +195,28 @@ class RefineTest(unittest.TestCase):
             self.store.code({"slug": "archmage", "ops": ["breath"], "dirs": ["S"]})
         self.assertEqual(len(self.studio.known_sprites), len(SpriteStudioStore(self.store.cfg).known_sprites))
         self.assertEqual(set(c["id"] for c in self.store.view("archmage")["code"]), set(CODE_IDS))
+
+    def test_a_fix_by_code_keeps_the_dark_rim_and_the_angle(self) -> None:
+        self.store.gr  # puts the sprite tools on the path
+        import oblique_lean as OL
+        rims = lambda run: [r["text"] for r in run["report"] if "contorno fraco" in r["text"]]  # noqa: E731
+        for slug in ("golem", "crimsonlich"):  # the old rule made the rim lighter than the bar of a figure
+            run = self.store.code({"slug": slug, "ops": ["outline"]})
+            self.assertEqual((rims(run), run["report"][0]["text"].startswith("Piorou")), ([], False), slug)
+            a, b = self.store.frames(slug), np.array(Image.open(io.BytesIO(self.store.strip(run["id"], "after", "walk"))))
+            own = {tuple(c) for d in "NESW" for f in a[d]["walk"] for c in np.unique(f[f[..., 3] > 0][:, :3], axis=0)}
+            self.assertTrue({tuple(c) for c in np.unique(b[b[..., 3] > 0][:, :3], axis=0)} <= own, "no new colour")
+        run = self.store.code({"slug": "prospector", "ops": ["cinders_lean"]})  # only its east is too straight
+        self.assertEqual(run["note"], "Já no ângulo: norte, sul, oeste.")
+        at = self.store._dir(run["id"]) / "result" / "walk"
+        for d in ("east", "south"):
+            self.assertLessEqual(max(OL.lean(self.store.gr.load(str(f))) for f in (at / d).glob("*.png")), 26, d)
+
+    def test_the_page_says_when_a_fix_made_it_worse(self) -> None:
+        bad, ok = {"ok": False, "text": "x"}, {"ok": True, "text": "y"}
+        self.assertRegex(self.store.compare([ok, ok], [bad, ok])[0]["text"], r"^Piorou: avisos agora 1, antes 0\.")
+        self.assertRegex(self.store.compare([bad], [ok])[0]["text"], "^Melhorou")
+        self.assertEqual(self.store.compare([bad], [bad]), [bad])
 
     def test_the_red_pen_in_words(self) -> None:
         self.assertRegex(self.store._mark("crimsonlich", ["S", 0.0, 0.0, 0.1, 0.1]), "the top left part of the figure as seen facing south")

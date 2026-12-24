@@ -129,7 +129,7 @@ Illusionist,100,alt2,anchor,energy,Frost Lattice;Arcane Ripple;Bewitching Hex,23
 Illusionist,500,before,,,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,671.0,2234.5
 Illusionist,500,best,,,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,679.9,2715.4
 Illusionist,500,default,,death,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,679.9,2715.4
-Illusionist,500,alt,element,energy,Prismatic Rupture;Primordial Squall;Phantasm Swirl;Frost Lattice;Dreamrot,642.8,2413.4
+Illusionist,500,alt,element,energy,Kaleidoscope Ray;Nightburst;Primordial Squall;Phantasm Swirl;Phantom Needles,622.9,2373.3
 Illusionist,500,alt2,element,ice,Mirror Shards;Nightburst;Primordial Squall;Phantasm Swirl;Frost Lattice,580.1,2567.7
 Illusionist,1000,before,,,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,864.3,2934.9
 Illusionist,1000,best,,,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,897.9,3552.8
@@ -305,13 +305,13 @@ Inquisitor,500,before,,,Judgement;Consecration;Zealot's Wrath;Bell of Reckoning;
 Inquisitor,500,best,,,Judgement;Consecration;Dawn Seal;Inquest Fire;Radiant Smite,533.4,1910.0
 Inquisitor,500,default,,holy,Judgement;Consecration;Dawn Seal;Inquest Fire;Radiant Smite,533.4,1910.0
 Inquisitor,500,single,,holy,Judgement;Crusader's Sweep;Heretic's Brand;Lance of Vigil;Hallowed Spear,626.4,1064.4
-Inquisitor,500,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Hallowed Cut,492.1,1548.6
+Inquisitor,500,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Purging Nova,492.1,1548.6
 Inquisitor,1000,before,,,Judgement;Consecration;Zealot's Wrath;Bell of Reckoning;Radiant Smite,695.0,2570.4
 Inquisitor,1000,best,,,Judgement;Crusader's Sweep;Consecration;Dawn Seal;Inquest Fire,795.4,2630.6
 Inquisitor,1000,default,,holy,Judgement;Crusader's Sweep;Consecration;Dawn Seal;Inquest Fire,795.4,2630.6
 Inquisitor,1000,single,,holy,Judgement;Crusader's Sweep;Consecration;Heretic's Brand;Lance of Vigil,881.1,2009.5
 Inquisitor,1000,pack,,holy,Judgement;Consecration;Dawn Seal;Inquest Fire;Hallowed Cut,761.1,2763.6
-Inquisitor,1000,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Hallowed Cut,722.4,2291.2
+Inquisitor,1000,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Purging Nova,722.4,2291.2
 Sentinel,100,before,,,Consecration;Censer Swing;Hallowed Cut;Radiant Smite,173.0,484.1
 Sentinel,100,best,,,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,219.6,641.6
 Sentinel,100,default,,holy,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,219.6,641.6

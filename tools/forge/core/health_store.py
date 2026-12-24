@@ -140,17 +140,20 @@ class HealthStore:
                 for e in self.monsters.detail(m["id"]).get("validation", {}).get("errors", []):
                     yield row(f"{m['name']}-{e.get('code')}", m["name"], e.get("message", ""), "monsters", m["id"], look=m["look_type"], bad=True)
 
+    def cast_ids(self) -> Set[int]:
+        """the spell ids in the client's autorotation_data.lua, without `extras` (the spells no set holds) and the heals"""
+        text = (self.repo / "client/overlay/modules/game_helperrotation/autorotation_data.lua").read_text(encoding="utf-8")
+        got = re.findall(r"\b(?:spells|ultimates) = \{([ \d,]+)\}", text) + re.findall(r"\bultimate = (\d+)", text)
+        return {int(n) for part in got for n in re.findall(r"\d+", part)}
+
     def s_spells(self, _lua: Any) -> Iterable[Dict[str, Any]]:
-        """the attack spells no named rotation of their class casts (data/spells/rotation_named.csv) and nobody named as a support one"""
-        cast: Dict[str, Set[str]] = {}
-        for r in _rows(self.repo / "server/data/spells/rotation_named.csv"):
-            cast.setdefault(r["class"], set()).update(q.strip() for q in r["spells"].split(";"))
-        reasons = {r["words"] for r in _rows(self.repo / "server/data/spells/spell_viability.csv")}
-        everywhere = set().union(*cast.values()) if cast else set()
+        """the attack spells Auto setup casts at no level (its default sets, variants and ultimates) and nobody named with a reason"""
+        everywhere = self.cast_ids()
+        reasons = {r["words"] for f in ("spell_viability.csv", "rotation_situational.csv") for r in _rows(self.repo / "server/data/spells" / f)}
         got = [s for s in self.spells.list_spells(page_size=5000)["items"] if s["source"] == "player" and s["group"] == "attack"]
         for s in sorted(got, key=lambda q: (int(q["level"] or 0), q["name"])):
             # an ultimate is out of the rotations by rule (new_spells_config.lua RUNGS)
-            if s["name"] not in everywhere and s["words"] not in reasons and int(s["cooldown"] or 0) < ULTIMATE:
+            if int(s["id"]) not in everywhere and s["words"] not in reasons and int(s["cooldown"] or 0) < ULTIMATE:
                 yield row(s["words"], s["name"], f"Nível {s['level']}, {', '.join(s['vocations'][:3]) or 'todas as classes'}. Nenhuma rotação usa.", "spells", s["id"])
 
     def s_npcs(self, lua: List[Tuple[str, str]]) -> Iterable[Dict[str, Any]]:
@@ -184,7 +187,7 @@ class HealthStore:
         ("items", "Equipamentos que ninguém entrega", "A arma ou peça existe e o jogador não tem como conseguir."),
         ("looks", "Itens de saque prontos e parados", "Os desenhos vieram com o par e nenhum monstro, loja ou receita usa."),
         ("fights", "Chefes sem luta própria", "Dá para montar a luta por fases."),
-        ("spells", "Magias fora das rotações", "Nenhuma rotação pronta usa. Cada uma rende pelo menos 60% da melhor da classe, então serve para quem preferir."),
+        ("spells", "Magias fora das rotações", "O Auto setup não usa em nenhum nível, e ninguém anotou o motivo em rotation_situational.csv."),
         ("uniques", "Itens únicos incompletos", "Sem efeito próprio ou sem texto em português."),
         ("names", "Chefes sem nome em português", "Aparecem em inglês para todos."),
     )

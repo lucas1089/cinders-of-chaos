@@ -64,6 +64,7 @@ Barbarian Skullhunter,humanoid,word:barbarian
 Barrow Haunt,ghost,word:haunt
 Barrowbone Archer,humanoid,word:archer
 Barrowbone Reaver,undead,part:bone
+Barrowcrown King,undead,hand
 Bat,beast,word:bat
 Bat Goblin,beast,word:bat
 Bear,beast,word:bear
@@ -406,7 +407,6 @@ Gorthak,humanoid,hand
 Gorvath the Banner-Eater,undead,hand
 Gourdmaw Brute,humanoid,word:brute
 Grael,humanoid,hand
-Grandpa Lord,humanoid,word:lord
 Gravax,insect,look:458
 Grave Guard,undead,word:grave
 Grave Lantern,undead,word:grave

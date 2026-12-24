@@ -298,7 +298,7 @@ look,kind,size,action,old_dx,old_dy,new_dx,new_dy,shift_x,shift_y,before_x,befor
 329,outfit,2x2,keep,0,8,0,8,0,0,16,20,16,20,3,1,
 330,other,2x2,report,0,0,0,0,0,0,13.5,25.5,13.5,25.5,10,2,not a player look
 331,other,2x2,report,0,0,0,0,0,0,16,27,16,27,5,2,not a player look
-332,other,2x2,report,0,0,0,0,0,0,17.5,26.5,17.5,26.5,7,4,not a player look
+332,monster,2x2,report,0,0,0,0,0,0,17.5,26.5,17.5,26.5,7,4,monster look: reported apart
 333,monster,1x1,report,0,0,0,0,0,0,23,28.5,23,28.5,4,2,monster look: reported apart
 334,monster,2x2,report,0,0,0,0,0,0,5.5,25.5,5.5,25.5,23,4,monster look: reported apart
 335,outfit,2x2,keep,4,2,4,2,0,0,16,20,16,20,1,1,
