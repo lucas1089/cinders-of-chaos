@@ -3948,7 +3948,7 @@ docs/BUILDS.md. Computed numbers: `data/spells/README.md` "Build archetypes" (no
 | 81 | Sanguine Covenant (`arSanguine`) | all | 5% of the damage that landed on every hit as health (`Chaos.heal`, a tick later; the target's health is read again then, so an immune target, a zero hit or overkill leeches only what was really lost), at most 6% of the maximum health per second; the fraction of a point is carried to the next hit (before, a hit under 20 damage gave 0 and the keystone looked dead at low level; owner item C2, the leech in the bottom-left of the tree) | healing received (`COMBAT_HEALING` on the player, any source) x0.7 |
 | 77 | Thornbound Oath (`arThornbound`) | all | a melee, ranged or spell hit from a creature: 20% of what landed (health + energy shield) + the items' Reflect Damage again, physical, at most 50% of the own maximum health a hit; players (only where `ChaosSpell.canAttack`): a third, at most 5% of their maximum health; bosses (`MonsterType:isBoss`): half, at most 2 x level per second per boss; never damage over time, never a reflect inside a reflect | damage dealt x0.9 |
 | 109 | Open Hand Creed (`arOpenHand`) | all but the Monk line | no weapon in the hands (a shield or quiver is fine): the engine's fist hit (attack 7) is scaled to the Monk's fist attack (40 + level x 0.025, at most 60) with the best of fist, sword, axe and club skill, x1.36 (O452, was x1.1; the Knuckles alone keep x0.88; the Thief line's strike spells keep the base attack 20). `ChaosSpell.meleeAttack` (the Thief and Templar strike spells) returns that attack for an empty hand (it reads the flag storage 7100024 and the worn ring); the Warrior's skill spells keep the engine's fist values | none |
-| 107 | Contagion Rite (`arContagion`) | Thief line | a monster dying within 4 s of a poison tick of yours: 5 ticks of that tick, every 2 s, on the 3 nearest monsters within 2 sqm that do not carry the chain yet; up to 4 steps | weapon hits x0.9 |
+| 107 | Contagion Rite (`arContagion`) | Thief line | a monster dying within 4 s of a poison tick of yours: 5 ticks of that tick, every 2 s, on the 3 nearest monsters within 5 sqm (2 before O1123) that do not carry the chain yet; up to 4 steps | weapon hits x0.9 |
 | 78 | Cascade Edge (`arCascade`) | all | a critical hit (8th argument of onHealthChange, engine patch 0001): 60% of it on the other enemies within 1 sqm of the target, as the strongest element increment of the tree (energy without one), once per 0.8 s | non-critical hits x0.95 |
 | 82 | Stormstring (`arStormstring`) | Ranger line | bow and crossbow hits (`ChaosArchery.kindOfType`): 3 arcs of 40% of the hit, energy, to the nearest other enemies within 3 sqm in sight | that hit x0.9 |
 | 355 | Winter's Lattice (`arWinterLattice`) | Mystic, Necromancer lines | a monster dying within 2 s of an ice hit of yours bursts: 5% (O452, was 6%) of its maximum health (at most 12 x level) as ice on enemies within 2 sqm (at most 8); bursts that kill burst again | fire and energy dealt x0.7 |
@@ -5192,7 +5192,7 @@ Two keystones that change what a class casts:
   open to every class, each gained one link, nothing else changed. Both nodes are open to the 21 classes. The cheapest route
   from the root is 11 nodes for Narrow and 13 for Echoing (round 4: 10 to 15). Appended after 708: every old tree and build
   code stays valid (format 6). Icons reuse the cells of `ksHuntersFocus` and `ksArcaneEcho` (no new PNG). Client tooltips
-  give the range by class (Narrow: 40% sooner, 0% to 31% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
+  give the range by class (Narrow: 40% sooner, 0% to 37% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
   `tests/rotation_rites_test.lua` holds them to the config. The Unity tree (`PassiveTree.json`) was rebuilt.
 - **Keystone cap.** An `rt*` flag is a keystone of its own kind `rite` (`passivetree_core.lua` `keystoneKind`): it counts for
   the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,
@@ -41177,7 +41177,7 @@ NOKIT_ALLOWED too; `check_spell_fx.py` passes with no open row. Looks only: no d
   | Split Arrow (physical), the hit | 8191 mv_impact_holy_strike_radiant (holy) | 8955 sc3_glass_break (a burst of splinters) |
   | Four Winds of the Weave (energy), fire wave | 6653 m3_blaze_shard_drop (fire) | 7999 mv_aura_wind_cyclone_storm (energy) |
   | Four Winds of the Weave (energy), earth wave | 8186 mv_impact_heavy_smash_earth (earth) | 8483 sc3_thunder_gyre (energy) |
-  | Backstab Rush (physical), each dash tile | 8085 mv_fx_smoke_bomb_shadow (death) | 8313 mv_status_stealth_wind (no element) |
+  | Backstab Rush (physical), each tile of the cut | 8085 mv_fx_smoke_bomb_shadow (death) | 8313 mv_status_stealth_wind (no element) |
   | Crescent Moon Wave (physical), the cone | 5701 m3_celestial_exhalation set (holy) | 6437 m3_steel_fissure set (no element) |
   | Falling Petal Counter (physical), each tile | 8617 sc3_arcane_bloom (arcane) | 7503 m4_amb_falling_petals (no element) |
 

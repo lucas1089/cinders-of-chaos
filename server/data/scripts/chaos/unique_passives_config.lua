@@ -184,7 +184,7 @@ ChaosUniquePassivesConfig = {
 	[27694] = {lv = 38, name = "Wind-Borne", family = "crowd", lines = "R", mode = "duel", bonus = 50, malus = 0, radius = 3, many = 3}, -- Gravewind Quiver
 	[13873] = {lv = 40, name = "Fen Frost", family = "convert", lines = "R", elem = "ice", share = 50, bonus = 20, other = 10}, -- Hoarfen Bow
 	[22690] = {lv = 40, name = "Widow's Patience", family = "focus", lines = "TKW", perStack = 6, max = 5, first = 10}, -- Widowmaker
-	[11374] = {lv = 50, name = "Scarab Swarm", family = "spread", lines = "T", elem = "poison", targets = 2, radius = 2, share = 97, ticks = 4, dealtLess = 8}, -- Carrion Scarab Amulet
+	[11374] = {lv = 50, name = "Scarab Swarm", family = "spread", lines = "T", elem = "poison", targets = 2, radius = 5, share = 97, ticks = 4, dealtLess = 8}, -- Carrion Scarab Amulet
 	[19390] = {lv = 50, name = "Damned Flight", family = "convert", lines = "RT", elem = "fire", share = 60, bonus = 20, other = 10}, -- Hellspear of the Damned
 	[2412] = {lv = 60, name = "Crypt Whisper", family = "critrule", lines = "T", crit = 67, plain = 10}, -- Nightfang Katana
 	[3972] = {lv = 60, name = "Evil Eye", family = "mark", lines = "MNR", max = 3, bonus = 25, unmarked = 8}, -- Bonelord's Gaze
@@ -209,7 +209,7 @@ ChaosUniquePassivesConfig = {
 	[10510] = {lv = 90, name = "Grave Vow", family = "lowlife", lines = "TKN", at = 30, bonus = 98, malusAt = 75, malus = 0}, -- Widow's Last Vow
 	[11395] = {lv = 90, name = "Crimson Tide", family = "critrule", lines = "WT", crit = 74, plain = 12, heal = 3}, -- Bloodmoon Edge
 	[27228] = {lv = 90, name = "Hollow Bark", family = "immunity", lines = "RMN", kind = "poison", more = 15}, -- Shroud of the Hollow Wood
-	[27693] = {lv = 90, name = "Berry Juice", family = "spread", lines = "TR", elem = "poison", targets = 3, radius = 2, share = 94, ticks = 4, dealtLess = 6}, -- Nightshade Leggings
+	[27693] = {lv = 90, name = "Berry Juice", family = "spread", lines = "TR", elem = "poison", targets = 3, radius = 5, share = 94, ticks = 4, dealtLess = 6}, -- Nightshade Leggings
 	[41642] = {lv = 90, name = "Borrowed Beat", family = "feast", lines = "WNP", res = "health", onKill = 6.4, capPerSec = 19, healLess = 40}, -- Heartbleed Pendant
 	[7462] = {lv = 100, name = "Burning Crown", family = "nova", lines = "MPW", on = "kill", elem = "fire", base = 60, perLevel = 1.2, targets = 6, icdMs = 3000, selfCost = 0.5}, -- Crown of Cinders
 	[10301] = {lv = 100, name = "Reaper's Reach", family = "extra", lines = "WP", origin = "melee", pct = 50, targets = 2, radius = 2, cost = "health", costPct = 0.6, icdMs = 700}, -- Harvester of Sorrows
@@ -244,7 +244,7 @@ ChaosUniquePassivesConfig = {
 	[8881] = {lv = 150, name = "Giant's Pyre", family = "hitcap", lines = "WP", cap = 15, healLess = 25}, -- Pyreheart Mantle
 	[18403] = {lv = 150, name = "Last Voice", family = "nova", lines = "MP", on = "kill", elem = "holy", base = 70, perLevel = 1.3, targets = 6, icdMs = 3000, selfCost = 0.6}, -- Brand of the Ashen Choir
 	[18406] = {lv = 150, name = "Parting Undergrowth", family = "statscale", lines = "RT", stat = "speed", from = 200, per = 8, bonusPer = 1, cap = 30, origin = "ranged"}, -- Thornwake Striders
-	[21691] = {lv = 150, name = "Never-Stopping Flower", family = "spread", lines = "TR", elem = "poison", targets = 4, radius = 2, share = 100, ticks = 4, dealtLess = 6}, -- Rotbloom Phial
+	[21691] = {lv = 150, name = "Never-Stopping Flower", family = "spread", lines = "TR", elem = "poison", targets = 4, radius = 5, share = 100, ticks = 4, dealtLess = 6}, -- Rotbloom Phial
 	[27646] = {lv = 150, name = "Briar Shot", family = "extra", lines = "R", origin = "ranged", elem = "earth", pct = 55, targets = 2, radius = 3, cost = "health", costPct = 0.6, icdMs = 700}, -- Thornwake Longbow
 	[28691] = {lv = 150, name = "Prick and Heal", family = "feast", lines = "RTW", res = "health", onKill = 6, capPerSec = 18, healLess = 35}, -- Thornwake Loop
 	[15453] = {lv = 180, name = "Oath Under the Banner", family = "mend", lines = "PKMW", heal = 2.7, tickMs = 2000, radius = 4, healLess = 20}, -- Oathkeeper's Standard
@@ -311,7 +311,7 @@ ChaosUniquePassivesConfig = {
 	[12630] = {lv = 470, name = "Echo Hex", family = "extra", lines = "MN", origin = "spell", pct = 30, targets = 1, radius = 3, cost = "mana", costPct = 1, icdMs = 1000}, -- Cowl of Hollow Echoes
 	[27645] = {lv = 480, name = "Dry Powder", family = "nova", lines = "T", on = "kill", elem = "fire", base = 40, perLevel = 0.6, targets = 4, radius = 2, icdMs = 4000, selfCost = 0}, -- Dry Powder Breeches
 	[14333] = {lv = 520, name = "Ossuary Ward", family = "ward", lines = "N", onHit = 8, onKill = 4, cap = 22, healLess = 30}, -- Ossuary Warden's Amulet
-	[26774] = {lv = 540, name = "Trail of Rot", family = "spread", lines = "T", elem = "poison", targets = 3, radius = 2, share = 90, ticks = 5, dealtLess = 5}, -- Plaguerunner's Cowl
+	[26774] = {lv = 540, name = "Trail of Rot", family = "spread", lines = "T", elem = "poison", targets = 3, radius = 5, share = 90, ticks = 5, dealtLess = 5}, -- Plaguerunner's Cowl
 	[25411] = {lv = 720, name = "One Page Open", family = "focus", lines = "MN", perStack = 4, max = 5, first = 10}, -- Lectern of the Open Page
 	[15489] = {lv = 740, name = "Deep Well", family = "statscale", lines = "M", stat = "maxMana", from = 1000, per = 200, bonusPer = 1, cap = 24, origin = "spell"}, -- Tidewrack Mantle
 	[7697] = {lv = 760, name = "Last Rites", family = "opener", lines = "N", side = "below", at = 25, bonus = 80, malusAt = 80, malus = 0}, -- Signet of Last Rites

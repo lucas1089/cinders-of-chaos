@@ -7005,7 +7005,7 @@ CodexData = {
 					sections = {
 						{
 							h = "Description",
-							p = {"The beetle was dead long before it was strung. Scarab Swarm: A monster that dies with your poison damage on it passes it to 2 monsters within 2 tiles: 97% of the last tick for 4 ticks. Your direct hits deal 8% less. For: Thief. (Meant for level 50.)"}
+							p = {"The beetle was dead long before it was strung. Scarab Swarm: A monster that dies with your poison damage on it passes it to 2 monsters within 5 tiles: 97% of the last tick for 4 ticks. Your direct hits deal 8% less. For: Thief. (Meant for level 50.)"}
 						},
 						{h = "Stats", p = {"Earth Absorb +10%"}},
 						{
@@ -13500,7 +13500,7 @@ CodexData = {
 					sections = {
 						{
 							h = "Description",
-							p = {"Dyed in the juice of berries nobody should eat. Berry Juice: A monster that dies with your poison damage on it passes it to 3 monsters within 2 tiles: 94% of the last tick for 4 ticks. Your direct hits deal 6% less. For: Thief, Ranger. (Requires level 90.)"}
+							p = {"Dyed in the juice of berries nobody should eat. Berry Juice: A monster that dies with your poison damage on it passes it to 3 monsters within 5 tiles: 94% of the last tick for 4 ticks. Your direct hits deal 6% less. For: Thief, Ranger. (Requires level 90.)"}
 						},
 						{h = "Stats", p = {"Armor 12", "Death Absorb +6%", "Ice Absorb +8%", "Magic Level +3"}},
 						{
@@ -13949,7 +13949,7 @@ CodexData = {
 					sections = {
 						{
 							h = "Description",
-							p = {"A fever follows the runner, and a runner always has a fever to spare. Trail of Rot: A monster that dies with your poison damage on it passes it to 3 monsters within 2 tiles: 90% of the last tick for 5 ticks. Your direct hits deal 5% less. For: Thief. (Requires level 540.)"}
+							p = {"A fever follows the runner, and a runner always has a fever to spare. Trail of Rot: A monster that dies with your poison damage on it passes it to 3 monsters within 5 tiles: 90% of the last tick for 5 ticks. Your direct hits deal 5% less. For: Thief. (Requires level 540.)"}
 						},
 						{h = "Stats", p = {"Armor 15", "Earth Absorb +6%", "Melee +2"}},
 						{
@@ -14773,7 +14773,7 @@ CodexData = {
 					sections = {
 						{
 							h = "Description",
-							p = {"The flower inside has never stopped growing. Contagion Rite: your poison spreads to one more monster and one step deeper. Never-Stopping Flower: A monster that dies with your poison damage on it passes it to 4 monsters within 2 tiles: 100% of the last tick for 4 ticks. Your direct hits deal 6% less. For: Thief, Ranger. (Requires level 150.)"}
+							p = {"The flower inside has never stopped growing. Contagion Rite: your poison spreads to one more monster and one step deeper. Never-Stopping Flower: A monster that dies with your poison damage on it passes it to 4 monsters within 5 tiles: 100% of the last tick for 4 ticks. Your direct hits deal 6% less. For: Thief, Ranger. (Requires level 150.)"}
 						},
 						{h = "Stats", p = {"Earth Absorb +8%"}},
 						{

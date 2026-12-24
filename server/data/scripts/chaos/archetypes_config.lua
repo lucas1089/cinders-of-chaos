@@ -125,7 +125,8 @@ ChaosArchetypesConfig = {
 	-- recentMs) spreads it to up to `targets` monsters within `radius`: `ticks` ticks of share x its last tick, every
 	-- tickMs. A spread poison spreads again, up to maxGenerations deep (the chain budget above caps the work).
 	-- Price: your weapon hits x weaponDamage. Unique Rotbloom Phial: +uniqueTargets target, +uniqueGenerations deep.
-	arContagion = {targets = 3, radius = 2, ticks = 5, tickMs = 2000, share = 1.0, maxGenerations = 4, recentMs = 4000,
+	-- radius 2 -> 5 (O1123, a player: the ranged monsters stand 4 sqm away and the poison never reached them).
+	arContagion = {targets = 3, radius = 5, ticks = 5, tickMs = 2000, share = 1.0, maxGenerations = 4, recentMs = 4000,
 		weaponDamage = 0.90, uniqueTargets = 1, uniqueGenerations = 1},
 
 	-- Cascade Edge (every class): a critical hit (weapon or spell) releases a burst on the other enemies within `radius`

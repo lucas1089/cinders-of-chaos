@@ -336,12 +336,12 @@ end
 
 -- ------------------------------------------------------------------------------------------- damage over time
 -- O474: the first tick at once, then every spec.tickMs (attack_kit_config.lua, ChaosDotConfig.kit), on ChaosSpell.dotChain: when
--- the host dies the rest moves on to the nearest living monster within 3 squares. Against a PLAYER the old gap, first tick and
+-- the host dies the rest moves on to the nearest living monster within 3 squares (spec.jumpRadius: a spell's own reach). Against a PLAYER the old gap, first tick and
 -- size (ChaosDotConfig.pvp.kit) and no jump.
 local function startDot(player, target, key, spec, lo, hi, effect)
 	local D = ChaosDot
 	local tickMs, firstMs = spec.tickMs, 0
-	local radius = D and D.cfg().jump and D.cfg().jump.radius or 0
+	local radius = D and D.cfg().jump and (spec.jumpRadius or D.cfg().jump.radius) or 0
 	if D and target:isPlayer() then
 		local old = D.pvpKit(key)
 		if old then

@@ -1,4 +1,4 @@
-// Quest guide wisp (game_questguide, O890): one phantom layer over the game map panel with the wisp, the edge arrow, its
+// Quest guide wisp (game_questguide, O890): one phantom layer over the game map panel with the wisp, the arrow beside the character, its
 // label and the floor mark. Art: /images/chaos/questguide/ (client/tools/gen_questguide_art.py).
 
 QuestGuideLayer < UIWidget
