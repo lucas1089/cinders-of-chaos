@@ -65,6 +65,7 @@ COPY_GAP = 24                 # tiles between two stacked copy blocks
 ARENA_MIN = (20, 20)          # an act boss's arena: at least this many tiles each way (phase 2)
 BOSS_RESPAWN = 300            # s: an act boss is a quest step every player of a copy kills; 3600 (27 min at the
                               # dynamic floor of respawn_config.lua) queued a beta full of players for hours
+SPAWN_ROW_MAX = 60             # monsters of one spawn row (areaplan/schema.json spawns.count maximum)
 DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under this: the zone's packs grow (phase 2;
 DENSITY_PASSES = 3            # at most this many growth passes
 DENSITY_GOAL = 3.9            # audit_hunts.py SPARSE 3.0, PACKED 6.0) to about this
@@ -862,10 +863,16 @@ def hunt_density(res, boss_name=None):
 def denser(plan, factor):
     """the plan with every pack spawn (not the boss room's) grown by factor"""
     p = copy.deepcopy(plan)
+    rows = []
     for s in p['spawns']:
         if s['zone'] != 'boss':
             s['count'] = max(s['count'], int(math.ceil(s['count'] * factor)))
             s['pack'] = 2 if s['count'] >= 4 else 1
+        while s['count'] > SPAWN_ROW_MAX:                   # a big hall's row past the plan's limit goes on in a second one
+            rows.append(dict(s, count=SPAWN_ROW_MAX))
+            s = dict(s, count=s['count'] - SPAWN_ROW_MAX)
+        rows.append(s)
+    p['spawns'] = rows
     return p
 
 

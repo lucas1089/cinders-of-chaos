@@ -51,6 +51,8 @@ p2 = WC.denser(plan, 1.5)
 ok(p2['spawns'][0]['count'] == 5 and p2['spawns'][0]['pack'] == 2 and p2['spawns'][1]['count'] == 2,
    'denser grows the packs, not the boss room')
 ok(plan['spawns'][0]['count'] == 3, 'denser copies the plan')
+p3 = WC.denser(dict(spawns=[dict(zone='f1_n', count=50, pack=1)]), 3)
+ok([r['count'] for r in p3['spawns']] == [60, 60, 30], 'a row past the plan limit goes on in another row (O1110)')
 import random  # noqa: E402
 names = WG.pick_monsters([140, 180], [], random.Random(1), k=3, in_band=True)
 import area_plan_core as C  # noqa: E402
