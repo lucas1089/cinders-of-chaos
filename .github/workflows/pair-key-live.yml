@@ -191,7 +191,7 @@ jobs:
           UL_WORK: ${{ runner.temp }}/ul
         run: |
           bash chaos/tools/ci/pair_login.sh packed "$UL_WORK/client-chaos.env" "$RUNNER_TEMP/pair_keys" "$PAIR" "$RUNNER_TEMP/run-pair.key" \
-            "$RUNNER_TEMP/pair-login"
+            "$RUNNER_TEMP/pair-login" "$UL_WORK/tfs.log" "$UL_WORK/server/data/logs/clientguard.log"
 
       - name: Stop the server
         if: always()

@@ -4,6 +4,8 @@
 --   pairlogin: before pair N waiting W loaded L required R     what the client knows before the login
 --   pairlogin: refused TEXT                                   the message of a refused key, then "box yes|no" (it is on the screen)
 --   pairlogin: entered X,Y,Z loaded L                         in the game, then "still" for the picture
+--   pairlogin: event NAME TEXT                                what ended the game or threatened it: a server message, a lost
+--                                                             connection, a death, the end of the session
 --   pairlogin: done STATE                                     and exits. No password and no key is written.
 ChaosLootTour = {}
 local T = ChaosLootTour
@@ -75,6 +77,18 @@ local function listen()
   end
 end
 
+local function watch()
+  local function on(name)
+    return function(...)
+      local out = {}
+      for i = 1, select('#', ...) do out[i] = plain((select(i, ...))) end
+      log(('event %s %s'):format(name, table.concat(out, ' ')))
+    end
+  end
+  connect(g_game, {onLoginError = on('login error'), onConnectionError = on('connection error'), onDeath = on('death'),
+    onGameStart = on('game start'), onGameEnd = on('game end'), onForceExit = on('forced exit')})
+end
+
 local function names()
   local out = {}
   for _, c in ipairs(type(G) == 'table' and G.characters or {}) do out[#out + 1] = c.name end
@@ -86,6 +100,7 @@ local function run(cfg)
   log(('before pair %s waiting %s loaded %s required %s'):format(tostring(things.getWaitingPairNumber()),
     tostring(things.isWaitingForPairKey()), tostring(things.isLoaded()), tostring(g_game.isChaosPairKeyRequired())))
   listen()
+  watch()
   EnterGame.doLogin(cfg.account, cfg.password)
   waitFor(function()
     return (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or

@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 # Log in with a client whose sprite pair is encrypted, against a real server (O1126, .github/workflows/pair-key-live.yml).
 #
-# usage: tools/ci/pair_login.sh CLIENT_DIR ENV_FILE KEY_DIR PAIR KEY_FILE OUT_DIR
+# usage: tools/ci/pair_login.sh CLIENT_DIR ENV_FILE KEY_DIR PAIR KEY_FILE OUT_DIR [SERVER_LOG GUARD_LOG]
 #   CLIENT_DIR  the packed client as players get it (chaos-client, chaos.pack, chaos_things_NN.pack), built with
 #               CHAOS_REQUIRE_PAIR_KEY=ON and tools/ci/pair_login.lua in place of the loot tour
 #   ENV_FILE    client-chaos.env of `tools/ci/unity_live_check.sh --serve-only` (UL_PAIR_KEY_DIR=KEY_DIR)
 #   KEY_DIR     pairKeyDir of the running server, empty at the start; the script puts a key in and changes it (the server
 #               reads it at each login)
 #   KEY_FILE    the throwaway key the pair was encrypted with
-#   OUT_DIR     gets, per case, NAME.log (account, password and keys cut out) and NAME.png, and report.md
+#   OUT_DIR     gets, per case, NAME.log (account, password and keys cut out) and NAME.png, report.md, and with the last two
+#               the end of the server console and of the client guard log (cut the same way)
 # Cases: `nokey` and `wrongkey` are refused with a message on the screen and never get in; `key` and `again` enter the game and
 # draw the map, `again` with no restart after the wrong key. Needs Xvfb, ffmpeg.
 set -euo pipefail
 
 CLIENT=${1:?client dir} ENVF=${2:?env file} KEYDIR=${3:?key dir} PAIR=${4:?pair} KEYFILE=${5:?key file} OUT=${6:?out dir}
+SERVER_LOG=${7:-} GUARD_LOG=${8:-}
 W=1280 H=720 DISPLAY_NUM=${PL_DISPLAY:-98}
 if ! [ -x "$CLIENT/chaos-client" ] || ! [ -f "$CLIENT/chaos.pack" ]; then echo "no packed client in $CLIENT" >&2; exit 2; fi
 if ! [ -f "$ENVF" ] || ! [ -f "$KEYFILE" ] || ! [ -d "$KEYDIR" ]; then echo "env file, key file or key folder missing" >&2; exit 2; fi
@@ -118,5 +120,8 @@ run_case wrongkey refuse "does not open sprite pair $PAIR|abre o par de sprites 
 install -m 600 "$KEYFILE" "$KEYDIR/$PAIR"
 run_case again enter
 
+if [ -f "$SERVER_LOG" ]; then redact "$SERVER_LOG" | tail -n 200 > "$OUT/server.log"; fi
+if [ -f "$GUARD_LOG" ]; then redact "$GUARD_LOG" | tail -n 100 > "$OUT/clientguard.log"; fi
+if [ "$BAD" != 0 ]; then tail -n 40 "$OUT/server.log" "$OUT/clientguard.log" >&2 || true; fi
 cat "$OUT/report.md"
 [ "$BAD" = 0 ] || { echo "$BAD case(s) failed" >&2; exit 1; }
