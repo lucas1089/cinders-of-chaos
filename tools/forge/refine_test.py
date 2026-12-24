@@ -30,7 +30,7 @@ class Model:
     """answers with the sheet it was sent, reds turned to greens: a redraw of another colour in the same place"""
 
     def __init__(self) -> None:
-        self.asked, self.fail, self.blank = [], False, False
+        self.asked, self.fail, self.blank, self.same = [], False, False, False
 
     def __call__(self, req, timeout=0):
         if self.fail:
@@ -39,7 +39,7 @@ class Model:
         self.asked.append(parts[0]["text"])
         a = np.array(Image.open(io.BytesIO(base64.b64decode(parts[1]["inline_data"]["data"]))).convert("RGB"))
         key = (a == (255, 0, 255)).all(-1)
-        b = a[..., [1, 0, 2]].copy()
+        b = np.clip(a.astype(int) + 3, 0, 255).astype(np.uint8) if self.same else a[..., [1, 0, 2]].copy()
         b[key] = (255, 0, 255)
         if self.blank:
             b[:] = (255, 0, 255)
@@ -132,7 +132,20 @@ class RefineTest(unittest.TestCase):
             on, new = a[2 * cell:3 * cell, ..., 3] > 0, b[2 * cell:3 * cell, ..., 3] > 0
             self.assertGreater((on & new).sum() / (on | new).sum(), 0.97, "the figure stands where it stood")
             colours = {tuple(c) for d in "NEW" for p in ("walk", "idle") for f in old[d][p] for c in np.unique(f[f[..., 3] > 0][:, :3], axis=0)}
-            self.assertTrue({tuple(c) for c in np.unique(b[2 * cell:3 * cell][new][:, :3], axis=0)} <= colours, "on the colours of the directions that stay")
+            south = b[2 * cell:3 * cell][new][:, :3].astype(int)
+            self.assertGreater((south[:, 1] > south[:, 0] + 40).mean(), 0.05, "the green that was asked for is there")
+            self.assertLessEqual(len({tuple(c) for c in south} - colours), 10)
+        self.assertEqual(got["report"][0], {"ok": False, "text": "Cor nova que as outras direções ainda não têm. Gere também: norte, leste, oeste."})
+
+    def test_a_shade_that_only_drifted_goes_back_to_the_old_colours(self) -> None:
+        self.model.same = True
+        run = self.store.draft({"slug": "crimsonlich", "note": "contorno mais limpo", "dirs": ["S"]})
+        self.assertEqual(self.run_job({"id": run["id"], "dirs": ["S"], "pay": 1})["status"], "passed")
+        of = lambda dirs, get: {tuple(c) for d in dirs for f in get[d]["walk"] + get[d]["idle"] for c in np.unique(f[f[..., 3] > 0][:, :3], axis=0)}  # noqa: E731
+        folder, gr = self.store._dir(run["id"]) / "result", self.store.gr
+        south = {"S": {p: [gr.load(str(f)) for f in sorted((folder / p / "south").glob("*.png"))] for p in ("walk", "idle")}}
+        self.assertLessEqual(of("S", south), of("NEW", self.store.frames("crimsonlich")))
+        self.assertNotIn("Cor nova", " ".join(r["text"] for r in self.store.view("crimsonlich")["runs"][0]["report"]))
 
     def test_a_variation_needs_all_four_then_goes_to_the_catalog(self) -> None:
         run = self.store.draft({"slug": "archmage", "mode": "variation", "note": "manto verde", "dirs": ["S"]})

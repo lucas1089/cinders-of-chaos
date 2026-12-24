@@ -1028,6 +1028,7 @@
 "Contorno escuro (importadas)": "Dark outline (imported)",
 "Contorno escuro em toda a volta": "Dark outline all round",
 "Escurece as bordas claras com as cores escuras da própria sprite.": "Darkens the light edges with the sprite's own dark colours.",
+"Cor nova que as outras direções ainda não têm. Gere também: {}.": "A new colour the other directions do not have yet. Generate these too: {}.",
 "Melhorou: avisos agora {}, antes {}.": "Better: warnings now {}, before {}.",
 "Piorou: avisos agora {}, antes {}. Compare bem antes de guardar.": "Worse: warnings now {}, before {}. Compare well before you keep it.",
 "contraste entre pixels vizinhos": "contrast between neighbouring pixels",

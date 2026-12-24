@@ -397,6 +397,7 @@ Aba `Sprites` > uma sprite > `Refinar`. Melhora a figura ou cria uma variação,
 - A chave é a variável `GEMINI_API_KEY` do computador, definida antes de abrir a Forge. A tela não pede nem mostra a chave.
 - Os atalhos cuidam do lado que o rosto olha. Confira isso no resultado: a Forge não mede os olhos.
 - Uma sprite de classe tem máscaras de cor e addons na mesma folha. Eles não vão junto.
+- Se o pedido traz uma cor nova, ela fica, e a tela diz quais direções faltam gerar para a sprite inteira combinar.
 - Um clique durante o carregamento da aba vale para a sprite clicada, nunca para a anterior.
 - `core/refine_store.py` faz tudo, `static/refine.js` desenha, `refine_test.py` testa com um gerador de mentira.
 

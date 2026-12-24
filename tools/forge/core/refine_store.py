@@ -67,6 +67,8 @@ CODE: List[Dict[str, str]] = [
     {"id": "breath", "label": "Refazer a respiração parada, 4 quadros"},
 ]
 CODE_IDS = tuple(c["id"] for c in CODE)
+NEW_COLOUR = 0.02  # the share of a redrawn direction far from every colour of the kept ones that makes it a new colour
+NEW_SHADES = 10  # the shades a new colour may bring
 LEAN_TOP = 22  # px: a direction made to lean by code stops here, the top of the sweet spot (docs/SPRITE_STYLE.md)
 # the craft measures (craft_check.py) as the page says them
 MEASURE = {
@@ -352,7 +354,7 @@ class RefineStore:
         old = self.frames(run["slug"])
         new: Dict[str, Dict[str, List[Any]]] = {d: {k: [a.copy() for a in v] for k, v in old[d].items()} for d in DIRS}
         cell = old["S"]["stand"][0].shape[0]
-        fresh = []
+        fresh, recoloured = [], False
         for d in run["done"]:
             for n, (part, i) in enumerate(run["parts"][d]):
                 a = gr.load(str(folder / "cut" / d / f"{n:03d}.png"))
@@ -367,6 +369,15 @@ class RefineStore:
         pal = np.unique(np.concatenate([a[a[..., 3] > 0][:, :3] for a in kept]), axis=0) if kept else None
         if run["mode"] == "improve" and pal is not None and len(pal) <= 64:
             rgb, lab = pal.astype(int), gr.PG.to_lab(pal)  # the redrawn frames take the colours of the ones that stay
+            row = np.concatenate([new[d][p][i] for d, p, i in fresh], 1)
+            px = row[row[..., 3] > 0][:, :3]
+            seen, at = np.unique(px, axis=0, return_inverse=True)
+            from_old = gr.PG.to_lab(seen)
+            far = (np.linalg.norm(from_old - lab[gr.PG._nearest(from_old, lab)], axis=1) > gr.FAR_DE)[at.reshape(-1)]
+            if far.mean() >= NEW_COLOUR:  # a colour that was asked for and no kept direction has: it stays
+                add_rgb, add_lab = gr.PG.reduce_colours(px[far], NEW_SHADES)
+                rgb, lab = np.concatenate([rgb, add_rgb]), np.concatenate([lab, add_lab])
+                recoloured = True
         else:
             row = np.concatenate([new[d][p][i] for d, p, i in fresh], 1)
             _, rgb, lab = gr.reduce_sheet(row)
@@ -376,9 +387,10 @@ class RefineStore:
             if run["parts"][d] and not any(p == "idle" for p, _ in run["parts"][d]):
                 new[d]["idle"] = [new[d]["walk"][0].copy() for _ in new[d]["idle"]] if len(new[d]["idle"]) < 2 else [new[d]["walk"][i % len(new[d]["walk"])].copy() for i in (0, 4)]
             new[d]["stand"] = [new[d]["idle"][0]]
-        self._finish(run, new)
+        rest = ", ".join(WORD[d] for d in DIRS if d not in run["done"])
+        self._finish(run, new, f"Cor nova que as outras direções ainda não têm. Gere também: {rest}." if recoloured else "")
 
-    def _finish(self, run: Dict[str, Any], new: Dict[str, Dict[str, List[Any]]]) -> None:
+    def _finish(self, run: Dict[str, Any], new: Dict[str, Dict[str, List[Any]]], warn: str = "") -> None:
         folder = self._dir(run["id"])
         tmp = folder / "result.tmp"
         shutil.rmtree(tmp, ignore_errors=True)
@@ -390,6 +402,8 @@ class RefineStore:
         shutil.rmtree(folder / "result", ignore_errors=True)
         os.replace(tmp, folder / "result")
         run["report"] = self.compare(self.report(self.frames(run["slug"])), self.report(new))
+        if warn:
+            run["report"].insert(0, {"ok": False, "text": warn})
         self._write(run)
 
     def report(self, new: Dict[str, Dict[str, List[Any]]]) -> List[Dict[str, Any]]:
