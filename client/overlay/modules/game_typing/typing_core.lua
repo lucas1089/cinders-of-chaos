@@ -7,7 +7,7 @@ C.REPEAT_MS = 3000   -- "still writing" is told again this often
 C.IDLE_MS = 5000     -- no key for this long: no longer writing
 C.SHOW_MS = 6500     -- a sign without news goes away after this long
 C.STEP_MS = 280      -- one dot of the balloon
-C.IMAGES = '/images/chaos/mapmarkers/typing_'
+C.IMAGES = '/images/chaos/mapmarkers/' -- a folder, as the client pack's check wants (client/tools/slim_client.py)
 C.WIDTH, C.HEIGHT = 24, 16
 
 -- one look at the chat line -> true (say "writing"), false (say "stopped") or nil. st = {text, changed, told}; text nil: no
@@ -44,7 +44,7 @@ function C.prune(list, now)
 end
 
 function C.image(now)
-  return C.IMAGES .. (math.floor(now / C.STEP_MS) % 3 + 1)
+  return C.IMAGES .. 'typing_' .. (math.floor(now / C.STEP_MS) % 3 + 1)
 end
 
 -- the size on the screen, for a map drawn at `stretch`
