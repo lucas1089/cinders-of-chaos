@@ -53,12 +53,14 @@
     if (p.w * p.h > 12000) return joinBig(p, r, small, wide);
     for (let f = 0; f < p.floors.length; f++) {
       const keep = new Set(p.links.flatMap((l) => (l.f === f ? [l.y * p.w + l.x] : l.f + l.d === f ? [l.y * p.w + l.x, (l.y + l.out) * p.w + l.x] : [])));
+      let stuck = ''; // a carved way stops short of the border, so a sliver on it stays apart: it closes
       for (let guard = 0; guard < 200; guard++) {
-        const rs = regions(p, f);
-        const tiny = rs.slice(1).filter((q) => q.length < (small || 0) && !q.some((i) => keep.has(i)));
+        const rs = regions(p, f), same = rs.length > 1 && stuck === rs[1].length + ':' + rs[1][0];
+        const tiny = rs.slice(1).filter((q, n) => (q.length < (small || 0) || (same && !n)) && !q.some((i) => keep.has(i)));
         for (const q of tiny) for (const i of q) p.floors[f][i] = p.floors[f][i] === DOOR ? WALL : p.solid || ROCK;
         const rest = rs.filter((q) => !tiny.includes(q));
         if (rest.length < 2) break;
+        stuck = rest[1].length + ':' + rest[1][0];
         const main = rest[0], other = rest[1], step = Math.max(1, Math.floor(main.length / 500)), step2 = Math.max(1, Math.floor(other.length / 120));
         let best = null;
         for (let i = 0; i < other.length; i += step2) for (let j = 0; j < main.length; j += step) {

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import re
 import struct
+import zlib
 from collections import Counter, defaultdict
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -97,12 +98,13 @@ class Kinds:
 
 # ---------------------------------------------------------------- reading
 class Window:
-    __slots__ = ("cell", "biome", "house", "items", "seen", "unknown")
+    __slots__ = ("cell", "biome", "house", "items", "seen", "unknown", "plain")
 
     def __init__(self) -> None:
         self.cell, self.biome, self.house = bytearray(W * W), bytearray(W * W), 0
         self.items: List[Tuple[int, int]] = []
         self.seen = self.unknown = 0
+        self.plain = False  # from a minimap: only the lie of the land
 
 
 def read_windows(d: bytes, kinds: Kinds, client_to_server: Optional[Dict[int, int]] = None,
@@ -185,6 +187,68 @@ def read_windows(d: bytes, kinds: Kinds, client_to_server: Optional[Dict[int, in
                 win = None
             depth -= 1
     return out
+
+
+def _tints() -> Dict[int, Tuple[int, int, int]]:
+    """map colour of a client minimap -> (cell one can walk on, cell one cannot, biome)"""
+    b = BIOMES.index
+    out = {24: (NATURE, NATURE, b("floresta")), 12: (NATURE, NATURE, b("floresta")), 121: (NATURE, ROCK, b("caverna")), 114: (NATURE, ROCK, b("caverna")),
+           86: (NATURE, ROCK, b("caverna")), 207: (NATURE, ROCK, b("deserto")), 179: (NATURE, ROCK, b("gelo")), 30: (NATURE, LIQUID, b("pantano")),
+           51: (NATURE, LIQUID, b("mar")), 192: (NATURE, LIQUID, b("lava")), 129: (BUILT, BUILT, b("pedra")), 215: (BUILT, BUILT, b("pedra")),
+           210: (BUILT, BUILT, b("pedra")), 186: (BUILT, WALL, b("pedra")), 140: (NATURE, ROCK, b("pantano")), 0: (VOID, VOID, b("caverna"))}
+    return out
+
+
+def read_minimap(d: bytes) -> Dict[Tuple[int, int, int], Window]:
+    """a client's saved minimap (.otmm) as windows: colour and walkable or not of each tile, so walls, water and rock but no item"""
+    start, version = struct.unpack_from("<HH", d, 4) if len(d) > 12 else (0, 0)
+    if d[:4] != b"OTMM" or version != 1 or not 12 <= start < len(d):
+        raise ValueError("Este minimapa não é de um formato que a Forge lê.")
+    out: Dict[Tuple[int, int, int], Window] = {}
+    tints, pos = _tints(), start
+    while pos + 7 <= len(d):
+        bx, by, z, n = struct.unpack_from("<HHBH", d, pos)
+        pos += 7
+        if (bx, by, z) == (65535, 65535, 255) or n == 0:
+            break
+        try:
+            z_ = zlib.decompressobj()
+            raw = z_.decompress(d[pos:pos + n], 64 * 64 * 3)
+        except zlib.error as e:
+            raise ValueError("Minimapa com um pedaço estragado.") from e
+        pos += n
+        if len(raw) != 64 * 64 * 3:
+            raise ValueError("Minimapa com um pedaço estragado.")
+        for i in range(0, len(raw), 3):
+            flags, colour = raw[i], raw[i + 1]
+            if colour == 255 or not flags & 1:
+                continue
+            t = i // 3
+            x, y = bx + t % 64, by + t // 64
+            key = (z, x // W, y // W)
+            win = out.get(key)
+            if win is None:
+                win = out[key] = Window()
+                win.plain = True
+            win.seen += 1
+            tint = tints.get(colour)
+            if tint is None:
+                win.unknown += 1
+                continue
+            at = (y % W) * W + x % W
+            win.cell[at], win.biome[at] = tint[1 if flags & 4 else 0], tint[2]
+    return out
+
+
+def windows_of(d: bytes, kinds: Kinds, remap: Optional[Dict[int, int]] = None,
+               tick: Optional[Callable[[int, int], None]] = None) -> Dict[Tuple[int, int, int], Window]:
+    return read_minimap(d) if d[:4] == b"OTMM" else read_windows(d, kinds, remap, tick)
+
+
+def twins(a: bytes, b: bytes) -> bool:
+    """two windows of the same place in two files: most of what either draws is open, shut or wet in both"""
+    pairs = [(p, q) for p, q in zip(a.translate(SYM), b.translate(SYM)) if p != 1 or q != 1]
+    return len(pairs) > 0 and sum(p == q for p, q in pairs) >= 0.6 * len(pairs)
 
 
 # ---------------------------------------------------------------- learning
@@ -339,7 +403,7 @@ def learn_window(m: Dict[str, Any], w: Window, z: int, known: Set[str]) -> Optio
         return None
     deep = z > 7
     fam = classify(cell, w.house, deep)
-    if fam is None:
+    if fam is None or (w.plain and fam not in ORGANIC):  # a minimap shows no door and no house
         return None
     mark = hashlib.blake2b(cell, digest_size=8).hexdigest()
     if mark in known:  # the same place in two copies of a map counts once
@@ -359,6 +423,8 @@ def learn_window(m: Dict[str, Any], w: Window, z: int, known: Set[str]) -> Optio
             _shape(f, cell)
     else:
         _built(f, cell)
+    if w.plain:
+        return fam
     # decoration: how many of each per cell beside a wall and per cell in the open
     d = m["decor"].setdefault(biome, {"cells": [0, 0], "items": {}})
     shut = (WALL, ROCK, VOID)
@@ -384,7 +450,7 @@ def learn_window(m: Dict[str, Any], w: Window, z: int, known: Set[str]) -> Optio
 def learn_map(m: Dict[str, Any], raw: bytes, kinds: Kinds, known: Set[str], remap: Optional[Dict[int, int]] = None,
               tick: Optional[Callable[[int, int], None]] = None) -> Counter:
     got: Counter = Counter()
-    windows = read_windows(raw, kinds, remap, (lambda a, b: tick(a, 2 * b)) if tick else None)
+    windows = windows_of(raw, kinds, remap, (lambda a, b: tick(a, 2 * b)) if tick else None)
     for n, ((z, _x, _y), w) in enumerate(sorted(windows.items(), key=lambda kv: kv[0])):
         fam = learn_window(m, w, z, known)
         if fam:
