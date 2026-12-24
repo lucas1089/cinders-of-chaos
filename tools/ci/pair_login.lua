@@ -118,6 +118,8 @@ local function run(cfg)
         local p = g_game.isOnline() and g_game.getLocalPlayer() and g_game.getLocalPlayer():getPosition()
         if not p then return T.finish('left the game') end
         log(('entered %d,%d,%d loaded %s'):format(p.x, p.y, p.z, tostring(things.isLoaded())))
+        local pace = modules.client_chaos_sendpace and modules.client_chaos_sendpace.getStats()
+        if pace then log(('requests sent %d, waited %d, longest queue %d'):format(pace.sent, pace.waited, pace.most)) end
         log('still')
         later(4000, function() T.finish('ok') end)
       end)

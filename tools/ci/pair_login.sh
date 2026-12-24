@@ -120,8 +120,8 @@ run_case key enter
 run_case wrongkey refuse "does not open sprite pair $PAIR|abre o par de sprites $PAIR"
 install -m 600 "$KEYFILE" "$KEYDIR/$PAIR"
 run_case again enter
-# one run of 2026-12-24 lost the session of `again` a few seconds after the login and the next run did not: the same
-# character comes back six more times, and the log names what ended a session
+# 3 of 7 logins in a row lost the connection to the server's packet limit (O1128): the same character comes back six more
+# times, and the log names what ended a session
 for i in 1 2 3 4 5 6; do run_case "relog$i" enter; done
 
 if [ -f "$SERVER_LOG" ]; then redact "$SERVER_LOG" | tail -n 200 > "$OUT/server.log"; fi
