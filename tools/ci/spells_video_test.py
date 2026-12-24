@@ -55,7 +55,7 @@ class Static(unittest.TestCase):
         paths = re.findall(r'\$\{\{ runner\.temp \}\}/spells-video/(\S+)', up)
         self.assertEqual(sorted(paths), ['*.mp4', 'client-log-*.txt', 'films-report.txt', 'spells-report.txt'], 'only the mp4s, the reports and the client logs are uploaded')
         self.assertIn("|| 'spells-video' }}", up)
-        self.assertIn('UL_SPELL_SHOWCASE: "1"', wf)
+        self.assertIn("UL_SPELL_SHOWCASE: ${{ inputs.mode != 'teaser' && '1' || '0' }}", wf)
         self.assertIn('tools/ci/spells_video.sh', wf)
         self.assertIn('test -f game/modules/test_spelltour/spelltour.lua', wf)
         for c in CLASSES:
