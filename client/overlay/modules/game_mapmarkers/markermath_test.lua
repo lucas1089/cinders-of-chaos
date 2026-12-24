@@ -174,12 +174,10 @@ local vis = M.visiblePoi(wf, wb, M.sanitize({ cats = { quest = false } }).cats, 
 eq(#vis, 1, 'quests off hides the goal'); eq(vis[1].k, 'temple', 'the temple stays')
 
 -- the category grid of Map Settings by the screen (UI tour 2026-12-10)
-local g = M.settingsGrid(nil, false)
-eq(g.cols, 1, 'a tall desktop: one column'); eq(g.height, 240, 'ten rows of 24 (the style)'); eq(g.width, nil, 'style width')
-g = M.settingsGrid(476, false)
-eq(g.cols, 2, '960 x 540: two columns'); eq(g.height, 120, 'five rows'); eq(g.width, 600, 'a wider window')
-eq(g.cols * g.cellW + 12 + 24 <= g.width, true, 'two columns fit the wider window and its padding')
-g = M.settingsGrid(476, true)
+local g = M.settingsGrid(false)
+eq(g.cols, 2, 'two columns'); eq(g.height, 120, 'five rows of 24')
+eq(g.cols * g.cellW + 12 + 24 <= 600, true, 'two columns fit the window and its padding')
+g = M.settingsGrid(true)
 eq(g.cellH, 32, 'a phone: 32 px boxes'); eq(g.height, 160, 'a phone: five rows of 32')
 
 -- the quest objective on the minimap (Discord "Direção do objetivo")

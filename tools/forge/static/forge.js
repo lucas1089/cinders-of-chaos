@@ -1842,6 +1842,7 @@
         const activeChip = document.querySelector('#study-domain-tabs .btn-chip.active');
         if (activeChip && activeChip.dataset && activeChip.dataset.sdom) hint = activeChip.dataset.sdom;
       }
+      if (hint === 'sprites' && state.tab === 'sprites' && window.ForgeSprites.drop(e.dataTransfer.files)) return;
       smartImportFiles(e.dataTransfer.files, { bucket: 'auto', category: 'auto', hint });
     });
   }

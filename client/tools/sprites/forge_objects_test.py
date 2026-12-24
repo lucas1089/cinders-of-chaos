@@ -16,7 +16,8 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 import check_pair as cp  # noqa: E402
 import check_pair_test as t  # noqa: E402
-import forge_objects as F  # noqa: E402
+import forge_objects as F
+import forge_recipes as R  # noqa: E402
 from datspr import Dat, Spr  # noqa: E402
 
 ITEM = dict(key='ember_idol', cat='item', name='ember idol', name_pt='ídolo de brasa', kind='solid', w=1, h=2, frames=[3], ms=[120], patterns=[2, 1],
@@ -185,6 +186,52 @@ class Objects(unittest.TestCase):
         with self.assertRaises(SystemExit):
             F.build(dat, spr, os.path.join(self.dir, 'o4'), trial=True, root=self.root, log=quiet)
         self.assertEqual([f for f in os.listdir(self.dir) if f.startswith('forge_objects_')], [], 'no work folder left')
+
+    def test_recipes(self):
+        """an item made from an item of the pair: no picture in the folder, drawn at the build, held by its pixels"""
+        c = t.Case()
+        self.addCleanup(shutil.rmtree, c.dir, True)
+        base = t.good_parts()
+        dat, spr = c.pair(base[0], [t.entry(bytes([17]), [t.group([1])])] * 2, *base[2:5])
+        first = Dat(dat).counts[1] + 1
+        pair = (Dat(dat), Spr(spr))
+        plain = R.sheet_of(*pair, 100)[0]
+        o = dict(GROUND, key='cold_floor', name='cold floor', w=1, h=1, frames=[1], ms=[120], patterns=[1, 1], recipe=dict(item=100, colour=dict(tint='2040c0', much=100), paint=[[0, 0, 2, 'ffffff']]))
+        sheet = R.render(*pair, o['recipe'])[0]
+        self.assertEqual(sheet[0, 1].tolist(), [255] * 4)
+        self.assertFalse(np.array_equal(sheet, plain))
+        self.assertEqual(R.paint(plain, R.runs(plain, sheet)).tolist(), sheet.tolist())
+        o['sha256'] = F.digest_of(sheet)
+        def lot(q):
+            for name in os.listdir(self.root):
+                os.remove(os.path.join(self.root, name))
+            self.write(dict(lots=[dict(pair=123, first_item=102, first_outfit=first, objects=[q])]))
+        lot(o)
+        self.assertEqual(self.problems(), [])
+        quiet = lambda *_a: None  # noqa: E731
+        out = os.path.join(self.dir, 'r')
+        self.assertEqual(F.build(dat, spr, out, root=self.root, log=quiet), [('cold_floor', 102)])
+        new = (os.path.join(out, 'Tibia.dat'), os.path.join(out, 'Tibia.spr'))
+        self.assertEqual(F.live(*new, root=self.root, assets=123, log=quiet), [])
+        np.testing.assert_array_equal(R.sheet_of(Dat(new[0]), Spr(new[1]), 102)[0], sheet)
+        lot(dict(o, sha256='0' * 64))
+        with self.assertRaises(SystemExit):
+            F.build(dat, spr, os.path.join(self.dir, 'r2'), root=self.root, log=quiet)
+        self.assertTrue(F.live(*new, root=self.root, assets=123, log=quiet))
+        lot(dict(o, recipe=dict(item=102)))
+        self.assertTrue(any('earlier pair' in p for p in self.problems()))
+        for bad in (dict(item=100, colour=dict(hue=181)), dict(item=100, edge=dict(piece='x')), dict(item=100, paint=[[0, 0, 0, '']]), dict(item=5), dict(item=100, more=1)):
+            self.assertTrue(F.object_errors(dict(o, recipe=bad)), bad)
+
+    def test_edges_meet(self):
+        """the 12 pieces: a side starts and ends on its line, a bend is its two sides, a corner lies in its corner"""
+        for seed in range(6):
+            m = {p: R.edge_mask(p, seed, 3, 9) for p in R.PIECES}
+            self.assertEqual({int(m[p][:, k].sum()) for p in 'ns' for k in (0, 31)} | {int(m[p][k].sum()) for p in 'ew' for k in (0, 31)}, {9})
+            for p in ('dnw', 'dne', 'dse', 'dsw'):
+                self.assertTrue((m[p] >= (m[p[1]] | m[p[2]])).all())
+                self.assertTrue((m['c' + p[1:]] <= (m[p[1]] & m[p[2]])).all())
+            self.assertFalse(m['cnw'][12:].any() or m['cnw'][:, 12:].any())
 
 
 if __name__ == '__main__':

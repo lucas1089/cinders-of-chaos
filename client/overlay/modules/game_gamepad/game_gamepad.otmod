@@ -1,0 +1,14 @@
+Module
+  name: game_gamepad
+  description: Game controller - walk with the stick, cast from the hotbar, pick targets, mark the map (g_client.gamepadState of client base patch 0271)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ gamepad_core, gamepad ]
+  dependencies:
+    - client_chaos_theme
+    - client_chaos_options
+    - game_interface
+  autoload: true
+  autoload-priority: 1015
+  @onLoad: init()
+  @onUnload: terminate()

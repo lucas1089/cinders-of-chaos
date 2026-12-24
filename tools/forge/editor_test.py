@@ -212,6 +212,29 @@ class StoreTests(unittest.TestCase):
         again = self.call("/api/editor/upload?mode=open&filename=volta.zip", self.call("/api/editor/download"))
         self.assertEqual(again["towns"][0]["name"], "Cinderhold")
 
+    def test_a_lost_session_comes_back(self) -> None:
+        self.call("/api/editor/save", {})
+        name, log = self.name, self.ed._dir(self.name) / "journal.jsonl"
+        self.call("/api/editor/apply", {"open": name, "tiles": [[100, 200, 7, 0, 0, [36456]], [101, 200, 7]], "spawns": [{"x": 103, "y": 203, "z": 7, "r": 3, "m": [["Rat", 0, 0, 60, 0, 2]]}]})
+        self.job("replace", **{"from": [36300], "to": 36457})
+        with log.open("ab") as fh:
+            fh.write(b'{"tiles":[[1')  # the power cut
+        self.ed.doc = None
+        st = self.call("/api/editor/open", {"name": name})
+        self.assertEqual((st["recover"]["edits"], log.exists()), (3, False))
+        self.assertEqual(self.ed.doc.get((100, 200, 7))[2], [36300])
+        self.assertEqual(self.call("/api/editor/state")["recover"]["edits"], 3)
+        got = self.call("/api/editor/recover", {"take": True})
+        self.assertEqual((got["recovered"], got["recover"], got["dirty"]), (2, None, True))
+        self.assertEqual((self.ed.doc.get((100, 200, 7))[2], self.ed.doc.get((101, 200, 7)), self.ed.doc.get((110, 210, 7))[2]), ([36456], None, [36457]))
+        self.assertEqual(got["spawns"][0]["m"][0][0], "Rat")
+        self.call("/api/editor/save", {})
+        self.assertFalse(log.exists())
+        self.call("/api/editor/apply", {"open": name, "tiles": [[100, 200, 7]]})
+        self.assertTrue(self.call("/api/editor/open", {"name": name})["recover"])
+        self.assertIsNone(self.call("/api/editor/recover", {"take": False})["recover"])
+        self.assertEqual(self.ed.doc.get((100, 200, 7))[2], [36456])
+
     def test_whole_map_jobs_can_be_taken_back(self) -> None:
         r = self.job("replace", **{"from": [36300], "to": 36456})
         self.assertEqual(r["replaced"], 400)

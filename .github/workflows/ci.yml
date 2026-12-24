@@ -1534,6 +1534,18 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosanimhold_test.cpp -o "$d/chaosanimhold_asan"
           "$d/chaosanimhold_asan"
 
+      - name: Game controller (base patch 0271, O1118)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/gamepad_patch_test.py
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaosgamepad\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0271-game-controller.patch > "$d/chaosgamepad.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosgamepad_test.cpp -o "$d/chaosgamepad_test"
+          "$d/chaosgamepad_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosgamepad_test.cpp -o "$d/chaosgamepad_asan"
+          "$d/chaosgamepad_asan"
+
       - name: Weight of a hit (base patch 0268, O1093)
         if: env.CI_ALL == 'true'
         run: |

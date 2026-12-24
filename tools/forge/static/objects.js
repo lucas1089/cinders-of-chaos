@@ -146,7 +146,7 @@
     const c = Object.assign(document.createElement('canvas'), { width: st.dims[0], height: st.dims[1] }).getContext('2d'); c.drawImage(im, 0, 0); st.pixels = c.getImageData(0, 0, ...st.dims); st.img = im; if (st.f.layout === 'ready') st.f.layout = 'one'; guess(); draw(); check();
   }
   async function edit(key) {
-    const o = st.view.lots.flatMap((q) => q.objects).find((q) => q.key === key); reset();
+    const o = st.view.lots.flatMap((q) => q.objects).find((q) => q.key === key); if (o.recipe) { await window.ForgeAtelier.change(o); return; } reset();
     const blob = await (await fetch(`/api/objects/picture?key=${encodeURIComponent(key)}`)).blob(), raw = new Uint8Array(await blob.arrayBuffer()); let s = ''; raw.forEach((c) => { s += String.fromCharCode(c); });
     const f = { ...fresh(), ...JSON.parse(JSON.stringify(o)) }; Object.assign(st, { f, src: 'png', png: btoa(s), file: `${key}.png`, replace: key, keyed: true, ours: true }); if (FX[f.cat]) st.f.layout = 'ready'; draw(); check();
   }
@@ -183,5 +183,7 @@
     const file = $('obj-file'); if (file) file.onchange = () => { if (file.files[0]) go(() => take(file.files[0])); };
     if (!st.bound) { st.bound = true; document.addEventListener('forge:undo', () => { if (st.view && !box().classList.contains('hidden')) go(async () => { reset(); await load(); draw(); }); }); }
   }
-  window.ForgeObjects = { open, stop };
+  /** a PNG dropped on the page: a new object from it, or the new picture of the one that is open */
+  const drop = (file) => take(file).catch((e) => B().toast(e.message, true));
+  window.ForgeObjects = { open, stop, take: (file) => { if (st.src !== 'png') { reset(); st.src = 'png'; } drop(file); } };
 })();

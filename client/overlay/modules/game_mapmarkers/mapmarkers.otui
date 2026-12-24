@@ -93,7 +93,7 @@ MapMarkerTab < ChaosKitTab
 MapMarkerSettings < ChaosKitMainWindow
   id: mapMarkerSettings
   !text: tr('Map Settings')
-  size: 380 560
+  size: 600 468
   @onEscape: modules.game_mapmarkers.hideSettings()
   $mobile:
     size: 900 520
@@ -165,7 +165,7 @@ MapMarkerSettings < ChaosKitMainWindow
     !text: tr('Mark points of interest')
     @onCheckChange: modules.game_mapmarkers.setPoi(self:isChecked())
 
-  // one column of 10 boxes; on a phone two columns (mapmarkers.lua sets the cells)
+  // two columns of 5 boxes (mapmarkers.lua sets the cells; bigger on a phone)
   UIWidget
     id: categories
     anchors.top: prev.bottom
@@ -173,12 +173,12 @@ MapMarkerSettings < ChaosKitMainWindow
     anchors.right: parent.right
     margin-top: 4
     margin-left: 12
-    height: 240
+    height: 120
     layout:
       type: grid
-      cell-size: 340 24
+      cell-size: 280 24
       cell-spacing: 0
-      num-columns: 1
+      num-columns: 2
       flow: true
 
   ChaosKitCaption
@@ -207,6 +207,28 @@ MapMarkerSettings < ChaosKitMainWindow
     !text: tr('Hunt teleports on the map')
     !tooltip: tr('A gate for every hunt teleport of the hall (the one you last used shines gold: your way back) and a door for the way out of the hunts you have entered.')
     @onCheckChange: modules.game_mapmarkers.setHuntPorts(self:isChecked())
+
+  MapMarkerCheck
+    id: pingsBox
+    anchors.top: huntPortsBox.bottom
+    margin-top: 4
+    !text: tr('Party marks on the map')
+    !tooltip: tr('Middle click marks a tile for your party. With Ctrl it warns of danger, with Shift it asks for help. On the minimap Alt and a left click do the same.')
+    @onCheckChange: modules.game_mapmarkers.setPings(self:isChecked())
+
+// O1117: the party's marks (pings.lua sets the picture, the size and the place); they never take the mouse
+MapPingIcon < UIWidget
+  size: 18 18
+  phantom: true
+  focusable: false
+  image-smooth: true
+
+MapPingRing < UIWidget
+  size: 48 48
+  phantom: true
+  focusable: false
+  image-smooth: true
+  image-source: /images/chaos/mapmarkers/ping_ring
 
 // O415: a mark over an NPC's head (npcmarks.lua sets the image and the place); never takes the mouse
 NpcMark < UIWidget

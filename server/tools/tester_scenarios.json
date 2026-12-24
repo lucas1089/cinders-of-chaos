@@ -10,7 +10,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 102,
+  "opcode": 103,
   "out": 27,
   "passive": 144,
   "place": 15,
@@ -14968,7 +14968,8 @@
    "files": [
     "partymarkers.lua",
     "poi.lua",
-    "radar.lua"
+    "radar.lua",
+    "signals.lua"
    ],
    "flags": [
     "party",
@@ -14981,7 +14982,8 @@
    "systems": [
     "partymarkers",
     "poi",
-    "radar"
+    "radar",
+    "signals"
    ]
   },
   "mapmarks": {
@@ -19197,6 +19199,16 @@
     "/siege"
    ],
    "why": "a short siege of the two tester guilds, started by the TEST ONLY helper, never announced or stored (closed test mode, O592); played only by the closed check closed_siege"
+  },
+  "signals": {
+   "files": [
+    "signals.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "mapMarkers"
+   ],
+   "talkactions": []
   },
   "smartloot": {
    "files": [

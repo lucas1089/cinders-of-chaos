@@ -1,6 +1,6 @@
 -- The layout options (client/MANIFEST.md "Floating chat and central hotbar (O414)"): the layout mode (Classic or Action
 -- bar, applied at the next login), the hotbar (globes, slots, scale) and the floating chat (show while typing, opacity,
--- fade) and the side dock (O732, game_chaosdock: on or off). Since UI revamp batch 13 they are the Layout page of
+-- fade), the typing sign (O1117, game_typing) and the side dock (O732, game_chaosdock: on or off). Since UI revamp batch 13 they are the Layout page of
 -- Settings (client_chaos_options): built into settingsPage('layout') at init, opened from the hotbar's right-click menu
 -- and gear button, the chat's gear, the Settings rail, and a button added to the base Options window's menu (best
 -- effort). Phones have no hotbar and no page (Settings shows an empty state).
@@ -45,6 +45,9 @@ local function refresh()
   local dock = modules.game_chaosdock and rawget(modules.game_chaosdock, 'ChaosDock')
   W('dock'):setChecked(not dock or not dock.isEnabled or dock.isEnabled())
   W('dock'):setEnabled(dock ~= nil)
+  local sign = modules.game_typing
+  W('typing'):setChecked(sign ~= nil and sign.isEnabled ~= nil and sign.isEnabled())
+  W('typing'):setEnabled(sign ~= nil)
   W('fade'):setChecked(chat.fade == true)
   W('fadeSeconds'):setValue(chat.fadeSeconds)
   W('fadeLabel'):setText(tr('Fade after %d seconds', chat.fadeSeconds))
@@ -117,6 +120,10 @@ local function build()
     local fc = rawget(_G, 'ChaosFloatChat')
     W('fadeLabel'):setText(tr('Fade after %d seconds', value))
     if fc then fc.setOption('fadeSeconds', value) end
+  end
+  W('typing').onCheckChange = function(_, checked)
+    local sign = modules.game_typing
+    if not updating and sign and sign.setEnabled then sign.setEnabled(checked) end -- O1117
   end
   W('dock').onCheckChange = function(_, checked)
     if updating then return end

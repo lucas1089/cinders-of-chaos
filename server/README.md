@@ -367,6 +367,7 @@ server/
     pets.lua  pets_core.lua  pets_config.lua (pets: companions that level from kills, small abilities; sql/chaos_pets.sql)
     buffbar.lua (buff / debuff bar, client game_buffbar; registry and rules in data/lib/chaos_buffs.lua)
     partyframes.lua  partyframes_core.lua (party frames, client game_partyframes; see "Buff bar and party frames")
+    signals.lua  signals_core.lua  signals_config.lua (typing sign and party marks, client game_typing and game_mapmarkers, O1117)
     partymarkers.lua  partymarkers_core.lua  partymarkers_config.lua (party members on the minimap, client
                                       game_mapmarkers; see "Map markers")
     poi.lua  poi_core.lua  poi_config.lua (points of interest on the minimap: data/chaos_poi.lua from tools/gen_poi.py,
@@ -699,6 +700,7 @@ working directory, as with the rest of the base server libs).
 | game_buffbar | `buffbar.lua`, `data/lib/chaos_buffs.lua` | 234 (server -> client), Character > Buff Bar | Buff / debuff bar: icons with a countdown and stacks for the engine conditions, the Chaos class buffs, world buffs, the Victory buff, world events, trial kill stacks, chi, Rage and Reprisal; diffs only; tested in game (see "Buff bar and party frames"). |
 | game_partyframes | `partyframes.lua`, `partyframes_core.lua` | 235, Hunt > Party Frames | Party frames: health, mana, level, floor, distance, state and buffs of the party members every 500 ms, exact numbers only in range; kick / pass leadership / invite actions checked on the server; tested in game with three characters (see "Buff bar and party frames"). |
 | game_mapmarkers | `partymarkers.lua`, `partymarkers_core.lua`, `partymarkers_config.lua`, `poi.lua`, `poi_core.lua`, `poi_config.lua`, `data/chaos_poi.lua` (`tools/gen_poi.py`, install step `poi`), `sql/chaos_poi.sql` | **153**, Hunt > More > Map Markers | Map markers on the minimap and the full map: the other party members (pin in a party colour, floor triangle, edge arrow toward a member out of view, name / health / floor / distance on hover; sent only when something changed, at most once a second, throttled) and points of interest (temples, depots, banks, Chaos NPCs, shops, travel, crafting, guild hall, portals, dungeons, boss places, hunting areas; the remote ones discovered on approach), each category switchable (see "Map markers"). Unit tests, generator test; tested on a live test server (full map) with two clients and 395 bots. |
+| game_typing | `signals.lua`, `signals_core.lua`, `signals_config.lua` | see the row of game_mapmarkers |
 | game_minimapdots | `radar.lua`, `radar_core.lua`, `radar_config.lua` | **153** (action `radar`, shared with game_mapmarkers) | Minimap radar (O543): every 1.5 s the monsters, NPCs and party members within 30 tiles on the player's floor, to players who switched the option on; the client draws red dots, a gold ringed dot for a boss, blue NPCs, green party members (see "Minimap radar (O543)"). Core unit tested; not run on a live server. |
 | game_rightclickequip | `rightclick_equip.lua`, `rightclick_equip_core.lua`, `rightclick_equip_config.lua`, engine patch 0024 | **188** | Right-click equips: the client option "Right-click equips items" (client -> server) and the multi-use weapons a right-click equips (server -> client, at login); the equipping is the engine's (see "Right-click equips"). Tested in game. |
 | game_kitewalk | `kitewalk.lua`, `kitewalk_core.lua`, engine patch 0028 | **186** | Keep attacking while moving: the client option "Keep attacking while moving" (client -> server); the kiting itself is the engine's (see "Keep attacking while moving"). Tested in game. |
@@ -777,7 +779,7 @@ collision check") and be added here.
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
-| 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua` | `game_mapmarkers`, `game_minimapdots` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`) |
+| 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua`, `signals.lua` | `game_mapmarkers`, `game_minimapdots`, `game_typing` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`); O1117: `signals.lua` actions `typing` and `ping` (`game_mapmarkers` keeps the marks and passes `typing` to `game_typing`) |
 | 155 | `itemFinder` | `itemfinder.lua` | `game_itemfinder` | answers through `Chaos.sendChunked` |
 | 154 | `deathRecap` | `deathrecap.lua` (fed by `combatlog.lua`) | `game_deathrecap` | history and recaps through `Chaos.sendChunked` |
 | 156 | `tileBars` | `tilebars.lua` (bars set by `battleground.lua`, `professions.lua`, `invasion.lua`) | `game_tileoverlays` | server -> client bars over map positions, client -> server `hello` |
@@ -32967,6 +32969,22 @@ loot table gear (Magic or Rare, kill item level; skipped when the table has none
 Essence, Legendary Abyssal or Ancestral Essence, Orb of Upheaval, crystal coins. Cards are about a sixth of the picks. A
 failure is logged and never blocks the kill. The Item Finder lists the items (`pocketisland`). Tests: `K.islandReward`
 weights and skips, an island pocket kill. Gear comes from the existing table, so `loot_model` and `gear_coverage` do not move.
+
+## Typing sign and party marks (O1117)
+
+Files `signals.lua`, `signals_core.lua`, `signals_config.lua`; client `game_typing` and `game_mapmarkers`; opcode 153,
+shared with the map markers. No storage, no table, no install step. Test: `tests/signals_test.lua`.
+
+- **Typing.** The client says `typing {on}` while its player has text in the box of the local chat, again every 3 s. The
+  players who see the character get `typing {i, on}` (creature id). Only that fact is sent, never the text. A ghost tells
+  nobody. The server forgets it 8 s after the last word, the client hides it after 6 s.
+- **Party marks.** `ping {x, y, z, k}`, k is `go`, `danger` or `help`. Every party member gets
+  `ping {i, n, x, y, z, k}` with the sender's name. Members in a battleground see only the marks of their own match and
+  team. Without a party nothing is sent.
+- **Limits.** A mark every 400 ms and at most four in 8 s per player; the rest is dropped silently. The kind and the place
+  are checked. Numbers and both switches: `signals_config.lua`.
+
+Not verified: a crowd of players writing at once on the live server.
 
 ## Map markers (`partymarkers.lua`, `poi.lua` and their `_core` / `_config` files, `tools/gen_poi.py`, `sql/chaos_poi.sql`, client `game_mapmarkers`)
 

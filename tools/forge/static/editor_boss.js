@@ -87,7 +87,7 @@
     return { rows, hits, ground: g, step, worst: rows.some((q) => q[0] === 'erro') ? 'erro' : rows.some((q) => q[0] === 'aviso') ? 'aviso' : 'ok' };
   }
   /** the smallest square room where the whole fight fits, its walls and the way in included */
-  const roomFor = (boss) => { const n = 2 * boss.radius + 5; return [n, n + 4]; };
+  const roomFor = (boss, kind) => { const n = Math.round((2 * boss.radius + 5) * ((kind && kind.room) || 1)); return [n, n + 4]; }; // a star needs its middle as wide as the fight
 
   // ---------------------------------------------------------------- spawns between two levels
   /** the hunt monsters round a level, nearest first; `only` (names) and `not` narrow them */

@@ -24,6 +24,9 @@ outline so they stay visible over water, grass and the black of unexplored map.
   poi_<kind>.png          14x14  a dark round plate, gold rim, the kind's motif: temple, depot, bank, npc, shop,
                                  travel, bless, craft, guild, portal, boss, dungeon, hunt, quest (a quest giver or
                                  chest: a gold exclamation mark), questgoal (your next quest step: an ember target)
+  ping_<kind>.png         18x18  (O1117) a mark of the party on the map: go a gold pin, danger a red triangle, help a blue cross
+  ping_ring.png           48x48  the ring that runs out from the marked tile, white: the client tints it with the kind's colour
+  typing_1..3.png         24x16  the balloon over a player who writes, one dot up at a time
 Our own art; deterministic. Needs Pillow."""
 import math
 import os
@@ -366,6 +369,61 @@ MARKS = {'npcmark_new': lambda: bang('gold'), 'npcmark_ready': lambda: question(
          'npcmark_locked': lambda: bang('stone'), 'npcmark_progress': lambda: question('stone')}
 
 
+# ------------------------------------------------------------------------------------------------ party marks and typing (O1117)
+def m_ping_go(cv):
+    cv.poly([(7.0, 12.0), (3.4, 6.4), (10.6, 6.4)], c('gold', 3))                # a pin: a point below a round head
+    cv.ellipse(3.2, 2.2, 10.8, 9.4, c('gold', 3))
+    cv.ellipse(3.8, 2.6, 8.4, 7.0, c('gold', 4))
+    cv.ellipse(5.3, 4.2, 8.7, 7.6, PLATE[0])
+
+
+def m_ping_danger(cv):
+    cv.poly([(7.0, 1.8), (12.2, 11.0), (1.8, 11.0)], c('blood', 3))
+    cv.poly([(7.0, 1.8), (7.0, 11.0), (1.8, 11.0)], c('blood', 4))
+    cv.poly([(6.2, 4.8), (7.8, 4.8), (7.4, 8.0), (6.6, 8.0)], PLATE[0])
+    cv.ellipse(6.2, 8.7, 7.8, 10.2, PLATE[0])
+
+
+def m_ping_help(cv):
+    for col, d in ((c('frost', 3), 0.0), (c('frost', 4), 0.5)):
+        cv.rect(5.6, 2.4 + d, 8.4 - d, 11.6, col)
+        cv.rect(2.4 + d, 5.6, 11.6, 8.4 - d, col)
+
+
+def ping_icon(motif):
+    cv = Canvas(18, unit=14)
+    plate(cv)
+    motif(cv)
+    return cv.done()
+
+
+def ping_ring():
+    cv = Canvas(48)
+    cv.ellipse(1, 1, 47, 47, (255, 255, 255, 90))
+    cv.ellipse(2.5, 2.5, 45.5, 45.5, (255, 255, 255, 255))
+    cv.ellipse(5, 5, 43, 43, (255, 255, 255, 60))
+    cv.ellipse(7, 7, 41, 41, (255, 255, 255, 0))
+    return cv.done()
+
+
+def typing(step):
+    """a small dark balloon with three dots; the dot of the step stands higher and brighter"""
+    cv = Canvas(24, 16)
+    for g, col in ((0.0, INK), (1.0, RIM), (1.8, PLATE[1])):
+        cv.d.rounded_rectangle((cv.p(0.4 + g), cv.p(0.4 + g), cv.p(23.6 - g), cv.p(12.6 - g)), radius=cv.p(5 - g), fill=col)
+    cv.poly([(9.0, 11.6), (15.0, 11.6), (12.0, 15.6)], INK)
+    cv.poly([(10.2, 10.4), (13.8, 10.4), (12.0, 13.8)], PLATE[1])
+    for n in range(3):
+        x, y = 6.6 + n * 5.4, 6.5 - (1.4 if n == step else 0)
+        cv.ellipse(x - 1.5, y - 1.5, x + 1.5, y + 1.5, c('gold', 4) if n == step else c('stone', 3))
+    return cv.done()
+
+
+SIGNALS = {'ping_go': lambda: ping_icon(m_ping_go), 'ping_danger': lambda: ping_icon(m_ping_danger),
+           'ping_help': lambda: ping_icon(m_ping_help), 'ping_ring': ping_ring,
+           'typing_1': lambda: typing(0), 'typing_2': lambda: typing(1), 'typing_3': lambda: typing(2)}
+
+
 def all_art():
     out = {'party_pin': party_pin(), 'floor_up': floor_arrow(True), 'floor_down': floor_arrow(False)}
     for name, make in MARKS.items():
@@ -374,7 +432,7 @@ def all_art():
         out['party_arrow_' + name] = party_arrow(angle)
     for kind, motif in POI.items():
         out['poi_' + kind] = poi_icon(motif)
-    for name, make in HUNT_ART.items():
+    for name, make in list(HUNT_ART.items()) + list(SIGNALS.items()):
         out[name] = make()
     return out
 

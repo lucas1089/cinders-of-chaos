@@ -172,3 +172,6 @@ button.ed-item:hover, .ed-item.active { background: var(--accent-dim); }
 .ed-pin.active { border-color: #d6a24a; }
 .ed-pin img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
 .ed-pin kbd { position: absolute; left: 1px; top: 1px; font-size: 9px; padding: 0 2px; line-height: 1.2; }
+.ed-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; } .ed-clips figure { margin: 0; display: grid; gap: 3px; font-size: 12px; } .ed-clips figure > button { padding: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--inset); cursor: pointer; line-height: 0; } .ed-clips figure > button:hover { border-color: var(--accent); } .ed-clips canvas { width: 100%; image-rendering: pixelated; }
+.ed-pick { max-height: 60vh; overflow: auto; margin-top: 8px; } .ed-find { padding: 8px 0; border-top: 1px solid var(--border); } .ed-find p { margin: 2px 0 6px; }
+.ed-rule { flex-wrap: wrap; } .ed-rule > span b, .ed-rule > span small { display: block; } .ed-rule > .ed-row { flex-basis: 100%; }

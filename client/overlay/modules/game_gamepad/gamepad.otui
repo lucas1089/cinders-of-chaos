@@ -1,0 +1,138 @@
+// The Controller page of Settings (O1118, client_chaos_options hosts it): on or off, the dead zone, and one row per button with
+// what it does alone and while LT is held.
+GamepadRow < UIWidget
+  height: 30
+  phantom: true
+
+  ChaosKitLabel
+    id: label
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    width: 170
+    height: 18
+    text-align: left
+
+  ChaosKitComboBox
+    id: base
+    menu-scroll: true
+    menu-height: 240
+    menu-scroll-step: 24
+    anchors.left: label.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 210
+
+  ChaosKitComboBox
+    id: lt
+    menu-scroll: true
+    menu-height: 240
+    menu-scroll-step: 24
+    anchors.left: base.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 10
+    width: 210
+
+GamepadPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+
+  ChaosKitCard
+    id: padCard
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 104
+
+    ChaosKitCheckBox
+      id: padOn
+      !text: tr('Play with a controller')
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.horizontalCenter
+
+    ChaosKitLabelMuted
+      id: padState
+      anchors.top: padOn.bottom
+      anchors.left: parent.left
+      anchors.right: parent.horizontalCenter
+      margin-top: 8
+      margin-right: 12
+      height: 32
+      text-wrap: true
+      text-align: topLeft
+
+    ChaosKitLabelSecondary
+      id: padZoneLabel
+      anchors.top: parent.top
+      anchors.left: parent.horizontalCenter
+      anchors.right: parent.right
+      height: 16
+      text-align: left
+
+    ChaosKitSlider
+      id: padZone
+      anchors.top: padZoneLabel.bottom
+      anchors.left: parent.horizontalCenter
+      anchors.right: parent.right
+      margin-top: 8
+      step: 5
+
+    ChaosKitButton
+      id: padReset
+      !text: tr('Default buttons')
+      anchors.top: padZone.bottom
+      anchors.right: parent.right
+      margin-top: 10
+      width: 180
+
+  ChaosKitLabelMuted
+    id: padHint
+    !text: tr('The left stick walks. The right stick attacks the monster it points at. Hold LT for the second action of a button. The Layout page sets how many hotbar slots you see.')
+    anchors.top: padCard.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 10
+    height: 32
+    text-wrap: true
+    text-align: topLeft
+
+  ChaosKitCaption
+    id: padBaseHead
+    !text: tr('Button')
+    anchors.top: padHint.bottom
+    anchors.left: parent.left
+    margin-top: 6
+    margin-left: 170
+    width: 210
+    height: 16
+    text-align: left
+
+  ChaosKitCaption
+    id: padLtHead
+    !text: tr('With LT held')
+    anchors.top: padBaseHead.top
+    anchors.left: padBaseHead.right
+    margin-left: 10
+    width: 210
+    height: 16
+    text-align: left
+
+  ScrollablePanel
+    id: padRows
+    anchors.top: padBaseHead.bottom
+    anchors.left: parent.left
+    anchors.right: padScroll.left
+    anchors.bottom: parent.bottom
+    margin-top: 4
+    margin-right: 6
+    vertical-scrollbar: padScroll
+    layout:
+      type: verticalBox
+
+  ChaosKitScrollBar
+    id: padScroll
+    anchors.top: padBaseHead.bottom
+    margin-top: 4
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    step: 30
+    pixels-scroll: true

@@ -1254,10 +1254,10 @@ def test_batch13_tokens():
     for rel, wid in BATCH13_IDS:
         text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
         check('id: %s\n' % wid in text, '%s: the page keeps the id %s' % (rel, wid))
-    # one Settings window: the ten rail entries; one Help window: the six
+    # one Settings window: the eleven rail entries; one Help window: the six
     text = open(os.path.join(base, 'modules', 'client_chaos_options', 'options.otui'), encoding='utf-8').read()
     for key in ('settingsWindow', 'railGeneral', 'railGraphics', 'railInterface', 'railHotkeys', 'railSound',
-                'railAccess', 'railNumbers', 'railBuffs', 'railLayout', 'railPerf'):
+                'railAccess', 'railNumbers', 'railBuffs', 'railLayout', 'railGamepad', 'railPerf'):
         check('id: %s\n' % key in text, 'options.otui misses %s' % key)
     text = open(os.path.join(base, 'modules', 'game_helpsearch', 'helpsearch.otui'), encoding='utf-8').read()
     for key in ('helpWindow', 'railSearch', 'railHow', 'railCodex', 'railNotes', 'railChronicle', 'railCredits',
