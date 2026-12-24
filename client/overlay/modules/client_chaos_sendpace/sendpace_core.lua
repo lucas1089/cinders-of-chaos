@@ -1,4 +1,4 @@
--- client_chaos_sendpace: the pace (O1128). Pure logic, tested by sendpace_test.lua.
+-- client_chaos_sendpace: the pace (O1129). Pure logic, tested by sendpace_test.lua.
 -- The server closes a connection above maxPacketsPerSecond (50, every packet type, counted per clock second). About 130
 -- modules send extended opcodes and dozens ask for their state when the game starts: 60 and more packets in one second.
 -- BURST go out at once, the rest at RATE a second in the order they were asked. BURST + RATE is the most one second can

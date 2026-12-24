@@ -46,7 +46,9 @@ C.itemLevel = {tier = "normal", spread = 6}
 -- vocation and level; no charges, no duration, no unique, gear only) with lv <= the character's level, the `choices`
 -- with the highest lv. lv is the level the base belongs to: its required level, or the level band of an unrestricted
 -- stock piece.
-C.base = {choices = 4, dedupe = true}
+-- kindShare (O1128): every weapon kind the character can use is on offer (sword, axe, club, bow or crossbow, wand or rod): the best piece of a
+-- kind the choices leave out joins them when its lv is at least this share of the best choice's
+C.base = {choices = 4, dedupe = true, kindShare = 0.5}
 
 -- the pool: {id, lv} per slot (ids of the base server's items; names in the comments). Never a transmog set look
 -- (transmog_config.lua sets: those looks come only from their own source; tests/transmog_test.lua checks it).

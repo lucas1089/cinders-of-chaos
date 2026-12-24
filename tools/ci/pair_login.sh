@@ -120,7 +120,7 @@ run_case key enter
 run_case wrongkey refuse "does not open sprite pair $PAIR|abre o par de sprites $PAIR"
 install -m 600 "$KEYFILE" "$KEYDIR/$PAIR"
 run_case again enter
-# 3 of 7 logins in a row lost the connection to the server's packet limit (O1128): the same character comes back six more
+# 3 of 7 logins in a row lost the connection to the server's packet limit (O1129): the same character comes back six more
 # times, and the log names what ended a session
 for i in 1 2 3 4 5 6; do run_case "relog$i" enter; done
 

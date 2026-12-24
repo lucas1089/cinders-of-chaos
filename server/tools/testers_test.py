@@ -3118,6 +3118,33 @@ eq(_words, ['tor ael'], 'do not spend mana recasting a confirmed ward early')
 _ward.keep_alive(950.0)
 eq(_words, ['tor ael', 'tor ael'], 'leave time to retry before the 200 second expiry')
 eq(_ward.ready['shield'], 980.0, 'unconfirmed recast has the short retry timer')
+_ward.helper['info'] = {'potions': {'mana': 7590}}
+_ward.mana = 550
+_ward.keep_alive(960)
+eq(_ward.tally.get('potion:mana', 0), 0, 'quiet road at 55% preserves the supply')
+_ward.hit_at = 960
+_ward.keep_alive(964)
+eq(_ward.tally.get('potion:mana'), 1, 'shield keeps drinking between hits four seconds apart')
+_ward.keep_alive(964.5)
+eq(_ward.tally.get('potion:mana'), 1, 'shared potion cooldown still applies')
+_ward.helper['foes'], _ward.foes_at = {'foes': [{'onMe': True}] * 3}, 970
+_ward.mana = 810
+_ward.keep_alive(970)
+eq(_ward.tally.get('potion:mana'), 2, 'preempt the burst when three monsters target the shield')
+_ward.keep_alive(978)
+eq(_ward.tally.get('potion:mana'), 2, 'discard stale attackers')
+_ward.mana = 550
+with T.TWW.shield_recovery(_ward, TC.BACK_MANA):
+    _ward.keep_alive(980)
+    with T.TWW.shield_recovery(_ward, 60):
+        _ward.mana = 650
+        _ward.keep_alive(982)
+    _ward.mana = 700
+    _ward.keep_alive(984)
+_ward.mana = 550
+_ward.keep_alive(986)
+eq(_ward.tally.get('potion:mana'), 4, 'rest to 70%, then resume quiet economy')
+
 
 
 class StepProbe(T.ExploreIO):

@@ -310,7 +310,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                place them ("Couldn't spawn monster", README "Spawns on fire fields")
   worldscripts tools/patch_world_base_scripts.py  on a generated world: the base global events whose scripts name base map
                positions (yasir.lua, the Wrath of the Emperor spy holes, ...) and the base raids that spawn at base
-               map positions (raids.xml, O1059) commented out with a marker, and
+               map positions (raids.xml, O1059) commented out with a marker, the base
+               script that raises a stronger monster on a kill off (O1128), and
                patch_base_spawns.py --registry-only (monsters.xml dead wrong-case lines); on the base map the events come
                back (O988, README "Base scripts on a generated world (O988)")
   tileguards   tools/patch_base_tile_guards.py   the base global events griffinclawFlower.lua, yasir.lua and spyHoles.lua skip
@@ -330,7 +331,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                                                  below 256 (README "Spell ids below 256"); before register_spells.py,
                                                  so the O982 ids 256-444 meet no stock id (O1000)
                tools/register_spells.py          the Chaos spells (README "Install" 3)
-               CLASS HOOK: every tools/install_class_*.py (sorted), called as `install_class_X.py DATA_DIR [--dry-run]`;
+               CLASS HOOK: tools/install_class_*.py (sorted, excluding *_test.py), called as `install_class_X.py DATA_DIR [--dry-run]`;
                the class lines (Necromancer / Monk / Templar) put their own spell or data installers there
                tools/rename_spells.py --sql      Chaos names of the stock spells and runes (+ the player_spells UPDATEs)
                tools/patch_spell_timings.py      cooldowns, group cooldowns, levels and mana of base attack spells from
@@ -2812,7 +2813,8 @@ def tool_result_warn(res):
 
 
 def class_hooks():
-    return sorted(os.path.join(HERE, n) for n in os.listdir(HERE) if re.match(r'install_class_\w+\.py$', n))
+    return sorted(os.path.join(HERE, n) for n in os.listdir(HERE)
+                  if re.fullmatch(r'install_class_\w+\.py', n) and not n.endswith('_test.py'))
 
 
 def unregistered_spell_fragments(data):

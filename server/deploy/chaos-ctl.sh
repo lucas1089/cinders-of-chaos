@@ -4513,7 +4513,7 @@ PY
     [ "$wrc" -ne 0 ] || world_scripts
     if [ -n "$wown" ] && [ "$wown" != "0:0" ]; then
       chown "$wown" "$SERVER/config.lua" 2>/dev/null || true
-      find "$SERVER/data/world" "$SERVER/data/npc" "$SERVER/data/scripts/chaos_world" "$SERVER/data/globalevents" "$SERVER/data/raids" \
+      find "$SERVER/data/world" "$SERVER/data/npc" "$SERVER/data/scripts/chaos_world" "$SERVER/data/globalevents" "$SERVER/data/raids" "$SERVER/data/scripts/customs" \
         "$SERVER/data/monster" -newer "$wstamp" -user 0 -exec chown "$wown" {} + 2>/dev/null || true
     fi
     [ -z "$wmode" ] || chmod "$wmode" "$SERVER/config.lua" 2>/dev/null || true

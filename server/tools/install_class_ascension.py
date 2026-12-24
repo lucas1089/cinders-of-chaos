@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Install the ascension quest's base server parts (idempotent). Called by install_all.py as a class hook
-(every tools/install_class_*.py, step "spells"); it can also run on its own.
+(tools/install_class_*.py except *_test.py, step "spells"); it can also run on its own.
 
 usage: python3 -I install_class_ascension.py DATA_DIR [--dry-run]
 

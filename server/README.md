@@ -433,7 +433,8 @@ server/
    `python3 -I server/tools/patch_help_ai.py <server>/data` (same step, idempotent) adds the hook of the Help channel
    assistant to `chatchannels/scripts/help.lua` (see "Help channel assistant").
 4b. Stock promotion off, the ascension quest's base parts: `python3 -I server/tools/install_class_ascension.py <server>/data
-   [--dry-run]` (idempotent; `install_all.py` runs it as a class hook). It copies the Ascendant Oracle
+   [--dry-run]` (idempotent; `install_all.py` runs it as a class hook). The installer excludes `*_test.py` from class hooks.
+   It copies the Ascendant Oracle
    (`server/data/npc/Ascendant Oracle.xml`, `npc/scripts/ascendant_oracle.lua`) into `<server>/data/npc/` and runs
    `server/tools/patch_promotion.py <server>/data`, which makes every stock promotion path refuse: `StdModule.promotePlayer`
    in `npc/lib/npcsystem/modules.lua` (King Ormund, Queen Isadora, the emperors, Pellen, The Forgotten King, ...) says a
@@ -12284,6 +12285,16 @@ fake state, the script with a fake `testers.py`, the workflow rules) and `tools/
 
 ### Campaign matrix by act
 
+After visiting an apothecary on another floor, a hunter routes back to a patrol spawn on foot. Unexpected floor changes
+outside that return still stop the patrol. On a blocked approach two to four tiles away, the bot requests a path to within
+one tile and checks its position again before fighting or trying the stairs. Each reserve stack uses the strongest usable mana potion that fits both the
+remaining gold and carrying capacity. The next order waits for the inventory count to confirm the previous delivery.
+
+The story report counts all observed deliveries, including partial orders before a retry. An interrupted target can
+contribute inventory reads without earning quest credit. Without an arrival count, `potions.open` marks a lower bound.
+The separate `potions_sent` counts requests. Run 51648740150 predates this change. Its Act VI report does not establish
+how many of the 134 mana requests consumed a potion.
+
 Item 16 (owner, 2026-12-21): many Mystic bots walk the campaign story at once, one CI job per story act, and one long local walk from the
 prologue to Act VI.
 
@@ -12493,6 +12504,12 @@ Grimeleech and the eight others "not found"). `chaos-ctl.sh world-install NAME -
 `install_world.py` (also on a world installed already), and `world-revert --write` runs `--on`: `install_world.py` does not
 touch `globalevents.xml`. The town names of the OTBM are plain ASCII now (`world_gen.town_name`): the
 towns table refused the latin-1 byte of "Bastião dos Irredentos".
+
+**Kill spawns (world).** (O1128) The base script `scripts/customs/spawn_monsters_chance/spawn_monsters_chance.lua` gives 16 kinds
+of kill a chance of 3 to 15% to raise a much stronger monster beside the corpse: a Giant Spider raises the Grey Widow (3,200
+health, hits of 700) in 5% of its kills. On the campaign world the zones pick their monsters by level, so a character of level 40
+met it in the Vilas Dizimadas (run 51456994881). `patch_world_base_scripts.py --off` comments out the one line that registers the
+script's login event, `--on` puts it back, so the base map keeps the spawns.
 
 **Nil tiles in the base events (world).** After `campaign_world` (`campaign_20261218`) went in, the server log still had
 three `attempt to index a nil value` errors: `griffinclawFlower.lua:16` (`onStartup`, `bloom`), `yasir.lua:84`
@@ -12769,7 +12786,11 @@ Live run 49966591100: the trip ran at level 45 and bought nothing. The potion re
 So the order was turned: pieces first, potions after.
 The same run drank a mana potion every few seconds at 60 to 74 % mana, about 20,000 gold a trip.
 The story shield bot now drinks under 50 % between packs (`STORY_SHIELD_POTION_AT`).
-In a fight it keeps the full threshold of 75 %. Run 49983809163 tried 50 % in a fight too: a charger took the mana from 42 % to 0 in two seconds, and the bot died at level 34.
+Run 51662120403 ended with 481 mana potions and an empty shield. The recovery waits now keep potions available up to their own
+targets (60 % before a pull, 70 % after a mana retreat). The shield uses 75 % for the full six seconds after damage or while a fresh
+report shows an attacker, and 90 % with three or more targeting the bot. Attack spells still use the short hit window.
+The return walk stops on renewed contact and replans from the reached tile. Potion cooldowns and health priority stay unchanged.
+Run 49983809163 tried 50 % in a fight too: a charger took the mana from 42 % to 0 in two seconds, and the bot died at level 34.
 Live run 49992616245: the bot reached level 52 with no death, and at level 49 it bought Armor l20 for 14,800 and Legs l19 for 11,900.
 It wore neither: the drag came from container 0 while the backpack was open under another id, and the server said "Sorry, not possible.".
 `tester_checks.gear_wear` now drags from the container the backpack is open under, the same way `wear_weapon` does for weapons (O983).
@@ -35168,7 +35189,10 @@ bit mask) and the early refreshes. No database rows.
 quiver 1) and a base type from `gamble_config.lua` `pool` (246 stock bases of the base server, each with the level it
 belongs to; the 12 quiver bases of "Infinite arrows and quivers" since that change, priced like a helmet, offered only to the
 bow classes, whom their movements.xml entries name: for anyone else the slot is drawn again, so their stocks are unchanged):
-the 4 bases with the highest level the character can use (`base.choices`). "Can use" is read from the installed
+the 4 bases with the highest level the character can use (`base.choices`), and for weapons also the best base of every kind the
+character can use and those 4 leave out (sword, axe, club, bow or crossbow, wand or rod; O1128), when its level is at least half
+the best one's (`base.kindShare`). Before O1128 no plain wand or rod was ever offered: it has no stats of its type, so the
+loot layer's gear test refused it, and at levels 45-64 and 75-99 the 4 best bases of a caster were all melee weapons. "Can use" is read from the installed
 `data/movements/movements.xml` (Equip entries: level and vocations, as rewritten by `add_vocations.py`) and
 `data/weapons/weapons.xml` (level, vocations); items with charges or a duration, uniques and non-gear never come. A slot with
 nothing usable is drawn again. The **item level** is between gate - 6 and the gate, where the gate is what a kill of a monster

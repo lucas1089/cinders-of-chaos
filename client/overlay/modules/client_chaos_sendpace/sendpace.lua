@@ -1,4 +1,4 @@
--- client_chaos_sendpace: every protocol:sendExtendedOpcode of a Lua module goes through the pace of sendpace_core.lua (O1128,
+-- client_chaos_sendpace: every protocol:sendExtendedOpcode of a Lua module goes through the pace of sendpace_core.lua (O1129,
 -- client/MANIFEST.md). The engine looks the method up in the class table, so one replacement there reaches all modules.
 -- The answer to the client guard's challenge is sent by the engine itself and never waits.
 local real, owner, state, event

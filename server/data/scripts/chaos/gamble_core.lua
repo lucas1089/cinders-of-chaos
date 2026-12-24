@@ -6,7 +6,7 @@
 --   .seed(cfg, guid, window, rerolls)                     the seed of one character's stock in one window
 --   .interp(curve, x)                                     straight lines between {x, y} points
 --   .price(cfg, ilvl, slot) / .rerollPrice(cfg, gate, done)   gold
---   .candidates(cfg, slot, level, canUse)                 the base types a character may get in a slot
+--   .candidates(cfg, slot, level, canUse, kindOf)         the base types a character may get in a slot
 --   .stock(cfg, ctx)                                      the whole stock: {{i, id, slot, lv, ilvl, price}, ...}
 --   .isSold / .markSold / .unmarkSold(mask, i)            the sold slots as a bit mask (a player storage)
 --   .odds(cfg, gear)                                      exact chance of every rarity place 0..6 (0 none, 1 Common .. 6 Divine, the
@@ -192,8 +192,10 @@ end
 
 -- ---------------------------------------------------------------- the stock
 -- the base types of a slot a character may get: pool entries with lv <= level that canUse(id) allows, the
--- cfg.base.choices with the highest lv (ties by id)
-function K.candidates(cfg, slot, level, canUse)
+-- cfg.base.choices with the highest lv (ties by id). With kindOf(id) (weapons only: "sword", "axe", "club", "distance",
+-- "wand") every kind the character can use is on offer: the best piece of a kind that is not among those choices joins
+-- them, unless it belongs to under cfg.base.kindShare of the best choice's level (O1128)
+function K.candidates(cfg, slot, level, canUse, kindOf)
 	local list = {}
 	for _, e in ipairs(cfg.pool[slot] or {}) do
 		if e[2] <= level and (not canUse or canUse(e[1], slot)) then
@@ -207,10 +209,17 @@ function K.candidates(cfg, slot, level, canUse)
 		return a.id < b.id
 	end)
 	local n = cfg.base.choices or 4
-	while #list > n do
-		table.remove(list)
+	local out, have = {}, {}
+	for i, e in ipairs(list) do
+		local kind = slot == "weapon" and kindOf and kindOf(e.id) or nil
+		if i <= n or (kind and not have[kind] and e.lv >= list[1].lv * (cfg.base.kindShare or 0.5)) then
+			out[#out + 1] = e
+			if kind then
+				have[kind] = true
+			end
+		end
 	end
-	return list
+	return out
 end
 
 -- ---------------------------------------------------------------- the equipment sets of pair 28
@@ -278,7 +287,7 @@ local function pickSlot(cfg, rand, skip)
 	return nil
 end
 
--- ctx = {guid, window, rerolls, level, gate (the item level gate), canUse(id, slot)}. Deterministic: the same ctx gives
+-- ctx = {guid, window, rerolls, level, gate (the item level gate), canUse(id, slot), kindOf(id)}. Deterministic: the same ctx gives
 -- the same stock. Returns entries sorted by the display order (slot, then the best first), each
 -- {i, id, slot, lv, ilvl, price}; empty when the character can use nothing at all.
 function K.stock(cfg, ctx)
@@ -287,7 +296,7 @@ function K.stock(cfg, ctx)
 	local gate = max(1, floor(tonumber(ctx.gate) or 1))
 	local cands, empty = {}, {}
 	for _, slot in ipairs(cfg.stock.order) do
-		cands[slot] = K.candidates(cfg, slot, level, ctx.canUse)
+		cands[slot] = K.candidates(cfg, slot, level, ctx.canUse, ctx.kindOf)
 		if #cands[slot] == 0 then
 			empty[slot] = true
 		end

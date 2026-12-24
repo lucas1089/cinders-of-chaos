@@ -1443,6 +1443,13 @@ how, st = asyncio.run(walk_once(stairs, sb, descend))
 eq(how, 'foot', 'a creature blocking the approach to the stairs: fight and try again')
 ok(st['routes'].get('pack_clear', 0) > 0 and sb.pos[2] == 6, 'the approach cleared and the bot changed floors')
 
+# The short approach to the stair can be blocked before any creature is adjacent.
+for distance in (2, 3, 4):
+    sb = StairBot(stairs, (41780, 40691 + distance, 5), creatures={(41780, 40691, 5)})
+    how, st = asyncio.run(walk_once(stairs, sb, descend))
+    eq((how, sb.pos[2], len(sb.killed)), ('foot', 6, 1),
+       'fight the blocker and descend from %d tiles away' % distance)
+
 # Run 49280420695 stopped on 41782,40692,5 with the usual approach occupied.
 base, blocked, side = (41782, 40692, 5), (41782, 40691, 5), (41781, 40691, 5)
 dest = (41780, 40689, 6)
@@ -2591,6 +2598,18 @@ try:
     eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0}],
        'the walking retreat is recorded for the report (tester_worldwalk.fold_walk)')
 
+    def _new_attack(dest, probe):
+        if getattr(probe, 'returning', False) and dest[0] == 102:
+            probe.hit_at = probe.clock
+        return {}
+
+    _resume = _WorldwalkRetreatProbe(tile_fn=_new_attack, regen=15)
+    _resume.trail = [(1, 0)] * 3
+    _resume.mana, _resume.hit_at = 15, _resume.clock
+    asyncio.run(_resume.retreat_if_due())
+    eq(_resume.sent, [(-1, 0)] * 3 + [(1, 0)], 'a new hit interrupts only the return steps')
+    eq((_resume.trail, _resume.shield_goal, _resume.returning), ([(1, 0)], 0, False), 'resume from the actual tile with normal thresholds')
+
     # 1c. Emergency escape stays available when 2 retreats / 90 s quota is exhausted on foot_campaign
     _em = _WorldwalkRetreatProbe(regen=10)
     _em.trail = [(1, 0), (1, 0), (1, 0)]
@@ -2893,6 +2912,17 @@ eq((ts.names, rec['potions']), (('strong health potion', 'strong mana potion'), 
    'a level 60 bot buys the strong potions')
 eq(ts.cmds[0], 'count 7618 7588 7620 7589', 'its count reads both tiers')
 eq((rec['before'], ts.order[1]), ((92, 105), (10, 0)), 'the plain potions left count with the strong ones')
+
+# A full base stack costs nothing. Price the reserve itself using the latest bag read.
+for bank, free, expected in [(5000, 29000, 'mana potion'), (8000, 27000, 'mana potion'),
+                             (8000, 29000, 'strong mana potion'), (4999, 29000, None), (8000, 26999, None)]:
+    ts = TierShopper(Map(), 'Reserve')
+    ts.inventory = [(100, 100), (100, 100), (100, 200)]
+    ts.bag = {'slots': 1, 'free': free, 'bank': bank}
+    rec = {}
+    asyncio.run(W.camp_potions(ts, ts, W.new_state([], {}), dict(boss_shop, enough=None, mana_target=200), rec))
+    eq((getattr(ts, 'names', (None, None))[1], rec['after'][1]), (expected, 200 if expected else 100),
+       'reserve at level 60 with %d gold and %d capacity' % (bank, free))
 
 for level, gold, item, amount in [(200, 7499, 7618, 0), (200, 7500, 7588, 75),
                                   (200, 19000, 7591, 100), (200, 50000, 26031, 100),
@@ -3304,6 +3334,23 @@ try:
     flow = W.potion_flow([{'result': 'ok', 'supplies': {'credit': rec, 'arrival': [90, 280]}}])
     eq((flow['bought'], flow['used']), ([95, 290], [10, 20]), 'the trip\'s potions in the net use')
 
+    # A restock can take the bot off the hunt floor. Route back on foot.
+    async def downstairs(io, ex, state, shop, record):
+        io.pos = (1000, 1000, 8)
+        return await fake_camp(io, ex, state, shop, record)
+
+    async def climb(io, ex, state, t, near):
+        io.pos = (t['x'], t['y'], t['z'])
+        return await hunt_leg(io, ex, state, t, near)
+
+    W.camp_supplies, W.continuous_leg = downstairs, climb
+    reads[:] = [(5, 10), (100, 300)]
+    upstairs = Hunter(Map(), 'Upstairs', every=1.0, need=1)
+    eq(asyncio.run(W.story_credit(upstairs, upstairs, W.new_state([], {}), dict(kill_step, restock={'n': 'Veyra'}))),
+       'foot', 'the trip to another floor does not end the patrol')
+    ok(upstairs.walked and upstairs.pos[2] == kill_step['z'], 'walked back to a patrol spawn')
+    W.continuous_leg = hunt_leg
+
     async def lost_camp(io, ex, state, shop, record):
         return 'died in combat'
     reads[:] = [(5, 10)]
@@ -3637,6 +3684,46 @@ try:
         got = st['rows'][0]
         eq((got['result'], (got.get('supplies') or {}).get('boss_return')),
            (want, {'from': [1049, 1000, 7], 'how': back} if credit == 'foot' else None), 'credit %s, way back %s' % (credit, back))
+
+    # The timer can expire after a refill, before the next arrival (run 51648740150).
+    async def field_count(io, record, stage):
+        return (100, 99) if stage == 'departure' else None
+
+    async def expired(io, ex, state, t, record):
+        record.update(restocks=[{'at_shop': [100, 29], 'after': [100, 129]}], held=[100, 65])
+        io.run_ended = lambda: True
+        return 'interrupted'
+
+    W.story_credit, W.potion_stock = expired, field_count
+    duelist = Bot(Map(), 'Late')
+    st = W.new_state([duel], {})
+    legs = []
+    asyncio.run(W.walk_foot(duelist, duelist, st, duel))
+    summary = W.story_fold(W.new_state([], {}), {'state': st, 'region': duel, 'outcome': 'ended'}, 'Late')
+    eq((summary['not_reached'], summary['fail'], summary['potions']),
+       (1, 0, {'first': [100, 99], 'last': [100, 65], 'bought': [0, 100], 'used': [0, 134], 'open': True}),
+       'a timeout preserves measured supplies and still skips the target')
+
+    old_camp = W.camp_supplies
+    try:
+        orders = [(10, 40), (40, 100)]
+
+        async def partial(io, ex, state, shop, record):
+            start, end = orders.pop(0)
+            record.update(before=[100, start], at_shop=[100, start], after=[100, end], requested=[0, 100 - start], gold_left=20000)
+            return 'foot'
+
+        W.camp_supplies = partial
+        duelist = Bot(Map(), 'Retry')
+        retry_duel = dict(duel, targets=[dict(duel['targets'][0], shop={'n': 'Veyra'})])
+        st = W.new_state([retry_duel], {})
+        legs = []
+        asyncio.run(W.walk_foot(duelist, duelist, st, retry_duel))
+        summary = W.story_fold(W.new_state([], {}), {'state': st, 'region': retry_duel, 'outcome': 'ended'}, 'Retry')
+        eq(summary['potions'], {'first': [100, 10], 'last': [100, 65], 'bought': [0, 190], 'used': [0, 135], 'open': True},
+           'a second purchase must not erase the first partial delivery')
+    finally:
+        W.camp_supplies = old_camp
 finally:
     W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree = original
 eq([W.gold_of(b) for b in ({'bank': 5, 'money': 7}, {'bank': 5}, {}, None)], [12, 5, None, None], 'gold_of: None when nobody said')
@@ -3721,6 +3808,7 @@ resting.foes_on = lambda: resting.on
 
 
 async def rest_sleep(s):
+    eq(resting.shield_goal, W.REST_MANA, "keep potions available until the pull goal")
     resting.clock += s
     resting.on = 3 if resting.clock < 5 else 1
 
