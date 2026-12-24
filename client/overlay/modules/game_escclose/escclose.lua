@@ -117,6 +117,12 @@ function terminate()
   end
 end
 
+-- the press itself, for another input than the keyboard (game_gamepad, O1118): -> true when a window was closed
+function pressEscape()
+  before = nil
+  return onEscape() == true
+end
+
 -- a window closed as Escape would close it (client_chaos_screenfit: another one opens on its side)
 function closeWindow(w)
   local how = L.closeHow(api, w)

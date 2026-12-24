@@ -1,0 +1,5 @@
+// O1117: the balloon over a player who writes (typing.lua sets the picture, the size and the place); never takes the mouse
+TypingSign < UIWidget
+  size: 24 16
+  phantom: true
+  focusable: false

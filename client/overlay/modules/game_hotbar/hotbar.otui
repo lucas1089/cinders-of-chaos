@@ -298,11 +298,22 @@ ChaosLayoutPage < UIWidget
       margin-top: 6
       step: 1
 
+    // O1117: the typing sign (game_typing), both ways: others see when you write, you see when they do
+    ChaosKitCheckBox
+      id: typing
+      !text: tr('Show who is writing in the local chat, and let others see when I am')
+      anchors.top: fadeSeconds.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      height: 32
+      text-wrap: true
+
     // O732: the side dock (game_chaosdock); off gives the floating windows back
     ChaosLayoutHead
       id: dockLabel
       !text: tr('Side panel')
-      anchors.top: fadeSeconds.bottom
+      anchors.top: typing.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 16

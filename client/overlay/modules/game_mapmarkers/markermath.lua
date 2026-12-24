@@ -35,7 +35,8 @@ M.COLORS = { '#ff9d2e', '#5fd0ff', '#8ee05a', '#e070ff', '#ffd84a', '#ff6464', '
 
 -- npcmarks (O415): the gold ! and ? over the heads of NPCs with a quest for you (npcmarks.lua)
 -- huntports (O568): the hunt teleports on the map (huntports.lua)
-M.DEFAULTS = { party = true, poi = true, game = true, npcmarks = true, huntports = true, questmark = true }
+-- pings (O1117): the marks the party puts on the map (pings.lua)
+M.DEFAULTS = { party = true, poi = true, game = true, npcmarks = true, huntports = true, questmark = true, pings = true }
 
 local function clamp(v, lo, hi)
   if v < lo then return lo end
@@ -53,7 +54,7 @@ function M.sanitize(t)
   t = type(t) == 'table' and t or {}
   local s = { party = flag(t.party, M.DEFAULTS.party), poi = flag(t.poi, M.DEFAULTS.poi), game = flag(t.game, M.DEFAULTS.game),
     npcmarks = flag(t.npcmarks, M.DEFAULTS.npcmarks), huntports = flag(t.huntports, M.DEFAULTS.huntports),
-    questmark = flag(t.questmark, M.DEFAULTS.questmark), cats = {} }
+    questmark = flag(t.questmark, M.DEFAULTS.questmark), pings = flag(t.pings, M.DEFAULTS.pings), cats = {} }
   local cats = type(t.cats) == 'table' and t.cats or {}
   for _, c in ipairs(M.CATEGORIES) do
     s.cats[c] = flag(cats[c], true)
@@ -379,14 +380,8 @@ end
 
 -- The category boxes of the Map Settings window by the screen (UI tour 2026-12-10: at 960 x 540 the one column of ten
 -- boxes ran the window to the screen's bottom, its frame gone; a desktop window of 960 x 540 never takes the $mobile
--- rules). mobile = a phone; room = ChaosTheme.screenRoom (nil: no screen). Returns {width, cellW, cellH, cols, height}:
--- the window's width (nil: the style's), the grid cell, its columns and the grid's height.
-M.SETTINGS_FULL_HEIGHT = 560
-function M.settingsGrid(room, mobile)
-  local n = #M.CATEGORIES
-  if mobile then return { width = nil, cellW = 420, cellH = 32, cols = 2, height = math.ceil(n / 2) * 32 } end
-  if type(room) == 'number' and room == room and room > 0 and room < M.SETTINGS_FULL_HEIGHT then
-    return { width = 600, cellW = 280, cellH = 24, cols = 2, height = math.ceil(n / 2) * 24 }
-  end
-  return { width = nil, cellW = 340, cellH = 24, cols = 1, height = n * 24 }
+-- rules), so a desktop has two columns at every size (O1117). mobile = a phone. Returns {cellW, cellH, cols, height}.
+function M.settingsGrid(mobile)
+  local w, h = mobile and 420 or 280, mobile and 32 or 24
+  return { cellW = w, cellH = h, cols = 2, height = math.ceil(#M.CATEGORIES / 2) * h }
 end

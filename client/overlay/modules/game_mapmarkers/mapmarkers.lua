@@ -19,6 +19,9 @@
 --   one you last used or came out of gold and pulsing (where to go back), a door for the way out of each hunt you have
 --   entered, the one of the hunt you stand in blue and pulsing (server action huntports, once after the hello); a check
 --   box "Hunt teleports on the map" (`huntports`).
+-- * Party marks (O1117, pings.lua, pingmath.lua): middle click on the game view or the minimap marks a tile for the party
+--   (Ctrl danger, Shift help; Alt+click on the minimap without a middle button); a check box "Party marks" (`pings`). The sign
+--   over a player who writes (server action `typing`) goes to game_typing.
 -- * Quest guide (O890): Ctrl+left click on a marker (or any tile) of the minimap picks it as the target of the quest guide
 --   wisp (game_questguide.pick); the same place again clears it.
 -- * Settings (g_settings node 'mapMarkers'; window from the top menu, "Map Markers"): party members on / off, arrows on the game view on / off, points of
@@ -232,6 +235,8 @@ local function place()
   placeQuest(cam, rect)
   -- party members last: drawn over the points of interest and first in the hover test
   placeParty(cam, rect, scale)
+  -- O1117: the party's marks over everything
+  Pings.draw({ minimap = minimap, layer = layer, cam = cam, clamp = M.clampRect(rect, controlRects()), hits = hitList })
 end
 handlers.place = place
 
@@ -336,9 +341,11 @@ local function attachGame()
   gameLayer = g_ui.createWidget('MapMarkerGameLayer', mapPanel)
   gameLayer:fill('parent')
   gamePool = {}
+  Pings.attach(mapPanel)
 end
 
 local function detachGame()
+  Pings.detach()
   if gameEvent then removeEvent(gameEvent) gameEvent = nil end
   if alive(gameLayer) then gameLayer:destroy() end
   gameLayer, mapPanel, gamePool = nil, nil, {}
@@ -389,6 +396,7 @@ end
 -- mouse (its place and name), else the tile under the mouse; the same place again clears the pick. Any other click stays
 -- the minimap's own.
 local function onPick(self, mousePos, button)
+  if Pings.pick(self, mousePos, button) then return true end -- O1117
   if button ~= MouseLeftButton or not g_keyboard.isCtrlPressed() then return false end
   local guide = modules.game_questguide
   if not guide or not guide.pick then return false end
@@ -546,6 +554,12 @@ local function onMessage(protocol, opcode, msg)
   elseif msg.action == 'npcmarks' then
     -- O415: the gold ! and ? over NPC heads (npcmarks.lua)
     if settings.npcmarks then NpcMarks.onMessage(d) end
+  elseif msg.action == 'ping' then
+    Pings.onMessage(d) -- O1117
+  elseif msg.action == 'typing' then
+    -- O1117: a player in view writes (server signals.lua), drawn by game_typing
+    local typing = modules.game_typing
+    if typing and typing.onTyping then typing.onTyping(d) end
   elseif msg.action == 'radar' then
     -- O543: the monsters round the player (server radar.lua), drawn by game_minimapdots; this module owns the opcode
     local dots = modules.game_minimapdots
@@ -591,6 +605,7 @@ local function updateSettingsWindow()
   settingsWindow.gameBox:setEnabled(settings.party)
   settingsWindow.npcMarksBox:setChecked(settings.npcmarks, true)
   settingsWindow.huntPortsBox:setChecked(settings.huntports, true)
+  settingsWindow.pingsBox:setChecked(settings.pings, true)
   for _, c in ipairs(M.CATEGORIES) do
     local box = settingsWindow.categories:getChildById(c)
     if box then
@@ -659,6 +674,27 @@ function setHuntPorts(on)
   updateSettingsWindow()
 end
 
+-- O1117: the marks of the party on the map
+function setPings(on)
+  on = on == true
+  if settings.pings == on then return end
+  settings.pings = on
+  saveSettings()
+  Pings.setEnabled(on)
+  place()
+  updateSettingsWindow()
+end
+
+-- O1117: mark a tile for the party (game_gamepad); kind go, danger or help
+function pingAt(pos, kind)
+  return Pings.send(pos, kind)
+end
+
+-- O1117: a message of another module over this module's opcode (game_typing)
+function sendSignal(action, data)
+  send(action, data)
+end
+
 -- the quest objective on the minimap; game_questguide asks the server for the target while this is on
 function setQuestMark(on)
   on = on == true
@@ -699,19 +735,16 @@ function showSettings()
       box.onCheckChange = function(self) setCategory(c, self:isChecked()) end
     end
   end
-  -- a phone: two columns of 32 px boxes; a short desktop (960 x 540): two columns of 24 in a wider window, so the window
-  -- fits above the hotbar with its frame (M.settingsGrid; $mobile never applies to a desktop window)
+  -- two columns: the window fits a 960 x 540 desktop with its frame, a phone gets bigger cells (M.settingsGrid)
   local okm, mobile = pcall(function() return g_app and g_app.isMobile and g_app.isMobile() end)
   mobile = okm and mobile
-  local room = ChaosTheme and ChaosTheme.screenRoom and ChaosTheme.screenRoom() or nil
-  local grid = M.settingsGrid(room, mobile)
+  local grid = M.settingsGrid(mobile)
   local layout = settingsWindow.categories:getLayout()
   if layout then
     layout:setCellSize({ width = grid.cellW, height = grid.cellH })
     layout:setNumColumns(grid.cols)
   end
   settingsWindow.categories:setHeight(grid.height)
-  if not mobile then settingsWindow:setWidth(grid.width or 380) end
   updateSettingsWindow()
   settingsWindow:show()
   settingsWindow:raise()
@@ -767,6 +800,7 @@ function init()
   loadSettings()
   NpcMarks.init(settings.npcmarks)
   HuntPorts.init(settings.huntports)
+  Pings.init(settings.pings, send, function() if handlers.place then handlers.place() end end)
   g_ui.importStyle('mapmarkers')
   handlers.opcode = safe('opcode', onMessage)
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }

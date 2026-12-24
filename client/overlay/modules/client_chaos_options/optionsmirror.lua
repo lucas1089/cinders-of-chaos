@@ -19,6 +19,7 @@ M.RAIL = {
   { key = 'numbers', label = 'Damage Numbers' },
   { key = 'buffs', label = 'Buff Bar' },
   { key = 'layout', label = 'Layout' },
+  { key = 'gamepad', label = 'Controller' },
   { key = 'perf', label = 'Performance' },
 }
 
@@ -33,6 +34,7 @@ M.SUBTITLE = {
   numbers = 'How the numbers above the map move.',
   buffs = 'The buff bar under the character plate.',
   layout = 'Layout mode, the hotbar, the chat and the side panel.',
+  gamepad = 'What the sticks and the buttons do.',
   perf = 'Live numbers and a 60 second record.',
 }
 
