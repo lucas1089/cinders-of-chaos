@@ -49279,6 +49279,8 @@ through the O737 rule with its one-byte fallback by element. An attack spec name
 
 **Bots and video.** `tester_checks.py` `new_spells` casts the new spells of the bot's class by their words (SKIP while
 none is in; lot 9 adds the packet, hit, buff bar, debuff icon and aura proofs), a row of `tester_guided.py`.
+A spell with one late strike on one tile (`NEW_SPELL_LATE`: 359, 364) that misses is cast once more; a second miss is a FAIL.
+The test Rat has no speed, and an aura probe asks up to five bots for a partner with no competing aura.
 `test_spelltour` films them with `CHAOS_SPELLTOUR_MODE=new` and a class key in lower case with no space
 (`bonelord`, `ironsage`): every spell plain, Form I A and B, then awakened; `spells_video.sh` names the film
 `new-CLASS.mp4`.

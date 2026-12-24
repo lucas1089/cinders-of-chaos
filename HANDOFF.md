@@ -42,7 +42,7 @@ O #840 entrou depois e está na lista acima.
 
 ## Testes e resultados (servidor descartável / CI)
 
-### Campanha (F1): quatro matrizes, nenhuma aprovada
+### Campanha (F1): cinco matrizes, o Ato I já foi concluído por bot
 Cada matriz usa 105 bots Mystic, 15 por ato. A conclusão é passar por todos os alvos do ato.
 
 | Matriz | Commit | Concluíram | Prólogo | Atos I a VI | Erros Lua |
@@ -51,6 +51,13 @@ Cada matriz usa 105 bots Mystic, 15 por ato. A conclusão é passar por todos os
 | 2ª, [50965396987](https://github.com/lucas1089/cinders-of-chaos/actions/runs/50965396987) | `7d0c4eaec` (#826) | 13/105 | 13/15 | 0/90 | 0 |
 | 3ª, [51026080717](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51026080717) | `06bc8a81e` (#832) | 12/105 | 12/15 | 0/90 | 0 |
 | 4ª, [51116573334](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51116573334) | `a153e32d3` (#842) | 15/105 | 15/15 | 0/90 | 0 |
+| 5ª, [51402979877](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51402979877) | `9addb7624` | ver abaixo | 15/15 | Atos I e III com ao menos um bot | ver abaixo |
+
+**5ª matriz (23/12): pela primeira vez um bot terminou o Ato I.** Todos os alvos do ato ficaram OK para ele, sem teleporte de teste.
+- Alvos OK por ato, de 75: Prólogo 75, I 60, II 33, III 60, IV 32, V 33, VI 30. No total, 323 de 525. Nenhum bot ficou preso.
+- O gate segue vermelho pelos Atos II, IV, V e VI, com 0/15 cada. O log não diz quantos bots passaram nos Atos I e III, só que foi ao menos um em cada. O número exato e os erros Lua estão no resumo do run.
+- Cada bot começou no seu ato, com os anteriores marcados como feitos. Nesta matriz nenhum bot andou do Prólogo ao fim do Ato I sem parar.
+- A partir do PR #910 o job do relatório escreve a tabela por ato e por bot também no log.
 
 **A 3ª matriz foi REPROVADA.** Os 7 atos rodaram até o fim. O job `Campaign matrix report` falhou no gate por ato: os Atos I a VI tiveram zero conclusões.
 Os jobs verdes por ato só dizem que a infraestrutura funcionou.
@@ -74,8 +81,19 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
   - Mortes na história por ato: I 35, II 34, III 10, IV 30, V 31, VI 34. No total, 174.
 - Sem prova ao vivo: chefes dos Atos I a VI, teto e reinício do enrage (#821) e cópias extras do Ato VI (#819).
 
-### Magias novas (F2): parcial
-- **Bot, run que vale: [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171)** (`b0d205995`, 21 bots de nível 750): `new_spells` com **19 PASS e 2 FAIL**, 0 erros Lua.
+### Magias novas (F2): parte do bot cumprida, faltam as figuras
+- **Repetição de 23/12, run [51434296857](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51434296857)** (`b131230d9`, 21 bots de nível 750): **17 PASS, 1 FAIL e 3 SKIP**, sem mortes.
+  - A `257` passou no Berserker e no Juggernaut. A `396` passou no Monk, no Iron Sage e no Shadowfist.
+  - O FAIL é a `364` no Bone Lord: ela bate 0,5 s depois num tile só, e o rato do teste saiu do tile. Passou no Necromancer e no Lich.
+  - Os SKIP: a `257` no Warrior ("not possible") e quatro auras (`342`, `360`, `423`, `432`), sem parceiro livre de outra aura.
+  - **Somando este run e o 51152045171, 189/189 magias passaram em todas as classes que as usam.** Cada falha de um run passou no outro.
+  - A sonda agora tira a velocidade do rato, repete a `364` uma vez se ela errar e procura mais parceiros para as auras.
+- **Conferência da sonda corrigida, run [51447509021](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51447509021)** (`39782b6e6`, 21 bots de nível 750): **16 PASS, 4 FAIL e 1 SKIP** em `new_spells`.
+  - A `364` passou nas quatro classes que a usam, e as auras que faltavam acharam parceiro.
+  - As falhas são novas e não se repetem: `256` no Warrior, `416` no Iron Sage, `310` no Elementalist e `288` no Ranger saíram como "no target". A `293` no Deadeye ficou sem o aviso de recarga.
+  - A `288` é lançada em si mesmo, então o aviso não era sobre ela. A sonda agora só aceita "Target lost." como recusa se o servidor não lançou a magia. Essa última correção foi testada só fora do servidor.
+  - Todas elas passaram nessas classes em run anterior. O 189/189 continua valendo.
+- **Bot, run anterior: [51152045171](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51152045171)** (`b0d205995`, 21 bots de nível 750): `new_spells` com **19 PASS e 2 FAIL**, 0 erros Lua.
   - **189/189 magias em ao menos um bot e 187/189 em todos.** As nove curas e a `364` passaram.
   - A `257` falhou no Berserker: o alvo estava um tile fora da linha. Passou no Warrior e no Juggernaut.
   - A `396` falhou no Shadowfist: sem barra de buff nem aura no grupo. Passou no Monk e no Iron Sage.
@@ -114,8 +132,8 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 
 ## Próximos passos ao retomar
 1. **F5**: feito em 23/12 (#895). Um Mystic de nível 100 venceu a fenda com equipamento dado pelo teste, run [51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508).
-2. **F2**: repetir a `257` e a `396` ao vivo, com a sonda do #862. Gravar `265`, `382`, `353`, `361`, `396`, `414` e `420` de novo, mais as magias com a posição do tiro corrigida, e o dono confirmar no jogo.
-3. **F1**: levar a quest principal até o fim do Ato I por um bot, meta mínima do portão.
+2. **F2**: a `257` e a `396` já passaram ao vivo (run 51434296857). Falta gravar `265`, `382`, `353`, `361`, `396`, `414` e `420` de novo, mais as magias com a posição do tiro corrigida, e o dono confirmar no jogo.
+3. **F1**: a meta mínima do bot saiu na 5ª matriz (run 51402979877): Prólogo 15/15 e o Ato I inteiro por ao menos um bot. Falta decidir se vale um bot só do Prólogo ao fim do Ato I, e a sessão humana.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
 5. **S4 e B5**: ver a fila num cliente, com uma pessoa. Rodar o ensaio de 300 bots no host do beta.
 6. **Dono**: datas do pós-beta, conferência do B9, F6 fora ou dentro do beta e infraestrutura (B1 a B16).

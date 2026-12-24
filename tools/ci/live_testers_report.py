@@ -467,8 +467,11 @@ def merge(dirs, out, gate=False):
         reports.append((os.path.basename(os.path.normpath(d)), data))
     m = merge_facts(reports)
     os.makedirs(out, exist_ok=True)
+    text = merge_markdown(m)
     with open(os.path.join(out, 'campaign-matrix-report.md'), 'w', encoding='utf-8') as f:
-        f.write(merge_markdown(m))
+        f.write(text)
+    # the act and bot tables in the job log too: run 51402979877 named only the acts with no bot through, not how many passed the others
+    print('\n'.join(l for l in text.splitlines() if l.startswith('|') or 'through their act' in l))
     with open(os.path.join(out, 'campaign-matrix-report.json'), 'w', encoding='utf-8') as f:
         f.write(json.dumps(m, indent=1, sort_keys=True) + '\n')
     with open(os.path.join(out, 'server-errors.txt'), 'w', encoding='utf-8') as f:
