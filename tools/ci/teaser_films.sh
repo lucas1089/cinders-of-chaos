@@ -24,7 +24,12 @@ rc=0
 film() {
   local name=$1 envf=$2 shots=$3 work
   work=$(mktemp -d)
-  CLIP_WIDTH=1280 CLIP_HEIGHT=720 CLIP_SHOTS="$shots" bash "$HERE/clip_tour.sh" "$GAME" "$envf" "$work" || rc=1
+  # the character of the session before may still be leaving, and the entry is then cut: one more try, told in the report
+  if ! CLIP_WIDTH=1280 CLIP_HEIGHT=720 CLIP_SHOTS="$shots" bash "$HERE/clip_tour.sh" "$GAME" "$envf" "$work"; then
+    echo "$name: the first session failed, one more try" >> "$REPORT"
+    sleep "${FILM_RETRY_WAIT:-20}"
+    CLIP_WIDTH=1280 CLIP_HEIGHT=720 CLIP_SHOTS="$shots" bash "$HERE/clip_tour.sh" "$GAME" "$envf" "$work" || rc=1
+  fi
   find "$work" -maxdepth 1 -name '*.mp4' -exec mv -t "$OUT" {} +
   if [ -f "$work/client-log.txt" ]; then mv "$work/client-log.txt" "$OUT/client-log-$name.txt"; fi
   rm -rf "$work"

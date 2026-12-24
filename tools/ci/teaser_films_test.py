@@ -36,7 +36,7 @@ class Teaser(unittest.TestCase):
             os.chmod(os.path.join(d, name), 0o755)
         with open(os.path.join(d, 'tfs.log'), 'w', encoding='utf-8') as f:
             f.write('secret line\n[film] report: alive\n')
-        env = dict(os.environ, FAKE_CALLS=os.path.join(d, 'calls'), FAKE_FAIL=fail, UL_TFS_LOG=os.path.join(d, 'tfs.log'),
+        env = dict(os.environ, FAKE_CALLS=os.path.join(d, 'calls'), FAKE_FAIL=fail, FILM_RETRY_WAIT='0', UL_TFS_LOG=os.path.join(d, 'tfs.log'),
                    PATH=d + os.pathsep + os.environ['PATH'])
         out = os.path.join(d, 'out')
         r = subprocess.run(['bash', os.path.join(d, 'teaser_films.sh'), d, out, films, 'ranger.env', 'places.env'],
@@ -57,9 +57,10 @@ class Teaser(unittest.TestCase):
         self.assertNotIn('secret', report)
 
     def test_a_failed_film_is_red_and_the_rest_runs(self):
-        rc, calls, files, _ = self.run_it('ranger-after,varn', fail='ranger-after')
+        rc, calls, files, report = self.run_it('ranger-after,varn', fail='ranger-after')
         self.assertEqual(rc, 1)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual([c.split()[0] for c in calls], ['ranger-after', 'ranger-after', 'varn'])  # one more try, no third
+        self.assertIn('ranger-after: the first session failed, one more try', report)
         self.assertIn('varn.mp4', files)
 
     def test_one_list(self):
