@@ -2328,7 +2328,7 @@ jobs:
 
       - name: Sprite pair encryption tool (O827, O961 format 2; format vectors shared with base patches 0223 / 0248 and src-patch 0098, encrypt-dir on synthetic shards)
         if: env.CI_ALL == 'true'
-        run: python3 -I client/tools/encrypt_pair_test.py
+        run: python3 -I client/tools/encrypt_pair_test.py && python3 -I client/tools/compressed_shards_patch_test.py
 
       - name: Leak check of a client package and the pair key check of the publisher (O1126)
         if: env.CI_ALL == 'true'

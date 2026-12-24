@@ -1,0 +1,37 @@
+# Chaos: a compressed sprite shard loads (O1126; client/BASE.md "0272"; src/client/spritemanager.cpp,
+# modules/gamelib/protocollogin.lua; after 0001-0271). 0248 compresses the chunks of an encrypted shard, so a shard of
+# mostly blank sprites is smaller on disk than its own address table, and the index check of 0048 refused the whole pair:
+# no player could have logged in with the encrypted release. The check on the index line is for plain shards now; an
+# encrypted one is measured by its plaintext in ensureShard, as before. A key that does not open the pair gives the player
+# one sentence in their language in place of the loader's own lines (they stay in the log).
+--- a/src/client/spritemanager.cpp
++++ b/src/client/spritemanager.cpp
+@@ -174,10 +174,14 @@
+                 const uint32 expectFirst = shards.empty() ? 1 : shards.back().firstId + shards.back().count;
+                 if (shard.firstId != expectFirst)
+                     stdext::throw_exception(stdext::format("shard %s starts at %d, expected %d", name, shard.firstId, expectFirst));
+-                if (shard.count > (0xFFFFFFFFu - 8) / 4 || shard.size < 8 + 4 * shard.count)
+-                    stdext::throw_exception("shard too small for its sprites: " + name);
++                if (shard.count > (0xFFFFFFFFu - 8) / 4)
++                    stdext::throw_exception("too many sprites in one shard: " + name);
+                 // resolved here, on the main thread: the workers only call PhysFS with the final path
+                 shard.path = g_resources.resolvePath(dir + name);
++                // base patch 0272: a shard under the pair key is compressed (0248) and can be smaller than its own address
++                // table; its real size is checked once it is open (ensureShard)
++                if (shard.size < 8 + 4 * shard.count && chaospairglue::pairOf(shard.path, true) <= 0)
++                    stdext::throw_exception("shard too small for its sprites: " + name);
+                 PHYSFS_Stat st;
+                 if (!PHYSFS_stat(shard.path.c_str(), &st) || st.filetype != PHYSFS_FILETYPE_REGULAR)
+                     stdext::throw_exception("missing shard " + name);
+--- a/modules/gamelib/protocollogin.lua
++++ b/modules/gamelib/protocollogin.lua
+@@ -338,7 +338,8 @@
+   end
+   modules.game_things.load()
+   if not modules.game_things.isLoaded() then
+-    signalcall(self.onLoginError, self, modules.game_things.getLoadError() or tr('The sprite key from the server does not open sprite pair %d.', pairNumber))
++    -- base patch 0272: one plain sentence for the player; which file failed and why is in the log
++    signalcall(self.onLoginError, self, tr('The sprite key from the server does not open sprite pair %d.', pairNumber))
+     return false
+   end
+   return true
