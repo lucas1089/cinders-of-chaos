@@ -32,7 +32,7 @@ local list = {}
 C.apply(list, { i = 5, on = true }, 1000) C.apply(list, { i = 6, on = true }, 1000) C.apply(list, { i = 6, on = false }, 1100)
 C.apply(list, 'x', 0) C.apply(list, { on = true }, 0)
 eq(C.prune(list, 1200), 1, 'one writes') eq(C.prune(list, 1000 + C.SHOW_MS), 0, 'no news: gone')
-eq(C.image(0), C.IMAGES .. 1, 'first dot') eq(C.image(C.STEP_MS * 2), C.IMAGES .. 3, 'third dot') eq(C.image(C.STEP_MS * 3), C.IMAGES .. 1, 'round')
+eq(C.image(0), C.IMAGES .. 'typing_1', 'first dot') eq(C.image(C.STEP_MS * 2), C.IMAGES .. 'typing_3', 'third dot') eq(C.image(C.STEP_MS * 3), C.IMAGES .. 'typing_1', 'round')
 eq((C.size(9)), 36, 'no bigger than 1.5')
 
 -- ---------------------------------------------------------------- typing.lua
