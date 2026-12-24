@@ -7,7 +7,7 @@ DIR is the client tree or the packed client folder. Fails (exit 1) when a file h
   * the value of a secret named by --secret-env (as text, in upper case, or, for 64 hex digits, as its 32 raw bytes); an
     empty variable is a note, not a failure;
   * a private key block, a GitHub token or a database password line;
-  * a name that never belongs to a client: .env, .pem, .key, .hex, .sql, config.lua, .git, a debug database (.pdb);
+  * a name that never belongs to a client: .env, .pem, .key, .hex, .sql, config.lua (but the client's modules/corelib/config.lua), .git, a debug database (.pdb);
   * with --encrypted-pair: a loose .dat or .spr of data/things/ that is not a pair file (encrypt_pair.py).
 Prints the file and the kind of the finding, never the value.
 """
@@ -23,6 +23,7 @@ PATTERNS = (
     ('a GitHub token', re.compile(rb'(?:github_pat_[A-Za-z0-9_]{50}|gh[pousr]_[A-Za-z0-9]{36})')),
     ('a database password', re.compile(rb'mysqlPass\s*=\s*"[^"\r\n]+"')),
 )
+OWN = {'modules/corelib/config.lua'}   # the base client's own file, not a server's config.lua
 NOT_CLIENT = 'something that is not of the client'
 PLAIN = 'plain sprites'
 
@@ -52,7 +53,7 @@ def scan(root, wanted, encrypted_pair=False):
             p = os.path.join(base, n)
             rel = os.path.relpath(p, root).replace(os.sep, '/')
             files += 1
-            if BAD_NAME.search(rel):
+            if BAD_NAME.search(rel) and rel not in OWN:
                 found.add((rel, NOT_CLIENT))
             if os.path.islink(p) or os.path.getsize(p) == 0:
                 continue

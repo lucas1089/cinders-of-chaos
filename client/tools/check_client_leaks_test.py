@@ -35,9 +35,10 @@ with tempfile.TemporaryDirectory() as tmp:
     put(good, 'data/things/1098/Tibia.dat', b'CHPR' + bytes(100))
     put(good, 'data/things/1098/Tibia.sprshards', b'index\n')
     put(good, 'empty.txt', b'')
+    put(good, 'modules/corelib/config.lua', b'Config = {}\n')
     sec = L.needles(['K', 'NONE'], {'K': KEY})
     check(len(sec) == 3 and {n for n, _ in sec} == {'K'}, 'needles: text, upper case, raw bytes; an empty variable gives none')
-    check(L.scan(good, sec, True) == ([], 5), 'a clean client: %s' % (L.scan(good, sec, True),))
+    check(L.scan(good, sec, True) == ([], 6), 'a clean client: %s' % (L.scan(good, sec, True),))
     for i, (rel, data, word) in enumerate((
             ('chaos-client2', b'x' * 70 + bytes.fromhex(KEY) + b'y', 'the secret K'),
             ('modules/b.lua', ('k = "%s"' % KEY.upper()).encode(), 'the secret K'),
@@ -45,6 +46,8 @@ with tempfile.TemporaryDirectory() as tmp:
             ('data/y.txt', b'ghp_' + b'a1' * 18, 'a GitHub token'),
             ('data/z.lua', b'mysqlPass = "hunter"\n', 'a database password'),
             ('config.lua', b'x = 1\n', L.NOT_CLIENT),
+            ('data/config.lua', b'x = 1\n', L.NOT_CLIENT),
+            ('modules/corelib/config.lua', b'mysqlPass = "hunter"\n', 'a database password'),
             ('.env.local', b'A=1\n', L.NOT_CLIENT),
             ('.git/HEAD', b'ref\n', L.NOT_CLIENT),
             ('data/things/1098/Tibia.000.spr', b'\x03\xd6\xbb\x57' + bytes(60), L.PLAIN))):
