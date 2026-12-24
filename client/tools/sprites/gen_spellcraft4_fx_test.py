@@ -118,7 +118,7 @@ def test_server_files():
     sys.path.insert(0, os.path.join(G.ROOT, 'server', 'tools'))
     import client_pair
     ok(client_pair.PAIR_SPELLCRAFT4 == G.PAIR == 122, 'client_pair.PAIR_SPELLCRAFT4 is the pair of the step')
-    ok(client_pair.PAIR_ASSETS < G.PAIR, 'pair 122 is not built yet (the owner waits for more changes)')
+    ok(client_pair.PAIR_ASSETS >= G.PAIR, 'pair 122 is built (inside pair 123)')
     ok(client_pair.PAIR_ASSETS_DAT_MD5 == G.IN_MD5 or client_pair.PAIR_ASSETS >= G.PAIR, 'the input is the pair 121 of windows-assets')
     door = open(os.path.join(G.ROOT, 'server', 'data', 'lib', 'chaos_spellcraft4_fx.lua')).read()
     ok('C.PAIR = %d\n' % G.PAIR in door, 'the server door gates on the same pair')

@@ -5526,7 +5526,7 @@ do
 	eq(#H.parseCount(""), 0, "count: no id is the gold only")
 	check(H.parseCount("x") == nil and H.parseCount("0") == nil and H.parseCount("70000") == nil and H.parseCount("1.5") == nil,
 		"count: only item ids")
-	check(H.parseCount("1 2 3 4 5 6 7 8") ~= nil and select(2, H.parseCount("1 2 3 4 5 6 7 8 9")) == H.COUNT_USAGE, "count: at most 8 ids")
+	check(H.parseCount("7618 7588 7591 8473 26031 7620 7589 7590 26029") ~= nil and select(2, H.parseCount("1 2 3 4 5 6 7 8 9 10")) == H.COUNT_USAGE, "count: nine stock potions fit, ten ids rejected")
 	local tc = creature(268435490, "Tester Cnt", {store = {[ST] = 1}})
 	tc.bank, tc.money, tc.items = 5000, 340, {[7618] = 12}
 	function tc:getFreeCapacity() return 12345 end

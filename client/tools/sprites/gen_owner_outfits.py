@@ -34,7 +34,7 @@ and never below 0 (a negative displacement switches the engine's draw pass): wha
 
 Pair. The outfits go after the 3,772 outfits of pair 121 (O966 ends at 3772): the row at line n (0-based) is outfit 3773 + n.
 `build` takes a pair with 3,772 outfits: pair 121 itself, or pair 121 after gen_spellcraft4_fx.py build (it adds effects and
-missiles only, and it needs the pair 121 dat md5, so it runs first: client/MANIFEST.md "Pair 122 (pending)"). Needs numpy and
+missiles only, and it needs the pair 121 dat md5, so it runs first: client/MANIFEST.md "Pair 122"). Needs numpy and
 Pillow (the fx venv) for everything but `check` and `ids` without --src; `preview` needs ffmpeg.
 """
 import hashlib

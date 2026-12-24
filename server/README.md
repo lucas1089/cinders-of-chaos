@@ -12311,7 +12311,10 @@ Gambler, the bot now looks at the weapon first (`tester_worldwalk.py story_weapo
 with its own gold and dragged onto the hand. The potion gold is kept back. With no such weapon in the stock and a hand under half of its
 level's plan it pays for at most `WEAPON_REROLLS` new stocks. No helper command gives it a weapon, gold or potions. The report has a
 "Weapons" table: bought, found but too dear, or none found for the class, so a bot with no weapon is not read as a map that is too hard.
-Plain health potions no longer stand for the ones of the bot's level (`story_health`), so it buys those too when it can pay.
+The story walker counts all five health tiers and four mana tiers together from level 200. After reserving the mana cost,
+it buys the strongest health refill it can afford. Each tier counts stock of that strength or better towards 100. For example,
+with 100 plain and 25 strong health potions, 7,500 gold buys the remaining 75 strong potions. A step confirmed after a warning
+also stays on the retreat trail. A rejected step or an uncertain landing adds nothing.
 
 **CI.** Actions > Campaign matrix > Run workflow (manual only): `gh workflow run campaign-matrix.yml --ref BRANCH -f acts=0,1,2,3,4,5,6
 -f bots=15 -f minutes=240` (at most 270: the 360 minute job limit keeps about 90 minutes for the set-up, the report and the
@@ -49477,7 +49480,7 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
 Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". Prepared, not built: the owner waits
 for more changes before pair 122.
 - **Art.** 681 effects 9757-10437 and 27 missiles 420-446 of the purchased Vol. 4 set, cut by
-  `client/tools/sprites/gen_spellcraft4_fx.py` (client/MANIFEST.md "Pair 122 (pending)"). Ids and send offsets:
+  `client/tools/sprites/gen_spellcraft4_fx.py` (client/MANIFEST.md "Pair 122"). Ids and send offsets:
   `data/lib/chaos_spellcraft4_fx_ids.lua`; tags `sc4_` in `data/spells/spell_fx_elements.csv`; catalog
   `data/spells/spellcraft4_fx_catalog.csv`; missile fallbacks in `data/lib/chaos_wide_missiles.lua` (O737).
 - **Gate.** `client_pair.PAIR_SPELLCRAFT4 = 122`. `PAIR_ASSETS` stays 121 until the pair is built and on windows-assets.
