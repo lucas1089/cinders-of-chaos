@@ -385,8 +385,9 @@ def reference_dps(cls, level):
             held[words] = dict(model[words], dmg=expr)
         _REF['held'] = held
     # O873: the reference rotation is the class's of before the spell factor bySpell and the curve refit (the class model pins the
-    # same factors, rotation_sim.pinned_class_factors): a lifted side spell must not move every wand or bow
-    with _REF['R'].pinned_class_factors():
+    # same factors, rotation_sim.pinned_class_factors): a lifted side spell must not move every wand or bow. O1123: nor the 2 s rule
+    # of today's rotations (reference_gap_rule)
+    with _REF['R'].pinned_class_factors(), _REF['R'].reference_gap_rule():
         best = _REF['R'].analyse(spells, _REF['held'], cls, level)['best']
     # O472: rotation_sim's typical character has the attack and the wand of before the weapon growth; the spells of the real game
     # grow by W(level) (a weapon spell through the attack, a caster spell through the caster factor), so the reference does too

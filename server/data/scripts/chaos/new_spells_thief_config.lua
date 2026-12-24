@@ -17,13 +17,16 @@
 
 ChaosNewSpells.register{
 	-- ------------------------------------------------------------------------------------------------------ Thief 337-345
+	-- O1123 (a player's suggestion of 2026-12-23, the owner: "Faça ambas por favor"): the poison of Venom Dart 0.2 -> 0.6 of the hit (a
+	-- tick of 5% of the hit is 15% now), and Backstab Rush no longer moves the caster (it was a leap of 3 over the target, which threw
+	-- the Thief round a boss): the cut runs to the target and turns with it, the Thief stays.
 	["venomdart"] = {id = 337, slot = "A1", name = "Venom Dart", cooldown = 4000, school = "spell", power = "shuriken", ctype = "earth",
 		pMin = 0.05, pMax = 0.08, mMin = 0, mMax = 0, bMin = 20, bMax = 40, scale = 1.11, shape = "single", range = 4,
-		poison = 0.2, poisonTicks = 4, poisonMs = 1000, shot = "venom_glob", nsshot = "nsf_thief_dart", fx = "poison_ring", nsfx = "nsf_thief_drip",
+		poison = 0.6, poisonTicks = 4, poisonMs = 1000, shot = "venom_glob", nsshot = "nsf_thief_dart", fx = "poison_ring", nsfx = "nsf_thief_drip",
 		hitFx = "CONST_ME_POISONAREA"},
 	["backstabrush"] = {id = 338, slot = "A2", name = "Backstab Rush", cooldown = 7000, school = "blade", power = "blade",
-		ctype = "physical", pMin = 0.0655, pMax = 0.1048, mMin = 0, mMax = 0, bMin = 20, bMax = 40, scale = 1, shape = "dash",
-		length = 3, leap = true, width = 0, range = 3, fx = "blood_slash", nsfx = "nsf_thief_smoke", hitFx = "CONST_ME_DRAWBLOOD"},
+		ctype = "physical", pMin = 0.0655, pMax = 0.1048, mMin = 0, mMax = 0, bMin = 20, bMax = 40, scale = 1, shape = "bend",
+		length = 3, range = 3, fx = "blood_slash", nsfx = "nsf_thief_smoke", hitFx = "CONST_ME_DRAWBLOOD"},
 	["caltropscatter"] = {id = 339, slot = "A3", name = "Caltrop Scatter", cooldown = 9000, school = "shuriken", power = "shuriken",
 		ctype = "physical", pMin = 0.0655, pMax = 0.1048, mMin = 0, mMax = 0, bMin = 20, bMax = 40, scale = 0.18, shape = "zone",
 		radius = 1, pulses = 5, pulseMs = 1000, at = "target", range = 5, slow = {value = 0.3, ms = 4000},

@@ -70,7 +70,7 @@ VOC = {'Mystic': 1, 'Ranger': 3, 'Warrior': 4, 'Elementalist': 5, 'Deadeye': 7, 
 UNPROBED_MAX = 3
 # O982: the dashes and leaps of the new spells land on a free tile, which the mock gives only with ground under it: these run with
 # a plain floor on every tile (spell_fx_probe.lua CHAOS_PROBE_GROUND)
-GROUND_PROBE = {'Shieldwall Charge', 'Backstab Rush', 'Hundred Shadows', 'Wind Path Blade'}
+GROUND_PROBE = {'Shieldwall Charge', 'Hundred Shadows', 'Wind Path Blade'}
 
 
 def spell_elements(path=SPELLDATA):

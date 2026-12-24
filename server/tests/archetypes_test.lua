@@ -204,7 +204,7 @@ check(next(q2.perChain) == nil, "budgets forgotten when empty")
 
 -- Contagion Rite
 local sp = A.contagionSpread({owner = 7, tick = 40, at = 1000, gen = 0}, 2000)
-check(sp and sp.tick == 40 and sp.ticks == 5 and sp.gen == 1 and sp.targets == 3 and sp.radius == 2, "a spread")
+check(sp and sp.tick == 40 and sp.ticks == 5 and sp.gen == 1 and sp.targets == 3 and sp.radius == 5, "a spread, 5 sqm wide: it reaches ranged monsters (O1123)")
 eq(A.contagionSpread({owner = 7, tick = 40, at = 1000}, 9000), nil, "too old")
 eq(A.contagionSpread({owner = 7, tick = 40, at = 1000, gen = 4}, 1000), nil, "4 deep at most")
 local spu = A.contagionSpread({owner = 7, tick = 40, at = 1000, gen = 4}, 1000, true)

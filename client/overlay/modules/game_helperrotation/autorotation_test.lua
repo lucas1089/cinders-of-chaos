@@ -10,8 +10,8 @@ local function eq(a, b, what)
 end
 local function ok(c, what) eq(not not c, true, what) end
 
--- every class of docs/CLASSES.md has presets; at the level bands every preset has at most 5 spells and from level 15
--- (the 2 s rule was removed on 2026-10-17; the generator's own checks are in tools/rotation_sim_test.py)
+-- every class of docs/CLASSES.md has presets of at most 5 spells, and none of them at any level leaves more than 2 s without a
+-- spell (owner 2026-12-24, O1123; the generator's own check: rotation_sim.py --check)
 local classes = 0
 for vocId, c in pairs(D.classes) do
   classes = classes + 1
@@ -21,6 +21,7 @@ for vocId, c in pairs(D.classes) do
     ok(p.level > lastLevel, c.name .. ' presets by level')
     lastLevel = p.level
     ok(#p.spells >= 1 and #p.spells <= A.MAX_SPELLS, c.name .. ' ' .. p.level .. ': 1-5 spells')
+    ok(p.gap <= A.MAX_GAP, c.name .. ' ' .. p.level .. ': never more than 2 s without a spell')
     eq(#p.creatures, #p.spells, c.name .. ' ' .. p.level .. ': a monster count per spell')
     for _, n in ipairs(p.creatures) do
       eq(n, 1, c.name .. ' ' .. p.level .. ': every rule casts on one monster (O430)')
@@ -65,7 +66,7 @@ eq(A.gap({ 6, 1 }, S), 2, 'a 1.5 s cast fits in the group cooldown')
 
 -- the Templar line: Radiant Smite (2 s since the rotation pass) fills every turn at level 100. At 300 the line has ten
 -- attack spells (the attack kit, 2026-10-23); since the combat pass (O136) the best five keep no gap over 2 s: the
--- sim prefers a gap-free set within 90% of the best score (server/data/spells/README.md "Combat pass (O136)")
+-- sim takes a gap-free set whenever one exists (O1123)
 local templar = A.presetFor(23, 100)
 eq(templar.gap, 2, 'Templar 100: 2 s')
 -- O982: the line's new spells (Censer Flare 419, Hallowed Spear 420) took Radiant Smite's place in the level 100 set
@@ -121,6 +122,35 @@ eq(sel2.gap, A.gap(sel2.ids), 'gap simulated again')
 eq(#sel2.creatures, #sel2.ids, 'one monster count per spell')
 for _, n in ipairs(sel2.creatures) do
   eq(n, 1, 'a monster count of 1')
+end
+-- O1123: a set that waits more than 2 s takes a spell that closes the gap: added while there is room, else the lowest place
+-- goes; none that closes it leaves the set alone
+do
+  local ids, closed = A.closeGap({ 2 }, { 1 }, S)
+  eq(table.concat(ids, ','), '2,1', 'the filler is added'); eq(closed, true, 'closed')
+  local L = { [11] = S[4], [12] = S[4], [13] = S[4], [14] = S[4], [15] = S[4], [1] = S[1], [2] = S[2] }
+  eq(table.concat((A.closeGap({ 11, 12, 13, 14, 15 }, { 2, 1 }, L)), ','), '11,12,13,14,1', 'a full set: the last place goes')
+  ids, closed = A.closeGap({ 2 }, { 2 }, S)
+  eq(closed, false, 'nothing to take')
+  local same = { 1 }
+  eq(A.closeGap(same, { 2 }, S), same, 'no gap: the same set')
+  -- every class at every preset level, one spell of the preset not learned: 2 s whenever the character knows a set that keeps it
+  local rows, open = 0, {}
+  for vocId, c in pairs(D.classes) do
+    for _, p in ipairs(c.presets) do
+      for _, lost in ipairs(p.spells) do
+        local level = {}
+        for _, q in ipairs(c.presets) do if q.level <= p.level then for _, id in ipairs(q.spells) do level[id] = true end end end
+        local s = A.select(vocId, p.level, function(id) return id ~= lost and level[id] == true end)
+        if s then
+          rows = rows + 1
+          if s.gap > A.MAX_GAP then open[#open + 1] = c.name .. ' ' .. p.level .. ' without ' .. lost .. ': ' .. s.gap end
+        end
+      end
+    end
+  end
+  -- the rows left are characters without their class's only 2 s spell of that level: nothing they know closes the gap
+  ok(#open <= rows * 0.06, string.format('one spell missing: %d of %d sets wait more than 2 s', #open, rows))
 end
 -- below the first preset, an unknown class
 eq(A.select(4, 1), nil, 'level 1 Warrior: nothing yet')
@@ -373,7 +403,8 @@ do
   -- (rotation_sim.py), so it is an extra: it joins the rotation as soon as a slot is free
   ok(got[56], 'Razor Rain is in the level 230 Thief rotation')
   -- (155, Eclipse Edge, is a level 500 quest spell: a level 230 Thief does not know it)
-  local free = A.select(11, 230, function(id) return thiefSpells[id] and id ~= 57 and id ~= 62 and id ~= 236 and id ~= 45 and id ~= 155 end)
+  local few = { [56] = true, [73] = true, [80] = true, [136] = true } -- a Thief that learned four of its spells
+  local free = A.select(11, 230, function(id) return thiefSpells[id] and few[id] end)
   local gotFree = {}
   for _, id in ipairs(free.ids) do gotFree[id] = true end
   ok(gotFree[80] and gotFree[56], 'Last Breath fills a free slot of the level 230 Thief rotation')
@@ -429,9 +460,8 @@ do
         eq(mine, name == 'mines', tag .. ': Seeker Mine in the mines variant and nowhere else')
         if mine then withMines = withMines + 1; ok(V.spells[100] and not D.spells[100], 'Seeker Mine is in the variant table, not the default one') end
         if not chi then eq(A.gap(e.spells), e.gap, tag .. ': Lua gap = generated gap') end
-        -- O873: a variant casts every 2 s, or no slower than the default set of its level (a class whose sets all wait longer)
-        local dp = A.presetFor(vocId, e.level)
-        ok(e.gap <= math.max(2, dp and dp.gap or 2), tag .. ': a cast every 2 s or the default gap')
+        -- O1123: a variant casts every 2 s, like the default set
+        ok(e.gap <= A.MAX_GAP, tag .. ': a cast every 2 s')
         if name == 'alt' or name == 'alt2' then
           ok(e.kind == 'element' or e.kind == 'anchor', tag .. ': the alternative names its kind')
           ok(A.elementTitle(e.element) ~= nil, tag .. ': the alternative names a known element')
@@ -469,8 +499,9 @@ do
   eq(A.variantName('pack'), 'pack', 'a known name'); eq(A.variantName('x'), 'default', 'an unknown name: default')
   eq(A.variantName(nil), 'default', 'no name: default'); eq(A.variantName(5), 'default', 'a number: default')
   eq(table.concat(A.variantNames(4), ','), 'single,pack,alt,alt2', 'the Warrior has single, pack and the two alternatives (O873)')
-  -- Thief line (O982): Caltrop Scatter and Shadow Cut Cross give the Thief a pack set of its own
-  eq(table.concat(A.variantNames(11), ','), 'single,pack,alt,alt2,mines', 'the Thief has single, pack, the alternatives and mines')
+  -- Thief line (O982): Caltrop Scatter and Shadow Cut Cross give the Thief a pack set of its own; O1123: with the 2 s rule on the
+  -- default set three rotations are left without a second alternative (it exists only when there are fewer than three)
+  eq(table.concat(A.variantNames(11), ','), 'single,pack,alt,mines', 'the Thief has single, pack, an alternative and mines')
   -- O474: the Lich's default set moved with the dot rule (Soul Rot x1.5, Blightbrand x1.25), so a one target set now differs from it
   -- O982: the Necromancer line's new spells give the Lich a pack set of its own too
   eq(table.concat(A.variantNames(21), ','), 'single,pack,alt,alt2', 'the Lich has one target (it had none before O474), a pack set (O982) and the alternatives')

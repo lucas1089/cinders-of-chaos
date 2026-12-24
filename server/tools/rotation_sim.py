@@ -95,8 +95,11 @@ ULT_COOLDOWN = (35000, 50000)
 ULT_LEVEL = 1200
 MIN_PLAYER_ATTACK_INTERVAL = 0.333  # config.lua minPlayerAttackInterval (src-patches 0011, 0088: 3 per second, O426), seconds
 CHI_HIT_INTERVAL = 2.0            # one chi per melee hit, at most one per 2 s (ChaosMonk.cfg.chi)
+_REFERENCE_GAP = None              # set by reference_gap_rule only: the 90% rule of before O1123 for the kits that are a yardstick
 KEEP_SHARE = 0.95                 # a best set keeps 95% of the measured kit's damage when it can
-GAP_FREE = 0.90                   # a set with no gap over 2 s wins when it has 90% of the best set's score (O136)
+# No set may leave more than GCD seconds without a cast when the pool holds one that never does (O1123, owner 2026-12-24: "A ideia é
+# não ficar mais de 2s sem usar uma magia na rotação, independente do lvl ou classe"). Until then a set with a gap won when the one
+# without it kept less than 90% of the damage (O136), and 13 classes had levels with 3 to 5 s without a spell.
 FILL_KEEP = 0.97                  # a free slot takes a spell when the set keeps 97% of its score (fill_slots, O157)
 PACK_WEIGHT = 0.25                # score = 1 target + 0.25 x the 5-target total
 CANDIDATES = 10                   # the strongest spells per second a class's best set is searched among (+ below)
@@ -792,7 +795,7 @@ def search(pool, ref, limit, by_rate, by_cast):
     keep = [s for s in pool if s.keep]
     cands = [s for s in cands if not s.keep]
     best = None
-    best_free = None  # the best set without a dead gap (GAP_FREE below)
+    best_free = None  # the best set without a dead gap (it wins whenever one exists, O1123)
     sets = [(k, order(keep + list(combo))) for k in range(max(1, len(keep)), min(limit, len(cands) + len(keep)) + 1)
             for combo in itertools.combinations(cands, k - len(keep))]
     for (k, rot), (gap, d1, d5) in zip(sets, simulate_many([rot for _, rot in sets], keep + cands)):
@@ -803,10 +806,9 @@ def search(pool, ref, limit, by_rate, by_cast):
             best = (key, rot, gap, d1, d5)
         if gap <= GCD + 1e-9 and (best_free is None or key < best_free[0]):
             best_free = (key, rot, gap, d1, d5)
-    # no dead gap (O136, owner 2026-10-22: no long gaps in a rotation): a set that casts on every attack group cooldown
-    # wins when it keeps GAP_FREE of the best set's score
-    if best_free is not None and best_free is not best and \
-            score(best_free[3], best_free[4]) >= GAP_FREE * score(best[3], best[4]):
+    # no dead gap at any price (O1123): a set that casts on every attack group cooldown always wins over one that waits
+    if best_free is not None and (_REFERENCE_GAP is None or
+                                  score(best_free[3], best_free[4]) >= _REFERENCE_GAP * score(best[3], best[4])):
         best = best_free
     return best
 
@@ -837,7 +839,7 @@ def analyse(spells, model, cls, level, quest=0):
     """the best set of a class at a level. `quest` 0 (default) is a character without the line spell quests: every balance model
     (pack_model, minion_model, boss_model, weapon_sim, tower_model) measures that baseline. quest 1 adds the level 500 attack,
     quest 3 the level 500 attack and the ultimate on top of the 5 (quest_report below prints the gains)."""
-    key = (id(spells), id(model), cls, level, quest)  # the callers pass the same loaded lists: the search runs once per class and level
+    key = (id(spells), id(model), cls, level, quest, _REFERENCE_GAP)  # the callers pass the same loaded lists: the search runs once per class and level
     if key not in _ANALYSED:
         if quest:
             base = analyse(spells, model, cls, level, 0)
@@ -861,16 +863,18 @@ def with_quest_attack(best, quest_spells):
     if not best or not quest_spells:
         return best
     top = (score(best['dps1'], best['dps5']), None)
+    # O1123: the attack never opens a gap in the set (the reference kit of quest_gain had no such rule)
+    limit = GCD + 1e-9 if _REFERENCE_GAP is None and best['gap'] <= GCD + 1e-9 else float('inf')
     for q in quest_spells:
         for drop in best['spells']:
             rot = order([s for s in best['spells'] if s is not drop] + [q])
             _, gap, d1, d5 = simulate(rot)
-            if score(d1, d5) > top[0]:
+            if gap <= limit and score(d1, d5) > top[0]:
                 top = (score(d1, d5), {'spells': rot, 'gap': gap, 'dps1': d1, 'dps5': d5})
         if len(best['spells']) < MAX_SPELLS:  # a free slot: the attack joins the set
             rot = order(best['spells'] + [q])
             _, gap, d1, d5 = simulate(rot)
-            if score(d1, d5) > top[0]:
+            if gap <= limit and score(d1, d5) > top[0]:
                 top = (score(d1, d5), {'spells': rot, 'gap': gap, 'dps1': d1, 'dps5': d5})
     return top[1] or best
 
@@ -1229,16 +1233,31 @@ Q_BOTH = (0.12, 0.15)                   # both quests together at level 1200 add
 Q3_GAIN = (0.06, 0.12)                  # the level 1200 ultimate adds this much on top (--check)
 
 
+@contextlib.contextmanager
+def reference_gap_rule():
+    """the gap rule of before O1123 (a gap-free set wins from 90% of the best score) while the block runs: for the kits of before
+    the new spells, yardsticks no player has any more (quest_gain, weapon_sim.reference_dps)"""
+    global _REFERENCE_GAP
+    before, _REFERENCE_GAP = _REFERENCE_GAP, 0.90
+    try:
+        yield
+    finally:
+        _REFERENCE_GAP = before
+
+
 def quest_gain(spells, model, cls, level):
     """(gain of the level 500 attack, gain of the ultimate on top of it) as a share of the baseline best-set score (1 target +
     0.25 x pack) of a character without quests: (S1 - S0) / S0 and (S3 - S1) / S0. The ultimate counts from level 1200 only.
     O982: measured on the kit before the new spell blocks (ids 256-444): the quest spells were sized against it, and a new A5
-    is an ultimate of its own, so with the blocks in the gain would only measure how strong the new spells are"""
+    is an ultimate of its own, so with the blocks in the gain would only measure how strong the new spells are.
+    O1123: that kit is a yardstick no player has any more, so it keeps the gap rule it was measured with (the 2 s rule on it would
+    move the yardstick, not the quest spells; the presets of today's kit hold the rule with and without them: gap_problems)"""
     spells = [x for x in spells if not x.get('new')]
     s = []
-    for q in (0, 1, 3):
-        b = analyse(spells, model, cls, level, q)['best']
-        s.append(score(b['dps1'], b['dps5']) if b else 0.0)
+    with reference_gap_rule():
+        for q in (0, 1, 3):
+            b = analyse(spells, model, cls, level, q)['best']
+            s.append(score(b['dps1'], b['dps5']) if b else 0.0)
     if not s[0]:
         return 0.0, 0.0
     return (s[1] - s[0]) / s[0], (s[2] - s[1]) / s[0]
@@ -1404,7 +1423,7 @@ def ladder_report(spells, model, check=False):
 # Rules (owner 2026-11-10): a variant is at most +VAR_MAX_GAIN over the default in its specialty (never above: the best set
 # under the cap is the variant), and a single or pack variant pays a visible price on the other count (VAR_MIN_PRICE); a variant
 # that is the default at a level is not listed there. It keeps the default's rules: spells the class holds at the level, the 2 s
-# gap (a few defaults hold a longer one), the mana runway. The mines variant has no gain and no price filter: it is the best
+# gap, the mana runway. The mines variant has no gain and no price filter: it is the best
 # set with the mine in it, its price is the late burst and the moving pack (mine_rhythm), outside the standing dummies; where it
 # beats the default on both counts that is a finding.
 SNARES = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'snares_config.lua')
@@ -1675,8 +1694,8 @@ _VARIANT_CACHE = {}
 
 def variant_level(spells, model, cls, level):
     """The variants of a class at a level: {'default': {...}, 'sets': [every legal set with its numbers], and one entry per
-    variant that exists here}. A set is legal when it casts at least every 2 s (the owner's rule: never 2 s without a spell; a
-    few defaults hold a longer gap, a variant never does) and keeps the mana runway (MANA_RUNWAY, or the default's own when it
+    variant that exists here}. A set is legal when it casts at least every 2 s (the owner's rule: never more than 2 s
+    without a spell, defaults and variants alike, O1123) and keeps the mana runway (MANA_RUNWAY, or the default's own when it
     is shorter)."""
     key = (id(spells), id(model), cls, level)
     if key in _VARIANT_CACHE:
@@ -1693,9 +1712,8 @@ def variant_level(spells, model, cls, level):
     e0 = {}
     g0, a1, a5, r0, _ = set_stats(base['spells'], cost, cls, level, e0)
     out['default'] = {'rot': base['spells'], 'gap': g0, 'd1': a1, 'd5': a5, 'run': r0, 'element': main_element(e0), 'elements': e0}
-    # a few defaults hold a longer gap (README O446); a variant never holds a longer one than its default (O873: the Elementalist's
-    # cast-time default has 5 s, and a 2 s rule left it no variant at all)
-    gap_ok, run_ok = max(GCD, g0) + 1e-9, min(MANA_RUNWAY, r0)
+    # O1123: the same 2 s for the default and for every variant
+    gap_ok, run_ok = GCD + 1e-9, min(MANA_RUNWAY, r0)
     rots = list(all_sets(pool))
     for rot, (gap, d1, d5, run, mine5, element) in zip(rots, set_stats_many(rots, pool, cost, cls, level)):
         if gap > gap_ok or run < run_ok or not d1:
@@ -1885,9 +1903,23 @@ def variants_table(spells, model):
     return out
 
 
+def gap_problems(spells, model):
+    """O1123, owner 2026-12-24: no class at any level waits more than 2 s for a spell. Every default set at every level where
+    the set can change, for a character that did the line spell quests and one that did not; returns the rows that wait longer"""
+    bad = []
+    for cls, _, _ in CLASSES:
+        for lv in breakpoints(spells, model, cls):
+            pool = class_spells(spells, cls, lv)
+            for word, have in (('', pool), (' without the quest spells', [x for x in pool if not x.get('quest')])):
+                best = best_set(prepare(have, model, cls, lv)) if have else None
+                if best and best['gap'] > GCD + 1e-9:
+                    bad.append('%s level %d%s: %.2f s without a spell' % (cls, lv, word, best['gap']))
+    return bad
+
+
 def variants_check(spells, model):
     """the rules of the variants (O446) against the data: only spells the class holds at the level, at most 5, no duplicate, the
-    mine only in the mines variant and only for the classes that hold it, a gap of at most 2 s (or the default's, O873), the mana runway of the default's
+    mine only in the mines variant and only for the classes that hold it, a gap of at most 2 s (O1123), the mana runway of the default's
     rule, the cooldowns of the ladder, a gain between VAR_MIN_GAIN and VAR_MAX_GAIN in the specialty and a price on the other
     count, never the default's own set, the mine's rhythm inside the cap, the default block as the digest says. Returns the
     problems"""
@@ -1933,7 +1965,7 @@ def variants_check(spells, model):
                     continue
                 cost = {s['words']: s['mana'] for s in spells if cls in s['vocations'] and s['group'] == 'attack'}
                 gap, d1, d5, run, _ = set_stats(order([pool[i] for i in ids]), cost, cls, e['level'])
-                if gap > max(GCD, d['gap']) + 1e-9 or abs(gap - e['gap']) > 0.006:
+                if gap > GCD + 1e-9 or abs(gap - e['gap']) > 0.006:
                     bad.append('%s: gap %.2f s (the data says %.2f), the rule is at most 2 s or the default\'s gap' % (tag, gap, e['gap']))
                 if run < min(MANA_RUNWAY, d['run']) - 1e-9:
                     bad.append('%s: the set runs %.1f s on a full mana pool, under %.0f s' % (tag, run, MANA_RUNWAY))
@@ -2280,15 +2312,24 @@ def rites_problems(spells, model, rows=None):
 
 def rite_fit(spells, model, cls, kind, pick, nums, lo, hi, field):
     """the class's price (`other`, Narrow) or echo share (`share`, Echoing) whose mean gain over RITE_LEVELS is nearest
-    RITE_TARGET: a bisection on two decimals inside [lo, hi] (the gain rises with both)"""
-    def gain(x):
+    RITE_TARGET: a bisection on two decimals inside [lo, hi] (the gain rises with both), lowered while one of the levels alone is
+    over the top of RITE_BAND"""
+    def gains(x):
         p = dict(pick)
         p[field] = x
-        g = [sum(rite_row(spells, model, cls, lv, kind, p, nums)[:2]) / 2 for lv in RITE_LEVELS]
+        return [sum(rite_row(spells, model, cls, lv, kind, p, nums)[:2]) / 2 for lv in RITE_LEVELS]
+
+    def gain(x):
+        g = gains(x)
         return sum(g) / len(g)
+
+    def in_band(x):
+        while x > lo + 1e-9 and max(gains(x)) > RITE_BAND[1] - 0.001:
+            x = round(x - 0.01, 2)
+        return x
     a, b = lo, hi
     if gain(b) <= RITE_TARGET:
-        return b
+        return in_band(b)
     if gain(a) >= RITE_TARGET:
         return a
     while b - a > 0.011:
@@ -2297,7 +2338,7 @@ def rite_fit(spells, model, cls, kind, pick, nums, lo, hi, field):
             a = m
         else:
             b = m
-    return round(a, 2)
+    return in_band(round(a, 2))
 
 
 def rites_block(spells, model):
@@ -2416,6 +2457,12 @@ def main(argv):
                       os.path.relpath(CLIENT_DATA, REPO))
                 return 1
             print('%s is up to date' % os.path.relpath(CLIENT_DATA, REPO))
+            bad = gap_problems(spells, model)
+            for b in bad:
+                print('GAP RULE ' + b)
+            if bad:
+                return 1
+            print('no class waits more than %.0f s for a spell at any level' % GCD)
             bad = variants_check(spells, model)
             for b in bad:
                 print('VARIANT RULE ' + b)

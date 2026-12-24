@@ -1499,8 +1499,9 @@ Chaos.classes = {
 	-- tick of the last hit per second: the poison deals about share / ticks of a hit per second. 2026-10-17 (owner:
 	-- "O poison do thief é muito fraco"): share 0.6 -> 1.2 (a tick of 15% of the hit became 30%); classScale
 	-- multiplies it per vocation, the Ninja only x0.6 (0.72, +20%) so that the Deadeye keeps its lead on one target
-	-- (server/data/spells/README.md "Thief poison")
-	poisonBlades = {durationMs = 20000, share = 1.2, ticks = 4, tickMs = 1000, classScale = {[12] = 0.6}},
+	-- (server/data/spells/README.md "Thief poison"). O1123 (2026-12-24, a player: "18 por tick no lvl 120"): the Thief x1.5, a tick
+	-- of 45% of the hit
+	poisonBlades = {durationMs = 20000, share = 1.2, ticks = 4, tickMs = 1000, classScale = {[11] = 1.5, [12] = 0.6}},
 	-- Ninja dual wield: each main-hand weapon hit adds an off-hand strike of `share` of the hit, scaled by the
 	-- off-hand weapon's attack against the main hand's (clamped to minRatio..maxRatio)
 	-- Thief and Ninja (`vocations`) dual wield. `neutral`: the Thief's main hit is cut by 1 / (1 + share x ratio) so that

@@ -204,7 +204,7 @@ nsf_thief_seal,Thief,challengeofhonor,debuff,nsfx,debuff,mv_status_enraged_hellf
 nsf_thief_serpent,Thief,smokeserpent,A3,nsfx,tile,sc3_sandworm_breach,8781,,,earth,"tile: a burrower bursting from the sand, not a flat sand square"
 nsf_thief_shadowcut,Thief,shadowcutcross,A4,nsfx,tile,mv_impact_cross_slash_blood,8144,,,death,"tile: a cross slash, not a faint spider web"
 nsf_thief_sheathe,Thief,finalbow,A5,nswarn,warn,m4_tele_ring_close,7832,,,physical,"warn: a ring closing on the target, not a green gas trap with a skull"
-nsf_thief_smoke,Thief,backstabrush,A2,nsfx,tile,mv_status_stealth_wind,8313,,,physical,"tile: a stealth swirl on the dash, not a shadow smoke bomb (O1039, owner: the spell is physical)"
+nsf_thief_smoke,Thief,backstabrush,A2,nsfx,tile,mv_status_stealth_wind,8313,,,physical,"tile: a stealth swirl on the way to the target, not a shadow smoke bomb (O1039, owner: the spell is physical)"
 nsf_thief_steel,Thief,kunaifan,A1,nsfx,cone,m3_blackout_pillar_path,5629,sc3_steel_cross,8830,physical,"cone: grey blades thrown in a fan for the kunai fan, not boulders and chains; alt: steel strikes, not a teal spirit graze"
 nsf_thief_thousand,Thief,thousandcuts,A5,nsfx,hit,sc3_steel_crater,8977,,,physical,rule
 nsf_thief_tonic,Thief,banditstonic,heal,nsfx,heal,sc3_verdant_siphon,9024,,,earth,"heal: green life drawn in, not poison slime"

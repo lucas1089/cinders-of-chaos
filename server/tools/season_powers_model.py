@@ -98,8 +98,8 @@ def class_gains(powers, cap):
                 pool.append(q)
             best = R.best_set(pool)
             if best['gap'] > max(base['gap'], R.GCD) + 1e-9:
-                # the powered best set has a dead gap the base set did not (the GAP_FREE rule of rotation_sim.py flips at
-                # 90%): no gap-free rotation is that set, so the base set with the powers counts (O136: no long gaps)
+                # the powered best set has a dead gap the base set did not (rotation_sim.py takes a gap-free set whenever
+                # one exists, O1123): the powers left none, so the base set with the powers counts (O136: no long gaps)
                 same = {p.words for p in base['spells']}
                 _, _, d1, d5 = R.simulate(R.order([q for q in pool if q.words in same]))
                 best = {'dps1': d1, 'dps5': d5}
