@@ -2078,6 +2078,87 @@ trip = act_six_trip(six)
 eq((len(trip['direct']), trip['dragged'], trip['worn']), (3, 1, 4), 'observe delivery before dragging the last piece')
 
 
+# Run 51402979877: 161 of 161 deaths with the starting wand in the hand. The bot buys its own, with its own gold only.
+class WandBot(GearBot):
+    """a level 114 Mystic with the wand of vortex; `stocks`: the weapon rows of each stock (id, level, price), one more a paid reroll"""
+    level, cls, gold0, free_slots = 114, 'Mystic', 300000, 20
+    stocks, drags_work, sells = [[]], True, True
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.rolls, self.spent, self.hand, self.bag_w = 0, 0, 2190, []
+
+    def weapon_stats(self):
+        return {2190: {'type': 'wand', 'wand': 13.0}, 26756: {'type': 'wand', 'wand': 60.0}, 8920: {'type': 'wand', 'wand': 45.0},
+                8930: {'type': 'sword', 'attack': 50}}
+
+    async def helper(self, command, kind, wait=4.0):
+        self.cmds.append(command)
+        if kind == 'count':
+            return {'slots': self.free_slots, 'free': 999999, 'money': 0, 'bank': self.gold0 - self.spent, 'n': [{'id': 7591, 'n': 100}, {'id': 7590, 'n': 100}]}
+        if kind == 'found':
+            row = lambda i, x: {'i': i, 'id': x, 'cid': x, 'wt': 'wand', 'il': 1 if x == 2190 else 40, 'sc': 1}
+            return {'pieces': [], 'worn': [], 'hands': {'bag': [row(i, x) for i, x in enumerate(self.bag_w)], 'worn': [dict(row(0, self.hand), s=6)]}}
+        return await Bot.helper(self, command, kind, wait)
+
+    async def request(self, op, action, data, expect, timeout):
+        self.reqs.append((op, action))
+        rows_ = [dict(i=i + 1, sn='Weapon', id=x, l=l, p=p) for i, (x, l, p) in enumerate(self.stocks[self.rolls])]
+        if action == 'buy' and self.sells:
+            self.sold.add(data['i'])
+            self.spent += rows_[data['i'] - 1]['p']
+            self.bag_w.append(data['id'])
+        if action == 'reroll':
+            self.spent += 24600 * 2 ** self.rolls
+            self.rolls, self.sold = self.rolls + 1, set()
+        rows_ = [dict(i=i + 1, sn='Weapon', id=x, l=l, p=p, sold=i + 1 in self.sold) for i, (x, l, p) in enumerate(self.stocks[self.rolls])]
+        return {'action': 'state', 'data': {'items': rows_ + [dict(i=9, sn='Amulet', id=1, l=1, p=9)], 'w': 7, 'rerolls': self.rolls, 'gate': 41,
+                                            'reroll': 24600 * 2 ** self.rolls if self.rolls + 1 < len(self.stocks) else None}}
+
+    async def wear(self, index, client_id, slot, container=0):
+        self.worn.append((index, slot))
+        if self.drags_work:
+            self.hand, self.bag_w[index] = self.bag_w[index], self.hand
+
+
+def wand_trip(state=None, **k):
+    bot = WandBot(Map(), 'Wand', at=(1004, 1004, 7))
+    for key, v in k.items():
+        setattr(bot, key, v)
+    st_, rec_ = state or W.new_state([], {}), {}
+    eq(asyncio.run(W.story_gear(bot, bot, st_, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, rec_)), 'foot', 'the weapon trip ends on foot')
+    ok(not any(c.startswith(('gold', 'give', 'gear', 'campaign', 'shop', 'bag')) for c in bot.cmds), 'its own gold only, no helper grant or teleport')
+    return bot, rec_['gear'][0], W.weapon_tally(st_['weapons'])
+
+
+SWORD, WAND, STAR = (8930, 41, 55700), (26756, 41, 55700), (8920, 38, 50000)
+bot, trip, tally = wand_trip(stocks=[[SWORD, STAR, WAND]])
+eq((bot.hand, trip['weapon']['result'], trip['weapon']['id'], bot.spent), (26756, 'worn', 26756, 55700), 'the strongest wand bought and worn, no sword')
+ok('bought and wore item 26756' in tally['line'] and '3 weapon(s) seen, 2 for the class' in tally['line'], 'the line says what and from how many')
+bot, trip, tally = wand_trip(stocks=[[SWORD], [SWORD], [WAND]])
+eq((bot.hand, trip['weapon'].get('rerolls'), trip['weapon'].get('reroll_gold')), (26756, 2, 73800), 'no wand: two new stocks paid, then the wand')
+bot, trip, tally = wand_trip(stocks=[[SWORD], [SWORD], [SWORD], [WAND]])
+eq((tally['result'], bot.rolls, bot.hand, 'none better found' in tally['line']), ('none', 2, 2190, True), 'never more than two new stocks: no wand found')
+bot, trip, tally = wand_trip(stocks=[[SWORD], [WAND]], gold0=60000)
+eq((tally['result'], bot.rolls, bot.spent, 'no gold for a new stock' in tally['line']), ('none', 0, 0, True), 'no new stock without the gold for a weapon after it')
+bot, trip, tally = wand_trip(stocks=[[WAND]], gold0=57000)
+eq((tally['result'], bot.spent, '55000 to spend' in tally['line']), ('gold', 0, True), 'a wand found, too dear after the potion gold')
+bot, trip, tally = wand_trip(stocks=[[WAND]], sells=False)
+eq((tally['result'], bot.hand), ('refused', 2190), 'not sold is not bought')
+bot, trip, tally = wand_trip(stocks=[[WAND]], drags_work=False)
+eq((tally['result'], len(bot.worn)), ('bag', 3), 'bought, never in the hand: said so')
+bot, trip, tally = wand_trip(stocks=[[WAND]], free_slots=1)
+eq((tally['result'], bot.spent), ('unknown', 0), 'a full bag: nothing bought (the crate would go to the inbox)')
+bot, trip, tally = wand_trip(stocks=[[SWORD]], hand=26756)
+eq((tally['result'], bot.rolls), ('kept', 0), 'a good wand in the hand: no gold spent on new stocks')
+st_ = W.new_state([], {})
+st_['weapons'] = [{'result': 'worn', 'level': 50, 'id': 1}]
+eq(wand_trip(state=st_, stocks=[[SWORD]])[2]['result'], 'worn', 'the best result of the run counts')
+eq(W.weapon_tally([]), None, 'no visit: nothing to say')
+eq(W.potion_keep((W.story_health(SimpleNamespace(health_strong=0), 100), 100), prices=(190, 120)), W.GEAR_KEEP + 19000,
+   'the plain health potions of the setup do not stand for those of the level')
+
+
 class GearBotCid(GearBot):
     """the backpack open under container 3 (run 49992616245: a drag from container 0 was refused)"""
     async def helper(self, command, kind, wait=4.0):
@@ -2283,7 +2364,7 @@ for bank, want_order in [(2506, (0, 50)), (100, (0, 2)), (49, None)]:
     asyncio.run(W.camp_potions(shopper, shopper, W.new_state([], {}), dict(camp, mana_target=100), report))
     eq(shopper.visits, [('Loot Buyer', (0, 0))] + ([('Veyra', want_order)] if want_order else []),
        'loot sold, then the gold-paid part of the order only (bank %d)' % bank)
-    eq(report['short'], {'wanted': [0, 100], 'gold': bank, 'free': 1878950}, 'the short order is recorded')
+    eq(report['short'], {'wanted': [100, 100], 'gold': bank, 'free': 1878950}, 'the short order is recorded: plain health potions are none of its level')
 
 
 # A conserved potion at the 99/100 boundary must not cost two stacks.
