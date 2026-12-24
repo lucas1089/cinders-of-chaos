@@ -11,9 +11,9 @@
 --                                 of its act boss, who stands still; the answer names where to walk
 -- The film shows the game as it is: no monster is changed, nothing is placed on the map, no damage or healing is touched besides the guard.
 
-local ZONE, PACK = "bosque_afundado", {"Hodag", "Lochtag", "Babayaga", "Hodag", "Lochtag", "Babayaga", "Hodag", "Lochtag"}
+local ZONE, PACK = "bosque_afundado", {"Mange Hound", "Mange Hound", "Mange Hound"}
 local OFFSETS = {{3, 0}, {-3, 0}, {0, 3}, {0, -3}, {3, 3}, {-3, -3}, {3, -3}, {-3, 3}, {4, 1}, {-4, -1}, {1, 4}, {-1, -4}}
-local SIZE = 3 -- measured 2026-12-24: with 4 or more both takes die inside the film
+local SIZE = 3 -- measured 2026-12-24 (server/README.md "Teaser films (O1114)"): the pack hits evenly, so the guard decides, not one big hit
 local SAMPLE_MS = 250
 local LOOK = 2078 -- the Ranger class look (class_redraw.csv ranger_m): the bots of the run wear none
 local guardWas, xpWas, take, spot

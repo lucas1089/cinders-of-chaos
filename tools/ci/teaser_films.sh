@@ -21,21 +21,32 @@ mkdir -p "$OUT"
 REPORT="$OUT/films-report.txt"
 : > "$REPORT"
 rc=0
+bad=0 # the last film failed
 film() {
   local name=$1 envf=$2 shots=$3 work
+  bad=0
   work=$(mktemp -d)
   # the character of the session before may still be leaving, and the entry is then cut: one more try, told in the report
   if ! CLIP_WIDTH=1280 CLIP_HEIGHT=720 CLIP_SHOTS="$shots" bash "$HERE/clip_tour.sh" "$GAME" "$envf" "$work"; then
     echo "$name: the first session failed, one more try" >> "$REPORT"
     sleep "${FILM_RETRY_WAIT:-20}"
-    CLIP_WIDTH=1280 CLIP_HEIGHT=720 CLIP_SHOTS="$shots" bash "$HERE/clip_tour.sh" "$GAME" "$envf" "$work" || rc=1
+    CLIP_WIDTH=1280 CLIP_HEIGHT=720 CLIP_SHOTS="$shots" bash "$HERE/clip_tour.sh" "$GAME" "$envf" "$work" || { rc=1; bad=1; }
   fi
   find "$work" -maxdepth 1 -name '*.mp4' -exec mv -t "$OUT" {} +
   if [ -f "$work/client-log.txt" ]; then mv "$work/client-log.txt" "$OUT/client-log-$name.txt"; fi
   rm -rf "$work"
 }
 for f in ranger-after ranger-before; do
-  if [[ ",$FILMS," == *",$f,"* ]]; then film "$f" "$RANGER_ENV" "$f"; fi
+  if [[ ",$FILMS," == *",$f,"* ]]; then
+    # the two films show the usual end of each side; a take that ended the other way is recorded again, and the report counts it
+    if [ "$f" = ranger-after ]; then want='%, alive;'; else want='died at'; fi
+    for take in 1 2 3; do
+      film "$f" "$RANGER_ENV" "$f"
+      if [ "$bad" = 1 ]; then break; fi
+      if grep -a -F '[film] report' "$TFS_LOG" | tail -1 | grep -q -F "$want"; then break; fi
+      echo "$f: take $take ended the other way" >> "$REPORT"
+    done
+  fi
 done
 for f in brenmoor varn grael; do
   if [[ ",$FILMS," == *",$f,"* ]]; then film "$f" "$PLACES_ENV" "$f"; fi

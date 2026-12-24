@@ -16,6 +16,12 @@ echo "$CLIP_SHOTS $2 ${CLIP_WIDTH}x$CLIP_HEIGHT" >> "$FAKE_CALLS"
 echo film > "$3/$CLIP_SHOTS.mp4"
 echo log > "$3/client-log.txt"
 echo frame > "$3/frame.png"
+case "$CLIP_SHOTS" in
+  ranger-after) echo "[film] report: 10.0 s, lost 1, healed 1, lowest 40%, alive; health %: 100" >> "$UL_TFS_LOG" ;;
+  ranger-before) n=$(grep -c ranger-before "$FAKE_CALLS")
+    if [ "$n" -gt "${FAKE_LUCKY:-0}" ]; then end='lowest 0%, died at 8.0 s'; else end='lowest 20%, alive'; fi
+    echo "[film] report: 8.0 s, lost 1, healed 1, $end; health %: 100" >> "$UL_TFS_LOG" ;;
+esac
 [ "$CLIP_SHOTS" != "${FAKE_FAIL:-}" ]
 '''
 
@@ -26,7 +32,7 @@ def read(*p):
 
 
 class Teaser(unittest.TestCase):
-    def run_it(self, films, fail=''):
+    def run_it(self, films, fail='', lucky=0):
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d)
         shutil.copy(os.path.join(HERE, 'teaser_films.sh'), d)
@@ -35,8 +41,8 @@ class Teaser(unittest.TestCase):
                 f.write(text)
             os.chmod(os.path.join(d, name), 0o755)
         with open(os.path.join(d, 'tfs.log'), 'w', encoding='utf-8') as f:
-            f.write('secret line\n[film] report: alive\n')
-        env = dict(os.environ, FAKE_CALLS=os.path.join(d, 'calls'), FAKE_FAIL=fail, FILM_RETRY_WAIT='0', UL_TFS_LOG=os.path.join(d, 'tfs.log'),
+            f.write('secret line\n')
+        env = dict(os.environ, FAKE_CALLS=os.path.join(d, 'calls'), FAKE_FAIL=fail, FAKE_LUCKY=str(lucky), FILM_RETRY_WAIT='0', UL_TFS_LOG=os.path.join(d, 'tfs.log'),
                    PATH=d + os.pathsep + os.environ['PATH'])
         out = os.path.join(d, 'out')
         r = subprocess.run(['bash', os.path.join(d, 'teaser_films.sh'), d, out, films, 'ranger.env', 'places.env'],
@@ -53,7 +59,8 @@ class Teaser(unittest.TestCase):
         self.assertEqual(calls, ['ranger-after ranger.env 1280x720', 'ranger-before ranger.env 1280x720', 'grael places.env 1280x720'])
         self.assertEqual([f for f in files if not f.startswith('client-log-')],
                          ['films-report.txt', 'grael.mp4', 'ranger-after.mp4', 'ranger-before.mp4'])
-        self.assertIn('[film] report: alive', report)
+        self.assertIn('died at 8.0 s', report)
+        self.assertNotIn('the other way', report)
         self.assertNotIn('secret', report)
 
     def test_a_failed_film_is_red_and_the_rest_runs(self):
@@ -62,6 +69,14 @@ class Teaser(unittest.TestCase):
         self.assertEqual([c.split()[0] for c in calls], ['ranger-after', 'ranger-after', 'varn'])  # one more try, no third
         self.assertIn('ranger-after: the first session failed, one more try', report)
         self.assertIn('varn.mp4', files)
+
+    def test_a_take_that_ends_the_other_way(self):
+        rc, calls, _, report = self.run_it('ranger-before', lucky=1)
+        self.assertEqual((rc, len(calls)), (0, 2))
+        self.assertIn('ranger-before: take 1 ended the other way', report)
+        rc, calls, _, report = self.run_it('ranger-before', lucky=9)
+        self.assertEqual((rc, len(calls)), (0, 3))  # three takes at most: then the film is what the game does
+        self.assertIn('take 3 ended the other way', report)
 
     def test_one_list(self):
         logic = read('client', 'overlay', 'modules', 'test_cliptour', 'cliptourlogic.lua')
