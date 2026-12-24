@@ -12778,7 +12778,11 @@ Live run 49966591100: the trip ran at level 45 and bought nothing. The potion re
 So the order was turned: pieces first, potions after.
 The same run drank a mana potion every few seconds at 60 to 74 % mana, about 20,000 gold a trip.
 The story shield bot now drinks under 50 % between packs (`STORY_SHIELD_POTION_AT`).
-In a fight it keeps the full threshold of 75 %. Run 49983809163 tried 50 % in a fight too: a charger took the mana from 42 % to 0 in two seconds, and the bot died at level 34.
+Run 51662120403 ended with 481 mana potions and an empty shield. The recovery waits now keep potions available up to their own
+targets (60 % before a pull, 70 % after a mana retreat). The shield uses 75 % for the full six seconds after damage or while a fresh
+report shows an attacker, and 90 % with three or more targeting the bot. Attack spells still use the short hit window.
+The return walk stops on renewed contact and replans from the reached tile. Potion cooldowns and health priority stay unchanged.
+Run 49983809163 tried 50 % in a fight too: a charger took the mana from 42 % to 0 in two seconds, and the bot died at level 34.
 Live run 49992616245: the bot reached level 52 with no death, and at level 49 it bought Armor l20 for 14,800 and Legs l19 for 11,900.
 It wore neither: the drag came from container 0 while the backpack was open under another id, and the server said "Sorry, not possible.".
 `tester_checks.gear_wear` now drags from the container the backpack is open under, the same way `wear_weapon` does for weapons (O983).

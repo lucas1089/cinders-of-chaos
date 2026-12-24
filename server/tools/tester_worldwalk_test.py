@@ -2598,6 +2598,18 @@ try:
     eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0}],
        'the walking retreat is recorded for the report (tester_worldwalk.fold_walk)')
 
+    def _new_attack(dest, probe):
+        if getattr(probe, 'returning', False) and dest[0] == 102:
+            probe.hit_at = probe.clock
+        return {}
+
+    _resume = _WorldwalkRetreatProbe(tile_fn=_new_attack, regen=15)
+    _resume.trail = [(1, 0)] * 3
+    _resume.mana, _resume.hit_at = 15, _resume.clock
+    asyncio.run(_resume.retreat_if_due())
+    eq(_resume.sent, [(-1, 0)] * 3 + [(1, 0)], 'a new hit interrupts only the return steps')
+    eq((_resume.trail, _resume.shield_goal, _resume.returning), ([(1, 0)], 0, False), 'resume from the actual tile with normal thresholds')
+
     # 1c. Emergency escape stays available when 2 retreats / 90 s quota is exhausted on foot_campaign
     _em = _WorldwalkRetreatProbe(regen=10)
     _em.trail = [(1, 0), (1, 0), (1, 0)]
@@ -3796,6 +3808,7 @@ resting.foes_on = lambda: resting.on
 
 
 async def rest_sleep(s):
+    eq(resting.shield_goal, W.REST_MANA, "keep potions available until the pull goal")
     resting.clock += s
     resting.on = 3 if resting.clock < 5 else 1
 

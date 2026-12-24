@@ -1878,7 +1878,8 @@ class ExploreIO(JourneyIO):
         # The combat state lasts six seconds after a hit. A stale combat
         # indicator alone should not stop a walker on a clear road.
         if getattr(self.bot.args, 'only', None) == 'story':
-            return TC.in_fight(self.now(), self.bot.hit_at, self.bot.health_hist, TC.STORY_HIT_WINDOW)
+            return (TC.in_fight(self.now(), self.bot.hit_at, self.bot.health_hist, TC.STORY_HIT_WINDOW)
+                    or self.foes_on() >= TC.STORY_FEW)
         return self.bot.in_fight(self.now())
 
     kite_at, kite_n = -1e9, 0   # the last step off a monster at its side and how many in a row (keep_distance)
@@ -2071,11 +2072,12 @@ class ExploreIO(JourneyIO):
                 self.retreat_fail_until = 0.0
                 recent.append(now)
                 started = self.now()
-                while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
-                    if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
-                                      getattr(bot, 'mana_max', None)) and not self.under_attack():
-                        break
-                    await self.sleep(1.0)
+                with TWW.shield_recovery(bot, TC.BACK_MANA):
+                    while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
+                        if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                          getattr(bot, 'mana_max', None)) and not self.under_attack():
+                            break
+                        await self.sleep(1.0)
                 stats = self.__dict__.setdefault('retreat_stats', {})
                 stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
                 rested = (TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
@@ -2085,11 +2087,12 @@ class ExploreIO(JourneyIO):
                     rested = bot.mana * 100 > TC.FOOT_RETREAT_MANA_LOW * bot.mana_max
                 rested = rested and not TWW.supplies_low(self)   # the level gate goes to its apothecary, not into the pack
                 if self.alive() and rested:
+                    self.returning = self.story()
                     again, _ = await self.walk(TC.foot_retreat_steps(taken, len(taken)))
                 elif self.alive():
                     self.step_note('retreat hold ' + why, getattr(bot, 'last_pos', None))
         finally:
-            self.retreating = False
+            self.returning = self.retreating = False
         if not gone:
             if not self.alive():
                 return False   # a death or a lost link in the walk is no boxed-in spot
@@ -2128,7 +2131,10 @@ class ExploreIO(JourneyIO):
         done = 0
         for i, (dx, dy) in enumerate(steps):
             kites = self.kite_n, self.kite_at
+            before = getattr(bot, 'last_pos', None)
             await self.finish_skirmish()
+            if story and before != getattr(bot, 'last_pos', None):
+                return done, None   # a retreat changed the origin of this path
             if not self.alive():
                 break
             if kites != (self.kite_n, self.kite_at):
@@ -2165,6 +2171,9 @@ class ExploreIO(JourneyIO):
                         self._sync_trail_z(TE.pos_of(tile.get('pos')))
                     self.step_note(reason, dest)
                     return done, None
+            if getattr(self, 'returning', False) and (self.under_attack() or self.foes_on() or TWW.supplies_low(self)):
+                self.skirmish_waited = False
+                return done, None   # replan here instead of replaying the trail through a new fight
             if story and not getattr(self, 'retreating', False):
                 self.fight_from = None   # it walks on of its own: the next fight has its own place
             refused = bot.walk_refused
@@ -3919,8 +3928,13 @@ class TesterBot(LT.Bot):
         mana_fast = TC.mana_falling_fast(getattr(self, 'mana_hist', None), now)   # O1010: the shield emptied faster than it lasts
         story = continuous and getattr(self.args, 'only', None) == 'story'
         attacked = TC.in_fight(now, self.hit_at, self.health_hist, TC.STORY_HIT_WINDOW) if story else fight
-        threshold = (TC.story_potion_at(role, attacked, self.health, mana_fast) if story
-                     else TC.mana_potion_at(role, fight))
+        if story:
+            # Keep the short attack-spell window separate from shield protection (run 51662120403).
+            attackers = sum(1 for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe'))
+            threshold = TC.story_potion_at(role, fight if role == 'shield' else attacked, self.health, mana_fast,
+                                           getattr(self, 'shield_goal', 0), attackers)
+        else:
+            threshold = TC.mana_potion_at(role, fight)
         if pot and self.cid and not quiet and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
                 self.health, self.mana, self.mana_max, threshold):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion

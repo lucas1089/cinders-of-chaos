@@ -44,6 +44,7 @@ later and one that failed and is reached later are counted apart (`again`), the 
 Standard library only (the router's map reading needs numpy; without it the plain legs).
 """
 import asyncio
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -749,22 +750,34 @@ async def watch_supplies(io, held, dry):
                           GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1])
 
 
+@contextmanager
+def shield_recovery(bot, target):
+    """Share the walker's mana goal with keep_alive, including a retreat inside a hunt wait."""
+    previous = getattr(bot, 'shield_goal', 0)
+    bot.shield_goal = max(previous, target)
+    try:
+        yield
+    finally:
+        bot.shield_goal = previous
+
+
 async def recover_before_pull(io):
     """Let the normal rotation restore a depleted shield or health, and end the fight with the monsters on the bot, before pulling
     another pack: at most RECOVER_SECS."""
     bot = bot_of(io)
-    for _ in range(RECOVER_SECS):
-        if not io.alive() or supplies_low(io) or last_resort(io):
-            break
-        health, mana, top = getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)
-        if (health is None or health >= REST_HEALTH) and (not shield_bot(bot) or not top or mana is None or mana * 100 >= REST_MANA * top) \
-                and not (hasattr(io, 'foes_on') and io.foes_on() >= TC.STORY_FEW):
-            break
-        if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
-            break
-        if hasattr(io, 'keep_distance'):
-            await io.keep_distance()
-        await io.sleep(1.0)
+    with shield_recovery(bot, REST_MANA):
+        for _ in range(RECOVER_SECS):
+            if not io.alive() or supplies_low(io) or last_resort(io):
+                break
+            health, mana, top = getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)
+            if (health is None or health >= REST_HEALTH) and (not shield_bot(bot) or not top or mana is None or mana * 100 >= REST_MANA * top) \
+                    and not (hasattr(io, 'foes_on') and io.foes_on() >= TC.STORY_FEW):
+                break
+            if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
+                break
+            if hasattr(io, 'keep_distance'):
+                await io.keep_distance()
+            await io.sleep(1.0)
 
 
 async def hunt_leg(io, ex, state, t, p, spots, empty, record, held, dry):
