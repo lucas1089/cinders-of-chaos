@@ -23,6 +23,9 @@ the client's 3 x 3 directions (DIRS9), each a block of its frames from left to r
 outfits. The server sends them by key through data/lib/chaos_forge_fx.lua, from the generated data/lib/chaos_forge_fx_ids.lua, each row only
 from its own pair on.
 
+A recipe (O1116, forge_recipes.py; key `recipe`): an item made from an item the pair already has. No KEY.png; sha256 is of its pixels, drawn
+from the pair at the build and refused when the source is another picture.
+
 The sheet KEY.png is the layout of import_art_things.py: an item has one row a pattern and one column a frame; an outfit one row a frame
 (idle first) and one column a direction (N E S W), the mask columns after them. `build` writes the things file and lets
 import_art_things.py append it: old things and sprites stay byte for byte, every slot is read back. The pair must end right before the
@@ -124,6 +127,9 @@ def object_errors(o):
     item, fx = o.get('cat') == 'item', o.get('cat') in FX
     if o.get('cat') not in ('item', 'outfit') + FX:
         out.append('o objeto é um item, uma roupa, um efeito ou um projétil')
+    if 'recipe' in o:  # the sheet is drawn from the pair at the build (forge_recipes.py), no picture in git
+        import forge_recipes as R
+        out += R.errors(o['recipe']) if item else ['só um item nasce de uma receita']
     for k in ('name', 'name_pt', 'from', 'owner'):
         if not isinstance(o.get(k), str) or not o[k].strip() or re.search(r'["<>&\r\n]', o[k]):
             out.append('falta %s, ou tem um sinal que não pode' % k)
@@ -291,11 +297,18 @@ def problems(root=ROOT, table=TABLE, repo=None):
                 out.append('%s: the key or the name is there twice' % o.get('key'))
             keys.add(o.get('key'))
             names.add((o.get('cat'), str(o.get('name')).lower()))
+            if bad:
+                want.add('%s.png' % o.get('key'))
+                continue
+            if 'recipe' in o:
+                if o['recipe']['item'] >= lot['first_item']:
+                    out.append('%s: a recipe starts from an item of an earlier pair' % o['key'])
+                if not re.fullmatch('[0-9a-f]{64}', str(o.get('sha256'))):
+                    out.append('%s: the digest of its picture is missing' % o['key'])
+                continue
             png = '%s.png' % o.get('key')
             want.add(png)
             path = os.path.join(root, png)
-            if bad:
-                continue
             if not os.path.isfile(path):
                 out.append('%s: %s is missing' % (o['key'], png))
             elif hashlib.sha256(read_bytes(path)).hexdigest() != o.get('sha256'):
@@ -356,9 +369,24 @@ def things_text(lot):
     return buf.getvalue()
 
 
+def digest_of(sheet):
+    """the digest of a recipe's picture: its pixels, not a PNG"""
+    return hashlib.sha256(sheet.tobytes()).hexdigest()
+
+
+def draw_recipe(d, s, o):
+    """the sheet of a recipe from the pair, held to the numbers and the digest of objects.json"""
+    import forge_recipes as R
+    sheet, _nums = R.render(d, s, o['recipe'])
+    if (sheet.shape[1], sheet.shape[0]) != sheet_size(o) or digest_of(sheet) != o['sha256']:
+        raise SystemExit('refused: item %d of this pair is not the picture %s was made from' % (o['recipe']['item'], o['key']))
+    return sheet
+
+
 def build(dat, spr, out_dir, trial=False, root=ROOT, log=print):
     """the last lot appended to the pair; returns [(key, id)]"""
-    from datspr import Dat
+    from PIL import Image
+    from datspr import Dat, Spr
     import import_art_things as iat
     lot = read(root)['lots'][-1]
     if not lot['objects']:
@@ -375,9 +403,15 @@ def build(dat, spr, out_dir, trial=False, root=ROOT, log=print):
     parent = os.path.dirname(os.path.abspath(out_dir))
     os.makedirs(parent, exist_ok=True)
     work = tempfile.mkdtemp(prefix='forge_objects_', dir=parent)
+    src = None
     try:
         for o in lot['objects']:
-            shutil.copyfile(os.path.join(root, o['key'] + '.png'), os.path.join(work, o['key'] + '.png'))
+            if 'recipe' in o:
+                src = src or (Dat(dat), Spr(spr))
+                Image.fromarray(draw_recipe(*src, o), 'RGBA').save(os.path.join(work, o['key'] + '.png'))
+            else:
+                shutil.copyfile(os.path.join(root, o['key'] + '.png'), os.path.join(work, o['key'] + '.png'))
+        src = None
         made = os.path.join(work, 'pair')
         old = sys.argv
         if any(o['cat'] in FX for o in lot['objects']):
@@ -498,6 +532,14 @@ def live(dat, spr, root=ROOT, assets=None, only=None, log=print):
             t = (d.items[i - 100] if i <= d.counts[0] else None) if item else d.outfit(i)
             if t is None:
                 out.append('%s: %s %d is not in the pair' % (o['key'], o['cat'], i))
+                continue
+            if 'recipe' in o:
+                import forge_recipes as R
+                have = R.sheet_of(d, s, i)[0]
+                if (have.shape[1], have.shape[0]) != sheet_size(o) or digest_of(have) != o['sha256']:
+                    out.append('%s: %d is not the picture of its recipe' % (o['key'], i))
+                if o['frames'][0] > 1 and set(t.anim[3]) != {o['ms'][0]}:
+                    out.append('%s: %d plays at another speed than %d ms' % (o['key'], i, o['ms'][0]))
                 continue
             sheet = np.asarray(Image.open(os.path.join(root, o['key'] + '.png')).convert('RGBA'))
             W, H, row = o['w'] * 32, o['h'] * 32, 0

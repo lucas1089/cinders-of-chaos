@@ -118,6 +118,8 @@
       this.solidEdge = new Set();
       for (const g of Object.values(this.grounds)) if (g.solid) for (const b of g.borders || []) (this.borders[b.border] || []).forEach((v) => each(v, (id) => this.solidEdge.add(id)));
       this.facts = new Map();
+      // pairs of grounds the owner wants without an edge between them
+      this.quiet = new Set((lib.quiet || []).flatMap(([a, b]) => [a + '|' + b, b + '|' + a]));
     }
     /** what is known of an item: the server's facts when they are loaded, else what the brushes say */
     fact(id) { return this.facts.get(id) || this.hint(id); }
@@ -203,7 +205,7 @@
   function autoEdges(tx, x, y, z, mode, r) {
     const cat = tx.cat, tile = tx.get(x, y, z), me = cat.groundName(tile);
     if (!me) return [];
-    const near = N8.map(([a, b]) => cat.groundName(tx.get(x + a, y + b, z)));
+    const near = N8.map(([a, b]) => cat.groundName(tx.get(x + a, y + b, z))).map((n) => (n && cat.quiet.size && cat.quiet.has(me + '|' + n) ? me : n));
     const mine = cat.grounds[me], out = [];
     if (cat.water.has(me)) {
       // a cliff over the water keeps its own rim (its picture stands one tile up and shows nothing at the foot); only low land has a beach

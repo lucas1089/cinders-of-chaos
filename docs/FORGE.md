@@ -204,6 +204,12 @@ Mapa importado visto sob o mouse antes de colocar, jeito de cada decoração (on
 Um modelo com andar de cima fica inteiro nas cidades geradas, com a escada, e a casa é dona dos dois andares.
 O jeito de cada decoração vale também nos geradores e nos cenários por palavras. Detalhes: `tools/forge/README.md`.
 
+#### 3.7.8 Revisão, regras, recortes e ateliê (O1116)
+
+Feito. `static/editor_review.js` tem as regras puras (revisão, correções e decoração por regras), `static/editor_tools.js` os painéis,
+`static/atelier.js` e `core/atelier_store.py` o ateliê, `client/tools/sprites/forge_recipes.py` as receitas de cor e borda. As edições
+não gravadas ficam em `journal.jsonl` ao lado do mapa (`core/editor_store.py`). O uso está em `tools/forge/README.md` "Revisar, decorar por regras e o ateliê".
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**

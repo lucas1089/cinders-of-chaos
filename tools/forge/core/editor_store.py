@@ -33,6 +33,7 @@ from .otbm_edit import (FLAG_NOLOGOUT, FLAG_NOPVP, FLAG_PVP, FLAG_PZ, OtbmDoc, O
                         read_spawns, write_houses, write_spawns)
 from .sprites import _OTB_UNESC_RE, _iter_otb_nodes
 
+MAX_JOURNAL = 80 * 1024 * 1024
 KEEP_BACKUPS = 20
 MAX_UPLOAD = 512 * 1024 * 1024
 MODEL = Path(__file__).resolve().parent.parent / "data" / "map_model.json"
@@ -80,6 +81,7 @@ class ItemFacts:
         self.fc: Dict[int, str] = {}
         self.colour: Dict[int, int] = {}
         self._facts: Dict[int, Dict[str, Any]] = {}
+        self.pending: Callable[[], Dict[int, Any]] = lambda: {}  # the items of the next pair (core/objects_store.py), shown before it is built
 
     def load(self) -> None:
         with self._lock:
@@ -116,15 +118,19 @@ class ItemFacts:
         # our own art past the stock items: client id + 4000 = server id, also when the base server has no copy of it yet
         n = (self.client.get(sid) or (sid - 4000 if sid >= 48000 else 0)) - 100
         items = self.sprites._dat.items
-        return items[n] if 0 <= n < len(items) else None
+        if 0 <= n < len(items):
+            return items[n]
+        soon = self.pending().get(sid)
+        return soon[0] if soon else None
 
     def get(self, sid: int) -> Dict[str, Any]:
         """n name, o drawing order (0 ground, 1 edge, 2 bottom, 3 top, 5 thing), b blocks, c minimap colour, ... only what is set"""
         self.load()
-        hit = self._facts.get(sid)
+        soon = self.pending().get(sid)
+        hit = self._facts.get(sid) if soon is None else None
         if hit is not None:
             return hit
-        out: Dict[str, Any] = {"n": self.names.name_of(sid) or "", "o": 5}
+        out: Dict[str, Any] = {"n": soon[1]["name_pt"] if soon else self.names.name_of(sid) or "", "o": 5}
         group, flags = self.otb.get(sid, (-1, 0))
         t = self.thing(sid)
         f = t.flags if t is not None else {}
@@ -163,7 +169,8 @@ class ItemFacts:
             out["unk"] = 1  # the server does not know this id (our own art that this base has not installed yet has a name and a look)
         elif self.pair and t is None:
             out["unk"] = 2  # the client has no look for it
-        self._facts[sid] = out
+        if soon is None:
+            self._facts[sid] = out
         return out
 
     def sheet(self, ids: List[int]) -> Dict[str, Any]:
@@ -192,7 +199,7 @@ class ItemFacts:
                 ph = min(t.phases, 24)
                 cells = t.px * t.py * t.pz
                 m.update(w=t.w, h=t.h, p=[t.px, t.py, t.pz], f=ph)
-                if not any(t.sprites):
+                if all(isinstance(q, int) and not q for q in t.sprites):
                     m["nv"] = 1  # nothing to see: an invisible helper item
                 if t.anim and ph > 1:
                     m["ms"] = max(40, int(t.anim[3][0]))
@@ -229,7 +236,8 @@ class ItemFacts:
                                 for layer in range(t.layers):
                                     for hh in range(t.h):
                                         for ww in range(t.w):
-                                            a = spr.sprite(t.sprites[ds.sprite_index(t, px, py, pz, layer, phase, ww, hh)])
+                                            a = t.sprites[ds.sprite_index(t, px, py, pz, layer, phase, ww, hh)]
+                                            a = spr.sprite(a) if isinstance(a, int) else a
                                             if a is not None:
                                                 img.alpha_composite(Image.fromarray(a, "RGBA"),
                                                                     (ox + (t.w - 1 - ww) * 32, oy + (t.h - 1 - hh) * 32))
@@ -252,6 +260,7 @@ class EditorStore:
         self.houses: List[Dict[str, Any]] = []
         self.dirty = False
         self.rev = 0
+        self.logged = 0
         self.bulk: List[Dict[str, Any]] = []
         self.aux: Optional[Tuple[OtbmDoc, List[Dict[str, Any]], str]] = None
         self._catalog: Optional[Dict[str, Any]] = None
@@ -291,6 +300,13 @@ class EditorStore:
             self.doc, self.name, self.spawns, self.houses, self.dirty = doc, clean_name(name), spawns, houses, dirty
             self.bulk = []
             self.rev += 1
+            self.logged = 0
+            folder = self._dir(self.name)
+            log, left = folder / "journal.jsonl", folder / "recover.jsonl"
+            if log.is_file():  # the edits of a session that ended without saving wait here until the owner answers
+                with left.open("ab") as fh:
+                    fh.write(log.read_bytes())
+                log.unlink()
             return self.state()
 
     def state(self) -> Dict[str, Any]:
@@ -301,14 +317,16 @@ class EditorStore:
             return {"open": self.name, "rev": self.rev, "dirty": self.dirty, "width": d.width, "height": d.height, "version": d.version,
                     "items": [d.items_major, d.items_minor], "description": d.descriptions, "towns": d.towns, "waypoints": d.waypoints,
                     "spawns": self.spawns, "houses": self.houses, "pair": self.facts.pair, "otb": self.sprites._find_otb_path() is not None,
-                    "notes": self.notes(), **d.bounds()}
+                    "notes": self.notes(), "recover": self._left(), **d.bounds()}
 
     def new(self, name: str, width: int = 1024, height: int = 1024) -> Dict[str, Any]:
         n = clean_name(name)
         if (self._dir(n) / f"{n}.otbm").exists():
             raise ValueError("Já existe um mapa com esse nome.")
         w, h = max(64, min(65000, int(width))), max(64, min(65000, int(height)))
-        return self._install(n, OtbmDoc(None, w, h, name=n), [], [], True)
+        self._install(n, OtbmDoc(None, w, h, name=n), [], [], True)
+        self.save()  # on the disk from the start, so the work of a session that ends has a map to come back to
+        return self.state()
 
     def open(self, name: str, base: bool = False) -> Dict[str, Any]:
         n = clean_name(name)
@@ -322,6 +340,45 @@ class EditorStore:
         if not path.is_file():
             raise ValueError(f"Mapa {n} não encontrado.")
         return self._install(n, *self._read_set(path), False)
+
+    # what was drawn since the last save, one line an edit, so a closed window or a power cut loses nothing
+    def _log(self, body: Dict[str, Any]) -> None:
+        folder = self._dir(self.name)
+        if self.logged < 0 or not (folder / f"{self.name}.otbm").is_file():
+            return
+        row = (json.dumps(body, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        self.logged += len(row)
+        if self.logged > MAX_JOURNAL:
+            self.logged = -1  # a session this big is what the save button and the timed copies are for
+            return
+        with (folder / "journal.jsonl").open("ab") as fh:
+            fh.write(row)
+
+    def _left(self) -> Optional[Dict[str, Any]]:
+        p = self._dir(self.name) / "recover.jsonl"
+        if not p.is_file():
+            return None
+        n = sum(1 for line in p.read_bytes().split(b"\n") if line)
+        return {"edits": n, "time": int(p.stat().st_mtime)} if n else None
+
+    def recover(self, take: bool) -> Dict[str, Any]:
+        """lays the edits of the lost session on the open map again, or throws them away"""
+        with self.lock:
+            self._need()
+            p = self._dir(self.name) / "recover.jsonl"
+            done = 0
+            if take and p.is_file():
+                for line in p.read_bytes().split(b"\n"):
+                    try:
+                        body = json.loads(line) if line else None
+                    except ValueError:
+                        break  # the line the power cut stopped in
+                    if body:
+                        self.apply({**body, "open": self.name})
+                        done += 1
+                self.rev += 1
+            p.unlink(missing_ok=True)
+            return {**self.state(), "recovered": done}
 
     def _free(self, n: str) -> str:
         k, out = 2, n
@@ -466,6 +523,8 @@ class EditorStore:
             _atomic(folder / os.path.basename(d.housefile), write_houses(self.houses, sizes))
             keep = [b for b in self.bulk if len(b["before"]) < 200000]
             self.doc, self.dirty, self.bulk = fresh, False, keep
+            (folder / "journal.jsonl").unlink(missing_ok=True)
+            self.logged = 0
             return {"ok": True, "name": self.name, "size": len(raw), "path": str(main), "backups": self.backups(self.name)}
 
     def _backup(self, name: str, label: str) -> None:
@@ -498,6 +557,8 @@ class EditorStore:
         self._backup(n, "antes_de_restaurar")
         for p in src.iterdir() if src.is_dir() else []:
             shutil.copy2(p, folder / p.name)
+        for left in ("journal.jsonl", "recover.jsonl"):  # they belong to the version that was put aside
+            (folder / left).unlink(missing_ok=True)
         return self._install(n, *doc, False)
 
     def download(self) -> Tuple[bytes, str]:
@@ -613,6 +674,7 @@ class EditorStore:
                 d.waypoints, d.waypoints_dirty = body["waypoints"], True
                 d._waypoints_bytes()
             self.dirty = True
+            self._log({k: body[k] for k in ("tiles", "spawns", "houses", "towns", "waypoints") if k in body})
             return {"ok": True, "tiles": len(checked)}
 
     def _bulk(self, label: str, after: Dict[Pos, Optional[Tile]], spawns: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -625,6 +687,7 @@ class EditorStore:
         for p, t in after.items():
             d.set(p, t)
         self.bulk.append(entry)
+        self._log_map(after, spawns)
         self.dirty = True
         self.rev += 1
         out = {"op": entry["id"], "label": label, "tiles": len(after)}
@@ -647,9 +710,13 @@ class EditorStore:
             if "spawns" in entry:
                 entry["spawns"], self.spawns = self.spawns, entry["spawns"]
                 out["spawns"] = self.spawns
+            self._log_map({p: d.get(p) for p in now}, out.get("spawns"))
             self.dirty = True
             self.rev += 1
             return out
+
+    def _log_map(self, after: Dict[Pos, Optional[Tile]], spawns: Optional[List[Dict[str, Any]]]) -> None:
+        self._log({"tiles": [[*p, *(t or [])] for p, t in after.items()], **({} if spawns is None else {"spawns": spawns})})
 
     # ------------------------------------------------------------ jobs over the whole map
     def job(self, kind: str, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -1293,6 +1360,8 @@ class EditorStore:
             return self.apply(body)
         if path == "save":
             return self.save(str(body.get("label") or ""))
+        if path == "recover":
+            return self.recover(bool(body.get("take")))
         if path == "restore":
             return self.restore(str(body.get("name") or self.name), str(body.get("backup") or ""))
         if path == "notes":

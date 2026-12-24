@@ -46,6 +46,10 @@ test('a cliff over water keeps its rim, low land its beach', () => {
   assert.ok(m.get(5, 8, 7)[2].some((i) => [cat.borders.gravel[C.SLOTS.indexOf('n')]].flat(3).includes(i)));
   const beach = new Set(Object.values(cat.shore)); assert.ok(!m.get(5, 8, 7)[2].some((i) => beach.has(i))); assert.ok(m.get(2, 0, 7)[2].some((i) => beach.has(i)));
 });
+test('two grounds the owner joined have no edge between them', () => {
+  const lone = new C.Catalog(Object.assign({}, raw, { library: { quiet: [[sand, lush]] } })), m = new C.World(), tx = new C.Tx(m, lone); C.paintGround(tx, C.rectKeys(0, 0, 19, 19, 7), lush, {}, C.rng(1)); C.paintGround(tx, C.rectKeys(5, 5, 9, 9, 7), sand, {}, C.rng(1));
+  assert.ok(C.rectKeys(0, 0, 19, 19, 7).every((k) => tx.get(...unkey(k))[2].length === 1)); C.paintGround(tx, C.rectKeys(12, 5, 14, 9, 7), 'cinders fresh snow', {}, C.rng(1)); assert.ok(C.rectKeys(0, 0, 19, 19, 7).some((k) => tx.get(...unkey(k))[2].length > 1));
+});
 test('edge modes: outer only, off, hand drawn edges kept', () => {
   const m = world(12, 12, sand), tx = new C.Tx(m, cat);
   C.paintGround(tx, C.rectKeys(4, 4, 7, 7, 7), lush, { mode: 'inner' }, C.rng(2)); tx.commit();
@@ -212,7 +216,7 @@ test('boss shapes mark the tiles the server marks', () => {
   assert.strictEqual(kinds.size, 11); assert.deepStrictEqual([...kinds].sort(), Object.keys(B.KINDS).sort());
 });
 test('every arena kind built for a boss passes its check, a corridor does not', () => {
-  for (const [kind, k] of Object.entries(G.KINDS)) if (k.group === 'Chefes') for (const name of ['talath', 'malgrath, the drowned crown', 'grael']) { const b = mech.bosses.find((q) => q.key === name), [w, h] = B.roomFor(b), m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, h, 5, {}), got = G.paintPlan(tx, p, 50, 50, 7, 'cripta', 5, { boss: b.name || name }); tx.commit(); const s = got.spawns[0], res = B.check((x, y, z) => m.get(x, y, z), cat, { x: s.x, y: s.y, z: 7 }, b, mech.fair, {}); assert.notStrictEqual(res.worst, 'erro', kind + ' ' + name + JSON.stringify(res.rows)); }
+  for (const [kind, k] of Object.entries(G.KINDS)) if (k.group === 'Chefes') for (const name of ['talath', 'malgrath, the drowned crown', 'grael']) { const b = mech.bosses.find((q) => q.key === name), [w, h] = B.roomFor(b, k), m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, h, 5, {}), got = G.paintPlan(tx, p, 50, 50, 7, 'cripta', 5, { boss: b.name || name }); tx.commit(); const s = got.spawns[0], res = B.check((x, y, z) => m.get(x, y, z), cat, { x: s.x, y: s.y, z: 7 }, b, mech.fair, {}); assert.notStrictEqual(res.worst, 'erro', kind + ' ' + name + JSON.stringify(res.rows)); }
   const m = world(30, 3, lush), res = B.check((x, y, z) => m.get(x, y, z), cat, { x: 15, y: 1, z: 7 }, mech.bosses.find((q) => q.key === 'talath'), mech.fair, {}); assert.strictEqual(res.worst, 'erro');
 });
 test('spawns climb from the first level to the last, stay on walkable tiles and repeat by seed', () => {
@@ -343,6 +347,35 @@ test('a tent of 2 x 2 stands whole, and a town in rings has houses at every size
 test('a world climbs to the level asked and keeps its lairs', () => {
   const tx = new C.Tx(new C.World(), cat), got = G.world(tx, 40, 40, 7, 200, 11, { hunts: 3, level: 20, to: 300, lairs: 1 }), hunts = got.notes.filter((q) => /^Hunt/.test(q.text)).map((q) => Number(q.text.match(/\d+/)[0]));
   assert.ok(got.notes.some((q) => /^Covil/.test(q.text)), JSON.stringify(got.notes)); assert.ok(hunts.length > 1 && hunts[0] === 20 && hunts[hunts.length - 1] > 200 && hunts[hunts.length - 1] <= 320, hunts.join());
+});
+const Rv = require('./static/editor_review.js');
+const openOf = (m, keys) => keys.filter((k) => cat.walkable(m.get(...unkey(k)), true)).length;
+test('the review finds what a mapper sees, and the fix takes it away', () => {
+  const m = world(60, 40, lush), keys = C.rectKeys(0, 0, 59, 39, 7), tx = new C.Tx(m, cat);
+  C.paintGround(tx, C.rectKeys(10, 5, 40, 20, 7), sand, {}, C.rng(2)); C.paintGround(tx, [key(50, 30, 7)], sand, {}, C.rng(2)); const id = cat.doodads.boulders.items[0][0]; for (const x of [45, 46, 50, 53, 56]) C.placeThing(tx, x, x < 47 ? 10 : 25, 7, id); tx.commit();
+  const kinds = (q) => q.rows.map((o) => o.kind), q = Rv.review(new C.Tx(m, cat), keys); for (const k of ['straight', 'crumb', 'twin', 'line', 'bare']) assert.ok(kinds(q).includes(k), k + ' in ' + kinds(q)); assert.ok(q.score < 95, 'score ' + q.score);
+  const fx = new C.Tx(m, cat), done = Rv.fix(fx, keys, '', 5); fx.commit(); assert.ok(done.straight && done.crumb && done.twin && done.bare, JSON.stringify(done));
+  const after = Rv.review(new C.Tx(m, cat), keys); assert.ok(after.score > q.score, after.score + ' ' + q.score); assert.ok(!kinds(after).includes('twin') && !kinds(after).includes('bare'), kinds(after).join()); const long = after.rows.find((o) => o.kind === 'straight'); assert.ok(!long || long.n < q.rows[0].n, 'edges');
+  allReached(m, keys, 'after the fix');
+});
+test('a fix closes no way in caves, hunts and halls, and repeats by seed', () => {
+  for (const [kind, theme] of [['caverna', 'caverna'], ['hunt_mega', 'lava'], ['salas', 'cripta'], ['brejo', 'pantano'], ['fortaleza_lava', 'lava']]) for (const s of [2, 5]) {
+    const make = () => { const m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, 60, 50, s, {}); G.paintPlan(tx, p, 100, 100, 9, theme, s, { monsters: ['Rat'] }); const ch = tx.commit(); return [m, ch.map((c) => key(c[0], c[1], c[2]))]; };
+    const [m, keys] = make(), n = openOf(m, keys), tx = new C.Tx(m, cat), before = Rv.review(tx, keys).score; Rv.fix(tx, keys, '', s); const ch = tx.commit(); allReached(m, keys, `${kind} ${s} fixed`); assert.ok(openOf(m, keys) > n * 0.93, `${kind} ${openOf(m, keys)} of ${n}`); assert.ok(Rv.review(new C.Tx(m, cat), keys).score >= before, kind + ' score');
+    const [m2] = make(), t2 = new C.Tx(m2, cat); Rv.fix(t2, keys, '', s); assert.strictEqual(JSON.stringify(t2.commit()), JSON.stringify(ch));
+  }
+});
+test('a thing before a door goes, a dark hall gets a light', () => {
+  const m = world(30, 30, sand, 9), tx = new C.Tx(m, cat), keys = C.rectKeys(0, 0, 29, 29, 9), wall = Object.keys(cat.walls)[0]; C.paintWall(tx, C.rectKeys(0, 15, 29, 15, 9), wall, C.rng(1)); C.placeDoor(tx, key(12, 15, 9), C.rng(1)); C.placeThing(tx, 12, 14, 9, cat.doodads.boulders.items[0][0], true); tx.commit();
+  const kinds = (t) => Rv.review(t, keys, ['door', 'dark']).rows.map((q) => q.kind); assert.deepStrictEqual(kinds(new C.Tx(m, cat)), ['door', 'dark']); const fx = new C.Tx(m, cat); Rv.fix(fx, keys, 'door', 1); assert.deepStrictEqual(kinds(fx), ['dark']); for (let i = 0; i < 3; i++) Rv.fix(fx, keys, 'dark', i + 1); assert.deepStrictEqual(kinds(fx), []);
+});
+test('rules lay what they say: floor, share, most, distance, grid, a floor beside', () => {
+  const m = world(50, 50, lush), tx = new C.Tx(m, cat); C.paintGround(tx, C.rectKeys(0, 0, 24, 49, 7), sand, {}, C.rng(1)); tx.commit(); const keys = C.rectKeys(0, 0, 49, 49, 7), id = cat.doodads.boulders.items[0][0], at = (t) => keys.map(unkey).filter(([x, y, z]) => t.get(x, y, z)[2].includes(id));
+  const run = (q, s) => { const t = new C.Tx(m, cat), got = Rv.byRules(t, keys, [Object.assign({ items: [[id, 1]], same: 0 }, q)], s || 3); assert.strictEqual(got[0].n, at(t).length); return at(t); };
+  const a = run({ on: [sand], share: 4 }); assert.ok(a.length > 30 && a.length < 60 && a.every(([x]) => x < 25), a.length); assert.strictEqual(run({ on: [sand], share: 40, most: 7 }).length, 7);
+  const far = run({ share: 8, same: 4 }); for (const [i, p] of far.entries()) for (const q of far.slice(i + 1)) assert.ok(Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])) > 4);
+  assert.ok(run({ share: 20, near: lush, on: [sand] }).every(([x]) => x === 24)); assert.ok(run({ way: 'grade', share: 4 }).length > 60); const n = String(cat.grounds[sand].items[0][0]); assert.ok(run({ on: [n + '-' + n], share: 10 }).every(([x]) => x < 25)); assert.throws(() => run({ items: [], group: 'x' }), /itens/);
+  for (const t of Object.keys(G.THEMES)) assert.ok(Rv.starter(cat, t).length, t);
 });
 test('season decoration goes on without closing a way and comes off again', () => {
   for (const kind of Object.keys(B.DRESS)) { const m = world(40, 24, lush), keys = C.rectKeys(0, 0, 39, 23, 7), had = JSON.stringify(keys.map((k) => m.get(...unkey(k)))), tx = new C.Tx(m, cat), n = B.dress(tx, G, keys, kind, 3, 1); assert.ok(n > 10, kind + n); const ch = tx.commit(); allReached(m, keys, 'dress ' + kind); const t2 = new C.Tx(m, cat); assert.strictEqual(B.undress(t2, G, keys, kind), n); t2.commit(); assert.strictEqual(JSON.stringify(keys.map((k) => m.get(...unkey(k)))), had, kind); assert.ok(ch.length); }
