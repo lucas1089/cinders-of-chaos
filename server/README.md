@@ -1022,6 +1022,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7101550 - 7101559 | first hour (`firsthour_config.lua` `storage`): +0 hints given (bits), +1 hunt reveals given (bits), +2 hints known, +3 reveals known |
 | 7101560 - 7101599 | tales, slots 20-39 (`tales_config.lua` `storage.ext`): +(slot - 20) quest state, +20 + (slot - 20) kill count |
 | 7102120 - 7102219 | tales, slots 40-89: the hunts made in the Forge (`tales_config.lua` `storage.forge`, `forge_hunts_config.lua`, O1086): +(slot - 40) quest state, +50 + (slot - 40) kill count |
+| 7103430 - 7103469 | tales, slots 90-109: the tales of the Reaches (`tales_config.lua` `storage.reaches`, `tales_campaign_config.lua` `high`, O1119): +(slot - 90) quest state, +20 + (slot - 90) kill count |
 | 7101600 - 7101639 | Town Portal (`townportal_config.lua`) |
 | 7101700 - 7101799 | Vocation Trials (`trials_config.lua`) |
 | 7101800 | Last Breath power cooldown (`data/lib/chaos_powers.lua`) |
@@ -7164,6 +7165,7 @@ auras (owner 2026-12-08: "coisas bem chamativas, coloridas e diferentes; caprich
 | `orbit_galaxy` | Galaxy Spiral | 3 arms of stars streaming in to the core, nebula dust, 3 bright stars, a supernova | 100 ms | 450 (premium) |
 | `orbit_toxic` | Toxic Bubbles | 16 bubbles rising, changing colour and popping, mist, spit droplets, a big bubble bursting | 100 ms | 300 |
 | `orbit_coins` | Gold Fountain | 6 spinning coins and 3 gems hopping round the body, glitter, a jackpot fountain | 100 ms | 300 |
+| `orbit_ledger` | The Ten Pages (O1119) | ten torn pages in two rings, burning corners, ash; once a loop the ink lights gold and a fire runs round the ground | 100 ms | never: finish the Tale of Cinderhold |
 
 - Price 300, the price of the drawn wings (the cosmetics with the most motion; docs/PRICES.md); the three particle auras
   with the most particles are a premium tier at 450 (`premium = true`; cosmetics_test.lua holds one price per kind and tier).
@@ -36442,6 +36444,45 @@ gold rising with the level), no gear, no lore book. The cosmetic end reward is t
 first, then new ones, then done ones. Modal windows 7170-7171. Storages 7101500 - 7101549 (slots 1-19) and 7101560 -
 7101599 (slots 20-39), 7102120 - 7102219 (slots 40-89, the hunts made in the Forge, O1086); a slot per tale, append only, never reuse one. No spoken `!command`. Pure logic:
 `tales_core.lua`; tests: `tests/tales_test.lua`. Not run on a live server.
+
+### Tales on the campaign map (O1119)
+
+The tales were written for the base map: on the generated world 13 of them asked for monsters that have no hunt there (a rat
+hunt was served with Swamplings), and the texts sent the player to towns that do not exist. The owner asked on 2026-12-23 for the
+13 stories, an exclusive prize for the Tale of Cinderhold and more tales for high levels.
+
+- **`tales_campaign_config.lua`** holds what differs on the campaign: the words and the targets of 33 tales (the 13, those
+  whose place or monsters were off, and the ten chapters of Cinderhold), where the faction NPCs stand (Brenmoor Camp; Warden Ysolde
+  in any city) and the story quest's first message. Key, slot, chain, count and rewards stay, so progress stays.
+- **`tales_campaign_core.lua`** lays the rows over `tales_config.lua` when the map holds the campaign's hunts (`tale.hunts`, "World
+  places"). On the base map nothing changes. A row with a monster that has no hunt is left out: the old story stays with a
+  substitute, so a zone changed in the Forge never leaves a tale without a target.
+- **13 tales of the Reaches** (`high`), only on the campaign: slots 90-102, storages 7103430 - 7103469 (slots 90-109). They hunt
+  the monsters and chapter bosses that already stand there, so no new map is needed. Gold, experience and reputation follow the
+  curve of `forge_hunts_config.lua`.
+- **The prize.** Chapter X gives the orbiting aura The Ten Pages (`orbit_ledger`, cosmetic 930, "Orbiting auras"): source achievement
+  `cinderhold_10`, never sold, granted at the next login to who finished the saga before. The Archivist's window names it
+  (`rewards.prize`). It needs a client with `game_cosmeticfx/images/orbits/ledger*.png`; an older client draws nothing.
+- **Checks.** `tests/tales_campaign_test.lua` (words, languages, fallback, slots, rewards, no gap over 250 levels);
+  `tools/world_campaign.py` `tale_faults` in the campaign audit (zones, monsters, bosses and their levels on the built world, read by
+  `tools/tale_targets.lua`). The wiki shows the campaign's version.
+- **Not tested in game.** No tale was played from start to end on the campaign map.
+
+| Level | Tale | Faction | Zone | Slot | Gold |
+|---|---|---|---|---|---|
+| 600 | The Ashmaw Tally | vigil | Sablemourn Ossuary | 90 | 550,000 |
+| 660 | The Verdant Eye | circle | Embergut Rift | 91 | 680,000 |
+| 730 | The Marble Debt | compact | Blackmarble Halls | 92 | 830,000 |
+| 850 | The Salt Ledger | compact | Corsairs' Reach | 93 | 1,200,000 |
+| 960 | The Moonless King | circle | Rimewind Isle | 94 | 1,900,000 |
+| 1090 | The Last Masque | choir | Scaldmoor Expanse | 95 | 2,400,000 |
+| 1440 | The Shattered Pane | vigil | Shiverspine Ridge | 96 | 3,400,000 |
+| 1700 | The Weight of an Oath | compact | Dreadcoffer Vaults | 97 | 4,200,000 |
+| 1920 | The Endless | circle | Duskmarrow Crater | 98 | 4,800,000 |
+| 2080 | Those Who Weep | choir | Gloomsilt Mire | 99 | 5,000,000 |
+| 2300 | The Hangmen of Soot | vigil | Ashfall Hamlet | 100 | 5,000,000 |
+| 2400 | The Other End of the Road | vigil | Gravelight Necropolis | 101 | 5,000,000 |
+| 2460 | The Last Horizon | choir | The Umbral Maw | 102 | 5,000,000 |
 
 ## First hour (`firsthour.lua`, `firsthour_core.lua`, `firsthour_config.lua`)
 

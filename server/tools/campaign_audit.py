@@ -34,6 +34,8 @@ area (its copies are the same area moved, the world QA checks each copy's reach)
   npcs       (whole world, O1030) every NPC a quest, tale, faction or service config names (tools/npc_levels.lua: its
              start level, the lowest level of its content) has a stall on the world, in a city whose level (the first
              zone of the acts it serves) is at most that start level (tools/world_campaign.py npc_level_faults)
+  tales      (whole world, O1119) the zones, monsters and bosses the tales of the campaign name (tales_campaign_config.lua) are
+             on the world, near the tale's level (tools/world_campaign.py tale_faults)
 The table (one row per zone) is the report; --json writes the rows; --check exits 1 on a failure. Needs luajit and numpy.
 The world build takes most of the run (15-30 minutes for the example, the audit itself seconds): a progress line a
 stage goes to stderr, also with --quiet (O1030).
@@ -433,6 +435,8 @@ def main(argv):
                            progress=progress)
     sys.stderr.write('campaign_audit: %5ds  world built, auditing\n' % (time.time() - t0))
     rows, fails = audit(world, log)
+    if world['spec']['id'] == 'campaign_world':   # the tales are written for this world, not for a small one
+        fails += ['tales: %s' % m for m in WC.tale_faults(world)]
     sys.stdout.write(table(rows))
     shown = {'%s: %s' % (r['zone'], f) for r in rows for f in r['failures']}
     for f in fails:     # O1083: the world, object, shop and NPC faults were counted and never named

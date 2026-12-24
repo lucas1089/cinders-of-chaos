@@ -71,6 +71,7 @@ DESIGNS = {
     'galaxy': ('fx', 3, 100, ((160, 90, 255),)),
     'toxic': ('fx', 4, 100, ((100, 255, 60),)),
     'coins': ('fx', 6, 100, ((255, 200, 40),)),
+    'ledger': ('fx', 5, 100, ((236, 214, 164),)),        # O1119: never sold, the prize of the Tale of Cinderhold
 }
 ORDER = list(DESIGNS)
 
@@ -1024,8 +1025,70 @@ def fx_coins(t, E):
                 E(x, y, oz + 1, c, ALPHA_SOLID if q < 0.6 else ALPHA_SOFT)
 
 
+# ---------------------------------------------------------------- 13. The Ten Pages: the torn ledger of Cinderhold (O1119)
+PAGE = ((255, 246, 214), (236, 214, 164), (176, 138, 88), (92, 58, 34))      # lit paper, paper, its shade, the burnt rim
+INK = (70, 44, 52)
+
+
+def fx_ledger(t, E):
+    """ten torn pages in two rings turning against each other, their corners burning, ash rising; once a loop the lost ink
+    lights up gold and the city's fire runs round the ground"""
+    lit = burst_q(t, 0.5, 0.375)
+    for k in range(10):
+        low = k < 5                        # five pages low and wide, five higher and closer, turning the other way
+        turn = (t + (k % 5) / 5) if low else (-t + (k % 5) / 5 + 0.1)
+        r = 19 if low else 14
+        a = TAU * turn
+        x, y, z = proj(r * math.cos(a), (-7 if low else 9) + 1.6 * math.sin(TAU * 2 * t + k * 1.3), r * math.sin(a))
+        w = math.cos(TAU * (t + k * 0.17))         # the page flutters: edge on to full face and back
+        half = max(0, int(math.floor(2 * abs(w) + 0.5)))
+        lean = 1 if math.sin(TAU * (t + k * 0.17)) > 0 else -1
+        far = z < 0
+        for j in range(-3, 4):
+            sx = lean if j <= -2 else 0            # the top curls over
+            for c in range(-half, half + 1):
+                if k % 3 == 0 and j == 3 and c == half and half:
+                    continue                       # a corner is gone
+                rim = j == 3 or c == half and half > 0
+                col = PAGE[3] if rim and j >= 2 else PAGE[2] if rim or far else PAGE[0] if j == -3 or c == -half else PAGE[1]
+                E(x + c + sx, y + j, z + 0.01, col)
+            if half and j in (-1, 1):              # two lines of writing; gold while the ledger remembers
+                gold = lit is not None and lit < 0.8
+                for c in range(-half + 1, half):
+                    E(x + c + sx, y + j, z + 0.02, (255, 196, 60) if gold else INK)
+        if lit is not None and lit < 0.8:          # a soft gold rim on the lit pages
+            for j in range(-3, 4):
+                for e in (-half - 1, half + 1):
+                    E(x + e, y + j, z - 0.01, (255, 176, 50), ALPHA_SOFT)
+        f = int(math.floor(frac(3 * t + k * 0.3 + EPS) * 4))   # the burning corner
+        E(x + half, y + 3, z + 0.03, EMBER[min(1, f % 2)])
+        E(x + half, y + 2 - f % 2, z + 0.03, EMBER[1])
+        E(x + half + 1, y + 3, z, EMBER[2], ALPHA_SOFT)
+    for i in range(34):                            # ash and embers off the pages, rising
+        p = frac(2 * t + rnd(i) + EPS)
+        a = TAU * rnd(i, 1) + TAU * (t + p / 4)
+        r = 18 - 5 * p
+        x, y, z = proj(r * math.cos(a), -8 + 26 * p, r * math.sin(a))
+        c = EMBER[min(3, int(p * 4))]
+        if p < 0.5:
+            E.dot(x, y, z, c, 2 if (p < 0.12 and i % 4 == 0) else 1)
+        elif p < 0.85:
+            E(x, y, z, PAGE[2] if i % 3 == 0 else c, ALPHA_SOFT)
+    if lit is not None:                            # the first fire of the city, round the ground
+        for j in range(60):
+            if j / 60 > lit * 2:
+                continue
+            a = TAU * (j / 60 + 0.25)
+            x, y, z = proj(16 * math.cos(a), -13, 16 * math.sin(a))
+            E(x, y, z, EMBER[0] if j % 3 == 0 else (255, 176, 50), ALPHA_SOLID if lit < 0.75 else ALPHA_SOFT)
+            if j % 5 == 0 and lit < 0.75:
+                E(x, y - 1, z, EMBER[1])
+                E(x, y - 2, z, EMBER[1], ALPHA_SOFT)
+
+
 FX = {'prism': fx_prism, 'neon': fx_neon, 'halo': fx_halo, 'aurora': fx_aurora, 'moon': fx_moon, 'comet': fx_comet,
-      'candy': fx_candy, 'twin': fx_twin, 'ashrune': fx_ashrune, 'galaxy': fx_galaxy, 'toxic': fx_toxic, 'coins': fx_coins}
+      'candy': fx_candy, 'twin': fx_twin, 'ashrune': fx_ashrune, 'galaxy': fx_galaxy, 'toxic': fx_toxic, 'coins': fx_coins,
+      'ledger': fx_ledger}
 
 
 def fx_frame(art, t):

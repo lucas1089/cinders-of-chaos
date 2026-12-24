@@ -152,18 +152,22 @@ for _, c in ipairs(cfg.cosmetics) do
 		eq(c.price, store[tier], "one price per kind and tier: " .. c.key)
 	end
 end
--- the orbiting auras (O927): 20, ids 910-929, 300 each, the three premium particle auras 450 (docs/PRICES.md)
+-- the orbiting auras (O927): 20, ids 910-929, 300 each, the three premium particle auras 450 (docs/PRICES.md); O1119: The Ten
+-- Pages, only for all ten chapters of the Tale of Cinderhold
 do
 	local n, prem = 0, {}
 	for _, c in ipairs(cfg.cosmetics) do
-		if c.kind == "orbit" then
+		if c.key == "orbit_ledger" then
+			eq(c.id, 930, "The Ten Pages") eq(c.source, "achievement", "never sold") eq(c.achievement, "cinderhold_10", "the whole saga")
+			eq(c.price, nil, "no price")
+		elseif c.kind == "orbit" then
 			n = n + 1
 			eq(c.id >= 910 and c.id <= 929, true, "orbit id in 910-929: " .. c.key)
 			eq(c.price, c.premium and 450 or 300, "orbit price: " .. c.key)
 			if c.premium then prem[#prem + 1] = c.art end
 		end
 	end
-	eq(n, 20, "20 orbiting auras") eq(#cfg.orbits, 20, "20 orbit arts")
+	eq(n, 20, "20 orbiting auras") eq(#cfg.orbits, 21, "20 orbit arts and the prize")
 	eq(table.concat(prem, ","), "prism,comet,galaxy", "the premium tier")
 end
 eq(count.spellskin, 26, "26 spell skins (12 first, 14 for the spells of the starter builds, O563)")

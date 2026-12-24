@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of gen_orbit_art.py (O927, orbiting auras): 20 designs (8 first, 12 particle auras: many colours, dozens of
+"""Tests of gen_orbit_art.py (O927, orbiting auras): 21 designs (8 first, 12 particle auras, the pages of O1119: many colours, dozens of
 particles, the face clear), 16 to 24 phases, alpha 0 / 144 / 255 only, the loop
 closes (one step past the last frame is the first frame), far sprites behind and near ones in front, every design moves,
 the sprites stay inside the frame, the same pixels twice, the list picture is frame 0, and the Lua table of the client
@@ -28,9 +28,9 @@ def check(cond, what):
         print('FAIL', what)
 
 
-check(len(g.DESIGNS) == 20, 'twenty designs: the first eight and the twelve particle auras (%d)' % len(g.DESIGNS))
-check(sum(1 for v in g.DESIGNS.values() if v[0] == 'fx') == 12 and set(g.FX) == {k for k, v in g.DESIGNS.items() if v[0] == 'fx'},
-      'twelve particle designs, each with its drawing function')
+check(len(g.DESIGNS) == 21, 'the first eight, the twelve particle auras and the prize of the Tale of Cinderhold (%d)' % len(g.DESIGNS))
+check(sum(1 for v in g.DESIGNS.values() if v[0] == 'fx') == 13 and set(g.FX) == {k for k, v in g.DESIGNS.items() if v[0] == 'fx'},
+      'thirteen particle designs, each with its drawing function')
 check(16 <= g.FRAMES <= 24, 'sixteen to twenty-four phases (%d)' % g.FRAMES)
 made = g.images()
 again = g.images()

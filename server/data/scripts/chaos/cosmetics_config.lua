@@ -163,7 +163,8 @@ local config = {
 		"absolute", "chronicle", "corona", "cinder"},
 	-- the orbiting auras (O927, client/tools/gen_orbit_art.py -> game_cosmeticfx/images/orbits/<art>_back|_front.png)
 	orbits = {"ember", "skull", "wisp", "blade", "rune", "frost", "venom", "star", "prism", "neon", "halo", "aurora", "moon",
-		"comet", "candy", "twin", "ashrune", "galaxy", "toxic", "coins"},
+		"comet", "candy", "twin", "ashrune", "galaxy", "toxic", "coins",
+		"ledger"},
 
 	-- ------------------------------------------------------------------ Chaos outfit shaders (on sale)
 	-- Six outfit shaders written for this server (client data/shaders/chaos_outfit_*.frag, registered by client
@@ -526,6 +527,10 @@ local config = {
 			color = "#64ff3c", name = "Toxic Bubbles", desc = "Bright bubbles rise round you and pop in a splash."},
 		{id = 929, key = "orbit_coins", kind = "orbit", icon = 2154, source = "store", price = 300, art = "coins",
 			color = "#ffc828", name = "Gold Fountain", desc = "Coins and gems leap round you in a fountain of glints."},
+		-- O1119: the prize of the Tale of Cinderhold (tales_config.lua cinderhold_10), never sold
+		{id = 930, key = "orbit_ledger", kind = "orbit", icon = 1950, source = "achievement", achievement = "cinderhold_10", art = "ledger",
+			color = "#ecd6a4", name = "The Ten Pages",
+			desc = "The ten pages of Cinderhold circle you, still burning. Achievement: Keeper of the Founding."},
 		-- ------------------------------------------------------------------ combat cosmetics others see (O318; store 150-250)
 		-- level-up effects: `vfx` rises on the character's tile when it gains a level (cfg.combat.levelMs apart)
 		{id = 601, key = "lvl_dawn", kind = "levelfx", icon = 2145, source = "store", price = 200, vfx = "holy_smite",

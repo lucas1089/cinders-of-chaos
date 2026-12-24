@@ -52,10 +52,12 @@ local config = {
 	-- to `slots`: base + 1 + s = state (0 or -1 not taken, 1..n the step in progress, 100 done), base + 21 + s = the
 	-- step's count. Block 7101560-7101599 (`ext`) for the slots after `slots`: ext.base + n = state, ext.base +
 	-- ext.count + n = count, n = s - slots - 1 (slots 20-39). Block 7102120-7102219 (`forge`, O1086) the same way for the
-	-- hunts of forge_hunts_config.lua (slots 40-89). A slot is never reused.
+	-- hunts of forge_hunts_config.lua (slots 40-89), block 7103430-7103469 (`reaches`, O1119) the same way for the tales of
+	-- the Reaches (tales_campaign_config.lua `high`, slots 90-109). A slot is never reused.
 	storage = {base = 7101500, lang = 0, state = 1, count = 21, last = 7101549, slots = 19,
 		ext = {base = 7101560, count = 20, last = 7101599},
-		forge = {first = 40, base = 7102120, count = 50, last = 7102219}},
+		forge = {first = 40, base = 7102120, count = 50, last = 7102219},
+		reaches = {first = 90, base = 7103430, count = 20, last = 7103469}},
 	done = 100,
 
 	-- the visit steps: the characters waiting for one are checked this often; every visitSweep checks all online
@@ -1033,7 +1035,10 @@ local config = {
 						pt = "Encontre o Pitlord of the Founding Stone nos abismos do sul (marcado no seu mapa) e acabe com ele"}}),
 				{kind = "report", text = {en = "Write the last page with the Archivist", pt = "Escreva a última página com a Arquivista"}}
 			},
-			rewards = {xpLevels = 0.4, gold = 450000, items = {{id = FATE, count = 2, name = "Orb of Fate"}}, rep = 800},
+			-- prize (O1119): the cosmetic the achievement cinderhold_10 grants (cosmetics_config.lua orbit_ledger); nothing sells it
+			rewards = {xpLevels = 0.4, gold = 450000, items = {{id = FATE, count = 2, name = "Orb of Fate"}}, rep = 800,
+				prize = {cosmetic = "orbit_ledger", en = "the orbiting aura The Ten Pages, only for those who finish this tale",
+					pt = "a aura orbitante As Dez Páginas, só para quem termina esta história"}},
 			outro = {en = "\"And the fire was given back to the city, and the city remembered its name.\" The ledger is whole, and "
 				.. "the tale is yours as much as mine.",
 				pt = "\"E o fogo foi devolvido à cidade, e a cidade se lembrou do seu nome.\" O registro está inteiro, e a "
@@ -1041,21 +1046,31 @@ local config = {
 	}
 }
 
--- O1086: the tales of the hunts made in the Forge, each only on a map that holds its hunt
-do
-	local function file(name)
-		for _, d in ipairs({"data/scripts/chaos/", "server/data/scripts/chaos/"}) do
-			local ok, t = pcall(dofile, d .. name)
-			if ok and type(t) == "table" then
-				return t
-			end
+local function file(name)
+	for _, d in ipairs({"data/scripts/chaos/", "server/data/scripts/chaos/"}) do
+		local ok, t = pcall(dofile, d .. name)
+		if ok and type(t) == "table" then
+			return t
 		end
 	end
+end
+
+-- O1086: the tales of the hunts made in the Forge, each only on a map that holds its hunt
+do
 	local made, core = file("forge_hunts_config.lua"), file("forge_hunts_core.lua")
 	if made and core then
 		for _, t in ipairs(core.tales(made, resolve)) do
 			config.tales[#config.tales + 1] = t
 		end
+	end
+end
+
+-- O1119: on the campaign world the tales tell of its places and monsters, and the Reaches have tales of their own
+do
+	local hunts = resolve("tale.hunts", {}).zones
+	local rows, core = file("tales_campaign_config.lua"), file("tales_campaign_core.lua")
+	if hunts and rows and core then
+		core.apply(config, rows, hunts, english)
 	end
 end
 

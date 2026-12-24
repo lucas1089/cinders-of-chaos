@@ -43,7 +43,7 @@ Rules for this list:
 | Charm kinds | 4 shapes + 4 uniques | server/README.md "Charms" |
 | Achievements | 189 in 11 categories | server/README.md "Achievements" |
 | World hunts per band | see section 4 | docs/CONTENT.md |
-| Tales (story quests of our own) | 27 | docs/CONTENT.md |
+| Tales (story quests of our own) | 50 | docs/CONTENT.md |
 | Base quest lines | 35 lines, 310 missions | docs/CONTENT.md |
 | Seasonal Journey chapters | 8 | docs/CONTENT.md |
 | Lore entries | 29 | Codex "Lore" |
@@ -181,8 +181,9 @@ World content:
 
 Quests:
 
-- **Tales.** 27 story quests from Archivist Maelis (#142; 23 added 2026-10-22, #207). Five are chains. Done, not run
-  on a live server.
+- **Tales.** 27 story quests from Archivist Maelis (#142; 23 added 2026-10-22, #207). Five are chains. Ten chapters of the Tale
+  of Cinderhold (O396) and 13 tales of the Reaches, level 600 to 2460, on the campaign map (O1119; list in docs/CONTENT.md).
+  Done, not run on a live server.
 
 | Tale | From level |
 |---|---|
