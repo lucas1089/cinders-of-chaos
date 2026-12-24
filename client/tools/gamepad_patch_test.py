@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.dirname(os.path.join(d, path)), exist_ok=True)
         with open(os.path.join(d, path), 'w', encoding='utf-8') as fh:
             fh.write('\n'.join(lines) + ('\n' if lines else ''))
-    real = testskip.given('BASE_TREE')
+    real = testskip.given('BASE_TREE', 'the dry run on the real client tree')
     for tree, extra in [(d, [])] + ([(real, ['--dry-run'])] if real else []):
         out = subprocess.run(['patch', '-p1', '--fuzz=0', '-d', tree, '-i', os.path.abspath(os.path.join(PATCHES, NAME))] + extra,
                              capture_output=True, text=True)

@@ -86,7 +86,7 @@ GamepadPage < UIWidget
 
   ChaosKitLabelMuted
     id: padHint
-    !text: tr('The left stick walks. The right stick attacks the monster it points at. Hold LT for the second action of a button.')
+    !text: tr('The left stick walks. The right stick attacks the monster it points at. Hold LT for the second action of a button. The Layout page sets how many hotbar slots you see.')
     anchors.top: padCard.bottom
     anchors.left: parent.left
     anchors.right: parent.right
@@ -130,7 +130,8 @@ GamepadPage < UIWidget
 
   ChaosKitScrollBar
     id: padScroll
-    anchors.top: padRows.top
+    anchors.top: padBaseHead.bottom
+    margin-top: 4
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     step: 30

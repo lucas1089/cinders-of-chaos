@@ -532,10 +532,10 @@ function M.getSettings()
 end
 
 function M.isActive() return active end
--- the action button of the n-th shown slot, or of a socket ('potion' left, 'utility' right); nil when the bar has none (O1118)
+-- the action button of slot n, or of a socket ('potion' left, 'utility' right); nil when the bar has none (O1118)
 function M.slotButton(which)
   if not active or not plan or not buttons then return nil end
-  local index = type(which) == 'number' and plan.shown[which] or plan[which]
+  local index = type(which) == 'number' and which <= 12 and which or plan[which] -- a slot past the shown ones keeps its action, as with its key
   local b = type(index) == 'number' and buttons[index] or nil
   return alive(b) and b or nil
 end
