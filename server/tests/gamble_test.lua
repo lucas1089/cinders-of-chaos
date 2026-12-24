@@ -187,6 +187,74 @@ local function inSet(set, v)
 	return false
 end
 
+-- O1128: every weapon kind the character can use is on offer (base_weapons.csv: the kind, level and classes of the stock weapons)
+do
+	local KIND, BASE = {sword = "sword", axe = "axe", club = "club", bow = "distance", crossbow = "distance", wand = "wand"}, {}
+	for line in io.lines("data/items/base_weapons.csv") do
+		local f = {}
+		for v in (line .. ","):gmatch("([^,]*),") do
+			f[#f + 1] = v
+		end
+		if KIND[f[2]] then
+			BASE[tonumber(f[1])] = {kind = KIND[f[2]], level = tonumber(f[4]) or 0, classes = "|" .. f[14] .. "|"}
+		end
+	end
+	local function kindOf(id) return BASE[id] and BASE[id].kind end
+	local function uses(class, level)
+		return function(id)
+			local b = BASE[id]
+			return b ~= nil and b.level <= level and (b.classes == "|*|" or b.classes:find("|" .. class .. "|", 1, true) ~= nil)
+		end
+	end
+	local function kinds(class, level, kindFn)
+		local out = {}
+		for _, e in ipairs(K.candidates(cfg, "weapon", level, uses(class, level), kindFn)) do
+			out[kindOf(e.id)] = (out[kindOf(e.id)] or 0) + 1
+		end
+		return out
+	end
+	check(kinds("Mystic", 50).wand == nil and kinds("Mystic", 85).wand == nil, "the four best bases alone hold no wand at 50 and 85")
+	for _, class in ipairs({"Mystic", "Necromancer", "Illusionist"}) do
+		for level = 8, 2500 do
+			if not kinds(class, level, kindOf).wand then
+				check(false, "a wand on offer for a " .. class .. " of level " .. level)
+			end
+		end
+	end
+	for level = 40, 2500 do
+		if not kinds("Ranger", level, kindOf).distance then
+			check(false, "a bow on offer for a Ranger of level " .. level)
+		end
+	end
+	for _, level in ipairs({45, 85, 150}) do
+		local k = kinds("Mystic", level, kindOf)
+		check(k.sword and k.axe and k.club and k.wand, "all four kinds a Mystic can use are on offer at level " .. level)
+	end
+	-- the four of before stay, in their place; an extra piece never belongs to under half the level of the best
+	for _, level in ipairs({50, 85, 100, 500, 1000}) do
+		local old = K.candidates(cfg, "weapon", level, uses("Mystic", level))
+		local new = K.candidates(cfg, "weapon", level, uses("Mystic", level), kindOf)
+		for i, e in ipairs(old) do
+			eq(new[i].id, e.id, "choice " .. i .. " of level " .. level .. " stays")
+		end
+		for i = #old + 1, #new do
+			check(new[i].lv >= new[1].lv * cfg.base.kindShare, "no outgrown extra at level " .. level)
+		end
+	end
+	-- and a caster meets one in the stock itself
+	local met = 0
+	for window = 1, 200 do
+		for _, e in ipairs(K.stock(cfg, {guid = 7, window = window, rerolls = 0, level = 85, gate = gate(85),
+				canUse = function(id, slot) return slot ~= "weapon" or uses("Mystic", 85)(id) end, kindOf = kindOf})) do
+			if e.slot == "weapon" and kindOf(e.id) == "wand" then
+				met = met + 1
+				break
+			end
+		end
+	end
+	check(met >= 50, "a wand in at least a quarter of a level 85 Mystic's stocks: " .. met .. " of 200")
+end
+
 do
 	local c = K.candidates(cfg, "armor", 1000, canUseAs("warrior"))
 	eq(#c, cfg.base.choices, "four armour choices")
@@ -706,8 +774,28 @@ local function newPlayer(guid, level, vocId)
 	return p
 end
 
+WEAPON_SWORD, WEAPON_CLUB, WEAPON_AXE, WEAPON_DISTANCE, WEAPON_WAND = 1, 2, 3, 5, 6
 dofile("data/scripts/chaos/gamble.lua")
 local P = ChaosGamble
+do -- O1128: a plain wand has no stats of its type, so the loot layer's gear test refuses it; the Gambler sells it all the same
+	local loot, item, readRules = ChaosLoot, ItemType, P.rules
+	ChaosLoot = {isGearId = function(id) return id == 2400 end, uniqueList = function() return {} end}
+	ItemType = function(id)
+		local it = item(id)
+		it.getWeaponType = function() return ({[8920] = WEAPON_WAND, [2400] = WEAPON_SWORD})[id] or 0 end
+		return it
+	end
+	P.rules = function() return {} end
+	local use = P.canUseFor(85, "Mystic")
+	eq(P.kindOf(8920), "wand", "the kind of a wand")
+	eq(P.kindOf(2400), "sword", "the kind of a sword")
+	eq(P.kindOf(2160), nil, "no kind for a coin")
+	check(use(8920), "a plain wand is on offer")
+	check(use(2400), "a sword is on offer")
+	check(not use(2160), "no gear, no offer")
+	ChaosLoot, ItemType, P.rules = loot, item, readRules
+	P.typeOk, P.kinds, P.uniqueIds = nil, nil, nil
+end
 eq(ChaosOpcodes.gamble, 199, "opcode constant")
 eq(Chaos.storage.gamble, 7101900, "storage constant")
 -- the opcode collision check (server/README.md): the reference server's, the reference client's own, every Chaos one

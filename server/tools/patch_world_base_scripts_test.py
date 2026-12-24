@@ -180,6 +180,31 @@ class WorldRaids(unittest.TestCase):
         self.assertEqual(sorted(P.attr(m.group(0), 'name') for m in P.RAID_RE.finditer(live)), ['Ashen', 'Gone', 'Talk'])
 
 
+class SpawnChance(unittest.TestCase):
+    LUA = ('local a = CreatureEvent("giantSpiderTheOldWidow")\r\na:register()\r\n'
+           'local loginSpawnChance = CreatureEvent("LoginEvents")\r\n\r\nloginSpawnChance:register()')   # no last line end, as the base file
+
+    def test_off_on_dry_run_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'globalevents'))
+            with open(os.path.join(d, 'globalevents', 'globalevents.xml'), 'w') as f:
+                f.write('<globalevents>\n</globalevents>\n')
+            self.assertIn('spawn_monsters_chance.lua: not found (skipped)', run([d, '--off'])[1])
+            path = os.path.join(d, P.SPAWN_CHANCE)
+            os.makedirs(os.path.dirname(path))
+            with open(path, 'w', newline='') as f:
+                f.write(self.LUA)
+            self.assertIn('1 base map kill spawn script(s) off (would change)', run([d, '--off', '--dry-run'])[1])
+            self.assertEqual(P.read(path), self.LUA)
+            run([d, '--off'])
+            off = self.LUA.replace('loginSpawnChance:register()', '-- chaosworldoff: loginSpawnChance:register()')
+            self.assertEqual(P.read(path), off)
+            self.assertIn('(unchanged)', run([d, '--off'])[1].splitlines()[-1])
+            self.assertEqual(P.read(path), off)
+            run([d, '--on'])
+            self.assertEqual(P.read(path), self.LUA)
+
+
 class RegistryOnly(unittest.TestCase):
     def test_dead_line_fixed_spawn_file_untouched(self):
         with tempfile.TemporaryDirectory() as d:

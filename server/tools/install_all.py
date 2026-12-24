@@ -310,7 +310,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                place them ("Couldn't spawn monster", README "Spawns on fire fields")
   worldscripts tools/patch_world_base_scripts.py  on a generated world: the base global events whose scripts name base map
                positions (yasir.lua, the Wrath of the Emperor spy holes, ...) and the base raids that spawn at base
-               map positions (raids.xml, O1059) commented out with a marker, and
+               map positions (raids.xml, O1059) commented out with a marker, the base
+               script that raises a stronger monster on a kill off (O1128), and
                patch_base_spawns.py --registry-only (monsters.xml dead wrong-case lines); on the base map the events come
                back (O988, README "Base scripts on a generated world (O988)")
   tileguards   tools/patch_base_tile_guards.py   the base global events griffinclawFlower.lua, yasir.lua and spyHoles.lua skip
