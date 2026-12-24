@@ -1,1 +1,124 @@
 server_id,client_id,pair,key,name,name_pt,kind,otb_group,otb_flags,top_order,speed,light_level,light_color,weight
+52490,48490,123,ab_floor,abyssal basalt,basalto do abismo,ground,1,16777216,0,110,0,0,0
+52491,48491,123,ab_floor_hot,smouldering basalt,basalto em brasa,ground,1,16777216,0,110,2,193,0
+52492,48492,123,ab_magma,drifting magma,magma à deriva,void,1,16777221,0,100,4,193,0
+52493,48493,123,ab_magma_n,"magma edge, north","borda de magma, norte",border,0,16785408,1,0,0,0,0
+52494,48494,123,ab_magma_e,"magma edge, east","borda de magma, leste",border,0,16785408,1,0,0,0,0
+52495,48495,123,ab_magma_s,"magma edge, south","borda de magma, sul",border,0,16785408,1,0,0,0,0
+52496,48496,123,ab_magma_w,"magma edge, west","borda de magma, oeste",border,0,16785408,1,0,0,0,0
+52497,48497,123,ab_magma_cnw,"magma edge, outer north-west","borda de magma, ponta noroeste",border,0,16785408,1,0,0,0,0
+52498,48498,123,ab_magma_cne,"magma edge, outer north-east","borda de magma, ponta nordeste",border,0,16785408,1,0,0,0,0
+52499,48499,123,ab_magma_csw,"magma edge, outer south-west","borda de magma, ponta sudoeste",border,0,16785408,1,0,0,0,0
+52500,48500,123,ab_magma_cse,"magma edge, outer south-east","borda de magma, ponta sudeste",border,0,16785408,1,0,0,0,0
+52501,48501,123,ab_magma_dnw,"magma edge, inner north-west","borda de magma, canto noroeste",border,0,16785408,1,0,0,0,0
+52502,48502,123,ab_magma_dne,"magma edge, inner north-east","borda de magma, canto nordeste",border,0,16785408,1,0,0,0,0
+52503,48503,123,ab_magma_dse,"magma edge, inner south-east","borda de magma, canto sudeste",border,0,16785408,1,0,0,0,0
+52504,48504,123,ab_magma_dsw,"magma edge, inner south-west","borda de magma, canto sudoeste",border,0,16785408,1,0,0,0,0
+52505,48505,123,ab_flesh,living flesh,carne viva,ground,1,16777216,0,130,0,0,0
+52506,48506,123,ab_flesh_n,"living flesh edge, north","borda de carne viva, norte",border,0,16785408,1,0,0,0,0
+52507,48507,123,ab_flesh_e,"living flesh edge, east","borda de carne viva, leste",border,0,16785408,1,0,0,0,0
+52508,48508,123,ab_flesh_s,"living flesh edge, south","borda de carne viva, sul",border,0,16785408,1,0,0,0,0
+52509,48509,123,ab_flesh_w,"living flesh edge, west","borda de carne viva, oeste",border,0,16785408,1,0,0,0,0
+52510,48510,123,ab_flesh_cnw,"living flesh edge, outer north-west","borda de carne viva, ponta noroeste",border,0,16785408,1,0,0,0,0
+52511,48511,123,ab_flesh_cne,"living flesh edge, outer north-east","borda de carne viva, ponta nordeste",border,0,16785408,1,0,0,0,0
+52512,48512,123,ab_flesh_csw,"living flesh edge, outer south-west","borda de carne viva, ponta sudoeste",border,0,16785408,1,0,0,0,0
+52513,48513,123,ab_flesh_cse,"living flesh edge, outer south-east","borda de carne viva, ponta sudeste",border,0,16785408,1,0,0,0,0
+52514,48514,123,ab_flesh_dnw,"living flesh edge, inner north-west","borda de carne viva, canto noroeste",border,0,16785408,1,0,0,0,0
+52515,48515,123,ab_flesh_dne,"living flesh edge, inner north-east","borda de carne viva, canto nordeste",border,0,16785408,1,0,0,0,0
+52516,48516,123,ab_flesh_dse,"living flesh edge, inner south-east","borda de carne viva, canto sudeste",border,0,16785408,1,0,0,0,0
+52517,48517,123,ab_flesh_dsw,"living flesh edge, inner south-west","borda de carne viva, canto sudoeste",border,0,16785408,1,0,0,0,0
+52518,48518,123,ab_souls,ice of the drowned souls,gelo das almas afogadas,ground,1,16777216,0,120,2,107,0
+52519,48519,123,ab_souls_n,"soul ice edge, north","borda de gelo das almas, norte",border,0,16785408,1,0,0,0,0
+52520,48520,123,ab_souls_e,"soul ice edge, east","borda de gelo das almas, leste",border,0,16785408,1,0,0,0,0
+52521,48521,123,ab_souls_s,"soul ice edge, south","borda de gelo das almas, sul",border,0,16785408,1,0,0,0,0
+52522,48522,123,ab_souls_w,"soul ice edge, west","borda de gelo das almas, oeste",border,0,16785408,1,0,0,0,0
+52523,48523,123,ab_souls_cnw,"soul ice edge, outer north-west","borda de gelo das almas, ponta noroeste",border,0,16785408,1,0,0,0,0
+52524,48524,123,ab_souls_cne,"soul ice edge, outer north-east","borda de gelo das almas, ponta nordeste",border,0,16785408,1,0,0,0,0
+52525,48525,123,ab_souls_csw,"soul ice edge, outer south-west","borda de gelo das almas, ponta sudoeste",border,0,16785408,1,0,0,0,0
+52526,48526,123,ab_souls_cse,"soul ice edge, outer south-east","borda de gelo das almas, ponta sudeste",border,0,16785408,1,0,0,0,0
+52527,48527,123,ab_souls_dnw,"soul ice edge, inner north-west","borda de gelo das almas, canto noroeste",border,0,16785408,1,0,0,0,0
+52528,48528,123,ab_souls_dne,"soul ice edge, inner north-east","borda de gelo das almas, canto nordeste",border,0,16785408,1,0,0,0,0
+52529,48529,123,ab_souls_dse,"soul ice edge, inner south-east","borda de gelo das almas, canto sudeste",border,0,16785408,1,0,0,0,0
+52530,48530,123,ab_souls_dsw,"soul ice edge, inner south-west","borda de gelo das almas, canto sudoeste",border,0,16785408,1,0,0,0,0
+52531,48531,123,ab_grate,furnace grate,grade da fornalha,ground,1,16777216,0,100,2,193,0
+52532,48532,123,as_marble,astral marble,mármore astral,ground,1,0,0,90,0,0,0
+52533,48533,123,as_cloud,heaped cloud,nuvem densa,ground,1,0,0,110,0,0,0
+52534,48534,123,as_cloud_n,"cloud edge, north","borda de nuvem, norte",border,0,8192,1,0,0,0,0
+52535,48535,123,as_cloud_e,"cloud edge, east","borda de nuvem, leste",border,0,8192,1,0,0,0,0
+52536,48536,123,as_cloud_s,"cloud edge, south","borda de nuvem, sul",border,0,8192,1,0,0,0,0
+52537,48537,123,as_cloud_w,"cloud edge, west","borda de nuvem, oeste",border,0,8192,1,0,0,0,0
+52538,48538,123,as_cloud_cnw,"cloud edge, outer north-west","borda de nuvem, ponta noroeste",border,0,8192,1,0,0,0,0
+52539,48539,123,as_cloud_cne,"cloud edge, outer north-east","borda de nuvem, ponta nordeste",border,0,8192,1,0,0,0,0
+52540,48540,123,as_cloud_csw,"cloud edge, outer south-west","borda de nuvem, ponta sudoeste",border,0,8192,1,0,0,0,0
+52541,48541,123,as_cloud_cse,"cloud edge, outer south-east","borda de nuvem, ponta sudeste",border,0,8192,1,0,0,0,0
+52542,48542,123,as_cloud_dnw,"cloud edge, inner north-west","borda de nuvem, canto noroeste",border,0,8192,1,0,0,0,0
+52543,48543,123,as_cloud_dne,"cloud edge, inner north-east","borda de nuvem, canto nordeste",border,0,8192,1,0,0,0,0
+52544,48544,123,as_cloud_dse,"cloud edge, inner south-east","borda de nuvem, canto sudeste",border,0,8192,1,0,0,0,0
+52545,48545,123,as_cloud_dsw,"cloud edge, inner south-west","borda de nuvem, canto sudoeste",border,0,8192,1,0,0,0,0
+52546,48546,123,as_stars,starry night below,noite estrelada abaixo,void,1,16777221,0,100,0,0,0
+52547,48547,123,as_edge_n,"astral marble edge, north","beira do mármore astral, norte",border,0,8192,1,0,0,0,0
+52548,48548,123,as_edge_e,"astral marble edge, east","beira do mármore astral, leste",border,0,8192,1,0,0,0,0
+52549,48549,123,as_edge_s,"astral marble edge, south","beira do mármore astral, sul",border,0,8192,1,0,0,0,0
+52550,48550,123,as_edge_w,"astral marble edge, west","beira do mármore astral, oeste",border,0,8192,1,0,0,0,0
+52551,48551,123,as_edge_cnw,"astral marble edge, outer north-west","beira do mármore astral, ponta noroeste",border,0,8192,1,0,0,0,0
+52552,48552,123,as_edge_cne,"astral marble edge, outer north-east","beira do mármore astral, ponta nordeste",border,0,8192,1,0,0,0,0
+52553,48553,123,as_edge_csw,"astral marble edge, outer south-west","beira do mármore astral, ponta sudoeste",border,0,8192,1,0,0,0,0
+52554,48554,123,as_edge_cse,"astral marble edge, outer south-east","beira do mármore astral, ponta sudeste",border,0,8192,1,0,0,0,0
+52555,48555,123,as_edge_dnw,"astral marble edge, inner north-west","beira do mármore astral, canto noroeste",border,0,8192,1,0,0,0,0
+52556,48556,123,as_edge_dne,"astral marble edge, inner north-east","beira do mármore astral, canto nordeste",border,0,8192,1,0,0,0,0
+52557,48557,123,as_edge_dse,"astral marble edge, inner south-east","beira do mármore astral, canto sudeste",border,0,8192,1,0,0,0,0
+52558,48558,123,as_edge_dsw,"astral marble edge, inner south-west","beira do mármore astral, canto sudoeste",border,0,8192,1,0,0,0,0
+52559,48559,123,as_edge_n_end,"astral marble edge, start of the north side","beira do mármore astral, começo do lado norte",border,0,8192,1,0,0,0,0
+52560,48560,123,as_edge_w_end,"astral marble edge, start of the west side","beira do mármore astral, começo do lado oeste",border,0,8192,1,0,0,0,0
+52561,48561,123,ab_bridge_h,chain bridge,ponte de correntes,ground,1,16777216,0,100,4,193,0
+52562,48562,123,ab_bridge_v,chain bridge to the south,ponte de correntes para o sul,ground,1,16777216,0,100,4,193,0
+52563,48563,123,as_bridge_h,ivory bridge,ponte de marfim,ground,1,16777216,0,100,0,0,0
+52564,48564,123,as_bridge_v,ivory bridge to the south,ponte de marfim para o sul,ground,1,16777216,0,100,0,0,0
+52565,48565,123,as_bridge_h_end,broken ivory bridge,ponte de marfim quebrada,void,1,16777221,0,100,0,0,0
+52566,48566,123,as_bridge_v_end,broken ivory bridge to the south,ponte de marfim quebrada para o sul,void,1,16777221,0,100,0,0,0
+52567,48567,123,as_rainbow_h,rainbow bridge,ponte de arco-íris,ground,1,16777216,0,100,0,0,0
+52568,48568,123,as_rainbow_v,rainbow bridge to the south,ponte de arco-íris para o sul,ground,1,16777216,0,100,0,0,0
+52569,48569,123,ab_wall_h,black glass wall,parede de vidro negro,tall,0,16785415,2,0,0,0,0
+52570,48570,123,ab_wall_v,black glass wall to the south,parede de vidro negro para o sul,tall,0,16785415,2,0,0,0,0
+52571,48571,123,ab_wall_corner,black glass wall corner,"parede de vidro negro, canto",tall,0,16785415,2,0,0,0,0
+52572,48572,123,ab_wall_pole,black glass wall pillar,"parede de vidro negro, pilar",tall,0,16785415,2,0,0,0,0
+52573,48573,123,ab_ribwall_h,rib wall,parede de costelas,tall,0,16785415,2,0,0,0,0
+52574,48574,123,ab_ribwall_v,rib wall to the south,parede de costelas para o sul,tall,0,16785415,2,0,0,0,0
+52575,48575,123,ab_ribwall_corner,rib wall corner,"parede de costelas, canto",tall,0,16785415,2,0,0,0,0
+52576,48576,123,ab_ribwall_pole,rib wall pillar,"parede de costelas, pilar",tall,0,16785415,2,0,0,0,0
+52577,48577,123,as_wall_h,astral wall,parede astral,tall,0,8199,2,0,0,0,0
+52578,48578,123,as_wall_v,astral wall to the south,parede astral para o sul,tall,0,8199,2,0,0,0,0
+52579,48579,123,as_wall_corner,astral wall corner,"parede astral, canto",tall,0,8199,2,0,0,0,0
+52580,48580,123,as_wall_pole,astral wall pillar,"parede astral, pilar",tall,0,8199,2,0,0,0,0
+52581,48581,123,ab_skull,charred skull,crânio carbonizado,decor,0,0,0,0,0,0,0
+52582,48582,123,ab_skull_heap,heap of charred skulls,monte de crânios carbonizados,solid,0,5,0,0,0,0,0
+52583,48583,123,ab_spikes,iron spikes,espinhos de ferro,solid,0,5,0,0,0,0,0
+52584,48584,123,ab_spikes_rust,rusted spikes,espinhos enferrujados,solid,0,5,0,0,0,0,0
+52585,48585,123,ab_claws,smouldering claw marks,marcas de garra em brasa,decor,0,16777216,0,0,0,0,0
+52586,48586,123,ab_gibbet,hanging cage,gaiola pendurada,tall,0,16785415,2,0,4,193,0
+52587,48587,123,ab_brazier,bone brazier,braseiro de osso,solid,0,16777221,0,0,7,193,0
+52588,48588,123,ab_anvil,torturer's anvil,bigorna do carrasco,solid,0,16777221,0,0,2,193,0
+52589,48589,123,ab_eggs,pulsing eggs,ovos pulsantes,solid,0,16777221,0,0,0,0,0
+52590,48590,123,ab_maw,hungry maw,bocarra faminta,decor,0,16777216,0,0,0,0,0
+52591,48591,123,ab_idol,bone idol,ídolo de ossos,solid,0,16777221,0,0,4,193,0
+52592,48592,123,ab_vent,spitting vent,respiradouro de lava,solid,0,16777221,0,0,6,193,0
+52593,48593,123,ab_ribs,ribs of a giant,costelas de um gigante,solid,0,5,0,0,0,0,0
+52594,48594,123,ab_posts_h,chain bridge posts,postes da ponte de correntes,decor,0,0,0,0,0,0,0
+52595,48595,123,ab_posts_v,standing chain bridge posts,postes da ponte de correntes em pé,decor,0,0,0,0,0,0,0
+52596,48596,123,ab_gate,jaw gate,portão da mandíbula,top,0,16785408,3,0,5,193,0
+52597,48597,123,as_column,astral column,coluna astral,tall,0,8199,2,0,0,0,0
+52598,48598,123,as_column_broken,broken astral column,coluna astral quebrada,solid,0,5,0,0,0,0,0
+52599,48599,123,as_throne,throne of dawn,trono da aurora,tall,0,16785415,2,0,5,17,0
+52600,48600,123,as_lectern,lectern of the heavens,púlpito dos céus,solid,0,16777221,0,0,3,17,0
+52601,48601,123,as_bench_h,marble bench,banco de mármore,solid,0,5,0,0,0,0,0
+52602,48602,123,as_bench_v,long marble bench,banco de mármore comprido,solid,0,5,0,0,0,0,0
+52603,48603,123,as_fountain,fountain of light,fonte de luz,solid,0,16777221,0,0,4,17,0
+52604,48604,123,as_harp,golden harp,harpa dourada,solid,0,16777221,0,0,2,17,0
+52605,48605,123,as_brazier,starfire brazier,braseiro de fogo estelar,solid,0,16777221,0,0,7,17,0
+52606,48606,123,as_angel,praying angel,anjo em oração,tall,0,8199,2,0,0,0,0
+52607,48607,123,as_crystal,floating sky shard,fragmento de céu flutuante,solid,0,16777221,0,0,5,17,0
+52608,48608,123,as_lilies,urn of lilies,urna de lírios,solid,0,5,0,0,0,0,0
+52609,48609,123,as_posts_h,ivory bridge posts,postes da ponte de marfim,decor,0,0,0,0,0,0,0
+52610,48610,123,as_posts_v,standing ivory bridge posts,postes da ponte de marfim em pé,decor,0,0,0,0,0,0,0
+52611,48611,123,as_gate,gate of dawn,portão da aurora,top,0,16785408,3,0,6,17,0
+52612,48612,123,as_feathers,white feathers,penas brancas,decor,0,0,0,0,0,0,0

@@ -1421,6 +1421,312 @@
    "share": 0.25,
    "width": 3,
    "colour": "#2d5f8c"
+  },
+  {
+   "key": "abyss",
+   "words": [
+    "abyss",
+    "abismo",
+    "basalt",
+    "basalto"
+   ],
+   "role": "area",
+   "source": "brush:cinders abyssal basalt",
+   "grounds": [
+    [
+     52490,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "ab_skull",
+     "items": [
+      [
+       52581,
+       1
+      ]
+     ],
+     "density": 0.02,
+     "block": false
+    },
+    {
+     "name": "ab_claws",
+     "items": [
+      [
+       52585,
+       1
+      ]
+     ],
+     "density": 0.012,
+     "block": false
+    },
+    {
+     "name": "ab_spikes",
+     "items": [
+      [
+       52583,
+       1
+      ]
+     ],
+     "density": 0.012,
+     "block": true
+    },
+    {
+     "name": "ab_skull_heap",
+     "items": [
+      [
+       52582,
+       1
+      ]
+     ],
+     "density": 0.006,
+     "block": true
+    },
+    {
+     "name": "ab_brazier",
+     "items": [
+      [
+       52587,
+       1
+      ]
+     ],
+     "density": 0.008,
+     "block": true
+    }
+   ],
+   "scale": 7,
+   "smooth": 4,
+   "share": 0.34,
+   "width": 3,
+   "colour": "#2b2430"
+  },
+  {
+   "key": "flesh",
+   "words": [
+    "flesh",
+    "carne",
+    "visceras"
+   ],
+   "role": "area",
+   "source": "brush:cinders living flesh",
+   "grounds": [
+    [
+     52505,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "ab_eggs",
+     "items": [
+      [
+       52589,
+       1
+      ]
+     ],
+     "density": 0.03,
+     "block": true
+    },
+    {
+     "name": "ab_maw",
+     "items": [
+      [
+       52590,
+       1
+      ]
+     ],
+     "density": 0.02,
+     "block": false
+    }
+   ],
+   "scale": 8,
+   "smooth": 2,
+   "share": 0.25,
+   "width": 3,
+   "colour": "#8c1f2e"
+  },
+  {
+   "key": "souls",
+   "words": [
+    "souls",
+    "almas",
+    "drowned",
+    "afogados"
+   ],
+   "role": "area",
+   "source": "brush:cinders ice of the drowned souls",
+   "grounds": [
+    [
+     52518,
+     100
+    ]
+   ],
+   "decor": [],
+   "scale": 8,
+   "smooth": 2,
+   "share": 0.22,
+   "width": 3,
+   "colour": "#123b4c"
+  },
+  {
+   "key": "astral",
+   "words": [
+    "astral",
+    "heaven",
+    "ceu",
+    "paraiso"
+   ],
+   "role": "area",
+   "source": "brush:cinders astral marble",
+   "grounds": [
+    [
+     52532,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "as_column",
+     "items": [
+      [
+       52597,
+       1
+      ]
+     ],
+     "density": 0.006,
+     "block": true
+    },
+    {
+     "name": "as_brazier",
+     "items": [
+      [
+       52605,
+       1
+      ]
+     ],
+     "density": 0.008,
+     "block": true
+    },
+    {
+     "name": "as_crystal",
+     "items": [
+      [
+       52607,
+       1
+      ]
+     ],
+     "density": 0.006,
+     "block": true
+    },
+    {
+     "name": "as_angel",
+     "items": [
+      [
+       52606,
+       1
+      ]
+     ],
+     "density": 0.003,
+     "block": true
+    },
+    {
+     "name": "as_feathers",
+     "items": [
+      [
+       52612,
+       1
+      ]
+     ],
+     "density": 0.01,
+     "block": false
+    }
+   ],
+   "scale": 10,
+   "smooth": 3,
+   "share": 0.34,
+   "width": 3,
+   "colour": "#d9d9ea"
+  },
+  {
+   "key": "cloud",
+   "words": [
+    "cloud",
+    "clouds",
+    "nuvem",
+    "nuvens"
+   ],
+   "role": "area",
+   "source": "brush:cinders heaped cloud",
+   "grounds": [
+    [
+     52533,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "as_feathers",
+     "items": [
+      [
+       52612,
+       1
+      ]
+     ],
+     "density": 0.01,
+     "block": false
+    }
+   ],
+   "scale": 8,
+   "smooth": 3,
+   "share": 0.28,
+   "width": 3,
+   "colour": "#eef6ff"
+  },
+  {
+   "key": "magma_sea",
+   "words": [
+    "brasa",
+    "fornalha",
+    "furnace"
+   ],
+   "role": "water",
+   "source": "brush:cinders drifting magma",
+   "grounds": [
+    [
+     52492,
+     100
+    ]
+   ],
+   "decor": [],
+   "scale": 9,
+   "smooth": 3,
+   "share": 0.25,
+   "width": 3,
+   "colour": "#d8501a"
+  },
+  {
+   "key": "night",
+   "words": [
+    "night",
+    "noite",
+    "stars",
+    "estrelas"
+   ],
+   "role": "water",
+   "source": "brush:cinders starry night below",
+   "grounds": [
+    [
+     52546,
+     100
+    ]
+   ],
+   "decor": [],
+   "scale": 9,
+   "smooth": 3,
+   "share": 0.25,
+   "width": 3,
+   "colour": "#0e1638"
   }
  ],
  "hunts": {

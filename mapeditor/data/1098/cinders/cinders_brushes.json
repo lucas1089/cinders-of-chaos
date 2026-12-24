@@ -657,6 +657,81 @@
    49339,
    49340
   ],
+  "cinders_as_marble_edge": [
+   0,
+   52547,
+   52548,
+   52549,
+   52550,
+   52551,
+   52552,
+   52553,
+   52554,
+   52555,
+   52556,
+   52557,
+   52558
+  ],
+  "cinders_as_cloud_edge": [
+   0,
+   52534,
+   52535,
+   52536,
+   52537,
+   52538,
+   52539,
+   52540,
+   52541,
+   52542,
+   52543,
+   52544,
+   52545
+  ],
+  "cinders_ab_magma_edge": [
+   0,
+   52493,
+   52494,
+   52495,
+   52496,
+   52497,
+   52498,
+   52499,
+   52500,
+   52501,
+   52502,
+   52503,
+   52504
+  ],
+  "cinders_ab_flesh_edge": [
+   0,
+   52506,
+   52507,
+   52508,
+   52509,
+   52510,
+   52511,
+   52512,
+   52513,
+   52514,
+   52515,
+   52516,
+   52517
+  ],
+  "cinders_ab_souls_edge": [
+   0,
+   52519,
+   52520,
+   52521,
+   52522,
+   52523,
+   52524,
+   52525,
+   52526,
+   52527,
+   52528,
+   52529,
+   52530
+  ],
   "cinders_crypt_bone": [
    0,
    50399,
@@ -2131,6 +2206,171 @@
    "optional": "",
    "solo_optional": false,
    "zorder": 3110
+  },
+  "cinders starry night below": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52546,
+     100
+    ]
+   ],
+   "lookid": 52546,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 60
+  },
+  "cinders astral marble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_as_marble_edge",
+     "to": "cinders starry night below"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52532,
+     100
+    ]
+   ],
+   "lookid": 52532,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5400
+  },
+  "cinders heaped cloud": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_as_cloud_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52533,
+     100
+    ]
+   ],
+   "lookid": 52533,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5410
+  },
+  "cinders abyssal basalt": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52490,
+     100
+    ]
+   ],
+   "lookid": 52490,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5420
+  },
+  "cinders smouldering basalt": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52491,
+     100
+    ]
+   ],
+   "lookid": 52491,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5421
+  },
+  "cinders furnace grate": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52531,
+     100
+    ]
+   ],
+   "lookid": 52531,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5422
+  },
+  "cinders drifting magma": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_ab_magma_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52492,
+     100
+    ]
+   ],
+   "lookid": 52492,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5430
+  },
+  "cinders living flesh": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_ab_flesh_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52505,
+     100
+    ]
+   ],
+   "lookid": 52505,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5440
+  },
+  "cinders ice of the drowned souls": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_ab_souls_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52518,
+     100
+    ]
+   ],
+   "lookid": 52518,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5450
   },
   "cinders crypt grave earth": {
    "borders": [

@@ -28,7 +28,7 @@
   };
   const ORDERS = { tema: 'Do tema', onda: 'Onda do centro', implosao: 'Das bordas para o centro', anel: 'Anéis', diagonal: 'Diagonal', cortina: 'De cima para baixo', vento: 'Da esquerda para a direita', espiral: 'Redemoinho', caracol: 'Caracol', espalhado: 'Espalhado', linhas: 'Linhas alternadas', colunas: 'Colunas', xadrez: 'Xadrez', raizes: 'Raízes', passos: 'Por onde se anda', etapas: 'Obra: chão, parede, mobília', portas: 'Das quatro pontas' };
   const SPECIAL = { sorteio: 'Sortear a cada vez', bioma: 'Conforme o bioma' };
-  const BIOMES = { caverna: 'ossos', cripta: 'ossos', ruina: 'pedreiro', pedra: 'pedreiro', escura: 'portal', lava: 'lava', gelo: 'geada', floresta: 'raiz', pantano: 'veneno', deserto: 'areia', ceu: 'graca' };
+  const BIOMES = { caverna: 'ossos', cripta: 'ossos', ruina: 'pedreiro', pedra: 'pedreiro', escura: 'portal', lava: 'lava', gelo: 'geada', floresta: 'raiz', pantano: 'veneno', deserto: 'areia', ceu: 'graca', abismo: 'lava', astral: 'graca' };
   const mix = (a, b, s) => C.hash2(a, b, s); // 0..1
   /** when each tile of a box starts, 0..1; `walk` holds the steps from the entry when the order follows the way */
   function orderOf(name, b, s, walk) {
@@ -110,7 +110,7 @@
     nevoa: { label: 'Névoa', n: 14, v: [0.35, 0], shape: 'nuvem', colours: ['#c8d0d8'], life: 14000 }, esporos: { label: 'Esporos', n: 80, v: [0.2, -0.5], shape: 'luz', colours: ['#8affc0', '#c88aff'], life: 6000 }, areia: { label: 'Areia', n: 300, v: [17, 1.5], shape: 'poeira', colours: ['#e8c98a', '#d8b06a'], life: 1500, fog: 'rgba(216,176,106,.13)' },
     bolhas: { label: 'Bolhas', n: 60, v: [0.1, -1.3], shape: 'bolha', colours: ['#bfeaff'], life: 5200 }, estrelas: { label: 'Poeira de estrelas', n: 90, v: [0, 0.3], shape: 'estrela', colours: ['#fff6c8', '#b9d4ff'], life: 5000, dark: 0.12 }, confete: { label: 'Confete', n: 90, v: [0.4, 2.4], shape: 'confete', colours: ['#ff4a7a', '#ffd23a', '#4ad0ff', '#7aff7a'], life: 6000 },
   };
-  const SKY = { gelo: 'neve', floresta: 'folhas', pantano: 'esporos', deserto: 'areia', lava: 'brasas', ceu: 'estrelas', cripta: 'nevoa', caverna: 'nevoa', escura: 'cinzas' };
+  const SKY = { gelo: 'neve', floresta: 'folhas', pantano: 'esporos', deserto: 'areia', lava: 'brasas', abismo: 'brasas', astral: 'estrelas', ceu: 'estrelas', cripta: 'nevoa', caverna: 'nevoa', escura: 'cinzas' };
   const api = { THEMES, ORDERS, SPECIAL, BIOMES, MOVES, TAIL, WEATHER, SKY, DEFAULTS, QUALITY, orderOf, plan, lengthOf, pickTheme, walkOrder };
   root.ForgeFx = api;
   if (node) { module.exports = api; return; }

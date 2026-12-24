@@ -21,7 +21,7 @@ from .config import ForgeConfig, ensure_under
 from .jobs import JobManager, JobRecord
 
 MAX_SIDE = 8192
-CRAFT_KIND = {"decor": "decor_small", "solid": "decor_large", "tall": "wall", "top": "decor_large", "wall": "hangable", "border": "border", "ground": "ground", "pickup": "item", "stack": "item"}
+CRAFT_KIND = {"decor": "decor_small", "solid": "decor_large", "tall": "wall", "top": "decor_large", "wall": "hangable", "border": "border", "ground": "ground", "void": "ground", "pickup": "item", "stack": "item"}
 FIRSTS = ("first_item", "first_outfit", "first_effect", "first_missile")
 FX_WORDS = {"fire": "fogo", "ice": "gelo", "energy": "energia", "earth": "terra", "holy": "sagrado", "death": "morte", "arcane": "arcano", "physical": "físico"}
 SOUNDS = "client/overlay/modules/game_chaossound/effectsounds.lua"
@@ -254,7 +254,7 @@ class ObjectsStore:
         for row, f, a in cells:
             if not a[..., 3].any():
                 bad.append(f"O quadro {f + 1} da {'linha' if o['cat'] == 'item' else 'direção'} {row + 1} está vazio.")
-        edge = sum(1 for _r, _f, a in cells if o.get("kind") not in ("ground", "border") and (a[0, :, 3].any() or a[:, 0, 3].any()))
+        edge = sum(1 for _r, _f, a in cells if o.get("kind") not in ("ground", "void", "border") and (a[0, :, 3].any() or a[:, 0, 3].any()))
         if edge:
             look.append(f"{edge} quadros encostam em cima ou à esquerda do espaço: veja se a arte não foi cortada.")
         start = 0

@@ -49658,3 +49658,17 @@ Five pieces of the base data had no giver. They drop now, each at 1 in 1000 kill
 
 The star had attack 250 and no level, so a new character could have thrown it. Install step `saelithstar` gives it level 2400 and attack 165,
 which is 0.67 of the level 2160 bow because a thrown weapon attacks every 2 s and a bow every 3 s. It drops at 1 in 5000 kills.
+
+## Abyss and astral heaven (O1121) (areagen_config.lua `tworealms`, step `forgeobjects`, client pair 123)
+
+Two places for the map, drawn by code (client/MANIFEST.md "Abyss and astral heaven (O1121)"). The items are rows `ab_*` and `as_*` of
+`data/items/forge_objects.csv` (52490-52612); step `forgeobjects` installs them when `chaosClientPair` is 123 or more.
+
+- **Area generator.** `areagen_config.lua` `tworealms` holds nine ground families, five edge sets, three walls and the themes `burning_abyss` and
+  `astral_heaven`. `areagen_core.lua` takes them only for a def of one of the two themes and refuses it below pair 123. No other map changes.
+- **Planner.** Six biomes from pair 123: `burning_abyss`, `burning_abyss_cave`, `burning_abyss_hall`, `astral_heaven`, `astral_heaven_cave`,
+  `astral_heaven_hall`. The campaign's world asks for pair 116, so its maps do not offer them yet.
+- **Order.** The magma lies over the basalt and lays its glowing rim on it. The marble hangs its face into the night.
+- **Editors.** Palettes "Cinders abyss" and "Cinders astral heaven", the scenario words `abismo`, `carne`, `almas`, `brasa`, `astral`, `nuvem`,
+  `noite`, and the Forge themes "Abismo em brasa" and "Céu astral".
+- **Tests.** `tests/areagen_tworealms_test.lua` and `tools/area_plan_tworealms_test.py` (`picture BIOME OUT.png` draws a compiled area).

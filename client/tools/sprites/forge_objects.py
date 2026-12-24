@@ -61,6 +61,7 @@ KINDS = {
     'wall': ('Pendurado na parede', 0, HANG, 0, 'notmoveable hangable'),
     'border': ('Borda de chão', 0, ONTOP, 1, 'clip notmoveable'),
     'ground': ('Chão', 1, 0, 0, 'fullground notmoveable'),
+    'void': ('Chão que não se pisa', 1, SOLID | PATH, 0, 'fullground notwalkable notmoveable blockpath'),
     'pickup': ('Item que se pega', 0, PICKUP | MOVE, 0, 'pickupable'),
     'stack': ('Item que empilha', 0, PICKUP | MOVE | STACK, 0, 'stackable pickupable'),
 }
@@ -147,7 +148,7 @@ def object_errors(o):
             out.append('tipo de item desconhecido')
         if not isinstance(p, list) or len(p) != 2 or not all(whole(v, 1, 8) for v in p):
             out.append('os padrões vão de 1 a 8')
-        if o.get('kind') == 'ground' and not whole(o.get('speed'), 1, 1000):
+        if o.get('kind') in ('ground', 'void') and not whole(o.get('speed'), 1, 1000):
             out.append('o chão tem uma velocidade de 1 a 1000')
         if o.get('kind') in ('pickup', 'stack') and not whole(o.get('weight'), 1, 1000000):
             out.append('um item que se pega tem peso')
@@ -338,7 +339,7 @@ def dat_flags(o):
         toks = []
     else:
         toks = KINDS[o['kind']][4].split()
-        if o['kind'] == 'ground':
+        if o['kind'] in ('ground', 'void'):
             toks.append('ground:%d' % o['speed'])
         if o.get('light'):
             toks.append('light:%d:%d' % tuple(o['light']))
