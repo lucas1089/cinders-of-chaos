@@ -1,4 +1,4 @@
-// chaoslogintail.h (server src-patch 0109, client base patch 0270; O1111): size rules, marker, XTEA, round trips.
+// chaoslogintail.h (server src-patch 0109, client base patch 0270; O1112): size rules, marker, XTEA, round trips.
 // g++ -std=c++17 -Wall -Wextra -I DIR server/tools/chaoslogintail_test.cpp -o t && ./t   (ci.yml cuts the header out of the patch)
 #include "chaoslogintail.h"
 

@@ -48344,9 +48344,9 @@ login is one more way in, off until the owner saves the keys of a provider.
 6. The game logs in with the token in the password field. Engine patch 0099 checks a marked password against
    `chaos_login_tokens` only: the account login claims an unused token younger than 60 s once (used_at and a random
    claim read back), the game entry that follows takes the same token for 30 minutes. The token goes to
-   the login as an argument, so no field holds it and the client saves no password for it (O1111).
+   the login as an argument, so no field holds it and the client saves no password for it (O1112).
 
-**A login too long for the RSA block (O1111, src-patch 0109, client base patch 0270).** The game entry puts everything in
+**A login too long for the RSA block (O1112, src-patch 0109, client base patch 0270).** The game entry puts everything in
 one RSA block of 128 bytes. 62 of them are fixed, so account, password and character share 55 bytes, and the token alone
 has 75. A long account with a long password met the same wall: the client refused the login with "too long for this
 server's login protocol". When the block has no room, it carries `chaos-tail1:SIZE` in place of the session string, and
@@ -48399,7 +48399,7 @@ and the patch shape, the whole website flow with a fake provider (state, PKCE, n
 poll once, limits, redirects, CSRF), the client logic (`sociallogin_core_test.lua`), the launcher (providers, the env
 var at start), chaos-ctl.sh and the admin app texts. On 2026-12-24 the
 real client entered the map of a real server (0099 and 0109 built in) with a one-time token, the website's answer faked
-(`tools/ci/login_bytes.py`, the mode `login_bytes` of ui-tour.yml; O1111). Not verified: a real login against Google
+(`tools/ci/login_bytes.py`, the mode `login_bytes` of ui-tour.yml; O1112). Not verified: a real login against Google
 and Discord, and the system browser opening from the real client.
 
 ### Setup do dono (pt-BR)

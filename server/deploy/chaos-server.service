@@ -29,7 +29,10 @@ WorkingDirectory=/opt/chaos/server
 EnvironmentFile=/etc/chaos/chaos.env
 ExecStart=/opt/chaos/server/tfs
 Restart=always
-RestartSec=5
+# goal (gate B14, owner 2026-12-22): the engine starts again at most 7 s after a crash. The crash record below runs first
+# and waits for its alert at most 3 s (chaos_crashlog.sh, curl -m 3), so 3 s here leaves 1 s of slack
+# (chaos_units_test.py holds the sum). The map load comes after the start and is not part of the 7 s.
+RestartSec=3
 # after an unclean stop (crash, signal, kill): keep the last 200 log lines in /var/log/chaos/crashes/ and post an alert
 # when CHAOS_ALERT_WEBHOOK is set; "+" runs it as root so it can write there. A clean stop (daily server save,
 # systemctl stop) records nothing. A hang (alive but stuck) is caught by chaos-watchdog.timer.

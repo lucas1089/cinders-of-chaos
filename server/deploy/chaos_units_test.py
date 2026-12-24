@@ -12,15 +12,20 @@ The automatic daily update (O767): its two services and timers (commands, timeou
 The failsafe (O830): the watchdog service never stops its timer (no start rate limit, a timeout, optional env file, state
 directory, sandbox kept), the timer every minute without catch-up, the database drop-in Restart=on-failure.
 
+The restart after a crash (gate B14, owner 2026-12-22: at most 7 s): the alert's time limit in chaos_crashlog.sh plus
+RestartSec leaves 1 s of slack, and the script is run against a webhook that never answers.
+
 usage: python3 -I server/deploy/chaos_units_test.py
 """
 import glob
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
 import testskip  # noqa: E402
 
@@ -162,6 +167,36 @@ if len(stop) == 1:
         check(rc == 0 and out == '' and 'crash record skipped' in err, 'unknown user or group: refused (fails closed)')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+# gate B14: the engine starts again at most 7 s after a crash. systemd runs the crash record first (its alert waits for the
+# webhook), then RestartSec
+GOAL = 7
+rs = [l for l in srv if l.startswith('RestartSec=')]
+crashlog = os.path.join(HERE, '..', 'tools', 'chaos_crashlog.sh')
+cap = re.findall(r'^\s*curl .*-m (\d+) ', open(crashlog, encoding='utf-8').read(), re.M)
+check('Restart=always' in srv and len(rs) == 1 and re.match(r'RestartSec=\d+$', rs[0]) and len(cap) == 1,
+      'chaos-server.service: Restart=always, one RestartSec in seconds, one alert limit: %r %r' % (rs, cap))
+if len(rs) == 1 and len(cap) == 1:
+    total = int(rs[0].split('=')[1]) + int(cap[0])
+    check(total <= GOAL - 1, 'crash restart: %d s of alert and RestartSec, goal %d s with 1 s of slack' % (total, GOAL))
+    if testskip.which('curl'):
+        # a webhook that takes the connection and never answers
+        hole = socket.socket()
+        hole.bind(('127.0.0.1', 0))
+        hole.listen(1)
+        tmp = tempfile.mkdtemp()
+        try:
+            env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'SERVICE_RESULT': 'signal', 'EXIT_CODE': 'killed',
+                   'EXIT_STATUS': 'KILL', 'CHAOS_CRASH_DIR': tmp, 'CHAOS_SERVER_LOG': os.path.join(tmp, 'server.log'),
+                   'CHAOS_ALERT_WEBHOOK': 'http://127.0.0.1:%d/' % hole.getsockname()[1]}
+            t0 = time.monotonic()
+            r = subprocess.run(['/bin/sh', crashlog], env=env, capture_output=True, text=True, timeout=60)
+            took = time.monotonic() - t0
+            check(r.returncode == 0 and len(os.listdir(tmp)) == 1, 'crash record with a dead webhook: %r' % (r,))
+            check(took + int(rs[0].split('=')[1]) <= GOAL, 'crash restart with a dead webhook: %.1f s before RestartSec' % took)
+        finally:
+            hole.close()
+            shutil.rmtree(tmp, ignore_errors=True)
 
 # systemd's own parser, when available (unknown directives, bad values; missing binaries are not our business here)
 if testskip.which('systemd-analyze'):

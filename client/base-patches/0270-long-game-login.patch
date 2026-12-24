@@ -1,4 +1,4 @@
-# Chaos: a game login whose credentials do not fit the RSA block (O1111, client/BASE.md "0270"; after 0001-0269).
+# Chaos: a game login whose credentials do not fit the RSA block (O1112, client/BASE.md "0270"; after 0001-0269).
 # The one-time token of the Google / Discord login (75 characters) made every such login stop at "Your login data is too long
 # for this server's login protocol." after the character list. Now the session string goes after the block, encrypted with the
 # XTEA key that lies inside the block, and the block names its size (src/client/chaoslogintail.h, the same file as in server
@@ -194,7 +194,7 @@
 -  msg:addU32(generateAstraClientSignature(operatingSystem, protocolVersion, self:getXteaKey(), 0, 0))
 -  msg:addString(AstraLoginCapabilitiesMarker)
 -  msg:addU8(AstraLoginCapabilityDailyReward)
-+  -- Cinders of Chaos (base patch 0270, O1111): these 11 bytes only when the block has room. Our server does not read them,
++  -- Cinders of Chaos (base patch 0270, O1112): these 11 bytes only when the block has room. Our server does not read them,
 +  -- and the one-time token of a provider login with a name of 22 to 32 letters needs their place
 +  if g_crypt.rsaGetSize() - (msg:getMessageSize() - offset) >= 11 then
 +    msg:addString(AstraClientMarker)

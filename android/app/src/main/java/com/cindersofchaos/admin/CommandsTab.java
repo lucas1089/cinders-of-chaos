@@ -277,7 +277,6 @@ final class CommandsTab {
         buildHouseFix();
         buildHouseStore();
         buildWorld();
-        buildLaunchWipe();
         buildSpawnData();
         buildRealmSwap();
         buildReloadFile();
@@ -2487,8 +2486,8 @@ final class CommandsTab {
             name.setError(null);
             a.confirm("Instalar o mundo " + Ui.value(name).trim() + "?", "O servidor para (os jogadores caem, tudo é salvo) "
                     + "e o mapa base sai do config.lua. Os eventos do mapa base que usam posições dele são desligados. "
-                    + "O servidor FICA DESLIGADO: rode Itens das casas e o wipe de "
-                    + "lançamento antes de ligar. Os arquivos trocados vão para world-backups. Veja antes em Conferir mundo.",
+                    + "O servidor FICA DESLIGADO: rode Itens das casas e, pelo shell da VPS, "
+                    + "o wipe de lançamento antes de ligar. Os arquivos trocados vão para world-backups. Veja antes em Conferir mundo.",
                     "Instalar", true, () -> world("Instalar mundo", cmd, 1200, null));
         });
         MaterialButton revert = ui.secondary("Voltar ao mapa anterior", 0);
@@ -2503,24 +2502,6 @@ final class CommandsTab {
                 + "Instalar mundo também desliga os eventos do mapa base, mesmo num mundo já instalado."),
                 ui.gap(8));
         add(c, 0).more((View) install.getParent());
-    }
-
-    // the launch wipe (chaos-ctl.sh launch-wipe [--write], docs/LAUNCH.md section 7): every character goes, the accounts stay
-    private void buildLaunchWipe() {
-        MaterialCardView c = ui.titledCard("Wipe de lançamento");
-        LinearLayout b = Ui.body(c);
-        b.addView(ui.help("Apaga todos os personagens e o progresso deles (itens, casas, guildas, mercado, ranking). As contas "
-                + "ficam: login, senha, pagamentos, banimentos e logins do Google / Discord. O premium volta a 0 e cada conta "
-                + "recebe de volta as coins que comprou."));
-        MaterialButton dry = ui.secondary("Ver o que sai", 0);
-        dry.setOnClickListener(v -> ctl("Wipe: o que sai", "launch-wipe", 300, null));
-        MaterialButton run = ui.danger("Fazer o wipe", 0);
-        run.setOnClickListener(v -> a.confirm("Apagar todos os personagens?", "Faz um backup, para o servidor (os jogadores "
-                + "caem), apaga os personagens e todo o progresso e liga o servidor de novo se estava ligado. As contas ficam. "
-                + "Não dá para desfazer pelo app: só voltando o backup.", "Apagar tudo", true,
-                () -> ctl("Wipe de lançamento", "launch-wipe --write", 1800, null)));
-        b.addView(ui.evenRow(dry, run), ui.gap(8));
-        add(c, 0);
     }
 
     private void world(String what, String args, int timeout, java.util.function.Consumer<WorldInfo.Result> then) {

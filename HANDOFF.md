@@ -1,24 +1,28 @@
 # Cinders of Chaos | Status e Handoff
 
-Atualizado em **2026-12-22** (`main` em `acf66bfba`, PR #865).
+Atualizado em **2026-12-23**, à noite (`main` em `caf87e895`, PR #910).
 Consulte também [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [docs/BETA.md](docs/BETA.md) e [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Estado atual
-- Branch `main`: `acf66bfba`. Os PRs abertos estão logo abaixo.
+- Branch `main`: os PRs abertos estão logo abaixo.
+- **Regra do dono (23/12):** mergear cada PR assim que ele ficar verde.
 - Beta previsto para **29/01/2027 às 14h** (encerra **28/02/2027 às 23h**). O dono mudou a janela em 22/12/2026. Congelamento de features: **08/01/2027 23:59**.
 - **Continuam abertos: F1, F2, F3, F4, F6, S4, S6, B5, B9 e o par 122.** A B3 fechou em 22/12 e o F5 em 23/12. Nenhum resultado abaixo fecha um deles.
 - **A equipe do beta é só o dono**, nos três papéis (22/12/2026). O dono aprovou o horário e o texto aos jogadores (docs/BETA.md seção 10).
 - **As matrizes completas da campanha estão pausadas.** O bot não serve para medir a dificuldade.
 - **Cinders Forge** na `main`. Rode `python3 -I tools/forge/forge.py` e abra `http://127.0.0.1:8765`. Configure `base_dir` e `pair_dir` na aba **Ajustes**. Detalhes em [tools/forge/README.md](tools/forge/README.md).
 
-## PRs abertos em 22/12, à noite
-- **#863**: concessão das moedas de teste do beta (B3).
-- **#864**: correções de janelas do cliente.
-- **#867**: projéteis 3x3 das magias novas na linha do tiro (F2).
-- **#868**: nomes de lugar da campanha em inglês.
+## PRs abertos em 23/12, à noite
 - **#869**: retorno do login social e entrada no mapa, no UI tour.
-- **#870**: bot da campanha com kit de jogador novo e luta com recuo (F1).
-- **#871**: checagens do CLAUDE.md que a CI não rodava (B6).
+- **#914** (rascunho): mapas da campanha maiores e irregulares (O1110). Ele muda todos os lugares do mundo. Os resultados do F1 abaixo são do mapa de antes e não se comparam com runs depois dele.
+
+## PRs integrados em 23/12
+- **Portões**: #895 (F5, fenda vencida por bot), #867 (F2, tiros na linha certa, src-patch 0107), #881 (F2, cinco figuras trocadas), #870 e #913 (bot da campanha), #910 (F2 e F1, provas do bot).
+- **Prontidão do beta**: #866 e #880 (B3, janela e equipe), #863 (B3, moedas de teste), #876 (B11, teste do título), #871, #879 e #882 (B6), #877 (B13, ensaio de backup).
+- **Jogo**: #907 (arma branca usa a melhor perícia), #908 (DPS na janela do item), #894 (caçadas de 700 a 2500), #905 (cidades e monstros mais bonitos), #868 e #878 (textos), #911 e #912 (itens, monstros e rascunho de novidades).
+- **Cliente e site**: #864, #899, #902 (WASD e setas andam), #904 (texto mais legível), #901 (site novo).
+- **Cinders Forge**: #875, #883 a #893, #897, #898, #900, #906.
+- **Bot do Discord**: #903 e #909 (canal de sugestões).
 
 ## PRs integrados em 22/12 depois do #842
 - **F2, magias novas**: #845 (cura só conta com o bot ferido), #855 (projéteis novos de `265` e `382`), #854 (portão e critério das figuras), #860 (`craft_check.py` lê todos os quadros, com lista de exceções), #862 (sonda da `257` e da `396`), #856 (figuras aprovadas valem com "Efeitos em HD" ligado).
@@ -101,7 +105,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - Run anterior: [51113523442](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51113523442) (`51e09fcda`), com 11 PASS e 10 FAIL. Nove curas ficaram sem prova, com o bot de vida cheia.
 - **Correção do run [51066658829](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51066658829)** (`5bab8ebc7`, 15 PASS, 1 FAIL, 5 SKIP): a sonda aceitava cura com a vida cheia. Exigindo vida recuperada no servidor, **185 cai para 176** (ao menos um bot) e **183 cai para 175** (todos os bots que tentaram).
 - O run [51136897045](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51136897045) rodou no modo guided e não serve como prova.
-- **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. Em 22/12 ele trocou as figuras de `265` e `382` (PR #855) e de `353`, `361`, `396`, `414` e `420`, e aceitou as 21 exceções ao `craft_check.py`. Falta gravar as sete de novo e o dono confirmar no jogo.
+- **Aprovação visual do dono**: **21/21 classes e 189/189 magias**, no Par 121 com HD desligado. Em 22/12 ele trocou as figuras de `265` e `382` (PR #855) e de `353`, `361`, `396`, `414` e `420`, e aceitou as 21 exceções ao `craft_check.py`. As sete foram gravadas de novo em 23/12 (run 51452825369). Falta o dono confirmar no jogo.
 - **Critério das figuras**: `craft_check.py` na arte enviada, lendo todos os quadros, mais a aprovação do dono. `sprite_quality.py` e `style_check.py` saíram.
 - Runs dos vídeos, 21 figuras na lista de exceções, todas aceitas, e limitação com HD ligado: [docs/FIGURAS_MAGIAS_F2.md](docs/FIGURAS_MAGIAS_F2.md).
 
@@ -118,7 +122,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 
 ## Chaves e pendências do Beta
 - `pvp_optin_config.lua`: `enabled = true` (F4). Falta a sessão humana no pacote do beta.
-- `beta_config.lua`: `enabled = true`, ainda com a janela antiga, `2027-01-29 15:00` a `2027-02-21 23:00`. Falta entrar a nova, `2027-01-29 14:00` a `2027-02-28 23:00`, em PR separado (B11: confirmar ao vivo em `chaos_beta_testers`).
+- `beta_config.lua`: `enabled = true`, com a janela certa, `2027-01-29 14:00` a `2027-02-28 23:00` (#880). O B11 fechou na CI em 23/12: no run [51472053981](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51472053981) (`52bee6d85`), só quem entrou na janela ganhou o título, e as 500 moedas saíram uma vez por conta.
 - `altar_config.lua`: `enabled = false` (F3, falta a sessão da equipe no cliente).
 - `wandering_paths_config.lua`: `enabled = false` (F6). O NPC Pathwarden some junto com a chave (#807). O teste `wandering_paths` ao vivo segue pendente.
 - **F2 e par 122**: `PAIR_ASSETS = 121`, `PAIR_MEGA5 = 122`, `PAIR_DONOR2 = 122`. Falta montar, aprovar e publicar o par 122.
@@ -126,17 +130,19 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - **S6 (nota de patch do beta)**: rascunho bilíngue `_2027-01-29.md` e `_2027-01-29.pt-br.md` em `server/data/patchnotes/`, oculto por `_` (#803). O CI confere o glossário (#805). Falta revisar após 08/01, renomear e ver abrir na primeira entrada.
 - **B9 (pagamentos desligados)**: código pronto. `beta_config.lua` tem `payments = false` (#807) e o `pay-set` sincroniza o item Doar do site (#811). Falta a conferência no app e no site instalado.
 - **B3, fechada em 22/12/2026**: janela nova, equipe só com o dono, horário e texto aos jogadores aprovados, `beta_mode` desligado, 500 moedas de teste por conta, sem o cron das moedas.
-- **Decidido em 22/12, falta o código**: meta de 7 segundos para o jogo voltar depois de uma queda (B14). O botão de wipe sai do app.
+- **B14**: depois de uma queda, o motor liga de novo em até 7 segundos: no máximo 3 do aviso e 3 de espera. O mapa carrega depois. Falta medir no host do beta.
+- **Wipe**: o botão saiu dos dois apps. O wipe é um passo de shell na VPS (docs/BETA.md seção 9). O app precisa de um release novo para o botão sumir do celular.
 - **Pós-beta**: o lançamento em fevereiro não cabe mais. Datas pendentes do dono em docs/planejamento/POS_BETA.md.
-- **Bloqueios humanos/VPS**: `B1, B2, B5, B7–B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
+- **Bloqueios humanos/VPS**: `B1, B2, B5, B7 a B10, B12 a B16` em [docs/BETA_READINESS.md](docs/BETA_READINESS.md).
 
 ## Próximos passos ao retomar
 1. **F5**: feito em 23/12 (#895). Um Mystic de nível 100 venceu a fenda com equipamento dado pelo teste, run [51403989508](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51403989508).
-2. **F2**: a `257` e a `396` já passaram ao vivo (run 51434296857). Falta gravar `265`, `382`, `353`, `361`, `396`, `414` e `420` de novo, mais as magias com a posição do tiro corrigida, e o dono confirmar no jogo.
+2. **F2**: a `257` e a `396` já passaram ao vivo (run 51434296857). As sete figuras trocadas foram gravadas de novo no run [51452825369](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51452825369). Falta o dono confirmar no jogo. As magias com a posição do tiro corrigida estão no item 5.
 3. **F1**: a meta mínima do bot saiu na 5ª matriz (run 51402979877): Prólogo 15/15 e o Ato I inteiro por ao menos um bot. Falta decidir se vale um bot só do Prólogo ao fim do Ato I, e a sessão humana.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
-5. **S4 e B5**: ver a fila num cliente, com uma pessoa. Rodar o ensaio de 300 bots no host do beta.
-6. **Dono**: datas do pós-beta, conferência do B9, F6 fora ou dentro do beta e infraestrutura (B1 a B16).
+5. **Vídeos do F2**: gravar as magias com a posição do tiro corrigida. Precisa de um pacote `winpkg` mais novo que o 173, que é anterior ao #867.
+6. **S4 e B5**: ver a fila num cliente, com uma pessoa. Rodar o ensaio de 300 bots no host do beta.
+7. **Dono**: datas do pós-beta, conferência do B9, F6 fora ou dentro do beta e infraestrutura (B1 a B16).
 
 ## Observações do ambiente
 - Clientes em `unity/` e `client/android/` estão pausados. App admin em `android/` segue ativo.

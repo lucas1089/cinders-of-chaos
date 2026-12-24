@@ -74,7 +74,7 @@ class LoginTest(unittest.TestCase):
         self.assertCountEqual(out, ['client: opened', 'client: process timeout'])
 
     def test_only_the_map_passes(self):
-        # the refusal of before O1111 (the message box after the list) and the emptied token must fail again
+        # the refusal of before O1112 (the message box after the list) and the emptied token must fail again
         case = probe.CASES[2]
         end = {'steps': probe.expected(case)}
 

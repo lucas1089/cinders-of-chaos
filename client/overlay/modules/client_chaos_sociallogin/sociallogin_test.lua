@@ -1,6 +1,6 @@
 -- luajit sociallogin_test.lua && lua5.3 sociallogin_test.lua (from the repository root or this folder)
 -- The glue of sociallogin.lua on a fake engine: a done login reaches the stock login with the account and the one-time
--- token (O1111: the field was emptied before the scheduled login read it), and the token is never saved.
+-- token (O1112: the field was emptied before the scheduled login read it), and the token is never saved.
 -- The stock login below keeps the three rules of the base's entergame.lua that matter here: doLogin only schedules
 -- performLogin, an argument wins over its field, and a password goes to the settings only without a gtoken.
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'

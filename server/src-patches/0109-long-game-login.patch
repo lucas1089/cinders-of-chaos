@@ -1,4 +1,4 @@
-# Game login whose credentials do not fit the RSA block (O1111, server/README.md "Login with Google or Discord (O903)").
+# Game login whose credentials do not fit the RSA block (O1112, server/README.md "Login with Google or Discord (O903)").
 # The game login is one RSA block of 128 bytes: 62 are fixed, the session string (account, password, authenticator token and
 # its time) and the character name share 66. The one-time token of the Google / Discord login has 75 characters, so that
 # login reached the character list and never the map; a long account, password and character name together failed the same way.

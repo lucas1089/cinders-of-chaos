@@ -2564,7 +2564,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/oauth_login_patch_test.py
 
-      - name: Login too long for the RSA block (src-patch 0109, client base patch 0270, O1111)
+      - name: Login too long for the RSA block (src-patch 0109, client base patch 0270, O1112)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/login_tail_patch_test.py
 

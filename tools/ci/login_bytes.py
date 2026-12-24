@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 GAME = Path('game')
 MESSAGE = "Your login data is too long for this server's login protocol."
 # path, account, credential, character. Every one enters the map: up to 55 bytes inside the RSA block, a longer one with
-# its session string behind it (O1111, src-patch 0109 and client base patch 0270). 75 is the token of a provider login.
+# its session string behind it (O1112, src-patch 0109 and client base patch 0270). 75 is the token of a provider login.
 CASES = (
     ('direct', 8, 12, 8),
     ('direct', 12, 23, 20),

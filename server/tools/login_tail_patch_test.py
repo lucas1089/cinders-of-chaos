@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard for engine src-patch 0109 and client base patch 0270: a game login whose credentials do not fit the RSA block (O1111).
+"""Guard for engine src-patch 0109 and client base patch 0270: a game login whose credentials do not fit the RSA block (O1112).
 
 server/README.md "Login with Google or Discord (O903)". Checks:
   * one patch of each number, the files they touch, every hunk with as many context lines before as after,
