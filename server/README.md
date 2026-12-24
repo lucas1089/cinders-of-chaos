@@ -309,6 +309,8 @@ server/
   src-patches/0109-long-game-login.patch   engine: a game login whose credentials do not fit the 128 byte RSA block
                                       (see "Login with Google or Discord (O903)"; header src/chaoslogintail.h,
                                       tools/chaoslogintail_test.cpp, tools/login_tail_patch_test.py)
+  src-patches/0110-pair-key-limit.patch   engine: at most 20 sprite key answers an account and 100 an address in an hour,
+                                          every key sent in the client guard log (O1127)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -45815,6 +45817,44 @@ request, the wrap and the fingerprint equal the client's bytes, the request pars
 `client/tools/encrypt_pair_test.py` (the format), `chaos_ctl_test.py` `test_pair_key`. Applied with `--fuzz=0` after
 `0001`-`0097` to the base tree; the changed files pass `g++ -fsyntax-only` there. The engine was not built and linked,
 and no client has logged in through it yet.
+
+### Encrypted release: the live login, the publish lock, the leak check (O1126)
+
+**Live login in CI.** `.github/workflows/pair-key-live.yml` (a pull request that touches the key, the pair files or the packing, or by
+hand; about an hour) builds the main client with `CHAOS_REQUIRE_PAIR_KEY=ON` and `CHAOS_OBFUSCATE=ON`, encrypts the live pair with a
+throwaway key, packs it with its volumes as players get it, and logs in on a real server (`unity_live_check.sh --serve-only`,
+`UL_PAIR_KEY_DIR`). `tools/ci/pair_login.sh` starts the client four times: no key and a wrong key on the server are refused with a
+message on the screen, the right key enters the game and draws the map, also right after the wrong one with no restart. The test
+script `tools/ci/pair_login.lua` replaces `test_loottour` in the CI tree only. Artifact `pair-login`: report, logs, one picture a case.
+
+**Publish lock.** `publish_client_update.sh` asks `client/tools/pair_key_check.py` (no third-party module) whether
+`/etc/chaos/pair_keys/N` opens the package's pair files. The header's key check answers it, no key is printed. Words:
+`pair-key-missing`, `pair-key-different`, `pair-key-refused`; nothing is published then. `pair-open`: the live client is encrypted and
+the package is not (`CHAOS_ALLOW_OPEN_PAIR=1` for a decided step back).
+
+**The build asks by itself.** `chaos-ctl.sh engine-build start` (the app's buttons and the daily preparation) sends `encrypt_pair` and
+`obfuscate` when the VPS holds the key of the branch's `PAIR_ASSETS`, prints `encrypt_pair=yes|no`, and asks for a new client number
+when the encryption goes on. With an encrypted client live and no key for a new pair it refuses (`pair-key-missing`).
+
+**Accepted builds.** `server/deploy/chaos_guard_builds.py add CONFIG N` puts a client build into `clientGuardBuilds`;
+`chaos_kit_update.sh` calls it with the release's build before the server starts, `publish_client_update.sh` after publishing.
+
+**Leak check.** `client/tools/check_client_leaks.py` runs on the client tree of `windows-package.yml` (Windows and Linux) before it is
+packed: no guard key or pair key in any form, no private key block, token or database password, no private file name, no open
+sprite in an encrypted build. Tests: `check_client_leaks_test.py`, `publish_client_update_test.py`, `chaos_kit_update_test.py`,
+`chaos_ctl_test.py --one test_engine_build`.
+
+### Limit of the key requests (O1127, engine `src-patches/0110-pair-key-limit.patch`)
+
+A client asks for the pair key once per start and keeps it for later logins. config.lua, all optional: `pairKeyMaxPerAccount` (20)
+and `pairKeyMaxPerIp` (100) answers within `pairKeyWindow` (3600 s), then the login of a client that asks is refused for
+`pairKeyBlock` (3600 s) with "Too many game starts. Please wait N minutes and try again." A client that already holds the key does
+not ask, so a relog is never refused. 0 turns a limit off. Raise `pairKeyMaxPerIp` for an event where many players share one address.
+
+Every key sent, every refusal and every limit reached is a line of the client guard log (`clientGuardLogFile`) with the account and the
+address. The console gets `[Pair key limit] ...` without a name, and `server/tools/chaos_health.py` posts it to the staff webhook within
+five minutes. The counts are in memory: a restart clears them. Test: `server/tools/pair_key_limit_patch_test.py`; the changed files
+pass `g++ -fsyntax-only` on the real source in CI. Not run on a live server yet.
 
 ### The pair volumes and the key (O904)
 

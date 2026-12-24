@@ -1,0 +1,100 @@
+# Limits on the sprite pair key answers (O1127, server/README.md "Limit of the key requests (O1127)"; the key: 0098).
+# A client asks for the key once per start. A stolen or borrowed account that asks again and again is no player, so:
+#   * after pairKeyMaxPerAccount (20) answers to one account or pairKeyMaxPerIp (100) to one address within pairKeyWindow
+#     (3600 s), the login of a client that asks is refused for pairKeyBlock (3600 s) with "Too many game starts ...".
+#     A client that already holds the key does not ask, so a relog is never refused. 0 turns a limit off.
+#   * every key sent, every refusal and every limit reached is a line of the client guard log (account and address); the
+#     console gets one line without a name, which server/tools/chaos_health.py posts to the staff.
+# The counting is LoginLimit::Limiter of 0047 (server/tools/loginlimit_test.cpp) on an instance of its own.
+# Test: server/tools/pair_key_limit_patch_test.py. Applies with --fuzz=0 after 0001-0109.
+diff --git a/src/configmanager.h b/src/configmanager.h
+--- a/src/configmanager.h
++++ b/src/configmanager.h
+@@ -164,6 +164,10 @@
+ 			LOGIN_FAIL_MAX_PER_ACCOUNT,
+ 			LOGIN_FAIL_WINDOW,
+ 			LOGIN_FAIL_BLOCK,
++			PAIR_KEY_MAX_PER_ACCOUNT, // Chaos (patch 0110): limits of the sprite pair key answers
++			PAIR_KEY_MAX_PER_IP,
++			PAIR_KEY_WINDOW,
++			PAIR_KEY_BLOCK,
+ 			PACKET_COMPRESSION_MIN, // Chaos (patch 0069): smallest body that is compressed
+ 			PACKET_COMPRESSION_LEVEL, // Chaos (patch 0069): zlib level 1-9
+ 			PRE_AUTH_MAX_PER_IP, // Chaos (patch 0067): pre-auth connection limits
+diff --git a/src/configmanager.cpp b/src/configmanager.cpp
+--- a/src/configmanager.cpp
++++ b/src/configmanager.cpp
+@@ -357,6 +357,13 @@
+ 	integer[LOGIN_FAIL_MAX_PER_ACCOUNT] = getGlobalNumber(L, "loginFailMaxPerAccount", 50);
+ 	integer[LOGIN_FAIL_WINDOW] = getGlobalNumber(L, "loginFailWindow", 600);
+ 	integer[LOGIN_FAIL_BLOCK] = getGlobalNumber(L, "loginFailBlock", 900);
++	// Chaos (patch 0110): a client asks for the sprite pair key once per start. After pairKeyMaxPerAccount answers to one
++	// account, or pairKeyMaxPerIp to one address, within pairKeyWindow seconds, the login of a client that asks is refused
++	// for pairKeyBlock seconds. 0 turns a limit off
++	integer[PAIR_KEY_MAX_PER_ACCOUNT] = getGlobalNumber(L, "pairKeyMaxPerAccount", 20);
++	integer[PAIR_KEY_MAX_PER_IP] = getGlobalNumber(L, "pairKeyMaxPerIp", 100);
++	integer[PAIR_KEY_WINDOW] = getGlobalNumber(L, "pairKeyWindow", 3600);
++	integer[PAIR_KEY_BLOCK] = getGlobalNumber(L, "pairKeyBlock", 3600);
+ 	// Chaos (patch 0067): limits on connections that have not logged in yet (src/chaospreauth.h, server/README.md
+ 	// "Pre-auth connection limits"). 0 turns a limit off (preAuthDeadline 0: no deadline).
+ 	integer[PRE_AUTH_MAX_PER_IP] = getGlobalNumber(L, "preAuthMaxPerIp", 5);
+diff --git a/src/protocollogin.cpp b/src/protocollogin.cpp
+--- a/src/protocollogin.cpp
++++ b/src/protocollogin.cpp
+@@ -52,6 +52,23 @@
+ 	}
+ }
+ 
++// Chaos (patch 0110): the limits of the sprite pair key answers, on the limiter of src/loginlimit.h with counts of its own
++static LoginLimit::Settings pairKeyLimitSettings()
++{
++	LoginLimit::Settings s;
++	s.maxPerIp = static_cast<uint32_t>(std::max<int64_t>(0, g_config.getNumber(ConfigManager::PAIR_KEY_MAX_PER_IP)));
++	s.maxPerAccount = static_cast<uint32_t>(std::max<int64_t>(0, g_config.getNumber(ConfigManager::PAIR_KEY_MAX_PER_ACCOUNT)));
++	s.windowSec = static_cast<uint32_t>(std::max<int64_t>(1, g_config.getNumber(ConfigManager::PAIR_KEY_WINDOW)));
++	s.blockSec = static_cast<uint32_t>(std::max<int64_t>(1, g_config.getNumber(ConfigManager::PAIR_KEY_BLOCK)));
++	return s;
++}
++
++static LoginLimit::Limiter& pairKeyLimiter()
++{
++	static LoginLimit::Limiter limiter;
++	return limiter;
++}
++
+ void ProtocolLogin::getCharacterList(const std::string& accountName, const std::string& password, const std::string& token, uint16_t version, const std::shared_ptr<Account>& checkedAccount, uint32_t clientId, const std::string& guardReason, const std::string& pairRequest, const std::string& xtea16)
+ {
+ 	if (!checkedAccount) {
+@@ -91,6 +108,16 @@
+ 	// made with the client guard key; before the character list, whose outfits the client draws with the pair
+ 	const ChaosPairKey::Request pairReq = ChaosPairKey::parseRequest(reinterpret_cast<const uint8_t*>(pairRequest.data()), pairRequest.size());
+ 	if (pairReq.present) {
++		// Chaos (patch 0110): too many answers to this account or address already
++		auto keyConnection = getConnection();
++		const uint32_t keyIp = keyConnection ? keyConnection->getIP() : 0;
++		if (const uint32_t wait = pairKeyLimiter().blockedFor(keyIp, accountName, time(nullptr), pairKeyLimitSettings())) {
++			ClientGuard::log("sprite pair key: over the limit", keyIp, accountName, "", clientId, fmt::format("pair {:d}, {:d} s left", pairReq.pair, wait));
++			const uint32_t minutes = (wait + 59) / 60;
++			disconnectClient(fmt::format("Too many game starts. Please wait {:d} {:s} and try again.", minutes, minutes == 1 ? "minute" : "minutes"), version);
++			return;
++		}
++
+ 		uint8_t status = ChaosPairKey::Refused;
+ 		const std::string body = ChaosPairKey::answer(ClientGuard::guardKeys(), g_config.getString(ConfigManager::PAIR_KEY_DIR), xtea16,
+ 		                                              accountName, ClientGuard::buildOf(clientId), pairReq,
+@@ -101,6 +128,15 @@
+ 			auto connection = getConnection();
+ 			ClientGuard::log(status == ChaosPairKey::NoKey ? "sprite pair key: none for this pair" : "sprite pair key refused",
+ 			                 connection ? connection->getIP() : 0, accountName, "", clientId, fmt::format("pair {:d}", pairReq.pair));
++		} else {
++			// Chaos (patch 0110): every key that goes out is written down; the console line names nobody (server/tools/chaos_health.py
++			// posts it to the staff), the client guard log does
++			ClientGuard::log("sprite pair key: sent", keyIp, accountName, "", clientId, fmt::format("pair {:d}", pairReq.pair));
++			const std::string note = pairKeyLimiter().record(keyIp, accountName, false, time(nullptr), pairKeyLimitSettings());
++			if (!note.empty()) {
++				ClientGuard::log("sprite pair key: limit reached", keyIp, accountName, "", clientId, note);
++				std::cout << "[Pair key limit] " << note << " blocked: too many sprite key requests (who: the client guard log)" << std::endl;
++			}
+ 		}
+ 	}
+ 

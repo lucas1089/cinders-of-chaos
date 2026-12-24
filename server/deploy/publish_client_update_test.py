@@ -604,7 +604,13 @@ sys.exit(22)
         se = os.path.join(zips, 'split_enc.zip')
         index = make_packed_zip(se, tmp, public, url, package=15, shards='only', launcher=True, split=True,
                                 pair_key=bytes(range(40, 72)))
+        vkeys = os.path.join(tmp, 'vol_pair_keys')   # O1126: published only where the login server has the pair's key
+        os.makedirs(vkeys)
+        with open(os.path.join(vkeys, '106'), 'wb') as f:
+            f.write(bytes(range(40, 72)))
         r = run('--version', '87', se, extra={'CHAOS_UPDATE_URL': purl})
+        check(r.returncode != 0 and 'pair-key-missing' in r.stderr and payload()['version'] == 86, 'no key, nothing published: ' + r.stderr)
+        r = run('--version', '87', se, extra={'CHAOS_UPDATE_URL': purl, 'CHAOS_PAIR_KEY_DIR': vkeys})
         m = payload()
         names = sorted(f['path'] for f in (m.get('native') or {}).get('files', []))
         check(r.returncode == 0 and verify() and len([n for n in names if n.startswith('chaos_things_')]) >= 2,
@@ -673,8 +679,58 @@ sys.exit(22)
         check(r.returncode == 0 and os.path.isfile(hpath) and json.load(open(hpath)) == doc,
               'the hardening manifest is published: ' + r.stdout + r.stderr)
         check('hardening: anti_debug, pair_key' in r.stdout, 'its protections are printed: ' + r.stdout)
+        # O1126: the live client says it is encrypted: a package with open sprites is refused unless it is asked for
         r = run('--version', '93', good, extra=env_apk)
+        check(r.returncode != 0 and 'pair-open' in r.stderr and payload()['version'] == 92, 'no step back to open sprites: ' + r.stderr)
+        r = run('--version', '93', good, extra=dict(env_apk, CHAOS_ALLOW_OPEN_PAIR='1'))
         check(r.returncode == 0 and not os.path.exists(hpath), 'a package without it removes the old one')
+        # O1126: an encrypted pair goes out only when the key of this server opens it (throwaway keys)
+        pairdir = os.path.join(tmp, 'pairplain')
+        os.makedirs(pairdir)
+        with open(os.path.join(pairdir, 'Tibia.dat'), 'wb') as f:
+            f.write(os.urandom(4000))
+        with open(os.path.join(pairdir, 'whole.spr'), 'wb') as f:
+            f.write(spr_bytes())
+        spr_shards.main(['split', os.path.join(pairdir, 'whole.spr'), pairdir, '--name', 'Tibia'])
+        os.remove(os.path.join(pairdir, 'whole.spr'))
+        kp, other = os.urandom(32), os.urandom(32)
+        kfile = os.path.join(tmp, 'kp')
+        with open(kfile, 'w') as f:
+            f.write(kp.hex() + '\n')
+        encrypt_pair.main(['encrypt-dir', pairdir, '--pair', '123', '--key-file', kfile])
+        enc = os.path.join(zips, 'enc.zip')
+        with zipfile.ZipFile(enc, 'w') as z:
+            root = 'CindersOfChaos-Client/'
+            z.writestr(root + 'init.lua', INIT % (url, public, 14, ''))
+            z.writestr(root + 'BUILD_INFO.txt', 'client build: 14\r\n')
+            z.writestr(root + 'modules/client_x/x.lua', 'print(1)\n')
+            z.writestr(root + 'mods/readme.txt', 'mods\n')
+            for name in sorted(os.listdir(pairdir)):
+                z.write(os.path.join(pairdir, name), root + 'data/things/1098/' + name)
+        keydir, srv = os.path.join(tmp, 'pair_keys'), os.path.join(tmp, 'srv')
+        os.makedirs(keydir)
+        os.makedirs(srv)
+        cfg = os.path.join(srv, 'config.lua')
+        with open(cfg, 'w') as f:
+            f.write('clientGuardBuilds = "12, 13"\n')
+        penv = dict(env_apk, CHAOS_PAIR_KEY_DIR=keydir, CHAOS_SERVER_DIR=srv)
+        for text, word in ((None, 'pair-key-missing'), (other.hex(), 'pair-key-different'), ('rubbish', 'pair-key-refused')):
+            if text is not None:
+                with open(os.path.join(keydir, '123'), 'w') as f:
+                    f.write(text + '\n')
+            r = run('--version', '94', enc, extra=penv)
+            check(r.returncode != 0 and word in r.stderr and payload()['version'] == 93 and '14' not in open(cfg).read(),
+                  '%s: nothing published: %s' % (word, r.stderr))
+        with open(os.path.join(keydir, '123'), 'w') as f:
+            f.write(kp.hex() + '\n')
+        r = run('--version', '94', enc, extra=penv)
+        check(r.returncode == 0 and payload()['version'] == 94 and 'pair 123, and the key of this server opens it' in r.stdout,
+              'the right key publishes: ' + r.stdout + r.stderr)
+        check(open(cfg).read() == 'clientGuardBuilds = "12, 13, 14"\n' and 'only after its next restart' in r.stdout,
+              'the published build joins clientGuardBuilds: ' + open(cfg).read())
+        check(not any(k.hex() in r.stdout + r.stderr for k in (kp, other)), 'no key in the output')
+        r = run('--version', '95', '--min-package', '13', good, extra=env_apk)
+        check(r.returncode == 0, 'an open package after a package that said nothing: ' + r.stderr)
         # refusals change nothing
         before = open(os.path.join(live, 'manifest.json')).read()
         low, lowi = make_apk_files('app30', 30, '1.30')

@@ -222,6 +222,13 @@ O workflow tem o input `client_build` (o número que o executável do client car
   passa a recusar os builds abaixo de N depois disso. Nada é removido neste passo: tirar os builds antigos da lista é
   decisão sua, depois que os jogadores atualizaram. Recusa `update-running` se uma atualização está rodando (para não
   editar o `config.lua` no meio da instalação). `--client-build N` continua existindo para outro número.
+- Sprites criptografadas (O1126): quando a VPS tem a chave do par da `main` (card Chave das sprites), os dois botões pedem
+  o pacote criptografado e ofuscado sozinhos (`encrypt_pair=yes` no estado). Ligar a criptografia muda o programa do
+  client, então o primeiro pacote sai por **Recompilar com client novo**. O secret `CHAOS_PAIR_KEY` do GitHub precisa ter a
+  mesma chave. Com o client criptografado no ar, a VPS recusa voltar para um client aberto (`pair-key-missing`), e
+  Publicar update do client recusa um pacote cuja chave falta (`pair-key-missing`) ou é outra (`pair-key-different`) na VPS.
+- Atualizar servidor e Publicar update do client põem o build do client publicado em `clientGuardBuilds` (O1126), também
+  quando o pacote foi disparado direto no GitHub.
 - Com o mesmo número, Atualizar servidor publica o client novo como uma versão nova do manifesto (a versão é o número da
   rodada, sempre maior) com o mesmo `min_package`: ninguém precisa baixar o client de novo, os módulos novos chegam pelo
   update assinado, e `publish_client_update.sh` recusa republicar uma versão que não é maior que a publicada.
@@ -230,7 +237,7 @@ O workflow tem o input `client_build` (o número que o executável do client car
 
 `token-missing` (sem token), `private-repo` (repositório privado e sem token: "Repositório privado: defina o token do
 GitHub"), `token-refused` (401: vencido ou apagado), `no-access` (o token não alcança o repositório ou falta Contents
-leitura, ou Actions leitura e escrita para recompilar), `build-running`, `client-changed`, `client-build-backwards`, `client-build-unknown`,
+leitura, ou Actions leitura e escrita para recompilar), `build-running`, `client-changed`, `pair-key-missing` (client publicado criptografado e VPS sem a chave do par novo), `client-build-backwards`, `client-build-unknown`,
 `client-check-failed` (sem commit para comparar: rode Atualizar servidor uma vez), `fetch-failed`, `workflow-refused`
 (422: a branch não tem o workflow manual), `dispatch-failed` e `github-unreachable`.
 

@@ -604,6 +604,26 @@ if [ "$PKG_BASELINE" -gt 0 ]; then
   fi
 fi
 
+# O1126: an encrypted sprite pair opens only with the key the login server sends. Without that key on this server, or
+# with another one, no player could enter, so nothing is published; and an encrypted client never goes back to an open one
+# by accident (CHAOS_ALLOW_OPEN_PAIR=1 for a decided step back)
+PAIRKEYS=${CHAOS_PAIR_KEY_DIR:-/etc/chaos/pair_keys} pairrc=0
+pairst=$(python3 -I "$REPO_DIR/client/tools/pair_key_check.py" "$CLIENT/data/things/1098" "$PAIRKEYS") || pairrc=$?
+[ -n "$pairst" ] || die "cannot read the sprite pair of the package"
+pairn=${pairst#pair=}; pairn=${pairn%% *}
+case $pairst in
+  *key=none)
+    if python3 -I -c 'import json, sys
+sys.exit(0 if json.load(open(sys.argv[1]))["protections"]["pair_key"] is True else 1)' "$LIVE/hardening.json" 2>/dev/null \
+      && [ "${CHAOS_ALLOW_OPEN_PAIR:-}" != 1 ]; then
+      die "pair-open: the live client is encrypted and this package has open sprites; build it with encrypt_pair (admin app: Recompilar com client novo), nothing was published"
+    fi ;;
+  *key=ok) say "sprite pair: encrypted, pair $pairn, and the key of this server opens it" ;;
+  *key=missing) die "pair-key-missing: the package's sprite pair $pairn is encrypted and this server has no key for it ($PAIRKEYS/$pairn); save it first (admin app: Chave das sprites > Gravar chave), nothing was published" ;;
+  *key=different) die "pair-key-different: the key of pair $pairn on this server is not the one this package was built with; no player could enter, nothing was published" ;;
+  *) die "pair-key-refused ($pairst, exit $pairrc): nothing was published" ;;
+esac
+
 PREV=$(python3 -I - "$LIVE/manifest.json" <<'PY'
 import json, sys
 try:
@@ -644,6 +664,13 @@ if [ -f "$CLIENT/chaos_hardening.json" ]; then
   say "hardening: $(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(", ".join(k for k, v in sorted(d.get("protections", {}).items()) if v) or "none")' "$LIVE/hardening.json" 2>/dev/null || echo unreadable)"
 else
   rm -f "$LIVE/hardening.json"
+fi
+
+# O1126: the published client's build in the server's list of accepted builds, whoever started its build
+if [ -n "${CHAOS_SERVER_DIR:-}" ] && [ -n "$PKG_PACKAGE" ]; then
+  gres=$(python3 -I "$REPO_DIR/server/deploy/chaos_guard_builds.py" add "$CHAOS_SERVER_DIR/config.lua" "$((10#$PKG_PACKAGE))") || gres=missing
+  say "clientGuardBuilds: client build $PKG_PACKAGE: $gres"
+  [ "$gres" != added ] || say "WARN: the running server accepts client build $PKG_PACKAGE only after its next restart"
 fi
 
 chk="skipped"

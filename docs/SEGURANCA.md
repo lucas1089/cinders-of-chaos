@@ -56,13 +56,13 @@ Confirme o estado atual no painel e na instalação antes de agir.
 ## 4. Etapa 1: sprites
 
 **Claude**
-- [ ] Teste em CI: servidor com a chave, cliente com o par criptografado, login até o mapa. Também o caso sem a chave, que
+- [x] Teste em CI (workflow `pair-key-live.yml`, O1126): servidor com a chave, cliente com o par criptografado, login até o mapa. Também o caso sem a chave, que
       deve parar com uma mensagem clara.
-- [ ] Trava: `publish-update` recusa um cliente criptografado se a chave do par não estiver na VPS ou for outra.
-- [ ] O app pede a criptografia sozinho quando a chave do par está gravada.
-- [ ] Limite de pedidos da chave por conta e por endereço, registro e aviso para a equipe quando alguém exagera.
-- [ ] Conferência final: o pacote de jogador não sai se algum arquivo de arte estiver aberto.
-- [ ] Ofuscação do cliente Linux ligada no mesmo pacote. O de Windows já sai sem símbolos.
+- [x] Trava: `publish-update` recusa um cliente criptografado se a chave do par não estiver na VPS ou for outra.
+- [x] O app pede a criptografia sozinho quando a chave do par está gravada.
+- [x] Limite de pedidos da chave por conta e por endereço, registro e aviso para a equipe quando alguém exagera.
+- [x] Conferência final: o pacote de jogador não sai se algum arquivo de arte estiver aberto.
+- [x] Ofuscação do cliente Linux ligada no mesmo pacote criptografado. O de Windows já sai sem símbolos.
 
 **Dono**, só depois do teste passar
 - [ ] Gerar uma chave nova para o par, na sua máquina, e guardar uma cópia fora da VPS.

@@ -1,0 +1,10 @@
+Module
+  name: client_chaos_sendpace
+  description: Extended opcodes leave at a pace the server's packet limit accepts, so the requests of every module at the login never cost the player the connection (O1129)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ sendpace_core, sendpace ]
+  autoload: true
+  autoload-priority: 101
+  @onLoad: init()
+  @onUnload: terminate()
