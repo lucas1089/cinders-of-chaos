@@ -58,7 +58,6 @@ final class FoldInfo {
             {"Casas do mapa", "mapa"},
             {"Itens das casas", "mapa"},
             {"Mundo gerado", "mapa"},
-            {"Wipe de lançamento", "mapa"},
             {"Dados de spawn", "mapa"},
             {"Guerra dos Reinos", "mapa"},
             {"Par do cliente", "cliente"},
