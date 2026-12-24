@@ -2,8 +2,8 @@
 """Cinders of Chaos Discord bot (O324): bug reports, suggestions (O1096) and patch notes. The thin Discord layer.
 
 The rules are in bot_core.py and suggest_core.py (pure, unit tested) and the Claude calls in claude_client.py. This
-file only connects them to discord.py: the bugs and suggestions channels, the owner's DMs, the /bugs, /sugestoes and
-/patch commands. Settings come from the
+file only connects them to discord.py: the bugs and suggestions channels, the owner's DMs, the scheduled posts
+(announce_core.py), the /bugs, /sugestoes, /anuncios and /patch commands. Settings come from the
 environment (the systemd unit reads /etc/chaos/discord-bot.env, mode 600); see .env.example and README.md.
 
 Logging: ids and counters only. A message's text, a token or a key is never logged.
@@ -25,6 +25,7 @@ import anthropic  # noqa: E402
 import discord  # noqa: E402
 from discord import app_commands  # noqa: E402
 
+import announce_core as ac  # noqa: E402
 import bot_core as core  # noqa: E402
 import suggest_core as sc  # noqa: E402
 from claude_client import ClaudeClient  # noqa: E402
@@ -35,6 +36,7 @@ STATUS_CHOICES = [app_commands.Choice(name=core.STATUS_LABEL[s], value=s) for s 
 LIST_CHOICES = [app_commands.Choice(name='Abertos', value='abertos'),
                 app_commands.Choice(name='Todos', value='todos')] + STATUS_CHOICES
 DECISION_CHOICES = [app_commands.Choice(name=sc.STATUS_LABEL[s], value=s) for s in sc.STATUSES]
+ANNOUNCEMENTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'announcements.json')
 SUGGEST_LIMIT = 300  # messages per channel or post the first read of the suggestions goes through
 
 
@@ -259,6 +261,7 @@ class BugBot(discord.Client):
         self.cfg, self.store, self.claude, self.suggest = cfg, store, claude, suggest
         self.suggest_channel_id = None  # find_suggestions_channel
         self.decision_view = None       # setup_hook
+        self.announce_channel_id, self.announcements, self.announce_told = None, [], set()  # load_announcements
         self.tree = app_commands.CommandTree(self)
         self.lock = asyncio.Lock()
         self.catch_lock = asyncio.Lock()
@@ -291,12 +294,14 @@ class BugBot(discord.Client):
         else:
             await self.tree.sync()
         self.restore_auto_pending()
+        self.load_announcements()
         self.decision_view = SuggestionView(self)
         self.add_view(self.decision_view)
         self.loop.create_task(self.daily_loop())
         self.loop.create_task(self.auto_loop())
         self.loop.create_task(self.outbox_loop())
         self.loop.create_task(self.retry_loop())
+        self.loop.create_task(self.announce_loop())
 
     async def on_ready(self):
         log.info('ready as bot id %s', self.user.id if self.user else '?')
@@ -343,6 +348,8 @@ class BugBot(discord.Client):
         results = []
         channels = [('Canal de bugs', 'bugs', self.cfg.bugs_channel_id),
                     ('Canal de patch notes', 'patch', self.cfg.patch_channel_id)]
+        if self.announce_channel_id:
+            channels.append(('Canal de anúncios', 'announce', self.announce_channel_id))
         if self.suggest_channel_id:
             channels.append(('Canal de sugestões', 'suggestions', self.suggest_channel_id))
         for label, role, cid in channels:
@@ -365,7 +372,7 @@ class BugBot(discord.Client):
             perms = ch.permissions_for(me)
             granted = core.granted_permissions(perms)
             forum = isinstance(ch, discord.ForumChannel)
-            missing = core.missing_permissions(granted, 'patch' if role == 'patch' else 'bugs', forum)
+            missing = core.missing_permissions(granted, role if role in ('patch', 'announce') else 'bugs', forum)
             results.append((label, cid, missing or None))
             log.info('%s channel ...%s: %s%s', role, str(cid)[-4:], 'forum' if forum else 'text',
                      ', missing: ' + ', '.join(missing) if missing else ', ok')
@@ -432,6 +439,63 @@ class BugBot(discord.Client):
             except Exception as e:
                 log.error('outbox: %s', type(e).__name__)
             await asyncio.sleep(60)
+
+    # ---- the scheduled posts of the announcements channel (O1120)
+    def load_announcements(self):
+        try:
+            self.announce_channel_id, self.announcements = ac.load(ANNOUNCEMENTS)
+        except ac.AnnounceError as e:
+            log.error('announcements: %s', e)
+
+    async def announce_loop(self):
+        await self.wait_until_ready()
+        for p in ac.recover(self.store, self.announcements):
+            log.error('announcement %s: the bot stopped while sending it', p['id'])
+            await self.dm_owner('O bot parou enquanto publicava o anúncio `%s`. Confira em <#%d> se ele saiu. Não vou '
+                                'publicar de novo.' % (p['id'], self.announce_channel_id))
+        while not self.is_closed():
+            try:
+                await self.announce_tick(self.now_local().replace(tzinfo=None))
+            except Exception as e:
+                log.error('announcements: %s', type(e).__name__)
+            await asyncio.sleep(20)
+
+    async def announce_tick(self, now):
+        send, late = ac.plan(self.store, self.announcements, now)
+        for p in late:
+            ac.set_state(self.store, p['id'], 'late')
+            log.error('announcement %s: too late, not sent', p['id'])
+            await self.dm_owner('O anúncio `%s` era para %s e não saiu a tempo, então não publiquei. Para publicar: '
+                                '`/anuncios mudar` com outra hora.' % (p['id'], ac.label_at(ac.at_of(self.store, p))))
+        for p in send:
+            try:
+                ch = self.get_channel(self.announce_channel_id) or await self.fetch_channel(self.announce_channel_id)
+            except Exception as e:  # nothing was sent: tried again until the post is late
+                await self.announce_failed(p, e)
+                continue
+            ac.set_state(self.store, p['id'], 'sending')
+            try:
+                await ch.send(p['text'], allowed_mentions=NO_PINGS)
+            except (discord.Forbidden, discord.NotFound) as e:  # refused, so not in the channel
+                ac.set_state(self.store, p['id'], '')
+                await self.announce_failed(p, e)
+            except Exception as e:  # a lost answer: it may be in the channel
+                ac.set_state(self.store, p['id'], 'unsure')
+                log.error('announcement %s: %s', p['id'], type(e).__name__)
+                await self.dm_owner('Não sei se o anúncio `%s` saiu (%s). Confira em <#%d>. Não vou publicar de novo.'
+                                    % (p['id'], type(e).__name__, self.announce_channel_id))
+            else:
+                ac.set_state(self.store, p['id'], 'sent')
+                log.info('announcement %s sent', p['id'])
+                await self.dm_owner('Publiquei o anúncio `%s` em <#%d>.' % (p['id'], self.announce_channel_id))
+
+    async def announce_failed(self, p, e):
+        log.error('announcement %s not sent: %s', p['id'], type(e).__name__)
+        if p['id'] not in self.announce_told:
+            self.announce_told.add(p['id'])
+            await self.dm_owner('Não consegui publicar o anúncio `%s` em <#%d> (%s). O bot precisa de Ver canal e Enviar '
+                                'mensagens nesse canal. Tento de novo até %d minutos depois da hora.'
+                                % (p['id'], self.announce_channel_id, type(e).__name__, ac.LATE_MINUTES))
 
     async def retry_loop(self):
         """Messages whose classification failed (the Claude API down) are read again every 10 minutes (audit
@@ -1150,6 +1214,47 @@ def register_commands(bot):
         except Exception as e:
             await fail(interaction, e)
 
+    ann = app_commands.Group(name='anuncios', description='Posts agendados do canal de anúncios')
+
+    @ann.command(name='lista', description='Os posts agendados, com a hora e o estado')
+    async def ann_lista(interaction: discord.Interaction):
+        if not await bot.guard(interaction):
+            return
+        try:
+            if not bot.announce_channel_id:
+                raise core.BotError('o arquivo dos anúncios não abriu; veja os logs')
+            text = ac.list_text(bot.store, bot.announcements, bot.announce_channel_id)
+            await interaction.response.send_message(text[:2000], ephemeral=True)
+        except Exception as e:
+            await fail(interaction, e)
+
+    @ann.command(name='mudar', description='Muda a data e a hora de um post que ainda não saiu')
+    @app_commands.describe(id='O id em /anuncios lista', quando='DD/MM/AAAA HH:MM, hora de São Paulo')
+    async def ann_mudar(interaction: discord.Interaction, id: str, quando: str):
+        if not await bot.guard(interaction):
+            return
+        try:
+            t = ac.move(bot.store, bot.announcements, id, quando, bot.now_local().replace(tzinfo=None))
+            await interaction.response.send_message('O post `%s` sai em %s.' % (id, ac.label_at(t)), ephemeral=True)
+        except ac.AnnounceError as e:
+            await fail(interaction, core.BotError(str(e)))
+        except Exception as e:
+            await fail(interaction, e)
+
+    @ann.command(name='cancelar', description='Cancela um post que ainda não saiu')
+    @app_commands.describe(id='O id em /anuncios lista')
+    async def ann_cancelar(interaction: discord.Interaction, id: str):
+        if not await bot.guard(interaction):
+            return
+        try:
+            ac.cancel(bot.store, bot.announcements, id)
+            await interaction.response.send_message('O post `%s` não vai sair.' % id, ephemeral=True)
+        except ac.AnnounceError as e:
+            await fail(interaction, core.BotError(str(e)))
+        except Exception as e:
+            await fail(interaction, e)
+
+    bot.tree.add_command(ann)
     bot.tree.add_command(bugs)
     bot.tree.add_command(sug)
     bot.tree.add_command(patch)

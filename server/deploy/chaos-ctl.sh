@@ -5436,7 +5436,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
       install)
         [ $# -eq 0 ] || die "discord-bot install (no arguments)"
         bsrc="$REPO/server/deploy/discord_bot"
-        for bf in bot.py bot_core.py suggest_core.py claude_client.py changes_export.py requirements.txt .env.example; do
+        for bf in bot.py bot_core.py suggest_core.py announce_core.py announcements.json claude_client.py changes_export.py requirements.txt .env.example; do
           [ -f "$bsrc/$bf" ] || die "no $bsrc/$bf (update the repository checkout first: update-apply)"
         done
         [ -f "$REPO/server/deploy/$BOTUNIT.service" ] || die "no $REPO/server/deploy/$BOTUNIT.service"
@@ -5461,7 +5461,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         install -d -m 0750 -o "$BOTUSER" -g "$BOTGROUP" "$BOTDATA" || die "cannot create $BOTDATA"
         install -d -m 0755 "$(dirname "$BOTLOG")" "$(dirname "$BOTENV")" || die "cannot create the log or settings folder"
         bchanged=0
-        for bf in bot.py bot_core.py suggest_core.py claude_client.py changes_export.py; do
+        for bf in bot.py bot_core.py suggest_core.py announce_core.py announcements.json claude_client.py changes_export.py; do
           if ! cmp -s "$bsrc/$bf" "$BOTDIR/app/$bf"; then
             install -m 0644 "$bsrc/$bf" "$BOTDIR/app/$bf" || die "cannot install $bf"
             bchanged=1
