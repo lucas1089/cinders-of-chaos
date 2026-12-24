@@ -387,7 +387,7 @@ Arquivos: `core/sounds_store.py`, `static/sounds.js`. `sounds_test.py` testa num
 
 Aba `Sprites` > uma sprite > `Refinar`. Melhora a figura ou cria uma variação, e mostra antes e depois nas quatro direções.
 
-1. **Por código, sem custo.** Tira pixels soltos, acerta contorno, luz, paleta, inclinação e respiração. Vale para qualquer sprite do catálogo.
+1. **Por código, sem custo.** Tira pixels soltos, acerta contorno, luz, paleta, inclinação e respiração. Vale para qualquer sprite do catálogo. Se o conserto piorar as medidas, a tela avisa antes de você guardar.
 2. **Redesenhar com o gerador.** Escolha os atalhos, escreva o que mudar e marque o lugar com a caneta vermelha. `Preparar o pedido` monta a folha e o texto de cada direção, e nada é enviado ainda.
 3. **Custo.** O botão diz quantas imagens vai gerar e pede a sua confirmação. Cada imagem é cobrada na sua conta, mesmo quando não serve. Comece por `Gerar só o sul primeiro`.
 4. **Antes e depois.** Andando e parado, com as medidas do padrão. As direções que você não pediu ficam iguais, e a nova usa as cores delas.
@@ -397,6 +397,7 @@ Aba `Sprites` > uma sprite > `Refinar`. Melhora a figura ou cria uma variação,
 - A chave é a variável `GEMINI_API_KEY` do computador, definida antes de abrir a Forge. A tela não pede nem mostra a chave.
 - Os atalhos cuidam do lado que o rosto olha. Confira isso no resultado: a Forge não mede os olhos.
 - Uma sprite de classe tem máscaras de cor e addons na mesma folha. Eles não vão junto.
+- Um clique durante o carregamento da aba vale para a sprite clicada, nunca para a anterior.
 - `core/refine_store.py` faz tudo, `static/refine.js` desenha, `refine_test.py` testa com um gerador de mentira.
 
 ## Saúde do conteúdo (O1081)
@@ -410,7 +411,7 @@ Aba `Saúde`. Junta num lugar o que falta, o que ninguém usa e o que está queb
 
 O botão de cada linha abre a ferramenta que resolve. `Está certo assim` tira a linha da conta só neste computador, em `tools/forge/out/health_fine.json`. `Mostrar os que estão certos` traz de volta.
 
-- Sem uso não quer dizer errado. A magia de nível baixo sai das rotações quando a classe cresce, por exemplo.
+- A magia conta como usada quando o Auto setup a tem em algum nível, nas rotações, nas variações ou como suprema. As situacionais ficam em `server/data/spells/rotation_situational.csv`, com o motivo.
 - Chefe é quem tem a marca `isboss`. Os da incursão e dos eventos lutam pelo script deles e não entram na lista. As magias supremas ficam fora das rotações por regra.
 - A origem dos equipamentos vem das auditorias do servidor, `weapon_coverage.lua` e `gear_coverage.lua`, lidas por `health.lua`.
 - `core/health_store.py` faz as listas, `static/health.js` desenha. `health_test.py` testa no repositório e num pequeno com um defeito de cada tipo.

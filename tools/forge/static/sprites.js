@@ -31,6 +31,7 @@
     items: [],
     filter: { q: '', status: 'all', category: 'all', group: false, archived: false },
     selectedSlug: null,
+    listTurn: 0,
     detail: null,
     stageMode: 'walk', // stand | walk | sheet | staircase
     stageView: '4dir', // 4dir | N | E | S | W
@@ -87,6 +88,7 @@
   }
 
   async function loadList(keepSlug = null) {
+    const turn = ++st.listTurn, was = st.selectedSlug;
     try {
       const qs = new URLSearchParams({
         status: st.filter.status,
@@ -95,6 +97,8 @@
         archived: st.filter.archived ? '1' : '0',
       });
       const { data } = await B().api(`/api/sprites/list?${qs}`);
+      if (turn !== st.listTurn) return; // a newer search or filter answered for this one
+      if (st.selectedSlug !== was) keepSlug = st.selectedSlug; // a card was clicked while the list loaded
       st.items = data.items || [];
       renderStatusChips(data.counts || {});
       renderCatalog();
@@ -250,6 +254,7 @@
     st.penDirty = false;
     clearPenCanvas();
     if (switched) {
+      window.ForgeRefine.wait();
       const out = $('spr-export-out');
       if (out) {
         out.textContent = '';
@@ -261,6 +266,7 @@
     });
     try {
       const { data } = await B().api(`/api/sprites/detail?slug=${encodeURIComponent(slug)}`);
+      if (st.selectedSlug !== slug) return; // another sprite was chosen while this one loaded
       st.detail = data;
       renderDetail();
     } catch (e) {

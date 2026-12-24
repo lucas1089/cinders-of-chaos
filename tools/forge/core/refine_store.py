@@ -61,12 +61,19 @@ ASKS = {
 CODE: List[Dict[str, str]] = [
     {"id": "stray_pixels", "label": "Tirar pixels soltos e tapar furinhos"},
     {"id": "cinders_lean", "label": "Inclinar para o ângulo do jogo", "hint": "Só para bicho ou coisa desenhada reta. Figura de gente se redesenha."},
-    {"id": "outline", "label": "Contorno na cor de dentro, em vez de preto"},
+    {"id": "outline", "label": "Contorno escuro em toda a volta", "hint": "Escurece as bordas claras com as cores escuras da própria sprite."},
     {"id": "tone", "label": "Sombra fria e luz quente"},
     {"id": "palette", "label": "Reduzir para 40 cores"},
     {"id": "breath", "label": "Refazer a respiração parada, 4 quadros"},
 ]
 CODE_IDS = tuple(c["id"] for c in CODE)
+LEAN_TOP = 22  # px: a direction made to lean by code stops here, the top of the sweet spot (docs/SPRITE_STYLE.md)
+# the craft measures (craft_check.py) as the page says them
+MEASURE = {
+    "art_h": "altura", "cluster": "tamanho das manchas de cor", "colour_density": "quantidade de cores", "dither": "pontilhado", "flat_runs": "áreas lisas demais", "hue_turn": "cor da sombra igual à da luz",
+    "lean": "inclinação", "lit_x": "luz do lado errado", "lone": "pixels sozinhos", "luma_p95": "falta de brilho", "margin_b": "espaço embaixo", "margin_r": "espaço à direita", "noise": "contraste entre pixels vizinhos",
+    "outline_black": "contorno preto demais", "ramp_main": "poucos tons por cor", "rim_dark": "contorno fraco", "sat_mean": "saturação", "specks": "pontos soltos",
+}
 
 
 class RefineError(ValueError):
@@ -382,7 +389,7 @@ class RefineStore:
                     self.gr.save(a, str(tmp / part / DIR_NAMES[d] / f"frame_{i:03d}.png"))
         shutil.rmtree(folder / "result", ignore_errors=True)
         os.replace(tmp, folder / "result")
-        run["report"] = self.report(new)
+        run["report"] = self.compare(self.report(self.frames(run["slug"])), self.report(new))
         self._write(run)
 
     def report(self, new: Dict[str, Dict[str, List[Any]]]) -> List[Dict[str, Any]]:
@@ -397,13 +404,36 @@ class RefineStore:
             text = ln.split("  ", 1)[-1]
             m = re.match(r"craft \S+ (\w+): (\d+) of (\d+) rows off ?(.*)", text)
             if m:
-                text = f"Acabamento, {IN_PT[m[1]]}: {m[2]} de {m[3]} medidas fora do padrão" + (f" ({m[4]})" if m[4] else "")
+                names = [MEASURE.get(w.split("=")[0], w) for w in m[4].strip("() ").split()]
+                text = f"Acabamento, {IN_PT[m[1]]}: {m[2]} de {m[3]} medidas fora do padrão" + (f" ({', '.join(names)})" if names else "")
             elif text.startswith("lean "):
                 text = "Inclinação em px: " + re.sub(r"\b(north|east|south|west)\b", lambda w: IN_PT[w[1]], text[5:].split(" px (")[0]) + ". O padrão é 9 a 26 no sul ou no leste"
             elif text.startswith("colours "):
                 text = re.sub(r"colours (\d+), figure height (\S+) px", r"\1 cores, altura \2 px", text)
             out.append({"ok": not ln.startswith("FAIL"), "text": text})
         return out
+
+    @staticmethod
+    def compare(old: List[Dict[str, Any]], new: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """the report of the result, a line on top when the sprite of before did better or worse"""
+        a, b = (sum(not r["ok"] for r in q) for q in (old, new))
+        if b > a:
+            return [{"ok": False, "text": f"Piorou: avisos agora {b}, antes {a}. Compare bem antes de guardar."}] + new
+        if b < a:
+            return [{"ok": True, "text": f"Melhorou: avisos agora {b}, antes {a}."}] + new
+        return new
+
+    def _dark_rim(self, a: Any) -> Any:
+        """the light pixels of the rim take the nearest dark colour the picture already has (the game's outfits have a dark outline)"""
+        import numpy as np
+        import gen_class_redraw as CR
+        b = CR.outline(a)
+        hit = (a != b).any(-1)
+        own = np.unique(a[a[..., 3] > 0][:, :3], axis=0)
+        own = own[CR.luma(own.astype(float)) < CR.RIM_LUMA]
+        if hit.any() and len(own):
+            b[hit, :3] = own[((b[hit][:, None, :3].astype(int) - own[None].astype(int)) ** 2).sum(-1).argmin(1)]
+        return b
 
     # ---------------------------------------------------------------- by code
     def code(self, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -422,22 +452,29 @@ class RefineStore:
         import gen_chest_looks as CL
         import oblique_lean as OL
         new, notes = self.frames(slug), []
-        each: Dict[str, Callable[[Any], Any]] = {"stray_pixels": lambda a: CL.merge_lone(CL.fill_pinholes(FM.despeck(a))), "outline": CF.outline, "tone": CF.tone}
+        each: Dict[str, Callable[[Any], Any]] = {"stray_pixels": lambda a: CL.merge_lone(CL.fill_pinholes(FM.despeck(a))), "outline": self._dark_rim, "tone": CF.tone}
         for op in ops:
             if op in each:
                 for d in dirs:
                     new[d] = {p: [each[op](a) for a in v] for p, v in new[d].items()}
             elif op == "cinders_lean":
                 leaned: List[str] = []
+                lean_of = lambda q: float(np.median([OL.lean(a) or 0 for a in q["stand"] + q["walk"]]))  # noqa: E731 (a pose alone may lean less than the walk)
                 for d in dirs:
-                    if (OL.lean(new[d]["stand"][0]) or 0) >= OL.LEANING:
+                    if max(OL.lean(new[d]["stand"][0]) or 0, lean_of(new[d])) >= OL.LEANING:
                         leaned.append(WORD[d])
                         continue
                     feet = OL.feet_row(new[d]["stand"][0])
-                    try:
-                        new[d] = {p: [OL.shear(a, OL.K, feet) for a in v] for p, v in new[d].items()}
-                    except ValueError as exc:
-                        raise RefineError(f"A figura não cabe inclinada na direção {WORD[d]}.") from exc
+                    for hund in range(round(OL.K * 100), 9, -1):  # the most lean that fits the canvas and does not pass the band
+                        try:
+                            got = {p: [OL.shear(a, hund / 100, feet) for a in v] for p, v in new[d].items()}
+                        except ValueError:
+                            continue
+                        if lean_of(got) <= LEAN_TOP:
+                            new[d] = got
+                            break
+                    else:
+                        raise RefineError(f"A figura não cabe inclinada na direção {WORD[d]}.")
                 if leaned:
                     notes.append(f"Já no ângulo: {', '.join(leaned)}.")
             elif op == "palette":

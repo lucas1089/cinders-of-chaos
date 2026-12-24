@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Barrowcrown King" nameDescription="a barrowcrown king" race="undead" experience="9250" speed="49" manacost="0">
+	<health now="18200" max="18200"/>
+	<look type="332" head="19" body="96" legs="21" feet="81" corpse="6068"/>
+	<level min="810" max="850"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-540" max="-840"/>
+		<attack name="death" interval="2000" chance="30" range="7" radius="2" target="1" min="-540" max="-940">
+			<attribute key="shootEffect" value="suddendeath"/>
+			<attribute key="areaEffect" value="mortarea"/>
+		</attack>
+		<attack name="physical" interval="2000" chance="20" radius="3" target="0" min="-500" max="-860">
+			<attribute key="areaEffect" value="groundshaker"/>
+		</attack>
+	</attacks>
+	<defenses armor="33" defense="33">
+		<defense name="healing" interval="2000" chance="15" min="190" max="1820">
+			<attribute key="areaEffect" value="blueshimmer"/>
+		</defense>
+	</defenses>
+	<elements>
+		<element deathPercent="40"/>
+		<element physicalPercent="15"/>
+		<element holyPercent="-20"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="Kneel. You stand in my hall."/>
+		<voice sentence="They buried me with the crown on."/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="25" chance="65000"/><!-- platinum coin -->
+		<item id="11302" chance="375"/>
+		<item id="11301" chance="375"/>
+		<item id="11304" chance="375"/>
+		<item id="11303" chance="375"/>
+		<item id="8891" chance="375"/>
+		<item id="9931" chance="375"/>
+		<item id="11356" chance="375"/>
+		<item id="2645" chance="375"/>
+		<item id="8889" chance="562"/>
+		<item id="8887" chance="562"/>
+		<item id="12607" chance="562"/>
+		<item id="8880" chance="562"/>
+		<item id="2522" chance="562"/>
+		<item id="2520" chance="562"/>
+		<item id="11117" chance="562"/>
+		<item id="5741" chance="562"/>
+	</loot>
+</monster>

@@ -5009,7 +5009,10 @@ reads the same pinned reference rotation.
 **Named rotations** (`rotation_sim.py --write` -> `server/data/spells/rotation_named.csv` and the client's
 `autorotation_data.lua`). Besides the default, `single` and `pack` (O446), a class gets `alt`: the best plain set whose main
 element is not the default's (kind `element`), else one sharing at most 3 spells with it (kind `anchor`). It keeps 80% of the
-default's score. `alt2` is added only where fewer than 3 different rotations exist. Every variant is capped by
+default's score. Since O1108 the alt takes one of the spells no set of any level held (`ALT_SHOW`: Shadow Jab, Purging Nova
+and Kaleidoscope Ray) when that costs at most 3% of the alt's score and 6% on one count. An attack spell Auto
+setup casts at no level needs its reason in `server/data/spells/rotation_situational.csv` (held by `tools/forge/health_test.py`).
+`alt2` is added only where fewer than 3 different rotations exist. Every variant is capped by
 `band_caps()`: on its own count it stays inside the class band of `class_dps_model.py` in both spell upgrade modes (margin 2
 points), and an alt keeps at least the median minus 40% on its weaker count. A variant may wait as long as the default of its
 level (a class whose sets all wait 3 s). `class_dps_model.py --check` holds 3+ named rotations a class at 500 and 1000 and each
@@ -49510,6 +49513,10 @@ Health, damage, experience and speed come from the curves of the other monsters 
 
 Four have a new name (owner 2026-12-23 "pode trocar os quatro pelos nomes em negrito"): Actors Power is the Frostglass Seraph, Evil Man
 the Reliquary Zealot, Metal Freak the Slagheart Golem and Plant the Drowned Shade, which now hits with ice and death.
+
+O1109 (owner 2026-12-24 "pode fazer o Grandpa Lord e depois as 33 magias"): Grandpa Lord, the last monster with no level, is the
+Barrowcrown King, level 830 in `cripta_do_pranto`, with the same curves. The crowned old king (look 332) is an undead: resists death,
+weak to holy, strikes with death at range and shakes the ground round him.
 
 ## Five base weapons nobody gave (O1107) (`forge_loot_config.lua`, `tools/patch_saelith_star.py`)
 

@@ -183,6 +183,28 @@ class RefineTest(unittest.TestCase):
         self.assertEqual(len(self.studio.known_sprites), len(SpriteStudioStore(self.store.cfg).known_sprites))
         self.assertEqual(set(c["id"] for c in self.store.view("archmage")["code"]), set(CODE_IDS))
 
+    def test_a_fix_by_code_keeps_the_dark_rim_and_the_angle(self) -> None:
+        self.store.gr  # puts the sprite tools on the path
+        import oblique_lean as OL
+        rims = lambda run: [r["text"] for r in run["report"] if "contorno fraco" in r["text"]]  # noqa: E731
+        for slug in ("golem", "crimsonlich"):  # the old rule made the rim lighter than the bar of a figure
+            run = self.store.code({"slug": slug, "ops": ["outline"]})
+            self.assertEqual((rims(run), run["report"][0]["text"].startswith("Piorou")), ([], False), slug)
+            a, b = self.store.frames(slug), np.array(Image.open(io.BytesIO(self.store.strip(run["id"], "after", "walk"))))
+            own = {tuple(c) for d in "NESW" for f in a[d]["walk"] for c in np.unique(f[f[..., 3] > 0][:, :3], axis=0)}
+            self.assertTrue({tuple(c) for c in np.unique(b[b[..., 3] > 0][:, :3], axis=0)} <= own, "no new colour")
+        run = self.store.code({"slug": "prospector", "ops": ["cinders_lean"]})  # only its east is too straight
+        self.assertEqual(run["note"], "Já no ângulo: norte, sul, oeste.")
+        at = self.store._dir(run["id"]) / "result" / "walk"
+        for d in ("east", "south"):
+            self.assertLessEqual(max(OL.lean(self.store.gr.load(str(f))) for f in (at / d).glob("*.png")), 26, d)
+
+    def test_the_page_says_when_a_fix_made_it_worse(self) -> None:
+        bad, ok = {"ok": False, "text": "x"}, {"ok": True, "text": "y"}
+        self.assertRegex(self.store.compare([ok, ok], [bad, ok])[0]["text"], r"^Piorou: avisos agora 1, antes 0\.")
+        self.assertRegex(self.store.compare([bad], [ok])[0]["text"], "^Melhorou")
+        self.assertEqual(self.store.compare([bad], [bad]), [bad])
+
     def test_the_red_pen_in_words(self) -> None:
         self.assertRegex(self.store._mark("crimsonlich", ["S", 0.0, 0.0, 0.1, 0.1]), "the top left part of the figure as seen facing south")
         self.assertIn("bottom", self.store._mark("crimsonlich", ["S", 0.5, 0.9, 0.6, 1.0]))
