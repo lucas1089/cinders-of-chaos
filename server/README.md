@@ -431,7 +431,8 @@ server/
    `python3 -I server/tools/patch_help_ai.py <server>/data` (same step, idempotent) adds the hook of the Help channel
    assistant to `chatchannels/scripts/help.lua` (see "Help channel assistant").
 4b. Stock promotion off, the ascension quest's base parts: `python3 -I server/tools/install_class_ascension.py <server>/data
-   [--dry-run]` (idempotent; `install_all.py` runs it as a class hook). It copies the Ascendant Oracle
+   [--dry-run]` (idempotent; `install_all.py` runs it as a class hook). The installer excludes `*_test.py` from class hooks.
+   It copies the Ascendant Oracle
    (`server/data/npc/Ascendant Oracle.xml`, `npc/scripts/ascendant_oracle.lua`) into `<server>/data/npc/` and runs
    `server/tools/patch_promotion.py <server>/data`, which makes every stock promotion path refuse: `StdModule.promotePlayer`
    in `npc/lib/npcsystem/modules.lua` (King Ormund, Queen Isadora, the emperors, Pellen, The Forgotten King, ...) says a
