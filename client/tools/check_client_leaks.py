@@ -28,12 +28,11 @@ PLAIN = 'plain sprites'
 
 
 def needles(names, env):
-    """[(name, bytes)] to look for, and the names that are empty"""
-    out, empty = [], []
+    """[(name, bytes)] to look for; an empty variable gives none"""
+    out = []
     for name in names:
         v = (env.get(name) or '').strip()
         if not v:
-            empty.append(name)
             continue
         for part in re.split(r'[\s,;]+', v):   # a key list (rotation) is several secrets
             if len(part) < 12:
@@ -42,10 +41,10 @@ def needles(names, env):
             if re.fullmatch(r'[0-9a-fA-F]{64}', part):
                 forms.add(bytes.fromhex(part))
             out += [(name, f) for f in sorted(forms)]
-    return out, empty
+    return out
 
 
-def scan(root, secrets, encrypted_pair=False):
+def scan(root, wanted, encrypted_pair=False):
     """([(file, finding)], number of files)"""
     found, files = set(), 0
     for base, _, names in os.walk(root):
@@ -58,7 +57,7 @@ def scan(root, secrets, encrypted_pair=False):
             if os.path.islink(p) or os.path.getsize(p) == 0:
                 continue
             with open(p, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-                found |= {(rel, 'the secret ' + name) for name, needle in secrets if m.find(needle) >= 0}
+                found |= {(rel, 'the secret ' + name) for name, needle in wanted if m.find(needle) >= 0}
                 # sprites and packs hold no text: only the secrets are looked for there
                 if not rel.lower().endswith(('.dat', '.spr', '.pack')):
                     found |= {(rel, kind) for kind, rx in PATTERNS if rx.search(m)}
@@ -70,18 +69,19 @@ def scan(root, secrets, encrypted_pair=False):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('dir')
-    ap.add_argument('--secret-env', action='append', default=[], metavar='NAME')
+    ap.add_argument('--secret-env', dest='env_names', action='append', default=[], metavar='NAME')
     ap.add_argument('--encrypted-pair', action='store_true')
     a = ap.parse_args(argv)
     if not os.path.isdir(a.dir):
         ap.error('no folder ' + a.dir)
-    secrets, empty = needles(a.secret_env, os.environ)
-    found, files = scan(a.dir, secrets, a.encrypted_pair)
+    # the names printed below come from the command line, never from the values looked for
+    empty = [name for name in a.env_names if not (os.environ.get(name) or '').strip()]
     for name in empty:
         print('note: %s is empty here, not looked for' % name)
+    found, files = scan(a.dir, needles(a.env_names, os.environ), a.encrypted_pair)
     for rel, kind in found:
         print('::error::leak check: %s holds %s' % (rel, kind))
-    print('leak check: %d files, %d secrets looked for, %d findings' % (files, len({n for n, _ in secrets}), len(found)))
+    print('leak check: %d files, %d values looked for, %d findings' % (files, len(a.env_names) - len(empty), len(found)))
     return 1 if found or not files else 0
 
 

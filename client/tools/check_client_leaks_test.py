@@ -35,8 +35,8 @@ with tempfile.TemporaryDirectory() as tmp:
     put(good, 'data/things/1098/Tibia.dat', b'CHPR' + bytes(100))
     put(good, 'data/things/1098/Tibia.sprshards', b'index\n')
     put(good, 'empty.txt', b'')
-    sec, empty = L.needles(['K', 'NONE'], {'K': KEY})
-    check(empty == ['NONE'] and len(sec) == 3, 'needles: text, upper case, raw bytes; an empty one is a note')
+    sec = L.needles(['K', 'NONE'], {'K': KEY})
+    check(len(sec) == 3 and {n for n, _ in sec} == {'K'}, 'needles: text, upper case, raw bytes; an empty variable gives none')
     check(L.scan(good, sec, True) == ([], 5), 'a clean client: %s' % (L.scan(good, sec, True),))
     for i, (rel, data, word) in enumerate((
             ('chaos-client2', b'x' * 70 + bytes.fromhex(KEY) + b'y', 'the secret K'),
@@ -53,9 +53,10 @@ with tempfile.TemporaryDirectory() as tmp:
         got, _ = L.scan(bad, sec, True)
         check(got == [(rel, word)], '%s: %s' % (rel, got))
     put(good, 'bad.lua', KEY.encode())
-    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'check_client_leaks.py'), good, '--secret-env', 'K'],
+    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'check_client_leaks.py'), good, '--secret-env', 'K',
+                        '--secret-env', 'EMPTY_ONE'],
                        env=dict(os.environ, K=KEY), capture_output=True, text=True)
-    check(r.returncode == 1 and 'bad.lua holds the secret K' in r.stdout and KEY not in r.stdout + r.stderr,
+    check(r.returncode == 1 and 'note: EMPTY_ONE is empty' in r.stdout and 'bad.lua holds the secret K' in r.stdout and KEY not in r.stdout + r.stderr,
           'the command fails and never prints the value: ' + r.stdout + r.stderr)
     # the pair key check needs no third-party module; its rule against the real writer runs in publish_client_update_test.py
     things, keys = os.path.join(tmp, 'things'), os.path.join(tmp, 'keys')
