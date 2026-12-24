@@ -10268,6 +10268,24 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
+## Pair 123 (O1123; 2026-12-24, built here with pair 122; `PAIR_ASSETS` 123; windows-assets 8520bf73 (owner 2026-12-24 "pode publicar o par 123 quando ficar pronto"))
+- **md5**: dat cbc36d7aa7313678217a5d19840d93af (17,294,726 bytes), spr 42e94cdd7b2e5e5f0d76b5dad7d76798 (1,783,178,719 bytes).
+  Built from pair 122 by `forge_objects.py build`: the 123 pieces of O1121, items 48490-48612.
+- **Pair 122** (never on windows-assets by itself): dat f0f11e0d88e1a797748fd0e5069153d6 (17,253,577 bytes), spr
+  dc50f40d6822f865fd1a9b64efef4eac (1,767,825,827 bytes). Built from pair 121 by the ten steps of "Pair 122 (O1002)" below, in the order
+  1, 5, 6, 7, 8, 9, 4, 10: step 4 only appends outfits, no step between reads the outfit count. Effects end at 10442, missiles at 446,
+  items at 48489, outfits at 3795.
+- **Archive**: the pair 121 recipe (`tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-24 00:00:00Z' --format=gnu | xz -9 -T2`,
+  `split -b 99614720 -d -a 2`): 218,491,072 bytes, sha256 cf4c153b576e11962e8a1a4ffd904059be3abee84dcd2d46dd2486e8af44f229; parts 00
+  94be186a63cfdfa13375fa3a97185dd5e0077630bab0257d6b9ce955681f1083, 01 94b2b5eea312500da1210749b90a9d54c720a1740645ddc126892e48e4865ea3,
+  02 (19,261,632 bytes) e979b1a8cbbcf324353c378384671b29e41f26512255b0b0ff2a884970a33bda; read back to the md5s above.
+- **Checks run here**: the `live` line of every step, the 85 run lines of the live-pair job, the tests that read `client_pair.py`. The five
+  pair tables of the client are made again (outfits 3773-3795 are new). Two checks learned the pair: `gen_malgrath_boss.py live` takes the
+  O1034 form of its six effects (three fade phases), and `spell_fx_allow.csv` names the poison pool of Plague Pit (O1060).
+  `new_spell_craft.py live`: 392 sent figures measured again, the list unchanged.
+- **Seen** by the pair render only, not in a client yet. Owner steps: a client package (encrypted pair), then admin app Comandos >
+  "Par do cliente" > Gravar 123, then the server update.
+
 ## Forge objects, pair 123 (O1075; prepared 2026-12-23, built 2026-12-24 in pair 123; holds the 123 pieces of O1121)
 
 O1078: the lot also takes effects (from 10443) and projectiles (from 447), appended by `import_fx_art.py` before the items and outfits. The
