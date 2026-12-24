@@ -131,9 +131,10 @@ def worldwalk_facts(d, errors=0):
 
 
 def story_extra(story, deaths):
-    """the test gold of each story bot and every death record (tester_core.death_entry) as Markdown lines; [] when a run has neither.
+    """the test gold of each story bot, the weapon it bought itself (tester_worldwalk.weapon_tally) and every death record (tester_core.death_entry) as Markdown lines; [] when a run has neither.
     story: [(bot label, its numbers)], deaths: [(bot label, entry)]"""
-    if not deaths and not any(isinstance(v.get('test_gold'), dict) for _, v in story):
+    arms = [(b, v['weapon']) for b, v in story if isinstance(v.get('weapon'), dict)]
+    if not deaths and not arms and not any(isinstance(v.get('test_gold'), dict) for _, v in story):
         return []
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'tools'))   # merge never ran worldwalk_facts
     import tester_core as TC
@@ -143,6 +144,16 @@ def story_extra(story, deaths):
     if gold:
         out += ['Test gold: given to the bot, not earned in the campaign.', '', '| bot | total (setup, helper, kit) |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in gold] + ['']
+    if arms:   # a bot that found no weapon at the Gambler is not a bot the map was too hard for
+        n = {}
+        for _, w in arms:
+            n[w.get('result')] = n.get(w.get('result'), 0) + 1
+        said = (('worn', 'bought and wore one'), ('bag', 'bought one that never reached the hand'), ('refused', 'was refused one'),
+                ('gold', 'found one and had no gold for it'), ('none', '**found none for the class**'), ('kept', 'had the best one already'),
+                ('unknown', 'could not be read'))
+        out += ['Weapons: each bot buys its own at the Gambler, with its own gold. ' + ', '.join('%d %s' % (n[k], t) for k, t in said if n.get(k))
+                + '; %d never looked.' % (len(story) - len(arms)), '', '| bot | result | visits | what it saw |', '|---|---|---|---|']
+        out += ['| %s | %s | %s | %s |' % (cell(b), cell(w.get('result')), cell(w.get('looks')), cell(w.get('line'))) for b, w in arms] + ['']
     if deaths:
         out += ['Deaths: what each bot wore, held and faced.', '', '| bot | level | target | record |', '|---|---|---|---|']
         out += ['| %s | %s | %s | %s |' % (cell(b), cell(e.get('level')), cell(e.get('target')), cell(TC.death_line(e), 700)) for b, e in deaths] + ['']

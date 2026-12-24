@@ -15508,12 +15508,14 @@ def wear_fact(after, mine, cid):
     return '%s, %s' % (where, held)
 
 
-async def wear_weapon(io, g, mine, worn, row=None):
+async def wear_weapon(io, g, mine, worn, row=None, room=True):
     """drags the backpack weapon `mine` onto a hand, again (and onto the other hand) when it did not move, after the backpack has a free slot for the
     weapon that is taken off (a full backpack answers "Sorry, not possible."). -> True when it is in a hand; the text goes in g['weapon'], a failure in g['notes'].
     O983: before every drag the bot reads `!tester found` again (the slot of the weapon after make_room, where the backpack is open) and drags from the
-    container the backpack is open under; it opens the backpack only when it is open nowhere (the use of a backpack open under another id closes it)"""
-    await make_room(io, 'gear_up')
+    container the backpack is open under; it opens the backpack only when it is open nowhere (the use of a backpack open under another id closes it).
+    `room` False: no make_room (a story bot: `!tester bag` tops its potions up, a test grant its walk must not have)"""
+    if room:
+        await make_room(io, 'gear_up')
     row = row or mine
     ok, text, after, tried = False, '', None, []
     heard, facts = [], []   # O983: the server's lines of the 1.5 s after each drag, and what the server held at each refused drag

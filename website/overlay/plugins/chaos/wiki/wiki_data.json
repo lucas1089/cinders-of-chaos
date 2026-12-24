@@ -56727,13 +56727,17 @@
 								["golden legs", "0.375%", "1"],
 								["royal helmet dragon shield golden armor golden legs", "0.375%", "1"],
 								["boots of haste", "0.25%", "1"],
-								["crown armor", "0.25%", "1"],
-								["crown helmet", "0.25%", "1"],
-								["crown legs", "0.25%", "1"],
-								["crown shield", "0.25%", "1"],
 								["dragon scale mail", "0.25%", "1"],
+								["item 2487", "0.25%", "1"],
+								["item 2488", "0.25%", "1"],
+								["item 2491", "0.25%", "1"],
+								["item 2519", "0.25%", "1"],
 								["medusa shield terra legs terra armor", "0.25%", "1"],
-								["terra mantle", "0.25%", "1"]
+								[
+									"terra mantle medusa shield boots of haste crown armor crown shield crown helmet crown legs dragon scale mail",
+									"0.25%",
+									"1"
+								]
 							]
 						}
 					],
@@ -57798,19 +57802,19 @@
 								["gold coin", "43.8%", "1-80"],
 								["amazon armor", "0.333%", "1"],
 								["armors", "0.333%", "1"],
-								["divine plate", "0.333%", "1"],
-								["dragon scale legs", "0.333%", "1"],
+								["item 2469", "0.333%", "1"],
+								["item 2472", "0.333%", "1"],
 								["item 2495", "0.333%", "1"],
 								["item 8884", "0.333%", "1"],
+								["item 8885", "0.333%", "1"],
 								["legs", "0.333%", "1"],
-								["magic plate armor", "0.333%", "1"],
 								["magma legs", "0.333%", "1"],
 								["amazon helmet", "0.286%", "1"],
-								["dragon scale boots", "0.286%", "1"],
 								["great shield;demon shield;crystal boots", "0.286%", "1"],
 								["guardian boots", "0.286%", "1"],
+								["item 11118", "0.286%", "1"],
+								["item 2514", "0.286%", "1"],
 								["item 2644", "0.286%", "1"],
-								["mastermind shield", "0.286%", "1"],
 								["shields amd helmet", "0.286%", "1"],
 								["music sheet 4", "0.025%", "1"]
 							]

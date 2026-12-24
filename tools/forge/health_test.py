@@ -77,8 +77,10 @@ class HealthTest(unittest.TestCase):
 
     @unittest.skipUnless(testskip.which("luajit", "lua5.3", part="the gear list"), "needs Lua")
     def test_pack_gear_drops(self) -> None:
-        named = {str(r["key"]) for s in self.report["sections"] if s["title"] == "Equipamentos que ninguém entrega" for r in s["rows"]}
-        self.assertTrue(named)
+        gear = [s for s in self.report["sections"] if s["title"] == "Equipamentos que ninguém entrega"]
+        self.assertEqual(len(gear), 1)
+        named = {str(r["key"]) for r in gear[0]["rows"]}
+        self.assertFalse(named & {"2441", "5940", "10304", "10313", "25526"}, "forge_loot_config.lua hands them out (O1107)")
         self.assertFalse(named & {"51867", "51815"}, "the gauntlets of pair 113 drop by chaos_item_packs.lua")
 
     @unittest.skipUnless(testskip.which("luajit", "lua5.3", part="the item rows"), "needs Lua")

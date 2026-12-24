@@ -100,8 +100,7 @@ for _, f in ipairs(luas) do
 		eq(luaImmune(t, KINDS[1]), false, f .. ": immune to physical")
 	end
 end
--- Plant: the fire-only target (immune to every other damage type) stays as it is
-eq(table.concat(invulnerable, ","), "plant.xml", "the only invulnerable-by-design monster of ours")
-eq(read("data/monster/monsters/chaos/plant.xml"):find('<immunity physical="1"/>', 1, true) ~= nil, true, "plant kept")
+-- plant.xml was the one fire-only target; O1106 made it the Drowned Shade, a hunt monster, so none is left
+eq(table.concat(invulnerable, ","), "", "no monster of ours is invulnerable")
 
 print(("monster_physical_resist_test: ok (%d files, %d checks)"):format(scanned, checks))
