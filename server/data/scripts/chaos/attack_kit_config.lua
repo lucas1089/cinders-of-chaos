@@ -82,7 +82,7 @@ ChaosAttackKit.cfg = {
 			id = 57, name = "Venom Spiral", words = "kah shur putr", level = 150, mana = 85,
 			vocations = {"Thief", "Ninja"}, school = "spell", power = "blade", ctype = "earth", pMin = 0.0128,
 			pMax = 0.0205, mMin = 0, mMax = 0, bMin = 8, bMax = 16, scale = 1, shape = "dot", range = 5, ticks = 5,
-			tickMs = 400, shot = "venom_glob", fx = "poison_ring", hitFx = "CONST_ME_POISONAREA"
+			tickMs = 400, jumpRadius = 5, shot = "venom_glob", fx = "poison_ring", hitFx = "CONST_ME_POISONAREA"
 		},
 		crescentcut = {
 			id = 62, name = "Crescent Cut", words = "drai kaen sol", level = 170, mana = 85,

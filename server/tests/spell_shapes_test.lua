@@ -207,7 +207,7 @@ N.register({
 	t_rain = spec("rain", {id = 260, radius = 1, drops = 4, dropMs = 250}),
 	t_dash = spec("dash", {id = 265, length = 5, leap = false}),
 	t_leap = spec("dash", {id = 266, length = 5, leap = true}),
-	t_rush = spec("dash", {id = 338, length = 3, leap = true}),
+	t_rush = spec("dash", {id = 270, length = 3, leap = true}),
 	t_bend = spec("bend", {id = 267, length = 6}),
 	t_drawn = spec("drawn", {id = 269, at = "self", turn = true, fofx = "own_ring", frames = {{atMs = 0, rows = {"#", "o"}, warn = true}, {atMs = 600, rows = {"#", "#", "o"}, mult = 2}}}),
 	t_phased = spec("phased", {id = 268, phases = {{atMs = 0, ring = 1, mult = 1}, {atMs = 500, radius = 1, mult = 2}}}),
@@ -305,7 +305,7 @@ eq(p.pos.y, 100, "the caster stays")
 h = hits()
 ok(#h == 1 and h[1].target == front, "and hits it in place")
 
--- Backstab Rush: the target occupies the end of the leap, or the whole lane is occupied.
+-- a leap at a target (Backstab Rush until O1123): the target occupies the end of the leap, or the whole lane is occupied.
 do
 	reset()
 	p = player()
@@ -327,6 +327,27 @@ do
 		origin = {x = 100, y = 100, z = 7}, target = {x = 100, y = 103, z = 8}, dir = 2,
 		blocked = function() return true end})
 	eq(#steps, 0, "a target downstairs cannot extend the leap")
+end
+
+-- O1123 (a player: "remover o jump das spells, dificulta na luta contra bosses"): the real Backstab Rush hits everything on the way
+-- to its target and leaves the caster where it stands
+do
+	local synthetic, byId = N.spells, N.byId
+	N.spells, N.byId = {}, {}
+	realDofile("data/scripts/chaos/new_spells_thief_config.lua")
+	local rush = N.spells.backstabrush
+	N.spells, N.byId = synthetic, byId
+	ok(rush and rush.id == 338 and rush.shape == "bend" and rush.length == 3 and rush.range == 3, "Backstab Rush is a cut of 3 tiles, not a dash")
+	reset()
+	p = player()
+	N.register({t_backstab = {id = 271, name = "Test cut", shape = rush.shape, length = rush.length, range = rush.range, school = "spell",
+		power = "magic", ctype = "physical", pMin = 0, pMax = 0, mMin = 1, mMax = 1, bMin = 10, bMax = 10, fx = "test_fx"}})
+	local mid1, boss = creature(101, 100), creature(103, 100)
+	ok(A.cast("t_backstab", p, {target = boss}), "it casts at a boss 3 tiles away")
+	ok(p.pos.x == 100 and p.pos.y == 100, "the caster has not moved")
+	h = hits()
+	ok(#h == 2 and h[1].target ~= h[2].target, "the monster on the way and the boss are hit once each")
+	ok((h[1].target == boss or h[2].target == boss) and (h[1].target == mid1 or h[2].target == mid1), "both of them")
 end
 
 -- the bending beam reaches a target off the straight line

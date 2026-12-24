@@ -6,8 +6,10 @@
 --   * the target: the server's (main quest step or the first quest goal, opcode 123), or a map marker the player picked
 --     (game_mapmarkers: Ctrl+click on the minimap), which wins until it is reached or cleared;
 --   * the way: the client's own path search on the map it knows (g_map.findPath); the wisp sits LEAD tiles along it;
---   * no path (the target is off the known map or on another floor): the wisp floats STRAIGHT tiles toward the target and an
---     arrow on the edge of the game view points at it with the distance, plus an up / down mark for another floor.
+--   * no path (the target is off the known map or on another floor): the wisp floats STRAIGHT tiles toward the target;
+--   * the target out of view: an arrow beside the character (NEAR tiles from it, not on the edge of the screen: a player asked
+--     for it near the character, owner 2026-12-24, O1123) points at it with the distance, plus an up / down mark for another
+--     floor.
 -- Option (base patches 0232, 0265): `questGuide`, off by default; when on, at every level (owner 2026-12-21).
 
 QuestGuideCore = QuestGuideCore or {}
@@ -15,12 +17,13 @@ local C = QuestGuideCore
 
 C.OPCODE = 123
 C.LEAD = 3              -- tiles ahead along the path
-C.STRAIGHT = 2          -- tiles toward the target when there is no path
+C.STRAIGHT = 3          -- tiles toward the target when there is no path (past the arrow, C.NEAR)
+C.NEAR = 2              -- tiles from the character to the arrow
 C.FRAMES = 8            -- phases of the wisp strip
 C.FRAME_MS = 100        -- ms per phase (docs/SPRITE_STYLE.md: 100 ms phases)
 C.WISP = 24             -- px of a wisp frame
-C.ARROW = 16            -- px of an edge arrow
-C.EDGE_MARGIN = 18      -- px kept between an edge arrow and the view's edge
+C.ARROW = 16            -- px of an arrow picture
+C.EDGE_MARGIN = 18      -- px kept between the arrow or its label and the view's edge
 C.PATH_MS = 400         -- a new path search at most this often
 C.MAX_COMPLEXITY = 6000 -- g_map.findPath search size
 C.REACHED = 1           -- tiles: a picked marker within this is reached and cleared
@@ -146,9 +149,10 @@ function C.inView(dx, dy, vd)
   return math.abs(dx) <= hx and math.abs(dy) <= hy
 end
 
--- the arrow toward a target: nil when it is on this floor and in view. Else {x, y (screen px of the arrow centre on the
--- edge, or on the target's tile for another floor in view), dir (compass), dist (tiles), floor ('up' | 'down' | nil),
--- delta (+1 one floor up), side ('left' | 'right': where the label goes)}
+-- the arrow toward a target: nil when it is on this floor and in view. Else {x, y (screen px of the arrow centre: C.NEAR
+-- tiles from the character on the line to the target, never past the view's edge, or on the target's tile for another floor
+-- in view), dir (compass), dist (tiles), floor ('up' | 'down' | nil), delta (+1 one floor up), side ('left' | 'right': where
+-- the label goes, away from the character)}
 function C.indicator(me, t, rect, vd, keepAspect, margin)
   if not me or not t then return nil end
   margin = margin or C.EDGE_MARGIN
@@ -170,9 +174,26 @@ function C.indicator(me, t, rect, vd, keepAspect, margin)
   local s = 1
   if vx > 0 then s = math.min(s, (x1 - cx) / vx) elseif vx < 0 then s = math.min(s, (x0 - cx) / vx) end
   if vy > 0 then s = math.min(s, (y1 - cy) / vy) elseif vy < 0 then s = math.min(s, (y0 - cy) / vy) end
+  local tw, th = C.tileSize(rect, vd, keepAspect)
+  s = math.min(s, C.NEAR / math.max(1e-6, math.sqrt((vx / tw) ^ 2 + (vy / th) ^ 2)))
   local ex, ey = cx + vx * s, cy + vy * s
   return { x = math.floor(ex + 0.5), y = math.floor(ey + 0.5), dir = C.dir8(dx, dy) or 's', dist = dist, floor = floor,
-           delta = delta, side = ex > cx and 'left' or 'right', onTile = false }
+           delta = delta, side = ex < cx - 1 and 'left' or 'right', onTile = false }
+end
+
+-- the arrow's size on the screen: twice the picture on tiles of 40 px and more (a whole factor, so the pixels stay square)
+function C.arrowSize(tile)
+  return (num(tile, 0) >= 40) and C.ARROW * 2 or C.ARROW
+end
+
+-- the top left corner of the label of `w` x `h` px beside the arrow `r` (C.indicator) of `size` px, inside the view
+function C.labelPoint(r, size, w, h, rect)
+  local gap = math.floor(size / 2) + 4
+  local x = (r.side == 'left') and (r.x - gap - w) or (r.x + gap)
+  local y = r.y - math.floor(h / 2)
+  x = math.max(rect.x + 2, math.min(x, rect.x + rect.width - w - 2))
+  y = math.max(rect.y + 2, math.min(y, rect.y + rect.height - h - 2))
+  return math.floor(x + 0.5), math.floor(y + 0.5)
 end
 
 -- the label beside the arrow: name, distance in tiles, the floors (+1 up, -2 down)

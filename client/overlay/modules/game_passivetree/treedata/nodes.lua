@@ -2110,7 +2110,7 @@ function getTreeNodes()
 			},
 			stats = {
 				"Thief line: a monster that dies with your poison",
-				"on it spreads it to 3 monsters within 2 sqm",
+				"on it spreads it to 3 monsters within 5 sqm",
 				"(5 ticks of its last tick). Spread poison spreads",
 				"again, up to 4 deep.",
 				"Your weapon hits deal 10% less."
@@ -13372,7 +13372,7 @@ function getTreeNodes()
 			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 112, isDivine = true, isKeystone = true,
 			name = "Narrow Rite", icon = "ksHuntersFocus",
 			customStats = {rtNarrowRite = 1},
-			stats = {"Your class's three attack spells with the longest", "cooldown come back 40% sooner. All your attack spells", "deal 0% to 32% less, by class."},
+			stats = {"Your class's three attack spells with the longest", "cooldown come back 40% sooner. All your attack spells", "deal 0% to 37% less, by class."},
 			classes = {"warrior", "juggernaut", "berserker", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "illusionist",
 				"thief", "ninja", "samurai", "necromancer", "lich", "bonelord", "monk", "shadowfist", "ironsage", "templar", "inquisitor",
 				"sentinel"},

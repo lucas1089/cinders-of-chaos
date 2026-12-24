@@ -14,6 +14,7 @@ ChaosAutoRotation = ChaosAutoRotation or {}
 local A = ChaosAutoRotation
 
 A.MAX_SPELLS = 5         -- attack spells in a rotation, the class's ultimate (autorotation_data.lua `ultimate`) not counted
+A.MAX_GAP = 2            -- seconds: the longest a character waits for a spell, at any level (owner 2026-12-24, O1123)
 A.HORIZON = 120          -- seconds the gap check simulates
 A.HEAL_PERCENTS = { 45, 65, 85 } -- the healing tab's slots: the strongest heal at the lowest health
 A.MARKER = 'chaosAutoRotation'  -- the shooter profile key that remembers the spell ids the button set last
@@ -160,6 +161,38 @@ function A.gap(ids, spells)
   return math.floor(gap * 100 + 0.5) / 100
 end
 
+-- O1123: the generated presets never leave more than MAX_GAP seconds without a spell, but a character that has not learned
+-- one of the preset's spells can. The set `ids` (priority order) with one of its spells changed for a spell of `pool` (or
+-- the spell added, while there is room) that closes the gap; the lowest place that does it goes. The one that comes
+-- closest when none closes it. Returns ids, true when they changed
+function A.closeGap(ids, pool, spells)
+  local best, bestGap = ids, A.gap(ids, spells)
+  local inSet = {}
+  for _, id in ipairs(ids) do
+    inSet[id] = true
+  end
+  local first = #ids < A.MAX_SPELLS and #ids + 1 or #ids
+  for _, id in ipairs(pool) do
+    if not inSet[id] then
+      for place = first, 1, -1 do
+        if bestGap <= A.MAX_GAP then
+          return best, best ~= ids
+        end
+        local try = {}
+        for i, have in ipairs(ids) do
+          try[i] = have
+        end
+        try[place] = id
+        local gap = A.gap(try, spells)
+        if gap < bestGap then
+          best, bestGap = try, gap
+        end
+      end
+    end
+  end
+  return best, best ~= ids
+end
+
 -- ids with the area spells first, then the others, each group in its order; creatures follow their spell.
 -- Returns ids, creatures, moved (true when the order changed)
 function A.areaFirst(ids, creatures, spells)
@@ -278,7 +311,27 @@ function A.select(vocId, level, canCast, opts)
   -- each group keeps its order.
   local moved = false
   ids, creatures, moved = A.areaFirst(ids, creatures, spells)
-  local gap = (changed or added or moved) and A.gap(ids) or preset.gap
+  -- O1123: a spell of the preset the character has not learned may leave more than 2 s without a cast: another one it knows
+  -- takes a place then
+  local closed = false
+  if (changed or added) and not (opts and opts.topUp == false) and A.gap(ids) > A.MAX_GAP then
+    local pool = {}
+    for _, j in ipairs(order) do
+      for _, id in ipairs(c.presets[j].spells) do
+        if canCast(id) then pool[#pool + 1] = id end
+      end
+    end
+    for _, id in ipairs(c.extras or {}) do
+      if canCast(id) then pool[#pool + 1] = id end
+    end
+    ids, closed = A.closeGap(ids, pool, spells)
+    if closed then
+      creatures = {}
+      for i = 1, #ids do creatures[i] = 1 end
+      ids, creatures = A.areaFirst(ids, creatures, spells)
+    end
+  end
+  local gap = (changed or added or moved or closed) and A.gap(ids) or preset.gap
   if ultimate then
     -- one creature is enough: a lone boss gets the ultimate too
     table.insert(ids, 1, ultimate)

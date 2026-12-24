@@ -68,7 +68,7 @@ ChaosSpellbookAreas = {
 	["Legion March"] = {shape = "line", length = 6},          -- 6 tiles in front of you
 	["Throne of Bones"] = {shape = "around", radius = 3},     -- every enemy within 3 sqm of you, 3 ruptures
 	-- Thief line (O982): the new spells of the Thief, Ninja and Samurai (new_spells_thief_config.lua)
-	["Backstab Rush"] = {shape = "line", length = 3},           -- dashes 3 sqm, every monster on the way
+	["Backstab Rush"] = {shape = "line", length = 3},           -- a cut of 3 sqm to the target, every monster on the way; the caster stays
 	["Caltrop Scatter"] = {shape = "circle", radius = 1},       -- the 3 x 3 zone on the target, 5 pulses
 	["Shadow Cut Cross"] = {shape = "around", radius = 2},      -- a cross of arm 2 round you
 	["Thousand Cuts"] = {shape = "circle", radius = 4},         -- jumps between up to 6 monsters within 4 sqm

@@ -102,7 +102,7 @@ nsf_thief_seal,mv_status_enraged_hellfire,"debuff: a fire ring over the challeng
 nsf_thief_serpent,sc3_sandworm_breach,"tile: a burrower bursting from the sand, not a flat sand square",
 nsf_thief_shadowcut,mv_impact_cross_slash_blood,"tile: a cross slash, not a faint spider web",
 nsf_thief_sheathe,m4_tele_ring_close,"warn: a ring closing on the target, not a green gas trap with a skull",
-nsf_thief_smoke,mv_status_stealth_wind,"tile: a stealth swirl on the dash, not a shadow smoke bomb (O1039, owner: the spell is physical)",physical
+nsf_thief_smoke,mv_status_stealth_wind,"tile: a stealth swirl on the way to the target, not a shadow smoke bomb (O1039, owner: the spell is physical)",physical
 nsf_thief_steel,m3_blackout_pillar_path,"cone: grey blades thrown in a fan for the kunai fan, not boulders and chains",
 nsf_thief_steel:alt,sc3_steel_cross,"steel strikes, not a teal spirit graze",
 nsf_thief_tonic,sc3_verdant_siphon,"heal: green life drawn in, not poison slime",

@@ -3616,7 +3616,8 @@ Illusionist, Necromancer, Lich, Bone Lord, Templar, Sentinel and also Mystic, Ra
 Berserker, Inquisitor at some levels. `rotation_sim.py` `search` now keeps the best set that casts on every attack group
 cooldown (gap 2 s) and takes it when it has at least `GAP_FREE` = 90% of the best set's score. Before -> after, the
 longest gap of the helper's set at levels 30 / 60 / 100 / 150 / 200 / 300 / 600 / 1000: every class is at 2 s at all of
-them except the Warrior at 1000 (4 s; the gap-free set would cost more than 10%). The score cost is at most 10%, and the
+them except the Warrior at 1000 (4 s; the gap-free set would cost more than 10%; since O1123 a gap-free set always wins, "Two
+seconds between casts"). The score cost is at most 10%, and the
 curve above was fitted after it. Mana runway (`--mana --check`, unchanged costs): 0 class/level rows under 15 s; the lowest
 are the Templar line at levels 60-230 (17-27 s on a full pool), the pool covers 2-3 packs, then a mana potion.
 `--ladder --check` passes. The client's `autorotation_data.lua` is regenerated.
@@ -5154,7 +5155,7 @@ can change), and the first of them. In all, 107 single, 55 pack and 68 mines ent
   for the mine (O455) left it four spells at level 100. By the owner rule the default is wrong there; it is not changed here. The
   mines variant is listed at those levels with its real numbers, so the price column shows none: its price is the late burst and the
   moving pack. Decide whether the default should hold the mine.
-- **Defaults with a gap over 2 s** (the rule of 2 s was a preference, not a check): Ranger 280, 300 (5.00 s), Deadeye 280 to 600
+- **Defaults with a gap over 2 s** (the rule of 2 s was a preference until O1123, now no default has one): Ranger 280, 300 (5.00 s), Deadeye 280 to 600
   (5.00 s), Elementalist 300 (3.00), 500 and 600 (5.00), Illusionist 110 (3.00), Thief 230 and 300 (3.00), Bone Lord 270 to 1000 (5.00),
   Sentinel 230 (3.00). `rotation_sim.py --variants` prints them. A variant never has a gap over 2 s, so at these levels a variant can
   beat the default with a shorter gap (the Deadeye mines at level 500 is -9% / -8% against a default with a 5 s gap, for example).
@@ -5492,3 +5493,24 @@ the standing dummies, no tree, no gear, no auto attack. Nothing was run live.
   named rotation inside the band on its count (an alt at most 40% under the median on its weaker count).
 - **The default rows moved**: the lifted spells change some default sets, so `rotation_default_digest.txt` was written again
   (`--write-digest`). The variant rules hold as before (`--variants --check`).
+
+## Two seconds between casts, and the Thief (O1123, owner 2026-12-24; computed, not measured)
+
+Owner: "A ideia é não ficar mais de 2s sem usar uma magia na rotação, independente do lvl ou classe". Before, 13 of the 21 classes had
+levels whose default set of the Auto rotation left 3 to 5 s without a cast, because the set with the gap dealt over 10% more on paper.
+
+- **The rule.** `rotation_sim.py` always takes the best set with no gap over 2 s. `--check` fails ("GAP RULE") when a class at any level
+  breakpoint has a longer one, with and without the quest spells. All 473 rows of class and level are at 2.0 s. The variants hold it too.
+- **A spell the player has not learned.** The helper (`autorotation.lua` `A.closeGap`) swaps a spell in when the ones left would wait
+  over 2 s. What stays open is a character without the one 2 s spell its class has at that level (64 of 1,343 cases tried).
+- **Yardsticks.** The kits of before the new spells (`quest_gain`, `weapon_sim.py` `reference_dps`) keep the rule they were measured with
+  (`reference_gap_rule`), so the quest spells, the bows and the bosses did not move.
+- **Damage given back.** Where the rule took the most, factors in `spell_factor_config.lua` `bySpell`: Samurai from level 170, Thief and
+  Bone Lord. Set scores against before: Thief +6% to +19% at levels 12 to 75, +11% at 450, about +2% elsewhere; Samurai 0.94 to 1.07; Bone
+  Lord 0.95 to 1.02; Templar and Sentinel 0.95 at some levels; Lich 0.83 to 0.89 at 150-260, 800 and 1000; Ranger, Deadeye, Beastmaster and
+  Elementalist 0.83 to 0.90 at some levels. The last five stay at or above the median, so nothing was added to them. Every balance model passes.
+- **Thief poison.** `poisonBlades.classScale` for the Thief 1 -> **1.5**: a tick is 45% of the hit (was 30%). Ninja and Samurai did not move.
+  Venom Dart poisons for 60% of its hit (was 20%).
+- **Poison spread.** Contagion, Venom Spiral and four uniques reach **5** tiles (was 2), so ranged monsters behind their summons get it.
+- **No jump.** Backstab Rush is a cut of 3 tiles to the target: it hits what stands on the way and the caster stays. Shadow Step (Ninja)
+  and Wind Path Blade (Samurai) still move the caster.

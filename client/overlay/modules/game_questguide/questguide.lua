@@ -1,8 +1,8 @@
 -- game_questguide: the quest guide wisp (O890; rules questguide_core.lua, art client/tools/gen_questguide_art.py; server
 -- data/scripts/chaos/questguide.lua; client/MANIFEST.md "game_questguide").
 --
--- A small ember wisp floats a few tiles ahead of the character on the way to the current quest target and an arrow on the
--- edge of the game view points at a target out of view or on another floor, with its name, the distance and the floors.
+-- A small ember wisp floats a few tiles ahead of the character on the way to the current quest target and an arrow beside
+-- the character (O1123) points at a target out of view or on another floor, with its name, the distance and the floors.
 --   * the server's target: extended opcode 123, `target {x, y, z, n, s}` (the open main quest step's place, else the first
 --     quest goal of the map markers), asked for with `hello {on}` at the game start and `set {on}` when the option turns it
 --     on or off, or game_mapmarkers' "Quest objective on the minimap" (on by default) wants it at any level
@@ -185,7 +185,9 @@ local function tick()
       arrow:setImageSource(image)
       arrow.image = image
     end
-    arrow:setPosition({ x = r.x - math.floor(C.ARROW / 2), y = r.y - math.floor(C.ARROW / 2) })
+    local size = C.arrowSize(tw)
+    arrow:setSize({ width = size, height = size })
+    arrow:setPosition({ x = r.x - math.floor(size / 2), y = r.y - math.floor(size / 2) })
     arrow:show()
     if r.floor then
       local f = IMG .. 'floor_' .. r.floor
@@ -193,7 +195,7 @@ local function tick()
         floorIcon:setImageSource(f)
         floorIcon.image = f
       end
-      floorIcon:setPosition({ x = r.x + 4, y = r.y - 12 })
+      floorIcon:setPosition({ x = r.x + math.floor(size / 4), y = r.y - math.floor(size / 2) - 4 })
       floorIcon:show()
     else
       floorIcon:hide()
@@ -203,9 +205,8 @@ local function tick()
       label:setText(text)
       label.text = text
     end
-    local lw, lh = label:getWidth(), label:getHeight()
-    local lx = (r.side == 'left') and (r.x - 12 - lw) or (r.x + 12)
-    label:setPosition({ x = lx, y = r.y - math.floor(lh / 2) })
+    local lx, ly = C.labelPoint(r, size, label:getWidth(), label:getHeight(), rect)
+    label:setPosition({ x = lx, y = ly })
     label:show()
   else
     arrow:hide()
