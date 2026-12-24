@@ -15,6 +15,7 @@ L.LEAD_MS = 1200         -- after a begin line: the recorder needs about a secon
 L.TAIL_MS = 1500         -- after the clip's seconds: the recorder has stopped, then the cleanup
 L.GAP_MS = 2500          -- between the cleanup of a shot and the setup of the next
 L.WATCHDOG_MS = 25 * 60000
+L.ENV_SIZE = 'CHAOS_CLIPTOUR_SIZE'     -- WIDTHxHEIGHT of the window (clip_tour.sh hands over its screen); unset: L.WINDOW
 L.WINDOW = {width = 1920, height = 1080}  -- the virtual screen of clip_tour.sh (the website's name blur boxes are cut for this size)
 
 -- The shots. The ids are the slots of the website (website/overlay/plugins/chaos/media_lib.php chaos_media_action_slots, website/tools/
@@ -63,6 +64,35 @@ L.SHOTS = {
    cleanup = {{say = '!tester dummy clear', wait = 1500}}},
 }
 
+-- The teaser films (O1114, .github/workflows/spells-video.yml mode teaser): the same shape, only when CHAOS_CLIPTOUR_SHOTS names them, never part
+-- of the website's list. They say `!film ...` lines (server/tools/film_stage.lua, on the run's own server). More action and setup kinds:
+--   clean = true    every window, the chat and every panel hidden but the map, the health and mana bars and the hotbar
+--   helper = 'on'   the player's own helper: Auto setup for the class, magic shooter and auto target on; 'off' switches both off
+--   go = true       walks to the tile the server's last `[film] go X Y Z` line named
+--   dark = N        the ambient light option of this client at N percent
+-- The two ranger films are one take each with the same place, pack, gear and helper; the after take runs first, since the before take may end in a death
+-- both takes drink the flask at the same moments
+local FIGHT = {{at = 0, say = '!film fight'}}
+for n = 1, 6 do FIGHT[#FIGHT + 1] = {at = 1500 * n, key = 'F1'} end
+
+L.FILMS = {
+  {id = 'ranger-after', seconds = 11,
+   setup = {{say = '!tester campaign open', wait = 1500}, {say = '!tester gear set', wait = 3000}, {say = '!tester gear extras', wait = 3000}, {say = '!film ranger after', wait = 2500}, {helper = 'on', wait = 1500}, {clean = true, wait = 800}},
+   action = FIGHT,
+   cleanup = {{helper = 'off', wait = 300}, {say = '!film report', wait = 2000}}},
+  {id = 'ranger-before', seconds = 11,
+   setup = {{say = '!tester campaign open', wait = 1500}, {say = '!film ranger before', wait = 2500}, {helper = 'on', wait = 1500}, {clean = true, wait = 800}},
+   action = FIGHT,
+   cleanup = {{say = '!film report', wait = 2000}}},
+  {id = 'brenmoor', seconds = 25,
+   setup = {{say = '!film place brenmoor_em_chamas', wait = 4000}, {clean = true, wait = 800}}, action = {{at = 1500, go = true}}},
+  {id = 'varn', seconds = 25,
+   setup = {{say = '!film place campos_de_varn', wait = 4000}, {clean = true, wait = 800}}, action = {{at = 1500, go = true}}},
+  {id = 'grael', seconds = 12,
+   setup = {{say = '!film place fortaleza_do_dizimo boss', wait = 4000}, {dark = 0, wait = 300}, {clean = true, wait = 800}},
+   action = {{at = 1500, go = true}}},
+}
+
 function L.shotIds()
   local out = {}
   for _, s in ipairs(L.SHOTS) do out[#out + 1] = s.id end
@@ -82,7 +112,9 @@ function L.parseEnv(getenv)
   if not account or not password then return nil, 'the environment names no account and password' end
   local ids, err = L.pickShots(get(L.ENV_SHOTS))
   if not ids then return nil, err end
-  return {account = account, password = password, character = get(L.ENV_CHARACTER), shots = ids}
+  local w, h = (get(L.ENV_SIZE) or ''):match('^(%d+)x(%d+)$')
+  local size = w and {width = tonumber(w), height = tonumber(h)} or L.WINDOW
+  return {account = account, password = password, character = get(L.ENV_CHARACTER), shots = ids, window = size}
 end
 
 -- the shot ids a comma list names, in tour order (the order of L.SHOTS, not of the list); nil, reason on an unknown id
@@ -95,6 +127,10 @@ function L.pickShots(list)
     known[s.id] = true
     if wanted[s.id] then out[#out + 1] = s.id end
   end
+  for _, s in ipairs(L.FILMS) do
+    known[s.id] = true
+    if wanted[s.id] then out[#out + 1] = s.id end
+  end
   for id in pairs(wanted) do
     if not known[id] then return nil, 'unknown shot ' .. id end
   end
@@ -104,31 +140,38 @@ end
 
 local function shotById(id)
   for _, s in ipairs(L.SHOTS) do if s.id == id then return s end end
+  for _, s in ipairs(L.FILMS) do if s.id == id then return s end end
+end
+
+-- one line of a shot as a step: exactly one of the kinds
+local function fill(step, a)
+  if a.say then step['do'], step.text = 'say', a.say
+  elseif a.window then step['do'], step.module = 'window', a.window
+  elseif a.zoom then step['do'], step.tiles = 'zoom', a.zoom
+  elseif a.key then step['do'], step.key = 'key', a.key
+  elseif a.clean then step['do'] = 'clean'
+  elseif a.helper then step['do'], step.on = 'helper', a.helper == 'on'
+  elseif a.go then step['do'] = 'go'
+  elseif a.dark then step['do'], step.percent = 'dark', a.dark end
+  return step
 end
 
 -- the steps of one shot from t0 (ms after ready): {at, do = 'say' | 'window' | 'zoom' | 'key' | 'mark', ...}; returns steps, end time
 local function shotSteps(shot, t0, out)
   local t = t0
   for _, st in ipairs(shot.setup or {}) do
-    out[#out + 1] = {at = t, ['do'] = 'say', text = st.say, shot = shot.id}
+    out[#out + 1] = fill({at = t, shot = shot.id}, st)
     t = t + (st.wait or 0)
   end
   out[#out + 1] = {at = t, ['do'] = 'mark', what = 'begin', shot = shot.id, seconds = shot.seconds}
   local begin = t + L.LEAD_MS
   for _, a in ipairs(shot.action or {}) do
-    local step = {at = begin + (a.at or 0), shot = shot.id}
-    if a.say then step['do'], step.text = 'say', a.say
-    elseif a.window then step['do'], step.module = 'window', a.window
-    elseif a.zoom then step['do'], step.tiles = 'zoom', a.zoom
-    elseif a.key then step['do'], step.key = 'key', a.key end
-    out[#out + 1] = step
+    out[#out + 1] = fill({at = begin + (a.at or 0), shot = shot.id}, a)
   end
   t = t + L.LEAD_MS + shot.seconds * 1000 + L.TAIL_MS
   out[#out + 1] = {at = t, ['do'] = 'mark', what = 'end', shot = shot.id}
   for _, c in ipairs(shot.cleanup or {}) do
-    local step = {at = t, shot = shot.id}
-    if c.say then step['do'], step.text = 'say', c.say else step['do'], step.module = 'window', c.window end
-    out[#out + 1] = step
+    out[#out + 1] = fill({at = t, shot = shot.id}, c)
     t = t + (c.wait or 0)
   end
   return t

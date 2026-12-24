@@ -71,6 +71,7 @@ done
   . "$ENVF"
   set +a
   export CHAOS_CLIPTOUR=1 CHAOS_UPDATE_OFF=1 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null HOME="$WORK/home"
+  export CHAOS_CLIPTOUR_SIZE="${W}x${H}"
   if [ -n "${CLIP_SHOTS:-}" ]; then export CHAOS_CLIPTOUR_SHOTS="$CLIP_SHOTS"; fi
   mkdir -p "$HOME"
   cd "$GAME"

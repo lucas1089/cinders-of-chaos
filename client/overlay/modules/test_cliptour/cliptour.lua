@@ -122,7 +122,7 @@ end
 -- the window fills the virtual screen of the recording (best effort: the log says what the window ended up as)
 local function fitWindow()
   pcall(function() g_window.move({x = 0, y = 0}) end)
-  pcall(function() g_window.resize({width = L.WINDOW.width, height = L.WINDOW.height}) end)
+  pcall(function() g_window.resize({width = cfg.window.width, height = cfg.window.height}) end)
   local ok, w, h = pcall(function() return g_window.getWidth(), g_window.getHeight() end)
   if ok then log(('window %dx%d'):format(w, h)) end
 end
@@ -157,8 +157,71 @@ local function pressKey(key)
   log('key ' .. key .. ': no game_hotkeys')
 end
 
+-- ---------------------------------------------------------------- the teaser films (O1114)
+-- what stays on the screen of a film: the map, the health and mana bars, the hotbar with the action bar inside it
+L.KEEP = {gameMapPanel = true, chaosHud = true, ChaosHotbar = true, chaosHotbar = true, gameRootPanel = true}
+-- and what goes from inside them: the connection line, the PvP switch and the tester's name on the plate
+L.DROP = {'game_stats', 'pvpSwitch', 'name'}
+local cleaning = false
+local function clean()
+  local gi = modules.game_interface
+  local root = gi and gi.getRootPanel and gi.getRootPanel()
+  local hidden = {}
+  for _, parent in ipairs({rootWidget, root}) do
+    for _, w in ipairs(parent and parent:getChildren() or {}) do
+      local id, style = w:getId(), w.getStyleName and w:getStyleName() or ''
+      if w:isVisible() and w ~= root and not L.KEEP[id] and not L.KEEP[style] then
+        hidden[#hidden + 1] = tostring(id)
+        pcall(w.setVisible, w, false)
+      end
+    end
+  end
+  for _, id in ipairs(L.DROP) do
+    local w = id == 'name' and rootWidget:recursiveGetChildById('chaosHud') or rootWidget
+    w = w and w:recursiveGetChildById(id)
+    if w and w:isVisible() then
+      hidden[#hidden + 1] = id
+      pcall(w.setVisible, w, false)
+    end
+  end
+  return hidden
+end
+-- a panel that comes back on its own (a buff bar, a toast) goes again until the tour ends
+local function keepClean()
+  if finished or not cleaning then return end
+  clean()
+  scheduleEvent(keepClean, 100)
+end
+
+local function helperSwitch(on)
+  local m = modules.game_helper
+  local H = m and m._Helper
+  local c = H and H.getHelperConfig and H.getHelperConfig()
+  if not c then return log('helper: not there') end
+  if on then
+    local ui = rawget(_G, 'ChaosAutoRotationUI') or (modules.game_helperrotation and modules.game_helperrotation.ChaosAutoRotationUI)
+    local ok, err = pcall(function() return ui.run(false) end)
+    log('helper: Auto setup ' .. tostring(ok) .. ' ' .. tostring(err))
+  end
+  if c.magicShooterEnabled ~= on then m.toggleMagicShooter() end
+  if c.autoTargetEnabled ~= on then m.toggleAutoTarget() end
+  if not on then g_game.cancelAttackAndFollow() end
+  log(('helper: magic shooter %s, auto target %s'):format(tostring(c.magicShooterEnabled), tostring(c.autoTargetEnabled)))
+end
+
+local goal
+local function onText(mode, text)
+  text = tostring(text)
+  if not text:find('[film]', 1, true) then return end
+  log('server ' .. text)
+  local x, y, z = text:match('go (%d+) (%d+) (%d+)')
+  if x then goal = {x = tonumber(x), y = tonumber(y), z = tonumber(z)} end
+end
+
 local function run(step)
   if not me() then
+    -- the before take of the ranger may end in a death: its film is whole, only the report is read from the server log
+    if step.shot == 'ranger-before' or step['do'] == 'exit' then return T.finish('ok') end
     log('fail out of the game')
     return T.finish('left the game')
   end
@@ -172,6 +235,20 @@ local function run(step)
     zoom(step.tiles)
   elseif what == 'key' then
     pressKey(step.key)
+  elseif what == 'clean' then
+    log('clean: hidden ' .. table.concat(clean(), ' '))
+    -- no names over the heads: the character of the run is called Tester
+    local okN = pcall(function() modules.game_interface.getMapPanel():setDrawNames(false) end)
+    log('names ' .. (okN and 'off' or 'not switched'))
+    if not cleaning then cleaning = true keepClean() end
+  elseif what == 'helper' then
+    helperSwitch(step.on)
+  elseif what == 'go' then
+    if not goal then return log('fail go: the server named no tile') end
+    log(('go %d,%d,%d %s'):format(goal.x, goal.y, goal.z, tostring(me():autoWalk(goal))))
+  elseif what == 'dark' then
+    local ok = pcall(function() modules.client_options.setOption('ambientLight', step.percent, true) end)
+    log('dark ' .. step.percent .. ' ' .. tostring(ok))
   elseif what == 'mark' then
     if step.what == 'begin' then log(('begin %s %d'):format(step.shot, step.seconds)) else log('end ' .. step.shot) end
   else
@@ -181,6 +258,7 @@ end
 
 local function tour()
   fitWindow()
+  connect(g_game, {onTextMessage = onText})
   log('ready')
   local timeline = L.timeline(cfg.shots)
   log(('tour: %d shots, %d steps, %d s'):format(#cfg.shots, #timeline, math.floor(timeline[#timeline].at / 1000)))
@@ -202,6 +280,7 @@ function T.init()
 end
 
 function T.terminate()
+  if cfg then disconnect(g_game, {onTextMessage = onText}) end
   for _, e in ipairs(events) do removeEvent(e) end
   events = {}
 end

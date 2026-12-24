@@ -48,6 +48,9 @@
 #                   server/tools/testers.py setup in this run's database (levels UL_TESTER_LEVELS, default 150,500,1000,1800 in turn; classes UL_TESTER_CLASSES, default auto),
 #                   the TEST ONLY tester helper installed, the closed switch on, the guard key file the bots read. WORK/testers.env (mode 600) holds what
 #                   tools/ci/live_testers.sh needs, the database login of the run included
+#   UL_FILM=1       (--serve-only, UL_TESTER_RUN=1) the teaser films of .github/workflows/spells-video.yml mode teaser (O1114): the TEST ONLY stage
+#                   server/tools/film_stage.lua goes into data/scripts of this run's server before tfs starts, and WORK/film-ranger.env (the one tester) and
+#                   WORK/film-places.env (a staff character, no monster touches it), both mode 600, are what tools/ci/clip_tour.sh needs
 #   UL_LOADTEST=1   the load rehearsal check of .github/workflows/loadtest-live.yml (docs/BETA_READINESS.md B5): the TEST ONLY scripts of server/tools/loadtest.py
 #                   (loadtest_hunt.lua: targets, mana and weapons of its bots; loadtest_probe.lua: the game loop lag) go into data/scripts of this run's server
 #                   before tfs starts. They act for characters named "Loadbot ..." only. Unset: not copied
@@ -120,7 +123,7 @@ if [ "$MODE" = stop ]; then
     fi
     echo "database stopped"
   fi
-  rm -f "$W"/client-*.env "$W/.db-user" "$W/party.env" "$W/run/tester-key"
+  rm -f "$W"/client-*.env "$W"/film-*.env "$W/.db-user" "$W/party.env" "$W/run/tester-key"
   echo "env files and database password removed"
   exit 0
 fi
@@ -359,6 +362,26 @@ install_loadtest_scripts() {
   cp "$REPO/server/tools/loadtest_hunt.lua" "$SERVER/data/scripts/zz_loadtest_hunt.lua"
   cp "$REPO/server/tools/loadtest_probe.lua" "$SERVER/data/scripts/zz_loadtest_probe.lua"
   echo "   load test scripts installed (TEST ONLY: data/scripts/zz_loadtest_*.lua)"
+}
+
+# install_film_stage: UL_FILM=1 (O1114): the stage of the teaser films, before tfs starts
+install_film_stage() {
+  [ "${UL_FILM:-0}" = 1 ] || return 0
+  [ "${UL_TESTER_RUN:-}" = 1 ] || die "UL_FILM=1 needs UL_TESTER_RUN=1 (the one tester of the films)"
+  cp "$REPO/server/tools/film_stage.lua" "$SERVER/data/scripts/zz_film_stage.lua"
+  echo "   film stage installed (TEST ONLY: data/scripts/zz_film_stage.lua)"
+}
+
+# film_envs: the two env files of the films: the tester of setup_tester_run (its password lives in the state file of mode 600) and a staff character
+film_envs() {
+  [ "${UL_FILM:-0}" = 1 ] || return 0
+  local got
+  got=$(python3 -I -c 'import json, sys; b = json.load(open(sys.argv[1]))["bots"][0]; print(b["account"], b["password"], b["name"], sep="\t")' "$WORK/testers/state.json")
+  IFS=$'\t' read -r PA PP PN <<< "$got"
+  ALL_SECRETS+=("$PP")
+  showcase_env "$WORK/film-ranger.env" ranger
+  new_spectator
+  showcase_env "$WORK/film-places.env" places
 }
 
 # install_spell_showcase: the spells video (O692, UL_SPELL_SHOWCASE=1). The spell ranks switch goes ON in the run's own copy of spell_ranks_config.lua (the first `enabled =` line, the
@@ -931,6 +954,7 @@ serve_clients() {
   if [ "${UL_PINNACLE_PARTY:-0}" = 1 ]; then setup_pinnacle_party; fi   # O689
   if [ "${UL_SPELL_SHOWCASE:-0}" = 1 ]; then setup_spell_showcase; fi   # O692
   if [ -n "${UL_TESTER_RUN:-}" ]; then setup_tester_run; fi   # the live tester run (live-testers.yml)
+  film_envs   # O1114
 }
 
 # ---------------------------------------------------------------------------------------------------- 7. summary
@@ -1029,6 +1053,7 @@ fi
 install_tester_helper
 install_loadtest_scripts
 install_spell_showcase
+install_film_stage
 install_switches
 start_tfs; mark "tfs start"
 

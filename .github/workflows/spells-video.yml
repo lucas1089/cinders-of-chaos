@@ -18,6 +18,9 @@
 #                  CHAOS_SPELLTOUR=1) logs the character in, sets ranks with `/spellrank ID 20`, picks Forms through opcode 168 `pick`, casts every shown spell with no
 #                  Form, Form I A / B and Form II A / B and then the combos, a pt-BR caption over each cast; ffmpeg x11grab records from the ready line to the end.
 #
+# Mode teaser (O1114, server/README.md "Teaser films (O1114)"): the short films of the beta countdown (test module test_cliptour, L.FILMS), on the campaign
+# world, with the TEST ONLY stage server/tools/film_stage.lua and tools/ci/clip_tour.sh at 1280x720. The artifact is then `teaser-films`.
+#
 # Secrets: none. The client guard key is made in the run (openssl rand), masked, baked into the client build and given to tfs (UL_GUARD_KEY), so the guard runs in
 # enforce mode with a key nobody else has. The login key (RSA) is the base server's own, public data, written into the client's init.lua
 # (client/tools/set_rsa_key.py). The repository must be able to read its branch windows-assets and its winpkg releases (the default token).
@@ -35,19 +38,23 @@ on:
         required: false
         default: "30"
       mode:
-        description: "forms (the O692 showcase of three classes) or new (the new spells of O982, one film a class)"
+        description: "forms (the O692 showcase of three classes), new (the new spells of O982, one film a class) or teaser (the films of the beta countdown, O1114)"
         required: false
         default: "forms"
       classes:
         description: "mode new only: comma list of classes, at most 8 a run (warrior,juggernaut,berserker,ranger,deadeye,beastmaster,mystic,elementalist,illusionist,thief,ninja,samurai,necromancer,lich,bonelord,monk,shadowfist,ironsage,templar,inquisitor,sentinel); empty: the 7 starting classes"
         required: false
         default: ""
+      films:
+        description: "mode teaser only: comma list of ranger-after, ranger-before, brenmoor, varn, grael"
+        required: false
+        default: "ranger-after,ranger-before"
 
 permissions:
   contents: read
 
 concurrency:
-  group: spells-video-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.classes }}
+  group: spells-video-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.classes }}-${{ inputs.films }}
   cancel-in-progress: false
 
 jobs:
@@ -61,6 +68,7 @@ jobs:
       FILM_SECONDS: ${{ inputs.seconds }}
       SV_MODE: ${{ inputs.mode }}
       SV_CLASSES_IN: ${{ inputs.classes }}
+      SV_FILMS: ${{ inputs.films }}
     steps:
       - name: Check the inputs
         run: |
@@ -98,8 +106,21 @@ jobs:
                 exit 1
               fi
               ;;
+            teaser)
+              classes=""
+              envs="film-ranger.env film-places.env"
+              for f in ${SV_FILMS//,/ }; do
+                case "$f" in
+                  ranger-after|ranger-before|brenmoor|varn|grael) ;;
+                  *)
+                    echo "::error::unknown film"
+                    exit 1
+                    ;;
+                esac
+              done
+              ;;
             *)
-              echo "::error::mode must be forms or new"
+              echo "::error::mode must be forms, new or teaser"
               exit 1
               ;;
           esac
@@ -217,7 +238,13 @@ jobs:
           UL_CLIENT_PAIR: assets
           UL_LOGIN_PORT: "7171"
           UL_GAME_PORT: "7172"
-          UL_SPELL_SHOWCASE: "1"
+          UL_SPELL_SHOWCASE: ${{ inputs.mode != 'teaser' && '1' || '0' }}
+          # O1114: mode teaser: the campaign world, one level 500 Ranger made as the tester runs make theirs, the film stage
+          UL_WORLD: ${{ inputs.mode == 'teaser' && 'campaign' || 'base' }}
+          UL_FILM: ${{ inputs.mode == 'teaser' && '1' || '0' }}
+          UL_TESTER_RUN: ${{ inputs.mode == 'teaser' && '1' || '' }}
+          UL_TESTER_CLASSES: Ranger
+          UL_TESTER_LEVELS: "500"
           # O982: mode new puts the new spells (ids 256-444) on the run's server and makes one character per class of the film
           UL_SPELL_SHOWCASE_MODE: ${{ inputs.mode }}
           UL_WIDE_SPELL_IDS: ${{ inputs.mode == 'new' && '1' || '0' }}
@@ -253,7 +280,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/spells-video"
           files=()
           for f in $SV_ENVS; do files+=("$UL_WORK/$f"); done
-          bash chaos/tools/ci/spells_video.sh game "$RUNNER_TEMP/spells-video" "${files[@]}"
+          if [ "$SV_MODE" = teaser ]; then
+            UL_TFS_LOG="$UL_WORK/tfs.log" bash chaos/tools/ci/teaser_films.sh game "$RUNNER_TEMP/spells-video" "$SV_FILMS" "${files[@]}"
+          else
+            bash chaos/tools/ci/spells_video.sh game "$RUNNER_TEMP/spells-video" "${files[@]}"
+          fi
 
       - name: What the server said (a failed film)
         if: failure()
@@ -278,11 +309,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: spells-video
+          name: ${{ inputs.mode == 'teaser' && 'teaser-films' || 'spells-video' }}
           # the MP4s, the report and the client logs (account, password and guard key cut out) only
           path: |
             ${{ runner.temp }}/spells-video/*.mp4
             ${{ runner.temp }}/spells-video/spells-report.txt
+            ${{ runner.temp }}/spells-video/films-report.txt
             ${{ runner.temp }}/spells-video/client-log-*.txt
           if-no-files-found: warn
           retention-days: 14

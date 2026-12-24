@@ -75,5 +75,22 @@ check(L.duration({'loot-beams'}) < L.duration({'loot-beams', 'rift'}), 'more sho
 check(L.WINDOW.width % 2 == 0 and L.WINDOW.height % 2 == 0 and L.WINDOW.width * 9 == L.WINDOW.height * 16, 'the window is an even 16:9 size (the blur boxes of the site are cut for 1920x1080)')
 check(L.pickCharacter({'Tester Aka', 'Tester Bel'}, 'tester bel') == 2 and L.pickCharacter({'A'}) == 1 and L.pickCharacter({}) == nil, 'the character: named, first, none')
 
+-- the teaser films (O1114): only by name, one place and one pack in the two ranger takes, the after take first, only its setup hands out the gear
+check(#L.pickShots('ranger-before,grael') == 2 and L.pickShots('grael')[1] == 'grael', 'a film is played when it is named')
+for _, id in ipairs(L.shotIds()) do for _, f in ipairs(L.FILMS) do check(id ~= f.id, 'no film in the list of the website') end end
+local ftl = L.timeline({'ranger-after', 'ranger-before'})
+local order, kinds = {}, {}
+for _, s in ipairs(ftl) do
+  if s['do'] == 'mark' and s.what == 'begin' then order[#order + 1] = s.shot end
+  if s['do'] ~= 'mark' and s['do'] ~= 'exit' then kinds[s.shot] = (kinds[s.shot] or '') .. ' ' .. s['do'] .. ':' .. tostring(s.text) end
+end
+check(table.concat(order, ',') == 'ranger-after,ranger-before', 'the after take first')
+check(select(2, kinds['ranger-after']:gsub('!film fight', '')) == 1 and select(2, kinds['ranger-before']:gsub('!film fight', '')) == 1, 'one fight a take')
+check(kinds['ranger-after']:find('gear set', 1, true) and not kinds['ranger-before']:find('gear', 1, true), 'the before take keeps the gear of the after take')
+local known = {say = true, key = true, clean = true, helper = true, go = true, dark = true, mark = true, exit = true}
+for _, f in ipairs(L.FILMS) do for _, s in ipairs(L.timeline({f.id})) do check(known[s['do']], f.id .. ': every step has a kind') end end
+local sized = L.parseEnv(function(k) return ({CHAOS_CLIPTOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_LIVE_PASSWORD = 'b', CHAOS_CLIPTOUR_SIZE = '1280x720'})[k] end)
+check(sized and sized.window.width == 1280 and sized.window.height == 720, 'the window takes the size of the recorder')
+
 print(('cliptourlogic_test: %d checks, %d failures'):format(n, bad))
 os.exit(bad == 0 and 0 or 1)
