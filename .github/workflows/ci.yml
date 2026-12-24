@@ -2330,6 +2330,13 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/encrypt_pair_test.py
 
+      - name: Leak check of a client package and the pair key check of the publisher (O1126)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/check_client_leaks_test.py
+          shellcheck tools/ci/pair_login.sh
+          luajit -bl tools/ci/pair_login.lua > /dev/null
+
       - name: Pair watermark, client hardening manifest, Play Integrity verifier (O828)
         if: env.CI_ALL == 'true'
         run: |

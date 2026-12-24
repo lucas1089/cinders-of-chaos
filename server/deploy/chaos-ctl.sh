@@ -2353,6 +2353,7 @@ print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
       v=$(setting "$k" "")
       [ -z "$v" ] || penv+=("$k=$v")
     done
+    penv+=("CHAOS_SERVER_DIR=$SERVER" "CHAOS_PAIR_KEY_DIR=${CHAOS_PAIR_KEY_DIR:-/etc/chaos/pair_keys}")  # O1126
     penv+=("CHAOS_ENV=$ENVFILE")  # publish_client_update.sh reads CHAOS_CLIENT_KEY from it (the blob key)
     mkdir -p "$(dirname "$PLOG")"
     : > "$PLOG"
@@ -2677,32 +2678,23 @@ PY
       esac
       return 0
     }
+    # O1126: the pair key of the VPS decides whether a build ships its sprites encrypted. eb_encrypt sets EB_ENC yes|no
+    # (yes: the key of the branch's pair is installed), EB_LIVE_ENC (the live client is encrypted) and EB_PAIR. Going from
+    # one to the other changes the client program (CHAOS_REQUIRE_PAIR_KEY), so it needs a new client number.
+    eb_encrypt() {
+      EB_ENC=no EB_LIVE_ENC=no EB_PAIR=""
+      EB_PAIR=$(eb_git show "$EB_HEAD:server/tools/client_pair.py" 2>/dev/null | sed -n 's/^PAIR_ASSETS *= *\([0-9]\{1,5\}\).*/\1/p' | head -n 1)
+      if [ -n "$EB_PAIR" ] && [ -s "${CHAOS_PAIR_KEY_DIR:-/etc/chaos/pair_keys}/$EB_PAIR" ]; then EB_ENC=yes; fi
+      if python3 -I -c 'import json, sys
+sys.exit(0 if json.load(open(sys.argv[1]))["protections"]["pair_key"] is True else 1)' "$EB_SITE/updates/live/hardening.json" 2>/dev/null; then
+        EB_LIVE_ENC=yes
+      fi
+      if [ "$EB_ENC" != "$EB_LIVE_ENC" ] && [ "$EB_CC" = no ]; then EB_CC=yes; fi
+    }
     # eb_guard_add N: puts build N into clientGuardBuilds of config.lua (old builds stay). Prints added | present | any
     # (the list is empty: every build is accepted) | missing (no file or no such line). A backup is kept when it changes.
     eb_guard_add() {
-      python3 -I - "$SERVER/config.lua" "$1" <<'PY'
-import re, shutil, sys, time
-p, n = sys.argv[1], sys.argv[2]
-try:
-    t = open(p, encoding='utf-8').read()
-except OSError:
-    print('missing')
-    sys.exit(0)
-m = re.search(r'^(\s*clientGuardBuilds\s*=\s*)"([^"\n]*)"', t, re.M)
-if not m:
-    print('missing')
-    sys.exit(0)
-vals = [x for x in re.split(r'[\s,;]+', m.group(2)) if x]
-if not vals:
-    print('any')
-elif n in vals:
-    print('present')
-else:
-    shutil.copy2(p, p + '.before-guard-' + time.strftime('%Y%m%d-%H%M%S'))
-    t = t[:m.start()] + m.group(1) + '"' + ', '.join(vals + [n]) + '"' + t[m.end():]
-    open(p, 'w', encoding='utf-8').write(t)
-    print('added')
-PY
+      python3 -I "$(dirname -- "$SELF")/chaos_guard_builds.py" add "$SERVER/config.lua" "$1"
     }
     case $cmd in
       engine-build-token-set|github-token-set)
@@ -2839,7 +2831,9 @@ PY
               if [ "$EB_STATE_NOW" = queued ] || [ "$EB_STATE_NOW" = in_progress ]; then :; else
                 live=$lc
                 eb_client_check
+                eb_encrypt
                 echo "client_changed=$EB_CC"
+                echo "encrypt_pair=$EB_ENC"
               fi
             fi
             jline=""
@@ -2927,6 +2921,11 @@ PY
             fi
             { [ "$cb" -ge 1 ] && [ "$cb" -le 65535 ]; } || die "client-build must be 1..65535"
             eb_client_check
+            eb_encrypt
+            # never from an encrypted client back to an open one by accident: a new pair needs its key first
+            if [ "$EB_LIVE_ENC" = yes ] && [ "$EB_ENC" = no ]; then
+              die "pair-key-missing: the live client is encrypted and this server has no key for sprite pair ${EB_PAIR:-unknown}; save it first: pair-key-install ${EB_PAIR:-N} (admin app: Chave das sprites > Gravar chave), the same key as the GitHub secret CHAOS_PAIR_KEY"
+            fi
             newnum=0
             if [ -n "$live" ] && [ "$cb" -gt "$live" ]; then newnum=1; fi
             if [ "$newnum" = 1 ]; then
@@ -2937,10 +2936,12 @@ PY
               fi
             else
               [ "$EB_CC" != unknown ] || die "${EB_CC_WHY:-client-check-failed}"
-              [ "$EB_CC" = no ] || die "client-changed: the client program (client/base-patches, client/overlay/src, launcher) changed since ${EB_BASE:0:7}; build number $cb would name two different exes. Use a new client number: engine-build start --new-client (build $((${live:-$cb} + 1)); the app has the button Recompilar com client novo)"
+              [ "$EB_CC" = no ] || die "client-changed: the client program (client/base-patches, client/overlay/src, launcher, or its sprite encryption) changed since ${EB_BASE:0:7}; build number $cb would name two different exes. Use a new client number: engine-build start --new-client (build $((${live:-$cb} + 1)); the app has the button Recompilar com client novo)"
             fi
             head=$EB_HEAD
-            body=$(printf '{"ref":"%s","inputs":{"client_build":"%s","allow_dev_key":"false"}}' "$EB_BRANCH" "$cb")
+            encin=""
+            [ "$EB_ENC" = no ] || encin=',"encrypt_pair":"true","obfuscate":"true"'
+            body=$(printf '{"ref":"%s","inputs":{"client_build":"%s","allow_dev_key":"false"%s}}' "$EB_BRANCH" "$cb" "$encin")
             dcode=$(eb_api POST "/repos/$EB_REPO/actions/workflows/$EB_WF/dispatches" "$body")
             case $dcode in
               204) ;;
@@ -2966,6 +2967,7 @@ PY
             echo "branch=$EB_BRANCH"
             echo "commit=${head:0:7}"
             echo "client_build=$cb"
+            echo "encrypt_pair=$EB_ENC"
             if [ "$newnum" = 1 ]; then
               echo "new_client=yes"
               echo "guard=$guard"

@@ -240,6 +240,7 @@ final class EngineBuildInfo {
             {"build-running", "Já há uma recompilação em andamento. Espere ela terminar."},
             {"client-changed", "O programa do client mudou desde o client publicado: o mesmo número de client apontaria para dois executáveis diferentes. Use Recompilar com client novo."},
             {"update-running", "Uma atualização do servidor está rodando. Espere ela terminar para recompilar com client novo."},
+            {"pair-key-missing", "O client publicado tem as sprites criptografadas e a VPS não tem a chave do par novo. Grave a chave em Comandos > Ações rápidas > Cliente e site > Chave das sprites e tente de novo."},
             {"client-build-backwards", "O número do client não pode ser menor que o do client publicado."},
             {"client-build-unknown", "Não há update de client publicado para tirar o número do client. Dê o número na linha de comando."},
             {"client-check-failed", "Não consegui comparar o programa do client com o publicado. Rode Atualizar servidor uma vez e tente de novo."},

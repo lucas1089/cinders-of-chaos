@@ -45792,6 +45792,32 @@ request, the wrap and the fingerprint equal the client's bytes, the request pars
 `0001`-`0097` to the base tree; the changed files pass `g++ -fsyntax-only` there. The engine was not built and linked,
 and no client has logged in through it yet.
 
+### Encrypted release: the live login, the publish lock, the leak check (O1126)
+
+**Live login in CI.** `.github/workflows/pair-key-live.yml` (a pull request that touches the key, the pair files or the packing, or by
+hand; about an hour) builds the main client with `CHAOS_REQUIRE_PAIR_KEY=ON` and `CHAOS_OBFUSCATE=ON`, encrypts the live pair with a
+throwaway key, packs it with its volumes as players get it, and logs in on a real server (`unity_live_check.sh --serve-only`,
+`UL_PAIR_KEY_DIR`). `tools/ci/pair_login.sh` starts the client four times: no key and a wrong key on the server are refused with a
+message on the screen, the right key enters the game and draws the map, also right after the wrong one with no restart. The test
+script `tools/ci/pair_login.lua` replaces `test_loottour` in the CI tree only. Artifact `pair-login`: report, logs, one picture a case.
+
+**Publish lock.** `publish_client_update.sh` asks `client/tools/pair_key_check.py` (no third-party module) whether
+`/etc/chaos/pair_keys/N` opens the package's pair files. The header's key check answers it, no key is printed. Words:
+`pair-key-missing`, `pair-key-different`, `pair-key-refused`; nothing is published then. `pair-open`: the live client is encrypted and
+the package is not (`CHAOS_ALLOW_OPEN_PAIR=1` for a decided step back).
+
+**The build asks by itself.** `chaos-ctl.sh engine-build start` (the app's buttons and the daily preparation) sends `encrypt_pair` and
+`obfuscate` when the VPS holds the key of the branch's `PAIR_ASSETS`, prints `encrypt_pair=yes|no`, and asks for a new client number
+when the encryption goes on. With an encrypted client live and no key for a new pair it refuses (`pair-key-missing`).
+
+**Accepted builds.** `server/deploy/chaos_guard_builds.py add CONFIG N` puts a client build into `clientGuardBuilds`;
+`chaos_kit_update.sh` calls it with the release's build before the server starts, `publish_client_update.sh` after publishing.
+
+**Leak check.** `client/tools/check_client_leaks.py` runs on the client tree of `windows-package.yml` (Windows and Linux) before it is
+packed: no guard key or pair key in any form, no private key block, token or database password, no private file name, no open
+sprite in an encrypted build. Tests: `check_client_leaks_test.py`, `publish_client_update_test.py`, `chaos_kit_update_test.py`,
+`chaos_ctl_test.py --one test_engine_build`.
+
 ### The pair volumes and the key (O904)
 
 Since O901 the Windows and Linux packages carry the sprite pair beside `chaos.pack` as store-only volumes

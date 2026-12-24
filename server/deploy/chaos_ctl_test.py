@@ -3493,6 +3493,45 @@ answer(404)
         r = run('engine-build', 'start')
         check(r.returncode != 0 and 'client-check-failed' in r.stderr and len(dispatches()) == n0, 'no baseline commit refuses: ' + r.stderr)
         write_state(commit=client_head)
+        # O1126: the pair key of the VPS turns the encrypted build on, with a new client number
+        keydir = os.path.join(tmp, 'pair_keys')
+        os.makedirs(keydir)
+        env['CHAOS_PAIR_KEY_DIR'] = keydir
+        os.makedirs(os.path.join(work, 'server', 'tools'), exist_ok=True)
+        with open(os.path.join(work, 'server', 'tools', 'client_pair.py'), 'w') as f:
+            f.write('PAIR_ASSETS = 123\nPAIR_ASSETS_DAT_MD5 = "x"\n')
+        git(work, 'add', '-A')
+        git(work, 'commit', '-q', '-m', 'pair 123')
+        git(work, 'push', '-q', 'origin', 'main')
+        hjson = os.path.join(site, 'updates', 'live', 'hardening.json')
+        check(kv(run('engine-build').stdout).get('encrypt_pair') == 'no', 'no pair key: an open build')
+        with open(os.path.join(keydir, '123'), 'w') as f:
+            f.write('ab' * 32 + '\n')
+        st = kv(run('engine-build').stdout)
+        check(st.get('encrypt_pair') == 'yes' and st.get('client_changed') == 'yes', 'the pair key asks for a new client: %s' % st)
+        n1 = len(dispatches())
+        r = run('engine-build', 'start')
+        check(r.returncode != 0 and 'client-changed' in r.stderr and len(dispatches()) == n1, 'the live number is refused: ' + r.stderr)
+        r = run('engine-build', 'start', '--new-client')
+        check(r.returncode == 0 and 'encrypt_pair=yes' in r.stdout and dispatches()[-1]['inputs'] == {
+            'client_build': '32', 'allow_dev_key': 'false', 'encrypt_pair': 'true', 'obfuscate': 'true'},
+            'encrypted and obfuscated: %s %s' % (dispatches()[-1:], r.stderr))
+        check('ab' * 8 not in r.stdout + r.stderr + calls(), 'the pair key is in no output')
+        # live and encrypted: the same number again; without the key of the pair nothing is built
+        with open(hjson, 'w') as f:
+            json.dump({'format': 1, 'protections': {'pair_key': True}}, f)
+        set_run('completed', 'success', run_id=120, number=120)
+        r = run('engine-build', 'start')
+        check(r.returncode == 0 and dispatches()[-1]['inputs'].get('encrypt_pair') == 'true'
+              and dispatches()[-1]['inputs']['client_build'] == '31', 'an encrypted live client keeps its number: ' + r.stdout + r.stderr)
+        os.remove(os.path.join(keydir, '123'))
+        set_run('completed', 'success', run_id=121, number=121)
+        n1 = len(dispatches())
+        r = run('engine-build', 'start', '--new-client')
+        check(r.returncode != 0 and 'pair-key-missing' in r.stderr and len(dispatches()) == n1, 'never back to open by accident: ' + r.stderr)
+        os.remove(hjson)
+        set_run('completed', 'success', run_id=104, number=104)
+        n0 = len(dispatches())
         # GitHub refuses the dispatch
         for code, word in (('403', 'no-access'), ('422', 'workflow-refused'), ('401', 'token-refused'), ('500', 'dispatch-failed')):
             put('dispatch.code', code)
