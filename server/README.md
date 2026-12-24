@@ -12282,6 +12282,15 @@ fake state, the script with a fake `testers.py`, the workflow rules) and `tools/
 
 ### Campaign matrix by act
 
+After visiting an apothecary on another floor, a hunter routes back to a patrol spawn on foot. Unexpected floor changes
+outside that return still stop the patrol. Each reserve stack uses the strongest usable mana potion that fits both the
+remaining gold and carrying capacity. The next order waits for the inventory count to confirm the previous delivery.
+
+The story report counts all observed deliveries, including partial orders before a retry. An interrupted target can
+contribute inventory reads without earning quest credit. Without an arrival count, `potions.open` marks a lower bound.
+The separate `potions_sent` counts requests. Run 51648740150 predates this change. Its Act VI report does not establish
+how many of the 134 mana requests consumed a potion.
+
 Item 16 (owner, 2026-12-21): many Mystic bots walk the campaign story at once, one CI job per story act, and one long local walk from the
 prologue to Act VI.
 
