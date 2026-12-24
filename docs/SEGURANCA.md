@@ -56,7 +56,7 @@ Confirme o estado atual no painel e na instalação antes de agir.
 ## 4. Etapa 1: sprites
 
 **Claude**
-- [ ] Teste em CI (workflow `pair-key-live.yml`, O1126): servidor com a chave, cliente com o par criptografado, login até o mapa. Também o caso sem a chave, que
+- [x] Teste em CI (workflow `pair-key-live.yml`, O1126): servidor com a chave, cliente com o par criptografado, login até o mapa. Também o caso sem a chave, que
       deve parar com uma mensagem clara.
 - [x] Trava: `publish-update` recusa um cliente criptografado se a chave do par não estiver na VPS ou for outra.
 - [x] O app pede a criptografia sozinho quando a chave do par está gravada.

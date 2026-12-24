@@ -11,7 +11,8 @@
 #   OUT_DIR     gets, per case, NAME.log (account, password and keys cut out) and NAME.png, report.md, and with the last two
 #               the end of the server console and of the client guard log (cut the same way)
 # Cases: `nokey` and `wrongkey` are refused with a message on the screen and never get in; `key` and `again` enter the game and
-# draw the map, `again` with no restart after the wrong key. Needs Xvfb, ffmpeg.
+# draw the map, `again` with no restart after the wrong key. `relog1` to `relog6`
+# log the same character in again. Needs Xvfb, ffmpeg.
 set -euo pipefail
 
 CLIENT=${1:?client dir} ENVF=${2:?env file} KEYDIR=${3:?key dir} PAIR=${4:?pair} KEYFILE=${5:?key file} OUT=${6:?out dir}
@@ -119,6 +120,9 @@ run_case key enter
 run_case wrongkey refuse "does not open sprite pair $PAIR|abre o par de sprites $PAIR"
 install -m 600 "$KEYFILE" "$KEYDIR/$PAIR"
 run_case again enter
+# one run of 2026-12-24 lost the session of `again` a few seconds after the login and the next run did not: the same
+# character comes back six more times, and the log names what ended a session
+for i in 1 2 3 4 5 6; do run_case "relog$i" enter; done
 
 if [ -f "$SERVER_LOG" ]; then redact "$SERVER_LOG" | tail -n 200 > "$OUT/server.log"; fi
 if [ -f "$GUARD_LOG" ]; then redact "$GUARD_LOG" | tail -n 100 > "$OUT/clientguard.log"; fi

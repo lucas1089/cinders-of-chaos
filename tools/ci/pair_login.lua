@@ -4,7 +4,7 @@
 --   pairlogin: before pair N waiting W loaded L required R     what the client knows before the login
 --   pairlogin: refused TEXT                                   the message of a refused key, then "box yes|no" (it is on the screen)
 --   pairlogin: entered X,Y,Z loaded L                         in the game, then "still" for the picture
---   pairlogin: event NAME TEXT                                what ended the game or threatened it: a server message, a lost
+--   pairlogin: event TIME NAME TEXT                              what ended the game or threatened it: a server message, a lost
 --                                                             connection, a death, the end of the session
 --   pairlogin: done STATE                                     and exits. No password and no key is written.
 ChaosLootTour = {}
@@ -13,6 +13,7 @@ local L = ChaosLootTourLogic
 local events, finished = {}, false
 
 local function log(text) g_logger.info('pairlogin: ' .. text) end
+local function clock() return os.date('!%H:%M:%S') end
 
 function T.finish(state)
   if finished then return end
@@ -82,7 +83,7 @@ local function watch()
     return function(...)
       local out = {}
       for i = 1, select('#', ...) do out[i] = plain((select(i, ...))) end
-      log(('event %s %s'):format(name, table.concat(out, ' ')))
+      log(('event %s %s %s'):format(clock(), name, table.concat(out, ' ')))
     end
   end
   connect(g_game, {onLoginError = on('login error'), onConnectionError = on('connection error'), onDeath = on('death'),
