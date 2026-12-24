@@ -140,7 +140,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 2. **F2**: a `257` e a `396` já passaram ao vivo (run 51434296857). As sete figuras trocadas foram gravadas de novo no run [51452825369](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51452825369). Falta o dono confirmar no jogo. As magias com a posição do tiro corrigida estão no item 5.
 3. **F1**: a meta mínima do bot saiu na 5ª matriz (run 51402979877): Prólogo 15/15 e o Ato I inteiro por ao menos um bot. Falta decidir se vale um bot só do Prólogo ao fim do Ato I, e a sessão humana.
 4. **Sessão humana no cliente** para F1, F3 e F4, além dos bots em servidor descartável.
-5. **Vídeos do F2**: gravar as magias com a posição do tiro corrigida. Precisa de um pacote `winpkg` mais novo que o 173, que é anterior ao #867.
+5. **Vídeos do F2**: gravados em 24/12 com o `winpkg-174`, que já tem o #867. São 14 classes, uma por vídeo, nos runs [51556255512](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51556255512) (Warrior, Juggernaut, Ranger, Deadeye, Beastmaster, Mystic, Elementalist) e [51556258800](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51556258800) (Illusionist, Thief, Ninja, Necromancer, Lich, Bone Lord, Inquisitor). Falta o dono ver os 22 projéteis.
 6. **S4 e B5**: ver a fila num cliente, com uma pessoa. Rodar o ensaio de 300 bots no host do beta.
 7. **Dono**: datas do pós-beta, conferência do B9, F6 fora ou dentro do beta e infraestrutura (B1 a B16).
 
