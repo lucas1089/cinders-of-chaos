@@ -80,6 +80,8 @@ def job_def(plan, cat, lay):
         paths = [dict(width=p['width'], style=p['style'], points=[list(q) for q in p['points']]) for p in lay['paths'][f]]
         per_floor[f] = dict(zones=zones, paths=paths, meander=not SH.is_legacy(plan['id']), spots=[list(s) for s in lay['spots'][f]],
                             anchor=list(lay['anchors'][f]))
+        if plan.get('slivers'):
+            per_floor[f]['slivers'] = True     # O1110 (absent when off: the job text stays the same)
     ax, ay = lay['arrival']
     out = dict(id=plan['id'], name=plan['name'], origin=dict(x=ox, y=oy, z=oz), size=[W, H], floors=plan['floors'],
                 seed=lay['seed'], arrival=[ax, ay], noExit=True,
