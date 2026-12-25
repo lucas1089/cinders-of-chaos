@@ -300,9 +300,9 @@ PAIR_FORGE_OBJECTS = 123   # pair 122 plus the first lot of objects put together
                     # lot names its own pair there; install step `forgeobjects` reads the pair of each row. Built 2026-12-24.
 PAIR_REDRAW = 124   # pair 123 plus three monster outfits redrawn over the poses of our own art (O1130, owner 2026-12-24 "Aprovar os três"):
                     # 3796 Slagborer, 3797 Slagborer Queen, 3798 Vharzul, the lot 124 of art_import/forge_objects/objects.json; install
-                    # step `monsterredrawlooks` moves the three of server/data/monster/monster_redraw_looks.csv. Not published yet.
-PAIR_ASSETS = 123
-PAIR_ASSETS_DAT_MD5 = 'cbc36d7aa7313678217a5d19840d93af'
+                    # step `monsterredrawlooks` moves the three of server/data/monster/monster_redraw_looks.csv. Built 2026-12-24.
+PAIR_ASSETS = 124
+PAIR_ASSETS_DAT_MD5 = '6c8ac16cddcc875ed71a0d0d6f428445'
 
 
 def parse(text):
