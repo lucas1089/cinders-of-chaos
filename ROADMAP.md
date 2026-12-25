@@ -1,5 +1,15 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [ida às Minas Rachadas](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51830222107) o Mystic partiu com 361 doses de mana, gastou todas e fugiu no nível 33. Antes de atravessar para a próxima zona do Ato I, ele verifica a meta da viagem e o custo da reposição. A patrulha mantém o limite anterior. O teste de tempo restante das fendas usa o mesmo segundo para definir e consultar o prazo.
+
+- F1. Na simulação da ida a Thraxas, duas recusas a cada 23 chamadas de caminhada deixaram o bot a quatro casas do chefe em três das 23 variações. A última aproximação agora usa a mesma espera limitada por combate do restante da rota. Os três casos voltaram a alcançar o destino. A posição após a terceira tentativa também é conferida.
+
+- F1. A exploração, as viagens e a caminhada comum dos bots reconhecem rotas circulares e aceitam desvios por casas novas. Ao trocar de região, o planejador aceita a mesma distância final de uma casa usada pela caminhada. Isso evita até 40 chamadas ao mesmo destino. A campanha preserva interrupções perto dos NPCs e deixa de contar oscilações de posição, perda de leitura ou recuperação do mesmo nível como avanço. Em situação crítica, um grupo de cinco ou mais atacantes pode provocar mais um recuo pelo caminho já percorrido. A simulação com monstros alcançou os 270 destinos. A sobrevivência em combate ainda depende do teste em servidor.
+
+- F1. No [lote isolado do Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51802867597), 13 de 15 personagens receberam o crédito de Velkara. Um morreu e outro parou ao não alcançar o Gambler. Agora o bot registra o bloqueio temporário desse vendedor opcional e continua a verificação da botica. Fuga, desconexão e ausência confirmada de rota ainda interrompem a viagem.
+
+- F1. Na [volta do Poço de Brenmoor](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51823086544), o Mystic repetiu nove recuos de uma casa a partir de 40209,41675,8. Quando ele deixa de manter o escudo por falta de poções, o recuo passa a considerar vida e inimigos próximos. A compra de mana e o recuo com escudo mantido continuam iguais.
+
 - F1. No [lote do Ato I](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51802867597), quatro personagens pararam sem rota, dois por distância e dois por falta de progresso. Na simulação as oito posições tinham saída. Um teste reproduziu a desistência após dois avanços interrompidos. Agora o bot pode recalcular ao reduzir em oito casas a melhor distância no andar do objetivo. As etapas travadas guardam os dados do trajeto e da mochila.
 
 - F1. A simulação local de combate consultava todos os 116.741 pontos de surgimento a cada passo. Agora consulta apenas as casas no alcance. Em 200 posições, os dois métodos deram os mesmos abates na mesma ordem e as mesmas posições finais dos monstros.

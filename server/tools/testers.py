@@ -2032,6 +2032,11 @@ class ExploreIO(JourneyIO):
         self._sync_trail_z(getattr(bot, 'last_pos', None))
         role = bot.mana_role() if hasattr(bot, 'mana_role') else None
         fight = TC.in_fight(now, getattr(bot, 'hit_at', None), getattr(bot, 'health_hist', None), TC.FIGHT_WINDOW)
+        # Run 51823086544: once shield upkeep stops for lack of potions,
+        # low mana alone must not send the bot back over its last step forever.
+        # Use health and pack pressure here only. Shopping still needs the shield role.
+        if role == 'shield' and self.story() and getattr(bot, 'shield_lapsed', False):
+            role = None
         why = TC.foot_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
                                   getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now, fight=fight)
         if not why and self.story():
@@ -2069,6 +2074,8 @@ class ExploreIO(JourneyIO):
                 taken = list(back[:gone])
             # A monster can enter the trail after the first step. Detour once from the
             # actual obstacle, never from a stale position or a floor change.
+            if not trail:  # a new server position invalidated the origin of the retreat
+                return bool(gone)
             if self.alive() and gone < len(back) and (not gone or events.get('occupied', 0) > occupied):
                 blocked = back[gone]
                 for alt in TC.foot_retreat_escape(blocked) + TC.foot_retreat_away(blocked):
@@ -2086,6 +2093,16 @@ class ExploreIO(JourneyIO):
                             taken.extend(follow[:more])
                         gone = len(taken)
                         break
+            # A full retreat may still leave a critical bot surrounded.
+            # Use at most one more section of its own trail, checking each
+            # tile as usual. Never extend a blocked retreat or a sidestep.
+            if (self.story() and self.alive() and not sidestepped and gone == len(back) < len(trail)
+                    and self.foes_on() >= TC.STORY_PACK_BIG and TC.foot_retreat_emergency(
+                        role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None))):
+                extra = TC.foot_retreat_steps(trail[:-gone])
+                more, _ = await self.walk(extra)
+                taken.extend(extra[:more])
+                gone += more
             if gone:
                 self.retreat_fail_until = 0.0
                 recent.append(now)
@@ -2186,7 +2203,17 @@ class ExploreIO(JourneyIO):
                     break
                 if reason:
                     if reason == 'position changed' and isinstance(tile, dict):
-                        self._sync_trail_z(TE.pos_of(tile.get('pos')))
+                        actual = TE.pos_of(tile.get('pos'))
+                        if actual is not None:
+                            bot.last_pos = actual
+                            self._sync_trail_z(actual)
+                            trail = self.__dict__.setdefault('trail', [])
+                            if actual == previous and trail and not getattr(self, 'retreating', False) and not jump:
+                                trail.pop()
+                                done -= 1
+                            else:
+                                trail.clear()
+                            self.fight_from = None
                     self.step_note(reason, dest)
                     return done, None
             if getattr(self, 'returning', False) and (self.under_attack() or self.foes_on() or TWW.supplies_low(self)):
@@ -5937,7 +5964,7 @@ class TesterBot(LT.Bot):
         O840 follow-up: a goal on another floor (`path toward`, helper v58): the answer names the floor change on the way (`via` with `how`),
         the bot walks to it, takes it (a step onto a stair or a hole, a ladder or a grate used, the rope on a rope spot) and asks again on
         the new floor, as tester_checks.walk_by_path does; floor changes do not count as rounds (at most TX.FLOOR_CHANGES)"""
-        t0, last, stalled = time.monotonic(), None, 0
+        t0, progress = time.monotonic(), TX.PathProgress()
         rounds, floors, misses, taken = 0, 0, 0, None
         while rounds < self.WALK_ROUNDS:
             if not self.alive or self.died or clock['stop']:
@@ -5947,7 +5974,8 @@ class TesterBot(LT.Bot):
                 return 'no answer'
             if r.get('err'):
                 return str(r['err'])[:40]
-            z = (r.get('pos') or {}).get('z')
+            here = TX.path_position(r)
+            z = here[2] if here else None
             if taken is not None:
                 misses = misses + 1 if z == taken else 0
                 if misses >= TX.FLOOR_MISSES:
@@ -5964,7 +5992,9 @@ class TesterBot(LT.Bot):
                 if await self.walk_path(TX.raid_path_steps(r.get('path'))):
                     await self.take_floor(act, clock)
                     taken = z
-                last, stalled = None, 0
+                    progress = TX.PathProgress()
+                elif progress.stalled(here, TX.path_left(r)):
+                    return 'blocked'
                 await asyncio.sleep(1.0)
                 continue
             rounds += 1
@@ -5974,13 +6004,8 @@ class TesterBot(LT.Bot):
             steps = TX.raid_path_steps(r.get('path'))
             if not steps:
                 return 'an empty path'
-            if last is not None and dist is not None and dist >= last:
-                stalled += 1
-                if stalled >= 2:
-                    return 'blocked'
-            else:
-                stalled = 0
-            last = dist
+            if progress.stalled(here, dist):
+                return 'blocked'
             # O800: one step at a time with its own refusal window (was 3 s for a path of up to 80 steps: the later refusals counted
             # as plain "not possible"), and a refused step ends the round: the next path starts from where the bot really stands
             await self.ride_for(clock, 'route', dist if dist is not None else len(steps))   # O812: a long walk is ridden

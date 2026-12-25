@@ -1376,6 +1376,35 @@ eq(asyncio.run(W.wait_pack(PackIO({(5, 5, 7)}, flee_at=1.0), pst, pr)), 'fled', 
 many = {(4 + dx, 5 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)}
 
 
+# A waypoint one tile short of the boss radius is already within WP_NEAR.
+# The final approach still needs the same combat wait as an intermediate leg.
+_corridor = WR.Router.from_grid({(x, 5, 7) for x in range(12)})
+_last = WRP.HelperIO(_corridor, (4, 5, 7), creatures={(5, 5, 7)})
+_result, _st = asyncio.run(walk_once(_corridor, _last, far_target(x=8, y=5), 3))
+eq((_result, _st['routes'].get('pack_waits'), _st['teleports']), ('foot', 1, 0), 'fight through the last blocked approach')
+
+
+class ThirdWalk(WRP.HelperIO):
+    count = 0
+
+    async def walk(self, steps):
+        self.count += 1
+        if self.count < 3:
+            return 0, 0
+        return await super().walk(steps)
+
+
+_last = ThirdWalk(_corridor, (4, 5, 7))
+eq(asyncio.run(W.finish(_last, (8, 5, 7), 1)), 'foot', 'confirm the third approach after two refusals')
+eq(_last.count, 3, 'the confirmation does not add another walk')
+
+
+_last = ThirdWalk(_corridor, (4, 5, 7))
+_last.walk_halt = lambda: _last.count >= 1
+eq(asyncio.run(W.finish(_last, (8, 5, 7), 1)), 'fled', 'stop the approach at a supply break')
+eq(_last.count, 1, 'no second step after a halt')
+
+
 class StillIO(PackIO):
     async def sleep(self, s):
         self.clock += s
@@ -2294,6 +2323,47 @@ gb2.level = 39
 st2 = W.new_state([], {})
 eq((asyncio.run(W.story_gear(gb2, gb2, st2, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, {})), gb2.reqs), ('foot', []), 'under 40: no trip')
 
+# An abort at talk range cannot count as arrival or launch another NPC walk.
+_saved_walk, _router = W.TE.walk_watch, W.ROUTES.get('router')
+try:
+    async def _abort_walk(*args):
+        return _abort_reason
+
+    W.TE.walk_watch, W.ROUTES['router'] = _abort_walk, None
+    for _abort_reason in ('fled', 'gone'):
+        _guest = GearBot(Map(), 'Interrupted', at=(1004, 1004, 7))
+        _shop = {'n': 'M', 'x': 1005, 'y': 1004, 'z': 7}
+        eq(asyncio.run(W.npc_leg(_guest, _guest, W.new_state([], {}), _shop)), _abort_reason,
+           'a stop beside an NPC takes priority over proximity')
+finally:
+    W.TE.walk_watch, W.ROUTES['router'] = _saved_walk, _router
+
+# Run 51802867597: Tester Aai reached town at 134 but could not approach the optional Gambler.
+_npc_leg, _camp_potions = W.npc_leg, W.camp_potions
+try:
+    async def _blocked_vendor(io, ex, state, npc):
+        io.level = 134
+        return _blocked_reason
+
+    async def _apothecary(io, ex, state, shop, record):
+        record['tried_apothecary'] = True
+        return 'apothecary no path'
+
+    W.npc_leg, W.camp_potions = _blocked_vendor, _apothecary
+    for _blocked_reason, _expected in [('no path', 'apothecary no path'), ('fled', 'gambler fled'),
+                                        ('gone', 'gambler gone'), (W.NO_WAY, 'gambler ' + W.NO_WAY)]:
+        _guest = GearBot(Map(), 'Blocked')
+        _guest.level = 127
+        _st, _rec = W.new_state([], {}), {}
+        _how = asyncio.run(W.camp_supplies(_guest, _guest, _st, {'gambler': {'n': 'M'}}, _rec))
+        eq(_how, _expected, 'optional shop blockage keeps mandatory shop failure visible')
+        eq(bool(_rec.get('tried_apothecary')), _blocked_reason == 'no path', 'no shopping after interruption')
+        if _blocked_reason == 'no path':
+            eq((_rec['gear'][0].get('blocked'), _st['gear_at'], _guest.reqs), ('no path', 134, []),
+               'keep the reason, no imaginary purchase or immediate repeat')
+finally:
+    W.npc_leg, W.camp_potions = _npc_leg, _camp_potions
+
 # Run 49992616245: leveling up 40 -> 49 on the walk to town must advance gear_at to 49 so gear_due does not fire again at once.
 class LevelingGearBot(GearBot):
     level = 40
@@ -2727,6 +2797,40 @@ try:
        'shield under FOOT_RETREAT_MANA_LOW out of combat with steady mana does not retreat on a quiet road')
     eq(_TC.foot_retreat_due('shield', 100, 30, 100, [(90.0, 90.0)], [], 100.0, fight=True), None,
        'shield above FOOT_RETREAT_MANA_LOW without a recent burst stays')
+
+    # Run 51823086544: nine one-tile retreats from the same spot after the shield lapsed.
+    for _lapsed, _hp, _enemies, _why in [(True, 95, 1, None), (True, 38, 1, 'health'),
+                                           (True, 95, 5, 'pack'), (False, 95, 1, 'mana')]:
+        _dry = _WorldwalkRetreatProbe(regen=0)
+        _dry.shield_lapsed, _dry.health, _dry.mana, _dry.hit_at = _lapsed, _hp, 10, _dry.clock
+        _dry.trail = [(1, 0)] * (3 if _enemies > 1 else 1)
+        _dry.foes_now = lambda: [{'dist': 1, 'onMe': True}] * _enemies
+        _did = asyncio.run(_dry.retreat_if_due())
+        eq(_dry.walk_retreats[0]['why'] if _did else None, _why, 'retreat uses the exposed pool after shield lapse')
+        eq(W.shield_bot(_dry), True, 'the bot still buys shield supplies')
+
+    _shift = _WorldwalkRetreatProbe()
+    _shift.trail = [(1, 0)] * 3
+    _shift.server_pos = (105, 103, 7)
+    eq(asyncio.run(_shift.walk([(1, 0)])), (0, None), 'cancel the stale path')
+    eq((_shift.last_pos, _shift.trail), (_shift.server_pos, []), 'discard a trail after an unexpected displacement')
+    eq(asyncio.run(_shift.walk([(1, 0)])), (1, None), 'next path starts at the observed position')
+
+    _pressure = _WorldwalkRetreatProbe(regen=0)
+    _pressure.trail = [(1, 0)] * 16
+    _pressure.mana, _pressure.hit_at = 8, _pressure.clock
+    _pressure.foes_now = lambda: [{'dist': 1, 'onMe': True}] * (6 if len(_pressure.sent) <= 12 else 0)
+    eq(asyncio.run(_pressure.retreat_if_due()), True, 'emergency retreat under sustained attack')
+    eq(_pressure.sent, [(-1, 0)] * 16, 'use the remaining known trail once instead of resting under fire')
+    eq(_pressure.trail, [], 'no stale retreat steps after the emergency extension')
+
+
+    _blocked_extra = _WorldwalkRetreatProbe(regen=0, tile_fn=lambda dest, probe: {'creature': len(probe.sent) >= 12})
+    _blocked_extra.trail = [(1, 0)] * 16
+    _blocked_extra.mana, _blocked_extra.hit_at = 8, _blocked_extra.clock
+    _blocked_extra.foes_now = lambda: [{'dist': 1, 'onMe': True}] * 6
+    asyncio.run(_blocked_extra.retreat_if_due())
+    eq((len(_blocked_extra.sent), len(_blocked_extra.trail)), (12, 4), 'the extra retreat still respects occupied tiles')
 
     # 1b. Do not walk back into the pack with low mana when the 60 s rest expires
     _hold = _WorldwalkRetreatProbe(regen=0)
@@ -3239,6 +3343,19 @@ nowhere = {}
 eq(W.stuck_due(nowhere, (0, None, None), 0.0, 600), False, 'no tile yet: the first look marks')
 eq(W.stuck_due(nowhere, (0, None, None), 600.0, 600), True, 'never a tile in 600 s: stuck (review of #820, it never fired)')
 eq(W.stuck_due(nowhere, (0, None, (5, 5, 7)), 601.0, 600), False, 'the first tile is progress')
+
+
+for _middle in [(0, None, None), (0, 10, (100, 100, 7))]:
+    _watch = {}
+    _first = (0, 11, (100, 100, 7))
+    W.stuck_due(_watch, _first, 0, 600)
+    W.stuck_due(_watch, _middle, 300, 600)
+    eq(W.stuck_due(_watch, _first, 600, 600), True, 'losing telemetry or a level cannot refresh the stuck timer')
+_watch = {}
+for _n in range(4):
+    _marks = (0, 11, (100 + 10 * (_n % 2), 100, 7))
+    eq(W.stuck_due(_watch, _marks, _n * 300, 600), _n == 3, 'two repeated stops are not new travel')
+eq(W.stuck_due(_watch, _marks + (1,), 920, 600), False, 'a confirmed kill restarts progress')
 
 
 class Hangs(Bot):
@@ -4032,6 +4149,25 @@ try:
     hero.level = 40
     asyncio.run(W.credit_supplies(hero, hero, W.new_state([], {}), dict(objective, kind='zone', restock={'n': 'Veyra'}), {}, None))
     eq(visits, [40], 'no Gambler in the act: no trip')
+
+    async def _mine_stock(io, record, stage):
+        record[stage + '_bag'] = {'bank': _bank, 'slots': _slots, 'free': 1673710}
+        return 100, _mana
+
+    W.potion_stock = _mine_stock
+    _mine = dict(gear_step, act_index=1, restock={'n': 'Veyra', 'mana_target': 500, 'shield_reserve': 800})
+    _miner = Bot(Map(), 'Miner')
+    _miner.level = 33
+    for _leaving, _role, _mana, _bank, _slots, _buy in [
+            (True, 'shield', 361, 59323, 39, True), (False, 'shield', 361, 59323, 39, False),
+            (True, 'shield', 500, 59323, 39, False), (True, 'heal', 361, 59323, 39, False),
+            (True, 'shield', 361, 1000, 39, False), (True, 'shield', 361, 59323, 0, False)]:
+        _miner.mana_role = lambda: _role
+        _prep = {}
+        _visits = len(visits)
+        asyncio.run(W.credit_supplies(_miner, _miner, W.new_state([], {}), _mine, _prep, None, departure=_leaving))
+        eq((len(visits) - _visits, _prep.get('departure_shortfall')), (int(_buy), 139 if _buy else None),
+           'Act I departure check stays out of the patrol and respects resources')
 
     async def _low_once(io, record, stage):
         return (100, 80 if not _shops else 300)

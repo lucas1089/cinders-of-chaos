@@ -628,7 +628,7 @@ async def npc_leg(io, ex, state, t, near=NEAR_NPC):
     50917783128, 15 bots at Warden Ysolde) the bot stays or walks within TALK_NPC, the talk radius of the helper's H.NPC_TALK, as
     run_target_walk does (O988). Counted in state['npc_talk_range']. -> 'foot' or why not"""
     how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
-    if how == 'foot' or not io.alive() or state.get('teleports'):
+    if how in ('foot', 'fled', 'gone') or not io.alive() or state.get('teleports'):
         return how
     spot = (t['x'], t['y'], t['z'])
     here = await where(io)
@@ -707,7 +707,7 @@ def hunt_shop(shop, state, bot):
     return trip_shop
 
 
-async def credit_supplies(io, ex, state, t, record, dry):
+async def credit_supplies(io, ex, state, t, record, dry, *, departure=False):
     """the review of #832: a kill step hunts up to CREDIT_CAP, so it reads the bag between spawns as the level gate does and walks to the
     act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
     level 40 in the hunt (a full bag used to put that off to the next refill). -> (how, dry, held): how 'foot', else why the step ends"""
@@ -721,6 +721,16 @@ async def credit_supplies(io, ex, state, t, record, dry):
     record['held'] = list(held)   # the step's last field read (potion_flow)
     bot = bot_of(io)
     move = restock_move(held, gold_of(read.get('credit_bag')), dry, io.now(), getattr(bot, 'level', None), shield_bot(bot))
+    # Run 51830222107: 361 doses sufficed for a patrol but ran out crossing
+    # to the next hunt. Check the act target once before travel, never per spawn.
+    if departure and t.get('act_index') == 1 and not dry and shield_bot(bot):
+        missing = shop.get('mana_target', 0) - held[1]
+        bag = read.get('credit_bag') or {}
+        plain = POTION_TIERS['mana'][0]
+        if (missing >= RESTOCK_POTIONS and bag.get('slots', 0) > 0 and bag.get('free', 0) >= missing * plain[4]
+                and (gold_of(bag) or 0) >= GEAR_KEEP + missing * plain[3]):
+            move = 'trip'
+            record['departure_shortfall'] = missing
     first_gear = not dry and not state.get('gear_at') and gear_due(shop, state, bot)
     if move in ('health', 'shield'):
         return 'credit %s potions out' % move, dry, held
@@ -1215,9 +1225,18 @@ async def camp_supplies(io, ex, state, shop, record):
     if state.get('gear_unworn') and io.alive():
         await wear_bought(io, state, record)   # bought on an earlier trip and still in the bag
     if shop.get('gambler') and io.alive():
+        started = io.now()
         how = await story_gear(io, ex, state, shop['gambler'], record, shop.get('mana_target', 300))
         if how != 'foot':
-            return 'gambler ' + how
+            # A blocked optional vendor must not end a hunt or count as a purchase.
+            # Preserve disconnections, escapes and confirmed map failures.
+            if (how not in ('no path', 'far', 'stuck') or not io.alive()
+                    or state.get('teleports') or fled_since(io, started)):
+                return 'gambler ' + how
+            record['gear'][-1]['blocked'] = how
+            level = getattr(bot_of(io), 'level', None)
+            if isinstance(level, int):
+                state['gear_at'] = max(state['gear_at'], level)
     return await camp_potions(io, ex, state, shop, record)
 
 
@@ -1725,7 +1744,7 @@ async def walk_foot(io, ex, state, region):
             if how == 'foot' and t.get('restock') and not t.get('shop') and io.alive():
                 # A last kill can level the bot just as it runs out. Check before crossing the next zone.
                 for _ in range(RESTOCK_TRIES):
-                    how, dry, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'))
+                    how, dry, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'), departure=True)
                     if how != 'foot' or not dry or not 0 < dry.get('failed', 0) < RESTOCK_TRIES or not io.alive():
                         break
             if how == 'foot' and t.get('shop') and not (prior and 'recovery' in supplies and not gate):
@@ -1831,19 +1850,24 @@ def story_marks(state, io):
 
 
 def stuck_due(watch, marks, now, stuck=STORY_STUCK):
-    """True when `marks` (story_marks) show no progress for `stuck` seconds: no new target done, kill credit or level, under STUCK_TILES walked
-    (or another floor) since watch['marks']. A progress moves watch['marks'] and watch['at'] to now"""
+    """Reset only on confirmed gains or a new position. A lost reading is not progress."""
     old = watch.get('marks')
-    if old is None or (old[2] is None) != (marks[2] is None):
-        moved = True   # the first look, or a tile seen for the first time (or lost)
-    elif marks[2] is None:
-        moved = False   # never a tile: a bot that hangs before its first position is stuck too
-    else:
-        moved = marks[2][2] != old[2][2] or cheb(marks[2], old[2]) >= STUCK_TILES
+    target, level, pos = marks[:3]
     kills = marks[3] if len(marks) > 3 else 0
-    best = watch.get('kills', 0) if old and marks[0] == old[0] else 0
-    watch['kills'] = max(best, kills)
-    if old is None or marks[0] != old[0] or marks[1] != old[1] or moved or kills > best:
+    if old is None or target != old[0]:
+        watch.update(level=0, kills=0, positions=[])
+    gained = (level or 0) > watch['level'] or kills > watch['kills']
+    watch['level'] = max(watch['level'], level or 0)
+    watch['kills'] = max(watch['kills'], kills)
+    recent = watch['positions']
+    if gained:
+        recent.clear()
+    moved = pos is not None and pos not in recent and (
+        not recent or pos[2] != recent[-1][2] or cheb(pos, recent[-1]) >= STUCK_TILES)
+    if moved:
+        recent.append(pos)
+        del recent[:-8]
+    if old is None or target != old[0] or gained or moved:
         watch['marks'], watch['at'] = marks, now
         return False
     return now - watch['at'] >= stuck
@@ -1902,11 +1926,12 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
     watch = {}
     while not task.done():
         marks = story_marks(state, io)
+        timed_out = stuck_due(watch, marks, io.now(), stuck)
         # run.json's live view (testers.py worldwalk_setup links it as run['story_progress'][bot]): small, saved every few seconds
         state.setdefault('progress', {}).update(rows=marks[0], ok=sum(1 for r in state['rows'] if r['result'] == 'ok'),
                                                 planned=state.get('planned'), current=state.get('current'), level=marks[1],
                                                 at=list(marks[2]) if marks[2] else None, since=round(io.now() - watch.get('at', io.now())))
-        if stuck_due(watch, marks, io.now(), stuck):
+        if timed_out:
             task.cancel()
             try:
                 await task
@@ -2151,7 +2176,12 @@ async def go(io, state, at, why):
 async def finish(io, goal, near):
     """the last tiles by `path pos` (the engine's path to within one tile of the goal): `path toward` takes no teleport, hole or stair
     as its goal, so the walk to one ends here; -> 'foot' or why not"""
+    halt = getattr(io, 'walk_halt', None)
     for _ in range(3):
+        if not io.alive():
+            return 'gone'
+        if halt and halt():
+            return 'fled'
         r = await io.helper('path pos %d %d %d' % tuple(goal), 'path', ANSWER)
         if not isinstance(r, dict):
             return 'no answer'
@@ -2163,7 +2193,13 @@ async def finish(io, goal, near):
         if not steps:
             return 'an empty path'
         await io.walk(steps)
-    return 'far'
+    if not io.alive():
+        return 'gone'
+    if halt and halt():
+        return 'fled'
+    # The third approach can succeed too. Confirm it from the server.
+    actual = await where(io)
+    return 'foot' if actual and actual[2] == goal[2] and cheb(actual, goal) <= max(1, near) else 'far'
 
 
 def route_stats(state):
@@ -2426,6 +2462,8 @@ async def walk_route(io, ex, state, t, near):
                     rs['doors_open'] = rs.get('doors_open', 0) + 1
             how = await TE.walk_watch(io, ex, state['explore'], dict(t, kind='spot', x=wp[0], y=wp[1], z=wp[2]),
                                       0 if door is not None else WP_NEAR)
+            if how in ('fled', 'gone'):
+                return how
             if fled_since(io, started):
                 return 'fled'
             if how != 'foot':
@@ -2495,7 +2533,22 @@ async def walk_route(io, ex, state, t, near):
             if here is not None and here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
                 return 'foot'
             if here is not None and here[2] == goal[2] and cheb(here, goal) <= FINISH:
-                return await finish(io, goal, near)
+                # A waypoint may end one tile outside the boss radius.
+                # The final direct approach can be blocked by a fresh pack too.
+                how = await finish(io, goal, near)
+                if how not in PACK_HOW or not io.alive() or packs >= PACK_WAITS or plans - REPLANS >= PACK_MAX:
+                    return how
+                at = await where(io)
+                if fled_since(io, started):
+                    return 'fled'
+                if not at or at[2] != goal[2] or not await pack_beside(io, router, at):
+                    return how
+                if await wait_pack(io, state, router) == 'fled':
+                    return 'fled'
+                packs += 1
+                pack_at = at
+                plans += 1
+                continue
             how = 'far'
     return how
 
@@ -2513,12 +2566,12 @@ async def around(io, ex, state, router, goal, near, how):
         state['around'] = state.get('around', 0) + 1
         got = await TE.walk_watch(io, ex, state['explore'], {'kind': 'spot', 'k': 'spot', 'x': p[0], 'y': p[1], 'z': p[2], 'n': 'beside the goal',
                                                              'key': 'around'}, 0)
+        if got in ('gone', 'fled'):
+            return got
         here = await where(io)
         if here is not None and here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
             state['around_ok'] = state.get('around_ok', 0) + 1
             return 'foot'
-        if got == 'gone':
-            return got
     return how
 
 
@@ -2533,7 +2586,9 @@ async def walk_to(io, ex, state, t, near):
         route_stats(state)['plain'] += 1
     how = await walk_plain(io, ex, state, t, near)
     router = ROUTES.get('router')
-    if how not in ('foot', 'gone') and routed not in (None, NO_WAY) and router is not None:
+    if how in ('gone', 'fled'):
+        return how
+    if how != 'foot' and routed not in (None, NO_WAY) and router is not None:
         how = await around(io, ex, state, router, (t['x'], t['y'], t['z']), near, how)
     if routed == NO_WAY:
         if how == 'foot':   # the plain legs found a way the router did not: the router misread a tile (the report counts it)
@@ -2549,7 +2604,7 @@ async def walk_plain(io, ex, state, t, near):
     goal = (t['x'], t['y'], t['z'])
     for _ in range(WALKS):
         how = await TE.walk_watch(io, ex, state['explore'], t, near)
-        if how == 'foot':
+        if how in ('foot', 'gone', 'fled'):
             return how
         here = await where(io)
         if here is None:

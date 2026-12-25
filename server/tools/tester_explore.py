@@ -455,7 +455,7 @@ def label(t):
         return 'NPC %s' % t['n']
     if t['kind'] == 'gate':
         return '%s at %d,%d,%d' % (t['k'], t['x'], t['y'], t['z'])
-    return '%s %s' % (t['k'], t['n'] or '%d,%d,%d' % (t['x'], t['y'], t['z']))
+    return '%s %s' % (t.get('k', t['kind']), t.get('n') or '%d,%d,%d' % (t['x'], t['y'], t['z']))
 
 
 class Explorer:
@@ -535,8 +535,7 @@ async def walk_watch(io, ex, world, t, near=1):
     else:
         command = 'path toward %d %d %d' % (t['x'], t['y'], t['z'])
     t0 = io.now()
-    last, stalled = None, 0
-    visited = set()
+    progress = TX.PathProgress()
     legs, floors, misses, taken = 0, 0, 0, None
     halt = getattr(io, 'walk_halt', None)
     while legs < LEG_ROUNDS:
@@ -559,6 +558,11 @@ async def walk_watch(io, ex, world, t, near=1):
                 return 'stuck'
             taken = None
         via = TX.path_via(r)
+        if not via and (r.get('here') or (r.get('dist') is not None and r['dist'] <= near)):
+            return 'foot'
+        if progress.stalled(here, TX.path_left(r), STALL):
+            add_finding(world, 'a stuck spot (no way nearer for two legs)', here, 'toward %s' % label(t), ex.name)
+            return 'stuck'
         if via:
             floors += 1
             act = TX.floor_action(via)
@@ -573,29 +577,13 @@ async def walk_watch(io, ex, world, t, near=1):
             if refused_at is None and done == len(steps):
                 await floor_change(io, act)
                 taken = (here[2] if here is not None else None, (via.get('x'), via.get('y'), via.get('z')))
-            last, stalled = None, 0
-            visited.clear()
+                progress = TX.PathProgress()
             await io.sleep(SETTLE)
             continue
         legs += 1
-        dist = TX.path_left(r)
-        if r.get('here') or (r.get('dist') is not None and r['dist'] <= near):
-            return 'foot'
         steps = TX.raid_path_steps(r.get('path'), diagonal=True)   # O1008: a diagonal as one step
         if not steps:
             return 'an empty path'
-        # Going around a wall may increase straight-line distance for several legs.
-        # Count non-progress only at a repeated tile. Keep the leg and time bounds.
-        repeated = here is None or here in visited
-        visited.add(here)
-        if repeated and last is not None and dist is not None and dist >= last:
-            stalled += 1
-            if stalled >= STALL:
-                add_finding(world, 'a stuck spot (no way nearer for two legs)', here, 'toward %s' % label(t), ex.name)
-                return 'stuck'
-        else:
-            stalled = 0
-        last = dist
         world['walks']['legs'] += 1
         done, refused_at = await io.walk(steps)
         world['walks']['steps'] += done

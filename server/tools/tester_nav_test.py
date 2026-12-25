@@ -162,6 +162,14 @@ def main():
     check(trip.next_leg(W, 1000.0) == ('stuck', 'travel'), 'the travel valve stops a trip after 15 minutes')
     trip = N.Trip(nav, W, W, N.Blacklist(), N.NavStats(), 0.0)
     check(trip.next_leg(W, 1.0) is None, 'at the goal: arrived')
+    # walk_to_plain stops beside the goal. A trip must not issue the same final leg 40 times.
+    trip = N.Trip(nav, W, E, N.Blacklist(), N.NavStats(), 0.0)
+    trip.legs = [('walk', E)]
+    check(trip.next_leg((17, 7, 7), 1.0) is None, 'the final leg accepts an adjacent tile in the destination region')
+    trip = N.Trip(nav, W, E, N.Blacklist(), N.NavStats(), 0.0)
+    trip.legs = [('walk', E)]
+    check(trip.next_leg((17, 7, 6), 1.0) == ('walk', E), 'a different floor cannot complete the trip')
+    check(trip.next_leg((16, 7, 7), 2.0) == ('walk', E), 'two tiles still require walking')
     hb = stats.heartbeat(5.0, goal='east', leg='walk')
     check(hb['nav']['portals'] == 1 and hb['goal'] == 'east', 'heartbeat carries the counters')
 

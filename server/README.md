@@ -12420,8 +12420,30 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+At an Act I zone departure, a shield user checks the planned mana target separately from the patrol
+threshold. A deficit of 20 or more prompts a refill when the bag and funds cover the missing plain
+doses and the gold reserve. An unsuccessful previous trip keeps its normal retry rules.
 The offline replica snapshots the same-floor tiles in combat range in coordinate order.
 Each simulated step checks at most 81 tiles for approaching monsters and each kill checks at most 121.
+A temporary path failure at the optional Gambler is recorded under gear.blocked. The bot continues with
+the apothecary check without claiming any equipment. A confirmed missing route, flee, disconnect or
+required apothecary failure still interrupts the trip.
+When the story bot stops renewing its mana shield for lack of potions, low mana alone no longer triggers
+a walking retreat. Health and nearby enemies still do. The supply role stays unchanged and the mana rule
+resumes when shield upkeep resumes.
+Exploration, ordinary walks and journey checks track visited tiles per path. Two consecutive revisits
+trigger a new route decision. Coordinates from the server take precedence over estimated steps.
+The final leg of a planned trip accepts the same one-tile arrival radius as the engine path,
+on the destination floor and in its connected region. This avoids repeating the last request up to 40 times.
+The campaign watch retains eight recent progress positions for the current objective. Missing reads,
+repeated positions and regaining the same level do not restart the timer. A confirmed level gain or
+kill credit clears that history. Flee and disconnect results take priority over NPC proximity.
+After a full retreat under critical pressure from at least five attackers, the bot can retrace up
+to twelve more known steps once. A sidestep or blocked retreat disables this extension. Each step
+still checks occupancy, ground and floor changes.
+A final approach blocked by adjacent monsters uses the route's bounded combat wait and replan
+budget too. After the third movement attempt, the server position confirms arrival. A supply break
+or a disconnect stops the approach before another movement request.
 The movement summary counts each refusal confirmed at the original tile once, even on retries or cancellation.
 A tile observed occupied before sending a step and a message after arrival are separate events.
 When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change

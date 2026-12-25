@@ -869,8 +869,14 @@ class Trip:
             self.pending = None
         if self.legs is None:
             return ('stuck', 'no way')
-        while self.legs and self.legs[0][0] == 'walk' and cheb(pos, self.legs[0][1]) <= (0 if self.legs[0][1] == self.goal else 1) \
-                and pos[2] == self.legs[0][1][2]:
+        # walk_to_plain finishes within one tile. Do not keep requesting
+        # the final leg from beside its goal, or accept it across a wall.
+        while self.legs and self.legs[0][0] == 'walk':
+            dest = self.legs[0][1]
+            if pos[2] != dest[2] or cheb(pos, dest) > 1:
+                break
+            if dest == self.goal and pos != dest and self.nav.comp(pos) != self.nav.comp(dest):
+                break
             self.legs.pop(0)
             self.wp.reset(now)
         if not self.legs:
