@@ -3186,6 +3186,11 @@ for _actual, _expected, _outcome in [((101, 99, 7), (1, None), 'message after ar
                                      ((100, 100, 7), (0, 0), 'refused'), ((99, 99, 7), (0, None), 'unconfirmed')]:
     _probe = StepProbe(_free, _actual)
     eq(T.asyncio.run(_probe.walk([(1, -1)])), _expected, 'verify landing after an ambiguous message')
+    _movement = {'step_refused': 2}
+    for _ in range(2):  # both row completion and the story's finally block fold the same io
+        T.TWW.fold_walk(_movement, _probe, {'key': 'story'})
+    eq(T.TWW.movement_summary(_movement)['step_refused'], 2 + int(_outcome == 'refused'),
+       'count a confirmed refusal once, including before a retry or timeout')
     eq(_probe.step_events, {_outcome: 1}, 'step attribution')
     eq(getattr(_probe, 'trail', []), [(1, -1)] if _actual == (101, 99, 7) else [], 'retreat uses only confirmed landings')
     eq(len(_probe.conn.out), 1, 'one diagonal packet')

@@ -1401,6 +1401,39 @@ eq(how, 'foot', 'the bot follows the rest of the route after a gap opens')
 eq((st['routes'].get('pack_progress'), st['routes']['replans']), (1, 0), 'reaching the waypoint uses no extra plan')
 
 
+# An exhausted wait budget at one point must not follow the bot through the whole zone.
+old_watch, old_beside, old_wait = W.TE.walk_watch, W.pack_beside, W.wait_pack
+try:
+    async def delayed_group(io, ex, world, target, near):
+        if io.waits <= W.PACK_WAITS:
+            return 'stuck'
+        return await old_watch(io, ex, world, target, near)
+
+    async def beside(*args):
+        return True
+
+    async def still_fighting(io, state, router, wp):
+        io.waits += 1
+        # Progress made during a fight, short of the waypoint.
+        io.pos = (io.pos[0] + io.advance, io.pos[1], io.pos[2])
+        return 'still'
+
+    W.TE.walk_watch, W.pack_beside, W.wait_pack = delayed_group, beside, still_fighting
+    for advance in (0, W.STUCK_TILES):
+        groups = GapIO(pr, (2, 5, 7))
+        groups.waits, groups.advance = 0, advance
+        how, st = asyncio.run(walk_once(pr, groups, far_target(y=5)))
+        eq(groups.waits, W.PACK_WAITS + int(bool(advance)), 'bound waits per location')
+        eq(how == 'foot', bool(advance), 'a second group after real movement has its own waits')
+finally:
+    W.TE.walk_watch, W.pack_beside, W.wait_pack = old_watch, old_beside, old_wait
+
+low_stock = GapIO(pr, (4, 5, 7), creatures=many)
+low_stock.walk_halt = lambda: low_stock.clock >= W.PACK_POLL
+eq(asyncio.run(W.wait_pack(low_stock, W.new_state([], {}), pr)), 'fled', 'a supply break interrupts a fight wait')
+eq(low_stock.clock, W.PACK_POLL, 'replan for the shop on the first low read')
+
+
 class RefusedGap(GapIO):
     async def walk(self, steps):
         return 0, 0
@@ -2390,6 +2423,31 @@ for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
 
 
 eq([t['shop']['mana_target'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [300, 500], 'extra stock only on the Act I trip')
+# The Well Ghoul and the walk to Ysolde consumed all 300 mana potions in run 51693635214.
+for bank, room, orders in [(8448, 200, [100, 28]), (2000, 200, []), (2049, 200, []),
+                            (2050, 200, [1]), (8448, 80, [80]), (50000, 300, [100, 100])]:
+    walker = Seller(Map(), 'Prologue')
+    walker.mana_role = lambda: 'shield'
+    walker.visits = []
+    walker.bag = dict(slots=4, free=room * 270, bank=bank)
+    walker.inventory = [(100, 300)] * 2 + [(100, 300 + sum(orders[:i+1])) for i in range(len(orders))]
+    report = {}
+    asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop'], report))
+    eq([order[1] for _, order in walker.visits], orders, 'prologue return orders fit gold and capacity')
+    eq(report.get('after', report['before']), (100, 300 + sum(orders)), 'count delivered prologue stock')
+    ok(walker.bag['bank'] >= W.GEAR_KEEP, 'the prologue leaves the expense reserve')
+
+# Run 51702539255: the Mystic learned its shield between the first bag read and Veyra.
+walker = Seller(Map(), 'NewShield')
+walker.visits = []
+walker.bag = dict(slots=44, free=1737170, bank=20808)
+walker.inventory = [(100, n) for n in (99, 78, 100, 200, 300, 400, 454)]
+walker.mana_role = lambda: 'shield' if len(walker.inventory) <= 5 else 'caster'
+report = {}
+asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop'], report))
+eq(report['after'], (100, 454), 'newly learned shield counts at the counter')
+eq(walker.bag['bank'], 2008, 'the last 54 doses spend only the surplus')
+
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
 for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
                                (36999, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
@@ -2656,6 +2714,21 @@ try:
         if dest == _tp_tile:
             return {'dest': {'x': 900, 'y': 900, 'z': 7}}
         return {}
+
+    # Run 51693631979: the second tile filled after a single successful retreat step.
+    for _tile, _expected in [({'creature': True}, [(-1, 0), _alts[0], (-1, 0)]),
+                             ({'change': 'down'}, [(-1, 0)])]:
+        _mid = _WorldwalkRetreatProbe(regen=0, tile_fn=lambda dest, probe: _tile if dest == (101, 100, 7) else {})
+        _mid.trail = [(1, 0)] * 3
+        _mid.mana, _mid.hit_at = 15, _mid.clock
+        asyncio.run(_mid.retreat_if_due())
+        eq(_mid.sent, _expected, 'partial retreat detours around a creature only')
+        eq(_mid.walk_retreats[0]['steps'], len(_expected), 'only count actual steps on the escape path')
+    _round = _WorldwalkRetreatProbe(tile_fn=lambda dest, probe: {'creature': dest == (101, 100, 7)}, regen=15)
+    _round.trail = [(1, 0)] * 3
+    _round.mana, _round.hit_at = 15, _round.clock
+    asyncio.run(_round.retreat_if_due())
+    eq((_round.server_pos, _round.walk_retreats[0]['back']), (_orig, 3), 'retrace both the detour and its prefix')
 
     _haz = _WorldwalkRetreatProbe(tile_fn=_hazard_tile, regen=15)
     _haz.trail = [(1, 0), (1, 0), (1, 0)]
@@ -3825,6 +3898,15 @@ wb.tally['potion:mana'] = 0
 wb.helper['info']['potions']['mana'] = sorted(W.EVERFULL_CLIENT_IDS)[0]
 eq(W.supplies_low(wb), True, 'only the Everfull flask is left: no potion for the way home')
 
+# A single long pull can spend the return stock before the next bag read.
+for _lv, _role, _held, _floor in [(109, 'shield', 180, 100), (80, 'shield', 100, 100),
+                                   (79, 'shield', 180, 60), (109, 'shield', 90, 60), (109, 'heal', 180, 60)]:
+    _watch = SimpleNamespace(level=_lv, mana_role=lambda: _role, tally={})
+    asyncio.run(W.watch_supplies(_watch, (100, _held), None))
+    eq(_watch.grind_watch[2], _floor, 'shield return margin at level %d with %d doses' % (_lv, _held))
+    _watch.tally['potion:mana'] = _held - _floor + 1
+    eq(W.supplies_low(_watch), True, 'stop the pull below the return margin')
+
 # the first Gambler visit of a bot that reaches level 40 in a hunt, with a full bag (matrix 51116573334, Act I)
 original = (W.camp_supplies, W.potion_stock)
 try:
@@ -3849,6 +3931,23 @@ try:
     hero.level = 40
     asyncio.run(W.credit_supplies(hero, hero, W.new_state([], {}), dict(objective, kind='zone', restock={'n': 'Veyra'}), {}, None))
     eq(visits, [40], 'no Gambler in the act: no trip')
+
+    async def _low_once(io, record, stage):
+        return (100, 80 if not _shops else 300)
+
+    async def _refill(io, ex, state, shop, record):
+        _shops.append(shop)
+        record['after'] = (100, 300)
+        return 'foot'
+
+    W.potion_stock, W.camp_supplies = _low_once, _refill
+    _shops = []
+    _gs = GrindShop(Map(), 'Direct', at=(1004, 1004, 7))
+    _gs.level = 109
+    _target = dict(gated2[2], level=110, restock=gear_step['restock'])
+    asyncio.run(W.level_gate(_gs, _gs, dict(W.new_state([], {}), gear_at=108), _target, {}))
+    eq(_shops, [{'n': 'Veyra'}], 'a potion trip one level after buying gear skips the Gambler')
+    ok('gambler' in _target['restock'], 'the next scheduled visit still has the vendor')
 finally:
     W.camp_supplies, W.potion_stock = original
 

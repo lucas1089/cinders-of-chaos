@@ -582,7 +582,10 @@ def story_plan(world, start_act=0, end_act=None):
                 # Act I still has the descent to Grael and the return trip.
                 # Acts II-VI hunt and fight above level 80 with more mana a minute: 600, 700, then 800 (the bag's cap stops it first).
                 departure['shop'] = dict(vendors['apothecary'], mana_target=mana_target(index))
-                if index == 1:
+                if index == 0:
+                    # Run 51693635214 ran dry between the Well Ghoul and the Act I quest giver.
+                    departure['shop'].update(shield_reserve=500, prologue=True)
+                elif index == 1:
                     # Run 51680016384: 8 of 15 bots fled for lack of potions, often on the way back for gear.
                     departure['shop']['shield_reserve'] = 800
                 if 'loot_buyer' in vendors:
@@ -694,6 +697,15 @@ def dry_after(trip, now, dry=None):
     return {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip) else 0}
 
 
+def hunt_shop(shop, state, bot):
+    """A refill uses the whole act target and only visits the Gambler when due."""
+    trip_shop = dict(shop)
+    trip_shop.pop('enough', None)
+    if not gear_due(shop, state, bot):
+        trip_shop.pop('gambler', None)
+    return trip_shop
+
+
 async def credit_supplies(io, ex, state, t, record, dry):
     """the review of #832: a kill step hunts up to CREDIT_CAP, so it reads the bag between spawns as the level gate does and walks to the
     act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
@@ -717,9 +729,7 @@ async def credit_supplies(io, ex, state, t, record, dry):
         return 'foot', dry, held
     trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held)}
     record.setdefault('restocks', []).append(trip)
-    trip_shop = dict(shop, enough=None)
-    if not gear_due(shop, state, bot_of(io)):
-        trip_shop.pop('gambler', None)   # the Gambler only when a visit is due (O1050), not on every restock of the hunt
+    trip_shop = hunt_shop(shop, state, bot)
     how = await camp_supplies(io, ex, state, trip_shop, trip)
     trip.pop('before_bag', None)
     if how != 'foot':
@@ -749,8 +759,12 @@ async def watch_supplies(io, held, dry):
         io.grind_health_watch = (held[0], tally.get('potion:health', 0),
                                  GRIND_HEALTH_FLOOR if held[0] >= GRIND_HEALTH_FLOOR else POTION_RESERVE[0])
     if held and (not dry or shield_bot(bot)) and held[1] >= POTION_RESERVE[1]:
-        io.grind_watch = (held[1], tally.get('potion:mana', 0),
-                          GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1])
+        floor = GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1]
+        # Run 51693631979: 80 doses ran out on the way home. From Act II's
+        # starting level, stop a long pull as soon as a refill is due.
+        if shield_bot(bot) and (getattr(bot, 'level', None) or 0) >= 80 and held[1] >= GRIND_RESTOCK[1]:
+            floor = GRIND_RESTOCK[1]
+        io.grind_watch = (held[1], tally.get('potion:mana', 0), floor)
 
 
 @contextmanager
@@ -1142,7 +1156,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.pop('held', None)   # the trip now owns this read
                 record.setdefault('restocks', []).append(trip)
-                how = await camp_supplies(io, ex, state, t['restock'], trip)
+                how = await camp_supplies(io, ex, state, hunt_shop(t['restock'], state, bot), trip)
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how
@@ -1225,11 +1239,25 @@ async def camp_potions(io, ex, state, shop, record):
     record['mana_target'] = mana_target
     record['potions'] = list(names)
     # Extra stacks use only spare gold. The setup balance and the mandatory refill stay the same.
-    reserve_target = shop.get('shield_reserve', mana_target) if shield_bot(bot_of(io)) else mana_target
-    keep = STORY_GEAR_GOLD + GEAR_KEEP
+    def current_target():
+        return shop.get('shield_reserve', mana_target) if shield_bot(bot_of(io)) else mana_target
+
+    reserve_target = current_target()
+    keep = GEAR_KEEP if shop.get('prologue') else STORY_GEAR_GOLD + GEAR_KEEP
+
+    def extra_amount(stage, want):
+        # Before the first equipment trip even a fraction of a stack matters.
+        plain = POTION_TIERS['mana'][0]
+        if not shop.get('prologue'):
+            return want if can_buy_mana(stage, want, plain, keep) else 0
+        bag = record.get(stage + '_bag', {})
+        if not bag.get('slots'):
+            return 0
+        return max(0, min(want, ((gold_of(bag) or 0) - keep) // plain[3], bag.get('free', 0) // plain[4]))
+
     if before and mana_target <= before[1] < reserve_target:
         amount = 100 - before[1] % 100
-        if not can_buy_mana('before', amount, POTION_TIERS['mana'][0], keep):
+        if not extra_amount('before', amount):
             reserve_target = mana_target
     enough = shop.get('enough') or (100, reserve_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
     if not before or (story_health(bot_of(io), before[0]) >= enough[0] and before[1] >= enough[1]):
@@ -1255,7 +1283,8 @@ async def camp_potions(io, ex, state, shop, record):
     held = await stock('shop')
     if held and io.alive():
         record['at_shop'] = held
-        # Combat on the way to the shop may have unlocked another tier.
+        # Combat on the way to the shop can unlock the shield as well as a new tier.
+        reserve_target = record['shop_target'] = current_target()
         level = getattr(bot_of(io), 'level', None)
         hp, mp = max(0, 100 - story_health(bot_of(io), held[0])), max(0, 100 - held[1])
         # run 50965396987: a level 128 bot asked for 100 great mana potions (12,000) with 2,506 in the bank and the NPC sold none;
@@ -1316,6 +1345,10 @@ async def camp_potions(io, ex, state, shop, record):
             # Price each reserve independently after the preceding delivery.
             usable = potion_ids(level)['mana']
             protected = keep if target_mp > mana_target else 0
+            if protected:
+                amount = extra_amount(previous, amount)
+                if amount <= 0:
+                    break
             reserve = next((r for r in reversed(POTION_TIERS['mana'])
                             if r[1] in usable and can_buy_mana(previous, amount, r, protected)), None)
             if not reserve:
@@ -1327,7 +1360,7 @@ async def camp_potions(io, ex, state, shop, record):
             record[stage + '_window'] = bool(order and order.get('window'))
             record[stage] = record['after'] = await stock(stage)
             record['after_bag'] = record.get(stage + '_bag', {})
-            if not record[stage + '_window'] or record['after'] != (held[0], target_mp):
+            if not record[stage + '_window'] or record['after'] != (held[0], held[1] + amount) or held[1] + amount < target_mp:
                 break
             previous = stage
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
@@ -1739,6 +1772,12 @@ async def walk_foot(io, ex, state, region):
 def fold_walk(state, io, t):
     """the walking retreats and the boxed-in spots of the io (testers.py retreat_if_due) since the last target, into the state's
     movement (movement_summary). Live run 50846565845: 22 retreats in the activity log, "0 walking retreat(s)" in the report"""
+    # The story can fold twice or end without a row. Drain only confirmed
+    # refusals, leaving the per-row step_events intact for diagnosis.
+    refused = getattr(io, 'walk_refusals', 0)
+    if refused:
+        state['step_refused'] = state.get('step_refused', 0) + refused
+        io.walk_refusals = 0
     for key, attr in (('retreats', 'walk_retreats'), ('boxed', 'walk_stuck')):
         got = getattr(io, attr, None)
         if got:
@@ -2239,9 +2278,12 @@ async def wait_pack(io, state, router, wp=None):
     rs = route_stats(state)
     rs['pack_waits'] = rs.get('pack_waits', 0) + 1
     t0 = io.now()
+    halt = getattr(io, 'walk_halt', None)
     while io.now() - t0 < PACK_WAIT:
+        if halt and halt():
+            return 'fled'
         await io.sleep(PACK_POLL)
-        if not io.alive() or fled_since(io, t0):
+        if not io.alive() or fled_since(io, t0) or (halt and halt()):
             return 'fled'
         if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
             continue   # O1047: stepped back from the pack and came in again
@@ -2286,6 +2328,7 @@ async def walk_route(io, ex, state, t, near):
     how = 'far'
     avoid = set()
     k, plans, packs, queues = 0, REPLANS, 0, 0
+    pack_at = None
     while k < plans:
         k += 1
         here = await where(io)
@@ -2366,11 +2409,17 @@ async def walk_route(io, ex, state, t, near):
                         if hasattr(io, 'retreat_if_due'):
                             await io.retreat_if_due()
                         break
+                # Replanning can clear one group and reach a different one without wait_pack seeing the gap.
+                # Bound repeated waits at the same spot separately from the route-wide PACK_MAX.
+                if packs and at is not None and (at[2] != pack_at[2] or cheb(at, pack_at) >= STUCK_TILES):
+                    packs = 0
                 if (how in PACK_HOW and packs < PACK_WAITS and plans - REPLANS < PACK_MAX and at is not None
                         and await pack_beside(io, router, at)):
                     # O1011: a monster pack round the bot: the engine's search leaves no way (live runs 49142230795 / 49163868206:
                     # among the Werelionesses at 41020,41052,7 and the Elder Bloodjaws at 41776,40701,5, "no path" to a waypoint 2
                     # tiles off, every try). The bot fights where it stands (its rotation, the helper's aim) and plans again after
+                    if not packs:
+                        pack_at = at
                     got = await wait_pack(io, state, router, wp if door is None else None)
                     if got == 'fled':
                         return 'fled'
