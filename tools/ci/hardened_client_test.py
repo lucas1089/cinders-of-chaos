@@ -60,6 +60,20 @@ class Swap(unittest.TestCase):
                 H.swap(tmp, exe)
 
 
+class Log(unittest.TestCase):
+    def test_in_the_folder_the_game_runs_in(self):
+        """the engine opens its log by a bare name, so it is in the folder the launcher runs it in, not in the user's data"""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder(tmp)
+            self.assertEqual(H.read_log(tmp), '')
+            with open(os.path.join(tmp, 'Cinders.log'), 'w') as f:
+                f.write(LOCKED)
+            self.assertEqual(H.read_log(tmp), LOCKED)
+            self.assertEqual(H.logs(tmp), [os.path.join(tmp, 'Cinders.log')])
+        with open(os.path.join(ROOT, 'launcher', 'src', 'launch.rs'), encoding='utf-8') as f:
+            self.assertIn('.current_dir(&cfg.dir)', f.read())
+
+
 class Judge(unittest.TestCase):
     def test_good(self):
         self.assertEqual(H.judge('locked', LOCKED, [(False, 0), (True, 5), (True, 5)]), [])

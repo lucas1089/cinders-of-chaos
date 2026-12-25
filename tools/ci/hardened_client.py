@@ -118,14 +118,16 @@ def pids(name):
     return [int(m) for m in re.findall(r'^"%s","(\d+)"' % re.escape(name), out, re.M | re.I)]
 
 
-def read_log(root):
-    path = os.path.join(root, 'CindersOfChaos')
+def logs(client):
+    """the engine writes its log (named after init.lua's APP_NAME) in the folder it runs in; the launcher runs it in its own"""
+    return [os.path.join(client, n) for n in sorted(os.listdir(client)) if n.lower().endswith('.log')]
+
+
+def read_log(client):
     text = ''
-    for base, _, files in os.walk(path):
-        for n in files:
-            if n.lower().endswith('.log'):
-                with open(os.path.join(base, n), encoding='utf-8', errors='replace') as f:
-                    text += f.read()
+    for path in logs(client):
+        with open(path, encoding='utf-8', errors='replace') as f:
+            text += f.read()
     return text
 
 
@@ -139,10 +141,11 @@ def check(client, expect, out_file, seconds=75):
     drop_debug_privilege(ctypes, k32, adv)
     if pids('Chaos.exe'):
         raise RuntimeError('a client is already running')
-    appdata = os.environ['APPDATA']
-    shutil.rmtree(os.path.join(appdata, 'CindersOfChaos'), ignore_errors=True)   # the runner's own, from the other start
+    shutil.rmtree(os.path.join(os.environ['APPDATA'], 'CindersOfChaos'), ignore_errors=True)   # the runner's own, from the other start
     env = dict(os.environ, CHAOS_UPDATE_OFF='1')
     client = os.path.abspath(client)
+    for path in logs(client):   # an earlier start must not speak for this one
+        os.remove(path)
     with open(os.path.join(client, 'chaos_build.txt'), 'w', encoding='ascii') as f:
         f.write('%d\n' % info(client)[0])
     started = subprocess.run([os.path.join(client, 'CindersLauncher.exe'), '--play-local', '--dir', client], env=env)
@@ -154,7 +157,7 @@ def check(client, expect, out_file, seconds=75):
         gone = 0 if found or not seen else gone + 1
         for pid in found:
             seen = pid
-            logged = 'Process lock:' in read_log(appdata)
+            logged = 'Process lock:' in read_log(client)
             ctypes.set_last_error(0)
             handle = k32.OpenProcess(0x0010, False, pid)   # PROCESS_VM_READ
             err = 0 if handle else ctypes.get_last_error()
@@ -163,7 +166,7 @@ def check(client, expect, out_file, seconds=75):
             if err != 87:   # the process ended between the two calls
                 tries.append((logged, err))
         time.sleep(0.5)
-    log = read_log(appdata)
+    log = read_log(client)
     alive = bool(pids('Chaos.exe'))
     if seen:
         subprocess.run(['taskkill', '/f', '/im', 'Chaos.exe'], capture_output=True)
