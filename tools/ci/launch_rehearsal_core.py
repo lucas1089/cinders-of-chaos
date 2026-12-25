@@ -569,9 +569,7 @@ def prod_save(text):
     sys.path.insert(0, os.path.join(HERE, '..', '..', 'server', 'tools'))
     import prod_config
     lines = []
-    for key, value in prod_config.settings({'--public-host': 'x'}):
-        if not key.startswith('serverSave'):
-            continue
+    for key, value in prod_config.DAILY_SAVE:
         line = '%s = %s' % (key, value)
         text, n = re.subn(r'(?m)^%s\s*=[^\r\n]*' % key, lambda _m: line, text)
         if not n:
