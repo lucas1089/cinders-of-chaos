@@ -62,7 +62,8 @@
 #                         (--no-client skips it)
 #            9 downloads  the release's Windows zip and Linux tar.gz into CHAOS_DL_DIR: temporary name, size and
 #                         SHA-256 checked, the old file kept as NAME.prev, then renamed; NAME.sha256 and downloads.json
-#                         (the downloads page shows release, date, size, checksum) (--no-downloads skips it)
+#                         (the downloads page shows release, date, size, checksum) (--no-downloads skips it); then the
+#                         same files to Cloudflare R2 when CHAOS_R2_ENV (/etc/chaos/r2.env) has it on (r2_downloads.py)
 #           10 site       website/install_site.sh when website/ changed since the site was last installed (state
 #                         site_commit; else since this update's start) and CHAOS_SITE_ENV exists
 #                         (--no-site skips it); then, when the Discord bot unit is installed, chaos-ctl.sh
@@ -134,6 +135,7 @@ CACHE_DIR=${CHAOS_CACHE_DIR:-$STATE_DIR/cache}
 SITE=${CHAOS_SITE_DIR:-/var/www/chaos}
 DL=${CHAOS_DL_DIR:-$SITE/dl}
 SITE_ENV=${CHAOS_SITE_ENV:-/etc/chaos/site.env}
+R2_ENV=${CHAOS_R2_ENV:-/etc/chaos/r2.env}
 MAP_BRANCH=${CHAOS_MAP_BRANCH:-windows-assets}
 MAP_BACKUPS=${CHAOS_MAP_BACKUP_DIR:-$KIT/map-backups}
 SERVER_ASSET=CindersOfChaos-Server-Linux.tar.gz
@@ -1227,6 +1229,15 @@ update_downloads() {
   chmod 644 "$real/.downloads.json.new"
   mv -f "$real/.downloads.json.new" "$real/downloads.json"
   state_set "dl_release=$LATEST"
+  # the same two files on Cloudflare R2 when it is on (O1138); a failure leaves the page on the files just written
+  if grep -qx 'CHAOS_R2_ON=yes' "$R2_ENV" 2>/dev/null; then
+    if python3 -I "$REPO/server/deploy/r2_downloads.py" --env "$R2_ENV" --dl "$real" push 2>&1 | tail -n 15; [ "${PIPESTATUS[0]}" = 0 ]; then
+      log "downloads: on R2 too"
+    else
+      warn="${warn:-} r2"; log "WARN: R2 did not take the new files (above): the page links to the files of this machine"
+    fi
+  fi
+  return 0
 }
 
 # ------------------------------------------------------------------------------------------------ rollback

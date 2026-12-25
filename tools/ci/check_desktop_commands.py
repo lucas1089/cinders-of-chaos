@@ -21,9 +21,9 @@ JAVA = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'cinde
 ANDROID_ONLY = {'spectate', 'cast', 'catalog', 'panel', 'install-admin'}
 ACT = re.compile(r'^\s*act\(\s*\w+,\s*"[^"]*",\s*"[^"]*",\s*"([^"]+)"', re.M)
 # a literal first word of a chaos-ctl.sh command in the Android sources: ctl("title", "word ...") / ctl("word ...")
-JAVA_CMD = re.compile(r'\b(?:ctl|ctlq|runCtl)\(\s*(?:"[^"]*"\s*,\s*)?"([a-z][a-z-]+)[ "]')
-JAVA_VAR = re.compile(r'\b(?:args|cmd|mode)\s*[=+]\s*\(?"([a-z][a-z-]+)[ "]')
-CASE = re.compile(r'^  ([a-z][a-z|-]*)\)', re.M)
+JAVA_CMD = re.compile(r'\b(?:ctl|ctlq|runCtl)\(\s*(?:"[^"]*"\s*,\s*)?"([a-z][a-z0-9-]+)[ "]')
+JAVA_VAR = re.compile(r'\b(?:args|cmd|mode)\s*[=+]\s*\(?"([a-z][a-z0-9-]+)[ "]')
+CASE = re.compile(r'^  ([a-z][a-z0-9|-]*)\)', re.M)
 
 
 def desktop_words():

@@ -275,6 +275,15 @@ const CF_SETUP_P: &[Param] = &[
     text("host", "Endereço do jogo (ex.: play.seudominio.com)"),
     secret("token", "Token do túnel (eyJ...; vazio mantém o salvo)"),
 ];
+const R2_SET_P: &[Param] = &[
+    text("account", "ID da conta da Cloudflare (32 caracteres)"),
+    text("bucket", "Nome do bucket (ex.: chaos-downloads)"),
+    text("address", "Endereço dos downloads (ex.: dl.seudominio.com)"),
+    secret(
+        "key",
+        "Access Key ID e Secret Access Key separados por espaço (vazio mantém a salva)",
+    ),
+];
 // O827: the key of a sprite pair (64 hex digits) goes on stdin; the pair number on the command line
 const PAIR_KEY_P: &[Param] = &[
     int("n", "Par", 1, 65535, "93"),
@@ -477,6 +486,10 @@ pub static ACTIONS: &[Action] = &[
     act(Updates, "Site e update do client", "Publicar app Android", "publish-apk {tag}").p(APK_P).ask().t(30),
     act(Updates, "Site e update do client", "Tirar o app Android do update", "publish-apk --remove").ask().t(30),
     act(Updates, "Site e update do client", "Publicar client Unity (beta)", "publish-unity {tag}").p(UNITY_P).ask().t(30),
+    act(Updates, "Downloads no R2", "Ver", "r2-status").t(60).h("r2=on: o site oferece os pacotes pelo R2 da Cloudflare. access=ok: a chave salva abre o bucket."),
+    act(Updates, "Downloads no R2", "Salvar", "r2-set {account} {bucket} {address}").p(R2_SET_P).t(120).h("A chave vai pelo stdin e fica só na VPS (/etc/chaos/r2.env, modo 600). Passo a passo: docs/SEGURANCA.md, seção 5.2."),
+    act(Updates, "Downloads no R2", "Enviar pacotes", "r2-push").ask().t(3600).h("Envia os pacotes de Windows e Linux e troca o link do site depois de conferir. Cada atualização envia a versão nova sozinha."),
+    act(Updates, "Downloads no R2", "Desligar", "r2-off").ask().t(60).h("O site volta aos arquivos da VPS. O bucket não é apagado."),
     act(Updates, "Site e update do client", "Trocar os downloads", "update-downloads").ask().t(30),
     act(Updates, "Logs das atualizações", "Log do update do servidor", "update-log {n}").p(N_P).t(40),
     act(Updates, "Logs das atualizações", "Log da publicação do client", "publish-log {n}").p(N_P).t(40),
@@ -771,6 +784,15 @@ mod tests {
             Some("\n"),
             "empty removes the token"
         );
+    }
+
+    #[test]
+    fn r2_key_goes_to_stdin() {
+        let set = ACTIONS.iter().find(|a| a.template.starts_with("r2-set ")).unwrap();
+        let v = ["ab", "chaos-downloads", "dl.example.org", "id secret"].map(String::from);
+        let (line, stdin) = build(set, &v).unwrap();
+        assert_eq!(line, "r2-set 'ab' 'chaos-downloads' 'dl.example.org'");
+        assert_eq!(stdin.as_deref(), Some("id secret\n"));
     }
 
     #[test]

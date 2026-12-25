@@ -47,6 +47,13 @@ $fileMeta = static function (string $url) use ($dlInfo, $dlFiles): ?array {
 		'sha' => (string)$f['sha256'],
 	);
 };
+// The same file on Cloudflare R2 (server/deploy/r2_downloads.py writes "url" after it checked that address, O1138): the
+// button goes there, so the download does not leave from the game's machine. Only https and the very same file name.
+$fileUrl = static function (string $url) use ($dlFiles): string {
+	$name = basename((string)parse_url($url, PHP_URL_PATH));
+	$r2 = $dlFiles[$name]['url'] ?? null;
+	return is_string($r2) && preg_match('~^https://[a-z0-9.-]+/winpkg-[0-9]+/' . preg_quote($name, '~') . '$~D', $r2) ? $r2 : $url;
+};
 // The launcher setup of download/ (publish_client_update.sh): shown only with the file and a valid "<64 hex>  <name>" line.
 // $GLOBALS['chaos_download_dir'] moves the folder (tests).
 $setup = null;
@@ -93,7 +100,7 @@ if (is_file($setupDir . '/' . $setupName) && is_file($setupDir . '/' . $setupNam
 						<p class="chaos-dl__meta"><?= $h($meta['line']) ?></p>
 						<p class="chaos-dl__sum">SHA-256 <code><?= $h($meta['sha']) ?></code></p>
 					<?php endif; ?>
-					<a class="chaos-btn" href="<?= $h($url) ?>" rel="noopener"><?= $h(chaos_t('Download')) ?></a>
+					<a class="chaos-btn" href="<?= $h($fileUrl($url)) ?>" rel="noopener"><?= $h(chaos_t('Download')) ?></a>
 				<?php endif; ?>
 			</div>
 		<?php endforeach; ?>

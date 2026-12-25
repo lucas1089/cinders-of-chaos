@@ -172,7 +172,7 @@ def check(cond, label):
 # the test functions main() runs beside its own checks, the slowest first (test_journey ~37 s, test_testers ~18 s,
 # test_auto_update ~14 s of ~140 s in all, 2026-12-18): each is a process of its own, the output printed in this order
 TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build', 'test_admin_commands', 'test_launch_check',
-         'test_discord_bot', 'test_server_user', 'test_discord', 'test_pay', 'test_health_balance', 'test_cf_tunnel', 'test_site_cloudflare',
+         'test_discord_bot', 'test_server_user', 'test_discord', 'test_pay', 'test_health_balance', 'test_cf_tunnel', 'test_site_cloudflare', 'test_r2',
          'test_botmap', 'test_minievent_status', 'test_metrics', 'test_botcheck_top', 'test_newplayer', 'test_feedback',
          'test_pay_refund', 'test_oauth', 'test_github_private', 'test_pair_key', 'test_hardening_status', 'test_timezone',
          'test_house_fix', 'test_house_store_check', 'test_launch_wipe', 'test_world', 'test_world_fetch',
@@ -6650,6 +6650,37 @@ def test_site_cloudflare():
         r, k = run('on')
         check(r.returncode != 0 and 'nginx' in r.stderr and len(hardens()) == n, 'site-cloudflare on nginx is refused: ' + r.stderr)
         check(run()[1].get('web') == 'nginx', 'site-cloudflare status names nginx')
+
+
+def test_r2():
+    """chaos-ctl.sh r2-set / r2-status / r2-push / r2-off (O1138): the door to r2_downloads.py: the key only on stdin, the
+    download folder and the settings file handed over, no push beside an update; what it does: r2_downloads_test.py."""
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, dl, kst = (os.path.join(tmp, x) for x in ('repo', 'dl', 'kst'))
+        for d in (os.path.join(repo, 'server', 'deploy'), dl, kst):
+            os.makedirs(d)
+        with open(os.path.join(repo, 'server', 'deploy', 'r2_downloads.py'), 'w') as f:
+            f.write('import sys\nprint("args=" + " ".join(sys.argv[1:]))\nprint("stdin=%d" % len(sys.stdin.read()))\n'
+                    'sys.exit(1 if "bad" in sys.argv else 0)\n')
+        env = dict(os.environ, CHAOS_CTL_NO_SUDO='1', CHAOS_REPO=repo, CHAOS_SERVER_DIR=tmp, CHAOS_DL_DIR=dl, CHAOS_KIT_STATE=kst,
+                   CHAOS_ENV=os.path.join(tmp, 'none.env'), CHAOS_R2_ENV=os.path.join(tmp, 'r2.env'),
+                   CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'))
+        env.pop('SUDO_USER', None)
+        run = lambda *a, stdin='': subprocess.run(['bash', SCRIPT] + list(a), env=env, input=stdin, capture_output=True, text=True, timeout=60)
+        base = 'args=--env %s/r2.env --dl %s ' % (tmp, dl)
+        r = run('r2-set', 'acc', 'bucket', 'dl.example.org', stdin='key secret\n')
+        check(r.returncode == 0 and base + 'set -- acc bucket dl.example.org\nstdin=11\n' == r.stdout, 'r2-set: ' + r.stdout + r.stderr)
+        check(run('r2-set', 'acc', 'bucket', 'bad').returncode != 0, 'r2-set: a failure is an error')
+        for sub in ('status', 'push', 'off'):
+            r = run('r2-' + sub)
+            check(r.returncode == 0 and r.stdout.startswith(base + sub + '\n'), 'r2-%s: %s' % (sub, r.stdout + r.stderr))
+            check(run('r2-' + sub, 'x').returncode != 0, 'r2-%s takes no arguments' % sub)
+        check(run('r2-set', 'acc').returncode != 0, 'r2-set wants three words')
+        import fcntl
+        with open(os.path.join(kst, '.lock'), 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            r = run('r2-push')
+            check(r.returncode != 0 and 'update-running' in r.stderr and run('r2-status').returncode == 0, 'r2-push waits for no update: ' + r.stderr)
 
 
 def test_oauth():

@@ -274,6 +274,7 @@ final class CommandsTab {
         buildBotMap();
         buildBotCheck();
         buildSiteClient();
+        buildR2();
         buildMapInbox();
         buildHouseFix();
         buildHouseStore();
@@ -2292,6 +2293,96 @@ final class CommandsTab {
             if (f.ok) {
                 serverUserStatus(now, false);
             }
+        });
+    }
+
+    // O1138: the site's two client packages on Cloudflare R2 (chaos-ctl.sh r2-set / r2-status / r2-push / r2-off); the key
+    // goes on stdin, never on the command line
+    private void buildR2() {
+        MaterialCardView c = ui.titledCard("Downloads no R2");
+        LinearLayout b = Ui.body(c);
+        TextView now = ui.text("Toque em Ver para ler o estado");
+        b.addView(now);
+        b.addView(ui.help("Os pacotes do jogo para Windows e Linux saem do R2, o armazenamento da Cloudflare, e não da VPS. "
+                + "Preencha os campos, toque em Salvar e depois em Enviar pacotes. O site só troca o link depois de conferir "
+                + "o arquivo no endereço novo. A partir daí, cada atualização envia a versão nova sozinha. Os arquivos da "
+                + "VPS continuam lá: Desligar volta para eles. Passo a passo: docs/SEGURANCA.md, seção 5.2."), ui.gap(4));
+        int plain = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        TextInputLayout account = ui.field("ID da conta (Account ID)", "32 letras e números.", "", plain);
+        TextInputLayout bucket = ui.field("Nome do bucket", "Ex.: chaos-downloads", "", plain);
+        TextInputLayout address = ui.field("Endereço dos downloads", "Ex.: dl.seudominio.com", "",
+                plain | InputType.TYPE_TEXT_VARIATION_URI);
+        TextInputLayout id = ui.field("Access Key ID", "Vazio, junto com o segredo, mantém a chave salva.", "", plain);
+        TextInputLayout secret = ui.field("Secret Access Key", "Só aparece uma vez na Cloudflare.", "",
+                plain | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        final android.widget.EditText se = secret.getEditText();
+        if (se != null) {
+            // the window is FLAG_SECURE while the secret is in focus or holds text
+            se.setOnFocusChangeListener((v, focus) -> a.secret("r2", focus || se.length() > 0));
+        }
+        MaterialButton save = ui.secondary("Salvar", 0);
+        save.setOnClickListener(v -> {
+            String ac = Ui.value(account).trim().toLowerCase(java.util.Locale.ROOT);
+            String bu = Ui.value(bucket).trim();
+            String ad = Ui.value(address).trim().toLowerCase(java.util.Locale.ROOT);
+            String ki = Ui.value(id).trim();
+            String ks = Ui.value(secret).trim();
+            account.setError(ac.matches("[0-9a-f]{32}") ? null : "São 32 caracteres, de 0 a 9 e de a a f.");
+            bucket.setError(bu.matches("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]") ? null : "Letras minúsculas, números e hífen.");
+            address.setError(validTunnelHost(ad) ? null : "Um endereço como dl.seudominio.com.");
+            boolean keep = ki.isEmpty() && ks.isEmpty();
+            id.setError(keep || ki.matches("[0-9a-fA-F]{32}") ? null : "São 32 caracteres.");
+            secret.setError(keep || ks.matches("[0-9a-fA-F]{64}") ? null : "São 64 caracteres.");
+            if (account.getError() != null || bucket.getError() != null || address.getError() != null
+                    || id.getError() != null || secret.getError() != null) {
+                return;
+            }
+            if (!a.store.configured()) {
+                a.snack("Configure o servidor na aba Config.", false);
+                return;
+            }
+            result.running("Downloads no R2");
+            a.ctlAction("r2-set " + ac + " " + bu + " " + ad, 120, keep ? "\n" : ki + "\n" + ks + "\n", f -> {
+                result.show("Downloads no R2", f);
+                a.snack("Downloads no R2: " + (f.ok ? "salvo, a chave abre o bucket" : f.title), f.ok);
+                if (f.ok) {
+                    Ui.setValue(id, "");
+                    Ui.setValue(secret, "");
+                    a.secret("r2", false);
+                }
+            });
+        });
+        MaterialButton see = ui.secondary("Ver", R.drawable.ic_refresh);
+        see.setOnClickListener(v -> r2("status", 60, now));
+        MaterialButton push = ui.primary("Enviar pacotes", R.drawable.ic_send);
+        push.setOnClickListener(v -> a.confirm("Enviar os pacotes para o R2?", "Envia cerca de 1 GB da VPS uma vez por "
+                + "versão, o que pode levar alguns minutos. O site só troca o link se o arquivo abrir no endereço novo.",
+                "Enviar", false, () -> r2("push", 3600, now)));
+        MaterialButton off = ui.secondary("Desligar", 0);
+        off.setOnClickListener(v -> a.confirm("Voltar aos arquivos da VPS?", "O site volta a oferecer os pacotes pela VPS. O "
+                + "bucket não é apagado.", "Desligar", true, () -> r2("off", 60, now)));
+        b.addView(account, ui.gap(8));
+        b.addView(bucket, ui.gap(4));
+        b.addView(address, ui.gap(4));
+        b.addView(id, ui.gap(4));
+        b.addView(secret, ui.gap(4));
+        b.addView(ui.evenRow(save, see), ui.gap(4));
+        b.addView(ui.evenRow(push, off), ui.gap(4));
+        add(c, 0).mirror(now);
+    }
+
+    private void r2(String sub, int seconds, TextView now) {
+        if (!a.store.configured()) {
+            a.snack("Configure o servidor na aba Config.", false);
+            return;
+        }
+        result.running("Downloads no R2");
+        a.ctlAction("r2-" + sub, seconds, f -> {
+            if (f.ok) {
+                now.setText("Downloads: " + (f.raw.contains("r2=on") ? "pelo R2" : "pela VPS")
+                        + (f.raw.contains("access=") ? " · Chave: " + (f.raw.contains("access=ok") ? "ok" : "sem acesso") : ""));
+            }
+            result.show("Downloads no R2", f);
         });
     }
 
