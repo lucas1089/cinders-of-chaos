@@ -2728,6 +2728,17 @@ try:
     eq(_TC.foot_retreat_due('shield', 100, 30, 100, [(90.0, 90.0)], [], 100.0, fight=True), None,
        'shield above FOOT_RETREAT_MANA_LOW without a recent burst stays')
 
+    # Run 51823086544: nine one-tile retreats from the same spot after the shield lapsed.
+    for _lapsed, _hp, _enemies, _why in [(True, 95, 1, None), (True, 38, 1, 'health'),
+                                           (True, 95, 5, 'pack'), (False, 95, 1, 'mana')]:
+        _dry = _WorldwalkRetreatProbe(regen=0)
+        _dry.shield_lapsed, _dry.health, _dry.mana, _dry.hit_at = _lapsed, _hp, 10, _dry.clock
+        _dry.trail = [(1, 0)] * (3 if _enemies > 1 else 1)
+        _dry.foes_now = lambda: [{'dist': 1, 'onMe': True}] * _enemies
+        _did = asyncio.run(_dry.retreat_if_due())
+        eq(_dry.walk_retreats[0]['why'] if _did else None, _why, 'retreat uses the exposed pool after shield lapse')
+        eq(W.shield_bot(_dry), True, 'the bot still buys shield supplies')
+
     # 1b. Do not walk back into the pack with low mana when the 60 s rest expires
     _hold = _WorldwalkRetreatProbe(regen=0)
     _hold.trail = [(1, 0), (1, 0), (1, 0)]

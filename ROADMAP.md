@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [volta do Poço de Brenmoor](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51823086544), o Mystic repetiu nove recuos de uma casa a partir de 40209,41675,8. Quando ele deixa de manter o escudo por falta de poções, o recuo passa a considerar vida e inimigos próximos. A compra de mana e o recuo com escudo mantido continuam iguais.
+
 - F1. No [lote do Ato I](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51802867597), quatro personagens pararam sem rota, dois por distância e dois por falta de progresso. Na simulação as oito posições tinham saída. Um teste reproduziu a desistência após dois avanços interrompidos. Agora o bot pode recalcular ao reduzir em oito casas a melhor distância no andar do objetivo. As etapas travadas guardam os dados do trajeto e da mochila.
 
 - F1. A simulação local de combate consultava todos os 116.741 pontos de surgimento a cada passo. Agora consulta apenas as casas no alcance. Em 200 posições, os dois métodos deram os mesmos abates na mesma ordem e as mesmas posições finais dos monstros.

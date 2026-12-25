@@ -2032,6 +2032,11 @@ class ExploreIO(JourneyIO):
         self._sync_trail_z(getattr(bot, 'last_pos', None))
         role = bot.mana_role() if hasattr(bot, 'mana_role') else None
         fight = TC.in_fight(now, getattr(bot, 'hit_at', None), getattr(bot, 'health_hist', None), TC.FIGHT_WINDOW)
+        # Run 51823086544: once shield upkeep stops for lack of potions,
+        # low mana alone must not send the bot back over its last step forever.
+        # Use health and pack pressure here only. Shopping still needs the shield role.
+        if role == 'shield' and self.story() and getattr(bot, 'shield_lapsed', False):
+            role = None
         why = TC.foot_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
                                   getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now, fight=fight)
         if not why and self.story():
