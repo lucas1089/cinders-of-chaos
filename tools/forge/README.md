@@ -122,6 +122,27 @@ Precisa de `base_dir` nos Ajustes, a pasta `data` do servidor, e de numpy.
 
 Código: `core/send_map.py`, `static/editor_send.js`, `server/tools/world_extras.py`, `send_map_test.py`. Detalhes: `server/README.md` "Sent maps (O1145)".
 
+### Mecanismos (O1147)
+
+O painel **Mecanismos** dá função aos tiles do mapa. Selecione os tiles e escolha o tipo. Tudo passa a funcionar no jogo depois de Enviar mapa ao jogo.
+
+| Tipo | O que faz |
+|---|---|
+| Alavanca | Abre uma ou mais paredes. Se o tile estiver vazio, o painel põe a alavanca. |
+| Parede que abre | Some por um tempo quando as alavancas dela são puxadas. Dá para exigir uma ordem. |
+| Baú | Dá ouro e itens, uma vez por personagem. |
+| Porta trancada | Deixa passar quem tem um item, abriu um baú do mapa ou chegou a um nível. A saída é livre. |
+| Passagem secreta | Usar o objeto leva a outro tile. Serve qualquer objeto, até uma parede. |
+| Armadilha | Tira parte da vida de quem pisa. Nunca mata. |
+| Emboscada | Chama até 8 monstros quando alguém pisa. |
+
+- **Exemplo:** uma alavanca abre a parede da primeira sala, o baú dessa sala abre a porta da segunda.
+- **Baú:** o prêmio vale no máximo 30 minutos de caçada no menor nível do mapa. Moedas, chaves, orbes, itens de missão, da loja e únicos ficam de fora.
+- **Conferência:** o Enviar mapa anda pelo mapa a partir da chegada e recusa alavanca, baú ou porta onde ninguém chega.
+- **Atenção:** o Desfazer do mapa não desfaz um mecanismo. Copiar um pedaço do mapa não leva os mecanismos dele.
+
+Código: `static/editor_mechs.js`, `core/mechs.py`, `server/tools/map_mechs.py`. Detalhes: `server/README.md` "Mechanisms of a sent map (O1147)".
+
 ### Aprender com mapas e imagens (O1067)
 
 A Forge vem com o que aprendeu de 244 mapas e 22 imagens do dono: 62 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).

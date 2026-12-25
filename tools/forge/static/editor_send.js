@@ -19,7 +19,7 @@
     return `<p class="${g.bad ? 'ed-bad' : 'ed-good'}">${g.bad ? `${nf(g.bad)} ${g.bad === 1 ? 'problema impede' : 'problemas impedem'} o envio.` : 'O mapa passou em todas as regras do servidor.'}</p>
       ${g.errors.length ? `<div class="ed-list">${g.errors.map(say).join('')}</div>` : ''}
       ${g.warnings.length ? `<h3>Avisos</h3><p class="muted">${nf(g.warned)} no total. Não impedem o envio.</p><div class="ed-list ed-short">${g.warnings.map(say).join('')}</div>` : ''}
-      <p class="muted">${nf(g.tiles)} tiles, ${nf(g.monsters)} criaturas e ${nf(g.houses)} casas. A partir da chegada se anda em ${nf(g.reached)} de ${nf(g.walk)} tiles livres.</p>`;
+      <p class="muted">${nf(g.tiles)} tiles, ${nf(g.monsters)} criaturas, ${nf(g.houses)} casas e ${nf(g.mechs)} mecanismos. A partir da chegada se anda em ${nf(g.reached)} de ${nf(g.walk)} tiles livres.</p>`;
   }
   function worldBox(d) {
     const w = S.world, run = w && w.run, on2 = w ? d.sent.filter((m) => w.on_main.includes(m.id)) : [];

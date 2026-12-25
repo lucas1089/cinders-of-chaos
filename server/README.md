@@ -1017,6 +1017,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7100000 - 7100999 | `Chaos.storage` in `chaos_constants.lua` and the `*_config.lua` blocks it lists (daily, stash, passive tree, bounty, rifts, new player, monk, market, store cosmetics, ...) |
 | 7100011 - 7100019 | the stash (`stash_config.lua` `storage`): 7100011 the journal serial, 7100012 the depot -> stash migration version done (version 2 since O316), 7100013 the stash -> depot migration version done (off), 7100014 the grandfather version done (O316); +4..+8 free |
 | 7100040 - 7100041 | mirrors of the passive state for the spell scripts (another Lua state): 7100040 the tree's item find (`loot_config.lua` `itemFindStorage`), 7100041 the Vocation Trials' minion damage in whole percent (`Chaos.classes.companion.minionStorage`, O332, "Wolves as the main damage") |
+| 7103500 - 7104267 | mechanisms of the sent maps (`map_mechs_config.lua` `storage`, O1147): slot of the map (0-63) x 12 + place of the chest (0-11): the mark of the chest the character opened |
 | 7104400 - 7104619 | Deck of Cards (`cards_config.lua` `deck.storage`, O570): +0 .. +80 copies owned of the card whose own storage is 37000 + n, +100 .. +180 the card is new (unseen), +200 the migration version done, +201 the Deck is open for good (the character held an old deck), +203 decks found by the migration; +202 free; the card on / off storages stay 37000-37080 |
 | 7106400 - 7106459 | pinnacle bosses (`pinnacle_config.lua` `storage`, O667): +0 .. +15 fragments held (boss index 0-3 x 4 + kind 0-3), +16 the focus (boss index + 1, 0 none), +20 .. +23 first kills (a bit per season, `season id % 30`), +24 .. +27 deathless (1 once), +28 .. +31 kills, +32 .. +35 kills since the last unique (the bad-luck count), +36 a run in progress (boss index + 1, given back at the next login after a crash), +37 when it opened, +38 the last opening; +39 .. +59 free |
 | 7106620 - 7106629 | scheduled mini-events (`minievents_config.lua` `storage`, O829): +0 the Brasilia day of the counters, +1 events rewarded that day, +2 the key (day x 100 + slot) of the last event rewarded; +3 .. +9 free |
@@ -46444,8 +46445,36 @@ Baixar mundo, Conferir mundo, Instalar mundo.
 - **Checked three times:** in the Forge with the owner's `items.otb` and `items.xml`, in the World release with those of the newest Linux package
   (`world_extras.py audit WORLD_DIR SERVER_DIR`), and by `install_world.py` on the VPS.
 
-Not done: quests, levers and other scripted tiles of a sent map; they need a script of the server first. Tests: `world_extras_test.py`,
-`install_world_test.py`, `tools/forge/send_map_test.py`.
+Levers, chests, doors and traps of a sent map: the next section. Tests: `world_extras_test.py`, `install_world_test.py`,
+`tools/forge/send_map_test.py`.
+
+## Mechanisms of a sent map (O1147) (`map_mechs.lua`, `map_mechs_core.lua`, `map_mechs_config.lua`, `tools/map_mechs.py`)
+
+Owner 2026-12-25: the maps of the Forge get mechanisms that work in the game. They are made in the panel "Mecanismos" of the map editor and travel
+with the map: `mechs` of `<id>.json`, the `extras` rows of the world's manifest, then `data/lib/chaos_map_mechs.lua`, which `install_world.py`
+writes, and removes when the next world has none. The script does nothing without that file or on another map.
+
+| Kind | In the game |
+|---|---|
+| `lever`, `wall` | The wall's things go away for `secs` seconds when all its levers are down, in order where the map says so. A wrong lever puts the others up. When it closes, whoever stands there is moved aside, and the levers go up |
+| `chest` | Gold to the bank, items to the backpack or the inbox, once a character, from the chest's level on |
+| `door` | Asks for an item (used up or not), an opened chest of the same map, or a level. The character goes through alone and the door stays shut. The way out is free |
+| `passage` | Using the thing leads to another tile. Not in a fight |
+| `trap` | A share of the full health (1 to 30%), at most 40% of what is left, so it never kills. Once per `secs` a character |
+| `ambush` | Up to 8 monsters, no boss. Again only when they are dead or gone (10 minutes) and `secs` passed, at least 5 minutes |
+
+- **Chest prizes:** only items with an NPC price (`chaos_item_prices_data.lua`), which leaves out coins, keys, orbs, quest, store and unique items. The
+  whole prize is worth at most 30 minutes of hunting gold at the map's lowest level. At most 12 chests a map.
+- **Once a character:** storage 7103500 + slot x 12 + place holds the chest's own random mark, so a chest that takes the place of an older one opens again.
+- **Action ids:** 47140 on the things used, 47141 on the grounds of traps and ambushes, set at startup. 47142 to 47149 are free. A player cannot move a
+  thing with 47140 (the hook of `ChaosDepot.onMoveItem`).
+- **Checked:** the Forge walks the map from the arrival, opening walls, doors and passages as their levers and chests are reached, and refuses a lever, chest
+  or door nobody gets to and a door that closes nothing. The fields are checked again in CI and in the World release.
+- **Tried on a real server (2026-12-25):** each kind ran once on a local `tfs` with a logged-in character, on tiles made for the test. Not yet walked in
+  the client on an installed sent map.
+
+Not done: quests with steps, and mechanisms on maps that are not sent from the Forge. Tests: `tests/map_mechs_test.lua`, `tools/map_mechs_test.py`,
+`tools/install_world_test.py`, `tools/forge/send_map_test.py`.
 
 ## Installing a generated world (new map phase 1) (O963) (`tools/install_world.py`, `tools/ci/check_world_coords.py`)
 

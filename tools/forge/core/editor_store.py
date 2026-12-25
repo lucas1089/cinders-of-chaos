@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from . import editor_catalog as cat
-from . import map_learn
+from . import map_learn, mechs
 from .config import ensure_under
 from .otbm_edit import (FLAG_NOLOGOUT, FLAG_NOPVP, FLAG_PVP, FLAG_PZ, OtbmDoc, OtbmError, Pos, Tile, check_tile, item_id, read_houses,
                         read_spawns, write_houses, write_spawns)
@@ -324,7 +324,7 @@ class EditorStore:
             return {"open": self.name, "rev": self.rev, "dirty": self.dirty, "width": d.width, "height": d.height, "version": d.version,
                     "items": [d.items_major, d.items_minor], "description": d.descriptions, "towns": d.towns, "waypoints": d.waypoints,
                     "spawns": self.spawns, "houses": self.houses, "pair": self.facts.pair, "otb": self.sprites._find_otb_path() is not None,
-                    "notes": self.notes(), "recover": self._left(), **d.bounds()}
+                    "notes": self.notes(), "mechs": mechs.read(self), "recover": self._left(), **d.bounds()}
 
     def new(self, name: str, width: int = 1024, height: int = 1024) -> Dict[str, Any]:
         n = clean_name(name)
@@ -1397,6 +1397,8 @@ class EditorStore:
         if path == "send":
             from . import send_map
             return send_map.state(self)
+        if path == "mech-rules":
+            return mechs.rules(self)
         if path == "maps":
             return self.maps()
         if path == "catalog":
@@ -1447,6 +1449,8 @@ class EditorStore:
             return self.restore(str(body.get("name") or self.name), str(body.get("backup") or ""))
         if path == "notes":
             return self.set_notes(body.get("notes"))
+        if path == "mechs":
+            return mechs.write(self, body.get("mechs"), _atomic)
         if path == "library":
             return self.set_library(body.get("library"))
         if path == "undo":

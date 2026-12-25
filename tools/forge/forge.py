@@ -76,6 +76,7 @@ STATIC_FILES = {
     "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
     "atelier.js": ("atelier.js", "application/javascript; charset=utf-8"),
     "editor_review.js": ("editor_review.js", "application/javascript; charset=utf-8"),
+    "editor_mechs.js": ("editor_mechs.js", "application/javascript; charset=utf-8"),
     "editor_send.js": ("editor_send.js", "application/javascript; charset=utf-8"),
     "editor_looks.js": ("editor_looks.js", "application/javascript; charset=utf-8"),
     "editor_tools.js": ("editor_tools.js", "application/javascript; charset=utf-8"),

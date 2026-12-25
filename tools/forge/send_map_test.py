@@ -25,8 +25,8 @@ from core import publish_store, send_map  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.otbm_edit import OtbmDoc  # noqa: E402
 
-GROUND, ROCK, SWORD, PORTAL, WALL = 100, 200, 300, 1387, 400
-OTB = {GROUND: (1, 0), ROCK: (0, 1), SWORD: (0, 32), PORTAL: (0, 0), WALL: (0, 0)}
+GROUND, ROCK, SWORD, PORTAL, WALL, LEVER, CHEST = 100, 200, 300, 1387, 400, 1945, 1740
+OTB = {LEVER: (0, 0), CHEST: (0, 1), GROUND: (1, 0), ROCK: (0, 1), SWORD: (0, 32), PORTAL: (0, 0), WALL: (0, 0)}
 
 
 def otb() -> bytes:
@@ -123,6 +123,68 @@ class SendTests(unittest.TestCase):
         self.assertEqual(self.send()["reached"], 900)
         doc.set((106, 108, 7), [0, 0, [GROUND, {"i": PORTAL, "to": [310, 300, 7]}]])
         self.assertEqual(self.send()["reached"], 901)
+
+    def rooms(self):
+        """a vault of rock with one more room behind it: room A (109-111, 109-111), room B (113-115, 109-111), a door tile between them at 112,110"""
+        doc = self.ed.doc
+        for x in range(108, 117):
+            for y in range(108, 113):
+                if x in (108, 112, 116) or y in (108, 112):
+                    doc.set((x, y, 7), [0, 0, [GROUND, ROCK]])
+        doc.set((103, 115, 7), [0, 0, [GROUND, LEVER]])
+        doc.set((110, 110, 7), [0, 0, [GROUND, CHEST]])
+        return [{"k": "lever", "n": 1, "at": [103, 115, 7]}, {"k": "wall", "n": 2, "tiles": [[108, 110, 7]], "levers": [1], "ordered": False, "secs": 60},
+                {"k": "chest", "n": 3, "at": [110, 110, 7], "i": 0, "u": 9, "level": 50, "gold": 500, "items": []},
+                {"k": "door", "n": 4, "at": [112, 110, 7], "need": {"chest": 3}},
+                {"k": "trap", "n": 5, "tiles": [[114, 110, 7]], "pct": 10, "element": "fire", "secs": 3},
+                {"k": "ambush", "n": 6, "tiles": [[113, 109, 7]], "m": [["Rat", 2]], "r": 1, "secs": 300}]
+
+    def test_mechanisms(self) -> None:
+        mechs = self.rooms()
+        put = lambda rows: self.ed.http_post("mechs", {"mechs": rows})
+        put([])
+        plain = self.send()
+        put(mechs)
+        self.assertEqual(self.ed.state()["mechs"], mechs)
+        got = self.send(write=True)
+        self.assertEqual((got["errors"], got["written"], got["mechs"]), ([], True, 6))
+        self.assertEqual(got["reached"], plain["reached"] + 9 + 9 + 1 - 1)  # room A less its chest, the wall's tile, room B
+        X = send_map._tools(REPO_DIR)
+        man, _tiles = X.load_all(root=str(self.root))[0]
+        by = {m["n"]: m for m in man["mechs"]}
+        self.assertEqual((by[1]["id"], by[2]["tiles"], by[3]["id"], by[4]["inside"], by[4]["outside"]), (LEVER, [[108, 110, 7, ROCK]], CHEST, [113, 110, 7], [111, 110, 7]))
+
+        def said(change):
+            rows = json.loads(json.dumps(mechs))
+            change({m["n"]: m for m in rows}, rows)
+            put(rows)
+            return " | ".join(self.texts())
+        self.ed.doc.set((114, 111, 7), [0, 0, [GROUND, LEVER]])  # the lever behind its own wall
+        text = said(lambda by, rows: by[1].update(at=[114, 111, 7]))
+        for want in ("Alavanca 1: ninguém chega perto", "Parede que abre 2: ninguém consegue abrir", "Baú 3: ninguém chega perto", "Porta trancada 4: ninguém chega no baú que a abre"):
+            self.assertIn(want, text)
+        self.assertIn("Emboscada 6: o servidor não tem Bicho", said(lambda by, rows: by[6].update(m=[["Bicho", 1]])))
+        self.assertIn("vale 9999999 de ouro", said(lambda by, rows: by[3].update(gold=9999999)))
+        self.assertIn("sem nada que feche", said(lambda by, rows: by[2].update(tiles=[[104, 104, 7]])))
+        self.ed.doc.set((120, 125, 7), [0, 0, [GROUND, ROCK]])
+        self.assertIn("Porta trancada 4 não fecha nada", said(lambda by, rows: by[4].update(at=[120, 125, 7])))
+        for bad in ({}, [1], "x"):
+            with self.assertRaisesRegex(ValueError, "Mecanismos"):
+                put(bad)
+
+    def test_the_rules_of_the_panel(self) -> None:
+        r = self.ed.http_get("mech-rules", lambda *_a: "")
+        self.assertEqual((r["minutes"], r["chests"], r["gold"][0]), (30, 12, (8, 19000)))
+        self.assertGreater(len(r["prices"]), 1000)
+        node = testskip.which("node", part="the reading of the panel's fields")
+        if not node:
+            self.skipTest("testskip.which found no node")
+        code = ("const m=require(process.argv[1]);const r={gold:[[8,19000],[40,65000]],prices:{2400:10}};console.log(JSON.stringify([m.parseItems('2400, 7618 x5'),m.parseWho('Rat x2, Cave Rat'),"
+                "m.parseNums('3, 1 e 3'),m.nextN([{n:4}]),m.freePlace([{k:'chest',i:0}],12),m.hourGold(r.gold,24),m.worth(r,{gold:5,items:[[2400,3]]})]));try{m.parseItems('espada')}catch(e){console.log(e.message)}")
+        out = subprocess.run([node, "-e", code, str(FORGE_DIR / "static" / "editor_mechs.js")], capture_output=True, text=True, check=True)
+        first, second = out.stdout.splitlines()
+        self.assertEqual(json.loads(first), [[[2400, 1], [7618, 5]], [["Rat", 2], ["Cave Rat", 1]], [3, 1], 5, 1, 42000, 35])
+        self.assertIn('Não entendi "espada"', second)
 
     def test_no_server_folder(self) -> None:
         self.ed.base_dir = None
