@@ -17,11 +17,22 @@ pub fn pending_sha(exe: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// Where the sidecar is written before its rename.
+fn sha_tmp(exe: &Path) -> PathBuf {
+    pending_sha(exe).with_extension("tmp")
+}
+
+/// Every file an update can leave beside the launcher: the program before the last update (`swap` keeps it) and one
+/// staged for the next start. The uninstall removes them.
+pub fn leftovers(exe: &Path) -> [PathBuf; 4] {
+    [exe.with_extension("old"), pending(exe), pending_sha(exe), sha_tmp(exe)]
+}
+
 /// Moves a verified file (named by its SHA-256) into place as the pending launcher. Sidecar first, file last, both
 /// by rename, so `NAME.new` exists only when it is complete.
 pub fn stage(exe: &Path, file: &Path, sha: &str) -> Result<(), String> {
     let side = pending_sha(exe);
-    let tmp = side.with_extension("tmp");
+    let tmp = sha_tmp(exe);
     std::fs::write(&tmp, format!("{sha}\n")).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&side);
     std::fs::rename(&tmp, &side).map_err(|e| e.to_string())?;

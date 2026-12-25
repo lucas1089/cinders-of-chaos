@@ -90,7 +90,8 @@ restart_server() {
   (cd "$PKG" && ./start-server.sh -d)
   echo "Waiting for \"Server Online\" (the map takes a few minutes) ..."
   for _ in $(seq 1 900); do
-    if tail -c +"$((offset + 1))" "$LOG" 2>/dev/null | grep -q "Server Online"; then
+    # counted, not `grep -q`: that one leaves at the match, tail gets SIGPIPE on a busy log and pipefail says "no"
+    if [ "$(tail -c +"$((offset + 1))" "$LOG" 2>/dev/null | grep -c "Server Online")" -gt 0 ]; then
       echo "Server online."
       return 0
     fi

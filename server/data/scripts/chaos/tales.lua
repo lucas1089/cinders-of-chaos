@@ -682,25 +682,26 @@ function logout.onLogout(player)
 end
 logout:register()
 
+-- O415: the welcome (newplayer.lua) comes when the kit is given, also when a character leaves the tutorial island: the
+-- story follows it, after the first-hour hint (ChaosWrapChain: the hook also outlives a /reload of newplayer.lua)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
+function T.installHooks()
+	ChaosWrapChain.wrap(ChaosNewPlayer, "showWelcome", "tales", function(res, player)
+		if res[1] and player then
+			T.storyLater(player)
+		end
+	end, log)
+end
+T.installHooks()
+
 local startup = GlobalEvent("ChaosTalesStartup")
 function startup.onStartup()
 	for _, p in ipairs(M.problems()) do
 		log("config: " .. p)
 	end
-	-- O415: the welcome (newplayer.lua) comes when the kit is given, also when a character leaves the tutorial island: the
-	-- story follows it, after the first-hour hint
-	local NP = ChaosNewPlayer
-	if NP and NP.showWelcome and not NP.talesWrapped then
-		NP.talesWrapped = true
-		local show = NP.showWelcome
-		NP.showWelcome = function(player, ...)
-			local shown = show(player, ...)
-			if shown and player then
-				pcall(T.storyLater, player)
-			end
-			return shown
-		end
-	end
+	T.installHooks() -- in case newplayer.lua loaded after this file
 	if C().enabled and C().npc.spawn then
 		-- after the Ascendant Oracle and the Keeper of Trials (1 s), so they keep their tiles
 		addEvent(function()

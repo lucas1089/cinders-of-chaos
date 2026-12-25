@@ -22,6 +22,7 @@ from .config import ForgeConfig, ensure_under
 from .configs_store import ConfigsStore, compiles, digest, unified
 from .npcs_store import _parse_shop_param
 from .texts_store import TextsStore, _lua_unescape, check_placeholders
+from .undo import put_back, seal
 
 NAME = "forge_npcs_config.lua"
 REL = f"server/data/scripts/chaos/{NAME}"
@@ -450,17 +451,13 @@ class NpcMakerStore:
                 tmp = path.with_name(path.name + ".forge.tmp")
                 tmp.write_bytes(new.encode("utf-8"))
                 os.replace(tmp, path)
+            entry = seal({"kind": "npcmaker", "name": f"NPC: {p['name']}", "timestamp": stamp, "files": rows})
             self.npcs.reload()
-        return {"ok": True, "key": p["key"], "files": sorted(p["files"]), "undo_entry": {"kind": "npcmaker", "name": f"NPC: {p['name']}", "timestamp": stamp, "files": rows}}
+        return {"ok": True, "key": p["key"], "files": sorted(p["files"]), "undo_entry": entry}
 
     def restore(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         with self.lock:
-            for f in entry["files"]:
-                path = ensure_under(Path(f["path"]), self.repo)
-                if f["existed"]:
-                    path.write_bytes(f["old_bytes"])
-                else:
-                    path.unlink(missing_ok=True)
+            put_back(entry["files"], self.repo)
             self.npcs.reload()
         return {"ok": True, "name": entry["name"], "message": f"Desfeito: {entry['name']}"}
 

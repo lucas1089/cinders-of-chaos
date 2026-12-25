@@ -272,7 +272,8 @@ local function showFreeLine(d, spell)
   info.baseHeight = info.baseHeight or info:getHeight()
   line.baseHeight = line.baseHeight or line:getHeight()
   local free = spell and type(spell.free) == 'table' and spell.free or nil
-  local mods = rawget(_G, 'TreeSpellMods')
+  local tree = modules and modules.game_passivetree -- sandboxed: its globals are here, never in _G
+  local mods = tree and tree.TreeSpellMods
   local modText = free and mods and mods.text and mods.text(free.choice) or nil
   local text = free and SupportsText.freeLine(free, spell.name, modText) or nil
   if not text then

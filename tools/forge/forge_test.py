@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import base64
 import glob
+import http.client
 import io
 import json
 import os
+import re
 import shutil
+import socket
 import struct
 import sys
 import tempfile
@@ -517,6 +520,192 @@ class HttpApiTests(unittest.TestCase):
         self.assertEqual(self._get("/api/pair/browse?kind=x")[0], 404)
 
 
+class ConnectionTests(HttpApiTests):
+    """what another site can reach through the owner's browser"""
+
+    test_endpoints_and_security = None  # type: ignore[assignment]
+
+    def raw(self, *parts: str) -> bytes:
+        """sends it all on one connection and reads until the Forge closes it"""
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as s:
+            s.sendall("".join(parts).encode())
+            out = b""
+            while True:
+                try:
+                    got = s.recv(65536)
+                except TimeoutError:
+                    self.fail("the connection stays open")
+                if not got:
+                    return out
+                out += got
+
+    def ask(self, path: str, body: str = "", method: str = "POST", host: str = "", **more: str) -> str:
+        head = {"Host": host or f"127.0.0.1:{self.port}", **{k.replace("_", "-"): v for k, v in more.items()}}
+        if "Content-Length" not in head and "Transfer-Encoding" not in head:
+            head["Content-Length"] = str(len(body))
+        return f"{method} {path} HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in head.items()) + "\r\n" + body
+
+    def test_a_refused_body_is_never_the_next_request(self) -> None:
+        self.app.cfg.lang = "pt-BR"
+        self.cfg_path.unlink(missing_ok=True)
+        inner = self.ask("/api/config", '{"lang": "en"}')
+        chunked = f"{len(inner):x}\r\n{inner}\r\n0\r\n\r\n"
+        for code, text in (
+            (403, self.ask("/api/x", inner, Origin="https://evil.example")),
+            (403, self.ask("/api/x", inner, Origin="null")),
+            (403, self.ask("/api/x", inner, host="evil.example")),
+            (403, self.ask("/api/status", inner, method="GET", host="evil.example")),
+            (200, self.ask("/static/lang.js", inner, method="GET")),
+            (400, self.ask("/api/x", inner, Content_Length=str(11 << 20))),
+            (400, self.ask("/api/x", inner, Content_Length="x")),
+            (400, self.ask("/api/study/import?filename=a.png", inner, Content_Length=str(65 << 20))),
+            (400, self.ask("/api/sound/upload", inner, Content_Length=str(65 << 20))),
+            (400, self.ask("/api/editor/upload", inner, Content_Length=str(513 << 20))),
+            (404, self.ask("/api/x", chunked, Transfer_Encoding="chunked")),
+        ):
+            if int(re.search(r"Content-Length: (\d+)|$", text)[1] or 0) > len(text):  # the rest never comes
+                with socket.create_connection(("127.0.0.1", self.port), timeout=10) as s:
+                    s.sendall(text.encode())
+                    s.shutdown(socket.SHUT_WR)
+                    got = b""
+                    while chunk := s.recv(65536):
+                        got += chunk
+            else:
+                got = self.raw(text)
+            self.assertEqual(re.findall(rb"HTTP/1\.1 (\d+)", got), [str(code).encode()], text[:80])
+            self.assertIn(b"Connection: close", got)
+            self.assertEqual((self.app.cfg.lang, self.cfg_path.exists()), ("pt-BR", False), text[:80])
+
+    def test_only_this_computers_names(self) -> None:
+        for host, code in ((f"localhost:{self.port}", 200), ("127.0.0.1", 200), ("evil.example", 403), ("127.0.0.1.evil.example", 403), ("[", 403)):
+            got = self.raw(self.ask("/api/config", method="GET", host=host, Connection="close"))
+            self.assertIn(f"HTTP/1.1 {code} ".encode(), got, host)
+        self.assertIn(b" 403 ", self.raw("GET /api/config HTTP/1.0\r\n\r\n"), "no name at all")
+
+    def test_the_page_keeps_its_connection(self) -> None:
+        con = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        con.connect()
+        first = con.sock
+        for method, path, body in (("GET", "/", None), ("POST", "/api/npcs/validate", "{}"), ("GET", "/static/forge.js", None), ("POST", "/api/undo", "")):
+            con.request(method, path, body, {"Origin": f"http://127.0.0.1:{self.port}"})
+            con.getresponse().read()
+            self.assertIs(con.sock, first, path)
+        con.close()
+
+    def test_a_big_refused_upload_still_reads_the_answer(self) -> None:
+        body = b"x" * ((64 << 20) + 1)
+        con = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        con.request("POST", "/api/sound/upload", body)
+        self.assertIn("64 MB", json.loads(con.getresponse().read())["error"])
+        con.close()
+
+
+class UndoTests(unittest.TestCase):
+    """a file that changed after the save stays as it is"""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.repo = self.dir / "repo"
+        for rel in ("server/data", "client/overlay/modules/client_chaos_locale", "client/tools/sprites/art_import/forge_objects", "server/tools/areaplan"):
+            shutil.copytree(REPO_DIR / rel, self.repo / rel)
+        old = ForgeConfig.backups_dir
+        ForgeConfig.backups_dir = lambda _s: self.dir / "bak"  # type: ignore[method-assign]
+        self.addCleanup(setattr, ForgeConfig, "backups_dir", old)
+        self.server, self.app = forge_srv.create_server(port=0, config_path=self.dir / "forge.json", cfg=ForgeConfig(repo_dir=str(self.repo)))
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def post(self, path: str, body: dict) -> dict:
+        req = urllib.request.Request(f"http://127.0.0.1:{self.server.server_address[1]}{path}", data=json.dumps(body).encode(), method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return json.loads(e.read())
+
+    def monster(self) -> Path:
+        mid = "xml:captain_bloodbeard.xml"
+        model = self.app.monsters.detail(mid)["model"]
+        model["root"]["speed"] = str(int(model["root"]["speed"]) + 3)
+        got = self.post("/api/monsters/save", {"id": mid, "model": model})
+        self.assertTrue(got["ok"] and got["changed"], got)
+        return Path(self.app.monsters.entries[mid]["file_path"])
+
+    def test_a_monster_after_the_settings(self) -> None:
+        path = Path(self.app.monsters.entries["xml:captain_bloodbeard.xml"]["file_path"])
+        before = path.read_bytes()
+        self.monster()
+        self.assertTrue(self.post("/api/config", {"lang": "en"})["ok"])
+        got = self.post("/api/undo", {})
+        self.assertEqual((got.get("ok"), got.get("undo_count"), path.read_bytes() == before), (True, 0, True), got)
+        self.assertFalse(self.post("/api/undo", {})["ok"])
+
+    def test_a_file_that_moved_on(self) -> None:
+        c = self.app.configs.file("cards_config.lua")
+        saves = {
+            "config": lambda: (c.path, self.app.record_undo("config", c.write(c.text(), c.text() + "-- forge\n", "config_save"))),
+            "monster": lambda: (self.monster(), None),
+            "text": lambda: self._text(),
+            "map": lambda: self._map(),
+            "plan": lambda: self._plan(),
+        }
+        for n, (kind, save) in enumerate(saves.items(), 1):
+            path = save()[0]
+            self.assertEqual(self.app.undo_count(), n, kind)
+            mine = path.read_bytes() + b"\n"
+            path.write_bytes(mine)
+            got = self.post("/api/undo", {})
+            self.assertIn("mudou depois", got.get("error", ""), kind)
+            self.assertEqual((path.read_bytes() == mine, self.app.undo_count()), (True, n), kind)
+        # taken back by hand, each one is undone again, the last first
+        for kind, path in reversed(self.paths()):
+            path.write_bytes(path.read_bytes()[:-1])
+            got = self.post("/api/undo", {})
+            self.assertTrue(got.get("ok"), (kind, got))
+        self.assertEqual(self.app.undo_count(), 0)
+
+    def paths(self):
+        return [(kind, Path(p["files"][0]["path"])) for kind, p in self.app.undo_history]
+
+    def _text(self):
+        t = self.app.texts
+        row = t.list_texts(source="client", page=1, page_size=5)["items"][0]
+        got = self.post("/api/texts/save", {"source": "client", "key": row["key"], "pt": row["pt"] + " x"})
+        self.assertTrue(got["ok"] and got["changed"], got)
+        return t._file_path("client"), None
+
+    def _map(self):
+        got = self.post("/api/map/create", {"id": "undo_area", "source_id": "crypt_boss"})
+        self.assertTrue(got["ok"], got)
+        return self.repo / "server/tools/areaplan/plans/undo_area.json", None
+
+    def _plan(self):
+        """the makers of core/file_plan.py share one save and one undo"""
+        from core.file_plan import FilePlan
+        rel = "server/data/lib/undo_new.lua"
+        store = FilePlan(self.app.cfg, self.app.configs)
+        store.KIND = "news"
+        store.plan = lambda _b: {"files": {rel: (None, "return 1\n")}, "problems": [], "name": "x"}  # type: ignore[method-assign]
+        self.app.plans["news"] = store
+        self.app.record_undo("news", store.save({"sha": store.diff({})["sha"]})["undo_entry"])
+        return self.repo / rel, None
+
+    def test_all_files_or_none(self) -> None:
+        from core.undo import put_back, seal
+        a, b = self.dir / "a", self.dir / "b"
+        a.write_text("new"), b.write_text("new")
+        e = seal({"files": [{"path": str(p), "old_bytes": b"old", "existed": True} for p in (a, b)]})
+        a.write_text("mine")
+        with self.assertRaises(ValueError):
+            put_back(e["files"], self.dir)
+        self.assertEqual((a.read_text(), b.read_text()), ("mine", "new"))
+        a.write_text("old")  # already as before
+        self.assertEqual(put_back(e["files"], self.dir), [str(b)])
+
+
 class Phase2ItemsTests(unittest.TestCase):
     def test_extra_round_trip(self) -> None:
         raw = "article=a|weight=600|attack=42|loot=Monk:900;Dark Monk:700|description=Black linen."
@@ -1005,6 +1194,14 @@ class Phase6SpriteStudioTests(unittest.TestCase):
             ss.restore_undo_entry(undo)
             self.assertEqual(ss.detail("ember_cultist_full")["revisions"], [])
             ss.restore_undo_entry(u1["undo_entry"])
+            now = ss._load_catalog()
+            self.assertNotIn("necromancer_m", now["items"])
+            self.assertIn("montarias", now["categories"], "what was saved after it stays")
+            u1 = ss.update_item("necromancer_m", {"status": "approved"})
+            ss.update_item("necromancer_m", {"status": "rejected"})
+            with self.assertRaisesRegex(ValueError, "mudou depois"):
+                ss.restore_undo_entry(u1["undo_entry"])
+            self.assertEqual(ss.detail("necromancer_m")["status"], "rejected")
 
             # One-click exporters (pure stdlib set)
             for kind in ("obd", "csv_row", "sheet_full", "sheet_small", "staircase", "preset", "metadata", "html"):

@@ -132,6 +132,9 @@ struct Player {
 	bool isPremium() const { return premium; }
 	uint32_t getGUID() const { return guid; }
 };
+struct IOLoginData {
+	static bool isChaosTester(uint32_t) { return false; } // patch 0115 (tester_queue_patch_test.py)
+};
 struct ConfigManager {
 	enum { MAX_PLAYERS };
 	int64_t getNumber(int) const { return 2; }

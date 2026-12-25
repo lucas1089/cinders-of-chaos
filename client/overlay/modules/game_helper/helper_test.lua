@@ -154,18 +154,18 @@ dofile(base .. 'game_helperrotation/helpersave.lua')
 dofile(base .. 'game_helperrotation/rotation.lua')
 dofile(base .. 'game_helpertimers/helpertimers.lua')
 dofile(base .. 'game_helperrotation/potiongate.lua')
-for _, f in ipairs({ 'helper_cycle', 'helper_spells', 'helper_potions', 'helper_potionslot', 'helper_runes', 'helper_sell', 'helper_ally',
-  'helper_follow', 'helper_config', 'helper_logic', 'helper_layout' }) do
-  dofile(dir .. f .. '.lua')
-end
 ChaosHelperSave.clean = nil
-dofile(dir .. 'helper.lua')
+-- in a sandbox, as the engine loads the module
+local env = dofile(dir .. '../../../tools/sandbox_load.lua').load(dir, 'game_helper')
+-- the rest of the file reads the module's globals, which are not in _G (helper.lua replaces helperConfig at a login)
+local _ENV = env
+if setfenv then setfenv(1, env) end
 
 -- ---------------------------------------------------------------- the entry points other modules call
 for _, name in ipairs({ 'toggle', 'hide', 'show', 'botStatus', 'toggleAutoTarget', 'toggleMagicShooter', 'toggleShooterPreset',
   'isMagicShooterActive', 'isAutoTargetActive', 'onDropSpell', 'onOpenHelperClick', 'move', 'onHelperViewportChange', 'init',
   'terminate' }) do
-  eq(type(_G[name]), 'function', 'exports ' .. name)
+  eq(type(rawget(env, name)), 'function', 'exports ' .. name)
 end
 eq(type(helperConfig), 'table', 'helperConfig is a table')
 eq(helperConfig.currentLockedTargetId, 0, 'no locked target')

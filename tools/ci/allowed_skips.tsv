@@ -17,6 +17,7 @@ client/tools/gamepad_patch_test.py	BASE_TREE	the patched client base tree is not
 client/tools/oldwindows_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/pair_chunks_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/selfsync_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
+client/tools/signal_handlers_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/sprites/gen_drawn_wings_test.py	CHAOS_WINGS_SRC	the source pack of the wings is private; the cut runs on a synthetic pack here
 client/tools/text_row_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/things_volumes_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
@@ -40,6 +41,12 @@ server/tools/missile_art_patch_test.py	SRC_TREE	the engine source tree is not in
 server/tools/oauth_login_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/online_time_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/pair_key_limit_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/guard_takeover_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/login_closed_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/login_name_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/log_text_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/tester_queue_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/forced_logout_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/pair_key_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/patch_absorb_ceiling_test.py	CHAOS_BASE_DATA	the installed base data folder is private; the rules run on synthetic files here
 server/tools/patch_annihilator_solo_test.py	CHAOS_BASE_DATA	the installed base data folder is private; the rules run on synthetic files here

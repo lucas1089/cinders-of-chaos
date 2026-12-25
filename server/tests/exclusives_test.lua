@@ -515,6 +515,17 @@ eq(#M.sync(alt), 0, "a second sync changes nothing")
 achieved.witching_hour = true
 ChaosAchievements.syncTrack(ann)
 eq(ann.auras[29], true, "after an unlock: the crows aura")
+-- a /reload of achievements.lua: a new function on the same table, hooked again
+do
+	local tracked, synced, real = 0, 0, M.sync
+	ChaosAchievements.syncTrack = function() tracked = tracked + 1 end
+	M.sync = function(p) synced = synced + 1 return real(p) end
+	M.wrapAchievements()
+	M.wrapAchievements()
+	ChaosAchievements.syncTrack(ann)
+	eq(tracked, 1, "after a reload: the original once") eq(synced, 1, "after a reload: the sync once")
+	M.sync = real
+end
 
 -- a character of the account that logs in later gets everything
 players[2] = nil

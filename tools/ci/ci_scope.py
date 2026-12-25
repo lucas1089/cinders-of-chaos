@@ -76,6 +76,8 @@ RULES = [
     (('docs/SPRITE_STYLE.md',), ('art',), 'docs read by style_check.py'),
     (('docs/SPELL_VIDEO_AUDIT.md',), ('art',), 'docs read by spells_video_test.py'),
     (('docs/FIGURAS_MAGIAS_F2.md',), ('art',), 'the exception table new_spell_craft.py check reads'),
+    (('docs/UI_DESIGN_SYSTEM.md',), ('art',), 'the token tables gen_ui_kit_test.py reads'),
+    (('docs/BETA_READINESS.md',), ('checks',), 'the commands and numbers loadtest_live_test.py reads'),
     (('ROADMAP.md',), ('news',), 'read by the news page check (gen_changelog.py: the ROADMAP row of each entry)'),
     (('README.md',), ('website',), 'read by the website tests'),
     # plain text: the quick steps only
@@ -95,6 +97,7 @@ RULES = [
     # out of CI (O842, O843, owner 2026-12-02): the Unity client and the Android game client, quick steps only
     (('unity/**',), (), 'Unity client, out of CI'),
     (('client/android/**',), (), 'Android game client, out of CI'),
+    (('mapeditor/tools/group_by_look*',), ('checks', 'art'), 'map editor look groups, tested in art-sprites'),
     (('mapeditor/**',), ('checks',), 'map editor'),
     # what the native job reads in server/ and client/ (C++ headers, vectors, fuzz, key tools): everything
     (('server/src-patches/**', 'server/services/**', 'server/tools/*.cpp', 'server/tools/*.h', 'server/tools/fuzz/**',

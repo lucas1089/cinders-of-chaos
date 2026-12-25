@@ -69,8 +69,7 @@ local function nowMs()
 end
 
 function X.force()
-	local v = tonumber(Game.getStorageValue(cfg.globalStorage.force)) or 0
-	return v > 0 and v or 0
+	return Chaos.keptValue(cfg.globalStorage.force, cfg.keptAs.force)
 end
 
 function X.isOpen(t)
@@ -569,7 +568,7 @@ function X.setForce(mode)
 	if f == nil then
 		return nil, "Use on, off or auto."
 	end
-	Game.setStorageValue(cfg.globalStorage.force, f)
+	Chaos.keepValue(cfg.globalStorage.force, cfg.keptAs.force, f)
 	X.tick(false)
 	return X.status()
 end

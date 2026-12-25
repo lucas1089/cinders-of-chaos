@@ -349,6 +349,13 @@ const PAY_ORDER_P: &[Param] = &[int("order", "Número do pedido", 1, 9_999_999_9
 const PAY_PART_P: &[Param] = &[
     int("order", "Número do pedido", 1, 9_999_999_999, "1"),
     int("cents", "Valor em centavos (R$ 9,90 = 990)", 1, 999_999_999, "100"),
+    int(
+        "already",
+        "Já devolvido antes, em centavos (refunded_cents da busca)",
+        0,
+        999_999_999,
+        "0",
+    ),
 ];
 const OAUTH_SET_P: &[Param] = &[
     choice("provider", "Provedor", &["google", "discord", "site"]),
@@ -559,7 +566,7 @@ pub static ACTIONS: &[Action] = &[
     act(Machine, "Pagamentos (doações)", "Desativar worker", "pay-disable").ask().t(60).h("Doações novas esperam a cobrança até ativar de novo."),
     act(Machine, "Pagamentos (doações)", "Buscar doação", "pay-find {query}").p(PAY_FIND_P).t(60).h("Pelo número do pedido, da conta, nome do personagem ou id do pagamento. Mostra só ids e valores: pacote, status, moedas creditadas e retiradas, se a conta ainda tem as moedas. docs/PAYMENTS.md \"Reembolso em um toque\""),
     act(Machine, "Pagamentos (doações)", "Reembolsar tudo", "pay-refund {order} --yes").p(PAY_ORDER_P).ask().t(120).h("Devolve o que falta do pedido pelo Mercado Pago ou pelo PayPal (as chaves ficam na VPS). Até 7 dias da doação: reembolse (CDC art. 49); depois, caso a caso. O jogo tira as moedas que sobraram em segundos; gastas, a conta fica em 0."),
-    act(Machine, "Pagamentos (doações)", "Reembolsar parte", "pay-refund {order} {cents} --yes").p(PAY_PART_P).ask().t(120).h("Valor em centavos (R$ 9,90 = 990). O jogo tira a parte das moedas na mesma proporção."),
+    act(Machine, "Pagamentos (doações)", "Reembolsar parte", "pay-refund {order} {cents} --already {already} --yes").p(PAY_PART_P).ask().t(120).h("Valor em centavos (R$ 9,90 = 990). Busque a doação antes e copie o refunded_cents: se ele mudou, nada é devolvido, então repetir o toque não paga duas vezes. O jogo tira a parte das moedas na mesma proporção."),
     act(Machine, "Login com Google e Discord", "Estado", "oauth-status").t(60).h("Ligado ou não por provedor, o que está salvo (sim ou não, nunca o valor) e o endereço de retorno para colar no Google Cloud e no Discord Developer Portal. server/README.md \"Login with Google or Discord (O903)\""),
     act(Machine, "Login com Google e Discord", "Guardar chaves", "oauth-set {provider}").p(OAUTH_SET_P).t(60).h("As chaves vão pelo stdin e só ficam na VPS (/etc/chaos/oauth.env, modo 640). O botão do provedor aparece no launcher, no jogo e no site quando as duas estão salvas."),
     act(Machine, "Login com Google e Discord", "Testar", "oauth-test").t(90).h("Só lê: um código inventado ao Google e ao Discord (invalid_grant = chaves certas) e a lista de provedores do site. Ninguém entra."),
@@ -803,14 +810,15 @@ mod tests {
         assert!(!f.confirm, "a search changes nothing");
         assert_eq!(build(f, &["Ash Walker".into()]).unwrap().0, "pay-find 'Ash Walker'");
         let all = find("pay-refund {order} --yes");
-        let part = find("pay-refund {order} {cents} --yes");
+        let part = find("pay-refund {order} {cents} --already {already} --yes");
         assert!(all.confirm && part.confirm, "a refund asks first");
         assert_eq!(build(all, &["12".into()]).unwrap().0, "pay-refund '12' --yes");
         assert_eq!(
-            build(part, &["12".into(), "990".into()]).unwrap().0,
-            "pay-refund '12' '990' --yes"
+            build(part, &["12".into(), "990".into(), "0".into()]).unwrap().0,
+            "pay-refund '12' '990' --already '0' --yes"
         );
-        assert!(build(part, &["12".into(), "0".into()]).is_err());
+        assert!(build(part, &["12".into(), "0".into(), "0".into()]).is_err());
+        assert!(build(part, &["12".into(), "990".into(), "".into()]).is_err());
         assert!(build(all, &["12;id".into()]).is_err());
     }
 

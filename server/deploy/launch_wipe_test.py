@@ -69,6 +69,41 @@ def source_tables():
     return names
 
 
+# server_config rows of the game that outlive the wipe, each with its reason; any other row a script names must be in the
+# policy's delete_in, delete_like or set_rows
+CONFIG_ROWS_KEPT = {
+    'chaos_build_trends_at': 'the time of the last build snapshot, at most a day old',
+    'chaos_class_migration': 'a migration that ran once',
+    'chaos_discord_patchnotes': 'the last patch note announced on Discord',
+    'chaos_legal_version': 'the version of the legal texts, written by the website setup',
+    'chaos_market_history': 'an import that ran once',
+    'chaos_market_modindex': 'an index build that ran once',
+    'chaos_moderation_purge': 'the day of the last purge of old moderation rows',
+    'chaos_pact_legacy': 'a grant that ran once',
+    'chaos_telemetry_rollup': 'the day of the last telemetry roll-up',
+}
+# names the scan finds that are attributes of an item, not rows
+CONFIG_ROWS_NOT = {'chaos_owner', 'chaos_realm', 'chaos_veil_key'}
+
+
+def source_config_rows():
+    """{server_config row or its prefix: the file that names it} of the server's Lua: a `...Key`, `...Prefix` or CONFIG
+    name set to "chaos_...", and the `keptAs` rows of Chaos.keepValue"""
+    rows = {}
+    for base, _dirs, files in os.walk(os.path.join(REPO, 'server', 'data')):
+        for f in sorted(files):
+            if not f.endswith('.lua'):
+                continue
+            with open(os.path.join(base, f), encoding='utf-8', errors='replace') as fh:
+                text = fh.read()
+            keys = re.findall(r'\w*(?:[Kk]ey|[Pp]refix|CONFIG|BACKFILL)\w*\s*=\s*"(chaos_\w+)"', text)
+            for block in re.findall(r'\bkeptAs = \{([^}]*)\}', text):
+                keys += re.findall(r'"(\w+)"', block)
+            for key in keys:
+                rows.setdefault(key, f)
+    return rows
+
+
 # a mini base schema: the tables of section 9 steps 5 and 6 that CREATE TABLE of this repository does not make
 BASE_TABLES = ['accounts', 'account_viplist', 'players', 'players_online', 'player_items', 'player_depotitems',
                'player_inboxitems', 'player_storage', 'player_spells', 'player_deaths', 'player_namelocks',
@@ -290,6 +325,22 @@ class PolicyTests(Base):
         self.assertTrue(self.policy['chaos_bazaar_log'].get('keep_ids'))
         self.assertTrue(self.policy['chaos_shop_purchases'].get('keep_ids'))
         self.assertTrue(self.policy['players'].get('keep_ids'))
+
+    def test_every_server_config_row_has_a_decision(self):
+        # a beta "season 1 is done" row that stays makes the real Season 1 pay and roll over nothing
+        rows = source_config_rows()
+        for key in ('chaos_coins_rolled_season', 'chaos_guild_siege_seen', 'chaos_season_', 'chaos_event_weekend'):
+            self.assertIn(key, rows, 'the scan finds the rows')
+        e = self.policy['server_config']
+
+        def wiped(key):
+            return key in e['delete_in'] or any(key.startswith(p[:-1]) for p in e['delete_like'] if p.endswith('%'))
+        open_ = ['%s (%s)' % (key, where) for key, where in sorted(rows.items()) if key not in CONFIG_ROWS_NOT and
+                 [wiped(key), key in e['set_rows'], key in CONFIG_ROWS_KEPT].count(True) != 1]
+        self.assertEqual(open_, [], 'server_config rows that need one place: delete_in / delete_like / set_rows of '
+                         'launch_wipe_tables.json or CONFIG_ROWS_KEPT')
+        self.assertEqual(sorted((set(CONFIG_ROWS_KEPT) | CONFIG_ROWS_NOT | set(e['delete_in'])) - set(rows)), [],
+                         'names no script has any more')
 
     def test_validator_refuses(self):
         def bad(entry, name='t1'):

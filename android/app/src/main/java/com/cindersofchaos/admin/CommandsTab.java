@@ -1270,8 +1270,7 @@ final class CommandsTab {
             String val = Ui.value(value).trim();
             order.setError(PayInfo.orderOk(id) ? null : "Só o número do pedido.");
             value.setError(PayInfo.cents(val) >= 0 ? null : "Um valor como 9,90, ou vazio.");
-            final String args = PayInfo.refundArgs(id, val);
-            if (args == null) {
+            if (PayInfo.refundArgs(id, val, 0) == null) {
                 return;
             }
             if (!a.store.configured()) {
@@ -1285,9 +1284,15 @@ final class CommandsTab {
                     a.snack("Pedido #" + id + " não encontrado. Use Buscar doação.", false);
                     return;
                 }
+                // a part is sent with what the dialog shows as refunded: the server refuses it when that moved meanwhile
+                final String args = PayInfo.refundArgs(id, val, PayInfo.refunded(m));
+                if (args == null) {
+                    a.snack("A busca não disse quanto já foi devolvido. Atualize o site e tente de novo.", false);
+                    return;
+                }
                 long c = PayInfo.cents(val);
                 String how = c > 0 ? PayInfo.money(c, m.getOrDefault("currency", "")) : "tudo o que falta";
-                a.confirm("Reembolsar " + how + "?", PayInfo.orderLine(m) + "\n\nO dinheiro volta ao pagador pelo "
+                a.confirm("Reembolsar " + how + "?", PayInfo.refundAgain(m) + PayInfo.orderLine(m) + "\n\nO dinheiro volta ao pagador pelo "
                         + ("paypal".equals(m.get("provider")) ? "PayPal" : "Mercado Pago") + ". Não dá para desfazer.",
                         "Reembolsar", true, () -> {
                             result.running("Pagamentos: reembolso #" + id);

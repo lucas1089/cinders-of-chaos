@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .config import ForgeConfig, ensure_under
+from .undo import put_back, seal
 
 STORAGE_MIN = 7100000
 STORAGE_MAX = 7127999
@@ -316,15 +317,10 @@ class IdsStore:
             "storage_block": f"{base_storage}-{last_storage}",
             "opcode": opcode,
             "files": files,
-            "undo_entry": {"kind": "scaffold_create", "name": f"revscript {s}", "files": created},
+            "undo_entry": seal({"kind": "scaffold_create", "name": f"revscript {s}", "files": created}),
         }
 
     def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         repo = self._repo().resolve()
-        removed = []
-        for f in reversed(entry["files"]):
-            p = ensure_under(Path(f["path"]), repo)
-            if not f["existed"] and p.is_file():
-                p.unlink()
-                removed.append(str(p))
+        removed = put_back(entry["files"], repo)
         return {"ok": True, "kind": entry["kind"], "name": entry["name"], "removed": removed}

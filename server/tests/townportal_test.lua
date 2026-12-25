@@ -193,4 +193,43 @@ assert(byKey.abyssal.how:find("Colossus Hunter"), "achievement shown")
 has.deaths_50 = nil
 assert(byKey.gravecall.how:find("%?%?%?"), "a hidden achievement stays hidden until owned")
 
+-- ---------------------------------------------------------------- a hit during the channel (the real townportal.lua)
+do
+	COMBAT_HEALING, COMBAT_MANADRAIN, COMBAT_PHYSICALDAMAGE = 128, 256, 1
+	local events = {}
+	function CreatureEvent(name)
+		local e = {type = function() end, register = function() end}
+		events[name] = e
+		return e
+	end
+	function GlobalEvent()
+		return {type = function() end, interval = function() end, register = function() end}
+	end
+	MoveEvent = function()
+		return setmetatable({}, {__index = function() return function() end end})
+	end
+	dofile("data/scripts/chaos/townportal.lua")
+	local health, mana = events.ChaosTownPortalHit.onHealthChange, events.ChaosTownPortalManaHit.onManaChange
+	local me, wolf = {getId = function() return 9 end}, {getId = function() return 10 end}
+	local function hurt(handler, attacker, p, ptype, s)
+		ChaosTownPortal.casts[9] = {}
+		local a, b, c = handler(me, attacker, p, ptype, s, 0, 1)
+		assert(a == p and b == ptype and c == s, "the event passes unchanged")
+		local got = ChaosTownPortal.casts[9].damaged == true
+		ChaosTownPortal.casts[9] = nil
+		return got
+	end
+	eq(hurt(health, wolf, 50, COMBAT_PHYSICALDAMAGE, 0), true, "a hit, first handler")
+	eq(hurt(health, wolf, -50, COMBAT_PHYSICALDAMAGE, 0), true, "a hit, later handler")
+	eq(hurt(health, me, 50, COMBAT_HEALING, 0), false, "a heal")
+	-- the mana events: a hit a mana shield takes comes as a positive number with the type of the hit (the engine makes it
+	-- positive first), a mana drain as a negative mana drain, a mana potion or leech as a positive one
+	eq(hurt(mana, wolf, 50, COMBAT_PHYSICALDAMAGE, 0), true, "a hit the mana shield takes")
+	eq(hurt(mana, wolf, 0, COMBAT_PHYSICALDAMAGE, 50), true, "its second part alone")
+	eq(hurt(mana, wolf, -50, COMBAT_MANADRAIN, 0), true, "a mana drain")
+	eq(hurt(mana, me, 50, COMBAT_MANADRAIN, 0), false, "a mana potion")
+	eq(hurt(mana, wolf, 0, COMBAT_PHYSICALDAMAGE, 0), false, "a hit of nothing")
+	eq(hurt(mana, nil, -50, COMBAT_MANADRAIN, 0), false, "mana spent, no attacker")
+end
+
 print(string.format("townportal_test: OK (%d styles: %d store, %d achievement)", #cfg.styles, routes.store, routes.achievement))

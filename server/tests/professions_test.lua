@@ -804,6 +804,16 @@ events.ChaosProfessionsHurt.onHealthChange(other, nil, 50, COMBAT_PHYSICALDAMAGE
 run(400)
 eq(P.channels[other:getId()], nil, "damage interrupts")
 has(other.cancels[#other.cancels], "Combat", "combat message")
+-- the engine hands every handler after the first one a negative hit (creatureevent.cpp executeHealthChange)
+for _, hit in ipairs({{-50, 0}, {0, -50}}) do
+	other.pos = {x = 500, y = 501, z = 7}
+	P.onTool(other, {getId = function() return 2553 end}, nodeOnMap, {x = 501, y = 500, z = 7})
+	check(P.channels[other:getId()] ~= nil, "gathers again")
+	local p, pt, s = events.ChaosProfessionsHurt.onHealthChange(other, nil, hit[1], COMBAT_PHYSICALDAMAGE, hit[2], 0)
+	check(p == hit[1] and s == hit[2] and pt == COMBAT_PHYSICALDAMAGE, "the hit passes unchanged")
+	run(400)
+	eq(P.channels[other:getId()], nil, "damage interrupts (" .. hit[1] .. ", " .. hit[2] .. ")")
+end
 -- healing does not
 P.onTool(other, {getId = function() return 2553 end}, nodeOnMap, {x = 501, y = 500, z = 7})
 events.ChaosProfessionsHurt.onHealthChange(other, nil, 50, COMBAT_HEALING, 0, 0)
@@ -943,6 +953,28 @@ eq(list[1].stacks, 10, "the whole percent on the icon")
 -- the weekly board
 globalEvents.ChaosProfessionsFlush.onThink(60000)
 check((boards.professions or 0) > 0, "materials on the weekly board: " .. tostring(boards.professions))
+-- a death runs no onLogout: a character that stays away is written and forgotten by the minute flush
+do
+	local gone = newPlayer(77, 100, 100, 100)
+	events.ChaosProfessionsLogin.onLogin(gone)
+	P.players[77].levels.delving = {level = 4, xp = 12, gathered = 9, dirty = true}
+	P.players[77].lb = 9
+	local onBoard, realPlayers = boards.professions, Game.getPlayers
+	Game.getPlayers = function() -- dead: no longer in the game
+		local out = {}
+		for _, q in ipairs(realPlayers()) do
+			if q ~= gone then out[#out + 1] = q end
+		end
+		return out
+	end
+	globalEvents.ChaosProfessionsFlush.onThink(60000)
+	Game.getPlayers = realPlayers
+	eq(P.players[77], nil, "a dead character that stays away is forgotten")
+	eq(boards.professions, onBoard + 9, "its materials are on the weekly board")
+	events.ChaosProfessionsLogin.onLogin(gone)
+	eq(P.players[77].levels.delving.level, 4, "its levels are saved")
+	events.ChaosProfessionsLogout.onLogout(gone)
+end
 -- the owner's rule in the leaderboard: the title only
 local lb = dofile("data/scripts/chaos/leaderboard_config.lua")
 local found

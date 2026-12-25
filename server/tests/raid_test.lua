@@ -1061,6 +1061,26 @@ for i = 2, 5 do
 end
 eq(boss.maxhp, math.floor(9054289 * Chaos.healthFactor(1000)), "five raiders: the XML health x H at the raid level 1000 (O709: the ranks are live)")
 
+-- a logout in the boss fight (the engine asks again every second for a dropped connection): refused before any system
+-- cleaned up the character that stays; a server that closes kicks everyone and is not refused
+do
+	local LOGOUT = dofile("tests/lib/logout_events.lua")
+	local p, oldCombat, oldState = raiders[5], Chaos.inCombat, Game.getGameState
+	local id, e, at = p:getId(), run.players[raiders[5]:getId()], p.pos
+	Chaos.inCombat = function() return true end
+	Game.getGameState = function() return GAME_STATE_NORMAL end
+	local left, cleaned = LOGOUT.run(registered, p)
+	eq(left, false, "no logout in the middle of a boss fight")
+	eq(#cleaned, 0, "and no system has forgotten the raider: " .. tostring(cleaned[1]))
+	check(run.players[id] == e and X.runOf[id] == run, "still in the raid")
+	Game.getGameState = function() return GAME_STATE_CLOSED end
+	left, cleaned = LOGOUT.run(registered, p)
+	eq(left, true, "a closing server is not refused")
+	check(#cleaned > 60 and run.players[id] == nil and X.runOf[id] == nil, "every system cleans up and the raider leaves the raid")
+	run.players[id], X.runOf[id], p.pos = e, run, at
+	Chaos.inCombat, Game.getGameState = oldCombat, oldState
+end
+
 -- the tank swap: four melee hits on the tank with a fresh tank beside the boss
 local tank, off = lead, raiders[2]
 boss.target = tank
@@ -1126,6 +1146,24 @@ eq(behind.hp, behind.maxhp, "not the one behind")
 eq(off.hp, off.maxhp, "not the tank")
 eq(front_.lastHit, K.shareDamage(front_.maxhp + 5000, cfg.mechanics.cleave.share), "the cleave on a Hollow Vessel counts its shield")
 ChaosArchetypes, front_.vessel = nil, nil
+
+-- living adds cut what the boss takes, by its own event and for the strikes that run no event of it (a cleave on the add)
+do
+	local function taken() return -registered.ChaosRaidMonsterHit.onHealthChange(boss, tank, -1000, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE, ORIGIN_MELEE) end
+	local old = {}
+	for mid, x in pairs(run.mons) do if x.kind == "add" then old[mid] = x end end
+	for mid in pairs(old) do run.mons[mid] = nil end
+	eq(taken(), 1000, "no add: the whole hit")
+	eq(ChaosHitRules.taken(boss, tank, 1000), 1000, "no add: the whole cleave")
+	local add = Game.createMonster(boss:getName(), boss.pos)
+	run.mons[add:getId()] = {kind = "add", idx = 1}
+	eq(taken(), 850, "one add: 15% less")
+	eq(ChaosHitRules.taken(boss, tank, 1000), 850, "one add: 15% less of a cleave")
+	eq(ChaosHitRules.taken(add, tank, 1000), 1000, "the add takes it all")
+	run.mons[add:getId()] = nil
+	add:remove()
+	for mid, x in pairs(old) do run.mons[mid] = x end
+end
 
 -- a lethal hit is caught: the hall, healed, out of the fight
 behind.hp = 100

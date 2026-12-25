@@ -272,6 +272,7 @@ local function mkPlayer(id)
 	function p:getMaxMana() return 500 end
 	function p:addCondition(c) self._conds[c.type .. ":" .. c.id .. ":" .. c.params[CONDITION_PARAM_SUBID]] = c end
 	function p:removeCondition(ctype, cid, sub) self._conds[ctype .. ":" .. cid .. ":" .. sub] = nil end
+	function p:hasCondition() return false end
 	function p:sendTextMessage(t, text) self._msgs[#self._msgs + 1] = text end
 	function p:registerEvent(name) self._events[name] = true end
 	function p:getGroup() return {getAccess = function() return true end} end
@@ -453,6 +454,23 @@ eq(taken(hero, mkPlayer(3), -200, COMBAT_PHYSICALDAMAGE, 0, COMBAT_PHYSICALDAMAG
 eq(taken(hero, summon, -200, COMBAT_PHYSICALDAMAGE, 0, COMBAT_PHYSICALDAMAGE, 0), -200, "no ward against a player's summon")
 eq(events.ChaosBlessingsTakenMana.onManaChange(hero, wolf, -100, COMBAT_PHYSICALDAMAGE, 0, COMBAT_PHYSICALDAMAGE, 0), -85,
 	"ward on mana shield hits")
+-- the ward cuts one hit once, whatever part of it the mana shield takes (README "Magic Shield")
+do
+	dofile("data/scripts/chaos/manashield.lua")
+	local engineHit = dofile("tests/lib/engine_hit.lua")
+	local list = {events.ChaosManaShieldMana, events.ChaosBlessingsTaken, events.ChaosBlessingsTakenMana}
+	local plain = engineHit(list, hero, wolf, 1000)
+	eq(plain, 850, "ward: no shield")
+	for _, mana in ipairs({0, 1, 400, 849, 850, 900, 5000}) do
+		local total, fromMana = engineHit(list, hero, wolf, 1000, mana)
+		eq(total, plain, "ward, mana " .. mana .. ": the same hit, mana and health together")
+		eq(fromMana, math.min(mana, plain), "ward, mana " .. mana .. ": the mana part")
+	end
+	-- a mana drain has no health part: it leaves no mark for a later hit
+	ChaosManaShield.clear(hero:getId())
+	events.ChaosBlessingsTakenMana.onManaChange(hero, wolf, -5000, COMBAT_MANADRAIN, 0, COMBAT_MANADRAIN, 0)
+	eq(next(ChaosManaShield.marks), nil, "no mark left")
+end
 X.give(hero, "speed")
 local haste = hero._conds[CONDITION_HASTE .. ":0:" .. cfg.subIds.speed]
 ok(haste ~= nil, "haste condition")

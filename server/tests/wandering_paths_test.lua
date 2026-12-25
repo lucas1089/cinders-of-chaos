@@ -566,6 +566,28 @@ check(X.mon[mob.id] ~= nil, "a monster near a member is the path's")
 eq(mob.maxh, 1500, "Vitality on its health")
 local pd = X.playerHit(leader, mob, -100, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE)
 check(pd <= -150, "Brutality on its hit: " .. tostring(pd))
+-- one hit is scaled, and rolls its critical hit and Festering Wounds, once: whatever part of it a mana shield takes
+do
+	dofile("data/scripts/chaos/manashield.lua")
+	local engineHit = dofile("tests/lib/engine_hit.lua")
+	local list = {events.ChaosManaShieldMana, events.ChaosWanderingPathsPlayerHit, events.ChaosWanderingPathsPlayerMana}
+	local fx0, wounds, condition = sess.fx, 0, Condition
+	sess.fx = P.effects(cfg, {{key = "brutality", value = 50}}, 5)
+	sess.fx.fester = 100
+	Condition = function() return {setParameter = function() end, addDamage = function() end} end
+	CONDITION_POISON = CONDITION_POISON or 1
+	leader.addCondition = function() wounds = wounds + 1 end
+	local plain = engineHit(list, leader, mob, 1000)
+	check(plain >= 1500 and wounds == 1, "no shield: Brutality and one Festering Wounds (" .. plain .. ", " .. wounds .. ")")
+	for _, mana in ipairs({0, 1, 700, plain - 1, plain, 9000}) do
+		wounds = 0
+		local total, fromMana = engineHit(list, leader, mob, 1000, mana)
+		eq(total, plain, "mana " .. mana .. ": the same hit, mana and health together")
+		eq(fromMana, math.min(mana, plain), "mana " .. mana .. ": the mana part")
+		eq(wounds, 1, "mana " .. mana .. ": Festering Wounds once")
+	end
+	sess.fx, Condition, leader.addCondition = fx0, condition, nil
+end
 -- the path's hit cap (live tester run 2026-12-11: one hit of a path's Elite Ice Dragon took 127 % of a level 1000 Mystic)
 eq(ChaosHitCap.sources.paths ~= nil, true, "the paths are a source of ChaosHitCap")
 eq(ChaosHitCap.shareOf(mob, leader), cfg.hitCap.share, "a path's monster on its member: capped at hitCap.share")

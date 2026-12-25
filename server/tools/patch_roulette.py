@@ -32,6 +32,17 @@ and the strip in the main city; data/lib/chaos_place.lua ChaosPlace.positions) a
     Position(32539, 32198, 7),
     ...
     })
+
+The belt (server/README.md "The roulettes' belt"): the base moved real items over the strip, paid what lay on the winning
+tile (100 crystal coins dropped there were paid as 23 million gold), left copies of the prize on the ground and stopped for
+ever when a character stood on the strip. Every roulette script with a readable lever, also one without a config of ours,
+    - hands its lever over: `casinoRoulette.onUse` calls ChaosRoulette.pull (data/scripts/chaos/roulette_belt.lua) with the
+      winning tile, the label and the name of the script; without that file the lever does nothing (the base body below the
+      call never runs again);
+    - loses its onMoveItem callback, which returned `false` for a move onto the strip: the engine reads a number there and
+      false is 0, "allowed". It writes its strip to ChaosRouletteStrips instead, and
+data/events/scripts/player.lua asks ChaosRoulette.onMoveItem first in Player:onMoveItem (as the other move rules do). That
+hook goes in before any script is changed; a player.lua or a lever this tool cannot read is an error (exit 1), not a skip.
 """
 import os
 import re
@@ -58,6 +69,28 @@ STRIP = re.compile(r'^([ \t]*)roulettePositions[ \t]*=[ \t]*\{[ \t]*\n((?:[ \t]*
 PLACE_CALL = ('((ChaosPlace and ChaosPlace.positions) and ChaosPlace or (function() local ok, P = pcall(dofile, '
               '"data/lib/chaos_place.lua") return ok and type(P) == "table" and P.positions and P or '
               '{positions = function(_, _, p) return p end} end)()).positions')
+BELT_MARK = 'Chaos: the belt runs in roulette_belt.lua (patch_roulette.py)'
+ON_USE = re.compile(r'^function casinoRoulette\.onUse\(player, item, fromPosition, target, toPosition, isHotkey\)[ \t]*\n',
+                    re.M)
+REWARD_HEAD = 'local function rewardPlayer(playerId, leverPosition)'
+WIN_TILE = re.compile(r'(?:rouletteReward\(playerId, config, |Tile\()config\.roulettePositions\[([^\]\n]+)\]')
+WIN_LABEL = re.compile(r'from the (\w+) roulette!')
+NAME = re.compile(r'"(\w+ Roulette) (?:is currently in progress|requires)\b')
+MOVE_GUARD = re.compile(r'^local (\w+) = EventCallback[ \t]*\n\s*^\1\.onMoveItem = function\([^\n]*\n.*?^end[ \t]*\n\s*'
+                        r'^\1:register\(\)[ \t]*$', re.M | re.S)
+PLAYER_FILE = os.path.join('events', 'scripts', 'player.lua')
+HOOK_MARK = "-- Chaos: the roulettes' belt (patch_roulette.py)"
+HOOK = (
+    '\t' + HOOK_MARK + '\n'
+    '\tif ChaosRoulette and ChaosRoulette.onMoveItem then\n'
+    '\t\tlocal chaosBeltRet = ChaosRoulette.onMoveItem(self, item, count, fromPosition, toPosition)\n'
+    '\t\tif chaosBeltRet and chaosBeltRet ~= RETURNVALUE_NOERROR then\n'
+    '\t\t\treturn chaosBeltRet\n'
+    '\t\tend\n'
+    '\tend\n'
+)
+MOVE_HEADER = re.compile(r'function Player:onMoveItem\(item, count, fromPosition, toPosition, fromCylinder, toCylinder\)[ \t]*'
+                         r'(\r?\n)')
 POOL = re.compile(r'^([ \t]*)prizePool = \{[^\n]*\n(.*?)^\1\},?[ \t]*\n', re.M | re.S)
 
 
@@ -126,7 +159,7 @@ def block(indent, entries, title='boss'):
 
 
 def is_roulette(text):
-    return 'prizePool' in text and 'local function rewardPlayer(playerId, leverPosition)' in text
+    return 'prizePool' in text and REWARD_HEAD in text
 
 
 def rename(text):
@@ -175,6 +208,41 @@ def strip(text):
     return text[:m.start()] + head + m.group(2) + m.group(3) + '})' + text[m.end():], 1
 
 
+def belt(text):
+    """the lever goes to ChaosRoulette.pull and the move callback goes away; (new text, number of changes), -1 when the
+    lever, the winning tile, the label or the name cannot be read"""
+    n = 0
+    if BELT_MARK not in text:
+        a = ACTION_ID.search(text)
+        use = ON_USE.search(text)
+        win = WIN_TILE.search(text, text.index(REWARD_HEAD))
+        label, name = WIN_LABEL.search(text), NAME.search(text)
+        if not (a and use and win and label and name):
+            return text, -1
+        call = ('    -- %s: the server draws the prize, the items on the strip are a picture\n'
+                '    if ChaosRoulette and ChaosRoulette.pull then\n'
+                '        return ChaosRoulette.pull(player, item, toPosition, config, %s, "%s", "%s")\n'
+                '    end\n'
+                '    do print("[ChaosRoulette] roulette_belt.lua is not loaded: the lever %s does nothing") return true end\n'
+                % (BELT_MARK, win.group(1).strip(), label.group(1), name.group(1), a.group(1)))
+        text = text[:use.end()] + call + text[use.end():]
+        n += 1
+    text, k = MOVE_GUARD.subn("-- %s: Player:onMoveItem guards the strip\n"
+                              'ChaosRouletteStrips = ChaosRouletteStrips or {}\n'
+                              'ChaosRouletteStrips[config.actionId] = config.roulettePositions' % BELT_MARK, text)
+    return text, n + k
+
+
+def patch_player(text):
+    """the hook at the top of Player:onMoveItem; (new text, 1 or 0), -1 when the function is not there"""
+    if HOOK_MARK in text:
+        return text, 0
+    m = MOVE_HEADER.search(text)
+    if not m:
+        return text, -1
+    return text[:m.end()] + HOOK.replace('\n', m.group(1)) + text[m.end():], 1
+
+
 def files(root):
     for d, _sub, fs in sorted(os.walk(root)):
         for f in sorted(fs):
@@ -214,13 +282,13 @@ def pick(configs, text):
 
 def run(data, dry=False):
     """-> (lines of the report, how many files change, problems)"""
-    report, changed = [], 0
+    report, levers = [], 0
     if not os.path.isfile(os.path.join(data, CONFIG)):
         return ['%s not found: install the chaos scripts first' % CONFIG.replace(os.sep, '/')], 0, ['no config']
     configs, problems = load_configs(data)
     if problems:
         return ['config: ' + p for p in problems], 0, problems
-    found = 0
+    found, out = 0, []
     for path in files(os.path.join(data, 'scripts')):
         if os.sep + 'chaos' + os.sep in path:
             continue
@@ -228,29 +296,49 @@ def run(data, dry=False):
         text = raw.replace('\r\n', '\n')
         if not is_roulette(text):
             continue
-        cfg = pick(configs, text)
-        if not cfg:
-            continue
-        found += 1
         rel = os.path.relpath(path, data).replace(os.sep, '/')
-        play = PLAY_ITEM.search(text)
-        if cfg['token'] and play and int(play.group(1)) != cfg['token']:
-            report.append('%s: its token is %s, the config says %d (left alone)' % (rel, play.group(1), cfg['token']))
+        cfg = pick(configs, text)
+        new, n = text, 0
+        if cfg:
+            found += 1
+            play = PLAY_ITEM.search(text)
+            if cfg['token'] and play and int(play.group(1)) != cfg['token']:
+                report.append('%s: its token is %s, the config says %d (its pool is left alone)' % (
+                    rel, play.group(1), cfg['token']))
+            else:
+                new, n = patch(text, cfg['entries'], cfg['threshold'], cfg['title'])
+                if n < 0:
+                    report.append('%s: a %s roulette this tool cannot read (its pool is left alone)' % (rel, cfg['title']))
+                    new, n = text, 0
+                elif patch(new, cfg['entries'], cfg['threshold'], cfg['title'])[1]:
+                    raise SystemExit('%s: not idempotent' % path)
+        new, k = belt(new)
+        if k < 0:
+            problems.append('%s: the lever cannot be handed over to the belt (its onUse, winning tile, label or name is '
+                            'not as in the base): this roulette would pay what lies on its tile' % rel)
             continue
-        new, n = patch(text, cfg['entries'], cfg['threshold'], cfg['title'])
-        if n < 0:
-            report.append('%s: a %s roulette this tool cannot read (left alone)' % (rel, cfg['title']))
-            continue
-        if not n:
-            continue
-        if patch(new, cfg['entries'], cfg['threshold'], cfg['title'])[1]:
+        if belt(new)[1]:
             raise SystemExit('%s: not idempotent' % path)
-        if '\r\n' in raw:
-            new = new.replace('\n', '\r\n')
-        changed += 1
-        report.append('%s: %s roulette, %d change(s)' % (rel, cfg['title'], n))
-        if not dry:
-            write(path, new)
+        n += k
+        if n:
+            report.append('%s: %s roulette, %d change(s)' % (rel, cfg['title'] if cfg else 'other', n))
+            out.append((path, new.replace('\n', '\r\n') if '\r\n' in raw else new))
+        levers += 1
+    if levers or problems:
+        player = os.path.join(data, PLAYER_FILE)
+        text, k = patch_player(read(player)) if os.path.isfile(player) else ('', -1)
+        if k < 0:
+            problems.append('%s: Player:onMoveItem(item, count, fromPosition, toPosition, fromCylinder, toCylinder) not '
+                            'found, the items on the strips would not be guarded' % PLAYER_FILE.replace(os.sep, '/'))
+        elif k:
+            report.append('%s: the belt asks first in Player:onMoveItem' % PLAYER_FILE.replace(os.sep, '/'))
+            out.insert(0, (player, text))
+    if problems:
+        return ['ERROR ' + p for p in problems] + report, 0, problems
+    changed = len(out)
+    if not dry:
+        for path, text in out:
+            write(path, text)
     if not found:
         report.append('no roulette script found (skipped)')
     return report, changed, []

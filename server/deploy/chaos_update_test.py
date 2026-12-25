@@ -28,9 +28,16 @@ args=()
 for a in "$@"; do case "$a" in --quiet|--value|--kill-whom=*) ;; *) args+=("$a") ;; esac; done
 set -- "${args[@]}"
 case "$1" in
-	is-active) [ -e "$STUB/active/$2" ] ;;
-	stop) rm -f "$STUB/active/$2" ;;
+	is-active)
+		# "deactivating" (the engine still saves the players) is not active, as in systemd
+		if [ "$2" = chaos-server ] && [ -e "$STUB/saving" ]; then exit 3; fi
+		[ -e "$STUB/active/$2" ] ;;
+	stop)
+		# waits for the engine to go, and takes the place of a restart that is pending, as in systemd
+		while [ "$2" = chaos-server ] && [ -e "$STUB/saving" ]; do sleep 0.1; done
+		rm -f "$STUB/active/$2" ;;
 	start)
+		if [ "$2" = chaos-server ] && [ -e "$STUB/active/$2" ]; then echo "start did nothing: already active" >> "$STUB/calls"; fi
 		touch "$STUB/active/$2"
 		if [ "$2" = chaos-server ] && [ -n "${STUB_LUA_ERROR:-}" ]; then echo "Lua Script Error: [Test] boom" >> "$STUB/server.log"; fi
 		if [ "$2" = chaos-server ]; then echo "map loaded" >> "$STUB/server.log"; fi ;;
@@ -38,6 +45,13 @@ case "$1" in
 		# the "daily save": the engine stops by itself once the update's drop-in is there
 		if [ -n "${STUB_SAVE_ON_RELOAD:-}" ] && ls "$STUB"/run/*/50-chaos-update.conf >/dev/null 2>&1; then
 			rm -f "$STUB/active/chaos-server"
+			echo "ENGINE saved and gone" >> "$STUB/calls"
+		fi
+		# somebody else restarts the unit meanwhile (the Restart button of the admin app): the engine saves for 3 s, then
+		# systemd starts the old one again
+		if [ -n "${STUB_FOREIGN_RESTART:-}" ] && [ ! -e "$STUB/once" ] && ls "$STUB"/run/*/50-chaos-update.conf >/dev/null 2>&1; then
+			touch "$STUB/once" "$STUB/saving"
+			( sleep 3; echo "ENGINE saved and gone" >> "$STUB/calls"; rm -f "$STUB/saving" ) >/dev/null 2>&1 &
 		fi ;;
 	show)
 		# show -p PROP UNIT
@@ -401,7 +415,8 @@ def test_engine_and_at_save():
         check(os.stat(os.path.join(w.server, 'tfs')).st_mode & stat.S_IXUSR, 'engine executable')
         check(not os.path.exists(os.path.join(w.stub, 'run', 'chaos-server.service.d', '50-chaos-update.conf')),
               'drop-in removed after the stop', w)
-        check(not any('systemctl stop chaos-server' == c for c in w.calls), '--at-save never stops the server itself', w)
+        check(w.index('ENGINE saved and gone') < w.index('systemctl stop chaos-server') < w.index('backup --no-data'),
+              '--at-save stops the unit only once the engine is gone by itself', w)
 
         rc = w.update('--rollback', '--now', '--yes')
         check(rc == 0 and read(os.path.join(w.server, 'tfs')) == 'engine v1\n', 'rollback puts the old engine back', w)
@@ -415,8 +430,100 @@ def test_engine_and_at_save():
         w.close()
 
 
+def test_rollback_guard_builds():
+    """the rollback restores the old config.lua; the client update published meanwhile stays, so its build must stay in
+    clientGuardBuilds (else the server refuses every player with the current client)"""
+    w = World()
+    try:
+        cfg = os.path.join(w.server, 'config.lua')
+        manifest = os.path.join(w.root, 'site/updates/live/manifest.json')
+        write(cfg, 'serverName = "test"\nclientGuardBuilds = "45, 46"\n')
+        w.release('v2', {'server/data/scripts/chaos/a.lua': '-- v2\n'})
+        env = {'CHAOS_SITE_DIR': os.path.join(w.root, 'site')}
+        rc = w.update('--ref', 'v2', '--now', '--yes', extra_env=env)
+        check(rc == 0, 'guard builds: update (got %d)' % rc, w)
+        # the new client: build 47 listed on this server, 48 only in the published manifest
+        write(cfg, read(cfg).replace('"45, 46"', '"45, 46, 47"'))
+        write(manifest, '{"payload": "{\\"version\\": 90, \\"min_package\\": 48}"}')
+        rc = w.update('--rollback', '--now', '--yes', extra_env=env)
+        check(rc == 0 and 'clientGuardBuilds = "45, 46, 47, 48"' in read(cfg), 'guard builds: kept by the rollback: ' + read(cfg), w)
+    finally:
+        w.close()
+
+
+def test_foreign_restart():
+    """--at-save while somebody else restarts the unit: "deactivating" (the engine saves) is not "stopped". The dump and the
+    install wait for the engine to be gone, and the restart that is pending does not start the old engine on them"""
+    w = World()
+    try:
+        w.release('v2', {'server/data/scripts/chaos/a.lua': '-- v2\n'})
+        rc = w.update('--ref', 'v2', '--at-save', '--yes', extra_env={'STUB_FOREIGN_RESTART': '1'})
+        check(rc == 0, 'the update goes on after a foreign restart (got %d)' % rc, w)
+        gone = w.index('ENGINE saved and gone')
+        check(gone < w.index('backup --no-data') < w.index('install real') < w.index('systemctl start chaos-server'),
+              'no dump of the stopped server and no install before the engine is gone', w)
+        check('start did nothing: already active' not in w.calls, 'the update starts the unit, the pending restart did not', w)
+
+        # the same moment at the start of an update "now": the unit is not active, but the engine still saves
+        w.release('v3', {'server/data/scripts/chaos/a.lua': '-- v3\n'})
+        write(os.path.join(w.stub, 'saving'), '')
+        later = subprocess.Popen(['bash', '-c', 'sleep 6; echo "ENGINE saved and gone" >> "$1/calls"; rm -f "$1/saving"', 'x', w.stub])
+        rc = w.update('--ref', 'v3', '--now', '--yes')
+        later.wait()
+        check(rc == 0 and w.index('ENGINE saved and gone') < w.index('backup --no-data') < w.index('install real')
+              and 'start did nothing: already active' not in w.calls, '--now waits for an engine that is still saving (got %d)' % rc, w)
+    finally:
+        w.close()
+
+
+def test_long_updates():
+    """an update of many commits and of many files (a real one holds hundreds): `git log | head` and `echo | grep -q` under
+    pipefail ended the script with status 141 and no message, or read "no" for a kind of change that is there"""
+    w = World()
+    try:
+        for i in range(120):
+            run(['git', '-C', w.origin, 'commit', '-q', '--allow-empty', '-m', 'Commit number %03d with a subject of the usual length' % i],
+                env=w.env)
+        w.release('v2', {'server/data/scripts/chaos/a.lua': '-- v2\n'})
+        for i in range(3):
+            rc = w.update('--ref', 'v2', '--check-only')
+            check(rc == 0 and 'install dry' in w.calls, 'check only over 121 commits, run %d (got %d)' % (i + 1, rc), w)
+        lines = [l for l in w.out.splitlines() if 'Commit number' in l]
+        check(len(lines) == 29 and 'Commit number 119' in lines[0], 'the newest 30 commits are listed (%d)' % len(lines), w)
+        rc = w.update('--ref', 'v2', '--now', '--yes')
+        check(rc == 0 and 'install real' in w.calls and w.state_value('deployed') == w.tag('v2'),
+              'an update of 121 commits is installed (got %d)' % rc, w)
+
+        # 2,000 changed files, about 300 KB of names: every kind of change is still seen
+        name = 'website/overlay/plugins/chaos/a-folder-with-a-long-name-%s/file-%04d.txt'
+        files = {name % ('x' * 90, i): '%d\n' % i for i in range(2000)}
+        files.update({'server/src-patches/0099-test.patch': 'patch\n', 'server/sql/chaos_test.sql': '-- sql\n',
+                      'client/overlay/modules/a/a.lua': '-- a\n'})
+        w.release('v3', files)
+        bad = 0
+        for _ in range(6):
+            rc = w.update('--ref', 'v3', '--check-only')
+            bad += not (rc == 1 and 'pass it with --engine' in w.out)
+        check(bad == 0, 'an engine patch in a long list of files asks for --engine every time (missed %d of 6)' % bad, w)
+        engine = os.path.join(w.root, 'tfs-v3')
+        write(engine, 'engine v3\n', 0o755)
+        rc = w.update('--ref', 'v3', '--check-only', '--engine', engine)
+        check(rc == 0 and '2003 file(s) changed' in w.out and all(t in w.out for t in (
+            '- ENGINE: server/src-patches/ changed', '- database: server/sql/ changed', '- client files: publish',
+            '- website: deploy it')), 'every kind of change of the long list is named (got %d)' % rc, w)
+
+        # hundreds of stray files: the refusal still says so
+        for i in range(2000):
+            write(os.path.join(w.repo, 'a-stray-folder-with-a-long-name', 'x' * 90 + '-%04d.txt' % i), 'x')
+        rc = w.update('--ref', 'v3', '--check-only')
+        check(rc == 1 and 'uncommitted or untracked files (above)' in w.out, 'a long list of stray files is refused with the reason (got %d)' % rc, w)
+    finally:
+        w.close()
+
+
 def main():
-    for t in (test_update_and_rollback, test_refusals, test_mc_salt, test_engine_and_at_save):
+    for t in (test_update_and_rollback, test_refusals, test_mc_salt, test_engine_and_at_save, test_rollback_guard_builds,
+              test_foreign_restart, test_long_updates):
         t()
     if FAILS:
         print('%d check(s) failed' % len(FAILS))

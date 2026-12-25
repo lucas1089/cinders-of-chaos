@@ -37,6 +37,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import obd_export
 from .config import ForgeConfig, ensure_under
+from .undo import moved_on
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_\-]{0,63}$")
 CAT_RE = re.compile(r"^[\w\s\-/À-ÿ]{1,32}$")
@@ -180,32 +181,43 @@ class SpriteStudioStore:
 
     def _save_catalog(self, cat: Dict[str, Any]) -> Dict[str, Any]:
         p = self._catalog_path()
-        existed = p.is_file()
-        bak_path = ""
-        if existed:
+        old = self._cells(self._load_catalog())
+        if p.is_file():
             bdir = self.cfg.backups_dir()
             bdir.mkdir(parents=True, exist_ok=True)
             bp = bdir / f"sprite_catalog_{int(time.time() * 1000)}.json.bak"
             bp.write_text(p.read_text(encoding="utf-8"), encoding="utf-8")
-            bak_path = str(bp)
         _atomic_write_text(p, json.dumps(cat, indent=2, ensure_ascii=False) + "\n")
+        new = self._cells(cat)
         return {
             "kind": "sprite_catalog",
-            "path": str(p),
-            "existed": existed,
-            "backup_path": bak_path,
+            "cells": {k: (old.get(k), new.get(k)) for k in {**old, **new} if old.get(k) != new.get(k)},
         }
 
+    @staticmethod
+    def _cells(cat: Dict[str, Any]) -> Dict[Tuple[str, str], Any]:
+        """the catalog field by field: (sprite, field), the lists of the catalog itself under no sprite"""
+        out = {("", k): v for k, v in cat.items() if k != "items"}
+        for slug, row in cat["items"].items():
+            out.update({(slug, k): v for k, v in row.items()})
+        return out
+
     def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
-        p = self._catalog_path()
-        if not entry.get("existed"):
-            if p.exists():
-                p.unlink()
-        else:
-            bp = ensure_under(Path(str(entry.get("backup_path") or "")), self.cfg.backups_dir())
-            if not bp.is_file():
-                raise ValueError("Backup do catálogo de sprites não encontrado.")
-            _atomic_write_text(p, bp.read_text(encoding="utf-8"))
+        """only the fields this save changed go back: a gate result or another sprite written since stays"""
+        cat = self._load_catalog()
+        now = self._cells(cat)
+        for (slug, field), pair in entry["cells"].items():
+            if now.get((slug, field)) not in pair:
+                raise moved_on(slug or "catalog.json")
+        for (slug, field), (old, _new) in entry["cells"].items():
+            row = cat["items"].setdefault(slug, {}) if slug else cat
+            if old is None:
+                row.pop(field, None)
+            else:
+                row[field] = old
+            if slug and not row:
+                del cat["items"][slug]
+        _atomic_write_text(self._catalog_path(), json.dumps(cat, indent=2, ensure_ascii=False) + "\n")
         return {"ok": True, "kind": "sprite_catalog", "name": "catalog.json"}
 
     def _load_meta_cache(self) -> Dict[str, Dict[str, Any]]:

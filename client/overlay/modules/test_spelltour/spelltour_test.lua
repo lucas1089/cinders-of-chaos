@@ -1,8 +1,10 @@
 -- Run the actual tour with a virtual clock. Replay independent 0xA4 fixtures at
 -- the client signal boundary, never confirm a spell just because talk ran.
 local base = 'client/overlay/modules/'
-dofile(base .. 'game_chaosspells/spelldata.lua')
-dofile(base .. 'game_spellranks/forms_data.lua')
+-- the data of the two sandboxed modules is in their module tables, never in _G
+local Sandbox = dofile('client/tools/sandbox_load.lua')
+local spells = Sandbox.load(base .. 'test_spelltour/', 'game_chaosspells', { 'spelldata' })
+local forms = Sandbox.load(base .. 'test_spelltour/', 'game_spellranks', { 'forms_data' })
 dofile(base .. 'game_targetguard/targetguard.lua')
 dofile(base .. 'test_spelltour/spelltourlogic.lua')
 local env = {CHAOS_SPELLTOUR='1', CHAOS_LIVE_ACCOUNT='film', CHAOS_LIVE_PASSWORD='test',
@@ -34,6 +36,7 @@ local function run(drop, replacement, onlyWolf, scenario)
   if scenario == 'minion' then wolf.getName=function() return 'Minion' end end
   local options = {}
   modules = {
+    game_chaosspells = spells, game_spellranks = forms,
     game_visualfx = {onOption=function(k,v) options[k]=v end},
     game_chaosweather = {setEnabled=function(v) options.weather=v end, setAmbientEnabled=function(v) options.ambient=v end},
     game_chaosnotify = {hideAllNotifications=function() options.hidden=true end}

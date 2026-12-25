@@ -4,7 +4,7 @@
 -- The mana shield itself is the engine's (stock CONDITION_MANASHIELD: Ward of the Mind and Soulward): the mana takes a
 -- hit first, the health only the rest. This file adds one onManaChange event on every player. On a hit the mana shield
 -- takes it runs the providers (the Chaos systems that scale a monster's hit on a player; each registers itself with
--- ChaosManaShield.provide), so the mana pays the scaled hit. When the mana cannot take it all, it marks the hit and each
+-- ChaosManaShield.provide), so the mana pays the scaled hit. It marks the hit: when the mana cannot take it all, each
 -- system's health event leaves the rest as it is (ChaosManaShield.scaled). When the mana takes it all, it runs the
 -- providers' side effects (stacks, on-hit effects) that their health events would have run.
 -- Order: the login event's name sorts after "Chaos0MonsterDamageLogin" (the late-game boost scales the hit first) and
@@ -21,12 +21,12 @@ local S = ChaosManaShield
 
 local mana = CreatureEvent("ChaosManaShieldMana")
 function mana.onManaChange(creature, attacker, pd, pt, sd, st, origin)
-	if not S.cfg.parity or not creature:isPlayer() then
+	if not creature:isPlayer() then
 		return pd, pt, sd, st
 	end
 	local id = creature:getId()
 	S.clear(id)
-	if not attacker or pt == COMBAT_HEALING or pt == COMBAT_MANADRAIN or attacker:getId() == id
+	if not S.cfg.parity or not attacker or pt == COMBAT_HEALING or pt == COMBAT_MANADRAIN or attacker:getId() == id
 		or not creature:hasCondition(CONDITION_MANASHIELD) then
 		return pd, pt, sd, st
 	end
@@ -42,9 +42,8 @@ function mana.onManaChange(creature, attacker, pd, pt, sd, st, origin)
 		return pd, pt, sd, st
 	end
 	local p2, s2 = S.rescale(pd, s, total, new)
-	if overflow then
-		S.mark(id, attacker:getId(), ctx.at, keys)
-	else
+	S.mark(id, attacker:getId(), ctx.at, keys, overflow)
+	if not overflow then
 		S.absorbed(creature, attacker, new, ctx, keys)
 	end
 	return p2, pt, healSecondary and sd or s2, st

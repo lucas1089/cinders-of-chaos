@@ -19,6 +19,7 @@ from . import lua_tree
 from .config import ForgeConfig, ensure_under
 from .configs_store import ConfigsStore, compiles, digest, unified
 from .texts_store import TextsStore, _lua_unescape
+from .undo import put_back, seal
 
 NAME = "boss_mechanics_config.lua"
 REL = f"server/data/scripts/chaos/{NAME}"
@@ -445,12 +446,12 @@ class BossesStore:
                 tmp = path.with_name(path.name + ".forge.tmp")
                 tmp.write_bytes(new.encode("utf-8"))
                 os.replace(tmp, path)
-        return {"ok": True, "files": sorted(p["files"]), "undo_entry": {"kind": "bossfight", "name": f"Luta: {p['detail']['name']}", "timestamp": stamp, "files": rows}}
+            entry = seal({"kind": "bossfight", "name": f"Luta: {p['detail']['name']}", "timestamp": stamp, "files": rows})
+        return {"ok": True, "files": sorted(p["files"]), "undo_entry": entry}
 
     def restore(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         with self.lock:
-            for f in entry["files"]:
-                ensure_under(Path(f["path"]), self.repo).write_bytes(f["old_bytes"])
+            put_back(entry["files"], self.repo)
         return {"ok": True, "name": entry["name"], "message": f"Desfeito: {entry['name']}"}
 
     def start_try(self, body: Dict[str, Any]) -> Dict[str, Any]:

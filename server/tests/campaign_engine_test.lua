@@ -1032,6 +1032,22 @@ do
 	end
 	eq(z1.name .. "|" .. a1.name .. "|" .. city.name, "Campos de Varn|Ato I|O Mirante", "the world's names are not touched")
 end
+-- ---------------------------------------------------------------- a /reload scripts
+-- every script file runs again and no startup event does: the room portals and the waypoint stones of the startup stay
+do
+	local realOpen, realDofile, DATA = io.open, dofile, "data/lib/chaos_campaign.lua"
+	io.open = function(p, m) return realOpen(p == DATA and file or p, m) end
+	dofile = function(p) return realDofile(p == DATA and file or p) end
+	dofile("data/scripts/chaos/campaign.lua")
+	io.open, dofile = realOpen, realDofile
+	eq(#X.stones, 1, "after a reload: the waypoint stone is known")
+	local r = mkPlayer("Reload", 92, {x = 52, y = 53, z = 7})
+	stepOn(r, {x = 52, y = 52, z = 7}, {x = 52, y = 53, z = 7}, 47130)
+	check(r.pos.x == 100 and r.pos.y == 100, "after a reload: the room portal leads to its zone (" .. r.pos.x .. "," .. r.pos.y .. ")")
+	r.pos = Position(stone.x + 1, stone.y, 7)
+	registry.ChaosCampaignExtended.onExtendedOpcode(r, 131, {action = "go", data = {z = "z1"}})
+	check(sent[#sent].data.ok == true and r.pos.x == 100, "after a reload: travel from the stone (" .. tostring(sent[#sent].data.text) .. ")")
+end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))
 if failures > 0 then

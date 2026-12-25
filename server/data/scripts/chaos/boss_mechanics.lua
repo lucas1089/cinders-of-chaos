@@ -1108,6 +1108,15 @@ function bossHealth.onHealthChange(creature, attacker, primaryDamage, primaryTyp
 end
 bossHealth:register()
 
+-- the same for the strikes that run no event of the boss (a cleave on the add beside it)
+if not ChaosHitRules then
+	dofile("data/scripts/chaos/hit_rules_core.lua")
+end
+ChaosHitRules.rule("bossmech", function(target)
+	local f = M.fights[target:getId()]
+	return f and G.damageTakenMult(f.st, liveAdds(f)) or nil
+end)
+
 -- the multiplier of a boss's hit on a player (the soft enrage, the empower of living adds, the debuff's stacks so far)
 -- and the fight; nil when the hit is not one of a fight's
 local function playerHitMult(creature, attacker, now)

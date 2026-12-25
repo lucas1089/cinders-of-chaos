@@ -749,14 +749,15 @@ skillGuard.onGainSkillTries = function(self, skill, tries)
 end
 skillGuard:register(1000)
 
--- station 2: the spellbook was opened (!spells or the client button both end in ChaosSpellbook.sendTo)
+-- station 2: the spellbook was opened (!spells or the client button both end in ChaosSpellbook.sendTo). Through
+-- ChaosWrapChain: the hook also outlives a /reload of spellbook.lua
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 local function hookSpellbook()
-	local Book = ChaosSpellbook
-	if not Book or not Book.sendTo or Book.newPlayerHooked then
-		return
-	end
-	local original = Book.sendTo
-	Book.sendTo = function(player, ...)
+	ChaosWrapChain.wrap(ChaosSpellbook, "sendTo", "newplayer", function() end, function(e)
+		print("[ChaosTutorial] " .. e)
+	end, {before = function(player)
 		if player and stageOf(player) == 2 and not NP.hasBit(flagsOf(player), 1) then
 			setFlag(player, 1)
 			if spellOf(player) and not NP.hasBit(flagsOf(player), 2) then
@@ -767,9 +768,7 @@ local function hookSpellbook()
 				complete(player, 2)
 			end
 		end
-		return original(player, ...)
-	end
-	Book.newPlayerHooked = true
+	end})
 end
 hookSpellbook()
 

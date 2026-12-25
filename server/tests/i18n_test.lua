@@ -291,7 +291,7 @@ local SITES = {
 	["treestats.lua"] = {}, ["reports.lua"] = {},
 	["../../lib/chaos_casting.lua"] = TR, ["../../spells/chaos/_snares.lua"] = TR,
 	["../../spells/chaos/ironsage/chi_ward.lua"] = TR, ["../../spells/chaos/sentinel/aegis_of_faith.lua"] = TR,
-	["../../spells/chaos/shared/sense_prey.lua"] = TR, ["prizes.lua"] = {}, ["respec.lua"] = {}, ["vigils.lua"] = {},
+	["../../spells/chaos/shared/sense_prey.lua"] = TR, ["prizes.lua"] = {}, ["prizes_core.lua"] = {"K%.TEXT_[%u_]+%s*=%s*"}, ["trade_guard.lua"] = {"TG%.TEXT%s*=%s*"}, ["respec.lua"] = {}, ["vigils.lua"] = {},
 	["admin/actions_players.lua"] = {}, ["../../lib/chaos_unique_items.lua"] = TR,
 	["groupqueue.lua"] = {"dropped%(%w+[%w.]*,%s*", "return nil,%s*", "refuse%(player,%s*"}, ["groupqueue_core.lua"] = {"return nil,%s*"},
 	["classes.lua"] = CORE_T, ["class_unlocks_core.lua"] = CORE_T, ["class_migration.lua"] = {}, ["partyframes.lua"] = {},

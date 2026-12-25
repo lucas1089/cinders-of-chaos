@@ -1446,8 +1446,8 @@ end
 --   !tester wager path AID      the way on foot next to the lever of that roulette (its action id)
 --   !tester wager go AID        TEST ONLY: the bot on a free tile next to that lever when no walk got there (the bot counts it as a fallback)
 --   !tester wager piece ID      the item levels and rarities of the items of server id ID the bot carries (a Gambler piece read back)
--- A spin record is written by the helper's wrap of ChaosPrizes.rouletteReward for a tester only: the winning tile's item before the prize was given
--- (what the roulette showed), the gives of ChaosPrizes.give during the reward (what it gave), the gold and the items held before and after. The lever,
+-- A spin record is written by the helper's wrap of ChaosPrizes.rouletteReward for a tester only: the prize the server drew
+-- (what the roulette showed on its winning tile), the gives of ChaosPrizes.give during the reward (what it gave), the gold and the items held before and after. The lever,
 -- the token and the window are the bot's own packets; nothing is given or taken here.
 H.COMMANDS.wager = true
 H.ROULETTE_AIDS = {[18562] = "boss", [18563] = "exercise", [18564] = "premium", [18565] = "crystal", [18566] = "crystal"}

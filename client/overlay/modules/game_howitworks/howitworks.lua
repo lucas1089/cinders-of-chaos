@@ -65,7 +65,7 @@ local naturalHeight      -- the card's own height (it gets lower beside a low wi
 local function place()
   if not alive(window) then return end
   local dockModule = rawget(_G, 'modules') and modules.game_chaosdock
-  local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
+  local dock = dockModule and rawget(dockModule, 'ChaosDock')
   local ok, cover = pcall(function() return dock and dock.coverRight and dock.coverRight() or 0 end)
   cover = ok and tonumber(cover) or 0
   if cover <= 0 and not placed then return end
@@ -120,7 +120,7 @@ end
 
 local function dockCover()
   local dockModule = rawget(_G, 'modules') and modules.game_chaosdock
-  local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
+  local dock = dockModule and rawget(dockModule, 'ChaosDock')
   local ok, cover = pcall(function() return dock and dock.coverRight and dock.coverRight() or 0 end)
   return ok and tonumber(cover) or 0
 end

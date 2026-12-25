@@ -79,7 +79,7 @@ end
 
 -- a 2 x 2 chest look on the tile (the Sealed Coffer, the old cursed looks): game_chestaura's table knows them
 local function isBig(pos)
-  local A = rawget(_G, 'ChestAuraLogic') or (modules.game_chestaura and modules.game_chestaura.ChestAuraLogic)
+  local A = modules.game_chestaura and modules.game_chestaura.ChestAuraLogic
   local tile = g_map.getTile(pos)
   if not A or not tile then return false end
   for _, item in ipairs(tile:getItems() or {}) do
@@ -91,7 +91,7 @@ end
 
 -- the aura strip game_chestaura draws on a chest's tile, or nil
 local function auraArt(pos)
-  local A = rawget(_G, 'ChestAuraLogic') or (modules.game_chestaura and modules.game_chestaura.ChestAuraLogic)
+  local A = modules.game_chestaura and modules.game_chestaura.ChestAuraLogic
   local tile = g_map.getTile(pos)
   if not A or not tile then return nil end
   for _, item in ipairs(tile:getItems() or {}) do

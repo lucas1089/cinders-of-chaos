@@ -5,8 +5,10 @@ items.xml when CHAOS_ITEMS_XML points at it), a small data folder with the boss,
 roulettes (each gets its own pool by its actionId; a script without a known actionId and a script with another token are
 left alone), the pool lines and the broadcast threshold, the crystal scripts renamed from their copied "Premium" /
 "Exercise" names, CRLF kept, a second run that changes nothing, a changed config written again, a config with a retired
-id refused, a boss roulette it cannot read left alone, --check, and the patched Lua parses (luac5.3 / luajit when
-installed)."""
+id refused, a pool it cannot read left alone, --check, and the patched Lua parses (luac5.3 / luajit when installed).
+The belt (README "The roulettes' belt"): every lever goes to ChaosRoulette.pull with its winning tile, label and name, the
+onMoveItem callback is gone, the hook is at the top of Player:onMoveItem (CRLF kept), also over a folder that holds the
+earlier patch; a lever or a player.lua it cannot read is an error and nothing is written; the patched script runs."""
 import os
 import re
 import shutil
@@ -124,13 +126,36 @@ BOSS = '''local config = {
 
 local function rewardPlayer(playerId, leverPosition)
     local player = Player(playerId)
+    local item = Tile(config.roulettePositions[7]):getTopVisibleThing()
+    Game.broadcastMessage("The player " .. player:getName() .. " has won " .. item:getName() .. " from the boss roulette!")
 end
 
-local function onUse()
+local casinoRoulette = Action()
+
+function casinoRoulette.onUse(player, item, fromPosition, target, toPosition, isHotkey)
+    player:sendTextMessage(MESSAGE_STATUS_SMALL, "Boss Roulette is currently in progress. Please wait.")
     player:sendTextMessage(MESSAGE_STATUS_SMALL, "Boss Roulette requires " .. config.playItem.count)
+    return true
 end
+
+casinoRoulette:aid(config.actionId)
+casinoRoulette:register()
+
+
+local disableMovingItemsToRoulettePositions = EventCallback
+
+disableMovingItemsToRoulettePositions.onMoveItem = function(self, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
+    for v, k in pairs(config.roulettePositions) do
+        if toPosition == k then
+            return false
+        end
+    end
+    return true
+end
+
+disableMovingItemsToRoulettePositions:register()
 '''
-OTHER = BOSS.replace('Boss Roulette requires', 'Exercise Roulette requires').replace('    actionId = 18562,\n', '')
+OTHER = BOSS.replace('Boss Roulette', 'Exercise Roulette').replace('rewardPlayer(', 'somethingElse(')
 UNREADABLE = BOSS.replace('prizePool = {', 'prizePool = makePool(')
 
 
@@ -157,16 +182,30 @@ def copy_of(action, token, count, name, label, threshold=5000):
 
 local function rewardPlayer(playerId, leverPosition)
     if ChaosPrizes and ChaosPrizes.rouletteReward then
-        ChaosPrizes.rouletteReward(playerId, config, config.roulettePositions[1], "%s")
+        ChaosPrizes.rouletteReward(playerId, config, config.roulettePositions[#config.roulettePositions], "%s")
         return
     end
     Game.broadcastMessage("The player " .. player:getName() .. " has won an item from the %s roulette!", MESSAGE_EVENT_ADVANCE)
 end
 
-local function onUse()
+local casinoRoulette = Action()
+
+function casinoRoulette.onUse(player, item, fromPosition, target, toPosition, isHotkey)
     player:sendTextMessage(MESSAGE_STATUS_SMALL, "%s Roulette is currently in progress. Please wait.")
     player:sendTextMessage(MESSAGE_STATUS_SMALL, "%s Roulette requires " .. config.playItem.count)
+    return true
 end
+
+casinoRoulette:aid(config.actionId)
+casinoRoulette:register()
+
+local disableMovingItemsToRoulettePositions = EventCallback
+
+disableMovingItemsToRoulettePositions.onMoveItem = function(self, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
+    return true
+end
+
+disableMovingItemsToRoulettePositions:register()
 ''' % (action, token, count, threshold, label, label, name, name)
 
 
@@ -176,6 +215,23 @@ CRYSTAL = copy_of(18565, 28372, 15, 'Premium', 'premium')
 CRYSTAL2 = copy_of(18566, 28372, 15, 'Exercise', 'exercise')
 WRONG_TOKEN = copy_of(18564, 28099, 1, 'Premium', 'premium')
 NO_ACTION = copy_of(77777, 28058, 1, 'Exercise', 'exercise')
+PLAYER = '''function Player:onBrowseField(position)
+	return true
+end
+
+function Player:onMoveItem(item, count, fromPosition, toPosition, fromCylinder, toCylinder)
+	if item:getId() == 1 then
+		return RETURNVALUE_NOTENOUGHROOM
+	end
+	return RETURNVALUE_NOERROR
+end
+'''
+
+
+# what a patched script reads from the engine when it loads
+PLAIN_ENGINE = '''Position = function(x, y, z) return {x = x, y = y, z = z} end
+Action = function() return {aid = function() end, register = function() end} end
+'''
 
 
 def put(root, rel, text, crlf=False):
@@ -212,6 +268,7 @@ try:
     wrong = put(root, 'scripts/customs/roulette/wrong_token.lua', WRONG_TOKEN)
     noact = put(root, 'scripts/customs/roulette/no_action.lua', NO_ACTION)
     bad = put(root, 'scripts/customs/other/odd.lua', UNREADABLE)
+    player = put(root, 'events/scripts/player.lua', PLAYER, crlf=True)
 
     check(R.main([root, '--check']) == 1, '--check exits 1 while there is something to do')
     check(read(boss) == BOSS, '--check changes nothing')
@@ -226,9 +283,29 @@ try:
     check('rareItemChance_broadcastThreshold = 120' in text, 'the broadcast threshold follows the config')
     check('rouletteStorage = 48550' in text and 'roulettePositions' in text, 'the rest of the config table is kept')
     check('local function rewardPlayer' in text, 'the rest of the script is kept')
-    check(read(other) == OTHER, 'a script of the text of another roulette and no actionId is not touched')
-    check(read(wrong) == WRONG_TOKEN, 'a script whose token is not the config\'s is left alone')
-    check(read(noact) == NO_ACTION, 'a script of an unknown actionId is left alone')
+    check(read(other) == OTHER, 'a script that is no roulette is not touched')
+    pool = 'prizePool = {\n        {itemId = 26649, count = {1, 1},   chance = 9000},'
+    check(pool in read(wrong), 'a script whose token is not the config\'s keeps its pool')
+    check(pool in read(noact), 'a script of an unknown actionId keeps its pool')
+    # the belt: every lever, also the ones whose pool stays
+    for path, call in ((boss, '7, "boss", "Boss Roulette"'), (ex, '#config.roulettePositions, "exercise", "Exercise Roulette"'),
+                       (prem, '#config.roulettePositions, "premium", "Premium Roulette"'),
+                       (cry, '#config.roulettePositions, "crystal", "Crystal Roulette"'),
+                       (cry2, '#config.roulettePositions, "crystal", "Crystal Roulette"'),
+                       (wrong, '#config.roulettePositions, "premium", "Premium Roulette"'),
+                       (noact, '#config.roulettePositions, "exercise", "Exercise Roulette"'), (bad, '7, "boss", "Boss Roulette"')):
+        t, name = read(path), os.path.basename(path)
+        use = t.index('function casinoRoulette.onUse(')
+        body = t[t.index('\n', use) + 1:]
+        check(t.count('ChaosRoulette.pull(player, item, toPosition, config, %s)' % call) == 1, '%s: the lever goes to the belt' % name)
+        check(body.lstrip().startswith('-- ' + R.BELT_MARK), '%s: before anything else of the base onUse' % name)
+        check('EventCallback' not in t and 'return false' not in t, '%s: the move callback that allowed every move is gone' % name)
+        check('ChaosRouletteStrips[config.actionId] = config.roulettePositions' in t, '%s: the strip is known to the guard' % name)
+    raw = open(player, 'rb').read()
+    check(raw.count(b'\n') == raw.count(b'\r\n'), 'player.lua keeps CRLF')
+    hooked = raw.decode().replace('\r\n', '\n')
+    check(hooked.replace(R.HOOK, '') == PLAYER and hooked.count(R.HOOK) == 1, 'player.lua gets the hook and nothing else')
+    check(hooked.index(R.HOOK) == hooked.index('\n', hooked.index('function Player:onMoveItem')) + 1, 'as the first lines of onMoveItem')
     for name, path, expect in (('exercise', ex, 'exercise'), ('premium', prem, 'premium'), ('crystal', cry, 'crystal'),
                                ('crystal 2', cry2, 'crystal')):
         t = read(path)
@@ -247,7 +324,7 @@ try:
         check('from the crystal roulette!' in t and '"crystal")' in t, '%s: the broadcast and the label say crystal' % name)
     check('Premium Roulette' in read(prem) and 'from the premium roulette!' in read(prem), 'the premium roulette keeps its own names')
     check('Exercise Roulette' in read(ex) and '"exercise")' in read(ex), 'the exercise roulette keeps its own names')
-    check(read(bad) == UNREADABLE, 'a script with no pool block is left alone')
+    check('prizePool = makePool(' in read(bad), 'a pool this tool cannot read is left alone')
     ok, err = lua_parses(boss)
     check(ok, 'the patched script parses: ' + err)
     # O987: the strip reads the world place of the action id, the base list on the old map
@@ -258,14 +335,32 @@ try:
         probe = os.path.join(root, 'probe.lua')
         for preset, want in (('', '1'), ('ChaosPlace = {positions = function(n, f, old) return {n, f} end}', 'roulette.18562 strip')):
             with open(probe, 'w', encoding='utf-8') as f:
-                f.write('Position = function(x, y, z) return {x = x, y = y, z = z} end\n%s\n' % preset
+                f.write('Position = function(x, y, z) return {x = x, y = y, z = z} end\n'
+                        'Action = function() return {aid = function() end, register = function() end} end\n%s\n' % preset
                         + read(boss).replace('local config = {', 'config = {', 1)
                         + '\nlocal r = config.roulettePositions\nprint(r.x and r[1] or (r[1].x or (r[1] .. " " .. r[2])))\n')
             out = subprocess.run(['luajit', probe], capture_output=True, text=True, cwd=root)
             check(out.returncode == 0 and out.stdout.strip() == want, 'the patched strip runs (%s): %r %s' % (
                 'a world' if preset else 'no chaos_place.lua', out.stdout.strip(), out.stderr.strip()[:200]))
+        # the patched lever runs: with the belt loaded it answers for it, without it the lever does nothing
+        lever = PLAIN_ENGINE + read(boss) + '''
+local item = {}
+local function use() return casinoRoulette.onUse({}, item, 1, 2, "lever tile") end
+ChaosRoulette = {pull = function(p, i, at, c, win, label, name) return i == item and table.concat({at, c.actionId, win, label, name}, "|") end}
+print(use())
+ChaosRoulette = nil
+print(use(), ChaosRouletteStrips[18562] ~= nil)
+'''
+        with open(probe, 'w', encoding='utf-8') as f:
+            f.write(lever.replace('local casinoRoulette = Action()', 'casinoRoulette = Action()'))
+        out = subprocess.run(['luajit', probe], capture_output=True, text=True, cwd=root)
+        got = out.stdout.split('\n')
+        check(got[0] == 'lever tile|18562|7|boss|Boss Roulette', 'the lever hands the spin over: %r %s' % (got[:1], out.stderr[:200]))
+        check('is not loaded' in out.stdout and 'true\ttrue' in out.stdout, 'without the belt the lever does nothing: %r' % got)
     before = text
+    everything = {p: read(p) for p in (boss, other, ex, prem, cry, cry2, wrong, noact, bad, player)}
     check(R.main([root]) == 0 and read(boss) == before, 'a second run changes nothing')
+    check(everything == {p: read(p) for p in everything}, 'in no file')
     check(R.main([root, '--check']) == 0, '--check is quiet after the run')
 
     # a changed config is written again
@@ -281,6 +376,25 @@ try:
     raw = open(crlf, 'rb').read()
     check(b'\r\n' in raw and raw.count(b'\n') == raw.count(b'\r\n'), 'CRLF kept')
     check(b'27633' not in raw, 'the CRLF script is patched')
+
+    # over a folder that holds the earlier patch (the pool and the strip, no belt): only the belt is added
+    earlier, n = R.patch(BOSS, *R.parse_config(changed)[:2])
+    check(n and R.BELT_MARK not in earlier, 'the earlier patch had no belt')
+    old = put(root, 'scripts/customs/roulette/earlier.lua', earlier)
+    check(R.main([root]) == 0 and read(old) == R.belt(earlier)[0] == read(boss), 'the belt goes over an earlier install')
+    os.remove(old)
+
+    # a lever or a player.lua this tool cannot read: an error, and nothing is written
+    odd = put(root, 'scripts/customs/roulette/earlier.lua', BOSS.replace('function casinoRoulette.onUse(player, item', 'function casinoRoulette.onUse(p, i'))
+    plain = put(root, 'scripts/customs/roulette/plain.lua', BOSS)
+    check(R.main([root]) == 1 and read(plain) == BOSS, 'a lever it cannot read: refused, no file is written')
+    os.remove(odd)
+    put(root, 'events/scripts/player.lua', PLAYER.replace('Player:onMoveItem(item, count', 'Player:onMoveItem(thing, count'))
+    check(R.main([root]) == 1 and read(plain) == BOSS, 'a player.lua it cannot hook: refused, no file is written')
+    os.remove(player)
+    check(R.main([root]) == 1 and read(plain) == BOSS, 'no player.lua: refused')
+    put(root, 'events/scripts/player.lua', PLAYER)
+    check(R.main([root]) == 0 and read(plain) != BOSS, 'and done once both can be read')
 
     # a retired id in the config is refused and nothing changes
     bad_cfg = read(os.path.join(root, 'scripts/chaos/boss_roulette_config.lua')).replace(

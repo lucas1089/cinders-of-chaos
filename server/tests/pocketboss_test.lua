@@ -763,6 +763,12 @@ ChaosWorldBoss = {state = {index = 2}, deliver = function() end}
 registry.ChaosPocketBossLogin.onLogin(a)
 ChaosWorldBoss.deliver(a, {})
 eq(ROWS["101:world_2"].event_at, NOW, "the event reward is written to chaos_pocketboss.event_at")
+-- a /reload of worldboss.lua: a new function on the same table, the next login hooks it again
+ROWS["101:world_2"].event_at = 0
+ChaosWorldBoss.deliver = function() end
+registry.ChaosPocketBossLogin.onLogin(a)
+ChaosWorldBoss.deliver(a, {})
+eq(ROWS["101:world_2"].event_at, NOW, "after a reload: the event reward is still written")
 -- a restart: every memory of the module is gone, the database row stays
 PB.rows = {}
 NOW = NOW + pcfg.enterCooldown + 1

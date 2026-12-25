@@ -283,6 +283,18 @@ local function pageSize()
   return math.max(1, math.floor(area:getHeight() / 66))
 end
 
+-- the card of a character by name (the cards stand in the stock list's order, not the login server's); false when it is not there.
+-- Another module reaches this as modules.client_chaos_charselect.CharSelect: this module is sandboxed, so CharSelect is not in _G
+function CharSelect.choose(name)
+  for i, c in ipairs(cards) do
+    if c.model.name == name then
+      CharSelect.select(i, true)
+      return true
+    end
+  end
+  return false
+end
+
 function CharSelect.play()
   if selected < 1 or not cards[selected] then return end
   local list, row = stockList(), cards[selected].row

@@ -40,11 +40,14 @@ def connect_hunks(text):
 
 
 def expired_branch(text):
-    """the new text of the isConnectionExpired() branch of ProtocolGame::connect in a patch, or None"""
-    body = '\n'.join(l[1:] for l in text.splitlines() if (l.startswith('+') or l.startswith(' '))
-                     and not l.startswith('+++'))
-    m = re.search(r'if \(isConnectionExpired\(\)\) \{([\s\S]*?)\n\t\}', body)
-    return m.group(1) if m else None
+    """the new text of the isConnectionExpired() branch of ProtocolGame::connect in a patch, or None. A hunk that holds
+    only a part of the branch (0112 changes its first line) leaves the rest as it was: None too"""
+    for hunk in re.split(r'^@@ .*$|^diff .*$', text, flags=re.M):
+        body = '\n'.join(l[1:] for l in hunk.splitlines() if l.startswith('+') or l.startswith(' '))
+        m = re.search(r'if \((?:released \|\| )?isConnectionExpired\(\)\) \{\n\t\t//ProtocolGame::release([\s\S]*?)\n\t\}', body)
+        if m:
+            return m.group(1)
+    return None
 
 
 def clears(branch):

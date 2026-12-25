@@ -26,9 +26,10 @@
 #   4. fail2ban: sshd, and a web jail for floods of POSTs to the login, register and recovery pages
 #   5. Apache: ServerTokens Prod, ServerSignature Off, TraceEnable Off, no X-Powered-By, the PHP pages' security
 #      headers also on static files (only where PHP did not send them)
-#   6. checks: MariaDB and the login-screen services listen on 127.0.0.1 only; chaos.env, site.env, payments.env,
-#      the RSA key and backup passphrase files are mode 600; config.local.php is not world-readable (fixed with chmod,
-#      owners are never changed); no first-start-account.txt left behind
+#   6. checks: MariaDB and the login-screen services listen on 127.0.0.1 only; chaos.env, site.env, the RSA key and
+#      backup passphrase files are mode 600; payments.env and config.local.php are not world-readable (the web server
+#      reads both through their group: 640 root:www-data); fixed with chmod, owners are never changed; no
+#      first-start-account.txt left behind
 #   7. SSH (--lock-ssh): /etc/ssh/sshd_config.d/10-chaos-hardening.conf, checked with sshd -t, then a reload (open
 #      sessions stay)
 # It never prints a password, key or the content of an env file. HARDEN_ROOT=DIR runs it against a copy of the file
@@ -64,7 +65,7 @@ while [ $# -gt 0 ]; do
 		--cloudflare) CLOUDFLARE=1; shift ;;
 		--ssh-port) SSH_PORT=${2:-}; shift 2 ;;
 		--dry-run) DRY=1; shift ;;
-		-h|--help) sed -n '2,38p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,36p' "$0"; exit 0 ;;
 		*) die "unknown option $1 (--help)" ;;
 	esac
 done
@@ -313,7 +314,8 @@ for cnf in "$R"/etc/mysql/my.cnf "$R"/etc/mysql/mariadb.conf.d/*.cnf; do
 	fi
 done
 
-# private files: mode 600 (env and key files) or not world-readable (config.local.php, read by the web server)
+# private files: mode 600 (env and key files) or not world-readable (payments.env and config.local.php: the web server
+# reads them through their group)
 check_private() {  # path max-mode-mask what
 	local f=$1 mask=$2 mode
 	[ -f "$f" ] || return 0
@@ -339,7 +341,12 @@ fi
 keys=()
 for f in "${envs[@]}"; do
 	[ -f "$f" ] || continue
-	check_private "$f" 077 "credentials"
+	if [ "$f" = "$R/etc/chaos/payments.env" ]; then
+		# 640 root:www-data (docs/PAYMENTS.md): without its group the donation page and the payment webhook have no settings
+		check_private "$f" 007 "credentials; the web server reads it through its group"
+	else
+		check_private "$f" 077 "credentials"
+	fi
 	# the key and passphrase files it names (values only, never printed beyond their paths)
 	while IFS= read -r value; do
 		IFS=, read -ra parts <<< "$value"
@@ -380,6 +387,12 @@ for f in "${sites[@]}"; do
 done
 
 # ---------------------------------------------------------------- 7. SSH
+# a key login of NAME in this machine's journal. The matches are counted, so the whole journal is read: `grep -q` leaves at
+# the first one, journalctl gets SIGPIPE (thousands of failed logins of bots come after it) and pipefail says "none"
+journal_key_login() {
+	[ "$(journalctl -q --no-pager -t sshd -t sshd-session --since -30d 2>/dev/null \
+		| grep -c "Accepted publickey for $1 from")" -gt 0 ]
+}
 ssh_conf=/etc/ssh/sshd_config.d/10-chaos-hardening.conf
 if [ "$LOCK_SSH" = 1 ]; then
 	missing=()
@@ -412,8 +425,7 @@ if [ "$LOCK_SSH" = 1 ]; then
 		evidence=0
 		if grep -hqs "Accepted publickey for $ADMIN from" "$R"/var/log/auth.log "$R"/var/log/auth.log.1; then
 			evidence=1
-		elif [ -z "$R" ] && have journalctl && journalctl -q --no-pager -t sshd -t sshd-session --since -30d 2>/dev/null \
-				| grep -q "Accepted publickey for $ADMIN from"; then
+		elif [ -z "$R" ] && have journalctl && journal_key_login "$ADMIN"; then
 			evidence=1
 		fi
 		if [ "$evidence" = 0 ] && [ "$TESTED" = 0 ]; then

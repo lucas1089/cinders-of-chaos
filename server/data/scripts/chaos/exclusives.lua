@@ -250,20 +250,17 @@ function M.sync(player)
 	return names
 end
 
--- achievements.lua calls syncTrack after every new unlock: the exclusives sync rides along (wrapped once, no edit there)
+-- achievements.lua calls syncTrack after every new unlock: the exclusives sync rides along (ChaosWrapChain, no edit there)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 local function wrapAchievements()
-	local A = ChaosAchievements
-	if A and A.syncTrack and not A.exclusivesWrapped then
-		local original = A.syncTrack
-		A.syncTrack = function(player)
-			original(player)
-			local ok, err = pcall(M.sync, player)
-			if not ok then
-				log("sync " .. player:getName() .. ": " .. tostring(err))
-			end
+	ChaosWrapChain.wrap(ChaosAchievements, "syncTrack", "exclusives", function(res, player)
+		local ok, err = pcall(M.sync, player)
+		if not ok then
+			log("sync " .. player:getName() .. ": " .. tostring(err))
 		end
-		A.exclusivesWrapped = true
-	end
+	end, log)
 end
 M.wrapAchievements = wrapAchievements
 

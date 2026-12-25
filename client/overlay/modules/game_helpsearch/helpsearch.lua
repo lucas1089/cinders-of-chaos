@@ -63,7 +63,7 @@ local function howData()
   local d = m and rawget(m, 'HowData')
   if type(d) == 'table' then return d end
   local ok, res = pcall(dofile, '/modules/game_howitworks/howitworks_data.lua')
-  return ok and type(res) == 'table' and res or rawget(_G, 'HowData')
+  return ok and type(res) == 'table' and res or nil
 end
 
 local function codexData()
@@ -75,7 +75,7 @@ local function codexData()
     local ok, d = pcall(m.getData)
     if ok and type(d) == 'table' then return d end
   end
-  return rawget(_G, 'CodexData')
+  return nil
 end
 
 local function ensureIndex()

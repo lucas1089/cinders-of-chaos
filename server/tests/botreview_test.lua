@@ -895,6 +895,12 @@ do
 	local before = ChaosAntibotCore.onAction
 	BV.wrap(); BV.wrap()
 	eq(ChaosAntibotCore.onAction, before, "wrapping is idempotent")
+	-- another script's hook on the same function (idlehall.lua, put on top once a minute): no second wrapper over it
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+	ChaosWrapChain.wrap(ChaosReports, "onChannelSpeak", "test", function() end)
+	local top = ChaosReports.onChannelSpeak
+	BV.wrap()
+	eq(ChaosReports.onChannelSpeak, top, "a chat line is not counted once more after every wrap")
 end
 
 print(string.format("botreview_test: %d checks, %d failed", count, failures))

@@ -128,6 +128,9 @@ end
 
 -- the store sells an unlock the Pact lends (storage 2) as not owned yet: only a bought one (1) counts (also for the
 -- retired ones, until the next apply takes a lent one back)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 function PP.installHooks()
 	local S = ChaosShopServices
 	local pk = perks() or {}
@@ -146,26 +149,19 @@ function PP.installHooks()
 			end
 		end
 	end
-	local P = ChaosPact
-	if P and P.grantDays and not P.perksWrapped then
-		local original = P.grantDays
-		P.grantDays = function(player, days, source)
-			local r = {original(player, days, source)}
-			if type(player) == "userdata" or type(player) == "table" then
-				local ok, err = pcall(PP.apply, player)
-				if not ok then
-					log("after a purchase: " .. tostring(err))
-				end
-				-- O774: the Skills window's XP gain rate shows the +10% at once (xp_rate_display.lua)
-				local D = rawget(_G, "ChaosXpRateDisplay")
-				if D and D.refresh then
-					pcall(D.refresh, player)
-				end
+	ChaosWrapChain.wrap(ChaosPact, "grantDays", "perks", function(res, player)
+		if type(player) == "userdata" or type(player) == "table" then
+			local ok, err = pcall(PP.apply, player)
+			if not ok then
+				log("after a purchase: " .. tostring(err))
 			end
-			return (table.unpack or unpack)(r)
+			-- O774: the Skills window's XP gain rate shows the +10% at once (xp_rate_display.lua)
+			local D = rawget(_G, "ChaosXpRateDisplay")
+			if D and D.refresh then
+				pcall(D.refresh, player)
+			end
 		end
-		P.perksWrapped = true
-	end
+	end, log)
 end
 PP.installHooks()
 

@@ -281,9 +281,10 @@ pub fn install(
 }
 
 /// Removes what the launcher owns and nothing else: the native files an earlier run listed in `owned.json`, its state
-/// folder, `chaos_update/` (the in-game updater's folder), `unity/` when `with_unity`, `launcher.json`, the shortcuts and the
-/// registry entries; then the launcher itself after it exits. The folder is removed only if that leaves it empty; a
-/// file the player put there stays, and so does the folder around it. Returns what was removed.
+/// folder, `chaos_update/` (the in-game updater's folder), `unity/` when `with_unity`, `launcher.json`, the files of the
+/// launcher's own update (`CindersLauncher.old`, `.new`), the shortcuts and the registry entries; then the launcher itself
+/// after it exits. The folder is removed only if that leaves it empty; a file the player put there stays, and so does the
+/// folder around it. Returns what was removed.
 pub fn uninstall(dir: &Path, me: &Path, shell: &dyn Shell, reg: &dyn Registry) -> Vec<String> {
     let mut removed = Vec::new();
     let owned: Vec<String> = std::fs::read_to_string(dir.join(STATE_DIR).join("owned.json"))
@@ -312,6 +313,13 @@ pub fn uninstall(dir: &Path, me: &Path, shell: &dyn Shell, reg: &dyn Registry) -
     for f in [config::FILE, "launcher.json.bak"] {
         if std::fs::remove_file(dir.join(f)).is_ok() {
             removed.push(f.to_string());
+        }
+    }
+    // what the launcher's own update and a cut off setup copy leave beside it; one of them kept the folder
+    let own = crate::selfupdate::leftovers(me);
+    for p in own.into_iter().chain([dir.join(format!("{EXE_NAME}.new"))]) {
+        if std::fs::remove_file(&p).is_ok() {
+            removed.push(p.file_name().unwrap_or_default().to_string_lossy().into_owned());
         }
     }
     for base in [shell.desktop_dir(), shell.start_menu_dir()].into_iter().flatten() {
@@ -579,6 +587,17 @@ mod tests {
         .unwrap();
         std::fs::create_dir_all(dir.join("chaos_update").join("files")).unwrap();
         std::fs::create_dir_all(dir.join("unity")).unwrap();
+        // what the launcher's own update leaves: the program before the last one, and the next one waiting for a start
+        let of_update = [
+            "CindersLauncher.old",
+            "CindersLauncher.new",
+            "CindersLauncher.new.sha256",
+            "CindersLauncher.new.tmp",
+            "CindersLauncher.exe.new",
+        ];
+        for f in of_update {
+            std::fs::write(dir.join(f), b"ours").unwrap();
+        }
         // the player's own files, and a file the list names that is not a native name
         std::fs::write(dir.join("notes.txt"), b"keep me").unwrap();
         std::fs::write(dir.join("screenshot.png"), b"keep me too").unwrap();
@@ -590,6 +609,10 @@ mod tests {
         }
         for gone in [STATE_DIR, "chaos_update", "unity"] {
             assert!(!dir.join(gone).exists(), "{gone}");
+        }
+        for gone in of_update {
+            assert!(!dir.join(gone).exists(), "{gone}");
+            assert!(removed.contains(&gone.to_string()), "{gone} is in the list");
         }
         assert_eq!(std::fs::read(dir.join("notes.txt")).unwrap(), b"keep me");
         assert!(dir.join("screenshot.png").is_file());

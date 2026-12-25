@@ -9,7 +9,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import sys
+import threading
+import time
 import urllib.parse
 import webbrowser
 from http import HTTPStatus
@@ -136,8 +139,10 @@ class ForgeApp:
         self.cfg = cfg if cfg is not None else load_config(self.config_path)
         self.jobs = JobManager()
         self.play: Optional[PlayStore] = None
+        self.editor: Optional[EditorStore] = None
         self.publish: Optional[PublishStore] = None
         self.undo_history: list[tuple[str, Dict[str, Any]]] = []
+        self.undo_lock = threading.RLock()  # a job of its own thread records too
         self.rebuild_state()
 
     def rebuild_state(self) -> None:
@@ -157,7 +162,10 @@ class ForgeApp:
         self.ids = IdsStore(self.cfg)
         self.maps = MapStore(self.cfg)
         self.sprites = SpriteProvider(repo, pair, base)
-        self.editor = EditorStore(self.cfg, self.sprites, self.items, self.jobs)
+        if self.editor is None:  # it holds the open map: a change of the settings keeps it
+            self.editor = EditorStore(self.cfg, self.sprites, self.items, self.jobs)
+        else:
+            self.editor.attach(self.cfg, self.sprites, self.items)
         self.sprite_studio = SpriteStudioStore(self.cfg, self.sprites, self.items, self.lists)
         self.looks = LooksStore(self.cfg, self.monsters, self.npcs, self.sprites, self.lists)
         self.ops = OpsStore(self.cfg)
@@ -194,100 +202,47 @@ class ForgeApp:
         return len(self.undo_history)
 
     def record_undo(self, kind: str, payload: Dict[str, Any]) -> None:
-        self.undo_history.append((kind, payload))
+        with self.undo_lock:
+            self.undo_history.append((kind, payload))
 
     def undo_last(self) -> Dict[str, Any]:
-        if self.undo_history:
-            kind, payload = self.undo_history.pop()
-            if kind == "monster":
-                res = self.monsters.undo_last()
-                self.item_store.reload()
-                self.spell_store.reload()
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "item":
-                if self.item_store.undo_stack:
-                    self.item_store.undo_stack.pop()
-                res = self.item_store.restore_undo_entry(payload)
-                self.monsters.reload()
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "spell":
-                if self.spell_store.undo_stack:
-                    self.spell_store.undo_stack.pop()
-                res = self.spell_store.restore_undo_entry(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "npc":
-                if self.npcs.undo_stack:
-                    self.npcs.undo_stack.pop()
-                res = self.npcs.restore_undo_entry(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "text":
-                if self.texts.undo_stack:
-                    self.texts.undo_stack.pop()
-                res = self.texts.restore_undo_entry(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "scaffold":
-                res = self.ids.restore_undo_entry(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "map_plan":
-                res = self.maps.restore_undo_entry(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "study_profile":
-                res = self.study.restore_undo_entry(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "object":
-                res = self.atelier.restore(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind in self.plans:
-                res = self.plans[kind].restore(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind in ("spelldraw", "bossfight", "npcmaker"):
-                res = {"spelldraw": self.spelldraw, "bossfight": self.bosses, "npcmaker": self.npcmaker}[kind].restore(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "config":
-                res = restore_lua(self.cfg, payload)
-                self.quests.reload()
-                res["undo_count"] = self.undo_count()
-                return res
-            if kind == "sprite_catalog":
-                res = self.sprite_studio.restore_undo_entry(payload)
-                res["undo_count"] = self.undo_count()
-                return res
-        if self.monsters.undo_stack:
-            res = self.monsters.undo_last()
+        """takes back the last save; one that is refused (a file changed since) stays the last, and nothing is touched"""
+        stacks = {"monster": self.monsters, "item": self.item_store, "spell": self.spell_store, "npc": self.npcs, "text": self.texts}
+        with self.undo_lock:
+            if self.undo_history:
+                kind, payload = self.undo_history[-1]
+                res = self._restore(kind, payload)
+                self.undo_history.pop()
+                if kind in stacks and stacks[kind].undo_stack:
+                    stacks[kind].undo_stack.pop()
+            else:
+                kind = next((k for k, store in stacks.items() if store.undo_stack), "")
+                if not kind:
+                    return {"ok": False, "error": "Nada para desfazer."}
+                res = self._restore(kind, stacks[kind].undo_stack[-1])
+                stacks[kind].undo_stack.pop()
             res["undo_count"] = self.undo_count()
             return res
-        if self.item_store.undo_stack:
-            entry = self.item_store.undo_stack.pop()
-            res = self.item_store.restore_undo_entry(entry)
-            res["undo_count"] = self.undo_count()
+
+    def _restore(self, kind: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        if kind == "config":
+            res = restore_lua(self.cfg, payload)
+            self.quests.reload()
             return res
-        if self.spell_store.undo_stack:
-            entry = self.spell_store.undo_stack.pop()
-            res = self.spell_store.restore_undo_entry(entry)
-            res["undo_count"] = self.undo_count()
-            return res
-        if self.npcs.undo_stack:
-            entry = self.npcs.undo_stack.pop()
-            res = self.npcs.restore_undo_entry(entry)
-            res["undo_count"] = self.undo_count()
-            return res
-        if self.texts.undo_stack:
-            entry = self.texts.undo_stack.pop()
-            res = self.texts.restore_undo_entry(entry)
-            res["undo_count"] = self.undo_count()
-            return res
-        return {"ok": False, "error": "Nada para desfazer."}
+        if kind in self.plans:
+            return self.plans[kind].restore(payload)
+        makers = {"spelldraw": self.spelldraw, "bossfight": self.bosses, "npcmaker": self.npcmaker, "object": self.atelier}
+        if kind in makers:
+            return makers[kind].restore(payload)
+        store = {"monster": self.monsters, "item": self.item_store, "spell": self.spell_store, "npc": self.npcs, "text": self.texts, "scaffold": self.ids,
+                 "map_plan": self.maps, "study_profile": self.study, "sprite_catalog": self.sprite_studio}[kind]
+        res = store.restore_undo_entry(payload)
+        if kind == "monster":
+            self.item_store.reload()
+            self.spell_store.reload()
+        elif kind == "item":
+            self.monsters.reload()
+        return res
 
     def status_dict(self) -> Dict[str, Any]:
         repo = self.cfg.resolved_repo_dir()
@@ -332,10 +287,64 @@ class ForgeApp:
 def _make_handler(app: ForgeApp):
     class ForgeHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        unread = False
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             if os.environ.get("FORGE_VERBOSE"):
                 super().log_message(format, *args)
+
+        def parse_request(self) -> bool:
+            ok = super().parse_request()
+            # a body nobody read would be taken for the next request of this connection: the answer that leaves one closes it
+            self.unread = ok and (self.headers.get("Transfer-Encoding") is not None or (self.headers.get("Content-Length") or "0").strip() != "0")
+            return ok
+
+        def _take(self, length: int) -> bytes:
+            raw = self.rfile.read(length)
+            self.unread = self.headers.get("Transfer-Encoding") is not None
+            return raw
+
+        def end_headers(self) -> None:
+            if self.unread:
+                self.send_header("Connection", "close")  # the server class closes after a header that says so
+            super().end_headers()
+
+        def _drop_rest(self) -> None:
+            """the browser is still sending what was refused: a moment to read the answer, or it only sees a cut connection"""
+            try:
+                self.connection.shutdown(socket.SHUT_WR)
+                self.connection.settimeout(1)
+                end = time.monotonic() + 5
+                while time.monotonic() < end and self.rfile.read1(1 << 16):
+                    pass
+            except OSError:
+                pass
+
+        def _local(self, post: bool) -> bool:
+            """only this computer's own page: a name of another site that points here is refused, and so is a write another site asks for"""
+            def here(url: str) -> bool:
+                try:
+                    return urllib.parse.urlparse(url).hostname in ("127.0.0.1", "localhost")
+                except ValueError:
+                    return False
+
+            origin = self.headers.get("Origin")
+            if here("//" + self.headers.get("Host", "")) and not (post and origin and not here(origin)):
+                return True
+            self._send_json({"error": "Forbidden"}, HTTPStatus.FORBIDDEN)
+            return False
+
+        def do_GET(self) -> None:  # noqa: N802
+            if self._local(False):
+                self._get()
+            if self.unread:
+                self._drop_rest()
+
+        def do_POST(self) -> None:  # noqa: N802
+            if self._local(True):
+                self._post()
+            if self.unread:
+                self._drop_rest()
 
         def _send_bytes(self, body: bytes, content_type: str, status: int = 200, download: str = "") -> None:
             if "\r" in content_type or "\n" in content_type:
@@ -371,7 +380,7 @@ def _make_handler(app: ForgeApp):
             length = int(self.headers.get("Content-Length") or "0")
             if length > limit:
                 raise ValueError("Payload too large.")
-            raw = self.rfile.read(length) if length > 0 else b"{}"
+            raw = self._take(length) if length > 0 else b"{}"
             data = json.loads(raw.decode("utf-8"))
             if not isinstance(data, dict):
                 raise ValueError("JSON object expected.")
@@ -392,7 +401,7 @@ def _make_handler(app: ForgeApp):
                 return
             self._send_bytes(target.read_bytes(), ctype, 200)
 
-        def do_GET(self) -> None:  # noqa: N802
+        def _get(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
@@ -796,7 +805,7 @@ def _make_handler(app: ForgeApp):
             except Exception as exc:  # pragma: no cover - defensive
                 self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
-        def do_POST(self) -> None:  # noqa: N802
+        def _post(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
@@ -804,12 +813,6 @@ def _make_handler(app: ForgeApp):
             def q(key: str, default: str = "") -> str:
                 vals = qs.get(key)
                 return vals[0] if vals else default
-
-            # a page of another site must not write through the owner's browser
-            origin = self.headers.get("Origin")
-            if origin and urllib.parse.urlparse(origin).hostname not in ("127.0.0.1", "localhost"):
-                self._send_json({"error": "Forbidden"}, HTTPStatus.FORBIDDEN)
-                return
 
             try:
                 if path == "/api/study/import":
@@ -825,7 +828,7 @@ def _make_handler(app: ForgeApp):
                         raise ValueError("Arquivo vazio.")
                     if length > 64 * 1024 * 1024:
                         raise ValueError("Arquivo excede o limite de 64 MB.")
-                    raw = self.rfile.read(length)
+                    raw = self._take(length)
                     res = app.study.import_file(
                         bucket=bucket,
                         filename=filename,
@@ -839,13 +842,13 @@ def _make_handler(app: ForgeApp):
                     length = int(self.headers.get("Content-Length") or "0")
                     if not 0 < length <= SOUND_MAX_UPLOAD:
                         raise ValueError("O arquivo está vazio ou passa de 64 MB.")
-                    self._send_json(app.plans["sounds"].upload(self.rfile.read(length)))
+                    self._send_json(app.plans["sounds"].upload(self._take(length)))
                     return
                 if path == "/api/editor/upload":
                     length = int(self.headers.get("Content-Length") or "0")
                     if not 0 < length <= EDITOR_MAX_UPLOAD:
                         raise ValueError("O arquivo está vazio ou passa de 512 MB.")
-                    self._send_editor(app.editor.upload(q("filename", "mapa.otbm"), self.rfile.read(length), q("mode", "open")))
+                    self._send_editor(app.editor.upload(q("filename", "mapa.otbm"), self._take(length), q("mode", "open")))
                     return
                 if path.startswith("/api/editor/"):
                     self._send_editor(app.editor.http_post(path[len("/api/editor/"):], self._read_json(64 * 1024 * 1024)))
@@ -868,7 +871,7 @@ def _make_handler(app: ForgeApp):
                     model = body.get("model") or {}
                     res = app.monsters.save_monster(mid, model)
                     if res.get("ok") and res.get("changed"):
-                        app.record_undo("monster", {"id": mid})
+                        app.record_undo("monster", res.pop("undo_entry"))
                         app.item_store.reload()
                         res["undo_count"] = app.undo_count()
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
@@ -884,7 +887,7 @@ def _make_handler(app: ForgeApp):
                         dry_run=bool(body.get("dry_run", False)),
                     )
                     if res.get("ok") and not res.get("dry_run"):
-                        app.record_undo("monster", {"id": res.get("monster_id", "")})
+                        app.record_undo("monster", res.pop("undo_entry"))
                         app.item_store.reload()
                         res["undo_count"] = app.undo_count()
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)

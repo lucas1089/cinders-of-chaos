@@ -163,7 +163,7 @@ local function thingOf(t, row)
     if x.id == tonumber(row.id) then
       local score = 0
       if x.c == (tonumber(row.c) or 1) then score = score + 8 end
-      local LF = LootFilterLogic -- the item may carry an old rarity id: both sides are read as the rarity they stand for
+      local LF = filterLogic() -- the item may carry an old rarity id: both sides are read as the rarity they stand for
       local want = LF and LF.canon and LF.canon(row.r) or (tonumber(row.r) or 0)
       local have = LF and LF.canon and LF.canon(attr(x.thing, A.RARITY)) or attr(x.thing, A.RARITY)
       if have == want then score = score + 4 end

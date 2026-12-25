@@ -54,16 +54,19 @@ local TRP = Chaos.tables.dungeonRunPlayers
 
 ChaosDungeonDifficulty = dofile("data/scripts/chaos/dungeons_difficulty.lua")
 local DIFF = ChaosDungeonDifficulty
-local scaledBy = {} -- [monster id] = run (the monster got the run's difficulty)
 
-local queues = {} -- [dungeonId] = array of {guid=, difficulty=, joined=}
-local queuedIn = {} -- [guid] = dungeonId
-local subscribers = {} -- [guid] = true   (players that fetched the window data)
-local runs = {} -- [runId] = run
-local runOfPlayer = {} -- [guid] = run
-local runOfDungeon = {} -- [dungeonId] = run
-local nextRunId = 1
-local tickerEvent = nil
+-- the runs and the queues live on a global: a /reload of the scripts in the middle of a run must still know that its dungeon
+-- is taken. `live` also has nextRunId and ticker (the event of the next tick)
+ChaosDungeonsLive = ChaosDungeonsLive or {scaledBy = {}, queues = {}, queuedIn = {}, subscribers = {}, runs = {}, runOfPlayer = {},
+	runOfDungeon = {}, nextRunId = 1}
+local live = ChaosDungeonsLive
+local scaledBy = live.scaledBy -- [monster id] = run (the monster got the run's difficulty)
+local queues = live.queues -- [dungeonId] = array of {guid=, difficulty=, joined=}
+local queuedIn = live.queuedIn -- [guid] = dungeonId
+local subscribers = live.subscribers -- [guid] = true   (players that fetched the window data)
+local runs = live.runs -- [runId] = run
+local runOfPlayer = live.runOfPlayer -- [guid] = run
+local runOfDungeon = live.runOfDungeon -- [dungeonId] = run
 
 -- ------------------------------------------------------------------ closed test mode (O589)
 -- With the switch on (testers_core.lua) testers queue and run among themselves: the queue entry carries its side, a run takes the
@@ -599,6 +602,11 @@ local function entryProblem(player, id, dg, difficulty)
 	if (Chaos.inCombat and Chaos.inCombat(player)) or (not Chaos.inCombat and (player:isPzLocked() or player:hasCondition(CONDITION_INFIGHT))) then
 		return Chaos.t(player, "You cannot enter a dungeon while you are in a fight.")
 	end
+	-- never out of another run (a rift, a raid, an arena match ...), also when he went there while queued; a hideout is none
+	local other = Chaos.inAnyInstance and Chaos.inAnyInstance(player, "dungeon")
+	if other and other ~= "hideout" then
+		return Chaos.t(player, "You cannot enter a dungeon while you are inside another instance.")
+	end
 	if Chaos.isMultiClient(player) then
 		if Chaos.mcReport then Chaos.mcReport(player, "dungeon") end
 		return Chaos.t(player, Chaos.multiClient.msgDungeon)
@@ -638,6 +646,15 @@ local function memberPlayers(run)
 		end
 	end
 	return players
+end
+
+-- where a member leaves to: the spot he came from, else the temple. Never a spot in another instance's area: a hideout is torn
+-- down half a minute after its owner left it, its room may be somebody else's by then
+local function wayOut(player, origin)
+	if origin and not (Chaos.instanceAt and Chaos.instanceAt(origin)) then
+		return origin
+	end
+	return player:getTown():getTemplePosition()
 end
 
 local function releasePlayer(run, guid)
@@ -739,7 +756,7 @@ local function endRun(run, success, reason)
 			send(p, "finish")
 			if dg and inBox(run.dungeonId, dg, p:getPosition()) then
 				local origin = run.members[p:getGuid()]
-				p:teleportTo(origin or p:getTown():getTemplePosition())
+				p:teleportTo(wayOut(p, origin))
 				p:getPosition():sendMagicEffect(40)
 				if not success then
 					p:popupFYI(Chaos.t(p, reason or baseMessage("ToFail", "You were unable to complete the dungeon in time.")))
@@ -1144,7 +1161,7 @@ local function startRun(dungeonId, difficulty, players, side)
 	local bossName = extra.bossName and extra.bossName:lower() or nil
 
 	local run = {
-		id = nextRunId,
+		id = live.nextRunId,
 		dungeonId = dungeonId,
 		difficulty = difficulty,
 		difficultyStart = difficulty, -- competitive records: a run whose difficulty changed is not valid
@@ -1158,7 +1175,7 @@ local function startRun(dungeonId, difficulty, players, side)
 		bossSeen = false,
 		size = #players -- party size: the monsters' health and damage scale with it (cfg.party)
 	}
-	nextRunId = nextRunId + 1
+	live.nextRunId = live.nextRunId + 1
 	runs[run.id] = run
 	runOfDungeon[dungeonId] = run
 
@@ -1404,13 +1421,13 @@ end
 local tick
 
 local function ensureTicker()
-	if not tickerEvent and hasWork() then
-		tickerEvent = addEvent(tick, cfg.queueTickMs)
+	if not live.ticker and hasWork() then
+		live.ticker = addEvent(tick, cfg.queueTickMs)
 	end
 end
 
 tick = function()
-	tickerEvent = nil
+	live.ticker = nil
 
 	for id in pairs(queues) do
 		tryMatch(id)
@@ -1502,6 +1519,13 @@ tick = function()
 		end
 	end
 
+	ensureTicker()
+end
+
+-- after a /reload the tick already asked for is the old file's: this file's takes its place
+if live.ticker then
+	stopEvent(live.ticker)
+	live.ticker = nil
 	ensureTicker()
 end
 
@@ -1697,7 +1721,7 @@ function ShutdownEvent.onShutdown()
 				if p then
 					send(p, "finish")
 					if dg and inBox(run.dungeonId, dg, p:getPosition()) then
-						p:teleportTo(origin or p:getTown():getTemplePosition())
+						p:teleportTo(wayOut(p, origin))
 					end
 				end
 				releasePlayer(run, guid)
