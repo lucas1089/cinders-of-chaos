@@ -305,12 +305,17 @@ local function tour()
   end)
 end
 
+local function charSelect()
+  return modules.client_chaos_charselect and modules.client_chaos_charselect.CharSelect -- sandboxed: never in _G
+end
+
 local function login(nextFn)
   local fs = ChaosFirstStart
   waitFor(function() return not (fs and fs.blocking and fs.blocking()) end, 60000, function()
     EnterGame.doLogin(cfg.account, cfg.password)
     waitFor(function()
-      return (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or
+      local cs = charSelect()
+      return (cs and cs.isVisible and cs.isVisible()) or
         (CharacterList and CharacterList.isVisible and CharacterList.isVisible())
     end, 120000, nextFn, function()
       log('fail no character list in 120 s')
@@ -328,10 +333,8 @@ local function enter(nextFn)
     log('game port goes through the delay line')
     return loginWorld(account, password, world, host, cfg.port, ...)
   end
-  for i, c in ipairs(type(G) == 'table' and G.characters or {}) do
-    if c.name == cfg.character and CharSelect and CharSelect.select then pcall(CharSelect.select, i, true) end
-  end
-  if CharSelect and CharSelect.play then CharSelect.play() else CharacterList.doLogin() end
+  local cs = charSelect()
+  if cs and cs.choose and cs.choose(cfg.character) then cs.play() else CharacterList.doLogin() end
   waitFor(function() return me() ~= nil end, 120000, function()
     pcall(function() g_window.move({x = 0, y = 0}) end)
     pcall(function() g_window.resize(L.WINDOW) end)
