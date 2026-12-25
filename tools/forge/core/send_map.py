@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from . import mechs as mech_core
 from .otbm_edit import FLAG_PZ, OtbmDoc, item_id, write_houses, write_spawns
 
 Pos = Tuple[int, int, int]
@@ -119,14 +120,26 @@ def send(ed: Any, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[s
         entry: Pos = tuple(int(v) for v in q.get("entry") or ())  # type: ignore[assignment]
         if len(entry) != 3 or entry not in tiles or not ed._walk_info(tiles[entry][2])[0]:
             raise ValueError("Escolha a chegada em um tile onde se anda.")
-        walk, seen = ed._reach(lambda _a, _b: None, [entry])
+        mechs = mech_core.server_form(ed, mech_core.read(ed), tiles)
+        level = q.get("level") or [1, 1]
+        wrong = X.MM.errors([{**m, "inside": list(entry), "outside": list(entry)} if m.get("k") == "door" else m for m in mechs], tiles, int(level[0]))
+        if wrong:  # who gets where is asked of mechanisms that are whole
+            walk, seen = ed._reach(lambda _a, _b: None, [entry])
+            shut, odd = [], []  # type: List[Dict[str, Any]], List[Dict[str, Any]]
+        else:
+            walk, seen, shut, odd = mech_core.reach(ed, mechs, tiles, entry)
     tick(5, 10)
     back = _way_back(tiles, seen, entry)
     if back is None:
         raise ValueError("Não há lugar livre perto da chegada para o portal de volta. Abra um espaço de 3 x 3 a até 12 tiles dela.")
-    bad = [{"pos": p, "text": t} for t, p in X.content_errors(tiles, spawns, houses, entry, back)]
-    warn: List[Dict[str, Any]] = []
+    bad = [{"pos": p, "text": t} for t, p in X.content_errors(tiles, spawns, houses, entry, back) + wrong] + shut
+    warn: List[Dict[str, Any]] = odd
     mons, npcs = _names(ed)
+    called = [(m, who[0]) for m in mechs if m.get("k") == "ambush" for who in m.get("m") or []] if not wrong else []
+    chiefs = mech_core.bosses(ed) if called else set()
+    for m, who in called:
+        if who.lower() not in mons or who.lower() in chiefs:
+            bad.append({"pos": m["tiles"][0][:3], "text": f"Emboscada {m['n']}: {who} é um chefe" if who.lower() in chiefs else f"Emboscada {m['n']}: o servidor não tem {who}"})
     lost = 0
     for s in spawns:
         for m in s["m"]:
@@ -154,12 +167,12 @@ def send(ed: Any, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[s
         bad, odd = _audit(ed, tiles, houses, X.LOOK)
         warn += odd
     tick(9, 10)
-    out = {"errors": bad[:SHOW], "bad": len(bad), "warnings": warn[:SHOW], "warned": len(warn), "tiles": len(tiles), "reached": len(seen), "walk": len(walk), "houses": len(houses),
+    out = {"errors": bad[:SHOW], "bad": len(bad), "warnings": warn[:SHOW], "warned": len(warn), "tiles": len(tiles), "reached": len(seen), "walk": len(walk), "houses": len(houses), "mechs": len(mechs),
            "monsters": sum(1 for s in spawns for m in s["m"] if not m[4]), "back": list(back), "written": False}
     if bad or not q.get("write"):
         return out
     files = X.pack(str(q.get("id") or ""), str(q.get("name") or ""), str(q.get("name_en") or ""), str(q.get("city") or ""), q.get("level") or [0, 0], tiles, spawns,
-                   houses, entry, back, root=str(_root(ed)))
+                   houses, entry, back, root=str(_root(ed)), mechs=mechs)
     folder = _root(ed) / str(q["id"])
     folder.mkdir(parents=True, exist_ok=True)
     for name, raw in files.items():

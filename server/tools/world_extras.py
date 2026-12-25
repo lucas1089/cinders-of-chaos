@@ -7,7 +7,7 @@ usage: python3 -I server/tools/world_extras.py check [DIR]            every sent
 
 A sent map is a folder of server/tools/areaplan/world/extras/ written by the Forge (Mapa > Enviar mapa):
   <id>/<id>.json      schema chaos-extra-map/1: id, name, name_en, world, city, level, slot, offset, entry, exit, houses, spawns,
-                      tiles, sha256 of the packed map
+                      tiles, sha256 of the packed map; mechs, when it has any (map_mechs.py, O1147)
   <id>/<id>.otbm.xz   the tiles, at the owner's own coordinates
 world_gen.py joins them to a campaign world after it is written and audited (`join`): each map goes to its slot, a square of 1024 x 1024
 of a region nothing else uses, with a portal in the city, a sign beside it, and a portal back at the arrival. The slot is kept in the file: a
@@ -28,6 +28,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'forge'))
 
 from core.otbm_edit import OtbmDoc, OtbmError, item_id, node, read_spawns, write_spawns, write_tile, N_AREA  # noqa: E402
+import map_mechs as MM  # noqa: E402
 from install_world import SENT_HOUSES, SENT_LOOK as LOOK, SENT_REGION, in_sent  # noqa: E402
 
 SCHEMA = 'chaos-extra-map/1'
@@ -74,7 +75,7 @@ def walk_items(items):
 
 
 # ------------------------------------------------------------------------------------------------ the rules
-def content_errors(tiles, spawns, houses, entry, back):
+def content_errors(tiles, spawns, houses, entry, back, mechs=(), level=1):
     """[(text, position or None)]: what stops a map, read from its own files only"""
     out = []
     say = lambda text, pos=None: out.append((text, list(pos) if pos else None))
@@ -127,7 +128,7 @@ def content_errors(tiles, spawns, houses, entry, back):
             say('%s está dentro de uma casa.' % what, pos)
     if entry and back and tuple(entry) == tuple(back):
         say('A chegada e o portal de volta estão no mesmo tile.', entry)
-    return out
+    return out + MM.errors(list(mechs), tiles, level)
 
 
 def cities_of(world):
@@ -175,6 +176,7 @@ def errors_of(man, tiles):
     lv = man.get('level')
     if not (isinstance(lv, list) and len(lv) == 2 and all(isinstance(v, int) for v in lv) and 1 <= lv[0] <= lv[1] <= 2500):
         out.append('%s: nível %r' % (eid, lv))
+    low = lv[0] if isinstance(lv, list) and lv and isinstance(lv[0], int) else 1
     for k in ('name', 'name_en'):
         if not isinstance(man.get(k), str) or not 3 <= len(man[k].strip()) <= 40 or not man[k].isprintable():
             out.append('%s: %s de 3 a 40 letras' % (eid, k))
@@ -184,7 +186,7 @@ def errors_of(man, tiles):
     except (OSError, KeyError):
         out.append('%s: não há o mundo %r' % (eid, man.get('world')))
     out += ['%s: %s %s' % (eid, t, ','.join(map(str, p)) if p else '') for t, p in
-            content_errors(tiles, man['spawns'], man['houses'], man.get('entry'), man.get('exit'))]
+            content_errors(tiles, man['spawns'], man['houses'], man.get('entry'), man.get('exit'), man.get('mechs') or (), low)]
     return out
 
 
@@ -297,6 +299,8 @@ def join(world, paths, root=None, log=print):
                         town=city['town'], size=size[ids[h['id']]]) for h in sorted(man['houses'], key=lambda h: h['id'])]
         rows.append(dict(id=man['id'], name=man['name'], city=man['city'], level=man['level'], slot=man['slot'], portal=list(at), entry=list(entry),
                          tiles=len(moved), houses=len(ids), monsters=sum(len(s['m']) for s in man['spawns'])))
+        if man.get('mechs'):
+            rows[-1]['mechs'] = MM.moved(man['mechs'], dx, dy)
         log('sent map %s: %d tiles, %d houses, %d monsters, portal in %s at %d,%d,%d' % (
             man['id'], len(moved), len(ids), rows[-1]['monsters'], city['name'], *at))
     spawn_name, house_name = os.path.basename(paths['spawn']), os.path.basename(paths['house'])
@@ -342,7 +346,7 @@ def free_slot(eid, root=None):
     raise ExtraError('Os %d lugares já têm mapa.' % (COLS * ROWS))
 
 
-def pack(eid, name, name_en, city, level, tiles, spawns, houses, entry, back, world='campaign_world', root=None):
+def pack(eid, name, name_en, city, level, tiles, spawns, houses, entry, back, world='campaign_world', root=None, mechs=()):
     """{file name: bytes} of a sent map"""
     if not ID.fullmatch(eid or ''):
         raise ExtraError('O nome curto usa de 2 a 40 letras minúsculas, números, _ e -.')
@@ -358,6 +362,8 @@ def pack(eid, name, name_en, city, level, tiles, spawns, houses, entry, back, wo
                slot=slot, offset=offset_for(box_of(tiles), slot), entry=list(entry), exit=list(back),
                houses=[dict(id=h['id'], name=h['name'], entry=list(h['entry']), rent=int(h.get('rent') or 0)) for h in houses],
                spawns=read_spawns(write_spawns(spawns)), tiles=len(tiles), sha256=hashlib.sha256(packed).hexdigest())
+    if mechs:
+        man['mechs'] = list(mechs)
     errs = errors_of(man, tiles)
     if errs:
         raise ExtraError('\n'.join(errs[:20]))

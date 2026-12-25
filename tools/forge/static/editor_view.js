@@ -8,11 +8,11 @@
     get(k, d) { try { const v = localStorage.getItem('forge.editor.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('forge.editor.' + k, JSON.stringify(v)); } catch (e) { /* private window */ } },
   };
-  const VIEW = { grid: false, lower: true, shade: true, items: false, ids: true, zones: true, houses: true, spawns: true, light: false, walk: false, anim: true, notes: true, hidden: false,
+  const VIEW = { grid: false, lower: true, shade: true, items: false, ids: true, zones: true, houses: true, spawns: true, light: false, walk: false, anim: true, notes: true, mechs: true, hidden: false,
     card: true, flash: true, wind: false, quality: 'alta' };
   const E = {
     C, $, store, cat: null, world: new C.World(), map: null, cam: { x: 512, y: 512, z: 7, tile: 32 }, back: [], view: Object.assign({}, VIEW, store.get('view', {})), edge: Object.assign({ auto: true, mode: 'both',
-      replaceManual: true, vary: true, onPaste: false }, store.get('edge', {})), sel: new Set(), mask: null, locks: store.get('locks', []), ghost: null, hover: null, spawns: [], houses: [], towns: [], waypoints: [], notes: [],
+      replaceManual: true, vary: true, onPaste: false }, store.get('edge', {})), sel: new Set(), mask: null, locks: store.get('locks', []), mechs: [], marks: [], ghost: null, hover: null, spawns: [], houses: [], towns: [], waypoints: [], notes: [],
     undo: [], redo: [], pending: new Map(), sideDirty: new Set(), sprites: new Map(), wanted: new Set(), asked: new Set(), loading: new Map(), mini: new Map(), play: null, flashes: [], dirty: true, saved: true, looks: new Map(), draft: null, hits: [],
   };
   window.ForgeEd = E;
@@ -26,7 +26,7 @@
   // ---------------------------------------------------------------- the map
   E.reset = (state) => {
     E.map = state; E.world = new C.World(); E.loading.clear(); E.mini.clear(); E.undo = []; E.redo = []; E.pending.clear(); E.sideDirty.clear(); E.sel = new Set(); E.mask = null; E.ghost = null; E.draft = null; E.play = null; E.hits = [];
-    E.spawns = state.spawns; E.houses = state.houses; E.towns = state.towns; E.waypoints = state.waypoints; E.notes = state.notes; E.saved = !state.dirty;
+    E.spawns = state.spawns; E.houses = state.houses; E.towns = state.towns; E.waypoints = state.waypoints; E.notes = state.notes; E.mechs = state.mechs || []; E.saved = !state.dirty;
     [E.cam.x, E.cam.y, E.cam.z] = state.start;
     E.redraw();
   };
@@ -343,6 +343,7 @@
       const [X, Y] = E.screen(n.area[0], n.area[1]), w = (n.area[2] - n.area[0] + 1) * s, h = (n.area[3] - n.area[1] + 1) * s;
       g.strokeStyle = n.colour || '#d6a24a'; g.setLineDash([6, 4]); g.strokeRect(X + 0.5, Y + 0.5, w, h); g.setLineDash([]); g.fillStyle = 'rgba(14,12,10,.8)'; const txt = n.title.slice(0, 40); g.fillRect(X, Y - 15, g.measureText(txt).width + 8, 15); g.fillStyle = n.colour || '#d6a24a'; g.fillText(txt, X + 4, Y - 13);
     }
+    for (const f of E.marks) f(g, x0, y0, x1, y1, s, z, box);
     for (const l of E.locks) if (l.map === E.map.open && l.z === z) { const [X, Y] = E.screen(l.x0, l.y0); g.strokeStyle = '#ff7a6e'; g.strokeRect(X + 0.5, Y + 0.5, (l.x1 - l.x0 + 1) * s, (l.y1 - l.y0 + 1) * s); g.fillStyle = '#ff7a6e'; g.fillText('trancado', X + 3, Y + 2); }
     if (E.mask) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = C.key(x, y, z); if (!E.mask.has(k)) box(g, x, y, s, 'rgba(8,6,5,.45)'); }
     const shown = (set, fill, colour) => { if (set.size > 60000 && small) return; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (set.has(C.key(x, y, z))) { if (fill) box(g, x, y, s, fill); edgeOf(g, set, x, y, z, s, colour, 2); } };
