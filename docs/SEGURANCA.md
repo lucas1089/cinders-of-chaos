@@ -89,8 +89,9 @@ os downloads e a transmissão para espectadores têm caminhos próprios. Confira
 com o provedor. A latência ainda precisa ser medida.
 
 **Claude**
-- [ ] Teste em CI da ponte com o servidor real e o cliente real, usando um endereço local no lugar da Cloudflare.
-- [ ] Medição de ping, direto e pela Cloudflare, para comparar antes de fechar as portas.
+- [x] Teste em CI da ponte com o servidor real e o cliente real, usando um endereço local no lugar da Cloudflare (O1136).
+      Login, troca de mapa, queda, volta e ponte desligada passaram. O ping foi de 8 ms com e sem a ponte.
+- [ ] Medição de ping pela Cloudflare real, direto e pela Cloudflare, para comparar antes de fechar as portas.
 
 **Dono**
 - [ ] Criar o túnel na Cloudflare e ligar no app: Comandos > Ações rápidas > Sistema (VPS) > Túnel Cloudflare. Os oito passos
@@ -110,14 +111,37 @@ da tela inicial antes de restringir essa porta. Revise também a transmissão de
 Guarde uma lista das portas necessárias, com a finalidade de cada uma.
 
 ### 5.2 Site pela Cloudflare
-- [ ] **Dono:** ligar a nuvem laranja no domínio e no `www`, com SSL em **Full (strict)**.
-- [ ] **Dono:** no Apache, revisar primeiro a prévia de `harden_vps.sh` com `--dry-run` e `--cloudflare`.
-      No nginx, conferir a configuração própria do proxy. Aceitar o endereço de origem encaminhado apenas dos
-      proxies confiáveis. Validar os limites por visitante e a renovação do certificado.
+- [x] **Claude:** botão no app para o site reconhecer o endereço do visitante atrás da Cloudflare (O1137).
+- [ ] **Dono:** no app, Comandos > Ações rápidas > Sistema (VPS) > Site pela Cloudflare > Ligar. Precisa do APK novo.
+      Pelo shell: `sudo chaos-ctl.sh site-cloudflare on`. Vale para Apache; com nginx o comando recusa e nada muda.
+- [ ] **Dono:** depois disso, ligar a nuvem laranja no domínio e no `www`, com SSL em **Full (strict)**.
+      Tocar em Ver no mesmo cartão: deve aparecer `setting=on` e `proxied=yes`.
+- [ ] Validar os limites de login por visitante e a renovação do certificado.
 - [ ] Conferir que o site recebe tráfego apenas pelos caminhos previstos, incluindo IPv6. Testar o acesso ao site,
       a recuperação de conta e a atualização do cliente depois da mudança.
-- [ ] **Claude:** estudar servir os downloads grandes fora da VPS do jogo. Parte dos arquivos passa do limite de cache do plano
-      grátis, então isso precisa de conta antes de decidir.
+- [x] **Claude:** estudo dos downloads grandes, abaixo.
+- [ ] **Dono:** decidir se os downloads vão para o R2.
+
+**Downloads fora da VPS (estudo de 25/12/2026)**
+
+A nuvem laranja sozinha não tira os downloads da VPS:
+- O pacote 175 do Windows tem 524 MB. O cache do plano grátis aceita até 512 MB por arquivo.
+- Os arquivos de atualização não têm extensão, e a Cloudflare só guarda sozinha os tipos da lista dela.
+- Um volume de sprites pode chegar a 1 GB, acima do mesmo limite.
+
+Recomendação: guardar os arquivos no R2, o armazenamento da Cloudflare, com um endereço próprio como `dl.seudominio.com`.
+- Custo: a saída de dados não é cobrada. São grátis 10 GB guardados e 10 milhões de leituras por mês. Os pacotes
+  de Windows e Linux de uma versão somam cerca de 1 GB. Acima da franquia, cada GB custa US$ 0,015 por mês, e
+  US$ 0,0185 em assinaturas abertas a partir de 1º de janeiro de 2027. As antigas mudam em 15 de março de 2027.
+- Endereço: usar um domínio próprio. O endereço `r2.dev` é só para testes e tem limite de velocidade.
+- Primeiro passo, sem mudar programa nenhum: os dois pacotes de instalação. O site só troca o link.
+- Segundo passo, com código: as atualizações. O atualizador do jogo já aceita outro endereço no manifesto assinado.
+  O launcher ainda não aceita e precisa de uma versão nova. O manifesto continua no site.
+- A assinatura e a conferência de cada arquivo não mudam. Uma cópia trocada no R2 é recusada pelo cliente.
+
+Fontes: [preços do R2](https://developers.cloudflare.com/r2/pricing/),
+[cache padrão](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/),
+[buckets públicos](https://developers.cloudflare.com/r2/buckets/public-buckets/).
 
 ### 5.3 IP novo
 - [ ] **Dono:** pedir outro IP ao provedor depois que jogo e site estiverem na Cloudflare. O atual já é conhecido.

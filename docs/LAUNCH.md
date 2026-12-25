@@ -1012,8 +1012,8 @@ one `host` per entry): a proposal, not built.
 
 **Cloudflare** (docs/SECURITY_CHECKLIST.md "Cloudflare"): the orange cloud (proxy) only on `@` and `www`, with SSL/TLS
 mode **Full (strict)** (the Let's Encrypt certificate stays on the server); the game host (`play`) is always **DNS only**
-(grey): Cloudflare's proxy carries web traffic, not the game's TCP ports. With the proxy on, run
-`tools/linux/harden_vps.sh --cloudflare` so Apache sees the visitor's address (the site's login limits count per
+(grey): Cloudflare's proxy carries web traffic, not the game's TCP ports. Before the proxy goes on, tap
+Comandos > Ações rápidas > Sistema (VPS) > Site pela Cloudflare > Ligar in the admin app (`chaos-ctl.sh site-cloudflare on`) so Apache sees the visitor's address (the site's login limits count per
 address). The game host's record still shows the machine's IP, so the proxy does not hide this machine.
 
 The account site is `website/` (ZnoteX with our layout and plugin; details in `website/README.md`). Install it after

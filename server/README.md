@@ -36210,6 +36210,15 @@ firewall keeps it: its game ports already take only the gateways and loopback, a
 `--site-url`, so they go through the website); the website itself is only hidden when its own DNS record is proxied
 by Cloudflare too. The SSH of the admin app still goes to the VPS address.
 
+**The website behind the orange cloud (O1137):** `chaos-ctl.sh site-cloudflare [status | on | off]` (admin app: Comandos >
+Ações rápidas > Sistema (VPS) > Site pela Cloudflare) runs only that step of `tools/linux/harden_vps.sh`
+(`--site-cloudflare`): Apache's mod_remoteip takes the visitor's address from `CF-Connecting-IP`, from Cloudflare's
+published ranges only, so the login limits count per visitor and not per Cloudflare server. A list that does not
+download, holds anything else or a range wider than /8 (IPv6 /16) changes nothing; the setting is tested before Apache
+reloads and put back when Apache refuses it. It is safe before the proxy is on. The fail2ban web jail goes off with it
+(it would ban at a firewall the visitor never reaches) and comes back with `off`; a later run of the whole hardening keeps
+the choice. Status: `setting=`, `ranges=`, `proxied=yes` when the site answers with Cloudflare's own header.
+
 **Passos do dono (pt-BR):**
 
 1. Na Cloudflare (o domínio já com os servidores de nome da Cloudflare): Zero Trust > Networks > Tunnels > Create a

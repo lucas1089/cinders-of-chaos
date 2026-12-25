@@ -532,6 +532,9 @@ pub static ACTIONS: &[Action] = &[
     act(Machine, "Túnel Cloudflare", "Desligar ponte", "wsbridge stop").ask().t(60).h("Quem joga pela Cloudflare cai e não entra até ligar de novo."),
     act(Machine, "Túnel Cloudflare", "Recompilar ponte", "wsbridge build").ask().t(1200),
     act(Machine, "Túnel Cloudflare", "Estado da ponte", "wsbridge status").t(30),
+    act(Machine, "Site pela Cloudflare", "Ver", "site-cloudflare status").t(60).h("setting=on: o Apache lê o endereço do visitante. proxied=yes: a nuvem laranja está ligada."),
+    act(Machine, "Site pela Cloudflare", "Ligar", "site-cloudflare on").ask().t(120).h("Antes da nuvem laranja: o Apache passa a ler o endereço do visitante informado pela Cloudflare, e só por ela. Não mexe no firewall, no SSH nem no jogo."),
+    act(Machine, "Site pela Cloudflare", "Desligar", "site-cloudflare off").ask().t(120).h("Só depois de tirar a nuvem laranja do domínio."),
     act(Machine, "Saúde e espaço", "Ver sobras a limpar", "cleanup").t(120),
     act(Machine, "Saúde e espaço", "Limpar sobras", "cleanup --yes").ask().t(120),
     act(Machine, "Saúde e espaço", "Backups", "backups"),
@@ -795,6 +798,7 @@ mod tests {
             "empty keeps the saved token"
         );
         assert!(find("cf-tunnel-firewall on").confirm && find("wsbridge stop").confirm);
+        assert!(find("site-cloudflare on").confirm && !find("site-cloudflare status").confirm);
         assert!(!find("cf-tunnel-status").confirm && !find("wsbridge status").confirm);
     }
 

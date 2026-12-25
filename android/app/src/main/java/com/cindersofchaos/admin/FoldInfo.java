@@ -75,6 +75,7 @@ final class FoldInfo {
             {"Serviços", "sistema"},
             {"Servidor como usuário chaos", "sistema"},
             {"Túnel Cloudflare", "sistema"},
+            {"Site pela Cloudflare", "sistema"},
         };
         for (String[] r : rows) {
             SECTION_OF.put(r[0], r[1]);

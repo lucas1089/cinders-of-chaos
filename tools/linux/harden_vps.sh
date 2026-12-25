@@ -4,6 +4,7 @@
 #
 # usage: sudo tools/linux/harden_vps.sh --admin-user NAME [--lock-ssh [--key-login-tested]] [--server-dir DIR]
 #                                       [--site-dir DIR] [--cloudflare] [--ssh-port N] [--dry-run]
+#        sudo tools/linux/harden_vps.sh --site-cloudflare on|off [--dry-run]
 #
 #   --admin-user NAME   the account you log in with over SSH (it must be in the sudo group). Default: $SUDO_USER
 #   --lock-ssh          turn off password and root logins over SSH. Done only when it cannot lock you out:
@@ -15,7 +16,10 @@
 #   --site-dir DIR      the website folder (config.local.php); default: searched under /var/www
 #   --cloudflare        the website's @ / www records go through Cloudflare's proxy: Apache takes the visitor's address
 #                       from CF-Connecting-IP (mod_remoteip, Cloudflare's published ranges only), and the fail2ban
-#                       web jail stays off (it would ban Cloudflare's addresses, not the visitor's)
+#                       web jail stays off (it would ban Cloudflare's addresses, not the visitor's). A later run
+#                       without the option keeps it, --site-cloudflare off undoes it
+#   --site-cloudflare on|off   only that step (chaos-ctl.sh site-cloudflare, O1137): the Apache setting and the web
+#                       jail; no package, firewall, SSH or file mode is touched. "on" again fetches the ranges again
 #   --ssh-port N        default: the port sshd uses (sshd -T), else 22
 #   --dry-run           print every change and command, change nothing (no root needed)
 #
@@ -45,6 +49,7 @@ SSH_PORT=
 SERVER_DIR=
 SITE_DIR=
 CLOUDFLARE=0
+ONLY_CF=
 OPEN_TCP="80 443 7171 7172"
 LOCAL_ONLY="3306 3307 8090"
 WARN=0
@@ -63,9 +68,10 @@ while [ $# -gt 0 ]; do
 		--server-dir) SERVER_DIR=${2:-}; shift 2 ;;
 		--site-dir) SITE_DIR=${2:-}; shift 2 ;;
 		--cloudflare) CLOUDFLARE=1; shift ;;
+		--site-cloudflare) ONLY_CF=${2:-}; [[ $ONLY_CF =~ ^(on|off)$ ]] || die "--site-cloudflare on|off"; shift 2 ;;
 		--ssh-port) SSH_PORT=${2:-}; shift 2 ;;
 		--dry-run) DRY=1; shift ;;
-		-h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,/^set -euo/{/^#/p}' "$0"; exit 0 ;;
 		*) die "unknown option $1 (--help)" ;;
 	esac
 done
@@ -124,6 +130,99 @@ if [ -z "$SSH_PORT" ]; then
 	SSH_PORT=${SSH_PORT:-22}
 fi
 say "SSH port $SSH_PORT; open to the internet: $SSH_PORT (rate limited) $OPEN_TCP; local only: $LOCAL_ONLY"
+
+# ---------------------------------------------------------------- the website behind Cloudflare's proxy
+# used by the whole run (--cloudflare) and alone (--site-cloudflare)
+CF_CONF=/etc/apache2/conf-available/chaos-cloudflare.conf
+CF_LINK=/etc/apache2/conf-enabled/chaos-cloudflare.conf
+apache_changed=0
+if [ -z "$ONLY_CF" ] && [ -e "$R$CF_LINK" ]; then CLOUDFLARE=1; fi
+[ "$ONLY_CF" != on ] || CLOUDFLARE=1
+web_jail=0
+if [ -d "$R/etc/apache2" ] && [ "$CLOUDFLARE" = 0 ]; then
+	web_jail=1
+fi
+jail_conf() {
+	cat <<EOF
+# harden_vps.sh (docs/SECURITY_CHECKLIST.md). Unban: fail2ban-client set <jail> unbanip <address>
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 5
+banaction = ufw
+
+[sshd]
+enabled = true
+port = $SSH_PORT
+backend = systemd
+EOF
+	if [ "$web_jail" = 1 ]; then
+		cat <<'EOF'
+
+[chaos-site-forms]
+enabled = true
+port = http,https
+filter = chaos-site-forms
+logpath = /var/log/apache2/*access*.log
+backend = auto
+findtime = 10m
+maxretry = 30
+EOF
+	fi
+}
+write_jail() {
+	if write_file /etc/fail2ban/jail.d/chaos.local 0644 < <(jail_conf); then
+		run fail2ban-client -t
+		run systemctl enable fail2ban
+		run systemctl restart fail2ban
+	fi
+}
+# the visitor's address from CF-Connecting-IP; fails, and changes nothing, unless both range lists were fetched whole
+cloudflare_on() {
+	local v4 v6
+	local -a ranges
+	v4=$(curl -fsS --proto '=https' --max-time 20 https://www.cloudflare.com/ips-v4 2>/dev/null) || return 1
+	v6=$(curl -fsS --proto '=https' --max-time 20 https://www.cloudflare.com/ips-v6 2>/dev/null) || return 1
+	# a list holds ranges and nothing else, and none as wide as a big part of the internet
+	! printf '%s\n' "$v4" | grep -v '^$' | grep -Evq '^[0-9]{1,3}(\.[0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2])$' || return 1
+	! printf '%s\n' "$v6" | grep -v '^$' | grep -Evq '^[0-9a-fA-F:]+:[0-9a-fA-F:]*/(1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-8])$' || return 1
+	mapfile -t ranges < <(printf '%s\n%s\n' "$v4" "$v6" | grep -v '^$' | sort -u)
+	[ -n "$v4" ] && [ -n "$v6" ] || return 1
+	cf_conf() {
+		echo "# harden_vps.sh --cloudflare: the visitor's address from CF-Connecting-IP, from Cloudflare's ranges only"
+		echo "RemoteIPHeader CF-Connecting-IP"
+		printf 'RemoteIPTrustedProxy %s\n' "${ranges[@]}"
+	}
+	if write_file "$CF_CONF" 0644 < <(cf_conf); then apache_changed=1; fi
+	if [ ! -e "$R/etc/apache2/mods-enabled/remoteip.load" ]; then run a2enmod -q remoteip; apache_changed=1; fi
+	if [ ! -e "$R$CF_LINK" ]; then run a2enconf -q chaos-cloudflare; apache_changed=1; fi
+}
+
+if [ -n "$ONLY_CF" ]; then
+	[ -d "$R/etc/apache2" ] || die "no Apache on this machine (/etc/apache2): nothing changed"
+	if [ "$ONLY_CF" = on ]; then
+		old=$(mktemp)
+		was=0
+		[ ! -f "$R$CF_CONF" ] || cp "$R$CF_CONF" "$old"
+		[ ! -e "$R$CF_LINK" ] || was=1
+		cloudflare_on || { rm -f "$old"; die "could not fetch Cloudflare's address ranges (https://www.cloudflare.com/ips-v4 and ips-v6): nothing changed"; }
+		if [ "$apache_changed" = 1 ] && [ "$DRY" = 0 ] && ! apache2ctl configtest; then
+			# back to what was there: the next reload of Apache (a renewed certificate) must not meet a bad setting
+			if [ "$was" = 1 ]; then cat "$old" > "$R$CF_CONF"; else a2disconf -q chaos-cloudflare; fi
+			rm -f "$old"
+			die "Apache refused the new setting: put back, the website runs as before"
+		fi
+		rm -f "$old"
+	elif [ -e "$R$CF_LINK" ]; then
+		run a2disconf -q chaos-cloudflare
+		apache_changed=1
+	fi
+	[ "$apache_changed" = 0 ] || run systemctl reload apache2
+	# the web jail only where the hardening put its file
+	[ ! -f "$R/etc/fail2ban/jail.d/chaos.local" ] || write_jail
+	say "website behind Cloudflare: $ONLY_CF$([ "$DRY" = 1 ] && echo " (dry run: nothing changed)")"
+	exit 0
+fi
 
 # ---------------------------------------------------------------- 1. packages
 want=()
@@ -204,10 +303,6 @@ fi
 run ufw --force enable
 
 # ---------------------------------------------------------------- 4. fail2ban
-web_jail=0
-if [ -d "$R/etc/apache2" ] && [ "$CLOUDFLARE" = 0 ]; then
-	web_jail=1
-fi
 if write_file /etc/fail2ban/filter.d/chaos-site-forms.conf 0644 <<'EOF'
 # harden_vps.sh: POSTs to the website's login, register and recovery pages (Apache combined log), with or without
 # .php. The site limits failed logins itself (website/README.md "Passwords"); this stops floods before PHP.
@@ -216,44 +311,11 @@ failregex = ^<HOST> \S+ \S+ \[[^\]]+\] "POST /(?:index\.php/)?(?:login|register|
 ignoreregex =
 EOF
 then :; fi
-jail_conf() {
-	cat <<EOF
-# harden_vps.sh (docs/SECURITY_CHECKLIST.md). Unban: fail2ban-client set <jail> unbanip <address>
-[DEFAULT]
-bantime = 1h
-findtime = 10m
-maxretry = 5
-banaction = ufw
-
-[sshd]
-enabled = true
-port = $SSH_PORT
-backend = systemd
-EOF
-	if [ "$web_jail" = 1 ]; then
-		cat <<'EOF'
-
-[chaos-site-forms]
-enabled = true
-port = http,https
-filter = chaos-site-forms
-logpath = /var/log/apache2/*access*.log
-backend = auto
-findtime = 10m
-maxretry = 30
-EOF
-	fi
-}
-if write_file /etc/fail2ban/jail.d/chaos.local 0644 < <(jail_conf); then
-	run fail2ban-client -t
-	run systemctl enable fail2ban
-	run systemctl restart fail2ban
-fi
+write_jail
 [ "$web_jail" = 1 ] || say "web jail off ($([ "$CLOUDFLARE" = 1 ] && echo "--cloudflare" || echo "no Apache"))"
 
 # ---------------------------------------------------------------- 5. Apache
 if [ -d "$R/etc/apache2" ]; then
-	apache_changed=0
 	if write_file /etc/apache2/conf-available/chaos-security.conf 0644 <<'EOF'
 # harden_vps.sh: no version in headers and error pages, no TRACE. The PHP pages send their own security headers
 # (website/README.md "Web server"); "setifempty" adds the same values to static files only, never a second copy.
@@ -273,20 +335,7 @@ EOF
 	if [ ! -e "$R/etc/apache2/mods-enabled/headers.load" ]; then run a2enmod -q headers; apache_changed=1; fi
 	if [ ! -e "$R/etc/apache2/conf-enabled/chaos-security.conf" ]; then run a2enconf -q chaos-security; apache_changed=1; fi
 	if [ "$CLOUDFLARE" = 1 ]; then
-		mapfile -t ranges < <( (curl -fsS --max-time 20 https://www.cloudflare.com/ips-v4; echo
-			curl -fsS --max-time 20 https://www.cloudflare.com/ips-v6) 2>/dev/null | grep -E '^[0-9a-fA-F:.]+/[0-9]{1,3}$' | sort -u || true)
-		if [ ${#ranges[@]} -eq 0 ]; then
-			warn "could not fetch Cloudflare's address ranges (https://www.cloudflare.com/ips-v4): mod_remoteip not set"
-		else
-			cf_conf() {
-				echo "# harden_vps.sh --cloudflare: the visitor's address from CF-Connecting-IP, from Cloudflare's ranges only"
-				echo "RemoteIPHeader CF-Connecting-IP"
-				printf 'RemoteIPTrustedProxy %s\n' "${ranges[@]}"
-			}
-			if write_file /etc/apache2/conf-available/chaos-cloudflare.conf 0644 < <(cf_conf); then apache_changed=1; fi
-			if [ ! -e "$R/etc/apache2/mods-enabled/remoteip.load" ]; then run a2enmod -q remoteip; apache_changed=1; fi
-			if [ ! -e "$R/etc/apache2/conf-enabled/chaos-cloudflare.conf" ]; then run a2enconf -q chaos-cloudflare; apache_changed=1; fi
-		fi
+		cloudflare_on || warn "could not fetch Cloudflare's address ranges (https://www.cloudflare.com/ips-v4): mod_remoteip not set"
 	fi
 	if [ "$apache_changed" = 1 ]; then
 		run apache2ctl configtest
