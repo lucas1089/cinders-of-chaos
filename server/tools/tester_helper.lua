@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 91
+HELPER_VERSION = 92
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7955,19 +7955,49 @@ local function pathsDetour(player, probe, list, inside)
 	return nil, string.format("no path (%d tried)", tried)
 end
 
+-- O1134 (v92): the path's monsters a bot has read are named again while they live, wherever the bot went (live run 2026-12-25: a Ranger read
+-- seven, and none stood within 8 tiles of it after the path's end). bot name -> {sid, ids}; another path forgets the ones before
+T.pathsRead = T.pathsRead or {}
 local function pathsMonsters(X, player)
 	local okS, specs = pcall(Game.getSpectators, player:getPosition(), false, false, 8, 8, 6, 6)
-	local rows = {}
-	for _, c in ipairs(okS and specs or {}) do
-		if #rows >= 16 then
-			break
+	local rows, listed = {}, {}
+	local read = T.pathsRead[player:getName()] or {ids = {}}
+	local function add(c)
+		local id = c:getId()
+		if #rows >= 16 or listed[id] then
+			return
 		end
-		if c:isMonster() and not c:getMaster() then
-			local tag = X.mon and X.mon[c:getId()]
-			rows[#rows + 1] = {id = c:getId(), name = c:getName(), max = c:getMaxHealth(), hp = tag and tag.hp or nil, sid = tag and tag.sid or nil,
-				elite = tag and tag.elite or nil}
+		listed[id] = true
+		local tag = X.mon and X.mon[id]
+		rows[#rows + 1] = {id = id, name = c:getName(), max = c:getMaxHealth(), hp = tag and tag.hp or nil, sid = tag and tag.sid or nil,
+			elite = tag and tag.elite or nil}
+		if tag and tag.sid then
+			if read.sid ~= tag.sid then
+				read.sid, read.ids = tag.sid, {}
+			end
+			read.ids[#read.ids + 1] = id
 		end
 	end
+	local before = {}
+	for _, id in ipairs(read.ids) do
+		local m = #before < 12 and Monster(id) or nil
+		if m and m:getHealth() > 0 then
+			before[#before + 1] = m
+		end
+	end
+	read.ids = {}
+	for _, m in ipairs(before) do
+		add(m)
+		if not (X.mon and X.mon[m:getId()]) then
+			read.ids[#read.ids + 1] = m:getId()
+		end
+	end
+	for _, c in ipairs(okS and specs or {}) do
+		if c:isMonster() and not c:getMaster() then
+			add(c)
+		end
+	end
+	T.pathsRead[player:getName()] = read
 	return rows
 end
 

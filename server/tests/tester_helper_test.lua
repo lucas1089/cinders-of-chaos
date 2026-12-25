@@ -5832,6 +5832,23 @@ do
 	talks["!tester"].onSay(tp, "!tester", "paths mon #70")
 	m = last(tp)
 	check(m:find('"mon":[', 1, true) and m:find('"name":"ash ghoul"', 1, true) and m:find('"sid":9', 1, true), "paths mon: the tag on the monster: " .. m)
+	-- O1134 (v92): a monster of the path once read is named again out of sight and after the end, and never once dead
+	check(HELPER_VERSION >= 92, "the helper is version 92 or later (O1134: paths mon by id)")
+	local specs0, monster0, alive = Game.getSpectators, Monster, true
+	Monster = function(id) return alive and id == mob.id and mob or nil end
+	Game.getSpectators = function() return {tp} end
+	talks["!tester"].onSay(tp, "!tester", "paths mon #71")
+	check(last(tp):find('"name":"ash ghoul"', 1, true) and last(tp):find('"sid":9', 1, true), "paths mon: out of sight, still named: " .. last(tp))
+	local tag0 = X.mon[mob.id]
+	X.mon[mob.id] = nil
+	for n = 72, 73 do
+		talks["!tester"].onSay(tp, "!tester", "paths mon #" .. n)
+		check(last(tp):find('"name":"ash ghoul"', 1, true) and not last(tp):find('"sid":9', 1, true), "paths mon: after the end, untagged: " .. last(tp))
+	end
+	alive = false
+	talks["!tester"].onSay(tp, "!tester", "paths mon #74")
+	check(not last(tp):find("ash ghoul", 1, true), "paths mon: a dead one is gone: " .. last(tp))
+	X.mon[mob.id], Game.getSpectators, Monster = tag0, specs0, monster0
 	-- O1134 (v91): the gold ledger names the script behind every move
 	check(HELPER_VERSION >= 91, "the helper is version 91 or later (O1134: paths ledger)")
 	check(H.parsePaths("ledger on").kind == "on" and not H.parsePaths("ledger") and H.pathsTestOnly("ledger"), "paths ledger on | off, closed only")

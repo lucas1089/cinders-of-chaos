@@ -523,6 +523,11 @@ local function spawnMore(s, name, pos, count, tier, delay)
 				if t and ChaosApplyTier then
 					pcall(ChaosApplyTier, m, t)
 				end
+				-- O1134: the hunt's pace (health, experience, loot), as its own monsters have it. The pace layer leaves a
+				-- monster made by a script alone, so a called one paid its whole stock loot, about 30 kills of the hunt.
+				if ChaosPace and ChaosPace.apply then
+					pcall(ChaosPace.apply, m, true)
+				end
 				tagMonster(live, m)
 				X.mon[m:getId()].extra = true
 				live.extrasAlive = live.extrasAlive + 1
