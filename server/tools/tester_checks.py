@@ -13626,6 +13626,7 @@ PATHS_LATE = 180.0
 PATHS_END_WAIT = 10.0    # seconds for the path to end after `paths expire path` (the tick is 1 s)
 PATHS_GOLD_MIN_S = 120   # seconds of hunting under which the gold an hour is only reported, not judged (one coin pile is most of a minute)
 PATHS_HUNT_MIN = 125.0   # O1134: seconds the hunt lasts at least, so the gold is judged (live run 2026-12-25: 8 kills in 15 to 42 s, no gold judged)
+PATHS_LOOT = ('autoloot', 'autosell')   # the scripts that pay a hunt's coins and sold loot (the ledger of helper v91)
 PATHS_LEFT_TOL = 5       # seconds the HUD's time left may lag the session's end
 PATHS_PROOF_KILLS = 5    # kills on the path a PASS needs (live run 2026-12-11 passed on 0 kills: the bot had died at once)
 PATHS_MON_WAIT = 20.0    # seconds the check looks for a monster of the path round the bot (its health multiplier read) before it gives up
@@ -13812,9 +13813,31 @@ def paths_health_problems(during, after, session):
     return faults, len(mine), sum(1 for r in mine if r.get('id') in later)
 
 
-def paths_reward_problems(st_in, st_hunt, st_end, seconds):
+def paths_ledger(answer):
+    """(rows, goblin) of a `paths ledger off` answer, (None, 0) from a helper before v91"""
+    led = (answer or {}).get('ledger') if isinstance(answer, dict) else None
+    if not isinstance(led, dict) or 'goblin' not in led:
+        return None, 0
+    rows = led.get('rows')
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else [], int(led.get('goblin') or 0)
+
+
+def paths_ledger_text(rows, goblin, gained, kills, seconds):
+    """where the gold of the hunt came from and went, the largest first; `carried` what no script moved (coins picked up)"""
+    parts = ['%s %+d%s' % (r.get('s'), int(r.get('gain') or 0) - int(r.get('loss') or 0), ' in %d' % int(r.get('n') or 0)) for r in rows[:6]]
+    rest = gained - sum(int(r.get('gain') or 0) - int(r.get('loss') or 0) for r in rows)
+    if rest:
+        parts.append('carried %+d' % rest)
+    if goblin:
+        parts.append('a treasure goblin held %d of it' % goblin)
+    return 'gold %+d in %d s, %d kill(s): %s' % (gained, seconds, kills, ', '.join(parts) or 'none moved')
+
+
+def paths_reward_problems(st_in, st_hunt, st_end, seconds, ledger=None):
     """[fault] of the rewards: the bonuses within the caps, the experience multiplier 1 + e%, the gold an hour of the path within limit x the
-    curve (the coffer's coins taken out when one came); (faults, notes)"""
+    curve (the coffer's coins taken out when one came); (faults, notes). ledger: (rows, goblin) of paths_ledger (O1134): the gold of the
+    hunt is then what the loot paid (PATHS_LOOT, coins picked up), without the goblin's hoard, which comes once in a path of 30 minutes and
+    which wandering_paths_model.py counts over them; a purchase or a one-off reward of another system neither hides nor makes a fault"""
     faults, notes = [], []
     s = (st_hunt or {}).get('session') or {}
     c = (st_hunt or {}).get('cfg') or {}
@@ -13827,6 +13850,10 @@ def paths_reward_problems(st_in, st_hunt, st_end, seconds):
     gained = int((st_end or {}).get('money') or 0) - int((st_in or {}).get('money') or 0)
     if s.get('coffer') and s.get('cofferAt') is None:
         gained -= int(s.get('cofferGold') or 0)
+    rows, goblin = ledger or (None, 0)
+    if rows is not None:
+        gained -= sum(int(r.get('gain') or 0) - int(r.get('loss') or 0) for r in rows)   # what no script moved: coins picked up
+        gained += sum(int(r.get('gain') or 0) for r in rows if r.get('s') in PATHS_LOOT) - goblin
     curve, limit = float((st_hunt or {}).get('curveNow') or 0), float(c.get('limit') or 1.5)
     if seconds <= 0 or curve <= 0:
         return faults, notes + ['no gold rate (no hunt time)']
@@ -14015,6 +14042,7 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
         faults.append('the refused reroll took %d gold' % (int(st.get('money') or 0) - int(after.get('money') or 0)))
     # the path
     walked = int((st.get('store') or {}).get('walked') or 0)
+    await io.helper('paths ledger on', 'paths', ANSWER)   # O1134: every move of gold from here on named by its script
     act, hud = await paths_ask(io, 'enter')
     st_in = await paths_state(io)
     if act != 'hud' or not isinstance(st_in, dict) or not st_in.get('session'):
@@ -14095,6 +14123,19 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
         faults.append('the path ended during the hunt after %d kill(s) in %d s: %s; no proof of the hunt' % (trace['kills'], seconds, why))
         return paths_result(key, name, cls, faults, notes, fb, bought, prices, trace)
     session = st_hunt['session']
+    pause = getattr(io, 'pause_rotation', None)   # O1134: a Ranger killed all eight monsters read before the look after the end
+    if pause:
+        pause(name, True)
+    try:
+        return await paths_end(io, name, cls, level, faults, notes, fb, bought, prices, trace, st_in, st_hunt, during, seconds, session, pause)
+    finally:
+        if pause:
+            pause(name, False)
+
+
+async def paths_end(io, name, cls, level, faults, notes, fb, bought, prices, trace, st_in, st_hunt, during, seconds, session, pause):
+    """the end of the path, its proofs and the walk back; the attack spells pause until the monsters are read again"""
+    key = 'wandering_paths'
     # the end at its time: the 30 minutes not waited out
     await io.helper('paths expire path', 'paths', ANSWER)
     fb.append('paths expire path (TEST ONLY: the 30 minutes not waited out)')
@@ -14104,7 +14145,13 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
     elif int((st_end.get('store') or {}).get('active') or 0) != 0:
         faults.append('the path ended and the active storage holds %s' % (st_end.get('store') or {}).get('active'))
     mon = await io.helper('paths mon', 'paths', ANSWER)
+    if pause:
+        pause(name, False)
     later = (mon or {}).get('mon') or [] if isinstance(mon, dict) else []
+    ledger = paths_ledger(await io.helper('paths ledger off', 'paths', ANSWER))
+    if ledger[0] is not None:
+        gained = int((st_end or {}).get('money') or 0) - int(st_in.get('money') or 0)
+        trace['gold'] = paths_ledger_text(ledger[0], ledger[1], gained, trace['kills'], seconds)
     hf, tagged, seen = paths_health_problems(during, later, session)
     faults += hf
     trace['tagged'], trace['seen'] = tagged, seen
@@ -14118,7 +14165,7 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
         faults.append(why)
     elif trace.get('detours'):
         notes.append('%d detour(s) round a monster with no way to it' % trace['detours'])
-    rf, rn = paths_reward_problems(st_in, st_hunt, st_end, seconds)
+    rf, rn = paths_reward_problems(st_in, st_hunt, st_end, seconds, ledger)
     faults += rf
     notes += rn
     # a second roll, the offer's lapse, a path left by the window. O973: the path ends where it was walked; the window answers only next to
@@ -14193,6 +14240,8 @@ def paths_head(bought, prices, trace):
     if trace is not None:
         head += '; %d kill(s) in %d s, %s monster(s) of the path checked, %s after its end' % (
             trace.get('kills', 0), trace.get('secs', 0), trace.get('tagged', 0), trace.get('seen', 0))
+        if trace.get('gold'):
+            head += '; ' + trace['gold']
     return head
 
 

@@ -3730,7 +3730,7 @@ end
 -- gold" refusal), `release` gives it back. While wandering_paths_config.lua enabled = false every answer is {err = "wandering paths off"}.
 H.COMMANDS.altar = true
 H.COMMANDS.paths = true
-H.PATHS_USAGE = "usage: paths [state | path | mon | camp | expire offer | expire path | hold | release]"
+H.PATHS_USAGE = "usage: paths [state | path | mon | camp | ledger on | ledger off | expire offer | expire path | hold | release]"
 H.PATHS_OFF = "wandering paths off"
 H.PATHS_REACH = 4
 
@@ -3746,12 +3746,64 @@ function H.parsePaths(arg)
 	if a == "expire" and #words == 2 and (b == "offer" or b == "path") then
 		return {what = "expire", kind = b}
 	end
+	if a == "ledger" and #words == 2 and (b == "on" or b == "off") then
+		return {what = "ledger", kind = b}
+	end
 	return nil, H.PATHS_USAGE
+end
+
+-- O1134 (v91) `paths ledger on | off`: which script moved the bot's gold while the check hunted. The name of a move is the first file of the
+-- call stack (nearest first) that is neither this helper nor the shared payment code
+H.LEDGER_SKIP = {["zz_tester_helper"] = true, ["tester_helper"] = true, ["chaos_pay"] = true, ["chaos_constants"] = true}
+
+function H.goldSource(stack)
+	for _, src in ipairs(stack or {}) do
+		local file = tostring(src):match("([%w_%-]+)%.lua$")
+		if file and not H.LEDGER_SKIP[file] then
+			return file
+		end
+	end
+	return "engine"
+end
+
+-- one move of gold: {gain, loss, n, max (the largest gain)} per source
+function H.ledgerAdd(led, source, delta)
+	delta = tonumber(delta) or 0
+	if delta == 0 then
+		return
+	end
+	local r = led[source]
+	if not r then
+		r = {gain = 0, loss = 0, n = 0, max = 0}
+		led[source] = r
+	end
+	r.n = r.n + 1
+	if delta > 0 then
+		r.gain, r.max = r.gain + delta, math.max(r.max, delta)
+	else
+		r.loss = r.loss - delta
+	end
+end
+
+-- the ledger as rows, the largest move first: {{s, gain, loss, n, max}, ...}
+function H.ledgerRows(led)
+	local rows = {}
+	for s, r in pairs(led or {}) do
+		rows[#rows + 1] = {s = s, gain = r.gain, loss = r.loss, n = r.n, max = r.max}
+	end
+	table.sort(rows, function(a, b)
+		local x, y = a.gain + a.loss, b.gain + b.loss
+		if x ~= y then
+			return x > y
+		end
+		return a.s < b.s
+	end)
+	return rows
 end
 
 -- the closed-only words: they change the bot's own path, offer or gold, or move the bot (O977 `camp`: the retreat to the path's arrival)
 function H.pathsTestOnly(what)
-	return what == "expire" or what == "hold" or what == "release" or what == "camp"
+	return what == "expire" or what == "hold" or what == "release" or what == "camp" or what == "ledger"
 end
 
 -- O985 (helper v68): `!tester campaign [state | seal | open | go X Y Z | act N]`, the campaign world for the whole-world walk (tester_worldwalk.py):

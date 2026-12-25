@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 90
+HELPER_VERSION = 91
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7971,6 +7971,97 @@ local function pathsMonsters(X, player)
 	return rows
 end
 
+-- O1134 (v91): the gold ledger of `paths ledger on | off`. Every script pays through the bank balance or the carried coins, so the three engine
+-- methods are wrapped once (TEST ONLY; a bot without an open ledger passes straight through) and the caller's file names the source. The
+-- treasure goblin's hoard reaches the bank as the coins of any corpse, so its size is read where the goblin fills its corpse
+T.ledgers = T.ledgers or {} -- bot name -> {rows = {}, goblin = gold}
+do -- its own block: the file is near Lua's limit of 200 locals
+local COINS = {[2148] = 1, [2152] = 100, [2160] = 10000}
+
+local function callers()
+	local out = {}
+	for level = 3, 14 do
+		local info = debug and debug.getinfo and debug.getinfo(level, "S")
+		if not info then
+			break
+		end
+		if info.source and info.source:sub(1, 1) == "@" then
+			out[#out + 1] = info.source
+		end
+	end
+	return out
+end
+
+local function ledgerOf(player)
+	if next(T.ledgers) == nil then
+		return nil
+	end
+	local ok, name = pcall(function() return player:getName() end)
+	return ok and T.ledgers[name] or nil
+end
+
+local function coinsIn(corpse)
+	local sum = 0
+	for _, item in ipairs(corpse:getItems() or {}) do
+		sum = sum + (COINS[item:getId()] or 0) * item:getCount()
+	end
+	return sum
+end
+
+function T.wrapGold(class, goblin)
+	T.goldWraps = T.goldWraps or {}
+	local W = T.goldWraps
+	local function wrap(key, make)
+		local old = class and class[key]
+		if type(old) == "function" and old ~= W[key] then
+			W[key] = make(old)
+			class[key] = W[key]
+		end
+	end
+	if type(class) == "table" then
+		wrap("setBankBalance", function(old)
+			return function(self, value, ...)
+				local led = ledgerOf(self)
+				if led then
+					H.ledgerAdd(led.rows, H.goldSource(callers()), (tonumber(value) or 0) - (self:getBankBalance() or 0))
+				end
+				return old(self, value, ...)
+			end
+		end)
+		for key, sign in pairs({addMoney = 1, removeMoney = -1}) do
+			wrap(key, function(old)
+				return function(self, amount, ...)
+					local led = ledgerOf(self)
+					local src = led and H.goldSource(callers())
+					local got = old(self, amount, ...)
+					if led and got ~= false then
+						H.ledgerAdd(led.rows, src, sign * (tonumber(amount) or 0))
+					end
+					return got
+				end
+			end)
+		end
+	end
+	if type(goblin) == "table" and type(goblin.fillCorpse) == "function" and goblin.fillCorpse ~= W.fillCorpse then
+		local old = goblin.fillCorpse
+		W.fillCorpse = function(corpse, st, owner, ...)
+			local led = owner and ledgerOf(owner)
+			if not led then
+				return old(corpse, st, owner, ...)
+			end
+			local okB, before = pcall(coinsIn, corpse)
+			local a, b = old(corpse, st, owner, ...)
+			local okA, after = pcall(coinsIn, corpse)
+			if okB and okA then
+				led.goblin = (led.goblin or 0) + math.max(0, after - before)
+			end
+			return a, b
+		end
+		goblin.fillCorpse = W.fillCorpse
+	end
+end
+end
+
 function commands.paths(player, arg)
 	local want, usage = H.parsePaths(arg)
 	if not want then
@@ -8025,6 +8116,14 @@ function commands.paths(player, arg)
 		extra.released = held
 	elseif want.what == "mon" then
 		extra.mon = pathsMonsters(X, player)
+	elseif want.what == "ledger" and want.kind == "on" then
+		T.wrapGold(rawget(_G, "Player"), rawget(_G, "ChaosTreasureGoblin"))
+		T.ledgers[name] = {rows = {}, goblin = 0}
+		extra.ledger = {on = true}
+	elseif want.what == "ledger" then
+		local led = T.ledgers[name]
+		T.ledgers[name] = nil
+		extra.ledger = {rows = led and H.ledgerRows(led.rows) or nil, goblin = led and led.goblin or nil}
 	elseif want.what == "camp" then
 		-- v66 (O977, TEST ONLY): the retreat of a bot at low health that holds a path: to the path's arrival (its camp, inside the area by
 		-- P.camp), never to the temple. The flee of the bots was the helper's `town` teleport: live run 2026-12-11 (fifth), a Mystic at 9 %

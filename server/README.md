@@ -49311,6 +49311,11 @@ a second offer with a new seed, a lapsed offer (`paths expire offer`) not sold, 
 Proof: a PASS needs PATHS_PROOF_KILLS (5) kills on the path, one of its monsters read with the health factor and read again after the end.
 The hunt lasts at least PATHS_HUNT_MIN (125) seconds, so the gold an hour is judged (from PATHS_GOLD_MIN_S, 120), and stops with monsters of the path in
 sight (live run 2026-12-25: 8 kills in 15 to 42 s, no gold judged, and a Mystic had left no monster to read; O1134).
+`!tester paths ledger on` / `ledger off` (helper v91, TEST ONLY, closed test mode) keeps the bot's gold ledger while it hunts: the script behind
+every move of bank or carried gold, and the hoard of a treasure goblin. The verdict shows it. The gold an hour is judged on what the loot paid
+(`autoloot`, `autosell`, coins picked up) without the goblin's hoard, which comes at most once in a path of 30 minutes and which
+`wandering_paths_model.py` counts over them. A purchase no longer hides gold (live run 51724930019: a Mystic at 6,220,057 an hour and a Warrior that
+lost 183,695, neither with a reason). The bot's attack spells pause between the end of the path and the second look at its monsters.
 A path that ends during the hunt (the bot died, or left the area) is a FAIL.
 O971 (live run 2026-12-11, SKIP "the hunt's spawn was empty"): the bot stood 240 s in the hunt's camp, because the v62 guide looked for monsters in the
 8 x 6 window round the bot only. Helper v63 searches the whole area (every floor of its box) and walks to the nearest monster on the bot's floor;
