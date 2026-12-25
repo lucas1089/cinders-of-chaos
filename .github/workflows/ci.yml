@@ -1965,6 +1965,8 @@ jobs:
           python3 -I tools/forge/players_test.py
           # dungeons, the raid, invasions and mini-events (O1150): the store, a new dungeon and faction under the server's tests
           python3 -I tools/forge/groups_test.py
+          # cutscenes on a timeline (O1151): the store, new scenes under the server's tests, the page's player against the client's maths
+          python3 -I tools/forge/cutscene_test.py
           # robots that play a map or a fight on the Forge's test server (O1148): the helper on a fake game, the typical numbers, the report
           python3 -I tools/forge/robots_test.py
           python3 -I tools/forge/publish_test.py

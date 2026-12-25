@@ -260,6 +260,13 @@
     g.globalAlpha = 1;
   }
   E.drawItem = drawItem; E.drawTile = drawTile;
+  /** a piece of the open map on another canvas (the stage of a cutscene): w x h tiles from x0, y0 */
+  E.piece = (g, x0, y0, z, w, h, s, now) => {
+    if (!E.map || !E.cat) return; const floors = [], list = []; for (let f = Math.min(15, z <= 7 ? 7 : z + 2); f >= z; f--) floors.push(f);
+    for (const f of floors) for (let cy = y0 >> 5; cy <= (y0 + h + 4) >> 5; cy++) for (let cx = x0 >> 5; cx <= (x0 + w + 4) >> 5; cx++) list.push([cx, cy, f]);
+    fetchChunks(list).catch(() => {});
+    for (const f of floors) for (let y = y0 - f + z; y < y0 + h + 3; y++) for (let x = x0 - f + z; x < x0 + w + 3; x++) { const t = get(x, y, f); if (t && t[2].length) drawTile(g, t, (x - x0 + f - z) * s, (y - y0 + f - z) * s, x, y, f, s, now); }
+  };
   E.screen = (x, y) => { const s = E.cam.tile, c = E.canvas; return [Math.round((x - E.cam.x) * s + c.w / 2), Math.round((y - E.cam.y) * s + c.h / 2)]; };
   E.tileAt = (mx, my) => { const s = E.cam.tile, c = E.canvas; return [Math.floor((mx - Math.round(c.w / 2)) / s + E.cam.x), Math.floor((my - Math.round(c.h / 2)) / s + E.cam.y)]; };
   function visible(pad) { const s = E.cam.tile, c = E.canvas, a = E.tileAt(0, 0), b = E.tileAt(c.w, c.h); return [Math.max(0, a[0] - 1), Math.max(0, a[1] - 1), Math.min(65535, b[0] + (s < 10 ? 0 : pad)), Math.min(65535, b[1] + (s < 10 ? 0 : pad))]; }

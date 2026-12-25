@@ -50075,9 +50075,18 @@ both languages, actors on the scene before they move or speak, length at most 60
 `rift_tremor` (5 s: a shake, a demon rises, one word). They use stock looks and effects. No quest calls them yet: the
 owner picks where each plays.
 
+**A scene that plays by itself (O1151, `cutscene_when.lua`).** `when = {on = MOMENT, of = VALUE}` in the config, only with
+`once = true`: `login` (the first login), `level` (`of` = the level; a level jumped over counts), `zone` (the zone id, when its
+waypoint opens), `act` (the act id, when it ends), `boss` (the act boss's name, for the players with the credit). The
+campaign's moments come from `campaign.lua` `unlock`, `completeAct` and `onBossDeath` through `ChaosWrapChain`. The scene
+starts `whenWaitMs` (3 s) after the moment and tries again while the player fights or another scene plays, for at most
+`whenForMs` (3 min). A character past the moment does not see it. `nextIndex` is the next free scene number and only grows: the
+number of a scene taken out still marks who saw it. The Forge edits scenes on a timeline (`tools/forge/README.md` "Cutscenes (O1151)").
+
 `tests/cutscene_test.lua` (the config, the checks, the wire in both languages, the seen bits, the timing, the engine
 file on a mock: speed, damage, skip, done, clock, logout, the staff command, the opcode); client
-`game_cutscenes/cutscenelogic_test.lua`.
+`game_cutscenes/cutscenelogic_test.lua`; `tests/cutscene_when_test.lua` (the moments, the campaign's hooks on a mock, the wait
+in a fight, every zone, act and boss a scene names is in `campaign_world.json`).
 
 ## Fourteen old monsters (O1106) (`data/monster/monsters/chaos/*.xml`, `tools/tune_monsters.py` RETURN_BAND)
 

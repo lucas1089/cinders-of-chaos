@@ -511,6 +511,25 @@ Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o qu
 - **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
 - `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
 
+### Cutscenes (O1151)
+
+A aba **Cutscenes** monta uma cena numa linha do tempo. O palco toca a cena como o cliente toca.
+
+1. Escolha uma cena, ou um modelo em **Nova cena**: vazia, chegada a um lugar, alguém fala com você, o chefe aparece.
+2. Ponha passos no ponto da linha: faixas pretas, escurecer, tremer, câmera, legenda, figura, andar, virar, falar, sumir e efeito.
+3. Arraste um bloco para mudar a hora dele. Puxe a ponta direita para mudar a duração. As setas do teclado movem 0,1 segundo e Delete tira o passo.
+4. Clique no palco para escolher o lugar do passo selecionado. O lugar vai até 7 tiles para o lado e 5 para cima ou para baixo do jogador.
+5. Em **Quando toca**, escolha o momento: primeira entrada, um nível, uma zona descoberta, o fim de um ato ou o chefe de um ato vencido. Sem momento, só o comando `/cutscene CHAVE` toca a cena.
+
+- **Sobre o mapa aberto** põe a cena no lugar que você está olhando no Editor.
+- **Aparência de** copia a aparência de um monstro ou NPC.
+- Toda fala pede inglês e português. A cena precisa terminar com a câmera no jogador, sem faixas e com a tela clara.
+- Uma cena com momento toca uma vez por personagem. Quem já passou do momento não a vê.
+- São 30 números de cena. O número de uma cena tirada não volta a ser usado, porque ele marca quem já viu.
+
+Para ver no jogo, grave, abra **Testar no jogo** e digite `/cutscene CHAVE`.
+Partes: `core/cutscene_store.py`, `sceneplay.lua`, `static/cutscenes.js`, `static/cutscene_play.js`. Teste: `python3 -I tools/forge/cutscene_test.py`.
+
 ### Raides e eventos (O1150)
 
 A aba **Raides e eventos** edita o conteúdo de grupo. O desenho das salas, os tempos e as ondas saem das regras do próprio servidor.

@@ -36,6 +36,7 @@ READERS = {'shellcheck', 'grep', 'ls', 'cat', 'git', 'cp', 'mv', 'rm', 'echo', '
 VIA = {
     'tools/ci/ui_tour_login_test.lua': 'tools/ci/ui_tour_test.sh',
     'tools/forge/editor_core_test.js': 'tools/forge/editor_test.py',
+    'tools/forge/cutscene_test.js': 'tools/forge/cutscene_test.py',
     'server/tools/chaoslogintail_test.cpp': 'server/tools/login_tail_patch_test.py',
 }
 # glob -> why no workflow runs it
