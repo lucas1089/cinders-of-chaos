@@ -110,6 +110,7 @@ class Edge:
 
 async def run(args):
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.load_cert_chain(args.cert, args.key)
     edge = Edge(args.to, args.ip, args.delay_ms / 1000)
     server = await asyncio.start_server(edge.serve, *args.listen, ssl=ctx, limit=HEAD_LIMIT)

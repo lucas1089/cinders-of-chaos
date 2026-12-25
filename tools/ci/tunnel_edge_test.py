@@ -95,6 +95,7 @@ class Live(unittest.TestCase):
 
     def connect(self, port):
         ctx = ssl.create_default_context(cafile=self.crt)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         s = ctx.wrap_socket(socket.create_connection(('127.0.0.1', port), 10), server_hostname='play.localtest')
         self.addCleanup(s.close)
         s.sendall(ASK)
