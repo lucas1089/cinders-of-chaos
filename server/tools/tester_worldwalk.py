@@ -1215,9 +1215,18 @@ async def camp_supplies(io, ex, state, shop, record):
     if state.get('gear_unworn') and io.alive():
         await wear_bought(io, state, record)   # bought on an earlier trip and still in the bag
     if shop.get('gambler') and io.alive():
+        started = io.now()
         how = await story_gear(io, ex, state, shop['gambler'], record, shop.get('mana_target', 300))
         if how != 'foot':
-            return 'gambler ' + how
+            # A blocked optional vendor must not end a hunt or count as a purchase.
+            # Preserve disconnections, escapes and confirmed map failures.
+            if (how not in ('no path', 'far', 'stuck') or not io.alive()
+                    or state.get('teleports') or fled_since(io, started)):
+                return 'gambler ' + how
+            record['gear'][-1]['blocked'] = how
+            level = getattr(bot_of(io), 'level', None)
+            if isinstance(level, int):
+                state['gear_at'] = max(state['gear_at'], level)
     return await camp_potions(io, ex, state, shop, record)
 
 

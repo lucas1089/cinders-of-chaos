@@ -12422,6 +12422,9 @@ Shield users budget the Loot Buyer stop against the full planned mana refill, an
 required stack. A cut before departure retains the preparation count in the potion report.
 The offline replica snapshots the same-floor tiles in combat range in coordinate order.
 Each simulated step checks at most 81 tiles for approaching monsters and each kill checks at most 121.
+A temporary path failure at the optional Gambler is recorded under gear.blocked. The bot continues with
+the apothecary check without claiming any equipment. A confirmed missing route, flee, disconnect or
+required apothecary failure still interrupts the trip.
 When the story bot stops renewing its mana shield for lack of potions, low mana alone no longer triggers
 a walking retreat. Health and nearby enemies still do. The supply role stays unchanged and the mana rule
 resumes when shield upkeep resumes.

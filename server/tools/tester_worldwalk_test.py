@@ -2294,6 +2294,32 @@ gb2.level = 39
 st2 = W.new_state([], {})
 eq((asyncio.run(W.story_gear(gb2, gb2, st2, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, {})), gb2.reqs), ('foot', []), 'under 40: no trip')
 
+# Run 51802867597: Tester Aai reached town at 134 but could not approach the optional Gambler.
+_npc_leg, _camp_potions = W.npc_leg, W.camp_potions
+try:
+    async def _blocked_vendor(io, ex, state, npc):
+        io.level = 134
+        return _blocked_reason
+
+    async def _apothecary(io, ex, state, shop, record):
+        record['tried_apothecary'] = True
+        return 'apothecary no path'
+
+    W.npc_leg, W.camp_potions = _blocked_vendor, _apothecary
+    for _blocked_reason, _expected in [('no path', 'apothecary no path'), ('fled', 'gambler fled'),
+                                        ('gone', 'gambler gone'), (W.NO_WAY, 'gambler ' + W.NO_WAY)]:
+        _guest = GearBot(Map(), 'Blocked')
+        _guest.level = 127
+        _st, _rec = W.new_state([], {}), {}
+        _how = asyncio.run(W.camp_supplies(_guest, _guest, _st, {'gambler': {'n': 'M'}}, _rec))
+        eq(_how, _expected, 'optional shop blockage keeps mandatory shop failure visible')
+        eq(bool(_rec.get('tried_apothecary')), _blocked_reason == 'no path', 'no shopping after interruption')
+        if _blocked_reason == 'no path':
+            eq((_rec['gear'][0].get('blocked'), _st['gear_at'], _guest.reqs), ('no path', 134, []),
+               'keep the reason, no imaginary purchase or immediate repeat')
+finally:
+    W.npc_leg, W.camp_potions = _npc_leg, _camp_potions
+
 # Run 49992616245: leveling up 40 -> 49 on the walk to town must advance gear_at to 49 so gear_due does not fire again at once.
 class LevelingGearBot(GearBot):
     level = 40

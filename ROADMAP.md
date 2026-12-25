@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. No [lote isolado do Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51802867597), 13 de 15 personagens receberam o crédito de Velkara. Um morreu e outro parou ao não alcançar o Gambler. Agora o bot registra o bloqueio temporário desse vendedor opcional e continua a verificação da botica. Fuga, desconexão e ausência confirmada de rota ainda interrompem a viagem.
+
 - F1. Na [volta do Poço de Brenmoor](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51823086544), o Mystic repetiu nove recuos de uma casa a partir de 40209,41675,8. Quando ele deixa de manter o escudo por falta de poções, o recuo passa a considerar vida e inimigos próximos. A compra de mana e o recuo com escudo mantido continuam iguais.
 
 - F1. No [lote do Ato I](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51802867597), quatro personagens pararam sem rota, dois por distância e dois por falta de progresso. Na simulação as oito posições tinham saída. Um teste reproduziu a desistência após dois avanços interrompidos. Agora o bot pode recalcular ao reduzir em oito casas a melhor distância no andar do objetivo. As etapas travadas guardam os dados do trajeto e da mochila.
