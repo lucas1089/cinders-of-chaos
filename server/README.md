@@ -8951,6 +8951,8 @@ vocation; `needlearn="0"`, so existing characters have it at the next login afte
   a portal on the first free tile around the caster (`fieldOffsets`, action id 47810) leading to the temple of the character's town, and a return
   portal on the first free tile in rings 1..4 around the temple (action id 47811) leading to the exact tile of the cast (a creature standing there
   moves the arrival to the nearest free tile). Tiles must be walkable, no house, floor change, teleport, field or creature; two pairs never share a tile.
+  No portal opens on a door, open or closed, and a tile right in front of a door is taken only when no other is free (`K.pickClearSpot`,
+  player report 9: the return portal in the temple's open door closed the way out). `tests/townportal_doors_test.lua` casts on a fake map.
 - **Cooldown:** 60 s from the moment the portal opens (storage `7101601` = os.time of the next cast, plus the spell cooldown condition so the action
   bar shows it). A refused or interrupted cast costs nothing.
 - **Lifetime:** 5 min (`portalMinutes`, checked by a 2 s think), or when the owner steps through the return portal. A new cast closes the old pair first.

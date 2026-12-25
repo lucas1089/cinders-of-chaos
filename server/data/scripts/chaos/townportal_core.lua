@@ -13,6 +13,7 @@
 --   K.blockReason(f)                        why a cast may not start / finish (nil = allowed); f = facts table
 --   K.ringOffsets(radius)                   offsets of the rings 1..radius around a tile, nearest first
 --   K.pickSpot(origin, offsets, isFree)     first origin + offset with isFree(pos) true, or nil
+--   K.pickClearSpot(origin, offsets, isFree, isDoor)  the same, off the doors: a tile beside a door only when no other is free
 --   K.cooldownLeft(now, untilTime)
 --   K.castStart(now, pos, castMs) / K.castStep(cast, nowMs, pos, damaged) -> "wait" | "moved" | "hit" | "done"
 --   K.mayUse(pair, guid, partyOf)           owner or (cfg.partyCanUse) a member of the owner's party
@@ -296,6 +297,17 @@ function K.pickSpot(origin, offsets, isFree)
 		end
 	end
 	return nil
+end
+
+-- a portal carries whoever steps on it, so one in a doorway or right in front of it closes the way (player report 9)
+function K.pickClearSpot(origin, offsets, isFree, isDoor)
+	local function free(p)
+		return not isDoor(p) and isFree(p)
+	end
+	return K.pickSpot(origin, offsets, function(p)
+		return free(p) and not isDoor({x = p.x, y = p.y - 1, z = p.z}) and not isDoor({x = p.x, y = p.y + 1, z = p.z})
+			and not isDoor({x = p.x - 1, y = p.y, z = p.z}) and not isDoor({x = p.x + 1, y = p.y, z = p.z})
+	end) or K.pickSpot(origin, offsets, free)
 end
 
 function K.cooldownLeft(now, untilTime)

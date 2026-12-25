@@ -238,6 +238,17 @@ local function spotFree(p)
 	return true
 end
 
+-- a door on the tile, open or closed (an open one does not block, so spotFree alone lets it pass)
+local function hasDoor(p)
+	local tile = Tile(P(p))
+	for _, item in ipairs(tile and tile:getItems() or {}) do
+		if ItemType(item:getId()):isDoor() then
+			return true
+		end
+	end
+	return false
+end
+
 local function removePortal(pair, kind)
 	local pos = pair[kind]
 	if not pos then
@@ -310,13 +321,13 @@ local function openPair(player)
 	local here = player:getPosition()
 	local temple = player:getTown():getTemplePosition()
 	T.closePair(player:getGuid(), nil) -- one pair per character
-	local field = K.pickSpot(here, cfg.fieldOffsets, spotFree)
+	local field = K.pickClearSpot(here, cfg.fieldOffsets, spotFree, hasDoor)
 	if not field then
 		return "There is no room for a portal here."
 	end
-	local back = K.pickSpot(temple, K.ringOffsets(cfg.templeRadius), function(p)
+	local back = K.pickClearSpot(temple, K.ringOffsets(cfg.templeRadius), function(p)
 		return not (p.x == field.x and p.y == field.y and p.z == field.z) and spotFree(p)
-	end)
+	end, hasDoor)
 	if not back then
 		return "The temple is crowded with portals; try again in a moment."
 	end
