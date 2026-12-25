@@ -196,7 +196,12 @@ local function partyOf(player)
 	return party, party:getLeader() and party:getLeader():getId() == player:getId()
 end
 
--- the offer of a character: kept while its window and level hold, else a new seed
+-- Campaign access is per character, including party members. Keep the shared hunt list intact.
+local function accessible(player, hunt)
+	return not (ChaosCampaign and ChaosCampaign.sealedAt and ChaosCampaign.sealedAt(player, hunt.at))
+end
+
+-- Keep the seed while the offer window holds.
 function X.offer(player)
 	local level = player:getLevel()
 	local t = now()
@@ -208,18 +213,24 @@ function X.offer(player)
 		setS(player, "entered", 0)
 		setS(player, "offerUntil", t + cfg().offerMinutes * 60)
 	end
-	return P.build(cfg(), X.hunts(), getS(player, "level"), getS(player, "seed"), getS(player, "bits"),
+	local open = {}
+	for _, hunt in ipairs(X.hunts()) do
+		if accessible(player, hunt) then
+			open[#open + 1] = hunt
+		end
+	end
+	return P.build(cfg(), open, getS(player, "level"), getS(player, "seed"), getS(player, "bits"),
 		getS(player, "rerolls"))
 end
 
-local function joinList(player)
+local function joinList(player, hunt)
 	local party = player:getParty()
 	local list = {}
 	if not party then
 		return list
 	end
 	for _, m in ipairs(party:getMembers() or {}) do
-		if m:getId() ~= player:getId() then
+		if m:getId() ~= player:getId() and accessible(m, hunt) then
 			list[#list + 1] = {id = m:getId(), pos = m:getPosition(), level = m:getLevel(),
 				busy = X.memberOf[m:getId()] ~= nil}
 		end
@@ -236,7 +247,7 @@ local function sendOffer(player)
 	if not path.hunt then
 		return fail(player, "No hunt of your level is open to the paths yet.")
 	end
-	local joiners = P.joiners(cfg(), player:getPosition(), joinList(player))
+	local joiners = P.joiners(cfg(), player:getPosition(), joinList(player, path.hunt))
 	send(player, "offer", P.offerPayload(cfg(), HUNT, path, gold(player), #joiners + 1))
 end
 
@@ -282,6 +293,9 @@ function X.buy(player, key)
 		return
 	end
 	local path = X.offer(player)
+	if not path.hunt then
+		return fail(player, "No hunt of your level is open to the paths yet.")
+	end
 	local ok, reason = P.canBuy(cfg(), path, key)
 	if not ok then
 		return fail(player, reason == "max" and "No more of that for this path." or "That is already part of the path.")
@@ -692,7 +706,7 @@ function X.enter(player)
 	if not hunt then
 		return fail(player, "No hunt of your level is open to the paths yet.")
 	end
-	local ids = P.joiners(cfg(), player:getPosition(), joinList(player))
+	local ids = P.joiners(cfg(), player:getPosition(), joinList(player, path.hunt))
 	X.nextId = X.nextId + 1
 	local t = now()
 	local s = P.newSession(cfg(), path, player:getId(), ids, t)

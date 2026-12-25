@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- Sendas Errantes. Na [execução 51683823063](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51683823063), três personagens saíram da área sem abates. O guia agora consulta a liberação da campanha para cada jogador. Sem destino liberado, não cobra. O caminho mais difícil exige espaço para o bônus, inclusive em novos sorteios. O recurso continua desligado por padrão.
+
 - F1. O Mystic passou pelos Subúrbios de Ostenvale sem morrer no [reteste curto](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51672739899). Na simulação de caçadas longas, o bot agora reconhece abates confirmados sem mudar de posição e consulta a missão após o último trajeto, mesmo quando ele ultrapassa o prazo. Também confere o nível ganho no último combate e repete a leitura da mochila se a resposta se perder antes da saída. Acompanhar o [Ato II solo](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693631979) e a [sequência desde o prólogo](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693635214). Esses testes começaram antes dos ajustes de nível e mochila.
 
 - F1. No Ato II da execução [51662120403](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51662120403), o Mystic morreu com 481 poções de mana. O bot agora bebe até atingir a meta do descanso, protege o escudo entre golpes e interrompe a volta do recuo sob ataque. A conclusão do ato continua em aberto.

@@ -49034,6 +49034,10 @@ The install step `wanderingpaths` copies the NPC files. The engine places the gu
 | Harder path | 16 | every modifier's value x2 (Waning kept) and a boon: the only bought boon |
 | Reroll | 3, x1.5 each | a new hunt and new modifiers, at most 5 an offer |
 
+The guide filters out arrivals sealed by the campaign for the leader. Party members must also have access to the chosen destination.
+With no available hunt, purchases stop before payment. Harder is unavailable on a full roll without a boon.
+Rerolls with both paid options reserve space for the modifier and the guaranteed boon within the four slots.
+
 **Walking it.** The leader of a party (or a character alone) enters. Party members within 6 tiles, level 400+, in no other path, join.
 All go to the hunt's arrival tile. The path lasts 30 minutes (Waning cuts it).
 A member outside the hunt's area for 20 seconds (a Town Portal) leaves the path. A death ends it for that member. An empty path closes.
