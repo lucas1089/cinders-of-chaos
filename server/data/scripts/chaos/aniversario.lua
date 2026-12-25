@@ -52,8 +52,7 @@ end
 
 -- ------------------------------------------------------------------ open / shut
 function X.force()
-	local v = tonumber(Game.getStorageValue(cfg.globalStorage.force)) or 0
-	return v > 0 and v or 0
+	return Chaos.keptValue(cfg.globalStorage.force, cfg.keptAs.force)
 end
 
 function X.state(t)
@@ -388,8 +387,14 @@ function X.buy(player, key)
 end
 
 -- ------------------------------------------------------------------ the anniversary boss
+-- the first reward ends the boss of the year: that is kept over a restart. A crash in the middle of the fight does not count,
+-- the boss is called again inside its grace minutes
 function X.bossReward(player, r)
 	local st = X.cached or X.state()
+	if X.bossCalled then
+		Chaos.keepValue(cfg.globalStorage.bossDay, cfg.keptAs.bossDay, X.bossCalled)
+		X.bossCalled = nil
+	end
 	if Chaos.isTester and Chaos.isTester(player) then
 		return
 	end
@@ -414,13 +419,14 @@ function X.startBoss()
 end
 
 local function bossTick(st)
-	local due, v = A.bossDue(cfg, st, os.time(), tonumber(Game.getStorageValue(cfg.globalStorage.bossDay)))
+	local due, v = A.bossDue(cfg, st, os.time(), Chaos.keptValue(cfg.globalStorage.bossDay, cfg.keptAs.bossDay))
 	if due == "warn" then
 		Chaos.broadcast(MESSAGE_STATUS_WARNING, cfg.messages.bossWarn, v)
 	elseif due == "start" then
 		local ok, why = X.startBoss()
 		if ok then
 			Game.setStorageValue(cfg.globalStorage.bossDay, v)
+			X.bossCalled = v
 			Chaos.broadcast(MESSAGE_STATUS_WARNING, cfg.messages.bossStart)
 			log("the anniversary boss is called")
 		else
@@ -489,7 +495,7 @@ function X.setForce(mode)
 	if f == nil then
 		return nil, "Use on, off or auto."
 	end
-	Game.setStorageValue(cfg.globalStorage.force, f)
+	Chaos.keepValue(cfg.globalStorage.force, cfg.keptAs.force, f)
 	X.tick(false)
 	return X.status()
 end

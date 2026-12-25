@@ -27,6 +27,7 @@ from .config import (
     VALID_MAP_STYLE_CATEGORIES,
     ensure_under,
 )
+from .undo import put_back, seal
 
 SAFE_NAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
 DOMAIN_ORDER = ("sprites", "maps", "art_ui", "fx", "audio", "balance", "texts")
@@ -823,21 +824,19 @@ class StudyStore:
         data = self.analyze_domain(domain, use_cache=False)
         pp = self._profile_path(domain)
         existed = pp.is_file()
-        bak_path: Optional[Path] = None
+        old = pp.read_bytes() if existed else b""
         if existed:
             bdir = self.cfg.backups_dir()
             bdir.mkdir(parents=True, exist_ok=True)
             bak_path = bdir / f"study_{domain}_{int(time.time())}.json.bak"
-            bak_path.write_text(pp.read_text(encoding="utf-8"), encoding="utf-8")
+            bak_path.write_bytes(old)
         after = json.dumps(data["profile"], indent=2, ensure_ascii=False) + "\n"
         _atomic_write_text(pp, after)
-        undo_entry = {
+        undo_entry = seal({
             "kind": "study_profile",
             "domain": domain,
-            "path": str(pp),
-            "existed": existed,
-            "backup_path": str(bak_path) if bak_path else "",
-        }
+            "files": [{"path": str(pp), "old_bytes": old, "existed": existed}],
+        })
         return {
             "ok": True,
             "domain": domain,
@@ -847,14 +846,6 @@ class StudyStore:
 
     def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         domain = str(entry.get("domain") or "")
-        pp = self._profile_path(domain)
-        if not entry.get("existed"):
-            if pp.exists():
-                pp.unlink()
-        else:
-            bak = ensure_under(Path(str(entry.get("backup_path") or "")), self.cfg.backups_dir())
-            if not bak.is_file():
-                raise ValueError("Backup de perfil não encontrado.")
-            _atomic_write_text(pp, bak.read_text(encoding="utf-8"))
+        put_back(entry["files"], self._profile_path(domain).parent)
         self._cache.pop(domain, None)
         return {"ok": True, "kind": "study_profile", "domain": domain}

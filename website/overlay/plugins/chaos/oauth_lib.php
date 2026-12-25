@@ -483,6 +483,13 @@ function chaos_oauth_needs_password(int $accountId): bool {
 	return false;
 }
 
+/** The player has a password of his own now (first password of the page, recovery mail). */
+function chaos_oauth_mark_password(int $accountId): void {
+	if (chaos_table_exists('chaos_account_oauth')) {
+		db()->execute('UPDATE `chaos_account_oauth` SET `password_set` = 1 WHERE `account_id` = ?;', [$accountId]);
+	}
+}
+
 /** A request is done for the account (the client's next poll collects it). */
 function chaos_oauth_finish_request(string $rid, int $accountId, int $now): void {
 	if ($rid === '') {
@@ -667,7 +674,7 @@ function chaos_oauth_set_password(array &$session, array $post, int $accountId):
 	}
 	$hash = chaos_password_hash($pw);
 	db()->execute('UPDATE `accounts` SET `password` = ? WHERE `id` = ?;', [$hash, $accountId]);
-	db()->execute('UPDATE `chaos_account_oauth` SET `password_set` = 1 WHERE `account_id` = ?;', [$accountId]);
+	chaos_oauth_mark_password($accountId);
 	if (function_exists('chaos_session_password_mark')) {
 		$session['chaos_pw'] = chaos_session_password_mark($accountId, $hash); // this session stays logged in
 	}

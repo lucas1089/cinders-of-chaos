@@ -1,0 +1,60 @@
+# A tester bot never waits in the login waiting list (server/README.md "Tester bots", "Login waiting list"). Patch 0059
+# asked Player::isChaosTester() there, but that reads the character's storages and they are loaded after the list
+# (IOLoginData::loadPlayerById): the answer was always no, so on a full server a bot stood in the list and took a real
+# player's place in it. The list now asks the database, one row by its primary key, only when the login would wait.
+# Test: server/tools/tester_queue_patch_test.py. Applies with --fuzz=0 after 0001-0114.
+diff --git a/src/iologindata.cpp b/src/iologindata.cpp
+--- a/src/iologindata.cpp
++++ b/src/iologindata.cpp
+@@ -1058,6 +1058,13 @@
+ 	return result->getNumber<uint32_t>("id");
+ }
+ 
++// Chaos (patch 0115): Player::isChaosTester() for a character that is not loaded yet (the waiting list)
++bool IOLoginData::isChaosTester(uint32_t guid)
++{
++	DBResult_ptr result = Database::getInstance().storeQuery(fmt::format("SELECT `value` FROM `player_storage` WHERE `player_id` = {:d} AND `key` = {:d}", guid, CHAOS_TESTER_STORAGE));
++	return result && chaosIsTesterStorage(true, result->getNumber<int32_t>("value"));
++}
++
+ bool IOLoginData::getGuidByNameEx(uint32_t& guid, bool& specialVip, std::string& name)
+ {
+ 	Database& db = Database::getInstance();
+diff --git a/src/iologindata.h b/src/iologindata.h
+--- a/src/iologindata.h
++++ b/src/iologindata.h
+@@ -39,6 +39,7 @@
+ 		static bool loadPlayer(Player* player, DBResult_ptr result);
+ 		static bool savePlayer(Player* player);
+ 		static uint32_t getGuidByName(const std::string& name);
++		static bool isChaosTester(uint32_t guid); // Chaos (patch 0115): before the storages are loaded (chaostesters.h)
+ 		static bool getGuidByNameEx(uint32_t& guid, bool& specialVip, std::string& name);
+ 		static std::string getNameByGuid(uint32_t guid);
+ 		static bool formatPlayerName(std::string& name);
+diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -100,10 +100,6 @@
+ 	if (player.hasFlag(PlayerFlag_CanAlwaysLogin) || player.getAccountType() >= ACCOUNT_TYPE_GAMEMASTER) {
+ 		return 0;
+ 	}
+-	// Chaos (patch 0059): a tester bot never waits and never takes a real player's place (not counted below)
+-	if (player.isChaosTester()) {
+-		return 0;
+-	}
+ 
+ 	cleanupList(priorityWaitList);
+ 	cleanupList(waitList);
+@@ -113,6 +109,12 @@
+ 		return 0;
+ 	}
+ 
++	// Chaos (patch 0059): a tester bot never waits and never takes a real player's place (not counted above).
++	// Chaos (patch 0115): asked in the database, the character's storages are read after the list (loadPlayerById)
++	if (IOLoginData::isChaosTester(player.getGUID())) {
++		return 0;
++	}
++
+ 	auto result = findClient(player);
+ 	if (std::get<1>(result) != std::get<0>(result).end()) {
+ 		auto currentSlot = std::get<2>(result);

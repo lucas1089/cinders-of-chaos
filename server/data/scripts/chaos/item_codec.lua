@@ -14,6 +14,9 @@
 --                                                  at it.
 --   ChaosItemCodec.isPlain(item[, useBlob])        true when the item is nothing but its id and count (a plain stack:
 --                                                  no action / unique id, text, name, charges, custom attribute, ...)
+--   ChaosItemCodec.signature(item)                 a text that changes when the item, or anything in a container, changes
+--                                                  (id, count, every attribute); not with the time an item has left, its
+--                                                  per-item id or the order in a container (trade_guard.lua)
 --   ChaosItemCodec.customKeys()                    the custom keys the key-list codec copies
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
@@ -192,6 +195,37 @@ function IC.isPlain(item, useBlob)
 		end
 	end
 	return true
+end
+
+local VERSION = Chaos and Chaos.itemAttr and Chaos.itemAttr.version or 7
+
+function IC.signature(item)
+	local parts = {tostring(call(item, "getId")) .. ":" .. tostring(call(item, "getCount")) .. ":" .. tostring(call(item, "getSubType"))}
+	if not IC.isPlain(item) then
+		-- the rarity state first: it writes the modifiers of an item of an older version anew (C.readMods), which is no change
+		local ok, state = pcall(function() return ChaosCrafting.signature(item) end)
+		parts[#parts + 1] = ok and tostring(state) or ""
+		-- the engine's hash of every custom attribute (engine patch 0003), also of a key no list here names
+		local engine = call(item, "getClientAttributes")
+		parts[#parts + 1] = tostring(type(engine) == "table" and engine[VERSION] or "")
+		local okAttrs, attrs = pcall(readAttrs, item)
+		local kept = {}
+		for _, a in ipairs(okAttrs and attrs or {}) do
+			if a[1] ~= "@ITEM_ATTRIBUTE_DURATION" then
+				kept[#kept + 1] = a
+			end
+		end
+		parts[#parts + 1] = CC.encodeAttrs(kept)
+	end
+	if call(item, "isContainer") then
+		local inside = {}
+		for _, it in ipairs(call(item, "getItems") or {}) do
+			inside[#inside + 1] = IC.signature(it)
+		end
+		table.sort(inside)
+		parts[#parts + 1] = "{" .. table.concat(inside, ",") .. "}"
+	end
+	return table.concat(parts, "|")
 end
 
 return IC

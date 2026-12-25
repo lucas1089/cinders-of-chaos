@@ -301,6 +301,18 @@ $res = $svc3->webhook('paypal', $ppHeaders, '{"event_type":"CHECKOUT.ORDER.APPRO
 check($res[0] === 404, 'unknown PayPal order refused');
 // refund after crediting: the refund resource points at the capture
 $db3->exec("UPDATE chaos_coin_orders SET status = 'credited' WHERE id = ?", array($pid));
+// a partial refund still pending has no amount yet: nothing is flagged (0 cents would mean the whole donation)
+$usd = static function (string $v): array { return array('value' => $v, 'currency_code' => 'USD'); };
+$ppHttp->on('GET', '/v2/checkout/orders/5O190127TN364715T', 200, $ppOrder('COMPLETED', 'PARTIALLY_REFUNDED', '19.98',
+	array(array('status' => 'PENDING', 'amount' => $usd('10.00')))));
+check($svc3->sync($pid) === 'waiting' && order_row($db3, $pid)['reversal'] === '', 'a pending partial refund waits for its amount');
+$n = ChaosPayPayPal::normalize($ppOrder('COMPLETED', 'PARTIALLY_REFUNDED', '19.98', array(array('status' => 'PENDING', 'amount' => $usd('3.00')),
+	array('status' => 'COMPLETED', 'amount' => $usd('10.00')))));
+check($n['status'] === 'refunded' && $n['refunded_cents'] === 1000 && $n['refund_pending'], 'the completed part counts, the pending one is named');
+$n = ChaosPayPayPal::normalize($ppOrder('COMPLETED', 'REFUNDED', '19.98', array(array('status' => 'PENDING', 'amount' => $usd('19.98')))));
+check($n['status'] === 'refunded' && $n['refunded_cents'] === 0, 'a REFUNDED capture is still the whole donation');
+$n = ChaosPayPayPal::normalize($ppOrder('COMPLETED', 'COMPLETED', '19.98', array(array('status' => 'FAILED', 'amount' => $usd('3.00')))));
+check($n['status'] === 'approved' && !$n['refund_pending'], 'a failed refund changes nothing');
 $ppHttp->on('GET', '/v2/checkout/orders/5O190127TN364715T', 200, $ppOrder('COMPLETED', 'PARTIALLY_REFUNDED', '19.98',
 	array(array('status' => 'COMPLETED', 'amount' => array('value' => '10.00', 'currency_code' => 'USD')))));
 $refundEvent = '{"event_type":"PAYMENT.CAPTURE.REFUNDED","resource":{"id":"1JU08902781691411","links":[{"rel":"up","href":"https://api.paypal.com/v2/payments/captures/3C679366HH908993F"}]}}';

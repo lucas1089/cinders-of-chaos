@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .config import ForgeConfig, ensure_under
 from .jobs import JobManager, JobRecord
+from .undo import put_back, seal
 
 MAX_SIDE = 8192
 CRAFT_KIND = {"decor": "decor_small", "solid": "decor_large", "tall": "wall", "top": "decor_large", "wall": "hangable", "border": "border", "ground": "ground", "void": "ground", "pickup": "item", "stack": "item"}
@@ -384,17 +385,22 @@ class ObjectsStore:
             if bad:
                 raise ValueError("O lote não passou na conferência: " + "; ".join(bad[:3]))
         except BaseException:
-            self.restore(before)
+            self._put_state(before)
             raise
-        return before
+        now = self._state()["files"]
+        moved = {p: (before["files"].get(p), now.get(p)) for p in {**before["files"], **now}}
+        return seal({"files": [{"path": str(self.repo / p), "old_bytes": a or b"", "existed": a is not None} for p, (a, b) in moved.items() if a != b]})
 
-    def restore(self, state: Dict[str, Any]) -> Dict[str, Any]:
+    def _put_state(self, state: Dict[str, Any]) -> None:
+        for rel in self._files():
+            if rel not in state["files"]:
+                self._put(rel, None)
+        for rel, raw in state["files"].items():
+            self._put(rel, raw)
+
+    def restore(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         with self._lock:
-            for rel in self._files():
-                if rel not in state["files"]:
-                    self._put(rel, None)
-            for rel, raw in state["files"].items():
-                self._put(rel, raw)
+            put_back(entry["files"], self.repo)
             return {"ok": True}
 
     def save(self, spec: Dict[str, Any]) -> Dict[str, Any]:

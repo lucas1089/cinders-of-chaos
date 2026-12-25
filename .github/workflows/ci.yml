@@ -744,6 +744,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/style_check_test.py
           # quality bar of the reference sprite (O625): synthetic art against sprite_quality_bar.json; `check` is not run on committed art
           /tmp/fxenv/bin/python -I client/tools/sprites/sprite_quality_test.py
+          # the bigger guardian looks and the rift monster variants: the art steps on made-up pictures, the committed spec and sheets
+          /tmp/fxenv/bin/python -I client/tools/sprites/big_bosses_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/rift_variants_test.py
           # craft bar of the owner's sprite library (O887, docs/SPRITE_CRAFT.md): the metrics on synthetic pictures, a synthetic dat walk, the bar from synthetic stats, the committed craft_bar.json shape (numbers only)
           /tmp/fxenv/bin/python -I client/tools/sprites/craft_check_test.py
           # gate F2: the craft exceptions of the new spells against the sent ids and docs/FIGURAS_MAGIAS_F2.md (no pair here; the figures are measured in live-pair)
@@ -1905,6 +1908,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: |
           python3 -I tools/ci/check_modules.py
+          python3 -I tools/ci/check_sandbox_globals.py
+          python3 -I tools/ci/check_sandbox_globals_test.py
+          luajit tools/ci/login_bytes_test.lua
+          python3 -I tools/ci/login_bytes_test.py
           python3 -I tools/ci/check_assembled_test.py
           python3 -I tools/ci/check_topbar_tree.py  # hub menu (O550): every registered entry has a card, hotkeys on first tabs, glyphs drawn, pt-BR texts
           python3 -I tools/ci/check_topbar_tree_test.py
@@ -2328,7 +2335,7 @@ jobs:
 
       - name: Sprite pair encryption tool (O827, O961 format 2; format vectors shared with base patches 0223 / 0248 and src-patch 0098, encrypt-dir on synthetic shards)
         if: env.CI_ALL == 'true'
-        run: python3 -I client/tools/encrypt_pair_test.py && python3 -I client/tools/compressed_shards_patch_test.py
+        run: python3 -I client/tools/encrypt_pair_test.py && python3 -I client/tools/compressed_shards_patch_test.py && python3 -I client/tools/signal_handlers_patch_test.py
 
       - name: Leak check of a client package and the pair key check of the publisher (O1126)
         if: env.CI_ALL == 'true'
@@ -2538,6 +2545,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/base_xp_gain_patch_test.py
 
+      - name: Testers count as players, timed switch (server src-patch 0097, O797; live-pair applies it to the real server source)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/testers_counted_patch_test.py
+
       - name: Creatures by id on the wire (src-patch 0100, position desync 2026-12-08)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/creatures_by_id_patch_test.py
@@ -2565,6 +2576,16 @@ jobs:
       - name: Login waiting list timeout renewed on a retry (src-patch 0106, S4)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/login_queue_expiry_patch_test.py
+
+      - name: Login, guard log, tester queue and forced logout (server src-patches 0111 to 0116, O1130; shape, apply; live-pair runs the real functions)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/guard_takeover_patch_test.py
+          python3 -I server/tools/login_closed_patch_test.py
+          python3 -I server/tools/login_name_patch_test.py
+          python3 -I server/tools/log_text_patch_test.py
+          python3 -I server/tools/tester_queue_patch_test.py
+          python3 -I server/tools/forced_logout_patch_test.py
 
       - name: Send offset of a missile's art, per client (src-patch 0107)
         if: env.CI_ALL == 'true'
@@ -2932,6 +2953,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_looks_test.py
 
+      - name: Monster looks of the pair 30 families (apply_monster_looks.py on temporary copies)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/apply_monster_looks_test.py
+
       - name: Hunt monsters keep a look of their own (audit_shared_looks.py, O529)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/audit_shared_looks_test.py
@@ -3186,6 +3211,8 @@ jobs:
           java -cp /tmp/appjava com.cindersofchaos.admin.FoldInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/StatusInfo.java android/app/src/test/java/com/cindersofchaos/admin/StatusInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.StatusInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/CastMath.java android/app/src/test/java/com/cindersofchaos/admin/CastMathTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.CastMathTest
 
       - name: Unique item specs are up to date with chaos_items.xml
         if: env.CI_ALL == 'true'
@@ -3367,6 +3394,11 @@ jobs:
 
       - name: Left out parts in Python, Lua and PHP tests fail on CI unless listed (tools/ci/testskip.py, .lua, .php)
         run: python3 -I tools/ci/testskip_test.py
+
+      - name: Every test file is run by a workflow (tools/ci/check_tests_run.py)
+        run: |
+          python3 -I tools/ci/check_tests_run.py
+          python3 -I tools/ci/check_tests_run_test.py
 
       - name: Parallel CI runner (tools/ci/run_parallel.py)
         run: python3 -I tools/ci/run_parallel_test.py
@@ -3793,6 +3825,12 @@ jobs:
           python3 -I mapeditor/tools/merge_brushes_test.py
           python3 -I mapeditor/tools/gen_editor_theme.py --check   # Cinders UI of the map editor (O967, patch 0350) holds the client's design tokens
           python3 -I mapeditor/tools/gen_editor_theme_test.py
+          ---
+          # Map Studio (tools/mapstudio): the mask cleaner, the fence patterns; the areas need the item data of a private config.json
+          cd tools/mapstudio
+          cp config.example.json config.json
+          python3 -B run.py tools/test_clean.py
+          python3 -B run.py tools/test_fences.py
           ---
           # Map editor scenario panel (O824; the generator core cut from mapeditor patch 0017, the scenario table up to date)
           d=$(mktemp -d)
@@ -4366,6 +4404,12 @@ jobs:
           bash chaos/tools/windows/apply_engine_patches.sh "$RUNNER_TEMP/base-server"
           command -v g++  # without it the test only skips the compiled part
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_queue_expiry_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/guard_takeover_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_closed_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_name_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/log_text_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/tester_queue_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/forced_logout_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/pair_key_limit_patch_test.py
@@ -4381,7 +4425,7 @@ jobs:
             libboost-filesystem-dev libboost-iostreams-dev libfmt-dev libpugixml-dev libcrypto++-dev \
             libluajit-5.1-dev libmariadb-dev libmariadb-dev-compat
           cd "$RUNNER_TEMP/base-server/src"
-          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp | xargs -P 4 -I {} \
+          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp clientguard.cpp iologindata.cpp creatureevent.cpp player.cpp | xargs -P 4 -I {} \
             g++ -std=c++17 -fsyntax-only -Wall -Wextra -I /usr/include/luajit-2.1 -I /usr/include/mariadb \
               -include otpch.h {}
 

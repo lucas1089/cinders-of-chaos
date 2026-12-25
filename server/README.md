@@ -311,6 +311,19 @@ server/
                                       tools/chaoslogintail_test.cpp, tools/login_tail_patch_test.py)
   src-patches/0110-pair-key-limit.patch   engine: at most 20 sprite key answers an account and 100 an address in an hour,
                                           every key sent in the client guard log (O1127)
+  src-patches/0111-guard-takeover.patch   engine: a login that takes over a connected character gets its client check when
+                                      its answer is read (see "Client guard"; tools/guard_takeover_patch_test.py)
+  src-patches/0112-login-closed-connection.patch   engine: a login whose client left during the password check makes no
+                                      character (see "Logins of a client that left (src-patch 0112)";
+                                      tools/login_closed_patch_test.py)
+  src-patches/0113-login-name-one-count.patch   engine: the failed-login limit counts an account once, however its name
+                                      is typed (see "Failed-login limits"; tools/login_name_patch_test.py)
+  src-patches/0114-guard-log-one-line.patch   engine: one line in the client guard log for one event, whatever a client
+                                      typed (see "Client guard", Log; tools/log_text_patch_test.py)
+  src-patches/0115-tester-never-queues.patch   engine: a tester bot never waits in the login waiting list (see "Tester
+                                      bots"; tools/tester_queue_patch_test.py)
+  src-patches/0116-forced-logout.patch   engine: a kick runs every logout event, a refusal no longer stops the clean-up of the
+                                      events after it (see "No logout in a fight"; tools/forced_logout_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -1049,13 +1062,13 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102480 - 7102489 | potions (`potions_config.lua` `storage`): +0 the Everfull potions were given (kit or login grant); +1 the tree's Healing percent for the potion scripts; +2 .. +5 retired (the flask charges, O242, gone in O273; a leftover value is never read); +6..9 free |
 | 7102510 - 7102519 | Everfull tier upgrades (`potions_config.lua` `storage.upgradeBase`, O245): +0 .. +9 the upgrade to the entry at that place among the entries with a `from` (great health, great mana, great spirit, ultimate health, ultimate mana, ultimate spirit, supreme health, spirit tier 1, supreme mana, supreme spirit: O247) was done (1); the block is full, a new upgrade needs a new block |
 | 7102520 - 7102529 | Everfull upgrade hints (`potions_config.lua` `hint.storageBase`, O465): +0 .. +9 the hint of the entry at that place among the entries with a `from` (the same places as the block above) was shown (1) |
-| 7102800 - 7102810 | Haunted Harvest (`harvest_event_config.lua` `storage`): +0 the day, +1 hollow candy from pumpkins that day, +2 the day of the boss's first-kill candy; +3..9 free; 7102810 the GLOBAL forced state (0 window, 1 open, 2 shut) |
+| 7102800 - 7102810 | Haunted Harvest (`harvest_event_config.lua` `storage`): +0 the day, +1 hollow candy from pumpkins that day, +2 the day of the boss's first-kill candy; +3..9 free; 7102810 the GLOBAL forced state (0 window, 1 open, 2 shut), kept in the `server_config` row `chaos_event_harvest` |
 | 7102820 | Infinity Tower first-clear floors (`infinitytower_balance_config.lua` `rewards.storage`): the tower season x 1000 + the highest milestone floor paid that season; 7102821 - 7102829 free |
 | 7102830 - 7102835 | progress metrics (`metrics_config.lua`): +0 the bit mask of the 9 milestones recorded (O253, O258); +1 `day * 8 + flags` (O258: the day of the first login, whole days since the epoch in server time, flags bit 0 / 1 / 2 = return d1 / d3 / d7 counted); +2 first-use bit mask (O258, bit i = `systems[i + 1]`: dungeon, rift, waystone, tower, pocketboss, worldboss, invasion, party, guild, market, bounty, craft); +3 the last hunt (O258: the stable id of the hunt place the character last killed in); +4 = 7102834 the last system used (O374: the 1-based index in `systems`, read by the new-player funnel); +5 = 7102835 the retention windows counted (O437: bit i = `retainWindows[i + 1]`: d1, d2_7, d8_30, in7, in30); 7102836 - 7102839 free |
 | 7103000 - 7103009 | the level-gated top menu (`unlocks_config.lua` `storage`, O259): +0 the unlocked entries (bits, by index), +1 the entries opened since (bits), +2 how many entries the character knows of, +3 / +4 the unlocked / seen bits of entries 31-50 (O368); 7103010 and up are for O260 and O261 |
 | 7103010 - 7103011 | early spike and pity (`retention_loot_config.lua`): 7103010 the first unique (-1 / 0 unset, 1..149 kills counted, 1000000 given), 7103011 the pity counter (kills without a Rare or better drop) |
 | 7103020 - 7103029 | the Weekly Chest (`weeklychest_config.lua` `storage`, `Chaos.storage.weeklyChest`): +0 the week (YYYYMMDD of its Monday), +1 activities done (bit mask), +2 the chest was given, +3 the bonus roll was given, +4 chests given in all; +5..9 free |
-| 7103040 - 7103049 | the Weekend Ritual's GLOBAL storages (`Game.setStorageValue`, `weekend_config.lua` `globalStorage`, O321): +0 the staff switch (1 = off), +1 / +2 / +3 the weekend (YYYYMMDD of its first day) whose start, end warning and highlight were done; +4..9 free; no player storage |
+| 7103040 - 7103049 | the Weekend Ritual's GLOBAL storages (`Game.setStorageValue`, `weekend_config.lua` `globalStorage`, O321): +0 the staff switch (1 = off), +1 / +2 / +3 the weekend (YYYYMMDD of its first day) whose start, end warning and highlight were done, all four kept in `server_config` rows `chaos_event_weekend*`; +4..9 free; no player storage |
 | 7103050 - 7103059 | Hunt warnings (`hunt_warnings_config.lua` `storage`, `Chaos.storage.huntWarnLast`, O323): +0 os.time of the last warning shown to the character; +1..9 free |
 | 7103060 - 7103069 | new player survey (`survey_config.lua` `storage`, `Chaos.storage.survey`, O374): +0 bit mask of the survey stages (bit 0 = level 20, bit 1 = level 50) already handled for the character's account (a cache of `chaos_survey`); +1..9 free |
 | 7103070 - 7103079 | Wandering Merchant (`invasion_config.lua` `worldEvents.merchant.storageBase`, O399): +0..+9 the stop + 1 in which the character bought the item at that place of `items` (one of each per stop) |
@@ -1073,15 +1086,15 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
 | 7103160 - 7103169 | quiet first login and introductions (`intros_config.lua` `storage`, O761): +0 the state (-1 never seen, 0 open: a character from before O761, staff, testers; 1 quiet), +1 the introductions given (bits by index of `intros`); +2..+9 free |
 | 7103170 - 7103179 | star inlay clean-up (`star_inlay_clean.lua` `ChaosStarInlayClean.STORAGE`, O181, owner 2026-11-26): +0 the version of the login walk this character had (1); +1..9 free |
-| 7103180 - 7103189 | Christmas decor of Cinderhold, GLOBAL storages (`Game.setStorageValue`, `xmas_decor_config.lua` `globalStorage`, O792): +0 the forced state (0 = the window decides, 1 = on, 2 = off; `/natal`, admin panel Events > Christmas decor); +1..9 free; no player storage |
+| 7103180 - 7103189 | Christmas decor of Cinderhold, GLOBAL storages (`Game.setStorageValue`, `xmas_decor_config.lua` `globalStorage`, O792): +0 the forced state (0 = the window decides, 1 = on, 2 = off; `/natal`, admin panel Events > Christmas decor), kept in the `server_config` row `chaos_event_xmas`; +1..9 free; no player storage |
 | 7103190 - 7103199 | Christmas event (`xmas_event_config.lua` `storage`, O795): +0 the Brasilia day (YYYYMMDD) of the character's last gift at the town tree; +1..9 free |
 | 7103200 - 7103209 | quests of a generated world (`tools/world_gen.py` `QUEST_STORAGE_BLOCK`, O860): +n is 1 once the character took the reward chest of continent n (0-9); the chest of continent n has action id 47100 + n (block 47100-47109); only in a world `world_gen.py` wrote, never in ours |
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
 | 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
 | 7103240 - 7103249 | Ashen Rite (`Chaos.storage.ashRite`, `ashrite_config.lua` `storage`, O922): +0 os.time of the last circle left for the character (the cooldown), +1 rites sealed; +2..9 free |
-| 7103260 - 7103269 | Ember Carnival (`Chaos.storage.carnaval`, `carnaval_config.lua` `storage`, O923): +0 the Brasilia day (yyyymmdd) of the character's last parade gift, +1 confete held, +2 the season (Brasilia year) of that confete, +3 fireworks charges; +4..8 free; +9 is a GLOBAL storage (`Game.setStorageValue`, `globalStorage.force`): the forced state (0 = the window decides, 1 = open, 2 = shut; `/carnaval`, admin panel Events > Ember Carnival) |
-| 7103270 - 7103279 | Ember Easter (`Chaos.storage.easter`, `easter_event_config.lua` `storage` / `globalStorage`, O924): +0 the day key of the egg drops, +1 eggs dropped that day, +2 the day key of the hidden egg finds, +3 finds that day, +4 the day key of the last Ancestral Egg bonus, +5 the year whose left-over eggs became gold; +6..7 free; global +8 the day key the Ancestral Egg hatched, +9 the staff switch (0 auto, 1 on, 2 off). Action ids 47980-47989: +0 the hidden egg |
-| 7103290 - 7103299 | Cinders Anniversary (`Chaos.storage.aniversario`, `aniversario_config.lua` `storage` / `globalStorage`, O925): player +0 the Brasilia day (YYYYMMDD) of the last gift, +1 candle tokens held, +2 the anniversary year they were earned in, +3 the year of the anniversary boss title, +4 os.time that title ends; GLOBAL +5 the forced state (0 the date decides, 1 open, 2 shut; `/aniversario`, admin panel Events > Cinders Anniversary), +6 the Brasilia day the anniversary boss was called; +7..9 free. 7103250 - 7103289 left to the parallel event branches |
+| 7103260 - 7103269 | Ember Carnival (`Chaos.storage.carnaval`, `carnaval_config.lua` `storage`, O923): +0 the Brasilia day (yyyymmdd) of the character's last parade gift, +1 confete held, +2 the season (Brasilia year) of that confete, +3 fireworks charges; +4..8 free; +9 is a GLOBAL storage (`Game.setStorageValue`, `globalStorage.force`): the forced state (0 = the window decides, 1 = open, 2 = shut; `/carnaval`, admin panel Events > Ember Carnival), kept in the `server_config` row `chaos_event_carnaval` |
+| 7103270 - 7103279 | Ember Easter (`Chaos.storage.easter`, `easter_event_config.lua` `storage` / `globalStorage`, O924): +0 the day key of the egg drops, +1 eggs dropped that day, +2 the day key of the hidden egg finds, +3 finds that day, +4 the day key of the last Ancestral Egg bonus, +5 the year whose left-over eggs became gold; +6..7 free; global +8 the day key the Ancestral Egg hatched, +9 the staff switch (0 auto, 1 on, 2 off), kept in the `server_config` rows `chaos_event_easter_boss` and `chaos_event_easter`. Action ids 47980-47989: +0 the hidden egg |
+| 7103290 - 7103299 | Cinders Anniversary (`Chaos.storage.aniversario`, `aniversario_config.lua` `storage` / `globalStorage`, O925): player +0 the Brasilia day (YYYYMMDD) of the last gift, +1 candle tokens held, +2 the anniversary year they were earned in, +3 the year of the anniversary boss title, +4 os.time that title ends; GLOBAL +5 the forced state (0 the date decides, 1 open, 2 shut; `/aniversario`, admin panel Events > Cinders Anniversary), +6 the Brasilia day the anniversary boss was called (both kept in the `server_config` rows `chaos_event_aniversario` and `chaos_event_aniversario_boss`); +7..9 free. 7103250 - 7103289 left to the parallel event branches |
 | 7103350 - 7103359 | Soul Album (`Chaos.storage.soulAlbum`, `soulalbum_config.lua` `storage`, O930): +0 Soul Dust, +1 album pages filled (the titles), +2 the highest title tier announced; +3..9 free |
 | 7103360 - 7103369 | Rarity Forge (`Chaos.storage.rarityForge`, `rarityforge_config.lua` `storage`, O931): +0 steps forged, +1 Divine steps won; +2..9 free (the Divine pity count is the chase pity's slot 5) |
 | 7103370 - 7103379 | Boss trophies (`Chaos.storage.trophies`, `trophies_config.lua` `storage`, O932): +0 trophies won, +1 fusions made, +2 trophies dedicated; +3..9 free (the dedicated grade is the achievement stat `trophygrade_` .. the boss stat) |
@@ -1327,6 +1340,20 @@ Deploy: script reload is enough (`/reload scripts`), no restart, no SQL, no clie
   the hideout entry and the store teleports (`ShopServices.teleportBlocked`: temple teleport scroll, guild hall scroll; a hideout stays
   allowed there). `Chaos.instanceAt(pos)` is asked by the hideout before it returns a player to a stored spot. A check that errors
   counts as "no". `ChaosSiege.isInside(player)` and `ChaosSiege.isInsidePos(pos)` exist now (guild hall scroll, arena, treasure goblin).
+- **The way in and out of the Infinity Tower and the dungeon queue.** Both ask `Chaos.inAnyInstance` for every member and refuse one
+  who is in another instance (a hideout stays allowed). The queue asks again when a run starts and drops the player. Nobody is sent
+  back to a spot in an instance area (`Chaos.instanceAt`): he goes to the temple. The runs live on `ChaosTowerRun._live` and
+  `ChaosDungeonsLive`, so a `/reload scripts` in the middle of a run still knows that the arena or the dungeon is taken.
+- **Hooks after a reload.** A script reload defines a system's functions again, without the hooks other scripts put on them. A hook
+  goes through `ChaosWrapChain.wrap` (`wrapchain_core.lua`): one dispatcher per function, one named hook per caller. `wrapchain.lua`
+  is the last file of the load order and puts every hook back after a load and once a minute. Never guard a wrapper with a flag of
+  your own. Test: `tests/wrapchain_test.lua`.
+- **Values that outlive a restart.** The global storages of the base are a table in memory. A staff switch or "the boss of today is
+  done" goes through `Chaos.keepValue(storage, config, value)` and `Chaos.keptValue(storage, config)`, which also keep it in a
+  `server_config` row. Name the row `chaos_event_...`: the launch wipe deletes those. A test restarts the server with
+  `tests/lib/restart.lua`.
+- **The sign of a hit.** The first `onHealthChange` handler of a creature gets a hit as a positive number, every later one as a
+  negative number. A handler tests `~= 0` or uses `math.abs`, never `> 0` or `< 0` alone. `tests/hit_sign_test.lua` scans them all.
 - **Strangers in a slot.** Raid, Ember Descent, Ascended Omen, guild boss and battleground runs sweep their slot every 3 s
   (`Chaos.instanceSweepMs`, from their tick): an online non-staff player standing there who is not in the run goes to the temple
   (`Chaos.sweepIntruders`). Login inside a slot without a run already did that.
@@ -2472,13 +2499,23 @@ split (`Game::combatChangeHealth`); no Chaos patch changes it.
   monster's hit on a player do it in onHealthChange, so a mana shield skipped all of them. Each now registers a provider
   (`ChaosManaShield.provide`): monster tiers (`tiers`), boss mechanics stacks and enrage (`bossmech`), the raid sunder and
   enrage (`raid`), the pocket boss curve (`pocketboss`), the invasion scale (`invasion`), the Vocation Trials run scale
-  and take multiplier (`trials`), Rampage (`rampage`) and Shadow Twin (`shadowtwin`). The event
-  `ChaosManaShieldMana` runs them in key order on a monster's hit on a shielded player (not healing, mana drain, a
-  self hit or a player without the condition), and the mana pays the scaled hit.
+  and take multiplier (`trials`), Rampage (`rampage`), Shadow Twin (`shadowtwin`), the Descent's escalation and pace
+  (`descent`), the Battleground's level factor (`battleground`), the Marches' level factor and monster damage (`marches`)
+  and the Ascension Trial's scale (`ascension`). The event `ChaosManaShieldMana` runs them in key order on a monster's or
+  a player's hit on a shielded player (not healing, mana drain, a self hit or a player without the condition), and the
+  mana pays the scaled hit.
   * The mana takes it all: the providers' side effects run (boss stacks, raid sunder, tier on-hit effects).
   * It cannot: the hit is marked (player, attacker, time, keys; `markMs` 10 ms) and each system's health event of the
     same hit asks `ChaosManaShield.scaled(creature, attacker, key)` and leaves the rest unscaled. A mark is consumed per
     key, a stale one dropped, a logout clears it.
+  * A hit the mana can take is marked too, because a later mana event may still raise it past the mana. That mark counts
+    only when no mana is left at the health events. `monster_damage.lua` keeps a mark of its own by the same rule.
+  * A system with a mana event of its own (the blessings and the mentor bond also cut a mana drain, the Wandering Paths roll
+    a critical hit) calls `ChaosManaShield.note(creature, attacker, key, pd, pt, sd, st)` there after its scaling and asks
+    `ChaosManaShield.scaled` with the same key in its health event. Before, those three changed the rest of the hit twice.
+  * A new system that scales a hit on a player in onHealthChange needs a provider or a note.
+    `tests/lib/engine_hit.lua` sends one hit through the mana and the health events in the engine's order: the total must
+    be the same with and without a shield.
   * Login `Chaos1ManaShieldLogin` sorts after `Chaos0MonsterDamageLogin` and before every other Chaos login event, so
     the combat log, the arena and the death recap see the scaled hit.
   * Not changed: reductions that live in onHealthChange (resistances, Vigil of Iron, Hollow Vessel) do not reduce the
@@ -5536,8 +5573,10 @@ Now (`infinitytower_run.lua`, rule in `infinitytower_core.lua`):
 - **Leave buttons:** the floor panel (new, client `game_infinitytower`) and the season window. Both send action `leave`.
 - **Rule** (`ChaosTowerCore.leaveRule`): no live floor (start delay, pause): out at once. A floor is being fought:
   out after `exit.delay` (5 s); a second request says the seconds left. Death, logout or the run's end first cancels
-  the countdown. No run but standing in an arena (a reload lost it): straight to the temple. Else refused.
-- **Out to:** the entry spot; the temple when the entry is missing or inside an arena (`ChaosTowerCore.exitPos`).
+  the countdown. No run but standing in an arena: straight to the temple. Else refused. A `/reload scripts` keeps the runs
+  (`ChaosTowerRun._live`).
+- **Out to:** the entry spot; the temple when the entry is missing, inside an arena or in the area of another instance
+  (`ChaosTowerCore.exitPos`).
 - The run ends cleanly as before: the cleared floors are recorded (`ChaosTower.recordRun`); the last one out ends the
   run, removes the floor's monsters, clears the arena and frees the slot (instance limits).
 - Config: `ChaosTowerRunConfig.exit = {portalId, actionId, delay}`.
@@ -5878,9 +5917,9 @@ A fixed weekend every week that players can count on (owner 2026-10-29). Friday 
 - **Saturday highlight.** `highlight`: a world boss (`kind = "worldboss"`: the next boss of the rotation, or `boss` by name) or an invasion (`kind = "invasion"`, `area`, `faction`) at Saturday 19:00. 19:00 keeps clear of the scheduled world boss of every 6 hours (03:00, 09:00, 15:00, 21:00). The start calls `ChaosWorldBoss.start()` or `ChaosInvasion.start()`; both announce themselves. If another one is running, the start is tried again every tick for `graceMinutes` (20). Broadcasts 30 and 10 minutes before.
 - **Announcements.** A broadcast and a toast at the start (also when the server sees it up to `startGraceMinutes` late), one broadcast `endWarnMinutes` (60) before the end, and the highlight warnings. All in the player's language (pt-BR in `i18n_strings.lua`). The done weeks are kept in the global storages below, so a restart does not repeat a message. Login: while it runs, the line of the event login (`events_schedule.lua`, also `!events`) names the theme and the end. Up to `loginPreviewHours` (48) before the start, a login line says when it starts.
 - **Calendar.** `events_schedule.lua` `E.calendar` appends `ChaosWeekend.calendarEntries`: one "Weekend Ritual" entry per weekend (Friday 18:00:00 to Sunday 23:59:59), so the login screen and the client's Event Calendar show it with no client change. While it runs, `ChaosEvents.dynamic.weekend_ritual` carries it (`describe(player)` writes the line in the player's language). It has no `bonus` field, so `ChaosEvents.bonus` is not changed.
-- **Switch.** `enabled` in the config turns everything off. Staff can switch it off and on without a reload: the admin panel Events > Weekend Ritual (status, switch on, switch off; group 5), `/weekend [status|on|off]` (status from group 4), or Events > Start event / Stop event with the hook `weekend_ritual`. The staff choice is the global storage `off` and survives a restart. The config's `enabled = false` always wins.
+- **Switch.** `enabled` in the config turns everything off. Staff can switch it off and on without a reload: the admin panel Events > Weekend Ritual (status, switch on, switch off; group 5), `/weekend [status|on|off]` (status from group 4), or Events > Start event / Stop event with the hook `weekend_ritual`. The staff choice is the global storage `off`, kept in the `server_config` row `chaos_event_weekend`, and survives a restart. The config's `enabled = false` always wins.
 - **Website data.** `weekend_config.lua` `schedule`, `timezone`, `rotation`, `themes`, `highlight` and `calendar` are plain data for the website calendar (O320). `ChaosWeekendCore.upcoming(cfg, t, off, n)` lists the next weekends with their themes.
-- **Global storages 7103040 - 7103049** (`Game.setStorageValue`): +0 the staff switch (1 = off), +1 the weekend (YYYYMMDD of its first day) whose start was announced, +2 whose end warning was said, +3 whose highlight was started. +4..9 free.
+- **Global storages 7103040 - 7103049** (`Game.setStorageValue`): +0 the staff switch (1 = off), +1 the weekend (YYYYMMDD of its first day) whose start was announced, +2 whose end warning was said, +3 whose highlight was started. +4..9 free. All four are kept in `server_config` (`keptAs`), so a restart neither forgets the switch nor starts the Saturday boss twice.
 - **Tests.** `tests/weekend_test.lua`: the clock and the window at every edge (17:59:59, 18:00, Sunday 23:59:59, Monday 00:00, the new year), the rotation, the bonuses and the season rule, what is due and the late restart, the login preview, the calendar, the config check, the experience order against the cap, the pt-BR texts, and the glue on a mocked engine (callbacks, rift hook, highlight retry, switch, admin action, `/weekend`).
 - **Not run on a live server.** The glue's engine calls (`EventCallback`, `GlobalEvent`, `CreatureEvent`, `TalkAction`, `Game` storage, `ChaosWorldBoss.start`, `ChaosInvasion.start`) are the ones other scripts here use, but this file has only run against the mock. To check live: `/weekend status`, then `/weekend off` and `on`; wait for Friday 18:00 or move the clock; watch the console for `[Chaos weekend]` lines.
 
@@ -6060,6 +6099,7 @@ Plans the fixes of the audit that need no judgement and lists the rest for a hum
 - **Tests.** `tools/fix_houses_test.py`: six synthetic houses (clean, `PZ_ADD`, `PVP_CLEAR` on a tile whose position byte needs escaping and on an inline ground tile, both, `NO_DOOR`, a known flag fault). Plan 5 tiles (2 `PZ_ADD`, 3 `PVP_CLEAR`), 1 for a human, 1 known left. Dry run writes nothing. A guard refusal when a far item changes, and one when a tile is not the bytes meant. `--out` and `--write` give the same bytes, the audit then has only the human and known findings, a second run plans nothing. In CI (`checks` job).
 
 ### House item store check (O953) (`tools/house_store_check.py`, `chaos-ctl.sh house-store-check`)
+ The attribute table covers every id the engine writes, 39 to 43 too, so a tile with a wrapped furniture kit (43) or a rolled piece (42) reads and can be rescued.
 
 The engine keeps the items lying in houses in `tile_store`: one row per house tile, the house id and a blob of the tile position and its items. After a map swap a row can point at a house that is gone, a tile that is no house tile now, or a tile of another house. The engine then drops those items at its start, and the first save deletes the row. The items are lost and nobody is told.
 
@@ -6134,6 +6174,9 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
   - The kit takes the newest finished `winpkg-N`. A Windows build started by today's prep and not done: the run goes on
     with the release before and says so in the status and the DM.
   - After the run the stop file is removed and the unit started if it is down. Rolled back or failed: status line, DM.
+  - A version that was rolled back, by itself or by hand, is not installed again: `chaos_kit_update.sh check` prints
+    `rejected=yes` and the run is skipped with a status line and a DM until a new commit or a new release exists. An
+    update started by hand installs it all the same.
   - Client pair: raised only to the `PAIR_ASSETS` of the release whose client is published live
     (`client_pair.py set`), never to a pair no shipped client has. Its guarded items install at the next save
     (`apply --reinstall`).
@@ -7572,6 +7615,8 @@ events (invasions defended 1 / 5, 10 Treasure Goblins), the season journey (chap
 `ChaosHideout.sourceProbes.journey` may replace the probe), and the store. An earned unlock is kept in
 `chaos_hideout_unlocks` (a faction rank later lost to the rival keeps it).
 
+**Key length.** `decor` and `unlock_key` are varchar(64): the longest key of the pair 30 decorations has 50 letters. The SQL file and `M.ensureTables` widen the tables of the first version (32 and 40) with an `ALTER TABLE ... MODIFY` that may run again. `tests/hideout_test.lua` holds every key to the columns.
+
 **Store.** Category "Hideout Decorations" (`hideout_store.lua`, the Hideouts hunk of `shop_config.lua`): Stone Seat 120,
 Wyrmbone Throne 300, Tall Candelabrum 150, Gargoyle 200, Mourning Angel 200, Black Crystal 250, Wyrm Banner 150, Azure
 Tapestry 100, Woven Rug 80 Chaos Coins. `{kind = "unlock", unlock = "hideout_<key>", gift = true}`: account-wide,
@@ -8621,13 +8666,15 @@ on its own (Premium Time), so the Pact adds nothing new to it; since O868 every 
 | Market listings per character | 20 | +10 | - | `market.lua` `ChaosMarket.maxActive` |
 | Market listings per account | 40 | +20 | - | `market.lua` |
 | Saved passive tree builds | 2 | +3 | +6 | `pact.lua` |
-| Loot rules (the autoloot list) | 10 | +10 (premium too) | - | `autoloot.lua`, `lootfilter.lua` |
+| Loot rules (the autoloot list) | 20 (O868) | - | - | `autoloot.lua`, `lootfilter.lua`, `pouches.lua` |
 | Character slots | 5 | - | +10 | website, `pact.lua` at login |
 | Affinity stash tabs (Orbs, Gems, Keys, Supplies, Weapons, Armor, Jewellery, Materials, Creature Products, Collectibles; all bought since O316) | - | - | 1 each | `stash.lua` |
 | Remote stash deposit (limit `stashRemote`; deposit from anywhere while > 0; withdraw stays in town) | 0 | +1 | 1 | `stash.lua` |
 
 The loot rules count premium alone as the Pact (`premiumCounts`), because the base server's own autoloot callback
-(`data/scripts/creaturescripts/autoloot.lua`) loots 10 / 20 by premium; keep free + Pact at most 20 or change that callback.
+Everybody has the 20 loot rules since O868 (`premiumCounts = false`). The base server's own autoloot callback
+(`data/scripts/creaturescripts/autoloot.lua`) still loots only the first 10 without premium. Rules 11 to 20 go through the Loot Bag (2.7)
+or the pickup of the loot filter (3.5). Keep free + Pact at most 20, the storages of that callback.
 
 **One-time extras** (store category "Storage & Slots", service `pactExtra`, table `chaos_account_extras`): Stash Slot Expansion 50
 (4 for 180), Orbs Stash Tab 200, Gems Stash Tab 200, Keys / Supplies / Weapons / Armor / Jewellery / Materials / Creature
@@ -10604,7 +10651,7 @@ Names are "Tester Xxx". Group 1, account type 1. Never staff.
 | status protocol (XML `<players online>`, 0x20 info, 0x21 list, 0x22 name) | src-patch 0059 counts only non-testers |
 | players record (`server_config` players_record, record broadcast) | src-patch 0059: only counted players beat it |
 | `players_online` table (website online list and counts) | src-patch 0059: a tester is never inserted |
-| waiting list, maxPlayers | src-patch 0059: a tester never queues, never takes a slot |
+| waiting list, maxPlayers | src-patch 0059: a tester never takes a slot; src-patch 0115: it never queues (asked in the database, the storages are loaded after the list) |
 | client login screen (`clientservices.lua` cacheinfo) | `Chaos.countedPlayers()` |
 | `!online` (base talkaction) | `patch_tester_filters.py` |
 | chaos_health (Discord health posts) | reads the status protocol, so testers are left out |
@@ -11959,7 +12006,7 @@ Tests:
 - `piece ID`: the item level and rarity of each copy of an item the bot holds.
 
 The base lever scripts are not in this repository. So the helper finds the levers by their action ids (boss 18562, exercise 18563, premium 18564, crystal 18565 and 18566). It scans round the temple in slices, 120 tiles on three floors, and keeps what it finds.
-It wraps `ChaosPrizes.rouletteReward` for testers only. For a tester it records the prize shown on the tile, what `ChaosPrizes.give` gave, and the gold and items held before and after. Everyone else gets the reward as before.
+It wraps `ChaosPrizes.rouletteReward` for testers only. For a tester it records the prize the server drew, what `ChaosPrizes.give` gave, and the gold and items held before and after. Everyone else gets the reward as before.
 
 **Roulettes.** A bot holding tokens weighs the need "wager". Its own gap is 10 minutes.
 - Its personality keeps a share of the tokens: hunters spin all, traders keep about two thirds. At most 8 spins a visit.
@@ -16985,6 +17032,12 @@ resistance, the player lives.
 - Adds phases at a health threshold, each once: `immune` (no damage while they live), `shield` (less damage), `empower`
   (+damage per living add), `heal` (a share of max health per add every 5 s). The adds and totems are the raid's
   immobile Hex Effigy renamed (Infernal Wardstone, Plague Heart, Void Anchor, ...) with the profile's health.
+- A strike the engine gives no damage event (ORIGIN_NONE: the Bloodrage cleave, the axe's cleave, the Samurai's Counter
+  Stance) runs no event of the monster it hits, so a cleave on an add hurt the immune boss beside it. Those strikes ask
+  `ChaosHitRules.taken(target, attacker, amount)` (`hit_rules_core.lua`) first. A system whose health event lets a monster
+  take less registers the same rule with `ChaosHitRules.rule(key, fn)`: the adds phases (`bossmech`), the raid bosses with
+  living adds (`raid`), the Nemesis against strangers (`nemesis`), the ward of the Haunted Harvest boss (`harvest`). Tests:
+  `hit_rules_test.lua`, `raid_test.lua`, `nemesis_test.lua`, `harvest_event_test.lua`.
 - Timed: `channel` (a cast bar of 8-10 s and a totem; kill it and the cast is interrupted, else a hit on everyone),
   `soak` (a green circle: the players inside split the total; nobody inside, everyone takes the miss share; `min`
   counts a lone soaker as several), `los` (pillars rise round the boss; after 3.5 s a blast hits everyone it can see, by
@@ -18046,7 +18099,8 @@ A weekly board of the experience gained from monsters, ranked per class. Board `
 `leaderboard_config.lua`: `byClass`, `classAwards`, `noReward`.
 - Counting: an `onGainExperience` callback (index 1500, between the hunt tracker 1000 and party XP 2000) adds the
   experience of monster kills to a buffer per character. Quests, tasks and other sources do not count.
-- The buffer goes to the board (`LB.record`, mode `add`) every `flushSeconds` (60) and at logout.
+- The buffer goes to the board (`LB.record`, mode `add`) every `flushSeconds` (60) and at logout. The same flush writes the
+  buffer of a character that is no longer in the game (a death runs no `onLogout`).
 - Fair per class: the board has class tabs; `LB.awards` skips a `classAwards` board, so no overall title and no orbs.
 - At the weekly reset (`LB.onReset`, Monday `resetHour` 6) the top `rewardTop` (3) of every class line (O778) with at least
   `minValue` experience get Conquest Tokens 30 / 20 / 10 (`ChaosConquest.grantGuid`, source `weekly_class`; offline too).
@@ -18345,6 +18399,7 @@ the stock "not enough space" branch never ran.
   removal gives back what that attempt took and crafts nothing. Only then is the item made and added; when it cannot be
   made or added, gold and materials are given back (materials with `addItem(id, count, true)`: a full backpack drops
   them at the player's feet).
+- Gear as a material (marker `v2 plain`). Some recipes take gear: the Royal Helmet takes two crown and two warrior helmets. The engine counts and takes by item id, worn slots first, so a worn Legendary went before the plain copy in the backpack. A material that does not stack is now counted and taken by `data/scripts/chaos/item_fusion_core.lua` with `ChaosItemFusion.UNWORN`. Only plain copies that are not worn go. Locked, rolled, socketed, set, unique and vendor copies are kept. The window shows that count, and the refusal says why other copies were not used. Without that file no gear is taken. Stackable materials go by item id as before. The step also updates a file that has only the first version, with the texts of the later steps in it.
 - Unchanged: recipes, texts, the 860 ms delay, skill tries, the rarity roll (5% x the stock tier chances; with the
   duplication closed a rolled craft costs a full set of materials, so it is no cheap salvage source). For equipment,
   potions and runes `patch_base_crafting_bonus.py` replaces that roll later (see "Crafting bonus").
@@ -19462,7 +19517,7 @@ never opens, the monsters keep stock looks.
 - **Schedule.** Open from **October 25 to November 5** (server time, both days; `window`, may wrap over the new year),
   checked every minute: the Harvest Portals appear and go, a broadcast, and the runtime event of `events_schedule.lua`
   (login lines and `!events`). Staff: `/harvest [status | on | off | auto]` (status group 4; on / off / auto group 5,
-  stored in global storage 7102810, survives restarts), the admin panel's **Events > Haunted Harvest** (group 5; the
+  stored in global storage 7102810 and the `server_config` row `chaos_event_harvest`, survives restarts), the admin panel's **Events > Haunted Harvest** (group 5; the
   admin app runs it through the remote `panel` command, so it is in the app's catalog) and the event hook
   `haunted_harvest` (Events > Start / Stop event).
 - **Rewards.** Widow Hessa (crossroads) trades hollow candy (`shop`): hollow charm 60, ritual candle 20, sexton's key
@@ -21411,6 +21466,7 @@ action `journey`. While the tab is open, progress is pushed at most every 2 s.
 **Gods.** `/journey status [name]`, `/journey stat name, stat, value` (test helper), `/journey reset name` (deletes the
 season's rows; rewards already given stay).
 
+**A death keeps the counters.** The engine runs no `onLogout` at a death. The next login writes the counters still in memory before it reads the rows (`J.load`), and a credit to a character that is offline writes and drops that memory first (`J.record`).
 **Tests.** `tests/season_journey_test.lua` (LuaJIT and Lua 5.3): the shipped journey (6-8 chapters, 6-10 objectives per
 mode, chapter 1 basics and endgame chapters, rewards per chapter, the title at the end, the validator), gating by
 chapter and level, mode objectives (Hardcore stops on its own objective, Self-Found finishes without the Orb Exchange),
@@ -22283,7 +22339,7 @@ inventory slot:
   Stacks split at 100. Returns the last place used, nil when nothing could be given (the caller falls back).
 - `ChaosPrizes.stow(player, item)`: an item the script made, into the backpack or a container in it.
 - `ChaosPrizes.toInbox(player, item)`: a worn item of a hidden slot into the store inbox, else the depot inbox.
-- `ChaosPrizes.rouletteReward(playerId, config, position, label)`: the roulettes' reward.
+- `ChaosPrizes.rouletteReward(playerId, config, position, label, drawn)`: the roulettes' reward. It pays `drawn`, the server's own draw, and nothing without it. The tile is only the place of the effect (see "The roulettes' belt").
 
 `tools/patch_prizes.py DATA_DIR [--dry-run] [--check]` (install_all.py step `prizes`, after `badges` and
 `basecrafting`), idempotent, CRLF kept, base scripts found by content:
@@ -22297,6 +22353,7 @@ inventory slot:
    with a message. `initiateReward` reads the tile the same guarded way. The base body stays as the fallback without the
    Chaos scripts, with both nil guards. The prize pool lines of the decks and ships are commented out: the boss roulette
    loses 27633, 27634 and 27797; the other four roulettes have no retired item.
+   Since the belt of "The roulettes' belt" the lever never reaches this base body: the winning tile is not read any more.
 2. **The task rewards** (`self:addItem(reward.Id, reward.Amount)`): `ChaosPrizes.give` first. One task gives a deck.
 3. **The base crafting script** after `patch_base_crafting.py`: `ChaosPrizes.stow` first, then the base `addItemEx`
    (crafted belts and gloves went into their slots).
@@ -22319,6 +22376,24 @@ decoration tile, no tile, a logged-out player, no room anywhere. `tools/patch_pr
 roulettes, one it can't read left alone, CRLF, the pool lines, the hook's tile and label, the guards, the task, crafting
 and NPC lines, a second run, `--check`, the patched Lua parses). On a copy of the base data: 8 files, a second run
 changes nothing, every patched file parses in Lua 5.3 and LuaJIT. Not run on a live server.
+
+## The roulettes' belt (`roulette_belt.lua`, `prizes_core.lua`, `tools/patch_roulette.py`, `tests/roulette_belt_test.lua`)
+
+The five base lever scripts moved real items over the strip and paid what lay on the winning tile at the end.
+That gave three faults, all reproduced on the real base scripts:
+- 100 crystal coins dropped on the winning tile were paid as about 23 million gold.
+- Every spin left 5 to 14 copies of the prize on the ground for anyone.
+- A character standing on the strip stopped the spin with a Lua error and the lever stayed locked.
+
+How it works now:
+- **The draw.** `ChaosRoulette.pull` draws the prize with `ChaosPrizesCore.draw` when the lever is pulled. The prize stands in the free spin storage until it is given. A logout, a server save or an error in the middle of a spin gives the same prize at the next pull, and that pull takes no token.
+- **The picture.** The items on the strip carry the action id 47860 (47861 to 47869 are free for this system). They cannot be moved, used or traded, and the ground labels skip them. Only items with that action id are taken off the strip. No creature, player item or decoration is touched. The strip is cleared when the lever is free again, so the prize no longer stays on show.
+- **The strip.** `Player:onMoveItem` asks `ChaosRoulette.onMoveItem` first. It refuses a drop on any tile of a strip. The base callbacks returned `false` there. The engine reads a number, and `false` is 0, which allows the move.
+- **Errors.** Every turn runs protected. An error clears the strip and frees the lever. A spin that never ended holds the lever for 15 seconds past its planned end.
+
+Install: step `roulette` hands each lever over, writes the strips to `ChaosRouletteStrips` and puts the hook into `data/events/scripts/player.lua`. A lever or a player.lua it cannot read is an error, and nothing is written. It also updates an install that has the earlier form of the patch. Without `roulette_belt.lua` the lever does nothing.
+
+Tests: `tests/roulette_belt_test.lua`, `tests/prizes_test.lua` and `tests/groundloot_test.lua` in the server loop, `python3 -I server/tools/patch_roulette_test.py`. Not run on a live server.
 
 ## Boss Roulette and uniques in the hunts (O148)
 
@@ -32240,7 +32315,7 @@ is in `pets_config.lua`; the pure rules in `pets_core.lua`.
 - **Rules.** 5 s between summon / dismiss / switching, 30 s between renames (2-16 letters and single spaces, capitalised;
   never the name of a monster type, so a pet cannot pass for a class companion or a boss). The owner's death: the pet
   flees (dismissed) and cannot be called for 60 s (kept over a relog). Logout: XP and name are saved, the pet that was out
-  comes back 2 s after the next login. XP is saved on level up, dismiss, logout, death, every 60 s and at shutdown.
+  comes back 2 s after the next login. XP is saved on level up, dismiss, logout, death, every 60 s and at shutdown, and at a relog when a death left some in memory.
 - **Commands.** Character > Pets (window), `Character > Pets summon <name or species>`, `Character > Pets dismiss`, Rename (the pet that is
   out), `Character > Pets list`. Staff (`/pet`, access groups): `give <species>[, character]`, `xp <n>`, `level <n>`, `reset`, `species`.
 - **Protocol** (JSON `{action, data}`): client -> server `open | get | close | summon {species} | dismiss | rename {species,
@@ -32288,6 +32363,8 @@ is in `bestiary_config.lua`; the pure rules in `bestiary_core.lua`.
   read fewer kills than the character had (the tester report of 2026-11-30: counts going backwards, kills "not counted").
   The login keeps the higher count of the database, the state still in memory and the logout copy (`X.recent`, kept 10
   minutes): `bestiary_core.lua` `C.mergeKills`; the kill write is `GREATEST(kills, VALUES(kills))`, it never lowers a count.
+  The active kill tasks do the same (`C.mergeTasks`, only for the same acceptance of a task); their progress is written every
+  10 kills, at the milestones and by the flush.
   Test: `tests/bestiary_test.lua`.
 - **The catalogue** is built at startup from every name in `monster/monsters.xml` plus the Lua-registered types
   (`MonsterType(name)` loads each one: this engine loads monster files on first use, so `Game.getMonsterTypes()` alone
@@ -33089,7 +33166,7 @@ script answers its own part. Client: `client/overlay/modules/game_mapmarkers/` (
   once, while the hunting grounds and lairs are worth finding; a first-kill rule would miss the areas you only pass
   through, and the distance rule needs no hook in the kill path. The discoveries are one row per character in
   `chaos_poi_seen` (keys of 10 characters, a kind letter and the position in hex, comma-separated: about 6 KB with every
-  mark found), read at login, written at most every minute and at logout. A key names a place, so regenerating the data
+  mark found), read at login (what a death left in memory goes before the row), written at most every minute and at logout. A key names a place, so regenerating the data
   keeps the discoveries of the places that stayed. Staff: `/poi status | reset | all | rescan`.
 - **What is sent.** At the hello: `poi {v, marks = [{k, x, y, z, n}]}` (what is known: about 330 marks, 25 KB, through
   `Chaos.sendChunked`); then `reveal {marks}` for each discovery. Undiscovered marks are never sent.
@@ -34164,6 +34241,10 @@ four (50 points, title Oathbound); stats `faction_exalted_<key>` and `faction_ex
 The weekly board "Reputation" (`leaderboard_config.lua`, title Banner-Sworn) gets the reputation gained, every minute and
 at logout.
 
+A kill contract writes its row every 10 kills; the kills in between are written by the flush of the minute, at logout and at
+a day change (`P.unsaved`). A character that died and stays away is written and forgotten by the same flush (a death runs no
+`onLogout`).
+
 **NPCs and install.** `tools/install_factions.py DATA_DIR [--dry-run]` (`install_all.py` step `factions`, after
 `ascended`) adds the four tokens to `items.otb` / `items.xml` (stackable copies of stock stackable nodes: holy ash 20130,
 copper token 25378, eye of corruption 12627, four-leaf clover 15546; the run stops when a source is not stackable, since
@@ -34457,6 +34538,23 @@ cleave, phase 2 and Bone Bloom, an Ember Brand circle and its overflow, the hex 
 caught lethal hit and wipes, a kill with personal loot (gear at item level 125-127) and the lockout (window and Boss Spawns
 cooldown), a continued raid after a restart, the database rows. Not tested in game: a real group of 5-15, the guild trophy
 and the board (unit tested only), the Font of Ash by hand, the Party Finder pick.
+
+### No logout in a fight (raid and Ember Descent, `src-patches/0116-forced-logout.patch`)
+
+A character in combat in a raid boss room or in a Descent room does not log out. The client's own logout is refused by the
+engine already; this holds a dropped connection, for which the engine asks the scripts again every second.
+
+The engine runs the logout events in the order of their names and stops at the first refusal. The refusal used to sit in
+`ChaosRaidLogout` and `ChaosDescentLogout`, after many systems had already forgotten the character. It stayed in the
+game without item modifiers, passive tree effects and Bestiary counts until a relog, and the next gear change added its
+speed bonus again. Now the refusals are events of their own, `AAChaosRaidLogoutGate` and `AAChaosDescentLogoutGate`,
+which run before all the others. A new event that can refuse a logout needs a name that sorts before every event that
+cleans up; `tests/logout_events_test.lua` reads all of them and fails otherwise.
+
+A closing server kicks everyone and is not refused. Any other kick (an idle character, a rename, the client guard)
+removes the character whatever the scripts answer; since engine patch 0116 it also runs every logout event, so the
+clean-up and the last writes are not left out. Tests: `logout_events_test.lua`, `raid_test.lua`, `descent_probe_test.lua`,
+`tools/forced_logout_patch_test.py`.
 
 ## Community goals and the weekly world modifier (`community.lua`, `community_core.lua`, `community_config.lua`, `sql/chaos_community.sql`, client `game_community`)
 
@@ -35321,7 +35419,8 @@ already (the Vigils auras, `vigils*.lua`, `ChaosVigils`, buff keys `vigil_*`; an
   every earning character adds to it. The progress to the next coin is per CHARACTER (`chaos_candlemark_progress`) and
   survives logouts and restarts. A tick credits at most `maxTickSeconds` (a server stall gives no burst).
 - **Writes.** A coin: the account's balance and the character's progress in one transaction. The progress also every
-  5 ticks and at logout, so a crash loses at most a few minutes of progress and never adds a coin.
+  5 ticks, at logout and after a death (no `onLogout` runs there: the relog, or the next tick for a character that stays
+  away, writes the old entry and forgets it), so a crash loses at most a few minutes of progress and never adds a coin.
 - **Shop** (`C.offers`; prices and limits decided, docs/OWNER_TODO.md "Decided"): pocket boss charges
   (one offer per boss of `ChaosPocketBoss.bosses()`, sharing one weekly limit, the boss's own level counts; delivered with
   `ChaosPocketBoss.addCharges`, 0 added = refunded with its reason), the common orbs (Awakening, Ember, Tempering,
@@ -35631,7 +35730,7 @@ buff bar as one passive entry "Profession Mastery +N%" (`chaos_buffs.lua` source
 **Also:** achievements (`achievements_data.lua`, category Exploration): each profession at 50 and 100 (titles Master Delver,
 Master Herbwife, Master Flayer, Master Angler), 200 profession levels in total, all four at 100 (title Master of the Wilds); stats
 `prof_<key>` and `prof_total`, set at login (retroactive) and at each level up. Weekly leaderboard "Gatherers" (materials
-gathered, `leaderboard_config.lua` key `professions`, flushed every minute and at logout): the title Gatherer of the Week only,
+gathered, `leaderboard_config.lua` key `professions`, flushed every minute and at logout, also for a character that died and stays away): the title Gatherer of the Week only,
 no orbs (`noReward = true`, new in `leaderboard.lua` / `leaderboard_core.lua`). Codex: a Materials tab (every material: profession,
 tier, where, price, the daily rule; and a page about the professions with the bonus table), `tools/gen_codex_data.lua`.
 
@@ -35695,7 +35794,9 @@ rebuilt without our patches), logs every attempt, and makes the rest work for it
    same message and is logged out (`Player::kickPlayer`: logout scripts run, the character is saved). Every other
    extended opcode the client sends before its answer is held back (at most 64) and handed to the scripts right after
    it, so no module loses its first request; after a failure they are dropped. The official client answers within one
-   round trip, before its modules send anything.
+   round trip, before its modules send anything. A login that takes over a connected character waits 1 s for the old
+   client to go and reads nothing in that time, so its nonce and its clock start with the takeover (src-patch 0111; sent
+   at once, the answer was thrown away and "enforce" kicked the player). Test: `tools/guard_takeover_patch_test.py`.
 3. **Module hello (Lua, cheap).** A checked connection must send the hello of client module `game_chaosguard` on
    extended opcode **190** within 30 s (`clientguard_config.lua` `helloTimeout`): `{"action": "hello", "data": {"build":
    n, "modules": n}}`, the same build as the login and at least 20 of our modules (`game_*`, `client_chaos_*`) loaded.
@@ -35710,7 +35811,11 @@ emergency) and `"enforce"` (any other value counts as enforce, so a typo does no
 like everyone.
 **Log:** one line per refusal, kick, staff pass and log-only pass, on the console and in `clientGuardLogFile`
 (`data/logs/clientguard.log`), e.g. `[ClientGuard] 2026-10-11 16:37:51 kicked ip=1.2.3.4 account=x character=Y build 7:
-wrong answer (another key, or not our client)`. At startup the console shows the mode, how many keys and from where,
+wrong answer (another key, or not our client)`. The names are what the client typed, so a
+byte that is not printable ASCII is written as `\xNN` and a name is cut at 64 bytes: one event is one line (src-patch
+0114, `tools/log_text_patch_test.py`). `chaos_health.py` does not count `[ClientGuard]` and `[Login limit]` lines as
+server errors, whatever the name in them says, and its posts mention nobody.
+At startup the console shows the mode, how many keys and from where,
 the accepted builds and an HMAC self-test; enforcing without a usable key prints an error (then every handshake fails:
 fail closed).
 
@@ -35836,7 +35941,10 @@ has its own limit, website/README.md "Passwords"). Each guess also costs a PBKDF
   any IP, within `loginFailWindow` (600) seconds, that IP or account name is refused for `loginFailBlock` (900)
   seconds with "Too many failed logins. Please wait N minutes ...", before the password check (no PBKDF2 for it). 0
   turns a limit off. Read on every login, so `/reload config` changes them.
-- Account names are compared without case. A good login clears its account's count, never the IP's: an attacker
+- Account names are counted as the database compares them: without case and without the spaces at the end. A name with a
+  byte that is not printable ASCII (an accent, a control byte) is answered "Account name or password is not correct."
+  before the password check, because the database can match it to a real account and no account has such a name
+  (src-patch 0113, `tools/login_name_patch_test.py`; before it each spelling had a count of its own). A good login clears its account's count, never the IP's: an attacker
   cannot reset his IP's count with an account of his own. Each map holds at most 100,000 entries (expired ones are
   swept). Behind the gateways the IP is the player's own (patch 0025).
 - **Accepted trade-off:** someone who knows an account name can block its game login for 15 minutes with 50 wrong
@@ -35846,6 +35954,16 @@ has its own limit, website/README.md "Passwords"). Each guess also costs a PBKDF
 - Test: `tools/loginlimit_test.cpp` (CI takes `loginlimit.h` out of the patch: the IP and account limits, the window,
   a good login, limits off, bounded memory). The chain 0001-0047 applied; `protocollogin.cpp`, `protocolgame.cpp` and
   `configmanager.cpp` compile. Not run in a full server build.
+
+## Logins of a client that left (src-patch 0112)
+
+The password check runs on a login worker (patch 0014). A client that gave up in that time closed the connection, and
+`ProtocolGame::release()` ran with no character to let go; it never runs twice. The login then went on: the character stood
+in the world with a dead client, and the owner's next login read "You are already logged in." Now `login()` stops when
+`release()` ran or the connection is gone, and so does `connect()`, which runs 1 s after a login that takes over a connected
+character. The account login stops too, so a client that left does not use up a sprite pair key (O1127). A failed or good
+password of such a login still counts for the failed-login limits.
+Test: `tools/login_closed_patch_test.py` (with `SRC_TREE` it runs the real functions with stubs). Not run on a live server yet.
 
 ## Pre-auth connection limits (O200) (engine `src-patches/0067-preauth-limits.patch`, `src/chaospreauth.h`)
 
@@ -36640,7 +36758,7 @@ objetivos), and a compact tracker on screen (Adventure > Tasks > Quest Tracker o
   module, checked by the test): client -> server `open | close | tracker`; server -> client `goals {header, goals,
   upcoming, gear, hunts, hereWhere}` (Chaos.sendChunked; under 24 KB at its largest band), `tracker {rows}`,
   `done {text}`. Requests rate limited per action (400 ms).
-- **State:** `chaos_goals` (player_id, entry, value, at). No player storages.
+- **State:** `chaos_goals` (player_id, entry, value, at). No player storages. A death runs no `onLogout`, so the login writes what is still in memory before it reads the rows (`G.load`).
 - **Tests:** `tests/goals_test.lua` (config, hunts against the plans, stats against the counters, windows against
   the client modules, NPCs against data/npc, the guide's sections, bands, retro, evaluation, rewards, the panel, the
   tracker, effort texts; goals.lua on a mocked engine: login, rewards once, the hooks, the panel, the resolver, the band
@@ -38061,6 +38179,7 @@ Flow of `chaos_kit_update.sh apply` (step names and `RESULT` lines unchanged):
 4. Stop. `chaos_stage_sync.py sync` brings what the game wrote since the manifest into the copy. A file that the install and the game both changed is a conflict: the swap is refused, the game keeps running from the live folder. `config.lua` is handled by `chaos_config_rates.py` (rates only; any other change is a conflict).
 5. Swap by rename: `SERVER` becomes `SERVER.old`, `SERVER.new` becomes `SERVER`. Rollback state (`prev_commit`, `old_server`, ...) is written only after the swap.
 6. Start, `install_all.py --only sql`, restart, `Server Online` check within `CHAOS_BOOT_TIMEOUT` (polls every 1 s now). On failure the rollback renames `SERVER.old` back. The next update removes old failed folders.
+ The sql step and the second restart are left out when neither `server/sql/` nor `data/chaos_rename_spells.sql` changed. The spells step of `install_all.py` writes that file: the learned rows of renamed and retired spells.
 
 Downtime is stop + sync + swap + start + sql + restart, no longer the install. Fallback to the old flow (stop first, install in place, archive rollback) when `CHAOS_STAGING=0`, there is no room for a copy, `SERVER` is a mount point or the sync helper is missing.
 
@@ -38739,7 +38858,7 @@ Owner request 2026-10-26: see where players stop playing and where they die, so 
 - **What is measured.**
   - **Churn** per level band: characters whose last login is older than `churnDays` (14) against the active ones. One `GROUP BY` over `players` (`lastlogin`, `level`) at startup (after `churnDelaySeconds`, 60) and every 24 h; the answer is one row per band, written to the table as a snapshot (`churn` rows, replaced each time). A character that never logged in is left out. This counts characters, not accounts.
   - **Deaths** per area and per killer, each per level band (the level at the death). Area: the `Chaos.registerInstance` label when the character stood in an instance (rift, dungeon, arena, ...), else the nearest hunt of `data/lib/chaos_hunt_places.lua` (a hunt's arrival tile or a base hunt's destination) on the same floor within `areaRadius` (80) tiles, else "Outside hunts, floor N". Killer: the monster's name; a player is counted as "Player (PvP)", a player's summon as "Player's summon", no killer as "Environment or unknown". A player's name never reaches a counter. A defeat a mode cancels (arena, battleground, ...) is not a death and is not counted.
-  - **First session** of a new character (first login ever, `getLastLoginSaved() == 0`): minutes from login to logout, in the buckets of `sessionBuckets` (5, 10, 20, ... 480, then "inf"). A crash loses that one count; a relog starts the rest of the play, not a second first session.
+  - **First session** of a new character (first login ever, `getLastLoginSaved() == 0`): minutes from login to the logout, the first death or the server's shutdown, whichever comes first, in the buckets of `sessionBuckets` (5, 10, 20, ... 480, then "inf"). It is counted once (`X.closeFirst`): the engine runs no `onLogout` at a death, and it kicks the characters only after the shutdown event has written the counters. A crash loses that one count; a relog starts the rest of the play, not a second first session.
   - **Time to level**: when a character first reaches 10, 25, 50, 100 or 200 (`milestones`), its played minutes (`players.onlinetime` read once at the login, plus this session; a first login reads nothing and starts at 0) are added to a histogram bucket (`timeBuckets`, 5 minutes to 40 days). The report reads the median inside its bucket by linear interpolation (`progress_metrics.py`), so it is exact to the bucket width, finer in the first hours. A bit mask in player storage 7102830 (+0) records which milestones a character has had, so a level lost at a death and gained again counts once; at login every milestone below the character's level is marked without counting, so characters that existed before the install do not skew the medians. 7102831 - 7102833 are used by the funnel (O258, below); 7102834 - 7102839 free. Nine milestones since O258 (10, 25, 50, 100, 200, 500, 1000, 1500, 2000; the first five keep their bits).
 - **Who is left out.** Tester bots (`Chaos.isTester`, storage 7102900; in SQL `Chaos.notTesterSql`) and staff (`group_id` above `maxGroupId`, 1). They get no session state, so no counter at all.
 - **Cost.** Counters are plain Lua table increments (one per death, one per milestone, one per new character's logout). Every `flushSeconds` (300) and at shutdown they are added to the table with one `INSERT ... ON DUPLICATE KEY UPDATE n = n + VALUES(n)` per 200 rows (`db.asyncQuery`; `db.query` at shutdown). `maxKeys` (4000) bounds the memory between flushes; a new key beyond it is dropped. The churn query runs once a day. The one SQL read in play is `onlinetime` of one character at its login (not for a first login).
@@ -38828,6 +38947,17 @@ Checked and sound in the base handlers: upgrades `purchase` (price and level fro
 
 Verification: `patch_base_json_guards.py`, the class, tester, crafting and hideout patches and then `patch_base_opcode_inputs.py` were run twice on a copy of the base data folder (second run: nothing to change); every changed file loads in LuaJIT (`luajit -bl`) and Lua 5.3 (`loadfile`); the highscores handler was run against a mocked engine with hostile requests under both interpreters (only numbers in the SQL, page and size clamped). Not run on a live server.
 
+## The offered item stays as it was offered (`trade_guard.lua`, `item_codec.lua`, `tests/trade_guard_test.lua`)
+
+The engine closes a trade when an offered item is moved, split or used up. A script that changes the item in place (a gem taken out, an orb, the bench) only sends an update. A seller could offer a piece with a Perfect gem, wait for the buyer to accept, take the gem out and accept.
+
+- `onTradeRequest` keeps `ChaosItemCodec.signature(item)` of each offered item: id, count, attributes, modifiers, gems, and everything inside an offered container at any depth. The order in a bag, the time left of an item and its own item number do not count.
+- `onTradeAccept` runs when the second player accepts. It compares both sides. A difference ends the trade, nothing is exchanged and both players read "The offered item changed. Trade again."
+- The document of a house sale is let through. The offers are forgotten after the trade and at logout.
+- The two events are on since `tools/patch_season_events.py`.
+
+Tests: `tests/trade_guard_test.lua` in the server loop. Not run on a live server.
+
 ## Item fusion allowlist (O310) (`item_fusion_config.lua`, `item_fusion_core.lua`, `tools/patch_base_fusion_allowlist.py`, `tools/patch_base_fusion_plain.py`)
 
 Owner decision 2026-10-29: "Pode limitar a fusão a uma lista de ids". The base item fusion (opcode 67) fused any 3 identical items a player held. Now `scripts/customs/item_fusion/item_fusion.lua` loads `data/scripts/chaos/item_fusion_config.lua` once (`pcall`, `clientIds`: a set of client ids) and a "fuse" request with any `clientId` outside it gets `{action = "invalid_item", message = "This item cannot be fused."}` before an item is counted or taken. A missing, broken or wrong-typed list is an empty set: nothing fuses.
@@ -38841,6 +38971,7 @@ Owner decision 2026-10-29: "Pode limitar a fusão a uma lista de ids". The base 
   - **Install.** Step `fusionplain` (`tools/patch_base_fusion_plain.py`, right after `fusionlist`). The base script loads the core once with `pcall` and calls `fusionTake(player, convertedFirstId, 3) == true` where it called `removeItem`. No core: nothing fuses. Its own marker line, idempotent, CRLF kept. It refuses a file whose removal line is another text, and a file with a second `removeItem` call. The allowlist is not touched and the two steps apply in either order. Run on a copy of the real base script after `opcodeinputs` and `fusionlist`: three edits, parses in LuaJIT and Lua 5.3, second run changes nothing.
   - **Tests.** `server/tests/item_fusion_test.lua` (server loop, both interpreters): every mark with the real crafting rules, the unique before, between and worn next to plain copies, the engine's order, stacks, bad input, a refused removal, fail closed. `python3 -I server/tools/patch_base_fusion_plain_test.py`: the tool on a stock excerpt, alone and with the other two steps in both orders, refusals, and a Lua run of the patched excerpt with the real core: `uppp` leaves the unique, `pup` removes nothing, an unlisted id is still refused, no core fuses nothing.
   - **Not done.** No message tells the player why a special copy did not count. The reward and the list are unchanged.
+  - **Also used by the crafting tables.** `ChaosItemFusion.count` and `.take` take `ChaosItemFusion.UNWORN` as the last argument: a worn copy is then kept too. `tools/patch_base_crafting.py` uses it for gear as a material ("Base crafting script"). The fusion itself still counts a worn plain copy.
 - **Install.** Step `fusionlist` (right after `opcodeinputs`, whose entry check it needs: it refuses a file without it). Idempotent, marker line, CRLF kept, unknown text refused. Test: `python3 -I server/tools/patch_base_fusion_allowlist_test.py` (stock excerpt, and a LuaJIT run: a listed id fuses and takes 3, a cheap id, a mixed list and the mapped server id are refused, a missing or broken list refuses all).
 - Seen in a client (2026-11-27, V39): three Giant Swords (on the list) fused into the reward (`fused_success`); three Short Swords (off
   the list) were refused with "This item cannot be fused." (`invalid_item`).
@@ -40837,6 +40968,9 @@ the password only in a temporary 0600 option file). Run it with `python3 -I`.
   in the test (`ZNOTEX_TABLES`), since that checkout is outside the repository: accounts, their 2FA, the site's
   settings, menu, pages, news, migrations, staff log and the payment ledgers stay; auctions, pending deletions, forum
   threads and posts of beta characters, the ZnoteX store log, the login guard log and the visitor log are wiped.
+- **Rows of `server_config`.** `launch_wipe_test.py` finds every row the server's Lua names (`configKey`, `keptAs` and the like) and
+  asks for one decision: `delete_in`, `delete_like`, `set_rows`, or the test's own keep list with a reason. A beta "season 1 is
+  done" row that stays would stop the same step in the real Season 1.
 - **Dry run** (default): per table the action, rows now, rows that would go, owner decisions, and whether `--execute`
   would pass (server stopped, `players_online` empty). Nothing is written.
 - **`--execute --confirm "WIPE <database>" --backup DUMP`**: refuses (one line, exit 1, nothing changed) unless the
@@ -44436,7 +44570,7 @@ Design: `docs/SPELL_UPGRADES.md` (owner decisions of 2026-11-20 at the top). Pha
 
 **A1, the experience read point (verified against `tools/patch_base_events.py` and `xpcap.lua`).** The design assumed the callback at index -9 runs before the stage. It does not: base `player.lua` applies the level factor, the stage, stamina and the store potion first and then dispatches the callbacks, so `exp` already holds them. The glue is an `EventCallback onGainExperience` at index -9 (after pace and multikill at -10, before every bonus) that never changes `exp`, and rebuilds E with `ChaosXpCap.baseOf` (`rawExp` x level factor x stage x tier x pace curve). Each party member has its own `rawExp` from the engine, so K comes from what the engine paid that member. The multikill chain and every bonus stay out of E.
 
-**Storage, opcode, table.** Storage block **7107000 - 7108099** ("Storage keys" above; checked free by `tests/spell_ranks_test.lua`, which scans every script and lib). SP are stored in 1/10000 SP (`spUnit`; the design said hundredths, which would round a 0.0001 SP kill away), the glue keeps the fraction in memory and writes at most every 30 s and at logout. Opcode **168** (`ChaosOpcodes.spellRanks`): free in the reference server's list, the base client's `ExtendedIds`, every `ChaosOpcodes` value, every Chaos script and every client module (the test checks all four; 172 is not free, the card border). Read only: client -> server `open`, server -> client `state {on, v, s = [[spell id, rank, SP into the rank, SP the next rank costs], ...]}` for the spells with SP. `tools/ci/unity_opcodes_allowlist.txt` has the line for 168. Table **`chaos_spell_ranks`** (`server/sql/chaos_spell_ranks.sql`, also created at startup): account, spell id, best rank; written with `GREATEST` when a rank rises, read at login; a wipe line is in `deploy/launch_wipe_tables.json`.
+**Storage, opcode, table.** Storage block **7107000 - 7108099** ("Storage keys" above; checked free by `tests/spell_ranks_test.lua`, which scans every script and lib). SP are stored in 1/10000 SP (`spUnit`; the design said hundredths, which would round a 0.0001 SP kill away), the glue keeps the fraction in memory and writes at most every 30 s, at logout, at a rank-up and at the character's death (`ChaosSpellRanksDeath`: the engine runs no `onLogout` there and saves the character right after the death event). Opcode **168** (`ChaosOpcodes.spellRanks`): free in the reference server's list, the base client's `ExtendedIds`, every `ChaosOpcodes` value, every Chaos script and every client module (the test checks all four; 172 is not free, the card border). Read only: client -> server `open`, server -> client `state {on, v, s = [[spell id, rank, SP into the rank, SP the next rank costs], ...]}` for the spells with SP. `tools/ci/unity_opcodes_allowlist.txt` has the line for 168. Table **`chaos_spell_ranks`** (`server/sql/chaos_spell_ranks.sql`, also created at startup): account, spell id, best rank; written with `GREATEST` when a rank rises, read at login; a wipe line is in `deploy/launch_wipe_tables.json`.
 
 **Assumptions to check on a real server.** `combatlog.lua` must be enabled (it is the damage source); `ChaosPassiveDealt` must see heals (the event is on the healed player) for the heal rank power to apply, damage is covered; the cost handler runs in the order of first registration among the `ChaosSpellEvents` cost handlers, so the 1 s cooldown floor of the rank can be undercut by Quickening's own floor (`cooldownMinMs`); `/spellrank <id> <rank> | clear` (staff, `Chaos.staffCommand`) sets ranks for tests. Not run on a server. Phase 3 owns the health curve in `pace`, the dungeons, rifts, tower, descent, waystones, pinnacle and raid, the models, `spell_upgrade_model.py`, `spell_ranks_paths_test.lua` and the switch.
 
@@ -44603,7 +44737,7 @@ The weight is how often a typical hunt rotation fires the row next to the others
 
 **The model.** `spell_upgrade_model.py` now COUNTS the combos from the rows: `combos.total` = `model.triggerShare` (0.40: the share of a rotation's spell damage that lands on a combo hit, design 4.1) x the mean bonus weighted by `weight` = 0.40 x 0.151 = +6.04% for the typical rotation (the committed health curve was derived with +6.00%, so `H` did not move: `--check` holds the two within 0.3 points, `spell_upgrade_balance_config.lua` `combos.total`), and the best legal rotation (every counted hit a 20% combo) is 0.40 x 0.20 = +8.0% (limits `model.typicalMax` 6.5% and `bestMax` 8%). **Phase 6b counts the riders on top** (`tools/combo_numbers.lua` prints the numbers of `spell_combos_core.lua`, the one implementation; the Python reads them): the typical rotation gains 0.40 x (0.1510 + 0.0096) = +6.42% (the bonuses alone +6.04%), counted as the extra hits' share on the enemies near (`riders.model.near` 0.4 / 0.8 / 1.2 enemies within 1 / 2 / 3 sqm, the blend of a one and a five target hunt), the amplifiers on the hits of their 3 s (one every 1.5 s, holy on 10% of them): steam burst 0.8%, brittle 4%, energy chain 1.8%, death burst 0.7%, holy 3%, curse burst 1.6% of the triggering hit; slow, stun, hooked, hex renewal and heal over time add no damage to the model. The best legal rotation fights one target, so no rider that hits other enemies counts and the two critical riders are text: it stays +8.0%, inside `bestMax`. The 0.38 points moved the health curve (H +0.01 at levels 600, 1000, 1300, 1600, 2000 and 2200, `spell_ranks_config.lua` `health`), the typical gain table and `combos.total` (0.064) of `spell_upgrade_balance_config.lua`; every balance model passes `--check` and `--check --upgrades`. The design's no-upgrades table says -23% experience an hour at level 2000 and the model now says -24.2%: `noUpgradesXpTol` went from 1.2 to 1.3 (named in the balance config). `--check` also fails when a row leaves 10% to 20% or there are not 13 rows. Both modes pass (`--check` and `--check --upgrades`).
 
-**Client.** `combo {id, n, x, y, z}` on opcode 168: id is the row, n the English name, x y z the target's tile. `game_spellranks` (`combologic.lua`, tested) draws the name over the tile with the engine's animated text (`AnimatedText` and `g_map.addAnimatedText`, the damage number path, a colour of the 8-bit palette by combo) and plays one of two chimes (`sounds/combo_a.ogg` for a reaction, `combo_b.ogg` for a signature combo; synthesised by `client/tools/gen_combo_sounds.py`, no recorded audio). A throttle drops a label within 200 ms of another and the same combo on the same tile within 800 ms. The pt-BR names are keys of `client_chaos_locale/pt_br.lua` (the test holds them equal to the `pt` of the rows).
+**Client.** `combo {id, n, x, y, z}` on opcode 168: id is the row, n the English name, x y z the target's tile. `game_spellranks` (`combologic.lua`, tested) draws the name over the tile with the engine's static text for 0.8 s (`StaticText:addColoredMessage` and `g_map.addThing`; a script cannot make an animated text, so the label never showed before 2026-12-24; one label a tile, a colour of the 8-bit palette by combo) and plays one of two chimes (`sounds/combo_a.ogg` for a reaction, `combo_b.ogg` for a signature combo; synthesised by `client/tools/gen_combo_sounds.py`, no recorded audio). A throttle drops a label within 200 ms of another and the same combo on the same tile within 800 ms. The pt-BR names are keys of `client_chaos_locale/pt_br.lua` (the test holds them equal to the `pt` of the rows).
 
 **Codex.** A page "Spell combos" in the Basics tab (`basics:combos`, generated by `tools/gen_codex_data.lua` from `spell_combos_config.lua`: the rule with its numbers, the six reactions, the seven class and heal combos), pt-BR in the Codex block of `pt_br.lua`, and the Unity copies regenerated (`unity/tools/gen_info_data.lua`, `gen_codex_text.py`; the wiki data `website/.../wiki_data.json` carries the page too).
 
@@ -45513,7 +45647,7 @@ market stalls, snowmen, town trees and arches, from a purchased decoration pack 
   `chaosClientPair >= 93` and reports a refused row as a WARNING. On the installed map: 1,191 rows, 0 refused. At runtime a row is also skipped when a base gathering node
   spawned at random on its tile (1-2 rows a start, tried again at the next placing; O794).
 - **Staff.** `/natal` (group 4) prints the state in pt-BR; `/natal on | off | auto` (group 5) forces it until set back to
-  auto (global storage 7103180, "Storage keys"). The admin panel's Events > Christmas decor does the same (the admin app runs
+  auto (global storage 7103180, "Storage keys"; kept over a restart, and the Christmas event reads the same switch). The admin panel's Events > Christmas decor does the same (the admin app runs
   panel actions through its remote commands). The config switch `mode = "on"` / `"off"` overrides both.
 - **Owner steps.** After the client package with pair 93 is published: admin app Comandos > "Par do cliente" > Gravar 93
   (shell: `chaos-ctl.sh client-pair set 93`), then the install update runs `xmasdecor` and `xmascheck`; the decor shows on
@@ -45838,8 +45972,10 @@ the package is not (`CHAOS_ALLOW_OPEN_PAIR=1` for a decided step back).
 `obfuscate` when the VPS holds the key of the branch's `PAIR_ASSETS`, prints `encrypt_pair=yes|no`, and asks for a new client number
 when the encryption goes on. With an encrypted client live and no key for a new pair it refuses (`pair-key-missing`).
 
-**Accepted builds.** `server/deploy/chaos_guard_builds.py add CONFIG N` puts a client build into `clientGuardBuilds`;
+**Accepted builds.** `server/deploy/chaos_guard_builds.py add CONFIG N [N ...]` puts client builds into `clientGuardBuilds`;
 `chaos_kit_update.sh` calls it with the release's build before the server starts, `publish_client_update.sh` after publishing.
+`in-use CONFIG MANIFEST` prints the builds players have: the config's own and those of the published update. A rollback leaves the
+published client update in place, so `chaos_update.sh` and `chaos_kit_update.sh` put these builds into the config.lua that came back.
 
 **Leak check.** `client/tools/check_client_leaks.py` runs on the client tree of `windows-package.yml` (Windows and Linux) before it is
 packed: no guard key or pair key in any form, no private key block, token or database password, no private file name, no open
@@ -46011,6 +46147,7 @@ Números: `crashLoopCount` 2-50, `crashLoopMinutes` 5-240, `diskMinFreeMB` 100-1
 com rename; as 30 últimas). `failsafe-status` mostra as chaves, quedas na janela, atualização recente, última volta
 automática, a unidade do banco e o último `SELECT 1`, `held_for_db`, as unidades vizinhas, disco livre, o timer do vigia,
 a última passada, a conferência do boot e as 10 últimas ações.
+**No kit (o servidor do beta).** `failsafe-install` grava também `/etc/systemd/system/chaos-watchdog.service.d/chaos-kit.conf`, que passa a pasta do kit e o estado das atualizações para o vigia (`CHAOS_FAILSAFE_KIT` e `CHAOS_FAILSAFE_UPDATE_STATE`; uma versão antiga do vigia, depois de uma volta, ignora as duas e continua rodando). `failsafe-status` mostra `kit_paths=installed` ou `missing`; com `missing`, rode Instalar ou atualizar de novo. No kit as quedas são as linhas de `crashes/crashes.log`. O `start-server.sh` desiste depois de 5 quedas seguidas e termina sem erro, então o systemd não religa: ele escreve `gave up after N crashes in a row` e o vigia trata isso como sequência de quedas. Com uma atualização instalada nas últimas 2 horas e `autoRollback` ligado, ele volta a versão (`chaos-ctl.sh update-rollback --foreground`, numa unidade própria). Senão inicia o jogo de novo, no máximo uma vez por hora, e avisa. Um servidor parado à mão fica parado: Desligar no app e os comandos que param o servidor (launch-wipe, house-fix, house-store-check, world-install, realmwar-swap) gravam `/var/lib/chaos/failsafe.hold`, e quedas anteriores a ele não iniciam nem voltam nada. Nada acontece enquanto uma atualização ou uma volta roda.
 
 **O vigia não para.** `chaos-watchdog.service`: `StartLimitIntervalSec=0` (uma execução que falha não trava as próximas),
 `TimeoutStartSec=10min` (uma execução presa é morta e o timer começa a próxima), `StateDirectory=chaos`. O timer conta de
@@ -48727,7 +48864,7 @@ waits, then logs in again. Two fixes in `protocolgame.cpp`:
   lists together (never under N). Load tests fold the numbers (`loadtest.py`), so equal causes still group.
 
 Leaving the queue (Abort) or losing the connection needs no message: the entry expires 15 s after its retry time
-(`getTimeout`), as in the base. Testers and staff never wait (0059 and the base). The client module puts the place
+(`getTimeout`), as in the base. Testers and staff never wait (0115 and the base). The client module puts the place
 and the length into the stock waiting window in the player's language (client/MANIFEST.md).
 
 **Check on a full server.** `loadtest.py queue`, tested in `tools/loadtest_test.py` on a fake engine that follows the
@@ -48853,7 +48990,7 @@ clock is the game clock (Brasilia, UTC-3, `ChaosTimezone` of `timezone_core.lua`
 25 Feb to 1 Mar; 2029: 9 to 14 Feb. A GlobalEvent every `tickSeconds` (30 s) opens and shuts it.
 
 **Switch.** `/carnaval status` (group 4); `/carnaval on`, `off`, `auto`, `parade` (group 5, like the other world switches).
-`on` / `off` force the state (GLOBAL storage 7103269); `auto` gives it back to the window; `parade` starts today's parade now.
+`on` / `off` force the state (GLOBAL storage 7103269, kept over a restart); `auto` gives it back to the window; `parade` starts today's parade now.
 Admin panel: Events > Ember Carnival (`ChaosAdminPending["events.carnaval"]`, `ChaosAdminHooks.ember_carnival`). The calendar
 shows it while open (`ChaosEvents.dynamic`).
 

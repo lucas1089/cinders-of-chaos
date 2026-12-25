@@ -15,14 +15,18 @@ CREATE TABLE IF NOT EXISTS `chaos_hideouts` (`player_id` int(11) NOT NULL,
   ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 CREATE TABLE IF NOT EXISTS `chaos_hideout_decor` (`player_id` int(11) NOT NULL, `decor_id` smallint(5) unsigned NOT NULL,
-  `decor` varchar(32) NOT NULL, `x` tinyint(3) unsigned NOT NULL, `y` tinyint(3) unsigned NOT NULL,
+  `decor` varchar(64) NOT NULL, `x` tinyint(3) unsigned NOT NULL, `y` tinyint(3) unsigned NOT NULL,
   `rot` tinyint(3) unsigned NOT NULL DEFAULT 1, PRIMARY KEY (`player_id`, `decor_id`))
   ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 CREATE TABLE IF NOT EXISTS `chaos_hideout_unlocks` (`account_id` int(11) NOT NULL, `player_id` int(11) NOT NULL,
-  `unlock_key` varchar(40) NOT NULL, `source` varchar(16) NOT NULL DEFAULT '', `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `unlock_key` varchar(64) NOT NULL, `source` varchar(16) NOT NULL DEFAULT '', `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`account_id`, `player_id`, `unlock_key`))
   ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- tables of the first version had varchar(32) and varchar(40): the keys of the pair 30 decorations are longer (a no-op once wide)
+ALTER TABLE `chaos_hideout_decor` MODIFY `decor` varchar(64) NOT NULL;
+ALTER TABLE `chaos_hideout_unlocks` MODIFY `unlock_key` varchar(64) NOT NULL;
 
 CREATE TABLE IF NOT EXISTS `chaos_hideout_visits` (`owner_id` int(11) NOT NULL, `visitor_id` int(11) NOT NULL,
   `day` int(10) unsigned NOT NULL DEFAULT 0, `visited_at` int(10) unsigned NOT NULL DEFAULT 0,

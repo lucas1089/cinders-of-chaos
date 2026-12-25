@@ -180,6 +180,21 @@ function C.mergeKills(fromDb, ...)
 	return out, dirty
 end
 
+-- the same for the active kill tasks: tasks = {[key] = task} of the database, memory copies after it. A task counts for the
+-- same acceptance only (`at`); a task the database no longer holds as active stays away. Raised ones are `unsaved`
+function C.mergeTasks(tasks, ...)
+	for i = 1, select("#", ...) do
+		local mem = select(i, ...)
+		for key, m in pairs(type(mem) == "table" and mem or {}) do
+			local t = tasks[key]
+			if t and m.at == t.at and (tonumber(m.progress) or 0) > (tonumber(t.progress) or 0) then
+				t.progress, t.mc, t.unsaved = math.min(m.progress, t.required or m.progress), math.max(t.mc or 0, m.mc or 0), true
+			end
+		end
+	end
+	return tasks
+end
+
 function C.rankOf(points, cfg)
 	local index = 1
 	for i, r in ipairs(cfg.ranks) do

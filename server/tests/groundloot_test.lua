@@ -407,6 +407,17 @@ eq(raiseReply(newPlayer(91, 1000, 1000, 7), {p = {999, 999, 7}, s = 1, id = 4240
 eq(raiseReply(newPlayer(92, 1000, 1000, 7), {p = {999, 999, 7}, s = 2, id = 1, c = 1}):find('"err":"fixed"', 1, true) ~= nil, true, "an item with a unique id is not raised")
 eq(raiseReply(newPlayer(93, 1000, 1000, 7), {p = {1001, 1000, 7}, s = 2, id = 2000, c = 1}):find('"err":"fixed"', 1, true) ~= nil, true, "furniture is not raised")
 eq(raiseReply(newPlayer(94, 1000, 1000, 7), {p = {1001, 1001, 7}, s = 2, id = 3280, c = 1, iid = "x1"}), "", "malformed iid: no answer")
+-- an item on the belt of a roulette (roulette_belt.lua) is a picture: no label, and it is not brought to the top
+local belt = item({cid = 3264, name = "belt sword", rarity = 9, cat = "equipment"})
+ChaosRoulette = {isShown = function(i) return i == belt end}
+placeTile(998, 1000, 7, {belt, item({cid = 3280, name = "dropped sword", rarity = 9, cat = "equipment"})})
+local looker = newPlayer(96, 1000, 1000, 7)
+sent = {}
+ext.onExtendedOpcode(looker, 230, msg({action = "look", data = {t = {{998, 1000, 7}}}}))
+eq(#sent > 0 and sent[1].payload:find("dropped sword", 1, true) ~= nil, true, "a player's item on the strip has its label")
+eq(sent[1].payload:find("belt sword", 1, true), nil, "an item of the belt has none")
+eq(raiseReply(looker, {p = {998, 1000, 7}, s = 1, id = 3264, c = 1}):find('"err":"fixed"', 1, true) ~= nil, true, "an item of the belt is not raised")
+ChaosRoulette = nil
 -- the move back fails: the bag with the item stays on the tile, nothing is lost
 local stuckBag
 Game = {createItem = function() stuckBag = {isBag = true, moved = false, moveTo = function(self) self.moved = true return true end} return stuckBag end}

@@ -1,5 +1,6 @@
 -- luajit chaosfootsteps_test.lua && lua5.3 chaosfootsteps_test.lua: the engine file against a mocked client (a walk step
--- on a ground of the table, a stock ground by its minimap colour, mounted and flying, other creatures, settings)
+-- on a ground of the table, a stock ground by its minimap colour, mounted and flying, other creatures, settings; the
+-- signals of the real class tables: my own steps too)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
 local fails, checks = 0, 0
 local function eq(a, b, what)
@@ -14,12 +15,47 @@ g_logger = { warning = function(m) warnings[#warnings + 1] = m end, info = funct
 g_clock = { millis = function() return now end }
 function cycleEvent(fn, ms) return { fn = fn, ms = ms } end
 function removeEvent(e) if e then e.dead = true end end
-function connect(obj, t) obj.__handlers = t end
-function disconnect(obj) obj.__handlers = nil end
+-- connect, disconnect and signalcall as corelib has them: a second handler of a signal turns the field into a list
+function connect(obj, t)
+  for name, fn in pairs(t) do
+    if not obj[name] then
+      obj[name] = fn
+    else
+      if type(obj[name]) == 'function' then obj[name] = { obj[name] } end
+      table.insert(obj[name], fn)
+    end
+  end
+end
+function disconnect(obj, t)
+  for name, fn in pairs(t) do
+    if obj[name] == fn then
+      obj[name] = nil
+    elseif type(obj[name]) == 'table' then
+      for i, f in ipairs(obj[name]) do
+        if f == fn then table.remove(obj[name], i) break end
+      end
+      if #obj[name] == 1 then obj[name] = obj[name][1] end
+    end
+  end
+end
+local function signalcall(slot, ...)
+  if type(slot) == 'function' then return slot(...) end
+  for _, fn in ipairs(slot or {}) do
+    if fn(...) then return true end
+  end
+  return false
+end
 local store = {}
 g_settings = { getNode = function(k) return store[k] end, setNode = function(k, v) store[k] = v end }
 g_resources = { fileExists = function() return true end }
-Creature, ThingCategoryItem = {}, 0
+ThingCategoryItem = 0
+-- the class tables of the engine: a field LocalPlayer has of its own hides the one of Creature. The base minimap and the
+-- walking module connect the local player's moves before this module loads.
+Creature = {}
+LocalPlayer = setmetatable({}, { __index = Creature })
+local baseMoves = 0
+local function baseMove() baseMoves = baseMoves + 1 end
+connect(LocalPlayer, { onPositionChange = baseMove })
 SoundChannels = { Effect = 2 }
 
 local played = {}
@@ -55,7 +91,7 @@ g_things = {
 }
 
 local function creature(id, local_, outfit)
-  local c = { outfit = outfit or {} }
+  local c = setmetatable({ outfit = outfit or {} }, { __index = local_ and LocalPlayer or Creature })
   function c.getId() return id end
   function c.isLocalPlayer() return local_ end
   function c.getOutfit(self) return self.outfit end
@@ -85,13 +121,15 @@ load('footsteplogic.lua')
 load('footstep_grounds.lua')
 load('chaosfootsteps.lua')
 env.init()
-local walk = Creature.__handlers.onPositionChange
-eq(type(walk), 'function', 'connected to Creature.onPositionChange')
+-- a creature moves: the engine asks the creature for its handler
+local function walk(c, newPos, oldPos) signalcall(c.onPositionChange, c, newPos, oldPos) end
+eq(type(Creature.onPositionChange), 'function', 'connected to Creature.onPositionChange')
 
 -- 1. my step on a ground of our art (33300 thick lush grass)
 grounds['101,100,7'] = 33300
 walk(me, { x = 101, y = 100, z = 7 }, { x = 100, y = 100, z = 7 })
-eq(#played, 1, 'my step plays')
+eq(#played, 1, 'my step plays, once')
+eq(baseMoves, 1, 'the handler that was there first still runs')
 eq(played[1] and played[1].path:match('sounds/(grass)_%d%.ogg$'), 'grass', 'grass of the table')
 eq(played[1] and played[1].pitch ~= nil, true, 'the pitch spread is set')
 eq(env.debugState().last.class, 'grass', 'debug state: the last step')
@@ -159,7 +197,8 @@ for _, w in ipairs(warnings) do if w:find('no sound support') then n = n + 1 end
 eq(n, 1, 'one warning without g_sounds')
 
 env.terminate()
-eq(Creature.__handlers, nil, 'disconnected')
+eq(Creature.onPositionChange, nil, 'disconnected')
+eq(LocalPlayer.onPositionChange, baseMove, 'the local player keeps the other handler only')
 
 print(string.format('chaosfootsteps_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

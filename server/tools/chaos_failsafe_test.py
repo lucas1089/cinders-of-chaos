@@ -3,12 +3,15 @@
 the update state, the crash records and df: the database down (restarted before the game, the game held and started
 again once SELECT 1 answers, the hang check paused), the companion units (installed and enabled only, rate limit), the
 crash loop (with and without a recent update, autoRollback on / off, never twice in a row, never while the database is
-down), the boot check, the disk guard (compresses rotated logs, runs logrotate, never deletes a save, a backup or the
-database), the settings file, the status lines, a part that throws.
+down), the same on the Linux kit (the crash lines of the real start-server.sh, which gives up after 5 and leaves the unit
+stopped: chaos_kit_update.sh's rollback, else a start once an hour, always an alert), the boot check, the disk guard
+(compresses rotated logs, runs logrotate, never deletes a save, a backup or the database), the settings file, the status
+lines, a part that throws.
 Run: python3 -I server/tools/chaos_failsafe_test.py"""
 import gzip
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -40,6 +43,9 @@ class Fake:
         self.bid = 'boot-1'
         self.free = {}
         self.rollbacks = []
+        self.stopped = None
+        self.updating = False
+        self.hold = 0
         self.rotations = 0
         self.compressions = 0
         self.logs = []
@@ -91,6 +97,22 @@ class Fake:
     def rollback(self, repo, server, ulog):
         self.rollbacks.append((repo, server, ulog))
         return True
+
+    def rollback_kit(self, repo):
+        self.rollbacks.append(('kit', repo))
+        return True
+
+    def kit_crashes(self, kit):
+        return F.System(env={}).kit_crashes(kit)
+
+    def stopped_at(self, unit):
+        return self.stopped
+
+    def held_at(self, state):
+        return self.hold
+
+    def update_running(self, state):
+        return self.updating
 
     def logrotate(self, conf):
         self.rotations += 1
@@ -235,7 +257,7 @@ with tempfile.TemporaryDirectory() as tmp:
     W2 = importlib.reload(W)
     F.run, real_run = boom, F.run
     full, game_ok = W2.failsafe_pass({'misses': 1}, {'--conf': '/nonexistent', '--unit': 'chaos-server', '--repo': '/r',
-                                                     '--server': '/s', '--log': os.path.join(tmp, 'wd.log')}, True)
+                                                     '--server': '/s', '--log': os.path.join(tmp, 'wd.log'), '--state': os.path.join(tmp, 'w.json')}, True)
     F.run = real_run
     ok(game_ok and full == {'misses': 1}, 'a failsafe that throws never stops the hang watchdog')
     ok('failsafe pass failed' in open(os.path.join(tmp, 'wd.log')).read(), 'and it is logged')
@@ -347,6 +369,135 @@ with tempfile.TemporaryDirectory() as tmp:
     m.crashes = [NOW - 60 * i for i in range(6)]
     st, _ = F.run(m, cfg(autoRollback='on', crashLoop='off'), {'boot_id': 'boot-1'}, o, NOW)
     ok(not m.rollbacks and not m.posts, 'crashLoop off: nothing')
+
+    # ---- 3b. crash loop on the Linux kit: start-server.sh gives up after 5 crashes and exits 0, systemd leaves the unit
+    # stopped (Restart=on-failure). The end of the real script with an engine that dies writes the records
+    kit = os.path.join(tmp, 'kit')
+    os.makedirs(os.path.join(kit, 'server'))
+    os.makedirs(os.path.join(kit, 'run'))
+    with open(os.path.join(kit, 'server', 'tfs'), 'w') as f:
+        f.write('#!/bin/bash\nexit 139\n')
+    os.chmod(os.path.join(kit, 'server', 'tfs'), 0o755)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../tools/linux/server/start-server.sh')) as f:
+        script = f.read()
+    r = subprocess.run(['bash', '-c', 'set -uo pipefail\nROOT="$1" RUN="$1/run"\nsleep() { :; }\nstop_svc() { :; }\nstop_db() { :; }\n'
+                        + script[script.index('\ncrashes=0\n'):], 'start-server', kit], capture_output=True, text=True)
+    with open(os.path.join(kit, 'crashes', 'crashes.log')) as f:
+        records = f.read()
+    ok(r.returncode == 0 and records.count('exit code 139') == 5, 'start-server.sh: 5 crashes, then exit 0: %r' % (r.stdout + r.stderr))
+    clog = os.path.join(kit, 'crashes', 'crashes.log')
+
+    def kit_machine(crash_every=5, end=NOW, gave_up=True):
+        """the kit's records moved to END, the unit stopped right after them; no database unit (it runs in the kit)"""
+        with open(clog, 'w') as f:
+            for i in range(5):
+                f.write('%s exit code 139\n' % stamp(end - crash_every * (4 - i)))
+            f.write(''.join('%s %s\n' % (stamp(end), line[20:]) for line in records.splitlines()[5:] if gave_up))
+        k = machine()
+        del k.units['mariadb']
+        k.units['chaos-server'].update(ActiveState='inactive', SubState='dead')
+        k.stopped = end + 4
+        return k
+
+    ko = dict(o, **{'--kit': kit, '--update-state': os.path.join(tmp, 'kit-state')})
+
+    def kit_update(t, **more):
+        rows = {'status': 'ok', 'prev_commit': 'abc123', 'target_commit': 'def456', 'time': stamp(NOW), 'installed_at': stamp(t)}
+        rows.update(more)
+        with open(ko['--update-state'], 'w') as f:
+            f.write(''.join('%s=%s\n' % x for x in rows.items()))
+
+    # no update: one alert and one start, never a second one in the same hour
+    m = kit_machine()
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 30)
+    ok(m.calls == ['start chaos-server'] and len(m.posts) == 1 and st['crash_count'] == 5 and not m.rollbacks,
+       'the kit gave up: started once, one alert: %r %r' % (m.calls, m.posts))
+    ok('5 vezes seguidas' in m.posts[0] and clog in m.posts[0] and 'de novo' in m.posts[0], 'the alert says what happened: %r' % m.posts)
+    m2 = kit_machine(end=NOW + 90)
+    for i in range(50):
+        st, _ = F.run(m2, cfg(), st, ko, NOW + 120 + 60 * i)
+    ok(m2.calls == [] and m2.posts == [], 'it gave up again: no second start within the hour, no second alert: %r %r' % (m2.calls, m2.posts))
+    for i in range(20):
+        st, _ = F.run(m2, cfg(), st, ko, NOW + 3600 + 60 * i)
+    ok(m2.calls == ['start chaos-server'] and len(m2.posts) == 1, 'an hour later: one more start, with its alert: %r %r' % (m2.calls, m2.posts))
+    # a server that takes minutes to come up and dies: the five are not inside the window, the stop is still seen
+    m = kit_machine(crash_every=1200)
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 30)
+    ok(m.calls == ['start chaos-server'] and len(m.posts) == 1, 'five crashes in 80 minutes: %r' % m.calls)
+    # stopped by hand: right after a crash, or long after the last time it gave up
+    m = kit_machine(crash_every=1200, gave_up=False)
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 30)
+    ok(m.calls == [] and m.posts == [], 'stopped by hand after a crash: stays stopped: %r %r' % (m.calls, m.posts))
+    m = kit_machine()
+    m.stopped = NOW + 7200
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 7230)
+    ok(m.calls == [] and m.posts == [], 'started again and stopped by hand later: stays stopped: %r' % m.calls)
+    # after an update: its rollback, once; the next loop only starts it
+    m = kit_machine()
+    kit_update(NOW - 600)
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 30)
+    ok(m.rollbacks == [('kit', '/opt/chaos/repo')] and m.calls == [] and len(m.posts) == 1 and 'voltando' in m.posts[0],
+       'the kit after an update: chaos_kit_update.sh rollback: %r %r' % (m.rollbacks, m.posts))
+    st, _ = F.run(m, cfg(), st, ko, NOW + 90)
+    ok(len(m.rollbacks) == 1 and m.calls == ['start chaos-server'], 'never two rollbacks for one update: %r %r' % (m.rollbacks, m.calls))
+    m = kit_machine()
+    st, _ = F.run(m, cfg(autoRollback='off'), {'boot_id': 'boot-1'}, ko, NOW + 30)
+    ok(not m.rollbacks and m.calls == ['start chaos-server'] and 'update-rollback' in m.posts[0] and 'Atualizar servidor' in m.posts[0],
+       'autoRollback off: the alert has the kit\'s way back: %r' % m.posts)
+    # the updater at work starts, checks and rolls back by itself
+    m = kit_machine()
+    m.updating = True
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 30)
+    ok(not m.rollbacks and m.calls == [] and m.posts == [], 'an update is running: hands off: %r' % m.calls)
+    # the owner stops it, or a command works on it (launch-wipe), after the kit gave up: nothing starts, nothing rolls back
+    m = kit_machine()
+    kit_update(NOW - 600)
+    m.hold = NOW + 10
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 30)
+    st, _ = F.run(m, cfg(), st, ko, NOW + 7200)
+    ok(not m.rollbacks and m.calls == [] and m.posts == [], 'held by the owner: hands off: %r %r' % (m.calls, m.rollbacks))
+    m = kit_machine(end=NOW + 100)
+    m.hold = NOW + 10
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 130)
+    ok(m.rollbacks or m.calls == ['start chaos-server'], 'crashes after the hold count again: %r' % m.calls)
+    # a run that installed nothing (status ok, a new time) is no update; a rolled back one is none either
+    for more, why in ((dict(installed_at=stamp(NOW - 3 * 3600)), 'installed 3 h ago, the daily run after it changed nothing'),
+                      (dict(prev_commit=''), 'rolled back by hand'), (dict(installed_at=''), 'rolled back by itself')):
+        m = kit_machine()
+        kit_update(NOW - 600, **more)
+        st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 30)
+        ok(not m.rollbacks and m.calls == ['start chaos-server'], why + ': no rollback: %r' % m.rollbacks)
+    # the unit still up (it crashed fewer times in a row): the same count as on the other layout
+    m = kit_machine(gave_up=False)
+    m.units['chaos-server'].update(ActiveState='active', SubState='running')
+    kit_update(NOW - 600)
+    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, ko, NOW + 30)
+    ok(len(m.rollbacks) == 1 and m.calls == [], 'five crashes in the window with the unit up: the rollback: %r' % m.rollbacks)
+    lines = dict(x.split('=', 1) for x in F.status_lines(m, cfg(), st, ko))
+    ok(lines['kit'] == kit and lines['crashes_window'] == '0' and 'update_time' in lines, 'status: the kit is watched: %r' % lines)
+    # the real probes: the lock of the updater, a stop time of a unit that never stopped
+    s = F.System(env={})
+    lock = os.path.join(tmp, '.lock')
+    ok(not s.update_running(ko['--update-state']), 'no lock file: no update runs')
+    with open(lock, 'w') as f:
+        import fcntl
+        ok(not s.update_running(ko['--update-state']), 'a free lock')
+        fcntl.flock(f, fcntl.LOCK_EX)
+        ok(s.update_running(ko['--update-state']), 'a held lock is an update at work')
+    ok(s.held_at(ko['--update-state']) == 0, 'no hold file')
+    open(os.path.join(tmp, 'failsafe.hold'), 'w').close()
+    ok(abs(s.held_at(ko['--update-state']) - time.time()) < 5, 'the hold file beside the state')
+    s.show = lambda unit, *props: {'InactiveEnterTimestampMonotonic': '0'}
+    ok(s.stopped_at('chaos-server') is None, 'never stopped since the boot')
+    s.show = lambda unit, *props: {'InactiveEnterTimestampMonotonic': str(int((time.clock_gettime(time.CLOCK_MONOTONIC) - 60) * 1e6))}
+    ok(abs(s.stopped_at('chaos-server') - (time.time() - 60)) < 2, 'stopped a minute ago')
+    # the watchdog hands the kit's paths on
+    got = {}
+    F.run, real_run = (lambda sysm, c, full, fo: got.update(fo) or (full, True)), F.run
+    W2.failsafe_pass({}, {'--conf': '/nonexistent', '--unit': 'chaos-server', '--repo': '/r', '--server': '/k/server', '--log': '/x/crashes/w.log', '--state': '/s/w.json',
+                          '--kit': '/k', '--update-state': '/s/state'}, True)
+    F.run = real_run
+    ok(got.get('--kit') == '/k' and got.get('--update-state') == '/s/state', 'chaos_watchdog.py --kit --update-state: %r' % got)
 
     # ---- 4. boot
     m = machine()

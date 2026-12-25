@@ -5,6 +5,7 @@ python3 -I tools/ci/ci_scope_test.py
 """
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import check_tests_run as T  # noqa: E402
 import ci_scope as C  # noqa: E402
 
 CI_YML = os.path.join(ROOT, '.github', 'workflows', 'ci.yml')
@@ -258,9 +260,70 @@ class HeldToWorkflow(unittest.TestCase):
     def test_quick_steps_always_run(self):
         checks = self.jobs['checks']
         for name in ('No references to other servers or clients', 'No merge conflict markers left in a tracked file',
-                     'CI scope rules', 'A failing command of a run block fails its step'):
+                     'Every test file is run by a workflow', 'CI scope rules', 'A failing command of a run block fails its step'):
             i = next(n for n, line in enumerate(checks) if line.startswith('      - name: ' + name))
             self.assertFalse(checks[i + 1].startswith('        if:'), name)
+
+    def steps(self):
+        """(job, the area names of its `if:`, needs the whole job, what it runs) of every step of ci.yml"""
+        out = []
+        for job, lines in self.jobs.items():
+            step = []
+            for line in lines + ['      - end']:
+                if line.startswith('      - ') and step:
+                    text = '\n'.join(step)
+                    cond = next((x for x in step if x.startswith('        if: ')), '')
+                    found, classes = T.run_by([text])
+                    found = {w for w in found if T.test_files([w])}
+                    out.append((job, re.findall(r"CI_AREAS, ' (\w+) '", cond), 'env.CI_ALL' in cond, (found, classes)))
+                    step = []
+                if step or line.startswith('      - '):
+                    step.append(line)
+        return out
+
+    def missed(self, pairs):
+        """`changed file: test` of each (changed file, test) where a pull request with that one file runs no step with the test"""
+        steps = [x for x in self.steps() if x[0] in C.JOBS]
+        where = {}
+        bad = []
+        for changed, test in pairs:
+            if test not in where:
+                where[test] = [x[:3] for x in steps if T.is_run(test, *x[3])]
+            s = run([changed])
+            if where[test] and not any(s['jobs'][job] and (not whole_only or s['all'][job] or set(areas) & set(s['areas']))
+                                       for job, areas, whole_only in where[test]):
+                bad.append('%s: %s' % (changed, test))
+        return bad
+
+    def tracked(self):
+        out = subprocess.run(['git', 'ls-files'], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.split('\n')
+        return [f for f in out if f and os.path.exists(os.path.join(ROOT, f))]
+
+    def test_a_docs_file_runs_the_tests_that_open_it(self):
+        # a document a test holds to the code passed as plain text on the pull request and went red on main (2026-12-24)
+        files = self.tracked()
+        docs = {f for f in files if f.startswith('docs/') and f.endswith('.md')}
+        opens = re.compile(r"\b(open|read|readFile|read_text|file_get_contents|join|Path)\b|^\s*[A-Z_]+ = ")
+        name = re.compile(r"""docs['"]?\s*[,/]\s*['"]?((?:[\w.-]+/)*[\w.-]+\.md)\b""")
+        pairs = set()
+        for test in T.test_files(files) + [f for f in files if re.match(r'tools/ci/check_\w+(?<!_test)\.py$', f)]:
+            with open(os.path.join(ROOT, test), encoding='utf-8', errors='replace') as fh:
+                for line in fh:
+                    if line.lstrip().startswith(('#', '--', '//', '*')) or 'docs' not in line or not opens.search(line):
+                        continue
+                    pairs.update(('docs/' + d, test) for d in name.findall(line) if 'docs/' + d in docs)
+        self.assertGreater(len(pairs), 5)
+        self.assertEqual(self.missed(sorted(pairs)), [])
+
+    def test_a_tool_and_its_test_run_the_test(self):
+        # mapeditor/tools/group_by_look.py ran the checks jobs, its one test runs in art-sprites
+        files = self.tracked()
+        have = set(files)
+        pairs = []
+        for test in T.test_files(files):
+            tool = re.sub(r'_test(\.\w+)$', r'\1', test)
+            pairs += [(test, test)] + ([(tool, test)] if tool != test and tool in have else [])
+        self.assertEqual(self.missed(pairs), [])
 
     def test_concurrency_and_timeouts_kept(self):
         self.assertIn('concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true', self.text)

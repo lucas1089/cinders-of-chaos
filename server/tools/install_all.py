@@ -51,7 +51,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                                                  marriage hooks (O935, README "Marriage (O935)")
   basecrafting tools/patch_base_crafting.py       the base crafting script (opcode 91, tables 38820-38826): table check,
                                                  one pending craft per player, gold and materials taken before the item
-                                                 is made, refund when it cannot be added (README "Base crafting script")
+                                                 is made, refund when it cannot be added, gear as a material only from
+                                                 plain copies that are not worn (README "Base crafting script")
   basecraftingui tools/patch_base_crafting_ui.py  the base crafting script talks to the client's Crafting Table window:
                                                  messages instead of popups, material names, item tooltips (README
                                                  "Crafting Table window"; needs the basecrafting step first)
@@ -465,7 +466,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                sockets, gold scaled to the level, a unique chest, and each one's theme (badges and two cards; exercise
                chests of the winner's class; at most a fifth of cosmetics; the Tower Defense units); no deck, ship, boat,
                retired chest or fixed Moist gear; the crystal scripts are named the Crystal Roulette; a spin is worth its
-               token (README "Boss Roulette", "Roulette prizes against token drops"; after prizes)
+               token; every lever goes to chaos/roulette_belt.lua (the server draws the prize, the items on the strip are a
+               picture) and events/scripts/player.lua guards the strip (README "Boss Roulette", "Roulette prizes against
+               token drops", "The roulettes' belt"; after prizes)
   jewelry      tools/patch_base_jewelry.py       rings and necklaces are permanent equipment: the worn id's stats on the
                unworn id, no transformation, duration or charges (items.xml), a DeEquip entry for each such ring
                (movements.xml); the consumables of data/lib/chaos_jewelry.lua stay as they are; the 29 loot bases
@@ -1759,7 +1762,10 @@ def step_spells(server, data, ctx):
     ok, more = run_tool([tool('rename_spells.py'), data, '--sql', sql_out], 'rename_spells.py')
     lines += more
     if ok and os.path.isfile(sql_out):
-        ctx['rename_sql'] = sql_out
+        # kept in the server folder: the sql step may be another process (chaos_kit_update.sh: --no-sql, later --only sql)
+        kept = os.path.join(data, RENAME_SQL)
+        if not os.path.isfile(kept) or open(kept, 'rb').read() != open(sql_out, 'rb').read():
+            shutil.copyfile(sql_out, kept)
     if ok:
         ok, more = run_tool([tool('patch_spell_timings.py'), data], 'patch_spell_timings.py')
         lines += more
@@ -2847,12 +2853,16 @@ def unknown_monster_spells(data):
             for n, f in monster_spells.unknown(data)]
 
 
+RENAME_SQL = 'chaos_rename_spells.sql'  # in data/: rename_spells.py --sql (learned rows of renamed and retired spells), run again each time
+
+
 def sql_files(ctx):
     names = sorted(n for n in os.listdir(SQL_DIR) if n.endswith('.sql'))
     files = [os.path.join(SQL_DIR, 'chaos.sql')] if 'chaos.sql' in names else []
     files += [os.path.join(SQL_DIR, n) for n in names if n != 'chaos.sql']
-    if ctx.get('rename_sql'):
-        files.append(ctx['rename_sql'])
+    kept = os.path.join(ctx['server'], 'data', RENAME_SQL)
+    if os.path.isfile(kept):
+        files.append(kept)
     return files
 
 

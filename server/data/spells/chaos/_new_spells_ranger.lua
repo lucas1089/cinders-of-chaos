@@ -155,13 +155,13 @@ function R.wolfBonus(player)
 end
 
 -- every wolf hit (bites, the wolf spells of _wolves.lua) reads ChaosClasses.wolfFactor: the line's bonus joins it once
-if ChaosClasses and ChaosClasses.wolfFactor and not ChaosClasses.rangerNewWolf then
-	local base = ChaosClasses.wolfFactor
-	ChaosClasses.rangerNewWolf = true
-	ChaosClasses.wolfFactor = function(player)
-		return base(player) * R.wolfBonus(player)
-	end
+-- (ChaosWrapChain with the flag of data/scripts/chaos/new_spells_ranger.lua, which does the same)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
 end
+ChaosWrapChain.wrap(ChaosClasses, "wolfFactor", "rangernew", function(res, player)
+	res[1] = res[1] * R.wolfBonus(player)
+end, function(e) print("[RangerNew] " .. e) end)
 
 -- ---------------------------------------------------------------------------------------------------- the attacks
 local CAST = {}

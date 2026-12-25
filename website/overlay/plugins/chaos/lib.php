@@ -2,7 +2,7 @@
 /**
  * Cinders of Chaos helpers for the website (loaded by plugin.php on every request).
  *
- * Only functions here: no output, no queries at load time. Every query is a
+ * Only functions here, and the site's time zone: no output, no queries at load time. Every query is a
  * prepared statement through ZnoteX's db() helper; nothing is built from
  * request input. Everything printed goes through chaos_h().
  *
@@ -11,6 +11,11 @@
  */
 
 if (!function_exists('chaos_h')) {
+
+// The site runs on the game clock (server/data/scripts/chaos/timezone_config.lua). PHP ignores the machine's zone and
+// falls back to UTC, so it is set here, the one file every page, endpoint and CLI worker loads: week and day keys,
+// season hours and every date() are the game's. Times labelled UTC use gmdate().
+date_default_timezone_set('America/Sao_Paulo');
 
 /** HTML-escape anything for output. */
 function chaos_h($value): string {

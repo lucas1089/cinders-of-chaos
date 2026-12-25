@@ -553,8 +553,13 @@ hit:register()
 local manaHit = CreatureEvent("ChaosTownPortalManaHit")
 function manaHit.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	local cast = T.casts[creature:getId()]
-	if cast and primaryType ~= COMBAT_HEALING and (primaryDamage or 0) < 0 and attacker then
-		cast.damaged = true
+	if cast and attacker and primaryType ~= COMBAT_HEALING then
+		local p, s = primaryDamage or 0, secondaryDamage or 0
+		-- a hit a mana shield takes comes as a positive number with the type of the hit; under mana drain only a negative
+		-- number is a loss (a mana potion or a leech is a positive one)
+		if primaryType == COMBAT_MANADRAIN and p + s < 0 or primaryType ~= COMBAT_MANADRAIN and (p ~= 0 or s ~= 0) then
+			cast.damaged = true
+		end
 	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end

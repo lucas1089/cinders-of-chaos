@@ -35,15 +35,16 @@ local function names()
 end
 
 local function listed()
-  return (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or
-    (CharacterList and CharacterList.isVisible and CharacterList.isVisible())
+  return CharacterList and CharacterList.isVisible and CharacterList.isVisible()
 end
 
 local function enter()
-  local i = L.pickCharacter(names(), cfg.character)
+  local list = names()
+  local i = L.pickCharacter(list, cfg.character)
   if not i then return log('the test character is not in the list') end
-  if CharSelect and CharSelect.select then pcall(CharSelect.select, i, true) end
-  if CharSelect and CharSelect.play then CharSelect.play() else CharacterList.doLogin() end
+  local cs = modules.client_chaos_charselect and modules.client_chaos_charselect.CharSelect -- sandboxed: never in _G
+  if cs and cs.choose then pcall(cs.choose, list[i]) end
+  CharacterList.doLogin()
   waitFor(function() return g_game.isOnline() end, L.LOGIN_MS, function() log('in the game') end, function() log('not in the game in time') end)
 end
 

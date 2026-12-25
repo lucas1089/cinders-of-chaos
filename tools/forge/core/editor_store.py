@@ -248,12 +248,10 @@ class ItemFacts:
 
 class EditorStore:
     def __init__(self, cfg: Any, sprites: Any, items: Any, jobs: Any, out_dir: Optional[Path] = None) -> None:
-        self.cfg, self.sprites, self.items, self.jobs = cfg, sprites, items, jobs
-        self.repo = cfg.resolved_repo_dir()
-        self.base_dir = cfg.resolved_base_dir()
+        self.jobs = jobs
         self.root = Path(out_dir) if out_dir else cfg.out_dir() / "editor"
-        self.facts = ItemFacts(self.repo, self.base_dir, sprites, items)
         self.lock = threading.RLock()
+        self.attach(cfg, sprites, items)
         self.doc: Optional[OtbmDoc] = None
         self.name = ""
         self.spawns: List[Dict[str, Any]] = []
@@ -263,7 +261,15 @@ class EditorStore:
         self.logged = 0
         self.bulk: List[Dict[str, Any]] = []
         self.aux: Optional[Tuple[OtbmDoc, List[Dict[str, Any]], str]] = None
-        self._catalog: Optional[Dict[str, Any]] = None
+
+    def attach(self, cfg: Any, sprites: Any, items: Any) -> None:
+        """what it reads from the repository and the pair; the open map stays when the settings are saved"""
+        with self.lock:
+            self.cfg, self.sprites, self.items = cfg, sprites, items
+            self.repo = cfg.resolved_repo_dir()
+            self.base_dir = cfg.resolved_base_dir()
+            self.facts = ItemFacts(self.repo, self.base_dir, sprites, items)
+            self._catalog: Optional[Dict[str, Any]] = None
 
     # ------------------------------------------------------------ files
     def _dir(self, name: str) -> Path:
@@ -324,9 +330,14 @@ class EditorStore:
         if (self._dir(n) / f"{n}.otbm").exists():
             raise ValueError("Já existe um mapa com esse nome.")
         w, h = max(64, min(65000, int(width))), max(64, min(65000, int(height)))
-        self._install(n, OtbmDoc(None, w, h, name=n), [], [], True)
-        self.save()  # on the disk from the start, so the work of a session that ends has a map to come back to
-        return self.state()
+        return self._begin(n, OtbmDoc(None, w, h, name=n), [], [])
+
+    def _begin(self, name: str, doc: OtbmDoc, spawns: List[Dict[str, Any]], houses: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """a new project: on the disk from the start, so the work of a session that ends has a map to come back to"""
+        with self.lock:
+            self._install(self._free(name), doc, spawns, houses, True)
+            self.save()
+            return self.state()
 
     def open(self, name: str, base: bool = False) -> Dict[str, Any]:
         n = clean_name(name)
@@ -335,7 +346,7 @@ class EditorStore:
             src = next((p for p in world.glob("*.otbm") if p.stem == name), None)
             if src is None:
                 raise ValueError("Mapa da base não encontrado.")
-            return self._install(self._free(n), *self._read_set(src), True)
+            return self._begin(n, *self._read_set(src))
         path = self._dir(n) / f"{n}.otbm"
         if not path.is_file():
             raise ValueError(f"Mapa {n} não encontrado.")
@@ -450,8 +461,7 @@ class EditorStore:
         spawns, houses = self._xmls(xmls)
         if mode == "import":
             return self._set_aux(doc, spawns, filename)
-        return self._install(self._free(clean_name(re.sub(r"\.(otbm|otgz|zip|tar\.gz|gz)$", "", os.path.basename(filename), flags=re.I))),
-                             doc, spawns, houses, True)
+        return self._begin(clean_name(re.sub(r"\.(otbm|otgz|zip|tar\.gz|gz)$", "", os.path.basename(filename), flags=re.I)), doc, spawns, houses)
 
     def _set_aux(self, doc: OtbmDoc, spawns: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
         box = None

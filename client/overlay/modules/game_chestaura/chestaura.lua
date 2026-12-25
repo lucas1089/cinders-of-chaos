@@ -731,6 +731,8 @@ local function hook()
   hooked = true
   connect(Tile, handlers.tile)
   connect(Creature, handlers.creature)
+  -- my own moves: another module's LocalPlayer.onPositionChange hides Creature.onPositionChange for the local player
+  connect(LocalPlayer, handlers.player)
 end
 
 local function unhook()
@@ -738,6 +740,7 @@ local function unhook()
   hooked = false
   disconnect(Tile, handlers.tile)
   disconnect(Creature, handlers.creature)
+  disconnect(LocalPlayer, handlers.player)
 end
 
 -- ---------------------------------------------------------------- option
@@ -830,6 +833,7 @@ function init()
   handlers.tile = { onAddThing = safe('add', onAddThing), onRemoveThing = safe('remove', onRemoveThing) }
   handlers.creature = { onAppear = safe('appear', onAppear), onDisappear = safe('disappear', onDisappear),
     onPositionChange = safe('position', onPositionChange) }
+  handlers.player = { onPositionChange = handlers.creature.onPositionChange }
   ProtocolGame.registerExtendedJSONOpcode(L.OPCODE, safe('opcode', onSync))
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   if g_game.isOnline() then onGameStart() end

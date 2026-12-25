@@ -36,6 +36,11 @@ check(strpos($shell, '<!--chaos-hero-->(.*?)<!--/chaos-hero-->') !== false, 'the
 check(strpos($shell, 'theme_menu()') !== false && strpos($shell, 'theme_sidebar()') !== false && strpos($shell, 'chaos_lang_link(') !== false, 'menu, side column and language link');
 check(strpos($shell, 'class="chaos-skip" href="#sh-content"') !== false && strpos($shell, 'id="sh-content"') !== false, 'the skip link has its target');
 
+// --- the footer clock is the game clock (UTC-3), not the visitor's own ---
+$clock = substr($shell, (int)strpos($shell, 'function tick(){'), 700);
+check(strpos($clock, 'Date.now()-3*3600*1000') !== false && preg_match('/\bget(Hours|Minutes|Seconds|Day|Date|Month|FullYear)\(/', $clock) === 0
+	&& preg_match_all('/\bgetUTC(Hours|Minutes|Seconds|Day|Date|Month|FullYear)\(/', $clock) === 7, 'the server clock reads UTC-3');
+
 // --- the pictures the style sheet names exist, and the header scene stays light ---
 $css = (string)file_get_contents($dir . '/assets/css/chaos.css');
 preg_match_all('~url\(\'?"?(\.\./img/[^\'")]+)~', $css, $m);

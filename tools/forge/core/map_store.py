@@ -21,6 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from . import map_png_learn
 from .config import ForgeConfig, VALID_MAP_STYLE_CATEGORIES, ensure_under
 from .sprites import parse_otb_pickupable_ids
+from .undo import put_back, seal
 
 COMPILE_LOCK = threading.Lock()
 SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
@@ -579,21 +580,19 @@ class MapStore:
         val = self.validate_plan(plan, source=meta["source"])
         if not val["ok"]:
             raise ValueError("Plano inválido: " + "; ".join(val["errors"][:3]))
-        before = fp.read_text(encoding="utf-8")
+        old = fp.read_bytes()
         after = _format_plan_json(plan)
         bdir = self.cfg.backups_dir()
         bdir.mkdir(parents=True, exist_ok=True)
         bak_name = f"map_{plan_id}_{int(time.time())}.json.bak"
         bak_path = bdir / bak_name
-        bak_path.write_text(before, encoding="utf-8")
+        bak_path.write_bytes(old)
         _atomic_write_text(fp, after)
-        undo_entry = {
+        undo_entry = seal({
             "kind": "map_plan",
             "id": plan_id,
-            "path": str(fp),
-            "backup_path": str(bak_path),
-            "created": False,
-        }
+            "files": [{"path": str(fp), "old_bytes": old, "existed": True}],
+        })
         self.reload()
         return {
             "ok": True,
@@ -639,25 +638,16 @@ class MapStore:
                 "spawns": [],
             }
         _atomic_write_text(target, _format_plan_json(data))
-        undo_entry = {
+        undo_entry = seal({
             "kind": "map_plan",
             "id": slug,
-            "path": str(target),
-            "created": True,
-        }
+            "files": [{"path": str(target), "old_bytes": b"", "existed": False}],
+        })
         self.reload()
         return {"ok": True, "id": slug, "undo_entry": undo_entry, "plan": self.get_plan(slug)}
 
     def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
-        target = ensure_under(Path(str(entry.get("path") or "")), self.areaplan_root)
-        if entry.get("created"):
-            if target.exists():
-                target.unlink()
-        else:
-            bak = ensure_under(Path(str(entry.get("backup_path") or "")), self.cfg.backups_dir())
-            if not bak.is_file():
-                raise ValueError("Backup de mapa não encontrado.")
-            _atomic_write_text(target, bak.read_text(encoding="utf-8"))
+        put_back(entry["files"], self.areaplan_root)
         self.reload()
         return {"ok": True, "kind": "map_plan", "id": entry.get("id")}
 

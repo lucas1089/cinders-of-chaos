@@ -506,35 +506,27 @@ local function onRecord(board, who, value)
 	end
 end
 
+-- through ChaosWrapChain: a /reload of leaderboard.lua keeps its table and defines the function again without our hook
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 function X.installHooks()
-	local LB = ChaosLeaderboard
-	if LB and LB.record and not LB.communityWrapped then
-		local original = LB.record
-		LB.record = function(board, who, value, mode)
-			local entry = original(board, who, value, mode)
-			if cfg.enabled then
-				try("leaderboard hook", onRecord, board, who, value)
-			end
-			return entry
+	local W = ChaosWrapChain
+	W.wrap(ChaosLeaderboard, "record", "community", function(res, board, who, value)
+		if cfg.enabled then
+			try("leaderboard hook", onRecord, board, who, value)
 		end
-		LB.communityWrapped = true
-	end
-	if LB and LB.recordShares and not LB.communitySharesWrapped then
-		local original = LB.recordShares
-		LB.recordShares = function(shares, ...)
-			local out = original(shares, ...)
-			if cfg.enabled then
-				for _, s in ipairs(shares or {}) do
-					local p = online({guid = s.guid, name = s.name})
-					if p then
-						try("world boss hook", X.contribute, p, "worldboss", 1)
-					end
+	end, log)
+	W.wrap(ChaosLeaderboard, "recordShares", "community", function(res, shares)
+		if cfg.enabled then
+			for _, s in ipairs(shares or {}) do
+				local p = online({guid = s.guid, name = s.name})
+				if p then
+					try("world boss hook", X.contribute, p, "worldboss", 1)
 				end
 			end
-			return out
 		end
-		LB.communitySharesWrapped = true
-	end
+	end, log)
 	if ChaosTitles and ChaosTitles.register then
 		ChaosTitles.register("community", function(player)
 			local t = X.titles[player:getGuid()]

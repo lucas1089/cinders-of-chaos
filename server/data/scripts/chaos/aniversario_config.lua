@@ -31,6 +31,7 @@ C.switchGroup = 5 -- /aniversario on | off | auto (the economy group, like /harv
 -- decides, 1 open, 2 shut), +6 the Brasilia day the anniversary boss was called
 C.storage = {giftDay = 7103290, tokens = 7103291, tokenYear = 7103292, titleYear = 7103293, titleUntil = 7103294}
 C.globalStorage = {force = 7103295, bossDay = 7103296}
+C.keptAs = {force = "chaos_event_aniversario", bossDay = "chaos_event_aniversario_boss"} -- their server_config rows (Chaos.keepValue)
 
 -- the server-wide buff while the window is open (season characters too: a birthday is for everybody). xp: EventCallback
 -- onGainExperience at xpIndex, before the experience cap (xpcap_config.lua index 85); loot: loot_config.lua rateMult asks

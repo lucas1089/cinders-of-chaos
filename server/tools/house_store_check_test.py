@@ -164,6 +164,14 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(it['attrs'], attrs)
         self.assertEqual(it['count'], 1)      # the count after a custom block is left to the engine
 
+    def test_every_attribute_the_engine_writes(self):
+        """a wrapped piece of furniture (unwrap id 43) and a rolled piece (rarity 42) do not stop the row"""
+        kit = bytes([43]) + struct.pack('<H', 1650) + bytes([42]) + struct.pack('<i', 3) + bytes([41, 1, 39, 1, 40]) + bytes(15)
+        items = H.read_items(tile((1, 2, 3), [item(2160, COUNT(5)), item(2598, kit)]))
+        self.assertEqual([i['attrs'] for i in items], [COUNT(5), kit])
+        out = H.analyse([(9, tile((900, 900, 7), [item(2160, COUNT(5)), item(2598, kit)]))], {9: (11, 'B')}, WORLD[0], WORLD[1], set(), flags, {11: 'Mira'})
+        self.assertEqual([(r[3], r[4], r[5]) for r in out[0]['rescue']], [(2160, 5, COUNT(5)), (2598, 1, kit)])
+
     def test_fails_closed(self):
         good = tile((1, 1, 7), [item(2160, COUNT(3))])
         with self.assertRaises(H.ReadError):

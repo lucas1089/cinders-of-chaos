@@ -817,6 +817,7 @@ function login.onLogin(player)
 	for _, e in ipairs({"ChaosPetsLogout", "ChaosPetsDeath", "ChaosPetsKill", "ChaosPetsWard", "ChaosPetsExtended"}) do
 		player:registerEvent(e)
 	end
+	pcall(flush, player:getGuid()) -- a death runs no onLogout: experience still in memory is written before the rows are read
 	local ok, err = pcall(loadRows, player:getGuid())
 	if not ok then
 		log("load " .. player:getName() .. ": " .. tostring(err))

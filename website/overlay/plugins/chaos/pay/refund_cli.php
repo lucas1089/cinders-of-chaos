@@ -3,7 +3,7 @@
  * Find a donation and refund it (O918; Refund.php). Run by chaos-ctl.sh pay-find / pay-refund, from the installed site:
  *
  *   php <site>/plugins/chaos/pay/refund_cli.php --site <site> --find QUERY
- *   php <site>/plugins/chaos/pay/refund_cli.php --site <site> --refund ORDER_ID [--cents N] --yes
+ *   php <site>/plugins/chaos/pay/refund_cli.php --site <site> --refund ORDER_ID [--cents N [--already N]] --yes
  *
  * The keys come from the settings file only (CHAOS_PAY_ENV, default /etc/chaos/payments.env; bootstrap.php), never from
  * the command line, and are never printed. Output: key=value words, ids and values only.
@@ -12,15 +12,17 @@
  *           psp_id=..." line per order (newest first, at most 20).
  *   --refund: "refund=ok order=... provider=... refund_id=... refund_status=... cents=... currency=... refunded_total=...
  *           left=... sync=..." (exit 0), or "refund=refused reason=CODE" and a "text=" line (exit 1). Exit 2: usage.
+ *           --already: the refunded_cents of --find the owner saw. A part is refused (already-changed, with "already=")
+ *           when it moved, or when it is not given and something was refunded before: a repeated call never pays twice.
  */
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
 	exit;
 }
 
-$opts = getopt('', array('site:', 'find:', 'refund:', 'cents:', 'yes'));
+$opts = getopt('', array('site:', 'find:', 'refund:', 'cents:', 'already:', 'yes'));
 $site = rtrim((string)($opts['site'] ?? dirname(__DIR__, 3)), '/');
-$usage = "usage: refund_cli.php --site DIR --find QUERY | --refund ORDER_ID [--cents N] --yes\n";
+$usage = "usage: refund_cli.php --site DIR --find QUERY | --refund ORDER_ID [--cents N [--already N]] --yes\n";
 if (!isset($opts['find']) && !isset($opts['refund'])) {
 	fwrite(STDERR, $usage);
 	exit(2);
@@ -56,7 +58,9 @@ if (isset($opts['find'])) {
 
 $order = (string)$opts['refund'];
 $cents = isset($opts['cents']) ? (string)$opts['cents'] : null;
-if (!preg_match('/^[0-9]{1,10}$/', $order) || ($cents !== null && !preg_match('/^[0-9]{1,9}$/', $cents))) {
+$already = isset($opts['already']) ? (string)$opts['already'] : null;
+if (!preg_match('/^[0-9]{1,10}$/', $order) || ($cents !== null && !preg_match('/^[0-9]{1,9}$/', $cents))
+		|| ($already !== null && !preg_match('/^[0-9]{1,9}$/', $already))) {
 	fwrite(STDERR, $usage);
 	exit(2);
 }
@@ -64,9 +68,10 @@ if (!isset($opts['yes'])) {
 	fwrite(STDERR, "refund_cli.php --refund needs --yes (the money goes back to the payer)\n");
 	exit(2);
 }
-$res = $refund->refund((int)$order, $cents === null ? null : (int)$cents);
+$res = $refund->refund((int)$order, $cents === null ? null : (int)$cents, $already === null ? null : (int)$already);
 if (!$res['ok']) {
 	echo ChaosPayRefund::line(array('refund' => 'refused', 'reason' => $res['error'], 'order' => (int)$order) +
+		(isset($res['already']) ? array('already' => $res['already']) : array()) +
 		(isset($res['left']) ? array('left' => $res['left']) : array())) . "\n";
 	echo 'text=' . $res['text'] . (isset($res['detail']) ? ' (' . $res['detail'] . ')' : '') . "\n";
 	exit(1);

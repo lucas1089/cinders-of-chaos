@@ -158,6 +158,18 @@ check(I.markWatch[1], "on again")
 events.ChaosPoiLogout.onLogout(ann)
 check(not I.markWatch[1] and not I.markSent[1], "logout forgets the character")
 
+-- a death runs no onLogout: the marks discovered since the last save stay in memory, the relog must not drop them
+do
+	local ben = mkPlayer(2)
+	function ben:registerEvent() end
+	events.ChaosPoiLogin.onLogin(ben)
+	I.seen[9002].h008c00647, I.dirty[9002] = true, true
+	events.ChaosPoiLogin.onLogin(ben)
+	eq(I.seen[9002].h008c00647, true, "a relog after a death keeps the marks just discovered")
+	eq(I.dirty[9002], true, "still to be saved")
+	events.ChaosPoiLogout.onLogout(ben)
+end
+
 -- the real sources register themselves
 for _, file in ipairs({"tales.lua", "spellquest.lua", "ascension_quest.lua"}) do
 	local text = io.open("data/scripts/chaos/" .. file):read("*a")

@@ -413,6 +413,17 @@ local function onPick(self, mousePos, button)
   return false
 end
 
+-- in front of the base's release handler: that one walks on a left click and answers true, which ends the signal before a
+-- handler connected after it. Its own stay its own: a button pressed while the map was dragged, and Ctrl+Shift+left (the
+-- staff's teleport).
+local function onRelease(self, mousePos, button)
+  if not self.allowNextRelease then return false end
+  if button == MouseLeftButton and g_keyboard.isCtrlPressed() and g_keyboard.isShiftPressed() then return false end
+  if not onPick(self, mousePos, button) then return false end
+  self.allowNextRelease = false
+  return true
+end
+
 local function onView()
   place()
 end
@@ -421,7 +432,7 @@ end
 local function detach()
   if alive(minimap) then
     disconnect(minimap, { onCameraPositionChange = onView, onZoomChange = onView, onGeometryChange = onView,
-                          onMouseMove = onHover, onHoverChange = onHoverChange, onMouseRelease = onPick })
+                          onMouseMove = onHover, onHoverChange = onHoverChange, onMouseRelease = onRelease })
   end
   for _, pm in pairs(party) do
     if alive(pm.widget) then pm.widget:destroy() end
@@ -454,7 +465,8 @@ local function attach()
   minimap:insertChild(1, layer)
   layer:fill('parent')
   connect(minimap, { onCameraPositionChange = onView, onZoomChange = onView, onGeometryChange = onView,
-                     onMouseMove = onHover, onHoverChange = onHoverChange, onMouseRelease = onPick })
+                     onMouseMove = onHover, onHoverChange = onHoverChange })
+  connect(minimap, { onMouseRelease = onRelease }, true)
   for _, pm in pairs(party) do partyWidget(pm) end
   place()
   return true

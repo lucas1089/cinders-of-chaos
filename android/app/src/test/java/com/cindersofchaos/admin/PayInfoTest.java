@@ -80,10 +80,12 @@ public final class PayInfoTest {
         for (String v : new String[] {"0", "0,00", "-5", "9,999", "1.234,56", "abc", "9 90", "12345678"}) {
             expect(PayInfo.cents(v) == -1, "value refused: " + v);
         }
-        expect("pay-refund 12 --yes".equals(PayInfo.refundArgs("12", "")), "refund all: " + PayInfo.refundArgs("12", ""));
-        expect("pay-refund 12 990 --yes".equals(PayInfo.refundArgs(" 12 ", "9,90")), "refund a part");
-        expect(PayInfo.refundArgs("0", "") == null && PayInfo.refundArgs("12;id", "") == null && PayInfo.refundArgs("", "") == null
-                && PayInfo.refundArgs("12", "x") == null && PayInfo.refundArgs("12345678901", "") == null && PayInfo.refundArgs(null, "") == null,
+        expect("pay-refund 12 --yes".equals(PayInfo.refundArgs("12", "", 0)), "refund all: " + PayInfo.refundArgs("12", "", 0));
+        expect("pay-refund 12 990 --already 0 --yes".equals(PayInfo.refundArgs(" 12 ", "9,90", 0)), "refund a part: nothing refunded before");
+        expect("pay-refund 12 990 --already 200 --yes".equals(PayInfo.refundArgs("12", "9,90", 200)), "refund a part: names what the dialog showed");
+        expect(PayInfo.refundArgs("12", "9,90", -1) == null, "a part without what was refunded before is never sent");
+        expect(PayInfo.refundArgs("0", "", 0) == null && PayInfo.refundArgs("12;id", "", 0) == null && PayInfo.refundArgs("", "", 0) == null
+                && PayInfo.refundArgs("12", "x", 0) == null && PayInfo.refundArgs("12345678901", "", 0) == null && PayInfo.refundArgs(null, "", 0) == null,
                 "refund refused before anything is sent");
         String found = "found=2\n"
                 + "order=13 date=2026-12-02T09:15Z account=78 provider=paypal method=paypal pack=coins1000 amount_cents=998 currency=USD "
@@ -97,6 +99,12 @@ public final class PayInfoTest {
         String l13 = PayInfo.orderLine(PayInfo.order(found, "13"));
         expect(l13.contains("PayPal") && l13.contains("US$ 9.98") && l13.contains("200 já retiradas") && l13.contains("devolvido US$ 2.00")
                 && l13.contains("a conta ainda tem"), "order line PayPal: " + l13);
+        expect(PayInfo.refunded(PayInfo.order(found, "13")) == 200 && PayInfo.refunded(PayInfo.order(found, "12")) == 0, "what was refunded before");
+        expect(PayInfo.refunded(new java.util.HashMap<>()) == -1 && PayInfo.refunded(PayInfo.orders("order=1 refunded_cents=x").get(0)) == -1,
+                "an order line without the amount: unknown, never 0");
+        String again = PayInfo.refundAgain(PayInfo.order(found, "13"));
+        expect(again.startsWith("ATENÇÃO: já foram devolvidos US$ 2.00 deste pedido. Isto devolve mais uma vez."), "the dialog warns before a second part: " + again);
+        expect(PayInfo.refundAgain(PayInfo.order(found, "12")).isEmpty(), "no warning before the first refund");
         expect(PayInfo.order(found, "99") == null && PayInfo.order(found, null) == null, "no such order");
         expect(PayInfo.findSummary(found).startsWith("2 doações") && PayInfo.findSummary("found=0\n").startsWith("Nenhuma"), "find summary");
         expect(PayInfo.money(123456, "BRL").equals("R$ 1.234,56") && PayInfo.money(100000, "USD").equals("US$ 1,000.00"), "money");
@@ -109,6 +117,10 @@ public final class PayInfoTest {
                 "refused: full");
         expect(PayInfo.refundSummary("refund=refused reason=amount-too-high order=12 left=3990\n").contains("3990"), "refused: too high");
         expect(PayInfo.refundSummary("refund=refused reason=charged-back order=12\n").contains("chargeback"), "refused: chargeback");
+        String moved = PayInfo.refundSummary("refund=refused reason=already-changed order=12 already=990 left=4000\ntext=Já foram devolvidos R$ 9,90 deste pedido.\n");
+        expect(moved.startsWith("Já foram devolvidos R$ 9,90 deste pedido."), "refused: another part went first: " + moved);
+        expect(PayInfo.refundSummary("refund=refused reason=refund-pending order=12\ntext=O provedor ainda processa.\n").equals("O provedor ainda processa."),
+                "refused: a refund under way");
         expect(PayInfo.refundSummary("").startsWith("Sem resposta"), "no answer");
 
         System.out.println("PayInfoTest: " + count + " checks, " + fails + " failures");

@@ -913,8 +913,10 @@ local function otherWindowShown()
 end
 
 local function guardPanel(dt)
+  local csm = modules.client_chaos_charselect
+  local cs = csm and csm.CharSelect
   if state.splash or g_game.isOnline() or g_game.isLogging() or not alive(enterGame) or enterGame:isVisible() or G.characters
-      or (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or otherWindowShown() then
+      or (cs and cs.isVisible and cs.isVisible()) or otherWindowShown() then
     panelGone = 0
     return
   end

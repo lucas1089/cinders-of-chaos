@@ -203,6 +203,9 @@ class Assembler(unittest.TestCase):
         self.assertEqual(self.store.check({**self.fx(a, **{**o, "layout": "ready"}), "png": base64.b64encode(self.store.picture("ember_ring")).decode()})["object"], {k: v for k, v in o.items() if k != "sha256"}, "opened again it is the same")
         wave = self.store.save(self.fx(self.arrow(), key="ember_wave", name="ember wave", cat="effect", headings=4))
         self.assertEqual((wave["id"], self.store.overview()["next"]["effect"]), (20001, 20005))
+        with self.assertRaisesRegex(ValueError, "mudou depois"):
+            self.store.restore(res["undo_entry"])  # the wave came after it
+        self.store.restore(wave["undo_entry"])
         self.store.restore(res["undo_entry"])
         self.assertEqual({p: (self.store.repo / p).read_bytes() for p in self.store._files()}, before, "undo puts every file back")
         for kw, word in ((dict(fw=50), "não divide"), (dict(anchor=[60, 1]), "centro"), (dict(layout="x"), "arrumada"), (dict(headings=3), "direções"), (dict(facing="x", headings=4), "aponta"), (dict(first=9), "quadros")):
@@ -222,7 +225,7 @@ class Assembler(unittest.TestCase):
         self.assertEqual(gone["moved"], ["ash_urn"])
         self.store.restore(gone["undo_entry"])
         self.assertEqual([o["key"] for o in self.store.overview()["lots"][0]["objects"]], ["ember_totem", "ash_urn"])
-        self.store.restore(full)
+        self.store._put_state(full)
         self.assertEqual(self.store._state(), full)
         self.assertEqual(self.store.overview()["problems"], [])
 
@@ -262,7 +265,7 @@ class Assembler(unittest.TestCase):
         self.store.sprites._spr = SimpleNamespace(sprite=lambda _n: solid.copy())
         ed = SimpleNamespace(lib={}, cat={"grounds": {"moor": {"items": [[4100, 3]], "z": 700, "borders": []}}, "borders": {}})
         ed.library = lambda: json.loads(json.dumps(ed.lib))
-        ed.set_library = lambda v: setattr(ed, "lib", v)
+        ed.set_library = lambda v: setattr(ed, "lib", json.loads(json.dumps(v)))
         ed.catalog = lambda: {**ed.cat, "library": ed.library()}
         ed.facts = SimpleNamespace(client={4100: 100, 4101: 101}, load=lambda: None, get=lambda _sid: {"n": "moor floor"})
         return AtelierStore(self.store, ed)
@@ -293,6 +296,11 @@ class Assembler(unittest.TestCase):
         gone = at.remove("cold_moor_g1")
         self.assertNotIn("charco frio", at.editor.lib["grounds"])
         self.assertEqual(at.editor.lib["borders"]["charco frio"], list(range(4110, 4122)))
+        moved = at.editor.library()
+        at.editor.lib["borders"]["charco frio"][0] = 4100
+        with self.assertRaisesRegex(ValueError, "charco frio mudou depois"):
+            at.restore(gone["undo_entry"])  # the owner worked on the brush since
+        at.editor.lib = moved
         at.restore(gone["undo_entry"])
         self.assertEqual(at.editor.lib, lib)
         at.restore(res["undo_entry"])

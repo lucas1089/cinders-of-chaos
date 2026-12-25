@@ -467,6 +467,7 @@ Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e le
 
 - **Só guardar neste computador** faz o commit e não envia.
 - **Atualizar com a versão mais nova** traz o que entrou no projeto. Se mexe nas suas linhas, para e não muda nada.
+- **Depois de um PR aceito** a próxima publicação começa do ramo principal novo, só com o que veio depois. O que já entrou não vai de novo. Se não encaixa, nada muda aqui e nada é enviado.
 - A Forge nunca envia para o ramo principal, nunca reescreve o histórico e não aceita o PR por você.
 - O envio usa o login do seu `git`. O PR usa o programa `gh`; sem ele, um botão abre a página do GitHub já preenchida.
 - `core/publish_store.py` faz o trabalho, `static/publish.js` desenha, `publish_test.py` testa num repositório temporário.
@@ -475,11 +476,12 @@ Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e le
 
 - `Ctrl+K`: paleta rápida de comandos e navegação.
 - `Ctrl+S`: salvar alterações na aba ativa (mostra diff antes de gravar quando aplicável).
-- `Ctrl+Z`: desfazer a última gravação com restauração do backup `.bak`.
+- `Ctrl+Z`: desfazer a última gravação. Se um arquivo dela mudou depois (à mão, por um Atualizar, por outra ferramenta), a Forge recusa, diz o nome dele e não mexe em nada. A gravação continua na lista: volte o arquivo ao que a Forge gravou e desfaça de novo.
 
 ## Segurança e privacidade
 
 - Escuta apenas em `127.0.0.1` e valida caminhos via `ensure_under`.
+- Só responde pelo nome `127.0.0.1` ou `localhost`. Uma página de outro site não grava nem lê. Uma resposta dada antes de ler o corpo do pedido fecha a conexão, para o resto nunca virar outro pedido.
 - Arquivos estáticos, configs Lua, sprites `OWN_ART` e jobs usam listas fechadas (`STATIC_FILES`, `WHITELISTED_OPS_JOBS`, `known_sprites`).
 - Nenhum arquivo comprado, doado ou de `study_dirs` sai da máquina; perfis salvos em `tools/forge/data/*_profile.json` guardam apenas estatísticas agregadas (sem caminhos ou nomes externos).
 - A Forge não fala com o VPS nem faz deploy automático; operações de produção continuam no app de admin.

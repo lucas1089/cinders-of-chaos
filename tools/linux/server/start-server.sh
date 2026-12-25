@@ -237,6 +237,8 @@ while [ ! -f "$RUN/stop" ]; do
     echo "The game server crashed (exit code $code). Restart $crashes of 5; see crashes/crashes.log."
     if [ $crashes -ge 5 ]; then
       echo "It crashed 5 times in a row. Not restarting again: read the output above."
+      # the failsafe of the VPS reads this line (server/tools/chaos_failsafe.py): the server is down, nobody stopped it
+      echo "$(date '+%F %T') gave up after $crashes crashes in a row" >> "$ROOT/crashes/crashes.log"
       break
     fi
   fi

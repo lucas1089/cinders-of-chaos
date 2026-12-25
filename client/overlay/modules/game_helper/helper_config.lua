@@ -212,7 +212,7 @@ end
 -- helper also had fields, walls and the like). Returns the rows and how many entries were not carried.
 function C.rulesToRunes(rules, oldList)
   local rows, dropped = {}, 0
-  local Runes = rawget(_G, 'ChaosHelperRunes')
+  local Runes = ChaosHelperRunes -- a global of this sandboxed module: never in _G
   local function add(id, creatures, hpMin, hpMax)
     id = tonumber(id) or 0
     if id <= 0 then return end
@@ -349,7 +349,7 @@ end
 
 -- ---------------------------------------------------------------- the four sections of the owner's 2026-10-23 request
 local function cleanName(v)
-  local A = rawget(_G, 'ChaosHelperAlly')
+  local A = ChaosHelperAlly
   if A then return A.cleanName(v) end
   return nil
 end
@@ -475,7 +475,7 @@ function C.migrateOld(c)
     end
     local named = c.namedSio
     if type(named) == 'table' and (named.enabled == true or (type(named.name) == 'string' and named.name ~= '')) then
-      local Ally = rawget(_G, 'ChaosHelperAlly')
+      local Ally = ChaosHelperAlly
       local names = Ally and Ally.parseNames(named.name, C.ALLY_NAMES) or {}
       for i = 1, C.ALLY_NAMES do a.friends.names[i] = names[i] or '' end
       a.friends.enabled = named.enabled == true
@@ -500,7 +500,7 @@ function C.sanitize(c)
   for _, e in ipairs(c.spells) do
     if e.percent == 0 then e.percent = 80 end
   end
-  local Slot = rawget(_G, 'ChaosHelperPotionSlot') -- the potion squares (helper_potionslot.lua): older saved forms
+  local Slot = ChaosHelperPotionSlot -- the potion squares (helper_potionslot.lua): older saved forms
   c.potions = rowsOf(c.potions, C.POTION_ROWS, function(e)
     if Slot and type(e) == 'table' then Slot.migrate(e) end
     local r = row(e, 0, 50)

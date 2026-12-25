@@ -275,35 +275,30 @@ function logout.onLogout(player)
 end
 logout:register()
 
+-- a store delivery and a cosmetic grant change the score: the check follows them (ChaosWrapChain, no edit there; the hook
+-- also outlives a /reload of shop.lua and cosmetics.lua)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
+function M.installHooks()
+	ChaosWrapChain.wrap(ChaosShop, "deliver", "collection", function(res, player)
+		if res[1] == true then
+			M.touch(player:getAccountId())
+		end
+	end, log)
+	ChaosWrapChain.wrap(ChaosCosmetics, "grant", "collection", function(res, accountId, key, source)
+		if res[1] and source ~= "collection" then
+			M.touch(accountId)
+		end
+	end, log)
+end
+M.installHooks()
+
 local startup = GlobalEvent("ChaosCollectionStartup")
 function startup.onStartup()
 	db.query(K.sqlCreate(cfg))
 	registerTitles()
-	-- a store delivery and a cosmetic grant change the score: the check follows them (wrapped once, no edit there)
-	local S = ChaosShop
-	if S and S.deliver and not S.collectionWrapped then
-		local original = S.deliver
-		S.deliver = function(player, offer, ...)
-			local r = original(player, offer, ...)
-			if r == true then
-				pcall(M.touch, player:getAccountId())
-			end
-			return r
-		end
-		S.collectionWrapped = true
-	end
-	local C = ChaosCosmetics
-	if C and C.grant and not C.collectionWrapped then
-		local original = C.grant
-		C.grant = function(accountId, key, source)
-			local ok, err = original(accountId, key, source)
-			if ok and source ~= "collection" then
-				pcall(M.touch, accountId)
-			end
-			return ok, err
-		end
-		C.collectionWrapped = true
-	end
+	M.installHooks() -- the hooked scripts load after this one
 	local problems = K.validate(cfg, {cosmetics = ChaosCosmeticsConfig and ChaosCosmeticsConfig.cosmetics,
 		frames = ChaosNameplate and ChaosNameplate.FRAMES})
 	for _, p in ipairs(problems) do

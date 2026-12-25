@@ -219,6 +219,7 @@ end
 
 function J.load(player)
 	local guid = player:getGuid()
+	J.flush(guid) -- a death runs no onLogout: its last seconds are still here and the SELECT must see them
 	J.st[guid] = nil
 	local season = not staff(player) and seasonOfGuid(guid) or nil
 	if not season or not ensureTables() then
@@ -469,6 +470,8 @@ function J.record(who, stat, value, mode)
 	if player then
 		return false -- online but walks no journey
 	end
+	J.flush(guid) -- the memory of a character that died: written before the credit, no later flush may undo it
+	J.st[guid] = nil
 	local season = seasonOfGuid(guid)
 	if not season or not ensureTables() or (mode == "add" and value <= 0) then
 		return false

@@ -398,6 +398,22 @@ X.setForce("off")
 check(not X.open, "forced shut")
 X.setForce("auto")
 eq(X.open, K.inWindow(cfg, os.time()), "auto: the window decides")
+-- a restart: the global storages are gone, the staff's choice is not
+do
+	local restart = dofile("tests/lib/restart.lua")
+	restart.disk()
+	for _, mode in ipairs({{"on", true, 1}, {"off", false, 2}}) do
+		X.setForce(mode[1])
+		restart.forget(storages)
+		X.open = not mode[2]
+		startup.onStartup()
+		eq(X.force(), mode[3], "/harvest " .. mode[1] .. " holds after a restart")
+		eq(X.open, mode[2], "and the event follows it")
+	end
+	X.setForce("auto")
+	restart.forget(storages)
+	eq(X.force(), 0, "/harvest auto holds after a restart")
+end
 X.setForce("on")
 
 -- a player
@@ -465,6 +481,7 @@ eq(#monsters, #places.kingGraves * cfg.boss.perGrave, "a court member from every
 check(Tile(places.kingGraves[1]):getItemById(S.grave.coffin_bursting) ~= nil, "the King's graves burst")
 local d2 = health.onHealthChange(boss, pl, 2000, COMBAT_PHYSICALDAMAGE, 0, 0)
 eq(d2, 1000, "the ward halves the next hit")
+eq(ChaosHitRules and ChaosHitRules.taken(boss, pl, 2000), 1000, "and the strikes that run no event of him (a cleave on his court)")
 local h2 = health.onHealthChange(boss, pl, 500, COMBAT_HEALING, 0, 0)
 eq(h2, 500, "healing passes")
 

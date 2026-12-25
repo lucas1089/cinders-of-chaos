@@ -714,65 +714,39 @@ local function onCraft(orbKey, res)
 	end
 end
 
+-- through ChaosWrapChain: a /reload of the other system keeps its table and defines the function again without our hook
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 function A.installHooks()
-	local LB = ChaosLeaderboard
-	if LB and LB.record and not LB.achievementsWrapped then
-		local original = LB.record
-		LB.record = function(board, who, value, mode)
-			local entry = original(board, who, value, mode)
-			local ok, err = pcall(onRecord, board, who, value)
-			if not ok then
-				log("leaderboard hook: " .. tostring(err))
-			end
-			return entry
+	local W = ChaosWrapChain
+	W.wrap(ChaosLeaderboard, "record", "achievements", function(res, board, who, value)
+		onRecord(board, who, value)
+	end, log)
+	W.wrap(ChaosWorldBoss, "computeRewards", "achievements", function(res, shares, r, boss)
+		onBossShares(shares, boss)
+	end, log)
+	W.wrap(ChaosCrafting, "apply", "achievements", function(res, orbKey)
+		if res[1] then
+			onCraft(orbKey, res[2])
 		end
-		LB.achievementsWrapped = true
-	end
-	local W = ChaosWorldBoss
-	if W and W.computeRewards and not W.achievementsWrapped then
-		local original = W.computeRewards
-		W.computeRewards = function(shares, r, boss, pool, rng, pityOf)
-			local out = original(shares, r, boss, pool, rng, pityOf)
-			local ok, err = pcall(onBossShares, shares, boss)
-			if not ok then
-				log("world boss hook: " .. tostring(err))
-			end
-			return out
-		end
-		W.achievementsWrapped = true
-	end
-	local C = ChaosCrafting
-	if C and C.apply and not C.achievementsWrapped then
-		local original = C.apply
-		C.apply = function(orbKey, item, opts)
-			local ok, res = original(orbKey, item, opts)
-			if ok then
-				local fine, err = pcall(onCraft, orbKey, res)
-				if not fine then
-					log("crafting hook: " .. tostring(err))
-				end
-			end
-			return ok, res
-		end
-		C.achievementsWrapped = true
-	end
+	end, log)
 	local TG = ChaosTreasureGoblin
-	if TG and TG.tick and TG.alive and not TG.achievementsWrapped then
-		local original = TG.tick
-		TG.tick = function(id)
-			local st = TG.alive[id]
-			local wasThere = Monster(id) ~= nil
-			original(id)
-			if st and wasThere and TG.alive[id] == nil and Monster(id) == nil and next(st.attackers or {}) then
-				for pid in pairs(st.attackers) do
+	if TG and TG.alive then
+		local goblin -- the goblin of the tick that runs now, when it was still in the world
+		W.wrap(TG, "tick", "achievements", function(res, id)
+			local st = goblin
+			if st and TG.alive[id] == nil and Monster(id) == nil then
+				for pid in pairs(st.attackers or {}) do
 					local p = Player(pid)
 					if p then
 						pcall(A.progress, p, "goblin_escaped", 1)
 					end
 				end
 			end
-		end
-		TG.achievementsWrapped = true
+		end, log, {before = function(id)
+			goblin = Monster(id) ~= nil and TG.alive[id] or nil
+		end})
 	end
 	-- name plate titles
 	if ChaosTitles and ChaosTitles.register then

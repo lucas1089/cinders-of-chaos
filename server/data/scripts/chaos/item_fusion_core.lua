@@ -23,8 +23,12 @@
 --                                                          is plain (fail closed)
 --   ChaosItemFusion.copies(player, id)        -> {{item = Item, count = n}, ...} the plain copies of server id `id` in
 --                                             the engine's order, and how many copies were kept
+--   ChaosItemFusion.count(player, id)         -> how many plain copies, how many kept (0, 0 when it cannot be read)
 --   ChaosItemFusion.take(player, id, amount)  removes `amount` plain copies; true only when all of them are gone.
---                                             Fewer plain copies than `amount`: false, nothing is removed.
+--                                             Fewer plain copies than `amount`: false, nothing is removed. Second value:
+--                                             how many went (more than 0 with false: the engine refused one half way)
+-- The three take ChaosItemFusion.UNWORN as the last argument: a worn copy is kept too, plain or not. The base crafting
+-- tables count and take gear as a material that way (tools/patch_base_crafting.py).
 --
 -- The item level of a plain drop (chaos_ilvl) does not make a copy special: every gear drop carries one.
 
@@ -34,6 +38,7 @@ local F = ChaosItemFusion
 -- the player's own work on an item that ChaosCrafting.isNormal does not see
 F.OWN_WORK = {"chaos_quality", "chaos_tmog"}
 F.GEM_SLOTS = 6
+F.UNWORN = {unworn = true}
 
 local function custom(item, key)
 	local ok, v = pcall(function() return item:getCustomAttribute(key) end)
@@ -110,13 +115,14 @@ local function countOf(item)
 	return 1
 end
 
-function F.copies(player, id)
+function F.copies(player, id, opts)
 	local out, kept = {}, 0
-	local function see(item)
+	local unworn = opts and opts.unworn
+	local function see(item, worn)
 		if item:getId() ~= id then
 			return false
 		end
-		if F.keptWhy(item) == nil then
+		if not (worn and unworn) and F.keptWhy(item) == nil then
 			out[#out + 1] = {item = item, count = countOf(item)}
 		else
 			kept = kept + 1
@@ -126,7 +132,7 @@ function F.copies(player, id)
 	for slot = CONST_SLOT_FIRST or 1, CONST_SLOT_LAST or 16 do
 		local item = player:getSlotItem(slot)
 		-- as the engine: a slot item of this id is one copy, any other container is searched to the bottom
-		if item and not see(item) then
+		if item and not see(item, true) then
 			local okc, isContainer = pcall(function() return item:isContainer() end)
 			if okc and isContainer then
 				local oki, items = pcall(function() return item:getItems(true) end)
@@ -141,21 +147,33 @@ function F.copies(player, id)
 	return out, kept
 end
 
-function F.take(player, id, amount)
+function F.count(player, id, opts)
+	local ok, list, kept = pcall(F.copies, player, tonumber(id), opts)
+	if not ok or type(list) ~= "table" then
+		return 0, 0
+	end
+	local n = 0
+	for _, e in ipairs(list) do
+		n = n + e.count
+	end
+	return n, kept
+end
+
+function F.take(player, id, amount, opts)
 	id, amount = tonumber(id), tonumber(amount)
 	if not player or not id or not amount or amount < 1 or amount ~= math.floor(amount) then
-		return false
+		return false, 0
 	end
-	local ok, list = pcall(F.copies, player, id)
+	local ok, list = pcall(F.copies, player, id, opts)
 	if not ok or type(list) ~= "table" then
-		return false
+		return false, 0
 	end
 	local have = 0
 	for _, e in ipairs(list) do
 		have = have + e.count
 	end
 	if have < amount then
-		return false
+		return false, 0
 	end
 	local left, clean = amount, true
 	for _, e in ipairs(list) do
@@ -175,7 +193,7 @@ function F.take(player, id, amount)
 			clean = false
 		end
 	end
-	return clean and left <= 0
+	return clean and left <= 0, amount - left
 end
 
 return F

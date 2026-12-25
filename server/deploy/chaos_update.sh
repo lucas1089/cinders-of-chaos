@@ -41,7 +41,8 @@
 # check after the start failed (read the log; --rollback if it comes from the update).
 # Rollback: the recorded previous commit, the old engine when the update replaced it, and the server's config.lua and
 # data/ from the pre-update data archive (the maps, logs and reports are carried over; the replaced folder is kept as
-# data.before-rollback-<time>). The database is never restored by this script: it prints the dump and the commands.
+# data.before-rollback-<time>). The client update players have stays published: its builds stay in clientGuardBuilds of the
+# config.lua that came back. The database is never restored by this script: it prints the dump and the commands.
 # No secrets: the database settings come from --env, and backup.sh / install_all.py hand the password to the mysql
 # tools through temporary option files.
 set -euo pipefail
@@ -194,7 +195,7 @@ describe() { g describe --tags --always "$1" 2>/dev/null || echo "$1"; }
 
 dirty=$(g status --porcelain --untracked-files=all)
 if [ -n "$dirty" ]; then
-	echo "$dirty" | head -n 20
+	echo "$dirty" | sed -n '1,20p' # sed reads it all: `head` closes the pipe, and pipefail then ends the script without the reason
 	die "the checkout $REPO has uncommitted or untracked files (above). The live server runs a release as it is in git: commit them elsewhere, or remove them (git stash / git clean) after checking what they are"
 fi
 
@@ -279,9 +280,13 @@ start_timers() {
 	STOPPED_TIMERS=""
 }
 
-# the engine goes down: at once, or by itself (daily save / admin panel countdown) with systemd's restart held off
+# the engine goes down: at once, or by itself (daily save / admin panel countdown) with systemd's restart held off.
+# "Not active" is not yet "stopped": it is also a unit that is stopping (the engine still saves every player, up to 180 s)
+# or waiting to be started again (somebody pressed Restart meanwhile). `systemctl stop` settles both: it returns when the
+# process is gone and takes the place of a pending restart; on a stopped unit it does nothing.
 stop_server() {
 	if ! systemctl is-active --quiet "$SERVICE"; then
+		systemctl stop "$SERVICE" || die "systemctl stop $SERVICE failed: nothing installed (systemctl status $SERVICE)"
 		log "$SERVICE is not running"
 		return 0
 	fi
@@ -302,6 +307,7 @@ stop_server() {
 		[ "$(date +%s)" -lt "$deadline" ] || die "$SERVICE did not stop within $MAX_WAIT_H h: nothing installed"
 		sleep 10
 	done
+	systemctl stop "$SERVICE" || die "systemctl stop $SERVICE failed: nothing installed (systemctl status $SERVICE)"
 	local result
 	result=$(systemctl show -p Result --value "$SERVICE" 2>/dev/null || echo unknown)
 	rm -f "$DROPIN" && systemctl daemon-reload
@@ -396,6 +402,10 @@ if [ "$ROLLBACK" = 1 ]; then
 		run_backup --save-service "$SERVICE" --server-dir "$SERVER" || die "backup failed: nothing changed (--no-backup to go on without it)"
 	fi
 	ask "Roll back to $(describe "$PREV") now?"
+	# the client builds players have now: the client update stays published, so the old config.lua must accept them too.
+	# The tool is read before the checkout goes back: the older one may not have it
+	GUARD_TOOL=$(cat "$(dirname "$SELF")/chaos_guard_builds.py" 2>/dev/null) || GUARD_TOOL="raise SystemExit(1)"
+	GUARD=$(python3 -I -c "$GUARD_TOOL" in-use "$SERVER/config.lua" "${CHAOS_SITE_DIR:-/var/www/chaos}/updates/live/manifest.json" 2>/dev/null) || GUARD=unknown
 	stop_server
 	stop_timers
 	g checkout --quiet --detach "$PREV"
@@ -426,6 +436,12 @@ if [ "$ROLLBACK" = 1 ]; then
 			fi
 		done
 		log "config.lua and data/ restored from $ARCHIVE (maps, logs and reports carried over); the replaced folder: $ASIDE"
+		if [ "$GUARD" = unknown ]; then
+			log "WARN: could not read the client builds in use: look at clientGuardBuilds in $SERVER/config.lua if players cannot log in"
+		elif [ -n "$GUARD" ]; then
+			# shellcheck disable=SC2086 # numbers with a space between
+			log "clientGuardBuilds: the client builds in use ($GUARD) in the config.lua of before: $(python3 -I -c "$GUARD_TOOL" add "$SERVER/config.lua" $GUARD || echo "FAILED, put them in by hand")"
+		fi
 	else
 		log "no data archive recorded: running install_all.py of $(describe "$PREV") (files the update added stay in data/)"
 		python3 -I "$REPO/server/tools/install_all.py" "$SERVER" || die "install_all.py failed: the server is down; fix it and start $SERVICE"
@@ -474,11 +490,13 @@ if [ "$NEW" = "$DEPLOYED" ]; then
 fi
 
 CHANGED=$(g diff --name-only "$DEPLOYED" "$NEW")
-has() { echo "$CHANGED" | grep -q "$1"; }
+# the whole list is read and counted: `grep -q` leaves at the first match, echo gets SIGPIPE on a list longer than the pipe
+# (64 KB), and pipefail turns the match into a "no" (an engine change then went in without --engine)
+has() { [ "$(echo "$CHANGED" | grep -c -- "$1")" -gt 0 ]; }
 warn_root_unit
 echo
 log "update: $(describe "$DEPLOYED") -> $REF ($(short "$NEW")), $(echo "$CHANGED" | grep -c . || true) file(s) changed"
-g log --oneline --no-decorate "$DEPLOYED..$NEW" | head -n 30
+g log --oneline --no-decorate -n 30 "$DEPLOYED..$NEW" # git cuts the list itself: with `| head` it got SIGPIPE and the script ended
 echo "Kinds of change (docs/LAUNCH.md \"Updating the live server\"):"
 has '^server/data/\|^server/tools/' && echo "  - server Lua and data: install_all.py and a restart"
 if has '^server/src-patches/'; then

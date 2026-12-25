@@ -9,8 +9,10 @@
 --   mana part skipped them. Each such system registers a provider here: provider.hit(player, attacker, amount, ctx)
 --   returns the amount after its scaling (nil: it does not apply to this hit), provider.absorbed(player, attacker,
 --   amount, ctx) (optional) runs its side effects (debuff stacks, on-hit effects) when the mana took the whole hit and
---   no health event follows. When the mana cannot take the scaled hit, the hit is marked: the system's health event
---   of the same hit asks S.scaled(...) and leaves the rest as it is (it was scaled here already).
+--   no health event follows. The hit is marked: when the mana cannot take the scaled hit, the system's health event of
+--   the same hit asks S.scaled(...) and leaves the rest as it is (it was scaled here already).
+-- * A system that must scale the hit in a mana event of its own (it changes the hit's types, or a mana drain too) calls
+--   S.note(...) there and asks the same S.scaled(...) in its health event: no system scales one hit twice.
 
 ChaosManaShieldConfig = ChaosManaShieldConfig or dofile("data/scripts/chaos/manashield_config.lua")
 
@@ -18,7 +20,7 @@ ChaosManaShield = ChaosManaShield or {}
 local S = ChaosManaShield
 S.cfg = ChaosManaShieldConfig
 S.providers = S.providers or {} -- key -> {hit = fn, absorbed = fn or nil}; a /reload replaces a key's entry
-S.marks = S.marks or {}         -- player id -> {attacker = id, at = ms, keys = {key = true}}
+S.marks = S.marks or {}         -- player id -> {attacker = id, at = ms, keys = {key = true}, over = bool}
 local floor, abs, min, max = math.floor, math.abs, math.min, math.max
 
 function S.now()
@@ -113,16 +115,22 @@ function S.decide(player, attacker, amount, mana, ctx)
 	return new, keys, new > max(0, mana or 0)
 end
 
-function S.mark(playerId, attackerId, at, keys)
+-- `over` (default true): the mana cannot take the hit as it stands. false: it could, but a later mana event may still
+-- raise the hit, so S.scaled looks at the mana then (none left: the rest at the health events is of this hit).
+function S.mark(playerId, attackerId, at, keys, over)
 	local set = {}
 	for _, k in ipairs(keys) do
 		set[k] = true
 	end
-	S.marks[playerId] = {attacker = attackerId, at = at, keys = set}
+	S.marks[playerId] = {attacker = attackerId, at = at, keys = set, over = over ~= false}
 end
 
 function S.clear(playerId)
 	S.marks[playerId] = nil
+end
+
+local function sameHit(m, attackerId, at)
+	return m.attacker == attackerId and abs((at or 0) - (m.at or 0)) <= (S.cfg.markMs or 10)
 end
 
 -- did the mana event of this hit already scale it for `key`? Consumes the key (each system asks once per hit).
@@ -131,7 +139,7 @@ function S.consume(playerId, key, attackerId, at)
 	if not m then
 		return false
 	end
-	if m.attacker ~= attackerId or abs((at or 0) - (m.at or 0)) > (S.cfg.markMs or 10) then
+	if not sameHit(m, attackerId, at) then
 		S.marks[playerId] = nil -- stale: an older hit whose health events never came
 		return false
 	end
@@ -147,10 +155,37 @@ end
 
 -- the engine form for the health events: creature and attacker objects
 function S.scaled(creature, attacker, key)
-	if next(S.marks) == nil or not creature or not attacker or not S.marks[creature:getId()] then
+	if next(S.marks) == nil or not creature or not attacker then
 		return false -- no mark at all: the usual case, no engine call
 	end
-	return S.consume(creature:getId(), key, attacker:getId(), S.now())
+	local id = creature:getId()
+	local m = S.marks[id]
+	if not m then
+		return false
+	end
+	if not m.over and creature:getMana() ~= 0 then
+		S.marks[id] = nil -- the mana took that hit whole: this is another one
+		return false
+	end
+	return S.consume(id, key, attacker:getId(), S.now())
+end
+
+-- the engine form for a system with a mana event of its own, called there after its scaling (the hit as it leaves the
+-- event): the health event of the same hit asks S.scaled with the same key. A mana drain and a healing never reach the
+-- health events, so they are not noted.
+function S.note(creature, attacker, key, pd, pt, sd, st)
+	if not attacker or pt == COMBAT_HEALING or pt == COMBAT_MANADRAIN or not creature:isPlayer()
+		or not creature:hasCondition(CONDITION_MANASHIELD) then
+		return
+	end
+	local id, attackerId, at = creature:getId(), attacker:getId(), S.now()
+	local m = S.marks[id]
+	if not m or not sameHit(m, attackerId, at) then
+		m = {attacker = attackerId, at = at, keys = {}, over = false}
+		S.marks[id] = m
+	end
+	m.keys[key] = true
+	m.over = m.over or abs(pd or 0) + (st == COMBAT_HEALING and 0 or abs(sd or 0)) > creature:getMana()
 end
 
 return S

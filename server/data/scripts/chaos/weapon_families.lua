@@ -7,7 +7,8 @@
 --     0078); a timer ends it when the hits stop
 --   * axe: one look at the tiles next to the target (the call the arrow splash and the extra projectile use), at most
 --     ChaosAttackRate 1.5 times a second, then each neighbour takes its share one tick later (ORIGIN_NONE inside the
---     keystone guard: no tree bonus twice, no tempo, no cleave of a cleave)
+--     keystone guard: no tree bonus twice, no tempo, no cleave of a cleave; no event of the neighbour runs for it, so
+--     ChaosHitRules says what it takes: a boss immune while its adds live takes nothing)
 --   * club: a stun (the condition monk_combat.lua cancels attacks for) or, on a boss, a short slow, one tick later; the rest
 --     after it is the condition timer Iron Palm uses, so the two share it
 -- The damage dealt from this file (the cleave) shows in the combat log as "Axe cleave" (combatlog_config.lua).
@@ -18,6 +19,9 @@ if not ChaosWeaponFamilies then
 end
 if not ChaosAttackRate then
 	dofile("data/scripts/chaos/attack_rate_core.lua")
+end
+if not ChaosHitRules then
+	dofile("data/scripts/chaos/hit_rules_core.lua")
 end
 
 ChaosWeaponFamiliesGlue = ChaosWeaponFamiliesGlue or {}
@@ -149,12 +153,13 @@ local function cleave(playerId, ids, amount, ctype)
 	end
 	for _, id in ipairs(ids) do
 		local victim = Creature(id)
-		if victim and victim:getHealth() > 0 then
+		local dmg = victim and victim:getHealth() > 0 and ChaosHitRules.taken(victim, player, amount) or 0
+		if dmg > 0 then
 			-- a share of a hit that had the passive tree's bonuses: the keystone guard keeps the tree from applying twice
 			local K = ChaosKeystones
 			if K then K.depth = (K.depth or 0) + 1 end
 			guard = true
-			local ok, err = pcall(doTargetCombatHealth, playerId, victim, ctype, -amount, -amount, CONST_ME_HITAREA, ORIGIN_NONE)
+			local ok, err = pcall(doTargetCombatHealth, playerId, victim, ctype, -dmg, -dmg, CONST_ME_HITAREA, ORIGIN_NONE)
 			guard = false
 			if K then K.depth = K.depth - 1 end
 			if not ok then

@@ -65,6 +65,7 @@ def make_root(d, auth_log=True, key=True):
       'CHAOS_RSA_KEY_FILE=/etc/chaos/rsa/login.pem\n', 0o644)
     w(pkg + '/first-start-account.txt', 'Staff account ...\n', 0o600)
     w('etc/chaos/rsa/login.pem', '-----BEGIN RSA PRIVATE KEY-----\nx\n-----END RSA PRIVATE KEY-----\n', 0o640)
+    w('etc/chaos/payments.env', 'CHAOS_MP_ACCESS_TOKEN=secret-value-never-printed\n', 0o640)   # root:www-data on the VPS
     w('var/www/chaos/config.local.php', '<?php // password\n', 0o644)
     w('etc/mysql/mariadb.conf.d/50-server.cnf', '[mysqld]\nbind-address = 127.0.0.1\n')
     return root
@@ -156,6 +157,9 @@ with tempfile.TemporaryDirectory() as d:
     check(mode(root, 'home/chaos/CindersOfChaos-Server-Linux/chaos.env') == 0o600, 'chaos.env fixed to 600')
     check(mode(root, 'etc/chaos/rsa/login.pem') == 0o600, 'the RSA key named in chaos.env fixed to 600')
     check(mode(root, 'var/www/chaos/config.local.php') == 0o640, 'config.local.php: world bits removed only')
+    check(mode(root, 'etc/chaos/payments.env') == 0o640 and 'ok: /etc/chaos/payments.env mode 640' in out,
+          'payments.env stays 640: the web server reads the donation settings through its group (mode %o)'
+          % mode(root, 'etc/chaos/payments.env'))
     check('port 3307 listens on 0.0.0.0:3307' in out, 'a public MariaDB is reported')
     check('ok: port 8090 listens on 127.0.0.1:8090' in out, 'local services are ok')
     check('CHAOS_CLIENT_KEY is empty' in out, 'empty client guard key reported')
@@ -199,6 +203,32 @@ with tempfile.TemporaryDirectory() as d:  # an explicit --key-login-tested repla
     check(read(root, 'etc/ssh/sshd_config.d/10-chaos-hardening.conf') is not None, '--key-login-tested locks')
     rc, out, calls = run(d, root, bindir, log, '--bogus')
     check(rc != 0, 'an unknown option fails')
+
+    # payments.env readable by everybody: only that is taken away
+    pay = os.path.join(root, 'etc/chaos/payments.env')
+    os.chmod(pay, 0o644)
+    rc, out, calls = run(d, root, bindir, log, '--admin-user', 'admin')
+    check(rc == 0 and stat.S_IMODE(os.stat(pay).st_mode) == 0o640 and '/etc/chaos/payments.env was mode 644' in out,
+          'payments.env of mode 644 becomes 640 and is reported')
+
+# a machine without auth.log: the key login is found in the journal however many lines come after it (the function of the
+# script; with HARDEN_ROOT the script does not read this machine's journal)
+with tempfile.TemporaryDirectory() as d:
+    text = open(SCRIPT).read()
+    start = text.find('\njournal_key_login() {')
+    func = text[start:text.find('\n}\n', start) + 3] if start >= 0 else 'journal_key_login() { echo "no such function"; return 1; }'
+    stub = os.path.join(d, 'journalctl')
+    with open(stub, 'w') as f:
+        f.write('#!/bin/bash\necho "sshd[1]: Accepted publickey for ${WHO:-admin} from 203.0.113.9 port 5 ssh2"\n'
+                'for i in $(seq "$LINES_AFTER"); do echo "sshd[$i]: Failed password for root from 198.51.100.7 port $i ssh2"; done\n')
+    os.chmod(stub, 0o755)
+
+    def found(after, who='admin'):
+        env = dict(os.environ, PATH=d + os.pathsep + os.environ['PATH'], LINES_AFTER=str(after), WHO=who)
+        return subprocess.run(['bash', '-c', 'set -euo pipefail\n' + func + '\nif journal_key_login admin; then exit 0; else exit 3; fi'],
+                              capture_output=True, text=True, env=env).returncode
+    check([found(n) for n in (0, 100, 5000, 5000, 5000)] == [0] * 5, 'the key login is found in a journal of 5,000 later lines')
+    check(found(5000, 'adminx') == 3, 'another user\'s key login is no evidence')
 
 if fails:
     print('%d failure(s)' % fails)

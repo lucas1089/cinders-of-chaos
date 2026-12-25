@@ -481,6 +481,89 @@ do
 	clearMonsters()
 end
 
+-- 8. nobody is taken out of another instance, nobody is put back into one, a /reload keeps the run and the queue
+do
+	clearMonsters()
+	local realQuery = db.query
+	db.query = function() return true end
+	local function run4()
+		newCreature(171, "cave crawler", P(31575, 31617, 8), false)
+		newCreature(172, "the rootmaw", P(31701, 31569, 12), false)
+	end
+	local taken = {} -- guid -> true: a member of a rift run
+	Chaos.registerInstance("rift", {label = "a rift", inside = function(p) return taken[p:getGuid()] end,
+		at = function(q) return q.x == 31210 end})
+	Chaos.registerInstance("hideout", {label = "a hideout", at = function(q) return q.x == 25000 end})
+	run4()
+	local a = newCreature(81, "Rhea", P(31210, 30110, 7), true)
+	taken[81] = true
+	local ok3, why = D.queueJoin(a, 4, 1)
+	ok(ok3 == false and tostring(why):find("inside another instance", 1, true) ~= nil,
+		"from inside a rift: refused with the reason (" .. tostring(why) .. ")")
+	ok(D.queuedFor(a) == nil and a.pos.x == 31210, "not queued, not moved")
+	-- queued first, then into a rift: the queue drops the player instead of pulling him out of it
+	taken[81] = nil
+	a.pos = P(32369, 32241, 7)
+	ok(D.queueJoin(a, 1, 1), "outside: queued, waiting for a partner")
+	eq(D.queuedFor(a), 1, "in the queue")
+	taken[81], a.pos = true, P(31210, 30110, 7)
+	advance(20000)
+	ok(not inside(a) and a.pos.x == 31210, "the queue does not pull him out of the rift")
+	eq(D.queuedFor(a), nil, "it drops him")
+	ok(lastMsg(a):find("inside another instance", 1, true) ~= nil, "and says why (" .. lastMsg(a) .. ")")
+	taken[81] = nil
+	-- a hideout is no run: queueing from it is allowed, but its room is torn down half a minute after he left
+	a.pos = P(25000, 25000, 7)
+	ok(D.queueJoin(a, 4, 1), "from a hideout: queued")
+	advance(20000)
+	ok(inside(a), "his run starts")
+	-- a /reload in the middle of the run: the engine keeps the timers
+	local realAdd, realStop, serial, live = addEvent, stopEvent, 0, {}
+	addEvent = function(fn, ms, ...)
+		serial = serial + 1
+		local id = serial
+		live[id] = ms
+		realAdd(function(...)
+			if live[id] then
+				live[id] = nil
+				fn(...)
+			end
+		end, ms, ...)
+		return id
+	end
+	stopEvent = function(id)
+		live[id] = nil
+	end
+	advance(3000) -- the next tick was asked for by the calls above
+	dofile("data/scripts/chaos/dungeons.lua")
+	ok(ChaosDungeonIsInside(a), "after a /reload the player is still in his run")
+	local b = newCreature(82, "Sol", P(32369, 32241, 7), true)
+	ok(ChaosDungeons.queueJoin(b, 4, 1), "a second player queues")
+	advance(20000)
+	ok(not ChaosDungeonIsInside(b), "the dungeon still counts as taken")
+	eq(ChaosDungeons.queuedFor(b), 4, "he waits")
+	dofile("data/scripts/chaos/dungeons.lua")
+	eq(ChaosDungeons.queuedFor(b), 4, "the queue outlives a /reload too")
+	local ticks = 0
+	for _, ms in pairs(live) do
+		if ms == Chaos.dungeons.queueTickMs then ticks = ticks + 1 end
+	end
+	eq(ticks, 1, "one tick runs, not one more after every /reload")
+	local list = Chaos.instances.dungeon.runs()
+	eq(#list, 1, "/instances still lists the run")
+	ok(Chaos.instances.dungeon.close(list[1].id), "and closes it")
+	eq(a.pos.x, temple.x, "the way out is the temple, not a room that may be somebody else's now")
+	run4()
+	advance(20000)
+	ok(ChaosDungeonIsInside(b), "the next in line starts")
+	list = Chaos.instances.dungeon.runs()
+	Chaos.instances.dungeon.close(list[1].id)
+	eq(b.pos.x, 32369, "he leaves to where he came from")
+	addEvent, stopEvent = realAdd, realStop
+	db.query = realQuery
+	clearMonsters()
+end
+
 print(string.format("dungeons_closed_test: %d checks, %d failed", checks, fails))
 if fails > 0 then
 	os.exit(1)

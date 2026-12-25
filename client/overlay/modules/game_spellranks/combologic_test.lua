@@ -20,6 +20,10 @@ eq(unknown.kind, 'signature', 'an unknown combo is a signature') eq(unknown.colo
 eq(C.clean({ id = 'steam_burst', x = 5.9, y = '6', z = 7 }).pos.x, 5, 'a number is whole')
 eq(C.clean({ id = 'steam_burst', x = 5, y = '6', z = 7 }).pos.y, 6, 'a number as text is read')
 
+-- the palette colour as the text the engine reads
+eq(C.hex(143), '#99FFFF', 'sky blue') eq(C.hex(C.DEFAULT_COLOR), '#FFFFFF', 'white') eq(C.hex(198), '#FF9900', 'orange')
+eq(C.hex(0), '#000000', 'black') eq(C.hex(999), '#FFFFFF', 'outside the palette: white') eq(C.hex(nil), '#FFFFFF', 'none: white')
+
 -- junk
 eq(C.clean(nil), nil, 'nil') eq(C.clean('x'), nil, 'a string') eq(C.clean({}), nil, 'empty')
 eq(C.clean({ id = 5, x = 1, y = 1, z = 7 }), nil, 'id not text')

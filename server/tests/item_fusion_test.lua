@@ -281,6 +281,31 @@ eq(F.take(p, BLADE, 2.5), false, "a fraction")
 eq(F.take(p, "x", 3), false, "an id that is no number")
 eq(F.take(p, 9999, 3), false, "an id the player does not carry")
 
+-- gear as a crafting material (tools/patch_base_crafting.py): a worn copy, plain or not, is kept
+removals = {}
+a, b, c = newItem(HELMET), newItem(HELMET), newItem(HELMET)
+p, bag = bagPlayer(a, made(HELMET, mark("rarity", 4)))
+p:wear(CONST_SLOT_HEAD, b)
+inner = bag:add(newItem(BAG))
+inner:add(c)
+local n
+n, kept = F.count(p, HELMET, F.UNWORN)
+eq(n, 2, "two plain copies in the bags") eq(kept, 2, "the worn one and the Rare one are kept")
+eq((F.count(p, HELMET)), 3, "the fusion counts the worn plain copy as before")
+eq(F.take(p, HELMET, 3, F.UNWORN), false, "three unworn plain copies are not there")
+eq(#removals, 0, "nothing was removed")
+eq(F.take(p, HELMET, 2, F.UNWORN), true, "two are")
+eq(p.slots[CONST_SLOT_HEAD], b, "the worn copy stays on")
+n, kept = F.count(p, 9999, F.UNWORN)
+eq(n + kept, 0, "an id the player does not carry")
+n, kept = F.count({}, HELMET, F.UNWORN)
+eq(n + kept, 0, "a player that cannot be read: no copy")
+local stays = newItem(HELMET)
+stays.stuck = true
+p = bagPlayer(newItem(HELMET), stays)
+local done, gone = F.take(p, HELMET, 2)
+eq(done, false, "a copy that stays: no success") eq(gone, 1, "and how many went, for the refund")
+
 -- a removal the engine refuses: no success
 local stuck = newItem(BLADE)
 stuck.stuck = true

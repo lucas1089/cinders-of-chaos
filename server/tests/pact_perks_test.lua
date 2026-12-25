@@ -167,6 +167,17 @@ do
 	-- a Pact purchase applies the perks at once (grantDays wrapped)
 	eq(ChaosPact.grantDays(pl, 30, "store"), true, "the wrapped grantDays returns its value")
 	eq(purchases, 1, "the original ran")
+	do -- a /reload of pact.lua: a new function on the same table, hooked again by the minute timer
+		local applied, real, base = 0, PP.apply, ChaosPact.grantDays
+		ChaosPact.grantDays = function() return true, "two" end
+		PP.apply = function(...) applied = applied + 1 return real(...) end
+		PP.installHooks()
+		PP.installHooks()
+		local r1, r2 = ChaosPact.grantDays(pl, 30, "store")
+		eq(tostring(r1) .. tostring(r2), "truetwo", "after a reload: every result")
+		eq(applied, 1, "after a reload: the perks applied once")
+		PP.apply, ChaosPact.grantDays = real, base
+	end
 	eq(PP.loadoutBonus(pl), 1, "Pact: +1 loadout")
 	eq(pl.st[7100101], 2, "Auto Seller lent")
 	eq(pl.st[7100106], -1, "the old lent Rarity Autoloot taken back, never lent again")

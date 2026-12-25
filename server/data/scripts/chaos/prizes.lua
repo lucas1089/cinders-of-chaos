@@ -7,7 +7,8 @@
 --        -> RETURNVALUE_NOERROR, nil when it did not fit (the item is left as it was)
 --   ChaosPrizes.toInbox(player, item)   a worn item out of a slot no client shows: the store inbox, else the depot
 --        inbox. -> "store inbox" | "inbox" | nil (nothing moved)
---   ChaosPrizes.rouletteReward(playerId, config, position, label)   the base roulettes' rewardPlayer
+--   ChaosPrizes.rouletteReward(playerId, config, position, label, drawn)   the prize of a spin: `drawn` is the server's own
+--        draw (roulette_belt.lua), never what lies on the winning tile
 --   ChaosPrizes.bossPrize(player, w[, cfg])   the roulettes' gold (scaled to the level), unique chest (O148) and the
 --        exercise chest of the winner's class (O151); cfg = the roulette's config (default: the Boss Roulette's)
 -- Lua 5.1 / LuaJIT compatible.
@@ -18,7 +19,7 @@ end
 if not ChaosI18n then
 	dofile("data/scripts/chaos/i18n_core.lua")
 end
-if not ChaosPrizesCore or not ChaosPrizesCore.winner then
+if not ChaosPrizesCore or not ChaosPrizesCore.drawnPrize then
 	dofile("data/scripts/chaos/prizes_core.lua")
 end
 
@@ -158,23 +159,8 @@ function P.toInbox(player, item)
 	return nil
 end
 
--- the values of the roulette tile's top visible thing (an item, a creature or nothing)
-local function readThing(thing)
-	if not thing then
-		return nil
-	end
-	local isItem = thing.isItem and thing:isItem() or false
-	if not isItem then
-		return {isItem = false}
-	end
-	local id = thing:getId()
-	local it = ItemType(id)
-	return {isItem = true, id = id, count = thing:getCount(), charges = thing.getCharges and thing:getCharges() or nil,
-		showCharges = it and it:hasShowCharges() or false}
-end
-
--- the roulette prizes that are not the tile's item (boss_roulette_config.lua, roulette_*_config.lua): crystal coins on the
--- tile are gold scaled to the winner's level, the chest is a unique of the winner's level, an exercise chest becomes the
+-- the roulette prizes that are not the drawn item itself (boss_roulette_config.lua, roulette_*_config.lua): drawn crystal
+-- coins are gold scaled to the winner's level, the chest is a unique of the winner's level, an exercise chest becomes the
 -- one of the winner's class. true when the prize was given.
 function P.bossPrize(player, w, cfg)
 	cfg = cfg or ChaosBossRouletteConfig
@@ -235,33 +221,39 @@ function P.bossPrize(player, w, cfg)
 	return false
 end
 
--- the base rewardPlayer: the prize on the winning tile goes to the player (give), the free spin storage is cleared, a
--- rare prize is broadcast as before. When the tile holds no prize any more, nothing is given and the storage stays, so
--- the next spin is free (the base's own rule for a spin that went wrong).
-function P.rouletteReward(playerId, config, position, label)
+-- the prize of a spin goes to the player (give), the free spin storage is cleared, a rare prize is broadcast as before.
+-- `drawn` = {itemId, count} is what the server drew at the pull. Without it, or with an item the roulette's pool does not
+-- hold, nothing is given and the storage stays, so the next spin is free (the base's own rule for a spin that went wrong).
+-- `position` is the winning tile; it is not read: anyone can put an item there.
+function P.rouletteReward(playerId, config, position, label, drawn)
 	local player = Player(playerId)
 	if not player then
 		return false
 	end
 	local opts = config.rouletteOptions or {}
-	local tile = position and Tile(position)
-	local ground = tile and tile:getGround()
-	local w = K.winner(readThing(tile and tile:getTopVisibleThing()), ground and ground:getId(), opts.ignoredItems)
+	local it = type(drawn) == "table" and tonumber(drawn.itemId) and ItemType(drawn.itemId)
+	local w = K.drawnPrize(config.prizePool, drawn, it and it:hasShowCharges())
 	if not w then
-		log(player:getName() .. ": the " .. tostring(label) .. " roulette tile held no prize; the next spin is free")
+		log(player:getName() .. ": the " .. tostring(label) .. " roulette has no draw of its pool to pay (" ..
+			tostring(type(drawn) == "table" and drawn.itemId or drawn) .. "); the next spin is free")
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE or MESSAGE_INFO_DESCR, text(player, K.TEXT_LOST_SPIN))
 		return false
+	end
+	-- the spin is used before anything is given, so an error half way never pays twice; nothing given: it is owed again
+	local owed = opts.rouletteStorage and player:getStorageValue(opts.rouletteStorage)
+	if owed then
+		player:setStorageValue(opts.rouletteStorage, -1)
 	end
 	-- the gold, the unique chest and the exercise chest are worked out here (O148, O151); anything else, or a failure, is
 	-- the item itself
 	local poolCfg = K.configFor(ChaosRoulettePools, config, label)
 	local done = poolCfg and P.bossPrize(player, w, poolCfg)
 	if not done and not P.give(player, w.id, w.count, w.charges) then
+		if owed then
+			player:setStorageValue(opts.rouletteStorage, math.max(1, tonumber(owed) or 1))
+		end
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE or MESSAGE_INFO_DESCR, text(player, K.TEXT_LOST_SPIN))
 		return false
-	end
-	if opts.rouletteStorage then
-		player:setStorageValue(opts.rouletteStorage, -1)
 	end
 	if K.isRare(config.prizePool, w.id, opts.rareItemChance_broadcastThreshold) then
 		Chaos.broadcast(MESSAGE_EVENT_ADVANCE, "The player %s has won %s from the %s roulette!",

@@ -6,7 +6,7 @@ usage: python3 -I patch_base_crafting.py DATA_DIR [--dry-run]
 The stock script (extended opcode 91, tables with action ids 38820-38826) checks gold and materials when the "craft"
 request arrives, creates the item 860 ms later in an addEvent and only then takes gold and materials, without checking
 the results: N requests inside 860 ms gave N items for one set of materials. It also never checked that the player
-stands at a crafting table. Three changes, each anchored on a stable piece of the stock file:
+stands at a crafting table. Changes 1 to 3 (`guard`), each anchored on a stable piece of the stock file:
 
   1. after `local CODE_CRAFTING = 91`: a `CraftGuard` block (busy flag and cooldown, crafting table record, take and
      refund helpers);
@@ -22,7 +22,16 @@ and only then creates and adds the item. When the item cannot be created or adde
 the stock `if player:addItemEx(item)` was always true) the gold and materials are given back. The rarity roll is
 unchanged.
 
-Idempotent: the patched file carries a marker and is not changed again. A file with only part of the markers is refused.
+  4. (`plain`) gear as a material. The Royal Helmet takes two crown and two warrior helmets, the Dragon Scale Mail two
+     crown and two knight armors. The engine counts and takes by item id, worn slots first: a worn Legendary went before
+     the plain copy in the backpack. A material that is not stackable is counted (the check, the two messages of the
+     window) and taken by data/scripts/chaos/item_fusion_core.lua: only plain copies that are not worn, as an item fusion
+     (O544). When other copies were kept the refusal says so. Without that file no gear is taken. Stackable materials go
+     by id as before. This change has its own marker and also goes over a file that has only 1 to 3, with the texts of the
+     later steps in it (patch_base_crafting_ui.py, patch_bank_payments.py).
+
+Idempotent: the patched file carries the markers and is not changed again. A file with only part of 1 to 3 is refused, and
+so is one whose material lines are not the expected ones.
 A base server without the file is skipped (exit 0). Run it again after replacing the base file.
 """
 import hashlib
@@ -36,6 +45,7 @@ MARK_GUARD = MARKER + ' v1 guard'
 MARK_USE = MARKER + ' v1 table'
 MARK_CRAFT = MARKER + ' v1 craft'
 MARKS = (MARK_GUARD, MARK_USE, MARK_CRAFT)
+MARK_PLAIN = MARKER + ' v2 plain'
 
 # sha256 of the stock `function Crafting:craft` ... `end, 860)` / `end`, LF line ends, trailing blanks stripped
 STOCK_CRAFT_SHA256 = '05b6b1ebde44060b71b3665cb5f3a15594cc9b5a0920988c1d1b4c3f41bd5821'
@@ -309,6 +319,75 @@ end
 '''
 
 
+# change 4: before the end line of the guard block, then four places that knew a material by its id only
+GUARD_END = re.compile(r'^-- Chaos: crafting guard end[ \t]*\r?\n', re.M)
+PLAIN = '''\
+
+''' + MARK_PLAIN + '''
+-- gear as a material (not stackable): only plain copies that are not worn, counted and taken by the rule of the item
+-- fusion (item_fusion_core.lua); no rule, no copy. Stacks go by item id.
+function CraftGuard.rule()
+  if not (ChaosItemFusion and ChaosItemFusion.count) then
+    pcall(dofile, "data/scripts/chaos/item_fusion_core.lua")
+  end
+  return ChaosItemFusion and ChaosItemFusion.count and ChaosItemFusion or nil
+end
+
+-- how many the player can use, and how many other copies he holds
+function CraftGuard.count(player, id)
+  if ItemType(id):isStackable() then
+    return player:getItemCount(id), 0
+  end
+  local rule = CraftGuard.rule()
+  if not rule then
+    return 0, 0
+  end
+  return rule.count(player, id, rule.UNWORN)
+end
+
+-- true when all went, and how many went
+function CraftGuard.remove(player, id, count)
+  if ItemType(id):isStackable() then
+    local gone = player:removeItem(id, count)
+    return gone, gone and count or 0
+  end
+  local rule = CraftGuard.rule()
+  if not rule then
+    return false, 0
+  end
+  return rule.take(player, id, count, rule.UNWORN)
+end
+
+function CraftGuard.shortText(player, mat, kept)
+  local name = ItemType(mat.id):getName()
+  if kept < 1 then
+    return string.format("You don't have enough %s (need %d).", name, mat.count)
+  end
+  local key = "Not enough plain copies of %s (need %d). Worn, locked, upgraded and unique ones are not used."
+  if Chaos and Chaos.t then
+    return Chaos.t(player, key, name, mat.count)
+  end
+  return string.format(key, name, mat.count)
+end
+'''
+PLAIN_EDITS = (
+    ('the material check', re.compile(
+        r'^([ \t]*)if player:getItemCount\(mat\.id\) < mat\.count then[ \t]*(\r?\n)([^\r\n]*?)'
+        r'string\.format\("You don\'t have enough %s \(need %d\)\.", ItemType\(mat\.id\):getName\(\), mat\.count\)\)', re.M),
+     r'\1local have, kept = CraftGuard.count(player, mat.id)\2\1if have < mat.count then\2'
+     r'\3CraftGuard.shortText(player, mat, kept))'),
+    ('the removal of the materials', re.compile(
+        r'^([ \t]*)if not player:removeItem\(mat\.id, mat\.count\) then[ \t]*(\r?\n)', re.M),
+     r'\1local gone, part = CraftGuard.remove(player, mat.id, mat.count)\2\1if not gone then\2'
+     r'\1  if part > 0 then\2\1    taken[#taken + 1] = {id = mat.id, count = part}\2\1  end\2'),
+    ('the count of the recipe list', re.compile(r'^([ \t]*player = )player:getItemCount\(mat\.id\)', re.M),
+     r'\1CraftGuard.count(player, mat.id)'),
+    ('the count of the materials message', re.compile(
+        r'^([ \t]*local playerCount = )player:getItemCount\(material\.id\)', re.M),
+     r'\1CraftGuard.count(player, material.id)'),
+)
+
+
 def norm(text):
     return '\n'.join(line.rstrip() for line in text.replace('\r\n', '\n').split('\n'))
 
@@ -317,8 +396,36 @@ def craft_hash(block):
     return hashlib.sha256(norm(block).encode('utf-8', 'surrogateescape')).hexdigest()
 
 
+def plain(text):
+    """change 4 on a file that has 1 to 3; the same return values as patch"""
+    if MARK_PLAIN in text:
+        return text, 'already'
+    end = list(GUARD_END.finditer(text))
+    if len(end) != 1:
+        return text, 'the end of the crafting guard block found %d times (expected once); nothing written' % len(end)
+    nl = '\r\n' if '\r\n' in text else '\n'
+    out = text[:end[0].start()] + PLAIN.replace('\n', nl) + text[end[0].start():]
+    for name, old, new in PLAIN_EDITS:
+        n = len(old.findall(text))
+        if n != 1:
+            return text, 'not the expected version: %s found %d times (expected once); nothing written' % (name, n)
+        out = old.sub(new, out)
+    return out, 'patched'
+
+
 def patch(text):
-    """returns (new text, status) with status 'patched', 'already' or an error message"""
+    """all changes: (new text, status) with status 'patched', 'already' or an error message"""
+    new, st = guard(text)
+    if st not in ('patched', 'already'):
+        return text, st
+    out, st2 = plain(new)
+    if st2 not in ('patched', 'already'):
+        return text, st2
+    return out, 'patched' if 'patched' in (st, st2) else 'already'
+
+
+def guard(text):
+    """changes 1 to 3; the same return values as patch"""
     present = [m for m in MARKS if m in text]
     if len(present) == len(MARKS):
         return text, 'already'

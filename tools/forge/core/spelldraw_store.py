@@ -26,6 +26,7 @@ from . import lua_tree
 from . import spells_xml as sx
 from .config import ForgeConfig, ensure_under
 from .configs_store import ConfigsStore, digest, unified
+from .undo import put_back, seal
 
 CHAOS = "server/data/scripts/chaos"
 XML = "server/data/spells/chaos/spells_chaos.xml"
@@ -584,12 +585,11 @@ class SpellDrawStore:
             tmp = path.with_name(path.name + ".forge.tmp")
             tmp.write_bytes(text.encode("utf-8"))
             os.replace(tmp, path)
-        return {"kind": "spelldraw", "name": name, "timestamp": stamp, "files": rows}
+        return seal({"kind": "spelldraw", "name": name, "timestamp": stamp, "files": rows})
 
     def restore(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         with self.lock:
-            for f in entry["files"]:
-                ensure_under(Path(f["path"]), self.repo).write_bytes(f["old_bytes"])
+            put_back(entry["files"], self.repo)
         self.spells.reload()
         return {"ok": True, "name": entry["name"], "message": f"Desfeito: {entry['name']}"}
 

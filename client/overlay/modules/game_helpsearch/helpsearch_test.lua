@@ -62,6 +62,7 @@ function tr(s, ...)
 end
 
 local opened, codexOpened, codexLoads, added = nil, nil, 0, {}
+local codex
 modules = {
   game_howitworks = { show = function(key) opened = key return true end },
   client_chaos_topbar = { ChaosTopBar = { addEntry = function(cat, e) added[#added + 1] = { cat = cat, e = e } return true end } },
@@ -69,12 +70,14 @@ modules = {
 g_modules = { ensureModuleLoaded = function(name)
   if name == 'game_codex' then
     codexLoads = codexLoads + 1
-    modules.game_codex = { getData = function() return CodexData end, open = function(id) codexOpened = id return true end }
+    modules.game_codex = { getData = function() return codex end, open = function(id) codexOpened = id return true end }
   end
 end }
 
-dofile(dir .. '../game_howitworks/howitworks_data.lua')
-dofile(dir .. '../game_codex/codex_data.lua')
+-- sandboxed modules: their data is in their module tables, never in _G
+modules.game_howitworks.HowData = dofile(dir .. '../game_howitworks/howitworks_data.lua')
+codex = dofile(dir .. '../game_codex/codex_data.lua')
+HowData, CodexData = nil, nil
 dofile(dir .. '../client_chaos_locale/locale_core.lua')
 dofile(dir .. 'helpsearch_data.lua')
 dofile(dir .. 'helpcore.lua')

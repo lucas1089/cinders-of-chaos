@@ -89,8 +89,7 @@ local function login(nextFn)
   waitFor(function() return not (fs and fs.blocking and fs.blocking()) end, 60000, function()
     EnterGame.doLogin(cfg.account, cfg.password)
     waitFor(function()
-      return (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or
-        (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
+      return (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
     end, 120000, function()
       log('character list shown')
       nextFn()
@@ -106,9 +105,10 @@ end
 
 local function enter(nextFn)
   if not g_game.isOnline() then
-    local i = L.pickCharacter(characterNames(), cfg.character) or 1
-    if CharSelect and CharSelect.select then pcall(CharSelect.select, i, true) end
-    if CharSelect and CharSelect.play then CharSelect.play() else CharacterList.doLogin() end
+    local names = characterNames()
+    local cs = modules.client_chaos_charselect and modules.client_chaos_charselect.CharSelect -- sandboxed: never in _G
+    if cs and cs.choose then pcall(cs.choose, names[L.pickCharacter(names, cfg.character) or 1]) end
+    CharacterList.doLogin()
   end
   waitFor(function() return me() ~= nil end, 120000, function()
     later(6000, function()

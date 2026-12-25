@@ -128,14 +128,14 @@ function L.wolfBonus(player)
 	return f
 end
 
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 local function patchWolves()
-	if ChaosClasses and ChaosClasses.wolfFactor and not ChaosClasses.rangerNewWolf then
-		local base = ChaosClasses.wolfFactor
-		ChaosClasses.rangerNewWolf = true
-		ChaosClasses.wolfFactor = function(player)
-			return base(player) * L.wolfBonus(player)
-		end
-	end
+	-- ChaosWrapChain, the same flag in both files: once, also after a /reload of classes.lua
+	ChaosWrapChain.wrap(ChaosClasses, "wolfFactor", "rangernew", function(res, player)
+		res[1] = res[1] * L.wolfBonus(player)
+	end, function(e) print("[ChaosRangerLine] " .. e) end)
 end
 patchWolves()
 

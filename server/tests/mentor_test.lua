@@ -477,6 +477,30 @@ do
 	eq(p1, -95, "5% less damage") eq(s1, -19, "secondary too")
 	local h = registry.ChaosMentorHealth.onHealthChange(appr, mentor, -100, 1, 0, 2, 0)
 	eq(h, -100, "a player hit is not reduced")
+	-- one hit is cut once, whatever part of it the mana shield takes (README "Magic Shield")
+	do
+		COMBAT_MANADRAIN = 512
+		COMBAT_PHYSICALDAMAGE = COMBAT_PHYSICALDAMAGE or 1
+		CONDITION_MANASHIELD = CONDITION_MANASHIELD or 8192
+		appr.isPlayer = function() return true end
+		monster.getId = function() return 9 end
+		dofile("data/scripts/chaos/manashield.lua")
+		local engineHit = dofile("tests/lib/engine_hit.lua")
+		local list = {registry.ChaosManaShieldMana, registry.ChaosMentorHealth, registry.ChaosMentorMana}
+		local plain = engineHit(list, appr, monster, 1000)
+		eq(plain, 950, "apprentice: no shield")
+		for _, mana in ipairs({0, 1, 400, 949, 950, 960, 5000}) do
+			local total, fromMana = engineHit(list, appr, monster, 1000, mana)
+			eq(total, plain, "apprentice, mana " .. mana .. ": the same hit, mana and health together")
+			eq(fromMana, math.min(mana, plain), "apprentice, mana " .. mana .. ": the mana part")
+		end
+		ChaosManaShield.clear(appr:getId())
+		appr.hasCondition = function() return true end
+		appr.getMana = function() return 10 end
+		eq(registry.ChaosMentorMana.onManaChange(appr, monster, 100, COMBAT_MANADRAIN, 0, COMBAT_MANADRAIN, 0), 95, "a mana drain is cut too")
+		eq(next(ChaosManaShield.marks), nil, "and leaves no mark")
+		appr.hasCondition, appr.getMana, appr.isPlayer, monster.getId = nil, nil, nil, nil
+	end
 	eq(callbacks.onGainExperience(mentor, monster, 100, 100), 100, "the mentor gets no bonus")
 	mentor.level = 400
 	eq(callbacks.onGainExperience(appr, monster, 100, 100), 100, "an over-levelled mentor: no bonus")

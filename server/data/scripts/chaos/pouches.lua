@@ -444,6 +444,9 @@ end
 
 local function autolootSet(player)
 	local limit = player:isPremium() and Chaos.autoloot.premiumLimit or Chaos.autoloot.freeLimit
+	if ChaosPact and ChaosPact.limit then
+		limit = ChaosPact.limit(player, "lootRules") -- as lootfilter.lua and autoloot.lua (O868: 20 rules for everybody)
+	end
 	local set = {}
 	for i = 1, limit do
 		local id = player:getStorageValue(Chaos.storage.autolootBase + i)

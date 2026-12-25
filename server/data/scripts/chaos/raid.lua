@@ -2227,16 +2227,12 @@ local function signed(v, ref)
 	return (tonumber(ref) or 0) < 0 and -v or v
 end
 
--- monsters: a boss takes less damage while its adds live
-local mhit = CreatureEvent("ChaosRaidMonsterHit")
-function mhit.onHealthChange(creature, attacker, pd, pt, sd, st, origin)
-	if pt == COMBAT_HEALING then
-		return pd, pt, sd, st
-	end
+-- monsters: a boss takes less damage while its adds live (percent; 0 for any other monster)
+local function addsCut(creature)
 	local run = X.monsterRun[creature:getId()]
 	local e = run and run.mons[creature:getId()]
 	if not e or e.kind ~= "boss" or not run.fight or run.fight.idx ~= e.idx then
-		return pd, pt, sd, st
+		return 0
 	end
 	local adds = 0
 	for mid, x in pairs(run.mons) do
@@ -2244,7 +2240,15 @@ function mhit.onHealthChange(creature, attacker, pd, pt, sd, st, origin)
 			adds = adds + 1
 		end
 	end
-	local cut = K.addReduction(C(), adds)
+	return K.addReduction(C(), adds)
+end
+
+local mhit = CreatureEvent("ChaosRaidMonsterHit")
+function mhit.onHealthChange(creature, attacker, pd, pt, sd, st, origin)
+	if pt == COMBAT_HEALING then
+		return pd, pt, sd, st
+	end
+	local cut = addsCut(creature)
 	if cut > 0 then
 		pd = signed(math.floor(math.abs(pd) * (100 - cut) / 100), pd)
 		if st ~= COMBAT_HEALING then
@@ -2254,6 +2258,14 @@ function mhit.onHealthChange(creature, attacker, pd, pt, sd, st, origin)
 	return pd, pt, sd, st
 end
 mhit:register()
+
+-- the same for the strikes that run no event of the boss (a cleave on the add beside it)
+if not ChaosHitRules then
+	dofile("data/scripts/chaos/hit_rules_core.lua")
+end
+ChaosHitRules.rule("raid", function(target)
+	return (100 - addsCut(target)) / 100
+end)
 
 local mdeath = CreatureEvent("ChaosRaidMonsterDeath")
 function mdeath.onDeath(creature)
@@ -2872,15 +2884,31 @@ end
 login:type("login")
 login:register()
 
+-- No logout in the middle of a boss fight (a dropped connection asks every second). The engine runs the logout events by
+-- name and stops at the first refusal, and the systems before it have forgotten the character that stays: the refusal is
+-- an event of its own, before all of them (tests/logout_events_test.lua). A closing server kicks everyone: no refusal,
+-- the engine would not mind it and every clean-up and last write would be left out.
+local stay = CreatureEvent("AAChaosRaidLogoutGate")
+function stay.onLogout(player)
+	local state = Game.getGameState and Game.getGameState()
+	if state ~= nil and (state == GAME_STATE_CLOSED or state == GAME_STATE_SHUTDOWN) then
+		return true
+	end
+	local run = X.runOf[player:getId()]
+	if run and run.fight and inCombat(player) and K.inRoom(run.L, run.fight.idx, player:getPosition()) then
+		player:sendCancelMessage(Chaos.t(player, "You cannot leave in the middle of a boss fight."))
+		return false
+	end
+	return true
+end
+stay:type("logout")
+stay:register()
+
 local logout = CreatureEvent("ChaosRaidLogout")
 function logout.onLogout(player)
 	X.portalShown[player:getId()] = nil
 	local run = X.runOf[player:getId()]
 	if run then
-		if run.fight and inCombat(player) and K.inRoom(run.L, run.fight.idx, player:getPosition()) then
-			player:sendCancelMessage(Chaos.t(player, "You cannot leave in the middle of a boss fight."))
-			return false
-		end
 		removePlayer(run, player:getId(), "logout")
 	end
 	return true

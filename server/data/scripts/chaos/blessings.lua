@@ -411,11 +411,17 @@ local function wardMult(creature, attacker)
 	return X.mult(creature, "ward")
 end
 
+-- a hit a mana shield took: the mana event cuts all of it and notes it (manashield_core.lua), so the health event leaves
+-- the rest of the same hit as it is
+if not ChaosManaShield or not ChaosManaShield.note then
+	dofile("data/scripts/chaos/manashield_core.lua")
+end
+
 local taken = CreatureEvent("ChaosBlessingsTaken")
 function taken.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	if primaryType ~= COMBAT_HEALING then
 		local m = wardMult(creature, attacker)
-		if m ~= 1 then
+		if m ~= 1 and not ChaosManaShield.scaled(creature, attacker, "blessings") then
 			primaryDamage = K.scale(primaryDamage, m)
 			secondaryDamage = K.scale(secondaryDamage, m)
 		end
@@ -431,6 +437,7 @@ function takenMana.onManaChange(creature, attacker, primaryDamage, primaryType, 
 		if m ~= 1 then
 			primaryDamage = K.scale(primaryDamage, m)
 			secondaryDamage = K.scale(secondaryDamage, m)
+			ChaosManaShield.note(creature, attacker, "blessings", primaryDamage, primaryType, secondaryDamage, secondaryType)
 		end
 	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType

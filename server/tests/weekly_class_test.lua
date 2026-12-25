@@ -259,7 +259,7 @@ do
 	local hooks = {}
 	LB.onReset = function(fn) hooks[#hooks + 1] = fn end
 	LB.record = function(boardKey, who, value, mode)
-		records[#records + 1] = {board = boardKey, value = value, mode = mode}
+		records[#records + 1] = {board = boardKey, who = who, value = value, mode = mode}
 		return {value = value}
 	end
 	ChaosConquest = {grantGuid = function(guid, n, src)
@@ -297,6 +297,14 @@ do
 	events.ChaosWeeklyClassLogout.onLogout(player)
 	eq(#records, 2, "logout flushes")
 	eq(records[2].value, 70, "the rest")
+	-- a death runs no onLogout: the last minute of a character that stays away goes to the board too
+	cb.onGainExperience(player, monster, 30, 30)
+	players[1] = nil
+	events.ChaosWeeklyClassFlush.onThink(60000)
+	eq(#records, 3, "a dead character is flushed")
+	eq(records[3].value, 30, "its experience")
+	eq(records[3].who.guid, 42, "to its guid")
+	eq(next(WK.buf), nil, "nothing left in memory")
 	-- the week's end
 	print = function() end
 	hooks[#hooks](20261026, {weekly_xp = ranked})

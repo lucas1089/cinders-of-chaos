@@ -637,6 +637,32 @@ local msgs = #p.msgs
 p.level = 200
 events.ChaosGoalsAdvance.onAdvance(p, SKILL_LEVEL, 199, 200)
 check(#p.msgs == msgs + 1 and p.msgs[#p.msgs]:find("level 200", 1, true), "new band message")
+-- a death runs no onLogout: the own stats of the last minute stay in memory only, the relog must not lose them
+do
+	local realSelect = Chaos.select
+	Chaos.select = function(query) -- the rows the queries so far wrote for guid 101
+		local rows, at = {}, {}
+		for _, w in ipairs(queries) do
+			local g, entry, value = w:match("INSERT INTO `chaos_goals` .-VALUES %((%d+), '([^']+)', (%d+)")
+			if g == "101" then
+				at[entry] = at[entry] or #rows + 1
+				rows[at[entry]] = {entry = entry, value = tonumber(value), at = 1}
+			end
+		end
+		return query:find("COUNT", 1, true) and {{c = #rows}} or rows
+	end
+	globals.ChaosGoalsFlush.onThink()
+	Gs.record(p, "descent_runs", 1)
+	ChaosConquest.grant(p, "pocketboss:kaelgor", 6)
+	runTimers()
+	local tokens = Gs.st[101].stats.conquest_earned
+	events.ChaosGoalsLogin.onLogin(p)
+	runTimers()
+	eq(Gs.st[101].stats.descent_runs, 1, "a relog after a death keeps an own counter")
+	eq(Gs.st[101].stats.conquest_earned, tokens, "and the tokens earned")
+	Chaos.select = realSelect
+	Gs.record(p, "descent_runs", 1) -- one more, for the logout below
+end
 -- logout flushes the own stats
 local q = #queries
 events.ChaosGoalsLogout.onLogout(p)
