@@ -1702,6 +1702,7 @@ async def walk_foot(io, ex, state, region):
         how = 'unexpected start'
         if region['id'] == 'story':
             io.step_events = {}
+            state.get('route_end', {}).pop(ex.name, None)
         bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
@@ -1791,6 +1792,8 @@ async def walk_foot(io, ex, state, region):
                           'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key']), 'deaths': died,
                           'tree': state.get('tree', [])[trees:]})
+        if not ok and region['id'] == 'story' and ex.name in state.get('route_end', {}):
+            result['last_route_obstacle'] = state['route_end'][ex.name]
         state.pop('pending_supplies', None)
         if prior:
             finish_retry(state, result)
@@ -1914,8 +1917,13 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
             if t is not None:
                 fold_walk(state, io, t)   # the cancelled walk_foot never folded the retreats of the target it stuck on
             if t is not None and t['key'] not in state['done']:
+                name = getattr(ex, 'name', '')
+                extra = {'end': list(at) if at else None, 'step_events': dict(getattr(io, 'step_events', {})),
+                         'supplies': state.pop('pending_supplies', {})}
+                if name in state.get('route_end', {}):
+                    extra['last_route_obstacle'] = state['route_end'][name]
                 row(state, t, 'fail', 'stuck: no progress in %d min at %s' % (stuck // 60, ','.join(map(str, at)) if at else '?'),
-                    getattr(ex, 'name', ''), io.now() - watch['at'])
+                    name, io.now() - watch['at'], extra=extra)
             state.setdefault('stuck', []).append({'key': state.get('current'), 'at': list(at) if at else None})
             return 'stuck'
         t0 = io.now()
@@ -2362,6 +2370,7 @@ async def walk_route(io, ex, state, t, near):
     avoid = set()
     k, plans, packs, queues = 0, REPLANS, 0, 0
     pack_at = None
+    best_distance = None
     while k < plans:
         k += 1
         here = await where(io)
@@ -2369,6 +2378,9 @@ async def walk_route(io, ex, state, t, near):
             return 'no answer'
         if here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
             return 'foot'
+        if here[2] == goal[2]:
+            distance = cheb(here, goal)
+            best_distance = distance if best_distance is None else min(best_distance, distance)
         path, wps = await plan_route(router, here, goal, near, avoid)
         rs['planned'] += 1
         if k > 1:
@@ -2463,6 +2475,15 @@ async def walk_route(io, ex, state, t, near):
                     plans += 1
                     packs = packs + 1 if got == 'still' else 0
                     break
+                # A retreat can put the waypoint out of reach after a long advance.
+                # Only a new best distance earns a replan, within the shared route cap.
+                if (how in PACK_HOW and at and at[2] == goal[2] and best_distance is not None
+                        and cheb(at, goal) + STUCK_TILES <= best_distance and plans - REPLANS < PACK_MAX):
+                    best_distance = cheb(at, goal)
+                    plans += 1
+                    rs['advances'] = rs.get('advances', 0) + 1
+                if how == 'far':
+                    break   # an out-of-range waypoint says nothing about the next tile
                 # O1007: the bot did not leave its tile: the next tile of the route is taken in game; the next plan goes round it
                 nxt = taken_next(path, at, wp) if at is not None and leg_at is not None and tuple(at) == tuple(leg_at) else None
                 if nxt is not None and nxt != goal:

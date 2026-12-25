@@ -12412,6 +12412,10 @@ walk. Read the starting and ending positions in the JSON rows. This checks
 navigation at a chosen level. Story flags, leveling, boss kills and rewards
 need separate gameplay checks.
 
+If a waypoint becomes unreachable after an advance of at least eight tiles toward the destination on its floor,
+the walker can replan within the total route budget. Backtracking earns no repeat credit. An out-of-range
+waypoint alone does not exclude a tile. A stuck story row retains its position, movement events and supply
+reads, plus the last observed route obstacle if any. The last obstacle can precede the final interruption.
 On long story routes each nearby spawn adds one step to the planner cost, capped at four per tile.
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last

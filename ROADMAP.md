@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. No [lote do Ato I](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51802867597), quatro personagens pararam sem rota, dois por distância e dois por falta de progresso. Na simulação as oito posições tinham saída. Um teste reproduziu a desistência após dois avanços interrompidos. Agora o bot pode recalcular ao reduzir em oito casas a melhor distância no andar do objetivo. As etapas travadas guardam os dados do trajeto e da mochila.
+
 - F1. A simulação local de combate consultava todos os 116.741 pontos de surgimento a cada passo. Agora consulta apenas as casas no alcance. Em 200 posições, os dois métodos deram os mesmos abates na mesma ordem e as mesmas posições finais dos monstros.
 
 - F1. Na caçada por nível ou por objetivo, o bot repete a leitura da mochila uma vez se a resposta faltar. Sem as duas leituras, interrompe a etapa. O servidor de teste distingue falha na consulta de uma pilha realmente vazia.
