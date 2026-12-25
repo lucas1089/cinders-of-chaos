@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. A simulação local de combate consultava todos os 116.741 pontos de surgimento a cada passo. Agora consulta apenas as casas no alcance. Em 200 posições, os dois métodos deram os mesmos abates na mesma ordem e as mesmas posições finais dos monstros.
+
 - F1. Na caçada por nível ou por objetivo, o bot repete a leitura da mochila uma vez se a resposta faltar. Sem as duas leituras, interrompe a etapa. O servidor de teste distingue falha na consulta de uma pilha realmente vazia.
 
 - F1. Na [campanha contínua](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51735937877), o Mystic ficou sem mana nas Minas Rachadas após sair da loja com 500 doses. Antes do nível 40, a compra extra do Ato I agora protege 2.000 de ouro para despesas. Na reprodução, 16.365 de saldo após as 500 doses rendem mais 287 e sobram 2.015. Ao liberar o Gambler, a reserva de equipamento volta a valer.

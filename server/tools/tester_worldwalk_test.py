@@ -1302,6 +1302,11 @@ eq(W.main(['--walk']), 2, 'walk: usage without a server folder')
 pw = {(x, y, 7) for x in range(40) for y in range(12)}
 pr = WR.Router.from_grid(pw)
 hio = WRP.HelperIO(pr, (5, 5, 7), creatures={(6, 5, 7), (9, 5, 7), (30, 5, 7)})
+_square = {(x, y, z) for x in range(-2, 12) for y in range(-2, 12) for z in (6, 7, 8)}
+_probe = WRP.HelperIO(pr, (5, 5, 7), creatures=_square)
+for _reach in (WRP.FIGHT_REACH, WRP.AGGRO_REACH):
+    eq(_probe.nearby(_reach), sorted(c for c in _square if c[2] == 7 and WR.cheb(c, _probe.pos) <= _reach),
+       'replica neighborhood includes corners, skips other floors and keeps traversal order')
 eq(hio.free((6, 5, 7)), False, 'replica: a monster tile is not free')
 eq(asyncio.run(hio.helper('tile 6 5 7', 'tile'))['creature'], True, 'replica: `tile` names the creature')
 eq(asyncio.run(hio.helper('tile 7 5 7', 'tile'))['creature'], False, 'replica: an empty tile has none')
