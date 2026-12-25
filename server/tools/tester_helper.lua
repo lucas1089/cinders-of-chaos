@@ -857,7 +857,12 @@ function commands.count(player, arg)
 	local n = {}
 	for _, id in ipairs(ids) do
 		local okC, c = pcall(function() return player:getItemCount(id) end)
-		n[#n + 1] = {id = id, n = okC and tonumber(c) or 0}
+		-- Only a successful lookup can confirm an empty stack.
+		if not okC or not tonumber(c) then
+			tell(player, "count", {err = "item count unavailable"})
+			return
+		end
+		n[#n + 1] = {id = id, n = tonumber(c)}
 	end
 	-- Read-only: the bag command also grants supplies, unsuitable on a story walk.
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)

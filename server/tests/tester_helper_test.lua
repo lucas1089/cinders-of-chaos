@@ -5539,6 +5539,15 @@ do
 		and m:find('"id":2160', 1, true) and m:find('"seq":31', 1, true), "count: bank, gold carried, each id with its count, the command number")
 	check(m:find('"slots":3', 1, true) and m:find('"free":12345', 1, true), "count: measure slots and weight separately")
 	eq(#tc.log.items, 0, "count: nothing added (no top-up)")
+	check(m:find('"n":0', 1, true), "count: an absent item really returns zero")
+	function tc:getItemCount(id)
+		if id == 7620 then error("unavailable") end
+		return 12
+	end
+	talks["!tester"].onSay(tc, "!tester", "count 7618 7620 #32")
+	local failed = last(tc)
+	check(failed:find('"err":', 1, true) and failed:find('"seq":32', 1, true) and not failed:find('"n":', 1, true),
+		"count: one failed lookup invalidates the whole read")
 	talks["!tester"].onSay(tc, "!tester", "count banana")
 	check(last(tc):find(H.COUNT_USAGE, 1, true) ~= nil, "count: the usage for a word")
 end

@@ -1302,6 +1302,11 @@ eq(W.main(['--walk']), 2, 'walk: usage without a server folder')
 pw = {(x, y, 7) for x in range(40) for y in range(12)}
 pr = WR.Router.from_grid(pw)
 hio = WRP.HelperIO(pr, (5, 5, 7), creatures={(6, 5, 7), (9, 5, 7), (30, 5, 7)})
+_square = {(x, y, z) for x in range(-2, 12) for y in range(-2, 12) for z in (6, 7, 8)}
+_probe = WRP.HelperIO(pr, (5, 5, 7), creatures=_square)
+for _reach in (WRP.FIGHT_REACH, WRP.AGGRO_REACH):
+    eq(_probe.nearby(_reach), sorted(c for c in _square if c[2] == 7 and WR.cheb(c, _probe.pos) <= _reach),
+       'replica neighborhood includes corners, skips other floors and keeps traversal order')
 eq(hio.free((6, 5, 7)), False, 'replica: a monster tile is not free')
 eq(asyncio.run(hio.helper('tile 6 5 7', 'tile'))['creature'], True, 'replica: `tile` names the creature')
 eq(asyncio.run(hio.helper('tile 7 5 7', 'tile'))['creature'], False, 'replica: an empty tile has none')
@@ -2464,6 +2469,19 @@ report = {}
 asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop'], report))
 eq(report['after'], (100, 454), 'newly learned shield counts at the counter')
 eq(walker.bag['bank'], 2008, 'the last 54 doses spend only the surplus')
+
+# Run 51735937877: the first Act I trip left 16,365 gold after 500 doses.
+for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, []), (None, [])]:
+    _early = Seller(Map(), 'BeforeGambler')
+    _early.level = _lv
+    _early.mana_role = lambda: 'shield'
+    _early.bag = dict(slots=38, free=1643130, bank=16365)
+    _early.visits = []
+    _early.inventory = [(100, 500)] * 2 + [(100, n) for n in (600, 700, 787)]
+    _report = {}
+    asyncio.run(W.camp_potions(_early, _early, W.new_state([], {}), planned[6]['shop'], _report))
+    eq([o[1] for _, o in _early.visits], _orders, 'apply the gear budget only when available at %r' % _lv)
+    eq(_early.bag['bank'], 16365 - sum(_orders) * 50, 'reserve paid from the existing balance')
 
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
 for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
@@ -3808,6 +3826,27 @@ try:
 finally:
     W.continuous_leg, W.camp_supplies, W.potion_stock = original
     W.CROWD.clear()
+
+# A lost bag read must not switch off both potion watches for the next hunt.
+_saved_stock = W.potion_stock
+try:
+    async def _lost_read(io, record, stage):
+        return _reads.pop(0)
+    W.potion_stock = _lost_read
+    for _last in [None, (100, 300)]:
+        _reads = [None, _last]
+        _hunter = GrindShop(Map(), 'Missing', at=(1004, 1004, 7))
+        _hunter.mana_role = lambda: 'shield'
+        _result, _, _held = asyncio.run(W.credit_supplies(_hunter, _hunter, W.new_state([], {}), dict(gated2[2]), {}, None))
+        eq((_result, _held, _reads), ('foot' if _last else 'credit stock unavailable', _last, []), 'retry the patrol count once')
+    _reads = [None, None]
+    _hunter = GrindShop(Map(), 'Missing', at=(1004, 1004, 7))
+    _hunter.mana_role = lambda: 'shield'
+    _where = _hunter.pos
+    _result = asyncio.run(W.level_gate(_hunter, _hunter, W.new_state([], {}), dict(gated2[2]), {}))
+    eq((_result, _hunter.pos, _reads), ('grind stock unavailable', _where, []), 'do not pull another pack with unknown stock')
+finally:
+    W.potion_stock = _saved_stock
 
 # a boss the server credited counts wherever the fight ended (review of #870): the bot walks back, and a way back that fails is no lost act
 original = (W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree)

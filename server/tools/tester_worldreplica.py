@@ -79,6 +79,12 @@ class HelperIO:
     def now(self):
         return self.clock
 
+    def nearby(self, reach):
+        """Same-floor Chebyshev square, independent of the number of spawns on other maps."""
+        x, y, z = self.pos
+        return [(i, j, z) for i in range(x - reach, x + reach + 1)
+                for j in range(y - reach, y + reach + 1) if (i, j, z) in self.creatures]
+
     async def sleep(self, s):
         self.clock += s
         if not self.creatures:
@@ -86,7 +92,7 @@ class HelperIO:
         self.fought += s
         while self.fought >= KILL_SECS:   # O1011: the bot fights the nearest monster in reach while it waits
             self.fought -= KILL_SECS
-            near = [c for c in self.creatures if c[2] == self.pos[2] and TWR.cheb(c, self.pos) <= FIGHT_REACH]
+            near = self.nearby(FIGHT_REACH)
             if not near:
                 self.fought = 0.0
                 return
@@ -173,7 +179,10 @@ class HelperIO:
         if not self.creatures:
             return
         x, y, z = self.pos
-        for c in sorted(c for c in self.creatures if c[2] == z and 1 < TWR.cheb(c, self.pos) <= AGGRO_REACH):
+        # Snapshot in coordinate order before moving any monster.
+        for c in self.nearby(AGGRO_REACH):
+            if TWR.cheb(c, self.pos) <= 1:
+                continue
             ring = [(x + dx, y + dy, z) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
             ring = [p for p in ring if self.r.walkable(p) and p not in self.creatures]
             if not ring:
