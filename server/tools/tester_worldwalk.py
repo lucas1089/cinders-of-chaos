@@ -697,6 +697,15 @@ def dry_after(trip, now, dry=None):
     return {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip) else 0}
 
 
+def hunt_shop(shop, state, bot):
+    """A refill uses the whole act target and only visits the Gambler when due."""
+    trip_shop = dict(shop)
+    trip_shop.pop('enough', None)
+    if not gear_due(shop, state, bot):
+        trip_shop.pop('gambler', None)
+    return trip_shop
+
+
 async def credit_supplies(io, ex, state, t, record, dry):
     """the review of #832: a kill step hunts up to CREDIT_CAP, so it reads the bag between spawns as the level gate does and walks to the
     act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
@@ -720,9 +729,7 @@ async def credit_supplies(io, ex, state, t, record, dry):
         return 'foot', dry, held
     trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held)}
     record.setdefault('restocks', []).append(trip)
-    trip_shop = dict(shop, enough=None)
-    if not gear_due(shop, state, bot_of(io)):
-        trip_shop.pop('gambler', None)   # the Gambler only when a visit is due (O1050), not on every restock of the hunt
+    trip_shop = hunt_shop(shop, state, bot)
     how = await camp_supplies(io, ex, state, trip_shop, trip)
     trip.pop('before_bag', None)
     if how != 'foot':
@@ -752,8 +759,12 @@ async def watch_supplies(io, held, dry):
         io.grind_health_watch = (held[0], tally.get('potion:health', 0),
                                  GRIND_HEALTH_FLOOR if held[0] >= GRIND_HEALTH_FLOOR else POTION_RESERVE[0])
     if held and (not dry or shield_bot(bot)) and held[1] >= POTION_RESERVE[1]:
-        io.grind_watch = (held[1], tally.get('potion:mana', 0),
-                          GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1])
+        floor = GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1]
+        # Run 51693631979: 80 doses ran out on the way home. From Act II's
+        # starting level, stop a long pull as soon as a refill is due.
+        if shield_bot(bot) and (getattr(bot, 'level', None) or 0) >= 80 and held[1] >= GRIND_RESTOCK[1]:
+            floor = GRIND_RESTOCK[1]
+        io.grind_watch = (held[1], tally.get('potion:mana', 0), floor)
 
 
 @contextmanager
@@ -1145,7 +1156,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.pop('held', None)   # the trip now owns this read
                 record.setdefault('restocks', []).append(trip)
-                how = await camp_supplies(io, ex, state, t['restock'], trip)
+                how = await camp_supplies(io, ex, state, hunt_shop(t['restock'], state, bot), trip)
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how

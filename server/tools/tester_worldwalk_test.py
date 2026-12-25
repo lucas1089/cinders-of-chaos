@@ -3887,6 +3887,15 @@ wb.tally['potion:mana'] = 0
 wb.helper['info']['potions']['mana'] = sorted(W.EVERFULL_CLIENT_IDS)[0]
 eq(W.supplies_low(wb), True, 'only the Everfull flask is left: no potion for the way home')
 
+# A single long pull can spend the return stock before the next bag read.
+for _lv, _role, _held, _floor in [(109, 'shield', 180, 100), (80, 'shield', 100, 100),
+                                   (79, 'shield', 180, 60), (109, 'shield', 90, 60), (109, 'heal', 180, 60)]:
+    _watch = SimpleNamespace(level=_lv, mana_role=lambda: _role, tally={})
+    asyncio.run(W.watch_supplies(_watch, (100, _held), None))
+    eq(_watch.grind_watch[2], _floor, 'shield return margin at level %d with %d doses' % (_lv, _held))
+    _watch.tally['potion:mana'] = _held - _floor + 1
+    eq(W.supplies_low(_watch), True, 'stop the pull below the return margin')
+
 # the first Gambler visit of a bot that reaches level 40 in a hunt, with a full bag (matrix 51116573334, Act I)
 original = (W.camp_supplies, W.potion_stock)
 try:
@@ -3911,6 +3920,23 @@ try:
     hero.level = 40
     asyncio.run(W.credit_supplies(hero, hero, W.new_state([], {}), dict(objective, kind='zone', restock={'n': 'Veyra'}), {}, None))
     eq(visits, [40], 'no Gambler in the act: no trip')
+
+    async def _low_once(io, record, stage):
+        return (100, 80 if not _shops else 300)
+
+    async def _refill(io, ex, state, shop, record):
+        _shops.append(shop)
+        record['after'] = (100, 300)
+        return 'foot'
+
+    W.potion_stock, W.camp_supplies = _low_once, _refill
+    _shops = []
+    _gs = GrindShop(Map(), 'Direct', at=(1004, 1004, 7))
+    _gs.level = 109
+    _target = dict(gated2[2], level=110, restock=gear_step['restock'])
+    asyncio.run(W.level_gate(_gs, _gs, dict(W.new_state([], {}), gear_at=108), _target, {}))
+    eq(_shops, [{'n': 'Veyra'}], 'a potion trip one level after buying gear skips the Gambler')
+    ok('gambler' in _target['restock'], 'the next scheduled visit still has the vendor')
 finally:
     W.camp_supplies, W.potion_stock = original
 

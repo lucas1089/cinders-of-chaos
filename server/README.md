@@ -12409,6 +12409,8 @@ When a group blocks the route, the walker limits consecutive combat waits at tha
 or eight tiles of observed movement, the next group gets a fresh local allowance. The overall route cap stays in effect.
 If a creature blocks a retreat already in progress, the walker tries one detour before resting.
 It retraces only steps it took, including those before the detour.
+From level 80, a shield user starting a hunt with at least 100 mana potions stops below 100.
+A partial refill keeps the lower safety thresholds. The hunt skips unscheduled Gambler visits.
 A supply warning breaks the wait so the hunt can recheck the bag and walk to the shop.
 
 Both continuous modes pause briefly under attack. The bot saves enough
