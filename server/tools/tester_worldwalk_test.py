@@ -3723,7 +3723,7 @@ async def retreat():
 
 scout.retreat_if_due = retreat
 asyncio.run(W.recover_before_pull(scout))
-eq(scout.checks, 1, 'low health: try retreat before the next pack')
+eq(scout.checks, W.RECOVER_RETREATS, 'low health: step back before the next pack, and again while it stays low')
 
 
 class ReserveGrind(DryGrind):
@@ -4024,6 +4024,19 @@ async def never(s):
 resting.on, resting.sleep = 3, never
 asyncio.run(W.recover_before_pull(resting))
 eq(resting.clock, W.RECOVER_SECS, 'the wait has a limit')
+
+
+# a step back is no end of the fight: it waits on, at most RECOVER_RETREATS times
+async def step_back():
+    resting.backs += 1
+    return resting.backs <= resting.due
+resting.retreat_if_due = step_back
+resting.clock, resting.backs, resting.due, resting.on, resting.sleep = 0.0, 0, 1, 3, rest_sleep
+asyncio.run(W.recover_before_pull(resting))
+eq((resting.clock, resting.on), (5.0, 1), 'it stepped back once and still ended the fight')
+resting.clock, resting.backs, resting.due, resting.on, resting.sleep = 0.0, 0, 99, 3, never
+asyncio.run(W.recover_before_pull(resting))
+eq((resting.clock, resting.backs), (0.0, W.RECOVER_RETREATS), 'the steps back have a limit')
 
 # the departure: a boss needs more than a hunt, which can go back to town
 ok(W.BOSS_FLOOR[1] > W.POTION_RESERVE[1] and W.BOSS_FLOOR[0] > W.POTION_RESERVE[0], 'no boss on the reserve of a hunt')

@@ -1977,8 +1977,20 @@ class ExploreIO(JourneyIO):
             self.skirmish_waited = False
             return
         if getattr(self, 'skirmish_waited', False):
-            return
+            # Matrix 51680016384: Act I died with a median of 16 monsters in tow. A story bot walks on past one wait only while the
+            # same few follow it: one more on it, or STORY_TOW steps with STORY_FEW behind it, and it fights again.
+            on = self.foes_on()
+            self.skirmish_steps = getattr(self, 'skirmish_steps', 0) + 1
+            if not self.story() or on < TC.STORY_FEW or (on <= getattr(self, 'skirmish_left', 0) and self.skirmish_steps < TC.STORY_TOW):
+                return
         self.skirmish_waited = True
+        try:
+            await self.skirmish()
+        finally:
+            self.skirmish_left, self.skirmish_steps = self.foes_on(), 0
+
+    async def skirmish(self):
+        """the wait of finish_skirmish: until the fight signal clears, at most STORY_SKIRMISH seconds (12 outside the story)"""
         for i in range(TC.STORY_SKIRMISH if self.story() else 12):
             if i >= 12 and self.foes_on() < TC.STORY_FEW:
                 return
