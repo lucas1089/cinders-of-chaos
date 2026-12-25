@@ -2390,6 +2390,19 @@ for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
 
 
 eq([t['shop']['mana_target'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [300, 500], 'extra stock only on the Act I trip')
+# Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
+for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
+                               (36999, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
+    shopper = Seller(Map(), 'WayHome')
+    shopper.mana_role = lambda: role
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=1708600, bank=bank)
+    shopper.inventory = [(100, 500)] * 2 + [(100, n) for n in range(600, 801, 100)]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
+    eq(report.get('after', report['before']), (100, end), 'keep the weapon budget and use spare room on the long trip')
+    eq(shopper.bag['bank'], bank - (end - 500) * 50, 'pay for every extra potion from the existing purse')
+
 for slots, bank, delivered in [(3, 14750, [300, 400, 500]), (3, 14749, [300, 400]),
                                 (1, 29593, [300]), (3, 29593, [300, 355])]:
     shopper = Seller(Map(), 'Fortress')

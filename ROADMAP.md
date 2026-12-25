@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. No [teste coletivo do Ato I](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51680016384), oito dos 15 Mystics recorreram à fuga de emergência por falta de poções. O bot com escudo pode comprar até 300 poções de mana além das 500 usuais quando sobram espaço e ouro. Cada compra extra preserva 32 mil de ouro. Validado em simulação.
+
 - Sendas Errantes. Na [execução 51683823063](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51683823063), três personagens saíram da área sem abates. O guia agora consulta a liberação da campanha para cada jogador. Sem destino liberado, não cobra. O caminho mais difícil exige espaço para o bônus, inclusive em novos sorteios. O recurso continua desligado por padrão.
 
 - F1. O Mystic passou pelos Subúrbios de Ostenvale sem morrer no [reteste curto](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51672739899). Na simulação de caçadas longas, o bot agora reconhece abates confirmados sem mudar de posição e consulta a missão após o último trajeto, mesmo quando ele ultrapassa o prazo. Também confere o nível ganho no último combate e repete a leitura da mochila se a resposta se perder antes da saída. Acompanhar o [Ato II solo](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693631979) e a [sequência desde o prólogo](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693635214). Esses testes começaram antes dos ajustes de nível e mochila.
