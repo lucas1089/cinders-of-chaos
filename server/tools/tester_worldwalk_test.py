@@ -3466,6 +3466,31 @@ eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), gate_t, {})), 'foot', 'le
 ok(g.clock > 1800, 'past GRIND_MAX (%d s)' % g.clock)
 
 
+# A fight may end just past the budget or on a blocked tile.
+saved_hunt = W.hunt_leg
+try:
+    async def final_level_leg(io, *args):
+        io.clock += io.duration
+        if io.mode == 'blocked':
+            io.blocks += 1
+            if io.blocks > W.GRIND_BLOCKS:
+                io.level = 12
+            return 'stuck', False
+        io.level += 1
+        return 'foot', False
+
+    W.hunt_leg = final_level_leg
+    for mode, duration, expected in [('late', W.GRIND_MAX + 1, 'foot'), ('cap', W.GRIND_HARD_CAP, 'grind level 10 of 12'),
+                                      ('blocked', 1, 'foot')]:
+        edge = Grinder(Map(), 'Gate', at=(1004, 1004, 7))
+        edge.mode, edge.duration, edge.blocks = mode, duration, 0
+        rec = {}
+        eq(asyncio.run(W.level_gate(edge, edge, W.new_state([], {}), gate_t, rec)), expected, 'gate after final leg ' + mode)
+        eq(rec.get('to'), edge.level, 'gate records the reached level ' + mode)
+finally:
+    W.hunt_leg = saved_hunt
+
+
 class EmptyGrinder(Grinder):
     """every spawn but the last holds no monster: the rotation is refused for no target"""
     async def sleep(self, s):
@@ -3745,6 +3770,22 @@ try:
         summary = W.story_fold(W.new_state([], {}), {'state': st, 'region': retry_duel, 'outcome': 'ended'}, 'Retry')
         eq(summary['potions'], {'first': [100, 10], 'last': [100, 65], 'bought': [0, 190], 'used': [0, 135], 'open': True},
            'a second purchase must not erase the first partial delivery')
+
+        async def ready_shop(*args):
+            return 'foot'
+
+        async def uncertain_stock(io, record, stage):
+            return counts.pop(0) if stage == 'departure' else None
+
+        W.camp_supplies, W.potion_stock = ready_shop, uncertain_stock
+        for second, expected_steps in [(None, 0), ((0, 0), 0), ((100, 500), 1)]:
+            counts, legs = [None, second], []
+            duelist = Bot(Map(), 'Stock')
+            duelist.mana_role = lambda: 'shield'
+            st = W.new_state([retry_duel], {})
+            asyncio.run(W.walk_foot(duelist, duelist, st, retry_duel))
+            eq((len(legs), counts), (expected_steps, []), 'check stock again before a boss after a lost reply')
+
     finally:
         W.camp_supplies = old_camp
 finally:

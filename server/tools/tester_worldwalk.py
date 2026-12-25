@@ -1102,7 +1102,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
     gained, seen = started, level
     consecutive_blocks = 0
     dry = state.get('dry')   # the last trip that left the bag under GRIND_RESTOCK (restock_move)
-    while io.alive() and io.now() - started < budget:
+    while io.alive():
         if last_resort(io):
             return 'grind fled'   # the last-resort flee took the bot to the temple: no free trip to the apothecary, the step ends
         lv = getattr(bot, 'level', 0)
@@ -1117,6 +1117,9 @@ async def _level_gate(io, ex, state, t, record, name, key):
             seen, gained = lv, io.now()
             budget = min(GRIND_HARD_CAP, max(budget, gained - started + max(GRIND_PACE * pace, crowd_budget(GRIND_PER_LEVEL, crowd))))
         record.update({'budget': round(budget), 'crowd': crowd})
+        # A level gained on the last leg also earns time, within GRIND_HARD_CAP.
+        if io.now() - started >= budget:
+            break
         await story_tree(io, state)
         here = await where(io)
         if not here:
@@ -1156,6 +1159,9 @@ async def _level_gate(io, ex, state, t, record, name, key):
             record['supply_breaks'] = record.get('supply_breaks', 0) + 1   # the read at the loop's top sends it to the apothecary
             continue
         if how in PACK_HOW and not state['teleports']:
+            # A monster can block the step while its kill unlocks the next zone.
+            if io.alive() and not fled_since(io, started) and getattr(bot, 'level', 0) >= need:
+                break
             record['blocked'] = record.get('blocked', 0) + 1
             consecutive_blocks += 1
             empty[p] = io.now()
@@ -1657,9 +1663,13 @@ async def walk_foot(io, ex, state, region):
                         break
             if region['id'] == 'story' and how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 held = supplies['departure'] = await potion_stock(io, supplies, 'departure')
-                if held and (t.get('restock') or t.get('shop')):
+                if t.get('restock') or t.get('shop'):
+                    if held is None and io.alive():
+                        held = supplies['departure'] = await potion_stock(io, supplies, 'departure')
                     least = BOSS_FLOOR if t['kind'] == 'boss' else POTION_RESERVE   # a hunt can go back to town, a boss fight cannot
-                    if held[0] < least[0] or (shield_bot(bot_of(io)) and held[1] < least[1]):
+                    if held is None:
+                        how = 'departure stock unavailable'
+                    elif held[0] < least[0] or (shield_bot(bot_of(io)) and held[1] < least[1]):
                         how = 'insufficient departure potions'
                     else:
                         await recover_before_pull(io)
