@@ -1265,7 +1265,10 @@ async def camp_potions(io, ex, state, shop, record):
     # Only the regular Loot Buyer can make room (or gold) here. No bag top-up or item drops.
     buyer = shop.get('buyer')
     gold = lambda stage: sum(int(record.get(stage + '_bag', {}).get(k, 0) or 0) for k in ('bank', 'money'))
-    cost = max(0, 100 - story_health(bot_of(io), before[0])) * tier[0][3] + max(0, 100 - before[1]) * tier[1][3]   # the base refill: its gold first
+    # A shield user depends on the whole planned refill for the journey.
+    # Sell loot before the counter even if the purse pays for the first stack alone.
+    needed = mana_target if shield_bot(bot_of(io)) else 100
+    cost = max(0, 100 - story_health(bot_of(io), before[0])) * tier[0][3] + max(0, needed - before[1]) * tier[1][3]
     short = any(k in record['before_bag'] for k in ('bank', 'money')) and gold('before') < cost
     if buyer and (record['before_bag'].get('slots') == 0 or short) and io.alive():
         how = await npc_leg(io, ex, state, buyer)
@@ -1351,6 +1354,13 @@ async def camp_potions(io, ex, state, shop, record):
                     break
             reserve = next((r for r in reversed(POTION_TIERS['mana'])
                             if r[1] in usable and can_buy_mana(previous, amount, r, protected)), None)
+            if not reserve and not protected and shield_bot(bot_of(io)):
+                # Run 51709197827 left 3,413 gold behind when the next stack cost 5,000.
+                bag = record.get(previous + '_bag', {})
+                plain = POTION_TIERS['mana'][0]
+                amount = min(amount, (gold_of(bag) or 0) // plain[3], bag.get('free', 0) // plain[4])
+                if amount > 0 and can_buy_mana(previous, amount, plain):
+                    reserve = plain
             if not reserve:
                 break
             mp += amount
@@ -1932,8 +1942,10 @@ def potion_flow(rows):
         s = r.get('supplies') or {}
         credit = s.get('credit') or {}
         gate = s.get('level_gate') or {}
+        prep = s.get('preparation') or {}
         stops = ([s.get('recovery') or {}] + list(gate.get('restocks') or []) + [{'held': gate.get('held')}]
-                 + list((s.get('preparation') or {}).get('restocks') or []) + [dict(s, departure=None, arrival=None)]
+                 + list(prep.get('restocks') or []) + [{'held': prep.get('held')}]
+                 + [dict(s, departure=None, arrival=None)]
                  + list(s.get('shop_retries') or []) + [{'departure': s.get('departure')}]
                  + list(credit.get('restocks') or []) + [{'held': credit.get('held')}, {'arrival': s.get('arrival')}])
         for st in stops:
