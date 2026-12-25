@@ -30,6 +30,9 @@ def ok(cond, what):
     eq(bool(cond), True, what)
 
 
+W.OPTIONAL_NPC['wandering_paths'] = 'the system is off in this test'   # no shipped kind is optional now
+
+
 # ---------------------------------------------------------------- a small campaign world in the shapes world_campaign.py writes
 def campaign():
     return {

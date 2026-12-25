@@ -432,7 +432,7 @@ do
 	check(#ix.shops == 1 and ix.shops[1].name == "Iselde Varrow", "F6: no Pathwarden stall or sign with the paths off")
 	check(K.shopFor(ix, "Pathwarden", nil, 2) == nil, "F6: no stall spot for the Pathwarden with the paths off")
 	local wp = dofile("data/scripts/chaos/wandering_paths_config.lua")
-	check(wp.enabled == false, "F6: the Wandering Paths ship off")
+	check(wp.enabled == true, "F6: the Wandering Paths ship on")
 end
 
 -- ---------------------------------------------------------------- act quests (phase 2)
