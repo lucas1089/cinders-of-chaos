@@ -3557,6 +3557,24 @@ for _secs, _on, _only, _want in [(300, 3, 'story', TC.STORY_SKIRMISH), (300, 1, 
     eq(combat.elapsed, _want, 'the fight before the next step: %s, %d on it' % (_only, _on))
 
 
+# in tow: after one wait it walks on only while the same few follow it (matrix 51680016384: 16 on it at a death in Act I)
+def _tow(ons, only='story'):
+    """the waits of one walk: ons[i] monsters on the bot before step i -> the steps it fought before"""
+    combat, fought = StorySkirmish(10 ** 6, ons[0], only), []
+    for i, on in enumerate(ons):
+        combat.on, before = on, combat.elapsed
+        T.asyncio.run(combat.finish_skirmish())
+        if combat.elapsed > before:
+            fought.append(i)
+    return fought
+
+
+eq(_tow([2, 2, 2, 3, 3, 4]), [0, 3, 5], 'one more on it: it fights before the next step')
+eq(_tow([3] * 14), [0, 6, 12], 'the same pack behind it: again every STORY_TOW steps, never before each step')
+eq(_tow([1] * 14), [0], 'one follower: it walks on')
+eq(_tow([5, 6, 7, 8], 'foot'), [0], 'another walk waits once')
+
+
 # the backpack: one opcode a message is all the engine reads, so every packet goes on its own; the story sends the use alone
 for _only, _want in [('story', [TC.use_packet((0xFFFF, 3, 0), 1988)]), ('foot', TC.open_bag_messages(1988)), (None, TC.open_bag_messages(1988))]:
     _args = A()

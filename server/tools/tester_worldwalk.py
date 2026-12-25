@@ -128,6 +128,7 @@ RESTOCK_TRIES = 3
 POTION_RESERVE = (12, 15)
 BOSS_FLOOR = (25, 40)     # health and a shield bot's mana potions without which no bot leaves for a boss (it cannot shop in the fight)
 RECOVER_SECS = 30         # seconds a bot restores its pools, and ends the fight it is in, before the next pack
+RECOVER_RETREATS = 3      # steps back in that wait at which it goes on all the same
 # Run 50965396987: 15 bots of one act hunted one zone's 30 kills (campaign_config.lua) with no party; the kill goes to the last hit and
 # the most damage, so 41 of them gave up at 8-29 kills when the fixed 600 s ran out, and 20 ended their level gate 2-9 levels short.
 # The bots of one step now spread over its spawns (crowd_pick), the credit wait goes on while the kills still rise, and the gate's
@@ -782,6 +783,7 @@ async def recover_before_pull(io):
     """Let the normal rotation restore a depleted shield or health, and end the fight with the monsters on the bot, before pulling
     another pack: at most RECOVER_SECS."""
     bot = bot_of(io)
+    retreats = 0
     with shield_recovery(bot, REST_MANA):
         for _ in range(RECOVER_SECS):
             if not io.alive() or supplies_low(io) or last_resort(io):
@@ -791,7 +793,10 @@ async def recover_before_pull(io):
                     and not (hasattr(io, 'foes_on') and io.foes_on() >= TC.STORY_FEW):
                 break
             if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
-                break
+                retreats += 1
+                if retreats >= RECOVER_RETREATS:
+                    break
+                continue   # a step back is no end of the fight: read the pools and the monsters on it again before the next pack
             if hasattr(io, 'keep_distance'):
                 await io.keep_distance()
             await io.sleep(1.0)

@@ -679,6 +679,7 @@ STORY_PACK_BIG = 5        # monsters beside it at which it steps back at any poo
 STORY_POOL = 55           # percent of the pool at which it steps back with STORY_FEW or more on it
 STORY_FEW = 2             # monsters on it at which it pulls no more
 STORY_SKIRMISH = 45       # seconds it fights on where it stands while STORY_FEW or more are on it
+STORY_TOW = 6             # steps it walks on after such a fight with STORY_FEW or more still behind it, then it fights again
 STORY_KITE_GAP = 1.5      # seconds between two steps off a monster at its side
 STORY_KITE_STEPS = 8      # ... at most in a row, then it stands and casts for STORY_KITE_REST
 STORY_KITE_REST = 20.0    # seconds without such a step after which the count begins anew

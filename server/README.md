@@ -12895,7 +12895,10 @@ on it (the pool is the mana of a shield bot, the health of any other). `foot_ret
 monster at its side along its own trail (`ExploreIO.keep_distance`: 1.5 s between steps, 8 in a row, then 20 s of casting). No such step
 leads farther than 8 tiles (`STORY_KITE_LEASH`) from where the fight began, however long it lasts; a retreat may leave that circle. After a
 boss the server credited the bot walks back to its spot; the act counts even when that way fails (`supplies.boss_return`). With 2 or more on it the bot pulls no
-other monster and fights on where it stands, 45 s at most.
+other monster and fights on where it stands, 45 s at most. After that wait it walks on, but not with a growing pack behind it (O1140):
+one more monster on it, or 6 steps with 2 or more still in tow (`STORY_TOW`), and it fights again. Before the next pack a step back no longer
+ends the wait of `recover_before_pull`: it reads its pools and the monsters on it again, 3 steps back at most (`RECOVER_RETREATS`). Matrix
+51680016384 is why: the bots of Act I died with a median of 16 monsters on them, where one screen of the zone holds 5 and a crowded one 8.
 
 **Potions and the end of a step** (`restock_move`). Under 35 health or 100 mana potions it walks to the act's apothecary. When the gold does
 not pay the strong potions whole it buys a cheaper kind (`afford_tier`). A trip that leaves the bag low does not end the step any more: it
