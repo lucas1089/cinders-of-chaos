@@ -3156,6 +3156,7 @@ jobs:
           # Kit server update (chaos_kit_update.sh with a fake repo, releases, systemctl and database; rates, rollback; its test functions in parallel)
           shellcheck server/deploy/chaos_kit_update.sh
           python3 -I server/deploy/chaos_kit_update_test.py
+          python3 -I server/deploy/r2_downloads_test.py
           # Players' changelog generator (gen_changelog.py on a throwaway repo with merges, tags, a shallow clone)
           python3 -I server/tools/gen_changelog_test.py
           # Client update publisher (publish_client_update.sh on a synthetic package, throwaway key)

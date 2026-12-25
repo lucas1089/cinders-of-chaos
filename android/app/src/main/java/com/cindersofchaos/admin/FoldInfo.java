@@ -63,6 +63,7 @@ final class FoldInfo {
             {"Par do cliente", "cliente"},
             {"Chave das sprites", "cliente"},
             {"Site e update do client", "cliente"},
+            {"Downloads no R2", "cliente"},
             {"Serviços da tela de login (Rust)", "cliente"},
             {"Discord (anúncios do jogo)", "integracoes"},
             {"Bot do Discord (bugs e patch notes)", "integracoes"},

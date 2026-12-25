@@ -651,6 +651,19 @@ def test_flow():
         check(not any(c.startswith(('systemctl', 'publish', 'site')) for c in w.calls) ,
               'downloads: no restart, no client update, no site install', '\n'.join(w.calls))
         check(w.state_value('installed_release') == installed_before, 'downloads: the installed server release is untouched')
+        # Cloudflare R2 on (O1138): the new files go there too; when it fails the page keeps this machine's files
+        r2env, r2log = os.path.join(w.root, 'r2.env'), os.path.join(w.root, 'r2.calls')
+        fake = os.path.join(w.repo, 'server/deploy/r2_downloads.py')
+        write(fake, 'import sys\nopen(%r, "a").write(" ".join(sys.argv[1:]) + "\\n")\nsys.exit(int(open(%r).read()))\n' % (r2log, r2log + '.rc'))
+        for on, rcode in (('no', '0'), ('yes', '0'), ('yes', '1')):
+            write(r2env, 'CHAOS_R2_ON=%s\n' % on)
+            write(r2log + '.rc', rcode)
+            rc = w.run('downloads', '--force', extra={'CHAOS_R2_ENV': r2env})
+            check(rc == 0 and json.load(open(os.path.join(w.dl, 'downloads.json')))['release'] == 49, 'R2 %s %s: the downloads are in place' % (on, rcode), w.out)
+            check(('WARN: R2 did not take' in w.out) == (rcode == '1') and ('on R2 too' in w.out) == (on == 'yes' and rcode == '0'), 'R2 %s %s: the log' % (on, rcode), w.out)
+        calls = read(r2log).splitlines()
+        check(len(calls) == 2 and calls[0] == '--env %s --dl %s push' % (r2env, os.path.realpath(w.dl)), 'R2: called only when on', calls)
+        os.unlink(fake)
         rc = w.run('downloads')
         check(rc == 0 and 'already' in w.out and 'RESULT ok' in w.out, 'downloads: nothing to do when current', w.out)
         before = sha(win)

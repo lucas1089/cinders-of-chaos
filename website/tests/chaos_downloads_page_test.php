@@ -51,6 +51,21 @@ check(substr_count($out, 'chaos-dl__meta') === 1, 'linux: a bad checksum shows n
 check(strpos($out, 'Coming soon') !== false && strpos($out, 'M&lt;b&gt;') !== false, 'coming soon, escaped label');
 check(substr_count($out, '>Download</a>') === 2, 'two download links');
 
+// a file with a checked R2 address (O1138): the button goes there, the release line stays; anything odd keeps the site's own link
+$list = json_decode((string)file_get_contents($json), true);
+$r2 = 'https://dl.example.org/winpkg-47/CindersOfChaos-Client-Windows.zip';
+foreach (array($r2 => true, 'http://dl.example.org/winpkg-47/CindersOfChaos-Client-Windows.zip' => false,
+	'https://dl.example.org/winpkg-47/Other.zip' => false, 'javascript:alert(1)//CindersOfChaos-Client-Windows.zip' => false,
+	"$r2\n" => false, '' => false) as $addr => $taken) {
+	$l2 = $list;
+	$l2['files']['CindersOfChaos-Client-Windows.zip']['url'] = $addr;
+	file_put_contents($json, json_encode($l2));
+	$o = render();
+	check((strpos($o, 'href="' . $r2 . '"') !== false) === $taken && (strpos($o, 'href="https://example.org/dl/CindersOfChaos-Client-Windows.zip?x=1"') !== false) === !$taken, 'R2 address: ' . json_encode($addr));
+	check(strpos($o, 'Release 47') !== false && strpos($o, 'href="/dl/CindersOfChaos-Client-Linux.tar.gz"') !== false, 'R2 address: the release line and the other card stay');
+}
+file_put_contents($json, json_encode($list));
+
 // the Android and Unity clients are on hold (ROADMAP O833): a "Soon" card each, no link; an entry unity_client is not drawn
 check(substr_count($out, 'chaos-dl__card--soon') === 2 && strpos($out, 'Android client') !== false && strpos($out, 'Unity client') !== false, 'android and unity: a soon card each');
 check(substr_count($out, '>Soon</span>') === 2 && strpos($out, 'chaos-dl__card--unity') === false, 'soon cards carry no link');

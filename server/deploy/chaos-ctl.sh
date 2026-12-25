@@ -242,6 +242,14 @@
 #                               Cloudflare's published ranges only, so the login limits count per visitor; safe before
 #                               the orange cloud is on, again = fetch the ranges again; off undoes it. status: web=apache|
 #                               nginx|none, setting=on|off, ranges=, host= (CHAOS_SITE_URL), proxied=yes|no|no answer
+#   r2-set ACCOUNT BUCKET ADDRESS
+#                               the site's two client packages on Cloudflare R2 (O1138, r2_downloads.py): the Access Key
+#                               ID and the Secret Access Key on stdin (two lines, or one with a space; empty keeps the
+#                               saved ones), tried on the bucket, then into CHAOS_R2_ENV (/etc/chaos/r2.env, mode 600)
+#   r2-status                   r2=on|off, bucket=, address=, access=ok|why, release=, links=N/2
+#   r2-push                     sends the packages of the download folder, checks them at the public address, then the
+#                               downloads page links there; on from then: every update sends the new release
+#   r2-off                      the page links to the files of this machine again (they always stay there)
 #   backups                     the newest database dumps and data archives (date, size, path)
 #   site-install                website/install_site.sh CHAOS_ENV CHAOS_SITE_ENV in the background (site-log)
 #   areas-publish [--pictures] [--rotate]
@@ -669,7 +677,7 @@ CHAOS_SERVER_USER_STATE CHAOS_SERVER_USER_LOG CHAOS_BOT_USER CHAOS_BOT_ENV CHAOS
 CHAOS_BOT_PYTHON CHAOS_BALANCE_DIR CHAOS_PAY_ENV CHAOS_PAY_USER CHAOS_PAY_GROUP CHAOS_PAYWORKER_LOG \
 CHAOS_ENGINE_TOKEN_FILE CHAOS_GITHUB_TOKEN_FILE CHAOS_BOTLIVE_DIR CHAOS_BOTMAP_STATE CHAOS_AUTOUPDATE_STATE \
 CHAOS_CF_ENV CHAOS_CF_STATE CHAOS_CF_WEB_PORTS CHAOS_FAILSAFE_CONF CHAOS_WATCHDOG_STATE CHAOS_DEPLOY_STATE \
-CHAOS_OAUTH_ENV CHAOS_OAUTH_USER CHAOS_OAUTH_GROUP CHAOS_WORLDS_DIR "
+CHAOS_OAUTH_ENV CHAOS_OAUTH_USER CHAOS_OAUTH_GROUP CHAOS_WORLDS_DIR CHAOS_R2_ENV "
 declare -A CFG=()
 # KEY=VALUE, optional "" or '' around the value, # comments; a value is a path or a unit name (no spaces, no $ or `)
 read_conf() {
@@ -2465,7 +2473,7 @@ print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
       "CHAOS_LOG=$LOG" "CHAOS_MYSQL=$MYSQL" "CHAOS_KIT_STATE=$KSTATE" "CHAOS_WORK_DIR=$WORKDIR")
     for k in CHAOS_UPDATE_BRANCH CHAOS_RELEASE_REPO CHAOS_BOOT_TIMEOUT CHAOS_SITE_DIR CHAOS_DL_DIR CHAOS_SITE_ENV \
       CHAOS_MAP_BRANCH CHAOS_MAP_BACKUP_DIR CHAOS_STAGING CHAOS_CACHE_DIR CHAOS_SYSTEMD_DIR \
-      CHAOS_UPDATE_KEY CHAOS_UPDATE_PUBLIC CHAOS_UPDATE_REPO CHAOS_UPDATE_URL; do
+      CHAOS_UPDATE_KEY CHAOS_UPDATE_PUBLIC CHAOS_UPDATE_REPO CHAOS_UPDATE_URL CHAOS_R2_ENV; do
       v=$(setting "$k" "")
       [ -z "$v" ] || kenv+=("$k=$v")
     done
@@ -4021,6 +4029,27 @@ PY
       elif printf '%s\n' "$shead" | grep -qi '^cf-ray:'; then echo "proxied=yes"
       else echo "proxied=no"; fi
     fi
+    ;;
+  r2-set|r2-status|r2-push|r2-off)
+    r2py="$REPO/server/deploy/r2_downloads.py"
+    [ -f "$r2py" ] || die "no $r2py (CHAOS_REPO; update the server first)"
+    r2dl=$(setting CHAOS_DL_DIR "$(setting CHAOS_SITE_DIR /var/www/chaos)/dl")
+    r2args=(--env "$(setting CHAOS_R2_ENV /etc/chaos/r2.env)" --dl "$r2dl" "${cmd#r2-}")
+    if [ "$cmd" = r2-set ]; then
+      [ $# -eq 3 ] || die "r2-set ACCOUNT BUCKET ADDRESS (the Access Key ID and the Secret Access Key on stdin)"
+      timeout 90 python3 -I "$r2py" "${r2args[@]}" -- "$@" || die "R2 was not set (the reason is above)"
+      exit 0
+    fi
+    [ $# -eq 0 ] || die "$cmd takes no arguments"
+    if [ "$cmd" != r2-status ]; then
+      # an update writes the same list of downloads
+      exec 7>>"$r2dl/.r2.lock" || die "no download folder $r2dl (CHAOS_DL_DIR)"
+      flock -n 7 || die "another r2 command is running; try again"
+      if [ -f "$KSTATE/.lock" ] && ! flock -n "$KSTATE/.lock" true; then
+        die "update-running: an update or rollback is running (chaos-ctl.sh update-log)"
+      fi
+    fi
+    python3 -I "$r2py" "${r2args[@]}" < /dev/null || die "$cmd failed: the downloads page is as before (the reason is above)"
     ;;
   backups)
     [ $# -eq 0 ] || die "backups takes no arguments"

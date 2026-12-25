@@ -36206,6 +36206,18 @@ reloads and put back when Apache refuses it. It is safe before the proxy is on. 
 (it would ban at a firewall the visitor never reaches) and comes back with `off`; a later run of the whole hardening keeps
 the choice. Status: `setting=`, `ranges=`, `proxied=yes` when the site answers with Cloudflare's own header.
 
+**Client packages on R2 (O1138):** `server/deploy/r2_downloads.py`, through `chaos-ctl.sh r2-set / r2-status / r2-push /
+r2-off` (admin app: Comandos > Ações rápidas > Cliente e site > Downloads no R2), keeps the two files of the site's `dl/`
+folder in a Cloudflare R2 bucket behind an address of the owner's domain. `r2-set` takes the key on stdin, tries it on the
+bucket and writes `/etc/chaos/r2.env` (`CHAOS_R2_ENV`, mode 600). `r2-push` sends each file to `winpkg-N/NAME`, signed with
+its SHA-256 (R2 refuses other bytes), asks the public address for the first byte (206 and the right size, so a broken
+download can go on) and only then writes `url` into `downloads.json`; `downloads.php` links there. The local files always
+stay, so a failure or `r2-off` leaves or gives back the old links. Once on, step 9 of every update sends the new release;
+a failure there is a warning. This release and the one before stay in the bucket, older `winpkg-N/` copies of those two
+names are deleted, nothing else is touched. Not moved: `updates/live`, which the launcher and the game's updater read, and
+the launcher setup in `download/` (the Windows card offers it when it is there). Owner steps: docs/SEGURANCA.md 5.2.
+Test: `server/deploy/r2_downloads_test.py` (the published signing examples, then a fake R2 on this machine).
+
 **Passos do dono (pt-BR):**
 
 1. Na Cloudflare (o domínio já com os servidores de nome da Cloudflare): Zero Trust > Networks > Tunnels > Create a
