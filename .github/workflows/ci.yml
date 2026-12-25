@@ -3704,6 +3704,9 @@ jobs:
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I server/tools/campaign_shape_test.py   # the campaign's hunts are webs of rooms (O1110): spine, arms, loops, boss room, noise, copies
           python3 -I server/tools/campaign_spec_test.py   # the committed campaign world held to its rules without a build (O1085)
+          python3 -I server/tools/world_extras.py check   # the maps sent from the Forge keep their rules (O1145)
+          python3 -I server/tools/world_extras_test.py   # a sent map joined to a campaign world (O1145): slot, portals, sign, houses, refusals
+          python3 -I tools/forge/send_map_test.py   # the Forge's panel that sends a map (O1145): the server's audits, the way back, the world build
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
           python3 -I server/tools/plan_cache_test.py   # compiled plan cache (O974, campaign-audit job): every file a traced compile reads is in the planner digest, the key, the disk cache
           python3 -I server/tools/area_planner_test.py
