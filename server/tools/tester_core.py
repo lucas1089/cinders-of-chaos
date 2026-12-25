@@ -1025,11 +1025,13 @@ def close_container_packet(cid=0):
 BAG_CLOSE_IDS = 16   # O983: the container ids a client may hold open (0-15)
 
 
-def open_bag_packets(sprite):
-    """the backpack opened as container 0 whatever was open before: close every container id, then use the backpack slot (O832: a backpack that
+def open_bag_messages(sprite):
+    """the messages that open the backpack, each sent on its own: the engine reads one opcode a message (ProtocolGame::parsePacket), so the
+    closes and the use joined in one message only closed container 0 and the backpack stayed shut (O1134, live run 51701845880).
+    The backpack opened as container 0 whatever was open before: close every container id, then use the backpack slot (O832: a backpack that
     was already open was closed by the use, and a drag from (0xFFFF, 0x40, slot) then named no container; O983, live run 8: closing only 0 was
     not enough, a backpack open under id 1 or 2 was closed by the use all the same. The engine ignores the close of an id that is not open)"""
-    return b''.join(close_container_packet(c) for c in range(BAG_CLOSE_IDS)) + use_packet((0xFFFF, 3, 0), int(sprite))
+    return [close_container_packet(c) for c in range(BAG_CLOSE_IDS)] + [use_packet((0xFFFF, 3, 0), int(sprite))]
 
 
 def use_with_packet(src, sprite, stackpos, dst, dst_sprite, dst_stackpos):

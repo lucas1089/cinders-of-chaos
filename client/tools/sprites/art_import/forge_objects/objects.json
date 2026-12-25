@@ -3526,6 +3526,87 @@
      "sha256": "b91a4ec0b1ac441686a25fb0eee0266a92ddd396bf48b2df24298cefeaaa0410"
     }
    ]
+  },
+  {
+   "pair": 124,
+   "first_item": 48613,
+   "first_outfit": 3796,
+   "first_effect": 10443,
+   "first_missile": 447,
+   "objects": [
+    {
+     "key": "slagborer",
+     "cat": "outfit",
+     "name": "Slagborer",
+     "name_pt": "Slagborer",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      4,
+      8
+     ],
+     "ms": [
+      300,
+      100
+     ],
+     "layers": 1,
+     "offset": [
+      -16,
+      0
+     ],
+     "from": "O1135: redesenhado no AutoSprite sobre as poses da nossa arte (art_import/pixellab_monsters/crawler.png), texto nosso em art_import/slagborer_vharzul_words.csv",
+     "owner": "2026-12-24 Lucas: Aprovar os três",
+     "sha256": "012dda3bb45044d082c74457dd0f2d3bb69e939c6bdf0629f6f618bed8debc66"
+    },
+    {
+     "key": "slagborer_queen",
+     "cat": "outfit",
+     "name": "Slagborer Queen",
+     "name_pt": "Rainha Slagborer",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      4,
+      8
+     ],
+     "ms": [
+      300,
+      100
+     ],
+     "layers": 1,
+     "offset": [
+      -32,
+      0
+     ],
+     "from": "O1135: redesenhado no AutoSprite sobre as poses da nossa arte (art_import/pixellab_monsters/broodqueen.png), texto nosso em art_import/slagborer_vharzul_words.csv",
+     "owner": "2026-12-24 Lucas: Aprovar os três",
+     "sha256": "504a5ed6f3fc7d34ee74899186257823ccabae390ef0dd8944f11ea38b114714"
+    },
+    {
+     "key": "vharzul",
+     "cat": "outfit",
+     "name": "Vharzul the Verdant Eye",
+     "name_pt": "Vharzul, o Olho Verdejante",
+     "w": 4,
+     "h": 4,
+     "frames": [
+      4,
+      8
+     ],
+     "ms": [
+      300,
+      100
+     ],
+     "layers": 1,
+     "offset": [
+      -48,
+      0
+     ],
+     "from": "O1135: redesenhado no AutoSprite sobre as poses da nossa arte (art_import/oblique_monsters/troll), texto nosso em art_import/slagborer_vharzul_words.csv",
+     "owner": "2026-12-24 Lucas: Aprovar os três",
+     "sha256": "da53aaaf8f70f49070d0730b99920e2568155c2a502a0726d47b9f8f5a99ba03"
+    }
+   ]
   }
  ]
 }

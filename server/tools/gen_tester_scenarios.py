@@ -112,7 +112,7 @@ HINTS = {
     'itemTooltip': {'get': {'items': [{'pos': {'x': 65535, 'y': slot, 'z': 0}} for slot in (6, 7, 4)]}},
     'groundLoot': {'look': {'t': '$near'}},
     # live run 2026-12-10: the peek names an open container (container_tidy_core.lua K.parsePeek reads data.cid, which the key scan does not see);
-    # the bot's backpack is container 0 (tester_core.open_bag_packets)
+    # the bot's backpack is container 0 (tester_core.open_bag_messages)
     'containerTidy': {'peek': {'cid': 0}},
     # live run 2026-12-10: the query names a monster in view (monster_tiers.lua: a player's id is answered with nothing); "$monster" = the
     # nearest monster of the helper's `info` answer (helper v59)

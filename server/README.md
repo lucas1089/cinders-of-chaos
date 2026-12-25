@@ -12871,7 +12871,7 @@ report and the matrix report.
 Two faults were the bot's. A bot that reached 40 in a kill step with a full bag waited for its next refill (`credit_supplies` now makes the
 first visit at once). And no bought piece was ever dragged on (330 trips, 0 dragged): the engine reads one opcode a message, so the 16 closes
 joined to the use of the backpack left it shut. The story sends the use alone; a piece that stays in the bag is worn on the next trip.
-Every other run keeps the joined packet.
+Every other run sends the 16 closes and the use as 17 messages (O1134; before it the joined packet left the bag shut there too).
 
 **Fight.** `TC.story_retreat_due` steps back with 3 monsters within 2 tiles at 70 % of the pool or less, with 5 at any pool, or at 55 % with 2
 on it (the pool is the mana of a shield bot, the health of any other). `foot_retreat_due` still counts too. A ranged class steps off a
@@ -47844,6 +47844,17 @@ Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an ea
   look moves while it stands, none crowded; the pool generator turns a new look back).
 - **Tests**: `tools/install_monster_donor2_looks_test.py`, `client/tools/sprites/gen_donor2_monsters_test.py`.
 
+## Slagborers and Vharzul redrawn (O1135) (`data/monster/monster_redraw_looks.csv`, install step `monsterredrawlooks`, client pair 124)
+
+Owner 2026-12-24: "Aprovar os três". The Slagborer, the Slagborer Queen and Vharzul the Verdant Eye wear the outfits 3796-3798 of client pair
+124 (client/MANIFEST.md "Pair 124"). Stats, spawns and loot stay.
+
+- **Step.** `tools/install_monster_redraw_looks.py` (install_all step `monsterredrawlooks`, right after `monsterdonor2looks`, the same code
+  with its own map): only at config.lua `chaosClientPair >= 124` (`client_pair.PAIR_REDRAW`) the monster files and the rows of the
+  installed bounty pool, the boss row too, move to the new look. Below the pair a WARNING line and nothing written.
+- **Audits.** `audit_shared_looks.py`, `audit_idle_looks.py`, `gen_bounty_pool.py` and `tools/ci/check_content.py` read the map at pair 124.
+- **Tests**: `tools/install_monster_redraw_looks_test.py`.
+
 ## Magic and smoke effects on the feet (O917) (`data/lib/chaos_magic_fx.lua`, `data/lib/chaos_smoke_fx.lua`, client pair 115)
 
 Owner 2026-12-07: the O908 and O911 effects must stand at the player's feet; the art stays as it is. Pair 115 moves the art of
@@ -49340,7 +49351,7 @@ text), the engine's `playerMoveItem` found no item at the container and slot nam
 open under another id, or a backpack of the same type was container 0 (helper v62-v68 compared the item type, not the container), and its
 "open" use on a backpack open elsewhere closed it (the engine toggles a container on use). Helper v70 `found` says `bagCid`, the id the
 engine finds the backpack open under (`player:getContainerId`, -1 nowhere); the bot drags from 0x40 + that id, reads the weapon's slot again
-before each drag (make_room may move it), opens the backpack only when it is open nowhere, and `open_bag_packets` closes every container id
+before each drag (make_room may move it), opens the backpack only when it is open nowhere, and `open_bag_messages` closes every container id
 0-15 before the use. The note names only sentences the server said (creature and NPC names that came into view were taken for answers) and
 the facts of each refused drag: where the backpack was open and what lay in the slot.
 (3) "no Armor in the Gambler's stock" at levels 1000, 994 and 984: one stock seen three times (`gamble_config.lua` keeps a stock for its 4 h
@@ -49356,7 +49367,7 @@ by the bot's kills in two later checks and killing it twice. The comment of O650
 `nemesis.lua` now makes no birth on a tester's death and no call on a tester's kill; a bot's Nemesis is born and called only by
 `!tester nemesis born` / `appear` of `nemesis_walk`, which closes it at the end. A person's Nemesis is unchanged.
 Tests: `tools/testers_test.py` (the cast line, the confirmation by the own speech, not confirmed, the report section, `stay_flee_due`, a held
-bot's flee on mana, `open_bag_packets`), `tools/tester_checks_test.py` (the drag from the container the backpack is open under, opened once
+bot's flee on mana, `open_bag_messages`), `tools/tester_checks_test.py` (the drag from the container the backpack is open under, opened once
 when open nowhere, the slot read again, the note without names and with the facts), `tests/hitcap_test.lua` (`H.cutHealth`, the live case),
 `tests/rift_hitcap_test.lua` (a drained shield: the health takes 60 % of the health), `tests/nemesis_test.lua` (a bot's death and kill),
 `tests/tester_helper_test.lua` (`bagCid`, the landed hit with the shield up, version 70).

@@ -202,6 +202,7 @@ def write_idle(dat, pool=POOL, path=IDLE, allow_path=ALLOW):
     looks |= {new for _old, new in S.load_pack().values()}          # O909, pair 109
     looks |= {new for _old, new in S.load_banana().values()}        # O948, pair 118
     looks |= {new for _old, new in S.load_donor2().values()}        # O1062, pair 122
+    looks |= {new for _old, new in S.load_redraw().values()}        # O1135, pair 124
     looks |= {new for _old, new in S.load_campaign().values()}      # O966, pair 120 (act bosses, no pool)
     looks |= set(boss_looks())                                      # O1029: our boss files (no pool row)
     looks |= {new for _old, new in S.load_drive(MALGRATH).values()}  # O637 and O1029, pair 74: Malgrath and its pinnacle form
@@ -351,8 +352,8 @@ def donor_rows(rows, pair, donor=None, purchased=None):
     map (O640, monster_pixellab_looks.csv) its new look, from pair 81 a monster of the Drive pack map (O726, monster_drive_looks.csv)
     its new look, from pair 86 a monster of the O768 map (monster_relook_looks.csv) its new look, from pair 94 a monster of the O841 map
     (monster_owner_looks.csv), from pair 96 one of the O847 map (monster_oblique_looks.csv) from pair 109 one of the O909 map
-    (monster_pack_looks.csv) from pair 118 one of the O948 map (monster_banana_looks.csv) and from pair 122 one of the O1062 map
-    (monster_donor2_looks.csv) its new look; names is the set of those monsters
+    (monster_pack_looks.csv) from pair 118 one of the O948 map (monster_banana_looks.csv), from pair 122 one of the O1062 map
+    (monster_donor2_looks.csv) and from pair 124 one of the O1135 map (monster_redraw_looks.csv) its new look; names is the set of those monsters
     (their rows of the allow lists are for the old look)."""
     import client_pair
     donor = S.load_donor() if donor is None else donor
@@ -371,13 +372,15 @@ def donor_rows(rows, pair, donor=None, purchased=None):
     pack = S.load_pack()
     banana = S.load_banana()
     donor2 = S.load_donor2()
+    redraw = S.load_redraw()
     for r in rows:
         chain = [m[r['name']] for m, need in ((donor, client_pair.PAIR_DONOR), (purchased, client_pair.PAIR_PURCHASED),
                                               (creature, client_pair.PAIR_CREATURE), (swap, client_pair.PAIR_SWAP),
                                               (pixellab, client_pair.PAIR_PIXELLAB), (drive, client_pair.PAIR_DRIVE_MONSTERS),
                                               (relook, client_pair.PAIR_RELOOK_MONSTERS), (owner, client_pair.PAIR_GHOUL),
                                               (oblique, client_pair.PAIR_OBLIQUE_MONSTERS), (pack, client_pair.PAIR_PACK_MONSTERS),
-                                              (banana, client_pair.PAIR_BANANA_MONSTERS), (donor2, client_pair.PAIR_DONOR2))
+                                              (banana, client_pair.PAIR_BANANA_MONSTERS), (donor2, client_pair.PAIR_DONOR2),
+                                              (redraw, client_pair.PAIR_REDRAW))
                  if r['name'] in m and pair >= need]
         if chain and r['look'] in {x for d in chain for x in d} | {d[0] for d in chain}:
             r = dict(r, look=chain[-1][1])

@@ -1726,8 +1726,9 @@ sent_k = kb.conn.out
 moves = [b for b in sent_k if b[:1] == b'\x78']
 eq(moves[0], TC.move_packet((0xFFFF, 0x40, 3), 13001, 3, (0xFFFF, 1, 0), 1), 'the better piece is moved to its equipment slot')
 eq(moves[1], TC.move_packet((0xFFFF, 0x40, 5), 13003, 5, (10, 20, 7), 4), 'the junk is moved to the floor of the own tile')
-ok(sent_k[0] == TC.open_bag_packets(sent_k[0][-4] | sent_k[0][-3] << 8) and sent_k[0][:2] == b'\x87\x00',
+eq(sent_k[:17], TC.open_bag_messages(sent_k[16][-4] | sent_k[16][-3] << 8),
    'the backpack is opened first (close every container id, then the use packet, O832, O983)')
+eq([m[:1] for m in sent_k[:17]], [b'\x87'] * 16 + [b'\x82'], 'one opcode a message: the engine reads no second one (O1134)')
 eq((rk.d['keep'].get('equipped'), rk.d['keep'].get('dropped')), (1, 1), 'counted: one worn, one dropped')
 ok(not any(c.startswith('bag wipe') for c in said_k), 'the helper did not wipe')
 # a piece the server will not let it wear: remembered
@@ -1797,16 +1798,16 @@ ib.conn, ib.cid, ib.alive, ib.died = KC(), 0x1000000c, True, False
 cio = T.CheckIO(ib, {'stop': False, 'until': 1e12})
 asyncio.run(cio.open_bag(1988))
 asyncio.run(cio.use_with(0, 111, 1, 222))
-eq(ib.conn.out[0], b''.join(bytes([0x87, c]) for c in range(16)) + TC.use_packet((0xFFFF, 3, 0), 1988),
+eq(ib.conn.out[:17], [bytes([0x87, c]) for c in range(16)] + [TC.use_packet((0xFFFF, 3, 0), 1988)],
    'open_bag closes every container id, then uses the backpack slot (O832: a second use closed an open backpack; O983: open under id 1 or 2 too)')
 eq(TC.close_container_packet(0), b'\x87\x00', 'close container 0')
-eq(ib.conn.out[1][:1], b'\x83', 'use_with sends the use-with packet')
+eq(ib.conn.out[17][:1], b'\x83', 'use_with sends the use-with packet')
 asyncio.run(cio.open_bag(0))
-eq(len(ib.conn.out), 2, 'no client id: nothing sent')
+eq(len(ib.conn.out), 18, 'no client id: nothing sent')
 # O592: an item used by its client id as a hotkey does (the rift key of the walked rift)
 ok(asyncio.run(cio.use_item(20155)) is True, 'use_item: sent')
-eq(ib.conn.out[2], TC.use_packet((0xFFFF, 0, 0), 20155), 'use_item: the hotkey packet (position 0xFFFF, slot 0)')
-ok(asyncio.run(cio.use_item(0)) is False and len(ib.conn.out) == 3, 'use_item: no client id, nothing sent')
+eq(ib.conn.out[18], TC.use_packet((0xFFFF, 0, 0), 20155), 'use_item: the hotkey packet (position 0xFFFF, slot 0)')
+ok(asyncio.run(cio.use_item(0)) is False and len(ib.conn.out) == 19, 'use_item: no client id, nothing sent')
 
 # ---------------------------------------------------------------- closed test mode (O582)
 eq(T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--closed']).closed, True, '--closed is a flag of run')
@@ -2034,7 +2035,7 @@ try:
     eq(_ob_a.said, [], 'helper_of: not this one')
     eq(asyncio.run(_ob_io.helper_of('Tester Nobody', 'info', 'info')), None, 'helper_of: a bot that is not in game answers nothing')
     asyncio.run(_ob_io.open_bag_of('Tester Str', 2854))
-    eq(_ob_b.conn.out[-1], TC.open_bag_packets(2854), 'open_bag_of: the other bot opens its backpack as container 0')
+    eq(_ob_b.conn.out[-17:], TC.open_bag_messages(2854), 'open_bag_of: the other bot opens its backpack as container 0')
     eq(len(_ob_a.conn.out), 0, 'open_bag_of: nothing is sent by this bot')
     lines = asyncio.run(_ob_io.drag_of('Tester Str', (800, 801, 7), 3043, 1, count=100, wait=0.2))
     eq(_ob_b.conn.out[-1], TC.move_packet((800, 801, 7), 3043, 1, (0xFFFF, 0x40, 0), 100), 'drag_of: the move item packet from the tile onto the first backpack slot')
@@ -3551,14 +3552,14 @@ for _secs, _on, _only, _want in [(300, 3, 'story', TC.STORY_SKIRMISH), (300, 1, 
     eq(combat.elapsed, _want, 'the fight before the next step: %s, %d on it' % (_only, _on))
 
 
-# the backpack: one opcode a message is all the engine reads, so the story sends the use alone; every other run keeps its packet
-for _only, _want in [('story', TC.use_packet((0xFFFF, 3, 0), 1988)), ('foot', TC.open_bag_packets(1988)), (None, TC.open_bag_packets(1988))]:
+# the backpack: one opcode a message is all the engine reads, so every packet goes on its own; the story sends the use alone
+for _only, _want in [('story', [TC.use_packet((0xFFFF, 3, 0), 1988)]), ('foot', TC.open_bag_messages(1988)), (None, TC.open_bag_messages(1988))]:
     _args = A()
     _args.only, _args.foot_campaign = _only, _only is not None
     _bb = T.TesterBot(12, dict(bot), _args, 1, T.Results(1), {'rotation': [], 'heal': None})
     _bb.conn, _bb.cid, _bb.alive, _bb.died = KC(), 0x1000000c, True, False
     T.asyncio.run(T.ExploreIO(_bb, {'stop': False, 'until': 1e12}).open_bag(1988))
-    eq(_bb.conn.out, [_want], 'the packets that open the backpack: %s' % _only)
+    eq(_bb.conn.out, _want, 'the packets that open the backpack: %s' % _only)
 
 # the death record: the server's, one that comes late, and none
 _REC = {'pos': {'x': 900, 'y': 901, 'z': 8}, 'level': 37, 'health': 55, 'maxHealth': 400, 'mana': 0, 'maxMana': 900,
