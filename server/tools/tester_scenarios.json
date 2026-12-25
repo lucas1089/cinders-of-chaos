@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 103,
   "out": 27,
-  "passive": 146,
+  "passive": 147,
   "place": 15,
   "staff": 24
  },
@@ -18197,6 +18197,15 @@
     "mapmarks"
    ],
    "talkactions": []
+  },
+  "map_mechs": {
+   "files": [
+    "map_mechs.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "market": {
    "files": [
