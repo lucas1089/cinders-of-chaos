@@ -95,6 +95,7 @@ checks run; their output is printed in the list's order. --one NAME runs one of 
 
 usage: python3 -I server/deploy/chaos_ctl_test.py [--one test_NAME]
 """
+import gzip
 import json
 import os
 import shutil
@@ -3627,6 +3628,23 @@ def test_hardening_status():
         check(r.returncode == 0 and 'file=' + other in r.stdout and 'published=unreadable' in r.stdout,
               'hardening-status FILE: unreadable ' + r.stdout)
         check(run('a', 'b').returncode != 0, 'hardening-status: one FILE at most')
+        # O1142: the test of the runtime protection, counted from the guard log and its rotated copies; never a name
+        check('protected_logins=0' in run().stdout and 'protected_clean' not in run().stdout, 'hardening-status: no protected login')
+        logs = os.path.join(server, 'data', 'logs')
+        os.makedirs(logs)
+        row = '[ClientGuard] %s 10:00:00 protected character=%s build=55 platform=windows now=clean worst=%s lock=%s\n'
+        with open(os.path.join(logs, 'clientguard.log'), 'w') as f:
+            f.write(row % ('2027-01-03', 'Tester One', 'clean', 'dacl+,extpoints+'))
+            f.write('[ClientGuard] 2027-01-03 10:00:01 kicked ip=1.2.3.4 account=x character=Y build 7: old\n')
+            f.write(row % ('2027-01-03', 'Tester Two', 'suspect:timing', 'dacl+,extpoints-'))
+        with gzip.open(os.path.join(logs, 'clientguard.log-20270102.gz'), 'wt') as f:
+            f.write(row % ('2027-01-02', 'Tester One', 'debugger:peb', 'dacl+,extpoints+'))
+        out = run().stdout
+        for want in ('protected_logins=3', 'protected_characters=2', 'protected_days=2', 'protected_last=2027-01-03',
+                     'protected_builds=windows:55', 'protected_clean=1', 'protected_suspect=1', 'protected_debugger=1',
+                     'protected_lock_failed=1 (extpoints)'):
+            check(want in out.splitlines(), 'hardening-status: %s in %s' % (want, out))
+        check('Tester' not in out and '1.2.3.4' not in out, 'hardening-status: no name and no address ' + out)
 
 
 def test_pair_key():

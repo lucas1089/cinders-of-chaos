@@ -15,14 +15,14 @@ ambiente testados. As verificações de abertura estão na [seção 10](#10-ante
 
 | # | O que | Protege | Situação | Quem |
 |---|---|---|---|---|
-| 1 | Par de sprites criptografado e ofuscação do Linux | sprites | pronto no código, desligado, nunca testado com um cliente real | Claude testa, dono grava a chave |
-| 2 | Trava na publicação e no botão do app | jogadores e sprites | a fazer | Claude |
-| 3 | Limite de pedidos da chave, com aviso | sprites | a fazer | Claude |
-| 4 | Conferência de vazamento antes de publicar | sprites | em parte (`--require-pair`) | Claude |
-| 5 | Jogo pela Cloudflare | DDoS | pronto no código, nunca ligado na VPS | Claude testa em CI, dono liga |
-| 6 | Site pela Cloudflare | DDoS | desligado | dono |
+| 1 | Par de sprites criptografado e ofuscação do Linux | sprites | pronto e testado em CI, desligado | dono grava a chave |
+| 2 | Trava na publicação e no botão do app | jogadores e sprites | pronta | feito |
+| 3 | Limite de pedidos da chave, com aviso | sprites | pronto, vale com o engine novo | feito |
+| 4 | Conferência de vazamento antes de publicar | sprites | pronta | feito |
+| 5 | Jogo pela Cloudflare | DDoS | pronto e testado em CI, nunca ligado na VPS | dono liga |
+| 6 | Site e downloads pela Cloudflare | DDoS | prontos no código, desligados | dono |
 | 7 | IP novo na VPS | DDoS | depois de 5 e 6 | dono |
-| 8 | Proteção do jogo aberto | sprites e trapaça | pronta no código, desligada | Claude, com teste de jogadores do beta |
+| 8 | Proteção do jogo aberto | sprites e trapaça | pacote de teste pronto, desligada para os jogadores | dono, com teste de jogadores do beta |
 | 9 | Pacote, atualizador e acessos à publicação | distribuição do cliente | validar a cada versão | desenvolvimento e dono |
 | 10 | Acesso administrativo, site e pagamentos | contas e economia | confirmar na instalação | dono |
 | 11 | Cópia externa cifrada e restauração | personagens e dados pessoais | ensaiar com uma cópia real | dono e desenvolvimento |
@@ -193,9 +193,25 @@ Alternativa mais cara, com máquinas de entrada próprias: docs/LAUNCH.md "Gatew
 Dificulta que outro programa interfira no jogo ou copie dados dele. Alguns programas de gravação, chat de voz ou contador de FPS
 podem deixar de aparecer por cima do jogo. Detalhes: docs/CLIENT_HARDENING.md.
 
-- [ ] **Claude:** pacote de teste com a proteção ligada, separado do pacote dos jogadores.
-- [ ] **Dono e alguns jogadores do beta:** uma semana de uso com os programas que costumam abrir junto.
+- [x] **Claude:** pacote de teste com a proteção ligada, separado do pacote dos jogadores (O1142). O workflow
+      `client-hardened-test.yml` publica `clienttest-N`. A VPS e a atualização dos jogadores nunca pegam esse pacote.
+- [x] **Claude:** registro do que a proteção viu em cada entrada, para decidir com números.
+- [ ] **Dono:** baixar `CindersOfChaos-Client-Test.zip` da release `clienttest-N` e mandar para 5 a 10 pessoas, com
+      Windows, placa de vídeo e antivírus diferentes. As instruções estão no `LEIA-ME.txt` do zip.
+- [ ] **Testadores:** uma semana de uso com os programas que costumam abrir junto.
+- [ ] **Dono:** no fim, no app, Comandos > Ações rápidas > Cliente e site > Chave das sprites > Proteções do cliente.
 - [ ] Ligar para todos só se ninguém honesto for barrado.
+
+**Como ler o resultado.** As linhas `protected_*` contam os últimos 14 dias:
+- `protected_logins` e `protected_characters`: quantas entradas e quantos personagens testaram.
+- `protected_clean`: entradas sem nada estranho. É o esperado para todas.
+- `protected_suspect`: PC lento ou travado na abertura. Não barra ninguém.
+- `protected_debugger`: seria barrado com as sprites criptografadas. Pergunte ao jogador o que estava aberto.
+- `protected_lock_failed`: uma parte da trava não ligou naquele PC. O nome da parte vem ao lado.
+
+**Para ligar.** Pelo menos 5 PCs diferentes, 7 dias, `protected_debugger=0` e nenhum relato de jogo que fecha ou não abre.
+Durante o teste a proteção não barra ninguém, porque o par ainda não está criptografado. Quem não consegue abrir o jogo não
+aparece nas contas: por isso os relatos valem tanto quanto os números.
 
 Fica separada da etapa 1 para sabermos a causa se alguém não conseguir entrar.
 

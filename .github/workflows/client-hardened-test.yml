@@ -1,0 +1,226 @@
+# Test client of the runtime protection (O1142, docs/SEGURANCA.md section 6, docs/CLIENT_HARDENING.md): the Windows client download of a
+# published package winpkg-N with one change, its Chaos.exe built again from the same commit with -DCHAOS_HARDEN_RUNTIME=ON (client base patches
+# 0225 and 0226). The scripts, the sprites, the launcher, the build number and the keys are the package's own, so what a tester sees that the
+# players do not see comes from the protection.
+#
+# By hand: publishes the prerelease clienttest-<run number> with CindersOfChaos-Client-Test.zip. Never a winpkg-N: the VPS and the players'
+# update take the newest winpkg-N, and this client is only for the people the owner sends it to. It starts with jogar-teste.bat, which updates
+# nothing (tools/windows/hardened-test/). On a pull request that touches the protection it builds and checks, and publishes nothing.
+#
+# The check (tools/ci/hardened_client.py) starts the players' client and the protected one on the Windows runner and asks for the right to read
+# the memory of each: allowed for the first, refused for the second. The runner has no graphics card, so the game itself is not played here.
+name: Client protection test
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Package to take the client from, winpkg-N (empty: the newest one with a Windows client)"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "client/base-patches/0225-*.patch"
+      - "client/base-patches/0226-*.patch"
+      - "tools/ci/hardened_client.py"
+      - "tools/windows/hardened-test/**"
+      - ".github/workflows/client-hardened-test.yml"
+
+permissions:
+  contents: write  # the prerelease of a run by hand
+
+concurrency:
+  group: client-hardened-test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Protected client (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_INPUT: ${{ inputs.base }}
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_cache
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}\\vcpkg_cache,readwrite"
+    steps:
+      # the patches are plain unified diffs with LF line endings; a CRLF checkout would make them fail to apply
+      - name: Keep line endings as they are
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - name: Check out the tools of this run
+        uses: actions/checkout@v4
+        with:
+          path: tools
+
+      - name: Get the client of the package
+        id: base
+        shell: bash
+        run: |
+          BASE=$BASE_INPUT
+          if [ -z "$BASE" ]; then
+            BASE=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq \
+              '[.[] | select(.tag_name | test("^winpkg-[0-9]+$")) | select([.assets[].name] | index("CindersOfChaos-Client-Windows.zip"))][0].tag_name // ""')
+          fi
+          if ! [[ "$BASE" =~ ^winpkg-[0-9]+$ ]]; then
+            echo "::error::no package to take the client from (base: '$BASE')"
+            exit 1
+          fi
+          gh release download "$BASE" -R "$GITHUB_REPOSITORY" -p CindersOfChaos-Client-Windows.zip
+          # the commit the package was built from: the tag of the release
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$BASE" --jq .sha)
+          mkdir run
+          7z x -y -orun CindersOfChaos-Client-Windows.zip > /dev/null
+          python -I tools/tools/ci/hardened_client.py info run/CindersOfChaos-Client | tr -d '\r' | tee info.txt
+          cat info.txt >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then commit=$GITHUB_SHA; fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "client of $BASE, source $commit"
+
+      - name: Check out the source of that client
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.base.outputs.commit }}
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            client
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Assemble the client (base + client/base-patches + client/overlay)
+        shell: bash
+        run: |
+          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
+          mkdir base
+          cat assets/client/base-client.tar.xz.part* | xz -d -T0 | tar -xf - -C base
+          mv base/*/ base-client
+          bash chaos/client/tools/assemble_client.sh "$GITHUB_WORKSPACE/base-client" "$GITHUB_WORKSPACE/game"
+
+      - name: Is the client key there
+        shell: bash
+        env:
+          CHAOS_CLIENT_KEY: ${{ secrets.CHAOS_CLIENT_KEY }}
+        run: |
+          if ! [[ "$CHAOS_CLIENT_KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::The secret CHAOS_CLIENT_KEY is missing: the exe could not open the package's chaos.pack"
+            exit 1
+          fi
+
+      - name: Get CMake and Ninja
+        uses: lukka/get-cmake@latest
+
+      - name: Restore the vcpkg binary cache of the package build
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}\vcpkg_cache
+          key: vcpkg-chaos-client-${{ hashFiles('game/vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: |
+            vcpkg-chaos-client-${{ hashFiles('game/vcpkg.json') }}-
+            vcpkg-chaos-client-
+
+      # the configure line of windows-package.yml with the protection on (hardened_client_test.py holds the two equal)
+      - name: Build with the runtime protection
+        shell: cmd
+        working-directory: game
+        env:
+          CHAOS_CLIENT_KEY: ${{ secrets.CHAOS_CLIENT_KEY }}
+          CLIENT_BUILD: ${{ steps.base.outputs.client_build }}
+          REQUIRE_PAIR_KEY: ${{ steps.base.outputs.pair_key }}
+          OBFUSCATE: "OFF"
+        run: |
+          if not exist "%VCPKG_DEFAULT_BINARY_CACHE%" mkdir "%VCPKG_DEFAULT_BINARY_CACHE%"
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          if not exist vcpkg git clone https://github.com/microsoft/vcpkg vcpkg
+          call vcpkg\bootstrap-vcpkg.bat -disableMetrics
+          if errorlevel 1 exit /b 1
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_TOOLCHAIN_FILE=%CD%\vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static -DCHAOS_CLIENT_BUILD=%CLIENT_BUILD% -DCHAOS_REQUIRE_LAUNCHER=ON -DCHAOS_REQUIRE_PAIR_KEY=%REQUIRE_PAIR_KEY% -DCHAOS_OBFUSCATE=%OBFUSCATE% -DCHAOS_HARDEN_RUNTIME=ON -DCMAKE_POLICY_DEFAULT_CMP0069=NEW -DCMAKE_PROJECT_INCLUDE=%GITHUB_WORKSPACE%\chaos\client\tools\chaos_hardening.cmake
+          if errorlevel 1 exit /b 1
+          cmake --build build --parallel %NUMBER_OF_PROCESSORS%
+          if errorlevel 1 exit /b 1
+
+      - name: Put the protected exe into the client
+        shell: bash
+        run: |
+          shopt -s nullglob
+          exes=(game/build/*.exe)
+          if [ ${#exes[@]} -ne 1 ]; then
+            echo "::error::expected one exe in game/build, found: ${exes[*]:-none}"
+            exit 1
+          fi
+          python -I chaos/client/tools/check_pe_hardening.py "${exes[0]}"
+          mkdir out
+          7z x -y -oout CindersOfChaos-Client-Windows.zip > /dev/null
+          mv out/CindersOfChaos-Client out/CindersOfChaos-Client-Test
+          python -I tools/tools/ci/hardened_client.py swap out/CindersOfChaos-Client-Test "${exes[0]}"
+          ls -la out/CindersOfChaos-Client-Test
+
+      - name: The players' client, for comparison (its memory may be asked for)
+        shell: bash
+        run: |
+          python -I tools/tools/ci/hardened_client.py check run/CindersOfChaos-Client open --out open.txt
+
+      - name: The protected client refuses
+        shell: bash
+        run: |
+          # a copy of the folder, so nothing the start leaves behind goes into the download
+          rm -rf run
+          cp -r out run
+          python -I tools/tools/ci/hardened_client.py check run/CindersOfChaos-Client-Test locked --out locked.txt
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          for f in open.txt locked.txt; do
+            if [ -f "$f" ]; then
+              echo "### ${f%.txt}" >> "$GITHUB_STEP_SUMMARY"
+              sed 's/^/    /' "$f" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Publish the test client
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          CHAOS_CLIENT_KEY: ${{ secrets.CHAOS_CLIENT_KEY }}
+          FROM: ${{ steps.base.outputs.base }}
+          BUILD: ${{ steps.base.outputs.client_build }}
+          COMMIT: ${{ steps.base.outputs.commit }}
+        run: |
+          TAG=clienttest-$GITHUB_RUN_NUMBER
+          python -I chaos/client/tools/check_client_leaks.py out/CindersOfChaos-Client-Test --secret-env CHAOS_CLIENT_KEY
+          (cd out && 7z a -tzip -mx=1 ../CindersOfChaos-Client-Test.zip CindersOfChaos-Client-Test > /dev/null)
+          ls -la CindersOfChaos-Client-Test.zip
+          {
+            echo "Test client of the runtime protection (O1142): the Windows client of $FROM (client build $BUILD) with Chaos.exe built again from $COMMIT with the protection on."
+            echo
+            echo "Only for the testers the owner picks, never for the download page: extract into a new folder, start jogar-teste.bat (LEIA-ME.txt). It does not update itself."
+          } > notes.md
+          gh release create "$TAG" CindersOfChaos-Client-Test.zip -R "$GITHUB_REPOSITORY" --target "$COMMIT" --prerelease \
+            --title "Cinders of Chaos protection test $GITHUB_RUN_NUMBER" --notes-file notes.md
+          echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+          # the newest two stay
+          old=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("clienttest-"))] | sort_by(.createdAt) | reverse | .[2:][].tagName' | tr -d '\r')
+          for t in $old; do
+            gh release delete "$t" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
+          done
+
+      - name: Upload the vcpkg build logs (on failure)
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-vcpkg-logs
+          path: game/vcpkg/buildtrees/**/*.log
+          if-no-files-found: ignore

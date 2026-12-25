@@ -1,7 +1,9 @@
 # Login with an encrypted sprite pair (O1126, docs/SEGURANCA.md, server/README.md "Sprite key on the server (O827)"): the MAIN client,
 # built and packed the way players get it (encrypt_pair and obfuscate of windows-package.yml, Linux build), logs in on a real server of this
 # commit. Four starts of tools/ci/pair_login.sh: no key on the server and a wrong key are refused with a message on the screen, the right key
-# enters the game and draws the map, also right after the wrong one with no server restart.
+# enters the game and draws the map, also right after the wrong one with no server restart. The runtime protection is on too (O1142,
+# harden_runtime of windows-package.yml): in every start the client's memory is closed to other programs of the same user, and a start
+# under a tracer gets no key. Its Windows side: client-hardened-test.yml.
 #
 # Runs on a pull request that touches the key, the pair files or the packing, and by hand. About 60 minutes, parts as in loot-video.yml.
 # Secrets: none. The guard key and the pair key are made in the run, masked, and die with it. The artifact holds the logs (account, password and
@@ -14,7 +16,7 @@ on:
     paths:
       - "server/src-patches/*pair-key*.patch"
       - "client/base-patches/*pair*.patch"
-      - "client/base-patches/0227-*.patch"
+      - "client/base-patches/022[5-8]-*.patch"
       - "client/tools/encrypt_pair.py"
       - "client/tools/pack_client.py"
       - "client/tools/check_client_leaks.py"
@@ -70,7 +72,7 @@ jobs:
             libboost-system-dev libboost-filesystem-dev libluajit-5.1-dev libphysfs-dev libssl-dev libzip-dev zlib1g-dev libbz2-dev \
             libglew-dev libgl1-mesa-dev libglu1-mesa-dev libegl-dev libx11-dev libxrandr-dev libopenal-dev libvorbis-dev libogg-dev \
             libfreetype-dev libpng-dev libbrotli-dev \
-            xvfb xauth libgl1-mesa-dri ffmpeg
+            xvfb xauth libgl1-mesa-dri ffmpeg strace
           # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
           sudo systemctl stop mariadb || true
           sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
@@ -104,7 +106,7 @@ jobs:
         run: |
           cmake -S game -B game/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUAJIT=ON -DCHAOS_RMLUI=OFF \
             -DPHYSFS_LIBRARY=/usr/lib/x86_64-linux-gnu/libphysfs.so -DOPENAL_LIBRARY=/usr/lib/x86_64-linux-gnu/libopenal.so \
-            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD" -DCHAOS_REQUIRE_PAIR_KEY=ON \
+            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD" -DCHAOS_REQUIRE_PAIR_KEY=ON -DCHAOS_HARDEN_RUNTIME=ON \
             -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/chaos/client/tools/chaos_hardening.cmake" -DCHAOS_OBFUSCATE=ON
           cmake --build game/build
           n=0

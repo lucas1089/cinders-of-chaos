@@ -43,6 +43,8 @@ workflow saiu um arquivo vazado (`client/tools/pair_watermark.py read`). Ela nã
 - **Trava do processo no Windows.** Overlays que se injetam no jogo (gravação, chat de voz, contador de FPS) podem
   parar de aparecer. Gravar a tela inteira continua funcionando. O dump completo de uma queda não sai mais. O log do
   cliente continua.
+- **Teclados antigos no Windows.** A trava recusa um jeito antigo de outros programas entrarem no jogo. Alguns teclados
+  de idiomas asiáticos e leitores de mouse antigos usam esse jeito. Acentos do português não dependem dele.
 - **Antivírus.** Alguns antivírus estranham um processo que mexe no próprio DACL. Se um jogador relatar alerta, o log
   do cliente mostra o passo `p=` do sinal do guarda.
 - **Trava no Linux.** O jogo fica "não despejável". `gdb` e `strace` do mesmo usuário não se ligam mais. Uma queda não
@@ -50,6 +52,13 @@ workflow saiu um arquivo vazado (`client/tools/pair_watermark.py read`). Ela nã
 - **Play Integrity.** Aparelho com root, ROM própria ou emulador pode falhar no "aparelho íntegro". Por isso o padrão
   é `mode = "log"`: veja o log alguns dias antes de passar para `enforce`. Erro do Google ou falta de resposta nunca
   barram.
+
+## Teste com jogadores (O1142)
+
+`client-hardened-test.yml` pega o cliente de um pacote publicado e troca só o `Chaos.exe` por um com a proteção ligada. O
+resultado sai na release `clienttest-N`. Antes de publicar, o workflow abre os dois clientes no Windows e confere que outro
+programa pode pedir a memória do cliente comum e não pode pedir a do protegido. Os passos do teste e o critério para ligar
+estão em [SEGURANCA.md](SEGURANCA.md), seção 6.
 
 ## Onde ver o estado
 

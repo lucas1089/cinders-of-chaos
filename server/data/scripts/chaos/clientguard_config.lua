@@ -16,4 +16,9 @@ Chaos.clientGuard = {
 	-- connection states of player:getClientGuard() that must say hello: checked by the engine (or let in after a log line
 	-- in log mode). "bypass" (staff from a staff IP), "none" (guard off) and "failed" are not checked.
 	checkedStates = { pending = true, verified = true, logged = true },
+	-- O1142: one line per login of a client built with the runtime protection (client base patches 0225, 0226), in the
+	-- guard's own log (14 days, server/deploy/chaos.logrotate); chaos-ctl.sh hardening-status counts them. Only reported,
+	-- nobody is refused by it. false: no line. "" as the file: no line either.
+	logProtected = true,
+	logFile = "data/logs/clientguard.log",
 }

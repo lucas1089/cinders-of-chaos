@@ -152,7 +152,9 @@
 #                               package's chaos_hardening.json): client_build, release_id (the pair watermark), pair_key,
 #                               pair_watermark, key_masked, anti_debug, process_lock, obfuscate, play_integrity on|off;
 #                               then the server's Play Integrity switch (playintegrity_config.lua enabled, mode,
-#                               verifier set yes|no) and whether the Google key file is there (never its content)
+#                               verifier set yes|no) and whether the Google key file is there (never its content);
+#                               protected_* (O1142): the logins of clients with the runtime protection in the guard log of
+#                               the last 14 days: logins, characters, days, builds, verdicts, lock steps that failed; no name
 #   admin-desktop-releases      the JSON list of the admin-desktop-v* releases of the repository (tag_name, draft, assets
 #                               with name and size) for the desktop admin app's self-update (O530: the app has no token)
 #   admin-desktop-asset-url TAG NAME
@@ -6587,9 +6589,9 @@ print(hmac.new(k, b"chaos-pair-fingerprint/v1", hashlib.sha256).hexdigest()[:16]
     [ $# -le 1 ] || die "hardening-status [FILE]"
     hsfile=${1:-$(setting CHAOS_SITE_DIR /var/www/chaos)/updates/live/hardening.json}
     hskey=${CHAOS_PLAY_INTEGRITY_KEY:-/etc/chaos/play_integrity.json}
-    python3 -I - "$hsfile" "$SERVER/data/scripts/chaos/playintegrity_config.lua" "$hskey" <<'PY'
+    python3 -I - "$hsfile" "$SERVER/data/scripts/chaos/playintegrity_config.lua" "$hskey" "$SERVER/data/logs/clientguard.log" <<'PY'
 import json, os, re, sys
-path, cfg, key = sys.argv[1:4]
+path, cfg, key, logfile = sys.argv[1:5]
 print("file=" + path)
 measures = ("pair_key", "pair_watermark", "key_masked", "anti_debug", "process_lock", "obfuscate", "play_integrity")
 try:
@@ -6621,6 +6623,27 @@ try:
     print("server_play_integrity_verifier=%s" % ("yes" if val("verifier").strip('"') else "no"))
 except OSError:
     print("server_play_integrity=unknown (no playintegrity_config.lua in the server folder)")
+# O1142: the logins of clients with the runtime protection, from the guard log (14 days; clientguard.lua logProtected)
+import glob, gzip
+line = re.compile(r"^\[ClientGuard\] (\d{4}-\d\d-\d\d) [\d:]+ protected character=(.+?) build=(\d+) platform=(\w+) now=(\S+) worst=(\S+) lock=(\S+)$")
+rows = []
+for f in sorted(glob.glob(glob.escape(logfile) + "*")):
+    try:
+        with (gzip.open if f.endswith(".gz") else open)(f, "rt", encoding="utf-8", errors="replace") as fh:
+            rows += [m.groups() for m in map(line.match, (l.rstrip("\n") for l in fh)) if m]
+    except (OSError, EOFError):
+        print("protected_unreadable=" + os.path.basename(f))
+print("protected_logins=%d" % len(rows))
+if rows:
+    count = lambda word: sum(1 for r in rows if r[5].split(":")[0] == word)
+    print("protected_characters=%d" % len({r[1] for r in rows}))
+    print("protected_days=%d" % len({r[0] for r in rows}))
+    print("protected_last=%s" % max(r[0] for r in rows))
+    print("protected_builds=%s" % ",".join(sorted({"%s:%s" % (r[3], r[2]) for r in rows})))
+    for word in ("clean", "suspect", "debugger"):
+        print("protected_%s=%d" % (word, count(word)))
+    failed = sorted({s[:-1] for r in rows for s in r[6].split(",") if s.endswith("-")})
+    print("protected_lock_failed=%d%s" % (sum(1 for r in rows if "-" in r[6]), " (%s)" % ",".join(failed) if failed else ""))
 print("play_integrity_key=%s" % ("yes mode=%o" % (os.stat(key).st_mode & 0o777) if os.path.isfile(key) else "no"))
 PY
     ;;

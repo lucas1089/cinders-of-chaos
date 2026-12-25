@@ -174,4 +174,36 @@ timers[2].fn(1002) -- logged out meanwhile: nothing
 eq(#failures, 2, "nothing for a player gone")
 os.time = realTime -- luacheck: ignore
 
+-- ---------------------------------------------------------------- the runtime protection's report (O1142)
+local function guarded(guard, platform)
+	return { action = "hello", data = { build = 55, modules = 90, platform = platform or "windows", guard = guard } }
+end
+eq(G.protectedLine(guarded("h=1;v=clean;w=suspect:timing;p=dacl+,extpoints-")),
+	"build=55 platform=windows now=clean worst=suspect:timing lock=dacl+,extpoints-", "a protected client")
+eq(G.protectedLine(guarded("h=1;v=clean;w=clean;p=", "beos")), "build=55 platform=other now=clean worst=clean lock=none", "no lock")
+eq(G.protectedLine(guarded("h=0;v=clean;w=clean;p=")), nil, "a client without the protection")
+eq(G.protectedLine(guarded("h=1;v=clean;w=clean;p=dacl+\n[ClientGuard] forged")), nil, "no second line")
+eq(G.protectedLine(guarded("h=1;v=clean;w=clean;p=" .. ("a"):rep(200))), nil, "too long")
+eq(G.protectedLine(guarded(nil)), nil, "an older client")
+eq(G.protectedLine(nil), nil, "not a message")
+local path = os.tmpname()
+cfg = Chaos.clientGuard -- clientguard.lua read the config again
+cfg.logFile = path
+local function logged()
+	local f = assert(io.open(path)); local t = f:read("*a"); f:close(); return t
+end
+local g = newPlayer(1010, info("verified", "enforce", 55))
+function g:getName() return "Tester One" end
+events.ChaosClientGuardLogin.onLogin(g)
+decoded.lock = guarded("h=1;v=clean;w=clean;p=dacl+")
+events.ChaosClientGuardHello.onExtendedOpcode(g, 190, "lock")
+events.ChaosClientGuardHello.onExtendedOpcode(g, 190, "lock")
+eq(select(2, logged():gsub("\n", "")), 1, "one line a login")
+eq(logged():find("^%[ClientGuard%] %d+%-%d+%-%d+ %d+:%d+:%d+ protected character=Tester One build=55 platform=windows now=clean worst=clean lock=dacl%+\n$") ~= nil, true, "the line")
+cfg.logProtected = false
+events.ChaosClientGuardLogin.onLogin(g)
+events.ChaosClientGuardHello.onExtendedOpcode(g, 190, "lock")
+eq(select(2, logged():gsub("\n", "")), 1, "switched off")
+os.remove(path)
+
 print("clientguard_test: " .. checks .. " checks OK")
