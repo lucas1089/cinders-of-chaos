@@ -516,7 +516,7 @@ Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e le
 - **Guardar:** a peça entra no lote aberto do próximo par (`Montar objeto`). Chão e parede também viram pincel em `Minhas`, no editor de mapas. `Desfazer` tira tudo.
 - **Personagem ou monstro:** o botão abre a base humana no Refinar, em `Criar variação`.
 
-O corte foi conferido em duas respostas reais guardadas em `art_import/nb3_tests`. Chão e parede só foram testados com respostas de mentira, até o primeiro envio de verdade.
+O corte foi conferido em quatro respostas reais guardadas em `art_import/nb3_tests`: itens, decoração, chão e parede. Os quatro chãos passam em todas as medidas. Uma parede muito escura passa em 10 a 12 de 17, porque a medida espera mais brilho e mais cores do que o tema pede: decida pela figura.
 Código: `core/maker_store.py`, `core/maker_art.py` (textura e paredes), `static/spritemaker.js`, `spritemaker_test.py`. As criações ficam em `out/maker/`.
 
 ### Revisar, decorar por regras e o ateliê (O1116)

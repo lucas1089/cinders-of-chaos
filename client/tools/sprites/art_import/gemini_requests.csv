@@ -237,3 +237,10 @@ The weapon or staff is held by the same hand in every frame, whole and the same 
 What to change: the crimson trim, runes and lantern glow become emerald green; the robe stays dark.
 Everything not named here stays as drawn, with the same colours.
 Dark, low key body colours with one saturated accent colour on the edges. Hard pixels, few colours, no blur, no text, no background, no grid lines."
+2026-12-25,gemini-nano-banana-3,,85ebe5e750b621d7a069f44b5650bec0534200f8663be0bfad394d42a545e97f,words only,"Create one square pixel art sheet with exactly 4 square floor textures in a 2 x 2 grid, with wide flat magenta #FF00FF gaps between them and round them. Each texture is a square of 80 x 80 pixels, seen straight from above, flat, without perspective, evenly lit, and the pattern goes on past every side, so it has no border, no frame and no centre piece. Small detail that reads at 32 pixels a tile. They are 4 different designs of this floor: lajes de cripta gastas, com rachaduras e musgo escuro nas juntas.
+Crisp clustered pixel shading, hard square pixels, no antialiasing, no blur.
+Dark fantasy, low key body colours with one saturated accent colour. No text, no letters, no frames, no grid lines."
+2026-12-25,gemini-nano-banana-3,,d6b3821482dd356ca05c5b86d7d05b3314063e9cf6afac6294cf4cbb954848d9,words only,"Create one square pixel art sheet with exactly 4 square wall textures in a 2 x 2 grid, with wide flat magenta #FF00FF gaps between them and round them. Each texture is a square of 80 x 80 pixels: the face of a wall seen straight from the front, flat, without perspective, evenly lit, and the pattern goes on past every side, so it has no base, no top, no border and no frame. Bricks or stones 8 to 16 pixels long. They are 4 different designs of this wall: blocos de pedra negra de fortaleza, com veios finos de brasa.
+Crisp clustered pixel shading, hard square pixels, no antialiasing, no blur.
+Colours, dark to bright: #070102, #370a0b, #2d1008, #5f1e0d, #71331f, #ab250e, #d44512, #e35c18, #f5941c, #fdb51d.
+Dark fantasy, low key body colours with one saturated accent colour. No text, no letters, no frames, no grid lines."
