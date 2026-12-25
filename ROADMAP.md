@@ -1,6 +1,6 @@
 # Cinders of Chaos roadmap
 
-- F1. A exploração, as viagens e a caminhada comum dos bots reconhecem rotas circulares e aceitam desvios por casas novas. A campanha preserva interrupções perto dos NPCs e deixa de contar oscilações de posição, perda de leitura ou recuperação do mesmo nível como avanço. Em situação crítica, um grupo de cinco ou mais atacantes pode provocar mais um recuo pelo caminho já percorrido. A simulação com monstros alcançou os 270 destinos. A sobrevivência em combate ainda depende do teste em servidor.
+- F1. A exploração, as viagens e a caminhada comum dos bots reconhecem rotas circulares e aceitam desvios por casas novas. Ao trocar de região, o planejador aceita a mesma distância final de uma casa usada pela caminhada. Isso evita até 40 chamadas ao mesmo destino. A campanha preserva interrupções perto dos NPCs e deixa de contar oscilações de posição, perda de leitura ou recuperação do mesmo nível como avanço. Em situação crítica, um grupo de cinco ou mais atacantes pode provocar mais um recuo pelo caminho já percorrido. A simulação com monstros alcançou os 270 destinos. A sobrevivência em combate ainda depende do teste em servidor.
 
 - F1. No [lote isolado do Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51802867597), 13 de 15 personagens receberam o crédito de Velkara. Um morreu e outro parou ao não alcançar o Gambler. Agora o bot registra o bloqueio temporário desse vendedor opcional e continua a verificação da botica. Fuga, desconexão e ausência confirmada de rota ainda interrompem a viagem.
 

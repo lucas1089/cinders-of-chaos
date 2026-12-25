@@ -12430,6 +12430,8 @@ a walking retreat. Health and nearby enemies still do. The supply role stays unc
 resumes when shield upkeep resumes.
 Exploration, ordinary walks and journey checks track visited tiles per path. Two consecutive revisits
 trigger a new route decision. Coordinates from the server take precedence over estimated steps.
+The final leg of a planned trip accepts the same one-tile arrival radius as the engine path,
+on the destination floor and in its connected region. This avoids repeating the last request up to 40 times.
 The campaign watch retains eight recent progress positions for the current objective. Missing reads,
 repeated positions and regaining the same level do not restart the timer. A confirmed level gain or
 kill credit clears that history. Flee and disconnect results take priority over NPC proximity.
