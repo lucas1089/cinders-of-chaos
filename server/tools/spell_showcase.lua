@@ -67,11 +67,11 @@ local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
 local function layout(id, take)
   local axis = axes[take]
   local x, y = axis[1], axis[2]
-  local d = id == 382 and 4 or id == 265 and 3 or 2
+  local d = id == 382 and 3 or 2
   local points = {{d*x,d*y}}
   if chainSize[id] then
     points[2], points[3] = {4*x,0}, {2*x,-2*y}
-    if chainSize[id] == 4 then points[4] = {-x,-3*y} end
+    if chainSize[id] == 4 then points[4] = {-x,-2*y} end
   end
   return points
 end

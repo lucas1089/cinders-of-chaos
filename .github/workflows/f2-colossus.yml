@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   video:
-    name: F2 diagonal casts
+    name: F2 diagonal casts with matched evidence
     runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image
     timeout-minutes: 240
     env:

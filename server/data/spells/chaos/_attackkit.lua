@@ -452,7 +452,7 @@ function A.cast(key, creature, variant)
 
 	if spec.shape == "single" then
 		if key == "anvil_toss" or key == "skeletal_volley" then
-			addEvent(landing, ChaosSpellShapes.flightMs(pos, tpos), key, tpos.x, tpos.y, tpos.z, dir)
+			addEvent(landing, key == "anvil_toss" and 600 or 520, key, tpos.x, tpos.y, tpos.z, dir)
 		else
 			burst(tpos, spec, dir)
 			burst2(tpos, spec)
@@ -663,7 +663,7 @@ function A.castShape(key, player, variant, spec, effect)
 				local cpos = c:getPosition()
 				if key == "hawk_dive" then
 					if i > 1 then shot(player, spec, cpos, prev) end
-					addEvent(landing, S.flightMs(i == 1 and pos or prev, cpos), key, cpos.x, cpos.y, cpos.z)
+					addEvent(landing, 600, key, cpos.x, cpos.y, cpos.z)
 				elseif i > 1 and spec.shot then
 					ChaosSpell.vshoot(prev, cpos, spec.shot, spec.shot, const(SHOT_FALLBACK[spec.ctype], "CONST_ANI_ARROW"))
 				end
