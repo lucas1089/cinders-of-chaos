@@ -2390,6 +2390,20 @@ for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
 
 
 eq([t['shop']['mana_target'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [300, 500], 'extra stock only on the Act I trip')
+# The Well Ghoul and the walk to Ysolde consumed all 300 mana potions in run 51693635214.
+for bank, room, orders in [(8448, 200, [100, 28]), (2000, 200, []), (2049, 200, []),
+                            (2050, 200, [1]), (8448, 80, [80]), (50000, 300, [100, 100])]:
+    walker = Seller(Map(), 'Prologue')
+    walker.mana_role = lambda: 'shield'
+    walker.visits = []
+    walker.bag = dict(slots=4, free=room * 270, bank=bank)
+    walker.inventory = [(100, 300)] * 2 + [(100, 300 + sum(orders[:i+1])) for i in range(len(orders))]
+    report = {}
+    asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop'], report))
+    eq([order[1] for _, order in walker.visits], orders, 'prologue return orders fit gold and capacity')
+    eq(report.get('after', report['before']), (100, 300 + sum(orders)), 'count delivered prologue stock')
+    ok(walker.bag['bank'] >= W.GEAR_KEEP, 'the prologue leaves the expense reserve')
+
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
 for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
                                (36999, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:

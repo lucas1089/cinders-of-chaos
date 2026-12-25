@@ -582,7 +582,10 @@ def story_plan(world, start_act=0, end_act=None):
                 # Act I still has the descent to Grael and the return trip.
                 # Acts II-VI hunt and fight above level 80 with more mana a minute: 600, 700, then 800 (the bag's cap stops it first).
                 departure['shop'] = dict(vendors['apothecary'], mana_target=mana_target(index))
-                if index == 1:
+                if index == 0:
+                    # Run 51693635214 ran dry between the Well Ghoul and the Act I quest giver.
+                    departure['shop'].update(shield_reserve=500, prologue=True)
+                elif index == 1:
                     # Run 51680016384: 8 of 15 bots fled for lack of potions, often on the way back for gear.
                     departure['shop']['shield_reserve'] = 800
                 if 'loot_buyer' in vendors:
@@ -1226,10 +1229,21 @@ async def camp_potions(io, ex, state, shop, record):
     record['potions'] = list(names)
     # Extra stacks use only spare gold. The setup balance and the mandatory refill stay the same.
     reserve_target = shop.get('shield_reserve', mana_target) if shield_bot(bot_of(io)) else mana_target
-    keep = STORY_GEAR_GOLD + GEAR_KEEP
+    keep = GEAR_KEEP if shop.get('prologue') else STORY_GEAR_GOLD + GEAR_KEEP
+
+    def extra_amount(stage, want):
+        # Before the first equipment trip even a fraction of a stack matters.
+        plain = POTION_TIERS['mana'][0]
+        if not shop.get('prologue'):
+            return want if can_buy_mana(stage, want, plain, keep) else 0
+        bag = record.get(stage + '_bag', {})
+        if not bag.get('slots'):
+            return 0
+        return max(0, min(want, ((gold_of(bag) or 0) - keep) // plain[3], bag.get('free', 0) // plain[4]))
+
     if before and mana_target <= before[1] < reserve_target:
         amount = 100 - before[1] % 100
-        if not can_buy_mana('before', amount, POTION_TIERS['mana'][0], keep):
+        if not extra_amount('before', amount):
             reserve_target = mana_target
     enough = shop.get('enough') or (100, reserve_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
     if not before or (story_health(bot_of(io), before[0]) >= enough[0] and before[1] >= enough[1]):
@@ -1316,6 +1330,10 @@ async def camp_potions(io, ex, state, shop, record):
             # Price each reserve independently after the preceding delivery.
             usable = potion_ids(level)['mana']
             protected = keep if target_mp > mana_target else 0
+            if protected:
+                amount = extra_amount(previous, amount)
+                if amount <= 0:
+                    break
             reserve = next((r for r in reversed(POTION_TIERS['mana'])
                             if r[1] in usable and can_buy_mana(previous, amount, r, protected)), None)
             if not reserve:
@@ -1327,7 +1345,7 @@ async def camp_potions(io, ex, state, shop, record):
             record[stage + '_window'] = bool(order and order.get('window'))
             record[stage] = record['after'] = await stock(stage)
             record['after_bag'] = record.get(stage + '_bag', {})
-            if not record[stage + '_window'] or record['after'] != (held[0], target_mp):
+            if not record[stage + '_window'] or record['after'] != (held[0], held[1] + amount) or held[1] + amount < target_mp:
                 break
             previous = stage
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
