@@ -541,8 +541,9 @@ class EditorStore:
     def _backup(self, name: str, label: str) -> None:
         folder = self._dir(name)
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        dst = folder / "backups" / f"{stamp}-{re.sub(r'[^A-Za-z0-9_]+', '_', label)[:30]}"
-        dst.mkdir(parents=True, exist_ok=True)
+        same = [b["n"] for b in self.backups(name) if b["when"] == stamp]  # saves of one second never share a folder
+        dst = folder / "backups" / f"{stamp}-{max(same, default=-1) + 1:03d}-{re.sub(r'[^A-Za-z0-9_]+', '_', label)[:30]}"
+        dst.mkdir(parents=True)
         for p in folder.iterdir():
             if p.is_file() and p.suffix in (".otbm", ".xml", ".json"):
                 shutil.copy2(p, dst / p.name)
@@ -552,11 +553,11 @@ class EditorStore:
     def backups(self, name: str) -> List[Dict[str, Any]]:
         folder = self._dir(name) / "backups"
         out = []
-        for p in sorted(folder.iterdir(), reverse=True) if folder.is_dir() else []:
-            m = re.fullmatch(r"(\d{8}-\d{6})-(\w*)", p.name)
+        for p in folder.iterdir() if folder.is_dir() else []:
+            m = re.fullmatch(r"(\d{8}-\d{6})-(?:(\d{3})-)?(\w*)", p.name)  # older backups have no number
             if m and p.is_dir():
-                out.append({"id": p.name, "when": m.group(1), "label": m.group(2), "size": sum(f.stat().st_size for f in p.iterdir())})
-        return out
+                out.append({"id": p.name, "when": m.group(1), "n": int(m.group(2) or 0), "label": m.group(3), "size": sum(f.stat().st_size for f in p.iterdir())})
+        return sorted(out, key=lambda b: (b["when"], b["n"], b["id"]), reverse=True)
 
     def restore(self, name: str, backup: str) -> Dict[str, Any]:
         n = clean_name(name)
@@ -565,9 +566,10 @@ class EditorStore:
         folder = self._dir(n)
         src = ensure_under(folder / "backups" / backup, folder / "backups")
         doc = self._read_set(src / f"{n}.otbm")
+        held = {p.name: p.read_bytes() for p in src.iterdir() if p.is_file()}  # the next line may drop the oldest backup, this one
         self._backup(n, "antes_de_restaurar")
-        for p in src.iterdir() if src.is_dir() else []:
-            shutil.copy2(p, folder / p.name)
+        for file, raw in held.items():
+            _atomic(folder / file, raw)
         for left in ("journal.jsonl", "recover.jsonl"):  # they belong to the version that was put aside
             (folder / left).unlink(missing_ok=True)
         return self._install(n, *doc, False)
