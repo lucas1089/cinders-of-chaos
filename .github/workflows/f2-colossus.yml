@@ -1,5 +1,5 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 Colossus Rebound - blue heater shield
+name: F2 Colossus Rebound - blue shield on the original trajectory
 on:
   push:
     branches: [media/colossus-rebound-192365d]
