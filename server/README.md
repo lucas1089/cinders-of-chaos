@@ -46188,6 +46188,16 @@ seria barrado. Em `mode = "log"`, só registra. Em `enforce`, quem falha recebe 
 erro do Google ou "unavailable" não barram (`refuseUnavailable = false`): uma queda do Google não tira ninguém do
 jogo.
 
+**Teste da proteção (O1142).** `client-hardened-test.yml` (manual; em pull request só constrói e confere) publica
+`clienttest-N`: o cliente Windows de um `winpkg-N` com o `Chaos.exe` recompilado do mesmo commit com
+`-DCHAOS_HARDEN_RUNTIME=ON`. Nunca um `winpkg-N`, porque a VPS pega o mais novo deles. Abre por `jogar-teste.bat`, sem
+atualização. `tools/ci/hardened_client.py check` abre o cliente comum e o protegido no Windows e pede, como um programa
+qualquer do mesmo usuário, o direito de ler a memória: o primeiro permite, o segundo recusa com erro 5. No Linux,
+`pair-key-live.yml` faz o login com a proteção e a criptografia juntas, confere a memória fechada em cada abertura e a
+recusa do login sob um tracer. No servidor, `clientguard.lua` grava uma linha `protected` por entrada de um cliente protegido
+no `clientguard.log` (`logProtected`, 14 dias) e `hardening-status` soma as linhas em `protected_*`, sem nomes. As palavras
+são do próprio cliente: servem para achar falso positivo, não para punir.
+
 **Limites honestos.**
 - Um administrador do Windows, o root do Linux ou um driver de kernel ainda lê toda a memória. Também esconde o
   depurador ou tira o teste do exe. Isto só sobe a barra para quem usa ferramentas comuns.

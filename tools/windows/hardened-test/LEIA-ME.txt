@@ -1,0 +1,31 @@
+Cinders of Chaos: teste da proteção do jogo aberto
+==================================================
+
+Obrigado por ajudar. Este é o jogo normal, com uma proteção a mais ligada. Ela dificulta que outro programa mexa no jogo
+enquanto ele está aberto. Queremos saber se ela atrapalha algum jogador honesto. Você usa a sua conta de sempre.
+
+Como abrir
+1. Extraia o zip inteiro em uma pasta nova, por exemplo C:\Cinders-Teste. Não extraia por cima do jogo instalado.
+2. Abra jogar-teste.bat. Não abra o CindersLauncher.exe nem o Chaos.exe desta pasta.
+3. Jogue como sempre, por uma semana, com os programas que você costuma deixar abertos.
+
+Esta cópia não se atualiza sozinha. Para voltar ao jogo normal, feche este e abra o launcher de sempre.
+As suas configurações são as mesmas nas duas cópias.
+
+O que observar
+- O jogo abre, entra e continua aberto por horas.
+- Gravação ou transmissão de tela.
+- Chat de voz, com e sem o painel por cima do jogo.
+- Contador de FPS e programas da placa de vídeo.
+- Antivírus: algum aviso, ou o arquivo foi apagado.
+- Teclado, acentos, mouse com programa próprio e controle.
+- Alt+Tab, tela cheia, dois monitores e suspender o computador.
+
+Já esperamos que um painel desenhado por cima do jogo possa sumir. Gravar a tela inteira deve continuar funcionando.
+
+O que mandar para a equipe
+- Versão do Windows, placa de vídeo e antivírus.
+- O programa que falhou e a versão dele.
+- O que aconteceu e a hora.
+- Se o mesmo problema acontece no jogo normal.
+Se nada falhou, conte isso também. Não mande senha nem o arquivo do jogo para ninguém.

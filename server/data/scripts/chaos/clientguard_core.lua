@@ -52,6 +52,23 @@ function G.hello(pid, msg, cfg)
 	return true
 end
 
+-- O1142: what a client with the runtime protection says about itself, or nil for any other client. The client's own
+-- words, so only these shapes are taken: verdict now and worst (clean, suspect:WHY, debugger:WHY), lock steps "name+" or
+-- "name-". Example: "build=55 platform=windows now=clean worst=clean lock=dacl+,extpoints+"
+function G.protectedLine(msg)
+	local d = type(msg) == "table" and msg.action == "hello" and msg.data
+	if type(d) ~= "table" or type(d.guard) ~= "string" or #d.guard > 120 then
+		return nil
+	end
+	local now, worst, lock = d.guard:match("^h=1;v=([%l:,]+);w=([%l:,]+);p=([%l%+%-,]*)$")
+	if not now then
+		return nil
+	end
+	local platform = (d.platform == "windows" or d.platform == "linux" or d.platform == "android") and d.platform or "other"
+	return string.format("build=%d platform=%s now=%s worst=%s lock=%s", math.floor(tonumber(d.build) or 0), platform, now,
+		worst, lock ~= "" and lock or "none")
+end
+
 -- the reason when the hello is overdue (once), else nil
 function G.expire(pid, now, cfg)
 	local w = G.watch[pid]

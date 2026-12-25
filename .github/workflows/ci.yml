@@ -2344,6 +2344,7 @@ jobs:
           python3 -I client/tools/check_client_leaks_test.py
           shellcheck tools/ci/pair_login.sh
           luajit -bl tools/ci/pair_login.lua > /dev/null
+          python3 -I tools/ci/hardened_client_test.py   # the test client of the runtime protection (O1142); the build: client-hardened-test.yml
           # the game through the WebSocket bridge (O1136): the stand-in for the edge, the words the live run reads; the run: tunnel-live.yml
           shellcheck tools/ci/tunnel_live.sh
           luajit -bl tools/ci/tunnel_login.lua > /dev/null

@@ -12,7 +12,9 @@
 #               the end of the server console and of the client guard log (cut the same way)
 # Cases: `nokey` and `wrongkey` are refused with a message on the screen and never get in; `key` and `again` enter the game and
 # draw the map, `again` with no restart after the wrong key. `relog1` to `relog6`
-# log the same character in again. Needs Xvfb, ffmpeg.
+# log the same character in again. The client has the runtime protection (O1142): each start must log its lock and keep its
+# memory closed to another program of this user; `traced` starts it under a tracer: refused with a message, no key asked for.
+# Needs Xvfb, ffmpeg, strace; not as root (root may read any process).
 set -euo pipefail
 
 CLIENT=${1:?client dir} ENVF=${2:?env file} KEYDIR=${3:?key dir} PAIR=${4:?pair} KEYFILE=${5:?key file} OUT=${6:?out dir}
@@ -21,6 +23,7 @@ W=1280 H=720 DISPLAY_NUM=${PL_DISPLAY:-98}
 if ! [ -x "$CLIENT/chaos-client" ] || ! [ -f "$CLIENT/chaos.pack" ]; then echo "no packed client in $CLIENT" >&2; exit 2; fi
 if ! [ -f "$ENVF" ] || ! [ -f "$KEYFILE" ] || ! [ -d "$KEYDIR" ]; then echo "env file, key file or key folder missing" >&2; exit 2; fi
 if [ -e "$KEYDIR/$PAIR" ]; then echo "the key folder must be empty at the start" >&2; exit 2; fi
+if [ "$(id -u)" = 0 ]; then echo "not as root: root may read any process" >&2; exit 2; fi
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd) CLIENT=$(cd "$CLIENT" && pwd)
 WORK=$(mktemp -d)
@@ -54,11 +57,12 @@ redact() {
 }
 
 BAD=0
+START=()   # what the client is started through (the tracer of `traced`)
 printf '# Login with an encrypted sprite pair\n\n| Case | Verdict | What the client said |\n|---|---|---|\n' > "$OUT/report.md"
 
 # run_case NAME enter|refuse [REGEX]: one start of the client; the refusal must match REGEX (English or pt-BR)
 run_case() {
-  local name=$1 want=$2 text=${3:-} log="$WORK/$1.log" pid still=0 why="" said colours=0
+  local name=$1 want=$2 text=${3:-} log="$WORK/$1.log" pid still=0 why="" said colours=0 mem=unasked guard=clean
   (
     set -a
     # shellcheck disable=SC1090
@@ -68,13 +72,15 @@ run_case() {
     export CHAOS_LOOTTOUR=1 CHAOS_UPDATE_OFF=1 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null HOME="$WORK/home-$name"
     mkdir -p "$HOME"
     cd "$CLIENT"
-    exec ./chaos-client
+    exec ${START[@]+"${START[@]}"} ./chaos-client
   ) > "$log" 2>&1 &
   pid=$!
   PIDS+=("$pid")
   for _ in $(seq 1 800); do
     if [ "$still" = 0 ] && grep -q 'pairlogin: still' "$log" 2>/dev/null; then
       ffmpeg -nostdin -loglevel error -y -f x11grab -draw_mouse 0 -video_size "${W}x${H}" -i "$DISPLAY.0" -frames:v 1 "$OUT/$name.png" || true
+      # opening it is the question; nothing is read
+      if { : < "/proc/$pid/mem"; } 2>/dev/null; then mem=open; elif [ -d "/proc/$pid" ]; then mem=closed; fi
       still=1
     fi
     kill -0 "$pid" 2>/dev/null || break
@@ -86,6 +92,10 @@ run_case() {
   said=$(grep -oE 'pairlogin: (refused|entered|done|error).*' "$OUT/$name.log" | head -n 3 | tr '\n' ' ' || true)
   grep -q "pairlogin: before pair $PAIR waiting true loaded false required true" "$log" \
     || why="$why; the client did not wait for the key of pair $PAIR"
+  if [ "${#START[@]}" -gt 0 ]; then guard='debugger:tracer'; fi
+  grep -q "Runtime guard: $guard (release build)" "$log" || why="$why; the runtime guard did not say $guard"
+  grep -q 'Process lock: nodump+' "$log" || why="$why; the process lock was not taken"
+  [ "$mem" = closed ] || why="$why; its memory is $mem to another program"
   if [ "$want" = enter ]; then
     grep -q 'pairlogin: entered .* loaded true' "$log" || why="$why; it did not enter the game"
     grep -q 'pairlogin: done ok' "$log" || why="$why; it did not end ok"
@@ -123,6 +133,10 @@ run_case again enter
 # 3 of 7 logins in a row lost the connection to the server's packet limit (O1129): the same character comes back six more
 # times, and the log names what ended a session
 for i in 1 2 3 4 5 6; do run_case "relog$i" enter; done
+# -D: the tracer is the one in the background, the client keeps the process id
+START=(strace -D -qq -e trace=none -o /dev/null)
+run_case traced refuse "A debugger is attached|depurador conectado"
+START=()
 
 if [ -f "$SERVER_LOG" ]; then redact "$SERVER_LOG" | tail -n 200 > "$OUT/server.log"; fi
 if [ -f "$GUARD_LOG" ]; then redact "$GUARD_LOG" | tail -n 100 > "$OUT/clientguard.log"; fi

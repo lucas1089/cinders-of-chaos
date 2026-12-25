@@ -292,7 +292,9 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   versão (`release_id`: build e execução do workflow), chave mascarada, antidepurador, trava do processo, flags de
   compilação, Play Integrity; e a chave da Play Integrity do servidor (`playintegrity_config.lua`: ligada, modo,
   verificador) e se o arquivo da conta de serviço do Google existe (nunca o conteúdo). Botão novo: precisa do APK novo
-  (Config > Atualização do app). server/README.md "Raising the cost of a memory dump (O828)".
+  (Config > Atualização do app). server/README.md "Raising the cost of a memory dump (O828)". As linhas `protected_*`
+  contam as entradas com o cliente de teste da proteção nos últimos 14 dias, sem nomes (O1142, docs/SEGURANCA.md seção 6).
+  Elas precisam só do servidor atualizado, não de um APK novo.
 - **Par do cliente** (`client-pair show | set N`, aba Comandos > cartão Par do cliente > Ver / Gravar): grava no `config.lua` (`chaosClientPair`) o par de sprites do cliente já publicado. O
   Atualizar servidor só instala os itens de um par novo (par 55: globos e brasa; par 56: armas de punho novas e as armas acima
   do nível 800) depois de gravar o número do par, depois de publicar a atualização do cliente. Número menor que o gravado é
