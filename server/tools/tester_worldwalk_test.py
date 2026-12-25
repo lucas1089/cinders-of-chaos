@@ -1401,6 +1401,39 @@ eq(how, 'foot', 'the bot follows the rest of the route after a gap opens')
 eq((st['routes'].get('pack_progress'), st['routes']['replans']), (1, 0), 'reaching the waypoint uses no extra plan')
 
 
+# An exhausted wait budget at one point must not follow the bot through the whole zone.
+old_watch, old_beside, old_wait = W.TE.walk_watch, W.pack_beside, W.wait_pack
+try:
+    async def delayed_group(io, ex, world, target, near):
+        if io.waits <= W.PACK_WAITS:
+            return 'stuck'
+        return await old_watch(io, ex, world, target, near)
+
+    async def beside(*args):
+        return True
+
+    async def still_fighting(io, state, router, wp):
+        io.waits += 1
+        # Progress made during a fight, short of the waypoint.
+        io.pos = (io.pos[0] + io.advance, io.pos[1], io.pos[2])
+        return 'still'
+
+    W.TE.walk_watch, W.pack_beside, W.wait_pack = delayed_group, beside, still_fighting
+    for advance in (0, W.STUCK_TILES):
+        groups = GapIO(pr, (2, 5, 7))
+        groups.waits, groups.advance = 0, advance
+        how, st = asyncio.run(walk_once(pr, groups, far_target(y=5)))
+        eq(groups.waits, W.PACK_WAITS + int(bool(advance)), 'bound waits per location')
+        eq(how == 'foot', bool(advance), 'a second group after real movement has its own waits')
+finally:
+    W.TE.walk_watch, W.pack_beside, W.wait_pack = old_watch, old_beside, old_wait
+
+low_stock = GapIO(pr, (4, 5, 7), creatures=many)
+low_stock.walk_halt = lambda: low_stock.clock >= W.PACK_POLL
+eq(asyncio.run(W.wait_pack(low_stock, W.new_state([], {}), pr)), 'fled', 'a supply break interrupts a fight wait')
+eq(low_stock.clock, W.PACK_POLL, 'replan for the shop on the first low read')
+
+
 class RefusedGap(GapIO):
     async def walk(self, steps):
         return 0, 0

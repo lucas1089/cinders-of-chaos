@@ -12405,6 +12405,10 @@ walk. Read the starting and ending positions in the JSON rows. This checks
 navigation at a chosen level. Story flags, leveling, boss kills and rewards
 need separate gameplay checks.
 
+When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change
+or eight tiles of observed movement, the next group gets a fresh local allowance. The overall route cap stays in effect.
+A supply warning breaks the wait so the hunt can recheck the bag and walk to the shop.
+
 Both continuous modes pause briefly under attack. The bot saves enough
 mana for a heal when choosing attacks and refreshing the shield, and
 does not cast its attack rotation on quiet stretches. These rules apply to

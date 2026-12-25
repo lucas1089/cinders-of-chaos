@@ -2257,9 +2257,12 @@ async def wait_pack(io, state, router, wp=None):
     rs = route_stats(state)
     rs['pack_waits'] = rs.get('pack_waits', 0) + 1
     t0 = io.now()
+    halt = getattr(io, 'walk_halt', None)
     while io.now() - t0 < PACK_WAIT:
+        if halt and halt():
+            return 'fled'
         await io.sleep(PACK_POLL)
-        if not io.alive() or fled_since(io, t0):
+        if not io.alive() or fled_since(io, t0) or (halt and halt()):
             return 'fled'
         if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
             continue   # O1047: stepped back from the pack and came in again
@@ -2304,6 +2307,7 @@ async def walk_route(io, ex, state, t, near):
     how = 'far'
     avoid = set()
     k, plans, packs, queues = 0, REPLANS, 0, 0
+    pack_at = None
     while k < plans:
         k += 1
         here = await where(io)
@@ -2384,11 +2388,17 @@ async def walk_route(io, ex, state, t, near):
                         if hasattr(io, 'retreat_if_due'):
                             await io.retreat_if_due()
                         break
+                # Replanning can clear one group and reach a different one without wait_pack seeing the gap.
+                # Bound repeated waits at the same spot separately from the route-wide PACK_MAX.
+                if packs and at is not None and (at[2] != pack_at[2] or cheb(at, pack_at) >= STUCK_TILES):
+                    packs = 0
                 if (how in PACK_HOW and packs < PACK_WAITS and plans - REPLANS < PACK_MAX and at is not None
                         and await pack_beside(io, router, at)):
                     # O1011: a monster pack round the bot: the engine's search leaves no way (live runs 49142230795 / 49163868206:
                     # among the Werelionesses at 41020,41052,7 and the Elder Bloodjaws at 41776,40701,5, "no path" to a waypoint 2
                     # tiles off, every try). The bot fights where it stands (its rotation, the helper's aim) and plans again after
+                    if not packs:
+                        pack_at = at
                     got = await wait_pack(io, state, router, wp if door is None else None)
                     if got == 'fled':
                         return 'fled'
