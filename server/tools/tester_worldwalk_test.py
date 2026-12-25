@@ -3822,6 +3822,27 @@ finally:
     W.continuous_leg, W.camp_supplies, W.potion_stock = original
     W.CROWD.clear()
 
+# A lost bag read must not switch off both potion watches for the next hunt.
+_saved_stock = W.potion_stock
+try:
+    async def _lost_read(io, record, stage):
+        return _reads.pop(0)
+    W.potion_stock = _lost_read
+    for _last in [None, (100, 300)]:
+        _reads = [None, _last]
+        _hunter = GrindShop(Map(), 'Missing', at=(1004, 1004, 7))
+        _hunter.mana_role = lambda: 'shield'
+        _result, _, _held = asyncio.run(W.credit_supplies(_hunter, _hunter, W.new_state([], {}), dict(gated2[2]), {}, None))
+        eq((_result, _held, _reads), ('foot' if _last else 'credit stock unavailable', _last, []), 'retry the patrol count once')
+    _reads = [None, None]
+    _hunter = GrindShop(Map(), 'Missing', at=(1004, 1004, 7))
+    _hunter.mana_role = lambda: 'shield'
+    _where = _hunter.pos
+    _result = asyncio.run(W.level_gate(_hunter, _hunter, W.new_state([], {}), dict(gated2[2]), {}))
+    eq((_result, _hunter.pos, _reads), ('grind stock unavailable', _where, []), 'do not pull another pack with unknown stock')
+finally:
+    W.potion_stock = _saved_stock
+
 # a boss the server credited counts wherever the fight ended (review of #870): the bot walks back, and a way back that fails is no lost act
 original = (W.continuous_leg, W.story_credit, W.potion_stock, W.story_tree)
 try:

@@ -715,9 +715,9 @@ async def credit_supplies(io, ex, state, t, record, dry):
     if not shop or t['kind'] == 'boss':
         return 'foot', dry, None
     read = {}
-    held = await potion_stock(io, read, 'credit')
-    if not held:
-        return 'foot', dry, held
+    held = await hunt_stock(io, read, 'credit')
+    if held is None:
+        return 'credit stock unavailable', dry, None
     record['held'] = list(held)   # the step's last field read (potion_flow)
     bot = bot_of(io)
     move = restock_move(held, gold_of(read.get('credit_bag')), dry, io.now(), getattr(bot, 'level', None), shield_bot(bot))
@@ -1037,6 +1037,14 @@ def potion_rows_named(shop, names):
     return tuple(rows.get(str(n).lower()) for n in names)
 
 
+async def hunt_stock(io, record, stage):
+    """A missing read disables both watches. Retry once before deciding whether to hunt."""
+    held = await potion_stock(io, record, stage)
+    if held is None and io.alive():
+        held = await potion_stock(io, record, stage)
+    return held
+
+
 async def potion_stock(io, record, stage):
     """Read the actual bag, not the number of use packets sent: (health potions, mana potions) of every tier the level drinks"""
     ids = potion_ids(getattr(bot_of(io), 'level', None))
@@ -1149,15 +1157,16 @@ async def _level_gate(io, ex, state, t, record, name, key):
         held = None
         if t.get('restock'):
             read = {}
-            held = await potion_stock(io, read, 'grind')
-            if held:
-                record['held'] = list(held)
-            move = restock_move(held, gold_of(read.get('grind_bag')), dry, io.now(), lv, shield_bot(bot)) if held else 'hunt'
+            held = await hunt_stock(io, read, 'grind')
+            if held is None:
+                return 'grind stock unavailable'
+            record['held'] = list(held)
+            move = restock_move(held, gold_of(read.get('grind_bag')), dry, io.now(), lv, shield_bot(bot))
             if move in ('health', 'shield'):
                 return 'grind %s potions out' % move   # the trip just made could not fill it: the gate ends here, not in the pack
-            if held and not restock_low(held):
+            if not restock_low(held):
                 dry = state['dry'] = None
-            if move == 'trip' or (held and not dry and gear_due(t['restock'], state, bot)):
+            if move == 'trip' or (not dry and gear_due(t['restock'], state, bot)):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.pop('held', None)   # the trip now owns this read
                 record.setdefault('restocks', []).append(trip)
