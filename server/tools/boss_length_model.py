@@ -108,6 +108,11 @@ CAMPAIGN_BOSSES = (('the_well_ghoul.xml', 'the well ghoul', 15, 150, 0.85), ('gr
                    ('threnmaw_the_endless.xml', 'threnmaw the endless', 2000, 150, 0.85),
                    ('noctivar_the_last_horizon.xml', 'noctivar the last horizon', 2500, 150, 0.85))
 CAMPAIGN_SECONDS = (120, 180)   # the task's window: the solo kill of the median class at the zone level, mechanics included
+# the bosses of a hunt with a fight of their own (O1102, O1146): file under monsters/chaos and the key of its profile. The pace layer and H skip
+# them, so the game's health is the file's x the engine's level factor; the `ref` of the profile is that health, the file's heal and today's
+# damage. The kill time of the median class alone is held to HUNT_SECONDS, no plan of its own
+HUNT_BOSSES = (('hollow_rider.xml', 'hollow rider'), ('vharzul_the_verdant_eye.xml', 'vharzul the verdant eye'))
+HUNT_UPTIME, HUNT_SECONDS = 0.85, (120, 240)
 # the pocket bosses (O704): the planned fight of the five world bosses in a pocket for the median class at the pocket's level
 POCKET_SECONDS = (300, 200)   # alone, five characters (boss_mechanics_config.lua pocket.seconds)
 POCKET_PLAYERS = 5            # the pocket's party (pocketboss_config.lua party.max)
@@ -409,6 +414,10 @@ def derive():
         print('  %-24s level %3d, %d s: file health %.0f (fight %.0f), damage %.0f a second' % (
             fname, level, seconds, campaign_health(level, seconds, uptime), campaign_health(level, seconds, uptime) * level_factor(level),
             one_target(level)))
+    print('\nhunt bosses (the median class alone):')
+    for fname, profile in HUNT_BOSSES:
+        level, health, heal = hunt_boss(fname)
+        print('  %-28s level %3d: health in the game %.0f, heals %.0f a second, %.0f s' % (fname, level, health, heal, hunt_seconds(level, health, heal)))
     pn = pocket_numbers()
     solo, extra = pocket_plan(pn['worldLevel'], pn['pocket']['heal'])
     print('\npocket bosses (level %d, %d s alone / %d s for five, heal %d a second): health %.0f, perExtra %.3f (committed %s / %s)' % (
@@ -603,6 +612,7 @@ def problems():
         if abs(got_heal / heal - 1) > 0.01:
             bad.append('arena boss %s: its healing defense heals %.0f a second, the model has %d' % (fname, got_heal, heal))
     bad.extend(campaign_problems(heal_tol))
+    bad.extend(hunt_problems())
     bad.extend(pocket_problems())
     for name, v in zip(('uber', 'raid'), committed_refdps()):
         # a damage number of today's model: held in the run of today only (see D.dps above)
@@ -647,6 +657,40 @@ def campaign_problems(heal_tol=0.0):
                 bad.append('act boss %s: ref %s is %s, it must be %.0f' % (profile, what, got, exp))
         if ref[1] != 0:
             bad.append('act boss %s: ref heal is %s, it must be 0' % (profile, ref[1]))
+    return bad
+
+
+def hunt_boss(fname):
+    """(level, health in the game, heal a second) of a hunt boss's file: the engine's level is the middle of <level>, the health x its factor"""
+    text = read(os.path.join(CHAOS_MONSTERS, fname))
+    lo, hi = map(int, re.search(r'<level min="(\d+)" max="(\d+)"', text).groups())
+    level = (lo + hi) // 2
+    return level, int(re.search(r'<health now="\d+" max="(\d+)"', text).group(1)) * level_factor(level), xml_heal(text)
+
+
+def hunt_seconds(level, health, heal):
+    return health / (one_target(level) * HUNT_UPTIME - heal)
+
+
+def hunt_problems():
+    """the hunt bosses (O1146): the profile's ref is the health the game gives, and the fight is no blink and no wall"""
+    bad = []
+    for fname, profile in HUNT_BOSSES:
+        level, health, heal = hunt_boss(fname)
+        with SU.forced(True):      # the game of today: the spell upgrades are on, and H skips these bosses
+            secs = hunt_seconds(level, health, heal)
+        if not HUNT_SECONDS[0] <= secs <= HUNT_SECONDS[1]:
+            bad.append('hunt boss %s: %.0f s for the median class alone at level %d, outside %d-%d s' % ((profile, secs, level) + HUNT_SECONDS))
+        ref = committed_arena(profile)
+        if ref is None:
+            bad.append('hunt boss %s: no profile with a ref in boss_mechanics_config.lua' % profile)
+            continue
+        with SU.forced(False):
+            today_dps = one_target(level)
+        for what, got, exp, tol in (('health', ref[0], health, 0.002), ('heal', ref[1], heal, 0.02), ('dps', ref[2], today_dps, 0.015),
+                                    ('uptime', ref[3], HUNT_UPTIME, 0.001), ('players', ref[4], 1, 0.001)):
+            if abs(got / float(exp) - 1) > tol:
+                bad.append('hunt boss %s: ref %s is %s, it must be %.0f' % (profile, what, got, exp))
     return bad
 
 

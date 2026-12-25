@@ -19117,7 +19117,8 @@ Things of the owner's licensed monster and tile kit in the client pair 27 trial 
 Owner requests 2026-10-28: the owner's AutoSprite demon in the game as a boss with its own loot and a rare spawn, in the Embergut
 Rift; then two hunt monsters that fit the game. All three live in the Embergut Rift (levels 560-675).
 - **Vharzul the Verdant Eye** (`data/monster/monsters/chaos/vharzul_the_verdant_eye.xml`): level 690-710 (the planner allows a boss
-  up to 1.5x the band's top), 96,000 health, 32,000 experience, boss flag (never paced). Melee and a claw rake (physical), a green
+  up to 1.5x the band's top), 96,000 health in the file (593,280 in the game: the engine's level factor; about 3:45 for the median class
+  alone, `boss_length_model.py` HUNT_BOSSES, O1146), 32,000 experience, boss flag (never paced). Melee and a claw rake (physical), a green
   gaze at range (earth), a fire burst around it, a slow; heals; strong to fire and earth, weak to ice and holy. Loot like the
   Hollow Rider's (crystal and platinum coins, royal helmet, dragon shield, golden armor and legs, terra mantle, medusa shield,
   boots of haste) with more coins. Stock look 35 until the switch.
