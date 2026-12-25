@@ -2437,6 +2437,17 @@ for bank, room, orders in [(8448, 200, [100, 28]), (2000, 200, []), (2049, 200, 
     eq(report.get('after', report['before']), (100, 300 + sum(orders)), 'count delivered prologue stock')
     ok(walker.bag['bank'] >= W.GEAR_KEEP, 'the prologue leaves the expense reserve')
 
+# Run 51702539255: the Mystic learned its shield between the first bag read and Veyra.
+walker = Seller(Map(), 'NewShield')
+walker.visits = []
+walker.bag = dict(slots=44, free=1737170, bank=20808)
+walker.inventory = [(100, n) for n in (99, 78, 100, 200, 300, 400, 454)]
+walker.mana_role = lambda: 'shield' if len(walker.inventory) <= 5 else 'caster'
+report = {}
+asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop'], report))
+eq(report['after'], (100, 454), 'newly learned shield counts at the counter')
+eq(walker.bag['bank'], 2008, 'the last 54 doses spend only the surplus')
+
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
 for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
                                (36999, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:

@@ -1239,7 +1239,10 @@ async def camp_potions(io, ex, state, shop, record):
     record['mana_target'] = mana_target
     record['potions'] = list(names)
     # Extra stacks use only spare gold. The setup balance and the mandatory refill stay the same.
-    reserve_target = shop.get('shield_reserve', mana_target) if shield_bot(bot_of(io)) else mana_target
+    def current_target():
+        return shop.get('shield_reserve', mana_target) if shield_bot(bot_of(io)) else mana_target
+
+    reserve_target = current_target()
     keep = GEAR_KEEP if shop.get('prologue') else STORY_GEAR_GOLD + GEAR_KEEP
 
     def extra_amount(stage, want):
@@ -1280,7 +1283,8 @@ async def camp_potions(io, ex, state, shop, record):
     held = await stock('shop')
     if held and io.alive():
         record['at_shop'] = held
-        # Combat on the way to the shop may have unlocked another tier.
+        # Combat on the way to the shop can unlock the shield as well as a new tier.
+        reserve_target = record['shop_target'] = current_target()
         level = getattr(bot_of(io), 'level', None)
         hp, mp = max(0, 100 - story_health(bot_of(io), held[0])), max(0, 100 - held[1])
         # run 50965396987: a level 128 bot asked for 100 great mana potions (12,000) with 2,506 in the bank and the NPC sold none;
