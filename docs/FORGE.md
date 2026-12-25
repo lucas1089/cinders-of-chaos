@@ -247,6 +247,7 @@ e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (
   - **Luta por fases:** as fases, os golpes e os ajudantes de um chefe numa linha do tempo, com a luta jogada pelas regras do servidor (O1080).
   - **Testar no jogo:** um servidor local com o que foi editado e o cliente no lugar (O1076).
   - **Testar com robôs:** robôs com a força da classe típica andam pelo mapa ou lutam com o monstro, e um relatório diz o que acharam (O1148).
+  - **Jogadores:** o que os jogadores fazem de verdade, colado do app admin: mortes no mapa, caçadas vazias, chefes que ninguém vence, magias sem uso (O1149).
   - **Publicar:** o que mudou, as checagens, o commit, o envio e o PR em rascunho (O1077).
 - **Na Forge, estúdio visual de revisão, exportação e refinamento iterativo:**
   1. **Catálogo visual com fluxo de aprovação:** campo de busca por nome, slug, tag ou categoria; chips com contadores (`Todos`, `✓ Aprovados`, `✗ Desaprovados`, `Pendentes`); filtro de categoria, botão `Agrupar` e `+ Categoria`. Cada cartão mostra miniatura, nome, `slug`, tag de categoria, **4 amostras de cor da paleta dominante**, rodapé técnico (`Base: <ref>` · `✓ 0 rosa` zero vazamento `#FF00FF` · **âncora `(x, y)`** ex.: `(63,63)` / pé · selo **`sprite_gate.py` PASS/FAIL** e `lean`), botões rápidos de **`Copiar` ID/caminho** e 4 ações rápidas (`✓ Aprovar`, `✗ Desaprovar`, `✎ Renomear/Categoria`, `🗑 Excluir`).

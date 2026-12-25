@@ -51,7 +51,7 @@ end
 -- ---------------------------------------------------------------- the hour in memory
 function K.newAcc(hour)
 	return {hour = hour, hunt = {}, online = {}, onlineSamples = 0, boss = {}, deaths = {}, casts = {}, economy = {},
-		area = {}, class = {}}
+		area = {}, class = {}, place = {}, fight = {}}
 end
 
 local function bucket(map, key, make)
@@ -225,6 +225,33 @@ function K.addDamage(acc, band, voc, amount)
 	return true
 end
 
+-- O1149: a death or hunting seconds on the map square of a position (cell tiles wide). No character is kept.
+function K.addPlace(acc, pos, cell, deaths, secs)
+	deaths, secs = floor(tonumber(deaths) or 0), floor(tonumber(secs) or 0)
+	if not pos or (deaths <= 0 and secs <= 0) then
+		return false
+	end
+	local cx, cy, z = floor(pos.x / cell), floor(pos.y / cell), floor(pos.z)
+	local b = bucket(acc.place, cx .. "|" .. cy .. "|" .. z, function()
+		return {cx = cx, cy = cy, z = z, deaths = 0, secs = 0}
+	end)
+	b.deaths = b.deaths + deaths
+	b.secs = b.secs + secs
+	return true
+end
+
+-- O1149: what happened with a boss: "seen" (it appeared), "kills" (it died), "fallen" (it killed a character)
+function K.addFight(acc, boss, what)
+	local b = bucket(acc.fight, boss, function()
+		return {boss = boss, seen = 0, kills = 0, fallen = 0}
+	end)
+	if b[what] == nil or what == "boss" then
+		return false
+	end
+	b[what] = b[what] + 1
+	return true
+end
+
 -- ---------------------------------------------------------------- labels
 local function clip(s, n)
 	s = tostring(s or "")
@@ -310,9 +337,13 @@ K.SCHEMA = {
 	-- O397: hunting samples per hunt (players: distinct characters of the hour; a daily row: character-hours)
 	area = {keys = {{"area", "varchar(64)"}, {"band", "varchar(12)"}}, sums = {"players", "hunt_seconds", "kills"}},
 	-- O398: deaths and damage dealt to monsters per level band and class
-	class = {keys = {{"band", "varchar(12)"}, {"voc", "smallint"}}, sums = {"deaths", "damage"}}
+	class = {keys = {{"band", "varchar(12)"}, {"voc", "smallint"}}, sums = {"deaths", "damage"}},
+	-- O1149, daily = true: written straight into the row of the day (span 'd'), never rolled up, kept as long as the
+	-- hourly rows of the others
+	place = {daily = true, keys = {{"cx", "smallint"}, {"cy", "smallint"}, {"z", "tinyint"}}, sums = {"deaths", "hunt_seconds"}},
+	fight = {daily = true, keys = {{"boss", "varchar(64)"}}, sums = {"seen", "kills", "fallen"}}
 }
-K.ORDER = {"hunt", "online", "boss", "deaths", "casts", "economy", "area", "class"}
+K.ORDER = {"hunt", "online", "boss", "deaths", "casts", "economy", "area", "class", "place", "fight"}
 
 local function cols(s)
 	local out = {}
@@ -402,6 +433,14 @@ local function rowsOf(name, acc)
 				rows[#rows + 1] = {b.band, b.voc, b.deaths, b.damage}
 			end
 		end
+	elseif name == "place" then
+		for _, b in pairs(acc.place) do
+			rows[#rows + 1] = {b.cx, b.cy, b.z, b.deaths, b.secs}
+		end
+	elseif name == "fight" then
+		for _, b in pairs(acc.fight) do
+			rows[#rows + 1] = {b.boss, b.seen, b.kills, b.fallen}
+		end
 	end
 	-- a stable order (tests, and the same statement for the same hour)
 	table.sort(rows, function(a, b)
@@ -419,7 +458,7 @@ local function rowsOf(name, acc)
 end
 K.rowsOf = rowsOf
 
--- one INSERT per table with rows (span 'h', at = acc.hour); esc(s) quotes a string for SQL
+-- one INSERT per table with rows (span 'h', at = acc.hour; a daily table: span 'd', the day); esc(s) quotes a string for SQL
 function K.flushSql(acc, tables, esc, maxRows)
 	local out = {}
 	maxRows = maxRows or 200
@@ -433,7 +472,7 @@ function K.flushSql(acc, tables, esc, maxRows)
 		for first = 1, #rows, maxRows do
 			local values = {}
 			for i = first, math.min(#rows, first + maxRows - 1) do
-				local v = {"'h'", tostring(floor(acc.hour))}
+				local v = s.daily and {"'d'", tostring(K.dayOf(acc.hour))} or {"'h'", tostring(floor(acc.hour))}
 				for _, x in ipairs(rows[i]) do
 					v[#v + 1] = type(x) == "number" and string.format("%d", x) or esc(x)
 				end
@@ -454,29 +493,33 @@ function K.rollupSql(tables, hourlyBefore, dailyBefore)
 	for _, name in ipairs(K.ORDER) do
 		local s = K.SCHEMA[name]
 		local t = tables[name]
-		local keys, sel, names = {}, {}, {"`span`", "`at`"}
-		for _, k in ipairs(s.keys) do
-			keys[#keys + 1] = "`" .. k[1] .. "`"
-			sel[#sel + 1] = "`" .. k[1] .. "`"
-			names[#names + 1] = "`" .. k[1] .. "`"
+		if s.daily then
+			out[#out + 1] = string.format("DELETE FROM `%s` WHERE `span` = 'd' AND `at` < %d", t, hourlyBefore)
+		else
+			local keys, sel, names = {}, {}, {"`span`", "`at`"}
+			for _, k in ipairs(s.keys) do
+				keys[#keys + 1] = "`" .. k[1] .. "`"
+				sel[#sel + 1] = "`" .. k[1] .. "`"
+				names[#names + 1] = "`" .. k[1] .. "`"
+			end
+			for _, c in ipairs(s.sums) do
+				sel[#sel + 1] = string.format("SUM(`%s`)", c)
+				names[#names + 1] = "`" .. c .. "`"
+			end
+			for _, c in ipairs(s.min or {}) do
+				sel[#sel + 1] = string.format("COALESCE(MIN(NULLIF(`%s`, 0)), 0)", c)
+				names[#names + 1] = "`" .. c .. "`"
+			end
+			for _, c in ipairs(s.max or {}) do
+				sel[#sel + 1] = string.format("MAX(`%s`)", c)
+				names[#names + 1] = "`" .. c .. "`"
+			end
+			out[#out + 1] = string.format("INSERT INTO `%s` (%s) SELECT 'd', `at` - `at` %% 86400 AS `day`, %s FROM `%s` " ..
+				"WHERE `span` = 'h' AND `at` < %d GROUP BY `day`, %s ON DUPLICATE KEY UPDATE %s", t, table.concat(names, ", "),
+				table.concat(sel, ", "), t, hourlyBefore, table.concat(keys, ", "), updateClause(s))
+			out[#out + 1] = string.format("DELETE FROM `%s` WHERE `span` = 'h' AND `at` < %d", t, hourlyBefore)
+			out[#out + 1] = string.format("DELETE FROM `%s` WHERE `span` = 'd' AND `at` < %d", t, dailyBefore)
 		end
-		for _, c in ipairs(s.sums) do
-			sel[#sel + 1] = string.format("SUM(`%s`)", c)
-			names[#names + 1] = "`" .. c .. "`"
-		end
-		for _, c in ipairs(s.min or {}) do
-			sel[#sel + 1] = string.format("COALESCE(MIN(NULLIF(`%s`, 0)), 0)", c)
-			names[#names + 1] = "`" .. c .. "`"
-		end
-		for _, c in ipairs(s.max or {}) do
-			sel[#sel + 1] = string.format("MAX(`%s`)", c)
-			names[#names + 1] = "`" .. c .. "`"
-		end
-		out[#out + 1] = string.format("INSERT INTO `%s` (%s) SELECT 'd', `at` - `at` %% 86400 AS `day`, %s FROM `%s` " ..
-			"WHERE `span` = 'h' AND `at` < %d GROUP BY `day`, %s ON DUPLICATE KEY UPDATE %s", t, table.concat(names, ", "),
-			table.concat(sel, ", "), t, hourlyBefore, table.concat(keys, ", "), updateClause(s))
-		out[#out + 1] = string.format("DELETE FROM `%s` WHERE `span` = 'h' AND `at` < %d", t, hourlyBefore)
-		out[#out + 1] = string.format("DELETE FROM `%s` WHERE `span` = 'd' AND `at` < %d", t, dailyBefore)
 	end
 	out[#out + 1] = "COMMIT"
 	return out

@@ -134,6 +134,20 @@ check(sql2:find("INSERT INTO `chaos_telemetry_area`", 1, true) and sql2:find("IN
 	"the new tables are written")
 check(not sql2:find("101", 1, true) and not sql2:find("102", 1, true), "no character id in the new rows")
 
+-- O1149: map squares and boss fights
+local acc3 = K.newAcc(1791000000)
+check(K.addPlace(acc3, {x = 1105, y = 1102, z = 8}, 8, 1, 0) and K.addPlace(acc3, {x = 1111, y = 1103, z = 8}, 8, 0, 300), "a death and hunting time in one square")
+check(K.addPlace(acc3, {x = 1112, y = 1103, z = 8}, 8, 1, 0) and K.addPlace(acc3, {x = 1112, y = 1103, z = 9}, 8, 1, 0), "the next square and the next floor")
+check(not K.addPlace(acc3, {x = 1, y = 1, z = 7}, 8, 0, 0) and not K.addPlace(acc3, nil, 8, 1, 0), "nothing without a death, time or a place")
+eq(table.concat(K.rowsOf("place", acc3)[1], ","), "138,137,8,1,300", "place row")
+eq(#K.rowsOf("place", acc3), 3, "three squares")
+check(K.addFight(acc3, "Grimjaw", "seen") and K.addFight(acc3, "Grimjaw", "seen") and K.addFight(acc3, "Grimjaw", "fallen"), "a boss seen twice")
+check(not K.addFight(acc3, "Grimjaw", "boss") and not K.addFight(acc3, "Grimjaw", "x"), "only the three counters")
+eq(table.concat(K.rowsOf("fight", acc3)[1], ","), "Grimjaw,2,0,1", "fight row")
+local sql3 = table.concat(K.flushSql(acc3, cfg.tables, esc), "\n")
+check(sql3:find("INSERT INTO `chaos_telemetry_place` (`span`, `at`, `cx`, `cy`, `z`, `deaths`, `hunt_seconds`) VALUES ('d', 1790985600, 138, 137, 8, 1, 300)", 1, true), "the row of the day: " .. sql3:sub(1, 200))
+check(sql3:find("('d', 1790985600, 'Grimjaw', 2, 0, 1)", 1, true), "the boss row of the day")
+
 eq(K.killerOf({player = true}), "a player", "PvP: never a name")
 eq(K.killerOf({monster = "Cinder Imp"}), "Cinder Imp", "a monster")
 eq(K.killerOf(nil), "environment", "no killer")
@@ -141,7 +155,9 @@ eq(K.killerOf(nil), "environment", "no killer")
 -- ------------------------------------------------------------------ rollup, schema
 local roll = K.rollupSql(cfg.tables, 1790985600, 1700000000)
 eq(roll[1], "START TRANSACTION", "rollup in a transaction"); eq(roll[#roll], "COMMIT", "committed at the end")
-eq(#roll, 2 + 3 * 8, "copy, delete hourly, delete old daily per table")
+eq(#roll, 2 + 3 * 8 + 2, "copy, delete hourly, delete old daily per table; one delete for the two daily tables")
+local rolls = table.concat(roll, "\n")
+check(rolls:find("DELETE FROM `chaos_telemetry_place` WHERE `span` = 'd' AND `at` < 1790985600", 1, true) and not rolls:find("INTO `chaos_telemetry_place`", 1, true), "O1149: a daily table is only cut, at the hourly limit")
 check(roll[2]:find("SELECT 'd', `at` - `at` % 86400 AS `day`", 1, true), "daily rows at the day start")
 check(roll[2]:find("WHERE `span` = 'h' AND `at` < 1790985600 GROUP BY `day`, `band`, `voc`", 1, true), "hunt grouped: " .. roll[2])
 check(roll[3] == "DELETE FROM `chaos_telemetry_hunt` WHERE `span` = 'h' AND `at` < 1790985600", "hourly rows deleted after the copy")
@@ -240,7 +256,7 @@ local function mkMonster(id, typeName)
 	function m:isMonster() return true end
 	function m:getMaster() return self.master end
 	function m:getName() return self.typeName end
-	function m:getType() local n = self.typeName; return {name = function() return n end} end
+	function m:getType() local n = self.typeName; return {name = function() return n end, isBoss = function() return n == "Grimjaw" end} end
 	function m:getPosition() return {x = 5000, y = 5000, z = 7} end
 	function m:getDamageMap() return self.map end
 	function m:registerEvent(n) self.events[n] = true end
@@ -313,9 +329,11 @@ eq(K.count(T.acc.boss), 1, "refused runs and other boards are not bosses")
 local boss = mkMonster(9001, "Grimjaw")
 cbs.onSpawn(boss, boss:getPosition(), false, false)
 check(boss.events.ChaosTelemetryBossHit, "a tracked boss gets the first-hit event at spawn")
+check(boss.events.ChaosTelemetryBossFall and T.acc.fight.Grimjaw.seen == 1, "O1149: a boss that appeared")
 local imp = mkMonster(9002, "Cinder Imp")
 cbs.onSpawn(imp, imp:getPosition(), false, false)
 check(not imp.events.ChaosTelemetryBossHit, "an ordinary monster does not")
+check(not imp.events.ChaosTelemetryBossFall and K.count(T.acc.fight) == 1, "O1149: an ordinary monster is no boss fight")
 local hitEv = events.ChaosTelemetryBossHit
 local a, b2 = hitEv.onHealthChange(boss, imp, 50, 1, 0, 0, 0)
 check(a == 50 and b2 == 1 and T.firstHit[9001] == nil, "a monster's hit does not start the clock; damage unchanged")
@@ -335,6 +353,8 @@ ChaosBossSpawns.onDeath(boss, players[1], players[1])
 local gj = T.acc.boss["Grimjaw|2"]
 check(gj and gj.kills == 1 and gj.total == 95, "map boss: two players, 95 s")
 check(T.firstHit[9001] == nil, "the clock is dropped at the death")
+events.ChaosTelemetryBossFall.onDeath(boss, nil, players[1], players[1])
+eq(T.acc.fight.Grimjaw.kills, 1, "O1149: the boss fell")
 
 -- economy hooks
 check(ChaosRespec.pay(players[1], 500) == true and ChaosRespec.pay(players[1], 5000) == false, "respec pays as before")
@@ -368,6 +388,14 @@ for key in pairs(T.acc.deaths) do deathKeys[#deathKeys + 1] = key end
 table.sort(deathKeys)
 eq(table.concat(deathKeys, ";"), "100-299|Rift|a player;300-499|Ashen Caves|Cinder Imp;300-499|near Saltgrave|a player",
 	"deaths: area and killer, a summon's master is a player, no names")
+
+-- O1149: the squares: a death in the open, none in an instance; the hunting time of the sample above
+local sq = T.acc.place["138|137|8"]
+check(sq and sq.deaths == 1 and sq.secs == 300, "O1149: hunting time and the death on the same square")
+eq(K.count(T.acc.place), 2, "O1149: the death in the rift has no square of the map")
+death.onDeath(players[2], nil, boss, boss)
+eq(T.acc.fight.Grimjaw.fallen, 1, "O1149: a character the boss killed")
+T.acc.class["100-299|11"].deaths = T.acc.class["100-299|11"].deaths - 1
 
 local cd = T.acc.class["300-499|4"]
 check(cd and cd.deaths == 2, "O398: deaths per class")

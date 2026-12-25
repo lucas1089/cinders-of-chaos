@@ -467,6 +467,7 @@ class PlayStore:
                 old.unlink()
             log = self.root / "logs" / "server.log"
             self.game = self._spawn([str(self.engine(self.server))], self.server, log, self._env())
+            self._remember(up=True)  # said now: a Forge closed while the server starts finds it again and can stop it
             for _ in range(360):
                 text = log.read_text(encoding="utf-8", errors="replace")
                 if "Server Online" in text and port_open(LOGIN_PORT):
@@ -477,7 +478,6 @@ class PlayStore:
                 time.sleep(0.5)
             else:
                 raise PlayError("O servidor de teste não respondeu em três minutos. Veja o registro.")
-            self._remember(up=True)
 
     # ------------------------------------------------------------ talking to the running game
     def ask(self, wants: List[Dict[str, Any]], wait: float = 6.0) -> List[Dict[str, Any]]:

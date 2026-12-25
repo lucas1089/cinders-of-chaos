@@ -39226,6 +39226,22 @@ area, class}`: hourly rows (`span` 'h') for 90 days, then one daily row ('d') ke
 - Both tables are new from O397 / O398: they start empty. The `sql` step or the server start creates them.
 Tests: `tests/telemetry_test.lua` (buckets, rollup, the area and class rows, the mocked engine sample, the damage hook).
 
+## Player data for the Forge (O1149) (`tools/forge_data.py`, `chaos-ctl.sh forge-data`, `telemetry.lua`)
+
+Owner request 2026-12-25 ("Pode fazer todos", 3 of 8): see in the Forge what the players really do.
+
+- **What is new in the telemetry.** Two tables, one row a day (span `d`, never hourly), kept `hourlyDays` (90).
+  - `chaos_telemetry_place`: deaths and hunting seconds per square of `placeCell` (8) tiles and floor. Instances have no square: their rooms are copies.
+  - `chaos_telemetry_fight`: every monster with the boss flag, how often it appeared, fell and killed a character. A boss that leaves without dying only appeared.
+  - Same rules as the rest: testers and staff left out, no id, name or account in a row. Hunting time is the 5 minute sample, given to the square the character stands in then.
+- **The command.** `chaos-ctl.sh forge-data [--days N] [--text]` (default 30, 1 to 90), read only. It prints one line, `FORGE1:CRC32:BASE64:`, a packed JSON. `--text` prints a summary.
+  - Inside: the squares with the most deaths, then the most hunting (at most 5,000, so the line fits the app's copy), every hunt of the map markers with its use, bosses, casts per class, hours played per class and level band, the monsters that kill most, and the name of the world in play. No number of characters.
+- **The apps.** Android: Painel > Saúde do jogo > Copiar para o Forge. Desktop: Jogadores > Saúde do jogo > Dados para o Forge. The Android button needs a new APK.
+- **The Forge.** Tab Jogadores: `tools/forge/README.md` "Jogadores (O1149)".
+- **Install.** The usual update. `sql/chaos_telemetry.sql` and the first start create the tables. The numbers start at the update: a square or a boss from before is not there.
+- **Limits.** The squares belong to the map in play then. After a new world release old squares may lie on moved ground until 90 days pass: choose a period that starts after it.
+- **Tests.** `tests/telemetry_test.lua`, `tools/forge_data_test.py`, `deploy/chaos_ctl_test.py` (test_health_balance).
+
 ## Game health panel (O397) (`tools/game_health.py`, `chaos-ctl.sh game-health`)
 
 **Why.** Owner request: one look at how the game is doing. Online per hour, where new players stop, which hunts are

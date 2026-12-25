@@ -1961,6 +1961,8 @@ jobs:
           python3 -I tools/forge/editor_test.py
           python3 -I tools/forge/lua_form_test.py
           python3 -I tools/forge/play_test.py
+          # what the players did, pasted from the admin app (O1149): the line, the lists, the readings, refusals
+          python3 -I tools/forge/players_test.py
           # robots that play a map or a fight on the Forge's test server (O1148): the helper on a fake game, the typical numbers, the report
           python3 -I tools/forge/robots_test.py
           python3 -I tools/forge/publish_test.py
@@ -2756,6 +2758,8 @@ jobs:
           python3 -I server/tools/newplayer_report_test.py
           # Game health report (game_health_test.py; online per hour, hunts, deaths, gold, funnel, small numbers, O397)
           python3 -I server/tools/game_health_test.py
+          # player data for the Forge (O1149): the SELECT script, the report and the line of chaos-ctl.sh forge-data
+          python3 -I server/tools/forge_data_test.py
           # Season balance report (balance_report_test.py; class table, flags against the median, suggestions, season window, O398)
           python3 -I server/tools/balance_report_test.py
           # Bottom-up build report of the season (season_balance_report_test.py; keystones under 5% of a line, spells no rotation uses, buffs of 10-20%, the top only above +25%, holdings read without Lua, texts; chaos-ctl.sh season-builds in chaos_ctl_test.py; O873)
