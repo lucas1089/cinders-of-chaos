@@ -105,13 +105,22 @@ stop_edge() {
   wait "$EDGE_PID" 2>/dev/null || true
   cat "$WORK/edge.now" >> "$WORK/edge.log"
 }
-last_ip() {
-  local sock name
+sql() {
+  local sock
   sock=$(cat "$UL/run/mariadb.sockpath")
+  mariadb --no-defaults --socket="$sock" -uroot -N chaos -e "$1"
+}
+# the address the server saved with the character when it logged out (0.0.0.0: none in 15 s)
+last_ip() {
+  local name ip=0.0.0.0
   name=$(envvalue CHAOS_LIVE_CHARACTER)
-  # the engine keeps the address in network order, the first part in the lowest byte
-  printf "SELECT CONCAT_WS('.', lastip & 255, (lastip >> 8) & 255, (lastip >> 16) & 255, (lastip >> 24) & 255) FROM players WHERE name = '%s';" "$name" \
-    | mariadb --no-defaults --socket="$sock" -uroot -N chaos
+  for _ in $(seq 1 15); do
+    # the engine keeps the address in network order, the first part in the lowest byte
+    ip=$(sql "SELECT CONCAT_WS('.', lastip & 255, (lastip >> 8) & 255, (lastip >> 16) & 255, (lastip >> 24) & 255) FROM players WHERE name = '$name'")
+    if [ "$ip" != 0.0.0.0 ]; then break; fi
+    sleep 1
+  done
+  printf '%s\n' "$ip"
 }
 
 BAD=0
@@ -120,7 +129,8 @@ printf '# The game through the WebSocket bridge\n\n| Case | Verdict | Ping: samp
 # run_case NAME enter|cut|refuse ws|tcp
 run_case() {
   local name=$1 want=$2 way=$3 log="$WORK/$1.log" pid cut="" why="" said ping
-  [ "$want" = cut ] && cut=1
+  if [ "$want" = cut ]; then cut=1; fi
+  sql "UPDATE players SET lastip = 0 WHERE name = '$(envvalue CHAOS_LIVE_CHARACTER)'"
   (
     set -a
     # shellcheck disable=SC1090
@@ -160,10 +170,12 @@ run_case() {
     local host='127\.0\.0\.1' ip
     [ "$way" = tcp ] || host="wss://$NAME:8443/game"
     grep -qE "tunnel: login host .*, game host $host" "$log" || why="$why; not the address of this case"
-    ip=$(last_ip)
-    echo "$name: the server saw $ip"
-    if [ "$way" = tcp ]; then [ "$ip" = 127.0.0.1 ] || why="$why; the server saw $ip"
-    else [ "$ip" = "$PLAYER_IP" ] || why="$why; the server saw $ip, not the player's $PLAYER_IP"; fi
+    if [ "$want" != cut ]; then   # a cut character stays in the game for a while: nothing saved yet
+      ip=$(last_ip)
+      echo "$name: the server saw $ip"
+      if [ "$way" = tcp ]; then [ "$ip" = 127.0.0.1 ] || why="$why; the server saw $ip"
+      else [ "$ip" = "$PLAYER_IP" ] || why="$why; the server saw $ip, not the player's $PLAYER_IP"; fi
+    fi
   fi
   if [ -z "$why" ]; then
     echo "OK   $name: $said"

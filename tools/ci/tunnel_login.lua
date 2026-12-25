@@ -4,7 +4,7 @@
 --   tunnel: login host H, game host G       the addresses the client uses
 --   tunnel: refused TEXT                    a login that failed, then "box yes|no" (the message is on the screen)
 --   tunnel: entered X,Y,Z                   in the game
---   tunnel: moved X,Y,Z after N ms          the tester teleport to a hunt far away: a new map through the same connection
+--   tunnel: moved X,Y,Z after N ms          the tester teleport from the temple to a hunt: a new map through the same connection
 --   tunnel: ping COUNT MEDIAN P95           the pings the client measured, ms
 --   tunnel: waiting for the cut             (CHAOS_TUNNEL_CUT=1) the script cuts the connection now; then "cut seen N ms"
 --   tunnel: event TIME NAME TEXT            what ended the game or threatened it
@@ -91,7 +91,7 @@ local function position()
   return g_game.isOnline() and g_game.getLocalPlayer() and g_game.getLocalPlayer():getPosition()
 end
 
-local function far(a, b) return a and b and (math.abs(a.x - b.x) > 30 or math.abs(a.y - b.y) > 30) end
+local function far(a, b) return a and b and (a.z ~= b.z or math.abs(a.x - b.x) > 15 or math.abs(a.y - b.y) > 15) end
 
 local pings = {}
 local function pingLine()
@@ -101,32 +101,54 @@ local function pingLine()
   return ('ping %d %d %d'):format(n, at(0.5), at(0.95))
 end
 
-local function play()
-  local from = position()
-  if not from then return T.finish('left the game') end
-  log(('entered %d,%d,%d'):format(from.x, from.y, from.z))
-  connect(g_game, {onPingBack = function(ms) if ms and ms >= 0 then pings[#pings + 1] = ms end end})
+-- a polite way out, so the server saves the character and the address it came from; a fight mark refuses it for a while
+local function leave()
+  ended = nil
+  local asked = 0
+  waitFor(function()
+    if not g_game.isOnline() then return true end
+    if g_clock.millis() - asked >= 3000 then
+      asked = g_clock.millis()
+      g_game.safeLogout()
+    end
+  end, 90000, function() T.finish('ok') end, function() T.finish('no logout in 90 s') end)
+end
+
+local function measured()
+  if not position() then return T.finish('left the game') end
+  log(pingLine())
+  if os.getenv('CHAOS_TUNNEL_CUT') ~= '1' then return leave() end
+  ended = nil
+  local c0 = g_clock.millis()
+  log('waiting for the cut')
+  waitFor(function() return ended end, 90000, function()
+    log(('cut seen %d ms'):format(ended - c0))
+    T.finish('cut')
+  end, function() T.finish('the cut was not seen in 90 s') end, 100)
+end
+
+-- the temple first (a character that was cut may stand anywhere), then the hunt spot and back
+local function travel()
+  local home = position()
+  if not home then return T.finish('left the game') end
   local t0 = g_clock.millis()
   g_game.talk('!tester hunt')
-  waitFor(function() return far(from, position()) end, 30000, function()
+  waitFor(function() return far(home, position()) end, 30000, function()
     local p = position()
     log(('moved %d,%d,%d after %d ms'):format(p.x, p.y, p.z, g_clock.millis() - t0))
     g_game.talk('!tester town')
-    waitFor(function() return position() and not far(from, position()) end, 30000, function()
-      later(35000, function()
-        if not position() then return T.finish('left the game') end
-        log(pingLine())
-        if os.getenv('CHAOS_TUNNEL_CUT') ~= '1' then return T.finish('ok') end
-        ended = nil
-        local c0 = g_clock.millis()
-        log('waiting for the cut')
-        waitFor(function() return ended end, 90000, function()
-          log(('cut seen %d ms'):format(ended - c0))
-          T.finish('cut')
-        end, function() T.finish('the cut was not seen in 90 s') end, 100)
-      end)
-    end, function() T.finish('no way back from the hunt') end)
+    waitFor(function() return position() and not far(home, position()) end, 30000, function() later(35000, measured) end,
+      function() T.finish('no way back from the hunt') end)
   end, function() T.finish('the teleport did not move the character') end, 50)
+end
+
+local function play()
+  local p = position()
+  if not p then return T.finish('left the game') end
+  log(('entered %d,%d,%d'):format(p.x, p.y, p.z))
+  connect(g_game, {onPingBack = function(ms) if ms and ms >= 0 then pings[#pings + 1] = ms end end})
+  g_game.talk('!tester town')
+  later(5000, travel)
 end
 
 local function run(cfg)
