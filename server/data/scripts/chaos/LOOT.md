@@ -41,7 +41,8 @@ The tier comes from `ChaosTierDead[monster:getId()].tier` (set by monster_tiers.
 1. **Extra rolls** (`extraRolls`): magic 1 (chance x0.5), rare 1, legendary 2, boss 2 additional passes (lowered 2026-10-17, README "Chaos loot rate caps") over `MonsterType:getLoot()`
    using the stock chance test `getLootRandom() <= lootData.chance`. Counts: `random(min,max) * levelCountMult(stock
    table, by Monster:getMonsterLevel()) * extraCountMult[tier]`, floor, min 1; non-stackables always 1. The rate
-   scales the chance only (rate x count squared the bonus).
+   scales the chance only (rate x count squared the bonus). Loot Frenzy and World Loot add one more roll; the chance of its
+   coins is x the `coins` factor of the monster's level (`eventRollCoins`, O1134).
    Extra gear gets the stock rarity roll (copied) so it is comparable with stock gear.
 2. **Gear quality**: every top-level corpse item that is gear (weapon/armor/hit/absorb/skill/special stats like the stock
    `hasRelevantStats`, or a quiver of `data/lib/chaos_archery_config.lua`, which has no stats of its type; not ammo, stackable, container, not in `gear.excludedItems` (boats 27797-27802), not a unique

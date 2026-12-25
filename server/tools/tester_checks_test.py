@@ -16742,6 +16742,8 @@ class PathsGame(FakeIO):
                 self.session['endsAt'] = self.now()
             return dict(self.state(), expired='path')
         if command == 'paths expire offer':
+            if self.bug == 'late_coins':   # O1134: a corpse of the hunt pays after the second roll
+                self.money += 716
             self.store['offerUntil'] = self.now() - 1
             return dict(self.state(), expired='offer')
         if command.startswith('gold to '):
@@ -16779,6 +16781,11 @@ class WanderingPaths(unittest.TestCase):
         io = PathsGame()   # the base map: no campaign, nothing to say
         io.answers['campaign reach'] = {'active': False, 'err': 'campaign off'}
         self.assertFalse(any('campaign reach' in f for f in self.go(io).fallbacks))
+
+    def test_coins_that_come_in_late_are_not_a_wrong_price(self):
+        # local run 2026-12-25: "raise on the new offer took 122084 gold, the config price is 122800", 716 gold came in between
+        r = self.go(PathsGame('late_coins'))
+        self.assertEqual(r.status, TX.PASS, r.detail)
 
     def test_a_whole_run_passes(self):
         io = PathsGame()
@@ -16957,6 +16964,13 @@ class WanderingPaths(unittest.TestCase):
         self.assertIn('carries x1.500, the path gives x1.200', f[0])
         f, _, _ = TX.paths_health_problems(during[:1], [{'id': 1, 'max': 1200}], s)
         self.assertIn('1200 maximum health after the path, 1000 before it', f[0])
+        # O1134 (live run 2026-12-25): another member's path walks the same hunt and takes the monster over
+        f, _, seen = TX.paths_health_problems(during[:1], [{'id': 1, 'max': 1500, 'hp': 1.5, 'sid': 8}], s)
+        self.assertEqual((f, seen), ([], 1))
+        f, _, _ = TX.paths_health_problems(during[:1], [{'id': 1, 'max': 1800, 'hp': 1.5, 'sid': 8}], s)
+        self.assertIn('1800 maximum health after the path, 1500 before it', f[0])
+        f, _, _ = TX.paths_health_problems(during[:1], [{'id': 1, 'max': 1200, 'hp': 1.2, 'sid': 7}], s)
+        self.assertEqual(f, ['a is still the path\'s after it ended'])
 
     def test_reward_rule(self):
         cfg = PathsGame.CFG
@@ -16970,6 +16984,12 @@ class WanderingPaths(unittest.TestCase):
         self.assertEqual(f, [], 'the coffer\'s coins are taken out of the rate')
         f, notes = TX.paths_reward_problems({'money': 0}, ok, {'money': 900000}, 60)
         self.assertEqual(f, [], 'under two minutes the rate is reported only')
+        f, notes = TX.paths_reward_problems({'money': 0}, ok, {'money': 900000}, 600)
+        self.assertIn('gold an hour, over 1.5 x the curve', f[0])
+        # O1134: on a day of Loot Frenzy every hunt pays more, so the gold is reported and not judged
+        f, notes = TX.paths_reward_problems({'money': 0}, dict(ok, lootEvent=1.5), {'money': 900000}, 600)
+        self.assertEqual(f, [])
+        self.assertIn('a loot event runs (x1.5): the gold an hour is not judged', notes)
 
 
 class PvpOptIn(unittest.TestCase):

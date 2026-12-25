@@ -1785,6 +1785,11 @@ find). Now:
 - `ChaosLoot.rateMult(ctx)` clamps the final rate (wrapper included) to `maxRate` (3.0). Extra rolls, currency, gems and
   supports all read that value.
 - The rate scales the chance of an extra roll only; the stack count is `extraCountMult x levelCountMult`.
+- **Coins of the event roll (O1134).** Loot Frenzy and World Loot give every monster one extra roll of its stock loot. Its coins are now cut by the
+  `coins` factor of the monster's level, as in the monster's own corpse (`eventRollCoins = "level"`; a number is a share: 1 the rule before, 0 no coins).
+  The roll had no such cut: on a Friday 2,468 ordinary kills of six bots (level 450 to 1000) paid 7.7 times the coins of their corpses. Items, orbs, the rate
+  itself and the rolls of magic, rare and legendary monsters keep their numbers. With the cut the same bots measured 2.8 times on 2,223 ordinary kills
+  (2.6 to 3.7 by bot), and 1.02 times with the event off. World Loot runs the same code and was not measured on its own.
 - The currency chance scale (rate x item find x orb find of the charms x Ember of the Forge) is capped at
   `currency.maxScale` (3.0), so orb find no longer saturates the entries (a normal-tier Orb of Fate stays rare; boss-tier
   entries above 1/3 still always hit).
@@ -49324,6 +49329,13 @@ Helper v92: `paths mon` names the path's monsters it once read by id while they 
 Live run 51736242642 (2026-12-25, six bots) ruled the goblin out: 524,442 gold of plain loot in 38 kills for a Mystic 450, 6.9 times the curve.
 The monsters a path calls (Swarm, Teeming, Warbands, Breach, the coffer's guard) were made by a script, and the pace layer leaves those alone: they kept
 their whole stock health, experience and loot, while the model counts them as the hunt's own kills. `spawnMore` hands each to `ChaosPace.apply` now.
+Live run 51747193093 (2026-12-25, that fix in): Ranger, Warrior and Deadeye PASS, Mystic 2.4 and Juggernaut 1.5 times over the limit. Measured kill by
+kill on a local server the same day (a Friday, 2,470 kills): Loot Frenzy gives every monster of the game one more loot roll, whose coins skip the level's
+`coins` factor, so an ordinary hunt paid 7.7 times its corpse coins too. The same six bots with the event off: 181 kills on the paths at 289 coins each and
+83,000 to 544,000 coins an hour, all under the curve. `paths state` names the event (`lootEvent`, helper v93) and the check does not judge the gold on such a day.
+With the event's coins cut ("Coins of the event roll") and the event on, all six bots PASS; the gold an hour was judged only in the run without the event.
+On that Friday the Mystic 450 still made 2,837,764 an hour on its path, 1.8 times the curve.
+The check also takes a monster that another member's path took over as that path's, and reads the purse right before the last buy (coins still come in).
 A path that ends during the hunt (the bot died, or left the area) is a FAIL.
 O971 (live run 2026-12-11, SKIP "the hunt's spawn was empty"): the bot stood 240 s in the hunt's camp, because the v62 guide looked for monsters in the
 8 x 6 window round the bot only. Helper v63 searches the whole area (every floor of its box) and walks to the nearest monster on the bot's floor;

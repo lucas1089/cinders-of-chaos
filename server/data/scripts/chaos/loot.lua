@@ -463,6 +463,16 @@ function L.setPieceTarget(item, target)
 	return R.idOfRank(R.rank(floor))
 end
 
+local COIN_VALUE = {[2148] = 1, [2152] = 100, [2160] = 10000}
+-- the share of the coin chances in the extra roll of a loot event or of World Loot (loot_config.lua eventRollCoins)
+function L.eventRollCoins(ctx)
+	local v = cfg().eventRollCoins
+	if v == "level" then
+		v = ctx and ctx.coins
+	end
+	return math.max(0, tonumber(v) or 1)
+end
+
 -- ---------------------------------------------------------------------------
 -- 1. extra loot rolls. lootTable = MonsterType:getLoot() style list.
 -- returns list of {itemId=, count=}
@@ -473,6 +483,7 @@ function L.rollExtraLoot(lootTable, tier, ctx)
 	ctx = ctx or {}
 	local out = {}
 	local rolls = tierValue(c.extraRolls, tier, 0)
+	local tierRolls = rolls -- the rolls after these are the event's: their coins are cut (loot_config.lua eventRollCoins)
 	-- loot events and the store's World Loot buff add one extra roll to every monster, normal ones included
 	-- (not for season characters: ctx.player, the corpse owner)
 	local buff = ChaosShopServices and ChaosShopServices.buffMult and ChaosShopServices.buffMult("loot", ctx.player) or 1
@@ -488,10 +499,14 @@ function L.rollExtraLoot(lootTable, tier, ctx)
 	local chanceMult = tierValue(c.extraChanceMult, tier, 1) * rm * find * (tonumber(ctx.pace) or 1)
 	-- the rate scales how often an extra roll hits, not its stack size (rate x count would square the bonus)
 	local countMult = tierValue(c.extraCountMult, tier, 1) * levelCountMult(ctx.level or 0)
-	for _ = 1, rolls do
+	local eventCoins = L.eventRollCoins(ctx)
+	for roll = 1, rolls do
 		for _, entry in ipairs(lootTable) do
 			local id = entry.itemId
 			local threshold = (entry.chance or 0) * chanceMult
+			if roll > tierRolls and COIN_VALUE[id] then
+				threshold = threshold * eventCoins
+			end
 			if id and threshold > 0 and not (c.extraSkipItems and c.extraSkipItems[id]) and lootRandom() <= threshold then
 				local minC = entry.minCount or 1
 				local maxC = entry.maxCount or entry.count or 1
@@ -1502,6 +1517,7 @@ local function processKill(monster, corpse)
 		local okW, w = pcall(ChaosSmartLoot.reweight, lootTable, owner)
 		rollTable = okW and w or lootTable
 	end
+	ctx.coins = corpseF and corpseF.coins or 1
 	for _, drop in ipairs(L.rollExtraLoot(rollTable, tier, ctx)) do
 		local item, added = nil, 0
 		if not isAmmo(drop.itemId) then
@@ -1828,7 +1844,6 @@ function L.thinCorpse(corpse, f, g)
 	return changed
 end
 
-local COIN_VALUE = {[2148] = 1, [2152] = 100, [2160] = 10000}
 
 -- loot by monster level: the shares of this corpse (pace_core.lua P.factors of the monster's own level and set, read
 -- from ChaosPace.factorsOf: a property of the monster, set at its first think), loot and notable x a pocket's factor.

@@ -194,7 +194,7 @@ computed numbers, not measured in game: nobody has played the store yet (payment
 - **Exercise weapons**: closed in O150, see "Skill training (O150)" below. Kept as they are.
 - **Pets** (400 each, per character) sell small abilities (a heal of 4 to 8%, gold find +2 to 7%). The same pets and abilities come
   free from achievements and bosses, so it is a time saver, not a new power.
-- **World Loot** extra roll: `loot_model.lua` does not model it. Watch it in the beta.
+- **World Loot** extra roll: `loot_model.lua` does not model it. Its coins follow the level cut of the corpse since O1134 (`loot_config.lua` `eventRollCoins`); before, a measure with Loot Frenzy, which uses the same roll, gave 7.7 times the coins of a corpse, and 2.8 with the cut. Watch it in the beta.
 
 ## One gold curve (O751, 2026-11-24)
 
