@@ -57,21 +57,31 @@ end
 
 -- New films run sequentially in one disposable room. Remove the dummy
 -- without killing it, even between variants of the same spell.
-local scene, ratId, owner, home
-local distances = {
-	[256]=3, [257]=3, [260]=1, [267]=1, [269]=1, [274]=1, [276]=3, [277]=1, [278]=1,
-	[301]=3, [303]=3, [358]=1, [391]=1, [392]=1, [394]=1, [400]=1, [401]=1,
-	[404]=1, [409]=1, [419]=1, [420]=3, [421]=3, [422]=3, [436]=1, [440]=1
-}
-
+local scene, owner, home
 local function classKey(player)
 	return player:getName():sub(#C.PREFIX + 1):lower()
 end
 
+local chainSize = {[268]=4,[284]=3,[304]=4,[365]=3}
+local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
+local function layout(id, take)
+  local axis = axes[take]
+  local x, y = axis[1], axis[2]
+  local d = id == 256 and 3 or 2
+  local points = {{d*x,d*y}}
+  if chainSize[id] then
+    points[2], points[3] = {4*x,0}, {2*x,-2*y}
+    if chainSize[id] == 4 then points[4] = {-x,-3*y} end
+  end
+  return points
+end
+local pack, take = {}, 1
 local function clearRat()
-	local rat = ratId and Monster(ratId)
-	if rat then rat:remove() end
-	ratId = nil
+  for mid in pairs(pack) do
+    local m = Monster(mid)
+    if m then m:remove() end
+  end
+  pack = {}
 end
 
 local function cleanFloor(pos)
@@ -133,45 +143,27 @@ local function filmRoom()
 end
 
 local function stage(player, id)
-	local pos = player:getPosition()
-	cleanFloor(pos)
-	for _, c in ipairs(Game.getSpectators(pos, false, false, 16, 16, 16, 16)) do
-		if c:isMonster() and c:getId() ~= ratId then
-			local wolf = owner == "beastmaster" and c:getMaster() == player
-				and (c:getName():lower() == "wolf" or c:getName():lower() == "war wolf")
-			if not wolf then
-				c:remove()
-			end
-		end
-	end
-	local d = distances[id] or 2
-	local rat = ratId and Monster(ratId)
-	if rat then return end -- let the current spell push, pull or dash
-	clearRat()
-	for _, offset in ipairs({{d,0}, {-d,0}, {0,d}, {0,-d}}) do
-		local at = Position(pos.x + offset[1], pos.y + offset[2], pos.z)
-		local tile = Tile(at)
-		if tile and tile:getGround() and not tile:getTopCreature() and not tile:hasFlag(TILESTATE_PROTECTIONZONE)
-				and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_TELEPORT)
-				and not tile:hasFlag(TILESTATE_FLOORCHANGE) and pos:isSightClear(at, true) then
-			-- placeCreature sends CONST_ME_TELEPORT to witnesses. Enter
-			-- view by movement instead (sendAddCreature with isLogin=false).
-			rat = Game.createMonster("Rat", backstage, false, false)
-			if rat and (not rat:teleportTo(at) or rat:getPosition():getDistance(at) ~= 0) then
-				rat:remove()
-				rat = nil
-			end
-			if rat then
-				ratId = rat:getId()
-				rat:setMaxHealth(5000000)
-				rat:setHealth(5000000)
-				if rat.setMovementBlocked then rat:setMovementBlocked(true) end
-				rat:changeSpeed(-rat:getSpeed())
-				return
-			end
-		end
-	end
-	error("no free film target at distance " .. d)
+  local pos = player:getPosition()
+  if next(pack) then
+    for mid in pairs(pack) do assert(Monster(mid), "lost film target") end
+    return
+  end
+  cleanFloor(pos)
+  for _, c in ipairs(Game.getSpectators(pos, false, false, 16,16,16,16)) do
+    if c:isMonster() and c:getMaster() ~= player then c:remove() end
+  end
+  for i, offset in ipairs(layout(id,take)) do
+    local at = Position(pos.x+offset[1], pos.y+offset[2], pos.z)
+    local tile = assert(Tile(at))
+    assert(tile:getGround() and not tile:getTopCreature() and pos:isSightClear(at,true), "blocked film tile")
+    local rat = assert(Game.createMonster("Rat", backstage, false, false))
+    pack[rat:getId()] = i
+    assert(rat:teleportTo(at) and rat:getPosition():getDistance(at)==0, "cannot place film target")
+    rat:setMaxHealth(5000000)
+    rat:setHealth(5000000)
+    if rat.setMovementBlocked then rat:setMovementBlocked(true) end
+    rat:changeSpeed(-rat:getSpeed())
+  end
 end
 
 local function reset()
@@ -179,7 +171,7 @@ local function reset()
 	scene, owner, home = nil, nil, nil
 end
 
-local function setup(player, id)
+local function setup(player, id, direction)
 	if owner ~= classKey(player) then
 		reset()
 		owner, home = classKey(player), filmRoom()
@@ -188,17 +180,18 @@ local function setup(player, id)
 	if player:getPosition():getDistance(home) > 0 then
 		assert(player:teleportTo(home, true), "cannot restore film origin")
 	end
-	scene = id
+	scene, take = id, direction or 1
 	stage(player, id)
 end
 
 local prepare = TalkAction("!film")
 function prepare.onSay(player, words, param)
-	local id = tonumber(param)
+	local sid, direction = param:match("^(%d+) ([1-4])$")
+	local id = tonumber(sid)
 	if not C.NEW or not C.isShowcase(player:getName()) or not id or id % 1 ~= 0 then return false end
 	local class = ChaosNewSpells.classOf(id)
 	if not class or class:lower():gsub(" ", "") ~= classKey(player) then return false end
-	setup(player, id)
+	setup(player, id, tonumber(direction))
 	-- Seven Point Strike spends all chi on every take.
 	if id == 394 then
 		if not (ChaosMonk and ChaosMonk.addChi) then dofile("data/scripts/chaos/monk_chi_core.lua") end
@@ -240,7 +233,33 @@ think:register()
 -- finishedCast branch in patch 0008 reaches this independent witness.
 ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
 	if C.NEW and C.isShowcase(player:getName()) and id ~= 248 then
-		print("[showcase finished] " .. classKey(player) .. " " .. id)
+		if id == 268 then
+			local ids = {}
+			for mid, n in pairs(pack) do ids[n] = mid end
+			local started, direction, seen = os.mtime(), take, {}
+			local function sample()
+				local now = os.mtime() - started
+				local hits = 0
+				for n, mid in ipairs(ids) do
+					local m = Monster(mid)
+					if m and m:getHealth() < m:getMaxHealth() then
+						hits = hits + 1
+						if not seen[n] then
+							print("[F2 impact] " .. direction .. " " .. n .. " " .. now)
+							seen[n] = true
+						end
+					end
+				end
+				if now < 1750 then
+					addEvent(sample, 50)
+				else
+					print("[F2 hits] " .. id .. " " .. direction .. " " .. hits)
+					io.flush()
+				end
+			end
+			sample()
+		end
+    print("[showcase finished] " .. classKey(player) .. " " .. id)
 		io.flush()
 	end
 	if player:getName() ~= "Showcase Beastmaster" then return end

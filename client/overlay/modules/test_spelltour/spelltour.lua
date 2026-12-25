@@ -87,7 +87,7 @@ local function castCooldown(id, delay)
 end
 
 function T.finish(state, ok)
-  if ok and beastFilm() and (pending or confirmed ~= 30) then
+  if ok and beastFilm() and (pending or confirmed ~= 4) then
     ok, state = false, pending and ('no cooldown for ' .. pending) or 'incomplete Beastmaster film'
   end
   if finished then return end
@@ -187,6 +187,20 @@ end
 
 -- Called by the video build before EVERY map draw, even in cooldown
 -- gaps, at scene changes and after done. Never sample on a timer.
+local chainSize = {[268]=4,[284]=3,[304]=4,[365]=3}
+local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
+local function layout(id, take)
+  local axis = axes[take]
+  local x, y = axis[1], axis[2]
+  local d = id == 256 and 3 or 2
+  local points = {{d*x,d*y}}
+  if chainSize[id] then
+    points[2], points[3] = {4*x,0}, {2*x,-2*y}
+    if chainSize[id] == 4 then points[4] = {-x,-3*y} end
+  end
+  return points
+end
+local direction, expected, settle = 1, 1, 0
 local function filmFrame()
   frames = frames + 1
   if badFrame then return false end
@@ -204,14 +218,14 @@ local function filmFrame()
           targets = targets + 1
           local at = c:getPosition()
           if summon or name ~= 'rat' or c:getHealthPercent() <= 0 or not at
-              or at.z ~= pos.z or distance(pos, at) > 3 or distance(pos, at) == 0 then
+              or at.z ~= pos.z or distance(pos, at) > 4 or distance(pos, at) == 0 then
             badFrame = true
           end
         end
       end
     end
   end
-  if targets ~= 1 or badFrame then
+  if targets < 1 or targets > 4 or (g_clock.millis() > settle and targets ~= expected) or badFrame then
     badFrame = true
     log(('invalid frame %d targets %d'):format(frames, targets))
     later(0, function() T.finish('invalid frame', false) end)
@@ -228,25 +242,30 @@ local function targetNearest(range, sceneId, selectTarget)
   local ok, list = pcall(function() return g_map.getSpectators(pos, false) end)
   if not ok or type(list) ~= 'table' then return false end
   local best, bestD, count = nil, nil, 0
+  local points = sceneId and layout(sceneId,direction)
+  local seen = {}
   for _, c in ipairs(list) do
-    local okM, isMonster = pcall(function() return c:isMonster() end)
-    if okM and isMonster and not (ChaosTargetGuard and ChaosTargetGuard.isSummon(c)) then
-      local okP, cp = pcall(function() return c:getPosition() end)
-      if okP and cp and cp.z == pos.z then
+    if c:isMonster() and not (ChaosTargetGuard and ChaosTargetGuard.isSummon(c)) then
+      local cp = c:getPosition()
+      if cp and cp.z == pos.z and c:getHealthPercent() > 0 then
         count = count + 1
         local d = distance(pos, cp)
-        if (not range or (d <= range and c:getHealthPercent() > 0)) and (bestD == nil or d < bestD) then best, bestD = c, d end
+        if sceneId then
+          for n, o in ipairs(points) do
+            if cp.x == pos.x+o[1] and cp.y == pos.y+o[2] then
+              seen[n] = true
+              if n == 1 then best,bestD = c,d end
+            end
+          end
+        elseif not bestD or d < bestD then best,bestD = c,d end
       end
     end
   end
-  if not best or (sceneId and count ~= 1) then return false end
+  if not best or (range and bestD > range) then return false end
   if sceneId then
-    local p = best:getPosition()
-    if p.x ~= pos.x and p.y ~= pos.y then return false end
-    if sceneId == 257 or sceneId == 344 or sceneId == 440 then
-      g_game.turn(p.x > pos.x and East or p.x < pos.x and West or p.y > pos.y and South or North)
-    end
-    log(('scene %d single distance %d'):format(sceneId, bestD))
+    if count ~= #points then return false end
+    for n=1,#points do if not seen[n] then return false end end
+    log(('F2 scene %d %s targets %d'):format(sceneId,axes[direction][3],count))
     if not selectTarget then return true end
   end
   -- Game.attack toggles the current target off when sent twice.
@@ -279,9 +298,13 @@ local function act(a)
     g_game.talk(L.RANK_SAY .. a.spell .. ' ' .. L.RANK)
   elseif what == 'caption' then
     if cfg.mode == 'new' then
-      g_game.talk('!film ' .. a.caption.spell)
+      settle = g_clock.millis()+2500
+      direction = a.caption.take or 1
+      expected = chainSize[a.caption.spell] or 1
+      g_game.talk('!film ' .. a.caption.spell .. ' ' .. direction)
     end
     local text = L.captionText(a.caption, rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr)
+    if cfg.mode == 'new' then text = text .. '  /  ' .. axes[direction][3] .. '  /  ' .. expected .. (expected == 1 and ' alvo' or ' alvos') end
     log('caption ' .. text)
     showCaption(text)
   elseif what == 'pick' then
