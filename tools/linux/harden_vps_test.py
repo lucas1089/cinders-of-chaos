@@ -31,14 +31,16 @@ STUBS = {
     'getent': '[ "$2" = admin ] && echo "admin:x:1000:1000::/home/admin:/bin/bash"; [ "$2" = nosudo ] && '
               'echo "nosudo:x:1001:1001::/home/nosudo:/bin/bash"; exit 0',
     'id': 'if [ "$1" = -u ]; then echo 1000; elif [ "$2" = admin ]; then echo "admin sudo"; else echo "$2"; fi',
-    'curl': 'case "$*" in *ips-v4*) printf "173.245.48.0/20\\n103.21.244.0/22\\n";; *) printf "2400:cb00::/32\\n";; esac',
+    'curl': 'case "$*" in *ips-v4*) [ -z "$BAD_RANGES" ] || { printf "%b" "$BAD_RANGES"; exit 0; }; printf "173.245.48.0/20\\n103.21.244.0/22";; *) printf "2400:cb00::/32\\n";; esac',
     'journalctl': 'exit 0',
     # changing commands: as much state as the script reads back
     'a2enmod': 'for m in "$@"; do [ "$m" = -q ] || touch "$HARDEN_ROOT/etc/apache2/mods-enabled/$m.load"; done',
     'a2enconf': 'for c in "$@"; do [ "$c" = -q ] || touch "$HARDEN_ROOT/etc/apache2/conf-enabled/$c.conf"; done',
+    'a2disconf': 'rm -f "$HARDEN_ROOT/etc/apache2/conf-enabled/$2.conf"',
+    'apache2ctl': '[ -z "$BAD_APACHE" ]',
     'env': 'touch "$HARDEN_ROOT/.installed"',
 }
-MUTATING = ('apt-get', 'env', 'sysctl', 'fail2ban-client', 'systemctl', 'a2enmod', 'a2enconf', 'apache2ctl')
+MUTATING = ('apt-get', 'env', 'sysctl', 'fail2ban-client', 'systemctl', 'a2enmod', 'a2enconf', 'a2disconf', 'apache2ctl')
 
 
 def check(cond, what):
@@ -96,10 +98,10 @@ def snapshot(root):
     return out
 
 
-def run(d, root, bindir, log, *args):
+def run(d, root, bindir, log, *args, **extra):
     if os.path.exists(log):
         os.remove(log)
-    env = dict(os.environ, HARDEN_ROOT=root, PATH=bindir + os.pathsep + os.environ['PATH'])
+    env = dict(os.environ, HARDEN_ROOT=root, PATH=bindir + os.pathsep + os.environ['PATH'], **extra)
     env.pop('SUDO_USER', None)
     p = subprocess.run(['bash', SCRIPT] + list(args), capture_output=True, text=True, env=env)
     calls = open(log).read().splitlines() if os.path.exists(log) else []
@@ -179,6 +181,56 @@ with tempfile.TemporaryDirectory() as d:
     check('[chaos-site-forms]' not in (read(root, 'etc/fail2ban/jail.d/chaos.local') or 'x'), 'cloudflare: web jail off')
     cf = read(root, 'etc/apache2/conf-available/chaos-cloudflare.conf') or ''
     check('RemoteIPHeader CF-Connecting-IP' in cf and 'RemoteIPTrustedProxy 173.245.48.0/20' in cf, 'cloudflare remoteip')
+    check('RemoteIPTrustedProxy 2400:cb00::/32' in cf, 'cloudflare remoteip: IPv6 too')
+    before = snapshot(root)
+    rc, out, calls = run(d, root, bindir, log, '--admin-user', 'admin')
+    check(rc == 0 and snapshot(root) == before, 'a later run without --cloudflare keeps the setting and the web jail off')
+
+# --site-cloudflare: only that step (chaos-ctl.sh site-cloudflare)
+with tempfile.TemporaryDirectory() as d:
+    root = make_root(d)
+    bindir, log = make_stubs(d)
+    link, conf, jail = ('etc/apache2/conf-enabled/chaos-cloudflare.conf', 'etc/apache2/conf-available/chaos-cloudflare.conf',
+                        'etc/fail2ban/jail.d/chaos.local')
+    only = lambda *a, **k: run(d, root, bindir, log, '--site-cloudflare', *a, **k)
+    before = snapshot(root)
+    rc, out, calls = only('on', '--dry-run')
+    check(rc == 0 and snapshot(root) == before and not [c for c in calls if c.split()[0] in MUTATING],
+          'site-cloudflare dry run: %s %s' % (out, calls))
+    # a list that is not only ranges, or one that trusts everybody, is refused
+    for bad in ('<html>busy</html>', '173.245.48.0/20\\nRewriteEngine On', '0.0.0.0/0', '10.0.0.0/7', ' '):
+        rc, out, calls = only('on', BAD_RANGES=bad)
+        check(rc != 0 and snapshot(root) == before and 'nothing changed' in out, 'site-cloudflare refuses the list %r: %s' % (bad, out))
+    rc, out, calls = only('on', BAD_APACHE='1')
+    check(rc != 0 and read(root, link) is None and 'systemctl reload apache2' not in calls,
+          'a setting Apache refuses is taken back: ' + out)
+    rc, out, calls = only('on')
+    check(rc == 0 and read(root, link) is not None and '173.245.48.0/20' in (read(root, conf) or ''), 'site-cloudflare on: ' + out)
+    check('systemctl reload apache2' in calls and calls.index('apache2ctl configtest') < calls.index('systemctl reload apache2'),
+          'site-cloudflare on: tested, then reloaded: %s' % calls)
+    check(not [c for c in calls if c.split()[0] in ('ufw', 'apt-get', 'env', 'sysctl', 'fail2ban-client')] and read(root, jail) is None,
+          'site-cloudflare on: no firewall, package, sysctl or new jail: %s' % calls)
+    rc, out, calls = only('on')
+    check(rc == 0 and 'systemctl reload apache2' not in calls, 'site-cloudflare on again: no reload')
+    good = read(root, conf)
+    rc, out, calls = only('on', BAD_APACHE='1', BAD_RANGES='198.51.100.0/24')
+    check(rc != 0 and read(root, conf) == good and read(root, link) is not None, 'a refused refresh keeps the last good setting')
+    rc, out, calls = only('off')
+    check(rc == 0 and read(root, link) is None and 'systemctl reload apache2' in calls, 'site-cloudflare off: ' + out)
+    rc, out, calls = only('off')
+    check(rc == 0 and 'systemctl reload apache2' not in calls, 'site-cloudflare off again: nothing')
+    # where the hardening wrote its jails, the web one goes off and comes back
+    run(d, root, bindir, log, '--admin-user', 'admin')
+    check('[chaos-site-forms]' in (read(root, jail) or ''), 'the hardening has the web jail')
+    only('on')
+    check('[chaos-site-forms]' not in read(root, jail) and '[sshd]' in read(root, jail), 'site-cloudflare on: web jail off, SSH jail kept')
+    only('off')
+    check('[chaos-site-forms]' in read(root, jail), 'site-cloudflare off: web jail back')
+    for bad in ((), ('maybe',)):
+        check(only(*bad)[0] != 0, 'site-cloudflare %r is refused' % (bad,))
+    os.rename(os.path.join(root, 'etc/apache2'), os.path.join(root, 'etc/gone'))
+    rc, out, calls = only('on')
+    check(rc != 0 and 'no Apache' in out, 'site-cloudflare without Apache: ' + out)
 
 for case, kwargs, args, why in (
         ('no key', {'key': False}, ['--admin-user', 'admin', '--lock-ssh'], 'no valid public key'),

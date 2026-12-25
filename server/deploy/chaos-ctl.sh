@@ -236,6 +236,12 @@
 #                               the tunnel, always passes), SSH open to everyone rate limited (the admin app), the
 #                               website ports CHAOS_CF_WEB_PORTS (80,443) and 8090 open; with a firewall already there
 #                               (gateways) nothing changes: the game ports already take only the gateways and loopback
+#   site-cloudflare [status | on | off]
+#                               the website behind Cloudflare's proxy (O1137). on: tools/linux/harden_vps.sh
+#                               --site-cloudflare on: Apache takes the visitor's address from CF-Connecting-IP, from
+#                               Cloudflare's published ranges only, so the login limits count per visitor; safe before
+#                               the orange cloud is on, again = fetch the ranges again; off undoes it. status: web=apache|
+#                               nginx|none, setting=on|off, ranges=, host= (CHAOS_SITE_URL), proxied=yes|no|no answer
 #   backups                     the newest database dumps and data archives (date, size, path)
 #   site-install                website/install_site.sh CHAOS_ENV CHAOS_SITE_ENV in the background (site-log)
 #   areas-publish [--pictures] [--rotate]
@@ -3982,6 +3988,39 @@ PY
         esac
         ;;
     esac
+    ;;
+  site-cloudflare)
+    sub=${1:-status}
+    [ $# -le 1 ] || die "site-cloudflare [status | on | off]"
+    apdir=${CHAOS_APACHE_DIR:-/etc/apache2}
+    apconf="$apdir/conf-enabled/chaos-cloudflare.conf"
+    if [ -d "$apdir" ]; then web=apache; elif [ -d "${CHAOS_NGINX_DIR:-/etc/nginx}" ]; then web=nginx; else web=none; fi
+    case $sub in
+      status) ;;
+      on|off)
+        harden="$REPO/tools/linux/harden_vps.sh"
+        [ -f "$harden" ] || die "no $harden (CHAOS_REPO; update the server first)"
+        [ "$web" = apache ] || die "this command sets Apache only, and the web server here is: $web. Nothing changed"
+        bash "$harden" --site-cloudflare "$sub" || die "the website setting was not changed (the reason is above)"
+        ;;
+      *) die "site-cloudflare [status | on | off]" ;;
+    esac
+    echo "web=$web"
+    if [ -e "$apconf" ]; then
+      echo "setting=on"
+      echo "ranges=$(grep -c '^RemoteIPTrustedProxy ' "$apconf")"
+    else
+      echo "setting=off"
+    fi
+    sfile=$(setting CHAOS_SITE_ENV /etc/chaos/site.env)
+    shost=$(sed -n 's/^CHAOS_SITE_URL=["'"'"']\{0,1\}https\{0,1\}:\/\/\([A-Za-z0-9.-]*\).*/\1/p' "$sfile" 2>/dev/null | head -n 1)
+    echo "host=${shost:-none}"
+    if [ -n "$shost" ]; then
+      shead=$(curl -sS --proto '=https' --max-time 15 -o /dev/null -D - "https://$shost/" 2>/dev/null | tr -d '\r')
+      if [ -z "$shead" ]; then echo "proxied=no answer"
+      elif printf '%s\n' "$shead" | grep -qi '^cf-ray:'; then echo "proxied=yes"
+      else echo "proxied=no"; fi
+    fi
     ;;
   backups)
     [ $# -eq 0 ] || die "backups takes no arguments"

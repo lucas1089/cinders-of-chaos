@@ -255,6 +255,7 @@ final class CommandsTab {
         buildBeta();
         buildClientServicesImpl();
         buildCfTunnel();
+        buildSiteCloudflare();
         buildAccounts();
         buildMiniEvents();
         buildDiscord();
@@ -727,6 +728,46 @@ final class CommandsTab {
         b.addView(ui.evenRow(bridge, bridgeOff), ui.gap(4));
         b.addView(rebuild, ui.gap(4));
         add(c, 0).mirror(now);
+    }
+
+    // O1137: the website behind Cloudflare's proxy (chaos-ctl.sh site-cloudflare): Apache reads the visitor's own address
+    private void buildSiteCloudflare() {
+        MaterialCardView c = ui.titledCard("Site pela Cloudflare");
+        LinearLayout b = Ui.body(c);
+        TextView now = ui.text("Toque em Ver para ler o estado");
+        b.addView(now);
+        b.addView(ui.help("Com a nuvem laranja, o site vê o endereço da Cloudflare no lugar do visitante, e o limite de "
+                + "tentativas de login passa a valer para todos juntos. Ligar corrige isso no Apache. Ligue aqui "
+                + "primeiro e só depois ative a nuvem laranja no domínio e no www, com SSL em Full (strict). Não mexe "
+                + "no firewall, no SSH nem no jogo."), ui.gap(4));
+        MaterialButton see = ui.secondary("Ver", R.drawable.ic_refresh);
+        see.setOnClickListener(v -> siteCloudflare("status", 60, now));
+        MaterialButton on = ui.secondary("Ligar", 0);
+        on.setOnClickListener(v -> a.confirm("Preparar o site para a Cloudflare?", "O Apache passa a aceitar o endereço do "
+                + "visitante informado pela Cloudflare, e só por ela. A configuração é testada antes; o site continua "
+                + "no ar.", "Ligar", false, () -> siteCloudflare("on", 120, now)));
+        MaterialButton off = ui.secondary("Desligar", 0);
+        off.setOnClickListener(v -> a.confirm("Desligar?", "Só depois de tirar a nuvem laranja do domínio: com ela ligada, "
+                + "o limite de login passa a contar todos os visitantes como um só.", "Desligar", true,
+                () -> siteCloudflare("off", 120, now)));
+        b.addView(see, ui.gap(8));
+        b.addView(ui.evenRow(on, off), ui.gap(4));
+        add(c, 0).mirror(now);
+    }
+
+    private void siteCloudflare(String sub, int seconds, TextView now) {
+        if (!a.store.configured()) {
+            a.snack("Configure o servidor na aba Config.", false);
+            return;
+        }
+        a.ctlAction("site-cloudflare " + sub, seconds, f -> {
+            if (f.ok) {
+                now.setText("Apache: " + (f.raw.contains("setting=on") ? "preparado" : "sem o ajuste") + " · Nuvem laranja: "
+                        + (f.raw.contains("proxied=yes") ? "ligada" : f.raw.contains("proxied=no\n")
+                        || f.raw.trim().endsWith("proxied=no") ? "desligada" : "sem resposta"));
+            }
+            result.show("Site pela Cloudflare", f);
+        });
     }
 
     // the scheduled mini-events (chaos-ctl.sh minievent-status, O829, server/README.md "Scheduled mini-events (O829)"): read only; a start,

@@ -111,8 +111,8 @@ The kit's manual database export below covers the database alone. It does not re
    If the game server RSA private key is lost, create a new pair and build a new client. See section 2.11.
 
 ### 2.9 Cloudflare (DNS)
-- `@` and `www` (the website): proxy on (orange cloud) if you want it, SSL/TLS mode **Full (strict)**. Then run
-  `sudo ./harden_vps.sh --admin-user NAME --cloudflare`, so Apache sees the visitor's real address (the site's
+- `@` and `www` (the website): proxy on (orange cloud) if you want it, SSL/TLS mode **Full (strict)**. First, in the
+  admin app: Comandos > Ações rápidas > Sistema (VPS) > Site pela Cloudflare > Ligar (`chaos-ctl.sh site-cloudflare on`), so Apache sees the visitor's real address (the site's
   login limits count per address).
 - **Direct TCP.** The game hostname uses DNS only and reveals its destination address. The web proxy alone
   cannot carry the raw game protocol.

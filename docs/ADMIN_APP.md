@@ -610,6 +610,7 @@ acima).
 | `failsafe-status`, `failsafe-install`, `failsafe-set autoRollback on / off` | AR > Sistema (VPS) > Failsafe (volta sozinho) > Estado / Instalar ou atualizar / Ligar volta automática / Desligar volta automática (O830; Instalar e Ligar em Mais; precisa do APK novo). No kit do beta, Estado mostra `kit_paths=installed`; com `missing`, toque em Instalar ou atualizar |
 | `widespellids-status`, `widespellids-on [restart]`, `widespellids-off` | AR > Sistema (VPS) > Ids largos de magia > Estado / Ligar / Ligar e reiniciar / Desligar (O982; Ligar e reiniciar e Desligar em Mais; precisa do APK novo; desktop: VPS e manutenção > Ids largos de magia) |
 | `cf-tunnel-setup HOST` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status / on]`, `wsbridge status / start / stop / build` | AR > Sistema (VPS) > Túnel Cloudflare > Configurar / Ver / Fechar portas / Ligar ponte / Desligar ponte / Recompilar ponte (O826; precisa do APK novo) |
+| `site-cloudflare [status / on / off]` | AR > Sistema (VPS) > Site pela Cloudflare > Ver / Ligar / Desligar (O1137; precisa do APK novo; desktop: VPS e manutenção > Site pela Cloudflare) |
 | `server-user status / fix / log / rollback` | AR > Sistema (VPS) > Servidor como usuário chaos (Corrigir e reiniciar e Desfazer em Mais) |
 | `vps info / upgrade / upgrade-log / reboot / reboot-cancel` | AR > Sistema (VPS) > VPS (Reiniciar em, Reiniciar VPS e Cancelar reinício em Mais) |
 | `services`, `service`, `service-log` | AR > Sistema (VPS) > Serviços |

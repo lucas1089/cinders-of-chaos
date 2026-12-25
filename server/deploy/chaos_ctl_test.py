@@ -172,7 +172,7 @@ def check(cond, label):
 # the test functions main() runs beside its own checks, the slowest first (test_journey ~37 s, test_testers ~18 s,
 # test_auto_update ~14 s of ~140 s in all, 2026-12-18): each is a process of its own, the output printed in this order
 TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build', 'test_admin_commands', 'test_launch_check',
-         'test_discord_bot', 'test_server_user', 'test_discord', 'test_pay', 'test_health_balance', 'test_cf_tunnel',
+         'test_discord_bot', 'test_server_user', 'test_discord', 'test_pay', 'test_health_balance', 'test_cf_tunnel', 'test_site_cloudflare',
          'test_botmap', 'test_minievent_status', 'test_metrics', 'test_botcheck_top', 'test_newplayer', 'test_feedback',
          'test_pay_refund', 'test_oauth', 'test_github_private', 'test_pair_key', 'test_hardening_status', 'test_timezone',
          'test_house_fix', 'test_house_store_check', 'test_launch_wipe', 'test_world', 'test_world_fetch',
@@ -6593,6 +6593,63 @@ def test_cf_tunnel():
               'cf-tunnel-firewall on: the gateways firewall is kept')
         for bad in (('cf-tunnel-firewall', 'off'), ('cf-tunnel-firewall', 'on', 'x')):
             check(run(*bad).returncode != 0, 'cf-tunnel-firewall refuses %r' % (bad,))
+
+
+def test_site_cloudflare():
+    """chaos-ctl.sh site-cloudflare (O1137): harden_vps.sh --site-cloudflare and nothing else of it, the status lines, the
+    proxy seen by Cloudflare's own header, a web server that is not Apache refused, a failure told as one."""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub, repo, ap = (os.path.join(tmp, x) for x in ('stub', 'repo', 'apache2'))
+        for d in (stub, os.path.join(repo, 'tools', 'linux'), os.path.join(ap, 'conf-enabled')):
+            os.makedirs(d)
+        with open(os.path.join(stub, 'curl'), 'w') as f:
+            f.write('#!/bin/sh\necho "curl $*" >> "$STUB/calls"\n[ "$EDGE" = down ] && exit 7\n'
+                    'printf "HTTP/2 200\\r\\nserver: x\\r\\n"\n[ "$EDGE" = cf ] && printf "CF-RAY: 8a-GRU\\r\\n"\nexit 0\n')
+        os.chmod(os.path.join(stub, 'curl'), 0o755)
+        with open(os.path.join(repo, 'tools', 'linux', 'harden_vps.sh'), 'w') as f:
+            f.write('echo "harden $*" >> "$STUB/calls"\n[ -z "$HARDEN_FAIL" ] || { echo "no ranges" >&2; exit 1; }\n'
+                    'c="$CHAOS_APACHE_DIR/conf-enabled/chaos-cloudflare.conf"\n'
+                    'if [ "$2" = on ]; then printf "RemoteIPHeader CF-Connecting-IP\\nRemoteIPTrustedProxy 192.0.2.0/24\\n'
+                    'RemoteIPTrustedProxy 2001:db8::/32\\n" > "$c"; else rm -f "$c"; fi\n')
+        senv = os.path.join(tmp, 'site.env')
+        with open(senv, 'w') as f:
+            f.write('CHAOS_SITE_URL=https://www.example.org            # the address\nCHAOS_SMTP_PASSWORD=never-printed\n')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1', CHAOS_REPO=repo,
+                   CHAOS_SERVER_DIR=tmp, CHAOS_ENV=os.path.join(tmp, 'none.env'), CHAOS_SITE_ENV=senv, CHAOS_APACHE_DIR=ap,
+                   CHAOS_NGINX_DIR=os.path.join(tmp, 'nginx'), CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'))
+        for k in ('SUDO_USER', 'EDGE', 'HARDEN_FAIL'):
+            env.pop(k, None)
+
+        def run(*args, **extra):
+            r = subprocess.run(['bash', SCRIPT, 'site-cloudflare'] + list(args), env=dict(env, **extra), capture_output=True,
+                               text=True, timeout=60)
+            check('never-printed' not in r.stdout + r.stderr, 'site-cloudflare: no secret of site.env in the output')
+            return r, dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line)
+
+        def hardens():
+            c = os.path.join(stub, 'calls')
+            return [x.strip() for x in open(c) if x.startswith('harden')] if os.path.exists(c) else []
+
+        r, k = run()
+        check(r.returncode == 0 and k == {'web': 'apache', 'setting': 'off', 'host': 'www.example.org', 'proxied': 'no'},
+              'site-cloudflare status: %r %s' % (k, r.stderr))
+        check(not hardens(), 'site-cloudflare status changes nothing')
+        r, k = run('on', EDGE='cf')
+        check(r.returncode == 0 and k.get('setting') == 'on' and k.get('ranges') == '2' and k.get('proxied') == 'yes',
+              'site-cloudflare on: %r %s' % (k, r.stderr))
+        check(hardens() == ['harden --site-cloudflare on'], 'site-cloudflare on: only that step: %r' % hardens())
+        check(run('status', EDGE='down')[1].get('proxied') == 'no answer', 'site-cloudflare status: a site that does not answer')
+        r, k = run('off', HARDEN_FAIL='1')
+        check(r.returncode != 0 and 'setting' not in k, 'site-cloudflare: a failure is an error')
+        r, k = run('off')
+        check(r.returncode == 0 and k.get('setting') == 'off', 'site-cloudflare off: %r' % k)
+        for bad in (('go',), ('on', 'x')):
+            check(run(*bad)[0].returncode != 0, 'site-cloudflare refuses %r' % (bad,))
+        n = len(hardens())
+        os.rename(ap, os.path.join(tmp, 'nginx'))
+        r, k = run('on')
+        check(r.returncode != 0 and 'nginx' in r.stderr and len(hardens()) == n, 'site-cloudflare on nginx is refused: ' + r.stderr)
+        check(run()[1].get('web') == 'nginx', 'site-cloudflare status names nginx')
 
 
 def test_oauth():
