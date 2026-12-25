@@ -12407,6 +12407,16 @@ walk. Read the starting and ending positions in the JSON rows. This checks
 navigation at a chosen level. Story flags, leveling, boss kills and rewards
 need separate gameplay checks.
 
+The movement summary counts each refusal confirmed at the original tile once, even on retries or cancellation.
+A tile observed occupied before sending a step and a message after arrival are separate events.
+When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change
+or eight tiles of observed movement, the next group gets a fresh local allowance. The overall route cap stays in effect.
+If a creature blocks a retreat already in progress, the walker tries one detour before resting.
+It retraces only steps it took, including those before the detour.
+From level 80, a shield user starting a hunt with at least 100 mana potions stops below 100.
+A partial refill keeps the lower safety thresholds. The hunt skips unscheduled Gambler visits.
+A supply warning breaks the wait so the hunt can recheck the bag and walk to the shop.
+
 Both continuous modes pause briefly under attack. The bot saves enough
 mana for a heal when choosing attacks and refreshing the shield, and
 does not cast its attack rotation on quiet stretches. These rules apply to
@@ -12813,6 +12823,9 @@ The story walk is a tester. Nothing here moves a campaign floor: each zone still
   supreme health from 200. The ids and prices are Veyra's (`apothecary_config.lua`, her XML); the test holds them equal.
   `count` reads every tier the level drinks. Helper v78 `info` names the strongest stock potion carried (`H.STOCK_POTIONS`).
 - The departure of each act buys mana potions up to `mana_target`: 500 in Act I, 600 in Act II, 700 in Act III, then 800.
+  The walker checks the shield again at the counter and records shop_target, since combat on the way can unlock it.
+  A shield bot in the prologue can buy up to 500 for the Well Ghoul and the return to Ysolde. Above 300,
+  each order leaves 2,000 gold and the last order may be smaller than a stack. The bag read confirms delivery.
   In Act I a shield bot can spend surplus gold to carry up to 800 for the return to town. Each extra stack leaves
   32,000 gold for equipment and expenses. The starting balance, prices and carrying capacity are unchanged.
 - In a boss fight a held bot targets the boss's adds and totems first (`tester_fight.BOSS_ADDS`, read from

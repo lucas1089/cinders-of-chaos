@@ -1,5 +1,15 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [matriz anterior do Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51680016384), o resumo mostrou zero recusas apesar de 20 nas etapas e 12 nas tentativas anteriores. Agora cada recusa confirmada entra no total uma vez, inclusive em etapas interrompidas.
+
+- F1. Na [segunda partida contínua](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51702539255), o Mystic desbloqueou o escudo no caminho da loja. A compra agora consulta o escudo novamente no balcão. Reproduzindo o saldo real, saiu com 454 em vez de 300 e manteve 2.008 de ouro.
+
+- F1. No [Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693631979), o Mystic recuou só um passo e morreu com 228 poções de mana. O bot agora tenta contornar uma criatura que entra na trilha durante o recuo e registra a rota efetivamente percorrida. Na segunda morte as 80 doses acabaram na volta. A partir do nível 80, quem usa escudo e começou com 100 ou mais interrompe a caçada assim que tiver menos de 100. A reposição pula visitas ao Gambler fora do intervalo.
+
+- F1. No mapa atualizado, a réplica local alcançou 268 de 270 destinos com criaturas. A espera pelo primeiro grupo de monstros consumia as tentativas do grupo seguinte. Após separar os limites por local, os trechos de Vilas Dizimadas e Salão do Coro passaram no reteste isolado e a rodada local completa passou em 270/270. Estoque baixo também interrompe a espera de combate.
+
+- F1. Na [partida desde o prólogo](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693635214), o Mystic venceu o chefe e gastou as últimas 95 poções antes de falar com Ysolde no Ato I. Na simulação da loja, os 8.448 de ouro restantes pagaram mais 128 doses e sobraram 2.048. Falta testar a volta em combate.
+
 - F1. No [teste coletivo do Ato I](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51680016384), oito dos 15 Mystics recorreram à fuga de emergência por falta de poções. O bot com escudo pode comprar até 300 poções de mana além das 500 usuais quando sobram espaço e ouro. Cada compra extra preserva 32 mil de ouro. Validado em simulação.
 
 - Sendas Errantes. Na [execução 51683823063](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51683823063), três personagens saíram da área sem abates. O guia agora consulta a liberação da campanha para cada jogador. Sem destino liberado, não cobra. O caminho mais difícil exige espaço para o bônus, inclusive em novos sorteios. O recurso continua desligado por padrão.
