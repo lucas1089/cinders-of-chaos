@@ -3060,6 +3060,16 @@ towned['manifest']['towns'][1]['temple'] = [9, 9, 7]
 eq(W.story_start(towned, 1)['town_id'], 4, 'by name when the temple differs')
 
 watch = {}
+camp_watch = {}
+camp_state = {'rows': [], 'current': 'hunt', 'credit': {'hunt': {'kills': 2}}}
+camp_bot = Bot(Map(), 'Stationary')
+eq(W.stuck_due(camp_watch, W.story_marks(camp_state, camp_bot), 0), False, 'start the hunt watch')
+camp_state['credit']['hunt']['kills'] = 3
+eq(W.stuck_due(camp_watch, W.story_marks(camp_state, camp_bot), 900), False, 'a confirmed kill advances a stationary hunt')
+camp_state['credit']['hunt']['kills'] = 2
+eq(W.stuck_due(camp_watch, W.story_marks(camp_state, camp_bot), 1799), False, 'a lower read does not move the mark')
+camp_state['credit']['hunt']['kills'] = 3
+eq(W.stuck_due(camp_watch, W.story_marks(camp_state, camp_bot), 1800), True, 'the same credit cannot keep the hunt alive')
 eq(W.stuck_due(watch, (0, 10, (100, 100, 7)), 0.0, 600), False, 'the first look marks')
 eq(W.stuck_due(watch, (0, 10, (103, 100, 7)), 599.0, 600), False, 'a few tiles are no progress, not yet stuck')
 eq(W.stuck_due(watch, (0, 10, (104, 101, 7)), 600.0, 600), True, 'no target, no level, under 8 tiles in 600 s: stuck')
@@ -3221,6 +3231,19 @@ async def hunt_leg(io, ex, state, t, near):
 kill_step = dict(short['targets'][0], act_index=0, step=2, kind='zone', patrol=spots)
 original_leg = W.continuous_leg
 try:
+    async def late_leg(io, ex, state, t, near):
+        io.clock += W.CREDIT_WAIT + 1
+        io.kills += 1
+        io.walked.append(t['key'])
+        return 'foot'
+
+    W.continuous_leg = late_leg
+    for needed in (1, 2):
+        late = Hunter(Map(), 'Late', every=1e9, need=needed)
+        eq(asyncio.run(W.story_credit(late, late, W.new_state([], {}), kill_step)), 'foot',
+           'read the final kill or extend a hunt with new credit after a long leg')
+        eq(len(late.walked), needed, 'only hunt the remaining kills')
+
     W.continuous_leg = hunt_leg
     # 15 bots share the 30 kills: each gets one every 60 s, 30 min for the step; the fixed 600 s gave up at about 10
     slow = Hunter(Map(), 'Slow', every=60.0)

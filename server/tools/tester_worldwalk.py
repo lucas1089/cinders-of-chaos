@@ -845,7 +845,9 @@ async def _story_credit(io, ex, state, t, name, record):
     blocked = None
     returning = False
     consecutive_blocks = 0
-    while io.alive() and (blocked or io.now() < until):
+    while io.alive():
+        # A long walk or fight can cross the deadline while earning the last kill.
+        # Check the server before giving up, but never start a new leg past the limit.
         if fled_since(io, started):
             return 'fled'   # a flee to the temple: no wait there for the credit, no walk back to the spawn
         await story_tree(io, state)   # O1048: the points of the levels this hunt gave
@@ -868,12 +870,14 @@ async def _story_credit(io, ex, state, t, name, record):
         if t['kind'] != 'boss' and isinstance(now_kills, int) and info.get('step') == step:
             if kills is not None and now_kills > kills:
                 until = min(cap, max(until, io.now() + CREDIT_IDLE))   # the kills still rise: the wait goes on
-            kills = now_kills
+            kills = max(kills or 0, now_kills)
             state.setdefault('credit_waits', {})[t['key']] = round(until - started)
+        if io.now() >= until:
+            return blocked or 'quest credit not observed'
         if blocked:
             # A kill objective has many possible spawns. Only switch groups
             # within the same active step, after rechecking the server.
-            if (not patrol or consecutive_blocks >= RETRIES or io.now() >= until
+            if (not patrol or consecutive_blocks >= RETRIES
                     or info.get('step') != step or state['teleports'] or fled_since(io, started)):
                 return blocked
             blocked = None
@@ -1725,14 +1729,15 @@ STUCK_TILES = 8        # tiles walked since the last mark that count as progress
 
 
 def story_marks(state, io):
-    """(targets done, the bot's level, its tile) of a story bot: the stuck watch's progress"""
+    """Targets done, level, tile and server-confirmed kills for the active objective."""
     bot = bot_of(io)
     at = getattr(bot, 'last_pos', None) or getattr(bot, 'pos', None)
-    return len(state['rows']), getattr(bot, 'level', None), tuple(at) if at else None
+    credit = state.get('credit', {}).get(state.get('current')) or {}
+    return len(state['rows']), getattr(bot, 'level', None), tuple(at) if at else None, credit.get('kills') or 0
 
 
 def stuck_due(watch, marks, now, stuck=STORY_STUCK):
-    """True when `marks` (story_marks) show no progress for `stuck` seconds: no new target done, no level, under STUCK_TILES walked
+    """True when `marks` (story_marks) show no progress for `stuck` seconds: no new target done, kill credit or level, under STUCK_TILES walked
     (or another floor) since watch['marks']. A progress moves watch['marks'] and watch['at'] to now"""
     old = watch.get('marks')
     if old is None or (old[2] is None) != (marks[2] is None):
@@ -1741,7 +1746,10 @@ def stuck_due(watch, marks, now, stuck=STORY_STUCK):
         moved = False   # never a tile: a bot that hangs before its first position is stuck too
     else:
         moved = marks[2][2] != old[2][2] or cheb(marks[2], old[2]) >= STUCK_TILES
-    if old is None or marks[0] != old[0] or marks[1] != old[1] or moved:
+    kills = marks[3] if len(marks) > 3 else 0
+    best = watch.get('kills', 0) if old and marks[0] == old[0] else 0
+    watch['kills'] = max(best, kills)
+    if old is None or marks[0] != old[0] or marks[1] != old[1] or moved or kills > best:
         watch['marks'], watch['at'] = marks, now
         return False
     return now - watch['at'] >= stuck
@@ -1767,7 +1775,7 @@ def finish_retry(state, result):
 
 
 async def story_walk(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
-    """walk_foot of one bot with a stuck watch: no target done, no level and under STUCK_TILES walked in `stuck` seconds ends the
+    """walk_foot of one bot with a stuck watch: no target done, no new kill credit or level and under STUCK_TILES walked in `stuck` seconds ends the
     walk; the target it was on gets a 'fail' row "stuck" and state['stuck'] the spot. Returns 'stuck' or 'done'"""
     if state.pop('retry_pending', False):
         prior = state['retry_row'] = state['rows'].pop()

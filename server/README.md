@@ -12299,8 +12299,9 @@ Item 16 (owner, 2026-12-21): many Mystic bots walk the campaign story at once, o
 prologue to Act VI.
 
 **Per-bot story.** `testers.py run --worldwalk --only story` gives every bot its own plan and state (`tester_worldwalk.story_plan(world,
-start, end)`): its rows, deaths, retries and a stuck watch (`story_walk`: no target done, no level and under 8 tiles walked in
-`STORY_STUCK` = 15 minutes ends the walk, the target fails "stuck: no progress in 15 min at X,Y,Z"). The one-walker refusal is gone. A
+start, end)`): its rows, deaths, retries and a stuck watch (`story_walk`: no target done, no new quest kills, no level and under 8 tiles walked in
+`STORY_STUCK` = 15 minutes ends the walk, the target fails "stuck: no progress in 15 min at X,Y,Z"). A hunt checks server credit after its last leg even when it crosses the deadline. Only a new high in confirmed kills
+extends the wait, up to the existing cap. Repeated or lower counts do not reset either timer. A
 bot through its story (or stuck) goes to the temple by `go_town` and strolls there; its deaths (a count with no cap) and its level are
 taken when its story ends, so the wait is not counted. The run ends when every planned bot is through (a bot whose walk a death or a
 disconnect cut is through too: its target fails "the walk was cut"; a bot that never logged in counts only 180 s after the ramp,
