@@ -72,7 +72,7 @@
     const r = st.last, E = window.ForgeEd; if (!st.show || !r || !r.want || r.want.kind !== 'map' || r.want.map !== E.map.open || E.view.robots === false) return;
     if (!heat || heat.of !== r) heat = { of: r, top: Math.max(1, ...r.trail.map((t) => t[3])) };
     for (const [x, y, tz, n] of r.trail) if (tz === z && x >= x0 && x <= x1 && y >= y0 && y <= y1) box(g, x, y, s, `rgba(90,190,255,${(0.12 + 0.4 * Math.sqrt(n / heat.top)).toFixed(2)})`);
-    const mark = (p, txt, c) => { if (p.z !== z || p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) return; box(g, p.x, p.y, s, `${c}55`, c); const [X, Y] = E.screen(p.x, p.y); g.fillStyle = c; g.fillText(txt, X + 3, Y + 1); };
+    const mark = (p, txt, c) => { if (p.z !== z || p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) return; box(g, p.x, p.y, s, `${c}55`, c); const [X, Y] = E.screen(p.x, p.y), u = s / 4; g.strokeStyle = c; g.lineWidth = Math.max(2, s / 10); g.beginPath(); if (txt === '✕') { g.moveTo(X + u, Y + u); g.lineTo(X + 3 * u, Y + 3 * u); g.moveTo(X + 3 * u, Y + u); g.lineTo(X + u, Y + 3 * u); } else { g.moveTo(X + 2 * u, Y + u); g.lineTo(X + 2 * u, Y + 2.4 * u); g.moveTo(X + 2 * u, Y + 2.9 * u); g.lineTo(X + 2 * u, Y + 3.2 * u); } g.stroke(); g.lineWidth = 1; };
     for (const p of r.stuck) mark(p, '!', '#ffb84a');
     for (const p of r.deaths) mark(p, '✕', '#ff5a5a');
   };
