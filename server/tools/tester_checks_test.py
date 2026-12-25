@@ -16699,12 +16699,14 @@ class PathsGame(FakeIO):
             st = self.state()
             if self.session and self.bug not in ('no_kills', 'empty', 'empty63', 'camp', 'upstairs', 'stuck'):
                 self.kills += 1   # the bot fights between two looks
-                self.money += 3000 if self.bug != 'rich' else 400000
+                self.money += 300 if self.bug != 'rich' else 400000
                 if self.bug == 'rich':
                     self.t += 30   # a long hunt: the rate counts from two minutes
             return st
         if command == 'paths mon':
-            return dict(self.state(), mon=[dict(m) for m in self.mons])
+            # 'fast' (live run 2026-12-25): the pack round the bot is dead, the next one comes in sight at the 150th look
+            gone = self.bug == 'fast' and self.looks < 150
+            return dict(self.state(), mon=[] if gone else [dict(m) for m in self.mons])
         if command == 'paths hold':
             self.held, self.money = self.money, 0
             return dict(self.state(), parked=self.held)
@@ -16796,6 +16798,17 @@ class WanderingPaths(unittest.TestCase):
         self.assertEqual(TX.paths_proof(TX.PATHS_PROOF_KILLS, 0, 0, 9, 60)[0], TX.FAIL, 'no health read')
         self.assertEqual(TX.paths_proof(TX.PATHS_PROOF_KILLS, 1, 1, 9, 60), (None, ''))
         self.assertEqual(TX.paths_proof(0, 0, 0, 0, 60)[0], TX.SKIP, 'nothing in sight: SKIP with the reason')
+
+    def test_a_fast_hunter_goes_on_to_the_next_pack(self):
+        # live run 2026-12-25: a Mystic killed 8 in 15 s, no monster of the path was left to read, and no hunt was long enough to judge the gold
+        io = PathsGame(bug='fast')
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('2 monster(s) of the path checked, 2 after its end', r.detail)
+        self.assertGreaterEqual(io.looks, 150)
+        r = self.go(PathsGame())
+        seconds = int(re.search(r'gold in (\d+) s', r.detail).group(1))
+        self.assertGreaterEqual(seconds, TX.PATHS_GOLD_MIN_S, 'the gold an hour is judged in every run')
 
     def test_path_ended_in_the_hunt_fails(self):
         io = PathsGame(bug='dies')

@@ -4296,7 +4296,7 @@ async def solo_enter(io, r, trace, system, opname, action, data, reply_expect):
 async def solo_play(io, r, trace, c):
     """the play loop of both checks: look every second; answer a boon choice or a room of rest (descent), call the next floor between
     floors (tower), else walk by the engine path to the nearest monster and fight within reach with the bot's own rotation.
-    c: system, budget, done(trace), problems(s, trace), mark(s) (what changes while the bot makes progress)"""
+    c: system, budget, done(trace), problems(s, trace), mark(s) (what changes while the bot makes progress), sample(s, trace) (optional, awaited before done)"""
     system = c['system']
     elapsed, misses, fight_since, mark, last_skip, tries = 0.0, 0, None, None, -99.0, {}
     keep_trace(io, trace)   # O809
@@ -4316,6 +4316,8 @@ async def solo_play(io, r, trace, c):
         for p in c['problems'](s, trace):
             if p not in trace['faults']:
                 trace['faults'].append(p)
+        if c.get('sample'):
+            await c['sample'](s, trace)
         if trace['faults'] or c['done'](trace) or (c.get('stop') and c['stop'](s, trace)):
             break
         g = s.get('guide') or {}
@@ -13618,9 +13620,12 @@ PATHS_OFF = 'wandering paths off'
 PATHS_NPC = 'Pathwarden'
 PATHS_OPTS = ('raise', 'addmod', 'harder')
 PATHS_HUNT = 240.0       # seconds the bot hunts on the first path at most
-PATHS_KILLS = 8          # kills that end the hunt sooner
+PATHS_KILLS = 8          # kills that end the hunt sooner, once the gold can be judged and monsters of the path stand in sight
+PATHS_PAIR = 2           # monsters of the path in sight the hunt stops with (one may die before it is read again); one is enough from PATHS_LATE on
+PATHS_LATE = 180.0
 PATHS_END_WAIT = 10.0    # seconds for the path to end after `paths expire path` (the tick is 1 s)
 PATHS_GOLD_MIN_S = 120   # seconds of hunting under which the gold an hour is only reported, not judged (one coin pile is most of a minute)
+PATHS_HUNT_MIN = 125.0   # O1134: seconds the hunt lasts at least, so the gold is judged (live run 2026-12-25: 8 kills in 15 to 42 s, no gold judged)
 PATHS_LEFT_TOL = 5       # seconds the HUD's time left may lag the session's end
 PATHS_PROOF_KILLS = 5    # kills on the path a PASS needs (live run 2026-12-11 passed on 0 kills: the bot had died at once)
 PATHS_MON_WAIT = 20.0    # seconds the check looks for a monster of the path round the bot (its health multiplier read) before it gives up
@@ -14051,7 +14056,17 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
             tr['saw'] = tr.get('saw', 0) + 1
         return []
 
-    c = {'system': 'paths', 'budget': PATHS_HUNT, 'done': lambda tr: tr['kills'] >= PATHS_KILLS, 'problems': problems, 'inside': inside,
+    async def sample(s, tr):
+        # O1134 (live run 2026-12-25): a Mystic killed eight in 15 s and none was left to read. Once the kills and the time are there the hunt
+        # goes on until monsters of the path stand in sight, and it stops with them
+        spent = io_clock(io) - t0
+        if tr['kills'] >= PATHS_KILLS and spent >= PATHS_HUNT_MIN:
+            mon = await io.helper('paths mon', 'paths', ANSWER)
+            rows = (mon or {}).get('mon') or [] if isinstance(mon, dict) else []
+            sight = sum(1 for m in rows if isinstance(m, dict) and m.get('sid') == session.get('id'))
+            tr['enough'] = sight >= (1 if spent >= PATHS_LATE else PATHS_PAIR)
+
+    c = {'system': 'paths', 'budget': PATHS_HUNT, 'done': lambda tr: bool(tr.get('enough')), 'sample': sample, 'problems': problems, 'inside': inside,
          'mark': lambda s: ((s or {}).get('session') or {}).get('kills'), 'made': lambda tr: tr['kills'] > 0}
     # O977 (fifth live run 2026-12-11): a flee at low health was the helper's `town` teleport; the server ended the path for the area left
     # 20 s later and the check said "the bot left its area". While the path runs the bot retreats to the path's camp instead (`paths camp`)
