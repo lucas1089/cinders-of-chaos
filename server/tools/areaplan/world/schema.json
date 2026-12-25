@@ -699,6 +699,15 @@
                             },
                             "description": "monster name words picked first (default the theme's)"
                           },
+                          "retired": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 6,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "monsters swapped out of this zone (O1141): no later zone draws them either"
+                          },
                           "monsters": {
                             "type": "array",
                             "minItems": 1,

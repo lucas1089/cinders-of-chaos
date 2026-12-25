@@ -238,16 +238,16 @@ return {
 
 		lost_souls = {zone = "Subúrbios de Ostenvale",
 			story = {
-				en = "The Vigil's bells ring by themselves now over Ostenvale's suburbs. The stone devourers came up through the graveyard "
-					.. "and eat the headstones, and a soul whose name is eaten walks all night looking for it. Warden Ysolde wants the bells "
-					.. "quiet. Break the devourers, then tell her the names are safe.",
-				pt = "Os sinos da Vigília tocam sozinhos agora sobre os Subúrbios de Ostenvale. Os Stone Devourers subiram pelo cemitério e "
-					.. "comem as lápides, e uma alma cujo nome foi comido anda a noite inteira à procura dele. A Warden Ysolde quer os "
-					.. "sinos em silêncio. Quebre os devoradores e diga a ela que os nomes estão a salvo."},
+				en = "The Vigil's bells ring by themselves now over Ostenvale's suburbs. The betrayed wraiths came up through the graveyard "
+					.. "and scratch the names off the headstones, and a soul whose name is gone walks all night looking for it. Warden Ysolde "
+					.. "wants the bells quiet. Lay the wraiths to rest, then tell her the names are safe.",
+				pt = "Os sinos da Vigília tocam sozinhos agora sobre os Subúrbios de Ostenvale. Os Betrayed Wraiths subiram pelo cemitério e "
+					.. "raspam os nomes das lápides, e uma alma sem nome anda a noite inteira à procura dele. A Warden Ysolde quer os "
+					.. "sinos em silêncio. Dê descanso a esses espectros e diga a ela que os nomes estão a salvo."},
 			steps = {
-				[1] = {monsters = {"Stone Devourer"},
-					text = {en = "Break 50 Stone Devourers among the graves of Ostenvale's suburbs",
-						pt = "Quebre 50 Stone Devourers entre os túmulos dos Subúrbios de Ostenvale"}},
+				[1] = {monsters = {"Betrayed Wraith"},
+					text = {en = "Lay 50 Betrayed Wraiths to rest among the graves of Ostenvale's suburbs",
+						pt = "Dê descanso a 50 Betrayed Wraiths entre os túmulos dos Subúrbios de Ostenvale"}},
 				[2] = {reply = {en = "The bells stopped an hour ago. The last soul to leave wore a court's colours. Tell the Archivist: bones, and a "
 						.. "crown.",
 					pt = "Os sinos pararam há uma hora. A última alma a partir usava as cores de uma corte. Diga à Arquivista: ossos, e uma "
@@ -270,18 +270,18 @@ return {
 
 		pit_outcasts = {zone = "Catacumbas da Brasa Negra",
 			story = {
-				en = "Even demons have exiles. The outcasts of the pit kept a market in the Blackember Catacombs and sold what they knew to "
-					.. "anyone with steel. The sellers are gone. Their feral guards stayed, and so did their parrots, which still shout every "
-					.. "secret and its price. The Compact would like silence. Then tell Forgemaster Brannoc the market is closed.",
-				pt = "Até demônios têm exilados. Os proscritos do abismo mantinham um mercado nas Catacumbas da Brasa Negra e vendiam o que "
-					.. "sabiam a quem tivesse aço. Os vendedores sumiram. Os guardas ferozes ficaram, e os papagaios também, gritando cada "
-					.. "segredo e o seu preço. O Pacto gostaria de silêncio. Depois diga ao Forgemaster Brannoc que o mercado fechou."},
+				en = "Even demons have exiles. The outcasts of the pit keep a market in the Blackember Catacombs and sell what they know to "
+					.. "anyone with steel. The Grim Reapers followed the trade: they collect from whoever bought and could not pay. The "
+					.. "Compact would like silence. End them both, then tell Forgemaster Brannoc the market is closed.",
+				pt = "Até demônios têm exilados. Os proscritos do abismo mantêm um mercado nas Catacumbas da Brasa Negra e vendem o que "
+					.. "sabem a quem tiver aço. Os Grim Reapers vieram atrás do negócio: cobram de quem comprou e não pôde pagar. O Pacto "
+					.. "gostaria de silêncio. Acabe com os dois e diga ao Forgemaster Brannoc que o mercado fechou."},
 			steps = {
-				[1] = {monsters = {"Feral Werecrocodile", "Angry Parrot"},
-					text = {en = "Close the market: 50 guards and criers (Feral Werecrocodile, Angry Parrot)",
-						pt = "Feche o mercado: 50 guardas e pregoeiros (Feral Werecrocodile, Angry Parrot)"}},
-				[2] = {reply = {en = "Closed. Good. What the birds shouted was always half a lie, and the other half was worse.",
-					pt = "Fechado. Ótimo. O que as aves gritavam era sempre meia mentira, e a outra metade era pior."}}
+				[1] = {monsters = {"Demon Outcast", "Grim Reaper"},
+					text = {en = "Close the market: 50 sellers and collectors (Demon Outcast, Grim Reaper)",
+						pt = "Feche o mercado: 50 vendedores e cobradores (Demon Outcast, Grim Reaper)"}},
+				[2] = {reply = {en = "Closed. Good. What they sold was always half a lie, and the other half was worse.",
+					pt = "Fechado. Ótimo. O que vendiam era sempre meia mentira, e a outra metade era pior."}}
 			}},
 
 		unburied_wings = {zone = "Catedral de Ostenvale",

@@ -55109,7 +55109,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"The Vigil's bells ring by themselves now over Ostenvale's suburbs. The stone devourers came up through the graveyard and eat the headstones, and a soul whose name is eaten walks all night looking for it. Warden Ysolde wants the bells quiet. Break the devourers, then tell her the names are safe."
+								"The Vigil's bells ring by themselves now over Ostenvale's suburbs. The betrayed wraiths came up through the graveyard and scratch the names off the headstones, and a soul whose name is gone walks all night looking for it. Warden Ysolde wants the bells quiet. Lay the wraiths to rest, then tell her the names are safe."
 							]
 						},
 						{
@@ -55130,8 +55130,8 @@
 								[
 									"1",
 									"Hunt",
-									"Break 50 Stone Devourers among the graves of Ostenvale's suburbs",
-									"Stone Devourer"
+									"Lay 50 Betrayed Wraiths to rest among the graves of Ostenvale's suburbs",
+									"Betrayed Wraith"
 								],
 								["2", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
 								["3", "Report", "Bring Ysolde's warning to the Archivist", "Archivist Maelis"]
@@ -55269,7 +55269,7 @@
 						{
 							"h": "Story",
 							"p": [
-								"Even demons have exiles. The outcasts of the pit kept a market in the Blackember Catacombs and sold what they knew to anyone with steel. The sellers are gone. Their feral guards stayed, and so did their parrots, which still shout every secret and its price. The Compact would like silence. Then tell Forgemaster Brannoc the market is closed."
+								"Even demons have exiles. The outcasts of the pit keep a market in the Blackember Catacombs and sell what they know to anyone with steel. The Grim Reapers followed the trade: they collect from whoever bought and could not pay. The Compact would like silence. End them both, then tell Forgemaster Brannoc the market is closed."
 							]
 						},
 						{
@@ -55290,8 +55290,8 @@
 								[
 									"1",
 									"Hunt",
-									"Close the market: 50 guards and criers (Feral Werecrocodile, Angry Parrot)",
-									"Feral Werecrocodile, Angry Parrot"
+									"Close the market: 50 sellers and collectors (Demon Outcast, Grim Reaper)",
+									"Demon Outcast, Grim Reaper"
 								],
 								[
 									"2",

@@ -218,6 +218,14 @@
                 "biome": [
                   "forest"
                 ],
+                "monsters": [
+                  "Werelioness",
+                  "Werecrocodile",
+                  "Betrayed Wraith"
+                ],
+                "retired": [
+                  "Stone Devourer"
+                ],
                 "size": [
                   200,
                   200
@@ -235,6 +243,15 @@
                 ],
                 "biome": [
                   "crypt"
+                ],
+                "monsters": [
+                  "Demon Outcast",
+                  "Bone Warrior",
+                  "Grim Reaper"
+                ],
+                "retired": [
+                  "Feral Werecrocodile",
+                  "Angry Parrot"
                 ],
                 "size": [
                   200,
