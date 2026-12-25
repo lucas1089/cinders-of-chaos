@@ -564,7 +564,31 @@ def read_env(text, key):
         return m.group(1)
 
 
+def prod_save(text):
+    """config.lua with the daily save as the VPS has it (server/tools/prod_config.py): (text, the lines set)"""
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'server', 'tools'))
+    import prod_config
+    lines = []
+    for key, value in prod_config.settings({'--public-host': 'x'}):
+        if not key.startswith('serverSave'):
+            continue
+        line = '%s = %s' % (key, value)
+        text, n = re.subn(r'(?m)^%s\s*=[^\r\n]*' % key, lambda _m: line, text)
+        if not n:
+            text = text.rstrip('\n') + '\n' + line + '\n'
+        lines.append(line)
+    return text, lines
+
+
 def run_command(cmd, rest, opt):
+    if cmd == 'prodsave':
+        path = os.path.join(opt('--server'), 'config.lua')
+        with open(path, encoding='latin-1', newline='') as f:
+            text, lines = prod_save(f.read())
+        with open(path, 'w', encoding='latin-1', newline='') as f:
+            f.write(text)
+        print('\n'.join(lines))
+        return 0
     if cmd == 'readenv':
         with open(rest[0], encoding='utf-8') as f:
             print(read_env(f.read(), rest[1]))

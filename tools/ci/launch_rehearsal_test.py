@@ -513,6 +513,16 @@ class Credentials(unittest.TestCase):
         with open(os.path.join(HERE, 'launch_rehearsal.sh')) as f:
             self.assertIn('read_env() { python3 -I "$CORE" readenv "$1" "$2"; }', f.read())
 
+    def test_the_daily_save_is_the_launch_servers(self):
+        """run 2 in CI (2026-12-25): the check server stays up through the save, so the process never stopped"""
+        text, lines = C.prod_save('a = 1\r\nserverSaveShutdown = false\r\nserverSaveClose = false\r\n')
+        self.assertIn('serverSaveShutdown = true\r\n', text)
+        self.assertIn('serverSaveCleanMap = false\n', text)
+        self.assertEqual(sorted(x.split()[0] for x in lines), ['serverSaveCleanMap', 'serverSaveClose', 'serverSaveShutdown'])
+        self.assertEqual(C.prod_save(text)[0], text)
+        with open(os.path.join(HERE, 'launch_rehearsal.sh')) as f:
+            self.assertIn('if [ -n "$UL_BASE" ]; then python3 -I "$CORE" prodsave --server "$SERVER"', f.read())
+
     def test_the_reason_names_nobody(self):
         env = {'CHAOS_LIVE_ACCOUNT': 'acc1', 'CHAOS_LIVE_PASSWORD': 'pw-acc1', 'CHAOS_LIVE_CHARACTER': 'Live Aldric A'}
         with mock.patch.dict(os.environ, env):
