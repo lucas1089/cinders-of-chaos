@@ -1,6 +1,6 @@
 # Cinders of Chaos roadmap
 
-- F2. O Ricochete do Colosso (#268) usa o escudo azul em todo o percurso. Cada impacto aguarda o tempo de voo do cliente. Depois do último alvo, o escudo volta ao Colosso sem causar outro acerto. A [gravação nas quatro diagonais](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51713022520) usa quatro inimigos imóveis em campo aberto. Aprovação visual de Lucas pendente.
+- F2. Em 25/12/2026, Lucas aprovou o visual do Ricochete do Colosso (#268) na [gravação das quatro diagonais](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51791343129). O mesmo escudo azul gira continuamente, atinge quatro inimigos imóveis em campo aberto, um por vez, e volta ao personagem sem causar outro acerto. A aprovação cobre a [versão de teste](https://github.com/lucas1089/cinders-of-chaos/commit/c3928a696b7a239260d390e50d65e3e2aab7b07c) com projéteis de 16 bits. Falta integrar a arte e o giro ao cliente principal. O F2 geral segue aberto.
 
 - F1. No [teste coletivo do Ato I](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51680016384), oito dos 15 Mystics recorreram à fuga de emergência por falta de poções. O bot com escudo pode comprar até 300 poções de mana além das 500 usuais quando sobram espaço e ouro. Cada compra extra preserva 32 mil de ouro. Validado em simulação.
 
