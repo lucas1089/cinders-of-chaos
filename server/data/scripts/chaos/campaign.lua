@@ -678,6 +678,15 @@ function X.placed(player, cp)
 	X.inCopy[player:getGuid()] = cp and cp.area or false
 end
 
+-- O1134: a system that takes characters into a zone by itself (wandering_paths.lua) put this one here on purpose: the watch
+-- does not move it to a copy with more room, which would take it out of that system's area
+function X.arrived(player)
+	local cp = X.active() and K.copyAt(X.idx, K.pos(player:getPosition()))
+	if cp then
+		X.placed(player, cp)
+	end
+end
+
 -- the act gate, then the copy (party first, else least full with room); -> true, or false and the text shown
 function X.enter(player, zone, back)
 	local idx = X.idx

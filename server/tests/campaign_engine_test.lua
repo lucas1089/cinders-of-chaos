@@ -973,6 +973,14 @@ do
 	R.pos = Position(605, 605, 7)
 	globals.ChaosCampaignWatch.onThink()
 	check(R.pos.x == 605 and R.pos.y == 605, "an open chapter keeps the character")
+	local placed, realPlaced = nil, X.placed
+	X.placed = function(_, cp) placed = cp end
+	X.arrived(R)
+	check(placed and placed.zone.id == "z4", "O1134 arrived: the copy under the character is recorded")
+	placed, R.pos = nil, Position(1, 1, 7)
+	X.arrived(R)
+	check(placed == nil, "O1134 arrived: outside the zones nothing is recorded")
+	X.placed, R.pos = realPlaced, Position(605, 605, 7)
 	local vh = mkMonster("Vharzul the Verdant Eye", {x = 615, y = 615, z = 7})
 	callbacks.onSpawn(vh, vh.pos)
 	check(vh.events.ChaosCampaignBossDeath, "the chapter boss gets the death event")

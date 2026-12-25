@@ -6030,6 +6030,17 @@ do
 	eq(H.parseCampaign("").what, "state", "campaign: no word is the state")
 	eq(H.parseCampaign(" OPEN ").what, "open", "campaign open")
 	eq(H.parseCampaign("seal").what, "seal", "campaign seal")
+	eq(H.parseCampaign("reach").what, "reach", "campaign reach")
+	check(H.campaignTestOnly("reach"), "campaign reach: closed test mode only")
+	do -- O1134: every act that ends at or under the level is done, in order
+		local ri = {acts = {{index = 1, zones = {{level = {1, 100}}, {level = {90, 400}}}}, {index = 2, post = true, zones = {{level = {400, 700}}}},
+			{index = 3, post = true, zones = {{level = {700, 1000}}}}, {index = 4, post = true, zones = {{level = {1000, 1500}}}}}}
+		eq(H.campaignReach(399, ri), 0, "campaign reach: under the first act's end")
+		eq(H.campaignReach(700, ri), 3, "campaign reach: level 700")
+		eq(H.campaignReach(1000, ri), 7, "campaign reach: level 1000")
+		eq(H.campaignReach(2500, ri), 15, "campaign reach: all")
+		eq(H.campaignReach(1000, nil), 0, "campaign reach: no world")
+	end
 	local g = H.parseCampaign("go 40100 40200 7")
 	check(g and g.what == "go" and g.x == 40100 and g.y == 40200 and g.z == 7, "campaign go X Y Z")
 	check(H.parseCampaign("go 1 2") == nil and H.parseCampaign("go 1 2 16") == nil and H.parseCampaign("go a b c") == nil

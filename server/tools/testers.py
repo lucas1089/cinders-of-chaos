@@ -1085,7 +1085,8 @@ class CheckIO(KeyIO):
     async def open_bag(self, client_id):
         """the own backpack as container 0 (a position inside it is (0xFFFF, 0x40, slot)); nothing without the client id"""
         if self.alive() and client_id:
-            self.bot.conn.send(TC.open_bag_packets(int(client_id)))
+            for message in TC.open_bag_messages(int(client_id)):
+                self.bot.conn.send(message)
             await self.bot.conn.w.drain()
 
     async def use_item(self, client_id):
@@ -1463,7 +1464,8 @@ class CheckIO(KeyIO):
         """O671: the backpack of another bot opened as container 0 (the target of its drag)"""
         b = self._bot(name)
         if b is not None and client_id:
-            b.conn.send(TC.open_bag_packets(int(client_id)))
+            for message in TC.open_bag_messages(int(client_id)):
+                b.conn.send(message)
             await b.conn.w.drain()
 
     async def drag_of(self, name, src, client_id, stackpos, dst=(0xFFFF, 0x40, 0), count=1, wait=1.5, until_text=None):
@@ -1891,9 +1893,8 @@ class ExploreIO(JourneyIO):
         return getattr(args, 'only', None) == 'story' and bool(getattr(args, 'foot_campaign', False))
 
     async def open_bag(self, client_id):
-        """The engine reads one opcode a message. The shared open_bag joins 16 closes and the use, so only the first close was read and
-        the bag stayed shut (matrix 51116573334: 330 Gambler trips, 0 pieces dragged). gear_wear asks only when the bag is open nowhere
-        (bagCid -1), so the use alone opens it"""
+        """gear_wear asks only when the bag is open nowhere (bagCid -1), so the use alone opens it. (The shared open_bag once joined the closes
+        and the use in one message, of which the engine reads one opcode: matrix 51116573334, 330 Gambler trips, 0 pieces dragged)"""
         if not self.story():
             return await super().open_bag(client_id)
         if self.alive() and client_id:
@@ -3634,7 +3635,8 @@ class TesterBot(LT.Bot):
         """the own backpack as container 0, so a slot has a position the move packet can name"""
         cid = report.get('bagClientId')
         if cid:
-            self.conn.send(TC.open_bag_packets(int(cid)))
+            for message in TC.open_bag_messages(int(cid)):
+                self.conn.send(message)
             await asyncio.sleep(1.0)
 
     async def sell_trip(self, report=None):

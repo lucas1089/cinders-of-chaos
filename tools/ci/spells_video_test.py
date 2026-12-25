@@ -111,7 +111,7 @@ class Static(unittest.TestCase):
         self.assertIn('zz_spell_showcase.lua', inst)
         self.assertIn('zz_spell_showcase_core.lua', inst)
         # the showcase is installed after the helper and before the server starts (install_switches may sit between)
-        self.assertRegex(sh, r'install_tester_helper\ninstall_loadtest_scripts\ninstall_spell_showcase\ninstall_film_stage\n(install_switches\n)?start_tfs')
+        self.assertRegex(sh, r'install_tester_helper\ninstall_loadtest_scripts\ninstall_spell_showcase\ninstall_film_stage\n(install_walk_stage\n)?(install_switches\n)?start_tfs')
         chars = re.search(r"new_showcase\(\) \{.*?^\}", sh, re.S | re.M).group(0)
         self.assertIn("'$PN', 6,", chars, 'a showcase character is a group 6 staff character')
         self.assertIn('VALUES (\'$PA\', SHA1(\'$PP\'), 6', chars)

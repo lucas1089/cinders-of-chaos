@@ -731,6 +731,10 @@ function X.enter(player)
 		setS(p, "active", s.endsAt)
 		setS(p, "walked", getS(p, "walked") + 1)
 		p:teleportTo(to)
+		local C = rawget(_G, "ChaosCampaign")
+		if C and C.arrived then
+			pcall(C.arrived, p) -- O1134: the zone's own copy change would take the member out of the path's area
+		end
 		if ChaosRift and ChaosRift.capLast then
 			pcall(ChaosRift.capLast, p) -- the cap events last, as the rift does when a character enters it
 		end

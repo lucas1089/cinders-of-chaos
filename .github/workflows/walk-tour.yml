@@ -1,0 +1,201 @@
+# Walk the main client on a real server over a slow connection (O1133, gate F7 of docs/BETA_READINESS.md). Manual only.
+#
+# The client is built and the server installed as loot-video.yml does (the reasons of each step are written there), with UL_WALKTOUR=1: the TEST
+# ONLY field server/tools/walk_stage.lua is in the run's server. tools/ci/walk_tour.py then walks with the keyboard through a delay line and holds
+# every position to the server's. No secret: the guard key and the account are made in the run.
+name: Walk tour
+
+on:
+  workflow_dispatch:
+    inputs:
+      nets:
+        description: "Connections, comma list: none, br (120 ms), far (185 ms), bad (260 ms and losses)"
+        required: false
+        default: "none,br,far,bad"
+      speeds:
+        description: "Walking speeds, comma list of 220, 450, 900"
+        required: false
+        default: "220,450,900"
+      seed:
+        description: "Seed of the walk (another number walks another way)"
+        required: false
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walk-tour-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  walk:
+    name: Walk tour (Ubuntu 24.04)
+    runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CLIENT_BUILD: "30"
+      NETS: ${{ inputs.nets }}
+      SPEEDS: ${{ inputs.speeds }}
+      SEED: ${{ inputs.seed }}
+    steps:
+      - name: Check the inputs
+        run: |
+          if ! [[ "$NETS" =~ ^[a-z,]+$ && "$SPEEDS" =~ ^[0-9,]+$ && "$SEED" =~ ^[0-9]{1,6}$ ]]; then
+            echo "::error::nets and speeds are comma lists, seed is a number"
+            exit 1
+          fi
+
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            client
+            things
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update -qq
+          # the server (mariadb-server: the private database of the run; numpy and luajit: install step contentareas) and the client
+          # (rmlui-client.yml and client/LINUX.md libraries, Xvfb with Mesa software GL, xdotool, file, xz)
+          sudo apt-get install -y -qq --no-install-recommends \
+            mariadb-server mariadb-client python3-numpy luajit \
+            ninja-build cmake g++ git pkg-config file xz-utils patch \
+            libboost-system-dev libboost-filesystem-dev libluajit-5.1-dev libphysfs-dev libssl-dev libzip-dev zlib1g-dev libbz2-dev \
+            libglew-dev libgl1-mesa-dev libglu1-mesa-dev libegl-dev libx11-dev libxrandr-dev libopenal-dev libvorbis-dev libogg-dev \
+            libfreetype-dev libpng-dev libbrotli-dev \
+            xvfb xauth libgl1-mesa-dri xdotool
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+          # the Ubuntu 24.04 libphysfs.a ships without an archive index
+          sudo ranlib /usr/lib/x86_64-linux-gnu/libphysfs.a
+
+      - name: Make the guard key of the run
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "CHAOS_CLIENT_KEY=$key" >> "$GITHUB_ENV"
+          echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Assemble the client (base + client/base-patches + client/overlay)
+        run: |
+          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
+          mkdir base
+          cat assets/client/base-client.tar.xz.part* | xz -d -T0 | tar -xf - -C base
+          mv base/*/ base-client
+          bash chaos/client/tools/assemble_client.sh "$GITHUB_WORKSPACE/base-client" "$GITHUB_WORKSPACE/game"
+          rm -rf base base-client assets/client
+          # the test only module is part of the overlay and must be in the assembled tree
+          test -f game/modules/test_walktour/walktour.lua
+
+      - name: Build the client (CHAOS_RMLUI=OFF, the key baked in)
+        run: |
+          cmake -S game -B game/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUAJIT=ON -DCHAOS_RMLUI=OFF \
+            -DPHYSFS_LIBRARY=/usr/lib/x86_64-linux-gnu/libphysfs.so -DOPENAL_LIBRARY=/usr/lib/x86_64-linux-gnu/libopenal.so \
+            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD"
+          cmake --build game/build
+          n=0
+          while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q '^ELF 64-bit.*executable'; then
+              cp -p "$f" game/chaos-client
+              n=$((n + 1))
+            fi
+          done < <(find game/build -maxdepth 1 -type f -perm -u+x -print0)
+          if [ "$n" -ne 1 ]; then
+            echo "::error::expected one executable in the build folder, found $n"
+            exit 1
+          fi
+          rm -rf game/build
+
+      - name: Put the sprite pair into the client (it never leaves this job)
+        run: |
+          mkdir -p things game/data/things/1098
+          cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C things
+          test -f things/Tibia.dat
+          test -f things/Tibia.spr
+          # the dat must be the pair the server step records (client_pair.py PAIR_ASSETS)
+          want=$(python3 -I chaos/server/tools/client_pair.py assets-md5)
+          have=$(md5sum things/Tibia.dat | cut -d' ' -f1)
+          if [ "$have" != "$want" ]; then
+            echo "::error::Tibia.dat md5 $have is not the pair of client_pair.py ($want)"
+            exit 1
+          fi
+          find things -maxdepth 1 -type f ! -name Tibia.spr -exec cp -t game/data/things/1098/ {} +
+          python3 -I chaos/client/tools/sprites/spr_shards.py split things/Tibia.spr game/data/things/1098
+          python3 -I chaos/client/tools/sprites/spr_shards.py verify things/Tibia.spr game/data/things/1098
+          rm -rf things assets/things
+          df -h . | tail -n 1
+
+      - name: Start the server with a tester character
+        env:
+          UL_ASSETS: ${{ github.workspace }}/assets
+          UL_WORK: ${{ runner.temp }}/ul
+          UL_IDENTITIES: chaos
+          # the server's items carry the animation flags of the client's pair (an animated item without it breaks 0x6E, UI tour review 2026-12-08)
+          UL_CLIENT_PAIR: assets
+          UL_LOGIN_PORT: "7171"
+          UL_GAME_PORT: "7172"
+          UL_LOOT_TESTER: "1"
+          UL_WALKTOUR: "1"
+        run: |
+          mkdir -p "$UL_WORK"
+          bash chaos/tools/ci/unity_live_check.sh --serve-only
+          test -f "$UL_WORK/client-chaos.env"
+          # the account and the password of the run are not shown in any log
+          ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
+
+      - name: Write the server login key into the client
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          # the base server's own RSA modulus (public data); the stock default key is what the client already has
+          modulus=$(. "$UL_WORK/client-chaos.env" && printf '%s' "$CHAOS_RSA_PUBLIC")
+          if CHAOS_RSA_PUBLIC="$modulus" python3 -I chaos/client/tools/set_rsa_key.py game --from-env CHAOS_RSA_PUBLIC; then
+            echo "the server key is in init.lua"
+          else
+            echo "::warning::the server key is the public default key or not usable: the client keeps the default key"
+            python3 -I chaos/client/tools/set_rsa_key.py game --clear
+          fi
+
+      - name: Walk
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          python3 -I chaos/tools/ci/walk_tour.py game "$UL_WORK/client-chaos.env" "$RUNNER_TEMP/walk-tour" \
+            --nets "$NETS" --speeds "$SPEEDS" --seed "$SEED"
+
+      - name: Show the report
+        if: always()
+        run: cat "$RUNNER_TEMP/walk-tour/walk-tour.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop the server
+        if: always()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: bash chaos/tools/ci/unity_live_check.sh --stop
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walk-tour
+          # the client log has the account, the password and the guard key cut out
+          path: ${{ runner.temp }}/walk-tour/
+          if-no-files-found: warn
+          retention-days: 14

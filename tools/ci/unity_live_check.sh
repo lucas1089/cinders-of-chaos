@@ -53,6 +53,8 @@
 #   UL_FILM=1       (--serve-only, UL_TESTER_RUN=1) the teaser films of .github/workflows/spells-video.yml mode teaser (O1114): the TEST ONLY stage
 #                   server/tools/film_stage.lua goes into data/scripts of this run's server before tfs starts, and WORK/film-ranger.env (the one tester) and
 #                   WORK/film-places.env (a staff character, no monster touches it), both mode 600, are what tools/ci/clip_tour.sh needs
+#   UL_WALKTOUR=1   (--serve-only, UL_LOOT_TESTER=1) the walk tour of tools/ci/walk_tour.py (O1133): the TEST ONLY field server/tools/walk_stage.lua goes into
+#                   data/scripts of this run's server before tfs starts. It answers `!walk` of a "Tester Xxx" only
 #   UL_LOADTEST=1   the load rehearsal check of .github/workflows/loadtest-live.yml (docs/BETA_READINESS.md B5): the TEST ONLY scripts of server/tools/loadtest.py
 #                   (loadtest_hunt.lua: targets, mana and weapons of its bots; loadtest_probe.lua: the game loop lag) go into data/scripts of this run's server
 #                   before tfs starts. They act for characters named "Loadbot ..." only. Unset: not copied
@@ -374,6 +376,14 @@ install_film_stage() {
   [ "${UL_TESTER_RUN:-}" = 1 ] || die "UL_FILM=1 needs UL_TESTER_RUN=1 (the one tester of the films)"
   cp "$REPO/server/tools/film_stage.lua" "$SERVER/data/scripts/zz_film_stage.lua"
   echo "   film stage installed (TEST ONLY: data/scripts/zz_film_stage.lua)"
+}
+
+# install_walk_stage: UL_WALKTOUR=1 (O1133): the test field of the walk tour, before tfs starts
+install_walk_stage() {
+  [ "${UL_WALKTOUR:-0}" = 1 ] || return 0
+  [ "${UL_LOOT_TESTER:-0}" = 1 ] || die "UL_WALKTOUR=1 needs UL_LOOT_TESTER=1 (the tester who walks)"
+  cp "$REPO/server/tools/walk_stage.lua" "$SERVER/data/scripts/zz_walk_stage.lua"
+  echo "   walk stage installed (TEST ONLY: data/scripts/zz_walk_stage.lua)"
 }
 
 # film_envs: the two env files of the films: the tester of setup_tester_run (its password lives in the state file of mode 600) and a staff character
@@ -1058,6 +1068,7 @@ install_tester_helper
 install_loadtest_scripts
 install_spell_showcase
 install_film_stage
+install_walk_stage
 install_switches
 start_tfs; mark "tfs start"
 

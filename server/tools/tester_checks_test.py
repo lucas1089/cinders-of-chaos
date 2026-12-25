@@ -16743,6 +16743,18 @@ class WanderingPaths(unittest.TestCase):
         self.assertEqual(TX.paths_price(1550000, 3, 100, 1.5, 4), 392300)
         self.assertEqual(TX.paths_price(10, 3, 100), 100, 'never under one step')
 
+    def test_the_chapters_under_the_level_are_open_first(self):
+        # O1134: the campaign's hunts of level 400+ are sealed boss by boss and a sealed one is offered to nobody
+        io = PathsGame()
+        io.answers['campaign reach'] = {'active': True, 'did': 'reach'}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertLess(io.helped.index('campaign reach'), io.helped.index('paths hold'))
+        self.assertTrue(any('campaign reach' in f for f in r.fallbacks))
+        io = PathsGame()   # the base map: no campaign, nothing to say
+        io.answers['campaign reach'] = {'active': False, 'err': 'campaign off'}
+        self.assertFalse(any('campaign reach' in f for f in self.go(io).fallbacks))
+
     def test_a_whole_run_passes(self):
         io = PathsGame()
         r = self.go(io)

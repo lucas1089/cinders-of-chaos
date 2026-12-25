@@ -3761,7 +3761,7 @@ end
 -- region); act N (v79, N = 0..6: Prologue..Act VI) = marks every act before N done (acts/bosses bits, prior waypoints unlocked, finished/step/kills
 -- cleared) so a story bot starts at act N. seal, open, go and act only in the closed test mode
 H.COMMANDS.campaign = true
-H.CAMPAIGN_USAGE = "usage: campaign [state | seal | open | go X Y Z | act N]"
+H.CAMPAIGN_USAGE = "usage: campaign [state | seal | open | reach | go X Y Z | act N]"
 H.CAMPAIGN_OFF = "no campaign on this map"
 H.CAMPAIGN_ACT_MAX = 6
 
@@ -3771,7 +3771,7 @@ function H.parseCampaign(arg)
 		words[#words + 1] = w
 	end
 	local a = words[1] or "state"
-	if #words <= 1 and (a == "state" or a == "seal" or a == "open") then
+	if #words <= 1 and (a == "state" or a == "seal" or a == "open" or a == "reach") then
 		return {what = a}
 	end
 	if a == "go" and #words == 4 then
@@ -3800,6 +3800,23 @@ function H.campaignActMask(n)
 		return nil
 	end
 	return math.floor(2 ^ n) - 1
+end
+
+-- O1134 (helper v90): the act bits of a character of this level that played on: every act whose zones all end at or under it is
+-- done, so the next chapter of the post-campaign is open. level 1000: the story and the chapters up to 1000
+function H.campaignReach(level, idx)
+	local mask = 0
+	for _, act in ipairs(type(idx) == "table" and idx.acts or {}) do
+		local top = 0
+		for _, zone in ipairs(act.zones or {}) do
+			top = math.max(top, tonumber(zone.level and zone.level[2]) or 0)
+		end
+		if top == 0 or top > level then
+			break
+		end
+		mask = mask + 2 ^ ((tonumber(act.index) or 1) - 1)
+	end
+	return math.floor(mask)
 end
 
 -- storages written by `!tester campaign act N` (TEST ONLY, closed test mode):
