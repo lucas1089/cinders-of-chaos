@@ -39,6 +39,7 @@ AREAS: List[Tuple[str, str, str, Tuple[str, ...]]] = [
     ("tools", "Ferramentas", r"^tools/|^\.github/|^desktop/|^launcher/|^android/", ()),
     ("other", "Outros", r"", ()),
 ]
+EXTRAS = "server/tools/areaplan/world/extras"
 MONSTER_CHECKS = ("tune_monsters", "check_content", "onehit_model", "audit_monster_loot")
 # made from other files, in seconds: the checks on GitHub refuse an old one. (folder, script)
 GENERATORS: List[Tuple[str, str]] = [
@@ -167,6 +168,31 @@ class PublishStore:
             return json.loads(r.stdout) if r.returncode == 0 else None
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
+
+    # --- the world with the sent maps (O1145) -----------------------------------------------------------------
+    def world(self) -> Dict[str, Any]:
+        """the sent maps already on the main branch, the runs of the World release, and its page for who has no gh"""
+        main, slug = self.main(), self.slug()
+        self.git("fetch", "--quiet", "origin", main, ok=False)
+        names = self.git("ls-tree", "-d", "--name-only", f"origin/{main}:{EXTRAS}", ok=False).split()
+        runs = self.gh(f"repos/{slug}/actions/workflows/world-release.yml/runs?per_page=1") if slug else None
+        last = ((runs or {}).get("workflow_runs") or [None])[0]
+        return {"on_main": names, "gh": bool(shutil.which("gh")), "url": f"https://github.com/{slug}/actions/workflows/world-release.yml" if slug else "",
+                "run": {"status": last["status"], "conclusion": last["conclusion"], "at": last["created_at"], "url": last["html_url"]} if last else None}
+
+    def build_world(self) -> Dict[str, Any]:
+        """asks GitHub for the World release of the main branch, through the owner's own gh"""
+        slug, tool, main = self.slug(), shutil.which("gh"), self.main()
+        if not slug or not tool:
+            raise PublishError("Falta o programa gh. Abra a página do World release e clique em Run workflow.")
+        now = self.world()["run"]
+        if now and now["status"] != "completed":
+            raise PublishError("O mundo já está sendo montado. Espere essa rodada terminar.")
+        r = subprocess.run([tool, "api", "-X", "POST", f"repos/{slug}/actions/workflows/world-release.yml/dispatches", "-f", f"ref={main}"], cwd=str(self.repo),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        if r.returncode:
+            raise PublishError("O GitHub não aceitou o pedido. Confira o login com gh auth status.")
+        return {"ok": True}
 
     # --- what the page shows ----------------------------------------------------------------------------------
     def files(self) -> List[Dict[str, Any]]:

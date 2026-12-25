@@ -5,6 +5,7 @@ name: World release
 # admin app: Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado > Baixar mundo (chaos-ctl.sh world-fetch NAME),
 # then Conferir mundo and Instalar mundo. The beds of the houses come from the items.xml of the newest winpkg release
 # with a Linux server; without one the world is built without them (a warning). Manual only.
+# Maps sent from the Forge (O1145) go in too, and the built world passes the audits of install_world.py before the upload.
 
 on:
   workflow_dispatch:
@@ -58,10 +59,12 @@ jobs:
             exit 0
           fi
           gh release download "$tag" -R "$GITHUB_REPOSITORY" -p CindersOfChaos-Server-Linux.tar.gz -D "$RUNNER_TEMP/pkg"
-          tar -xzf "$RUNNER_TEMP/pkg/CindersOfChaos-Server-Linux.tar.gz" -C "$RUNNER_TEMP/items" --wildcards '*data/items/items.xml'
+          tar -xzf "$RUNNER_TEMP/pkg/CindersOfChaos-Server-Linux.tar.gz" -C "$RUNNER_TEMP/items" --wildcards '*data/items/items.xml' '*data/items/items.otb'
           f=$(find "$RUNNER_TEMP/items" -name items.xml -path '*data/items/*' | head -n 1)
           if [ -n "$f" ]; then
             cp "$f" "$RUNNER_TEMP/items.xml"
+            mkdir -p "$RUNNER_TEMP/server/data/items"
+            cp "$(dirname "$f")/items.xml" "$(dirname "$f")/items.otb" "$RUNNER_TEMP/server/data/items/"
           fi
           rm -rf "$RUNNER_TEMP/pkg"
 
@@ -83,6 +86,10 @@ jobs:
             extra=(--items-xml "$RUNNER_TEMP/items.xml")
           fi
           python3 -I server/tools/world_gen.py "$spec" --out "$RUNNER_TEMP/world/$id" "${extra[@]}" --quiet
+          # the refusals of install_world.py on the VPS, here before anything is published (sent maps, O1145)
+          if [ -f "$RUNNER_TEMP/server/data/items/items.otb" ]; then
+            python3 -I server/tools/world_extras.py audit "$RUNNER_TEMP/world/$id" "$RUNNER_TEMP/server"
+          fi
           tar -czf "$RUNNER_TEMP/$id.tar.gz" -C "$RUNNER_TEMP/world/$id" .
           sha256sum "$RUNNER_TEMP/$id.tar.gz" | tee "$RUNNER_TEMP/$id.sha256"
 

@@ -1075,6 +1075,8 @@ def world_otbm(tiles, house_of, doors, towns, desc, spawn_name, house_name):
                 p += bytes([PC.ATTR_ACTION]) + struct.pack('<H', attrs['aid'])
             if attrs.get('uid'):
                 p += bytes([PC.ATTR_UNIQUE]) + struct.pack('<H', attrs['uid'])
+            if attrs.get('text'):
+                p += AX._str_attr(6, attrs['text'])
             if attrs.get('tele'):
                 x, y, z = attrs['tele']
                 p += bytes([PC.ATTR_TELE]) + struct.pack('<HHB', x, y, z)
@@ -2440,6 +2442,13 @@ def main(argv):
         print('ERROR %s' % e)
         return 1
     paths, _data = write_world(world, opts['--out'], audit=not opts.get('--no-audit'), log=log, progress=progress)
+    if world.get('campaign'):      # O1145: the maps the owner sent from the Forge
+        import world_extras
+        try:
+            world_extras.join(world, paths, log=log)
+        except world_extras.ExtraError as e:
+            print('ERROR sent maps: %s' % e)
+            return 1
     print_summary(world, log)
     for k in sorted(paths):
         if isinstance(paths[k], list):

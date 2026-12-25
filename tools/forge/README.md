@@ -104,6 +104,24 @@ Medido no par 124, com os pincéis feitos à mão como gabarito: as variações 
 Os outros trazem uma peça emprestada de outro conjunto ou não têm recorte que diga o lado. A porcentagem na tela fala da certeza dos lados, não do chão a que a borda pertence.
 O cache `out/editor/_looks.npz` guarda números, nunca imagens. Código: `core/look_groups.py`, `static/editor_looks.js`, `look_groups_test.py`.
 
+### Enviar mapa ao jogo (O1145)
+
+O painel **Enviar mapa ao jogo** põe o mapa aberto no mundo da campanha, num lugar só dele. Nada da campanha muda.
+Precisa de `base_dir` nos Ajustes, a pasta `data` do servidor, e de numpy.
+
+1. **Conferir:** dê o nome nos dois idiomas, a cidade do portal e a faixa de nível. Selecione o tile da chegada e clique em `Conferir o mapa`.
+   São as mesmas regras que o servidor usa para aceitar um mundo. Clique em um problema para ir até ele.
+2. **Enviar:** guarda o mapa em `server/tools/areaplan/world/extras/` e abre o painel Publicar.
+3. **Montar o mundo:** depois que o pedido for aceito, o GitHub monta a campanha com o seu mapa. Leva cerca de meia hora.
+4. **Pôr no servidor:** app admin, Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado: Baixar mundo, Conferir mundo e Instalar mundo.
+
+- **O que impede:** criatura que o servidor não tem, item desconhecido, tile sem chão, porta ou teleporte sem saída, casa sem porta ou sem entrada, item com action id ou unique id.
+- **O que só avisa:** peça de parede ou borda que não combina, casa com pouco telhado, criatura onde ninguém chega, item solto no chão.
+- **Limites:** 1024 x 1024 tiles de área usada, 600 mil tiles, 200 casas, 64 mapas enviados.
+- **Mandar de novo:** o mesmo mapa volta ao mesmo lugar, e as casas dos jogadores ficam. `Tirar` remove o mapa do próximo mundo e perde as casas dele.
+
+Código: `core/send_map.py`, `static/editor_send.js`, `server/tools/world_extras.py`, `send_map_test.py`. Detalhes: `server/README.md` "Sent maps (O1145)".
+
 ### Aprender com mapas e imagens (O1067)
 
 A Forge vem com o que aprendeu de 244 mapas e 22 imagens do dono: 62 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).

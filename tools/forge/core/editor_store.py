@@ -541,8 +541,9 @@ class EditorStore:
     def _backup(self, name: str, label: str) -> None:
         folder = self._dir(name)
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        dst = folder / "backups" / f"{stamp}-{re.sub(r'[^A-Za-z0-9_]+', '_', label)[:30]}"
-        dst.mkdir(parents=True, exist_ok=True)
+        same = [b["n"] for b in self.backups(name) if b["when"] == stamp]  # saves of one second never share a folder
+        dst = folder / "backups" / f"{stamp}-{max(same, default=-1) + 1:03d}-{re.sub(r'[^A-Za-z0-9_]+', '_', label)[:30]}"
+        dst.mkdir(parents=True)
         for p in folder.iterdir():
             if p.is_file() and p.suffix in (".otbm", ".xml", ".json"):
                 shutil.copy2(p, dst / p.name)
@@ -552,11 +553,11 @@ class EditorStore:
     def backups(self, name: str) -> List[Dict[str, Any]]:
         folder = self._dir(name) / "backups"
         out = []
-        for p in sorted(folder.iterdir(), reverse=True) if folder.is_dir() else []:
-            m = re.fullmatch(r"(\d{8}-\d{6})-(\w*)", p.name)
+        for p in folder.iterdir() if folder.is_dir() else []:
+            m = re.fullmatch(r"(\d{8}-\d{6})-(?:(\d{3})-)?(\w*)", p.name)  # older backups have no number
             if m and p.is_dir():
-                out.append({"id": p.name, "when": m.group(1), "label": m.group(2), "size": sum(f.stat().st_size for f in p.iterdir())})
-        return out
+                out.append({"id": p.name, "when": m.group(1), "n": int(m.group(2) or 0), "label": m.group(3), "size": sum(f.stat().st_size for f in p.iterdir())})
+        return sorted(out, key=lambda b: (b["when"], b["n"], b["id"]), reverse=True)
 
     def restore(self, name: str, backup: str) -> Dict[str, Any]:
         n = clean_name(name)
@@ -565,9 +566,10 @@ class EditorStore:
         folder = self._dir(n)
         src = ensure_under(folder / "backups" / backup, folder / "backups")
         doc = self._read_set(src / f"{n}.otbm")
+        held = {p.name: p.read_bytes() for p in src.iterdir() if p.is_file()}  # the next line may drop the oldest backup, this one
         self._backup(n, "antes_de_restaurar")
-        for p in src.iterdir() if src.is_dir() else []:
-            shutil.copy2(p, folder / p.name)
+        for file, raw in held.items():
+            _atomic(folder / file, raw)
         for left in ("journal.jsonl", "recover.jsonl"):  # they belong to the version that was put aside
             (folder / left).unlink(missing_ok=True)
         return self._install(n, *doc, False)
@@ -732,7 +734,7 @@ class EditorStore:
     # ------------------------------------------------------------ jobs over the whole map
     def job(self, kind: str, body: Dict[str, Any]) -> Dict[str, Any]:
         work = {"search": self._search, "diagnose": self._diagnose, "clean": self._clean, "replace": self._replace, "import": self._import,
-                "learn": self._learn, "looks": self._looks, "world": self._world}.get(kind)
+                "learn": self._learn, "looks": self._looks, "world": self._world, "send": self._send}.get(kind)
         if work is None:
             raise ValueError("Tarefa desconhecida.")
         if kind not in ("world", "looks"):
@@ -745,13 +747,17 @@ class EditorStore:
                     raise RuntimeError("Cancelado.")
             if kind == "world":
                 rec.result = self._world(body, tick, rec)
-            elif kind in ("search", "diagnose", "learn", "looks"):  # only reads: the map stays usable meanwhile
+            elif kind in ("search", "diagnose", "learn", "looks", "send"):  # only reads: the map stays usable meanwhile
                 rec.result = work(body, tick)
             else:
                 with self.lock:
                     rec.result = work(body, tick)
 
         return self.jobs.start("editor_" + kind, "Editor: " + kind, run)
+
+    def _send(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
+        from . import send_map
+        return send_map.send(self, q, tick)
 
     def _search(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
         d, kind, text = self._need(), str(q.get("what") or "item"), str(q.get("text") or "").strip().lower()
@@ -819,12 +825,13 @@ class EditorStore:
             change = change or bool(f.get("fc")) or item_id(it) in (cat.PIECES["ladder"], cat.PIECES["hole"])
         return ground and not blocked, change
 
-    def _reach(self, tick: Callable[[int, int], None]) -> Tuple[Set[Pos], Set[Pos]]:
-        """(every tile a player can stand on, the ones reached from the towns, waypoints and teleports); doors count as open"""
+    def _reach(self, tick: Callable[[int, int], None], first: Optional[List[Pos]] = None) -> Tuple[Set[Pos], Set[Pos]]:
+        """(every tile a player can stand on, the ones reached from `first`, else from the towns, waypoints and teleports); doors count as open"""
         d = self._need()
         walk: Set[Pos] = set()
         change: Set[Pos] = set()
-        start: List[Pos] = [tuple(t["pos"]) for t in d.towns + d.waypoints]  # type: ignore[misc]
+        start: List[Pos] = list(first) if first else [tuple(t["pos"]) for t in d.towns + d.waypoints]  # type: ignore[misc]
+        ways: Dict[Pos, List[Pos]] = {}
         door = {i for i, r in self.items.items.items() if "door" in (r.get("name") or "").lower()}
         for pos, t in d.tiles(tick):
             ok, ch = self._walk_info([i for i in t[2] if item_id(i) not in door])
@@ -834,13 +841,16 @@ class EditorStore:
                 change.add(pos)
             for it in t[2]:
                 if isinstance(it, dict) and it.get("to"):
-                    start.append(tuple(it["to"]))  # type: ignore[arg-type]
+                    if first:  # a way only for who can walk to it
+                        ways.setdefault(pos, []).append(tuple(it["to"]))  # type: ignore[arg-type]
+                    else:
+                        start.append(tuple(it["to"]))  # type: ignore[arg-type]
         seen: Set[Pos] = set()
         todo = [p for p in start if p in walk]
         seen.update(todo)
         while todo:
             x, y, z = todo.pop()
-            near = [(x + i, y + j, z) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+            near = [(x + i, y + j, z) for i in (-1, 0, 1) for j in (-1, 0, 1)] + ways.get((x, y, z), [])
             for p in list(near):
                 if p in change:
                     near += [(p[0] + i, p[1] + j, z + k) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 1)]
@@ -1384,6 +1394,9 @@ class EditorStore:
     def http_get(self, path: str, q: Callable[..., str]) -> Any:
         if path == "state":
             return self.state()
+        if path == "send":
+            from . import send_map
+            return send_map.state(self)
         if path == "maps":
             return self.maps()
         if path == "catalog":
@@ -1446,6 +1459,9 @@ class EditorStore:
             return self.teach({"what": str(body.get("what") or "")})
         if path == "forget":
             return self.forget()
+        if path == "send-drop":
+            from . import send_map
+            return send_map.drop(self, str(body.get("id") or ""))
         if path == "job":
             return self.job(str(body.get("kind") or ""), body)
         raise KeyError(path)

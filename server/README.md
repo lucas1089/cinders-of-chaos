@@ -19117,7 +19117,8 @@ Things of the owner's licensed monster and tile kit in the client pair 27 trial 
 Owner requests 2026-10-28: the owner's AutoSprite demon in the game as a boss with its own loot and a rare spawn, in the Embergut
 Rift; then two hunt monsters that fit the game. All three live in the Embergut Rift (levels 560-675).
 - **Vharzul the Verdant Eye** (`data/monster/monsters/chaos/vharzul_the_verdant_eye.xml`): level 690-710 (the planner allows a boss
-  up to 1.5x the band's top), 96,000 health, 32,000 experience, boss flag (never paced). Melee and a claw rake (physical), a green
+  up to 1.5x the band's top), 96,000 health in the file (593,280 in the game: the engine's level factor; about 3:45 for the median class
+  alone, `boss_length_model.py` HUNT_BOSSES, O1146), 32,000 experience, boss flag (never paced). Melee and a claw rake (physical), a green
   gaze at range (earth), a fire burst around it, a slow; heals; strong to fire and earth, weak to ice and holy. Loot like the
   Hollow Rider's (crystal and platinum coins, royal helmet, dragon shield, golden armor and legs, terra mantle, medusa shield,
   boots of haste) with more coins. Stock look 35 until the switch.
@@ -46419,6 +46420,32 @@ finding); `tests/world_npc_test.lua` and `tests/world_quest_test.lua` in the ser
 Limits: the NPC talk is our own small one, not the stock shop or travel modules. The shops sell only; they buy
 nothing. The quest guards are two spawns of the continent's first band. Roads join hunts that touch the land; a road
 to a walled hunt ends at its rim. Houses and beds as in O855.
+
+## Sent maps (O1145) (`tools/world_extras.py`)
+
+Owner 2026-12-25: a map drawn in the Forge goes into the game. It joins the campaign world as a place of its own; nothing of the campaign
+moves or changes.
+
+**The way in.** Forge, map editor, panel "Enviar mapa ao jogo": check, send, publish. After the pull request is merged, "Montar o mundo" there, or
+Actions > World release > Run workflow, builds the world. Then the admin app: Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado >
+Baixar mundo, Conferir mundo, Instalar mundo.
+
+- **Files:** `server/tools/areaplan/world/extras/<id>/`: `<id>.json` (schema `chaos-extra-map/1`: names in both languages, world, city, level
+  band, slot, offset, arrival, way back, houses, spawns, the sha256 of the map) and `<id>.otbm.xz` (at most 8 MB and 600,000 tiles).
+- **Place:** region x 50176, y 36864, 8 x 8 slots of 1024 x 1024 tiles. The slot and the offset stay in the file, and house ids count from
+  5000 + 200 x slot, so a house and its items stay where they are when the world is built again or the map is sent again. A map taken
+  out loses them.
+- **Join:** `world_gen.py` calls `world_extras.join` after a campaign world is written and audited. The city gets a portal near its
+  teleport room and a sign with the name and the level in pt-BR and English; the map gets a portal back near the arrival.
+- **Refused:** an action id or unique id (the server has no such action), a teleport out of the map, a house with no tile, entry or name, a
+  monster or NPC the server does not know, anything the map tile audit or the house audit finds, except the look codes below.
+- **Look codes:** a wall joint, an edge with no ground beside it, a roof with nothing under it and a house with little roof
+  (`install_world.py` `SENT_LOOK`) are warnings inside the region of the sent maps and refusals everywhere else.
+- **Checked three times:** in the Forge with the owner's `items.otb` and `items.xml`, in the World release with those of the newest Linux package
+  (`world_extras.py audit WORLD_DIR SERVER_DIR`), and by `install_world.py` on the VPS.
+
+Not done: quests, levers and other scripted tiles of a sent map; they need a script of the server first. Tests: `world_extras_test.py`,
+`install_world_test.py`, `tools/forge/send_map_test.py`.
 
 ## Installing a generated world (new map phase 1) (O963) (`tools/install_world.py`, `tools/ci/check_world_coords.py`)
 

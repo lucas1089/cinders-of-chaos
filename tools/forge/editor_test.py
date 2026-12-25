@@ -20,6 +20,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
@@ -29,6 +30,7 @@ sys.path.append(str(REPO_DIR / "tools" / "ci"))
 import testskip  # noqa: E402
 
 import forge as forge_srv  # noqa: E402
+from core import editor_store  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.editor_catalog import build_catalog, creatures  # noqa: E402
 from core.otbm_edit import (  # noqa: E402
@@ -134,11 +136,11 @@ class RuleTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_page_has_every_id_the_scripts_ask_for(self) -> None:
         html = (FORGE_DIR / "static" / "index.html").read_text(encoding="utf-8")
-        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js", "editor_studio.js", "editor_extras.js", "editor_looks.js"))
+        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js", "editor_studio.js", "editor_extras.js", "editor_looks.js", "editor_send.js"))
         have = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js)) | set(re.findall(r"check\('([\w-]+)'", js))
-        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb|fa|md|lk)-[\w-]+)'\)", js))
+        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb|fa|md|lk|sd)-[\w-]+)'\)", js))
         self.assertEqual(sorted(asked - have), [])
-        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_build.js", "editor_studio.js", "editor_extras.js", "editor_view.js", "editor.js", "editor_looks.js", "editor.css"):
+        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_build.js", "editor_studio.js", "editor_extras.js", "editor_view.js", "editor.js", "editor_looks.js", "editor_send.js", "editor.css"):
             self.assertIn("/static/" + name, html)
             self.assertIn(name, forge_srv.STATIC_FILES)
         self.assertNotRegex(html + js, r"(src|href)=\"https?://")
@@ -210,7 +212,7 @@ class StoreTests(unittest.TestCase):
         self.call("/api/editor/apply", {"open": "outro", "tiles": []}, code=400)
         self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [99999]]]}, code=400)
         saved = self.call("/api/editor/save", {})
-        self.assertEqual(len(saved["backups"]), 1)
+        self.assertEqual(len(saved["backups"]), 2)  # one a save, also when both fall in the same second
         on_disk = OtbmDoc(Path(saved["path"]).read_bytes())
         self.assertEqual(on_disk.get((100, 200, 7))[2], [36456])
         self.assertIsNone(on_disk.get((101, 200, 7)))
@@ -222,6 +224,27 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(len(zf.namelist()), 3)
         again = self.call("/api/editor/upload?mode=open&filename=volta.zip", self.call("/api/editor/download"))
         self.assertEqual(again["towns"][0]["name"], "Cinderhold")
+
+    def test_every_save_keeps_its_own_backup(self) -> None:
+        with mock.patch("time.strftime", return_value="20270101-120000"):
+            for item in (36456, 36457, 36458):
+                self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [item]]]})
+                saved = self.call("/api/editor/save", {})
+        self.assertEqual([b["when"] for b in saved["backups"]], ["20270101-120000"] * 3)
+        folder = self.ed._dir(self.name) / "backups"
+        held = [OtbmDoc((folder / b["id"] / f"{self.name}.otbm").read_bytes()).get((100, 200, 7))[2] for b in saved["backups"]]
+        self.assertEqual(held, [[36457], [36456], [36300]])  # the newest first
+
+    def test_restore_the_oldest_backup_when_the_list_is_full(self) -> None:
+        with mock.patch.object(editor_store, "KEEP_BACKUPS", 2):
+            for item in (36456, 36457):
+                self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [item]]]})
+                saved = self.call("/api/editor/save", {})
+            st = self.call("/api/editor/restore", {"backup": saved["backups"][-1]["id"]})
+        self.assertEqual(self.ed.doc.get((100, 200, 7))[2], [36300])
+        main = self.ed._dir(self.name) / f"{self.name}.otbm"
+        self.assertEqual(OtbmDoc(main.read_bytes()).get((100, 200, 7))[2], [36300])  # the file too, not only the page
+        self.assertFalse(st["dirty"])
 
     def test_a_lost_session_comes_back(self) -> None:
         self.call("/api/editor/save", {})

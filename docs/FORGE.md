@@ -220,6 +220,11 @@ Os grupos viram pincel ou paleta. O cache guarda números, e nenhuma imagem sai 
 A aba Sprites ganhou `Criar`: item, decoração, chão com bordas e parede a partir de texto, com o modelo de imagem do Gemini.
 A referência continua presa ao `OWN_ART`. O pedido só com texto passa por `gemini_redraw.py` `send_words` e fica no mesmo registro. Detalhes: `tools/forge/README.md` "Criar sprites e tiles (O1144)".
 
+#### 3.7.11 Enviar mapa ao jogo (O1145)
+
+O painel do editor confere o mapa com as regras do servidor, guarda em `server/tools/areaplan/world/extras/`, abre o Publicar e pede a montagem do mundo.
+O mapa vira um lugar da campanha com portal em uma cidade. Detalhes: `tools/forge/README.md` "Enviar mapa ao jogo (O1145)".
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**
