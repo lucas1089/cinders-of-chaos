@@ -1174,47 +1174,25 @@ end
 
 local BOARD_SOURCE = {bounty = "bounty", rift = "rift", goblin = "goblin", defender = "invasion"}
 
+-- through ChaosWrapChain, like season.lua and guild.lua: one hook a call, also after a /reload of the hooked script (it
+-- keeps its table and defines the function again)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 function SP.installHooks()
-	-- wrapped once (a flag, as achievements.lua does): season.lua and guild.lua re-wrap whenever LB.record is not their
-	-- own wrapper, so wrapping again on top of them would make them wrap again and count twice
-	local LB = ChaosLeaderboard
-	if LB and LB.record and not LB.seasonPassWrapped then
-		LB.seasonPassWrapped = true
-		local original = LB.record
-		SP.wrappedRecord = function(board, who, value, mode)
-			local entry = original(board, who, value, mode)
-			local source = BOARD_SOURCE[board]
-			if source then
-				local ok, err = pcall(function()
-					local p = playerOf(who)
-					if p then
-						SP.progress(p, source, source == "rift" and value or 1)
-					end
-				end)
-				if not ok then
-					log("leaderboard hook: " .. tostring(err))
-				end
-			end
-			return entry
+	local W = ChaosWrapChain
+	W.wrap(ChaosLeaderboard, "record", "seasonpass", function(res, board, who, value)
+		local source = BOARD_SOURCE[board]
+		local p = source and playerOf(who)
+		if p then
+			SP.progress(p, source, source == "rift" and value or 1)
 		end
-		LB.record = SP.wrappedRecord
-	end
-	local B = ChaosBossPoints
-	if B and B.grant and not B.seasonPassWrapped then
-		B.seasonPassWrapped = true
-		local original = B.grant
-		SP.wrappedGrant = function(player, boss, quiet)
-			local res = original(player, boss, quiet)
-			if not quiet and player then
-				local ok, err = pcall(SP.progress, player, "boss", 1)
-				if not ok then
-					log("boss hook: " .. tostring(err))
-				end
-			end
-			return res
+	end, log)
+	W.wrap(ChaosBossPoints, "grant", "seasonpass", function(res, player, boss, quiet)
+		if not quiet and player then
+			SP.progress(player, "boss", 1)
 		end
-		B.grant = SP.wrappedGrant
-	end
+	end, log)
 	SP.installStoreHook()
 	if ChaosTitles and ChaosTitles.register then
 		ChaosTitles.register("seasonpass", function(player)

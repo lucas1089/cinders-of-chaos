@@ -75,12 +75,10 @@ _G.modules = {}
 _G.modules.client_chaos_topbar = { ChaosTopBar = { refresh = function() end } }
 _G.modules.game_spellbook = { onRanksChanged = function() end }
 
-dofile(here .. 'forms_data.lua')
-dofile(here .. 'awakened_data.lua')
-dofile(here .. 'ranklogic.lua')
-dofile(here .. 'combologic.lua')
-dofile(here .. 'awakelogic.lua')
-dofile(here .. 'spellranks.lua')
+-- in a sandbox, as the engine loads the module (its data tables are not in _G); the test reads the module's globals from there
+local env = dofile(here .. '../../../tools/sandbox_load.lua').load(here, 'game_spellranks')
+local _ENV = env
+if setfenv then setfenv(1, env) end
 local FD, AD, L, AL = ChaosFormsData, ChaosAwakenedData, ChaosRankLogic, ChaosAwakeLogic
 
 init()

@@ -247,6 +247,7 @@ end
 
 function G.load(player)
 	local guid = player:getGuid()
+	G.flush(guid) -- a death runs no onLogout: its last minute is still here and the SELECT must see it
 	G.st[guid] = nil
 	if not ensureTable() then
 		return nil

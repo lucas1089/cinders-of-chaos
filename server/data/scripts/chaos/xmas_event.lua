@@ -48,8 +48,7 @@ end
 
 -- ------------------------------------------------------------------ open / shut (the decor's switch)
 local function force()
-	local v = Game.getStorageValue(decorCfg.globalStorage.force)
-	return (type(v) == "number" and v >= 0) and v or 0
+	return Chaos.keptValue(decorCfg.globalStorage.force, decorCfg.keptAs.force)
 end
 
 function X.isOpen(t)

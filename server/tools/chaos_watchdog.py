@@ -17,6 +17,10 @@ failsafe's state together.
 usage: python3 -I server/tools/chaos_watchdog.py [--host 127.0.0.1] [--port 7171] [--timeout 10] [--failures 3]
                                                  [--grace 300] [--unit chaos-server] [--state FILE] [--dry-run]
                                                  [--no-failsafe] [--conf FILE] [--repo DIR] [--server DIR]
+                                                 [--kit DIR] [--update-state FILE]
+--kit and --update-state: the failsafe's, for the Linux kit. The drop-in of chaos-ctl.sh failsafe-install gives them as
+CHAOS_FAILSAFE_KIT and CHAOS_FAILSAFE_UPDATE_STATE: after a rollback an older version of this file runs with the same
+drop-in, and it would refuse an option it does not know at every run.
 """
 import json
 import os
@@ -91,8 +95,9 @@ def failsafe_pass(full, opts, dry):
         import chaos_failsafe as F
         fo = dict(F.OPTS)
         fo.update({'--conf': opts['--conf'], '--unit': opts['--unit'], '--repo': opts['--repo'],
-                   '--server': opts['--server'], '--log': opts['--log'],
+                   '--server': opts['--server'], '--log': opts['--log'], '--state': opts['--state'],
                    '--log-dir': os.path.dirname(os.path.dirname(opts['--log']))})
+        fo.update({k: opts[k] for k in ('--kit', '--update-state') if opts.get(k)})
         return F.run(F.System(dry=dry), F.load_conf(fo['--conf']), full, fo)
     except Exception as e:  # noqa: BLE001 - a failsafe bug must never stop the hang watchdog
         log(opts['--log'], 'failsafe pass failed: %s: %s' % (type(e).__name__, e))
@@ -140,7 +145,8 @@ def main(argv):
     opts = {'--host': '127.0.0.1', '--port': '7171', '--timeout': '10', '--failures': '3', '--grace': '300',
             '--unit': 'chaos-server', '--state': '/var/lib/chaos/watchdog.json',
             '--log': '/var/log/chaos/crashes/watchdog.log', '--conf': '/etc/chaos/failsafe.conf',
-            '--repo': '/opt/chaos/repo', '--server': '/opt/chaos/server'}
+            '--repo': '/opt/chaos/repo', '--server': '/opt/chaos/server', '--kit': os.environ.get('CHAOS_FAILSAFE_KIT', ''),
+            '--update-state': os.environ.get('CHAOS_FAILSAFE_UPDATE_STATE', '')}
     dry = False
     failsafe = True
     i = 0
@@ -158,6 +164,10 @@ def main(argv):
             return 2
         i += 1
     unit = opts['--unit']
+    try:
+        os.makedirs(os.path.dirname(opts['--log']) or '.', exist_ok=True)  # the Linux kit has no chaos_crashlog.sh to make it
+    except OSError:
+        pass
     full = load_all(opts['--state'])
     game_ok = True
     if failsafe:

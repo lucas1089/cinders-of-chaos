@@ -86,7 +86,8 @@ local function wrap(tbl, name, make)
 		return false
 	end
 	local key = tostring(tbl) .. "." .. name
-	if tbl[name] == BV.wrapped[key] then
+	local mine = BV.wrapped[key]
+	if mine and (tbl[name] == mine or ChaosWrapChain and ChaosWrapChain.holds and ChaosWrapChain.holds(tbl[name], mine)) then
 		return true
 	end
 	local fn = make(tbl[name])

@@ -373,6 +373,33 @@ do
 	local m, d = K.mergeStats({a = 1}, {a = 2, ["bad key!"] = 5}, {b = 1})
 	eq(m.a, 2); eq(m.b, 1); eq(m["bad key!"], nil, "O823: no invalid key"); eq(d.a, true)
 	A.stats[9], A.unlocked[9], A.dirty[9] = nil, nil, nil
+	-- a /reload scripts: leaderboard.lua, worldboss.lua and treasure_goblin.lua define their functions again on the same tables;
+	-- the hooks come back, once
+	local got, keep = {}, {A.progress, A.set, Player, Monster}
+	A.progress = function(who, stat, n) got[stat] = (got[stat] or 0) + n end
+	A.set = function() end
+	Player = function() return cid end
+	Monster = function(id) return ChaosTreasureGoblin.alive[id] and {} or nil end
+	ChaosLeaderboard = {record = function() end}
+	ChaosWorldBoss = {computeRewards = function() end}
+	ChaosTreasureGoblin = {alive = {}, tick = function() end}
+	A.installHooks()
+	local ran = 0
+	ChaosLeaderboard.record = function() ran = ran + 1 return {} end
+	ChaosWorldBoss.computeRewards = function() ran = ran + 1 return {"rewards"} end
+	ChaosTreasureGoblin.tick = function(id) ran = ran + 1 ChaosTreasureGoblin.alive[id] = nil end
+	ChaosTreasureGoblin.alive[77] = {attackers = {[109] = true}}
+	A.installHooks()
+	A.installHooks()
+	ChaosLeaderboard.record("bounty", cid, 3)
+	eq(ChaosWorldBoss.computeRewards({{guid = 9, name = "Cid", rank = 1}}, {}, {name = "Nobody"})[1], "rewards", "after a reload: the result is kept")
+	ChaosTreasureGoblin.tick(77)
+	eq(got.bounty_done, 1, "after a reload: a bounty counts once")
+	eq(got.wb_kills, 1, "after a reload: a world boss counts once")
+	eq(got.goblin_escaped, 1, "after a reload: a goblin that got away counts once")
+	eq(ran, 3, "after a reload: the originals ran once")
+	A.progress, A.set, Player, Monster = keep[1], keep[2], keep[3], keep[4]
+	ChaosLeaderboard, ChaosWorldBoss, ChaosTreasureGoblin = nil, nil, nil
 	ChaosCosmetics, ChaosTitles, json = nil, nil, nil
 end
 

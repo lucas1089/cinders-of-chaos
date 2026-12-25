@@ -343,28 +343,22 @@ function PN.onWaystoneCleared(...)
 	return n
 end
 
-local function wrapHook(owner, field, handler, flag)
-	if type(owner) ~= "table" or type(owner[field]) ~= "function" or PN[flag] == owner[field] then
-		return false
-	end
-	local original = owner[field]
-	local wrapped
-	wrapped = function(...)
-		local res = {original(...)}
-		pcall(handler, ...)
-		return unpack(res)
-	end
-	owner[field] = wrapped
-	PN[flag] = wrapped
-	return true
+-- through ChaosWrapChain: a /reload of uber.lua or waystone_tiers.lua defines these functions again without our hook
+if not (ChaosWrapChain and ChaosWrapChain.holds) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
+local function wrapHook(owner, field, handler)
+	return ChaosWrapChain.wrap(owner, field, "pinnacle", function(results, ...)
+		handler(...)
+	end, log)
 end
 
 function PN.wrapHooks()
-	local a = wrapHook(ChaosAscended, "onRiftSealed", PN.onRiftSealed, "_wrapRift")
+	local a = wrapHook(ChaosAscended, "onRiftSealed", PN.onRiftSealed)
 	local w = false
 	local name = C().fragments.hook and C().fragments.hook.waystone
 	if name and ChaosWaystoneTiers then
-		w = wrapHook(ChaosWaystoneTiers, name, PN.onWaystoneCleared, "_wrapWaystone")
+		w = wrapHook(ChaosWaystoneTiers, name, PN.onWaystoneCleared)
 	end
 	return a, w
 end

@@ -51,12 +51,10 @@ _G.modules.client_chaos_topbar = { ChaosTopBar = { refresh = function() topRefre
 local book = 0
 _G.modules.game_spellbook = { onRanksChanged = function() book = book + 1 end }
 
-dofile(here .. 'forms_data.lua')
-dofile(here .. 'awakened_data.lua')
-dofile(here .. 'ranklogic.lua')
-dofile(here .. 'combologic.lua')
-dofile(here .. 'awakelogic.lua')
-dofile(here .. 'spellranks.lua')
+-- in a sandbox, as the engine loads the module (its data tables are not in _G); the test reads the module's globals from there
+local env = dofile(here .. '../../../tools/sandbox_load.lua').load(here, 'game_spellranks')
+local _ENV = env
+if setfenv then setfenv(1, env) end
 
 init()
 eq(handler ~= nil, true, 'the handler is registered')
@@ -217,17 +215,29 @@ end
 msg('pick', { ok = false, why = 'off' })
 eq(isOn(), false, 'an off answer switches the tab off') eq(getPickableCount(), 0, 'badge 0')
 
--- combos (phase 6): the label on the engine's animated text and one of two chimes, the throttle, the translation
-local texts, plays, mapAdds, warnings = {}, {}, {}, {}
+-- combos (phase 6): the label over the target and one of two chimes, the throttle, the translation. The fakes have what the engine
+-- binds and no more (luafunctions_client.cpp): AnimatedText has no create, g_map no addAnimatedText, a colour is a table or a text
+local plays, mapAdds, removed, warnings = {}, {}, {}, {}
 _G.g_logger = { warning = function(m) warnings[#warnings + 1] = m end }
-_G.AnimatedText = { create = function()
-  local t = { }
-  function t:setText(v) self.text = v end
-  function t:setColor(v) self.color = v end
-  texts[#texts + 1] = t
+_G.AnimatedText = { getText = function() end, getColor = function() end }
+_G.StaticText = { create = function()
+  local t = {}
+  function t:addColoredMessage(name, mode, texts)
+    eq(#texts, 2, 'a text and its colour') eq(type(texts[2]), 'string', 'the colour as a text')
+    self.name, self.mode, self.text, self.color = name, mode, texts[1], texts[2]
+    return true
+  end
   return t
 end }
-_G.g_map = { addAnimatedText = function(t, pos) mapAdds[#mapAdds + 1] = { t = t, pos = pos } end }
+_G.g_map = {
+  -- a second text on a tile reads the first message of the new one: a text made with setText only has none and ends the client
+  addThing = function(t, pos, stack)
+    eq(t.text ~= nil, true, 'the text has a message') eq(stack, -1, 'stack')
+    mapAdds[#mapAdds + 1] = { t = t, pos = pos }
+  end,
+  removeThing = function(t) removed[#removed + 1] = t end,
+}
+_G.MessageModes = { MonsterSay = 44 }
 _G.SoundChannels = { Effect = 1 }
 _G.g_resources = { fileExists = function(f) return not f:find('missing', 1, true) end }
 -- O1036: the chime plays through g_sounds.play (two together; never the Effect channel's play, which cuts the one before)
@@ -239,7 +249,10 @@ _G.tr = function(s, ...) if s == 'Steam Burst' then return 'Explosão de Vapor' 
 nowMs = 20000
 msg('combo', { id = 'steam_burst', n = 'Steam Burst', x = 1000, y = 1001, z = 7 })
 eq(#mapAdds, 1, 'a label was added to the map') eq(mapAdds[1].pos.x, 1000, 'over the target tile') eq(mapAdds[1].pos.z, 7, 'on its floor')
-eq(mapAdds[1].t.text, 'Explosão de Vapor', 'the text is the pt-BR name through tr()') eq(mapAdds[1].t.color, 143, 'the colour of the combo')
+eq(mapAdds[1].t.text, 'Explosão de Vapor', 'the text is the pt-BR name through tr()') eq(mapAdds[1].t.color, '#99FFFF', 'the colour of the combo')
+eq(mapAdds[1].t.mode, 44, 'a mode with no "says:" line')
+eq(eventMs[#eventMs], 800, 'the label goes after its time') events[#events]()
+eq(removed[1], mapAdds[1].t, 'and is taken off the map')
 eq(#plays, 1, 'a chime played') eq(plays[1].file, '/modules/game_spellranks/sounds/combo_a.ogg', 'the reaction chime')
 eq(plays[1].gain, 0.5, 'at the Effect channel gain')
 nowMs = 20100
@@ -252,13 +265,23 @@ nowMs = 21000
 msg('combo', { id = 5, x = 1, y = 1, z = 7 })
 msg('combo', 'junk')
 eq(#mapAdds, 2, 'junk shows nothing') eq(#plays, 2, 'and plays nothing')
--- a client with no animated text or no sound: no error, the other half still works
-local savedAnim = _G.AnimatedText
-_G.AnimatedText = nil
+-- another combo on the same tile while a label is there takes its place, and the first one's end leaves it alone
+local firstEnd = events[#events]
+nowMs = 21300
+msg('combo', { id = 'steam_burst', n = 'Steam Burst', x = 1000, y = 1001, z = 7 })
+eq(#mapAdds, 3, 'the next label') eq(removed[2], mapAdds[2].t, 'the earlier one is taken off first')
+firstEnd()
+eq(removed[#removed], mapAdds[2].t, 'the end of the earlier label does not take the new one')
+events[#events]()
+eq(removed[#removed], mapAdds[3].t, 'its own end does')
+mapAdds, plays = { mapAdds[1], mapAdds[2] }, { plays[1], plays[2] }
+-- a client with no static text or no sound: no error, the other half still works
+local savedStatic = _G.StaticText
+_G.StaticText = nil
 nowMs = 22000
 msg('combo', { id = 'overload', x = 5, y = 6, z = 7 })
-eq(#mapAdds, 2, 'no AnimatedText: no label') eq(#plays, 3, 'but the chime plays')
-_G.AnimatedText = savedAnim
+eq(#mapAdds, 2, 'no StaticText: no label') eq(#plays, 3, 'but the chime plays')
+_G.StaticText = savedStatic
 local savedSounds = _G.g_sounds
 _G.g_sounds = nil
 nowMs = 23000
@@ -269,11 +292,11 @@ msg('combo', { id = 'overload', x = 9, y = 6, z = 7 })
 eq(#warnings, 1, 'the warning is not repeated')
 _G.g_sounds = savedSounds
 -- an engine that throws: nothing escapes
-_G.g_map.addAnimatedText = function() error('boom') end
+_G.g_map.addThing = function() error('boom') end
 nowMs = 25000
 msg('combo', { id = 'overload', x = 1, y = 6, z = 7 })
 eq(#plays, 4, 'a failing label does not stop the chime') eq(#warnings, 2, 'and is logged')
-_G.g_map.addAnimatedText = function() end
+_G.g_map.addThing = function() end
 -- O1036: with game_chaossound the chime goes through its playOther (the game volume, the spells switch)
 local other = {}
 _G.modules.game_chaossound = { playOther = function(file, gain, opts) other[#other + 1] = { file = file, gain = gain, opts = opts } return true end }

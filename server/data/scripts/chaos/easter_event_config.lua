@@ -22,6 +22,7 @@ C.switchGroup = 5
 C.storage = {dropDay = 7103270, dropCount = 7103271, findDay = 7103272, findCount = 7103273, bossDay = 7103274,
 	convertYear = 7103275}
 C.globalStorage = {bossDay = 7103278, force = 7103279}
+C.keptAs = {bossDay = "chaos_event_easter_boss", force = "chaos_event_easter"} -- their server_config rows (Chaos.keepValue)
 
 -- action ids 47980 - 47989: 47980 a hidden egg on the ground (the spot is its custom attribute); +1..9 free
 C.aid = {hidden = 47980}

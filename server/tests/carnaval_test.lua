@@ -635,6 +635,19 @@ eq(said[#said].text, cfg.messages.shut, "no trade while shut")
 -- a gamemaster's force
 local status = X.setForce("on")
 check(X.open == true and status:find("forced open", 1, true) ~= nil, "forced open")
+-- a restart: the global storages are gone, the staff's choice is not
+do
+	local restart = dofile("tests/lib/restart.lua")
+	restart.disk()
+	X.setForce("on")
+	restart.forget(gstorages)
+	X.open = nil
+	globals.ChaosCarnavalStartup.onStartup()
+	check(X.open == true and X.force() == 1, "forced open holds after a restart")
+	X.setForce("off")
+	restart.forget(gstorages)
+	eq(X.force(), 2, "forced shut holds after a restart")
+end
 X.setForce("auto")
 check(X.open == false, "back to the window")
 eq(select(2, X.setForce("maybe")), "Use on, off or auto.", "an unknown mode")

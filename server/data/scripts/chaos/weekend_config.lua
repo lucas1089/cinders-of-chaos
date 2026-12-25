@@ -12,7 +12,8 @@ local C = {}
 
 -- The switch. false: nothing runs (no bonus, no announcement, no highlight). Staff can also switch the ritual off and on
 -- without a reload: the admin panel (Events > Weekend Ritual), `/weekend off|on`, or Events > Start / Stop event
--- "weekend_ritual". That choice is a global storage and survives a restart; this switch still wins over it.
+-- "weekend_ritual". That choice is a global storage kept in server_config (keptAs) and survives a restart; this switch
+-- still wins over it.
 C.enabled = true
 
 C.timezone = "America/Sao_Paulo" -- for the website and the docs; the game clock of timezone_config.lua decides
@@ -95,8 +96,10 @@ C.calendar = {
 
 -- Global storages (server/README.md "Storage keys", block 7103040 - 7103049): +0 the staff switch (0 follows the
 -- config, 1 off), +1 the weekend (YYYYMMDD of its first day) whose start was announced, +2 whose end was announced,
--- +3 whose highlight was started. +4..9 free.
+-- +3 whose highlight was started. +4..9 free. keptAs: their server_config rows (Chaos.keepValue).
 C.globalStorage = {off = 7103040, started = 7103041, ended = 7103042, highlight = 7103043}
+C.keptAs = {off = "chaos_event_weekend", started = "chaos_event_weekend_start", ended = "chaos_event_weekend_end",
+	highlight = "chaos_event_weekend_boss"}
 
 -- /weekend status needs this group; on and off need switchGroup (the same rule as /harvest)
 C.staffGroup = 4

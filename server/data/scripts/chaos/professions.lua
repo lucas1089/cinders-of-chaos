@@ -989,18 +989,16 @@ function P.tagCorpse(monster, corpse)
 	corpse:setCustomAttribute(FLAY_ATTR, P.serial * 10 + K.flayTier(cfg, monsterLevel(monster)))
 end
 
+-- through ChaosWrapChain: the hook also outlives a /reload of data/lib/chaos_casting.lua
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 function P.installHooks()
-	if ChaosCasting and ChaosCasting.interrupt and not ChaosCasting.professionsWrapped then
-		local orig = ChaosCasting.interrupt
-		ChaosCasting.interrupt = function(player, reason, ...)
-			local r = orig(player, reason, ...)
-			if reason == "cancel" and player then
-				pcall(P.interrupt, player, "cancel", "Gathering cancelled.")
-			end
-			return r
+	ChaosWrapChain.wrap(ChaosCasting, "interrupt", "professions", function(res, player, reason)
+		if reason == "cancel" and player then
+			P.interrupt(player, "cancel", "Gathering cancelled.")
 		end
-		ChaosCasting.professionsWrapped = true
-	end
+	end, log)
 end
 
 -- ---------------------------------------------------------------- events
@@ -1072,7 +1070,8 @@ logout:register()
 
 local hurt = CreatureEvent("ChaosProfessionsHurt")
 function hurt.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	if primaryType ~= COMBAT_HEALING and ((primaryDamage or 0) > 0 or (secondaryDamage or 0) > 0) then
+	-- the engine hands every handler after the first one a negative hit: any non-zero damage counts
+	if primaryType ~= COMBAT_HEALING and ((primaryDamage or 0) ~= 0 or (secondaryDamage or 0) ~= 0) then
 		local ch = P.channels[creature:getId()]
 		if ch then
 			ch.hurt = true
@@ -1085,11 +1084,21 @@ hurt:register()
 
 local think = GlobalEvent("ChaosProfessionsFlush")
 function think.onThink(interval)
+	local here = {}
 	for _, player in ipairs(Game.getPlayers()) do
 		local S = P.players[player:getGuid()]
+		here[player:getGuid()] = true
 		if S then
 			flush(S)
 			try("board", flushBoard, player, S)
+		end
+	end
+	-- a death runs no onLogout: a character that stays away is written and forgotten here
+	for guid, S in pairs(P.players) do
+		if not here[guid] then
+			flush(S)
+			try("board", flushBoard, nil, S)
+			P.players[guid] = nil
 		end
 	end
 	return true

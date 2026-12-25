@@ -103,7 +103,8 @@ wait_saved() {
 	local from=$1 i n=$((SAVE_WAIT * 2))
 	if [ -z "$SAVE_LOG" ] || [ ! -r "$SAVE_LOG" ]; then sleep "$SAVE_WAIT"; return 0; fi
 	for ((i = 0; i < n; i++)); do
-		if tail -c +"$((from + 1))" "$SAVE_LOG" 2>/dev/null | grep -q '> Saved in steps:'; then
+		# counted, not `grep -q`: that one leaves at the match, tail gets SIGPIPE on a busy log and pipefail says "no"
+		if [ "$(tail -c +"$((from + 1))" "$SAVE_LOG" 2>/dev/null | grep -c '> Saved in steps:')" -gt 0 ]; then
 			log "the engine finished the save after about $((i / 2)) s"
 			return 0
 		fi

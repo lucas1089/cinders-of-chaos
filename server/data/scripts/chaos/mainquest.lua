@@ -806,7 +806,8 @@ function W.firstLook(player)
 		return -- the campaign's act quests run the tracker (campaign.lua X.refresh)
 	end
 	local state = get(player, "state")
-	if W.replaced() == true and campaignFinished(player) and state ~= c.states.active and state ~= c.states.done then
+	if W.replaced() == true and campaignFinished(player) and state ~= c.states.active and state ~= c.states.done
+		and state ~= c.states.skipped then
 		W.resumeAfterCampaign(player) -- O1038: a campaign done before this look, or an alt of the account
 		return
 	end

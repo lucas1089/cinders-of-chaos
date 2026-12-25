@@ -378,6 +378,17 @@ $sN = array();
 $cN = chaos_oauth_csrf($sN);
 [$ok, $n] = chaos_oauth_unlink($sN, array('provider' => 'google', 'csrf' => $cN), $newId);
 check(!$ok && $n === 'needpassword', 'unlink: not the last way into an account without a password');
+// a password set another way (the recovery mail): the first-password form closes and the link may go
+$pdo->exec('SAVEPOINT recovered');
+chaos_oauth_mark_password(1);
+check(chaos_oauth_needs_password($newId), 'recovery of another account changes nothing here');
+chaos_oauth_mark_password($newId);
+[$ok, $n] = chaos_oauth_set_password($sN, array('password' => 'zzzzzz9', 'again' => 'zzzzzz9', 'csrf' => $cN), $newId);
+check(!$ok && $n === 'gone', 'recovered password: never replaced without the old one');
+[$ok] = chaos_oauth_unlink($sN, array('provider' => 'google', 'csrf' => $cN), $newId);
+check($ok, 'recovered password: unlink allowed');
+$pdo->exec('ROLLBACK TO recovered');
+$pdo->exec('RELEASE recovered');
 [$ok, $n] = chaos_oauth_set_password($sN, array('password' => 'abcdef1', 'again' => 'abcdef1', 'csrf' => 'forged'), $newId);
 check(!$ok && $n === 'expired', 'password: CSRF');
 [$ok, $n] = chaos_oauth_set_password($sN, array('password' => 'abcdef1', 'again' => 'abcdef2', 'csrf' => $cN), $newId);

@@ -217,19 +217,6 @@ local function flushProgress(pl)
 	db.query(progressQuery(pl))
 end
 
-function M.track(player)
-	local cid = player:getId()
-	local pl = M.players[cid]
-	if pl and pl.guid == player:getGuid() then
-		return pl
-	end
-	pl = {guid = player:getGuid(), account = player:getAccountId(), loginAt = now(), lastTick = now(), ticks = 0}
-	pl.progress = loadProgress(pl.guid)
-	M.players[cid] = pl
-	M.account(pl.account)
-	return pl
-end
-
 local function accountOnline(accountId, exceptCid)
 	for cid, pl in pairs(M.players) do
 		if cid ~= exceptCid and pl.account == accountId then
@@ -237,6 +224,39 @@ local function accountOnline(accountId, exceptCid)
 		end
 	end
 	return false
+end
+
+-- a character left: its progress is written, its entry goes, the account's cache with its last character. The logout calls it; a
+-- death runs no onLogout, so M.track calls it at the relog (a new creature id) and M.tick for who stays away
+local function forget(cid)
+	local pl = M.players[cid]
+	if not pl then
+		return
+	end
+	try("flush", flushProgress, pl)
+	M.players[cid] = nil
+	if not accountOnline(pl.account, cid) then
+		M.accounts[pl.account], M.used[pl.account] = nil, nil
+	end
+	M.busy[pl.guid], M.earners[pl.guid], M.why[pl.guid] = nil, nil, nil
+end
+
+function M.track(player)
+	local cid = player:getId()
+	local pl = M.players[cid]
+	if pl and pl.guid == player:getGuid() then
+		return pl
+	end
+	for old, other in pairs(M.players) do
+		if other.guid == player:getGuid() then
+			forget(old)
+		end
+	end
+	pl = {guid = player:getGuid(), account = player:getAccountId(), loginAt = now(), lastTick = now(), ticks = 0}
+	pl.progress = loadProgress(pl.guid)
+	M.players[cid] = pl
+	M.account(pl.account)
+	return pl
 end
 
 -- ---------------------------------------------------------------- the weekly limits
@@ -406,13 +426,19 @@ function M.tick()
 	end
 	local t = now()
 	local day = K.dayKey(t, cfg.dayResetHour)
-	local cands, list = {}, {}
+	local cands, list, here = {}, {}, {}
 	for _, p in ipairs(Game.getPlayers() or {}) do
 		local pl = M.track(p)
+		here[p:getId()] = true
 		local ok, ip = pcall(function() return p:getIp() end)
 		cands[#cands + 1] = {guid = pl.guid, ip = ok and tonumber(ip) or 0, level = p:getLevel(), staff = isStaff(p),
 			loginAt = pl.loginAt}
 		list[#list + 1] = {p, pl}
+	end
+	for cid in pairs(M.players) do
+		if not here[cid] then
+			forget(cid)
+		end
 	end
 	local earners, why = K.pickEarners(cands, cfg)
 	M.earners, M.why = earners, why
@@ -757,16 +783,7 @@ login:register()
 
 local logout = CreatureEvent("ChaosCandlemarksLogout")
 function logout.onLogout(player)
-	local cid = player:getId()
-	local pl = M.players[cid]
-	if pl then
-		try("flush", flushProgress, pl)
-		M.players[cid] = nil
-		if not accountOnline(pl.account, cid) then
-			M.accounts[pl.account], M.used[pl.account] = nil, nil
-		end
-		M.busy[pl.guid], M.earners[pl.guid], M.why[pl.guid] = nil, nil, nil
-	end
+	forget(player:getId())
 	return true
 end
 logout:type("logout")

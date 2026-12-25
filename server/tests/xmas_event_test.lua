@@ -270,6 +270,13 @@ Chaos = {
 		return n, 0
 	end
 }
+do -- the real Chaos.keepValue / keptValue of chaos_constants.lua, which loads only without a Chaos
+	local stub = Chaos
+	Chaos = nil
+	dofile("data/scripts/chaos/chaos_constants.lua")
+	stub.keepValue, stub.keptValue = Chaos.keepValue, Chaos.keptValue
+	Chaos = stub
+end
 ItemType = function(id) return {getName = function() return "item " .. id end} end
 Game = {
 	getStorageValue = function(k) return gstorages[k] or -1 end,
@@ -496,6 +503,15 @@ local nm2 = #modals
 use(a1, tree)
 eq(#modals, nm2, "no window while shut")
 eq(sent[#sent].text, cfg.messages.shut, "told it is shut")
+-- the forced state outlives a restart (the decor keeps it in server_config)
+local restart = dofile("tests/lib/restart.lua")
+restart.disk()
+Chaos.keepValue(decorCfg.globalStorage.force, decorCfg.keptAs.force, 2)
+restart.forget(gstorages)
+check(not X.isOpen(xmas), "still shut after a restart")
+Chaos.keepValue(decorCfg.globalStorage.force, decorCfg.keptAs.force, 0)
+restart.forget(gstorages)
+check(X.isOpen(xmas), "open again by the window")
 print = realPrint
 os.time = realTime
 

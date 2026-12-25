@@ -97,7 +97,8 @@ local function otherWindowOpen()
   if ok and open == true then return true end
   -- the player just opened something from the menu (a side window such as the Battle List is no root window): the
   -- auto-open waits as for any other window and never takes the focus from it (UI audit 15)
-  local bar = rawget(_G, 'ChaosTopBar')
+  local top = modules and modules.client_chaos_topbar -- sandboxed: its globals are here, never in _G
+  local bar = top and top.ChaosTopBar
   return V.recentOpen(bar and bar.lastOpenAt, now())
 end
 

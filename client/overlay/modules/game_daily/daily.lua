@@ -329,7 +329,7 @@ function CollectInfo()
 	streakInfo()
 
 	-- the reward wall (O929): the hint says when a missed day put the wall on day 1 (dailywall.lua)
-	local W = rawget(_G, 'DailyWall')
+	local W = DailyWall -- the module's own table (sandboxed: it is not in _G)
 	if W and ui.dailyHint then
 		ui.dailyHint:setText(W.hint(dailyData))
 	end

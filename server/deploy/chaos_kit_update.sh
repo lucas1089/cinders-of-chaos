@@ -12,9 +12,11 @@
 # check     key=value lines: branch, local_commit, remote_commit, behind, ahead, commit (one per new commit, newest
 #           first, at most 15: short hash and subject), installed_release, latest_release, needs_engine, map_master,
 #           installed_map, needs_map, published_client, needs_client, downloads_release, needs_downloads,
-#           website_changed, update_available, running, last_status, last_result, last_time, runs_as_root (the unit
-#           runs the game server as root: chaos-ctl.sh server-user fix). Fetches the branch and the map
-#           master's metadata (CHAOS_MAP_BRANCH); changes nothing else.
+#           website_changed, update_available, rejected (yes: the branch head and the newest release are the ones a
+#           rollback took away, by itself or by hand; the daily automatic update leaves them alone until a new commit or
+#           release, an apply by hand installs them all the same), running, last_status, last_result, last_time,
+#           runs_as_root (the unit runs the game server as root: chaos-ctl.sh server-user fix). Fetches the branch and
+#           the map master's metadata (CHAOS_MAP_BRANCH); changes nothing else.
 # apply     the update, in steps (each starts with a "STEP n/10 name" line; the last line is "RESULT status: text"):
 #            1 check      lock, clean checkout not ahead of the branch, the newest winpkg-N release of CHAOS_RELEASE_REPO
 #            2 download   when the release is newer than the installed one: CindersOfChaos-Server-Linux.tar.gz (https
@@ -81,7 +83,8 @@
 #           newest release's already (--force replaces them anyway). Exit: 0 ok, 1 failed.
 # rollback  back to the state before the last apply: the folder the swap replaced (SERVER.old), or engine, config.lua and
 #           data/, the map (when that apply replaced it); the previous commit, the download files (NAME.prev); started and
-#           verified.
+#           verified. The published client update stays, so the builds players have stay in clientGuardBuilds of the
+#           config.lua that came back (chaos_guard_builds.py); the automatic rollback of apply does the same.
 #
 # Settings (environment; chaos-ctl.sh passes its /etc/chaos/ctl.conf keys of the same names):
 #   CHAOS_REPO /opt/chaos/repo         CHAOS_UPDATE_BRANCH main         CHAOS_RELEASE_REPO lucas1089/cinders-of-chaos
@@ -487,6 +490,12 @@ cmd_check() {
   else
     say "update_available=no"
   fi
+  n=$(state_get rejected_commit)
+  if [ -n "$n" ] && [ "$n" = "$remote" ] && { [ -z "$LATEST" ] || [ "$(state_get rejected_release)" = "$LATEST" ]; }; then
+    say "rejected=yes"
+  else
+    say "rejected=no"
+  fi
   if [ -f "$STATE_DIR/.lock" ] && ! flock -n "$STATE_DIR/.lock" true; then say "running=yes"; else say "running=no"; fi
   say "last_status=$(state_get status)"
   say "last_result=$(state_get result)"
@@ -515,7 +524,8 @@ wait_online() {
   log "waiting for \"Server Online\" in $SLOG (at most ${BOOT_TIMEOUT}s; the map load takes a few minutes)"
   while :; do
     [ "$(log_size)" -ge "$from" ] || from=0
-    if tail -c +"$((from + 1))" "$SLOG" 2>/dev/null | grep -q 'Server Online'; then
+    # counted, not `grep -q`: that one leaves at the match, tail gets SIGPIPE on a busy log and pipefail says "no"
+    if [ "$(tail -c +"$((from + 1))" "$SLOG" 2>/dev/null | grep -c 'Server Online')" -gt 0 ]; then
       if active; then log "ok: the server is online"; return 0; fi
     fi
     if ! active; then
@@ -598,6 +608,8 @@ install_all() {  # DIR, then extra arguments for install_all.py; the database se
 # The install (install_all.py, minutes) runs on a copy of the server folder while the game keeps running; the game is
 # stopped only for the swap of the two folders, the database step and the boot. server/README.md "Updating the kit server".
 STAGE_SYNC_REL=server/deploy/chaos_stage_sync.py
+# what the spells step of install_all.py leaves for its sql step (RENAME_SQL): changed, it is an SQL change like server/sql/
+RENAME_SQL_REL=data/chaos_rename_spells.sql
 # can_stage: 0 when the install can run on a copy beside the folder (CHAOS_STAGING=1, the helper in this checkout, the
 # folder on the same file system as its parent so the swap is a rename, room for a second copy); else the reason is
 # logged and the install runs with the server stopped, as before
@@ -770,11 +782,16 @@ swap_back() {
 
 # the server back to the recorded state before the update: engine, config.lua + data/, commit; started and verified
 restore_server() {
-  local prev engine_bk archive aside stamp from old swapped=0
+  local prev engine_bk archive aside stamp from old swapped=0 guard gres
   prev=$(state_get prev_commit) engine_bk=$(state_get engine_backup) archive=$(state_get data_archive)
   old=$(state_get old_server)
   [ -f "$SERVER/config.lua" ] && [ -d "$SERVER/data" ] || { log "FAIL: $SERVER is not a server folder"; return 1; }
   stamp=$(date '+%Y%m%d-%H%M%S')
+  # what goes away here is not installed again by the daily update (check: rejected); installed_at is the failsafe's
+  # (chaos_failsafe.py: a crash loop within 2 hours of an update rolls it back)
+  state_set "rejected_commit=$(state_get target_commit)" "rejected_release=$(state_get target_release)" "installed_at="
+  # the client builds players have now: the client update stays published, so the old config.lua must accept them too
+  guard=$(python3 -I "$REPO/server/deploy/chaos_guard_builds.py" in-use "$SERVER/config.lua" "$SITE/updates/live/manifest.json" 2>/dev/null) || guard=unknown
   log "rollback: stopping $UNIT"
   systemctl stop "$UNIT" || true
   # an update that swapped folders: the folder it replaced is renamed back (seconds, the archive is the fallback)
@@ -822,6 +839,14 @@ restore_server() {
     else
       rm -f "$target.rollback-new"; log "FAIL: could not put the map back from $map_bk"
     fi
+  fi
+  # before the checkout goes back: the older one may not have this tool
+  if [ "$guard" = unknown ]; then
+    log "WARN: could not read the client builds in use: look at clientGuardBuilds in $SERVER/config.lua if players cannot log in"
+  elif [ -n "$guard" ]; then
+    # shellcheck disable=SC2086 # numbers with a space between
+    gres=$(python3 -I "$REPO/server/deploy/chaos_guard_builds.py" add "$SERVER/config.lua" $guard) || gres="FAILED, put them in by hand"
+    log "clientGuardBuilds: the client builds in use ($guard) in the config.lua of before: $gres"
   fi
   if [ -n "$prev" ]; then
     g checkout --quiet --detach "$prev" && log "checkout back at $(g rev-parse --short "$prev")"
@@ -969,6 +994,8 @@ cmd_apply() {
     log "backup: $archive"
 
     say "STEP 5/10 install"
+    local renames
+    renames=$(sha256sum 2>/dev/null < "$SERVER/$RENAME_SQL_REL")
     rates="$STATE_DIR/rates-$stamp.json"
     python3 -I "$REPO/server/deploy/chaos_config_rates.py" save "$SERVER/config.lua" "$rates" \
       || finish failed "cannot read the rates of config.lua: nothing changed" 1
@@ -1029,7 +1056,8 @@ cmd_apply() {
       fi
       local need_sql=1
       if [ "$reinstall" = 0 ] && [ -n "$DEPLOYED" ] && g cat-file -e "$DEPLOYED^{commit}" 2>/dev/null \
-        && g diff --quiet "$DEPLOYED" "$remote" -- server/sql/ 2>/dev/null; then
+        && g diff --quiet "$DEPLOYED" "$remote" -- server/sql/ 2>/dev/null \
+        && [ "$renames" = "$(sha256sum 2>/dev/null < "$SERVER/$RENAME_SQL_REL")" ]; then
         need_sql=0
       fi
       if [ "$need_sql" = 1 ]; then
@@ -1049,7 +1077,7 @@ cmd_apply() {
           wait_online "$from" || ok=0
         fi
       else
-        log "database: server/sql/ unchanged since $(g rev-parse --short "$DEPLOYED") (skipping --only sql and second restart)"
+        log "database: server/sql/ and the spell renames unchanged since $(g rev-parse --short "$DEPLOYED") (skipping --only sql and second restart)"
         from=$(log_size)
         systemctl start "$UNIT" || true
         say "STEP 7/10 verify"
@@ -1064,7 +1092,8 @@ cmd_apply() {
       finish failed "the update failed and the rollback did not bring the server up: docs/LAUNCH.md \"Incident runbook\"" 1
     fi
     rm -rf "$OLD.gone"
-    state_set "installed_release=$LATEST" "deployed_commit=$remote"
+    state_set "installed_release=$LATEST" "deployed_commit=$remote" "rejected_commit=" "rejected_release=" \
+      "installed_at=$(date '+%F %T')"
     [ -n "$map_new" ] && state_set "map_version=$map_new"
     log "server updated: $(g rev-parse --short HEAD), winpkg-$LATEST${map_new:+, map master $map_new}"
   fi

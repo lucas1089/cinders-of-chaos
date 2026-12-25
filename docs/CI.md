@@ -34,9 +34,10 @@ The first rule that matches a path wins. A path no rule names runs everything.
 | `crates/**` | the desktop and launcher steps |
 | `website/**` | the website steps; `website/overlay/**` and `website/setup/**` also `server-tests`; `website/tools/**` also `art`, `art-sprites` and `live-pair` |
 | `unity/**`, `client/android/**` (out of CI, O842 / O843) | the quick steps only |
-| `mapeditor/**` | `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor` |
+| `mapeditor/**` | `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor`; `mapeditor/tools/group_by_look*` also `art` and `art-sprites` |
 | docs a check reads: `docs/CLASSES.md`, `BETA.md`, `HUNT_*.md`, `SPELL_UPGRADES.md`, `ROTEIRO_QUEST_PRINCIPAL.md` | `server-tests`, `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor` |
-| `docs/SPRITE_STYLE.md`, `docs/SPELL_VIDEO_AUDIT.md` | `art`, `art-sprites` |
+| `docs/BETA_READINESS.md` | `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor` |
+| `docs/SPRITE_STYLE.md`, `docs/SPELL_VIDEO_AUDIT.md`, `docs/FIGURAS_MAGIAS_F2.md`, `docs/UI_DESIGN_SYSTEM.md` | `art`, `art-sprites` |
 | `docs/PROMO.md`, `docs/legal/**`, root `README.md` | the website steps (`docs/legal` also `server-tests`) |
 | `ROADMAP.md` | the news page check |
 | other `*.md` under `docs/`, at the root or in `.claude/` | the quick steps only |
@@ -69,6 +70,17 @@ The merge flow counts a check as fine when its conclusion is success or skipped.
   The area must be in `JOB_AREAS` of `ci_scope.py`. The test holds that.
 - The only other step `if:` compares outputs of the job's own steps (`steps.A.outputs.X != steps.B.outputs.Y`), as the plan cache save of `campaign-audit`.
 - A new kind of path gets a rule in `RULES` and a case in the test.
+- The test also asks, for every test file and for the tool it is named after, whether a pull request with that one file runs the test. It asks the same for each document under `docs/` that a test opens.
+
+### Every test runs
+
+`tools/ci/check_tests_run.py` reads the `run:` blocks of all workflows and fails when a test file is named in none of them.
+A test file is named `*_test.py`, `.lua`, `.php`, `.js`, `.sh` or `.cpp`, `test_*.py`, `.lua`, `.js` or `.sh`, `*Test.java` or `*Tests.cs`.
+A glob and the words of a `for` loop count. A comment, a step name, a `paths:` filter and a command that only reads the file do not.
+
+- A new test goes into the job of `ci.yml` where its neighbours run. The Lua and PHP loops take theirs by themselves.
+- A test that another file starts has a row in `VIA`. A test no workflow can run has a row with its reason in `EXCEPT`.
+- A row that is not needed any more fails too.
 
 ### Skipped tests
 

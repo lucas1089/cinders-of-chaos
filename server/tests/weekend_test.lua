@@ -488,7 +488,7 @@ fakeNow = loc(2026, 10, 31, 19, 0, 5)
 bossBusy = true
 W.tick(fakeNow)
 eq(#bossStarts, 0, "a running boss: the highlight waits")
-eq(globals[7103043], nil, "and is not marked done")
+check((globals[7103043] or 0) ~= 20261030, "and is not marked done")
 bossBusy = false
 fakeNow = fakeNow + 30
 W.tick(fakeNow)
@@ -583,6 +583,37 @@ do
 	check(W.enabled(), "/weekend on")
 	talks["/weekend"].onSay(staff, "/weekend", "status")
 	check(staff.lines[#staff.lines]:find("Running", 1, true) ~= nil, "/weekend status")
+	-- the choice survives a restart (the global storages are gone, the row of server_config is not)
+	local restart = dofile("tests/lib/restart.lua")
+	restart.disk()
+	talks["/weekend"].onSay(staff, "/weekend", "off")
+	restart.forget(globals)
+	W.cache = nil
+	check(not W.enabled(), "/weekend off holds after a restart")
+	talks["/weekend"].onSay(staff, "/weekend", "on")
+	restart.forget(globals)
+	W.cache = nil
+	check(W.enabled(), "/weekend on holds after a restart")
+	-- a restart minutes after the start or the highlight: neither comes a second time
+	local function restarted(t)
+		restart.forget(globals)
+		W.done, W.cache = {}, nil
+		fakeNow = t
+		W.tick(t)
+	end
+	cfg.highlight.kind, cfg.highlight.boss, bossBusy = "worldboss", nil, false
+	restarted(loc(2026, 11, 6, 18, 0, 30))
+	local said, bosses = #broadcasts, #bossStarts
+	restarted(loc(2026, 11, 6, 18, 5, 0))
+	eq(#broadcasts, said, "the start is not said again after a restart")
+	restarted(loc(2026, 11, 7, 19, 0, 5))
+	eq(#bossStarts, bosses + 1, "the highlight of that weekend")
+	restarted(loc(2026, 11, 7, 19, 5, 0))
+	eq(#bossStarts, bosses + 1, "no second highlight boss after a restart")
+	restarted(loc(2026, 11, 8, 23, 10, 0))
+	said = #broadcasts
+	restarted(loc(2026, 11, 8, 23, 20, 0))
+	eq(#broadcasts, said, "the end warning is not said again after a restart")
 	local player = newPlayer("Player", 0)
 	talks["/weekend"].onSay(player, "/weekend", "off")
 	check(W.enabled() and #player.lines == 0, "a player cannot switch it")

@@ -288,6 +288,12 @@ eq(ChaosShop.deliver(c1, "fail"), false, "a failed delivery") eq(#timers, 0, "do
 eq(ChaosCosmetics.grant(50, "kill_frostmelt", "store"), true, "grant passes through") eq(#timers, 1, "a store grant schedules a sweep") runTimers()
 eq(ChaosCosmetics.grant(50, "kill_frostmelt", "store"), false, "an owned one is refused") eq(#timers, 0, "no sweep")
 eq(ChaosCosmetics.grant(50, "chat_collector", "collection"), true, "a collection grant") eq(#timers, 0, "does not loop")
+-- a /reload of shop.lua and cosmetics.lua: new functions on the same tables, the hooks come back
+ChaosShop.deliver = function() return true end
+ChaosCosmetics.grant = function() return true end
+ChaosWrapChain.refresh()
+eq(ChaosShop.deliver(c1, "ok"), true, "after a reload: a delivery") eq(#timers, 1, "schedules a sweep") runTimers()
+eq(ChaosCosmetics.grant(50, "kill_frostmelt", "store"), true, "after a reload: a grant") eq(#timers, 1, "schedules a sweep") runTimers()
 -- the last character of an account logging out drops the cached state
 registered.ChaosCollectionLogout.onLogout(c1)
 players = {ann, ann2, gm, bea}

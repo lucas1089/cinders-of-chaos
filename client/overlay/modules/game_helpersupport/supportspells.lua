@@ -95,9 +95,11 @@ end
 
 -- the client says the Chaos words of the stock spells (game_chaosspells ChaosSpellNames: "utevo lux" -> "vael lyss"),
 -- so the stock words alone missed Lantern, Ghost Rope and the rest (owner 2026-10-22: "light and magic rope go into
--- Support by themselves"). names: that table (the global when nil); its words join NEVER_WORDS once.
+-- Support by themselves"). names: that table (when nil the one of game_chaosspells: that module is sandboxed, so it is in its
+-- module table and never in _G); its words join NEVER_WORDS once.
 function H.addRenamedWords(names)
-  names = names or rawget(_G, 'ChaosSpellNames')
+  local spells = (rawget(_G, 'modules') or {}).game_chaosspells
+  names = names or spells and spells.ChaosSpellNames
   if type(names) ~= 'table' then return false end
   for stock in pairs(H.NEVER_STOCK) do
     local e = names[stock]

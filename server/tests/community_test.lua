@@ -507,7 +507,8 @@ check(ChaosEvents.dynamic.community_restless_dead and ChaosEvents.dynamic.commun
 eq(ChaosEvents.bonus("tierChance"), 1, "no calendar bonus from these two")
 eq(created[1] and created[1].aid, cfg.brazier.actionId, "the Brazier placed with its action id")
 eq(X.brazierPos and X.brazierPos.x, 104, "next to the temple: the first free offset (O386: 4, -5)")
-check(titleSources.community ~= nil and ChaosLeaderboard.communityWrapped and ChaosLeaderboard.communitySharesWrapped, "hooks")
+check(titleSources.community ~= nil and ChaosWrapChain.has(ChaosLeaderboard.record, "community")
+	and ChaosWrapChain.has(ChaosLeaderboard.recordShares, "community"), "hooks")
 -- a player logs in: lines, events
 local hero = mkPlayer("Hero", 501, 1, Position(103, 99, 7))
 local gm = mkPlayer("Gamemaster", 900, 5)
@@ -559,6 +560,19 @@ eq(X.entries[501].points, 444 + 400, "a world boss share = 400 points; offline s
 eq(#recorded, 3, "the original functions still ran")
 ChaosLeaderboard.record("goblin", hero, 1, "add")
 eq(X.entries[501].points, 844, "other boards add nothing")
+-- a /reload scripts: leaderboard.lua defines its functions again on the same table; the hooks come back, once
+do
+	ChaosLeaderboard.record = function() return {} end
+	ChaosLeaderboard.recordShares = function() end
+	X.installHooks()
+	X.installHooks()
+	local before = X.entries[501].points
+	ChaosLeaderboard.record("rift", hero, 8, "max")
+	eq(X.entries[501].points - before, 240, "after a reload: the rift counts once")
+	ChaosLeaderboard.recordShares({{guid = 501, name = "Hero"}})
+	eq(X.entries[501].points - before, 640, "after a reload: the world boss share counts once")
+	X.entries[501].points = before
+end
 -- orbs: Forgefire keeps one when the roll is low enough
 rolls = 100
 eq(X.onOrbUsed(hero, "fate"), false, "a high roll: the orb is used")

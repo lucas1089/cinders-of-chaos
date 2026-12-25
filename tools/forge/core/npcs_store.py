@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from .config import ForgeConfig, ensure_under
 from . import npc_xml as nx
+from .undo import put_back, seal
 
 ADD_BUY_RE = re.compile(r'addBuyableItem\(\s*"([^"]+)"\s*,\s*(\d+)\s*,\s*(\d+)')
 ADD_SELL_RE = re.compile(r'addSellableItem\(\s*"([^"]+)"\s*,\s*(\d+)\s*,\s*(\d+)')
@@ -325,17 +326,12 @@ class NpcStore:
             "backup": str(backup_path),
             "timestamp": stamp,
         }
-        self.undo_stack.append(undo_entry)
+        self.undo_stack.append(seal(undo_entry))
         self.reload()
         return {"ok": True, "changed": True, "backup": str(backup_path), "undo_entry": undo_entry, **preview}
 
     def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         npc_root = (self._repo() / "server" / "data" / "npc").resolve()
-        restored = []
-        for f in reversed(entry["files"]):
-            p = ensure_under(Path(f["path"]), npc_root)
-            if f["existed"]:
-                p.write_bytes(f["old_bytes"])
-                restored.append(str(p))
+        restored = put_back(entry["files"], npc_root)
         self.reload()
         return {"ok": True, "kind": entry["kind"], "name": entry["name"], "restored": restored}

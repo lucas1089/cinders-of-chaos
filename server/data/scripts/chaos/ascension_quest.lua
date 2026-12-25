@@ -934,7 +934,19 @@ function gdeath.onDeath(creature)
 end
 gdeath:register()
 
--- the player's side: the guardian's hits scaled, a lethal hit caught (no death)
+-- what a hit of the Trial's guardian or an add is multiplied by (nil: not the Trial's, or a percent hit of the chamber)
+local function trialHitMult(tr, attacker)
+	if not attacker or not attacker:isMonster() or S.guardianOf[attacker:getId()] ~= tr.pid or tr.raw then
+		return nil
+	end
+	if attacker:getId() == tr.guardianId then
+		return Q.guardianMultiplier(tr.guardian, tr.scale, attacker:getHealth(), attacker:getMaxHealth())
+	end
+	return tr.scale.damage
+end
+
+-- the player's side: the guardian's hits scaled, a lethal hit caught (no death). A hit a mana shield took was scaled by
+-- the mana event already (manashield.lua): the rest is left as it is.
 local health = CreatureEvent("ChaosAscensionHealth")
 function health.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	if primaryType == COMBAT_HEALING then
@@ -946,11 +958,8 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 	end
 	local sign = primaryDamage < 0 and -1 or 1
 	local p, s = math.abs(primaryDamage), secondaryType == COMBAT_HEALING and 0 or math.abs(secondaryDamage)
-	if attacker and attacker:isMonster() and S.guardianOf[attacker:getId()] == tr.pid and not tr.raw then
-		local mult = tr.scale.damage
-		if attacker:getId() == tr.guardianId then
-			mult = Q.guardianMultiplier(tr.guardian, tr.scale, attacker:getHealth(), attacker:getMaxHealth())
-		end
+	local mult = trialHitMult(tr, attacker)
+	if mult and not (ChaosManaShield and ChaosManaShield.scaled(creature, attacker, "ascension")) then
 		p, s = math.floor(p * mult + 0.5), math.floor(s * mult + 0.5)
 	end
 	-- the energy shield (engine patch 0015) takes its part after this event: a hit is lethal past health + shield
@@ -961,6 +970,18 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 	return sign * cp, primaryType, secondaryType == COMBAT_HEALING and secondaryDamage or sign * cs, secondaryType
 end
 health:register()
+
+-- the mana shield part of the hit (manashield.lua): the same factor
+if not ChaosManaShield or not ChaosManaShield.provide then
+	dofile("data/scripts/chaos/manashield_core.lua")
+end
+ChaosManaShield.provide("ascension", {
+	hit = function(player, attacker, amount)
+		local tr = S.trials[player:getId()]
+		local mult = tr and not tr.over and trialHitMult(tr, attacker)
+		return mult and math.floor(amount * mult + 0.5) or nil
+	end
+})
 
 -- the safety net: whatever got past the health event
 local prepare = CreatureEvent("ChaosAscensionPrepareDeath")

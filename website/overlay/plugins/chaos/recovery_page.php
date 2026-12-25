@@ -9,6 +9,8 @@ if (!function_exists('chaos_recovery_handle') || !function_exists('theme_open'))
 	exit;
 }
 
+require_once __DIR__ . '/oauth_lib.php'; // chaos_oauth_mark_password
+
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer'); // the link's token never leaves in a Referer header
 znote_csrf_protect_public_post();
@@ -25,6 +27,7 @@ $chaosRecovery = chaos_recovery_handle(
 	},
 	static function (int $accountId, string $password): void {
 		user_change_password($accountId, $password); // salted PBKDF2, hashed as typed (patches/znotex-chaos-passwords.patch)
+		chaos_oauth_mark_password($accountId); // an account made by Google or Discord has its own password now
 	}
 );
 

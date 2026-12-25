@@ -661,6 +661,27 @@ local rare2, listed2 = item(2402, {cat = "equipment", rarity = 9}), item(2400, {
 local c8 = corpse(hero.id, {rare2, listed2})
 drop(nil, c8)
 eq(rare2.parent, lootPouch, "gear rule: rarity 9 taken") eq(listed2.parent, c8, "list rule off: left for the base autoloot")
+-- the loot list has 20 rules for everybody (O868, pact_config.lua lootRules): rule 15 without premium goes into the Loot Bag
+do
+	dofile("data/scripts/chaos/pact_core.lua")
+	local pact, savedPact = dofile("data/scripts/chaos/pact_config.lua"), ChaosPact
+	ChaosPact = {limit = function(player, key)
+		return ChaosPactCore.limit(pact, {pactEnds = 0, extras = {}, premium = player:isPremium()}, key, 1800000000)
+	end}
+	local savedRules, base = hero.storage[ST.lootRules], Chaos.storage.autolootBase
+	hero.storage[ST.lootRules] = P.packRules(P.sanitizeRules(cfg, {list = true, gold = false, uniques = false, gear = false,
+		supplies = false, gems = false, other = false, overflow = false}))
+	hero.premium = false
+	hero.storage[base + 15], hero.storage[base + 21] = 2455, 2456
+	local fifteen, past = item(2455, {cat = "equipment"}), item(2456, {cat = "equipment"})
+	local cRules = corpse(hero.id, {fifteen, past})
+	drop(nil, cRules)
+	eq(fifteen.parent, lootPouch, "rule 15 of a character without premium -> Loot Bag")
+	eq(past.parent, cRules, "a row past the 20 rules is no rule")
+	hero.premium = true
+	hero.storage[base + 15], hero.storage[base + 21], hero.storage[ST.lootRules] = nil, nil, savedRules
+	ChaosPact = savedPact
+end
 set.onExtendedOpcode(hero, 226, {action = "open"})
 eq(sent[#sent].data.open, true, "open") eq(sent[#sent].data.owned.loot, true, "owned kinds sent")
 eq(sent[#sent].data.ids.loot, 32082, "client id of the Loot Bag (mock: id + 1)")

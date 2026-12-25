@@ -325,13 +325,20 @@ function X.memberCheck()
 	end
 end
 
-function X.onLogout(player)
-	local s = X.sessions[player:getId()]
-	X.sessions[player:getId()] = nil
+-- the first session of a new character is over: a logout, a death (the engine runs no onLogout there, and the relog is no
+-- first login any more) or the shutdown. Counted once
+function X.closeFirst(s)
 	if s and s.first then
+		s.first = false
 		local minutes = X.sessionMinutes(os.time() - s.at)
 		X.add(X.state, "session1", X.bucketLabel(minutes, cfg.sessionBuckets), "", 1, cfg)
 	end
+end
+
+function X.onLogout(player)
+	local s = X.sessions[player:getId()]
+	X.sessions[player:getId()] = nil
+	X.closeFirst(s)
 end
 
 local function killerOf(killer)
@@ -361,6 +368,7 @@ function X.onDeath(player, killer)
 	local kind, name = killerOf(killer)
 	X.add(X.state, "death_area", area, band, 1, cfg)
 	X.add(X.state, "death_monster", X.killerName(kind, name, cfg), band, 1, cfg)
+	X.closeFirst(X.sessions[player:getId()])
 end
 
 -- O258 last hunt: a kill of a monster by a counted character, at most once per cfg.huntSeconds, only on a tile that is
@@ -586,6 +594,10 @@ think:register()
 
 local shutdown = GlobalEvent("ChaosMetricsShutdown")
 function shutdown.onShutdown()
+	-- the engine kicks the characters after this event: their logouts would count into a memory nobody writes any more
+	for _, s in pairs(X.sessions) do
+		try("first session", X.closeFirst, s)
+	end
 	try("flush", X.flush, true)
 	return true
 end

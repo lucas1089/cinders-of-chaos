@@ -3,7 +3,9 @@
 # Run once a minute by chaos-watchdog.timer. When the status protocol does not answer 3 times in a row (and the server
 # has been up longer than 5 minutes), it restarts chaos-server and writes /var/log/chaos/crashes/watchdog.log. First, each
 # run is a failsafe pass (O830): the database, the companion units, the crash loop, the boot check, the disk guard,
-# each switched by /etc/chaos/failsafe.conf (chaos-ctl.sh failsafe-set). Install or refresh: chaos-ctl.sh failsafe-install.
+# each switched by /etc/chaos/failsafe.conf (chaos-ctl.sh failsafe-set). Install or refresh: chaos-ctl.sh failsafe-install,
+# which on the Linux kit (CHAOS_KIT_DIR) also writes the drop-in chaos-watchdog.service.d/chaos-kit.conf: the paths below
+# are the other layout's, and without the drop-in the crashes of the kit (KIT/crashes/crashes.log) are not seen.
 [Unit]
 Description=Cinders of Chaos hang watchdog and failsafe
 After=chaos-server.service

@@ -153,6 +153,82 @@ class Publish(unittest.TestCase):
         self.assertEqual(j["result"]["number"], 2)
         self.assertNotEqual(j["result"]["branch"], br, "a merged one is over")
 
+    LINES = "".join(f"<l{i}/>\n" for i in range(9))
+    F = "server/data/monster/a.xml"
+
+    def squashed(self, br, more=None):
+        """the owner merges the pull request on GitHub with "Squash and merge"; `more`: a file the main branch gets besides"""
+        o = self.tmp / f"merge-{br.split('/')[-1]}"
+        self.sh("git", "clone", "-q", "https://github.com/o/r.git", str(o), cwd=self.tmp)
+        self.sh("git", "merge", "-q", "--squash", f"origin/{br}", cwd=o)
+        if more:
+            (o / more[0]).write_text(more[1])
+        self.sh("git", "add", "-A", cwd=o)
+        self.sh("git", "commit", "-qm", "one of theirs (#1)", cwd=o)
+        self.sh("git", "push", "-q", "origin", "HEAD:main", cwd=o)
+        prs = json.loads((self.tmp / "prs.json").read_text())
+        prs[0].update(state="closed", merged_at="now", merge_commit_sha=self.sh("git", "rev-parse", "HEAD", cwd=o))
+        (self.tmp / "prs.json").write_text(json.dumps(prs))
+
+    def first_merged(self, more=None):
+        self.fake_gh()
+        self.put(self.F, self.LINES.replace("<l4/>", "<hp v='120'/>"))
+        br = self.wait(self.s.publish("PR um", "", [self.F]))["result"]["branch"]
+        self.squashed(br, more)
+        return br
+
+    def fits(self, br, commits):
+        self.sh("git", "fetch", "-q", "origin")
+        self.assertEqual(self.sh("git", "log", "--format=%s", f"origin/main..origin/{br}").split("\n"), commits)
+        self.assertEqual(subprocess.run(["git", "merge-tree", "--write-tree", "origin/main", f"origin/{br}"], cwd=self.repo, capture_output=True).returncode, 0, "it merges")
+
+    @unittest.skipUnless(testskip.have(os.name != "nt", "POSIX", "the publish run, its fake gh is a script"), "the fake gh is a script")
+    def test_after_a_squash_merge_the_next_one_starts_from_the_main_branch(self):
+        self.first_merged(("server/data/npc/n.xml", "<theirs/>"))
+        self.put(self.F, self.LINES.replace("<l4/>", "<hp v='130'/>"))
+        self.put("docs/later.md", "mine")
+        self.put("staged.txt", "mine too")
+        self.sh("git", "add", "staged.txt")
+        j = self.wait(self.s.publish("PR dois", "", [self.F]))
+        self.assertEqual((j["status"], j["result"]["number"]), ("passed", 2), j)
+        self.fits(j["result"]["branch"], ["PR dois"])
+        self.assertIn("130", (self.repo / self.F).read_text())
+        self.assertEqual(((self.repo / "docs/later.md").read_text(), (self.repo / "staged.txt").read_text()), ("mine", "mine too"))
+        self.assertEqual({f["path"] for f in self.s.files()}, {"docs/later.md", "staged.txt"})
+        self.assertEqual(self.sh("git", "stash", "list"), "")
+        self.assertEqual(self.wait(self.s.update())["status"], "passed")
+
+    @unittest.skipUnless(testskip.have(os.name != "nt", "POSIX", "the publish run, its fake gh is a script"), "the fake gh is a script")
+    def test_after_a_squash_merge_nothing_moves_when_it_does_not_fit(self):
+        br = self.first_merged((self.F, self.LINES.replace("<l4/>", "<hp v='99'/>")))
+        self.put(self.F, self.LINES.replace("<l4/>", "<hp v='130'/>"))
+        self.put("docs/later.md", "mine")
+        head = self.sh("git", "rev-parse", "HEAD")
+        j = self.wait(self.s.publish("PR dois", "", ["docs/later.md"]))
+        self.assertIn("Publique-o primeiro", j["output"], "the file left out changed on the main branch too")
+        j = self.wait(self.s.publish("PR dois", "", [self.F, "docs/later.md"]))
+        self.assertEqual(j["status"], "failed")
+        self.assertIn("mesmas linhas", j["output"])
+        self.assertEqual((self.sh("git", "branch", "--show-current"), self.sh("git", "rev-parse", "HEAD")), (br, head))
+        self.assertEqual({f["path"]: f["kind"] for f in self.s.files()}, {self.F: "changed", "docs/later.md": "new"})
+        self.assertIn("130", (self.repo / self.F).read_text())
+        self.assertEqual(self.sh("git", "ls-remote", "--heads", "origin").count("\n"), 1, "nothing was sent")
+
+    @unittest.skipUnless(testskip.have(os.name != "nt", "POSIX", "the publish run, its fake gh is a script"), "the fake gh is a script")
+    def test_update_after_a_squash_merge_keeps_a_commit_made_since(self):
+        self.first_merged()
+        self.put(self.F, self.LINES.replace("<l4/>", "<hp v='130'/>"))
+        self.assertEqual(self.wait(self.s.publish("Guardado", "", [self.F], send=False))["status"], "passed")
+        j = self.wait(self.s.update())
+        self.assertEqual(j["status"], "passed", j)
+        self.assertEqual(self.sh("git", "log", "--format=%s", "origin/main..HEAD"), "Guardado")
+        j = self.wait(self.s.publish("Enviar", files=[]))
+        self.assertEqual(j["result"]["number"], 2, j)
+        self.fits(j["result"]["branch"], ["Guardado"])
+        self.squashed(j["result"]["branch"])
+        self.assertEqual(self.wait(self.s.update())["status"], "passed")
+        self.assertEqual(self.sh("git", "branch", "--show-current"), "main")
+
     def test_a_red_check_sends_nothing(self):
         self.put("server/data/monster/a.xml", "<bad/>")
         j = self.wait(self.s.publish("titulo"))

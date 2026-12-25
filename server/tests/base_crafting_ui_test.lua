@@ -134,6 +134,16 @@ end
 Game.createItemWithRarity = Game.createItem
 ChaosItemTooltip = {build = function(item) return {id = item.id + 1, name = names[item.id], key = "k", base = {}} end}
 
+-- the plain copies of a material that does not stack (the real rule: base_crafting_patch_test.lua)
+ChaosItemFusion = {
+	UNWORN = {unworn = true},
+	count = function(player, id) return player:getItemCount(id) - (player.kept or 0), player.kept or 0 end,
+	take = function(player, id, n)
+		local done = player:removeItem(id, n)
+		return done, done and n or 0
+	end,
+}
+
 local online = {}
 Player = setmetatable({}, {__call = function(_, cid) return online[cid] end})
 local P = setmetatable({}, {__index = Player}) -- the script adds Player:showCrafting
@@ -251,6 +261,15 @@ local mats = captured and captured.data.crafts[1].materials or {}
 eq(mats[1] and mats[1].name, "pruning knife", "material name")
 eq(mats[2] and mats[2].name, "leaf", "second material name")
 eq(mats[2] and mats[2].player, 7, "the player's count (12 less the 5 crafted with)")
+
+eq(mats[1] and mats[1].player, a.items[26712], "gear is counted by the rule of the plain copies")
+clockMs = clockMs + 2000
+a.kept = a.items[26712]
+send(a, "craft", {category = "herbalist", craftId = 1})
+a.kept = nil
+eq(lastOf(a, "message").data.kind, "error", "only kept copies: refused in the window")
+eq(lastOf(a, "message").data.text, "Not enough plain copies of pruning knife (need 1). Worn, locked, upgraded and unique "
+	.. "ones are not used.", "and the reason")
 
 -- 6. tip
 send(a, "tip", {category = "herbalist", craftId = 1})

@@ -115,8 +115,11 @@ function MD.multiplierOf(attacker)
 	return C.multiplierFor(c, level)
 end
 
--- target id -> {attacker, at}: the hit the mana event scaled and the mana could not take whole
+-- target id -> {attacker, at, over}: the hit the mana event scaled. The engine hands what the mana cannot take to the
+-- health events in the same call: that rest is scaled already. `over`: the mana could not take the hit as this event
+-- left it; a later mana event may still raise it, so without it the health event looks at the mana (0: all spent).
 local manaScaled = {}
+local MARK_MS = 10 -- both events run in one engine call: only the clock's tick between them, never a later hit
 
 local function boost(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	if not attacker or not creature:isPlayer() then
@@ -156,7 +159,8 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 	local m = manaScaled[id]
 	if m then
 		manaScaled[id] = nil
-		if attacker and m.attacker == attacker:getId() and m.at == nowMs() then
+		if attacker and m.attacker == attacker:getId() and math.abs(nowMs() - m.at) <= MARK_MS
+			and (m.over or creature:getMana() == 0) then
 			return primaryDamage, primaryType, secondaryDamage, secondaryType -- scaled by the mana event already
 		end
 	end
@@ -173,12 +177,8 @@ function mana.onManaChange(creature, attacker, primaryDamage, primaryType, secon
 	end
 	local p, s = boost(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	if (p ~= primaryDamage or s ~= secondaryDamage) and creature:isPlayer() then
-		local total = math.abs(p) + math.abs(s)
-		if total > creature:getMana() then
-			manaScaled[creature:getId()] = {attacker = attacker:getId(), at = nowMs()}
-		else
-			manaScaled[creature:getId()] = nil
-		end
+		manaScaled[creature:getId()] = {attacker = attacker:getId(), at = nowMs(),
+			over = math.abs(p) + math.abs(s) > creature:getMana()}
 	end
 	return p, primaryType, s, secondaryType
 end

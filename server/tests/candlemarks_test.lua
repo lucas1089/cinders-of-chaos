@@ -703,6 +703,41 @@ eq(M.players[c.id].progress, 600, "relog keeps the progress")
 minutes(20)
 eq(DB.accounts[200].balance, 2, "the coin comes 20 minutes after the relog")
 
+-- a death runs no onLogout: the character is gone and comes back under a new creature id
+local function dies(p)
+	for i, q in ipairs(online) do
+		if q == p then
+			table.remove(online, i)
+			break
+		end
+	end
+	byId[p.id] = nil
+end
+local function entriesOf(guid)
+	local n = 0
+	for _, pl in pairs(M.players) do
+		n = n + (pl.guid == guid and 1 or 0)
+	end
+	return n
+end
+do
+	local f = newPlayer(70, 700, 71)
+	login(f)
+	minutes(4)
+	eq(DB.progress[70], nil, "four minutes: not written yet")
+	dies(f)
+	f.id = f.id + 5000
+	login(f)
+	eq(M.players[f.id].progress, 240, "a relog after a death keeps the four minutes")
+	eq(entriesOf(70), 1, "one entry for the character")
+	minutes(3)
+	dies(f)
+	minutes(1)
+	eq(entriesOf(70), 0, "a dead character that stays offline is forgotten at the next tick")
+	eq(DB.progress[70], 420, "with its progress written")
+	eq(M.accounts[700], nil, "and its account no longer cached")
+end
+
 -- staff never earn
 local gm = newPlayer(9, 900, 99, 100, 5)
 login(gm)

@@ -181,6 +181,16 @@ ChaosCrafting = {
 ChaosItemMods = {sourceLevel = function() return 1 end}
 ChaosGems = {rollDropSockets = function() return 0 end}
 
+-- the plain copies of a material that does not stack (the real rule: base_crafting_patch_test.lua)
+ChaosItemFusion = {
+	UNWORN = {unworn = true},
+	count = function(player, id) return player:getItemCount(id) - (player.kept or 0), player.kept or 0 end,
+	take = function(player, id, n)
+		local done = player:removeItem(id, n)
+		return done, done and n or 0
+	end,
+}
+
 local online = {}
 Player = setmetatable({}, {__call = function(_, cid) return online[cid] end})
 local P = setmetatable({}, {__index = Player})

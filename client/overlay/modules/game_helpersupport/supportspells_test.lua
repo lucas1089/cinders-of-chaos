@@ -2,7 +2,8 @@
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
 dofile(dir .. '../client_chaos_settings/settingslist.lua')
 dofile(dir .. 'supportspells.lua')
-dofile(dir .. '../game_chaosspells/spelldata.lua')
+-- game_chaosspells is a sandboxed module: its tables are in modules.game_chaosspells, never in _G
+local spellEnv = dofile(dir .. '../../../tools/sandbox_load.lua').load(dir, 'game_chaosspells', { 'spelldata' })
 local H = ChaosHelperSupport
 local fails = 0
 local function eq(a, b, what)
@@ -12,7 +13,7 @@ local function ok(c, what) eq(not not c, true, what) end
 
 -- the client's spell entries as game_chaosspells builds them from the generated data
 local entries, byId = {}, {}
-for _, s in ipairs(ChaosSpellData) do
+for _, s in ipairs(spellEnv.ChaosSpellData) do
   local e = { id = s.id, name = s.name, words = s.words, level = s.level, mana = s.mana, group = { [s.group] = s.groupCooldown },
     exhaustion = s.cooldown, needTarget = s.needTarget, parameter = false, vocations = s.vocations }
   entries[#entries + 1] = e
@@ -452,6 +453,13 @@ do
   eq(#H.takeUserOff(st, cfg, now + 5000), 1, 'a real switch-off after the grace: unticked')
 end
 
+-- the module finds the Chaos words of the stock utilities by itself (game_chaosspells ChaosSpellNames), under any name
+do
+  local words = spellEnv.ChaosSpellNames['utevo lux'].words
+  eq(select(2, H.eligible({ id = 990, name = 'A Name Of Tomorrow', words = words, group = { [3] = 2000 } })), 'utility',
+    'the light spell by its Chaos words alone')
+end
+
 -- the utility spells under their Chaos words (owner 2026-10-22: Lantern and Ghost Rope went into Support)
 H.addRenamedWords({ ['utevo vis lux'] = { name = 'Radiant Lantern', words = 'vael zhul lyss' },
   ['exani tera'] = { name = 'Ghost Rope', words = 'ash gor' }, ['utamo vita'] = { name = 'Ward', words = 'tor ael' } })
@@ -466,7 +474,7 @@ local spells = { [75] = lantern, [76] = rope, [44] = ward }
 -- by name too (owner 2026-10-23: Greater Lantern, Ghost Rope and Lantern still in Support): every stock utility's Chaos
 -- name is in NEVER_NAMES, and a saved utility row is never cast
 for w in pairs(H.NEVER_STOCK) do
-  local e = ChaosSpellNames[w]
+  local e = spellEnv.ChaosSpellNames[w]
   if e then ok(H.NEVER_NAMES[e.name:lower()], 'utility by name: ' .. e.name) end
 end
 local glantern = { id = 11, name = 'Greater Lantern', words = 'unknown words', group = { [3] = 2000 }, level = 13, mana = 60 }

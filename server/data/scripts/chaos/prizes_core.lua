@@ -1,4 +1,4 @@
--- prizes_core.lua: where a prize of a base script goes, and the roulettes' winner (server/README.md "Prizes into the
+-- prizes_core.lua: where a prize of a base script goes, and the roulettes' draw (server/README.md "Prizes into the
 -- backpack"). Pure Lua, no engine calls; the glue is prizes.lua, the base script changes are tools/patch_prizes.py;
 -- tests/prizes_test.lua.
 --
@@ -15,29 +15,113 @@ local K = ChaosPrizesCore
 -- where a prize may go, in order
 K.PLACES = {"backpack", "store inbox", "ground"}
 
--- the roulette tile's winner: {id, count, charges} from the top visible thing of the tile, or nil when that is no prize
--- (the tile changed: nothing there, a creature, the ground, a decoration the roulette ignores). thing is a table with
--- the values read from the engine: {isItem, id, count, charges, showCharges}; groundId the tile's ground id or nil.
-function K.winner(thing, groundId, ignored)
-	if type(thing) ~= "table" or not thing.isItem then
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The roulettes' draw. The server draws the prize when the lever is pulled and pays that one; the belt of items is only
+-- a picture of the draw (roulette_belt.lua). Before 2026-12-24 the prize was read from the winning tile: a player dropped
+-- 100 crystal coins on it and was paid for them. pool = the base script's config.prizePool, entries {itemId, count =
+-- {min, max}, chance}.
+-- ---------------------------------------------------------------------------------------------------------------------
+
+local function range(entry)
+	local c = type(entry.count) == "table" and entry.count or {}
+	local lo = math.max(1, math.floor(tonumber(c[1]) or 1))
+	return lo, math.max(lo, math.floor(tonumber(c[2]) or lo))
+end
+
+-- one draw of the base's rule (K.odds has its numbers): every entry rolls its chance in 1..10000, one of those that hit is
+-- picked at random, nothing hit: roll again. random = math.random. -> {itemId, count, index}, nil for a pool with nothing
+-- to win
+function K.draw(pool, random)
+	random = random or math.random
+	local sure = false
+	for _, e in ipairs(pool or {}) do
+		sure = sure or (tonumber(e.chance) or 0) >= 1
+	end
+	if not sure then
 		return nil
 	end
-	local id = tonumber(thing.id)
-	if not id or id <= 0 or id == tonumber(groundId) then
-		return nil
-	end
-	for _, ig in ipairs(ignored or {}) do
-		if tonumber(ig) == id then
-			return nil
+	local hits = {}
+	while #hits == 0 do
+		for i = 1, #pool do
+			if (tonumber(pool[i].chance) or 0) >= random(10000) then
+				hits[#hits + 1] = i
+			end
 		end
 	end
-	local count = math.max(1, math.floor(tonumber(thing.count) or 1))
-	local out = {id = id, count = count}
-	if thing.showCharges then
-		out.count = 1
-		out.charges = math.max(1, math.floor(tonumber(thing.charges) or count))
+	local index = hits[random(#hits)]
+	local lo, hi = range(pool[index])
+	return {itemId = tonumber(pool[index].itemId), count = random(lo, hi), index = index}
+end
+
+-- the prize a draw may pay: {id, count, charges} or nil when the pool has no such item. The count is held to what the
+-- pool gives of that item, so nothing can be paid that the roulette does not hold. showCharges: the item is one item with
+-- `count` charges
+function K.drawnPrize(pool, drawn, showCharges)
+	local id = type(drawn) == "table" and tonumber(drawn.itemId) or nil
+	if not id or id <= 0 then
+		return nil
+	end
+	local count = math.floor(tonumber(drawn.count) or 1)
+	local low, high
+	for _, e in ipairs(pool or {}) do
+		if tonumber(e.itemId) == id then
+			local lo, hi = range(e)
+			low, high = math.min(low or lo, lo), math.max(high or hi, hi)
+		end
+	end
+	if not low then
+		return nil
+	end
+	count = math.max(low, math.min(high, count))
+	if showCharges then
+		return {id = id, count = 1, charges = count}
+	end
+	return {id = id, count = count}
+end
+
+-- the storage of a spin that is paid for and not given yet: any value from 1 up means "the next spin is free" (the base's
+-- rule), and it also says what was drawn, so a player who logs out when the belt shows a poor prize gets the same prize at
+-- the next pull. The base's own 1 holds no draw.
+local OWED = 10000
+function K.owedValue(drawn)
+	if type(drawn) ~= "table" or not drawn.index or drawn.count >= OWED then
+		return 1
+	end
+	return drawn.index * OWED + drawn.count
+end
+
+function K.owedDraw(pool, value)
+	value = math.floor(tonumber(value) or 0)
+	local index, count = math.floor(value / OWED), value % OWED
+	local e = pool and pool[index]
+	if value < OWED or not e then
+		return nil
+	end
+	local lo, hi = range(e)
+	if count < lo or count > hi then
+		return nil -- the pool changed since: a new draw
+	end
+	return {itemId = tonumber(e.itemId), count = count, index = index}
+end
+
+-- the turns of the belt: the delays in ms between them (the base's loop: `spinTime` ms are used up by delays that grow by
+-- `ramp` from `first`). n delays are n + 1 turns.
+function K.spinDelays(spinTime, first, ramp)
+	local out, left, delay = {}, tonumber(spinTime) or 0, tonumber(first) or 100
+	while left > 0 and #out < 1000 do
+		local used = math.max(1, delay)
+		delay = delay + (tonumber(ramp) or 0)
+		out[#out + 1] = math.max(1, delay)
+		left = left - used
 	end
 	return out
+end
+
+-- which item of the row lies on `slot` at `turn` (one new item enters at slot 1 each turn): its number in the row, nil
+-- while the row is not that far yet
+function K.beltItem(turn, slot)
+	local n = turn - slot + 1
+	return n >= 1 and n or nil
 end
 
 -- true when the prize is rare enough to be broadcast: the lowest chance the pool gives this item is at most the
@@ -113,7 +197,7 @@ end
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Boss Roulette prizes that are not a plain item (boss_roulette_config.lua, O148): gold that grows with the level and a
--- unique of the winner's level. The tile shows an ordinary item (crystal coins, a chest); these functions say what the
+-- unique of the winner's level. The belt shows an ordinary item (crystal coins, a chest); these functions say what the
 -- winner gets.
 -- ---------------------------------------------------------------------------------------------------------------------
 
@@ -146,7 +230,7 @@ function K.curve(points, x)
 	return points[#points][2]
 end
 
--- the gold of a gold prize: `units` (the crystal coins the tile showed) x gold.perUnit of an hour of hunting gold at the
+-- the gold of a gold prize: `units` (the crystal coins of the draw) x gold.perUnit of an hour of hunting gold at the
 -- winner's level, rounded to whole crystal coins, at least one
 function K.goldFor(cfg, units, level)
 	local g = cfg and cfg.gold or {}
@@ -231,8 +315,8 @@ function K.configFor(pools, config, label)
 	return nil
 end
 
--- the exercise chest a class can use. cfg.chests = {kinds = {"melee", ...}, tiers = {{melee = id, ...}, ...}}: the chest on
--- the tile is one of a tier; when the winner's class cannot use its kind (allowed(kind) false) it becomes the chest of
+-- the exercise chest a class can use. cfg.chests = {kinds = {"melee", ...}, tiers = {{melee = id, ...}, ...}}: the chest
+-- drawn is one of a tier; when the winner's class cannot use its kind (allowed(kind) false) it becomes the chest of
 -- the same tier of a kind it can use, picked by pick(n) -> 1..n. Returns the id to give and whether it changed; an id that
 -- is no chest of the table is returned as it is.
 function K.classChest(cfg, id, allowed, pick)
@@ -271,5 +355,7 @@ K.TEXT_CHEST = "Your class cannot train with that weapon: the chest became %s."
 K.TEXT_INBOX = "Your prize %s is in your Purse (the store inbox): your backpack had no room."
 K.TEXT_GROUND = "Your prize %s is on the ground under you: your backpack and your Purse had no room."
 K.TEXT_LOST_SPIN = "The roulette could not find your prize. Your next spin is free."
+K.TEXT_BUSY = "%s is currently in progress. Please wait."
+K.TEXT_TOKEN = "%s requires %d %s to use."
 
 return K

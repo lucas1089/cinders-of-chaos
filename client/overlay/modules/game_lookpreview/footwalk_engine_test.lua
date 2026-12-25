@@ -2,7 +2,8 @@
 -- The engine part of the footprint preview (lookpreview.lua, O712) on a fake engine: what the panel puts on its stage for a
 -- drawn footprint and an effect footprint (the figure walking east in place, the marks of the walker's feet turned east with
 -- the picture of their art, the floor running by, the effect on the tile left), that it moves with the clock, that it is gone
--- when another option is picked, and that a client without game_cosmeticfx gets the note and no walk.
+-- when another option is picked, and that a client without game_cosmeticfx gets the note and no walk. Last, an own outfit
+-- change draws the open panels again.
 dofile('client/overlay/modules/game_cosmeticfx/cosmeticfxlogic.lua')
 dofile('client/overlay/modules/game_cosmeticfx/foot_marks.lua')
 dofile('client/overlay/modules/game_lookpreview/lookpreview_core.lua')
@@ -22,9 +23,22 @@ g_logger = { warning = function(t) error('WARN ' .. t, 2) end, info = function()
 g_settings = { getNode = function() return nil end, setNode = function() end }
 g_game = { isOnline = function() return false end }
 g_shaders = nil
-Creature, LocalPlayer = {}, {}
-function connect() end
+-- the class tables as the engine makes them: a field LocalPlayer has of its own (the HUD connects its outfit change before
+-- this module loads) hides the one of Creature
+Creature = {}
+LocalPlayer = setmetatable({}, { __index = Creature })
+function connect(obj, t)
+  for name, fn in pairs(t) do
+    if obj[name] == nil then
+      obj[name] = fn
+    else
+      if type(obj[name]) == 'function' then obj[name] = { obj[name] } end
+      table.insert(obj[name], fn)
+    end
+  end
+end
 function disconnect() end
+connect(LocalPlayer, { onOutfitChange = function() end })
 local cycles = {}
 function cycleEvent(fn) cycles[#cycles + 1] = fn return fn end
 function removeEvent() end
@@ -240,5 +254,14 @@ eq(panel.walk, nil, 'no rules, no walk')
 eq(stage.note.visible, true, 'the note says what a footprint is') eq(stage.note.text, P.UNSHOWN.footprint, 'the note text')
 run(120)
 eq(#under('footstep'), 0, 'nothing drawn')
+
+-- ---------------------------------------------------------------- my outfit changed on the server
+local drawn = 0
+local refresh = panel.refresh
+panel.refresh = function(self) drawn = drawn + 1 return refresh(self) end
+local me = setmetatable({ isLocalPlayer = function() return true end }, { __index = LocalPlayer })
+local slot = me.onOutfitChange
+for _, fn in ipairs(type(slot) == 'table' and slot or { slot }) do fn(me, {}, {}) end
+eq(drawn, 1, 'the open panel is drawn again with the new outfit')
 
 print('footwalk_engine_test: ' .. n .. ' checks OK')

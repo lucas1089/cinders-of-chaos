@@ -180,9 +180,12 @@ final class ChaosPayPayPal implements ChaosPayProvider, ChaosPayRefunder {
 		$pu = $o['purchase_units'][0] ?? array();
 		$capture = $pu['payments']['captures'][0] ?? array();
 		$refunded = 0;
+		$refundPending = false;
 		foreach ((array)($pu['payments']['refunds'] ?? array()) as $r) {
 			if (($r['status'] ?? '') === 'COMPLETED') {
 				$refunded += max(0, ChaosPayUtil::cents((string)($r['amount']['value'] ?? '0')));
+			} elseif (($r['status'] ?? '') === 'PENDING') {
+				$refundPending = true;
 			}
 		}
 		$raw = (string)($o['status'] ?? '');
@@ -194,6 +197,11 @@ final class ChaosPayPayPal implements ChaosPayProvider, ChaosPayRefunder {
 				$raw .= '/' . $cs;
 				$status = array('COMPLETED' => 'approved', 'PENDING' => 'pending', 'DECLINED' => 'failed', 'FAILED' => 'failed',
 					'REFUNDED' => 'refunded', 'PARTIALLY_REFUNDED' => 'refunded', 'REVERSED' => 'charged_back')[$cs] ?? 'pending';
+				if ($cs === 'PARTIALLY_REFUNDED' && $refunded === 0) {
+					// no part completed yet: 0 cents would read as the whole donation, so the order waits for the amount
+					$status = 'pending';
+					$refundPending = true;
+				}
 				break;
 			default: $status = 'pending';
 		}
@@ -207,6 +215,7 @@ final class ChaosPayPayPal implements ChaosPayProvider, ChaosPayRefunder {
 			'currency' => strtoupper((string)($amount['currency_code'] ?? '')),
 			'reference' => (string)($capture['custom_id'] ?? ($pu['custom_id'] ?? '')),
 			'refunded_cents' => $refunded,
+			'refund_pending' => $refundPending,
 			// who paid (hashed by the service into chaos_pay_payers): PayPal's payer id, else the e-mail
 			'payer' => ($o['payer']['payer_id'] ?? '') !== '' ? 'id:' . (string)$o['payer']['payer_id']
 				: ((($o['payer']['email_address'] ?? '') !== '') ? 'mail:' . strtolower(trim((string)$o['payer']['email_address'])) : ''),

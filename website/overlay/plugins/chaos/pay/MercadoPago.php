@@ -102,6 +102,11 @@ final class ChaosPayMercadoPago implements ChaosPayProvider, ChaosPayRefunder {
 		$raw = (string)($p['status'] ?? '');
 		$detail = (string)($p['status_detail'] ?? '');
 		$refunded = max(0, ChaosPayUtil::cents($p['transaction_amount_refunded'] ?? 0));
+		// a refund Mercado Pago still works on is not in transaction_amount_refunded yet: another one waits for it
+		$refundPending = false;
+		foreach ((array)($p['refunds'] ?? array()) as $one) {
+			$refundPending = $refundPending || in_array(strtolower((string)(((array)$one)['status'] ?? '')), array('in_process', 'pending', 'authorized'), true);
+		}
 		switch ($raw) {
 			// a partial refund leaves the payment "approved" (status_detail partially_refunded): treated as a refund of
 			// that share, so the game server takes those coins back (or nothing is credited before crediting)
@@ -123,6 +128,7 @@ final class ChaosPayMercadoPago implements ChaosPayProvider, ChaosPayRefunder {
 			'currency' => strtoupper((string)($p['currency_id'] ?? '')),
 			'reference' => (string)($p['external_reference'] ?? ''),
 			'refunded_cents' => $refunded,
+			'refund_pending' => $refundPending,
 			'method' => (string)($p['payment_method_id'] ?? ''),
 			// who paid (hashed by the service into chaos_pay_payers, never stored as is): the payer's document, else
 			// Mercado Pago's payer id, else the e-mail

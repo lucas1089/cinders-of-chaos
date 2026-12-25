@@ -1,0 +1,75 @@
+# Chaos: three handlers of the action bar and one of the health circle answer nothing (client/BASE.md "0273";
+# modules/game_actionbar/actionbar.lua, modules/game_healthcircle/game_healthcircle.lua; after 0001-0272). Lua only.
+# A signal stops at the first handler that returns true (corelib signalcall, LuaInterface::signalCall), and both modules
+# connect before ours.
+#  * actionbar.lua: with both cooldown options off, onSpellCooldown and onSpellGroupCooldown returned true, so the helper and
+#    the spellbook heard of no cooldown and the helper asked for spells the server refused. With no bar on the screen,
+#    onUpdateActionBarStatus returned true at each mana and soul change, so the mana bar and the orb stood still.
+#  * game_healthcircle.lua: whenMapResizeChange returns true for its own callers. As the handler of the map panel it kept the
+#    target's bar (game_monsterbar) from being placed again after a resize. The map panel gets a handler with no answer.
+# Test: client/tools/signal_handlers_patch_test.py.
+--- a/modules/game_actionbar/actionbar.lua
++++ b/modules/game_actionbar/actionbar.lua
+@@ -912,9 +912,11 @@
+ 	updateActionBar(time)
+ end
+ 
++-- Chaos 0273: no return value in the three handlers below. A handler that returns true ends the signal, and the helper, the
++-- spellbook and the mana displays connect after the bar.
+ function onSpellCooldown(spellId, delay)
+ 	if not m_settings.getOption("graphicalCooldown") and not m_settings.getOption("cooldownSecond") then
+-		return true
++		return
+ 	end
+ 
+ 	local isRune = Spells.isRuneSpell(spellId)
+@@ -951,7 +953,7 @@
+ 
+ function onSpellGroupCooldown(groupId, delay)
+ 	if not m_settings.getOption("graphicalCooldown") and not m_settings.getOption("cooldownSecond") then
+-		return true
++		return
+ 	end
+ 
+ 	spellGroupCooldownCache[groupId] = {exhaustion = delay, startTime = g_clock.millis()}
+@@ -1706,7 +1708,7 @@
+ 
+ function onUpdateActionBarStatus()
+ 	if #activeActionBars == 0 then
+-		return true
++		return -- Chaos 0273
+ 	end
+ 
+ 	for _, actionbar in pairs(activeActionBars) do
+--- a/modules/game_healthcircle/game_healthcircle.lua
++++ b/modules/game_healthcircle/game_healthcircle.lua
+@@ -337,19 +337,25 @@
+     })
+ end
+ 
++-- Chaos 0273: whenMapResizeChange answers true for its own callers. As the handler of the map panel it ended the signal, and
++-- the target's bar (game_monsterbar) was never placed again after a resize.
++local function onMapGeometry(mapPanel)
++    whenMapResizeChange(mapPanel)
++end
++
+ function initOnGeometryChange()
+     local mapPanel = modules.game_interface.getMapPanel()
+     connect(mapPanel, {
+-        onGeometryChange = whenMapResizeChange,
+-        onVisibleDimensionChange = whenMapResizeChange
++        onGeometryChange = onMapGeometry,
++        onVisibleDimensionChange = onMapGeometry
+     })
+ end
+ 
+ function terminateOnGeometryChange()
+     local mapPanel = modules.game_interface.getMapPanel()
+     disconnect(mapPanel, {
+-        onGeometryChange = whenMapResizeChange,
+-        onVisibleDimensionChange = whenMapResizeChange
++        onGeometryChange = onMapGeometry,
++        onVisibleDimensionChange = onMapGeometry
+     })
+ end
+ 

@@ -239,4 +239,40 @@ g, need = K.levelGate(25, cfg)
 eq(g, true, "25 passes"); eq(need, 25)
 eq(K.levelGate(1, cfg), false); eq(K.levelGate(800, cfg), true); eq((K.levelGate(nil, cfg)), false, "no level: closed")
 
+-- ---------------------------------------------------------------- pets.lua on a mocked engine: experience over a death
+-- the engine runs no onLogout at a death, and with no pet out (resting, or dead before its owner) the death event writes
+-- nothing: the relog must not read the row of the last flush over the experience in memory
+do
+	local events, stored = {}, 700
+	local function event(name)
+		return setmetatable({register = function(self) events[name] = self end}, {__index = function() return function() end end})
+	end
+	setmetatable(_G, {__index = function(_, k) if type(k) == "string" and k:match("^[A-Z_0-9]+$") then return 1 end end})
+	CreatureEvent, GlobalEvent, TalkAction, Action, MoveEvent = event, event, event, event, event
+	EventCallback = {register = function() end}
+	db = {escapeString = function(s) return "'" .. s .. "'" end, query = function(q)
+		local xp = q:match("^UPDATE .-`xp` = (%d+)")
+		if xp then stored = tonumber(xp) end
+		return true
+	end}
+	db.asyncQuery = db.query
+	addEvent = function() end
+	json = {encode = function() return "{}" end}
+	Game = {getPlayers = function() return {} end}
+	dofile("data/scripts/chaos/pets.lua")
+	Chaos.select = function() return {{id = 1, species = "ash_cat", name = "", xp = stored, active = 1, source = "drop", obtained_at = 1}} end
+	local id = 1
+	local owner = {getId = function() return id end, getGuid = function() return 9 end, getName = function() return "Owner" end,
+		registerEvent = function() end}
+	events.ChaosPetsLogin.onLogin(owner)
+	eq(ChaosPets.rows[9].ash_cat.xp, 700)
+	ChaosPets.addXp(owner, "ash_cat", 5, true)
+	eq(stored, 700, "waits for the flush")
+	id = 2
+	events.ChaosPetsLogin.onLogin(owner)
+	eq(ChaosPets.rows[9].ash_cat.xp, 705, "a relog after a death keeps the pet's experience")
+	eq(stored, 705, "and writes it")
+	setmetatable(_G, nil)
+end
+
 print("pets: all asserts passed")

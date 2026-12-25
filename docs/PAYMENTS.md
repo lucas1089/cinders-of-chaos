@@ -155,7 +155,12 @@ O app precisa de um APK novo para ter os dois botões: aba Config > Atualizaçã
    O jogador vê o aviso no jogo. O admin do site mostra em Store > Donations: refunds and chargebacks.
 
 O app recusa: pedido que não existe, pedido não pago, doação contestada, doação já devolvida inteira, valor acima do que
-falta e o provedor `mock` num site no ar. Dois toques iguais devolvem uma vez só (chave de idempotência).
+falta, reembolso anterior que o provedor ainda processa e o provedor `mock` num site no ar.
+
+Reembolso de uma parte: o app manda junto quanto já tinha sido devolvido quando você confirmou. Se esse valor mudou, nada é
+devolvido e o app mostra quanto já foi. Deu erro de conexão e você tocou de novo? A confirmação avisa em destaque quanto já foi
+devolvido. Se o primeiro toque funcionou, cancele. Confirme só para devolver mais uma parte. Um app antigo faz só a primeira parte. Depois disso ele
+recusa a parte e pede para atualizar (Config > Atualização do app).
 
 Regra de reembolso:
 - **Pedido de reembolso em até 7 dias da doação: reembolsar.** É o direito de arrependimento do Código de Defesa do
@@ -166,17 +171,17 @@ Regra de reembolso:
 - Chargeback de má-fé (o próprio jogador contesta para ficar com as moedas): você pode banir, mas não é obrigado.
   As penalidades estão nas Regras, seção 7, e nos Termos de Doação, seção 6.
 
-No app desktop: VPS e manutenção > Pagamentos (doações) > Buscar doação, Reembolsar tudo, Reembolsar parte (centavos).
+No app desktop: VPS e manutenção > Pagamentos (doações) > Buscar doação, Reembolsar tudo, Reembolsar parte (centavos; em "Já devolvido" vai o `refunded_cents` da busca, 0 se nada foi devolvido).
 
 Plano B, shell na VPS:
 
 ```
 sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh pay-find 'Nome do Personagem'
 sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh pay-refund 123 --yes
-sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh pay-refund 123 990 --yes
+sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh pay-refund 123 990 --already 0 --yes
 ```
 
-O último devolve R$ 9,90 (990 centavos) do pedido 123.
+O último devolve R$ 9,90 (990 centavos) do pedido 123. `--already` é o `refunded_cents` que o `pay-find` mostrou.
 
 ## 6. Desligar
 

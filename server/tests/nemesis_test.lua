@@ -880,6 +880,8 @@ eq(a, -100, "other monsters are not touched")
 -- nobody steals the revenge: a stranger deals it no damage, the party does
 a = R.ChaosNemesisTaken.onHealthChange(nem, stranger, -500, 1, 0, 2, 0)
 eq(a, 0, "a stranger cannot hurt it")
+eq(ChaosHitRules.taken(nem, stranger, 500), 0, "nor the strikes that run no event of it (a stranger's cleave beside it)")
+eq(ChaosHitRules.taken(nem, varek, 500), 500, "the victim's cleave hurts it")
 a = R.ChaosNemesisTaken.onHealthChange(nem, friend, -500, 1, 0, 2, 0)
 eq(a, -500, "the party can")
 local strangerPet = monster("Wolf", {master = stranger})

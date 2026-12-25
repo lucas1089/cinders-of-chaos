@@ -7,7 +7,7 @@
 --   elementalist  fire, ice, energy and death spells: Steam Burst, Thermal Shock, Overload, Pyre of the Dead
 --   deadeye       holy line and the Snare Trap: Pinned Shot (class combo) and Consecrated Ash (fire by Blessed Earth's Fire Ascension, then holy)
 --   illusionist   earth, ice and heals: Mudslide and Echoing Mend (heal combo)
--- Plain Lua 5.1 / LuaJIT / 5.3; no globals but ChaosSpellTourLogic (it reads ChaosSpellData and ChaosFormsData when they are loaded).
+-- Plain Lua 5.1 / LuaJIT / 5.3; no globals but ChaosSpellTourLogic (it reads ChaosSpellData and ChaosFormsData off their modules when they are loaded).
 ChaosSpellTourLogic = {}
 local L = ChaosSpellTourLogic
 
@@ -132,9 +132,20 @@ function L.pickCharacter(names, wanted)
 end
 
 -- ---------------------------------------------------------------- the data (spelldata.lua, forms_data.lua)
+-- game_chaosspells and game_spellranks are sandboxed: their tables are in modules.NAME, never in _G
+function L.spellData()
+  local m = (rawget(_G, 'modules') or {}).game_chaosspells
+  return m and m.ChaosSpellData
+end
+
+function L.formsData()
+  local m = (rawget(_G, 'modules') or {}).game_spellranks
+  return m and m.ChaosFormsData
+end
+
 local spellIndex, indexedFrom
 function L.spell(id)
-  local data = rawget(_G, 'ChaosSpellData')
+  local data = L.spellData()
   if type(data) ~= 'table' then return nil end
   if indexedFrom ~= data then
     spellIndex, indexedFrom = {}, data
@@ -145,7 +156,7 @@ end
 
 -- the Form of a spell: {kind, name} of tier 1 / 2, pick 1 / 2 (forms_data.lua), nil when it has none
 function L.form(spellId, tier, pick)
-  local fd = rawget(_G, 'ChaosFormsData')
+  local fd = L.formsData()
   local row = fd and fd.spells and fd.spells[spellId]
   local f = row and row.forms and row.forms[tier] and row.forms[tier][pick]
   if not f then return nil end

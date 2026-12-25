@@ -244,27 +244,28 @@ end
 advance:register()
 
 -- the welcome (newplayer.lua) comes when the kit is given, also when the character leaves the tutorial island: the
--- first hint follows it
+-- first hint follows it (ChaosWrapChain: the hook also outlives a /reload of newplayer.lua)
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
+function F.installHooks()
+	ChaosWrapChain.wrap(ChaosNewPlayer, "showWelcome", "firsthour", function(res, player)
+		if res[1] and C() and C().enabled and player then
+			local pid = player:getId()
+			addEvent(function()
+				local p = Player(pid)
+				if p and kitGiven(p) and p:getStorageValue(key("hints")) >= 0 then
+					F.run(p)
+				end
+			end, C().delayMs)
+		end
+	end, function(e) print("[ChaosFirstHour] " .. e) end)
+end
+F.installHooks()
+
 local startup = GlobalEvent("ChaosFirstHourStartup")
 function startup.onStartup()
-	local NP = ChaosNewPlayer
-	if NP and NP.showWelcome and not NP.firstHourWrapped then
-		NP.firstHourWrapped = true
-		local show = NP.showWelcome
-		NP.showWelcome = function(player, ...)
-			local shown = show(player, ...)
-			if shown and C() and C().enabled and player then
-				local pid = player:getId()
-				addEvent(function()
-					local p = Player(pid)
-					if p and kitGiven(p) and p:getStorageValue(key("hints")) >= 0 then
-						F.run(p)
-					end
-				end, C().delayMs)
-			end
-			return shown
-		end
-	end
+	F.installHooks() -- newplayer.lua loads after this file
 	return true
 end
 startup:register()

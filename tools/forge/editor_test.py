@@ -235,6 +235,23 @@ class StoreTests(unittest.TestCase):
         self.assertIsNone(self.call("/api/editor/recover", {"take": False})["recover"])
         self.assertEqual(self.ed.doc.get((100, 200, 7))[2], [36456])
 
+    def test_saved_settings_keep_the_open_map(self) -> None:
+        base = Path(self.tmp.name) / "base"
+        (base / "world").mkdir(parents=True, exist_ok=True)
+        (base / "world" / "terra.otbm").write_bytes(sample().to_bytes())
+        self.app.cfg.base_dir = str(base)
+        self.ed.base_dir = base
+        for name in (self.name, self.call("/api/editor/open", {"name": "terra", "base": True})["open"]):
+            self.call("/api/editor/open", {"name": name})  # both have a file to come back to, though nobody saved
+            self.call("/api/editor/apply", {"open": name, "tiles": [[100, 200, 7, 0, 0, [36456]]]})
+            self.call("/api/config", {"lang": "en", "port": 8765})
+            st = self.call("/api/editor/state")
+            self.assertEqual((st["open"], st["dirty"]), (name, True))
+            self.call("/api/editor/apply", {"open": name, "tiles": [[101, 200, 7]]})
+            self.assertEqual(self.app.editor.doc.get((100, 200, 7))[2], [36456])
+            self.app.editor.doc = None  # the Forge closed
+            self.assertEqual(self.call("/api/editor/open", {"name": name})["recover"]["edits"], 2)
+
     def test_whole_map_jobs_can_be_taken_back(self) -> None:
         r = self.job("replace", **{"from": [36300], "to": 36456})
         self.assertEqual(r["replaced"], 400)

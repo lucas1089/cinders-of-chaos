@@ -170,6 +170,8 @@ return {
 		["Trophies are closed."] = "Os troféus estão fechados.",
 		["You won a trophy: %s."] = "Você ganhou um troféu: %s.",
 		["You need %d plain copies of %s."] = "Você precisa de %d cópias simples de %s.",
+		["Not enough plain copies of %s (need %d). Worn, locked, upgraded and unique ones are not used."] =
+			"Faltam cópias simples de %s (precisa de %d). As equipadas, travadas, melhoradas e únicas não são usadas.",
 		["%s is already Gold."] = "%s já é de Ouro.",
 		["You fused three trophies into %s (%d gold)."] = "Você fundiu três troféus em %s (%d de ouro).",
 		["Unlock this trophy in your hideout first."] = "Desbloqueie este troféu no seu esconderijo antes.",
@@ -3163,6 +3165,8 @@ return {
 		-- Dungeons, treasure goblins and Chaos loot (dungeons.lua, treasure_goblin.lua and its config, loot.lua and loot_config.lua)
 		["You are already inside a dungeon."] = "Você já está dentro de uma dungeon.",
 		["You cannot queue from inside the dungeon."] = "Você não pode entrar na fila de dentro da dungeon.",
+		["You cannot enter a dungeon while you are inside another instance."] =
+			"Você não pode entrar em uma dungeon enquanto está dentro de outra instância.",
 		["You cannot enter a dungeon while you are in a fight."] =
 			"Você não pode entrar em uma dungeon enquanto está em luta.",
 		["You need level %s."] = "Você precisa de nível %s.",
@@ -4585,6 +4589,14 @@ return {
 			"Seu prêmio %s está no chão embaixo de você: sua mochila e sua Purse não tinham espaço.",
 		["The roulette could not find your prize. Your next spin is free."] =
 			"A roleta não encontrou seu prêmio. Seu próximo giro é grátis.",
+		["%s is currently in progress. Please wait."] = "%s está girando agora. Espere um pouco.",
+		["%s requires %d %s to use."] = "%s precisa de %d %s para girar.",
+		["Boss Roulette"] = "Roleta dos chefes",
+		["Exercise Roulette"] = "Roleta de exercício",
+		["Premium Roulette"] = "Roleta premium",
+		["Crystal Roulette"] = "Roleta de cristal",
+		-- The trade window (trade_guard.lua)
+		["The offered item changed. Trade again."] = "O item oferecido mudou. Faça a troca de novo.",
 		-- Retired spells (retired_spells_config.lua, O145)
 		["Galeborne Stride was retired. Fleetfoot and Vigil of Haste give the same haste and every class has them. Take it off your hotbar and helper."] =
 			"Galeborne Stride foi aposentada. Fleetfoot e Vigil of Haste dão a mesma velocidade e toda classe as tem. Tire-a da sua hotbar e do helper.",
@@ -4613,6 +4625,8 @@ return {
 			"%s já está dentro da torre.",
 		["%s does not have the required level."] =
 			"%s não tem o nível necessário.",
+		["%s is inside another instance."] =
+			"%s está dentro de outra instância.",
 		["%s has to wait before trying the tower again."] =
 			"%s precisa esperar antes de tentar a torre de novo.",
 		["Others can inspect you again."] =

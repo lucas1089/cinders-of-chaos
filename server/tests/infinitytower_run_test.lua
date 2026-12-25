@@ -687,6 +687,47 @@ do
   local f = io.open("data/scripts/chaos/infinitytower.lua", "r"); local src = f:read("*a"); f:close()
   assertEq(select(2, src:gsub("Chaos.notTesterSql%(\"p\"%)", "")), 2, "the window's board and the season ranking both filter the testers")
 end
+-- ---- nobody is taken out of another instance, nobody is put back into one, a /reload keeps the runs
+do
+  local where, areas = {}, {}
+  Chaos.inAnyInstance = function(p) return where[p.id], where[p.id] and "a place" or nil end
+  Chaos.instanceAt = function(p) return areas[p.x] end
+  local r = mkPlayer(701, "Rhea"); players[701] = r
+  r.pos = Position(31210, 30110, 7)
+  where[701] = "rift"
+  assertEq(ChaosTowerRun.start(r), false, "from inside a rift: refused")
+  assertEq(r.cancel, "Rhea is inside another instance.", "the refusal names the character")
+  assertEq(r.pos.x, 31210, "and it stays where it is")
+  local s = mkPlayer(702, "Sol"); players[702] = s
+  s.pos = r.pos
+  s.getParty = function() return {getLeader = function() return s end, getMembers = function() return {r} end} end
+  assertEq(ChaosTowerRun.start(s), false, "a party with a member inside a rift: refused")
+  assertEq(s.cancel, "Rhea is inside another instance.", "the member is named")
+  assert(not ChaosTowerRun.isInside(r) and not ChaosTowerRun.isInside(s), "nobody went in")
+  s.getParty = function() return nil end
+  -- a hideout is no run: its owner may start from it, but the room is torn down half a minute after he left
+  where[702], areas[31210] = "hideout", "hideout"
+  assertEq(ChaosTowerRun.start(s), true, "from a hideout: allowed")
+  ChaosTowerRun.testerClose(s)
+  assertEq(s.pos.x, 1, "the way out is the temple, not a room that may be somebody else's now")
+  where[701], where[702] = nil, nil
+  assertEq(ChaosTowerRun.start(r), true, "out of the rift: allowed")
+  -- a /reload in the middle of the run
+  local slotX, first = r.pos.x, ChaosTowerRun.activeRuns()
+  dofile("data/scripts/chaos/infinitytower_run.lua")
+  assertEq(ChaosTowerRun.activeRuns(), first, "the run is still known after a /reload")
+  assert(ChaosTowerRun.isInside(r), "its player is still inside")
+  s.pos = Position(10, 10, 7)
+  assertEq(ChaosTowerRun.start(s), true, "a second group starts")
+  assert(math.abs(s.pos.x - slotX) >= ChaosTowerRunConfig.inner, "in an arena of its own (" .. s.pos.x .. " next to " .. slotX .. ")")
+  areas[31210] = nil
+  ChaosTowerRun.testerClose(r)
+  assertEq(r.pos.x, 31210, "the first player leaves to where it came from")
+  ChaosTowerRun.testerClose(s)
+  assertEq(ChaosTowerRun.activeRuns(), first - 1, "both arenas are free again")
+  Chaos.inAnyInstance, Chaos.instanceAt = nil, nil
+end
+print("infinity tower run: other instances and /reload passed")
 print("infinity tower run: tester probe and rules passed")
 print("infinity tower run: next floor now passed")
 print("infinity tower run: O144 floor health, rewards and drops passed")

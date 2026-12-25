@@ -6,11 +6,11 @@ import hashlib
 import os
 import threading
 import time
-from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from .config import ForgeConfig, ensure_under
 from .configs_store import ConfigsStore, digest, unified
+from .undo import put_back, seal
 
 
 class PlanError(ValueError):
@@ -94,17 +94,13 @@ class FilePlan:
                 tmp = path.with_name(path.name + ".forge.tmp")
                 tmp.write_bytes(raw(new))
                 os.replace(tmp, path)
+            entry = seal({"kind": self.KIND, "name": p["name"], "timestamp": stamp, "files": rows})
             self.reload()
-        return {"ok": True, "files": sorted(p["files"]), "undo_entry": {"kind": self.KIND, "name": p["name"], "timestamp": stamp, "files": rows}}
+        return {"ok": True, "files": sorted(p["files"]), "undo_entry": entry}
 
     def restore(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         with self.lock:
-            for f in entry["files"]:
-                path = ensure_under(Path(f["path"]), self.repo)
-                if f["existed"]:
-                    path.write_bytes(f["old_bytes"])
-                else:
-                    path.unlink(missing_ok=True)
+            put_back(entry["files"], self.repo)
             self.reload()
         return {"ok": True, "name": entry["name"], "message": f"Desfeito: {entry['name']}"}
 

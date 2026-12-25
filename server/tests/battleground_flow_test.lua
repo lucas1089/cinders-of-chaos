@@ -346,6 +346,26 @@ if strong.level > victim.level then
   victim.health = victim.maxHealth
 end
 
+-- the mana shield (README "Magic Shield"): the level factor reaches the part the mana takes, once
+do
+  dofile("data/scripts/chaos/manashield.lua")
+  local engineHit = dofile("tests/lib/engine_hit.lua")
+  local list = {events.ChaosManaShieldMana, health, events.ChaosBgMana}
+  local plain = engineHit(list, victim, s7, 300)
+  eq(plain, dealt, "no shield: the scaled hit")
+  for _, mana in ipairs({0, 1, 100, 5000}) do
+    local total, fromMana = engineHit(list, victim, s7, 300, mana)
+    eq(total, plain, "mana " .. mana .. ": the same hit, mana and health together")
+    eq(fromMana, math.min(mana, plain), "mana " .. mana .. ": the mana part")
+  end
+  local mate = teamOf(s7) == teamOf(tank) and healer or theirs[1]
+  if mate ~= s7 and teamOf(mate) == teamOf(s7) then
+    eq(engineHit(list, mate, s7, 300, 5000), 0, "a team mate's hit takes no mana")
+  end
+  eq(engineHit(list, newPlayer("Bystander", 450, 5), s7, 300, 100), 300, "outside a match: as it is")
+  eq(ChaosManaShield.lastError, nil, "no provider fails")
+end
+
 -- capture: the near well of team 1 (west); one player stands in it 8 s
 local t1 = teamOf(tank) == 1 and tank or enemy
 local w = L.braziers[1]

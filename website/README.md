@@ -25,7 +25,7 @@ repository: the installer clones it at a pinned commit and lays our files over i
 | `patches/znotex-chaos-clean-urls.patch` | ZnoteX's menu checks read a clean menu address (`page?plugin=x`, `highscores`) as the `.php` page (see "Web server") |
 | `overlay/plugins/chaos/register_guard.php` | the per-IP limit of account creation (see "Account creation") |
 | `overlay/plugins/chaos/mail_lib.php`, `recovery_lib.php`, `recovery_page.php` | the site's one mail sender (SMTP, off without settings) and account recovery by a one-time link (see "Mail") |
-| `patches/znotex-chaos-clock.patch` | ZnoteX's `getClock()` drops its fixed +1 hour, so the dates it prints (character created, last login, news, admin panel) are in PHP's time zone, as the rest of the site (found by the smoke test, 2026-10-14) |
+| `patches/znotex-chaos-clock.patch` | ZnoteX's `getClock()` drops its fixed +1 hour, so the dates it prints (character created, last login, news, admin panel) are in PHP's time zone, as the rest of the site: the game clock, set in `plugins/chaos/lib.php` to America/Sao_Paulo (PHP ignores the machine's zone and falls back to UTC; `tests/chaos_timezone_test.php`) (found by the smoke test, 2026-10-14) |
 | `patches/znotex-chaos-level-progress.patch` | the experience bar of `characterprofile.php` rounds its percentage down, so a character one experience short of the next level shows 99.99%, not 100% (level 101 and up). ZnoteX's `level_to_experience()` is the game server's curve (TFS `getExpForLevel`: level 20 = 98,800, level 21 = 116,000) |
 | `patches/znotex-chaos-testers.patch` | the staff's tester bots (player storage 7102900 = 1, server/README.md "Tester bots") are left out of the highscores (`fetchAllScores`) and the latest deaths (`fetchLatestDeaths`). The online list and counts read `players_online`, where the engine never puts a tester (server src-patch 0059); the Chaos pages use `chaos_tester_sql()` |
 | `tests/chaos_level_progress_test.php` | `php website/tests/chaos_level_progress_test.php`: the profile's level progress at levels 1, 8, 20, 100 (own experience, halfway, one below the next) against the server's curve; with `CHAOS_ZNOTEX_DIR` set, ZnoteX's lines are compared with a checkout (php-cli only) |
@@ -607,7 +607,9 @@ Check: request a recovery link for your own account on the live site; the mail's
   3. Opening the link shows a form (a mail scanner that opens it changes nothing). Posting the new password (6 to 29
      characters, as at account creation) uses the token up with one conditional UPDATE (two posts at once: one wins),
      writes the password with `user_change_password` (salted PBKDF2, hashed as typed; see "Passwords") and sends a
-     notice "your password was changed" to the account address.
+     notice "your password was changed" to the account address. An account made by the Google or Discord login is marked as
+     having its own password (`chaos_account_oauth.password_set`): the social login page then no longer sets one without the
+     old password, and unlinking works.
 - **Limits** (`chaos_recovery_requests`, rows older than a day deleted): 5 requests per address per hour (IPv6 by /64,
   `REMOTE_ADDR` as for the login lock; the answer then says to try again later), 3 links per account per hour (silent:
   the same answer). nginx's `chaos_forms` zone already limits `recovery.php` (see "Web server"). reCAPTCHA is on the
@@ -931,7 +933,12 @@ Reembolsar) instead of the provider's panel. `chaos-ctl.sh pay-find` / `pay-refu
 (CLI only), which uses `pay/Refund.php` and the provider classes: Mercado Pago `POST /v1/payments/{id}/refunds` (no body
 for the whole payment, `{"amount": ...}` for a part, `X-Idempotency-Key`), PayPal `POST /v2/payments/captures/{capture
 id}/refund` (`{}` or an amount, `PayPal-Request-Id`). The key is made of the order, the amount and what was refunded
-before, so a second tap refunds once. Refused: an unknown order, one not paid or credited, a chargeback or dispute, one
+before. A part also names what was refunded when the owner confirmed it (`--already`, the `refunded_cents` of pay-find). It is
+refused (`already-changed`) when that moved, and when it is not named and something was refunded before (an older admin app).
+So the same call sent again after a lost answer never pays twice, and a deliberate second equal part still goes. The Android
+app searches again before each dialog, and the dialog warns first when something was refunded before. The refusal also
+brings the order up to date, so the next search shows the new amount. A partial PayPal refund still `PENDING` has no amount
+yet: the order waits (no reversal is stored) and another refund is refused (`refund-pending`), the same for a Mercado Pago refund still in process. A part of an order the game has not credited yet is refused (`not-credited`): any refund before the credit closes the order without coins. Refused: an unknown order, one not paid or credited, a chargeback or dispute, one
 refunded in full, an amount above what is left, the mock provider on a live site. Right after the call the order is
 fetched again (`ChaosPayService::sync`, the webhook's path): the reversal is flagged and the game server takes the
 unspent coins back within seconds. The search shows ids and values only. Keys come from `payments.env` only. Test:

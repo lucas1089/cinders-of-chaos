@@ -255,22 +255,21 @@ local function noStackOf(guid, key)
 	return K.noStackLeft(row and row.eventAt, now(), C().noStackSeconds or 0)
 end
 
--- the world boss event's rewards (worldboss.lua W.deliver): the boss of the event that is closing
+-- the world boss event's rewards (worldboss.lua W.deliver): the boss of the event that is closing. Through
+-- ChaosWrapChain: a /reload of worldboss.lua keeps its table and defines the function again without our hook
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 local function wrapWorldBoss()
-	local W = ChaosWorldBoss
-	if not W or not W.deliver or W._pocketWrapped then
-		return
-	end
-	local original = W.deliver
-	W._pocketWrapped = true
-	W.deliver = function(player, r, ...)
+	ChaosWrapChain.wrap(ChaosWorldBoss, "deliver", "pocketboss", function() end, log, {before = function(player)
+		local W = ChaosWorldBoss
 		local idx = W.state and W.state.index
 		if player and idx then
-			pcall(PB.noteEvent, player, "world_" .. idx)
+			PB.noteEvent(player, "world_" .. idx)
 		end
-		return original(player, r, ...)
-	end
+	end})
 end
+PB.wrapWorldBoss = wrapWorldBoss
 
 -- ======================================================================== arena slots (uber_core.lua layout)
 local function groundIdOf(tile)

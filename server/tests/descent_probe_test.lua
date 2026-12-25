@@ -237,6 +237,51 @@ do
 	eq(whyM, ChaosTestersCore.CLOSED_TEXT.mixed, "the refusal says testers and players are never mixed")
 end
 
+-- ------------------------------------------------------------------ the escalation reaches a mana shield (README "Magic Shield")
+do
+	dofile("data/scripts/chaos/manashield.lua")
+	local engineHit = dofile("tests/lib/engine_hit.lua")
+	local seen = {events.ChaosManaShieldMana, events.ChaosDescentPlayerHit}
+	local p = newPlayer(41, "Warded", false)
+	p.isPlayer = function() return true end
+	p.hp, p.getMaxHealth = 100000, function() return 100000 end
+	local mob = {getId = function() return 9001 end, isPlayer = function() return false end}
+	local run = {id = 77, state = "fight", esc = {damage = 1.5}, monsters = {}, players = {[p.id] = {st = DC.newState(), shell = 0, ward = 0}}}
+	X.runOf[p.id], X.monsterRun[9001], X.monsterDamage[9001] = run, run, 0.4
+	for _, mana in ipairs({"none", 0, 1, 250, 600, 5000}) do
+		local total, fromMana = engineHit(seen, p, mob, 1000, mana ~= "none" and mana or nil)
+		eq(total, 600, "mana " .. mana .. ": the hit x escalation x pace, mana and health together")
+		if mana ~= "none" then eq(fromMana, math.min(mana, 600), "mana " .. mana .. ": the mana part") end
+	end
+	-- not of the run: a player's hit, a monster of another run
+	X.monsterRun[9001] = {id = 78}
+	eq(engineHit(seen, p, mob, 1000, 250), 1000, "a monster of another run is not scaled")
+	X.runOf[p.id] = nil
+	eq(engineHit(seen, p, mob, 1000, 250), 1000, "a player in no run is not scaled")
+	eq(ChaosManaShield.lastError, nil, "and no provider fails")
+	X.monsterRun[9001], X.monsterDamage[9001] = nil, nil
+end
+
+-- ------------------------------------------------------------------ a logout in a fight
+-- the engine asks again every second for a dropped connection: refused before any system cleaned up the character that
+-- stays; a server that closes kicks everyone and is not refused
+do
+	local LOGOUT = dofile("tests/lib/logout_events.lua")
+	local oldState = Game.getGameState
+	local p = newPlayer(51, "Dropped", false)
+	p.isPzLocked = function() return true end
+	local run = runOf(p)
+	local left, cleaned = LOGOUT.run(events, p)
+	eq(left, false, "no logout in a fight of the Descent")
+	eq(#cleaned, 0, "and no system has forgotten the character: " .. tostring(cleaned[1]))
+	ok(X.runOf[p.id] == run and run.players[p.id] ~= nil, "still in the run")
+	Game.getGameState = function() return GAME_STATE_SHUTDOWN end
+	left, cleaned = LOGOUT.run(events, p)
+	eq(left, true, "a closing server is not refused")
+	ok(#cleaned > 60 and X.runOf[p.id] == nil, "every system cleans up and the character leaves the run")
+	Game.getGameState = oldState
+end
+
 -- the files: no weekly board entry, no title, no broadcast for a tester
 do
 	local f = io.open("data/scripts/chaos/descent.lua", "r")

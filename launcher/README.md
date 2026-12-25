@@ -76,8 +76,8 @@ separate installer program: the website's download is the launcher exe itself, p
   (`UninstallString` = `"...\CindersLauncher.exe" --uninstall`) and `HKCU\Software\CindersOfChaos\InstallDir`, then starts the copy with `--first-run`. The copy runs the
   ordinary update, which downloads the whole client (see the section above).
 - **Uninstall** (`--uninstall`, `setup::uninstall`). Asks once, then removes only what the launcher owns: the native files of `owned.json`, `.cinders_launcher/`,
-  `chaos_update/`, `unity/`, `launcher.json`, the shortcuts and the registry entries, and the program itself after it exits (`cmd` delayed delete, the folder only
-  if it is then empty). Files the player put in the folder stay.
+  `chaos_update/`, `unity/`, `launcher.json`, what a self-update leaves (`CindersLauncher.old`, a staged `.new` and its `.sha256`), the shortcuts and the registry
+  entries, and the program itself after it exits (`cmd` delayed delete, the folder only if it is then empty). Files the player put in the folder stay.
 - **Windows side.** `src/winshell.rs` (only on Windows): `winreg`, `mslnk` and `rfd`, behind the traits `Shell` and `Registry`; everything else is tested on Linux with
   fakes (`setup.rs` tests, `tests/setup_install.rs`: setup to full install to uninstall against the fake server). `cargo check --target x86_64-pc-windows-gnu
   --all-targets` type-checks the Windows code here; it was never run on Windows.
@@ -312,7 +312,7 @@ Run in a window: `cargo run --release -- --dir PATH_WITH_launcher.json`. Without
   `curl.exe` there are untested. Close the game before the launcher runs. The Linux tests cover the logic.
 - **Pack size.** `chaos.pack` is one file of about 0.9 GB. When it changes, the whole file is downloaded (resumable).
   A release that only changes Lua still reaches players through the in-game updater, not the pack.
-- **Rollback of a bad launcher.** `CindersLauncher.old` stays after a self-update. A launcher that does not start
+- **Rollback of a bad launcher.** `CindersLauncher.old` stays after a self-update, until the uninstall. A launcher that does not start
   needs the old file renamed back by hand.
 
 ## Credits

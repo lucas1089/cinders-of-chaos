@@ -10,6 +10,7 @@ import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 from .objects_store import ObjectsStore, _libs
+from .undo import moved_on
 
 MOST = 40
 SIDE_PT = {"n": "norte", "e": "leste", "s": "sul", "w": "oeste", "cnw": "canto noroeste", "cne": "canto nordeste", "csw": "canto sudoeste", "cse": "canto sudeste",
@@ -181,6 +182,7 @@ class AtelierStore:
             lib["borders"] = {**lib.get("borders", {}), brush: ids[len(items):]}
         self.editor.set_library(lib)
         got["undo_entry"]["brush"] = brush
+        got["undo_entry"]["wrote_brushes"] = {k: {brush: lib[k][brush]} for k in ("grounds", "borders") if brush in (lib.get(k) or {})}
         return {**got, "brush": brush, "library": lib}
 
     def remove(self, key: str) -> Dict[str, Any]:
@@ -204,9 +206,15 @@ class AtelierStore:
         if old["grounds"] or old["borders"]:
             self.editor.set_library(lib)
             res["undo_entry"]["brushes"] = old
+            res["undo_entry"]["wrote_brushes"] = {k: {n: (lib.get(k) or {}).get(n) for n in old[k]} for k in old}
         return res
 
     def restore(self, entry: Dict[str, Any]) -> Dict[str, Any]:
+        now = self.editor.library()
+        for k, rows in (entry.get("wrote_brushes") or {}).items():
+            for name, was in rows.items():
+                if (now.get(k) or {}).get(name) not in (None, was):  # the owner changed the brush since; one taken out is no loss
+                    raise moved_on(name)
         res = self.objects.restore(entry)
         if entry.get("brush"):
             lib = self.editor.library()
