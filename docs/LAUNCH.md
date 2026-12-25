@@ -23,7 +23,7 @@ server today keeps working.
 | Website calendar | The wipe, the launch, the Founder Pack sale, Season 1, PvP, the Tower and Season 2 are listed as "Coming soon" ("Em breve"), with no date. |
 | Promo and streamer kit, guides, wiki | "Coming soon" ("Em breve") where a date was. |
 | `chaos-ctl.sh launch-check` | One WARN line, `launch_date`: "no launch date is set". The checks that need the date say so and are skipped; all others run. Exit stays 0 without a FAIL. |
-| Launch rehearsal | Refuses with a clear message (exit 3). There is nothing to rehearse. |
+| Launch rehearsal | Refuses with a clear message (exit 3). Give the workflow a rehearsal date (input `launch`) to run it anyway; the date holds for that run only. |
 
 **Set the date again: one change.** Edit that one line to `launch = "YYYY-MM-DD HH:MM"`: Brasilia time (UTC-3), on the hour,
 for example a Friday at 15:00. Everything follows it, as documented before:

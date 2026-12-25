@@ -8,8 +8,10 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -158,6 +160,27 @@ class Boundaries(unittest.TestCase):
             with self.assertRaises(ValueError) as cm:
                 C.read_boundaries(make_server(bad))
             self.assertNotIsInstance(cm.exception, C.LaunchOpen, bad)
+
+    def test_a_rehearsal_date_is_written_over_open(self):
+        """setlaunch of the workflow: only the one value moves, a wrong date changes nothing."""
+        path = os.path.join(SERVER_OPEN, 'data', 'scripts', 'chaos', 'launch_config.lua')
+        with open(path) as f:
+            before = f.read()
+        try:
+            for bad in ('', 'open', '2031-02-30 15:00', '2031-03-14', '2031-03-14 15:00", x = "1', None):
+                with self.assertRaises(ValueError, msg=bad):
+                    C.set_launch(SERVER_OPEN, bad)
+                with open(path) as f:
+                    self.assertEqual(f.read(), before, bad)
+            self.assertEqual(C.set_launch(SERVER_OPEN, EXAMPLE_LAUNCH)['launch'], D(2031, 3, 14, 15, 0))
+            with open(path) as f:
+                after = f.read()
+            moved = [(a, b) for a, b in zip(before.split('\n'), after.split('\n')) if a != b]
+            self.assertEqual(len(moved), 1)
+            self.assertEqual(moved[0][1], moved[0][0].replace('"open"', '"%s"' % EXAMPLE_LAUNCH))
+        finally:
+            with open(path, 'w') as f:
+                f.write(before)
 
     def test_dates_follow_the_one_value(self):
         """Another launch value moves every boundary with it, by the documented offsets and the lengths of the configs."""
@@ -472,6 +495,39 @@ class ProbeReading(unittest.TestCase):
         s.feed(bytes([0x32, P.OP_SHOP]) + struct.pack('<H', 500) + b'{"a":1}')      # length beyond the packet
         s.feed(self.frame(P.OP_SHOP, b'{broken'))
         self.assertEqual(s.frames[P.OP_SHOP], [])
+
+
+class Credentials(unittest.TestCase):
+    """the first run in CI (2026-12-25): the client asked for `Live\\ Aldric\\ A`, the name as bash quotes it, and no probe came in"""
+
+    def test_values_as_bash_quotes_them(self):
+        for name in ('Live Aldric A', "D'Arc", 'plain', 'a$b"c\\d', 'São João'):
+            line = subprocess.run(['bash', '-c', 'printf "export CHAOS_LIVE_CHARACTER=%q\\n" "$1"', '_', name], check=True,
+                                  stdout=subprocess.PIPE, env={'LC_ALL': 'C.UTF-8', 'PATH': os.environ['PATH']}).stdout.decode('utf-8')
+            self.assertEqual(C.read_env('export OTHER=1\n' + line, 'CHAOS_LIVE_CHARACTER'), name, line)
+        self.assertEqual(C.read_env('CHAR=Live Aldric A\r\nACCT="x y"\n', 'CHAR'), 'Live Aldric A')
+        self.assertEqual(C.read_env('CHAR=Live Aldric A\r\nACCT="x y"\n', 'ACCT'), 'x y')
+        self.assertEqual(C.read_env('A=1\n', 'B'), '')
+
+    def test_the_script_reads_through_it(self):
+        with open(os.path.join(HERE, 'launch_rehearsal.sh')) as f:
+            self.assertIn('read_env() { python3 -I "$CORE" readenv "$1" "$2"; }', f.read())
+
+    def test_the_daily_save_is_the_launch_servers(self):
+        """run 2 in CI (2026-12-25): the check server stays up through the save, so the process never stopped"""
+        text, lines = C.prod_save('a = 1\r\nserverSaveShutdown = false\r\nserverSaveClose = false\r\n')
+        self.assertIn('serverSaveShutdown = true\r\n', text)
+        self.assertIn('serverSaveCleanMap = false\n', text)
+        self.assertEqual(sorted(x.split()[0] for x in lines), ['serverSaveCleanMap', 'serverSaveClose', 'serverSaveShutdown'])
+        self.assertEqual(C.prod_save(text)[0], text)
+        with open(os.path.join(HERE, 'launch_rehearsal.sh')) as f:
+            self.assertIn('if [ -n "$UL_BASE" ]; then python3 -I "$CORE" prodsave --server "$SERVER"', f.read())
+
+    def test_the_reason_names_nobody(self):
+        env = {'CHAOS_LIVE_ACCOUNT': 'acc1', 'CHAOS_LIVE_PASSWORD': 'pw-acc1', 'CHAOS_LIVE_CHARACTER': 'Live Aldric A'}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(P.reason(RuntimeError('game refused: Live Aldric A of acc1\nwith pw-acc1')),
+                             'RuntimeError: game refused: (character) of (account) with (password)')
 
 
 class Script(unittest.TestCase):

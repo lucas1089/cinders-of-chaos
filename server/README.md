@@ -41289,6 +41289,9 @@ the preload. MariaDB stays on the real clock. The rehearsed systems store `os.ti
 `NOW()`; the one thing to know is that the database keeps the last logout of the probe character, so the runs go in time order and
 the character is reset before each one.
 
+**Date.** While `launch_config.lua` says `open`, give the workflow a rehearsal date (input `launch`, a Friday at 15:00). It is written
+into the checkout of that run only (`launch_rehearsal_core.py setlaunch`): the owner's launch value in the repository stays `open`.
+
 **Runs, from the configs** (`launch_rehearsal_core.py plan`, dates read with the readers of `deploy/launch_check.py`): the launch
 minute, a restart four minutes later, Fri 18:00 (weekend on), Sun 23:59 (weekend off), the 06:00 save of the next day (the save time
 is set the way the VPS setup does it, `prod_config.py --save-time`), and launch + 28 days (Founder closes). While the launch is open the tool refuses (exit 3, "no launch date is set").
