@@ -1,0 +1,288 @@
+# Dedicated F2 capture, disposable media branch only. No deployment or merge.
+name: F2 diagonal shots and ricochets
+on:
+  push:
+    branches: [media/f2-diagonais-a86fc6f]
+    paths: [.github/workflows/f2-diagonais.yml]
+permissions:
+  contents: read
+concurrency:
+  group: f2-diagonais-a86fc6f
+  cancel-in-progress: false
+
+jobs:
+  video:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - batch: chains
+            classes: juggernaut,ranger,necromancer,beastmaster,warrior,deadeye,mystic
+          - batch: diagonals
+            classes: elementalist,illusionist,thief,ninja,lich,bonelord,inquisitor
+    name: F2 ${{ matrix.batch }}
+    runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CLIENT_BUILD: "30"
+      FILM_SECONDS: "300"
+      SV_MODE: new
+      SV_CLASSES_IN: ${{ matrix.classes }}
+      SV_FILMS: ""
+    steps:
+      - name: Check the inputs
+        run: |
+          if ! [[ "$CLIENT_BUILD" =~ ^[0-9]+$ ]] || [ "$CLIENT_BUILD" -lt 1 ] || [ "$CLIENT_BUILD" -gt 65535 ]; then
+            echo "::error::client_build must be a number from 1 to 65535"
+            exit 1
+          fi
+          if ! [[ "$FILM_SECONDS" =~ ^[0-9]+$ ]] || [ "$FILM_SECONDS" -lt 30 ] || [ "$FILM_SECONDS" -gt 1800 ]; then
+            echo "::error::seconds must be a number from 30 to 1800"
+            exit 1
+          fi
+          # the classes of the film and their env files (O982: mode new films the new spells of each class, spell-new-CLASS.env)
+          case "$SV_MODE" in
+            forms)
+              classes="elementalist deadeye illusionist"
+              envs="spell-elementalist.env spell-deadeye.env spell-illusionist.env"
+              ;;
+            new)
+              all=" warrior juggernaut berserker ranger deadeye beastmaster mystic elementalist illusionist thief ninja samurai necromancer lich bonelord monk shadowfist ironsage templar inquisitor sentinel "
+              list=${SV_CLASSES_IN:-warrior,ranger,mystic,thief,necromancer,monk,templar}
+              classes=""
+              envs=""
+              n=0
+              for c in ${list//,/ }; do
+                if ! [[ "$c" =~ ^[a-z]+$ ]] || [[ "$all" != *" $c "* ]]; then
+                  echo "::error::unknown class $c (one of:$all)"
+                  exit 1
+                fi
+                classes="$classes $c"
+                envs="$envs spell-new-$c.env"
+                n=$((n + 1))
+              done
+              if [ "$n" -lt 1 ] || [ "$n" -gt 8 ]; then
+                echo "::error::mode new films 1 to 8 classes a run (about 9 minutes each), got $n"
+                exit 1
+              fi
+              ;;
+            teaser)
+              classes=""
+              envs="film-ranger.env film-places.env"
+              for f in ${SV_FILMS//,/ }; do
+                case "$f" in
+                  ranger-after|ranger-before|brenmoor|varn|grael) ;;
+                  *)
+                    echo "::error::unknown film"
+                    exit 1
+                    ;;
+                esac
+              done
+              ;;
+            *)
+              echo "::error::mode must be forms, new or teaser"
+              exit 1
+              ;;
+          esac
+          classes=${classes# }
+          envs=${envs# }
+          echo "SV_CLASSES=${classes// /,}" >> "$GITHUB_ENV"
+          echo "SV_ENVS=$envs" >> "$GITHUB_ENV"
+          echo "films: $SV_MODE: $classes"
+
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            client
+            things
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update -qq
+          # the server (mariadb-server: the private database of the run; numpy and luajit: install step contentareas) and the client
+          # (rmlui-client.yml and client/LINUX.md libraries, Xvfb with Mesa software GL, ffmpeg, file, xz)
+          sudo apt-get install -y -qq --no-install-recommends \
+            mariadb-server mariadb-client python3-numpy luajit \
+            ninja-build cmake g++ git pkg-config file xz-utils patch \
+            libboost-system-dev libboost-filesystem-dev libluajit-5.1-dev libphysfs-dev libssl-dev libzip-dev zlib1g-dev libbz2-dev \
+            libglew-dev libgl1-mesa-dev libglu1-mesa-dev libegl-dev libx11-dev libxrandr-dev libopenal-dev libvorbis-dev libogg-dev \
+            libfreetype-dev libpng-dev libbrotli-dev \
+            xvfb xauth libgl1-mesa-dri ffmpeg
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+          # the Ubuntu 24.04 libphysfs.a ships without an archive index
+          sudo ranlib /usr/lib/x86_64-linux-gnu/libphysfs.a
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+
+      - name: Make the guard key of the run
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "CHAOS_CLIENT_KEY=$key" >> "$GITHUB_ENV"
+          echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Assemble the client (base + client/base-patches + client/overlay)
+        run: |
+          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
+          mkdir base
+          cat assets/client/base-client.tar.xz.part* | xz -d -T0 | tar -xf - -C base
+          mv base/*/ base-client
+          bash chaos/client/tools/assemble_client.sh "$GITHUB_WORKSPACE/base-client" "$GITHUB_WORKSPACE/game"
+          rm -rf base base-client assets/client
+          # the test only module is part of the overlay and must be in the assembled tree
+          test -f game/modules/test_spelltour/spelltour.lua
+          if [ "$SV_MODE" = new ]; then
+            (cd game && git apply ../chaos/tools/ci/showcase_render.patch)
+          fi
+
+      - name: Build the client (CHAOS_RMLUI=OFF, the key baked in)
+        run: |
+          cmake -S game -B game/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUAJIT=ON -DCHAOS_RMLUI=OFF \
+            -DPHYSFS_LIBRARY=/usr/lib/x86_64-linux-gnu/libphysfs.so -DOPENAL_LIBRARY=/usr/lib/x86_64-linux-gnu/libopenal.so \
+            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD"
+          cmake --build game/build
+          n=0
+          while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q '^ELF 64-bit.*executable'; then
+              cp -p "$f" game/chaos-client
+              n=$((n + 1))
+            fi
+          done < <(find game/build -maxdepth 1 -type f -perm -u+x -print0)
+          if [ "$n" -ne 1 ]; then
+            echo "::error::expected one executable in the build folder, found $n"
+            exit 1
+          fi
+          rm -rf game/build
+
+      - name: Put the sprite pair into the client (it never leaves this job)
+        run: |
+          mkdir -p things game/data/things/1098
+          cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C things
+          test -f things/Tibia.dat
+          test -f things/Tibia.spr
+          # the dat must be the pair the server step records (client_pair.py PAIR_ASSETS)
+          want=$(python3 -I chaos/server/tools/client_pair.py assets-md5)
+          have=$(md5sum things/Tibia.dat | cut -d' ' -f1)
+          if [ "$have" != "$want" ]; then
+            echo "::error::Tibia.dat md5 $have is not the pair of client_pair.py ($want)"
+            exit 1
+          fi
+          find things -maxdepth 1 -type f ! -name Tibia.spr -exec cp -t game/data/things/1098/ {} +
+          python3 -I chaos/client/tools/sprites/spr_shards.py split things/Tibia.spr game/data/things/1098
+          python3 -I chaos/client/tools/sprites/spr_shards.py verify things/Tibia.spr game/data/things/1098
+          rm -rf things assets/things
+          df -h . | tail -n 1
+
+      - name: Start the server with the showcase characters
+        env:
+          UL_ASSETS: ${{ github.workspace }}/assets
+          UL_WORK: ${{ runner.temp }}/ul
+          UL_IDENTITIES: chaos
+          # the server's items carry the animation flags of the client's pair (an animated item without it breaks 0x6E, UI tour review 2026-12-08)
+          UL_CLIENT_PAIR: assets
+          UL_LOGIN_PORT: "7171"
+          UL_GAME_PORT: "7172"
+          UL_SPELL_SHOWCASE: "1"
+          # O1114: mode teaser: the campaign world, one level 500 Ranger made as the tester runs make theirs, the film stage
+          UL_WORLD: base
+          UL_FILM: "0"
+          UL_TESTER_RUN: ""
+          UL_TESTER_CLASSES: Ranger
+          UL_TESTER_LEVELS: "500"
+          # O982: mode new puts the new spells (ids 256-444) on the run's server and makes one character per class of the film
+          UL_SPELL_SHOWCASE_MODE: new
+          UL_WIDE_SPELL_IDS: "1"
+        run: |
+          mkdir -p "$UL_WORK"
+          UL_SPELL_SHOWCASE_CLASSES="$SV_CLASSES" bash chaos/tools/ci/unity_live_check.sh --serve-only
+          test -f "$UL_WORK/client-chaos.env"
+          for f in $SV_ENVS; do
+            test -f "$UL_WORK/$f"
+            # the account and the password of a showcase character are not shown in any log
+            ( . "$UL_WORK/$f" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
+          done
+          ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
+
+      - name: Write the server login key into the client
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          # the base server's own RSA modulus (public data); the stock default key is what the client already has
+          modulus=$(. "$UL_WORK/client-chaos.env" && printf '%s' "$CHAOS_RSA_PUBLIC")
+          if CHAOS_RSA_PUBLIC="$modulus" python3 -I chaos/client/tools/set_rsa_key.py game --from-env CHAOS_RSA_PUBLIC; then
+            echo "the server key is in init.lua"
+          else
+            echo "::warning::the server key is the public default key or not usable: the client keeps the default key"
+            python3 -I chaos/client/tools/set_rsa_key.py game --clear
+          fi
+
+      - name: Record the showcase
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+          SV_SECONDS: "300"
+        run: |
+          mkdir -p "$RUNNER_TEMP/spells-video"
+          files=()
+          for f in $SV_ENVS; do files+=("$UL_WORK/$f"); done
+          if [ "$SV_MODE" = teaser ]; then
+            UL_TFS_LOG="$UL_WORK/tfs.log" bash chaos/tools/ci/teaser_films.sh game "$RUNNER_TEMP/spells-video" "$SV_FILMS" "${files[@]}"
+          else
+            bash chaos/tools/ci/spells_video.sh game "$RUNNER_TEMP/spells-video" "${files[@]}"
+          fi
+
+      - name: Prepare quarter-speed clips from verified captures
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/ul/tfs.log" ] && [ -d "$RUNNER_TEMP/spells-video" ]; then
+            python3 -I chaos/tools/ci/f2_slow.py "$RUNNER_TEMP/spells-video" "$RUNNER_TEMP/ul/tfs.log"
+          fi
+
+      - name: What the server said (a failed film)
+        if: failure()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          # the lines of the run server that tell why a showcase character left the game (the env passwords are masked above)
+          log="$UL_WORK/tfs.log"
+          [ -f "$log" ] || { echo "no server log"; exit 0; }
+          if pgrep -x tfs > /dev/null; then echo "tfs is still running"; else echo "tfs is not running: it stopped during the film"; fi
+          grep -n -a -i -E 'showcase|lua script error|error|refused|kick|segmentation|abort|terminate|stack traceback' "$log" | tail -n 80 || true
+          echo "--- last lines"
+          tail -n 30 "$log"
+
+      - name: Stop the server
+        if: always()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: bash chaos/tools/ci/unity_live_check.sh --stop
+
+      - name: Upload the videos and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: f2-${{ matrix.batch }}
+          # the MP4s, the report and the client logs (account, password and guard key cut out) only
+          path: |
+            ${{ runner.temp }}/spells-video/*.mp4
+            ${{ runner.temp }}/spells-video/spells-report.txt
+            ${{ runner.temp }}/spells-video/films-report.txt
+            ${{ runner.temp }}/spells-video/client-log-*.txt
+          if-no-files-found: warn
+          retention-days: 14
