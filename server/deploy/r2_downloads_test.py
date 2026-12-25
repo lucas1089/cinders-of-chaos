@@ -67,8 +67,10 @@ class Fake(http.server.BaseHTTPRequestHandler):
         CALLS.append((self.command, self.headers['Host'], url.path))
         if self.headers['Host'] == SITE:  # the website: what Apache does with the .htaccess (tried by hand on a real one)
             blob = url.path[len('/updates/live/'):]
-            if MODE['site'] and os.path.exists(os.path.join(LIVE[0], '.htaccess')) and blob[-64:] in r2.marks(LIVE[0]):
-                return self.answer(302, Location='https://%s/updates/%s' % (ADDR, blob))
+            sha = next((m for m in r2.marks(LIVE[0]) if m == blob[-64:]), None)
+            if MODE['site'] and os.path.exists(os.path.join(LIVE[0], '.htaccess')) and sha:
+                folder = 'native' if blob.startswith('native/') else 'files'
+                return self.answer(302, Location='https://%s/updates/%s/%s/%s' % (ADDR, folder, sha[:2], sha))
             return self.answer(206, b'x')
         if self.headers['Host'] == ADDR:  # the public side: no signature
             data = STORE.get(url.path[1:])
