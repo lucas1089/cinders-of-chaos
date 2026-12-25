@@ -167,6 +167,27 @@ def test_request():
             os.environ[G.KEY_ENV] = old
 
 
+def test_words_alone():
+    ok(len(G.request_body('words')['contents'][0]['parts']) == 1, 'a request of words has no picture part')
+    sent, old = [], os.environ.get(G.KEY_ENV)
+    os.environ[G.KEY_ENV] = 'x'
+
+    def answer(req, timeout=0):
+        sent.append(json.loads(req.data))
+        return io.BytesIO(json.dumps({'candidates': [{'content': {'parts': [{'inlineData': {'data': base64.b64encode(b'pic').decode()}}]}}]}).encode())
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, 'log.csv')
+            ok(G.send_words('a moss floor', log=log, opener=answer) == b'pic', 'the picture of the answer')
+            row = list(csv.DictReader(open(log)))[0]
+            ok(row['ref_sha256'] == '' and row['sources'] == 'words only' and row['prompt'] == 'a moss floor', 'the log says that no picture went')
+    finally:
+        os.environ.pop(G.KEY_ENV)
+        if old is not None:
+            os.environ[G.KEY_ENV] = old
+    ok('inline_data' not in json.dumps(sent), 'no picture in the request')
+
+
 def test_report():
     a = figure(0, canvas=64, x=26, y=22, w=12, h=36)
     ok(G.accent_px(a, (20, 60)) > 6, 'the amber accent is counted')
@@ -435,6 +456,6 @@ def test_donor2():
 
 
 for f in (test_donor2, test_block, test_directions, test_facing, test_facing_table, test_cut_round_trip, test_key_and_fringe, test_palette, test_art_pass, test_tight_reference, test_request,
-          test_report, test_provenance, test_square):
+          test_words_alone, test_report, test_provenance, test_square):
     f()
 print('gemini_redraw_test: OK (%d checks)' % N[0])

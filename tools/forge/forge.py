@@ -78,6 +78,7 @@ STATIC_FILES = {
     "editor_review.js": ("editor_review.js", "application/javascript; charset=utf-8"),
     "editor_looks.js": ("editor_looks.js", "application/javascript; charset=utf-8"),
     "editor_tools.js": ("editor_tools.js", "application/javascript; charset=utf-8"),
+    "spritemaker.js": ("spritemaker.js", "application/javascript; charset=utf-8"),
     "refine.js": ("refine.js", "application/javascript; charset=utf-8"),
     "publish.js": ("publish.js", "application/javascript; charset=utf-8"),
     "play.js": ("play.js", "application/javascript; charset=utf-8"),
@@ -109,6 +110,7 @@ from core.ops_store import OpsStore  # noqa: E402
 from core.ownership import OwnershipMap  # noqa: E402
 from core.atelier_store import AtelierStore  # noqa: E402
 from core.objects_store import ObjectsStore  # noqa: E402
+from core.maker_store import MakerStore  # noqa: E402
 from core.refine_store import RefineStore  # noqa: E402
 from core.pair_store import PairStore  # noqa: E402
 from core.publish_store import PublishStore  # noqa: E402
@@ -185,6 +187,7 @@ class ForgeApp:
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
         self.editor.facts.pending = self.objects.pending
         self.atelier = AtelierStore(self.objects, self.editor)
+        self.maker = MakerStore(self.cfg, self.refine, self.atelier, self.jobs)
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
             self.play = PlayStore(self.cfg, self.jobs)
         self.play.cfg = self.cfg
@@ -234,7 +237,10 @@ class ForgeApp:
             return self.plans[kind].restore(payload)
         makers = {"spelldraw": self.spelldraw, "bossfight": self.bosses, "npcmaker": self.npcmaker, "object": self.atelier}
         if kind in makers:
-            return makers[kind].restore(payload)
+            res = makers[kind].restore(payload)
+            if kind == "object":
+                self.maker.forget(payload)
+            return res
         store = {"monster": self.monsters, "item": self.item_store, "spell": self.spell_store, "npc": self.npcs, "text": self.texts, "scaffold": self.ids,
                  "map_plan": self.maps, "study_profile": self.study, "sprite_catalog": self.sprite_studio}[kind]
         res = store.restore_undo_entry(payload)
@@ -684,6 +690,12 @@ def _make_handler(app: ForgeApp):
                 if path in ("/api/refine/strip", "/api/refine/picture"):
                     self._send_bytes(app.refine.strip(q("id", ""), q("side", ""), q("part", "")) if path.endswith("/strip") else app.refine.picture(q("id", ""), q("name", "")), "image/png", 200)
                     return
+                if path == "/api/maker":
+                    self._send_json(app.maker.view())
+                    return
+                if path in ("/api/maker/picture", "/api/maker/scene"):
+                    self._send_bytes(app.maker.picture(q("id", ""), q("name", "")) if path.endswith("/picture") else app.maker.scene(q("id", ""), int(q("n", "0") or 0)), "image/png", 200)
+                    return
                 if path == "/api/objects":
                     self._send_json(app.objects.overview())
                     return
@@ -854,7 +866,7 @@ def _make_handler(app: ForgeApp):
                 if path.startswith("/api/editor/"):
                     self._send_editor(app.editor.http_post(path[len("/api/editor/"):], self._read_json(64 * 1024 * 1024)))
                     return
-                body = self._read_json()
+                body = self._read_json(*((32 * 1024 * 1024,) if path == "/api/maker/take" else ()))
                 if path == "/api/monsters/validate":
                     mid = str(body.get("id") or "")
                     model = body.get("model") or {}
@@ -1331,6 +1343,13 @@ def _make_handler(app: ForgeApp):
                     res = getattr(app.refine, path.rsplit("/", 1)[1])(body)
                     if res.get("undo_entry"):
                         app.record_undo("sprite_catalog", res.pop("undo_entry"))
+                        res["undo_count"] = app.undo_count()
+                    self._send_json(res)
+                    return
+                if path in ("/api/maker/draft", "/api/maker/send", "/api/maker/take", "/api/maker/finish", "/api/maker/keep", "/api/maker/drop"):
+                    res = getattr(app.maker, path.rsplit("/", 1)[1])(body)
+                    if isinstance(res, dict) and res.get("undo_entry"):
+                        app.record_undo("object", res.pop("undo_entry"))
                         res["undo_count"] = app.undo_count()
                     self._send_json(res)
                     return
