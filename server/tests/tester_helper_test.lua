@@ -5801,6 +5801,12 @@ do
 	check(m:find('"offerMinutes":20', 1, true) and m:find('"grow":1.5', 1, true) and m:find('"limit":1.5', 1, true) and m:find('"curve":', 1, true),
 		"paths state: the config numbers the check holds the prices to: " .. m)
 	check(m:find('"mode":"wait"', 1, true) and not m:find('"session"', 1, true), "paths state: no path, the guide waits")
+	check(m:find('"lootEvent":1[,}]'), "paths state: no loot event (O1134): " .. m)
+	local events = rawget(_G, "ChaosEvents")
+	ChaosEvents = {bonus = function(kind) return kind == "loot" and 1.5 or 1 end}
+	talks["!tester"].onSay(tp, "!tester", "paths state #62")
+	check(last(tp):find('"lootEvent":1.5', 1, true), "paths state: the day's loot event: " .. last(tp))
+	ChaosEvents = events
 	talks["!tester"].onSay(tp, "!tester", "paths hold #63")
 	check(last(tp):find("closed test mode is off", 1, true) and tp.bank == 500000, "paths hold: only in the closed test mode")
 	talks["!tester"].onSay(tp, "!tester", "paths expire offer #64")

@@ -68,6 +68,11 @@ return {
 	},
 	-- chance of a single extra roll per entry is lootData.chance (stock units, 0..MAX_LOOTCHANCE) times:
 	extraChanceMult = {normal = 1.0, magic = 0.5, rare = 1.0, legendary = 1.0, boss = 1.0},
+	-- the coins of the one extra roll a loot event (Loot Frenzy) or the store's World Loot gives every monster: "level" =
+	-- x the `coins` factor of the monster's level (pace_config.lua), as in its own corpse; a number = that share (1 = no
+	-- cut, the rule before 2026-12-25; 0 = no coins). Without the cut a hunt on Friday paid 7.7 x its coins, with it
+	-- 2.8 x, both measured (O1134, server/README.md "Coins of the event roll"). The rolls of magic, rare .. monsters are not cut
+	eventRollCoins = "level",
 	-- extra rolls never add these (ids), e.g. quest items
 	extraSkipItems = {},
 

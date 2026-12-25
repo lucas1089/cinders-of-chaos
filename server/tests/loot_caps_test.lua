@@ -139,6 +139,55 @@ do
 	L.setRandom(nil)
 end
 
+-- the coins of the event roll (O1134): a loot event or World Loot gives every monster one roll, its coins x the monster's
+-- coins factor as in its own corpse; the other items and the rolls of a tier keep their chance
+do
+	ok(C.eventRollCoins == "level", "shipped: the level's coins factor")
+	local saved = C.rateMult
+	C.rateMult = 1
+	local at
+	L.setRandom(function(a, b)
+		if a == 0 and b == 100000 then
+			return at
+		end
+		return a
+	end)
+	local tbl = {{itemId = 2148, chance = 50000}, {itemId = 2152, chance = 50000}, {itemId = 2160, chance = 50000}, {itemId = 2400, chance = 50000}}
+	local function ids(tier, coins, roll)
+		at = roll
+		local n = {coins = 0, other = 0}
+		for _, d in ipairs(L.rollExtraLoot(tbl, tier, {level = 0, coins = coins})) do
+			local k = d.itemId == 2400 and "other" or "coins"
+			n[k] = n[k] + 1
+		end
+		return n.coins, n.other
+	end
+	local function is(what, tier, coins, roll, wantCoins, wantOther)
+		local c, o = ids(tier, coins, roll)
+		ok(c == wantCoins and o == wantOther, what .. ": " .. c .. " coin stacks, " .. o .. " other")
+	end
+	is("no event, a normal monster", "normal", 0.12, 1, 0, 0)
+	for _, source in ipairs({"event", "World Loot"}) do
+		if source == "event" then
+			ChaosEvents = {bonus = function() return 1.5 end}
+		else
+			ChaosEvents, ChaosShopServices = nil, {buffMult = function() return 1.25 end}
+		end
+		is(source .. ", a roll over 50% x 0.12", "normal", 0.12, 7000, 0, 1)
+		is(source .. ", a roll under it", "normal", 0.12, 5000, 3, 1)
+		is(source .. ", a monster the pace leaves alone", "normal", nil, 7000, 3, 1)
+		is(source .. ", a rare monster: its own roll is not cut", "rare", 0.12, 7000, 3, 2)
+		C.eventRollCoins = 1
+		is(source .. ", share 1: the rule before", "normal", 0.12, 7000, 3, 1)
+		C.eventRollCoins = 0
+		is(source .. ", share 0: no coins", "normal", 0.12, 1, 0, 1)
+		C.eventRollCoins = "level"
+	end
+	ChaosShopServices = nil
+	C.rateMult = saved
+	L.setRandom(nil)
+end
+
 -- pace: thinning a corpse
 do
 	ChaosPaceCore = nil

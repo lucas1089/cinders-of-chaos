@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 92
+HELPER_VERSION = 93
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7843,6 +7843,8 @@ local function pathsProbe(X, cfg, P, player)
 			opts = {raise = {minutes = o.raise.minutes}, addmod = {minutes = o.addmod.minutes}, harder = {minutes = o.harder.minutes},
 				reroll = {minutes = o.reroll.minutes, grow = o.reroll.grow, max = o.reroll.max}}},
 		curve = P.hunting(PATHS_HUNT, store.level > 0 and store.level or level), curveNow = P.hunting(PATHS_HUNT, level),
+		-- a loot event of the calendar pays more gold in every hunt (Loot Frenzy, Friday): the check does not judge the gold then (O1134)
+		lootEvent = ChaosEvents and ChaosEvents.bonus and ChaosEvents.bonus("loot") or 1,
 		pos = posOf(player:getPosition())}
 	local s = pathsSession(X, player)
 	local here = player:getPosition()

@@ -13803,12 +13803,15 @@ def paths_health_problems(during, after, session):
         a = later.get(r.get('id'))
         if a is None:
             continue
-        if a.get('sid') is not None:
+        if a.get('sid') is not None and a.get('sid') == sid:
             faults.append('%s is still the path\'s after it ended' % r.get('name'))
             continue
         hp = float(r.get('hp') or 1)
-        back = int(math.floor(float(r.get('max') or 0) / hp + 0.5))
-        if abs(int(a.get('max') or 0) - back) > 1:
+        # O1134: two paths can share a hunt. A monster this path gave back may be the other path's a second later, with that path's health
+        again = float(a.get('hp') or 1) if a.get('sid') is not None else 1.0
+        base = int(math.floor(float(r.get('max') or 0) / hp + 0.5))
+        back = base if again == 1.0 else int(math.floor(base * again + 0.5))
+        if abs(int(a.get('max') or 0) - back) > max(1, math.ceil(again)):
             faults.append('%s has %s maximum health after the path, %d before it (x%.3f undone)' % (r.get('name'), a.get('max'), back, hp))
     return faults, len(mine), sum(1 for r in mine if r.get('id') in later)
 
@@ -13859,7 +13862,11 @@ def paths_reward_problems(st_in, st_hunt, st_end, seconds, ledger=None):
         return faults, notes + ['no gold rate (no hunt time)']
     rate = gained * 3600.0 / seconds
     notes.append('%d gold in %d s (%.0f an hour, limit %.0f)' % (gained, seconds, rate, limit * curve))
-    if seconds >= PATHS_GOLD_MIN_S and rate > limit * curve:
+    event = float((st_hunt or {}).get('lootEvent') or 1)
+    if event > 1:
+        # O1134: Loot Frenzy (Friday) gives every monster of the game one more loot roll, so any hunt pays above the curve that day
+        notes.append('a loot event runs (x%g): the gold an hour is not judged' % event)
+    elif seconds >= PATHS_GOLD_MIN_S and rate > limit * curve:
         faults.append('the path paid %.0f gold an hour, over %.1f x the curve (%.0f)' % (rate, limit, limit * curve))
     return faults, notes
 
@@ -14186,6 +14193,9 @@ async def paths_end(io, name, cls, level, faults, notes, fb, bought, prices, tra
         faults.append('the offer after a path is not new (seed %s -> %s, bits %s, rerolls %s)' % (old_seed, s2.get('seed'), s2.get('bits'), s2.get('rerolls')))
     await io.helper('paths expire offer', 'paths', ANSWER)
     fb.append('paths expire offer (TEST ONLY: the 20 minutes not waited out)')
+    # the purse right before the buy: coins of the hunt may still come in after the second roll (local run 2026-12-25, 716 gold)
+    before = await paths_state(io)
+    purse = before if isinstance(before, dict) and before.get('money') is not None else st2
     act, nxt = await paths_ask(io, 'buy', {'k': 'raise'})
     st3 = await paths_state(io)
     s3 = (st3 or {}).get('store') or {}
@@ -14194,9 +14204,9 @@ async def paths_end(io, name, cls, level, faults, notes, fb, bought, prices, tra
     elif int(s3.get('seed') or 0) == int(s2.get('seed') or 0) or int(s3.get('bits') or 0) != 1 or int(s3.get('rerolls') or 0):
         faults.append('a lapsed offer was sold (seed %s -> %s, bits %s, rerolls %s): a new one must be rolled first' % (
             s2.get('seed'), s3.get('seed'), s3.get('bits'), s3.get('rerolls')))
-    elif isinstance(st2, dict) and int(st2.get('money') or 0) - int(st3.get('money') or 0) != paths_want(st3, 'raise'):
+    elif isinstance(purse, dict) and int(purse.get('money') or 0) - int(st3.get('money') or 0) != paths_want(st3, 'raise'):
         faults.append('raise on the new offer took %d gold, the config price is %d' % (
-            int(st2.get('money') or 0) - int(st3.get('money') or 0), paths_want(st3, 'raise')))
+            int(purse.get('money') or 0) - int(st3.get('money') or 0), paths_want(st3, 'raise')))
     act, hud = await paths_ask(io, 'enter')
     st4 = await paths_state(io)
     if act != 'hud' or not (st4 or {}).get('session'):
