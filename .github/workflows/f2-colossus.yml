@@ -1,5 +1,5 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 Colossus Rebound - blue shield with wide missile telemetry
+name: F2 Colossus Rebound - continuous blue shield spin
 on:
   push:
     branches: [media/colossus-rebound-192365d]

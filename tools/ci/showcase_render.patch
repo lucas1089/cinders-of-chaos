@@ -24,7 +24,31 @@
  #ifdef CHAOS_RMLUI
 --- a/src/client/missile.cpp
 +++ b/src/client/missile.cpp
-@@ -158,3 +158,4 @@
+@@ -117,5 +117,23 @@
+     // Chaos (base patch 0194): the phase cycles with the flight; before this the draw always passed phase 0
+     ThingType* animType = rawGetThingType();
+     const long elapsed = (long)m_animationTimer.ticksElapsed();
++    // F2 showcase: one blue shield. Every ricochet creates a new Missile,
++    // so use the shared frame clock instead of restarting the turn on each leg.
++    if (m_id == 330 && animType->getAnimationPhases() == 8) {
++        constexpr int turnMs = 640;
++        const float angle = (g_clock.millis() % turnMs) * (6.28318530718f / turnMs);
++        const Point pos = dest + m_delta * chaos::missile::clampFraction(fraction);
++        // The server adds (1,1) to the path for the 3x3 sheet. Its central
++        // tile is up/left of the bottom-right tile anchored at pos.
++        const int half = g_sprites.spriteSize() / 2;
++        const Point pivot = pos - Point(half, half);
++        const size_t first = g_drawQueue->size();
++        // Phase 1 is upright for all headings. Rotate only that sprite,
++        // without the old banking or extra copies along the trail.
++        animType->draw(pos, 0, xPattern, yPattern, 0, 1, color, lightView);
++        if (g_drawQueue->size() > first)
++            g_drawQueue->setRotation(first, pivot, angle);
++        return;
++    }
+     // Chaos (base patch 0220): the HD sheet (it flies right) turned to the flight, at the missile's place on its path
+     if (Effect::drawHd(chaos::hdfx::kKindMissile, m_id, dest + m_delta * chaos::missile::clampFraction(fraction), elapsed, (int)m_duration,
+@@ -158,3 +176,4 @@
      m_tiles = m_delta.length(); // Chaos (base patch 0147)
 +    std::fprintf(stderr, "F2 projectile id %u\n", static_cast<unsigned>(m_id));
      m_duration = 150 * std::sqrt(m_delta.length());
