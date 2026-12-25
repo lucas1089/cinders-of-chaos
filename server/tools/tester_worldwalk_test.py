@@ -1409,6 +1409,42 @@ eq(how, 'foot', 'the bot follows the rest of the route after a gap opens')
 eq((st['routes'].get('pack_progress'), st['routes']['replans']), (1, 0), 'reaching the waypoint uses no extra plan')
 
 
+# Run 51802867597: long approaches can lose their waypoint after a retreat
+# even though the bot walked through a new section before that fight.
+old_watch = W.TE.walk_watch
+try:
+    async def interrupted_road(io, ex, world, target, near):
+        io.calls += 1
+        if io.calls in (2, 4):
+            return 'far'
+        return await old_watch(io, ex, world, target, near)
+
+    async def road_only(io, router):
+        W.ROUTES['router'] = router
+        try:
+            state = W.new_state([], {})
+            how = await W.walk_route(io, Ex('R'), state, far_target(x=76, y=5), 1)
+            return how, state['routes']['planned']
+        finally:
+            W.ROUTES['router'] = None
+
+    _road = WR.Router.from_grid({(x, 5, 7) for x in range(81)})
+    W.TE.walk_watch = interrupted_road
+    _traveler = GapIO(_road, (2, 5, 7))
+    _traveler.calls = 0
+    eq(asyncio.run(road_only(_traveler, _road)), ('foot', 3), 'renew the plan after each confirmed advance')
+
+    async def backtrack(io, ex, world, target, near):
+        io.pos = (2 if io.pos[0] != 2 else 12, 5, 7)
+        return 'far'
+
+    W.TE.walk_watch = backtrack
+    _traveler = GapIO(_road, (2, 5, 7))
+    why, attempts = asyncio.run(road_only(_traveler, _road))
+    ok(why == 'far' and attempts <= W.REPLANS + 1, 'walking back and forth cannot renew the same progress')
+finally:
+    W.TE.walk_watch = old_watch
+
 # An exhausted wait budget at one point must not follow the bot through the whole zone.
 old_watch, old_beside, old_wait = W.TE.walk_watch, W.pack_beside, W.wait_pack
 try:
@@ -3210,6 +3246,7 @@ class Hangs(Bot):
     async def helper(self, command, kind, wait=4.0):
         if command.startswith('path ') and self.cmds.count('hung') == 0 and any(c.startswith('path ') for c in self.cmds):
             self.cmds.append('hung')
+            self.step_events = {'occupied': 4, 'refused': 1}
             self.walk_retreats = [{'at': [7, 7, 7]}]   # a walking retreat on the target it then stands on
             await asyncio.Event().wait()
         return await super().helper(command, kind, wait)
@@ -3219,6 +3256,8 @@ hang = Hangs(Map(), 'Hang')
 hst = W.new_state([short], {})
 eq(asyncio.run(W.story_walk(hang, hang, hst, short, stuck=600, poll=30)), 'stuck', 'a walk that stands still is cut as stuck')
 eq([r['result'] for r in hst['rows']][-1], 'fail', 'the target it stood on fails')
+eq(hst['rows'][-1].get('step_events'), {'occupied': 4, 'refused': 1}, 'a stuck row keeps the movement evidence')
+ok('supplies' in hst['rows'][-1] and 'pending_supplies' not in hst, 'the interrupted supplies stay on the row only')
 eq(hst['rows'][-1]['reason'].startswith('stuck: no progress in 10 min at '), True, 'with the reason and the tile')
 eq((len(hst['stuck']), hst['stuck'][0]['key']), (1, hst['rows'][-1]['key']), 'the stuck spot is kept')
 eq(([r['key'] for r in hst.get('retreats', [])], hang.walk_retreats), ([hst['rows'][-1]['key']], []),
