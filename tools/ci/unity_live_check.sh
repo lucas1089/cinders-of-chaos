@@ -19,6 +19,7 @@
 #                   the commit in the archive's BUILD_INFO.txt), else the run stops before the server is set up. WORK/engine-check.json holds the
 #                   result. Unset: no check
 #   UL_MAX_PLAYERS  config.lua maxPlayers of the run (the login queue test fills the server). Unset: the base value
+#   UL_PROXY_TRUSTED  config.lua proxyProtocolTrusted of the run: the address the WebSocket bridge connects from (O1131). Unset: nobody
 #   UL_PAIR_KEY_DIR  config.lua pairKeyDir of the run: the folder with the sprite pair keys the login server sends (O1126). Unset: the engine's default
 #   UL_LOGIN_PORT, UL_GAME_PORT, UL_DB_PORT   default 17171, 17172, 13306
 #   UL_IDENTITIES   default extended,chaos
@@ -271,6 +272,7 @@ for key, value in (('clientGuardMode', '"enforce"'), ('clientGuardKey', '""'), (
                    # the production respawn pace (prod_config.py): the base 1 a check left a hunt with many bots short of monsters
                    ('rateSpawn', dict(prod_config.settings({'--public-host': 'x'}))['rateSpawn']),
                    *([('pairKeyDir', '"%s"' % os.environ['UL_PAIR_KEY_DIR'])] if os.environ.get('UL_PAIR_KEY_DIR') else []),
+                   *([('proxyProtocolTrusted', '"%s"' % os.environ['UL_PROXY_TRUSTED'])] if os.environ.get('UL_PROXY_TRUSTED') else []),
                    *([('maxPlayers', max_players)] if max_players else [])):   # UL_MAX_PLAYERS
     text, n = re.subn(r'^(%s\s*=\s*)[^\r\n]*' % key, lambda m: m.group(1) + value, text, count=1, flags=re.M)
     if n == 0:
