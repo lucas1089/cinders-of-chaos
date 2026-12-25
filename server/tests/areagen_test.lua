@@ -199,7 +199,7 @@ for _, def in ipairs(cfg.areas) do
 		end
 	end
 end
-eq(#dungeons, 5, "five generated dungeons")
+ok(#dungeons >= 5, "the five generated dungeons, and those of the Forge (O1150)")
 -- the run model (dungeons_difficulty.lua D.runSeconds, server/README.md "Solo kill times"): from the monster files and
 -- the generated spawns, a capable player at the dungeon's level needs about 10 minutes at difficulty 1 and stays well
 -- inside the 15 minute limit at 6; the boss alone 2-3 minutes at 1 and 5-6 at 6
@@ -240,7 +240,9 @@ do
 end
 local levels = {}
 for _, def in ipairs(dungeons) do
-	levels[#levels + 1] = def.dungeon.level
+	if not def.forge then
+		levels[#levels + 1] = def.dungeon.level
+	end
 end
 eq(table.concat(levels, ","), "800,1000,1300,1600,2000", "the dungeons follow the levels")
 

@@ -39226,6 +39226,18 @@ area, class}`: hourly rows (`span` 'h') for 90 days, then one daily row ('d') ke
 - Both tables are new from O397 / O398: they start empty. The `sql` step or the server start creates them.
 Tests: `tests/telemetry_test.lua` (buckets, rollup, the area and class rows, the mocked engine sample, the damage hook).
 
+## Forge dungeons and events (O1150) (`areagen_config.lua`, `raid_config.lua`, `invasion_config.lua`, `minievents_config.lua`)
+
+The Forge edits these four configs on one page (`tools/forge/README.md` "Raides e eventos (O1150)"). What it means for the server:
+
+- **A new dungeon** is a row of `areagen_config.lua` `areas` with `forge = true`: its own free plot (256 x 256 cells of the block x/y 24576-25599, the
+  Weekly Challenge's left out), the next free dungeon id (after the Weekly Challenge's 10), level bands like the others, a run of 15 minutes. `areagen.lua`
+  builds and registers it at startup like the others. The client shows the fallback banner, and there is no achievement for it.
+- **Checksums.** `tests/areagen_test.lua` `SUMS` holds each layout; the Forge writes the new number with the config.
+- **The raid's marks** move `conquest_config.lua` `raid_marks.cap` with them: the daily cap is one whole raid (`tests/currency_merge_test.lua`).
+- **A new invasion faction** joins the random draw. It gives no reputation until `factions_config.lua` `invaders` names it.
+- The tests of the raid, the invasions, the mini-events and the dungeons read these numbers from the config and hold the rules.
+
 ## Player data for the Forge (O1149) (`tools/forge_data.py`, `chaos-ctl.sh forge-data`, `telemetry.lua`)
 
 Owner request 2026-12-25 ("Pode fazer todos", 3 of 8): see in the Forge what the players really do.

@@ -40,6 +40,7 @@ STATIC_FILES = {
     "huntmaker.js": ("huntmaker.js", "application/javascript; charset=utf-8"),
     "calendar.js": ("calendar.js", "application/javascript; charset=utf-8"),
     "campaign.js": ("campaign.js", "application/javascript; charset=utf-8"),
+    "groups.js": ("groups.js", "application/javascript; charset=utf-8"),
     "players.js": ("players.js", "application/javascript; charset=utf-8"),
     "health.js": ("health.js", "application/javascript; charset=utf-8"),
     "npcmaker.js": ("npcmaker.js", "application/javascript; charset=utf-8"),
@@ -128,6 +129,7 @@ from core.npcmaker_store import NpcMakerStore  # noqa: E402
 from core.calendar_store import CalendarStore  # noqa: E402
 from core.campaign_store import CampaignStore  # noqa: E402
 from core.health_store import HealthStore  # noqa: E402
+from core.groups_store import GroupsStore  # noqa: E402
 from core.players_store import PlayersStore  # noqa: E402
 from core.hunt_store import HuntStore  # noqa: E402
 from core.lootplan_store import LootPlanStore  # noqa: E402
@@ -189,7 +191,7 @@ class ForgeApp:
         # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
         loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
-        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs))}
+        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), GroupsStore(self.cfg, self.configs, self.texts, self.items, self.monsters), SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs))}
         self.calendar = CalendarStore(self.cfg)
         self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)

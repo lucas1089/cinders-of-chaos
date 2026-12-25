@@ -230,31 +230,6 @@ class SeasonStore(FilePlan):
         q = lua_tree.quote
         return p, f'{{key = "{p["key"]}", kind = "{p["kind"]}", {what}, bonus = {n}, name = {q(name)}, name_pt = {q(pt)}, text = {q(en)}, text_pt = {q(say)}}}'
 
-    def _merge(self, node: lua_tree.Node, value: Any, text: str, spans: List[Tuple[int, int, str]], deep: int) -> None:
-        """moves only the values that differ"""
-        if lua_tree.plain(node, text) == value:
-            return
-        if node.kind == "table" and isinstance(value, dict) and node.items and all(c.keyed and c.key in value for c in node.items) and len(node.items) == len(value):
-            for c in node.items:
-                self._merge(c, value[c.key], text, spans, deep + 1)
-        elif node.kind == "table" and isinstance(value, list) and len(value) == len(node.items):
-            for c, v in zip(node.items, value):
-                self._merge(c, v, text, spans, deep + 1)
-        elif node.kind == "table" and isinstance(value, list):
-            have = {json.dumps(lua_tree.plain(c, text), sort_keys=True): text[c.start:c.end] for c in node.items}
-            pad = "\t" * (deep + 1)
-            rows = [have.get(json.dumps(v, sort_keys=True)) or lua_tree.to_lua(v, deep + 1, 140) for v in value]
-            spans.append((node.start, node.end, "{\n" + ",\n".join(pad + r for r in rows) + "\n" + "\t" * deep + "}"))
-        else:
-            spans.append((node.start, node.end, lua_tree.to_lua(value, deep)))
-
-    @staticmethod
-    def _apply(text: str, spans: List[Tuple[int, int, str]]) -> str:
-        for a, b, new in sorted(spans, reverse=True):
-            text = text[:a] + new + text[b:]
-        lua_tree.parse(text)
-        return text
-
     @staticmethod
     def _root(text: str, key: str) -> lua_tree.Node:
         return next(n for n in lua_tree.parse(text).walk() if n.kind == "table" and n.child(key) is not None)
@@ -276,13 +251,13 @@ class SeasonStore(FilePlan):
         root, sid = self._root(text, "passes"), one["id"]
         spans: List[Tuple[int, int, str]] = []
         now = d["pass"]
-        self._merge(root.child("tierXp"), {k: self._int(shared["tierXp"].get(k), 0 if k == "step" else 1, 100000, "XP do nível") for k in ("base", "step")}, text, spans, 1)  # type: ignore[arg-type]
-        self._merge(root.child("coinWeekCap"), self._int(shared["coinWeekCap"], 1, 5000, "Moedas por semana"), text, spans, 1)  # type: ignore[arg-type]
-        self._merge(root.child("storeSeason"), self._int(shared["storeSeason"], 1, 99, "Temporada da loja"), text, spans, 1)  # type: ignore[arg-type]
+        lua_tree.merge(root.child("tierXp"), {k: self._int(shared["tierXp"].get(k), 0 if k == "step" else 1, 100000, "XP do nível") for k in ("base", "step")}, text, spans, 1)  # type: ignore[arg-type]
+        lua_tree.merge(root.child("coinWeekCap"), self._int(shared["coinWeekCap"], 1, 5000, "Moedas por semana"), text, spans, 1)  # type: ignore[arg-type]
+        lua_tree.merge(root.child("storeSeason"), self._int(shared["storeSeason"], 1, 99, "Temporada da loja"), text, spans, 1)  # type: ignore[arg-type]
         ch = root.child("challenges")
         assert ch is not None
         for k in ("dailyXp", "weeklyXp"):
-            self._merge(ch.child(k), self._int(shared[k], 1, 100000, "XP do desafio"), text, spans, 2)  # type: ignore[arg-type]
+            lua_tree.merge(ch.child(k), self._int(shared[k], 1, 100000, "XP do desafio"), text, spans, 2)  # type: ignore[arg-type]
         for kind in ("daily", "weekly"):
             have = {c["key"]: c for slot in now["challenges"][kind] for c in slot}
             slots = [[self._goal(c, kind, have, words) for c in slot] for slot in shared[kind]]
@@ -291,12 +266,12 @@ class SeasonStore(FilePlan):
                 raise PlanError("Cada vaga precisa de pelo menos um desafio.")
             if len(set(keys)) < len(keys):
                 raise PlanError("Há dois desafios iguais.")
-            self._merge(ch.child(kind), slots, text, spans, 2)  # type: ignore[arg-type]
+            lua_tree.merge(ch.child(kind), slots, text, spans, 2)  # type: ignore[arg-type]
         src = root.child("sources")
         for k, v in shared["caps"].items():
             c = src.child(k) if src else None
             if c is not None:
-                self._merge(c.child("dailyCap"), self._int(v, 1, 100000, "Teto por dia"), text, spans, 3)  # type: ignore[arg-type]
+                lua_tree.merge(c.child("dailyCap"), self._int(v, 1, 100000, "Teto por dia"), text, spans, 3)  # type: ignore[arg-type]
         # the tiers: a reward some tier already has keeps the words it has in the file
         passes = root.child("passes")
         assert passes is not None
@@ -319,12 +294,12 @@ class SeasonStore(FilePlan):
                 for c, new, r in zip(a.items, row, was):
                     if new != text[c.start:c.end] and new != have_text[self._plainly(r)]:
                         spans.append((c.start, c.end, new))
-            self._merge(node.child("name"), name, text, spans, 3)  # type: ignore[arg-type]
-            self._merge(node.child("premium").child("price"), price, text, spans, 4)  # type: ignore[union-attr, arg-type]
+            lua_tree.merge(node.child("name"), name, text, spans, 3)  # type: ignore[arg-type]
+            lua_tree.merge(node.child("premium").child("price"), price, text, spans, 4)  # type: ignore[union-attr, arg-type]
             back = sum(r[1]["amount"] for r in tiers if r[1]["kind"] == "coins")
             said_by = node.child("premium").child("description")  # type: ignore[union-attr]
             new = re.sub(r"\d+ coins back", f"{back} coins back", re.sub(r"up to \d+ a week", f"up to {shared['coinWeekCap']} a week", str(said_by.value)))  # type: ignore[union-attr]
-            self._merge(said_by, new, text, spans, 4)  # type: ignore[arg-type]
+            lua_tree.merge(said_by, new, text, spans, 4)  # type: ignore[arg-type]
         else:
             back = sum(r[1]["amount"] for r in tiers if r[1]["kind"] == "coins")
             long = "Premium track of the {} for your whole account: cosmetics only, {} coins back over the season (up to {} a week)."
@@ -365,7 +340,7 @@ class SeasonStore(FilePlan):
             spans.append((a, b, ""))
         if new_rows:
             spans.append((listed.items[-1].end, listed.items[-1].end, "".join(",\n\t\t" + r for r in new_rows)))
-        return self._apply(text, spans)
+        return lua_tree.apply(text, spans)
 
     def _season_file(self, text: str, one: Dict[str, Any], track: List[Any], d: Dict[str, Any], words: Dict[str, str]) -> str:
         root, s, sid = self._root(text, "seasons"), one["season"], one["id"]
@@ -398,13 +373,13 @@ class SeasonStore(FilePlan):
             if i != sid:
                 continue
             for k, v in (("name", name), ("tag", tag), ("lengthDays", days)):
-                self._merge(n.child(k), v, text, spans, 3)  # type: ignore[arg-type]
+                lua_tree.merge(n.child(k), v, text, spans, 3)  # type: ignore[arg-type]
             for k, v in (("mechanic", s.get("mechanic") or None), ("modifier", mod)):
                 c = n.child(k)
                 if c is not None and v is None:
                     raise PlanError("Para tirar a mecânica ou o modificador, use a página Configs.")
                 if c is not None:
-                    self._merge(c, v, text, spans, 3)
+                    lua_tree.merge(c, v, text, spans, 3)
                 elif v is not None:
                     spans.append((n.items[-1].end, n.items[-1].end, f",\n\t\t\t{k} = {lua_tree.to_lua(v, 3)}"))
         if sid not in ids:
@@ -438,8 +413,8 @@ class SeasonStore(FilePlan):
             out.append({"key": old["key"] if old else f"{m['stat']}{v}", "stat": m["stat"], "value": v, "name": en, **({"requires": "ChaosRift"} if m["stat"] == "rift" else {}), "reward": r})
         if len({m["key"] for m in out}) < len(out) or len({(m["stat"], m["value"]) for m in out}) < len(out):
             raise PlanError("Há dois marcos iguais.")
-        self._merge(root.child("track"), out, text, spans, 1)  # type: ignore[arg-type]
-        return self._apply(text, spans)
+        lua_tree.merge(root.child("track"), out, text, spans, 1)  # type: ignore[arg-type]
+        return lua_tree.apply(text, spans)
 
     def _powers_file(self, text: str, one: Dict[str, Any], d: Dict[str, Any]) -> str:
         root, sid = self._root(text, "seasons"), one["id"]
@@ -456,9 +431,9 @@ class SeasonStore(FilePlan):
             return text
         body = "{\n" + "".join(f"\t\t\t{r},\n" for r in rows) + "\t\t}"
         if node is not None:
-            return self._apply(text, [(node.start, node.end, body)])
+            return lua_tree.apply(text, [(node.start, node.end, body)])
         last = root.child("seasons").items[-1]  # type: ignore[union-attr]
-        return self._apply(text, [(last.end, last.end, f",\n\t\t[{sid}] = {body}")])
+        return lua_tree.apply(text, [(last.end, last.end, f",\n\t\t[{sid}] = {body}")])
 
     def _journey_file(self, text: str, one: Dict[str, Any], words: Dict[str, str]) -> str:
         """a new season walks the chapters of the last one under its own name; the looks stay with the season that gave them"""
@@ -484,7 +459,7 @@ class SeasonStore(FilePlan):
         for old, new in ((f"name = {q(last.child('name').value)}", f"name = {q(name)}"), (f"set = {q(last.child('set').value)}", f"set = {q(own)}"), (f"title = {q(title)}", f"title = {q(own)}")):  # type: ignore[union-attr, arg-type]
             block = block.replace(old, new)
         words[name] = f"A Peregrinação: {season}"
-        return self._apply(text, [(last.end, last.end, f",\n\t\t[{one['id']}] = {block}")])
+        return lua_tree.apply(text, [(last.end, last.end, f",\n\t\t[{one['id']}] = {block}")])
 
     def plan(self, body: Dict[str, Any]) -> Dict[str, Any]:
         old = self._texts()

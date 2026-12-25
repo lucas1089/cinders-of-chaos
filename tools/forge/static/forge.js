@@ -6,6 +6,7 @@
     { id: 'items', g: 'content', pt: 'Itens', en: 'Items', phase: 2, ready: true, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
     { id: 'spells', g: 'content', pt: 'Magias', en: 'Spells', phase: 3, ready: true, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
     { id: 'vocations', g: 'content', pt: 'Vocações', en: 'Vocations', phase: 3, ready: true, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
+    { id: 'groups', g: 'world', pt: 'Raides e eventos', en: 'Raids and events', phase: 8, ready: true, descPt: 'As masmorras, a raide, as invasões e os mini-eventos: salas, ondas, chefes e prêmios, com o tempo de cada luta.' },
     { id: 'season', g: 'content', pt: 'Temporada', en: 'Season', phase: 8, ready: true, descPt: 'O passe, os desafios, os marcos e os poderes da temporada, e o rascunho da próxima.' },
     { id: 'tree', g: 'content', pt: 'Árvore de passivas', en: 'Passive tree', phase: 8, ready: true, descPt: 'Os nós da árvore: atributos, classes, ligações e nós novos, com o teste das construções.' },
     { id: 'npcs', g: 'content', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
@@ -37,6 +38,7 @@
     items: 'M14 4l6-1-1 6-9 9-4-1-1-4zM6 17l-3 4M5 13l6 6',
     spells: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9zM8 21h8',
     vocations: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v7M9 11h6',
+    groups: 'M3 21V9l4-3 4 3v12M11 13h10v8M15 21v-4h3v4M3 21h18',
     players: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     npcs: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
     quests: 'M7 3h11v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3h9a3 3 0 0 0 3 3M7 3v15M10 8h5M10 12h5',
@@ -233,6 +235,8 @@
       if (window.ForgeSeason) window.ForgeSeason.activate().catch((e) => toast(e.message, true));
     } else if (id === 'tree') {
       if (window.ForgeTree) window.ForgeTree.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'groups') {
+      if (window.ForgeGroups) window.ForgeGroups.activate().catch((e) => toast(e.message, true));
     } else if (id === 'players') {
       if (window.ForgePlayers) window.ForgePlayers.activate().catch((e) => toast(e.message, true));
     } else if (id === 'health') {

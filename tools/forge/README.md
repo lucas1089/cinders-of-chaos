@@ -511,6 +511,21 @@ Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o qu
 - **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
 - `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
 
+### Raides e eventos (O1150)
+
+A aba **Raides e eventos** edita o conteúdo de grupo. O desenho das salas, os tempos e as ondas saem das regras do próprio servidor.
+
+- **Masmorras:** tema, salas, monstros, chefe, vida por dificuldade e prêmio. O desenho mostra a entrada, os grupos e o chefe, e a tabela diz quanto leva uma corrida em cada dificuldade.
+  - **Ajustar sozinho** acha um desenho com 100 monstros ou mais e acerta a vida do chefe e dos monstros para o tempo das outras masmorras.
+  - **Nova masmorra** começa por uma cópia. Dê um nome, um nível, um tema, um chefe e os monstros. Ela entra na fila das masmorras quando o servidor atualiza. Há 11 lugares livres. A arte da janela é a genérica.
+  - O nível das cinco masmorras de hoje é fixo, porque conquistas, textos e balanço dependem dele.
+- **Raide:** clique na sala do chefe. Fases, mecânicas, gritos, corredor, equipamento e prêmios. Texto novo pede o português ao lado. A ordem dos chefes é fixa. A vida e os ataques ficam na ficha do monstro.
+- **Invasões:** facções, comandantes, ondas e prêmios. Escolha o lugar e o número de defensores para ver cada onda. **Nova facção** entra no sorteio e não dá reputação.
+- **Mini-eventos:** ordem, duração, ouro, goblins, lugares e campeões, com cinco dias de agenda.
+
+O que quebraria uma regra do jogo aparece em vermelho e não grava. **Testar numa cópia** roda os testes e os modelos que leem o arquivo.
+Partes: `core/groups_store.py`, `groupplay.lua`, `static/groups.js`. Teste: `python3 -I tools/forge/groups_test.py`.
+
 ### Jogadores (O1149)
 
 A aba **Jogadores** mostra o que os jogadores fazem de verdade.

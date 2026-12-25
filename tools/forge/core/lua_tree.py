@@ -4,6 +4,7 @@ A config stays as its author wrote it: comments, order, spacing and code are nev
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -735,3 +736,29 @@ def view(n: Node, text: str, starts: Optional[List[int]] = None) -> Dict[str, An
     else:
         d["v"] = n.value
     return d
+
+
+def merge(node: Node, value: Any, text: str, spans: List[Tuple[int, int, str]], deep: int) -> None:
+    """the places where plain data differs from a node, as spans for `apply`: what stays keeps its text and its comments"""
+    if plain(node, text) == value:
+        return
+    if node.kind == "table" and isinstance(value, dict) and node.items and all(c.keyed and c.key in value for c in node.items) and len(node.items) == len(value):
+        for c in node.items:
+            merge(c, value[c.key], text, spans, deep + 1)
+    elif node.kind == "table" and isinstance(value, list) and len(value) == len(node.items):
+        for c, v in zip(node.items, value):
+            merge(c, v, text, spans, deep + 1)
+    elif node.kind == "table" and isinstance(value, list):
+        have = {json.dumps(plain(c, text), sort_keys=True): text[c.start:c.end] for c in node.items}
+        pad = "\t" * (deep + 1)
+        rows = [have.get(json.dumps(v, sort_keys=True)) or to_lua(v, deep + 1, 140) for v in value]
+        spans.append((node.start, node.end, "{\n" + ",\n".join(pad + r for r in rows) + "\n" + "\t" * deep + "}"))
+    else:
+        spans.append((node.start, node.end, to_lua(value, deep)))
+
+
+def apply(text: str, spans: List[Tuple[int, int, str]]) -> str:
+    for a, b, new in sorted(spans, reverse=True):
+        text = text[:a] + new + text[b:]
+    parse(text)
+    return text
