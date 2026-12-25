@@ -406,7 +406,8 @@ local CFG = {
 		},
 
 		-- ================================================================ the bosses that had only their file's attacks (O1102)
-		-- the hunt bosses are short fights (their files' health): two marks, no totem. ref dps: the median class at the level on a boss
+		-- the hunt bosses are short fights: two marks, no totem. ref: the health of the game (the file's x the engine's level factor), the
+		-- file's heal, the median class at the level on a boss (tools/boss_length_model.py HUNT_BOSSES holds them, O1146)
 		["hollow rider"] = {
 			label = "Hollow Rider", size = 2, element = "death", difficulty = 0.15, every = 10000,
 			fair = {refLevel = 390},
@@ -416,7 +417,7 @@ local CFG = {
 				{key = "grave_gallop", label = "Grave Gallop", kind = "line", halfWidth = 1, length = 9, share = 0.35,
 					hit = "big_shock_blood_9", fallback = "CONST_ME_GROUNDSHAKER", tip = "The horse tramples a straight lane towards you: sidestep."}
 			},
-			ref = {health = 42000, heal = 0, dps = 1390, uptime = 0.85, players = 1, limit = 900, solo = true}
+			ref = {health = 163212, heal = 43, dps = 1381, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["vharzul the verdant eye"] = {
 			label = "Vharzul", size = 2, element = "earth", difficulty = 0.2, every = 10000,
@@ -427,7 +428,7 @@ local CFG = {
 				{key = "scorched_pools", label = "Scorched Pools", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3,
 					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "The pools of the rift boil over on you and around: step off."}
 			},
-			ref = {health = 96000, heal = 0, dps = 3300, uptime = 0.85, players = 1, limit = 900, solo = true}
+			ref = {health = 593280, heal = 83, dps = 2780, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		-- the band bosses of the waystone maps (waystone_endgame_config.lua bandBosses; one a band, from tier 5 to 25)
 		["gravewatch ulrim"] = {
