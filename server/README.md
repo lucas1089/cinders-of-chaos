@@ -12407,6 +12407,8 @@ need separate gameplay checks.
 
 When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change
 or eight tiles of observed movement, the next group gets a fresh local allowance. The overall route cap stays in effect.
+If a creature blocks a retreat already in progress, the walker tries one detour before resting.
+It retraces only steps it took, including those before the detour.
 A supply warning breaks the wait so the hunt can recheck the bag and walk to the shop.
 
 Both continuous modes pause briefly under attack. The bot saves enough

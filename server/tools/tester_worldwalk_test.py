@@ -2704,6 +2704,21 @@ try:
             return {'dest': {'x': 900, 'y': 900, 'z': 7}}
         return {}
 
+    # Run 51693631979: the second tile filled after a single successful retreat step.
+    for _tile, _expected in [({'creature': True}, [(-1, 0), _alts[0], (-1, 0)]),
+                             ({'change': 'down'}, [(-1, 0)])]:
+        _mid = _WorldwalkRetreatProbe(regen=0, tile_fn=lambda dest, probe: _tile if dest == (101, 100, 7) else {})
+        _mid.trail = [(1, 0)] * 3
+        _mid.mana, _mid.hit_at = 15, _mid.clock
+        asyncio.run(_mid.retreat_if_due())
+        eq(_mid.sent, _expected, 'partial retreat detours around a creature only')
+        eq(_mid.walk_retreats[0]['steps'], len(_expected), 'only count actual steps on the escape path')
+    _round = _WorldwalkRetreatProbe(tile_fn=lambda dest, probe: {'creature': dest == (101, 100, 7)}, regen=15)
+    _round.trail = [(1, 0)] * 3
+    _round.mana, _round.hit_at = 15, _round.clock
+    asyncio.run(_round.retreat_if_due())
+    eq((_round.server_pos, _round.walk_retreats[0]['back']), (_orig, 3), 'retrace both the detour and its prefix')
+
     _haz = _WorldwalkRetreatProbe(tile_fn=_hazard_tile, regen=15)
     _haz.trail = [(1, 0), (1, 0), (1, 0)]
     _haz.mana, _haz.mana_hist = 35, [(_haz.clock - 1.0, 69.0)]

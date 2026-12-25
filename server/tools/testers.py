@@ -2049,20 +2049,25 @@ class ExploreIO(JourneyIO):
         taken = []
         sidestepped = False
         try:
+            events = self.__dict__.setdefault('step_events', {})
+            occupied = events.get('occupied', 0)
             gone, _ = await self.walk(back)
             if gone:
                 taken = list(back[:gone])
-            elif self.alive() and back:
-                for alt in TC.foot_retreat_escape(back[0]) + TC.foot_retreat_away(back[0]):
+            # A monster can enter the trail after the first step. Detour once from the
+            # actual obstacle, never from a stale position or a floor change.
+            if self.alive() and gone < len(back) and (not gone or events.get('occupied', 0) > occupied):
+                blocked = back[gone]
+                for alt in TC.foot_retreat_escape(blocked) + TC.foot_retreat_away(blocked):
                     if not self.alive():
                         break
                     moved, _ = await self.walk([alt])
                     if moved:
                         sidestepped = True
-                        taken = [alt]
+                        taken.append(alt)
                         # away from a pack that stands on the trail: on in the same direction, not back towards it
-                        away = alt[0] * back[0][0] + alt[1] * back[0][1] < 0
-                        follow = [alt] * (TC.FOOT_ESCAPE_AWAY - 1) if away else back[1:]
+                        away = alt[0] * blocked[0] + alt[1] * blocked[1] < 0
+                        follow = [alt] * (TC.FOOT_ESCAPE_AWAY - 1) if away else back[gone + 1:]
                         if follow and self.alive():
                             more, _ = await self.walk(follow)
                             taken.extend(follow[:more])

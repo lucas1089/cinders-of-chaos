@@ -1,6 +1,8 @@
 # Cinders of Chaos roadmap
 
-- F1. No mapa atualizado, a réplica local alcançou 268 de 270 destinos com criaturas. A espera pelo primeiro grupo de monstros consumia as tentativas do grupo seguinte. Após separar os limites por local, os trechos de Vilas Dizimadas e Salão do Coro passaram no reteste isolado. Estoque baixo também interrompe a espera de combate.
+- F1. No [Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693631979), o Mystic recuou só um passo e morreu com 228 poções de mana. O bot agora tenta contornar uma criatura que entra na trilha durante o recuo e registra a rota efetivamente percorrida.
+
+- F1. No mapa atualizado, a réplica local alcançou 268 de 270 destinos com criaturas. A espera pelo primeiro grupo de monstros consumia as tentativas do grupo seguinte. Após separar os limites por local, os trechos de Vilas Dizimadas e Salão do Coro passaram no reteste isolado e a rodada local completa passou em 270/270. Estoque baixo também interrompe a espera de combate.
 
 - F1. Na [partida desde o prólogo](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693635214), o Mystic venceu o chefe e gastou as últimas 95 poções antes de falar com Ysolde no Ato I. Na simulação da loja, os 8.448 de ouro restantes pagaram mais 128 doses e sobraram 2.048. Falta testar a volta em combate.
 
