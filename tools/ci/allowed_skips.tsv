@@ -46,6 +46,7 @@ server/tools/login_closed_patch_test.py	SRC_TREE	the engine source tree is not i
 server/tools/login_name_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/log_text_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/tester_queue_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/forced_logout_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/pair_key_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/patch_absorb_ceiling_test.py	CHAOS_BASE_DATA	the installed base data folder is private; the rules run on synthetic files here
 server/tools/patch_annihilator_solo_test.py	CHAOS_BASE_DATA	the installed base data folder is private; the rules run on synthetic files here

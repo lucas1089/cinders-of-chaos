@@ -257,7 +257,7 @@ with tempfile.TemporaryDirectory() as tmp:
     W2 = importlib.reload(W)
     F.run, real_run = boom, F.run
     full, game_ok = W2.failsafe_pass({'misses': 1}, {'--conf': '/nonexistent', '--unit': 'chaos-server', '--repo': '/r',
-                                                     '--server': '/s', '--log': os.path.join(tmp, 'wd.log')}, True)
+                                                     '--server': '/s', '--log': os.path.join(tmp, 'wd.log'), '--state': os.path.join(tmp, 'w.json')}, True)
     F.run = real_run
     ok(game_ok and full == {'misses': 1}, 'a failsafe that throws never stops the hang watchdog')
     ok('failsafe pass failed' in open(os.path.join(tmp, 'wd.log')).read(), 'and it is logged')
