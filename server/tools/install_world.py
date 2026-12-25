@@ -332,6 +332,17 @@ def grid_overlap(keys):
     return out
 
 
+# the maps the owner sends from the Forge (O1145, world_extras.py takes these numbers from here: this file runs on the VPS, where the Forge's
+# modules may be missing): their region, the first house id, and the audit codes that only speak of the look, no refusal there
+SENT_REGION = (50176, 36864, 8 * 1024)      # x, y, side
+SENT_HOUSES = 5000
+SENT_LOOK = frozenset(('WALL_MISMATCH', 'ORPHAN_BORDER', 'ROOF_NO_SUPPORT', 'ROOF_SHARE'))
+
+
+def in_sent(x, y):
+    return 0 <= x - SENT_REGION[0] < SENT_REGION[2] and 0 <= y - SENT_REGION[1] < SENT_REGION[2]
+
+
 def run_audits(server, world, log):
     """(findings {code: count}, used): the audits with the server's items.otb; used False when it has none"""
     import audit_houses as AH
@@ -342,18 +353,29 @@ def run_audits(server, world, log):
         return {}, False
     w, found = A.load_world(world['files']['otbm'], otb, xml, log=lambda *_a: None)
     f = A.audit(w, teles_found=found)
-    out = {}
+    out, looks = {}, 0
+    sent = bool(world['manifest'].get('extras'))      # O1145: a map the owner drew may have a wall joint or a roof its own way
     for c in A.CODES:
-        n = f.count(c)
-        if n:
-            out[c] = n
-            for x, y, z, t in list(f.rows(c))[:5]:
+        if not f.count(c):
+            continue
+        every = list(f.rows(c))
+        rows = [r for r in every if not (sent and c in SENT_LOOK and in_sent(r[0], r[1]))]
+        looks += len(every) - len(rows)
+        if rows:
+            out[c] = len(rows)
+            for x, y, z, t in rows[:5]:
                 log('  map audit %s %d,%d,%d ids=%s' % (c, x, y, z, t))
-    hf, _meta = AH.audit(w, AH.read_houses(world['files']['house']))
+    listed = AH.read_houses(world['files']['house'])
+    hf, _meta = AH.audit(w, listed)
     for h, codes in sorted(hf.items()):
         for code, detail in codes:
+            if sent and code in SENT_LOOK and int(h) >= SENT_HOUSES:
+                looks += 1
+                continue
             out['HOUSE_' + code] = out.get('HOUSE_' + code, 0) + 1
             log('  house audit %s house=%d %s' % (code, h, detail))
+    if looks:
+        log('  %d finding(s) on the look of the sent maps, no refusal' % looks)
     return out, True
 
 

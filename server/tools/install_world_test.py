@@ -196,6 +196,38 @@ try:
     bw = make_world(os.path.join(tmp, 'bad_house'))
     S.write_houses(os.path.join(bw, 'new_world-house.xml'), [dict(id=7, name='Ghost', entry=(OX + 1, OY + 1, Z))])
     refused(bw, srv2, 'audit HOUSE_', 'a house of the XML that is not on the map (house audit)')
+    # O1145: in a world with sent maps their region may have an odd look, nothing worse
+    def sent_world(name, spot, bad=None, extras=True):
+        ox, oy = spot
+        fl = make_world(os.path.join(tmp, name), extra={(ox, oy, Z): dict(items=[351] + (bad or []))})
+        m = json.load(open(os.path.join(fl, 'new_world.json')))
+        m.update(extras=[dict(id='ilha')] if extras else [])
+        json.dump(m, open(os.path.join(fl, 'new_world.json'), 'w'))
+        return fl
+
+    import audit_map_tiles as AMT
+    real, at = AMT.audit, []
+
+    def odd(w, **kw):       # the audit with one finding on the look at each place of `at`
+        f = real(w, **kw)
+        count, rows = f.count, f.rows
+        f.count = lambda c: len(at) if c == 'ORPHAN_BORDER' else count(c)
+        f.rows = lambda c: [(x, y, Z, '351') for x, y in at] if c == 'ORPHAN_BORDER' else rows(c)
+        return f
+    sx, sy = W.SENT_REGION[0] + 5, W.SENT_REGION[1] + 5
+    AMT.audit = odd
+    try:
+        at[:] = [(sx, sy)]
+        srvx = make_server(os.path.join(tmp, 'srvx'))
+        rc, lines = W.install(srvx, sent_world('sent_ok', (sx, sy)), stamp='X1')
+        ok(rc == 0 and any('1 finding(s) on the look of the sent maps' in l for l in lines), 'an odd look on a sent map installs: %s' % lines)
+        refused(sent_world('sent_none', (sx, sy), extras=False), srv2, 'audit ORPHAN_BORDER', 'the same with no sent map in the world')
+        at[:] = [(OX + 1, OY + 1)]
+        refused(sent_world('sent_out', (sx, sy)), srv2, 'audit ORPHAN_BORDER', 'an odd look outside the sent maps')
+        at[:] = []
+        refused(sent_world('sent_bad', (sx, sy), bad=[9999]), srv2, 'audit UNKNOWN_ID', 'an unknown item on a sent map')
+    finally:
+        AMT.audit = real
     tw = make_world(os.path.join(tmp, 'trunc'))
     raw = open(os.path.join(tw, 'new_world.otbm'), 'rb').read()
     open(os.path.join(tw, 'new_world.otbm'), 'wb').write(raw[:len(raw) // 2])

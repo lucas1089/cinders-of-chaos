@@ -76,6 +76,7 @@ STATIC_FILES = {
     "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
     "atelier.js": ("atelier.js", "application/javascript; charset=utf-8"),
     "editor_review.js": ("editor_review.js", "application/javascript; charset=utf-8"),
+    "editor_send.js": ("editor_send.js", "application/javascript; charset=utf-8"),
     "editor_looks.js": ("editor_looks.js", "application/javascript; charset=utf-8"),
     "editor_tools.js": ("editor_tools.js", "application/javascript; charset=utf-8"),
     "spritemaker.js": ("spritemaker.js", "application/javascript; charset=utf-8"),
@@ -438,6 +439,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/publish/diff":
                     self._send_json(app.publish.diff(str((qs.get("path") or [""])[0])))
+                    return
+                if path == "/api/publish/world":
+                    self._send_json(app.publish.world())
                     return
                 if path == "/api/publish/pr":
                     self._send_json(app.publish.pr())
@@ -1078,6 +1082,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/publish/go":
                     self._send_json(app.publish.publish(body.get("title"), body.get("body"), body.get("files"), body.get("generate") is not False, body.get("send") is not False), HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/publish/world":
+                    self._send_json(app.publish.build_world(), HTTPStatus.ACCEPTED)
                     return
                 if path == "/api/publish/update":
                     self._send_json(app.publish.update(), HTTPStatus.ACCEPTED)
