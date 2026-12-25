@@ -159,7 +159,8 @@ def send(ed: Any, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[s
             warn.append({"pos": list(h["entry"]), "text": f"{h['name']}: ninguém chega na entrada"})
     if not spawns:
         warn.append({"pos": None, "text": "O mapa não tem criaturas."})
-    pickable = [(p, item_id(i)) for p, t in tiles.items() if not t[1] for i in t[2] if ed.facts.get(item_id(i)).get("pk")]
+    kept = {tuple(m["at"]) for m in mechs if m.get("at")}  # nobody carries these away
+    pickable = [(p, item_id(i)) for p, t in tiles.items() if not t[1] and p not in kept for i in t[2] if ed.facts.get(item_id(i)).get("pk")]
     if pickable:
         warn.append({"pos": list(pickable[0][0]), "text": f"{len(pickable)} itens no chão que os jogadores podem pegar a cada vez que o servidor liga"})
     tick(6, 10)

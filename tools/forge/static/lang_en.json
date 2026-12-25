@@ -5579,7 +5579,6 @@
 "Id do item, número do baú ou nível": "Item id, number of the chest or level",
 "Itens, com a quantidade depois de x (7618 x5, 2400)": "Items, with the count after x (7618 x5, 2400)",
 "Já existe {} aí.": "There is {} there already.",
-"Marcar saída": "Mark the exit",
 "Mecanismos": "Mechanisms",
 "Mecanismos inválidos.": "Invalid mechanisms.",
 "Minutos até poder repetir (no mínimo 5)": "Minutes until it can happen again (at least 5)",
@@ -5639,5 +5638,8 @@
 "{}: ninguém chega no baú que a abre.": "{}: nobody gets to the chest that opens it.",
 "{}: ninguém chega perto.": "{}: nobody gets near it.",
 "{}: ninguém consegue abrir.": "{}: nobody can open it.",
-"{}: ninguém pisa nela.": "{}: nobody steps on it."
+"{}: ninguém pisa nela.": "{}: nobody steps on it.",
+"Selecione o tile da saída antes": "Select the tile of the exit first",
+"Ver no mapa": "See on the map",
+"Sai aqui": "Exit here"
 }

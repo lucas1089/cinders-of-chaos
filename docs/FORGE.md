@@ -225,6 +225,11 @@ A referência continua presa ao `OWN_ART`. O pedido só com texto passa por `gem
 O painel do editor confere o mapa com as regras do servidor, guarda em `server/tools/areaplan/world/extras/`, abre o Publicar e pede a montagem do mundo.
 O mapa vira um lugar da campanha com portal em uma cidade. Detalhes: `tools/forge/README.md` "Enviar mapa ao jogo (O1145)".
 
+#### 3.7.12 Mecanismos (O1147)
+
+O painel do editor dá função aos tiles: alavanca, parede que abre, baú, porta trancada, passagem secreta, armadilha e emboscada. Eles vão com o mapa enviado
+e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (O1147)".
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**

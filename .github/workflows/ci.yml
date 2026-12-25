@@ -3705,6 +3705,7 @@ jobs:
           python3 -I server/tools/campaign_shape_test.py   # the campaign's hunts are webs of rooms (O1110): spine, arms, loops, boss room, noise, copies
           python3 -I server/tools/campaign_spec_test.py   # the committed campaign world held to its rules without a build (O1085)
           python3 -I server/tools/world_extras.py check   # the maps sent from the Forge keep their rules (O1145)
+          python3 -I server/tools/map_mechs_test.py   # mechanisms of a sent map (O1147): every kind, each refusal, the chest's worth, from the map to the Lua the server reads
           python3 -I server/tools/world_extras_test.py   # a sent map joined to a campaign world (O1145): slot, portals, sign, houses, refusals
           python3 -I tools/forge/send_map_test.py   # the Forge's panel that sends a map (O1145): the server's audits, the way back, the world build
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops

@@ -4,16 +4,16 @@ the hunting gold, the move to the world, a map packed, joined and installed, and
 import copy
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, os.path.join(HERE, '..', '..', 'tools', 'ci')]
 import install_world as IW  # noqa: E402
 import map_mechs as MM  # noqa: E402
+import testskip  # noqa: E402
 import world_extras_test as XT  # noqa: E402
 
 X = XT.X
@@ -113,14 +113,12 @@ class World(unittest.TestCase):
                     'local c for _, m in ipairs(d.maps[1].mechs) do if m.k == "chest" then c = m end end '
                     'print(i.count, u, s, #i.walls, K.storage(cfg, c), K.taken(c, 12345), d.maps[1].mechs[4].need.take)')
             for lua in ('luajit', 'lua5.3'):
-                if shutil.which(lua):
+                if testskip.which(lua):
                     run = os.path.join(tmp, 'run.lua')
                     with open(run, 'w', encoding='utf-8') as f:
                         f.write(code)
                     got = subprocess.run([lua, run, lib], cwd=MM.DATA, capture_output=True, text=True)
                     self.assertEqual(got.stdout.split(), ['9', '6', '3', '1', str(7103500 + 12 * man['slot']), 'true', 'true'], got.stderr)
-                elif os.environ.get('CI'):
-                    self.fail('no %s' % lua)
 
     def test_an_untouched_map_has_no_mechs(self):
         with tempfile.TemporaryDirectory() as tmp:
