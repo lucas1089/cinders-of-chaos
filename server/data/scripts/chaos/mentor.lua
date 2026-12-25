@@ -1030,15 +1030,24 @@ xp.onGainExperience = function(player, source, exp, rawExp)
 end
 xp:register()
 
-local function lessDamage(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+if not ChaosManaShield or not ChaosManaShield.note then
+	dofile("data/scripts/chaos/manashield_core.lua")
+end
+
+-- viaMana: the onManaChange event, which gets the whole of a hit a mana shield takes and notes it (manashield_core.lua),
+-- so the health event leaves the rest of the same hit as it is
+local function lessDamage(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, viaMana)
 	if cfg.enabled and attacker and attacker:isMonster() and primaryType ~= COMBAT_HEALING then
 		local player = creature:getPlayer()
 		local ok, active = pcall(M.bonusFor, player, attacker)
-		if ok and active then
+		if ok and active and (viaMana or not ChaosManaShield.scaled(creature, attacker, "mentor")) then
 			local keep = 1 - cfg.bonus.damageTaken
 			primaryDamage = math.floor(primaryDamage * keep)
 			if secondaryType ~= COMBAT_HEALING then
 				secondaryDamage = math.floor(secondaryDamage * keep)
+			end
+			if viaMana then
+				ChaosManaShield.note(creature, attacker, "mentor", primaryDamage, primaryType, secondaryDamage, secondaryType)
 			end
 		end
 	end
@@ -1053,7 +1062,7 @@ health:register()
 
 local mana = CreatureEvent("ChaosMentorMana")
 function mana.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	return lessDamage(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+	return lessDamage(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, true)
 end
 mana:register()
 

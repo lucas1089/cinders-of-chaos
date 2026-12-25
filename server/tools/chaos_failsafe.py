@@ -17,6 +17,14 @@ hung engine. This adds, each part switched by /etc/chaos/failsafe.conf (KEY=VALU
                is on, `chaos_update.sh --rollback --now` in its own transient unit (the database is never touched by it).
                Never twice in a row: a second automatic rollback needs a newer update. Otherwise one loud alert per loop
                with the admin app path. While the database is down a crash loop never rolls back.
+               On the Linux kit (--kit DIR) the crashes are the lines of DIR/crashes/crashes.log, the update state is
+               chaos_kit_update.sh's (installed_at, prev_commit) and the rollback is its rollback (chaos-ctl.sh
+               update-rollback --foreground). Its start-server.sh gives up after 5 crashes in a row and ends cleanly, so
+               systemd leaves the unit stopped: that is a crash loop too, and without a rollback the unit is started
+               again, at most once an hour, with the alert. A server stopped by hand stays stopped, and nothing is done
+               while an update or a rollback runs. The unit is already stopped then, so a stop leaves no trace in
+               systemd: the chaos-ctl.sh commands that need the server down touch failsafe.hold beside --state, and
+               crashes older than that file start and roll back nothing.
   autoRollback on by default (owner 2026-12-02); failsafe-set autoRollback off turns it off.
   boot         once per boot (or the first run): every enabled chaos-* unit (timers; services that are not oneshot) and
                the database unit that is not active is started, and the run says which.
@@ -31,8 +39,9 @@ CHAOS_ALERT_WEBHOOK (the env file of the watchdog unit), in Portuguese.
 usage: python3 -I server/tools/chaos_failsafe.py status [--conf F] [--state F] [paths]
        python3 -I server/tools/chaos_failsafe.py set KEY VALUE [--conf F]
        python3 -I server/tools/chaos_failsafe.py run [--dry-run] [--conf F] [--state F] [paths]
-paths: --server DIR --log-dir DIR --backup-dir DIR --update-state FILE --repo DIR --logrotate FILE --unit UNIT
+paths: --server DIR --log-dir DIR --backup-dir DIR --update-state FILE --repo DIR --logrotate FILE --unit UNIT --kit DIR
 """
+import fcntl
 import gzip
 import json
 import os
@@ -57,15 +66,20 @@ RECENT_UPDATE = 2 * 3600
 DISK_ROTATE_EVERY = 3600
 DISK_ALERT_EVERY = 6 * 3600
 KEEP_ACTIONS = 30
+KIT_GIVES_UP = 5              # start-server.sh of the Linux kit: 5 crashes in a row and it ends
+KIT_START_EVERY = 3600
+KIT_STOP_AFTER = 300          # it stops the kit's services and the database after its last line, then the unit is inactive
 ROLLBACK_PATH = 'App admin: Comandos > Ações rápidas > Servidor > Versão do servidor > Mais > Voltar versão'
+KIT_ROLLBACK_PATH = 'App admin: Painel > Atualizar servidor > Mais > Voltar à versão anterior'
 PREFIX = 'Cinders of Chaos (failsafe): '
 ROTATED_RE = re.compile(r'^[A-Za-z0-9_.-]+\.log-\d{8}(-\d+)?$')
 CRASH_RE = re.compile(r'^crash-(\d{8}-\d{6})\.log$')
+KIT_CRASH_RE = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (exit code |gave up )')
 
 OPTS = {'--conf': '/etc/chaos/failsafe.conf', '--state': '/var/lib/chaos/watchdog.json', '--server': '/opt/chaos/server',
         '--log-dir': '/var/log/chaos', '--backup-dir': '', '--update-state': '/var/lib/chaos/deploy/state',
         '--repo': '/opt/chaos/repo', '--logrotate': '/etc/logrotate.d/chaos', '--unit': 'chaos-server',
-        '--log': ''}
+        '--log': '', '--kit': ''}
 
 
 # ------------------------------------------------------------------ settings and state
@@ -159,6 +173,18 @@ def read_update_state(path):
     return out
 
 
+def last_update(opts):
+    """(epoch, time as text, target) of the last installed update while it can be rolled back, else (None, '', '')."""
+    upd = read_update_state(opts['--update-state'])
+    if opts['--kit']:
+        # chaos_kit_update.sh: `time` and `status` are those of the last run, also of one that installed nothing
+        ok, text, target = upd.get('prev_commit'), upd.get('installed_at', ''), upd.get('target_commit', '')
+    else:
+        ok, text, target = upd.get('status') == 'deployed' and upd.get('previous'), upd.get('time', ''), upd.get('target', '')
+    at = local_epoch(text) if ok else None
+    return (at, text, target) if at is not None else (None, '', '')
+
+
 def local_epoch(text):
     try:
         return time.mktime(time.strptime(text.strip(), '%Y-%m-%d %H:%M:%S'))
@@ -230,13 +256,69 @@ class System:
                     pass
         return out
 
+    def kit_crashes(self, kit):
+        """(crash times, the time start-server.sh gave up or None) from the kit's crashes/crashes.log: one line a crash,
+        and one when it gave up, which counts only as the last line (a later crash means it was started again)."""
+        out, gave_up = [], None
+        try:
+            with open(os.path.join(kit, 'crashes', 'crashes.log'), 'rb') as f:
+                f.seek(0, os.SEEK_END)
+                f.seek(max(0, f.tell() - 65536))
+                lines = f.read().decode('utf-8', 'replace').splitlines()
+        except OSError:
+            return out, gave_up
+        for line in lines:
+            m = KIT_CRASH_RE.match(line)
+            t = local_epoch(m.group(1)) if m else None
+            if t is None:
+                continue
+            if m.group(2).startswith('gave'):
+                gave_up = t
+            else:
+                out.append(t)
+                gave_up = None
+        return out, gave_up
+
+    def stopped_at(self, unit):
+        """When the unit went inactive, or None (it never did since the boot)."""
+        try:
+            us = int(self.show(unit, 'InactiveEnterTimestampMonotonic').get('InactiveEnterTimestampMonotonic', '0'))
+        except ValueError:
+            return None
+        return time.time() - time.clock_gettime(time.CLOCK_MONOTONIC) + us / 1e6 if us else None
+
+    def update_running(self, state):
+        """An apply or a rollback of chaos_kit_update.sh holds the lock beside its state file."""
+        try:
+            with open(os.path.join(os.path.dirname(state), '.lock')) as f:
+                fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        except OSError:
+            pass
+        return False
+
+    def held_at(self, state):
+        """When chaos-ctl.sh last stopped the server or began work on it (failsafe.hold beside the state file), else 0."""
+        try:
+            return os.stat(os.path.join(os.path.dirname(state), 'failsafe.hold')).st_mtime
+        except OSError:
+            return 0
+
+    def rollback_kit(self, repo):
+        """chaos_kit_update.sh rollback with the settings of the machine (chaos-ctl.sh reads /etc/chaos/ctl.conf and
+        writes the update log), in a transient unit of its own as below."""
+        return self.transient([os.path.join(repo, 'server', 'deploy', 'chaos-ctl.sh'), 'update-rollback', '--foreground'])
+
     def rollback(self, repo, server, ulog):
         """chaos_update.sh --rollback --now in a transient unit of its own: the watchdog run ends long before it does and
         must not take it down, and the update script stops the watchdog timer while it works."""
-        cmd = ['systemd-run', '--unit=chaos-failsafe-rollback-%d' % int(time.time()), '--collect', '--no-block',
-               '-p', 'StandardOutput=append:' + ulog, '-p', 'StandardError=append:' + ulog,
-               os.path.join(repo, 'server', 'deploy', 'chaos_update.sh'), '--repo', repo, '--server', server,
-               '--rollback', '--now', '--yes']
+        return self.transient(['-p', 'StandardOutput=append:' + ulog, '-p', 'StandardError=append:' + ulog,
+                               os.path.join(repo, 'server', 'deploy', 'chaos_update.sh'), '--repo', repo, '--server', server,
+                               '--rollback', '--now', '--yes'])
+
+    def transient(self, args):
+        cmd = ['systemd-run', '--unit=chaos-failsafe-rollback-%d' % int(time.time()), '--collect', '--no-block'] + args
         if self.dry:
             print('dry run: would run ' + ' '.join(cmd))
             return True
@@ -421,48 +503,86 @@ class Run:
             st['crash_count'] = 0
             return
         limit, window = int(cfg['crashLoopCount']), int(cfg['crashLoopMinutes']) * 60
-        crashes = [t for t in self.sys.crash_times(os.path.join(self.opts['--log-dir'], 'crashes'))
-                   if t >= self.now - window]
+        kit = self.opts['--kit']
+        every, down = crash_records(self.sys, self.opts), self.kit_gave_up()
+        crashes = [t for t in every if t >= self.now - window]
         st['crash_count'] = len(crashes)
-        if len(crashes) < limit:
+        if len(crashes) < limit and not down:
             st['loop_alerted'] = False
             return
+        if kit and every and self.sys.held_at(self.opts['--state']) >= every[-1]:
+            return  # stopped or worked on by the owner since the last crash: it stays as they left it
+        if kit and self.sys.update_running(self.opts['--update-state']):
+            return  # the updater starts the server, checks it and rolls back by itself
+        fell = 'caiu %d vezes em %d min' % (len(crashes), window // 60)
+        if down:
+            fell = 'caiu %d vezes seguidas e ficou parado (o start-server.sh do kit desistiu)' % KIT_GIVES_UP
+            crashes, limit = every[-KIT_GIVES_UP:], min(limit, KIT_GIVES_UP)
         if not db_ok:
             if not st.get('loop_alerted'):
                 st['loop_alerted'] = True
                 self.note('o jogo caiu %d vezes em %d min com o banco fora do ar: sem voltar versão' % (len(crashes), window // 60),
                           alert=True)
             return
-        upd = read_update_state(self.opts['--update-state'])
-        ut = local_epoch(upd.get('time', '')) if upd.get('status') == 'deployed' and upd.get('previous') else None
+        way = KIT_ROLLBACK_PATH if kit else ROLLBACK_PATH
+        ut, when, target = last_update(self.opts)
         recent = ut is not None and self.now - ut <= RECENT_UPDATE
         since_update = [t for t in crashes if ut is not None and t >= ut]
         if recent and len(since_update) >= limit and on(cfg, 'autoRollback'):
             last = float(st.get('auto_rollback_at', 0))
             if last and ut <= last:
-                if not st.get('loop_alerted'):
+                again = self.start_kit() if down else ''
+                if again or not st.get('loop_alerted'):
                     st['loop_alerted'] = True
-                    self.note('o jogo continua caindo (%d vezes em %d min) e já houve uma volta automática: nenhuma outra. '
-                              'Veja o log. %s' % (len(crashes), window // 60, ROLLBACK_PATH), alert=True)
+                    self.note('o jogo continua caindo (%s) e já houve uma volta automática: nenhuma outra. '
+                              'Veja o log.%s %s' % (fell, again, way), alert=True)
                 return
-            ok = self.sys.rollback(self.opts['--repo'], self.opts['--server'],
-                                   os.path.join(self.opts['--log-dir'], 'update.log'))
-            st['auto_rollback_at'] = self.now
-            st['auto_rollback_from'] = upd.get('target', '')
-            st['loop_alerted'] = True
-            self.note('o jogo caiu %d vezes em %d min depois da atualização de %s: %s (o banco não é mexido; '
-                      'log: chaos-ctl.sh update-log)' % (len(since_update), window // 60, upd.get('time', '?'),
-                                                       'voltando à versão anterior' if ok else 'a volta automática NÃO começou'),
-                      alert=True)
-            return
-        if not st.get('loop_alerted'):
-            st['loop_alerted'] = True
-            if recent:
-                tail = ('volta automática desligada: se foi a atualização de %s, volte a versão. %s '
-                        '(ou: sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh rollback now)' % (upd.get('time', '?'), ROLLBACK_PATH))
+            if kit:
+                ok = self.sys.rollback_kit(self.opts['--repo'])
             else:
-                tail = 'nenhuma atualização nas últimas 2 horas: veja os registros em /var/log/chaos/crashes.'
-            self.note('ATENÇÃO: o jogo caiu %d vezes em %d min. %s' % (len(crashes), window // 60, tail), alert=True)
+                ok = self.sys.rollback(self.opts['--repo'], self.opts['--server'],
+                                       os.path.join(self.opts['--log-dir'], 'update.log'))
+            st['auto_rollback_at'] = self.now
+            st['auto_rollback_from'] = target
+            st['loop_alerted'] = True
+            again = self.start_kit() if down and not ok else ''
+            self.note('o jogo %s depois da atualização de %s: %s (o banco não é mexido; '
+                      'log: chaos-ctl.sh update-log)%s' % (fell, when,
+                                                         'voltando à versão anterior' if ok else 'a volta automática NÃO começou',
+                                                         again), alert=True)
+            return
+        again = self.start_kit() if down else ''
+        if again or not st.get('loop_alerted'):
+            st['loop_alerted'] = True
+            if recent and not on(cfg, 'autoRollback'):
+                tail = ('volta automática desligada: se foi a atualização de %s, volte a versão. %s '
+                        '(ou: sudo %s/server/deploy/chaos-ctl.sh %s)'
+                        % (when, way, self.opts['--repo'], 'update-rollback' if kit else 'rollback now'))
+            elif recent:
+                tail = ('nem todas as quedas são depois da atualização de %s: sem volta automática. Se foi ela, volte a versão. %s'
+                        % (when, way))
+            else:
+                tail = 'nenhuma atualização nas últimas 2 horas: veja os registros em %s.' % (
+                    os.path.join(kit, 'crashes', 'crashes.log') if kit else '/var/log/chaos/crashes')
+            self.note('ATENÇÃO: o jogo %s. %s%s' % (fell, tail, again), alert=True)
+
+    def kit_gave_up(self):
+        """The kit's start-server.sh gave up and the unit is stopped since then (a later stop by hand is the owner's)."""
+        if not self.opts['--kit']:
+            return False
+        gave_up = self.sys.kit_crashes(self.opts['--kit'])[1]
+        if gave_up is None or self.state(self.opts['--unit'])[1] not in ('inactive', 'failed'):
+            return False
+        stopped = self.sys.stopped_at(self.opts['--unit'])
+        return stopped is not None and -5 <= stopped - gave_up <= KIT_STOP_AFTER
+
+    def start_kit(self):
+        """Start the unit the kit gave up on, at most once an hour; what the alert says about it."""
+        if self.now - float(self.st.get('kit_start_at', 0)) < KIT_START_EVERY:
+            return ''
+        self.st['kit_start_at'] = self.now
+        self.sys.act('start', self.opts['--unit'])
+        return ' O jogo foi iniciado de novo (no máximo uma vez por hora).'
 
     # -- 4. boot
     def boot(self, db_ok):
@@ -529,6 +649,14 @@ class Run:
                       'Limpar sobras' % (', '.join(low), self.cfg['diskMinFreeMB']), alert=True)
 
 
+def crash_records(sysm, opts):
+    """The times of the unclean stops: the records of chaos_crashlog.sh and, on the Linux kit, the lines of its own file."""
+    out = list(sysm.crash_times(os.path.join(opts['--log-dir'], 'crashes')))
+    if opts['--kit']:
+        out += sysm.kit_crashes(opts['--kit'])[0]
+    return sorted(out)
+
+
 def disk_paths(opts):
     out = []
     for p in (opts['--server'], opts['--log-dir'], opts['--backup-dir'] or os.environ.get('CHAOS_BACKUP_DIR', '')
@@ -569,12 +697,12 @@ def status_lines(sysm, cfg, st, opts):
     out.append('crash_minutes=%s' % cfg['crashLoopMinutes'])
     now = time.time()
     window = int(cfg['crashLoopMinutes']) * 60
-    out.append('crashes_window=%d' % len([t for t in sysm.crash_times(os.path.join(opts['--log-dir'], 'crashes'))
-                                         if t >= now - window]))
+    out.append('crashes_window=%d' % len([t for t in crash_records(sysm, opts) if t >= now - window]))
     upd = read_update_state(opts['--update-state'])
-    ut = local_epoch(upd.get('time', '')) if upd.get('status') == 'deployed' and upd.get('previous') else None
+    ut = last_update(opts)[0]
     out.append('update_recent=' + ('yes' if ut is not None and now - ut <= RECENT_UPDATE else 'no'))
-    out.append('update_time=' + upd.get('time', ''))
+    out.append('update_time=' + upd.get('installed_at' if opts['--kit'] else 'time', ''))
+    out.append('kit=' + opts['--kit'])
     out.append('last_auto_rollback=' + (time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(float(st['auto_rollback_at'])))
                                         if st.get('auto_rollback_at') else 'never'))
     dbu = ''

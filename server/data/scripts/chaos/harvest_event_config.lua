@@ -12,7 +12,7 @@ C.enabled = true
 
 -- the window (server time, both days included; from after to = a window over the new year). /harvest on | off |
 -- auto (gamemasters) and the admin panel's Events > Haunted Harvest (also the admin app's remote commands) force it
--- open or shut until set back to auto (a global storage: it survives restarts).
+-- open or shut until set back to auto (kept in server_config, keptAs: it survives restarts).
 C.window = {from = {month = 10, day = 25}, to = {month = 11, day = 5}}
 C.tickSeconds = 60 -- the open / shut check and the city portals
 C.staffGroup = 4 -- /harvest status; on / off / auto need the economy group (5) like the other world switches
@@ -23,6 +23,7 @@ C.switchGroup = 5
 -- global storage 7102810: the forced state (0 = the window decides, 1 = open, 2 = shut)
 C.storage = {day = 7102800, pumpkinCandy = 7102801, bossDay = 7102802}
 C.globalStorage = {force = 7102810}
+C.keptAs = {force = "chaos_event_harvest"} -- its server_config row (Chaos.keepValue)
 
 -- action ids 47720 - 47729: the Harvest Portals next to the temples (cityportals kind "harvest"), the ground under the
 -- crypt seal and under the ritual circle (harvest_event.lua sets them at startup)

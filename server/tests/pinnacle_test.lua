@@ -620,7 +620,7 @@ ok(titleSources.pinnacle, "the title source is registered")
 local a = newPlayer(1, 2500)
 registry.ChaosPinnacleLogin.onLogin(a)
 ok(a.events.ChaosPinnacleLogout and a.events.ChaosPinnacleModal, "login registers the logout and the modal events")
-ok(PN._wrapRift ~= nil and ChaosAscended.onRiftSealed == PN._wrapRift, "the rift hook is wrapped")
+ok(ChaosWrapChain.has(ChaosAscended.onRiftSealed, "pinnacle"), "the rift hook is wrapped")
 local plain = {}
 PN.setFocus(a, 2)
 eq(PN.focus(a), 2, "the focus is stored")
@@ -654,7 +654,7 @@ eq(fragOf(none, 1, 2) + fragOf(none, 2, 2) + fragOf(none, 3, 2) + fragOf(none, 4
 
 -- ---- the waystone hook (O666): a guarded call, nothing without it
 eq(PN.wrapHooks() and 1 or 0, 0, "nothing new to wrap yet")
-ok(PN._wrapWaystone == nil, "no waystone hook without ChaosWaystoneTiers.onRunCleared")
+ok(ChaosWaystoneTiers.onRunCleared == nil, "no waystone hook without ChaosWaystoneTiers.onRunCleared")
 ChaosWaystoneTiers.onRunCleared = function(...) waystoneCalls[#waystoneCalls + 1] = {...} return "kept" end
 local _, wrapped = PN.wrapHooks()
 ok(wrapped, "the waystone hook is wrapped once it exists")

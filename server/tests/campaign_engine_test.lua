@@ -960,6 +960,7 @@ registry.ChaosCampaignLogout.onLogout(W)
 do
 	X.accounts[91] = {done = false, at = os.time()}
 	local R = mkPlayer("Reacher", 91, {x = 605, y = 605, z = 7})
+	check(X.sealedAt(R, R.pos), "a proposed hunt in a sealed chapter is unavailable")
 	globals.ChaosCampaignWatch.onThink()
 	check(R.pos.x == 210 and R.pos.y == 210, "on foot into a sealed chapter: back to the last zone of the act before")
 	local named = false
@@ -968,6 +969,7 @@ do
 	end
 	check(named, "the refusal names the boss that opens it")
 	R.storage[actBit] = 3 -- the campaign's two acts done
+	check(not X.sealedAt(R, Position(605, 605, 7)), "the same hunt opens after the boss")
 	R.pos = Position(605, 605, 7)
 	globals.ChaosCampaignWatch.onThink()
 	check(R.pos.x == 605 and R.pos.y == 605, "an open chapter keeps the character")
@@ -1031,6 +1033,22 @@ do
 		p.pos = Position(1, 1, 7)
 	end
 	eq(z1.name .. "|" .. a1.name .. "|" .. city.name, "Campos de Varn|Ato I|O Mirante", "the world's names are not touched")
+end
+-- ---------------------------------------------------------------- a /reload scripts
+-- every script file runs again and no startup event does: the room portals and the waypoint stones of the startup stay
+do
+	local realOpen, realDofile, DATA = io.open, dofile, "data/lib/chaos_campaign.lua"
+	io.open = function(p, m) return realOpen(p == DATA and file or p, m) end
+	dofile = function(p) return realDofile(p == DATA and file or p) end
+	dofile("data/scripts/chaos/campaign.lua")
+	io.open, dofile = realOpen, realDofile
+	eq(#X.stones, 1, "after a reload: the waypoint stone is known")
+	local r = mkPlayer("Reload", 92, {x = 52, y = 53, z = 7})
+	stepOn(r, {x = 52, y = 52, z = 7}, {x = 52, y = 53, z = 7}, 47130)
+	check(r.pos.x == 100 and r.pos.y == 100, "after a reload: the room portal leads to its zone (" .. r.pos.x .. "," .. r.pos.y .. ")")
+	r.pos = Position(stone.x + 1, stone.y, 7)
+	registry.ChaosCampaignExtended.onExtendedOpcode(r, 131, {action = "go", data = {z = "z1"}})
+	check(sent[#sent].data.ok == true and r.pos.x == 100, "after a reload: travel from the stone (" .. tostring(sent[#sent].data.text) .. ")")
 end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))

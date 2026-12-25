@@ -253,10 +253,22 @@ p = hit(low, m1000, boosted - 200, COMBAT_PHYSICALDAMAGE)
 eq(p, boosted - 200, "the rest of the same hit is not scaled again")
 p = hit(low, m1000, 1000, COMBAT_PHYSICALDAMAGE)
 eq(p, boosted, "the next hit is scaled again")
--- a stale mark (another millisecond) does not skip a later hit
+-- the clock may tick between the two events of one engine call: still the same hit
 clock = clock + 1
 manaHit(low, m1000, 1000, COMBAT_PHYSICALDAMAGE)
-clock = clock + 5
+clock = clock + 1
+p = hit(low, m1000, boosted - 200, COMBAT_PHYSICALDAMAGE)
+eq(p, boosted - 200, "the rest of the same hit one millisecond later is not scaled again")
+-- a later mana event (a raid, a Trial) raised a hit the mana could have paid here: all the mana is gone, so the rest that
+-- reaches the health is of the same hit
+local edge = player({mana = 5000})
+manaHit(edge, m1000, 1000, COMBAT_PHYSICALDAMAGE)
+edge.mana = 0
+p = hit(edge, m1000, 900, COMBAT_PHYSICALDAMAGE)
+eq(p, 900, "raised by a later mana event: the rest is not scaled again")
+-- a stale mark does not skip a later hit
+manaHit(low, m1000, 1000, COMBAT_PHYSICALDAMAGE)
+clock = clock + 11
 p = hit(low, m1000, 1000, COMBAT_PHYSICALDAMAGE)
 eq(p, boosted, "a stale mana mark does not skip a later hit")
 -- mana drain and PvP through the mana event: unchanged

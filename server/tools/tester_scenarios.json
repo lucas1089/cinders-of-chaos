@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 103,
   "out": 27,
-  "passive": 145,
+  "passive": 146,
   "place": 15,
   "staff": 24
  },
@@ -17831,6 +17831,16 @@
     "/hideout"
    ]
   },
+  "hit_rules": {
+   "files": [
+    "berserker_combat.lua",
+    "thief_combat.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "hitcap": {
    "files": [
     "monster_tiers.lua"
@@ -18734,7 +18744,8 @@
   },
   "prizes": {
    "files": [
-    "prizes.lua"
+    "prizes.lua",
+    "roulette_belt.lua"
    ],
    "kind": "passive",
    "opcodes": [],
@@ -19908,7 +19919,11 @@
    "talkactions": []
   },
   "wrapchain": {
-   "files": [],
+   "files": [
+    "gems.lua",
+    "new_spells_ranger.lua",
+    "wrapchain.lua"
+   ],
    "kind": "passive",
    "opcodes": [],
    "talkactions": [],

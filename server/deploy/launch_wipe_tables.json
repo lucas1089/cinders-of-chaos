@@ -1054,13 +1054,17 @@
    "reason": "state rows of the beta world go (section 9 step 5) and cursors into wiped tables; migration and index rows stay",
    "delete_like": [
     "chaos_season_%",
-    "chaos_worldbuff_%"
+    "chaos_worldbuff_%",
+    "chaos_event_%"
    ],
    "delete_in": [
     "chaos_community_override",
     "chaos_leaderboard_reset",
+    "chaos_records_reset",
+    "chaos_coins_rolled_season",
     "chaos_pvp_season_done",
     "chaos_tower_season_done",
+    "chaos_greater_rift_season_done",
     "chaos_guild_siege_seen"
    ],
    "set_rows": {

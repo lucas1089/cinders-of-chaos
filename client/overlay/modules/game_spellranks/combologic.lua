@@ -3,7 +3,7 @@
 -- id = the row of spell_combos_config.lua, n = its English name (the pt-BR text is client_chaos_locale/pt_br.lua, key = the English name),
 -- x y z = the tile of the target that took the hit. This file turns the message into what to draw (a short label over the tile in the
 -- colour of the combo, ChaosComboLogic.clean), says which of the two chimes to play, and throttles a flood (ChaosComboLogic.gate).
--- Design: docs/SPELL_UPGRADES.md 4.4. No UI calls here; spellranks.lua draws it with the engine's animated text and plays the sound.
+-- Design: docs/SPELL_UPGRADES.md 4.4. No UI calls here; spellranks.lua draws it with the engine's static text and plays the sound.
 -- Plain Lua 5.1 / LuaJIT / 5.3, no globals but ChaosComboLogic.
 
 ChaosComboLogic = ChaosComboLogic or {}
@@ -11,7 +11,7 @@ local C = ChaosComboLogic
 
 -- the combos by id (spell_combos_config.lua rows; combologic_test.lua holds the ids and kinds equal when run from the repo root).
 -- kind: reaction (an element pair, the high chime) or signature (a class combo or the heal combo, the low chime). color: the 8-bit
--- palette colour of the engine's animated text (the same palette as the damage numbers: skyblue 143, lightblue 35, purple 154,
+-- palette colour (C.hex makes it the text the engine reads; the same palette as the damage numbers: skyblue 143, lightblue 35, purple 154,
 -- electric purple 155, light green 30, yellow 210, orange 198, pastel red 194)
 C.COMBOS = {
   steam_burst = { kind = 'reaction', color = 143 },
@@ -31,7 +31,7 @@ C.COMBOS = {
 C.DEFAULT_COLOR = 215   -- an id the client does not know: white
 C.DEFAULT_KIND = 'signature'
 
--- how long a label stays (ms): the engine's animated text has its own time; this is the throttle window for the same combo on one tile
+-- how long a label stays (ms), and the throttle window for the same combo on one tile
 C.LABEL_MS = 800
 -- two labels closer than this are one (a flood guard; the server already pauses 1.2 s between the combos of a player)
 C.MIN_GAP_MS = 200
@@ -65,6 +65,13 @@ function C.clean(data)
   local kind = row and row.kind or C.DEFAULT_KIND
   return { id = id, name = name, kind = kind, color = row and row.color or C.DEFAULT_COLOR, pos = { x = x, y = y, z = z },
     sound = C.SOUND_DIR .. C.SOUNDS[kind] .. '.ogg' }
+end
+
+-- the 8-bit palette colour as '#RRGGBB' (the engine's Color::from8bit); white for a number outside the palette
+function C.hex(color)
+  color = int(color)
+  if not color or color < 0 or color > 215 then color = C.DEFAULT_COLOR end
+  return string.format('#%02X%02X%02X', math.floor(color / 36) % 6 * 51, math.floor(color / 6) % 6 * 51, color % 6 * 51)
 end
 
 -- the text over the target: the name through tr(), never more than the name (the translation is the English key's pt-BR)

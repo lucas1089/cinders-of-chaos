@@ -1731,7 +1731,16 @@ function mdeath.onDeath(creature, corpse, killer, mostDamageKiller)
 end
 mdeath:register()
 
--- the player's side: monster damage scaling, wards, Stoneskin, Frailty, Thornmail, Withering, the lethal catch
+-- what a monster of the player's run hits for: the room's escalation x its pace factor (nil: not one of the run's)
+local function monsterHitMult(run, attacker)
+	if not run or not run.esc or not attacker or X.monsterRun[attacker:getId()] ~= run then
+		return nil
+	end
+	return run.esc.damage * (X.monsterDamage[attacker:getId()] or 1)
+end
+
+-- the player's side: monster damage scaling, wards, Stoneskin, Frailty, Thornmail, Withering, the lethal catch. A hit a
+-- mana shield took was scaled by the mana event already (manashield.lua): the rest is left as it is.
 local phit = CreatureEvent("ChaosDescentPlayerHit")
 function phit.onHealthChange(creature, attacker, pd, pt, sd, st, origin)
 	local run = X.runOf[creature:getId()]
@@ -1751,8 +1760,8 @@ function phit.onHealthChange(creature, attacker, pd, pt, sd, st, origin)
 	end
 	local fromMonster = attacker and X.monsterRun[attacker:getId()] == run
 	local p, s = math.abs(pd), (st == COMBAT_HEALING) and 0 or math.abs(sd)
-	if fromMonster and run.esc then
-		local k = run.esc.damage * (X.monsterDamage[attacker:getId()] or 1)
+	local k = monsterHitMult(run, attacker)
+	if k and not (ChaosManaShield and ChaosManaShield.scaled(creature, attacker, "descent")) then
 		p, s = math.floor(p * k), math.floor(s * k)
 	end
 	local total = p + s
@@ -1804,6 +1813,18 @@ function phit.onHealthChange(creature, attacker, pd, pt, sd, st, origin)
 	return signed(p, pd), pt, (st == COMBAT_HEALING) and sd or signed(s, sd ~= 0 and sd or pd), st
 end
 phit:register()
+
+-- the mana shield part of the hit (manashield.lua): the same factor
+if not ChaosManaShield or not ChaosManaShield.provide then
+	dofile("data/scripts/chaos/manashield_core.lua")
+end
+ChaosManaShield.provide("descent", {
+	hit = function(player, attacker, amount)
+		local run = X.runOf[player:getId()]
+		local k = run and stateOf(run, player:getId()) and monsterHitMult(run, attacker)
+		return k and math.floor(amount * k) or nil
+	end
+})
 
 -- the safety net: whatever got past the hit event (another script raising the damage, a hit without origin)
 local prepare = CreatureEvent("ChaosDescentPrepareDeath")
@@ -2213,14 +2234,28 @@ end
 login:type("login")
 login:register()
 
+-- no logout in a fight: an event of its own that runs before every clean-up, not on a closing server (raid.lua has the
+-- reasons; tests/logout_events_test.lua)
+local stay = CreatureEvent("AAChaosDescentLogoutGate")
+function stay.onLogout(player)
+	local state = Game.getGameState and Game.getGameState()
+	if state ~= nil and (state == GAME_STATE_CLOSED or state == GAME_STATE_SHUTDOWN) then
+		return true
+	end
+	local run = X.runOf[player:getId()]
+	if run and run.state == "fight" and inCombat(player) then
+		player:sendCancelMessage(Chaos.t(player, "You cannot leave the Descent while you are in a fight."))
+		return false
+	end
+	return true
+end
+stay:type("logout")
+stay:register()
+
 local logout = CreatureEvent("ChaosDescentLogout")
 function logout.onLogout(player)
 	local run = X.runOf[player:getId()]
 	if run then
-		if inCombat(player) and run.state == "fight" then
-			player:sendCancelMessage(Chaos.t(player, "You cannot leave the Descent while you are in a fight."))
-			return false
-		end
 		removePlayer(run, player:getId(), "logout")
 	end
 	return true

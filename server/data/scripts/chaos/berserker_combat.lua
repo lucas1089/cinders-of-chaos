@@ -8,8 +8,9 @@
 --     the hit. The spell adds a condition (CONDITION_ATTRIBUTES, sub id Chaos.classes.subId.bloodrage): the spells
 --     and this file run in different Lua states, the condition is the state both see.
 -- The cleave strikes are dealt with origin ORIGIN_NONE inside a guard flag, so they get no Rage of their own and
--- never cleave again. Extra hits of the passive tree keystones (ChaosKeystones.depth > 0) get no Rage either: they
--- are shares of a hit that had it.
+-- never cleave again; the engine runs no event of the struck monster for them, so they ask ChaosHitRules what it takes
+-- (a boss immune while its adds live: nothing). Extra hits of the passive tree keystones (ChaosKeystones.depth > 0) get
+-- no Rage either: they are shares of a hit that had it.
 
 if not ChaosClasses then
 	dofile("data/scripts/chaos/classes.lua")
@@ -20,6 +21,9 @@ end
 local C = ChaosClasses
 if not ChaosAttackRate then
 	dofile("data/scripts/chaos/attack_rate_core.lua")
+end
+if not ChaosHitRules then
+	dofile("data/scripts/chaos/hit_rules_core.lua")
 end
 -- at most ChaosAttackRate limits[key] triggers per second per player (O426, the 3 attacks per second cap)
 local function arGate(pid, key)
@@ -72,9 +76,10 @@ local function cleave(playerId, ids, amount, ctype)
 	end
 	for _, id in ipairs(ids) do
 		local target = Creature(id)
-		if target and target:getHealth() > 0 then
+		local dmg = target and target:getHealth() > 0 and ChaosHitRules.taken(target, player, amount) or 0
+		if dmg > 0 then
 			scripted = true
-			local ok, err = pcall(doTargetCombat, player, target, ctype or COMBAT_PHYSICALDAMAGE, -amount, -amount,
+			local ok, err = pcall(doTargetCombat, player, target, ctype or COMBAT_PHYSICALDAMAGE, -dmg, -dmg,
 				CONST_ME_DRAWBLOOD, ORIGIN_NONE)
 			scripted = false
 			if not ok then

@@ -121,7 +121,10 @@ dofile("data/scripts/chaos/firsthour.lua")
 local F = ChaosFirstHour
 assert(events.ChaosFirstHourLogin and events.ChaosFirstHourAdvance and events.ChaosFirstHourStartup)
 events.ChaosFirstHourStartup.onStartup()
-assert(ChaosNewPlayer.firstHourWrapped, "the welcome is wrapped")
+assert(ChaosWrapChain.has(ChaosNewPlayer.showWelcome, "firsthour"), "the welcome is hooked")
+ChaosNewPlayer.showWelcome = function() return true end -- a /reload of newplayer.lua: the timer of wrapchain.lua hooks it again
+ChaosWrapChain.refresh()
+assert(ChaosWrapChain.has(ChaosNewPlayer.showWelcome, "firsthour"), "the welcome is hooked again after a reload")
 
 -- a veteran: everything marked, nothing said
 local vet = mkPlayer(1, 300)

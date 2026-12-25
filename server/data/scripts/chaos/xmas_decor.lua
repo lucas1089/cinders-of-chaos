@@ -16,6 +16,9 @@
 -- config.lua chaosClientPair is below cfg.pair (93): the older clients have no such items.
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (Chaos and Chaos.keepValue) then
+	dofile("data/scripts/chaos/chaos_constants.lua")
+end
 if not ChaosXmasDecorCore then
 	dofile("data/scripts/chaos/xmas_decor_core.lua")
 end
@@ -53,8 +56,7 @@ X.placed = X.placed or false
 X.count, X.skipped = X.count or 0, X.skipped or 0
 
 local function force()
-	local v = Game.getStorageValue(cfg.globalStorage.force)
-	return (type(v) == "number" and v >= 0) and v or 0
+	return Chaos.keptValue(cfg.globalStorage.force, cfg.keptAs.force)
 end
 
 local function flag(tile, name)
@@ -196,7 +198,7 @@ function X.setForce(text)
 	if not v then
 		return nil, "use: /natal status | on | off | auto"
 	end
-	Game.setStorageValue(cfg.globalStorage.force, v)
+	Chaos.keepValue(cfg.globalStorage.force, cfg.keptAs.force, v)
 	X.tick(false)
 	return X.status()
 end

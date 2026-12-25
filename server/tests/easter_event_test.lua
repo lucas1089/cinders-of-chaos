@@ -625,6 +625,8 @@ drop(newMonster(305), corpse(k1))
 eq(#ground["500:500:7"], 1, "a miss")
 
 -- the boss
+local restart = dofile("tests/lib/restart.lua")
+restart.disk()
 math.random = function(a, b) if b then return a + 1 <= b and a + 1 or a end return 0 end -- band 2, the first hunt
 local bossDay = E.dayKey(cfg, now)
 now = E.civilDays(2027, 3, 22) * 86400 + 20 * 3600 + 50 * 60 -- 17:50 Brasilia on the 22nd
@@ -641,6 +643,14 @@ eq(gstorages[cfg.globalStorage.bossDay], E.dayKey(cfg, now), "the day stored")
 eq(X.damageMultOf(boss), cfg.boss.bands[2].damage, "its band's damage")
 eq(X.damageMultOf({getId = function() return 1 end}), 1, "nothing for another monster")
 check(sent[#sent].text:find("hatched at Mid", 1, true) ~= nil, "the hatch is broadcast")
+-- a crash in the middle of the fight takes the egg with it: it hatches again
+do
+	restart.forget(gstorages)
+	X.boss = nil
+	globals.ChaosEasterTick.onThink(1000)
+	boss = X.boss and monsters[X.boss.cid]
+	check(boss ~= nil, "a restart in the middle of the fight: the egg hatches again")
+end
 -- killed by two players: the bonus once a day
 local h1, h2 = newPlayer(11, 110, 500), newPlayer(12, 120, 500)
 boss.damage = {[11] = {total = 100}, [12] = {total = 50}}
@@ -653,6 +663,9 @@ eq(h1.items[cfg.egg], cfg.boss.bonusEggs, "once a day")
 now = now + 120
 globals.ChaosEasterTick.onThink(1000)
 eq(X.boss, nil, "not again the same day")
+restart.forget(gstorages)
+globals.ChaosEasterTick.onThink(1000)
+eq(X.boss, nil, "slain: not again the same day after a restart either")
 -- the next day: the egg crumbles after its time
 now = now + 86400 - 120
 globals.ChaosEasterTick.onThink(1000)
@@ -660,6 +673,7 @@ check(X.boss ~= nil, "the next day's egg")
 now = now + cfg.boss.stayMinutes * 60
 globals.ChaosEasterTick.onThink(1000)
 eq(X.boss, nil, "crumbles after its time")
+eq(tonumber(restart.rows["chaos_event_easter_boss"]), E.dayKey(cfg, now), "a crumbled egg is over for the day too")
 eq(sent[#sent].text, cfg.messages.crumbled, "told")
 math.random = realRandom
 
@@ -716,6 +730,8 @@ check(found2, "the end is broadcast")
 local lo = newPlayer(30, 300, 500, {eggs = 40})
 local gold = X.convert(lo, now)
 eq(gold, 0, "forced shut inside the window: the eggs wait")
+restart.forget(gstorages)
+eq(X.force(), 2, "/pascoa off holds after a restart")
 now = E.civilDays(2027, 4, 6) * 86400 + 12 * 3600
 gstorages[cfg.globalStorage.force] = 0
 gold = X.convert(lo, now)

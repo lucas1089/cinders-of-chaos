@@ -350,4 +350,14 @@ eq(orb.removed, false, "an orb is never sold (ChaosPouches.neverSell)")
 ChaosPouches = nil
 assert(callback("onDropLoot", 4) == nil, "no loot pouch callback at index 4 any more")
 
+-- a /reload scripts loads gentledeath.lua, guild_hall.lua, pact.lua and potions.lua before this file: the services they put
+-- in the table stay (Eternal Blessing, the Everfull upgrades, the Guild Stash tab and the Pact said "This offer cannot be bought.")
+local foreign, ownStamina = {check = function() end, apply = function() return true end}, S.services.stamina
+S.services.eternalBlessing = foreign
+dofile("data/scripts/chaos/shop_services.lua")
+S = ChaosShopServices
+assert(S.services.eternalBlessing == foreign, "after a reload: a service of another file stays")
+assert(S.services.stamina and S.services.stamina ~= ownStamina, "after a reload: the services of this file are the new ones")
+eq(S.check(seller, {kind = "service", service = "eternalBlessing"}), nil, "after a reload: the offer can be bought")
+
 print("shop_services_test: ok")

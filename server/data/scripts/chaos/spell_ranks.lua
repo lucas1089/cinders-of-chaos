@@ -12,7 +12,8 @@
 --   after (patch_base_events.py), so `exp` already holds them. The kill's base experience is rebuilt the way xpcap.lua does it
 --   (ChaosXpCap.baseOf: rawExp x the monster level factor x the stage x the tier x the pace curve), never `exp`. This is A1 of
 --   the design, corrected. The callback never changes the experience.
--- * SP are kept in memory as fractions, written to the storage block at most every flushSeconds and at logout. The rank is stored
+-- * SP are kept in memory as fractions, written to the storage block at most every flushSeconds, at logout, at a rank-up and at the
+--   character's death (the engine runs no onLogout there and saves the character right after the death event). The rank is stored
 --   packed (core P.pack) so any Lua state reads it. The account echo is the table chaos_spell_ranks.
 -- * `enabled = false` (the shipped state): everything above runs, nothing a player feels changes (data/lib/chaos_spell_ranks.lua
 --   answers 1 to every factor). With `enabled = true`: the rank factor on spell hits and heals (passivetree_effects.lua), the cost and
@@ -23,7 +24,7 @@
 --   server -> client  state {on, v, s = [[spell id, rank, SP into the rank, SP the next rank costs], ...]}  (spells with SP only)
 --                     rank {s = [[spell id, rank, into, cost]]}  at a rank-up, with the switch on (phase 6: the client polls `open` rarely)
 --                     forms {v, f}, pick {...} (spell_forms.lua), combo {id, n, x, y, z} (spell_combos.lua, phase 6)
--- Assumed engine API (TFS 1.4.2): CreatureEvent login/logout/extendedopcode, EventCallback onGainExperience, GlobalEvent
+-- Assumed engine API (TFS 1.4.2): CreatureEvent login/logout/death/extendedopcode, EventCallback onGainExperience, GlobalEvent
 -- startup/think, TalkAction, Player:get/setStorageValue/getAccountId/getLevel/sendTextMessage, Creature:getMaxHealth/getMaster,
 -- db.query/asyncQuery/storeQuery. Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
@@ -221,6 +222,11 @@ function R.load(player)
 	return st
 end
 
+local function writeSp(player, st, sid)
+	player:setStorageValue(spKey(sid), floor(st.sp[sid] * cfg.spUnit + 0.5))
+	st.dirty[sid] = nil
+end
+
 -- write the SP that changed
 function R.flush(player, st)
 	st = st or R.players[player:getId()]
@@ -228,8 +234,7 @@ function R.flush(player, st)
 		return
 	end
 	for sid in pairs(st.dirty) do
-		player:setStorageValue(spKey(sid), floor(st.sp[sid] * cfg.spUnit + 0.5))
-		st.dirty[sid] = nil
+		writeSp(player, st, sid)
 	end
 end
 
@@ -242,6 +247,7 @@ end
 local function rankUp(player, st, sid, newRank)
 	st.rank[sid] = newRank
 	writeRank(player, sid, newRank)
+	writeSp(player, st, sid) -- the login reads the rank from the SP: both are stored together
 	bestOfWeights(st)
 	local name = R.catalog[sid].name
 	if Chaos.t then
@@ -464,6 +470,7 @@ end
 local login = CreatureEvent("ChaosSpellRanksLogin")
 function login.onLogin(player)
 	player:registerEvent("ChaosSpellRanksLogout")
+	player:registerEvent("ChaosSpellRanksDeath")
 	player:registerEvent("ChaosSpellRanksExtended")
 	try("login", R.load, player)
 	return true
@@ -482,6 +489,15 @@ function logout.onLogout(player)
 end
 logout:type("logout")
 logout:register()
+
+-- a death runs no onLogout: the SP of the last seconds are written here, R.tick drops the state
+local death = CreatureEvent("ChaosSpellRanksDeath")
+function death.onDeath(creature)
+	try("death", R.flush, creature)
+	return true
+end
+death:type("death")
+death:register()
 
 local ext = CreatureEvent("ChaosSpellRanksExtended")
 function ext.onExtendedOpcode(player, opcode, buffer)
@@ -516,7 +532,7 @@ function R.tick(t)
 		if player then
 			R.flush(player, st)
 		else
-			R.players[pid] = nil
+			R.players[pid], R.heals[pid] = nil, nil
 		end
 	end
 end

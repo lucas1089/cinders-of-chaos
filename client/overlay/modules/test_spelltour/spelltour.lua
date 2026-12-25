@@ -110,8 +110,7 @@ local function login(nextFn)
   waitFor(function() return not (fs and fs.blocking and fs.blocking()) end, 60000, function()
     EnterGame.doLogin(cfg.account, cfg.password)
     waitFor(function()
-      return (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or
-        (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
+      return (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
     end, 120000, function()
       log('character list shown')
       nextFn()
@@ -127,9 +126,10 @@ end
 
 local function enter(nextFn)
   if not g_game.isOnline() then
-    local i = L.pickCharacter(characterNames(), cfg.character) or 1
-    if CharSelect and CharSelect.select then pcall(CharSelect.select, i, true) end
-    if CharSelect and CharSelect.play then CharSelect.play() else CharacterList.doLogin() end
+    local names = characterNames()
+    local cs = modules.client_chaos_charselect and modules.client_chaos_charselect.CharSelect -- sandboxed: never in _G
+    if cs and cs.choose then pcall(cs.choose, names[L.pickCharacter(names, cfg.character) or 1]) end
+    CharacterList.doLogin()
   end
   waitFor(function() return me() ~= nil end, 120000, function()
     later(6000, function()
@@ -444,14 +444,8 @@ function T.init()
   end
   connect(g_game, {onSpellCooldown = castCooldown})
   log(('armed: account %s, class %s, at most %d s of film'):format(cfg.account, cfg.class, cfg.seconds))
-  -- game_chaosspells and game_spellranks are sandboxed: their data tables live in modules.<name>, not in _G, where the logic reads them
-  local mods = rawget(_G, 'modules') or {}
-  for name, key in pairs({game_chaosspells = 'ChaosSpellData', game_spellranks = 'ChaosFormsData', client_chaos_locale = 'ChaosLocale'}) do
-    local value = mods[name] and mods[name][key]
-    if rawget(_G, key) == nil and value ~= nil then rawset(_G, key, value) end
-  end
-  if rawget(_G, 'ChaosSpellData') == nil then log('no spell data: game_chaosspells not loaded') end
-  if rawget(_G, 'ChaosFormsData') == nil then log('no Forms data: game_spellranks not loaded') end
+  if L.spellData() == nil then log('no spell data: game_chaosspells not loaded') end
+  if L.formsData() == nil then log('no Forms data: game_spellranks not loaded') end
   -- the login, the set-up, the film and the outro: the client leaves by itself when a step never came (the script cuts it first)
   later((cfg.seconds + 900) * 1000, function() T.finish('watchdog', false) end)
   later(8000, function() login(function() enter(tour) end) end)

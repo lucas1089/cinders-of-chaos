@@ -54,8 +54,9 @@ local M = cfg.messages
 ChaosCampaign = ChaosCampaign or {}
 local X = ChaosCampaign
 X.config = cfg
-X.portals = {} -- key(position) -> zone of a city portal room portal
-X.stones = {} -- {pos, city}
+-- filled by X.setup at startup; a script reload runs no startup, so it keeps them
+X.portals = X.portals or {} -- key(position) -> zone of a city portal room portal
+X.stones = X.stones or {} -- {pos, city}
 X.accounts = X.accounts or {} -- account id -> {done, at}
 X.busy = X.busy or {}
 
@@ -161,6 +162,13 @@ function X.accountDone(player)
 	local done = rows ~= nil and #rows > 0
 	X.accounts[acc] = {done = done, at = now}
 	return done
+end
+
+-- Use the same check for a proposed destination and for a character already there.
+function X.sealedAt(player, at)
+	if X.active() then
+		return K.sealedHere(X.idx, at, function() return actMask(player) end, function() return X.accountDone(player) end)
+	end
 end
 
 local function say(player, ok, text, ...)
@@ -1270,8 +1278,7 @@ function X.watch()
 	X.atStart = X.atStart or {}
 	for _, player in ipairs(Game.getPlayers() or {}) do
 		-- O1052: a character inside a post-campaign zone it may not enter yet (on foot from the zone before) goes back
-		local sz, sboss, back = K.sealedHere(X.idx, player:getPosition(), function() return actMask(player) end,
-			function() return X.accountDone(player) end)
+		local sz, sboss, back = X.sealedAt(player, player:getPosition())
 		if sz then
 			player:teleportTo(back and P(back) or player:getTown():getTemplePosition(), true)
 			say(player, false, M.sealed, sboss or "?")

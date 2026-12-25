@@ -237,6 +237,20 @@ for _, m in ipairs(b1.mods) do
 		check(true, "")
 	end
 end
+do
+	local full, missing = 0, 0
+	for seed = 1, 400 do
+		local offer = P.build(cfg, hunts, 450, seed, 3, 0)
+		if #offer.mods == cfg.maxMods and P.countOf(cfg, offer.mods, "boon") == 0 then
+			full = full + 1
+			if P.canBuy(cfg, offer, "harder") then missing = missing + 1 end
+		end
+		local rolled = P.build(cfg, hunts, 450, seed, 7, 1)
+		if #rolled.mods > cfg.maxMods or P.countOf(cfg, rolled.mods, "boon") ~= 1 then missing = missing + 1 end
+	end
+	check(full > 0, "exercise full offers without a boon")
+	eq(missing, 0, "do not charge for a missing boon or lose it on a reroll")
+end
 local h1 = P.buy(cfg, hunts, a1, "harder")
 local boons = P.countOf(cfg, h1.mods, "boon")
 eq(boons, 1, "harder brings a boon (boonChance 100)")
@@ -538,6 +552,21 @@ local again = nil
 ext.onExtendedOpcode(leader, 100, {action = "offer", data = {}})
 again = last("offer", 5000)
 eq(again.data.h, offer.data.h, "the same offer twice")
+do
+	local original = ChaosCampaign
+	local before = leader.gold
+	local chosen = X.offer(leader).hunt
+	ChaosCampaign = {sealedAt = function(player, at) return player == friend or at.x == chosen.at.x end}
+	local accessible = X.offer(leader).hunt
+	check(accessible and accessible.id ~= chosen.id, "filter sealed arrivals before the roll")
+	sent = {}
+	ext.onExtendedOpcode(leader, 100, {action = "offer", data = {}})
+	eq(last("offer", 5000).data.n, 1, "a member without access stays outside the path")
+	ChaosCampaign.sealedAt = function() return true end
+	ext.onExtendedOpcode(leader, 100, {action = "buy", data = {k = "raise"}})
+	eq(leader.gold, before, "no eligible destination means no payment")
+	ChaosCampaign = original
+end
 local before = leader.gold
 ext.onExtendedOpcode(leader, 100, {action = "buy", data = {k = "addmod"}})
 local bought = last("offer", 5000)
@@ -566,6 +595,28 @@ check(X.mon[mob.id] ~= nil, "a monster near a member is the path's")
 eq(mob.maxh, 1500, "Vitality on its health")
 local pd = X.playerHit(leader, mob, -100, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE)
 check(pd <= -150, "Brutality on its hit: " .. tostring(pd))
+-- one hit is scaled, and rolls its critical hit and Festering Wounds, once: whatever part of it a mana shield takes
+do
+	dofile("data/scripts/chaos/manashield.lua")
+	local engineHit = dofile("tests/lib/engine_hit.lua")
+	local list = {events.ChaosManaShieldMana, events.ChaosWanderingPathsPlayerHit, events.ChaosWanderingPathsPlayerMana}
+	local fx0, wounds, condition = sess.fx, 0, Condition
+	sess.fx = P.effects(cfg, {{key = "brutality", value = 50}}, 5)
+	sess.fx.fester = 100
+	Condition = function() return {setParameter = function() end, addDamage = function() end} end
+	CONDITION_POISON = CONDITION_POISON or 1
+	leader.addCondition = function() wounds = wounds + 1 end
+	local plain = engineHit(list, leader, mob, 1000)
+	check(plain >= 1500 and wounds == 1, "no shield: Brutality and one Festering Wounds (" .. plain .. ", " .. wounds .. ")")
+	for _, mana in ipairs({0, 1, 700, plain - 1, plain, 9000}) do
+		wounds = 0
+		local total, fromMana = engineHit(list, leader, mob, 1000, mana)
+		eq(total, plain, "mana " .. mana .. ": the same hit, mana and health together")
+		eq(fromMana, math.min(mana, plain), "mana " .. mana .. ": the mana part")
+		eq(wounds, 1, "mana " .. mana .. ": Festering Wounds once")
+	end
+	sess.fx, Condition, leader.addCondition = fx0, condition, nil
+end
 -- the path's hit cap (live tester run 2026-12-11: one hit of a path's Elite Ice Dragon took 127 % of a level 1000 Mystic)
 eq(ChaosHitCap.sources.paths ~= nil, true, "the paths are a source of ChaosHitCap")
 eq(ChaosHitCap.shareOf(mob, leader), cfg.hitCap.share, "a path's monster on its member: capped at hitCap.share")

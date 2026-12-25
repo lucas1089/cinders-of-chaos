@@ -230,7 +230,7 @@ class PublishStore:
         if not rows:
             return {"pr": None, "gh": rows is not None}
         q = next((r for r in rows if r["state"] == "open"), rows[0])
-        out: Dict[str, Any] = {"number": q["number"], "url": q["html_url"], "title": q["title"], "branch": br, "draft": q["draft"],
+        out: Dict[str, Any] = {"number": q["number"], "url": q["html_url"], "title": q["title"], "branch": br, "draft": q["draft"], "head": q["head"]["sha"], "merged_as": q.get("merge_commit_sha") or "",
                                "state": "merged" if q.get("merged_at") else q["state"], "checks": None}
         runs = self.gh(f"repos/{slug}/commits/{q['head']['sha']}/check-runs?per_page=100")
         if runs:
@@ -357,18 +357,26 @@ class PublishStore:
             if rec.cancel_requested:
                 return
         main, br = self.main(), self.branch()
+        old, sent = br, ""
         if br in ("", main):
             br = branch_name(title)
             self.git("switch", "-c", br)
         elif send:
             seen = self.pr()["pr"]
             if seen and seen["state"] != "open":
+                sent = self._merged_up_to(seen, br)
+                if sent:
+                    self._fetch_beside(main, set(paths))
                 br = branch_name(title)  # that one is finished: the new work gets its own
                 self.git("switch", "-c", br)
         if chosen:
             rec.output, rec.progress = "Gravando o commit.", 84
             self.git("add", "-A", "--", *paths)
             self.git("commit", "-m", title, *(["-m", body] if body else []), "--", *paths)
+        if sent:
+            self._onto_main(main, sent, old, br, paths)
+            if self.git("rev-list", "--count", f"origin/{main}..HEAD").strip() == "0":
+                raise PublishError("Não há nada para publicar.")
         sha = self.git("rev-parse", "--short", "HEAD").strip()
         rec.result = {"branch": br, "commit": sha, "files": len(paths), "url": None, "number": None}
         if not send:
@@ -391,6 +399,35 @@ class PublishStore:
             rec.result["url"] = f"https://github.com/{slug}/compare/{quote(main)}...{quote(br)}?" + urlencode({"expand": 1, "title": title, "body": body[:3000]})
             rec.output = "Enviado. Falta um clique: abra a página do GitHub e crie o PR."
 
+    # GitHub merges a pull request as one new commit, so its own commits are not part of the main branch: what comes after them
+    # must leave them behind, or the next pull request conflicts with itself
+    def _merged_up_to(self, seen: Dict[str, Any], br: str) -> str:
+        """the last commit of this branch that went into the main branch with its pull request; empty when there is nothing to leave behind"""
+        if seen["state"] != "merged" or (seen["merged_as"] and self.git("merge-base", "HEAD", seen["merged_as"], ok=False).strip() == seen["merged_as"]):
+            return ""  # closed without a merge, or the merged version was already brought here
+        return next((s for s in (self.git("merge-base", "HEAD", ref, ok=False).strip() for ref in (seen["head"], f"origin/{br}")) if s), "")
+
+    def _fetch_beside(self, main: str, mine: set) -> None:
+        """the newest main branch; stops when it changes a file that stays here unpublished, before anything moves"""
+        self.git("fetch", "origin", main, timeout=600)
+        theirs = set(self.git("diff", "--name-only", "--no-renames", "-z", "HEAD", f"origin/{main}").split("\0"))
+        if any(p in theirs and p not in mine for f in self.files() for p in (f["path"], f["old"]) if p):
+            raise PublishError(self._why("would be overwritten"))
+
+    def _onto_main(self, main: str, sent: str, old: str, br: str, paths: List[str]) -> None:
+        """the commits after `sent`, none of them on GitHub yet, onto the main branch; when they do not fit, all is as it was on `old`"""
+        try:
+            self.git("rebase", "--autostash", "--onto", f"origin/{main}", sent, timeout=600)
+        except PublishError:
+            if any((self.repo / self.git("rev-parse", "--git-path", d).strip()).exists() for d in ("rebase-merge", "rebase-apply")):
+                self.git("rebase", "--abort")
+            self.git("reset", "--soft", old)
+            self.git("switch", old)
+            self.git("branch", "-D", br)
+            if paths:
+                self.git("reset", "-q", "--", *paths)
+            raise PublishError("A versão nova mexe nas mesmas linhas que você. Nada mudou aqui. Peça ajuda para juntar as duas.") from None
+
     def update(self) -> Dict[str, Any]:
         """bring the newest version of the main branch; the owner's unpublished files stay"""
         self._busy()
@@ -400,11 +437,17 @@ class PublishStore:
             rec.output, rec.progress = "Buscando a versão nova.", 20
             self.git("fetch", "origin", main, timeout=600)
             seen = self.pr()["pr"] if br not in ("", main) else None
-            unsent = self.git("rev-list", "--count", f"origin/{br}..HEAD", ok=False).strip() if seen else "1"
+            sent = self._merged_up_to(seen, br) if seen else ""
+            left = self.git("rev-list", "--count", f"{sent or f'origin/{br}'}..HEAD", ok=False).strip() if seen else "1"
             rec.progress = 60
-            if seen and seen["state"] == "merged" and unsent == "0":
+            if seen and seen["state"] == "merged" and left == "0":
                 self.git("switch", main)  # published and merged: back to the main branch
                 br = main
+            elif sent:  # merged, with a commit made after it: that one goes on alone
+                self._fetch_beside(main, set())
+                old, br = br, branch_name(self.git("log", "-1", "--format=%s"))
+                self.git("switch", "-c", br)
+                self._onto_main(main, sent, old, br, [])
             if br == main:
                 self.git("merge", "--ff-only", f"origin/{main}")
             else:

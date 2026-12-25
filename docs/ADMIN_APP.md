@@ -369,10 +369,12 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   Mercado Pago, o token OAuth do PayPal do ambiente salvo e uma chamada sem assinatura a cada webhook (401 = certo).
   Ativar instala o `chaos-payworker.service` do repositório com os caminhos reais. Passo a passo: docs/PAYMENTS.md. O app
   precisa ser recompilado para ter o cartão.
-  Reembolso em um toque (O918, `pay-find`, `pay-refund PEDIDO [CENTAVOS] --yes`): Buscar doação (pedido, conta,
+  Reembolso em um toque (O918, `pay-find`, `pay-refund PEDIDO [CENTAVOS] [--already CENTAVOS] --yes`): Buscar doação (pedido, conta,
   personagem ou id do pagamento; só ids e valores) e Reembolsar (pedido e valor em R$ ou US$, vazio devolve o que falta;
   a confirmação mostra a linha do pedido). O reembolso vai pela API do Mercado Pago ou do PayPal com as chaves da VPS e
-  uma chave de idempotência; o jogo tira as moedas que sobraram em segundos. Os botões precisam de um APK novo (Config >
+  uma chave de idempotência; o jogo tira as moedas que sobraram em segundos. Uma parte vai com o que já tinha sido devolvido
+  na confirmação (`--already`): se esse valor mudou, nada é devolvido. A confirmação avisa em destaque quando já houve
+  devolução. Um APK antigo faz só a primeira parte de um pedido. Os botões precisam de um APK novo (Config >
   Atualização do app). Regras: docs/PAYMENTS.md "Reembolso em um toque".
 - **Login com Google e Discord** (`oauth-status`, `oauth-set PROVEDOR`, `oauth-test`, O903; aba Comandos > Ações rápidas > Discord e pagamentos > cartão Login com Google e Discord; no desktop, VPS e manutenção > Login com Google e Discord): Client ID e Client Secret do Google e do Discord com Salvar e Desligar, o endereço do site, o endereço de retorno com Copiar (o mesmo para o Google e o Discord) e a origem do Google, Testar e Estado. As chaves vão pela entrada do comando ("ID SECRET"), nunca na linha de comando nem em log, e ficam só em `/etc/chaos/oauth.env` (modo 640, root:www-data). O app confere o formato antes de enviar e deixa a janela segura enquanto o campo do segredo tem texto; o Estado diz só sim ou não. Testar só lê: um código inventado no Google e no Discord (invalid_grant = chaves certas) e a lista de provedores do site. Passo a passo: server/README.md "Login with Google or Discord (O903)". O app precisa da versão nova para ter o cartão.
 - **Saúde e espaço** (`health`, `cleanup [--yes]`, `backups`): servidor, banco, serviços web (nginx, apache, php-fpm),
@@ -589,7 +591,7 @@ acima).
 | `season-builds [--pt] [--json] [--notes]` | Painel > Relatório de equilíbrio > Builds da temporada (O873; no app desktop: Jogadores > Relatório de equilíbrio > Builds da temporada) |
 | `update-check`, `update-apply`, `update-status`, `update-rollback` | Painel > Atualizar servidor (Voltar à versão anterior em Mais) |
 | `engine-build`, `github-token-set`, `github-token-status` | Painel > Recompilar engine (> Definir token do GitHub) |
-| `auto-update status / on / off / time / run-prep / run-save [--now] / log` | Painel > Atualização automática (O767; Rodar agora em Mais) |
+| `auto-update status / on / off / time / run-prep / run-save [--now] / log` | Painel > Atualização automática (O767; Rodar agora em Mais). Uma versão que foi desfeita não volta sozinha: espera um commit ou release novo, ou Painel > Atualizar servidor à mão |
 | `launch-check` | AR > Servidor > Conferir lançamento |
 | `broadcast`, `kick`, `open`, `close` | AR > Jogadores > Aviso para todos / Expulsar um personagem; AR > Servidor > Login |
 | `spectate`, `cast`, `spectate-pair status / fetch / log` | AR > Jogadores > Assistir jogador |
@@ -602,10 +604,10 @@ acima).
 | `discord-*`, `discord-bot *` | AR > Discord e pagamentos > Discord / Bot do Discord (webhooks, Instalar, os valores e o patch automático em Mais) |
 | `pay-*` | AR > Discord e pagamentos > Pagamentos (doações) (chaves, Sandbox / Live, categoria, webhooks e Desativar em Mais) |
 | `pay-find [BUSCA]` (busca no stdin) | AR > Discord e pagamentos > Pagamentos (doações) > Buscar doação (O918; desktop: VPS e manutenção > Pagamentos (doações) > Buscar doação) |
-| `pay-refund PEDIDO [CENTAVOS] --yes` | AR > Discord e pagamentos > Pagamentos (doações) > Reembolsar, com confirmação que mostra a linha do pedido (O918; desktop: Reembolsar tudo / Reembolsar parte) |
+| `pay-refund PEDIDO [CENTAVOS] [--already CENTAVOS] --yes` | AR > Discord e pagamentos > Pagamentos (doações) > Reembolsar, com confirmação que mostra a linha do pedido (O918; desktop: Reembolsar tudo / Reembolsar parte) |
 | `oauth-status`, `oauth-set PROVEDOR` (chaves no stdin), `oauth-test` | AR > Discord e pagamentos > Login com Google e Discord > Estado / Salvar Google / Salvar Discord / Salvar endereço / Testar (O903; endereço de retorno e Desligar em Mais; precisa do APK novo) |
 | `health`, `cleanup`, `backups`, `timezone [set]` | AR > Sistema (VPS) > Saúde e espaço (Limpar sobras e Ajustar para São Paulo em Mais) |
-| `failsafe-status`, `failsafe-install`, `failsafe-set autoRollback on / off` | AR > Sistema (VPS) > Failsafe (volta sozinho) > Estado / Instalar ou atualizar / Ligar volta automática / Desligar volta automática (O830; Instalar e Ligar em Mais; precisa do APK novo) |
+| `failsafe-status`, `failsafe-install`, `failsafe-set autoRollback on / off` | AR > Sistema (VPS) > Failsafe (volta sozinho) > Estado / Instalar ou atualizar / Ligar volta automática / Desligar volta automática (O830; Instalar e Ligar em Mais; precisa do APK novo). No kit do beta, Estado mostra `kit_paths=installed`; com `missing`, toque em Instalar ou atualizar |
 | `widespellids-status`, `widespellids-on [restart]`, `widespellids-off` | AR > Sistema (VPS) > Ids largos de magia > Estado / Ligar / Ligar e reiniciar / Desligar (O982; Ligar e reiniciar e Desligar em Mais; precisa do APK novo; desktop: VPS e manutenção > Ids largos de magia) |
 | `cf-tunnel-setup HOST` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status / on]`, `wsbridge status / start / stop / build` | AR > Sistema (VPS) > Túnel Cloudflare > Configurar / Ver / Fechar portas / Ligar ponte / Desligar ponte / Recompilar ponte (O826; precisa do APK novo) |
 | `server-user status / fix / log / rollback` | AR > Sistema (VPS) > Servidor como usuário chaos (Corrigir e reiniciar e Desfazer em Mais) |

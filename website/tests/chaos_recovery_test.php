@@ -209,6 +209,8 @@ check(strpos($pagePhp, "'REMOTE_ADDR'") !== false && stripos($pagePhp, 'forwarde
 check(strpos($pagePhp, 'Referrer-Policy: no-referrer') !== false && strpos($pagePhp, 'Cache-Control: no-store') !== false, 'page: no Referer, no cache');
 check(strpos($pagePhp, 'fastcgi_finish_request') !== false, 'page: mails after the answer');
 check(strpos($pagePhp, "user_change_password(\$accountId, \$password)") !== false, "page: ZnoteX's password write (PBKDF2 patch)");
+check(preg_match('~require_once __DIR__ \. \'/oauth_lib\.php\';.*user_change_password\(\$accountId, \$password\);[^\n]*\n\s*chaos_oauth_mark_password\(\$accountId\);~s', $pagePhp) === 1,
+	'page: a social login account has its own password from here on');
 $patch = (string)file_get_contents($root . '/patches/znotex-chaos-recovery-mail.patch');
 check(strpos($patch, "+	require __DIR__ . '/plugins/chaos/recovery_page.php';\n+}\n+http_response_code(404);\n+exit;\n znote_csrf_protect_public_post();") !== false,
 	'patch: recovery.php hands over at once; the stock modes never run');

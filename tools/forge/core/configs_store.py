@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import lua_tree
 from .config import ForgeConfig, ensure_under
 from .jobs import JobManager, JobRecord
+from .undo import put_back, seal
 
 FOLDER = "server/data/scripts/chaos"
 MAX_CHECKS = 40
@@ -93,18 +94,13 @@ class LuaFile:
         tmp = self.path.with_name(self.path.name + ".forge.tmp")
         tmp.write_bytes(new.encode("utf-8"))
         os.replace(tmp, self.path)
-        return {"kind": kind, "name": self.path.name, "backup": str(backup), "timestamp": stamp,
-                "files": [{"path": str(self.path), "old_bytes": old.encode("utf-8"), "existed": True}]}
+        return seal({"kind": kind, "name": self.path.name, "backup": str(backup), "timestamp": stamp,
+                     "files": [{"path": str(self.path), "old_bytes": old.encode("utf-8"), "existed": True}]})
 
 
 def restore(cfg: ForgeConfig, entry: Dict[str, Any]) -> Dict[str, Any]:
     root = cfg.resolved_repo_dir() / "server"
-    for f in entry["files"]:
-        path = ensure_under(Path(f["path"]), root)
-        if f.get("existed", True):
-            path.write_bytes(f["old_bytes"])
-        elif path.is_file():
-            path.unlink()
+    put_back(entry["files"], root)
     return {"ok": True, "name": entry.get("name", ""), "message": f"Desfeito: {entry.get('name', '')}"}
 
 
@@ -219,7 +215,7 @@ class ConfigsStore:
             for rel in set(was) - set(self._moved()):  # made again as it was committed
                 moved.append({"path": str(self.repo / rel), "old_bytes": was[rel], "existed": True})
             if moved:
-                undo(kind, {"kind": kind, "name": label, "files": moved, "timestamp": time.strftime("%Y%m%d_%H%M%S")})
+                undo(kind, seal({"kind": kind, "name": label, "files": moved, "timestamp": time.strftime("%Y%m%d_%H%M%S")}))
             rec.result = {"checks": rows, "moved": [str(Path(f["path"]).relative_to(self.repo)) for f in moved]}
             rec.status = "canceled" if rec.cancel_requested else "failed" if any(q["status"] == "failed" for q in rows) else "passed"
         return self.jobs.start(kind=f"{kind}:remake", label=label, runner=run, assignee=f"forge-{kind}")

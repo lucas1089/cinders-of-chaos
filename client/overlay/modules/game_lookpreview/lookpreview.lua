@@ -1314,12 +1314,13 @@ function init()
   autoEvent = cycleEvent(autoTick, P.AUTO_MS)
   fxEvent = cycleEvent(fxTickAll, FX_TICK_MS)
   connect(g_game, { onOpenOutfitWindow = onOpenOutfitWindow })
-  connect(Creature, { onOutfitChange = onOutfitChange })
+  -- on LocalPlayer, not Creature: the HUD's LocalPlayer.onOutfitChange hides Creature.onOutfitChange for the local player
+  connect(LocalPlayer, { onOutfitChange = onOutfitChange })
 end
 
 function terminate()
   disconnect(g_game, { onOpenOutfitWindow = onOpenOutfitWindow })
-  disconnect(Creature, { onOutfitChange = onOutfitChange })
+  disconnect(LocalPlayer, { onOutfitChange = onOutfitChange })
   if autoEvent then removeEvent(autoEvent) end
   autoEvent = nil
   if fxEvent then removeEvent(fxEvent) end

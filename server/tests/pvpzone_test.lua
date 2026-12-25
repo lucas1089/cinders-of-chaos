@@ -924,6 +924,29 @@ local mon
 for _, c2 in pairs(creatures) do if c2.isMonster and c2:isMonster() and Z.scaled[c2.id] == 0 then mon = c2 break end end
 eq(mon.maxHealth, math.floor(1000 * cfg.monsters.hpMult), "monster health scaled")
 eq(hit(bo, mon, 100), math.floor(100 * cfg.monsters.damageMult + 0.5), "monster damage scaled")
+-- the mana shield (README "Magic Shield"): the level factor and the monsters' damage reach the part the mana takes, once
+do
+  dofile("data/scripts/chaos/manashield.lua")
+  local engineHit = dofile("tests/lib/engine_hit.lua")
+  local list = {events.ChaosManaShieldMana, events.ChaosMarchesHealth, events.ChaosMarchesMana}
+  local base400 = ana.level
+  for _, level in ipairs({base400, 200, 900}) do
+    ana.level = level
+    for _, who in ipairs({ana, mon}) do
+      local plain = engineHit(list, bo, who, 1000)
+      eq(plain, who == mon and math.floor(1000 * cfg.monsters.damageMult + 0.5)
+        or math.floor(1000 * K.pvpFactor(bg, level, bo.level) + 0.5), who.name .. " " .. level .. ": the scaled hit")
+      for _, mana in ipairs({0, 1, 300, 5000}) do
+        local total, fromMana = engineHit(list, bo, who, 1000, mana)
+        eq(total, plain, who.name .. " " .. level .. ", mana " .. mana .. ": the same hit, mana and health together")
+        eq(fromMana, math.min(mana, plain), who.name .. " " .. level .. ", mana " .. mana .. ": the mana part")
+      end
+    end
+  end
+  ana.level = base400
+  eq(engineHit(list, low, ana, 1000, 300), 1000, "a target outside the zone: as it is")
+  eq(ChaosManaShield.lastError, nil, "no provider fails")
+end
 events.ChaosMarchesMonsterDeath.onDeath(mon, nil, bo, bo)
 eq(bo.st[cfg.storage.carried], cfg.monsterEmbers.normal, "embers for a monster kill")
 check(lastMsg(bo):find("+" .. cfg.monsterEmbers.normal .. " embers (carrying " .. cfg.monsterEmbers.normal .. ")", 1, true),

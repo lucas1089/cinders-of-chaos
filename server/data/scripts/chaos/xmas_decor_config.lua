@@ -27,6 +27,7 @@ C.switchGroup = 5
 -- global storages 7103180 - 7103189 (server/README.md "Storage keys"): +0 the forced state (0 = the window decides,
 -- 1 = on, 2 = off); +1..9 free
 C.globalStorage = {force = 7103180}
+C.keptAs = {force = "chaos_event_xmas"} -- its server_config row: it survives a restart (Chaos.keepValue)
 
 -- boxes no row may touch (x1, y1, x2, y2, z, why): scripts put portals, pillars, stands and the carpet there at startup.
 -- server/tools/check_xmas_decor.py refuses a row in them and next to any place a server script names.

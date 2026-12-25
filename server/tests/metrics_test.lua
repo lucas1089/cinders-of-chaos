@@ -310,7 +310,7 @@ local function flushAll()
 	registry.ChaosMetricsThink.onThink(60000)
 end
 
--- the new character: 10 minutes to level 12, 40 minutes to level 30, dies, logs out after 45 minutes
+-- the new character: 10 minutes to level 12, 40 minutes to level 30, dies there (the first session ends with the death)
 clock = clock + 600; newbie.level = 12
 advance(newbie, SKILL_LEVEL, 1, 12)
 clock = clock + 1800; newbie.level = 30
@@ -366,7 +366,7 @@ eq(key("death_monster", "Player (PvP)", "31-40"), 1, "killed by a player")
 eq(key("death_area", "Outside hunts, floor 7", "31-40"), 2, "two deaths outside hunts")
 eq(key("death_area", "Arena", "31-40"), 1, "a death in an instance")
 eq(key("death_monster", "Dragon", "31-40"), 1, "dragon, arena")
-eq(key("session1", "45"), 1, "first session of 2700 s in the 45 minute bucket")
+eq(key("session1", "45"), 1, "first session of 2400 s in the 45 minute bucket")
 local sessions = 0
 for k in pairs(tbl) do if k:find("^session1") then sessions = sessions + 1 end end
 eq(sessions, 1, "only the new character has a first session")
@@ -875,6 +875,47 @@ do
 	check(not Chaos.goldSink(payer, "gambler", 10), "disabled: no gold sink counted")
 	Chaos.metricsConfig.enabled = true
 	onlineList = {}
+end
+
+-- the first session of a new character ends with a logout, a death (the engine runs no onLogout there and the relog is
+-- no first login any more) or the shutdown (its event comes before the characters are kicked): counted once each time
+do
+	local function fresh(id)
+		return mk({id = id, guid = id + 600, name = "Synthetic " .. id, player = true, level = 1, group = 1, lastLogin = 0,
+			pos = {x = 105, y = 100, z = 7}})
+	end
+	local function sum()
+		local n = 0
+		for k, v in pairs(tbl) do if k:find("^session1") then n = n + v end end
+		return n
+	end
+	flushAll()
+	local base10, base20, base = key("session1", "10") or 0, key("session1", "20") or 0, sum()
+	local out, dead = fresh(41), fresh(42)
+	registry.ChaosMetricsLogin.onLogin(out)
+	registry.ChaosMetricsLogin.onLogin(dead)
+	clock = clock + 480
+	logout(out)
+	clock = clock + 600
+	death(dead, nil, dragon, nil)
+	-- the relog: a new creature id, a last login in the database
+	local again = mk({id = 43, guid = 642, name = "Synthetic 42", player = true, level = 1, group = 1, lastLogin = clock,
+		pos = {x = 105, y = 100, z = 7}})
+	registry.ChaosMetricsLogin.onLogin(again)
+	clock = clock + 7200
+	logout(again)
+	flushAll()
+	eq((key("session1", "10") or 0) - base10, 1, "a logout after 8 minutes")
+	eq((key("session1", "20") or 0) - base20, 1, "a death after 18 minutes")
+	eq(sum() - base, 2, "the relog after the death is no second first session")
+	local last = fresh(44)
+	registry.ChaosMetricsLogin.onLogin(last)
+	clock = clock + 480
+	registry.ChaosMetricsShutdown.onShutdown()
+	eq((key("session1", "10") or 0) - base10, 2, "the shutdown writes the open first sessions")
+	logout(last)
+	registry.ChaosMetricsShutdown.onShutdown()
+	eq(sum() - base, 3, "the kick after it does not count again")
 end
 
 -- privacy: no player name, id or IP in any statement

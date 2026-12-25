@@ -3,7 +3,8 @@ local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
 dofile(dir .. 'autorotation_data.lua')
 dofile(dir .. 'autorotation.lua')
 dofile(dir .. 'autosetup.lua')
-dofile(dir .. '../game_helper/helper_potions.lua')
+-- the helper is a sandboxed module: its potion list is modules.game_helper.ChaosHelperPotions, not in _G
+local helperEnv = dofile(dir .. '../../../tools/sandbox_load.lua').load(dir, 'game_helper', { 'helper_potions' })
 dofile(dir .. '../game_chaosspells/spelldata.lua')
 dofile(dir .. '../game_helpersupport/supportspells.lua')
 local A, S = ChaosAutoRotation, ChaosAutoSetup
@@ -259,9 +260,8 @@ eq(S.applyTargeting(nil, before), nil, 'no config: nothing written')
 
 
 -- the autosetup potion table and the helper's potion list (helper_potions.lua) say the same: ids, levels, class lines
-dofile(dir .. '../game_helper/helper_potions.lua')
 do
-  local P = ChaosHelperPotions
+  local P = helperEnv.ChaosHelperPotions
   local seen = 0
   for _, list in pairs(S.POTIONS) do
     for _, e in ipairs(list) do

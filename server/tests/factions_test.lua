@@ -555,7 +555,8 @@ local F = ChaosFactions
 check(registry.ChaosFactionsDeath and registry.ChaosFactionsExtended and registry.ChaosFactionsLogin, "events registered")
 check(spawnCb ~= nil and talks["/faction"] ~= nil, "spawn callback and staff command")
 check(titleSources.faction ~= nil, "titles registered")
-check(ChaosLeaderboard.factionsWrapped and ChaosWorldBoss.factionsWrapped and ChaosInvasion.factionsWrapped, "hooks installed")
+check(ChaosWrapChain.has(ChaosLeaderboard.record, "factions") and ChaosWrapChain.has(ChaosWorldBoss.computeRewards, "factions")
+	and ChaosWrapChain.has(ChaosInvasion.deliver, "factions"), "hooks installed")
 -- startup: NPCs next to their temples
 globals.ChaosFactionsStartup.onStartup()
 runEvents()
@@ -860,6 +861,91 @@ end
 
 print = print_
 check(#logged >= 1 and logged[1]:find("4 faction NPC", 1, true) ~= nil, "startup log")
+
+-- a kill contract writes its row every 10 kills: the logout writes the rest. A death runs no onLogout: a character that stays
+-- away is written and forgotten by the minute flush, it was kept in memory until a restart lost it
+do
+	local fallen = mkPlayer("Fallen", 505, 300, Position(104, 98, 7))
+	registry.ChaosFactionsLogin.onLogin(fallen)
+	local function killContract(done) -- the first contract of the day, as a kill contract (the mock's catalogue offers none)
+		local c = F.contractsOf(fallen)[1]
+		c.kind, c.cat, c.count, c.minLevel, c.progress = "kill", "undead", 50, 1, done
+		return c
+	end
+	local c = killContract(0)
+	mob.typeName = "Skeleton Warrior"
+	local function stored() -- the progress of the last write of its row
+		for i = #queries, 1, -1 do
+			local f, slot, p = queries[i]:match("INSERT INTO `chaos_faction_contracts` .-VALUES %(505, '[dw]%d+', '(%w+)', (%d+), %d+, (%d+), ")
+			if f == c.faction and tonumber(slot) == c.slot then return tonumber(p) end
+		end
+	end
+	for _ = 1, 13 do registry.ChaosFactionsDeath.onDeath(mob, nil, fallen, fallen) end
+	eq(c.progress, 13, "13 kills")
+	eq(stored(), 10, "the row holds the tenth")
+	registry.ChaosFactionsLogout.onLogout(fallen)
+	eq(stored(), 13, "the logout writes the last kills")
+	registry.ChaosFactionsLogin.onLogin(fallen)
+	-- the day changes: the list is built again, the kills a weekly contract still holds in memory are written first
+	local list = F.contractsOf(fallen)
+	local w = list[#list]
+	eq(w.period, "weekly", "the last contract is a weekly one")
+	w.kind, w.cat, w.count, w.minLevel, w.progress = "kill", "undead", 50, 1, 20
+	for _ = 1, 3 do registry.ChaosFactionsDeath.onDeath(mob, nil, fallen, fallen) end
+	F.players[505].cday = 0
+	F.contractsOf(fallen)
+	local weekly
+	for i = 1, #queries do
+		local f, slot, p = queries[i]:match("INSERT INTO `chaos_faction_contracts` .-VALUES %(505, 'w%d+', '(%w+)', (%d+), %d+, (%d+), ")
+		if f == w.faction and tonumber(slot) == w.slot then weekly = tonumber(p) end
+	end
+	eq(weekly, 23, "a day change writes the kills of a weekly contract")
+	c = killContract(13)
+	for _ = 1, 4 do registry.ChaosFactionsDeath.onDeath(mob, nil, fallen, fallen) end
+	F.gain(fallen, "circle", 40, "bounty")
+	for i, p2 in ipairs(players) do
+		if p2 == fallen then table.remove(players, i) break end
+	end
+	local q0, r0 = #queries, #recorded
+	globals.ChaosFactionsFlush.onThink(60000)
+	eq(stored(), 17, "the flush writes the contract of a character that died and stays away")
+	local rep, onBoard = false, false
+	for i = q0 + 1, #queries do
+		rep = rep or queries[i]:find("INSERT INTO `chaos_factions` .-VALUES %(505, 'circle', ") ~= nil
+	end
+	for i = r0 + 1, #recorded do
+		local who = recorded[i].who
+		onBoard = onBoard or (recorded[i].board == "factions" and who.guid == 505)
+	end
+	check(rep, "and its reputation")
+	check(onBoard, "and the weekly board")
+	check(F.players[505] == nil, "and forgets it")
+end
+
+-- a /reload scripts: the other systems define their functions again on the same tables; the hooks come back, once
+do
+	local rec, boss, inv = 0, 0, 0
+	ChaosLeaderboard.record = function() rec = rec + 1 return {} end
+	ChaosWorldBoss.computeRewards = function() boss = boss + 1 return {} end
+	ChaosInvasion.deliver = function() inv = inv + 1 end
+	F.installHooks()
+	F.installHooks()
+	local later = mkPlayer("Later", 504, 300, Position(104, 98, 7))
+	registry.ChaosFactionsLogin.onLogin(later)
+	local function total() local v = F.players[504].st.vigil return v and v.total or 0 end
+	for _, c in ipairs(F.contractsOf(later)) do c.done = true end -- only the sources count here
+	ChaosRift.runOf[later.id] = {themeName = "Ashen Crypt", key = {tier = 6}}
+	local before = total()
+	ChaosLeaderboard.record("rift", later, 6)
+	eq(total() - before, cfg.sources.rift.base + 6 * cfg.sources.rift.perTier, "after a reload: rift reputation once")
+	before = total()
+	ChaosWorldBoss.computeRewards({{guid = 504, name = "Later"}}, {}, {name = "Vharok the Blood Colossus"})
+	eq(total() - before, cfg.sources.worldBoss, "after a reload: world boss reputation once")
+	before = total()
+	ChaosInvasion.deliver(later, {guid = 504})
+	eq(total() - before, cfg.sources.invasion, "after a reload: invasion reputation once")
+	check(rec == 1 and boss == 1 and inv == 1, "after a reload: the originals ran once")
+end
 
 -- run 50917783128: on the campaign world a faction NPC whose base town is missing (Cantor Velith of Bellwatch) stands in
 -- its stall there; on the base map it is still not placed

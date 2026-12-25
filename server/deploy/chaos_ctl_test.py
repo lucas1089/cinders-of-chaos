@@ -1028,6 +1028,8 @@ def test_admin_commands():
             sql = f.read()
         check(r.returncode == 0 and "UPDATE accounts SET password = 'pbkdf2-sha256$" in sql,
               'account-password: ' + r.stdout + r.stderr)
+        check("UPDATE chaos_account_oauth SET password_set = 1 WHERE account_id = (SELECT id FROM accounts WHERE name = 'Newbie1')" in calls(),
+              'account-password: an account made by Google or Discord has its own password from here on')
         check(run('account-password', 'Ghost', stdin='another-pass\n').returncode != 0, 'account-password: no such account')
         for bad, pw in ((('account-create', "a'b"), 'hunter22'), (('account-create', 'ab'), 'hunter22'),
                         (('account-create', 'Okname'), 'short'), (('account-create', 'Okname'), 'x' * 70),
@@ -3071,7 +3073,7 @@ exit 0
 
 
 def test_pay_refund():
-    """pay-find [QUERY] | pay-refund ORDER_ID [AMOUNT_CENTS] --yes (O918): a fake php plays the site's refund_cli.php"""
+    """pay-find [QUERY] | pay-refund ORDER_ID [AMOUNT_CENTS] [--already CENTS] --yes (O918): a fake php plays the site's refund_cli.php"""
     mp_token = 'APP_USR-1234567890123456-110512-0a1b2c3d4e5f60718293a4b5c6d7e8f9-123456789'
     # php: records its arguments, the settings file it was told and its temp folder; answers like refund_cli.php
     php = '''#!/usr/bin/env bash
@@ -3115,7 +3117,9 @@ esac
         # no site yet: refused before php
         r = run('pay-find', '12')
         check(r.returncode != 0 and 'site-not-installed' in r.stderr and calls() == '', 'pay-find: no site, no php: ' + r.stderr)
-        open(os.path.join(site, 'plugins', 'chaos', 'pay', 'refund_cli.php'), 'w').close()
+        cli = os.path.join(site, 'plugins', 'chaos', 'pay', 'refund_cli.php')
+        with open(cli, 'w') as f:
+            f.write("<?php // an installed site of before --already\n")
 
         # find: the word as one argument, or on stdin (the app); the settings file passed by name, a private temp folder
         r = run('pay-find', 'Ash Walker')
@@ -3137,6 +3141,15 @@ esac
         c = calls()
         check(r.returncode == 0 and 'refund=ok order=12' in r.stdout and 'sync=reversal' in r.stdout, 'pay-refund: ' + r.stdout + r.stderr)
         check('[--refund] [12] [--yes]' in c and '--cents' not in c and 'env=' + penv in c, 'pay-refund: the whole: ' + c)
+        # a site older than --already would pay a repeated part twice: a part waits for the site, the whole goes
+        r = run('pay-refund', '12', '990', '--already', '0', '--yes')
+        check(r.returncode != 0 and 'site-outdated' in r.stderr and calls() == '', 'pay-refund: a part needs the new site: ' + r.stderr)
+        with open(cli, 'w') as f:
+            f.write("<?php $opts = getopt('', array('refund:', 'cents:', 'already:', 'yes'));\n")
+        r = run('pay-refund', '12', '990', '--already', '0', '--yes')
+        check(r.returncode == 0 and '[--refund] [12] [--cents] [990] [--already] [0] [--yes]' in calls(), 'pay-refund: a part names what was refunded')
+        r = run('pay-refund', '12', '--already', '990', '--yes', '990')
+        check(r.returncode == 0 and '[--cents] [990] [--already] [990]' in calls(), 'pay-refund: --already anywhere')
         r = run('pay-refund', '12', '990', '--yes')
         check(r.returncode == 0 and '[--refund] [12] [--cents] [990] [--yes]' in calls(), 'pay-refund: a part in cents')
         r = run('pay-refund', '--yes', '12', '990')
@@ -3145,7 +3158,9 @@ esac
         check(r.returncode == 1 and 'refund=refused reason=fully-refunded' in r.stdout, 'pay-refund: a refusal is exit 1')
         calls()
         for bad in (('x', '--yes'), ('0', '--yes'), ('12', '9,90', '--yes'), ('12', '0', '--yes'), ('12', '-5', '--yes'),
-                    ('12', '1', '2', '--yes'), ('12;id', '--yes'), ('12345678901', '--yes'), ('12', '1234567890', '--yes')):
+                    ('12', '1', '2', '--yes'), ('12;id', '--yes'), ('12345678901', '--yes'), ('12', '1234567890', '--yes'),
+                    ('12', '990', '--yes', '--already'), ('12', '990', '--already', '--yes'), ('12', '990', '--already', '9,90', '--yes'),
+                    ('12', '990', '--already', '-1', '--yes'), ('12', '990', '--already', '', '--yes')):
             r = run('pay-refund', *bad)
             check(r.returncode != 0 and calls() == '', 'pay-refund refuses %r' % (bad,))
         # masked: an e-mail or a token that slipped into the PHP output never shows
@@ -5202,7 +5217,7 @@ def test_house_store_check():
             os.makedirs(d)
         p = os.path.join(stub, 'systemctl')
         with open(p, 'w') as f:
-            f.write(SYSTEMCTL.replace('exit 0\n', '[ -n "${STUB_STARTFAIL:-}" ] && [ "$1" = start ] && exit 1\nexit 0\n').replace('  is-active*)', '  is-active*) [ -n "${STUB_STOPPED:-}" ] && { echo inactive; exit 3; }\n   '))
+            f.write(SYSTEMCTL.replace('exit 0\n', '[ -n "${STUB_STARTFAIL:-}" ] && [ "$1" = start ] && exit 1\nexit 0\n').replace('  is-active*)', '  is-active*) [ -n "${STUB_STOPPED:-}" ] && { echo "${STUB_STATE:-inactive}"; exit 3; }\n   '))
         os.chmod(p, 0o755)
         with open(os.path.join(tools, 'house_store_check.py'), 'w') as f:
             f.write(HOUSE_STORE)
@@ -5270,6 +5285,14 @@ def test_house_store_check():
         c = calls()
         check(r.returncode == 0 and kv(r).get('server') == 'left-stopped' and 'systemctl stop' not in c
               and 'systemctl start' not in c, 'house-store-check --rescue --write: a stopped server stays stopped: ' + r.stdout + c)
+        reset()
+        # somebody pressed Stop a moment ago: the engine still saves the players, the tool waits for its end
+        r = run('house-store-check', '--rescue', '--write', extra={'STUB_STOPPED': '1', 'STUB_STATE': 'deactivating'})
+        lines = calls().splitlines()
+        stop = next((i for i, x in enumerate(lines) if x.startswith('systemctl stop')), -1)
+        tool = next((i for i, x in enumerate(lines) if x.startswith('house_store_check')), -1)
+        check(r.returncode == 0 and kv(r).get('server') == 'left-stopped' and 0 <= stop < tool and 'systemctl start' not in calls(),
+              'house-store-check --rescue --write: a server that is stopping is waited for, then left stopped: %r %s' % (lines, r.stdout))
         reset()
         r = run('house-store-check', '--rescue', '--write', extra={'STUB_STARTFAIL': '1'})
         check(r.returncode == 1 and kv(r).get('server') == 'start-failed', 'house-store-check: a failed start is exit 1: ' + r.stdout)
@@ -6258,6 +6281,19 @@ esac
         check('systemctl start' in calls() and not os.path.exists(os.path.join(kit, 'run', 'stop')),
               'save: the unit started again, no stop request left: ' + calls())
         drop('kitresult', 'down-after')
+        # the same code and release were rolled back: not installed again by itself, said in the status and a DM; a new
+        # head (the kit update's check says so) is
+        n = len(dms())
+        reset()
+        kitcheck(update_available='yes', needs_client='yes', rejected='yes')
+        r = run('run-save', '--foreground')
+        s = st()
+        check(r.returncode == 0 and 'kit apply' not in calls() and s.get('save_result') == 'skipped'
+              and 'rolled back' in s.get('save_text', '') and len(dms()) == n + 1,
+              'save: a rolled back version is not installed again: %s' % s)
+        kitcheck(update_available='yes', rejected='no')
+        r = run('run-save', '--foreground')
+        check('kit apply' in calls() and st().get('save_result') == 'ok', 'save: a new head is installed: %s' % st())
         # the history, a run in the background, no token anywhere
         r = run('log', '200')
         check('save: done (ok)' in r.stdout and 'prep: engine' in r.stdout, 'auto-update log: ' + r.stdout[-300:])
@@ -6779,6 +6815,51 @@ def test_failsafe():
               and 'daemon-reload' not in calls() and 'enable --now chaos-watchdog.timer' in calls(),
               'failsafe-install again: nothing copied, no reload, the timer still enabled: ' + r.stdout)
         check(run('failsafe-install', 'x').returncode != 0, 'failsafe-install takes no arguments')
+        check(not os.path.exists(os.path.join(sysd, 'chaos-watchdog.service.d')) and 'kit_paths' not in run('failsafe-status').stdout,
+              'without a kit there is no drop-in for the watchdog')
+        # the Linux kit: the watchdog gets the kit's folders, its env file and the state of chaos_kit_update.sh
+        kit = os.path.join(tmp, 'kit')
+        os.makedirs(os.path.join(kit, 'server', 'data'))
+        os.makedirs(os.path.join(kit, 'crashes'))
+        with open(os.path.join(kit, 'crashes', 'crashes.log'), 'w') as f:
+            for i in range(4):
+                f.write(time.strftime('%Y-%m-%d %H:%M:%S exit code 139\n', time.localtime(time.time() - 60 * i)))
+        kstate = os.path.join(tmp, 'kit-state')
+        os.makedirs(kstate)
+        with open(os.path.join(kstate, 'state'), 'w') as f:
+            f.write('status=ok\nprev_commit=abc\ninstalled_at=%s\n' % time.strftime('%Y-%m-%d %H:%M:%S'))
+        for k in ('CHAOS_SERVER_DIR', 'CHAOS_ENV', 'CHAOS_LOG', 'CHAOS_DEPLOY_STATE'):
+            env.pop(k)
+        env.update(CHAOS_KIT_DIR=kit, CHAOS_KIT_STATE=kstate)
+        k = kv(run('failsafe-status'))
+        check(k.get('kit') == kit and k.get('crashes_window') == '4' and k.get('update_recent') == 'yes' and k.get('kit_paths') == 'missing',
+              'failsafe-status on the kit: %r' % k)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('failsafe-install')
+        drop = os.path.join(sysd, 'chaos-watchdog.service.d', 'chaos-kit.conf')
+        text = open(drop).read() if os.path.exists(drop) else ''
+        check(r.returncode == 0 and kv(r).get('changed') == 'yes' and 'daemon-reload' in calls()
+              and 'EnvironmentFile=-%s/chaos.env\n' % kit in text and '\nExecStart=\nExecStart=/usr/bin/python3 -I ' in text,
+              'failsafe-install on the kit writes the drop-in: ' + text + r.stderr)
+        args = text.split('\nExecStart=/usr/bin/python3 -I ')[-1].splitlines()[0].split()
+        opt = dict(zip(args[1::2], args[2::2]))
+        check(args[0] == repo + '/server/tools/chaos_watchdog.py' and '--kit' not in opt and opt.get('--server') == kit + '/server'
+              and '\nEnvironment=CHAOS_FAILSAFE_KIT=%s CHAOS_FAILSAFE_UPDATE_STATE=%s/state\n' % (kit, kstate) in text and opt.get('--repo') == repo and opt.get('--unit') == 'chaos-server',
+              'the drop-in has the kit\'s paths: %r' % args)
+        r2 = subprocess.run([sys.executable, '-I'] + args + ['--dry-run', '--state', os.path.join(tmp, 'w.json'), '--log', os.path.join(tmp, 'wl', 'crashes', 'w.log'),
+                                                             '--conf', conf], env=env, capture_output=True, text=True, timeout=60)
+        check(r2.returncode == 0 and os.path.isdir(os.path.join(tmp, 'wl', 'crashes')) and 'usage:' not in r2.stdout and 'failed' not in r2.stdout, 'the watchdog takes that line: ' + r2.stdout + r2.stderr)
+        r = run('failsafe-install')
+        check(r.returncode == 0 and kv(r).get('changed') == 'no' and kv(run('failsafe-status')).get('kit_paths') == 'installed',
+              'failsafe-install on the kit again: nothing changed: ' + r.stdout)
+        hold = os.path.join(os.path.dirname(env['CHAOS_WATCHDOG_STATE']), 'failsafe.hold') if env.get('CHAOS_WATCHDOG_STATE') else ''
+        r = run('stop')
+        check(bool(hold) and os.path.exists(hold), 'a stop holds the failsafe: %r %s%s' % (hold, r.stdout, r.stderr))
+        # the kit gone from the settings: the drop-in goes too
+        del env['CHAOS_KIT_DIR']
+        env.update(CHAOS_SERVER_DIR=server)
+        r = run('failsafe-install')
+        check(r.returncode == 0 and kv(r).get('changed') == 'yes' and not os.path.exists(drop), 'no kit any more: the drop-in is removed')
 
 
 if __name__ == '__main__':

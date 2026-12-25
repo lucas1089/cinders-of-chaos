@@ -4002,10 +4002,10 @@ local function wrapPrizes()
 		end
 		return where
 	end
-	T.rewardWrap = function(playerId, config, position, label)
+	T.rewardWrap = function(playerId, config, position, label, drawn)
 		local player = Player(playerId)
 		if not (player and eligible(player)) then
-			return origReward(playerId, config, position, label)
+			return origReward(playerId, config, position, label, drawn)
 		end
 		local aid = tonumber(config and config.actionId)
 		local pool = ChaosRoulettePools and aid and ChaosRoulettePools[aid] or nil
@@ -4014,11 +4014,14 @@ local function wrapPrizes()
 		if okT and thing and thing.isItem and thing:isItem() then
 			shown = {id = thing:getId(), count = thing:getCount()}
 		end
+		if type(drawn) == "table" then -- the server's own draw (roulette_belt.lua): what the spin pays, whatever lies on the tile
+			shown = {id = drawn.itemId, count = drawn.count}
+		end
 		local entry = shown and pool and ChaosPrizesCore and ChaosPrizesCore.entryOf(pool, shown.id) or nil
 		local v = {t = os.time(), aid = aid, title = pool and pool.title or tostring(label), shown = shown, kind = entry and entry.kind or nil,
 			level = player:getLevel(), money0 = player:getMoney(), held0 = heldCount(player)}
 		T.capture = {pid = player:getId(), gives = {}}
-		local ok, ret = pcall(origReward, playerId, config, position, label)
+		local ok, ret = pcall(origReward, playerId, config, position, label, drawn)
 		v.gives, T.capture = T.capture.gives, nil
 		v.ok, v.err = ok and ret and true or false, not ok and tostring(ret) or nil
 		v.money1, v.held1 = player:getMoney(), heldCount(player)

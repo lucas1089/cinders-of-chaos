@@ -99,10 +99,10 @@ local TABLES = {
 		"`likes` int(10) unsigned NOT NULL DEFAULT 0, `updated_at` int(10) unsigned NOT NULL DEFAULT 0, " ..
 		"PRIMARY KEY (`player_id`), KEY `chaos_hideouts_perm` (`permission`)) ENGINE=InnoDB DEFAULT CHARSET=utf8",
 	"CREATE TABLE IF NOT EXISTS `%s` (`player_id` int(11) NOT NULL, `decor_id` smallint(5) unsigned NOT NULL, " ..
-		"`decor` varchar(32) NOT NULL, `x` tinyint(3) unsigned NOT NULL, `y` tinyint(3) unsigned NOT NULL, " ..
+		"`decor` varchar(64) NOT NULL, `x` tinyint(3) unsigned NOT NULL, `y` tinyint(3) unsigned NOT NULL, " ..
 		"`rot` tinyint(3) unsigned NOT NULL DEFAULT 1, PRIMARY KEY (`player_id`, `decor_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8",
 	"CREATE TABLE IF NOT EXISTS `%s` (`account_id` int(11) NOT NULL, `player_id` int(11) NOT NULL, " ..
-		"`unlock_key` varchar(40) NOT NULL, `source` varchar(16) NOT NULL DEFAULT '', `created_at` int(10) unsigned NOT NULL DEFAULT 0, " ..
+		"`unlock_key` varchar(64) NOT NULL, `source` varchar(16) NOT NULL DEFAULT '', `created_at` int(10) unsigned NOT NULL DEFAULT 0, " ..
 		"PRIMARY KEY (`account_id`, `player_id`, `unlock_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8",
 	"CREATE TABLE IF NOT EXISTS `%s` (`owner_id` int(11) NOT NULL, `visitor_id` int(11) NOT NULL, " ..
 		"`day` int(10) unsigned NOT NULL DEFAULT 0, `visited_at` int(10) unsigned NOT NULL DEFAULT 0, " ..
@@ -117,6 +117,9 @@ function M.ensureTables()
 	for i, q in ipairs(TABLES) do
 		db.query(string.format(q, names[i]))
 	end
+	-- the keys of the pair 30 decorations are longer than the columns of the first version (32 and 40); a no-op once wide
+	db.query("ALTER TABLE `" .. T.decor .. "` MODIFY `decor` varchar(64) NOT NULL")
+	db.query("ALTER TABLE `" .. T.unlocks .. "` MODIFY `unlock_key` varchar(64) NOT NULL")
 end
 
 -- ---------------------------------------------------------------- data of a hideout

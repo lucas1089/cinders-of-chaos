@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools', 'ci')]
 import chaos_health  # noqa: E402
+import engine_patch_check  # noqa: E402
 import pair_key_patch_test as base  # noqa: E402  (hunks: the diff reader)
 import testskip  # noqa: E402
 
@@ -47,10 +48,11 @@ check(chaos_health.ERROR_RE.search('[Pair key limit] account blocked: too many s
 
 tree = testskip.given('SRC_TREE', 'the search in the real source tree')
 if tree:
-    for name, hs in files.items():
+    # the added lines only: a later patch (0112) may change the lines around them
+    for name, blocks in engine_patch_check.added_blocks(text).items():
         with open(os.path.join(tree, name), encoding='latin-1') as f:
             src = f.read()
-        check(all('\n'.join(new) in src for _, new in hs), '%s: every hunk is in the real tree' % name)
+        check(all(b in src for b in blocks), '%s: the added lines are in the real tree' % name)
 elif testskip.which('patch', part='the apply'):
     with tempfile.TemporaryDirectory() as tmp:
         for name, hs in files.items():

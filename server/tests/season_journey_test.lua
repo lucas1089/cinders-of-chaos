@@ -352,6 +352,29 @@ J.check(hero)
 eq(#passXp, 1, "rewards given once (also after a relog)")
 eq(hero.items[29856], 3, "orbs given once")
 
+-- a death runs no onLogout: the counters of the last seconds stay in memory only, the relog must not lose them
+do
+	local dead = makePlayer(5, "Fallen Ember", 90)
+	realms[5] = 1
+	registered.ChaosSeasonJourneyLogin.onLogin(dead)
+	ChaosAchievements.progress(dead, "bounty_done", 2)
+	eq(sql.stats["1:5:bounty_done"], nil, "not written yet: the flush writes")
+	registered.ChaosSeasonJourneyLogin.onLogin(dead)
+	eq(J.st[5].stats.bounty_done, 2, "a relog after a death keeps the counter")
+	eq(sql.stats["1:5:bounty_done"], 2, "and writes it")
+	-- a credit while the dead character is offline adds to what the memory held, no later flush undoes it
+	ChaosAchievements.progress(dead, "bounty_done", 1)
+	players[5] = nil
+	eq(J.record({guid = 5, name = "Fallen Ember"}, "bounty_done", 4), true, "offline credit after a death")
+	registered.ChaosSeasonJourneyFlush.onThink(30000)
+	eq(sql.stats["1:5:bounty_done"], 7, "2 + 1 + 4 in the database")
+	players[5] = dead
+	registered.ChaosSeasonJourneyLogin.onLogin(dead)
+	eq(J.st[5].stats.bounty_done, 7, "and at the next login")
+	registered.ChaosSeasonJourneyLogout.onLogout(dead)
+	players[5], realms[5] = nil, nil
+end
+
 -- the other hooks: factions, the tower, the Orb Exchange, the emit API (descent, dungeons, atlas)
 ChaosFactions.gain(hero, "vigil", 300, "kill")
 eq(J.st[1].stats.faction_rep, 300, "faction reputation")

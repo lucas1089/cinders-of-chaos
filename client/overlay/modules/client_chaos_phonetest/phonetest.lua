@@ -153,8 +153,7 @@ function steps.login(nextFn)
     local t1 = g_clock.millis()
     EnterGame.doLogin(cfg.account, cfg.password)
     waitFor(function()
-      return (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or
-        (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
+      return (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
     end, 300000, function()
       result('login', true, ('character list shown after %d s'):format(math.floor((g_clock.millis() - t1) / 1000)))
       shot('charlist', nextFn)
@@ -170,8 +169,7 @@ end
 
 function steps.enter(nextFn)
   if not g_game.isOnline() then
-    if CharSelect and CharSelect.select then pcall(CharSelect.select, 1, true) end
-    if CharSelect and CharSelect.play then CharSelect.play() else CharacterList.doLogin() end
+    CharacterList.doLogin()
   end
   waitFor(function() return me() ~= nil end, 300000, function()
     later(5000, function()

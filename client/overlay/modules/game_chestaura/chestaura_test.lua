@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit client/overlay/modules/game_chestaura/chestaura_test.lua (and lua5.3)
 -- Covers the pure rules (chestaura_logic.lua): the loop frame and its clip, the picture paths and the files the generator writes
 -- (sizes of the strips), the floor and foot boxes, the range square (radius 4, 3, 5 and the passive tree's bonus: which tiles it covers,
--- the one widget that is sized and hosted for it), the visibility rules (party only, same floor, option), the server's message and the diffs.
+-- the one widget that is sized and hosted for it), the visibility rules (party only, same floor, option), the server's message and the diffs;
+-- the engine file on fakes: my own floor change.
 local dir = arg[0]:match('^(.*)/[^/]*$') or '.'
 dofile(dir .. '/chestaura_logic.lua')
 local L = ChestAuraLogic
@@ -349,6 +350,98 @@ eq(L.isChestShow({ action = 'chests', data = { c = {} } }), true, 'chests is a c
 eq(L.isChestShow({ action = 'chestopen', data = {} }), true, 'chestopen too')
 eq(L.isChestShow({ action = 'cursed', data = {} }), false, 'cursed stays here')
 eq(L.isChestShow(nil), false, 'nil')
+
+-- ---------------------------------------------------------------- the engine file: my own moves
+-- Class tables as the engine makes them: LocalPlayer reads Creature, and a handler another module put on LocalPlayer first
+-- hides the one of Creature. A floor change finds the chests of the new floor at once, not at the next check.
+do
+  local function connect(obj, t)
+    for name, fn in pairs(t) do
+      if not obj[name] then
+        obj[name] = fn
+      else
+        if type(obj[name]) == 'function' then obj[name] = { obj[name] } end
+        table.insert(obj[name], fn)
+      end
+    end
+  end
+  local function disconnect(obj, t)
+    for name, fn in pairs(t) do
+      if obj[name] == fn then
+        obj[name] = nil
+      elseif type(obj[name]) == 'table' then
+        for i, f in ipairs(obj[name]) do
+          if f == fn then table.remove(obj[name], i) break end
+        end
+        if #obj[name] == 1 then obj[name] = obj[name][1] end
+      end
+    end
+  end
+  local function fire(obj, name, ...)
+    local slot = obj[name]
+    if type(slot) == 'function' then return slot(obj, ...) end
+    for _, fn in ipairs(slot or {}) do fn(obj, ...) end
+  end
+  local creatureClass = {}
+  local playerClass = setmetatable({}, { __index = creatureClass })
+  local function other() end
+  connect(playerClass, { onPositionChange = other })
+
+  local me = setmetatable({ pos = { x = 100, y = 100, z = 7 } }, { __index = playerClass })
+  function me.getId() return 5 end
+  function me.getPosition(self) return self.pos end
+  local function widget()
+    local w = { dead = false }
+    return setmetatable(w, { __index = function(_, k)
+      if k == 'isDestroyed' then return function() return w.dead end end
+      if k == 'destroy' then return function() w.dead = true end end
+      return function() end
+    end })
+  end
+  local tiles = {}
+  local function chestTile(x, y, z)
+    local t = { pos = { x = x, y = y, z = z } }
+    function t.getPosition() return t.pos end
+    function t.getItems() return { { getId = function() return 38758 end } } end
+    function t.getFloorWidget() return t.widget end
+    function t.setFloorWidget(_, w) t.widget = w end
+    function t.removeFloorWidget() t.widget.dead = true t.widget = nil end
+    tiles[L.tileKey(t.pos)] = t
+    return t
+  end
+  local warned = {}
+  local env = setmetatable({
+    ChestAuraLogic = L, Creature = creatureClass, LocalPlayer = playerClass, Tile = { setFloorWidget = function() end },
+    connect = connect, disconnect = disconnect, modules = {},
+    cycleEvent = function() return {} end, removeEvent = function() end,
+    g_clock = { millis = function() return 0 end }, g_logger = { warning = function(m) warned[#warned + 1] = m end },
+    g_ui = { createWidget = widget },
+    g_map = { getTile = function(p) return tiles[L.tileKey(p)] end, getCreatureById = function() return nil end },
+    g_game = { isOnline = function() return true end, getLocalPlayer = function() return me end,
+      enableTileThingLuaCallback = function() end, isTileThingLuaCallbackEnabled = function() return true end },
+    ProtocolGame = { registerExtendedJSONOpcode = function() end, unregisterExtendedJSONOpcode = function() end },
+  }, { __index = _G })
+  local chunk
+  if setfenv then
+    chunk = assert(loadfile(dir .. '/chestaura.lua'))
+    setfenv(chunk, env)
+  else
+    chunk = assert(loadfile(dir .. '/chestaura.lua', 't', env))
+  end
+  chunk()
+  local here, below = chestTile(101, 100, 7), chestTile(102, 100, 8)
+  env.init()
+  eq(here.widget ~= nil, true, 'the chest in view has its aura at the start')
+  local from = me.pos
+  me.pos = { x = 101, y = 101, z = 8 }
+  fire(me, 'onPositionChange', me.pos, from)
+  eq(below.widget ~= nil, true, 'my floor change: the chest of the new floor has its aura at once')
+  eq(here.widget, nil, 'and the one of the old floor is gone')
+  eq(table.concat(warned, ' '), '', 'no error on the way')
+  env.terminate()
+  eq(playerClass.onPositionChange, other, 'terminate leaves the other handler alone')
+  eq(rawget(creatureClass, 'onPositionChange'), nil, 'and nothing on Creature')
+end
 
 if fails > 0 then
   print(string.format('chestaura_test: %d of %d checks failed', fails, checks))

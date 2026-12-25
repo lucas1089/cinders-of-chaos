@@ -57,14 +57,11 @@ function Core.questOf(spell)
   local q = tonumber(spell.quest)
   if q and Core.QUEST_LEVELS[q] then return q end
   if not Core.questByName then
-    local data = rawget(_G, 'ChaosSpellData')
-    if type(data) ~= 'table' then
-      -- game_chaosspells is sandboxed: its globals live in its module table (seen in a client 2026-11-26: the global
-      -- read alone found nothing, so no spell was a quest spell)
-      local mods = rawget(_G, 'modules')
-      local m = type(mods) == 'table' and mods.game_chaosspells or nil
-      data = type(m) == 'table' and m.ChaosSpellData or nil
-    end
+    -- game_chaosspells is sandboxed: its globals live in its module table (seen in a client 2026-11-26: a read of _G found
+    -- nothing, so no spell was a quest spell)
+    local mods = rawget(_G, 'modules')
+    local m = type(mods) == 'table' and mods.game_chaosspells or nil
+    local data = type(m) == 'table' and m.ChaosSpellData or nil
     if type(data) ~= 'table' then return nil end -- not loaded yet: ask again later
     Core.setQuestSpells(data)
   end

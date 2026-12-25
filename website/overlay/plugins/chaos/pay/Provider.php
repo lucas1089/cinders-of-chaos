@@ -12,7 +12,7 @@
  *   psp_id       the provider's id of the charge (Mercado Pago payment id, PayPal order id)
  *   psp_ref      a second id (PayPal capture id), '' when none
  *   amount_cents integer, currency (upper case), reference (our order token, as sent at creation)
- *   refunded_cents integer (0 when nothing was refunded), raw (the provider's own status word, for the log)
+ *   refunded_cents integer (0 when nothing was refunded), refund_pending (PayPal: a refund is still under way), raw (the provider's own status word, for the log)
  */
 
 final class ChaosPayError extends RuntimeException {

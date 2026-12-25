@@ -801,9 +801,10 @@ local function screenStills(name, extra, after)
 end
 
 local function enter(nextFn)
-  local i = L.pickCharacter(characterNames(), cfg.character) or 1
-  if CharSelect and CharSelect.select then pcall(CharSelect.select, i, true) end
-  if CharSelect and CharSelect.play then CharSelect.play() else CharacterList.doLogin() end
+  local names = characterNames()
+  local cs = modules.client_chaos_charselect and modules.client_chaos_charselect.CharSelect -- sandboxed: never in _G
+  if cs and cs.choose then pcall(cs.choose, names[L.pickCharacter(names, cfg.character) or 1]) end
+  CharacterList.doLogin()
   waitFor(function() return me() ~= nil end, 120000, function()
     later(10000, function()
       if not me() then
@@ -824,8 +825,7 @@ end
 local function login(nextFn)
   EnterGame.doLogin(cfg.account, cfg.password)
   waitFor(function()
-    return (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or
-      (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
+    return (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
   end, 120000, function()
     log('character list shown')
     nextFn()

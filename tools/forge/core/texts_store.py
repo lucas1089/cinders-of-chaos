@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .config import ForgeConfig, ensure_under
+from .undo import put_back, seal
 
 VALID_SOURCES = ("server", "client")
 
@@ -294,17 +295,12 @@ class TextsStore:
             "backup": str(backup_path),
             "timestamp": stamp,
         }
-        self.undo_stack.append(undo_entry)
+        self.undo_stack.append(seal(undo_entry))
         self.reload()
         return {"ok": True, "changed": True, "diff": diff, "validation": validation, "backup": str(backup_path), "undo_entry": undo_entry}
 
     def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         root = self._repo().resolve()
-        restored = []
-        for f in reversed(entry["files"]):
-            p = ensure_under(Path(f["path"]), root)
-            if f["existed"]:
-                p.write_bytes(f["old_bytes"])
-                restored.append(str(p))
+        restored = put_back(entry["files"], root)
         self.reload()
         return {"ok": True, "kind": entry["kind"], "name": entry["name"], "restored": restored}

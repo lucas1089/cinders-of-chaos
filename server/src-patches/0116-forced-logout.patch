@@ -1,0 +1,50 @@
+# A forced logout runs every logout event (server/README.md "No logout in a fight").
+# Player::kickPlayer removes the character whatever the scripts answer, but CreatureEvents::playerLogout stopped at the first
+# refusal: a character kicked in a raid boss fight or a Descent room (its logout is refused there) left without the clean-up
+# and the last writes of every event after the refusing one. The other callers (a client that asks, a dropped connection)
+# still stop at the first refusal.
+# Test: server/tools/forced_logout_patch_test.py. Applies with --fuzz=0 after 0001-0115.
+diff --git a/src/creatureevent.cpp b/src/creatureevent.cpp
+--- a/src/creatureevent.cpp
++++ b/src/creatureevent.cpp
+@@ -125,12 +125,14 @@
+ 	return true;
+ }
+ 
+-bool CreatureEvents::playerLogout(Player* player) const
++bool CreatureEvents::playerLogout(Player* player, bool forced /*= false*/) const
+ {
+ 	//fire global event if is registered
++	// Chaos (patch 0116): a forced logout (Player::kickPlayer) goes on whatever a script answers, so a refusal must not
++	// keep the events after it from their clean-up and their last writes
+ 	for (const auto& it : creatureEvents) {
+ 		if (it.second.getEventType() == CREATURE_EVENT_LOGOUT && it.second.isLoaded()) {
+-			if (!it.second.executeOnLogout(player)) {
++			if (!it.second.executeOnLogout(player) && !forced) {
+ 				return false;
+ 			}
+ 		}
+diff --git a/src/creatureevent.h b/src/creatureevent.h
+--- a/src/creatureevent.h
++++ b/src/creatureevent.h
+@@ -90,7 +90,7 @@
+ 
+ 		// global events
+ 		bool playerLogin(Player* player) const;
+-		bool playerLogout(Player* player) const;
++		bool playerLogout(Player* player, bool forced = false) const; // Chaos (patch 0116): forced runs every event
+ 		bool playerAdvance(Player* player, skills_t, uint32_t, uint32_t);
+ 
+ 		CreatureEvent* getEventByName(const std::string& name, bool forceLoaded = true);
+diff --git a/src/player.cpp b/src/player.cpp
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -2740,7 +2740,7 @@
+ 
+ void Player::kickPlayer(bool displayEffect)
+ {
+-	g_creatureEvents->playerLogout(this);
++	g_creatureEvents->playerLogout(this, true); // Chaos (patch 0116): every event runs, the character leaves anyway
+ 	if (client) {
+ 		client->logout(displayEffect, true);
+ 	} else {

@@ -1368,5 +1368,50 @@ do
 		"the showcase of a player leaves the testers out, a tester's is not cut")
 end
 
+-- every key a hideout stores fits its column: decorations, themes and the pair 30 list of the PAIR30 switch, on a new database
+-- and on one that has the tables of before (CREATE TABLE IF NOT EXISTS changes nothing there), by the script and by the SQL file
+do
+	local need = {["chaos_hideout_decor.decor"] = 0, ["chaos_hideout_unlocks.unlock_key"] = 0, ["chaos_hideouts.theme"] = 0}
+	local function longest(col, key) need[col] = math.max(need[col], #key) end
+	for _, list in ipairs({cfg.decorations, dofile("data/scripts/chaos/hideout_pack30_config.lua")}) do
+		for _, d in ipairs(list) do
+			longest("chaos_hideout_decor.decor", d.key)
+			longest("chaos_hideout_unlocks.unlock_key", K.unlockKey(d))
+		end
+	end
+	for _, t in ipairs(cfg.themes) do
+		longest("chaos_hideouts.theme", t.key)
+		longest("chaos_hideout_unlocks.unlock_key", K.unlockKey(t, true))
+	end
+	local function widths(statements, old)
+		local size = {}
+		for col, w in pairs(old) do size[col] = w end
+		for _, q in ipairs(statements) do
+			local create, alter = q:match("CREATE TABLE IF NOT EXISTS `([%w_]+)`"), q:match("ALTER TABLE `([%w_]+)`")
+			for col, w in q:gmatch("`([%w_]+)` varchar%((%d+)%)") do
+				local at = (create or alter or "") .. "." .. col
+				if alter or not old[at] then size[at] = tonumber(w) end
+			end
+		end
+		return size
+	end
+	local realQuery, script, file = db.query, {}, {}
+	db.query = function(q) script[#script + 1] = q return true end
+	M.ensureTables()
+	db.query = realQuery
+	local f = assert(io.open("sql/chaos_hideout.sql", "rb"))
+	for q in f:read("*a"):gsub("%-%-[^\n]*", ""):gmatch("[^;]+") do file[#file + 1] = q end
+	f:close()
+	local before = {["chaos_hideout_decor.decor"] = 32, ["chaos_hideout_unlocks.unlock_key"] = 40, ["chaos_hideouts.theme"] = 32}
+	for name, statements in pairs({["hideout.lua"] = script, ["chaos_hideout.sql"] = file}) do
+		for state, old in pairs({["a new database"] = {}, ["an old table"] = before}) do
+			local size = widths(statements, old)
+			for col, len in pairs(need) do
+				ok(len <= (size[col] or 0), string.format("%s, %s: %s holds %d letters, a key has %d", name, state, col, size[col] or 0, len))
+			end
+		end
+	end
+end
+
 os.time = realTime
 print(string.format("hideout_test: %d checks OK", checks))

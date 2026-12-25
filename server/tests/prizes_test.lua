@@ -1,10 +1,10 @@
 -- Run from the server/ folder: luajit tests/prizes_test.lua (and lua5.3; CI runs both)
--- Prizes into the backpack (server/README.md "Prizes into the backpack"): prizes_core.lua (the roulette tile's winner,
--- the rare prize rule, the pool without the retired items, the exact odds of the base draw) and the glue prizes.lua on
+-- Prizes into the backpack (server/README.md "Prizes into the backpack"): prizes_core.lua (the rare prize rule, the pool without the retired items, the exact odds of the base draw) and the glue prizes.lua on
 -- a mocked engine: give (the backpack, a container in it, the store inbox, the ground; never an inventory slot; stacks
 -- split at 100; charges), stow, toInbox (the store inbox, else the depot inbox, else nothing moved), rouletteReward (the
--- prize given, the free spin storage cleared, the broadcast; a tile with nothing, a creature or the ground: no crash,
--- nothing given, the next spin stays free). The base script side is tools/patch_prizes_test.py.
+-- prize the server drew, whatever lies on the winning tile, the free spin storage cleared, the broadcast; no draw, or an
+-- item the pool does not hold: nothing given, the next spin stays free). The draw and the belt: tests/roulette_belt_test.lua;
+-- the base script side: tools/patch_prizes_test.py.
 
 local checks, failures = 0, 0
 local function ok(cond, label)
@@ -24,20 +24,6 @@ end
 -- ---------------------------------------------------------------- core
 dofile("data/scripts/chaos/prizes_core.lua")
 local K = ChaosPrizesCore
-
-eq(K.winner(nil), nil, "nothing on the tile")
-eq(K.winner({isItem = false}), nil, "a creature on the tile")
-eq(K.winner({isItem = true, id = 406}, 406), nil, "the ground")
-eq(K.winner({isItem = true, id = 18007}, 406, {18007, 18008}), nil, "an ignored decoration")
-eq(K.winner({isItem = true, id = 0}), nil, "id 0")
-local w = K.winner({isItem = true, id = 27822, count = 1}, 406, {18007})
-eq(w and w.id, 27822, "a badge wins") eq(w and w.count, 1, "one of it") eq(w and w.charges, nil, "no charges")
-w = K.winner({isItem = true, id = 2160, count = 37}, 406)
-eq(w.count, 37, "a stack keeps its count")
-w = K.winner({isItem = true, id = 32384, count = 1, charges = 500, showCharges = true}, 406)
-eq(w.count, 1, "an item with charges is one item") eq(w.charges, 500, "its charges")
-w = K.winner({isItem = true, id = 32384, count = 7, showCharges = true}, 406)
-eq(w.charges, 7, "charges from the count when the tile item has none")
 
 local pool = {{itemId = 1, chance = 7000}, {itemId = 2, chance = 800}, {itemId = 1, chance = 300}}
 ok(K.isRare(pool, 2, 5000), "800 <= 5000 is rare")
@@ -313,33 +299,55 @@ local function roulette(threshold)
 	return {
 		rouletteOptions = {rareItemChance_broadcastThreshold = threshold or 5000, ignoredItems = {18007, 18008},
 			rouletteStorage = 48550},
-		prizePool = {{itemId = 27822, chance = 6800}, {itemId = 27547, chance = 800}},
+		prizePool = {{itemId = 27822, count = {1, 1}, chance = 6800}, {itemId = 27547, count = {1, 1}, chance = 800},
+			{itemId = 2160, count = {1, 1}, chance = 9000}, {itemId = 2160, count = {5, 5}, chance = 9000},
+			{itemId = 1740, count = {1, 1}, chance = 9000}, {itemId = 29851, count = {1, 3}, chance = 9000},
+			{itemId = 27761, count = {1, 1}, chance = 9000}, {itemId = 27768, count = {1, 1}, chance = 9000},
+			{itemId = 32384, count = {500, 500}, chance = 9000}},
 	}
 end
+-- what the server drew
+local function drew(id, count) return {itemId = id, count = count or 1} end
 local winTile = newTile(7, 406)
 local WIN = {x = 7}
 
 pl = newPlayer(20, 10)
 pl.storage[48550] = 1
-winTile.top = newItem(27822)
 broadcasts = {}
-ok(P.rouletteReward(20, roulette(), WIN, "boss"), "a prize is given")
+ok(P.rouletteReward(20, roulette(), WIN, "boss", drew(27822)), "a prize is given")
 eq(pl.slots[CONST_SLOT_BACKPACK].items[1].id, 27822, "into the backpack") eq(pl.storage[48550], -1, "the free spin is used")
 eq(#broadcasts, 0, "6800 is not rare")
 
 pl = newPlayer(21, 10)
 pl.storage[48550] = 1
-winTile.top = newItem(27547)
-ok(P.rouletteReward(21, roulette(), WIN, "boss"), "a rare prize")
+ok(P.rouletteReward(21, roulette(), WIN, "boss", drew(27547)), "a rare prize")
 eq(broadcasts[1], "The player Tester has won item 27547 from the boss roulette!", "the broadcast is kept")
 
-for label, top in pairs({nothing = false, creature = {isItem = function() return false end},
-		ground = winTile.ground, decoration = newItem(18007)}) do
+pl = newPlayer(25, 10)
+ok(P.rouletteReward(25, roulette(), WIN, "exercise", drew(32384, 500)), "an item with charges")
+eq(#pl.slots[CONST_SLOT_BACKPACK].items, 1, "is one item")
+eq(pl.slots[CONST_SLOT_BACKPACK].items[1]:getCharges(), 500, "with the drawn charges")
+
+-- whatever lies on the winning tile, the drawn prize is paid: a player dropped 100 crystal coins there and was paid for them
+for label, top in pairs({nothing = false, creature = {isItem = function() return false end}, ground = winTile.ground,
+		decoration = newItem(18007), coins = newItem(2160, 100)}) do
 	pl = newPlayer(22, 10)
 	pl.storage[48550] = 1
 	winTile.top = top or nil
+	local okCall, res = pcall(P.rouletteReward, 22, roulette(), WIN, "boss", drew(27822))
+	ok(okCall and res == true, label .. " on the tile: the prize is given (" .. tostring(res) .. ")")
+	eq(#pl.slots[CONST_SLOT_BACKPACK].items, 1, label .. " on the tile: one item")
+	eq(pl.slots[CONST_SLOT_BACKPACK].items[1].id, 27822, label .. " on the tile: the drawn one")
+	eq(pl.storage[48550], -1, label .. " on the tile: the free spin is used")
+end
+
+-- no draw, or an item the pool does not hold: nothing, and the spin stays free
+winTile.top = newItem(2160, 100)
+for label, drawn in pairs({["no draw"] = false, ["an item outside the pool"] = drew(2472), ["a draw without an item"] = {}}) do
+	pl = newPlayer(22, 10)
+	pl.storage[48550] = 1
 	broadcasts = {}
-	local okCall, res = pcall(P.rouletteReward, 22, roulette(), WIN, "boss")
+	local okCall, res = pcall(P.rouletteReward, 22, roulette(), WIN, "boss", drawn or nil)
 	ok(okCall, label .. ": no crash (" .. tostring(res) .. ")")
 	ok(okCall and res == false, label .. ": nothing given")
 	eq(#pl.slots[CONST_SLOT_BACKPACK].items, 0, label .. ": the backpack is empty")
@@ -347,25 +355,23 @@ for label, top in pairs({nothing = false, creature = {isItem = function() return
 	ok(pl.msgs[1] and pl.msgs[1]:find("free"), label .. ": the player is told")
 	eq(#broadcasts, 0, label .. ": no broadcast")
 end
+winTile.top = nil
 
-local noTile = {x = 999}
+eq(P.rouletteReward(999, roulette(), WIN, "boss", drew(27822)), false, "the player logged out: nothing")
 pl = newPlayer(23, 10)
-ok(pcall(P.rouletteReward, 23, roulette(), noTile, "boss"), "no tile at that position: no crash")
-ok(pcall(P.rouletteReward, 23, roulette(), nil, "boss"), "no position: no crash")
-eq(P.rouletteReward(999, roulette(), WIN, "boss"), false, "the player logged out: nothing")
+ok(pcall(P.rouletteReward, 23, roulette(), nil, "boss", drew(27822)), "no position: no crash")
 
 -- nowhere to put it: nothing given, the spin stays free
 pl = newPlayer(24, nil, 0)
 pl.storage[48550] = 1
-winTile.top = newItem(27822)
 tiles[100].blocked = true
-eq(P.rouletteReward(24, roulette(), WIN, "boss"), false, "no room anywhere: false")
+eq(P.rouletteReward(24, roulette(), WIN, "boss", drew(27822)), false, "no room anywhere: false")
 eq(pl.storage[48550], 1, "no room anywhere: the next spin stays free")
 tiles[100].blocked = false
 
 
 -- ---------------------------------------------------------------- the Boss Roulette's gold and unique chest (O148)
--- crystal coins on the tile are gold scaled to the winner's level; the chest is a unique of the winner's level
+-- drawn crystal coins are gold scaled to the winner's level; the chest is a unique of the winner's level
 do
 	local cfg = ChaosBossRouletteConfig
 	ok(cfg and cfg.gold and cfg.unique, "the roulette config is loaded by prizes.lua")
@@ -378,26 +384,29 @@ do
 	end
 	pl = newPlayer(30, 20)
 	function pl:getLevel() return 1000 end
-	winTile.top = newItem(2160, 5)
 	broadcasts = {}
-	ok(P.rouletteReward(30, roulette(), WIN, "boss"), "a gold prize is given")
+	ok(P.rouletteReward(30, roulette(), WIN, "boss", drew(2160, 5)), "a gold prize is given")
 	local want = K.goldFor(cfg, 5, 1000)
-	eq(coins(pl), want, "5 coins on the tile at level 1000: " .. want .. " gold")
+	eq(coins(pl), want, "5 coins drawn at level 1000: " .. want .. " gold")
 	ok(want >= 5 * 0.15 * 1500000, "level 1000: an hour of hunting gold is over a million (hunt_gold_config.lua, O751)")
 	ok(pl.msgs[#pl.msgs]:find(tostring(want), 1, true) ~= nil, "the player is told the amount")
 
 	pl = newPlayer(31, 20)
 	function pl:getLevel() return 20 end
-	winTile.top = newItem(2160, 1)
-	ok(P.rouletteReward(31, roulette(), WIN, "boss"), "a gold prize at level 20")
+	ok(P.rouletteReward(31, roulette(), WIN, "boss", drew(2160, 1)), "a gold prize at level 20")
 	ok(coins(pl) >= 10000 and coins(pl) < want / 100, "level 20: at least a crystal coin, far less than level 1000: " .. coins(pl))
 
 	-- another roulette (label) keeps the plain item
 	pl = newPlayer(32, 20)
 	function pl:getLevel() return 1000 end
-	winTile.top = newItem(2160, 5)
-	ok(P.rouletteReward(32, roulette(), WIN, "exercise"), "the exercise roulette")
+	ok(P.rouletteReward(32, roulette(), WIN, "exercise", drew(2160, 5)), "the exercise roulette")
 	eq(coins(pl), 50000, "5 crystal coins stay 5 crystal coins there")
+
+	-- a count no entry gives is held to the pool before it becomes gold
+	pl = newPlayer(35, 20)
+	function pl:getLevel() return 1000 end
+	ok(P.rouletteReward(35, roulette(), WIN, "boss", drew(2160, 100)), "100 coins of a pool that gives 5 at most")
+	eq(coins(pl), want, "are paid as 5")
 
 	-- the chest: a unique of the level, made like a drop
 	ChaosLoot = {uniqueList = function()
@@ -409,9 +418,8 @@ do
 	ChaosMakeUnique = function(item) made2[#made2 + 1] = item.id end
 	pl = newPlayer(33, 20)
 	function pl:getLevel() return 1000 end
-	winTile.top = newItem(1740, 1)
 	broadcasts = {}
-	ok(P.rouletteReward(33, roulette(), WIN, "boss"), "a unique chest is opened")
+	ok(P.rouletteReward(33, roulette(), WIN, "boss", drew(1740, 1)), "a unique chest is opened")
 	eq(pl.slots[CONST_SLOT_BACKPACK].items[1].id, 5002, "the unique of the band (500-1000), no boss, no season one")
 	eq(made2[1], 5002, "ChaosMakeUnique ran on the copy")
 	ok(broadcasts[1] and broadcasts[1]:find("Mid Blade", 1, true), "a unique is announced")
@@ -419,8 +427,7 @@ do
 	ChaosMakeUnique, ChaosLoot = nil, nil
 	pl = newPlayer(34, 20)
 	function pl:getLevel() return 1000 end
-	winTile.top = newItem(1740, 1)
-	ok(P.rouletteReward(34, roulette(), WIN, "boss"), "no unique tools: the chest itself")
+	ok(P.rouletteReward(34, roulette(), WIN, "boss", drew(1740, 1)), "no unique tools: the chest itself")
 	eq(pl.slots[CONST_SLOT_BACKPACK].items[1].id, 1740, "a chest in the backpack")
 end
 
@@ -481,8 +488,7 @@ do
 	pl = newPlayer(40, 20)
 	function pl:getLevel() return 1000 end
 	function pl:getVocation() return {getId = function() return 3 end} end -- Ranger
-	winTile.top = newItem(27761)
-	ok(P.rouletteReward(40, exRoulette(), WIN, "exercise"), "an exercise chest is given")
+	ok(P.rouletteReward(40, exRoulette(), WIN, "exercise", drew(27761)), "an exercise chest is given")
 	local got = pl.slots[CONST_SLOT_BACKPACK].items[1].id
 	ok(got == 27764 or got == 27767, "a melee chest for a Ranger became a bow or a shield chest: " .. tostring(got))
 	ok(pl.msgs[#pl.msgs] and pl.msgs[#pl.msgs]:find("became"), "the player is told: " .. tostring(pl.msgs[#pl.msgs]))
@@ -490,23 +496,20 @@ do
 	pl = newPlayer(41, 20)
 	function pl:getLevel() return 1000 end
 	function pl:getVocation() return {getId = function() return 4 end} end -- Warrior
-	winTile.top = newItem(27768)
-	ok(P.rouletteReward(41, exRoulette(), WIN, "exercise"), "a chest a Warrior can use")
+	ok(P.rouletteReward(41, exRoulette(), WIN, "exercise", drew(27768)), "a chest a Warrior can use")
 	eq(pl.slots[CONST_SLOT_BACKPACK].items[1].id, 27768, "the melee chest stays")
 	eq(#pl.msgs, 0, "no message")
 
 	pl = newPlayer(42, 20) -- no vocation: the chest as it is
 	function pl:getLevel() return 1000 end
-	winTile.top = newItem(27761)
-	ok(P.rouletteReward(42, exRoulette(), WIN, "exercise"), "a player without a vocation")
+	ok(P.rouletteReward(42, exRoulette(), WIN, "exercise", drew(27761)), "a player without a vocation")
 	eq(pl.slots[CONST_SLOT_BACKPACK].items[1].id, 27761, "the chest as it is")
 
 	-- gold on the exercise, premium and crystal roulettes, scaled like the boss one
 	for _, aid in ipairs({18563, 18564, 18565, 18566}) do
 		pl = newPlayer(43, 20)
 		function pl:getLevel() return 1000 end
-		winTile.top = newItem(2160, 5)
-		ok(P.rouletteReward(43, exRoulette(aid), WIN, "x"), "gold prize on " .. aid)
+		ok(P.rouletteReward(43, exRoulette(aid), WIN, "x", drew(2160, 5)), "gold prize on " .. aid)
 		eq(coins2(pl), K.goldFor(pools[aid], 5, 1000), "5 coins on " .. aid .. " are the scaled gold")
 		ok(coins2(pl) > 50000, "more than 5 crystal coins at level 1000 on " .. aid)
 	end
@@ -516,9 +519,8 @@ do
 	ChaosMakeUnique = function() end
 	pl = newPlayer(44, 20)
 	function pl:getLevel() return 1000 end
-	winTile.top = newItem(1740, 1)
 	broadcasts = {}
-	ok(P.rouletteReward(44, exRoulette(18564), WIN, "premium"), "a unique chest on the premium roulette")
+	ok(P.rouletteReward(44, exRoulette(18564), WIN, "premium", drew(1740, 1)), "a unique chest on the premium roulette")
 	ok(broadcasts[1] and broadcasts[1]:find("from the premium roulette!", 1, true), "announced as the premium roulette's: "
 		.. tostring(broadcasts[1]))
 	ChaosMakeUnique, ChaosLoot = nil, nil
@@ -526,13 +528,11 @@ do
 	-- an orb on another roulette is just the item; a script that is none of ours keeps the plain item
 	pl = newPlayer(45, 20)
 	function pl:getLevel() return 1000 end
-	winTile.top = newItem(29851, 3)
-	ok(P.rouletteReward(45, exRoulette(), WIN, "exercise"), "an orb")
+	ok(P.rouletteReward(45, exRoulette(), WIN, "exercise", drew(29851, 3)), "an orb")
 	eq(#pl.slots[CONST_SLOT_BACKPACK].items, 3, "3 orbs (not stackable in the mock)")
 	pl = newPlayer(46, 20)
 	function pl:getLevel() return 1000 end
-	winTile.top = newItem(2160, 5)
-	ok(P.rouletteReward(46, exRoulette(77777), WIN, "exercise"), "a script of no known actionId")
+	ok(P.rouletteReward(46, exRoulette(77777), WIN, "exercise", drew(2160, 5)), "a script of no known actionId")
 	eq(coins2(pl), 50000, "5 crystal coins stay 5 crystal coins there")
 end
 

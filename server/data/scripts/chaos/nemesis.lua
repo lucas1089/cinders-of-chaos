@@ -853,16 +853,28 @@ end
 guardMana:register()
 
 -- on the nemesis: only the victim and the victim's party (and their summons) hurt it
+local function strangersHit(creature, attacker)
+	local st = creature and NE.alive[creature:getId()]
+	local who = st and creditOf(attacker)
+	return who and not K.canHurt(st.victim, who:getGuid(), partyGuids(Player(st.pid))) or false
+end
+
 local taken = CreatureEvent("ChaosNemesisTaken")
 function taken.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	local st = creature and NE.alive[creature:getId()]
-	local who = creditOf(attacker)
-	if st and who and not K.canHurt(st.victim, who:getGuid(), partyGuids(Player(st.pid))) then
+	if strangersHit(creature, attacker) then
 		return 0, primaryType, 0, secondaryType
 	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end
 taken:register()
+
+-- the same for the strikes that run no event of the nemesis (a stranger's cleave on a monster beside it)
+if not ChaosHitRules then
+	dofile("data/scripts/chaos/hit_rules_core.lua")
+end
+ChaosHitRules.rule("nemesis", function(target, attacker)
+	return strangersHit(target, attacker) and 0 or nil
+end)
 
 -- ------------------------------------------------------------------ the nemesis falls
 local function giveTrophy(player, rec, slayerName)

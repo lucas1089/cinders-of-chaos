@@ -521,5 +521,39 @@ do
   eq(info['Lantern'].notOnServer, true, 'a renamed retired spell is off the server even when its words are known')
 end
 
+-- the module is sandboxed in the client: its tables are in the module's own environment, never in _G, and base patch 0123
+-- calls pruneRetiredSlots with the mappings only. The slots stayed, dead, as long as the defaults were read from _G.
+do
+  local names = { 'ChaosRemovedSpells', 'ChaosCappedSpells', 'ChaosRetiredSpells', 'ChaosSpellNames', 'ChaosSpellData' }
+  local saved = {}
+  for _, k in ipairs(names) do saved[k], _G[k] = _G[k], nil end
+  local env = setmetatable({}, { __index = _G })
+  for _, file in ipairs({ 'spelldata.lua', 'spellfix.lua' }) do
+    local chunk
+    if setfenv then
+      chunk = assert(loadfile(dir .. file))
+      setfenv(chunk, env)
+    else
+      chunk = assert(loadfile(dir .. file, 't', env))
+    end
+    chunk()
+  end
+  local live = env.ChaosSpellData[1]
+  local maps = {
+    { actionBar = 1, actionButton = 1, actionsetting = { chatText = 'ruan gal ul' } },
+    { actionBar = 1, actionButton = 2, actionsetting = { chatText = 'exura' } },
+    { actionBar = 1, actionButton = 3, actionsetting = { chatText = live.words } },
+    { actionBar = 1, actionButton = 4, actionsetting = { chatText = 'hello world' } },
+  }
+  eq(env.ChaosSpellFix.pruneRetiredSlots(maps), 2, 'sandboxed: one slot cleared, one renamed')
+  eq(#maps, 3, 'sandboxed: the retired spell left the bar')
+  eq(maps[1] and maps[1].actionsetting.chatText, env.ChaosSpellNames['exura'].words, 'sandboxed: the renamed one says its new words')
+  eq(maps[2] and maps[2].actionsetting.chatText, live.words, 'sandboxed: a current slot is untouched')
+  eq(env.ChaosSpellFix.pruneRetiredSlots(maps), 0, 'sandboxed: a second login changes nothing')
+  eq(env.ChaosSpellFix.isChaosSpell({ id = live.id }), true, 'sandboxed: a Chaos spell is known by its id')
+  eq(env.ChaosSpellFix.isChaosSpell({ id = -1 }), false, 'sandboxed: another id is not')
+  for _, k in ipairs(names) do _G[k] = saved[k] end
+end
+
 if fails > 0 then os.exit(1) end
 print('spell fix tests OK')

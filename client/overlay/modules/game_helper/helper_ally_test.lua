@@ -1,9 +1,9 @@
 -- luajit helper_ally_test.lua && lua5.3 helper_ally_test.lua (from the repository root or this folder)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
-for _, f in ipairs({ 'helper_logic', 'helper_potions', 'helper_runes', 'helper_spells', 'helper_ally' }) do
-  dofile(dir .. f .. '.lua')
-end
-local A = ChaosHelperAlly
+-- in a sandbox, as the engine loads the module
+local env = dofile(dir .. '../../../tools/sandbox_load.lua').load(dir, 'game_helper', { 'helper_spells', 'helper_potions',
+  'helper_runes', 'helper_ally', 'helper_logic' })
+local A = env.ChaosHelperAlly
 local fails = 0
 local function eq(a, b, what)
   if a ~= b then print('FAIL ' .. what .. ': ' .. tostring(a) .. ' ~= ' .. tostring(b)); fails = fails + 1 end
@@ -94,6 +94,8 @@ local hcfg = { spells = { { id = 5, percent = 50 }, { id = 0, percent = 90 } }, 
 eq(A.selfFirst(hcfg, 80), false, 'healthy: allies may be healed')
 eq(A.selfFirst(hcfg, 45), true, 'a heal row is due: self first')
 eq(A.selfFirst({ spells = {}, potions = {}, runeHeal = { { id = 3152, percent = 40 } } }, 30), true, 'a healing rune row is due')
+eq(A.selfFirst({ spells = {}, potions = { { id = 239, percent = 50, priority = 0 } }, runeHeal = {} }, 30), true, 'a health potion row is due')
+eq(A.selfFirst({ spells = {}, potions = { { id = 268, percent = 50, priority = 0 } }, runeHeal = {} }, 30), false, 'a mana potion row does not count')
 eq(A.selfFirst({ spells = { { id = 0, percent = 90 } }, potions = {}, runeHeal = {} }, 10), false, 'an empty row never counts')
 
 -- ---------------------------------------------------------------- the pick
@@ -231,7 +233,7 @@ dofile(dir .. '../game_helpersupport/supportspells.lua')
 local H = ChaosHelperSupport
 for _, e in ipairs(A.SINGLE) do eq(H.NEVER_IDS[e.id], nil, 'single ' .. e.id .. ' is no utility') end
 for _, e in ipairs(A.GROUP) do eq(H.NEVER_IDS[e.id], nil, 'group ' .. e.id .. ' is no utility') end
-for _, e in ipairs(A.SINGLE) do eq(ChaosHelperSpells.TOGGLE_IDS[e.id], nil, 'single ' .. e.id .. ' is no toggle') end
+for _, e in ipairs(A.SINGLE) do eq(env.ChaosHelperSpells.TOGGLE_IDS[e.id], nil, 'single ' .. e.id .. ' is no toggle') end
 -- the spell words in the client's table are not in the never lists either
 local f = io.open(dir .. '../game_chaosspells/spelldata.lua', 'r')
 if f then

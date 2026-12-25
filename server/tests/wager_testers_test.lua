@@ -112,8 +112,12 @@ check(#list == 3 and list[1].t == 3 and list[3].t == 5, "the oldest records go")
 local helper = source("tools/tester_helper.lua")
 local v = tonumber(helper:match("\nHELPER_VERSION = (%d+)"))
 check(v and v >= 53, "the helper is version 53 or later (O816)")
-check(helper:find("if not (player and eligible(player)) then\n\t\t\treturn origReward(playerId, config, position, label)", 1, true) ~= nil,
+check(helper:find("if not (player and eligible(player)) then\n\t\t\treturn origReward(playerId, config, position, label, drawn)", 1, true) ~= nil,
 	"the wrap records a tester's spin only: everyone else gets the reward as it is")
+-- the roulette hands over the prize it drew (roulette_belt.lua): the wrap passes it on, or every tester spin would pay nothing
+check(helper:find("T.rewardWrap = function(playerId, config, position, label, drawn)", 1, true) ~= nil, "the wrap takes the draw")
+check(select(2, helper:gsub("origReward, playerId, config, position, label, drawn%)", "")) == 1
+	and select(2, helper:gsub("origReward%(playerId, config, position, label, drawn%)", "")) == 1, "and passes it on, for everyone")
 check(helper:find("P.rouletteReward == T.rewardWrap", 1, true) ~= nil, "wrapped once, again after a reload of prizes.lua")
 check(helper:find("function commands.wager(player, arg)", 1, true) ~= nil, "the command")
 check(helper:find('tell(player, "wager", {v = HELPER_VERSION,', 1, true) ~= nil, "the state names the helper version (the report says it)")

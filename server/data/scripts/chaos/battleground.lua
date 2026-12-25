@@ -1578,9 +1578,10 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 	if not allowed then
 		return 0, primaryType, 0, secondaryType
 	end
-	local p, s = scaled(m, ae, t, math.abs(primaryDamage)), 0
-	if secondaryType ~= COMBAT_HEALING then
-		s = scaled(m, ae, t, math.abs(secondaryDamage))
+	local p, s = math.abs(primaryDamage), secondaryType == COMBAT_HEALING and 0 or math.abs(secondaryDamage)
+	-- a hit a mana shield took was scaled by the mana event already (manashield.lua): the rest is left as it is
+	if not (ChaosManaShield and ChaosManaShield.scaled(creature, attacker, "battleground")) then
+		p, s = scaled(m, ae, t, p), scaled(m, ae, t, s)
 	end
 	local caught
 	p, s, caught = K.catchDamage(creature:getHealth() + (creature.getEnergyShield and creature:getEnergyShield() or 0), p, s)
@@ -1609,6 +1610,17 @@ function mana.onManaChange(creature, attacker, primaryDamage, primaryType, secon
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end
 mana:register()
+
+-- the mana shield part of the hit (manashield.lua): the same level factor
+if not ChaosManaShield or not ChaosManaShield.provide then
+	dofile("data/scripts/chaos/manashield_core.lua")
+end
+ChaosManaShield.provide("battleground", {
+	hit = function(player, attacker, amount)
+		local m, t, allowed, _, ae = verdict(player, attacker)
+		return allowed and ae and ae ~= t and scaled(m, ae, t, amount) or nil
+	end
+})
 
 local prepare = CreatureEvent("ChaosBgPrepareDeath")
 function prepare.onPrepareDeath(creature, killer)

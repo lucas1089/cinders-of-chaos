@@ -39,9 +39,13 @@ local function gs()
 	return cfg().globalStorage
 end
 
-local function globalGet(key)
-	local v = Game.getStorageValue(key)
-	return tonumber(v) or -1
+-- a global storage that survives a restart, by its name in globalStorage / keptAs
+local function kept(name)
+	return Chaos.keptValue(gs()[name], cfg().keptAs[name])
+end
+
+local function keep(name, value)
+	Chaos.keepValue(gs()[name], cfg().keptAs[name], value)
 end
 
 local function log(text)
@@ -49,13 +53,13 @@ local function log(text)
 end
 
 -- ---------------------------------------------------------------- the switch
--- the config wins; the staff switch (a global storage) can only turn it off
+-- the config wins; the staff switch (kept over a restart) can only turn it off
 function W.enabled()
-	return cfg().enabled == true and globalGet(gs().off) ~= 1
+	return cfg().enabled == true and kept("off") ~= 1
 end
 
 function W.setStaffOff(off)
-	Game.setStorageValue(gs().off, off and 1 or 0)
+	keep("off", off and 1 or 0)
 	W.refresh()
 	return true
 end
@@ -273,22 +277,20 @@ local function doneTable(w)
 		done[k] = v
 	end
 	if w and w.key then
-		local g = gs()
-		if globalGet(g.started) == w.key then done["start:" .. w.key] = true end
-		if globalGet(g.ended) == w.key then done["end:" .. w.key] = true end
-		if globalGet(g.highlight) == w.key then done["hl:" .. w.key] = true end
+		if kept("started") == w.key then done["start:" .. w.key] = true end
+		if kept("ended") == w.key then done["end:" .. w.key] = true end
+		if kept("highlight") == w.key then done["hl:" .. w.key] = true end
 	end
 	return done
 end
 
 local function markDone(a)
-	local g = gs()
 	for _, k in ipairs(a.mark or {}) do
 		W.done[k] = true
 	end
-	if a.kind == "start" then Game.setStorageValue(g.started, a.key)
-	elseif a.kind == "endwarn" then Game.setStorageValue(g.ended, a.key)
-	elseif a.kind == "highlight" then Game.setStorageValue(g.highlight, a.key) end
+	if a.kind == "start" then keep("started", a.key)
+	elseif a.kind == "endwarn" then keep("ended", a.key)
+	elseif a.kind == "highlight" then keep("highlight", a.key) end
 end
 
 -- one pass: refresh the !events line, then say and start what is due
@@ -375,7 +377,7 @@ function W.status()
 	if not c.enabled then
 		return "The Weekend Ritual is off in weekend_config.lua (enabled = false)."
 	end
-	if globalGet(gs().off) == 1 then
+	if Chaos.keptValue(gs().off, cfg().keptAs.off) == 1 then
 		lines[#lines + 1] = "Switched off by staff (/weekend on, or the admin panel)."
 	end
 	local w = K.window(c, t, offset(t))

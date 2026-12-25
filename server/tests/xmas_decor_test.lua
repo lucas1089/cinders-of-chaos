@@ -316,6 +316,20 @@ quiet(act.handler, {}, {mode = "auto"})
 check(X.placed, "auto in the window places it")
 local okS, st = quiet(act.handler, {}, {mode = "status"})
 check(okS and st:find("dentro da janela", 1, true), "the panel's status")
+-- a restart: the global storages are gone, the staff's choice is not
+do
+	if not (Chaos and Chaos.select) then dofile("data/scripts/chaos/chaos_constants.lua") end
+	local restart = dofile("tests/lib/restart.lua")
+	restart.disk()
+	quiet(act.handler, {}, {mode = "off"})
+	restart.forget(storages)
+	quiet(startup.onStartup)
+	check(not X.placed, "forced off holds after a restart")
+	quiet(act.handler, {}, {mode = "auto"})
+	restart.forget(storages)
+	quiet(startup.onStartup)
+	check(X.placed, "auto holds after a restart")
+end
 os.time = realTime
 
 -- O1038: a campaign map: the rows round the campaign temples, not the old city's

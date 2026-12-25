@@ -19,6 +19,7 @@ from . import monster_xml as mx
 from .config import ForgeConfig, ensure_under
 from .items_index import ItemsIndex
 from .ownership import OwnershipMap
+from .undo import put_back, seal
 
 COIN_VALUE = {2148: 1, 2152: 100, 2160: 10000}
 
@@ -826,7 +827,7 @@ class MonsterStore:
         tmp.write_bytes(new_bytes)
         os.replace(tmp, target)
 
-        self.undo_stack.append({
+        undo_entry = seal({
             "kind": "save",
             "monster_id": monster_id,
             "name": meta["name"],
@@ -834,8 +835,9 @@ class MonsterStore:
             "backup": str(backup_path),
             "timestamp": stamp,
         })
+        self.undo_stack.append(undo_entry)
         self.reload()
-        return {"ok": True, "changed": True, "backup": str(backup_path), "undo_count": len(self.undo_stack), **preview}
+        return {"ok": True, "changed": True, "backup": str(backup_path), "undo_entry": undo_entry, "undo_count": len(self.undo_stack), **preview}
 
     def create_monster(
         self,
@@ -955,13 +957,14 @@ class MonsterStore:
             })
             path.write_bytes(data)
 
-        self.undo_stack.append({
+        undo_entry = seal({
             "kind": "create",
             "monster_id": new_id,
             "name": clean_name,
             "files": undo_files,
             "timestamp": time.strftime("%Y%m%d_%H%M%S"),
         })
+        self.undo_stack.append(undo_entry)
         self.reload()
         return {
             "ok": True,
@@ -970,23 +973,19 @@ class MonsterStore:
             "rel_path": rel_path,
             "diff": combined_diff,
             "validation": validation,
+            "undo_entry": undo_entry,
             "undo_count": len(self.undo_stack),
         }
 
     def undo_last(self) -> Dict[str, Any]:
         if not self.undo_stack:
             return {"ok": False, "error": "Nada para desfazer."}
-        entry = self.undo_stack.pop()
-        restored: List[str] = []
-        for f in reversed(entry["files"]):
-            p = ensure_under(Path(f["path"]), self.cfg.monster_root())
-            if f["existed"]:
-                p.write_bytes(f["old_bytes"])
-                restored.append(str(p))
-            else:
-                if p.exists():
-                    p.unlink()
-                restored.append(str(p))
+        res = self.restore_undo_entry(self.undo_stack[-1])
+        self.undo_stack.pop()
+        return {**res, "undo_count": len(self.undo_stack)}
+
+    def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
+        restored = put_back(entry["files"], self.cfg.monster_root())
         self.reload()
         return {
             "ok": True,
@@ -994,5 +993,4 @@ class MonsterStore:
             "monster_id": entry["monster_id"],
             "name": entry["name"],
             "restored": restored,
-            "undo_count": len(self.undo_stack),
         }

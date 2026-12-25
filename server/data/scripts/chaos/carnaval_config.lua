@@ -24,6 +24,7 @@ C.switchGroup = 5
 -- GLOBAL storage 7103269 (Game.setStorageValue): the forced state (0 = the window decides, 1 = open, 2 = shut)
 C.storage = {base = 7103260, last = 7103269, giftDay = 7103260, confete = 7103261, season = 7103262, fireworks = 7103263}
 C.globalStorage = {force = 7103269}
+C.keptAs = {force = "chaos_event_carnaval"} -- its server_config row: it survives a restart (Chaos.keepValue)
 
 -- the masked revelers: a natural respawn of a hunt monster (the bounty pool's level, ChaosLoot.poolLevelOf) becomes a
 -- reveler at 1 in spawn.oneIn: the same monster, recoloured in its band's carnival colours (an outfit look shows them;

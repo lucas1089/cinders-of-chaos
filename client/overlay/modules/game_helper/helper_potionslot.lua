@@ -8,7 +8,8 @@
 ChaosHelperPotionSlot = ChaosHelperPotionSlot or {}
 local S = ChaosHelperPotionSlot
 
-local function Pot() return rawget(_G, 'ChaosHelperPotions') end
+-- a global of this sandboxed module: never in _G, so it is read by its plain name
+local function Pot() return ChaosHelperPotions end
 
 -- the texts of the square (every one through tr() in helper.lua; pt-BR in client_chaos_locale/pt_br.lua)
 S.TEXT = {

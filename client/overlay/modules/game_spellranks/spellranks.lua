@@ -13,7 +13,7 @@
 -- Awakening (phase 7): the Upgrades tab has a second view of the spell, switched by a button next to the rank: the Seals, the three slots with
 -- their costs, the awakened name with the sentences of its signature effect, and the Awaken button with its confirm box (awakelogic.lua,
 -- awakened_data.lua; server spell_awakening.lua). awakenedName(spellId) is what the Spellbook shows as the spell's name while it is awakened.
--- Combos (phase 6): the server's `combo {id, n, x, y, z}` becomes a short label over the target (the engine's animated text, in the
+-- Combos (phase 6): the server's `combo {id, n, x, y, z}` becomes a short label over the target (the engine's static text, in the
 -- colour of the combo) and one of two chimes (sounds/combo_a.ogg for an element reaction, combo_b.ogg for a signature combo, from
 -- tools/gen_combo_sounds.py). The rules and the throttle are combologic.lua (tested). A rank-up arrives as a `rank` message, so the
 -- timer below only asks again now and then, as a fallback.
@@ -83,7 +83,7 @@ local function playerLevel()
 end
 
 local function rules()
-  return L.pickRules(rawget(_G, 'ChaosFormsData'))
+  return L.pickRules(ChaosFormsData)
 end
 
 -- ---------------------------------------------------------------- what the Spellbook and the hub ask
@@ -102,7 +102,7 @@ local function learnOf(id)
 end
 
 function getPickableCount()
-  return L.pickableCount(state, picks, rawget(_G, 'ChaosFormsData'), playerLevel(), learnOf)
+  return L.pickableCount(state, picks, ChaosFormsData, playerLevel(), learnOf)
 end
 
 -- O752: the next spell path milestone of the character's class: short, long text (nil when none is known)
@@ -113,7 +113,7 @@ end
 
 function canShowTab(spell)
   local id = spell and tonumber(spell.id)
-  return id ~= nil and L.isOn(state) and L.isRankable(state, rawget(_G, 'ChaosFormsData'), id)
+  return id ~= nil and L.isOn(state) and L.isRankable(state, ChaosFormsData, id)
 end
 
 -- the row of the Spellbook: {rank, percent, tip}
@@ -138,7 +138,7 @@ end
 -- the name the Spellbook shows for a spell while it is awakened (nil when it is not, or while the switch is off)
 function awakenedName(spellId)
   if not L.isOn(state) then return nil end
-  return AL.shownName(rawget(_G, 'ChaosAwakenedData'), awake, spellId, isPt())
+  return AL.shownName(ChaosAwakenedData, awake, spellId, isPt())
 end
 
 local function refreshBadge()
@@ -150,15 +150,24 @@ local function refreshBadge()
 end
 
 -- ---------------------------------------------------------------- combos (phase 6)
--- the label over the target: the engine's animated text, the same path as the damage numbers (no new engine call). false when the client
--- has no such text (the label is skipped, the chime still plays)
+-- the label over the target: the engine's static text (a script cannot make an animated text: the engine binds no AnimatedText.create),
+-- taken off the map after CL.LABEL_MS. The text goes in as a message: the engine joins a second text on a tile by the first message of
+-- each, and one made with setText has none. false when the client has no such text (the label is skipped, the chime still plays)
+local labels = {}   -- 'x,y,z' -> the label shown there
 local function drawLabel(c, text)
-  if not (AnimatedText and AnimatedText.create and g_map and g_map.addAnimatedText) then return false end
+  if not (StaticText and StaticText.create and g_map and g_map.addThing) then return false end
   local ok, err = pcall(function()
-    local t = AnimatedText.create()
-    t:setText(text)
-    t:setColor(c.color)
-    g_map.addAnimatedText(t, c.pos)
+    local key = c.pos.x .. ',' .. c.pos.y .. ',' .. c.pos.z
+    local t = StaticText.create()
+    t:addColoredMessage('', MessageModes and MessageModes.MonsterSay or 44, { text, CL.hex(c.color) })
+    if labels[key] then g_map.removeThing(labels[key]) end
+    labels[key] = t
+    g_map.addThing(t, c.pos, -1)
+    scheduleEvent(function()
+      if labels[key] ~= t then return end
+      labels[key] = nil
+      pcall(g_map.removeThing, t)
+    end, CL.LABEL_MS)
   end)
   if not ok and g_logger then g_logger.warning('[spellranks] combo label: ' .. tostring(err)) end
   return ok
@@ -260,7 +269,7 @@ end
 
 -- the Awakening view of the tab: the name, the Seals, the slots, the signature and the button
 local function renderAwake(p, id, rank, pk, entry)
-  local data = rawget(_G, 'ChaosAwakenedData')
+  local data = ChaosAwakenedData
   local pt = isPt()
   local name = AL.nameOf(data, id, pt)
   local slot = AL.slotOf(awake, id)
@@ -301,10 +310,10 @@ end
 local function render()
   local p = panel
   if not p or not shownId then return end
-  local data = rawget(_G, 'ChaosFormsData')
+  local data = ChaosFormsData
   local id = shownId
   local rankable = L.isOn(state) and L.isRankable(state, data, id)
-  local aEntry = AL.entry(rawget(_G, 'ChaosAwakenedData'), id)
+  local aEntry = AL.entry(ChaosAwakenedData, id)
   local showAwake = rankable and view == 'awake' and aEntry ~= nil and AL.isOn(awake)
   for _, w in ipairs(COMMON_IDS) do p[w]:setVisible(rankable) end
   for _, w in ipairs(FORM_ONLY) do p[w]:setVisible(rankable and not showAwake) end
@@ -494,7 +503,7 @@ end
 onAwakenClick = function(chk)
   local id = shownId
   if not id or not chk or not chk.ok then return end
-  local data = rawget(_G, 'ChaosAwakenedData')
+  local data = ChaosAwakenedData
   local name = AL.nameOf(data, id, isPt()) or '?'
   local spellName = shownSpell and shownSpell.name or name
   local function yes()
@@ -578,7 +587,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
     if not res then return end
     local code, good = AL.whyCode(res)
     if good then
-      local name = AL.nameOf(rawget(_G, 'ChaosAwakenedData'), res.spell, isPt()) or (isPt() and res.namePt or res.name)
+      local name = AL.nameOf(ChaosAwakenedData, res.spell, isPt()) or (isPt() and res.namePt or res.name)
       say(res.spell, tr('Awakened: %s', name), true)
     else
       say(res.spell, awakeWhy(code, res), false)

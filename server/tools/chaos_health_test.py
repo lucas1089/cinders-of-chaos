@@ -4,6 +4,7 @@ limit, the slow COMMIT warning (slow task log), backup ages, disk thresholds, th
 backup files. Run: python3 -I server/tools/chaos_health_test.py"""
 import contextlib
 import io
+import json
 import os
 import re
 import shutil
@@ -293,6 +294,33 @@ try:
         f.write('Segmentation fault\n')
     out = go(T0 + 9000)
     ok(len(out) == 1 and 'Segmentation fault' in out[0], 'a truncated log is read again from the top')
+
+    # --- lines that quote what an unchecked client typed are no errors, whatever they say (src-patch 0114)
+    typed = os.path.join(tmp, 'typed.log')
+    with open(typed, 'w') as f:
+        f.write('[ClientGuard] 2026-12-24 10:00:00 login refused ip=1.2.3.4 account=[Error - x] @everyone character=- '
+                'client version 1098: not the official client\n'
+                '[ClientGuard] 2026-12-24 10:00:01 login refused ip=1.2.3.4 account=[Pair key limit] character=- build 1: x\n'
+                '[Login limit] account blocked after failed logins: ip 1.2.3.4, account stack traceback\n'
+                '[Error - ClientGuard] no usable key: nobody can log in\n'
+                '[Pair key limit] account blocked: too many sprite key requests (who: the client guard log)\n')
+    _, count, lines, _ = H.scan_log(typed, {'ino': os.stat(typed).st_ino, 'off': 0})
+    ok(count == 2 and lines[0].startswith('[Error - ClientGuard]') and lines[1].startswith('[Pair key limit]'),
+       'only what the server says itself is an error: %s' % lines)
+
+    # --- the post mentions nobody: a log line or a file name in it may read @everyone
+    sent = []
+
+    class Answer(io.BytesIO):
+        status = 204
+
+    real_open = H.urllib.request.urlopen
+    H.urllib.request.urlopen = lambda req, timeout: sent.append(json.loads(req.data)) or Answer()
+    try:
+        ok(H.System({}).post('http://127.0.0.1/hook', 'error: @everyone'), 'the post is sent')
+    finally:
+        H.urllib.request.urlopen = real_open
+    ok(sent == [{'content': 'error: @everyone', 'allowed_mentions': {'parse': []}}], 'no mention in the post: %s' % sent)
 
     # --- slow COMMITs in the slow task log: a warning at 3 of 200 ms+ within an hour, then not again for 6 h
     def slow(ms, query='COMMIT', lua=''):

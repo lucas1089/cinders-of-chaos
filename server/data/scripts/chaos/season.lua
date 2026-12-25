@@ -474,7 +474,7 @@ function S.wrapMarket()
 	end
 	for action in pairs(MARKET_CURRENCY) do
 		local fn = MK[action]
-		if type(fn) == "function" and fn ~= S.marketWrapped[action] then
+		if type(fn) == "function" and not (S.marketWrapped[action] and ChaosWrapChain.holds(fn, S.marketWrapped[action])) then
 			local original = fn
 			local wrapped = function(player, d, ...)
 				local why = S.marketRefusal(player, action, d)
