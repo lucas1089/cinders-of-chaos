@@ -12420,6 +12420,12 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+The story walker checks for a supply stop or flee after the tile reply, before sending a step.
+A retreat does not replay its return steps after such a stop or when shield upkeep has lapsed
+and the bot has recovered health out of combat. Numbered info replies older than a newer info
+request cannot overwrite potion ids. Older coordinates do not rewind a more recent step.
+The hunt takes its use counters before refreshing missing ids. Invalid or duplicate item counts
+leave the last confirmed bag read unchanged. Sent uses are estimates until the next count.
 Before the prologue boss, a shield user with room for at least 100 extra mana potions
 can visit the apothecary for the return journey when the planned reserve is short by that
 much. The optional trip leaves 2,000 gold available. Stock, capacity and prices are

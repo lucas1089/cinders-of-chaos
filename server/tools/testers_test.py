@@ -1380,10 +1380,24 @@ eq(r6.d['failures'].get('helper: boom'), 1, 'and is counted as a failure with it
 eq(h.helper.get('error'), None, 'taken once')
 # the login answer ("info") has no number to match and is always kept
 h.on_text('[tester-helper] info {"cid":77,"level":9,"seq":1,"potions":{}}')
-eq(h.helper['info']['level'], 9, 'info is kept whatever its number')
+eq(h.helper['info']['level'], 9, 'a first info reply is still useful after unrelated commands')
 rep6 = TC.build_report(r6.d, {'errors': {}, 'warnings': {}, 'events': [], 'anomalies': []})
 ok('== Helper answers (' in rep6, 'the report has a helper answers line')
 ok('1 late and dropped' in rep6 and 'slowest' in rep6, 'with the late answers and the slowest answer')
+
+# A delayed info reply must not roll back either the position or the selected potion.
+r = asyncio.run(_ask('info', 'info', 1.0,
+                     (0.01, '[tester-helper] info {"seq":1,"level":10,"potions":{"mana":0}}'),
+                     (0.3, '[tester-helper] info {"seq":6,"level":11,"potions":{"mana":268},"pos":[100,101,7]}')))
+eq(r and r.get('level'), 11, 'a numbered refresh waits for the current info')
+h.on_text('[tester-helper] info {"seq":5,"level":10,"potions":{"mana":0},"pos":[99,101,7]}')
+eq((h.level, h.last_pos, h.helper['info']['potions']['mana']), (11, (100, 101, 7), 268), 'late info cannot rewind a step or disable mana')
+h.helper_seq += 1
+h.on_text('[tester-helper] tile {"seq":7,"pos":[101,101,7]}')
+h.on_text('[tester-helper] info {"seq":6,"level":11,"potions":{"mana":237},"pos":[100,101,7]}')
+eq((h.last_pos, h.helper['info']['potions']['mana']), ((101, 101, 7), 237), 'a later tile takes priority over the position in info')
+h.on_text('[tester-helper] info {"level":12,"potions":{"mana":237}}')
+eq(h.level, 12, 'the unsolicited login and stack refresh still work')
 
 # ---------------------------------------------------------------- report v2 (O584 item 15)
 W = TC.HUNT_WINDOW

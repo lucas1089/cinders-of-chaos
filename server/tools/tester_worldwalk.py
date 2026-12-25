@@ -763,11 +763,15 @@ async def watch_supplies(io, held, dry):
     bot = bot_of(io)
     info = getattr(bot, 'helper', None)
     pots = ((info.get('info') or {}).get('potions') if isinstance(info, dict) else None) or {}
-    if held and ((held[0] > 0 and pots.get('health') == 0) or (held[1] > 0 and pots.get('mana') == 0)):
-        await io.helper('info', 'info', ANSWER)
+    # A timeout on the preceding info request may have removed the entire
+    # cache. Snapshot both counters before yielding to the refresh.
     tally = getattr(bot, 'tally', None) or {}
+    sent_health, sent_mana = tally.get('potion:health', 0), tally.get('potion:mana', 0)
+    if held and isinstance(info, dict) and any(
+            n > 0 and not pots.get(line) for line, n in zip(('health', 'mana'), held)):
+        await io.helper('info', 'info', ANSWER)
     if held and held[0] >= POTION_RESERVE[0]:
-        io.grind_health_watch = (held[0], tally.get('potion:health', 0),
+        io.grind_health_watch = (held[0], sent_health,
                                  GRIND_HEALTH_FLOOR if held[0] >= GRIND_HEALTH_FLOOR else POTION_RESERVE[0])
     if held and (not dry or shield_bot(bot)) and held[1] >= POTION_RESERVE[1]:
         floor = GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1]
@@ -775,7 +779,7 @@ async def watch_supplies(io, held, dry):
         # starting level, stop a long pull as soon as a refill is due.
         if shield_bot(bot) and (getattr(bot, 'level', None) or 0) >= 80 and held[1] >= GRIND_RESTOCK[1]:
             floor = GRIND_RESTOCK[1]
-        io.grind_watch = (held[1], tally.get('potion:mana', 0), floor)
+        io.grind_watch = (held[1], sent_mana, floor)
 
 
 @contextmanager
@@ -1061,10 +1065,16 @@ async def potion_stock(io, record, stage):
     answer = await io.helper('count ' + ' '.join(str(i) for i in ids['health'] + ids['mana']), 'count', ANSWER)
     if not isinstance(answer, dict) or answer.get('err') or not isinstance(answer.get('n'), list):
         return None
-    record[stage + '_bag'] = {k: answer[k] for k in ('slots', 'free', 'money', 'bank') if k in answer}   # an old helper: none of them
-    counts = {item['id']: item['n'] for item in answer['n'] if isinstance(item, dict)}
+    counts = {}
+    for item in answer['n']:
+        if not isinstance(item, dict) or type(item.get('id')) is not int or type(item.get('n')) is not int:
+            return None
+        if item['n'] < 0 or item['id'] in counts:
+            return None
+        counts[item['id']] = item['n']
     if not any(i in counts for i in ids['health']) or not any(i in counts for i in ids['mana']):
         return None
+    record[stage + '_bag'] = {k: answer[k] for k in ('slots', 'free', 'money', 'bank') if k in answer}   # an old helper: none of them
     health = sum(counts.get(i, 0) for i in ids['health'])
     bot = bot_of(io)
     bot.health_counts = {i: counts.get(i, 0) for i in ids['health']}

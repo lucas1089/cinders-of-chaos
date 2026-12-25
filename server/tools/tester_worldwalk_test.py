@@ -1938,6 +1938,21 @@ class InfoGrind(GrindShop):
         return await GrindShop.helper(self, command, kind, wait)
 
 
+class LostInfo(InfoGrind):
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'info':
+            self.cmds.append('info')
+            self.tally['potion:mana'] = 1
+            self.bot.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+            return self.bot.helper['info']
+        return await super().helper(command, kind, wait)
+
+
+_lost = LostInfo(Map(), 'Missing', at=(1004, 1004, 7))
+_lost.bot.helper.clear()
+asyncio.run(W.watch_supplies(_lost, (100, 60), None))
+eq((_lost.cmds.count('info'), W.supplies_low(_lost)), (1, True), 'restore a missing id and count a use during refresh')
+
 ig = InfoGrind(Map(), 'InfoGrind', at=(1004, 1004, 7))
 ig.inventory = [(100, 500)]
 rec = {}
@@ -2018,6 +2033,11 @@ async def _pr_helper(command, kind, wait):
 pr.helper = dict(pr.helper)
 pio = SimpleNamespace(bot=pr, helper=_pr_helper)
 eq(asyncio.run(W.potion_stock(pio, {}, 'x')), (30, 0), 'the bag read')
+for _bad in [{'id': 7588, 'n': -1}, {'id': 7588, 'n': True}, {'id': 7620, 'n': 25}, {'id': 7588}, None]:
+    pr.helper_answers = [{'bank': 123, 'n': [{'id': 7618, 'n': 30}, {'id': 7620, 'n': 0}, _bad]}]
+    _invalid = {}
+    eq(asyncio.run(W.potion_stock(pio, _invalid, 'bad')), None, 'invalid or duplicate stack is not a bag read')
+    eq((_invalid, W.health_potions_left(pr)), ({}, 30), 'invalid count cannot replace confirmed bag or health stock')
 pr.tally['potion:health'] = 27
 eq(W.health_potions_left(pio), 10, '30 at the read less 20 drunk since')
 pr.helper['info']['potions']['health'] = 0
@@ -2859,6 +2879,37 @@ try:
     eq(_hold.step_events.get('retreat hold mana'), 1, 'logs retreat hold when rest expires unrecovered')
     eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0}],
        'the walking retreat is recorded for the report (tester_worldwalk.fold_walk)')
+
+    class CutRest(_WorldwalkRetreatProbe):
+        async def sleep(self, seconds):
+            await super().sleep(seconds)
+            if self.cause == 'flee':
+                self.last_resort = (self.clock, 'boxed')
+            elif self.cause == 'supplies':
+                self.grind_watch = (0, 0, 60)
+            else:
+                self.shield_lapsed = True
+
+    for _reason in ('flee', 'supplies', 'lapse'):
+        _cut = CutRest(regen=0)
+        _cut.cause, _cut.trail = _reason, [(1, 0)] * 3
+        _cut.mana, _cut.hit_at = 10, _cut.clock
+        asyncio.run(_cut.retreat_if_due())
+        eq(_cut.sent, [(-1, 0)] * 3, 'do not retrace a retreat after ' + _reason)
+        ok(_cut.retreat_stats['rest'] < 10, 'release the retreat promptly after ' + _reason)
+
+    def _halt_during_tile(dest, probe):
+        if probe.cause == 'flee':
+            probe.last_resort = (probe.clock, 'boxed')
+        else:
+            probe.grind_watch = (0, 0, 60)
+        return {}
+
+    for _cause in ('flee', 'supplies'):
+        _late = _WorldwalkRetreatProbe(tile_fn=_halt_during_tile)
+        _late.cause = _cause
+        eq(asyncio.run(_late.walk([(1, 0)])), (0, None), 'stop received while checking a tile')
+        eq(_late.sent, [], 'send no stale step after ' + _cause)
 
     def _new_attack(dest, probe):
         if getattr(probe, 'returning', False) and dest[0] == 102:
