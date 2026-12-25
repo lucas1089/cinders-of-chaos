@@ -9,7 +9,10 @@
   const E = window.ForgeEd, U = E.ui, { $ } = E, { esc, H, field, opts, on, panels } = U, nf = (n) => Math.round(n).toLocaleString('pt-BR');
   const S = { map: '', name: '', name_en: '', id: '', city: '', lo: 50, hi: 100, entry: null, got: null, world: null };
   const say = (r) => `<button type="button" class="ed-item" ${r.pos ? `data-at="${r.pos.join()}"` : 'disabled'}><span>${esc(r.text)}</span>${r.pos ? `<small class="muted mono">${r.pos.join(', ')}</small>` : ''}</button>`;
-  const read = () => { for (const k of ['name', 'name_en', 'city']) S[k] = $('sd-' + k).value.trim(); S.lo = Number($('sd-lo').value); S.hi = Number($('sd-hi').value); };
+  const read = () => {
+    S.name = $('sd-name').value.trim(); S.name_en = $('sd-name_en').value.trim(); S.city = $('sd-city').value;
+    S.lo = U.num($('sd-lo').value, 1); S.hi = U.num($('sd-hi').value, 1);
+  };
 
   function result() {
     const g = S.got; if (!g) return '';
