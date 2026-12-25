@@ -12420,6 +12420,10 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+Before the prologue boss, a shield user with room for at least 100 extra mana potions
+can visit the apothecary for the return journey when the planned reserve is short by that
+much. The optional trip leaves 2,000 gold available. Stock, capacity and prices are
+checked again on arrival. The normal emergency threshold still applies to all classes.
 At an Act I zone departure, a shield user checks the planned mana target separately from the patrol
 threshold. A deficit of 20 or more prompts a refill when the bag and funds cover the missing plain
 doses and the gold reserve. An unsuccessful previous trip keeps its normal retry rules.

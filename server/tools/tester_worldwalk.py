@@ -1300,6 +1300,14 @@ async def camp_potions(io, ex, state, shop, record):
         if not extra_amount('before', amount, extra_budget()):
             reserve_target = mana_target
     enough = shop.get('enough') or (100, reserve_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
+    # 51833062206: the prologue boss and the return through the well share one supply.
+    # Only detour for an optional stack when both the purse and bag can cover it.
+    if before and shop.get('prologue') and shop.get('enough') and shield_bot(bot_of(io)):
+        plain = POTION_TIERS['mana'][0]
+        slots = 2 if before[1] % 100 else 1
+        if (reserve_target - before[1] >= 100 and record['before_bag'].get('slots', 0) >= slots
+                and can_buy_mana('before', 100, plain, GEAR_KEEP)):
+            enough = enough[0], reserve_target
     if not before or (story_health(bot_of(io), before[0]) >= enough[0] and before[1] >= enough[1]):
         return 'foot'
     # Only the regular Loot Buyer can make room (or gold) here. No bag top-up or item drops.

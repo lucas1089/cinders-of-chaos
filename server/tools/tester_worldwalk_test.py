@@ -2576,6 +2576,22 @@ asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop
 eq(report['after'], (100, 454), 'newly learned shield counts at the counter')
 eq(walker.bag['bank'], 2008, 'the last 54 doses spend only the surplus')
 
+# 51833062206: 357 doses before the Well Ghoul, 89 after it, none on the way back.
+_well_shop = planned[4]['shop']
+for _role, _gold, _slots, _amount, _orders in [
+        ('shield', 9171, 39, 357, [43, 100]), ('shield', 6999, 39, 357, []),
+        ('shield', 9171, 0, 357, []), ('shield', 9171, 1, 357, []), ('caster', 9171, 39, 357, []),
+        ('shield', 9171, 39, 401, []), ('shield', 9171, 39, 500, [])]:
+    _well = Seller(Map(), 'WellReturn')
+    _well.level, _well.mana_role = 30, lambda: _role
+    _well.visits = []
+    _well.bag = dict(slots=_slots, free=1668790, bank=_gold)
+    _well.inventory = [(100, _amount)] * 2 + [(100, 400), (100, 500)]
+    _report = {}
+    asyncio.run(W.camp_potions(_well, _well, W.new_state([], {}), _well_shop, _report))
+    eq([order[1] for _, order in _well.visits], _orders, 'a worthwhile shield refill before the prologue boss')
+    eq(_well.bag['bank'], _gold - 50 * sum(_orders), 'pay for the return reserve from existing gold')
+
 # Run 51735937877: the first Act I trip left 16,365 gold after 500 doses.
 for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, []), (None, [])]:
     _early = Seller(Map(), 'BeforeGambler')

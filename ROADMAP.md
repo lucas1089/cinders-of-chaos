@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [volta do Poço](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51833062206), o Mystic saiu com 357 doses antes do chefe e voltou com 89 até ficar cercado sem mana. Antes do chefe do prólogo, o bot com escudo agora considera a reserva da volta se puder pagar e carregar pelo menos 100 doses adicionais. O teste local reproduziu a compra de 143 doses. Atravessar o caminho de volta ainda depende do teste em servidor.
+
 - F1. Na [ida às Minas Rachadas](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51830222107) o Mystic partiu com 361 doses de mana, gastou todas e fugiu no nível 33. Antes de atravessar para a próxima zona do Ato I, ele verifica a meta da viagem e o custo da reposição. A patrulha mantém o limite anterior. O teste de tempo restante das fendas usa o mesmo segundo para definir e consultar o prazo.
 
 - F1. Na simulação da ida a Thraxas, duas recusas a cada 23 chamadas de caminhada deixaram o bot a quatro casas do chefe em três das 23 variações. A última aproximação agora usa a mesma espera limitada por combate do restante da rota. Os três casos voltaram a alcançar o destino. A posição após a terceira tentativa também é conferida.
