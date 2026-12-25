@@ -239,6 +239,75 @@ local h = hits()
 eq(#h, 3, "three links: the far monster is out of reach")
 ok(h[1].target == t1 and h[1].lo == base and h[2].target == t2 and h[2].lo == base * 0.5 and h[3].target == t3, "nearest first, halved each jump")
 
+-- Colossus Rebound uses one shield for every leg, deals damage on arrival and returns without a fifth hit.
+do
+	local spells, byId, fx = N.spells, N.byId, ChaosNewSpellFx
+	N.spells, N.byId = {}, {}
+	realDofile("data/scripts/chaos/new_spells_warrior_config.lua")
+	local shield = N.spells.colossus_rebound
+	local flights = {}
+	ChaosNewSpellFx = {
+		shoot = function(a, b, name)
+			eq(name, "nsf_warrior_shield", "same shield")
+			flights[#flights + 1] = {a, b}
+			return true
+		end,
+		at = function() return true end,
+	}
+	local function same(a, b)
+		return a.x == b.x and a.y == b.y and a.z == b.z
+	end
+	for _, axis in ipairs({{1, -1}, {-1, -1}, {-1, 1}, {1, 1}}) do
+		reset()
+		flights = {}
+		local hero, dx, dy = player(), axis[1], axis[2]
+		local targets = {creature(100+2*dx, 100+2*dy), creature(100+4*dx, 100),
+			creature(100+2*dx, 100-2*dy), creature(100-dx, 100-3*dy)}
+		local lo, hi = A.values(hero, shield)
+		ok(A.cast("colossus_rebound", hero, {target = targets[1]}), "cast")
+		eq(#hits(), 0, "no damage on launch")
+		local from = hero:getPosition()
+		for i, victim in ipairs(targets) do
+			eq(#flights, i, "one shield in flight")
+			ok(same(flights[i][1], from) and same(flights[i][2], victim:getPosition()), "continuous path")
+			eq(#events, 1, "one pending arrival")
+			eq(events[1].ms, i == 4 and 267 or 253, "client flight time")
+			if i == 4 then hero.pos.x = 101 end
+			run()
+			local damage = hits()
+			eq(#damage, i, "one new hit")
+			eq(damage[i].target, victim, "correct target")
+			eq(damage[i].lo, math.floor(lo * 0.85 ^ (i-1)), "minimum")
+			eq(damage[i].hi, math.floor(hi * 0.85 ^ (i-1)), "maximum")
+			from = victim:getPosition()
+		end
+		eq(#events, 0, "no damage on return")
+		eq(#flights, 5, "one return")
+		ok(same(flights[5][1], from) and same(flights[5][2], hero:getPosition()), "back to current position")
+	end
+	for _, mode in ipairs({"solo", "gone", "dead", "floor", "logout", "away"}) do
+		reset()
+		flights = {}
+		local hero, first = player(), creature(102, 100)
+		local other = mode ~= "solo" and creature(104, 100)
+		ok(A.cast("colossus_rebound", hero, {target = first}), mode)
+		if mode == "gone" then world[other.id] = nil end
+		if mode == "dead" then other.health = 0 end
+		if mode == "floor" then other.pos.z = 8 end
+		if mode == "logout" then world[hero.id] = nil end
+		if mode == "away" then other.pos.x = 125 end
+		run()
+		eq(#events, 0, mode)
+		eq(#hits(), mode == "logout" and 0 or 1, mode)
+		if mode == "logout" then
+			eq(#flights, 1, mode)
+		else
+			ok(#flights == 2 and same(flights[2][2], hero:getPosition()), mode)
+		end
+	end
+	N.spells, N.byId, ChaosNewSpellFx = spells, byId, fx
+end
+
 -- a zone pulses: the first at once, then by addEvent; a monster that walks in is hit, one that leaves is not
 reset()
 p = player()
