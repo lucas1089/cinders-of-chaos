@@ -505,6 +505,11 @@ function P.build(cfg, hunts, level, seed, bits, rerolls)
 	local path = {hunt = hunt, level = level, tier = tier, mods = {}, bits = bits, rerolls = rerolls, seed = seed}
 	P.add(cfg, path, weighted(cfg.modCount, rand), rand)
 	if hasBit(bits, o.addmod.bit) then
+		-- A reroll keeps both paid options. Reserve their slots before adding the paid modifier.
+		if hasBit(bits, o.harder.bit) and o.harder.boonChance == 100 and #path.mods + 2 > (cfg.maxMods or 4)
+				and P.countOf(cfg, path.mods, "boon") == 0 then
+			table.remove(path.mods)
+		end
 		P.add(cfg, path, 1, P.lcg(base * 3 + 11), false)
 	end
 	if hasBit(bits, o.harder.bit) then
@@ -557,6 +562,10 @@ function P.canBuy(cfg, path, key)
 	end
 	if hasBit(path.bits, o.bit) then
 		return false, "bought"
+	end
+	if key == "harder" and o.boonChance == 100 and P.countOf(cfg, path.mods, "boon") == 0
+			and (#path.mods >= (cfg.maxMods or 4) or #P.pool(cfg, path.tier, path.mods, true) == 0) then
+		return false, "full"
 	end
 	if key == "addmod" and (#path.mods >= (cfg.maxMods or 4) or #P.pool(cfg, path.tier, path.mods, false) == 0) then
 		return false, "full"

@@ -164,6 +164,13 @@ function X.accountDone(player)
 	return done
 end
 
+-- Use the same check for a proposed destination and for a character already there.
+function X.sealedAt(player, at)
+	if X.active() then
+		return K.sealedHere(X.idx, at, function() return actMask(player) end, function() return X.accountDone(player) end)
+	end
+end
+
 local function say(player, ok, text, ...)
 	local line = Chaos.t(player, text, ...)
 	player:sendTextMessage(ok and MESSAGE_EVENT_ADVANCE or MESSAGE_STATUS_SMALL, line)
@@ -1271,8 +1278,7 @@ function X.watch()
 	X.atStart = X.atStart or {}
 	for _, player in ipairs(Game.getPlayers() or {}) do
 		-- O1052: a character inside a post-campaign zone it may not enter yet (on foot from the zone before) goes back
-		local sz, sboss, back = K.sealedHere(X.idx, player:getPosition(), function() return actMask(player) end,
-			function() return X.accountDone(player) end)
+		local sz, sboss, back = X.sealedAt(player, player:getPosition())
 		if sz then
 			player:teleportTo(back and P(back) or player:getTown():getTemplePosition(), true)
 			say(player, false, M.sealed, sboss or "?")

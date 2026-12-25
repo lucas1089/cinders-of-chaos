@@ -2390,6 +2390,19 @@ for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
 
 
 eq([t['shop']['mana_target'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [300, 500], 'extra stock only on the Act I trip')
+# Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
+for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
+                               (36999, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
+    shopper = Seller(Map(), 'WayHome')
+    shopper.mana_role = lambda: role
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=1708600, bank=bank)
+    shopper.inventory = [(100, 500)] * 2 + [(100, n) for n in range(600, 801, 100)]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
+    eq(report.get('after', report['before']), (100, end), 'keep the weapon budget and use spare room on the long trip')
+    eq(shopper.bag['bank'], bank - (end - 500) * 50, 'pay for every extra potion from the existing purse')
+
 for slots, bank, delivered in [(3, 14750, [300, 400, 500]), (3, 14749, [300, 400]),
                                 (1, 29593, [300]), (3, 29593, [300, 355])]:
     shopper = Seller(Map(), 'Fortress')
@@ -3060,6 +3073,16 @@ towned['manifest']['towns'][1]['temple'] = [9, 9, 7]
 eq(W.story_start(towned, 1)['town_id'], 4, 'by name when the temple differs')
 
 watch = {}
+camp_watch = {}
+camp_state = {'rows': [], 'current': 'hunt', 'credit': {'hunt': {'kills': 2}}}
+camp_bot = Bot(Map(), 'Stationary')
+eq(W.stuck_due(camp_watch, W.story_marks(camp_state, camp_bot), 0), False, 'start the hunt watch')
+camp_state['credit']['hunt']['kills'] = 3
+eq(W.stuck_due(camp_watch, W.story_marks(camp_state, camp_bot), 900), False, 'a confirmed kill advances a stationary hunt')
+camp_state['credit']['hunt']['kills'] = 2
+eq(W.stuck_due(camp_watch, W.story_marks(camp_state, camp_bot), 1799), False, 'a lower read does not move the mark')
+camp_state['credit']['hunt']['kills'] = 3
+eq(W.stuck_due(camp_watch, W.story_marks(camp_state, camp_bot), 1800), True, 'the same credit cannot keep the hunt alive')
 eq(W.stuck_due(watch, (0, 10, (100, 100, 7)), 0.0, 600), False, 'the first look marks')
 eq(W.stuck_due(watch, (0, 10, (103, 100, 7)), 599.0, 600), False, 'a few tiles are no progress, not yet stuck')
 eq(W.stuck_due(watch, (0, 10, (104, 101, 7)), 600.0, 600), True, 'no target, no level, under 8 tiles in 600 s: stuck')
@@ -3221,6 +3244,19 @@ async def hunt_leg(io, ex, state, t, near):
 kill_step = dict(short['targets'][0], act_index=0, step=2, kind='zone', patrol=spots)
 original_leg = W.continuous_leg
 try:
+    async def late_leg(io, ex, state, t, near):
+        io.clock += W.CREDIT_WAIT + 1
+        io.kills += 1
+        io.walked.append(t['key'])
+        return 'foot'
+
+    W.continuous_leg = late_leg
+    for needed in (1, 2):
+        late = Hunter(Map(), 'Late', every=1e9, need=needed)
+        eq(asyncio.run(W.story_credit(late, late, W.new_state([], {}), kill_step)), 'foot',
+           'read the final kill or extend a hunt with new credit after a long leg')
+        eq(len(late.walked), needed, 'only hunt the remaining kills')
+
     W.continuous_leg = hunt_leg
     # 15 bots share the 30 kills: each gets one every 60 s, 30 min for the step; the fixed 600 s gave up at about 10
     slow = Hunter(Map(), 'Slow', every=60.0)
@@ -3441,6 +3477,31 @@ async def late_start(s, h=g):   # the first level after 1700 s (a crowded hunt),
 g.sleep = late_start
 eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), gate_t, {})), 'foot', 'levels still coming: on past the budget')
 ok(g.clock > 1800, 'past GRIND_MAX (%d s)' % g.clock)
+
+
+# A fight may end just past the budget or on a blocked tile.
+saved_hunt = W.hunt_leg
+try:
+    async def final_level_leg(io, *args):
+        io.clock += io.duration
+        if io.mode == 'blocked':
+            io.blocks += 1
+            if io.blocks > W.GRIND_BLOCKS:
+                io.level = 12
+            return 'stuck', False
+        io.level += 1
+        return 'foot', False
+
+    W.hunt_leg = final_level_leg
+    for mode, duration, expected in [('late', W.GRIND_MAX + 1, 'foot'), ('cap', W.GRIND_HARD_CAP, 'grind level 10 of 12'),
+                                      ('blocked', 1, 'foot')]:
+        edge = Grinder(Map(), 'Gate', at=(1004, 1004, 7))
+        edge.mode, edge.duration, edge.blocks = mode, duration, 0
+        rec = {}
+        eq(asyncio.run(W.level_gate(edge, edge, W.new_state([], {}), gate_t, rec)), expected, 'gate after final leg ' + mode)
+        eq(rec.get('to'), edge.level, 'gate records the reached level ' + mode)
+finally:
+    W.hunt_leg = saved_hunt
 
 
 class EmptyGrinder(Grinder):
@@ -3722,6 +3783,22 @@ try:
         summary = W.story_fold(W.new_state([], {}), {'state': st, 'region': retry_duel, 'outcome': 'ended'}, 'Retry')
         eq(summary['potions'], {'first': [100, 10], 'last': [100, 65], 'bought': [0, 190], 'used': [0, 135], 'open': True},
            'a second purchase must not erase the first partial delivery')
+
+        async def ready_shop(*args):
+            return 'foot'
+
+        async def uncertain_stock(io, record, stage):
+            return counts.pop(0) if stage == 'departure' else None
+
+        W.camp_supplies, W.potion_stock = ready_shop, uncertain_stock
+        for second, expected_steps in [(None, 0), ((0, 0), 0), ((100, 500), 1)]:
+            counts, legs = [None, second], []
+            duelist = Bot(Map(), 'Stock')
+            duelist.mana_role = lambda: 'shield'
+            st = W.new_state([retry_duel], {})
+            asyncio.run(W.walk_foot(duelist, duelist, st, retry_duel))
+            eq((len(legs), counts), (expected_steps, []), 'check stock again before a boss after a lost reply')
+
     finally:
         W.camp_supplies = old_camp
 finally:

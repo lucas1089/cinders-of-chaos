@@ -960,6 +960,7 @@ registry.ChaosCampaignLogout.onLogout(W)
 do
 	X.accounts[91] = {done = false, at = os.time()}
 	local R = mkPlayer("Reacher", 91, {x = 605, y = 605, z = 7})
+	check(X.sealedAt(R, R.pos), "a proposed hunt in a sealed chapter is unavailable")
 	globals.ChaosCampaignWatch.onThink()
 	check(R.pos.x == 210 and R.pos.y == 210, "on foot into a sealed chapter: back to the last zone of the act before")
 	local named = false
@@ -968,6 +969,7 @@ do
 	end
 	check(named, "the refusal names the boss that opens it")
 	R.storage[actBit] = 3 -- the campaign's two acts done
+	check(not X.sealedAt(R, Position(605, 605, 7)), "the same hunt opens after the boss")
 	R.pos = Position(605, 605, 7)
 	globals.ChaosCampaignWatch.onThink()
 	check(R.pos.x == 605 and R.pos.y == 605, "an open chapter keeps the character")

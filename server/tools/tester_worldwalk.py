@@ -582,6 +582,9 @@ def story_plan(world, start_act=0, end_act=None):
                 # Act I still has the descent to Grael and the return trip.
                 # Acts II-VI hunt and fight above level 80 with more mana a minute: 600, 700, then 800 (the bag's cap stops it first).
                 departure['shop'] = dict(vendors['apothecary'], mana_target=mana_target(index))
+                if index == 1:
+                    # Run 51680016384: 8 of 15 bots fled for lack of potions, often on the way back for gear.
+                    departure['shop']['shield_reserve'] = 800
                 if 'loot_buyer' in vendors:
                     departure['shop']['buyer'] = vendors['loot_buyer']
                 if 'gambler' in vendors:   # O1050
@@ -845,7 +848,9 @@ async def _story_credit(io, ex, state, t, name, record):
     blocked = None
     returning = False
     consecutive_blocks = 0
-    while io.alive() and (blocked or io.now() < until):
+    while io.alive():
+        # A long walk or fight can cross the deadline while earning the last kill.
+        # Check the server before giving up, but never start a new leg past the limit.
         if fled_since(io, started):
             return 'fled'   # a flee to the temple: no wait there for the credit, no walk back to the spawn
         await story_tree(io, state)   # O1048: the points of the levels this hunt gave
@@ -868,12 +873,14 @@ async def _story_credit(io, ex, state, t, name, record):
         if t['kind'] != 'boss' and isinstance(now_kills, int) and info.get('step') == step:
             if kills is not None and now_kills > kills:
                 until = min(cap, max(until, io.now() + CREDIT_IDLE))   # the kills still rise: the wait goes on
-            kills = now_kills
+            kills = max(kills or 0, now_kills)
             state.setdefault('credit_waits', {})[t['key']] = round(until - started)
+        if io.now() >= until:
+            return blocked or 'quest credit not observed'
         if blocked:
             # A kill objective has many possible spawns. Only switch groups
             # within the same active step, after rechecking the server.
-            if (not patrol or consecutive_blocks >= RETRIES or io.now() >= until
+            if (not patrol or consecutive_blocks >= RETRIES
                     or info.get('step') != step or state['teleports'] or fled_since(io, started)):
                 return blocked
             blocked = None
@@ -1098,7 +1105,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
     gained, seen = started, level
     consecutive_blocks = 0
     dry = state.get('dry')   # the last trip that left the bag under GRIND_RESTOCK (restock_move)
-    while io.alive() and io.now() - started < budget:
+    while io.alive():
         if last_resort(io):
             return 'grind fled'   # the last-resort flee took the bot to the temple: no free trip to the apothecary, the step ends
         lv = getattr(bot, 'level', 0)
@@ -1113,6 +1120,9 @@ async def _level_gate(io, ex, state, t, record, name, key):
             seen, gained = lv, io.now()
             budget = min(GRIND_HARD_CAP, max(budget, gained - started + max(GRIND_PACE * pace, crowd_budget(GRIND_PER_LEVEL, crowd))))
         record.update({'budget': round(budget), 'crowd': crowd})
+        # A level gained on the last leg also earns time, within GRIND_HARD_CAP.
+        if io.now() - started >= budget:
+            break
         await story_tree(io, state)
         here = await where(io)
         if not here:
@@ -1152,6 +1162,9 @@ async def _level_gate(io, ex, state, t, record, name, key):
             record['supply_breaks'] = record.get('supply_breaks', 0) + 1   # the read at the loop's top sends it to the apothecary
             continue
         if how in PACK_HOW and not state['teleports']:
+            # A monster can block the step while its kill unlocks the next zone.
+            if io.alive() and not fled_since(io, started) and getattr(bot, 'level', 0) >= need:
+                break
             record['blocked'] = record.get('blocked', 0) + 1
             consecutive_blocks += 1
             empty[p] = io.now()
@@ -1201,17 +1214,24 @@ async def camp_potions(io, ex, state, shop, record):
     tier = potion_tier('health', level), potion_tier('mana', level)
     names = tier[0][2], tier[1][2]
 
-    def can_buy_mana(stage, amount, row):
+    def can_buy_mana(stage, amount, row, keep=0):
         bag = record.get(stage + '_bag', {})
         return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * row[4]
-                and bag.get('bank', 0) + bag.get('money', 0) >= amount * row[3])
+                and bag.get('bank', 0) + bag.get('money', 0) >= keep + amount * row[3])
 
     before = await stock('before')
     record['before'] = before
     mana_target = shop.get('mana_target', 300)
     record['mana_target'] = mana_target
     record['potions'] = list(names)
-    enough = shop.get('enough') or (100, mana_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
+    # Extra stacks use only spare gold. The setup balance and the mandatory refill stay the same.
+    reserve_target = shop.get('shield_reserve', mana_target) if shield_bot(bot_of(io)) else mana_target
+    keep = STORY_GEAR_GOLD + GEAR_KEEP
+    if before and mana_target <= before[1] < reserve_target:
+        amount = 100 - before[1] % 100
+        if not can_buy_mana('before', amount, POTION_TIERS['mana'][0], keep):
+            reserve_target = mana_target
+    enough = shop.get('enough') or (100, reserve_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
     if not before or (story_health(bot_of(io), before[0]) >= enough[0] and before[1] >= enough[1]):
         return 'foot'
     # Only the regular Loot Buyer can make room (or gold) here. No bag top-up or item drops.
@@ -1284,9 +1304,9 @@ async def camp_potions(io, ex, state, shop, record):
         # A quieter walk may bring a partial reserve back to town. Finish
         # each stack before starting the next one, checking the actual cost.
         stages = {200: 'reserve', 300: 'return', 400: 'boss', 500: 'home'}
-        for target_mp in range(200, mana_target + 1, 100):
+        for target_mp in range(200, reserve_target + 1, 100):
             stage = stages.get(target_mp, 'stock%d' % target_mp)
-            if target_mp > mana_target or previous is None or not io.alive():
+            if previous is None or not io.alive():
                 break
             held = record['after']
             amount = target_mp - held[1]
@@ -1295,8 +1315,9 @@ async def camp_potions(io, ex, state, shop, record):
             # The first refill may have needed just one potion, or none at all.
             # Price each reserve independently after the preceding delivery.
             usable = potion_ids(level)['mana']
+            protected = keep if target_mp > mana_target else 0
             reserve = next((r for r in reversed(POTION_TIERS['mana'])
-                            if r[1] in usable and can_buy_mana(previous, amount, r)), None)
+                            if r[1] in usable and can_buy_mana(previous, amount, r, protected)), None)
             if not reserve:
                 break
             mp += amount
@@ -1653,9 +1674,13 @@ async def walk_foot(io, ex, state, region):
                         break
             if region['id'] == 'story' and how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 held = supplies['departure'] = await potion_stock(io, supplies, 'departure')
-                if held and (t.get('restock') or t.get('shop')):
+                if t.get('restock') or t.get('shop'):
+                    if held is None and io.alive():
+                        held = supplies['departure'] = await potion_stock(io, supplies, 'departure')
                     least = BOSS_FLOOR if t['kind'] == 'boss' else POTION_RESERVE   # a hunt can go back to town, a boss fight cannot
-                    if held[0] < least[0] or (shield_bot(bot_of(io)) and held[1] < least[1]):
+                    if held is None:
+                        how = 'departure stock unavailable'
+                    elif held[0] < least[0] or (shield_bot(bot_of(io)) and held[1] < least[1]):
                         how = 'insufficient departure potions'
                     else:
                         await recover_before_pull(io)
@@ -1725,14 +1750,15 @@ STUCK_TILES = 8        # tiles walked since the last mark that count as progress
 
 
 def story_marks(state, io):
-    """(targets done, the bot's level, its tile) of a story bot: the stuck watch's progress"""
+    """Targets done, level, tile and server-confirmed kills for the active objective."""
     bot = bot_of(io)
     at = getattr(bot, 'last_pos', None) or getattr(bot, 'pos', None)
-    return len(state['rows']), getattr(bot, 'level', None), tuple(at) if at else None
+    credit = state.get('credit', {}).get(state.get('current')) or {}
+    return len(state['rows']), getattr(bot, 'level', None), tuple(at) if at else None, credit.get('kills') or 0
 
 
 def stuck_due(watch, marks, now, stuck=STORY_STUCK):
-    """True when `marks` (story_marks) show no progress for `stuck` seconds: no new target done, no level, under STUCK_TILES walked
+    """True when `marks` (story_marks) show no progress for `stuck` seconds: no new target done, kill credit or level, under STUCK_TILES walked
     (or another floor) since watch['marks']. A progress moves watch['marks'] and watch['at'] to now"""
     old = watch.get('marks')
     if old is None or (old[2] is None) != (marks[2] is None):
@@ -1741,7 +1767,10 @@ def stuck_due(watch, marks, now, stuck=STORY_STUCK):
         moved = False   # never a tile: a bot that hangs before its first position is stuck too
     else:
         moved = marks[2][2] != old[2][2] or cheb(marks[2], old[2]) >= STUCK_TILES
-    if old is None or marks[0] != old[0] or marks[1] != old[1] or moved:
+    kills = marks[3] if len(marks) > 3 else 0
+    best = watch.get('kills', 0) if old and marks[0] == old[0] else 0
+    watch['kills'] = max(best, kills)
+    if old is None or marks[0] != old[0] or marks[1] != old[1] or moved or kills > best:
         watch['marks'], watch['at'] = marks, now
         return False
     return now - watch['at'] >= stuck
@@ -1767,7 +1796,7 @@ def finish_retry(state, result):
 
 
 async def story_walk(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
-    """walk_foot of one bot with a stuck watch: no target done, no level and under STUCK_TILES walked in `stuck` seconds ends the
+    """walk_foot of one bot with a stuck watch: no target done, no new kill credit or level and under STUCK_TILES walked in `stuck` seconds ends the
     walk; the target it was on gets a 'fail' row "stuck" and state['stuck'] the spot. Returns 'stuck' or 'done'"""
     if state.pop('retry_pending', False):
         prior = state['retry_row'] = state['rows'].pop()
