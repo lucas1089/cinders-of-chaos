@@ -12438,6 +12438,9 @@ kill credit clears that history. Flee and disconnect results take priority over 
 After a full retreat under critical pressure from at least five attackers, the bot can retrace up
 to twelve more known steps once. A sidestep or blocked retreat disables this extension. Each step
 still checks occupancy, ground and floor changes.
+A final approach blocked by adjacent monsters uses the route's bounded combat wait and replan
+budget too. After the third movement attempt, the server position confirms arrival. A supply break
+or a disconnect stops the approach before another movement request.
 The movement summary counts each refusal confirmed at the original tile once, even on retries or cancellation.
 A tile observed occupied before sending a step and a message after arrival are separate events.
 When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change

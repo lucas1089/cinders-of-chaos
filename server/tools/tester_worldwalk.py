@@ -2166,7 +2166,12 @@ async def go(io, state, at, why):
 async def finish(io, goal, near):
     """the last tiles by `path pos` (the engine's path to within one tile of the goal): `path toward` takes no teleport, hole or stair
     as its goal, so the walk to one ends here; -> 'foot' or why not"""
+    halt = getattr(io, 'walk_halt', None)
     for _ in range(3):
+        if not io.alive():
+            return 'gone'
+        if halt and halt():
+            return 'fled'
         r = await io.helper('path pos %d %d %d' % tuple(goal), 'path', ANSWER)
         if not isinstance(r, dict):
             return 'no answer'
@@ -2178,7 +2183,13 @@ async def finish(io, goal, near):
         if not steps:
             return 'an empty path'
         await io.walk(steps)
-    return 'far'
+    if not io.alive():
+        return 'gone'
+    if halt and halt():
+        return 'fled'
+    # The third approach can succeed too. Confirm it from the server.
+    actual = await where(io)
+    return 'foot' if actual and actual[2] == goal[2] and cheb(actual, goal) <= max(1, near) else 'far'
 
 
 def route_stats(state):
@@ -2512,7 +2523,22 @@ async def walk_route(io, ex, state, t, near):
             if here is not None and here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
                 return 'foot'
             if here is not None and here[2] == goal[2] and cheb(here, goal) <= FINISH:
-                return await finish(io, goal, near)
+                # A waypoint may end one tile outside the boss radius.
+                # The final direct approach can be blocked by a fresh pack too.
+                how = await finish(io, goal, near)
+                if how not in PACK_HOW or not io.alive() or packs >= PACK_WAITS or plans - REPLANS >= PACK_MAX:
+                    return how
+                at = await where(io)
+                if fled_since(io, started):
+                    return 'fled'
+                if not at or at[2] != goal[2] or not await pack_beside(io, router, at):
+                    return how
+                if await wait_pack(io, state, router) == 'fled':
+                    return 'fled'
+                packs += 1
+                pack_at = at
+                plans += 1
+                continue
             how = 'far'
     return how
 

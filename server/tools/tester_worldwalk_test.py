@@ -1376,6 +1376,35 @@ eq(asyncio.run(W.wait_pack(PackIO({(5, 5, 7)}, flee_at=1.0), pst, pr)), 'fled', 
 many = {(4 + dx, 5 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)}
 
 
+# A waypoint one tile short of the boss radius is already within WP_NEAR.
+# The final approach still needs the same combat wait as an intermediate leg.
+_corridor = WR.Router.from_grid({(x, 5, 7) for x in range(12)})
+_last = WRP.HelperIO(_corridor, (4, 5, 7), creatures={(5, 5, 7)})
+_result, _st = asyncio.run(walk_once(_corridor, _last, far_target(x=8, y=5), 3))
+eq((_result, _st['routes'].get('pack_waits'), _st['teleports']), ('foot', 1, 0), 'fight through the last blocked approach')
+
+
+class ThirdWalk(WRP.HelperIO):
+    count = 0
+
+    async def walk(self, steps):
+        self.count += 1
+        if self.count < 3:
+            return 0, 0
+        return await super().walk(steps)
+
+
+_last = ThirdWalk(_corridor, (4, 5, 7))
+eq(asyncio.run(W.finish(_last, (8, 5, 7), 1)), 'foot', 'confirm the third approach after two refusals')
+eq(_last.count, 3, 'the confirmation does not add another walk')
+
+
+_last = ThirdWalk(_corridor, (4, 5, 7))
+_last.walk_halt = lambda: _last.count >= 1
+eq(asyncio.run(W.finish(_last, (8, 5, 7), 1)), 'fled', 'stop the approach at a supply break')
+eq(_last.count, 1, 'no second step after a halt')
+
+
 class StillIO(PackIO):
     async def sleep(self, s):
         self.clock += s
