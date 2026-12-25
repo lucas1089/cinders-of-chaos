@@ -31,6 +31,7 @@ from .refine_store import MEASURE, RefineError, RefineStore
 ART = "client/tools/sprites/art_import"
 ID_RE = re.compile(r"^[0-9a-f]{10}$")
 MAX_WORDS, MAX_PROMPT = 600, 6000
+TONES, TONE_STEP = 40, 2.0  # colours of a texture, and how near two may be: its stones differ by a tint alone
 TEXTURE = 80  # px asked of a floor or a wall; 64 stay, the rest closes it
 # grid: designs a side; px: the most a piece may take at each size in tiles; craft: the bar of docs/SPRITE_CRAFT.md
 KINDS: Dict[str, Dict[str, Any]] = {
@@ -289,6 +290,7 @@ class MakerStore:
     # ---------------------------------------------------------------- from the answer to pieces
     def _piece(self, cell: Any, most: int) -> Any:
         """one design at our pixel size: at the size it was drawn, or smaller when that is over the size asked for"""
+        self.gr  # puts the sprite tools on the path
         import ai_sheet_cells as SC
         gr = self.gr
         block, px, py, n = SC.find_block(cell)
@@ -316,6 +318,7 @@ class MakerStore:
     def _texture(self, cell: Any) -> Any:
         """one closed 64 x 64 texture out of a cell"""
         import numpy as np
+        self.gr  # puts the sprite tools on the path
         import ai_sheet_cells as SC
         gr, art = self.gr, self.art
         key = gr.CL.key_mask(cell[..., :3].astype(int))
@@ -339,11 +342,12 @@ class MakerStore:
         if hole.any():  # a key pixel inside a texture: the usual colour round it
             a[hole, :3] = np.median(a[~hole][:, :3], 0) if (~hole).any() else 0
         a[..., 3] = 255
-        rgb, lab = gr.PG.reduce_colours(a.reshape(-1, 4)[:, :3], SC.COLOURS)
+        rgb, lab = gr.PG.reduce_colours(a.reshape(-1, 4)[:, :3], TONES, TONE_STEP)
         return art.seamless(gr.to_palette(a, rgb, lab)[..., :3])
 
     def _cut(self, rid: str) -> Dict[str, Any]:
         import numpy as np
+        self.gr  # puts the sprite tools on the path
         import ai_sheet_cells as SC
         from PIL import Image
         gr, run, folder = self.gr, self._read(rid), self._dir(rid)
@@ -409,6 +413,7 @@ class MakerStore:
 
     def _judge(self, kind: str, a: Any) -> Dict[str, Any]:
         """how many craft measures are in the band and which are not, and the seam of a texture"""
+        self.gr
         import craft_check as CC
         craft = KINDS[kind]["craft"] if a.shape[0] == 32 or kind != "decor" else "decor_large"
         pic = self.art.wall(a[..., :3], "h") if kind == "wall" else a[:32, :32] if kind == "ground" else a

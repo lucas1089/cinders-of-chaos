@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 -I tools/forge/spritemaker_test.py : the sprite and tile maker (O1144, core/maker_store.py, core/maker_art.py) with a stand-in for the image
-model and two answers of the real one kept in art_import/nb3_tests. Needs numpy and Pillow (CI uses the fx venv)."""
+model and four answers of the real one kept in art_import/nb3_tests. Needs numpy and Pillow (CI uses the fx venv)."""
 from __future__ import annotations
 
 import base64
@@ -200,6 +200,17 @@ class MakerTest(OT.Assembler):
         self.assertLessEqual(MakerStore._side(small), 30, "a tree asked for one tile is drawn smaller")
         with self.assertRaises(RefineError):
             self.maker.keep({"id": run["id"], "n": 3, "name": "a", "name_pt": "b", "as": "pickup"})
+
+    def test_the_real_floor_and_wall_answers(self) -> None:
+        """the two first paid answers of the maker (2026-12-25): four textures each, closed, with the tints of the stones kept"""
+        for kind, words in (("ground", "lajes de cripta"), ("wall", "pedra negra com brasa")):
+            run = self.give(self.maker.draft({"kind": kind, "words": words}), (ANSWERS / f"maker_{kind}" / "answer.png").read_bytes())
+            self.assertEqual([(o["n"], o["side"]) for o in run["options"]], [(n, 64) for n in range(4)])
+            self.assertTrue(all(o["seam"] <= 1.5 for o in run["options"]), run["options"])
+            tones = [len(np.unique(self.maker._option(run["id"], n)[..., :3].reshape(-1, 3), axis=0)) for n in range(4)]
+            self.assertTrue(all(20 <= t <= 40 for t in tones), tones)
+            if kind == "ground":
+                self.assertEqual([o["off"] for o in run["options"]], [[]] * 4)
 
     def test_refusals(self) -> None:
         run = self.maker.draft({"kind": "decor", "words": "altar"})

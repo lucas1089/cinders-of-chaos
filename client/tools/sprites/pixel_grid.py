@@ -365,10 +365,10 @@ def kmeans_lab(px, k, weights=None, iters=KMEANS_ITERS):
     return np.floor(rgb_c + 0.5).clip(0, 255).astype(int), lab_c
 
 
-def reduce_colours(px, colours):
+def reduce_colours(px, colours, merge=MERGE_DE):
     """(rgb ints, Lab) of at most `colours` colours for the pixels px: k-means with more centres than asked
     (KMEANS_OVER x), then the two nearest centres in Lab merged (weighted by their pixels) until `colours` are left and no
-    two lie within MERGE_DE. k-means alone splits a large area into shades and merges the small accents; over-split and
+    two lie within `merge` (a texture whose stones differ by a tint asks for less). k-means alone splits a large area into shades and merges the small accents; over-split and
     merge keeps a small accent that is far from the rest."""
     px = np.asarray(px, np.uint8)
     k0 = max(KMEANS_OVER * colours, colours + 8)
@@ -380,7 +380,7 @@ def reduce_colours(px, colours):
         d = ((lab_c[:, None, :] - lab_c[None, :, :]) ** 2).sum(-1)
         d[np.diag_indices(len(d))] = np.inf
         i, j = np.unravel_index(int(d.argmin()), d.shape)
-        if len(lab_c) <= colours and d[i, j] >= MERGE_DE ** 2:
+        if len(lab_c) <= colours and d[i, j] >= merge ** 2:
             break
         i, j = min(i, j), max(i, j)
         t = n[i] + n[j]
