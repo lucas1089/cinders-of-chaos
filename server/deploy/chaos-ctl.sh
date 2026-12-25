@@ -813,7 +813,8 @@ kit_db_stop() {
 # (server/tools/chaos_failsafe.py held_at). Newer crashes count again, so nothing clears the file
 hold_failsafe() {
   [ -n "$KIT" ] || return 0
-  mkdir -p "$(dirname "$FSSTATE")" 2>/dev/null && : > "$(dirname "$FSSTATE")/failsafe.hold" || true
+  mkdir -p "$(dirname "$FSSTATE")" 2>/dev/null || return 0
+  touch "$(dirname "$FSSTATE")/failsafe.hold" 2>/dev/null || return 0
 }
 need_unit() {
   local st
