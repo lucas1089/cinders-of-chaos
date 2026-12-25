@@ -1,4 +1,4 @@
--- tunnel_login.lua: TEST ONLY, the game through the WebSocket bridge (O1131, .github/workflows/tunnel-live.yml).
+-- tunnel_login.lua: TEST ONLY, the game through the WebSocket bridge (O1133, .github/workflows/tunnel-live.yml).
 -- The workflow puts it in place of test_loottour/loottour.lua in the CI tree only, never in a player's package;
 -- loottourlogic.lua reads the account from the environment. It logs in through the real login window code and writes
 --   tunnel: login host H, game host G       the addresses the client uses

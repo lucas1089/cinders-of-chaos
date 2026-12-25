@@ -237,6 +237,20 @@ for _, m in ipairs(b1.mods) do
 		check(true, "")
 	end
 end
+do
+	local full, missing = 0, 0
+	for seed = 1, 400 do
+		local offer = P.build(cfg, hunts, 450, seed, 3, 0)
+		if #offer.mods == cfg.maxMods and P.countOf(cfg, offer.mods, "boon") == 0 then
+			full = full + 1
+			if P.canBuy(cfg, offer, "harder") then missing = missing + 1 end
+		end
+		local rolled = P.build(cfg, hunts, 450, seed, 7, 1)
+		if #rolled.mods > cfg.maxMods or P.countOf(cfg, rolled.mods, "boon") ~= 1 then missing = missing + 1 end
+	end
+	check(full > 0, "exercise full offers without a boon")
+	eq(missing, 0, "do not charge for a missing boon or lose it on a reroll")
+end
 local h1 = P.buy(cfg, hunts, a1, "harder")
 local boons = P.countOf(cfg, h1.mods, "boon")
 eq(boons, 1, "harder brings a boon (boonChance 100)")
@@ -538,6 +552,21 @@ local again = nil
 ext.onExtendedOpcode(leader, 100, {action = "offer", data = {}})
 again = last("offer", 5000)
 eq(again.data.h, offer.data.h, "the same offer twice")
+do
+	local original = ChaosCampaign
+	local before = leader.gold
+	local chosen = X.offer(leader).hunt
+	ChaosCampaign = {sealedAt = function(player, at) return player == friend or at.x == chosen.at.x end}
+	local accessible = X.offer(leader).hunt
+	check(accessible and accessible.id ~= chosen.id, "filter sealed arrivals before the roll")
+	sent = {}
+	ext.onExtendedOpcode(leader, 100, {action = "offer", data = {}})
+	eq(last("offer", 5000).data.n, 1, "a member without access stays outside the path")
+	ChaosCampaign.sealedAt = function() return true end
+	ext.onExtendedOpcode(leader, 100, {action = "buy", data = {k = "raise"}})
+	eq(leader.gold, before, "no eligible destination means no payment")
+	ChaosCampaign = original
+end
 local before = leader.gold
 ext.onExtendedOpcode(leader, 100, {action = "buy", data = {k = "addmod"}})
 local bought = last("offer", 5000)

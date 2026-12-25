@@ -8998,6 +8998,8 @@ vocation; `needlearn="0"`, so existing characters have it at the next login afte
   a portal on the first free tile around the caster (`fieldOffsets`, action id 47810) leading to the temple of the character's town, and a return
   portal on the first free tile in rings 1..4 around the temple (action id 47811) leading to the exact tile of the cast (a creature standing there
   moves the arrival to the nearest free tile). Tiles must be walkable, no house, floor change, teleport, field or creature; two pairs never share a tile.
+  No portal opens on a door, open or closed, and a tile right in front of a door is taken only when no other is free (`K.pickClearSpot`,
+  player report 9: the return portal in the temple's open door closed the way out). `tests/townportal_doors_test.lua` casts on a fake map.
 - **Cooldown:** 60 s from the moment the portal opens (storage `7101601` = os.time of the next cast, plus the spell cooldown condition so the action
   bar shows it). A refused or interrupted cast costs nothing.
 - **Lifetime:** 5 min (`portalMinutes`, checked by a 2 s think), or when the owner steps through the return portal. A new cast closes the old pair first.
@@ -12346,9 +12348,12 @@ Item 16 (owner, 2026-12-21): many Mystic bots walk the campaign story at once, o
 prologue to Act VI.
 
 **Per-bot story.** `testers.py run --worldwalk --only story` gives every bot its own plan and state (`tester_worldwalk.story_plan(world,
-start, end)`): its rows, deaths, retries and a stuck watch (`story_walk`: no target done, no level and under 8 tiles walked in
-`STORY_STUCK` = 15 minutes ends the walk, the target fails "stuck: no progress in 15 min at X,Y,Z"). The one-walker refusal is gone. A
-bot through its story (or stuck) goes to the temple by `go_town` and strolls there; its deaths (a count with no cap) and its level are
+start, end)`): its rows, deaths, retries and a stuck watch (`story_walk`: no target done, no new quest kills, no level and under 8 tiles walked in
+`STORY_STUCK` = 15 minutes ends the walk, the target fails "stuck: no progress in 15 min at X,Y,Z"). A hunt checks server credit after its last leg even when it crosses the deadline. Only a new high in confirmed kills
+extends the wait, up to the existing cap. Repeated or lower counts do not reset either timer.
+The level check accounts for gains on the last leg before applying the timeout or reporting a blocked hunt.
+On legs with a supply stop, a missing departure inventory triggers a second read. If both fail, the bot stops with
+`departure stock unavailable` before walking into the fight. A bot through its story (or stuck) goes to the temple by `go_town` and strolls there; its deaths (a count with no cap) and its level are
 taken when its story ends, so the wait is not counted. The run ends when every planned bot is through (a bot whose walk a death or a
 disconnect cut is through too: its target fails "the walk was cut"; a bot that never logged in counts only 180 s after the ramp,
 `STORY_LOGIN_GRACE`) or the minutes are over; the first bot through ends nothing while the others walk. A walk's outcome is `done` (every
@@ -12808,7 +12813,8 @@ The story walk is a tester. Nothing here moves a campaign floor: each zone still
   supreme health from 200. The ids and prices are Veyra's (`apothecary_config.lua`, her XML); the test holds them equal.
   `count` reads every tier the level drinks. Helper v78 `info` names the strongest stock potion carried (`H.STOCK_POTIONS`).
 - The departure of each act buys mana potions up to `mana_target`: 500 in Act I, 600 in Act II, 700 in Act III, then 800.
-  The bag's free capacity and the gold stop it first.
+  In Act I a shield bot can spend surplus gold to carry up to 800 for the return to town. Each extra stack leaves
+  32,000 gold for equipment and expenses. The starting balance, prices and carrying capacity are unchanged.
 - In a boss fight a held bot targets the boss's adds and totems first (`tester_fight.BOSS_ADDS`, read from
   `boss_mechanics_config.lua`): Tithe Coffer, Pyre Censer, War Banner, Hellforge Anvil, Faceless Idol.
 - A gate whose restock bought nothing (`dry`) arms no potion watch: there is no second trip to break a leg off for.
@@ -36161,7 +36167,7 @@ protocol is the same byte stream as over TCP. Routes: `/login` -> 7171, `/game` 
   refusal and close code). The client side was also run against it: a test program linked with the client's objects
   read and wrote through the bridge over ws:// and over wss:// (client/BASE.md "0221").
 
-- **Live run in CI (O1131):** the workflow `tunnel-live.yml` (`tools/ci/tunnel_live.sh`, on a pull request that touches the
+- **Live run in CI (O1133):** the workflow `tunnel-live.yml` (`tools/ci/tunnel_live.sh`, on a pull request that touches the
   bridge or its patches, and by hand) plays with the real client on a real server through the real bridge, started with
   the options of `chaos-wsbridge.service`. `tools/ci/tunnel_edge.py` stands for Cloudflare: TLS with a certificate the
   client checks, `CF-Connecting-IP`, the client's own `CF-` headers dropped. With 7171 and 7172 closed: login, game, a
@@ -49175,6 +49181,10 @@ The install step `wanderingpaths` copies the NPC files. The engine places the gu
 | Add a modifier | 11 | one more modifier, never a boon |
 | Harder path | 16 | every modifier's value x2 (Waning kept) and a boon: the only bought boon |
 | Reroll | 3, x1.5 each | a new hunt and new modifiers, at most 5 an offer |
+
+The guide filters out arrivals sealed by the campaign for the leader. Party members must also have access to the chosen destination.
+With no available hunt, purchases stop before payment. Harder is unavailable on a full roll without a boon.
+Rerolls with both paid options reserve space for the modifier and the guaranteed boon within the four slots.
 
 **Walking it.** The leader of a party (or a character alone) enters. Party members within 6 tiles, level 400+, in no other path, join.
 All go to the hunt's arrival tile. The path lasts 30 minutes (Waning cuts it).

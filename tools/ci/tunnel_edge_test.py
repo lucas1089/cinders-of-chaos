@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tunnel_edge.py (O1131): the request the bridge gets, TLS, bytes both ways in order, the delay, the cut, a bridge that is down.
+"""tunnel_edge.py (O1133): the request the bridge gets, TLS, bytes both ways in order, the delay, the cut, a bridge that is down.
 And the parts of the live run that must agree: tunnel_live.sh, tunnel_login.lua, tunnel-live.yml, the unit of the bridge."""
 import os
 import re
