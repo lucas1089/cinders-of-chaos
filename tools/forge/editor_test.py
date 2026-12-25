@@ -134,11 +134,11 @@ class RuleTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_page_has_every_id_the_scripts_ask_for(self) -> None:
         html = (FORGE_DIR / "static" / "index.html").read_text(encoding="utf-8")
-        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js", "editor_studio.js", "editor_extras.js"))
+        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js", "editor_studio.js", "editor_extras.js", "editor_looks.js"))
         have = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js)) | set(re.findall(r"check\('([\w-]+)'", js))
-        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb|fa|md)-[\w-]+)'\)", js))
+        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb|fa|md|lk)-[\w-]+)'\)", js))
         self.assertEqual(sorted(asked - have), [])
-        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_build.js", "editor_studio.js", "editor_extras.js", "editor_view.js", "editor.js", "editor.css"):
+        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_build.js", "editor_studio.js", "editor_extras.js", "editor_view.js", "editor.js", "editor_looks.js", "editor.css"):
             self.assertIn("/static/" + name, html)
             self.assertIn(name, forge_srv.STATIC_FILES)
         self.assertNotRegex(html + js, r"(src|href)=\"https?://")
@@ -187,6 +187,17 @@ class StoreTests(unittest.TestCase):
             shutil.rmtree(self.ed.root)
         st = self.call("/api/editor/upload?mode=open&filename=" + urllib.parse.quote("../Minha ilha.otbm"), sample().to_bytes())
         self.name = st["open"]
+
+    def test_looks_need_a_pair(self) -> None:
+        rec = self.call("/api/editor/job", {"kind": "looks"})
+        for _ in range(200):
+            j = self.call("/api/jobs/" + rec["id"])
+            j = j.get("job", j)
+            if j["status"] not in ("pending", "running"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(j["status"], "failed")
+        self.assertIn("Falta o par", j["output"])
 
     def test_open_edit_save_restore(self) -> None:
         self.assertNotIn("/", self.name)

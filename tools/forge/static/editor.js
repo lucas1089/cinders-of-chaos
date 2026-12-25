@@ -17,7 +17,7 @@
     ['erase', 'Borracha', 'X', 'Apaga coisas, o item do topo ou o tile inteiro.'], ['zone', 'Zona', 'Z', 'Proteção, sem PvP, PvP, sem logout.'], ['house', 'Casa', 'H', 'Marca os tiles da casa ativa.'], ['creature', 'Criatura', 'C', 'Coloca criaturas. Botão direito tira.'], ['note', 'Nota', 'N', 'Arraste uma área e escreva uma nota.'],
   ];
   const TABS = [['ground', 'Chão'], ['wall', 'Paredes'], ['doodad', 'Decoração'], ['item', 'Itens'], ['carpet', 'Tapetes'], ['edge', 'Bordas'], ['creature', 'Criaturas'], ['fav', 'Favoritos'], ['mine', 'Minhas']];
-  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['falls', 'Cachoeiras'], ['models', 'Modelos de prédios'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['review', 'Revisar composição'], ['rules', 'Decorar por regras'], ['clips', 'Recortes guardados'], ['camera', 'Passeio de câmera'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['quest', 'Missões'], ['files', 'Arquivos'], ['undo', 'Histórico']];
+  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['falls', 'Cachoeiras'], ['models', 'Modelos de prédios'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['review', 'Revisar composição'], ['rules', 'Decorar por regras'], ['clips', 'Recortes guardados'], ['camera', 'Passeio de câmera'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['looks', 'Agrupar por aparência'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['quest', 'Missões'], ['files', 'Arquivos'], ['undo', 'Histórico']];
 
   let said = ''; // the status bar's message
   // ---------------------------------------------------------------- shared helpers
@@ -469,7 +469,7 @@
     $('ed-grid').querySelectorAll('[data-e]').forEach((b) => {
       const e = flat[b.dataset.e];
       b.onclick = (ev) => choose(e.kind, e.kind === 'item' ? e.id : e.name, (ev.ctrlKey || ev.metaKey) && e.kind === 'doodad');
-      b.oncontextmenu = (ev) => { ev.preventDefault(); popup(ev, [[isFav(e) ? 'Tirar dos favoritos' : 'Favoritar', () => fav(e)], [E.isPin(JSON.parse(favKey(e))) ? 'Tirar da barra' : 'Fixar na barra', run(() => E.pin(JSON.parse(favKey(e))))], ...(e.kind === 'doodad' ? [['Como fica no mapa', run(() => E.placeForm(e.name))]] : []), ...(e.group === 'Minhas' || e.kind === 'carpet' ? [['Editar', () => editBrush(e.kind, e.name)], ['Excluir', () => dropBrush(e)]] : e.kind !== 'item' && e.kind !== 'creature' && e.kind !== 'edge' ? [['Copiar e editar', () => editBrush(e.kind, e.name, true)]] : [])]); };
+      b.oncontextmenu = (ev) => { ev.preventDefault(); popup(ev, [[isFav(e) ? 'Tirar dos favoritos' : 'Favoritar', () => fav(e)], [E.isPin(JSON.parse(favKey(e))) ? 'Tirar da barra' : 'Fixar na barra', run(() => E.pin(JSON.parse(favKey(e))))], ...(e.kind === 'doodad' ? [['Como fica no mapa', run(() => E.placeForm(e.name))]] : []), ...(e.kind === 'item' && (lib().palettes || {})[e.group] ? [['Excluir a paleta', run(async () => { delete lib().palettes[e.group]; await saveLib(); })]] : []), ...(e.group === 'Minhas' || e.kind === 'carpet' ? [['Editar', () => editBrush(e.kind, e.name)], ['Excluir', () => dropBrush(e)]] : e.kind !== 'item' && e.kind !== 'creature' && e.kind !== 'edge' ? [['Copiar e editar', () => editBrush(e.kind, e.name, true)]] : [])]); };
     });
     $('ed-grid').querySelectorAll('details').forEach((d) => { d.ontoggle = () => paintIcons(d); });
     $('ed-grid').querySelectorAll('details[open]').forEach((d) => paintIcons(d));
@@ -532,7 +532,7 @@
     if (g && c.grounds[g]) rows.push([`Pegar chão: ${g.replace('cinders ', '')}`, () => choose('ground', g)]);
     if (w && w.name) rows.push([`Pegar parede: ${w.name}`, () => choose('wall', w.name)]);
     if (d) rows.push([`Pegar decoração: ${d.replace(/_/g, ' ')}`, () => choose('doodad', d)]);
-    if (top) rows.push([`Pegar item: ${itemName(idOf(top))}`, () => choose('item', idOf(top))], ['Achar iguais no mapa', () => E.findAll(idOf(top))], ['Abrir no ateliê', () => E.toAtelier(idOf(top))]);
+    if (top) rows.push([`Pegar item: ${itemName(idOf(top))}`, () => choose('item', idOf(top))], ['Achar iguais no mapa', () => E.findAll(idOf(top))], ['Ver parecidos', run(() => E.lookLike(idOf(top)))], ['Abrir no ateliê', () => E.toAtelier(idOf(top))]);
     if (to) rows.push([`Ir ao destino (${to.to.join(', ')})`, () => E.go(...to.to)]);
     rows.push(null, ['Propriedades', () => { E.sel = new Set([key(...t, z)]); panelTo('props'); }], ['Selecionar iguais ligados', () => wandAt(t, {})]);
     if (E.sel.size) rows.push(['Copiar', () => copy(false)], ['Recortar', () => copy(true)], ['Apagar', del], ['Girar 90 graus', () => rotateSel(false)], ['Refazer bordas', () => onSel('Bordas', (tx, k) => { C.borderize(tx, k, E.edge); })], ['Salvar como conceito', saveConcept], ['Salvar como paleta', savePalette], ['Trocar itens', () => panelTo('select')]);

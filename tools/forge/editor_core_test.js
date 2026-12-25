@@ -398,5 +398,27 @@ test('every arrival theme and order gives each tile one time in the show, the sa
   assert.ok(Fx.plan(cells, { theme: 'brasa', speed: 2, seed: 1 }).total < Fx.plan(cells, { theme: 'brasa', speed: 0.5, seed: 1 }).total);
 });
 test('snippets for the server are Lua tables', () => { const b = { name: 'O "Teste"', size: 2, radius: 8, difficulty: 0.2, every: 9000, refLevel: 300, element: 'ice', telegraphs: [{ key: 'a', kind: 'cone', length: 7, spread: 3, share: 0.4 }] }, t = B.profileLua(b); assert.ok(t.includes('["o \\"teste\\""]') && t.includes('{key = "a", kind = "cone", length = 7, spread = 3, share = 0.4}'), t); });
+test('groups by look become brushes (O1143)', () => {
+  const L = require('./static/editor_looks.js');
+  const edge = Array.from({ length: 12 }, (_, i) => 60001 + i), floor = { kind: 'ground', name: 'grama', ids: [60100, 60101, 60102], twins: [60103], had: 0, edge, score: 90 };
+  assert.strictEqual(L.ways(floor)[0], 'edged'); assert.strictEqual(L.ways({ kind: 'thing' })[0], 'doodad'); assert.strictEqual(L.ways({ kind: 'edge', edge })[0], 'border');
+  const lib = {}, facts = new C.Catalog(raw); for (const i of floor.ids) facts.learn(i, { o: 0 });
+  assert.strictEqual(L.save(lib, facts, floor, 'edged'), 'grama');
+  assert.deepStrictEqual(lib.grounds.grama.items, [[60100, 1], [60101, 1], [60102, 1]]); assert.deepStrictEqual(lib.borders.grama, edge); assert.strictEqual(lib.grounds.grama.solid, false);
+  assert.strictEqual(L.save(lib, facts, floor, 'ground'), 'grama 2'); assert.deepStrictEqual(lib.grounds['grama 2'].borders, []);
+  // the saved floor paints with its edges like any other
+  const c2 = new C.Catalog(Object.assign({}, raw, { library: lib })), m = new C.World(), tx = new C.Tx(m, c2); C.paintGround(tx, C.rectKeys(0, 0, 8, 8, 7), sand, {}, C.rng(1)); C.paintGround(tx, C.rectKeys(3, 3, 5, 5, 7), 'grama', {}, C.rng(1)); tx.commit();
+  assert.ok(floor.ids.includes(C.idOf(m.get(4, 4, 7)[2][0]))); assert.ok(m.get(4, 2, 7)[2].some((i) => edge.includes(C.idOf(i))), 'no edge beside it');
+  const wall = { kind: 'wall', name: 'muro', ids: [1, 2, 3], twins: [], had: 0, wall: { horizontal: [1], vertical: [2], corner: [3], pole: [] } };
+  L.save(lib, facts, wall, 'wall'); assert.deepStrictEqual(lib.walls.muro.pole, [[2, 1]]); assert.ok(lib.walls.muro.door.h);
+  const both = L.merge([floor, { kind: 'ground', name: 'x', ids: [60102, 60200], twins: [60100], had: 1 }]);
+  assert.deepStrictEqual([both.ids, both.twins, both.had, both.edge], [[60100, 60101, 60102, 60200], [60103], 1, edge]);
+  const [stay, out] = L.split(floor, [60100, 60103]);
+  assert.deepStrictEqual([stay.ids, stay.twins, out.ids, out.twins, stay.edge, out.edge], [[60101, 60102], [], [60100], [60103], edge, undefined]);
+  assert.strictEqual(L.split({ kind: 'edge', name: '', ids: edge, twins: [], had: 0, edge, score: 80 }, [60001])[0].edge, undefined, 'a set with a piece missing');
+  const rows = L.read({ groups: [floor, wall], same: [[5, 6]] }), plain = (s) => s.toLowerCase();
+  assert.strictEqual(L.pick(rows, 'ground', 'GRA', true, plain).length, 1); assert.strictEqual(L.pick(rows, 'ground', '3', true, plain)[0].name, 'muro'); assert.strictEqual(L.pick([Object.assign({}, floor, { had: 3 })], 'ground', '', true, plain).length, 0);
+});
+
 console.log(n + ' tests passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);

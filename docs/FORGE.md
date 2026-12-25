@@ -210,6 +210,11 @@ Feito. `static/editor_review.js` tem as regras puras (revisão, correções e de
 `static/atelier.js` e `core/atelier_store.py` o ateliê, `client/tools/sprites/forge_recipes.py` as receitas de cor e borda. As edições
 não gravadas ficam em `journal.jsonl` ao lado do mapa (`core/editor_store.py`). O uso está em `tools/forge/README.md` "Revisar, decorar por regras e o ateliê".
 
+#### 3.7.9 Agrupar por aparência (O1143)
+
+O painel do editor lê o par inteiro no computador do dono e junta os itens pela imagem: variações de chão, conjuntos de 12 bordas, paredes, decoração e repetidos.
+Os grupos viram pincel ou paleta. O cache guarda números, e nenhuma imagem sai da máquina. Detalhes: `tools/forge/README.md` "Agrupar por aparência (O1143)".
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**

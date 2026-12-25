@@ -175,3 +175,10 @@ button.ed-item:hover, .ed-item.active { background: var(--accent-dim); }
 .ed-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; } .ed-clips figure { margin: 0; display: grid; gap: 3px; font-size: 12px; } .ed-clips figure > button { padding: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--inset); cursor: pointer; line-height: 0; } .ed-clips figure > button:hover { border-color: var(--accent); } .ed-clips canvas { width: 100%; image-rendering: pixelated; }
 .ed-pick { max-height: 60vh; overflow: auto; margin-top: 8px; } .ed-find { padding: 8px 0; border-top: 1px solid var(--border); } .ed-find p { margin: 2px 0 6px; }
 .ed-rule { flex-wrap: wrap; } .ed-rule > span b, .ed-rule > span small { display: block; } .ed-rule > .ed-row { flex-basis: 100%; }
+.ed-grp { align-items: flex-start; }
+.ed-grp .ed-link { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; }
+.ed-grp-row { grid-column: 1 / -1; display: flex; gap: 2px; overflow: hidden; }
+.ed-grp-kinds { flex-wrap: wrap; }
+.ed-grp-list { max-height: none; }
+.ed-grp-all { max-height: 46vh; overflow: auto; }
+.ed-grp-all .ed-cell.active { outline: 2px solid var(--accent); }

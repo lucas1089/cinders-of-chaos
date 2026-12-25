@@ -1,7 +1,7 @@
 """Map editor of the Forge (tab Editor): the open map, its files, bulk work in jobs, notes and the user's own brushes.
 
 Everything is written under tools/forge/out/editor/ (never in git, never the base server's own world folder):
-    NAME/NAME.otbm, NAME/<spawn file>, NAME/<house file>, NAME/notes.json, NAME/backups/STAMP-label/, _library.json, _learned.json, _images/
+    NAME/NAME.otbm, NAME/<spawn file>, NAME/<house file>, NAME/notes.json, NAME/backups/STAMP-label/, _library.json, _learned.json, _looks.npz, _images/
 The browser edits tiles and sends them back (`apply`); work over the whole map runs here as a job and leaves an entry the browser
 can undo (`undo_bulk`).
 """
@@ -11,6 +11,7 @@ import base64
 import csv
 import io
 import gzip
+import hashlib
 import json
 import lzma
 import os
@@ -731,10 +732,10 @@ class EditorStore:
     # ------------------------------------------------------------ jobs over the whole map
     def job(self, kind: str, body: Dict[str, Any]) -> Dict[str, Any]:
         work = {"search": self._search, "diagnose": self._diagnose, "clean": self._clean, "replace": self._replace, "import": self._import,
-                "learn": self._learn, "world": self._world}.get(kind)
+                "learn": self._learn, "looks": self._looks, "world": self._world}.get(kind)
         if work is None:
             raise ValueError("Tarefa desconhecida.")
-        if kind != "world":
+        if kind not in ("world", "looks"):
             self._need()
 
         def run(rec: Any) -> None:
@@ -744,7 +745,7 @@ class EditorStore:
                     raise RuntimeError("Cancelado.")
             if kind == "world":
                 rec.result = self._world(body, tick, rec)
-            elif kind in ("search", "diagnose", "learn"):  # only reads: the map stays usable meanwhile
+            elif kind in ("search", "diagnose", "learn", "looks"):  # only reads: the map stays usable meanwhile
                 rec.result = work(body, tick)
             else:
                 with self.lock:
@@ -1189,6 +1190,63 @@ class EditorStore:
         key = lambda r: (-r["score"], r["name"])  # noqa: E731
         return {"tiles": len(grid), "grounds": sorted(grounds, key=key)[:300], "walls": sorted(found, key=key)[:100],
                 "doodads": sorted(doodads, key=key)[:400]}
+
+    def _looks(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
+        """every item of the pair put together by how it looks (core/look_groups.py); the numbers are kept for the next time"""
+        if not self.facts.pair:
+            raise ValueError("Falta o par de sprites: escolha a pasta dele em Ajustes.")
+        from . import look_groups
+        strict = str(q.get("strict") or "parecido")
+        if strict not in look_groups.STRICT:
+            raise ValueError("Escolha igual, parecido ou solto.")
+        spr, ds, items = self.sprites._spr, self.sprites._datspr, self.sprites._dat.items
+        files = [self.sprites.pair_dir / "Tibia.dat", self.sprites.pair_dir / "Tibia.spr", self.sprites._find_otb_path()]
+        key = "|".join([str(look_groups.VERSION), *(f"{p.stat().st_size}.{p.stat().st_mtime_ns}" if p else "" for p in files)])
+        wear = {c: s for c, s in self.facts.from_client().items() if 100 <= c < 100 + len(items)}
+        for c in range(44000, 100 + len(items)):  # our own art: client id + 4000, also before the base server knows it
+            wear.setdefault(c, c + 4000)
+        key += "|" + hashlib.sha1(repr(sorted(wear.items())).encode()).hexdigest()
+        store = self.root / "_looks.npz"
+        looks = look_groups.Looks.load(store, key)
+        if looks is None:
+            import numpy as np  # type: ignore
+
+            def picture(client: int) -> Any:
+                t = items[client - 100]
+                out = np.zeros((t.h * 32, t.w * 32, 4), np.uint8)
+                with self.sprites._lock:
+                    for hh in range(t.h):
+                        for ww in range(t.w):
+                            sid = t.sprites[ds.sprite_index(t, 0, 0, 0, 0, 0, ww, hh)]
+                            had = sid in spr._cache
+                            a = spr.sprite(sid)
+                            if a is not None:
+                                y, x = (t.h - 1 - hh) * 32, (t.w - 1 - ww) * 32
+                                out[y:y + 32, x:x + 32] = a
+                                if not had:  # the whole pair does not fit in the memory of a small computer
+                                    spr._cache.pop(sid, None)
+                return out
+            rows = [(c, s, look_groups.kind_of(self.facts.get(s)), (items[c - 100].w, items[c - 100].h)) for c, s in wear.items()]
+            looks = look_groups.Looks.read(rows, picture, lambda a, b: tick(9 * a, 10 * b))
+            looks.save(store, key)
+        lib, cat_ = self.library(), self.catalog()
+        known: Set[int] = set()
+
+        def note(v: Any) -> None:  # an id, or [id, chance] rows
+            if isinstance(v, int):
+                known.add(v)
+            elif isinstance(v, list):
+                for r in v:
+                    note(r[0] if isinstance(r, list) and r else r)
+        for src in (cat_, lib):
+            for g in [*(src.get("grounds") or {}).values(), *(src.get("doodads") or {}).values()]:
+                note(g.get("items"))
+            for b in (src.get("borders") or {}).values():
+                note(b)
+            for w in (src.get("walls") or {}).values():
+                for k in ("horizontal", "vertical", "corner", "pole"):
+                    note(w.get(k))
+        return look_groups.report(looks, self.items.name_of, known.__contains__, strict, lambda a, b: tick(9 * b + a, 10 * b))
 
     def _world(self, q: Dict[str, Any], tick: Callable[[int, int], None], rec: Any) -> Dict[str, Any]:
         """the repository's own world generator (server/tools/world_gen.py), its result opened in the editor"""
