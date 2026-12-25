@@ -77,6 +77,7 @@ Com `base_dir` e `pair_dir` nos Ajustes, o editor usa os itens e os sprites reai
 | Pesquisar | Itens (também dentro de baús), criaturas, action id, unique id, textos, teleportes e depósitos no mapa inteiro. |
 | Diagnóstico | Nota de 0 a 100, problemas com link para o lugar e limpezas que Ctrl+Z desfaz. |
 | Famílias | Lê um mapa e propõe pincéis de chão com as 12 bordas, paredes e decoração, com a confiança de cada um. |
+| Agrupar por aparência | Junta todos os itens do par pela imagem, também os que nunca foram usados num mapa. Veja abaixo. |
 | Notas, Missões | Notas por área com quadro e histórico. Rascunho de missão com placas no mapa; a missão de verdade continua no servidor. |
 | Casas e cidades | Casas com entrada, aluguel e cidade, templos e waypoints. |
 | Arquivos | Gravar, gravar sozinho, baixar em `.zip`, trazer outro mapa para dentro do aberto e 20 pontos de restauração. |
@@ -87,6 +88,21 @@ O botão `Atalhos` mostra todas as teclas. `Exibir` liga grade, luz, zonas, pass
 Arquivos: `core/otbm_edit.py` (formato), `core/editor_catalog.py` (pincéis do repositório), `core/editor_store.py` (projeto e tarefas),
 `static/editor_core.js` (regras), `static/editor_gen.js` (geradores), `static/editor_view.js` (desenho), `static/editor.js` (tela).
 As regras de borda e parede são iguais às de `areagen_core.lua`; o teste compara todos os casos.
+
+### Agrupar por aparência (O1143)
+
+O painel **Agrupar por aparência** lê o par inteiro neste computador e junta o que se parece. Precisa de `pair_dir` nos Ajustes, numpy e Pillow.
+Botão direito em um tile do mapa, `Ver parecidos`, abre o grupo daquele item.
+
+- **O que sai:** variações de um chão, conjuntos de 12 bordas já postos cada um no seu lado, peças de parede, decoração, itens de pegar e imagens repetidas.
+- **Quão iguais:** quase iguais, parecidos ou do mesmo tom. A primeira leitura leva cerca de um minuto; trocar depois leva uns 15 segundos.
+- **Arrumar:** abra um grupo, clique nas peças que não são dali e separe ou tire. Na lista, marque grupos e junte.
+- **Salvar:** chão com as 12 bordas, chão, conjunto de borda, parede, decoração ou paleta, em `Minhas`. Um chão com bordas nasce por cima dos outros chãos, na ordem 6000. Imagem repetida não entra no pincel.
+- **Paleta sua:** botão direito em um item dela, `Excluir a paleta`.
+
+Medido no par 124, com os pincéis feitos à mão como gabarito: as variações de um mesmo chão ficam 91% juntas, com 4% de mistura. De 93 conjuntos de borda, 76 saíram iguais, peça por peça.
+Os outros trazem uma peça emprestada de outro conjunto ou não têm recorte que diga o lado. A porcentagem na tela fala da certeza dos lados, não do chão a que a borda pertence.
+O cache `out/editor/_looks.npz` guarda números, nunca imagens. Código: `core/look_groups.py`, `static/editor_looks.js`, `look_groups_test.py`.
 
 ### Aprender com mapas e imagens (O1067)
 
@@ -114,7 +130,7 @@ Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --l
 
 | Onde | O que faz |
 |---|---|
-| `Geradores` | 133, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
+| `Geradores` | 138, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
 | `Detalhar` | Passa por cima do que já está no mapa: manchas de outro chão, luz nas paredes e decoração do bioma. Não mexe no que existe nem fecha passagem. |
 | `Contorno` | Orgânico, com braços, raiz, meia-lua, estrela torta, serpente, bolsões ligados ou sorteado. Vale para qualquer gerador. Escadas, chefe, casas e templo nunca são cortados. |
 | `Becos sem saída` | De 0 a 1. Cava braços tortos que não levam a lugar nenhum. Alguns terminam em um achado. |
