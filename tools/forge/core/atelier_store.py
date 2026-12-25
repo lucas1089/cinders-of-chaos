@@ -174,15 +174,23 @@ class AtelierStore:
             specs.append(self._spec(r, tex, {"key": f"{key}_g{n}", "name": name + more, "name_pt": pt + more, "kind": "ground", "offset": [0, 0], "speed": int(fields.get("speed") or 150)}, ours, origin))
         for r, side in zip(edge, self.rec.PIECES):
             specs.append(self._spec(r, tex, {"key": f"{key}_{side}", "name": f"{name} edge, {SIDE_EN[side]}", "name_pt": f"borda de {pt}, {SIDE_PT[side]}", "kind": "border", "offset": [0, 0]}, ours, origin))
+        def make(ids: List[int]) -> Dict[str, Any]:
+            ground = {"items": [[i, max(1, int(w))] for i, (_r, w) in zip(ids, items)], "z": int(fam.get("z") or 3000), "solid": bool(fam.get("solid")),
+                      "group": "Minhas", "custom": True, "friends": [], "borders": [{"align": "outer", "border": brush, "to": "*"}] if edge else []}
+            return {"grounds": ground, **({"borders": ids[len(items):]} if edge else {})}
+        return self.keep_brush(brush, specs, make)
+
+    def keep_brush(self, brush: str, specs: List[Dict[str, Any]], make: Any) -> Dict[str, Any]:
+        """new objects and the brush of them in the map editor's library, in one step to undo; make(server ids) -> {grounds, borders or walls: its row}"""
+        c, lib = self.editor.catalog(), self.editor.library()
+        if any(brush in {**(c.get(k) or {}), **(lib.get(k) or {})} for k in ("grounds", "walls")):
+            raise ValueError(f"Já existe um pincel chamado {brush}.")
         got = self.objects.save_many(specs)
-        ids = [i + self.objects.fo.SERVER_OFFSET for i in got["ids"]]
-        lib = {**lib, "grounds": {**lib.get("grounds", {}), brush: {"items": [[i, max(1, int(w))] for i, (_r, w) in zip(ids, items)], "z": int(fam.get("z") or 3000), "solid": bool(fam.get("solid")),
-                                                                  "group": "Minhas", "custom": True, "friends": [], "borders": [{"align": "outer", "border": brush, "to": "*"}] if edge else []}}}
-        if edge:
-            lib["borders"] = {**lib.get("borders", {}), brush: ids[len(items):]}
+        rows = make([i + self.objects.fo.SERVER_OFFSET for i in got["ids"]])
+        lib = {**lib, **{k: {**(lib.get(k) or {}), brush: row} for k, row in rows.items()}}
         self.editor.set_library(lib)
         got["undo_entry"]["brush"] = brush
-        got["undo_entry"]["wrote_brushes"] = {k: {brush: lib[k][brush]} for k in ("grounds", "borders") if brush in (lib.get(k) or {})}
+        got["undo_entry"]["wrote_brushes"] = {k: {brush: row} for k, row in rows.items()}
         return {**got, "brush": brush, "library": lib}
 
     def remove(self, key: str) -> Dict[str, Any]:
@@ -193,7 +201,7 @@ class AtelierStore:
         now = ids()
         moved = {i: now.get(k, 0) for k, i in was.items() if now.get(k, 0) != i}
         lib = self.editor.library()
-        old: Dict[str, Any] = {"grounds": {}, "borders": {}}
+        old: Dict[str, Any] = {"grounds": {}, "borders": {}, "walls": {}}
         for name, g in list((lib.get("grounds") or {}).items()):
             if any(i in moved for i, _w in g["items"]):
                 old["grounds"][name] = g
@@ -203,10 +211,15 @@ class AtelierStore:
             if any(isinstance(i, int) and i in moved for i in v):
                 old["borders"][name] = v
                 lib["borders"][name] = [moved.get(i, i) if isinstance(i, int) else i for i in v]
-        if old["grounds"] or old["borders"]:
+        for name, v in list((lib.get("walls") or {}).items()):
+            parts = [k for k in ("horizontal", "vertical", "corner", "pole") if isinstance(v.get(k), list)]
+            if any(i in moved for k in parts for i, _w in v[k]):
+                old["walls"][name] = v
+                lib["walls"][name] = {**v, **{k: [[moved.get(i, i), w] for i, w in v[k] if moved.get(i, i)] for k in parts}}
+        if any(old.values()):
             self.editor.set_library(lib)
             res["undo_entry"]["brushes"] = old
-            res["undo_entry"]["wrote_brushes"] = {k: {n: (lib.get(k) or {}).get(n) for n in old[k]} for k in old}
+            res["undo_entry"]["wrote_brushes"] = {k: {n: (lib.get(k) or {}).get(n) for n in old[k]} for k in old if old[k]}
         return res
 
     def restore(self, entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -218,12 +231,12 @@ class AtelierStore:
         res = self.objects.restore(entry)
         if entry.get("brush"):
             lib = self.editor.library()
-            for k in ("grounds", "borders"):
+            for k in entry.get("wrote_brushes") or ("grounds", "borders"):
                 (lib.get(k) or {}).pop(entry["brush"], None)
             self.editor.set_library(lib)
         if entry.get("brushes"):
             lib = self.editor.library()
-            for k, v in entry["brushes"].items():
+            for k, v in ((k, v) for k, v in entry["brushes"].items() if v):
                 lib[k] = {**(lib.get(k) or {}), **v}
             self.editor.set_library(lib)
         return res

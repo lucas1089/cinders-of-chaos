@@ -502,6 +502,23 @@ Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e le
 - Nenhum arquivo comprado, doado ou de `study_dirs` sai da máquina; perfis salvos em `tools/forge/data/*_profile.json` guardam apenas estatísticas agregadas (sem caminhos ou nomes externos).
 - A Forge não fala com o VPS nem faz deploy automático; operações de produção continuam no app de admin.
 
+### Criar sprites e tiles (O1144)
+
+`Sprites` > `Criar`. Você descreve a peça, escolhe as cores e vê o pedido antes de enviar. Uma imagem do Gemini traz 9 itens ou decorações, ou 4 chãos ou paredes.
+
+- **Item e decoração:** cada opção é cortada para um pixel de arte por pixel, com a borda dura, e posta no lugar certo do tile. A decoração vai até 3 x 3.
+- **Chão e parede:** o gerador só desenha a textura. O código fecha a textura nela mesma, faz as 12 bordas do chão e monta as quatro peças da parede, então elas sempre encaixam.
+- **O que ele aprende:** a luz e o número de cores das nossas peças, as cores dos nossos sete sets e o que você guarda. Cada peça guardada vale por três e vira uma opção de cores.
+- **De onde não aprende:** o par, os pacotes comprados e a biblioteca ficam de fora, porque esses números entrariam no pedido.
+- **O que sai do computador:** o texto. Item e decoração podem levar uma folha de estilo de `OWN_ART`, pela mesma trava do Refinar. Chão e parede vão só com o texto.
+- **Custo:** cada envio pede confirmação de 1 imagem. Trocar luz e cores depois é de graça.
+- **Sem chave:** `Copiar o pedido`, gere na página do Gemini e use `Usar uma resposta que já tenho`.
+- **Guardar:** a peça entra no lote aberto do próximo par (`Montar objeto`). Chão e parede também viram pincel em `Minhas`, no editor de mapas. `Desfazer` tira tudo.
+- **Personagem ou monstro:** o botão abre a base humana no Refinar, em `Criar variação`.
+
+O corte foi conferido em duas respostas reais guardadas em `art_import/nb3_tests`. Chão e parede só foram testados com respostas de mentira, até o primeiro envio de verdade.
+Código: `core/maker_store.py`, `core/maker_art.py` (textura e paredes), `static/spritemaker.js`, `spritemaker_test.py`. As criações ficam em `out/maker/`.
+
 ### Revisar, decorar por regras e o ateliê (O1116)
 
 No editor de mapas:

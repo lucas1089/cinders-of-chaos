@@ -389,10 +389,10 @@ def upscale(rgb, size=MODEL_PX):
 
 
 # ------------------------------------------------------------------------------------------------------------- request
-def request_body(prompt, png):
-    """the generateContent body: the prompt and the sheet (PNG bytes) as inline data, an image back, 1:1 at 2K"""
-    return {'contents': [{'parts': [{'text': prompt},
-                                    {'inline_data': {'mime_type': 'image/png', 'data': base64.b64encode(png).decode('ascii')}}]}],
+def request_body(prompt, png=None):
+    """the generateContent body: the prompt and the sheet (PNG bytes; None: words alone) as inline data, an image back, 1:1 at 2K"""
+    sheet = [{'inline_data': {'mime_type': 'image/png', 'data': base64.b64encode(png).decode('ascii')}}] if png is not None else []
+    return {'contents': [{'parts': [{'text': prompt}] + sheet}],
             'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': '1:1', 'imageSize': '2K'}}}
 
 
@@ -433,6 +433,13 @@ def send_ref(ref_path, prompt, model=MODEL, log=LOG, repo=REPO, opener=None, don
         srcs = json.load(f)['sources']
     out = send(png, prompt, model, opener=opener)
     log_request(log, model, sha256_bytes(png), prompt, srcs)
+    return out
+
+
+def send_words(prompt, model=MODEL, log=LOG, opener=None):
+    """a request of our own words alone: no picture leaves the machine; its log row has no sheet and says `words only`"""
+    out = send(None, prompt, model, opener=opener)
+    log_request(log, model, '', prompt, [dict(path='words only')])
     return out
 
 
@@ -495,15 +502,11 @@ def edge_counts(rgb):
 
 def best_phase(e, block, n):
     """the phase (0 to block) whose n - 1 inner block edges meet most of the edges e; ties to the smaller phase"""
-    best = None
-    for t in range(int(round(block / PHASE_STEP))):
-        ph = t * PHASE_STEP
-        xs = np.floor(ph + block * np.arange(1, n) + 0.5).astype(int) - 1
-        xs = xs[(xs >= 0) & (xs < len(e))]
-        sc = int(e[xs].sum())
-        if best is None or sc > best[0]:
-            best = (sc, ph)
-    return best[1]
+    ph = np.arange(int(round(block / PHASE_STEP))) * PHASE_STEP
+    xs = np.floor(ph[:, None] + block * np.arange(1, n) + 0.5).astype(int) - 1
+    e0 = np.append(e, 0)                            # an edge outside the picture counts nothing
+    sc = e0[np.where((xs >= 0) & (xs < len(e)), xs, len(e))].sum(1)
+    return float(ph[sc.argmax()])
 
 
 def find_phase(rgb, block, n):

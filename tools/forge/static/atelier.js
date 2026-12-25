@@ -180,5 +180,5 @@
     on('at-save', 'onclick', save); if ($('at-draw')) draws($('at-draw'));
     if (!st.bound) { st.bound = true; document.addEventListener('forge:undo', go(() => learn(null))); }
   }
-  window.ForgeAtelier = { show: open, take: (file) => texture(file).catch((e) => B().toast(e.message, true)), edit, async open(id) { await B().switchTab('sprites'); window.ForgeSprites.openAtelier(id); }, async change(o) { window.ForgeSprites.openAtelier(0); await edit(o); } };
+  window.ForgeAtelier = { show: open, learn, take: (file) => texture(file).catch((e) => B().toast(e.message, true)), edit, async open(id) { await B().switchTab('sprites'); window.ForgeSprites.openAtelier(id); }, async change(o) { window.ForgeSprites.openAtelier(0); await edit(o); } };
 })();

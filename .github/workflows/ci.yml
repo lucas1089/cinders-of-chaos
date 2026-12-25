@@ -457,6 +457,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_two_realms_test.py
           /tmp/fxenv/bin/python -I tools/forge/objects_test.py
           /tmp/fxenv/bin/python -I tools/forge/look_groups_test.py  # items grouped by how they look (O1143)
+          /tmp/fxenv/bin/python -I tools/forge/spritemaker_test.py  # the sprite and tile maker (O1144)
           /tmp/fxenv/bin/python -I tools/forge/refine_test.py  # the refinement of a sprite (O1088)
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
