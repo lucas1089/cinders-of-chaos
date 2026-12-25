@@ -13,7 +13,7 @@
 # walks it whole on foot (testers.py --worldwalk: every city, NPC, portal, zone start, cave link, boss room, act gate and crossing; PASS / FAIL / INCOMPLETE).
 # switch_on: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, trophies, Ember Atlas, Ember Pacts, Ashen
 # Rite, Altar of Embers, Self-Found race, Wandering Paths) are switched ON in the run's server copy only, before tfs starts; the repository keeps them off.
-# switches: an optional comma list of SWITCHES keys to switch on instead of all of them (e.g. wanderingpaths for the closed check wandering_paths, O964).
+# switches: an optional comma list of SWITCHES keys to switch on instead of all of them (e.g. trophies).
 # wide_spell_ids (O998, default on): config.lua chaosWideSpellIds = true in the run copy before install_all.py, so register_spells.py registers the new
 # spells of every class (O982, ids 256-444); off, the run gets the install default and the check new_spells SKIPs naming the switch.
 #

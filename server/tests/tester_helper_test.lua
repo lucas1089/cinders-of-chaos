@@ -5783,7 +5783,8 @@ do
 	local X = {sessions = {}, memberOf = {}, mon = {}}
 	function X.expMult() return 1.2 end
 	ChaosWanderingPaths = X
-	check(cfg.enabled == false, "the shipped Wandering Paths are off")
+	check(cfg.enabled == true, "the shipped Wandering Paths are on")
+	cfg.enabled = false
 	talks["!tester"].onSay(tp, "!tester", "paths #61")
 	check(last(tp):find('"err":"wandering paths off"', 1, true), "paths: switch off: " .. last(tp))
 	cfg.enabled = true

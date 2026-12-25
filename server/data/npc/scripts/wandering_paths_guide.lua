@@ -37,7 +37,7 @@ local function creatureSayCallback(cid, type, msg)
 	local text = msg:lower()
 	for _, w in ipairs(WORDS) do
 		if text:find(w, 1, true) then
-			-- F6: the paths ship off (wandering_paths_config.lua enabled = false): no window opens
+			-- the paths switched off (wandering_paths_config.lua enabled = false): no window opens
 			if cfg.enabled == false then
 				npcHandler:say(t(cid, "The paths are closed for now. Come back another day."), cid)
 				return true

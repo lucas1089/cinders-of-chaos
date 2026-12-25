@@ -69,7 +69,7 @@ Um sistema desligado não mostra janela nem cartão no menu, e os testes de bot 
 | Modo beta, limites diários e semanais | `beta_mode_config.lua` `enabled` | **desligado** (dono, 22/12/2026) | Os limites diários e semanais valem no beta, para medir o ritmo real. |
 | Bazar de personagens | `bazaar_config.lua` | desligado (O868) | |
 | Guerra dos Reinos | `realmwar_config.lua` | desligado (dono) | |
-| Sendas Errantes | `wandering_paths_config.lua` | desligado | Só liga se o teste `wandering_paths` passar ao vivo antes do congelamento. |
+| Sendas Errantes | `wandering_paths_config.lua` | **ligado** (dono, 25/12/2026) | Os seis bots passaram no teste `wandering_paths`, num servidor local. Abre no nível 400. Falta uma pessoa jogar. |
 | Rito das Cinzas, Pactos de Brasa, Forja de Raridade, Álbum de Almas, Troféus, corrida Self-Found | `ashrite`, `bargain`, `rarityforge`, `soulalbum`, `trophies`, `ssf_race` `_config.lua` | desligados | Nenhum foi visto num cliente. Ficam para depois do beta. |
 | Play Integrity | `playintegrity_config.lua` | desligado | O cliente Android está pausado. |
 | Anti-bot | `antibot_config.lua` `failAction` | só log | Sem punição automática. A equipe decide. |

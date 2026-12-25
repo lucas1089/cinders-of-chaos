@@ -12303,7 +12303,7 @@ optional comma list of guided rows or areas (`tester_guided.select_rows`, `teste
 21 (default 4; 21 plays every class once, `testers.py plan_bots`); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
 turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
 on): the systems that ship OFF go ON in the run's server copy only; `switches` (optional) the keys of `live_switches.py` to switch on
-instead of all of them (e.g. `wanderingpaths`); `boss` (optional, O981 b) the boss of the check `boss_copy_walk` by name or a part of
+instead of all of them (e.g. `trophies`); `boss` (optional, O981 b) the boss of the check `boss_copy_walk` by name or a part of
 it, letters, spaces and `,'-` only (e.g. `caelith`; `testers.py --boss`).
 
 **The server.** `tools/ci/unity_live_check.sh --serve-only` as the boss video uses it: the base server and map of `windows-assets`,
@@ -12313,7 +12313,7 @@ winpkg release, a guard key made in the run and masked. `UL_TESTER_RUN=N` makes 
 runs `tools/ci/live_switches.py apply` on the run's server before tfs starts.
 
 **The switches.** `tools/ci/live_switches.py` names every config whose top-level switch is `enabled = false,`: in `SWITCHES` (Ashen Rite,
-Soul Album, Rarity Forge, boss trophies, Ember Atlas, Ember Pacts, Altar of Embers, Realm War, Self-Found race, Wandering Paths) or in `KEEP_OFF` with the
+Soul Album, Rarity Forge, boss trophies, Ember Atlas, Ember Pacts, Altar of Embers, Realm War, Self-Found race) or in `KEEP_OFF` with the
 reason (the bazaar lives on the website, Play Integrity needs Google, beta mode lifts the limits the run should see). `check` fails when a
 new off config is in neither list. `apply` refuses a folder inside a git checkout: the repository keeps its switches. Realm War goes on
 without its Frontier map swap (step `realmfrontier` runs only with `--only`).
@@ -12509,7 +12509,7 @@ so a story bot starts at act N.
 
 **Pass or fail.** A target is ok, fail (not reached after 2 walks, a hole or ladder that left the bot on its floor, a portal to the wrong
 place, a silent NPC, a gate that let a sealed bot through or sent an open one back, no ground) or skip (the bot died or left the game twice
-there; the Guia das Sendas, whose system ships off). The verdict: FAIL when a target failed or the console has a Lua error, INCOMPLETE
+there; the NPC of a system in `OPTIONAL_NPC`, empty since the Sendas are on). The verdict: FAIL when a target failed or the console has a Lua error, INCOMPLETE
 when the run ended before every target, else PASS. The report section "Whole-world walk of the campaign map (O985)" and
 `live-testers-report.md` list every failing target with its place and reason. `--only city:ID,act:ID,stairs:ID` (or a kind: city, act,
 stairs) walks those regions.
@@ -12521,7 +12521,7 @@ lever or crafting table on the world: `placemarks` finds none of action ids 1856
 rooms, 2 crossings); every target has a map tile at or beside it, every portal's destination a tile. Not walked in game yet.
 
 **First live run.** Actions > Live testers > Run workflow: `mode` worldwalk, `world` campaign, `bots` 4, `minutes` 180, `levels` 600
-(the campaign runs to level 400: no bot dies in a zone of its act), `switch_on` off (the Guia das Sendas is a named skip either way),
+(the campaign runs to level 400: no bot dies in a zone of its act), `switch_on` off,
 `only` and `boss` empty. About 35 minutes of set-up (10 of them the world build), then the walk.
 
 Not covered: the zone exit portals and the open land between zones (not in the exported data), the zone copies 1 and up, the fights.
@@ -12648,8 +12648,8 @@ bot's, not the map's:
 - **Nearest NPC.** Warden Ysolde of Ostenvale stands 3 tiles from the Gambler. A greeting from the talk radius went to the
   other NPC. A city NPC target knows the NPCs near it (`others`); the bot moves to a tile where its NPC is the nearest
   before the hi (`focus_spot`). A silent NPC row names where the bot stood and the nearer NPCs.
-- **Silent NPC count.** 12 of the findings were the Pathwarden of the Wandering Paths, which ship off. An optional NPC is
-  a skip and no finding now.
+- **Silent NPC count.** 12 of the findings were the Pathwarden of the Wandering Paths, which shipped off then. An optional NPC is
+  a skip and no finding. The paths are on since 2026-12-25, so `OPTIONAL_NPC` is empty and a missing Pathwarden is a finding.
 
 A not reached row names where the walk ended. The report has a line `walk (O995)` with the counts.
 
@@ -49307,9 +49307,9 @@ The rows are in `tools/gold_faucets_model.lua` (`M.wanderingPaths`, `gold_faucet
 
 Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wanderingpathslogic_test.lua` (client loop), `tools/wandering_paths_model_test.py`, `tools/install_wandering_paths_test.py`.
 
-**Off on live (owner 2026-12-11 "teste elas primeiro").** `wandering_paths_config.lua` ships `enabled = false`.
-Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` holds it, then turns it on for the rest.
-Only the live tester run switches it on, in its server copy: `tools/ci/live_switches.py` key `wanderingpaths` ("Live tester run in CI").
+**On for the beta (owner 2026-12-25; off before, 2026-12-11 "teste elas primeiro").** `wandering_paths_config.lua` ships `enabled = true`.
+Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` checks that state too.
+The live tester run plays it as shipped, on (until 2026-12-25 `tools/ci/live_switches.py` switched it on in the run's copy).
 
 **The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v64) plays it end to end:
 the walk to the Pathwarden, the offer (band, tier, 1-3 modifiers, every option priced as `P.price`), each gold option bought once (the gold taken equals the price,
@@ -49457,7 +49457,7 @@ when open nowhere, the slot read again, the note without names and with the fact
 `tests/tester_helper_test.lua` (`bagCid`, the landed hit with the shield up, version 70).
 Helper `!tester paths [state | path | mon | camp | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65, v66; the last five only in closed test mode).
 Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area); the reach on foot: `tools/audit_path_hunts_test.py` (a sealed camp, a hole to the floor below, Slagmourn Foundry).
-The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
+The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000 (the paths ship on since 2026-12-25; no switch to set).
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)
 

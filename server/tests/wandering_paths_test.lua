@@ -503,9 +503,9 @@ local ext = events.ChaosWanderingPathsExtended
 -- the hook of the player defence layer
 events.ChaosWanderingPathsStartup.onStartup()
 check(ChaosPlayerDefence.hooks._wanderingPaths, "Frayed Wards hooks capDelta")
--- the shipped switch is off (owner 2026-12-11 "teste elas primeiro"): the guide refuses everything; the live tester run turns it on in
--- its server copy only (tools/ci/live_switches.py `wanderingpaths`)
-eq(ChaosWanderingPathsConfig.enabled, false, "Wandering Paths ship off")
+-- the shipped switch is on (owner 2026-12-25 "Colocar no beta"); with it off the guide refuses everything
+eq(ChaosWanderingPathsConfig.enabled, true, "Wandering Paths ship on")
+ChaosWanderingPathsConfig.enabled = false
 sent = {}
 ext.onExtendedOpcode(leader, 100, {action = "offer", data = {}})
 check(last("error", 5000) ~= nil and last("error", 5000).data.msg == "The paths are closed for now." and last("offer", 5000) == nil,
