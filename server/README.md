@@ -49293,6 +49293,7 @@ Live tester run of 2026-12-11: a level 1000 Mystic with 8,092 health died to one
 **Balance.** `python3 -I server/tools/wandering_paths_model.py --check` (numbers from `tools/wandering_paths_numbers.lua`):
 gold an hour at levels 400 / 1000 / 1500 / 2000 / 2500 at most 1.5 x the curve (the plain roll, each option, every option in a party of 5),
 each dearer option buys more risk (hunt level, monster health and damage, the modifiers' own reward fields) and more gold, no option gives back its price in gold over a path.
+A called monster has the pace of the hunt's own monsters (`pace.lua`), as the model counts it.
 The extra monsters count half a kill each (a hunter's kills are held by his damage), the slower kills of tougher monsters are left out.
 The rows are in `tools/gold_faucets_model.lua` (`M.wanderingPaths`, `gold_faucets_balance_config.lua` `wanderingPaths`).
 
@@ -49316,6 +49317,10 @@ every move of bank or carried gold, and the hoard of a treasure goblin. The verd
 (`autoloot`, `autosell`, coins picked up) without the goblin's hoard, which comes at most once in a path of 30 minutes and which
 `wandering_paths_model.py` counts over them. A purchase no longer hides gold (live run 51724930019: a Mystic at 6,220,057 an hour and a Warrior that
 lost 183,695, neither with a reason). The bot's attack spells pause between the end of the path and the second look at its monsters.
+Helper v92: `paths mon` names the path's monsters it once read by id while they live, wherever the bot went.
+Live run 51736242642 (2026-12-25, six bots) ruled the goblin out: 524,442 gold of plain loot in 38 kills for a Mystic 450, 6.9 times the curve.
+The monsters a path calls (Swarm, Teeming, Warbands, Breach, the coffer's guard) were made by a script, and the pace layer leaves those alone: they kept
+their whole stock health, experience and loot, while the model counts them as the hunt's own kills. `spawnMore` hands each to `ChaosPace.apply` now.
 A path that ends during the hunt (the bot died, or left the area) is a FAIL.
 O971 (live run 2026-12-11, SKIP "the hunt's spawn was empty"): the bot stood 240 s in the hunt's camp, because the v62 guide looked for monsters in the
 8 x 6 window round the bot only. Helper v63 searches the whole area (every floor of its box) and walks to the nearest monster on the bot's floor;

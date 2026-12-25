@@ -438,6 +438,11 @@ local cbs = {}
 EventCallback = setmetatable({}, {__newindex = function(t, k, v) rawset(t, k, v) end})
 function EventCallback:register() cbs[#cbs + 1] = rawget(EventCallback, "onGainExperience") end
 addEvent = function(fn, _, ...) fn(...) end
+local pacedCalls = {}
+ChaosPace = {apply = function(m, include)
+	pacedCalls[#pacedCalls + 1] = {id = m:getId(), include = include, tagged = m.events.ChaosWanderingPathsDeath == true}
+	return true
+end}
 Game = {
 	getSpectators = function(pos, _, onlyPlayers, rx)
 		local out = {}
@@ -655,6 +660,12 @@ local after = 0
 for _ in pairs(creatures) do after = after + 1 end
 eq(after, alive, "one more came (the slain one gone)")
 eq(sess.extrasAlive, 1, "the extra counted")
+-- O1134: the extra gets the pace of the hunt's own monsters (loot, experience, health), as the model counts it, before the
+-- path's own health goes on top; without it a called monster paid about 30 kills of the hunt
+eq(#pacedCalls, 1, "the called monster is handed to the pace layer")
+check(pacedCalls[1] and pacedCalls[1].include == true, "as a map spawn")
+check(pacedCalls[1] and X.mon[pacedCalls[1].id] and X.mon[pacedCalls[1].id].extra, "it is the extra")
+eq(pacedCalls[1] and pacedCalls[1].tagged, false, "before the path tags it")
 -- a member leaves by a Town Portal: out of the area for leaveSeconds
 friend.pos = {x = 31648, y = 32233, z = 7}
 local realTime = os.time

@@ -4,7 +4,8 @@
 --
 -- * Which monsters: natural map spawns (EventCallback onSpawn with artificial = false), generated area and dungeon
 --   monsters (areagen.lua: ChaosAreaGen.pointOf, its boss never), and the monsters other scripts mark with
---   ChaosPace.mark(monster) (base dungeons, ambush copies of a paced monster). Never a boss (isboss / rewardboss / the
+--   ChaosPace.mark(monster) (base dungeons, ambush copies of a paced monster) or hand to
+--   ChaosPace.apply(monster, true) (the monsters a Wandering Path calls). Never a boss (isboss / rewardboss / the
 --   tier list), a summon, or a monster of the instanced modes (rifts, Descent, tower, invasions, arena, battleground,
 --   raid, world and guild bosses): those are created from scripts and are not marked.
 -- * Health: at the monster's first think (the engine gives it its id at the placement; generated areas scale their
