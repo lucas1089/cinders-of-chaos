@@ -234,30 +234,27 @@ think:register()
 ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
 	if C.NEW and C.isShowcase(player:getName()) and id ~= 248 then
 		if id == 284 or id == 310 or id == 365 then
-			local ids = {}
-			for mid, n in pairs(pack) do ids[n] = mid end
-			local started, direction, seen = os.mtime(), take, {}
-			local function sample()
-				local now = os.mtime() - started
-				local hits = 0
-				for n, mid in ipairs(ids) do
-					local m = Monster(mid)
-					if m and m:getHealth() < m:getMaxHealth() then
-						hits = hits + 1
-						if not seen[n] then
-							print("[F2 impact] " .. id .. " " .. direction .. " " .. n .. " " .. now)
-							seen[n] = true
-						end
-					end
+			-- The spell has launched. Release the attack target before the weapon tick.
+			player:setTarget(nil)
+			local started, direction = os.mtime(), take
+			local original, kit, hits = AttackKit.hit, AttackKit, 0
+			local function measured(pl, enemy, spec, ...)
+				local n = pack[enemy:getId()]
+				if not n or spec.id ~= id then return original(pl, enemy, spec, ...) end
+				local hp = enemy:getHealth()
+				local result = original(pl, enemy, spec, ...)
+				if enemy:getHealth() < hp then
+					hits = hits + 1
+					print("[F2 impact] " .. id .. " " .. direction .. " " .. n .. " " .. (os.mtime()-started))
 				end
-				if now < 1750 then
-					addEvent(sample, 50)
-				else
-					print("[F2 hits] " .. id .. " " .. direction .. " " .. hits)
-					io.flush()
-				end
+				return result
 			end
-			sample()
+			kit.hit = measured
+			addEvent(function()
+				kit.hit = original
+				print("[F2 hits] " .. id .. " " .. direction .. " " .. hits)
+				io.flush()
+			end, 1750)
 		end
     print("[showcase finished] " .. classKey(player) .. " " .. id)
 		io.flush()

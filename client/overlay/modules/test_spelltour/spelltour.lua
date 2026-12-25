@@ -321,6 +321,10 @@ local function act(a)
     end
     log(('cast %d %s%s'):format(a.spell, s.name, a.combo and (' (combo ' .. a.combo .. ' part ' .. a.part .. ')') or ''))
     g_game.talk(s.words)
+    -- Selection is required to cast. Stop the regular weapon attack immediately after the spell packet.
+    if cfg.mode == 'new' and (a.spell == 284 or a.spell == 310 or a.spell == 365) then
+      g_game.cancelAttack()
+    end
   elseif what == 'phase' then
     log('phase ' .. a.name)
   elseif what == 'finish' then
