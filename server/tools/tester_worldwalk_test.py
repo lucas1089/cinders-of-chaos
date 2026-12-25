@@ -2407,6 +2407,20 @@ for bank, want_order in [(2506, (0, 50)), (100, (0, 2)), (49, None)]:
     eq(report['short'], {'wanted': [100, 100], 'gold': bank, 'free': 1878950}, 'the short order is recorded: plain health potions are none of its level')
 
 
+# Act II, run 51709197827. A purse that pays the first 100 may still need a sale for the remaining 500.
+for _lv, _gold, _last in [(119, 3413, 368), (119, 49, 300), (49, 3413, 368)]:
+    _return = Seller(Map(), 'ReturnStock')
+    _return.level, _return.mana_role = _lv, lambda: 'shield'
+    _return.visits, _return.released = [], 34
+    _return.bag = dict(slots=34, free=1729630, bank=_gold)
+    _return.inventory = [(100, 300)] * 4 + ([(100, _last)] if _last > 300 else [])
+    _report = {}
+    asyncio.run(W.camp_potions(_return, _return, W.new_state([], {}), dict(camp, mana_target=600), _report))
+    eq(_return.visits, [('Loot Buyer', (0, 0))] + ([('Veyra', (0, 68))] if _last > 300 else []),
+       'sell before a short reserve and pay only for affordable doses')
+    eq(_report.get('after'), (100, _last), 'partial reserve confirmed at the counter')
+
+
 # A conserved potion at the 99/100 boundary must not cost two stacks.
 for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
                              (125, 3749, []), (125, 3750, [190]), (200, 5000, [300]),
@@ -3634,6 +3648,12 @@ flow = W.potion_flow([{'result': 'ok', 'supplies': {'departure': [100, 300],
 eq(flow, {'first': [100, 300], 'bought': [80, 260], 'last': [30, 50], 'used': [150, 510], 'open': True},
    'the kill step\'s trips and field reads count; a death with no arrival: the last field read, open')
 eq(W.potion_flow([{}]), None, 'no read: None')
+cut = [{'supplies': {'arrival': [100, 292]}}, {'supplies': {'preparation': {'held': [100, 196]}}}]
+eq(W.potion_flow(cut), {'first': [100, 292], 'bought': [0, 0], 'last': [100, 196], 'used': [0, 96], 'open': True},
+   'cut before departure keeps the last preparation read')
+cut[-1]['supplies']['departure'] = [100, 181]
+eq(W.potion_flow(cut)['last'], [100, 181], 'departure supersedes preparation')
+
 sub = W.new_state([], {})
 sub['walk_deaths'] = 4
 sub['credit_waits'] = {'a1s2': 1500}

@@ -280,7 +280,9 @@ class Router:
                 if density:
                     row = density.get((q[0] // 256, q[1], q[2]))
                     if row:
-                        nd += row[q[0] % 256] / 8
+                        # Allow a step of detour per nearby spawn (capped at four).
+                        # A shorter road through a camp can cost the whole mana reserve.
+                        nd += row[q[0] % 256]
                 if nd < g.get(q, 1 << 60):
                     g[q] = nd
                     came[q] = p

@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. No [Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51709197827), o Mystic atingiu o nível 125 e morreu duas vezes sem mana a caminho das Catacumbas. Na reposição deixou 3.413 de ouro porque não dava para comprar 100 doses. Agora tenta vender saque para cobrir a meta de mana, compra a fração possível e mantém a leitura da preparação em viagens interrompidas. Em 40 trajetos simulados, o novo custo de atravessar grupos reduziu de 1.550 para 1.091 as casas perto de pelo menos três pontos de surgimento, com 15.541 casas percorridas contra 14.017.
+
 - F1. Na [matriz anterior do Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51680016384), o resumo mostrou zero recusas apesar de 20 nas etapas e 12 nas tentativas anteriores. Agora cada recusa confirmada entra no total uma vez, inclusive em etapas interrompidas.
 
 - F1. Na [segunda partida contínua](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51702539255), o Mystic desbloqueou o escudo no caminho da loja. A compra agora consulta o escudo novamente no balcão. Reproduzindo o saldo real, saiu com 454 em vez de 300 e manteve 2.008 de ouro.

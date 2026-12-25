@@ -177,6 +177,12 @@ r.prefer_quiet_roads(spawns)
 eq(r.route((240, 0, 7), (270, 0, 7)), R.Router.from_grid(roads).route((240, 0, 7), (270, 0, 7)), 'patrol stays direct')
 
 
+# A camp on the shorter road used to cost less than the walk around it.
+r.prefer_quiet_roads([(x, 0, 7) for x in range(250, 257)])
+detour = r.route((195, 0, 7), (315, 0, 7))
+ok((255, 14, 7) in detour and steps_ok(detour, r), 'a modest detour avoids a dense group on a long road')
+ok((255, 0, 7) in r.route((195, 0, 7), (315, 0, 7), avoid={(255, 14, 7)}), 'a forced crossing remains possible')
+
 # floor_change_kind: real TFS floor changes only, never ItemDB name guesses (e.g. decorative lava hole 389/8575/22571)
 for lid in (389, 8575, 22571):
     eq(R.floor_change_kind(lid, 16785409, False, set()), None, 'decorative lava hole %d is no floor change' % lid)

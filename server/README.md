@@ -12407,6 +12407,10 @@ walk. Read the starting and ending positions in the JSON rows. This checks
 navigation at a chosen level. Story flags, leveling, boss kills and rewards
 need separate gameplay checks.
 
+On long story routes each nearby spawn adds one step to the planner cost, capped at four per tile.
+Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
+Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
+required stack. A cut before departure retains the preparation count in the potion report.
 The movement summary counts each refusal confirmed at the original tile once, even on retries or cancellation.
 A tile observed occupied before sending a step and a message after arrival are separate events.
 When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change
