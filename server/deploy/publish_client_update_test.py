@@ -295,7 +295,7 @@ sys.exit(22)
         def run(*args, extra=None, drop=()):
             e = dict(os.environ, CHAOS_SITE_DIR=site, CHAOS_UPDATE_KEY=key, CHAOS_UPDATE_MIN_MB='0',
                      CHAOS_WORK_DIR=work, CHAOS_UPDATE_PUBLIC_FILE=os.path.join(keys, 'none.pub'),
-                     CHAOS_CLIENT_KEY=CLIENT_KEY, CHAOS_ENV=os.path.join(keys, 'none.env'),
+                     CHAOS_CLIENT_KEY=CLIENT_KEY, CHAOS_ENV=os.path.join(keys, 'none.env'), CHAOS_R2_ENV=os.path.join(keys, 'none.r2'),
                      STUB_DIR=stub, PATH=stub + os.pathsep + os.environ.get('PATH', ''))
             e.pop('CHAOS_UPDATE_PUBLIC', None)
             e.pop('CHAOS_UPDATE_URL', None)
@@ -354,8 +354,14 @@ sys.exit(22)
         check(open(os.path.join(live, 'manifest.json')).read() == before, 'a broken spr publishes nothing')
 
         # a release tag: the version is the tag's number
-        r = run('winpkg-46', extra={'STUB_ZIP': good})
+        # O1139: R2 switched on, but it does not take the files (no settings here): the update is published all the same
+        r2env = os.path.join(keys, 'r2.env')
+        with open(r2env, 'w') as f:
+            f.write('CHAOS_R2_GAME_ON=yes\n')
+        r = run('winpkg-46', extra={'STUB_ZIP': good, 'CHAOS_R2_ENV': r2env})
         check(r.returncode == 0, 'tag publishes: ' + r.stdout + r.stderr)
+        check('sending the big files of version 46' in r.stdout and 'r2: not set yet' in r.stdout and 'WARN: R2' in r.stdout
+              and 'check: ok' in r.stdout, 'a failure of R2 is a warning: ' + r.stdout)
         urls = open(os.path.join(stub, 'urls')).read()
         check('tag winpkg-46\n' in urls and 'asset CindersOfChaos-Client-Windows.zip of lucas1089/cinders-of-chaos' in urls,
               'the release asset through the API: ' + urls)

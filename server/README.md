@@ -36239,9 +36239,20 @@ its SHA-256 (R2 refuses other bytes), asks the public address for the first byte
 download can go on) and only then writes `url` into `downloads.json`; `downloads.php` links there. The local files always
 stay, so a failure or `r2-off` leaves or gives back the old links. Once on, step 9 of every update sends the new release;
 a failure there is a warning. This release and the one before stay in the bucket, older `winpkg-N/` copies of those two
-names are deleted, nothing else is touched. Not moved: `updates/live`, which the launcher and the game's updater read, and
-the launcher setup in `download/` (the Windows card offers it when it is there). Owner steps: docs/SEGURANCA.md 5.2.
+names are deleted, nothing else is touched. Not moved: the launcher setup in `download/`. Owner steps: docs/SEGURANCA.md 5.2.
 Test: `server/deploy/r2_downloads_test.py` (the published signing examples, then a fake R2 on this machine).
+
+**Client update on R2 (O1139):** `r2-game-push` (same card, Enviar o jogo) sends every file of 1 MB or more that
+`updates/live/manifest.json` names to `updates/files|native/xx/SHA256` of the bucket. A file that the public address serves
+gets an empty mark, `updates/live/.r2/SHA256`, and `updates/live/.htaccess` answers a request for a marked file with a 302
+to R2 (`no-store`). The launcher and the in-game updater follow it with their Range header and check size and SHA-256 as
+always, so the clients already out need nothing new. A file without a mark comes from the site, so a version is complete from
+the moment its manifest is in place. At the end the site itself is asked for one file; any other answer than that redirect
+(nginx, no mod_rewrite, an error) takes the `.htaccess` away again. Once on (`CHAOS_R2_GAME_ON=yes` in the settings file),
+`publish_client_update.sh` sends each new version after publishing it, and a failure is a warning. This version and the one
+before stay in the bucket. `r2-game-off` removes the rule and the marks. Both commands hold the publish lock. There is no
+automatic way back when R2 itself is down: `r2-game-off`. Not moved: the Android APK and the Unity channel. The rule was
+tried on a real Apache 2.4 with the site's own `.htaccess` files; the test plays the site.
 
 **Passos do dono (pt-BR):**
 

@@ -44,7 +44,8 @@ h = r2.sign('GET', HOST, '/', {'max-keys': '2', 'prefix': 'J'}, {}, r2.EMPTY, KE
 check(h['Authorization'].endswith('Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7'), 'example list')
 
 ACC, BUCKET, ADDR, KID, SECRET = 'ab' * 16, 'chaos-downloads', 'dl.example.org', '12' * 16, 'cd' * 32
-STORE, CALLS, MODE = {}, [], {'public': True, 'put': 200}
+SITE, LIVE = 'www.example.org', []
+STORE, CALLS, MODE = {}, [], {'public': True, 'put': 200, 'site': True}
 
 
 class Fake(http.server.BaseHTTPRequestHandler):
@@ -64,6 +65,13 @@ class Fake(http.server.BaseHTTPRequestHandler):
         size = int(self.headers.get('Content-Length', 0))
         body = self.rfile.read(size)
         CALLS.append((self.command, self.headers['Host'], url.path))
+        if self.headers['Host'] == SITE:  # the website: what Apache does with the .htaccess (tried by hand on a real one)
+            blob = url.path[len('/updates/live/'):]
+            sha = next((m for m in r2.marks(LIVE[0]) if m == blob[-64:]), None)
+            if MODE['site'] and os.path.exists(os.path.join(LIVE[0], '.htaccess')) and sha:
+                folder = 'native' if blob.startswith('native/') else 'files'
+                return self.answer(302, Location='https://%s/updates/%s/%s/%s' % (ADDR, folder, sha[:2], sha))
+            return self.answer(206, b'x')
         if self.headers['Host'] == ADDR:  # the public side: no signature
             data = STORE.get(url.path[1:])
             if data is None or not MODE['public']:
@@ -82,9 +90,11 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if root != BUCKET:
             return self.answer(404, b'<Error><Code>NoSuchBucket</Code></Error>')
         if self.command == 'GET':
+            query = dict(urllib.parse.parse_qsl(url.query))
             return self.answer(200, ('<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>false'
                                      '</IsTruncated>%s</ListBucketResult>' % ''.join(
-                                         '<Contents><Key>%s</Key></Contents>' % k for k in sorted(STORE))).encode())
+                                         '<Contents><Key>%s</Key><Size>%d</Size></Contents>' % (k, len(STORE[k])) for k in sorted(STORE)
+                                         if k.startswith(query['prefix']))).encode())
         if self.command == 'DELETE':
             STORE.pop(key, None)
             return self.answer(204)
@@ -93,7 +103,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if hashlib.sha256(body).hexdigest() != self.headers['x-amz-content-sha256']:
             return self.answer(400, b'<Error><Code>XAmzContentSHA256Mismatch</Code></Error>')
         STORE[key] = body
-        check('immutable' in self.headers['Cache-Control'] and 'attachment' in self.headers['Content-Disposition'], 'PUT headers')
+        check('immutable' in self.headers['Cache-Control'] and (key.startswith('updates/') or 'attachment' in self.headers['Content-Disposition']), 'PUT headers')
         self.answer(200)
 
     do_GET = do_PUT = do_DELETE = handle_one
@@ -189,6 +199,93 @@ with tempfile.TemporaryDirectory() as tmp:
     prev = json.load(open(os.path.join(dl, 'downloads.json.prev')))
     check(rc == 0 and 'url' not in listed()['files'][WIN] and 'url' not in prev['files'][WIN] and STORE == before, 'off: ' + out)
     check('r2=off' in run('status')[1] and SECRET in open(env).read(), 'off keeps the settings')
+
+    # ---- the client update (O1139)
+    live = os.path.join(tmp, 'site', 'updates', 'live')
+    os.makedirs(live)
+    LIVE.append(live)
+    URL = 'https://%s/updates/live/manifest.json' % SITE
+
+    def game(*args, url=URL):
+        return run('--live', live, '--url', url, *args)
+
+    def publish(n, *names):
+        """a manifest with a small file and the big ones of these names, in files/ and (exe) native/"""
+        sha = {}
+        m = {'version': n, 'files': [], 'native': {'files': []}}
+        for name in ('small',) + names:
+            data = name.encode() * (10 if name == 'small' else r2.GAME_MIN // 2)
+            h = sha[name] = hashlib.sha256(data).hexdigest()
+            folder = 'native' if name.endswith('.exe') else 'files'
+            os.makedirs(os.path.join(live, folder, h[:2]), exist_ok=True)
+            with open(os.path.join(live, folder, h[:2], h), 'wb') as f:
+                f.write(data)
+            if folder == 'native':
+                m['native']['files'].append({'path': name, 'sha256': h, 'size': len(data)})
+            else:
+                m['files'].append({'path': name, 'blob': h, 'blob_size': len(data)})
+        with open(os.path.join(live, 'manifest.json'), 'w') as f:
+            json.dump({'payload': json.dumps(m)}, f)
+        return {k: 'updates/%s/%s/%s' % ('native' if k.endswith('.exe') else 'files', h[:2], h) for k, h in sha.items()}
+
+    ours = lambda: sorted(k for k in STORE if k.startswith('updates/'))
+    ht, mdir = os.path.join(live, '.htaccess'), os.path.join(live, '.r2')
+    check('game=off' in game('status')[1], 'nothing published: status')
+    check(game('game-push')[0] == 1 and not os.path.exists(ht), 'nothing published: no push')
+    one = publish(1, 'pair', 'chaos.exe')
+    # a failure on the way: the site goes on sending the files itself
+    MODE['public'] = False
+    check(game('game-push')[0] == 1 and not os.path.exists(ht) and not r2.marks(live), 'an address that does not serve marks nothing')
+    MODE['public'], MODE['site'] = True, False
+    rc, out = game('game-push')
+    check(rc == 1 and 'mod_rewrite' in out and not os.path.exists(ht) and 'CHAOS_R2_GAME_ON=yes' not in open(env).read(),
+          'a web server that does not redirect: undone: ' + out)
+    MODE['site'] = True
+    check(game('game-push', url='')[0] == 1 and not os.path.exists(ht), 'no site address: undone')
+    with open(ht, 'w') as f:
+        f.write('Options -Indexes\n')
+    check(game('game-push')[0] == 1 and game('game-off')[0] == 1 and open(ht).read() == 'Options -Indexes\n', 'a foreign .htaccess is not touched')
+    os.unlink(ht)
+    rc, out = game('game-push')
+    check(rc == 0 and 'game=on' in out and 'game_files=2/2' in out and ours() == sorted([one['pair'], one['chaos.exe']]), 'game-push: ' + out)
+    check(r2.marks(live) == {one['pair'][-64:], one['chaos.exe'][-64:]} and stat.S_IMODE(os.stat(ht).st_mode) == 0o644
+          and stat.S_IMODE(os.stat(mdir).st_mode) == 0o755, 'only the big files are marked, the web server reads both')
+    check('https://%s/updates/$1' % ADDR in open(ht).read() and os.path.realpath(mdir) in open(ht).read(), 'the rules')
+    check('CHAOS_R2_GAME_ON=yes' in open(env).read() and 'CHAOS_R2_ON=no' in open(env).read(), 'a switch of its own')
+    rc, out = game('status')
+    check('r2=off' in out and 'game=on' in out and 'game_files=2/2' in out and 'game_version=1' in out, 'status: ' + out)
+    del CALLS[:]
+    rc, out = game('game-push')
+    check(rc == 0 and 'sent=0' in out and not [c for c in CALLS if c[0] in ('PUT', 'DELETE')], 'again: nothing sent')
+    # version 2 changes one file; until it is sent, the new one has no mark
+    two = publish(2, 'pair', 'chaos2.exe')
+    check('game_files=1/2' in game('status')[1], 'a new version: ' + game('status')[1])
+    rc, out = game('game-push')
+    check(rc == 0 and 'sent=1' in out and one['chaos.exe'] in STORE and one['chaos.exe'][-64:] in r2.marks(live), 'the version before stays')
+    three = publish(3, 'pair3', 'chaos2.exe')
+    STORE['updates/readme'] = b'x'
+    rc, out = game('game-push')
+    check(rc == 0 and 'removed=1' in out and ours() == sorted([two['pair'], two['chaos2.exe'], three['pair3'], 'updates/readme'])
+          and one['chaos.exe'][-64:] not in r2.marks(live), 'older ones go, foreign files stay: %s %s' % (out, ours()))
+    # a file lost in the bucket loses its mark before it is sent again
+    del STORE[three['pair3']]
+    MODE['put'] = 403
+    check(game('game-push')[0] == 1 and three['pair3'][-64:] not in r2.marks(live), 'a lost file comes from the site')
+    MODE['put'] = 200
+    check(game('game-push')[0] == 0 and three['pair3'] in STORE, 'and is sent again')
+    # another address: the marks of the old one are worth nothing
+    cfg = open(env).read()
+    with open(env, 'w') as f:
+        f.write(cfg.replace(ADDR, 'dl2.example.org'))
+    check(game('game-push')[0] == 1 and not os.path.exists(ht) and not r2.marks(live), 'another address starts over')
+    check('game_note=' in game('status')[1], 'status names the failed sending')
+    with open(env, 'w') as f:
+        f.write(cfg)
+    check(game('game-push')[0] == 0 and os.path.exists(ht), 'back')
+    n = len(STORE)
+    rc, out = game('game-off')
+    check(rc == 0 and not os.path.exists(ht) and not os.path.exists(mdir) and len(STORE) == n
+          and 'CHAOS_R2_GAME_ON=no' in open(env).read(), 'game-off: ' + out)
 
 if fails:
     print('%d failure(s)' % fails)
