@@ -511,6 +511,20 @@ Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o qu
 - **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
 - `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
 
+### Testar com robôs (O1148)
+
+Na mesma janela, embaixo. Robôs jogam o conteúdo no servidor de teste, e um relatório diz o que acharam. Precisa do `game_dir` acima. O cliente não abre.
+
+- **Mapa:** abra o mapa no Editor e olhe para onde os jogadores chegam. Os robôs andam por tudo e caçam. O relatório mostra os monstros aonde ninguém chega, onde
+  travaram, onde morreram, a experiência por hora comparada com a normal do nível e o quanto do mapa foi visto. `Ver no mapa` leva até o ponto.
+- **Monstro ou chefe:** selecione na aba Monstros. De 1 a 5 robôs lutam numa arena vazia. O relatório mostra quanto durou, quem caiu, as fases e os avisos que levaram.
+- **No mapa:** o caminho dos robôs fica em azul, `!` onde travaram e `✕` onde morreram. Liga e desliga em `Teste com robôs`, nas camadas do Editor.
+- **Força:** cada robô tem o dano, a vida, a cura e a defesa do personagem típico da classe no nível, pelos modelos de equilíbrio. Equipamento não conta.
+- **Chefe:** a vida é a do arquivo do monstro. Um conteúdo que muda a vida do chefe, como uma masmorra, não entra nessa conta.
+- **O que os robôs não fazem:** puxar alavanca, abrir baú ou porta trancada e falar com NPC. Uma sala atrás de um mecanismo aparece como lugar aonde ninguém chega.
+
+Código: `core/bots_store.py`, `bot_numbers.py`, `playtest/forge_bots.lua`, `static/robots.js`, `robots_test.py`. O login é o de `server/tools/loadtest.py`.
+
 ## Publicar (O1077)
 
 Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e leva até o pedido de mudança no GitHub.

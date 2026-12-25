@@ -1961,6 +1961,8 @@ jobs:
           python3 -I tools/forge/editor_test.py
           python3 -I tools/forge/lua_form_test.py
           python3 -I tools/forge/play_test.py
+          # robots that play a map or a fight on the Forge's test server (O1148): the helper on a fake game, the typical numbers, the report
+          python3 -I tools/forge/robots_test.py
           python3 -I tools/forge/publish_test.py
           python3 -I tools/forge/spelldraw_test.py
           python3 -I tools/forge/bosses_test.py

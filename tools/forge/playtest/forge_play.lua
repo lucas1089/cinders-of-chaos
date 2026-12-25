@@ -214,6 +214,27 @@ function ACT.storage(a, player)
 	return true, a.key .. " = " .. a.value
 end
 
+function ACT.bots(a)
+	if not ForgeBots then
+		return false, "este servidor não tem os robôs"
+	end
+	return ForgeBots.start(a)
+end
+
+function ACT.botsays(a)
+	if not ForgeBots then
+		return false, "este servidor não tem os robôs"
+	end
+	return true, "robôs", {state = ForgeBots.state(a.full)}
+end
+
+function ACT.botstop()
+	if not ForgeBots then
+		return true, "parado"
+	end
+	return ForgeBots.stop()
+end
+
 local function run(r, player)
 	local ok, good, text, more = pcall(ACT[r.kind], r.args, player)
 	if not ok then

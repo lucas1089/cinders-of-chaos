@@ -83,6 +83,7 @@ STATIC_FILES = {
     "spritemaker.js": ("spritemaker.js", "application/javascript; charset=utf-8"),
     "refine.js": ("refine.js", "application/javascript; charset=utf-8"),
     "publish.js": ("publish.js", "application/javascript; charset=utf-8"),
+    "robots.js": ("robots.js", "application/javascript; charset=utf-8"),
     "play.js": ("play.js", "application/javascript; charset=utf-8"),
     "ops.js": ("ops.js", "application/javascript; charset=utf-8"),
 }
@@ -117,6 +118,7 @@ from core.refine_store import RefineStore  # noqa: E402
 from core.pair_store import PairStore  # noqa: E402
 from core.publish_store import PublishStore  # noqa: E402
 from core.play_store import PlayStore  # noqa: E402
+from core.bots_store import MAX_BOTS, BotsStore  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
 from core.spells_store import SpellStore  # noqa: E402
 from core.spelldraw_store import SpellDrawStore  # noqa: E402
@@ -144,6 +146,7 @@ class ForgeApp:
         self.cfg = cfg if cfg is not None else load_config(self.config_path)
         self.jobs = JobManager()
         self.play: Optional[PlayStore] = None
+        self.robots: Optional[BotsStore] = None
         self.editor: Optional[EditorStore] = None
         self.publish: Optional[PublishStore] = None
         self.undo_history: list[tuple[str, Dict[str, Any]]] = []
@@ -193,6 +196,8 @@ class ForgeApp:
         if self.play is None:  # it holds the running programs: a change of the settings keeps it
             self.play = PlayStore(self.cfg, self.jobs)
         self.play.cfg = self.cfg
+        if self.robots is None:
+            self.robots = BotsStore(self.play, self.jobs)
         self.publish = PublishStore(self.cfg, self.jobs)
         self.study = StudyStore(
             self.cfg,
@@ -446,6 +451,12 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/publish/pr":
                     self._send_json(app.publish.pr())
+                    return
+                if path == "/api/robots/info":
+                    self._send_json({"classes": app.robots.classes(), "most": MAX_BOTS})
+                    return
+                if path == "/api/robots/last":
+                    self._send_json(app.robots.last())
                     return
                 if path == "/api/play/info":
                     self._send_json(app.play.info())
@@ -1089,6 +1100,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/publish/update":
                     self._send_json(app.publish.update(), HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/robots/go":
+                    self._send_json(app.robots.start(body, app.editor), HTTPStatus.ACCEPTED)
                     return
                 if path == "/api/play/do":
                     self._send_json(app.play.do(body.get("do")))
