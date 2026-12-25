@@ -60,6 +60,9 @@ function C.windowHeight(stockHeight, text)
   return stockHeight + C.LINE_PX * math.max(0, C.lineCount(text) - C.STOCK_LINES)
 end
 
+-- the English "Trying to reconnect in 10 seconds." is wider than the stock panel, which cut its end (seen in a client, 2026-12-25)
+C.EXTRA_WIDTH = 28
+
 function C.reset(state)
   state.place, state.at = nil, nil
 end

@@ -22,6 +22,7 @@ local function onLoginWait(message, time)
   label:setText(text)
   -- a fresh stock window each answer: grow it past its 3 lines so the move line never runs under the progress bar
   window:setHeight(LoginQueueCore.windowHeight(window:getHeight(), text))
+  window:setWidth(window:getWidth() + LoginQueueCore.EXTRA_WIDTH)
 end
 
 -- no earlier place for the next wait: in the game, refused, aborted, back on the list, or a retry that did not connect

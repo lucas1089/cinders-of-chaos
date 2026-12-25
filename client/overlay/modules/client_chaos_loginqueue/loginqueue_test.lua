@@ -16,6 +16,8 @@ local function widget(id)
   function w:setText(t) self.text = t end
   function w:getHeight() return self.height end
   function w:setHeight(h) self.height = h end
+  function w:getWidth() return self.width end
+  function w:setWidth(v) self.width = v end
   return w
 end
 
@@ -23,7 +25,7 @@ local window
 rootWidget = { recursiveGetChildById = function(_, id) return id == 'waitingWindow' and window or nil end }
 local function stockWindow(text)
   window = widget('waitingWindow')
-  window.height = 170
+  window.height, window.width = 170, 250
   local panel = widget('contentPanel')
   window.children.contentPanel = panel
   for _, id in ipairs({ 'infoLabel', 'progressBar', 'timeLabel' }) do panel.children[id] = widget(id) end
@@ -77,6 +79,7 @@ wait(3, 12)
 eq(info(), 'The server is full.\nYou are at place 3 of 12 in the queue.', 'the window shows place and length')
 eq(CharacterList.message, info(), 'the stock text to show again is ours')
 eq(window.height, 170, 'two lines: the stock height')
+eq(window.width, 278, 'room for the English reconnect line')
 tick()
 eq(info(), 'The server is full.\nYou are at place 3 of 12 in the queue.', 'the 1 s tick leaves infoLabel alone')
 window = nil

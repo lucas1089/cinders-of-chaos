@@ -137,7 +137,7 @@ Os jobs verdes por ato só dizem que a infraestrutura funcionou.
 - `wandering_paths_config.lua`: `enabled = false` (F6). O NPC Pathwarden some junto com a chave (#807). O teste ao vivo falhou em 24/12 ([51683823063](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51683823063)). O #939 conserta. Falta repetir.
 - **Pares 122 e 123**: montados e no `windows-assets` (#931, `PAIR_ASSETS = 123`). O jogador recebe com o próximo pacote.
 - **F7**: a parte automática passou em 24/12. O cliente andou num servidor real com até 260 ms e perda de pacotes, e as 528 posições bateram (`tools/ci/walk_tour.py`, workflow `walk-tour.yml`). Falta uma pessoa andar no host do beta.
-- **S4 (fila de espera visível)**: parte automática cumprida, com uma fila pequena de bots. Falta ver a janela num cliente, com uma pessoa.
+- **S4 (fila de espera visível)**: parte automática cumprida. Em 25/12 o cliente real esperou na fila de um servidor local e entrou sozinho, em português; a janela também foi vista em inglês. Falta só uma pessoa ver, na sessão humana.
 - **S6 (nota de patch do beta)**: rascunho bilíngue `_2027-01-29.md` e `_2027-01-29.pt-br.md` em `server/data/patchnotes/`, oculto por `_` (#803). O CI confere o glossário (#805). Falta revisar após 08/01, renomear e ver abrir na primeira entrada.
 - **B9 (pagamentos desligados)**: código pronto. `beta_config.lua` tem `payments = false` (#807) e o `pay-set` sincroniza o item Doar do site (#811). Falta a conferência no app e no site instalado.
 - **B3, fechada em 22/12/2026**: janela nova, equipe só com o dono, horário e texto aos jogadores aprovados, `beta_mode` desligado, 500 moedas de teste por conta, sem o cron das moedas.
