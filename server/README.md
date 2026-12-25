@@ -36167,6 +36167,14 @@ protocol is the same byte stream as over TCP. Routes: `/login` -> 7171, `/game` 
   refusal and close code). The client side was also run against it: a test program linked with the client's objects
   read and wrote through the bridge over ws:// and over wss:// (client/BASE.md "0221").
 
+- **Live run in CI (O1136):** the workflow `tunnel-live.yml` (`tools/ci/tunnel_live.sh`, on a pull request that touches the
+  bridge or its patches, and by hand) plays with the real client on a real server through the real bridge, started with
+  the options of `chaos-wsbridge.service`. `tools/ci/tunnel_edge.py` stands for Cloudflare: TLS with a certificate the
+  client checks, `CF-Connecting-IP`, the client's own `CF-` headers dropped. With 7171 and 7172 closed: login, game, a
+  teleport there and back, the player's address in `players.lastip`, a connection cut in the game and the way back in,
+  40 ms more each way, and a message on the screen when the bridge is down. The report compares the ping with plain TCP.
+  It shows nothing about Cloudflare itself or the way there: that ping is measured from a player's machine.
+
 **cloudflared** (Cloudflare, Apache-2.0; docs/CREDITS.md): installed by `cf-tunnel-setup` from Cloudflare's own Debian
 package repository (`pkg.cloudflare.com`, its signing key in `/usr/share/keyrings/cloudflare-main.gpg`), never kept in
 this repository; apt updates it (`--no-autoupdate`). The tunnel is remotely managed: created in the Cloudflare

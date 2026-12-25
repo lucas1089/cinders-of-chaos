@@ -1,0 +1,189 @@
+# The game through the WebSocket bridge of the Cloudflare tunnel (O826, O1136, docs/SEGURANCA.md 5.1): the MAIN client (Linux build), pointed at
+# a wss:// address as a release does it, plays on a real server of this commit through the real bridge. tools/ci/tunnel_edge.py stands for
+# Cloudflare: TLS and CF-Connecting-IP. Six starts of tools/ci/tunnel_live.sh: plain TCP for the ping to compare, then with 7171 and 7172 closed:
+# login, teleport and the player's own address on the server, a connection that dies in the game, the way back in, 40 ms each way, a bridge that is down.
+#
+# Runs on a pull request that touches the bridge, its patches or this test, and by hand. About 60 minutes, parts as in loot-video.yml.
+# What it does not show: Cloudflare itself and the way there; the owner measures those (server/README.md).
+# Secrets: none. The guard key and the certificate are made in the run and die with it. The artifact holds logs (account, password and key cut
+# out) and report.md; no sprite file, no client.
+name: Game through the tunnel bridge
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "server/services/wsbridge-rs/**"
+      - "server/deploy/chaos-wsbridge.service"
+      - "server/src-patches/0025-*.patch"
+      - "client/base-patches/0221-*.patch"
+      - "client/tools/set_server_host.py"
+      - "tools/ci/tunnel_*"
+      - ".github/workflows/tunnel-live.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tunnel-live-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tunnel:
+    name: Game through the bridge (Ubuntu 24.04)
+    runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CLIENT_BUILD: "30"
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            client
+            things
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update -qq
+          # the server (mariadb-server: the private database of the run; numpy and luajit: install step contentareas) and the client
+          # (rmlui-client.yml and client/LINUX.md libraries, Xvfb with Mesa software GL, file, xz)
+          sudo apt-get install -y -qq --no-install-recommends \
+            mariadb-server mariadb-client python3-numpy luajit \
+            ninja-build cmake g++ git pkg-config file xz-utils patch \
+            libboost-system-dev libboost-filesystem-dev libluajit-5.1-dev libphysfs-dev libssl-dev libzip-dev zlib1g-dev libbz2-dev \
+            libglew-dev libgl1-mesa-dev libglu1-mesa-dev libegl-dev libx11-dev libxrandr-dev libopenal-dev libvorbis-dev libogg-dev \
+            libfreetype-dev libpng-dev libbrotli-dev \
+            xvfb xauth libgl1-mesa-dri openssl curl iptables
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+          # the Ubuntu 24.04 libphysfs.a ships without an archive index
+          sudo ranlib /usr/lib/x86_64-linux-gnu/libphysfs.a
+
+      - name: Make the guard key of the run
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "CHAOS_CLIENT_KEY=$key" >> "$GITHUB_ENV"
+          echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Assemble the client (base + client/base-patches + client/overlay)
+        run: |
+          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
+          mkdir base
+          cat assets/client/base-client.tar.xz.part* | xz -d -T0 | tar -xf - -C base
+          mv base/*/ base-client
+          bash chaos/client/tools/assemble_client.sh "$GITHUB_WORKSPACE/base-client" "$GITHUB_WORKSPACE/game"
+          rm -rf base base-client assets/client
+          # the test only module is part of the overlay and must be in the assembled tree
+          test -f game/modules/test_loottour/loottour.lua
+          cp chaos/tools/ci/tunnel_login.lua game/modules/test_loottour/loottour.lua
+
+      - name: Build the client (CHAOS_RMLUI=OFF, the key baked in)
+        run: |
+          cmake -S game -B game/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUAJIT=ON -DCHAOS_RMLUI=OFF \
+            -DPHYSFS_LIBRARY=/usr/lib/x86_64-linux-gnu/libphysfs.so -DOPENAL_LIBRARY=/usr/lib/x86_64-linux-gnu/libopenal.so \
+            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD"
+          cmake --build game/build
+          n=0
+          while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q '^ELF 64-bit.*executable'; then
+              cp -p "$f" game/chaos-client
+              n=$((n + 1))
+            fi
+          done < <(find game/build -maxdepth 1 -type f -perm -u+x -print0)
+          if [ "$n" -ne 1 ]; then
+            echo "::error::expected one executable in the build folder, found $n"
+            exit 1
+          fi
+          rm -rf game/build
+
+      - name: Put the sprite pair into the client (it never leaves this job)
+        run: |
+          mkdir -p things game/data/things/1098
+          cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C things
+          test -f things/Tibia.dat
+          test -f things/Tibia.spr
+          # the dat must be the pair the server step records (client_pair.py PAIR_ASSETS)
+          want=$(python3 -I chaos/server/tools/client_pair.py assets-md5)
+          have=$(md5sum things/Tibia.dat | cut -d' ' -f1)
+          if [ "$have" != "$want" ]; then
+            echo "::error::Tibia.dat md5 $have is not the pair of client_pair.py ($want)"
+            exit 1
+          fi
+          find things -maxdepth 1 -type f ! -name Tibia.spr -exec cp -t game/data/things/1098/ {} +
+          python3 -I chaos/client/tools/sprites/spr_shards.py split things/Tibia.spr game/data/things/1098
+          python3 -I chaos/client/tools/sprites/spr_shards.py verify things/Tibia.spr game/data/things/1098
+          rm -rf things assets/things
+          df -h . | tail -n 1
+
+      - name: Start the server with a tester character
+        env:
+          UL_ASSETS: ${{ github.workspace }}/assets
+          UL_WORK: ${{ runner.temp }}/ul
+          UL_IDENTITIES: chaos
+          # the server's items carry the animation flags of the client's pair (an animated item without it breaks 0x6E, UI tour review 2026-12-08)
+          UL_CLIENT_PAIR: assets
+          UL_LOGIN_PORT: "7171"
+          UL_GAME_PORT: "7172"
+          UL_LOOT_TESTER: "1"
+          UL_PROXY_TRUSTED: 127.0.0.2
+        run: |
+          mkdir -p "$UL_WORK"
+          bash chaos/tools/ci/unity_live_check.sh --serve-only
+          test -f "$UL_WORK/client-chaos.env"
+          # the account and the password of the run are not shown in any log
+          ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
+
+      - name: Write the server login key into the client
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          # the base server's own RSA modulus (public data); the stock default key is what the client already has
+          modulus=$(. "$UL_WORK/client-chaos.env" && printf '%s' "$CHAOS_RSA_PUBLIC")
+          if CHAOS_RSA_PUBLIC="$modulus" python3 -I chaos/client/tools/set_rsa_key.py game --from-env CHAOS_RSA_PUBLIC; then
+            echo "the server key is in init.lua"
+          else
+            echo "::warning::the server key is the public default key or not usable: the client keeps the default key"
+            python3 -I chaos/client/tools/set_rsa_key.py game --clear
+          fi
+
+      - name: Build the bridge
+        run: CHAOS_CACHE_DIR="$RUNNER_TEMP/rs" bash chaos/server/services/wsbridge-rs/build.sh "$RUNNER_TEMP/wsbridge-rs"
+
+      - name: Play through the bridge
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+          TL_CI: "1"
+        run: bash chaos/tools/ci/tunnel_live.sh game "$UL_WORK/client-chaos.env" "$RUNNER_TEMP/wsbridge-rs" "$UL_WORK" "$RUNNER_TEMP/tunnel-live"
+
+      - name: Stop the server
+        if: always()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: bash chaos/tools/ci/unity_live_check.sh --stop
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tunnel-live
+          path: ${{ runner.temp }}/tunnel-live
+          if-no-files-found: warn
+          retention-days: 14

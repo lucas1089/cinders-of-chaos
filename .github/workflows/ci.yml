@@ -2343,6 +2343,10 @@ jobs:
           python3 -I client/tools/check_client_leaks_test.py
           shellcheck tools/ci/pair_login.sh
           luajit -bl tools/ci/pair_login.lua > /dev/null
+          # the game through the WebSocket bridge (O1136): the stand-in for the edge, the words the live run reads; the run: tunnel-live.yml
+          shellcheck tools/ci/tunnel_live.sh
+          luajit -bl tools/ci/tunnel_login.lua > /dev/null
+          python3 -I tools/ci/tunnel_edge_test.py
 
       - name: Pair watermark, client hardening manifest, Play Integrity verifier (O828)
         if: env.CI_ALL == 'true'
