@@ -187,12 +187,12 @@ end
 
 -- Called by the video build before EVERY map draw, even in cooldown
 -- gaps, at scene changes and after done. Never sample on a timer.
-local chainSize = {[268]=4,[284]=3,[304]=4,[365]=3}
+local chainSize = {[310]=3,[284]=3,[304]=4,[365]=3}
 local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
 local function layout(id, take)
   local axis = axes[take]
   local x, y = axis[1], axis[2]
-  local d = id == 256 and 3 or 2
+  local d = chainSize[id] and 2 or id == 346 and 3 or 4
   local points = {{d*x,d*y}}
   if chainSize[id] then
     points[2], points[3] = {4*x,0}, {2*x,-2*y}

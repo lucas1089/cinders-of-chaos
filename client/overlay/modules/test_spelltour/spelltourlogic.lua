@@ -329,7 +329,7 @@ function L.newTimeline(class)
     t = t + 2700
   end
   -- Disposable F2 recording. No picks, no changes to combat or cooldowns.
-  local shots = {[268]=4}
+  local shots = {[284]=1,[310]=1,[365]=1,[296]=1,[312]=1,[346]=1,[328]=1,[337]=1}
   for _, id in ipairs(ids) do
     for take = 1, shots[id] or 0 do
       castOne(id, {kind='form', spell=id, tier=0, pick=0, take=take})
