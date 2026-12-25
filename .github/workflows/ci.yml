@@ -2343,7 +2343,7 @@ jobs:
           python3 -I client/tools/check_client_leaks_test.py
           shellcheck tools/ci/pair_login.sh
           luajit -bl tools/ci/pair_login.lua > /dev/null
-          # the game through the WebSocket bridge (O1133): the stand-in for the edge, the words the live run reads; the run: tunnel-live.yml
+          # the game through the WebSocket bridge (O1136): the stand-in for the edge, the words the live run reads; the run: tunnel-live.yml
           shellcheck tools/ci/tunnel_live.sh
           luajit -bl tools/ci/tunnel_login.lua > /dev/null
           python3 -I tools/ci/tunnel_edge_test.py
@@ -3027,6 +3027,10 @@ jobs:
       - name: Seventeen hunt monsters wear the recoloured donor outfits at pair 122 (install_monster_donor2_looks.py, monsterdonor2looks step, O1062)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_monster_donor2_looks_test.py
+
+      - name: The Slagborer, its Queen and Vharzul wear their redrawn outfits at pair 124 (install_monster_redraw_looks.py, monsterredrawlooks step, O1135)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_redraw_looks_test.py
 
       - name: The seven act bosses of the campaign wear their own outfits at pair 120 (install_campaign_boss_art.py, campaignbossart step, O966)
         if: env.CI_ALL == 'true'

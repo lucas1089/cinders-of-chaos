@@ -60,25 +60,25 @@ def later_looks(path=MAP):
     return {name: new for name, _old, new in read_map(path)} if path and os.path.exists(path) else {}
 
 
-def main(argv=None):
+def main(argv=None, path=MAP, need=client_pair.PAIR_DONOR2, step=STEP, before=EARLIER, doc=__doc__):
+    """the step; install_monster_redraw_looks.py runs it with its own map, pair and earlier maps"""
     args = list(sys.argv[1:] if argv is None else argv)
     dry = '--dry-run' in args
-    path = MAP
     if '--map' in args:
         i = args.index('--map')
         path = args[i + 1]
         del args[i:i + 2]
     args = [a for a in args if not a.startswith('--')]
     if len(args) != 1:
-        print(__doc__)
+        print(doc)
         return 1
     data_dir = args[0]
-    ok, why = client_pair.allows(data_dir, client_pair.PAIR_DONOR2, STEP)
+    ok, why = client_pair.allows(data_dir, need, step)
     print(why)
     if not ok:
         return 0
     rows = read_map(path)
-    earlier = earlier_looks()
+    earlier = earlier_looks(before)
     files = D.definitions(os.path.join(data_dir, MONSTERS), {r[0] for r in rows})
     bad, moved, done, writes = [], 0, 0, []
     for name, old, new in rows:

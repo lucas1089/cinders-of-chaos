@@ -1,4 +1,4 @@
-# The game through the WebSocket bridge of the Cloudflare tunnel (O826, O1133, docs/SEGURANCA.md 5.1): the MAIN client (Linux build), pointed at
+# The game through the WebSocket bridge of the Cloudflare tunnel (O826, O1136, docs/SEGURANCA.md 5.1): the MAIN client (Linux build), pointed at
 # a wss:// address as a release does it, plays on a real server of this commit through the real bridge. tools/ci/tunnel_edge.py stands for
 # Cloudflare: TLS and CF-Connecting-IP. Six starts of tools/ci/tunnel_live.sh: plain TCP for the ping to compare, then with 7171 and 7172 closed:
 # login, teleport and the player's own address on the server, a connection that dies in the game, the way back in, 40 ms each way, a bridge that is down.

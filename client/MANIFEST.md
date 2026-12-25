@@ -10280,6 +10280,30 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
+## Pair 124 (O1135; built 2026-12-24; `PAIR_ASSETS` 124; windows-assets 2e7603c6 (owner 2026-12-25, card "Publicar o par 124"))
+
+Owner 2026-12-24: "Slagboarer, slagboarer queen e vharzul são os mais fracos. Pode refazer os 3", then "Aprovar os três" on the pictures.
+- **Outfits.** 3796 Slagborer (2x2), 3797 Slagborer Queen (3x3), 3798 Vharzul the Verdant Eye (4x4): 4 directions, idle 4 of 300 ms, walk 8 of
+  100 ms, one layer (no colour mask), alpha 0 / 255. They are the lot 124 of `art_import/forge_objects/objects.json`.
+- **Source.** AutoSprite edited sheets of our own monsters (the Crawler, the Brood Queen, the O847 troll); prompts as sent:
+  `art_import/slagborer_vharzul_words.csv`. Slagborers: the service drew four steps; code puts a 1 px settle after each, makes the idle, limits
+  the palette.
+- **Vharzul's walk, second version.** Owner 2026-12-24: "A animação de andar do vharzul está bem ruim": one leg was hidden and hardly moved. A
+  second request drew him upright on both legs; a one-off script cuts each leg and forearm from that picture and moves them over 8 frames (foot on
+  the ground for four, lifted for four, arms against the legs). In side views the far leg is the near one, darker.
+- **Build.** `forge_objects.py build P123/Tibia.dat P123/Tibia.spr OUT`, then `live`. md5 here: dat 6c8ac16cddcc875ed71a0d0d6f428445
+  (17,300,693 bytes), spr becc523251975fc5906bda9ae22be2b4 (1,784,617,072 bytes). The next Forge lot is pair 125, outfits from 3799.
+- **Quality.** `craft_check.py` outfit_3 passes for the three. The lean band (O728) holds: Slagborer 11.8 px east, Queen 11.5 px east, Vharzul
+  11.9 px east and 10.1 px south. `sprite_gate.py` does not pass: the light comes from the front, not the upper left (all three); the two Slagborers are low
+  beasts and lean under 9 px in some directions (west about 0); the Queen is also a little dark and her walk closes at 1.66 (limit 1.60).
+- **Archive**: the pair 123 recipe with `xz -9 -T4`: 218,518,720 bytes, sha256
+  98dc50e76f595ead589263cd802e6ca2f452ed8a14bab08222e3e3895f83da0b; parts 00
+  5e7b13aa58b771f48fdbf6386aa7e30ea321477c2174b16e8ec76202d551f17c, 01 6e3e5c96c310f472e1fafca6f4c769f23015318c6355c26e1308e846cf932fd8,
+  02 (19,289,280 bytes) 0b3fba8689ab5803a1f5e7149b177c7685750ac3c638c02ccbfdb5c00d0840d2; read back to the md5s above.
+- **Checks run here**: the 85 run lines of the live-pair job. The five pair tables of the client are made again.
+- **Left.** Not seen in a client yet. Owner steps: a client package (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar
+  124, then the server update.
+
 ## Pair 123 (O1124; 2026-12-24, built here with pair 122; `PAIR_ASSETS` 123; windows-assets 8520bf73 (owner 2026-12-24 "pode publicar o par 123 quando ficar pronto"))
 - **md5**: dat cbc36d7aa7313678217a5d19840d93af (17,294,726 bytes), spr 42e94cdd7b2e5e5f0d76b5dad7d76798 (1,783,178,719 bytes).
   Built from pair 122 by `forge_objects.py build`: the 123 pieces of O1121, items 48490-48612.

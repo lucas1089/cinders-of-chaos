@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TEST ONLY: what stands between a player and the WebSocket bridge when the game runs through Cloudflare (O826, O1133).
+"""TEST ONLY: what stands between a player and the WebSocket bridge when the game runs through Cloudflare (O826, O1136).
 
   tunnel_edge.py --listen 127.0.0.1:8443 --to 127.0.0.1:8099 --cert CERT --key KEY --ip 203.0.113.7 [--delay-ms N]
 

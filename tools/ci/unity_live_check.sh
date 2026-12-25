@@ -19,7 +19,7 @@
 #                   the commit in the archive's BUILD_INFO.txt), else the run stops before the server is set up. WORK/engine-check.json holds the
 #                   result. Unset: no check
 #   UL_MAX_PLAYERS  config.lua maxPlayers of the run (the login queue test fills the server). Unset: the base value
-#   UL_PROXY_TRUSTED  config.lua proxyProtocolTrusted of the run: the address the WebSocket bridge connects from (O1133). Unset: nobody
+#   UL_PROXY_TRUSTED  config.lua proxyProtocolTrusted of the run: the address the WebSocket bridge connects from (O1136). Unset: nobody
 #   UL_PAIR_KEY_DIR  config.lua pairKeyDir of the run: the folder with the sprite pair keys the login server sends (O1126). Unset: the engine's default
 #   UL_LOGIN_PORT, UL_GAME_PORT, UL_DB_PORT   default 17171, 17172, 13306
 #   UL_IDENTITIES   default extended,chaos
