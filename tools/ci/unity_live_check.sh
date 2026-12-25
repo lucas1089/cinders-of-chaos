@@ -660,7 +660,9 @@ new_showcase() {
   PA="lcw$RUN_NO$(rand_hex 3)"
   title="$(printf '%s' "${class:0:1}" | tr '[:lower:]' '[:upper:]')${class:1}"
   PN="Showcase $title"
-  PP=$(rand_hex 12)
+  # F2: use the existing long-session login flow for the temporary showcase account.
+  # Leave enough room to negotiate the client's wide projectile ids.
+  PP=$(rand_hex 16)
   ALL_SECRETS+=("$PP")
   local px py pz exp
   IFS=, read -r px py pz <<< "$SHOWCASE_AT"

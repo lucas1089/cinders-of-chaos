@@ -22,3 +22,10 @@
 +    }
      m_rootWidget->draw(m_rootWidget->getRect(), drawPane);
  #ifdef CHAOS_RMLUI
+--- a/src/client/missile.cpp
++++ b/src/client/missile.cpp
+@@ -158,3 +158,4 @@
+     m_tiles = m_delta.length(); // Chaos (base patch 0147)
++    std::fprintf(stderr, "F2 projectile id %u\n", static_cast<unsigned>(m_id));
+     m_duration = 150 * std::sqrt(m_delta.length());
+     m_delta *= g_sprites.spriteSize();
