@@ -24,10 +24,41 @@
  #ifdef CHAOS_RMLUI
 --- a/src/client/missile.cpp
 +++ b/src/client/missile.cpp
-@@ -117,5 +117,23 @@
+@@ -117,5 +117,54 @@
      // Chaos (base patch 0194): the phase cycles with the flight; before this the draw always passed phase 0
      ThingType* animType = rawGetThingType();
      const long elapsed = (long)m_animationTimer.ticksElapsed();
++    // F2: these one-tile cels are centred on their own missile, never on the caster.
++    if (m_id == 365 || m_id == 378) {
++        const float t = chaos::missile::clampFraction(fraction);
++        const int unit = g_sprites.spriteSize();
++        const bool hawk = m_id == 378;
++        // Start above the victim. The bird also banks in from the incoming side.
++        const int drift = hawk ? (xPattern == 0 ? unit : xPattern == 2 ? -unit : 0) : 0;
++        const int height = int(unit * (hawk ? 3.65f : 3.1f) * (1.f - t*t));
++        const Point pos = dest + m_delta + Point(int(drift * (1.f-t)), -height);
++        animType->draw(pos, 0, 0, 0, 0, 0, color, lightView);
++        return;
++    }
++    if (m_id == 398 && animType->getAnimationPhases() >= 2) {
++        const float t = chaos::missile::clampFraction(fraction);
++        const int half = g_sprites.spriteSize() / 2;
++        // Three independently spinning femurs fan out on either side of a small skull.
++        for (int lane : {0, -1, 1, 2}) {
++            const bool skull = lane == 2;
++            const float u = chaos::missile::clampFraction((t - (skull ? 0.23f : lane ? 0.11f : 0.f)) * 1.30f);
++            if (u >= 1.f && !skull) continue;
++            const float arc = 4.f*u*(1.f-u);
++            const float bend = skull ? 0.f : lane * 0.19f * arc;
++            const Point side(int(-m_delta.y * bend), int(m_delta.x * bend));
++            const Point pos = dest + m_delta * u + side;
++            const size_t first = g_drawQueue->size();
++            animType->draw(pos, 0, 0, 0, 0, skull ? 1 : 0, color, lightView);
++            if (!skull && g_drawQueue->size() > first)
++                g_drawQueue->setRotation(first, pos + Point(half, half), (lane < 0 ? -1.f : 1.f)*u*6.2831853f);
++        }
++        return;
++    }
 +    // F2 showcase: one blue shield. Every ricochet creates a new Missile,
 +    // so use the shared frame clock instead of restarting the turn on each leg.
 +    if (m_id == 330 && animType->getAnimationPhases() == 8) {
@@ -48,7 +79,7 @@
 +    }
      // Chaos (base patch 0220): the HD sheet (it flies right) turned to the flight, at the missile's place on its path
      if (Effect::drawHd(chaos::hdfx::kKindMissile, m_id, dest + m_delta * chaos::missile::clampFraction(fraction), elapsed, (int)m_duration,
-@@ -158,3 +176,4 @@
+@@ -158,3 +207,4 @@
      m_tiles = m_delta.length(); // Chaos (base patch 0147)
 +    std::fprintf(stderr, "F2 projectile id %u\n", static_cast<unsigned>(m_id));
      m_duration = 150 * std::sqrt(m_delta.length());

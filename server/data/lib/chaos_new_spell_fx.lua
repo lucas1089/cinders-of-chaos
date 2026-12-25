@@ -185,6 +185,11 @@ function C.missile(name)
 	if not (C.ON and type(name) == "string") then
 		return nil
 	end
+	-- F2 candidate pair: dedicated one-tile projectiles, without the pack offset.
+	if name == "nsf_warrior_anvil" or name == "nsf_ranger_spirit_hawk" or name == "nsf_necromancer_bone_throw" then
+		local ids = C.ids()
+		if ids and ids.missiles[name] then return ids.missiles[name] end
+	end
 	local V = C.sc4Art()
 	if V and V.missiles and V.missiles[name] then
 		return V.missiles[name]

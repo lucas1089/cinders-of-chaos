@@ -1,18 +1,18 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 Colossus Rebound - continuous blue shield spin
+name: F2 Anvil Toss, Hawk Dive and Skeletal Volley
 on:
   push:
-    branches: [media/colossus-rebound-192365d]
+    branches: [media/f2-drops-c3928a6]
     paths: [.github/workflows/f2-colossus.yml]
 permissions:
   contents: read
 concurrency:
-  group: colossus-rebound-192365d
+  group: f2-drops-c3928a6
   cancel-in-progress: false
 
 jobs:
   video:
-    name: Colossus Rebound
+    name: F2 diagonal casts
     runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image
     timeout-minutes: 240
     env:
@@ -20,7 +20,7 @@ jobs:
       CLIENT_BUILD: "30"
       FILM_SECONDS: "300"
       SV_MODE: new
-      SV_CLASSES_IN: juggernaut
+      SV_CLASSES_IN: juggernaut,bonelord,beastmaster
       SV_FILMS: ""
     steps:
       - name: Check the inputs
@@ -176,8 +176,8 @@ jobs:
           cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C things
           test -f things/Tibia.dat
           test -f things/Tibia.spr
-          python3 -I chaos/client/tools/sprites/colossus_preview.py things/Tibia.dat things/Tibia.spr shield.spr
-          mv shield.spr things/Tibia.spr
+          python3 -I chaos/client/tools/sprites/f2_drops.py things/Tibia.dat things/Tibia.spr candidate.spr
+          mv candidate.spr things/Tibia.spr
           # the dat must be the pair the server step records (client_pair.py PAIR_ASSETS)
           want=$(python3 -I chaos/server/tools/client_pair.py assets-md5)
           have=$(md5sum things/Tibia.dat | cut -d' ' -f1)
@@ -248,12 +248,11 @@ jobs:
             bash chaos/tools/ci/spells_video.sh game "$RUNNER_TEMP/spells-video" "${files[@]}"
           fi
 
-      - name: Prepare quarter-speed clips from verified captures
+      - name: Collect impact telemetry
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/ul/tfs.log" ] && [ -d "$RUNNER_TEMP/spells-video" ]; then
             grep -aE '\[F2 (impact|hits)\]' "$RUNNER_TEMP/ul/tfs.log" >> "$RUNNER_TEMP/spells-video/spells-report.txt" || true
-            python3 -I chaos/tools/ci/f2_slow.py "$RUNNER_TEMP/spells-video" "$RUNNER_TEMP/ul/tfs.log"
           fi
 
       - name: What the server said (a failed film)
@@ -279,7 +278,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: f2-colossus
+          name: f2-drops
           # the MP4s, the report and the client logs (account, password and guard key cut out) only
           path: |
             ${{ runner.temp }}/spells-video/*.mp4

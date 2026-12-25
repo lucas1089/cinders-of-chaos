@@ -386,6 +386,15 @@ local function targetOrCancel(player, variant, spec)
 	return target
 end
 
+-- Match the visual impact to the flight, without rescheduling combat or
+-- keeping references to engine objects across events.
+local function landing(key, x, y, z, dir)
+	local spec = A.spec(key)
+	local pos = Position(x, y, z)
+	burst(pos, spec, dir)
+	if spec.shape == "single" then burst2(pos, spec) end
+end
+
 function A.cast(key, creature, variant)
 	local player = creature:getPlayer()
 	local spec = A.spec(key)
@@ -442,8 +451,12 @@ function A.cast(key, creature, variant)
 	end
 
 	if spec.shape == "single" then
-		burst(tpos, spec, dir)
-		burst2(tpos, spec)
+		if key == "anvil_toss" or key == "skeletal_volley" then
+			addEvent(landing, ChaosSpellShapes.flightMs(pos, tpos), key, tpos.x, tpos.y, tpos.z, dir)
+		else
+			burst(tpos, spec, dir)
+			burst2(tpos, spec)
+		end
 		local m = critMult(player, target, spec)
 		A.hit(player, target, spec, lo * m, hi * m, effect)
 	elseif spec.shape == "dot" then
@@ -648,10 +661,13 @@ function A.castShape(key, player, variant, spec, effect)
 			local c = Creature(h[1])
 			if c then
 				local cpos = c:getPosition()
-				if i > 1 and spec.shot then
+				if key == "hawk_dive" then
+					if i > 1 then shot(player, spec, cpos, prev) end
+					addEvent(landing, S.flightMs(i == 1 and pos or prev, cpos), key, cpos.x, cpos.y, cpos.z)
+				elseif i > 1 and spec.shot then
 					ChaosSpell.vshoot(prev, cpos, spec.shot, spec.shot, const(SHOT_FALLBACK[spec.ctype], "CONST_ANI_ARROW"))
 				end
-				burst(cpos, spec, nil)
+				if key ~= "hawk_dive" then burst(cpos, spec, nil) end
 				A.hit(player, c, spec, lo * h[2], hi * h[2], effect)
 				prev = cpos
 			end

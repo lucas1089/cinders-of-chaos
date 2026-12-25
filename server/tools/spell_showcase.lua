@@ -67,7 +67,7 @@ local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
 local function layout(id, take)
   local axis = axes[take]
   local x, y = axis[1], axis[2]
-  local d = id == 256 and 3 or 2
+  local d = id == 382 and 4 or id == 265 and 3 or 2
   local points = {{d*x,d*y}}
   if chainSize[id] then
     points[2], points[3] = {4*x,0}, {2*x,-2*y}
@@ -233,7 +233,7 @@ think:register()
 -- finishedCast branch in patch 0008 reaches this independent witness.
 ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
 	if C.NEW and C.isShowcase(player:getName()) and id ~= 248 then
-		if id == 268 then
+		if id == 265 or id == 304 or id == 382 then
 			local ids = {}
 			for mid, n in pairs(pack) do ids[n] = mid end
 			local started, direction, seen = os.mtime(), take, {}
