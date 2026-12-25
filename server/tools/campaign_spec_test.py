@@ -74,6 +74,10 @@ bad = copy.deepcopy(full)
 z0 = bad['campaign']['continents'][3]['acts'][0]['zones'][0]
 z0['monsters'] = [z0['monsters'][0], z0['monsters'][0].upper()]
 ok(any('monster named twice' in e for e in WC.campaign_errors(bad)), 'a monster named twice in a zone is refused')
+bad = copy.deepcopy(full)
+z0 = bad['campaign']['continents'][3]['acts'][0]['zones'][0]
+z0['retired'] = [z0['monsters'][0].upper()]
+ok(any('a monster the zone still names' in e for e in WC.campaign_errors(bad)), 'a retired monster the zone still names is refused')
 ok({'brenmoor', 'ostenvale', 'o_mirante', 'bastiao_dos_irredentos'} <= {c['id'] for _c, _a, c in WC.city_specs(full)}, 'the cities of the story')
 ost = next(c for _c, _a, c in WC.city_specs(full) if c['id'] == 'ostenvale')
 ok(ost['houses'] >= 100 and len(WC.districts_of(ost)) >= 2 and ost.get('wandering_paths'),

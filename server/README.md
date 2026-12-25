@@ -36675,6 +36675,22 @@ first, then new ones, then done ones. Modal windows 7170-7171. Storages 7101500 
 7101599 (slots 20-39), 7102120 - 7102219 (slots 40-89, the hunts made in the Forge, O1086); a slot per tale, append only, never reuse one. No spoken `!command`. Pure logic:
 `tales_core.lua`; tests: `tests/tales_test.lua`. Not run on a live server.
 
+### Three monsters of Act II swapped (O1141)
+
+Two zones of Act II name their monsters in `campaign_world.json` (`monsters`), so the generator no longer picks them. The count of monsters
+a tile stays; only who they are changes. `retired` names the monsters that left, so the generator draws them for no later zone: without it
+the Feral Werecrocodile and the Angry Parrot came back in the Catedral de Ostenvale. Revert the pull request of O1141 to go back.
+
+| Zone | Out | In | Damage a second out > in |
+|---|---|---|---|
+| Subúrbios de Ostenvale | Stone Devourer | Betrayed Wraith | 266 > 95 |
+| Catacumbas da Brasa Negra | Feral Werecrocodile | Demon Outcast | 290 > 136 |
+| Catacumbas da Brasa Negra | Angry Parrot | Grim Reaper | 309 > 116 |
+
+The numbers are computed, not measured: attacks of the monster file, level bonus and pace, one monster, before armour. The three that left hit 2.2 to
+2.6 times the median monster of their level. The tales `lost_souls` and `pit_outcasts` of `tales_campaign_config.lua` ask for the new monsters.
+`survival_model.py --check` starts at hunting level 670, so no check reads the damage of these zones yet.
+
 ### Tales on the campaign map (O1119)
 
 The tales were written for the base map: on the generated world 13 of them asked for monsters that have no hunt there (a rat

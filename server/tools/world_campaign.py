@@ -144,6 +144,8 @@ def campaign_errors(spec):
                     out.append('%s.waterfalls: needs plateaus' % pz)
                 if z.get('monsters') and len(set(m.lower() for m in z['monsters'])) != len(z['monsters']):
                     out.append('%s.monsters: a monster named twice' % pz)
+                if {m.lower() for m in z.get('retired') or ()} & {m.lower() for m in z.get('monsters') or ()}:
+                    out.append('%s.retired: a monster the zone still names' % pz)
     return out
 
 
@@ -1411,6 +1413,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                 mlist = WG.pick_monsters(band, words, zrng, k=2 if cz['size'][0] < 100 else 3, taken=taken, in_band=True,
                                          ceiling=ceil_)
             taken.update(mlist)
+            taken.update(mons[m.lower()]['name'] for m in cz.get('retired') or () if m.lower() in mons)   # O1141: swapped out here, drawn nowhere later
             lv_ = sorted((mons.get(n.lower()) or {}).get('level') or 0 for n in mlist)
             prev_med = lv_[len(lv_) // 2] if lv_ else prev_med
             boss = cz.get('boss')
