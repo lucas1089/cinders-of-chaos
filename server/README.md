@@ -12416,6 +12416,8 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+The offline replica snapshots the same-floor tiles in combat range in coordinate order.
+Each simulated step checks at most 81 tiles for approaching monsters and each kill checks at most 121.
 The movement summary counts each refusal confirmed at the original tile once, even on retries or cancellation.
 A tile observed occupied before sending a step and a message after arrival are separate events.
 When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change
@@ -12832,11 +12834,14 @@ The story walk is a tester. Nothing here moves a campaign floor: each zone still
   supreme health from 200. The ids and prices are Veyra's (`apothecary_config.lua`, her XML); the test holds them equal.
   `count` reads every tier the level drinks. Helper v78 `info` names the strongest stock potion carried (`H.STOCK_POTIONS`).
 - The departure of each act buys mana potions up to `mana_target`: 500 in Act I, 600 in Act II, 700 in Act III, then 800.
+  A failed item lookup invalidates the whole count. Before a level or quest hunt the walker retries a missing
+  count once, then stops the step if neither reply gives usable stock. A successful zero still triggers a refill.
   The walker checks the shield again at the counter and records shop_target, since combat on the way can unlock it.
   A shield bot in the prologue can buy up to 500 for the Well Ghoul and the return to Ysolde. Above 300,
   each order leaves 2,000 gold and the last order may be smaller than a stack. The bag read confirms delivery.
-  In Act I a shield bot can spend surplus gold to carry up to 800 for the return to town. Each extra stack leaves
-  32,000 gold for equipment and expenses. The starting balance, prices and carrying capacity are unchanged.
+  In Act I a shield bot can spend surplus gold to carry up to 800 for the return to town. Before the Gambler opens,
+  the last order can be partial and leaves 2,000 gold. At level 40 or above, or if the level is unknown, extra
+  stacks leave 32,000 gold for equipment and expenses. The starting balance, prices and carrying capacity are unchanged.
 - In a boss fight a held bot targets the boss's adds and totems first (`tester_fight.BOSS_ADDS`, read from
   `boss_mechanics_config.lua`): Tithe Coffer, Pyre Censer, War Banner, Hellforge Anvil, Faceless Idol.
 - A gate whose restock bought nothing (`dry`) arms no potion watch: there is no second trip to break a leg off for.
