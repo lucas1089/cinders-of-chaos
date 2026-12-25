@@ -2153,6 +2153,35 @@ FLOOR_CHANGES = 6       # O840: floor changes one walk takes at most (they do no
 FLOOR_MISSES = 2        # O840: a floor change that left the bot on its floor this often: the walk is blocked there
 
 
+def path_position(reply):
+    pos = reply.get('pos')
+    if isinstance(pos, dict):
+        pos = [pos.get(k) for k in 'xyz']
+    if isinstance(pos, (tuple, list)) and len(pos) == 3 and all(type(n) is int for n in pos):
+        return tuple(pos)
+    return None
+
+
+class PathProgress:
+    """One bounded path request sequence. New tiles around walls count even at constant distance."""
+    def __init__(self):
+        self.seen = set()
+        self.best = None
+        self.repeats = 0
+
+    def stalled(self, here, distance, limit=PATH_STALL):
+        if here is not None:
+            advanced = here not in self.seen
+            self.seen.add(here)
+        else:
+            # Older helpers report only the remaining distance.
+            advanced = distance is not None and (self.best is None or distance < self.best)
+        if distance is not None and (self.best is None or distance < self.best):
+            self.best = distance
+        self.repeats = 0 if advanced else self.repeats + 1
+        return self.repeats >= limit
+
+
 def path_via(got):
     """O840: the floor change a path answer names (`via` with `how`: step, use or rope), else None. A `toward` leg's own `via` is the
     end tile of the leg (no `how`): not a floor change"""
@@ -2194,7 +2223,7 @@ async def walk_by_path(io, r, command, kind, near=1, rounds=PATH_ROUNDS):
     a rope spot), the bot walks to it, takes it and asks again on the new floor.
     -> (how, got): how is 'foot' (arrived: got is the last answer, with pos and dest), 'err' (got['err'] says why: no path, another
     floor, no answer) or 'far' (still on the way after `rounds` asks, or blocked)"""
-    last, stalled, floors, misses, taken = None, 0, 0, 0, None
+    progress, floors, misses, taken = PathProgress(), 0, 0, None
     done, got = 0, None
     while done < rounds:
         if not io.alive():
@@ -2204,7 +2233,8 @@ async def walk_by_path(io, r, command, kind, near=1, rounds=PATH_ROUNDS):
             return 'err', {'err': 'no answer to !tester %s' % command}
         if got.get('err'):
             return 'err', got
-        z = (got.get('pos') or {}).get('z')
+        here = path_position(got)
+        z = here[2] if here else None
         if taken is not None:
             if z == taken[0]:
                 misses += 1
@@ -2225,7 +2255,7 @@ async def walk_by_path(io, r, command, kind, near=1, rounds=PATH_ROUNDS):
                 return 'err', dict(got, err='no way to take the %s at %s,%s,%s' % (via.get('how'), via.get('x'), via.get('y'), via.get('z')))
             taken = (z, {'step': 'stair', 'use': 'ladder or grate', 'rope': 'rope spot'}.get(via.get('how'), 'floor change'),
                      '%s,%s,%s' % (via.get('x'), via.get('y'), via.get('z')))
-            last, stalled = None, 0
+            progress = PathProgress()
             await io.sleep(RAID_STEP * 2)
             continue
         done += 1
@@ -2235,13 +2265,8 @@ async def walk_by_path(io, r, command, kind, near=1, rounds=PATH_ROUNDS):
         steps = raid_path_steps(got.get('path'))
         if not steps:
             return 'err', dict(got, err='an empty path')
-        if last is not None and dist is not None and dist >= last:
-            stalled += 1
-            if stalled >= PATH_STALL:
-                return 'far', got
-        else:
-            stalled = 0
-        last = dist
+        if progress.stalled(here, dist):
+            return 'far', got
         for step in steps:
             await raid_walk(io, r, step)
             await io.sleep(RAID_STEP)

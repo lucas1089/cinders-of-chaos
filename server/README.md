@@ -12428,6 +12428,14 @@ required apothecary failure still interrupts the trip.
 When the story bot stops renewing its mana shield for lack of potions, low mana alone no longer triggers
 a walking retreat. Health and nearby enemies still do. The supply role stays unchanged and the mana rule
 resumes when shield upkeep resumes.
+Exploration, ordinary walks and journey checks track visited tiles per path. Two consecutive revisits
+trigger a new route decision. Coordinates from the server take precedence over estimated steps.
+The campaign watch retains eight recent progress positions for the current objective. Missing reads,
+repeated positions and regaining the same level do not restart the timer. A confirmed level gain or
+kill credit clears that history. Flee and disconnect results take priority over NPC proximity.
+After a full retreat under critical pressure from at least five attackers, the bot can retrace up
+to twelve more known steps once. A sidestep or blocked retreat disables this extension. Each step
+still checks occupancy, ground and floor changes.
 The movement summary counts each refusal confirmed at the original tile once, even on retries or cancellation.
 A tile observed occupied before sending a step and a message after arrival are separate events.
 When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change

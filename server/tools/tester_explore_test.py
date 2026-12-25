@@ -340,6 +340,22 @@ eq(asyncio.run(TE.walk_watch(DetourIO(wall=False), TE.Explorer('Tester Exf', 0, 
                              {'kind': 'spot', 'x': 106, 'y': 130, 'z': 7})), 'foot', 'three legs along a wall are not a stall')
 
 
+class PingPongIO(DetourIO):
+    async def helper(self, command, kind, wait):
+        self.said.append(command)
+        return {'pos': list(self.pos), 'dist': 130 - self.pos[0], 'path': [1]}
+
+    async def walk(self, steps):
+        self.pos = [201 - self.pos[0], 100, 7]
+        return 1, None
+
+
+_loop = PingPongIO(wall=False)
+eq(asyncio.run(TE.walk_watch(_loop, TE.Explorer('Tester Loop', 0, 1), TE.new_world(),
+                             {'kind': 'spot', 'x': 130, 'y': 100, 'z': 7})), 'stuck', 'replan a two-tile loop')
+eq(len(_loop.said), 4, 'the repeated shorter leg is not fresh progress')
+
+
 class FloorsIO(FakeIO):
     """O840 follow-up (helper v58): the place on floor 6, the bot on floor 7: `path toward` answers the walk to a ladder at 104,100 and its
     use (`via` how use); the use takes the bot up unless `broken`; on floor 6 the goal is 3 tiles east"""
@@ -377,6 +393,9 @@ _interrupted = InterruptedFloor()
 asyncio.run(TE.walk_watch(_interrupted, TE.Explorer('Tester Exg', 0, 1), TE.new_world(),
                           {'kind': 'mark', 'k': 'hunt', 'n': 'Upper Hunt', 'x': 110, 'y': 100, 'z': 6}))
 eq(_interrupted.used, [], 'an interrupted approach never uses a distant ladder')
+
+
+eq(len(_interrupted.said), 3, 'repeated interrupted approaches replan without exhausting the floor budget')
 
 
 _fio = FloorsIO()

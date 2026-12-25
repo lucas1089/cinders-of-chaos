@@ -2294,6 +2294,21 @@ gb2.level = 39
 st2 = W.new_state([], {})
 eq((asyncio.run(W.story_gear(gb2, gb2, st2, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, {})), gb2.reqs), ('foot', []), 'under 40: no trip')
 
+# An abort at talk range cannot count as arrival or launch another NPC walk.
+_saved_walk, _router = W.TE.walk_watch, W.ROUTES.get('router')
+try:
+    async def _abort_walk(*args):
+        return _abort_reason
+
+    W.TE.walk_watch, W.ROUTES['router'] = _abort_walk, None
+    for _abort_reason in ('fled', 'gone'):
+        _guest = GearBot(Map(), 'Interrupted', at=(1004, 1004, 7))
+        _shop = {'n': 'M', 'x': 1005, 'y': 1004, 'z': 7}
+        eq(asyncio.run(W.npc_leg(_guest, _guest, W.new_state([], {}), _shop)), _abort_reason,
+           'a stop beside an NPC takes priority over proximity')
+finally:
+    W.TE.walk_watch, W.ROUTES['router'] = _saved_walk, _router
+
 # Run 51802867597: Tester Aai reached town at 134 but could not approach the optional Gambler.
 _npc_leg, _camp_potions = W.npc_leg, W.camp_potions
 try:
@@ -2764,6 +2779,29 @@ try:
         _did = asyncio.run(_dry.retreat_if_due())
         eq(_dry.walk_retreats[0]['why'] if _did else None, _why, 'retreat uses the exposed pool after shield lapse')
         eq(W.shield_bot(_dry), True, 'the bot still buys shield supplies')
+
+    _shift = _WorldwalkRetreatProbe()
+    _shift.trail = [(1, 0)] * 3
+    _shift.server_pos = (105, 103, 7)
+    eq(asyncio.run(_shift.walk([(1, 0)])), (0, None), 'cancel the stale path')
+    eq((_shift.last_pos, _shift.trail), (_shift.server_pos, []), 'discard a trail after an unexpected displacement')
+    eq(asyncio.run(_shift.walk([(1, 0)])), (1, None), 'next path starts at the observed position')
+
+    _pressure = _WorldwalkRetreatProbe(regen=0)
+    _pressure.trail = [(1, 0)] * 16
+    _pressure.mana, _pressure.hit_at = 8, _pressure.clock
+    _pressure.foes_now = lambda: [{'dist': 1, 'onMe': True}] * (6 if len(_pressure.sent) <= 12 else 0)
+    eq(asyncio.run(_pressure.retreat_if_due()), True, 'emergency retreat under sustained attack')
+    eq(_pressure.sent, [(-1, 0)] * 16, 'use the remaining known trail once instead of resting under fire')
+    eq(_pressure.trail, [], 'no stale retreat steps after the emergency extension')
+
+
+    _blocked_extra = _WorldwalkRetreatProbe(regen=0, tile_fn=lambda dest, probe: {'creature': len(probe.sent) >= 12})
+    _blocked_extra.trail = [(1, 0)] * 16
+    _blocked_extra.mana, _blocked_extra.hit_at = 8, _blocked_extra.clock
+    _blocked_extra.foes_now = lambda: [{'dist': 1, 'onMe': True}] * 6
+    asyncio.run(_blocked_extra.retreat_if_due())
+    eq((len(_blocked_extra.sent), len(_blocked_extra.trail)), (12, 4), 'the extra retreat still respects occupied tiles')
 
     # 1b. Do not walk back into the pack with low mana when the 60 s rest expires
     _hold = _WorldwalkRetreatProbe(regen=0)
@@ -3276,6 +3314,19 @@ nowhere = {}
 eq(W.stuck_due(nowhere, (0, None, None), 0.0, 600), False, 'no tile yet: the first look marks')
 eq(W.stuck_due(nowhere, (0, None, None), 600.0, 600), True, 'never a tile in 600 s: stuck (review of #820, it never fired)')
 eq(W.stuck_due(nowhere, (0, None, (5, 5, 7)), 601.0, 600), False, 'the first tile is progress')
+
+
+for _middle in [(0, None, None), (0, 10, (100, 100, 7))]:
+    _watch = {}
+    _first = (0, 11, (100, 100, 7))
+    W.stuck_due(_watch, _first, 0, 600)
+    W.stuck_due(_watch, _middle, 300, 600)
+    eq(W.stuck_due(_watch, _first, 600, 600), True, 'losing telemetry or a level cannot refresh the stuck timer')
+_watch = {}
+for _n in range(4):
+    _marks = (0, 11, (100 + 10 * (_n % 2), 100, 7))
+    eq(W.stuck_due(_watch, _marks, _n * 300, 600), _n == 3, 'two repeated stops are not new travel')
+eq(W.stuck_due(_watch, _marks + (1,), 920, 600), False, 'a confirmed kill restarts progress')
 
 
 class Hangs(Bot):

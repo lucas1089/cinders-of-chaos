@@ -2775,6 +2775,10 @@ class DungeonClosed(unittest.TestCase):
         how, got = run(TX.walk_by_path(io, lead, 'path x', 'path'))
         self.assertEqual(how, 'foot')
         self.assertEqual(io.steps, [(1, 0), (1, 0)])
+        for positions, expected, count in [([0, 1, 2, 3], 'foot', 4), ([0, 1, 0, 1], 'far', 3)]:
+            io = IO([{'path': [1], 'pos': [x, 2, 7], 'dist': 9} for x in positions] + [{'here': True}])
+            self.assertEqual(run(TX.walk_by_path(io, lead, 'path x', 'path'))[0], expected)
+            self.assertEqual(len(io.steps), count)
         io = IO([{'here': True}])
         self.assertEqual(run(TX.walk_by_path(io, lead, 'path x', 'path'))[0], 'foot')
         self.assertEqual(io.steps, [])

@@ -628,7 +628,7 @@ async def npc_leg(io, ex, state, t, near=NEAR_NPC):
     50917783128, 15 bots at Warden Ysolde) the bot stays or walks within TALK_NPC, the talk radius of the helper's H.NPC_TALK, as
     run_target_walk does (O988). Counted in state['npc_talk_range']. -> 'foot' or why not"""
     how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
-    if how == 'foot' or not io.alive() or state.get('teleports'):
+    if how in ('foot', 'fled', 'gone') or not io.alive() or state.get('teleports'):
         return how
     spot = (t['x'], t['y'], t['z'])
     here = await where(io)
@@ -1840,19 +1840,24 @@ def story_marks(state, io):
 
 
 def stuck_due(watch, marks, now, stuck=STORY_STUCK):
-    """True when `marks` (story_marks) show no progress for `stuck` seconds: no new target done, kill credit or level, under STUCK_TILES walked
-    (or another floor) since watch['marks']. A progress moves watch['marks'] and watch['at'] to now"""
+    """Reset only on confirmed gains or a new position. A lost reading is not progress."""
     old = watch.get('marks')
-    if old is None or (old[2] is None) != (marks[2] is None):
-        moved = True   # the first look, or a tile seen for the first time (or lost)
-    elif marks[2] is None:
-        moved = False   # never a tile: a bot that hangs before its first position is stuck too
-    else:
-        moved = marks[2][2] != old[2][2] or cheb(marks[2], old[2]) >= STUCK_TILES
+    target, level, pos = marks[:3]
     kills = marks[3] if len(marks) > 3 else 0
-    best = watch.get('kills', 0) if old and marks[0] == old[0] else 0
-    watch['kills'] = max(best, kills)
-    if old is None or marks[0] != old[0] or marks[1] != old[1] or moved or kills > best:
+    if old is None or target != old[0]:
+        watch.update(level=0, kills=0, positions=[])
+    gained = (level or 0) > watch['level'] or kills > watch['kills']
+    watch['level'] = max(watch['level'], level or 0)
+    watch['kills'] = max(watch['kills'], kills)
+    recent = watch['positions']
+    if gained:
+        recent.clear()
+    moved = pos is not None and pos not in recent and (
+        not recent or pos[2] != recent[-1][2] or cheb(pos, recent[-1]) >= STUCK_TILES)
+    if moved:
+        recent.append(pos)
+        del recent[:-8]
+    if old is None or target != old[0] or gained or moved:
         watch['marks'], watch['at'] = marks, now
         return False
     return now - watch['at'] >= stuck
@@ -1911,11 +1916,12 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
     watch = {}
     while not task.done():
         marks = story_marks(state, io)
+        timed_out = stuck_due(watch, marks, io.now(), stuck)
         # run.json's live view (testers.py worldwalk_setup links it as run['story_progress'][bot]): small, saved every few seconds
         state.setdefault('progress', {}).update(rows=marks[0], ok=sum(1 for r in state['rows'] if r['result'] == 'ok'),
                                                 planned=state.get('planned'), current=state.get('current'), level=marks[1],
                                                 at=list(marks[2]) if marks[2] else None, since=round(io.now() - watch.get('at', io.now())))
-        if stuck_due(watch, marks, io.now(), stuck):
+        if timed_out:
             task.cancel()
             try:
                 await task
@@ -2435,6 +2441,8 @@ async def walk_route(io, ex, state, t, near):
                     rs['doors_open'] = rs.get('doors_open', 0) + 1
             how = await TE.walk_watch(io, ex, state['explore'], dict(t, kind='spot', x=wp[0], y=wp[1], z=wp[2]),
                                       0 if door is not None else WP_NEAR)
+            if how in ('fled', 'gone'):
+                return how
             if fled_since(io, started):
                 return 'fled'
             if how != 'foot':
@@ -2522,12 +2530,12 @@ async def around(io, ex, state, router, goal, near, how):
         state['around'] = state.get('around', 0) + 1
         got = await TE.walk_watch(io, ex, state['explore'], {'kind': 'spot', 'k': 'spot', 'x': p[0], 'y': p[1], 'z': p[2], 'n': 'beside the goal',
                                                              'key': 'around'}, 0)
+        if got in ('gone', 'fled'):
+            return got
         here = await where(io)
         if here is not None and here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
             state['around_ok'] = state.get('around_ok', 0) + 1
             return 'foot'
-        if got == 'gone':
-            return got
     return how
 
 
@@ -2542,7 +2550,9 @@ async def walk_to(io, ex, state, t, near):
         route_stats(state)['plain'] += 1
     how = await walk_plain(io, ex, state, t, near)
     router = ROUTES.get('router')
-    if how not in ('foot', 'gone') and routed not in (None, NO_WAY) and router is not None:
+    if how in ('gone', 'fled'):
+        return how
+    if how != 'foot' and routed not in (None, NO_WAY) and router is not None:
         how = await around(io, ex, state, router, (t['x'], t['y'], t['z']), near, how)
     if routed == NO_WAY:
         if how == 'foot':   # the plain legs found a way the router did not: the router misread a tile (the report counts it)
@@ -2558,7 +2568,7 @@ async def walk_plain(io, ex, state, t, near):
     goal = (t['x'], t['y'], t['z'])
     for _ in range(WALKS):
         how = await TE.walk_watch(io, ex, state['explore'], t, near)
-        if how == 'foot':
+        if how in ('foot', 'gone', 'fled'):
             return how
         here = await where(io)
         if here is None:
