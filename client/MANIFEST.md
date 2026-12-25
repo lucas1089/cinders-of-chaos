@@ -10269,7 +10269,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
-## Pair 124 (O1130; built 2026-12-24; `PAIR_ASSETS` 124; windows-assets 2c040de5 (owner 2026-12-25, card "Publicar o par 124"))
+## Pair 124 (O1135; built 2026-12-24; `PAIR_ASSETS` 124; windows-assets 2c040de5 (owner 2026-12-25, card "Publicar o par 124"))
 
 Owner 2026-12-24: "Slagboarer, slagboarer queen e vharzul são os mais fracos. Pode refazer os 3", then "Aprovar os três" on the pictures.
 - **Outfits.** 3796 Slagborer (2x2), 3797 Slagborer Queen (3x3), 3798 Vharzul the Verdant Eye (4x4): 4 directions, idle 4 of 300 ms, walk 8 of

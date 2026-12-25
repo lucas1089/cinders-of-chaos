@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 -I server/tools/install_monster_redraw_looks_test.py : install_monster_redraw_looks.py (O1130; install step
+"""python3 -I server/tools/install_monster_redraw_looks_test.py : install_monster_redraw_looks.py (O1135; install step
 `monsterredrawlooks`): the map against the lot of pair 124 and its words file, the looks the committed monster files and pool have, the
 client pair guard end to end (pair 123 or missing: nothing written and a WARNING line; pair 124: files, hunt rows and the boss row move),
 idempotent, another look or a missing file stops the step, --dry-run writes nothing, gen_bounty_pool.py turns a new look back, the audits

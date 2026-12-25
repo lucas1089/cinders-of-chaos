@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Slagborer, the Slagborer Queen and Vharzul the Verdant Eye redrawn (O1130): the three move to their outfits 3796-3798 once the
+"""The Slagborer, the Slagborer Queen and Vharzul the Verdant Eye redrawn (O1135): the three move to their outfits 3796-3798 once the
 client has pair 124. install_all.py step `monsterredrawlooks`.
 
 usage: python3 -I install_monster_redraw_looks.py DATA_DIR [--dry-run] [--map CSV]

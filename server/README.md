@@ -47689,7 +47689,7 @@ Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an ea
   look moves while it stands, none crowded; the pool generator turns a new look back).
 - **Tests**: `tools/install_monster_donor2_looks_test.py`, `client/tools/sprites/gen_donor2_monsters_test.py`.
 
-## Slagborers and Vharzul redrawn (O1130) (`data/monster/monster_redraw_looks.csv`, install step `monsterredrawlooks`, client pair 124)
+## Slagborers and Vharzul redrawn (O1135) (`data/monster/monster_redraw_looks.csv`, install step `monsterredrawlooks`, client pair 124)
 
 Owner 2026-12-24: "Aprovar os três". The Slagborer, the Slagborer Queen and Vharzul the Verdant Eye wear the outfits 3796-3798 of client pair
 124 (client/MANIFEST.md "Pair 124"). Stats, spawns and loot stay.
