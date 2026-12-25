@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [campanha contínua](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51735937877), o Mystic ficou sem mana nas Minas Rachadas após sair da loja com 500 doses. Antes do nível 40, a compra extra do Ato I agora protege 2.000 de ouro para despesas. Na reprodução, 16.365 de saldo após as 500 doses rendem mais 287 e sobram 2.015. Ao liberar o Gambler, a reserva de equipamento volta a valer.
+
 - F1. No [Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51709197827), o Mystic atingiu o nível 125 e morreu duas vezes sem mana a caminho das Catacumbas. Na reposição deixou 3.413 de ouro porque não dava para comprar 100 doses. Agora tenta vender saque para cobrir a meta de mana, compra a fração possível e mantém a leitura da preparação em viagens interrompidas. Em 40 trajetos simulados, o novo custo de atravessar grupos reduziu de 1.550 para 1.091 as casas perto de pelo menos três pontos de surgimento, com 15.541 casas percorridas contra 14.017.
 
 - F1. Na [matriz anterior do Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51680016384), o resumo mostrou zero recusas apesar de 20 nas etapas e 12 nas tentativas anteriores. Agora cada recusa confirmada entra no total uma vez, inclusive em etapas interrompidas.

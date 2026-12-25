@@ -12835,8 +12835,9 @@ The story walk is a tester. Nothing here moves a campaign floor: each zone still
   The walker checks the shield again at the counter and records shop_target, since combat on the way can unlock it.
   A shield bot in the prologue can buy up to 500 for the Well Ghoul and the return to Ysolde. Above 300,
   each order leaves 2,000 gold and the last order may be smaller than a stack. The bag read confirms delivery.
-  In Act I a shield bot can spend surplus gold to carry up to 800 for the return to town. Each extra stack leaves
-  32,000 gold for equipment and expenses. The starting balance, prices and carrying capacity are unchanged.
+  In Act I a shield bot can spend surplus gold to carry up to 800 for the return to town. Before the Gambler opens,
+  the last order can be partial and leaves 2,000 gold. At level 40 or above, or if the level is unknown, extra
+  stacks leave 32,000 gold for equipment and expenses. The starting balance, prices and carrying capacity are unchanged.
 - In a boss fight a held bot targets the boss's adds and totems first (`tester_fight.BOSS_ADDS`, read from
   `boss_mechanics_config.lua`): Tithe Coffer, Pyre Censer, War Banner, Hellforge Anvil, Faceless Idol.
 - A gate whose restock bought nothing (`dry`) arms no potion watch: there is no second trip to break a leg off for.

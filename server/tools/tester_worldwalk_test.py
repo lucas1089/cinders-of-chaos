@@ -2465,6 +2465,19 @@ asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop
 eq(report['after'], (100, 454), 'newly learned shield counts at the counter')
 eq(walker.bag['bank'], 2008, 'the last 54 doses spend only the surplus')
 
+# Run 51735937877: the first Act I trip left 16,365 gold after 500 doses.
+for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, []), (None, [])]:
+    _early = Seller(Map(), 'BeforeGambler')
+    _early.level = _lv
+    _early.mana_role = lambda: 'shield'
+    _early.bag = dict(slots=38, free=1643130, bank=16365)
+    _early.visits = []
+    _early.inventory = [(100, 500)] * 2 + [(100, n) for n in (600, 700, 787)]
+    _report = {}
+    asyncio.run(W.camp_potions(_early, _early, W.new_state([], {}), planned[6]['shop'], _report))
+    eq([o[1] for _, o in _early.visits], _orders, 'apply the gear budget only when available at %r' % _lv)
+    eq(_early.bag['bank'], 16365 - sum(_orders) * 50, 'reserve paid from the existing balance')
+
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
 for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
                                (36999, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
