@@ -32,6 +32,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import sys
 
 sys.dont_write_bytecode = True
@@ -552,7 +553,22 @@ def main(argv):
         return 3
 
 
+def read_env(text, key):
+    """a value of an env file (`KEY=value`, `export ` before it or not) with the quoting of bash taken off: Live\\ Aldric\\ A, 'Live Aldric A'"""
+    m = re.search(r'(?m)^(?:export )?%s=(.*?)\r?$' % re.escape(key), text)
+    if not m:
+        return ''
+    try:
+        return ' '.join(shlex.split(m.group(1)))
+    except ValueError:      # a lone quote: the value as it stands
+        return m.group(1)
+
+
 def run_command(cmd, rest, opt):
+    if cmd == 'readenv':
+        with open(rest[0], encoding='utf-8') as f:
+            print(read_env(f.read(), rest[1]))
+        return 0
     if cmd == 'launch':
         print(LC.fmt(read_launch(opt('--server'))['launch']))
         return 0

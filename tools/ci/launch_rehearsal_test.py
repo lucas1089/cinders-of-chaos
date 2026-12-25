@@ -8,8 +8,10 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -493,6 +495,29 @@ class ProbeReading(unittest.TestCase):
         s.feed(bytes([0x32, P.OP_SHOP]) + struct.pack('<H', 500) + b'{"a":1}')      # length beyond the packet
         s.feed(self.frame(P.OP_SHOP, b'{broken'))
         self.assertEqual(s.frames[P.OP_SHOP], [])
+
+
+class Credentials(unittest.TestCase):
+    """the first run in CI (2026-12-25): the client asked for `Live\\ Aldric\\ A`, the name as bash quotes it, and no probe came in"""
+
+    def test_values_as_bash_quotes_them(self):
+        for name in ('Live Aldric A', "D'Arc", 'plain', 'a$b"c\\d', 'São João'):
+            line = subprocess.run(['bash', '-c', 'printf "export CHAOS_LIVE_CHARACTER=%q\\n" "$1"', '_', name], check=True,
+                                  stdout=subprocess.PIPE, env={'LC_ALL': 'C.UTF-8', 'PATH': os.environ['PATH']}).stdout.decode('utf-8')
+            self.assertEqual(C.read_env('export OTHER=1\n' + line, 'CHAOS_LIVE_CHARACTER'), name, line)
+        self.assertEqual(C.read_env('CHAR=Live Aldric A\r\nACCT="x y"\n', 'CHAR'), 'Live Aldric A')
+        self.assertEqual(C.read_env('CHAR=Live Aldric A\r\nACCT="x y"\n', 'ACCT'), 'x y')
+        self.assertEqual(C.read_env('A=1\n', 'B'), '')
+
+    def test_the_script_reads_through_it(self):
+        with open(os.path.join(HERE, 'launch_rehearsal.sh')) as f:
+            self.assertIn('read_env() { python3 -I "$CORE" readenv "$1" "$2"; }', f.read())
+
+    def test_the_reason_names_nobody(self):
+        env = {'CHAOS_LIVE_ACCOUNT': 'acc1', 'CHAOS_LIVE_PASSWORD': 'pw-acc1', 'CHAOS_LIVE_CHARACTER': 'Live Aldric A'}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(P.reason(RuntimeError('game refused: Live Aldric A of acc1\nwith pw-acc1')),
+                             'RuntimeError: game refused: (character) of (account) with (password)')
 
 
 class Script(unittest.TestCase):
