@@ -1772,6 +1772,12 @@ async def walk_foot(io, ex, state, region):
 def fold_walk(state, io, t):
     """the walking retreats and the boxed-in spots of the io (testers.py retreat_if_due) since the last target, into the state's
     movement (movement_summary). Live run 50846565845: 22 retreats in the activity log, "0 walking retreat(s)" in the report"""
+    # The story can fold twice or end without a row. Drain only confirmed
+    # refusals, leaving the per-row step_events intact for diagnosis.
+    refused = getattr(io, 'walk_refusals', 0)
+    if refused:
+        state['step_refused'] = state.get('step_refused', 0) + refused
+        io.walk_refusals = 0
     for key, attr in (('retreats', 'walk_retreats'), ('boxed', 'walk_stuck')):
         got = getattr(io, attr, None)
         if got:

@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [matriz anterior do Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51680016384), o resumo mostrou zero recusas apesar de 20 nas etapas e 12 nas tentativas anteriores. Agora cada recusa confirmada entra no total uma vez, inclusive em etapas interrompidas.
+
 - F1. Na [segunda partida contínua](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51702539255), o Mystic desbloqueou o escudo no caminho da loja. A compra agora consulta o escudo novamente no balcão. Reproduzindo o saldo real, saiu com 454 em vez de 300 e manteve 2.008 de ouro.
 
 - F1. No [Ato II](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51693631979), o Mystic recuou só um passo e morreu com 228 poções de mana. O bot agora tenta contornar uma criatura que entra na trilha durante o recuo e registra a rota efetivamente percorrida. Na segunda morte as 80 doses acabaram na volta. A partir do nível 80, quem usa escudo e começou com 100 ou mais interrompe a caçada assim que tiver menos de 100. A reposição pula visitas ao Gambler fora do intervalo.

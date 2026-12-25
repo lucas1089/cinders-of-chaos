@@ -2201,6 +2201,7 @@ class ExploreIO(JourneyIO):
                     return done, i
                 actual = await TWW.where(self)
                 if actual == origin:
+                    self.walk_refusals = getattr(self, 'walk_refusals', 0) + 1
                     self.step_note('refused', dest)
                     return done, i
                 if actual != dest:

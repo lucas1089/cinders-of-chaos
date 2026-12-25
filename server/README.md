@@ -12407,6 +12407,8 @@ walk. Read the starting and ending positions in the JSON rows. This checks
 navigation at a chosen level. Story flags, leveling, boss kills and rewards
 need separate gameplay checks.
 
+The movement summary counts each refusal confirmed at the original tile once, even on retries or cancellation.
+A tile observed occupied before sending a step and a message after arrival are separate events.
 When a group blocks the route, the walker limits consecutive combat waits at that location. After a floor change
 or eight tiles of observed movement, the next group gets a fresh local allowance. The overall route cap stays in effect.
 If a creature blocks a retreat already in progress, the walker tries one detour before resting.
