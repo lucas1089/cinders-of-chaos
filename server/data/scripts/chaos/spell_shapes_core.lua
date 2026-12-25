@@ -224,6 +224,12 @@ function S.bend(from, to, length)
 	return out
 end
 
+-- Match Missile::setPath in the client. Round up so damage never precedes arrival.
+function S.flightMs(a, b)
+	local length = math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2)
+	return math.ceil(150 * math.sqrt(math.max(1, length)))
+end
+
 -- The chain: from the first target, `jumps` more jumps, each to the nearest enemy within jumpRadius of the last one hit (Chebyshev,
 -- the same floor) that is not hit yet, ties by the lower id. `list` is {{id, x, y, z}, ...} of the enemies round. Returns
 -- {{id, mult}, ...} in hit order: the first target x 1, each jump x falloff more.

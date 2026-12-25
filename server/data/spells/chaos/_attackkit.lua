@@ -229,13 +229,14 @@ local function forgeFx()
 	return ChaosForgeFx or nil
 end
 
-local function shot(player, spec, toPos)
+local function shot(player, spec, toPos, fromPos)
+	fromPos = fromPos or player:getPosition()
 	local own = spec.foshot and forgeFx()
-	if own and own.shoot(player:getPosition(), toPos, spec.foshot) then
+	if own and own.shoot(fromPos, toPos, spec.foshot) then
 		return
 	end
 	local door = spec.nsshot and newFx()
-	if door and door.shoot(player:getPosition(), toPos, spec.nsshot) then
+	if door and door.shoot(fromPos, toPos, spec.nsshot) then
 		return
 	end
 	local pname = spec.pshot -- a pair 41 / 42 / 51 missile (O239, O520), by class where pshotBy names the class
@@ -244,9 +245,9 @@ local function shot(player, spec, toPos)
 		pname = okVoc and spec.pshotBy[voc] or pname
 	end
 	if pname then
-		ChaosSpell.pshoot(player:getPosition(), toPos, pname, spec.shot, spec.shot, const(SHOT_FALLBACK[spec.ctype], "CONST_ANI_ARROW"))
+		ChaosSpell.pshoot(fromPos, toPos, pname, spec.shot, spec.shot, const(SHOT_FALLBACK[spec.ctype], "CONST_ANI_ARROW"))
 	elseif spec.shot then
-		ChaosSpell.vshoot(player:getPosition(), toPos, spec.shot, spec.shot, const(SHOT_FALLBACK[spec.ctype], "CONST_ANI_ARROW"))
+		ChaosSpell.vshoot(fromPos, toPos, spec.shot, spec.shot, const(SHOT_FALLBACK[spec.ctype], "CONST_ANI_ARROW"))
 	end
 end
 
@@ -572,6 +573,37 @@ function A.shapeStep(playerId, key, step, z, lo, hi, effect)
 	return true
 end
 
+-- Colossus Rebound. Only one leg in flight. Keep ids, numbers and the original
+-- chain order across events, never engine objects. The return is visual only.
+local function rebound(playerId, order, index, x, y, z, lo, hi, effect)
+	local caster = Creature(playerId)
+	local player = caster and caster:getPlayer()
+	if not player or player:getHealth() <= 0 or player:getPosition().z ~= z then
+		return
+	end
+	local spec = A.spec("colossus_rebound")
+	local impact = Position(x, y, z)
+	local link = order[index]
+	local target = Creature(link[1])
+	-- Recheck permission and allow a normal step during flight, never a teleport across the map.
+	if target and (K.distance(impact, target:getPosition()) or 2) <= 1 and ChaosSpell.canAttack(player, target) then
+		burst(impact, spec, nil)
+		A.hit(player, target, spec, lo * link[2], hi * link[2], effect)
+	end
+	local nextLink = order[index + 1]
+	local enemy = nextLink and Creature(nextLink[1])
+	if enemy and ChaosSpell.canAttack(player, enemy) and (ChaosSpell.isEnemy(player, enemy) or enemy:isPlayer()) then
+		local to = enemy:getPosition()
+		local distance = K.distance(impact, to)
+		if distance and distance <= spec.jumpRadius then
+			shot(player, spec, to, impact)
+			addEvent(rebound, S.flightMs(impact, to), playerId, order, index + 1, to.x, to.y, z, lo, hi, effect)
+			return
+		end
+	end
+	shot(player, spec, player:getPosition(), impact)
+end
+
 function A.castShape(key, player, variant, spec, effect)
 	local pos = player:getPosition()
 	local target
@@ -606,8 +638,13 @@ function A.castShape(key, player, variant, spec, effect)
 			end
 		end
 		local prev = tpos
-		for i, h in ipairs(S.chainOrder({id = target:getId(), x = tpos.x, y = tpos.y, z = tpos.z}, list, spec.jumps,
-			spec.jumpRadius, spec.falloff)) do
+		local order = S.chainOrder({id = target:getId(), x = tpos.x, y = tpos.y, z = tpos.z}, list, spec.jumps,
+			spec.jumpRadius, spec.falloff)
+		if key == "colossus_rebound" then
+			addEvent(rebound, S.flightMs(pos, tpos), player:getId(), order, 1, tpos.x, tpos.y, tpos.z, lo, hi, effect)
+			return true
+		end
+		for i, h in ipairs(order) do
 			local c = Creature(h[1])
 			if c then
 				local cpos = c:getPosition()
