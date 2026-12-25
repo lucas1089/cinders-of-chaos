@@ -16524,6 +16524,7 @@ class PathsGame(FakeIO):
         self.mons = []
         self.walked, self.helped, self.looted = [], [], 0
         self.looks = 0   # `paths state` answers while a path runs
+        self.led, self.led_goblin, self.paused = None, 0, []   # helper v91: `paths ledger`; pause_rotation calls
         self.near = False   # beside the Pathwarden (wandering_paths.lua nearNpc): the walk there sets it, a path's arrival clears it
         self.flee_cmd, self.fled = None, []   # O977: testers.py CheckIO.flee_to / flees; 'flee' a bot at 9 % health on the 2nd look
 
@@ -16532,6 +16533,17 @@ class PathsGame(FakeIO):
 
     def flees(self, name):
         return list(self.fled)
+
+    def pause_rotation(self, name, on):
+        self.paused.append((bool(on), self.session is not None))
+
+    def earn(self, source, gold):
+        self.money += gold
+        if self.led is not None:
+            r = self.led.setdefault(source, {'s': source, 'gain': 0, 'loss': 0, 'n': 0, 'max': 0})
+            r['n'] += 1
+            r['gain' if gold > 0 else 'loss'] += abs(gold)
+            r['max'] = max(r['max'], gold)
 
     def now(self):
         return 1000000 + int(self.t)
@@ -16699,14 +16711,25 @@ class PathsGame(FakeIO):
             st = self.state()
             if self.session and self.bug not in ('no_kills', 'empty', 'empty63', 'camp', 'upstairs', 'stuck'):
                 self.kills += 1   # the bot fights between two looks
-                self.money += 300 if self.bug != 'rich' else 400000
-                if self.bug == 'rich':
+                self.earn('autoloot', 300 if self.bug not in ('rich', 'rich_spent') else 400000)
+                if self.bug in ('goblin', 'goblin_old') and self.kills == 5:   # live run 2026-12-25: one hoard in a hunt of two minutes
+                    self.earn('autoloot', 220000)
+                    self.led_goblin = 220000
+                if self.bug == 'rich_spent':   # the same gold bought away by another system
+                    self.earn('restock', -400000)
+                if self.bug in ('rich', 'rich_spent'):
                     self.t += 30   # a long hunt: the rate counts from two minutes
             return st
         if command == 'paths mon':
             # 'fast' (live run 2026-12-25): the pack round the bot is dead, the next one comes in sight at the 150th look
             gone = self.bug == 'fast' and self.looks < 150
             return dict(self.state(), mon=[] if gone else [dict(m) for m in self.mons])
+        if command == 'paths ledger on' and self.bug != 'goblin_old':
+            self.led, self.led_goblin = {}, 0
+            return dict(self.state(), ledger={'on': True})
+        if command == 'paths ledger off' and self.led is not None:
+            rows, self.led = list(self.led.values()), None
+            return dict(self.state(), ledger={'rows': rows, 'goblin': self.led_goblin})
         if command == 'paths hold':
             self.held, self.money = self.money, 0
             return dict(self.state(), parked=self.held)
@@ -16798,6 +16821,29 @@ class WanderingPaths(unittest.TestCase):
         self.assertEqual(TX.paths_proof(TX.PATHS_PROOF_KILLS, 0, 0, 9, 60)[0], TX.FAIL, 'no health read')
         self.assertEqual(TX.paths_proof(TX.PATHS_PROOF_KILLS, 1, 1, 9, 60), (None, ''))
         self.assertEqual(TX.paths_proof(0, 0, 0, 0, 60)[0], TX.SKIP, 'nothing in sight: SKIP with the reason')
+
+    def test_the_gold_is_judged_by_its_source(self):
+        # live run 2026-12-25: a Mystic's hunt of two minutes met the path's treasure goblin (one in a path of 30 minutes) and a Warrior's gold fell
+        # by 183,695 with no word why. The ledger of helper v91 names each source
+        r = self.go(PathsGame(bug='goblin'))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('autoloot +', r.detail)
+        self.assertIn('a treasure goblin held 220000 of it', r.detail)
+        r = self.go(PathsGame(bug='goblin_old'))
+        self.assertEqual(r.status, TX.FAIL, 'a helper without the ledger: the whole gold is judged (%s)' % r.detail)
+        r = self.go(PathsGame(bug='rich_spent'))
+        self.assertEqual(r.status, TX.FAIL, 'gold spent meanwhile hides nothing: %s' % r.detail)
+        self.assertIn('gold an hour, over 1.5 x the curve', r.detail)
+        self.assertIn('restock -', r.detail)
+        self.assertEqual(TX.paths_ledger({'err': 'usage'}), (None, 0))
+        self.assertEqual(TX.paths_ledger({'ledger': {'goblin': 0, 'rows': {}}}), ([], 0), 'an empty Lua table comes as an object')
+        self.assertIn('carried +50', TX.paths_ledger_text([], 0, 50, 1, 9))
+
+    def test_the_attacks_pause_for_the_look_after_the_end(self):
+        io = PathsGame()
+        self.go(io)
+        self.assertEqual(io.paused[0], (True, True), 'before the end')
+        self.assertFalse(io.paused[-1][0], 'given back')
 
     def test_a_fast_hunter_goes_on_to_the_next_pack(self):
         # live run 2026-12-25: a Mystic killed 8 in 15 s, no monster of the path was left to read, and no hunt was long enough to judge the gold

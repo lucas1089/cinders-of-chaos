@@ -5832,6 +5832,41 @@ do
 	talks["!tester"].onSay(tp, "!tester", "paths mon #70")
 	m = last(tp)
 	check(m:find('"mon":[', 1, true) and m:find('"name":"ash ghoul"', 1, true) and m:find('"sid":9', 1, true), "paths mon: the tag on the monster: " .. m)
+	-- O1134 (v91): the gold ledger names the script behind every move
+	check(HELPER_VERSION >= 91, "the helper is version 91 or later (O1134: paths ledger)")
+	check(H.parsePaths("ledger on").kind == "on" and not H.parsePaths("ledger") and H.pathsTestOnly("ledger"), "paths ledger on | off, closed only")
+	eq(H.goldSource({"@data/scripts/zz_tester_helper.lua", "@data/lib/chaos_pay.lua", "@data/scripts/chaos/chaos_constants.lua",
+		"@data/scripts/chaos/restock.lua", "@data/scripts/chaos/x.lua"}), "restock", "ledger: the payer, not the shared payment code")
+	eq(H.goldSource({}), "engine", "ledger: no script")
+	local class = {setBankBalance = function(s, v) s.bank = v end, getBankBalance = function(s) return s.bank end,
+		addMoney = function(s, n) s.coins = s.coins + n return true end, removeMoney = function(s, n)
+			if n > s.coins then return false end
+			s.coins = s.coins - n
+			return true
+		end}
+	local payer = setmetatable({bank = 100, coins = 50, getName = function() return "Tester Pth" end}, {__index = class})
+	local hoard = {getItems = function(s) return s end}
+	local goblin = {fillCorpse = function(corpse)
+		corpse[1] = {getId = function() return 2160 end, getCount = function() return 20 end}
+		return "loot", "magic"
+	end}
+	TesterHelper.wrapGold(class, goblin)
+	TesterHelper.wrapGold(class, goblin) -- a second time wraps nothing again
+	payer:setBankBalance(150)
+	eq(payer.bank, 150, "ledger closed: the payment goes through")
+	talks["!tester"].onSay(tp, "!tester", "paths ledger on #90")
+	assert(load("local p = ... p:setBankBalance(p:getBankBalance() + 700) p:setBankBalance(p:getBankBalance() + 300)", "@data/scripts/chaos/autoloot.lua"))(payer)
+	assert(load("local p = ... p:removeMoney(40) p:removeMoney(4000)", "@data/scripts/chaos/restock.lua"))(payer)
+	local g1, g2 = goblin.fillCorpse(hoard, {}, payer)
+	check(g1 == "loot" and g2 == "magic", "ledger: the goblin's own answer kept")
+	talks["!tester"].onSay(tp, "!tester", "paths ledger off #91")
+	m = last(tp)
+	check(payer.bank == 1150 and payer.coins == 10, "ledger: every payment made once")
+	check(m:find('"goblin":200000', 1, true) and m:find('"s":"autoloot"', 1, true) and m:find('"gain":1000', 1, true) and m:find('"max":700', 1, true)
+		and m:find('"s":"restock"', 1, true) and m:find('"loss":40', 1, true), "ledger: the rows: " .. m)
+	payer:setBankBalance(0)
+	talks["!tester"].onSay(tp, "!tester", "paths ledger off #92")
+	check(not last(tp):find('"rows"', 1, true), "ledger: closed, nothing kept")
 	-- v61: out of the area (a step past the box) the running path names its arrival and the guide walks back there
 	local home = tp.pos
 	tp.pos = {x = sess.area.x2 + 5, y = 100, z = 7}
