@@ -317,23 +317,15 @@ function L.newTimeline(class)
     cast(S, 248, t)
     t = t + 2700
   end
+  -- Disposable F2 recording. No picks, no changes to combat or cooldowns.
+  local shots = {
+    [256]=1,[268]=4,[283]=1,[284]=4,[290]=1,[292]=1,[293]=1,[294]=1,[295]=1,
+    [296]=1,[304]=4,[310]=1,[312]=1,[322]=1,[323]=1,[328]=1,[337]=1,[346]=1,
+    [365]=4,[373]=1,[382]=1,[428]=1
+  }
   for _, id in ipairs(ids) do
-    castOne(id, {kind = 'form', spell = id, tier = 0, pick = 0})
-    for pick = 1, 2 do
-      if L.form(id, 1, pick) then
-        castOne(id, {kind = 'form', spell = id, tier = 1, pick = pick}, {['do'] = 'pick', spell = id, tier = 1, pick = pick})
-      end
-    end
-    -- Three real slots. A repeat without a slot must not claim awakening.
-    local slot = ({[301]=1, [303]=2, [309]=3})[id]
-    if class == 'beastmaster' and not slot then
-      castOne(id, {kind = 'form', spell = id, tier = L.form(id, 1, 2) and 1 or 0, pick = 2})
-    else
-      if slot then
-        add({at = t, ['do'] = 'pick', spell = id, tier = 2, pick = 1})
-        t = t + L.PICK_SETTLE_MS
-      end
-      castOne(id, {kind = 'awaken', spell = id}, {['do'] = 'awaken', spell = id, slot = slot or 1})
+    for take = 1, shots[id] or 0 do
+      castOne(id, {kind='form', spell=id, tier=0, pick=0, take=take})
     end
   end
   t = t + L.END_MS

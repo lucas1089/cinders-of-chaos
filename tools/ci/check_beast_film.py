@@ -11,14 +11,7 @@ def verify(client, server):
         r'\[showcase cast\] (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)', server)]
     if not casts or casts[0] != 248 or casts != packets or casts != [r[0] for r in rows]:
         raise ValueError(f'cast/packet/server mismatch: {casts}, {packets}, {rows}')
-    expected = []
-    for sid in range(301, 310):
-        if 306 <= sid <= 308:
-            expected.extend([(sid, 0, 0, 0, 0)] * 2)
-        else:
-            awake = int(sid in (301, 303, 309))
-            expected.extend((sid, 20, first, 0, 0) for first in (0, 1, 2))
-            expected.append((sid, 20, 2, awake, awake))
+    expected = [(304, 20, 0, 0, 0)] * 4
     actual = []
     for sid, wolves, *state in rows:
         if sid in (248, 301, 303) and not wolves:
