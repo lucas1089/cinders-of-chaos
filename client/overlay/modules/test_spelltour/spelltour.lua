@@ -187,7 +187,7 @@ end
 
 -- Called by the video build before EVERY map draw, even in cooldown
 -- gaps, at scene changes and after done. Never sample on a timer.
-local chainSize = {[268]=4,[284]=3,[304]=4,[365]=3}
+local chainSize = {[268]=4,[284]=3,[310]=3,[304]=4,[365]=3}
 local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
 local function layout(id, take)
   local axis = axes[take]

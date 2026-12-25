@@ -586,15 +586,17 @@ function A.shapeStep(playerId, key, step, z, lo, hi, effect)
 	return true
 end
 
--- Colossus Rebound. Only one leg in flight. Keep ids, numbers and the original
+local SEQUENTIAL = {colossus_rebound = true, dawn_ricochet = true, ember_darts = true, bone_chain = true}
+
+-- Only one leg in flight. Keep ids, numbers and the original
 -- chain order across events, never engine objects. The return is visual only.
-local function rebound(playerId, order, index, x, y, z, lo, hi, effect)
+local function rebound(key, playerId, order, index, x, y, z, lo, hi, effect)
 	local caster = Creature(playerId)
 	local player = caster and caster:getPlayer()
 	if not player or player:getHealth() <= 0 or player:getPosition().z ~= z then
 		return
 	end
-	local spec = A.spec("colossus_rebound")
+	local spec = A.spec(key)
 	local impact = Position(x, y, z)
 	local link = order[index]
 	local target = Creature(link[1])
@@ -610,11 +612,13 @@ local function rebound(playerId, order, index, x, y, z, lo, hi, effect)
 		local distance = K.distance(impact, to)
 		if distance and distance <= spec.jumpRadius then
 			shot(player, spec, to, impact)
-			addEvent(rebound, S.flightMs(impact, to), playerId, order, index + 1, to.x, to.y, z, lo, hi, effect)
+			addEvent(rebound, S.flightMs(impact, to), key, playerId, order, index + 1, to.x, to.y, z, lo, hi, effect)
 			return
 		end
 	end
-	shot(player, spec, player:getPosition(), impact)
+	if key == "colossus_rebound" then
+		shot(player, spec, player:getPosition(), impact)
+	end
 end
 
 function A.castShape(key, player, variant, spec, effect)
@@ -653,8 +657,8 @@ function A.castShape(key, player, variant, spec, effect)
 		local prev = tpos
 		local order = S.chainOrder({id = target:getId(), x = tpos.x, y = tpos.y, z = tpos.z}, list, spec.jumps,
 			spec.jumpRadius, spec.falloff)
-		if key == "colossus_rebound" then
-			addEvent(rebound, S.flightMs(pos, tpos), player:getId(), order, 1, tpos.x, tpos.y, tpos.z, lo, hi, effect)
+		if SEQUENTIAL[key] then
+			addEvent(rebound, S.flightMs(pos, tpos), key, player:getId(), order, 1, tpos.x, tpos.y, tpos.z, lo, hi, effect)
 			return true
 		end
 		for i, h in ipairs(order) do

@@ -62,7 +62,7 @@ local function classKey(player)
 	return player:getName():sub(#C.PREFIX + 1):lower()
 end
 
-local chainSize = {[268]=4,[284]=3,[304]=4,[365]=3}
+local chainSize = {[268]=4,[284]=3,[310]=3,[304]=4,[365]=3}
 local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
 local function layout(id, take)
   local axis = axes[take]
@@ -233,7 +233,7 @@ think:register()
 -- finishedCast branch in patch 0008 reaches this independent witness.
 ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
 	if C.NEW and C.isShowcase(player:getName()) and id ~= 248 then
-		if id == 265 or id == 304 or id == 382 then
+		if id == 284 or id == 310 or id == 365 then
 			local ids = {}
 			for mid, n in pairs(pack) do ids[n] = mid end
 			local started, direction, seen = os.mtime(), take, {}
@@ -245,7 +245,7 @@ ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
 					if m and m:getHealth() < m:getMaxHealth() then
 						hits = hits + 1
 						if not seen[n] then
-							print("[F2 impact] " .. direction .. " " .. n .. " " .. now)
+							print("[F2 impact] " .. id .. " " .. direction .. " " .. n .. " " .. now)
 							seen[n] = true
 						end
 					end

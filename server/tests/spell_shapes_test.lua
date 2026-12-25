@@ -305,6 +305,52 @@ do
 			ok(#flights == 2 and same(flights[2][2], hero:getPosition()), mode)
 		end
 	end
+	-- The other travelling chains end at the third victim, without a return.
+	local oldNecro = ChaosNecro
+	ChaosNecro = {
+		values = function() return 100, 200 end,
+		damage = function(pl, victim, kind, lo, hi)
+			doTargetCombat(pl, victim, kind, -math.floor(lo), -math.floor(hi))
+			return 1
+		end,
+	}
+	for _, class in ipairs({"ranger", "mystic", "necromancer"}) do
+		realDofile("data/scripts/chaos/new_spells_" .. class .. "_config.lua")
+	end
+	for _, key in ipairs({"dawn_ricochet", "ember_darts", "bone_chain"}) do
+		local cfg = N.spells[key]
+		ChaosNewSpellFx.shoot = function(a, b, name)
+			eq(name, cfg.nsshot, key)
+			flights[#flights + 1] = {a, b}
+			return true
+		end
+		for _, axis in ipairs({{1,-1}, {-1,-1}, {-1,1}, {1,1}}) do
+			reset()
+			flights = {}
+			local hero, dx, dy = player(), axis[1], axis[2]
+			local targets = {creature(100+2*dx, 100+2*dy), creature(100+4*dx, 100), creature(100+2*dx, 100-2*dy)}
+			local lo, hi = A.values(hero, cfg)
+			ok(A.cast(key, hero, {target = targets[1]}), key)
+			eq(#hits(), 0)
+			local from = hero:getPosition()
+			for i, victim in ipairs(targets) do
+				eq(#flights, i)
+				ok(same(flights[i][1], from) and same(flights[i][2], victim:getPosition()), key)
+				eq(#events, 1)
+				eq(events[1].ms, 253)
+				run()
+				local damage = hits()
+				eq(#damage, i)
+				eq(damage[i].target, victim)
+				eq(damage[i].lo, math.floor(lo * cfg.falloff ^ (i-1)))
+				eq(damage[i].hi, math.floor(hi * cfg.falloff ^ (i-1)))
+				from = victim:getPosition()
+			end
+			eq(#events, 0)
+			eq(#flights, 3)
+		end
+	end
+	ChaosNecro = oldNecro
 	N.spells, N.byId, ChaosNewSpellFx = spells, byId, fx
 end
 

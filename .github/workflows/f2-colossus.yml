@@ -1,5 +1,5 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 Hawk Dive in profile
+name: F2 Dawn Ricochet, Ember Darts and Bone Chain
 on:
   push:
     branches: [media/f2-drops-c3928a6]
@@ -20,7 +20,7 @@ jobs:
       CLIENT_BUILD: "30"
       FILM_SECONDS: "300"
       SV_MODE: new
-      SV_CLASSES_IN: beastmaster
+      SV_CLASSES_IN: ranger,mystic,necromancer
       SV_FILMS: ""
     steps:
       - name: Check the inputs
