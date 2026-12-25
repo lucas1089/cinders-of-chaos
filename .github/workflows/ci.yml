@@ -205,6 +205,7 @@ jobs:
           shellcheck tools/ci/spells_video.sh
           python3 -I tools/ci/teaser_films_test.py   # the films of the beta countdown (O1114)
           shellcheck tools/ci/teaser_films.sh
+          python3 -I tools/ci/walk_tour_test.py   # the walk over a slow connection (O1133)
 
       - name: Outfit layer composer, art generators and sprite checks, part 1 (parallel; part 2 runs in the art-sprites job)
         if: env.CI_ALL == 'true'

@@ -13921,6 +13921,11 @@ async def check_wandering_paths(io, name, cls, level):
     if why:
         return Result(key, name, cls, SKIP, why)
     fb += walked
+    # O1134: the campaign map's hunts of level 400+ open boss by boss, and the Pathwarden offers a sealed one to nobody: the bot has
+    # what a character of its level that played on has (no campaign: the helper says so and nothing changes)
+    camp = await io.helper('campaign reach', 'campaign', ANSWER)
+    if isinstance(camp, dict) and camp.get('did') == 'reach':
+        fb.append('campaign reach (TEST ONLY: the chapters under level %s done)' % (st.get('level') or level))
     io.raid_mode([name], True, keep_flee=True)
     try:
         return await paths_play(io, name, cls, level, faults, notes, fb)

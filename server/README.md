@@ -22527,6 +22527,18 @@ Open: the leader election is still first come. If a cut leader's members are rel
 
 Tests: `tools/ci/boss_video_test.py` (the boss levels against `pinnacle_config.lua` and `unity_live_check.sh`, the verdict and fight lines of the real check texts, the redaction, the workflow rules (manual only, no secret, step names without ": ", the upload list), the module's arena grid against the config, the spectator and party SQL rules, and the whole script with a fake client and fake bots under Xvfb and ffmpeg: video codec, size and length, the four files only, no secret in any output, the console tail scrubbed, a check that ends with no fight fails, refused limits; O689 second run: the padded kind column made with the format string of `testers.py`, retry lines, the death summary, many deaths do not bury the verdict, the console scrub), `client/overlay/modules/test_bosstour/bosstourlogic_test.lua`, `tester_checks_test.py` PinnacleVideo (retry, wait for a dead member, no hunt, member wait, prep that survives a death, trial grant, cut limit, `enter` asked again), `testers_test.py` (`--video`, `do_hold`, no hunt after a death rest, the death line).
 
+### Walk tour (O1133)
+Gate F7: the MAIN client walks on a real server of the commit over a connection as slow as the one between Brazil and a server in the USA or Europe, and every position is held to the server's. Manual workflow `walk-tour.yml` (Actions, "Walk tour", Run workflow; inputs `nets`, `speeds`, `seed`), artifact `walk-tour` (`walk-tour.md`, `walk-tour.json`, `client-log.txt` with the account cut out).
+
+- **The connection.** `tools/ci/walk_tour.py` puts a delay line between the client and the game port. Bytes keep their order, each piece waits half the round trip plus a drawn jitter, and some pieces wait for a lost packet sent again. Connections: `none`, `br` (120 ms, jitter 12, 0.5% lost), `far` (185 ms, 20, 1%), `bad` (260 ms, 70, 3%). The round trips are the measured ones of docs/HOSTING.md.
+- **The keys.** The client module `test_walktour` asks for keys in its log and the script presses them on a virtual screen (xdotool), so a step takes the path of a player's keyboard.
+- **The legs.** `lane` (one key held on an open lane), `diagonal` (two keys), `zigzag` (a new direction every moment, also against stones), `path` (a walk by the map to a far tile, stopped and changed on the way), `stairs` (up and down), `pack` (monsters round the character), `shove` (the server pushes the character while it walks). Each at speeds 220, 450 and 900.
+- **The check.** The keys go up, the line gets 1.7 s to settle, then the server says where the character and each monster in view stand (`!walk check`), and the client compares its own map. The run fails on one wrong place, on one repair of the safety net (base patch 0242, `[selfsync]`), on one move the client could not place, on an unread packet, and when a check of the plan is missing.
+- **The stage.** `server/tools/walk_stage.lua` (TEST ONLY: `unity_live_check.sh` with `UL_WALKTOUR=1` copies it into the server of the run, `install_all.py` never does) makes the field and answers only a tester character.
+- **Result.** Local run of 2026-12-24 (seed 1, all connections and speeds, main at a86fc6f46): PASS, 528 of 528 places right, 901 monsters compared, 505 pieces waited for a lost packet, no repair. With a key held the picture stood still at most 0.1% of the time (17 ms at a stretch), also at 260 ms.
+- **What it does not prove.** The line is local and its delay is drawn: no real route, no Wi-Fi, no Windows, and no eye on how the walk feels.
+- Checks: `tools/ci/walk_tour_test.py`, `server/tests/walk_stage_test.lua` (server loop), `walktourlogic_test.lua` (client loop).
+
 ### Teaser films (O1114)
 Short films for the posts of the beta countdown (owner 2026-12-23), 1280x720 at 30 fps, from the MAIN client on a real server of the commit: mode `teaser` of the manual workflow `spells-video.yml`, artifact `teaser-films` (the MP4 files and `films-report.txt`).
 
@@ -49034,6 +49046,10 @@ The install step `wanderingpaths` copies the NPC files. The engine places the gu
 **Walking it.** The leader of a party (or a character alone) enters. Party members within 6 tiles, level 400+, in no other path, join.
 All go to the hunt's arrival tile. The path lasts 30 minutes (Waning cuts it).
 A member outside the hunt's area for 20 seconds (a Town Portal) leaves the path. A death ends it for that member. An empty path closes.
+**On the campaign map (O1134).** A member that arrives stays in the copy of the zone it arrived in, also when that copy is full: the campaign's move to an
+emptier copy would take it out of the path's area. The bot check `wandering_paths` first says `!tester campaign reach` (helper v90, TEST ONLY, closed test
+mode): the acts whose zones end at or under the bot's level count as done, as for a character that played on, so the chapter of its level is open.
+Live run 51683823063 (2026-12-24, three bots of level 1000) failed without it: the chapter was sealed, the campaign sent the bots back out and the paid paths ended after 20 seconds.
 **Leave warning (O978, owner 2026-12-11).** While a member is outside the hunt's area (`P.inArea` of the session's box), the
 screen shows a countdown in its centre: "Você está saindo da senda: N s para voltar" (English "You are leaving the path:
 N s to return"). `P.leaveWarning(cfg, out, now)` gives the whole seconds left (1 .. `leaveSeconds`, still 20) or nil;

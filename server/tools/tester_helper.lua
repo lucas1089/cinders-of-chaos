@@ -186,7 +186,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 89
+HELPER_VERSION = 90
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -8148,6 +8148,12 @@ function commands.campaign(player, arg)
 		end
 		print(string.format("[tester-helper] campaign %s for %s (TEST ONLY)", want.what, player:getName()))
 		tell(player, "campaign", state({did = want.what}))
+		return
+	end
+	if want.what == "reach" then
+		player:setStorageValue(st.base + st.acts, H.campaignReach(player:getLevel(), X.idx))
+		print(string.format("[tester-helper] campaign reach for %s, level %d (TEST ONLY)", player:getName(), player:getLevel()))
+		tell(player, "campaign", state({did = "reach"}))
 		return
 	end
 	if want.what == "act" then

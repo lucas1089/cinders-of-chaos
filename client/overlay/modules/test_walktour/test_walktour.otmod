@@ -1,0 +1,12 @@
+Module
+  name: test_walktour
+  description: TEST ONLY (tools/ci/walk_tour.py, O1133) - with the environment variable CHAOS_WALKTOUR=1 it logs in with the account of CHAOS_LIVE_ACCOUNT / _PASSWORD and walks a test field while the script delays the connection, then compares every position with the server's. Without the variable it does nothing, no window, no hotkey, not in the hub menu
+  author: Cinders of Chaos
+  sandboxed: false
+  scripts: [ walktourlogic, walktour ]
+  dependencies:
+    - client_entergame
+  autoload: true
+  autoload-priority: 1200
+  @onLoad: ChaosWalkTour.init()
+  @onUnload: ChaosWalkTour.terminate()

@@ -547,7 +547,11 @@ eq(paid[#paid].sink, "wandering_paths", "the gold sink")
 ext.onExtendedOpcode(leader, 100, {action = "buy", data = {k = "addmod"}})
 check(last("error", 5000) ~= nil, "not twice")
 -- enter
+local arrivals = {}
+ChaosCampaign = {arrived = function(pl) arrivals[pl.id] = pl.pos.x end}
 ext.onExtendedOpcode(leader, 100, {action = "enter", data = {}})
+ChaosCampaign = nil
+check(arrivals[5000] == leader.pos.x and arrivals[5001] == friend.pos.x, "O1134: the campaign hears of each arrival at the hunt")
 local sid = X.memberOf[5000]
 check(sid ~= nil and X.memberOf[5001] == sid, "leader and member walk the path")
 local sess = X.sessions[sid]
