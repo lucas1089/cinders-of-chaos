@@ -4150,6 +4150,25 @@ try:
     asyncio.run(W.credit_supplies(hero, hero, W.new_state([], {}), dict(objective, kind='zone', restock={'n': 'Veyra'}), {}, None))
     eq(visits, [40], 'no Gambler in the act: no trip')
 
+    async def _mine_stock(io, record, stage):
+        record[stage + '_bag'] = {'bank': _bank, 'slots': _slots, 'free': 1673710}
+        return 100, _mana
+
+    W.potion_stock = _mine_stock
+    _mine = dict(gear_step, act_index=1, restock={'n': 'Veyra', 'mana_target': 500, 'shield_reserve': 800})
+    _miner = Bot(Map(), 'Miner')
+    _miner.level = 33
+    for _leaving, _role, _mana, _bank, _slots, _buy in [
+            (True, 'shield', 361, 59323, 39, True), (False, 'shield', 361, 59323, 39, False),
+            (True, 'shield', 500, 59323, 39, False), (True, 'heal', 361, 59323, 39, False),
+            (True, 'shield', 361, 1000, 39, False), (True, 'shield', 361, 59323, 0, False)]:
+        _miner.mana_role = lambda: _role
+        _prep = {}
+        _visits = len(visits)
+        asyncio.run(W.credit_supplies(_miner, _miner, W.new_state([], {}), _mine, _prep, None, departure=_leaving))
+        eq((len(visits) - _visits, _prep.get('departure_shortfall')), (int(_buy), 139 if _buy else None),
+           'Act I departure check stays out of the patrol and respects resources')
+
     async def _low_once(io, record, stage):
         return (100, 80 if not _shops else 300)
 

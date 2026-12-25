@@ -707,7 +707,7 @@ def hunt_shop(shop, state, bot):
     return trip_shop
 
 
-async def credit_supplies(io, ex, state, t, record, dry):
+async def credit_supplies(io, ex, state, t, record, dry, *, departure=False):
     """the review of #832: a kill step hunts up to CREDIT_CAP, so it reads the bag between spawns as the level gate does and walks to the
     act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
     level 40 in the hunt (a full bag used to put that off to the next refill). -> (how, dry, held): how 'foot', else why the step ends"""
@@ -721,6 +721,16 @@ async def credit_supplies(io, ex, state, t, record, dry):
     record['held'] = list(held)   # the step's last field read (potion_flow)
     bot = bot_of(io)
     move = restock_move(held, gold_of(read.get('credit_bag')), dry, io.now(), getattr(bot, 'level', None), shield_bot(bot))
+    # Run 51830222107: 361 doses sufficed for a patrol but ran out crossing
+    # to the next hunt. Check the act target once before travel, never per spawn.
+    if departure and t.get('act_index') == 1 and not dry and shield_bot(bot):
+        missing = shop.get('mana_target', 0) - held[1]
+        bag = read.get('credit_bag') or {}
+        plain = POTION_TIERS['mana'][0]
+        if (missing >= RESTOCK_POTIONS and bag.get('slots', 0) > 0 and bag.get('free', 0) >= missing * plain[4]
+                and (gold_of(bag) or 0) >= GEAR_KEEP + missing * plain[3]):
+            move = 'trip'
+            record['departure_shortfall'] = missing
     first_gear = not dry and not state.get('gear_at') and gear_due(shop, state, bot)
     if move in ('health', 'shield'):
         return 'credit %s potions out' % move, dry, held
@@ -1734,7 +1744,7 @@ async def walk_foot(io, ex, state, region):
             if how == 'foot' and t.get('restock') and not t.get('shop') and io.alive():
                 # A last kill can level the bot just as it runs out. Check before crossing the next zone.
                 for _ in range(RESTOCK_TRIES):
-                    how, dry, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'))
+                    how, dry, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'), departure=True)
                     if how != 'foot' or not dry or not 0 < dry.get('failed', 0) < RESTOCK_TRIES or not io.alive():
                         break
             if how == 'foot' and t.get('shop') and not (prior and 'recovery' in supplies and not gate):

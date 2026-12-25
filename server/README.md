@@ -12420,6 +12420,9 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+At an Act I zone departure, a shield user checks the planned mana target separately from the patrol
+threshold. A deficit of 20 or more prompts a refill when the bag and funds cover the missing plain
+doses and the gold reserve. An unsuccessful previous trip keeps its normal retry rules.
 The offline replica snapshots the same-floor tiles in combat range in coordinate order.
 Each simulated step checks at most 81 tiles for approaching monsters and each kill checks at most 121.
 A temporary path failure at the optional Gambler is recorded under gear.blocked. The bot continues with

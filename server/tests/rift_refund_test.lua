@@ -392,7 +392,13 @@ do
 	local IL = ChaosInstanceLimits
 	local a = newPlayer(31, "Limits")
 	local run = openRun(a, {}, key)
-	local t0 = os.time()
+	local realTime = os.time
+	local t0 = realTime()
+	-- The exact seconds reported by /instances must use the same tick as the deadline.
+	os.time = function(date)
+		if date then return realTime(date) end
+		return t0
+	end
 	run.deadline = t0 + 400
 	RF._tick(run.slot, run.id)
 	eq(#a.msgs, 0, "limits: no warning at 400 s")
@@ -437,6 +443,7 @@ do
 	ok(okc and run2.ended and run2.state == "failed", "limits: staff close fails the rift")
 	eq(#keysOf(c), 0, "limits: no key back for a staff close")
 	eq(c.at.x, 50, "limits: back where the key was used")
+	os.time = realTime
 end
 
 print(string.format("rift_refund_test: %d checks, %d failed", checks, fails))

@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [ida às Minas Rachadas](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51830222107) o Mystic partiu com 361 doses de mana, gastou todas e fugiu no nível 33. Antes de atravessar para a próxima zona do Ato I, ele verifica a meta da viagem e o custo da reposição. A patrulha mantém o limite anterior. O teste de tempo restante das fendas usa o mesmo segundo para definir e consultar o prazo.
+
 - F1. Na simulação da ida a Thraxas, duas recusas a cada 23 chamadas de caminhada deixaram o bot a quatro casas do chefe em três das 23 variações. A última aproximação agora usa a mesma espera limitada por combate do restante da rota. Os três casos voltaram a alcançar o destino. A posição após a terceira tentativa também é conferida.
 
 - F1. A exploração, as viagens e a caminhada comum dos bots reconhecem rotas circulares e aceitam desvios por casas novas. Ao trocar de região, o planejador aceita a mesma distância final de uma casa usada pela caminhada. Isso evita até 40 chamadas ao mesmo destino. A campanha preserva interrupções perto dos NPCs e deixa de contar oscilações de posição, perda de leitura ou recuperação do mesmo nível como avanço. Em situação crítica, um grupo de cinco ou mais atacantes pode provocar mais um recuo pelo caminho já percorrido. A simulação com monstros alcançou os 270 destinos. A sobrevivência em combate ainda depende do teste em servidor.
