@@ -489,6 +489,8 @@ pub static ACTIONS: &[Action] = &[
     act(Updates, "Downloads no R2", "Ver", "r2-status").t(60).h("r2=on: o site oferece os pacotes pelo R2 da Cloudflare. access=ok: a chave salva abre o bucket."),
     act(Updates, "Downloads no R2", "Salvar", "r2-set {account} {bucket} {address}").p(R2_SET_P).t(120).h("A chave vai pelo stdin e fica só na VPS (/etc/chaos/r2.env, modo 600). Passo a passo: docs/SEGURANCA.md, seção 5.2."),
     act(Updates, "Downloads no R2", "Enviar pacotes", "r2-push").ask().t(3600).h("Envia os pacotes de Windows e Linux e troca o link do site depois de conferir. Cada atualização envia a versão nova sozinha."),
+    act(Updates, "Downloads no R2", "Enviar o jogo", "r2-game-push").ask().t(3600).h("Envia os arquivos grandes que o launcher e o atualizador baixam. O site passa a mandar esses pedidos para o R2. Cada publicação envia a versão nova sozinha."),
+    act(Updates, "Downloads no R2", "Jogo pela VPS", "r2-game-off").ask().t(60).h("O site volta a entregar os arquivos do jogo. O bucket não é apagado."),
     act(Updates, "Downloads no R2", "Desligar", "r2-off").ask().t(60).h("O site volta aos arquivos da VPS. O bucket não é apagado."),
     act(Updates, "Site e update do client", "Trocar os downloads", "update-downloads").ask().t(30),
     act(Updates, "Logs das atualizações", "Log do update do servidor", "update-log {n}").p(N_P).t(40),

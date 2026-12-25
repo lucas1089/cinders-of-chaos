@@ -2305,8 +2305,9 @@ final class CommandsTab {
         b.addView(now);
         b.addView(ui.help("Os pacotes do jogo para Windows e Linux saem do R2, o armazenamento da Cloudflare, e não da VPS. "
                 + "Preencha os campos, toque em Salvar e depois em Enviar pacotes. O site só troca o link depois de conferir "
-                + "o arquivo no endereço novo. A partir daí, cada atualização envia a versão nova sozinha. Os arquivos da "
-                + "VPS continuam lá: Desligar volta para eles. Passo a passo: docs/SEGURANCA.md, seção 5.2."), ui.gap(4));
+                + "o arquivo no endereço novo. A partir daí, cada atualização envia a versão nova sozinha. Enviar o jogo "
+                + "faz o mesmo com os arquivos do launcher e das atualizações. Os arquivos da VPS continuam lá: Desligar e "
+                + "Jogo pela VPS voltam para eles. Passo a passo: docs/SEGURANCA.md, seção 5.2."), ui.gap(4));
         int plain = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         TextInputLayout account = ui.field("ID da conta (Account ID)", "32 letras e números.", "", plain);
         TextInputLayout bucket = ui.field("Nome do bucket", "Ex.: chaos-downloads", "", plain);
@@ -2367,7 +2368,15 @@ final class CommandsTab {
         b.addView(id, ui.gap(4));
         b.addView(secret, ui.gap(4));
         b.addView(ui.evenRow(save, see), ui.gap(4));
+        MaterialButton gamePush = ui.primary("Enviar o jogo", R.drawable.ic_send);
+        gamePush.setOnClickListener(v -> a.confirm("Enviar os arquivos do jogo para o R2?", "São os arquivos grandes que o "
+                + "launcher e o atualizador baixam. A VPS envia tudo uma vez e depois só o que mudou. Os jogadores não "
+                + "precisam de versão nova.", "Enviar", false, () -> r2("game-push", 3600, now)));
+        MaterialButton gameOff = ui.secondary("Jogo pela VPS", 0);
+        gameOff.setOnClickListener(v -> a.confirm("Voltar o jogo para a VPS?", "O site volta a entregar os arquivos do "
+                + "launcher e das atualizações. O bucket não é apagado.", "Voltar", true, () -> r2("game-off", 60, now)));
         b.addView(ui.evenRow(push, off), ui.gap(4));
+        b.addView(ui.evenRow(gamePush, gameOff), ui.gap(4));
         add(c, 0).mirror(now);
     }
 
@@ -2379,7 +2388,10 @@ final class CommandsTab {
         result.running("Downloads no R2");
         a.ctlAction("r2-" + sub, seconds, f -> {
             if (f.ok) {
-                now.setText("Downloads: " + (f.raw.contains("r2=on") ? "pelo R2" : "pela VPS")
+                String was = sub.equals("status") ? "" : now.getText().toString();
+                boolean pack = f.raw.contains("r2=on") || !f.raw.contains("r2=") && was.contains("Downloads: pelo R2");
+                boolean game = f.raw.contains("game=on") || !f.raw.contains("game=") && was.contains("Jogo: pelo R2");
+                now.setText("Downloads: " + (pack ? "pelo R2" : "pela VPS") + " · Jogo: " + (game ? "pelo R2" : "pela VPS")
                         + (f.raw.contains("access=") ? " · Chave: " + (f.raw.contains("access=ok") ? "ok" : "sem acesso") : ""));
             }
             result.show("Downloads no R2", f);

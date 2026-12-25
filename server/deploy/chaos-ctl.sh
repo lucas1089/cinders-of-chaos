@@ -250,6 +250,10 @@
 #   r2-push                     sends the packages of the download folder, checks them at the public address, then the
 #                               downloads page links there; on from then: every update sends the new release
 #   r2-off                      the page links to the files of this machine again (they always stay there)
+#   r2-game-push                the big files of the published client update (launcher and in-game updater, O1139) to
+#                               the same bucket; the site then sends a request for one of them on to R2. On from then:
+#                               every publish sends the new version. r2-status: game=, game_version=, game_files=N/M
+#   r2-game-off                 the site sends those files itself again
 #   backups                     the newest database dumps and data archives (date, size, path)
 #   site-install                website/install_site.sh CHAOS_ENV CHAOS_SITE_ENV in the background (site-log)
 #   areas-publish [--pictures] [--rotate]
@@ -2381,6 +2385,7 @@ print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
       v=$(setting "$k" "")
       [ -z "$v" ] || penv+=("$k=$v")
     done
+    penv+=("CHAOS_R2_ENV=$(setting CHAOS_R2_ENV /etc/chaos/r2.env)")  # O1139
     penv+=("CHAOS_SERVER_DIR=$SERVER" "CHAOS_PAIR_KEY_DIR=${CHAOS_PAIR_KEY_DIR:-/etc/chaos/pair_keys}")  # O1126
     penv+=("CHAOS_ENV=$ENVFILE")  # publish_client_update.sh reads CHAOS_CLIENT_KEY from it (the blob key)
     mkdir -p "$(dirname "$PLOG")"
@@ -4030,11 +4035,21 @@ PY
       else echo "proxied=no"; fi
     fi
     ;;
-  r2-set|r2-status|r2-push|r2-off)
+  r2-set|r2-status|r2-push|r2-off|r2-game-push|r2-game-off)
     r2py="$REPO/server/deploy/r2_downloads.py"
     [ -f "$r2py" ] || die "no $r2py (CHAOS_REPO; update the server first)"
     r2dl=$(setting CHAOS_DL_DIR "$(setting CHAOS_SITE_DIR /var/www/chaos)/dl")
-    r2args=(--env "$(setting CHAOS_R2_ENV /etc/chaos/r2.env)" --dl "$r2dl" "${cmd#r2-}")
+    r2site=$(setting CHAOS_SITE_DIR /var/www/chaos)
+    r2args=(--env "$(setting CHAOS_R2_ENV /etc/chaos/r2.env)" --dl "$r2dl" --live "$r2site/updates/live")
+    if [ "$cmd" = r2-game-push ]; then
+      r2url=$(setting CHAOS_UPDATE_URL "")
+      if [ -z "$r2url" ]; then
+        r2host=$(sed -n 's/^CHAOS_SITE_URL=["'"'"']\{0,1\}https\{0,1\}:\/\/\([A-Za-z0-9.-]*\).*/\1/p' "$(setting CHAOS_SITE_ENV /etc/chaos/site.env)" 2>/dev/null | head -n 1)
+        [ -z "$r2host" ] || r2url="https://$r2host/updates/live/manifest.json"
+      fi
+      r2args+=(--url "$r2url")
+    fi
+    r2args+=("${cmd#r2-}")
     if [ "$cmd" = r2-set ]; then
       [ $# -eq 3 ] || die "r2-set ACCOUNT BUCKET ADDRESS (the Access Key ID and the Secret Access Key on stdin)"
       timeout 90 python3 -I "$r2py" "${r2args[@]}" -- "$@" || die "R2 was not set (the reason is above)"
@@ -4049,6 +4064,12 @@ PY
         die "update-running: an update or rollback is running (chaos-ctl.sh update-log)"
       fi
     fi
+    case $cmd in r2-game-*)
+      exec 9>>"$r2site/updates/.publish.lock" || die "no client update folder $r2site/updates (CHAOS_SITE_DIR)"
+      flock -n 9 || die "publish-running: a client update is being published (chaos-ctl.sh publish-log)"
+      python3 -I "$r2py" "${r2args[@]}" < /dev/null || die "$cmd failed: the site goes on sending the files R2 has not confirmed (the reason is above)"
+      exit 0 ;;
+    esac
     python3 -I "$r2py" "${r2args[@]}" < /dev/null || die "$cmd failed: the downloads page is as before (the reason is above)"
     ;;
   backups)

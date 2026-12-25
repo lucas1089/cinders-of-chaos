@@ -100,6 +100,7 @@
 #   CHAOS_UPDATE_URL      (empty)             the public manifest URL for the check (default: the package's own)
 #   CHAOS_SETUP_DIR       $CHAOS_SITE_DIR/download   where the launcher is also written as Cinders-of-Chaos-Setup.exe (+ .sha256)
 #   CHAOS_NATIVE_CHUNK    33554432            piece size in bytes of the chunk hashes of the launcher's big files (0 off, 1 to 128 MiB)
+#   CHAOS_R2_ENV          /etc/chaos/r2.env   Cloudflare R2 (O1139): with CHAOS_R2_GAME_ON=yes in it the big files go there too
 #   CHAOS_WORK_DIR        /var/tmp            where the work folder is made (needs about 4x the zip size free: the spr is split there)
 #   CHAOS_UPDATE_MIN_MB   50                  a smaller download is refused (an error page, a wrong asset)
 # Exit: 0 published (a failed web server check only warns), 1 refused or failed, nothing published.
@@ -128,6 +129,7 @@ UNITY_ASSET=${CHAOS_UPDATE_UNITY_ASSET:-CindersOfChaos-Unity-Windows.zip}
 UNITY_MIN_MB=${CHAOS_UPDATE_UNITY_MIN_MB:-20}
 UNITY_URL=${CHAOS_UPDATE_UNITY_URL:-}
 UNITY_PAIR_FROM=${CHAOS_UPDATE_UNITY_PAIR_FROM:-}
+R2_ENV=${CHAOS_R2_ENV:-/etc/chaos/r2.env}
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'publish: %s\n' "$*" >&2; exit 1; }
@@ -212,7 +214,8 @@ print(big['blob'])
 PY
 )
   if [ -n "$blob" ]; then
-    bcode=$(curl -sS -o /dev/null -D "$hdr" -w '%{http_code}' --max-time 30 -r 0-15 \
+    # -L: a file that Cloudflare R2 holds answers with a redirect there (O1139)
+    bcode=$(curl -sSL --proto-redir =https -o /dev/null -D "$hdr" -w '%{http_code}' --max-time 30 -r 0-15 \
       "${url%manifest.json}files/${blob:0:2}/$blob" 2>/dev/null || echo 000)
     cache=$(grep -i '^cache-control:' "$hdr" | tail -n 1 | tr -d '\r' | cut -d: -f2- | sed 's/^ *//')
     say "check: Range GET of the largest blob -> HTTP $bcode, Cache-Control: ${cache:-none}"
@@ -671,6 +674,17 @@ if [ -n "${CHAOS_SERVER_DIR:-}" ] && [ -n "$PKG_PACKAGE" ]; then
   gres=$(python3 -I "$REPO_DIR/server/deploy/chaos_guard_builds.py" add "$CHAOS_SERVER_DIR/config.lua" "$((10#$PKG_PACKAGE))") || gres=missing
   say "clientGuardBuilds: client build $PKG_PACKAGE: $gres"
   [ "$gres" != added ] || say "WARN: the running server accepts client build $PKG_PACKAGE only after its next restart"
+fi
+
+# O1139: the big files of this version on Cloudflare R2 too, when r2-game-push has switched it on. Until a file is there
+# (and when this fails) the site sends it itself, so players can update from the moment the manifest is in place
+if grep -qx 'CHAOS_R2_GAME_ON=yes' "$R2_ENV" 2>/dev/null; then
+  say "R2: sending the big files of version $NEWV"
+  if python3 -I "$REPO_DIR/server/deploy/r2_downloads.py" --env "$R2_ENV" --live "$LIVE" --url "${CHECK_URL:-$PKG_URL}" game-push < /dev/null 2>&1; then
+    say "R2: the client update comes from there"
+  else
+    say "WARN: R2 did not take every file (above): the site sends the others itself; chaos-ctl.sh r2-game-push tries again"
+  fi
 fi
 
 chk="skipped"

@@ -9,11 +9,20 @@ chaos-ctl.sh r2-set / r2-status / r2-push / r2-off and by the update (chaos_kit_
                                                  then writes that address into downloads.json (the page links to it)
   r2_downloads.py --env FILE --dl DIR off        takes the addresses out of downloads.json and switches the sending off;
                                                  the saved settings and the bucket stay
+  r2_downloads.py ... --live SITE/updates/live --url MANIFEST_URL game-push     the big files of the published client
+                                                 update (what the launcher and the game's updater download, O1139)
+  r2_downloads.py ... --live SITE/updates/live game-off     the site sends those files itself again
+
+game-push: every blob of 1 MB or more of LIVE/manifest.json goes to updates/files|native/xx/SHA256. One that the public
+address serves gets a mark, LIVE/.r2/SHA256, and LIVE/.htaccess sends a request for a marked blob on with a 302. A blob
+without a mark (a version published a moment ago) still comes from this machine, and so do the manifest and the small
+files. The launcher and the game follow the redirect and check size and SHA-256 as before. At the end the site itself is
+asked for one file: anything but that redirect takes the .htaccess away again.
 
 A file goes to winpkg-N/NAME, so a new release never meets an old copy in a cache. R2 compares what it got with the
 SHA-256 the request is signed with. The local file always stays: nothing here can leave the page without a download.
 Only winpkg-N/NAME of older releases is ever deleted (the release before stays for a rollback). No key is printed or put
-on a command line. Standard library only. Exit: 0 ok, 1 failed (the page is as before).
+on a command line. Standard library only. Exit: 0 ok, 1 failed (the page is as before, the site sends the files itself).
 """
 import argparse
 import datetime
@@ -23,6 +32,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import ssl
 import sys
 import tempfile
@@ -31,6 +41,7 @@ import xml.etree.ElementTree as ET
 
 NAMES = ('CindersOfChaos-Client-Windows.zip', 'CindersOfChaos-Client-Linux.tar.gz')
 TYPES = {'.zip': 'application/zip', '.gz': 'application/gzip'}
+GAME_MIN = 1024 * 1024  # a smaller blob is not worth the extra request
 MAX_PUT = 4995 * 1024 * 1024  # one request holds just under 5 GiB
 EMPTY = hashlib.sha256(b'').hexdigest()
 RULES = {
@@ -40,6 +51,7 @@ RULES = {
     'CHAOS_R2_KEY_ID': r'[0-9a-f]{32}',
     'CHAOS_R2_SECRET': r'[0-9a-f]{64}',
     'CHAOS_R2_ON': r'yes|no',
+    'CHAOS_R2_GAME_ON': r'yes|no',
 }
 
 
@@ -140,10 +152,11 @@ def why(status, body):
     return 'HTTP %d%s%s' % (status, ' ' + code if code else '', ': ' + hint if hint else '')
 
 
-def list_keys(cfg):
-    keys, token = [], None
+def list_keys(cfg, prefix='winpkg-'):
+    """{key: size} of the bucket under this prefix"""
+    keys, token = {}, None
     for _ in range(50):
-        q = {'list-type': '2', 'prefix': 'winpkg-'}
+        q = {'list-type': '2', 'prefix': prefix}
         if token:
             q['continuation-token'] = token
         status, body = request(cfg, 'GET', query=q)
@@ -154,7 +167,7 @@ def list_keys(cfg):
         except ET.ParseError:
             raise Failed('R2 answered no list') from None
         text = lambda e, n: next((c.text or '' for c in e if c.tag.rsplit('}', 1)[-1] == n), '')
-        keys += [text(e, 'Key') for e in root if e.tag.rsplit('}', 1)[-1] == 'Contents']
+        keys.update((text(e, 'Key'), int(text(e, 'Size') or 0)) for e in root if e.tag.rsplit('}', 1)[-1] == 'Contents')
         token = text(root, 'NextContinuationToken')
         if text(root, 'IsTruncated') != 'true' or not token:
             break
@@ -203,9 +216,192 @@ def public_check(cfg, key, size, tries=3):
 
 
 def need(cfg):
-    missing = [k for k in RULES if k != 'CHAOS_R2_ON' and k not in cfg]
+    missing = [k for k in RULES if not k.endswith('_ON') and k not in cfg]
     if missing:
         raise Failed('not set yet: r2-set')
+
+
+def switch(a, name, value):
+    cfg = read_env(a.env)
+    if cfg:
+        cfg[name] = value
+        write_env(a.env, cfg)
+
+
+# ---------------------------------------------------------------- the client update (O1139)
+BLOB = r'updates/(?:files|native)/([0-9a-f]{2})/([0-9a-f]{64})'
+HEAD = '# Client update files from Cloudflare R2 (O1139): written by r2_downloads.py game-push, removed by game-off\n'
+
+
+def load_game(live):
+    """(version, {folder/xx/sha256: size} of the big blobs) of the published manifest"""
+    try:
+        with open(os.path.join(live, 'manifest.json'), encoding='utf-8') as f:
+            m = json.loads(json.load(f)['payload'])
+        rows = [('files', f['blob'], f['blob_size']) for f in m['files']]
+        rows += [('native', f['sha256'], f['size']) for f in (m.get('native') or {}).get('files', [])]
+        blobs = {}
+        for folder, sha, size in rows:
+            if not re.fullmatch(r'[0-9a-f]{64}', sha):
+                raise ValueError(sha)
+            if int(size) >= GAME_MIN:
+                blobs['%s/%s/%s' % (folder, sha[:2], sha)] = int(size)
+        return int(m['version']), blobs
+    except FileNotFoundError:
+        raise Failed('no client update is published yet') from None
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Failed('cannot read the published manifest.json') from None
+
+
+def htaccess(live, address):
+    folder = os.path.realpath(live)
+    if not re.fullmatch(r'[A-Za-z0-9/._-]+', folder):
+        raise Failed('the site folder has a character the redirect cannot hold')
+    return (HEAD + '# https://%s\n' % address
+            + '<IfModule mod_rewrite.c>\n  RewriteEngine On\n  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$\n'
+            + '  RewriteCond "%s/.r2/$2" -f\n' % folder
+            + '  RewriteRule "^((?:files|native)/[0-9a-f]{2}/([0-9a-f]{64}))$" "https://%s/updates/$1" [R=302,L,E=CHAOS_R2:1]\n' % address
+            + '</IfModule>\n<IfModule mod_headers.c>\n  Header always set Cache-Control "no-store" env=CHAOS_R2\n</IfModule>\n')
+
+
+def own_htaccess(live):
+    """the text of our .htaccess, '' when there is none; a file of somebody else is never touched"""
+    try:
+        with open(os.path.join(live, '.htaccess'), encoding='utf-8') as f:
+            text = f.read()
+    except FileNotFoundError:
+        return ''
+    if not text.startswith(HEAD):
+        raise Failed('%s/.htaccess is not ours: nothing changed' % live)
+    return text
+
+
+def redirect_off(live):
+    if own_htaccess(live):
+        os.unlink(os.path.join(live, '.htaccess'))
+
+
+def marks(live):
+    try:
+        return {n for n in os.listdir(os.path.join(live, '.r2')) if re.fullmatch(r'[0-9a-f]{64}', n)}
+    except FileNotFoundError:
+        return set()
+
+
+def site_check(url, address, blob):
+    """the site answers a request for this blob with the redirect"""
+    m = re.fullmatch(r'https?://([A-Za-z0-9.-]+(?::[0-9]+)?)(/[A-Za-z0-9/._-]*/)manifest\.json', url or '')
+    if not m:
+        raise Failed('the public address of the client update is not known (CHAOS_UPDATE_URL)')
+    con = connect(m.group(1), 30)
+    try:
+        con.request('GET', m.group(2) + blob, headers={'Host': m.group(1), 'Range': 'bytes=0-0', 'User-Agent': 'chaos-check'})
+        r = con.getresponse()
+        if r.status == 302 and r.getheader('Location') == 'https://%s/updates/%s' % (address, blob):
+            return
+        last = 'HTTP %d' % r.status
+    except (OSError, http.client.HTTPException) as e:
+        last = type(e).__name__
+    finally:
+        con.close()
+    raise Failed('the site did not send the request on to R2 (%s; it needs Apache with mod_rewrite)' % last)
+
+
+def cmd_game_push(a):
+    cfg = read_env(a.env)
+    need(cfg)
+    version, blobs = load_game(a.live)
+    if not blobs:
+        raise Failed('the published client update has no big file')
+    address, mdir = cfg['CHAOS_R2_ADDRESS'], os.path.join(a.live, '.r2')
+    rules = htaccess(a.live, address)
+    old = own_htaccess(a.live)
+    if old and old != rules:  # another address: its marks say nothing about this one
+        redirect_off(a.live)
+        shutil.rmtree(mdir, ignore_errors=True)
+    before = list_keys(cfg, 'updates/')
+    os.makedirs(mdir, mode=0o755, exist_ok=True)
+    os.chmod(mdir, 0o755)
+    have, sent = marks(a.live), 0
+    for blob, size in sorted(blobs.items()):
+        sha, key, mark = blob[-64:], 'updates/' + blob, os.path.join(mdir, blob[-64:])
+        if before.get(key) != size:
+            if sha in have:
+                os.unlink(mark)
+                have.discard(sha)
+            with open(os.path.join(a.live, blob), 'rb') as src:
+                if os.fstat(src.fileno()).st_size != size:
+                    raise Failed('%s is not the file of the manifest (its size differs)' % blob)
+                if size > MAX_PUT:
+                    raise Failed('%s is too large for one upload' % blob)
+                status, body = request(cfg, 'PUT', key, headers={
+                    'content-type': 'application/octet-stream', 'content-length': str(size),
+                    'cache-control': 'public, max-age=31536000, immutable'}, body=src, payload=sha)
+            if status != 200:
+                raise Failed('%s was not taken: %s' % (blob, why(status, body)))
+            sent += 1
+            print('sent %d bytes: %s' % (size, blob[:-52]), flush=True)
+        public_check(cfg, key, size)
+        if sha not in have:
+            with open(mark, 'w'):
+                pass
+            os.chmod(mark, 0o644)
+            have.add(sha)
+    if own_htaccess(a.live) != rules:
+        write_file(os.path.join(a.live, '.htaccess'), rules, 0o644)
+    try:
+        site_check(a.url, address, max(blobs, key=blobs.get))
+    except Failed:
+        redirect_off(a.live)
+        raise
+    switch(a, 'CHAOS_R2_GAME_ON', 'yes')
+    print('game=on')
+    print('game_version=%d' % version)
+    print('game_files=%d/%d' % (len(blobs), len(blobs)))
+    print('game_mb=%d' % (sum(blobs.values()) // 1048576))
+    print('sent=%d' % sent)
+    # the version before stays for players in the middle of its download; what is older goes
+    state = os.path.join(mdir, 'state.json')
+    try:
+        with open(state, encoding='utf-8') as f:
+            s = json.load(f)
+        prev = s['blobs'] if s['version'] != version else s['prev']
+        prev = [b for b in prev if re.fullmatch(BLOB, 'updates/' + b)]
+    except (OSError, ValueError, KeyError, TypeError):
+        prev = []
+    write_file(state, json.dumps({'version': version, 'blobs': sorted(blobs), 'prev': prev}) + '\n', 0o644)
+    keep = set(blobs) | set(prev)
+    for sha in have - {b[-64:] for b in keep}:
+        os.unlink(os.path.join(mdir, sha))
+    gone = 0
+    for key in before:
+        if re.fullmatch(BLOB, key) and key[len('updates/'):] not in keep:
+            gone += request(cfg, 'DELETE', key)[0] in (200, 204)
+    print('removed=%d' % gone)
+
+
+def cmd_game_off(a):
+    redirect_off(a.live)
+    shutil.rmtree(os.path.join(a.live, '.r2'), ignore_errors=True)
+    switch(a, 'CHAOS_R2_GAME_ON', 'no')
+    print('game=off')
+    print('the site sends the files of the client update itself again; the bucket was not touched')
+
+
+def game_status(a, cfg):
+    on = False
+    try:
+        on = bool(own_htaccess(a.live))
+        version, blobs = load_game(a.live)
+        have = marks(a.live) if on else set()
+        print('game=%s' % ('on' if on else 'off'))
+        print('game_version=%d' % version)
+        print('game_files=%d/%d' % (sum(1 for b in blobs if b[-64:] in have), len(blobs)))
+        print('game_mb=%d' % (sum(blobs.values()) // 1048576))
+    except Failed as e:
+        print('game=%s' % ('on' if on else 'off: %s' % e))
+    if not on and cfg.get('CHAOS_R2_GAME_ON') == 'yes':
+        print('game_note=switched on, but the last sending failed: r2-game-push tries again')
 
 
 # ---------------------------------------------------------------- commands
@@ -251,6 +447,8 @@ def cmd_status(a):
         print('access=%s' % e)
     print('release=%d' % release)
     print('links=%d/%d' % (sum(1 for f in files.values() if f.get('url')), len(files)))
+    if a.live:
+        game_status(a, cfg)
 
 
 def cmd_push(a):
@@ -283,8 +481,7 @@ def cmd_push(a):
     for name, url in urls.items():
         d['files'][name]['url'] = url
     save_list(a.dl, d)
-    cfg['CHAOS_R2_ON'] = 'yes'
-    write_env(a.env, cfg)
+    switch(a, 'CHAOS_R2_ON', 'yes')
     print('r2=on')
     print('release=%d' % release)
     print('links=%d/%d' % (len(urls), len(files)))
@@ -304,10 +501,7 @@ def cmd_off(a):
             for f in files.values():
                 f.pop('url', None)
             write_file(os.path.join(a.dl, name), json.dumps(d, separators=(',', ':'), ensure_ascii=False) + '\n', 0o644)
-    cfg = read_env(a.env)
-    if cfg:
-        cfg['CHAOS_R2_ON'] = 'no'
-        write_env(a.env, cfg)
+    switch(a, 'CHAOS_R2_ON', 'no')
     print('r2=off')
     print('the page links to the files of this machine again; the bucket was not touched')
 
@@ -315,19 +509,23 @@ def cmd_off(a):
 def main(argv, stdin=sys.stdin):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--env', required=True)
-    p.add_argument('--dl', required=True)
+    p.add_argument('--dl', default='')
+    p.add_argument('--live', default='')
+    p.add_argument('--url', default='')
     sub = p.add_subparsers(dest='cmd', required=True)
     s = sub.add_parser('set')
     for n in ('account', 'bucket', 'address'):
         s.add_argument(n)
-    for n in ('status', 'push', 'off'):
+    for n in ('status', 'push', 'off', 'game-push', 'game-off'):
         sub.add_parser(n)
     a = p.parse_args(argv)
+    if not (a.live if a.cmd.startswith('game-') else a.dl):
+        p.error('%s needs %s' % (a.cmd, '--live' if a.cmd.startswith('game-') else '--dl'))
     try:
         if a.cmd == 'set':
             cmd_set(a, stdin)
         else:
-            {'status': cmd_status, 'push': cmd_push, 'off': cmd_off}[a.cmd](a)
+            {'status': cmd_status, 'push': cmd_push, 'off': cmd_off, 'game-push': cmd_game_push, 'game-off': cmd_game_off}[a.cmd](a)
     except (Failed, OSError) as e:
         print('r2: %s' % e, file=sys.stderr)
         return 1

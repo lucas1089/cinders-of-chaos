@@ -123,7 +123,8 @@ Guarde uma lista das portas necessárias, com a finalidade de cada uma.
 - [x] **Dono:** levar os dois pacotes de instalação para o R2 (decidido em 25/12/2026).
 - [x] **Claude:** comandos e botão no app para o R2 (O1138).
 - [ ] **Dono:** os passos abaixo.
-- [ ] Levar as atualizações do launcher e do jogo para o R2. É de lá que vem a maior parte do peso.
+- [x] **Claude:** arquivos do launcher e das atualizações do jogo no R2 (O1139). É de lá que vem a maior parte do peso.
+- [ ] **Dono:** o passo 8 abaixo.
 
 **Downloads fora da VPS (estudo de 25/12/2026)**
 
@@ -132,7 +133,7 @@ A nuvem laranja sozinha não tira os downloads da VPS:
 - Os arquivos de atualização não têm extensão, e a Cloudflare só guarda sozinha os tipos da lista dela.
 - Um volume de sprites pode chegar a 1 GB, acima do mesmo limite.
 
-**Passos do dono para os dois pacotes**
+**Passos do dono**
 
 1. Na Cloudflare, abra R2 e ative o serviço. Ela pode pedir um cartão, mesmo para usar só a parte grátis.
 2. Crie um bucket, por exemplo `chaos-downloads`, na localização automática.
@@ -144,12 +145,19 @@ A nuvem laranja sozinha não tira os downloads da VPS:
    A chave é testada antes de ser gravada. Precisa do APK novo.
 6. Toque em Enviar pacotes. O site só troca o link depois de conferir cada arquivo no endereço novo.
 7. Abra a página de downloads e baixe um pacote para conferir.
+8. No mesmo cartão, toque em Enviar o jogo. Depois toque em Ver: deve aparecer `game=on`. Instale o jogo pelo launcher
+   uma vez para conferir. Cada publicação do cliente envia a versão nova sozinha.
 
 Pelo shell: `sudo chaos-ctl.sh r2-set CONTA BUCKET dl.seudominio.com`, com a chave na entrada, e depois
-`sudo chaos-ctl.sh r2-push`. Para voltar aos arquivos da VPS: Desligar, ou `sudo chaos-ctl.sh r2-off`.
+`sudo chaos-ctl.sh r2-push` e `sudo chaos-ctl.sh r2-game-push`. Para voltar aos arquivos da VPS: Desligar e Jogo pela VPS,
+ou `sudo chaos-ctl.sh r2-off` e `sudo chaos-ctl.sh r2-game-off`.
 
-**O que ainda sai da VPS.** Com o instalador do launcher publicado, o cartão do Windows oferece esse instalador, e não o
-pacote. O launcher baixa o jogo inteiro de `updates/live` no site. Por isso o maior alívio vem do segundo passo, abaixo.
+**Como funciona.** O launcher e o jogo continuam pedindo os arquivos ao site. O site manda para o R2 o pedido de cada
+arquivo que já foi conferido lá. Funciona com os clientes que já estão com os jogadores. Precisa de Apache.
+
+**O que ainda sai da VPS.** O instalador do launcher, a lista assinada da versão e os arquivos com menos de 1 MB.
+
+**Se o R2 sair do ar.** Os downloads falham até você tocar em Desligar e em Jogo pela VPS. Quem já está jogando não é afetado.
 
 Recomendação do estudo: guardar os arquivos no R2, o armazenamento da Cloudflare, com um endereço próprio como `dl.seudominio.com`.
 - Custo: a saída de dados não é cobrada. São grátis 10 GB guardados e 10 milhões de leituras por mês. Os pacotes
@@ -157,8 +165,7 @@ Recomendação do estudo: guardar os arquivos no R2, o armazenamento da Cloudfla
   US$ 0,0185 em assinaturas abertas a partir de 1º de janeiro de 2027. As antigas mudam em 15 de março de 2027.
 - Endereço: usar um domínio próprio. O endereço `r2.dev` é só para testes e tem limite de velocidade.
 - Primeiro passo: os dois pacotes de instalação, prontos acima.
-- Segundo passo: as atualizações. O atualizador do jogo já aceita outro endereço no manifesto assinado, e o launcher
-  segue um redirecionamento do site. Talvez não precise de versão nova do launcher. O manifesto continua no site.
+- Segundo passo: os arquivos do launcher e das atualizações, prontos acima.
 - A assinatura e a conferência de cada arquivo não mudam. Uma cópia trocada no R2 é recusada pelo cliente.
 
 Fontes: [preços do R2](https://developers.cloudflare.com/r2/pricing/),

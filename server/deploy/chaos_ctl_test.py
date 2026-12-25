@@ -6664,10 +6664,12 @@ def test_r2():
                     'sys.exit(1 if "bad" in sys.argv else 0)\n')
         env = dict(os.environ, CHAOS_CTL_NO_SUDO='1', CHAOS_REPO=repo, CHAOS_SERVER_DIR=tmp, CHAOS_DL_DIR=dl, CHAOS_KIT_STATE=kst,
                    CHAOS_ENV=os.path.join(tmp, 'none.env'), CHAOS_R2_ENV=os.path.join(tmp, 'r2.env'),
-                   CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'))
+                   CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_SITE_DIR=os.path.join(tmp, 'www'), CHAOS_SITE_ENV=os.path.join(tmp, 'site.env'))
         env.pop('SUDO_USER', None)
+        env.pop('CHAOS_UPDATE_URL', None)
         run = lambda *a, stdin='': subprocess.run(['bash', SCRIPT] + list(a), env=env, input=stdin, capture_output=True, text=True, timeout=60)
-        base = 'args=--env %s/r2.env --dl %s ' % (tmp, dl)
+        base = 'args=--env %s/r2.env --dl %s --live %s/www/updates/live ' % (tmp, dl, tmp)
         r = run('r2-set', 'acc', 'bucket', 'dl.example.org', stdin='key secret\n')
         check(r.returncode == 0 and base + 'set -- acc bucket dl.example.org\nstdin=11\n' == r.stdout, 'r2-set: ' + r.stdout + r.stderr)
         check(run('r2-set', 'acc', 'bucket', 'bad').returncode != 0, 'r2-set: a failure is an error')
@@ -6681,6 +6683,20 @@ def test_r2():
             fcntl.flock(lock, fcntl.LOCK_EX)
             r = run('r2-push')
             check(r.returncode != 0 and 'update-running' in r.stderr and run('r2-status').returncode == 0, 'r2-push waits for no update: ' + r.stderr)
+        # the client update (O1139): the site's own address, and never beside a publish
+        check(run('r2-game-push').returncode != 0, 'r2-game-push without a site')
+        os.makedirs(os.path.join(tmp, 'www', 'updates'))
+        with open(os.path.join(tmp, 'site.env'), 'w') as f:
+            f.write('CHAOS_SITE_URL="https://www.example.org/"\n')
+        r = run('r2-game-push')
+        check(r.returncode == 0 and r.stdout.startswith(base + '--url https://www.example.org/updates/live/manifest.json game-push\n'),
+              'r2-game-push: ' + r.stdout + r.stderr)
+        r = run('r2-game-off')
+        check(r.returncode == 0 and r.stdout.startswith(base + 'game-off\n'), 'r2-game-off: ' + r.stdout + r.stderr)
+        with open(os.path.join(tmp, 'www', 'updates', '.publish.lock'), 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            r = run('r2-game-push')
+            check(r.returncode != 0 and 'publish-running' in r.stderr, 'r2-game-push beside a publish: ' + r.stderr)
 
 
 def test_oauth():
