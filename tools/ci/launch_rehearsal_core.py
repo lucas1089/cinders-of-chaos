@@ -17,13 +17,16 @@ Observations of one run are JSON: {"facts": {...}, "samples": [{"at": s, "fake":
 
 usage (the shell tool):
   launch_rehearsal_core.py launch --server DIR                           the launch "YYYY-MM-DD HH:MM", or exit 3 while it is open
+  launch_rehearsal_core.py setlaunch --server DIR --date "YYYY-MM-DD HH:MM"   write a rehearsal date into the launch_config.lua
+                                                                          of DIR, the throwaway checkout of the workflow only
   launch_rehearsal_core.py plan --server DIR [--save-time HH:MM]         the runs, one TSV line each
   launch_rehearsal_core.py startline LOG | logfacts LOG                  JSON facts of a server log, numbers only
   launch_rehearsal_core.py setfact FILE KEY JSON                         add a fact to an observation file
   launch_rehearsal_core.py creator-instants --server DIR                 four unix times at the edges of the creator window
   launch_rehearsal_core.py lcfacts < launch_check.py --json              {check name: OK | WARN | FAIL}
   launch_rehearsal_core.py decide --server DIR --obs DIR --report FILE   one OK / FAIL line per check, report, exit code
-Lua 5.1 / LuaJIT readers are the tolerant ones of launch_check.py; this file only reads.
+Lua 5.1 / LuaJIT readers are the tolerant ones of launch_check.py; this file only reads,
+but for setlaunch.
 """
 import datetime
 import json
@@ -78,6 +81,24 @@ def read_launch(server):
     if c['launch'] is None:
         raise ValueError('launch_config.lua: launch = "%s" is neither "open" nor a date' % c['raw'])
     return c
+
+
+def set_launch(server, date):
+    """Writes a rehearsal date over the one launch value of the server folder (the workflow's throwaway checkout: the owner's
+    value in the repository stays as it is). Refuses anything but a date the readers take back."""
+    if not re.fullmatch(r'\d{4}-\d\d-\d\d \d\d:\d\d', date or ''):
+        raise ValueError('the rehearsal date is not "YYYY-MM-DD HH:MM"')
+    path = os.path.join(_cfg_dir(server), LC.LAUNCH_FILE)
+    with open(path, encoding='utf-8', newline='') as f:
+        text = f.read()
+    new, n = re.subn(r'(?m)^([ \t]*launch[ \t]*=[ \t]*")[^"\n]*(")', lambda m: m.group(1) + date + m.group(2), text)
+    if n != 1:
+        raise ValueError('launch_config.lua has %d launch lines, not one' % n)
+    if LC.read_launch_config(new)['launch'] is None:
+        raise ValueError('the rehearsal date "%s" is no date the game reads' % date)
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(new)
+    return read_launch(server)
 
 
 def _need(value, what):
@@ -534,6 +555,9 @@ def main(argv):
 def run_command(cmd, rest, opt):
     if cmd == 'launch':
         print(LC.fmt(read_launch(opt('--server'))['launch']))
+        return 0
+    if cmd == 'setlaunch':
+        print(LC.fmt(set_launch(opt('--server'), opt('--date'))['launch']))
         return 0
     if cmd == 'plan':
         b = read_boundaries(opt('--server'))

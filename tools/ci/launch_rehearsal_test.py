@@ -159,6 +159,27 @@ class Boundaries(unittest.TestCase):
                 C.read_boundaries(make_server(bad))
             self.assertNotIsInstance(cm.exception, C.LaunchOpen, bad)
 
+    def test_a_rehearsal_date_is_written_over_open(self):
+        """setlaunch of the workflow: only the one value moves, a wrong date changes nothing."""
+        path = os.path.join(SERVER_OPEN, 'data', 'scripts', 'chaos', 'launch_config.lua')
+        with open(path) as f:
+            before = f.read()
+        try:
+            for bad in ('', 'open', '2031-02-30 15:00', '2031-03-14', '2031-03-14 15:00", x = "1', None):
+                with self.assertRaises(ValueError, msg=bad):
+                    C.set_launch(SERVER_OPEN, bad)
+                with open(path) as f:
+                    self.assertEqual(f.read(), before, bad)
+            self.assertEqual(C.set_launch(SERVER_OPEN, EXAMPLE_LAUNCH)['launch'], D(2031, 3, 14, 15, 0))
+            with open(path) as f:
+                after = f.read()
+            moved = [(a, b) for a, b in zip(before.split('\n'), after.split('\n')) if a != b]
+            self.assertEqual(len(moved), 1)
+            self.assertEqual(moved[0][1], moved[0][0].replace('"open"', '"%s"' % EXAMPLE_LAUNCH))
+        finally:
+            with open(path, 'w') as f:
+                f.write(before)
+
     def test_dates_follow_the_one_value(self):
         """Another launch value moves every boundary with it, by the documented offsets and the lengths of the configs."""
         b = C.read_boundaries(make_server('2032-01-09 12:00'))
