@@ -49294,6 +49294,8 @@ buy, enter and offer refused while it runs, PATHS_HUNT seconds of hunting, the p
 by `paths expire path`, the monsters back to their health, the gold an hour within `gold_faucets_balance_config.lua` `limit` x the curve (the coffer taken out),
 a second offer with a new seed, a lapsed offer (`paths expire offer`) not sold, a second path left (`end` why "left").
 Proof: a PASS needs PATHS_PROOF_KILLS (5) kills on the path, one of its monsters read with the health factor and read again after the end.
+The hunt lasts at least PATHS_HUNT_MIN (125) seconds, so the gold an hour is judged (from PATHS_GOLD_MIN_S, 120), and stops with monsters of the path in
+sight (live run 2026-12-25: 8 kills in 15 to 42 s, no gold judged, and a Mystic had left no monster to read; O1134).
 A path that ends during the hunt (the bot died, or left the area) is a FAIL.
 O971 (live run 2026-12-11, SKIP "the hunt's spawn was empty"): the bot stood 240 s in the hunt's camp, because the v62 guide looked for monsters in the
 8 x 6 window round the bot only. Helper v63 searches the whole area (every floor of its box) and walks to the nearest monster on the bot's floor;
