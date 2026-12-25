@@ -8998,6 +8998,8 @@ vocation; `needlearn="0"`, so existing characters have it at the next login afte
   a portal on the first free tile around the caster (`fieldOffsets`, action id 47810) leading to the temple of the character's town, and a return
   portal on the first free tile in rings 1..4 around the temple (action id 47811) leading to the exact tile of the cast (a creature standing there
   moves the arrival to the nearest free tile). Tiles must be walkable, no house, floor change, teleport, field or creature; two pairs never share a tile.
+  No portal opens on a door, open or closed, and a tile right in front of a door is taken only when no other is free (`K.pickClearSpot`,
+  player report 9: the return portal in the temple's open door closed the way out). `tests/townportal_doors_test.lua` casts on a fake map.
 - **Cooldown:** 60 s from the moment the portal opens (storage `7101601` = os.time of the next cast, plus the spell cooldown condition so the action
   bar shows it). A refused or interrupted cast costs nothing.
 - **Lifetime:** 5 min (`portalMinutes`, checked by a 2 s think), or when the owner steps through the return portal. A new cast closes the old pair first.
@@ -47840,6 +47842,17 @@ Bonebeast, Lancer Beetle, Stone Golem and Worker Golem. None of them is in an ea
 - **Audits.** `audit_shared_looks.py`, `audit_idle_looks.py` and `gen_bounty_pool.py` read the map at pair 122 (no shared look, every
   look moves while it stands, none crowded; the pool generator turns a new look back).
 - **Tests**: `tools/install_monster_donor2_looks_test.py`, `client/tools/sprites/gen_donor2_monsters_test.py`.
+
+## Slagborers and Vharzul redrawn (O1135) (`data/monster/monster_redraw_looks.csv`, install step `monsterredrawlooks`, client pair 124)
+
+Owner 2026-12-24: "Aprovar os três". The Slagborer, the Slagborer Queen and Vharzul the Verdant Eye wear the outfits 3796-3798 of client pair
+124 (client/MANIFEST.md "Pair 124"). Stats, spawns and loot stay.
+
+- **Step.** `tools/install_monster_redraw_looks.py` (install_all step `monsterredrawlooks`, right after `monsterdonor2looks`, the same code
+  with its own map): only at config.lua `chaosClientPair >= 124` (`client_pair.PAIR_REDRAW`) the monster files and the rows of the
+  installed bounty pool, the boss row too, move to the new look. Below the pair a WARNING line and nothing written.
+- **Audits.** `audit_shared_looks.py`, `audit_idle_looks.py`, `gen_bounty_pool.py` and `tools/ci/check_content.py` read the map at pair 124.
+- **Tests**: `tools/install_monster_redraw_looks_test.py`.
 
 ## Magic and smoke effects on the feet (O917) (`data/lib/chaos_magic_fx.lua`, `data/lib/chaos_smoke_fx.lua`, client pair 115)
 
