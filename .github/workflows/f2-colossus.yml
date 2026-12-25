@@ -1,5 +1,5 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 Colossus Rebound - four diagonals
+name: F2 Colossus Rebound - blue heater shield
 on:
   push:
     branches: [media/colossus-rebound-192365d]
@@ -110,7 +110,7 @@ jobs:
           # the server (mariadb-server: the private database of the run; numpy and luajit: install step contentareas) and the client
           # (rmlui-client.yml and client/LINUX.md libraries, Xvfb with Mesa software GL, ffmpeg, file, xz)
           sudo apt-get install -y -qq --no-install-recommends \
-            mariadb-server mariadb-client python3-numpy luajit \
+            mariadb-server mariadb-client python3-numpy python3-pil luajit \
             ninja-build cmake g++ git pkg-config file xz-utils patch \
             libboost-system-dev libboost-filesystem-dev libluajit-5.1-dev libphysfs-dev libssl-dev libzip-dev zlib1g-dev libbz2-dev \
             libglew-dev libgl1-mesa-dev libglu1-mesa-dev libegl-dev libx11-dev libxrandr-dev libopenal-dev libvorbis-dev libogg-dev \
@@ -176,6 +176,8 @@ jobs:
           cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C things
           test -f things/Tibia.dat
           test -f things/Tibia.spr
+          python3 -I chaos/client/tools/sprites/colossus_preview.py things/Tibia.dat things/Tibia.spr shield.spr
+          mv shield.spr things/Tibia.spr
           # the dat must be the pair the server step records (client_pair.py PAIR_ASSETS)
           want=$(python3 -I chaos/server/tools/client_pair.py assets-md5)
           have=$(md5sum things/Tibia.dat | cut -d' ' -f1)

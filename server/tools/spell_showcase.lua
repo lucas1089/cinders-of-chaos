@@ -172,6 +172,12 @@ local function reset()
 end
 
 local function setup(player, id, direction)
+	-- Candidate only on the disposable stage. Use the one-tile shield at its own origin.
+	if id == 268 then
+		if not ChaosNewSpellFx then dofile("data/lib/chaos_new_spell_fx.lua") end
+		ChaosNewSpellFx.packArt().missiles.nsf_warrior_shield = nil
+		assert(ChaosNewSpellFx.missile("nsf_warrior_shield").id == 366)
+	end
 	if owner ~= classKey(player) then
 		reset()
 		owner, home = classKey(player), filmRoom()
