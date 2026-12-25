@@ -31,30 +31,35 @@ xwhhhhhhhhhbbbbbbbbbbbbbbbbbbbx
 ......xxxxxxxxxxxxxxxxxxxxx....
 """
 FALCON = """
-x.............................x
-xx...........................xx
-xfx.........................xfx
-xcfx.......................xfcx
-xacfxx...................xxfcax
-.xacffxxx.............xxxffcax.
-xxdcccfifxx...xxx...xxfifcccdxx
-.xxdaccffifxxxfifxxxfiffccadxx.
-..xxdaaccfffcfififcfffccaadxx..
-.xccxddaccccfifififccccaddxccx.
-..xxfxddaaacfiifiiifcaaaddxfxx..
-....xxxdadacfcccccfcaadadxxx....
-...xxffxdxxacdddddcaxxdxffxx....
-.....xxxxxxddsssssddxxxxxx.....
-.......xxxdshbbbbhbsdxxx.......
-........xxdsxxxxxxxsdxx........
-........xifxyxoyoxyxfix........
-........xiiixxxyxxxiiix........
-........xxiifxyyyxfiixx........
-.........xxifxoyoxfixx.........
-.........xyxxxoxoxxxyx.........
-........xyoyx.xox.xyoyx........
-........xyxyx..x..xyxyx........
-........x..x.......x..x........
+...xx
+...xfxx
+...xifffxx
+..xxcfiiffxx
+..xfaccfiiffxx
+..xxfcaccfiiffxx
+...xcfcacccfiiffxx
+...xxafcaccocfiiffx
+....xcafcaaccocfiffx
+....xxcafcaccoccfifx
+.....xdcaafcaccoocffx
+.....xxdcaaccacccocfx
+xx.....xxdaaccacccccxx..xxxxx
+xifxxx..xxddaacaccacaxxdsbbhsxx
+.xccffxxxxssddaacacaxdsbhhhbbbx
+..xddcccbbsbbssdaaxdsbhbbbbsssx
+.xifccddssbbhhbssdsshbbbbdddddx
+.xccddxxdsmmiiimmbbbiissdxyxxox
+.xddxx..xxmiiciiiiiifiiidxxxyyox
+..xx......xmciiiciciifiiidixxyox
+...........xxmmciiiiciiidiiixox
+.............xxmiiiciiiidiix.x
+...............xxmmifiiiixx
+.................xxmmxxix
+..................xoyx.xx
+..................xyoyxx
+.................xoyxyoyx
+.................xyxxxxyx
+..................x.....x
 """
 BONE = """
 ...................xxxxx
@@ -112,14 +117,16 @@ def tile(rows):
 
 def records(dat):
     out = {}
-    for idx, art in [(365,[IRON]),(378,[FALCON]),(398,[BONE,SKULL])]:
+    for idx, art in [(365,[IRON]),(378,[FALCON,FALCON]),(398,[BONE,SKULL])]:
         m = dat.missiles[idx-1]
         print('F2',idx,m,flush=True)
         assert m.id == idx and m.w == m.h == m.layers == 1 and m.phases >= len(art)
         for phase, rows in enumerate(art):
             sid = m.sprites[sprite_index(m,0,0,phase=phase)]
             assert sid and sid not in out, (idx,phase,sid)
-            out[sid]=tile(rows)
+            # Phase 0 faces east, phase 1 faces west. Mirror around the tile centre.
+            cel = tile(rows)
+            out[sid] = np.fliplr(cel).copy() if idx == 378 and phase == 1 else cel
     for group in (dat.items,dat.outfits,dat.effects,dat.missiles):
         for obj in group:
             if group is dat.missiles and obj.id in (365,378,398):

@@ -37,7 +37,7 @@
 +        const int drift = hawk ? (xPattern == 0 ? unit : xPattern == 2 ? -unit : 0) : 0;
 +        const int height = int(unit * 1.85f * (1.f - t*t));
 +        const Point pos = dest + m_delta + Point(int(drift * (1.f-t)), -height);
-+        animType->draw(pos, 0, 0, 0, 0, 0, color, lightView);
++        animType->draw(pos, 0, 0, 0, 0, hawk && drift > 0 ? 1 : 0, color, lightView);
 +        return;
 +    }
 +    if (m_id == 398 && animType->getAnimationPhases() >= 2) {
