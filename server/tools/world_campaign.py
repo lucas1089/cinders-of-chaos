@@ -70,7 +70,7 @@ SPAWN_ROW_MAX = 60             # monsters of one spawn row (areaplan/schema.json
 DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under this: the zone's packs grow (phase 2;
 DENSITY_PASSES = 3            # at most this many growth passes
 DENSITY_GOAL = 3.9            # audit_hunts.py SPARSE 3.0, PACKED 6.0) to about this
-LANDING_CLEAR = 7             # O1188: no monster of a zone stands this close (either axis) to where a stair sets a player
+LANDING_CLEAR = 7             # O1187: no monster of a zone stands this close (either axis) to where a stair sets a player
                               # down: half the client's screen of 15 x 11 (area_plan_core.SCREEN), so no arrival is met
 STEP_CEILING = 1.9            # a zone's monsters below this x the level of the zone before (the danger step is 2.0)
 ZONE_MAX = 30                 # the middle room, the arena and the ruins' square of a campaign zone: at most this many tiles
@@ -881,7 +881,7 @@ def landing_crowd(res):
 
 
 def clear_landings(res):
-    """O1188: the packs round the landings of the stairs go to the open ground of the same floor that is farthest from every
+    """O1187: the packs round the landings of the stairs go to the open ground of the same floor that is farthest from every
     other pack, so a player who comes down or up has a screen of peace and the zone keeps its monsters. A floor with no
     such ground keeps the pack where it was and the audit says so. -> packs moved"""
     ends = landings_of(res)
@@ -2493,7 +2493,7 @@ def ground_spawns(areas, tiles, walk, reached, ways=()):
                 t = (s['x'] + dx, s['y'] + dy, s['z'])
                 if t not in good or t in ways or t in taken - mine or tiles[t]['flags'] & PC.FLAG_PZ:
                     continue
-                if near_landing(t, ends, LANDING_CLEAR + 1):    # O1188: the pack's other monsters stand a tile round it
+                if near_landing(t, ends, LANDING_CLEAR + 1):    # O1187: the pack's other monsters stand a tile round it
                     continue
                 q = dict(s, x=t[0], y=t[1])
                 n = sum(1 for u in stands(q, good) if u not in taken or u in mine)

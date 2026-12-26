@@ -15,7 +15,7 @@ area (its copies are the same area moved, the world QA checks each copy's reach)
   hunt       audit_hunts.py's density and size over the zone's walkable ground off the camp (the protection zone):
              `packed`, `stacked`, `sparse`, `small` and `band` (the monsters' hunting level against the zone's band) fail;
              `big` and `dead` are reported (a large zone of an act is swept in parts by its party)
-  landing    (O1188) no monster of the zone, the boss left out, stands within LANDING_CLEAR tiles of a tile the zone's own stairs,
+  landing    (O1187) no monster of the zone, the boss left out, stands within LANDING_CLEAR tiles of a tile the zone's own stairs,
              holes and ladders set a player down on, in the zone and in each copy (tools/world_campaign.py landing_crowd)
   step       the walk from the zone before into this one (the link cave and its gate): audit_hunt_transitions.verdict on the
              median monster level and the density of the two zones; `danger` or `extreme` fails
