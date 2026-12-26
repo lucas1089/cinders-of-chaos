@@ -2307,8 +2307,8 @@ return {
 		["none"] = "nada",
 		["%s milestone: %s. Unlocked for your whole account: %s."] =
 			"Marco de %s: %s. Desbloqueado para toda a sua conta: %s.",
-		["%s has ended. This character is now an Eternal character: it keeps its level, skills, items and passive tree and can trade with everyone."] =
-			"%s acabou. Este personagem agora é um personagem Eterno: ele mantém nível, skills, itens e árvore passiva e pode negociar com todos.",
+		["%s has ended. This character is now an Eternal character: it keeps its level, skills, items and passive tree and can trade with other Eternal characters."] =
+			"%s acabou. Este personagem agora é um personagem Eterno: ele mantém nível, skills, itens e árvore passiva e pode negociar com outros personagens Eternos.",
 		["The season"] = "A temporada",
 		["Welcome to %s! %s is now a season character %s. The season ends in %s. Adventure > Season shows your milestones."] =
 			"Bem-vindo a %s! %s agora é um personagem de temporada %s. A temporada acaba em %s. Aventura > Temporada mostra seus marcos.",

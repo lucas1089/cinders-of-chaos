@@ -699,7 +699,7 @@ local function migrateRow(guid, seasonId, why)
 		S.sendState(p, false)
 	elseif p then
 		local season = S.byId(seasons(), seasonId)
-		p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "%s has ended. This character is now an Eternal character: it keeps its level, skills, items and passive tree and can trade with everyone.", season and season.name or Chaos.t(p, "The season")))
+		p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "%s has ended. This character is now an Eternal character: it keeps its level, skills, items and passive tree and can trade with other Eternal characters.", season and season.name or Chaos.t(p, "The season")))
 		S.rowOf(guid)
 		S.sendState(p, false)
 	end

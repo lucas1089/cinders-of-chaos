@@ -42,7 +42,7 @@ $fmt = static function (int $t): string {
 <div class="chaos-page">
 	<div class="chaos-box">
 		<h1 class="chaos-heading">Seasons</h1>
-		<p class="chaos-lead"><?= chaos_h(chaos_t('Start fresh with a season character: create a new character, then open Adventure > Season in the game before level 8 and join. Season characters trade, mail, party and loot only with their own season, race on the season ladder, and join the Eternal realm with everything they earned when the season ends.')) ?></p>
+		<p class="chaos-lead"><?= chaos_h(chaos_t('Start fresh with a season character: create a new character, then open Adventure > Season in the game and join at level 12 or lower. Season characters trade, mail, party and loot only with their own season, race on the season ladder, and join the Eternal realm with everything they earned when the season ends.')) ?></p>
 		<p class="chaos-muted"><?= sprintf(chaos_h(chaos_t('Pick a mode when you join: %s (no trading of any kind, parties only with other Self-Found characters, a loot bonus), %s (one life: a character that dies falls, leaves the Hardcore ladder and becomes an Eternal character) or both. Each has its own ladder.')), '<span class="chaos-gold">Self-Found</span>', '<span class="chaos-gold">Hardcore</span>') ?></p>
 
 		<?php if ($shown === null): ?>
