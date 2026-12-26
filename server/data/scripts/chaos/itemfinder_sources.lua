@@ -303,6 +303,9 @@ function S.serviceItem(service, arg, ctx)
 	elseif service == "storeFood" then
 		local it = ctx.storeFood and ctx.storeFood.item
 		return it and tonumber(it.id) or nil
+	elseif service == "identify" then -- the Infinite Scroll of Identify (O1176)
+		local it = ctx.identify and ctx.identify.items.infinite
+		return it and it.id or nil
 	elseif service == "everfullUpgrade" then -- an Everfull potion tier (potions.lua): arg is its server id
 		return tonumber(arg)
 	end

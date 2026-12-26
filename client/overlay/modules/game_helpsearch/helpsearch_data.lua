@@ -53,6 +53,7 @@ HelpSearchData = {
 		["stash"] = {menu = "Trade > Supply Stash", words = {en = "storage depot items", pt = "depósito guardar itens"}},
 		["autoloot"] = {menu = "Hunt > Auto Loot", words = {en = "loot pick up", pt = "saque pegar"}},
 		["lootfilter"] = {menu = "Hunt > Loot Filter", words = {en = "loot drops colours", pt = "saque drops cores"}},
+		["identify"] = {},
 		["itemfinder"] = {menu = "Trade > Item Finder"},
 		["codex"] = {menu = "System > Codex", words = {en = "orbs gems modifiers rules uniques", pt = "orbes gemas modificadores regras únicos"}},
 		["partyfinder"] = {menu = "Hunt > Party Finder", words = {en = "group party team", pt = "grupo time"}},

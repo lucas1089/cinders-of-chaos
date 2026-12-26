@@ -94,7 +94,7 @@ end
 -- the set key an item carries: its "chaos_set" attribute; a unique made before the sets existed (the Embers pieces)
 -- by its spec. nil for every other item, also for a stock copy of a piece's base item.
 function S.setKeyOf(item)
-	if not item then
+	if not item or custom(item, "chaos_unid") ~= nil then -- an unidentified piece (O1176) counts for no set
 		return nil
 	end
 	local key = custom(item, S.ATTR)

@@ -394,7 +394,7 @@ function AG.giveChest(entry, player, difficulty, rand, level)
 			end
 		end
 		local rarity = math.min(L.upgradeRarity and L.upgradeRarity(c.tier, c.rarity, itemFind) or c.rarity, d.chest.maxRarity or 99)
-		local item = ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(pick.itemId, rarity, level)
+		local item = ChaosCrafting and ChaosCrafting.createItem and (ChaosCrafting.dropItem or ChaosCrafting.createItem)(pick.itemId, rarity, level)
 			or Game.createItem(pick.itemId, 1)
 		if item then
 			inbox = giveEx(player, item) or inbox

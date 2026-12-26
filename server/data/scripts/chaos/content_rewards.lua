@@ -94,7 +94,8 @@ local function addUniques(L, corpse, owner, monster, rolls, find, level, bonus, 
 			if item then
 				got = true
 				if ChaosMakeUnique then
-					ChaosMakeUnique(item)
+					local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+					makeUnique(item)
 				end
 				bonus[#bonus + 1] = "{" .. e.name .. "}"
 			end

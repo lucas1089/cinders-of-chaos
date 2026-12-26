@@ -6970,7 +6970,7 @@ and no work in the kill hook. `state` also sends `interval`, `intervals` and `ne
 
 **Storage keys** (all in `chaos_constants.lua`): 7100100 reserved (the retired Bottomless Loot Pouch), 7100101 Auto Seller,
 7100102 auto seller's corpse selling off, 7100152 "sell every X minutes" (5/10/15/30/60; unset = off), 7100103 the rarities it sells (packed, see Rarities), 7100104 name change tokens, 7100105 vocation change tokens, 7100106 Rarity
-Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death
+Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death, 7100153 Infinite Scroll of Identify bought, 7100154 first unidentified drop explained (O1176)
 (`store_food_config.lua`; not in `chaos_constants.lua` yet, as the pouches' keys live in `pouches_config.lua`); global
 7100921-7100924 world buffs. Settings: `Chaos.shopServices`.
 
@@ -15777,6 +15777,28 @@ Whole hunts made on the Forge tab `Nova caçada` (tools/forge/README.md "Nova ca
 - **Tests:** `tests/forge_hunts_test.lua` (the committed rows against the committed world, each rule, the tale with and without its place,
   the storages), `tools/forge/hunt_test.py`.
 
+## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
+
+Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine and Unique. A Scroll of Identify (60421, Veyra,
+500 gold) identifies one item; the store's Infinite Scroll (60422, 200 coins, once per character) identifies all of them.
+
+- **Nothing is hidden, it is not rolled yet.** The drop carries its rarity, item level, sockets and the mark `chaos_unid`. The
+  modifiers are rolled by `ChaosIdentify.reveal`, by the same `ChaosCrafting.forge` as before, so the odds are the same. No packet,
+  tooltip, chat link or market listing can show what is not there.
+- **A unique** keeps its name and its marker (loot filter, beams and stash see a unique) and gets its numbers when it is
+  identified. Until then its passive and its set do not count.
+- **Where:** monster corpses (`forgeDrop`) and every reward chest or boss reward (`ChaosCrafting.dropItem`, `ChaosDropUnique`). What a
+  player makes or buys (orbs, the Gambler, Conquest, quests, the store, crafting) stays identified.
+- **What refuses it:** the orbs (`unidentified`), the Recipe Cube and item fusion (`hasFixedValues`), the Rarity Forge. It can be worn
+  with its base numbers only, traded, sold and salvaged.
+- **The scroll:** used on an item it takes that item; used any other way it takes everything the character carries, the best rarity
+  first, one scroll an item. The first unidentified drop of a character brings three scrolls and one line of help.
+- **The infinite one** is bound to its owner like the Everfull Ration. The purchase is storage 7100153, so a lost scroll comes
+  back at the next login; 7100154 marks the first drop.
+- `enabled = false` in the config puts everything back as it was; items already unidentified can still be identified.
+- Install step `identify` (after `looticons`): two items.otb nodes on looks the client has. No client package is needed.
+- Tests: `tests/identify_test.lua`, `tools/install_identify_test.py`.
+
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
 Loot handed out on the Forge page `Itens` > `Saque em massa` (tools/forge/README.md "Saque em massa (O1084)"). Empty until the owner saves one.
@@ -21286,8 +21308,11 @@ character, which goes through the website): the base server has no account manag
 a snippet for the website's `users.php`). A fresh character opts in in game (or at creation from the client, below):
 Adventure > Season, Join, then the confirmation within 60 s (the window is the only way in: there is no chat command for
 players). The window follows level ups, so an open confirmation closes by itself once the character passes `join.maxLevel`.
-Allowed while a season runs for a character of level 7 or lower (`join.maxLevel`; level 8 comes within minutes) that never
-joined a season, has an empty depot, inbox and store inbox, is not in a party and owns no house. Joining destroys every
+Allowed while a season runs for a character up to 4 levels above the start level (`join.maxLevel` =
+`start_stats.lua` `startLevel` + 4 = 12; O1181) that never joined a season, has an empty depot, stash, inbox and store
+inbox, holds no offer, order or delivery in the market or the Orb Exchange (the market opens at level 8, and what it holds
+would come back after the join), is not in a party and owns no house. When one of these database checks fails, the join is
+refused for now with a message of its own (`info.unchecked`), never taken as "nothing there". Joining destroys every
 carried item, empties the bank balance, the Chaos bank stars and the supply stash (so nothing a standard character handed
 over before the join comes along), then gives the new-player kit again when the character had received it. The flag is a
 row in `chaos_season_players`; the look text says "He is a Season of Ash character [S1]." (after the season: "a veteran
@@ -21298,7 +21323,8 @@ API") can pick the running season and a mode. The website then writes a row in `
 season, mode; `sql/chaos_season.sql`, also created at startup and by the website's plugin). At the character's first
 login `S.applyRequest` (season.lua, from the login event) runs the in-game join: `S.joinCheck` for the character
 now, the join itself (`doJoin`: nothing to wipe on a new character) and the mode (`S.modesPick` / `S.modesJoined`),
-so the realm, mode and Hardcore caches are the in-game join's. The row is deleted either way; when the season ended
+so the realm, mode and Hardcore caches are the in-game join's. The row is deleted either way (only a failed database
+check keeps it for the next login, and the player is told); when the season ended
 before the first login, or the character may no longer join (a depot filled by `CHAOS_DEPOT_BOXES=1`), the player is
 told why (`S.requestOutcome` in `season_core.lua`, tested in `tests/season_test.lua`) and plays as a standard
 character. The website accepts only the season running at creation and Hardcore modes only with "I understand".

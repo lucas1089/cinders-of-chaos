@@ -6398,6 +6398,14 @@ return {
 			"Só um personagem novo pode participar: nível %d ou menor (este personagem é nível %d). Crie um novo personagem para participar.",
 		["Empty your depot, stash items, inbox and store inbox first: season characters start with nothing."] =
 			"Esvazie antes o seu depósito, o estoque, a caixa de entrada e a caixa de entrada da loja: personagens de temporada começam sem nada.",
+		["Cancel your market offers and orders first: season characters start with nothing."] =
+			"Cancele antes as suas ofertas e ordens no mercado: personagens de temporada começam sem nada.",
+		["The market still has a delivery for this character. Log in again to receive it. If it does not come, tell the staff."] =
+			"O mercado ainda tem uma entrega para este personagem. Entre de novo no jogo para recebê-la. Se ela não chegar, avise a equipe.",
+		["Your items and market offers could not be checked right now. Try again in a moment."] =
+			"Não foi possível conferir seus itens e o mercado agora. Tente de novo em instantes.",
+		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."] =
+			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega.",
 		["Characters that own a house cannot join a season."] =
 			"Personagens que possuem uma casa não podem participar de uma temporada.",
 		["The season chosen when this character was created is over. %s is running now: Adventure > Season to join it."] =
@@ -8858,6 +8866,34 @@ return {
 			"Qualidade: +%d%%",
 		["Ruined"] =
 			"Arruinado",
+		-- unidentified items (O1176)
+		["Unidentified: use a Scroll of Identify on it."] =
+			"Não identificado: use um Pergaminho de Identificação nele.",
+		["Unidentified: use a Scroll of Identify on it"] =
+			"Não identificado: use um Pergaminho de Identificação nele",
+		["This item is unidentified. Use a Scroll of Identify on it first."] =
+			"Este item não foi identificado. Use um Pergaminho de Identificação nele primeiro.",
+		["This scroll belongs to another character."] =
+			"Este pergaminho é de outro personagem.",
+		["You carry nothing to identify."] =
+			"Você não carrega nada para identificar.",
+		["Identified: %s."] =
+			"Identificado: %s.",
+		["This drop is unidentified: its modifiers are rolled when you identify it. Here are %d Scrolls of Identify; Veyra the Apothecary sells more."] =
+			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Aqui estão %d Pergaminhos de Identificação; Veyra the Apothecary vende mais.",
+		["This drop is unidentified: its modifiers are rolled when you identify it. Veyra the Apothecary sells Scrolls of Identify."] =
+			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Veyra the Apothecary vende Pergaminhos de Identificação.",
+		["Infinite Scroll of Identify"] =
+			"Pergaminho Infinito de Identificação",
+		["The Infinite Scroll of Identify is in your %s. Use it to identify everything you carry."] =
+			"O Pergaminho Infinito de Identificação está em: %s. Use-o para identificar tudo o que você carrega.",
+		["Identifies every item you carry at once, as often as you like."] =
+			"Identifica de uma vez todos os itens que você carrega, quantas vezes quiser.",
+		["Never used up."] = "Nunca acaba.",
+		["Use it to identify the items in your backpack, the best first: one scroll an item. With it on one item, it identifies that item."] =
+			"Use para identificar os itens da sua mochila, o melhor primeiro: um pergaminho por item. Usado sobre um item, identifica aquele item.",
+		["Store item: never used up, cannot be traded, sold or dropped. Use it to identify every item in your backpack at once."] =
+			"Item da loja: nunca acaba, não pode ser trocado, vendido nem largado. Use para identificar todos os itens da sua mochila de uma vez.",
 		["Corrupted"] =
 			"Corrompido",
 		["Prefixes:"] =

@@ -148,7 +148,8 @@ local function giveFirstUnique(state, owner, corpse, corpsePos, L, bonus)
 		return -- the corpse took nothing: try again on the next kill
 	end
 	if ChaosMakeUnique then
-		ChaosMakeUnique(item)
+		local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+		makeUnique(item)
 	end
 	owner:setStorageValue(f.storage, newRaw)
 	bonus[#bonus + 1] = "{" .. entry.name .. "}"
