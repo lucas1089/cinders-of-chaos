@@ -21311,7 +21311,17 @@ players). The window follows level ups, so an open confirmation closes by itself
 Allowed while a season runs for a character up to 4 levels above the start level (`join.maxLevel` =
 `start_stats.lua` `startLevel` + 4 = 12; O1181) that never joined a season, has an empty depot, stash, inbox and store
 inbox, holds no offer, order or delivery in the market or the Orb Exchange (the market opens at level 8, and what it holds
-would come back after the join), is not in a party and owns no house. When one of these database checks fails, the join is
+would come back after the join), is not in a party and owns no house. An empty bag or pouch counts as an item (O1185).
+
+**No head start (O1185).** The join is also refused, with nothing removed, to a character that trained past
+`join.maxSkill` (60: fist, club, sword, axe, distance, shielding) or past its magic level limit (`join.maxMagicLevel` 8
+for the Warrior, Thief and Monk lines; `join.magicLevelByVocation`: Ranger line 20, Mystic, Necromancer and Templar lines
+60), or that bought itself something season characters cannot have (`chaos_shop_purchases`, by character, read by the
+rule of `store` below, bundles opened into their parts; index `chaos_shop_purchases_player`). Gifts received do not
+count, since anyone can send one. So a training weapon bought by another character (gifted or handed over) is caught
+only by the skill limits. Offline training counts towards the skill limits. These reasons are told before the ones the
+player can fix (depot, market, party, house). The same check runs for the season chosen at
+creation. When one of these database checks fails, the join is
 refused for now with a message of its own (`info.unchecked`), never taken as "nothing there". Joining destroys every
 carried item, empties the bank balance, the Chaos bank stars and the supply stash (so nothing a standard character handed
 over before the join comes along), then gives the new-player kit again when the character had received it. The flag is a
