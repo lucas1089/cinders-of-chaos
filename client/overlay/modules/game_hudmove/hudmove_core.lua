@@ -265,3 +265,14 @@ function M.toParent(r, px, py)
   if not rectOk(r) then return nil end
   return { x = r.x - (num(px) or 0), y = r.y - (num(py) or 0), width = r.width, height = r.height }
 end
+
+-- the margin-top (from a parent whose top is at screen pixel parentY) of a panel that stands gap pixels under the lowest
+-- of the rects given in screen pixels; no rect: under the top of the window. The map panel starts above the window in
+-- the extended view (y -80 at 1280x720, -120 at 1920x1080), so a fixed margin-top hides a HUD behind the menu bar
+function M.underTop(parentY, rects, gap)
+  local bottom = 0
+  for _, r in pairs(type(rects) == 'table' and rects or {}) do
+    if rectOk(r) then bottom = math.max(bottom, r.y + r.height) end
+  end
+  return math.floor(bottom + (num(gap) or 8) - (num(parentY) or 0))
+end

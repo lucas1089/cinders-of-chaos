@@ -1298,6 +1298,8 @@ function onDungeonKilled(data)
 	  local textWidget = challengeNotifi:getChildById("text")
   textWidget:setText(tr("Boss unlocked!"))
   challengeNotifi:setWidth(math.max(263, 96 + textWidget:getTextSize().width))
+  -- the map panel starts above the window: a fixed margin put this over the top edge
+  if ChaosHudMove then ChaosHudMove.under(challengeNotifi, { 'chaosMenuBar' }) end
   g_effects.fadeIn(challengeNotifi, 250)
   scheduleEvent(
     function()
@@ -1313,6 +1315,8 @@ function onDungeonKilled(data)
 	local textWidget = challengeNotifi:getChildById("text")
   textWidget:setText(tr("You completed the dungeon!"))
   challengeNotifi:setWidth(math.max(263, 96 + textWidget:getTextSize().width))
+  -- the map panel starts above the window: a fixed margin put this over the top edge
+  if ChaosHudMove then ChaosHudMove.under(challengeNotifi, { 'chaosMenuBar' }) end
   g_effects.fadeIn(challengeNotifi, 250)
   scheduleEvent(
     function()
@@ -1365,6 +1369,8 @@ function onChallengeCompleted(data)
   local textWidget = challengeNotifi:getChildById("text")
   textWidget:setText(tr('%s challenge completed!', data))
   challengeNotifi:setWidth(math.max(263, 96 + textWidget:getTextSize().width))
+  -- the map panel starts above the window: a fixed margin put this over the top edge
+  if ChaosHudMove then ChaosHudMove.under(challengeNotifi, { 'chaosMenuBar' }) end
   g_effects.fadeIn(challengeNotifi, 250)
   scheduleEvent(
     function()

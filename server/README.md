@@ -793,6 +793,7 @@ collision check") and be added here.
 | 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
 | 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
+| 135 | `slaughter` | `slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua` | `game_slaughter` | client -> server `query` / `enter` / `leave` / `stop` / `take {i}`; server -> client `info` / `hud` / `rest` / `hide` / `done` (O1177, see "Slaughtering Grounds (O1177)") |
 | 133 | `cutscene` | `cutscene.lua`, `cutscene_core.lua`, `cutscene_config.lua` | `game_cutscenes` | server -> client `play {id, len, skip, steps}` / `stop {id}`; client -> server `skip` / `done` (O1061, see "Cutscenes (O1061)") |
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
@@ -15776,6 +15777,56 @@ Whole hunts made on the Forge tab `Nova caçada` (tools/forge/README.md "Nova ca
 - **Rewards** stay within 1.25x of what the Archivist's tales pay at the level (`curve`).
 - **Tests:** `tests/forge_hunts_test.lua` (the committed rows against the committed world, each rule, the tale with and without its place,
   the storages), `tools/forge/hunt_test.py`.
+
+## Slaughtering Grounds (O1177) (`data/scripts/chaos/slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua`, `sql/chaos_slaughter.sql`)
+
+The owner's idea of 2026-12-26: waves from four sides, a boss every ten waves, a stop or a curse every five, locked loot, ladders for waves
+and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), opcode 135. Pt-BR name: Campos do Massacre.
+
+- **Entry.** Level 100, solo or the party leader with up to 3 members within 12 tiles. Free and without a limit. Refused in a fight, in
+  another instance and to a second client. 16 arenas, built at runtime (x 2000 to 2679, y 2100 to 2179), with a waiting line.
+- **Waves.** A wave is a floor of the Infinity Tower without its five floor climb: the floor whose level is the group's highest level x
+  (0.70 + 0.03 n + 0.0006 n^2), n = wave - 1. Wave 10 is about the character's own level, wave 30 twice it. Health and damage also climb
+  1.5% and 1% a wave, so no wave is easier than the one before. `ChaosTowerRun.dress` makes the monsters, so every rule that reads a tower
+  monster (damage, defence, level, loot level) holds here too. Two minutes a wave, five for a boss wave.
+- **The gates.** One in the middle of each wall. Every wave comes through all four and walks to the nearest player.
+- **The rest.** Every 5 waves everyone is healed and has 40 s. Each player may stop alone and keeps 100% of the locked loot. The leader takes
+  one of three curses and those who stay go on. No answer is a stop. When the leader stops, the next member leads.
+- **The curses.** Nine kinds: Vigor, Fury, Swiftness, Horde, Elites and Tyrant make the monsters stronger; Frailty, Withering and Weakness
+  weaken the players. Common, Uncommon, Rare or Legendary: a rarer one is heavier and pays more. Later rests offer rarer ones. They last the
+  whole run and add up, to at most +50% experience and +80% loot. Gold grows by 35% of the loot bonus only.
+- **The item of a curse** (owner 2026-12-26, `slaughter_config.lua` `gift`). Every card holds an item, another one for each player of the run,
+  made for the player's class and level. It is identified and shown with its whole tooltip; taking the curse puts it into the locked bag.
+  What it is goes by the rarity of the curse, in percent (no fitting piece: the next lower kind):
+
+  | Curse | Rare | Legendary | Set piece | Unique |
+  |---|---|---|---|---|
+  | Common | 90 | 9 | 1 | 0 |
+  | Uncommon | 72 | 23 | 4 | 1 |
+  | Rare | 35 | 52 | 10 | 3 |
+  | Legendary | 0 | 66 | 24 | 10 |
+
+  Rolled pieces come from the Gambler's pools at the item level of the wave. Set pieces are those monsters drop and the equipment sets; raid
+  and Descent sets stay where they are. Computed: a unique lies on one of the three cards in about 2% of the first rests and 8% from the fourth.
+- **The grounds' own uniques.** Half of the uniques on the cards are one of eight that nothing else drops (`chaos_unique_items.lua`
+  `grounds = true`; `X.giftPool` is the only reader): Butcher's Tally (120), Fourgate Treads (250), Collar of the Locked Haul (400), Tenth Wave
+  Signet (650), Slaughterfloor Striders (900), Cursebearer's Choker (1300), Ring of the Third Choice (1800), Last to Leave (2300). Every class
+  can wear them. The Conquest vendor sells one a character has seen, as every boss unique.
+- **The loot.** The sweep (onDropLoot at 1.95, after the loot layer and the tower drops, before anything that takes or shows loot) puts each
+  corpse into the locked bag of one player after the other. Gear under Magic and plain things an NPC buys become gold. Bags hold 200 lines;
+  uniques, set pieces and Legendary drops always fit.
+- **A fall** (death, the Leave button in a wave, a logout, a wave or boss out of time) keeps 50%: half of the gold, half of every stack,
+  half of the single pieces drawn at random. A death is a real death, as in the Tower.
+- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed before the items are made.
+  A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%. A crash of the server loses the open bags.
+- **Experience.** A cleared wave pays 80% of the leveling model's rate for the seconds it took, at most 45 (120 on a boss wave), times the
+  curses. It is paid at once and is never locked.
+- **The ladders** follow the Tower's 30 day season. Solo and group each have two: the highest wave (ties by time) and the shortest time to
+  clear wave 20. A group is one line with its names. Testers and staff are on none. The ladders pay no prize.
+- **Balance.** `tools/gold_faucets_model.lua --check` holds 25 waves with the most loot at 1.08 to 1.47 x hunting. The fights stand on
+  `tower_model.py`. Not measured with players yet: watch how deep each class gets in the beta.
+- **Tests:** `tests/slaughter_test.lua` (rules, then the engine file on a mocked game), client `slaughterlogic_test.lua`.
+- **Switch:** `slaughter_config.lua` `enabled`.
 
 ## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
 

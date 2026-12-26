@@ -5,7 +5,7 @@ tools, the generated Lua data, the equip and weapon blocks), FLAG_ANIMATION from
 added and verified, idempotent; the items.xml block with article, slot, weapon type and placeholder numbers, kept, rewritten on a
 change, refused when an id or a name is taken outside it; a wire table off the rule refused; the client pair guard end to end,
 PAIR_ITEM_PACKS = 100, on windows-assets; the install_all wiring). No base server needed (O866)."""
-import csv, os, shutil, struct, subprocess, sys, tempfile
+import csv, os, re, shutil, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -215,6 +215,23 @@ check(b'event="Equip"' in after[os.path.join(d, 'data', 'movements', 'movements.
       b'<wand id="' in after[os.path.join(d, 'data', 'weapons', 'weapons.xml')], 'pair 100: movements.xml and weapons.xml written')
 rc, out = run(d)
 check(rc == 0 and snap(d) == after, 'pair 100: a second run changes nothing')
+
+# a unique on a pack piece (O1177): uniqueequip takes its Equip entry into its own block; both steps again change nothing
+import install_unique_equip as UE  # noqa: E402
+moves = lambda: open(os.path.join(d, 'data', 'movements', 'movements.xml'), encoding='utf-8').read()  # noqa: E731
+base = re.search(r'event="Equip" itemid="(\d+)" slot="(\w+)" level="(\d+)"', moves())
+rule = [{'id': int(base.group(1)), 'name': 'Test Unique', 'slot': base.group(2), 'level': 5, 'lines': [], 'vocations': None}]
+one, stock, _ = UE.patch_moves(moves(), rule)
+again, _ = T.patch_moves(one, rows)
+two, stock2, _ = UE.patch_moves(again, rule)
+check(one != moves() and stock[rule[0]['id']]['level'] == int(base.group(3)), 'a unique on a pack piece: its stock rule is taken in')
+check(two == one and stock2 == stock, 'a unique on a pack piece: the pack step and uniqueequip a second time give the same file')
+bad = one.replace('</movements>', '\t<movevent event="Equip" itemid="%d" slot="head" />\n</movements>' % rule[0]['id'])
+try:
+    T.patch_moves(bad, rows)
+    check(False, 'an entry of another hand is still refused')
+except SystemExit as e:
+    check('already has an entry' in str(e), 'an entry of another hand is still refused')
 
 # install_all wiring
 check('itempacks' in A.STEPS and A.STEPS.index('itempacks') == A.STEPS.index('libraryrealms') + 1, 'install_all: itempacks right after libraryrealms')

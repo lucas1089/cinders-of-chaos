@@ -67,7 +67,7 @@ class UniquesTest(unittest.TestCase):
     def test_draft(self) -> None:
         d = self.s.overview()
         self.assertGreater(sum(1 for p in d["pieces"] if not p["used"]), 500)
-        self.assertEqual(sum(1 for p in d["pieces"] if p["used"]), 61, "the pack uniques keep their pieces")
+        self.assertEqual(sum(1 for p in d["pieces"] if p["used"]), 69, "the pack uniques and the eight of the Slaughtering Grounds (O1177) keep their pieces")
         a = {q["key"]: q["value"] for q in self.helm["attributes"]}
         self.assertEqual(a["slotType"], "head")
         self.assertIn("magicPoints", a)

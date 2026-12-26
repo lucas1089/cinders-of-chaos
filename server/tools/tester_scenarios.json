@@ -10,7 +10,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 103,
+  "opcode": 104,
   "out": 27,
   "passive": 148,
   "place": 15,
@@ -16039,6 +16039,34 @@
     "siege"
    ]
   },
+  "slaughter": {
+   "actions": [
+    "query",
+    "leave",
+    "take",
+    "enter"
+   ],
+   "client": [
+    "game_slaughter"
+   ],
+   "dataKeys": [
+    "i"
+   ],
+   "files": [
+    "slaughter.lua"
+   ],
+   "opcode": 135,
+   "out": false,
+   "skip": [
+    "stop"
+   ],
+   "skipWhy": {
+    "stop": "staff or world action (ADMIN): it would change the world for real players or hand out value"
+   },
+   "systems": [
+    "slaughter"
+   ]
+  },
   "soulAlbum": {
    "actions": [
     "page",
@@ -19237,6 +19265,17 @@
    "kind": "opcode",
    "opcodes": [
     "mapMarkers"
+   ],
+   "talkactions": []
+  },
+  "slaughter": {
+   "files": [
+    "chaos_constants.lua",
+    "slaughter.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "slaughter"
    ],
    "talkactions": []
   },

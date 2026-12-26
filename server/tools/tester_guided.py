@@ -286,6 +286,7 @@ OPCODE_STATE = {
     'trainerMeter': 'watch and reset answer only while the bot trains on a dummy (trainer_meter.lua session); dummy_train does that',
     # live run 2026-12-10: four more windows that answer only in a state the row does not make
     'altar': 'pick answers only an offer of a lit altar the bot stepped on (altar.lua X.pending; the season mechanic, altar_config.lua enabled = false)',
+    'slaughter': 'stop, take and leave answer only inside a run of the Slaughtering Grounds (slaughter.lua); the row starts none',
     'ashRite': 'deepen, claim, pedlar and buy answer only inside a running Ashen Rite or with its pedlar near (ashrite.lua; ashrite_config.lua enabled = false)',
     'sessionRecap': 'hello answers only once a login and only with a stored hunt session of an earlier login (2 min or more, away 60 s or more: '
                     'session_recap_config.lua minSeconds, minAwaySeconds)',

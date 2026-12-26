@@ -39,7 +39,7 @@ T.HUBS = {
   { id = 'adventure', name = 'Adventure', glyph = 'peaks', tabs = {
     { id = 'journey', name = 'Journey', cards = { 'Dungeons', 'Bounty Board', 'Quest Log', 'Daily Reward', 'Next Goals', 'Main Quest' } },
     { id = 'rifts', name = 'Rifts', cards = { 'Rifts', 'Rift Atlas', 'Waystone Atlas', 'Ember Atlas' } },
-    { id = 'trials', name = 'Trials', cards = { 'Infinity Tower', 'Ember Descent', 'Raid: Ashen Sepulchre', 'Boss Spawns' } },
+    { id = 'trials', name = 'Trials', cards = { 'Infinity Tower', 'Slaughtering Grounds', 'Ember Descent', 'Raid: Ashen Sepulchre', 'Boss Spawns' } },
     { id = 'season', name = 'Season', cards = { 'Season', 'Season Pass', 'Weekly Chest', 'Ember Cache', 'Events' } },
     { id = 'tasks', name = 'Tasks', cards = { 'Kill Tasks', 'Task Tracker', 'Quest Tracker', 'Goal Board' } },
     { id = 'war', name = 'War', cards = { 'Arena', 'Battleground', 'Scorched Marches', 'Guild Siege', 'Guild Wars', 'Realm War' } },

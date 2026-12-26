@@ -112,7 +112,7 @@ dofile("data/scripts/chaos/loot.lua")
 local L = ChaosLoot
 local packUniques, forge = 0, {}
 for _, e in ipairs(ChaosUniqueItems) do
-	if e.forge then -- a unique of the Forge (O1156): any piece of the packs that is no pack unique, from the piece's pair on
+	if e.forge or e.grounds then -- a unique of the Forge (O1156) or of the Slaughtering Grounds (O1177): any piece of the packs that is no pack unique, from the piece's pair on
 		local p = P.piece(e.id)
 		forge[e.id] = true
 		check((e.pair == 100 or e.pair == 113) and ChaosUniqueSpecs[e.id] and #e.monsters >= 1, "forge unique: " .. e.name)

@@ -6997,6 +6997,51 @@ CodexData = {
 					items = {49839}
 				},
 				{
+					id = "unique:49979",
+					name = "Butcher's Tally",
+					color = "#ff9c3a",
+					sub = "Ring, level 120. Armor 2, Magic Level +2, Physical Absorb +2%, Shielding +5",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 120,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"Every notch is a gate that opened. Tallied Kills: Each kill adds a stack for 6 s, up to 5: 6% increased damage dealt per stack, +10% increased damage (at most 10 for one unique power, 40 for all). Each stack also adds 2% damage taken. (Requires level 120.)"}
+						},
+						{h = "Stats", p = {"Armor 2", "Magic Level +2", "Physical Absorb +2%", "Shielding +5"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Ring"},
+								{"Required level", "120"},
+								{"Power works for", "Every class"},
+								{"Drops from", "the curses of the Slaughtering Grounds"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Slaughtering Grounds", "On the card of a curse, at a rest every 5 waves. A card holds a unique by the rarity of its curse: uncommon 1%, rare 3%, legendary 10%. 50% of them are the uniques only the grounds have."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49979}
+				},
+				{
 					id = "unique:11374",
 					name = "Carrion Scarab Amulet",
 					color = "#ff9c3a",
@@ -7934,6 +7979,54 @@ CodexData = {
 					items = {29572}
 				},
 				{
+					id = "unique:49954",
+					name = "Collar of the Locked Haul",
+					color = "#ff9c3a",
+					sub = "Amulet, level 400. Armor 4, Death Absorb +4%, Energy Absorb +6%, Holy Absorb +6%, Magic Level +2",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 400,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"The chain opens only for those who know when to stop. Locked Haul: 8% of the damage you deal and 4% of your health per kill become a ward, up to 25% of your health. It absorbs damage and fades after 6 s. Healing on you is 30% lower. (Requires level 400.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 4", "Death Absorb +4%", "Energy Absorb +6%", "Holy Absorb +6%", "Magic Level +2"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "400"},
+								{"Power works for", "Every class"},
+								{"Drops from", "the curses of the Slaughtering Grounds"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Slaughtering Grounds", "On the card of a curse, at a rest every 5 waves. A card holds a unique by the rarity of its curse: uncommon 1%, rare 3%, legendary 10%. 50% of them are the uniques only the grounds have."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49954}
+				},
+				{
 					id = "unique:12630",
 					name = "Cowl of Hollow Echoes",
 					color = "#ff9c3a",
@@ -8242,6 +8335,54 @@ CodexData = {
 						}
 					},
 					items = {26804}
+				},
+				{
+					id = "unique:49936",
+					name = "Cursebearer's Choker",
+					color = "#ff9c3a",
+					sub = "Amulet, level 1300. Armor 5, Ranged +5, Energy Absorb +12%, Fire Absorb +11%, Magic Level +4, Damage over Time +20%, Elemental Penetration +14%, Experience +6%, Mana Cost Reduction +8%",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 1300,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"It grows lighter with every curse you accept. Deferred Curse: 30% of every monster hit is taken over 4 s instead of at once. (Requires level 1300.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 5", "Ranged +5", "Energy Absorb +12%", "Fire Absorb +11%", "Magic Level +4", "Damage over Time +20%", "Elemental Penetration +14%", "Experience +6%", "Mana Cost Reduction +8%"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "1300"},
+								{"Power works for", "Every class"},
+								{"Drops from", "the curses of the Slaughtering Grounds"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Slaughtering Grounds", "On the card of a curse, at a rest every 5 waves. A card holds a unique by the rarity of its curse: uncommon 1%, rare 3%, legendary 10%. 50% of them are the uniques only the grounds have."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49936}
 				},
 				{
 					id = "unique:2403",
@@ -9532,6 +9673,51 @@ CodexData = {
 						}
 					},
 					items = {28693}
+				},
+				{
+					id = "unique:51886",
+					name = "Fourgate Treads",
+					color = "#ff9c3a",
+					sub = "Boots, level 250. Armor 4, Ranged +2, Earth Absorb +4%",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"boots"},
+						level = 250,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"They have walked in from every side, and out of none. Surrounded: You deal 6% increased damage per other monster within 3 tiles, up to 5, +10% increased damage (at most 10 for one unique power, 40 for all). Alone you deal 15% less. (Requires level 250.)"}
+						},
+						{h = "Stats", p = {"Armor 4", "Ranged +2", "Earth Absorb +4%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Boots"},
+								{"Required level", "250"},
+								{"Power works for", "Every class"},
+								{"Drops from", "the curses of the Slaughtering Grounds"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Slaughtering Grounds", "On the card of a curse, at a rest every 5 waves. A card holds a unique by the rarity of its curse: uncommon 1%, rare 3%, legendary 10%. 50% of them are the uniques only the grounds have."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {51886}
 				},
 				{
 					id = "unique:7890",
@@ -12097,6 +12283,54 @@ CodexData = {
 						}
 					},
 					items = {49560}
+				},
+				{
+					id = "unique:49960",
+					name = "Last to Leave",
+					color = "#ff9c3a",
+					sub = "Amulet, level 2300. Armor 6, Melee +5, Melee +5, Death Absorb +9%, Ranged +5, Fist +5, Magic Level +6, Melee +5, Damage over Time +24%, Elemental Penetration +12%, Healing Done +8%, Last Breath: a lethal hit leaves you at 40% health (once per 5 minutes)",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 2300,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"The gates closed behind everyone else. Closed Gates: A hit that leaves you under 30% health makes you take 45% less damage for 5 s, but blocks your healing meanwhile. Once per 60 s. (Requires level 2300.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 6", "Melee +5", "Melee +5", "Death Absorb +9%", "Ranged +5", "Fist +5", "Magic Level +6", "Melee +5", "Damage over Time +24%", "Elemental Penetration +12%", "Healing Done +8%", "Last Breath: a lethal hit leaves you at 40% health (once per 5 minutes)"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "2300"},
+								{"Power works for", "Every class"},
+								{"Drops from", "the curses of the Slaughtering Grounds"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Slaughtering Grounds", "On the card of a curse, at a rest every 5 waves. A card holds a unique by the rarity of its curse: uncommon 1%, rare 3%, legendary 10%. 50% of them are the uniques only the grounds have."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49960}
 				},
 				{
 					id = "unique:25411",
@@ -14683,6 +14917,54 @@ CodexData = {
 					items = {7708}
 				},
 				{
+					id = "unique:49971",
+					name = "Ring of the Third Choice",
+					color = "#ff9c3a",
+					sub = "Ring, level 1800. Armor 5, Melee +4, Melee +4, Ranged +4, Fist +4, Magic Level +4, Physical Absorb +5%, Melee +4, Damage to Elites and Bosses +18%, Executes Monsters below 7% Health, Item Find +15%, Death Blast: 18% chance on kill to explode",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 1800,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"The first two choices were kinder. Third Choice: Critical hits deal 45% more damage. Other hits deal 10% less. (Requires level 1800.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 5", "Melee +4", "Melee +4", "Ranged +4", "Fist +4", "Magic Level +4", "Physical Absorb +5%", "Melee +4", "Damage to Elites and Bosses +18%", "Executes Monsters below 7% Health", "Item Find +15%", "Death Blast: 18% chance on kill to explode"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Ring"},
+								{"Required level", "1800"},
+								{"Power works for", "Every class"},
+								{"Drops from", "the curses of the Slaughtering Grounds"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Slaughtering Grounds", "On the card of a curse, at a rest every 5 waves. A card holds a unique by the rarity of its curse: uncommon 1%, rare 3%, legendary 10%. 50% of them are the uniques only the grounds have."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49971}
+				},
+				{
 					id = "unique:49981",
 					name = "Ring of the Unspoken Oath",
 					color = "#ff9c3a",
@@ -15262,6 +15544,54 @@ CodexData = {
 						}
 					},
 					items = {49729}
+				},
+				{
+					id = "unique:49872",
+					name = "Slaughterfloor Striders",
+					color = "#ff9c3a",
+					sub = "Boots, level 900. Armor 6, Movement Speed +14%, Dodge +5%, Life on Kill +220, Hunter's Rush: 20% chance on kill for haste (4 s)",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"boots"},
+						level = 900,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"The floor drinks, and so do they. Slaughterfloor: Each kill restores 3% of your maximum health, at most 12% per second. Healing on you is 23% lower. (Requires level 900.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 6", "Movement Speed +14%", "Dodge +5%", "Life on Kill +220", "Hunter's Rush: 20% chance on kill for haste (4 s)"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Boots"},
+								{"Required level", "900"},
+								{"Power works for", "Every class"},
+								{"Drops from", "the curses of the Slaughtering Grounds"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Slaughtering Grounds", "On the card of a curse, at a rest every 5 waves. A card holds a unique by the rarity of its curse: uncommon 1%, rare 3%, legendary 10%. 50% of them are the uniques only the grounds have."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49872}
 				},
 				{
 					id = "unique:27695",
@@ -16127,6 +16457,51 @@ CodexData = {
 						}
 					},
 					items = {24851}
+				},
+				{
+					id = "unique:49970",
+					name = "Tenth Wave Signet",
+					color = "#ff9c3a",
+					sub = "Ring, level 650. Armor 3, Death Absorb +6%, Magic Level +2, Physical Absorb +3%",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 650,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"Nine waves teach you to run. The tenth teaches you to stay. Tenth Wave: Against targets at 90% health or more you deal +10% increased damage (at most 10 for one unique power, 40 for all). Targets at 25% or less take 3% less. (Requires level 650.)"}
+						},
+						{h = "Stats", p = {"Armor 3", "Death Absorb +6%", "Magic Level +2", "Physical Absorb +3%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Ring"},
+								{"Required level", "650"},
+								{"Power works for", "Every class"},
+								{"Drops from", "the curses of the Slaughtering Grounds"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Slaughtering Grounds", "On the card of a curse, at a rest every 5 waves. A card holds a unique by the rarity of its curse: uncommon 1%, rare 3%, legendary 10%. 50% of them are the uniques only the grounds have."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49970}
 				},
 				{
 					id = "unique:2500",
@@ -17345,7 +17720,7 @@ CodexData = {
 						{"", "Any level"},
 						{"70", "Level 70 or lower"},
 						{"150", "Level 150 or lower"},
-						{"250", "Level 250 or lower"},
+						{"300", "Level 300 or lower"},
 						{"400", "Level 400 or lower"},
 						{"600", "Level 600 or lower"},
 						{"900", "Level 900 or lower"},
