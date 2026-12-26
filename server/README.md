@@ -36830,7 +36830,7 @@ The numbers are computed, not measured: attacks of the monster file, level bonus
 2.6 times the median monster of their level. The tales `lost_souls` and `pit_outcasts` of `tales_campaign_config.lua` ask for the new monsters.
 `survival_model.py --check` starts at hunting level 670, so no check reads the damage of these zones yet.
 
-### Two monsters of Hell swapped and clear stair landings (O1184)
+### Two monsters of Hell swapped and clear stair landings (O1188)
 
 **The swap.** As in O1141, two zones name their monsters in `campaign_world.json`, and `retired` keeps the one that left out of every later zone.
 The new monster takes the old one's place in the list, so its share of the packs stays. Naming the monsters also draws a new floor plan of the zone.
