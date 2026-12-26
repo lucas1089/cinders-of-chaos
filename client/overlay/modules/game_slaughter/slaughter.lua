@@ -40,12 +40,18 @@ local function drawHud()
   hud:getChildById('foot'):getChildById('total'):setText(tr('Run: %s', L.clock(hudData.all)))
 end
 
+-- under the menu bar: the map panel starts above the window
+local function placeHud()
+  if ChaosHudMove then ChaosHudMove.under(hud, { 'chaosMenuBar' }) end
+end
+
 local function tick()
   tickEvent = nil
   if not hudData then return end
   hudData.t = math.max(0, (tonumber(hudData.t) or 0) - 1)
   hudData.all = (tonumber(hudData.all) or 0) + 1
   drawHud()
+  placeHud()
   tickEvent = scheduleEvent(tick, 1000)
 end
 
@@ -54,6 +60,7 @@ local function showHud(data)
   doneEvent = stop(doneEvent)
   hud:getChildById('done'):hide()
   hud:show()
+  placeHud()
   drawHud()
   tickEvent = stop(tickEvent)
   tickEvent = scheduleEvent(tick, 1000)

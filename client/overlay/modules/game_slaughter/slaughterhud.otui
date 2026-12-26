@@ -6,7 +6,7 @@ ChaosKitPanel
   width: 312
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
-  margin-top: 58
+  margin-top: 124
   padding: 8
   focusable: false
   visible: false
@@ -15,7 +15,6 @@ ChaosKitPanel
     fit-children: true
   $mobile:
     width: 340
-    margin-top: 68
 
   ChaosKitHeading
     id: title
