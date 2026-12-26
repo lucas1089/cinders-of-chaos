@@ -82,7 +82,7 @@ return {
 			why = {{"Climb floor after floor; a boss every tenth, a prize every fifth.", "Suba andar após andar; um chefe a cada dez, um prêmio a cada cinco."},
 				{"Go alone or with a party of up to four.", "Vá sozinho ou com um grupo de até quatro."}},
 			go = {open = "game_infinitytower"}},
-		{key = "dungeons", level = 150, menu = "Dungeons", source = "bossspawns_config.lua dungeons.defaults[1].level",
+		{key = "dungeons", level = 50, menu = "Dungeons", source = "areagen_config.lua areas[].dungeon.level, the lowest one (The Dim Cellars)",
 			title = {"Dungeons", "Masmorras"},
 			why = {{"Boss dungeons with chests; the item level rises with the difficulty.", "Dungeons com chefes e baús; o nível do item sobe com a dificuldade."},
 				{"Enter alone or queue with a group.", "Entre sozinho ou na fila com um grupo."}},

@@ -499,33 +499,32 @@ class PublishStore:
     def update(self) -> Dict[str, Any]:
         """bring the newest version of the main branch; the owner's unpublished files stay"""
         self._busy()
+        return self.jobs.start("publish", "Atualizar", self.bring, assignee="forge")
 
-        def run(rec: JobRecord) -> None:
-            main, br = self.main(), self.branch()
-            rec.output, rec.progress = "Buscando a versão nova.", 20
-            self.git("fetch", "origin", main, timeout=600)
-            seen = self.pr()["pr"] if br not in ("", main) else None
-            sent = self._merged_up_to(seen, br) if seen else ""
-            left = self.git("rev-list", "--count", f"{sent or f'origin/{br}'}..HEAD", ok=False).strip() if seen else "1"
-            rec.progress = 60
-            if seen and seen["state"] == "merged" and left == "0":
-                self.git("switch", main)  # published and merged: back to the main branch
-                br = main
-            elif sent:  # merged, with a commit made after it: that one goes on alone
-                self._fetch_beside(main, set())
-                old, br = br, branch_name(self.git("log", "-1", "--format=%s"))
-                self.git("switch", "-c", br)
-                self._onto_main(main, sent, old, br, [])
-            if br == main:
-                self.git("merge", "--ff-only", f"origin/{main}")
-            else:
-                try:
-                    self.git("merge", "--no-edit", f"origin/{main}")
-                except PublishError:
-                    if (self.repo / self.git("rev-parse", "--git-path", "MERGE_HEAD").strip()).exists():
-                        self.git("merge", "--abort")
-                        raise PublishError("A versão nova mexe nas mesmas linhas que você. Nada mudou aqui. Peça ajuda para juntar as duas.") from None
-                    raise
-            rec.output = f"Em dia com a versão mais nova, no ramo {br}. Reabra a Forge se ela mesma mudou."
-
-        return self.jobs.start("publish", "Atualizar", run, assignee="forge")
+    def bring(self, rec: JobRecord) -> None:
+        main, br = self.main(), self.branch()
+        rec.output, rec.progress = "Buscando a versão nova.", 20
+        self.git("fetch", "origin", main, timeout=600)
+        seen = self.pr()["pr"] if br not in ("", main) else None
+        sent = self._merged_up_to(seen, br) if seen else ""
+        left = self.git("rev-list", "--count", f"{sent or f'origin/{br}'}..HEAD", ok=False).strip() if seen else "1"
+        rec.progress = 60
+        if seen and seen["state"] == "merged" and left == "0":
+            self.git("switch", main)  # published and merged: back to the main branch
+            br = main
+        elif sent:  # merged, with a commit made after it: that one goes on alone
+            self._fetch_beside(main, set())
+            old, br = br, branch_name(self.git("log", "-1", "--format=%s"))
+            self.git("switch", "-c", br)
+            self._onto_main(main, sent, old, br, [])
+        if br == main:
+            self.git("merge", "--ff-only", f"origin/{main}")
+        else:
+            try:
+                self.git("merge", "--no-edit", f"origin/{main}")
+            except PublishError:
+                if (self.repo / self.git("rev-parse", "--git-path", "MERGE_HEAD").strip()).exists():
+                    self.git("merge", "--abort")
+                    raise PublishError("A versão nova mexe nas mesmas linhas que você. Nada mudou aqui. Peça ajuda para juntar as duas.") from None
+                raise
+        rec.output = f"Em dia com a versão mais nova, no ramo {br}. Reabra a Forge se ela mesma mudou."

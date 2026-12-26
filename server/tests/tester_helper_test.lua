@@ -2303,6 +2303,10 @@ do
 	check(a.inside and a.on and a.pos.junk == nil and a.junk == nil, "dungeon answer: cut down to what the bot reads")
 	check(a.run.side == "tester" and a.run.percent == 40 and a.run.junk == nil and a.run.unlocked == false, "dungeon answer: the run")
 	check(a.guide.mode == "walk" and a.guide.goal.x == 5 and #a.guide.why == 60 and a.guide.junk == nil, "dungeon answer: the guide")
+	a = H.dungeonAnswer({inside = true, run = {id = 1, mech = {kind = "levers", done = 1, need = 3, junk = 1}},
+		guide = {mode = "use", goal = {x = 5, y = 6, z = 8}, reach = 1, clientId = 77, stack = 2}})
+	check(a.run.mech.kind == "levers" and a.run.mech.done == 1 and a.run.mech.need == 3 and a.run.mech.junk == nil, "dungeon answer: the mechanism (O1182)")
+	check(a.guide.mode == "use" and a.guide.clientId == 77 and a.guide.stack == 2 and a.guide.reach == 1, "dungeon answer: the piece to use")
 	local list = {}
 	for i = 1, 40 do list[i] = {id = i, title = "d" .. i, level = i, size = 1, max = 1} end
 	eq(#H.dungeonAnswer({list = list}).list, H.DUNGEON_LIST_MAX, "dungeon answer: the list is bounded")
@@ -2448,6 +2452,17 @@ do
 	talks["!tester"].onSay(t6, "!tester", "dungeon path #72")
 	check(last(t6):find('"path":[3,3,0]', 1, true) and last(t6):find('"dist":5', 1, true), "dungeon path: the directions to the guide's goal")
 	check(t6.pathAsked.pos.x == 45 and t6.pathAsked.minD == 1 and t6.pathAsked.maxD == 3, "dungeon path: within reach of the monster, not on it")
+	do -- O1182: a piece of the mechanism is used from beside it
+		local probe = ChaosDungeons.probe
+		ChaosDungeons.probe = function(p)
+			local a = probe(p)
+			a.guide.reach = 1
+			return a
+		end
+		talks["!tester"].onSay(t6, "!tester", "dungeon path #72")
+		check(t6.pathAsked.maxD == 1, "dungeon path: up to the guide's reach")
+		ChaosDungeons.probe = probe
+	end
 	t6.getPathTo = function() return false end
 	talks["!tester"].onSay(t6, "!tester", "dungeon path #73")
 	check(last(t6):find('"err":"no path"', 1, true), "dungeon path: no path, the reason")

@@ -177,8 +177,9 @@ function S.tagRealm(tag, now, seasons, ov)
 end
 
 -- ---------------------------------------------------------------- joining
--- info = {level, row (existing chaos_season_players row or nil), items (depot + inbox items), party (bool),
---         house (bool)}; jc = cfg.join. Returns season, nil or nil, reason
+-- info = {level, row (existing chaos_season_players row or nil), items (depot + inbox items), market (offers and orders of
+--         the market and the Orb Exchange), deliveries (what they still owe), unchecked (true: the database did not answer),
+--         party (bool), house (bool)}; jc = cfg.join. Returns season, nil or nil, reason, retry (true: only for now)
 function S.joinCheck(info, cfg, now, ov)
 	local season = S.active(cfg.seasons, now, ov)
 	if not season then
@@ -200,8 +201,17 @@ function S.joinCheck(info, cfg, now, ov)
 		return nil, string.format("Only a fresh character can join: level %d or lower (this character is level %d). Make a new character to join.",
 			jc.maxLevel, info.level or 0)
 	end
+	if info.unchecked then
+		return nil, "Your items and market offers could not be checked right now. Try again in a moment.", true
+	end
 	if jc.requireEmptyDepot and (info.items or 0) > 0 then
 		return nil, "Empty your depot, stash items, inbox and store inbox first: season characters start with nothing."
+	end
+	if jc.requireEmptyDepot and (info.market or 0) > 0 then
+		return nil, "Cancel your market offers and orders first: season characters start with nothing."
+	end
+	if jc.requireEmptyDepot and (info.deliveries or 0) > 0 then
+		return nil, "The market still has a delivery for this character. Log in again to receive it. If it does not come, tell the staff."
 	end
 	if info.party then
 		return nil, "Leave your party first."
@@ -216,10 +226,14 @@ end
 -- table chaos_season_requests): season.lua carries it out at the character's first login with the in-game join.
 -- request = {season = id, mode = key}; joinSeason, reason = what S.joinCheck answers for the character then.
 -- Returns "join" when the requested season is the one the character may join now, else "drop" and the text for the
--- player (the request is deleted either way).
-function S.requestOutcome(request, joinSeason, reason)
+-- player (the request is deleted either way). retry (joinCheck's third answer): "keep" and the text, the request stays for the
+-- next login.
+function S.requestOutcome(request, joinSeason, reason, retry)
 	if not request then
 		return nil
+	end
+	if retry and not joinSeason then
+		return "keep", "The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."
 	end
 	if joinSeason and joinSeason.id == request.season then
 		return "join"
@@ -232,7 +246,7 @@ function S.requestOutcome(request, joinSeason, reason)
 		tostring(reason or "No season is running."))
 end
 
--- Does joinCheck read info.items for this info? Only a character without a season row, at or below the join level,
+-- Does joinCheck read info.items, info.market, info.deliveries and info.unchecked? Only a character without a season row, at or below the join level,
 -- with requireEmptyDepot on. season.lua counts the stored items only then: counting opens every depot chest with
 -- player:getDepotChest, and the engine then rewrites that character's whole depot at every save and logout.
 function S.joinNeedsItems(info, cfg)

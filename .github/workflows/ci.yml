@@ -1984,6 +1984,7 @@ jobs:
           python3 -I tools/forge/cutscene_test.py
           # robots that play a map or a fight on the Forge's test server (O1148): the helper on a fake game, the typical numbers, the report
           python3 -I tools/forge/robots_test.py
+          python3 -I tools/forge/sync_test.py  # keeps the Forge and the game files up to date (O1184)
           python3 -I tools/forge/publish_test.py
           python3 -I tools/forge/spelldraw_test.py
           python3 -I tools/forge/bosses_test.py
