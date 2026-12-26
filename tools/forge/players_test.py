@@ -43,6 +43,11 @@ class Players(unittest.TestCase):
         self.assertEqual({s["name"]: (s["flag"], s["casts"]) for s in r["spells"]}, {"Slash": ("", 1000), "Kick": ("unused", 0), "Doom": ("wait", 0), "Song": ("wait", 0)})
         self.assertEqual([(k["name"], k["id"]) for k in r["killers"]], [("Rat King", "m0"), ("Outro jogador", "")])
 
+    def test_levels_from_the_name_of_a_mark(self):
+        marks = [["Hunting: Rats, Wolves (level 1-50)", 0, 0, 0, None], ["Hunting: Demons (level 480-580)", 0, 0, 0, None], ["Ash Road (120-140)", 0, 0, 0, None], ["Nameless", 0, 0, 0, None]]
+        r = self.s.paste(FD.pack(dict(BASE, hunts=marks)))
+        self.assertEqual([(h["level"], h["flag"]) for h in r["hunts"]], [([1, 50], "empty"), ([480, 580], "wait"), ([120, 140], "empty"), (None, "wait")])
+
     def test_readings(self):
         for n in range(P.KEEP + 3):
             self.s.paste(FD.pack(dict(BASE, now=BASE["now"] + n * 86400)))

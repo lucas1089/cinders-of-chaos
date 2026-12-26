@@ -18,7 +18,9 @@ sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(FORGE_DIR.parent / "ci"))
 import testskip  # noqa: E402
 import forge  # noqa: E402
+from core.config import ForgeConfig  # noqa: E402
 from core.file_plan import PlanError  # noqa: E402
+from core.texts_store import TextsStore  # noqa: E402
 from core.windows_store import PT, WindowsStore, parse, words_of  # noqa: E402
 
 BOARD = "client/overlay/modules/game_leaderboard/leaderboard.otui"
@@ -128,6 +130,17 @@ class WindowsTest(unittest.TestCase):
             self.assertIn(b"height: 23", (repo / BOARD).read_bytes())
             s.restore(done["undo_entry"])
             self.assertEqual((repo / BOARD).read_bytes(), was)
+            # O1168: the words saved a moment ago are the ones the next change starts from
+            s.texts = TextsStore(ForgeConfig(repo_dir=str(repo)))
+            top = next(w["top"] for w in self.o["windows"] if w["file"] == BOARD and w["window"])
+            at = next(c["at"] for c in self.s.play({"file": BOARD, "top": top})["now"]["desktop"]["children"] if c["words"].get("text", {}).get("pt") == "Atualizar")
+            pt = lambda: (repo / "client/overlay/modules/client_chaos_locale/pt_br.lua").read_text(encoding="utf-8")  # noqa: E731
+            first = pt()
+            for words in ("Quadro um", "Quadro dois"):
+                body = {"edits": [self.one(BOARD, top, at, "text", {"en": "Words of a test", "pt": words})]}
+                s.save({**body, "sha": s.diff(body)["sha"]})
+                self.assertEqual((pt().count("Words of a test"), words in pt()), (1, True))
+            self.assertNotEqual(pt(), first)
 
     def test_layout(self) -> None:
         node = testskip.which("node", part="the places of the widgets")

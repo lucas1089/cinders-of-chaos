@@ -4,7 +4,6 @@ warnings together. Nothing here runs in the game."""
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -16,10 +15,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import lua_tree
-from .config import ForgeConfig, ensure_under
+from .config import ForgeConfig
 from .configs_store import ConfigsStore, compiles, digest, unified
 from .texts_store import TextsStore, _lua_unescape
-from .undo import put_back, seal
+from .undo import put_back, seal, write_files
 
 NAME = "boss_mechanics_config.lua"
 REL = f"server/data/scripts/chaos/{NAME}"
@@ -437,15 +436,8 @@ class BossesStore:
             p = self._ready({k: v for k, v in body.items() if k != "sha"})
             if body.get("sha") != self._sign(p):
                 raise BossError("Os arquivos mudaram desde a comparação. Veja a diferença de novo.")
-            stamp, folder, rows = time.strftime("%Y%m%d_%H%M%S"), self.cfg.backups_dir(), []
-            folder.mkdir(parents=True, exist_ok=True)
-            for rel, (old, new) in p["files"].items():
-                path = ensure_under(self.repo / rel, self.repo)
-                (folder / f"{stamp}_{path.name}.bak").write_bytes(old.encode("utf-8"))
-                rows.append({"path": str(path), "old_bytes": old.encode("utf-8"), "existed": True})
-                tmp = path.with_name(path.name + ".forge.tmp")
-                tmp.write_bytes(new.encode("utf-8"))
-                os.replace(tmp, path)
+            stamp = time.strftime("%Y%m%d_%H%M%S")
+            rows = write_files(self.repo, {rel: (old.encode("utf-8"), new.encode("utf-8")) for rel, (old, new) in p["files"].items()}, self.cfg.backups_dir(), stamp)
             entry = seal({"kind": "bossfight", "name": f"Luta: {p['detail']['name']}", "timestamp": stamp, "files": rows})
         return {"ok": True, "files": sorted(p["files"]), "undo_entry": entry}
 

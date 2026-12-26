@@ -49,6 +49,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import zlib
+from xml.sax.saxutils import quoteattr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -1098,8 +1099,8 @@ def world_otbm(tiles, house_of, doors, towns, desc, spawn_name, house_name):
 def house_xml(houses):
     lines = ['<?xml version="1.0"?>', '<houses>']
     for h in houses:
-        lines.append('\t<house name="%s" houseid="%d" entryx="%d" entryy="%d" entryz="%d" rent="%d" townid="%d" size="%d" />'
-                     % (h['name'], h['id'], h['entry'][0], h['entry'][1], h['entry'][2], h['rent'], h['town'], h['size']))
+        lines.append('\t<house name=%s houseid="%d" entryx="%d" entryy="%d" entryz="%d" rent="%d" townid="%d" size="%d" />'
+                     % (quoteattr(h['name']), h['id'], h['entry'][0], h['entry'][1], h['entry'][2], h['rent'], h['town'], h['size']))
     lines.append('</houses>')
     return '\n'.join(lines) + '\n'
 

@@ -5,9 +5,11 @@ and the committed maps of server/tools/areaplan/world/extras/. Standard library 
 import copy
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -37,10 +39,7 @@ def pack(root, eid='ilha', **kw):
     a = dict(name='Ilha Perdida', name_en='Lost Isle', city='brenmoor', level=[50, 80], tiles=tiles(), spawns=SPAWNS, houses=HOUSES, entry=ENTRY, back=BACK)
     a.update(kw)
     files = X.pack(eid, root=root, **a)
-    os.makedirs(os.path.join(root, eid), exist_ok=True)
-    for n, raw in files.items():
-        with open(os.path.join(root, eid, n), 'wb') as f:
-            f.write(raw)
+    X.save(eid, files, root)
     return json.loads(files[eid + '.json'])
 
 
@@ -141,6 +140,61 @@ class Extras(unittest.TestCase):
         bad('nível', level=[80, 50])
         bad('cidade', city='nenhures')
         bad('name', name='x')
+
+    def test_sent_again_houses_and_places_stay(self):
+        def three(only=(3, 4, 5)):
+            t = tiles()
+            for hid, x in ((4, 116), (5, 122)):
+                for y in range(208, 212):
+                    t[(x, y, 7)] = [0, hid if hid in only else 0, [GRASS]]
+            if 3 not in only:
+                t = {p: [f, 0 if h == 3 else h, i] for p, (f, h, i) in t.items()}
+            return t
+        row = lambda hid, name, x: {'id': hid, 'name': name, 'entry': [x, 212, 7], 'rent': 0}
+        rows = [dict(HOUSES[0]), row(4, 'Casa Dois', 116), row(5, 'Casa Tres', 122)]
+        ids = lambda man, t: X.moved_tiles(man, t)[1]
+        first = pack(self.root, tiles=three(), houses=rows)
+        self.assertEqual(ids(first, three()), {3: 5000, 4: 5001, 5: 5002})
+        # the first house is deleted: the others keep their numbers
+        man = pack(self.root, tiles=three((4, 5)), houses=rows[1:])
+        self.assertEqual(ids(man, three((4, 5))), {4: 5001, 5: 5002})
+        # the last one is deleted and the editor gives its id to a new house somewhere else: a number of its own
+        t = three((4,))
+        for y in range(214, 217):
+            t[(105, y, 7)] = [0, 5, [GRASS]]
+        man = pack(self.root, tiles=t, houses=[rows[1], row(5, 'Casa Nova', 105)])
+        self.assertEqual(ids(man, t), {4: 5001, 5: 5003})
+        # a new name and a new entry on the same tiles is the same house
+        man = pack(self.root, tiles=t, houses=[row(4, 'Casa Azul', 117), row(5, 'Casa Nova', 105)])
+        self.assertEqual(ids(man, t), {4: 5001, 5: 5003})
+        # twenty columns more in the west: nothing moves
+        wide = {**t, **{(x, 205, 7): [0, 0, [GRASS]] for x in range(80, 100)}}
+        man = pack(self.root, tiles=wide, houses=[row(4, 'Casa Azul', 117), row(5, 'Casa Nova', 105)])
+        self.assertEqual(man['offset'], first['offset'])
+        self.assertEqual(len(X.load_all(root=self.root)), 1)
+        # out of its slot: refused while it has houses
+        far = {**t, **{(x, 205, 7): [0, 0, [GRASS]] for x in range(130, 1000)}}
+        with self.assertRaisesRegex(X.ExtraError, 'fora do lugar'):
+            pack(self.root, tiles=far, houses=[row(4, 'Casa Azul', 117), row(5, 'Casa Nova', 105)])
+
+    def test_the_place_of_a_map_taken_out_is_not_given_again(self):
+        first = pack(self.root)
+        shutil.rmtree(os.path.join(self.root, 'ilha'))
+        self.assertEqual(pack(self.root, 'castelo')['slot'], 1)
+        back = pack(self.root)
+        self.assertEqual((back['slot'], back['offset'], back['houses']), (first['slot'], first['offset'], first['houses']))
+        os.remove(os.path.join(self.root, X.PLACES))
+        with self.assertRaisesRegex(X.ExtraError, 'falta em places.json'):
+            X.load_all(root=self.root)
+
+    def test_a_house_name_with_marks_of_xml(self):
+        name = 'Casa & "Azul" <3'
+        pack(self.root, houses=[dict(HOUSES[0], name=name)])
+        w, paths, _data = world(self.out)
+        X.join(w, paths, self.root, log=lambda *_a: None)
+        self.assertEqual([h.get('name') for h in ET.parse(paths['house']).getroot()], [name])
+        with self.assertRaisesRegex(X.ExtraError, 'caractere'):
+            pack(self.root, houses=[dict(HOUSES[0], name='Casa\x07')])
 
     def test_a_changed_file_is_refused(self):
         pack(self.root)

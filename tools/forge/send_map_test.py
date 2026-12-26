@@ -89,6 +89,7 @@ class SendTests(unittest.TestCase):
             send_map.drop(self.ed, "ilha")
         (self.root / "ilha" / "minha nota.txt").unlink()
         self.assertEqual(send_map.drop(self.ed, "ilha")["sent"], [])
+        self.assertEqual(X.read_places(str(self.root))["ilha"]["slot"], 0)  # its place stays its own (O1168)
 
     def test_what_refuses_a_map(self) -> None:
         doc = self.ed.doc
@@ -153,6 +154,12 @@ class SendTests(unittest.TestCase):
         man, _tiles = X.load_all(root=str(self.root))[0]
         by = {m["n"]: m for m in man["mechs"]}
         self.assertEqual((by[1]["id"], by[2]["tiles"], by[3]["id"], by[4]["inside"], by[4]["outside"]), (LEVER, [[108, 110, 7, ROCK]], CHEST, [113, 110, 7], [111, 110, 7]))
+
+        OTB[CHEST] = (0, 1 | 64)  # O1168: a chest that monsters push
+        self.addCleanup(OTB.update, {CHEST: (0, 1)})
+        self.ed.facts.otb[CHEST] = OTB[CHEST]
+        self.assertEqual([t.split(" (")[0] for t in self.texts()], ["Baú 3: os monstros empurram este objeto"])
+        self.ed.facts.otb[CHEST] = (0, 1)
 
         def said(change):
             rows = json.loads(json.dumps(mechs))

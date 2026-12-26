@@ -3213,6 +3213,12 @@ for r in data if isinstance(data, list) else []:
                             ('android', r'android-([0-9]{1,5})', 'CindersOfChaos-Android.apk'),
                             ('admin', r'adminapp-([0-9]{1,6})', 'CindersAdmin.apk')):
         m = re.fullmatch(pat, tag)
+        # a run that still builds, or that failed, already holds the server package: only a whole release counts (O1168,
+        # the same rule as releases() of chaos_kit_update.sh)
+        if m and kind == 'winpkg' and (not names.issuperset(('CindersOfChaos-Client-Windows.zip', 'CindersOfChaos-Client-Linux.tar.gz'))
+                                       or names & {'server.tar', 'server-exe.tar', 'client.tar'}
+                                       and not re.search(r'^Client build [0-9]', str(r.get('body') or ''), re.M)):
+            continue
         if m and need in names:
             out.append((kind, int(m.group(1)), sha))
 out.sort(key=lambda x: -x[1])

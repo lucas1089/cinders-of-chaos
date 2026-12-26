@@ -52,7 +52,7 @@ $fileMeta = static function (string $url) use ($dlInfo, $dlFiles): ?array {
 $fileUrl = static function (string $url) use ($dlFiles): string {
 	$name = basename((string)parse_url($url, PHP_URL_PATH));
 	$r2 = $dlFiles[$name]['url'] ?? null;
-	return is_string($r2) && preg_match('~^https://[a-z0-9.-]+/winpkg-[0-9]+/' . preg_quote($name, '~') . '$~D', $r2) ? $r2 : $url;
+	return is_string($r2) && preg_match('~^https://[a-z0-9.-]+/winpkg-[0-9]+/(?:[0-9a-f]{12}/)?' . preg_quote($name, '~') . '$~D', $r2) ? $r2 : $url;
 };
 // The launcher setup of download/ (publish_client_update.sh): shown only with the file and a valid "<64 hex>  <name>" line.
 // $GLOBALS['chaos_download_dir'] moves the folder (tests).

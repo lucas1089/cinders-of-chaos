@@ -1073,6 +1073,63 @@ def test_rollback_guard_builds():
             shutil.rmtree(w.root, ignore_errors=True)
 
 
+def test_whole_release():
+    """O1168: a run that still builds (or that failed) holds only the server package, or the parts of its jobs: not the newest release"""
+    w = World()
+    try:
+        w.release(47, 'engine 47\n')
+        w.release(48, 'engine 48\n')
+        whole = json.dumps(w.releases)
+
+        def latest(change):
+            rels = json.loads(whole)
+            change(next(r for r in rels if r['tag_name'] == 'winpkg-48'))
+            write(os.path.join(w.stub, 'releases.json'), json.dumps(rels))
+            w.run('check')
+            return w.kv().get('latest_release')
+        part = [{'id': 9, 'name': 'client.tar', 'size': 5}]
+        check(latest(lambda r: None) == '48', 'a whole release is the newest', w.out)
+        check(latest(lambda r: r.update(body='Being built', assets=r['assets'][:1])) == '47', 'only the server package: not yet', w.out)
+        check(latest(lambda r: r.update(assets=r['assets'][:2])) == '47', 'no Linux client: not yet', w.out)
+        check(latest(lambda r: r.update(body='Being built', assets=r['assets'] + part)) == '47', 'the parts of a run that goes on: not yet', w.out)
+        check(latest(lambda r: r.update(assets=r['assets'] + part)) == '48', 'a part the last job could not delete hides nothing', w.out)
+    finally:
+        shutil.rmtree(w.root, ignore_errors=True)
+
+
+def test_downloads_together():
+    """O1168: the packages of the page are always of one release: after a cut download, and after the rollback of an update that did not touch them"""
+    w = World()
+    win, linux = 'CindersOfChaos-Client-Windows.zip', 'CindersOfChaos-Client-Linux.tar.gz'
+
+    def page():
+        d = json.loads(read(os.path.join(w.dl, 'downloads.json')))
+        same = all(sha(os.path.join(w.dl, n)) == d['files'][n]['sha256'] for n in (win, linux))
+        return d['release'], same, sorted(n for n in os.listdir(w.dl) if n.startswith('.'))
+    try:
+        w.release(47, 'engine 47\n')
+        w.run('apply', '--no-client', '--no-site')
+        check(page() == (47, True, []), 'downloads: release 47: %s' % (page(),), w.out)
+        w.release(48, 'engine 48\n')
+        asset = os.path.join(w.stub, 'assets', linux)
+        os.rename(asset, asset + '.cut')
+        w.run('apply', '--no-client', '--no-site')
+        check(page() == (47, True, []), 'downloads: the second one cut, nothing changed: %s' % (page(),), w.out)
+        os.rename(asset + '.cut', asset)
+        w.run('downloads')
+        check(page() == (48, True, []), 'downloads: taken again: %s' % (page(),), w.out)
+        w.push('Only a commit', {'server/tools/version.txt': 'v9\n'})
+        w.run('apply', '--no-client', '--no-site')
+        w.run('rollback')
+        check(page() == (48, True, []) and 'did not change the downloads' in w.out, 'rollback of a commit: the downloads stay: %s' % (page(),), w.out)
+        w.release(49, 'engine 49\n')
+        w.run('apply', '--no-client', '--no-site')
+        w.run('rollback')
+        check(page() == (48, True, []), 'rollback of release 49: 48 is back: %s' % (page(),), w.out)
+    finally:
+        shutil.rmtree(w.root, ignore_errors=True)
+
+
 def test_rejected():
     """what a rollback took away is remembered (state rejected_commit, rejected_release): `check` says rejected=yes while the
     branch head and the newest release are still those, so the daily update does not install it again"""
@@ -1207,7 +1264,7 @@ def test_speed_optimizations():
 
 # the test functions, the slowest first (test_flow ~9 s, test_staging, test_map, test_deployed ~6 s of ~33 s in all,
 # 2026-12-18): each is a process of its own (every World is a temporary folder of its own), the output printed in this order
-TESTS = ('test_flow', 'test_staging', 'test_map', 'test_deployed', 'test_at_save', 'test_speed_optimizations',
+TESTS = ('test_flow', 'test_whole_release', 'test_downloads_together', 'test_staging', 'test_map', 'test_deployed', 'test_at_save', 'test_speed_optimizations',
          'test_rollback_guard_builds', 'test_rejected', 'test_noisy_log', 'test_shallow', 'test_rates_tool')
 TEST_TIMEOUT = 600  # seconds for one test function; a stuck one fails instead of hanging the run
 

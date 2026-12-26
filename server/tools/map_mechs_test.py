@@ -65,6 +65,13 @@ class Rules(unittest.TestCase):
         self.assertIn('inválidos', MM.errors({'a': 1}, TILES, 50)[0][0])
         self.assertIn('limite', MM.errors([{}] * 201, TILES, 50)[0][0])
 
+    def test_things_that_move(self):
+        flags = {1740: 0b1101100, 1050: 1, 1945: 0, 1209: 1}
+        got = MM.loose(mechs(), flags.get)
+        self.assertEqual([(t.split(':')[0], p) for t, p in got], [('Baú 3', [102, 201, 7]), ('Passagem secreta 7', [106, 203, 7])])
+        self.assertEqual([p for _t, p in MM.loose(mechs(), {1050: 64}.get)], [[104, 206, 7], [105, 206, 7]])
+        self.assertEqual(MM.loose(mechs(), {1740: 9}.get), [])
+
     def test_gold(self):
         self.assertEqual((MM.hour_gold(1), MM.hour_gold(100), MM.hour_gold(9999)), (19000, 164000, 1970000))
         self.assertEqual(MM.hour_gold(200), 391500)

@@ -220,8 +220,11 @@ releases() {
     [ -n "$RELEASES_WHY" ] || RELEASES_WHY="github-unreachable: HTTP $code from api.github.com"
     return 1
   fi
-  REL=$(python3 -I - "$out" "$SERVER_ASSET" <<'PY'
+  # a run that still builds, or that failed, already holds the server package: only a whole release counts (O1168)
+  # shellcheck disable=SC2086
+  REL=$(python3 -I - "$out" "$SERVER_ASSET" $CLIENT_ASSETS <<'PY'
 import json, re, sys
+PARTS = {'server.tar', 'server-exe.tar', 'client.tar'}   # deleted by the last job, which also writes the "Client build" line
 data = json.load(open(sys.argv[1], encoding='utf-8'))
 best = None
 for r in data if isinstance(data, list) else []:
@@ -229,13 +232,13 @@ for r in data if isinstance(data, list) else []:
     if not m or r.get('draft'):
         continue
     names = {a.get('name') for a in r.get('assets') or []}
-    if sys.argv[2] not in names:
+    if not names.issuperset(sys.argv[2:]) or names & PARTS and not re.search(r'^Client build [0-9]', str(r.get('body') or ''), re.M):
         continue
     n = int(m.group(1))
     if best is None or n > best[0]:
         best = (n, r)
 if best is None:
-    sys.exit('no winpkg-N release with the server package')
+    sys.exit('no whole winpkg-N release')
 print('latest=%d' % best[0])
 # O1126: the client build of the release (its text says "Client build N,"), for clientGuardBuilds
 m = re.search(r'^Client build ([0-9]{1,5}),', str(best[1].get('body') or ''), re.M)
@@ -249,7 +252,7 @@ for a in best[1].get('assets') or []:
     sha = d[7:] if re.fullmatch(r'sha256:[0-9a-f]{64}', d) else '-'
     print('asset=%s %d %s %d' % (name, int(a.get('size') or 0), sha, a['id']))
 PY
-  ) || { REL=""; RELEASES_WHY="no-release: no winpkg-N release with the server package in $GHREPO"; return 1; }
+  ) || { REL=""; RELEASES_WHY="no-release: no winpkg-N release with the server package and both client packages in $GHREPO"; return 1; }
 }
 asset_info() { sed -n "s/^asset=$1 //p" <<< "$REL"; }
 
@@ -1189,38 +1192,44 @@ cmd_apply() {
   finish ok "server on $ondep, winpkg-$LATEST${prev_release:+ (was $prev_release)}${map_new:+, map master $map_new}" 0
 }
 
-# the release's client packages into the download folder, one at a time: temp name, checked, NAME.prev, rename
+drop_new_downloads() { local n; for n in $CLIENT_ASSETS; do rm -f "$1/.$n.new"; done; }
+
+# the release's client packages into the download folder: all under temp names, checked, then NAME.prev and rename
 update_downloads() {
-  local real name tmp sha size json="" first=1
+  local real name tmp json="" first=1
+  local -A sha=() size=()
   real=$(readlink -f "$DL") || return 1
+  # every package is here and checked before the first one is replaced: the page, its checksums and what a rollback
+  # brings back are always of one release (O1168)
   for name in $CLIENT_ASSETS; do
-    [ -n "$(asset_info "$name")" ] || { log "winpkg-$LATEST has no $name: kept the old one"; continue; }
     tmp="$real/.$name.new"
     rm -f "$tmp"
     if [ "$name" = "CindersOfChaos-Client-Windows.zip" ] && [ -n "${PREFETCHED_WIN_ZIP:-}" ] \
       && [ -f "$PREFETCHED_WIN_ZIP" ] && [ -n "${PREFETCHED_WIN_SHA256:-}" ]; then
       if mv "$PREFETCHED_WIN_ZIP" "$tmp" 2>/dev/null || { cp -p "$PREFETCHED_WIN_ZIP" "$tmp" && rm -f "$PREFETCHED_WIN_ZIP"; }; then
-        sha=$PREFETCHED_WIN_SHA256 size=$PREFETCHED_WIN_SIZE
+        sha[$name]=$PREFETCHED_WIN_SHA256 size[$name]=$PREFETCHED_WIN_SIZE
         PREFETCHED_WIN_ZIP=""
-        log "reuse $name of winpkg-$LATEST ($size bytes, sha256 $sha)"
+        log "reuse $name of winpkg-$LATEST (${size[$name]} bytes, sha256 ${sha[$name]})"
       else
-        rm -f "$tmp"; return 1
+        drop_new_downloads "$real"; return 1
       fi
     else
-      if ! fetch_asset "$name" "$tmp"; then rm -f "$tmp"; return 1; fi
-      sha=$FETCH_SHA256 size=$FETCH_SIZE
+      if ! fetch_asset "$name" "$tmp"; then drop_new_downloads "$real"; return 1; fi
+      sha[$name]=$FETCH_SHA256 size[$name]=$FETCH_SIZE
     fi
     chmod 644 "$tmp"
+  done
+  for name in $CLIENT_ASSETS; do
     # the old file stays reachable all the time: a hard link as NAME.prev, then the rename replaces NAME at once
     if [ -f "$real/$name" ]; then ln -f "$real/$name" "$real/$name.prev" || cp -p "$real/$name" "$real/$name.prev"; fi
     if [ -f "$real/$name.sha256" ]; then cp -p "$real/$name.sha256" "$real/$name.sha256.prev"; fi
-    mv -f "$tmp" "$real/$name"
-    printf '%s  %s\n' "$sha" "$name" > "$real/.$name.sha256.new"
+    mv -f "$real/.$name.new" "$real/$name"
+    printf '%s  %s\n' "${sha[$name]}" "$name" > "$real/.$name.sha256.new"
     chmod 644 "$real/.$name.sha256.new"
     mv -f "$real/.$name.sha256.new" "$real/$name.sha256"
     [ "$first" = 1 ] || json+=","
     first=0
-    json+="\"$name\":{\"size\":$size,\"sha256\":\"$sha\"}"
+    json+="\"$name\":{\"size\":${size[$name]},\"sha256\":\"${sha[$name]}\"}"
     log "$name: release $LATEST in place (the old file: $name.prev)"
   done
   [ -f "$real/downloads.json" ] && cp -p "$real/downloads.json" "$real/downloads.json.prev"
@@ -1243,8 +1252,9 @@ update_downloads() {
 # ------------------------------------------------------------------------------------------------ rollback
 cmd_rollback() {
   lock
-  local prev real name
+  local prev real name was
   prev=$(state_get prev_commit)
+  was=$(state_get prev_release)
   [ -n "$prev" ] || die "nothing recorded to roll back to ($STATE)"
   state_set "status=running" "result=" "time=$(date '+%F %T')"
   say "STEP 1/2 server"
@@ -1255,7 +1265,10 @@ cmd_rollback() {
   state_set "prev_commit=" "engine_backup=" "map_backup="
   say "STEP 2/2 downloads"
   real=$(readlink -f "$DL" 2>/dev/null || true)
-  if [ -n "$real" ] && [ -f "$real/downloads.json.prev" ]; then
+  if [[ "$was" =~ ^[0-9]+$ ]] && [ "$(dl_release)" -le "$was" ]; then
+    # the .prev files are of an earlier update (O1168)
+    log "this update did not change the downloads: they stay"
+  elif [ -n "$real" ] && [ -f "$real/downloads.json.prev" ]; then
     for name in $CLIENT_ASSETS; do
       [ -f "$real/$name.prev" ] && mv -f "$real/$name.prev" "$real/$name"
       [ -f "$real/$name.sha256.prev" ] && mv -f "$real/$name.sha256.prev" "$real/$name.sha256"

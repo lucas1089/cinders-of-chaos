@@ -6092,10 +6092,11 @@ esac
             data = []
             for kind, n, sha in rows:
                 tag, asset = {'winpkg': ('winpkg-%d', 'CindersOfChaos-Server-Linux.tar.gz'),
+                              'half': ('winpkg-%d', 'CindersOfChaos-Server-Linux.tar.gz'),  # a run that still builds (O1168)
                               'android': ('android-%d', 'CindersOfChaos-Android.apk'),
                               'admin': ('adminapp-%d', 'CindersAdmin.apk')}[kind]
                 data.append({'tag_name': tag % n, 'draft': False, 'target_commitish': sha,
-                             'assets': [{'name': asset}]})
+                             'assets': [{'name': asset}] + [{'name': 'CindersOfChaos-Client-' + c} for c in ('Windows.zip', 'Linux.tar.gz') if kind == 'winpkg']})
             put('releases.json', json.dumps(data))
 
         def ci(state):
@@ -6213,6 +6214,8 @@ esac
         check(r.returncode == 0 and not dispatches() and s.get('prep_result') == 'nothing', 'prep: nothing changed: %s' % s)
         # a server patch: the Windows package with the same client number; android and admin app stay
         head = commit({'server/src-patches/0002-b.patch': 'b\n'}, 'engine patch')
+        # a run of this very commit that failed after the Linux server is no release (O1168): the build is started again
+        releases(('half', 131, head), ('winpkg', 130, base), ('android', 30, base), ('admin', 50, base))
         r = run('run-prep', '--foreground')
         d = dispatches()
         s = st()

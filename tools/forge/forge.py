@@ -212,6 +212,7 @@ class ForgeApp:
         self.ops = OpsStore(self.cfg)
         self.pair = PairStore(self.cfg, self.sprites, self.items, self.looks)
         self.configs = ConfigsStore(self.cfg, self.jobs)
+        self.configs.saves = lambda: [entry for _kind, entry in list(self.undo_history)]
         self.spelldraw = SpellDrawStore(self.cfg, self.spell_store, self.configs)
         self.bosses = BossesStore(self.cfg, self.monsters, self.configs)
         self.npcmaker = NpcMakerStore(self.cfg, self.npcs, self.items, self.configs)

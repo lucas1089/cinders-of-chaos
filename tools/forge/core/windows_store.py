@@ -111,6 +111,7 @@ class WindowsStore(FilePlan):
 
     def reload(self) -> None:
         self._uses = None
+        self.texts.reload()  # this tab writes pt_br.lua too
 
     # ---------------------------------------------------------------- the files
     def _tops(self, now: Dict[str, str]) -> Dict[str, List[Node]]:

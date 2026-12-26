@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -22,7 +21,7 @@ from .config import ForgeConfig, ensure_under
 from .configs_store import ConfigsStore, compiles, digest, unified
 from .npcs_store import _parse_shop_param
 from .texts_store import TextsStore, _lua_unescape, check_placeholders
-from .undo import put_back, seal
+from .undo import put_back, seal, write_files
 
 NAME = "forge_npcs_config.lua"
 REL = f"server/data/scripts/chaos/{NAME}"
@@ -438,19 +437,8 @@ class NpcMakerStore:
             p = self._ready(body)
             if body.get("sha") != self._sign(p):
                 raise NpcMakerError("Os arquivos mudaram desde a comparação. Veja a diferença de novo.")
-            stamp, folder, rows = time.strftime("%Y%m%d_%H%M%S"), self.cfg.backups_dir(), []
-            folder.mkdir(parents=True, exist_ok=True)
-            for rel, (old, new) in p["files"].items():
-                path = ensure_under(self.repo / rel, self.repo)
-                if old is not None:
-                    (folder / f"{stamp}_{path.name}.bak").write_bytes(old.encode("utf-8"))
-                rows.append({"path": str(path), "old_bytes": (old or "").encode("utf-8"), "existed": old is not None})
-                if new is None:
-                    path.unlink()
-                    continue
-                tmp = path.with_name(path.name + ".forge.tmp")
-                tmp.write_bytes(new.encode("utf-8"))
-                os.replace(tmp, path)
+            stamp = time.strftime("%Y%m%d_%H%M%S")
+            rows = write_files(self.repo, {rel: tuple(None if v is None else v.encode("utf-8") for v in pair) for rel, pair in p["files"].items()}, self.cfg.backups_dir(), stamp)  # type: ignore[misc]
             entry = seal({"kind": "npcmaker", "name": f"NPC: {p['name']}", "timestamp": stamp, "files": rows})
             self.npcs.reload()
         return {"ok": True, "key": p["key"], "files": sorted(p["files"]), "undo_entry": entry}

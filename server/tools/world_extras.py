@@ -10,8 +10,9 @@ A sent map is a folder of server/tools/areaplan/world/extras/ written by the For
                       tiles, sha256 of the packed map; mechs, when it has any (map_mechs.py, O1147)
   <id>/<id>.otbm.xz   the tiles, at the owner's own coordinates
 world_gen.py joins them to a campaign world after it is written and audited (`join`): each map goes to its slot, a square of 1024 x 1024
-of a region nothing else uses, with a portal in the city, a sign beside it, and a portal back at the arrival. The slot is kept in the file: a
-house and an item on the floor stay where they are when the world is built again. Nothing of the campaign moves.
+of a region nothing else uses, with a portal in the city, a sign beside it, and a portal back at the arrival. places.json keeps the slot, the
+offset and the house numbers of every map ever sent: a house and an item on the floor stay where they are when the map is sent again, and a
+map or a house taken out never leaves its place to another. Nothing of the campaign moves.
 Python 3 standard library; `audit` needs numpy. Test: world_extras_test.py.
 """
 import hashlib
@@ -33,6 +34,7 @@ from install_world import SENT_HOUSES, SENT_LOOK as LOOK, SENT_REGION, in_sent  
 
 SCHEMA = 'chaos-extra-map/1'
 FOLDER = os.path.join(HERE, 'areaplan', 'world', 'extras')
+PLACES = 'places.json'               # beside the maps' folders: the slot, the offset and the house numbers each map ever had
 SPECS = os.path.join(HERE, 'areaplan', 'world', 'examples')
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{1,39}')
 SIDE = 1024                         # a slot; a multiple of 256, the OTBM area
@@ -62,6 +64,13 @@ def offset_for(box, slot):
     """what is added to the owner's x and y: the map in the middle of its slot"""
     ox, oy = slot_origin(slot)
     return [ox + (SIDE - (box[2] - box[0] + 1)) // 2 - box[0], oy + (SIDE - (box[3] - box[1] + 1)) // 2 - box[1]]
+
+
+def fits(box, offset, slot):
+    """the moved map lies inside its slot, 8 tiles off its edges"""
+    ox, oy = slot_origin(slot)
+    return (ox + 8 <= box[0] + offset[0] and box[2] + offset[0] < ox + SIDE - 8
+            and oy + 8 <= box[1] + offset[1] and box[3] + offset[1] < oy + SIDE - 8)
 
 
 def walk_items(items):
@@ -111,6 +120,8 @@ def content_errors(tiles, spawns, houses, entry, back, mechs=(), level=1):
     for h in houses:
         if not str(h.get('name') or '').strip():
             say('Casa %d sem nome.' % h['id'], h['entry'])
+        elif not str(h['name']).isprintable():
+            say('Casa %d com um caractere que o arquivo de casas não aceita no nome.' % h['id'], h['entry'])
         if not seen.get(h['id']):
             say('Casa %d sem nenhum tile.' % h['id'], h['entry'])
         if tuple(h['entry']) not in tiles:
@@ -171,8 +182,12 @@ def errors_of(man, tiles):
     eid, out = man['id'], []
     if not isinstance(man.get('slot'), int) or not 0 <= man['slot'] < COLS * ROWS:
         return ['%s: lugar %r fora da região' % (eid, man.get('slot'))]
-    if tiles and man.get('offset') != offset_for(box_of(tiles), man['slot']):
+    off = man.get('offset')
+    if tiles and not (isinstance(off, list) and len(off) == 2 and all(isinstance(v, int) for v in off) and fits(box_of(tiles), off, man['slot'])):
         out.append('%s: a posição não é a do lugar %d' % (eid, man['slot']))
+    nums = [h.get('n') for h in man['houses']]
+    if any(not isinstance(n, int) or not 0 <= n < HOUSES for n in nums) or len(set(nums)) != len(nums):
+        out.append('%s: os números das casas no mundo estão errados' % eid)
     lv = man.get('level')
     if not (isinstance(lv, list) and len(lv) == 2 and all(isinstance(v, int) for v in lv) and 1 <= lv[0] <= lv[1] <= 2500):
         out.append('%s: nível %r' % (eid, lv))
@@ -195,16 +210,43 @@ def folders(root=None):
     return [os.path.join(root, n) for n in sorted(os.listdir(root)) if os.path.isdir(os.path.join(root, n))] if os.path.isdir(root) else []
 
 
+def read_places(root=None):
+    """{map: {slot, offset, next, houses {id in the editor: [number, name, entry]}}} of every map ever sent, the ones taken out too: the database keeps
+    the owner of a house by its id and the items in it by their place, so neither may ever pass to another house (O1168)"""
+    try:
+        with open(os.path.join(root or FOLDER, PLACES), encoding='utf-8') as f:
+            rows = json.load(f)
+        if not all(isinstance(r['slot'], int) and isinstance(r['next'], int) and len(r['offset']) == 2 and isinstance(r['houses'], dict) for r in rows.values()):
+            raise ValueError('a row is not whole')
+        return rows
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        raise ExtraError('%s: %s' % (PLACES, e))
+
+
+def places_errors(man, places):
+    """the map is where the list of places says"""
+    p = places.get(man['id'])
+    if not p:
+        return ['%s: falta em %s. Envie o mapa de novo.' % (man['id'], PLACES)]
+    same = {str(h['id']): h.get('n') for h in man['houses']} == {k: v[0] for k, v in p['houses'].items()}
+    return [] if (p['slot'], p['offset']) == (man.get('slot'), man.get('offset')) and same else ['%s: não está no lugar que %s guarda' % (man['id'], PLACES)]
+
+
 def load_all(world=None, root=None):
     """every sent map (of one world), checked. ExtraError with every fault"""
-    out, errs, slots = [], [], {}
+    out, errs, slots, places = [], [], {}, read_places(root)
+    given = [p['slot'] for p in places.values()]
+    if len(set(given)) != len(given):
+        errs.append('%s dá o mesmo lugar a dois mapas' % PLACES)
     for f in folders(root):
         try:
             man, tiles = load(f)
         except ExtraError as e:
             errs.append(str(e))
             continue
-        errs += errors_of(man, tiles)
+        errs += errors_of(man, tiles) or places_errors(man, places)
         if man.get('slot') in slots:
             errs.append('%s e %s usam o mesmo lugar %s' % (slots[man['slot']], man['id'], man['slot']))
         slots[man.get('slot')] = man['id']
@@ -219,7 +261,7 @@ def load_all(world=None, root=None):
 def moved_tiles(man, tiles, back_to=None):
     """{position in the world: tile}: moved to the slot, house ids and teleports with it, the portal back on the exit tile"""
     dx, dy = man['offset']
-    ids = {h['id']: HOUSE_BASE + HOUSES * man['slot'] + n for n, h in enumerate(sorted(man['houses'], key=lambda h: h['id']))}
+    ids = {h['id']: HOUSE_BASE + HOUSES * man['slot'] + h['n'] for h in man['houses']}
 
     def item(it):
         if not isinstance(it, dict):
@@ -329,38 +371,65 @@ def join(world, paths, root=None, log=print):
 
 
 # ------------------------------------------------------------------------------------------------ packing (the Forge)
-def free_slot(eid, root=None):
-    """the slot a map already has, else the first free one"""
-    taken = {}
-    for f in folders(root):
-        try:
-            with open(os.path.join(f, os.path.basename(f) + '.json'), encoding='utf-8') as fh:
-                taken[os.path.basename(f)] = json.load(fh).get('slot')
-        except (OSError, ValueError):
-            continue
-    if eid in taken:
-        return taken[eid]
+def free_slot(eid, places):
+    """the slot a map already has, else the first one no map ever had"""
+    if eid in places:
+        return places[eid]['slot']
+    taken = {p['slot'] for p in places.values()}
     for n in range(COLS * ROWS):
-        if n not in taken.values():
+        if n not in taken:
             return n
-    raise ExtraError('Os %d lugares já têm mapa.' % (COLS * ROWS))
+    raise ExtraError('Os %d lugares já foram usados.' % (COLS * ROWS))
+
+
+def place_of(eid, tiles, houses, root=None):
+    """the row of the map in places.json. A map sent again stays where it is and each house keeps its number; the number of a house that is gone is not
+    given again. The editor may give a new house the id of a deleted one: it is the same house when the name, the entry or a tile is the same"""
+    places = read_places(root)
+    slot, old, box = free_slot(eid, places), places.get(eid), box_of(tiles)
+    if old and fits(box, old['offset'], slot):
+        offset = old['offset']
+    elif old and old['houses']:
+        raise ExtraError('O mapa cresceu para fora do lugar dele no mundo. Mudar de lugar perderia os itens guardados nas casas. '
+                         'Deixe a parte nova menor, ou envie com outro nome curto.')
+    else:
+        offset = offset_for(box, slot)
+    before, now = {}, {}
+    if old and os.path.isdir(os.path.join(root or FOLDER, eid)):
+        for p, t in load(os.path.join(root or FOLDER, eid))[1].items():
+            if t[1]:
+                before.setdefault(str(t[1]), set()).add(p)
+    for p, t in tiles.items():
+        if t[1]:
+            now.setdefault(str(t[1]), set()).add(p)
+    nxt, rows = old['next'] if old else 0, {}
+    for h in sorted(houses, key=lambda h: h['id']):
+        key, name, entry = str(h['id']), h['name'], list(h['entry'])
+        was = old['houses'].get(key) if old else None
+        if was and (was[1] == name or was[2] == entry or before.get(key, set()) & now.get(key, set())):
+            rows[key] = [was[0], name, entry]
+        else:
+            rows[key], nxt = [nxt, name, entry], nxt + 1
+    if nxt > HOUSES:
+        raise ExtraError('Este mapa já teve %d casas, contando as apagadas. O limite é %d.' % (nxt, HOUSES))
+    return dict(slot=slot, offset=offset, next=nxt, houses=rows)
 
 
 def pack(eid, name, name_en, city, level, tiles, spawns, houses, entry, back, world='campaign_world', root=None, mechs=()):
-    """{file name: bytes} of a sent map"""
+    """{file name: bytes} of a sent map, for save()"""
     if not ID.fullmatch(eid or ''):
         raise ExtraError('O nome curto usa de 2 a 40 letras minúsculas, números, _ e -.')
     if not tiles:
         raise ExtraError('O mapa está vazio.')
-    slot = free_slot(eid, root)
+    place = place_of(eid, tiles, houses, root)
     doc = OtbmDoc(None, 65000, 65000, name=eid)
     doc.edits = dict(tiles)
     packed = lzma.compress(doc.to_bytes(), format=lzma.FORMAT_XZ, preset=6)
     if len(packed) > MAX_XZ:
         raise ExtraError('O mapa compactado passa de %d MB.' % (MAX_XZ >> 20))
     man = dict(schema=SCHEMA, id=eid, name=name.strip(), name_en=name_en.strip(), world=world, city=city, level=[int(v) for v in level],
-               slot=slot, offset=offset_for(box_of(tiles), slot), entry=list(entry), exit=list(back),
-               houses=[dict(id=h['id'], name=h['name'], entry=list(h['entry']), rent=int(h.get('rent') or 0)) for h in houses],
+               slot=place['slot'], offset=place['offset'], entry=list(entry), exit=list(back),
+               houses=[dict(id=h['id'], name=h['name'], entry=list(h['entry']), rent=int(h.get('rent') or 0), n=place['houses'][str(h['id'])][0]) for h in houses],
                spawns=read_spawns(write_spawns(spawns)), tiles=len(tiles), sha256=hashlib.sha256(packed).hexdigest())
     if mechs:
         man['mechs'] = list(mechs)
@@ -368,6 +437,21 @@ def pack(eid, name, name_en, city, level, tiles, spawns, houses, entry, back, wo
     if errs:
         raise ExtraError('\n'.join(errs[:20]))
     return {eid + '.json': (json.dumps(man, ensure_ascii=False, sort_keys=True) + '\n').encode('utf-8'), eid + '.otbm.xz': packed}
+
+
+def save(eid, files, root=None):
+    """the files of pack() in their folder, and the place of the map in places.json"""
+    root = root or FOLDER
+    man, places = json.loads(files[eid + '.json']), read_places(root)
+    mine = {str(h['id']): [h['n'], h['name'], h['entry']] for h in man['houses']}
+    used = [v[0] + 1 for v in mine.values()] + [places.get(eid, {}).get('next', 0)]
+    places[eid] = dict(slot=man['slot'], offset=man['offset'], next=max(used), houses=mine)
+    os.makedirs(os.path.join(root, eid), exist_ok=True)
+    text = json.dumps(places, ensure_ascii=False, sort_keys=True, indent=1) + '\n'
+    for path, raw in [(os.path.join(root, PLACES), text.encode('utf-8'))] + [(os.path.join(root, eid, n), b) for n, b in files.items()]:
+        with open(path + '.tmp', 'wb') as f:
+            f.write(raw)
+        os.replace(path + '.tmp', path)
 
 
 # ------------------------------------------------------------------------------------------------ command line
