@@ -826,7 +826,9 @@ end
 -- so a join is: 1. the row of T.players with joined_at = 0 and the mode, in one transaction: started, nobody reads it as joined;
 -- 2. the character wiped, its kit and the mark (Chaos.storage.seasonJoin), in one save; 3. the stash, the stars and the choice of
 -- the creation removed and joined_at set, in one transaction: joined. Step 1 fails: nothing was touched. A crash is settled at the
--- next login by the mark: not saved = the character has everything it had, the row goes; saved = step 3 is done then.
+-- next login by the mark: not saved = the character has everything it had, the row goes; saved = step 3 is done then. The same
+-- when the save or step 3 fails: the character is taken out of the game at once, and it does not come in before step 3 is done.
+-- So a wiped character that has not joined is never in the game, where it could take things from others or hand over its kit.
 local function transaction(fn)
 	if not db.query("START TRANSACTION") then
 		return false
@@ -905,16 +907,28 @@ local function nowMember(player, seasonId)
 end
 
 -- a join that was started and is not settled: "joined" (now done), "undone" (the row is gone, the character keeps everything),
--- "none" (there is none), or nil when the database did not answer (S.settleLater asks again)
+-- "none" (there is none), or nil when the database did not answer
 function S.settleJoin(player)
 	local guid = player:getGuid()
+	local mark = tonumber(player:getStorageValue(Chaos.storage.seasonJoin)) or -1
 	local open = countRows(T.players, "`player_id` = %d AND `joined_at` = 0", guid)
 	if not open then
 		return nil
 	elseif open == 0 then
+		if mark <= 0 then
+			return "none"
+		end
+		-- step 3 was written and its answer lost, or the server died before the next save: a member all the same
+		local joined = countRows(T.players, "`player_id` = %d AND `season` = " .. mark .. " AND `joined_at` > 0 AND `migrated_at` = 0", guid)
+		if not joined then
+			return nil
+		elseif joined > 0 then
+			nowMember(player, mark)
+			return "joined"
+		end
+		player:setStorageValue(Chaos.storage.seasonJoin, -1)
 		return "none"
 	end
-	local mark = tonumber(player:getStorageValue(Chaos.storage.seasonJoin)) or -1
 	if mark > 0 then
 		if not (Chaos.saveCharacter(player) and finishJoin(guid)) then
 			return nil
@@ -946,33 +960,18 @@ local function welcome(player, season, mode)
 	end
 end
 
--- asks again until the database answers; a character that leaves is settled at its next login
-function S.settleLater(player, season, mode, tries)
+-- a started join of a character that was not wiped: its row is taken back when the database answers (the character is a
+-- standard one until then, with what it has)
+function S.settleLater(player, tries)
 	addEvent(function(cid)
 		local p = Player(cid)
-		if not p then
-			return
-		end
-		local how = S.settleJoin(p)
-		if how == "none" and season then -- the COMMIT was written and only its answer was lost
-			local n = countRows(T.players, "`player_id` = %d AND `joined_at` > 0", p:getGuid())
-			how = n and (n > 0 and "joined" or how)
-			if how == "joined" then
-				nowMember(p, season.id)
-			end
-		end
-		if how == "joined" then
-			if season then
-				welcome(p, season, mode)
-			end
-			S.sendState(p, false)
-		elseif not how and (tries or 1) < 60 then
-			S.settleLater(p, season, mode, (tries or 1) + 1)
+		if p and not S.settleJoin(p) and (tries or 1) < 60 then
+			S.settleLater(p, (tries or 1) + 1)
 		end
 	end, 5000, player:getId())
 end
 
--- true when the character joined; the texts are sent here
+-- true when the character joined; the texts are sent here. The character may be out of the game after it
 local function doJoin(player, season, mode)
 	-- a mark left by an earlier join (its row was removed by the staff) must not speak for this one
 	local KEY, clean = Chaos.storage.seasonJoin, true
@@ -990,8 +989,9 @@ local function doJoin(player, season, mode)
 	end
 	wipe(player, season)
 	if S.settleJoin(player) ~= "joined" then
-		S.settleLater(player, season, mode)
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Joining the season is taking longer than usual. It is finished by itself in a moment."))
+		log(string.format("join: %s could not be saved, taken out of the game: its next login settles the join", player:getName()))
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had."))
+		player:remove() -- out of the game before anything else happens to it; the engine saves it once more
 		return false
 	end
 	welcome(player, season, mode)
@@ -1022,8 +1022,11 @@ function S.join(player, confirm, modeKey)
 		end
 		S.pending[guid] = nil
 		-- a season chosen at the creation whose join is still waiting (S.applyRequest) is settled with it
+		local cid = player:getId()
 		local joined = doJoin(player, season, mode)
-		S.sendState(player, false)
+		if Player(cid) then
+			S.sendState(player, false)
+		end
 		return joined
 	end
 	S.pending[guid] = now() + cfg.join.confirmSeconds
@@ -1252,7 +1255,7 @@ end
 
 local function ladderWhere(g, seasonId)
 	return string.format("p.`vocation` IN (%s) AND p.`group_id` < %d AND p.`deletion` = 0 AND sp.`season` = %d AND " ..
-		"sp.`migrated_at` = 0", table.concat(g.ids, ","), cfg.ladder.staffGroup, seasonId) ..
+		"sp.`migrated_at` = 0 AND sp.`joined_at` > 0", table.concat(g.ids, ","), cfg.ladder.staffGroup, seasonId) ..
 		(ChaosAntibot and ChaosAntibot.heldClause and ChaosAntibot.heldClause("p.") or "") .. -- anti-bot review holds (antibot.lua)
 		" AND " .. Chaos.notTesterSql("p") -- a tester bot is on no season ladder (O653)
 end
@@ -1531,8 +1534,12 @@ function login.onLogin(player)
 	player:registerEvent("ChaosSeasonDeath")
 	local guid, account = player:getGuid(), player:getAccountId()
 	S.rows[guid], S.rowAt[guid] = nil, nil
-	local settled = S.settleJoin(player) -- a join the server's end interrupted (O1186)
-	if not settled then
+	local settled = S.settleJoin(player) -- a join that was interrupted (O1186)
+	if not settled and (tonumber(player:getStorageValue(Chaos.storage.seasonJoin)) or -1) > 0 then
+		log("join: " .. player:getName() .. " refused at the login: its join cannot be finished, the database does not answer")
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had."))
+		return false -- the engine kicks the character before its first action (as bazaar.lua)
+	elseif not settled then
 		S.settleLater(player)
 	elseif settled == "undone" then
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Joining the season was interrupted and undone: this character keeps everything it had."))
@@ -1553,6 +1560,9 @@ function login.onLogin(player)
 		S.deliverRewards(p)
 		S.checkMilestones(p)
 		S.applyRequest(p) -- a season join chosen at character creation (website), at the first login
+		if not Player(cid) then
+			return -- its join could not be saved
+		end
 		local s = S.current()
 		if s then
 			if S.realmOf(p) == s.id then

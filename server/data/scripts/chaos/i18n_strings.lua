@@ -2311,8 +2311,8 @@ return {
 		["The season"] = "A temporada",
 		["The season could not be joined right now: nothing was removed. Try again in a moment."] =
 			"Não foi possível entrar na temporada agora: nada foi removido. Tente de novo em instantes.",
-		["Joining the season is taking longer than usual. It is finished by itself in a moment."] =
-			"A entrada na temporada está demorando mais que o normal. Ela termina sozinha em instantes.",
+		["Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had."] =
+			"Não foi possível salvar a entrada na temporada agora. Entre de novo no jogo em instantes: ela é concluída, ou desfeita com tudo o que você tinha.",
 		["Joining the season was interrupted and undone: this character keeps everything it had."] =
 			"A entrada na temporada foi interrompida e desfeita: este personagem continua com tudo o que tinha.",
 		["Welcome to %s! %s is now a season character %s. The season ends in %s. Adventure > Season shows your milestones."] =

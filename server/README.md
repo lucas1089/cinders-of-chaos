@@ -21324,10 +21324,12 @@ of ...").
 2. the character is wiped, gets its kit and a mark (`Chaos.storage.seasonJoin`), all in one save of the character;
 3. one transaction empties the stash and the bank stars, removes the choice of the creation and sets `joined_at`: joined.
 
-When step 1 fails, nothing was touched and the player is told to try again. When the save or step 3 fails, the player is told
-that the join takes longer and `S.settleLater` tries again every 5 s. When the server dies, the next login settles it
-(`S.settleJoin`) by the mark: without it the save never happened, so the row goes and the character has everything it had (a
-choice of the creation is then joined again by itself); with it, step 3 is done. Asking again never gives a second kit.
+When step 1 fails, nothing was touched and the player is told to try again. When the save or step 3 fails, the character is
+taken out of the game at once, and a login is refused until step 3 can be done: a wiped character that has not joined is never
+in the game, where it could take things from others or hand over its kit. The next login settles
+it, also after a crash (`S.settleJoin`), by the mark: without it the save never happened, so the row goes and the character has
+everything it had (a choice of the creation is then joined again by itself); with it, step 3 is done. Asking again never gives
+a second kit.
 `tests/season_join_atomic_test.lua` fails, or ends the server at, every database call and save of a join.
 
 **Joining at creation (the client's Create character).** The client's character creation (website/README.md "Client

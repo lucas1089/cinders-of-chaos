@@ -2,7 +2,8 @@
 -- O1186: joining a season wipes the character. Whatever fails or wherever the server dies, the character ends either joined
 -- (wiped, one kit) or not joined with everything it had. Real season.lua and season_modes.lua on a small database with
 -- transactions and a character whose save is apart from it, as in the engine. Every database call and every save of a join is,
--- one at a time: refused, answered as failed although it was done, the last thing before the server dies, or never reached.
+-- one at a time: refused, answered as failed although it was done, the last thing before the server dies, or never reached; and
+-- the database stops answering from each of them on. A wiped character that has not joined is never in the game.
 
 local checks = 0
 local function eq(a, b, what)
@@ -31,8 +32,11 @@ local registered, timers, msgs
 local function call(fn, failed)
 	if dead then error("the server is gone") end
 	op = op + 1
-	local how = plan and plan.at == op and plan.how
-	if how == "refused" then return failed end
+	local how = plan and (plan.at == op or plan.on and op > plan.at) and plan.how
+	if how == "refused" then
+		if plan.on then txn = nil end -- the connection is lost, and its open transaction with it
+		return failed
+	end
 	if how == "before" then dead = true error("the server is gone") end
 	local res = fn()
 	if how == "after" then dead = true error("the server is gone") end
@@ -90,8 +94,8 @@ end
 result = {getNumber = function(_, c) return cur[c] or 0 end, getString = function(_, c) return tostring(cur[c] or "") end, free = function() end}
 
 local player
-Player = setmetatable({}, {__call = function() return player end})
-Game = {getPlayers = function() return {player} end}
+Player = setmetatable({}, {__call = function() return player end}) -- nil: not in the game
+Game = {getPlayers = function() return player and {player} or {} end}
 function addEvent(fn, ms, ...) timers[#timers + 1] = {fn = fn, arg = (...)} end
 local function runTimers()
 	for _ = 1, 4 do -- a few rounds: a retry starts another timer
@@ -117,8 +121,25 @@ local function login()
 	function p:getStorageValue(k) return live.storage[k] or -1 end
 	function p:setStorageValue(k, v) live.storage[k] = v ~= -1 and v or nil end
 	function p:save() return call(function() saved = copy(live) return true end, false) end
+	function p:remove() pcall(p.save, p) player = nil end -- the engine saves a character that leaves
 	for _, name in ipairs({"ChaosSeasonLogin", "ChaosSeasonModesLogin"}) do
-		if registered[name] then registered[name].onLogin(p) end
+		if registered[name] and registered[name].onLogin(p) == false then
+			p:remove()
+			return false
+		end
+	end
+	return true
+end
+
+-- whoever is in the game is whole: a standard character with everything it had, or a season character with its kit
+local function inGame(what)
+	if not player then return end
+	if ChaosSeason.realmOf(player) == 1 then
+		eq(live.items, "kit", what .. ": in the game as a season character, with the kit only")
+		eq(live.bank, 0, what .. ": in the game as a season character, no bank balance")
+	else
+		eq(live.items, "old", what .. ": in the game as a standard character, with its items")
+		eq(live.bank, 900, what .. ": in the game as a standard character, with its bank balance")
 	end
 end
 
@@ -241,14 +262,38 @@ for at = 1, CALLS do
 		login()
 		ChaosSeason.join(player, false)
 		op, plan = 0, {at = at, how = how}
-		pcall(ChaosSeason.join, player, true, "hc")
+		ChaosSeason.join(player, true, "hc")
+		inGame(what)
 		runTimers()
+		inGame(what .. ", later")
+		if not player then
+			seen.taken = true
+			eq(login(), true, what .. ": in again")
+		end
 		local how1 = whole(what)
 		seen[how .. how1] = true
 		if how1 == "out" then -- again
 			confirm()
 			eq(whole(what .. ", again"), "joined", what .. ", again")
 		end
+	end
+	do -- the database is gone from here on, and comes back
+		local what = "no database from call " .. at
+		fresh()
+		login()
+		ChaosSeason.join(player, false)
+		op, plan = 0, {at = at, how = "refused", on = true}
+		ChaosSeason.join(player, true, "hc")
+		inGame(what)
+		for _ = 1, 2 do
+			if player then runTimers() else login() end
+			if not player then seen.refusedlogin = true end
+			inGame(what .. ", still none")
+		end
+		plan = nil
+		if not player then eq(login(), true, what .. ": in again") end
+		runTimers()
+		whole(what .. ", back")
 	end
 	for _, how in ipairs({"before", "after"}) do
 		local what = "the server dies " .. how .. " call " .. at
@@ -270,7 +315,7 @@ for at = 1, CALLS do
 		eq(whole(what .. ", another login"), "joined", what .. ", another login")
 	end
 end
-for _, k in ipairs({"refusedout", "refusedjoined", "unheardout", "unheardjoined", "beforeout", "beforejoined", "afterout", "afterjoined"}) do
+for _, k in ipairs({"refusedout", "refusedjoined", "unheardout", "unheardjoined", "beforeout", "beforejoined", "afterout", "afterjoined", "taken"}) do
 	eq(seen[k], true, "both ends are reached: " .. k)
 end
 
@@ -290,6 +335,8 @@ for at = 1, LOGIN do
 		pcall(runTimers)
 		plan = nil
 		if dead then boot() login() end
+		inGame(what)
+		if not player then login() end
 		runTimers()
 		whole(what)
 		boot() login() runTimers()
@@ -297,15 +344,27 @@ for at = 1, LOGIN do
 	end
 end
 
+-- the character was saved, step 3 was not: it does not come in before the database answers
+fresh()
+login()
+ChaosSeason.join(player, false)
+db.query = function(q) if q:find("SET `joined_at`", 1, true) then return false end return realQuery(q) end
+eq(ChaosSeason.join(player, true, "hc"), false, "step 3 fails")
+eq(player, nil, "step 3 fails: out of the game")
+eq(saved.items, "kit", "step 3 fails: it was saved")
+eq(login(), false, "step 3 still fails: the login is refused")
+eq(msgs[#msgs]:find("Log in again", 1, true) ~= nil, true, "and it is told why")
+db.query = realQuery
+eq(login(), true, "the database answers: in")
+eq(whole("step 3 at the login"), "joined", "step 3 at the login")
+
 -- the season ends before an interrupted join is settled: nothing is taken for it
 fresh()
 login()
 ChaosSeason.join(player, false)
 op, plan = 0, nil
-local realSave = player.save
 player.save = function() dead = true error("the server is gone") end
 pcall(ChaosSeason.join, player, true, "hc")
-player.save = realSave
 eq(disk.row and disk.row.joined_at, 0, "a join that was only started")
 boot()
 ChaosSeason.ov = {[1] = {start = os.time() - 7200, finish = os.time() - 60}}
