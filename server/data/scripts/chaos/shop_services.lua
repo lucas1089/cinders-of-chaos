@@ -617,6 +617,11 @@ function S.owns(player, offer)
 	return u.storage ~= nil and player:getStorageValue(u.storage) > 0
 end
 
+-- the character has it for good already (a pouch): a pack of the store leaves it out of its price (shop.lua Shop.personalBundle)
+function S.has(player, offer)
+	return offer.service == "pouch" and ChaosPouches ~= nil and ChaosPouches.has ~= nil and ChaosPouches.has(player, offer.pouch) or false
+end
+
 function S.check(player, offer)
 	if offer.kind == "unlock" then
 		local u = unlockEntry(offer.unlock)

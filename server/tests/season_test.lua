@@ -374,12 +374,15 @@ if dofile("data/lib/chaos_pack33.lua").PAIR33 then
 end
 -- the Founder Pack (O322, founder_config.lua): looks, a title and Pact days for the account, allowed like the Pacto Completo
 CATEGORY["Founder Pack"] = true
+-- the value packs (O1175): the looks only; the others hold conveniences, which a season character cannot buy either
+CATEGORY["Value Packs"] = "mixed"
 -- the pair 37 costumes (chaos_pack37_looks.lua): outfits, looks only, sold while ChaosPack37Looks.PAIR37 is on
 if dofile("data/lib/chaos_pack37_looks.lua").PAIR37 then
 	CATEGORY["Costumes"] = true
 end
 local SERVICES = {["service:nameToken"] = true, ["service:sexChange"] = true, ["service:vocationToken"] = false,
-	["service:skullRemover"] = false, ["service:passiveReset"] = false}
+	["service:skullRemover"] = false, ["service:passiveReset"] = false,
+	["pack:style"] = true, ["pack:essentials"] = false, ["pack:comfort"] = false, ["pack:organizer"] = false}
 local seen = {}
 for _, o in ipairs(offers) do
 	local want = CATEGORY[o.category]
@@ -410,7 +413,6 @@ for name, want in pairs(CATEGORY) do
 end
 -- the starter packs and the bundles: the part that is refused
 eq(S.storeRefusal(byKey["starter:novice"], rules).kind, "item", "novice pack: its potions")
-eq(S.storeRefusal(byKey["starter:champion"], rules).kind ~= nil, true, "champion pack refused")
 eq(S.storeRefusal(byKey["bundle:infernal"], rules), nil, "cosmetic bundle allowed")
 eq(S.storeRefusal({kind = "bundle", parts = {"aura:1"}}, rules) ~= nil, true, "an unresolved bundle part: refused")
 eq(S.storeRefusal({kind = "bundle", resolved = {}}, rules) ~= nil, true, "an empty bundle: refused")

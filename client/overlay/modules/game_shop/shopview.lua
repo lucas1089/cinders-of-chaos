@@ -115,10 +115,10 @@ function V.fitWords(text, fits)
 end
 
 -- ---------------------------------------------------------------- the home page
--- Which categories the home page shows, in this order: the weekly rotation (the category the server gives `endsIn`:
+-- Which categories the home page shows, in this order: the packs (O1175: their `hero` offers as big cards), the weekly rotation (the category the server gives `endsIn`:
 -- the highlighted strip with the timer), the starter packs (while one is for sale), the bundles. Each is
--- {key = 'weekly' | 'starter' | 'bundles', index, name, size, endsIn}. Only top categories count. No server data says
--- what is popular, so the home page is these three and nothing guessed.
+-- {key = 'packs' | 'weekly' | 'starter' | 'bundles', index, name, size, endsIn}. Only top categories count. No server data says
+-- what is popular, so the home page is these four and nothing guessed.
 function V.homeSections(nodes)
   local found = {}
   for _, n in ipairs(nodes or {}) do
@@ -127,6 +127,8 @@ function V.homeSections(nodes)
       local ends = tonumber(n.data and n.data.endsIn)
       if ends and not found.weekly then
         found.weekly = n
+      elseif lname == 'value packs' and not found.packs then
+        found.packs = n
       elseif lname == 'starter' and not found.starter then
         found.starter = n
       elseif lname == 'bundles' and not found.bundles then
@@ -135,7 +137,7 @@ function V.homeSections(nodes)
     end
   end
   local out = {}
-  for _, key in ipairs({ 'weekly', 'starter', 'bundles' }) do
+  for _, key in ipairs({ 'packs', 'weekly', 'starter', 'bundles' }) do
     local n = found[key]
     if n then
       out[#out + 1] = { key = key, index = n.index, name = n.name, size = n.size, endsIn = tonumber(n.data and n.data.endsIn) }
@@ -172,7 +174,7 @@ end
 -- how many cards a home section shows: the weekly strip all (up to 2 rows), the others one row
 function V.homeLimit(key, columns)
   columns = math.max(1, tonumber(columns) or 1)
-  if key == 'weekly' then return columns * 2 end
+  if key == 'weekly' or key == 'packs' then return columns * 2 end
   return columns
 end
 
@@ -186,6 +188,30 @@ function V.homePick(offers, limit, size)
   end
   local total = tonumber(size) or #(offers or {})
   return out, math.max(0, total - #out)
+end
+
+-- the offers of the packs section: the big cards (`hero`, at most `most`) and the others, both in their order
+function V.heroes(offers, most)
+  local big, rest = {}, {}
+  for i, o in ipairs(offers or {}) do
+    local to = type(o) == 'table' and o.hero and #big < (most or 2) and big or rest
+    to[#to + 1] = { offer = i, data = o }
+  end
+  return big, rest
+end
+
+-- what a pack saves: its struck price less its price, nil when it saves nothing
+function V.saving(data)
+  local cost, old = tonumber(data and data.cost), tonumber(data and data.oldCost)
+  if not cost or not old or old <= cost then return nil end
+  return old - cost
+end
+
+-- the parts of a pack as a tooltip: one line a part, its name and what it costs alone
+function V.partText(part, translate, number)
+  local cost = tonumber(part and part.cost)
+  local name = translate(tostring(part and part.title or ''))
+  return cost and string.format('%s: %s', name, number(cost)) or name
 end
 
 -- columns of a grid of cells `cell` wide with `gap` between, in `width` pixels (at least 1)

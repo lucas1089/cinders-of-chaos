@@ -9586,12 +9586,16 @@ return {
 			"Não vale para personagens de temporada",
 		["Not usable in combat"] =
 			"Não pode ser usado em combate",
-		["Once per account, up to level %d: Auto Seller, Discoverer outfit with addons, %d Supreme Health Potions"] =
-			"Uma vez por conta, até o nível %d: Auto Seller, outfit Discoverer com addons, %d Supreme Health Potions",
+		["Once per account: %d days of Premium, the Loot Bag and the Auto Seller"] =
+			"Uma vez por conta: %d dias de Premium, a Loot Bag e o Auto Seller",
+		["Once per account: %d days of the Chaos Pact and Premium, the Loot Bag and the four pouches for orbs, keys, gems and runes"] =
+			"Uma vez por conta: %d dias do Pacto e do Premium, a Loot Bag e as quatro bolsas de orbes, chaves, gemas e runas",
+		["Once per account: the four pouches that sort your orbs, Rift Keys, gems and runes while you hunt"] =
+			"Uma vez por conta: as quatro bolsas que separam seus orbes, Rift Keys, gemas e runas enquanto você caça",
+		["Once per account: the Armoured War Horse mount, Vorondor Flames wings and the Ember orbiting aura"] =
+			"Uma vez por conta: a montaria Armoured War Horse, as asas Vorondor Flames e a aura orbital Ember",
 		["Once per account, up to level %d: Gale Ring aura, %d Great Spirit Potions, %d Supreme Health Potions"] =
 			"Uma vez por conta, até o nível %d: aura Gale Ring, %d Great Spirit Potions, %d Supreme Health Potions",
-		["Once per account, up to level %d: Loot Bag, Armoured War Horse, %d Ultimate Health and %d Great Mana Potions"] =
-			"Uma vez por conta, até o nível %d: Loot Bag, Armoured War Horse, %d Ultimate Health Potions e %d Great Mana Potions",
 		["Once per character"] =
 			"Uma vez por personagem",
 		["One look for both sexes"] =
