@@ -595,6 +595,19 @@ Aba Ligações. Procure um item, um monstro ou um NPC pelo nome ou pelo número.
 
 A busca lê os arquivos Lua, csv, json e xml do servidor. Arquivos gerados ficam de fora, porque a fonte deles já aparece. O mapa `.otbm` e o cliente não entram. Nada é gravado.
 
+### Jornada do jogador (O1158)
+
+Aba Jornada. Mostra o que abre em cada nível, do 1 ao 2500, numa linha de horas de jogo ou de níveis: sistemas, história, caçadas, fendas, masmorras, waystones, chefes, metas e as magias de uma classe.
+
+- As faixas escuras são os trechos longos sem novidade. O tamanho mínimo é seu, em horas, e você escolhe o que conta como novidade.
+- A tabela diz o que veio antes e o que vem depois de cada trecho.
+- Mundo troca entre a campanha e o mapa antigo.
+- Um sistema desligado aparece como círculo vazio e não conta.
+
+As horas vêm do modelo de níveis do servidor, para um jogador comum sozinho. Elas não foram medidas no jogo. Nada é gravado.
+
+Um sistema novo com `minLevel` no config precisa de uma linha em `SYSTEMS` de `journey.lua`. O teste avisa.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.

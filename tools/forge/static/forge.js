@@ -23,6 +23,7 @@
     { id: 'study', g: 'art', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', g: 'check', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
     { id: 'buildlab', g: 'check', pt: 'Builds', en: 'Builds', phase: 8, ready: true, descPt: 'Monte dois personagens e compare dano, vida e tempo em cada chefe.' },
+    { id: 'journey', g: 'check', pt: 'Jornada', en: 'Journey', phase: 8, ready: true, descPt: 'O que abre em cada nível, as horas de jogo até lá e os trechos longos sem novidade.' },
     { id: 'links', g: 'check', pt: 'Ligações', en: 'Links', phase: 8, ready: true, descPt: 'Tudo que usa um item, um monstro ou um NPC, e o que para de funcionar sem ele.' },
     { id: 'history', g: 'check', pt: 'Histórico', en: 'History', phase: 8, ready: true, descPt: 'Antes e depois de qualquer conteúdo, e a volta de uma parte só.' },
     { id: 'economy', g: 'check', pt: 'Economia', en: 'Economy', phase: 8, ready: true, descPt: 'O que uma mudança de saque ou de preço faz com o ouro do servidor em semanas.' },
@@ -46,6 +47,7 @@
     scenes: 'M3 9h18v11H3zM3 9l2-5 17 2M9 4l-2 5M15 5l-2 4M10 12l5 3-5 3z',
     groups: 'M3 21V9l4-3 4 3v12M11 13h10v8M15 21v-4h3v4M3 21h18',
     history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+    journey: 'M4 20c6 0 4-8 10-8s4-8 6-8M4 20v-4M20 4h-4M14 12h.01',
     links: 'M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 7l3 9M16.500 8.500L13 16M9 5l6 1',
     buildlab: 'M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 14h9',
     economy: 'M3 17l6-6 4 4 8-9M15 6h6v6',
@@ -251,6 +253,8 @@
       if (window.ForgeGroups) window.ForgeGroups.activate().catch((e) => toast(e.message, true));
     } else if (id === 'history') {
       if (window.ForgeHistory) window.ForgeHistory.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'journey') {
+      if (window.ForgeJourney) window.ForgeJourney.activate().catch((e) => toast(e.message, true));
     } else if (id === 'links') {
       if (window.ForgeLinks) window.ForgeLinks.activate().catch((e) => toast(e.message, true));
     } else if (id === 'buildlab') {

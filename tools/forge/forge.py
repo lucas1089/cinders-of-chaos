@@ -46,6 +46,7 @@ STATIC_FILES = {
     "groups.js": ("groups.js", "application/javascript; charset=utf-8"),
     "history.js": ("history.js", "application/javascript; charset=utf-8"),
     "buildlab.js": ("buildlab.js", "application/javascript; charset=utf-8"),
+    "journey.js": ("journey.js", "application/javascript; charset=utf-8"),
     "links.js": ("links.js", "application/javascript; charset=utf-8"),
     "economy.js": ("economy.js", "application/javascript; charset=utf-8"),
     "players.js": ("players.js", "application/javascript; charset=utf-8"),
@@ -143,6 +144,7 @@ from core.build_lab_store import BuildLabStore  # noqa: E402
 from core.economy_store import EconomyStore  # noqa: E402
 from core.history_store import HistoryStore  # noqa: E402
 from core.hunt_store import HuntStore  # noqa: E402
+from core.journey_store import JourneyStore  # noqa: E402
 from core.links_store import LinksStore  # noqa: E402
 from core.lootplan_store import LootPlanStore  # noqa: E402
 from core.uniques_store import UniquesStore  # noqa: E402
@@ -206,6 +208,7 @@ class ForgeApp:
         # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
         loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
+        self.journey = JourneyStore(repo)
         self.links = LinksStore(repo, self.item_store, self.monsters, self.npcs, loot.targets)
         scenes = CutsceneStore(self.cfg, self.configs, self.monsters, self.npcs)
         self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot, self.npcmaker, scenes), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), GroupsStore(self.cfg, self.configs, self.texts, self.items, self.monsters), scenes, SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs), UniquesStore(self.cfg, self.configs, self.item_store, loot.targets))}
@@ -574,6 +577,9 @@ def _make_handler(app: ForgeApp):
                         self._send_json({"error": "O arquivo não existe nesta versão."}, HTTPStatus.NOT_FOUND)
                     else:
                         self._send_bytes(data, kind, 200)
+                    return
+                if path == "/api/journey":
+                    self._send_json(app.journey.read())
                     return
                 if path == "/api/links/search":
                     self._send_json({"items": app.links.search(q("q", ""))})
