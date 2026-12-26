@@ -3,7 +3,7 @@
 
 One read-only look at the balance telemetry, packed into one line of text the owner copies from the admin app and pastes into the
 Forge (window "Jogadores"): where characters die and hunt on the map, the hunts and how much they are used, the bosses that appear,
-fall and kill, and the spells cast by each class. Sums only: no name, account, id, IP or number of characters is read.
+fall and kill, the spells cast by each class and the gold won and spent (O1153). Sums only: no name, account, id, IP or number of characters is read.
 
   forge_data.py --sql [--days N] [--now T]                         the SELECT script (one mysql call, every row tagged)
   forge_data.py [--days N] [--now T] [--server DIR] [--text] < rows     the line, or a short summary in pt-BR
@@ -45,12 +45,14 @@ def build_sql(days, now):
         "SELECT 'ca', `voc`, `spell`, SUM(`casts`) FROM `%scasts` WHERE `at` >= %d GROUP BY `voc`, `spell`" % (T, since),
         # one sample stands for 5 minutes of every character online (telemetry_config.lua sampleSeconds)
         "SELECT 'on', `band`, `voc`, SUM(`online_sum`) * 300 FROM `%sonline` WHERE `at` >= %d AND `band` <> 'all' GROUP BY `band`, `voc`" % (T, since),
+        # O1153, the economy simulator: gold in and out by source and level band
+        "SELECT 'go', `flow`, `source`, `band`, SUM(`gold`) FROM `%seconomy` WHERE `at` >= %d GROUP BY `flow`, `source`, `band`" % (T, since),
     ]
     return ';\n'.join(parts) + ';'
 
 
 def parse(lines):
-    out = {k: [] for k in ('pl', 'pn', 'hu', 'da', 'ki', 'fi', 'ca', 'on')}
+    out = {k: [] for k in ('pl', 'pn', 'hu', 'da', 'ki', 'fi', 'ca', 'on', 'go')}
     for line in lines:
         p = line.rstrip('\r\n').split('\t')
         if len(p) > 1 and p[0] in out:
@@ -115,6 +117,7 @@ def report(rows, days, now, server=''):
         'killers': [[r[0], n(r[1])] for r in rows['ki'] if len(r) > 1],
         'bosses': [[r[0], n(r[1]), n(r[2]), n(r[3])] for r in rows['fi'] if len(r) > 3],
         'casts': [[n(r[0]), r[1], n(r[2])] for r in rows['ca'] if len(r) > 2],
+        'economy': [[r[0], r[1], r[2], n(r[3])] for r in rows['go'] if len(r) > 3],
         'played': [[r[0], n(r[1]), n(r[2])] for r in rows['on'] if len(r) > 2],
     }
 

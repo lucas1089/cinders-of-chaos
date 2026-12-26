@@ -17343,7 +17343,8 @@
   "cutscene": {
    "files": [
     "chaos_constants.lua",
-    "cutscene.lua"
+    "cutscene.lua",
+    "cutscene_when.lua"
    ],
    "kind": "opcode",
    "opcodes": [

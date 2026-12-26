@@ -345,13 +345,14 @@ Código: `core/calendar_store.py`, `static/calendar.js`, `calendar_test.py`. Um 
 
 ## Nova caçada (O1086)
 
-A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de uma vez.
+A aba `Nova caçada` monta uma caçada inteira em seis passos e grava tudo de uma vez.
 
 1. **Ideia:** nome, faixa de nível e tema, ou um lugar que já existe na campanha.
 2. **Lugar:** tamanho, andares, capítulo e monstros. A Forge sugere os monstros pelo nível e procura espaço no mapa sozinha. `Montar o mapa` gera a zona de verdade e audita.
 3. **Saque:** itens que nenhum monstro derruba hoje, com o preço calculado pelo ouro da hora. É opcional.
 4. **Missão:** matar as criaturas, vencer o inimigo do fim e voltar à Arquivista. Os textos vêm com um rascunho nas duas línguas.
-5. **Conferir:** teste numa cópia, uma diferença só, um desfazer só. Depois a tabela de preços é refeita e o painel de publicar abre com título e texto.
+5. **NPC e cena:** alguém na cidade mais perto que fala do lugar e do inimigo, e uma cena na primeira vez que o jogador acha a zona. Os dois são opcionais.
+6. **Conferir:** teste numa cópia, uma diferença só, um desfazer só. Depois a tabela de preços é refeita e o painel de publicar abre com título e texto.
 
 - O inimigo do fim é uma versão forte e com nome de um monstro da zona. Chefe com luta própria fica no fim de um capítulo e se faz na aba `Campanha`.
 - A missão só aparece no jogo quando o mundo novo da campanha for instalado.
@@ -359,6 +360,14 @@ A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de u
 - Código: `core/hunt_store.py`, `huntmaker.lua` (as regras do servidor), `static/huntmaker.js`, `hunt_test.py`. No servidor: `server/README.md` "Forge hunts (O1086)".
 
 Um lugar novo pede também o nome em inglês, que aparece para quem joga em inglês.
+
+**Pela frase (O1152).** O primeiro passo tem uma caixa de texto. Escreva, por exemplo, "pântano amaldiçoado, nível 300 a 350, com mortos-vivos e um rio, chefe Old Mirethroat" e clique em `Montar pela frase`. A Forge preenche os seis passos, mostra o que entendeu e diz quais palavras não usou.
+
+- O nível é obrigatório. O resto tem um valor padrão: tema, tamanho, andares, água, platôs, criaturas, nome do lugar, nome do inimigo e quantos matar.
+- Nada sai do computador e nenhuma IA é usada. As palavras em português e inglês ficam em `data/hunt_words.json`. Uma palavra nova entra lá.
+- O chefe da frase é o inimigo do fim da missão, uma versão forte de um monstro da zona. Uma luta própria se faz na aba da luta por fases.
+- A zona nova entra pelo nível, no meio das outras do capítulo.
+- Código: `core/hunt_words.py`. O NPC e a cena passam pelos mesmos montadores das abas NPCs e Cutscenes, e se mudam lá depois de gravados.
 
 ## Campanha (O1085)
 
@@ -510,6 +519,69 @@ Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o qu
 - **Missão** não tem alvo próprio: vá até o NPC ou a posição dela.
 - **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
 - `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
+
+### Cutscenes (O1151)
+
+A aba **Cutscenes** monta uma cena numa linha do tempo. O palco toca a cena como o cliente toca.
+
+1. Escolha uma cena, ou um modelo em **Nova cena**: vazia, chegada a um lugar, alguém fala com você, o chefe aparece.
+2. Ponha passos no ponto da linha: faixas pretas, escurecer, tremer, câmera, legenda, figura, andar, virar, falar, sumir e efeito.
+3. Arraste um bloco para mudar a hora dele. Puxe a ponta direita para mudar a duração. As setas do teclado movem 0,1 segundo e Delete tira o passo.
+4. Clique no palco para escolher o lugar do passo selecionado. O lugar vai até 7 tiles para o lado e 5 para cima ou para baixo do jogador.
+5. Em **Quando toca**, escolha o momento: primeira entrada, um nível, uma zona descoberta, o fim de um ato ou o chefe de um ato vencido. Sem momento, só o comando `/cutscene CHAVE` toca a cena.
+
+- **Sobre o mapa aberto** põe a cena no lugar que você está olhando no Editor.
+- **Aparência de** copia a aparência de um monstro ou NPC.
+- Toda fala pede inglês e português. A cena precisa terminar com a câmera no jogador, sem faixas e com a tela clara.
+- Uma cena com momento toca uma vez por personagem. Quem já passou do momento não a vê.
+- São 30 números de cena. O número de uma cena tirada não volta a ser usado, porque ele marca quem já viu.
+
+Para ver no jogo, grave, abra **Testar no jogo** e digite `/cutscene CHAVE`.
+Partes: `core/cutscene_store.py`, `sceneplay.lua`, `static/cutscenes.js`, `static/cutscene_play.js`. Teste: `python3 -I tools/forge/cutscene_test.py`.
+
+### Raides e eventos (O1150)
+
+A aba **Raides e eventos** edita o conteúdo de grupo. O desenho das salas, os tempos e as ondas saem das regras do próprio servidor.
+
+- **Masmorras:** tema, salas, monstros, chefe, vida por dificuldade e prêmio. O desenho mostra a entrada, os grupos e o chefe, e a tabela diz quanto leva uma corrida em cada dificuldade.
+  - **Ajustar sozinho** acha um desenho com 100 monstros ou mais e acerta a vida do chefe e dos monstros para o tempo das outras masmorras.
+  - **Nova masmorra** começa por uma cópia. Dê um nome, um nível, um tema, um chefe e os monstros. Ela entra na fila das masmorras quando o servidor atualiza. Há 11 lugares livres. A arte da janela é a genérica.
+  - O nível das cinco masmorras de hoje é fixo, porque conquistas, textos e balanço dependem dele.
+- **Raide:** clique na sala do chefe. Fases, mecânicas, gritos, corredor, equipamento e prêmios. Texto novo pede o português ao lado. A ordem dos chefes é fixa. A vida e os ataques ficam na ficha do monstro.
+- **Invasões:** facções, comandantes, ondas e prêmios. Escolha o lugar e o número de defensores para ver cada onda. **Nova facção** entra no sorteio e não dá reputação.
+- **Mini-eventos:** ordem, duração, ouro, goblins, lugares e campeões, com cinco dias de agenda.
+
+O que quebraria uma regra do jogo aparece em vermelho e não grava. **Testar numa cópia** roda os testes e os modelos que leem o arquivo.
+Partes: `core/groups_store.py`, `groupplay.lua`, `static/groups.js`. Teste: `python3 -I tools/forge/groups_test.py`.
+
+### Histórico (O1154)
+
+A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.
+
+1. À esquerda ficam as mudanças ainda não publicadas e as últimas publicações, com os arquivos de cada uma. A busca acha qualquer arquivo pelo nome.
+2. Ao abrir um arquivo, a comparação é com a versão anterior. Em **Comparar com** estão as outras versões do Git e os backups que a Forge fez antes de cada gravação.
+3. Cada mudança é uma parte com nome, como `profiles > hollow rider`. Números e textos aparecem lado a lado, itens com o nome, aparências e imagens desenhadas, sons para ouvir.
+4. Marque o que deve voltar. `Testar numa cópia` roda as checagens daquele tipo de conteúdo. `Voltar` mostra a diferença e grava com backup, e o Desfazer do alto vale aqui também.
+
+- Uma parte que sozinha deixa o arquivo quebrado é recusada. Marque também a vizinha.
+- Um arquivo apagado volta inteiro. Imagem e som também voltam inteiros. Algumas imagens têm a soma guardada num arquivo `.sums` ao lado, que precisa voltar junto.
+- Arquivo gerado não volta por aqui. Volte o arquivo de onde ele sai, e o Publicar refaz o gerado.
+- Código: `core/history_store.py`, `static/history.js`, `history_test.py`.
+
+### Economia (O1153)
+
+A aba **Economia** responde: se eu mudar este saque ou este preço, quanto ouro o servidor tem daqui a algumas semanas? Ela não grava nada.
+
+1. A comparação é entre o jogo publicado, na `main`, e os arquivos como estão no seu computador. Mude um saque ou um preço nas outras abas, grave, e volte aqui.
+2. Em **E se?** some hipóteses sem gravar: preço ou chance de um item, saque de um monstro, todo o saque, ouro de fendas e masmorras, imposto do mercado.
+3. Em **Quem joga** e **Para onde vai o ouro** estão as suposições: quantos jogadores, quantas horas, quanto gastam. Mude para o que você espera. Se você colou dados novos na aba Jogadores, um botão usa o gasto real com poções.
+
+O resultado mostra o ouro no servidor, por personagem, em horas de caça e criado por semana. Avisa quando o ouro por hora muda 5% ou mais em algum nível e quando um conteúdo passa do limite do jogo.
+
+- O ouro por hora, o conteúdo e o tempo por nível vêm dos modelos do servidor (`loot_model.lua`, `gold_faucets_model.lua`, `progression_model.lua`). O número de jogadores e os gastos são suposições, então olhe a diferença entre as duas linhas mais do que o valor exato.
+- O jogador gasta o mesmo tanto de gold antes e depois, porque os preços são fixos. Só o imposto do mercado acompanha o que ele ganha.
+- O saque é medido nas caças perto dos níveis da tabela. Eventos, presentes do dia e peças raras vendidas a NPC ficam de fora.
+- A cópia do jogo publicado fica em `out/economy`. Código: `core/economy_store.py`, `economy.lua`, `static/economy.js`, `economy_test.py`.
 
 ### Jogadores (O1149)
 

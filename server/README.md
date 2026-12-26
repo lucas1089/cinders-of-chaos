@@ -39226,6 +39226,18 @@ area, class}`: hourly rows (`span` 'h') for 90 days, then one daily row ('d') ke
 - Both tables are new from O397 / O398: they start empty. The `sql` step or the server start creates them.
 Tests: `tests/telemetry_test.lua` (buckets, rollup, the area and class rows, the mocked engine sample, the damage hook).
 
+## Forge dungeons and events (O1150) (`areagen_config.lua`, `raid_config.lua`, `invasion_config.lua`, `minievents_config.lua`)
+
+The Forge edits these four configs on one page (`tools/forge/README.md` "Raides e eventos (O1150)"). What it means for the server:
+
+- **A new dungeon** is a row of `areagen_config.lua` `areas` with `forge = true`: its own free plot (256 x 256 cells of the block x/y 24576-25599, the
+  Weekly Challenge's left out), the next free dungeon id (after the Weekly Challenge's 10), level bands like the others, a run of 15 minutes. `areagen.lua`
+  builds and registers it at startup like the others. The client shows the fallback banner, and there is no achievement for it.
+- **Checksums.** `tests/areagen_test.lua` `SUMS` holds each layout; the Forge writes the new number with the config.
+- **The raid's marks** move `conquest_config.lua` `raid_marks.cap` with them: the daily cap is one whole raid (`tests/currency_merge_test.lua`).
+- **A new invasion faction** joins the random draw. It gives no reputation until `factions_config.lua` `invaders` names it.
+- The tests of the raid, the invasions, the mini-events and the dungeons read these numbers from the config and hold the rules.
+
 ## Player data for the Forge (O1149) (`tools/forge_data.py`, `chaos-ctl.sh forge-data`, `telemetry.lua`)
 
 Owner request 2026-12-25 ("Pode fazer todos", 3 of 8): see in the Forge what the players really do.
@@ -39234,7 +39246,7 @@ Owner request 2026-12-25 ("Pode fazer todos", 3 of 8): see in the Forge what the
   - `chaos_telemetry_place`: deaths and hunting seconds per square of `placeCell` (8) tiles and floor. Instances have no square: their rooms are copies.
   - `chaos_telemetry_fight`: every monster with the boss flag, how often it appeared, fell and killed a character. A boss that leaves without dying only appeared.
   - Same rules as the rest: testers and staff left out, no id, name or account in a row. Hunting time is the 5 minute sample, given to the square the character stands in then.
-- **The command.** `chaos-ctl.sh forge-data [--days N] [--text]` (default 30, 1 to 90), read only. It prints one line, `FORGE1:CRC32:BASE64:`, a packed JSON. `--text` prints a summary.
+- **The command.** `chaos-ctl.sh forge-data [--days N] [--text]` (default 30, 1 to 90), read only. From O1153 the line also has `economy`: the gold won and spent by source and level band (`chaos_telemetry_economy`), which the economy simulator of the Forge reads. It prints one line, `FORGE1:CRC32:BASE64:`, a packed JSON. `--text` prints a summary.
   - Inside: the squares with the most deaths, then the most hunting (at most 5,000, so the line fits the app's copy), every hunt of the map markers with its use, bosses, casts per class, hours played per class and level band, the monsters that kill most, and the name of the world in play. No number of characters.
 - **The apps.** Android: Painel > Saúde do jogo > Copiar para o Forge. Desktop: Jogadores > Saúde do jogo > Dados para o Forge. The Android button needs a new APK.
 - **The Forge.** Tab Jogadores: `tools/forge/README.md` "Jogadores (O1149)".
@@ -50063,9 +50075,18 @@ both languages, actors on the scene before they move or speak, length at most 60
 `rift_tremor` (5 s: a shake, a demon rises, one word). They use stock looks and effects. No quest calls them yet: the
 owner picks where each plays.
 
+**A scene that plays by itself (O1151, `cutscene_when.lua`).** `when = {on = MOMENT, of = VALUE}` in the config, only with
+`once = true`: `login` (the first login), `level` (`of` = the level; a level jumped over counts), `zone` (the zone id, when its
+waypoint opens), `act` (the act id, when it ends), `boss` (the act boss's name, for the players with the credit). The
+campaign's moments come from `campaign.lua` `unlock`, `completeAct` and `onBossDeath` through `ChaosWrapChain`. The scene
+starts `whenWaitMs` (3 s) after the moment and tries again while the player fights or another scene plays, for at most
+`whenForMs` (3 min). A character past the moment does not see it. `nextIndex` is the next free scene number and only grows: the
+number of a scene taken out still marks who saw it. The Forge edits scenes on a timeline (`tools/forge/README.md` "Cutscenes (O1151)").
+
 `tests/cutscene_test.lua` (the config, the checks, the wire in both languages, the seen bits, the timing, the engine
 file on a mock: speed, damage, skip, done, clock, logout, the staff command, the opcode); client
-`game_cutscenes/cutscenelogic_test.lua`.
+`game_cutscenes/cutscenelogic_test.lua`; `tests/cutscene_when_test.lua` (the moments, the campaign's hooks on a mock, the wait
+in a fight, every zone, act and boss a scene names is in `campaign_world.json`).
 
 ## Fourteen old monsters (O1106) (`data/monster/monsters/chaos/*.xml`, `tools/tune_monsters.py` RETURN_BAND)
 

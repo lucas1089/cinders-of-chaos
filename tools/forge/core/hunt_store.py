@@ -1,5 +1,5 @@
-"""A whole hunt in one go (O1086): a zone of the campaign, the loot of its monsters, the Archivist's tale with a named foe at its end. One
-plan, one difference, one save and one undo over what the campaign editor (O1085), the loot plan (O1084) and the server's own rules say."""
+"""A whole hunt in one go (O1086): a zone of the campaign, the loot of its monsters, the Archivist's tale with a named foe at its end;
+from O1152 also from a sentence (hunt_words.py), with an NPC who speaks of it and a scene on finding it. One plan, one difference, one save and one undo over what the campaign editor (O1085), the loot plan (O1084) and the server's own rules say."""
 from __future__ import annotations
 
 import copy
@@ -11,13 +11,14 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List
 
-from . import lua_tree
+from . import hunt_words, lua_tree
 from .campaign_store import BIOMES, STORY, WORLD, CampaignStore, acts_of
 from .config import ForgeConfig
 from .configs_store import ConfigsStore
 from .file_plan import FilePlan, PlanError
 from .lootplan_store import LootPlanStore
-from .npcmaker_store import _module
+from .cutscene_store import CONFIG as SCENES, CutsceneStore
+from .npcmaker_store import REL as NPCS, NpcMakerError, NpcMakerStore, _module
 
 NAME = "forge_hunts_config.lua"
 REL = f"server/data/scripts/chaos/{NAME}"
@@ -32,13 +33,13 @@ WORDS = {"name": "Nome da missão", "story": "História", "outro": "Fala do fim"
 
 class HuntStore(FilePlan):
     KIND = "hunt"
-    ACTIONS = ("play", "seed", "diff", "try")
-    MAKERS = LootPlanStore.MAKERS
+    ACTIONS = ("play", "seed", "read", "diff", "try")
+    MAKERS = LootPlanStore.MAKERS + NpcMakerStore._makers()
     MAKERS_LABEL = LootPlanStore.MAKERS_LABEL
 
-    def __init__(self, cfg: ForgeConfig, configs: ConfigsStore, campaign: CampaignStore, loot: LootPlanStore) -> None:
+    def __init__(self, cfg: ForgeConfig, configs: ConfigsStore, campaign: CampaignStore, loot: LootPlanStore, npcs: Any = None, scenes: Any = None) -> None:
         super().__init__(cfg, configs)
-        self.campaign, self.loot = campaign, loot
+        self.campaign, self.loot, self.npcs, self.scenes = campaign, loot, npcs, scenes
 
     # ---------------------------------------------------------------- reading
     def config(self) -> Dict[str, Any]:
@@ -51,7 +52,7 @@ class HuntStore(FilePlan):
         view = self.campaign.overview()
         idle = [i for i in loot["items"] if not i["used"] and not i["elsewhere"]]
         return {"acts": acts, "biomes": BIOMES, "limits": view["limits"], "monsters": [m for m in view["monsters"] if not m["boss"]], "items": idle, "categories": loot["categories"], "maxItems": loot["maxItems"], "factions": FACTIONS,
-                "hunts": cfg.get("hunts") or [], "left": cfg["slots"]["last"] - cfg["used"], "curve": cfg["curve"]}
+                "hunts": cfg.get("hunts") or [], "left": cfg["slots"]["last"] - cfg["used"], "folk": sorted(rec["entry"]["name"].lower() for rec in self.npcs.npcs.npcs.values()) if self.npcs else [], "curve": cfg["curve"]}
 
     # ---------------------------------------------------------------- the plan
     @staticmethod
@@ -72,7 +73,7 @@ class HuntStore(FilePlan):
         return key
 
     def _zone(self, body: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
-        """the zone the hunt happens in: one that stands, or the new one put before the end of its chapter"""
+        """the zone the hunt happens in: one that stands, or the new one put by its level in its chapter"""
         z, acts = body.get("zone"), acts_of(spec)
         if not isinstance(z, dict):
             raise PlanError("Falta a zona.")
@@ -109,7 +110,8 @@ class HuntStore(FilePlan):
         for k in ("water", "plateaus"):
             if z.get(k):
                 new[k] = True
-        act["zones"].insert(-1, new)
+        rows = act["zones"]  # the hunts of a chapter climb (server/tools/campaign_spec_test.py); its first and its last keep their place
+        rows.insert(next((i for i in range(1, len(rows)) if rows[i]["level"][0] > level[0]), len(rows) - 1) if len(rows) > 1 else 0, new)
         return new
 
     def _limits(self) -> Dict[str, Any]:
@@ -213,9 +215,50 @@ class HuntStore(FilePlan):
             if loot["left"]:
                 problems.append(f"Os monstros desta zona não têm lugar para {len(loot['left'])} dos itens.")
             files.update(self.loot.plan({"rows": loot["rows"], "prices": loot["prices"], "share": body.get("share")})["files"])
+        for part, key, make in (("NPC", "npc", self._npc), ("Cena", "scene", self._scene)):
+            if isinstance(body.get(key), dict):
+                try:
+                    p = make(body[key], zone, h, spec)
+                except (NpcMakerError, PlanError) as exc:
+                    problems.append(f"{part}: {exc}")
+                    continue
+                problems += [f"{part}: {t}" for t in p["problems"]]
+                files.update(p["files"])
         mine = {m.lower() for m in mons}
         return {"files": files, "problems": problems, "name": f"caçada {h['name']['pt'] or zone['name']}", "loot": bool(ids), "spec": spec, "zone": zone, "tale": h, "facts": facts, "worth": judged["worth"], "notes": world["notes"], "moved": world["changed"],
                 "drops": [r for r in loot["rows"] if r["monster"].lower() in mine], "prices": loot["prices"], "sums": {k: v for k, v in loot["sums"].items() if k.lower() in mine}}
+
+    def _npc(self, n: Dict[str, Any], zone: Dict[str, Any], h: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
+        """someone by the temple of the zone's nearest city who tells of the place and of its foe"""
+        town = here = 0
+        for a in acts_of(spec):
+            here += 1 if a.get("city") else 0
+            if zone["id"] in {z["id"] for z in a["zones"]}:
+                town = here
+                break
+        said, words = {}, {}
+        for k in ("greet", "farewell", "walkaway", "place", "foe"):
+            t = n.get(k) if isinstance(n.get(k), dict) else {}
+            said[k] = self._word(t.get("en"), 240)
+            words[said[k]] = self._word(t.get("pt"), 240)
+        nodes = [{"words": ["place", "lugar", "where", "onde"], "say": said["place"]}, {"words": ["danger", "perigo", "foe", "inimigo"], "say": said["foe"]}]
+        return self.npcs.plan({"npc": {"name": self._word(n.get("name"), 40), "place": {"town": town, "map": spec["id"]}, "nodes": nodes}, "look": n.get("look") or {}, "messages": {k: said[k] for k in ("greet", "farewell", "walkaway")}, "words": words})
+
+    def _scene(self, s: Dict[str, Any], zone: Dict[str, Any], h: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
+        """the first time a character finds the zone: its name, the foe, a word of theirs"""
+        two = lambda k: {"text": self._word((s.get(k) or {}).get("en"), 240), "pt": self._word((s.get(k) or {}).get("pt"), 240)}  # noqa: E731
+        look = next((m["look"] for m in self.campaign.overview()["monsters"] if m["name"].lower() == h["lord"]["monster"].lower()), 0)
+        steps = [{"t": 0, "k": "bars", "on": True}, {"t": 0, "k": "fade", "to": 1, "ms": 1}, {"t": 200, "k": "fade", "to": 0, "ms": 900}, {"t": 700, "k": "text", "ms": 3600, **two("title")}, {"t": 1400, "k": "camera", "dx": 0, "dy": -3, "ms": 1400},
+                 {"t": 4300, "k": "effect", "fx": 11, "dx": 0, "dy": -4}, {"t": 4400, "k": "actor", "id": "foe", "look": {"type": look}, "dx": 0, "dy": -4, "dir": 2}, {"t": 5000, "k": "say", "id": "foe", **two("line")},
+                 {"t": 8600, "k": "effect", "fx": 11, "dx": 0, "dy": -4}, {"t": 8700, "k": "clear", "id": "foe"}, {"t": 9200, "k": "follow"}, {"t": 9800, "k": "bars", "on": False}]
+        ids = {q["id"] for q in self.scenes.overview()["scenes"]}
+        key = self._new_key(f"find {zone['id']}", ids)
+        return self.scenes.plan({"fresh": True, "data": {"id": key, "name": f"{h['name']['en']}"[:60], "skip": True, "once": True, "when": {"on": "zone", "of": zone["id"]}, "steps": steps}}, {zone["id"]})
+
+    def read(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        """a sentence as the page's draft; nothing is planned yet"""
+        view = self.campaign.overview()
+        return hunt_words.read(str(body.get("text") or ""), [m for m in view["monsters"] if not m["boss"]], view["limits"], {hunt_words.flat(z["name"]) for a in acts_of(self.campaign.spec()) for z in a["zones"]})
 
     def play(self, body: Dict[str, Any]) -> Dict[str, Any]:
         """what the page shows beside the steps; `spec` goes to the campaign's own `zones` (the zone built and audited alone)"""
@@ -236,6 +279,8 @@ class HuntStore(FilePlan):
     def reload(self) -> None:
         self.campaign.reload()
         self.loot.reload()
+        if self.npcs:
+            self.npcs.npcs.reload()
 
     def checks(self, body: Dict[str, Any], plan: Dict[str, Any]) -> List[Dict[str, Any]]:
         lua = shutil.which("luajit") or shutil.which("lua5.3")
@@ -245,4 +290,7 @@ class HuntStore(FilePlan):
             rows += self.campaign.checks(body, plan)
         if plan["loot"]:
             rows += self.loot.checks(body, plan)
+        for rel in (NPCS, SCENES):
+            if rel in plan["files"]:
+                rows += self.configs.checks_of(Path(rel).name)
         return list({r["label"].split("/")[-1]: r for r in rows}.values())

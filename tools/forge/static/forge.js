@@ -6,6 +6,8 @@
     { id: 'items', g: 'content', pt: 'Itens', en: 'Items', phase: 2, ready: true, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
     { id: 'spells', g: 'content', pt: 'Magias', en: 'Spells', phase: 3, ready: true, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
     { id: 'vocations', g: 'content', pt: 'Vocações', en: 'Vocations', phase: 3, ready: true, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
+    { id: 'groups', g: 'world', pt: 'Raides e eventos', en: 'Raids and events', phase: 8, ready: true, descPt: 'As masmorras, a raide, as invasões e os mini-eventos: salas, ondas, chefes e prêmios, com o tempo de cada luta.' },
+    { id: 'scenes', g: 'content', pt: 'Cutscenes', en: 'Cutscenes', phase: 8, ready: true, descPt: 'Cenas numa linha do tempo: câmera, falas, figuras e efeitos, e quando cada uma toca.' },
     { id: 'season', g: 'content', pt: 'Temporada', en: 'Season', phase: 8, ready: true, descPt: 'O passe, os desafios, os marcos e os poderes da temporada, e o rascunho da próxima.' },
     { id: 'tree', g: 'content', pt: 'Árvore de passivas', en: 'Passive tree', phase: 8, ready: true, descPt: 'Os nós da árvore: atributos, classes, ligações e nós novos, com o teste das construções.' },
     { id: 'npcs', g: 'content', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
@@ -20,6 +22,8 @@
     { id: 'sounds', g: 'art', pt: 'Sons', en: 'Sounds', phase: 8, ready: true, descPt: 'Ouvir, trocar e ajustar o volume dos sons do jogo, e a voz de cada monstro.' },
     { id: 'study', g: 'art', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', g: 'check', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
+    { id: 'history', g: 'check', pt: 'Histórico', en: 'History', phase: 8, ready: true, descPt: 'Antes e depois de qualquer conteúdo, e a volta de uma parte só.' },
+    { id: 'economy', g: 'check', pt: 'Economia', en: 'Economy', phase: 8, ready: true, descPt: 'O que uma mudança de saque ou de preço faz com o ouro do servidor em semanas.' },
     { id: 'health', g: 'check', pt: 'Saúde', en: 'Health', phase: 8, ready: true, descPt: 'O que falta, o que ninguém usa e o que está quebrado.' },
     { id: 'players', g: 'check', pt: 'Jogadores', en: 'Players', phase: 8, ready: true, descPt: 'Onde os jogadores morrem, as caçadas vazias, os chefes que ninguém vence e as magias sem uso.' },
     { id: 'news', g: 'check', pt: 'Novidades', en: 'News', phase: 8, ready: true, descPt: 'A nota de atualização para os jogadores, nas duas línguas, com o que mudou desde a última.' },
@@ -37,6 +41,10 @@
     items: 'M14 4l6-1-1 6-9 9-4-1-1-4zM6 17l-3 4M5 13l6 6',
     spells: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9zM8 21h8',
     vocations: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v7M9 11h6',
+    scenes: 'M3 9h18v11H3zM3 9l2-5 17 2M9 4l-2 5M15 5l-2 4M10 12l5 3-5 3z',
+    groups: 'M3 21V9l4-3 4 3v12M11 13h10v8M15 21v-4h3v4M3 21h18',
+    history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+    economy: 'M3 17l6-6 4 4 8-9M15 6h6v6',
     players: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     npcs: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
     quests: 'M7 3h11v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3h9a3 3 0 0 0 3 3M7 3v15M10 8h5M10 12h5',
@@ -233,6 +241,14 @@
       if (window.ForgeSeason) window.ForgeSeason.activate().catch((e) => toast(e.message, true));
     } else if (id === 'tree') {
       if (window.ForgeTree) window.ForgeTree.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'scenes') {
+      if (window.ForgeCutscenes) window.ForgeCutscenes.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'groups') {
+      if (window.ForgeGroups) window.ForgeGroups.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'history') {
+      if (window.ForgeHistory) window.ForgeHistory.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'economy') {
+      if (window.ForgeEconomy) window.ForgeEconomy.activate().catch((e) => toast(e.message, true));
     } else if (id === 'players') {
       if (window.ForgePlayers) window.ForgePlayers.activate().catch((e) => toast(e.message, true));
     } else if (id === 'health') {

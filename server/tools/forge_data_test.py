@@ -14,7 +14,7 @@ import forge_data as fd  # noqa: E402
 
 NOW = 1791000000 + 1800
 ROWS = ['pl\t138\t137\t8\t3\t900', 'pl\t139\t137\t8\t0\t300', 'pn\t2', 'hu\tAshen Caves\t36000\t900', 'hu\tFrost\\tHold\t60\t3', 'da\tAshen Caves\t7', 'da\tnear Cinderhold\t2',
-        'ki\tCinder Imp\t5', 'fi\tGrimjaw\t9\t0\t4', 'ca\t4\tBrutal Strike\t70', 'on\t300-499\t4\t7200', 'zz\tx']
+        'ki\tCinder Imp\t5', 'fi\tGrimjaw\t9\t0\t4', 'ca\t4\tBrutal Strike\t70', 'on\t300-499\t4\t7200', 'go\tfaucet\tloot\t300-499\t9000', 'go\tsink\tsupplies\t300-499\t2100', 'zz\tx']
 
 
 class ForgeData(unittest.TestCase):
@@ -30,7 +30,7 @@ class ForgeData(unittest.TestCase):
 
     def test_sql(self):
         s = fd.build_sql(7, NOW)
-        self.assertEqual(s.count(';'), 8)
+        self.assertEqual(s.count(';'), 9)
         self.assertEqual(set(re.findall(r"SELECT '(\w\w)'", s)), set(fd.parse([])))
         for word in ('player', 'account', 'name', 'UPDATE', 'DELETE', 'INSERT'):
             self.assertNotIn(word, s)
@@ -46,6 +46,7 @@ class ForgeData(unittest.TestCase):
         self.assertEqual((r['cell'], r['allSquares'], r['squares'][0]), (16, 2, [138, 137, 8, 3, 900]))
         self.assertEqual(r['hunts'], [['Ashen Caves', 36000, 900, 7, [1100, 1101, 8]], ['Frost Hold', 60, 3, 0, None], ['Bone "Pits"', 0, 0, 0, [5, 6, 7]]])
         self.assertEqual((r['bosses'], r['casts'], r['killers'], r['played']), ([['Grimjaw', 9, 0, 4]], [[4, 'Brutal Strike', 70]], [['Cinder Imp', 5]], [['300-499', 4, 7200]]))
+        self.assertEqual(r['economy'], [['faucet', 'loot', '300-499', 9000], ['sink', 'supplies', '300-499', 2100]])
         self.assertIn('Chefes que apareceram: 1, sem nenhuma vitória: 1', fd.summary(r))
 
     def test_line(self):
