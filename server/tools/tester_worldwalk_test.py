@@ -4775,6 +4775,104 @@ eq((len(_far.log), 'restocks' in _rec, 'restocks' in _rec2, _how, _far.dry_tiles
    (1, False, False, 'credit shield potions out', 0, True), 'the sequence of run 51884270865: %r' % (_far.log,))
 
 
+
+
+# Run 52009605195: 800 doses at the shop, 55 at the end of Campos de Varn, the 30 kills all made on the way there and no bag read; then on to
+# the Minas with 55, dry after 464 s. The whole of it through walk_foot: the way in chunks, the kills on it, every dose from one bag.
+class RoadHunt(FarHunt):
+    """`road`: doses a kill costs on the way, None: no monster comes near on the way (14 of the 15 bots of matrix 51931697047 read 696 to 797
+    on arrival); then the hunt costs per_kill"""
+    def __init__(self, at, mana, gold, road, **kw):
+        super().__init__(at, mana, gold, rate=0.31, need=10 ** 6, **kw)
+        self.road, self.since, self.far, self.goal_kills = road, 0.0, None, 30
+
+    @property
+    def last_pos(self):
+        return self.pos
+
+    @last_pos.setter
+    def last_pos(self, at):
+        self.pos = at
+
+    async def helper(self, command, kind, wait=4.0):
+        got = await super().helper(command, kind, wait)
+        if command == 'campaign state':
+            got.update(step=2 + self.kills // self.goal_kills, kills=self.kills % self.goal_kills)
+        return got
+
+    async def walk(self, ex, state, t, near):
+        goal, shopping = (t['x'], t['y'], t['z']), t.get('n') == 'Veyra'
+        while self.pos != goal:
+            if W.supplies_low(self):
+                return 'fled'
+            d = math.hypot(goal[0] - self.pos[0], goal[1] - self.pos[1])
+            part = min(1.0, 10 / d)
+            self.pos = goal if part == 1.0 else (round(self.pos[0] + (goal[0] - self.pos[0]) * part), round(self.pos[1] + (goal[1] - self.pos[1]) * part), 7)
+            self.tiles += min(d, 10)
+            self.clock += 3
+            self.dry_tiles += 0 if self.mana else 10
+            self.drink(min(d, 10) * self.rate)
+            if self.road and not shopping and self.pos[1] > 41500 and self.kills < self.goal_kills and self.mana:
+                self.drink(self.road)
+                self.kills += 1
+            self.far = min(self.far or 10 ** 6, self.mana)
+        return 'foot'
+
+
+def road_walk(bot, targets):
+    async def no_tree(io, state):
+        return None
+    region = {'id': 'story', 'kind': 'act', 'name': 'Act I', 'start': bot.pos, 'targets': targets}
+    saved = W.continuous_leg, W.hunt_hold, W.story_tree
+    state = dict(W.new_state([region], {}), gear_at=200)
+    W.continuous_leg, W.hunt_hold, W.story_tree = RoadHunt.walk, FarHunt.hold, no_tree
+    W.CROWD.clear()
+    try:
+        asyncio.run(W.walk_foot(bot, bot, state, region))
+    finally:
+        W.continuous_leg, W.hunt_hold, W.story_tree = saved
+        W.CROWD.clear()
+    return state['rows']
+
+
+_road = [dict(far_step(at), key='act:ato1:kill:' + name, step=2 + i) for i, (name, at) in enumerate([('campos', _CAMPOS), ('minas', _MINAS)])]
+_far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
+_rows = road_walk(_far, _road)
+_way = _rows[0]['supplies'].get('approach') or {}
+eq((_rows[0]['result'], len(_way.get('restocks') or []), _far.dry_tiles), ('ok', 1, 0), 'one refill on the way to Campos, no dry tile')
+ok(all(r['at_shop'][1] > 0 and r['held'][1] >= 200 for r in _way.get('restocks') or []), 'it reached the shop with mana: %r' % (_way.get('far_trips'),))
+ok((_rows[0]['supplies']['arrival'] or (0, 0))[1] >= 150, 'the zone does not end on 55 doses: %r' % (_rows[0]['supplies']['arrival'],))
+for _gold, _mana, _road_cost, _visits in [(48000, 800, None, 0), (48000, 800, 1, 0), (0, 800, 19, 0)]:
+    _far = RoadHunt((40130, 41328, 7), _mana, _gold, _road_cost, per_kill=4, loot=0)
+    _rows = road_walk(_far, _road[:1])
+    _way = _rows[0]['supplies'].get('approach') or {}
+    eq((_rows[0]['result'], len(_way.get('restocks') or [])), ('ok', _visits), 'no trip on the way for a cheap road, nor without gold: %r' % (_rows[0]['supplies']['arrival'],))
+    ok(not (_rows[0]['supplies'].get('credit') or {}).get('restocks'), 'and none in the hunt')
+
+_far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
+eq(W.potion_flow(road_walk(_far, _road[:1]))['used'][1], _far.tally['potion:mana'], 'the purchase on the way counts in the potion report')
+
+# the last kill made before the watch fires: the walk ends, the departure decides
+_far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
+_far.goal_kills = 18
+_rows = road_walk(_far, _road[:1])
+eq((_rows[0]['result'], 'approach' in _rows[0]['supplies']), ('ok', False), 'no trip for a hunt the server has counted')
+
+# the count of trips is one for the way and the hunt; an exhausted one leaves the walk alone
+_far = RoadHunt((40130, 41328, 7), 800, 10 ** 6, 60, per_kill=9)
+_rows = road_walk(_far, _road[:1])
+_sup = _rows[0]['supplies']
+eq(sum(len((_sup.get(k) or {}).get('far_trips') or []) for k in ('approach', 'credit')) <= W.TRIP_MAX, True, 'at most TRIP_MAX in one target')
+eq(getattr(_far, 'trip_watch', None), None, 'no watch left behind')
+
+# the next departure after Campos: 55 reach neither the shop (302) nor the Minas (116): the step stops there with the numbers, 253 go on
+for _mana, _want in [(55, 'insufficient departure potions (55 mana held: the shop is 303 away, the next hunt 115)'), (253, None)]:
+    _far = RoadHunt(_CAMPOS, _mana, 57046, None, per_kill=1)
+    _far.kills = 30
+    _rows = road_walk(_far, _road[1:])
+    ok((_want in _rows[0]['reason'] and _far.tiles == 0) if _want else _far.tiles > 200, 'leaving Campos with %d: %r' % (_mana, _rows[0]['reason']))
+
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

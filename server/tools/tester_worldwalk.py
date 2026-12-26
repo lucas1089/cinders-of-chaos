@@ -781,6 +781,66 @@ def far_trip(state, t, bot, here, shop, held, bag, record, mark):
     return True
 
 
+def approach_watch(io, t, held, bag):
+    """the mana watch of the walk to a hunt: a call that is True once the bag read less the potions sent since is at trip_level where the bot
+    stands. None when the way is not watched, or the bag is at that count already (a trip was just refused or blocked). Run 52009605195:
+    the kills of Campos de Varn all came on the way there, 745 potions in 40 minutes with no watch armed and no bag read"""
+    bot, shop = bot_of(io), t.get('restock') or t.get('shop')
+    if not held or not shop or t['kind'] != 'zone' or t.get('act_index') != MANA_TRIP_ACT or not shield_bot(bot):
+        return None
+    drunk = lambda: (getattr(bot, 'tally', None) or {}).get('potion:mana', 0)
+    sent = drunk()
+
+    def low():
+        left = held[1] - (drunk() - sent)
+        cost = trip_mana(getattr(bot, 'last_pos', None), shop)
+        if cost is None or left > trip_need(cost) + TRIP_LEAD:
+            return False
+        level = trip_level(held, bag or {}, shop, cost)
+        return level is not None and left <= level
+    return None if low() else low
+
+
+async def approach(io, ex, state, t, near, held, bag, record):
+    """the walk to a hunt with its mana watched (approach_watch): it breaks off for the shop as a hunt does (far_trip through credit_supplies:
+    one count of trips for the way and the hunt) and starts again. No trip once the server has the step's kills: the walk ends, and the
+    next departure decides. The bag is read only when the watch fires"""
+    started = io.now()
+    while True:
+        low = io.trip_watch = approach_watch(io, t, held, bag)
+        try:
+            how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
+        finally:
+            io.trip_watch = None
+        if how == 'foot' or low is None or not low() or not io.alive() or fled_since(io, started) or state['teleports']:
+            return how
+        held = None   # the walk goes on unwatched unless the hunt's step is still open
+        info = await io.helper('campaign state', 'campaign', ANSWER)
+        if not isinstance(info, dict) or info.get('err') or info.get('step') != t.get('step'):
+            continue
+        state.setdefault('credit', {})[t['key']] = {k: info.get(k) for k in ('acts', 'step', 'kills', 'finished')}
+        how, _, _ = await credit_supplies(io, ex, state, t, record.setdefault('approach', {}), state.get('dry'), here=pos(info.get('pos')))
+        if how != 'foot':
+            return how
+        read = {}
+        held = await hunt_stock(io, read, 'approach')
+        bag = read.get('approach_bag')
+
+
+async def stranded(io, t, held):
+    """why a shield bot in MANA_TRIP_ACT does not leave for the next hunt, or None: its mana potions reach neither the shop nor that hunt.
+    Matrix 51931697047: the bots that set out for the shop from the end of Campos de Varn with 108 and 109, and from the Minas with 51, all
+    fled dry; run 52009605195 went on to the Minas with 55 and fled after 464 s. Mana comes back with rest, the potions do not"""
+    bot, shop = bot_of(io), t.get('restock') or t.get('shop')
+    if t['kind'] != 'zone' or t.get('act_index') != MANA_TRIP_ACT or not shield_bot(bot):
+        return None
+    here = await where(io)
+    home, way = trip_mana(here, shop), trip_mana(here, t)
+    if home is None or way is None or held[1] >= min(trip_need(home), trip_need(way)):
+        return None
+    return 'insufficient departure potions (%d mana held: the shop is %d away, the next hunt %d)' % (held[1], home, way)
+
+
 def stranded_move(held):
     """restock_move for a shield bot that cannot survive the way to the shop: it hunts on with what it holds (the kills may still end the
     step) down to POTION_RESERVE"""
@@ -1092,6 +1152,9 @@ def supplies_low(io):
     """True while a level gate leg watches the mana potions (io.grind_watch = (held at the read, potion:mana tally then, floor)) and the
     bot holds under that floor (GRIND_POTION_FLOOR when none is given), or the health potions (io.grind_health_watch, the same form),
     or the bag has none of a watched kind: the engine found none (testers.py O823 set the kind to 0), or only the Everfull flask is left"""
+    trip = getattr(io, 'trip_watch', None)   # the walk to a hunt (approach_watch)
+    if trip and trip():
+        return True
     watches = (('mana', getattr(io, 'grind_watch', None), GRIND_POTION_FLOOR),
                ('health', getattr(io, 'grind_health_watch', None), GRIND_HEALTH_FLOOR))
     if not any(w for _, w, _ in watches):
@@ -1904,6 +1967,7 @@ async def walk_foot(io, ex, state, region):
         bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
+        leaving = None, None   # the bag read at the departure (approach_watch)
         credited = False   # the server gave the act for the boss's death
         trees = len(state.get('tree', []))
         if region['id'] == 'story':
@@ -1948,12 +2012,17 @@ async def walk_foot(io, ex, state, region):
                         if 'stop_skipped' in supplies:
                             how += ' (the shop is %(cost)d mana potions away: %(why)s)' % supplies['stop_skipped']
                     else:
-                        await recover_before_pull(io)
+                        how = await stranded(io, t, held) or how
+                        if how == 'foot':
+                            sent = (getattr(bot_of(io), 'tally', None) or {}).get('potion:mana', 0)
+                            await recover_before_pull(io)
+                            sent = (getattr(bot_of(io), 'tally', None) or {}).get('potion:mana', 0) - sent
+                            leaving = (held[0], held[1] - sent), supplies.get('departure_bag')
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 if t['kind'] == 'npc':
                     how = await npc_leg(io, ex, state, t, near)   # beside it, else within its talk radius (review of #826)
                 else:
-                    how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
+                    how = await approach(io, ex, state, t, near, *leaving, supplies)
         if how == 'foot' and region['id'] == 'story' and io.alive() and not fled_since(io, began) and not state['teleports']:
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
@@ -2169,7 +2238,8 @@ def story_cut(state, region, bot='', io=None):
 
 def potion_flow(rows):
     """(health, mana) potions of a story walk from its bag reads (the supplies of its rows) in the order they were taken: the level
-    gate's trips, the departure, the kill step's trips and its last field read (supplies['credit']), the arrival. The first read, the
+    gate's trips, the departure, the trips of the walk to a hunt (supplies['approach']),
+    the kill step's trips and its last field read (supplies['credit']), the arrival. The first read, the
     potions the shops delivered (each stop's read after less its read at the counter), the last read and the net use (first + bought
     - last). open: the walk's last target has no arrival read (a death, a cut run), so the use is a lower bound. None: no read"""
     reads, bought = [], [0, 0]
@@ -2178,10 +2248,12 @@ def potion_flow(rows):
         credit = s.get('credit') or {}
         gate = s.get('level_gate') or {}
         prep = s.get('preparation') or {}
+        road = s.get('approach') or {}
         stops = ([s.get('recovery') or {}] + list(gate.get('restocks') or []) + [{'held': gate.get('held')}]
                  + list(prep.get('restocks') or []) + [{'held': prep.get('held')}]
                  + [dict(s, departure=None, arrival=None)]
                  + list(s.get('shop_retries') or []) + [{'departure': s.get('departure')}]
+                 + list(road.get('restocks') or []) + [{'held': road.get('held')}]
                  + list(credit.get('restocks') or []) + [{'held': credit.get('held')}, {'arrival': s.get('arrival')}])
         for st in stops:
             for k in ('held', 'before', 'at_shop', 'after', 'departure', 'arrival'):

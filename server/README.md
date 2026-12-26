@@ -12493,6 +12493,11 @@ about 170 tiles from the shop. The watch of a leg breaks off at the same count. 
 in the gate) and there are 3 at most (`TRIP_MAX`). The row lists them in `far_trips`, and `trip_refused` says when the limit stopped one.
 Under the cost of the way there is no refill or Gambler trip: the bot hunts on, the step ends under `POTION_RESERVE`, and the row says
 `return_blocked` with the doses held, the cost and the need.
+The walk to an Act I hunt has the same watch (`approach`, `approach_watch`): the bag read at the departure less the potions sent since. In run
+52009605195 all 30 kills of Campos de Varn came on the way there. The bot went from 800 doses to 55 in 40 minutes with no watch armed. When the watch
+fires, the bot reads the server's step and the bag once. A step the server already counted makes no trip. The trips of the walk (`supplies.approach`) and of
+the hunt share one count. A bot whose doses reach neither the shop nor the next hunt stops at the departure (`stranded`), and the reason gives
+the three numbers. In matrix 51931697047 the bots that set out for the shop with 108 and 109 doses from there, and with 51 from the Minas, all ran dry.
 With 800 doses this gives about 120 doses of hunting a trip at Campos de Varn (cost 303) and about 30 at Minas Rachadas (370 to 377).
 From Vilas Dizimadas (471) and the Fortaleza (605) no round trip pays, so those hunts end on the doses the bot arrived with.
 The stop before the Act I boss (`BOSS_SUPPLIES`) asks the same (`boss_stop`): enough to get there, and a gain or health under `BOSS_FLOOR`.
