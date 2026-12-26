@@ -20,6 +20,8 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / "ci"))
+import testskip  # noqa: E402
 from core import sync_store as S  # noqa: E402
 from core.config import ForgeConfig, load_config, validate_config_update  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
@@ -67,6 +69,7 @@ def packages(mark="1", **server):
     return {MAPS: maps, SERVER: pack(inside)}
 
 
+@unittest.skipUnless(testskip.have(os.name != "nt", "POSIX", "the sync run, its fake gh is a script"), "the fake gh is a script")
 class Sync(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())

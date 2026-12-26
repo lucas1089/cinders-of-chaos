@@ -762,7 +762,7 @@ Código: `core/bots_store.py`, `bot_numbers.py`, `playtest/forge_bots.lua`, `sta
 
 ## Atualizar (O1184)
 
-Botão `⟳`, no alto. Fica dourado e diz `Novo` quando há algo para buscar. A Forge olha ao abrir a página e a cada hora.
+Botão `⟳`, no alto. Fica dourado quando há algo para buscar. A Forge olha ao abrir a página e a cada hora.
 
 - **Buscar tudo** traz a versão nova da Forge e os arquivos mais novos do jogo, e reabre a Forge. A página volta sozinha.
 - **Atualizar sozinha ao abrir:** antes de abrir a página, a Forge busca a versão nova e já abre com ela. Só no ramo principal, e só quando dá para avançar sem mexer nas suas mudanças. Sem internet, abre como está. `--no-update` pula uma vez.

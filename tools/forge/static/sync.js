@@ -14,7 +14,6 @@
   function mark() {
     const b = $('btn-sync'), news = hasNew();
     b.classList.toggle('btn-primary', news); b.classList.toggle('btn-secondary', !news);
-    b.textContent = news ? '⟳ Novo' : '⟳';
   }
   function jobBox() {
     const j = st.job; if (!j) return '';
