@@ -1,6 +1,8 @@
 -- Run from the server/ folder: luajit tests/season_join_journey_test.lua (and lua5.3; CI runs both)
 -- O1168: the Seasonal Journey counts from the moment a character joins the season, in the window or by the choice of its creation,
--- not from the next login. Real season.lua and season_journey.lua on a mocked engine.
+-- not from the next login. O1181: new characters start at the start level (start_stats.lua), so every join here is one of a
+-- character at that level; one past the limit, or with something in the market, is refused. Real season.lua and
+-- season_journey.lua on a mocked engine.
 
 local checks = 0
 local function eq(a, b, what)
@@ -23,7 +25,8 @@ GlobalEvent, CreatureEvent, TalkAction = eventMock, eventMock, eventMock
 SKILL_LEVEL = 8
 json = {encode = function(t) return t end}
 -- one fake table store: chaos_season_players and chaos_season_requests
-local seasonRow, request = {}, {}
+local seasonRow, request, market = {}, {}, {}
+local START = dofile("data/scripts/chaos/start_stats.lua").startLevel
 local cur
 db = {escapeString = function(s) return "'" .. tostring(s) .. "'" end, asyncQuery = function() return true end}
 function db.query(q)
@@ -46,6 +49,9 @@ function Chaos.send(p, op, action, data) sends[#sends + 1] = {action = action, d
 function Chaos.select(q)
 	local g = q:match("FROM `chaos_season_requests` WHERE `player_id` = (%d+)")
 	if g and request[tonumber(g)] then return {request[tonumber(g)]} end
+	for t, m in pairs(market) do -- {[table] = {guid, rows}}
+		if q:find("`" .. t .. "`", 1, true) and q:find("= " .. m[1] .. " ", 1, true) then return {{n = m[2]}} end
+	end
 	return {}
 end
 function addEvent(fn, ms, ...) timers[#timers + 1] = {ms = ms, fn = fn, args = {...}} end
@@ -59,7 +65,7 @@ local players = {}
 Game = {getPlayers = function() return players end}
 Player = setmetatable({}, {__call = function(_, x) for _, p in ipairs(players) do if p:getId() == x or p:getName() == x or p:getGuid() == x then return p end end end})
 local function make(guid, name)
-	local p = setmetatable({msgs = {}, level = 1}, {__index = function() return function() return nil end end})
+	local p = setmetatable({msgs = {}, level = START}, {__index = function() return function() return nil end end})
 	function p:getGuid() return guid end function p:getId() return 1000 + guid end function p:getName() return name end
 	function p:getLevel() return self.level end function p:getAccountId() return 50 + guid end function p:getSex() return 1 end
 	function p:getGroup() return {getId = function() return 1 end, getAccess = function() return false end} end
@@ -69,6 +75,8 @@ local function make(guid, name)
 	function p:hasOutfit() return true end function p:hasMount() return true end
 	players[#players + 1] = p return p
 end
+Chaos.marketConfig = dofile("data/scripts/chaos/market_config.lua")
+Chaos.orbExchangeConfig = dofile("data/scripts/chaos/orbexchange_config.lua")
 ChaosAchievements = {stats = {}, progress = function() end, set = function() end}
 ChaosFactions = {gain = function() return {gained = 300, rankAfter = 4} end}
 ChaosCommunity = {contribute = function(_, _, n) return n end}
@@ -92,5 +100,38 @@ request[2] = {season = 1, mode = "standard"}
 registered.ChaosSeasonLogin.onLogin(b) registered.ChaosSeasonJourneyLogin.onLogin(b) runTimers()
 eq(S.realmOf(b), 1, "the season chosen at the character creation")
 eq(type(J.st[2]), "table", "its Journey starts at the first login")
+
+-- O1181: the limit
+local MAX = Chaos.seasonConfig.join.maxLevel
+local c = make(3, "At The Limit")
+c.level = MAX
+S.join(c, false) S.join(c, true)
+eq(S.realmOf(c), 1, "the highest level that may join, in the window")
+local d = make(4, "Too Late")
+d.level = MAX + 1
+S.join(d, false) S.join(d, true)
+eq(S.realmOf(d), 0, "one level past the limit is refused in the window")
+eq(d.msgs[#d.msgs]:find("level " .. MAX .. " or lower", 1, true) ~= nil, true, "the refusal names the limit")
+request[4] = {season = 1, mode = "standard"}
+eq(S.applyRequest(d), false, "and by the choice of its creation")
+eq(request[4], nil, "the choice is used up")
+
+-- O1181: the market opens at the start level. What waits there would come to the character after the join wiped the rest
+local e = make(5, "Market Hoarder")
+for _, t in ipairs({"chaos_market_offers", "chaos_market_orders", "chaos_market_deliveries", "chaos_orbx_orders", "chaos_orbx_deliveries"}) do
+	market[t] = {5, 1}
+	S.join(e, false) S.join(e, true)
+	eq(S.realmOf(e), 0, t .. ": refused")
+	eq(e.msgs[#e.msgs]:find("market", 1, true) ~= nil, true, t .. ": the refusal names the market")
+	market[t] = nil
+end
+-- listed between the question and the confirmation
+S.join(e, false)
+market.chaos_market_offers = {5, 1}
+S.join(e, true)
+eq(S.realmOf(e), 0, "an offer made before the confirmation: refused")
+market.chaos_market_offers = nil
+S.join(e, false) S.join(e, true)
+eq(S.realmOf(e), 1, "nothing in the market: joins")
 print = realPrint
 print("season_join_journey_test: " .. checks .. " checks OK")

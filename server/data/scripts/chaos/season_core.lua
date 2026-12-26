@@ -177,8 +177,8 @@ function S.tagRealm(tag, now, seasons, ov)
 end
 
 -- ---------------------------------------------------------------- joining
--- info = {level, row (existing chaos_season_players row or nil), items (depot + inbox items), party (bool),
---         house (bool)}; jc = cfg.join. Returns season, nil or nil, reason
+-- info = {level, row (existing chaos_season_players row or nil), items (depot + inbox items), market (offers, orders and
+--         deliveries of the market and the Orb Exchange), party (bool), house (bool)}; jc = cfg.join. Returns season, nil or nil, reason
 function S.joinCheck(info, cfg, now, ov)
 	local season = S.active(cfg.seasons, now, ov)
 	if not season then
@@ -202,6 +202,9 @@ function S.joinCheck(info, cfg, now, ov)
 	end
 	if jc.requireEmptyDepot and (info.items or 0) > 0 then
 		return nil, "Empty your depot, stash items, inbox and store inbox first: season characters start with nothing."
+	end
+	if jc.requireEmptyDepot and (info.market or 0) > 0 then
+		return nil, "Cancel your market offers and orders first: season characters start with nothing."
 	end
 	if info.party then
 		return nil, "Leave your party first."
@@ -232,7 +235,7 @@ function S.requestOutcome(request, joinSeason, reason)
 		tostring(reason or "No season is running."))
 end
 
--- Does joinCheck read info.items for this info? Only a character without a season row, at or below the join level,
+-- Does joinCheck read info.items and info.market for this info? Only a character without a season row, at or below the join level,
 -- with requireEmptyDepot on. season.lua counts the stored items only then: counting opens every depot chest with
 -- player:getDepotChest, and the engine then rewrites that character's whole depot at every save and logout.
 function S.joinNeedsItems(info, cfg)

@@ -21268,8 +21268,10 @@ character, which goes through the website): the base server has no account manag
 a snippet for the website's `users.php`). A fresh character opts in in game (or at creation from the client, below):
 Adventure > Season, Join, then the confirmation within 60 s (the window is the only way in: there is no chat command for
 players). The window follows level ups, so an open confirmation closes by itself once the character passes `join.maxLevel`.
-Allowed while a season runs for a character of level 7 or lower (`join.maxLevel`; level 8 comes within minutes) that never
-joined a season, has an empty depot, inbox and store inbox, is not in a party and owns no house. Joining destroys every
+Allowed while a season runs for a character up to 4 levels above the start level (`join.maxLevel` =
+`start_stats.lua` `startLevel` + 4 = 12; O1181) that never joined a season, has an empty depot, stash, inbox and store
+inbox, holds no offer, order or delivery in the market or the Orb Exchange (the market opens at level 8, and what it holds
+would come back after the join), is not in a party and owns no house. Joining destroys every
 carried item, empties the bank balance, the Chaos bank stars and the supply stash (so nothing a standard character handed
 over before the join comes along), then gives the new-player kit again when the character had received it. The flag is a
 row in `chaos_season_players`; the look text says "He is a Season of Ash character [S1]." (after the season: "a veteran

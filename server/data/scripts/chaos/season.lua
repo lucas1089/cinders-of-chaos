@@ -754,13 +754,34 @@ local function storedItems(player)
 	return n
 end
 
--- items only when joinCheck reads them (S.joinNeedsItems): the count opens the depot chests, and an opened depot is
+-- what the market and the Orb Exchange hold of this character: offers and orders (active or pending) and deliveries not
+-- made yet. The market opens at the start level, and all of it would reach the character after the join (O1181)
+local function marketItems(guid)
+	local n = 0
+	local function count(tables, name, where)
+		if tables and tables[name] then
+			local row = Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s` WHERE " .. where, tables[name], guid), {{"n", "n"}})[1]
+			n = n + (row and row.n or 0)
+		end
+	end
+	local market = Chaos.marketConfig and Chaos.marketConfig.tables
+	local orbs = Chaos.orbExchangeConfig and Chaos.orbExchangeConfig.tables
+	count(market, "offers", "`seller_id` = %d AND `state` IN (0, 9)")
+	count(market, "orders", "`buyer_id` = %d AND `state` = 0")
+	count(market, "deliveries", "`player_id` = %d AND `delivered` = 0")
+	count(orbs, "orders", "`player_id` = %d AND `state` IN (0, 9)")
+	count(orbs, "deliveries", "`player_id` = %d AND `delivered` = 0")
+	return n
+end
+
+-- items and market only when joinCheck reads them (S.joinNeedsItems): the count opens the depot chests, and an opened depot is
 -- rewritten by the engine at every save and logout (the login state send asks for this for every character)
 function S.joinInfo(player)
 	local info = {level = player:getLevel(), row = S.rowOf(player:getGuid()), items = 0,
 		party = player:getParty() ~= nil, house = player:getHouse() ~= nil}
 	if S.joinNeedsItems(info, cfg) then
 		info.items = storedItems(player)
+		info.market = marketItems(player:getGuid())
 	end
 	return info
 end
