@@ -1976,7 +1976,7 @@ jobs:
           python3 -I tools/forge/npcmaker_test.py  # the NPC maker (O1082)
           python3 -I tools/forge/lootplan_test.py  # loot in bulk (O1084)
           python3 -I tools/forge/campaign_test.py  # the campaign editor (O1085)
-          python3 -I tools/forge/hunt_test.py  # a whole hunt in one go (O1086)
+          python3 -I tools/forge/hunt_test.py  # a whole hunt in one go (O1086), also from a sentence (O1152)
           python3 -I tools/forge/calendar_test.py  # the calendar of events (O1087)
           python3 -I tools/forge/tree_test.py  # the passive tree editor (O1089)
           python3 -I tools/forge/season_editor_test.py  # the season editor (O1090)

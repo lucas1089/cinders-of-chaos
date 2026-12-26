@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 -I tools/forge/hunt_test.py : a whole hunt in one go (O1086) on a copy of server/: zone, loot and tale in one plan, the server's
-own test on the result, an old zone, an edit, the tale taken out, what is refused, save and undo. Needs numpy and luajit."""
+own test on the result, a sentence that becomes one with its NPC and its scene (O1152), an old zone, an edit, the tale taken out, what is refused, save and undo. Needs numpy and luajit."""
 from __future__ import annotations
 
 import copy
@@ -18,9 +18,12 @@ sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(REPO_DIR / "tools" / "ci"))
 import testskip  # noqa: E402
 
-from core import closed_lists, hunt_store as hs  # noqa: E402
+from core import closed_lists, hunt_store as hs, hunt_words  # noqa: E402
 from core.campaign_store import WORLD, CampaignStore, acts_of  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
+from core.cutscene_store import CONFIG as SCENES, CutsceneStore  # noqa: E402
+from core.npcmaker_store import REL as NPCS, NpcMakerStore  # noqa: E402
+from core.npcs_store import NpcStore  # noqa: E402
 from core.configs_store import ConfigsStore  # noqa: E402
 from core.file_plan import PlanError  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
@@ -45,7 +48,8 @@ class HuntTest(unittest.TestCase):
         cls.repo = Path(cls.dir.name) / "repo"
         shutil.copytree(REPO_DIR / "server", cls.repo / "server", ignore=shutil.ignore_patterns("target", "__pycache__"))
         (cls.repo / "tools").mkdir()
-        for name in ("tools/map", "tools/ci", "client"):
+        (cls.repo / "tools/forge").mkdir()
+        for name in ("tools/map", "tools/ci", "client", "tools/forge/npctalk.lua", "tools/forge/sceneplay.lua"):
             (cls.repo / name).symlink_to(REPO_DIR / name)
         for rel, name in ((LOOT, "rows"), (hs.REL, "hunts")):  # from nothing, whatever the game has today
             p = cls.repo / rel
@@ -59,8 +63,8 @@ class HuntTest(unittest.TestCase):
         jobs, index = JobManager(), ItemsIndex(cls.repo)
         monsters = MonsterStore(cfg, index, OwnershipMap(cls.repo), closed_lists.load_closed_lists(cls.repo))
         configs = ConfigsStore(cfg, jobs)
-        loot = LootPlanStore(cfg, configs, monsters, lambda: [])
-        cls.store = hs.HuntStore(cfg, configs, CampaignStore(cfg, configs, jobs, lambda: list(loot.targets().values())), loot)
+        loot, npcs = LootPlanStore(cfg, configs, monsters, lambda: []), NpcStore(cfg, index)
+        cls.store = hs.HuntStore(cfg, configs, CampaignStore(cfg, configs, jobs, lambda: list(loot.targets().values())), loot, NpcMakerStore(cfg, npcs, index, configs), CutsceneStore(cfg, configs, monsters, npcs))
         cls.view = cls.store.overview()
         cls.seed = cls.store.act("seed", BODY)["seed"]
 
@@ -117,6 +121,60 @@ class HuntTest(unittest.TestCase):
             self.store.restore(drop)
         self.store.restore(entry)
         self.assertEqual({rel: (self.repo / rel).read_bytes() for rel in before}, before)
+
+    def test_a_sentence(self) -> None:
+        read = lambda t: self.store.act("read", {"text": t})  # noqa: E731
+        known = {m["name"]: m for m in self.view["monsters"]}
+        for text, want in {
+            "pântano amaldiçoado, nível 300 a 350": {"level": [300, 350], "biome": "swamp", "name": "Pântano Amaldiçoado", "en": "Cursed Swamp", "floors": 1},
+            "ice cave level 1200 to 1300 with a lake": {"level": [1200, 1300], "biome": "ice", "water": True},
+            "Uma cripta grande de vampiros, 800-900, dois andares": {"level": [800, 900], "biome": "crypt", "floors": 2, "size": [196, 164]},
+            "castelo assombrado nível 150 a 180": {"biome": "hall", "name": "Salões Assombrados", "en": "Haunted Halls"},
+            "floresta chamada Mata dos Sussurros, nível 40": {"level": [40, 45], "biome": "forest", "name": "Mata dos Sussurros", "en": ""},
+            "vulcão nível 2000+": {"level": [2000, 2240], "biome": "lava_field"},
+            "caverna com Grave Sentinel e Bonelich, lvl 320": {"biome": "cave", "monsters": ["Grave Sentinel", "Bonelich"]},
+        }.items():
+            with self.subTest(text):
+                got = read(text)
+                self.assertEqual({k: got["zone"].get(k) for k in want}, want)
+                self.assertEqual((got["problems"], got["missed"]), ([], []))
+                self.assertTrue(got["zone"]["monsters"] and set(got["zone"]["monsters"]) <= set(known))
+        self.assertEqual({known[m]["family"] for m in read("fantasmas no nível 500")["zone"]["monsters"]}, {"ghost"})
+        self.assertEqual([read(t)["lord"] for t in ('cave level 90, boss "Queen of Rime"', "cripta nível 90, chefe Morvane o Pálido", "cripta nível 90")], ["Queen of Rime", "Morvane o Palido", ""])
+        got = read("caverna roxa nível 90, mate 80 criaturas")
+        self.assertEqual((got["count"], got["missed"]), (80, ["roxa"]))
+        for text in ("", "um pântano", "x" * 5000, "nível ((( 9"):
+            self.assertIsInstance(read(text)["problems"], list)
+        self.assertIn("nível", read("um pântano")["problems"][0])
+        self.assertEqual({row[1] for row in hunt_words.PLACES} - set(hs.BIOMES), set())
+
+    def test_a_pack_with_its_npc_and_scene(self) -> None:
+        two = lambda en, pt: {"en": en, "pt": pt}  # noqa: E731
+        z = {**self.store.act("read", {"text": "brejo amaldiçoado, nível 905 a 955"})["zone"], "act": "confins2"}
+        b = {**self.body(lordOf=z["monsters"][0]), "zone": z, "items": [], "npc": {
+            "name": "Maelis Thorne", "look": {"type": 130, "head": 95, "body": 94, "legs": 114, "feet": 114}, "greet": two("Welcome, |PLAYERNAME|. Ask me of the {place}.", "Bem-vindo, |PLAYERNAME|. Pergunte do {lugar}."),
+            "farewell": two("Walk well.", "Boa caminhada."), "walkaway": two("Gone already.", "Já foi."), "place": two("It lies far.", "Fica longe."), "foe": two("Old Mirethroat rules it.", "Old Mirethroat manda lá.")},
+            "scene": {"title": two("Cursed Mire", "Brejo Amaldiçoado"), "line": two("Leave.", "Saia.")}}
+        b["seed"] = self.store.act("seed", b)["seed"]
+        got = self.store.play(b)
+        self.assertEqual(got["problems"], [])
+        self.assertTrue({NPCS, SCENES, hs.REL, WORLD, "server/data/npc/Maelis Thorne.xml"} <= set(got["changed"]))
+        levels = [q["level"][0] for a in acts_of(self.store._full(b)["spec"]) if a["id"] == "confins2" for q in a["zones"]]
+        self.assertEqual(levels, sorted(levels))  # the hunts of a chapter climb
+        before = {rel: (self.repo / rel).read_bytes() if (self.repo / rel).exists() else None for rel in got["changed"]}
+        entry = self.store.save({**b, "sha": self.store.diff(b)["sha"]})["undo_entry"]
+        self.assertIn("checks passed", self.lua())
+        lua = testskip.which("luajit", "lua5.3", part="the scene and the NPC in the game") or "lua5.3"
+        for t in ("cutscene_test.lua", "cutscene_when_test.lua", "forge_npcs_test.lua"):
+            run = subprocess.run([lua, f"tests/{t}"], cwd=self.repo / "server", capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout[-1500:] + run.stderr[-500:])
+        self.store.restore(entry)
+        self.assertEqual({rel: (self.repo / rel).read_bytes() if (self.repo / rel).exists() else None for rel in before}, before)
+        b["npc"]["place"]["pt"] = ""
+        b["scene"]["line"]["en"] = "Vá embora, você."
+        said = self.problems(b)
+        self.assertIn("NPC: Falta o português", said)
+        self.assertIn("Cena: ", said)
 
     def test_a_zone_that_stands(self) -> None:
         got = self.store.play({"zone": {"id": "brejo_das_presas"}, "quest": {**BODY["quest"], "lordOf": None, "kill": None}})

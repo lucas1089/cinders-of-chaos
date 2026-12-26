@@ -194,7 +194,8 @@ class ForgeApp:
         # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
         loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
-        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), GroupsStore(self.cfg, self.configs, self.texts, self.items, self.monsters), CutsceneStore(self.cfg, self.configs, self.monsters, self.npcs), SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs))}
+        scenes = CutsceneStore(self.cfg, self.configs, self.monsters, self.npcs)
+        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot, self.npcmaker, scenes), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), GroupsStore(self.cfg, self.configs, self.texts, self.items, self.monsters), scenes, SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs))}
         self.calendar = CalendarStore(self.cfg)
         self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)

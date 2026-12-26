@@ -8,7 +8,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from . import lua_tree
 from .config import ForgeConfig
@@ -130,7 +130,7 @@ class CutsceneStore(FilePlan):
             raise PlanError(f"{at}: não conheço o efeito {out['fx']}.")
         return out
 
-    def _scene(self, s: Any, d: Dict[str, Any], old: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    def _scene(self, s: Any, d: Dict[str, Any], old: Optional[Dict[str, Any]], zones: Set[str]) -> Dict[str, Any]:
         if not isinstance(s, dict) or not isinstance(s.get("steps"), list) or not s["steps"]:
             raise PlanError("A cena não tem nenhum passo.")
         lim = d["limits"]
@@ -155,7 +155,7 @@ class CutsceneStore(FilePlan):
                 raise PlanError("Não conheço este momento.")
             if on == "level":
                 of = self._n(of, 2, 2500, "Nível da cena")
-            elif on != "login" and of not in {k for k, _ in self._moments()[on]}:
+            elif on != "login" and not (on == "zone" and of in zones) and of not in {k for k, _ in self._moments()[on]}:
                 raise PlanError("Escolha a zona, o ato ou o chefe da cena.")
             out["when"], out["once"] = ({"on": on} if on == "login" else {"on": on, "of": of}), True
         return out
@@ -232,7 +232,8 @@ class CutsceneStore(FilePlan):
         return (f"{{\n\t\t\tid = {lua_tree.quote(s['id'])}, index = {s['index']}, skip = {yes(s['skip'])}, once = {yes(s['once'])},\n\t\t\tname = {lua_tree.quote(s['name'])},\n{when}"
                 "\t\t\tsteps = {\n" + ",\n".join(rows) + "\n\t\t\t}\n\t\t}")
 
-    def plan(self, body: Dict[str, Any]) -> Dict[str, Any]:
+    def plan(self, body: Dict[str, Any], zones: Set[str] = frozenset()) -> Dict[str, Any]:  # type: ignore[assignment]
+        """`zones`: the ones another maker of the Forge adds in the same save (hunt_store.py)"""
         text = self._read(CONFIG)
         d = self._lua(text)
         old = None if body.get("fresh") else next((q for q in d["scenes"] if q["id"] == body.get("id")), None)
@@ -246,7 +247,7 @@ class CutsceneStore(FilePlan):
             rest = [text[c.start:c.end] for c in table.items if c is not node]
             new = text[:table.start] + "{\n\t\t" + ",\n\t\t".join(rest) + "\n\t}" + text[table.end:]
             return {"files": {CONFIG: (text, new)}, "problems": [], "warnings": [], "name": f"Tirar a cena {old['name']}", "id": ""}
-        s = self._scene(body.get("data"), d, old)
+        s = self._scene(body.get("data"), d, old, zones)
         bad, odd = self._judge(s, d["limits"])
         if old == s:
             new = text

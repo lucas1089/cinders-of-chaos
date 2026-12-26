@@ -345,13 +345,14 @@ Código: `core/calendar_store.py`, `static/calendar.js`, `calendar_test.py`. Um 
 
 ## Nova caçada (O1086)
 
-A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de uma vez.
+A aba `Nova caçada` monta uma caçada inteira em seis passos e grava tudo de uma vez.
 
 1. **Ideia:** nome, faixa de nível e tema, ou um lugar que já existe na campanha.
 2. **Lugar:** tamanho, andares, capítulo e monstros. A Forge sugere os monstros pelo nível e procura espaço no mapa sozinha. `Montar o mapa` gera a zona de verdade e audita.
 3. **Saque:** itens que nenhum monstro derruba hoje, com o preço calculado pelo ouro da hora. É opcional.
 4. **Missão:** matar as criaturas, vencer o inimigo do fim e voltar à Arquivista. Os textos vêm com um rascunho nas duas línguas.
-5. **Conferir:** teste numa cópia, uma diferença só, um desfazer só. Depois a tabela de preços é refeita e o painel de publicar abre com título e texto.
+5. **NPC e cena:** alguém na cidade mais perto que fala do lugar e do inimigo, e uma cena na primeira vez que o jogador acha a zona. Os dois são opcionais.
+6. **Conferir:** teste numa cópia, uma diferença só, um desfazer só. Depois a tabela de preços é refeita e o painel de publicar abre com título e texto.
 
 - O inimigo do fim é uma versão forte e com nome de um monstro da zona. Chefe com luta própria fica no fim de um capítulo e se faz na aba `Campanha`.
 - A missão só aparece no jogo quando o mundo novo da campanha for instalado.
@@ -359,6 +360,14 @@ A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de u
 - Código: `core/hunt_store.py`, `huntmaker.lua` (as regras do servidor), `static/huntmaker.js`, `hunt_test.py`. No servidor: `server/README.md` "Forge hunts (O1086)".
 
 Um lugar novo pede também o nome em inglês, que aparece para quem joga em inglês.
+
+**Pela frase (O1152).** O primeiro passo tem uma caixa de texto. Escreva, por exemplo, "pântano amaldiçoado, nível 300 a 350, com mortos-vivos e um rio, chefe Old Mirethroat" e clique em `Montar pela frase`. A Forge preenche os seis passos, mostra o que entendeu e diz quais palavras não usou.
+
+- O nível é obrigatório. O resto tem um valor padrão: tema, tamanho, andares, água, platôs, criaturas, nome do lugar, nome do inimigo e quantos matar.
+- Nada sai do computador e nenhuma IA é usada. As palavras em português e inglês ficam em `data/hunt_words.json`. Uma palavra nova entra lá.
+- O chefe da frase é o inimigo do fim da missão, uma versão forte de um monstro da zona. Uma luta própria se faz na aba da luta por fases.
+- A zona nova entra pelo nível, no meio das outras do capítulo.
+- Código: `core/hunt_words.py`. O NPC e a cena passam pelos mesmos montadores das abas NPCs e Cutscenes, e se mudam lá depois de gravados.
 
 ## Campanha (O1085)
 

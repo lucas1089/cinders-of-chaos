@@ -362,7 +362,7 @@ A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, a
 
 ### 3.15 Nova caçada (O1086)
 
-A aba `Nova caçada` junta o que a `Campanha`, o `Saque em massa` e as histórias da Arquivista já fazem: lugar, monstros, saque, inimigo do fim e missão num plano só, com uma diferença, um desfazer e a publicação no fim. Uso e regras: `tools/forge/README.md` "Nova caçada (O1086)".
+A aba `Nova caçada` junta o que a `Campanha`, o `Saque em massa` e as histórias da Arquivista já fazem: lugar, monstros, saque, inimigo do fim e missão num plano só, com uma diferença, um desfazer e a publicação no fim. Uso e regras: `tools/forge/README.md` "Nova caçada (O1086)". Desde O1152 uma frase como "pântano amaldiçoado, nível 300 a 350" preenche tudo, e o plano leva também um NPC e uma cena.
 
 ### 3.16 Campanha (O1085)
 
