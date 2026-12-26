@@ -554,6 +554,20 @@ A aba **Raides e eventos** edita o conteúdo de grupo. O desenho das salas, os t
 O que quebraria uma regra do jogo aparece em vermelho e não grava. **Testar numa cópia** roda os testes e os modelos que leem o arquivo.
 Partes: `core/groups_store.py`, `groupplay.lua`, `static/groups.js`. Teste: `python3 -I tools/forge/groups_test.py`.
 
+### Histórico (O1154)
+
+A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.
+
+1. À esquerda ficam as mudanças ainda não publicadas e as últimas publicações, com os arquivos de cada uma. A busca acha qualquer arquivo pelo nome.
+2. Ao abrir um arquivo, a comparação é com a versão anterior. Em **Comparar com** estão as outras versões do Git e os backups que a Forge fez antes de cada gravação.
+3. Cada mudança é uma parte com nome, como `profiles > hollow rider`. Números e textos aparecem lado a lado, itens com o nome, aparências e imagens desenhadas, sons para ouvir.
+4. Marque o que deve voltar. `Testar numa cópia` roda as checagens daquele tipo de conteúdo. `Voltar` mostra a diferença e grava com backup, e o Desfazer do alto vale aqui também.
+
+- Uma parte que sozinha deixa o arquivo quebrado é recusada. Marque também a vizinha.
+- Um arquivo apagado volta inteiro. Imagem e som também voltam inteiros. Algumas imagens têm a soma guardada num arquivo `.sums` ao lado, que precisa voltar junto.
+- Arquivo gerado não volta por aqui. Volte o arquivo de onde ele sai, e o Publicar refaz o gerado.
+- Código: `core/history_store.py`, `static/history.js`, `history_test.py`.
+
 ### Economia (O1153)
 
 A aba **Economia** responde: se eu mudar este saque ou este preço, quanto ouro o servidor tem daqui a algumas semanas? Ela não grava nada.

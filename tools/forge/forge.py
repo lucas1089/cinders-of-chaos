@@ -43,6 +43,7 @@ STATIC_FILES = {
     "cutscene_play.js": ("cutscene_play.js", "application/javascript; charset=utf-8"),
     "cutscenes.js": ("cutscenes.js", "application/javascript; charset=utf-8"),
     "groups.js": ("groups.js", "application/javascript; charset=utf-8"),
+    "history.js": ("history.js", "application/javascript; charset=utf-8"),
     "economy.js": ("economy.js", "application/javascript; charset=utf-8"),
     "players.js": ("players.js", "application/javascript; charset=utf-8"),
     "health.js": ("health.js", "application/javascript; charset=utf-8"),
@@ -136,6 +137,7 @@ from core.cutscene_store import CutsceneStore  # noqa: E402
 from core.groups_store import GroupsStore  # noqa: E402
 from core.players_store import PlayersStore  # noqa: E402
 from core.economy_store import EconomyStore  # noqa: E402
+from core.history_store import HistoryStore  # noqa: E402
 from core.hunt_store import HuntStore  # noqa: E402
 from core.lootplan_store import LootPlanStore  # noqa: E402
 from core.news_store import NewsStore  # noqa: E402
@@ -199,6 +201,7 @@ class ForgeApp:
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
         scenes = CutsceneStore(self.cfg, self.configs, self.monsters, self.npcs)
         self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot, self.npcmaker, scenes), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), GroupsStore(self.cfg, self.configs, self.texts, self.items, self.monsters), scenes, SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs))}
+        self.plans["history"] = HistoryStore(self.cfg, self.configs, self.items.name_of, self._read_again)
         self.calendar = CalendarStore(self.cfg)
         self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)
         self.objects = ObjectsStore(self.cfg, self.sprites, self.sprite_studio, self.jobs)
@@ -220,6 +223,12 @@ class ForgeApp:
             npcs=self.npcs,
             texts=self.texts,
         )
+
+    def _read_again(self) -> None:
+        """any content file may have moved (the visual history)"""
+        self.items.load()
+        for store in (self.monsters, self.item_store, self.spell_store, self.npcs, self.texts, self.quests, *(p for k, p in self.plans.items() if k != "history")):
+            store.reload()
 
     def undo_count(self) -> int:
         return len(self.undo_history)
@@ -548,6 +557,15 @@ def _make_handler(app: ForgeApp):
                     return
                 if path.startswith("/api/plan/"):
                     self._send_json(app.plans[path.split("/")[3]].overview())
+                    return
+                if path == "/api/history/file":  # a picture or a sound as it was
+                    store, rel = app.plans["history"], (qs.get("path") or [""])[0]
+                    data = store.content(store._path(rel), (qs.get("v") or [""])[0])
+                    kind = {".png": "image/png", ".webp": "image/webp", ".ogg": "audio/ogg"}.get(Path(rel).suffix)
+                    if data is None or not kind:
+                        self._send_json({"error": "O arquivo não existe nesta versão."}, HTTPStatus.NOT_FOUND)
+                    else:
+                        self._send_bytes(data, kind, 200)
                     return
                 if path == "/api/economy":
                     self._send_json(app.economy.overview())
