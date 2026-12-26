@@ -31,6 +31,7 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
   "pair_dir": "/caminho/para/par",
   "lang": "pt-BR",
   "port": 8765,
+  "auto_update": true,
   "map_style_dirs": [
     {"path": "/caminho/para/mapas", "category": "hunts"}
   ],
@@ -43,6 +44,7 @@ Ele pode ser editado pela aba **Ajustes** ou diretamente em JSON:
 - `base_dir`: pasta `data/` da base externa com `items/items.otb` e `items/items.xml`. Usada para resolver `server_id -> client_id` e filtrar itens pegáveis (`FLAG_PICKUPABLE`) ao estudar mapas `.otbm`.
 - `pair_dir`: pasta com o par `.dat` e `.spr` compilado para miniaturas de itens, outfits (com máscara RGBY de 4 cores e addons), efeitos e mísseis.
 - `game_dir`: pasta do pacote completo do jogo, para o botão `Testar no jogo`. Só pelo arquivo, nunca pela página.
+- `auto_update`: a Forge se atualiza sozinha ao abrir. Muda também no botão `⟳`.
 - `map_style_dirs`: pastas extras com `.otbm` ou `.png`/`.webp` para a biblioteca de estilos da aba **Mapa**.
 - `study_dirs`: pastas locais lidas em modo somente leitura pela aba **Estudar** (`.otbm`, `.png`, `.webp`, `.obd`, `.dat`, `.spr`, `.otb`, `.otui`, `.ogg`, `.wav`, `.mp3`).
 
@@ -757,6 +759,22 @@ Na mesma janela, embaixo. Robôs jogam o conteúdo no servidor de teste, e um re
 - **O trecho testado** tem um limite de tamanho. Um mecanismo com uma parte fora dele não é testado, e o relatório diz qual.
 
 Código: `core/bots_store.py`, `bot_numbers.py`, `playtest/forge_bots.lua`, `static/robots.js`, `robots_test.py`. O login é o de `server/tools/loadtest.py`.
+
+## Atualizar (O1184)
+
+Botão `⟳`, no alto. Fica dourado quando há algo para buscar. A Forge olha ao abrir a página e a cada hora.
+
+- **Buscar tudo** traz a versão nova da Forge e os arquivos mais novos do jogo, e reabre a Forge. A página volta sozinha.
+- **Atualizar sozinha ao abrir:** antes de abrir a página, a Forge busca a versão nova e já abre com ela. Só no ramo principal, e só quando dá para avançar sem mexer nas suas mudanças. Sem internet, abre como está. `--no-update` pula uma vez.
+- **No seu ramo**, com mudanças suas, ela espera o clique. Se a versão nova mexe nas suas linhas, para e não muda nada, como no Publicar.
+- **Arquivos do jogo:** mapa, itens, monstros, NPCs, montarias e o par de sprites, do pacote mais novo do GitHub (`winpkg-N`). São uns 560 MB para baixar e 2 GB no disco, em `tools/forge/out/files/vN`. Os Ajustes passam a usar essa pasta, e a versão antiga é apagada. `Voltar às pastas de antes` devolve as suas.
+- Um download parado continua de onde estava. Cada pacote é conferido pelo sha256 do GitHub e só entra em uso inteiro. O mapa que você abriu no editor é uma cópia e não muda.
+- Com um trabalho rodando, um mapa sem gravar ou o jogo de teste aberto, a Forge não se reabre e diz o motivo.
+- **Programas que faltam** diz o que instalar e como. No Windows, o LuaJIT vem com os arquivos do jogo.
+- O download usa o seu `gh`. Sem ele, usa o endereço público, que só funciona com o projeto aberto.
+- O pacote completo do `Testar no jogo` (`game_dir`) continua à parte.
+
+Código: `core/sync_store.py`, `static/sync.js`, `sync_test.py`.
 
 ## Publicar (O1077)
 

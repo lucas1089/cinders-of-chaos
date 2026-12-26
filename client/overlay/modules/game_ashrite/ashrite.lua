@@ -52,11 +52,17 @@ local function drawHud()
   timer:setColor(L.urgent(hudData) and '#f07a66' or '#e3c04f')
 end
 
+-- the map panel starts above the window: under the menu bar
+local function placeHud()
+  if ChaosHudMove then ChaosHudMove.under(hud, { 'chaosMenuBar' }) end
+end
+
 local function tick()
   tickEvent = nil
   if not hudData then return end
   hudData.t = math.max(0, (tonumber(hudData.t) or 0) - 1)
   drawHud()
+  placeHud()
   tickEvent = scheduleEvent(tick, 1000)
 end
 
@@ -64,6 +70,7 @@ local function showHud(data)
   hudData = data
   hud:getChildById('summary'):hide()
   hud:show()
+  placeHud()
   drawHud()
   tickEvent = stop(tickEvent)
   tickEvent = scheduleEvent(tick, 1000)

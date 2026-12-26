@@ -6404,8 +6404,14 @@ return {
 			"O mercado ainda tem uma entrega para este personagem. Entre de novo no jogo para recebê-la. Se ela não chegar, avise a equipe.",
 		["Your items and market offers could not be checked right now. Try again in a moment."] =
 			"Não foi possível conferir seus itens e o mercado agora. Tente de novo em instantes.",
-		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."] =
-			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega.",
+		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries and empties its bank balance and supply stash."] =
+			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega e zera o saldo do banco e o estoque de suprimentos.",
+		["This character has a store purchase that season characters cannot have (%s). Make a new character to join."] =
+			"Este personagem tem uma compra da loja que personagens de temporada não podem ter (%s). Crie um personagem novo para participar.",
+		["This character trained too much for a season: skill %d, the limit is %d. Make a new character to join."] =
+			"Este personagem treinou demais para a temporada: perícia %d, o limite é %d. Crie um personagem novo para participar.",
+		["This character trained too much for a season: magic level %d, the limit is %d. Make a new character to join."] =
+			"Este personagem treinou demais para a temporada: nível mágico %d, o limite é %d. Crie um personagem novo para participar.",
 		["Characters that own a house cannot join a season."] =
 			"Personagens que possuem uma casa não podem participar de uma temporada.",
 		["The season chosen when this character was created is over. %s is running now: Adventure > Season to join it."] =
@@ -10665,5 +10671,19 @@ return {
 		["Three totems heal whatever stands near them. Break them."] = "Três totens curam quem está perto deles. Quebre-os.",
 		["Carry the flame to the frozen hearths"] = "Leve a chama às lareiras congeladas",
 		["One flame still burns here. Carry it to the three frozen hearths before it goes out."] = "Uma chama ainda arde aqui. Leve-a às três lareiras congeladas antes que ela se apague.",
+		-- the Slaughtering Grounds (slaughter.lua, O1177)
+		["%s joins your locked loot."] = "%s entra no seu saque travado.",
+		["Slaughtering Grounds, wave %d: %s gold in your bank and %d item(s)."] = "Campos do Massacre, onda %d: %s de ouro no seu banco e %d item(ns).",
+		["You need level %d to enter the Slaughtering Grounds."] = "Você precisa do nível %d para entrar nos Campos do Massacre.",
+		["The Slaughtering Grounds are closed."] = "Os Campos do Massacre estão fechados.",
+		["Only the party leader can start the slaughter."] = "Só o líder do grupo pode começar o massacre.",
+		["All slaughter arenas are busy. Try again in a moment."] = "Todas as arenas do massacre estão ocupadas. Tente de novo daqui a pouco.",
+		["The arena is not ready. Tell a game master."] = "A arena não está pronta. Avise um game master.",
+		["The gates open in %d seconds. The loot stays locked until you stop or fall: a fall keeps %d%% of it."] = "Os portões abrem em %d segundos. O saque fica travado até você parar ou cair: quem cai fica com %d%% dele.",
+		["The leader of the run chooses the curse."] = "Quem escolhe a maldição é o líder da corrida.",
+		["Wave %d cleared. Stop with all the loot, or go on under a curse."] = "Onda %d vencida. Pare com todo o saque ou continue com uma maldição.",
+		["Wave %d: a boss walks in!"] = "Onda %d: um chefe entrou!",
+		["Time is up: the wave was not cleared."] = "O tempo acabou: a onda não foi vencida.",
+		["The grounds close for you: you keep all the loot."] = "O seu tempo nos campos acabou: você fica com todo o saque.",
 	},
 }

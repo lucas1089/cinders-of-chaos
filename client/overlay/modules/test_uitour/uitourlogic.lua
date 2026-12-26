@@ -100,6 +100,7 @@ L.NAMES = {
   ['Waystone Atlas'] = 'game_riftatlas__waystone_atlas',
   ['Ember Atlas'] = 'game_emberatlas',
   ['Infinity Tower'] = 'game_infinitytower',
+  ['Slaughtering Grounds'] = 'game_slaughter',
   ['Ember Descent'] = 'game_descent',
   ['Raid: Ashen Sepulchre'] = 'game_raid',
   ['Boss Spawns'] = 'game_bossspawns',

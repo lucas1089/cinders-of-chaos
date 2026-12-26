@@ -19,6 +19,7 @@ P.SLOTS = {
   -- what to do
   goalsWindow = 'left', rewardsWindow = 'left', seasonWindow = 'left', bestiaryWindow = 'left',
   bossSpawnsWindow = 'left', conquestWindow = 'left', raidWindow = 'left', descentWindow = 'left',
+  slaughterWindow = 'left',
   candlemarkWindow = 'left', nemesisWindow = 'left', factionsWindow = 'left', realmWarWindow = 'left',
   pvpWindow = 'left', battlegroundBoard = 'left', leaderboardWindow = 'left', itemFinderWindow = 'left',
   -- people
@@ -38,7 +39,7 @@ P.CENTRE = {
   giftOfferWindow = 'a dialog of the store', guildStashPermsWindow = 'a dialog of the guild stash',
   masteryWindow = 'a dialog of the passive tree', paragonWindow = 'opens over the passive tree',
   buildToolsWindow = 'opens over the passive tree', trialsWindow = 'opens over the passive tree',
-  partyInviteWindow = 'a question', pvpZoneConfirm = 'a question', seasonJoinWindow = 'a question at the login',
+  slaughterRest = 'the choice of a rest, over the fight', partyInviteWindow = 'a question', pvpZoneConfirm = 'a question', seasonJoinWindow = 'a question at the login',
   reportWindow = 'a dialog', stashFindWindow = 'the search box of the stash, beside it',
   mapMarkerSettings = 'settings', mapOverlaySettings = 'settings', partyFramesSettings = 'settings',
   settingsWindow = 'settings', helpWindow = 'help over what it explains', deathRecapWindow = 'opens by itself after a death',

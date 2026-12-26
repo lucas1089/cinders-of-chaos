@@ -1197,7 +1197,7 @@ local function omenUniques()
 		omenUniqueFrom = ChaosUniqueItems
 		omenUniqueCache = {}
 		for k, e in pairs(ChaosUniqueItems or {}) do
-			if type(e) == "table" and not e.ascended then -- the Ascended uniques drop only from their bosses (uber.lua)
+			if type(e) == "table" and not e.ascended and not e.grounds then -- only their bosses (uber.lua) / the curses (slaughter.lua) bring these
 				local c = {}
 				for f, v in pairs(e) do
 					c[f] = v
