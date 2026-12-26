@@ -1597,3 +1597,15 @@ button.pair-cell { color: inherit; font: inherit; cursor: pointer; } button.pair
 
 /* a hunt from a sentence, its NPC and its scene (O1152) */
 .hm-words { border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); padding: 14px; margin-bottom: 18px; } .hm-words .cp-dl { margin: 12px 0 0; } .hm-folk { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 10px 0; } .hm-folk img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
+
+/* the economy simulator (O1153) */
+#economy-body { padding: 4px 0 30px; } #economy-body h2 { font-size: 15px; margin: 18px 0 4px; } .ec-lead { margin-top: 0; }
+.ec-grid { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 28px; align-items: start; } .ec-side h2:first-child { margin-top: 0; }
+.ec-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; margin: 8px 0; }
+.ec-what { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--inset); padding: 10px; margin: 8px 0; } .ec-what > b { font-weight: 600; } .ec-what > .input, .ec-what > span { grid-column: 1 / -1; grid-row: 2; } .ec-what label { display: flex; gap: 8px; align-items: center; grid-row: 3; } .ec-what label .input { width: 120px; } .ec-what .btn-chip { grid-column: 2; grid-row: 1; }
+.ec-say { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; } .ec-say strong { font-size: 18px; font-weight: 600; } .ec-main .ec-say.busy { opacity: .6; } .hl-tile.on { border-color: var(--accent); }
+.ec-chart { position: relative; max-width: 860px; margin: 6px 0 14px; } .ec-chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; } .ec-chart text { fill: var(--muted); font: 12px var(--font); } .ec-chart .ec-lab { fill: var(--text); font-weight: 600; } .ec-rule { stroke: var(--border); stroke-width: 1; }
+.ec-was, .ec-now { fill: none; stroke-width: 2; stroke-linejoin: round; } .ec-was { stroke: #9a8f82; stroke-dasharray: 5 4; } .ec-now { stroke: #df8a4a; } .ec-mark line { stroke: var(--border-hi); } .ec-mark circle { stroke: var(--bg); stroke-width: 2; } .ec-mark .a { fill: #9a8f82; } .ec-mark .b { fill: #df8a4a; }
+.ec-tip { position: absolute; top: 14px; pointer-events: none; background: var(--panel-2); border: 1px solid var(--border-hi); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; display: grid; gap: 2px; white-space: nowrap; } .ec-tip.hidden { display: none; }
+.ec-tab { max-width: 640px; } .ec-tab th:not(:first-child), .ec-tab td:not(:first-child) { text-align: right; } .ec-more { margin: 14px 0; } .ec-more summary { cursor: pointer; }
+@media (max-width: 960px) { .ec-grid { grid-template-columns: 1fr; } .ec-main { order: -1; } }

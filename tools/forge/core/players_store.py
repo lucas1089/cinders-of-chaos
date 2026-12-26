@@ -66,6 +66,8 @@ class PlayersStore:
         for k, kinds in want.items():
             rows = d.get(k)
             ok = ok and isinstance(rows, list) and all(isinstance(r, list) and len(r) >= len(kinds) and all(type(v) is t for v, t in zip(r, kinds)) for r in rows)
+        gold = d.get("economy", [])  # O1153: a server from before it sends none
+        ok = ok and isinstance(gold, list) and all(isinstance(r, list) and len(r) == 4 and all(type(v) is t for v, t in zip(r, (str, str, str, int))) for r in gold)
         ok = ok and all(len(h) > 4 and (h[4] is None or (isinstance(h[4], list) and len(h[4]) == 3 and all(type(v) is int for v in h[4]))) for h in d["hunts"])
         if not ok:
             raise PlayersError("Os dados não têm o formato que este Forge conhece. Atualize o Forge e o servidor.")
@@ -88,6 +90,9 @@ class PlayersStore:
             raise PlayersError("Esta leitura está estragada. Apague e cole de novo.")
 
     # ---------------------------------------------------------------- what they say
+    def newest(self) -> Optional[Dict[str, Any]]:
+        return self._load(None)[0]
+
     def report(self, which: Any = None) -> Dict[str, Any]:
         have = [{"id": p.stem, "when": time.strftime("%d/%m/%Y %H:%M", time.localtime(int(p.stem.split("-")[0]))), "days": int(p.stem.split("-")[1])} for p in self.files()]
         d, at = self._load(which)

@@ -39246,7 +39246,7 @@ Owner request 2026-12-25 ("Pode fazer todos", 3 of 8): see in the Forge what the
   - `chaos_telemetry_place`: deaths and hunting seconds per square of `placeCell` (8) tiles and floor. Instances have no square: their rooms are copies.
   - `chaos_telemetry_fight`: every monster with the boss flag, how often it appeared, fell and killed a character. A boss that leaves without dying only appeared.
   - Same rules as the rest: testers and staff left out, no id, name or account in a row. Hunting time is the 5 minute sample, given to the square the character stands in then.
-- **The command.** `chaos-ctl.sh forge-data [--days N] [--text]` (default 30, 1 to 90), read only. It prints one line, `FORGE1:CRC32:BASE64:`, a packed JSON. `--text` prints a summary.
+- **The command.** `chaos-ctl.sh forge-data [--days N] [--text]` (default 30, 1 to 90), read only. From O1153 the line also has `economy`: the gold won and spent by source and level band (`chaos_telemetry_economy`), which the economy simulator of the Forge reads. It prints one line, `FORGE1:CRC32:BASE64:`, a packed JSON. `--text` prints a summary.
   - Inside: the squares with the most deaths, then the most hunting (at most 5,000, so the line fits the app's copy), every hunt of the map markers with its use, bosses, casts per class, hours played per class and level band, the monsters that kill most, and the name of the world in play. No number of characters.
 - **The apps.** Android: Painel > Saúde do jogo > Copiar para o Forge. Desktop: Jogadores > Saúde do jogo > Dados para o Forge. The Android button needs a new APK.
 - **The Forge.** Tab Jogadores: `tools/forge/README.md` "Jogadores (O1149)".

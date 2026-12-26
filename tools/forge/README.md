@@ -554,6 +554,21 @@ A aba **Raides e eventos** edita o conteúdo de grupo. O desenho das salas, os t
 O que quebraria uma regra do jogo aparece em vermelho e não grava. **Testar numa cópia** roda os testes e os modelos que leem o arquivo.
 Partes: `core/groups_store.py`, `groupplay.lua`, `static/groups.js`. Teste: `python3 -I tools/forge/groups_test.py`.
 
+### Economia (O1153)
+
+A aba **Economia** responde: se eu mudar este saque ou este preço, quanto ouro o servidor tem daqui a algumas semanas? Ela não grava nada.
+
+1. A comparação é entre o jogo publicado, na `main`, e os arquivos como estão no seu computador. Mude um saque ou um preço nas outras abas, grave, e volte aqui.
+2. Em **E se?** some hipóteses sem gravar: preço ou chance de um item, saque de um monstro, todo o saque, ouro de fendas e masmorras, imposto do mercado.
+3. Em **Quem joga** e **Para onde vai o ouro** estão as suposições: quantos jogadores, quantas horas, quanto gastam. Mude para o que você espera. Se você colou dados novos na aba Jogadores, um botão usa o gasto real com poções.
+
+O resultado mostra o ouro no servidor, por personagem, em horas de caça e criado por semana. Avisa quando o ouro por hora muda 5% ou mais em algum nível e quando um conteúdo passa do limite do jogo.
+
+- O ouro por hora, o conteúdo e o tempo por nível vêm dos modelos do servidor (`loot_model.lua`, `gold_faucets_model.lua`, `progression_model.lua`). O número de jogadores e os gastos são suposições, então olhe a diferença entre as duas linhas mais do que o valor exato.
+- O jogador gasta o mesmo tanto de gold antes e depois, porque os preços são fixos. Só o imposto do mercado acompanha o que ele ganha.
+- O saque é medido nas caças perto dos níveis da tabela. Eventos, presentes do dia e peças raras vendidas a NPC ficam de fora.
+- A cópia do jogo publicado fica em `out/economy`. Código: `core/economy_store.py`, `economy.lua`, `static/economy.js`, `economy_test.py`.
+
 ### Jogadores (O1149)
 
 A aba **Jogadores** mostra o que os jogadores fazem de verdade.

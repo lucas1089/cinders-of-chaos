@@ -43,6 +43,7 @@ STATIC_FILES = {
     "cutscene_play.js": ("cutscene_play.js", "application/javascript; charset=utf-8"),
     "cutscenes.js": ("cutscenes.js", "application/javascript; charset=utf-8"),
     "groups.js": ("groups.js", "application/javascript; charset=utf-8"),
+    "economy.js": ("economy.js", "application/javascript; charset=utf-8"),
     "players.js": ("players.js", "application/javascript; charset=utf-8"),
     "health.js": ("health.js", "application/javascript; charset=utf-8"),
     "npcmaker.js": ("npcmaker.js", "application/javascript; charset=utf-8"),
@@ -134,6 +135,7 @@ from core.health_store import HealthStore  # noqa: E402
 from core.cutscene_store import CutsceneStore  # noqa: E402
 from core.groups_store import GroupsStore  # noqa: E402
 from core.players_store import PlayersStore  # noqa: E402
+from core.economy_store import EconomyStore  # noqa: E402
 from core.hunt_store import HuntStore  # noqa: E402
 from core.lootplan_store import LootPlanStore  # noqa: E402
 from core.news_store import NewsStore  # noqa: E402
@@ -191,6 +193,7 @@ class ForgeApp:
         self.npcmaker = NpcMakerStore(self.cfg, self.npcs, self.items, self.configs)
         self.health = HealthStore(self.cfg.resolved_repo_dir(), self.monsters, self.item_store, self.npcs, self.texts, self.bosses, self.spell_store)
         self.players = PlayersStore(repo, self.monsters, self.spell_store, self.vocations, self.health)
+        self.economy = EconomyStore(repo, self.items, self.players)
         # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
         loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
@@ -545,6 +548,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path.startswith("/api/plan/"):
                     self._send_json(app.plans[path.split("/")[3]].overview())
+                    return
+                if path == "/api/economy":
+                    self._send_json(app.economy.overview())
                     return
                 if path == "/api/players":
                     self._send_json(app.players.report((qs.get("id") or [None])[0]))
@@ -969,6 +975,9 @@ def _make_handler(app: ForgeApp):
                     else:
                         res.pop("undo_entry", None)
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/economy/run":
+                    self._send_json(app.economy.run(body))
                     return
                 if path == "/api/players/paste":
                     self._send_json(app.players.paste(body.get("text")))

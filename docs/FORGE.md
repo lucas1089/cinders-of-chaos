@@ -248,6 +248,7 @@ e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (
   - **Testar no jogo:** um servidor local com o que foi editado e o cliente no lugar (O1076).
   - **Testar com robôs:** robôs com a força da classe típica andam pelo mapa ou lutam com o monstro, e um relatório diz o que acharam (O1148).
   - **Jogadores:** o que os jogadores fazem de verdade, colado do app admin: mortes no mapa, caçadas vazias, chefes que ninguém vence, magias sem uso (O1149).
+  - **Economia:** o que uma mudança de saque ou de preço faz com o ouro do servidor em semanas, o jogo publicado contra os arquivos de agora, com hipóteses (O1153).
   - **Raides e eventos:** masmorras, raide, invasões e mini-eventos: salas, grupos, fases, ondas e prêmios, com o tempo de cada luta (O1150).
   - **Cutscenes:** cenas numa linha do tempo, com câmera, falas, figuras e efeitos, e o momento em que cada uma toca (O1151).
   - **Publicar:** o que mudou, as checagens, o commit, o envio e o PR em rascunho (O1077).
