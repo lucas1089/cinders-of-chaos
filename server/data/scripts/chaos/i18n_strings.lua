@@ -6399,6 +6399,12 @@ return {
 			"Esvazie antes o seu depósito, o estoque, a caixa de entrada e a caixa de entrada da loja: personagens de temporada começam sem nada.",
 		["Cancel your market offers and orders first: season characters start with nothing."] =
 			"Cancele antes as suas ofertas e ordens no mercado: personagens de temporada começam sem nada.",
+		["The market still has a delivery for this character. Log in again to receive it. If it does not come, tell the staff."] =
+			"O mercado ainda tem uma entrega para este personagem. Entre de novo no jogo para recebê-la. Se ela não chegar, avise a equipe.",
+		["Your items and market offers could not be checked right now. Try again in a moment."] =
+			"Não foi possível conferir seus itens e o mercado agora. Tente de novo em instantes.",
+		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."] =
+			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega.",
 		["Characters that own a house cannot join a season."] =
 			"Personagens que possuem uma casa não podem participar de uma temporada.",
 		["The season chosen when this character was created is over. %s is running now: Adventure > Season to join it."] =

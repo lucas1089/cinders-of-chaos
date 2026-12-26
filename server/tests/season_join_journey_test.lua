@@ -25,7 +25,7 @@ GlobalEvent, CreatureEvent, TalkAction = eventMock, eventMock, eventMock
 SKILL_LEVEL = 8
 json = {encode = function(t) return t end}
 -- one fake table store: chaos_season_players and chaos_season_requests
-local seasonRow, request, market = {}, {}, {}
+local seasonRow, request, market, broken = {}, {}, {}, {}
 local START = dofile("data/scripts/chaos/start_stats.lua").startLevel
 local cur
 db = {escapeString = function(s) return "'" .. tostring(s) .. "'" end, asyncQuery = function() return true end}
@@ -49,8 +49,12 @@ function Chaos.send(p, op, action, data) sends[#sends + 1] = {action = action, d
 function Chaos.select(q)
 	local g = q:match("FROM `chaos_season_requests` WHERE `player_id` = (%d+)")
 	if g and request[tonumber(g)] then return {request[tonumber(g)]} end
-	for t, m in pairs(market) do -- {[table] = {guid, rows}}
-		if q:find("`" .. t .. "`", 1, true) and q:find("= " .. m[1] .. " ", 1, true) then return {{n = m[2]}} end
+	local t = q:match("^SELECT COUNT%(%*%) AS `n` FROM `([%w_]+)`") -- COUNT always gives one row, unless the query fails
+	if t then
+		if broken[t] then return {} end
+		local guid = tonumber(q:match("_?id` = (%d+)"))
+		if t == "chaos_season_players" then return {{n = seasonRow[guid] and 1 or 0}} end
+		return {{n = market[t] and market[t][1] == guid and market[t][2] or 0}} -- {[table] = {guid, rows}}
 	end
 	return {}
 end
@@ -77,6 +81,7 @@ local function make(guid, name)
 end
 Chaos.marketConfig = dofile("data/scripts/chaos/market_config.lua")
 Chaos.orbExchangeConfig = dofile("data/scripts/chaos/orbexchange_config.lua")
+ChaosStash = {}
 ChaosAchievements = {stats = {}, progress = function() end, set = function() end}
 ChaosFactions = {gain = function() return {gained = 300, rankAfter = 4} end}
 ChaosCommunity = {contribute = function(_, _, n) return n end}
@@ -122,7 +127,8 @@ for _, t in ipairs({"chaos_market_offers", "chaos_market_orders", "chaos_market_
 	market[t] = {5, 1}
 	S.join(e, false) S.join(e, true)
 	eq(S.realmOf(e), 0, t .. ": refused")
-	eq(e.msgs[#e.msgs]:find("market", 1, true) ~= nil, true, t .. ": the refusal names the market")
+	local want = t:find("deliveries", 1, true) and "still has a delivery" or "Cancel your market offers"
+	eq(e.msgs[#e.msgs]:find(want, 1, true) ~= nil, true, t .. ": the refusal names what is there")
 	market[t] = nil
 end
 -- listed between the question and the confirmation
@@ -133,5 +139,30 @@ eq(S.realmOf(e), 0, "an offer made before the confirmation: refused")
 market.chaos_market_offers = nil
 S.join(e, false) S.join(e, true)
 eq(S.realmOf(e), 1, "nothing in the market: joins")
+
+-- a check whose query fails refuses the join for now, never reads as "nothing there"
+local f = make(6, "Database Down")
+local TABLES = {"chaos_market_offers", "chaos_market_orders", "chaos_market_deliveries", "chaos_orbx_orders", "chaos_orbx_deliveries",
+	"chaos_stash_items", "chaos_season_players"}
+for _, t in ipairs(TABLES) do
+	broken[t] = true
+	S.join(f, false) S.join(f, true)
+	eq(S.realmOf(f), 0, t .. " cannot be read: refused")
+	eq(f.msgs[#f.msgs]:find("could not be checked right now", 1, true) ~= nil, true, t .. ": a message of its own")
+	request[6] = {season = 1, mode = "standard"}
+	eq(S.applyRequest(f), false, t .. ": the choice of the creation waits")
+	eq(type(request[6]), "table", t .. ": and is kept")
+	eq(f.msgs[#f.msgs]:find("Log in again to retry", 1, true) ~= nil, true, t .. ": the player is told")
+	broken[t] = nil
+end
+eq(S.applyRequest(f), true, "the next login joins")
+eq(S.realmOf(f), 1, "in the season")
+eq(request[6], nil, "and uses the choice up")
+-- a waiting choice is settled by a join in the window
+local g = make(7, "Waiting Choice")
+request[7] = {season = 1, mode = "standard"}
+S.join(g, false) S.join(g, true)
+eq(S.realmOf(g), 1, "joined in the window")
+eq(request[7], nil, "no choice left for the next login")
 print = realPrint
 print("season_join_journey_test: " .. checks .. " checks OK")

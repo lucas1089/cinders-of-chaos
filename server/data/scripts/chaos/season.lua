@@ -738,6 +738,14 @@ local function countItems(container)
 	return n
 end
 
+-- the rows of a table that match, or nil when the query failed: COUNT always answers one row, so no row means a failure.
+-- (Chaos.select gives an empty list both for "no rows" and for a failed query)
+local function countRows(tableName, where, guid)
+	local row = Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s` WHERE " .. where, tableName, guid), {{"n", "n"}})[1]
+	return row and tonumber(row.n) or nil
+end
+
+-- nil when the stash could not be read
 local function storedItems(player)
 	local n = countItems(player:getInbox())
 	if player.getStoreInbox then
@@ -746,42 +754,57 @@ local function storedItems(player)
 	for id = 0, 50 do
 		n = n + countItems(player:getDepotChest(id, false))
 	end
-	-- whole items in the stash (the depot moved there): a join empties the stash, so they must leave first
-	if ChaosStash and ChaosStash.store and ChaosStash.store.itemRows then
-		local ok, rows = pcall(ChaosStash.store.itemRows, player:getGuid())
-		n = n + (ok and type(rows) == "table" and #rows or 0)
+	-- whole items in the stash (the depot moved there; the rows of stash.lua store.itemRows): a join empties the stash, so
+	-- they must leave first
+	if ChaosStash then
+		local rows = countRows("chaos_stash_items", "`player_id` = %d AND `state` IN (0, 9) AND `codec` <> 'plain'", player:getGuid())
+		n = rows and n + rows
 	end
 	return n
 end
 
--- what the market and the Orb Exchange hold of this character: offers and orders (active or pending) and deliveries not
--- made yet. The market opens at the start level, and all of it would reach the character after the join (O1181)
+-- what the market and the Orb Exchange hold of this character: offers and orders (active or pending), and deliveries not
+-- made yet. The market opens at the start level, and all of it would reach the character after the join (O1181).
+-- nil when one of the tables could not be read
 local function marketItems(guid)
-	local n = 0
-	local function count(tables, name, where)
-		if tables and tables[name] then
-			local row = Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s` WHERE " .. where, tables[name], guid), {{"n", "n"}})[1]
-			n = n + (row and row.n or 0)
-		end
-	end
 	local market = Chaos.marketConfig and Chaos.marketConfig.tables
 	local orbs = Chaos.orbExchangeConfig and Chaos.orbExchangeConfig.tables
-	count(market, "offers", "`seller_id` = %d AND `state` IN (0, 9)")
-	count(market, "orders", "`buyer_id` = %d AND `state` = 0")
-	count(market, "deliveries", "`player_id` = %d AND `delivered` = 0")
-	count(orbs, "orders", "`player_id` = %d AND `state` IN (0, 9)")
-	count(orbs, "deliveries", "`player_id` = %d AND `delivered` = 0")
-	return n
+	local open, owed = 0, 0
+	if market then
+		local offers = countRows(market.offers, "`seller_id` = %d AND `state` IN (0, 9)", guid)
+		local orders = countRows(market.orders, "`buyer_id` = %d AND `state` = 0", guid)
+		local deliveries = countRows(market.deliveries, "`player_id` = %d AND `delivered` = 0", guid)
+		if not (offers and orders and deliveries) then
+			return nil
+		end
+		open, owed = open + offers + orders, owed + deliveries
+	end
+	if orbs then
+		local orders = countRows(orbs.orders, "`player_id` = %d AND `state` IN (0, 9)", guid)
+		local deliveries = countRows(orbs.deliveries, "`player_id` = %d AND `delivered` = 0", guid)
+		if not (orders and deliveries) then
+			return nil
+		end
+		open, owed = open + orders, owed + deliveries
+	end
+	return open, owed
 end
 
 -- items and market only when joinCheck reads them (S.joinNeedsItems): the count opens the depot chests, and an opened depot is
 -- rewritten by the engine at every save and logout (the login state send asks for this for every character)
 function S.joinInfo(player)
-	local info = {level = player:getLevel(), row = S.rowOf(player:getGuid()), items = 0,
+	local guid = player:getGuid()
+	local info = {level = player:getLevel(), row = S.rowOf(guid), items = 0,
 		party = player:getParty() ~= nil, house = player:getHouse() ~= nil}
 	if S.joinNeedsItems(info, cfg) then
 		info.items = storedItems(player)
-		info.market = marketItems(player:getGuid())
+		info.market, info.deliveries = marketItems(guid)
+		-- S.rowOf reads a failed query as "never joined": the count must say the same
+		local joined = countRows(T.players, "`player_id` = %d", guid)
+		info.unchecked = not (info.items and info.market and joined == 0)
+		if joined ~= 0 then
+			S.rows[guid], S.rowAt[guid] = nil, nil -- read the row again next time
+		end
 	end
 	return info
 end
@@ -865,6 +888,8 @@ function S.join(player, confirm, modeKey)
 		end
 		S.pending[guid] = nil
 		doJoin(player, season)
+		-- a season chosen at the creation whose join is still waiting (S.applyRequest) is settled now
+		db.query(string.format("DELETE FROM `%s` WHERE `player_id` = %d", T.requests, guid))
 		if mode and S.modesJoined then
 			S.modesJoined(player, season, mode)
 		end
@@ -883,7 +908,8 @@ end
 
 -- the season join chosen when the character was created (the client's character creation, website/README.md "Client
 -- API"; table chaos_season_requests): the in-game join at the first login after it, with the mode chosen then. The
--- row is deleted either way; a season that ended or a character that may no longer join is told why.
+-- row is deleted either way; a season that ended or a character that may no longer join is told why. Only a check that
+-- failed for now (the database did not answer) keeps the row for the next login.
 function S.applyRequest(player)
 	local guid = player:getGuid()
 	local rows = Chaos.select(string.format("SELECT `season`, `mode` FROM `%s` WHERE `player_id` = %d", T.requests, guid),
@@ -892,9 +918,14 @@ function S.applyRequest(player)
 	if not request then
 		return false
 	end
+	local season, reason, retry = S.joinCheck(S.joinInfo(player), cfg, now(), S.ov)
+	local outcome, text = S.requestOutcome(request, season, Chaos.tx(player, reason), retry)
+	if outcome == "keep" then
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.tx(player, text))
+		logEvent(request.season, guid, "request", "kept: " .. tostring(reason))
+		return false
+	end
 	db.query(string.format("DELETE FROM `%s` WHERE `player_id` = %d", T.requests, guid))
-	local season, reason = S.joinCheck(S.joinInfo(player), cfg, now(), S.ov)
-	local outcome, text = S.requestOutcome(request, season, Chaos.tx(player, reason))
 	if outcome ~= "join" then
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.tx(player, text))
 		logEvent(request.season, guid, "request", "dropped: " .. tostring(text))
