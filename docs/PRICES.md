@@ -93,7 +93,8 @@ Nothing sold makes a character stronger or faster to level.
 | Classes | Necromancer, Monk, Templar | - | - | not sold since 2026-10-15: free for the account at level 200 (was 750, then 500 or level 500) |
 | Season pass | Ashen Pass premium track (600 coins back on the track, at most 150 a week; owner 2026-12-08) | 600 | R$ 60 | was 1000; 320 back until 2026-12-08 |
 | Season pass | Ember / Blaze / Inferno packs | 500 / 1500 / 2500 | | was 600 / 1800 / 3200; Inferno's own 500 coins dropped 2026-12-08 |
-| Starter bundles | Novice 250, Adventurer 450, Champion 750 (once, by level) | | | kept; Novice: 100 Supreme Health Potions instead of 5 Stamina Extensions (2026-10-15) |
+| Starter bundle | Novice 250 (once, up to level 50) | | | 100 Supreme Health Potions instead of 5 Stamina Extensions (2026-10-15); Adventurer 450 and Champion 750 gone with O1175 |
+| Value packs (once per account, O1175) | Essentials 599, Organizer 519, Total Comfort 1119, Style 759 | | R$ 59,90 / 51,90 / 111,90 / 75,90 | new: 20% off parts worth 749 / 650 / 1399 / 950 |
 
 Why these changes:
 - **Per-character convenience** (Loot Bag, Auto Seller, pouches, the Ration) is bought again for every
@@ -186,7 +187,7 @@ computed numbers, not measured in game: nobody has played the store yet (payment
 | Per-character convenience | 1,200 for all seven | Loot Bag 250, Auto Seller 200, Orbs Pouch 200, Key Pouch 150, Gem Pouch 150, Rune Bag 150, Ration 100 (O868: Rarity Autoloot retired, the Auto Seller 400 -> 200). The limit stays pinned at 1,700 (it was 1,550 before the Rune Bag, 1,400 before the Gem Pouch). |
 | Storage and slots | 50 to 300 | Stash Slot Expansion 50, pack of 4 180, orbs / gems 200, the other affinity tabs 150, collectibles 100, remote deposit 400 (O317; the Pact lends it), character slot 250, build slot 100. Reviewed again in O316, see "Stash room (O316)". |
 | Cosmetics | 80 to 750 | Wings 200-350, auras 150-300, shaders 120-300, head accessories 150-200, capes 200-250, outfits 300 / 500 / 750, mounts 350-690. Pinned between 80 and 800. |
-| Bundles | 20-25% sets | Starter packs 23-43% off their parts (limit 55%). |
+| Bundles | 20-25% sets | The Novice pack 30% off its parts, the value packs 20% (limit 55%). |
 | Season pass and packs | 600 (600 back by play, at most 150 a week) / 500 / 1500 / 2500 | The Ember Pack is the cheapest per cosmetic (four items for 500) but the looks exist only in the season and the owner cut these prices on 2026-10-14. Since 2026-12-08 the premium track returns its whole price (retention); the Inferno Pack gives no coins of its own any more. |
 
 ### Open
@@ -543,9 +544,9 @@ texts are in `server/data/scripts/chaos/founder_config.lua`. The limits are in `
 - **One per account and tier.** `oncePerAccount` (the purchase log) hides a bought pack for every character of the account. The
   two tiers are separate: the grand pack does not hold the first pack's pieces, and both can be bought. Not giftable. A pack is
   refused, with no coins taken, when the account owns a piece already (a staff grant) or when the Pact system is not loaded.
-- **The Starter packs.** They stay as they were. The Starter packs are for young characters (up to level 50, 150 and 300), cost
-  250, 450 and 750 coins and hold supplies and one aura, mount or outfit. The Founder Packs have no level gate and hold
-  none of those parts. A character can buy both.
+- **The Starter and value packs.** The Novice pack is for young characters (up to level 50), costs 250 coins and holds supplies and
+  one aura. The value packs (O1175) hold conveniences or store looks. The Founder Packs hold none of those parts. A
+  character can buy all of them.
 
 ### Open questions for the owner
 
