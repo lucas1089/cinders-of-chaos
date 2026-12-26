@@ -46,6 +46,20 @@ for k in res['walk']:
     res['tiles'][k] = dict(ground=1, items=[], flags=0)
 ok(len(WC.spawn_entries(res)) == 3, 'a spawn of 3 stands on 3 tiles')
 ok(abs(WC.hunt_density(res) - 3.0) < 1e-9, '3 monsters on 100 tiles: 3.0')
+# O1184: no pack on the landing of a stair
+floor = {(x, y, 7) for x in range(40) for y in range(40)}
+hall = dict(walk=set(floor), tiles={k: dict(ground=1, items=[], flags=0) for k in floor}, arrival=(1, 1, 7), npcs=[], boss=None,
+            zrect=dict(boss=(30, 0, 39, 9, 7)), links=[dict(edges=[((20, 19, 7), (20, 20, 7))])], spawns=[
+                dict(x=20 + dx, y=20 + dy, z=7, count=2, monster='Rat', spawntime=90) for dx, dy in ((0, 0), (7, 0), (-8, 0), (3, 5))] + [
+                dict(x=36, y=36, z=7, count=2, monster='Rat', spawntime=90)])
+ok(WC.landings_of(hall) == [(20, 20, 7)] and len(WC.landing_crowd(hall)) == 6, 'the monsters on the screen of a landing: %s' % WC.landing_crowd(hall))
+ok(WC.clear_landings(hall) == 4 and not WC.landing_crowd(hall), 'every pack with a monster in range leaves the landing')
+at = [(q['x'], q['y']) for q in hall['spawns']]
+ok(len(hall['spawns']) == 5 and len(set(at)) == 5 and at[4] == (36, 36), 'no pack is lost, stacked or moved without need: %s' % at)
+ok(not any(x >= 30 and y <= 9 for x, y in at), 'no pack moves into the boss room')
+ok(WC.clear_landings(hall) == 0, 'a clear landing stays as it is')
+tight = dict(hall, walk={t for t in floor if 14 <= t[0] <= 26 and 14 <= t[1] <= 26}, spawns=[dict(x=20, y=22, z=7, count=1, monster='Rat', spawntime=90)])
+ok(WC.clear_landings(tight) == 0 and len(tight['spawns']) == 1 and WC.landing_crowd(tight), 'no room: the pack stays and the audit names it')
 plan = dict(spawns=[dict(zone='f1_n', count=3, pack=1), dict(zone='boss', count=2)])
 p2 = WC.denser(plan, 1.5)
 ok(p2['spawns'][0]['count'] == 5 and p2['spawns'][0]['pack'] == 2 and p2['spawns'][1]['count'] == 2,
@@ -151,6 +165,14 @@ _rows, bad2 = CA.audit(world, log=lambda *_a: None)
 ok([f for f in bad2 if f.startswith('objects: ') and mb['city'] in f and 'mailbox' in f],
    'a city without its mailbox fails on objects: %s' % [f for f in bad2 if f.startswith('objects')][:2])
 world['tiles'][tuple(mb['at'])]['items'] = kept
+# O1184: a pack on a landing of a zone fails the audit
+low = next(a for a in world['areas'] if a['id'] in zr and a['res']['links'])
+lx, ly, lz = WC.landings_of(low['res'])[0]
+had = low['res']['spawns']
+low['res']['spawns'] = had + [dict(had[0], x=lx, y=ly, z=lz, count=1)]
+_rows, bad3 = CA.audit(world, log=lambda *_a: None)
+ok([f for f in bad3 if f.startswith(low['id'] + ': landing: 1 monster(s)')], 'a monster on a landing fails: %s' % [f for f in bad3 if 'landing' in f])
+low['res']['spawns'] = had
 # onehit audit includes summons of zone monsters (e.g. Furious Troll -> Mechanical Fighter)
 z_varn = zr['campos_de_varn']
 orig_oh = CA.OneHit

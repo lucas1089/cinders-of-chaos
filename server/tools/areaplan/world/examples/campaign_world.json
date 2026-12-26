@@ -472,6 +472,14 @@
                   "hell_pit",
                   "waste"
                 ],
+                "monsters": [
+                  "Bonelich",
+                  "Cinderclaw",
+                  "Oroniel"
+                ],
+                "retired": [
+                  "Bonecrusher"
+                ],
                 "size": [
                   168,
                   200
@@ -531,6 +539,14 @@
                 "biome": [
                   "lava_field",
                   "lava"
+                ],
+                "monsters": [
+                  "Courage Leech",
+                  "Cloak Of Terror",
+                  "Spellreaper Pyrarch"
+                ],
+                "retired": [
+                  "Fire Man"
                 ],
                 "size": [
                   200,

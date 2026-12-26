@@ -70,6 +70,8 @@ SPAWN_ROW_MAX = 60             # monsters of one spawn row (areaplan/schema.json
 DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under this: the zone's packs grow (phase 2;
 DENSITY_PASSES = 3            # at most this many growth passes
 DENSITY_GOAL = 3.9            # audit_hunts.py SPARSE 3.0, PACKED 6.0) to about this
+LANDING_CLEAR = 7             # O1184: no monster of a zone stands this close (either axis) to where a stair sets a player
+                              # down: half the client's screen of 15 x 11 (area_plan_core.SCREEN), so no arrival is met
 STEP_CEILING = 1.9            # a zone's monsters below this x the level of the zone before (the danger step is 2.0)
 ZONE_MAX = 30                 # the middle room, the arena and the ruins' square of a campaign zone: at most this many tiles
 RUINS_SIDE = 38               # the ruins' square of a zone
@@ -863,6 +865,69 @@ def hunt_density(res, boss_name=None):
     return 100.0 * n / tiles if tiles else 0.0
 
 
+def landings_of(res):
+    """the tiles the stairs, holes and ladders between the floors of an area set a player down on"""
+    return sorted({tuple(b) for l in res.get('links') or () for _a, b in l['edges']})
+
+
+def near_landing(t, landings, r=LANDING_CLEAR):
+    return any(t[2] == q[2] and max(abs(t[0] - q[0]), abs(t[1] - q[1])) <= r for q in landings)
+
+
+def landing_crowd(res):
+    """[(monster, tile, landing)] of the monsters inside LANDING_CLEAR of a landing, the boss left out (its room is its own)"""
+    ends = landings_of(res)
+    return [(e[3], e[:3], q) for e in spawn_entries(dict(res, boss=None)) for q in ends if near_landing(e[:3], [q])]
+
+
+def clear_landings(res):
+    """O1184: the packs round the landings of the stairs go to the open ground of the same floor that is farthest from every
+    other pack, so a player who comes down or up has a screen of peace and the zone keeps its monsters. A floor with no
+    such ground keeps the pack where it was and the audit says so. -> packs moved"""
+    ends = landings_of(res)
+    if not ends:
+        return 0
+    near = ((0, 0),) + tuple(C.D8)
+    pz = {t for t in res['walk'] if res['tiles'].get(t, {}).get('flags', 0) & PC.FLAG_PZ}
+    held = {tuple(res['arrival'])} | {tuple(t) for l in res['links'] for e in l['edges'] for t in e}
+    room = res['zrect'].get('boss')
+
+    def stands(x, y, z):
+        return [t for t in ((x + dx, y + dy, z) for dx, dy in near) if t in res['walk']]
+
+    def crowds(s):
+        return any(near_landing(e[:3], ends) for e in spawn_entries(dict(res, spawns=[s], boss=None)))
+
+    def free(t):
+        # a whole pack fits, off the landings, the camp, the entry and the boss room
+        return t not in held and len(stands(*t)) == 9 and not any(near_landing(q, ends) or q in pz for q in stands(*t)) and \
+            not (t[2] == res['arrival'][2] and max(abs(t[0] - res['arrival'][0]), abs(t[1] - res['arrival'][1])) < 4) and \
+            not (room and t[2] == room[4] and room[0] <= t[0] <= room[2] and room[1] <= t[1] <= room[3])
+    go = [s for s in res['spawns'] if crowds(s)]
+    if not go:
+        return 0
+    stay = [(s['x'], s['y'], s['z']) for s in res['spawns'] if not crowds(s)]
+    if res.get('boss'):
+        stay.append((res['boss']['x'], res['boss']['y'], res['boss']['z']))
+    gap = {}
+    for t in sorted(t for t in res['walk'] if t[2] in {s['z'] for s in go}):
+        if free(t):
+            gap[t] = min([(t[0] - q[0]) ** 2 + (t[1] - q[1]) ** 2 for q in stay if q[2] == t[2]] or [1 << 30])
+    moved = 0
+    for s in go:
+        spots = [t for t in gap if t[2] == s['z'] and gap[t] >= 4]
+        if not spots:
+            continue
+        at = max(spots, key=lambda t: (gap[t], -t[1], -t[0]))
+        s['x'], s['y'] = at[0], at[1]
+        moved += 1
+        for t in gap:
+            if t[2] == at[2]:
+                gap[t] = min(gap[t], (t[0] - at[0]) ** 2 + (t[1] - at[1]) ** 2)
+    res['spawn_xml'] = PC.spawn_xml(res['spawns'], res.get('boss'), res.get('npcs') or [], res['walk'])
+    return moved
+
+
 def denser(plan, factor):
     """the plan with every pack spawn (not the boss room's) grown by factor"""
     p = copy.deepcopy(plan)
@@ -1169,6 +1234,7 @@ def _compile_zone_task(cz, box, z0, zb, kind, seed, mlist, entry, exit_, landing
             except WG.WorldError as e:
                 warns.append('zone %s: the denser packs did not compile (%s)' % (cz['id'], str(e)[:120]))
                 break
+        clear_landings(res)
         polish = dict(look=look_polish(plan, res), arena=arena_polish(res, cont_theme) if boss_m else 0,
                       embers=embers(res, cont_theme, WG.sub_seed(seed, cz['id'] + ':embers')))
         relay, cleared = set(), set()
@@ -2409,6 +2475,7 @@ def ground_spawns(areas, tiles, walk, reached, ways=()):
         if not res.get('spawns') and not res.get('boss'):
             continue
         good = {t for t in res['walk'] if t in walk and t in reached}
+        ends = landings_of(res) if a['kind'] == 'zone' else []
 
         def stands(s, on):
             spots = [t for t in ((s['x'] + dx, s['y'] + dy, s['z']) for dx, dy in near) if t in on]
@@ -2425,6 +2492,8 @@ def ground_spawns(areas, tiles, walk, reached, ways=()):
             for dx, dy in ring:
                 t = (s['x'] + dx, s['y'] + dy, s['z'])
                 if t not in good or t in ways or t in taken - mine or tiles[t]['flags'] & PC.FLAG_PZ:
+                    continue
+                if near_landing(t, ends, LANDING_CLEAR + 1):    # O1184: the pack's other monsters stand a tile round it
                     continue
                 q = dict(s, x=t[0], y=t[1])
                 n = sum(1 for u in stands(q, good) if u not in taken or u in mine)
