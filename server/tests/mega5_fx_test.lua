@@ -128,4 +128,18 @@ D.M5 = true
 D.ON = false
 ok(not D.at({x = 100, y = 100, z = 7}, "nsf_thief_caltrops") and D.plan("nsf_thief_caltrops") == nil, "below pair 121 nothing")
 
+
+-- owner 2026-12-26: from pair 126 Plague Pit and Caltrop Scatter send the redrawn 3 x 3 effects; below it, the pair 122 ones
+C.ON = true
+C.ON_FIX = false
+eq(C.spell("nsf_necromancer_plague_pit").id, 10438, "below pair 126: the pair 122 pool")
+C.ON_FIX = true
+for name, id in pairs({nsf_necromancer_plague_pit = 10443, nsf_thief_caltrops = 10444}) do
+	local r = C.spell(name)
+	eq(r.id, id, name .. ": the redrawn effect")
+	ok(r.once and r.centre and r.dx == 1 and r.dy == 1, name .. ": 3 x 3 on the centre tile, sent once")
+end
+eq(C.spell("nsf_thief_serpent").id, 10441, "the other Vol. 5 names stay")
+C.ON_FIX = false
+
 print("mega5_fx_test: " .. checks .. " checks ok")

@@ -37,6 +37,10 @@ end
 
 C.ON = (C.recordedPair() or 0) >= C.PAIR
 
+-- from this pair Plague Pit and Caltrop Scatter send their redrawn effects (owner 2026-12-26, gen_ground_fix_fx.py)
+C.PAIR_FIX = 126
+C.ON_FIX = (C.recordedPair() or 0) >= C.PAIR_FIX
+
 -- the generated table, read once when the gate is on
 function C.ids()
 	if not C.ON then
@@ -50,6 +54,16 @@ function C.ids()
 end
 
 function C.spell(name)
+	if C.ON and C.ON_FIX and type(name) == "string" then
+		if ChaosGroundFixFxIds == nil and dofile then
+			ChaosGroundFixFxIds = false
+			pcall(dofile, "data/lib/chaos_ground_fix_fx_ids.lua")
+		end
+		local row = ChaosGroundFixFxIds and ChaosGroundFixFxIds.effects[name]
+		if row then
+			return row
+		end
+	end
 	local I = type(name) == "string" and C.ids() or nil
 	return I and I.effects[name] or nil
 end

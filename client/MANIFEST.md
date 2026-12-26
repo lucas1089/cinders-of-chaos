@@ -12211,3 +12211,10 @@ the map panel's margins come back and the client tells the server `done`. Rules 
 message read safely, the due steps, the glide on whole tiles, the fade, the shake, the facing
 (`cutscenelogic_test.lua` in the client loop, which also reads every scene of the server config).
 
+
+## Ground effects of Plague Pit and Caltrop Scatter (prepared 2026-12-26, joins pair 126; not built)
+- **What.** Owner 2026-12-26: the Plague Pit pool covers the 3 x 3 of its damage; the caltrops are bigger, lighter and readable on a
+  dark floor. `tools/sprites/gen_ground_fix_fx.py` makes effects 10443 and 10444 from 10438 and 10440 of the pair itself.
+- **Build.** `gen_ground_fix_fx.py build P125/Tibia.dat P125/Tibia.spr OUT`, then `live`. It takes a pair that ends at effect 10442. If
+  another lot of pair 126 appends effects first, run it before them, or make its table again with `--write`.
+- **Server.** `data/lib/chaos_mega5_fx.lua` answers the new rows only from `chaosClientPair` 126.
