@@ -173,6 +173,7 @@
           <div id="item-list" class="monster-list" role="listbox" aria-label="Lista de itens"></div>
           <div class="list-footer item-footer">
             <button id="btn-item-prev" class="btn btn-ghost btn-xs" type="button">◀</button>
+            <button id="btn-unique-make" class="btn btn-secondary btn-xs" type="button">Montar único</button>
             <button id="btn-loot-bulk" class="btn btn-secondary btn-xs" type="button">Saque em massa</button>
             <button id="btn-item-new" class="btn btn-secondary btn-xs" type="button">+ Novo único</button>
             <button id="btn-item-next-id" class="btn btn-secondary btn-xs" type="button">Próx. ID</button>
@@ -1237,6 +1238,14 @@
       <div class="modal-body" id="lp-body"></div>
     </div>
 
+    <div id="modal-uniques" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="um-title">
+      <div class="modal-head">
+        <h2 id="um-title">Montador de itens únicos</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="um-body"></div>
+    </div>
+
     <div id="modal-bossfight" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="bf-title">
       <div class="modal-head">
         <h2 id="bf-title">Luta do chefe</h2>
@@ -1465,6 +1474,7 @@
   <script src="/static/npcmaker.js"></script>
   <script src="/static/maker.js"></script>
   <script src="/static/lootplan.js"></script>
+  <script src="/static/uniques.js"></script>
   <script src="/static/sounds.js"></script>
   <script src="/static/news.js"></script>
   <script src="/static/season.js"></script>

@@ -37,6 +37,7 @@ STATIC_FILES = {
     "season.js": ("season.js", "application/javascript; charset=utf-8"),
     "tree.js": ("tree.js", "application/javascript; charset=utf-8"),
     "lootplan.js": ("lootplan.js", "application/javascript; charset=utf-8"),
+    "uniques.js": ("uniques.js", "application/javascript; charset=utf-8"),
     "huntmaker.js": ("huntmaker.js", "application/javascript; charset=utf-8"),
     "calendar.js": ("calendar.js", "application/javascript; charset=utf-8"),
     "campaign.js": ("campaign.js", "application/javascript; charset=utf-8"),
@@ -142,6 +143,7 @@ from core.economy_store import EconomyStore  # noqa: E402
 from core.history_store import HistoryStore  # noqa: E402
 from core.hunt_store import HuntStore  # noqa: E402
 from core.lootplan_store import LootPlanStore  # noqa: E402
+from core.uniques_store import UniquesStore  # noqa: E402
 from core.news_store import NewsStore  # noqa: E402
 from core.sounds_store import MAX_UPLOAD as SOUND_MAX_UPLOAD, SoundsStore  # noqa: E402
 from core.season_store import SeasonStore  # noqa: E402
@@ -203,7 +205,7 @@ class ForgeApp:
         loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
         scenes = CutsceneStore(self.cfg, self.configs, self.monsters, self.npcs)
-        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot, self.npcmaker, scenes), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), GroupsStore(self.cfg, self.configs, self.texts, self.items, self.monsters), scenes, SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs))}
+        self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot, self.npcmaker, scenes), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), GroupsStore(self.cfg, self.configs, self.texts, self.items, self.monsters), scenes, SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs), UniquesStore(self.cfg, self.configs, self.item_store, loot.targets))}
         self.plans["history"] = HistoryStore(self.cfg, self.configs, self.items.name_of, self._read_again)
         self.calendar = CalendarStore(self.cfg)
         self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)
