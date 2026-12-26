@@ -468,7 +468,7 @@ function A.spellOpenHandAttack(player)
 				local item = slot and player:getSlotItem(slot)
 				if item and item:getId() == id then
 					local ok, mark = pcall(item.getCustomAttribute, item, "chaos_unique")
-					unique = unique or (ok and mark ~= nil and mark ~= 0)
+					unique = unique or (ok and mark ~= nil and mark ~= 0 and not (ChaosIdentify and ChaosIdentify.is(item)))
 				end
 			end
 		end
@@ -502,7 +502,7 @@ function A.wornUniques(player)
 		local key = item and cfg().uniques[item:getId()]
 		if key then
 			local ok, mark = pcall(item.getCustomAttribute, item, "chaos_unique")
-			if ok and mark ~= nil and mark ~= 0 then
+			if ok and mark ~= nil and mark ~= 0 and not (ChaosIdentify and ChaosIdentify.is(item)) then -- O1176
 				out[key] = true
 			end
 		end

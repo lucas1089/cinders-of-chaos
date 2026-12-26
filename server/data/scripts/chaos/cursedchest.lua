@@ -966,7 +966,7 @@ function CC.giveLoot(player, ch, key)
 				r = math.max(r, L.upgradeRarity(t.tier, L.stockRarity(), itemFind * c.loot.rarityMult, level))
 			end
 			local item = try("forge", function()
-				return ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(id, r, ilvl)
+				return ChaosCrafting and ChaosCrafting.createItem and (ChaosCrafting.dropItem or ChaosCrafting.createItem)(id, r, ilvl)
 			end)
 			item = item or Game.createItem(id, 1)
 			if item then
@@ -984,7 +984,7 @@ function CC.giveLoot(player, ch, key)
 				r = math.max(r, L.upgradeRarity(t.tier, L.stockRarity(), itemFind * c.loot.rarityMult, level))
 			end
 			local item = try("forge", function()
-				return ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(id, r, ilvl)
+				return ChaosCrafting and ChaosCrafting.createItem and (ChaosCrafting.dropItem or ChaosCrafting.createItem)(id, r, ilvl)
 			end) or Game.createItem(id, 1)
 			if item then
 				row(item, id, 1)
@@ -1018,7 +1018,8 @@ function CC.giveLoot(player, ch, key)
 				local item = Game.createItem(e.id, 1)
 				if item then
 					if ChaosMakeUnique then
-						ChaosMakeUnique(item)
+						local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+						makeUnique(item)
 					end
 					row(item, e.id, 1)
 					note(giveEx(player, item))

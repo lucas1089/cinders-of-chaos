@@ -242,6 +242,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (README "Store pouches")
   storefood    tools/install_store_food.py       the Everfull Ration (the store's infinite food) in items.otb / items.xml
                (README "Store pouches and the Everfull Ration")
+  identify     tools/install_identify.py         the Scroll of Identify and the store's infinite one (O1176) in items.otb / items.xml;
+               after looticons, whose golden scroll is the infinite one's look (README "Unidentified items (O1176)")
   depot        tools/patch_base_depot.py         the retired depot: the old depot boxes pickupable in items.otb and named "depot tab n"
                in items.xml, the locker hook (the depot moves into the stash) and the move hook in Player:onMoveItem
                (README "Depot (retired)")
@@ -2110,6 +2112,13 @@ def step_exercise(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('itemprices'), 'exercise')  # before itemprices: the NPC shop lists lose the retired chests first
+
+
+def step_identify(server, data, ctx):
+    return tool_result(run_tool([tool('install_identify.py'), data], 'install_identify.py'))
+
+
+STEPS.insert(STEPS.index('itemprices'), 'identify')  # the Scrolls of Identify (O1176): after looticons, whose look one copies
 
 
 def step_potions(server, data, ctx):

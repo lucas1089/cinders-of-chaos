@@ -103,7 +103,7 @@ HowData = {
 			{id = "often", en = "The day and the week turn at 06:00 (the week on Monday).", pt = "O dia e a semana viram às 06:00 (a semana na segunda)."}
 		}},
 		{key = "season", title = {en = "Seasons", pt = "Temporadas"}, window = "game_season", rows = {
-			{id = "who", en = "Only a new character of level 7 or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones.", pt = "Só um personagem novo de nível 7 ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais."},
+			{id = "who", en = "Only a new character of level 12 or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones.", pt = "Só um personagem novo de nível 12 ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais."},
 			{id = "drops", en = "A reward track, rankings and season titles. Season of Ash: +10% experience from monsters.", pt = "Uma trilha de recompensas, rankings e títulos da temporada. Season of Ash: +10% de experiência dos monstros."},
 			{id = "death", en = "Normal season characters follow the normal death rules. In Hardcore mode you have one life.", pt = "Personagens de temporada normais seguem as regras normais de morte. No modo Hardcore você tem uma vida."},
 			{id = "often", en = "Season of Ash is coming soon. Only one season runs at a time.", pt = "Season of Ash chega em breve. Só uma temporada roda por vez."}
@@ -205,6 +205,10 @@ HowData = {
 			{id = "what", en = "Choose which drops stand out: rarity, uniques, orbs and more. A matching drop gets a light beam over the corpse, a sound and a line in the loot feed.", pt = "Escolha quais itens se destacam: raridade, únicos, orbes e mais. Um item escolhido ganha uma luz sobre o corpo, um som e uma linha no registro de saque."},
 			{id = "who", en = "Every player. Start from a preset, then change any rule.", pt = "Todo jogador. Comece de um modelo e depois mude qualquer regra."},
 			{id = "often", en = "The loot feed keeps your last 50 kills. Click an item there to loot it while the corpse is on your screen.", pt = "O registro de saque guarda as suas últimas 50 mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}
+		}},
+		{key = "identify", title = {en = "Unidentified items", pt = "Itens não identificados"}, rows = {
+			{id = "what", en = "Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.", pt = "Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."},
+			{id = "who", en = "Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for 500 gold, and your first drop brings a few.", pt = "Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por 500 de ouro, e o seu primeiro item traz alguns."}
 		}},
 		{key = "itemfinder", title = {en = "Item Finder", pt = "Item Finder"}, window = "game_itemfinder", rows = {
 			{id = "what", en = "Search any item and see where it comes from: monsters, chests and rewards, recipes, NPC shops, the store, the Gambler and gathering. It also shows who buys it and what uses it.", pt = "Busque qualquer item e veja de onde ele vem: monstros, baús e recompensas, receitas, lojas de NPC, a loja, o Apostador e a coleta. Também mostra quem compra e onde ele é usado."},

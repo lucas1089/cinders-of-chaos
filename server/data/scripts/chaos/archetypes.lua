@@ -162,7 +162,7 @@ function M.refreshUniques(player)
 		local key = item and cfg().uniques[item:getId()]
 		if key then
 			local ok, mark = pcall(item.getCustomAttribute, item, "chaos_unique")
-			if ok and mark and mark ~= 0 then
+			if ok and mark and mark ~= 0 and not (ChaosIdentify and ChaosIdentify.is(item)) then -- O1176
 				list[key] = true
 				any = true
 			end

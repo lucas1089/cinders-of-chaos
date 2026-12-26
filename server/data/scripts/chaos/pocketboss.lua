@@ -677,7 +677,7 @@ local function worldRewardOf(run, player)
 	end
 	if r.gear then
 		local level = ChaosItemMods and ChaosItemMods.sourceLevel and ChaosItemMods.sourceLevel({worldBoss = true}) or nil
-		local item = ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(r.gear, r.gearRarity or 0, level)
+		local item = ChaosCrafting and ChaosCrafting.createItem and (ChaosCrafting.dropItem or ChaosCrafting.createItem)(r.gear, r.gearRarity or 0, level)
 			or Game.createItem(r.gear, 1)
 		if item then
 			inboxUsed = giveEx(player, item) or inboxUsed
@@ -688,7 +688,8 @@ local function worldRewardOf(run, player)
 		local item = Game.createItem(r.unique, 1)
 		if item then
 			if ChaosMakeUnique then
-				ChaosMakeUnique(item)
+				local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+				makeUnique(item)
 			end
 			inboxUsed = giveEx(player, item) or inboxUsed
 			if ChaosUniqueIntro then -- O467
@@ -741,7 +742,7 @@ local function islandRewardOf(run, player, gearIds, cards)
 	end
 	for _, g in ipairs(r.gear) do
 		local level = run.bossDrop and run.bossDrop.level or nil
-		local item = ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(g.id, g.rarity or 0, level)
+		local item = ChaosCrafting and ChaosCrafting.createItem and (ChaosCrafting.dropItem or ChaosCrafting.createItem)(g.id, g.rarity or 0, level)
 			or Game.createItem(g.id, 1)
 		if item then
 			inboxUsed = giveEx(player, item) or inboxUsed
@@ -781,7 +782,7 @@ local function fallbackLoot(run)
 					if ChaosLoot.upgradeRarity then
 						rarity = ChaosLoot.upgradeRarity("boss", rarity, 1)
 					end
-					local item = ChaosCrafting.createItem(it.id, rarity, d.level)
+					local item = (ChaosCrafting.dropItem or ChaosCrafting.createItem)(it.id, rarity, d.level)
 					if item then
 						inboxUsed = giveEx(p, item) or inboxUsed
 					end
@@ -1679,7 +1680,7 @@ function PB.contestDeath(creature, corpse, mostDamageKiller)
 				if isGear and ChaosCrafting and ChaosCrafting.createItem then
 					local rarity = ChaosLoot.stockRarity and ChaosLoot.stockRarity() or 0
 					local level = ChaosLoot.dropLevel and select(2, pcall(ChaosLoot.dropLevel, creature, p, "boss")) or nil
-					local item = ChaosCrafting.createItem(it.id, rarity, tonumber(level))
+					local item = (ChaosCrafting.dropItem or ChaosCrafting.createItem)(it.id, rarity, tonumber(level))
 					if item then
 						inboxUsed = giveEx(p, item) or inboxUsed
 					end

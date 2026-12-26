@@ -11,7 +11,7 @@ Conteúdo em instância para jogar sozinho ou em grupo.
 - Desafios de velocidade e sem mortes dão pontos e entram nos rankings.
 - Toda corrida de masmorra dura no máximo 15 minutos e tem pelo menos 100 monstros em grupos: puxe um grupo e mate todos juntos.
 - As masmorras geradas são corridas solo. Três são para subir de nível: [The Dim Cellars](wiki:dungeon:11) a partir do nível 50, [The Sporebound Cloister](wiki:dungeon:12) (100) e [The Unlit Priory](wiki:dungeon:13) (300). O fim de jogo tem [The Hollow Vault](wiki:dungeon:5) a partir do nível 800, depois as quatro masmorras profundas, [The Marrow Crypts](wiki:dungeon:6) (1000), [The Iron Crucible](wiki:dungeon:7) (1300), [The Fallen Sanctum](wiki:dungeon:8) (1600) e [The Pyre Throne](wiki:dungeon:9) (2000). Cada uma é uma corrida curta de uns 10-15 minutos com grupos de monstros; a sala do chefe abre quando 85% deles estão mortos e o mecanismo da masmorra está concluído. Cada chefe tem suas [mecânicas](wiki:boss:mechanics), e as masmorras de subir de nível e as profundas dão um baú do chefe: ouro, equipamento do chefe com raridade e nível de item maiores a cada dificuldade, e orbes.
-- O baú do chefe das masmorras de subir de nível tem limite: nível 150 em The Dim Cellars, 250 em The Sporebound Cloister e 500 em The Unlit Priory. Acima dele você ainda pode concluir a corrida, mas o baú não abre. A janela da masmorra mostra o limite.
+- O baú do chefe das masmorras de subir de nível tem limite: nível 150 em The Dim Cellars, 250 em The Sporebound Cloister e 500 em The Unlit Priory. Vale o nível com que você entra. Acima do limite você ainda pode concluir a corrida, mas o baú não abre. A janela da masmorra mostra o limite.
 
 ### O mecanismo antes do chefe
 
@@ -19,14 +19,14 @@ Cada masmorra gerada pede uma tarefa própria no caminho até o chefe. O painel 
 
 - **The Dim Cellars:** acenda três braseiros frios. Cada um chama monstros.
 - **The Sporebound Cloister:** quebre três totens que curam os monstros por perto.
-- **The Unlit Priory:** leve a chama da fonte até três lareiras. Ela se apaga depois de 60 segundos.
+- **The Unlit Priory:** leve a chama da fonte até três lareiras. Ela se apaga depois de 60 segundos, e você pode pegá-la de novo.
 - **The Hollow Vault:** puxe três alavancas coloridas na ordem dita na entrada. A errada machuca e reinicia todas.
 - **The Marrow Crypts:** fique junto de cada um dos três selos de osso até ele quebrar, 18 segundos no total. Vêm duas ondas de monstros.
 - **The Iron Crucible:** feche três válvulas em salas onde o chão queima. Saia do chão marcado.
 - **The Fallen Sanctum:** ache e mate dois Keybearers, líderes de grupo mais fortes que levam as metades da chave.
 - **The Pyre Throne:** opcional. Cada um dos três altares que você quebra antes de o chefe acordar tira um décimo da vida dele.
 
-Nenhuma corrida trava: depois de 150 segundos sem mortes e sem avanço no mecanismo, o portão cede sozinho. O Weekly Challenge não tem mecanismo.
+Nenhuma corrida trava: com 85% dos monstros mortos, 120 segundos sem avanço no mecanismo fazem o portão ceder sozinho. Mais mortes e erros não reiniciam a espera. O Weekly Challenge não tem mecanismo.
 
 ## A Infinity Tower
 

@@ -3,7 +3,7 @@
 -- The limits of what the Forge may send are in tools/map_mechs.py. Plain table, loaded with dofile. Lua 5.1 / LuaJIT and Lua 5.3.
 return {
 	enabled = true,
-	aid = {use = 47140, step = 47141}, -- 47142 .. 47149 free
+	aid = {use = 47140, step = 47141}, -- 47142, 47143: dungeon_mechs_config.lua; 47144 .. 47149 free
 	-- one player storage per chest: base + slot of the map (0-63) x perMap + place of the chest (0-11); the value is the chest's own mark
 	storage = {base = 7103500, perMap = 12, maps = 64},
 	lever = {left = 1945, right = 1946}, -- the look flips when the lever is one of these two; any other thing works with no flip

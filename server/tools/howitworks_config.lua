@@ -14,7 +14,6 @@
 --   window   the client module whose window shows the "?" button (nil: only a popup or goal opens it)
 --   unlocks  keys of unlocks_config.lua entries whose "New" window opens this card
 --   goals    keys of goals_config.lua goals that open it from the Next Goals window
---   level    optional function(C) -> the level the guide and the help search show, where it is not the unlock entry's
 --   values   function(C, H) -> {name = value}; a value is a number, a string or {en = ..., pt = ...}
 --   who / levels / drops / death / often / what   {en, pt} sentences with {name} places (any may be missing)
 -- An entry of unlocks_config.lua that no card names goes to the card of the same key here, else to the card whose window
@@ -131,16 +130,12 @@ P.features = {
 			"Entre na fila quando quiser. {prep} segundos de preparo, depois {mins} minutos. Vence a maior pontuação."}},
 
 	{key = "dungeons", title = {"Dungeons", "Masmorras"}, window = "game_dungeons", unlocks = {"dungeons"}, goals = {"dungeon1"},
-		-- the lowest dungeon, not the unlock entry: the first ones open below it (O1174)
-		level = function(C)
-			return dungeonsByLevel(C)[1].level
-		end,
-		values = function(C)
-			local list, rows = {}, dungeonsByLevel(C)
-			for i, d in ipairs(rows) do
+		values = function(C, H)
+			local list = {}
+			for i, d in ipairs(dungeonsByLevel(C)) do
 				list[i] = d.name .. " " .. d.level
 			end
-			return {min = rows[1].level, list = table.concat(list, ", ")}
+			return {min = H.unlock("dungeons"), list = table.concat(list, ", ")}
 		end,
 		who = {"Level {min}+, by dungeon: {list}. Enter alone; some also take a group.",
 			"Nível {min}+, conforme a dungeon: {list}. Entre sozinho; algumas aceitam grupo."},
@@ -616,6 +611,15 @@ P.features = {
 		who = {"Every player. Start from a preset, then change any rule.", "Todo jogador. Comece de um modelo e depois mude qualquer regra."},
 		often = {"The loot feed keeps your last {hist} kills. Click an item there to loot it while the corpse is on your screen.",
 			"O registro de saque guarda as suas últimas {hist} mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}},
+
+	{key = "identify", title = {"Unidentified items", "Itens não identificados"},
+		values = function(C, H)
+			return {price = 500}
+		end,
+		what = {"Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.",
+			"Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."},
+		who = {"Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for {price} gold, and your first drop brings a few.",
+			"Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por {price} de ouro, e o seu primeiro item traz alguns."}},
 
 	{key = "itemfinder", title = {"Item Finder", "Item Finder"}, window = "game_itemfinder",
 		values = function(C, H)

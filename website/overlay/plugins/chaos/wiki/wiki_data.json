@@ -378,7 +378,7 @@
 		"rift.omenKeyCost": 60,
 		"rift.omenMinTier": 6,
 		"season.finish": "",
-		"season.joinMaxLevel": 7,
+		"season.joinMaxLevel": 12,
 		"season.modes": 1,
 		"season.modifier": "Season characters gain 10% more experience from monsters.",
 		"season.modifierName": "Ashfall",
@@ -396,8 +396,8 @@
 		"spell.count": 361,
 		"store.categories": 39,
 		"store.cosmetic": 653,
-		"store.offers": 788,
-		"store.service": 40,
+		"store.offers": 789,
+		"store.service": 41,
 		"store.unlockCost": 0,
 		"support.count": 20,
 		"support.sockets": 3,
@@ -52710,7 +52710,7 @@
 							"h": "Overview",
 							"p": [
 								"Generated halls, level 50 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 104 monsters of level 50-100 in packs: Goblin Grunt, Goblin Spearman, Goblin Archer, Goblin Trapper, Goblin Sneak. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 104 monsters of level 50-100 in packs: Goblin Grunt, Goblin Spearman, Goblin Archer, Goblin Trapper, Goblin Sneak. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (light the cold braziers); then it opens and the boss appears.",
 								"Boss: Mogrim the Lampeater (level 150). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 103% to 144%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -52731,7 +52731,7 @@
 						{
 							"h": "Boss chest",
 							"p": [
-								"Finishers up to level 150 get the boss chest at the end of a won run; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+								"Whoever enters up to level 150 gets the boss chest at the end of a won run, even after a level won inside; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
 							],
 							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
 							"w": [14, 18, 12, 20, 18, 18],
@@ -52768,7 +52768,7 @@
 							"h": "Overview",
 							"p": [
 								"Generated halls, level 100 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 104 monsters of level 100-150 in packs: Shroomling, Morel Imp, Moss Slime, Treant Sapling, Myconid Shaman. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 104 monsters of level 100-150 in packs: Shroomling, Morel Imp, Moss Slime, Treant Sapling, Myconid Shaman. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (break the plague totems); then it opens and the boss appears.",
 								"Boss: Abbess Moldra the Overgrown (level 200). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 101% to 131%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -52790,7 +52790,7 @@
 						{
 							"h": "Boss chest",
 							"p": [
-								"Finishers up to level 250 get the boss chest at the end of a won run; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+								"Whoever enters up to level 250 gets the boss chest at the end of a won run, even after a level won inside; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
 							],
 							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
 							"w": [14, 18, 12, 20, 18, 18],
@@ -52827,7 +52827,7 @@
 							"h": "Overview",
 							"p": [
 								"Generated halls, level 300 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 101 monsters of level 300-350 in packs: Gallows Fledgling, Barrow Haunt, Doomcrow Flock, Bogtusk Cleaver. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 101 monsters of level 300-350 in packs: Gallows Fledgling, Barrow Haunt, Doomcrow Flock, Bogtusk Cleaver. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (carry the flame to the frozen hearths); then it opens and the boss appears.",
 								"Boss: Prior Aldemar the Ashless (level 400). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 102% to 125%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -52846,14 +52846,14 @@
 								[
 									"Last Hearth (soak)",
 									"2.7 s",
-									"Stand in the circle: alone you take half your health; nobody in it: 40% to all."
+									"Stand in the circle: alone you take 30% of your health; nobody in it: 40% to all."
 								]
 							]
 						},
 						{
 							"h": "Boss chest",
 							"p": [
-								"Finishers up to level 500 get the boss chest at the end of a won run; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+								"Whoever enters up to level 500 gets the boss chest at the end of a won run, even after a level won inside; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
 							],
 							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
 							"w": [14, 18, 12, 20, 18, 18],
@@ -52890,7 +52890,7 @@
 							"h": "Overview",
 							"p": [
 								"Dark stone halls, level 800 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 103 monsters of level 800-850 in packs: Orclops Ravager, Shaper Matriarch, Grove Keeper, Blazebringer, Garack. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 103 monsters of level 800-850 in packs: Orclops Ravager, Shaper Matriarch, Grove Keeper, Blazebringer, Garack. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (pull the levers in the right order); then it opens and the boss appears.",
 								"Boss: Vault Keeper Ossrim (level 900). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 76% to 118%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -52933,7 +52933,7 @@
 							"h": "Overview",
 							"p": [
 								"Catacombs of dark sand, slate and bones, level 1000 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 102 monsters of level 1000-1050 in packs: Scaleborn, Ice Lich, Spirit of Purity, Twisted Shaper, Celestial Wyrm. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 102 monsters of level 1000-1050 in packs: Scaleborn, Ice Lich, Spirit of Purity, Twisted Shaper, Celestial Wyrm. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (break the bone seals); then it opens and the boss appears.",
 								"Boss: Ossivane the Gravecage (level 1100). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 94% to 129%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -52997,7 +52997,7 @@
 							"h": "Overview",
 							"p": [
 								"A forge cut into the rock, split by lava cracks and pools, level 1300 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 104 monsters of level 1300-1350 in packs: Facetis, Thal, Silicron, Winterstride, Gloamfang Ravager. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 104 monsters of level 1300-1350 in packs: Facetis, Thal, Silicron, Winterstride, Gloamfang Ravager. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (shut the furnace valves); then it opens and the boss appears.",
 								"Boss: Forgewarden Kharzun (level 1400). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 55% to 83%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -53056,7 +53056,7 @@
 							"h": "Overview",
 							"p": [
 								"A drowned shrine of wet caves and gilded chapels, level 1600 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 103 monsters of level 1600-1650 in packs: Bloodantler Fiend, Cinderskull Reaver, Rimeshroud Revenant, Cinderhorn Juggernaut, Wraithbone Stalker. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 103 monsters of level 1600-1650 in packs: Bloodantler Fiend, Cinderskull Reaver, Rimeshroud Revenant, Cinderhorn Juggernaut, Wraithbone Stalker. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (take the halves of the key); then it opens and the boss appears.",
 								"Boss: Vaelith the Fallen Seraph (level 1700). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 46% to 71%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -62346,7 +62346,7 @@
 								["Runes", "29", "3-32", "Consumable item"],
 								["Training", "18", "25-450", "Consumable item"],
 								["Everfull Potions", "10", "20-70", "Service"],
-								["Convenience", "8", "50-250", "Convenience"],
+								["Convenience", "9", "50-250", "Convenience, Service"],
 								["Outfits", "60", "300-750", "Cosmetic"],
 								["Costumes", "6", "300", "Cosmetic"],
 								["Outfit Addons", "9", "150", "Cosmetic"],
@@ -62422,7 +62422,7 @@
 								["Cosmetic", "653"],
 								["Pet (small abilities)", "7"],
 								["Convenience", "8"],
-								["Service", "16"],
+								["Service", "17"],
 								["Account storage", "16"],
 								["Chaos Pact", "1"],
 								["Season pass", "4"],
@@ -63456,11 +63456,11 @@
 				{
 					"id": "store:16",
 					"name": "Convenience",
-					"sub": "8 offers, 50-250 coins. Convenience.",
+					"sub": "9 offers, 50-250 coins. Convenience, Service.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["8 offers, 50-250 Chaos Coins. Convenience."]},
+						{"h": "Category", "p": ["9 offers, 50-250 Chaos Coins. Convenience, Service."]},
 						{
 							"h": "Offers",
 							"cols": ["Offer", "Coins", "Type", "What it is"],
@@ -63509,6 +63509,12 @@
 									"Permanent: sells the Loot Bag on a timer, by the rarity tiers you pick, at NPC prices, gold to your bank."
 								],
 								[
+									"Infinite Scroll of Identify",
+									"200",
+									"Service",
+									"Identifies every item you carry at once, as often as you like. Never used up. Store-bound."
+								],
+								[
 									"Backpack of Holding",
 									"50",
 									"Convenience",
@@ -63523,6 +63529,7 @@
 								{"item": 32096},
 								{"item": 32084},
 								{"item": 2160},
+								{"item": 50722},
 								{"item": 2365}
 							]
 						}

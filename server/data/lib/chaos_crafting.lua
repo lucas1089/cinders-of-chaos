@@ -58,6 +58,10 @@ if not ChaosGems then
 	dofile("data/lib/chaos_gems.lua") -- sockets and gems (server/README.md "Gems and sockets")
 end
 local G = ChaosGems
+if not ChaosIdentify then
+	dofile("data/lib/chaos_identify.lua") -- Legendary and better drops come unidentified (O1176)
+end
+local I = ChaosIdentify
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- configuration
@@ -296,7 +300,7 @@ end
 -- script that copies an item by hand (the Guild Stash) must copy
 function C.attributeKeys()
 	local out = {"rarity", M.ILVL, "combatPowerLevel", M.QUALITY, M.RUINED, M.EXTRA, M.CORRUPTED, M.IMPLICIT, M.NAME_MARK,
-		M.VERSION, M.WEAPON_BASE, C.GROWN or "chaos_wgrow"}
+		M.VERSION, M.WEAPON_BASE, C.GROWN or "chaos_wgrow", I.ATTR}
 	for _, a in ipairs(C.affixes()) do
 		out[#out + 1] = a.key
 		if a.key2 then
@@ -688,6 +692,7 @@ C.reasons = {
 	unknownOrb = "Unknown orb.",
 	ruined = "This item is ruined: no orb can change it any more.",
 	corrupted = "This item is corrupted: no orb can change it any more.",
+	unidentified = "This item is unidentified. Use a Scroll of Identify on it first.",
 	locked = "The item is locked. Unlock it first.",
 	storeItem = "Store items cannot be corrupted.",
 	voidRarity = "A Void Orb works only on Rare or better gear.",
@@ -754,6 +759,9 @@ function C.check(orbKey, item, opts)
 	end
 	if not item or not C.isGear(item) then
 		return false, "notGear"
+	end
+	if I.is(item) then
+		return false, "unidentified"
 	end
 	if M.isRuined(item) then
 		return false, "ruined"
@@ -1177,7 +1185,8 @@ end
 --   * the description is written again; the legacy tables still read the tier of an item without a tier mark.
 -- Items whose numbers are fixed by design are never touched (C.hasFixedValues): uniques and set pieces (chaos_unique, chaos_set),
 -- the vendor gear of the raid (chaos_raid) and the factions (chaos_faction), store items and store-bound items.
-local FIXED_MARKS = {"chaos_unique", "chaos_set", "chaos_raid", "chaos_faction", "chaos_storebound"}
+local FIXED_MARKS = {"chaos_unique", "chaos_set", "chaos_raid", "chaos_faction", "chaos_storebound",
+	"chaos_unid"} -- an unidentified item (O1176): it has no modifiers to change yet
 
 function C.hasFixedValues(item)
 	if C.isUnique(item) then
@@ -1451,7 +1460,7 @@ end
 
 -- move one weapon by the growth of its base. Returns true when its attack changed.
 function C.growWeapon(item)
-	if not item or not ITEM_ATTRIBUTE_ATTACK then
+	if not item or not ITEM_ATTRIBUTE_ATTACK or I.is(item) then
 		return false
 	end
 	local T = growthTable()
@@ -1551,6 +1560,19 @@ function C.createItem(id, rarity, level, rand)
 		elseif level then
 			item:setCustomAttribute(M.ILVL, math.max(1, math.floor(level)))
 		end
+	end
+	return item
+end
+
+-- the same for a drop or a chest: a Legendary or better piece comes unidentified (O1176)
+function C.dropItem(id, rarity, level, rand)
+	local r = tonumber(rarity) or 0
+	if not I.wants(r) then
+		return C.createItem(id, rarity, level, rand)
+	end
+	local item = C.createItem(id, 0, level, rand)
+	if item and C.isGear(item) and not C.isUnique(item) then
+		I.hide(item, r, math.max(1, math.floor(tonumber(level) or C.orbLevel(item))))
 	end
 	return item
 end
@@ -1702,6 +1724,9 @@ function C.rewriteDescription(item)
 	local quality = M.qualityOf(item)
 	if quality > 0 then
 		body = body .. string.format(". Quality: +%d%%", quality)
+	end
+	if I.is(item) then
+		body = body .. ". " .. I.HINT:gsub("%.$", "")
 	end
 	if M.isRuined(item) then
 		body = body .. ". Ruined"
@@ -1951,7 +1976,13 @@ function C.forgeDrop(item, level, rand)
 		end
 		return {}
 	end
-	local added = C.forge(item, rarity, level or C.orbLevel(item), rand or M.random)
+	level = level or C.orbLevel(item)
+	if I.wants(rarity) then
+		I.hide(item, rarity, math.max(1, math.floor(level)))
+		C.shield(item)
+		return {}
+	end
+	local added = C.forge(item, rarity, level, rand or M.random)
 	C.shield(item)
 	return added
 end

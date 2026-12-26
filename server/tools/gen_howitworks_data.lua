@@ -236,7 +236,7 @@ function Gen.build(C, P)
 		values.gentle = gentle
 		local used = {gentle = true}
 		local card = {key = f.key, title = {en = f.title[1], pt = f.title[2]}, window = f.window, unlocks = f.unlocks,
-			goals = f.goals, level = f.level and f.level(C) or nil, rows = {}} -- level: only gen_guide_data.lua reads it
+			goals = f.goals, rows = {}}
 		for _, id in ipairs(P.rows) do
 			local t = f[id]
 			if t then

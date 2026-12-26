@@ -1858,6 +1858,7 @@ return {
 		["Clear The Dim Cellars."] = "Limpe The Dim Cellars.",
 		["Clear The Sporebound Cloister."] = "Limpe The Sporebound Cloister.",
 		["Clear The Unlit Priory."] = "Limpe The Unlit Priory.",
+		["The boss chest of %s stays closed for you in this run: it opens for heroes who enter up to level %d."] = "O baú do chefe de %s fica fechado para você nesta corrida: ele abre para heróis que entram até o nível %d.",
 		["The boss chest of %s opens for heroes up to level %d."] = "O baú do chefe de %s abre para heróis até o nível %d.",
 		["%s puts out the Last Hearth! Stand in the circle!"] = "%s apaga a última lareira! Fique no círculo!",
 		["Clear The Marrow Crypts."] = "Limpe The Marrow Crypts.",
@@ -6397,6 +6398,14 @@ return {
 			"Só um personagem novo pode participar: nível %d ou menor (este personagem é nível %d). Crie um novo personagem para participar.",
 		["Empty your depot, stash items, inbox and store inbox first: season characters start with nothing."] =
 			"Esvazie antes o seu depósito, o estoque, a caixa de entrada e a caixa de entrada da loja: personagens de temporada começam sem nada.",
+		["Cancel your market offers and orders first: season characters start with nothing."] =
+			"Cancele antes as suas ofertas e ordens no mercado: personagens de temporada começam sem nada.",
+		["The market still has a delivery for this character. Log in again to receive it. If it does not come, tell the staff."] =
+			"O mercado ainda tem uma entrega para este personagem. Entre de novo no jogo para recebê-la. Se ela não chegar, avise a equipe.",
+		["Your items and market offers could not be checked right now. Try again in a moment."] =
+			"Não foi possível conferir seus itens e o mercado agora. Tente de novo em instantes.",
+		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."] =
+			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega.",
 		["Characters that own a house cannot join a season."] =
 			"Personagens que possuem uma casa não podem participar de uma temporada.",
 		["The season chosen when this character was created is over. %s is running now: Adventure > Season to join it."] =
@@ -8857,6 +8866,34 @@ return {
 			"Qualidade: +%d%%",
 		["Ruined"] =
 			"Arruinado",
+		-- unidentified items (O1176)
+		["Unidentified: use a Scroll of Identify on it."] =
+			"Não identificado: use um Pergaminho de Identificação nele.",
+		["Unidentified: use a Scroll of Identify on it"] =
+			"Não identificado: use um Pergaminho de Identificação nele",
+		["This item is unidentified. Use a Scroll of Identify on it first."] =
+			"Este item não foi identificado. Use um Pergaminho de Identificação nele primeiro.",
+		["This scroll belongs to another character."] =
+			"Este pergaminho é de outro personagem.",
+		["You carry nothing to identify."] =
+			"Você não carrega nada para identificar.",
+		["Identified: %s."] =
+			"Identificado: %s.",
+		["This drop is unidentified: its modifiers are rolled when you identify it. Here are %d Scrolls of Identify; Veyra the Apothecary sells more."] =
+			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Aqui estão %d Pergaminhos de Identificação; Veyra the Apothecary vende mais.",
+		["This drop is unidentified: its modifiers are rolled when you identify it. Veyra the Apothecary sells Scrolls of Identify."] =
+			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Veyra the Apothecary vende Pergaminhos de Identificação.",
+		["Infinite Scroll of Identify"] =
+			"Pergaminho Infinito de Identificação",
+		["The Infinite Scroll of Identify is in your %s. Use it to identify everything you carry."] =
+			"O Pergaminho Infinito de Identificação está em: %s. Use-o para identificar tudo o que você carrega.",
+		["Identifies every item you carry at once, as often as you like."] =
+			"Identifica de uma vez todos os itens que você carrega, quantas vezes quiser.",
+		["Never used up."] = "Nunca acaba.",
+		["Use it to identify the items in your backpack, the best first: one scroll an item. With it on one item, it identifies that item."] =
+			"Use para identificar os itens da sua mochila, o melhor primeiro: um pergaminho por item. Usado sobre um item, identifica aquele item.",
+		["Store item: never used up, cannot be traded, sold or dropped. Use it to identify every item in your backpack at once."] =
+			"Item da loja: nunca acaba, não pode ser trocado, vendido nem largado. Use para identificar todos os itens da sua mochila de uma vez.",
 		["Corrupted"] =
 			"Corrompido",
 		["Prefixes:"] =
@@ -10596,16 +10633,16 @@ return {
 		["green"] = "verde",
 		["Pull the levers in the right order"] = "Puxe as alavancas na ordem certa",
 		["The vault answers to one order only: %s."] = "O cofre só responde a uma ordem: %s.",
-		["Hold the bone seals"] = "Segure os selos de osso",
+		["Break the bone seals"] = "Quebre os selos de osso",
 		["Three bone seals keep the crypt shut. Stand by each one until it breaks."] = "Três selos de osso mantêm a cripta fechada. Fique perto de cada um até ele quebrar.",
 		["Shut the furnace valves"] = "Feche as válvulas da fornalha",
 		["The floor burns where the furnace breathes. Shut the three valves."] = "O chão queima onde a fornalha respira. Feche as três válvulas.",
 		["Take the halves of the key"] = "Pegue as metades da chave",
-		["Two Keybearers carry the halves of the sanctum key. Find them."] = "Dois Portadores da Chave levam as metades da chave do santuário. Encontre-os.",
-		["Break the altars that feed the wyrm"] = "Quebre os altares que alimentam o wyrm",
-		["Three altars feed the chained wyrm. Each one you break takes a tenth of its life."] = "Três altares alimentam o wyrm acorrentado. Cada um que você quebra tira um décimo da vida dele.",
+		["Two Keybearers carry the halves of the sanctum key. Find them."] = "Dois Keybearers (Portadores da Chave) levam as metades da chave do santuário. Encontre-os.",
+		["Break the altars that feed the wyrm"] = "Quebre os altares que alimentam a Serpe Acorrentada",
+		["Three altars feed the chained wyrm. Each one you break takes a tenth of its life."] = "Três altares alimentam a Serpe Acorrentada. Cada um que você quebra tira um décimo da vida dela.",
 		["Wrong lever. The order is %s."] = "Alavanca errada. A ordem é %s.",
-		["The %s lever holds. %d of %d."] = "A alavanca %s ficou presa. %d de %d.",
+		["The %s lever is in place. %d of %d."] = "A alavanca %s está no lugar. %d de %d.",
 		["The brazier burns. %d of %d."] = "O braseiro está aceso. %d de %d.",
 		["A seal breaks. %d of %d."] = "Um selo se quebra. %d de %d.",
 		["The fire dies here. %d of %d."] = "O fogo se apaga aqui. %d de %d.",
@@ -10615,14 +10652,15 @@ return {
 		["Something guards the altar. Kill it, then break the altar."] = "Algo guarda o altar. Mate a guarda e depois quebre o altar.",
 		["The boss is already awake. The altar is cold."] = "O chefe já acordou. O altar está frio.",
 		["You carry the flame. It lasts %d seconds."] = "Você carrega a chama. Ela dura %d segundos.",
-		["The flame went out."] = "A chama se apagou.",
+		["The flame went out. Take it again at its source."] = "A chama se apagou. Pegue outra na fonte.",
 		["Bring the flame here."] = "Traga a chama até aqui.",
 		["The hearth burns. %d of %d."] = "A lareira está acesa. %d de %d.",
 		["What held the gate is broken."] = "O que prendia o portão se quebrou.",
+		["Mechanism complete. The gate opens when %d%% of the monsters are dead."] = "Mecanismo concluído. O portão abre quando %d%% dos monstros morrerem.",
 		["Enough of them are dead, but the gate still holds: %s."] = "Já morreram inimigos o bastante, mas o portão ainda resiste: %s.",
 		["The gate gives way by itself."] = "O portão cede sozinho.",
 		["Light the cold braziers"] = "Acenda os braseiros frios",
-		["The cellar wakes in the dark. Light the three braziers."] = "O porão acorda no escuro. Acenda os três braseiros.",
+		["The cellar wakes in the dark. Use the three braziers to light them. Each one calls enemies."] = "O porão acorda no escuro. Use os três braseiros para acendê-los. Cada um atrai inimigos.",
 		["Break the plague totems"] = "Quebre os totens da praga",
 		["Three totems heal whatever stands near them. Break them."] = "Três totens curam quem está perto deles. Quebre-os.",
 		["Carry the flame to the frozen hearths"] = "Leve a chama às lareiras congeladas",

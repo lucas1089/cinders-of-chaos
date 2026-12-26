@@ -857,7 +857,8 @@ local function deliver(run, player)
 		local item = e and Game.createItem(e.id, 1)
 		if item then
 			if ChaosMakeUnique then
-				ChaosMakeUnique(item)
+				local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+				makeUnique(item)
 			end
 			inbox = giveEx(player, item) or inbox
 			if ChaosUniqueIntro then

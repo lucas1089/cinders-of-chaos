@@ -1224,7 +1224,7 @@ end
 
 local function riftGear(id, rarity, ilvl)
 	if ChaosCrafting and ChaosCrafting.createItem then
-		return ChaosCrafting.createItem(id, rarity, ilvl)
+		return (ChaosCrafting.dropItem or ChaosCrafting.createItem)(id, rarity, ilvl)
 	end
 	return Game.createItem(id, 1)
 end
@@ -1332,7 +1332,8 @@ function RF.deliver(player, run, auto)
 			local item = Game.createItem(e.id, 1)
 			if item then
 				if ChaosMakeUnique then
-					ChaosMakeUnique(item)
+					local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+					makeUnique(item)
 				end
 				inbox = giveEx(player, item) or inbox
 				found[#found + 1] = "{" .. e.name .. "}"
