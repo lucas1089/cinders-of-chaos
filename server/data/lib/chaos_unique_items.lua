@@ -558,6 +558,9 @@ function ChaosMakeUnique(item)
 		end
 	end
 	item:setCustomAttribute("chaos_unique", 1)
+	if ChaosIdentify and ChaosIdentify.is(item) then -- O1176: whoever writes the numbers identifies it
+		item:removeCustomAttribute(ChaosIdentify.ATTR)
+	end
 	if spec.set then
 		item:setCustomAttribute("chaos_set", spec.set) -- a set piece (chaos_item_sets.lua)
 	end

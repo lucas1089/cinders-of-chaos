@@ -1035,6 +1035,7 @@ function T.build(item, opts)
 	tip.level = level > 0 and level or nil
 	tip.maxTier = (level > 0 and M) and M.maxTierFor(level) or nil
 
+	local hidden = ChaosIdentify and ChaosIdentify.is(item) or false -- O1176: nothing is rolled yet
 	local unique = C and C.isUnique(item) or false
 	local uniqueEntry = ChaosUniqueById and ChaosUniqueById[id] or nil
 	if unique then
@@ -1086,6 +1087,11 @@ function T.build(item, opts)
 		if wandDps then
 			tip.base[#tip.base + 1] = wandDps
 		end
+	end
+
+	if hidden then
+		tip.unid = true
+		tip.note = ChaosIdentify.HINT
 	end
 
 	local stats = {}
@@ -1254,7 +1260,9 @@ function T.build(item, opts)
 
 	-- flavour text: a unique's own text (its spec), else the item type's; a rolled item's description is its modifiers
 	local desc
-	if unique and ChaosUniqueSpecs and ChaosUniqueSpecs[id] then
+	if hidden then
+		desc = nil
+	elseif unique and ChaosUniqueSpecs and ChaosUniqueSpecs[id] then
 		desc = ChaosUniqueSpecs[id].description
 		if G and G.strip then
 			desc = G.strip(desc)

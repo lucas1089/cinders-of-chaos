@@ -954,7 +954,7 @@ function W.deliver(player, r)
 	if r.gear then
 		-- the world boss item level (chaos_item_mods.lua itemLevel.worldBoss), rolled by ChaosCrafting.forge
 		local item = ChaosCrafting and ChaosCrafting.createItem
-			and ChaosCrafting.createItem(r.gear, r.gearRarity or 0, ChaosItemMods.sourceLevel({worldBoss = true}))
+			and (ChaosCrafting.dropItem or ChaosCrafting.createItem)(r.gear, r.gearRarity or 0, ChaosItemMods.sourceLevel({worldBoss = true}))
 			or Game.createItem(r.gear, 1)
 		if item then
 			inboxUsed = giveEx(player, item) or inboxUsed
@@ -965,7 +965,8 @@ function W.deliver(player, r)
 		local item = Game.createItem(r.unique, 1)
 		if item then
 			if ChaosMakeUnique then
-				ChaosMakeUnique(item)
+				local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+				makeUnique(item)
 			end
 			inboxUsed = giveEx(player, item) or inboxUsed
 			if ChaosUniqueIntro then -- O467

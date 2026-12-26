@@ -71,9 +71,13 @@ local function infoOf(item)
 		return nil
 	end
 	if ChaosConquest and ChaosConquest.refineInfo then
-		return ChaosConquest.refineInfo(item)
+		local info = ChaosConquest.refineInfo(item)
+		if info and ChaosIdentify and ChaosIdentify.is(item) then
+			info.unidentified = true -- O1176
+		end
+		return info
 	end
-	return {gear = C.isGear(item), rarity = C.rarityOf(item), unique = C.isUnique(item),
+	return {unidentified = ChaosIdentify and ChaosIdentify.is(item) or nil, gear = C.isGear(item), rarity = C.rarityOf(item), unique = C.isUnique(item),
 		ruined = IM and IM.isRuined and IM.isRuined(item) or false,
 		corrupted = IM and IM.isCorrupted and IM.isCorrupted(item) or false}
 end
