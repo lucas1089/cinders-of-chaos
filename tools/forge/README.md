@@ -554,6 +554,36 @@ A aba **Raides e eventos** edita o conteúdo de grupo. O desenho das salas, os t
 O que quebraria uma regra do jogo aparece em vermelho e não grava. **Testar numa cópia** roda os testes e os modelos que leem o arquivo.
 Partes: `core/groups_store.py`, `groupplay.lua`, `static/groups.js`. Teste: `python3 -I tools/forge/groups_test.py`.
 
+### Laboratório de builds (O1155)
+
+A aba **Builds** monta dois personagens lado a lado e compara dano, vida e o tempo em cada chefe. Ela só lê o jogo.
+
+1. Escolha a classe e o nível de cada lado. O que ficar sem escolha segue o personagem comum daquele nível.
+2. Escolha a árvore pronta, a rotação de magias ou até cinco magias uma a uma, três pedras-chave, cinco cartas, três joias e os itens únicos.
+3. A tabela mostra a diferença, as barras mostram de qual magia vem o dano, e a lista mostra o tempo em cada chefe perto do nível.
+4. **Melhores combinações** testa toda árvore pronta com toda rotação e uma pedra-chave.
+
+- As contas são dos modelos de `server/tools`: `class_dps_model.py`, `survival_model.py`, `rotation_sim.py`, `keystone_model.py`, `card_set_model.py` e `tree_jewels_model.py`. São estimativas, não medidas no jogo.
+- Ficam de fora as passivas próprias dos itens únicos, o roubo de vida e de mana, e os efeitos de item que a tela lista. A varinha de um mago só conta pela magia que dá.
+- Abaixo do nível 600, mais ou menos, os modelos não têm caçada medida em toda faixa. Nesse caso o tempo de vida aparece como sem medida.
+- Código: `build_lab.py`, `core/build_lab_store.py`, `static/buildlab.js`, `build_lab_test.py`.
+
+### Montador de itens únicos (O1156)
+
+Aba Itens, botão Montar único. O editor de únicos que já existia muda atributos um a um. O montador cria um item inteiro.
+
+1. Escolha uma peça livre dos pacotes de itens. Ela dá o visual, o tipo e o peso. Uma arma só acerta com as classes e a partir do nível da peça.
+2. Escolha o nível, as classes, o nome e o texto nos dois idiomas.
+3. Os números vêm sugeridos: os da peça naquele nível, um quarto a mais, e os extras do único mais próximo. Ao lado de cada um aparece o que os únicos parecidos têm, e "acima" quando passa deles.
+4. Escolha o efeito especial entre as famílias do servidor e mude os números dele. O texto aparece como o jogador lê. O montador recusa um efeito fora do limite que o jogo aceita.
+5. Escolha quem larga e com que chance.
+
+Medir a força veste o item num personagem de cada classe, com a conta do laboratório de builds, e compara com os únicos do mesmo lugar e faixa. Essa conta não inclui o efeito especial.
+
+Testar numa cópia roda os testes de itens do servidor. Gravar escreve quatro arquivos, dentro de marcas próprias, e refaz o Codex, a wiki e os textos. A figura da wiki só é refeita com Pillow e numpy instalados. Um item feito aqui pode ser mudado ou tirado aqui. Quem já tem o item fica com ele.
+
+O item só aparece no jogo depois da atualização do servidor, e só com o par da peça (100 ou 113) ou mais novo.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.
