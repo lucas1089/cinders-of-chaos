@@ -131,6 +131,13 @@ POTION_RESERVE = (12, 15)
 # drank 374 from Minas Rachadas to Veyra, 707 tiles (0.53), and 175 from Campos de Varn, 569 tiles (0.31); run 51870899490 left with
 # 253 and arrived with 8. (Over the longer axis alone the same walks read 0.68, 0.34 and 0.45.)
 MANA_PER_TILE = 0.53
+# Mana potions a shield bot must hold over that cost to leave for the shop (doubling a cost under it, beside the town). The rate is already
+# the worst walk measured, so this covers the read and the last pull only: a fight drinks one every 1.1 s (matrix 51116573334). A larger one
+# would refuse the refill from Campos de Varn that worked (312 held, 302 estimated).
+TRIP_MARGIN = 10
+# A hunt leaves for the shop this many doses before that point: the leg in progress and the walk to the next spawn (60 tiles are 32 doses).
+TRIP_LEAD = 60
+TRIP_MAX = 3              # such trips in one hunt of a target, each after a new credited kill (a level in the gate): no walking to and fro
 MANA_TRIP_ACT = 1         # the story act (index) those walks were measured in; the others keep the plain thresholds
 BOSS_FLOOR = (25, 40)     # health and a shield bot's mana potions without which no bot leaves for a boss (it cannot shop in the fight)
 RECOVER_SECS = 30         # seconds a bot restores its pools, and ends the fight it is in, before the next pack
@@ -738,27 +745,86 @@ def trip_gain(held, bag, shop, cost):
     return min(goal, left + max(0, room)) - cost - held[1]
 
 
+def trip_need(cost):
+    """the mana potions a shield bot must hold to set out on a way that costs `cost`"""
+    return cost + min(cost, TRIP_MARGIN)
+
+
+def trip_level(held, bag, shop, cost):
+    """the most mana potions at which a hunting shield bot leaves for the shop: within TRIP_LEAD of trip_need and with a trip_gain of
+    RESTOCK_POTIONS. None when no count it can set out with gains that"""
+    need = trip_need(cost)
+    return next((n for n in range(need + TRIP_LEAD, need - 1, -1) if trip_gain((held[0], n), bag, shop, cost) >= RESTOCK_POTIONS), None)
+
+
+def far_trip(state, t, bot, here, shop, held, bag, record, mark):
+    """True when a hunt in MANA_TRIP_ACT is to leave for the shop now, while the mana still pays for the way. GRIND_RESTOCK alone never
+    did: over about 170 tiles from the shop its 100 doses are fewer than the way costs. `mark` (kind, count): the credited kills or the
+    level; a trip needs more than at the last one, and TRIP_MAX end them. Else state['trip_floor'] is the floor of the next leg's watch"""
+    state['trip_floor'] = None
+    cost = trip_mana(here, shop) if t.get('act_index') == MANA_TRIP_ACT and shield_bot(bot) else None
+    level = trip_level(held, bag or {}, shop, cost) if cost is not None else None
+    if level is None:
+        return False
+    trips = state.setdefault('far_trips', {}).setdefault('%s:%s' % (t['key'], mark[0]), [])
+    if len(trips) >= TRIP_MAX or trips and not (mark[1] or 0) > (trips[-1] or 0):
+        if held[1] <= level:
+            record['trip_refused'] = {'held': held[1], 'trips': len(trips), mark[0]: mark[1]}
+        return False
+    if held[1] > level:
+        state['trip_floor'] = level + 1
+        return False
+    if held[1] < trip_need(cost):
+        return False
+    trips.append(mark[1])
+    record.setdefault('far_trips', []).append({'held': held[1], 'cost': cost, 'gain': trip_gain(held, bag or {}, shop, cost), mark[0]: mark[1]})
+    return True
+
+
 def stranded_move(held):
     """restock_move for a shield bot that cannot survive the way to the shop: it hunts on with what it holds (the kills may still end the
-    step) down to POTION_RESERVE. The trigger is not raised instead: from the far hunts a full bag would be under it on arrival"""
+    step) down to POTION_RESERVE"""
     if held[0] < POTION_RESERVE[0]:
         return 'health'
     return 'shield' if held[1] < POTION_RESERVE[1] else 'hunt'
 
 
 def trip_blocked(t, bot, here, shop, held, record):
-    """True when a shield bot in MANA_TRIP_ACT holds fewer mana potions than the way to the shop costs; said in the record"""
+    """True when a shield bot in MANA_TRIP_ACT holds fewer mana potions than trip_need of the way to the shop; said in the record"""
     cost = trip_mana(here, shop) if t.get('act_index') == MANA_TRIP_ACT and shield_bot(bot) else None
-    if cost is None or held[1] >= cost:
+    if cost is None or held[1] >= trip_need(cost):
         return False
-    record['return_blocked'] = {'held': held[1], 'cost': cost}
+    record['return_blocked'] = {'held': held[1], 'cost': cost, 'need': trip_need(cost)}
     return True
 
 
-async def credit_supplies(io, ex, state, t, record, dry, *, departure=False):
+async def boss_stop(io, t, record):
+    """False when the shop stop before a boss (BOSS_SUPPLIES) is not worth its way for a shield bot in MANA_TRIP_ACT: too few mana potions
+    to get there, or fewer back at the boss than now with the health over BOSS_FLOOR. From the Fortaleza do Dizimo the way costs 605. The
+    bot then goes on with what it holds, or the step ends under BOSS_FLOOR. record['stop_skipped'] says why"""
+    bot, shop = bot_of(io), t['shop']
+    if t['kind'] != 'boss' or t.get('act_index') != MANA_TRIP_ACT or not shield_bot(bot):
+        return True
+    read = {}
+    held = await hunt_stock(io, read, 'stop')
+    enough = shop.get('enough') or BOSS_SUPPLIES
+    if held is None or (story_health(bot, held[0]) >= enough[0] and held[1] >= enough[1]):
+        return True
+    cost = trip_mana(await where(io), shop)
+    if cost is None:
+        return True
+    gain = trip_gain(held, read.get('stop_bag') or {}, shop, cost)
+    if held[1] >= trip_need(cost) and (gain >= RESTOCK_POTIONS or held[0] < BOSS_FLOOR[0]):
+        return True
+    record['stop_skipped'] = {'held': list(held), 'cost': cost, 'need': trip_need(cost), 'gain': gain,
+                              'why': 'too few to get there' if held[1] < trip_need(cost) else 'no gain'}
+    return False
+
+
+async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, here=None):
     """the review of #832: a kill step hunts up to CREDIT_CAP, so it reads the bag between spawns as the level gate does and walks to the
     act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
-    level 40 in the hunt (a full bag used to put that off to the next refill). -> (how, dry, held): how 'foot', else why the step ends"""
+    level 40 in the hunt (a full bag used to put that off to the next refill). `here`: the bot's tile when just read. -> (how, dry, held): how 'foot', else why the step ends"""
     shop = t.get('restock') or t.get('shop')
     if not shop or t['kind'] == 'boss':
         return 'foot', dry, None
@@ -775,8 +841,14 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False):
     missing = shop.get('mana_target', 0) - held[1]
     ask = departure and t.get('act_index') == MANA_TRIP_ACT and not dry and shield_bot(bot) and missing >= RESTOCK_POTIONS
     first_gear = not dry and not state.get('gear_at') and gear_due(shop, state, bot)
+    if t.get('act_index') == MANA_TRIP_ACT and shield_bot(bot):
+        here = here or await where(io)
+    state['trip_floor'] = None
+    if move == 'hunt' and not departure and not dry:
+        kills = (state.get('credit', {}).get(t['key']) or {}).get('kills')
+        if far_trip(state, t, bot, here, shop, held, read.get('credit_bag'), record, ('kills', kills)):
+            move = 'trip'
     if ask or move == 'trip' or first_gear:
-        here = await where(io) if t.get('act_index') == MANA_TRIP_ACT and shield_bot(bot) else None
         if trip_blocked(t, bot, here, shop, held, record):
             move, first_gear = stranded_move(held) if move == 'trip' else move, False
         elif ask:
@@ -808,10 +880,10 @@ def shield_bot(bot):
     return hasattr(bot, 'mana_role') and bot.mana_role() == 'shield'
 
 
-async def watch_supplies(io, held, dry):
+async def watch_supplies(io, held, dry, trip_floor=None):
     """the potion watches of a leg (supplies_low) from a bag read, as the level gate arms them: the potion ids read back first when
     the bag holds a kind the engine has at 0 (O823), else the watch would break the leg off with potions in the bag. A bag already under a
-    floor is watched down to POTION_RESERVE"""
+    floor is watched down to POTION_RESERVE. `trip_floor` (far_trip): the leg breaks off while the mana still pays for the way to the shop"""
     bot = bot_of(io)
     info = getattr(bot, 'helper', None)
     pots = ((info.get('info') or {}).get('potions') if isinstance(info, dict) else None) or {}
@@ -831,6 +903,8 @@ async def watch_supplies(io, held, dry):
         # starting level, stop a long pull as soon as a refill is due.
         if shield_bot(bot) and (getattr(bot, 'level', None) or 0) >= 80 and held[1] >= GRIND_RESTOCK[1]:
             floor = GRIND_RESTOCK[1]
+        if trip_floor and held[1] >= trip_floor:
+            floor = max(floor, trip_floor)
         io.grind_watch = (held[1], sent_mana, floor)
 
 
@@ -870,7 +944,7 @@ async def recover_before_pull(io):
 
 async def hunt_leg(io, ex, state, t, p, spots, empty, record, held, dry):
     try:
-        await watch_supplies(io, held, dry)
+        await watch_supplies(io, held, dry, state.get('trip_floor'))
         await recover_before_pull(io)
         if not io.alive() or supplies_low(io) or last_resort(io):
             return 'fled', supplies_low(io)
@@ -979,7 +1053,7 @@ async def _story_credit(io, ex, state, t, name, record):
             if here[2] != t['z'] and not returning:
                 return 'patrol another floor'
             t0, trips = io.now(), len(record.get('restocks') or [])
-            how, dry, held = await credit_supplies(io, ex, state, t, record, dry)
+            how, dry, held = await credit_supplies(io, ex, state, t, record, dry, here=here)
             if how != 'foot':
                 return how
             if len(record.get('restocks') or []) > trips:   # a trip to town: its time is not the hunt's; read the bot's tile again
@@ -1234,6 +1308,9 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 return 'grind stock unavailable'
             record['held'] = list(held)
             move = restock_move(held, gold_of(read.get('grind_bag')), dry, io.now(), lv, shield_bot(bot))
+            state['trip_floor'] = None
+            if move == 'hunt' and not dry and far_trip(state, t, bot, here, t['restock'], held, read.get('grind_bag'), record, ('level', lv)):
+                move = 'trip'
             gear = not dry and gear_due(t['restock'], state, bot)
             if (move == 'trip' or gear) and trip_blocked(t, bot, here, t['restock'], held, record):
                 move, gear = stranded_move(held) if move == 'trip' else move, False
@@ -1849,7 +1926,7 @@ async def walk_foot(io, ex, state, region):
                     how, dry, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'), departure=True)
                     if how != 'foot' or not dry or not 0 < dry.get('failed', 0) < RESTOCK_TRIES or not io.alive():
                         break
-            if how == 'foot' and t.get('shop') and not (prior and 'recovery' in supplies and not gate):
+            if how == 'foot' and t.get('shop') and not (prior and 'recovery' in supplies and not gate) and await boss_stop(io, t, supplies):
                 for i in range(RESTOCK_TRIES):
                     trip = supplies
                     if i:
@@ -1868,6 +1945,8 @@ async def walk_foot(io, ex, state, region):
                         how = 'departure stock unavailable'
                     elif held[0] < least[0] or (shield_bot(bot_of(io)) and held[1] < least[1]):
                         how = 'insufficient departure potions'
+                        if 'stop_skipped' in supplies:
+                            how += ' (the shop is %(cost)d mana potions away: %(why)s)' % supplies['stop_skipped']
                     else:
                         await recover_before_pull(io)
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:

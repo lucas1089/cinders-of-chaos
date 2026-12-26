@@ -12449,9 +12449,17 @@ shop is estimated at 0.53 doses a tile in a straight line (`MANA_PER_TILE`, the 
 and carry, less the way back, must leave at least 20 more than it holds. Run 51884270865 left Minas Rachadas with 460 doses for 40
 more and reached the counter with 86. Run 51870899490 left with 253 and arrived with 8.
 An unsuccessful previous trip keeps its normal retry rules. An unknown position makes no optional trip.
-In an Act I hunt or level gate, a shield bot that holds less than the way costs makes no refill or Gambler trip. It hunts on and
-the step ends under `POTION_RESERVE`. The row says `return_blocked` with the doses held and the cost. The threshold is not raised with
-the distance: at the far hunts a full bag would be under it on arrival and the bot would turn back at once.
+To set out, the bot needs 10 more than the way costs (`TRIP_MARGIN`, `trip_need`; beside the town at most double the cost).
+In an Act I hunt or level gate the shield bot leaves for the shop while its mana still pays for the way (`far_trip`): within 60 doses
+(`TRIP_LEAD`) of that point, and only when it comes back with at least 20 more than it holds. `GRIND_RESTOCK` alone came too late over
+about 170 tiles from the shop. The watch of a leg breaks off at the same count. Each such trip in a hunt needs a new credited kill (a new level
+in the gate) and there are 3 at most (`TRIP_MAX`). The row lists them in `far_trips`, and `trip_refused` says when the limit stopped one.
+Under the cost of the way there is no refill or Gambler trip: the bot hunts on, the step ends under `POTION_RESERVE`, and the row says
+`return_blocked` with the doses held, the cost and the need.
+With 800 doses this gives about 120 doses of hunting a trip at Campos de Varn (cost 303) and about 30 at Minas Rachadas (370 to 377).
+From Vilas Dizimadas (471) and the Fortaleza (605) no round trip pays, so those hunts end on the doses the bot arrived with.
+The stop before the Act I boss (`BOSS_SUPPLIES`) asks the same (`boss_stop`): enough to get there, and a gain or health under `BOSS_FLOOR`.
+Without it the bot goes on with what it holds. Under `BOSS_FLOOR` the step fails and the reason names the distance. The row has `stop_skipped`.
 A straight line does not see detours, floors or crowded roads. The rate was measured in Act I only, so other acts keep the old thresholds.
 In Act I the shield reserve of 800 comes before stronger tiers and the 30,000 gold kept for gear. Its doses are held back at
 the plain price. From 500 doses on, 2,000 gold (`GEAR_KEEP`) stays in the purse for a next refill. The Gambler still shops before the
