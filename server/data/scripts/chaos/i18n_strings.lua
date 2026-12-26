@@ -6403,8 +6403,14 @@ return {
 			"O mercado ainda tem uma entrega para este personagem. Entre de novo no jogo para recebê-la. Se ela não chegar, avise a equipe.",
 		["Your items and market offers could not be checked right now. Try again in a moment."] =
 			"Não foi possível conferir seus itens e o mercado agora. Tente de novo em instantes.",
-		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."] =
-			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega.",
+		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries and empties its bank balance and supply stash."] =
+			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega e zera o saldo do banco e o estoque de suprimentos.",
+		["This character has a store purchase that season characters cannot have (%s). Make a new character to join."] =
+			"Este personagem tem uma compra da loja que personagens de temporada não podem ter (%s). Crie um personagem novo para participar.",
+		["This character trained too much for a season: skill %d, the limit is %d. Make a new character to join."] =
+			"Este personagem treinou demais para a temporada: perícia %d, o limite é %d. Crie um personagem novo para participar.",
+		["This character trained too much for a season: magic level %d, the limit is %d. Make a new character to join."] =
+			"Este personagem treinou demais para a temporada: nível mágico %d, o limite é %d. Crie um personagem novo para participar.",
 		["Characters that own a house cannot join a season."] =
 			"Personagens que possuem uma casa não podem participar de uma temporada.",
 		["The season chosen when this character was created is over. %s is running now: Adventure > Season to join it."] =

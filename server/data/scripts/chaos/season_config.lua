@@ -66,6 +66,12 @@ return {
 		-- refused while any depot, the stash, the inbox or the store inbox holds an item, or the market or the Orb Exchange
 		-- holds an offer, an order or a delivery of the character (they would come back to it after the join)
 		requireEmptyDepot = true,
+		-- O1185: no head start. Refused (nothing is removed): a character that trained past these levels, or that has a store
+		-- purchase (its own or a gift) which `store` below does not give to season characters
+		maxSkill = 60, -- fist, club, sword, axe, distance, shielding
+		maxMagicLevel = 8, -- classes that do not hunt with magic; magicVocations use maxSkill
+		magicVocations = {1, 5, 10, 20, 21, 22, 23, 24, 25}, -- Mystic, Necromancer and Templar lines
+		refuseBought = true, -- read from chaos_shop_purchases (shop.lua logs every purchase and gift)
 		regiveKit = true -- the new-player kit (newplayer.lua) is given again when the character had received it
 	},
 

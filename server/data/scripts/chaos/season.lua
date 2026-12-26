@@ -729,13 +729,8 @@ local function countItems(container)
 	if not container then
 		return 0
 	end
-	local n = 0
-	for _, it in ipairs(container:getItems(true) or {}) do
-		if not it:isContainer() then
-			n = n + 1
-		end
-	end
-	return n
+	-- empty bags and pouches count too (O1185)
+	return #(container:getItems(true) or {})
 end
 
 -- the rows of a table that match, or nil when the query failed: COUNT always answers one row, so no row means a failure.
@@ -790,18 +785,50 @@ local function marketItems(guid)
 	return open, owed
 end
 
+-- the store purchases of this character (its own and gifts to it): the title of one a season character cannot have,
+-- false for none, nil when the log could not be read
+local function boughtBefore(guid)
+	local tableName = (Chaos.tables and Chaos.tables.shopPurchases) or "chaos_shop_purchases"
+	local where = string.format("(`player_id` = %d AND `gift_player` = 0) OR `gift_player` = %%d", guid)
+	local n = countRows(tableName, where, guid)
+	if not n or n == 0 then
+		return n and false
+	end
+	local rows = Chaos.select(string.format("SELECT `offer_key`, `title` FROM `%s` WHERE " .. where, tableName, guid),
+		{{"offer_key", "s"}, {"title", "s"}})
+	if #rows == 0 then
+		return nil
+	end
+	return S.boughtProblem(rows, cfg.store, S.bundleCatalog(ChaosShopConfig)) or false
+end
+
+-- the highest fist, club, sword, axe, distance or shielding level (trained levels, no item bonus)
+local function highestSkill(player)
+	local best = 0
+	for skill = 0, 5 do
+		best = math.max(best, tonumber(player:getSkillLevel(skill)) or 0)
+	end
+	return best
+end
+
 -- items and market only when joinCheck reads them (S.joinNeedsItems): the count opens the depot chests, and an opened depot is
 -- rewritten by the engine at every save and logout (the login state send asks for this for every character)
 function S.joinInfo(player)
 	local guid = player:getGuid()
 	local info = {level = player:getLevel(), row = S.rowOf(guid), items = 0,
 		party = player:getParty() ~= nil, house = player:getHouse() ~= nil}
+	local vocation = player:getVocation()
+	info.vocation = vocation and vocation:getId() or 0
+	info.skill = highestSkill(player)
+	info.magicLevel = tonumber(player:getBaseMagicLevel()) or 0
 	if S.joinNeedsItems(info, cfg) then
 		info.items = storedItems(player)
 		info.market, info.deliveries = marketItems(guid)
 		-- S.rowOf reads a failed query as "never joined": the count must say the same
 		local joined = countRows(T.players, "`player_id` = %d", guid)
-		info.unchecked = not (info.items and info.market and joined == 0)
+		local bought = boughtBefore(guid)
+		info.bought = bought or nil
+		info.unchecked = not (info.items and info.market and joined == 0 and bought ~= nil)
 		if joined ~= 0 then
 			S.rows[guid], S.rowAt[guid] = nil, nil -- read the row again next time
 		end

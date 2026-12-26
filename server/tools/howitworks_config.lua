@@ -321,8 +321,8 @@ P.features = {
 			return {maxLvl = C.season.join.maxLevel, name = S.name, runs = runs,
 				xp = H.round((S.modifier.expMult - 1) * 100)}
 		end,
-		who = {"Only a new character of level {maxLvl} or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones.",
-			"Só um personagem novo de nível {maxLvl} ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais."},
+		who = {"Only a new character of level {maxLvl} or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones. A character that trained too much or bought an advantage in the store cannot join; nothing is removed.",
+			"Só um personagem novo de nível {maxLvl} ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais. Quem treinou demais ou comprou vantagem na loja não entra; nada é apagado."},
 		drops = {"A reward track, rankings and season titles. {name}: +{xp}% experience from monsters.",
 			"Uma trilha de recompensas, rankings e títulos da temporada. {name}: +{xp}% de experiência dos monstros."},
 		death = {"Normal season characters follow the normal death rules. In Hardcore mode you have one life.",
