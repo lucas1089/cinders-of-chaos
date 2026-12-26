@@ -19,6 +19,9 @@ The model (computed, not measured): the table's numbers moved by the changes mad
   m  the class damage factor now / then (class_tree.lua classDamage, the csv holds "then")
   w5 the share of the measured 5 target damage that is a spell hit on a target other than the first of its cast (snapshot
      in the csv), x the extra target factor (spell_factor_config.lua `extra`, rotation_sim.py extra_factor)
+  O1171: the 5 target number x area_gain(), the measured gain of the area hits that began to carry the player's bonuses
+  (server/data/spells/area_hooks_measured.csv; hooks=False leaves it out). The Forms are in that gain and in the typical gain of
+  --upgrades, so the 5 target number is a little high for the classes that gained.
 No other changes are modelled (a retuned gear set, a tree change); the weights are the model's guess and the measurement spread
 was +-5% to +-15%, so the check keeps a class inside the band, not on a number.
 --check   exit 1 when a class is outside its band at one of the levels or the table has a hole
@@ -59,6 +62,8 @@ CLASS_TREE = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'class_tre
 ATTACK_RATE = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'attack_rate_config.lua')
 VOCATION_XMLS = [os.path.join(REPO, 'server', 'data', 'XML', n) for n in
                  ('chaos_vocations.xml', 'chaos_vocations_monk.xml', 'chaos_vocations_necro.xml', 'chaos_vocations_templar.xml')]
+AREA_CSV = os.path.join(REPO, 'server', 'data', 'spells', 'area_hooks_measured.csv')
+AREA_SURE = 2.0        # a measured gain counts when it is this many standard errors above nothing
 LEVELS = (100, 500, 1000)
 BAND = {100: 0.30, 500: 0.25, 1000: 0.25}
 # the class key of class_tree.lua classDamage
@@ -99,7 +104,17 @@ def intervals():
     return now, {v: old.get(v, default) for v in now}
 
 
-def model(rows=None, damage=None, interval=None, extra=None, rnd=True, early=True):
+@functools.lru_cache(maxsize=None)
+def area_gain(cls, level):
+    """O1171: what the 5 target number of a class gained when every monster of an area spell began to carry the player's bonuses
+    (area_hooks.lua), from the measured before and after; 1 at 100, where nothing was measured"""
+    with open(AREA_CSV, encoding='utf-8') as f:
+        r = next((r for r in csv.DictReader(f) if r['class'] == cls and int(r['level']) == level), None)
+    g = float(r['after']) / float(r['before']) if r else 1.0
+    return g if r and g - 1 > AREA_SURE * float(r['error']) else 1.0
+
+
+def model(rows=None, damage=None, interval=None, extra=None, rnd=True, early=True, hooks=True):
     """{(class, level): {'1t': dps, '5t': dps, ...}} and {level: (median 1t, median 5t)}. rnd (O475): the numbers after the balance round
     (round_factor() at the measured level; 'pre1' and 'pre5' keep the model before it); rnd=False is the model before the round"""
     rows = rows or load_rows()
@@ -115,7 +130,7 @@ def model(rows=None, damage=None, interval=None, extra=None, rnd=True, early=Tru
             m = R.interp(damage[KEY[cls]], lv) / r['class_damage_before']
             x = extra(cls, lv)
             one = r['every_spell_1t'] * (1 - r['auto_share_1t'] + r['auto_share_1t'] * gain) * m
-            five = r['helper_5t'] * (1 - r['auto_share_5t'] + r['auto_share_5t'] * gain) * m * (1 + r['extra_share_5t'] * (x - 1))
+            five = r['helper_5t'] * (1 - r['auto_share_5t'] + r['auto_share_5t'] * gain) * m * (1 + r['extra_share_5t'] * (x - 1)) * (area_gain(cls, lv) if hooks else 1.0)
             out[(cls, lv)] = {'1t': one, '5t': five, 'm': m, 'x': x, 'gain': gain, 'pre1': one, 'pre5': five, 'r1': 1.0, 'r5': 1.0}
             if rnd:
                 r1, r5 = round_factor(cls, lv)

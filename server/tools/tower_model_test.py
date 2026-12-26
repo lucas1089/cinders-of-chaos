@@ -143,9 +143,9 @@ for f in (1, 8, 20, 40, 60, 120):
 check(T.band_level(cfg, 1) == 11 and T.band_level(cfg, 60) == 100, 'the band levels are the bounty pool medians: %d, %d' % (T.band_level(cfg, 1), T.band_level(cfg, 60)))
 check(T.loot_level(cfg, 500) == T.lin(cfg['level'], 120) and T.loot_level(cfg, 10) == 300, 'the loot level is capped at the level of maxFloor')
 check(all(0 < s <= 1 for _, s in cfg['lootShare']) and all(g > 0 for _, g in cfg['killGold']), 'lootShare is a share, killGold is positive')
-nothin = T.balance(re.sub(r'(?m)^\tlootShare = \{\{.*$', '\tlootShare = {{1, 1.0}},', text))
+nothin = T.balance(re.sub(r'(?m)^\tlootShare = \{\{.*$', '\tlootShare = {{1, 1.15}},', text))   # a plain share of 1 is inside the limit since O1171
 code, out = run_check(nothin, T.tier_info(nothin))
-check(code == 1 and 'items an hour' in out, 'an unthinned tower corpse fails: it gives more items an hour than a hunt')
+check(code == 1 and 'items an hour' in out, 'a tower corpse that drops too much fails: it gives more items an hour than a hunt')
 rich = T.balance(re.sub(r'(?m)^(\tkillGold = \{\{.*)$', lambda m: re.sub(r'\{(\d+), (\d+)\}', lambda x: '{%s, %d}' % (x.group(1), int(x.group(2)) * 3), m.group(1)), text))
 code, out = run_check(rich, T.tier_info(rich))
 check(code == 1 and 'gold an hour' in out, 'three times the gold per kill fails')

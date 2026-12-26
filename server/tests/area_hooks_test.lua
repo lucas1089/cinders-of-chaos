@@ -3,6 +3,7 @@
 -- attacker and monster within the time, for a player and its summon, never for a heal, a player, an ORIGIN_NONE hit or a monster's
 -- own hit; the arguments reach the engine untouched, a reload stacks no wrapper; with combatlog.lua on top the meter's event is
 -- registered after the bonuses; the bot review does not count these calls.
+Chaos = {}
 local checks = 0
 local function eq(a, b, m)
 	checks = checks + 1

@@ -13,6 +13,10 @@
 -- calls AH.before, so a /reload scripts changes the rule and never stacks a second wrapper.
 -- Assumed engine API (TFS 1.4.2): doTargetCombat, EventCallback, EVENT_CALLBACK_ONTARGETCOMBAT, Creature:getMaster. Lua 5.1 / 5.3.
 
+if not Chaos then
+	dofile("data/scripts/chaos/chaos_constants.lua") -- its guard of the protection zones wraps the engine's function first
+end
+
 ChaosAreaHooks = ChaosAreaHooks or {}
 local AH = ChaosAreaHooks
 AH.enabled = true

@@ -222,6 +222,9 @@ ChaosSpellFactorConfig = {
 	-- 5 target numbers outside the band: Ranger at 1000 (-30%) and Deadeye at 1000 (-38%) below it, Mystic at 500 (+33%) above it.
 	-- The smallest change on this lever, each to about 20% of the median: Ranger 1000 1.6 -> 2.0, Deadeye 1000 2.5 -> 4.3,
 	-- Mystic 500 0.5 -> 0.42. One target numbers and every other row are untouched.
+	-- O1171 (2026-12-26): the other monsters of an area spell carry the player's bonuses now (area_hooks.lua). Measured, eight classes
+	-- gain on five targets (data/spells/area_hooks_measured.csv); most of them were the lowest on a pack and come to the median. Four end
+	-- too high at level 1000 and give the excess back here: Berserker, Samurai, Iron Sage and Lich. The aimed target is untouched.
 	extra = {
 		[1] = {{60, 1}, {100, 0.75}, {500, 0.42}, {1000, 0.7}},  -- Mystic
 		[3] = {{60, 1}, {100, 1.7}, {500, 1}, {1000, 2.0}},  -- Ranger
@@ -229,9 +232,13 @@ ChaosSpellFactorConfig = {
 		[7] = {{60, 1}, {100, 1.6}, {500, 1.5}, {1000, 4.3}},  -- Deadeye
 		[11] = {{60, 1}, {100, 1}, {500, 1}, {1000, 1.3}},  -- Thief
 		[12] = {{60, 1}, {100, 1.25}, {500, 1.25}, {1000, 1.1}},  -- Ninja
+		[13] = {{60, 1}, {100, 1}, {500, 1}, {1000, 0.88}},  -- Samurai
+		[14] = {{60, 1}, {100, 1}, {500, 1}, {1000, 0.72}},  -- Berserker
 		[15] = {{60, 1}, {100, 1}, {500, 0.85}, {1000, 0.55}},  -- Beastmaster
 		[18] = {{60, 1}, {100, 1}, {500, 1.15}, {1000, 1}},  -- Shadowfist
+		[19] = {{60, 1}, {100, 1}, {500, 1}, {1000, 0.88}},  -- Iron Sage
 		[20] = {{60, 1}, {100, 1}, {500, 1.15}, {1000, 1}},  -- Necromancer
+		[21] = {{60, 1}, {100, 1}, {500, 1}, {1000, 0.72}},  -- Lich
 		[23] = {{60, 1}, {100, 1}, {500, 0.8}, {1000, 1}},  -- Templar
 		[25] = {{60, 1}, {100, 1}, {500, 0.75}, {1000, 1}},  -- Sentinel
 	},
