@@ -3,6 +3,7 @@ a tale, every title of the name plate with the system that gives it, and the tal
 server's own rules (achievements_core.lua)."""
 from __future__ import annotations
 
+import csv
 import json
 import re
 import shutil
@@ -67,7 +68,8 @@ class FeatsStore(FilePlan):
         pool = {k: round(float(v)) for k, v in re.findall(r'\{name = "([^"]+)", level = ([\d.]+)', self._read(POOL))}
         mine = {m["name"]: m for m in self.monsters.list_summary()}
         table = self.repo / BOSSES
-        words = dict(q.split(",")[:2] for q in table.read_text(encoding="utf-8").splitlines() if q.count(",") >= 2 and '"' not in q and not q.startswith("#")) if table.is_file() else {}
+        rows = csv.reader(q for q in table.read_text(encoding="utf-8").splitlines() if not q.startswith("#")) if table.is_file() else ()
+        words = {r[0]: r[1] for r in rows if len(r) > 1 and r[1]}
         return {"monster": sorted(({"key": n, "en": n, "pt": words.get(n, n), "level": pool.get(n) or (mine.get(n) or {}).get("level") or 0} for n in {**pool, **mine}), key=lambda r: (r["level"], r["en"])),
                 "zone": [{"key": z["id"], "en": z["en"], "pt": z["pt"], "level": z["level"]} for z in self.journey._zones() if z["kind"] == "hunt"]}
 

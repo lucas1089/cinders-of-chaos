@@ -459,6 +459,7 @@ jobs:
           /tmp/fxenv/bin/python -I tools/forge/look_groups_test.py  # items grouped by how they look (O1143)
           /tmp/fxenv/bin/python -I tools/forge/spritemaker_test.py  # the sprite and tile maker (O1144)
           /tmp/fxenv/bin/python -I tools/forge/refine_test.py  # the refinement of a sprite (O1088)
+          /tmp/fxenv/bin/python -I tools/forge/studio_test.py  # the studio of posts (O1163)
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -1973,6 +1974,7 @@ jobs:
           python3 -I tools/forge/shop_test.py  # store and pass (O1160)
           python3 -I tools/forge/feats_test.py  # achievements, titles and tales (O1161)
           python3 -I tools/forge/ideas_test.py  # board of tasks and players' reports (O1162)
+          python3 -I tools/forge/windows_test.py  # the client's windows (O1164)
           # dungeons, the raid, invasions and mini-events (O1150): the store, a new dungeon and faction under the server's tests
           python3 -I tools/forge/groups_test.py
           # cutscenes on a timeline (O1151): the store, new scenes under the server's tests, the page's player against the client's maths

@@ -657,6 +657,34 @@ Um bug do Discord em Feito ganha o botão Publicar a correção. Quando o servid
 
 O quadro fica em `tools/forge/out/ideas.json`, só neste computador. A lista não traz nome, conta nem endereço de jogador.
 
+### Estúdio de divulgação (O1163)
+
+Aba Divulgação: a imagem e o texto de um post sobre uma zona da campanha, um chefe ou monstro, ou um item único.
+
+- **Imagem:** quadrado, retrato, story, paisagem e faixa de perfil, com o logo e as letras do site. A figura vem do par do cliente. Numa zona, você escolhe até três monstros.
+- **Fundo:** o castelo do site, uma imagem sua ou a vista do mapa aberto no Editor.
+- **Texto:** um primeiro rascunho com os dados do jogo, em português e em inglês. A Forge avisa se o texto cita outro jogo ou usa uma palavra que o projeto trocou.
+
+A data do beta vem de `website/tools/promo_source.json`, com o aviso de data prevista. Ela sai com um clique.
+
+A Forge não publica nada. Você salva a imagem, copia o texto e posta. Precisa de Pillow e numpy. O fundo que você mandou fica em `tools/forge/out/studio`.
+
+### Janelas do cliente (O1164)
+
+Aba Janelas: as janelas do cliente, desenhadas com as imagens e as letras do jogo.
+
+- **Mudar:** arraste uma peça, puxe o canto dela, use as setas ou escreva os valores ao lado. Dá para trocar cor, letra, texto e esconder.
+- **Computador e celular:** cada vista tem a sua tela. O que você muda na vista do celular vale só nele.
+- **Texto:** vai nos dois idiomas. A página avisa quando o mesmo texto aparece em outras janelas.
+- **Avisos:** a página diz quando a mudança faz um texto não caber, uma peça sair da janela ou um botão ficar pequeno para o dedo.
+- **Estilos:** muitas peças vêm de um estilo comum. A página abre o estilo, e mudar nele muda todas as janelas que o usam.
+
+O que o jogo cria enquanto roda não está nos arquivos: listas, itens e números aparecem vazios. A página não cria nem apaga peças, porque o código do jogo procura cada uma pelo nome.
+
+`Testar numa cópia` roda os testes da janela e as conferências do cliente. O jogo recebe a mudança no próximo pacote do cliente.
+
+A posição segue as regras do motor (`static/window_layout.js`) e o teste compara com uma foto do cliente. Os estilos do cliente base não estão no repositório: os números deles ficam em `data/window_base.json`.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.

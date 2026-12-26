@@ -47,6 +47,12 @@ class JourneyStore:
             out.append(round(total, 3))
         return out
 
+    def world_zones(self) -> List[Dict[str, Any]]:
+        """the zones of the campaign as its world file has them"""
+        p = self.repo / WORLD
+        d = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+        return [z for land in d.get("campaign", {}).get("continents", []) for act in land.get("acts", []) for z in act.get("zones", [])]
+
     def _zones(self) -> List[Dict[str, Any]]:
         p = self.repo / WORLD
         if not p.is_file():
