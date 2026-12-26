@@ -41,7 +41,11 @@ function db.query(q)
 end
 function db.storeQuery(q)
 	local g = q:match("FROM `chaos_season_players` WHERE `player_id` = (%d+)")
-	if g and seasonRow[tonumber(g)] and seasonRow[tonumber(g)].joined_at > 0 then cur = seasonRow[tonumber(g)] return 1 end
+	if g then
+		cur = seasonRow[tonumber(g)] or {}
+		cur.n = seasonRow[tonumber(g)] and 1 or 0
+		return 1
+	end
 	return false
 end
 result = {getNumber = function(_, c) return cur[c] or 0 end, getString = function(_, c) return tostring(cur[c] or "") end, free = function() end}

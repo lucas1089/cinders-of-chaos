@@ -60,6 +60,9 @@ setmetatable(S, {__index = function(t, k)
 end})
 S.rows = S.rows or {} -- guid -> row {season, migrated, account} | false (online characters, and offline lookups)
 S.rowAt = S.rowAt or {} -- guid -> os.time of an offline lookup (cached offlineCacheSeconds)
+S.unsettled = S.unsettled or {} -- guid -> true: a join was started and is not known to be settled (S.settleJoin)
+S.unread = S.unread or {} -- guid -> os.time its row could not be read (asked again a second later)
+S.PENDING = -1 -- the realm of such a character while it is offline: nobody's
 S.stats = S.stats or {} -- guid -> {[stat] = value} (season stats of online season characters)
 S.reached = S.reached or {} -- accountId -> list of {season, key, by, at}
 S.members = S.members or {} -- guid -> true: characters of the running season (not migrated)
@@ -131,10 +134,18 @@ local function logEvent(season, guid, event, detail)
 end
 
 -- ---------------------------------------------------------------- the season flag (realms)
+-- false: no row, or a join that was started and is not settled (S.unsettled); nil: the database did not answer (COUNT always
+-- gives one row, so no row means a failure)
 local function readRow(guid)
-	local id = db.storeQuery(string.format("SELECT `season`, `migrated_at`, `account_id` FROM `%s` WHERE `player_id` = %d AND " ..
-		"`joined_at` > 0", T.players, guid)) -- 0: a join that was started and is not settled (S.settleJoin)
+	local id = db.storeQuery(string.format("SELECT COUNT(*) AS `n`, MAX(`season`) AS `season`, MAX(`joined_at`) AS `joined_at`, " ..
+		"MAX(`migrated_at`) AS `migrated_at`, MAX(`account_id`) AS `account_id` FROM `%s` WHERE `player_id` = %d", T.players, guid))
 	if not id then
+		return nil
+	end
+	local found, joined = result.getNumber(id, "n") > 0, result.getNumber(id, "joined_at") > 0
+	if not (found and joined) then
+		result.free(id)
+		S.unsettled[guid] = found or nil
 		return false
 	end
 	local row = {season = result.getNumber(id, "season"), migrated = result.getNumber(id, "migrated_at"),
@@ -150,15 +161,36 @@ function S.rowOf(guid)
 		return nil
 	end
 	local row = S.rows[guid]
-	if row == nil or (S.rowAt[guid] and now() - S.rowAt[guid] > offlineCacheSeconds) then
-		row = readRow(guid)
-		S.rows[guid] = row
-		S.rowAt[guid] = now()
+	if (row == nil or (S.rowAt[guid] and now() - S.rowAt[guid] > offlineCacheSeconds)) and S.unread[guid] ~= now() then
+		local fresh = readRow(guid)
+		if fresh == nil then
+			S.unread[guid] = now() -- what was known still holds
+		else
+			row = fresh
+			S.unread[guid], S.rows[guid], S.rowAt[guid] = nil, row, now()
+		end
 	end
 	return row or nil
 end
 
+-- An offline character whose join is not settled, or (second answer: true) whose row could not be read, so nobody knows: its next login makes it a season character, or a standard one with all it
+-- had. Until then nobody may send it anything (gold, stars, mail, market, store gifts): it would go
+-- into the season, or be emptied by the join. Refused before it leaves the sender, so nothing has to be taken back at the
+-- login. In the game it is a standard character with everything it had (S.settleLater).
+function S.joinPending(guid)
+	guid = tonumber(guid)
+	if not guid then
+		return false
+	end
+	S.rowOf(guid)
+	local unknown = S.rows[guid] == nil and S.unread[guid] ~= nil and not S.unsettled[guid]
+	return (unknown or S.unsettled[guid] == true) and not Player(guid), unknown
+end
+
 function S.realmOfGuid(guid)
+	if S.joinPending(guid) then
+		return S.PENDING
+	end
 	return S.realm(S.rowOf(guid), now(), seasons(), S.ov)
 end
 
@@ -303,7 +335,7 @@ function S.onMoveItem(player, item, count, fromPosition, toPosition, fromCylinde
 	if ok then
 		return NOERR
 	end
-	notice(player, why)
+	notice(player, why == "mail" and m.mail == S.PENDING and "pending" or why)
 	return NOTPOSSIBLE
 end
 
@@ -376,6 +408,11 @@ drop:register(50)
 
 -- Chaos bank transfer (bank.lua): true when the gold may not go to that character
 function S.transferBlocked(player, targetGuid)
+	local pending, unknown = S.joinPending(targetGuid)
+	if pending then -- staff too, and also when no season runs: the stars would be emptied by the join
+		S.transferBlockedText = unknown and iso.messages.unread or iso.messages.pending
+		return true
+	end
 	if not S.current() or staff(player) then
 		return false
 	end
@@ -420,6 +457,12 @@ end
 -- the store (shop.lua): why `target` (a Player, or the guid of an offline gift receiver) may not get `offer`, or nil.
 -- gift: bought by another character (name = the receiver's name for the text)
 function S.storeProblem(target, offer, gift, name)
+	if type(target) == "number" then -- before any coin is taken
+		local pending, unknown = S.joinPending(target)
+		if pending then
+			return unknown and iso.messages.unread or iso.messages.pending
+		end
+	end
 	if not S.current() or not cfg.store then
 		return nil
 	end
@@ -898,6 +941,7 @@ end
 -- the row is known here: a read that fails now must not make it a standard character
 local function nowMember(player, seasonId)
 	local guid, season = player:getGuid(), S.current()
+	S.unsettled[guid] = nil
 	S.rows[guid], S.rowAt[guid] = {season = seasonId, migrated = 0, account = player:getAccountId()}, now()
 	player:setStorageValue(Chaos.storage.seasonJoin, -1)
 	S.members[guid] = season and season.id == seasonId or nil
@@ -916,6 +960,7 @@ function S.settleJoin(player)
 		return nil
 	elseif open == 0 then
 		if mark <= 0 then
+			S.unsettled[guid] = nil
 			return "none"
 		end
 		-- step 3 was written and its answer lost, or the server died before the next save: a member all the same
@@ -927,6 +972,7 @@ function S.settleJoin(player)
 			return "joined"
 		end
 		player:setStorageValue(Chaos.storage.seasonJoin, -1)
+		S.unsettled[guid] = nil
 		return "none"
 	end
 	if mark > 0 then
@@ -942,6 +988,7 @@ function S.settleJoin(player)
 	end) then
 		return nil
 	end
+	S.unsettled[guid] = nil
 	forgetRow(guid)
 	logEvent(0, guid, "join", "undone: " .. player:getName() .. " was not saved after it started")
 	return "undone"
@@ -979,6 +1026,7 @@ local function doJoin(player, season, mode)
 		player:setStorageValue(KEY, -1)
 		clean = Chaos.saveCharacter(player)
 	end
+	S.unsettled[player:getGuid()] = true
 	if not (clean and startJoin(player, season, mode)) then
 		forgetRow(player:getGuid())
 		S.settleLater(player) -- a COMMIT whose answer was lost may have written the row
@@ -1536,11 +1584,20 @@ function login.onLogin(player)
 	S.rows[guid], S.rowAt[guid] = nil, nil
 	local settled = S.settleJoin(player) -- a join that was interrupted (O1186)
 	if not settled and (tonumber(player:getStorageValue(Chaos.storage.seasonJoin)) or -1) > 0 then
+		S.unsettled[guid] = true
 		log("join: " .. player:getName() .. " refused at the login: its join cannot be finished, the database does not answer")
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had."))
+		local text = Chaos.t(player, "Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had.")
+		-- the login error box (engine patch 0039): a text message is dropped with the kick
+		if not (player.refuseLogin and player:refuseLogin(text)) then
+			player:sendTextMessage(MESSAGE_INFO_DESCR, text)
+		end
 		return false -- the engine kicks the character before its first action (as bazaar.lua)
 	elseif not settled then
 		S.settleLater(player)
+	elseif settled == "joined" and ((player:getBankBalance() or 0) > 0 or countItems(player:getInbox()) > 0) then
+		-- nothing is taken: it may be another player's. No door of the game leads here (S.joinPending), so the staff has to look
+		log(string.format("WARNING: %s (%d) finished its join with %s gold in the bank and %d item(s) in the inbox that came while it was offline",
+			player:getName(), guid, tostring(player:getBankBalance()), countItems(player:getInbox())))
 	elseif settled == "undone" then
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Joining the season was interrupted and undone: this character keeps everything it had."))
 	end

@@ -62,6 +62,10 @@ local function write(q)
 		t.request = nil
 	elseif q:find("DELETE FROM `chaos_stash`", 1, true) then
 		t.stash = 0
+	elseif q:find("UPDATE `players` SET `balance` = `balance` + ", 1, true) then
+		saved.bank = saved.bank + tonumber(q:match("`balance` %+ (%d+)"))
+	elseif q:find("INSERT INTO `chaos_bank`", 1, true) and tonumber(q:match("VALUES %((%d+)")) == GUID then
+		t.stars = t.stars + tonumber(q:match("VALUES %(%d+, (%-?%d+)"))
 	elseif q:find("UPDATE `chaos_bank` SET `stars` = 0", 1, true) then
 		t.stars = 0
 	end
@@ -83,9 +87,13 @@ local cur
 function db.storeQuery(q)
 	return call(function()
 		local row = (txn or disk).row
-		if q:find("FROM `chaos_season_players` WHERE `player_id`", 1, true) and row
-				and (row.joined_at > 0 or not q:find("`joined_at` > 0", 1, true)) then
-			cur = row
+		if q:find("COUNT(*) AS `n`", 1, true) and q:find("FROM `chaos_season_players` WHERE `player_id`", 1, true) then
+			cur = q:find("= " .. GUID, 1, true) and copy(row) or {}
+			cur.n = cur.season and 1 or 0
+			return 1
+		end
+		if q:find("FROM `chaos_bank`", 1, true) then
+			cur = {stars = tonumber(q:match("`player_id` = (%d+)")) == GUID and (txn or disk).stars or 10}
 			return 1
 		end
 		return false
@@ -94,7 +102,11 @@ end
 result = {getNumber = function(_, c) return cur[c] or 0 end, getString = function(_, c) return tostring(cur[c] or "") end, free = function() end}
 
 local player
-Player = setmetatable({}, {__call = function() return player end}) -- nil: not in the game
+local sender -- another character in the game
+Player = setmetatable({}, {__call = function(_, id) -- nil: not in the game
+	if sender and id == sender:getGuid() then return sender end
+	return player
+end})
 Game = {getPlayers = function() return player and {player} or {} end}
 function addEvent(fn, ms, ...) timers[#timers + 1] = {fn = fn, arg = (...)} end
 local function runTimers()
@@ -105,8 +117,10 @@ local function runTimers()
 	end
 end
 
+local arriving -- what others try between the engine's read of the character (it is not in the game yet) and its login scripts
 local function login()
 	live = copy(saved)
+	if arriving then arriving() end
 	local p = setmetatable({}, {__index = function() return function() return nil end end})
 	player = p
 	function p:getGuid() return GUID end function p:getId() return 1000 + GUID end function p:getName() return "Joiner" end
@@ -117,7 +131,7 @@ local function login()
 	function p:getSlotItem(slot)
 		if slot == 3 and live.items then return {remove = function() live.items = nil end} end
 	end
-	function p:setBankBalance(n) live.bank = n end
+	function p:setBankBalance(n) live.bank = n end function p:getBankBalance() return live.bank end
 	function p:getStorageValue(k) return live.storage[k] or -1 end
 	function p:setStorageValue(k, v) live.storage[k] = v ~= -1 and v or nil end
 	function p:save() return call(function() saved = copy(live) return true end, false) end
@@ -357,6 +371,108 @@ eq(msgs[#msgs]:find("Log in again", 1, true) ~= nil, true, "and it is told why")
 db.query = realQuery
 eq(login(), true, "the database answers: in")
 eq(whole("step 3 at the login"), "joined", "step 3 at the login")
+
+-- offline and not settled, nobody can send it anything: it would go into the season with it, or be emptied by the join. The
+-- sender keeps what it has. The same after a restart of the server, and for one whose save was lost (it will be undone)
+local function other(group)
+	local p = setmetatable({}, {__index = function() return function() return nil end end})
+	function p:getGuid() return 9 end function p:getId() return 1009 end function p:getName() return "Sender" end
+	function p:getLevel() return 200 end function p:getAccountId() return 9 end
+	function p:getGroup() return {getId = function() return group or 1 end, getAccess = function() return false end} end
+	function p:sendTextMessage(_, t) msgs[#msgs + 1] = t end
+	function p:sendCancelMessage(t) msgs[#msgs + 1] = t end
+	function p:save() return true end
+	local gold = 5000
+	function p:getBankBalance() return gold end function p:setBankBalance(n) gold = n end
+	return p
+end
+local function pendingJoin(mark)
+	fresh()
+	login()
+	ChaosSeason.join(player, false)
+	op, plan = 0, nil
+	db.query = function(q)
+		if q:find("SET `joined_at`", 1, true) or (not mark and q:find("DELETE FROM `chaos_season", 1, true)) then return false end
+		return realQuery(q)
+	end
+	if not mark then player.save = function() return false end end
+	ChaosSeason.join(player, true, "hc")
+	db.query = realQuery
+	eq(player, nil, "pending: out of the game")
+	eq(disk.row.joined_at, 0, "pending: not settled")
+	eq(saved.storage[Chaos.storage.seasonJoin] ~= nil, mark, "pending: the mark")
+end
+local CONTAINER = 0xFFFF
+for _, mark in ipairs({true, false}) do
+	for _, restart in ipairs({false, true}) do
+		for _, group in ipairs({1, 5}) do
+			local what = (mark and "wiped" or "not wiped") .. (restart and ", restart" or "") .. ", from group " .. group
+			local S
+			pendingJoin(mark)
+			if restart then boot() end
+			S = ChaosSeason
+			sender = other(group)
+			-- the real bank script: its window is the only door to the transfer
+			local realFind = Chaos.findPlayer
+			Chaos.findPlayer = function() return GUID, "Joiner", nil, 8 end
+			Chaos.decode = function(b) return b end
+			Chaos.bank.starItemId = 1 -- the game has no star item yet: on here, for the stars' door too
+			ItemType = function() return {getId = function() return 1 end} end
+			dofile("data/scripts/chaos/bank.lua")
+			local before = saved.bank
+			if restart then -- the row cannot be read either: nobody knows, so nothing goes
+				local realStore = db.storeQuery
+				db.storeQuery = function() return false end
+				registered.ChaosBankExtended.onExtendedOpcode(sender, ChaosOpcodes.bank, {action = "transfer", data = {"gold", "Joiner", 7}})
+				eq(saved.bank, before, what .. ", unread: no gold reaches it")
+				eq(sender:getBankBalance(), 5000, what .. ", unread: the sender keeps the gold")
+				eq(msgs[#msgs]:find("could not be checked", 1, true) ~= nil, true, what .. ", unread: the sender is told")
+				eq(S.realmOfGuid(GUID), S.PENDING, what .. ", unread: nobody's realm")
+				db.storeQuery = realStore
+				S.unread[GUID] = os.time() - 1 -- a second later
+			end
+			for _, currency in ipairs({"gold", "star"}) do
+				registered.ChaosBankExtended.onExtendedOpcode(sender, ChaosOpcodes.bank, {action = "transfer", data = {currency, "Joiner", 7}})
+			end
+			eq(saved.bank, before, what .. ": no gold reaches it")
+			eq(sender:getBankBalance(), 5000, what .. ": the sender keeps the gold")
+			eq(disk.stars, 3, what .. ": no stars reach it")
+			eq(msgs[#msgs]:find("Nothing was sent", 1, true) ~= nil, true, what .. ": the sender is told")
+			eq(S.npcTransferBlocked(sender, GUID), true, what .. ": nor at a bank NPC")
+			eq(S.realmOfGuid(GUID) ~= S.realmOf(sender), true, what .. ": not the realm of a standard character (market, Orb Exchange)")
+			eq(S.realmOfGuid(GUID) ~= 1, true, what .. ": nor of a season character")
+			eq(tostring(S.storeProblem(GUID, {kind = "outfit", name = "x"}, true, "Joiner")):find("Nothing was sent", 1, true) ~= nil, true, what .. ": no gift")
+			if group == 1 then
+				-- a letter to it, put into a mailbox
+				Tile = function() return {getItems = function() return {{getId = function() return 2593 end}} end, getHouse = function() end,
+					getTopDownItem = function() end} end
+				local letter = setmetatable({}, {__index = function() return function() return nil end end})
+				function letter:isTile() return false end function letter:isItem() return true end function letter:getId() return 2597 end
+				function letter:getAttribute() return "Joiner\nThais" end
+				eq(S.onMoveItem(sender, letter, 1, {x = CONTAINER, y = 1, z = 0}, {x = 1, y = 1, z = 7}) ~= (RETURNVALUE_NOERROR or 0), true,
+					what .. ": no mail")
+				eq(msgs[#msgs]:find("Nothing was sent", 1, true) ~= nil, true, what .. ": no mail, and the sender is told")
+			end
+			sender = nil
+			-- and its next login settles it, with nothing of the others
+			S.unread[GUID] = nil
+			arriving = function()
+				sender = other(group)
+				registered.ChaosBankExtended.onExtendedOpcode(sender, ChaosOpcodes.bank, {action = "transfer", data = {"gold", "Joiner", 7}})
+				eq(sender:getBankBalance(), 5000, what .. ": nor between the read of the login and its scripts")
+				sender = nil
+			end
+			eq(login(), true, what .. ": in again")
+			arriving = nil
+			Chaos.findPlayer = realFind
+			eq(whole(what), mark and "joined" or "out", what)
+			eq(S.realmOfGuid(GUID), mark and 1 or 0, what .. ": settled, its own realm")
+			player = nil
+			eq(S.joinPending(GUID), false, what .. ": settled, offline again: not pending")
+			eq(S.realmOfGuid(GUID), mark and 1 or 0, what .. ": settled, offline again")
+		end
+	end
+end
 
 -- the season ends before an interrupted join is settled: nothing is taken for it
 fresh()

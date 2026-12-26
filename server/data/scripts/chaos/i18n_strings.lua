@@ -4676,6 +4676,10 @@ return {
 			"Sua denúncia sobre %s foi enviada à equipe.",
 		["You cannot transfer gold to that character."] =
 			"Você não pode transferir ouro para esse personagem.",
+		["That character is still joining the season. Nothing was sent: try again after its next login."] =
+			"Esse personagem ainda está entrando na temporada. Nada foi enviado: tente de novo depois do próximo login dele.",
+		["That character could not be checked right now. Nothing was sent: try again in a moment."] =
+			"Não foi possível verificar esse personagem agora. Nada foi enviado: tente de novo em instantes.",
 		["Season characters can only transfer gold to characters of the same season."] =
 			"Personagens de temporada só podem transferir ouro para personagens da mesma temporada.",
 		["Self-Found characters cannot send or receive gold."] =
